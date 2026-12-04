@@ -1,0 +1,472 @@
+{
+  "schemaVersion": 2,
+  "filename": "mega-change-quality.md",
+  "sourceVersion": "b8e8b91e0bbd03ddd456e883502b9e2642595b696756138ed60e48ea1a911044",
+  "targetFingerprint": "02b64928464bbb7674e423ab479da06facf96b6a6716e9bcf216fbb58f696079",
+  "recordedAt": "2026-12-04T16:26:03.243Z",
+  "entries": [
+    {
+      "identity": "no-partial-opt",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "Opt 仍只在 full-change Review 通过后进行，不在 Apply 中途引入",
+          "location": {
+            "element": "optimization",
+            "section": "在独立审查基线后开始"
+          },
+          "quote": "Optimization SHALL 在实现通过独立 full-change Review 后默认启动干净上下文的只读检查"
+        },
+        {
+          "detail": "Opt 起点规则不变：最新 full-change PASS 方可记录 Opt",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Business Logic"
+          },
+          "quote": "`xirang quality opt` SHALL 在最新 full-change 为 PASS 时，记录至少一条真实 delivered opinion"
+        }
+      ]
+    },
+    {
+      "identity": "mega-change-via-key-path",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "一个 Change 承载多项改进，由各自的 key-path 保证区分主次",
+          "location": {
+            "element": "change"
+          },
+          "quote": "它以一项或多项改进为目的，每项改进由各自的 key-path 保证承载。"
+        },
+        {
+          "detail": "不新增 Mega Change 专门机制，配合已有提前部分审查",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "提前部分审查是可选的，只在以下三点同时成立时由主 Agent 发起"
+        }
+      ]
+    },
+    {
+      "identity": "change-definition",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "change 定义使用用户确认原文",
+          "location": {
+            "element": "change"
+          },
+          "quote": "Change 是经用户授权、作为一个整体交付或放弃的项目演进单元。它以一项或多项改进为目的，每项改进由各自的 key-path 保证承载。Semantic Delta 规定目标语义，Change Plan 说明意图与路径。"
+        }
+      ]
+    },
+    {
+      "identity": "cohesion-coupling-guidance",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "Optimizer 评估各部分内聚与部分间耦合",
+          "location": {
+            "element": "optimizer-protocol",
+            "section": "优化原则与禁止项"
+          },
+          "quote": "Optimizer SHALL 评估 Change 各部分的内聚与部分之间的耦合"
+        },
+        {
+          "detail": "跨部分重复实现或零散修改同一代码是缺少共享机制的信号",
+          "location": {
+            "element": "optimizer-protocol",
+            "section": "优化原则与禁止项"
+          },
+          "quote": "跨部分的重复实现或零散修改同一代码可能表明缺少共享机制"
+        },
+        {
+          "detail": "信号而非结论，仍需收益证据",
+          "location": {
+            "element": "optimizer-protocol",
+            "section": "优化原则与禁止项"
+          },
+          "quote": "这只是候选信号，仍须满足上述收益与验证条件"
+        },
+        {
+          "detail": "依赖经显式、最小的共享机制，不强求相互依赖的部分独立",
+          "location": {
+            "element": "optimizer-protocol",
+            "section": "优化原则与禁止项"
+          },
+          "quote": "必要的部分间依赖经显式、最小的共享机制，不强行拆开相互依赖的部分"
+        }
+      ]
+    },
+    {
+      "identity": "apply-cohesion-guidance",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "Apply 实现取舍：各部分内聚，部分间依赖经显式最小共享机制而非零散修改同一代码",
+          "location": {
+            "element": "apply",
+            "section": "实现取舍与维护质量"
+          },
+          "quote": "Change 的各部分保持自身内聚，部分之间的依赖经显式、最小的共享机制，而非零散修改同一代码"
+        }
+      ]
+    },
+    {
+      "identity": "single-place-rule-scope",
+      "result": "not-applicable",
+      "reason": "该规则从框架生成的 common 移入本项目 .xirang/config.yaml 的 context，属于项目配置而非 Semantic Model 承诺；模型 agent-workbench-projection 只规定 common 提供加载复用等内容，不含该句，删除后语义不变。实施与验证由 tasks G4 与 design D6 承载。"
+    },
+    {
+      "identity": "partial-review-recorded",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "提前部分审查意见写入 Quality，复用 incremental",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "有效意见由主 Agent 通过 `xirang quality review` 以 `incremental` 记录在实际受审提交上"
+        },
+        {
+          "detail": "进入 Opt：最新 full-change PASS，中间 incremental 不影响",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Business Logic"
+          },
+          "quote": "`xirang quality opt` SHALL 在最新 full-change 为 PASS 时，记录至少一条真实 delivered opinion"
+        },
+        {
+          "detail": "Opt 之间穿插 incremental 不影响 Opt 门禁",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "Opt 之间穿插 incremental 不影响 Opt 门禁"
+          },
+          "quote": "full-change(A) PASS→Opt 交付 A→B→incremental(B) PASS→Opt 以 B 为 baseCommit 交付 B→C：被接受。"
+        },
+        {
+          "detail": "Seal：最新 full-change PASS 且最新一条非 clarification Review PASS",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Business Logic"
+          },
+          "quote": "SHALL 要求最新 full-change 为 PASS、写入顺序中最新一条非 clarification Review 为 PASS、已有 Opt 处置"
+        },
+        {
+          "detail": "保留 Opt 后覆盖检查并绑定该受审 commit",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Business Logic"
+          },
+          "quote": "Seal.commit 必须等于 R.commit"
+        },
+        {
+          "detail": "删除每类最新 Review 均须 PASS；status 同规则",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Business Logic"
+          },
+          "quote": "最新 full-change 缺失或不是 PASS、写入顺序中最新一条非 clarification Review 不是 PASS，或最后一次变更 Opt"
+        },
+        {
+          "detail": "较早 incremental FAIL 由其后 full-change PASS 覆盖；full-change PASS 之后的 incremental FAIL 仍拦 Seal",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "较早的 incremental FAIL 由其后的 full-change PASS 覆盖"
+          },
+          "quote": "incremental(C1) FAIL→full-change(C3) PASS→Opt not_performed：其他门禁满足时允许 Seal"
+        },
+        {
+          "detail": "基线缺陷修复审查未过仍拦 Seal",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "较早的 incremental FAIL 由其后的 full-change PASS 覆盖"
+          },
+          "quote": "full-change(A) PASS→Opt 只读交付 A→incremental(D) FAIL：拒绝 Seal。"
+        },
+        {
+          "detail": "Reviewer 对提前审查 incremental 接受 detached 检出：HEAD 为 baseCommit 后代且为 branchName 祖先",
+          "location": {
+            "element": "reviewer-protocol",
+            "section": "Reviewer 输入合约"
+          },
+          "quote": "也接受 HEAD 为 `baseCommit` 的后代且为隔离元数据所记 `branchName` 祖先的独立检出"
+        },
+        {
+          "detail": "其余 incremental 规则不变",
+          "location": {
+            "element": "reviewer-protocol",
+            "section": "Reviewer 输入合约"
+          },
+          "quote": "其他 `incremental` 委派不接受该独立检出。"
+        },
+        {
+          "detail": "记录修改 .quality.json，须先提交再派发下一次，否则延后",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "下一次提前部分审查的受审提交 SHALL 包含该更新，否则派发前两处检出的正式意见历史不一致，此次审查延后。"
+        },
+        {
+          "detail": "full-change 已派发后才返回的意见不记录",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "full-change Review 已派发后才返回的提前部分审查意见不记录。"
+        }
+      ]
+    },
+    {
+      "identity": "early-review-key-path",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "提前审查只在一组目标建立或影响 key-path 保证时发起",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "一组已完成并提交的目标建立或影响关键路径保证（`design.md` Decisions 写明者为准，否则按 common 的 Key path 定义）"
+        },
+        {
+          "detail": "非 key path 的高风险保证不单独触发",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "非关键路径的高风险保证不发起提前部分审查"
+          },
+          "quote": "主 Agent 不为 G1 发起提前部分审查"
+        },
+        {
+          "detail": "保留可单独验证与仍有大量工作两项条件",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "这组目标的行为不依赖其余目标即可在该提交上验证；仍有大量目标未完成，尤其是将复用同一机制的目标。"
+        },
+        {
+          "detail": "只剩最后一部分工作时直接 full-change",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "最后一部分工作不发起提前部分审查"
+          },
+          "quote": "G4 完成后主 Agent 直接请求 full-change Review，不先发起提前部分审查。"
+        },
+        {
+          "detail": "Propose 不在 Risks 中为跨机制保证建议提前审查目标，仍警告跨机制保证",
+          "location": {
+            "element": "propose",
+            "section": "标识跨机制的高风险保证"
+          },
+          "quote": "Risks 不建议提前部分审查的目标"
+        },
+        {
+          "detail": "提前审查建议随 design.md 点名的 key-path 保证给出",
+          "location": {
+            "element": "design-document",
+            "section": "Decisions 写明关键路径保证"
+          },
+          "quote": "Decisions MAY 随关键路径保证写明建议提前部分审查的目标"
+        },
+        {
+          "detail": "Apply 过程中为提前审查形成局部提交是允许的",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "发起前先完成这组目标的保证自查；随后以 `git worktree add --detach` 在该提交上建立独立检出"
+        }
+      ]
+    },
+    {
+      "identity": "early-review-token",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "退役 partial reviewKind，只接受 full-change 或 incremental",
+          "location": {
+            "element": "reviewer-protocol",
+            "section": "Reviewer 输入合约"
+          },
+          "quote": "`reviewKind` 只接受 `full-change` 或 `incremental`。"
+        },
+        {
+          "detail": "委派指明所选目标并标明为提前部分审查",
+          "location": {
+            "element": "reviewer-protocol",
+            "section": "Reviewer 输入合约"
+          },
+          "quote": "Apply 中途提前部分审查的 `incremental` 委派 SHALL 指明需审查的目标并标明为提前部分审查。"
+        },
+        {
+          "detail": "以 incremental 返回意见",
+          "location": {
+            "element": "reviewer-protocol",
+            "section": "Reviewer 输入合约"
+          },
+          "quote": "以相同结构返回 `reviewKind` 为 `incremental` 的意见"
+        },
+        {
+          "detail": "不传保证清单（保持现有规则）",
+          "location": {
+            "element": "apply-quality-integration",
+            "section": "Business Logic"
+          },
+          "quote": "不传递自查清单或主 Agent 对该证据的结论"
+        },
+        {
+          "detail": "status 的 reviews 摘要仍按每种 kind 显示最新意见",
+          "location": {
+            "element": "quality-cli-gate",
+            "section": "Business Logic"
+          },
+          "quote": "按 reviewKind 报告当前结论与 commit 关联"
+        }
+      ]
+    }
+  ],
+  "baseline": [
+    {
+      "ref": {
+        "element": "change"
+      },
+      "value": {
+        "identity": "change",
+        "kind": "element",
+        "parent": "semantic-objects",
+        "title": "Change",
+        "definition": "Change 是承载一次项目演进意图的语义对象，独立建模以使目标变化能够相对于当前 Semantic Model 被形成、实现、验证和收束。它包含规范性的 Semantic Delta 与辅助性的 Change Plan，不包含应用后的稳定 Semantic Model 或负责落实变更的 Realization 过程。"
+      }
+    },
+    {
+      "ref": {
+        "element": "optimization",
+        "section": "在独立审查基线后开始"
+      },
+      "value": {
+        "name": "在独立审查基线后开始",
+        "body": "Optimization SHALL 在实现通过独立 full-change Review 后默认启动干净上下文的只读检查；协调者不以自己的无需优化判断替代这次独立发现。实施只在明确授权后开始。后续 Opt 可基于累计优化状态，不强制每批取得新基线 Review。实际完成的只读检查或无改动工作 SHALL 使用 delivered，not_performed 仅表示 Opt 确实未运行，并记录简短理由。没有值得实施的机会，与发现机会但协调者选择不实施须区分；后一情况保留发现与实际取舍理由，不能写成未发现机会。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "quality-cli-gate",
+        "section": "Business Logic"
+      },
+      "value": {
+        "name": "Business Logic",
+        "body": "**写入事务。** 每次写入 SHALL 以调用方提供的 CAS revision 比对当前记录；成功时 revision 加一，并把新 revision 写入本次每条意见的 `recordedRevision`，调用方不提供 recordedRevision。同一次提交的多条 Opt 意见共享 revision 并保持数组顺序；Review 与 Opt 不共享 revision，不另设计数器或时间戳。写入 Review（含 clarification）或 Opt 处置时清除现有 Seal。字段非法、CAS 冲突或门禁失败时不推进 revision，原 JSON 保持不变，不写入部分意见。\n\n**Review 意见。** `xirang quality review` SHALL 接受 reviewKind 为 `full-change` 或 `incremental` 的 Reviewer 意见：真实 Git commit、PASS/FAIL、非空 summary 与 findings。`incremental` 覆盖 Opt 后的累计改动、基线漏检缺陷的修复与失败 Review 后的修正等委托指定的对象，CLI 不区分也不核对审查的实际对象。结果只适用于实际受审 commit 及范围，不保存 reviewId/scope，不自动修改 tasks。同类 FAIL 只有在不同修正 commit 上取得同类 PASS 后才解决；无效委派和 HEAD 变化不记录为 FAIL。\n\n**措辞澄清关联。** 同一命令 SHALL 接受主 Agent 写入的 `{reviewKind: \"clarification\", commit: B, basedOn: A, result: \"PASS\", summary, findings}`，表示 B 只是对已通过审查的 A 做措辞澄清。`basedOn` 只允许出现在 clarification 中且必须提供；clarification 的 result 只能为 PASS。写入时 CLI SHALL 逐条检查，任一条件不满足即拒绝写入：\n\n1. `basedOn` 等于写入顺序中最新一条 full-change 意见的 commit，该意见为 PASS，且其 findings 中至少一条以 `QUESTION [` 开头；\n2. A 是 B 的 Git 祖先，且 A 不等于 B；\n3. A 到 B 的提交树差异只允许本 Change 的 `.xirang/changes/<name>/` 目录内的改动，以及 `.xirang/records/<filename>` 下绑定当前 Change 的正式 Record 的新增或更新；重命名按删除旧路径与新增新路径分别判定；\n4. 当前记录尚无任何 Opt 处置（delivered 或 not_performed）。\n\n同一 A 上 MAY 写入多条 clarification。recordedRevision 大于最新 full-change 的 clarification 为有效 clarification；记录新的 full-change 后，此前的 clarification 全部失效。clarification 不是独立审查：它不能满足任何 Review 门禁或 Opt 后补审，也不能解决任何类别的 FAIL。\n\n**活动 Record 例外。** CLI SHALL 读取 A、B 的提交树，不使用工作区内容。B 中的例外路径必须是有效文件名、普通 Git 文件且内容为绑定当前 Change 的有效 Design Record；同路径在 A 中若存在也必须满足这些条件。删除 Record、改动其他 Change 或未绑定的 Record SHALL 被拒绝。\n\n**路径边界判定。** 路径检查 SHALL 以 Git 报告的仓库相对路径为准：从项目目录取得当前 Change 的仓库相对前缀（POSIX `/` 分隔），对 A 到 B 的每个变化路径按完整路径段比较是否位于该前缀之下，不以子串包含判断。Windows 与 POSIX 上对同一提交差异得出相同结论；与 Change 目录同名前缀的其他目录（如 `<name>-old/`）不属于本 Change。\n\n**Opt 处置与起点。** `xirang quality opt` SHALL 在最新 full-change 为 PASS 时，记录至少一条真实 delivered opinion，或确未运行时带简短非空理由的 not_performed。每条 opinion 保留 opinionId、baseCommit、resultCommit、summary、findings，CLI 校验 opinionId 唯一与 commit 对象存在。实际完成的只读检查或无改动工作 SHALL 使用 delivered；not_performed 仅表示 Opt 确实未运行。没有值得实施的机会，与发现机会但协调者选择不实施须区分；后一情况保留发现与实际取舍理由。已有 delivered 历史 SHALL NOT 被 not_performed 替换；无变更意见继续追加而不覆盖历史。\n\nbaseCommit SHALL 按以下规则承接：\n\n| 状态 | 期望的 baseCommit |\n|---|---|\n| 无既有交付，存在有效 clarification | 最新一条有效 clarification 的 commit；以 A 为起点被拒绝 |\n| 无既有交付，无有效 clarification | 最新 full-change PASS 的 commit |\n| 有既有交付 | 最近交付的 resultCommit；该交付之后若有基于其结果或后继提交的通过 Review，可承接该最新受审提交 |\n| 同批多条意见 | 逐条承接前一条的 resultCommit |\n\n承接后续受审提交仅确定起点。结果提交由协调者核对并提交；相等提交不代表过程只读，不同提交形成新交付状态，无需 readonly 字段或提交树比较。\n\n**Seal。** `xirang quality seal` SHALL 要求最新 full-change 为 PASS、每类最新 Review 无未解决 FAIL、已有 Opt 处置及合法 Seal 声明：commit 存在，canRun 与 testsExpectedToPass 为 true，testScope 与 assessment 非空。存在 baseCommit 不等于 resultCommit 的 Opt 时，取写入顺序中最后一条此类交付 O（同事务按数组顺序）；必须存在当前通过的 full-change 或 incremental 意见 R，满足 R.recordedRevision > O.recordedRevision，且 R.commit 等于 O.resultCommit 或 O.resultCommit 是 R.commit 的 Git 祖先，Seal.commit 必须等于 R.commit。clarification 不能满足这项后审义务。\n\n没有变更 Opt 时不新增后审义务，之后的无变更意见不改变 O；此时 CLI 不限制 Seal 绑定哪个存在的 commit，由主 Agent 判断。后续变更交付使旧 PASS 不再满足顺序条件；未解决的 FAIL 仍按原类别处理，其他类别的 PASS 不能掩盖它。CLI 记录主 Agent 对最终验证范围的声明及其与实际必需 Review 的 reviewKind 和 commit 关联，不决定风险范围，不存储或评分测试输出与自然语言依据。主 Agent 可认为未受后续改动影响的原测试证据仍适用，但不能把它冒充新测试或 Reviewer PASS；失败、缺失或已确认受影响却未验证的证据不能支撑正向 Seal 声明。CLI 不要求 Quality JSON 单独提交。\n\n**Status。** `xirang quality status` SHALL 只读解析 v5 Quality JSON，按 reviewKind 报告当前结论与 commit 关联（仅展示当前有效的 clarification，同时报告 basedOn）、未解决 FAIL、Opt 处置、累计审查缺口与 Seal。缺少通过的 full-change、存在未解决 FAIL，或最后一次变更 Opt 缺少满足写入顺序及祖先关联的 full-change/incremental PASS 时为 needs_review；Review 门禁满足但缺少 Opt 处置或 Seal 时为 needs_optimize；所有门禁满足且 Seal 的提交关联及 commit 对象有效时为 all_done。只读 Opt 不单独造成 needs_review；clarification 不改变状态判定。默认输出当前 revision、门禁与具体缺口，不展开历史正文；`--history` 返回完整记录，包括意见 recordedRevision。缺少记录时报告缺失与 revision 0。\n\n含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。新写入的 Reviewer 意见只接受 `full-change` 与 `incremental`。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "apply-quality-integration",
+        "section": "Business Logic"
+      },
+      "value": {
+        "name": "Business Logic",
+        "body": "**基线审查。** 每次必要 Review 前，主 Agent SHALL 完成送审前的保证自查并在对话中展示清单，提交实现并确认所需测试已通过。委派 Reviewer 时提供 `changeName`、实际 checkout 的绝对 `projectRoot`、`reviewKind` 和选定的质量维度，并以“文件路径 + commit”指明 Reviewer 无法自行复现的绑定 commit 证据，不传递自查清单或主 Agent 对该证据的结论；这类证据存放在 Git 之外，不写入 Change 目录或 Quality 记录。沿用早先 commit 取得的证据时，主 Agent 写明该 commit 以来的差异未触及证据覆盖路径的判断依据；差异触及该路径时重新取得证据。Pi Reviewer 在后台运行以取得环境扩展；Optimizer 的调用方式不随之改变。同一提交的必需维度均已取得有效意见：主 Agent 按 Quality CLI 提供的 schema 合并 findings 和简明摘要，通过 `xirang quality review` 只记录一条包含 `reviewKind`、`commit`、`result`、`summary`、`findings` 的 v5 full-change opinion。仅当全部通过才记 PASS，否则记 FAIL。\n\n**范围问题。** Reviewer 对存在多种合理读法的措辞以 QUESTION 报告；只有 QUESTION 的意见可以 PASS。主 Agent SHALL 在修正、Opt 或 Seal 前把一轮意见的全部 QUESTION 一次交用户裁定，说明各读法、后果与推荐，不自行定夺；partial 意见同样适用。恢复时若上下文中没有完整的正式意见，主 Agent 从 Quality 历史取回 findings，与既有裁定和当前修订证据核对；不得用 PASS 或刷新意见替代裁定。裁定写进规范原文：本 Change 的 Delta Section 或 design 决定直接改写，未修改的现有 Contract Section 作为 MODIFIED 加入 Delta。同轮裁定一次修订，不逐条改写和重新提交覆盖；以合并后的改动判定是否适用定点修订。改动局限于点名 Section 时，主 Agent 以 Propose 职责完成定点修订后继续 Apply，用户的裁定即授权本次修订与继续实施；否则转入正常 Propose 属于阶段转变，先取得用户同意。采用较宽读法时，新增承诺情况按 Required Corrections 修正并重新审查；采用 Reviewer 已据以判定的较窄读法且只改写措辞时，不强制重新 Review，一致性核对若改变验收结果、验证方向或其他承诺，不能采用措辞澄清路径，首次 Opt 前须对修订提交取得 full-change PASS。\n\n**提前部分审查。** 提前部分审查是可选的，只在以下三点同时成立时由主 Agent 发起：一组已完成并提交的目标建立了列于 `design.md` Risks 的保证，或主 Agent 判断其风险相当；这组目标的行为不依赖其余目标即可在该提交上验证；仍有大量目标未完成，尤其是将复用同一机制的目标。只剩最后一部分工作时直接进入 full-change Review。发起前先完成这组目标的保证自查；随后以 `git worktree add --detach` 在该提交上建立独立检出，委派 Reviewer 以 `reviewKind=partial` 审查指定目标及其影响的行为，主 Agent 在原 checkout 继续其余目标。partial 意见只作提示，SHALL NOT 写入 Quality，也不满足任何 Review、Opt 或 Seal 门禁；意见返回后删除该检出。若委派结束且没有有效意见，主 Agent 在重试不再需要该检出时删除它。主 Agent 在对话中按受审提交及其送审清单追踪 partial 的发现；后续同一保证仍失守时由主 Agent 核对先前修正。partial 发现的问题在实施循环内核实、修正并重新验证，修正后可再发起 partial，但不强制；全部目标完成后的 full-change Review 照常必需。不设目标数量阈值。\n\n**受托优化。** 主 Agent 在实际首次 Opt 基线提交上取得 full-change PASS 后，或按下述措辞澄清写入有效 clarification 后，默认先委托干净上下文的 Optimizer 只读 inspection，无需预先指定改法。主 Agent 根据目标、约束、证据、预期收益、成本和风险决定授权一组改进或说明停止理由。Optimizer 只在 implementation 委托范围内修改、验证和报告；缺少当前行为的证据时先按证据与测试质量指导建立证据再修改，结果由主 Agent 核验并提交。每批交付后按实际进展与价值选择继续当前委托、启动新上下文检查或停止，不要求逐方向重启、每次编辑都提交、固定轮数或逐方向台账。\n\n**措辞澄清。** 若 full-change Review 对 A 为 PASS 并含 QUESTION，用户裁定采用 Reviewer 已据以判定的读法，B 相对 A 只澄清相应 Change 制品措辞并更新必要的 Record/coverage，不改变实现、测试、验证方向或其他语义承诺，没有未裁定 QUESTION 或其他尚待满足的 Review 义务，且尚未记录 Opt 处置，则主 Agent 在制品校验和覆盖完成后将该批改动提交为 B，核实 B 的差异与当前验证证据，再通过 `xirang quality review` 写入 `basedOn` 为 A 的 clarification，不因 B 本身重新 Review。此后按普通流程以 B 为首次 Opt 基线默认 inspection；决定不运行 Opt 时如实记录 `not_performed` 及理由，Seal 绑定 B 依据该 clarification。CLI 只确定性保证 A 到 B 的差异限于本 Change 目录及绑定当前 Change 的正式 Record 新增或更新；是否只改措辞由主 Agent 判断。B 改变了实现、测试、验证方向、验收结果或其他承诺时 SHALL NOT 写入 clarification，而须对 B 取得 full-change PASS 后以 B 为普通首次 Opt 基线。已运行的 Opt 不得记为未运行。恢复时以 Quality 中已记录的 clarification 与 Git 中的 B 为准；尚未写入时重新核实 B 后再写入；不能确定核验对象时不改绑 A，回到验证或审查门禁。\n\n**交付与 Seal。** 实际运行的检查或实施均以 delivered 记录真实 opinion 和 `baseCommit`、`resultCommit`；`not_performed` 仅指确实没有运行，并附理由。无值得实施的机会和发现机会但决定不实施分别报告。没有保留改动时复用原提交，不造空提交；相同 commit 仅表示交付状态不变，不证明过程只读。不同提交产生后续审查义务，不以内容等价豁免。Seal 前所有尚未独立审查的累计保留改动须通过 full-change 或 incremental Review；按累计影响选择范围，允许多批一起审或提前审，风险不免审。后续改动须重新审查，无改动交付不新增、也不抹除既有义务。基线漏掉的本 Change 缺陷修复须形成新提交并接受针对修复及影响的 incremental Review。\n\n**恢复与证据。** Apply 读取现有 Quality JSON 的 Review、clarification、Opt 处置及意见、Seal 和具体诊断判断下一步。共享优化指导要求修改前保有可恢复基线，按需保存中间提交；最终 successful checkpoint 仅在主 Agent 所需验证通过后成立。Reviewer 不写项目、不创建或恢复 checkpoint。恢复以 Git 中可复现的代码、提交和测试/检查结果为据，当前与历史记录保持可用。Quality JSON 仅存 Review/Opt 意见、clarification、Opt 处置和 Seal，不存测试输出、manifest 或恢复快照；CLI 不运行测试、不比较工作区。CLI 的 commit 关联、JSON 原子 CAS 与门禁有持久测试保护；路径使用 Node.js path API，覆盖 Windows 与 POSIX。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "optimizer-protocol",
+        "section": "优化原则与禁止项"
+      },
+      "value": {
+        "name": "优化原则与禁止项",
+        "body": "Optimizer SHALL 判断实际收益、充分证据、行为保持、相称成本风险与可执行验证。删除、简化、算法、数据结构、控制流、I/O、分配和资源使用等只是非穷尽候选信号，不强制分类或产出。保持约束按适用情况覆盖输入输出、顺序、重复项、键唯一性、副作用次数、错误时机、精度及兼容性。\n\n- **静态可证明优化**：无顺序语义的成员查询重复线性扫描，代码能证明键和重复项语义不变时，可用 lookup 结构，并验证复杂度收益和行为保持。\n- **收益依赖未知条件**：缓存收益依赖 workload 或命中率时，取得适用证据或说明不确定性，不声称已证明收益。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "apply",
+        "section": "实现取舍与维护质量"
+      },
+      "value": {
+        "name": "实现取舍与维护质量",
+        "body": "Apply SHALL 选择使职责与控制流清晰、使修改集中于相关位置的抽象与代码组织，避免增加对当前实现没有具体收益的结构。合理的提取、增加、合并或删除抽象均可；不以文件、函数、层数或代码行数直接判断优劣，也不为假想未来扩展增加结构。\n\n实现纪律 SHALL 保留对删除不必要代码、使用标准库或平台能力及直接表达的偏好。\n\nApply SHALL 选择能完整兑现目标的高效实现，不以改动量最小为目标。缺陷修复须定位并消除原因，重跑暴露故障的检查，并验证契约要求的受影响行为；原反例转绿本身不能证明修正完整。\n\nApply SHALL 在诊断缺陷或意外失败时核对契约、区分故障暴露处与应修复处；偶发失败的单次成功重跑不作为已修复的结论。目标移除行为或替换实现而需检查旧路径职责时，在选择方案前区分应退役的专用实现和仍需保留的职责。已移除承诺的专用实现必须在本次 Change 内退役；既有用户数据未获明确处置授权时保持不动。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "quality-cli-gate",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "Opt 之间穿插 incremental 不影响 Opt 门禁"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "quality-cli-gate",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "较早的 incremental FAIL 由其后的 full-change PASS 覆盖"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "reviewer-protocol",
+        "section": "Reviewer 输入合约"
+      },
+      "value": {
+        "name": "Reviewer 输入合约",
+        "body": "主 Agent SHALL 提供 `changeName`、实际 checkout 的绝对 `projectRoot`、`reviewKind` 与受托质量维度；不传 `reviewId`、单独的 `changeDir` 或目标 commit。`reviewKind` 只接受 `full-change`、`incremental` 或 `partial`。Reviewer 从 HEAD 确定目标 commit，从隔离元数据取得 `baseCommit`，用两棵提交树的累计差异导航，以已提交 HEAD 内容作为实现证据。无效位置、无效 `reviewKind`、缺失/无效基线或 HEAD、`full-change` 委派仅覆盖部分 Change 时 SHALL 停止并报告委派错误，不提交 FAIL opinion；一个质量维度内覆盖整个 Change 的 `full-change` 委派有效。审查开始与结束的 HEAD 不同也 SHALL 停止并报告，由主 Agent 对新 HEAD 重新委派。\n\n主 Agent SHALL 指明 Reviewer 无法自行复现的绑定 commit 证据的存放位置及其 commit，不附带主 Agent 对该证据的结论。\n\n`partial` 委派 SHALL 另外提供需审查的目标。此时 Reviewer 除接受与隔离元数据一致的 checkout 外，也接受 HEAD 为 `baseCommit` 的后代且为隔离元数据所记 `branchName` 祖先的独立检出；不满足时报告委派错误。Reviewer 审查指定目标及其影响的行为，以相同结构返回 `reviewKind` 为 `partial` 的意见；该意见只作提示，从不写入 Quality。启动目录与 `projectRoot` 一致、审查期间 HEAD 不变、不读未提交内容等其他输入规则同样适用。\n\n`incremental` 委派 SHALL 指明审查对象：所选的累计 Opt 工作、所审修复对应的基线缺陷，或失败 Review 后的修正。主 Agent 用已有标识或简短行为描述区分同一 HEAD 上的不同对象；Reviewer 自行定位提交中的实现并追踪影响。审查失败 Review 后的修正时，主 Agent 续用给出该失败意见的 Reviewer，续用消息给出 `reviewKind` `incremental`、所处理的 findings 与该 Review 所审的 commit；Reviewer 重新读取该 commit 到 HEAD 的差异，以已提交的 HEAD 内容判断，不凭对早先代码的记忆。定向委派缺少对象或所指不清时，报告委派错误，请主 Agent 澄清，暂不返回意见。\n\n- **同一提交含两项基线缺陷的修复**\n  - 同一 HEAD 修复 A、B 两项缺陷，主 Agent 仅指定 A 的修复作 incremental 审查\n  - Reviewer 从该 HEAD 独立审查 A 的修复及其影响；只给出审查类别和质量维度而无法区分 A、B 时，请主 Agent 澄清\n\n- **Windows 上的独立审查检出**\n  - 在 Windows 上以 `git worktree add --detach` 建立 partial 审查检出\n  - `projectRoot` 使用该检出在本平台上的原生绝对路径，Reviewer 以规范化路径比较启动目录与 `projectRoot`",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "apply-quality-integration",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "非关键路径的高风险保证不发起提前部分审查"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "apply-quality-integration",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "最后一部分工作不发起提前部分审查"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "propose",
+        "section": "标识跨机制的高风险保证"
+      },
+      "value": {
+        "name": "标识跨机制的高风险保证",
+        "body": "Propose SHALL 在挑战完整机制时，识别需要在多种不同实现机制上同时成立的保证，例如同时涉及文件系统路径、Git 暂存区与工作区、解析与编码或中断恢复；不以保证或目标的数量阈值触发。仅当失守会改变用户关心的结果时才提示风险；涉及多个机制本身不是风险。对这类保证，Propose SHALL：\n\n- 审阅草稿时作为影响判断的警告告知用户。\n- 在 `design.md` 的 Risks 中列出该保证及其涉及的机制，并可写明建议提前部分审查的目标；该建议只供 Apply 参考，由 Apply 决定是否发起。Risks 不穷举实现状态，实现状态由 Apply 送审前的保证自查列出。\n- 保证涉及多步骤操作时，在 Contract 中写明中途中断或部分完成时允许的中间状态及各自结果，以及必须拒绝的中间状态；不把它留给 Apply 或 Reviewer 推断。\n\nPropose SHALL NOT 因此建议把一个 Change 拆分为多个 Change；可分别验证的部分仍是同一 Change 中的目标。\n\n- **漏归档会导致记录不可找回**\n  - 两份绑定记录应随 Change 封存；若只提交一份就清理 Worktree，用户将无法从归档找回另一份\n  - `design.md` Risks 列出漏归档风险及其涉及的记录移动和 Git 交付，审阅时向用户提示该风险\n\n- **中间状态写入 Contract**\n  - Build 先记录覆盖凭据、后复制来源快照\n  - Contract 写明“只有凭据、尚无快照”是允许的中间状态，但不能取得 review digest 或执行提升",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "design-document",
+        "section": "Decisions 写明关键路径保证"
+      },
+      "value": {
+        "name": "Decisions 写明关键路径保证",
+        "body": "Change 具有关键路径保证且撰写 design.md 时，design.md 的 Decisions SHALL 写明哪些保证构成关键路径及每项的验证方式；关键路径保证依赖外部系统时，其验证方式包含真实环境验证。关键路径保证的可观察行为仍由 Contract 与 Acceptance Cases 定义，design.md 只记录哪些保证属于关键路径及如何验证；关键路径不写入 tasks.md。\n\n- **依赖外部站点的关键路径**\n  - Change 的关键路径保证是用户在真实第三方站点上完成自动登录\n  - design.md 的 Decisions 写明该保证属于关键路径，并写明以绑定 commit 的真实站点运行验证；tasks.md 不出现关键路径条目",
+        "acceptanceCases": []
+      }
+    }
+  ],
+  "checksum": "84b65c3ec58373f41a3089c53846bbc5a68d8c569c9451cd019d9f7cbcbd5493"
+}
