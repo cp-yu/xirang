@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "key-path-and-decision-tiers",
-  "revision": 4,
+  "revision": 5,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -54,6 +54,16 @@
         "CRITICAL [explore / 一次一问并比较方案：只有需要裁决的事项才请用户确认] — 本仓库的 AGENTS.md:269–271 仍将行为、异常、竞争与时序中的决策点统一交给用户确认；AGENTS.md:277–279 又说合理推导的细节到审阅时告知依据和位置即可。对于可以从既有偏好推出的默认值，前者会要求多问一次，后者允许漏掉下一次回复中的及时披露。与之相反，生成的 common 正确要求自行决定、在下一条回复附依据，事实先查证（.pi/skills/xirang-common/SKILL.md:30–35；目标见 .xirang/changes/key-path-and-decision-tiers/elements/explore.md:12–14、elements/agent.md:20–26）。重大业务选择仍应等待用户，两处说明在该分支并不冲突。#L188 候选在隔离工作面确实没有重复询问由谁处理手机验证；其工作面未包含本仓库的 AGENTS.md，不能消除项目入口同时给出的相反指导。这里确认的是交付文字冲突，不是推断该回放作出了错误选择。"
       ],
       "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "5461bfc441f510be987f937a27c5182072838fb2",
+      "result": "FAIL",
+      "summary": "上轮指出的三个具体问题均已修正，但实验分流的修正使 Explore 漏掉了一个原本必须委托的情形。Reviewer 顺序的证据缺口已关闭：两组调用轨迹都先运行并判定 expired-refresh，再运行并判定 cancel-late，不是仅在最终回复中调整排列；这支持候选满足顺序要求（.pi/agents/xirang-reviewer.md:62–64），不证明它比基线更好。Apply 现在通过 common 取得实验分流（.pi/skills/xirang-apply-change/SKILL.md:12–16；.pi/skills/xirang-common/SKILL.md:52–56）。项目入口也已区分事实、推导与用户裁决，并要求在下一次回复披露默认值及依据（AGENTS.md:269–279；xirang-definition.md:267–270）。审查期间 HEAD 未变。",
+      "findings": [
+        "CRITICAL [explore / 委托可行性实验：已有证据不足以解决影响设计的可行性问题时，确认设计前须委托最小判别实验] — 例如，方案是否可行取决于某 API 的能力；查阅现有证据仍无法判断，但一次短小的本地实验即可区分支持与不支持，不需要用户在场。目标 Contract 明确把该情形交给 Experimenter（.xirang/changes/key-path-and-decision-tiers/elements/explore.md:49–58；同目录 explore-role.md:20–24）。修正前 Explore 直接要求委托必要的实践问题；现在 Design loop 转向下方的分流，交接段只说明“委托时”如何交接，而 common 仅对反复尝试或大输出要求委托（.pi/skills/xirang-explore/SKILL.md:53–61；.pi/skills/xirang-common/SKILL.md:54–56）。因此主 Agent 自己做完这个决定方案的短实验，仍符合当前工作面，却不符合该 Contract。重复尝试、大输出和需要用户实时参与的分支均有正确指引；普通事实可直接查证，也不受此 finding 影响。这里确认的是委托指令的遗漏，未观察到实际错误派工。Recurs: 6a3f2311ed9b89964e1267e1ff4f75f12339d06b；上轮的 Apply 入口遗漏已修，本例是抽取共享分流时在 Explore 引入的相邻回归。"
+      ],
+      "recordedRevision": 5
     }
   ],
   "opt": null,
