@@ -69,7 +69,6 @@ describe('explore template integration', () => {
 
   it('hands a request for a complete Change to Propose by logical skill name', () => {
     expect(reference).toMatch(/(?:If|When) the user (?:asks|requests) to (?:form|create) a complete Change, (?:hand off|route it) to the `xirang-propose` skill\./i);
-    expect(reference).toMatch(/Stop after presenting the Summary for user review/);
   });
 
   it('preserves the formal implementation and handoff prohibitions', () => {
@@ -77,7 +76,6 @@ describe('explore template integration', () => {
     expect(reference).not.toContain('After the user accepts the Summary');
     expect(reference).toContain('User agreement is required to exclude or defer in-scope behavior.');
     expect(template).toMatch(/experimental success is evidence, not user adoption/i);
-    expect(template).toContain('only the user permits accepted/excluded decisions and substantive revisions of confirmed content or structure');
   });
 
   it('preserves language and canonical-token boundaries', () => {

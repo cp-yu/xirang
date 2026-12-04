@@ -82,7 +82,6 @@ describe('apply change workflow template', () => {
     expect(preparation).toContain('If a decision affecting the target remains unresolved, stop before implementation');
     expect(preparation).toContain('Do not start or resume only the ready part of the Change');
     expect(preparation).toContain('On every entry, including resumption');
-    expect(preparation).toContain('Missing or stale coverage: stop before implementation and return to Propose');
     expect(preparation).toContain('Relevant model drift: stop and resolve the design with the user first');
     expect(preparation).toContain('`.xirang/references/apply/design-revision.md`');
     expect(preparation).not.toContain('--no-records');

@@ -9,7 +9,7 @@ If a required opinion is missing or invalid, do not count it as PASS or FAIL. Fo
 
 Before delegating, read `.xirang/references/apply/implementation.md` if not already available and complete its guarantee check. Identify the reviewed commit alongside its guarantee list in the conversation before dispatch.
 
-Read `.xirang/references/quality/review-findings.md` when handling QUESTION or FAIL findings. Use a new Reviewer for the initial full-change Review and for post-Opt or baseline defect repair Review. After a failed full-change Review, follow `.xirang/references/quality/correction-review.md`.
+Read `.xirang/references/quality/review-findings.md` when handling QUESTION or FAIL findings. Start a new Reviewer for each assignment except the incremental correction Review following a failed full-change Review. After a failed full-change Review, follow `.xirang/references/quality/correction-review.md`.
 
 For formal Review, consolidate only opinions from the same delegated kind and reviewed commit. Once all required dimensions have returned valid opinions, record one opinion with that kind, a concise summary and merged findings. Use `reviewKind: full-change` for a full-change assignment; preserve `incremental` for those assignments. Record PASS only if all dimensions passed; otherwise record FAIL. Use the schema in .xirang/references/quality/cli.md.
 
