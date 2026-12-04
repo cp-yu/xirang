@@ -29,7 +29,7 @@ skill 与 reference 中读取或加载 reference 的指令，含义为具备其�
 
 #### 关键路径、决策分级与大输出
 
-common SHALL 定义 Key path：Change 作出一项或多项改进，其关键路径保证是承载这些改进、构成该 Change 主要交付内容的保证；任一关键路径保证失守，Change 即未达成目的；Change 可以没有关键路径保证。common 只给出该定义，不列举各阶段义务；各阶段对关键路径保证的命名、取证与审查规则写在各自 skill 或 reference 中并引用该定义。
+common SHALL 定义 Key path：Change 作出一项或多项改进，其关键路径保证是承载这些改进、构成该 Change 主要交付内容的保证；任一关键路径保证失守，Change 即未达成目的；每项改进均由关键路径保证承载。common 只给出该定义，不列举各阶段义务；各阶段对关键路径保证的命名、取证与审查规则写在各自 skill 或 reference 中并引用该定义。
 
 common SHALL 定义 Decision tiers，所有阶段在让用户参与前先对每个待决事项分级；各阶段引用该分级，不另行维护判定标准或问法：
 

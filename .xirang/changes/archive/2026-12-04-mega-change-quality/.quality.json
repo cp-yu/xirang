@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 5,
+  "changeId": "mega-change-quality",
+  "revision": 10,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "9a92844d155d22690d4caa8b76b8f4d2edfe07e1",
+      "result": "FAIL",
+      "summary": "已审查完整累计 Change 的完整性、正确性、一致性和清理情况。Seal/Status 的新门禁与 Opt 后提交关联成立（src/core/quality/engine.ts:309–335、366–423；test/commands/quality.test.ts:60–76、383–408）。D5 的内聚与耦合指导已投影，D6 的单处规则可从项目配置读出（.xirang/references/apply/implementation.md:25–26；.pi/agents/xirang-optimizer.md:36；.xirang/config.yaml:6–18）。阻塞项集中在提前审查的提交证据、派发测试和两处协议不一致。审查期间 HEAD 未移动；Quality 历史为空。",
+      "findings": [
+        "CRITICAL [design D4: 下一次提前审查的受审提交须包含已记录的意见] — 派发器证明了两个工作区读出的 reviews 相同，却没有证明该意见在受审提交里。.xirang/references/apply/partial-review.md:8–20、28–48 允许先准备独立检出；提交树比较和 Git 状态检查只覆盖 groupCheck.paths，默认不含 .quality.json。我对 HEAD 的生成脚本做了受控输入验证：源有意见、干净的目标没有时返回 defer；两边都含已提交意见时返回 launch；若准备后的目标工作区也有同一条未提交意见，而受审提交不含它，仍返回 launch。这是静止状态下即可发生的误放行，不需要并发竞争。test/core/templates/apply-change.test.ts:294–322 只覆盖前两种状态；结果证明了脚本的判定，没有观察到 Agent 实际误派发。",
+        "CRITICAL [apply-quality-integration / Key Acceptance Cases: 派发测试须验证历史比较，而非命令选项顺序] — test/core/templates/apply-change.test.ts:307–322 先用测试自己拼出的 argv 运行 CLI，再要求脚本提供的 argv 与之逐项相等。把脚本中的 `--history --json` 等义改写为 `--json --history`，真实只读 CLI 返回相同结果；但该断言会抛错，脚本在 .xirang/references/apply/partial-review.md:47–50 将其转成 defer，已提交意见本应 launch 的断言随即失败。这违反 .xirang/config.yaml:60–62 的等义改写要求。所给 mutant/equivalent 日志针对 Reviewer 检出准入测试，不是这个派发测试。当前测试确实观察到了真实 Quality 写入和读取，问题在于把选项顺序也设成了通过条件。",
+        "CRITICAL [quality-orchestration / 显式 subagent delegation 指令: incremental 的委派对象] — 协调者的现行 Contract 在 .xirang/model/elements/quality-orchestration.md:34–36 仍把 incremental 对象列为 Opt 后累计工作、基线缺陷修复、失败 Review 后修正三类；没有 Apply 中途已完成目标。`git ls-tree -r --name-only HEAD .xirang/changes/mega-change-quality/elements/quality-orchestration.md` 为空，因此该 Section 在目标模型中保持原样。反之，Reviewer 侧 Delta 已要求第四类对象（.xirang/changes/mega-change-quality/elements/reviewer-protocol.md:18–24），实际协调者也会发出这种委派（guidance/references/apply/partial-review.md:57–61）。同一份提前审查委派符合派发指导，却无法按协调者 Contract 的对象列表解释；另外三类仍一致。",
+        "CRITICAL [reviewer-protocol / Reviewer 角色与硬约束: 生成的 Role 使用已确认的字面说明] — .xirang/changes/mega-change-quality/elements/reviewer-protocol.md:12–14 明确指定第二段以 `or a group of completed goals selected for early partial Review during Apply.` 收尾。guidance/agents/reviewer.md:13–15 和生成的 .pi/agents/xirang-reviewer.md:11–13 都把该对象改写并移到了列表首位。首段吻合，第二段的四类对象在语义上也齐全，但没有交付 Contract 明确要求的字面内容。这是提交终态对照的结论，不需要增加散文精确匹配测试。",
+        "QUESTION [design D1: “每项改进由各自的 key-path 保证承载”] — 是否仍允许一个有改进目标的 Change 没有任何 key-path 保证？按 D1 的字面要求，新 Declaration 已准确采用确认原文（.xirang/changes/mega-change-quality/elements/change.md:7–8）；但现行 Apply 和 common Contract 都明确允许没有关键路径保证，实际 common 也告诉 Agent `A Change may have none.`（.xirang/model/elements/apply.md:144–148；.xirang/model/elements/skill-generation.md:32；.pi/skills/xirang-common/SKILL.md:26–28）。区别会影响没有点名关键路径时，Apply 是可判定为零项，还是必须为每项改进识别保证。按本次明确要求的 Declaration 原文判断 D1 已落实；不自行裁定旧例外失效。"
+      ],
+      "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "10d9c7ea1b0ebc7f39f64137d9e46fd1fbd54242",
+      "result": "PASS",
+      "summary": "9a92844d 的四条 CRITICAL 均已修正，QUESTION 的 A 裁定已落实。① `.quality.json` 已纳入提交树、自查快照与独立检出的比较：两处工作区复制同一未提交意见不能再派发；意见已提交且历史一致时可派发；首次没有 Quality 记录不被误拒（.xirang/references/apply/partial-review.md:6–14、28–48；test/core/templates/apply-change.test.ts:303–324、379–391）。② 两处集成测试现在用脚本实际给出的 cwd 和 argv 执行 CLI，不再固定选项顺序；独立只读运行确认交换 `--history` 与 `--json` 输出相同，去掉 `--history` 则缺少所需历史（test/core/templates/apply-change.test.ts:23–28、314–324、513–524）。③ 协调者与 Reviewer 现在都列出四类 incremental 对象；只有明确标为提前审查并点名已完成目标的委派才享有 detached 例外（.xirang/changes/mega-change-quality/elements/quality-orchestration.md:12–14；guidance/references/quality/review.md:6–8；.pi/agents/xirang-reviewer.md:23–37）。④ 逐字比较确认 Reviewer Role 两段均与协议一致（.xirang/changes/mega-change-quality/elements/reviewer-protocol.md:12–14；guidance/agents/reviewer.md:13–15；.pi/agents/xirang-reviewer.md:11–13）。A 裁定在生成入口一致：每项改进至少有一项关键路径保证，设计未点名时由 Apply 识别，提前审查仍可选（.pi/skills/xirang-common/SKILL.md:26–28；.xirang/references/apply/implementation.md:12–15；.xirang/references/apply/partial-review.md:4–6）。审查期间 HEAD 未移动；本意见不替代后续 full-change Review。",
+      "findings": [],
+      "recordedRevision": 2
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "10d9c7ea1b0ebc7f39f64137d9e46fd1fbd54242",
+      "result": "FAIL",
+      "summary": "完整累计审查发现一个阻塞项：提前 incremental Review 的派发脚本可以正确返回 launch，但实施循环没有把协调者引到完整的 Reviewer 委派指令。Seal/Status 的顺序门禁、Opt 后提交关联、独立检出准入和已提交 Quality 历史的核对均有对应实现与测试证据（src/core/quality/engine.ts:309–345、366–423；test/commands/quality.test.ts:60–76；test/skills/reviewer-skill-content.test.ts:75–145；test/core/templates/apply-change.test.ts:303–325）。每项改进的关键路径、Apply/Optimizer 的内聚与耦合要求及项目配置限定也已投影（.pi/skills/xirang-common/SKILL.md:26–28；.xirang/references/apply/implementation.md:12–15、26；.pi/agents/xirang-optimizer.md:36；.xirang/config.yaml:6–18）。所给本提交套件日志为 2833 通过、2 跳过；这不是 Agent 实际完成提前委派的运行记录。审查前后 HEAD 相同，未修改项目。",
+      "findings": [
+        "CRITICAL [quality-orchestration / 显式 subagent delegation 指令：提前 incremental 委派必须提供 Reviewer 所需输入] — 从没有预载 Review 指导的 Apply 实施循环进入，.pi/skills/xirang-apply-change/SKILL.md:24–28 在组提交后引向 partial-review.md，却把 quality/review.md 的读取安排在全部目标完成之后。提前派发入口确实指定了 cwd、projectRoot、incremental、提前审查标记和目标，但没有要求在委派消息中传 changeName，也没有转到负责 Pi 后台运行及不可复现证据“路径 + commit”的共同指令（.xirang/references/apply/partial-review.md:28–34、55–61；.xirang/references/quality/review.md:4–6）。脚本用 changeName 查询历史不等于把它传给 Reviewer。按此入口列明的字段发出委派，Reviewer 会因缺少 changeName 而无法确定 changeDir；普通 full-change 入口则会读到完整规则（.pi/agents/xirang-reviewer.md:11–23、37–39）。`git grep -nE 'quality/review\\.md|file path and commit|Pi Reviewers run in the background' HEAD -- .xirang/references/apply/partial-review.md .xirang/references/apply/implementation.md` 无匹配。现有测试观察到的是 launch 决策和后台指令在另一文件中存在；即使提前入口从未传出 changeName，它们仍能通过（test/core/templates/apply-change.test.ts:303–325、707–711）。这是可定位的指令路由缺口，不是声称已观察到真实 Agent 漏传。应在提前派发时引到共同委派规则，而不提前进入 Change-level Review。Recurs: 9a92844d155d22690d4caa8b76b8f4d2edfe07e1；此前意见指出的第四类委派对象已补入 Contract，本项是同一委派路径此前已可见、但未指出的入口遗漏。",
+        "WARNING [apply-quality-integration / Key Acceptance Cases：派发测试应使用与受审源码一致的 CLI] — 新的历史读取辅助函数运行 bin/xirang.js，而该入口导入 dist/cli/index.js；同一测试写入意见时却用 runCLI 从 src 加载 CLI（test/core/templates/apply-change.test.ts:23–28、309–324；bin/xirang.js:1–5；test/helpers/run-cli.ts:8–10、113–120）。`pnpm test` 不重建 dist，测试的全局构建钩子也是空实现（package.json:46–54；vitest.setup.ts:1–6；test/helpers/run-cli.ts:177–179）。因此本次日志能证明已运行的 CLI 接受所给参数，却不能靠该测试本身保证以后读取的就是当前源码：若源码改变历史输出而本地 dist 仍是旧版，该派发测试仍可能绿。建议让读写使用同一源码版本，或在测试前验证构建产物新鲜度。未发现本次运行实际使用了陈旧产物。"
+      ],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "faf507e1c8ba7e71a300c3e6427889f7521ae55c",
+      "result": "FAIL",
+      "summary": "上次的委派入口缺陷已修正。提前审查在 launch 前读取共同委派规则，取得 changeName、实际 checkout、审查对象、外部证据交接和 Pi 后台运行要求；派发后继续实施，不提前进入 Change-level Review。普通完整审查、失败后的修正审查及 Opt 后补审仍保留各自门禁（.pi/skills/xirang-apply-change/SKILL.md:24–29；.xirang/references/apply/partial-review.md:55–61；.xirang/references/quality/review.md:4–22）。本轮 FAIL 针对修正中修改的持久测试，不是委派指令仍然错误。所给套件日志为 2833 通过、2 跳过；入口测试观察的是生成文本，其他派发用例执行了 Git/CLI 命令，均不证明真实 Agent 已执行这次提前委派。审查前后 HEAD 未变。",
+      "findings": [
+        "CRITICAL [apply-quality-integration / Key Acceptance Cases：提前委派的持久测试不得把普通措辞当协议] — test/core/templates/apply-change.test.ts:707–713 扩展了同一个测试，却保留了对 `Pi Reviewers run in the background so environment extensions are available` 整句的精确匹配。Contract 要求的是后台运行及扩展可用，并未指定这句英文（.xirang/changes/mega-change-quality/elements/quality-orchestration.md:12–14）；项目规则明确要求等义改写通过（.xirang/config.yaml:60–62）。我在内存中对已提交文本执行该测试的两个判定：原文通过；仅将该句改为 `Run Pi Reviewers in the background to make the environment extensions available` 就失败。反向核查中，把共同规则的读取从 launch 移到仅 defer 时，测试仍通过，因为路径提取器只检查文件里是否出现该路径（test/helpers/common-guidance.ts:33–38）。所给红灯证明测试能发现整条引用被删除，等义日志证明所选的一次改写能通过；两者都不消除上述误报。保留有价值的路径检查即可，不必让调度说明逐字成为测试条件；当前 launch 分支的语义已有生成终态可核对。Recurs: 9a92844d155d22690d4caa8b76b8f4d2edfe07e1；此前失败的是把选项顺序当协议，该处已修好。本次是修正扩展的测试沿用了原有散文断言，不是旧的参数顺序问题回归。"
+      ],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "0bc410f616d98cb4949690b82f9f607e514c1ea2",
+      "result": "PASS",
+      "summary": "上轮阻塞项已解决。持久测试现在只检查提前审查入口是否引用共享委派文件，不再锁定 Pi 后台调度的英文措辞（test/core/templates/apply-change.test.ts:707–710；test/helpers/common-guidance.ts:33–38）。独立内存核对确认：等义改写保留引用时通过，改指其他文件时失败；所给日志也显示旧措辞断言遇等义改写失败、修正后通过，相关 49 项测试通过。委派指令本身未变：提前审查仍在 launch 前读取共同规则并留在实施循环，共同规则仍要求 Pi 后台运行（.xirang/references/apply/partial-review.md:55–59；.xirang/references/quality/review.md:4–8）。路由测试验证的是生成文本中的引用；launch 时机由提交终态核对，Git/CLI 派发检查不证明真实 Agent 已执行后台委派。审查前后 HEAD 一致。",
+      "findings": [],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "0bc410f616d98cb4949690b82f9f607e514c1ea2",
+      "result": "FAIL",
+      "summary": "完整累计审查发现一项阻塞：提前 incremental Review 已能正确派发，但并行审查多个必需维度时，实施循环没有把各维度的结果合并成一条 Quality 意见再清理检出。Seal/Status 的写入顺序门禁、Opt 后提交关联、独立检出准入和已提交 Quality 历史比对均有对应证据（src/core/quality/engine.ts:309–345、366–423；test/commands/quality.test.ts:60–76、383–408；test/skills/reviewer-skill-content.test.ts:75–145；test/core/templates/apply-change.test.ts:303–325）。关键路径识别、内聚与耦合指导及项目配置限定也已投影（.pi/skills/xirang-common/SKILL.md:26–28；.xirang/references/apply/implementation.md:12–15、25–26；.pi/agents/xirang-optimizer.md:36；.xirang/config.yaml:6–18）。faf507e1 之后未改产品源码或生成指导；本次修改的入口测试已有 HEAD 的变异、等义及聚焦运行记录。这些运行不证明真实 Agent 的返回处理。审查前后 HEAD 相同，未修改项目。",
+      "findings": [
+        "CRITICAL [quality-orchestration / 显式 subagent delegation 指令：收齐有效结果后合并为一条 Review opinion] — 同一组目标若委派两个必需维度，先返回的 PASS 不能单独入库，也不能据此删除另一位 Reviewer 仍在使用的检出；两个维度分别 PASS、FAIL 时，应只记录一条保留双方 findings 的 FAIL（.xirang/changes/mega-change-quality/elements/quality-orchestration.md:12–14）。提前入口明确要求只跟随共同委派段、留在实施循环；共同段允许维度并行并核对 commit，但提前入口随后指示在一份有效意见返回时记录它并删除检出（.xirang/references/apply/partial-review.md:55–61；.xirang/references/quality/review.md:4–10）。Apply skill 虽指定主 Agent 负责合并，却未给出该分支的收齐与写入条件（.pi/skills/xirang-apply-change/SKILL.md:53–57）。`git grep -nE 'consolidate only opinions|all required dimensions|Record PASS only' HEAD -- .xirang/references/quality/review.md .xirang/references/apply/partial-review.md .pi/skills/xirang-apply-change/SKILL.md` 唯一命中 review.md:20，位于提前入口不执行的 Change-level Review 段。若逐条写，PASS→FAIL 可留下两条记录，FAIL→同提交 PASS 则会被 CLI 拒绝（src/core/quality/engine.ts:223–231）。单 Reviewer 提前审查不受此问题影响；普通 Change-level 和失败后的修正审查有明确的合并步骤（.xirang/references/quality/review.md:14–22；.xirang/references/quality/correction-review.md:4–8）。现有测试观察到 launch、历史读写和共享引用，未观察并行结果收齐、合并或清理时机（test/core/templates/apply-change.test.ts:303–325、707–710）。这是指令层可定位的缺陷，不是声称已观察到真实 Agent 提前写入。将正式意见的合并规则纳入提前入口实际遵循的共同段，并让记录和清理发生在该轮完成后即可。Recurs: 10d9c7ea1b0ebc7f39f64137d9e46fd1fbd54242；此前指出的派发输入路由已修好，本项是同一正式提前审查路径上此前遗漏的返回端。",
+        "WARNING [apply-quality-integration / Key Acceptance Cases：派发测试应读取与受审源码一致的 CLI 历史] — 测试从 src 写入意见，却通过 bin/xirang.js 导入本地 dist 读取历史（test/core/templates/apply-change.test.ts:23–28、309–324；bin/xirang.js:1–5；test/helpers/run-cli.ts:8–10、113–120）。pnpm test 不重建 dist，测试构建钩子为空（package.json:45–54；vitest.setup.ts:1–6；test/helpers/run-cli.ts:177–179）。现有日志证明被调用的 CLI 在这些输入下返回了预期结果；若当前源码的历史读取退化而 dist 仍是旧版本，这项派发测试可能继续通过。未发现本次实际用了陈旧产物。Recurs: 10d9c7ea1b0ebc7f39f64137d9e46fd1fbd54242；此前警告的读写版本分离仍在，不是新的门禁回归。"
+      ],
+      "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "d579590af1b36019728d7f5872232800c6a6e802",
+      "result": "PASS",
+      "summary": "0bc410f6 的阻塞项已修正。提前审查入口现在整轮遵循共同委派规则：只合并同一 reviewKind、同一受审提交的全部必需维度，不逐条入库。无论 PASS 或 FAIL 先返回，都须等齐；全部通过才记一条 PASS，任一失败则合并 findings 记一条 FAIL。缺失或无效返回不写入，检出不再固定于受审提交则丢弃整轮；轮次完整但 full-change 已派发也不写入。只有所有 Reviewer 都已用毕且不再需要重试时才移除检出（.xirang/references/quality/review.md:4–10；.xirang/references/apply/partial-review.md:55–63）。普通 full-change、修正复审和 Opt 后补审仍保留各自的入口与门禁（.xirang/references/quality/review.md:12–22；.xirang/references/quality/correction-review.md:4–8）。结论依据已提交的指令和生成面；全套日志为 2833 通过、2 跳过，提交后投影校验为 9 通过，均不证明真实 Agent 已执行过并行返回与清理。本意见仅覆盖指定修正及其影响，不替代新的 full-change Review。审查前后 HEAD 未变。",
+      "findings": [],
+      "recordedRevision": 7
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "d579590af1b36019728d7f5872232800c6a6e802",
+      "result": "PASS",
+      "summary": "完整累计 Change 未发现阻塞项。Seal 与 Status 共用同一 Review 门禁：较早的 incremental FAIL 可由后续 full-change PASS 覆盖，反向顺序仍阻塞；Opt 起点和变更交付后的补审关联保持不变（src/core/quality/engine.ts:309–345、366–423；test/commands/quality.test.ts:60–76、393–408）。提前审查入口现已接通完整委派规则：收齐同一提交、同一类别的全部必需维度后只合并一条意见，迟到不写，仍有 Reviewer 或仍需重试时不清理检出（.xirang/references/quality/review.md:4–10；.xirang/references/apply/partial-review.md:55–63）。独立执行 HEAD 中的派发判定，已提交意见得到 launch，两处相同但未提交的意见得到 recheck-or-defer；Reviewer 的 detached 例外也只对标明提前审查的 incremental 放行（.pi/agents/xirang-reviewer.md:23–37；test/skills/reviewer-skill-content.test.ts:75–145）。关键路径识别、设计建议位置、Apply 与 Optimizer 的内聚及耦合原则、项目专属提示词规则均已投影（.pi/skills/xirang-common/SKILL.md:26–28；.xirang/references/apply/implementation.md:14–15、26；guidance/references/artifacts/design.md:27–32；guidance/references/propose/drafting.md:14–18；.pi/agents/xirang-optimizer.md:35–36；.xirang/config.yaml:18）。历史阻塞项在本次受审状态已解决。当前提交的全套日志为 156 个文件通过、2833 项通过、2 项跳过；这证明所运行的测试结果，不证明真实 Agent 曾执行过并行收齐、写入或清理。审查前后 HEAD 一致。",
+      "findings": [
+        "WARNING [apply-quality-integration / Key Acceptance Cases: 派发测试应读取与受审源码一致的 CLI 历史] — 测试通过 src 写入意见，却启动 bin/xirang.js 从 dist 读取两处历史（test/core/templates/apply-change.test.ts:23–28、309–324；test/helpers/run-cli.ts:8–10、113–120；bin/xirang.js:1–5）。因此测试确实观察了子进程在指定 cwd 和参数下的结果；但若修改源码后未重建 dist，源码中的历史输出即使已经退化，该用例仍可通过。prepare 会构建，pnpm test 本身不会，测试构建钩子也是空实现（package.json:45–54、60–64；vitest.setup.ts:1–6；test/helpers/run-cli.ts:177–179）。未发现本轮实际读到了陈旧产物。Recurs: 0bc410f616d98cb4949690b82f9f607e514c1ea2；这是此前已记录、仍存在的测试风险，不是本次收齐修正引入的回归。"
+      ],
+      "recordedRevision": 8
+    }
+  ],
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "inspection-1",
+        "baseCommit": "d579590af1b36019728d7f5872232800c6a6e802",
+        "resultCommit": "d579590af1b36019728d7f5872232800c6a6e802",
+        "summary": "只读检查完成；未保留改动，无新增补审义务。",
+        "findings": [
+          "可在子模块状态测试中少启动六个 CLI 进程；耗时收益未测量，保留真实历史读取覆盖，本次不实施。",
+          "派发测试读取 dist 仍要求先重建 CLI；本轮已重建。"
+        ],
+        "recordedRevision": 9
+      }
+    ]
+  },
+  "seal": {
+    "commit": "d579590af1b36019728d7f5872232800c6a6e802",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "TypeScript 编译、本地全套 Vitest、提交后生成面一致性及 Change 校验。",
+    "assessment": "d579590a 已取得独立 full-change PASS；本地 CLI 和 Git 路径已验证；指令投影已核对，不据此断言真实 Agent 并行行为。只读 Opt 未改变受审实现。"
+  }
+}

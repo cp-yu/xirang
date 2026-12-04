@@ -569,7 +569,7 @@ describe('quality v5 single-file protocol', () => {
     await expect(fs.access(path.join(outsideDir, 'c1'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('requires a passing full-change Review and all latest kinds to pass before sealing', async () => {
+  it('requires a passing full-change Review and a passing latest independent Review before sealing', async () => {
     await expect(recordQualitySeal({
       changeDir, projectRoot: root, expectedRevision: 0,
       seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },

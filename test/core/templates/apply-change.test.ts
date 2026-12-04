@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { phaseReferenceMentions, projectReferenceRoutes, workflowReference } from '../../helpers/common-guidance.js';
 import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -17,6 +19,13 @@ import { getXirangProposeSkillTemplate } from '../../../src/core/templates/workf
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
 import { assembleGuidance } from '../../../src/core/templates/guidance-source.js';
 import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
+
+// Exercise the command supplied by the generated dispatch rule, including its actual cwd and flags.
+function readQualityHistory(cwd: string, args: string[]) {
+  const executable = fileURLToPath(new URL('../../../bin/xirang.js', import.meta.url));
+  const result = spawnSync(process.execPath, [executable, ...args], { cwd, encoding: 'utf8', timeout: 10_000 });
+  return { cwd, exitCode: result.status, output: result.status === 0 ? JSON.parse(result.stdout) : null };
+}
 
 const applyReference = (path: string) => {
   const reference = getApplyChangeSkillTemplate().referenceFiles?.find((file) => file.path === path);
@@ -291,12 +300,32 @@ describe('apply change workflow template', () => {
     }
   });
 
-  it('keeps partial opinions advisory', () => {
-    const review = applyReference('references/apply/partial-review.md');
-
-    expect(review).toContain('reviewKind=partial');
-    expect(review).toContain('Never record a partial opinion in Quality.');
-  });
+  it('defers early Review until the selected commit includes the recorded incremental opinion', async () => {
+    const { cwd, git, capture, checkout, dispatch, initialize, cleanup } = partialReviewFixture(applyReference('references/apply/partial-review.md'));
+    try {
+      initialize();
+      git('add', '.');
+      git('commit', '-qm', 'first group');
+      const head = () => git('rev-parse', 'HEAD').toString().trim();
+      const opinion = { reviewKind: 'incremental', commit: head(), result: 'FAIL', summary: 'Early finding.', findings: [] };
+      const result = await runCLI(['quality', 'review', 'example', '--input', JSON.stringify(opinion), '--version', '0'], { cwd });
+      expect(result.exitCode, result.stderr).toBe(0);
+      const qualityFile = join('.xirang', 'changes', 'example', '.quality.json');
+      const nextDispatch = (copyUncommitted = false) => {
+        const selected = head();
+        const detached = checkout(selected);
+        if (copyUncommitted) writeFileSync(join(detached, qualityFile), readFileSync(join(cwd, qualityFile)));
+        return dispatch(selected, capture(), detached, readQualityHistory).action;
+      };
+      expect(nextDispatch()).toBe('defer');
+      expect(nextDispatch(true), 'matching uncommitted opinions cannot authorize dispatch').not.toBe('launch');
+      git('add', '--', qualityFile);
+      git('commit', '-qm', 'include early opinion in next group');
+      expect(nextDispatch()).toBe('launch');
+    } finally {
+      cleanup();
+    }
+  }, 120_000);
 
   it('does not allow matching omissions of required partial review inputs', () => {
     const review = applyReference('references/apply/partial-review.md');
@@ -482,28 +511,17 @@ describe('apply change workflow template', () => {
       const prepared = checkout(selected);
       const unprepared = checkout(selected);
       initializeDependency(prepared);
-      const statusArgs = ['quality', 'status', 'example', '--history', '--json'];
-      const histories = new Map();
-      for (const dir of [cwd, prepared, unprepared]) {
-        const result = await runCLI(statusArgs, { cwd: dir });
-        expect(result.exitCode, result.stderr).toBe(0);
-        histories.set(dir, { cwd: dir, exitCode: result.exitCode, output: JSON.parse(result.stdout) });
-      }
-      const actualHistory = (dir: string, args: string[]) => {
-        expect(args).toEqual(statusArgs);
-        return histories.get(dir);
-      };
-      expect(dispatch(selected, checked, unprepared, actualHistory)).toEqual({ action: 'recheck-or-defer', removeCheckout: unprepared });
-      const launch = dispatch(selected, checked, prepared, actualHistory);
+      expect(dispatch(selected, checked, unprepared, readQualityHistory)).toEqual({ action: 'recheck-or-defer', removeCheckout: unprepared });
+      const launch = dispatch(selected, checked, prepared, readQualityHistory);
       expect(launch).toEqual({ action: 'launch', cwd: prepared, projectRoot: prepared });
       expect(readFileSync(join(launch.cwd, submodule, 'entry.txt'), 'utf8')).toBe('dependency input');
       const innerFile = `${submodule}/entry.txt`;
       for (const dir of [cwd, prepared]) writeFileSync(join(dir, innerFile), 'local setup');
       expect(git('-C', prepared, 'status', '--porcelain', '--', innerFile).length).toBe(0);
       expect(git('-C', join(prepared, submodule), 'show', 'HEAD:entry.txt').toString()).toBe('dependency input');
-      expect(dispatch(selected, capture(), prepared, actualHistory).action, 'same uncommitted submodule bytes in both checkouts').toBe('recheck-or-defer');
+      expect(dispatch(selected, capture(), prepared, readQualityHistory).action, 'same uncommitted submodule bytes in both checkouts').toBe('recheck-or-defer');
       for (const dir of [cwd, prepared]) git('-C', join(dir, submodule), 'restore', '--', 'entry.txt');
-      expect(dispatch(selected, capture(), prepared, actualHistory).action).toBe('launch');
+      expect(dispatch(selected, capture(), prepared, readQualityHistory).action).toBe('launch');
       evidencePaths.pop();
       evidencePaths.push(submodule);
       expect(decide(selected, capture()), 'submodule directory without its checked contents').toBe('defer');
@@ -516,7 +534,7 @@ describe('apply change workflow template', () => {
       git('-C', join(prepared, submodule), 'checkout', '--quiet', '--detach', 'FETCH_HEAD');
       evidencePaths.pop();
       evidencePaths.push(innerFile);
-      expect(dispatch(selected, capture(), prepared, actualHistory).action, 'same file at the same unpinned submodule revision').toBe('recheck-or-defer');
+      expect(dispatch(selected, capture(), prepared, readQualityHistory).action, 'same file at the same unpinned submodule revision').toBe('recheck-or-defer');
       git('add', '--', submodule);
       git('commit', '-qm', 'review updated dependency');
       expect(decide(git('rev-parse', 'HEAD').toString().trim(), capture(), initializeDependency)).toBe('launch');
@@ -686,10 +704,9 @@ describe('apply change workflow template', () => {
     expect(outline.slice(seal + 1)).toEqual([output]);
   });
 
-  it('keeps Pi Reviewer scheduling in the Apply Review reference', () => {
-    const review = applyReference('references/quality/review.md');
-
-    expect(review).toContain('Pi Reviewers run in the background so environment extensions are available');
+  it('includes the shared Review reference among early Review routes', () => {
+    const earlyReview = applyReference('references/apply/partial-review.md');
+    expect(projectReferenceRoutes(earlyReview)).toContain('.xirang/references/quality/review.md');
   });
 
   it('keeps flow details in step references instead of the skill outline', () => {

@@ -42,15 +42,15 @@ Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Appl
 
 ### Section: Apply 完成全部 Tasks 后统一进入 Change 级 Review
 
-`xirang-apply-change` workflow SHALL 将每个目标作为实施与验证闭环；单个目标完成 SHALL NOT 触发 Change-level Review、Optimization 或 workflow handoff。一组已完成目标满足提前部分审查条件时，主 Agent 可发起可选的 `partial` Review；它不是 Change-level Review，不切换阶段、不写入 Quality，也不替代全部完成后的 Change-level Review。全部未完成目标与 Required Corrections 完成、且关键路径保证已在用户实际入口取得证据后 SHALL 进入 Change-level Review。普通实现在该闭环后接受 Change-level Review；full-change Review 失败后的修正 SHALL 按 `.xirang/references/quality/correction-review.md` 先接受针对修正的 incremental Review，通过后再由新的 Reviewer 接受 full-change Review，Seal 仍要求最新 full-change Review 通过；其他修正在 recovery 完成后重新接受 Change-level Review。Optimization 的累计保留改动 SHALL 在 Seal 前独立 Review，按影响选择全量或增量，允许累计多批后审查；Seal 证据缺口须补齐，基线缺陷修复必须经针对性的独立 incremental Review，不强制每项优化重做整 Change Review。
+`xirang-apply-change` workflow SHALL 将每个目标作为实施与验证闭环；单个目标完成 SHALL NOT 触发 Change-level Review、Optimization 或 workflow handoff。一组已完成目标满足提前部分审查条件时，主 Agent 可发起可选的提前部分审查，其意见以 `incremental` 写入 Quality；它不是 Change-level Review，不切换阶段，也不替代全部完成后的 Change-level Review。全部未完成目标与 Required Corrections 完成、且关键路径保证已在用户实际入口取得证据后 SHALL 进入 Change-level Review。普通实现在该闭环后接受 Change-level Review；full-change Review 失败后的修正 SHALL 按 `.xirang/references/quality/correction-review.md` 先接受针对修正的 incremental Review，通过后再由新的 Reviewer 接受 full-change Review，Seal 仍要求最新 full-change Review 通过；其他修正在 recovery 完成后重新接受 Change-level Review。Optimization 的累计保留改动 SHALL 在 Seal 前独立 Review，按影响选择全量或增量，允许累计多批后审查；Seal 证据缺口须补齐，基线缺陷修复必须经针对性的独立 incremental Review，不强制每项优化重做整 Change Review。
 
 - **普通目标完成不提前切换阶段**
   - 一个目标的实际验证已通过并勾选
   - Apply SHALL 保持 Phase 0，直到全部目标与 Required Corrections 完成
 
 - **提前部分审查不改变阶段**
-  - 一组高风险目标完成并提交，主 Agent 在独立检出上发起 partial Review
-  - Apply SHALL 继续其余目标并保持 Phase 0；partial 意见不进入 Quality
+  - 一组建立关键路径保证的目标完成并提交，主 Agent 在独立检出上发起提前部分审查
+  - Apply SHALL 继续其余目标并保持 Phase 0；意见以 incremental 写入 Quality，不满足 Change-level Review
 
 - **全部完成后统一 Review**
   - 所有目标与 Required Corrections 已完成，关键路径保证已在用户实际入口取得证据

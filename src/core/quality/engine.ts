@@ -377,14 +377,24 @@ async function postOptReviewGap(record: QualityRecord, projectRoot: string, seal
   return covered ? 'SEAL_REVIEW_COMMIT_MISMATCH' : 'POST_OPT_REVIEW_REQUIRED';
 }
 
+function reviewGateGaps(reviews: QualityReviewOpinion[]): QualityStatusGap[] {
+  const latest = latestReviewsByKind(reviews);
+  const full = latest.get('full-change');
+  const incremental = latest.get('incremental');
+  const gaps: QualityStatusGap[] = [];
+  if (full?.result !== 'PASS') gaps.push('FULL_CHANGE_REVIEW_REQUIRED');
+  if (incremental?.result === 'FAIL' && (!full || incremental.recordedRevision > full.recordedRevision)) {
+    gaps.push('INCREMENTAL_REVIEW_REQUIRED');
+  }
+  return gaps;
+}
+
 export async function recordQualitySeal(input: {
   changeDir: string; projectRoot: string; expectedRevision: number; seal: QualitySeal;
 }): Promise<QualityRecord> {
   const current = await readQualityRecord(input.changeDir);
   if (current.revision !== input.expectedRevision) fail(staleQualityRevision, `Expected revision ${input.expectedRevision}, current revision is ${current.revision}.`);
-  const latestReviews = latestReviewsByKind(current.reviews);
-  const fullChange = latestReviews.get('full-change');
-  if (!fullChange || fullChange.result !== 'PASS' || [...latestReviews.values()].some(review => review.result !== 'PASS')) {
+  if (reviewGateGaps(current.reviews).length) {
     fail(sealReviewRequired.code, sealReviewRequired.message);
   }
   if (!current.opt) fail(sealOptRequired.code, sealOptRequired.message);
@@ -401,21 +411,13 @@ export async function readQualityRecordStatus(changeDir: string, projectRoot: st
 }> {
   const record = await readQualityRecord(changeDir);
   if (record.revision === 0) return { status: 'needs_review', qualityStatus: 'missing', revision: 0, record, gaps: ['FULL_CHANGE_REVIEW_REQUIRED'] };
-  const latestReviews = latestReviewsByKind(record.reviews);
-  const fullChange = latestReviews.get('full-change');
+  const gaps = reviewGateGaps(record.reviews);
   const postOptGap = await postOptReviewGap(record, projectRoot, record.seal?.commit);
-  const status: QualityStatus = !fullChange || fullChange.result !== 'PASS' || [...latestReviews.values()].some(item => item.result !== 'PASS') || postOptGap
+  if (postOptGap) gaps.unshift(postOptGap);
+  const status: QualityStatus = gaps.length
     ? 'needs_review'
     : !record.opt || !record.seal ? 'needs_optimize' : 'all_done';
   if (record.seal) await requireExistingCommit(projectRoot, record.seal.commit);
-  const gaps: QualityStatusGap[] = postOptGap ? [postOptGap] : [];
-  if (!fullChange) gaps.push('FULL_CHANGE_REVIEW_REQUIRED');
-  for (const review of latestReviews.values()) {
-    if (review.result !== 'PASS') {
-      const codes = { 'full-change': 'FULL_CHANGE_REVIEW_REQUIRED', incremental: 'INCREMENTAL_REVIEW_REQUIRED' } as const;
-      gaps.push(codes[review.reviewKind]);
-    }
-  }
   if (!record.opt) gaps.push('OPT_DISPOSITION_REQUIRED');
   if (!record.seal) gaps.push('SEAL_REQUIRED');
   return { status, qualityStatus: 'valid', revision: record.revision, record, gaps };

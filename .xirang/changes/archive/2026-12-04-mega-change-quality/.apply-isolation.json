@@ -1,0 +1,6 @@
+{
+  "method": "branch",
+  "branchName": "mega-change-quality",
+  "originalBranch": "main",
+  "baseCommit": "430f498521f3bf142f13dd2a5dd1e2b5afa05ef0"
+}

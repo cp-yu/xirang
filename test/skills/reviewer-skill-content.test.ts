@@ -10,6 +10,7 @@ import { getReviewerSubagentTemplate } from '../../src/core/templates/workflows/
 
 interface Checkout {
   reviewKind: string | undefined;
+  earlyPartialReview?: boolean;
   currentBranch: string | null;
   branchName: string;
   method?: string;
@@ -21,8 +22,8 @@ interface Checkout {
 
 function checkoutEligibility(prompt: string) {
   const evaluate = markdownDecision(prompt, 'reviewer-checkout-eligibility').runInNewContext();
-  return ({ reviewKind, currentBranch, branchName, method, projectRoot, worktreePath, baseCommit, git }: Checkout): boolean =>
-    evaluate(reviewKind, currentBranch, branchName, method, projectRoot, worktreePath, baseCommit, git);
+  return ({ reviewKind, currentBranch, branchName, method, projectRoot, worktreePath, baseCommit, git, earlyPartialReview }: Checkout): boolean =>
+    evaluate(reviewKind, currentBranch, branchName, method, projectRoot, worktreePath, baseCommit, git, earlyPartialReview);
 }
 
 function normalizePrompt(content: string): string {
@@ -75,13 +76,13 @@ describe('xirang reviewer skill content', () => {
     const instructions = getReviewerSubagentTemplate().prompt;
     const eligibility = checkoutEligibility(instructions);
     const recorded = {
-      reviewKind: 'partial', branchName: 'implementation', currentBranch: 'implementation',
+      reviewKind: 'incremental', earlyPartialReview: true, branchName: 'implementation', currentBranch: 'implementation',
       method: 'worktree', projectRoot: 'recorded-root', worktreePath: 'recorded-root',
       baseCommit: 'base', git: () => ({ status: 0, stdout: 'resolved' }),
     };
     const detached = { ...recorded, currentBranch: null, projectRoot: 'review-root' };
 
-    for (const reviewKind of ['supplemental', 'unknown', '', undefined]) {
+    for (const reviewKind of ['partial', 'supplemental', 'unknown', '', undefined]) {
       expect(eligibility({ ...recorded, reviewKind })).toBe(false);
       expect(eligibility({ ...detached, reviewKind })).toBe(false);
     }
@@ -96,8 +97,9 @@ describe('xirang reviewer skill content', () => {
     }
     for (const reviewKind of ['full-change', 'incremental']) {
       expect(eligibility({ ...recorded, reviewKind })).toBe(true);
-      expect(eligibility({ ...detached, reviewKind })).toBe(false);
+      expect(eligibility({ ...detached, reviewKind, earlyPartialReview: false })).toBe(false);
     }
+    expect(eligibility({ ...detached, reviewKind: 'full-change' })).toBe(false);
   });
 
   it('checks both detached HEAD ancestry bounds using the recorded local branch', () => {
@@ -108,7 +110,7 @@ describe('xirang reviewer skill content', () => {
     const branchName = 'change/review';
     const checkDetached = (baseCommit: string, eligible: boolean) => {
       expect(eligibility({
-        reviewKind: 'partial', currentBranch: git('branch', '--show-current') || null, branchName, baseCommit,
+        reviewKind: 'incremental', earlyPartialReview: true, currentBranch: git('branch', '--show-current') || null, branchName, baseCommit,
         git: (...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' }),
       })).toBe(eligible);
     };

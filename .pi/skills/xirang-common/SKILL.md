@@ -25,7 +25,7 @@ Semantic objects are referenced only by identity. Paths, directories, syntax pos
 
 ## Key path
 
-A Change makes one or more improvements; its key-path guarantees are the ones that carry them, the main content the Change sets out to deliver. If any of them fails, the Change has not achieved its purpose. A Change may have none.
+A Change makes one or more improvements. Each improvement is carried by one or more key-path guarantees: they are the main content the Change sets out to deliver. If any of them fails, the Change has not achieved its purpose.
 
 ## Decision tiers
 
@@ -59,7 +59,7 @@ As main Agent, run experiments that need the user's live participation yourself.
 
 Load guidance on first applicable use, not every stage entry. Every instruction in Xirang skills and references to read or load a reference means having its complete current content available, not rereading it. In the same Agent and project, reuse complete guidance that remains available and current; stage changes alone do not invalidate it. After guidance changes, necessary context loss, a project switch or a new Agent context, obtain the needed guidance again. An old “already read” receipt without the needed content is insufficient. No persistent load ledger or cross-Agent shared-context assumption is required.
 
-Static guidance reuse never replaces current Record, model, configuration, Git or Quality checks. Follow their applicable reload, revision and handoff gates. Keep each complete rule in its single skill or reference; consumers retain only triggers and necessary short reminders.
+Static guidance reuse never replaces current Record, model, configuration, Git or Quality checks. Follow their applicable reload, revision and handoff gates.
 
 ## Large output
 

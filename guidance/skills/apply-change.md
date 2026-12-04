@@ -42,7 +42,7 @@ For workflow-managed artifact writes, load the matching `.xirang/references/arti
 
 1. Step 1: Preparation — follow Preparation below. Follow `.xirang/references/quality/recovery.md` for interrupted optimization, an explicit request to start verification again, or a reported recovery gap.
 2. Step 2: Isolation router — skip this step when Preparation validated existing isolation; otherwise read the one method reference selected by Step 1. Do not load mutually exclusive methods.
-3. Implementation loop — before the first edit or correction, read `.xirang/references/apply/implementation.md`. Process all pending goals and Required Corrections until they are complete. When a group is committed and substantial work remains, consult the partial Review conditions in `.xirang/references/apply/partial-review.md`. Stay in this loop while the advisory review runs.
+3. Implementation loop — before the first edit or correction, read `.xirang/references/apply/implementation.md`. Process all pending goals and Required Corrections until they are complete. When a group is committed and substantial work remains, consult the partial Review conditions in `.xirang/references/apply/partial-review.md`. Stay in this loop while the early Review runs.
 4. [Mode: Delegate Review] Step 3: Review — after all ordinary goals and Required Corrections, read `.xirang/references/quality/review.md` and follow its independent Review and post-Opt routing gates. For QUESTION and FAIL handling, read `.xirang/references/quality/review-findings.md`.
 5. Step 4: Optimization — read `.xirang/references/quality/optimization.md`. For optimization failures, use the optional guidance in .xirang/references/quality/optimization-failure.md.
 6. Step 5: Seal — read `.xirang/references/quality/seal.md`.

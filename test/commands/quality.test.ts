@@ -57,22 +57,23 @@ describe('quality v5 public CLI', () => {
     expect(await fs.readdir(changeDir)).toEqual(before);
   });
 
-  it('reports a distinct status gap for each category of failed Review', async () => {
-    await record('review', { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] }, 0);
-    const gaps = ['OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED'];
-    let revision = 1;
-    for (const [reviewKind, code] of [
-      ['incremental', 'INCREMENTAL_REVIEW_REQUIRED'],
-      ['full-change', 'FULL_CHANGE_REVIEW_REQUIRED'],
-    ] as const) {
-      await record('review', { reviewKind, commit, result: 'FAIL', summary: 'Corrections required.', findings: [] }, revision++);
-      gaps.push(code);
-      const result = await cli(['status', 'c1', '--json']);
-      expect(result.exitCode, result.stderr).toBe(0);
-      const status = await payload(result);
-      expect(status).toMatchObject({ status: 'needs_review', qualityStatus: 'valid', revision });
-      expect([...status.gaps].sort()).toEqual([...gaps].sort());
-    }
+  it('lets a later full-change PASS supersede an early incremental FAIL, but not the reverse', async () => {
+    const opinion = { commit, summary: 'Reviewed.', findings: [] };
+    const failed = { ...opinion, reviewKind: 'incremental', result: 'FAIL' };
+    const status = async () => payload(await cli(['status', 'c1', '--json']));
+    await record('review', failed, 0);
+    expect((await status()).gaps).toEqual(['FULL_CHANGE_REVIEW_REQUIRED', 'INCREMENTAL_REVIEW_REQUIRED', 'OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED']);
+    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'completed goals'], { cwd: root });
+    const completed = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
+    await record('review', { ...opinion, reviewKind: 'full-change', commit: completed, result: 'PASS' }, 1);
+    expect(await status()).toMatchObject({ status: 'needs_optimize', gaps: ['OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED'] });
+    await record('opt', { disposition: 'not_performed', reason: 'No Opt.' }, 2);
+    const seal = { commit: completed, canRun: true, testsExpectedToPass: true, testScope: 'Tests', assessment: 'Verified.' };
+    await record('seal', seal, 3);
+    expect(await status()).toMatchObject({ status: 'all_done', gaps: [] });
+    await record('review', { ...failed, commit: completed }, 4);
+    expect(await status()).toMatchObject({ status: 'needs_review', gaps: ['INCREMENTAL_REVIEW_REQUIRED', 'SEAL_REQUIRED'] });
+    expect((await cli(['seal', 'c1', '--version', '5', '--input', JSON.stringify(seal)])).exitCode).not.toBe(0);
   });
 
   it('rejects the retired review kind in both new opinions and persisted records without rewriting them', async () => {
