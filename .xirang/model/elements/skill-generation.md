@@ -23,9 +23,23 @@ Skill 交付 SHALL 联合组织公共入口、阶段动作和按需指导，使�
 
 common SHALL 交付英文 Philosophy，表达结构化人类意图、统一 Semantic Model、Change 的目标状态及 Plan 的辅助角色、关键语义决策完整性和 Agent 依意图落实项目。该定义片段不承载真实编译器管线、语法细则或阶段执行步骤，不受制品 proseLanguage 覆盖。
 
-用户只加载 common 并表达阶段意图时，Agent SHALL 读取相应阶段 skill；直接加载阶段时补齐缺失 common，保留已选阶段。阶段正文保留职责、动作、输入权威、停止/确认条件及输出交接，完整规则仅在负责的 common/reference 维护，入口保留触发和必要提醒。用户 SHALL 可随时以自然语言切换到任一阶段，切换不要求当前阶段完成或其产出被接受；所选阶段保留自身准备、确认、校验与授权门禁。一次请求涵盖多个阶段时依序完成，不要求用户逐个调用 skill；识别或加载阶段不授权跳过门禁或自动进入下一阶段。该规则只由 common 声明，阶段正文不重复。
+用户只加载 common 并表达阶段意图时，Agent SHALL 读取相应阶段 skill；直接加载阶段时补齐缺失 common，保留已选阶段。阶段正文保留职责、动作、输入权威、停止/确认条件及输出交接，完整规则仅在负责的 common/reference 维护，入口保留触发和必要提醒。用户 SHALL 可随时以自然语言切换到任一阶段，切换不要求当前阶段完成或其产出被接受；所选阶段保留自身准备、确认、校验与授权门禁。请求点名多个阶段时依序完成，不要求用户逐个调用 skill。请求隐含用户未点名的阶段（如在 Explore 中说“实施”隐含先经过 Propose），或 Agent 判断工作应转入另一阶段时，SHALL 先告知用户将经过哪些阶段，经用户同意后才推进；用户已点名全部阶段（如“propose 然后 apply”）时不再确认。点名或已同意的阶段计划即满足中间审阅与开始实施的确认：Propose 完成后呈现 Change 摘要即继续进入 Apply，用户可随时叫停；该摘要仍说明 Propose 自行补充的内容及其依据和位置，以及影响用户判断的警告、证据缺口与覆盖例外，这些说明不阻塞进入 Apply；第 1 类用户裁决与 Apply 中的设计变更仍须用户确认。每次阶段转变 SHALL 告知用户；Apply 中途转入方案实验或设计讨论仍在 Apply 内，同样告知但无需征求同意，而 Agent 判断需从 Apply 转入 Explore 或 Propose 时按上述规则先取得同意。告知 SHALL 与随后继续的工作一并发出，不以只有文字、没有后续工作的告知单独结束回合。识别或加载阶段不授权跳过门禁，也不授权在点名或已同意的阶段计划之外自动进入下一阶段。该规则只由 common 完整声明，阶段正文只在其停止点保留必要提醒。
 
 skill 与 reference 中读取或加载 reference 的指令，含义为具备其完整当前内容，而不是重读；各入口不重复复用限定。同 Agent、同项目且指导仍有效可用时跨阶段复用；新 Agent、必要正文丢失或指导变化时取得所需内容。独立 Reviewer/Optimizer 从各自上下文判断公共依据是否可用，保留受托角色及权限，不重新选择用户阶段。主 Agent 已读不等于子 Agent 已读。
+
+#### 关键路径、决策分级与大输出
+
+common SHALL 定义 Key path：Change 作出一项或多项改进，其关键路径保证是承载这些改进、构成该 Change 主要交付内容的保证；任一关键路径保证失守，Change 即未达成目的；Change 可以没有关键路径保证。common 只给出该定义，不列举各阶段义务；各阶段对关键路径保证的命名、取证与审查规则写在各自 skill 或 reference 中并引用该定义。
+
+common SHALL 定义 Decision tiers，所有阶段在让用户参与前先对每个待决事项分级；各阶段引用该分级，不另行维护判定标准或问法：
+
+1. 用户裁决：会改变已确认承诺、扩大范围、改变业务结果或用户义务、决定重大业务或架构权衡，或多个合理选项的后果是用户在意的。Agent 说明缺口与备选方案，给出推荐及理由，一次只问一个聚焦问题并等待，用户回答前不把该选择当作已定。直接推进或不要提问的请求不提供此类决定；无法取得时报告阻碍，不猜测。
+2. 可推导默认值：能从用户已表达的内容（含最初请求）、已确认约束或常见做法明确得出。Agent 自行决定，并在推导出后的下一次回复中连同推导依据呈现；可多条一并呈现，存在下一个用户裁决问题时与其一起呈现，不为此单独停下等待，也不留到 Design Summary 统一说明。用户回复时未对某条提出异议即视为接受，记录为 Agent 推导而非用户确认；用户可随时推翻。用户已表达的偏好与要求不再重复询问；已确认意图能确定答案时，不请用户修正 Agent 自身的错误。呈现不替代第 1 类所需的确认。
+3. 事实：项目证据或实验能得出。先查证或实验，仍无法确定时才询问用户。
+
+common SHALL 规定：预计命令输出很大时（如完整测试套件、日志、页面 dump 或整个文件），先写入文件，再只读取所需部分（如失败项、汇总统计或相关片段）。该规则适用于所有阶段及加载 common 的 Reviewer、Optimizer；Experimenter 不加载 common，由其角色内容直接规定同一规则。
+
+common 的按需指导表 SHALL 登记：设计、实现或验证依赖外部系统的行为时，读取项目根 `.xirang/references/implementation/external-systems.md`。该入口只在 common 登记，各阶段与读取 common 的内部 Agent 经此取得；阶段 skill 与 Apply 实施指导不另设触发句。
 
 #### 配置与模型读取
 
@@ -75,7 +89,7 @@ stageRules SHALL 为独立于 context 和 rules 的阶段名到字符串数组�
 
 #### Acceptance Case: 阶段复用与新 Agent
 
-同项目从 Explore 到 Propose，公共指导仍有效则只补新增需求；fresh Reviewer 独立取得自己的公共依据，保持只读角色。
+同项目从 Explore 到 Propose，公共指导仍有效则只补新增需求；新委派的 Reviewer 独立取得自己的公共依据，保持只读角色。
 
 #### Acceptance Case: 配置按需消费
 
@@ -103,7 +117,33 @@ description 含 sync:、双引号或换行，在 setup/update 交付的 YAML 中
 
 #### Acceptance Case: 随时切换阶段
 
-Propose 展示修订版本后用户说“开始实现”：直接进入 Apply 并执行其入口核对，不追问是否接受整份 Change。Apply 中用户说“取消应优先于重试，按这个改”：依序更新记录、由 Propose 更新 Change 与覆盖、再回到 Apply，不要求用户逐个调用阶段。用户只说“取消优先”：只记录设计确认，不自动开始实现。
+Propose 展示修订版本后用户说“开始实现”：直接进入 Apply 并执行其入口核对，不追问是否接受整份 Change。Apply 中用户说“取消应优先于重试，按这个改”：Agent 先呈现简短设计变更摘要（改了什么、影响哪些 Section 或决策）并等待用户确认，确认后依序更新记录、由 Propose 更新 Change 与覆盖、再回到 Apply，不要求用户逐个调用阶段。Apply 中用户对 Agent 已呈现的 Review QUESTION 读法作出裁定：该裁定即授权相应修订，不再请求确认。用户只说“取消优先”：只记录设计确认，不自动开始实现。
+
+#### Acceptance Case: 隐含跨阶段先确认阶段计划
+
+在 Explore 中用户说“实施”：Agent 先告知将经过 Propose 与 Apply 并征求同意，同意前不写 Change 制品，也不开始实现。用户同意后，Propose 完成时呈现 Change 摘要并直接进入 Apply，不再停下等待整体审阅或另行请求开工授权；摘要仍指出 Propose 自行补充的一个默认超时及其依据与位置和一条非阻塞警告，但不因此停下；Propose 中发现会扩大范围的缺口时仍停下请用户裁决。用户说“propose 然后 apply”：不再确认阶段计划，进入 Propose 与 Apply 时分别告知。
+
+#### Acceptance Case: 阶段转变告知随工作发出
+
+用户已点名“propose 然后 apply”，Propose 完成：Agent 告知进入 Apply，并在同一回复中发出 Apply 入口核对的工具调用；只有文字告知、没有后续工作而结束回合，不通过。
+
+Apply 中无头登录失败：Agent 告知转入方案实验并在同一回复中开始实验，不停下征求同意。实验表明需要重新设计、Agent 判断应回到 Explore 时，先告知将经过的阶段并取得用户同意，同意前不转入。
+
+#### Acceptance Case: 决策分级
+
+一批待决事项中，“是否扩大到另一个子系统”属第 1 类，一次只问这一个问题并附推荐；“同时只开一个验证窗口”可从已确认约束推出，属第 2 类，Agent 自定并在该问题所在回复中附依据一并呈现，不单独停下；“某接口是否返回所需字段”可由查询或实验得出，属第 3 类，先查证而不询问。用户回答第 1 类问题而未对推导提出异议：该推导记录为 Agent 推导，不标为用户确认；用户之后推翻时按新意见修正。用户说“直接写，不要问我”而第 1 类问题仍未决：报告阻碍，不猜测。
+
+#### Acceptance Case: 关键路径定义
+
+一个 Change 包含两组改进：承载每组改进的保证都是关键路径保证，其中任一失守即判定 Change 未达成目的。common 只给出该定义；阶段义务从各阶段指导读取，common 不列举。
+
+#### Acceptance Case: 大输出写入文件
+
+运行完整测试套件时，主 Agent 将输出写入文件，只读取失败项与汇总统计；Reviewer 运行测试、Experimenter 保存页面 dump 时同样先写入文件，只读取相关片段，不把完整输出读入上下文。
+
+#### Acceptance Case: 外部系统按需入口
+
+设计依赖第三方网站登录流程时，Agent 经 common 按需指导表读取 `.xirang/references/implementation/external-systems.md`；只涉及本地逻辑的工作不读取。Explore skill 与 `apply/implementation.md` 中没有该 reference 的另设触发句。
 
 #### Acceptance Case: 读取指令不等于重读
 
@@ -135,7 +175,7 @@ Apply 恢复时 Review 与 Opt 已完成、尚无 Seal：Agent 先完成当前 C
 | Propose | 准备：开头说明、Readiness boundary、入口提示片段、阶段权限表、设计输入、Documentation and gap handling，以及 Flow 第 1–4 步（确定 ID、收集证据、判断写作条件、确定 Change） | 准备通过后读 `propose/drafting.md`（Drafting and user review、Draft review risk check、第 5–9 步）；制品全部完成后读 `propose/closing.md`（第 10–12 步） |
 | Build | 准备：开头说明、设计输入、Guardrails，以及第 1–6 步（查找记录、检查已有 Candidate、选择探索范围、选择子 Agent 模型、初始化、写 build.md） | 编写读 `build/authoring.md`（第 7–10 步，含模型记法）；校验与审阅读 `build/review.md`（第 11–13 步，含复制记录到 Candidate）；用户确认后读 `build/promotion.md`（第 14–15 步） |
 | Snack | 分析：开头说明、输入与第 1–7 步（确定 Change 与模式、收集代码证据、对应到模型、判断 Contract 与结构影响） | 确定影响范围后读 `snack/reconcile.md`（第 8–14 步与 Output Hints） |
-| Apply | 准备（每次进入含续做，含获得实施授权后推进至输出步骤的规则）、Quality Coordinator（Review、Opt、Seal 共用的职责边界与等待完整子代理响应的规则；各步骤流程只在其 reference 中维护） | 只读所选隔离方式的一份 `apply/isolation-*.md`；实施循环首次编辑或修正前、送审前保证检查时读 `apply/implementation.md`（实施纪律与 Contract 保证检查）；自查发现同一保证在修正后再次失守时，再次编辑前读 `apply/repeated-failure.md`；处理此类 Review findings 时，在决定修正或向用户提出覆盖范围裁定前按条件读取同一指引；诊断缺陷或意外失败时读 `debugging/diagnosis.md`；编辑前对照契约后、选择实现前，目标移除行为或替换实现而需核对旧路径职责时读 `implementation/code-retirement.md`；提前 partial Review 条件成立时读 `apply/partial-review.md`；Review 读 `quality/review.md`；处理 QUESTION 关口或 FAIL 时读 `quality/review-findings.md`；Opt 读 `quality/optimization.md`，存在措辞裁定时读 `quality/wording-clarification.md`；Seal 读 `quality/seal.md`；输出读 `apply/output.md`（含 Archive 交接决策表） |
+| Apply | 准备（每次进入含续做，含获得实施授权后推进至输出步骤的规则）、Quality Coordinator（Review、Opt、Seal 共用的职责边界与等待完整子代理响应的规则；各步骤流程只在其 reference 中维护） | 只读所选隔离方式的一份 `apply/isolation-*.md`；实施循环首次编辑或修正前、送审前保证检查时读 `apply/implementation.md`（实施纪律与 Contract 保证检查）；自查发现同一保证在修正后再次失守时，再次编辑前读 `apply/repeated-failure.md`；处理此类 Review findings 时，在决定修正或向用户提出覆盖范围裁定前按条件读取同一指引；诊断缺陷或意外失败时读 `debugging/diagnosis.md`；编辑前对照契约后、选择实现前，目标移除行为或替换实现而需核对旧路径职责时读 `implementation/code-retirement.md`；提前 partial Review 条件成立时读 `apply/partial-review.md`；Review 读 `quality/review.md`；处理 QUESTION 关口或 FAIL 时读 `quality/review-findings.md`；full-change Review 失败后、复审修正前读 `quality/correction-review.md`；Opt 读 `quality/optimization.md`，存在措辞裁定时读 `quality/wording-clarification.md`；Seal 读 `quality/seal.md`；输出读 `apply/output.md`（含 Archive 交接决策表） |
 | Archive | 选择 Change 与模式（第 1 步）、交付（第 3–4 步）、汇总（第 7 步与输出模板）、Guardrails | 用户明确要求放弃时读 `archive/abandon.md`（第 2 步）；在 Git 仓库中且 CLI 确实完成新交付后读 `archive/git-handoff.md`（第 5–6 步），其中生成提交前按需读取 commit message 模板 |
 
 Propose 准备阶段因决策缺口停止时 SHALL NOT 读取起草或收尾 reference。Build 常跨会话续做：续做时 skill SHALL 先判断当前所处阶段，只读取该阶段的 reference；审阅发现问题回到编写，等待用户确认前不读取提升 reference。Apply 续做可直接从 Opt 或 Seal 开始，Quality Coordinator 与授权后推进至输出步骤的规则因 Review、Opt、Seal 共用而留在 skill 正文，使任一入口都具备这些规则；实施纪律只在实施循环与送审前保证检查时需要，不留在 skill 正文。common 与 Reviewer、Optimizer、Experimenter 内部 Agent 制品保持整份，不拆分为 reference。

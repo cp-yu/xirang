@@ -48,7 +48,7 @@ Opt SHALL 区分优化引入的问题、优化前已存在且被基线 Review �
 
 Seal 前，所有保留且尚未独立审查的累计优化改动 SHALL 通过 full-change 或 incremental Review；协调者按累计影响选择范围，风险决定审查范围而非是否审查。允许多批后累计审查或提前审查；通过后继续修改，新增改动及其影响须再次独立审查。无变更交付不新增义务，也不取消先前未完成的审查或已确认缺陷修复义务。
 
-协调者 SHALL 判断适用测试范围、运行所需验证，处理已确认缺陷与 supplemental Review；Opt 局部验证不能替代独立审查。只有基线与适用后续 Review、真实 Opt 处置和 commit 关联均满足时才记录 Seal 的 canRun、testsExpectedToPass、testScope 与 assessment；CLI 不执行测试或评分自然语言依据。
+协调者 SHALL 判断适用测试范围、运行所需验证，处理已确认缺陷及针对其修复与影响的 incremental Review；Opt 局部验证不能替代独立审查。只有基线与适用后续 Review、真实 Opt 处置和 commit 关联均满足时才记录 Seal 的 canRun、testsExpectedToPass、testScope 与 assessment；CLI 不执行测试或评分自然语言依据。
 
 ### Section: Git 管理优化代码状态与恢复
 

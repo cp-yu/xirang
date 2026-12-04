@@ -4,7 +4,7 @@ identity: apply-workflow
 kind: element
 parent: apply
 title: Apply Workflow
-definition: Apply Workflow 定义 `xirang-apply-change` 如何处理 Apply 的任务执行状态、task-level TDD 与 Quality 阶段门禁。它包含 pending Checks 的证据处理、`needs_review` 与 `needs_optimize` 状态分支，以及全部任务完成后的 clean-context 验证入口；它不定义 Phase 0 的执行主体、任务编排方式或临时实现材料。
+definition: Apply Workflow 定义 `xirang-apply-change` 如何处理 Apply 的任务执行状态、任务级行为证据与 Quality 阶段门禁。它包含 pending Checks 的证据处理、`needs_review` 与 `needs_optimize` 状态分支，以及全部任务完成后的独立 Review 入口；它不定义 Phase 0 的执行主体、任务编排方式或临时实现材料。
 ---
 
 ## Specification
@@ -16,7 +16,7 @@ definition: Apply Workflow 定义 `xirang-apply-change` 如何处理 Apply 的�
 - **needs_review 状态进入 Review**
 
   - `status --change <name>` 返回 `state: 'needs_review'`
-  - 模板 SHALL 指示 Agent 委托 clean-context Reviewer，并保存 commit-bound opinion
+  - 模板 SHALL 指示 Agent 按 Review 指导委托 Reviewer 并保存 commit-bound opinion：full-change Review 由新的 Reviewer 执行，full-change Review 失败后的修正按 `.xirang/references/quality/correction-review.md` 送审
   - SHALL NOT 中断流程或要求用户手动触发
 
 - **needs_optimize 状态进入 Opt 处置与 Seal**
@@ -32,9 +32,9 @@ definition: Apply Workflow 定义 `xirang-apply-change` 如何处理 Apply 的�
 
 ### Section: Apply Phase 0 SHALL 执行 pending Checks
 
-每个目标或 Required Correction 均 SHALL 先对照适用 Contract 检查当前行为和已有测试，再依据目标级验证方向、代码和现有证据选择具体动作。行为或代码改变时，适用时在修改前取得行为未满足的可信证据，实施后重跑同一行为检查，不制造假 RED（如语法错误、错误路径或损坏 fixture）。修正缺陷时，除重跑触发检查，还须按契约验证受影响行为。只通过原检查不能作为完成依据。
+每个目标或 Required Correction 均 SHALL 先对照适用 Contract 检查当前行为和已有证据，再依据目标级验证方向、代码和现有证据选择具体动作。行为或代码改变时，可以在修改前以行为检查确认目标行为尚未满足；采用改前检查时，实施后重跑同一检查。改前检查不是必需步骤，不为形式先写失败测试，也不制造假 RED（如语法错误、错误路径或损坏 fixture）。实施后 SHALL 回到同一用户入口取得各情况的可信证据。修正缺陷时，除重跑触发检查，还须按契约验证受影响行为。只通过原检查不能作为完成依据。
 
-工作流按行为风险选择复用、修改、增加、删除或一次性验证。非运行时制品需要最终状态证据，不人为制造失败；配置、schema、生成模板、工作流和 Agent 指令模板默认有行为消费者，除非已有无消费者证据。适用验证通过后才更新目标或 Required Correction 的 checkbox，不把文件清单、命令和执行输出写回任务。
+工作流按行为风险选择复用、修改、增加、删除或一次性验证，证据是否可信与是否新增持久测试按证据与测试质量指导（`.xirang/references/testing/test-quality.md`）判定。配置、schema、模板与指令改动按该指导从其运行时或生成面消费者取得证据。适用验证通过后才更新目标或 Required Correction 的 checkbox，不把文件清单、命令和执行输出写回任务。
 
 ### Section: Apply 完成时输出 archive 指引
 
@@ -42,7 +42,7 @@ Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Appl
 
 ### Section: Apply 完成全部 Tasks 后统一进入 Change 级 Review
 
-`xirang-apply-change` workflow SHALL 将每个目标作为实施与验证闭环；单个目标完成 SHALL NOT 触发 Change-level Review、Optimization 或 workflow handoff。一组已完成目标满足提前部分审查条件时，主 Agent 可发起可选的 `partial` Review；它不是 Change-level Review，不切换阶段、不写入 Quality，也不替代全部完成后的 Change-level Review。全部未完成目标与 Required Corrections 完成后 SHALL 进入 Change-level Review；普通实现与基线 Review 产生的修正 SHALL 在 recovery 完成后重新接受 Change-level Review；Optimization 的累计保留改动 SHALL 在 Seal 前独立 Review，按影响选择全量或增量，允许累计多批后审查；Seal 证据缺口须补齐，基线缺陷修复必须针对性独立 Review，不强制每项优化重做整 Change Review。
+`xirang-apply-change` workflow SHALL 将每个目标作为实施与验证闭环；单个目标完成 SHALL NOT 触发 Change-level Review、Optimization 或 workflow handoff。一组已完成目标满足提前部分审查条件时，主 Agent 可发起可选的 `partial` Review；它不是 Change-level Review，不切换阶段、不写入 Quality，也不替代全部完成后的 Change-level Review。全部未完成目标与 Required Corrections 完成、且关键路径保证已在用户实际入口取得证据后 SHALL 进入 Change-level Review。普通实现在该闭环后接受 Change-level Review；full-change Review 失败后的修正 SHALL 按 `.xirang/references/quality/correction-review.md` 先接受针对修正的 incremental Review，通过后再由新的 Reviewer 接受 full-change Review，Seal 仍要求最新 full-change Review 通过；其他修正在 recovery 完成后重新接受 Change-level Review。Optimization 的累计保留改动 SHALL 在 Seal 前独立 Review，按影响选择全量或增量，允许累计多批后审查；Seal 证据缺口须补齐，基线缺陷修复必须经针对性的独立 incremental Review，不强制每项优化重做整 Change Review。
 
 - **普通目标完成不提前切换阶段**
   - 一个目标的实际验证已通过并勾选
@@ -53,22 +53,26 @@ Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Appl
   - Apply SHALL 继续其余目标并保持 Phase 0；partial 意见不进入 Quality
 
 - **全部完成后统一 Review**
-  - 所有目标与 Required Corrections 已完成
+  - 所有目标与 Required Corrections 已完成，关键路径保证已在用户实际入口取得证据
   - Apply SHALL 进入一次 Change-level Review
 
-- **修正后重新 Review**
-  - 普通实现的 Review 或 Seal 失败产生 Required Corrections
+- **full-change Review 失败后的修正**
+  - 普通实现的 full-change Review 失败产生 Required Corrections，修正已提交并运行所需测试
+  - 修正 SHALL 先接受针对修正的 incremental Review；通过后修改后的 Change 状态再由新的 Reviewer 接受 full-change Review
+
+- **Seal 失败后的修正**
+  - Seal 失败产生 Required Corrections
   - recovery 完成
   - 修改后的 Change 状态 SHALL 重新接受 Change-level Review
 
 ### Section: Apply 准备阶段按覆盖状态分流
 
-`xirang-apply-change` 的准备步骤 SHALL 在每次进入时（含恢复）从 `xirang status --change "<name>" --json` 读取每份绑定记录的覆盖状态，并在任何实现编辑前分流：覆盖为 missing 或 stale 时停止并返回 Propose；报告相关 drift 时停止并先与用户解决设计；全部为 current 且无相关 drift 时继续。模板 SHALL 指示用户在 Apply 中要求或裁定的设计修改先更新记录；改动局限于其点名的 Section 时，按 `.xirang/references/apply/design-revision.md` reference 完成定点修订后继续 Apply，否则由 Propose 更新 Change 与覆盖，然后重新进入 Apply。模板 SHALL NOT 在入口核对中自行重做覆盖检查，也 SHALL NOT 在交给 Review 前追加该核对；定点修订按 Propose 职责重新保存覆盖，不属于入口核对。
+`xirang-apply-change` 的准备步骤 SHALL 在每次进入时（含恢复）从 `xirang status --change "<name>" --json` 读取每份绑定记录的覆盖状态，并在任何实现编辑前分流：覆盖为 missing 或 stale 时停止实现，告知用户需返回 Propose，经同意后转入；报告相关 drift 时停止并先与用户解决设计；全部为 current 且无相关 drift 时继续。用户在 Apply 中要求或裁定设计修改时，模板 SHALL 指示先呈现简短设计变更摘要，说明改了什么、影响哪些 Section 或决策，并等待用户确认后才更新记录、修改 Change 制品或继续实现；对已呈现读法（如 Review QUESTION）的裁定本身即构成授权，不再询问。随后先更新记录；改动局限于其点名的 Section 时，按 `.xirang/references/apply/design-revision.md` reference 完成定点修订后继续 Apply，否则经用户同意转入 Propose 更新 Change 与覆盖，然后重新进入 Apply。模板 SHALL NOT 在入口核对中自行重做覆盖检查，也 SHALL NOT 在交给 Review 前追加该核对；定点修订按 Propose 职责重新保存覆盖，不属于入口核对。
 
 - **恢复时覆盖过期**
 
   - 恢复 Apply，status 报告某绑定记录为 stale
-  - 模板停止在实现前，指示回到 Propose
+  - 模板停止在实现前，指示告知用户需回到 Propose，经同意后转入
 
 - **覆盖均为当前**
 
@@ -78,7 +82,12 @@ Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Appl
 - **局部裁定走定点修订**
 
   - Apply 中用户对一个 QUESTION 裁定采用较窄读法，修改只涉及一个 Section
-  - 模板记录裁定，按定点修订 reference 改写该 Section 并重新保存覆盖，随后继续 Apply，不进入 Propose 整份流程
+  - 模板记录裁定，不再另行请求确认，按定点修订 reference 改写该 Section 并重新保存覆盖，随后继续 Apply，不进入 Propose 整份流程
+
+- **用户提出的设计修改先确认摘要**
+
+  - Apply 中用户要求改用一种未作为读法呈现过的方案，修改只涉及一个 Section
+  - 模板先呈现设计变更摘要并等待确认；确认后记录并按定点修订 reference 改写该 Section，随后继续 Apply
 
 ### Section: Worktree 隔离保留绑定记录
 

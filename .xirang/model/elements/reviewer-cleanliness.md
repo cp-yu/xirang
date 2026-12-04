@@ -19,7 +19,7 @@ Reviewer SHALL 自主选择项目可用的检索与分析工具取得清理证�
 
 ### Section: Cleanliness 与 Optimizer 的职责边界
 
-Review SHALL 判断受托工作及其影响是否完整、正确并完成必要清理；Optimization SHALL 在独立审查基线上选择和实施有实际收益且保持目标语义的改进。当前 Change 的真实正确性或清理缺陷不能作为可放弃优化：完整 Review 漏掉的既有 Change 缺陷经修复后 SHALL 对该缺陷与影响执行 `supplemental` Review；Opt 引入的问题由主 Agent 处理，其他优化后 `incremental` Review 按实际风险安排。
+Review SHALL 判断受托工作及其影响是否完整、正确并完成必要清理；Optimization SHALL 在独立审查基线上选择和实施有实际收益且保持目标语义的改进。当前 Change 的真实正确性或清理缺陷不能作为可放弃优化：完整 Review 漏掉的既有 Change 缺陷经修复后 SHALL 对该缺陷修复与影响执行 `incremental` Review；Opt 引入的问题由主 Agent 处理，其他优化后 `incremental` Review 按实际风险安排。
 
 ### Section: 规格外改动检测
 
