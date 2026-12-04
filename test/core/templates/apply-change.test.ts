@@ -291,11 +291,38 @@ describe('apply change workflow template', () => {
     }
   });
 
-  it('keeps partial opinions advisory', () => {
-    const review = applyReference('references/apply/partial-review.md');
-
-    expect(review).toContain('reviewKind=partial');
-    expect(review).toContain('Never record a partial opinion in Quality.');
+  it('defers early Review until the selected commit includes the recorded incremental opinion', async () => {
+    const { cwd, git, capture, checkout, dispatch, initialize, cleanup } = partialReviewFixture(applyReference('references/apply/partial-review.md'));
+    try {
+      initialize();
+      git('add', '.');
+      git('commit', '-qm', 'first group');
+      const head = () => git('rev-parse', 'HEAD').toString().trim();
+      const opinion = { reviewKind: 'incremental', commit: head(), result: 'FAIL', summary: 'Early finding.', findings: [] };
+      const result = await runCLI(['quality', 'review', 'example', '--input', JSON.stringify(opinion), '--version', '0'], { cwd });
+      expect(result.exitCode, result.stderr).toBe(0);
+      const nextDispatch = async () => {
+        const selected = head();
+        const detached = checkout(selected);
+        const args = ['quality', 'status', 'example', '--history', '--json'];
+        const reads = new Map();
+        for (const dir of [cwd, detached]) {
+          const status = await runCLI(args, { cwd: dir });
+          expect(status.exitCode, status.stderr).toBe(0);
+          reads.set(dir, { cwd: dir, exitCode: status.exitCode, output: JSON.parse(status.stdout) });
+        }
+        return dispatch(selected, capture(), detached, (dir, supplied) => {
+          expect(supplied).toEqual(args);
+          return reads.get(dir);
+        }).action;
+      };
+      expect(await nextDispatch()).toBe('defer');
+      git('add', '--', join('.xirang', 'changes', 'example', '.quality.json'));
+      git('commit', '-qm', 'include early opinion in next group');
+      expect(await nextDispatch()).toBe('launch');
+    } finally {
+      cleanup();
+    }
   });
 
   it('does not allow matching omissions of required partial review inputs', () => {

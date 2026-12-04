@@ -7,19 +7,12 @@ import { getReviewerSubagentTemplate } from '../../src/core/templates/workflows/
 const review = { reviewKind: 'full-change', commit: 'a'.repeat(40), result: 'PASS', summary: 'Reviewed fixture implementation.', findings: [] };
 
 describe('reviewer output schema binding', () => {
-  it('embeds the formal runtime schema and its partial advisory counterpart', () => {
+  it('embeds only the formal runtime schema', () => {
     const prompt = getReviewerSubagentTemplate().prompt;
     const schemas = markdownCodeBlocks(prompt, 'json').map(value => JSON.parse(value));
     const formal = z.toJSONSchema(reviewerOpinionSchema, { io: 'input' });
-    expect(schemas).toHaveLength(2);
-    expect(schemas).toContainEqual(formal);
-    expect(schemas).toContainEqual({
-      ...formal,
-      properties: { ...formal.properties, reviewKind: { type: 'string', const: 'partial' } },
-    });
-    const opinion = { ...review, reviewKind: 'partial' };
-    expect(commandSchemas.review.safeParse(opinion).success).toBe(false);
-    expect(prompt).toContain('it is advisory and is never recorded in Quality');
+    expect(schemas).toEqual([formal]);
+    expect(commandSchemas.review.safeParse({ ...review, reviewKind: 'partial' }).success).toBe(false);
   });
 
   it('accepts strict Reviewer opinions and reserves clarification for the CLI', () => {

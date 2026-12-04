@@ -39,7 +39,7 @@ export const guidancePlaceholders = {
   'quality-seal-usage': () => renderQualityUsage('seal'),
   'quality-seal-inputs': () => renderQualityReferenceInputs('seal'),
   'reviewer-opinion-schema': renderReviewerOpinionSchema,
-  'reviewer-kind-check': () => `  if (!${JSON.stringify([...reviewKindSchema.options, 'partial'])}.includes(reviewKind)) return false;`,
+  'reviewer-kind-check': () => `  if (!${JSON.stringify(reviewKindSchema.options)}.includes(reviewKind)) return false;`,
 };
 
 const metadata = {

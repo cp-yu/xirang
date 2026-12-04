@@ -27,7 +27,7 @@ When to include design.md (create only if any apply):
 Sections:
 - **Context**: Background, current state, constraints, stakeholders
 - **Goals / Non-Goals**: What this design achieves and explicitly excludes
-- **Decisions**: Key technical choices with rationale (why X over Y?). Include alternatives considered for each decision. Name the key-path guarantees and how each is verified.
+- **Decisions**: Key technical choices with rationale (why X over Y?). Include alternatives considered for each decision. Name the key-path guarantees and how each is verified; optionally suggest goals for early partial Review of those guarantees.
 - **Risks / Trade-offs**: Known limitations, things that could go wrong. Format: [Risk] → Mitigation
 - **Migration Plan**: Steps to deploy, rollback strategy (if applicable)
 - **Open Questions**: Outstanding decisions or unknowns to resolve

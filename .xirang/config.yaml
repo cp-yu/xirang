@@ -15,6 +15,8 @@ context: |
   - Tests must use path.join() for expected path values, not hardcoded strings
   - Consider case sensitivity differences in file systems
 
+  编写或修改 Xirang 生成提示词时，同一提示词系统内每条完整规则只在负责的 skill 或 reference 中维护，其他入口保留触发与必要提醒。主 Agent 的 skills 与 references 为一个系统；Reviewer、Optimizer、Experimenter 的制品各为独立系统，可完整包含其角色所需规则。
+
 rules:
   proposal:
     - 在 Propose 检查本次涉及的 Elements 时，若发现应采用业务规格格式的具体能力

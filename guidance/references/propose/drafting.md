@@ -15,7 +15,7 @@ Explain why each coverage exception applies. During review, distinguish observed
 
 Before asking for feedback, tell the user what could go wrong for them if a guarantee fails across mechanisms. Name the guarantee and the consequence in the draft review; a link to Risks is not a warning. Using several mechanisms is not itself a risk. For a group draft, include interactions with other known groups. Raise newly discovered or materially changed risks before further feedback or readiness.
 
-List each guarantee and the mechanisms it crosses in `design.md` Risks, optionally suggesting goals for early partial Review. When the guarantee spans several steps, state in the Contract which interrupted or partial states are allowed and their outcomes, and which states must be rejected. Keep independently verifiable work as goals of this Change rather than recommending a split into separate Changes.
+List each guarantee and the mechanisms it crosses in `design.md` Risks. When the guarantee spans several steps, state in the Contract which interrupted or partial states are allowed and their outcomes, and which states must be rejected. Keep independently verifiable work as goals of this Change rather than recommending a split into separate Changes.
 
 ## Flow
 

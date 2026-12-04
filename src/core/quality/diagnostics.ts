@@ -43,7 +43,7 @@ export const reviewCommitNotAdvanced = {
 export const duplicateOptId = { code: 'DUPLICATE_OPT_ID', message: 'Opt opinion identity already exists.' } as const;
 export const sealReviewRequired = {
   code: 'FULL_CHANGE_REVIEW_REQUIRED',
-  message: 'A passing full-change Review and passing latest opinion for each reviewed kind are required before Seal.',
+  message: 'A passing latest full-change Review and a passing latest non-clarification Review are required before Seal.',
 } as const;
 export const sealOptRequired = { code: 'OPT_DISPOSITION_REQUIRED', message: 'Record delivered Opt or not_performed before Seal.' } as const;
 export const sealReviewDiagnostics = {
@@ -104,14 +104,14 @@ export const qualityReadDiagnostics = [
 ];
 
 export const qualityStatusDescriptions = {
-  needs_review: 'No passing latest full-change Review, a latest Review of any kind is FAIL, or a required post-Opt Review or Seal association is missing.',
+  needs_review: 'No passing latest full-change Review, the latest non-clarification Review is FAIL, or a required post-Opt Review or Seal association is missing.',
   needs_optimize: 'Review gates are satisfied but the Opt disposition or Seal is missing.',
   all_done: 'Review gates are satisfied, Opt and Seal are present, and the Seal commit and any required post-Opt association are valid.',
 } as const;
 
 export const qualityStatusGapDescriptions = {
   FULL_CHANGE_REVIEW_REQUIRED: 'No full-change Review is recorded, or its latest opinion is FAIL.',
-  INCREMENTAL_REVIEW_REQUIRED: 'The latest incremental Review is FAIL.',
+  INCREMENTAL_REVIEW_REQUIRED: 'The latest non-clarification Review is an incremental FAIL.',
   POST_OPT_REVIEW_REQUIRED: sealReviewDiagnostics.POST_OPT_REVIEW_REQUIRED,
   SEAL_REVIEW_COMMIT_MISMATCH: sealReviewDiagnostics.SEAL_REVIEW_COMMIT_MISMATCH,
   [sealOptRequired.code]: 'No Opt disposition is recorded.',
