@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "key-path-and-decision-tiers",
-  "revision": 7,
+  "revision": 9,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -83,6 +83,24 @@
         "WARNING [explore-brainstorming / Design Summary 生成：完整 Change 的移交目标是已登记的 Propose skill] — 当前生成面指向正确目标（.xirang/references/explore/summary.md:9–11；.pi/skills/xirang-common/SKILL.md:41–50）。但 test/core/templates/explore-template.test.ts:66–68 使用单词边界识别带连字符的标识符。对 HEAD 文本作内存对照：换成 xirang-build 时检查失败，换成未登记的 xirang-propose-change 时却通过。现有控制能发现换错阶段，不能发现这类名称后缀误拼；可按完整逻辑标识符比较，无需锁定周围措辞。Recurs: 6a3f2311ed9b89964e1267e1ff4f75f12339d06b；是此前已记录的非阻塞测试缺口，不是新的移交故障。"
       ],
       "recordedRevision": 7
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ce6fdb8a68db3084c8a96a5958167c9ef189b0ef",
+      "result": "PASS",
+      "summary": "上次的阻塞项和警告均已关闭。Explore 的 Summary 自查与 Record 重载现在给出一致的行动：先查事实；可推导默认值由 Agent 决定，在下一次回复中说明依据，不另行索批；只有用户回复且未反对后，才可记为 accepted，并注明是 Agent 推导。冲突承诺和重大选择仍由用户裁决，影响目标的未决事项仍阻塞交接（.xirang/references/explore/summary.md:4–11；.xirang/references/records/use.md:28–34；.xirang/references/records/write.md:2–6）。覆盖修正也沿用同一分级，不放宽 pending 门禁（.xirang/references/records/coverage.md:4–8、26）。移交测试现检查完整的 xirang-propose 标识符：对 HEAD 文本作内存对照，等义改写通过，替换为 xirang-propose-change 或 xirang-build 均不通过（test/core/templates/explore-template.test.ts:66–68）。本轮证明的是最终交付指引与测试的修正；旧 #L188 回放只观察了日常 Explore 回复，不作为 Summary 重载时的实际行为证据。审查首尾 HEAD 一致，未修改项目或 Quality。",
+      "findings": [],
+      "recordedRevision": 8
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ce6fdb8a68db3084c8a96a5958167c9ef189b0ef",
+      "result": "FAIL",
+      "summary": "累计 Change 有一项已确认的设计偏差：需要用户实时参与的实验已正确交给主 Agent，但生成的指引只要求保存大输出，遗漏了短输出。该提交的测试日志记录 2833 项通过、2 项跳过；此结论来自对已提交工作面的核对，不是测试运行失败。审查前后 HEAD 未移动，未修改项目、Quality 或 Git。",
+      "findings": [
+        "CRITICAL [design D13：需要用户实时参与的实验由主 Agent 执行并把输出写入文件] — 例如，用户操作 Chrome 后，一次判别命令只输出一行窗口状态。按 `.xirang/changes/key-path-and-decision-tiers/design.md:83–85` 和同目录 `elements/explore.md:49–58`，主 Agent 应自行运行，把输出写入文件，只读取所需摘要。实际交付的 `.pi/skills/xirang-common/SKILL.md:54–56、64–66` 把写文件限定为 `large output`；`.pi/skills/xirang-explore/SKILL.md:53–61` 将实时参与分支交给该公共规则，`AGENTS.md:363` 对 Apply 也作相同限定。因此，主 Agent 直接读取这一行、完全不留输出文件，仍符合已交付指引，却不符合 D13。已核对相邻分支：实时参与且输出很大时有写文件要求；不需实时参与的短小关键可行性实验在 Explore 中也已正确要求委托。现有行为对照未执行上述短输出场景，不能用它证明已保存输出；本项确认的是指令遗漏，并非声称某次真实实验已经丢失记录。Recurs: 5461bfc441f510be987f937a27c5182072838fb2；此前同一实验分流保证中的执行者问题已修，实时参与分支的输出处理是此前漏检的部分。"
+      ],
+      "recordedRevision": 9
     }
   ],
   "opt": null,

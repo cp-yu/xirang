@@ -360,7 +360,7 @@ Agents 是可代表息壤推进 Realization 的执行主体。它们理解 Seman
 
 #### 4. Agent
 
-Agent 是与用户交互、并端到端编排 Realization 的默认执行身份。它可写入项目与 Change 制品，消费 CLI 的查询与投影。包括 Apply 在内，需要反复尝试或产生大量输出的实验由 Experimenter 执行并返回结论与证据路径；需用户实时参与则由主 Agent 自行执行，大输出写入文件。Agent 不得替代用户作出需明确授权的决策，也不得自行重做 CLI 已提供的确定性操作。
+Agent 是与用户交互、并端到端编排 Realization 的默认执行身份。它可写入项目与 Change 制品，消费 CLI 的查询与投影。包括 Apply 在内，需要反复尝试或产生大量输出的实验由 Experimenter 执行并返回结论与证据路径；需用户实时参与则由主 Agent 自行执行，无论输出长短都写入文件，只读取并报告所需摘要。Agent 不得替代用户作出需明确授权的决策，也不得自行重做 CLI 已提供的确定性操作。
 
 ##### 5. Project Build
 
