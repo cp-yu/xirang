@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
+import os from 'node:os';
 import path from 'path';
 import { select } from '@inquirer/prompts';
 import { runCLI } from '../helpers/run-cli.js';
@@ -44,12 +45,14 @@ const ALPHA_DELTA = [
 ].join('\n');
 
 describe('top-level validate command', () => {
-  const projectRoot = process.cwd();
-  const testDir = path.join(projectRoot, 'test-validate-command-tmp');
-  const changesDir = path.join(testDir, '.xirang', 'changes');
-  const elementsDir = path.join(testDir, '.xirang', 'model', 'elements');
+  let testDir: string;
+  let changesDir: string;
+  let elementsDir: string;
 
   beforeEach(async () => {
+    testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-validate-'));
+    changesDir = path.join(testDir, '.xirang', 'changes');
+    elementsDir = path.join(testDir, '.xirang', 'model', 'elements');
     await fs.mkdir(changesDir, { recursive: true });
     await writeProjectModel(testDir, minimalModel({
       elements: [{ identity: 'alpha.id', parent: 'root', title: 'Alpha', definition: 'Alpha summary', sections: ALPHA_CONTRACT }],
