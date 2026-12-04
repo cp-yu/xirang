@@ -57,8 +57,6 @@ describe('xirang reviewer skill content', () => {
     const instructions = getReviewerSubagentTemplate().prompt;
 
     expect(instructions).toContain('Full-change Review assesses the entire Change');
-    expect(instructions).toContain('Incremental Review assesses the assigned cumulative post-Opt changes');
-    expect(instructions).toContain('Supplemental Review assesses the repair of a pre-existing Change defect');
     expect(instructions).toContain('it is advisory and is never recorded in Quality');
     expect(instructions).toContain('Review only the assigned quality dimensions');
     expect(instructions).toContain('do not claim unassigned dimensions were reviewed');
@@ -76,7 +74,7 @@ describe('xirang reviewer skill content', () => {
       .find(schema => Array.isArray(schema.properties.reviewKind.enum));
     expect(parsedSchema).toBeDefined();
     expect(parsedSchema.required).toEqual(['reviewKind', 'commit', 'result', 'summary', 'findings']);
-    expect(new Set(parsedSchema.properties.reviewKind.enum)).toEqual(new Set(['full-change', 'incremental', 'supplemental']));
+    expect(new Set(parsedSchema.properties.reviewKind.enum)).toEqual(new Set(['full-change', 'incremental']));
     expect(parsedSchema.properties).not.toHaveProperty('reviewId');
     expect(parsedSchema.properties).not.toHaveProperty('scope');
     expect(instructions).toContain('must not be persisted as FAIL');
@@ -92,7 +90,7 @@ describe('xirang reviewer skill content', () => {
     };
     const detached = { ...recorded, currentBranch: null, projectRoot: 'review-root' };
 
-    for (const reviewKind of ['unknown', '', undefined]) {
+    for (const reviewKind of ['supplemental', 'unknown', '', undefined]) {
       expect(eligibility({ ...recorded, reviewKind })).toBe(false);
       expect(eligibility({ ...detached, reviewKind })).toBe(false);
     }
@@ -105,7 +103,7 @@ describe('xirang reviewer skill content', () => {
     for (const method of ['branch', 'none']) {
       expect(eligibility({ ...recorded, method, worktreePath: undefined })).toBe(true);
     }
-    for (const reviewKind of ['full-change', 'incremental', 'supplemental']) {
+    for (const reviewKind of ['full-change', 'incremental']) {
       expect(eligibility({ ...recorded, reviewKind })).toBe(true);
       expect(eligibility({ ...detached, reviewKind })).toBe(false);
     }

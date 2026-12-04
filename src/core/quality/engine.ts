@@ -412,7 +412,7 @@ export async function readQualityRecordStatus(changeDir: string, projectRoot: st
   if (!fullChange) gaps.push('FULL_CHANGE_REVIEW_REQUIRED');
   for (const review of latestReviews.values()) {
     if (review.result !== 'PASS') {
-      const codes = { 'full-change': 'FULL_CHANGE_REVIEW_REQUIRED', incremental: 'INCREMENTAL_REVIEW_REQUIRED', supplemental: 'SUPPLEMENTAL_REVIEW_REQUIRED' } as const;
+      const codes = { 'full-change': 'FULL_CHANGE_REVIEW_REQUIRED', incremental: 'INCREMENTAL_REVIEW_REQUIRED' } as const;
       gaps.push(codes[review.reviewKind]);
     }
   }

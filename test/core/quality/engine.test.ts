@@ -199,7 +199,7 @@ describe('quality v5 single-file protocol', () => {
   it('preserves a non-full-change failure across clarification and leaves no-change Seal commit selection to the caller', async () => {
     await review(0, commit);
     const b = await revise('Required inputs.');
-    const independent = { reviewKind: 'supplemental' as const, summary: 'Reviewed.', findings: [] };
+    const independent = { reviewKind: 'incremental' as const, summary: 'Reviewed.', findings: [] };
     await recordQualityReview({ ...context(1), ...independent, commit, result: 'FAIL' });
     await clarify(2, commit, b);
     await deliver(3, b);
@@ -371,8 +371,8 @@ describe('quality v5 single-file protocol', () => {
     },
   );
 
-  it('requires a full-change PASS at the revised first Opt base, not supplemental or incremental PASS', async () => {
-    const review = (revision: number, reviewKind: 'full-change' | 'incremental' | 'supplemental', at: string) =>
+  it('requires a full-change PASS at the revised first Opt base, not incremental PASS', async () => {
+    const review = (revision: number, reviewKind: 'full-change' | 'incremental', at: string) =>
       recordQualityReview({ changeDir, projectRoot: root, expectedRevision: revision, reviewKind, commit: at,
         result: 'PASS', summary: 'Verification passed.', findings: [] });
     const a = await review(0, 'full-change', commit);
@@ -384,16 +384,14 @@ describe('quality v5 single-file protocol', () => {
     const deliver = (revision: number) => recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: revision,
       disposition: 'delivered', opinions: [{ opinionId: 'first-inspection', baseCommit: b, resultCommit: b,
         summary: 'No retained changes.', findings: [] }] });
-    const supplemental = await review(a.revision, 'supplemental', b);
-    await expect(deliver(supplemental.revision)).rejects.toMatchObject({ code: 'OPT_COMMIT_SEQUENCE_INVALID' });
-    const incremental = await review(supplemental.revision, 'incremental', b);
+    const incremental = await review(a.revision, 'incremental', b);
     await expect(deliver(incremental.revision)).rejects.toMatchObject({ code: 'OPT_COMMIT_SEQUENCE_INVALID' });
     const full = await review(incremental.revision, 'full-change', b);
     expect((await deliver(full.revision)).opt).toMatchObject({ disposition: 'delivered', opinions: [{ baseCommit: b, resultCommit: b }] });
   });
 
   it('requires cumulative post-Opt Review and binds Seal to the reviewed descendant', async () => {
-    const review = (revision: number, at: string, result: 'PASS' | 'FAIL' = 'PASS', reviewKind: 'full-change' | 'incremental' | 'supplemental' = 'incremental') =>
+    const review = (revision: number, at: string, result: 'PASS' | 'FAIL' = 'PASS', reviewKind: 'full-change' | 'incremental' = 'incremental') =>
       recordQualityReview({ changeDir, projectRoot: root, expectedRevision: revision, reviewKind, commit: at, result, summary: 'Independent assessment.', findings: [] });
     const deliver = (revision: number, base: string, result: string, id: string) => recordQualityOpt({
       changeDir, projectRoot: root, expectedRevision: revision, disposition: 'delivered',
@@ -418,9 +416,7 @@ describe('quality v5 single-file protocol', () => {
     expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_review');
     const oldReview = await review(unchanged.revision, commit);
     await expect(seal(oldReview.revision, b)).rejects.toMatchObject({ code: 'POST_OPT_REVIEW_REQUIRED' });
-    const supplemental = await review(oldReview.revision, b, 'PASS', 'supplemental');
-    await expect(seal(supplemental.revision, b)).rejects.toMatchObject({ code: 'POST_OPT_REVIEW_REQUIRED' });
-    const failed = await review(supplemental.revision, b, 'FAIL');
+    const failed = await review(oldReview.revision, b, 'FAIL');
     const c = await save(3);
     const corrected = await review(failed.revision, c);
     await expect(seal(corrected.revision, b)).rejects.toMatchObject({ code: 'SEAL_REVIEW_COMMIT_MISMATCH' });

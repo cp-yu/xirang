@@ -69,7 +69,7 @@ describe('apply change workflow template', () => {
 
   it('keeps the generated apply reference set complete', () => {
     const references = getApplyChangeSkillTemplate().referenceFiles ?? [];
-    expect(references).toHaveLength(18);
+    expect(references).toHaveLength(19);
     for (const reference of references) {
       expect(reference.content.length).toBeGreaterThan(0);
     }
@@ -171,6 +171,7 @@ describe('apply change workflow template', () => {
       'references/apply/repeated-failure.md',
       'references/apply/output.md',
       'references/quality/review.md',
+      'references/quality/correction-review.md',
       'references/quality/review-findings.md',
       'references/quality/optimization.md',
       'references/quality/optimization-failure.md',
@@ -201,7 +202,7 @@ describe('apply change workflow template', () => {
     expect(review).toContain('Record PASS only if all dimensions passed; otherwise record FAIL.');
     expect(review).toContain('reviewKind: full-change');
     expect(review).toContain('incremental');
-    expect(review).toContain('supplemental');
+    expect(review).not.toContain('supplemental');
     expect(review).not.toContain('--begin');
     const recovery = applyReference('references/quality/recovery.md');
     expect(recovery).toContain('a new full-change Review');

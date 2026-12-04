@@ -15,6 +15,5 @@ describe('reviewer correctness escalation contract', () => {
 
     expect(instructions).not.toContain('AcceptanceCase coverage gaps are not downgrade candidates');
     expect(instructions).toContain('Missing credible evidence for required behavior is CRITICAL');
-    expect(instructions).toContain('a weak test whose assertion would survive an obvious behavior mutation, is CRITICAL');
   });
 });

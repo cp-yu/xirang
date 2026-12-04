@@ -54,7 +54,7 @@ CLARIFICATION_OPT_ALREADY_RECORDED: Clarification cannot be recorded after an Op
 **review**
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","anyOf":[{"type":"object","properties":{"reviewKind":{"type":"string","enum":["full-change","incremental","supplemental"]},"commit":{"type":"string","minLength":1},"result":{"type":"string","enum":["PASS","FAIL"]},"summary":{"type":"string","minLength":1},"findings":{"type":"array","items":{"type":"string","minLength":1}}},"required":["reviewKind","commit","result","summary","findings"],"additionalProperties":false},{"type":"object","properties":{"reviewKind":{"type":"string","const":"clarification"},"commit":{"type":"string","minLength":1},"basedOn":{"type":"string","minLength":1},"result":{"type":"string","const":"PASS"},"summary":{"type":"string","minLength":1},"findings":{"type":"array","items":{"type":"string","minLength":1}}},"required":["reviewKind","commit","basedOn","result","summary","findings"],"additionalProperties":false}]}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","anyOf":[{"type":"object","properties":{"reviewKind":{"type":"string","enum":["full-change","incremental"]},"commit":{"type":"string","minLength":1},"result":{"type":"string","enum":["PASS","FAIL"]},"summary":{"type":"string","minLength":1},"findings":{"type":"array","items":{"type":"string","minLength":1}}},"required":["reviewKind","commit","result","summary","findings"],"additionalProperties":false},{"type":"object","properties":{"reviewKind":{"type":"string","const":"clarification"},"commit":{"type":"string","minLength":1},"basedOn":{"type":"string","minLength":1},"result":{"type":"string","const":"PASS"},"summary":{"type":"string","minLength":1},"findings":{"type":"array","items":{"type":"string","minLength":1}}},"required":["reviewKind","commit","basedOn","result","summary","findings"],"additionalProperties":false}]}
 ```
 
 xirang quality opt <change-name> --version <number> --input <json>|--from <file>
@@ -95,7 +95,7 @@ OPT_COMMIT_SEQUENCE_INVALID: Each Opt baseCommit must match the reviewed, clarif
 
 xirang quality seal <change-name> --version <number> --input <json>|--from <file>
 
-The main Agent declares canRun, testsExpectedToPass, testScope and assessment for an existing commit. After the last changed Opt delivery, require a later full-change/incremental PASS on its result or Git descendant and bind Seal to that reviewed commit. A later no-change Opt does not clear the obligation; neither supplemental nor clarification satisfies it. Unresolved failures still block Seal. POST_OPT_REVIEW_REQUIRED means obtain the missing independent Review; SEAL_REVIEW_COMMIT_MISMATCH means use the reviewed commit. Seal does not compare that commit to HEAD or the workspace.
+The main Agent declares canRun, testsExpectedToPass, testScope and assessment for an existing commit. After the last changed Opt delivery, require a later full-change/incremental PASS on its result or Git descendant and bind Seal to that reviewed commit. A later no-change Opt does not clear the obligation; clarification does not satisfy it. Unresolved failures still block Seal. POST_OPT_REVIEW_REQUIRED means obtain the missing independent Review; SEAL_REVIEW_COMMIT_MISMATCH means use the reviewed commit. Seal does not compare that commit to HEAD or the workspace.
 
 Example Seal payload (replace sample Git IDs with real full commit IDs):
 

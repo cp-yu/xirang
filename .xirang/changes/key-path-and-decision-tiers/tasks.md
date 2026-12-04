@@ -1,12 +1,12 @@
 ## Goals
 
-- [ ] G1: Quality CLI 只接受 `full-change` 与 `incremental` 两种 reviewKind，不兼容含 `supplemental` 的旧记录
+- [x] G1: Quality CLI 只接受 `full-change` 与 `incremental` 两种 reviewKind，不兼容含 `supplemental` 的旧记录
   - Contract: `quality-cli-gate` / Section "Business Logic"
   - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
   - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
   - Verify: 写入 `supplemental` 被拒绝；含该旧值的 v5 文档按无效记录处理且文件不变；生成的 reviewer-kind-check 随 schema 只含 `full-change`、`incremental`、`partial`。
 
-- [ ] G2: full-change 失败后的修正审查改为续用原 Reviewer 做 incremental、再由新 Reviewer 做 full-change，Reviewer 不再以 clean-context 描述
+- [x] G2: full-change 失败后的修正审查改为续用原 Reviewer 做 incremental、再由新 Reviewer 做 full-change，Reviewer 不再以 clean-context 描述
   - Contract: `review` / Section "独立于实现结论评估"
   - Contract: `review` / Section "在 Clean Context 中独立评估"
   - Contract: `review` / Section "读取完整评估依据"
@@ -54,7 +54,7 @@
   - Contract: `change-implementation` / Section "实现并独立验证目标状态"
   - Verify: 生成工作面中 Reviewer 角色文件不再出现 clean-context 且不含续用说明，续用要求只在 Apply 委派指导与 `quality/correction-review.md`；`supplemental` 不再作为可委派的审查种类出现；项目定义 `AGENTS.md` 与 `xirang-definition.md` 的 Review、Reviewer 段落同步；首轮 full-change、Opt 后与漏检修复的 incremental 仍委派新 Reviewer。
 
-- [ ] G3: 证据原则取代形式化测试先行，并以 Evidence and Test Quality Guidance 为唯一出处
+- [x] G3: 证据原则取代形式化测试先行，并以 Evidence and Test Quality Guidance 为唯一出处
   - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
   - Contract: `agent-prompt-guidance` / Section "可信证据与持久测试取舍"
   - Contract: `reviewer-protocol` / Section "严重性阈值与证据标准"
@@ -75,7 +75,7 @@
   - Contract: `apply-role` / Section "交付状态与证据"
   - Verify: 生成工作面中“可测而无测试即 CRITICAL”“先补测试再修改实现”及指令模板默认 behavior verification 的表述不再出现，引用处不重复证据定义；Optimizer 文件加载 test-quality 入口；项目定义中 Optimization、Optimizer 段落同步；与改动措辞耦合的长句断言改为最终状态检查或删除。
 
-- [ ] G4: 关键路径先行与外部系统共享 reference 可用
+- [x] G4: 关键路径先行与外部系统共享 reference 可用
   - Contract: `apply` / Section "关键路径证据先行"
   - Contract: `design-document` / Section "Decisions 写明关键路径保证"
   - Contract: `references-home` / Section "Business Logic"
@@ -83,7 +83,7 @@
   - Contract: `agent-workbench-projection` / Section "Business Logic"
   - Verify: `implementation/external-systems.md` 与 `quality/correction-review.md` 经生成清单管理并投影到 `.xirang/references/`；common 按需表登记外部系统入口且 `--tools none` 交付数为 16；open-ended coverage 片段采用按性质定义。
 
-- [ ] G5: common 承载关键路径定义、决策分级、阶段计划与阶段转变告知、大输出写文件，Explore 与 Propose 引用而不重复
+- [x] G5: common 承载关键路径定义、决策分级、阶段计划与阶段转变告知、大输出写文件，Explore 与 Propose 引用而不重复
   - Contract: `agent` / Section "按阶段计划推进并告知阶段转变"
   - Contract: `agent` / Section "按需委托 Internal Agents"
   - Contract: `agent` / Section "不替代用户授权"
@@ -110,7 +110,7 @@
   - Contract: `design-record` / Section "确认即记录"
   - Verify: Experimenter 角色文件直接写明大输出规则且不加载 common；Propose 原 Decision gap 判断标准与阻塞句、Local detail 写作错误句、披露不替代确认句只在 common 出现；生成的提示词不含 such as 示例。
 
-- [ ] G6: Apply 中途设计变更先呈现摘要并等待确认，转回 Propose 需用户同意
+- [x] G6: Apply 中途设计变更先呈现摘要并等待确认，转回 Propose 需用户同意
   - Contract: `propose` / Section "Apply 中的定点修订"
   - Contract: `propose` / Section "保持绑定记录覆盖为当前版本"
   - Contract: `apply` / Section "进入前确认绑定记录已落实"

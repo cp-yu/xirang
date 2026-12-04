@@ -13,7 +13,7 @@ import {
   recordQualitySeal,
 } from '../core/quality/engine.js';
 import { conflictingInputSources, invalidQualityChange, invalidRevision, missingQualityPayload, qualityDiagnosticExitCode, qualityOperationFailed } from '../core/quality/diagnostics.js';
-import { commandSchemas, qualityOptionMetadata } from '../core/quality/command-schema.js';
+import { commandSchemas, qualityOptionMetadata, reviewKindSchema } from '../core/quality/command-schema.js';
 import { renderQualityCommandHelp, renderQualityStatusHelp } from '../core/quality/protocol.js';
 import { validateChangeExists } from './workflow/shared.js';
 
@@ -76,7 +76,7 @@ async function status(name: string, options: { history?: boolean }): Promise<num
   const context = await resolveContext(name);
   const result = await readQualityRecordStatus(context.changeDir, context.projectRoot);
   const { record, ...summary } = result;
-  const reviews: Record<string, { result: 'PASS' | 'FAIL'; commit: string; basedOn?: string }> = Object.fromEntries(['full-change', 'incremental', 'supplemental'].flatMap(kind => {
+  const reviews: Record<string, { result: 'PASS' | 'FAIL'; commit: string; basedOn?: string }> = Object.fromEntries(reviewKindSchema.options.flatMap(kind => {
     const last = record.reviews.filter(r => r.reviewKind === kind).at(-1);
     return last ? [[kind, { result: last.result, commit: last.commit }]] : [];
   }));

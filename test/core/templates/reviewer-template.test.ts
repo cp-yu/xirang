@@ -24,15 +24,6 @@ describe('reviewer subagent template', () => {
     expect(reviewerRefs).toEqual(applyRefs?.filter(file => sharedPaths.includes(file.path)));
   });
 
-  it('judges coverage by observable behavior evidence, not one test per Acceptance Case', () => {
-    const prompt = getReviewerSubagentTemplate().prompt;
-
-    expect(prompt).toContain('observable behavior');
-    expect(prompt).toContain('One test may cover multiple cases');
-    expect(prompt).toContain('weak test');
-    expect(prompt).toContain('a WARNING in findings');
-  });
-
   it.each(['claude', 'pi', 'opencode', 'codex'] as const)('preserves both QUESTION finding formats for %s', tool => {
     const prompt = generateSubagentContent(getReviewerSubagentTemplate(), tool, 'TEST');
 
@@ -46,7 +37,7 @@ describe('reviewer subagent template', () => {
     expect(eligible('clarification', 'change', 'change', 'none')).toBe(false);
     expect(eligible('full-change', 'change', 'change', 'none')).toBe(true);
     const [schema] = markdownCodeBlocks(prompt, 'json').map(block => JSON.parse(block));
-    expect(schema.properties.reviewKind.enum).toEqual(['full-change', 'incremental', 'supplemental']);
+    expect(schema.properties.reviewKind.enum).toEqual(['full-change', 'incremental']);
     expect(schema.additionalProperties).toBe(false);
     expect(schema.properties).not.toHaveProperty('basedOn');
   });

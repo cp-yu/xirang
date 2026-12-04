@@ -299,17 +299,15 @@ Verify 使用 Checkpoints 隔离已经通过 Review 的项目状态与尚未验�
 
 #### 5. Review
 
-Review 是 Verify 中反复执行的正确性门禁，在每次 Apply 修改项目后进行。它由 Reviewer 作为 Internal Agent 在不受 Apply 阶段上下文影响的 clean context 中执行；Reviewer 独立读取 Semantic Model、Change、当前项目状态与项目证据，评估 Change 是否完整落实、项目行为是否正确、实现是否遵循 Change 的决策与项目约束，以及本次变更是否完成必要清理，并判断当前结果是否符合 Expected Semantic Model。Review 产出基于证据的结构化结论；阻塞问题形成 Required Corrections 并返回 Apply。Review 通过时，当前项目状态可以由 Verify 保存为 baseline checkpoint 或 successful checkpoint；Review 未通过时，当前项目状态不得成为 Checkpoint。Review 不创建、恢复或修改 Checkpoint，也不修改项目；其结论只适用于被评估的项目状态，此后任何项目修改都会要求重新 Review。
+Review 是 Quality 中由 Reviewer 独立评估已提交实现正确性的活动。每条 Review opinion 绑定一个已提交且在审查期间 HEAD 不变的 Git commit，并按 reviewKind 区分：full-change 在每个受托质量维度内覆盖完整累计 Change；incremental 评估指定的改动（累计 Opt 改动、基线漏检缺陷的修复或失败后的修正）及其影响。基线 Review 未通过时，主 Agent 处理修正、形成新的修正 commit，续用失败维度的 Reviewer 做 incremental；通过后委派新 Reviewer 做 full-change；Opt 后是否追加 incremental Review 由主 Agent 按累计改动及影响的风险决定。Review 不创建、恢复或修改 checkpoint，也不修改项目；其结论只适用于被评估的项目状态，此后任何项目修改都会要求重新判断受影响的验证。
 
-Reviewer 的核心原则是先证据、后结论。完成声明不构成完成证据；只有从当前项目状态中独立获得足以证明 Change 已被完整、正确落实的证据，Review 才能通过。证据缺失、证据与 Change 矛盾或证据无法覆盖目标行为时，应形成 Required Corrections 或明确的证据缺口，不得基于 Apply 的实施过程、任务勾选或 Agent 的判断推测通过。
+Reviewer 先看关键路径的证据，再看边界情况。缺可信证据为 CRITICAL；已有可信证据时，仅缺值得维护的持久测试至多为 WARNING。完成声明不构成完成证据；只有从当前项目状态中独立获得足以证明 Change 已被完整、正确落实的证据，Review 才能通过。证据缺失、证据与 Change 矛盾或证据无法覆盖目标行为时，应形成 Required Corrections 或明确的证据缺口，不得基于 Apply 的实施过程、任务勾选或 Agent 的判断推测通过。
 
 #### 5. Optimization
 
-Optimization 是 Verify 中对已通过 Review 并保存为 Checkpoint 的代码实现进行优化评估的阶段。它由 Optimizer 作为 Internal Agent 在不受 Apply 阶段上下文影响的 clean context 中执行；Optimizer 独立读取 Semantic Model、Change、最近 successful checkpoint 对应的当前代码、项目证据与既有优化记录，判断哪些不必要的复杂度可以通过删除或简化消除，以及必要工作是否可以通过更合适的算法、数据结构、控制流、I/O 或资源使用方式提高效率。每个优化事项都必须具有可说明的实际收益、充分的代码证据，并保持 Expected Semantic Model 与项目行为不变。
+Optimization 是 Quality 中通过可选的受托 Opt 推进实现改进的活动。是否执行 Opt 由主 Agent 决定；不执行时在 Seal 前记录 not_performed 处置与简短理由。Optimization 只在实现通过独立基线 Review 后开始，选中事项必须具有可说明的实际收益、充分的代码证据，并保持 Expected Semantic Model 与项目行为不变；改变目标语义的建议应形成新的 Change。Opt 由 fresh-context Optimizer 在委托范围内自主发现、分组、合并并实施优化，先建立当前行为的可信证据再修改实现，持久测试按回归保护收益取舍，并运行局部测试验证；它以当前 Change 目标与实际影响为界，按需追踪调用与依赖，可新增、删除或移动必要的实现与测试文件，交付一条绑定 baseCommit 与 resultCommit 的 opinion，报告实际保留改动、收益与行为保持依据、测试结果、放弃及遗留事项。优化引入的问题依据 Git 中的实际代码状态局部修正或撤销；优化前已存在且被基线 Review 漏掉的当前 Change 正确性缺陷交回主 Agent 安排修复，修复后经针对问题及其影响的 incremental Review 方可收口。Opt 之后是否继续优化、是否扩大测试与追加 Review 由主 Agent 按实际风险决定。
 
-被选中的优化事项返回 Apply 实现；该实现在重新通过 Review 前属于 speculative state，不得推进 Checkpoint。Review 通过后，Verify 将当前项目状态保存为新的 successful checkpoint，再由 Optimization 基于该 Checkpoint 继续评估；Review 未通过时，Verify 恢复最近的 successful checkpoint，并保留该优化事项的失败结论与历史，再由 Optimization 基于恢复后的状态重新评估。当最新 successful checkpoint 不再存在需要执行的优化事项时，Optimization 完成。Optimization 不修改代码，不创建或恢复 Checkpoint；如果评估过程中发现正确性问题，则停止优化并将问题返回 Review。
-
-Optimizer 的核心原则是优先删除不需要存在的复杂度，并优化必须存在的工作。优化事项只有在当前代码已经通过 Review、收益有证据、行为与目标语义保持不变、成本和风险与收益相称且存在可执行验证方式时才成立；无法证明收益的机会应延后，改变目标语义的建议应形成新的 Change，正确性缺陷应返回 Review，增加复杂度但没有实际收益的建议应被拒绝。
+Optimizer 的核心原则是优先删除不需要存在的复杂度，并优化必须存在的工作。优化事项只有在当前代码已经通过 Review、收益有证据、行为与目标语义保持不变、成本和风险与收益相称且存在可执行验证方式时才成立；无法证明收益的机会应延后，改变目标语义的建议应形成新的 Change，正确性缺陷应交回主 Agent 处理，增加复杂度但没有实际收益的建议应被拒绝。
 
 ## 3. Change Closure
 
@@ -391,8 +389,8 @@ Internal Agents 在与 Agent 隔离的 clean context 中承担无法由 CLI 确�
 
 ##### 5. Reviewer
 
-Reviewer 评估当前项目状态是否完整、正确且一致地实现 Expected Semantic Model。它独立读取 Semantic Model、Change、项目状态与证据，先证据、后结论；阻塞问题形成 Required Corrections 返回 Apply。Review 通过时，当前状态才有资格成为 Checkpoint；Reviewer 不创建或恢复 Checkpoint，不修改项目。
+Reviewer 独立于实施会话与主 Agent 的结论，评估已提交的项目状态是否完整、正确且一致地实现 Expected Semantic Model。它独立读取 Semantic Model、Change、已提交实现与证据，先证据、后结论；阻塞问题形成 Required Corrections 返回主 Agent 处理。每条 Review opinion 绑定其实际审查且审查期间 HEAD 不变的 Git commit。Reviewer 可使用与主 Agent 相同的工具获取证据（包括运行测试与检查），但工具能力不构成写入授权：它不修改项目、Change、Quality 记录或 Git history，也不创建或恢复 checkpoint。
 
 ##### 5. Optimizer
 
-Optimizer 在已通过 Review 并保存为 Checkpoint 的实现上，评估是否存在值得执行且不改变目标语义的优化。它输出可说明收益与证据的优化事项，由 Apply 实现后再经 Review；不修改代码，不推进 Checkpoint。正确性问题返回 Review；改变目标语义的建议应形成新的 Change。
+Optimizer 是受托优化执行者：在通过基线 Review 的实现上，于委托范围内自主发现、分组并实施行为保持的优化，先建立当前行为的可信证据再修改实现，持久测试按回归保护收益取舍，并运行局部测试验证。它实际修改相关实现与测试并按恢复需要形成 Git commits，交付一条绑定 baseCommit 与 resultCommit 的 opinion，报告实际收益、行为保持依据与测试结果。优化引入的问题局部修正或撤销；基线 Review 漏掉的当前 Change 正确性缺陷交回主 Agent 安排修复与针对性 Review；改变目标语义的建议应形成新的 Change。

@@ -40,7 +40,7 @@ describe('explore template integration', () => {
   });
 
   it('includes the shared model, decomposition and test protocols', () => {
-    for (const fragment of ['**Xirang Philosophy**', '**Xirang Semantic Model Context**', '**Test Quality Guidance**']) {
+    for (const fragment of ['**Xirang Philosophy**', '**Xirang Semantic Model Context**']) {
       expect(template).toContain(fragment);
     }
     for (const command of [

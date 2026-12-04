@@ -33,7 +33,7 @@ describe('skill templates split parity', () => {
     expect(rendered).toContain('Step 5: Seal');
     expect(rendered).toContain('## Apply Step 1: Preparation');
     expect(rendered).toContain('.xirang/references/quality/review.md');
-    expect(template.referenceFiles).toHaveLength(18);
+    expect(template.referenceFiles).toHaveLength(19);
     expect(template.referenceFiles?.map((file) => file.path)).toEqual(expect.arrayContaining([
       'references/debugging/diagnosis.md',
       'references/implementation/code-retirement.md',

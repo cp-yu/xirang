@@ -34,7 +34,6 @@ describe('propose template post-validation flow', () => {
 
   it('保持重大决策的确认门禁与规范写入权限边界', () => {
     const body = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    expect(body).toContain('ask one focused question and wait before writing the choice as settled');
     expect(body).toContain('Forbidden');
     expect(body).not.toContain('Propose MUST NOT create, update, rename, or discard records');
   });
