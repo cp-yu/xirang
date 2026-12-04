@@ -56,7 +56,7 @@ describe('quality protocol projection', () => {
       expect(success).toContain(`  ${value}:`);
     }
     for (const code of [
-      'FULL_CHANGE_REVIEW_REQUIRED', 'INCREMENTAL_REVIEW_REQUIRED', 'SUPPLEMENTAL_REVIEW_REQUIRED',
+      'FULL_CHANGE_REVIEW_REQUIRED', 'INCREMENTAL_REVIEW_REQUIRED',
       'POST_OPT_REVIEW_REQUIRED', 'SEAL_REVIEW_COMMIT_MISMATCH', 'OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED',
     ]) {
       expect(success).toContain(`  ${code}:`);

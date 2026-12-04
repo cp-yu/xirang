@@ -39,7 +39,7 @@ CLI 不执行测试、不比较 HEAD 或工作区、不修改 tasks、不保存�
 
 **写入事务。** 每次写入 SHALL 以调用方提供的 CAS revision 比对当前记录；成功时 revision 加一，并把新 revision 写入本次每条意见的 `recordedRevision`，调用方不提供 recordedRevision。同一次提交的多条 Opt 意见共享 revision 并保持数组顺序；Review 与 Opt 不共享 revision，不另设计数器或时间戳。写入 Review（含 clarification）或 Opt 处置时清除现有 Seal。字段非法、CAS 冲突或门禁失败时不推进 revision，原 JSON 保持不变，不写入部分意见。
 
-**Review 意见。** `xirang quality review` SHALL 接受 reviewKind 为 `full-change`、`incremental` 或 `supplemental` 的 Reviewer 意见：真实 Git commit、PASS/FAIL、非空 summary 与 findings。结果只适用于实际受审 commit 及范围，不保存 reviewId/scope，不自动修改 tasks。同类 FAIL 只有在不同修正 commit 上取得同类 PASS 后才解决；无效委派和 HEAD 变化不记录为 FAIL。
+**Review 意见。** `xirang quality review` SHALL 接受 reviewKind 为 `full-change` 或 `incremental` 的 Reviewer 意见：真实 Git commit、PASS/FAIL、非空 summary 与 findings。`incremental` 覆盖 Opt 后的累计改动、基线漏检缺陷的修复与失败 Review 后的修正等委托指定的对象，CLI 不区分也不核对审查的实际对象。结果只适用于实际受审 commit 及范围，不保存 reviewId/scope，不自动修改 tasks。同类 FAIL 只有在不同修正 commit 上取得同类 PASS 后才解决；无效委派和 HEAD 变化不记录为 FAIL。
 
 **措辞澄清关联。** 同一命令 SHALL 接受主 Agent 写入的 `{reviewKind: "clarification", commit: B, basedOn: A, result: "PASS", summary, findings}`，表示 B 只是对已通过审查的 A 做措辞澄清。`basedOn` 只允许出现在 clarification 中且必须提供；clarification 的 result 只能为 PASS。写入时 CLI SHALL 逐条检查，任一条件不满足即拒绝写入：
 
@@ -65,13 +65,15 @@ baseCommit SHALL 按以下规则承接：
 | 有既有交付 | 最近交付的 resultCommit；该交付之后若有基于其结果或后继提交的通过 Review，可承接该最新受审提交 |
 | 同批多条意见 | 逐条承接前一条的 resultCommit |
 
-承接后续受审提交仅确定起点，不能以 supplemental PASS 抹去累计优化审查义务。结果提交由协调者核对并提交；相等提交不代表过程只读，不同提交形成新交付状态，无需 readonly 字段或提交树比较。
+承接后续受审提交仅确定起点。结果提交由协调者核对并提交；相等提交不代表过程只读，不同提交形成新交付状态，无需 readonly 字段或提交树比较。
 
-**Seal。** `xirang quality seal` SHALL 要求最新 full-change 为 PASS、每类最新 Review 无未解决 FAIL、已有 Opt 处置及合法 Seal 声明：commit 存在，canRun 与 testsExpectedToPass 为 true，testScope 与 assessment 非空。存在 baseCommit 不等于 resultCommit 的 Opt 时，取写入顺序中最后一条此类交付 O（同事务按数组顺序）；必须存在当前通过的 full-change 或 incremental 意见 R，满足 R.recordedRevision > O.recordedRevision，且 R.commit 等于 O.resultCommit 或 O.resultCommit 是 R.commit 的 Git 祖先，Seal.commit 必须等于 R.commit。supplemental 与 clarification 都不能满足这项后审义务。
+**Seal。** `xirang quality seal` SHALL 要求最新 full-change 为 PASS、每类最新 Review 无未解决 FAIL、已有 Opt 处置及合法 Seal 声明：commit 存在，canRun 与 testsExpectedToPass 为 true，testScope 与 assessment 非空。存在 baseCommit 不等于 resultCommit 的 Opt 时，取写入顺序中最后一条此类交付 O（同事务按数组顺序）；必须存在当前通过的 full-change 或 incremental 意见 R，满足 R.recordedRevision > O.recordedRevision，且 R.commit 等于 O.resultCommit 或 O.resultCommit 是 R.commit 的 Git 祖先，Seal.commit 必须等于 R.commit。clarification 不能满足这项后审义务。
 
 没有变更 Opt 时不新增后审义务，之后的无变更意见不改变 O；此时 CLI 不限制 Seal 绑定哪个存在的 commit，由主 Agent 判断。后续变更交付使旧 PASS 不再满足顺序条件；未解决的 FAIL 仍按原类别处理，其他类别的 PASS 不能掩盖它。CLI 记录主 Agent 对最终验证范围的声明及其与实际必需 Review 的 reviewKind 和 commit 关联，不决定风险范围，不存储或评分测试输出与自然语言依据。主 Agent 可认为未受后续改动影响的原测试证据仍适用，但不能把它冒充新测试或 Reviewer PASS；失败、缺失或已确认受影响却未验证的证据不能支撑正向 Seal 声明。CLI 不要求 Quality JSON 单独提交。
 
 **Status。** `xirang quality status` SHALL 只读解析 v5 Quality JSON，按 reviewKind 报告当前结论与 commit 关联（仅展示当前有效的 clarification，同时报告 basedOn）、未解决 FAIL、Opt 处置、累计审查缺口与 Seal。缺少通过的 full-change、存在未解决 FAIL，或最后一次变更 Opt 缺少满足写入顺序及祖先关联的 full-change/incremental PASS 时为 needs_review；Review 门禁满足但缺少 Opt 处置或 Seal 时为 needs_optimize；所有门禁满足且 Seal 的提交关联及 commit 对象有效时为 all_done。只读 Opt 不单独造成 needs_review；clarification 不改变状态判定。默认输出当前 revision、门禁与具体缺口，不展开历史正文；`--history` 返回完整记录，包括意见 recordedRevision。缺少记录时报告缺失与 revision 0。
+
+含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。新写入的 Reviewer 意见只接受 `full-change` 与 `incremental`。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -84,6 +86,8 @@ baseCommit SHALL 按以下规则承接：
 | A 到 B 有任一变化路径既不位于本 Change 目录内，也不符合活动 Record 例外 | 拒绝写入 |
 | 已记录 delivered 或 not_performed 后再写 clarification | 拒绝写入；主 Agent 改走对 B 的 full-change Review |
 | clarification 带 result FAIL、缺少 basedOn，或其他 reviewKind 带 basedOn | 输入形状非法 |
+| 写入 reviewKind 为 `supplemental` 的意见 | 输入形状非法，记录不变 |
+| 已有 v5 记录的历史中含 `supplemental` 意见 | 格式非法，拒绝读取，不改写文件 |
 | 存在有效 clarification 时首条 Opt 以 A 或更早的 clarification 为 baseCommit | 以提交顺序不合法拒绝 |
 | 无法判定 Git 祖先关系或提交差异 | 报告失败，不当作满足 |
 | commit 不是完整 Git object ID 或不存在 | 拒绝写入 |
@@ -143,6 +147,10 @@ Change 名为 `demo`。在 Windows 上 Change 目录为 `.xirang\changes\demo`�
 #### Acceptance Case: Status 报告门禁与历史
 
 基线 PASS、变更 Opt、无后审：needs_review。后审顺序有效但审查的是旧基线提交：仍为 needs_review。只读 Opt 且基线有效、Seal 缺失：needs_optimize。clarification(B, basedOn A) 已记录、无 Opt：仍为 needs_optimize，并报告 clarification 的 commit 与 basedOn。默认查询只给当前概况，`--history` 返回全部历史意见和写入序号。
+
+#### Acceptance Case: 合并后的 reviewKind
+
+对失败 full-change 后的修正提交写入 reviewKind 为 `incremental` 的意见被接受；同一意见以 `supplemental` 写入时以输入形状非法拒绝，revision 不变。含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。
 
 #### Acceptance Case: 旧版本记录保持原样
 

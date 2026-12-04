@@ -3,7 +3,7 @@ import { z } from 'zod';
 const text = z.string().trim().min(1);
 const findings = z.array(text);
 
-export const reviewKindSchema = z.enum(['full-change', 'incremental', 'supplemental']);
+export const reviewKindSchema = z.enum(['full-change', 'incremental']);
 
 export const reviewerOpinionSchema = z.object({
   reviewKind: reviewKindSchema,

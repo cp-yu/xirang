@@ -112,7 +112,6 @@ export const qualityStatusDescriptions = {
 export const qualityStatusGapDescriptions = {
   FULL_CHANGE_REVIEW_REQUIRED: 'No full-change Review is recorded, or its latest opinion is FAIL.',
   INCREMENTAL_REVIEW_REQUIRED: 'The latest incremental Review is FAIL.',
-  SUPPLEMENTAL_REVIEW_REQUIRED: 'The latest supplemental Review is FAIL.',
   POST_OPT_REVIEW_REQUIRED: sealReviewDiagnostics.POST_OPT_REVIEW_REQUIRED,
   SEAL_REVIEW_COMMIT_MISMATCH: sealReviewDiagnostics.SEAL_REVIEW_COMMIT_MISMATCH,
   [sealOptRequired.code]: 'No Opt disposition is recorded.',

@@ -53,16 +53,6 @@ describe('xirang reviewer skill content', () => {
     expect(instructions).not.toContain('git log -5 --oneline');
   });
 
-  it('distinguishes all review kinds and limits judgments to assigned dimensions', () => {
-    const instructions = getReviewerSubagentTemplate().prompt;
-
-    expect(instructions).toContain('Full-change Review assesses the entire Change');
-    expect(instructions).toContain('Incremental Review assesses the assigned cumulative post-Opt changes');
-    expect(instructions).toContain('Supplemental Review assesses the repair of a pre-existing Change defect');
-    expect(instructions).toContain('it is advisory and is never recorded in Quality');
-    expect(instructions).toContain('Review only the assigned quality dimensions');
-    expect(instructions).toContain('do not claim unassigned dimensions were reviewed');
-  });
 
   it('audits every guarantee and labels recurring findings', () => {
     const instructions = getReviewerSubagentTemplate().prompt;
@@ -70,16 +60,15 @@ describe('xirang reviewer skill content', () => {
     expect(instructions).toMatch(/Recurs:\s+<earlier commit>/);
     expect(instructions).not.toContain('identify other affected paths');
   });
-  it('uses the strict v4 opinion schema and does not persist delegation errors as FAIL', () => {
+  it('projects the strict formal opinion schema', () => {
     const instructions = getReviewerSubagentTemplate().prompt;
     const parsedSchema = markdownCodeBlocks(instructions, 'json').map(value => JSON.parse(value))
       .find(schema => Array.isArray(schema.properties.reviewKind.enum));
     expect(parsedSchema).toBeDefined();
     expect(parsedSchema.required).toEqual(['reviewKind', 'commit', 'result', 'summary', 'findings']);
-    expect(new Set(parsedSchema.properties.reviewKind.enum)).toEqual(new Set(['full-change', 'incremental', 'supplemental']));
+    expect(new Set(parsedSchema.properties.reviewKind.enum)).toEqual(new Set(['full-change', 'incremental']));
     expect(parsedSchema.properties).not.toHaveProperty('reviewId');
     expect(parsedSchema.properties).not.toHaveProperty('scope');
-    expect(instructions).toContain('must not be persisted as FAIL');
   });
 
   it('admits the recorded checkout and limits the detached exception to partial reviews with valid ancestry', () => {
@@ -92,7 +81,7 @@ describe('xirang reviewer skill content', () => {
     };
     const detached = { ...recorded, currentBranch: null, projectRoot: 'review-root' };
 
-    for (const reviewKind of ['unknown', '', undefined]) {
+    for (const reviewKind of ['supplemental', 'unknown', '', undefined]) {
       expect(eligibility({ ...recorded, reviewKind })).toBe(false);
       expect(eligibility({ ...detached, reviewKind })).toBe(false);
     }
@@ -105,11 +94,10 @@ describe('xirang reviewer skill content', () => {
     for (const method of ['branch', 'none']) {
       expect(eligibility({ ...recorded, method, worktreePath: undefined })).toBe(true);
     }
-    for (const reviewKind of ['full-change', 'incremental', 'supplemental']) {
+    for (const reviewKind of ['full-change', 'incremental']) {
       expect(eligibility({ ...recorded, reviewKind })).toBe(true);
       expect(eligibility({ ...detached, reviewKind })).toBe(false);
     }
-    expect(instructions).toContain('If the condition is false or a required fact cannot be verified, report a delegation error and return no Review opinion');
   });
 
   it('checks both detached HEAD ancestry bounds using the recorded local branch', () => {

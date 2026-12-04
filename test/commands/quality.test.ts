@@ -63,7 +63,6 @@ describe('quality v5 public CLI', () => {
     let revision = 1;
     for (const [reviewKind, code] of [
       ['incremental', 'INCREMENTAL_REVIEW_REQUIRED'],
-      ['supplemental', 'SUPPLEMENTAL_REVIEW_REQUIRED'],
       ['full-change', 'FULL_CHANGE_REVIEW_REQUIRED'],
     ] as const) {
       await record('review', { reviewKind, commit, result: 'FAIL', summary: 'Corrections required.', findings: [] }, revision++);
@@ -74,6 +73,21 @@ describe('quality v5 public CLI', () => {
       expect(status).toMatchObject({ status: 'needs_review', qualityStatus: 'valid', revision });
       expect([...status.gaps].sort()).toEqual([...gaps].sort());
     }
+  });
+
+  it('rejects the retired review kind in both new opinions and persisted records without rewriting them', async () => {
+    const opinion = { reviewKind: 'supplemental', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
+    const invalid = await cli(['review', 'c1', '--version', '0', '--json', '--input', JSON.stringify(opinion)]);
+    expect(invalid.exitCode).toBe(2);
+    expect(await payload(invalid)).toMatchObject({ code: 'INVALID_INPUT' });
+    const file = path.join(changeDir, '.quality.json');
+    await expect(fs.stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    const bytes = JSON.stringify({ schemaVersion: 5, changeId: 'c1', revision: 1,
+      reviews: [{ ...opinion, recordedRevision: 1 }], opt: null, seal: null });
+    await fs.writeFile(file, bytes);
+    const status = await cli(['status', 'c1', '--history', '--json']);
+    expect(await payload(status)).toMatchObject({ code: 'INVALID_QUALITY_RECORD' });
+    expect(await fs.readFile(file, 'utf8')).toBe(bytes);
   });
 
   it('projects the effective clarification without replacing the independent review or losing history', async () => {

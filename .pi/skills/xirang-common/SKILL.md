@@ -23,6 +23,17 @@ Use this shared foundation before Xirang work. If a stage is already selected, r
 
 Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Current implementation is evidence, not authority to override confirmed intent or model semantics. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
+## Key path
+
+A Change makes one or more improvements; its key-path guarantees are the ones that carry them, the main content the Change sets out to deliver. If any of them fails, the Change has not achieved its purpose. A Change may have none.
+
+## Decision tiers
+
+Sort each open decision before involving the user:
+1. User ruling: it would change a confirmed commitment, expand scope, change a business outcome or a user obligation, or settle a material business or architecture trade-off, or reasonable options differ in consequences the user cares about. Explain the gap and the alternatives, recommend one with reasons, then ask one focused question and wait before treating the choice as settled. A request to proceed directly or not to ask questions does not supply this decision; report it as a blocker instead of guessing.
+2. Derivable default: it follows clearly from what the user has already expressed, including the initial request, from confirmed constraints or from common practice. Decide it yourself and report it in your next reply with the basis you derived it from; batch them with the next material question without pausing for approval. If the user replies without objecting, treat it as accepted and record it as your derivation, not a user confirmation. The user can overturn it. Never ask again for what the user has already expressed, and do not ask the user to fix your own error when confirmed intent already determines the answer. Reporting does not replace confirmation of a user ruling.
+3. Fact: project evidence or an experiment can settle it. Investigate first, and ask only if it remains unresolved.
+
 ## Stage entry
 
 A user may load only this skill and then state a stage or working intent in natural language. Select the matching stage below and read that skill before stage work. For example, “探索一下这个需求” or “进入 Explore” selects xirang-explore. A request to form the agreed Change selects xirang-propose. If intent leaves a consequential stage choice unclear, clarify it rather than guessing implementation or closure authority.
@@ -38,13 +49,21 @@ A user may load only this skill and then state a stage or working intent in natu
 
 Locate the skill using this tool's discovered skill location, or the explicit skill name as a sibling directory of this skill: ../<skill-name>/SKILL.md. Use the declared mapping; do not derive names from titles or invent tool command syntax. A missing required skill or reference is a concrete blocker; report it instead of proceeding without its guidance.
 
-Users can also load a stage skill directly. That stage fills missing common guidance and continues its already selected stage. Do not loop between common and the stage, or require the user to invoke either skill again. The user may switch to any stage at any time with a natural-language request; switching does not require the current stage to finish or its output to be accepted. Load the selected stage's missing guidance and retain all its preparation, confirmation, validation and authorization gates. When one user request covers several stages, carry it through them in order without asking the user to invoke each. Recognizing or loading a stage does not authorize skipping them or automatically advancing to another stage.
+Users can also load a stage skill directly. That stage fills missing common guidance and continues its already selected stage. Do not loop between common and the stage, or require the user to invoke either skill again. The user may switch to any stage at any time with a natural-language request; switching does not require the current stage to finish or its output to be accepted. Load the selected stage's missing guidance and retain all its preparation, confirmation, validation and authorization gates. When a request names several stages, carry it through them in order. When a request implies a stage the user did not name, or you judge that the work should move to another stage, first tell the user which stages it will pass through and proceed only after they agree. A named or agreed stage plan satisfies the confirmation for intermediate reviews and for starting implementation; user rulings and design changes during Apply still need the user. Announce each stage change together with the work that follows it, so the announcement does not end the turn by itself. Within Apply, announce a move into experimentation or design discussion alongside the work; this is not a stage switch. Recognizing or loading a stage does not authorize skipping them or automatically advancing to another stage.
+
+## Experiments
+
+As main Agent, run experiments that need the user's live participation yourself. Write their output to a file regardless of size; read and report only the summary you need. Otherwise delegate experiments that need repeated attempts or produce large output to `xirang-experimenter`; take back the conclusion and evidence paths, not the full output. This also applies when experimenting within Apply.
 
 ## Load and reuse
 
 Load guidance on first applicable use, not every stage entry. Every instruction in Xirang skills and references to read or load a reference means having its complete current content available, not rereading it. In the same Agent and project, reuse complete guidance that remains available and current; stage changes alone do not invalidate it. After guidance changes, necessary context loss, a project switch or a new Agent context, obtain the needed guidance again. An old “already read” receipt without the needed content is insufficient. No persistent load ledger or cross-Agent shared-context assumption is required.
 
 Static guidance reuse never replaces current Record, model, configuration, Git or Quality checks. Follow their applicable reload, revision and handoff gates. Keep each complete rule in its single skill or reference; consumers retain only triggers and necessary short reminders.
+
+## Large output
+
+When a command may produce large output, write it to a file and read only the parts you need.
 
 # Configuration Use
 
@@ -74,6 +93,7 @@ All paths below are project-root files. Read only what the current action requir
 | Create or revise project decomposition guidance | .xirang/references/model/decomposition-authoring.md |
 | Write Candidate model units | Follow the Build authoring reference |
 | Author a Change artifact or Delta | .xirang/references/artifacts/<artifact-id>.md, Definition before Guidance and Template |
+| Design, implement or verify behavior that depends on an external system | .xirang/references/implementation/external-systems.md |
 | Design verification, change tests, or judge test evidence | .xirang/references/testing/test-quality.md |
 | User requests a project configuration edit | .xirang/references/configuration/edit.md |
 | Use or maintain a design record, or close its record decision | .xirang/references/records/use.md |

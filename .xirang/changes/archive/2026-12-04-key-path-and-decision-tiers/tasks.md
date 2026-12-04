@@ -1,0 +1,138 @@
+## Goals
+
+- [x] G1: Quality CLI 只接受 `full-change` 与 `incremental` 两种 reviewKind，不兼容含 `supplemental` 的旧记录
+  - Contract: `quality-cli-gate` / Section "Business Logic"
+  - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
+  - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
+  - Verify: 写入 `supplemental` 被拒绝；含该旧值的 v5 文档按无效记录处理且文件不变；生成的 reviewer-kind-check 随 schema 只含 `full-change`、`incremental`、`partial`。
+
+- [x] G2: full-change 失败后的修正审查改为续用原 Reviewer 做 incremental、再由新 Reviewer 做 full-change，Reviewer 不再以 clean-context 描述
+  - Contract: `review` / Section "独立于实现结论评估"
+  - Contract: `review` / Section "在 Clean Context 中独立评估"
+  - Contract: `review` / Section "读取完整评估依据"
+  - Contract: `review` / Section "结论绑定被评估状态"
+  - Contract: `review` / Section "评估目标实现质量"
+  - Contract: `review` / Section "输出 Required Corrections 或证据缺口"
+  - Contract: `review` / Section "通过状态具备 Checkpoint 资格"
+  - Contract: `review` / Section "修改后重新 Review"
+  - Contract: `review` / Section "在每次 Apply 修改后执行"
+  - Contract: `reviewer` / Section "保持只读且不修改项目与任务"
+  - Contract: `reviewer` / Section "独立取得 Review 证据"
+  - Contract: `reviewer` / Section "交付结构化 Review 结论"
+  - Contract: `reviewer-protocol` / Section "6 步验证协议"
+  - Contract: `reviewer-protocol` / Section "结构化输出合约"
+  - Contract: `reviewer-protocol` / Section "三个验证维度"
+  - Contract: `reviewer-protocol` / Section "Reviewer 角色与硬约束"
+  - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"
+  - Contract: `reviewer-cleanliness` / Section "Cleanliness 与 Optimizer 的职责边界"
+  - Contract: `internal-agents` / Section "在 Clean Context 中判断"
+  - Contract: `internal-agents` / Section "在隔离上下文中独立判断"
+  - Contract: `internal-agents` / Section "按角色限定操作能力"
+  - Contract: `internal-agents` / Section "不关闭 Change"
+  - Contract: `internal-agents` / Section "不提升 Semantic Model"
+  - Contract: `internal-agents` / Section "不替代确定性查询"
+  - Contract: `internal-agents` / Section "独立读取判断依据"
+  - Contract: `internal-agents` / Section "输出结构化结论"
+  - Contract: `quality` / Section "按阶段与证据缺口推进"
+  - Contract: `quality` / Section "仅以最新成功状态完成"
+  - Contract: `quality` / Section "收口后确认可进入 Change Closure"
+  - Contract: `quality` / Section "Review 通过后建立 Baseline"
+  - Contract: `quality-orchestration` / Section "失败 full-change Review 后的修正审查"
+  - Contract: `quality-orchestration` / Section "边界发现的收敛检查"
+  - Contract: `quality-orchestration` / Section "显式 subagent delegation 指令"
+  - Contract: `quality-orchestration` / Section "Git recovery 与 Seal 顺序"
+  - Contract: `optimization-execution` / Section "主 Agent 决定最终验证"
+  - Contract: `agent-prompt-guidance` / Section "修正审查 reference"
+  - Contract: `agent` / Section "负责优化范围与最终验证"
+  - Contract: `apply` / Section "处理 Required Corrections"
+  - Contract: `apply-role` / Section "接收 Verify 返回事项"
+  - Contract: `apply-quality-integration` / Section "Business Logic"
+  - Contract: `apply-quality-integration` / Section "Edge Cases and Exception Handling"
+  - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
+  - Contract: `apply-workflow` / Section "Apply 完成全部 Tasks 后统一进入 Change 级 Review"
+  - Contract: `apply-workflow` / Section "Apply 模板 SHALL 处理中间验证状态"
+  - Contract: `change-implementation` / Section "实现并独立验证目标状态"
+  - Verify: 生成工作面中 Reviewer 角色文件不再出现 clean-context 且不含续用说明，续用要求只在 Apply 委派指导与 `quality/correction-review.md`；`supplemental` 不再作为可委派的审查种类出现；项目定义 `AGENTS.md` 与 `xirang-definition.md` 的 Review、Reviewer 段落同步；首轮 full-change、Opt 后与漏检修复的 incremental 仍委派新 Reviewer。
+
+- [x] G3: 证据原则取代形式化测试先行，并以 Evidence and Test Quality Guidance 为唯一出处
+  - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
+  - Contract: `agent-prompt-guidance` / Section "可信证据与持久测试取舍"
+  - Contract: `reviewer-protocol` / Section "严重性阈值与证据标准"
+  - Contract: `review` / Section "先证据后结论"
+  - Contract: `tdd-checkpoints` / Section "测试质量标准验证"
+  - Contract: `tdd-checkpoints` / Section "Mock 边界约束强制"
+  - Contract: `optimizer` / Section "在委托范围内修改并测试"
+  - Contract: `optimizer-protocol` / Section "先补测试再修改实现"
+  - Contract: `optimizer-protocol` / Section "先建立行为证据再修改实现"
+  - Contract: `optimizer-protocol` / Section "按必要边界保存并恢复"
+  - Contract: `optimizer-protocol` / Section "保留失败依据并停止无进展尝试"
+  - Contract: `optimizer-protocol` / Section "执行并交付实际结果"
+  - Contract: `optimization` / Section "委托内执行与局部验证"
+  - Contract: `subagent-self-read` / Section "Subagent 测试策略（L1）"
+  - Contract: `apply-workflow` / Section "Apply Phase 0 SHALL 执行 pending Checks"
+  - Contract: `apply` / Section "提供可复现证据"
+  - Contract: `apply` / Section "产出可独立评估的项目状态"
+  - Contract: `apply-role` / Section "交付状态与证据"
+  - Verify: 生成工作面中“可测而无测试即 CRITICAL”“先补测试再修改实现”及指令模板默认 behavior verification 的表述不再出现，引用处不重复证据定义；Optimizer 文件加载 test-quality 入口；项目定义中 Optimization、Optimizer 段落同步；与改动措辞耦合的长句断言改为最终状态检查或删除。
+
+- [x] G4: 关键路径先行与外部系统共享 reference 可用
+  - Contract: `apply` / Section "关键路径证据先行"
+  - Contract: `design-document` / Section "Decisions 写明关键路径保证"
+  - Contract: `references-home` / Section "Business Logic"
+  - Contract: `references-home` / Section "Key Acceptance Cases"
+  - Contract: `agent-workbench-projection` / Section "Business Logic"
+  - Verify: `implementation/external-systems.md` 与 `quality/correction-review.md` 经生成清单管理并投影到 `.xirang/references/`；common 按需表登记外部系统入口且 `--tools none` 交付数为 16；open-ended coverage 片段采用按性质定义。
+
+- [x] G5: common 承载关键路径定义、决策分级、阶段计划与阶段转变告知、大输出写文件，Explore 与 Propose 引用而不重复
+  - Contract: `agent` / Section "按阶段计划推进并告知阶段转变"
+  - Contract: `agent` / Section "按需委托 Internal Agents"
+  - Contract: `agent` / Section "不替代用户授权"
+  - Contract: `agent` / Section "大输出写入文件"
+  - Contract: `skill-generation` / Section "阶段指导渐进开放"
+  - Contract: `skill-generation` / Section "Business Logic"
+  - Contract: `skill-generation` / Section "Key Acceptance Cases"
+  - Contract: `explore` / Section "按确认即记录使用 Design Record"
+  - Contract: `explore` / Section "委托可行性实验"
+  - Contract: `explore` / Section "形成不持久化的 Design Summary"
+  - Contract: `explore` / Section "一次一问并比较方案"
+  - Contract: `explore-role` / Section "维护中间设计并委托实验"
+  - Contract: `explore-role` / Section "形成有依据的设计判断"
+  - Contract: `explore-brainstorming` / Section "一次一问的提问纪律"
+  - Contract: `explore-brainstorming` / Section "Design Summary 生成"
+  - Contract: `explore-brainstorming` / Section "Explore 主代理维护设计与实验边界"
+  - Contract: `design-exploration` / Section "确认适用设计"
+  - Contract: `design-exploration` / Section "设计自查与忠实交接"
+  - Contract: `propose` / Section "查缺补漏与决策确认"
+  - Contract: `propose` / Section "完成 Formation 审查与确认"
+  - Contract: `propose-workflow` / Section "按复杂度组织交互审阅"
+  - Contract: `propose-workflow` / Section "Propose smart routing"
+  - Contract: `experimenter` / Section "交付实践证据与限制"
+  - Contract: `design-record` / Section "确认即记录"
+  - Contract: `confirmed-design-record` / Section "以条目与结构两部分表达确认内容"
+  - Verify: Experimenter 角色文件直接写明大输出规则且不加载 common；Propose 原 Decision gap 判断标准与阻塞句、Local detail 写作错误句、披露不替代确认句只在 common 出现；本次提示词变更不新增 `such as` 示例，不要求清理既有示例。
+
+- [x] G6: Apply 中途设计变更先呈现摘要并等待确认，转回 Propose 需用户同意
+  - Contract: `propose` / Section "Apply 中的定点修订"
+  - Contract: `propose` / Section "保持绑定记录覆盖为当前版本"
+  - Contract: `apply` / Section "进入前确认绑定记录已落实"
+  - Contract: `apply-workflow` / Section "Apply 准备阶段按覆盖状态分流"
+  - Verify: `design-revision.md` 不再规定裁定后直接修订并继续；对 Review QUESTION 等已呈现读法的裁决不重复确认。
+
+- [x] G7: 行为对比确认改进生效
+  - Contract: `agent` / Section "不替代用户授权"
+  - Contract: `agent` / Section "按阶段计划推进并告知阶段转变"
+  - Contract: `quality-orchestration` / Section "失败 full-change Review 后的修正审查"
+  - Contract: `quality-orchestration` / Section "边界发现的收敛检查"
+  - Verify: 按 harness-optimization-methodology 在改动前后版本上运行 pinpane 会话的 3 个场景（#L188 重复确认人工兜底、#L748“可以继续了”后越阶段、R5–R11 边界 Review 循环），以可观察行为差异判断是否达到目标，不全量重跑；未通过时报告差异而非宣称有效。
+
+## Required Corrections
+
+- [x] [code_fix] Apply 首次进入、恢复和定点修订都先取得必要授权，再写 Record 或返回 Propose；已裁决的读法不重复确认。
+- [x] [artifact_fix] 对齐记录载体和各角色对可推导默认值的来源及 accepted 权限的描述。
+- [x] [code_fix] 对齐 partial 审查上下文、Experimenter 的仓库投影及项目定义中的优化提交和复审职责。
+- [x] [code_fix] 移除锁定旧散文措辞却不能区分行为的测试，补齐真实阶段、角色和操作顺序的行为证据。
+- [x] [code_fix] 在 Apply 与 Explore 的共同入口交付实验委托分流，对齐项目定义中的决策分级与及时披露。
+- [x] [code_fix] 分别观察 Reviewer 对关键路径及边界保证的判定顺序，区分角色行为与文本检查。
+- [x] [code_fix] Explore 在依据不足且问题决定设计可行性时，短小的一次性判别实验也须委托；用户实时参与例外不变。
+- [x] [code_fix] Summary 自查、Record 重载和覆盖修正按共享决策分级处理，不为可推导默认值索取裁决，也不提前将其记为已接受。
+- [x] [code_fix] 用户实时参与时由主 Agent 将实验输出写入文件，只读取并报告所需摘要，不按输出长短分流。

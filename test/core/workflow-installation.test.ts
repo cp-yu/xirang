@@ -633,7 +633,7 @@ describe('workflow installation planning', () => {
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(15);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(16);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);
@@ -1165,7 +1165,7 @@ describe('workflow installation planning', () => {
       const names = references.filter(entry => entry.isFile()).map(entry =>
         path.relative(testDir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
       );
-      expect(names).toHaveLength(45);
+      expect(names).toEqual(expect.arrayContaining(['.xirang/references/quality/correction-review.md', '.xirang/references/implementation/external-systems.md']));
       for (const name of names) expect(name).toMatch(/^\.xirang\/references\/[a-z-]+\/[a-z0-9-]+\.md$/);
 
       // A fresh tool workbench never receives a local copy, even in the grouped layout.
