@@ -45,3 +45,4 @@
 - [x] [code_fix] 派发测试按实际 CLI 参数与返回结果验证历史，不依赖等义选项的顺序。
 - [x] [artifact_fix] 协调者的 incremental 对象包含提前部分审查所选目标，与 Reviewer 协议一致。
 - [x] [code_fix] Reviewer Role 的第二段投影使用角色协议中确认的字面指令。
+- [x] [code_fix] 提前审查在实施循环内复用完整 Reviewer 委派指令，不进入 Change-level Review。

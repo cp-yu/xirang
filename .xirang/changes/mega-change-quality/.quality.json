@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "mega-change-quality",
-  "revision": 1,
+  "revision": 3,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -16,6 +16,25 @@
         "QUESTION [design D1: “每项改进由各自的 key-path 保证承载”] — 是否仍允许一个有改进目标的 Change 没有任何 key-path 保证？按 D1 的字面要求，新 Declaration 已准确采用确认原文（.xirang/changes/mega-change-quality/elements/change.md:7–8）；但现行 Apply 和 common Contract 都明确允许没有关键路径保证，实际 common 也告诉 Agent `A Change may have none.`（.xirang/model/elements/apply.md:144–148；.xirang/model/elements/skill-generation.md:32；.pi/skills/xirang-common/SKILL.md:26–28）。区别会影响没有点名关键路径时，Apply 是可判定为零项，还是必须为每项改进识别保证。按本次明确要求的 Declaration 原文判断 D1 已落实；不自行裁定旧例外失效。"
       ],
       "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "10d9c7ea1b0ebc7f39f64137d9e46fd1fbd54242",
+      "result": "PASS",
+      "summary": "9a92844d 的四条 CRITICAL 均已修正，QUESTION 的 A 裁定已落实。① `.quality.json` 已纳入提交树、自查快照与独立检出的比较：两处工作区复制同一未提交意见不能再派发；意见已提交且历史一致时可派发；首次没有 Quality 记录不被误拒（.xirang/references/apply/partial-review.md:6–14、28–48；test/core/templates/apply-change.test.ts:303–324、379–391）。② 两处集成测试现在用脚本实际给出的 cwd 和 argv 执行 CLI，不再固定选项顺序；独立只读运行确认交换 `--history` 与 `--json` 输出相同，去掉 `--history` 则缺少所需历史（test/core/templates/apply-change.test.ts:23–28、314–324、513–524）。③ 协调者与 Reviewer 现在都列出四类 incremental 对象；只有明确标为提前审查并点名已完成目标的委派才享有 detached 例外（.xirang/changes/mega-change-quality/elements/quality-orchestration.md:12–14；guidance/references/quality/review.md:6–8；.pi/agents/xirang-reviewer.md:23–37）。④ 逐字比较确认 Reviewer Role 两段均与协议一致（.xirang/changes/mega-change-quality/elements/reviewer-protocol.md:12–14；guidance/agents/reviewer.md:13–15；.pi/agents/xirang-reviewer.md:11–13）。A 裁定在生成入口一致：每项改进至少有一项关键路径保证，设计未点名时由 Apply 识别，提前审查仍可选（.pi/skills/xirang-common/SKILL.md:26–28；.xirang/references/apply/implementation.md:12–15；.xirang/references/apply/partial-review.md:4–6）。审查期间 HEAD 未移动；本意见不替代后续 full-change Review。",
+      "findings": [],
+      "recordedRevision": 2
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "10d9c7ea1b0ebc7f39f64137d9e46fd1fbd54242",
+      "result": "FAIL",
+      "summary": "完整累计审查发现一个阻塞项：提前 incremental Review 的派发脚本可以正确返回 launch，但实施循环没有把协调者引到完整的 Reviewer 委派指令。Seal/Status 的顺序门禁、Opt 后提交关联、独立检出准入和已提交 Quality 历史的核对均有对应实现与测试证据（src/core/quality/engine.ts:309–345、366–423；test/commands/quality.test.ts:60–76；test/skills/reviewer-skill-content.test.ts:75–145；test/core/templates/apply-change.test.ts:303–325）。每项改进的关键路径、Apply/Optimizer 的内聚与耦合要求及项目配置限定也已投影（.pi/skills/xirang-common/SKILL.md:26–28；.xirang/references/apply/implementation.md:12–15、26；.pi/agents/xirang-optimizer.md:36；.xirang/config.yaml:6–18）。所给本提交套件日志为 2833 通过、2 跳过；这不是 Agent 实际完成提前委派的运行记录。审查前后 HEAD 相同，未修改项目。",
+      "findings": [
+        "CRITICAL [quality-orchestration / 显式 subagent delegation 指令：提前 incremental 委派必须提供 Reviewer 所需输入] — 从没有预载 Review 指导的 Apply 实施循环进入，.pi/skills/xirang-apply-change/SKILL.md:24–28 在组提交后引向 partial-review.md，却把 quality/review.md 的读取安排在全部目标完成之后。提前派发入口确实指定了 cwd、projectRoot、incremental、提前审查标记和目标，但没有要求在委派消息中传 changeName，也没有转到负责 Pi 后台运行及不可复现证据“路径 + commit”的共同指令（.xirang/references/apply/partial-review.md:28–34、55–61；.xirang/references/quality/review.md:4–6）。脚本用 changeName 查询历史不等于把它传给 Reviewer。按此入口列明的字段发出委派，Reviewer 会因缺少 changeName 而无法确定 changeDir；普通 full-change 入口则会读到完整规则（.pi/agents/xirang-reviewer.md:11–23、37–39）。`git grep -nE 'quality/review\\.md|file path and commit|Pi Reviewers run in the background' HEAD -- .xirang/references/apply/partial-review.md .xirang/references/apply/implementation.md` 无匹配。现有测试观察到的是 launch 决策和后台指令在另一文件中存在；即使提前入口从未传出 changeName，它们仍能通过（test/core/templates/apply-change.test.ts:303–325、707–711）。这是可定位的指令路由缺口，不是声称已观察到真实 Agent 漏传。应在提前派发时引到共同委派规则，而不提前进入 Change-level Review。Recurs: 9a92844d155d22690d4caa8b76b8f4d2edfe07e1；此前意见指出的第四类委派对象已补入 Contract，本项是同一委派路径此前已可见、但未指出的入口遗漏。",
+        "WARNING [apply-quality-integration / Key Acceptance Cases：派发测试应使用与受审源码一致的 CLI] — 新的历史读取辅助函数运行 bin/xirang.js，而该入口导入 dist/cli/index.js；同一测试写入意见时却用 runCLI 从 src 加载 CLI（test/core/templates/apply-change.test.ts:23–28、309–324；bin/xirang.js:1–5；test/helpers/run-cli.ts:8–10、113–120）。`pnpm test` 不重建 dist，测试的全局构建钩子也是空实现（package.json:46–54；vitest.setup.ts:1–6；test/helpers/run-cli.ts:177–179）。因此本次日志能证明已运行的 CLI 接受所给参数，却不能靠该测试本身保证以后读取的就是当前源码：若源码改变历史输出而本地 dist 仍是旧版，该派发测试仍可能绿。建议让读写使用同一源码版本，或在测试前验证构建产物新鲜度。未发现本次运行实际使用了陈旧产物。"
+      ],
+      "recordedRevision": 3
     }
   ],
   "opt": null,

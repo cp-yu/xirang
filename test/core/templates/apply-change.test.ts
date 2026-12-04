@@ -707,6 +707,8 @@ describe('apply change workflow template', () => {
   it('keeps Pi Reviewer scheduling in the Apply Review reference', () => {
     const review = applyReference('references/quality/review.md');
 
+    const earlyReview = applyReference('references/apply/partial-review.md');
+    expect(projectReferenceRoutes(earlyReview)).toContain('.xirang/references/quality/review.md');
     expect(review).toContain('Pi Reviewers run in the background so environment extensions are available');
   });
 
