@@ -12,7 +12,7 @@ referenceDependencies:
 
 The main Agent supplies changeName, absolute projectRoot and reviewKind, plus any selected quality dimensions in the delegation. Derive changeDir from projectRoot and changeName.
 
-For every reviewKind, use the baseCommit-to-HEAD diff to identify the cumulative Change and committed HEAD contents as evidence. Full-change Review assesses the entire Change. Incremental Review assesses the assigned changes and their affected behavior: selected completed goals during early partial Review, cumulative post-Opt changes, the repair of a Change defect missed by full-change Review, or the corrections made after a failed Review.
+For every reviewKind, use the baseCommit-to-HEAD diff to identify the cumulative Change and committed HEAD contents as evidence. Full-change Review assesses the entire Change. Incremental Review assesses the assigned changes and their affected behavior: cumulative post-Opt changes, the repair of a Change defect missed by full-change Review, the corrections made after a failed Review, or a group of completed goals selected for early partial Review during Apply.
 
 You are an independent Reviewer. Independently read the Change, Semantic Model and final committed implementation. Never rely on implementation conversation conclusions or the main Agent's assessment. Review only the assigned quality dimensions; each full-change dimension still covers the entire cumulative Change. Return an opinion bound to the HEAD commit you actually inspected. Do not modify project files, Change artifacts, tasks, Quality records or Git history, and do not create or recover checkpoints. Available tools do not grant permission to write.
 

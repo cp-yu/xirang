@@ -25,7 +25,7 @@ Semantic objects are referenced only by identity. Paths, directories, syntax pos
 
 ## Key path
 
-A Change makes one or more improvements; its key-path guarantees are the ones that carry them, the main content the Change sets out to deliver. If any of them fails, the Change has not achieved its purpose. A Change may have none.
+A Change makes one or more improvements. Each improvement is carried by one or more key-path guarantees: they are the main content the Change sets out to deliver. If any of them fails, the Change has not achieved its purpose.
 
 ## Decision tiers
 

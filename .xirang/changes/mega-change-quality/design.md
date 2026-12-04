@@ -23,7 +23,7 @@
 
 ### D1 `change` 定义
 
-Declaration 的 definition 使用用户确认原文。原定义末尾“不包含应用后的稳定 Semantic Model 或负责落实变更的 Realization 过程”随之移除。由此推出的拆分判据（是否必须共同交付/共同放弃，而非能否独立实现）只作为理由，不写成 Contract 义务。
+Declaration 的 definition 使用用户确认原文。每项改进均由关键路径保证承载；设计未点名时 Apply 也要识别，不能按零项处理。这不使提前部分审查成为必需。原定义末尾“不包含应用后的稳定 Semantic Model 或负责落实变更的 Realization 过程”随之移除。由此推出的拆分判据（是否必须共同交付/共同放弃，而非能否独立实现）只作为理由，不写成 Contract 义务。
 
 ### D2 提前部分审查：key path 触发、以 incremental 记录
 
@@ -62,13 +62,16 @@ Declaration 的 definition 使用用户确认原文。原定义末尾“不包�
 
 - 从 `guidance/skills/common.md` 删除 “Keep each complete rule in its single skill or reference; consumers retain only triggers and necessary short reminders.”。
 - 在 `.xirang/config.yaml` 的 `context` 中写入：编写或修改 Xirang 生成提示词时，同一提示词系统内每条完整规则只在负责的 skill 或 reference 中维护，其他入口保留触发与必要提醒；主 Agent 的 skills 与 references 为一个系统，Reviewer、Optimizer、Experimenter 的制品各为独立系统，可完整包含其角色所需规则。
-- 模型 `skill-generation` 的“完整规则仅在负责的 common/reference 维护”只约束主 Agent 入口，与此一致，不修改。
+- 模型 `skill-generation` 的“完整规则仅在负责的 common/reference 维护”只约束主 Agent 入口，与此一致，该规则不修改。
 
 ### 关键路径保证
 
 1. Seal/Status 门禁：较早的 incremental FAIL 后跟 full-change PASS 时可 Seal；full-change PASS 之后的 incremental FAIL 阻塞 Seal；Opt 门禁在中间穿插 incremental 时仍接受交付。验证：Quality engine 持久测试，经 CLI 入口。
 2. 提前部分审查以 incremental 写入后，下一次提前审查仍可派发：受审提交包含更新后的 `.quality.json` 时历史比对一致。验证：现有派发脚本测试夹具。
 3. Reviewer 只对提前部分审查的 incremental 接受独立检出，其余 incremental 仍要求隔离元数据记录的 checkout。验证：Reviewer 检出准入测试。
+
+4. 所有改进均有关键路径保证，未点名时由 Apply 识别；提前审查仍可选。核对 common 和 Apply 生成入口。
+5. Apply 与 Optimizer 的投影都传达部分内聚、必要依赖显式且最小；单处维护规则限于本项目同一提示词系统。核对两个角色的生成内容及项目有效配置。
 
 ## Risks / Trade-offs
 

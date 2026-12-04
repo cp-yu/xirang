@@ -1,6 +1,6 @@
 ---
-change: mega-change-quality
 entity: confirmed-design-record
+change: mega-change-quality
 semanticModelFingerprint: 3a8dfef2f35084ab728c388d000c86f09882e8ec0f7b97030502edb1677829aa
 ---
 schemaVersion: 4
@@ -87,6 +87,10 @@ entries:
       Apply 中途的提前 incremental Review 只针对 key-path 保证（用户确认）：一组已完成并提交的目标建立或影响 key-path 保证（design.md 点名者，否则按 common 的 Key path 定义）时才可发起；仅列于 design.md Risks 或主 Agent 判断风险相当、但不属于 key path 的保证不再单独触发提前审查。
       Agent 推导（待用户回复）：保留另两项条件——该组行为不依赖其余目标即可验证、仍有大量工作（尤其后续复用同一机制）；只剩最后一部分工作时直接 full-change。Propose 不再在 Risks 中为跨机制保证建议提前审查目标，Risks 仍警告跨机制保证；提前审查建议改为针对 design.md 已点名的 key-path 保证。
       Apply 过程中为提前审查形成局部提交是允许的（用户确认："apply的过程中需要incremental review所以会有局部的提交，是ok的"）。
+  - identity: key-path-per-improvement
+    nature: normative
+    decision: accepted
+    content: 每项改进都由关键路径保证承载，不能把有改进目标的 Change 判为零项。design.md 没有点名时，Apply 按 common 的定义识别承载每项改进的保证；这不使提前部分审查成为必需。
 structure:
   elements:
     - identity: change

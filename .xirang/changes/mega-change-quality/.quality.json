@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 5,
+  "changeId": "mega-change-quality",
+  "revision": 1,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "9a92844d155d22690d4caa8b76b8f4d2edfe07e1",
+      "result": "FAIL",
+      "summary": "已审查完整累计 Change 的完整性、正确性、一致性和清理情况。Seal/Status 的新门禁与 Opt 后提交关联成立（src/core/quality/engine.ts:309–335、366–423；test/commands/quality.test.ts:60–76、383–408）。D5 的内聚与耦合指导已投影，D6 的单处规则可从项目配置读出（.xirang/references/apply/implementation.md:25–26；.pi/agents/xirang-optimizer.md:36；.xirang/config.yaml:6–18）。阻塞项集中在提前审查的提交证据、派发测试和两处协议不一致。审查期间 HEAD 未移动；Quality 历史为空。",
+      "findings": [
+        "CRITICAL [design D4: 下一次提前审查的受审提交须包含已记录的意见] — 派发器证明了两个工作区读出的 reviews 相同，却没有证明该意见在受审提交里。.xirang/references/apply/partial-review.md:8–20、28–48 允许先准备独立检出；提交树比较和 Git 状态检查只覆盖 groupCheck.paths，默认不含 .quality.json。我对 HEAD 的生成脚本做了受控输入验证：源有意见、干净的目标没有时返回 defer；两边都含已提交意见时返回 launch；若准备后的目标工作区也有同一条未提交意见，而受审提交不含它，仍返回 launch。这是静止状态下即可发生的误放行，不需要并发竞争。test/core/templates/apply-change.test.ts:294–322 只覆盖前两种状态；结果证明了脚本的判定，没有观察到 Agent 实际误派发。",
+        "CRITICAL [apply-quality-integration / Key Acceptance Cases: 派发测试须验证历史比较，而非命令选项顺序] — test/core/templates/apply-change.test.ts:307–322 先用测试自己拼出的 argv 运行 CLI，再要求脚本提供的 argv 与之逐项相等。把脚本中的 `--history --json` 等义改写为 `--json --history`，真实只读 CLI 返回相同结果；但该断言会抛错，脚本在 .xirang/references/apply/partial-review.md:47–50 将其转成 defer，已提交意见本应 launch 的断言随即失败。这违反 .xirang/config.yaml:60–62 的等义改写要求。所给 mutant/equivalent 日志针对 Reviewer 检出准入测试，不是这个派发测试。当前测试确实观察到了真实 Quality 写入和读取，问题在于把选项顺序也设成了通过条件。",
+        "CRITICAL [quality-orchestration / 显式 subagent delegation 指令: incremental 的委派对象] — 协调者的现行 Contract 在 .xirang/model/elements/quality-orchestration.md:34–36 仍把 incremental 对象列为 Opt 后累计工作、基线缺陷修复、失败 Review 后修正三类；没有 Apply 中途已完成目标。`git ls-tree -r --name-only HEAD .xirang/changes/mega-change-quality/elements/quality-orchestration.md` 为空，因此该 Section 在目标模型中保持原样。反之，Reviewer 侧 Delta 已要求第四类对象（.xirang/changes/mega-change-quality/elements/reviewer-protocol.md:18–24），实际协调者也会发出这种委派（guidance/references/apply/partial-review.md:57–61）。同一份提前审查委派符合派发指导，却无法按协调者 Contract 的对象列表解释；另外三类仍一致。",
+        "CRITICAL [reviewer-protocol / Reviewer 角色与硬约束: 生成的 Role 使用已确认的字面说明] — .xirang/changes/mega-change-quality/elements/reviewer-protocol.md:12–14 明确指定第二段以 `or a group of completed goals selected for early partial Review during Apply.` 收尾。guidance/agents/reviewer.md:13–15 和生成的 .pi/agents/xirang-reviewer.md:11–13 都把该对象改写并移到了列表首位。首段吻合，第二段的四类对象在语义上也齐全，但没有交付 Contract 明确要求的字面内容。这是提交终态对照的结论，不需要增加散文精确匹配测试。",
+        "QUESTION [design D1: “每项改进由各自的 key-path 保证承载”] — 是否仍允许一个有改进目标的 Change 没有任何 key-path 保证？按 D1 的字面要求，新 Declaration 已准确采用确认原文（.xirang/changes/mega-change-quality/elements/change.md:7–8）；但现行 Apply 和 common Contract 都明确允许没有关键路径保证，实际 common 也告诉 Agent `A Change may have none.`（.xirang/model/elements/apply.md:144–148；.xirang/model/elements/skill-generation.md:32；.pi/skills/xirang-common/SKILL.md:26–28）。区别会影响没有点名关键路径时，Apply 是可判定为零项，还是必须为每项改进识别保证。按本次明确要求的 Declaration 原文判断 D1 已落实；不自行裁定旧例外失效。"
+      ],
+      "recordedRevision": 1
+    }
+  ],
+  "opt": null,
+  "seal": null
+}

@@ -18,6 +18,7 @@
   - Contract: `reviewer` / Section "独立取得 Review 证据"
   - Contract: `reviewer` / Section "交付结构化 Review 结论"
   - Contract: `reviewer-protocol` / Section "Reviewer 角色与硬约束"
+  - Contract: `quality-orchestration` / Section "显式 subagent delegation 指令"
   - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"
   - Contract: `reviewer-protocol` / Section "6 步验证协议"
   - Contract: `propose` / Section "标识跨机制的高风险保证"
@@ -32,3 +33,15 @@
 - [x] G4: 从框架 common 移除 Xirang 自身的单处规则，写入本项目配置 context
   - Contract: `agent-workbench-projection` / Section "Business Logic"
   - Verify: 生成的 common 不再含 “Keep each complete rule in its single skill or reference” 一句，其余加载复用内容不变；`.xirang/config.yaml` 的 `context` 含 design D6 的限定于同一提示词系统的规则，经 `xirang config project --select context` 可读到。
+
+- [x] G5: 每项改进都有关键路径保证，设计未点名时 Apply 仍识别保证
+  - Contract: `skill-generation` / Section "Business Logic"
+  - Contract: `apply` / Section "关键路径证据先行"
+  - Verify: common 不允许有改进而无关键路径保证；Apply 的识别责任不改变提前部分审查的可选条件。
+
+## Required Corrections
+
+- [x] [code_fix] 受审提交缺少已记录的提前意见时不得派发，即使两个工作区都含有相同未提交意见。
+- [x] [code_fix] 派发测试按实际 CLI 参数与返回结果验证历史，不依赖等义选项的顺序。
+- [x] [artifact_fix] 协调者的 incremental 对象包含提前部分审查所选目标，与 Reviewer 协议一致。
+- [x] [code_fix] Reviewer Role 的第二段投影使用角色协议中确认的字面指令。

@@ -27,7 +27,9 @@ None
 - `reviewer-protocol`: 输入合约、角色起始说明与 6 步协议改用 incremental 表达提前部分审查。
 - `apply-quality-integration`: 提前部分审查触发条件改为 key-path 保证，意见写入 Quality；相应异常与验收案例更新。
 - `apply-workflow`: 提前部分审查写入 Quality，仍不切换阶段、不替代 Change-level Review。
-- `apply`: 实现取舍写明各部分内聚、部分间依赖经显式最小共享机制。
+- `skill-generation`: common 定义每项改进都由关键路径保证承载。
+- `quality-orchestration`: incremental 委派对象包括提前部分审查所选的已完成目标。
+- `apply`: 设计未点名时仍须识别每项改进的关键路径保证；实现取舍写明各部分内聚、部分间依赖经显式最小共享机制。
 - `optimizer-protocol`: 优化原则写明评估部分内聚与部分间耦合。
 - `propose`: Risks 不再建议提前审查目标。
 - `design-document`: Decisions 点名 key-path 保证时可建议提前部分审查的目标。
