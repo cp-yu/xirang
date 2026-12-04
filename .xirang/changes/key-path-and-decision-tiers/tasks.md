@@ -117,7 +117,7 @@
   - Contract: `apply-workflow` / Section "Apply 准备阶段按覆盖状态分流"
   - Verify: `design-revision.md` 不再规定裁定后直接修订并继续；对 Review QUESTION 等已呈现读法的裁决不重复确认。
 
-- [ ] G7: 行为对比确认改进生效
+- [x] G7: 行为对比确认改进生效
   - Contract: `agent` / Section "不替代用户授权"
   - Contract: `agent` / Section "按阶段计划推进并告知阶段转变"
   - Contract: `quality-orchestration` / Section "失败 full-change Review 后的修正审查"
