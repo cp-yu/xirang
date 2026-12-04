@@ -64,7 +64,7 @@ describe('explore template integration', () => {
   });
 
   it('links the Summary handoff to the logical Propose skill', () => {
-    expect(reference).toMatch(/\bxirang-propose\b/);
+    expect(reference.match(/[\w-]+/g)).toContain('xirang-propose');
   });
 
 

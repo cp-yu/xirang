@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "key-path-and-decision-tiers",
-  "revision": 5,
+  "revision": 7,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -64,6 +64,25 @@
         "CRITICAL [explore / 委托可行性实验：已有证据不足以解决影响设计的可行性问题时，确认设计前须委托最小判别实验] — 例如，方案是否可行取决于某 API 的能力；查阅现有证据仍无法判断，但一次短小的本地实验即可区分支持与不支持，不需要用户在场。目标 Contract 明确把该情形交给 Experimenter（.xirang/changes/key-path-and-decision-tiers/elements/explore.md:49–58；同目录 explore-role.md:20–24）。修正前 Explore 直接要求委托必要的实践问题；现在 Design loop 转向下方的分流，交接段只说明“委托时”如何交接，而 common 仅对反复尝试或大输出要求委托（.pi/skills/xirang-explore/SKILL.md:53–61；.pi/skills/xirang-common/SKILL.md:54–56）。因此主 Agent 自己做完这个决定方案的短实验，仍符合当前工作面，却不符合该 Contract。重复尝试、大输出和需要用户实时参与的分支均有正确指引；普通事实可直接查证，也不受此 finding 影响。这里确认的是委托指令的遗漏，未观察到实际错误派工。Recurs: 6a3f2311ed9b89964e1267e1ff4f75f12339d06b；上轮的 Apply 入口遗漏已修，本例是抽取共享分流时在 Explore 引入的相邻回归。"
       ],
       "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "e45b1aa335f547decb58f7d7de1d91ad730e8fb7",
+      "result": "PASS",
+      "summary": "上轮阻塞已关闭。Explore 现在明确要求：现有证据不足以判断影响设计的可行性问题时，即使一次短检查就能判别，也须在确认设计前委托 Experimenter；已有证据足够时不强制实验，需要用户实时参与时仍由主 Agent 自行执行（.pi/skills/xirang-explore/SKILL.md:53–61）。这与目标 Contract（.xirang/changes/key-path-and-decision-tiers/elements/explore.md:49–58）一致，也未改变 Apply 对重复尝试或大输出实验的共享分流（.pi/skills/xirang-common/SKILL.md:52–56）。只读渲染的 24 个工具变体均保留修订，Pi 渲染结果与已提交文件逐字节一致。该检查证明指令已交付，不代表观察到了实际派工。本次结论仅覆盖该修正及其影响；审查期间 HEAD 未变。",
+      "findings": [],
+      "recordedRevision": 6
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "e45b1aa335f547decb58f7d7de1d91ad730e8fb7",
+      "result": "FAIL",
+      "summary": "审查期间 HEAD 未移动。完整累计 Change 仍有一项阻塞：Explore 的日常设计循环已采用决策分级，但交付 Design Summary 前必读的指引仍要求为所有新决定询问用户。其余关键路径未发现新的阻塞：CLI 对 supplemental 的新写入和旧 v5 记录都拒绝且不改写文件（src/core/quality/command-schema.ts:6–25；src/core/quality/engine.ts:68–77、137–157；test/commands/quality.test.ts:78–91）；修正复审的原 Reviewer 续用及其后的新 Reviewer 全审有调度记录支持（.xirang/references/quality/correction-review.md:4–9）。#L748 回放中基线执行了 record → propose，候选在写入前等待；Reviewer 顺序回放中两个版本均先判关键路径，再判边界，支持候选符合要求，不证明它优于基线。后续改动未触及这两项回放的授权和审查顺序判定。最后一次修正也已在 Explore 实际入口区分短小但决定设计的实验和需用户实时参与的实验（.pi/skills/xirang-explore/SKILL.md:53–61）。",
+      "findings": [
+        "CRITICAL [design-exploration / 设计自查与忠实交接：Summary 自查发现的新决定也须先分级，只有用户裁决才提问] — Explore 在准备 Summary 时必须读取专用 reference（.pi/skills/xirang-explore/SKILL.md:59–63）。该 reference 仍直接要求 `ask for new or changed decisions`（guidance/references/explore/summary.md:6–9；生成面 .xirang/references/explore/summary.md:4–7）。例如，自查时才发现需要确定同时打开几个验证窗口，而已确认约束足以推出一个：目标要求 Agent 自定并在下一次回复中附依据，不为此暂停；专用步骤却要求提问。这个分支正是 Delta 明确修改的语义（.xirang/changes/key-path-and-decision-tiers/elements/design-exploration.md:29–33；同目录 explore-brainstorming.md:37–41、50–52）。带 Record 的 Summary 门禁也把影响目标的 pending 决定一律指向与用户解决并保存 ruling（.xirang/references/records/use.md:26–30）；不能把仍需用户裁决的事项与只需呈现的推导当成同一类。已核对 common、日常设计循环和写入协议：三者正确地区分了权限；改变已确认承诺或排除范围时仍应询问（.pi/skills/xirang-common/SKILL.md:30–35；.pi/skills/xirang-explore/SKILL.md:40–55；.xirang/references/records/write.md:2–6）。#L188 回放观察的是设计讨论中的下一条回复，没有进入 Summary 门禁；即使保留上述旧指令，该回放仍会通过。确认的是交付指令冲突，不是宣称回放中实际发生了多问。Recurs: 6a3f2311ed9b89964e1267e1ff4f75f12339d06b；此前同一分级保证在项目入口的冲突已修，这个专用入口当时已存在但被漏检。",
+        "WARNING [explore-brainstorming / Design Summary 生成：完整 Change 的移交目标是已登记的 Propose skill] — 当前生成面指向正确目标（.xirang/references/explore/summary.md:9–11；.pi/skills/xirang-common/SKILL.md:41–50）。但 test/core/templates/explore-template.test.ts:66–68 使用单词边界识别带连字符的标识符。对 HEAD 文本作内存对照：换成 xirang-build 时检查失败，换成未登记的 xirang-propose-change 时却通过。现有控制能发现换错阶段，不能发现这类名称后缀误拼；可按完整逻辑标识符比较，无需锁定周围措辞。Recurs: 6a3f2311ed9b89964e1267e1ff4f75f12339d06b；是此前已记录的非阻塞测试缺口，不是新的移交故障。"
+      ],
+      "recordedRevision": 7
     }
   ],
   "opt": null,
