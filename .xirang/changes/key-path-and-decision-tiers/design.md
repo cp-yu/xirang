@@ -86,7 +86,7 @@
 
 ### D14 措辞
 
-16 处提示词措辞已在 Explore 逐处确认（记录中 `wording-*` 条目，W16 不改），Apply 复用并可按实现微调措辞、补齐新发现的关联位置；改变已确认行为时需再次确认。提示词中避免加入 such as 示例。机械同步：`quality/cli.md`、`seal.md`、`optimization.md`、`apply/output.md` 中的 supplemental，main path→key path，reviewer.md QUESTION 段 combinatorial 表述与 missing or weak test 表述。项目定义 `AGENTS.md` 与 `xirang-definition.md` 中 Review、Reviewer、Optimization、Optimizer 段落同步。
+16 处提示词措辞已在 Explore 逐处确认（记录中 `wording-*` 条目，W16 不改），Apply 复用并可按实现微调措辞、补齐新发现的关联位置；改变已确认行为时需再次确认。本次改写不新增 `such as` 示例，不清理存量。机械同步：`quality/cli.md`、`seal.md`、`optimization.md`、`apply/output.md` 中的 supplemental，main path→key path，reviewer.md QUESTION 段 combinatorial 表述与 missing or weak test 表述。项目定义 `AGENTS.md` 与 `xirang-definition.md` 中 Review、Reviewer、Optimization、Optimizer 段落同步。
 
 ### Test Maintenance
 

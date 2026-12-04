@@ -108,7 +108,7 @@
   - Contract: `propose-workflow` / Section "Propose smart routing"
   - Contract: `experimenter` / Section "交付实践证据与限制"
   - Contract: `design-record` / Section "确认即记录"
-  - Verify: Experimenter 角色文件直接写明大输出规则且不加载 common；Propose 原 Decision gap 判断标准与阻塞句、Local detail 写作错误句、披露不替代确认句只在 common 出现；生成的提示词不含 such as 示例。
+  - Verify: Experimenter 角色文件直接写明大输出规则且不加载 common；Propose 原 Decision gap 判断标准与阻塞句、Local detail 写作错误句、披露不替代确认句只在 common 出现；本次提示词变更不新增 `such as` 示例，不要求清理既有示例。
 
 - [x] G6: Apply 中途设计变更先呈现摘要并等待确认，转回 Propose 需用户同意
   - Contract: `propose` / Section "Apply 中的定点修订"
@@ -117,7 +117,7 @@
   - Contract: `apply-workflow` / Section "Apply 准备阶段按覆盖状态分流"
   - Verify: `design-revision.md` 不再规定裁定后直接修订并继续；对 Review QUESTION 等已呈现读法的裁决不重复确认。
 
-- [x] G7: 行为对比确认改进生效
+- [ ] G7: 行为对比确认改进生效
   - Contract: `agent` / Section "不替代用户授权"
   - Contract: `agent` / Section "按阶段计划推进并告知阶段转变"
   - Contract: `quality-orchestration` / Section "失败 full-change Review 后的修正审查"
@@ -125,3 +125,8 @@
   - Verify: 按 harness-optimization-methodology 在改动前后版本上运行 pinpane 会话的 3 个场景（#L188 重复确认人工兜底、#L748“可以继续了”后越阶段、R5–R11 边界 Review 循环），以可观察行为差异判断是否达到目标，不全量重跑；未通过时报告差异而非宣称有效。
 
 ## Required Corrections
+
+- [ ] [code_fix] Apply 首次进入、恢复和定点修订都先取得必要授权，再写 Record 或返回 Propose；已裁决的读法不重复确认。
+- [ ] [artifact_fix] 对齐记录载体和各角色对可推导默认值的来源及 accepted 权限的描述。
+- [ ] [code_fix] 对齐 partial 审查上下文、Experimenter 的仓库投影及项目定义中的优化提交和复审职责。
+- [ ] [code_fix] 移除锁定旧散文措辞却不能区分行为的测试，补齐真实阶段、角色和操作顺序的行为证据。

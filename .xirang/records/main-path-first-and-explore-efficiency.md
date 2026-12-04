@@ -366,11 +366,12 @@ entries:
   - identity: wording-w13-explore-handoff
     nature: informative
     decision: accepted
-    content: |
+    content: |-
       用户已确认的措辞（用户：“such as 就不增加了，我觉得会影响 Agent 注意力。”，其余无异议）。文件：guidance/skills/explore.md；位置：Work and handoff。
       ① 第一段在 “…(workspace, temporary directory, copy or worktree).” 之后新增：“Delegate an experiment that needs repeated attempts or produces large output, unless it needs the user's live participation; run such an experiment yourself.”（不加 such as 示例。）
       ② 第二段：“…present the conversation-only Design Summary for review and stop.” → “…present the conversation-only Design Summary for review and stop, unless the user has agreed to a stage plan that continues past Explore.”；“Do not offer to start implementation.” 保留。
       措辞偏好（用户）：避免在提示词中加入 such as 示例，会影响 Agent 注意力。Apply 可按实现微调措辞。
+      复审裁决：只限制本次新增的 such as 示例，不清理已有示例。
   - identity: wording-w14b-decision-tiers
     nature: informative
     decision: accepted
