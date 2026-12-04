@@ -45,7 +45,7 @@ Realization（落实过程）
         │       └── 5. Snack
         ├── 3. Change Implementation
         │   ├── 4. Apply
-        │   └── 4. Verify
+        │   └── 4. Quality
         │       ├── 5. Review
         │       └── 5. Optimization
         └── 3. Change Closure
@@ -289,9 +289,9 @@ Change Implementation 是 Change Realization 中落实 Change 并确认其结果
 
 ### 4. Apply
 
-Apply 是 Change Implementation 中落实项目改动的活动。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态，落实 Change 要求的全部项目改动；在 `tasks.md` 存在时，按照其中的执行与验证安排推进；在 Verify 返回 Required Corrections 或已确认的优化事项时，继续完成相应改动。Apply 的产出是可交由 Verify 独立评估的项目状态与可复现证据。
+Apply 是 Change Implementation 中落实项目改动的活动。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态，落实 Change 要求的全部项目改动；在 `tasks.md` 存在时，按照其中的执行与验证安排推进；在 Quality 返回 Required Corrections 或基线缺陷证据时，继续完成相应改动。Apply 的产出是可交由 Quality 独立评估的项目状态与可复现证据。
 
-### 4. Verify
+### 4. Quality
 
 Quality 是 Change Implementation 中确认项目结果的阶段，由 Review 与 Optimization 共同完成，以 commit 绑定的 Review 意见、可选 Opt 意见与主 Agent 的 Seal 声明协调实现判断，并控制 Change 进入 Change Closure。Quality 按 full-change Review、主 Agent 决定的可选 Opt、Opt 处置与 Seal 顺序推进；Review opinions、Opt 处置与 Seal 持久化在每个 Change 的一个 Git-tracked Quality JSON 文档中，由 CLI 原子写入并做 revision 比对。代码修改、成功提交与恢复历史由 Git 承载；Quality 不保存代码快照、测试输出或执行进度。
 
@@ -379,7 +379,7 @@ Snack 是 Agent 在 Implementation-first Path 中、从已发生实现出发形�
 
 ##### 5. Apply
 
-Apply 是 Agent 落实 Change 所描述项目改动的工作身份。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态修改项目；在存在执行安排时按安排推进，并处理 Verify 返回的 Required Corrections 与已确认优化事项。产出是可交由独立评估的项目状态与可复现证据。
+Apply 是 Agent 落实 Change 所描述项目改动的工作身份。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态修改项目；在存在执行安排时按安排推进，并处理 Quality 返回的 Required Corrections 与基线缺陷证据。产出是可交由独立评估的项目状态与可复现证据。
 
 ##### 5. Archive
 

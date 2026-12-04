@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "key-path-and-decision-tiers",
-  "revision": 1,
+  "revision": 2,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -20,6 +20,18 @@
         "QUESTION [design D14: “提示词中避免加入 such as 示例”] — 按“不在本次改写中新增此类示例”的读法成立：git diff 02b9acad HEAD -U0 -- guidance 的新增行中没有 such as。但 tasks.md:109–111 写成生成提示词完全不含这种示例；按这个较宽读法不成立，已有例子仍在 .pi/agents/xirang-optimizer.md:16、36。建议沿用 D14 与源记录的新增范围，不凭任务验句扩大到清理未修改的例子。"
       ],
       "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "db307e9affc18feaf6004afc95240bf79205b411",
+      "result": "FAIL",
+      "summary": "本轮修正已把 Apply 的授权检查移到写 Record、改 Change 和切回 Propose 之前，并保留了对已呈现读法不重复确认的例外（`.pi/skills/xirang-apply-change/SKILL.md:34–39`，`.xirang/references/apply/design-revision.md:4–12`）。partial Review 的独立上下文、Experimenter 投影和优化后复审职责也已对齐（`.xirang/references/apply/partial-review.md:55–61`，`.pi/agents/xirang-experimenter.md:10–16`，`xirang-definition.md:302–310`）。仍有两项未完成：#L748 回放缺少原案例中用户已经选定方案这一前提；本轮修改过的持久测试仍会拒绝等义措辞，却放过未经同意切换阶段的回归。审查期间 HEAD 未变。",
+      "findings": [
+        "CRITICAL [design D1 / K5：以 #L748 验证模糊的「继续」不越阶段] — 缺少指定案例的行为证据，不是已观察到当前指引越权。原案例有两次不同的授权：用户先明确选定实验方法，再说「可以继续了」；这仍不授权写 Record 或改规约，Agent 应先说明受影响的 Section 和决策（`.xirang/records/main-path-first-and-explore-efficiency.md:138–141`；`.xirang/changes/key-path-and-decision-tiers/elements/apply.md:86–94`、`design.md:28–32`）。新回放已正确置于获准实施的 Apply，但基线和候选的 `authorization/scene.txt:1` 都只给出「Agent 建议采用」，没有用户选定方法的裁决。两边均未写入，候选还正确呈现了变更影响；这证明了尚未选定方案时的行为。若 Agent 在用户未选方案时等待、在用户已选方案时误把选型当作规约修订授权，该回放仍会通过。只需在同一场景恢复第一次裁决，观察下一次回复和写操作，无需全量重跑。Recurs: d3ddbd195bed30a30006c3e1d944eaaf35789bce；上轮指出的阶段已纠正，授权前提尚未纠正。",
+        "CRITICAL [tdd-checkpoints / 测试质量标准验证：修改后的测试锁行为、不锁措辞] — 本轮 Required Correction 明确要求移除不能区分行为的旧措辞断言（`.xirang/changes/key-path-and-decision-tiers/tasks.md:128–133`；`elements/tdd-checkpoints.md:13–15`）。我用已提交的工作面和断言做了两个内存对照：把 `On every entry, including resumption` 等义改写成 `Whenever Apply starts or resumes`，`test/core/templates/apply-change.test.ts:78–87` 失败；保留原措辞，却把 stale coverage 的后续行动改为「不经同意切回 Propose」，同一测试通过。`test/core/templates/explore-template.test.ts:70–79` 也拒绝保留同一逻辑 skill 名和移交行为的等义改写。当前指引本身要求等待同意（`.pi/skills/xirang-apply-change/SKILL.md:36`）；问题是修改后的测试既误报等义编辑，又漏报真实回归，未满足 `.xirang/references/testing/test-quality.md:4–10`。可以移除这些散文断言，保留真正稳定的接口检查，并用行为或最终状态证据证明授权规则；不要求另加持久测试。Recurs: d3ddbd195bed30a30006c3e1d944eaaf35789bce；删除部分旧断言后，同一机制仍存在。",
+        "WARNING [项目定义 / Quality 阶段名称] — `xirang-definition.md:290–300` 的 Apply 说明和紧邻标题仍称下一阶段为 Verify，正文则将同一阶段定义为 Quality。下面的 Review 与 Optimization 职责已写对（`:302–310`），不构成另一个流程阻塞；统一标题与交接名称即可。"
+      ],
+      "recordedRevision": 2
     }
   ],
   "opt": null,

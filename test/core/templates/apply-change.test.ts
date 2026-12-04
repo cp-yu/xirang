@@ -75,16 +75,8 @@ describe('apply change workflow template', () => {
     }
   });
 
-  it('fails closed before implementation on missing authorization, incomplete Change or stale coverage', () => {
-    const preparation = getApplyChangeSkillTemplate().instructions;
-    expect(preparation).toContain('require an explicit request to start or resume implementation');
-    expect(preparation).toContain('Stop when the status is `blocked`');
-    expect(preparation).toContain('If a decision affecting the target remains unresolved, stop before implementation');
-    expect(preparation).toContain('Do not start or resume only the ready part of the Change');
-    expect(preparation).toContain('On every entry, including resumption');
-    expect(preparation).toContain('Relevant model drift: stop and resolve the design with the user first');
-    expect(preparation).toContain('`.xirang/references/apply/design-revision.md`');
-    expect(preparation).not.toContain('--no-records');
+  it('links Apply preparation to the managed design revision reference', () => {
+    expect(projectReferenceRoutes(getApplyChangeSkillTemplate().instructions)).toContain('.xirang/references/apply/design-revision.md');
   });
 
   it('includes active bound Records in Worktree transfer even when Git does not list them', () => {
@@ -189,23 +181,10 @@ describe('apply change workflow template', () => {
     }
   });
 
-  it('delegates Review dimensions and records one consolidated v5 opinion', () => {
+  it('does not project retired Review kind or command tokens', () => {
     const review = applyReference('references/quality/review.md');
-
-    expect(review).toContain('run the required tests, then commit the implementation');
-    expect(review).toContain('non-conflicting quality dimensions');
-    expect(review).toContain('Do not pass reviewId, scope, changeDir or a target commit');
-    expect(review).toContain('Pi Reviewers run in the background');
-    expect(review).toContain('A mismatched opinion is invalid even if all opinions agree with each other.');
-    expect(review).toContain('Do not combine opinions from different commits.');
-    expect(review).toContain('Record PASS only if all dimensions passed; otherwise record FAIL.');
-    expect(review).toContain('reviewKind: full-change');
-    expect(review).toContain('incremental');
     expect(review).not.toContain('supplemental');
     expect(review).not.toContain('--begin');
-    const recovery = applyReference('references/quality/recovery.md');
-    expect(recovery).toContain('a new full-change Review');
-    expect(recovery).toContain('quality/review.md');
   });
 
   it('routes wording recovery using one authoritative next-action table', () => {
