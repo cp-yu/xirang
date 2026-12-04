@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "mega-change-quality",
-  "revision": 3,
+  "revision": 4,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -35,6 +35,16 @@
         "WARNING [apply-quality-integration / Key Acceptance Cases：派发测试应使用与受审源码一致的 CLI] — 新的历史读取辅助函数运行 bin/xirang.js，而该入口导入 dist/cli/index.js；同一测试写入意见时却用 runCLI 从 src 加载 CLI（test/core/templates/apply-change.test.ts:23–28、309–324；bin/xirang.js:1–5；test/helpers/run-cli.ts:8–10、113–120）。`pnpm test` 不重建 dist，测试的全局构建钩子也是空实现（package.json:46–54；vitest.setup.ts:1–6；test/helpers/run-cli.ts:177–179）。因此本次日志能证明已运行的 CLI 接受所给参数，却不能靠该测试本身保证以后读取的就是当前源码：若源码改变历史输出而本地 dist 仍是旧版，该派发测试仍可能绿。建议让读写使用同一源码版本，或在测试前验证构建产物新鲜度。未发现本次运行实际使用了陈旧产物。"
       ],
       "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "faf507e1c8ba7e71a300c3e6427889f7521ae55c",
+      "result": "FAIL",
+      "summary": "上次的委派入口缺陷已修正。提前审查在 launch 前读取共同委派规则，取得 changeName、实际 checkout、审查对象、外部证据交接和 Pi 后台运行要求；派发后继续实施，不提前进入 Change-level Review。普通完整审查、失败后的修正审查及 Opt 后补审仍保留各自门禁（.pi/skills/xirang-apply-change/SKILL.md:24–29；.xirang/references/apply/partial-review.md:55–61；.xirang/references/quality/review.md:4–22）。本轮 FAIL 针对修正中修改的持久测试，不是委派指令仍然错误。所给套件日志为 2833 通过、2 跳过；入口测试观察的是生成文本，其他派发用例执行了 Git/CLI 命令，均不证明真实 Agent 已执行这次提前委派。审查前后 HEAD 未变。",
+      "findings": [
+        "CRITICAL [apply-quality-integration / Key Acceptance Cases：提前委派的持久测试不得把普通措辞当协议] — test/core/templates/apply-change.test.ts:707–713 扩展了同一个测试，却保留了对 `Pi Reviewers run in the background so environment extensions are available` 整句的精确匹配。Contract 要求的是后台运行及扩展可用，并未指定这句英文（.xirang/changes/mega-change-quality/elements/quality-orchestration.md:12–14）；项目规则明确要求等义改写通过（.xirang/config.yaml:60–62）。我在内存中对已提交文本执行该测试的两个判定：原文通过；仅将该句改为 `Run Pi Reviewers in the background to make the environment extensions available` 就失败。反向核查中，把共同规则的读取从 launch 移到仅 defer 时，测试仍通过，因为路径提取器只检查文件里是否出现该路径（test/helpers/common-guidance.ts:33–38）。所给红灯证明测试能发现整条引用被删除，等义日志证明所选的一次改写能通过；两者都不消除上述误报。保留有价值的路径检查即可，不必让调度说明逐字成为测试条件；当前 launch 分支的语义已有生成终态可核对。Recurs: 9a92844d155d22690d4caa8b76b8f4d2edfe07e1；此前失败的是把选项顺序当协议，该处已修好。本次是修正扩展的测试沿用了原有散文断言，不是旧的参数顺序问题回归。"
+      ],
+      "recordedRevision": 4
     }
   ],
   "opt": null,

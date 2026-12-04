@@ -46,3 +46,4 @@
 - [x] [artifact_fix] 协调者的 incremental 对象包含提前部分审查所选目标，与 Reviewer 协议一致。
 - [x] [code_fix] Reviewer Role 的第二段投影使用角色协议中确认的字面指令。
 - [x] [code_fix] 提前审查在实施循环内复用完整 Reviewer 委派指令，不进入 Change-level Review。
+- [x] [code_fix] 提前审查入口测试仅检查共享委派引用，不把后台调度的普通英文措辞当作协议。

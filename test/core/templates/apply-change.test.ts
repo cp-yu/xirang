@@ -704,12 +704,9 @@ describe('apply change workflow template', () => {
     expect(outline.slice(seal + 1)).toEqual([output]);
   });
 
-  it('keeps Pi Reviewer scheduling in the Apply Review reference', () => {
-    const review = applyReference('references/quality/review.md');
-
+  it('includes the shared Review reference among early Review routes', () => {
     const earlyReview = applyReference('references/apply/partial-review.md');
     expect(projectReferenceRoutes(earlyReview)).toContain('.xirang/references/quality/review.md');
-    expect(review).toContain('Pi Reviewers run in the background so environment extensions are available');
   });
 
   it('keeps flow details in step references instead of the skill outline', () => {
