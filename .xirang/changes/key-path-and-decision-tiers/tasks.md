@@ -108,6 +108,7 @@
   - Contract: `propose-workflow` / Section "Propose smart routing"
   - Contract: `experimenter` / Section "交付实践证据与限制"
   - Contract: `design-record` / Section "确认即记录"
+  - Contract: `confirmed-design-record` / Section "以条目与结构两部分表达确认内容"
   - Verify: Experimenter 角色文件直接写明大输出规则且不加载 common；Propose 原 Decision gap 判断标准与阻塞句、Local detail 写作错误句、披露不替代确认句只在 common 出现；本次提示词变更不新增 `such as` 示例，不要求清理既有示例。
 
 - [x] G6: Apply 中途设计变更先呈现摘要并等待确认，转回 Propose 需用户同意

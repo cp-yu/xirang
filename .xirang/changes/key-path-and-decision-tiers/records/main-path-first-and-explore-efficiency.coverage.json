@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "filename": "main-path-first-and-explore-efficiency.md",
   "sourceVersion": "266e9f1c605ce857aac7f4a783983e8d18f6d7987a186148af87066f9fc41431",
-  "targetFingerprint": "025c1f6e1b4e4284cc14afa6a5c805e67b50121cef9ddfb3638f2021327e2369",
-  "recordedAt": "2026-12-04T02:30:49.418Z",
+  "targetFingerprint": "e8b86a37555543251c10848587eec7566c3c81c6ce5cd9c74de8b44dc0b70fbb",
+  "recordedAt": "2026-12-04T02:53:37.491Z",
   "entries": [
     {
       "identity": "change-scope-and-grouping",
@@ -2333,5 +2333,5 @@
       }
     }
   ],
-  "checksum": "3b466d2f1b30de5ed8509a66c22178cd5c77bcf16d321bb2e03c216102502e6d"
+  "checksum": "235ba16787530de9300ee1909f85ce55a537d0c8e5f9b65c4e03b162b44e8c58"
 }

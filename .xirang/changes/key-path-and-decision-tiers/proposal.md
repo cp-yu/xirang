@@ -28,7 +28,7 @@ None
 - `agent`、`agent-prompt-guidance`：主 Agent 的审查委派、证据与开放覆盖判定、修正审查 reference、决策分级与阶段计划。
 - `tdd-checkpoints`、`optimizer`、`optimizer-protocol`、`optimization`、`subagent-self-read`：证据原则取代测试先行。
 - `apply`、`apply-role`、`apply-workflow`、`change-implementation`、`design-document`、`references-home`：关键路径证据先行、设计变更先确认、外部系统与修正审查 reference、证据与测试质量指导。
-- `explore`、`explore-role`、`design-exploration`、`explore-brainstorming`、`propose`、`propose-workflow`、`skill-generation`、`experimenter`、`agent-workbench-projection`、`design-record`：决策分级、复用已表达偏好、推导及时呈现、阶段计划与阶段转变告知、Experimenter 委托条件、大输出写文件。
+- `explore`、`explore-role`、`design-exploration`、`explore-brainstorming`、`propose`、`propose-workflow`、`skill-generation`、`experimenter`、`agent-workbench-projection`、`design-record`、`confirmed-design-record`：决策分级、复用已表达偏好、推导及时呈现、阶段计划与阶段转变告知、Experimenter 委托条件、大输出写文件。
 
 ### Architecture Source
 
