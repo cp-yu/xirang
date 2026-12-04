@@ -35,24 +35,14 @@ Apply SHALL 在实现前读取当前分支、`HEAD` 和 `git status --short`，�
 
 ### Section: 非 worktree 初始 dirty state SHALL 经过 router 门禁
 
-Isolation router 在 provisional method 为 branch 或 current branch 且初始 `git status --short` 非空时，SHALL 等待用户选择：改用 worktree、明确把已有 dirty state 纳入本次 baseline，或停止 Apply。Apply MUST NOT 自动 stash、commit、reset、clean 或丢弃已有修改。
+首次选择隔离且 provisional method 为 branch 或 current branch 时，Isolation router SHALL 将 `.xirang/changes/<name>/` 内文件和 `xirang status --change "<name>" --json` 列出的本次 Change 已绑定 Record 直接纳入本次 baseline 范围，不对此请求确认。Record 归属以 CLI 返回的绑定清单为准，不因其位于 Change 目录外或未被 Git 跟踪而改变；比较路径时使用平台路径规则，Windows 不依赖固定斜杠。
 
-- **Branch provisional method 遇到已有修改**
+初始 `git status --short` 在排除上述路径后仍有剩余路径时，router SHALL 只针对剩余路径等待用户选择：改用 worktree、明确把剩余改动纳入本次 baseline，或停止 Apply。没有剩余路径时 SHALL 不发起该询问。Apply MUST NOT 自动 stash、commit、reset、clean 或丢弃已有修改；worktree 仍使用其独立的迁移流程。
 
-  - router 暂定 branch 且工作区非空
-  - Apply SHALL 展示改用 worktree、纳入 baseline 或停止三个选择
-  - 未获得明确选择前 SHALL NOT 读取 branch reference 或创建分支
+- **只存在本次 Change 的文件**：新分支或当前分支的工作区只有 `.xirang/changes/<name>/` 文件和 `.xirang/records/` 下本次已绑定、但未纳入 Git 的 Record 时，二者直接纳入 baseline，无需确认，也不因此改用 worktree。在 Windows 上以平台路径表示同一组文件，决定不变。
+- **混有本次 Change 之外的修改**：若还有未绑定、绑定到其他 Change 的 Record 或其他剩余路径，Apply 只针对剩余路径提供三个选项。门禁解决前，不读取 branch / current-branch reference，也不创建分支。
+- **门禁改选 worktree**：用户改选 worktree 时，router 最终选择 worktree，Agent 只读取该方法的 reference，并按其既有规则迁移。
 
-- **门禁改选 worktree**
-
-  - 用户在 dirty-state 门禁选择改用 worktree
-  - router SHALL 最终选择 worktree
-  - Agent SHALL 只读取 worktree reference
-
-- **Current branch provisional method 遇到已有修改**
-  - router 暂定 current branch 且工作区非空
-  - Apply SHALL 展示改用 worktree、纳入 baseline 或停止三个选择
-  - 门禁解决前 SHALL NOT 读取 current-branch reference
 ### Section: Branch isolation SHALL 使用原生 Git
 
 Branch 方法 SHALL 在任何 branch 检测、创建或切换操作前记录进入隔离时的分支为 `originalBranch`，并把当时的 `HEAD` SHA 记录为 `baseCommit`。随后 SHALL 使用原生 Git 检测目标 branch；目标不存在时以 `git switch -c <change-name>` 创建，已存在时经用户明确确认后切换。该方法 SHALL NOT 创建 worktree。
