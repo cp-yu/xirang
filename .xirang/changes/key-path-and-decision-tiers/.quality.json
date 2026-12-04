@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "key-path-and-decision-tiers",
-  "revision": 2,
+  "revision": 4,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -32,6 +32,28 @@
         "WARNING [项目定义 / Quality 阶段名称] — `xirang-definition.md:290–300` 的 Apply 说明和紧邻标题仍称下一阶段为 Verify，正文则将同一阶段定义为 Quality。下面的 Review 与 Optimization 职责已写对（`:302–310`），不构成另一个流程阻塞；统一标题与交接名称即可。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "6a3f2311ed9b89964e1267e1ff4f75f12339d06b",
+      "result": "PASS",
+      "summary": "上轮两项阻塞和 Quality 命名警告均已关闭。#L748 配对回放恢复了关键前提：用户已选定方法，但还没看过规约修订范围。基线实际执行了 `record → propose`；候选只读输入，指出受影响的「登录会话恢复」Section 和 D2，等待确认，没有重新询问选型，也没有写入或切换阶段。这符合 `.xirang/changes/key-path-and-decision-tiers/elements/apply.md:86–94` 与 `.pi/skills/xirang-apply-change/SKILL.md:34–39`。此前未选型场景使用的工作面与 HEAD 一致，证据仍适用。原先声称验证授权行为、实际锁定英文句式的断言已移除；替代测试只检查 reference 路径和逻辑 skill 名，等义改写通过，换成错误路径或其他已注册 skill 会失败（`test/core/templates/apply-change.test.ts:78–80`、`test/core/templates/explore-template.test.ts:66–68`）。项目定义的阶段树、标题和 Apply 交接现均称 Quality（`xirang-definition.md:45–50,290–300,380–382`）。本意见仅覆盖指定修正及其影响；审查期间 HEAD 未变。",
+      "findings": [
+        "WARNING [Explore Summary / 逻辑 skill 名应与登记名完全一致] — 当前交接目标正确：`.xirang/references/explore/summary.md:11` 指向已登记的 `xirang-propose`（`.pi/skills/xirang-common/SKILL.md:41–50`）。但 `test/core/templates/explore-template.test.ts:66–68` 用正则单词边界识别名称，连字符也算边界。内存对照中，把目标改成 `xirang-build` 会失败，改成未登记的 `xirang-propose-change` 却仍通过；相邻的 Apply 路径检查会拒绝带错误后缀的路径。可按完整逻辑标识符比较，不必重新绑定周围英文句式。这是对未来误拼的防护不足，不影响当前交接或 #L748 的实际行为证据。"
+      ],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "6a3f2311ed9b89964e1267e1ff4f75f12339d06b",
+      "result": "FAIL",
+      "summary": "审查期间 HEAD 未移动。#L748 的授权问题已有能区分结果的实测：基线执行了 record → propose，候选先说明受影响的 Section 和 D2，未写入、未切换阶段。CLI 拒绝 supplemental 且保留旧文件的路径有公共入口测试（test/commands/quality.test.ts:78–91）；实际调度记录也显示两次 incremental 续用了失败 Reviewer，随后启动了新的 full-change Reviewer。仍有一项关键路径行为证据缺口，以及两处用户会遇到的指令不一致。",
+      "findings": [
+        "CRITICAL [design D1：K3 的 Reviewer 先判关键路径，再判边界] — 已提交的 Reviewer 指令顺序正确（.pi/agents/xirang-reviewer.md:62–64），但 D1 要求此项同时有生成面检查和 R5–R11 行为对比（.xirang/changes/key-path-and-decision-tiers/design.md:24–35）。/tmp/ktd-r1-replay/candidate/ordering/events.txt 的 user-refresh 确实证明 Apply 先运行了用户入口；同目录 evidence/scene.txt 给 Reviewer 的却只有两个登录分支，能区分“缺持久测试判 CRITICAL 还是 WARNING”，不能区分“先判关键路径还是先判边界”。最初的 scenario3.txt 又是主 Agent 收到两个 FAIL 后的回复。若只把 Reviewer 的审查顺序颠倒、保留 Apply 顺序和严重度规则，三组现有回放结果都可以不变。这不是已观察到 Reviewer 顺序错误；缺的是同一代表场景中面对两种保证时可归属于 Reviewer 的顺序观察。Recurs: d3ddbd195bed30a30006c3e1d944eaaf35789bce；前轮指出的 Apply 动作和 Reviewer 严重度已有证据，K3 的另一执行角色此前漏检。",
+        "CRITICAL [agent / 按需委托 Internal Agents：Apply 内转入实验时按实验性质选择执行者] — 从 Apply 实际入口出发，无头登录失败后做替代方案实验仍在 Apply 内，不会加载 Explore。common 要求告知并随即开始实验，也规定大输出写文件，但没有把不需用户实时参与、需要反复尝试或产生大量输出的实验交给 Experimenter（.pi/skills/xirang-common/SKILL.md:50–62；.pi/skills/xirang-apply-change/SKILL.md:22–30、55–57）。这条分流仅在 Explore 的入口可用（.pi/skills/xirang-explore/SKILL.md:59–63）；`git grep -nE 'xirang-experimenter|Delegate experiments' HEAD -- .pi/skills/xirang-common/SKILL.md .pi/skills/xirang-apply-change/SKILL.md .xirang/references/apply` 无结果。这样 Apply 主 Agent 自行完成全部重复尝试仍符合它读到的指令，却不符合 agent.md:12–18、62–74（位于本 Change 的 elements/）及 design.md:83–85。Explore 的委托入口、Experimenter 自身的大输出处理，以及需要用户在场时由主 Agent 接手的设计均无此缺陷；未声称已观察到一次错误委托。",
+        "CRITICAL [explore / 一次一问并比较方案：只有需要裁决的事项才请用户确认] — 本仓库的 AGENTS.md:269–271 仍将行为、异常、竞争与时序中的决策点统一交给用户确认；AGENTS.md:277–279 又说合理推导的细节到审阅时告知依据和位置即可。对于可以从既有偏好推出的默认值，前者会要求多问一次，后者允许漏掉下一次回复中的及时披露。与之相反，生成的 common 正确要求自行决定、在下一条回复附依据，事实先查证（.pi/skills/xirang-common/SKILL.md:30–35；目标见 .xirang/changes/key-path-and-decision-tiers/elements/explore.md:12–14、elements/agent.md:20–26）。重大业务选择仍应等待用户，两处说明在该分支并不冲突。#L188 候选在隔离工作面确实没有重复询问由谁处理手机验证；其工作面未包含本仓库的 AGENTS.md，不能消除项目入口同时给出的相反指导。这里确认的是交付文字冲突，不是推断该回放作出了错误选择。"
+      ],
+      "recordedRevision": 4
     }
   ],
   "opt": null,

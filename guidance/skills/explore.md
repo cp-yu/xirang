@@ -60,7 +60,7 @@ Scale each stage to the actual decisions; a narrow change still needs a clear, c
 
 ## Work and handoff
 
-Delegate necessary practical questions to `xirang-experimenter` with the question, constraints and decision background, allowing independent experiment design and an appropriate location (workspace, temporary directory, copy or worktree). Delegate experiments that need repeated attempts or produce large output unless the user's live participation is necessary. Run those yourself, saving large output to a file. For delegated experiments, obtain conclusions and evidence paths. Finish necessary experiments before confirming dependent design. Maintain current design through the record rather than rewriting complete Change drafts.
+Use common’s experiment routing. When delegating a feasibility question to `xirang-experimenter`, provide the constraints and decision background; let the Experimenter design the experiment and choose an appropriate location. Finish necessary experiments before confirming dependent design. Maintain current design through the record rather than rewriting complete Change drafts.
 
 When preparing to present the Design Summary, read `.xirang/references/explore/summary.md`. After its self-review and record gates, present the conversation-only Design Summary for review and stop unless an agreed stage plan continues past Explore. Do not offer to start implementation.
 

@@ -266,9 +266,9 @@ Design Record 是项目意图形成过程中随设计确认记录用户已确认
 
 ##### 6. Design Exploration
 
-Design Exploration 是 Explore 中澄清和确认设计的阶段。它基于 Semantic Model 与项目证据，通过一次一问和方案比较推进设计；复杂变更分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、testing 与 risks，窄变更至少确认 problem、impact scope、approach 与 verification method。
+Design Exploration 是 Explore 中澄清和确认设计的阶段。它基于 Semantic Model 与项目证据，按决策分级推进设计；需要用户裁决时，一次一问并比较方案。复杂变更分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、testing 与 risks，窄变更至少确认 problem、impact scope、approach 与 verification method。
 
-Explore 在发现相关记录、产生未豁免的规范性确认、用户要求记录或修订、或 Summary 前发现记录决策缺口时加载 Design Record 协议；普通讨论不预加载。用户确认设计内容后立即记录，不另行请求写入授权，除明确豁免外不等待用户要求记录。交接前对照完整确认内容检查记录覆盖，已有部分记录不代表后续确认已保存。Explore 主动发现行为、异常、竞争与时序等决策点，说明选项、后果与推荐理由，由用户确认；关键条件与可观察验收结果随设计确认，不仅确认技术方案或测试工具。交接前通过适用的边界或竞争序列自查设计；Design Summary 保留已确认决策的条件、数值、例外、时序与验收结果，区分推荐、未决与用户明确排除的范围。影响当前目标的未决决策阻塞交接，不由 Agent 自行延期；完整 Contract、Acceptance Cases 与 tasks 留给 Propose。
+Explore 在发现相关记录、产生未豁免的规范性确认、用户要求记录或修订、或 Summary 前发现记录决策缺口时加载 Design Record 协议；普通讨论不预加载。用户确认设计内容后立即记录，不另行请求写入授权，除明确豁免外不等待用户要求记录。交接前对照完整确认内容检查记录覆盖，已有部分记录不代表后续确认已保存。Explore 主动发现行为、异常、竞争与时序等决策点。事实先查证；可推导默认值自行决定，在下一次回复中附依据呈现，不重复询问已有偏好；只有需要用户裁决的事项才说明选项、后果与推荐理由并等待确认。关键条件与可观察验收结果随设计确认，不仅确认技术方案或测试工具。交接前通过适用的边界或竞争序列自查设计；Design Summary 保留已确认决策的条件、数值、例外、时序与验收结果，区分推荐、未决与用户明确排除的范围。影响当前目标的未决决策阻塞交接，不由 Agent 自行延期；完整 Contract、Acceptance Cases 与 tasks 留给 Propose。
 
 已确认设计记录存在时，Design Exploration 将其中已确认的内容作为设计依据；记录不存在时，Design Exploration 直接基于 Semantic Model 与项目证据完成设计。Design Record 随设计进行，不是设计的先行阶段。适用设计内容全部确认后，Design Exploration 形成不持久化的 Design Summary，交由 Propose 使用。
 
@@ -276,7 +276,7 @@ Explore 在发现相关记录、产生未豁免的规范性确认、用户要求
 
 Propose 是 Intent-first Path 的收成阶段。它承接 Explore 形成的 Design Summary，以及存在时的已确认设计记录；缺少 Design Summary 时，Propose 先确认 problem、impact scope、approach 与 verification method 已足够清晰。
 
-Propose 以忠实文档化已确认设计为主，允许展开补齐及表达、推导修正。既定范围与方案内合理推导的细节和配套保证，不改变已确认承诺且不实质改变业务结果、用户义务或架构权衡时，无需逐项确认，审阅时告知依据和位置即可，不要求唯一推导；改变已确认承诺、扩大范围或重大业务及架构决策先询问用户。孤立缺口可在 Propose 内确认，也可按确认权限维护已持久化记录；需重新探索可行性、方向或大幅重做设计时返回 Explore。自查联合对照确认来源、Delta 与 Plan，推演适用事件序列的初始状态、顺序和结果，并从每个 Check 实际需要的实现反推任务依赖；每项 Check 应仅依赖已有实现、此前已完成任务及当前任务。格式修复不新增语义。审阅时主动说明 Propose 补充及其依据和位置，以及影响用户判断的警告、证据缺口与覆盖例外；复审按上次审阅版本说明实质变化与影响。结束总结区分实际 CLI 结果、语义检查发现和证据缺口，不复述已审内容。重大决策的披露不替代事先确认，合理推导细节不因缺少单独确认而阻塞；制品齐全或 CLI 通过不等于语义就绪。
+Propose 以忠实文档化已确认设计为主，允许展开补齐及表达、推导修正。既定范围与方案内合理推导的细节和配套保证，不改变已确认承诺且不实质改变业务结果、用户义务或架构权衡时，无需逐项确认，也不要求唯一推导；下一次回复即告知该批默认值及依据，审阅时说明其位置。用户回复未反对的默认值可按 Agent 推导记录，不视为用户亲自确认；改变已确认承诺、扩大范围或重大业务及架构决策先询问用户。孤立缺口可在 Propose 内确认，也可按确认权限维护已持久化记录；需重新探索可行性、方向或大幅重做设计时返回 Explore。自查联合对照确认来源、Delta 与 Plan，推演适用事件序列的初始状态、顺序和结果，并从每个 Check 实际需要的实现反推任务依赖；每项 Check 应仅依赖已有实现、此前已完成任务及当前任务。格式修复不新增语义。审阅时主动说明 Propose 补充及其依据和位置，以及影响用户判断的警告、证据缺口与覆盖例外；复审按上次审阅版本说明实质变化与影响。结束总结区分实际 CLI 结果、语义检查发现和证据缺口，不复述已审内容。重大决策的披露不替代事先确认，合理推导细节不因缺少单独确认而阻塞；制品齐全或 CLI 通过不等于语义就绪。
 
 已确认设计记录存在时，Propose 在目标 Change 确定后绑定每份适用记录，将条目和结构编译为 Semantic Delta，并根据已确认设计形成其余目标语义；在提交当前版本审阅前核对原子细节覆盖，经 `xirang record coverage` 为各记录保存结果，不移走来源。记录不存在时，Propose 根据 Semantic Model 与已确认设计直接形成完整 Semantic Delta。两条路径均由 Propose 写出完整 Change Plan，并在 Formation 内完成必要审查与确认，使 Change 可进入 Change Implementation。Propose 不实现项目，也不将 Semantic Delta 更新到 Semantic Model。
 
@@ -360,7 +360,7 @@ Agents 是可代表息壤推进 Realization 的执行主体。它们理解 Seman
 
 #### 4. Agent
 
-Agent 是与用户交互、并端到端编排 Realization 的默认执行身份。它可写入项目与 Change 制品，消费 CLI 的查询与投影，在需要时委托 Internal Agents；不得替代用户作出需明确授权的决策，也不得自行重做 CLI 已提供的确定性操作。
+Agent 是与用户交互、并端到端编排 Realization 的默认执行身份。它可写入项目与 Change 制品，消费 CLI 的查询与投影。包括 Apply 在内，需要反复尝试或产生大量输出的实验由 Experimenter 执行并返回结论与证据路径；需用户实时参与则由主 Agent 自行执行，大输出写入文件。Agent 不得替代用户作出需明确授权的决策，也不得自行重做 CLI 已提供的确定性操作。
 
 ##### 5. Project Build
 

@@ -265,7 +265,7 @@ Explore 期间，Change Structural Definition 以受 CLI 管理的隐藏文件�
 
 ##### 6. Design Exploration
 
-Design Exploration 是 Explore 中澄清和确认设计的阶段。它基于 Semantic Model 与项目证据，通过一次一问和方案比较推进设计；复杂变更分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、testing 与 risks，窄变更至少确认 problem、impact scope、approach 与 verification method。
+Design Exploration 是 Explore 中澄清和确认设计的阶段。它基于 Semantic Model 与项目证据，按共享决策分级推进设计：事实先查证，可推导默认值由 Agent 决定并在下一次回复附依据呈现；只有需要用户裁决的事项才一次一问并比较方案。复杂变更分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、testing 与 risks，窄变更至少确认 problem、impact scope、approach 与 verification method。
 
 Change Structural Definition 存在时，Design Exploration 将其中已确认的结构内容作为设计依据；Change Structural Definition 不存在时，Design Exploration 直接基于 Semantic Model 与项目证据完成设计，不以运行 Definition Framing 为前提。设计过程中用户选择先处理结构定义时，Explore 进入 Definition Framing，并在结构确认后继续相关设计。适用设计内容全部确认后，Design Exploration 形成不持久化的 Design Summary，交由 Propose 使用。
 
