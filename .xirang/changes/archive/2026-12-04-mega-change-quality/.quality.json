@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "mega-change-quality",
-  "revision": 6,
+  "revision": 10,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -64,8 +64,47 @@
         "WARNING [apply-quality-integration / Key Acceptance Cases：派发测试应读取与受审源码一致的 CLI 历史] — 测试从 src 写入意见，却通过 bin/xirang.js 导入本地 dist 读取历史（test/core/templates/apply-change.test.ts:23–28、309–324；bin/xirang.js:1–5；test/helpers/run-cli.ts:8–10、113–120）。pnpm test 不重建 dist，测试构建钩子为空（package.json:45–54；vitest.setup.ts:1–6；test/helpers/run-cli.ts:177–179）。现有日志证明被调用的 CLI 在这些输入下返回了预期结果；若当前源码的历史读取退化而 dist 仍是旧版本，这项派发测试可能继续通过。未发现本次实际用了陈旧产物。Recurs: 10d9c7ea1b0ebc7f39f64137d9e46fd1fbd54242；此前警告的读写版本分离仍在，不是新的门禁回归。"
       ],
       "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "d579590af1b36019728d7f5872232800c6a6e802",
+      "result": "PASS",
+      "summary": "0bc410f6 的阻塞项已修正。提前审查入口现在整轮遵循共同委派规则：只合并同一 reviewKind、同一受审提交的全部必需维度，不逐条入库。无论 PASS 或 FAIL 先返回，都须等齐；全部通过才记一条 PASS，任一失败则合并 findings 记一条 FAIL。缺失或无效返回不写入，检出不再固定于受审提交则丢弃整轮；轮次完整但 full-change 已派发也不写入。只有所有 Reviewer 都已用毕且不再需要重试时才移除检出（.xirang/references/quality/review.md:4–10；.xirang/references/apply/partial-review.md:55–63）。普通 full-change、修正复审和 Opt 后补审仍保留各自的入口与门禁（.xirang/references/quality/review.md:12–22；.xirang/references/quality/correction-review.md:4–8）。结论依据已提交的指令和生成面；全套日志为 2833 通过、2 跳过，提交后投影校验为 9 通过，均不证明真实 Agent 已执行过并行返回与清理。本意见仅覆盖指定修正及其影响，不替代新的 full-change Review。审查前后 HEAD 未变。",
+      "findings": [],
+      "recordedRevision": 7
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "d579590af1b36019728d7f5872232800c6a6e802",
+      "result": "PASS",
+      "summary": "完整累计 Change 未发现阻塞项。Seal 与 Status 共用同一 Review 门禁：较早的 incremental FAIL 可由后续 full-change PASS 覆盖，反向顺序仍阻塞；Opt 起点和变更交付后的补审关联保持不变（src/core/quality/engine.ts:309–345、366–423；test/commands/quality.test.ts:60–76、393–408）。提前审查入口现已接通完整委派规则：收齐同一提交、同一类别的全部必需维度后只合并一条意见，迟到不写，仍有 Reviewer 或仍需重试时不清理检出（.xirang/references/quality/review.md:4–10；.xirang/references/apply/partial-review.md:55–63）。独立执行 HEAD 中的派发判定，已提交意见得到 launch，两处相同但未提交的意见得到 recheck-or-defer；Reviewer 的 detached 例外也只对标明提前审查的 incremental 放行（.pi/agents/xirang-reviewer.md:23–37；test/skills/reviewer-skill-content.test.ts:75–145）。关键路径识别、设计建议位置、Apply 与 Optimizer 的内聚及耦合原则、项目专属提示词规则均已投影（.pi/skills/xirang-common/SKILL.md:26–28；.xirang/references/apply/implementation.md:14–15、26；guidance/references/artifacts/design.md:27–32；guidance/references/propose/drafting.md:14–18；.pi/agents/xirang-optimizer.md:35–36；.xirang/config.yaml:18）。历史阻塞项在本次受审状态已解决。当前提交的全套日志为 156 个文件通过、2833 项通过、2 项跳过；这证明所运行的测试结果，不证明真实 Agent 曾执行过并行收齐、写入或清理。审查前后 HEAD 一致。",
+      "findings": [
+        "WARNING [apply-quality-integration / Key Acceptance Cases: 派发测试应读取与受审源码一致的 CLI 历史] — 测试通过 src 写入意见，却启动 bin/xirang.js 从 dist 读取两处历史（test/core/templates/apply-change.test.ts:23–28、309–324；test/helpers/run-cli.ts:8–10、113–120；bin/xirang.js:1–5）。因此测试确实观察了子进程在指定 cwd 和参数下的结果；但若修改源码后未重建 dist，源码中的历史输出即使已经退化，该用例仍可通过。prepare 会构建，pnpm test 本身不会，测试构建钩子也是空实现（package.json:45–54、60–64；vitest.setup.ts:1–6；test/helpers/run-cli.ts:177–179）。未发现本轮实际读到了陈旧产物。Recurs: 0bc410f616d98cb4949690b82f9f607e514c1ea2；这是此前已记录、仍存在的测试风险，不是本次收齐修正引入的回归。"
+      ],
+      "recordedRevision": 8
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "inspection-1",
+        "baseCommit": "d579590af1b36019728d7f5872232800c6a6e802",
+        "resultCommit": "d579590af1b36019728d7f5872232800c6a6e802",
+        "summary": "只读检查完成；未保留改动，无新增补审义务。",
+        "findings": [
+          "可在子模块状态测试中少启动六个 CLI 进程；耗时收益未测量，保留真实历史读取覆盖，本次不实施。",
+          "派发测试读取 dist 仍要求先重建 CLI；本轮已重建。"
+        ],
+        "recordedRevision": 9
+      }
+    ]
+  },
+  "seal": {
+    "commit": "d579590af1b36019728d7f5872232800c6a6e802",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "TypeScript 编译、本地全套 Vitest、提交后生成面一致性及 Change 校验。",
+    "assessment": "d579590a 已取得独立 full-change PASS；本地 CLI 和 Git 路径已验证；指令投影已核对，不据此断言真实 Agent 并行行为。只读 Opt 未改变受审实现。"
+  }
 }

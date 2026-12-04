@@ -17,9 +17,9 @@ definition: Apply Quality Integration 是 Apply 编排实现质量确认的能�
 
 **基线审查。** 每次必要 Review 前，主 Agent SHALL 完成送审前的保证自查并在对话中展示清单，提交实现并确认所需测试已通过。委派 Reviewer 时提供 `changeName`、实际 checkout 的绝对 `projectRoot`、`reviewKind` 和选定的质量维度，并以“文件路径 + commit”指明 Reviewer 无法自行复现的绑定 commit 证据，不传递自查清单或主 Agent 对该证据的结论；这类证据存放在 Git 之外，不写入 Change 目录或 Quality 记录。沿用早先 commit 取得的证据时，主 Agent 写明该 commit 以来的差异未触及证据覆盖路径的判断依据；差异触及该路径时重新取得证据。Pi Reviewer 在后台运行以取得环境扩展；Optimizer 的调用方式不随之改变。同一提交的必需维度均已取得有效意见：主 Agent 按 Quality CLI 提供的 schema 合并 findings 和简明摘要，通过 `xirang quality review` 只记录一条包含 `reviewKind`、`commit`、`result`、`summary`、`findings` 的 v5 full-change opinion。仅当全部通过才记 PASS，否则记 FAIL。
 
-**范围问题。** Reviewer 对存在多种合理读法的措辞以 QUESTION 报告；只有 QUESTION 的意见可以 PASS。主 Agent SHALL 在修正、Opt 或 Seal 前把一轮意见的全部 QUESTION 一次交用户裁定，说明各读法、后果与推荐，不自行定夺；partial 意见同样适用。恢复时若上下文中没有完整的正式意见，主 Agent 从 Quality 历史取回 findings，与既有裁定和当前修订证据核对；不得用 PASS 或刷新意见替代裁定。裁定写进规范原文：本 Change 的 Delta Section 或 design 决定直接改写，未修改的现有 Contract Section 作为 MODIFIED 加入 Delta。同轮裁定一次修订，不逐条改写和重新提交覆盖；以合并后的改动判定是否适用定点修订。改动局限于点名 Section 时，主 Agent 以 Propose 职责完成定点修订后继续 Apply，用户的裁定即授权本次修订与继续实施；否则转入正常 Propose 属于阶段转变，先取得用户同意。采用较宽读法时，新增承诺情况按 Required Corrections 修正并重新审查；采用 Reviewer 已据以判定的较窄读法且只改写措辞时，不强制重新 Review，一致性核对若改变验收结果、验证方向或其他承诺，不能采用措辞澄清路径，首次 Opt 前须对修订提交取得 full-change PASS。
+**范围问题。** Reviewer 对存在多种合理读法的措辞以 QUESTION 报告；只有 QUESTION 的意见可以 PASS。主 Agent SHALL 在修正、Opt 或 Seal 前把一轮意见的全部 QUESTION 一次交用户裁定，说明各读法、后果与推荐，不自行定夺；提前部分审查的意见同样适用。恢复时若上下文中没有完整的正式意见，主 Agent 从 Quality 历史取回 findings，与既有裁定和当前修订证据核对；不得用 PASS 或刷新意见替代裁定。裁定写进规范原文：本 Change 的 Delta Section 或 design 决定直接改写，未修改的现有 Contract Section 作为 MODIFIED 加入 Delta。同轮裁定一次修订，不逐条改写和重新提交覆盖；以合并后的改动判定是否适用定点修订。改动局限于点名 Section 时，主 Agent 以 Propose 职责完成定点修订后继续 Apply，用户的裁定即授权本次修订与继续实施；否则转入正常 Propose 属于阶段转变，先取得用户同意。采用较宽读法时，新增承诺情况按 Required Corrections 修正并重新审查；采用 Reviewer 已据以判定的较窄读法且只改写措辞时，不强制重新 Review，一致性核对若改变验收结果、验证方向或其他承诺，不能采用措辞澄清路径，首次 Opt 前须对修订提交取得 full-change PASS。
 
-**提前部分审查。** 提前部分审查是可选的，只在以下三点同时成立时由主 Agent 发起：一组已完成并提交的目标建立了列于 `design.md` Risks 的保证，或主 Agent 判断其风险相当；这组目标的行为不依赖其余目标即可在该提交上验证；仍有大量目标未完成，尤其是将复用同一机制的目标。只剩最后一部分工作时直接进入 full-change Review。发起前先完成这组目标的保证自查；随后以 `git worktree add --detach` 在该提交上建立独立检出，委派 Reviewer 以 `reviewKind=partial` 审查指定目标及其影响的行为，主 Agent 在原 checkout 继续其余目标。partial 意见只作提示，SHALL NOT 写入 Quality，也不满足任何 Review、Opt 或 Seal 门禁；意见返回后删除该检出。若委派结束且没有有效意见，主 Agent 在重试不再需要该检出时删除它。主 Agent 在对话中按受审提交及其送审清单追踪 partial 的发现；后续同一保证仍失守时由主 Agent 核对先前修正。partial 发现的问题在实施循环内核实、修正并重新验证，修正后可再发起 partial，但不强制；全部目标完成后的 full-change Review 照常必需。不设目标数量阈值。
+**提前部分审查。** 提前部分审查是可选的，只在以下三点同时成立时由主 Agent 发起：一组已完成并提交的目标建立或影响关键路径保证（`design.md` Decisions 写明者为准，否则按 common 的 Key path 定义）；这组目标的行为不依赖其余目标即可在该提交上验证；仍有大量目标未完成，尤其是将复用同一机制的目标。仅属风险高、但不在关键路径上的保证不单独触发提前部分审查；只剩最后一部分工作时直接进入 full-change Review。发起前先完成这组目标的保证自查；随后以 `git worktree add --detach` 在该提交上建立独立检出，委派 Reviewer 以 `reviewKind=incremental` 审查指定目标及其影响的行为并标明为提前部分审查，主 Agent 在原 checkout 继续其余目标。有效意见由主 Agent 通过 `xirang quality review` 以 `incremental` 记录在实际受审提交上；它不满足 Opt 门禁或 Seal 的完整审查门禁，较早的 FAIL 由其后通过的 full-change Review 覆盖。记录会修改 Git 跟踪的 Quality JSON；下一次提前部分审查的受审提交 SHALL 包含该更新，否则派发前两处检出的正式意见历史不一致，此次审查延后。full-change Review 已派发后才返回的提前部分审查意见不记录。意见返回后删除该检出；若委派结束且没有有效意见，主 Agent 在重试不再需要该检出时删除它。后续 Reviewer 可对已记录的提前部分审查意见标注 `Recurs:`。提前部分审查发现的问题在实施循环内核实、修正并重新验证，修正后可再发起，但不强制；全部目标完成后的 full-change Review 照常必需。不设目标数量阈值。
 
 **受托优化。** 主 Agent 在实际首次 Opt 基线提交上取得 full-change PASS 后，或按下述措辞澄清写入有效 clarification 后，默认先委托干净上下文的 Optimizer 只读 inspection，无需预先指定改法。主 Agent 根据目标、约束、证据、预期收益、成本和风险决定授权一组改进或说明停止理由。Optimizer 只在 implementation 委托范围内修改、验证和报告；缺少当前行为的证据时先按证据与测试质量指导建立证据再修改，结果由主 Agent 核验并提交。每批交付后按实际进展与价值选择继续当前委托、启动新上下文检查或停止，不要求逐方向重启、每次编辑都提交、固定轮数或逐方向台账。
 
@@ -35,7 +35,7 @@ definition: Apply Quality Integration 是 Apply 编排实现质量确认的能�
 - 正式完整审查的有效 FAIL：主 Agent 把 findings 当作证据而非处方，逐条对照送审前的保证清单，说明漏检属于未列出、证据未测出、后来的改动破坏、需求变化或覆盖范围无边界中的哪一种；不同归因须能解释原故障。属于覆盖范围无边界时，先把范围问题连同有界读法交用户裁定，裁定结果须是写入规范原文的明确边界，再按该边界确定修正范围。finding 标注的保证此前已失守过时，先按恢复纪律处理。意见同时含 QUESTION 时，先取得用户裁定再确定修正范围。主 Agent 按需更新目标和 Required Corrections，完成修正并对受影响的保证重新自查后提交，再按修正审查流程复审：续用给出失败意见的 Reviewer（每个失败维度各一）对修正做 incremental Review 并以 `incremental` 记录在实际受审提交上，失败时修正后再次续用同一 Reviewer；通过后委派新的 Reviewer 对该提交做 full-change Review，不续用此前的 Reviewer。
 - 连续两轮失败 Review（不区分 full-change 与 incremental）的阻塞发现全部涉及关键路径保证以外的情况：主 Agent 停止自行修正，在一次交接中连同未裁定的 QUESTION，把缩小保证、更换方案与继续投入三个选项及推荐交用户裁定，用户裁定后才恢复修正。该检查按阻塞发现的类型触发，不按失败次数触发。
 - 定点修订前立即绑定适用 Record（包括首份），绑定成功前不修改 Change 制品。绑定后在保存有效覆盖前中断：覆盖缺失或过期，重新进入 Apply 时按入口核对回到 Propose；不另设恢复路径。
-- partial 审查检出不合法（HEAD 不是 `baseCommit` 的后代，或不是本 Change 分支的祖先）：Reviewer 报告委派错误，不返回意见。主 Agent 清理已用毕的独立检出，不把委派错误计作 FAIL。partial 意见无论 PASS 或 FAIL 都不写入 Quality。
+- 提前部分审查检出不合法（HEAD 不是 `baseCommit` 的后代，或不是本 Change 分支的祖先）：Reviewer 报告委派错误，不返回意见。主 Agent 清理已用毕的独立检出，不把委派错误计作 FAIL，也不写入 Quality。
 - Opt 尝试失败：主 Agent SHALL 依据实际 Git 状态优先局部修正或撤销，验证并保留可靠工作；无法确认局部恢复时恢复到可确认基线，仍不能确认则停止。可选尝试在 opinion 中说明实际尝试、原因、处置、遗留问题，并最终告知用户；中断未交付不构成 opinion。已确认的基线缺陷不得作为已放弃的优化处理。
 - 缺少当前格式的 Quality 记录时不可从旧日志、快照或证据推断 PASS。无记录时取得独立基线 Review；已有不支持的 v4 或更旧格式时保留原样、报告诊断，等待用户决定。用户明确要求活动 Change 从头重验时，通过共享 Git recovery 指导，在旧流程停止后针对当前 checkout HEAD 重新委派 full-change Review，不传目标 commit 或新 `reviewId`，不重置 v5 Quality 历史。默认归档因 Seal 被拒时，由 Archive 报告诊断并交回 Apply，不自行恢复或重验。
 
@@ -91,13 +91,17 @@ clarification(B, basedOn A) 已写入，默认 inspection 启动前会话中断�
 
 同一 QUESTION 下用户裁定采用较宽读法。定点修订写入新增承诺后，新增情况作为 Required Corrections 修正，提交后重新请求 full-change Review。
 
-#### Acceptance Case: 提前部分审查不计入 Quality
+#### Acceptance Case: 提前部分审查记录为 incremental
 
-G1、G2 建立的保证列于 `design.md` Risks，可单独验证，G3、G4 将复用同一机制。主 Agent 自查并提交 C1 后，在 C1 的独立检出上发起 partial Review，同时在原 checkout 继续 G3。若主 Agent 在 G3 为 C2 的清单补记了新情况，C1 的 partial FAIL 仍与 C1 当时的清单核对。主 Agent 修正，不写入 Quality；验证后继续 G3/G4；仅有这条 advisory 历史时，后续 Reviewer 不标 `Recurs:`，主 Agent 追踪该保证。全部目标完成后仍须 full-change Review；若此前 partial 返回 PASS，也不能代替它或满足 Opt 与 Seal 门禁。
+design.md 把自动登录列为关键路径保证。G1、G2 建立该保证，可单独验证，G3、G4 将复用同一机制。主 Agent 自查并提交 C1 后，在 C1 的独立检出上发起提前部分审查，以 `incremental` 委派，同时在原 checkout 继续 G3。意见对 C1 为 FAIL：主 Agent 以 incremental 将其记录在 C1 上，并把更新后的 Quality JSON 随 G3 一起提交为 C2；若 C2 不含该更新，下一次提前部分审查派发前两处历史不一致而延后。若主 Agent 在 G3 为 C2 的清单补记了新情况，C1 的 FAIL 仍与 C1 当时的清单核对。主 Agent 修正并验证后继续 G3/G4；全部目标完成后对 C3 取得 full-change PASS，C1 的 FAIL 不再阻塞 Seal。此前的提前部分审查即使为 PASS，也不能代替 full-change Review 或满足 Opt 与 Seal 门禁；后续 Reviewer 发现同一保证再次失守时标注 `Recurs: C1`。
 
-#### Acceptance Case: 最后一部分工作不发起 partial
+#### Acceptance Case: 非关键路径的高风险保证不发起提前部分审查
 
-只剩 G4 未完成。G4 完成后主 Agent 直接请求 full-change Review，不先发起 partial。
+design.md 把自动登录列为关键路径保证。G1 建立的“导出文件名去重”列于 Risks 但不在关键路径上，可单独验证且仍有大量目标未完成。主 Agent 不为 G1 发起提前部分审查；G2 建立自动登录且满足其余两项条件时可以发起。
+
+#### Acceptance Case: 最后一部分工作不发起提前部分审查
+
+只剩 G4 未完成。G4 完成后主 Agent 直接请求 full-change Review，不先发起提前部分审查。
 
 #### Acceptance Case: 无改动交付不抵消之前的优化改动
 
