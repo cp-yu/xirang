@@ -48,7 +48,7 @@ baseCommit SHALL 按以下规则承接：
 
 **Status。** `xirang quality status` SHALL 只读解析 v5 Quality JSON，按 reviewKind 报告当前结论与 commit 关联（仅展示当前有效的 clarification，同时报告 basedOn）、未解决 FAIL、Opt 处置、累计审查缺口与 Seal。缺少通过的 full-change、存在未解决 FAIL，或最后一次变更 Opt 缺少满足写入顺序及祖先关联的 full-change/incremental PASS 时为 needs_review；Review 门禁满足但缺少 Opt 处置或 Seal 时为 needs_optimize；所有门禁满足且 Seal 的提交关联及 commit 对象有效时为 all_done。只读 Opt 不单独造成 needs_review；clarification 不改变状态判定。默认输出当前 revision、门禁与具体缺口，不展开历史正文；`--history` 返回完整记录，包括意见 recordedRevision。缺少记录时报告缺失与 revision 0。
 
-**历史 reviewKind。** 已有 v5 Quality JSON（活动 Change 或已归档 Change 的记录）中 reviewKind 为 `supplemental` 的意见 SHALL 在所有读取处一律按 `incremental` 处理：解析不因该值失败，status 与 `--history` 按 `incremental` 报告，同类 FAIL 解决、Opt 后审关联与 Seal 等门禁均将其视为 `incremental`；只读查询不改写文件。新写入的 Reviewer 意见只接受 `full-change` 与 `incremental`。
+含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。新写入的 Reviewer 意见只接受 `full-change` 与 `incremental`。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -62,7 +62,7 @@ baseCommit SHALL 按以下规则承接：
 | 已记录 delivered 或 not_performed 后再写 clarification | 拒绝写入；主 Agent 改走对 B 的 full-change Review |
 | clarification 带 result FAIL、缺少 basedOn，或其他 reviewKind 带 basedOn | 输入形状非法 |
 | 写入 reviewKind 为 `supplemental` 的意见 | 输入形状非法，记录不变 |
-| 已有 v5 记录的历史中含 `supplemental` 意见 | 正常解析，在 status、`--history` 与全部门禁中按 `incremental` 处理 |
+| 已有 v5 记录的历史中含 `supplemental` 意见 | 格式非法，拒绝读取，不改写文件 |
 | 存在有效 clarification 时首条 Opt 以 A 或更早的 clarification 为 baseCommit | 以提交顺序不合法拒绝 |
 | 无法判定 Git 祖先关系或提交差异 | 报告失败，不当作满足 |
 | commit 不是完整 Git object ID 或不存在 | 拒绝写入 |
@@ -125,7 +125,7 @@ Change 名为 `demo`。在 Windows 上 Change 目录为 `.xirang\changes\demo`�
 
 #### Acceptance Case: 合并后的 reviewKind
 
-对失败 full-change 后的修正提交写入 reviewKind 为 `incremental` 的意见被接受；同一意见以 `supplemental` 写入时以输入形状非法拒绝，revision 不变。v5 Quality JSON 的历史中含此前写入的 `supplemental` 意见时，`xirang quality status --history` 解析成功并把该意见报告为 `incremental`，不报解析错误，文件内容不变。历史中 B 上的 `supplemental` FAIL 之后，在修正提交 C 上写入 `incremental` PASS：该 FAIL 按同类已解决；变更 Opt 交付 D 之后历史中有对 D 的 `supplemental` PASS 且写入顺序在该 Opt 之后：视为 incremental PASS，其他门禁满足时允许 Seal(D)。
+对失败 full-change 后的修正提交写入 reviewKind 为 `incremental` 的意见被接受；同一意见以 `supplemental` 写入时以输入形状非法拒绝，revision 不变。含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。
 
 #### Acceptance Case: 旧版本记录保持原样
 

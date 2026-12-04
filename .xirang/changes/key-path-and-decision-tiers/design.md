@@ -30,7 +30,7 @@
 | K3 Apply 先在用户实际入口取得关键路径证据，Reviewer 先判关键路径 | 生成工作面最终状态检查；行为对比场景 R5–R11 |
 | K4 可推导默认值由 Agent 决定并及时报告，已表达内容不再询问 | 生成工作面最终状态检查；行为对比场景 #L188 |
 | K5 隐含或 Agent 判断的跨阶段先取得用户同意；模糊的继续不越阶段 | 生成工作面最终状态检查；行为对比场景 #L748 |
-| K6 CLI 只接受写入 `full-change`/`incremental`，已存在的 `supplemental` 按 `incremental` 读取（含门禁） | 修改现有 quality 持久测试 |
+| K6 CLI 只接受写入 `full-change`/`incremental`，不兼容旧值 | 修改现有 quality 持久测试 |
 
 行为对比按 `harness-optimization-methodology`，在改动前后版本上各运行上述 3 个场景，不全量重跑（`verification-method`）。
 
@@ -42,7 +42,7 @@
 
 ### D3 合并 `supplemental` 进 `incremental`
 
-三类审查对象（Opt 后累计改动、漏检缺陷修复、失败后的修正）本质都是“审指定改动及其影响”，由委派写明对象。代价：CLI schema、诊断与测试修改；失去“漏检修复复审不能满足 Opt 后复审义务”的区分，但 CLI 本就无法核对审查实际范围（`targeted-review-kind`）。已存在的 `supplemental` 意见在状态、历史与全部门禁中按 `incremental` 读取，否则进行中的记录里一条旧 FAIL 将永远无法清除；只读命令不改写文件。`reviewer-kind-check` 片段由 schema 生成，随 CLI 同步。
+三类审查对象（Opt 后累计改动、漏检缺陷修复、失败后的修正）本质都是“审指定改动及其影响”，由委派写明对象。代价：CLI schema、诊断与测试修改；失去“漏检修复复审不能满足 Opt 后复审义务”的区分，但 CLI 本就无法核对审查实际范围（`targeted-review-kind`）。含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。`reviewer-kind-check` 片段由 schema 生成，随 CLI 同步。
 
 ### D4 证据原则的唯一出处
 
@@ -98,12 +98,12 @@
 - [K2 跨证据指导、Reviewer 严重度、Optimizer、tdd-checkpoints：若某处仍保留“可测而无测试即 CRITICAL”或“先补测试”，Agent 会继续为形式写测试，或 Reviewer 继续以缺测试判 FAIL] → 证据规则单一出处，其他位置只引用；残留扫描已覆盖模型，Apply 需对生成工作面做同样检查。
 - [K3/K6 门禁放宽后，若 Agent 把一次性检查当作证据但检查本身无区分力，缺陷可能通过] → 证据定义保留“该情况坏掉时证据会显示出来”，弱检查不算证据，仍判 CRITICAL。
 - [K5 跨 common、Explore、Propose、Apply：阶段计划同意后中间不停，若 Propose 产生了用户未预期的实质内容而未归为第 1 类，可能未经审阅就进入实现] → 第 1 类决策仍须停下；Propose 结束摘要照常披露自行补充与警告，用户可随时叫停。
-- [D3 旧 `supplemental` 按 `incremental` 读取后，一条只审了漏检修复的旧 PASS 可能被视为满足 Opt 后复审义务] → 接受：CLI 本就无法核对审查范围，原区分只靠 Agent 自觉。
+- [D3] 含旧值的进行中 Change 不能继续通过 Quality 门禁；接受该不兼容边界。
 - [行为改善未经验证] → Apply 按 D1 做行为对比；在此之前不宣称改进有效。
 
 ## Migration Plan
 
-- `supplemental` 不再接受写入；已存在的 Quality 文档无需迁移，按 `incremental` 读取。
+- `supplemental` 不再接受写入；不提供旧值迁移或归档查询。
 - 生成工作面随 `xirang update` 刷新；本仓库 Pi 投影与 `.xirang/references/` 同步刷新。
 
 ## Open Questions

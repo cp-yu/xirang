@@ -1,10 +1,10 @@
 ## Goals
 
-- [ ] G1: Quality CLI 只接受 `full-change` 与 `incremental` 两种 reviewKind，已存在的 `supplemental` 意见按 `incremental` 读取
+- [ ] G1: Quality CLI 只接受 `full-change` 与 `incremental` 两种 reviewKind，不兼容含 `supplemental` 的旧记录
   - Contract: `quality-cli-gate` / Section "Business Logic"
   - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
   - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
-  - Verify: 写入 `supplemental` 被拒绝；含 `supplemental` 意见的现有 Quality 文档在 status、history 与 Seal 门禁中均按 `incremental` 处理且只读命令不改写文件；生成的 reviewer-kind-check 随 schema 只含 `full-change`、`incremental`、`partial`。
+  - Verify: 写入 `supplemental` 被拒绝；含该旧值的 v5 文档按无效记录处理且文件不变；生成的 reviewer-kind-check 随 schema 只含 `full-change`、`incremental`、`partial`。
 
 - [ ] G2: full-change 失败后的修正审查改为续用原 Reviewer 做 incremental、再由新 Reviewer 做 full-change，Reviewer 不再以 clean-context 描述
   - Contract: `review` / Section "独立于实现结论评估"

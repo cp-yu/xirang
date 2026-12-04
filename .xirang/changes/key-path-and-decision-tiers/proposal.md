@@ -7,7 +7,7 @@ pinpane OPPO 自动登录会话（约 14 小时、7 次上下文压缩、12 次 
 - 引入关键路径（key path）：承载 Change 所做改进的保证；Propose 在 design.md 中写明，Apply 先在用户实际入口取得其证据再加固其他情况和进入 change-level Review，Reviewer 先判关键路径。
 - 证据原则取代形式化 TDD：每个情况需要可信证据，测试只是证据形式之一；缺证据为 CRITICAL，仅缺持久测试至多 WARNING；早先 commit 的证据仅在其后 diff 未触及其覆盖路径时沿用。
 - 修正审查：full-change Review 失败后，续用原 Reviewer 做 incremental 复审修正，通过后由新 Reviewer 做 full-change；Reviewer 不再描述为 clean-context。
-- **BREAKING**：reviewKind `supplemental` 并入 `incremental`；CLI 不再接受写入 `supplemental`，已存在的 `supplemental` 意见按 `incremental` 读取。
+- **BREAKING**：reviewKind `supplemental` 并入 `incremental`；CLI 不再接受写入 `supplemental`，不兼容含 `supplemental` 的旧记录。
 - open-ended coverage 改为按性质定义；连续两轮失败 Review 的阻塞发现全部不在关键路径上时停止修正并交用户裁决。
 - 外部系统共享 reference：设计前实测摸底与采集真实样本、夹具只验证项目控制的判断且来自真实样本、关键路径依赖外部系统时须有真实环境证据。
 - Apply 中途设计变更先呈现摘要并等待确认。
@@ -24,7 +24,7 @@ None
 #### Modified Specs
 
 - `review`、`reviewer`、`reviewer-protocol`、`reviewer-cleanliness`、`internal-agents`：Reviewer 独立性表述、incremental 合并后的审查对象、修正审查续用、证据判定与关键路径优先、不执行有副作用的真实操作。
-- `quality`、`quality-cli-gate`、`quality-orchestration`、`optimization-execution`、`apply-quality-integration`：修正审查顺序、reviewKind 合并与旧值读取、收敛检查。
+- `quality`、`quality-cli-gate`、`quality-orchestration`、`optimization-execution`、`apply-quality-integration`：修正审查顺序、reviewKind 合并、收敛检查。
 - `agent`、`agent-prompt-guidance`：主 Agent 的审查委派、证据与开放覆盖判定、修正审查 reference、决策分级与阶段计划。
 - `tdd-checkpoints`、`optimizer`、`optimizer-protocol`、`optimization`、`subagent-self-read`：证据原则取代测试先行。
 - `apply`、`apply-role`、`apply-workflow`、`change-implementation`、`design-document`、`references-home`：关键路径证据先行、设计变更先确认、外部系统与修正审查 reference、证据与测试质量指导。

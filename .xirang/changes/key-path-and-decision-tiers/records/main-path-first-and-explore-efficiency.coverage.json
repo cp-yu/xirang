@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "main-path-first-and-explore-efficiency.md",
-  "sourceVersion": "e0437c307c79b0e18febae298ace153a66ea9df3f75664038d4404bf5aee0f19",
-  "targetFingerprint": "dbcadbbac260267e4b6cc4306520cc15a1bedf4b4e3c4e1b1785c2d5e5783cc3",
-  "recordedAt": "2026-12-04T01:46:23.829Z",
+  "sourceVersion": "8681c3ce06d96eea6e50c06ab4e9dc3533f9cfb810eb5210788a0e79d452e90f",
+  "targetFingerprint": "025c1f6e1b4e4284cc14afa6a5c805e67b50121cef9ddfb3638f2021327e2369",
+  "recordedAt": "2026-12-04T02:05:36.240Z",
   "entries": [
     {
       "identity": "change-scope-and-grouping",
@@ -116,12 +116,12 @@
           "quote": "同一意见以 `supplemental` 写入时以输入形状非法拒绝，revision 不变"
         },
         {
-          "detail": "已归档 Quality 记录中的 supplemental 旧值需可读",
+          "detail": "含旧值的记录不做向后兼容或自动迁移",
           "location": {
             "element": "quality-cli-gate",
             "section": "Business Logic"
           },
-          "quote": "已有 v5 Quality JSON（活动 Change 或已归档 Change 的记录）中 reviewKind 为 `supplemental` 的意见 SHALL 在所有读取处一律按 `incremental` 处理"
+          "quote": "含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。"
         },
         {
           "detail": "不再区分漏检修复复审与 Opt 后复审义务（CLI 无法核对审查实际范围）",
@@ -1662,7 +1662,7 @@
     {
       "identity": "verification-method",
       "result": "not-applicable",
-      "reason": "Records how this Change is verified (quality persistent tests for the CLI change, one-time final-state checks of generated surfaces, before/after behavior comparison on #L188, #L748, R5-R11 per harness-optimization-methodology). Plan carries it in design.md D1 (key-path verification table) and tasks.md G1 / G2-G6 Verify / G7. The parenthetical CLI semantics (reviewKind merged, archived supplemental readable) is target semantics already covered under targeted-review-kind at quality-cli-gate Business Logic and Key Acceptance Cases; nothing else is a target commitment."
+      "reason": "Records how this Change is verified (quality persistent tests for the CLI change, one-time final-state checks of generated surfaces, before/after behavior comparison on #L188, #L748, R5-R11 per harness-optimization-methodology). Plan carries it in design.md D1 (key-path verification table) and tasks.md G1 / G2-G6 Verify / G7. The parenthetical CLI semantics (reviewKind merged, obsolete kind rejected) is target semantics already covered under targeted-review-kind at quality-cli-gate Business Logic and Key Acceptance Cases; nothing else is a target commitment."
     },
     {
       "identity": "model-impact-and-wording-tests",
@@ -2333,5 +2333,5 @@
       }
     }
   ],
-  "checksum": "b17cfbcc051445ea6218d9ae22941e89c9279b02f1f9a76bee5fd042b5c1520d"
+  "checksum": "b67781e848d87e59c329e6ba0015b60a518842c22b033c6affd39e41a9fea5b7"
 }

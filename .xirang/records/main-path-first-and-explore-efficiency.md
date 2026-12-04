@@ -42,7 +42,7 @@ entries:
     decision: accepted
     content: |
       合并 incremental 与 supplemental 为一种 reviewKind，名称保留 incremental。incremental 审查委托中指定的改动及其受影响行为；审查对象由 Apply 在委托中写明：Opt 后累计改动、基线 Review 漏检缺陷的修复、或 full-change FAIL 后的修正。修正后的非全量 Review 使用 incremental。
-      接受代价：CLI 去除 supplemental（schema、诊断、测试相应修改），已归档 Quality 记录中的旧值需可读；不再区分“漏检修复复审不能满足 Opt 后复审义务”（CLI 本就无法核对审查实际范围）。
+      接受代价：CLI 去除 supplemental（schema、诊断、测试相应修改），不做向后兼容，不解析或迁移含 supplemental 的旧记录，不增加归档查询入口；不再区分“漏检修复复审不能满足 Opt 后复审义务”（CLI 本就无法核对审查实际范围）。
       用户原话：“A 合并 incremental这个名字是ok的。 代价是值得的。”
   - identity: targeted-review-context-reuse
     nature: normative
@@ -417,7 +417,7 @@ entries:
     decision: accepted
     content: |
       本 Change 的验证方式（用户选择 A：“a”）：
-      1. CLI 改动（合并 reviewKind 为 full-change/incremental，已归档 Quality 记录中的 supplemental 旧值可读）：修改现有 quality 相关持久测试。
+      1. CLI 改动（合并 reviewKind 为 full-change/incremental，拒绝 supplemental，不做旧值兼容）：修改现有 quality 相关持久测试。
       2. 提示词与 reference 措辞：一次性检查生成工作面的最终状态，确认各处改动到位。
       3. 行为改善：按 harness-optimization-methodology 做改动前后的行为对比，选取 2～3 个 pinpane 会话中的代表性场景，不全量重跑——#L188 重复确认人工兜底；#L748 “可以继续了”后越阶段进入实现；R5–R11 边界 Review 循环。
   - identity: model-impact-and-wording-tests
