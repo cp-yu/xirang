@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 2,
+  "filename": "setup-without-model.md",
+  "sourceVersion": "a9acc10e189c083aab6250ce735ff5f528efc4ccb486bc58b722ee2428bf5f7f",
+  "targetFingerprint": "df4d82aedbe1eed193540b1af8ac061f7d9728aa18ea5e84b8ce47a9246d890e",
+  "recordedAt": "2026-12-05T08:47:38.992Z",
+  "entries": [
+    {
+      "identity": "setup-does-not-author-project-semantics",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "安装工作区与所选工具工作面",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "建立项目配置、changes、changes/archive、references 及所选工具工作面"
+        },
+        {
+          "detail": "就绪时可以没有正式模型",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "不创建 `.xirang/model/`"
+        },
+        {
+          "detail": "交互、非交互均不索取或要求定义",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "交互和非交互安装都不询问或要求 Project Definition"
+        },
+        {
+          "detail": "不预建固定或其他根及占位契约",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "不生成 `project.root` 或其他根、占位契约"
+        },
+        {
+          "detail": "不默认创建任何 Kind，包括三种旧默认",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "任何 Kind，包括 `project`、`element`、`perspective`"
+        },
+        {
+          "detail": "首份正式语义由后续阶段产生",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "首次项目语义由后续 Build 或 Change 写入"
+        },
+        {
+          "detail": "尚未想好表述也可成功安装且不留下正式语义",
+          "location": {
+            "element": "workspace-init",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "新项目骨架"
+          },
+          "quote": "用户尚未确定如何表达项目，选择工具但未提供项目定义：完成安装，配置、changes/archive、references 和工作面可用，`.xirang/model/` 不存在。"
+        },
+        {
+          "detail": "即使已想好也不通过 setup 写入",
+          "location": {
+            "element": "workspace-init",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "新项目骨架"
+          },
+          "quote": "用户即使已有定义，setup 也不是写入它的入口。"
+        }
+      ]
+    },
+    {
+      "identity": "reject-obsolete-project-definition-option",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "移除而非改为选填参数",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "`--project-definition` 不是可接受的安装参数"
+        },
+        {
+          "detail": "拒绝发生在所有工作区写入前且退出非零",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "显式传入时 SHALL 在任何工作区写入前非零退出"
+        },
+        {
+          "detail": "给出旧脚本迁移路径",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "提示移除参数即可安装、项目定义留给 Build 或 Change"
+        },
+        {
+          "detail": "不忽略、继续或声称保存",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "不忽略输入继续安装或声称定义已保存"
+        },
+        {
+          "detail": "显式传入的新旧工作区均无安装副作用",
+          "location": {
+            "element": "workspace-init",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "旧脚本携带项目定义"
+          },
+          "quote": "不创建工作区，也不修改已有模型、配置或工具文件。"
+        }
+      ]
+    },
+    {
+      "identity": "clean-candidate-starts-without-semantics",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "clean 创建且只有四个空的语义分区",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "metamodel、elements、relationships、views 四个空分区"
+        },
+        {
+          "detail": "不写入类型与其他语义种子",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "不预写任何 Kind、根 Element、占位定义、契约或其他语义对象"
+        },
+        {
+          "detail": "编写时可暂时不完整",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "Candidate 可继续编写"
+        },
+        {
+          "detail": "缺根不得获得 digest 或提升",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "缺少唯一根，不获得可用于提升的 digest，不能提升"
+        },
+        {
+          "detail": "项目自主选根具体示例",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "用户选用 identity `usbipd-auto`、`parent: null`，自行声明合法根 Kind 并补齐模型。完整校验通过后可依既有确认门禁提升，不需要先删除或覆盖 `project.root`。"
+        },
+        {
+          "detail": "current 路径不因 clean 而被清空",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "SHALL 将当前 `.xirang/model/` 完整复制到 Candidate"
+        },
+        {
+          "detail": "保留已有根身份与内容",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "SHALL 保留 source bytes 和稳定 identities"
+        }
+      ]
+    },
+    {
+      "identity": "first-change-from-unmodeled-workspace",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "初始化后可以在没有正式模型时创建首个 Change Record",
+          "location": {
+            "element": "design-record-operations",
+            "section": "校验记录结构与上下文"
+          },
+          "quote": "已初始化工作区的正式模型目录不存在时，首次 Explore 可为首个 Change 创建、读取和更新确认记录，无须先 Build"
+        },
+        {
+          "detail": "已有模型损坏不退回空基准",
+          "location": {
+            "element": "design-record-operations",
+            "section": "校验记录结构与上下文"
+          },
+          "quote": "后者失败并保持记录不变；不能将无法读取的模型当作合法缺失。"
+        },
+        {
+          "detail": "首个 Change 通过 Propose 从空基准描述完整目标",
+          "location": {
+            "element": "propose",
+            "section": "编写完整 Semantic Delta"
+          },
+          "quote": "Propose SHALL 以空基准编译全部目标单元，包含项目选定的 Kind、唯一根以及目标所需的其他单元"
+        },
+        {
+          "detail": "整份 Delta 校验后才允许首次交付",
+          "location": {
+            "element": "change-sync",
+            "section": "Business Logic"
+          },
+          "quote": "对整个 Delta 的结果执行完整模型校验，包括唯一根、Kind、引用和契约。"
+        },
+        {
+          "detail": "交付前基准仍然缺失",
+          "location": {
+            "element": "change-sync",
+            "section": "Business Logic"
+          },
+          "quote": "仅在交付门禁全部通过且基准仍缺失时，建立正式模型的四个分区并写入目标"
+        },
+        {
+          "detail": "不交付不完整或不唯一的根",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "首个 Change 交付完整模型"
+          },
+          "quote": "若目标无根、有两个根或引用缺失的 Kind，则拒绝交付，Change 仍活动，正式模型目录仍不存在。"
+        },
+        {
+          "detail": "已有不完整或不可读不能当成空起点",
+          "location": {
+            "element": "change-sync",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "已有正式模型不完整或不可读"
+        }
+      ]
+    }
+  ],
+  "baseline": [
+    {
+      "ref": {
+        "identity": "workspace-init"
+      },
+      "value": [
+        {
+          "declaration": {
+            "identity": "workspace-init",
+            "kind": "capability-specification",
+            "parent": "workspace-init-update",
+            "title": "Workspace Init",
+            "definition": "Workspace Init 是 setup 创建完整息壤工作区的能力。它创建或保留 .xirang durable core、model 四分区骨架、changes、references 及固定 Agent workflow 集合，支持跨平台和非交互使用；后续 Project Build 通过工作面指导衔接，不以初始化完成代替模型构建。Element Declaration 与 Contract 共用 elements 单元，不存在独立 Contract store。"
+          },
+          "sections": [
+            {
+              "name": "Scope and Non-goals",
+              "body": "Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项目配置及所选工具工作面，并保留已有用户内容。它不推断项目的完整 Elements/Contracts，不把 setup 完成等同 Project Build 完成。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Business Logic",
+              "body": "新工作区 SHALL 包含 .xirang/model/{metamodel,elements,relationships,views}、changes、changes/archive、references；seed 为 project、element、perspective Kind 及稳定 identity 的 project.root Declaration。Root 采用完整 Project Definition，optional 且无 Contract 的 Element 以 declaration-only 单元表达；Contract 与 Declaration 共用 elements 单元，不建独立 Contract store。默认 Kinds 不预设固定层数或 C4 层级。\n\nsetup SHALL 为显式选择的工具交付 common、六个阶段 skills 和适用内部角色/共享 references。Project Build 使用 xirang-build，调用指导由工具适配按需提供，不在无必要结果的回执中重复整套 onboarding。所有路径使用平台 API，非交互场景要求显式合法 --tools。\n\nsetup SHALL 创建带完整字段说明、功能性默认值和可选注释示例的项目配置，configVersion 为 2，definitionDepth 为 2，decomposition 为 .xirang/references/model/decomposition.md；可选项不为介绍而启用。仅 setup 创建项目配置，其他命令不恢复缺失或损坏文件。\n\n已有工作区 SHALL 保留模型、配置及用户内容；有 .yml 时沿用，不另造 .yaml。保留用户明确 decomposition（包括 c4 或自定义路径），只在用户明确选择工具后刷新受管工作面，不把重跑 setup 当隐式配置迁移。\n\n完成后 SHALL 给出简短配置引导：实际位置、文档语言、项目背景与制品规则、分解指导、实现隔离、Git 合并策略与归档后分支保留，以及 config/config project/config check 入口。可用英文；必要引导、警告与错误写 stderr，无其他请求结果时 stdout 为空，JSON 模式不混入请求数据流，不输出泛化成功装饰或全部生成路径。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Edge Cases and Exception Handling",
+              "body": "非法或缺少必需的非交互 tools 选择 SHALL 给出可操作诊断，不能猜测安装对象。已有模型与用户文件不因初始化被覆盖；配置文件存在时保留原内容，损坏文件交由用户或授权 Agent 处理。路径分隔符差异不得改变 seed 语义。发现需要迁移的非活动 workspace 时遵循明确名单和用户确认边界，不未经确认删除或部分移动。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Key Acceptance Cases",
+              "body": "以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。",
+              "acceptanceCases": [
+                {
+                  "name": "新项目骨架",
+                  "body": "无 .xirang 时 setup 创建四分区、changes/archive、references、默认 Kinds 和 project.root；不产生独立 Contracts 目录、.c4 或平行模型 store，不推断项目语义。"
+                },
+                {
+                  "name": "新配置与发现入口",
+                  "body": "新 YAML 有 configVersion 2、definitionDepth 2、默认分解文件 .xirang/references/model/decomposition.md 及完整说明，可选内容为注释示例；完成提示含实际路径、代表性能力和三个配置入口。"
+                },
+                {
+                  "name": "保留已有配置",
+                  "body": "已有 .yml 及 decomposition: c4 或 .pi/skills/xirang-project-decomposition/SKILL.md：原样保留，不另造 .yaml、不覆盖为默认方法。"
+                },
+                {
+                  "name": "工具选择与调用",
+                  "body": "合法非交互 --tools 交付固定六阶段和 common，Build invocation 使用工具适配的 xirang-build；非法值有可操作错误。"
+                },
+                {
+                  "name": "跨平台及输出通道",
+                  "body": "Windows、macOS、Linux 获得等价逻辑骨架与默认值；必要配置引导进入 stderr，无请求数据时 stdout 空，JSON 不混成功装饰。"
+                }
+              ]
+            }
+          ]
+        },
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "ref": {
+        "identity": "workspace-init-update"
+      },
+      "value": [
+        {
+          "declaration": {
+            "identity": "workspace-init-update",
+            "kind": "capability-specification",
+            "parent": "project-tooling-configuration",
+            "title": "工作区初始化与更新",
+            "definition": "工作区初始化与更新是 CLI 中初始化和更新息壤工作区的能力。它通过 `xirang setup` 与 `xirang update` 创建或保留 `.xirang` durable workspace、安装固定 Agent workflow 集合、刷新受管 Agent surfaces，并维护配置默认值与退役 workspace 的迁移。"
+          },
+          "sections": [
+            {
+              "name": "Scope and Non-goals",
+              "body": "工作区初始化与更新 SHALL 建立并维护 durable workspace、项目配置及所选工具的受管工作面，区分首次创建和已有工作区维护。它不从项目证据推断 Candidate 语义，也不将初始化声明为 Project Build 完成。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Business Logic",
+              "body": "setup SHALL 创建或保留 .xirang durable core、模型四分区骨架、changes、references 和项目配置；新配置含 configVersion 基线及字段说明。已有模型、配置和用户内容保持，用户明确选择工具后刷新对应工作面。\n\nsetup/update SHALL 交付固定六阶段 skills：propose、explore、apply、archive、build、snack，连同 common、适用内部角色及 references。工具检测和适配以显式元数据与受管 skills 为依据。非交互 setup 使用明确 supported --tools；跨平台操作使用路径 API。\n\n只有 setup SHALL 创建项目配置。update 只处理已有、可解析且版本合法的 .yaml 或 .yml，优先 .yaml；完整迁移链预检后执行最近 10 次操作支持范围内的迁移，全部成功后原子写回内容和版本。按明确清单补必要结构/说明及清理内容，保护用户值、注释、排版，报告实际修改，重复 update 不重复修改或报告。\n\n受管工作面按当前模板同步，必要数据写 stdout，具体警告/错误和必要生效引导写 stderr，无必要结果的成功操作保持静默。受管清理按明确名单与所有权依据保留用户内容。对明确支持迁移的非活动 workspace，用户确认后完整移动到 .xirang/history/legacy-<timestamp>/ 并以 manifest 记录原始相对路径，运行时使用当前活动路径。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Edge Cases and Exception Handling",
+              "body": "无工作区的 update SHALL 失败并指引 setup，不创建部分 workspace。非交互 setup 缺少合法 tools 选择时报告可操作错误。项目配置缺失、损坏或版本不可用时诊断并保留，不恢复或猜测版本；链不全、超窗口或执行失败不保留部分迁移。\n\n超窗口 SHALL 报告当前、目标及最低起始版本，由用户先用旧 CLI 分段中转。用户拒绝非活动 workspace 迁移时 setup/update 失败，不删除或部分移动该目录。文件权限/写入错误须定位路径；用户文件不因名字相同而成为清理对象。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Key Acceptance Cases",
+              "body": "以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。",
+              "acceptanceCases": [
+                {
+                  "name": "首次与已有项目",
+                  "body": "新项目 setup 创建四分区、配置、changes/references 和所选工作面；已有项目再次 setup 保留模型及用户配置，不推断项目 Elements 或 Contracts。"
+                },
+                {
+                  "name": "非交互与跨平台",
+                  "body": "无 prompts 环境显式传 supported --tools 可完成初始化；无效工具值失败。Windows/POSIX 的逻辑目录与生成内容一致。"
+                },
+                {
+                  "name": "十步迁移边界",
+                  "body": "目标 15、保留 5→6 至 14→15 时，版本 5 可成功升至 15；版本 3 保持原样并提示旧 CLI 中转；版本 15 不重复迁移。"
+                },
+                {
+                  "name": "缺失配置与重复更新",
+                  "body": "删除配置后 update 不创建文件；已有配置成功更新后再次 update 无重复清理或无意义成功回执。"
+                },
+                {
+                  "name": "非活动工作区确认",
+                  "body": "支持迁移的 workspace 在用户确认后完整进入 history 且 manifest 记录原路径；用户拒绝时命令失败、原目录完整不变。"
+                }
+              ]
+            }
+          ]
+        },
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Business Logic"
+      },
+      "value": {
+        "name": "Business Logic",
+        "body": "新工作区 SHALL 包含 .xirang/model/{metamodel,elements,relationships,views}、changes、changes/archive、references；seed 为 project、element、perspective Kind 及稳定 identity 的 project.root Declaration。Root 采用完整 Project Definition，optional 且无 Contract 的 Element 以 declaration-only 单元表达；Contract 与 Declaration 共用 elements 单元，不建独立 Contract store。默认 Kinds 不预设固定层数或 C4 层级。\n\nsetup SHALL 为显式选择的工具交付 common、六个阶段 skills 和适用内部角色/共享 references。Project Build 使用 xirang-build，调用指导由工具适配按需提供，不在无必要结果的回执中重复整套 onboarding。所有路径使用平台 API，非交互场景要求显式合法 --tools。\n\nsetup SHALL 创建带完整字段说明、功能性默认值和可选注释示例的项目配置，configVersion 为 2，definitionDepth 为 2，decomposition 为 .xirang/references/model/decomposition.md；可选项不为介绍而启用。仅 setup 创建项目配置，其他命令不恢复缺失或损坏文件。\n\n已有工作区 SHALL 保留模型、配置及用户内容；有 .yml 时沿用，不另造 .yaml。保留用户明确 decomposition（包括 c4 或自定义路径），只在用户明确选择工具后刷新受管工作面，不把重跑 setup 当隐式配置迁移。\n\n完成后 SHALL 给出简短配置引导：实际位置、文档语言、项目背景与制品规则、分解指导、实现隔离、Git 合并策略与归档后分支保留，以及 config/config project/config check 入口。可用英文；必要引导、警告与错误写 stderr，无其他请求结果时 stdout 为空，JSON 模式不混入请求数据流，不输出泛化成功装饰或全部生成路径。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "新项目骨架"
+      },
+      "value": {
+        "name": "新项目骨架",
+        "body": "无 .xirang 时 setup 创建四分区、changes/archive、references、默认 Kinds 和 project.root；不产生独立 Contracts 目录、.c4 或平行模型 store，不推断项目语义。"
+      }
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Edge Cases and Exception Handling"
+      },
+      "value": {
+        "name": "Edge Cases and Exception Handling",
+        "body": "非法或缺少必需的非交互 tools 选择 SHALL 给出可操作诊断，不能猜测安装对象。已有模型与用户文件不因初始化被覆盖；配置文件存在时保留原内容，损坏文件交由用户或授权 Agent 处理。路径分隔符差异不得改变 seed 语义。发现需要迁移的非活动 workspace 时遵循明确名单和用户确认边界，不未经确认删除或部分移动。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "旧脚本携带项目定义"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "candidate-commands",
+        "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+      },
+      "value": {
+        "name": "Candidate initialization SHALL 创建一个隔离 workspace",
+        "body": "`xirang candidate init` SHALL 根据一个明确的起点创建唯一 active `.xirang/candidate/` workspace：current formal model、clean skeleton 或用户指定路径。\n\n- **初始化 clean Candidate**\n\n  - command 使用 clean starting point\n  - 创建 candidate.yaml、build.md、四个 canonical Candidate 分区，以及与 setup 共用的 project、element、perspective Kind seeds 和 Project Root 骨架\n  - 不推断业务 Elements 或 Contracts，不修改 .xirang/model/\n\n- **初始化 current Candidate**\n\n  - command 使用 current model starting point\n  - SHALL 将当前 `.xirang/model/` 完整复制到 Candidate\n  - SHALL 保留 source bytes 和稳定 identities\n\n- **Active Candidate 已存在**\n\n  - `.xirang/candidate/` 已存在\n  - initialization SHALL 失败且不得覆盖该 workspace\n  - status SHALL 提供 resume 或显式 restart 指引\n\n- **Windows Candidate path**\n\n  - initialization 在 Windows 上运行\n  - filesystem paths SHALL 使用 Node.js path APIs 构建\n  - `candidate.yaml` SHALL 只保存 canonical project-relative path representation",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "design-record-operations",
+        "section": "校验记录结构与上下文"
+      },
+      "value": {
+        "name": "校验记录结构与上下文",
+        "body": "create、update 与 validate SHALL 对结构部分做确定性校验：Element Kind 与 Relationship Kind SHALL 存在于当前 Metamodel 或记录中未删除的 Kind；Element parent SHALL 解析到当前模型或记录中未删除的 Element，或按 Kind 规则为 Project Root；Relationship 两端 SHALL 解析到当前模型或记录中未删除的 Element；字段 SHALL 限于对应实体已声明的字段。无正式模型的初始 Build 只以记录自身解析。Validation SHALL 同时报告格式、文件身份、显式上下文关联与模型变化，不推断自然语言冲突或完备性；相关上下文变化 SHALL 阻止复用旧检查结论。存在而损坏的模型 SHALL 报错。\n\n- **结构引用无法解析**\n\n  - 结构对象使用不存在的 kind，或 parent、Relationship 端点既不在当前模型也不在记录中\n  - 返回带对象 identity、字段与原因的稳定诊断，拒绝写入。\n\n- **合法缺失与损坏分离**\n\n  - 首次 Build 没有正式模型，或已有模型损坏\n  - 前者可按记录自身解析并保存，后者失败并保持记录不变。\n\n- **格式合法不等于意图完整**\n\n  - 记录通过格式与结构校验但仍可能遗漏某个行为例外\n  - CLI 只报告确定性有效性，不输出已完成语义覆盖的结论。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "propose",
+        "section": "编写完整 Semantic Delta"
+      },
+      "value": {
+        "name": "编写完整 Semantic Delta",
+        "body": "Propose SHALL 以 Semantic Delta 表达 Change 的完整目标语义。\n\n- **目标设计已明确**\n\n  - Agent 编译目标状态\n  - Delta 完整表达新增、修改或移除的语义",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Business Logic"
+      },
+      "value": {
+        "name": "Business Logic",
+        "body": "同步 SHALL 从同一正式模型快照解析四分区 operation，物化完整目标、构建 identity 索引与差异、联合校验 syntax、identity、contract policy、引用及目标完整性，写入前复核正式模型指纹。只写有差异的单元；不同实体类型的同名 identity 分开路由。未提及的分区不变，无 operation 不写。合法且目标已完全体现在正式模型（包括 REMOVED 已不存在）时无需重写；不能用 identity 相同掩盖内容冲突。\n\n按完整 Section target 与 normalized identity 查找应用 ADDED/MODIFIED/REMOVED，不把冲突 ADDED 当修改；MODIFIED 不保留目标未包含的 Acceptance Case。拒绝 RENAMED，引导移除旧项并新增。按方向和 kind 识别 Relationship，仅允许新增或移除并检查端点。创建 Contract 时保留投影的语言策略、规范标题、关键词、identity 与代码记号，不向无关 Section 注入内容。\n\n默认和 quick 交付 SHALL 与预览按同一 Markdown 边界识别操作、正文和示例。映射后仅按 Formal 规则检查新增或修改 Section 的完整目标正文；保留原始 Markdown 而非校验提取的文字。交付后回读的 Section 与案例同预览一致。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "首个 Change 交付完整模型"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Edge Cases and Exception Handling"
+      },
+      "value": {
+        "name": "Edge Cases and Exception Handling",
+        "body": "同步 SHALL 在正式基线变化、目标路径冲突、存在悬空引用、实际 Delta 无正式模型、空 operation block、非法记法或联合校验失败时阻止交付，指出语义单元与路径，不部分写入。没有声明操作和 Section 操作的 Element 单元仅可作为与 Formal 声明相同的导航占位，不得借此声明变更；只读变更校验与交付使用同一检查。Delta 的 Section 标题必须非空，不得附加与标题以空格分隔的 Markdown 闭合井号，以免将排版误作 identity。Section 操作正文必须归属于有效 Section，不得将非空的游离正文静默丢弃。不同平台均基于原路径组件准备与恢复模型单元。在同一次调用内，写入及其后的封存若失败，撤销已写部分，恢复原模型文件及其权限，保留预先存在的模型目录；成功时可由目标重建索引。仅输出真实警告和错误，JSON 模式输出结构化诊断。",
+        "acceptanceCases": []
+      }
+    }
+  ],
+  "checksum": "13ad57d742e5e07226cdf0daea38651b25023b5d9d39d2c7c617d5725ebeabad"
+}
