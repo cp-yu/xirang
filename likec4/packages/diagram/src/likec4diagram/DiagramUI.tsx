@@ -21,9 +21,11 @@ import {
   type XirangDiffKind,
   type XirangDiffOperation,
   type XirangViewSource,
+  isEmptyXirangModel,
   isXirangContractDiagnostic,
   resolveEffectiveMode,
   useXirangViewSources,
+  xirangDiagnosticMessage,
   xirangViewSourceRevision,
 } from '../xirang/ContractLoaderContext'
 import {
@@ -592,7 +594,27 @@ function XirangArchitectureOverlay() {
 
   const categories = useMemo(() => listDiffCategories(overlay.categories), [overlay.categories])
 
-  const changeDetails = !enableStaticView && (selected.change || selected.diff || selected.changePlan) && (
+  const emptyModel = isEmptyXirangModel(selected)
+  const invalidFormal = selected.source === 'semantic-model' && !selected.valid
+  const formalNotice = !enableStaticView && (emptyModel || invalidFormal) && (
+    <Stack className={changeDetailsPanel} p="xs" gap={6} role={emptyModel ? 'status' : 'alert'}>
+      {emptyModel
+        ? <Text size="sm">The Semantic Model has no content yet.</Text>
+        : <>
+          <Text size="sm" fw={600}>The Formal Semantic Model could not be loaded.</Text>
+          {selected.architecture && selected.architecture.elements.length > 0 && (
+            <Text size="xs">Showing the last valid model.</Text>
+          )}
+          {selected.diagnostics.map((diagnostic, index) => (
+            <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{diagnostic.message}</Text>
+          ))}
+        </>}
+    </Stack>
+  )
+  const candidateComparisonUnavailable = selected.change === 'candidate'
+    && !selected.diff && selected.diagnostics.some(item => item.source === 'formal' && item.level === 'ERROR')
+
+  const changeDetails = !enableStaticView && (selected.change || selected.diff || selected.changePlan || candidateComparisonUnavailable) && (
     <Stack ref={changePanelRef} className={changeDetailsPanel} p="xs" gap={6} data-xirang-change-panel data-xirang-change-panel-collapsed={panelCollapsed}>
       <Group gap="xs" wrap="nowrap" justify="space-between">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -612,7 +634,7 @@ function XirangArchitectureOverlay() {
         </ActionIcon>
       </Group>
       <Text size="xs" c="dimmed" data-xirang-change-counts>
-        {categories.length === 0
+        {candidateComparisonUnavailable ? 'Formal comparison unavailable' : categories.length === 0
           ? 'No semantic changes'
           : categories.map(category => `${category.label} ${category.text}`).join(' · ')}
       </Text>
@@ -664,7 +686,7 @@ function XirangArchitectureOverlay() {
         </Stack>
       )}
       {overlay.diagnostics.map((diagnostic, index) => (
-        <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{diagnostic.message}</Text>
+        <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{xirangDiagnosticMessage(diagnostic)}</Text>
       ))}
         </>
       )}
@@ -675,6 +697,7 @@ function XirangArchitectureOverlay() {
     <>
       {!enableStaticView && breadcrumb}
       {relationshipPanel}
+      {formalNotice}
       {changeDetails}
       {!enableStaticView && <XirangMinimap />}
       <MetamodelDiffModal

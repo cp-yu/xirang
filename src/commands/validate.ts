@@ -126,7 +126,7 @@ export class ValidateCommand {
     if (choice === 'changes') return this.runBulkValidation({ changes: true, contracts: false }, opts);
     if (choice === 'contracts') return this.runBulkValidation({ changes: false, contracts: true }, opts);
 
-    const [changes, base] = await Promise.all([getActiveChangeIds(), readFormalSemanticModel(process.cwd(), true)]);
+    const [changes, base] = await Promise.all([getActiveChangeIds(), readFormalSemanticModel(process.cwd())]);
     const contracts = validationContractElementIds(base);
     const items: { name: string; value: { type: ItemType; id: string } }[] = [];
     items.push(...changes.map(id => ({ name: `change/${id}`, value: { type: 'change' as const, id } })));
@@ -154,7 +154,7 @@ export class ValidateCommand {
       await this.validateByType('contract', itemName, opts);
       return;
     }
-    const [changes, base] = await Promise.all([getActiveChangeIds(), readFormalSemanticModel(process.cwd(), true)]);
+    const [changes, base] = await Promise.all([getActiveChangeIds(), readFormalSemanticModel(process.cwd())]);
     const contracts = validationContractElementIds(base);
     const isChange = changes.includes(itemName);
     const isContract = contracts.includes(itemName) || base.diagnostics.some(item =>
@@ -206,7 +206,7 @@ export class ValidateCommand {
       return;
     }
     const start = Date.now();
-    const report = validateElementContract(validator, id, base ?? await readFormalSemanticModel(process.cwd(), true));
+    const report = validateElementContract(validator, id, base ?? await readFormalSemanticModel(process.cwd()));
     const durationMs = Date.now() - start;
     if (opts.strict && report.summary.warnings) report.valid = false;
     this.printReport('contract', id, report, durationMs, opts.json);
@@ -234,7 +234,7 @@ export class ValidateCommand {
   ): Promise<{ report: ValidationReport; compiled: CompiledChange }> {
     const deltaReadDiagnostics: ModelDiagnostic[] = [];
     const files = await readDeltaFiles(changeDir, deltaReadDiagnostics);
-    const formal = base ?? await readFormalSemanticModel(process.cwd(), true);
+    const formal = base ?? await readFormalSemanticModel(process.cwd());
     const change = await compileChangeDelta(process.cwd(), id, { base: formal, deltaFiles: files, deltaReadDiagnostics });
     const { compiled } = change;
     const notation = await validator.validateChangeDeltaSpecs(changeDir, {
@@ -308,7 +308,7 @@ export class ValidateCommand {
       process.exitCode = 0;
       return;
     }
-    const base = await readFormalSemanticModel(process.cwd(), true);
+    const base = await readFormalSemanticModel(process.cwd());
     const contractIds = scope.contracts ? validationContractElementIds(base) : [];
     const contractDiagnostics = contractIds.length ? [...base.diagnostics, ...validateSemanticModel(base.model, base.diagnostics)] : [];
     const unknownKinds = new Set(scope.contracts ? base.model.elements.flatMap(({ declaration }) =>

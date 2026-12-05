@@ -7,7 +7,8 @@ import {
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { validateTaskStructure } from '../../core/parsers/task-structure.js';
 import { readChangeRecordStatus, type ChangeRecordStatus } from '../../core/record/coverage.js';
-import { inspectFormalLocation } from '../../core/model/formal-state.js';
+import { isEmptySemanticModel } from '../../core/model/types.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import { readQualityCompletion } from '../../core/quality/state.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './shared.js';
 
@@ -72,11 +73,11 @@ export async function loadWorkflowStatus(projectRoot: string, changeName: string
     const records = await readChangeRecordStatus(outputRoot, changeName);
     if (records.length) result.records = records;
   }
-  const formal = await inspectFormalLocation(outputRoot);
-  if (!formal.exists && formal.diagnostics.length === 0) {
+  const formal = await readFormalBaseline(outputRoot);
+  if (isEmptySemanticModel(formal.parsed.model) && !formalBaselineDiagnostics(formal).some(issue => issue.level === 'ERROR')) {
     const validate = `xirang validate --change ${changeName} --json`;
     result.targetSource = { artifact: 'semantic-delta', validate,
-      guidance: 'No Formal model has been published. Run the validation command before reading the needed target semantics from the listed artifact outputs instead of Formal. This is not implementation authorization.' };
+      guidance: 'The current Semantic Model has no semantic content. Run the validation command before reading the needed target semantics from the listed artifact outputs instead of Formal. This is not implementation authorization.' };
   }
   return result;
 }

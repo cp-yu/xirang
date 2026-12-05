@@ -37,20 +37,21 @@ function setupFresh(root: string) {
   expect(result.status, result.stderr).toBe(0);
 }
 
-async function expectGitCheckoutKeepsFormalPartitions(root: string) {
+async function expectGitCheckoutWithoutEmptyPartitions(root: string) {
   const git = (args: string[], cwd = root) => {
     const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
     expect(result.status, result.stderr).toBe(0);
   };
   git(['init']);
-  git(['add', '--', path.join('.xirang', 'model')]);
+  git(['add', '--', path.join('.xirang', 'model'), path.join('.xirang', 'config.yaml')]);
   git(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'First Formal model']);
   const checkout = path.join(await workspace(), 'clone');
   git(['clone', root, checkout]);
   run(checkout, ['arch', 'validate', '--json']);
-  for (const partition of ['elements', 'metamodel', 'relationships', 'views']) {
-    await expect(fs.readFile(path.join(checkout, '.xirang', 'model', partition, '.gitkeep'), 'utf8')).resolves.toBe('');
+  for (const partition of ['relationships', 'views']) {
+    await expect(fs.lstat(path.join(checkout, '.xirang', 'model', partition))).rejects.toMatchObject({ code: 'ENOENT' });
   }
+  run(checkout, ['candidate', 'init', '--from', 'current', '--json']);
 }
 
 describe('built Record CLI workflow', () => {
@@ -203,6 +204,35 @@ describe('built Record CLI workflow', () => {
     expect(run(root, ['status', '--change', name, '--json']).records).toEqual([{ filename: file, coverage: 'current' }]);
   });
 
+  it('does not sign a coverage quote left over from a conflicting ADDED operation', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    await writeProjectModel(root, minimalModel());
+    const name = 'change-scope';
+    const file = 'scope.md';
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'change', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Cover the project definition.' },
+    ] });
+    run(root, ['record', 'create', file, '--from', payload, '--json']);
+    run(root, ['new', 'change', name]);
+    run(root, ['record', 'bind', file, '--change', name, '--json']);
+    const quote = 'Project root definition.';
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: 'scope', result: 'covered', details: [
+      { detail: 'Project definition', location: { element: 'root' }, quote },
+    ] }] });
+    const args = ['record', 'coverage', file, '--change', name, '--from', coverage, '--json'];
+    const changed = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Updated', definition: quote });
+    const units = (operation: 'MODIFIED' | 'ADDED') => ({ 'elements/root.md': `---\noperation: ${operation}\n${changed.slice(4)}` });
+    await writeChangeDelta(root, name, units('MODIFIED'));
+    run(root, args);
+    const receipt = path.join(root, '.xirang', 'changes', name, 'records', 'scope.coverage.json');
+    const prior = await fs.readFile(receipt);
+    await writeChangeDelta(root, name, units('ADDED'));
+    expect(run(root, args, 1)).toMatchObject({ code: 'CHANGE_VALIDATION_FAILED', message: expect.stringContaining('ADDED_IDENTITY_EXISTS') });
+    expect(await fs.readFile(receipt)).toEqual(prior);
+    expect(run(root, ['status', '--change', name, '--json']).records).toEqual([{ filename: file, coverage: 'stale' }]);
+  });
+
   it.each(['LF', 'CRLF'] as const)('promotes exact Build source bytes with %s and retains them in history', async eol => {
     const root = await workspace();
     setupFresh(root);
@@ -218,7 +248,6 @@ describe('built Record CLI workflow', () => {
     const bytes = await fs.readFile(source);
     run(root, ['candidate', 'init', '--from', 'clean', '--json']);
     const candidate = path.join(root, '.xirang', 'candidate');
-    expect(run(root, ['candidate', 'validate', '--json'], 1).diagnostics).toContainEqual(expect.objectContaining({ code: 'MISSING_PROJECT_ROOT' }));
     await writeModel(candidate, {
       elementKinds: [{ identity: 'project', root: true }],
       elements: [{ identity: 'project.root', kind: 'project', parent: null }],
@@ -241,14 +270,14 @@ describe('built Record CLI workflow', () => {
     expect(Object.keys(validation)).toEqual(['reviewDigest']);
     const details = run(root, ['candidate', 'validate', '--details', '--json']);
     expect(details.reviewDigest).toBe(validation.reviewDigest);
-    expect(details.comparison.baseline).toBe('absent');
+    expect(details.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
     const rejected = run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1);
     expect(rejected.message).toMatch(/digest mismatch/i);
     expect(rejected.message).toMatch(/no active Build Record was removed/i);
     expect(await fs.readFile(source)).toEqual(bytes);
     const promotion = run(root, ['candidate', 'promote', '--digest', validation.reviewDigest, '--json']);
     expect(promotion.record).toEqual({ filename, status: 'removed' });
-    if (eol === 'LF') await expectGitCheckoutKeepsFormalPartitions(root);
+    if (eol === 'LF') await expectGitCheckoutWithoutEmptyPartitions(root);
     expect(await fs.readFile(path.join(root, promotion.historyPath, 'record-source.md'))).toEqual(bytes);
     await expect(fs.access(path.join(root, promotion.historyPath, 'record-coverage.json'))).resolves.toBeUndefined();
     expect(run(root, ['record', 'list', '--json'])).toEqual({ records: [] });
@@ -259,16 +288,14 @@ describe('built Record CLI workflow', () => {
     setupFresh(root);
     const formal = path.join(root, '.xirang', 'model');
     await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
-    for (const args of [['search', 'unmatched'], ['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found'], ['validate']]) {
-      const result = spawnSync(process.execPath, [cli, 'arch', ...args, '--json'], { cwd: root, encoding: 'utf8' });
-      expect(result.status, result.stdout + result.stderr).toBe(1);
-      expect(result.stdout + result.stderr).toContain('MISSING_FORMAL_MODEL');
-    }
-    for (const args of [['search', 'unmatched'], ['outline']]) {
-      const missing = run(root, ['arch', ...args, '--json'], 1);
-      expect(missing.message).toContain('MISSING_FORMAL_MODEL');
-      expect(missing.message).toContain('Explore');
-      expect(missing.message).toContain('Propose');
+    const search = run(root, ['arch', 'search', 'unmatched', '--json']);
+    expect(search).toMatchObject({ matches: [], guidance: expect.stringContaining('Explore') });
+    expect(search.guidance).toContain('Propose');
+    expect(run(root, ['arch', 'outline', '--json'])).toMatchObject({ elements: [], statistics: { elementCount: 0 } });
+    expect(run(root, ['arch', 'snapshot', '--json'])).toMatchObject({ elements: [] });
+    run(root, ['arch', 'validate', '--json']);
+    for (const args of [['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found']]) {
+      expect(run(root, ['arch', ...args, '--json'], 1).message).toMatch(/not found|not exist/i);
     }
     const name = 'first-model';
     const id = 'usbipd-auto';
@@ -300,6 +327,12 @@ describe('built Record CLI workflow', () => {
     run(root, ['record', 'coverage', filename, '--change', name, '--from', coverage, '--json']);
     const status = run(root, ['status', '--change', name, '--json']);
     expect(status).toMatchObject({ records: [{ filename, coverage: 'current' }], targetSource: { artifact: 'semantic-delta', validate } });
+    const placeholder = path.join(formal, 'relationships', '.gitkeep');
+    await fs.mkdir(path.dirname(placeholder), { recursive: true });
+    await fs.writeFile(placeholder, '');
+    expect(run(root, ['status', '--change', name, '--json'])).toMatchObject({ records: [{ filename, coverage: 'current' }], targetSource: status.targetSource });
+    expect(run(root, ['arch', 'search', 'unmatched', '--json'])).toEqual(search);
+    await fs.rm(formal, { recursive: true });
     const source = status.artifacts.find((artifact: { id: string }) => artifact.id === status.targetSource.artifact);
     expect(source.outputs).toEqual(expect.arrayContaining([
       ['.xirang', 'changes', name, 'elements', `${id}.md`].join('/'),
@@ -325,11 +358,12 @@ describe('built Record CLI workflow', () => {
     });
     const retired = spawnSync(process.execPath, [cli, 'archive', 'retire-overview', '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
     expect(retired.status, retired.stderr).toBe(0);
-    expect(await fs.readdir(path.join(formal, 'views'))).toEqual(['.gitkeep']);
-    expect(run(root, ['arch', 'search', 'unmatched', '--json']).matches).toEqual([]);
+    expect(await fs.readdir(path.join(formal, 'views'))).toEqual([]);
+    expect(run(root, ['arch', 'search', 'unmatched', '--json'])).toMatchObject({ matches: [] });
+    expect(run(root, ['arch', 'search', 'unmatched', '--json']).guidance).toBeUndefined();
     run(root, ['new', 'change', name]);
     expect(run(root, ['status', '--change', name, '--json']).targetSource).toBeUndefined();
-    await expectGitCheckoutKeepsFormalPartitions(root);
+    await expectGitCheckoutWithoutEmptyPartitions(root);
   });
 
   it.skipIf(process.platform === 'win32')('rejects a linked Build snapshot before renewing coverage', async () => {

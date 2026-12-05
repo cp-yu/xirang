@@ -68,7 +68,7 @@ export async function planRemove(
   change?: string,
 ): Promise<RemovalPlan> {
   const baseline = await readFormalBaseline(projectRoot);
-  const diagnostics = formalBaselineDiagnostics(baseline, !!change);
+  const diagnostics = formalBaselineDiagnostics(baseline);
   const errors = diagnostics.filter(item => item.level === 'ERROR');
   if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}`).join('\n'));
   const formal = baseline.parsed.model;

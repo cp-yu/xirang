@@ -83,6 +83,7 @@ export interface XirangViewDiagnostic {
   path: string
   message: string
   identity?: string
+  source?: 'formal' | 'delta'
 }
 
 export interface XirangViewSource {
@@ -116,6 +117,14 @@ export interface XirangViewSource {
   diagnostics: XirangViewDiagnostic[]
   /** Change plan files (design.md, proposal.md, tasks.md). */
   changePlan?: Record<string, string>
+}
+
+export function isEmptyXirangModel(source?: XirangViewSource): boolean {
+  return source?.source === 'semantic-model' && source.valid && source.architecture?.elements.length === 0
+}
+
+export function xirangDiagnosticMessage(diagnostic: XirangViewDiagnostic): string {
+  return diagnostic.source === 'formal' ? `Formal: ${diagnostic.message}` : diagnostic.message
 }
 
 /**

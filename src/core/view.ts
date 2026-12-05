@@ -8,7 +8,8 @@ import { XIRANG_DIR_NAME } from './config.js';
 import { compileChangeDelta } from './change-compiler.js';
 import { deriveLocalNames } from './likec4/local-names.js';
 import { generateLikeC4 } from './likec4/generator.js';
-import { publishLikeC4Artifacts } from './likec4/artifact-cache.js';
+import { publishLikeC4Directory } from './likec4/artifact-cache.js';
+import { likec4CacheDir } from './likec4/paths.js';
 import {
   projectBrowserArchitecture,
   projectBrowserDeclaration,
@@ -22,7 +23,7 @@ import { projectContractLinks, type ContractLink, type ContractOrigin } from './
 import type { ChangeDiagnostic, ChangeDiff } from './semantic-diff.js';
 import { runLikeC4 } from '../commands/arch/runner.js';
 import { validateCandidateSnapshot } from './candidate/validator.js';
-import { parseSemanticModelFiles, type ParsedModel } from './model/parser.js';
+import type { ParsedModel } from './model/parser.js';
 
 export interface ViewLaunchOptions {
   projectRoot: string;
@@ -237,11 +238,10 @@ export function partitionFingerprints(model: SemanticModel): Record<Partition, s
   ) as Record<Partition, string>;
 }
 
-async function buildSemanticModelSource(formal: ParsedModel, projectRoot: string, diagnostics: ChangeDiagnostic[]): Promise<ViewRuntimeSemanticModel> {
-  const { model } = formal;
-  const fingerprints = partitionFingerprints(model);
+function buildSemanticModelSource(formal: ParsedModel, projectRoot: string, diagnostics: ChangeDiagnostic[]): ViewRuntimeSemanticModel {
   const valid = !diagnostics.some(item => item.level === 'ERROR');
-  const renderable = valid ? model : emptySemanticModel();
+  const renderable = valid ? formal.model : emptySemanticModel();
+  const fingerprints = partitionFingerprints(renderable);
   return {
     id: 'full-model',
     label: 'Full Model',
@@ -250,7 +250,7 @@ async function buildSemanticModelSource(formal: ParsedModel, projectRoot: string
     sourceFingerprint: hashString(JSON.stringify(fingerprints)),
     partitionFingerprints: fingerprints,
     architecture: projectBrowserArchitecture(renderable),
-    ...parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')),
+    ...(valid ? parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')) : contractRuntime(renderable, () => undefined, new Map())),
     ...runtimeLikeC4(renderable),
     diagnostics,
   };
@@ -404,20 +404,13 @@ async function buildCandidateSources(
   if (!candidateExists) return undefined;
 
   try {
-    const validation = await validateCandidateSnapshot(projectRoot);
-    const { result, snapshot } = validation;
-    
-    const candidateModel = parseSemanticModelFiles(
-      snapshot.files
-        .filter(file => PARTITIONS.some(p => file.path.startsWith(`${p}/`)))
-        .map(file => [file.path, file.bytes.toString('utf8')] as const),
-    );
+    const { result, snapshot, parsed: candidateModel, candidateValid } = await validateCandidateSnapshot(projectRoot, formal);
 
     const runtime = runtimeProjectionFor(
       result.comparison.baseline === 'formal' ? formal.model : undefined,
-      candidateModel.model,
-      result.valid,
-      parsedContracts(candidateModel, candidateRoot),
+      candidateModel?.model,
+      candidateValid,
+      candidateModel ? parsedContracts(candidateModel, candidateRoot) : contractRuntime(emptySemanticModel(), () => undefined, new Map()),
     );
     // The combined fingerprint includes both candidate content and the formal model baseline
     // so the candidate source invalidates when either changes.
@@ -430,7 +423,7 @@ async function buildCandidateSources(
       id: 'candidate',
       label: 'Candidate',
       source: 'candidate',
-      valid: result.valid,
+      valid: candidateValid,
       ...(result.comparison.baseline === 'formal' ? { semanticModelFingerprint: result.comparison.formalFingerprint } : {}),
       ...(sourceFingerprint ? { sourceFingerprint } : {}),
       ...(runtime.partitionFingerprints ? { partitionFingerprints: runtime.partitionFingerprints } : {}),
@@ -481,16 +474,18 @@ export async function buildViewRuntimeSnapshot(
 ): Promise<ViewRuntimeSnapshot> {
   const baseline = await readFormalBaseline(projectRoot);
   const formal = baseline.parsed;
+  const workspaceError = formal.diagnostics.find(issue => issue.path === XIRANG_DIR_NAME && issue.code === 'INVALID_SEMANTIC_DIRECTORY');
+  if (workspaceError) throw new Error(`${workspaceError.code}: ${workspaceError.message}`);
   const diagnostics = formalBaselineDiagnostics(baseline);
+  const freshModel = buildSemanticModelSource(formal, projectRoot, diagnostics);
   if (options.onlyCandidate) {
     // A Candidate-only edit cannot change the formal model; reuse its derived sources when
     // the fingerprint is unchanged and fall back to a full rebuild otherwise (e.g. a
     // dropped watcher event during promotion).
-    const formalFingerprint = hashString(JSON.stringify(partitionFingerprints(formal.model)));
     const previous = options.previous;
-    if (previous && previous.model.sourceFingerprint === formalFingerprint
+    if (previous && previous.model.sourceFingerprint === freshModel.sourceFingerprint
       && JSON.stringify(previous.model.diagnostics) === JSON.stringify(diagnostics)
-      && previous.model.contractFingerprint === parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')).contractFingerprint) {
+      && previous.model.contractFingerprint === freshModel.contractFingerprint) {
       const { candidate: _previousCandidate, ...rest } = previous;
       const nextCandidate = await buildCandidateSources(projectRoot, formal);
       const candidate = nextCandidate ? retainLastKnownGood(nextCandidate, previous.candidate) : undefined;
@@ -507,14 +502,15 @@ export async function buildViewRuntimeSnapshot(
   );
   const sources = Object.fromEntries(entries);
 
-  const [candidateSources, semanticModel] = await Promise.all([
-    buildCandidateSources(projectRoot, formal),
-    buildSemanticModelSource(formal, projectRoot, diagnostics),
-  ]);
+  const candidateSources = await buildCandidateSources(projectRoot, formal);
+  const prior = options.previous;
+  const semanticModel = !freshModel.valid && prior
+    ? { ...prior.model, valid: false, diagnostics }
+    : freshModel;
 
   // The Browser server consumes the resolved selection directly, so closure, exclude precedence
   // and virtual-root detection stay in one place instead of being re-derived per consumer.
-  const authoredViews = semanticModel.valid ? sourceAuthoredViews(formal.model) : {};
+  const authoredViews = freshModel.valid ? sourceAuthoredViews(formal.model) : prior?.authoredViews ?? {};
 
   return {
     version: 5,
@@ -595,7 +591,11 @@ export class ViewCommand {
     const snapshotDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-view-'));
     try {
       let runtimeSnapshot = await buildViewRuntimeSnapshot(projectRoot);
-      const likec4SourceDir = await publishLikeC4Artifacts(projectRoot, Object.entries(runtimeSnapshot.model.likec4Sources));
+      // A cold start without valid Formal can still serve an independent Candidate.
+      // Give that process an isolated live directory rather than replacing the persisted cache.
+      const live = runtimeSnapshot.model.valid ? likec4CacheDir(projectRoot) : path.join(snapshotDirectory, 'sources');
+      const likec4SourceDir = await publishLikeC4Directory(live, Object.entries(runtimeSnapshot.model.likec4Sources));
+      let publishedFingerprint = runtimeSnapshot.model.sourceFingerprint;
       const changeManifestFile = await writeViewRuntimeSnapshot(runtimeSnapshot, snapshotDirectory);
       let sourceWatcher: FSWatcher | undefined;
       let refreshTimer: NodeJS.Timeout | undefined;
@@ -621,7 +621,10 @@ export class ViewCommand {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyCandidate: true });
             }
           }
-          if (all) await publishLikeC4Artifacts(projectRoot, Object.entries(next.model.likec4Sources));
+          if (next.model.sourceFingerprint !== publishedFingerprint) {
+            await publishLikeC4Directory(live, Object.entries(next.model.likec4Sources));
+            publishedFingerprint = next.model.sourceFingerprint;
+          }
           await writeViewRuntimeSnapshot(next, snapshotDirectory);
           runtimeSnapshot = next;
         }).catch(error => {

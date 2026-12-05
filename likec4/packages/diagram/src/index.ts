@@ -134,7 +134,9 @@ export {
   type XirangViewMode,
   type XirangViewSource,
   XirangContractLoaderProvider,
+  isEmptyXirangModel,
   resolveEffectiveMode,
+  xirangDiagnosticMessage,
   useXirangContractLoader,
   useXirangViewSources,
 } from './xirang/ContractLoaderContext'

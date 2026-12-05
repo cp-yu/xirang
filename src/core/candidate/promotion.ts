@@ -55,35 +55,18 @@ function isPartitionFile(relativePath: string): boolean {
   return SEMANTIC_PARTITIONS.some(partition => relativePath.startsWith(`${partition}/`));
 }
 
-function snapshotTargetTree(snapshot: CandidateSnapshot): Map<string, Buffer> {
-  const files = new Map<string, Buffer>();
-  for (const partition of SEMANTIC_PARTITIONS) {
-    files.set(`${MODEL_PATH_PREFIX}/${partition}/${PARTITION_KEEP_FILE}`, Buffer.alloc(0));
-  }
-  for (const file of snapshot.files) {
-    if (!isPartitionFile(file.path)) continue;
-    files.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
-  }
-  return files;
-}
-
 function buildBytes(snapshot: CandidateSnapshot): Buffer {
   const file = snapshot.files.find(entry => entry.path === 'build.md');
   if (!file) throw new Error('Candidate validation failed: build.md is missing.');
   return Buffer.from(file.bytes);
 }
 
-async function stageCandidateTarget(stagingRoot: string, snapshot: CandidateSnapshot): Promise<void> {
-  for (const partition of SEMANTIC_PARTITIONS) {
-    const directory = path.join(stagingRoot, partition);
-    await fs.mkdir(directory, { recursive: true });
-    await fs.writeFile(path.join(directory, PARTITION_KEEP_FILE), '', { flag: 'wx' });
-  }
-  for (const file of snapshot.files) {
-    if (!isPartitionFile(file.path)) continue;
-    const target = path.join(stagingRoot, ...file.path.split('/'));
+async function stageCandidateTarget(stagingRoot: string, targetTree: ReadonlyMap<string, Buffer>): Promise<void> {
+  for (const partition of SEMANTIC_PARTITIONS) await fs.mkdir(path.join(stagingRoot, partition));
+  for (const [relative, bytes] of targetTree) {
+    const target = path.join(stagingRoot, ...relative.slice(MODEL_PATH_PREFIX.length + 1).split('/'));
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, file.bytes);
+    await fs.writeFile(target, bytes);
   }
 }
 
@@ -251,11 +234,14 @@ export async function promoteCandidate(
 
     const previousTree = await readSemanticTree(projectRoot);
     const previousFormalFingerprint = semanticTreeFingerprint(previousTree);
-    const targetTree = snapshotTargetTree(frozen.snapshot);
+    const targetTree = new Map([...previousTree].filter(([file]) => path.posix.basename(file) === PARTITION_KEEP_FILE));
+    for (const file of frozen.snapshot.files) {
+      if (isPartitionFile(file.path)) targetTree.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
+    }
     const manifest = buildManifest(previousTree, targetTree);
     const recordSource = frozen.snapshot.files.find(file => file.path === RECORD_SOURCE_FILE)?.bytes;
     const recordCoverage = frozen.snapshot.files.find(file => file.path === RECORD_COVERAGE_FILE)?.bytes;
-    await stageCandidateTarget(stagingRoot, frozen.snapshot);
+    await stageCandidateTarget(stagingRoot, targetTree);
     history = await reserveCandidateHistory(
       projectRoot,
       suppliedDigest,
@@ -275,7 +261,6 @@ export async function promoteCandidate(
 
     await applySemanticDirectoryTransaction(projectRoot, previousFormalFingerprint, stagingRoot, {
       cleanup: false,
-      formalAbsent: frozen.result.comparison.baseline === 'absent',
       filesystem: options.transactionFilesystem,
       verifyPrevious: async () => {
         const historyFingerprint = semanticTreeFingerprint(

@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- **BREAKING**：安装不收集项目语义，不接受 `--project-definition`；已有工作区不迁移。首次建立正式模型时保留四分区的 Git 占位；缺分区的旧模型不兼容。
+- **BREAKING**：安装不收集项目语义，不接受 `--project-definition`。setup 不写模型；正式模型按内容读取，Git 未检出空分区目录不影响有效性，不再要求 `.gitkeep`。
 - clean Build 和首个 Change 均可从无预设语义的工作区建立首个完整模型。首次形成和恢复时，已有 CLI 查询在实际遇到未建模状态时给出下一步；已有模型的项目不多读首建说明、不多跑检查。模型有效性、用户授权与归档质量门禁保留。
 
 ## Source Impact
@@ -24,11 +24,13 @@ None
 - `semantic-model-build`：首次 Build 与重新构建时的 clean 起点。
 - `confirmed-design-record`：首次 Change 的无模型基准快照。
 - `design-record-operations`：首个 Change 的记录写入、结构解析及 drift。
-- `deterministic-operations`、`arch-search`：由已有 CLI 入口区分未建模、模型损坏和有效模型中的未命中；记录校验及首次交付保留门禁。
+- `deterministic-operations`、`arch-search`：由已有 CLI 入口区分未建模、模型损坏和有效模型中的未命中；记录校验及首次交付保留门禁；请求 Candidate 比较时使用同一有效基准。
 - `artifact-workflow-commands`、`status-command`：已选择 Change 的状态查询按需指明目标读源，与就绪、覆盖和授权分开。
 - `explore`：尚未建模时依据项目证据探索并记录确认。
 - `propose`：首个 Delta 按空基准表达完整模型。
-- `semantic-model`：正式四分区持久化及占位与语义分离。
+- `semantic-model`、`hierarchical-elements`、`semantic-validation`、`project.root`：四个逻辑分区与统一的空模型、非空模型唯一根规则。
+- `arch-outline`、`arch-snapshot`：可读空模型的成功结果与实际错误分开。
+- `web`、`xirang-projection-service`：空态可浏览；独立来源、缓存及路径安全不因空态实现而失效。
 - `semantic-delta`：从无正式模型的起点解析首个 Delta。
 - `validation-commands`：首次 Change 校验与预览共享同一基准。
 - `skill-generation`：日常工作面使用通用读源规则，不分阶段重复首建流程。
@@ -57,4 +59,4 @@ None
 
 ## Impact
 
-涉及 setup 参数、Candidate 初始化、Record 的缺失基准、目标模型编译和归档回滚，以及引用这些入口的工作面和调用方。现有正式模型无须重写。不改变普通 update、Kind、契约格式或视图模型。
+涉及 setup 参数、Candidate 初始化、Record 的缺失基准、目标模型编译、Browser 投影及归档回滚，以及引用这些入口的工作面和调用方。现有正式模型无须重写。不改变普通 update、Kind 或契约格式，不新增 View。

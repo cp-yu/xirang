@@ -53,7 +53,7 @@ describe('Candidate initialization', () => {
     await writeModel(source, minimalModel());
     await fs.symlink(source, linked, process.platform === 'win32' ? 'junction' : 'dir');
 
-    await expect(initializeCandidate(root, kind === 'current' ? { kind } : { kind, path: linked })).rejects.toThrow(/symlink/i);
+    await expect(initializeCandidate(root, kind === 'current' ? { kind } : { kind, path: linked })).rejects.toThrow(kind === 'current' ? /INVALID_SEMANTIC_DIRECTORY/ : /symlink/i);
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yaml', 'model']);
   });
 

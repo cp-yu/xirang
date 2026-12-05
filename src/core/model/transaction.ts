@@ -3,8 +3,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { describeError } from '../../utils/output.js';
-import { inspectFormalModel } from './formal-state.js';
-import { MODEL_DIR_NAME, modelRoot, PARTITION_KEEP_FILE } from './paths.js';
+import { inspectFormalLocation } from './formal-state.js';
+import { MODEL_DIR_NAME, modelRoot } from './paths.js';
 import { readModelTree } from './parser.js';
 import { PARTITIONS } from './types.js';
 
@@ -33,7 +33,6 @@ interface StagedModelUnit {
 }
 
 export interface SemanticTreeTransactionOptions {
-  formalAbsent?: boolean;
   filesystem?: Partial<SyncTransactionFileSystem>;
   preWrite?: () => Promise<void>;
   postWrite?: () => Promise<void>;
@@ -45,7 +44,6 @@ export type SemanticDirectoryTransactionFileSystem = Pick<
 >;
 
 export interface SemanticDirectoryTransactionOptions {
-  formalAbsent?: boolean;
   filesystem?: Partial<SemanticDirectoryTransactionFileSystem>;
   cleanup?: boolean;
   verifyPrevious?: (previousRoot: string) => Promise<void>;
@@ -172,12 +170,12 @@ export async function applySemanticDirectoryTransaction(
     stat: fs.stat,
     ...options.filesystem,
   };
-  const formalState = await inspectFormalModel(projectRoot);
-  if (formalState.diagnostics.length) throw new Error(formalState.diagnostics[0].message);
+  const formalState = await inspectFormalLocation(projectRoot);
+  if (formalState.diagnostics.length) throw new Error(formalState.diagnostics[0]!.message);
+  await readModelTree(modelRoot(projectRoot));  // Reject unsafe partition paths before reading the exact byte tree.
   const formalRootAbsent = !formalState.exists;
   const currentFingerprint = semanticTreeFingerprint(await readSemanticTree(projectRoot));
-  if ((options.formalAbsent !== undefined && options.formalAbsent !== formalRootAbsent)
-    || currentFingerprint !== formalFingerprint) {
+  if (currentFingerprint !== formalFingerprint) {
     throw new Error('Prepared sync is stale: Semantic Model changed after validation');
   }
 
@@ -317,26 +315,6 @@ export async function applySemanticTreeManifest(
   const staged: StagedModelUnit[] = [];
   const createdDirectories: string[] = [];
   try {
-    if (options.formalAbsent !== undefined) {
-      const current = await inspectFormalModel(projectRoot);
-      if (current.exists === options.formalAbsent || current.diagnostics.length) {
-        throw new Error('Prepared sync is stale: Formal model directory state changed after validation');
-      }
-    }
-    if (options.formalAbsent && manifest.length) {
-      const root = modelRoot(projectRoot);
-      await filesystem.mkdir(root);
-      createdDirectories.push(root);
-      for (const partition of PARTITIONS) {
-        const directory = path.join(root, partition);
-        await filesystem.mkdir(directory);
-        createdDirectories.push(directory);
-        await applyManifestEntry(projectRoot, {
-          path: `${MODEL_PATH_PREFIX}/${partition}/${PARTITION_KEEP_FILE}`,
-          action: 'write', preimage: null, postimage: Buffer.alloc(0),
-        }, filesystem, createdDirectories, staged);
-      }
-    }
     for (const entry of manifest) await applyManifestEntry(projectRoot, entry, filesystem, createdDirectories, staged);
     await options.postWrite?.();
   } catch (error) {
@@ -390,6 +368,10 @@ export async function readSemanticTree(projectRoot: string): Promise<Map<string,
 
 /** The patch transaction uses exactly the units visible to a Formal model reader. */
 export async function readSyncModelTree(projectRoot: string): Promise<Map<string, Buffer>> {
+  const state = await inspectFormalLocation(projectRoot);
+  if (state.diagnostics.length) {
+    throw new Error(state.diagnostics.map(issue => `${issue.code}: ${issue.message}`).join('\n'));
+  }
   const units = await readModelTree(modelRoot(projectRoot));
   return new Map([...units].map(([file, bytes]) => [`${MODEL_PATH_PREFIX}/${file}`, bytes]));
 }

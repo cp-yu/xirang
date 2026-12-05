@@ -31,15 +31,29 @@ async function publishDirectory(source: string, target: string): Promise<void> {
   }
 }
 
-/** Generate and validate a complete cache before replacing the last-known-good contents. */
-export async function publishLikeC4Artifacts(
+export function publishLikeC4Artifacts(
   projectRoot: string,
+  sources: Iterable<readonly [string, string]>,
+  runner?: LikeC4Runner,
+  publisher?: (source: string, target: string) => Promise<void>,
+): Promise<string> {
+  return publishLikeC4Directory(likec4CacheDir(projectRoot), sources, runner, publisher);
+}
+
+/** Generate and validate a complete cache before replacing the last-known-good contents. */
+export async function publishLikeC4Directory(
+  target: string,
   sources: Iterable<readonly [string, string]>,
   runner: LikeC4Runner = runLikeC4,
   publisher: (source: string, target: string) => Promise<void> = publishDirectory,
 ): Promise<string> {
-  const target = likec4CacheDir(projectRoot);
   const parent = path.dirname(target);
+  if (!(await fs.lstat(parent)).isDirectory()) throw new Error(`Unsafe LikeC4 cache parent: ${parent}`);
+  const current = await fs.lstat(target).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (current && !current.isDirectory()) throw new Error(`Unsafe LikeC4 cache directory: ${target}`);
   const staging = await fs.mkdtemp(path.join(parent, '.cache-likec4-staging-'));
   let backup: string | undefined;
   let publishing = false;
@@ -50,11 +64,7 @@ export async function publishLikeC4Artifacts(
     }
     await runner(['validate', staging, '--no-layout']);
 
-    const hadTarget = await fs.stat(target).then(stat => stat.isDirectory()).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return false;
-      throw error;
-    });
-    if (hadTarget) {
+    if (current) {
       backup = await fs.mkdtemp(path.join(parent, '.cache-likec4-backup-'));
       await fs.cp(target, backup, { recursive: true });
     }

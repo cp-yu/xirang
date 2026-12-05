@@ -3,9 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { formalBaselineDiagnostics, inspectFormalLocation } from '../model/formal-state.js';
-import { parseSemanticModel } from '../model/parser.js';
-import { modelRoot } from '../model/paths.js';
+import { formalBaselineDiagnostics, inspectFormalLocation, readFormalBaseline } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
 import { compareUtf8Bytes } from './canonical.js';
 
@@ -72,11 +70,14 @@ async function copySource(source: string, staging: string): Promise<void> {
   await assertDirectory(source, 'Candidate source');
   for (const partition of PARTITIONS) {
     const directory = path.join(source, partition);
+    const destination = path.join(staging, partition);
+    if (!await exists(directory)) {
+      await fs.mkdir(destination);
+      continue;
+    }
     await assertDirectory(directory, partition);
     await assertNoSymlinks(directory);
-  }
-  for (const partition of PARTITIONS) {
-    await fs.cp(path.join(source, partition), path.join(staging, partition), { recursive: true, force: false });
+    await fs.cp(directory, destination, { recursive: true, force: false });
   }
 }
 
@@ -108,16 +109,20 @@ async function resolveBaseline(
     return { kind: 'clean', reference: null };
   }
 
-  const source = input.kind === 'current'
-    ? modelRoot(projectRoot)
-    : path.resolve(projectRoot, input.path);
-  await copySource(source, staging);
   if (input.kind === 'current') {
-    const parsed = await parseSemanticModel(staging, true);
-    const errors = formalBaselineDiagnostics({ exists: true, parsed }).filter(item => item.level === 'ERROR');
+    const baseline = await readFormalBaseline(projectRoot);
+    const errors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
     if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}`).join('\n'));
+    for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
+    for (const [file, bytes] of baseline.files) {
+      const output = path.join(staging, ...file.split('/'));
+      await fs.mkdir(path.dirname(output), { recursive: true });
+      await fs.writeFile(output, bytes, { flag: 'wx' });
+    }
     return { kind: 'current', reference: '.xirang' };
   }
+  const source = path.resolve(projectRoot, input.path);
+  await copySource(source, staging);
   return { kind: 'path', reference: toCanonicalProjectRelativePath(projectRoot, source) };
 }
 

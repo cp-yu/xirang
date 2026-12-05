@@ -4,7 +4,7 @@ import { projectConfigPath } from '../project-config-path.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree } from './parser.js';
 import { validateSemanticModel } from './validator.js';
 import { modelRoot } from './paths.js';
-import { PARTITIONS, type ModelDiagnostic } from './types.js';
+import type { ModelDiagnostic } from './types.js';
 
 async function directoryExists(directory: string): Promise<boolean> {
   const stat = await fs.lstat(directory).catch((error: NodeJS.ErrnoException) => {
@@ -16,7 +16,7 @@ async function directoryExists(directory: string): Promise<boolean> {
   return true;
 }
 
-/** Absence is a missing managed directory, not an empty or unreadable tree. */
+/** Check managed ancestors before reading any model bytes. */
 export async function inspectFormalLocation(projectRoot: string): Promise<{ exists: boolean; diagnostics: ModelDiagnostic[] }> {
   const root = modelRoot(projectRoot);
   const diagnostics: ModelDiagnostic[] = [];
@@ -46,39 +46,17 @@ export async function inspectFormalLocation(projectRoot: string): Promise<{ exis
   return { exists, diagnostics };
 }
 
-export async function inspectFormalModel(projectRoot: string) {
-  const state = await inspectFormalLocation(projectRoot);
-  if (state.exists) for (const partition of PARTITIONS) {
-    try {
-      if (!await directoryExists(path.join(modelRoot(projectRoot), partition))) {
-        state.diagnostics.push({ level: 'ERROR', code: 'MISSING_MODEL_PARTITION', path: partition,
-          message: `Missing Formal model partition: ${partition}` });
-      }
-    } catch (error) {
-      state.diagnostics.push({ level: 'ERROR', code: 'INVALID_SEMANTIC_DIRECTORY', path: partition, message: (error as Error).message });
-    }
-  }
-  return state;
-}
-
-export const MISSING_FORMAL_MODEL: ModelDiagnostic = {
-  level: 'ERROR', code: 'MISSING_FORMAL_MODEL', path: '.',
-  message: 'Semantic Model unavailable: this workspace is set up but has no published Formal model. You can continue Explore using authorized project evidence, record user confirmations, and use Propose to form the complete target of the first Change without running Build. A separate Build is also available.',
-};
-
 /** Read bytes and parse once, preserving partial evidence for Change diagnostics. */
-export async function readFormalBaseline(projectRoot: string, state?: Awaited<ReturnType<typeof inspectFormalModel>>) {
-  const { exists, diagnostics } = state ?? await inspectFormalModel(projectRoot);
+export async function readFormalBaseline(projectRoot: string) {
+  const { exists, diagnostics } = await inspectFormalLocation(projectRoot);
   const issues: ModelDiagnostic[] = [];
   const files = exists ? await readModelTree(modelRoot(projectRoot), false, issues) : new Map<string, Buffer>();
   const parsed = parseSemanticModelFiles(decodeSemanticFiles(files, issues));
-  parsed.diagnostics.unshift(...diagnostics, ...issues.filter(item =>
-    !diagnostics.some(existing => existing.code === item.code && existing.path === item.path)));
+  parsed.diagnostics.unshift(...diagnostics, ...issues);
   return { exists, files, parsed };
 }
 
-/** Complete baseline validity; absence is allowed only by explicitly baseline-aware consumers. */
-export function formalBaselineDiagnostics({ exists, parsed }: Pick<Awaited<ReturnType<typeof readFormalBaseline>>, 'exists' | 'parsed'>, allowAbsent = false): ModelDiagnostic[] {
-  if (exists) return [...parsed.diagnostics, ...validateSemanticModel(parsed.model, parsed.diagnostics)];
-  return allowAbsent || parsed.diagnostics.length ? parsed.diagnostics : [MISSING_FORMAL_MODEL];
+/** Directory absence carries no semantic meaning in an initialized workspace. */
+export function formalBaselineDiagnostics({ parsed }: Pick<Awaited<ReturnType<typeof readFormalBaseline>>, 'parsed'>): ModelDiagnostic[] {
+  return [...parsed.diagnostics, ...validateSemanticModel(parsed.model, parsed.diagnostics)];
 }

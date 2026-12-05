@@ -18,7 +18,7 @@ const entries = [
   { identity: 'limit', nature: 'normative' as const, decision: 'accepted' as const, content: '最多 5 本。' },
   { identity: 'why', nature: 'informative' as const, decision: 'accepted' as const, content: '背景。' },
 ];
-const sections = '## ADDED Sections\n\n### Section: 选择候选\n\n候选必须覆盖全部标签。\n\n#### Acceptance Case: 多标签全覆盖\n\nA、C 时 ABC 入选。\n';
+const sections = '## ADDED Sections\n\n### Section: 选择候选\n\n候选 SHALL 覆盖全部标签。\n\n#### Acceptance Case: 多标签全覆盖\n\nA、C 时 ABC 入选。\n';
 
 async function changeSetup(extraEntries: import('../../../src/core/record/types.js').RecordEntry[] = []) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-coverage-'));
@@ -38,7 +38,7 @@ const covered = {
   entries: [
     { identity: 'conjunctive', result: 'covered', details: [
       { detail: 'A、C 时 ABC 入选', location: { element: 'select', section: '选择候选', acceptanceCase: '多标签全覆盖' }, quote: 'A、C 时 ABC 入选' },
-      { detail: '候选覆盖全部标签', location: { element: 'select', section: '选择候选' }, quote: '候选必须覆盖全部标签' },
+      { detail: '候选覆盖全部标签', location: { element: 'select', section: '选择候选' }, quote: '候选 SHALL 覆盖全部标签' },
     ] },
     { identity: 'limit', result: 'covered', details: [{ detail: '最多 5 本', location: { element: 'kept', section: '限额' }, quote: '最多  5 本' }] },
   ],
@@ -428,8 +428,8 @@ describe('记录覆盖检查结果', () => {
   it('ignores real Markdown delimiters but preserves literal identifier punctuation', async () => {
     const { root, changeDir, id } = await changeSetup();
     const unit = path.join(changeDir, 'elements', 'select.md');
-    await fs.writeFile(unit, (await fs.readFile(unit, 'utf8')).replace('候选必须覆盖全部标签。',
-      '候选必须覆盖全部标签。\n\nSet MAX_RETRIES=3 and `a*b` and `a`*literal. See https://example.com/_alpha_/path. Use `a*b*c`.'));
+    await fs.writeFile(unit, (await fs.readFile(unit, 'utf8')).replace('候选 SHALL 覆盖全部标签。',
+      '候选 SHALL 覆盖全部标签。\n\nSet MAX_RETRIES=3 and `a*b` and `a`*literal. See https://example.com/_alpha_/path. Use `a*b*c`.'));
     const entriesWithQuote = (quote: string) => ({ entries: [covered.entries[0], { ...covered.entries[1], details: [
       ...covered.entries[1].details, { detail: 'literal symbols', location: { element: 'select', section: '选择候选' }, quote },
     ] }] });

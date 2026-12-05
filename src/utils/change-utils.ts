@@ -88,7 +88,7 @@ export async function createChange(projectRoot: string, name: string): Promise<v
   }
 
   const baseline = await readFormalBaseline(projectRoot);
-  const errors = formalBaselineDiagnostics(baseline, true).filter(issue => issue.level === 'ERROR');
+  const errors = formalBaselineDiagnostics(baseline).filter(issue => issue.level === 'ERROR');
   if (errors.length) {
     const diagnostics = errors.map(issue => `${issue.code}: ${issue.message}`);
     if (baseline.exists || errors.some(issue => issue.path === '.')) diagnostics.push('Change creation stopped: the existing Formal model is not a valid baseline. Report the problem and stop here. Do not bypass this check by creating Change files manually, editing or removing the Formal model, or switching to Build. Model repair requires separate user authorization.');

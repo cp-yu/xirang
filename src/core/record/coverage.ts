@@ -70,12 +70,12 @@ async function readTargetModel(projectRoot: string, target: RecordTarget): Promi
   }
   const directory = await assertChangeDirectory(projectRoot, target.change!);
   const baseline = await readFormalBaseline(projectRoot);
-  const formalErrors = formalBaselineDiagnostics(baseline, true).filter(item => item.level === 'ERROR');
+  const formalErrors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
   if (formalErrors.length) gateFail('CHANGE_VALIDATION_FAILED', formalErrors.map(item => `${item.code}: ${item.message}`).join('; '));
   const delta = await readDeltaTree(directory);
   const deltaFiles = decodeSemanticFiles(delta, undefined, 'delta');
   const { compiled, base } = await compileChangeDelta(projectRoot, target.change!, { base: baseline.parsed, deltaFiles });
-  if (!compiled.target) gateFail('CHANGE_VALIDATION_FAILED', compiled.diagnostics.filter(item => item.level === 'ERROR').map(item => item.message).join('; '));
+  if (!compiled.valid || !compiled.target) gateFail('CHANGE_VALIDATION_FAILED', compiled.diagnostics.filter(item => item.level === 'ERROR').map(item => `${item.code}: ${item.message}`).join('; '));
   return { directory, model: compiled.target, fingerprint: archiveSnapshotFingerprint(delta), base: base.model };
 }
 

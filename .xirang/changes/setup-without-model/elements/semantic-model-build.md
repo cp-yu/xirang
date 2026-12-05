@@ -34,3 +34,12 @@ Build 启动时 SHALL 让用户选择探索范围（whole project、code and tes
   - 用户选择"使用指定内容作为起点"
   - Candidate 仅从用户批准的路径初始化
   - SHALL NOT 推断额外的 baseline 路径
+
+### Section: Promotion 后验证 Build 后置条件
+
+Promotion 成功后，Semantic Model Build SHALL 依次确认 Candidate inactive、正式模型通过 `arch validate --json`，且可读内容与已确认目标一致，才报告 Build 完成。
+
+- **Post-promotion Validation 有 Warning**
+
+  - Formal validation success 且包含 warnings
+  - Build 报告 warnings 但仍可完成

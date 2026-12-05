@@ -280,7 +280,7 @@ describe('ViewCommand', () => {
     await new ViewCommand(launch).execute(tempDir);
   });
 
-  it('marks Full Model unavailable without disabling the first Change or Candidate', async () => {
+  it('renders an empty Full Model alongside the first Change and Candidate', async () => {
     const managed = path.join(tempDir, '.xirang');
     await fs.mkdir(managed, { recursive: true });
     await fs.writeFile(path.join(managed, 'config.yaml'), '{}\n');
@@ -298,13 +298,50 @@ describe('ViewCommand', () => {
 
     const launch = vi.fn<ViewLauncher>(async ({ changeManifestFile }) => {
       const snapshot = JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
-      expect(snapshot.model).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: 'MISSING_FORMAL_MODEL' })] });
+      expect(snapshot.model).toMatchObject({ valid: true, diagnostics: [], architecture: { elements: [] } });
       expect(snapshot.changes['first-model']?.valid).toBe(true);
       expect(snapshot.candidate?.valid).toBe(true);
     });
     await new ViewCommand(launch).execute(tempDir);
     expect(launch).toHaveBeenCalledOnce();
     await expect(fs.lstat(path.join(managed, 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('starts with the independently valid Candidate when Formal is damaged', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const candidate = path.join(tempDir, '.xirang', 'candidate');
+    await fs.mkdir(candidate, { recursive: true });
+    await fs.writeFile(path.join(candidate, 'candidate.yaml'), 'schemaVersion: 1\ncreatedAt: "2025-01-01T00:00:00.000Z"\nbaseline:\n  kind: current\n  reference: .xirang\n');
+    await fs.writeFile(path.join(candidate, 'build.md'), '# Build\n');
+    await writeModel(candidate, {
+      ...minimalModel(),
+      elements: [...minimalModel().elements!, { identity: 'candidate-only', kind: 'domain', parent: 'root' }],
+    });
+    const cache = likec4CacheDir(tempDir);
+    await new ViewCommand(async () => undefined).execute(tempDir);
+    const published = await fs.readFile(path.join(cache, 'model.c4'));
+    await fs.rm(path.join(tempDir, '.xirang', 'model', 'elements', 'root.md'));
+    const launch = vi.fn<ViewLauncher>(async ({ changeManifestFile, likec4SourceDir }) => {
+      const snapshot = JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      expect(snapshot.model.valid).toBe(false);
+      expect(likec4SourceDir).not.toBe(cache);
+      expect(snapshot.candidate).toMatchObject({ valid: true, likec4ElementPaths: { 'candidate-only': expect.any(String) },
+        diagnostics: [expect.objectContaining({ code: 'MISSING_PROJECT_ROOT', source: 'formal' })] });
+      expect(snapshot.candidate!.diff).toBeUndefined();
+    });
+    await new ViewCommand(launch).execute(tempDir);
+    expect(launch).toHaveBeenCalledOnce();
+    expect(await fs.readFile(path.join(cache, 'model.c4'))).toEqual(published);
+  });
+
+  it.skipIf(process.platform === 'win32')('rejects a linked managed workspace without writing a cache', async () => {
+    const outside = path.join(tempDir, 'elsewhere');
+    await fs.mkdir(outside);
+    await fs.symlink(outside, path.join(tempDir, '.xirang'));
+    const launch = vi.fn<ViewLauncher>();
+    await expect(new ViewCommand(launch).execute(tempDir)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
+    expect(launch).not.toHaveBeenCalled();
+    expect(await fs.readdir(outside)).toEqual([]);
   });
 
   it('reports one fingerprint per Semantic Model partition', async () => {
@@ -892,14 +929,40 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     const formal = path.join(tempDir, '.xirang', 'model');
     const launch: ViewLauncher = async ({ changeManifestFile, likec4SourceDir }) => {
       const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
-      expect((await readManifest()).model.valid).toBe(true);
+      const original = await readManifest();
+      expect(original.model.valid).toBe(true);
       await fs.rename(formal, path.join(tempDir, 'saved-model'));
-      await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(false);
-      expect((await readManifest()).model.diagnostics).toContainEqual(expect.objectContaining({ code: 'MISSING_FORMAL_MODEL' }));
+      await expect.poll(async () => (await readManifest()).modelFingerprint, { timeout: 5_000 }).not.toBe(original.modelFingerprint);
+      expect((await readManifest()).model).toMatchObject({ valid: true, diagnostics: [], architecture: { elements: [] } });
       expect(await fs.readFile(path.join(likec4SourceDir, 'model.c4'), 'utf8')).not.toContain('Project root definition.');
     };
     await new ViewCommand(launch).execute(tempDir);
   }, 10_000);
+
+  it('keeps the published source and its fingerprint when a refresh finds damaged Formal', async ctx => {
+    if (!(await fsWatchSupported())) return ctx.skip();
+    await writeProjectModel(tempDir, minimalModel());
+    const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
+    const originalUnit = await fs.readFile(unit, 'utf8');
+    const launch: ViewLauncher = async ({ changeManifestFile, likec4SourceDir }) => {
+      const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      const before = await readManifest();
+      const artifact = path.join(likec4SourceDir, 'model.c4');
+      const beforeArtifact = await fs.readFile(artifact);
+      await fs.writeFile(unit, originalUnit.replace(/^title:.*$/m, 'title: 7'));
+      await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(false);
+      const broken = await readManifest();
+      expect(broken.model.diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_ELEMENT_TITLE' }));
+      expect(broken.modelFingerprint).toBe(before.modelFingerprint);
+      expect(broken.model.likec4Sources).toEqual(before.model.likec4Sources);
+      expect(await fs.readFile(artifact)).toEqual(beforeArtifact);
+      await fs.writeFile(unit, originalUnit.replace(/^title:.*$/m, 'title: Repaired'));
+      await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
+      expect((await readManifest()).modelFingerprint).not.toBe(before.modelFingerprint);
+      expect(await fs.readFile(artifact, 'utf8')).toContain('Repaired');
+    };
+    await new ViewCommand(launch).execute(tempDir);
+  }, 15_000);
 
   it('regenerates artifacts on a model edit through the watcher', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();

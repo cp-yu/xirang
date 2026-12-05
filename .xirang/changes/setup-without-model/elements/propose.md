@@ -18,4 +18,4 @@ Propose SHALL 以 Semantic Delta 表达 Change 的完整目标语义。
   - Agent 编译目标状态
   - Delta 完整表达新增、修改或移除的语义
 
-首个 Change 的正式模型目录尚不存在时，Propose SHALL 以空基准编译全部目标单元，包含项目选定的 Kind、唯一根以及目标所需的其他单元。修改或移除已有 Section 时核对其 Formal 原文；新增 Element 或 Section 的目标来自已确认设计，不要求从 Formal 读到尚不存在的对象。只读审阅不写入正式模型；不得用空基准替代损坏的已有模型。
+首个 Change 的语义基准为空时，Propose SHALL 以空基准编译全部目标单元，建模时包含项目选定的 Kind、唯一根以及目标所需的其他单元。修改或移除已有 Section 时核对其 Formal 原文；新增 Element 或 Section 的目标来自已确认设计，不要求从 Formal 读到尚不存在的对象。只读审阅不写入正式模型；不得用空基准替代损坏的已有模型。

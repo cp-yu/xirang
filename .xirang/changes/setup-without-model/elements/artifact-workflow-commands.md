@@ -23,4 +23,4 @@ JSON SHALL 包含 changeName、schemaName、isComplete、artifacts、applyRequir
 
 文本 SHALL 表达同一制品状态、具体缺口和目标完成概况；不依赖 spinner 传递状态。
 
-对已选择的活动 Change，status SHALL 仅在已初始化且正式模型确实不存在时，随制品状态指出该 Change 的目标语义读源。返回的是使用现有制品路径的条件，不是目标正文、静态阶段教程、校验结果或实施许可；已建模项目沿用原有状态输出。
+对已选择的活动 Change，status SHALL 仅在已初始化且正式模型没有语义内容时，随制品状态指出该 Change 的目标语义读源。返回的是使用现有制品路径的条件，不是目标正文、静态阶段教程、校验结果或实施许可；已建模项目沿用原有状态输出。

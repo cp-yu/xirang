@@ -16,4 +16,4 @@ Semantic Delta SHALL 由一组 Semantic Delta Entries 构成，并与当前 Sema
   - 同一 Change 的全部 Entries 一并应用
   - 结果是唯一的 Expected Semantic Model
 
-工作区尚未建模时，首个 Change SHALL 以空实体集作为运算基准；它不是一个可单独校验通过的正式模型。全部 Entries 的应用结果仍须满足完整模型的规则。
+已初始化工作区没有语义内容时，首个 Change SHALL 以有效的空实体集作为运算基准。全部 Entries 的应用结果仍须满足完整模型的规则。

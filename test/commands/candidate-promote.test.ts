@@ -91,12 +91,11 @@ describe('Candidate promotion', () => {
     expect(manifest).not.toContain(root);
   });
 
-  it('promotes the first Semantic Model when comparison is unavailable', async () => {
+  it('promotes the first Semantic Model using the reviewed digest', async () => {
     await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true, force: true });
     const validation = await validateCandidate(root);
 
-    expect(validation.comparison.diff).toBe('unavailable');
-    expect(validation.diff).toBeUndefined();
+    expect(validation.diff!.summary.ADDED).toBeGreaterThan(0);
 
     await promoteCandidate(root, validation.reviewDigest!);
 
@@ -126,7 +125,7 @@ describe('Candidate promotion', () => {
     if (forceRecovery) await recoverPendingCandidatePromotions(root);
     await expect(fs.lstat(formal)).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await fs.readdir(builds).catch(() => [])).toEqual([]);
-    expect(await validateCandidate(root)).toMatchObject({ valid: true, comparison: { baseline: 'absent' }, reviewDigest });
+    expect(await validateCandidate(root)).toMatchObject({ valid: true, reviewDigest });
     await expect(promoteCandidate(root, reviewDigest!)).resolves.toMatchObject({ reviewDigest });
   });
 
@@ -156,7 +155,7 @@ describe('Candidate promotion', () => {
       const directory = path.join(candidate, partition);
       for (const name of await fs.readdir(directory)) await fs.rm(path.join(directory, name), { recursive: true });
     }
-    await expect(promoteCandidate(root, reviewed.reviewDigest!)).rejects.toThrow(/digest mismatch[\s\S]*MISSING_PROJECT_ROOT/i);
+    await expect(promoteCandidate(root, reviewed.reviewDigest!)).rejects.toThrow(/digest mismatch[\s\S]*CANDIDATE_FILE_MISSING/i);
     expect(await readFormalTree(root)).toEqual(before);
     expect(await exists(path.join(candidate, 'candidate.yaml'))).toBe(true);
     expect(await exists(path.join(root, '.xirang', 'history', 'builds'))).toBe(false);

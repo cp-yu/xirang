@@ -175,6 +175,11 @@ export function emptySemanticModel(): SemanticModel {
   return { elementKinds: [], relationshipKinds: [], elements: [], relationships: [], views: [] };
 }
 
+export function isEmptySemanticModel(model: SemanticModel): boolean {
+  return !model.elements.length && !model.elementKinds.length && !model.relationshipKinds.length
+    && !model.relationships.length && !model.views.length;
+}
+
 export function relationshipIdentity(relationship: Relationship): string {
   return `${relationship.source}\u0000${relationship.kind}\u0000${relationship.target}`;
 }

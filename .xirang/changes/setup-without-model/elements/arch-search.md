@@ -38,5 +38,5 @@ definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行�
   - `arch query <identity> --json` 返回其完整 Declaration
   - 需要 Contract 时使用 `--contract` 返回完整 Contract
 
-- **查询起点不是有效模型**
-  - 在已 setup、尚未发布模型的工作区搜索，同一调用 SHALL 返回缺失诊断及可继续首次建模的途径，而非空 `matches`。若四个分区齐全但只有 Kind 没有根，则报告模型缺陷，不给首建途径。
+- **空起点与损坏来源**
+  - 已 setup 且尚无语义内容：搜索 SHALL 成功返回空 `matches`，并指出可从授权项目证据继续 Explore，无须先 Build。若只有根 Kind `hello-project` 而无根 Element，则报告模型缺陷，不给首建途径。

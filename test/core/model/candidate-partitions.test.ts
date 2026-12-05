@@ -71,12 +71,7 @@ describe('four-partition Candidate', () => {
     expect(result.diagnostics).toEqual([]);
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toBeTruthy();
-    expect(result.comparison).toEqual({
-      baseline: 'absent',
-      diff: 'unavailable',
-      reason: 'formal-model-absent',
-    });
-    expect(result.diff).toBeUndefined();
+    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
   });
 
   it('reports semantic model errors found in the Candidate partitions', async () => {
@@ -93,17 +88,13 @@ describe('four-partition Candidate', () => {
     await promoteCandidate(root, validation.reviewDigest!, { now: () => new Date('2030-01-02T03:04:05.000Z') });
 
     expect(await listPartitionFiles(root)).toEqual([
-      'elements/.gitkeep',
       'elements/cap.a.md',
       'elements/root.md',
-      'metamodel/.gitkeep',
       'metamodel/capability.md',
       'metamodel/domain.md',
       'metamodel/invokes.md',
       'metamodel/project.md',
-      'relationships/.gitkeep',
       'relationships/invokes.yaml',
-      'views/.gitkeep',
       'views/overview.md',
     ]);
   });

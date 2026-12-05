@@ -119,13 +119,6 @@ export async function impactArchitecture(
   }
   for (const children of childrenOf.values()) children.sort(compareCodePoints);
 
-  const roots = model.elements
-    .map(element => element.declaration)
-    .filter(element => kinds.get(element.kind)?.root === true);
-  if (roots.length !== 1) {
-    throw new Error(`Semantic Model must contain exactly one Project Root; found ${roots.length}`);
-  }
-
   const focusElements = [...new Set(focusElementIds)].sort(compareCodePoints);
   for (const elementId of focusElements) {
     if (elementById.has(elementId)) continue;
@@ -133,6 +126,13 @@ export async function impactArchitecture(
       throw new Error(`Focus Element must use stable elementId, not FQN: ${elementId}. Use xirang arch search first.`);
     }
     throw new Error(`Focus Element not found: ${elementId}. Use xirang arch search first.`);
+  }
+
+  const roots = model.elements
+    .map(element => element.declaration)
+    .filter(element => kinds.get(element.kind)?.root === true);
+  if (roots.length !== 1) {
+    throw new Error(`Semantic Model must contain exactly one Project Root; found ${roots.length}`);
   }
 
   const uniqueRelations = [...new Map(

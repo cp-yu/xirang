@@ -90,7 +90,7 @@ export class ListCommand {
     }
 
     const base = json || long
-      ? await readFormalSemanticModel(targetPath, true).catch(() => undefined)
+      ? await readFormalSemanticModel(targetPath).catch(() => undefined)
       : undefined;
     const changes: ChangeInfo[] = [];
 

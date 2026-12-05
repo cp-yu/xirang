@@ -46,11 +46,8 @@ describe('Candidate validation', () => {
     await fs.rm(root, { recursive: true, force: true });
   });
 
-  it('rejects an empty model even with complete Candidate scaffolding', async () => {
-    for (const partition of ['elements', 'metamodel', 'relationships', 'views']) {
-      const directory = path.join(candidate, partition);
-      for (const file of await fs.readdir(directory)) await fs.rm(path.join(directory, file), { recursive: true });
-    }
+  it('rejects a Candidate whose metamodel has no Project Root instance', async () => {
+    await fs.rm(path.join(candidate, 'elements', 'project.root.md'));
     const result = await validateCandidate(root);
     expect(result.valid).toBe(false);
     expect(result.reviewDigest).toBeUndefined();
@@ -294,21 +291,18 @@ describe('Candidate validation', () => {
     expect(await readTree(root)).toEqual(before);
   });
 
-  it('reports unavailable comparison without invalidating the first Formal Candidate', async () => {
-    await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true, force: true });
-
+  it('compares the first Formal Candidate against the empty baseline without writing it', async () => {
+    const formal = path.join(root, '.xirang', 'model');
+    await fs.rm(formal, { recursive: true });
     const result = await validateCandidate(root);
-
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.comparison).toEqual({
-      baseline: 'absent',
-      diff: 'unavailable',
-      reason: 'formal-model-absent',
-    });
-    expect(result.diff).toBeUndefined();
-    expect(formatCandidateValidation(result)).toContain('Formal comparison baseline: absent');
-    expect(formatCandidateValidation(result)).toContain('Formal diff: unavailable (formal model absent)');
+    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(result.diff?.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'element-declaration', identity: 'project.root', operation: 'ADDED' }),
+    ]));
+    expect(formatCandidateValidation(result)).toContain('Formal comparison baseline: available');
+    await expect(fs.lstat(formal)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('computes the real promotion diff from Formal to Candidate', async () => {
@@ -447,14 +441,12 @@ describe('Candidate validation', () => {
     expect(semanticModelFingerprint(candidateModel.model)).toBe(semanticModelFingerprint(formalModel.model));
   });
 
-  it('keeps the digest stable when comparison availability changes', async () => {
-    const available = await validateCandidate(root);
-    await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true, force: true });
-    const unavailable = await validateCandidate(root);
-
-    expect(available.comparison.diff).toBe('available');
-    expect(unavailable.comparison.diff).toBe('unavailable');
-    expect(unavailable.reviewDigest).toBe(available.reviewDigest);
+  it('keeps the digest stable when the Formal comparison changes', async () => {
+    const before = await validateCandidate(root);
+    await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true });
+    const after = await validateCandidate(root);
+    expect(after.diff!.summary.ADDED).toBeGreaterThan(before.diff!.summary.ADDED);
+    expect(after.reviewDigest).toBe(before.reviewDigest);
   });
 
   it('changes the review digest for a valid edit to the Candidate baseline', async () => {

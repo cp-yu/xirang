@@ -23,12 +23,12 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      xirang candidate init --from clean 创建 metamodel、elements、relationships、views 四个空分区，不预写 project.root、占位定义、任何 Kind 或其他语义对象。编写中的 Candidate 允许暂不完整；完整校验和提升仍要求唯一根。Build 可直接按项目选择根，如 identity: usbipd-auto、parent: null，无需先删除 project.root。从已有模型开始的 Build 仍沿用已有根，不因本次改动清空模型。
+      xirang candidate init --from clean 创建 metamodel、elements、relationships、views 四个空分区，不预写 project.root、占位定义、任何 Kind 或其他语义对象。编写中的 Candidate 允许暂不完整。Build 可直接按项目选择根，如 identity: usbipd-auto、parent: null，无需先删除 project.root。从已有模型开始的 Build 仍沿用已有根，不因本次改动清空模型。用户裁定：「空candidate 可以成为正式模型， 这个点不做限制」，不为这一罕见情况特设门禁，也不将其作为独立条款或示例写入语义模型、提示词；按普通流程处理。
   - identity: first-change-from-unmodeled-workspace
     nature: normative
     decision: accepted
     content: |
-      setup 后工作区尚无正式模型是首个 Change 的合法起点，无须先执行 Build。首次 Explore 可在无模型基准上记录用户已确认的设计；Propose 相对空起点描述目标。交付归档前校验应用整个 Delta 后的模型，必须完整、有效且只有一个根，不能把部分模型发布为正式模型。已有模型损坏须报错，不能回退成空起点。
+      setup 后尚无语义内容的工作区是首个 Change 的合法起点，无须先执行 Build。首次 Explore 可在空基准上记录用户已确认的设计；Propose 相对空起点描述目标。交付归档前仍校验应用整个 Delta 后的模型；目标已有语义内容时，继续适用完整性与唯一根规则。真正没有内容本身不是校验错误；已有内容损坏须报错，不能回退成空起点。
   - identity: limit-existing-contract-edits
     nature: informative
     decision: excluded
@@ -37,11 +37,22 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      正式模型由首次 Build 提升或首个 Change 交付创建时，四个正式分区各持久化一个 .gitkeep；即使分区已有语义单元也保留，保证以后删除最后一个语义单元再经 Git 检出仍有四个分区。.gitkeep 只是存储占位，不参与模型语义或完整性判断。setup 不创建模型目录或占位。已有正式模型缺任一分区即拒绝作为有效基准，这是 breaking change；不兼容读取为合法缺失、不由 setup 或更新自动迁移旧模型。
+      不再要求以 .gitkeep 维护四个正式分区的目录存在性，setup 不创建模型目录或占位，Build 和 Change 也无须为保留空目录生成占位文件。已有 .gitkeep 不是语义内容；即使正式目录已经存在，只剩占位文件也是合法、可继续建模的正常起点，不要求用户清理它们。
   - identity: on-demand-first-model-guidance
     nature: normative
     decision: accepted
-    content: 首次建模是每个项目都会经历、但日常很少遇到的状态。首建应由 CLI 在阶段本来就会使用的入口判定并按需给出下一步，不要求已有模型的项目为此多跑检查，也不在 Explore、Propose、Apply 的常驻提示中分散写首建流程。已 setup 且确实没有 Formal 时，Explore 能从授权项目证据记录确认，Propose 能形成首个完整 Change，无须先 Build；首次 Apply 或重开会话恢复时，CLI 指出从哪里读取该 Change 的目标，不豁免覆盖、就绪与实施授权。现存损坏模型不得获得合法首建指引或成为可写语义基准。允许纠正一般读源规则，例如只在修改已有 Section 时核对其现有原文；不为初始化引入整套 arch … --change 查询。验收：新项目第一次使用时不看额外文档也能走通；已有项目的日常流程没有额外检查或首建说明。
+    content: |
+      首次建模是每个项目都会经历、但日常很少遇到的状态。对已 setup 的项目，空按语义内容判断，不按目录是否曾建立判断。没有语义对象是「还没有内容、需要建立」的正常特殊状态：无正式目录和已有目录只剩 .gitkeep 都可从空起点继续，arch search 成功返回零匹配，Semantic Browser 呈现尚无内容。不把读取错误或已损坏的语义降级为空：例如仅声明根 Kind hello-project 却没有 Project Root Element 实例，属于已有内容缺根。CLI 在阶段原有入口按需给出下一步，不要求已有模型的项目为此多跑检查，不在 Explore、Propose、Apply 的常驻提示中分散写首建流程。Explore 可从授权项目证据记录确认，Propose 可形成首个完整 Change，无须先 Build；首次 Apply 或重开会话恢复时，CLI 指出从哪里读取当前 Change 的目标，不豁免覆盖、就绪与实施授权。现存损坏模型不得获得合法首建指引或成为可写语义基准。允许纠正一般读源规则，例如只在修改已有 Section 时核对其现有原文；不为初始化引入整套 arch … --change 查询。验收：新项目第一次使用时不看额外文档也能走通；已有项目的日常流程没有额外检查或首建说明。
+  - identity: nonempty-model-with-unmaterialized-partitions
+    nature: normative
+    decision: accepted
+    content: |
+      正式模型按可读取的语义内容判断，不以四个分区目录是否都存在判定有效性。分区目录不存在，按该分区没有语义对象读取；不因 Git 未保留空目录而要求补目录或 .gitkeep。例：已有合法根 Element 和 Kind，Git 重新检出后没有 relationships/ 和 views/，模型仍有效，分别读作零条关系、零个视图。若有一条实际关系指向不存在的 Element，则按该引用错误报告；已有目录或文件不可读也必须报告，不能当作零对象。这取代旧约定「已有正式目录缺任一分区即拒绝」。
+  - identity: first-delivery-rechecks-content-and-path-safety
+    nature: normative
+    decision: accepted
+    content: |
+      首个 Change 从空模型准备交付后，实际写入前仍复查基准内容和路径安全。例：另一进程在复查前只建了空的 views/，没有增加语义内容；复查通过就继续交付，保留对方创建的目录，失败回滚也不能删除它。若期间加入实际语义内容，或目标路径变得不安全，则停止，不覆盖。仅因安全空目录出现不使准备结果过期，不省略其他交付门禁。
 structure:
   elements: []
   relationships: []

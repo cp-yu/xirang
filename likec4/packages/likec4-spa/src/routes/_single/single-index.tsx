@@ -12,9 +12,11 @@ import { Link } from '@tanstack/react-router'
 import {
   StaticLikeC4Diagram,
   type XirangViewSource,
+  isEmptyXirangModel,
   listXirangDiffCategories,
   summarizeXirangDiff,
   useXirangViewSources,
+  xirangDiagnosticMessage,
 } from '@likec4/diagram'
 import { useEffect, useState, type PropsWithChildren } from 'react'
 
@@ -86,6 +88,7 @@ function RouteComponent() {
         </NavigationPanel.Root>
       </div>
       <Text size="lg" fw={600} mt="md" mb="xs">Views</Text>
+      {isEmptyXirangModel(runtime.sources[0]) && <Text role="status" size="sm">The Semantic Model has no content yet.</Text>}
       <CardGrid>
         {views.map((v) => <ViewCard key={v.id} view={v} />)}
       </CardGrid>
@@ -96,6 +99,7 @@ function RouteComponent() {
             <SourceCard
               key={candidate.id}
               source={candidate}
+              isCandidate
               onOpen={() => void navigate({
                 to: '/view/$viewId/',
                 params: { viewId: 'full-model' },
@@ -203,13 +207,17 @@ function ViewCard({ view }: { view: DiagramView }) {
 
 function SourceCard({
   source,
+  isCandidate,
   onOpen,
 }: {
   source: Pick<XirangViewSource, 'label' | 'valid' | 'diagnostics' | 'diff'>
+  isCandidate?: boolean
   onOpen: () => void
 }) {
   const categories = source.diff ? listXirangDiffCategories(summarizeXirangDiff(source.diff.entries)) : []
   const errorDiagnostics = source.diagnostics.filter(d => d.level === 'ERROR')
+  const candidateComparisonUnavailable = isCandidate && !source.diff
+    && errorDiagnostics.some(d => d.source === 'formal')
 
   return (
     <Card
@@ -239,8 +247,9 @@ function SourceCard({
         ))}
       </Group>
 
+      {candidateComparisonUnavailable && <Text size="xs" c="dimmed">Formal comparison unavailable</Text>}
       {errorDiagnostics.map((d, i) => (
-        <Text key={i} size="xs" c="red" className={css({ lineClamp: 2 })}>{d.message}</Text>
+        <Text key={i} size="xs" c="red" className={css({ lineClamp: 2 })}>{xirangDiagnosticMessage(d)}</Text>
       ))}
 
       {errorDiagnostics.length === 0 && source.diff && categories.length === 0 && (

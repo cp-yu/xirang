@@ -19,7 +19,6 @@ export type PartitionCounts = Record<Partition, number>;
 
 export interface PreparedChangeSync {
   formalFingerprint: string;
-  formalAbsent: boolean;
   targetFingerprint: string;
   targetModelFingerprint: string;
   verifyPaths: () => Promise<void>;
@@ -66,8 +65,7 @@ function verifyTargetModel(files: ReadonlyMap<string, Buffer>, fingerprint: stri
 }
 
 export async function prepareChangeSync(projectRoot: string, changeName: string): Promise<PreparedChangeSync> {
-  const { exists, files: units, parsed: base } = await readFormalBaseline(projectRoot);
-  const formalAbsent = !exists;
+  const { files: units, parsed: base } = await readFormalBaseline(projectRoot);
   const before = new Map([...units].map(([file, bytes]) => [`${MODEL_PATH_PREFIX}/${file}`, bytes]));
   const changeDir = changeRoot(projectRoot, changeName);
   const deltaSnapshot = await readDeltaTree(changeDir);
@@ -92,7 +90,6 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
   const manifest = buildManifest(units, after).map(entry => ({ ...entry, path: `${MODEL_PATH_PREFIX}/${entry.path}` }));
   return {
     formalFingerprint: archiveSnapshotFingerprint(before),
-    formalAbsent,
     targetFingerprint: archiveSnapshotFingerprint(after),
     targetModelFingerprint,
     verifyPaths,
@@ -119,7 +116,6 @@ export async function applyPreparedChangeSync(
 ): Promise<{ partitions: PartitionCounts; files: string[]; cleanupWarnings: string[] }> {
   const cleanupWarnings = await applySemanticTreeManifest(projectRoot, prepared.formalFingerprint, prepared.manifest, {
     filesystem: options.filesystem,
-    formalAbsent: prepared.formalAbsent,
     preWrite: prepared.verifyPaths,
     postWrite: async () => {
       const installed = await readModelTree(modelRoot(projectRoot));

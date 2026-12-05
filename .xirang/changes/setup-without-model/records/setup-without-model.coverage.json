@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "cfcc1db45433187f7e085aefd9cb1dbd88616d8c631a13b469ecbcd9874f8ada",
-  "targetFingerprint": "a035974d06c9830736b02ac6252a6b2e4e569ca4df2d46bf37e71c0c36fa2c96",
-  "recordedAt": "2026-12-05T10:40:55.270Z",
+  "sourceVersion": "bd7cf5b5c3257c2a47b3d2c614a6d7a97ca62cc069d985bff2a8cd211765de30",
+  "targetFingerprint": "5f8cac3ee14cd280c19025711a8b494424f6ed5f6cc63539a84edf3a85a78bce",
+  "recordedAt": "2026-12-05T13:53:20.090Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -153,14 +153,6 @@
           "quote": "Candidate 可继续编写"
         },
         {
-          "detail": "缺根不得获得 digest 或提升",
-          "location": {
-            "element": "candidate-commands",
-            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
-          },
-          "quote": "缺少唯一根，不获得可用于提升的 digest，不能提升"
-        },
-        {
           "detail": "项目自主选根具体示例",
           "location": {
             "element": "candidate-commands",
@@ -169,12 +161,12 @@
           "quote": "用户选用 identity `usbipd-auto`、`parent: null`，自行声明合法根 Kind 并补齐模型。完整校验通过后可依既有确认门禁提升，不需要先删除或覆盖 `project.root`。"
         },
         {
-          "detail": "current 路径不因 clean 而被清空",
+          "detail": "current 完整复制已有语义",
           "location": {
             "element": "candidate-commands",
             "section": "Candidate initialization SHALL 创建一个隔离 workspace"
           },
-          "quote": "SHALL 将当前 `.xirang/model/` 完整复制到 Candidate"
+          "quote": "SHALL 按四个逻辑分区从当前模型初始化，已有语义单元完整复制到 Candidate"
         },
         {
           "detail": "保留已有根身份与内容",
@@ -183,6 +175,22 @@
             "section": "Candidate initialization SHALL 创建一个隔离 workspace"
           },
           "quote": "SHALL 保留 source bytes 和稳定 identities"
+        },
+        {
+          "detail": "一律沿用普通模型校验，不另设门禁",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate validation SHALL 确定性且只读"
+          },
+          "quote": "对 Candidate 模型执行与 Semantic Model 一致的 Semantic Closure validation。"
+        },
+        {
+          "detail": "根约束取决于是否含有语义，不增加特例条款或提示",
+          "location": {
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
+          },
+          "quote": "语义内容为空时校验通过；非空模型 SHALL 恰有一个 Project Root"
         }
       ]
     },
@@ -191,56 +199,56 @@
       "result": "covered",
       "details": [
         {
-          "detail": "初始化后可以在没有正式模型时创建首个 Change Record",
+          "detail": "空起点可记录且不用先 Build",
           "location": {
             "element": "design-record-operations",
             "section": "校验记录结构与上下文"
           },
-          "quote": "已初始化工作区的正式模型目录不存在时，首次 Explore 可为首个 Change 创建、读取和更新确认记录，无须先 Build"
+          "quote": "已初始化工作区没有语义内容时，首次 Explore 可为首个 Change 创建、读取和更新确认记录，无须先 Build"
         },
         {
-          "detail": "已有模型损坏不退回空基准",
-          "location": {
-            "element": "design-record-operations",
-            "section": "校验记录结构与上下文"
-          },
-          "quote": "后者失败并保持记录不变；不能将无法读取的模型当作合法缺失。"
-        },
-        {
-          "detail": "首个 Change 通过 Propose 从空基准描述完整目标",
+          "detail": "首个 Change 以空基准描述完整目标",
           "location": {
             "element": "propose",
             "section": "编写完整 Semantic Delta"
           },
-          "quote": "Propose SHALL 以空基准编译全部目标单元，包含项目选定的 Kind、唯一根以及目标所需的其他单元"
+          "quote": "Propose SHALL 以空基准编译全部目标单元，建模时包含项目选定的 Kind、唯一根以及目标所需的其他单元。"
         },
         {
-          "detail": "整份 Delta 校验后才允许首次交付",
+          "detail": "归档前联合校验目标",
           "location": {
             "element": "change-sync",
             "section": "Business Logic"
           },
-          "quote": "对整个 Delta 的结果执行完整模型校验，包括唯一根、Kind、引用和契约。"
+          "quote": "交付 SHALL 以空实体集为基准，对整个 Delta 的应用结果执行完整模型校验。"
         },
         {
-          "detail": "交付前基准仍然缺失",
+          "detail": "真正空不失败，非空才检查唯一根",
           "location": {
-            "element": "change-sync",
-            "section": "Business Logic"
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
           },
-          "quote": "仅在交付门禁全部通过且基准仍缺失时，SHALL 建立正式模型的四个分区并写入目标"
+          "quote": "语义内容为空时校验通过；非空模型 SHALL 恰有一个 Project Root"
         },
         {
-          "detail": "不交付不完整或不唯一的根",
+          "detail": "非空目标仍须有一个根且所有引用有效",
           "location": {
             "element": "change-sync",
             "section": "Key Acceptance Cases",
             "acceptanceCase": "首个 Change 交付完整模型"
           },
-          "quote": "若目标无根、有两个根或引用缺失的 Kind，则拒绝交付，Change 仍活动，正式模型目录仍不存在。"
+          "quote": "若非空目标无根、有两个根或引用缺失的 Kind，则拒绝交付"
         },
         {
-          "detail": "已有不完整或不可读不能当成空起点",
+          "detail": "损坏不可用于首次记录",
+          "location": {
+            "element": "design-record-operations",
+            "section": "校验记录结构与上下文"
+          },
+          "quote": "后者失败并保持记录不变；不能将无法读取的模型当作有效空模型。"
+        },
+        {
+          "detail": "损坏不可用于交付",
           "location": {
             "element": "change-sync",
             "section": "Edge Cases and Exception Handling"
@@ -254,39 +262,7 @@
       "result": "covered",
       "details": [
         {
-          "detail": "正式模型建立时每个分区有占位",
-          "location": {
-            "element": "semantic-model",
-            "section": "保持文件组织非规范"
-          },
-          "quote": "每个正式分区 SHALL 包含 `.gitkeep`，即使该分区已有语义单元"
-        },
-        {
-          "detail": "占位非语义且后续保留",
-          "location": {
-            "element": "semantic-model",
-            "section": "保持文件组织非规范"
-          },
-          "quote": "占位不表达语义，不参与语义校验，删除最后一个语义单元时保持占位。"
-        },
-        {
-          "detail": "两条路径提交检出后均保留",
-          "location": {
-            "element": "semantic-model",
-            "section": "保持文件组织非规范"
-          },
-          "quote": "首次 Build 提升或首个 Change 交付正式模型，将语义单元与占位一同提交，再从 Git 检出"
-        },
-        {
-          "detail": "缺分区不视作缺失",
-          "location": {
-            "element": "semantic-model",
-            "section": "保持文件组织非规范"
-          },
-          "quote": "缺任一分区报错，不视为尚未建模"
-        },
-        {
-          "detail": "setup 不创建目录或占位",
+          "detail": "setup 不创建模型目录或占位",
           "location": {
             "element": "workspace-init",
             "section": "Business Logic"
@@ -294,12 +270,36 @@
           "quote": "不创建 `.xirang/model/`"
         },
         {
-          "detail": "旧内容不修改或修补",
+          "detail": "已有 .gitkeep 不算语义对象",
           "location": {
-            "element": "workspace-init",
-            "section": "Edge Cases and Exception Handling"
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
           },
-          "quote": "已有模型与用户文件不因初始化被覆盖"
+          "quote": "占位文件不参与语义"
+        },
+        {
+          "detail": "两条建模路径都不以占位文件维持目录",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "Build 与 Change 不为保留空目录生成 `.gitkeep`"
+        },
+        {
+          "detail": "不用清理已有占位",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "已有占位无需清理。"
+        },
+        {
+          "detail": "已有目录只剩占位也可继续建模",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "整个正式目录不存在、分区全空或只剩 `.gitkeep` 时，都是可继续建模的有效空模型。"
         }
       ]
     },
@@ -348,12 +348,12 @@
           "quote": "不要求为判别首建额外运行检查或加载专项说明"
         },
         {
-          "detail": "Apply 首次和新会话恢复均由 status 指出本 Change 的目标读源",
+          "detail": "首次进入及恢复 Apply 都从当前状态取得目标读源",
           "location": {
             "element": "status-command",
             "section": "指出首个 Change 的目标读源"
           },
-          "quote": "首次进入或新会话恢复：已 setup，Formal 缺失，活动 Change 含根 Kind 和唯一根。status 给出该 Change 的校验与读源"
+          "quote": "首次进入或新会话恢复：已 setup，基准没有语义内容，活动 Change 含根 Kind 和唯一根。status 给出该 Change 的校验与读源"
         },
         {
           "detail": "目标须经校验并读当前制品实际输出，不能依赖旧会话",
@@ -421,13 +421,156 @@
           "quote": "不要求先 Build 或额外查阅首建文档"
         },
         {
-          "detail": "有效模型的同一阶段不增加预检或首建教程",
+          "detail": "常规有效项目不增加预检或首建教程",
           "location": {
             "element": "skill-generation",
             "section": "Key Acceptance Cases",
             "acceptanceCase": "首建指引不进入日常流程"
           },
-          "quote": "在另一个已有有效模型的项目执行相同阶段，Agent 不为识别首建多跑检查，日常输出和必读工作面不增加首建教程。"
+          "quote": "在另一个已有有效非空模型的项目执行相同阶段，Agent 不为识别首建多跑检查，日常输出和必读工作面不增加首建教程。"
+        },
+        {
+          "detail": "空按内容判断，并不要求目录从未创建",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "整个正式目录不存在、分区全空或只剩 `.gitkeep` 时，都是可继续建模的有效空模型。"
+        },
+        {
+          "detail": "空模型正常搜索零匹配，在原入口给出下一步",
+          "location": {
+            "element": "arch-search",
+            "section": "arch search SHALL 返回可解释的统一结果"
+          },
+          "quote": "搜索 SHALL 成功返回空 `matches`，并指出可从授权项目证据继续 Explore，无须先 Build。"
+        },
+        {
+          "detail": "Browser 呈现确实没有内容的状态",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Browser SHALL 显示尚无内容，不虚构根节点。"
+        },
+        {
+          "detail": "只有 hello-project Kind 不等于空，仍须根实例",
+          "location": {
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
+          },
+          "quote": "模型已有语义内容（例如仅声明根 Kind `hello-project`），但没有 Project Root Element 实例"
+        },
+        {
+          "detail": "缺根实例报告真实错误",
+          "location": {
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
+          },
+          "quote": "SHALL 返回 `MISSING_PROJECT_ROOT` ERROR"
+        },
+        {
+          "detail": "读取错误不能当作空模型",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "受管路径不安全、内容不可读取或解析失败须报告实际错误，不得当作零对象。"
+        }
+      ]
+    },
+    {
+      "identity": "nonempty-model-with-unmaterialized-partitions",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "缺分区按该分区零对象读取",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "不存在的分区目录 SHALL 按该分区没有语义对象处理"
+        },
+        {
+          "detail": "Git 不保留空目录不需补目录或占位",
+          "location": {
+            "element": "semantic-model",
+            "section": "完整四分区持久化"
+          },
+          "quote": "不要求为零对象的分区保留物理目录"
+        },
+        {
+          "detail": "正例：合法根和 Kind 的 Git 检出即使没有关系和视图目录仍有效",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "已有合法根 Element 和 Kind，Git 检出后没有 `relationships/` 和 `views/`：模型有效，分别读作零条关系、零个视图，不必补目录。"
+        },
+        {
+          "detail": "反例：真正的悬空关系仍报告端点错误",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "若实际存在一条指向不存在 Element 的关系，校验须报告端点错误；不能用空分区规则跳过该关系。"
+        },
+        {
+          "detail": "已有目录或单元不可读时仍报错",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "受管路径不安全、内容不可读取或解析失败须报告实际错误，不得当作零对象。"
+        }
+      ]
+    },
+    {
+      "identity": "first-delivery-rechecks-content-and-path-safety",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "实际写入前仍复查基准与受管路径",
+          "location": {
+            "element": "change-sync",
+            "section": "Business Logic"
+          },
+          "quote": "写入前复查基准内容与受管路径安全"
+        },
+        {
+          "detail": "另一进程仅创建安全空 views/，检查后继续并保留目录",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "空基准写入前复核"
+          },
+          "quote": "另一进程只建了空的 `views/`：写入前复查内容未变且路径安全，继续交付，保留该目录"
+        },
+        {
+          "detail": "封存失败回滚不得删除他人创建的目录",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "空基准写入前复核"
+          },
+          "quote": "后续封存失败回滚也不删除它"
+        },
+        {
+          "detail": "期间增加语义内容或改变路径安全性时停止且不覆盖",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "空基准写入前复核"
+          },
+          "quote": "已加入实际语义内容，或目标路径已变得不安全，则停止，不覆盖。"
+        },
+        {
+          "detail": "其他交付门禁不因此豁免",
+          "location": {
+            "element": "change-sync",
+            "section": "Business Logic"
+          },
+          "quote": "通过门禁后按实际目标单元写入"
         }
       ]
     }
@@ -611,6 +754,28 @@
     },
     {
       "ref": {
+        "element": "candidate-commands",
+        "section": "Candidate validation SHALL 确定性且只读"
+      },
+      "value": {
+        "name": "Candidate validation SHALL 确定性且只读",
+        "body": "`xirang candidate validate` SHALL 在不写入任何 workspace file 的情况下，对 `build.md`、覆盖结果 `record-coverage.json` 与四个 Candidate 分区执行 canonical representation 校验，对 Candidate 模型执行 Semantic Closure validation；即使四分区没有文件也要检查，缺 Project Root 不返回 digest。`record-source.md` SHALL 按原始 UTF-8 Record 格式校验并保留精确字节，允许 Record 接受的换行。Candidate 与其受管理祖先（含 `.xirang`）须为真实目录。校验在读取这些路径下的内容前拒绝符号链接；提升在进入恢复或写入前同样拒绝链接形式的 `.xirang`。来源快照路径不允许符号链接或非普通文件；在写入 Candidate 覆盖结果与复制快照前即拒绝这种路径，以免之后校验才发现。`record-source.md` 和 `record-coverage.json` 均须为普通文件，必须成对存在或都不存在。覆盖记录成功后、复制来源前的中间状态可以存在，但没有来源快照就不返回 review digest，也不能提升。两份制品俱全时 SHALL 校验覆盖结果对应该快照的精确字节与当前 Candidate 四分区单元的精确路径及字节，并将快照的已确认结构逐字段与 Candidate 比对；结构对象缺失、已确认字段不一致或 `removed: true` 对象仍存在时报告差异。valid result SHALL 包含绑定精确 reviewed bytes 的 SHA-256 `reviewDigest`。其输入涵盖 `candidate.yaml`、`build.md`、四分区的 Candidate 单元及存在的来源和覆盖文件，绑定文件路径及原始字节；Formal 对比与差异输出不参与。\n\n- **覆盖凭据没有来源快照**\n\n  - Candidate 只有覆盖凭据，来源尚未复制或后来被移除\n  - 校验报告缺少来源，不交付 digest。提升保留当前 Candidate、活动来源与正式模型，不创建 Build history。\n\n- **Valid Candidate 生成 review digest**\n\n  - Candidate 具有一个 Project Root、合法 identity 与 containment、合法 kind policies、完整 required contracts、合法 Sections 与合法 semantic relations\n  - Candidate 自有制品满足其 canonical encoding、newline、Unicode、ordering 与 frontmatter 规则；复制的 Record 满足其来源格式，所有文件遵守 path 与 no-symlink 规则\n  - validation 默认 SHALL 只返回必要的 `reviewDigest`；--details SHALL 额外返回 deterministic inventory 与 formal comparison/diff。警告与错误 SHALL 写入 stderr，--json 时为结构化 JSON；无效 Candidate 非零退出且不得交付可用于提升的 digest\n  - 对未变化 bytes 重复 validation SHALL 返回相同 digest\n\n- **Non-canonical Candidate 被拒绝**\n\n  - Candidate 自有制品违反 canonical representation rule\n  - validation SHALL 返回包含 file、location、violated rule 与 expected representation 的 failure diagnostic\n  - SHALL NOT 自动 format、reorder、normalize 或 rewrite Candidate\n\n- **Validate 不修改文件**\n\n  - validation 成功或失败\n  - Candidate、formal model 与 history 下的 bytes SHALL 保持不变\n\n- **来源绑定 review digest**\n\n  - Candidate 包含由 Build 复制的确认记录快照与覆盖结果\n  - 按各自格式校验并将二者精确字节纳入 reviewDigest；任一字节改变使 digest 改变，校验不写文件。\n\n- **覆盖结果与快照或 Candidate 不对应**\n\n  - 覆盖记录后 Candidate 单元或来源快照字节发生变化\n  - validation 报告覆盖过期并失败，不交付 digest。\n\n- **快照结构与 Candidate 不一致**\n\n  - 快照结构确认 Element D 的 parent 为 X，Candidate 中为 Y\n  - validation 逐项报告字段差异并失败。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "semantic-validation",
+        "section": "语义验证器 SHALL 检查 ownership cardinality"
+      },
+      "value": {
+        "name": "语义验证器 SHALL 检查 ownership cardinality",
+        "body": "语义验证器 SHALL 将层级 containment 解释为 abstraction/refinement，而非 domain ownership。新版 model SHALL 恰有一个 Project Root；每个非 root element SHALL 恰有一个 parent，containment SHALL 无环，并 SHALL 遵守 Metamodel 中显式声明的 parent/child constraints。\n\n- **检测缺失 Project Root**\n  - 新版 model 不包含 Project Root\n  - SHALL 返回 `MISSING_PROJECT_ROOT` ERROR\n\n- **检测多个 Project Roots**\n  - 新版 model 包含多个 root elements\n  - SHALL 返回 `MULTIPLE_PROJECT_ROOTS` ERROR\n  - SHALL 列出 root element IDs\n\n- **检测 containment cycle**\n  - parent chain 形成 cycle\n  - SHALL 返回 `CONTAINMENT_CYCLE` ERROR\n  - SHALL 展示 cycle path\n\n- **默认开放与显式约束**\n  - Metamodel 未声明 kind pair constraint\n  - nesting SHALL 通过\n  - Metamodel 明确禁止该 parent/child pair\n  - SHALL 返回 `INVALID_CONTAINMENT` ERROR\n\n- **Root 缺失或重复**\n  - model 不包含 Project Root 或包含多个 Project Roots\n  - validation SHALL 返回 ERROR\n  - SHALL 列出检测到的 root element IDs",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
         "element": "design-record-operations",
         "section": "校验记录结构与上下文"
       },
@@ -741,7 +906,48 @@
         "acceptanceCase": "首建指引不进入日常流程"
       },
       "value": null
+    },
+    {
+      "ref": {
+        "element": "arch-search",
+        "section": "arch search SHALL 返回可解释的统一结果"
+      },
+      "value": {
+        "name": "arch search SHALL 返回可解释的统一结果",
+        "body": "命令 SHALL 从一个 canonical result object 投影 human-readable 与 `--json` 输出。默认每个 match SHALL 返回最小候选投影：stable identity、title、parent、匹配字段、有限 match evidence，以及候选计数；默认不返回完整 Element Declaration 或 Contract。`--limit <n>` SHALL 只在完整排序后截断最终 matches。显式请求完整语义时由 `arch query <identity>` 返回，不得在 search 结果中摘要或截断完整语义内容。\n\n- **JSON 输出保留有限 match evidence**\n\n  - 用户执行 `xirang arch search \"Impact\" --json`\n  - stdout SHALL 为可解析 JSON\n  - 每个结果 SHALL 返回 identity、title、parent、匹配字段、有限证据与计数\n  - 默认结果 SHALL NOT 携带完整 Definition、Sections 或 Acceptance Cases\n\n- **limit 在排序后生效**\n\n  - 完整结果包含多个已排序 matches 且用户传入 `--limit 2`\n  - 命令 SHALL 返回完整排序结果的前两项\n  - SHALL NOT 改变匹配分数或排序规则\n\n- **无匹配正常返回**\n\n  - 没有任何 Formal Element 字段或宿主 Element 的 Contract 文本命中 query\n  - 命令 SHALL exit code `0`\n  - JSON 输出 SHALL 包含空 `matches` 数组\n\n- **按候选 identity 获取完整语义**\n\n  - 用户从 search 结果选定一个 identity\n  - `arch query <identity> --json` 返回其完整 Declaration\n  - 需要 Contract 时使用 `--contract` 返回完整 Contract",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "支持分层语义浏览"
+      },
+      "value": {
+        "name": "支持分层语义浏览",
+        "body": "Web SHALL 在单一 route 中使用 Full Model 或 Authored View Selection，并可结合 Model Selection（active Candidate 或活动 Change 的 Expected Semantic Model），在被浏览 Model 实例内呈现不同抽象层级的 Elements、Element Contracts 与 Relationships；普通 Browser 的当前层 SHALL 由 View Selection 边界、focus、direct children、已就地展开后代与可映射到不同可见 endpoints 的 Relationships 共同确定。\n\n交互式 Browser SHALL 为所有 Model Selection 提供当前 focus 的 breadcrumb，包括 Candidate 与活动 Change，并保持 ancestor 导航可用。原生视图缺少标题时，导航栏与视图详情 SHALL 使用当前 View Selection 的可读名称；focus 不为视图 root 时附带 focus Element 标题。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "semantic-model",
+        "section": "完整四分区持久化"
+      },
+      "value": {
+        "name": "完整四分区持久化",
+        "body": "Semantic Model SHALL 完整持久化于 `.xirang/model/` 的 `metamodel`、`elements`、`relationships` 与 `views` 四个分区。\n\n- **加载正式模型**\n\n  - CLI 读取 `.xirang/model/`\n  - CLI 联合四个分区构建完整模型",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "空基准写入前复核"
+      },
+      "value": null
     }
   ],
-  "checksum": "ca7f3acb8044ab1b50462c71f39acee77e711be6ac469dce1dc8ade26c892ee6"
+  "checksum": "be140d84fe06ed829bfdc2ae1cffa420e10a9c3bf55158acfc68db6b935d7ce0"
 }

@@ -810,47 +810,75 @@ git:
       expect(model.views.map(view => view.identity)).toContain('.view');
     });
 
-    it.each(['complete', 'no-root', 'invalid-formal', 'move-fails', 'stale-directory'] as const)(
-      'checks the initial Formal delivery boundary (%s)', async scenario => {
-        await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), '{}\n');
-        const modelDir = path.join(tempDir, '.xirang', 'model');
-        await fs.rm(modelDir, { recursive: true });
-        if (scenario === 'invalid-formal') await fs.mkdir(modelDir);
-        const added = (unit: string) => '---\noperation: ADDED\n' + unit.slice(4);
-        const source = await writeChangeDelta(tempDir, 'bootstrap', {
-          'metamodel/project.md': added(elementKindUnit({ identity: 'project', root: true })),
-          ...(scenario !== 'no-root' && { 'elements/first-root.md': added(elementUnit({ identity: 'first-root', kind: 'project', parent: null })) }),
-        });
-        if (scenario === 'complete') {
-          await archiveCommand.execute('bootstrap', { yes: true, quick: true });
-          for (const partition of ['metamodel', 'elements', 'relationships', 'views']) {
-            await expect(fs.readFile(path.join(modelDir, partition, '.gitkeep'), 'utf8')).resolves.toBe('');
-          }
-          await expect(fs.access(path.join(modelDir, 'elements', 'first-root.md'))).resolves.toBeUndefined();
-          await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
-        } else {
-          if (scenario === 'move-fails') {
-            const command = new ArchiveCommand({ rename: async () => {
-              await expect(fs.access(path.join(modelDir, 'views', '.gitkeep'))).resolves.toBeUndefined();
-              throw new Error('simulated movement failure');
-            } });
-            await expect(command.execute('bootstrap', { quick: true, yes: true })).rejects.toThrow('simulated movement failure');
-          } else if (scenario === 'stale-directory') {
-            const { prepareChangeSync, applyPreparedChangeSync } = await import('../../src/core/change-sync.js');
-            const prepared = await prepareChangeSync(tempDir, 'bootstrap');
-            await fs.mkdir(modelDir);
-            await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/stale.*directory/i);
-          } else {
-            await expect(archiveCommand.execute('bootstrap', { quick: true, yes: true })).rejects.toThrow(
-              scenario === 'no-root' ? /MISSING_PROJECT_ROOT/ : /MISSING_MODEL_PARTITION/,
-            );
-          }
-          if (scenario === 'stale-directory' || scenario === 'invalid-formal') await expect(fs.readdir(modelDir)).resolves.toEqual([]);
-          else await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
-          await expect(fs.access(source)).resolves.toBeUndefined();
-        }
-      },
-    );
+    async function prepareFirstChange(includeRoot = true) {
+      await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), '{}\n');
+      const modelDir = path.join(tempDir, '.xirang', 'model');
+      await fs.rm(modelDir, { recursive: true });
+      const added = (unit: string) => '---\noperation: ADDED\n' + unit.slice(4);
+      const source = await writeChangeDelta(tempDir, 'bootstrap', {
+        'metamodel/project.md': added(elementKindUnit({ identity: 'project', root: true })),
+        ...(includeRoot && { 'elements/first-root.md': added(elementUnit({ identity: 'first-root', kind: 'project', parent: null })) }),
+      });
+      return { modelDir, source };
+    }
+
+    it('delivers a complete first Change without writing empty partition placeholders', async () => {
+      const { modelDir, source } = await prepareFirstChange();
+      await archiveCommand.execute('bootstrap', { yes: true, quick: true });
+      expect((await fs.readdir(modelDir)).sort()).toEqual(['elements', 'metamodel']);
+      expect(await fs.readdir(path.join(modelDir, 'metamodel'))).toEqual(['project.md']);
+      await expect(fs.access(path.join(modelDir, 'elements', 'first-root.md'))).resolves.toBeUndefined();
+      await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('does not deliver a nonempty first target without its root', async () => {
+      const { modelDir, source } = await prepareFirstChange(false);
+      await expect(archiveCommand.execute('bootstrap', { quick: true, yes: true })).rejects.toThrow(/MISSING_PROJECT_ROOT/);
+      await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(fs.access(source)).resolves.toBeUndefined();
+    });
+
+    it('rolls back a failed first delivery to absence', async () => {
+      const { modelDir, source } = await prepareFirstChange();
+      const command = new ArchiveCommand({ rename: async () => {
+        await expect(fs.access(path.join(modelDir, 'elements', 'first-root.md'))).resolves.toBeUndefined();
+        throw new Error('simulated movement failure');
+      } });
+      await expect(command.execute('bootstrap', { quick: true, yes: true })).rejects.toThrow('simulated movement failure');
+      await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(fs.access(source)).resolves.toBeUndefined();
+    });
+
+    it.each([false, true])('tolerates a newly created empty views directory and preserves it (rollback=%s)', async rollback => {
+      const { modelDir } = await prepareFirstChange();
+      const { prepareChangeSync, applyPreparedChangeSync } = await import('../../src/core/change-sync.js');
+      const prepared = await prepareChangeSync(tempDir, 'bootstrap');
+      const views = path.join(modelDir, 'views');
+      await fs.mkdir(views, { recursive: true });
+      const applied = applyPreparedChangeSync(tempDir, prepared, { postWrite: async () => {
+        if (rollback) throw new Error('seal movement failed');
+      } });
+      if (rollback) {
+        await expect(applied).rejects.toThrow('seal movement failed');
+        expect(await fs.readdir(modelDir)).toEqual(['views']);
+      } else {
+        await applied;
+        expect((await fs.readdir(modelDir)).sort()).toEqual(['elements', 'metamodel', 'views']);
+      }
+      expect(await fs.readdir(views)).toEqual([]);
+    });
+
+    it('rejects a path made unsafe after preparing the first delivery', async () => {
+      const { modelDir } = await prepareFirstChange();
+      const { prepareChangeSync, applyPreparedChangeSync } = await import('../../src/core/change-sync.js');
+      const prepared = await prepareChangeSync(tempDir, 'bootstrap');
+      await fs.mkdir(modelDir);
+      const views = path.join(modelDir, 'views');
+      await fs.writeFile(views, 'not a directory');
+      await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
+      expect(await fs.readdir(modelDir)).toEqual(['views']);
+      expect(await fs.readFile(views, 'utf8')).toBe('not a directory');
+    });
 
     it.each([false, true])('rejects actual destination aliases but preserves distinct paths (simulate case folding=%s)', async simulate => {
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');

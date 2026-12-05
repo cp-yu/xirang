@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
-import { inspectFormalModel, MISSING_FORMAL_MODEL, readFormalBaseline } from './model/formal-state.js';
+import { readFormalBaseline } from './model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from './model/index-map.js';
 import { changeRoot } from './model/paths.js';
 import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.js';
@@ -57,12 +57,8 @@ async function readChangeTitle(projectRoot: string, changeName: string): Promise
   return heading?.[1].trim() || changeName;
 }
 
-export async function readFormalSemanticModel(projectRoot: string, allowAbsent = false): Promise<ParsedModel> {
-  const baseline = await readFormalBaseline(projectRoot);
-  if (!allowAbsent && !baseline.exists && baseline.parsed.diagnostics.length === 0) {
-    baseline.parsed.diagnostics.push(MISSING_FORMAL_MODEL);
-  }
-  return baseline.parsed;
+export async function readFormalSemanticModel(projectRoot: string): Promise<ParsedModel> {
+  return (await readFormalBaseline(projectRoot)).parsed;
 }
 
 /** Locate actual source units without attributing operations to navigation placeholders. */
@@ -359,8 +355,7 @@ export async function compileChangeDelta(
   changeName: string,
   options: CompileChangeOptions = {},
 ): Promise<CompiledDelta> {
-  const formal = await inspectFormalModel(projectRoot);
-  const base = options.base ?? (await readFormalBaseline(projectRoot, formal)).parsed;
+  const base = options.base ?? await readFormalSemanticModel(projectRoot);
   const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const parsed = parseSemanticDeltaFiles(
     options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName)), navigationBaseline,
@@ -411,13 +406,11 @@ export async function compileChangeDelta(
   };
   // Preserve target diagnostics for unchanged defects, but do not let a Delta
   // silently repair an invalid baseline and pass as an ordinary Change.
-  const formalIssues = formal.exists && [...base.diagnostics, ...inputIssues].every(item => item.level !== 'ERROR')
+  const formalIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'ERROR')
     ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
       target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
     : [];
   const diagnostics = [
-    ...formal.diagnostics.filter(item => !base.diagnostics.some(existing => existing.code === item.code && existing.path === item.path))
-      .map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...formalIssues.map(item => toChangeDiagnostic(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' })),
@@ -457,7 +450,7 @@ export async function compileChangeDelta(
       title: await readChangeTitle(projectRoot, changeName),
       formalFingerprint,
       changeFingerprint,
-      target: formal.diagnostics.length > 0 || formalIssues.some(item => item.level === 'ERROR') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,
+      target: formalIssues.some(item => item.level === 'ERROR') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,
       diff,
       diagnostics,
       valid,
