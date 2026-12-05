@@ -296,10 +296,14 @@ describe('ViewCommand', () => {
       'elements/product.md': added(elementUnit({ identity: 'product', kind: 'product', parent: null })),
     });
 
-    const snapshot = await buildViewRuntimeSnapshot(tempDir);
-    expect(snapshot.model).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: 'MISSING_FORMAL_MODEL' })] });
-    expect(snapshot.changes['first-model']?.valid).toBe(true);
-    expect(snapshot.candidate?.valid).toBe(true);
+    const launch = vi.fn<ViewLauncher>(async ({ changeManifestFile }) => {
+      const snapshot = JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      expect(snapshot.model).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: 'MISSING_FORMAL_MODEL' })] });
+      expect(snapshot.changes['first-model']?.valid).toBe(true);
+      expect(snapshot.candidate?.valid).toBe(true);
+    });
+    await new ViewCommand(launch).execute(tempDir);
+    expect(launch).toHaveBeenCalledOnce();
     await expect(fs.lstat(path.join(managed, 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
@@ -880,6 +884,22 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
 
     await new ViewCommand(launch).execute(tempDir, { json: true });
   });
+
+  it('publishes a full refresh when Formal disappears while the Browser is open', async ctx => {
+    if (!(await fsWatchSupported())) return ctx.skip();
+    await writeProjectModel(tempDir, minimalModel());
+    await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), '{}\n');
+    const formal = path.join(tempDir, '.xirang', 'model');
+    const launch: ViewLauncher = async ({ changeManifestFile, likec4SourceDir }) => {
+      const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      expect((await readManifest()).model.valid).toBe(true);
+      await fs.rename(formal, path.join(tempDir, 'saved-model'));
+      await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(false);
+      expect((await readManifest()).model.diagnostics).toContainEqual(expect.objectContaining({ code: 'MISSING_FORMAL_MODEL' }));
+      expect(await fs.readFile(path.join(likec4SourceDir, 'model.c4'), 'utf8')).not.toContain('Project root definition.');
+    };
+    await new ViewCommand(launch).execute(tempDir);
+  }, 10_000);
 
   it('regenerates artifacts on a model edit through the watcher', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();

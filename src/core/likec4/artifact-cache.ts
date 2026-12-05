@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { generateLikeC4 } from './generator.js';
 import { likec4CacheDir } from './paths.js';
-import type { SemanticModel } from '../model/types.js';
 import { runLikeC4, type LikeC4Runner } from '../../commands/arch/runner.js';
 
 async function publishDirectory(source: string, target: string): Promise<void> {
@@ -34,9 +32,9 @@ async function publishDirectory(source: string, target: string): Promise<void> {
 }
 
 /** Generate and validate a complete cache before replacing the last-known-good contents. */
-export async function generateLikeC4Artifacts(
+export async function publishLikeC4Artifacts(
   projectRoot: string,
-  model: SemanticModel,
+  sources: Iterable<readonly [string, string]>,
   runner: LikeC4Runner = runLikeC4,
   publisher: (source: string, target: string) => Promise<void> = publishDirectory,
 ): Promise<string> {
@@ -47,7 +45,7 @@ export async function generateLikeC4Artifacts(
   let publishing = false;
   let retainBackup = false;
   try {
-    for (const [file, content] of generateLikeC4(model)) {
+    for (const [file, content] of sources) {
       await fs.writeFile(path.join(staging, file), content, 'utf8');
     }
     await runner(['validate', staging, '--no-layout']);

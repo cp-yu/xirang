@@ -8,7 +8,7 @@ import { XIRANG_DIR_NAME } from './config.js';
 import { compileChangeDelta } from './change-compiler.js';
 import { deriveLocalNames } from './likec4/local-names.js';
 import { generateLikeC4 } from './likec4/generator.js';
-import { generateLikeC4Artifacts } from '../commands/arch/export.js';
+import { publishLikeC4Artifacts } from './likec4/artifact-cache.js';
 import {
   projectBrowserArchitecture,
   projectBrowserDeclaration,
@@ -17,7 +17,7 @@ import {
 import { resolveViewSelection, type ResolvedViewSelection } from './likec4/runtime-projection.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from './model/formal-state.js';
 import { serializeElementUnit } from './model/serializer.js';
-import { PARTITIONS, relationshipIdentity, type Partition, type SemanticModel } from './model/types.js';
+import { emptySemanticModel, PARTITIONS, relationshipIdentity, type Partition, type SemanticModel } from './model/types.js';
 import { projectContractLinks, type ContractLink, type ContractOrigin } from './contract-links.js';
 import type { ChangeDiagnostic, ChangeDiff } from './semantic-diff.js';
 import { runLikeC4 } from '../commands/arch/runner.js';
@@ -240,16 +240,18 @@ export function partitionFingerprints(model: SemanticModel): Record<Partition, s
 async function buildSemanticModelSource(formal: ParsedModel, projectRoot: string, diagnostics: ChangeDiagnostic[]): Promise<ViewRuntimeSemanticModel> {
   const { model } = formal;
   const fingerprints = partitionFingerprints(model);
+  const valid = !diagnostics.some(item => item.level === 'ERROR');
+  const renderable = valid ? model : emptySemanticModel();
   return {
     id: 'full-model',
     label: 'Full Model',
     source: 'semantic-model',
-    valid: !diagnostics.some(item => item.level === 'ERROR'),
+    valid,
     sourceFingerprint: hashString(JSON.stringify(fingerprints)),
     partitionFingerprints: fingerprints,
-    architecture: projectBrowserArchitecture(model),
+    architecture: projectBrowserArchitecture(renderable),
     ...parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')),
-    ...runtimeLikeC4(model),
+    ...runtimeLikeC4(renderable),
     diagnostics,
   };
 }
@@ -512,7 +514,7 @@ export async function buildViewRuntimeSnapshot(
 
   // The Browser server consumes the resolved selection directly, so closure, exclude precedence
   // and virtual-root detection stay in one place instead of being re-derived per consumer.
-  const authoredViews = sourceAuthoredViews(formal.model);
+  const authoredViews = semanticModel.valid ? sourceAuthoredViews(formal.model) : {};
 
   return {
     version: 5,
@@ -574,7 +576,8 @@ export function watcherRefreshForPath(normalized: string | null): WatcherRefresh
   if (normalized === null || normalized === 'changes/archive' || normalized.startsWith('changes/archive/')) {
     return { all: true };
   }
-  if (PARTITIONS.some(partition => normalized.startsWith(`model/${partition}/`))) return { all: true };
+  if (normalized === 'model' || PARTITIONS.some(partition =>
+    normalized === `model/${partition}` || normalized.startsWith(`model/${partition}/`))) return { all: true };
   if (normalized === 'candidate' || normalized.startsWith('candidate/')) return { all: false, candidate: true };
   const change = changeFromWatcherPath(normalized);
   return change ? { all: false, change } : null;
@@ -592,6 +595,7 @@ export class ViewCommand {
     const snapshotDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-view-'));
     try {
       let runtimeSnapshot = await buildViewRuntimeSnapshot(projectRoot);
+      const likec4SourceDir = await publishLikeC4Artifacts(projectRoot, Object.entries(runtimeSnapshot.model.likec4Sources));
       const changeManifestFile = await writeViewRuntimeSnapshot(runtimeSnapshot, snapshotDirectory);
       let sourceWatcher: FSWatcher | undefined;
       let refreshTimer: NodeJS.Timeout | undefined;
@@ -617,7 +621,7 @@ export class ViewCommand {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyCandidate: true });
             }
           }
-          if (all) await generateLikeC4Artifacts(projectRoot);
+          if (all) await publishLikeC4Artifacts(projectRoot, Object.entries(next.model.likec4Sources));
           await writeViewRuntimeSnapshot(next, snapshotDirectory);
           runtimeSnapshot = next;
         }).catch(error => {
@@ -644,7 +648,7 @@ export class ViewCommand {
       try {
         await this.launch({
           projectRoot,
-          likec4SourceDir: await generateLikeC4Artifacts(projectRoot),
+          likec4SourceDir,
           changeManifestFile,
           listen: options.listen,
           port: options.port,

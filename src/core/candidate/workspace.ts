@@ -3,7 +3,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { inspectFormalModel } from '../model/formal-state.js';
+import { formalBaselineDiagnostics, inspectFormalLocation } from '../model/formal-state.js';
+import { parseSemanticModel } from '../model/parser.js';
 import { modelRoot } from '../model/paths.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
 import { compareUtf8Bytes } from './canonical.js';
@@ -111,9 +112,13 @@ async function resolveBaseline(
     ? modelRoot(projectRoot)
     : path.resolve(projectRoot, input.path);
   await copySource(source, staging);
-  return input.kind === 'current'
-    ? { kind: 'current', reference: '.xirang' }
-    : { kind: 'path', reference: toCanonicalProjectRelativePath(projectRoot, source) };
+  if (input.kind === 'current') {
+    const parsed = await parseSemanticModel(staging, true);
+    const errors = formalBaselineDiagnostics({ exists: true, parsed }).filter(item => item.level === 'ERROR');
+    if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}`).join('\n'));
+    return { kind: 'current', reference: '.xirang' };
+  }
+  return { kind: 'path', reference: toCanonicalProjectRelativePath(projectRoot, source) };
 }
 
 export async function initializeCandidate(
@@ -123,7 +128,7 @@ export async function initializeCandidate(
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  const workspaceIssue = (await inspectFormalModel(projectRoot)).diagnostics.find(issue => issue.path === '.xirang');
+  const workspaceIssue = (await inspectFormalLocation(projectRoot)).diagnostics.find(issue => issue.path === '.xirang');
   if (workspaceIssue) throw new Error(`${workspaceIssue.code}: ${workspaceIssue.message}`);
   if (await exists(candidate)) throw new Error('An active .xirang/candidate workspace already exists.');
 

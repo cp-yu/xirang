@@ -103,7 +103,7 @@ export async function outlineArchitecture(
   projectRoot: string,
   options: OutlineOptions = {},
 ): Promise<ArchitectureOutlineResult> {
-  const model = await readValidArchitecture(projectRoot, true);
+  const model = await readValidArchitecture(projectRoot);
   const definitionsSelected = options.definitions === true || options.definitionDepth !== undefined;
   const configuredDepth = definitionsSelected
     ? validateDefinitionDepth(options.definitionDepth

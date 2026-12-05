@@ -1,12 +1,10 @@
 import { diagnostic } from '../../utils/output.js';
-import { readFormalSemanticModel } from '../../core/change-compiler.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import type { SemanticModel } from '../../core/model/types.js';
 
-export async function readValidArchitecture(projectRoot: string, requireComplete = false): Promise<SemanticModel> {
-  const baseline = requireComplete ? await readFormalBaseline(projectRoot) : undefined;
-  const parsed = baseline?.parsed ?? await readFormalSemanticModel(projectRoot);
-  const diagnostics = baseline ? formalBaselineDiagnostics(baseline) : parsed.diagnostics;
+export async function readValidArchitecture(projectRoot: string): Promise<SemanticModel> {
+  const baseline = await readFormalBaseline(projectRoot);
+  const diagnostics = formalBaselineDiagnostics(baseline);
   for (const warning of diagnostics.filter(item => item.level === 'WARNING')) diagnostic(`${warning.path}: ${warning.message}`, warning.code);
   const errors = diagnostics.filter(item => item.level === 'ERROR');
   if (errors.length > 0) {
@@ -14,5 +12,5 @@ export async function readValidArchitecture(projectRoot: string, requireComplete
       .map(diagnostic => `${diagnostic.code} ${diagnostic.path}: ${diagnostic.message}`)
       .join('\n'));
   }
-  return parsed.model;
+  return baseline.parsed.model;
 }

@@ -2,7 +2,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generateLikeC4Artifacts } from '../../../src/core/likec4/artifact-cache.js';
+import { publishLikeC4Artifacts } from '../../../src/core/likec4/artifact-cache.js';
+import { generateLikeC4 } from '../../../src/core/likec4/generator.js';
 import { likec4CacheDir } from '../../../src/core/likec4/paths.js';
 import { emptySemanticModel, type SemanticModel } from '../../../src/core/model/types.js';
 
@@ -11,6 +12,7 @@ const model: SemanticModel = {
   elementKinds: [{ identity: 'project', contract: 'required', root: true, body: '' }],
   elements: [{ declaration: { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Root.' }, sections: [] }],
 };
+const sources = generateLikeC4(model);
 
 describe('transactional LikeC4 artifact cache', () => {
   it('validates staging before replacing the live cache', async () => {
@@ -19,7 +21,7 @@ describe('transactional LikeC4 artifact cache', () => {
     await fs.mkdir(target, { recursive: true });
     await fs.writeFile(path.join(target, 'old.txt'), 'old');
     try {
-      await generateLikeC4Artifacts(root, model, async args => {
+      await publishLikeC4Artifacts(root, sources, async args => {
         expect(args[0]).toBe('validate');
         expect(await fs.readFile(path.join(args[1]!, 'model.c4'), 'utf8')).toContain('root = project');
       });
@@ -37,7 +39,7 @@ describe('transactional LikeC4 artifact cache', () => {
     await fs.writeFile(path.join(target, 'old.txt'), 'old');
     const before = await fs.stat(target);
     try {
-      await generateLikeC4Artifacts(root, model, async () => undefined);
+      await publishLikeC4Artifacts(root, sources, async () => undefined);
       const after = await fs.stat(target);
 
       expect(after.ino).toBe(before.ino);
@@ -53,9 +55,9 @@ describe('transactional LikeC4 artifact cache', () => {
     await fs.mkdir(target, { recursive: true });
     await fs.writeFile(path.join(target, 'old.txt'), 'old');
     try {
-      await expect(generateLikeC4Artifacts(
+      await expect(publishLikeC4Artifacts(
         root,
-        model,
+        sources,
         async () => undefined,
         async (_source, live) => {
           await fs.rm(path.join(live, 'old.txt'));
@@ -77,7 +79,7 @@ describe('transactional LikeC4 artifact cache', () => {
     await fs.mkdir(target, { recursive: true });
     await fs.writeFile(path.join(target, 'old.txt'), 'old');
     try {
-      await expect(generateLikeC4Artifacts(root, model, async () => {
+      await expect(publishLikeC4Artifacts(root, sources, async () => {
         throw new Error('invalid');
       })).rejects.toThrow('invalid');
       expect(await fs.readFile(path.join(target, 'old.txt'), 'utf8')).toBe('old');

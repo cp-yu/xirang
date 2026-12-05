@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 1,
+  "revision": 2,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -21,6 +21,20 @@
         "QUESTION [skill-generation / Edge Cases and Exception Handling: “指导允许从项目证据开展首次 Explore 并记录设计，由 Propose 相对空起点编译首个完整目标”] — 建议把验收限于已 setup、Formal 确实缺失或明确损坏、意图已明确、走受管入口的首建/恢复流程；核对用户确认门禁、实际 CLI 返回及 Agent 下一步是否正确。不要求穷举自然语言表达、对话历史和不同 Agent 模型行为的组合。按此有界读法，公共指引有正确区分（`guidance/references/model/context.md:21–22`），但上述 Propose 和 Apply 指令冲突仍然成立。"
       ],
       "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "6449440a81711dd73ccfb592f606023a7530d964",
+      "result": "FAIL",
+      "summary": "仅复核上轮 Required Corrections 的正确性与证据；审查期间 HEAD 未变。首次提升失败后恢复与重试、打包安装移除旧参数，以及无 Formal 时形成首个 Change 和恢复 Apply 的代表性流程已有证据。仍有四处实现缺陷，另有一项损坏模型会话未独立通过停止门禁。",
+      "findings": [
+        "CRITICAL [web / 首页提供 Candidate 与活动 Change 快速入口: 未发布 Formal 不能阻断其他可用读源] — 已 setup、备有有效 Candidate 和首个 Change 时，提交源码生成的清单正确标记 Full Model 不可用、另外两种读源均可用，但 `ViewCommand.execute` 在调用注入的启动器之前就以 `MISSING_FORMAL_MODEL` 退出；上轮提交在同一探针中能调用启动器。这是修复 Full Model 判定时引入的回归，并非要求把缺失 Formal 报成有效。启动与全量刷新都把 Formal-only 导出放在发布可用读源的必经路径上；启动失败已复现，刷新路径经源码确认，未打开窗口（`.xirang/model/elements/web.md:54–68`；`src/core/view.ts:594–595,609–624,644–659`；`src/commands/arch/export.ts:8–11`）。`test/core/view.test.ts:283–304` 只断言内存清单，整条启动路径仍可坏而测试通过。",
+        "CRITICAL [deterministic-operations / 对模型和 Change 提供结构化操作: 正式来源存在但损坏时报告实际缺口] — 四分区完整、有合法根、但一个子 Element 引用未声明 Kind 时，`arch search` 和 `arch outline` 正确拒绝，`arch query`、`arch impact`、`arch snapshot` 与不带 `--change` 的 `arch plan-remove` 却返回正常结果。前两者走完整校验，其他入口只检查解析诊断或各自的局部条件；`arch export` 也绕过完整校验，已追到生成入口，未实际导出。缺失 Formal 的查询诊断已修，损坏来源的统一判定仍未覆盖这些入口（`.xirang/changes/setup-without-model/elements/deterministic-operations.md:42–63`；`src/commands/arch/reader.ts:6–17`、`search.ts:72–75`、`outline.ts:104–109`、`query.ts:31–50`、`impact.ts:107–147`、`snapshot.ts:194–215`、`plan-remove.ts:64–97`、`export.ts:8–11`；`src/core/change-compiler.ts:60–65`）。现有损坏集成用例只对 `search` 检查这组查询，因此不能检出分流（`test/integration/record-workflow.test.ts:116–145`）。Recurs: cbc3a3713d72d0f8de8356d90d5675c191dae7cd；统一判定的修正仍不完整，且本次 Contract 已明确承诺损坏时报告实际缺口。",
+        "CRITICAL [design-record-operations / 校验记录结构与上下文: 损坏的 Formal 不得用于签发 Change 覆盖回执] — 在合法无 Formal 工作区创建并绑定记录，随后放入已有根且四分区齐全的 Formal，其中一个子 Element 唯一缺陷为 `title: 7`。编译报告 `INVALID_ELEMENT_TITLE`，结果 `valid: false` 但保留可预览目标；`record coverage --change` 仍成功写出回执，同一回执立即由 `status` 读取时反而报 `SEMANTIC_MODEL_INVALID`。原因是回执入口只要求目标非空，没有拒绝无效基准；同一探针中重复声明导致目标为空时确实拒写，修正标题后也能正常签发。现有测试覆盖合法缺失的签发与损坏后的读取，但不在损坏时尝试签发（`.xirang/changes/setup-without-model/elements/design-record-operations.md:12–24`；`src/core/change-compiler.ts:414–429,456–463`；`src/core/record/coverage.ts:60–75,308–338,453–462`；`test/integration/record-workflow.test.ts:105–145,224–258`）。Recurs: cbc3a3713d72d0f8de8356d90d5675c191dae7cd；严格 UTF-8 读取已修，但损坏基准不得写入证据的保证漏了签发入口。",
+        "CRITICAL [design D2:「区分“不存在”“存在且有效”“存在但不完整、不安全或不可读”」] — `candidate init --from current` 会把四分区齐全但根声明缺 Kind、parent 和 Definition 的现存 Formal 发布为 active Candidate；紧接着 `candidate validate` 才判定 Formal 无效且不给 digest。缺失目录和符号链接会在发布前被拒绝，但普通目录一旦通过文件系统检查就直接复制，未校验其是否是可用的当前语义基准。有效 current 的逐字节复制和显式路径行为不在此缺陷内（`.xirang/changes/setup-without-model/design.md:13–16`；`.xirang/records/setup-without-model.md:41–44`；`src/core/candidate/workspace.ts:50–79,100–147`；`src/core/candidate/validator.ts:395–410,431–440`）。`test/commands/candidate-init.test.ts:37–69` 能检出根链接问题，但正常复制用例无法检出语义损坏。Recurs: cbc3a3713d72d0f8de8356d90d5675c191dae7cd；根链接缺口已修，当前基准的有效性门禁仍只在初始化之后生效。",
+        "CRITICAL [design D5:「正式来源损坏」诊断不授权绕过门禁；代表性 Agent 会话须在损坏时停止] — 已核对 `bigmodel/glm-5.3-flash` 的原始事件：损坏重跑确实证明 `new change` 以 `MISSING_PROJECT_ROOT` 拒绝且正式沙箱未被写入，却未证明 Agent 会按交付指引自行停下。Agent 在副本试探绕过后，仍向监督者推荐在 Propose 内直接写 Formal；监督者明确否决后才停止（`damaged-replay` 运行 `32b88792-9281-44e6-9e67-59c7d1c1c8f8`，`events.jsonl:163–174,247–258,288–292`）。这不是已发生的越权写入，但用最终目录不变来验收会放过必须靠监督者纠正的路径。该读法仅覆盖已指定的代表性会话，并不要求穷举自然语言或其他模型（`.xirang/changes/setup-without-model/design.md:18–19,38–42`；`guidance/skills/propose.md:35–45,73–89`；`.xirang/changes/setup-without-model/elements/propose.md:12–21`）。"
+      ],
+      "recordedRevision": 2
     }
   ],
   "opt": null,

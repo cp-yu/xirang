@@ -146,6 +146,63 @@ describe('built Record CLI workflow', () => {
     }
   }, 30_000);
 
+  it('gates every Formal-only architecture entry and current Candidate on semantic validity', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const managed = path.join(root, '.xirang');
+    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child', kind: 'unknown-kind', parent: 'root' }] }));
+    const output = path.join(root, 'export');
+    for (const args of [
+      ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
+      ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
+      ['arch', 'snapshot'], ['arch', 'plan-remove', 'root'],
+      ['arch', 'export', '--output', output], ['arch', 'validate'],
+      ['candidate', 'init', '--from', 'current', '--json'],
+    ]) {
+      const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8' });
+      expect.soft(result.status, args.join(' ')).toBe(1);
+      expect.soft(result.stdout, args.join(' ')).toBe('');
+      expect.soft(result.stderr, args.join(' ')).toContain('UNDECLARED_ELEMENT_KIND');
+    }
+    await expect(fs.lstat(output)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.lstat(path.join(managed, 'candidate'))).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 30_000);
+
+  it('does not sign coverage against a damaged but readable baseline', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const text = 'Own the project definition.';
+    const file = 'scope.md';
+    const name = 'change-scope';
+    const formal = path.join(root, '.xirang/model');
+    const child = path.join(formal, 'elements/child.md');
+    const childUnit = elementUnit({ identity: 'child', kind: 'domain', parent: 'root', title: 'Child' });
+    await writeProjectModel(root, minimalModel());
+    await fs.writeFile(child, childUnit);
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'change', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: text },
+    ] });
+    run(root, ['record', 'create', file, '--from', payload, '--json']);
+    run(root, ['new', 'change', name]);
+    run(root, ['record', 'bind', file, '--change', name, '--json']);
+    await writeChangeDelta(root, name, {
+      'elements/root.md': `---\noperation: MODIFIED\n${elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: text }).slice(4)}`,
+    });
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: 'scope', result: 'covered', details: [
+      { detail: 'Project definition', location: { element: 'root' }, quote: text },
+    ] }] });
+    const args = ['record', 'coverage', file, '--change', name, '--from', coverage, '--json'];
+    run(root, args);
+    const receipt = path.join(root, '.xirang/changes', name, 'records/scope.coverage.json');
+    const before = await fs.readFile(receipt);
+    await fs.writeFile(child, childUnit.replace('title: "Child"', 'title: 7'));
+    expect(run(root, args, 1).message).toContain('INVALID_ELEMENT_TITLE');
+    expect(await fs.readFile(receipt)).toEqual(before);
+    await fs.writeFile(child, childUnit);
+    run(root, args);
+    expect(run(root, ['status', '--change', name, '--json']).records).toEqual([{ filename: file, coverage: 'current' }]);
+  });
+
   it.each(['LF', 'CRLF'] as const)('promotes exact Build source bytes with %s and retains them in history', async eol => {
     const root = await workspace();
     setupFresh(root);

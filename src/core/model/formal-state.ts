@@ -78,7 +78,7 @@ export async function readFormalBaseline(projectRoot: string, state?: Awaited<Re
 }
 
 /** Complete baseline validity; absence is allowed only by explicitly baseline-aware consumers. */
-export function formalBaselineDiagnostics({ exists, parsed }: Awaited<ReturnType<typeof readFormalBaseline>>, allowAbsent = false): ModelDiagnostic[] {
+export function formalBaselineDiagnostics({ exists, parsed }: Pick<Awaited<ReturnType<typeof readFormalBaseline>>, 'exists' | 'parsed'>, allowAbsent = false): ModelDiagnostic[] {
   if (exists) return [...parsed.diagnostics, ...validateSemanticModel(parsed.model, parsed.diagnostics)];
   return allowAbsent || parsed.diagnostics.length ? parsed.diagnostics : [MISSING_FORMAL_MODEL];
 }

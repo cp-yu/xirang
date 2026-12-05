@@ -47,6 +47,7 @@
 ## Required Corrections
 
 - [x] [code_fix] 首次 Build 提升失败后恢复到未建模状态，并允许用同一 Candidate 重试。
-- [x] [code_fix] 统一首建入口对已初始化、Formal 缺失、Formal 损坏的判定；普通 Formal 查询不报告为空模型。
+- [x] [code_fix] 统一已有查询、`current` Candidate、Change 创建与覆盖签发对正式基准的有效性判定；损坏报告实际缺口而不产生新制品。
 - [x] [code_fix] 让实际打包安装入口不再传旧参数，保护已有工作区不被旧调用刷新。
-- [x] [code_fix] 在已有 CLI 入口按需交付首建指引，保留恢复门禁；正常项目不增加预检或常驻首建流程。
+- [x] [code_fix] 在已有 CLI 入口按需交付首建指引，保留恢复门禁；损坏基准不得绕过；正常项目不增加预检或常驻首建流程。
+- [x] [code_fix] 在 Formal 不可用时仍启动和刷新 Browser，并保留可用的独立读源。

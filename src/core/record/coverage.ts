@@ -8,6 +8,7 @@ import { unified } from 'unified';
 import { compileChangeDelta } from '../change-compiler.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readDeltaTree, readModelTree } from '../model/parser.js';
 import { archiveSnapshotFingerprint } from '../model/transaction.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../model/formal-state.js';
 import { emptySemanticModel, relationshipIdentity, type ModelDiagnostic, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest, type CandidateDigestEntry } from '../candidate/digest.js';
 import { canonicalJson } from '../semantic-diff.js';
@@ -68,9 +69,12 @@ async function readTargetModel(projectRoot: string, target: RecordTarget): Promi
     return { directory, model: parsed.model, fingerprint: computeCandidateDigest([...files].map(([path, bytes]) => ({ path, bytes }))) };
   }
   const directory = await assertChangeDirectory(projectRoot, target.change!);
+  const baseline = await readFormalBaseline(projectRoot);
+  const formalErrors = formalBaselineDiagnostics(baseline, true).filter(item => item.level === 'ERROR');
+  if (formalErrors.length) gateFail('CHANGE_VALIDATION_FAILED', formalErrors.map(item => `${item.code}: ${item.message}`).join('; '));
   const delta = await readDeltaTree(directory);
   const deltaFiles = decodeSemanticFiles(delta, undefined, 'delta');
-  const { compiled, base } = await compileChangeDelta(projectRoot, target.change!, { deltaFiles });
+  const { compiled, base } = await compileChangeDelta(projectRoot, target.change!, { base: baseline.parsed, deltaFiles });
   if (!compiled.target) gateFail('CHANGE_VALIDATION_FAILED', compiled.diagnostics.filter(item => item.level === 'ERROR').map(item => item.message).join('; '));
   return { directory, model: compiled.target, fingerprint: archiveSnapshotFingerprint(delta), base: base.model };
 }

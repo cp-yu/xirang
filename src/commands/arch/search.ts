@@ -69,7 +69,7 @@ export async function searchArchitecture(
     throw new Error('Search limit must be a positive integer');
   }
 
-  const model = await readValidArchitecture(projectRoot, true);
+  const model = await readValidArchitecture(projectRoot);
   const candidates: RankedCandidate[] = [];
 
   for (const element of model.elements) {
