@@ -16,34 +16,40 @@ async function directoryExists(directory: string): Promise<boolean> {
   return true;
 }
 
+/** The setup boundary is independent of any Formal, Candidate or recovery directory. */
+export async function workspaceSetupIssue(projectRoot: string): Promise<ModelDiagnostic | undefined> {
+  const workspace = path.dirname(modelRoot(projectRoot));
+  try {
+    if (!await directoryExists(workspace)) return missingWorkspace();
+  } catch (error) {
+    return { level: 'ERROR', code: 'INVALID_SEMANTIC_DIRECTORY', path: '.xirang', message: (error as Error).message };
+  }
+  try {
+    const config = projectConfigPath(projectRoot).path;
+    if (!(await fs.lstat(config)).isFile()) return missingWorkspace(`${config} must be a regular file.`);
+  } catch (error) {
+    return missingWorkspace((error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : (error as Error).message);
+  }
+}
+
+function missingWorkspace(message = 'Semantic Model unavailable: run xirang setup first.'): ModelDiagnostic {
+  return { level: 'ERROR', code: 'MISSING_WORKSPACE', path: '.xirang', message };
+}
+
+export async function requireWorkspaceSetup(projectRoot: string): Promise<void> {
+  const issue = await workspaceSetupIssue(projectRoot);
+  if (issue) throw Object.assign(new Error(`${issue.code}: ${issue.message}`), { code: issue.code });
+}
+
 /** Check managed ancestors before reading any model bytes. */
 export async function inspectFormalLocation(projectRoot: string): Promise<{ exists: boolean; diagnostics: ModelDiagnostic[] }> {
-  const root = modelRoot(projectRoot);
-  const diagnostics: ModelDiagnostic[] = [];
-  const check = async (directory: string, relative: string): Promise<boolean> => {
-    try {
-      return await directoryExists(directory);
-    } catch (error) {
-      diagnostics.push({ level: 'ERROR', code: 'INVALID_SEMANTIC_DIRECTORY', path: relative, message: (error as Error).message });
-      return false;
-    }
-  };
-  const workspace = await check(path.dirname(root), '.xirang');
-  if (!workspace && !diagnostics.length) {
-    diagnostics.push({ level: 'ERROR', code: 'MISSING_WORKSPACE', path: '.xirang',
-      message: 'Semantic Model unavailable: run xirang setup first.' });
-  } else if (workspace) {
-    try {
-      const config = projectConfigPath(projectRoot).path;
-      if (!(await fs.lstat(config)).isFile()) throw new Error(`${config} must be a regular file.`);
-    } catch (error) {
-      diagnostics.push({ level: 'ERROR', code: 'MISSING_WORKSPACE', path: '.xirang',
-        message: (error as NodeJS.ErrnoException).code === 'ENOENT'
-          ? 'Semantic Model unavailable: run xirang setup first.' : (error as Error).message });
-    }
+  const workspaceIssue = await workspaceSetupIssue(projectRoot);
+  if (workspaceIssue) return { exists: false, diagnostics: [workspaceIssue] };
+  try {
+    return { exists: await directoryExists(modelRoot(projectRoot)), diagnostics: [] };
+  } catch (error) {
+    return { exists: false, diagnostics: [{ level: 'ERROR', code: 'INVALID_SEMANTIC_DIRECTORY', path: '.', message: (error as Error).message }] };
   }
-  const exists = diagnostics.length === 0 && await check(root, '.');
-  return { exists, diagnostics };
 }
 
 /** Read bytes and parse once, preserving partial evidence for Change diagnostics. */

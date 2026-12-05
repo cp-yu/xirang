@@ -172,7 +172,7 @@ program
       const viewCommand = new ViewCommand();
       await viewCommand.execute('.', { listen: options.listen, port: options.port, json: options.json });
     } catch (error) {
-      diagnostic((error as Error).message);
+      diagnostic(describeError(error));
       process.exit(1);
     }
   });

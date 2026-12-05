@@ -8,7 +8,7 @@ import { unified } from 'unified';
 import { compileChangeDelta } from '../change-compiler.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readDeltaTree, readModelTree } from '../model/parser.js';
 import { archiveSnapshotFingerprint } from '../model/transaction.js';
-import { formalBaselineDiagnostics, readFormalBaseline } from '../model/formal-state.js';
+import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { emptySemanticModel, relationshipIdentity, type ModelDiagnostic, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest, type CandidateDigestEntry } from '../candidate/digest.js';
 import { canonicalJson } from '../semantic-diff.js';
@@ -312,6 +312,7 @@ export interface RecordCoverageResult {
 export async function recordCoverage(
   projectRoot: string, explorationId: string, target: RecordTarget, input: unknown,
 ): Promise<RecordCoverageResult> {
+  await requireWorkspaceSetup(projectRoot);
   return withRecordWriteLock(projectRoot, async () => {
     const source = await loadSource(projectRoot, explorationId, target);
     const sourceVersion = source.sourceVersion;

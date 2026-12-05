@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { formalBaselineDiagnostics, inspectFormalLocation, readFormalBaseline } from '../model/formal-state.js';
+import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
 import { compareUtf8Bytes } from './canonical.js';
 
@@ -133,8 +133,7 @@ export async function initializeCandidate(
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  const workspaceIssue = (await inspectFormalLocation(projectRoot)).diagnostics.find(issue => issue.path === '.xirang');
-  if (workspaceIssue) throw new Error(`${workspaceIssue.code}: ${workspaceIssue.message}`);
+  await requireWorkspaceSetup(projectRoot);
   if (await exists(candidate)) throw new Error('An active .xirang/candidate workspace already exists.');
 
   const staging = path.join(xirangRoot, `.candidate-${randomUUID()}`);
@@ -206,6 +205,7 @@ export async function getCandidateStatus(projectRootInput: string): Promise<Cand
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
+  await requireWorkspaceSetup(projectRoot);
   const history = await historyStatus(xirangRoot);
 
   if (!await exists(candidate)) {

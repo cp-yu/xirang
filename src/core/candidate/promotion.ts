@@ -17,6 +17,7 @@ import {
   SEMANTIC_PARTITIONS,
   type SemanticDirectoryTransactionFileSystem,
 } from '../model/transaction.js';
+import { requireWorkspaceSetup } from '../model/formal-state.js';
 import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
 import { validateSemanticModel } from '../model/validator.js';
@@ -174,7 +175,8 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
 export async function recoverPendingCandidatePromotions(projectRootInput: string): Promise<void> {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
-  if (!await assertRegularDirectories([projectRoot, xirangRoot], 'INVALID_CANDIDATE_PATH', 'Candidate', true)) return;
+  await assertRegularDirectories([projectRoot, xirangRoot], 'INVALID_CANDIDATE_PATH', 'Candidate', true);
+  await requireWorkspaceSetup(projectRoot);
   const entries = await fs.readdir(xirangRoot, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;

@@ -13,7 +13,7 @@ import {
   type ChangeDiff,
 } from '../semantic-diff.js';
 import { parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
-import { formalBaselineDiagnostics, readFormalBaseline } from '../model/formal-state.js';
+import { formalBaselineDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
 import { validateSemanticModel } from '../model/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
@@ -341,22 +341,24 @@ export async function validateCandidateDirectory(
   if (parent) {
     for (const component of parent.split(path.sep)) ancestors.push(path.join(ancestors.at(-1)!, component));
   }
+  const unavailable = (issue: ChangeDiagnostic): CandidateSnapshotValidation => ({
+    result: {
+      valid: false, diagnostics: [issue], inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [], views: [] }, bytes: 0 },
+      comparison: { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' },
+    },
+    snapshot: { root: candidateRoot, files: [], reviewDigest: computeCandidateDigest([]) },
+    candidateValid: false,
+    parsed: null,
+  });
+  const workspaceIssue = await workspaceSetupIssue(projectRoot);
+  if (workspaceIssue?.code === 'MISSING_WORKSPACE') return unavailable({ ...workspaceIssue, source: 'formal' });
   let readable = false;
   try {
     readable = await assertRegularDirectories(ancestors, 'INVALID_CANDIDATE_PATH', 'Candidate', true);
   } catch (error) {
     const issue = error as NodeJS.ErrnoException;
     if (issue.code !== 'INVALID_CANDIDATE_PATH') throw error;
-    diagnostics.push(diagnostic(issue.code, path.relative(projectRoot, issue.path!) || '.', issue.message));
-    return {
-      result: {
-        valid: false, diagnostics, inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [], views: [] }, bytes: 0 },
-        comparison: { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' },
-      },
-      snapshot: { root: candidateRoot, files: [], reviewDigest: computeCandidateDigest([]) },
-      candidateValid: false,
-      parsed: null,
-    };
+    return unavailable(diagnostic(issue.code, path.relative(projectRoot, issue.path!) || '.', issue.message));
   }
   const rootStat = readable ? await fs.lstat(candidateRoot).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;

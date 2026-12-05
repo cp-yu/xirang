@@ -94,6 +94,53 @@ describe('built Record CLI workflow', () => {
     await expect(fs.lstat(path.join(managed, 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('checks setup before Candidate recovery, coverage writes, or semantic completions', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const managed = path.join(root, '.xirang');
+    await writeProjectModel(root, minimalModel({ elements: [{
+      identity: 'scoped', definition: 'Keep the confirmed scope.',
+      sections: '## Specification\n\n### Section: Confirmed scope\nThe project SHALL retain its scope.',
+    }] }));
+    const file = 'build-scope.md';
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep the confirmed scope.' },
+    ] });
+    run(root, ['record', 'create', file, '--from', payload, '--json']);
+    run(root, ['candidate', 'init', '--from', 'current']);
+    const candidate = path.join(managed, 'candidate');
+    await fs.copyFile(path.join(managed, 'records', file), path.join(candidate, 'record-source.md'));
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: 'scope', result: 'covered', details: [
+      { detail: 'scope', location: { element: 'scoped' }, quote: 'Keep the confirmed scope.' },
+    ] }] });
+    const args = ['record', 'coverage', file, '--candidate', '--from', coverage, '--json'];
+    run(root, args);
+    expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
+    const receipt = path.join(candidate, 'record-coverage.json');
+    const before = await fs.readFile(receipt);
+    const config = path.join(managed, 'config.yaml');
+    await fs.rename(config, path.join(root, 'saved-config.yaml'));
+    const pending = path.join(managed, '.candidate-promotion-interrupted');
+    await fs.mkdir(pending);
+    const pendingFile = path.join(pending, 'preserve.txt');
+    await fs.writeFile(pendingFile, 'unchanged');
+
+    const { message } = run(root, args, 1);
+    expect(message).toContain('MISSING_WORKSPACE');
+    expect(await fs.readFile(receipt)).toEqual(before);
+    expect(run(root, ['__complete', 'contracts'])).toBe('');
+    for (const command of [['init', '--from', 'clean'], ['promote', '--digest', '0'.repeat(64)], ['status']]) {
+      expect(run(root, ['candidate', ...command, '--json'], 1).message).toContain('MISSING_WORKSPACE');
+      expect(await fs.readFile(pendingFile, 'utf8')).toBe('unchanged');
+    }
+    expect(run(root, ['candidate', 'validate', '--json'], 1).diagnostics).toMatchObject([{ code: 'MISSING_WORKSPACE' }]);
+
+    await fs.rename(path.join(root, 'saved-config.yaml'), config);
+    expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
+    expect(run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1).message).toContain('digest mismatch');
+    await expect(fs.lstat(pending)).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 25_000);
+
   it('does not use a damaged Formal as a first Change or Candidate baseline or a Record context', async () => {
     const root = await workspace();
     setupFresh(root);

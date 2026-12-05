@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 4,
+  "revision": 5,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -63,6 +63,21 @@
         "QUESTION [web / 支持分层语义浏览: “独立可读的 Candidate 或活动 Change 仍可选择”] — 建议把损坏 Formal 下的 Change 浏览承诺限于编译器仍能形成完整目标、所用输入可确定且目标自身通过语义校验的情况。更宽的读法还要求从被拒绝或省略的单元恢复本意；外部 Markdown/YAML 与 Delta 的组合会不断产生新的恢复情形。按有界读法，完整替换错误标题仍属于必须能浏览的情形；若编译器因输入缺失或不确定而没有目标，本次不判为违规（`src/core/change-compiler.ts:97–120,449–456`）。"
       ],
       "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "89a6efca0e05d1960914a0dee3881c913ddd42d1",
+      "result": "FAIL",
+      "summary": "仅复核本轮四项修正及受影响行为的正确性与验收证据；HEAD 未移动。上轮的主场景已通过：未 setup 的普通模型入口拒绝读取，完整声明替换损坏标题后可只读浏览 Change 且仍禁止交付，冷启动修复能同时更新持久缓存和临时 live 目录，发布失败可在 Browser 中显示。隔离探针仍复现以下六项阻断。",
+      "findings": [
+        "CRITICAL [design D2:「先确认已 setup、受管路径安全可读」] — 有上次中断留下的提升暂存目录但无 setup 配置时，`candidate promote` 最终报告 `MISSING_WORKSPACE`，却已删除无 marker 的暂存目录。`candidate init` 的 CLI action 也在初始化检查之前调用同一恢复入口；有 marker 时该入口还可恢复 Candidate 或处理 Formal 与历史。直接初始化、没有暂存目录的拒绝路径正常；现有测试不保留中断状态，因此命令先改盘再拒绝也能通过（`src/commands/candidate.ts:77–85`；`src/core/candidate/promotion.ts:139–185,204–212`；`src/core/candidate/workspace.ts:129–142`；`test/integration/record-workflow.test.ts:58–94`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；普通入口已修，恢复副作用仍在门禁之前。",
+        "CRITICAL [design D2:「先确认已 setup、受管路径安全可读」] — 统一检查留在 Formal 读取器，直接读取受管模型的入口未全部接入。保留合法 Candidate 和 Build Record、删除 setup 配置后，`record coverage --candidate` 仍签发并写入 `record-coverage.json`；同一工作区的 Formal Contract 补全读取器也仍从实际 Formal 返回 `root`，该结果由 shell 补全输出。相对地，`arch search`、current 初始化和 Browser 启动对裸目录、仅占位、合法非空三种缺配置状态均拒绝；named Change 的 coverage 也经过严格基准检查。现有缺配置测试未走 Candidate 签发或补全（`src/core/model/formal-state.ts:31–55`；`src/commands/record.ts:91–94`；`src/core/record/coverage.ts:52–79,312–338`；`src/utils/item-discovery.ts:29–32`；`src/commands/completion.ts:282–287`；`test/integration/record-workflow.test.ts:58–94`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；统一门禁修正未覆盖这两类直接读源。",
+        "CRITICAL [web / 支持分层语义浏览: 完整、可确定且通过校验的 Change 目标可以只读浏览] — 一个身份唯一的子 Element 带有游离正文、非法 Section 标题或无标题 Acceptance Case 时，Change 用 REMOVED 删除整个 Element。三组探针中编译器均能形成完整目标，独立模型校验均无错误，交付均仍被阻止；Browser 却发布空图并报告目标不可用。这里无需恢复坏文本的含义：整个 Contract 随已确定的宿主被删除。`readOnlyTarget()` 只认可错误标注的精确单元被直接替换，没有处理删除宿主已消除其全部 Contract 错误；部分 Contract 错误也没有精确单元标注。替换标题、Kind、View 或具名损坏 Section 的正例通过；重复身份和目标自身无效的反例正确拒绝。现有标题替换测试无法检出宿主删除分支（`.xirang/changes/setup-without-model/elements/web.md:22–26`；`src/core/model/parser.ts:126–169,205–250,444–462`；`src/core/model/delta.ts:440–471`；`src/core/change-compiler.ts:440–453`；`src/core/view.ts:355–360`；`test/core/view.test.ts:319–350`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；标题替换已修，本轮确认的有界读法内仍有确定目标被拒。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 修复后重新发布，指纹与 live 内容一致] — 先让 `model.c4` 从 A 换成 B，再注入后续文件发布失败和 `model.c4` 回滚失败。错误期间保留 A 的 manifest 并报告复合错误是正确的；但把 Formal 修回 A 后，服务清空诊断并报有效，持久 live 仍含 B。冷启动的临时 live 也复现同一机制：修到与降级 manifest 同指纹的合法空态，只修好了持久目录，临时 live 仍含 B。两者修到第三版均会重新发布。失败后仍使用上次成功或 manifest 的指纹跳过写入，没有先确认对应目录确实恢复了那些字节。现有复合失败测试在第一个发生内容变化的文件被替换前阻断，且重试使用不同标题，无法检出这个分支（`src/core/view.ts:631–644,671–690`；`src/core/likec4/artifact-cache.ts:14–28,72–91`；`test/core/view.test.ts:1013–1075`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；冷启动正常修复已通过，复合失败后的同指纹重试仍不完整。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 恢复失败时保留备份] — 损坏 Formal 冷启动后，在临时 live 上触发发布和恢复均失败。Browser 诊断给出的备份路径在会话内存在，但未经任何成功重试而正常结束会话后，该路径即为 `ENOENT`。缓存发布器保留备份，外层 `ViewCommand` 却递归删除包含该备份的整个临时父目录。持久目录分支不受这次清理影响；现有测试只检查运行中的持久目录备份（`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:12–16`；`src/core/likec4/artifact-cache.ts:50–57,67–91`；`src/core/view.ts:626–644,713–727`；`test/core/view.test.ts:1034–1079`）。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 启动失败也报告原始发布及恢复错误] — 正常启动要更新已有持久缓存，若发布和恢复都失败，随后用于降级启动的临时缓存也无法发布，命令只抛出临时发布错误。隔离探针确认持久备份仍在，但输出丢失了原发布错误、原恢复错误和可找回的备份路径。原因是启动分支先 `await` 降级发布，再记录原复合诊断；降级成功时这条诊断可以传递，已启动后的刷新分支也能报告。现有刷新故障测试不经过该启动分支（`src/core/view.ts:613–615,631–645,671–687`；`src/core/likec4/artifact-cache.ts:72–91`；`test/core/view.test.ts:1034–1079`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；运行中错误通道已修，启动降级失败仍会吞掉主故障。"
+      ],
+      "recordedRevision": 5
     }
   ],
   "opt": null,

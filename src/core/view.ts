@@ -630,16 +630,29 @@ export class ViewCommand {
       // publish to the persistent cache as well as the isolated live directory on recovery.
       const cache = likec4CacheDir(projectRoot);
       let live = runtimeSnapshot.model.valid ? cache : path.join(snapshotDirectory, 'sources');
-      let cachedFingerprint: string | undefined;
+      const published = new Map<string, string>();
+      const publish = async (directory: string, model: ViewRuntimeSemanticModel) => {
+        if (published.get(directory) === model.sourceFingerprint) return;
+        // Even a failure during rollback makes the bytes at this destination unconfirmed.
+        published.delete(directory);
+        await publishLikeC4Directory(directory, Object.entries(model.likec4Sources), {
+          // A hot session's temporary live backup must outlast cleanup if rollback fails.
+          backupParent: directory === cache ? undefined : os.tmpdir(),
+        });
+        published.set(directory, model.sourceFingerprint);
+      };
       try {
-        await publishLikeC4Directory(live, Object.entries(runtimeSnapshot.model.likec4Sources));
-        if (live === cache) cachedFingerprint = runtimeSnapshot.modelFingerprint;
+        await publish(live, runtimeSnapshot.model);
       } catch (error) {
         if (live !== cache) throw error;
         const issue = cachePublicationIssue(cache, error);
         const model = buildSemanticModelSource(undefined, projectRoot, [issue]);
         live = path.join(snapshotDirectory, 'sources');
-        await publishLikeC4Directory(live, Object.entries(model.likec4Sources));
+        try {
+          await publish(live, model);
+        } catch (fallbackError) {
+          throw new AggregateError([error, fallbackError], 'Unable to publish the managed LikeC4 cache or start its temporary fallback');
+        }
         runtimeSnapshot = { ...runtimeSnapshot, model, modelFingerprint: model.sourceFingerprint, authoredViews: {} };
         diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
       }
@@ -668,17 +681,12 @@ export class ViewCommand {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyCandidate: true });
             }
           }
-          if (next.model.valid && next.modelFingerprint !== cachedFingerprint) {
-            const target = next.modelFingerprint;
-            const sources = Object.entries(next.model.likec4Sources);
+          if (next.model.valid) {
             let publishing = cache;
             try {
-              await publishLikeC4Directory(cache, sources);
-              if (live !== cache && target !== runtimeSnapshot.modelFingerprint) {
-                publishing = live;
-                await publishLikeC4Directory(live, sources);
-              }
-              cachedFingerprint = target;
+              await publish(cache, next.model);
+              publishing = live;
+              await publish(live, next.model);
             } catch (error) {
               const issue = cachePublicationIssue(publishing, error);
               const model = { ...runtimeSnapshot.model, valid: false, diagnostics: [...next.model.diagnostics, issue] };

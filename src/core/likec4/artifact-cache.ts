@@ -37,17 +37,17 @@ export function publishLikeC4Artifacts(
   runner?: LikeC4Runner,
   publisher?: (source: string, target: string) => Promise<void>,
 ): Promise<string> {
-  return publishLikeC4Directory(likec4CacheDir(projectRoot), sources, runner, publisher);
+  return publishLikeC4Directory(likec4CacheDir(projectRoot), sources, { runner, publisher });
 }
 
 /** Generate and validate a complete cache before replacing the last-known-good contents. */
 export async function publishLikeC4Directory(
   target: string,
   sources: Iterable<readonly [string, string]>,
-  runner: LikeC4Runner = runLikeC4,
-  publisher: (source: string, target: string) => Promise<void> = publishDirectory,
+  options: { runner?: LikeC4Runner; publisher?: (source: string, target: string) => Promise<void>; backupParent?: string } = {},
 ): Promise<string> {
   const parent = path.dirname(target);
+  const { runner = runLikeC4, publisher = publishDirectory, backupParent = parent } = options;
   if (!(await fs.lstat(parent)).isDirectory()) throw new Error(`Unsafe LikeC4 cache parent: ${parent}`);
   const current = await fs.lstat(target).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;
@@ -65,7 +65,7 @@ export async function publishLikeC4Directory(
     await runner(['validate', staging, '--no-layout']);
 
     if (current) {
-      backup = await fs.mkdtemp(path.join(parent, '.cache-likec4-backup-'));
+      backup = await fs.mkdtemp(path.join(backupParent, '.cache-likec4-backup-'));
       await fs.cp(target, backup, { recursive: true });
     }
 

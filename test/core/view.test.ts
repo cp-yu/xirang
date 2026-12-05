@@ -15,6 +15,7 @@ import {
   type ViewRuntimeSnapshot,
 } from '../../src/core/view.js';
 import { runLikeC4 } from '../../src/commands/arch/runner.js';
+import { describeError } from '../../src/utils/output.js';
 import { definitionExcerpt } from '../../src/core/likec4/definition.js';
 import { likec4CacheDir } from '../../src/core/likec4/paths.js';
 import { compileChange } from '../../src/core/change-compiler.js';
@@ -345,6 +346,29 @@ describe('ViewCommand', () => {
     await fs.writeFile(child, childUnit);
     await fs.writeFile(path.join(path.dirname(root), 'ambiguous.md'), '---\nthis is not a valid declaration\n---\n');
     expect((await buildViewRuntimeSnapshot(tempDir)).changes[change]?.targetUnavailable).toBe(true);
+  });
+
+  it.each([
+    'outside any Contract section',
+    '## Specification\n\n### Section:\nInvalid section title',
+    '## Specification\n\n### Section: Details\nMUST be detailed.\n\n#### Acceptance Case:\nInvalid case title',
+  ])('browses a determinate Change that removes the host of a damaged Contract', async body => {
+    await writeProjectModel(tempDir, minimalModel({ elements: [
+      { identity: 'broken', sections: body }, { identity: 'kept' },
+    ] }));
+    const file = 'elements/broken.md';
+    await writeChangeDelta(tempDir, 'repair', {
+      [file]: '---\nentity: element-declaration\nidentity: broken\noperation: REMOVED\n---\n',
+    });
+    await writeChangeDelta(tempDir, 'keeps-damage', {
+      'elements/kept.md': elementUnit({ identity: 'kept' }).replace('---\n', '---\noperation: MODIFIED\n'),
+    });
+    const snapshot = await buildViewRuntimeSnapshot(tempDir);
+    expect(snapshot.model.valid).toBe(false);
+    expect(snapshot.changes.repair).toMatchObject({ valid: false, comparisonUnavailable: true, targetUnavailable: false });
+    expect(Object.keys(snapshot.changes.repair!.likec4ElementPaths!).sort()).toEqual(['kept', 'root']);
+    expect(snapshot.changes.repair!.diff).toBeUndefined();
+    expect(snapshot.changes['keeps-damage']?.targetUnavailable).toBe(true);
   });
 
   it('starts with the independently valid Candidate when Formal is damaged', async () => {
@@ -1078,6 +1102,90 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
       }
     }).execute(tempDir);
   }, 10_000);
+
+  // Fail after the changed model.c4 has reached live, then also fail to restore it.
+  function interruptCacheAfterModelWrite(target: string, failFallback = false) {
+    const rename = fs.rename.bind(fs);
+    let phase: 'publish' | 'restore' | 'done' = 'publish';
+    return vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (phase === 'publish' && to === path.join(target, 'relations.c4')) {
+        phase = 'restore';
+        throw new Error('R5 publication interrupted');
+      }
+      if (phase === 'restore' && to === path.join(target, 'model.c4')) {
+        phase = 'done';
+        throw new Error('R5 rollback interrupted');
+      }
+      if (failFallback && phase === 'done' && path.basename(path.dirname(String(to))) === 'sources') {
+        throw new Error('R5 fallback unavailable');
+      }
+      return rename(from, to);
+    });
+  }
+
+  for (const mode of ['warm', 'cold', 'cold-then-exit'] as const) {
+    it(`checks actual live contents after a partial cache write (${mode})`, async ctx => {
+      if (!(await fsWatchSupported())) return ctx.skip();
+      await writeProjectModel(tempDir, minimalModel());
+      const formal = path.join(tempDir, '.xirang', 'model');
+      const unit = path.join(formal, 'elements', 'root.md');
+      const original = await fs.readFile(unit, 'utf8');
+      const cache = likec4CacheDir(tempDir);
+      if (mode !== 'warm') await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: 7'));
+      let backup: string | undefined;
+      let oldCache: string | undefined;
+      try {
+        await new ViewCommand(async ({ changeManifestFile, likec4SourceDir: live }) => {
+          const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+          const before = await readManifest();
+          const liveModel = path.join(live, 'model.c4');
+          oldCache = await fs.readFile(liveModel, 'utf8');
+          const publisher = interruptCacheAfterModelWrite(live);
+          try {
+            await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Partially published'));
+            await expect.poll(async () => (await readManifest()).model.diagnostics.at(-1)?.message, { timeout: 5_000 })
+              .toContain('R5 rollback interrupted');
+            const failure = (await readManifest()).model.diagnostics.at(-1)!.message;
+            expect(failure).toContain('R5 publication interrupted');
+            backup = failure.match(/backup retained at ([^\n]+)/)?.[1];
+            expect(backup).toBeDefined();
+            expect(await fs.readFile(liveModel, 'utf8')).toContain('Partially published');
+            expect((await readManifest()).modelFingerprint).toBe(before.modelFingerprint);
+            if (mode === 'cold-then-exit') return;
+
+            if (mode === 'warm') await fs.writeFile(unit, original);
+            else await fs.rename(formal, path.join(tempDir, 'old-model'));
+            await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
+            expect((await readManifest()).modelFingerprint).toBe(before.modelFingerprint);
+            expect(await fs.readFile(liveModel, 'utf8')).toBe(oldCache);
+            expect(await fs.readFile(path.join(cache, 'model.c4'), 'utf8')).toBe(oldCache);
+          } finally { publisher.mockRestore(); }
+        }).execute(tempDir);
+        expect(await fs.readFile(path.join(backup!, 'model.c4'), 'utf8')).toBe(oldCache);
+      } finally {
+        if (backup) await fs.rm(backup, { recursive: true, force: true });
+      }
+    }, 10_000);
+  }
+
+  it('retains both cache failures when the fallback directory cannot start', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    await new ViewCommand(async () => undefined).execute(tempDir);
+    const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
+    await fs.writeFile(unit, (await fs.readFile(unit, 'utf8')).replace(/^title:.*$/m, 'title: Replacing previous cache'));
+    const launch = vi.fn<ViewLauncher>();
+    const publisher = interruptCacheAfterModelWrite(likec4CacheDir(tempDir), true);
+    try {
+      const failure = await new ViewCommand(launch).execute(tempDir).then(() => '', describeError);
+      expect(launch).not.toHaveBeenCalled();
+      expect(failure).toContain('R5 publication interrupted');
+      expect(failure).toContain('R5 rollback interrupted');
+      expect(failure).toContain('R5 fallback unavailable');
+      const backup = failure.match(/backup retained at ([^\n]+)/)?.[1];
+      expect(backup).toBeDefined();
+      expect(await fs.readFile(path.join(backup!, 'model.c4'), 'utf8')).not.toContain('Replacing previous cache');
+    } finally { publisher.mockRestore(); }
+  });
 
   it('regenerates artifacts on a model edit through the watcher', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();

@@ -443,12 +443,19 @@ export async function compileChangeDelta(
         .some(issue => issue.level === 'ERROR')) return null;
       // Only a complete operation on the affected unit can discard its parse error.
       // A dropped/ambiguous unit or malformed content without known ownership cannot be inferred.
-      const replaced = new Set(determinateDelta.entries.filter(entry => entry.operation !== 'ADDED')
-        .map(entry => identityKey(entry.entity, entry.identity)));
+      const replaced = new Set<string>();
+      const removedHosts = new Set<string>();
+      for (const { entity, identity, operation } of determinateDelta.entries) {
+        if (operation !== 'ADDED') replaced.add(identityKey(entity, identity));
+        if (operation === 'REMOVED' && entity === 'element-declaration') removedHosts.add(identity);
+      }
       if (base.diagnostics.some(issue => {
         if (issue.level !== 'ERROR') return false;
+        if (issue.omittedOwner) return true;
+        // A determinate Element removal also discards every diagnostic from its Contract.
+        if (issue.entity === 'element-declaration' && issue.identity && removedHosts.has(issue.identity)) return false;
         const unit = issue[DIAGNOSTIC_UNIT];
-        return issue.omittedOwner || !unit || !replaced.has(identityKey(unit.entity, unit.identity));
+        return !unit || !replaced.has(identityKey(unit.entity, unit.identity));
       })) return null;
       return validateSemanticModel(applied.expected).some(issue => issue.level === 'ERROR') ? null : applied.expected;
     },
