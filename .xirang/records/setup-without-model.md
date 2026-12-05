@@ -57,6 +57,14 @@ entries:
     nature: normative
     decision: accepted
     content: Formal 损坏时，活动 Change 的只读浏览限于编译器能从完整、可确定的输入形成完整目标且目标独立通过完整语义校验的情况。显示 Change 目标和 Formal 损坏诊断，明确 Formal 比较不可用；不因此允许交付。正例：Formal 根标题类型错误，但 Change 用完整声明替换它，仍能只读展示修复后的目标；比较不可用，交付仍被阻止。反例：输入缺失、作用对象不确定或目标校验失败时报告原因，不猜测输入，不拿 Formal 旧图冒充 Change 目标。
+  - identity: candidate-recovery-assumes-managed-paths-unchanged
+    nature: normative
+    decision: accepted
+    content: Candidate 提升中断后的自动恢复，不覆盖人为将事务受管目录换成符号链接的特殊场景。不为这个场景扩展恢复机制，已有的受管路径安全检查继续适用；没有发生该替换的中断恢复以及正式模型提升前确认等其他门禁不变。
+  - identity: browser-rebuilds-cache-from-semantic-source
+    nature: normative
+    decision: accepted
+    content: Semantic Model 文本是权威，浏览器的 LikeC4 磁盘缓存只从当前来源文本构建，不从旧缓存恢复，也不为恢复保留磁盘备份。来源有效就生成并发布新缓存；构建或发布失败显示具体诊断，不把半成品当成当前 Browser 结果；来源修好后重新构建。已打开页面可继续显示已加载的上次有效图，但必须明确标注不是当前结果；冷启动不把旧磁盘缓存当成有效模型。原有 Formal 比较与交付门禁不放宽，Formal 修好后不继续沿用比较不可用的旧标记。
 structure:
   elements: []
   relationships: []

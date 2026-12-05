@@ -37,17 +37,17 @@ export function publishLikeC4Artifacts(
   runner?: LikeC4Runner,
   publisher?: (source: string, target: string) => Promise<void>,
 ): Promise<string> {
-  return publishLikeC4Directory(likec4CacheDir(projectRoot), sources, { runner, publisher });
+  return publishLikeC4Directory(likec4CacheDir(projectRoot), sources, { runner, publisher, restoreOnFailure: true });
 }
 
-/** Generate and validate a complete cache before replacing the last-known-good contents. */
+/** Generate and validate a complete cache from sources, independently of any previous cache. */
 export async function publishLikeC4Directory(
   target: string,
   sources: Iterable<readonly [string, string]>,
-  options: { runner?: LikeC4Runner; publisher?: (source: string, target: string) => Promise<void>; backupParent?: string } = {},
+  options: { runner?: LikeC4Runner; publisher?: (source: string, target: string) => Promise<void>; restoreOnFailure?: boolean } = {},
 ): Promise<string> {
   const parent = path.dirname(target);
-  const { runner = runLikeC4, publisher = publishDirectory, backupParent = parent } = options;
+  const { runner = runLikeC4, publisher = publishDirectory, restoreOnFailure = false } = options;
   if (!(await fs.lstat(parent)).isDirectory()) throw new Error(`Unsafe LikeC4 cache parent: ${parent}`);
   const current = await fs.lstat(target).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;
@@ -64,8 +64,8 @@ export async function publishLikeC4Directory(
     }
     await runner(['validate', staging, '--no-layout']);
 
-    if (current) {
-      backup = await fs.mkdtemp(path.join(backupParent, '.cache-likec4-backup-'));
+    if (restoreOnFailure && current) {
+      backup = await fs.mkdtemp(path.join(parent, '.cache-likec4-backup-'));
       await fs.cp(target, backup, { recursive: true });
     }
 
@@ -73,7 +73,7 @@ export async function publishLikeC4Directory(
     await publisher(staging, target);
     return target;
   } catch (error) {
-    if (publishing) {
+    if (restoreOnFailure && publishing) {
       try {
         if (backup) await publishDirectory(backup, target);
         else await fs.rm(target, { recursive: true, force: true });

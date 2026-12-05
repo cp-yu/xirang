@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 5,
+  "revision": 6,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -78,6 +78,19 @@
         "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 启动失败也报告原始发布及恢复错误] — 正常启动要更新已有持久缓存，若发布和恢复都失败，随后用于降级启动的临时缓存也无法发布，命令只抛出临时发布错误。隔离探针确认持久备份仍在，但输出丢失了原发布错误、原恢复错误和可找回的备份路径。原因是启动分支先 `await` 降级发布，再记录原复合诊断；降级成功时这条诊断可以传递，已启动后的刷新分支也能报告。现有刷新故障测试不经过该启动分支（`src/core/view.ts:613–615,631–645,671–687`；`src/core/likec4/artifact-cache.ts:72–91`；`test/core/view.test.ts:1034–1079`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；运行中错误通道已修，启动降级失败仍会吞掉主故障。"
       ],
       "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c7be77a1b7d7f9c1a331a73acc2d02dad6d5bde5",
+      "result": "FAIL",
+      "summary": "仅复核上轮六项修正及其受影响行为的正确性和证据。原复现场景已有通过证据：无 setup 时拒绝覆盖、补全及 Candidate 恢复；可确定移除损坏 Contract 的宿主后可只读浏览，仍不允许交付；冷启动后能重发缓存，同指纹修复、退出后保留备份及启动复合错误均有验证。额外探针确认四项阻断。审查期间 HEAD 未变。",
+      "findings": [
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 发布失败须从 last-known-good 备份恢复] — 第一次发布已把 `model.c4` 从 A 换成 B，再发生发布和回滚双失败时，真正的 A 备份保留。紧接着第二次发布失败，即使回滚成功，live 仍是 B，清单仍声称 A，最新诊断也不再指向 A；如果第二次回滚也失败，诊断指向的新备份里是 B，不是 A。热启动的持久 live 和冷启动的临时 live 均复现；冷启动分支还出现持久缓存已是第二次尝试的内容而临时 live 仍是 B。原因是重试只清除缓存指纹，不保留已确认的恢复来源，发布器每次从当前目录重新取备份（`src/core/view.ts:631–643,684–698`；`src/core/likec4/artifact-cache.ts:57–91`；承诺见 `.xirang/changes/setup-without-model/elements/xirang-projection-service.md:12–34`）。后续成功发布确能修复；现有测试也验证单次双失败后的同指纹成功重试和会话退出，但第二次失败时恢复错版本仍会通过（`test/core/view.test.ts:1106–1167`）。Recurs: 89a6efca0e05d1960914a0dee3881c913ddd42d1；单次失败后的重发和备份寿命已修，连续失败时仍未使用真正的 last-known-good。",
+        "CRITICAL [design D2:「先确认已 setup、受管路径安全可读」] — 在已 setup 的隔离工作区，用事务代码生成真实的中断日志，然后在下一次恢复前把 `.xirang/model` 替换为指向空的非受管目录的链接。恢复成功返回，却把旧 Formal 的四个分区写入链接目标，并清除了恢复日志。另一个隔离用例仅将 `history` 换成链接，恢复删除了非受管目录中对应的文件。预期是拒绝不安全路径、保留恢复材料，不触碰链接目标。setup 检查只覆盖工作区和配置，`candidate init` 和 `candidate promote` 随后共用的恢复路径没有检查这些写入祖先（`src/commands/candidate.ts:77–85,110–118`；`src/core/candidate/promotion.ts:140–185,206–214`；`src/core/model/transaction.ts:110–155`）。普通目录的恢复成功；无 setup 时拒绝且保留暂存也成立。现有测试仅覆盖这两类，不会检出已 setup 但路径不安全的恢复（`test/commands/candidate-promote.test.ts:336–378`；`test/integration/record-workflow.test.ts:121–141`）。Recurs: cbc3a3713d72d0f8de8356d90d5675c191dae7cd；普通 current 来源的 Formal 根链接缺口已修，先前遗漏了进入初始化或提升前的日志恢复入口。",
+        "CRITICAL [design D2:「不能因没有读到 Element 就……丢掉读取错误」] — 已 setup 且存在正常 Contract 时，另一个 Formal 单元含非法 UTF-8、是符号链接，或某个分区是符号链接，当前 `__complete contracts` 都静默返回其余身份并以 0 退出；同样输入在 89a6efca 静默失败、不返回候选。预期是新增 setup 门禁，不把已 setup 的不安全或不可读来源改为正常补全结果。共享读取器把这些失败保存在诊断中，补全只取部分解析结果，不看诊断（`src/core/model/formal-state.ts:55–62`；`src/core/model/parser.ts:516–543,587–604`；`src/utils/item-discovery.ts:29–43`；`src/commands/completion.ts:282–287,308–311`）。无 setup 时不返回身份、合法 Formal 正常补全均已验证；现有测试只对照移除和恢复配置，无法检出已 setup 后的回归（`test/integration/record-workflow.test.ts:117–141`）。",
+        "CRITICAL [web / 支持分层语义浏览: Formal 比较是否可用应反映当前基准] — 从 Formal 损坏且 Change 另有无效 parent 的冷启动开始，仅修复 Formal。正在运行的会话已报告 Formal 有效、仅剩 Delta 错误，却仍标记 `comparisonUnavailable: true`，不提供诊断 diff；用完全相同的文件重新构建清单则有 diff，且不再声称 Formal 比较不可用。预期是保留 Change 未通过校验的状态和真实原因，不再沿用旧的 Formal 不可用标记。新清单计算出了比较，但保留逻辑把之前的降级清单误当作 last-known-good，复用其标记和投影（`src/core/view.ts:334–360,373–400,491–499,526–539`）；Browser 会直接显示该标记（`likec4/packages/likec4-spa/src/routes/_single/single-index.tsx:217–220,242–253`）。独立对照和本轮随附的 `repaired-cold-cache.manifest.json` 均证实；进一步修好 Delta 能恢复。现有目标测试检查损坏时和目标可用时，不覆盖仅修好 Formal 的这一步（`test/core/view.test.ts:319–372`）。"
+      ],
+      "recordedRevision": 6
     }
   ],
   "opt": null,

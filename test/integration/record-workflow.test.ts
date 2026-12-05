@@ -137,6 +137,25 @@ describe('built Record CLI workflow', () => {
 
     await fs.rename(path.join(root, 'saved-config.yaml'), config);
     expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
+    const completion = () => spawnSync(process.execPath, [cli, '__complete', 'contracts'], { cwd: root, encoding: 'utf8' });
+    const invalid = path.join(managed, 'model', 'elements', 'unreadable.md');
+    await fs.writeFile(invalid, Buffer.from([0xff]));
+    expect(completion()).toMatchObject({ status: 1, stdout: '', stderr: '' });
+    await fs.unlink(invalid);
+    if (process.platform !== 'win32') {
+      const outside = path.join(root, 'outside');
+      await fs.mkdir(outside);
+      await fs.symlink(outside, invalid);
+      expect(completion()).toMatchObject({ status: 1, stdout: '', stderr: '' });
+      await fs.unlink(invalid);
+      const views = path.join(managed, 'model', 'views');
+      await fs.rename(views, path.join(root, 'original-views'));
+      await fs.symlink(outside, views);
+      expect(completion()).toMatchObject({ status: 1, stdout: '', stderr: '' });
+      await fs.unlink(views);
+      await fs.rename(path.join(root, 'original-views'), views);
+    }
+    expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
     expect(run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1).message).toContain('digest mismatch');
     await expect(fs.lstat(pending)).rejects.toMatchObject({ code: 'ENOENT' });
   }, 25_000);

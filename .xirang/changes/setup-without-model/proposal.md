@@ -20,7 +20,7 @@ None
 - `workspace-init`：安装、旧参数拒绝及已有工作区保护。
 - `workspace-init-update`：工作区与模型分别初始化。
 - `project-tooling-configuration`：工具环境就绪不代表模型存在。
-- `candidate-commands`：clean 空起点、current 保留及首个唯一根。
+- `candidate-commands`：clean 空起点、current 保留、首个唯一根及中断恢复的受管路径前提。
 - `semantic-model-build`：首次 Build 与重新构建时的 clean 起点。
 - `confirmed-design-record`：首次 Change 的无模型基准快照。
 - `design-record-operations`：首个 Change 的记录写入、结构解析及 drift。
@@ -30,7 +30,7 @@ None
 - `propose`：首个 Delta 按空基准表达完整模型。
 - `semantic-model`、`hierarchical-elements`、`semantic-validation`、`project.root`：四个逻辑分区与统一的空模型、非空模型唯一根规则。
 - `arch-outline`、`arch-snapshot`：可读空模型的成功结果与实际错误分开。
-- `web`、`xirang-projection-service`：空态可浏览；独立来源、缓存及路径安全不因空态实现而失效。
+- `web`、`xirang-projection-service`：空态与独立来源可浏览；缓存由语义文本重建，不依赖磁盘回滚，显示当前可用性和实际失败。
 - `semantic-delta`：从无正式模型的起点解析首个 Delta。
 - `validation-commands`：首次 Change 校验与预览共享同一基准。
 - `skill-generation`：日常工作面使用通用读源规则，不分阶段重复首建流程。

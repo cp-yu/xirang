@@ -371,6 +371,27 @@ describe('ViewCommand', () => {
     expect(snapshot.changes['keeps-damage']?.targetUnavailable).toBe(true);
   });
 
+  it('recomputes an invalid Change comparison when only Formal is repaired', async () => {
+    await writeProjectModel(tempDir, minimalModel({ elements: [{ identity: 'child' }] }));
+    const root = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
+    const goodRoot = await fs.readFile(root, 'utf8');
+    const change = 'invalid-parent';
+    await writeChangeDelta(tempDir, change, {
+      'elements/child.md': elementUnit({ identity: 'child', parent: 'absent' }).replace('---\n', '---\noperation: MODIFIED\n'),
+    });
+    await fs.writeFile(root, goodRoot.replace(/^title:.*$/m, 'title: 7'));
+    const previous = await buildViewRuntimeSnapshot(tempDir);
+    expect(previous.changes[change]).toMatchObject({ comparisonUnavailable: true, targetUnavailable: true });
+    await fs.writeFile(root, goodRoot);
+    const fresh = await buildViewRuntimeSnapshot(tempDir);
+    const refreshed = await buildViewRuntimeSnapshot(tempDir, { previous });
+    expect(refreshed.model.valid).toBe(true);
+    expect(refreshed.changes[change]?.valid).toBe(false);
+    expect(refreshed.changes[change]?.comparisonUnavailable).toBeUndefined();
+    expect(refreshed.changes[change]?.diff).toBeDefined();
+    expect(refreshed.changes[change]).toEqual(fresh.changes[change]);
+  });
+
   it('starts with the independently valid Candidate when Formal is damaged', async () => {
     await writeProjectModel(tempDir, minimalModel());
     const candidate = path.join(tempDir, '.xirang', 'candidate');
@@ -1055,135 +1076,96 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     }).execute(tempDir);
   }, 10_000);
 
-  it.for(['validation', 'publication', 'compound'] as const)('reports %s cache refresh failure with the rendered fingerprint and recovers', async (stage, ctx) => {
+  it('reports a staging validation failure without exposing those sources', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();
     await writeProjectModel(tempDir, minimalModel());
     const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
     const original = await fs.readFile(unit, 'utf8');
-    const artifact = path.join(likec4CacheDir(tempDir), 'model.c4');
     await new ViewCommand(async ({ changeManifestFile }) => {
       const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
       const before = await readManifest();
-      const oldCache = await fs.readFile(artifact, 'utf8');
-      const rename = fs.rename.bind(fs);
-      let blocked = stage === 'compound' ? 2 : 1;
-      const publisher = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
-        if (stage !== 'validation' && to === artifact && blocked > 0) {
-          const failure = blocked-- === (stage === 'compound' ? 2 : 1) ? 'publishing model.c4' : 'restoring model.c4';
-          throw new Error(failure);
-        }
-        return rename(from, to);
-      });
-      if (stage === 'validation') vi.mocked(runLikeC4).mockRejectedValueOnce(new Error('staged LikeC4 validation failed'));
-      try {
-        await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Pending cache refresh'));
-        await expect.poll(async () => (await readManifest()).model.diagnostics.map(d => d.code), { timeout: 5_000 })
-          .toContain('VIEW_CACHE_PUBLICATION_FAILED');
-        const failure = await readManifest();
-        expect(failure.model.valid).toBe(false);
-        expect(failure.modelFingerprint).toBe(before.modelFingerprint);
-        expect(failure.model.likec4Sources['model.c4']).toBe(oldCache);
-        const cause = failure.model.diagnostics.at(-1)?.message;
-        expect(cause).toContain(stage === 'validation' ? 'staged LikeC4 validation failed' : 'publishing model.c4');
-        if (stage === 'compound') {
-          expect(cause).toContain('restoring model.c4');
-          const backup = (await fs.readdir(path.dirname(likec4CacheDir(tempDir)))).find(name => name.startsWith('.cache-likec4-backup-'));
-          expect(backup).toBeDefined();
-          expect(await fs.readFile(path.join(path.dirname(likec4CacheDir(tempDir)), backup!, 'model.c4'), 'utf8')).toBe(oldCache);
-        } else {
-          expect(await fs.readFile(artifact, 'utf8')).toBe(oldCache);
-        }
-        await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Published on retry'));
-        await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
-        expect((await readManifest()).model.diagnostics).toEqual([]);
-        expect(await fs.readFile(artifact, 'utf8')).toContain('Published on retry');
-      } finally {
-        publisher.mockRestore();
-      }
+      vi.mocked(runLikeC4).mockRejectedValueOnce(new Error('staged LikeC4 validation failed'));
+      await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Pending cache refresh'));
+      await expect.poll(async () => (await readManifest()).model.diagnostics.at(-1)?.message, { timeout: 5_000 })
+        .toContain('staged LikeC4 validation failed');
+      const failure = await readManifest();
+      expect(failure.model.valid).toBe(false);
+      expect(failure.modelFingerprint).toBe(before.modelFingerprint);
+      expect(failure.model.likec4Sources).toEqual(before.model.likec4Sources);
     }).execute(tempDir);
   }, 10_000);
 
-  // Fail after the changed model.c4 has reached live, then also fail to restore it.
-  function interruptCacheAfterModelWrite(target: string, failFallback = false) {
-    const rename = fs.rename.bind(fs);
-    let phase: 'publish' | 'restore' | 'done' = 'publish';
-    return vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
-      if (phase === 'publish' && to === path.join(target, 'relations.c4')) {
-        phase = 'restore';
-        throw new Error('R5 publication interrupted');
-      }
-      if (phase === 'restore' && to === path.join(target, 'model.c4')) {
-        phase = 'done';
-        throw new Error('R5 rollback interrupted');
-      }
-      if (failFallback && phase === 'done' && path.basename(path.dirname(String(to))) === 'sources') {
-        throw new Error('R5 fallback unavailable');
-      }
-      return rename(from, to);
-    });
-  }
-
-  for (const mode of ['warm', 'cold', 'cold-then-exit'] as const) {
-    it(`checks actual live contents after a partial cache write (${mode})`, async ctx => {
+  for (const mode of ['warm', 'cold'] as const) {
+    it(`rebuilds from text after repeated disk publication failures without restoring a cache (${mode})`, async ctx => {
       if (!(await fsWatchSupported())) return ctx.skip();
       await writeProjectModel(tempDir, minimalModel());
       const formal = path.join(tempDir, '.xirang', 'model');
       const unit = path.join(formal, 'elements', 'root.md');
       const original = await fs.readFile(unit, 'utf8');
       const cache = likec4CacheDir(tempDir);
-      if (mode !== 'warm') await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: 7'));
-      let backup: string | undefined;
-      let oldCache: string | undefined;
+      if (mode === 'cold') {
+        await new ViewCommand(async () => undefined).execute(tempDir);
+        await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: 7'));
+      }
+      const noBackup = vi.spyOn(fs, 'cp');
       try {
         await new ViewCommand(async ({ changeManifestFile, likec4SourceDir: live }) => {
           const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
           const before = await readManifest();
-          const liveModel = path.join(live, 'model.c4');
-          oldCache = await fs.readFile(liveModel, 'utf8');
-          const publisher = interruptCacheAfterModelWrite(live);
+          const rename = fs.rename.bind(fs);
+          let failures = 0;
+          // The fault follows an observable write, so the next attempt faces unverified disk bytes.
+          const publisher = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+            if (failures < 2 && to === path.join(live, 'relations.c4')) {
+              throw new Error(`Disk publication interrupted ${++failures}`);
+            }
+            return rename(from, to);
+          });
           try {
-            await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Partially published'));
-            await expect.poll(async () => (await readManifest()).model.diagnostics.at(-1)?.message, { timeout: 5_000 })
-              .toContain('R5 rollback interrupted');
-            const failure = (await readManifest()).model.diagnostics.at(-1)!.message;
-            expect(failure).toContain('R5 publication interrupted');
-            backup = failure.match(/backup retained at ([^\n]+)/)?.[1];
-            expect(backup).toBeDefined();
-            expect(await fs.readFile(liveModel, 'utf8')).toContain('Partially published');
-            expect((await readManifest()).modelFingerprint).toBe(before.modelFingerprint);
-            if (mode === 'cold-then-exit') return;
-
+            for (const attempt of [1, 2]) {
+              await fs.writeFile(unit, original.replace(/^title:.*$/m, `title: Interrupted ${attempt}`));
+              await expect.poll(async () => (await readManifest()).model.diagnostics.at(-1)?.message, { timeout: 5_000 })
+                .toContain(`Disk publication interrupted ${attempt}`);
+              const failure = await readManifest();
+              expect(failure.model.valid).toBe(false);
+              expect(failure.modelFingerprint).toBe(before.modelFingerprint);
+              expect(failure.model.likec4Sources).toEqual(before.model.likec4Sources);
+            }
             if (mode === 'warm') await fs.writeFile(unit, original);
             else await fs.rename(formal, path.join(tempDir, 'old-model'));
             await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
-            expect((await readManifest()).modelFingerprint).toBe(before.modelFingerprint);
-            expect(await fs.readFile(liveModel, 'utf8')).toBe(oldCache);
-            expect(await fs.readFile(path.join(cache, 'model.c4'), 'utf8')).toBe(oldCache);
+            const recovered = await readManifest();
+            expect(recovered.modelFingerprint).toBe(before.modelFingerprint);
+            expect(recovered.model.diagnostics).toEqual([]);
+            for (const directory of new Set([cache, live])) {
+              expect((await fs.readdir(directory)).sort()).toEqual(Object.keys(recovered.model.likec4Sources).sort());
+              for (const [file, bytes] of Object.entries(recovered.model.likec4Sources)) {
+                expect(await fs.readFile(path.join(directory, file), 'utf8')).toBe(bytes);
+              }
+            }
           } finally { publisher.mockRestore(); }
         }).execute(tempDir);
-        expect(await fs.readFile(path.join(backup!, 'model.c4'), 'utf8')).toBe(oldCache);
-      } finally {
-        if (backup) await fs.rm(backup, { recursive: true, force: true });
-      }
+        expect(noBackup).not.toHaveBeenCalled();
+      } finally { noBackup.mockRestore(); }
     }, 10_000);
   }
 
-  it('retains both cache failures when the fallback directory cannot start', async () => {
+  it('reports both publication errors if it cannot launch a diagnostic fallback', async () => {
     await writeProjectModel(tempDir, minimalModel());
     await new ViewCommand(async () => undefined).execute(tempDir);
-    const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
-    await fs.writeFile(unit, (await fs.readFile(unit, 'utf8')).replace(/^title:.*$/m, 'title: Replacing previous cache'));
+    const cache = likec4CacheDir(tempDir);
     const launch = vi.fn<ViewLauncher>();
-    const publisher = interruptCacheAfterModelWrite(likec4CacheDir(tempDir), true);
+    const rename = fs.rename.bind(fs);
+    const publisher = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (to === path.join(cache, 'relations.c4')) throw new Error('Initial publication interrupted');
+      if (path.basename(path.dirname(String(to))) === 'sources') throw new Error('Fallback unavailable');
+      return rename(from, to);
+    });
     try {
       const failure = await new ViewCommand(launch).execute(tempDir).then(() => '', describeError);
       expect(launch).not.toHaveBeenCalled();
-      expect(failure).toContain('R5 publication interrupted');
-      expect(failure).toContain('R5 rollback interrupted');
-      expect(failure).toContain('R5 fallback unavailable');
-      const backup = failure.match(/backup retained at ([^\n]+)/)?.[1];
-      expect(backup).toBeDefined();
-      expect(await fs.readFile(path.join(backup!, 'model.c4'), 'utf8')).not.toContain('Replacing previous cache');
+      expect(failure).toContain('Initial publication interrupted');
+      expect(failure).toContain('Fallback unavailable');
     } finally { publisher.mockRestore(); }
   });
 

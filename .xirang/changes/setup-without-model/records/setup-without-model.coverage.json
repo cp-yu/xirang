@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "cba70c9814c27d551ad9b65af6b8d50529814478cd06dc51a02b84a58e32069f",
-  "targetFingerprint": "8687a2a26b480dfc92e99f0f526e78f889641aaa74880a3e2cd2c85b5e9e9273",
-  "recordedAt": "2026-12-05T15:30:53.000Z",
+  "sourceVersion": "2e52bfa214d7f9d099267eef24202c03761956cc537099713b9af3b4d29512ce",
+  "targetFingerprint": "7e1103452bc728ef4fb98e08a21f070fa31592b99d01b6179ef9644deb740855",
+  "recordedAt": "2026-12-05T16:26:51.383Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -667,6 +667,146 @@
           "quote": "不以 Formal 旧图替代 Change 目标。"
         }
       ]
+    },
+    {
+      "identity": "candidate-recovery-assumes-managed-paths-unchanged",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "不覆盖中断后人为换成符号链接",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+          },
+          "quote": "Candidate 提升中断后的自动恢复以事务受管目录未被人为替换为符号链接为前提"
+        },
+        {
+          "detail": "已有路径安全门禁照常适用",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+          },
+          "quote": "已有的受管路径安全检查仍适用。"
+        },
+        {
+          "detail": "正常可恢复事务、其他提升门禁不变",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+          },
+          "quote": "然后以一个可恢复 transaction 替换完整 formal 分区。"
+        }
+      ]
+    },
+    {
+      "identity": "browser-rebuilds-cache-from-semantic-source",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "权威来源与完整重建",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Browser 的 LikeC4 磁盘缓存 SHALL 只从当前权威语义来源文本重建"
+        },
+        {
+          "detail": "不从旧缓存恢复",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "不从旧缓存恢复"
+        },
+        {
+          "detail": "不为恢复保留磁盘备份",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "也不为恢复保留磁盘备份"
+        },
+        {
+          "detail": "先生成并验证整个新缓存",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "并先在临时目录验证整个新缓存"
+        },
+        {
+          "detail": "成功时发布新快照",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "成功发布后，Browser SHALL 原子接受完整的新快照"
+        },
+        {
+          "detail": "构建或发布失败需具体诊断",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "来源解析、构建或发布失败时，Browser SHALL 报告具体原因"
+        },
+        {
+          "detail": "不把半成品作为当前图",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "不把半成品或未验证的旧磁盘缓存当作当前 Browser 结果。"
+        },
+        {
+          "detail": "来源修复重新从文本完整生成",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "下一次受管来源修复后 SHALL 从来源文本完整重建，不依赖失败前后的磁盘缓存内容。"
+        },
+        {
+          "detail": "允许保留已加载的上次有效图",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "已打开的页面 MAY 继续显示已加载的上次有效图"
+        },
+        {
+          "detail": "必须标明旧图不是当前结果",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "但 SHALL 明确标注它不是当前结果"
+        },
+        {
+          "detail": "冷启动不把旧磁盘缓存当有效模型",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "冷启动 SHALL NOT 把旧磁盘缓存当成有效模型。"
+        },
+        {
+          "detail": "Formal 损坏时不允许比较或交付",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "而 Formal 比较不可用，Change 不得交付。"
+        },
+        {
+          "detail": "Formal 修好后具有当前比较可用性，不保留陈旧诊断",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Formal 修复后，Browser SHALL 以当前 Formal 判定比较是否可用；Delta 若仍无效，继续报告实际 Delta 错误，不沿用 Formal 比较不可用的旧标记。"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -1041,7 +1181,29 @@
         "acceptanceCase": "空基准写入前复核"
       },
       "value": null
+    },
+    {
+      "ref": {
+        "element": "candidate-commands",
+        "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+      },
+      "value": {
+        "name": "Candidate promotion SHALL 保留 history 并原子替换 formal source",
+        "body": "Promotion 在替换 formal source 前 SHALL 创建包含 `build.md`、存在时的已确认设计来源快照与覆盖结果、promotion metadata 与完整 previous model 的 immutable `.xirang/history/builds/<build-id>/` entry，然后以一个可恢复 transaction 替换完整 formal 分区。promotion 全部成功后，若覆盖结果所指的活动 Build Record 字节与已提升的来源快照完全一致，SHALL 删除该活动 Record；不一致、缺失或 promotion 失败时 SHALL 保留活动 Record 并报告其状态。字节核对与删除须保护其他 Xirang CLI 写操作，不处理非 CLI 进程的并发写入。\n\n- **Promotion 成功**\n\n  - digest 与 revalidation gates 通过\n  - history SHALL 包含完整 previous formal source 与 project-relative promotion metadata\n  - `.xirang/model/` SHALL 与 Candidate target 完全一致，包括删除 Candidate 中不存在的 stale formal files\n  - post-write formal validation SHALL 通过\n  - 只有所有前置步骤成功后才 SHALL 删除 active Candidate\n\n- **Backup 无法完成**\n\n  - 无法将完整 previous formal source 写入 history\n  - promotion SHALL 在替换 formal source 前失败\n  - SHALL NOT 留下 partial successful history entry\n\n- **Replacement 期间 promotion 失败**\n\n  - staging、directory replacement 或 post-write validation 失败\n  - transaction SHALL 恢复 previous formal model\n  - SHALL 保留 active Candidate\n  - SHALL 删除 incomplete transaction/history state\n\n- **History 保留**\n\n  - promotion 重复成功\n  - 息壤 SHALL 保留全部 build history entries，直到用户删除\n  - formal readers SHALL NOT 将 history 用作 runtime fallback semantic source\n\n- **来源只进入 history**\n\n  - 带确认记录来源的 Candidate 成功 promotion\n  - history 保留该精确来源与覆盖结果，formal target 仍仅由四个规范分区组成，不把二者作为运行时语义。\n\n- **提升后清理一致的活动记录**\n\n  - 活动 Build Record 与已提升快照字节完全一致\n  - promotion 成功后删除该活动 Record。\n\n- **活动记录在复制后变化**\n\n  - 用户在复制后修订了活动 Build Record\n  - promotion 成功但保留该 Record，并报告其与快照不同。\n\n- **全部已审文件被删除**\n\n  - Candidate 目录仍在，仅留下 `candidate.yaml`\n  - 使用旧摘要请求提升时，同时报告 digest 不符与 Candidate 不完整，不写入正式模型或历史。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "xirang-projection-service",
+        "section": "原子刷新基础 LikeC4 缓存"
+      },
+      "value": {
+        "name": "原子刷新基础 LikeC4 缓存",
+        "body": "Web 服务端 SHALL 在受管 Semantic Model、Authored View、Relationship、Metamodel、Contract、Candidate 或活动 Change source 变化时合并连续事件，依据显式生成文件清单完整重建基础 `.cache-likec4` 内容，并在临时目录校验成功后以保留 live 目录身份的方式原子发布：每个生成文件先写入 live 目录内的同目录临时文件再 rename 覆盖，SHALL NOT 整体 rename 或删除被监听的 live 目录；发布后失效旧 fingerprint 对应的 runtime projections。发布失败时 SHALL 从 last-known-good 备份恢复 live 内容、发布结构化 diagnostics，并在源修复后自动重试；恢复也失败时 SHALL 保留备份目录并报告包含发布与恢复错误的复合失败。\n\n- **模型变化后刷新 Browser**\n\n  - 一个受管模型 source 发生变化且完整缓存重建成功\n  - 服务端原子替换基础缓存、重建 manifest、失效旧 projections 并发送一次 HMR 更新\n  - Browser 无需重启即可呈现新模型\n\n- **发布保持被监听目录稳定**\n\n  - 服务端在递归 watcher 监听 live 目录期间重建基础缓存\n  - 发布以 live 目录内逐文件临时文件 rename 完成，SHALL NOT 整体 rename 或删除被监听目录\n  - watcher 不因 backup 目录被清理而报未处理错误\n\n- **重建失败**\n\n  - 新 source 无法解析、验证或生成完整 LikeC4 cache\n  - 当前 last-known-good cache 保持可用\n  - Browser 显示结构化 diagnostics，且不读取半成品\n\n- **跨平台处理缓存路径**\n\n  - watcher 在 Windows、macOS 或 Linux 返回 source path\n  - 服务端使用 Node.js path API 与 normalized project-relative key 定位显式缓存依赖\n  - 不假设路径分隔符或通过模糊 pattern 删除生成文件",
+        "acceptanceCases": []
+      }
     }
   ],
-  "checksum": "13dc8c638467950df4f2d512a9ddde03e91ab83d7a6e9083dd22774fde072bda"
+  "checksum": "e1aac0a44d6ed5d8b08c338c800170395979028efe642cc99683090318ed2998"
 }

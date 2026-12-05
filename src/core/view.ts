@@ -489,7 +489,8 @@ async function buildCandidateSources(
 }
 
 function retainLastKnownGood<T extends ViewRuntimeChangeDerivedView | ViewRuntimeCandidateSource>(next: T, previous?: T): T {
-  if (next.valid || ('change' in next && next.comparisonUnavailable) || !previous?.contracts) return next;
+  if (next.valid || !previous?.contracts || previous.semanticModelFingerprint !== next.semanticModelFingerprint
+    || ('change' in next && next.comparisonUnavailable) || ('change' in previous && previous.comparisonUnavailable)) return next;
   return {
     ...previous,
     valid: false,
@@ -633,12 +634,9 @@ export class ViewCommand {
       const published = new Map<string, string>();
       const publish = async (directory: string, model: ViewRuntimeSemanticModel) => {
         if (published.get(directory) === model.sourceFingerprint) return;
-        // Even a failure during rollback makes the bytes at this destination unconfirmed.
+        // After a failed publication the bytes at this destination are unconfirmed.
         published.delete(directory);
-        await publishLikeC4Directory(directory, Object.entries(model.likec4Sources), {
-          // A hot session's temporary live backup must outlast cleanup if rollback fails.
-          backupParent: directory === cache ? undefined : os.tmpdir(),
-        });
+        await publishLikeC4Directory(directory, Object.entries(model.likec4Sources));
         published.set(directory, model.sourceFingerprint);
       };
       try {
