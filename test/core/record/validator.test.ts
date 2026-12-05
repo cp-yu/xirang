@@ -38,6 +38,7 @@ describe('Record 上下文读取', () => {
     const root = await workspace(); const outside = await workspace();
     await writeProjectModel(outside, minimalModel());
     await fs.mkdir(path.join(root, '.xirang'));
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'configVersion: 2\n');
     await fs.symlink(path.join(outside, '.xirang', 'model'), path.join(root, '.xirang', 'model'));
     await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'UNSAFE_MANAGED_PATH' });
   });

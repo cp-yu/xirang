@@ -29,11 +29,10 @@ export async function inspectFormalLocation(projectRoot: string): Promise<{ exis
     }
   };
   const workspace = await check(path.dirname(root), '.xirang');
-  const exists = workspace && await check(root, '.');
   if (!workspace && !diagnostics.length) {
     diagnostics.push({ level: 'ERROR', code: 'MISSING_WORKSPACE', path: '.xirang',
       message: 'Semantic Model unavailable: run xirang setup first.' });
-  } else if (!exists && !diagnostics.length) {
+  } else if (workspace) {
     try {
       const config = projectConfigPath(projectRoot).path;
       if (!(await fs.lstat(config)).isFile()) throw new Error(`${config} must be a regular file.`);
@@ -43,6 +42,7 @@ export async function inspectFormalLocation(projectRoot: string): Promise<{ exis
           ? 'Semantic Model unavailable: run xirang setup first.' : (error as Error).message });
     }
   }
+  const exists = diagnostics.length === 0 && await check(root, '.');
   return { exists, diagnostics };
 }
 

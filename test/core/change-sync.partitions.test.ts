@@ -29,6 +29,7 @@ async function createProject(files: Record<string, string> = {}): Promise<string
   for (const partition of SEMANTIC_PARTITIONS) {
     await fs.mkdir(path.join(root, '.xirang', 'model', partition), { recursive: true });
   }
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'configVersion: 2\n');
   for (const [relative, content] of Object.entries(files)) {
     const target = path.join(root, ...relative.split('/'));
     await fs.mkdir(path.dirname(target), { recursive: true });
@@ -123,7 +124,6 @@ describe('semantic partitions', () => {
     const root = await createProject();
     const formal = modelRoot(root);
     await fs.rm(formal, { recursive: true });
-    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
     const staging = path.join(root, '.xirang', '.staging');
     for (const partition of SEMANTIC_PARTITIONS) await fs.mkdir(path.join(staging, partition), { recursive: true });
     await fs.writeFile(path.join(staging, 'elements', 'root.md'), MODEL_FILES['.xirang/model/elements/root.md']);

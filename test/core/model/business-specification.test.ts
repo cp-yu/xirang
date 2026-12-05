@@ -52,6 +52,7 @@ async function createProject(body = contract, kindText = kind): Promise<string> 
   for (const partition of ['elements', 'metamodel', 'relationships', 'views']) {
     await fs.mkdir(path.join(root, partition), { recursive: true });
   }
+  await fs.writeFile(path.join(project, '.xirang', 'config.yaml'), 'configVersion: 2\n');
   for (const [name, text] of files(body, kindText)) {
     await fs.writeFile(path.join(root, name), text);
   }

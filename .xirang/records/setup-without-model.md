@@ -53,6 +53,10 @@ entries:
     decision: accepted
     content: |
       首个 Change 从空模型准备交付后，实际写入前仍复查基准内容和路径安全。例：另一进程在复查前只建了空的 views/，没有增加语义内容；复查通过就继续交付，保留对方创建的目录，失败回滚也不能删除它。若期间加入实际语义内容，或目标路径变得不安全，则停止，不覆盖。仅因安全空目录出现不使准备结果过期，不省略其他交付门禁。
+  - identity: browse-determinate-change-when-formal-invalid
+    nature: normative
+    decision: accepted
+    content: Formal 损坏时，活动 Change 的只读浏览限于编译器能从完整、可确定的输入形成完整目标且目标独立通过完整语义校验的情况。显示 Change 目标和 Formal 损坏诊断，明确 Formal 比较不可用；不因此允许交付。正例：Formal 根标题类型错误，但 Change 用完整声明替换它，仍能只读展示修复后的目标；比较不可用，交付仍被阻止。反例：输入缺失、作用对象不确定或目标校验失败时报告原因，不猜测输入，不拿 Formal 旧图冒充 Change 目标。
 structure:
   elements: []
   relationships: []

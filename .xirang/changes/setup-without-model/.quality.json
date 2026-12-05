@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 3,
+  "revision": 4,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -49,6 +49,20 @@
         "CRITICAL [design-record-operations / 记录覆盖检查结果: Change 的引文必须来自实际 Expected 目标] — 损坏 Formal 的签发拒绝已修。在有效 Formal 上，若 Delta 用冲突的 `ADDED` 改写同一 identity，编译报告 `ADDED_IDENTITY_EXISTS`，保留旧声明供诊断；覆盖命令却接受旧声明的引文并写出回执，`status` 随即报告 `coverage: current` 且无 drift。冲突操作未生效，旧声明不是该 Delta 所声明的目标。原因是签发入口通过严格的 Formal 预检后，仍把非空 `compiled.target` 当作足够证据，漏过了应用失败；允许只读预览保留旧内容并不授权写回执。有效目标仍能签发，损坏 Formal 会拒绝且不替换已有回执；当前回归用例只保护后者（`.xirang/model/elements/design-record-operations.md:90–105`；`src/core/model/delta.ts:429–437`；`src/core/change-compiler.ts:418–429,456–463`；`src/core/record/coverage.ts:70–79,318–338,457–466`；`test/integration/record-workflow.test.ts:171–204`）。"
       ],
       "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3",
+      "result": "FAIL",
+      "summary": "仅复核本轮修订及其受影响行为的正确性与验收证据；HEAD 未变。已确认合法空 Candidate 可以提升，首次交付保留复查前出现的安全空目录且封存失败可回滚，冲突 ADDED 不替换覆盖回执。Browser 实跑证明了合法空态、热损坏保留旧图、修复后原页刷新、损坏冷启动仍能浏览独立 Candidate，以及拒绝链接形式的 `.xirang`。仍有四项阻断。",
+      "findings": [
+        "CRITICAL [design D2:「先确认已 setup、受管路径安全可读」] — 无 setup 配置时，仅创建空 `.xirang/model/` 或使其只含 `.gitkeep`，就能让 `arch search` 返回合法空态和首建指引、Record 接受空基准、`candidate init --from current` 创建制品；同一工作区还可新建 Change、通过模型校验、在 `status` 中取得首建读源，Browser 也会写受管缓存。无配置但有合法非空模型时，查询和 Record 同样接受；删掉物理模型目录才得到 `MISSING_WORKSPACE`。配置检查被错误地放在 `!exists` 分支；当前空态集成用例先执行 setup，因此检不出绕过（`src/core/model/formal-state.ts:20–55`；`src/utils/change-utils.ts:90–99`；`src/commands/workflow/status.ts:76–80`；`src/core/view.ts:475–480,585–599`；`test/integration/record-workflow.test.ts:288–305`）。Recurs: cbc3a3713d72d0f8de8356d90d5675c191dae7cd；完全没有工作区时的拒绝已修，但修正仍受模型目录是否存在影响。",
+        "CRITICAL [web / 支持分层语义浏览: 独立可读的活动 Change 仍可选择] — 冷启动时，Formal 根声明的 `title: 7` 报 `INVALID_ELEMENT_TITLE`；活动 Change 用完整的 MODIFIED 声明替换它。探针证实编译器保留了目标，目标自身通过语义校验，但 Browser 只收到修复后的架构字段，没有该 Change 的 LikeC4 源。投影请求因此会退到 workspace 图，而不是 Change 目标。应保留 Formal 诊断并继续禁止交付，但不能把整体交付有效性作为此时的浏览门禁。已有测试分别覆盖合法空基准的 Change 与损坏基准的独立 Candidate，均检不出该 Change 分支（`.xirang/changes/setup-without-model/elements/web.md:16–22`；`src/core/change-compiler.ts:413–422,449–456`；`src/core/view.ts:315–324,346–378`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:247–281,353–391`；`test/core/view.test.ts:283–334`）。Recurs: 6449440a81711dd73ccfb592f606023a7530d964；空基准时已能启动，先前 Review 遗漏了损坏 Formal 下仍可确定完整 Change 目标的分支；同一探针在 `45ae1f3` 也失败。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 源修复后自动重新发布受管缓存] — 从已有 last-known-good `.cache-likec4` 的项目损坏 Formal 并冷启动，缓存保持不变是正确的；但修复为不同的有效内容后，同一会话仅更新临时目录和 manifest，项目 `.cache-likec4/model.c4` 仍是修复前的字节。启动时选定的 `live` 目录在整个会话中不变。热启动后的损坏和修复可以正确更新受管缓存；现有冷启动测试只检查损坏时保留旧缓存，未覆盖同一会话随后修复（`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:12–27`；`src/core/view.ts:591–599,613–629,665–667`；`test/core/view.test.ts:320–334,942–965`）。Recurs: 45ae1f353d6b1b40e4448f32d3425adcba55303b；旧的空投影覆盖已修，新的临时目录分支遗漏了修复后向受管缓存发布。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 发布失败时 Browser 显示结构化诊断] — 在隔离工作区注入一次替换 `model.c4` 的 `EACCES`：回滚成功，旧缓存与 fingerprint 保留，随后修复也能重发；但失败只写 CLI stderr，供 Browser 读取的 manifest 仍是 `valid: true, diagnostics: []`。暂存校验或发布回滚的异常也走同一 catch；复合失败的备份保留仅核对了实现，未注入第二次故障。现有热损坏用例只触发 Formal 解析诊断，即使发布异常从不通知 Browser 也会通过（`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:12–16,30–34`；`src/core/likec4/artifact-cache.ts:57–92`；`src/core/view.ts:624–632`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:597–611`；`test/core/view.test.ts:942–965`）。",
+        "QUESTION [web / 支持分层语义浏览: “独立可读的 Candidate 或活动 Change 仍可选择”] — 建议把损坏 Formal 下的 Change 浏览承诺限于编译器仍能形成完整目标、所用输入可确定且目标自身通过语义校验的情况。更宽的读法还要求从被拒绝或省略的单元恢复本意；外部 Markdown/YAML 与 Delta 的组合会不断产生新的恢复情形。按有界读法，完整替换错误标题仍属于必须能浏览的情形；若编译器因输入缺失或不确定而没有目标，本次不判为违规（`src/core/change-compiler.ts:97–120,449–456`）。"
+      ],
+      "recordedRevision": 4
     }
   ],
   "opt": null,

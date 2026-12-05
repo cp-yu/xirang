@@ -307,6 +307,46 @@ describe('ViewCommand', () => {
     await expect(fs.lstat(path.join(managed, 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('does not start or publish a cache for an unconfigured model directory', async () => {
+    await writeModel(path.join(tempDir, '.xirang', 'model'), minimalModel());
+    const launch = vi.fn<ViewLauncher>();
+    await expect(new ViewCommand(launch).execute(tempDir)).rejects.toThrow('MISSING_WORKSPACE');
+    expect(launch).not.toHaveBeenCalled();
+    await expect(fs.lstat(likec4CacheDir(tempDir))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('browses a complete Change target without deriving a comparison from damaged Formal', async () => {
+    const fixture = minimalModel({ elements: [{ identity: 'child', kind: 'capability' }] });
+    await writeProjectModel(tempDir, fixture);
+    const change = 'repair-root';
+    const root = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
+    const prior = await fs.readFile(root, 'utf8');
+    const fix = (unit: string) => unit.replace('---\n', '---\noperation: MODIFIED\n');
+    await writeChangeDelta(tempDir, change, { 'elements/root.md': fix(prior.replace(/^title:.*$/m, 'title: Repaired target')) });
+    const before = await buildViewRuntimeSnapshot(tempDir);
+    await fs.writeFile(root, prior.replace(/^title:.*$/m, 'title: 7'));
+    const damaged = await buildViewRuntimeSnapshot(tempDir, { previous: before });
+    const detached = damaged.changes[change]!;
+    expect(detached).toMatchObject({ valid: false, comparisonUnavailable: true, targetUnavailable: false,
+      likec4Sources: { 'model.c4': expect.stringContaining('Repaired target') },
+      diagnostics: expect.arrayContaining([expect.objectContaining({ code: 'INVALID_ELEMENT_TITLE', source: 'formal' })]) });
+    expect(detached.diff).toBeUndefined();
+    expect(detached.diffLikec4Sources).toBeUndefined();
+    expect((await compileChange(tempDir, change)).valid).toBe(false);
+
+    const child = path.join(path.dirname(root), 'child.md');
+    const childUnit = await fs.readFile(child, 'utf8');
+    await fs.writeFile(child, childUnit.replace(/^title:.*$/m, 'title: 8'));
+    const unavailable = (await buildViewRuntimeSnapshot(tempDir, { previous: damaged })).changes[change]!;
+    expect(unavailable).toMatchObject({ targetUnavailable: true, architecture: { elements: [] }, likec4ElementPaths: {} });
+    expect(unavailable.likec4Sources?.['model.c4']).not.toContain('Repaired target');
+    expect(unavailable.sourceFingerprint).not.toBe(detached.sourceFingerprint);
+
+    await fs.writeFile(child, childUnit);
+    await fs.writeFile(path.join(path.dirname(root), 'ambiguous.md'), '---\nthis is not a valid declaration\n---\n');
+    expect((await buildViewRuntimeSnapshot(tempDir)).changes[change]?.targetUnavailable).toBe(true);
+  });
+
   it('starts with the independently valid Candidate when Formal is damaged', async () => {
     await writeProjectModel(tempDir, minimalModel());
     const candidate = path.join(tempDir, '.xirang', 'candidate');
@@ -335,13 +375,19 @@ describe('ViewCommand', () => {
   });
 
   it.skipIf(process.platform === 'win32')('rejects a linked managed workspace without writing a cache', async () => {
+    await writeBaseModel(tempDir);
+    const nested = path.join(tempDir, 'nested');
     const outside = path.join(tempDir, 'elsewhere');
-    await fs.mkdir(outside);
-    await fs.symlink(outside, path.join(tempDir, '.xirang'));
+    await fs.mkdir(nested);
+    const managed = path.join(nested, '.xirang');
+    await fs.symlink(outside, managed);
     const launch = vi.fn<ViewLauncher>();
-    await expect(new ViewCommand(launch).execute(tempDir)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
+    await expect(new ViewCommand(launch).execute(nested)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
+    await fs.mkdir(outside);
+    await expect(new ViewCommand(launch).execute(nested)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
     expect(launch).not.toHaveBeenCalled();
     expect(await fs.readdir(outside)).toEqual([]);
+    await expect(fs.lstat(likec4CacheDir(tempDir))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('reports one fingerprint per Semantic Model partition', async () => {
@@ -963,6 +1009,75 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     };
     await new ViewCommand(launch).execute(tempDir);
   }, 15_000);
+
+  it('republishes the managed cache after repairing a damaged cold start without restarting the viewer', async ctx => {
+    if (!(await fsWatchSupported())) return ctx.skip();
+    await writeProjectModel(tempDir, minimalModel());
+    const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
+    const original = await fs.readFile(unit, 'utf8');
+    const artifact = path.join(likec4CacheDir(tempDir), 'model.c4');
+    await new ViewCommand(async () => undefined).execute(tempDir);
+    const oldCache = await fs.readFile(artifact, 'utf8');
+    await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: 7'));
+    await new ViewCommand(async ({ changeManifestFile, likec4SourceDir }) => {
+      expect(await fs.readFile(artifact, 'utf8')).toBe(oldCache);
+      await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Recovered cold start'));
+      const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
+      const published = (await readManifest()).model.likec4Sources['model.c4'];
+      expect(published).toContain('Recovered cold start');
+      expect(await fs.readFile(artifact, 'utf8')).toBe(published);
+      expect(await fs.readFile(path.join(likec4SourceDir, 'model.c4'), 'utf8')).toBe(published);
+    }).execute(tempDir);
+  }, 10_000);
+
+  it.for(['validation', 'publication', 'compound'] as const)('reports %s cache refresh failure with the rendered fingerprint and recovers', async (stage, ctx) => {
+    if (!(await fsWatchSupported())) return ctx.skip();
+    await writeProjectModel(tempDir, minimalModel());
+    const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
+    const original = await fs.readFile(unit, 'utf8');
+    const artifact = path.join(likec4CacheDir(tempDir), 'model.c4');
+    await new ViewCommand(async ({ changeManifestFile }) => {
+      const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      const before = await readManifest();
+      const oldCache = await fs.readFile(artifact, 'utf8');
+      const rename = fs.rename.bind(fs);
+      let blocked = stage === 'compound' ? 2 : 1;
+      const publisher = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+        if (stage !== 'validation' && to === artifact && blocked > 0) {
+          const failure = blocked-- === (stage === 'compound' ? 2 : 1) ? 'publishing model.c4' : 'restoring model.c4';
+          throw new Error(failure);
+        }
+        return rename(from, to);
+      });
+      if (stage === 'validation') vi.mocked(runLikeC4).mockRejectedValueOnce(new Error('staged LikeC4 validation failed'));
+      try {
+        await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Pending cache refresh'));
+        await expect.poll(async () => (await readManifest()).model.diagnostics.map(d => d.code), { timeout: 5_000 })
+          .toContain('VIEW_CACHE_PUBLICATION_FAILED');
+        const failure = await readManifest();
+        expect(failure.model.valid).toBe(false);
+        expect(failure.modelFingerprint).toBe(before.modelFingerprint);
+        expect(failure.model.likec4Sources['model.c4']).toBe(oldCache);
+        const cause = failure.model.diagnostics.at(-1)?.message;
+        expect(cause).toContain(stage === 'validation' ? 'staged LikeC4 validation failed' : 'publishing model.c4');
+        if (stage === 'compound') {
+          expect(cause).toContain('restoring model.c4');
+          const backup = (await fs.readdir(path.dirname(likec4CacheDir(tempDir)))).find(name => name.startsWith('.cache-likec4-backup-'));
+          expect(backup).toBeDefined();
+          expect(await fs.readFile(path.join(path.dirname(likec4CacheDir(tempDir)), backup!, 'model.c4'), 'utf8')).toBe(oldCache);
+        } else {
+          expect(await fs.readFile(artifact, 'utf8')).toBe(oldCache);
+        }
+        await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Published on retry'));
+        await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
+        expect((await readManifest()).model.diagnostics).toEqual([]);
+        expect(await fs.readFile(artifact, 'utf8')).toContain('Published on retry');
+      } finally {
+        publisher.mockRestore();
+      }
+    }).execute(tempDir);
+  }, 10_000);
 
   it('regenerates artifacts on a model edit through the watcher', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();

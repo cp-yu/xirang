@@ -346,6 +346,8 @@ export interface CompiledDelta {
   delta: SemanticDelta;
   sources: ParsedDelta['sources'];
   taskSectionLookup(): TaskSectionLookup;
+  /** A complete target safe to render without treating an invalid Formal as a delivery base. */
+  readOnlyTarget(): SemanticModel | null;
   compiled: CompiledChange;
 }
 
@@ -435,6 +437,21 @@ export async function compileChangeDelta(
     base,
     delta: parsed.delta,
     sources: parsed.sources,
+    readOnlyTarget() {
+      if (valid) return applied.expected;
+      if (uncertain.size > 0 || [...inputIssues, ...applicationIssues, ...unwritableIssues, ...contractIssues]
+        .some(issue => issue.level === 'ERROR')) return null;
+      // Only a complete operation on the affected unit can discard its parse error.
+      // A dropped/ambiguous unit or malformed content without known ownership cannot be inferred.
+      const replaced = new Set(determinateDelta.entries.filter(entry => entry.operation !== 'ADDED')
+        .map(entry => identityKey(entry.entity, entry.identity)));
+      if (base.diagnostics.some(issue => {
+        if (issue.level !== 'ERROR') return false;
+        const unit = issue[DIAGNOSTIC_UNIT];
+        return issue.omittedOwner || !unit || !replaced.has(identityKey(unit.entity, unit.identity));
+      })) return null;
+      return validateSemanticModel(applied.expected).some(issue => issue.level === 'ERROR') ? null : applied.expected;
+    },
     taskSectionLookup() {
       const sections = new Map<string, Set<string>>();
       for (const model of [base.model, previewModel]) {

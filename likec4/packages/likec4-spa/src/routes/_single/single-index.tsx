@@ -210,14 +210,14 @@ function SourceCard({
   isCandidate,
   onOpen,
 }: {
-  source: Pick<XirangViewSource, 'label' | 'valid' | 'diagnostics' | 'diff'>
+  source: Pick<XirangViewSource, 'label' | 'valid' | 'diagnostics' | 'diff' | 'comparisonUnavailable' | 'targetUnavailable'>
   isCandidate?: boolean
   onOpen: () => void
 }) {
   const categories = source.diff ? listXirangDiffCategories(summarizeXirangDiff(source.diff.entries)) : []
   const errorDiagnostics = source.diagnostics.filter(d => d.level === 'ERROR')
-  const candidateComparisonUnavailable = isCandidate && !source.diff
-    && errorDiagnostics.some(d => d.source === 'formal')
+  const comparisonUnavailable = source.comparisonUnavailable
+    || (isCandidate && !source.diff && errorDiagnostics.some(d => d.source === 'formal'))
 
   return (
     <Card
@@ -247,7 +247,8 @@ function SourceCard({
         ))}
       </Group>
 
-      {candidateComparisonUnavailable && <Text size="xs" c="dimmed">Formal comparison unavailable</Text>}
+      {comparisonUnavailable && <Text size="xs" c="dimmed">Formal comparison unavailable</Text>}
+      {source.targetUnavailable && <Text size="xs" c="red">Change target unavailable</Text>}
       {errorDiagnostics.map((d, i) => (
         <Text key={i} size="xs" c="red" className={css({ lineClamp: 2 })}>{xirangDiagnosticMessage(d)}</Text>
       ))}

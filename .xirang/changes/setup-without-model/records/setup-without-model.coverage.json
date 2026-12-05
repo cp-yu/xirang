@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "bd7cf5b5c3257c2a47b3d2c614a6d7a97ca62cc069d985bff2a8cd211765de30",
-  "targetFingerprint": "5f8cac3ee14cd280c19025711a8b494424f6ed5f6cc63539a84edf3a85a78bce",
-  "recordedAt": "2026-12-05T13:53:20.090Z",
+  "sourceVersion": "cba70c9814c27d551ad9b65af6b8d50529814478cd06dc51a02b84a58e32069f",
+  "targetFingerprint": "8687a2a26b480dfc92e99f0f526e78f889641aaa74880a3e2cd2c85b5e9e9273",
+  "recordedAt": "2026-12-05T15:30:53.000Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -573,6 +573,100 @@
           "quote": "通过门禁后按实际目标单元写入"
         }
       ]
+    },
+    {
+      "identity": "browse-determinate-change-when-formal-invalid",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "Formal 损坏时只读 Change：完整且可确定的输入形成完整目标",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Formal 损坏时，活动 Change SHALL 仅在编译器能从完整、可确定的输入形成完整目标且目标独立通过完整语义校验时可只读浏览。"
+        },
+        {
+          "detail": "Change 目标独立通过完整语义校验",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "且目标独立通过完整语义校验时可只读浏览。"
+        },
+        {
+          "detail": "展示 Change 目标与 Formal 诊断",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Browser SHALL 展示 Change 目标与 Formal 诊断，"
+        },
+        {
+          "detail": "明确比较不可用",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "并明确 Formal 比较不可用"
+        },
+        {
+          "detail": "不放宽交付门禁",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "交付仍被阻止。"
+        },
+        {
+          "detail": "完整替换无效根标题后可以浏览修复目标，仍不得比较或交付",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "例如 Formal 根标题类型错误，但活动 Change 用完整声明替换它，编译得到完整有效的目标时，Browser SHALL 显示使用修复后标题的目标图，而 Formal 比较不可用，Change 不得交付。"
+        },
+        {
+          "detail": "输入缺失：报告原因",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因"
+        },
+        {
+          "detail": "作用对象不确定：报告原因",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因"
+        },
+        {
+          "detail": "目标校验失败时：报告原因",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因"
+        },
+        {
+          "detail": "禁止猜测输入",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "不猜测输入"
+        },
+        {
+          "detail": "不能拿 Formal 旧图替代目标",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "不以 Formal 旧图替代 Change 目标。"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -949,5 +1043,5 @@
       "value": null
     }
   ],
-  "checksum": "be140d84fe06ed829bfdc2ae1cffa420e10a9c3bf55158acfc68db6b935d7ce0"
+  "checksum": "13dc8c638467950df4f2d512a9ddde03e91ab83d7a6e9083dd22774fde072bda"
 }

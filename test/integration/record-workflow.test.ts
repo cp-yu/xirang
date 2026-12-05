@@ -62,8 +62,11 @@ describe('built Record CLI workflow', () => {
     ] });
     const managed = path.join(root, '.xirang');
     async function expectRejected() {
+      expect(run(root, ['arch', 'search', 'unmatched', '--json'], 1).message).toContain('MISSING_WORKSPACE');
       expect(run(root, ['record', 'create', 'intent.md', '--from', payload, '--json'], 1).code).toBe('SEMANTIC_MODEL_MISSING');
-      expect(run(root, ['candidate', 'init', '--from', 'clean', '--json'], 1).message).toMatch(/xirang setup/);
+      for (const from of ['clean', 'current']) {
+        expect(run(root, ['candidate', 'init', '--from', from, '--json'], 1).message).toMatch(/xirang setup/);
+      }
       const created = spawnSync(process.execPath, [cli, 'new', 'change', 'first-model'], { cwd: root, encoding: 'utf8' });
       expect(created.status).toBe(1);
       expect(created.stderr).toMatch(/xirang setup/);
@@ -73,6 +76,16 @@ describe('built Record CLI workflow', () => {
     await fs.mkdir(managed);
     await expectRejected();
     expect(await fs.readdir(managed)).toEqual([]);
+
+    const model = path.join(managed, 'model');
+    await fs.mkdir(model);
+    await expectRejected();
+    await fs.writeFile(path.join(model, '.gitkeep'), '');
+    await expectRejected();
+    await writeModel(model, minimalModel());
+    await expectRejected();
+    expect(await fs.readdir(managed)).toEqual(['model']);
+    await fs.rm(model, { recursive: true });
 
     setupFresh(root);
     run(root, ['record', 'create', 'intent.md', '--from', payload, '--json']);
@@ -452,7 +465,7 @@ describe('built Record CLI workflow', () => {
     git('init');
     for (const directory of ['relationships', 'views']) await fs.writeFile(path.join(root, '.xirang', 'model', directory, '.gitkeep'), '');
     await fs.writeFile(path.join(root, '.gitattributes'), '* text=auto eol=lf\n');
-    git('add', '.gitattributes', '.xirang/model');
+    git('add', '.gitattributes', '.xirang/config.yaml', '.xirang/model');
     git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'Formal model');
     const change = 'root-change';
     const changeDir = await writeChangeDelta(root, change, {

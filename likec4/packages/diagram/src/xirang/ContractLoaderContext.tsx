@@ -92,6 +92,8 @@ export interface XirangViewSource {
   source: 'semantic-model' | 'change-derived-view' | 'candidate'
   change?: string
   valid: boolean
+  comparisonUnavailable?: boolean
+  targetUnavailable?: boolean
   semanticModelFingerprint?: string
   changeFingerprint?: string
   sourceFingerprint?: string

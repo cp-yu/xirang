@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { writeModel } from '../helpers/model-fixture.js';
+import { writeProjectModel } from '../helpers/model-fixture.js';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { formatCandidateValidation } from '../../src/commands/candidate.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
@@ -33,12 +33,11 @@ describe('Candidate validation', () => {
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-validate-'));
-    await writeModel(path.join(root, '.xirang', 'model'), {
+    await writeProjectModel(root, {
       elementKinds: [{ identity: 'project', root: true }],
       elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate validation test project.' }],
     });
     await initializeCandidate(root, { kind: 'current' });
-    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
     candidate = path.join(root, '.xirang', 'candidate');
   });
 

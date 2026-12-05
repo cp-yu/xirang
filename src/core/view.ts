@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, promises as fs, watch, type FSWatcher } from 'node:fs';
+import { existsSync, lstatSync, promises as fs, watch, type FSWatcher } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -40,8 +40,12 @@ export function findXirangProjectRoot(startPath: string): string | undefined {
   let current = path.resolve(startPath);
 
   while (true) {
-    if (existsSync(path.join(current, XIRANG_DIR_NAME))) {
+    try {
+      // Discover the entry itself so a dangling link is still rejected as this workspace.
+      lstatSync(path.join(current, XIRANG_DIR_NAME));
       return current;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
 
     const parent = path.dirname(current);
@@ -100,6 +104,8 @@ export interface ViewRuntimeChangeDerivedView {
   change: string;
   label: string;
   valid: boolean;
+  comparisonUnavailable?: boolean;
+  targetUnavailable?: boolean;
   semanticModelFingerprint?: string;
   changeFingerprint?: string;
   sourceFingerprint?: string;
@@ -238,9 +244,9 @@ export function partitionFingerprints(model: SemanticModel): Record<Partition, s
   ) as Record<Partition, string>;
 }
 
-function buildSemanticModelSource(formal: ParsedModel, projectRoot: string, diagnostics: ChangeDiagnostic[]): ViewRuntimeSemanticModel {
+function buildSemanticModelSource(formal: ParsedModel | undefined, projectRoot: string, diagnostics: ChangeDiagnostic[]): ViewRuntimeSemanticModel {
   const valid = !diagnostics.some(item => item.level === 'ERROR');
-  const renderable = valid ? formal.model : emptySemanticModel();
+  const renderable = valid && formal ? formal.model : emptySemanticModel();
   const fingerprints = partitionFingerprints(renderable);
   return {
     id: 'full-model',
@@ -250,7 +256,7 @@ function buildSemanticModelSource(formal: ParsedModel, projectRoot: string, diag
     sourceFingerprint: hashString(JSON.stringify(fingerprints)),
     partitionFingerprints: fingerprints,
     architecture: projectBrowserArchitecture(renderable),
-    ...(valid ? parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')) : contractRuntime(renderable, () => undefined, new Map())),
+    ...(valid && formal ? parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')) : contractRuntime(renderable, () => undefined, new Map())),
     ...runtimeLikeC4(renderable),
     diagnostics,
   };
@@ -325,7 +331,10 @@ function runtimeProjectionFor(
   };
 }
 
-async function buildChangeDerivedView(projectRoot: string, change: string, formal: ParsedModel): Promise<ViewRuntimeChangeDerivedView> {
+async function buildChangeDerivedView(
+  projectRoot: string, change: string, formal: ParsedModel, formalDiagnostics: ChangeDiagnostic[],
+): Promise<ViewRuntimeChangeDerivedView> {
+  const comparisonUnavailable = formalDiagnostics.some(issue => issue.level === 'ERROR');
   try {
     const compiledDelta = await compileChangeDelta(projectRoot, change, { base: formal });
     const compiled = compiledDelta.compiled;
@@ -343,9 +352,12 @@ async function buildChangeDerivedView(projectRoot: string, change: string, forma
         }
       }
     }
-    const projection = contractRuntime(compiled.target ?? compiledDelta.base.model,
+    const readOnly = comparisonUnavailable ? compiledDelta.readOnlyTarget() : undefined;
+    const target = comparisonUnavailable ? readOnly ?? emptySemanticModel() : compiled.target;
+    const projection = contractRuntime(target ?? compiledDelta.base.model,
       (identity, section) => sectionPaths.get(`${identity}#${section}`) ?? basePaths.get(identity), units);
-    const runtime = runtimeProjectionFor(compiledDelta.base.model, compiled.target, compiled.valid, projection);
+    const runtime = runtimeProjectionFor(comparisonUnavailable ? undefined : compiledDelta.base.model,
+      target, compiled.valid || comparisonUnavailable, projection);
     const changeRoot = path.join(projectRoot, XIRANG_DIR_NAME, 'changes', change);
     const planFiles = ['design.md', 'proposal.md', 'tasks.md'] as const;
     const planResults = await Promise.allSettled(
@@ -362,12 +374,15 @@ async function buildChangeDerivedView(projectRoot: string, change: string, forma
       change,
       label: change,
       valid: compiled.valid,
+      ...(comparisonUnavailable ? { comparisonUnavailable, targetUnavailable: !readOnly } : {}),
       semanticModelFingerprint: compiled.formalFingerprint,
       changeFingerprint: compiled.changeFingerprint,
-      sourceFingerprint: hashString(compiled.formalFingerprint + compiled.changeFingerprint),
+      sourceFingerprint: comparisonUnavailable
+        ? runtimeFingerprint(['target-only', runtime.partitionFingerprints])
+        : hashString(compiled.formalFingerprint + compiled.changeFingerprint),
       ...(runtime.diffSourceFingerprint ? { diffSourceFingerprint: runtime.diffSourceFingerprint } : {}),
       ...(runtime.partitionFingerprints ? { partitionFingerprints: runtime.partitionFingerprints } : {}),
-      diff: projectBrowserDiff(compiled.diff),
+      ...(!comparisonUnavailable ? { diff: projectBrowserDiff(compiled.diff) } : {}),
       ...(runtime.architecture ? { architecture: runtime.architecture } : {}),
       ...(runtime.diffArchitecture ? { diffArchitecture: runtime.diffArchitecture } : {}),
       ...(runtime.likec4Sources && runtime.likec4ElementPaths
@@ -378,10 +393,26 @@ async function buildChangeDerivedView(projectRoot: string, change: string, forma
         : {}),
       ...(runtime.contracts ? { contracts: runtime.contracts, contractLinks: runtime.contractLinks, contractFingerprint: runtime.contractFingerprint } : {}),
       ...(runtime.authoredViews ? { authoredViews: runtime.authoredViews } : {}),
-      diagnostics: compiled.diagnostics,
+      diagnostics: comparisonUnavailable
+        ? [...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })),
+          ...compiled.diagnostics.filter(issue => !formalDiagnostics.some(formalIssue =>
+            formalIssue.code === issue.code && formalIssue.message === issue.message && formalIssue.path === issue.path))]
+        : compiled.diagnostics,
       ...(Object.keys(changePlan).length > 0 ? { changePlan } : {}),
     };
   } catch (error) {
+    if (comparisonUnavailable) {
+      const model = emptySemanticModel();
+      return {
+        change, label: change, valid: false, comparisonUnavailable, targetUnavailable: true,
+        sourceFingerprint: runtimeFingerprint(['target-only', partitionFingerprints(model)]),
+        architecture: projectBrowserArchitecture(model), ...runtimeLikeC4(model),
+        diagnostics: [
+          ...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })),
+          { level: 'ERROR', code: 'CHANGE_RUNTIME_FAILED', path: path.posix.join('.xirang', 'changes', change), message: describeError(error) },
+        ],
+      };
+    }
     return {
       change,
       label: change,
@@ -458,7 +489,7 @@ async function buildCandidateSources(
 }
 
 function retainLastKnownGood<T extends ViewRuntimeChangeDerivedView | ViewRuntimeCandidateSource>(next: T, previous?: T): T {
-  if (next.valid || !previous?.contracts) return next;
+  if (next.valid || ('change' in next && next.comparisonUnavailable) || !previous?.contracts) return next;
   return {
     ...previous,
     valid: false,
@@ -474,7 +505,7 @@ export async function buildViewRuntimeSnapshot(
 ): Promise<ViewRuntimeSnapshot> {
   const baseline = await readFormalBaseline(projectRoot);
   const formal = baseline.parsed;
-  const workspaceError = formal.diagnostics.find(issue => issue.path === XIRANG_DIR_NAME && issue.code === 'INVALID_SEMANTIC_DIRECTORY');
+  const workspaceError = formal.diagnostics.find(issue => issue.path === XIRANG_DIR_NAME);
   if (workspaceError) throw new Error(`${workspaceError.code}: ${workspaceError.message}`);
   const diagnostics = formalBaselineDiagnostics(baseline);
   const freshModel = buildSemanticModelSource(formal, projectRoot, diagnostics);
@@ -497,7 +528,7 @@ export async function buildViewRuntimeSnapshot(
   const entries = await Promise.all(
     changes.map(async change => {
       const cached = options.onlyChange && options.onlyChange !== change ? previous[change] : undefined;
-      return [change, cached ?? retainLastKnownGood(await buildChangeDerivedView(projectRoot, change, formal), previous[change])] as const;
+      return [change, cached ?? retainLastKnownGood(await buildChangeDerivedView(projectRoot, change, formal, diagnostics), previous[change])] as const;
     }),
   );
   const sources = Object.fromEntries(entries);
@@ -579,6 +610,10 @@ export function watcherRefreshForPath(normalized: string | null): WatcherRefresh
   return change ? { all: false, change } : null;
 }
 
+function cachePublicationIssue(target: string, error: unknown): ChangeDiagnostic {
+  return { level: 'ERROR', code: 'VIEW_CACHE_PUBLICATION_FAILED', path: target, message: describeError(error) };
+}
+
 export class ViewCommand {
   constructor(private readonly launch: ViewLauncher = launchEmbeddedLikeC4) {}
 
@@ -591,11 +626,23 @@ export class ViewCommand {
     const snapshotDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-view-'));
     try {
       let runtimeSnapshot = await buildViewRuntimeSnapshot(projectRoot);
-      // A cold start without valid Formal can still serve an independent Candidate.
-      // Give that process an isolated live directory rather than replacing the persisted cache.
-      const live = runtimeSnapshot.model.valid ? likec4CacheDir(projectRoot) : path.join(snapshotDirectory, 'sources');
-      const likec4SourceDir = await publishLikeC4Directory(live, Object.entries(runtimeSnapshot.model.likec4Sources));
-      let publishedFingerprint = runtimeSnapshot.model.sourceFingerprint;
+      // The server must keep watching the same directory. After a degraded startup,
+      // publish to the persistent cache as well as the isolated live directory on recovery.
+      const cache = likec4CacheDir(projectRoot);
+      let live = runtimeSnapshot.model.valid ? cache : path.join(snapshotDirectory, 'sources');
+      let cachedFingerprint: string | undefined;
+      try {
+        await publishLikeC4Directory(live, Object.entries(runtimeSnapshot.model.likec4Sources));
+        if (live === cache) cachedFingerprint = runtimeSnapshot.modelFingerprint;
+      } catch (error) {
+        if (live !== cache) throw error;
+        const issue = cachePublicationIssue(cache, error);
+        const model = buildSemanticModelSource(undefined, projectRoot, [issue]);
+        live = path.join(snapshotDirectory, 'sources');
+        await publishLikeC4Directory(live, Object.entries(model.likec4Sources));
+        runtimeSnapshot = { ...runtimeSnapshot, model, modelFingerprint: model.sourceFingerprint, authoredViews: {} };
+        diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
+      }
       const changeManifestFile = await writeViewRuntimeSnapshot(runtimeSnapshot, snapshotDirectory);
       let sourceWatcher: FSWatcher | undefined;
       let refreshTimer: NodeJS.Timeout | undefined;
@@ -621,9 +668,23 @@ export class ViewCommand {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyCandidate: true });
             }
           }
-          if (next.model.sourceFingerprint !== publishedFingerprint) {
-            await publishLikeC4Directory(live, Object.entries(next.model.likec4Sources));
-            publishedFingerprint = next.model.sourceFingerprint;
+          if (next.model.valid && next.modelFingerprint !== cachedFingerprint) {
+            const target = next.modelFingerprint;
+            const sources = Object.entries(next.model.likec4Sources);
+            let publishing = cache;
+            try {
+              await publishLikeC4Directory(cache, sources);
+              if (live !== cache && target !== runtimeSnapshot.modelFingerprint) {
+                publishing = live;
+                await publishLikeC4Directory(live, sources);
+              }
+              cachedFingerprint = target;
+            } catch (error) {
+              const issue = cachePublicationIssue(publishing, error);
+              const model = { ...runtimeSnapshot.model, valid: false, diagnostics: [...next.model.diagnostics, issue] };
+              next = { ...next, model, modelFingerprint: model.sourceFingerprint, authoredViews: runtimeSnapshot.authoredViews };
+              diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
+            }
           }
           await writeViewRuntimeSnapshot(next, snapshotDirectory);
           runtimeSnapshot = next;
@@ -651,7 +712,7 @@ export class ViewCommand {
       try {
         await this.launch({
           projectRoot,
-          likec4SourceDir,
+          likec4SourceDir: live,
           changeManifestFile,
           listen: options.listen,
           port: options.port,

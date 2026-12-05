@@ -165,7 +165,7 @@ export interface ModelDiagnostic {
   /** A source was omitted. Only independently established address fields may be present. */
   omittedOwner?: OmittedOwner;
   /** More precise unit for storage lookup when the diagnostic is grouped under an Element. */
-  [DIAGNOSTIC_UNIT]?: { entity: 'section' | 'relationship'; identity: string };
+  [DIAGNOSTIC_UNIT]?: { entity: DiagnosticEntity; identity: string };
 }
 
 /** Diagnostic identities resolve within their entity type; section entries resolve to their host Element. */

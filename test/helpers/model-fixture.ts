@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { projectConfigPath } from '../../src/core/project-config-path.js';
 import { PARTITIONS } from '../../src/core/model/types.js';
 
 export interface ElementFixture {
@@ -109,8 +110,11 @@ export function minimalModel(overrides: ModelFixture = {}): ModelFixture {
   };
 }
 
+/** Writes a Formal model in a simulated setup workspace; use writeModel for raw trees. */
 export async function writeProjectModel(projectRoot: string, fixture: ModelFixture): Promise<void> {
   await writeModel(path.join(projectRoot, '.xirang', 'model'), fixture);
+  const config = projectConfigPath(projectRoot);
+  if (!config.present) await fs.writeFile(config.path, 'configVersion: 2\n', { flag: 'wx' });
 }
 
 export async function writeChangeDelta(

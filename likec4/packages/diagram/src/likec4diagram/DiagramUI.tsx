@@ -611,10 +611,10 @@ function XirangArchitectureOverlay() {
         </>}
     </Stack>
   )
-  const candidateComparisonUnavailable = selected.change === 'candidate'
-    && !selected.diff && selected.diagnostics.some(item => item.source === 'formal' && item.level === 'ERROR')
+  const comparisonUnavailable = selected.comparisonUnavailable || (selected.change === 'candidate'
+    && !selected.diff && selected.diagnostics.some(item => item.source === 'formal' && item.level === 'ERROR'))
 
-  const changeDetails = !enableStaticView && (selected.change || selected.diff || selected.changePlan || candidateComparisonUnavailable) && (
+  const changeDetails = !enableStaticView && (selected.change || selected.diff || selected.changePlan || comparisonUnavailable) && (
     <Stack ref={changePanelRef} className={changeDetailsPanel} p="xs" gap={6} data-xirang-change-panel data-xirang-change-panel-collapsed={panelCollapsed}>
       <Group gap="xs" wrap="nowrap" justify="space-between">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -634,10 +634,11 @@ function XirangArchitectureOverlay() {
         </ActionIcon>
       </Group>
       <Text size="xs" c="dimmed" data-xirang-change-counts>
-        {candidateComparisonUnavailable ? 'Formal comparison unavailable' : categories.length === 0
+        {comparisonUnavailable ? 'Formal comparison unavailable' : categories.length === 0
           ? 'No semantic changes'
           : categories.map(category => `${category.label} ${category.text}`).join(' · ')}
       </Text>
+      {selected.targetUnavailable && <Text size="xs" c="red" role="alert">Change target unavailable</Text>}
       {!panelCollapsed && (
         <>
           <ChangeListPanel
