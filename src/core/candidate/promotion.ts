@@ -17,7 +17,7 @@ import {
   SEMANTIC_PARTITIONS,
   type SemanticDirectoryTransactionFileSystem,
 } from '../model/transaction.js';
-import { modelRoot } from '../model/paths.js';
+import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
 import { validateSemanticModel } from '../model/validator.js';
 import {
@@ -57,6 +57,9 @@ function isPartitionFile(relativePath: string): boolean {
 
 function snapshotTargetTree(snapshot: CandidateSnapshot): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
+  for (const partition of SEMANTIC_PARTITIONS) {
+    files.set(`${MODEL_PATH_PREFIX}/${partition}/${PARTITION_KEEP_FILE}`, Buffer.alloc(0));
+  }
   for (const file of snapshot.files) {
     if (!isPartitionFile(file.path)) continue;
     files.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
@@ -72,7 +75,9 @@ function buildBytes(snapshot: CandidateSnapshot): Buffer {
 
 async function stageCandidateTarget(stagingRoot: string, snapshot: CandidateSnapshot): Promise<void> {
   for (const partition of SEMANTIC_PARTITIONS) {
-    await fs.mkdir(path.join(stagingRoot, partition), { recursive: true });
+    const directory = path.join(stagingRoot, partition);
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(path.join(directory, PARTITION_KEEP_FILE), '', { flag: 'wx' });
   }
   for (const file of snapshot.files) {
     if (!isPartitionFile(file.path)) continue;

@@ -13,6 +13,7 @@ import {
   type ChangeDiff,
 } from '../semantic-diff.js';
 import { parseSemanticModelFiles, readModelTree } from '../model/parser.js';
+import { inspectFormalModel } from '../model/formal-state.js';
 import { validateSemanticModel } from '../model/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
@@ -36,6 +37,11 @@ export type CandidateComparison =
       baseline: 'absent';
       diff: 'unavailable';
       reason: 'formal-model-absent';
+    }
+  | {
+      baseline: 'invalid';
+      diff: 'unavailable';
+      reason: 'formal-model-invalid';
     }
   | {
       baseline: 'formal';
@@ -386,12 +392,21 @@ export async function validateCandidateDirectory(
     }
   }
 
+  const formalState = await inspectFormalModel(projectRoot);
+  const formalDiagnostics = formalState.diagnostics;
+  const formalTree = formalState.exists && !formalDiagnostics.length
+    ? await readModelTree(modelRoot(projectRoot), false, formalDiagnostics) : new Map<string, Buffer>();
+  if (formalState.exists && formalTree.size === 0 && !formalDiagnostics.length) {
+    formalDiagnostics.push(diagnostic('MISSING_PROJECT_ROOT', MODEL_DIR_NAME, 'Existing Formal model has no Project Root'));
+  }
+  diagnostics.push(...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })));
   const normalizedDiagnostics = dedupeDiagnostics(diagnostics.map(normalizeDiagnostic));
   const valid = normalizedDiagnostics.every(item => item.level !== 'ERROR');
-  const formalTree = await readModelTree(modelRoot(projectRoot));
   let comparison: CandidateComparison;
   let diff: ChangeDiff | undefined;
-  if (formalTree.size === 0) {
+  if (formalDiagnostics.length) {
+    comparison = { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' };
+  } else if (!formalState.exists) {
     comparison = {
       baseline: 'absent',
       diff: 'unavailable',

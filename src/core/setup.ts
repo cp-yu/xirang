@@ -33,15 +33,6 @@ import {
 } from './workflow-installation.js';
 import { isMap, parseDocument } from 'yaml';
 import { ArtifactSyncEngine } from './templates/sync-engine.js';
-import {
-  MODEL_FILE_MANIFEST,
-  type ModelFileManifestEntry,
-} from './templates/model-skeleton.js';
-import { MODEL_DIR_NAME } from './model/paths.js';
-import { PARTITIONS } from './model/types.js';
-
-export const SETUP_MODEL_FILE_MANIFEST: readonly ModelFileManifestEntry[] = MODEL_FILE_MANIFEST;
-
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
 
@@ -64,7 +55,6 @@ type SetupCommandOptions = {
   tools?: string;
   force?: boolean;
   interactive?: boolean;
-  projectDefinition?: string;
 };
 
 // -----------------------------------------------------------------------------
@@ -75,13 +65,11 @@ export class SetupCommand {
   private readonly toolsArg?: string;
   private readonly force: boolean;
   private readonly interactiveOption?: boolean;
-  private readonly projectDefinitionArg?: string;
 
   constructor(options: SetupCommandOptions = {}) {
     this.toolsArg = options.tools;
     this.force = options.force ?? false;
     this.interactiveOption = options.interactive;
-    this.projectDefinitionArg = options.projectDefinition;
   }
 
   async execute(targetPath: string): Promise<void> {
@@ -113,7 +101,6 @@ export class SetupCommand {
 
     // Validate selected tools
     const validatedTools = this.validateTools(selectedToolIds, toolStates);
-    const projectDefinition = await this.resolveProjectDefinition(extendMode);
 
     const references = ArtifactSyncEngine.planProjectReferences(
       WorkflowManifestRegistry.getAllWorkflowIds(), validatedTools.map(tool => tool.value),
@@ -128,11 +115,6 @@ export class SetupCommand {
 
     // Create directory structure and config
     await this.createDirectoryStructure(xirangPath, extendMode);
-
-    // Seed the Semantic Model on first-time setup (non-extend mode)
-    if (!extendMode) {
-      await this.writeModelSkeleton(projectPath, xirangPath, projectDefinition!);
-    }
 
     await ArtifactSyncEngine.syncProjectReferences(projectPath, references);
 
@@ -379,71 +361,10 @@ export class SetupCommand {
   private structureDirectories(xirangPath: string): string[] {
     return [
       xirangPath,
-      ...PARTITIONS.map((partition) => path.join(xirangPath, MODEL_DIR_NAME, partition)),
       path.join(xirangPath, 'changes'),
       path.join(xirangPath, 'changes', 'archive'),
       path.join(xirangPath, 'references'),
     ];
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // SEMANTIC MODEL SEED
-  // ═══════════════════════════════════════════════════════════
-
-  private async resolveProjectDefinition(extendMode: boolean): Promise<string | undefined> {
-    if (extendMode) return undefined;
-    if (this.projectDefinitionArg !== undefined) {
-      if (this.projectDefinitionArg.trim().length === 0) {
-        throw new Error('Project Definition must not be empty');
-      }
-      return this.projectDefinitionArg;
-    }
-    if (!this.canPromptInteractively()) {
-      throw new Error('Non-interactive setup requires --project-definition');
-    }
-
-    const { input } = await import('@inquirer/prompts');
-    return input({
-      message: 'Project Definition',
-      validate: (value: string) => value.trim().length > 0 || 'Enter a non-empty Project Definition',
-    });
-  }
-
-  private async writeModelSkeleton(projectPath: string, xirangPath: string, projectDefinition: string): Promise<void> {
-    const projectName = this.inferProjectName(projectPath);
-    const context = {
-      projectName,
-      projectDefinition,
-    };
-
-    for (const file of SETUP_MODEL_FILE_MANIFEST) {
-      const filePath = path.join(xirangPath, MODEL_DIR_NAME, ...file.relativePath.split('/'));
-      if (!fs.existsSync(filePath)) {
-        await FileSystemUtils.writeFile(filePath, file.render(context));
-      }
-    }
-  }
-
-  private inferProjectName(projectPath: string): string {
-    try {
-      const pkgPath = path.join(projectPath, 'package.json');
-      if (fs.existsSync(pkgPath)) {
-        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-        if (pkg.name && typeof pkg.name === 'string' && pkg.name.trim().length > 0) {
-          return pkg.name.trim();
-        }
-      }
-    } catch {
-      // Fall through to basename fallback
-    }
-    return path.basename(projectPath);
-  }
-
-  private toProjectId(name: string): string {
-    return name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
   }
 
   // ═══════════════════════════════════════════════════════════

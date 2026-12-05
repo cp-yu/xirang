@@ -29,14 +29,7 @@ describe('Candidate initialization', () => {
     expect(result.active).toBe(true);
     expect(await exists(path.join(candidate, 'candidate.yaml'))).toBe(true);
     expect(await exists(path.join(candidate, 'build.md'))).toBe(true);
-    expect((await fs.readdir(path.join(candidate, 'metamodel'))).sort()).toEqual([
-      'element.md',
-      'perspective.md',
-      'project.md',
-    ]);
-    expect(await fs.readdir(path.join(candidate, 'elements'))).toEqual(['project.root.md']);
-    expect(await fs.readdir(path.join(candidate, 'relationships'))).toEqual([]);
-    expect(await fs.readdir(path.join(candidate, 'views'))).toEqual([]);
+    for (const partition of PARTITIONS) await expect(fs.readdir(path.join(candidate, partition))).resolves.toEqual([]);
     expect(await exists(path.join(root, '.xirang', 'model'))).toBe(false);
   });
 

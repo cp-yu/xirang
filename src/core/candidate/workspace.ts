@@ -5,7 +5,6 @@ import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { modelRoot } from '../model/paths.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
-import { MODEL_FILE_MANIFEST } from '../templates/model-skeleton.js';
 import { compareUtf8Bytes } from './canonical.js';
 
 export type CandidateBaselineInput =
@@ -76,10 +75,6 @@ async function copySource(source: string, staging: string): Promise<void> {
   }
 }
 
-function inferProjectName(projectRoot: string): string {
-  return path.basename(projectRoot) || 'Project';
-}
-
 interface PathSemantics {
   relative(from: string, to: string): string;
   isAbsolute(target: string): boolean;
@@ -98,25 +93,13 @@ export function toCanonicalProjectRelativePath(
   return relative.split(pathSemantics.sep).join('/') || '.';
 }
 
-async function writeCleanSkeleton(projectRoot: string, staging: string): Promise<void> {
-  for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition), { recursive: true });
-  const projectName = inferProjectName(projectRoot);
-  const context = {
-    projectName,
-    projectDefinition: `Project Definition for ${projectName} is not yet defined.`,
-  };
-  for (const entry of MODEL_FILE_MANIFEST) {
-    await fs.writeFile(path.join(staging, ...entry.relativePath.split('/')), entry.render(context), 'utf8');
-  }
-}
-
 async function resolveBaseline(
   projectRoot: string,
   input: CandidateBaselineInput,
   staging: string,
 ): Promise<CandidateBaseline> {
   if (input.kind === 'clean') {
-    await writeCleanSkeleton(projectRoot, staging);
+    for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
     return { kind: 'clean', reference: null };
   }
 

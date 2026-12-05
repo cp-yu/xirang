@@ -395,6 +395,7 @@ git:
     it('consumes an existing Seal without re-evaluating Opt history absent from a shallow clone', async () => {
       const name = 'shallow-seal';
       const source = await writeSemanticArchiveFixture(name);
+      for (const directory of ['relationships', 'views']) await fs.writeFile(path.join(tempDir, '.xirang', 'model', directory, '.gitkeep'), '');
       await createBaselineOnlyQualityFixture(tempDir, source);
       const baseline = await readQualityRecord(source);
       const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: tempDir })).stdout.trim();
@@ -809,19 +810,46 @@ git:
       expect(model.views.map(view => view.identity)).toContain('.view');
     });
 
-    it('cannot bootstrap Formal from a valid added root and root Kind', async () => {
-      const modelDir = path.join(tempDir, '.xirang', 'model');
-      await fs.rm(modelDir, { recursive: true });
-      const added = (unit: string) => '---\noperation: ADDED\n' + unit.slice(4);
-      const source = await writeChangeDelta(tempDir, 'bootstrap', {
-        'metamodel/project.md': added(elementKindUnit({ identity: 'project', root: true })),
-        'elements/root.md': added(elementUnit({ identity: 'root', kind: 'project', parent: null })),
-      });
-
-      await expect(archiveCommand.execute('bootstrap', { yes: true, quick: true })).rejects.toThrow(/MISSING_FORMAL_MODEL/);
-      await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
-      await expect(fs.access(source)).resolves.toBeUndefined();
-    });
+    it.each(['complete', 'no-root', 'invalid-formal', 'move-fails', 'stale-directory'] as const)(
+      'checks the initial Formal delivery boundary (%s)', async scenario => {
+        const modelDir = path.join(tempDir, '.xirang', 'model');
+        await fs.rm(modelDir, { recursive: true });
+        if (scenario === 'invalid-formal') await fs.mkdir(modelDir);
+        const added = (unit: string) => '---\noperation: ADDED\n' + unit.slice(4);
+        const source = await writeChangeDelta(tempDir, 'bootstrap', {
+          'metamodel/project.md': added(elementKindUnit({ identity: 'project', root: true })),
+          ...(scenario !== 'no-root' && { 'elements/first-root.md': added(elementUnit({ identity: 'first-root', kind: 'project', parent: null })) }),
+        });
+        if (scenario === 'complete') {
+          await archiveCommand.execute('bootstrap', { yes: true, quick: true });
+          for (const partition of ['metamodel', 'elements', 'relationships', 'views']) {
+            await expect(fs.readFile(path.join(modelDir, partition, '.gitkeep'), 'utf8')).resolves.toBe('');
+          }
+          await expect(fs.access(path.join(modelDir, 'elements', 'first-root.md'))).resolves.toBeUndefined();
+          await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
+        } else {
+          if (scenario === 'move-fails') {
+            const command = new ArchiveCommand({ rename: async () => {
+              await expect(fs.access(path.join(modelDir, 'views', '.gitkeep'))).resolves.toBeUndefined();
+              throw new Error('simulated movement failure');
+            } });
+            await expect(command.execute('bootstrap', { quick: true, yes: true })).rejects.toThrow('simulated movement failure');
+          } else if (scenario === 'stale-directory') {
+            const { prepareChangeSync, applyPreparedChangeSync } = await import('../../src/core/change-sync.js');
+            const prepared = await prepareChangeSync(tempDir, 'bootstrap');
+            await fs.mkdir(modelDir);
+            await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/stale.*directory/i);
+          } else {
+            await expect(archiveCommand.execute('bootstrap', { quick: true, yes: true })).rejects.toThrow(
+              scenario === 'no-root' ? /MISSING_PROJECT_ROOT/ : /MISSING_MODEL_PARTITION/,
+            );
+          }
+          if (scenario === 'stale-directory' || scenario === 'invalid-formal') await expect(fs.readdir(modelDir)).resolves.toEqual([]);
+          else await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
+          await expect(fs.access(source)).resolves.toBeUndefined();
+        }
+      },
+    );
 
     it.each([false, true])('rejects actual destination aliases but preserves distinct paths (simulate case folding=%s)', async simulate => {
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');
@@ -1138,22 +1166,6 @@ git:
         }
       },
     );
-
-    it('removes a newly created Formal partition when movement fails', async () => {
-      const views = path.join(tempDir, '.xirang', 'model', 'views');
-      await fs.rmdir(views);
-      const name = 'new-partition-failure';
-      const source = await writeChangeDelta(tempDir, name, {
-        'views/new.md': '---\noperation: ADDED\nentity: authored-view\nidentity: new\ninclude: "*"\n---\n',
-      });
-      const command = new ArchiveCommand({ rename: async () => {
-        await expect(fs.readFile(path.join(views, 'new.md'), 'utf8')).resolves.toContain('identity: new');
-        throw new Error('move failed after writing new partition');
-      } });
-      await expect(command.execute(name, { quick: true, yes: true })).rejects.toThrow('move failed after writing new partition');
-      await expect(fs.access(views)).rejects.toMatchObject({ code: 'ENOENT' });
-      await expect(fs.access(source)).resolves.toBeUndefined();
-    });
 
     it('preserves unrelated hidden staging files when archive movement fails', async () => {
       await writeSemanticArchiveFixture('staging-collision');

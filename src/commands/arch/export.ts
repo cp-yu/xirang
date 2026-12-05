@@ -1,14 +1,13 @@
 import { promises as fs } from 'node:fs';
 import { generateLikeC4Artifacts as generateTransactionalLikeC4Artifacts } from '../../core/likec4/artifact-cache.js';
-import { modelRoot } from '../../core/model/paths.js';
-import { parseSemanticModel } from '../../core/model/parser.js';
+import { readValidArchitecture } from './reader.js';
 import { runLikeC4, type LikeC4Runner } from './runner.js';
 
 export type ExportFormat = 'png' | 'svg' | 'pdf';
 
 /** Generates `.c4` artifacts into the cache directory; the persistent source is never written. */
 export async function generateLikeC4Artifacts(projectRoot: string): Promise<string> {
-  const { model } = await parseSemanticModel(modelRoot(projectRoot));
+  const model = await readValidArchitecture(projectRoot);
   return generateTransactionalLikeC4Artifacts(projectRoot, model);
 }
 

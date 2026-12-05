@@ -1,4 +1,5 @@
 import { compileChangeDelta } from './change-compiler.js';
+import { inspectFormalModel } from './model/formal-state.js';
 import { changeRoot, modelRoot } from './model/paths.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readDeltaTree, readModelTree } from './model/parser.js';
 import { Validator } from './validation/validator.js';
@@ -19,6 +20,7 @@ export type PartitionCounts = Record<Partition, number>;
 
 export interface PreparedChangeSync {
   formalFingerprint: string;
+  formalAbsent: boolean;
   targetFingerprint: string;
   targetModelFingerprint: string;
   verifyPaths: () => Promise<void>;
@@ -65,6 +67,11 @@ function verifyTargetModel(files: ReadonlyMap<string, Buffer>, fingerprint: stri
 }
 
 export async function prepareChangeSync(projectRoot: string, changeName: string): Promise<PreparedChangeSync> {
+  const formal = await inspectFormalModel(projectRoot);
+  if (formal.diagnostics.length) {
+    throw new Error(formal.diagnostics.map(issue => formatSyncDiagnostic({ ...issue, source: 'formal' })).join('\n'));
+  }
+  const formalAbsent = !formal.exists;
   const before = await readSyncModelTree(projectRoot);
   const units = new Map([...before].map(([file, bytes]) => [file.slice(MODEL_PATH_PREFIX.length + 1), bytes]));
   const base = parseModelTree(units);
@@ -72,14 +79,10 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
   const deltaSnapshot = await readDeltaTree(changeDir);
   const deltaReadDiagnostics: ModelDiagnostic[] = [];
   const files = decodeSemanticFiles(deltaSnapshot, deltaReadDiagnostics, 'delta');
-  const { compiled, delta, sources } = await compileChangeDelta(projectRoot, changeName, {
+  const { compiled } = await compileChangeDelta(projectRoot, changeName, {
     base, deltaFiles: files, deltaReadDiagnostics, allowAlreadyApplied: true,
   });
   const errors = compiled.diagnostics.filter(item => item.level === 'ERROR').map(formatSyncDiagnostic);
-  if (base.model.elements.length === 0 && delta.entries.length > 0) {
-    const unit = sources.find(source => source.entities.length > 0);
-    errors.push(`${unit ? `delta:${unit.path}` : MODEL_PATH_PREFIX}: MISSING_FORMAL_MODEL: cannot apply a Semantic Delta without a Formal model`);
-  }
   if (errors.length || !compiled.target) {
     throw new Error(errors.join('\n'));
   }
@@ -95,6 +98,7 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
   const manifest = buildManifest(units, after).map(entry => ({ ...entry, path: `${MODEL_PATH_PREFIX}/${entry.path}` }));
   return {
     formalFingerprint: archiveSnapshotFingerprint(before),
+    formalAbsent,
     targetFingerprint: archiveSnapshotFingerprint(after),
     targetModelFingerprint,
     verifyPaths,
@@ -121,6 +125,7 @@ export async function applyPreparedChangeSync(
 ): Promise<{ partitions: PartitionCounts; files: string[]; cleanupWarnings: string[] }> {
   const cleanupWarnings = await applySemanticTreeManifest(projectRoot, prepared.formalFingerprint, prepared.manifest, {
     filesystem: options.filesystem,
+    formalAbsent: prepared.formalAbsent,
     preWrite: prepared.verifyPaths,
     postWrite: async () => {
       const installed = await readModelTree(modelRoot(projectRoot));

@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { modelRoot } from '../model/paths.js';
+import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModelFiles } from '../model/parser.js';
 import { MODEL_PATH_PREFIX, semanticTreeFingerprint } from '../model/transaction.js';
 import { PARTITIONS } from '../model/types.js';
@@ -23,7 +23,7 @@ export async function readRecordSemanticContext(
     });
     if (!stat) {
       if (directory === root) fail('UNSAFE_MANAGED_PATH', 'Project root does not exist');
-      if (context !== 'build') fail('SEMANTIC_MODEL_MISSING', 'Change record requires a formal Semantic Model');
+      if (context !== 'build' && directory !== modelRoot(root)) fail('SEMANTIC_MODEL_MISSING', 'Run xirang setup before recording the first Change');
       return { model: null, semanticModelFingerprint: semanticTreeFingerprint(new Map()) };
     }
     if (stat.isSymbolicLink() || !stat.isDirectory()) fail('UNSAFE_MANAGED_PATH', `Not a regular model directory: ${directory}`);
@@ -40,7 +40,9 @@ export async function readRecordSemanticContext(
       const key = `${relative}/${entry.name}`;
       if (entry.isSymbolicLink()) fail('UNSAFE_MANAGED_PATH', `Model source is a symlink: ${key}`);
       if (entry.isDirectory()) await visit(child, key);
-      else if (entry.isFile()) files.set(key, await fs.readFile(child));
+      else if (entry.isFile()) {
+        if (entry.name !== PARTITION_KEEP_FILE) files.set(key, await fs.readFile(child));
+      }
       else fail('UNSAFE_MANAGED_PATH', `Model source is not a regular file: ${key}`);
     }
   };

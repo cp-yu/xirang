@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 const cli = path.resolve('bin/xirang.js');
 const roots: string[] = [];
@@ -30,9 +30,34 @@ async function input(root: string, name: string, data: unknown) {
   return file;
 }
 
+function setupFresh(root: string) {
+  const result = spawnSync(process.execPath, [cli, 'setup', '--tools', 'none'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, XDG_CONFIG_HOME: path.join(root, 'config-home'), XIRANG_INTERACTIVE: '0' },
+  });
+  expect(result.status, result.stderr).toBe(0);
+}
+
+async function expectGitCheckoutKeepsFormalPartitions(root: string) {
+  const git = (args: string[], cwd = root) => {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+  };
+  git(['init']);
+  git(['add', '--', path.join('.xirang', 'model')]);
+  git(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'First Formal model']);
+  const checkout = path.join(await workspace(), 'clone');
+  git(['clone', root, checkout]);
+  run(checkout, ['arch', 'validate', '--json']);
+  for (const partition of ['elements', 'metamodel', 'relationships', 'views']) {
+    await expect(fs.readFile(path.join(checkout, '.xirang', 'model', partition, '.gitkeep'), 'utf8')).resolves.toBe('');
+  }
+}
+
 describe('built Record CLI workflow', () => {
   it.each(['LF', 'CRLF'] as const)('promotes exact Build source bytes with %s and retains them in history', async eol => {
     const root = await workspace();
+    setupFresh(root);
+    await expect(fs.access(path.join(root, '.xirang', 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
     const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'A confirmed project root scope.' },
       { identity: 'future', nature: 'normative', decision: 'pending', content: 'Future independent direction' },
@@ -43,7 +68,13 @@ describe('built Record CLI workflow', () => {
     if (eol === 'CRLF') await fs.writeFile(source, (await fs.readFile(source, 'utf8')).replaceAll('\n', '\r\n'));
     const bytes = await fs.readFile(source);
     run(root, ['candidate', 'init', '--from', 'clean', '--json']);
-    const definition = path.join(root, '.xirang/candidate/elements/project.root.md');
+    const candidate = path.join(root, '.xirang', 'candidate');
+    expect(run(root, ['candidate', 'validate', '--json'], 1).diagnostics).toContainEqual(expect.objectContaining({ code: 'MISSING_PROJECT_ROOT' }));
+    await writeModel(candidate, {
+      elementKinds: [{ identity: 'project', root: true }],
+      elements: [{ identity: 'project.root', kind: 'project', parent: null }],
+    });
+    const definition = path.join(candidate, 'elements', 'project.root.md');
     await fs.writeFile(definition, (await fs.readFile(definition, 'utf8')).replace(/^definition:.*$/m, 'definition: "Cafe\\u0301"'));
     expect(run(root, ['candidate', 'validate', '--json']).reviewDigest).toBeDefined();
     const quote = 'Cafe\u0301';
@@ -68,9 +99,55 @@ describe('built Record CLI workflow', () => {
     expect(await fs.readFile(source)).toEqual(bytes);
     const promotion = run(root, ['candidate', 'promote', '--digest', validation.reviewDigest, '--json']);
     expect(promotion.record).toEqual({ filename, status: 'removed' });
+    if (eol === 'LF') await expectGitCheckoutKeepsFormalPartitions(root);
     expect(await fs.readFile(path.join(root, promotion.historyPath, 'record-source.md'))).toEqual(bytes);
     await expect(fs.access(path.join(root, promotion.historyPath, 'record-coverage.json'))).resolves.toBeUndefined();
     expect(run(root, ['record', 'list', '--json'])).toEqual({ records: [] });
+  });
+
+  it('records, checks, and delivers the first Change without a prior Build', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const formal = path.join(root, '.xirang', 'model');
+    await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    const name = 'first-model';
+    const id = 'usbipd-auto';
+    const filename = 'root.md';
+    const entry = { identity: 'first-root', nature: 'normative', decision: 'accepted', content: 'Own the project definition.' };
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'change', entries: [entry], structure: {
+      elementKinds: [{ identity: 'product', contract: 'optional', root: true }],
+      elements: [{ identity: id, kind: 'product', parent: null, definition: entry.content }],
+    } });
+    run(root, ['record', 'create', filename, '--from', payload, '--json']);
+    expect(run(root, ['record', 'show', filename, '--json']).entries).toEqual([entry]);
+    run(root, ['new', 'change', name]);
+    run(root, ['record', 'bind', filename, '--change', name, '--json']);
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: entry.identity, result: 'covered', details: [
+      { detail: 'Project definition is present', location: { element: id }, quote: entry.content },
+    ] }] });
+    const added = (unit: string) => `---\noperation: ADDED\n${unit.slice(4)}`;
+    await writeChangeDelta(root, name, {
+      'proposal.md': '## Why\n\nDefine the new project.\n\n## What Changes\n\n- Introduce its root.\n',
+      'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
+      [`elements/${id}.md`]: added(elementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content })),
+      'views/overview.md': '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
+    });
+    run(root, ['validate', '--change', name, '--preview', '--json']);
+    run(root, ['record', 'coverage', filename, '--change', name, '--from', coverage, '--json']);
+    expect(run(root, ['status', '--change', name, '--json']).records).toEqual([{ filename, coverage: 'current' }]);
+    await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    const archived = spawnSync(process.execPath, [cli, 'archive', name, '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    expect(archived.status, archived.stderr).toBe(0);
+    expect(JSON.parse(archived.stdout).movedRecords).toEqual([filename]);
+    const snapshot = run(root, ['arch', 'outline', '--json']);
+    expect(JSON.stringify(snapshot)).toContain(`"identity":"${id}"`);
+    await writeChangeDelta(root, 'retire-overview', {
+      'views/overview.md': '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\n---\n',
+    });
+    const retired = spawnSync(process.execPath, [cli, 'archive', 'retire-overview', '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    expect(retired.status, retired.stderr).toBe(0);
+    expect(await fs.readdir(path.join(formal, 'views'))).toEqual(['.gitkeep']);
+    await expectGitCheckoutKeepsFormalPartitions(root);
   });
 
   it.skipIf(process.platform === 'win32')('rejects a linked Build snapshot before renewing coverage', async () => {
@@ -88,6 +165,7 @@ describe('built Record CLI workflow', () => {
     const receipt = path.join(candidate, 'record-coverage.json');
     run(root, ['record', 'create', filename, '--from', payload, '--json']);
     run(root, ['candidate', 'init', '--from', 'clean', '--json']);
+    await writeModel(candidate, minimalModel());
     run(root, ['record', 'coverage', filename, '--candidate', '--from', coverage, '--json']);
     const previousReceipt = await fs.readFile(receipt);
     const source = await fs.readFile(record);
@@ -155,6 +233,7 @@ describe('built Record CLI workflow', () => {
     };
     await writeProjectModel(root, minimalModel());
     git('init');
+    for (const directory of ['relationships', 'views']) await fs.writeFile(path.join(root, '.xirang', 'model', directory, '.gitkeep'), '');
     await fs.writeFile(path.join(root, '.gitattributes'), '* text=auto eol=lf\n');
     git('add', '.gitattributes', '.xirang/model');
     git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'Formal model');

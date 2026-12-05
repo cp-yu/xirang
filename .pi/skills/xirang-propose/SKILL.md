@@ -71,7 +71,7 @@ Examples for the readiness summary (not new routing rules): confirm an isolated 
 2. Gather read-only evidence before any write.
    - Run `xirang list --json` and inspect relevant existing change artifacts when present.
    - Run `xirang record list --json`. Select records under the compilation reference and apply the shared **Inputs and authority** protocol to each complete latest record, Summary, and current context. Unresolved conflicts and pending decisions affecting the target block Formation. With no record, check for an explicit user exemption or a statement that this design has no normative content; obtain an undeclared record decision here before compiling. Do not infer exemption or create an empty record.
-   - Load the formal Xirang Semantic Model through the shared context above.
+   - Establish the Semantic Model baseline through the shared context above, including its first-Change rule when there is no Formal model yet.
    - Follow shared Semantic Model context: search finite candidates, use outline and impact for navigation, then query selected Declarations and needed Contracts. Do not expand every impact result. Recover global understanding with markdown outline and selected reads; use snapshot only when those are insufficient or model diagnostics require it.
    - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
 3. Assess semantic readiness.

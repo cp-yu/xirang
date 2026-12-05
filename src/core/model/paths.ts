@@ -2,9 +2,10 @@ import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../config.js';
 
 export const MODEL_DIR_NAME = 'model';
+export const PARTITION_KEEP_FILE = '.gitkeep';
 export const DELTA_NOOP_MARKER = '.delta-noop';
 
-const DELTA_METADATA = new Set(['.gitkeep', '.gitignore', '.DS_Store']);
+const DELTA_METADATA = new Set([PARTITION_KEEP_FILE, '.gitignore', '.DS_Store']);
 const DELTA_WRITEBACK_TEMP = /^\..+\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/is;
 
 export function isIgnoredDeltaFile(name: string): boolean {

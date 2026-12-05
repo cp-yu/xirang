@@ -33,6 +33,11 @@ entries:
     nature: informative
     decision: excluded
     content: 本次不把 candidate-commands 或 design-record-operations 迁移到 4+N，不改变其 Kind；只修订本次行为及示例。
+  - identity: keep-formal-partitions-in-git
+    nature: normative
+    decision: accepted
+    content: |
+      正式模型由首次 Build 提升或首个 Change 交付创建时，四个正式分区各持久化一个 .gitkeep；即使分区已有语义单元也保留，保证以后删除最后一个语义单元再经 Git 检出仍有四个分区。.gitkeep 只是存储占位，不参与模型语义或完整性判断。setup 不创建模型目录或占位。已有正式模型缺任一分区即拒绝作为有效基准，这是 breaking change；不兼容读取为合法缺失、不由 setup 或更新自动迁移旧模型。
 structure:
   elements: []
   relationships: []

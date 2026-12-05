@@ -60,7 +60,6 @@ describe('snack workflow integration', () => {
     const initCommand = new SetupCommand({
       tools: 'claude',
       force: true,
-      projectDefinition: 'Snack workflow test project.',
     });
     await initCommand.execute(testDir);
 

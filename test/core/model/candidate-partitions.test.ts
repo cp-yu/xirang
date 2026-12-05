@@ -2,7 +2,6 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { initializeCandidate } from '../../../src/core/candidate/workspace.js';
 import { promoteCandidate } from '../../../src/core/candidate/promotion.js';
 import { validateCandidate } from '../../../src/core/candidate/validator.js';
 import { PARTITIONS } from '../../../src/core/model/types.js';
@@ -32,7 +31,7 @@ async function createProject(
 ): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-'));
   roots.push(root);
-  for (const partition of PARTITIONS) {
+  if (Object.keys(formalFiles).length) for (const partition of PARTITIONS) {
     await fs.mkdir(path.join(root, '.xirang', 'model', partition), { recursive: true });
   }
   for (const [relative, content] of Object.entries(formalFiles)) {
@@ -65,17 +64,6 @@ async function listPartitionFiles(root: string): Promise<string[]> {
 }
 
 describe('four-partition Candidate', () => {
-  it('seeds a clean Candidate with the shared default Kinds', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-clean-'));
-    roots.push(root);
-    await fs.mkdir(path.join(root, '.xirang'));
-
-    await initializeCandidate(root, { kind: 'clean' });
-
-    await expect(fs.readdir(path.join(root, '.xirang', 'candidate', 'metamodel')))
-      .resolves.toEqual(['element.md', 'perspective.md', 'project.md']);
-  });
-
   it('validates a Candidate that uses the model partitions', async () => {
     const result = await validateCandidate(await createProject());
     expect(result.diagnostics).toEqual([]);
@@ -103,13 +91,17 @@ describe('four-partition Candidate', () => {
     await promoteCandidate(root, validation.reviewDigest!, { now: () => new Date('2030-01-02T03:04:05.000Z') });
 
     expect(await listPartitionFiles(root)).toEqual([
+      'elements/.gitkeep',
       'elements/cap.a.md',
       'elements/root.md',
+      'metamodel/.gitkeep',
       'metamodel/capability.md',
       'metamodel/domain.md',
       'metamodel/invokes.md',
       'metamodel/project.md',
+      'relationships/.gitkeep',
       'relationships/invokes.yaml',
+      'views/.gitkeep',
       'views/overview.md',
     ]);
   });

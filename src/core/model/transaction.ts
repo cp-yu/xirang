@@ -3,7 +3,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { describeError } from '../../utils/output.js';
-import { MODEL_DIR_NAME, modelRoot } from './paths.js';
+import { inspectFormalModel } from './formal-state.js';
+import { MODEL_DIR_NAME, modelRoot, PARTITION_KEEP_FILE } from './paths.js';
 import { readModelTree } from './parser.js';
 import { PARTITIONS } from './types.js';
 
@@ -32,6 +33,7 @@ interface StagedModelUnit {
 }
 
 export interface SemanticTreeTransactionOptions {
+  formalAbsent?: boolean;
   filesystem?: Partial<SyncTransactionFileSystem>;
   preWrite?: () => Promise<void>;
   postWrite?: () => Promise<void>;
@@ -288,6 +290,26 @@ export async function applySemanticTreeManifest(
   const staged: StagedModelUnit[] = [];
   const createdDirectories: string[] = [];
   try {
+    if (options.formalAbsent !== undefined) {
+      const current = await inspectFormalModel(projectRoot);
+      if (current.exists === options.formalAbsent || current.diagnostics.length) {
+        throw new Error('Prepared sync is stale: Formal model directory state changed after validation');
+      }
+    }
+    if (options.formalAbsent && manifest.length) {
+      const root = modelRoot(projectRoot);
+      await filesystem.mkdir(root);
+      createdDirectories.push(root);
+      for (const partition of PARTITIONS) {
+        const directory = path.join(root, partition);
+        await filesystem.mkdir(directory);
+        createdDirectories.push(directory);
+        await applyManifestEntry(projectRoot, {
+          path: `${MODEL_PATH_PREFIX}/${partition}/${PARTITION_KEEP_FILE}`,
+          action: 'write', preimage: null, postimage: Buffer.alloc(0),
+        }, filesystem, createdDirectories, staged);
+      }
+    }
     for (const entry of manifest) await applyManifestEntry(projectRoot, entry, filesystem, createdDirectories, staged);
     await options.postWrite?.();
   } catch (error) {

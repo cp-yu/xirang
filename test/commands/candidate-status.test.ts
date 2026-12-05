@@ -44,7 +44,7 @@ describe('Candidate status', () => {
     expect(status.active).toBe(true);
     expect(status.baseline).toEqual({ kind: 'clean', reference: null });
     expect(status.inventory.partitions.views).toEqual(['views/a.md', 'views/z.md']);
-    expect(status.inventory.partitions.elements).toEqual(['elements/project.root.md']);
+    expect(status.inventory.partitions.elements).toEqual([]);
     expect(status.readiness).toEqual({
       metadata: true,
       build: true,

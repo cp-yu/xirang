@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SetupCommand } from '../../src/core/setup.js';
+import { writeModel } from '../helpers/model-fixture.js';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import { recordCoverage } from '../../src/core/record/coverage.js';
@@ -15,11 +15,10 @@ describe('Candidate build history', () => {
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-history-'));
-    await new SetupCommand({
-      tools: 'none',
-      force: true,
-      projectDefinition: 'Candidate history test project.',
-    }).execute(root);
+    await writeModel(path.join(root, '.xirang', 'model'), {
+      elementKinds: [{ identity: 'project', root: true }],
+      elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate history test project.' }],
+    });
   });
 
   afterEach(async () => {

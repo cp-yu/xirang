@@ -5,7 +5,7 @@ import path from 'node:path';
 import { recordCoverage } from '../../src/core/record/coverage.js';
 import { createRecord, updateRecord } from '../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
-import { SetupCommand } from '../../src/core/setup.js';
+import { writeModel } from '../helpers/model-fixture.js';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import {
@@ -49,11 +49,10 @@ describe('Candidate promotion', () => {
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-promote-'));
-    await new SetupCommand({
-      tools: 'none',
-      force: true,
-      projectDefinition: 'Candidate promotion test project.',
-    }).execute(root);
+    await writeModel(path.join(root, '.xirang', 'model'), {
+      elementKinds: [{ identity: 'project', root: true }],
+      elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate promotion test project.' }],
+    });
     await initializeCandidate(root, { kind: 'current' });
     candidate = path.join(root, '.xirang', 'candidate');
   });

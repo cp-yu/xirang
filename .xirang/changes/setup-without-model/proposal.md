@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- **BREAKING**：安装不收集项目语义，不接受 `--project-definition`；已有工作区不迁移。
+- **BREAKING**：安装不收集项目语义，不接受 `--project-definition`；已有工作区不迁移。首次建立正式模型时保留四分区的 Git 占位；缺分区的旧模型不兼容。
 - clean Build 和首个 Change 均可从无预设语义的工作区建立首个完整模型。模型有效性、用户授权与归档质量门禁保留。
 
 ## Source Impact
@@ -27,6 +27,7 @@ None
 - `deterministic-operations`：缺失基准的记录校验和首次交付门禁。
 - `explore`：尚未建模时依据项目证据探索并记录确认。
 - `propose`：首个 Delta 按空基准表达完整模型。
+- `semantic-model`：正式四分区持久化及占位与语义分离。
 - `semantic-delta`：从无正式模型的起点解析首个 Delta。
 - `validation-commands`：首次 Change 校验与预览共享同一基准。
 - `skill-generation`：阶段指引区分首次建模与缺失证据。

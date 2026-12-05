@@ -89,7 +89,7 @@ describe('xirang CLI e2e basics', () => {
     expect(normalizedOutput).toContain(
       `Use "all", "none", or a comma-separated list of: ${expectedTools}`
     );
-    expect(normalizedOutput).toContain('--project-definition <definition>');
+    expect(normalizedOutput).not.toContain('--project-definition');
   });
 
   it('reports the package version', async () => {
@@ -127,7 +127,15 @@ describe('xirang CLI e2e basics', () => {
   });
 
   describe('setup command non-interactive options', () => {
-    const projectDefinition = 'CLI-authorized project identity and scope boundary.';
+
+    it('rejects the retired definition option before creating a project', async () => {
+      const project = await prepareFixture('tmp-init');
+      const fresh = path.join(project, 'fresh');
+      const result = await runCLI(['setup', fresh, '--tools', 'none', '--project-definition=Not saved', '--json'], { cwd: project });
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stderr).message).toMatch(/Remove.*Build.*Change/);
+      await expect(fs.access(fresh)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
 
     it('initializes with --tools all option', async () => {
       const projectDir = await prepareFixture('tmp-init');
@@ -135,7 +143,7 @@ describe('xirang CLI e2e basics', () => {
       await fs.mkdir(emptyProjectDir, { recursive: true });
 
       const codexHome = path.join(emptyProjectDir, '.codex');
-      const result = await runCLI(['setup', '--tools', 'all', '--project-definition', projectDefinition], {
+      const result = await runCLI(['setup', '--tools', 'all'], {
         cwd: emptyProjectDir,
         env: { CODEX_HOME: codexHome },
       });
@@ -147,8 +155,7 @@ describe('xirang CLI e2e basics', () => {
       const cursorSkillPath = path.join(emptyProjectDir, '.cursor/skills/xirang-explore/SKILL.md');
       expect(await fileExists(claudeSkillPath)).toBe(true);
       expect(await fileExists(cursorSkillPath)).toBe(true);
-      const rootUnit = await fs.readFile(path.join(emptyProjectDir, '.xirang/model/elements/project.root.md'), 'utf8');
-      expect(rootUnit).toContain(`definition: ${projectDefinition}`);
+      await expect(fs.access(path.join(emptyProjectDir, '.xirang', 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
     it('initializes with --tools list option', async () => {
@@ -157,7 +164,7 @@ describe('xirang CLI e2e basics', () => {
       await fs.mkdir(emptyProjectDir, { recursive: true });
 
       const result = await runCLI(
-        ['setup', '--tools', 'claude', '--project-definition', projectDefinition],
+        ['setup', '--tools', 'claude'],
         { cwd: emptyProjectDir },
       );
       expect(result.exitCode).toBe(0);
@@ -177,7 +184,7 @@ describe('xirang CLI e2e basics', () => {
       await fs.mkdir(emptyProjectDir, { recursive: true });
 
       const result = await runCLI(
-        ['setup', '--tools', 'none', '--project-definition', projectDefinition],
+        ['setup', '--tools', 'none'],
         { cwd: emptyProjectDir },
       );
       expect(result.exitCode).toBe(0);

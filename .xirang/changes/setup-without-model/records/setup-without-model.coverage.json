@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "a9acc10e189c083aab6250ce735ff5f528efc4ccb486bc58b722ee2428bf5f7f",
-  "targetFingerprint": "df4d82aedbe1eed193540b1af8ac061f7d9728aa18ea5e84b8ce47a9246d890e",
-  "recordedAt": "2026-12-05T08:47:38.992Z",
+  "sourceVersion": "967ca8b1424890a54b95e196d4408d324dc3a0f434282d3e876c81c37b841fcc",
+  "targetFingerprint": "1156630046c8f8e0dce6df919548ea8cbb32e64c0cc17fedcef03c26aa68eb9b",
+  "recordedAt": "2026-12-05T09:03:10.103Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -228,7 +228,7 @@
             "element": "change-sync",
             "section": "Business Logic"
           },
-          "quote": "仅在交付门禁全部通过且基准仍缺失时，建立正式模型的四个分区并写入目标"
+          "quote": "仅在交付门禁全部通过且基准仍缺失时，SHALL 建立正式模型的四个分区并写入目标"
         },
         {
           "detail": "不交付不完整或不唯一的根",
@@ -246,6 +246,60 @@
             "section": "Edge Cases and Exception Handling"
           },
           "quote": "已有正式模型不完整或不可读"
+        }
+      ]
+    },
+    {
+      "identity": "keep-formal-partitions-in-git",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "正式模型建立时每个分区有占位",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "每个正式分区 SHALL 包含 `.gitkeep`，即使该分区已有语义单元"
+        },
+        {
+          "detail": "占位非语义且后续保留",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "占位不表达语义，不参与语义校验，删除最后一个语义单元时保持占位。"
+        },
+        {
+          "detail": "两条路径提交检出后均保留",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "首次 Build 提升或首个 Change 交付正式模型，将语义单元与占位一同提交，再从 Git 检出"
+        },
+        {
+          "detail": "缺分区不视作缺失",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "缺任一分区报错，不视为尚未建模"
+        },
+        {
+          "detail": "setup 不创建目录或占位",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "不创建 `.xirang/model/`"
+        },
+        {
+          "detail": "旧内容不修改或修补",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "已有模型与用户文件不因初始化被覆盖"
         }
       ]
     }
@@ -478,7 +532,18 @@
         "body": "同步 SHALL 在正式基线变化、目标路径冲突、存在悬空引用、实际 Delta 无正式模型、空 operation block、非法记法或联合校验失败时阻止交付，指出语义单元与路径，不部分写入。没有声明操作和 Section 操作的 Element 单元仅可作为与 Formal 声明相同的导航占位，不得借此声明变更；只读变更校验与交付使用同一检查。Delta 的 Section 标题必须非空，不得附加与标题以空格分隔的 Markdown 闭合井号，以免将排版误作 identity。Section 操作正文必须归属于有效 Section，不得将非空的游离正文静默丢弃。不同平台均基于原路径组件准备与恢复模型单元。在同一次调用内，写入及其后的封存若失败，撤销已写部分，恢复原模型文件及其权限，保留预先存在的模型目录；成功时可由目标重建索引。仅输出真实警告和错误，JSON 模式输出结构化诊断。",
         "acceptanceCases": []
       }
+    },
+    {
+      "ref": {
+        "element": "semantic-model",
+        "section": "保持文件组织非规范"
+      },
+      "value": {
+        "name": "保持文件组织非规范",
+        "body": "目录内文件名与位置 SHALL 只作为组织约定；默认可使用 `elements/<identity>.md`、`metamodel/<kind identity>.md`、`views/<view identity>.md` 并按 Relationship Kind 分组容器，但偏离默认 SHALL NOT 改变模型语义。\n\n- **使用非默认文件名**\n\n  - 有效单元使用不同文件名\n  - 加载与模型比较依据 entity 和 identity 正常处理该单元",
+        "acceptanceCases": []
+      }
     }
   ],
-  "checksum": "13ad57d742e5e07226cdf0daea38651b25023b5d9d39d2c7c617d5725ebeabad"
+  "checksum": "2720367242f4f73311c0c4088c90ec311e660b4e2abde06f30a0ab8310daa973"
 }
