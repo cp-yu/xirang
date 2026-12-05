@@ -1,5 +1,5 @@
 import { compileChangeDelta } from './change-compiler.js';
-import { inspectFormalModel } from './model/formal-state.js';
+import { readFormalBaseline } from './model/formal-state.js';
 import { changeRoot, modelRoot } from './model/paths.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readDeltaTree, readModelTree } from './model/parser.js';
 import { Validator } from './validation/validator.js';
@@ -10,7 +10,6 @@ import {
   applySemanticTreeManifest,
   archiveSnapshotFingerprint,
   buildManifest,
-  readSyncModelTree,
   MODEL_PATH_PREFIX,
   type PreparedSyncManifestEntry,
   type SyncTransactionFileSystem,
@@ -67,14 +66,9 @@ function verifyTargetModel(files: ReadonlyMap<string, Buffer>, fingerprint: stri
 }
 
 export async function prepareChangeSync(projectRoot: string, changeName: string): Promise<PreparedChangeSync> {
-  const formal = await inspectFormalModel(projectRoot);
-  if (formal.diagnostics.length) {
-    throw new Error(formal.diagnostics.map(issue => formatSyncDiagnostic({ ...issue, source: 'formal' })).join('\n'));
-  }
-  const formalAbsent = !formal.exists;
-  const before = await readSyncModelTree(projectRoot);
-  const units = new Map([...before].map(([file, bytes]) => [file.slice(MODEL_PATH_PREFIX.length + 1), bytes]));
-  const base = parseModelTree(units);
+  const { exists, files: units, parsed: base } = await readFormalBaseline(projectRoot);
+  const formalAbsent = !exists;
+  const before = new Map([...units].map(([file, bytes]) => [`${MODEL_PATH_PREFIX}/${file}`, bytes]));
   const changeDir = changeRoot(projectRoot, changeName);
   const deltaSnapshot = await readDeltaTree(changeDir);
   const deltaReadDiagnostics: ModelDiagnostic[] = [];

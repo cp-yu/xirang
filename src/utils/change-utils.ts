@@ -1,5 +1,6 @@
 import path from 'path';
 import { FileSystemUtils } from './file-system.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../core/model/formal-state.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from '../core/config.js';
 /**
  * Result of validating a change name.
@@ -85,6 +86,10 @@ export async function createChange(projectRoot: string, name: string): Promise<v
   if (await FileSystemUtils.directoryExists(changeDir)) {
     throw new Error(`Change '${name}' already exists at ${changeDir}`);
   }
+
+  const errors = formalBaselineDiagnostics(await readFormalBaseline(projectRoot), true)
+    .filter(issue => issue.level === 'ERROR');
+  if (errors.length) throw new Error(errors.map(issue => `${issue.code}: ${issue.message}`).join('\n'));
 
   // Create the directory (including parent directories if needed)
   await FileSystemUtils.createDirectory(changeDir);

@@ -41,10 +41,11 @@ export interface SemanticTreeTransactionOptions {
 
 export type SemanticDirectoryTransactionFileSystem = Pick<
   typeof fs,
-  'mkdir' | 'rename' | 'rm' | 'stat'
+  'mkdir' | 'rename' | 'rm' | 'rmdir' | 'stat'
 >;
 
 export interface SemanticDirectoryTransactionOptions {
+  formalAbsent?: boolean;
   filesystem?: Partial<SemanticDirectoryTransactionFileSystem>;
   cleanup?: boolean;
   verifyPrevious?: (previousRoot: string) => Promise<void>;
@@ -59,6 +60,7 @@ interface SemanticDirectoryTransactionJournal {
   targetFingerprints: Record<string, string>;
   backupDirectory: string;
   existed: Record<string, boolean>;
+  formalRootAbsent?: boolean;
 }
 
 export const SEMANTIC_DIRECTORY_JOURNAL = 'semantic-transaction.json';
@@ -99,6 +101,12 @@ async function preserveConcurrentFormalDirectory(
   );
   await fs.mkdir(recoveryRoot, { recursive: true });
   await fs.rename(source, path.join(recoveryRoot, name));
+}
+
+async function removeEmptyDirectory(directory: string, rmdir = fs.rmdir): Promise<void> {
+  await rmdir(directory).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
 }
 
 export async function recoverSemanticDirectoryTransaction(
@@ -146,6 +154,7 @@ export async function recoverSemanticDirectoryTransaction(
       }
     }
   }
+  if (journal.formalRootAbsent) await removeEmptyDirectory(formalRoot);
   return 'rolled-back';
 }
 
@@ -159,11 +168,16 @@ export async function applySemanticDirectoryTransaction(
     mkdir: fs.mkdir,
     rename: fs.rename,
     rm: fs.rm,
+    rmdir: fs.rmdir,
     stat: fs.stat,
     ...options.filesystem,
   };
+  const formalState = await inspectFormalModel(projectRoot);
+  if (formalState.diagnostics.length) throw new Error(formalState.diagnostics[0].message);
+  const formalRootAbsent = !formalState.exists;
   const currentFingerprint = semanticTreeFingerprint(await readSemanticTree(projectRoot));
-  if (currentFingerprint !== formalFingerprint) {
+  if ((options.formalAbsent !== undefined && options.formalAbsent !== formalRootAbsent)
+    || currentFingerprint !== formalFingerprint) {
     throw new Error('Prepared sync is stale: Semantic Model changed after validation');
   }
 
@@ -175,7 +189,6 @@ export async function applySemanticDirectoryTransaction(
   const backedUp = new Set<string>();
   const installed = new Set<string>();
   await filesystem.mkdir(backupRoot, { recursive: true });
-  await filesystem.mkdir(formalRoot, { recursive: true });
   for (const name of names) {
     const source = path.join(stagingRoot, name);
     if (!(await filesystem.stat(source)).isDirectory()) {
@@ -195,10 +208,16 @@ export async function applySemanticDirectoryTransaction(
     targetFingerprints,
     backupDirectory,
     existed: Object.fromEntries(names.map(name => [name, existed.get(name) ?? false])),
+    formalRootAbsent,
   };
   await writeSemanticDirectoryJournal(stagingRoot, journal);
 
+  let createdFormalRoot = false;
   try {
+    if (formalRootAbsent) {
+      await filesystem.mkdir(formalRoot);
+      createdFormalRoot = true;
+    }
     for (const name of names) {
       if (!existed.get(name)) continue;
       await filesystem.rename(path.join(formalRoot, name), path.join(backupRoot, name));
@@ -255,6 +274,14 @@ export async function applySemanticDirectoryTransaction(
       } catch (rollbackError) {
         rollbackErrors.push(rollbackError as Error);
       }
+    }
+    if (formalRootAbsent && !createdFormalRoot) {
+      // mkdir failed before any partition moves; a racing directory is not ours to remove.
+      await writeSemanticDirectoryJournal(stagingRoot, { ...journal, formalRootAbsent: false });
+    }
+    if (createdFormalRoot) {
+      try { await removeEmptyDirectory(formalRoot, filesystem.rmdir); }
+      catch (rollbackError) { rollbackErrors.push(rollbackError as Error); }
     }
     if (rollbackErrors.length > 0) {
       throw new AggregateError(

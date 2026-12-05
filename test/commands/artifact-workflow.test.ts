@@ -483,6 +483,10 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
   });
 
   describe('new change command', () => {
+    beforeEach(async () => {
+      await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), '{}\n');
+    });
+
     it('creates a new change directory', async () => {
       const result = await runCLI(['new', 'change', 'my-new-feature'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);

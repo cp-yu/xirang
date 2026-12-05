@@ -19,7 +19,7 @@ import { definitionExcerpt } from '../../src/core/likec4/definition.js';
 import { likec4CacheDir } from '../../src/core/likec4/paths.js';
 import { compileChange } from '../../src/core/change-compiler.js';
 import type { ChangeDiff } from '../../src/core/semantic-diff.js';
-import { elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
+import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 vi.mock('../../src/commands/arch/runner.js', () => ({ runLikeC4: vi.fn() }));
 
@@ -278,6 +278,29 @@ describe('ViewCommand', () => {
     };
 
     await new ViewCommand(launch).execute(tempDir);
+  });
+
+  it('marks Full Model unavailable without disabling the first Change or Candidate', async () => {
+    const managed = path.join(tempDir, '.xirang');
+    await fs.mkdir(managed, { recursive: true });
+    await fs.writeFile(path.join(managed, 'config.yaml'), '{}\n');
+    const candidate = path.join(managed, 'candidate');
+    await fs.mkdir(candidate);
+    await fs.writeFile(path.join(candidate, 'build.md'), '# Build\n');
+    await fs.writeFile(path.join(candidate, 'candidate.yaml'),
+      'schemaVersion: 1\ncreatedAt: 2030-01-02T03:04:05.000Z\nbaseline:\n  kind: clean\n  reference: null\n');
+    await writeModel(candidate, minimalModel());
+    const added = (unit: string) => `---\noperation: ADDED\n${unit.slice(4)}`;
+    await writeChangeDelta(tempDir, 'first-model', {
+      'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
+      'elements/product.md': added(elementUnit({ identity: 'product', kind: 'product', parent: null })),
+    });
+
+    const snapshot = await buildViewRuntimeSnapshot(tempDir);
+    expect(snapshot.model).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: 'MISSING_FORMAL_MODEL' })] });
+    expect(snapshot.changes['first-model']?.valid).toBe(true);
+    expect(snapshot.candidate?.valid).toBe(true);
+    await expect(fs.lstat(path.join(managed, 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('reports one fingerprint per Semantic Model partition', async () => {

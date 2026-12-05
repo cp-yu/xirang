@@ -66,7 +66,11 @@ export async function planRemove(
   identity: string,
   change?: string,
 ): Promise<RemovalPlan> {
-  const parsed = await readFormalSemanticModel(projectRoot);
+  const parsed = await readFormalSemanticModel(projectRoot, !!change);
+  const formalErrors = parsed.diagnostics.filter(item => item.level === 'ERROR');
+  if (!change && formalErrors.length) {
+    throw new Error(formalErrors.map(item => `${item.code}: ${item.message}`).join('\n'));
+  }
   const formal = parsed.model;
   const compiled = change ? await compileChange(projectRoot, change) : null;
   if (compiled && compiled.target === null) {

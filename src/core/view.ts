@@ -5,7 +5,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describeError, diagnostic } from '../utils/output.js';
 import { XIRANG_DIR_NAME } from './config.js';
-import { compileChangeDelta, readFormalSemanticModel } from './change-compiler.js';
+import { compileChangeDelta } from './change-compiler.js';
 import { deriveLocalNames } from './likec4/local-names.js';
 import { generateLikeC4 } from './likec4/generator.js';
 import { generateLikeC4Artifacts } from '../commands/arch/export.js';
@@ -15,6 +15,7 @@ import {
   type BrowserSemanticModel,
 } from './likec4/definition.js';
 import { resolveViewSelection, type ResolvedViewSelection } from './likec4/runtime-projection.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from './model/formal-state.js';
 import { serializeElementUnit } from './model/serializer.js';
 import { PARTITIONS, relationshipIdentity, type Partition, type SemanticModel } from './model/types.js';
 import { projectContractLinks, type ContractLink, type ContractOrigin } from './contract-links.js';
@@ -82,7 +83,7 @@ export interface ViewRuntimeSemanticModel {
   id: 'full-model';
   label: 'Full Model';
   source: 'semantic-model';
-  valid: true;
+  valid: boolean;
   sourceFingerprint: string;
   partitionFingerprints: Record<Partition, string>;
   architecture: BrowserSemanticModel;
@@ -236,20 +237,20 @@ export function partitionFingerprints(model: SemanticModel): Record<Partition, s
   ) as Record<Partition, string>;
 }
 
-async function buildSemanticModelSource(formal: ParsedModel, projectRoot: string): Promise<ViewRuntimeSemanticModel> {
+async function buildSemanticModelSource(formal: ParsedModel, projectRoot: string, diagnostics: ChangeDiagnostic[]): Promise<ViewRuntimeSemanticModel> {
   const { model } = formal;
   const fingerprints = partitionFingerprints(model);
   return {
     id: 'full-model',
     label: 'Full Model',
     source: 'semantic-model',
-    valid: true,
+    valid: !diagnostics.some(item => item.level === 'ERROR'),
     sourceFingerprint: hashString(JSON.stringify(fingerprints)),
     partitionFingerprints: fingerprints,
     architecture: projectBrowserArchitecture(model),
     ...parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')),
     ...runtimeLikeC4(model),
-    diagnostics: [],
+    diagnostics,
   };
 }
 
@@ -476,7 +477,9 @@ export async function buildViewRuntimeSnapshot(
   projectRoot: string,
   options: { previous?: ViewRuntimeSnapshot; onlyChange?: string; onlyCandidate?: boolean } = {},
 ): Promise<ViewRuntimeSnapshot> {
-  const formal = await readFormalSemanticModel(projectRoot);
+  const baseline = await readFormalBaseline(projectRoot);
+  const formal = baseline.parsed;
+  const diagnostics = formalBaselineDiagnostics(baseline);
   if (options.onlyCandidate) {
     // A Candidate-only edit cannot change the formal model; reuse its derived sources when
     // the fingerprint is unchanged and fall back to a full rebuild otherwise (e.g. a
@@ -484,6 +487,7 @@ export async function buildViewRuntimeSnapshot(
     const formalFingerprint = hashString(JSON.stringify(partitionFingerprints(formal.model)));
     const previous = options.previous;
     if (previous && previous.model.sourceFingerprint === formalFingerprint
+      && JSON.stringify(previous.model.diagnostics) === JSON.stringify(diagnostics)
       && previous.model.contractFingerprint === parsedContracts(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model')).contractFingerprint) {
       const { candidate: _previousCandidate, ...rest } = previous;
       const nextCandidate = await buildCandidateSources(projectRoot, formal);
@@ -503,7 +507,7 @@ export async function buildViewRuntimeSnapshot(
 
   const [candidateSources, semanticModel] = await Promise.all([
     buildCandidateSources(projectRoot, formal),
-    buildSemanticModelSource(formal, projectRoot),
+    buildSemanticModelSource(formal, projectRoot, diagnostics),
   ]);
 
   // The Browser server consumes the resolved selection directly, so closure, exclude precedence

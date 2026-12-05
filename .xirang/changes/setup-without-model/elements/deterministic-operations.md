@@ -38,3 +38,27 @@ Delta sync SHALL 在应用前完整验证 Semantic Delta 与 Expected Semantic M
   - 正式模型保持不变
 
 正式模型目录尚不存在时，首个 Change SHALL 从空基准验证全部 Entries 的合并目标。已有模型损坏不得使用该入口；目标无效或准备后基准发生变化时不交付。
+
+### Section: 对模型和 Change 提供结构化操作
+
+Deterministic Operations SHALL 支持 Semantic Model 与 Change 的查询、搜索、影响分析、差异、验证与派生呈现，并以 identity 而非文件位置寻址语义对象。发现型命令 SHALL 默认返回完成其职责所需的最小投影；完整语义 SHALL 只在调用方显式提供 stable identity 后由 `arch query` 返回，完整 Contract SHALL 只在显式使用 `--contract` 时返回。CLI 不得以默认摘要、截断或改写替代完整 Definition 或 Contract。
+
+首建状态 SHALL 由 CLI 在已有入口按当前工作区与正式来源判定，不要求调用方另行探测目录或执行首建预检。`arch search`、`arch outline` 等 Formal 查询仍只查询正式模型，不隐式选择活动 Change，也不为首次建模引入一套 `arch … --change` 查询。已 setup 且正式目录确实不存在时，查询以非零退出报告尚未建模，并在同一诊断指出：可以依据授权项目证据继续 Explore、记录用户确认，由 Propose 形成首个完整 Change，无须先 Build。该诊断不是成功的空查询，更不是写入授权。未 setup 时指出需要 setup；正式来源存在但损坏时报告实际缺口，不给合法首建指引，不允许记录、编译或交付以空基准绕过缺陷。有效模型沿用通常的查询结果，不输出首建说明。
+
+- **渐进式模型读取**
+
+  - Agent 尚不知道相关 identity
+  - 使用 `xirang arch search <query> --limit <n> --json` 定位候选
+  - 再按需使用 `arch outline` 或 `arch impact` 获取层级和关系范围，使用 `arch query` 获取选定 Declaration，最后使用 `arch query --contract` 获取选定完整 Contract
+
+- **全局结构诊断**
+
+  - Agent 需要恢复全局结构，或整体模型认知在上下文压缩、长会话或切换后丢失
+  - 使用 `xirang arch snapshot` 获取完整 Declaration、Relationships 和 Metamodel
+  - snapshot 不包含 Contract，普通探索不将其作为默认入口
+
+- **显式完整读取**
+
+  - Agent 已确定需要判断某个 Element 的完整语义
+  - `arch query <identity> --json` 返回完整 Declaration，`--contract` 额外返回该 identity 自有的完整 Contract
+  - 不从 impact、outline、旧摘要或实现证据猜测缺失语义

@@ -35,7 +35,7 @@ async function writeProvenance(root: string, candidate: string) {
   const record = await createRecord(root, 'promotion-source.md', {
     schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
     entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
-  }, await readRecordSemanticContext(root, 'build'));
+  }, await readRecordSemanticContext(root));
   await recordCoverage(root, path.basename(record.path), { candidate: true }, { entries: [
     { identity: 'intent', result: 'not-applicable', reason: 'Provenance fixture' },
   ] });
@@ -53,6 +53,7 @@ describe('Candidate promotion', () => {
       elementKinds: [{ identity: 'project', root: true }],
       elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate promotion test project.' }],
     });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
     await initializeCandidate(root, { kind: 'current' });
     candidate = path.join(root, '.xirang', 'candidate');
   });
@@ -62,9 +63,10 @@ describe('Candidate promotion', () => {
   });
 
   it('backs up the complete preimage and replaces formal source exactly', async () => {
-    const stale = path.join(root, '.xirang', 'model', 'views', 'stale', 'note.txt');
+    const stale = path.join(root, '.xirang', 'model', 'views', 'stale', 'old.md');
+    const oldView = '---\nentity: authored-view\nidentity: old-view\ninclude: "*"\n---\n';
     await fs.mkdir(path.dirname(stale), { recursive: true });
-    await fs.writeFile(stale, 'stale formal source\n');
+    await fs.writeFile(stale, oldView);
     const validation = await validateCandidate(root);
     expect(validation.valid).toBe(true);
 
@@ -76,8 +78,8 @@ describe('Candidate promotion', () => {
     expect(await exists(candidate)).toBe(false);
     expect(await exists(path.dirname(stale))).toBe(false);
     const history = path.join(root, result.historyPath);
-    expect(await fs.readFile(path.join(history, 'previous', 'views', 'stale', 'note.txt'), 'utf8'))
-      .toBe('stale formal source\n');
+    expect(await fs.readFile(path.join(history, 'previous', 'views', 'stale', 'old.md'), 'utf8'))
+      .toBe(oldView);
     expect(await fs.readFile(path.join(history, 'build.md'), 'utf8')).toBe('\n');
     expect(await exists(path.join(history, 'candidate'))).toBe(false);
     const historyEntries = await fs.readdir(history);
@@ -102,6 +104,30 @@ describe('Candidate promotion', () => {
     for (const partition of SEMANTIC_PARTITIONS) {
       expect(await exists(path.join(root, '.xirang', 'model', partition))).toBe(true);
     }
+  });
+
+  it.each([false, true])('restores absence and permits retry after a failed first promotion (journal fallback: %s)', async (forceRecovery) => {
+    const formal = path.join(root, '.xirang', 'model');
+    await fs.rm(formal, { recursive: true });
+    const { reviewDigest } = await validateCandidate(root);
+    expect(reviewDigest).toBeDefined();
+    const builds = path.join(root, '.xirang', 'history', 'builds');
+
+    await expect(promoteCandidate(root, reviewDigest!, {
+      transactionFilesystem: {
+        rename: async (source, target) => {
+          if (target === path.join(formal, 'views')) throw new Error('injected first promotion failure');
+          await fs.rename(source, target);
+        },
+        ...(forceRecovery ? { rmdir: async () => { throw new Error('injected local rollback failure'); } } : {}),
+      },
+    })).rejects.toThrow(/injected first promotion failure/);
+
+    if (forceRecovery) await recoverPendingCandidatePromotions(root);
+    await expect(fs.lstat(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await fs.readdir(builds).catch(() => [])).toEqual([]);
+    expect(await validateCandidate(root)).toMatchObject({ valid: true, comparison: { baseline: 'absent' }, reviewDigest });
+    await expect(promoteCandidate(root, reviewDigest!)).resolves.toMatchObject({ reviewDigest });
   });
 
   it.each(['build.md', 'candidate.yaml', 'record-source.md'])('rejects stale %s bytes without changing formal source or history', async (file) => {
@@ -173,7 +199,7 @@ describe('Candidate promotion', () => {
     const filename = path.basename(record.path);
     const review = await validateCandidate(root);
     const patch = { entries: { upsert: [{ ...record.document.payload.entries[0], content: 'New revision' }] } };
-    const context = await readRecordSemanticContext(root, 'build');
+    const context = await readRecordSemanticContext(root);
     const unlink = fs.unlink.bind(fs);
     let rival: unknown;
     const boundary = vi.spyOn(fs, 'unlink').mockImplementation(async file => {

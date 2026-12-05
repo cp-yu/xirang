@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
-import { inspectFormalModel } from './model/formal-state.js';
+import { inspectFormalModel, MISSING_FORMAL_MODEL, readFormalBaseline } from './model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from './model/index-map.js';
-import { changeRoot, modelRoot } from './model/paths.js';
-import { parseContract, parseSemanticModel, parseSemanticModelFiles, readDeltaFiles, type ParsedModel } from './model/parser.js';
+import { changeRoot } from './model/paths.js';
+import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.js';
 import {
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
@@ -57,13 +57,12 @@ async function readChangeTitle(projectRoot: string, changeName: string): Promise
   return heading?.[1].trim() || changeName;
 }
 
-export async function readFormalSemanticModel(projectRoot: string, isolateUnreadableUnits = false): Promise<ParsedModel> {
-  const formal = await inspectFormalModel(projectRoot);
-  const parsed = formal.diagnostics.some(item => item.path === '.xirang') ? parseSemanticModelFiles([])
-    : await parseSemanticModel(modelRoot(projectRoot), isolateUnreadableUnits || formal.diagnostics.length > 0);
-  const additional = formal.diagnostics.filter(item => !parsed.diagnostics.some(existing => existing.code === item.code && existing.path === item.path));
-  parsed.diagnostics.unshift(...additional);
-  return parsed;
+export async function readFormalSemanticModel(projectRoot: string, allowAbsent = false): Promise<ParsedModel> {
+  const baseline = await readFormalBaseline(projectRoot);
+  if (!allowAbsent && !baseline.exists && baseline.parsed.diagnostics.length === 0) {
+    baseline.parsed.diagnostics.push(MISSING_FORMAL_MODEL);
+  }
+  return baseline.parsed;
 }
 
 /** Locate actual source units without attributing operations to navigation placeholders. */
@@ -361,8 +360,7 @@ export async function compileChangeDelta(
   options: CompileChangeOptions = {},
 ): Promise<CompiledDelta> {
   const formal = await inspectFormalModel(projectRoot);
-  const base = options.base ?? (formal.diagnostics.some(item => item.path === '.xirang') ? parseSemanticModelFiles([])
-    : await parseSemanticModel(modelRoot(projectRoot), true));
+  const base = options.base ?? (await readFormalBaseline(projectRoot, formal)).parsed;
   const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const parsed = parseSemanticDeltaFiles(
     options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName)), navigationBaseline,

@@ -7,6 +7,7 @@ import {
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { validateTaskStructure } from '../../core/parsers/task-structure.js';
 import { readChangeRecordStatus, type ChangeRecordStatus } from '../../core/record/coverage.js';
+import { inspectFormalLocation } from '../../core/model/formal-state.js';
 import { readQualityCompletion } from '../../core/quality/state.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './shared.js';
 
@@ -20,6 +21,7 @@ export interface WorkflowStatus extends ChangeStatus {
   state: 'blocked' | 'ready' | 'needs_review' | 'needs_optimize' | 'all_done';
   goals: { total: number; completed: number; remaining: number };
   records?: ChangeRecordStatus[];
+  targetSource?: { artifact: 'semantic-delta'; validate: string; guidance: string };
   gaps: Array<{ path: string; message: string }>;
 }
 
@@ -70,6 +72,12 @@ export async function loadWorkflowStatus(projectRoot: string, changeName: string
     const records = await readChangeRecordStatus(outputRoot, changeName);
     if (records.length) result.records = records;
   }
+  const formal = await inspectFormalLocation(outputRoot);
+  if (!formal.exists && formal.diagnostics.length === 0) {
+    const validate = `xirang validate --change ${changeName} --json`;
+    result.targetSource = { artifact: 'semantic-delta', validate,
+      guidance: 'No Formal model has been published. Run the validation command before reading the needed target semantics from the listed artifact outputs instead of Formal. This is not implementation authorization.' };
+  }
   return result;
 }
 
@@ -94,6 +102,7 @@ export function printStatusText(status: WorkflowStatus): void {
     for (const output of artifact.outputs ?? []) console.log(`  ${output}`);
     if (artifact.completionMarker) console.log(`  ${artifact.completionMarker.path}: ${artifact.completionMarker.present ? 'present' : 'missing'}`);
   }
+  if (status.targetSource) console.log(`Target source: ${status.targetSource.artifact}. ${status.targetSource.guidance} Validate: ${status.targetSource.validate}`);
   for (const record of status.records ?? []) console.log(`Record ${record.filename}: ${record.coverage}${record.drift ? ` (relevant drift: ${record.drift.join(', ')})` : ''}`);
   for (const gap of status.gaps) console.log(`${gap.path}: ${gap.message}`);
 }

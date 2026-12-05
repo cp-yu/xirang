@@ -38,6 +38,7 @@ describe('Candidate validation', () => {
       elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate validation test project.' }],
     });
     await initializeCandidate(root, { kind: 'current' });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
     candidate = path.join(root, '.xirang', 'candidate');
   });
 
@@ -86,7 +87,7 @@ describe('Candidate validation', () => {
     const record = await createRecord(root, 'source.md', {
       schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
       entries: [{ identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
-    }, await readRecordSemanticContext(root, 'build'));
+    }, await readRecordSemanticContext(root));
     await recordCoverage(root, 'source.md', { candidate: true }, {
       entries: [{ identity: 'scope', result: 'covered', details: [{
         detail: 'Confirmed scope', location: { element: 'project.root' }, quote: 'Candidate validation test project.',
@@ -240,7 +241,7 @@ describe('Candidate validation', () => {
   it('reports confirmed structure differences even with a fresh Candidate fingerprint', async () => {
     const record = await createRecord(root, 'structure.md', {
       schemaVersion: 4, context: 'build', structure: { elements: [{ identity: 'project.root', title: 'Confirmed title' }] },
-    }, await readRecordSemanticContext(root, 'build'));
+    }, await readRecordSemanticContext(root));
     await recordCoverage(root, 'structure.md', { candidate: true }, { entries: [] });
     await fs.writeFile(path.join(candidate, 'record-source.md'), record.bytes);
     const before = await readTree(root);

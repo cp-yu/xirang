@@ -33,6 +33,7 @@ describe('Candidate status', () => {
   });
 
   it('reports baseline, deterministic inventory, readiness, and history usage', async () => {
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
     await initializeCandidate(root, { kind: 'clean' });
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'z.md'), 'z\n');
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'a.md'), 'a\n');

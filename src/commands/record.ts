@@ -24,7 +24,7 @@ async function readInput(from?: string): Promise<unknown> {
 
 async function currentState(root: string, filename: string) {
   const record = await showRecord(root, filename);
-  const context = await readRecordSemanticContext(root, record.document.payload.context);
+  const context = await readRecordSemanticContext(root);
   const drift = classifyBaselineDrift(record.document.metadata.semanticModelFingerprint, context.semanticModelFingerprint, record.document.baseline, context.model, record.document.payload);
   return { record, context, drift };
 }
@@ -47,7 +47,7 @@ export function registerRecordCommand(program: Command): void {
   record.command('create <filename>').option('--from <path>', 'Read complete payload; defaults to stdin').option('--json', 'Output as JSON')
     .action((filename: string, options: Options) => execute(options, async () => {
       const payload = normalizeRecordPayload(await readInput(options.from));
-      const context = await readRecordSemanticContext(process.cwd(), payload.context);
+      const context = await readRecordSemanticContext(process.cwd());
       await createRecord(process.cwd(), filename, payload, context);
     }));
   record.command('list').option('--json', 'Output as JSON')
@@ -80,7 +80,7 @@ export function registerRecordCommand(program: Command): void {
     .action((filename: string, options: Options) => execute(options, async () => {
       const root = process.cwd();
       const current = await showRecord(root, filename);
-      const context = await readRecordSemanticContext(root, current.document.payload.context);
+      const context = await readRecordSemanticContext(root);
       const updated = await updateRecord(root, filename, await readInput(options.from), context);
       if (options.diff) return { diff: updated.diff, derived: updated.derived };
     }));

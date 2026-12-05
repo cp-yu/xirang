@@ -16,6 +16,7 @@ describe('Candidate initialization', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-init-'));
     await fs.mkdir(path.join(root, '.xirang'), { recursive: true });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
   });
 
   afterEach(async () => {
@@ -44,6 +45,16 @@ describe('Candidate initialization', () => {
       expect(await exists(path.join(root, '.xirang', 'candidate', partition))).toBe(true);
     }
     expect(await fs.readFile(path.join(root, '.xirang', 'candidate', 'elements', 'root.md'))).toEqual(before);
+  });
+
+  it.each(['current', 'path'] as const)('rejects a symlinked %s source root before publishing a Candidate', async (kind) => {
+    const source = path.join(root, 'outside-model');
+    const linked = path.join(root, '.xirang', 'model');
+    await writeModel(source, minimalModel());
+    await fs.symlink(source, linked, process.platform === 'win32' ? 'junction' : 'dir');
+
+    await expect(initializeCandidate(root, kind === 'current' ? { kind } : { kind, path: linked })).rejects.toThrow(/symlink/i);
+    expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yaml', 'model']);
   });
 
   it('copies an explicitly specified four-partition source', async () => {

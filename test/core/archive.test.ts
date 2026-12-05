@@ -81,7 +81,7 @@ describe('ArchiveCommand', () => {
   async function confirmedArchiveRecord(filename: string, change?: string) {
     await createRecord(tempDir, filename, { schemaVersion: 4, context: 'change', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Record the intended scope.' },
-    ] }, await readRecordSemanticContext(tempDir, 'change'));
+    ] }, await readRecordSemanticContext(tempDir));
     if (change) await bindRecord(tempDir, filename, change);
     return showRecord(tempDir, filename);
   }
@@ -812,6 +812,7 @@ git:
 
     it.each(['complete', 'no-root', 'invalid-formal', 'move-fails', 'stale-directory'] as const)(
       'checks the initial Formal delivery boundary (%s)', async scenario => {
+        await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), '{}\n');
         const modelDir = path.join(tempDir, '.xirang', 'model');
         await fs.rm(modelDir, { recursive: true });
         if (scenario === 'invalid-formal') await fs.mkdir(modelDir);
@@ -1478,7 +1479,7 @@ git:
       const source = await writeChangeDelta(tempDir, 'link-destination', {
         'elements/child.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'child' }).slice(4),
       });
-      await expect(archiveCommand.execute('link-destination', { quick: true, yes: true })).rejects.toThrow(/target path collision.*child.md/i);
+      await expect(archiveCommand.execute('link-destination', { quick: true, yes: true })).rejects.toThrow(/child\.md: UNSAFE_SEMANTIC_UNIT/);
       await expect(fs.readlink(alias)).resolves.toBe(outside);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });

@@ -80,7 +80,8 @@ try {
   await fs.mkdir(workspace);
   await fs.access(path.join(installedPackage, 'definitions', 'change-artifacts.yaml'));
   await fs.access(path.join(installedPackage, 'guidance', 'skills', 'common.md'));
-  run(installedBinary, ['setup', workspace, '--tools', 'pi', '--project-definition', 'Verify packaged Xirang guidance.'], temporaryRoot);
+  run(installedBinary, ['setup', workspace, '--tools', 'pi'], temporaryRoot);
+  await assert.rejects(fs.lstat(path.join(workspace, '.xirang', 'model')), { code: 'ENOENT' });
   for (const id of ['proposal', 'semantic-delta', 'design', 'tasks']) {
     const reference = await fs.readFile(path.join(workspace, '.xirang', 'references', 'artifacts', `${id}.md`), 'utf8');
     assert.match(reference, /^## Template$/m);

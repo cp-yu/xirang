@@ -31,4 +31,4 @@ Explore SHALL 结合 Semantic Model 的 Elements、Relationships、Element Contr
   - Explore 使用 `arch outline` 显式展开所需结构，必要时使用无 Contract 的完整 `arch snapshot`
   - snapshot 不是普通探索的默认入口
 
-在已初始化但尚无正式模型的工作区，首次 Explore SHALL 基于用户意图与授权项目证据识别拟建范围，按确认即记录，不要求先 Build，也不把空查询说成有效模型。正式模型存在但无效时不得以空基准记录确认。
+在已初始化但尚无正式模型的工作区，首次 Explore SHALL 按普通模型查询给出的未建模诊断，基于用户意图与授权项目证据识别拟建范围，按确认即记录，不要求先 Build，也不把空查询说成有效模型。正式模型存在但无效时不得以空基准记录确认。

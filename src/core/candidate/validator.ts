@@ -5,15 +5,15 @@ import { parseDesignRecord } from '../record/document.js';
 import { validateCandidateRecordCoverage } from '../record/coverage.js';
 import { assertContainedPath, assertRegularDirectories, RECORD_COVERAGE_FILE, RECORD_SOURCE_FILE } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { MODEL_DIR_NAME, modelRoot } from '../model/paths.js';
+import { MODEL_DIR_NAME } from '../model/paths.js';
 import {
   createSemanticDiff,
   semanticModelFingerprint,
   type ChangeDiagnostic,
   type ChangeDiff,
 } from '../semantic-diff.js';
-import { parseSemanticModelFiles, readModelTree } from '../model/parser.js';
-import { inspectFormalModel } from '../model/formal-state.js';
+import { parseSemanticModelFiles } from '../model/parser.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../model/formal-state.js';
 import { validateSemanticModel } from '../model/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
@@ -392,19 +392,14 @@ export async function validateCandidateDirectory(
     }
   }
 
-  const formalState = await inspectFormalModel(projectRoot);
-  const formalDiagnostics = formalState.diagnostics;
-  const formalTree = formalState.exists && !formalDiagnostics.length
-    ? await readModelTree(modelRoot(projectRoot), false, formalDiagnostics) : new Map<string, Buffer>();
-  if (formalState.exists && formalTree.size === 0 && !formalDiagnostics.length) {
-    formalDiagnostics.push(diagnostic('MISSING_PROJECT_ROOT', MODEL_DIR_NAME, 'Existing Formal model has no Project Root'));
-  }
+  const formalState = await readFormalBaseline(projectRoot);
+  const formalDiagnostics = formalBaselineDiagnostics(formalState, true);
   diagnostics.push(...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })));
   const normalizedDiagnostics = dedupeDiagnostics(diagnostics.map(normalizeDiagnostic));
   const valid = normalizedDiagnostics.every(item => item.level !== 'ERROR');
   let comparison: CandidateComparison;
   let diff: ChangeDiff | undefined;
-  if (formalDiagnostics.length) {
+  if (formalDiagnostics.some(issue => issue.level === 'ERROR')) {
     comparison = { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' };
   } else if (!formalState.exists) {
     comparison = {
@@ -413,9 +408,7 @@ export async function validateCandidateDirectory(
       reason: 'formal-model-absent',
     };
   } else {
-    const formal = parseSemanticModelFiles(
-      [...formalTree].map(([file, bytes]) => [file, bytes.toString('utf8')] as const),
-    );
+    const formal = formalState.parsed;
     const formalFingerprint = semanticModelFingerprint(formal.model);
     comparison = { baseline: 'formal', diff: 'available', formalFingerprint };
     diff = createSemanticDiff(formal.model, candidateModel.model, {

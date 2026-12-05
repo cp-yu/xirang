@@ -10,22 +10,26 @@ afterEach(async () => { for (const root of roots.splice(0)) await fs.rm(root, { 
 async function workspace() { const root = await fs.mkdtemp(path.join(os.tmpdir(), 'record-context-')); roots.push(root); return root; }
 
 describe('Record 上下文读取', () => {
-  it('只允许初次 Build 缺失正式模型，且只读操作不创建目录', async () => {
+  it('仅在初始化后允许首次建模使用无 Formal 基准，且只读操作不创建目录', async () => {
     const root = await workspace();
-    expect(await readRecordSemanticContext(root, 'build')).toMatchObject({ model: null, semanticModelFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) });
-    await expect(readRecordSemanticContext(root, 'change')).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_MISSING' });
+    await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_MISSING' });
     expect(await fs.readdir(root)).toEqual([]);
+    await fs.mkdir(path.join(root, '.xirang'));
+    await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_MISSING' });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yml'), '{}\n');
+    expect(await readRecordSemanticContext(root)).toMatchObject({ model: null, semanticModelFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yml']);
   });
 
   it('存在但解析损坏或语义无效时不得退化为不存在', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
-    const valid = await readRecordSemanticContext(root, 'build');
+    const valid = await readRecordSemanticContext(root);
     expect(valid.model?.elements[0].declaration.identity).toBe('root');
     const file = path.join(root, '.xirang', 'model', 'elements', 'root.md');
     for (const bad of ['---\ninvalid: [\n', elementUnit({ identity: 'root', kind: 'ghost', parent: null })]) {
       await fs.writeFile(file, bad);
-      await expect(readRecordSemanticContext(root, 'build')).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_INVALID' });
+      await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_INVALID' });
       expect(await fs.readFile(file, 'utf8')).toBe(bad);
     }
   });
@@ -35,6 +39,6 @@ describe('Record 上下文读取', () => {
     await writeProjectModel(outside, minimalModel());
     await fs.mkdir(path.join(root, '.xirang'));
     await fs.symlink(path.join(outside, '.xirang', 'model'), path.join(root, '.xirang', 'model'));
-    await expect(readRecordSemanticContext(root, 'build')).rejects.toMatchObject({ code: 'UNSAFE_MANAGED_PATH' });
+    await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'UNSAFE_MANAGED_PATH' });
   });
 });

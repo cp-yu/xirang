@@ -30,7 +30,7 @@ describe('Candidate build history', () => {
     const source = await createRecord(root, 'history-source.md', {
       schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
       entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve history without promoting provenance.' }],
-    }, await readRecordSemanticContext(root, 'build'));
+    }, await readRecordSemanticContext(root));
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'record-source.md'), source.bytes);
     await recordCoverage(root, 'history-source.md', { candidate: true }, {
       entries: [{ identity: 'intent', result: 'not-applicable', reason: 'History retention is not a model commitment.' }],

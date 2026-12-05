@@ -38,6 +38,10 @@ entries:
     decision: accepted
     content: |
       正式模型由首次 Build 提升或首个 Change 交付创建时，四个正式分区各持久化一个 .gitkeep；即使分区已有语义单元也保留，保证以后删除最后一个语义单元再经 Git 检出仍有四个分区。.gitkeep 只是存储占位，不参与模型语义或完整性判断。setup 不创建模型目录或占位。已有正式模型缺任一分区即拒绝作为有效基准，这是 breaking change；不兼容读取为合法缺失、不由 setup 或更新自动迁移旧模型。
+  - identity: on-demand-first-model-guidance
+    nature: normative
+    decision: accepted
+    content: 首次建模是每个项目都会经历、但日常很少遇到的状态。首建应由 CLI 在阶段本来就会使用的入口判定并按需给出下一步，不要求已有模型的项目为此多跑检查，也不在 Explore、Propose、Apply 的常驻提示中分散写首建流程。已 setup 且确实没有 Formal 时，Explore 能从授权项目证据记录确认，Propose 能形成首个完整 Change，无须先 Build；首次 Apply 或重开会话恢复时，CLI 指出从哪里读取该 Change 的目标，不豁免覆盖、就绪与实施授权。现存损坏模型不得获得合法首建指引或成为可写语义基准。允许纠正一般读源规则，例如只在修改已有 Section 时核对其现有原文；不为初始化引入整套 arch … --change 查询。验收：新项目第一次使用时不看额外文档也能走通；已有项目的日常流程没有额外检查或首建说明。
 structure:
   elements: []
   relationships: []

@@ -31,6 +31,8 @@ async function createProject(
 ): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-'));
   roots.push(root);
+  await fs.mkdir(path.join(root, '.xirang'));
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
   if (Object.keys(formalFiles).length) for (const partition of PARTITIONS) {
     await fs.mkdir(path.join(root, '.xirang', 'model', partition), { recursive: true });
   }
@@ -108,7 +110,10 @@ describe('four-partition Candidate', () => {
 
   it('replaces the model wholesale so units absent from the Candidate are removed', async () => {
     const root = await createProject(CANDIDATE_FILES, {
-      'elements/legacy.md': '---\nentity: element-declaration\nidentity: legacy\nkind: capability\nparent: root\n---\n',
+      'metamodel/project.md': CANDIDATE_FILES['metamodel/project.md'],
+      'metamodel/capability.md': CANDIDATE_FILES['metamodel/capability.md'],
+      'elements/root.md': CANDIDATE_FILES['elements/root.md'],
+      'elements/legacy.md': '---\nentity: element-declaration\nidentity: legacy\nkind: capability\nparent: root\ntitle: Legacy\ndefinition: Legacy capability\n---\n',
       'views/legacy.md': '---\nentity: authored-view\nidentity: legacy\ninclude: []\n---\n',
     });
     const validation = await validateCandidate(root);
@@ -128,7 +133,10 @@ describe('four-partition Candidate', () => {
 
   it('restores the Candidate and the model when promotion fails', async () => {
     const root = await createProject(CANDIDATE_FILES, {
-      'elements/legacy.md': '---\nentity: element-declaration\nidentity: legacy\nkind: capability\nparent: root\n---\n',
+      'metamodel/project.md': CANDIDATE_FILES['metamodel/project.md'],
+      'metamodel/capability.md': CANDIDATE_FILES['metamodel/capability.md'],
+      'elements/root.md': CANDIDATE_FILES['elements/root.md'],
+      'elements/legacy.md': '---\nentity: element-declaration\nidentity: legacy\nkind: capability\nparent: root\ntitle: Legacy\ndefinition: Legacy capability\n---\n',
     });
     const before = await listPartitionFiles(root);
     const validation = await validateCandidate(root);

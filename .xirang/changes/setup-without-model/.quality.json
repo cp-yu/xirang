@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 5,
+  "changeId": "setup-without-model",
+  "revision": 1,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "cbc3a3713d72d0f8de8356d90d5675c191dae7cd",
+      "result": "FAIL",
+      "summary": "按隔离基线 e041df4e6b29ffa9c7def3dd433a0c8786014d1d 独立审查了 G1–G4 的完整累计变更，限正确性与验收证据。HEAD 未移动。首个 Change 的空基准编译能接受自定义根，并拒绝缺根、双根和未知 Kind。现有测试和日志支持两条 CLI 成功路径，但不能覆盖已确认的首次 Build 回滚、Formal 状态判定、工作流指引和打包安装缺陷。",
+      "findings": [
+        "CRITICAL [candidate-commands / Candidate promotion SHALL 保留 history 并原子替换 formal source: 首次提升失败后恢复到未建模状态] — 提升事务先创建 `.xirang/model`，普通回滚和日志恢复却只处理其分区，不撤销此次创建的根目录（`src/core/model/transaction.ts:104–149,170–199,230–268`）。用提交源码及内存文件系统注入 post-write 失败，确认回滚留下空 Formal 目录；同一有效 Candidate 随后因四个 `MISSING_MODEL_PARTITION` 无法重试（`src/core/candidate/validator.ts:395–408,438–447`）。已有 Formal 的回滚用例从合法的现存目录开始，因此即使这个缺陷存在也会通过（`test/commands/candidate-promote.test.ts:46–58,207–235,356–379`）。",
+        "CRITICAL [design D2:「区分“不存在”“存在且有效”“存在但不完整、不安全或不可读”」] — Candidate 对 Formal 只检查目录、读取错误和文件数量；非空时不使用 Formal 的解析诊断，也不校验 Formal 的根和引用。用提交源码确认：四分区齐全但只有 Kind、没有根的 Formal 被报为 `formal`，同时发出可提升 digest。格式错误、双根和悬空引用也不会由这条判定路径拦住；提升初验和冻结快照复验复用它，最终只校验替换后的目标（`src/core/candidate/validator.ts:395–427,438–447`；`src/core/candidate/promotion.ts:205–229,247–255,276–295`）。完全缺分区会拒绝，真正缺失仍允许首建；首建成功测试和损坏 Candidate 测试都不能区分损坏的非空 Formal（`test/core/model/candidate-partitions.test.ts:66–93`）。",
+        "CRITICAL [confirmed-design-record / 保存相关 Semantic Model 基准快照: 损坏的 Formal 不得成为可用基准] — Record 基准读取通过 `Buffer.toString('utf8')` 静默替换非法字节。用提交源码确认：可读 Formal 的根 Definition 含非法 UTF-8 时，Record 仍得到带 `�` 的有效模型，而 Change 的严格 Formal 读取对同一输入报告 `NON_UTF8_UNIT_CONTENT`。该机制影响 Record create、update、validate/status 以及读取可用回执后的 Apply 状态；Candidate 的 Formal 比较同样会接受此输入（`src/core/record/validator.ts:31–56`；`src/commands/record.ts:25–29,47–51,66–85`；`src/core/record/coverage.ts:448–462`；`src/core/candidate/validator.ts:395–421`；严格解码见 `src/core/model/parser.ts:575–595`）。合法 LF/CRLF 测试不能检出静默替换（`test/integration/record-workflow.test.ts:56–105`）。",
+        "CRITICAL [design D2:「current 和显式路径仍从实际授权来源初始化」] — `candidate init --from current` 没有检查受控 `.xirang/model` 根本身；若该根是指向另一目录树的链接，只要目标四分区是普通目录，初始化就会跟随该链接并发布 Candidate。检查只从各分区开始，无法拦截父路径上的链接；后续 `candidate validate` 拒绝该 Formal 时，复制已经发生（`src/core/candidate/workspace.ts:49–75,96–112,119–136`；`src/core/model/formal-state.ts:6–31`）。现有测试验证普通 current 源和显式路径内的分区/文件链接，并未覆盖 current 的 Formal 根链接（`test/commands/candidate-init.test.ts:36–57,65–90`）。",
+        "CRITICAL [design D2:「判定先要求已初始化工作区」] — 从完全没有 `.xirang` 的目录开始，`record create` 的 Build 上下文仍把缺工作区判为合法的 absent Formal，随后创建 `.xirang/records`；`candidate init` 又只要求 `.xirang` 是目录，因此可跳过 setup 进入首建。Change Record 在完全没有 `.xirang` 时会拒绝，但 `new change` 递归创建父目录后，编译器同样将其视为符合首建前提（`src/core/record/validator.ts:15–29`；`src/core/record/workspace.ts:108–114,232–254`；`src/core/candidate/workspace.ts:115–136`；`src/utils/change-utils.ts:70–90`；`src/core/model/formal-state.ts:17–31`）。这不是要求新增标志文件；现有测试甚至将无 setup 的 Build Record 创建作为成功路径（`test/integration/record-workflow.test.ts:153–168`）。",
+        "CRITICAL [design D2:「只读 Formal 查询继续报告缺失」] — 已初始化且 Formal 不存在时，共享读取器返回无诊断的空模型。用提交源码确认 `arch search` 返回成功、零匹配、零诊断，无法与合法模型中的未命中区分。调用链检查还发现 `arch query`/不带 Change 的 `plan-remove` 报身份未找到，`arch impact`/纯 Formal `arch validate` 报根缺失，浏览器的 Full Model 投影直接标记 `valid: true`；只有 `outline` 和 `snapshot` 明确报告不可用（`src/core/change-compiler.ts:60–66`；`src/commands/arch/reader.ts:5–14`；`src/commands/arch/index.ts:36–49`；`src/commands/arch/search.ts:72–75,95–114`；`src/commands/arch/query.ts:31–50`；`src/commands/arch/plan-remove.ts:64–77`；`src/commands/arch/impact.ts:107–127`；`src/commands/arch/validate.ts:24–25`；`src/core/view.ts:239–253,475–479,504–517`；`src/commands/arch/outline.ts:104–109`；`src/commands/arch/snapshot.ts:195–200`）。浏览器结论来自提交源码，未打开窗口。",
+        "CRITICAL [skill-generation / Edge Cases and Exception Handling: 首个 Change 的无 Formal 工作流可从形成继续到 Apply] — 公共指引已允许空基准，但实际交付的 Propose 起草指引仍要求为 ADDED Section 先读取 Formal Contract 标题，并在编写结构 Delta 前重读 Formal；Apply 实现前仍要求对受影响身份运行只查 Formal 的 `arch impact`/`arch query`，这些入口不支持 `--change`（`guidance/references/model/context.md:21–22`；`guidance/references/propose/drafting.md:22–40`；`guidance/skills/apply-change.md:53–59`；`guidance/references/apply/implementation.md:8–11`；`src/commands/arch/index.ts:22–66,132–138`）。从合法无 Formal 起点，这些必读步骤没有可读来源；不能要求 Agent 自行猜测例外或先 Build。`test/integration/record-workflow.test.ts:108–150` 手写 Delta 并直接执行 CLI，证明了编译、覆盖、状态和 quick 归档，不证明 Agent 会从起草与 Apply 门禁继续；即使保留上述矛盾，测试也会通过。没有把指令文本判断当作实际 Agent 运行结果。",
+        "CRITICAL [design D1:「非交互调用不再把它当作安装前提」] — 仓库自带的 `test:pack-install` 仍把 `--project-definition` 传给刚打包安装的 CLI，按新解析逻辑必然非零退出，并在检查任何已安装指引前终止（`package.json:61`；`scripts/test-packed-install.mjs:21–39,79–89`；`src/cli/index.ts:87–95,351–360`）。在 HEAD 搜索 `git grep -n -e '--project-definition' HEAD` 发现该有效调用；其余保留命中中，已核对当前 CLI 的拒绝处理、迁移文档和负向测试。普通 Vitest 绿灯不能证明独立的打包入口通过。",
+        "WARNING [workspace-init / Key Acceptance Cases: 旧脚本携带项目定义] — 新增 CLI 用例实证了 `--project-definition=...` 在新目标上的非零退出与无创建，但不会检出仅在已有工作区先刷新文件再报错的回归；其 `/Remove.*Build.*Change/` 也会拒绝措辞或语序不同但等义的可操作提示（`test/cli-e2e/basic.test.ts:129–138`）。当前提交的参数事件确实在 setup action 之前失败，已有项目的无写入边界已有源码证据（`src/cli/index.ts:87–119,351–360`）。这里测的是 CLI 输出，不是 Agent 指令。",
+        "QUESTION [skill-generation / Edge Cases and Exception Handling: “指导允许从项目证据开展首次 Explore 并记录设计，由 Propose 相对空起点编译首个完整目标”] — 建议把验收限于已 setup、Formal 确实缺失或明确损坏、意图已明确、走受管入口的首建/恢复流程；核对用户确认门禁、实际 CLI 返回及 Agent 下一步是否正确。不要求穷举自然语言表达、对话历史和不同 Agent 模型行为的组合。按此有界读法，公共指引有正确区分（`guidance/references/model/context.md:21–22`），但上述 Propose 和 Apply 指令冲突仍然成立。"
+      ],
+      "recordedRevision": 1
+    }
+  ],
+  "opt": null,
+  "seal": null
+}

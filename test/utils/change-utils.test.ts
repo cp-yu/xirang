@@ -114,6 +114,8 @@ describe('createChange', () => {
   beforeEach(async () => {
     testDir = path.join(os.tmpdir(), `xirang-test-${randomUUID()}`);
     await fs.mkdir(testDir, { recursive: true });
+    await fs.mkdir(path.join(testDir, '.xirang'));
+    await fs.writeFile(path.join(testDir, '.xirang', 'config.yaml'), '{}\n');
   });
 
   afterEach(async () => {
@@ -161,9 +163,10 @@ describe('createChange', () => {
   });
 
   describe('creates parent directories if needed', () => {
-    it('should create .xirang/changes/ directories if they do not exist', async () => {
+    it('creates a missing changes directory only within an initialized workspace', async () => {
       const newProjectDir = path.join(testDir, 'new-project');
-      await fs.mkdir(newProjectDir);
+      await fs.mkdir(path.join(newProjectDir, '.xirang'), { recursive: true });
+      await fs.writeFile(path.join(newProjectDir, '.xirang', 'config.yaml'), '{}\n');
 
       // .xirang/changes/ does not exist yet
       await createChange(newProjectDir, 'add-auth');

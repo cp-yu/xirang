@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
+import { inspectFormalModel } from '../model/formal-state.js';
 import { modelRoot } from '../model/paths.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
 import { compareUtf8Bytes } from './canonical.js';
@@ -47,7 +48,8 @@ async function exists(target: string): Promise<boolean> {
 }
 
 async function assertDirectory(target: string, label: string): Promise<void> {
-  const stat = await fs.stat(target).catch(() => null);
+  const stat = await fs.lstat(target).catch(() => null);
+  if (stat?.isSymbolicLink()) throw new Error(`${label} is a symlink: ${target}`);
   if (!stat?.isDirectory()) throw new Error(`${label} directory not found: ${target}`);
 }
 
@@ -61,10 +63,12 @@ async function assertNoSymlinks(root: string): Promise<void> {
     const stat = await fs.lstat(target);
     if (stat.isSymbolicLink()) throw new Error(`Candidate source contains a symlink: ${target}`);
     if (stat.isDirectory()) await assertNoSymlinks(target);
+    else if (!stat.isFile()) throw new Error(`Candidate source is not a regular file: ${target}`);
   }
 }
 
 async function copySource(source: string, staging: string): Promise<void> {
+  await assertDirectory(source, 'Candidate source');
   for (const partition of PARTITIONS) {
     const directory = path.join(source, partition);
     await assertDirectory(directory, partition);
@@ -119,7 +123,8 @@ export async function initializeCandidate(
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  await assertDirectory(xirangRoot, 'Xirang workspace');
+  const workspaceIssue = (await inspectFormalModel(projectRoot)).diagnostics.find(issue => issue.path === '.xirang');
+  if (workspaceIssue) throw new Error(`${workspaceIssue.code}: ${workspaceIssue.message}`);
   if (await exists(candidate)) throw new Error('An active .xirang/candidate workspace already exists.');
 
   const staging = path.join(xirangRoot, `.candidate-${randomUUID()}`);

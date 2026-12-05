@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "967ca8b1424890a54b95e196d4408d324dc3a0f434282d3e876c81c37b841fcc",
-  "targetFingerprint": "1156630046c8f8e0dce6df919548ea8cbb32e64c0cc17fedcef03c26aa68eb9b",
-  "recordedAt": "2026-12-05T09:03:10.103Z",
+  "sourceVersion": "cfcc1db45433187f7e085aefd9cb1dbd88616d8c631a13b469ecbcd9874f8ada",
+  "targetFingerprint": "a035974d06c9830736b02ac6252a6b2e4e569ca4df2d46bf37e71c0c36fa2c96",
+  "recordedAt": "2026-12-05T10:40:55.270Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -302,6 +302,134 @@
           "quote": "已有模型与用户文件不因初始化被覆盖"
         }
       ]
+    },
+    {
+      "identity": "on-demand-first-model-guidance",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "首建由正常 CLI 入口判定，不把目录检查外包给 Agent",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "首建状态 SHALL 由 CLI 在已有入口按当前工作区与正式来源判定，不要求调用方另行探测目录或执行首建预检。"
+        },
+        {
+          "detail": "首次 Explore 可读授权项目证据并记录确认",
+          "location": {
+            "element": "explore",
+            "section": "识别语义影响面"
+          },
+          "quote": "基于用户意图与授权项目证据识别拟建范围，按确认即记录，不要求先 Build"
+        },
+        {
+          "detail": "首次 Propose 从空基准形成完整目标，不用先 Build",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "由 Propose 形成首个完整 Change，无须先 Build。"
+        },
+        {
+          "detail": "常驻工作面没有分阶段的首建流程",
+          "location": {
+            "element": "skill-generation",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "常驻指导不分阶段铺陈首建流程"
+        },
+        {
+          "detail": "正常阶段不为首建另做检查或加载说明",
+          "location": {
+            "element": "skill-generation",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "不要求为判别首建额外运行检查或加载专项说明"
+        },
+        {
+          "detail": "Apply 首次和新会话恢复均由 status 指出本 Change 的目标读源",
+          "location": {
+            "element": "status-command",
+            "section": "指出首个 Change 的目标读源"
+          },
+          "quote": "首次进入或新会话恢复：已 setup，Formal 缺失，活动 Change 含根 Kind 和唯一根。status 给出该 Change 的校验与读源"
+        },
+        {
+          "detail": "目标须经校验并读当前制品实际输出，不能依赖旧会话",
+          "location": {
+            "element": "status-command",
+            "section": "指出首个 Change 的目标读源"
+          },
+          "quote": "以已有 Change 校验入口验证当前版本；通过后，从本次 `semantic-delta` 制品列出的实际输出读取目标声明、Contract 等所需的完整内容。"
+        },
+        {
+          "detail": "读源不豁免绑定记录覆盖或相关 drift 门禁",
+          "location": {
+            "element": "apply",
+            "section": "进入前确认绑定记录已落实"
+          },
+          "quote": "覆盖缺失或过期时 SHALL 在实现前停止，告知用户需返回 Propose，经用户同意后转入 Propose；相关范围发生 drift 时 SHALL 停止并先与用户解决设计"
+        },
+        {
+          "detail": "读源不替代整个 Change 的就绪性判断",
+          "location": {
+            "element": "apply",
+            "section": "以 Expected Semantic Model 为目标"
+          },
+          "quote": "在检查绑定记录覆盖、相关 drift、整个 Change 就绪性和实施授权的前提下"
+        },
+        {
+          "detail": "确认设计不等于授权开始实施",
+          "location": {
+            "element": "status-command",
+            "section": "指出首个 Change 的目标读源"
+          },
+          "quote": "仅有设计确认而未授权实施也不开工。"
+        },
+        {
+          "detail": "损坏的模型不承载写入基准，也不能引导走首建",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "正式来源存在但损坏时报告实际缺口，不给合法首建指引，不允许记录、编译或交付以空基准绕过缺陷。"
+        },
+        {
+          "detail": "通用读源规则区分修改原文与新增目标",
+          "location": {
+            "element": "propose",
+            "section": "编写完整 Semantic Delta"
+          },
+          "quote": "修改或移除已有 Section 时核对其 Formal 原文；新增 Element 或 Section 的目标来自已确认设计，不要求从 Formal 读到尚不存在的对象。"
+        },
+        {
+          "detail": "不因本次初始化引入整套 arch Change 查询",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "不隐式选择活动 Change，也不为首次建模引入一套 `arch … --change` 查询。"
+        },
+        {
+          "detail": "首次使用不依赖首建专项文档",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "首建指引不进入日常流程"
+          },
+          "quote": "不要求先 Build 或额外查阅首建文档"
+        },
+        {
+          "detail": "有效模型的同一阶段不增加预检或首建教程",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "首建指引不进入日常流程"
+          },
+          "quote": "在另一个已有有效模型的项目执行相同阶段，Agent 不为识别首建多跑检查，日常输出和必读工作面不增加首建教程。"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -543,7 +671,77 @@
         "body": "目录内文件名与位置 SHALL 只作为组织约定；默认可使用 `elements/<identity>.md`、`metamodel/<kind identity>.md`、`views/<view identity>.md` 并按 Relationship Kind 分组容器，但偏离默认 SHALL NOT 改变模型语义。\n\n- **使用非默认文件名**\n\n  - 有效单元使用不同文件名\n  - 加载与模型比较依据 entity 和 identity 正常处理该单元",
         "acceptanceCases": []
       }
+    },
+    {
+      "ref": {
+        "element": "deterministic-operations",
+        "section": "对模型和 Change 提供结构化操作"
+      },
+      "value": {
+        "name": "对模型和 Change 提供结构化操作",
+        "body": "Deterministic Operations SHALL 支持 Semantic Model 与 Change 的查询、搜索、影响分析、差异、验证与派生呈现，并以 identity 而非文件位置寻址语义对象。发现型命令 SHALL 默认返回完成其职责所需的最小投影；完整语义 SHALL 只在调用方显式提供 stable identity 后由 `arch query` 返回，完整 Contract SHALL 只在显式使用 `--contract` 时返回。CLI 不得以默认摘要、截断或改写替代完整 Definition 或 Contract。\n\n- **渐进式模型读取**\n\n  - Agent 尚不知道相关 identity\n  - 使用 `xirang arch search <query> --limit <n> --json` 定位候选\n  - 再按需使用 `arch outline` 或 `arch impact` 获取层级和关系范围，使用 `arch query` 获取选定 Declaration，最后使用 `arch query --contract` 获取选定完整 Contract\n\n- **全局结构诊断**\n\n  - Agent 需要恢复全局结构，或整体模型认知在上下文压缩、长会话或切换后丢失\n  - 使用 `xirang arch snapshot` 获取完整 Declaration、Relationships 和 Metamodel\n  - snapshot 不包含 Contract，普通探索不将其作为默认入口\n\n- **显式完整读取**\n\n  - Agent 已确定需要判断某个 Element 的完整语义\n  - `arch query <identity> --json` 返回完整 Declaration，`--contract` 额外返回该 identity 自有的完整 Contract\n  - 不从 impact、outline、旧摘要或实现证据猜测缺失语义",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "explore",
+        "section": "识别语义影响面"
+      },
+      "value": {
+        "name": "识别语义影响面",
+        "body": "Explore SHALL 结合 Semantic Model 的 Elements、Relationships、Element Contracts 与授权项目证据识别影响面。普通探索 SHALL 按明确问题渐进读取：先用 `arch search --limit` 定位候选，再用层级或影响 projection 缩小范围，再查询选定 identity 的完整 Declaration，只有需要判断完整规范语义时才查询完整 Contract。Explore 不得自动读取影响分析返回的全部 Elements Contracts。\n\n- **逐步确定语义范围**\n\n  - 用户意图涉及尚未定位的模型概念\n  - Explore 按 `arch search`、`arch outline`/`arch impact`、`arch query`、`arch query --contract` 顺序按需展开\n  - 每次扩大读取都回答一个明确的设计问题\n\n- **保留完整语义读取**\n\n  - 选定 Element 的 Definition 或 Contract 影响判断\n  - Explore 查询该 stable identity 的完整语义\n  - 未加载的 Definition、impact identity、旧摘要或实现证据不得代替该读取\n\n- **全局恢复有明确触发条件**\n\n  - 整体模型理解已丢失、上下文压缩或需要全局结构诊断\n  - Explore 使用 `arch outline` 显式展开所需结构，必要时使用无 Contract 的完整 `arch snapshot`\n  - snapshot 不是普通探索的默认入口",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "skill-generation",
+        "section": "Edge Cases and Exception Handling"
+      },
+      "value": {
+        "name": "Edge Cases and Exception Handling",
+        "body": "指导 SHALL 对实际缺口采用下列边界：缺少 context 不制造要求，查询失败报告且不伪称成功，不引入监听；无法读取配置选中的分解方法时停止结构工作，不替换方法。模型缺失/无效时，只读探索可声明限制并使用部分证据，编译或写入语义的工作不得视为空完整模型。\n\n来源或目标变化、相关 drift、状态未知及上下文丢失 SHALL 触发所需当前依据重读；普通阶段复用不取消 Record、模型、配置、Git 或 Quality 检查。读取输出被截断时缩小或分批取得缺失内容，不能当作完整证据。缺少实质用户决策时停在适用确认点，已进入阶段不代表获得决定授权。生成 frontmatter 含特殊字符时必须仍可解析，不能以表面无引号文本假定正确。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "status-command",
+        "section": "指出首个 Change 的目标读源"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "apply",
+        "section": "进入前确认绑定记录已落实"
+      },
+      "value": {
+        "name": "进入前确认绑定记录已落实",
+        "body": "Apply SHALL 以整个 Change 为单位开工：Change 中仍有影响目标的未决决策时不开始实现，不支持先实现已就绪的局部目标而其余目标继续设计。每次进入 Apply，包括首次开始与中途暂停后恢复，SHALL 读取 CLI 报告的每份绑定记录覆盖状态，不重做覆盖检查。覆盖缺失或过期时 SHALL 在实现前停止，告知用户需返回 Propose，经用户同意后转入 Propose；相关范围发生 drift 时 SHALL 停止并先与用户解决设计；全部为当前且无相关 drift 时才继续实现。实现后、交给 Review 前不再重复该核对。\n\nApply 中用户要求或裁定设计修改时，SHALL 在更新记录、修改 Change 制品与继续实现之前，先呈现简短设计变更摘要，说明改了什么、影响哪些 Section 或决策，并等待用户确认；用户对 Apply 已呈现读法（如 Review QUESTION）的裁定本身即构成授权，不再询问。确认后 SHALL 先更新记录；改动局限于其点名的 Section 时，以 Propose 职责在 Apply 内完成定点修订，该确认即授权本次修订与 Apply 继续，修订后直接继续 Apply；否则转入 Propose 属于阶段转变，经用户同意后由 Propose 更新 Change 与覆盖，再重新进入 Apply。\n\n- **记录在暂停期间被修订**\n\n  - Apply 暂停后用户在 Explore 修订了绑定记录 r1，恢复 Apply\n  - status 报告 r1 过期，Apply 不继续实现，告知需回到 Propose 更新 Change 并重新记录覆盖，经用户同意后转入 Propose。\n\n- **无关归档不阻塞**\n\n  - 暂停期间另一个 Change 归档，只修改了与 r1 相关范围无关的 Element\n  - 恢复时 r1 仍为当前，Apply 继续。\n\n- **相关范围被修改**\n\n  - 暂停期间另一个 Change 归档修改了 r1 覆盖位置所在的 Section\n  - Apply 停止并先与用户确认设计前提是否仍成立。\n\n- **没有绑定记录**\n\n  - Change 没有绑定记录\n  - 入口核对不阻塞，按既有准备流程继续。\n\n- **实验后改变方案**\n\n  - Apply 中途实验表明原定的无头登录不可行，用户回复“既然当前方法可行，那就使用当前方法”，随后说“可以继续了”\n  - Apply 先呈现设计变更摘要（改用的方法、受影响的 Section 与设计决定）并等待确认；确认前不更新记录、不修改 Change 制品、不继续实现。\n\n- **裁定已呈现的读法**\n\n  - Apply 把一个 Review QUESTION 的两种读法交用户，用户选择较窄读法\n  - 该裁定已授权修订，Apply 不再另行呈现摘要请求确认，更新记录后按定点修订继续。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "apply",
+        "section": "以 Expected Semantic Model 为目标"
+      },
+      "value": {
+        "name": "以 Expected Semantic Model 为目标",
+        "body": "Apply SHALL 以 Expected Semantic Model 为项目目标状态。\n\n- **开始 Change Implementation**\n  - 当前模型与 Delta 可推导 Expected Model\n  - Apply 依据该目标判断实现工作\n\nApply SHALL 从首次实现和首次修正起，按完整用户承诺而非已有实现或测试确定预期。从用户起点追到可观察结果；对契约要求不同结果的入口，分别核对区分条件及其结果。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "skill-generation",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "首建指引不进入日常流程"
+      },
+      "value": null
     }
   ],
-  "checksum": "2720367242f4f73311c0c4088c90ec311e660b4e2abde06f30a0ab8310daa973"
+  "checksum": "ca7f3acb8044ab1b50462c71f39acee77e711be6ac469dce1dc8ade26c892ee6"
 }

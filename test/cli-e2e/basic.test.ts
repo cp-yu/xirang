@@ -133,8 +133,29 @@ describe('xirang CLI e2e basics', () => {
       const fresh = path.join(project, 'fresh');
       const result = await runCLI(['setup', fresh, '--tools', 'none', '--project-definition=Not saved', '--json'], { cwd: project });
       expect(result.exitCode).toBe(1);
-      expect(JSON.parse(result.stderr).message).toMatch(/Remove.*Build.*Change/);
+      const { message } = JSON.parse(result.stderr);
+      expect(message).toContain('--project-definition');
+      expect(message).toMatch(/\bBuild\b/i);
+      expect(message).toMatch(/\bChange\b/i);
       await expect(fs.access(fresh)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('rejects the retired definition option without refreshing an existing workspace', async () => {
+      const project = await prepareFixture('tmp-init');
+      const managed = path.join(project, '.xirang');
+      const snapshot = async () => {
+        const entries = (await fs.readdir(managed, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile());
+        return new Map(await Promise.all(entries.map(async entry => {
+          const file = path.join(entry.parentPath, entry.name);
+          return [path.relative(managed, file), await fs.readFile(file)] as const;
+        })));
+      };
+      const before = await snapshot();
+      const result = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Not saved'], { cwd: project });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('--project-definition');
+      expect(await snapshot()).toEqual(before);
+      await expect(fs.lstat(path.join(project, '.pi'))).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
     it('initializes with --tools all option', async () => {

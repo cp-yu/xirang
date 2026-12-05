@@ -455,7 +455,7 @@ export async function readChangeRecordStatus(projectRoot: string, change: string
       const files = await readModelTree(directory, true, issues);
       fingerprint = issues.length ? null : archiveSnapshotFingerprint(files);
     }
-    context ??= await readRecordSemanticContext(projectRoot, 'change');
+    context ??= await readRecordSemanticContext(projectRoot);
     const drift = changedCoverageIdentities(context.model ?? emptySemanticModel(), saved.baseline);
     if (saved.sourceModelState && saved.sourceModelState !== (context.model ? 'present' : 'absent')) drift.unshift('model-state');
     const coverage = saved.sourceMatches && saved.targetFingerprint === fingerprint ? 'current' : 'stale';

@@ -529,8 +529,15 @@ export async function readModelTree(root: string, includeHiddenDeltaUnits = fals
     }
     for (const entry of entries) {
       const name = entry.name.toString();
+      if (!entry.isDirectory() && !entry.isFile()) {
+        if (!includeHiddenDeltaUnits) {
+          const item = error('UNSAFE_SEMANTIC_UNIT', `${relative}/${name}`, 'Formal source must be a regular file or directory, not a link or special file.');
+          if (!diagnostics) throw new Error(`${item.code}: ${item.path}: ${item.message}`);
+          diagnostics.push({ ...item, omittedOwner: {} });
+        }
+        continue;
+      }
       if (name.startsWith('.') && (!includeHiddenDeltaUnits || (entry.isFile() && isIgnoredDeltaFile(name)))) continue;
-      if (!entry.isDirectory() && !entry.isFile()) continue;
       if (Buffer.isBuffer(entry.name) && !entry.name.equals(Buffer.from(name))) {
         const message = `Invalid UTF-8 name (bytes: ${entry.name.toString('hex')}); rename the entry before retrying.`;
         if (!diagnostics) throw new Error(`NON_UTF8_UNIT_PATH: ${directory}: ${message}`);
@@ -560,7 +567,7 @@ export async function readModelTree(root: string, includeHiddenDeltaUnits = fals
 
 export function isUnreadableUnit(item: ModelDiagnostic): boolean {
   return ['INVALID_SEMANTIC_DIRECTORY', 'UNREADABLE_SEMANTIC_DIRECTORY', 'NON_UTF8_UNIT_PATH',
-    'NON_UTF8_UNIT_CONTENT', 'UNREADABLE_SEMANTIC_UNIT'].includes(item.code);
+    'NON_UTF8_UNIT_CONTENT', 'UNREADABLE_SEMANTIC_UNIT', 'UNSAFE_SEMANTIC_UNIT'].includes(item.code);
 }
 
 /** Only a Delta whose decoded header says ADDED can introduce the addressed identity. */

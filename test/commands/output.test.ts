@@ -34,6 +34,8 @@ let root: string;
 beforeEach(async () => { root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-output-'))); });
 afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 it('creates changes without success receipts in either mode', async () => {
+  await fs.mkdir(path.join(root, '.xirang'));
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
   for (const json of [[], ['--json']]) {
     const name = json.length ? 'json-change' : 'text-change';
     expect(await runCLI(['new', 'change', name, ...json], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });

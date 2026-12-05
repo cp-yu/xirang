@@ -275,6 +275,7 @@ export async function promoteCandidate(
 
     await applySemanticDirectoryTransaction(projectRoot, previousFormalFingerprint, stagingRoot, {
       cleanup: false,
+      formalAbsent: frozen.result.comparison.baseline === 'absent',
       filesystem: options.transactionFilesystem,
       verifyPrevious: async () => {
         const historyFingerprint = semanticTreeFingerprint(

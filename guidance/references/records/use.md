@@ -7,7 +7,7 @@ Design Record is the shared method Build, Explore, and Propose use to maintain t
 
 ## Inputs and authority
 
-- Load the Semantic Model, user-authorized scope, project evidence, and any current record. In an initialized workspace an absent formal model is valid for initial Build or the first Change; a damaged existing model is an error, never an empty starting point.
+- Load the Semantic Model, user-authorized scope, project evidence, and any current record. An absent formal model is valid for initial Build; a damaged existing model is an error, never an empty starting point.
 - Run `xirang record list --json`. If a relevant record exists, select it by its contained filename. Build and Change use independent instances; never reuse a record across contexts.
 - At first takeover, after context loss, and before Summary, run `xirang record show <filename> --json` and read the complete latest record. Never reconstruct missing detail from conversation or Summary.
 - During a phase, read only needed entries: `xirang record show <filename> --entry A --entry C --json`. Reuse known content. Unknown entry identities remain errors.
