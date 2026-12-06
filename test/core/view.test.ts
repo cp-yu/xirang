@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { promises as fs } from 'node:fs';
 import { type FSWatcher, watch } from 'node:fs';
 import os from 'node:os';
@@ -21,6 +22,11 @@ import { likec4CacheDir } from '../../src/core/likec4/paths.js';
 import { compileChange } from '../../src/core/change-compiler.js';
 import type { ChangeDiff } from '../../src/core/semantic-diff.js';
 import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
+
+vi.mock('node:fs', async importOriginal => {
+  const real = await importOriginal<typeof import('node:fs')>();
+  return { ...real, watch: vi.fn(real.watch) };
+});
 
 vi.mock('../../src/commands/arch/runner.js', () => ({ runLikeC4: vi.fn() }));
 
@@ -1206,6 +1212,26 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
       expect(failure).toContain('Initial publication interrupted');
       expect(failure).toContain('Fallback unavailable');
     } finally { publisher.mockRestore(); }
+  });
+
+  it('reconciles from source after a directory disappears inside a recursive watcher scan', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const watcher = Object.assign(new EventEmitter(), { close: vi.fn() });
+    vi.mocked(watch).mockReturnValueOnce(watcher as unknown as FSWatcher);
+    const launch: ViewLauncher = async ({ changeManifestFile }) => {
+      const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      const before = await readManifest();
+      const edited = minimalModel();
+      edited.elements![0]!.definition = 'Authoritative edit despite missed file events';
+      await writeProjectModel(tempDir, edited);
+      // This scan fails after the watcher is installed. Deliver no normal change event.
+      watcher.emit('error', Object.assign(new Error('Directory disappeared'), { code: 'ENOENT', syscall: 'scandir' }));
+      await expect.poll(async () => (await readManifest()).modelFingerprint).not.toBe(before.modelFingerprint);
+      const model = await fs.readFile(path.join(likec4CacheDir(tempDir), 'model.c4'), 'utf8');
+      expect(model).toContain('Authoritative edit despite missed file events');
+    };
+    await new ViewCommand(launch).execute(tempDir);
+    expect(watcher.close).toHaveBeenCalledOnce();
   });
 
   it('regenerates artifacts on a model edit through the watcher', async ctx => {

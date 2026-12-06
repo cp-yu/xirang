@@ -759,19 +759,26 @@ export class ViewCommand {
           reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message: describeError(error) }, 'View refresh failed');
         });
       };
+      const queueRefresh = (requested: WatcherRefresh | null) => {
+        if (!requested) return;
+        if (requested.all) refreshAll = true;
+        else if ('candidate' in requested) refreshCandidate = true;
+        else refreshChanges.add(requested.change);
+        if (refreshTimer) clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(refresh, 75);
+      };
       try {
         sourceWatcher = watch(path.join(projectRoot, XIRANG_DIR_NAME), { recursive: true }, (_event, filename) => {
           const normalized = filename
             ? normalizeWatcherPath(filename, path.join(projectRoot, XIRANG_DIR_NAME))
             : null;
           if (filename && !normalized) return;
-          const requested = watcherRefreshForPath(normalized);
-          if (!requested) return;
-          if (requested.all) refreshAll = true;
-          else if ('candidate' in requested) refreshCandidate = true;
-          else refreshChanges.add(requested.change);
-          if (refreshTimer) clearTimeout(refreshTimer);
-          refreshTimer = setTimeout(refresh, 75);
+          queueRefresh(watcherRefreshForPath(normalized));
+        });
+        sourceWatcher.on('error', (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'ENOENT' || error.syscall !== 'scandir') throw error;
+          // A directory disappeared during the recursive scan; some change events may have been missed.
+          queueRefresh({ all: true });
         });
       } catch {
         sourceWatcher = undefined;
