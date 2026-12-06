@@ -8,6 +8,21 @@ function sourceKey(sources: Record<string, string>, inputKey?: string): string {
   return createHash('sha256').update(JSON.stringify([inputKey, Object.entries(sources).sort()])).digest('hex')
 }
 
+/** Unavailable sources may report diagnostics and plans, but cannot supply navigation or comparison data. */
+function diagnosticSource({ id, label, source, change, changePlan, comparisonUnavailable, diagnostics }: XirangContractSourceSnapshot): XirangContractSourceSnapshot {
+  return {
+    ...(id !== undefined ? { id } : {}),
+    ...(label !== undefined ? { label } : {}),
+    ...(source !== undefined ? { source } : {}),
+    ...(change !== undefined ? { change } : {}),
+    ...(changePlan !== undefined ? { changePlan } : {}),
+    ...(comparisonUnavailable !== undefined ? { comparisonUnavailable } : {}),
+    diagnostics: diagnostics ?? [],
+    valid: false,
+    targetUnavailable: true,
+  }
+}
+
 /** Only this boundary can select an earlier result: the caller passes its last admitted snapshot. */
 export async function validateRuntimeManifest<T>(
   manifest: XirangRuntimeManifestSnapshot,
@@ -23,7 +38,7 @@ export async function validateRuntimeManifest<T>(
   const model = retainFormal
     ? { ...previous.model, valid: false, lastPublished: true, diagnostics: current.diagnostics ?? [] }
     : { ...current, sourceFingerprint: sourceKey(current.likec4Sources, current.sourceFingerprint ?? manifest.modelFingerprint) }
-  const authoredViews = retainFormal ? previous.authoredViews : manifest.authoredViews
+  const authoredViews = retainFormal ? previous.authoredViews : current.targetUnavailable ? {} : manifest.authoredViews
   if (!model.likec4Sources || !model.sourceFingerprint) throw new Error('The runtime manifest has no Formal projection sources')
   const modelFingerprint = model.sourceFingerprint
   const formal = await load(model.likec4Sources, modelFingerprint)
@@ -60,19 +75,18 @@ export async function validateRuntimeManifest<T>(
         ...(content.diff && source.change ? { diff: { ...content.diff, valid: false, diagnostics } } : {}),
       }
     }
-    if (!source.likec4Sources || !targetFingerprint) return retain(source)
+    const independentTarget = source.comparisonUnavailable === true && source.targetUnavailable === false
+    if (!source.likec4Sources || !targetFingerprint || source.targetUnavailable || (source.valid === false && !independentTarget)) {
+      return retain(diagnosticSource(source))
+    }
     try {
       await load(source.likec4Sources, targetFingerprint)
     } catch (error) {
-      const { architecture: _architecture, authoredViews: _views, likec4Sources: _sources, likec4ElementPaths: _paths,
-        sourceFingerprint: _sourceFingerprint, contracts: _contracts, contractLinks: _links, contractFingerprint: _fingerprint,
-        ...diagnosticSource } = withoutComparison()
-      return retain({
-        ...diagnosticSource,
-        valid: false,
-        targetUnavailable: true,
+      return retain(diagnosticSource({
+        ...source,
+        comparisonUnavailable: true,
         diagnostics: [...(source.diagnostics ?? []), issue(error)],
-      })
+      }))
     }
     try {
       if (source.diffLikec4Sources && comparisonFingerprint) await load(source.diffLikec4Sources, comparisonFingerprint)
@@ -87,7 +101,8 @@ export async function validateRuntimeManifest<T>(
       [name, await validateDerived(source, previous?.changes[name])] as const)),
     manifest.candidate && validateDerived(manifest.candidate, previous?.candidate),
   ])
-  const snapshot = { ...manifest, modelFingerprint, model: renderFingerprints({ ...model, authoredViews }), authoredViews,
+  const snapshot = { ...manifest, modelFingerprint, authoredViews,
+    model: model.targetUnavailable ? diagnosticSource(model) : renderFingerprints({ ...model, authoredViews }),
     ...(candidate ? { candidate } : {}), changes: Object.fromEntries(changes) }
   return { snapshot, formal }
 }

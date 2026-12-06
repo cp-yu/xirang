@@ -666,8 +666,9 @@ function XirangArchitectureOverlay() {
         </ActionIcon>
       </Group>
       <Text size="xs" c="dimmed" data-xirang-change-counts>
-        {comparisonUnavailable ? 'Formal comparison unavailable' : categories.length === 0
-          ? 'No semantic changes'
+        {comparisonUnavailable ? 'Formal comparison unavailable' : selected.targetUnavailable
+          ? 'Target unavailable'
+          : categories.length === 0 ? 'No semantic changes'
           : categories.map(category => `${category.label} ${category.text}`).join(' · ')}
       </Text>
       {selected.targetUnavailable && <Text size="xs" c="red" role="alert">Change target unavailable</Text>}

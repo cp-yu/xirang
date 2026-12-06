@@ -357,9 +357,11 @@ function withSurvivingFocus(search: SemanticBrowserUrlState, prior: SemanticBrow
   const declarations = new Map(sourceForModel(prior, before.modelSelection)?.architecture?.elements
     .map(({ declaration }) => [declaration.identity, declaration]))
   const root = defaultFocusIdentity(after, manifest)
+  const visited = new Set([search.focus])
   let focus = declarations.get(search.focus)?.parent
-  while (focus) {
+  while (focus && !visited.has(focus)) {
     if (allowed.has(focus)) return { ...search, focus: focus === root ? undefined : focus }
+    visited.add(focus)
     focus = declarations.get(focus)?.parent
   }
   return search

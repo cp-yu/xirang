@@ -67,8 +67,8 @@ it('retains only admitted sources after a rejected publication, never a proposed
       .rejects.toThrow('A proposed manifest cannot mark a source as previously published')
     const current = { ...base, candidate: invalid('Candidate C invalid'), changes: { next: invalid('Change C invalid') } }
     const { snapshot: first } = await validateRuntimeManifest(current, load)
-    expect(first.candidate).toMatchObject(invalid('Candidate C invalid'))
-    expect(first.changes['next']).toMatchObject(invalid('Change C invalid'))
+    expect(first.candidate).toMatchObject({ valid: false, targetUnavailable: true, diagnostics: [{ message: 'Candidate C invalid' }] })
+    expect(first.changes['next']).toMatchObject({ valid: false, targetUnavailable: true, diagnostics: [{ message: 'Change C invalid' }] })
     expect(first.candidate?.contracts).toBeUndefined()
     expect(first.changes['next']?.contracts).toBeUndefined()
     const { snapshot: retained } = await validateRuntimeManifest(current, load, admitted)
@@ -88,6 +88,30 @@ it('retains only admitted sources after a rejected publication, never a proposed
   } finally {
     await cache.dispose()
   }
+})
+
+it('publishes only diagnostic data from targets that have never been admitted', async () => {
+  const partial = (title: string) => ({
+    id: 'candidate', label: 'Candidate', valid: false,
+    diagnostics: [{ message: 'Containment cycle' }],
+    architecture: { elements: [{ declaration: { identity: 'loop', parent: 'loop', title } }] },
+    authoredViews: { pending: { title, selection: ['loop'], roots: [], virtualRoot: true } },
+    diff: { entries: [{ kind: 'section', identity: title, operation: 'ADDED' as const }] },
+    diffArchitecture: { elements: [{ declaration: { identity: 'loop', parent: 'loop' } }] },
+    contracts: { loop: title },
+  })
+  const manifest = (title: string): XirangRuntimeManifestSnapshot => ({
+    version: 5, modelFingerprint: 'formal', model: { likec4Sources: {} }, authoredViews: {},
+    candidate: partial(title),
+    changes: { next: { ...partial(title), change: 'next', changePlan: { 'design.md': 'Keep the plan' } } },
+  })
+  const load = async () => ({})
+  const first = (await validateRuntimeManifest(manifest('First invalid attempt'), load)).snapshot
+  const second = (await validateRuntimeManifest(manifest('Second invalid attempt'), load, first)).snapshot
+  expect(first.candidate).toEqual({ id: 'candidate', label: 'Candidate', valid: false, targetUnavailable: true,
+    diagnostics: [{ message: 'Containment cycle' }] })
+  expect(first.changes['next']).toEqual({ ...first.candidate, change: 'next', changePlan: { 'design.md': 'Keep the plan' } })
+  expect(publishedSnapshotHash(second)).toBe(publishedSnapshotHash(first))
 })
 
 it('rejects invalid generated targets and comparisons without discarding independent valid sources', async () => {

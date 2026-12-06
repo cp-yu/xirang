@@ -7,12 +7,28 @@ const modelRoot = path.resolve('test/fixtures/contract-browser/.xirang')
 const formats = ['dot', 'd2', 'mmd', 'puml'] as const
 const snapshotHeader = 'x-xirang-snapshot'
 
+interface RuntimeSourceStatus {
+  valid: boolean
+  targetUnavailable?: boolean
+  architecture?: unknown
+  authoredViews?: unknown
+  likec4Sources?: unknown
+  diff?: unknown
+  diagnostics?: Array<{ code: string }>
+}
+
 async function snapshot(request: APIRequestContext) {
   const response = await request.get('/__xirang/changes')
   expect(response.ok()).toBe(true)
   const manifest = await response.json()
   expect(response.headers()[snapshotHeader]).toBe(manifest.snapshotHash)
-  return manifest as { snapshotHash: string; diagnosticRevision: number; nativeModel: { projectId: string }; changes: Record<string, { valid: boolean }> }
+  return manifest as {
+    snapshotHash: string
+    diagnosticRevision: number
+    nativeModel: { projectId: string }
+    candidate?: RuntimeSourceStatus
+    changes: Record<string, RuntimeSourceStatus>
+  }
 }
 
 function decodeDrawio(url: URL): string {
@@ -362,15 +378,10 @@ test('shows the selected Section error without changing versions for rejected in
   const file = path.join(directory, 'elements/assistant.md')
   const base = original.replace('---\n', '---\noperation: MODIFIED\n')
   const delta = (title: string) => `${base}\n## MODIFIED Sections\n\n### Section: ${title}\n\nThe system SHALL show the result.\n`
-  const manifestOf = async () => {
-    const response = await request.get('/__xirang/changes')
-    expect(response.ok()).toBe(true)
-    return response.json()
-  }
   await fs.mkdir(path.dirname(file), { recursive: true })
   try {
     await fs.writeFile(file, delta('Nonexistent One'))
-    await expect.poll(async () => (await manifestOf()).changes[name]?.diagnostics.map((d: { code: string }) => d.code))
+    await expect.poll(async () => (await snapshot(request)).changes[name]?.diagnostics?.map(d => d.code))
       .toContain('MODIFIED_IDENTITY_MISSING')
     const before = await snapshot(request)
     await page.goto(`/view/full-model/?model=change:${name}&mode=complete`)
@@ -383,12 +394,74 @@ test('shows the selected Section error without changing versions for rejected in
     const after = await snapshot(request)
     expect(after.diagnosticRevision).toBeGreaterThan(before.diagnosticRevision)
     expect(after.snapshotHash).toBe(before.snapshotHash)
-    expect((await manifestOf()).changes[name].likec4Sources).toBeUndefined()
+    expect(after.changes[name]?.likec4Sources).toBeUndefined()
   } finally {
     await fs.rm(directory, { recursive: true, force: true })
     await expect.poll(async () => (await snapshot(request)).changes[name]).toBeUndefined()
   }
 })
+
+for (const kind of ['candidate', 'change'] as const) {
+  test(`replaces a removed focus after repairing a never-admitted ${kind}`, async ({ page, request }) => {
+    const name = 'repair-invalid-focus'
+    const selection = kind === 'candidate' ? 'candidate' : `change:${name}`
+    const directory = kind === 'candidate' ? path.join(modelRoot, 'candidate') : path.join(modelRoot, 'changes', name)
+    const backup = path.join(modelRoot, 'candidate-focus-test-backup')
+    const staged = path.join(modelRoot, `${kind}-focus-test-staging`)
+    const before = await snapshot(request)
+    const current = async () => {
+      const state = await snapshot(request)
+      return kind === 'candidate' ? state.candidate : state.changes[name]
+    }
+    const unit = (identity: string, parent: string, title: string) => `---
+${kind === 'change' ? 'operation: ADDED\n' : ''}entity: element-declaration
+identity: ${identity}
+kind: perspective
+parent: ${parent}
+title: ${title}
+definition: A navigation target for the Browser publication check.
+---
+`
+    const first = 'unavailable.focus'
+    const second = 'unavailable.other'
+    if (kind === 'candidate') await fs.rename(directory, backup)
+    try {
+      if (kind === 'candidate') {
+        await expect.poll(current).toBeUndefined()
+        await fs.cp(backup, staged, { recursive: true })
+      }
+      await fs.mkdir(path.join(staged, 'elements'), { recursive: true })
+      const firstFile = path.join(staged, 'elements', `${first}.md`)
+      await fs.writeFile(firstFile, unit(first, kind === 'change' ? second : first, 'Cyclic draft'))
+      if (kind === 'change') await fs.writeFile(path.join(staged, 'elements', `${second}.md`), unit(second, first, 'Other cyclic draft'))
+      await fs.rename(staged, directory)
+      await expect.poll(async () => (await current())?.diagnostics?.map(d => d.code)).toContain('CONTAINMENT_CYCLE')
+      await page.goto(`/view/full-model/?model=${selection}&mode=complete&focus=${first}`)
+      const panel = page.locator('[data-xirang-change-panel]')
+      await expect(panel.getByText(/containment cycle/i).first()).toBeVisible()
+      await expect(panel.getByText('Target unavailable', { exact: true })).toBeVisible()
+      await expect(page).not.toHaveURL(/focus=unavailable/)
+      const broken = await current()
+      expect(broken).toMatchObject({ valid: false, targetUnavailable: true })
+      for (const field of ['architecture', 'authoredViews', 'diff', 'likec4Sources'] as const) expect(broken?.[field]).toBeUndefined()
+      await page.evaluate(() => { document.body.dataset.liveRepair = 'same-document' })
+
+      // The cyclic focus never existed in an admitted target. Remove its identity entirely.
+      if (kind === 'change') await fs.rm(path.join(directory, 'elements', `${second}.md`))
+      await fs.rm(path.join(directory, 'elements', `${first}.md`))
+      await fs.writeFile(path.join(directory, 'elements', 'recovered.focus.md'), unit('recovered.focus', 'project.root', 'Recovered Browser Target'))
+      await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
+      await expect(panel.getByText(/containment cycle/i)).toHaveCount(0)
+      await expect(page.getByText('Recovered Browser Target', { exact: true }).first()).toBeVisible()
+      await expect(page.locator('body')).toHaveAttribute('data-live-repair', 'same-document')
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+      await fs.rm(staged, { recursive: true, force: true })
+      if (kind === 'candidate') await fs.rename(backup, directory)
+      await expect.poll(async () => (await snapshot(request)).snapshotHash).toBe(before.snapshotHash)
+    }
+  })
+}
 
 test('structural exports use the selected source and complete authored boundary', async ({ page, request }) => {
   test.setTimeout(65000)
