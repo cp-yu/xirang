@@ -23,7 +23,7 @@ When designing verification, changing tests or reviewing test evidence, read pro
 A business-specification Contract defines the target project's functional behavior, constraints and observable acceptance outcomes. Before exploring or authoring an Element Contract, assess whether it serves this purpose. If so, or if its Kind already declares `contractFormat: business-specification`, read project-root file `.xirang/references/model/business-specification.md`.
 
 ## contract-behavior-guidance
-Judge each Contract guarantee by its observable outcome from the user's starting point, including where the Contract requires different outcomes. Its reach is what the Contract and design decisions state; for what they leave unstated, use the cases selected by the output of `xirang config project --read reach`. Within that reach, enumerate how the implementation can satisfy or break it. Do not search beyond that reach; a case you notice anyway is at most a non-blocking WARNING.
+Judge each Contract guarantee by its observable outcome from the user's starting point, including where the Contract requires different outcomes. Use the reach stated by the Contract and design decisions; for conditions they leave unstated, follow `xirang config project --read reach`. A general outcome does not by itself establish every combination of preconditions. When bounding an open-ended guarantee, retain the finite cases it expressly promises. Within that reach, enumerate how the implementation can satisfy or break it. Do not search beyond that reach; a case you notice anyway is at most a non-blocking WARNING.
 
 {{open-ended-reach}}
 
