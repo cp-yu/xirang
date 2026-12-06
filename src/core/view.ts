@@ -665,7 +665,36 @@ export class ViewCommand {
     }
 
     const snapshotDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-view-'));
+    let refreshTimer: NodeJS.Timeout | undefined;
+    let refreshing = Promise.resolve();
+    let scheduleRefresh: (() => void) | undefined;
+    let rescanWatchers = false;
+    let refreshAll = false;
+    let refreshCandidate = false;
+    const refreshChanges = new Set<string>();
+    const hasPendingRefresh = () => refreshAll || refreshCandidate || refreshChanges.size > 0;
+    const watcherRoot = path.join(projectRoot, XIRANG_DIR_NAME);
+    const sourceWatcher = createViewSourceWatcher(watcherRoot, relative =>
+      relative !== 'changes/archive' && watcherRefreshForPath(relative) !== null, (filename, rescan) => {
+        const normalized = filename ? normalizeWatcherPath(filename, watcherRoot) : null;
+        if (filename && !normalized) return;
+        const requested = watcherRefreshForPath(normalized);
+        if (!requested) return;
+        rescanWatchers ||= rescan;
+        if (requested.all) refreshAll = true;
+        else if ('candidate' in requested) refreshCandidate = true;
+        else refreshChanges.add(requested.change);
+        scheduleRefresh?.();
+      });
     try {
+      try {
+        sourceWatcher.rescan();
+      } catch (error) {
+        // Initial read diagnostics still belong in the Browser when watching is unavailable.
+        diagnostic(`View source watcher setup failed: ${describeError(error)}`, 'VIEW_SOURCE_WATCH_FAILED', options.json);
+      }
+      // A change before its parent is armed may not produce an event at all.
+      // Read the initial sources only after the watch tree has been scanned.
       let runtimeSnapshot: ViewRuntimeSnapshot = { ...await buildViewRuntimeSnapshot(projectRoot), refreshRevision: 0 };
       // The server must keep watching the same directory. After a degraded startup,
       // publish to the persistent cache as well as the isolated live directory on recovery.
@@ -704,27 +733,22 @@ export class ViewCommand {
         else pendingRefreshFailure = { revision, issue };
         diagnostic(`${label}: ${issue.message}`, issue.code, options.json);
       };
-      let refreshTimer: NodeJS.Timeout | undefined;
-      let refreshing = Promise.resolve();
-      let rescanWatchers = false;
-      let refreshAll = false;
       let retryAll = false;
-      let refreshCandidate = false;
-      const refreshChanges = new Set<string>();
       const refresh = () => {
-        const all = refreshAll;
-        const rescan = rescanWatchers;
-        const candidate = refreshCandidate;
-        const changes = [...refreshChanges];
-        rescanWatchers = false;
-        refreshAll = false;
-        refreshCandidate = false;
-        refreshChanges.clear();
         refreshing = refreshing.then(async () => {
+          if (!hasPendingRefresh()) return;
+          const rescan = rescanWatchers;
+          const all = refreshAll || retryAll || rescan;
+          const candidate = refreshCandidate;
+          const changes = [...refreshChanges];
+          rescanWatchers = false;
+          refreshAll = false;
+          refreshCandidate = false;
+          refreshChanges.clear();
           const refreshRevision = ++revision;
+          if (rescan) sourceWatcher.rescan();
           let next = runtimeSnapshot;
-          const topologyChanged = rescan && sourceWatcher.rescan();
-          if (all || retryAll || topologyChanged) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
+          if (all) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
           else {
             for (const change of changes) {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyChange: change });
@@ -763,51 +787,33 @@ export class ViewCommand {
           reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message: describeError(error) }, 'View refresh failed');
         });
       };
-      const queueRefresh = (requested: WatcherRefresh) => {
-        if (requested.all) refreshAll = true;
-        else if ('candidate' in requested) refreshCandidate = true;
-        else refreshChanges.add(requested.change);
+      // Reconcile watcher events observed during the initial build before serving the manifest.
+      refresh();
+      await refreshing;
+      scheduleRefresh = () => {
         if (refreshTimer) clearTimeout(refreshTimer);
         refreshTimer = setTimeout(refresh, 75);
       };
-      const watcherRoot = path.join(projectRoot, XIRANG_DIR_NAME);
-      const sourceWatcher = createViewSourceWatcher(watcherRoot, relative =>
-        relative !== 'changes/archive' && watcherRefreshForPath(relative) !== null, (filename, rescan) => {
-          const normalized = filename ? normalizeWatcherPath(filename, watcherRoot) : null;
-          if (filename && !normalized) return;
-          const requested = watcherRefreshForPath(normalized);
-          if (!requested) return;
-          rescanWatchers ||= rescan;
-          queueRefresh(requested);
-        });
-      try {
-        try {
-          if (sourceWatcher.rescan()) queueRefresh({ all: true });
-        } catch (error) {
-          // Initial read diagnostics still belong in the Browser when watching is unavailable.
-          diagnostic(`View source watcher setup failed: ${describeError(error)}`, 'VIEW_SOURCE_WATCH_FAILED', options.json);
-        }
-        await this.launch({
-          projectRoot,
-          likec4SourceDir: live,
-          changeManifestFile,
-          setRefreshFailureReporter: report => {
-            reportRefreshFailure = report;
-            if (pendingRefreshFailure) {
-              report(pendingRefreshFailure.revision, pendingRefreshFailure.issue);
-              pendingRefreshFailure = undefined;
-            }
-          },
-          listen: options.listen,
-          port: options.port,
-          json: options.json,
-        });
-      } finally {
-        sourceWatcher.close();
-        if (refreshTimer) clearTimeout(refreshTimer);
-        await refreshing;
-      }
+      if (hasPendingRefresh()) scheduleRefresh();
+      await this.launch({
+        projectRoot,
+        likec4SourceDir: live,
+        changeManifestFile,
+        setRefreshFailureReporter: report => {
+          reportRefreshFailure = report;
+          if (pendingRefreshFailure) {
+            report(pendingRefreshFailure.revision, pendingRefreshFailure.issue);
+            pendingRefreshFailure = undefined;
+          }
+        },
+        listen: options.listen,
+        port: options.port,
+        json: options.json,
+      });
     } finally {
+      sourceWatcher.close();
+      if (refreshTimer) clearTimeout(refreshTimer);
+      await refreshing;
       await fs.rm(snapshotDirectory, { recursive: true, force: true });
     }
   }

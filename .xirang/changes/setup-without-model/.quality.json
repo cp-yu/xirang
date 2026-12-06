@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 14,
+  "revision": 15,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -194,6 +194,16 @@
         "QUESTION [xirang-projection-service / 原子刷新基础 LikeC4 缓存:「Web 服务端 SHALL 合并受管 Semantic Model、Authored View、Relationship、Metamodel、Contract、Candidate 或活动 Change 的连续变化」] — 文件系统可在检查和使用之间继续改变路径类型、权限或祖先，原句若读成覆盖一切外部竞态，无法穷举。此次按有界解释判断：项目及 `.xirang` 仍然存在，已监听的受管子目录在一次扫描中被移除或被普通文件替代，后续输入可以修正。不将整个工作区被移走、任意权限抖动或跨进程崩溃纳入本次意见。纯移除通过；普通文件替换在此界内失败。"
       ],
       "recordedRevision": 14
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "0291a6fe9a1e775d3bd627d56e7752ff27025425",
+      "result": "FAIL",
+      "summary": "本次复核覆盖上一轮三项修正。View 与 focus 同时失效时，Formal、Candidate 和活动 Change 均正确回退到最近可用祖先；虚拟根在两种项目路由下均可通过面包屑返回总览，并正确恢复前进、后退及展开状态。直接扫描受影响目录时，启动和运行中的删除、普通文件替换四种回归均通过。但首次扫描若尚未枚举受影响目录的父级，仍会漏掉变更，把已失效的旧快照当作当前结果。HEAD 未移动。",
+      "findings": [
+        "CRITICAL [design D5:「递归扫描期间若受管子目录被删除或换成同路径普通文件，不能依赖该次扫描的增量事件，应重读权威来源并继续监听」] — 在项目和 `.xirang` 均保留的前提下，分别在首次递归扫描已开始、但受影响目录的父级尚未枚举时，删除 Formal、Candidate 或活动 Change 的 `elements/`，或将其换成同路径普通文件。六种情况下，`GET /__xirang/changes` 到修复前仍返回 revision 0、`valid: true`、已移除的语义内容且无诊断；修复后才发布 revision 1。预期是扫描后主动重读，及时去掉已移除的内容，或报告来源故障且不把旧内容标为当前。原因是缺失条目和普通文件都不会进入 `visit()`，因此不置 `changedDuringScan`；此时受影响的父级尚未注册 watcher，而初始快照已写入，启动路径不会排队重读。现有四个持久用例只在 `readdirSync` 已进入故障目录时注入变更，因此即使上述六种情况仍坏也会全绿。运行中也确认同一轮窄刷新可以发布未重读的活动 Change；延长观察后，两种操作在原生父级事件送达时均能纠正。运行中的 Formal、Candidate 对照和修复后的持续监听通过，不作为额外阻断。合同和实现：`.xirang/changes/setup-without-model/design.md:17–19`、`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:14–26,34–38`、`src/core/view-source-watcher.ts:31–74`、`src/core/view.ts:516–542,669–698,714–735,773–789`、`likec4/packages/vite-plugin/src/plugin.ts:457–467`、`test/core/view.test.ts:1222–1271`。证据：`/tmp/xirang-r14-independent.stGsgI/recovery-*-startup.log`、`unarmed-{delete-rerun,replace}.log`、`trace-live-{delete,replace}.log`。Recurs: f2ff43b87e74d9f8c493689e750a0bf655dbd811；直接扫描目录时的退出已修复，但同一重读保证在父级尚未枚举的路径上仍未满足。"
+      ],
+      "recordedRevision": 15
     }
   ],
   "opt": null,

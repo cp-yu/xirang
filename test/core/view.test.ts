@@ -1270,6 +1270,80 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     }
   });
 
+  it.for((['model', 'candidate', 'change'] as const).flatMap(source =>
+    (['delete', 'replace'] as const).map(mutation => [source, mutation] as const),
+  ))('reads the first %s snapshot after a directory %s before its parent was watched', async ([source, mutation]) => {
+    const root = path.join(tempDir, '.xirang');
+    const marker = { identity: 'early', kind: 'capability', parent: 'root', title: 'Before the startup race' };
+    await writeProjectModel(tempDir, source === 'model' ? minimalModel({ elements: [marker] }) : minimalModel());
+    if (source === 'candidate') await writeModel(path.join(root, 'candidate'), minimalModel({ elements: [marker] }));
+    if (source === 'change') await writeChangeDelta(tempDir, 'sample', {
+      'elements/early.md': elementUnit(marker).replace('---\n', '---\noperation: ADDED\n'),
+    });
+    const partition = source === 'change'
+      ? path.join(root, 'changes', 'sample', 'elements')
+      : path.join(root, source, 'elements');
+    let interrupted = false;
+    beforeDirectoryScan.mockImplementation(directory => {
+      if (directory !== root || interrupted) return;
+      interrupted = true;
+      rmSync(partition, { recursive: true });
+      if (mutation === 'replace') writeFileSync(partition, 'Not a partition directory');
+    });
+    try {
+      await new ViewCommand(async ({ changeManifestFile }) => {
+        const first = JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+        const selected = source === 'change' ? first.changes.sample : first[source];
+        expect(interrupted).toBe(true);
+        expect(selected?.architecture?.elements.some(e => e.declaration.identity === marker.identity) ?? false).toBe(false);
+        if (source === 'model') {
+          expect(first.model.valid).toBe(false);
+          expect(first.model.diagnostics.length).toBeGreaterThan(0);
+        }
+      }).execute(tempDir);
+    } finally {
+      beforeDirectoryScan.mockReset();
+    }
+  });
+
+  it('reconciles all sources in the first publication from a live directory rescan', async ctx => {
+    if (!(await fsWatchSupported())) return ctx.skip();
+    await writeProjectModel(tempDir, minimalModel());
+    await writeChangeDelta(tempDir, 'sample', {
+      'elements/early.md': elementUnit({ identity: 'early', kind: 'capability', parent: 'root' })
+        .replace('---\n', '---\noperation: ADDED\n'),
+    });
+    const root = path.join(tempDir, '.xirang');
+    await new ViewCommand(async ({ changeManifestFile }) => {
+      const read = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      const containsMarker = (snapshot: ViewRuntimeSnapshot) => snapshot.changes.sample?.architecture?.elements
+        .some(e => e.declaration.identity === 'early');
+      expect(containsMarker(await read())).toBe(true);
+      let interrupted = false;
+      beforeDirectoryScan.mockImplementation(directory => {
+        if (directory !== root || interrupted) return;
+        interrupted = true;
+        rmSync(path.join(root, 'changes', 'sample', 'elements'), { recursive: true });
+      });
+      const publications: ViewRuntimeSnapshot[] = [];
+      const realRename = fs.rename.bind(fs);
+      const rename = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+        await realRename(from, to);
+        if (to === changeManifestFile) publications.push(await read());
+      });
+      try {
+        // This event names one unrelated Change; it cannot identify the disappearing partition.
+        await fs.writeFile(path.join(root, 'changes', 'rescan-trigger'), 'Trigger directory enumeration');
+        await expect.poll(() => publications.length, { timeout: 5_000 }).toBeGreaterThan(0);
+        expect(interrupted).toBe(true);
+        expect(containsMarker(publications[0]!) ?? false).toBe(false);
+      } finally {
+        rename.mockRestore();
+        beforeDirectoryScan.mockReset();
+      }
+    }).execute(tempDir);
+  }, 10_000);
+
   it('regenerates artifacts on a model edit through the watcher', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();
     await writeProjectModel(tempDir, minimalModel());

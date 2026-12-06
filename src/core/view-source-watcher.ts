@@ -29,17 +29,13 @@ export function createViewSourceWatcher(
     installed.delete(directory);
   };
   return {
-    rescan(): boolean {
-      if (closed) return false;
+    rescan(): void {
+      if (closed) return;
       const seen = new Set<string>();
-      let changedDuringScan = false;
       const visit = (directory: string, relative: string) => {
         try {
           const identity = directoryIdentity(directory);
-          if (!identity) {
-            changedDuringScan = true;
-            return;
-          }
+          if (!identity) return;
           if (installed.get(directory)?.identity !== identity) {
             closeOne(directory);
             const watcher = watch(directory, (event, filename) => {
@@ -63,7 +59,6 @@ export function createViewSourceWatcher(
           }
         } catch (error) {
           if (!isMissingDirectory(error)) throw error;
-          changedDuringScan = true;
         }
       };
       try {
@@ -71,7 +66,6 @@ export function createViewSourceWatcher(
       } finally {
         for (const directory of installed.keys()) if (!seen.has(directory)) closeOne(directory);
       }
-      return changedDuringScan;
     },
     close() {
       closed = true;
