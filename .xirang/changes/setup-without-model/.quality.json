@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 26,
+  "revision": 27,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -331,6 +331,14 @@
         "CRITICAL [web / 图片导出所见即所得: PNG/JPG 保留画布上可见的业务呈现和差异叠加] — 从 Browser 的导出菜单实际下载 PNG 和 JPG：Candidate 与活动 Change、Authored View 与 Full Model 均复现。画布和已保存快照中的关系新增标记在 Complete with diff 和 Diff only 中存在，移除标记在 Diff only 中存在；实际出图时这些标记全部消失。同一视图和格式下，应该分别显示 `+` 和 `−` 的 Diff only 文件字节完全相同。用不同于 Formal 的目标配色验证同一机制：画布和快照中的红色节点出图时退回 Formal 蓝色，Candidate 的 Complete 也受影响。节点和边的集合仍与画布一致；另用移除节点作对照，ghost 及其节点标记仍只在 Diff only 出图。原因是导出页读取冻结投影，却只恢复 View 和 Mode，未恢复选中的 Model；静态图随后用 Formal 重新应用业务样式，并清除快照中的关系差异元数据。现有图片用例只比较节点集合，漏掉关系标记或回退到 Formal 配色仍会通过（`.xirang/changes/setup-without-model/elements/web.md:168–183`；`.xirang/records/setup-without-model.md:83–86`；`likec4/packages/likec4-spa/src/pages/ExportPage.tsx:124–138,153–173,306–353`；`likec4/packages/diagram/src/xirang/ContractLoaderContext.tsx:250–287,350–354`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:536–582`；`likec4/packages/diagram/src/xirang/architectureView.ts:106–165`；`test/e2e/semantic-browser-image-export.spec.ts:12–38,73–89`）。"
       ],
       "recordedRevision": 26
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "277a8b6a03ddb652aa3ffb06e79c3e8dec72c2d4",
+      "result": "PASS",
+      "summary": "上轮 CRITICAL 已修复。PNG/JPG 直接渲染通过版本校验的冻结投影，不再用 Formal 重涂。独立下载与像素对照确认：Candidate 和活动 Change 的可见关系标记及目标配色均被保留；Authored View 的焦点、展开和可见边保持一致，ghost 只随显示它的画布导出。无快照或首次投影未就绪时仍能默认导出，旧版本快照被拒绝，六种结构导出仍使用完整的所选视图（`likec4/packages/likec4-spa/src/pages/ExportPage.tsx:123–150,260–303`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:770–802`；`likec4/packages/vite-plugin/src/xirang/view-export.ts:27–67`）。HEAD 未移动，工作区和暂存区均干净。",
+      "findings": [],
+      "recordedRevision": 27
     }
   ],
   "opt": null,
