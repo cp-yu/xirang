@@ -118,6 +118,8 @@ export interface XirangViewSource {
   }
   /** Official layouted projection for the current Browser controller state. */
   projection?: DiagramView
+  /** Focus admitted with the displayed projection, not the actor's local navigation state. */
+  projectionFocus?: string | null
   projectionKey?: string
   projectionError?: string
   diagnostics: XirangViewDiagnostic[]
@@ -188,6 +190,7 @@ type BrowserProjection = {
   revision?: number
   renderFingerprint?: string
   frameKey?: string
+  focus?: string | null
   presentationMode?: string
   view?: DiagramView
   error?: string
@@ -293,7 +296,7 @@ export function resolveSelectedViewSource(args: {
       : {}),
     source: browserProjection.model !== 'semantic-model' ? 'change-derived-view' : base.source,
     ...(browserProjection.model !== 'semantic-model' ? { change: browserProjection.model } : {}),
-    ...(active && browserProjection.view ? { projection: browserProjection.view } : {}),
+    ...(active && browserProjection.view ? { projection: browserProjection.view, projectionFocus: browserProjection.focus ?? null } : {}),
     ...(active && browserProjection.projectionKey ? { projectionKey: browserProjection.projectionKey } : {}),
     ...(active && browserProjection.error ? { projectionError: browserProjection.error } : {}),
   }

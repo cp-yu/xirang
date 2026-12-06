@@ -12,7 +12,7 @@ async function snapshot(request: APIRequestContext) {
   expect(response.ok()).toBe(true)
   const manifest = await response.json()
   expect(response.headers()[snapshotHeader]).toBe(manifest.snapshotHash)
-  return manifest as { snapshotHash: string; nativeModel: { projectId: string }; changes: Record<string, { valid: boolean }> }
+  return manifest as { snapshotHash: string; diagnosticRevision: number; nativeModel: { projectId: string }; changes: Record<string, { valid: boolean }> }
 }
 
 function decodeDrawio(url: URL): string {
@@ -182,9 +182,11 @@ test('Draw.io reports interrupted export when a new publication arrives first', 
     await route.continue()
   })
   const clickDrawio = async () => {
-    const item = page.getByRole('menuitem', { name: 'Export to Draw.io', exact: true })
-    if (!(await item.isVisible())) await page.getByRole('button', { name: 'Export', exact: true }).click()
-    await item.click()
+    const button = page.getByRole('button', { name: 'Export', exact: true })
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await button.press('Enter')
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await page.getByRole('menuitem', { name: 'Export to Draw.io', exact: true }).press('Enter')
   }
   try {
     await page.goto('/view/full-model/?focus=capability.drill')
@@ -204,6 +206,36 @@ test('Draw.io reports interrupted export when a new publication arrives first', 
     await fs.writeFile(file, original)
     await expect.poll(async () => (await snapshot(request)).snapshotHash, { timeout: 15000 }).toBe(before.snapshotHash)
   }
+})
+
+test('Draw.io clears the completed error when the export selection changes', async ({ page, request }) => {
+  const current = await snapshot(request)
+  const exportError = 'Formal request failed for this selection'
+  await page.route('**/__xirang/export?*', route => route.fulfill({
+    status: 422,
+    json: { error: exportError },
+    headers: {
+      [snapshotHeader]: current.snapshotHash,
+      'x-xirang-diagnostic-revision': String(current.diagnosticRevision),
+    },
+  }))
+  const failExport = async () => {
+    const button = page.getByRole('button', { name: 'Export', exact: true })
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await button.press('Enter')
+    await page.getByRole('menuitem', { name: 'Export to Draw.io', exact: true }).press('Enter')
+    await expect(page.getByRole('alert').filter({ hasText: exportError })).toBeVisible()
+  }
+  await page.goto('/view/full-model/')
+  await failExport()
+  await page.getByLabel('View Selection').selectOption('index')
+  await expect(page.getByRole('alert').filter({ hasText: exportError })).toHaveCount(0)
+  await page.getByLabel('View Selection').selectOption('full-model')
+  await expect(page.getByRole('alert').filter({ hasText: exportError })).toHaveCount(0)
+  await failExport()
+  await page.getByLabel('Model Selection').selectOption('candidate')
+  await expect(page.getByRole('alert').filter({ hasText: exportError })).toHaveCount(0)
+  expect((await snapshot(request)).snapshotHash).toBe(current.snapshotHash)
 })
 
 test('file exports distinguish retained results from current read-only targets', async ({ page, request }) => {

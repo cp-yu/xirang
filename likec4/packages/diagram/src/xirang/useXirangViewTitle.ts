@@ -7,8 +7,9 @@ import { useXirangViewSources } from './ContractLoaderContext'
  * is not the View root). Null outside a Xirang runtime, so the LikeC4 view title keeps applying.
  */
 export function useXirangViewTitle(): string | null {
-  const { selected } = useXirangViewSources()
-  const focusIdentity = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
+  const { selected, manifest } = useXirangViewSources()
+  const actorFocus = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
+  const focusIdentity = manifest ? selected.projectionFocus ?? null : actorFocus
   if (!selected.architecture) return null
   const root = selected.roots?.[0]
     ?? selected.architecture.elements.find(element => element.declaration.parent === null)?.declaration.identity

@@ -223,7 +223,8 @@ function XirangArchitectureOverlay() {
   const diagram = useDiagram()
   const currentView = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.view))
   const isReady = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.matches('ready')))
-  const focusIdentity = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
+  const actorFocus = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
+  const focusIdentity = manifest && !enableStaticView ? selected.projectionFocus ?? null : actorFocus
   const expandedNodes = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.expandedNodes))
   const modelView = useRef(currentView)
   const previousFocusAncestors = useRef<string[]>([])
@@ -504,7 +505,7 @@ function XirangArchitectureOverlay() {
       || previousSelectionState.id !== selected.id
       || previousSelectionState.change !== (selected.change ?? null)
       || previousSelectionState.mode !== effectiveMode)
-    if (displayed && previousSelectionState !== null && previousSelectionState.id !== selected.id) {
+    if (!manifest && displayed && previousSelectionState !== null && previousSelectionState.id !== selected.id) {
       previousFocusAncestors.current = []
       if (!focusIdentity) actorRef.send({ type: 'navigate.focus', focusIdentity: breadcrumbRoot ?? null, replaceHistory: true })
       // Send the view update immediately instead of returning,
@@ -547,6 +548,7 @@ function XirangArchitectureOverlay() {
       // selection changes (including the quick-entry path); focus drills and
       // expand-in-place keep the current viewport.
       initialProjection: selectionChanged,
+      ...(selected.projectionFocus !== undefined && { projectionFocus: selected.projectionFocus }),
     })
     if (!manifest && focusIdentity && resolvedFocus !== focusIdentity) {
       actorRef.send({ type: 'navigate.focus', focusIdentity: resolvedFocus ?? null })

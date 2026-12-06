@@ -128,6 +128,29 @@ test('restores root projection on back after down-drill without inserting anothe
   }
 })
 
+test('keeps the focused breadcrumb and canvas across View changes and history', async ({ page, request }) => {
+  const project = (await (await request.get('/__xirang/changes')).json()).nativeModel.projectId
+  for (const route of ['/view/full-model/', `/project/${project}/view/full-model/`]) {
+    await page.goto(`${route}?view=model-equivalent&focus=capability.drill`)
+    const view = page.getByLabel('View Selection')
+    const focused = page.locator('[data-xirang-focus-breadcrumb]').getByRole('button', { name: 'Drill-down Capability' })
+    const child = page.locator('.react-flow__node[data-xirang-identity="capability.leaf"]')
+    const check = async (selection: string) => {
+      await expect(view).toHaveValue(selection)
+      await expect(page).toHaveURL(/focus=capability\.drill/)
+      await expect(focused).toBeVisible()
+      await expect(child).toBeVisible()
+    }
+    await check('model-equivalent')
+    await view.selectOption('full-model')
+    await check('full-model')
+    await page.evaluate(() => window.history.back())
+    await check('model-equivalent')
+    await page.evaluate(() => window.history.forward())
+    await check('full-model')
+  }
+})
+
 test('restores per-entry expansion without putting it in the URL and folds on reload', async ({ page }) => {
   const pane = page.locator('.react-flow__pane')
   const branch = page.locator('.react-flow__node[data-xirang-identity="capability.drill"]')

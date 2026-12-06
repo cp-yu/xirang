@@ -228,6 +228,7 @@ export type Events =
     source?: 'editor' | 'external' | 'projection'
     anchorIdentity?: string | null
     initialProjection?: boolean
+    projectionFocus?: string | null
   }
   | {
     // Same as 'update.view', but with XYFlow nodes and edges
@@ -236,6 +237,7 @@ export type Events =
     source?: 'editor' | 'external' | 'projection'
     anchorIdentity?: string | null
     initialProjection?: boolean
+    projectionFocus?: string | null
     xynodes: Types.Node[]
     xyedges: Types.Edge[]
   }

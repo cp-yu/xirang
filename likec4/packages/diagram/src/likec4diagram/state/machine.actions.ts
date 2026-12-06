@@ -1087,6 +1087,19 @@ export const handleNavigate = () =>
     }
   })
 
+/** Apply focus only with its projection, after updating the actor's view/history entry. */
+export const acceptProjectionFocus = () =>
+  machine.assign(({ context, event }) => {
+    if (event.type !== 'update.view' || event.projectionFocus === undefined) return {}
+    const { currentIndex, history } = context.navigationHistory
+    const current = history[currentIndex]
+    const focusIdentity = event.projectionFocus
+    return {
+      focusIdentity,
+      ...(current && { navigationHistory: { currentIndex: 0, history: [{ ...current, focusIdentity }] } }),
+    }
+  })
+
 export const updateView = () =>
   machine.enqueueActions(
     ({ enqueue, event, context }) => {
@@ -1111,6 +1124,7 @@ export const updateView = () =>
       enqueue(sendSynced())
 
       if (event.source === 'projection') {
+        enqueue(acceptProjectionFocus())
         const transition = projectionViewportTransition(
           event.initialProjection ? null : context.view,
           nextView,

@@ -356,12 +356,23 @@ function withSurvivingFocus(search: SemanticBrowserUrlState, prior: SemanticBrow
   const allowed = focusableIdentities(after, manifest)
   const declarations = new Map(sourceForModel(prior, before.modelSelection)?.architecture?.elements
     .map(({ declaration }) => [declaration.identity, declaration]))
+  const root = defaultFocusIdentity(after, manifest)
   let focus = declarations.get(search.focus)?.parent
   while (focus) {
-    if (allowed.has(focus)) return { ...search, focus: declarations.get(focus)?.parent ? focus : undefined }
+    if (allowed.has(focus)) return { ...search, focus: focus === root ? undefined : focus }
     focus = declarations.get(focus)?.parent
   }
   return search
+}
+
+/** Resolve the default in the current View; a virtual root is not an Element. */
+function defaultFocusIdentity(state: SemanticBrowserState, manifest: SemanticBrowserManifest): string | undefined {
+  if (state.viewSelection !== 'full-model') {
+    const view = sourceViewsFor(manifest, state.modelSelection)[state.viewSelection]
+    return view && !view.virtualRoot ? view.roots[0] : undefined
+  }
+  return sourceForModel(manifest, state.modelSelection)?.architecture?.elements
+    .find(({ declaration }) => declaration.parent === null)?.declaration.identity
 }
 
 function searchKey(search: Pick<SearchParams, 'view' | 'model' | 'mode' | 'focus'>): string {
@@ -398,6 +409,7 @@ export function SemanticBrowserRouteSync() {
       viewId: request.viewId,
       model: request.model,
       frameKey: JSON.stringify([comparisonLayout, request.focus, request.expanded]),
+      focus: request.focus,
       presentationMode: request.mode,
       ...(renderFingerprint ? { renderFingerprint } : {}),
       mode: request.mode === 'diff-only' ? 'diff' as const : 'full' as const,
@@ -412,7 +424,6 @@ export function SemanticBrowserRouteSync() {
         const result = await projectionLoader.load(request, abort.signal)
         if (abort.signal.aborted) return
         runtime.applyBrowserProjection({ ...selection, projectionKey: result.projectionKey, view: result.view })
-        actorRef.send({ type: 'navigate.focus', focusIdentity: request.focus ?? null, replaceHistory: true })
       } catch (error) {
         if (abort.signal.aborted) return
         if (error instanceof XirangSnapshotMismatch) runtime.refreshManifest()
@@ -422,18 +433,16 @@ export function SemanticBrowserRouteSync() {
     return () => abort.abort()
   }, [controller?.manifest.modelFingerprint, controller?.state, runtime.manifest?.refreshRevision, runtime.manifest?.snapshotHash, runtime.applyBrowserProjection, runtime.refreshManifest, runtime.select])
 
-  const architectureRoot = runtime.selected.roots?.[0]
-    ?? runtime.selected.architecture?.elements.find(element => element.declaration.parent === null)?.declaration.identity
-
   useLayoutEffect(() => {
     if (!controller) return
+    const architectureRoot = defaultFocusIdentity(controller.state, controller.manifest)
     const focus = actorRef.on('focusRequested', ({ identity }) => {
       const next = identity === architectureRoot ? null : identity
       if (next === null || focusableIdentities(controller.state, controller.manifest).has(next)) controller.selectFocus(next)
     })
     const expansion = actorRef.on('expansionRequested', ({ expanded }) => controller.setExpanded(expanded))
     return () => { focus.unsubscribe(); expansion.unsubscribe() }
-  }, [architectureRoot, actorRef, controller])
+  }, [actorRef, controller])
   useLayoutEffect(() => {
     if (controller) actorRef.send({ type: 'expand.set', expanded: controller.state.expanded, restore: true })
   }, [actorRef, controller?.state.expanded])

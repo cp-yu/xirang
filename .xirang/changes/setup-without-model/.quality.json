@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 12,
+  "revision": 13,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -168,6 +168,19 @@
         "CRITICAL [web / URL 编码导航状态并响应浏览器前进后退: 下钻后后退恢复先前 focus 与 projection，不重新压入历史] — 从 Formal Full Model 根双击分支下钻后，单项目和显式项目路由均复现：后退到根时发出正确的无 focus 请求，但随即再次请求原分支、重新写入原 `focus` 历史条目，并最终仍显示分支和子节点。不同于上述模式问题，此处后退已被 Controller 应用；请求与历史记录表明，投影尚未同步回 diagram actor 时，旧 actor focus 被镜像回 Controller。反向对照通过：从分支点击根 breadcrumb，再后退可恢复分支。现有深链和 breadcrumb 验收不观察从下钻条目后退时的画布（`.xirang/model/elements/web.md:30–32`；`.xirang/changes/setup-without-model/elements/web.md:102–106`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:149–163,370–384,388–424,447–452`；`test/e2e/semantic-browser-navigation-history.spec.ts:31–55`）。"
       ],
       "recordedRevision": 12
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "1f0bd698882c6518c0cff4d89ff3726d58297676",
+      "result": "FAIL",
+      "summary": "复核了正确性与证据。上一轮的五种导出页同 hash 旧诊断、Draw.io 的 HMR/HTTP 两种顺序、两条路由的模式历史、同一 View 内下钻后退、逐条恢复展开和单次下钻只发一次投影请求均通过。另复现三个阻断：跨 View 恢复时面包屑丢失 focus，换根热刷新跳过仍存在的最近祖先，以及切换模型后 Draw.io 保留上一个模型的导出错误。审查期间 HEAD 未变化。",
+      "findings": [
+        "CRITICAL [web / URL 编码导航状态并响应浏览器前进后退: 恢复对应条目的 focus，包括当前 focus 的面包屑] — 两条路由 × Formal、Candidate、活动 Change 均复现。从有效 Authored View focus 深链出发，切到同样包含该 Element 的 Full Model，再后退、前进。URL 始终保留正确的 focus，画布也显示其子节点，但四个步骤的面包屑都只显示根；同一 View 内下钻后退的对照通过。RouteSync 提交投影状态后立即向 actor 写 focus，随后 overlay 发送不同 view ID 的 `update.view`；actor 进入 navigating 并用 `lastOnNavigate?.focusIdentity ?? null` 覆盖刚写入的 focus，面包屑因此回到根。现有跨 View 历史测试断言控件和投影请求，但不带非根 focus，无法检出该问题（`.xirang/model/elements/web.md:20–32`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:409–415`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:276–288,537–550`；`likec4/packages/diagram/src/likec4diagram/state/machine.state.ready.ts:158–167`；`likec4/packages/diagram/src/likec4diagram/state/machine.state.navigating.ts:247–275`；`test/e2e/semantic-browser-navigation-history.spec.ts:60–128`）。Recurs: 66fd3103ccef444818b416cd8c4cd175fcf5b323；原先同一 View 内旧 actor focus 回写已修，先前遗漏了跨 View 的 actor 更新路径。",
+        "CRITICAL [web / focus 失效时确定性回退: 沿刷新前的 ancestor 链选择最近仍存在的 Element] — 单次有效发布删除当前 focus，同时保留原 Project Root 的 identity 并将它移到新根之下。原根仍是最近祖先且在当前 View 边界内，预期聚焦原根；实际 URL 清掉 focus，POST 发送 `focus: null`，画布和面包屑都显示新根。Formal Full Model、Candidate 与活动 Change 的 Full Model 和 Authored View 均复现。普通父节点仍存在以及原根仍然是当前根的对照通过。原因是 `withSurvivingFocus` 找到仍合法的祖先后，按旧声明的 `parent` 是否为空决定能否省略 focus；这样把原根误当成了新投影的默认根。现有删除测试不改变根，无法检出（`.xirang/model/elements/web.md:26–28`；`.xirang/changes/setup-without-model/elements/web.md:92–100`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:311–337,350–364,381–394`；`test/e2e/semantic-browser-navigation-history.spec.ts:157–189`）。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 区分当前选中来源的导出错误与 Formal 比较诊断] — 先让冷启动的 Formal Draw.io 导出返回标题错误，再切换到同一发布版本里的有效 Candidate 或可独立浏览的修复 Change。目标图已更新；正确标注为 `Formal:` 的诊断应继续显示，但 Export 按钮旁还保留另一条无来源标识的旧 Formal 导出错误，仿佛当前选择的导出也失败。已完成的错误只以 diagnostic revision 标识；切换 Model/View 的 effect 只清理在途请求。同 hash 下诊断修订发生变化时，旧错误会正确消失，延迟 422 的两种顺序也通过；五种文件页的状态按 model/view 分隔，不走这个 Header 路径（`.xirang/changes/setup-without-model/elements/web.md:18–34`；`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:18–20,40–44`；`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:119–141,165–189,296–302`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:28–38`）。Recurs: 66fd3103ccef444818b416cd8c4cd175fcf5b323；原先同一选择内的诊断更替已修，先前遗漏了请求完成后切换选择的路径。",
+        "WARNING [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 同 hash 的旧导出诊断不应留在界面] — 独立浏览器探针确认五种已打开页面都从旧错误切到新错误并在修复后恢复，Draw.io 两种响应顺序也通过。持久单测只验证请求 helper 对诊断修订的接受和拒绝，浏览器测试覆盖了新版发布中断 Draw.io 和旧结果标注；若页面重新渲染缓存的旧错误、而 helper 仍然正确，现有用例仍可通过。建议保留一个同 hash 下诊断更替的浏览器回归用例（`likec4/packages/likec4-spa/src/xirang/view-export.spec.ts:21–37`；`test/e2e/semantic-browser-publication.spec.ts:163–238`；`git grep -n -i -E 'diagnosticRevision|same.hash|invalid_element_title' HEAD -- 'test/e2e/*.spec.ts'` 无匹配）。"
+      ],
+      "recordedRevision": 13
     }
   ],
   "opt": null,

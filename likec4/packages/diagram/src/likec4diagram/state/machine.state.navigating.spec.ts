@@ -147,6 +147,27 @@ describe('navigating state - dynamicViewVariant', () => {
     vi.useRealTimers()
   })
 
+  it('applies the projection focus with its frame on same-View and cross-View updates', () => {
+    const actor = createTestActor(mockElementView)
+    advanceToReady(actor, mockElementView)
+    const intent = vi.fn()
+    actor.on('focusRequested', intent)
+    for (const [view, projectionFocus] of [
+      [mockElementView, 'overview.branch'],
+      [mockSequenceDynamicView, 'sequence.branch'],
+      [mockElementView, 'overview.branch'],
+      [mockElementView, null],
+    ] as const) {
+      actor.send({ type: 'update.view', view, source: 'projection', projectionFocus, xynodes: [], xyedges: [] })
+      const { focusIdentity, navigationHistory, view: current } = actor.getSnapshot().context
+      expect(current.id).toBe(view.id)
+      expect(focusIdentity).toBe(projectionFocus)
+      expect(navigationHistory.history[navigationHistory.currentIndex]?.focusIdentity).toBe(projectionFocus)
+    }
+    expect(intent).not.toHaveBeenCalled()
+    actor.stop()
+  })
+
   it('keeps View identity stable while recording focus history', () => {
     const actor = createTestActor(mockElementView)
     advanceToReady(actor, mockElementView)
