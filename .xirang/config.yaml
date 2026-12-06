@@ -17,6 +17,8 @@ context: |
 
   编写或修改 Xirang 生成提示词时，同一提示词系统内每条完整规则只在负责的 skill 或 reference 中维护，其他入口保留触发与必要提醒。主 Agent 的 skills 与 references 为一个系统；Reviewer、Optimizer、Experimenter 的制品各为独立系统，可完整包含其角色所需规则。
 
+  编写或修改 Xirang 生成提示词中面向用户呈现的内容（提问、报告、总结、审阅说明）时，要求替用户节省注意力：只呈现用户做当前判断所需、且用户尚未得知或已经变化的信息；已告知且未变化的内容不再重复，除非用户要求。
+
 rules:
   proposal:
     - 在 Propose 检查本次涉及的 Elements 时，若发现应采用业务规格格式的具体能力
