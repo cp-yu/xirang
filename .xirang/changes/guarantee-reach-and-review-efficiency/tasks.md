@@ -30,7 +30,7 @@
   - Contract: `post-propose-validation` / Section "完整机制自查"
   - Verify: 默认指导在有工具与 `--tools none` 工作区都交付；用 `llmgw/gpt-6.2-sol` 重审历史提交，未写明且超出默认边界的情况至多 WARNING，主场景真实缺陷与 Contract 写明的情况仍为 CRITICAL；Record、tasks、测试等其他含义的 coverage 措辞不变。
 
-- [ ] G4: 向用户提问时给出未见过的上下文，Review 问题说明关键路径状态与问题类别
+- [x] G4: 向用户提问时给出未见过的上下文，Review 问题说明关键路径状态与问题类别
   - Contract: `agent` / Section "不替代用户授权"
   - Contract: `skill-generation` / Section "Business Logic"
   - Contract: `apply` / Section "处理 Required Corrections"
