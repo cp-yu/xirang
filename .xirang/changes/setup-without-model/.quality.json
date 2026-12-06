@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 27,
+  "revision": 28,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -339,6 +339,18 @@
       "summary": "上轮 CRITICAL 已修复。PNG/JPG 直接渲染通过版本校验的冻结投影，不再用 Formal 重涂。独立下载与像素对照确认：Candidate 和活动 Change 的可见关系标记及目标配色均被保留；Authored View 的焦点、展开和可见边保持一致，ghost 只随显示它的画布导出。无快照或首次投影未就绪时仍能默认导出，旧版本快照被拒绝，六种结构导出仍使用完整的所选视图（`likec4/packages/likec4-spa/src/pages/ExportPage.tsx:123–150,260–303`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:770–802`；`likec4/packages/vite-plugin/src/xirang/view-export.ts:27–67`）。HEAD 未移动，工作区和暂存区均干净。",
       "findings": [],
       "recordedRevision": 27
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "9f0900f5771dbec3ae93ab37892b958b02c76aea",
+      "result": "FAIL",
+      "summary": "独立审查了隔离基线 e041df4e6b29ffa9c7def3dd433a0c8786014d1d 至 HEAD 的累计 Change，确认两项阻断：合法的链接配置被误判为未 setup；运行中的 Browser 在 Formal 恢复为原内容后未重建完整磁盘缓存。隔离构建通过，定向套件 344 项通过；另核对了打包安装、代表性 Agent 流程及浏览器原始证据。HEAD 未变，工作区、暂存区和项目构建产物未修改。独立复现限于 Linux，未原生实测 Windows 或 macOS。",
+      "findings": [
+        "CRITICAL [design D2:「先确认已 setup、受管路径安全可读」] — 已完成 setup、Formal 合法的项目，若 `.xirang/config.yaml` 或 `.xirang/config.yml` 是指向同一项目内普通 YAML 文件的相对链接，当前 `xirang config check --json` 仍退出 0，但 `arch search`、`arch outline`、`arch validate`、`candidate validate` 和 `new change` 均因 `MISSING_WORKSPACE` 被拒；Contract 补全则退出 0 且丢失原有候选。隔离基线上的同一模型、同一链接可正常查询和校验 Candidate；HEAD 上仅把链接换成相同字节的普通文件，搜索即恢复。原因是新的 setup 门禁对配置项本身使用 `lstat().isFile()`，与配置读取接受该文件的行为不一致，并由共享 Formal 读取器传给调用方（`src/core/model/formal-state.ts:20–32,50–68`；`src/core/project-config-path.ts:5–25`；`src/core/project-config.ts:250–259`；`src/commands/arch/reader.ts:7–17`；`src/core/candidate/validator.ts:353–354`；`src/utils/change-utils.ts:90–99`；`src/utils/item-discovery.ts:29–35`）。现有链接回归只检查 update 不替换链接或修改其目标，即使普通模型入口全部误拒也会通过（`test/core/workflow-installation.test.ts:281–305`）。双扩展名、新旧版本和普通文件对照：`/tmp/xirang-review-9f0900.5XTPGX/linked-config-probe.log`。Browser、Record 和 Candidate 恢复也经过同一门禁；本轮未逐个实跑这些入口的链接场景。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 来源修复后即使语义相同也须完整重建] — 在已运行的 `xirang view` 会话中，Formal 先成功发布，再因根标题为数字报告 `INVALID_ELEMENT_TITLE` 并标记旧图。此时移除可丢弃的 `.xirang/.cache-likec4/model.c4`，随后原样恢复 Formal 文本。HTTP 清单恢复 `valid: true` 并清除诊断，但生成文件仍缺失；将标题改为另一个合法值才重建全套文件。预期是修复时从权威文本完整重建，不以旧目录仍完整为前提（`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:14–20,34–38`）。无效 Formal 的刷新不撤销已记下的目录指纹；恢复到原指纹时，`publish()` 在生成和验证前直接返回，随后仍写出有效清单（`src/core/view.ts:683–692,751–777`；`src/core/likec4/artifact-cache.ts:43–75`）。真实嵌入式 CLI、HTTP 与文件前后状态：`/tmp/xirang-review-9f0900.5XTPGX/review-browser.log`。现有热刷新测试修成不同标题，磁盘发布故障测试则进入会撤销指纹的异常分支；两类测试都不能检出本路径（`test/core/view.test.ts:1088–1134,1212–1255`）。Recurs: 89a6efca0e05d1960914a0dee3881c913ddd42d1；先前覆盖的是发布或回滚失败后的同指纹重试，本次确认遗漏的是语义校验失败后恢复原内容的分支，并非要求恢复旧磁盘备份。",
+        "QUESTION [design D2:「先确认已 setup、受管路径安全可读」] — 建议把配置链接的验收限于历史配置入口认可、目标在同一项目内且为可读普通文件的稳定链接；不延伸到项目外目标、悬空链接、链接链或检查后被并发替换的路径。链接目标、链长及外部替换时序可不断产生新组合。若希望连既有的项目内配置链接也一律废弃，这将改变普通项目的使用条件；在未作此裁定前，上述阻断按保留既有可读配置行为判断，不放宽 `.xirang` 或 Formal 受管目录的链接限制。"
+      ],
+      "recordedRevision": 28
     }
   ],
   "opt": null,

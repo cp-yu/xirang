@@ -1085,7 +1085,7 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     await new ViewCommand(launch).execute(tempDir);
   }, 10_000);
 
-  it('proposes the current Formal error without reusing the previous projection or rewriting the cache', async ctx => {
+  it('rebuilds the complete cache when an invalid Formal model is restored byte for byte', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();
     await writeProjectModel(tempDir, minimalModel());
     const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
@@ -1104,10 +1104,16 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
       expect(broken.model).toMatchObject({ targetUnavailable: true, architecture: { elements: [] } });
       expect(broken.model).not.toHaveProperty('lastPublished');
       expect(await fs.readFile(artifact)).toEqual(beforeArtifact);
-      await fs.writeFile(unit, originalUnit.replace(/^title:.*$/m, 'title: Repaired'));
+      await fs.rm(artifact);
+      await fs.writeFile(unit, originalUnit);
       await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
-      expect((await readManifest()).modelFingerprint).not.toBe(before.modelFingerprint);
-      expect(await fs.readFile(artifact, 'utf8')).toContain('Repaired');
+      const repaired = await readManifest();
+      expect(repaired.modelFingerprint).toBe(before.modelFingerprint);
+      expect(repaired.model.diagnostics).toEqual([]);
+      expect((await fs.readdir(likec4SourceDir)).sort()).toEqual(Object.keys(before.model.likec4Sources).sort());
+      for (const [file, content] of Object.entries(before.model.likec4Sources)) {
+        expect(await fs.readFile(path.join(likec4SourceDir, file), 'utf8')).toBe(content);
+      }
     };
     await new ViewCommand(launch).execute(tempDir);
   }, 15_000);

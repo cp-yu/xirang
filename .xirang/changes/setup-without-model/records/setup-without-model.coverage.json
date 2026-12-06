@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "bedbc9608b739e84ad6b264f3243ab8e6749cf7339fb31ebebf79cc74aa80b21",
+  "sourceVersion": "ececacb6c7459e490f0f90e7a432db4d040f8e4d2d0b140368a45439a8b2d2ca",
   "targetFingerprint": "00dff580fbfe1e56b973819f7f37db8e1676ae1109aacec1161e49a76cf218d8",
-  "recordedAt": "2026-12-06T08:47:05.911Z",
+  "recordedAt": "2026-12-06T11:37:16.491Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -1443,5 +1443,5 @@
       "value": null
     }
   ],
-  "checksum": "12c52ec591414bb1b8abab10e26bdd356abf6133342c3fc0fd750b85995ee2a6"
+  "checksum": "7520d494e49bb5c0dfc78fe66eef6eb3db427aae80c610861c4eea720aa1bb5f"
 }

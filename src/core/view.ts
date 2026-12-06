@@ -767,6 +767,9 @@ export class ViewCommand {
               await writeViewRuntimeSnapshot(withoutUnpublishedFormal(proposal, model, {}, issue), changeManifestFile);
               return;
             }
+          } else {
+            // Repair of an invalid Formal source must validate and republish even when its fingerprint repeats.
+            published.clear();
           }
           try {
             await writeViewRuntimeSnapshot(proposal, changeManifestFile);

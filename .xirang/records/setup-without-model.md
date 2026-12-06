@@ -84,6 +84,11 @@ entries:
     nature: normative
     decision: accepted
     content: PNG/JPG 与当前画布一致，保留当前可见的业务呈现和差异叠加。用户选择：在 Complete with diff 中导出时，图片不加入画布中没有的 REMOVED Element；REMOVED Element 的 ghost 只在 Diff only 中呈现，只有当前画布显示该 ghost 时才随图片导出。
+  - identity: preserve-project-local-config-link
+    nature: normative
+    decision: excluded
+    content: |
+      用户裁定：配置文件符号链接兼容移出本次 Change。即使 .xirang/config.yaml 或 .xirang/config.yml 是直指同一项目内可读普通文件的稳定链接（如 .xirang/config.yaml -> ../team-config.yaml），本次也不修正配置读取与 setup 判定对该链接的处理差异，不将链接兼容列为交付验收项。此裁定不另设全局配置链接政策，不放宽 .xirang、正式模型目录或事务目录的链接安全限制。
 structure:
   elements: []
   relationships: []
