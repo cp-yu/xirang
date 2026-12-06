@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 15,
+  "revision": 16,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -204,6 +204,16 @@
         "CRITICAL [design D5:「递归扫描期间若受管子目录被删除或换成同路径普通文件，不能依赖该次扫描的增量事件，应重读权威来源并继续监听」] — 在项目和 `.xirang` 均保留的前提下，分别在首次递归扫描已开始、但受影响目录的父级尚未枚举时，删除 Formal、Candidate 或活动 Change 的 `elements/`，或将其换成同路径普通文件。六种情况下，`GET /__xirang/changes` 到修复前仍返回 revision 0、`valid: true`、已移除的语义内容且无诊断；修复后才发布 revision 1。预期是扫描后主动重读，及时去掉已移除的内容，或报告来源故障且不把旧内容标为当前。原因是缺失条目和普通文件都不会进入 `visit()`，因此不置 `changedDuringScan`；此时受影响的父级尚未注册 watcher，而初始快照已写入，启动路径不会排队重读。现有四个持久用例只在 `readdirSync` 已进入故障目录时注入变更，因此即使上述六种情况仍坏也会全绿。运行中也确认同一轮窄刷新可以发布未重读的活动 Change；延长观察后，两种操作在原生父级事件送达时均能纠正。运行中的 Formal、Candidate 对照和修复后的持续监听通过，不作为额外阻断。合同和实现：`.xirang/changes/setup-without-model/design.md:17–19`、`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:14–26,34–38`、`src/core/view-source-watcher.ts:31–74`、`src/core/view.ts:516–542,669–698,714–735,773–789`、`likec4/packages/vite-plugin/src/plugin.ts:457–467`、`test/core/view.test.ts:1222–1271`。证据：`/tmp/xirang-r14-independent.stGsgI/recovery-*-startup.log`、`unarmed-{delete-rerun,replace}.log`、`trace-live-{delete,replace}.log`。Recurs: f2ff43b87e74d9f8c493689e750a0bf655dbd811；直接扫描目录时的退出已修复，但同一重读保证在父级尚未枚举的路径上仍未满足。"
       ],
       "recordedRevision": 15
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "2e871f9fe38cabeb0d480a4e89ca64ede129e0bc",
+      "result": "FAIL",
+      "summary": "撤回上一轮的两项判断。原始证据与本次用 HEAD 重新编译后的复跑均确认：首次缓存发布期间收到的 Formal 编辑已进入首份 HTTP 清单，revision 为 1。常规运行中重扫的六例也全部通过，没有证据表明它会重新发布有效的旧 Change。此次仍判 FAIL，但只基于一个另行复现的缺陷：如果 Node 在枚举一个仍存在的父目录时，因为其中一个子目录刚被删除而抛出 ENOENT，重扫会关闭该父目录的监听，导致后续修复无法自行发布。HEAD 未移动。",
+      "findings": [
+        "CRITICAL [design D5:「应重读权威来源并继续监听，以接收后续修复」] — 在首次扫描和运行中重扫各验证三种来源：Formal、Candidate、活动 Change。探针在原生枚举已取得 `elements/` 条目后、Node 对未知条目类型执行逐项 `lstat` 前，真实删除该子目录；项目、`.xirang` 和直接父目录均保持原位。探针只注入 `DT_UNKNOWN` 来进入 Node 的真实逐项查询路径，不伪造 `lstat` 错误或 watcher 事件。六例均正确发布了删除后的状态；但重新创建 `elements/` 并写入有效内容后，等候 12.5 秒，首轮清单仍停在 revision 0、运行中清单仍停在 revision 1。随后仅向无关的 `changes/` 路径写入一个触发重扫的文件，原会话立即重新注册监听并发布修复后的内容。监听日志指出原因：`readdirSync({ withFileTypes: true })` 因子条目 `lstat` 抛出 ENOENT，仍存在且已监听的父目录未进入 `seen`，随后被 `finally` 关闭（`src/core/view-source-watcher.ts:25–29,35–67`）。这不同于重读范围过窄；修复事件根本未被监听到（`src/core/view.ts:677–687,737–751`）。保持原生已知条目类型的 Candidate 启动和运行中对照均自动恢复；三个来源的同路径普通文件替换也全部恢复，因为逐项 `lstat` 能读到普通文件，不会以 ENOENT 中止父目录枚举。现有测试只模拟进入故障目录后出错，或在父级枚举前使子目录消失；即使错误关闭仍存在的父级监听，这些测试也会通过（`test/core/view.test.ts:1238–1266,1283–1303,1323–1339`）。失败日志和 HTTP 输出：`/tmp/xirang-r15-opinion-recheck.2dp628/bound-unknown-{startup,live}-{model,candidate,change}-delete.log` 及对应子目录的 `after-repair.manifest.json`、`after-nudge.manifest.json`、`scope.server.log`；六个退出码均为 1。合同：`.xirang/changes/setup-without-model/design.md:19`、`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:20–26,34–38`。Recurs: 0291a6fe9a1e775d3bd627d56e7752ff27025425；先前漏读首份或本轮快照的问题已修复，同一决策的持续监听保证在此枚举路径仍未满足。"
+      ],
+      "recordedRevision": 16
     }
   ],
   "opt": null,

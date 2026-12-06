@@ -22,12 +22,16 @@ import type { ChangeDiff } from '../../src/core/semantic-diff.js';
 import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 const beforeDirectoryScan = vi.hoisted(() => vi.fn<(directory: string) => void>());
+const afterDirectoryListing = vi.hoisted(() => vi.fn<(directory: string, withTypes: boolean) => void>());
 
 vi.mock('node:fs', async importOriginal => {
   const real = await importOriginal<typeof import('node:fs')>();
   const readdirSync = ((...args: Parameters<typeof real.readdirSync>) => {
     beforeDirectoryScan(String(args[0]));
-    return real.readdirSync(...args);
+    const entries = real.readdirSync(...args);
+    const options = args[1];
+    afterDirectoryListing(String(args[0]), typeof options === 'object' && options?.withFileTypes === true);
+    return entries;
   }) as typeof real.readdirSync;
   return { ...real, readdirSync };
 });
@@ -1343,6 +1347,51 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
       }
     }).execute(tempDir);
   }, 10_000);
+
+  it.for(['startup', 'live'] as const)('keeps watching a stable parent after its child disappears during %s enumeration',
+    { timeout: 15_000 }, async (phase, ctx) => {
+      if (!(await fsWatchSupported())) return ctx.skip();
+      await writeProjectModel(tempDir, minimalModel());
+      const change = 'watched-parent';
+      const parent = path.join(tempDir, '.xirang', 'changes', change);
+      const partition = path.join(parent, 'elements');
+      const writeTarget = (title: string) => writeChangeDelta(tempDir, change, {
+        'elements/leaf.md': elementUnit({ identity: 'leaf', kind: 'capability', parent: 'root', title })
+          .replace('---\n', '---\noperation: ADDED\n'),
+      });
+      await writeTarget('Original leaf');
+      let interrupted = false;
+      const interrupt = () => afterDirectoryListing.mockImplementation((directory, withTypes) => {
+        if (directory !== parent || interrupted) return;
+        interrupted = true;
+        rmSync(partition, { recursive: true });
+        // Node resolves type-unknown Dirents with lstat after listing names.
+        if (withTypes) throw Object.assign(new Error('Child vanished during Dirent lookup'), { code: 'ENOENT' });
+      });
+      if (phase === 'startup') interrupt();
+      try {
+        await new ViewCommand(async ({ changeManifestFile }) => {
+          const title = async () => {
+            const snapshot = JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+            return snapshot.changes[change]?.architecture?.elements.find(e => e.declaration.identity === 'leaf')?.declaration.title;
+          };
+          if (phase === 'live') {
+            expect(await title()).toBe('Original leaf');
+            interrupt();
+            await fs.writeFile(path.join(parent, 'rescan'), 'Trigger enumeration');
+          }
+          await expect.poll(title, { timeout: 5_000 }).toBeUndefined();
+          expect(interrupted).toBe(true);
+          // Only the repaired partition changes: no sibling or ancestor event can re-arm the parent.
+          await writeTarget('Repaired leaf');
+          await expect.poll(title, { timeout: 5_000 }).toBe('Repaired leaf');
+          await writeTarget('Later nested edit');
+          await expect.poll(title, { timeout: 5_000 }).toBe('Later nested edit');
+        }).execute(tempDir);
+      } finally {
+        afterDirectoryListing.mockReset();
+      }
+    });
 
   it('regenerates artifacts on a model edit through the watcher', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();

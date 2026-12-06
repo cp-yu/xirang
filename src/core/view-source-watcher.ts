@@ -51,14 +51,18 @@ export function createViewSourceWatcher(
             });
             installed.set(directory, { identity, watcher });
           }
-          const entries = readdirSync(directory, { withFileTypes: true });
+          // Registration depends on this directory's own identity, not on its children.
           seen.add(directory);
-          for (const entry of entries) {
-            const child = relative ? `${relative}/${entry.name}` : entry.name;
-            if (entry.isDirectory() && includes(child)) visit(path.join(directory, entry.name), child);
+          // Node resolves unknown Dirent types with lstat inside readdirSync; one
+          // missing child can discard the whole listing. Resolve names one at a time.
+          for (const name of readdirSync(directory)) {
+            const child = relative ? `${relative}/${name}` : name;
+            if (includes(child)) visit(path.join(directory, name), child);
           }
         } catch (error) {
           if (!isMissingDirectory(error)) throw error;
+          // A directory can also disappear or change type after we arm it.
+          if (directoryIdentity(directory) !== installed.get(directory)?.identity) seen.delete(directory);
         }
       };
       try {
