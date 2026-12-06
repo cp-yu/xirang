@@ -307,9 +307,7 @@ describe('xirang-build workflow', () => {
   it('applies configured decomposition at authoring and semantic review gates', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getBuildSkillTemplate(), 'build/authoring', 'build/review', 'build/promotion')).instructions;
 
-    expect(instructions).toContain('xirang config project --select decomposition --json');
-    expect(instructions).toContain('read the normalized `decomposition` path from its output');
-    expect(instructions).toContain('Stop structural work if it is unavailable; do not substitute another method.');
+    expect(instructions).toContain('xirang config project --read decomposition');
     expect(instructions).toContain('Modeling Decision Gate');
     expect(instructions).toContain('before the first Candidate hierarchy write');
     expect(instructions).toContain('same sibling set');

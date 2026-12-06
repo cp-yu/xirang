@@ -26,6 +26,8 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 {{internal-common-prerequisite}}
 
+Read your additional project rules with `xirang config project --select stageRules.optimizer`. Do not inherit other stage or role rules.
+
 {{model-context-entry}}
 
 {{test-quality-entry}}

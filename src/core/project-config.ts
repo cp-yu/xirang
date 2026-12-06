@@ -11,11 +11,13 @@ const BuiltInSchemaIdSchema = z.enum(['semantic-model']);
 
 export const CURRENT_CONFIG_VERSION = 2;
 
-export const PROJECT_CONFIG_STAGES = WorkflowManifestRegistry.getAllWorkflowIds();
+export const PROJECT_CONFIG_STAGES = [...WorkflowManifestRegistry.getAllWorkflowIds(), 'reviewer', 'optimizer', 'experimenter'];
+export const GUIDANCE_FIELDS = ['decomposition', 'reach'] as const;
 
 export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
   configVersion: CURRENT_CONFIG_VERSION,
   decomposition: '.xirang/references/model/decomposition.md' as const,
+  reach: '.xirang/references/quality/reach.md' as const,
   architecture: {
     outline: {
       definitionDepth: 2,
@@ -41,23 +43,12 @@ function isProjectRootRelativePath(value: string): boolean {
     normalized !== '..' && !normalized.startsWith('../');
 }
 
-const decompositionBareNameField = z.string().regex(/^[A-Za-z0-9._-]+$/);
-const decompositionField = z.string().min(1).superRefine((value, ctx) => {
-  if (value.includes('/')) {
-    if (!isProjectRootRelativePath(value)) {
-      ctx.addIssue({ code: 'custom', message: 'decomposition path must be project-root relative' });
-    }
-    return;
-  }
-  if (!decompositionBareNameField.safeParse(value).success) {
-    ctx.addIssue({ code: 'custom', message: 'decomposition bare name must match [A-Za-z0-9._-]+' });
-  }
-});
+const guidancePath = z.string().refine(value => {
+  if (!value.trim() || /[\x00-\x1f]/.test(value)) return false;
+  return path.posix.isAbsolute(value) || /^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\') ||
+    (isProjectRootRelativePath(value) && !value.split('/').includes('..'));
+}, 'Expected an absolute or project-root relative file path');
 
-export function resolveDecompositionPath(value: string): string {
-  if (value.includes('/')) return value;
-  return `.xirang/references/${value.endsWith('.md') ? value : `${value}.md`}`;
-}
 const gitMergeStrategyField = z.enum(['no-ff', 'ff-only', 'squash']);
 const gitDeleteAfterArchiveField = z.boolean();
 const gitCommitMessagePathField = z.string().min(1).refine(value =>
@@ -94,10 +85,8 @@ export const ProjectConfigSchema = z.object({
     .optional()
     .describe('Deprecated alias for proseLanguage'),
 
-  // Optional: hierarchy decomposition selection
-  decomposition: decompositionField
-    .optional()
-    .describe('Decomposition guidance file: a project-root relative path, or a bare name resolved under .xirang/references/'),
+  decomposition: guidancePath.optional(),
+  reach: guidancePath.optional(),
 
   // Optional: project context (injected into all artifact instructions)
   // Max size: 50KB (enforced during parsing)
@@ -310,18 +299,11 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
     }
   }
 
-  // Parse decomposition as a single string. Invalid explicit values fail closed.
-  if (raw.decomposition === undefined) {
-    config.decomposition = PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.decomposition;
-  } else {
-    const decompositionResult = decompositionField.safeParse(raw.decomposition);
-    if (decompositionResult.success) {
-      config.decomposition = decompositionResult.data;
-    } else {
-      warn(
-        `Invalid 'decomposition' field in config (must be a project-root relative path or a bare name matching [A-Za-z0-9._-]+)`
-      );
-    }
+  // Missing fields select the managed file; never substitute it for an invalid explicit path.
+  for (const key of GUIDANCE_FIELDS) {
+    const selected = guidancePath.safeParse(raw[key] === undefined ? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] : raw[key]);
+    if (selected.success) config[key] = selected.data;
+    else warn(`Invalid '${key}' field in config: expected an absolute or project-root relative file path`);
   }
 
   // Parse context field with size limit

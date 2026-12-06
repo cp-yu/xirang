@@ -15,7 +15,8 @@ export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
   { path: 'schema', description: 'Built-in workflow schema.', scope: 'artifact workflow', example: 'semantic-model' },
   { path: 'proseLanguage', description: 'Language of authored prose; preserve canonical headings, IDs, keys, paths and code tokens.', scope: 'all applicable artifacts', example: 'zh-CN' },
   { path: 'docLanguage', description: 'Read alias used only when proseLanguage is absent.', scope: 'all applicable artifacts', example: 'zh-CN' },
-  { path: 'decomposition', description: 'Project-root relative guidance path or a bare name under .xirang/references/.', scope: 'structural work', reference: true },
+  { path: 'decomposition', description: 'Absolute or project-root relative path to the decomposition guidance file.', scope: 'structural work', reference: true },
+  { path: 'reach', description: 'Absolute or project-root relative guidance path. To customize, copy .xirang/references/quality/reach.md and state which cases a guarantee covers; the review protocol itself is not configurable.', scope: 'guarantee reach', example: 'docs/guarantee-reach.md', reference: true },
   { path: 'context', description: 'Project background, preserved verbatim; maximum 50KB.', scope: 'all applicable artifacts', example: 'Tech stack: TypeScript, Node.js' },
   { path: 'architecture.outline.definitionDepth', description: 'Non-negative Definition loading depth; does not crop the tree or control browser expansion. --definition-depth overrides one query.', scope: 'arch outline' },
   { path: 'apply.defaultIsolation', description: 'Implementation isolation.', scope: 'Apply' },
@@ -24,7 +25,7 @@ export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
   { path: 'git.commitMessage.boundary', description: 'Project-root relative POSIX path to a boundary commit template.', scope: 'Git boundary commit', reference: true, example: 'docs/commit-boundary.md' },
   { path: 'git.commitMessage.archive', description: 'Project-root relative POSIX path to an archive commit template.', scope: 'Archive', reference: true, example: 'docs/archive-commit.md' },
   { path: 'git.commitMessage.merge', description: 'Project-root relative POSIX path to a merge commit template.', scope: 'Archive merge', reference: true, example: 'docs/merge-summary.md' },
-  { path: 'stageRules', description: 'Additive stage-only string arrays; absent or empty adds no obligation. Internal agents do not inherit Apply rules.', scope: 'matching user stage only', example: { explore: ['Discuss one question at a time'] } },
+  { path: 'stageRules', description: 'Additive rules for the selected stage or internal role; absent or empty adds no obligation. Internal roles read their own keys and do not inherit Apply rules.', scope: 'matching stage or internal role only', example: { explore: ['Discuss one question at a time'] } },
   { path: 'rules', description: 'Additive per-artifact string arrays, keyed by current schema artifact IDs; semantic-delta covers all four partitions.', scope: 'matching artifact only', example: { 'semantic-delta': ['Preserve complete target content'], tasks: ['Include observable verification outcomes'] } },
 ];
 

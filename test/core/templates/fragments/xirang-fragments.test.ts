@@ -265,7 +265,7 @@ describe('默认语义精化路由', () => {
     const authoring = common.referenceFiles?.find(file => file.path === 'references/model/authoring.md')?.content ?? '';
     const authoringGuide = common.referenceFiles?.find(file => file.path === 'references/model/decomposition-authoring.md')?.content ?? '';
     for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate(), getSnackSkillTemplate()]) {
-      expect(template.instructions).toContain('xirang config project --select decomposition --json');
+      expect(template.instructions).toContain('xirang config project --read decomposition');
       expect(template.instructions).not.toContain('xirang-decomposition-use.md');
     }
     expect(authoring).toContain('be MECE within the confirmed scope');

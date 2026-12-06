@@ -49,7 +49,7 @@ describe('generated Xirang Semantic Model guidance', () => {
     const createGuide = common.referenceFiles?.find(file => file.path === 'references/model/decomposition-authoring.md')?.content ?? '';
 
     for (const template of structural) {
-      expect(template.instructions).toContain('xirang config project --select decomposition --json');
+      expect(template.instructions).toContain('xirang config project --read decomposition');
       expect(template.instructions).not.toContain('xirang-decomposition-use.md');
       expect(template.instructions).not.toContain(methods);
     }

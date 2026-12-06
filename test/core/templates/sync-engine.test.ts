@@ -189,7 +189,7 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     const common = await fs.readFile(path.join(testDir, '.pi', 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
     const explore = await fs.readFile(path.join(testDir, '.pi', 'skills', 'xirang-explore', 'SKILL.md'), 'utf8');
     expect(common).toContain('model/decomposition-authoring.md');
-    expect(explore).toContain('xirang config project --select decomposition --json');
+    expect(explore).toContain('xirang config project --read decomposition');
     expect(explore).not.toContain('xirang-decomposition-use.md');
   });
 

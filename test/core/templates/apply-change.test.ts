@@ -271,7 +271,7 @@ describe('apply change workflow template', () => {
 
   it('projects shared guarantee guidance and coverage criteria to their consumers only', () => {
     const guaranteeCheck = assembleGuidance(guidancePlaceholders['contract-behavior-guidance'](), guidancePlaceholders);
-    const criterion = guidancePlaceholders['open-ended-coverage']().body;
+    const criterion = guidancePlaceholders['open-ended-reach']().body;
     expect(guaranteeCheck.trim()).not.toBe('');
     expect(criterion.trim()).not.toBe('');
     expect(guaranteeCheck).toContain(criterion);

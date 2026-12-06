@@ -24,7 +24,7 @@ describe('generated internal agent semantic context', () => {
       '.pi/skills/xirang-snack/SKILL.md',
     ]) {
       const content = readFileSync(path.resolve(file), 'utf8');
-      const decompositionEntry = 'read the normalized `decomposition` path from its output';
+      const decompositionEntry = 'xirang config project --read decomposition';
 
       expect(content, file).toContain(decompositionEntry);
       expect(content, file).not.toContain('xirang-decomposition-use.md');

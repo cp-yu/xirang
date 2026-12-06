@@ -339,7 +339,8 @@ describe('SetupCommand', () => {
       const references = path.join(xirangPath, 'references');
       const referenceFiles = async () => (await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md')).sort();
       const names = await referenceFiles();
-      expect(names).toHaveLength(16);
+      expect(names).toHaveLength(17);
+      expect(names).toContain(path.join('quality', 'reach.md'));
       expect(names).toContain(path.join('implementation', 'external-systems.md'));
       expect(names).not.toContain(path.join('quality', 'correction-review.md'));
       expect(names).not.toContain(path.join('propose', 'drafting.md'));

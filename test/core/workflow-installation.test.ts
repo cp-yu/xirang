@@ -633,7 +633,7 @@ describe('workflow installation planning', () => {
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(16);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(17);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);

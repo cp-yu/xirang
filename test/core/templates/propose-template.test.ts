@@ -274,14 +274,13 @@ describe('propose template post-validation flow', () => {
   it('uses decomposition only when Propose must form an unconfirmed hierarchy', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
 
-    expect(instructions).toContain('xirang config project --select decomposition --json');
+    expect(instructions).toContain('xirang config project --read decomposition');
     expect(instructions).toContain('unconfirmed structure');
     expect(instructions).toContain('new or reorganized hierarchy');
     expect(instructions).toContain('form and check a complete sibling set breadth-first');
     expect(instructions).toContain('do not require approval of each sibling set solely because it is being formed');
     expect(instructions).toContain('Architecture Source is `None`');
     expect(instructions).toContain('do not invoke decomposition guidance');
-    expect(instructions).toContain('Stop structural work if it is unavailable; do not substitute another method.');
   });
 
   it('binds at Change identity selection and routes coverage after validation without an acceptance gate', () => {

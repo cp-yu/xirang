@@ -163,7 +163,7 @@ describe('snack template artifact reconciliation', () => {
   it('uses decomposition only for authorized durable hierarchy reconciliation', () => {
     expect(instructions).toContain('**Model evolution and hierarchy formation**');
     expect(instructions).toContain('# Semantic Refinement');
-    expect(instructions).toContain('xirang config project --select decomposition --json');
+    expect(instructions).toContain('xirang config project --read decomposition');
     expect(instructions).not.toContain('xirang-decomposition-use.md');
     expect(instructions).toContain('authorized evidence requires a new or reorganized durable hierarchy');
     expect(instructions).toContain('file moves, symbol renames, imports, or calls');
