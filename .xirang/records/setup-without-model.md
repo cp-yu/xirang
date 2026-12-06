@@ -80,6 +80,10 @@ entries:
     content: |
       DOT、D2、Mermaid、PlantUML、Draw.io 和层级树都导出在当前选中的 Formal、Candidate 或活动 Change 目标内解析出的完整 View。Full Model 导出当前所选模型全部元素及其层级；Authored View 只导出其声明边界内全部元素及其层级，不包含边界外元素。不受当前 focus 或就地展开状态影响。
       例如 Candidate 有 A、B，当前 Authored View 只选了 A：六种导出都只包含 A，不包含 B，也不替换成 Formal 内容。
+  - identity: image-export-matches-visible-diff
+    nature: normative
+    decision: accepted
+    content: PNG/JPG 与当前画布一致，保留当前可见的业务呈现和差异叠加。用户选择：在 Complete with diff 中导出时，图片不加入画布中没有的 REMOVED Element；REMOVED Element 的 ghost 只在 Diff only 中呈现，只有当前画布显示该 ghost 时才随图片导出。
 structure:
   elements: []
   relationships: []

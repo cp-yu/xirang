@@ -1125,10 +1125,13 @@ export const updateView = () =>
 
       if (event.source === 'projection') {
         enqueue(acceptProjectionFocus())
+        // The canvas can already have applied a fit or pan before onMoveEnd updates the actor.
+        const transform = context.xystore?.getState().transform
+        const viewport = transform ? { x: transform[0], y: transform[1], zoom: transform[2] } : context.viewport
         const transition = projectionViewportTransition(
           event.initialProjection ? null : context.view,
           nextView,
-          context.viewport,
+          viewport,
           event.anchorIdentity,
         )
         enqueue(cancelFitDiagram())

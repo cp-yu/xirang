@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 import type { LayoutedView } from '@likec4/core/types'
-import { XirangContractError, assertXirangManifest, type XirangRuntimeManifestSnapshot } from './xirang-contract-handler'
+import {
+  XirangContractError,
+  assertXirangManifest,
+  type XirangAuthoredViewSnapshot,
+  type XirangContractSourceSnapshot,
+  type XirangRuntimeManifestSnapshot,
+} from './xirang-contract-handler'
 import { ProjectionCache } from './projection-cache'
 import { layoutProjectionView, type XirangLayoutSource } from './xirang-adhoc-layout'
 
@@ -216,6 +222,63 @@ function attachRelationshipMetadata(
   }
 }
 
+type ProjectionInclude = { ref: { model: string }; selector?: 'children' }
+
+/** Resolve the requested scope again for each layout source (union or target). */
+function projectionIncludes(
+  { architecture, likec4ElementPaths: paths = {} }: XirangContractSourceSnapshot,
+  { focus: requestedFocus, expanded }: ProjectionRequest,
+  authoredView: XirangAuthoredViewSnapshot | undefined,
+  diff: XirangContractSourceSnapshot['diff'],
+): ProjectionInclude[] {
+  const selection = authoredView && new Set(authoredView.selection)
+  const elements = (architecture?.elements ?? []).filter(({ declaration }) => !selection || selection.has(declaration.identity))
+  const identities = new Set(elements.map(({ declaration }) => declaration.identity))
+  const childrenByParent = new Map<string, string[]>()
+  for (const { declaration: { identity, parent } } of elements) {
+    if (parent === null) continue
+    const siblings = childrenByParent.get(parent)
+    if (siblings) siblings.push(identity)
+    else childrenByParent.set(parent, [identity])
+  }
+  const children = (identity: string) => childrenByParent.get(identity) ?? []
+  const focus = requestedFocus && (!authoredView || identities.has(requestedFocus)) ? requestedFocus : null
+  const boundary = focus ? new Set<string>() : identities
+  if (focus) {
+    const stack = [focus]
+    while (stack.length > 0) {
+      const identity = stack.pop()!
+      if (!identities.has(identity) || boundary.has(identity)) continue
+      boundary.add(identity)
+      for (const child of children(identity)) stack.push(child)
+    }
+  }
+  if (diff) {
+    const includes = diffDrivenIncludes(architecture, paths, diff.entries, boundary)
+    if (includes.length > 0) return includes
+  }
+
+  const ref = (identity: string): ProjectionInclude => ({ ref: { model: paths[identity] ?? identity } })
+  const childrenOf = (identity: string): ProjectionInclude[] => authoredView
+    ? children(identity).map(ref)
+    : [{ ...ref(identity), selector: 'children' }]
+  let visible: ProjectionInclude[]
+  if (focus) {
+    visible = [ref(focus), ...childrenOf(focus)]
+  } else if (authoredView) {
+    const roots = authoredView.roots.filter(identity => identities.has(identity))
+    const root = !authoredView.virtualRoot && roots.length === 1 ? roots[0] : undefined
+    const firstLevel = root ? children(root) : []
+    visible = (firstLevel.length > 0 ? firstLevel : roots).map(ref)
+  } else {
+    visible = elements.flatMap(({ declaration }) => declaration.parent === null ? children(declaration.identity).map(ref) : [])
+  }
+  for (const identity of expanded) {
+    if (!authoredView || boundary.has(identity)) visible.push(...childrenOf(identity))
+  }
+  return visible
+}
+
 export async function handleProjection(
   request: ProjectionRequest,
   context: {
@@ -268,10 +331,10 @@ export async function handleProjection(
   const projectionSource = request.model !== 'semantic-model' && request.mode === 'diff-only' && source.diffLikec4Sources
     ? {
         ...source,
-        sourceFingerprint: source.diffSourceFingerprint ?? source.sourceFingerprint,
-        architecture: source.diffArchitecture ?? source.architecture,
+        sourceFingerprint: source.diffSourceFingerprint ?? source.sourceFingerprint ?? manifestRaw.modelFingerprint,
+        architecture: source.diffArchitecture ?? source.architecture ?? { elements: [] },
         likec4Sources: source.diffLikec4Sources,
-        likec4ElementPaths: source.diffLikec4ElementPaths,
+        likec4ElementPaths: source.diffLikec4ElementPaths ?? {},
       }
     : source
 
@@ -283,107 +346,41 @@ export async function handleProjection(
   const cached = context.cache.get(projectionKey)
   if (cached) return cached
 
-  const likec4 = await context.loadSources(projectionSource.likec4Sources!, projectionSource.sourceFingerprint ?? manifestRaw.modelFingerprint)
   const authoredView = request.viewId === 'full-model'
     ? undefined
-    : (request.model === 'semantic-model'
-      ? manifestRaw.authoredViews
-      : (source.authoredViews ?? {}))[request.viewId]
-  const authoredSelection = authoredView?.selection
-  const architecture = projectionSource.architecture
-  const paths = projectionSource.likec4ElementPaths ?? {}
-  const authoredBoundary = authoredSelection ? new Set(authoredSelection) : undefined
-  const childrenByParent = new Map<string, string[]>()
-  for (const element of architecture?.elements ?? []) {
-    if (authoredBoundary && !authoredBoundary.has(element.declaration.identity)) continue
-    const parent = element.declaration.parent
-    if (parent === null) continue
-    const siblings = childrenByParent.get(parent)
-    if (siblings) siblings.push(element.declaration.identity)
-    else childrenByParent.set(parent, [element.declaration.identity])
+    : (request.model === 'semantic-model' ? manifestRaw.authoredViews : source.authoredViews)?.[request.viewId]
+  if (request.viewId !== 'full-model' && !authoredView?.selection.length) {
+    throw new XirangContractError(404, `View ${request.viewId} not found in computed model`)
   }
-  const children = (identity: string) => childrenByParent.get(identity) ?? []
-  const includeExpressions: Array<{ ref: { model: string }; selector?: 'children' | 'expanded' | 'descendants' }> = []
-  if (request.focus) {
-    includeExpressions.push({ ref: { model: paths[request.focus] ?? request.focus } })
-    includeExpressions.push({ ref: { model: paths[request.focus] ?? request.focus }, selector: 'children' })
-    for (const expanded of request.expanded) {
-      includeExpressions.push({ ref: { model: paths[expanded] ?? expanded }, selector: 'children' })
-    }
-  } else if (authoredView) {
-    const visibleRoots = authoredView.virtualRoot
-      ? authoredView.roots
-      : authoredView.roots.length === 1
-        ? children(authoredView.roots[0]!)
-        : authoredView.roots
-    for (const identity of visibleRoots) {
-      includeExpressions.push({ ref: { model: paths[identity] ?? identity } })
-    }
-    for (const expanded of request.expanded) {
-      includeExpressions.push({ ref: { model: paths[expanded] ?? expanded }, selector: 'children' })
-    }
-  } else {
-    const roots = architecture?.elements
-      .filter(element => element.declaration.parent === null)
-      .map(element => element.declaration.identity) ?? []
-    for (const root of roots) {
-      const rootChildren = children(root)
-      includeExpressions.push(...rootChildren.map(identity => ({ ref: { model: paths[identity] ?? identity } })))
-    }
-    for (const expanded of request.expanded) {
-      includeExpressions.push({ ref: { model: paths[expanded] ?? expanded }, selector: 'children' })
-    }
-  }
-  if (request.mode === 'diff-only' && source.diff && request.model !== 'semantic-model') {
-    // Change-derived diff-only: diff-driven visible set (changed + ancestors + endpoints).
-    const elementsByIdentity = new Map((architecture?.elements ?? []).map(element => [element.declaration.identity, element]))
-    const boundary = new Set<string>()
-    const collectBoundary = (identity: string) => {
-      if (boundary.has(identity) || !elementsByIdentity.has(identity)) return
-      boundary.add(identity)
-      for (const child of children(identity)) collectBoundary(child)
-    }
-    if (request.focus) collectBoundary(request.focus)
-    else if (authoredSelection) for (const identity of authoredSelection) boundary.add(identity)
-    else for (const identity of elementsByIdentity.keys()) boundary.add(identity)
-    const diffIncludes = diffDrivenIncludes(architecture, paths, source.diff.entries, boundary)
-    if (diffIncludes.length > 0) {
-      includeExpressions.length = 0
-      includeExpressions.push(...diffIncludes)
-    }
-  }
-  const adhocPredicates = includeExpressions.length > 0
-    ? [{ include: includeExpressions }]
-    : null
+  const diff = request.mode === 'diff-only' && request.model !== 'semantic-model' ? source.diff : undefined
+  const load = (input: XirangContractSourceSnapshot) =>
+    context.loadSources(input.likec4Sources!, input.sourceFingerprint ?? manifestRaw.modelFingerprint)
   const diagramId = request.viewId
-  let usedLikec4 = likec4
-  let usedPaths = paths
-  let projectionView: LayoutedView | undefined
-  if (adhocPredicates) {
-    try {
-      projectionView = await layoutProjectionView(
-        likec4, adhocPredicates, context.projectId, request.viewId === 'full-model',
-      )
-    } catch (error) {
-      // The before-after union can exceed Graphviz routing capacity on large Candidates;
-      // retry the diff-driven visible set against the candidate-only target sources.
-      // Removed ghosts are dropped in this deterministic fallback.
-      if (request.model !== 'candidate' || request.mode !== 'diff-only') throw error
-      const targetLikec4 = await context.loadSources(source.likec4Sources, source.sourceFingerprint ?? manifestRaw.modelFingerprint)
-      const targetPaths = source.likec4ElementPaths ?? {}
-      const targetBoundary = new Set((source.architecture?.elements ?? []).map(element => element.declaration.identity))
-      const fallbackIncludes = diffDrivenIncludes(source.architecture, targetPaths, source.diff?.entries ?? [], targetBoundary)
-      projectionView = fallbackIncludes.length > 0
-        ? await layoutProjectionView(
-          targetLikec4, [{ include: fallbackIncludes }], context.projectId, request.viewId === 'full-model',
-        )
-        : await targetLikec4.diagrams(context.projectId).then(diagrams => diagrams.find(view => view.id === diagramId))
-      usedLikec4 = targetLikec4
-      usedPaths = targetPaths
+  const layout = async (likec4: Awaited<ReturnType<typeof load>>, input: XirangContractSourceSnapshot) => {
+    const includes = projectionIncludes(input, request, authoredView, diff)
+    if (includes.length > 0) {
+      return await layoutProjectionView(likec4, [{ include: includes }], context.projectId, diagramId === 'full-model')
     }
-  } else {
-    projectionView = await likec4.diagrams(context.projectId).then(diagrams => diagrams.find(view => view.id === diagramId))
+    // Pre-generated diagrams do not implement the resolved Authored View boundary.
+    return authoredView ? undefined : (await likec4.diagrams(context.projectId)).find(view => view.id === diagramId)
   }
+  let usedSource = projectionSource
+  let usedLikec4 = await load(usedSource)
+  let projectionView: LayoutedView | undefined
+  try {
+    projectionView = await layout(usedLikec4, usedSource)
+  } catch (error) {
+    // Graphviz can reject the union layout on large Candidates. Retry the same
+    // scope against target-only sources, which do not contain removed ghosts.
+    if (request.model !== 'candidate' || projectionSource === source) throw error
+    if (request.focus && !source.architecture?.elements.some(({ declaration }) => declaration.identity === request.focus)) {
+      throw error
+    }
+    usedSource = source
+    usedLikec4 = await load(usedSource)
+    projectionView = await layout(usedLikec4, usedSource)
+  }
+  const usedPaths = usedSource.likec4ElementPaths ?? {}
   const enrichedProjectionView = projectionView
     ? attachRelationshipMetadata(projectionView, await buildRelationshipMap(usedLikec4), usedPaths, source.diff?.entries)
     : projectionView

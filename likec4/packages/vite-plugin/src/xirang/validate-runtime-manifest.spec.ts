@@ -90,6 +90,29 @@ it('retains only admitted sources after a rejected publication, never a proposed
   }
 })
 
+it('admits a new independent Candidate during warm Formal cache failure without replacing the last admitted Formal or Change', async () => {
+  const source = (title: string) => ({ valid: true, likec4Sources: { 'model.c4': title }, contracts: { root: title } })
+  const issue = { code: 'VIEW_CACHE_PUBLICATION_FAILED', message: 'Cache rename failed' }
+  const load = async () => ({})
+  const proposed: XirangRuntimeManifestSnapshot = {
+    version: 5, modelFingerprint: 'formal', model: source('Formal A'), authoredViews: {},
+    changes: { active: { ...source('Change A'), diff: { entries: [{ kind: 'element-declaration', identity: 'root', operation: 'MODIFIED' }] } } },
+  }
+  const { snapshot: previous } = await validateRuntimeManifest(proposed, load)
+  const { snapshot: current } = await validateRuntimeManifest({
+    ...proposed, model: { ...source('Internal shell'), valid: false, targetUnavailable: true, diagnostics: [issue] },
+    candidate: { ...source('Candidate B'), comparisonUnavailable: true, diagnostics: [issue] },
+    changes: { active: source('Unadmitted Change B') },
+  }, load, previous)
+  expect(current.model).toMatchObject({ lastPublished: true, diagnostics: [issue], contracts: { root: 'Formal A' } })
+  expect(current.changes['active']).toMatchObject({ lastPublished: true, diff: previous.changes['active']?.diff,
+    diagnostics: [{ ...issue, source: 'formal' }], contracts: { root: 'Change A' } })
+  expect(current.candidate).toMatchObject({ comparisonUnavailable: true, diagnostics: [issue], contracts: { root: 'Candidate B' } })
+  expect(current.candidate?.lastPublished).toBeUndefined()
+  expect(current.candidate?.diff).toBeUndefined()
+  expect(publishedSnapshotHash(current)).not.toBe(publishedSnapshotHash(previous))
+})
+
 it('publishes only diagnostic data from targets that have never been admitted', async () => {
   const partial = (title: string) => ({
     id: 'candidate', label: 'Candidate', valid: false,

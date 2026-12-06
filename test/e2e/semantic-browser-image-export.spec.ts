@@ -70,21 +70,23 @@ test('exports the current focus and expand-in-place state', async ({ page }) => 
   expect(popupNodes).toEqual(onScreen)
 })
 
-test('exports a change source in diff mode', async ({ page }) => {
-  await page.goto('/view/full-model/')
-  await expect(page.locator('.react-flow__pane')).toBeVisible({ timeout: 20_000 })
+test('exports a change source with only the ghosts shown on the current canvas', async ({ page }) => {
+  await page.goto('/view/full-model/?model=change:browser-change&mode=complete-with-diff&focus=capability.drill')
+  await expect(page.locator('.react-flow__node[data-xirang-identity="capability.leaf"]')).toBeVisible({ timeout: 20_000 })
+  const ghost = 'capability.peer'
+  const complete = await visibleNodeIds(page)
+  expect(complete).not.toContain(ghost)
+  const completeExport = await exportPngAndCapturePopup(page)
+  expect(completeExport.snapshot).toMatchObject({ view: 'full-model', model: 'change:browser-change', mode: 'full' })
+  expect(completeExport.popupNodes).toEqual(complete)
 
-  await page.getByLabel('Model Selection').selectOption('change:browser-change')
   await page.getByLabel('Presentation Mode').selectOption('diff-only')
-  await expect(page.locator('[data-xirang-architecture-mode]')).toHaveAttribute('data-xirang-architecture-mode', 'diff')
-
-  const { snapshot, popupNodes } = await exportPngAndCapturePopup(page)
-  expect(snapshot).toMatchObject({
-    view: 'full-model',
-    model: 'change:browser-change',
-    mode: 'diff',
-  })
-  expect(popupNodes).toContain('capability.added-parent')
+  await expect(page.locator(`.react-flow__node[data-xirang-identity="${ghost}"]`)).toHaveAttribute('data-xirang-operation', 'REMOVED')
+  const comparison = await visibleNodeIds(page)
+  expect(comparison).toContain(ghost)
+  const comparisonExport = await exportPngAndCapturePopup(page)
+  expect(comparisonExport.snapshot).toMatchObject({ view: 'full-model', model: 'change:browser-change', mode: 'diff' })
+  expect(comparisonExport.popupNodes).toEqual(comparison)
 })
 
 test('exports without a snapshot', async ({ page }) => {

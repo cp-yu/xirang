@@ -96,14 +96,28 @@ export async function validateRuntimeManifest<T>(
     return renderFingerprints(source)
   }
 
+  const cacheFailure = current.targetUnavailable && current.diagnostics?.find(item => item.code === 'VIEW_CACHE_PUBLICATION_FAILED')
+  async function changesForPublication() {
+    // A target-only Candidate proposal after a cache failure cannot admit new
+    // Change comparisons. Keep those already admitted, marked as retained.
+    if (cacheFailure && previous) {
+      return Object.fromEntries(Object.entries(previous.changes).map(([id, source]) => [id, {
+        ...source,
+        ...(source.likec4Sources ? { valid: false, lastPublished: true } : {}),
+        diagnostics: [{ ...cacheFailure, source: 'formal' as const },
+          ...(source.diagnostics ?? []).filter(item => item.code !== cacheFailure.code || item.source !== 'formal')],
+      }]))
+    }
+    return Object.fromEntries(await Promise.all(Object.entries(manifest.changes).map(async ([name, source]) =>
+      [name, await validateDerived(source, previous?.changes[name])] as const)))
+  }
   const [changes, candidate] = await Promise.all([
-    Promise.all(Object.entries(manifest.changes).map(async ([name, source]) =>
-      [name, await validateDerived(source, previous?.changes[name])] as const)),
+    changesForPublication(),
     manifest.candidate && validateDerived(manifest.candidate, previous?.candidate),
   ])
   const snapshot = { ...manifest, modelFingerprint, authoredViews,
     model: model.targetUnavailable ? diagnosticSource(model) : renderFingerprints({ ...model, authoredViews }),
-    ...(candidate ? { candidate } : {}), changes: Object.fromEntries(changes) }
+    ...(candidate ? { candidate } : {}), changes }
   return { snapshot, formal }
 }
 

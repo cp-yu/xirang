@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 21,
+  "revision": 22,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -267,6 +267,22 @@
       "summary": "上次 FAIL 已修复。无有效目标的 Candidate 和活动 Change 只发布诊断与可用 Plan，不再把失败架构、视图、契约或差异交给导航；祖先回退遇环会终止。独立只读回放确认两种来源的无效编辑不改变已接纳 hash，修复后导航恢复；桌面和移动 Browser 日志均证实在同一页面恢复。已接纳旧图、只失效比较及独立有效目标的对照行为保留（likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:11–24,57–106；likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:349–367；test/e2e/semantic-browser-publication.spec.ts:405–462）。绑定 Record 的 coverage 仍为 current，无需新裁定。HEAD 未变化。",
       "findings": [],
       "recordedRevision": 21
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "e4162e88c4930d8573d5a1324621ef1afaf2c47e",
+      "result": "FAIL",
+      "summary": "全量审查 G1–G4 及 Required Corrections。安装不写 Formal、首次 Build/Change 交付与回滚有可信证据；仍有六项阻断：三条 Authored View 投影路径越界或不可用，热刷新阻断独立 Candidate，Contract 校验漏报工作区错误，以及两种展示模式间切换不重新适配视口。审查期间 HEAD 未变化。",
+      "findings": [
+        "CRITICAL [authored-views / 声明选择范围: focus 和展开不得重新引入被 exclude 剪除的子树] — 以合法 Authored View 选择一个含保留子节点和排除子节点的分支。实际运行提交中的投影处理器与 LikeC4：在 Formal、Candidate、活动 Change 中，下钻和就地展开均重新显示被排除节点；Candidate 和 Change 的三种模式均复现。初始折叠视图和结构导出的边界正确。服务端虽按选择闭包建立子节点索引，下钻和展开却将未受限的 `children` 选择器交给 LikeC4；`diff-only` 无边界内差异时也保留了这些选择器。现有验收检查初始节点范围或下钻后应出现的节点，不能检出被排除的同级节点一同出现（`.xirang/model/elements/authored-views.md:39–47,68–81`；`.xirang/changes/setup-without-model/elements/web.md:69–84`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:295–353`；`test/e2e/semantic-browser-navigation-history.spec.ts:43–59,154–175`）。",
+        "CRITICAL [web / 支持分层语义浏览: 只有一个节点的有效 Authored View 仍须可浏览且不越界] — 同一合法选择经排除后只剩根节点。Formal、Candidate、活动 Change 的 Complete 默认投影中，identity `sole` 返回根和两个被排除节点，等价的 `sole.item` 返回 404。多节点视图和单节点结构树导出对照正常。单根分支只生成根的 children 谓词；没有边界内子节点时，代码改按原 identity 查找预生成的 LikeC4 图，而生成器既不应用 `exclude`，又会归一化 View 名称。现有初始 Authored View 验收使用多个可见节点，无法检出该回退（`.xirang/changes/setup-without-model/elements/web.md:18,75–79`；`.xirang/model/elements/authored-views.md:99–110`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:313–324,355–358,384–395`；`src/core/likec4/generator.ts:122–149`；`test/e2e/semantic-browser-navigation-history.spec.ts:43–59`）。",
+        "CRITICAL [web / 支持分层语义浏览: Candidate 的 Diff only 重试不得扩大 Authored View] — 在同一候选模型中设置边界内外各一条差异。正常的 union 投影只返回边界内节点；仅对 union 布局注入失败时，Candidate 返回成功并加入边界外差异节点。活动 Change 在同一故障下报告错误，未扩大范围。原因是 Candidate 重试用目标模型的所有 identities 重建差异边界，丢弃了原 View 和 focus 限制。正常的差异模式与导出验收即使此重试仍越界也可通过（`.xirang/changes/setup-without-model/elements/web.md:18,69–79,297–301`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:337–353,362–399`；`test/e2e/semantic-browser-candidate-views.spec.ts:156–179`）。",
+        "CRITICAL [design D5: “正式来源未成功发布时……独立 Candidate 目标仍可发布”] — 健康会话先遇到 Formal 缓存 rename 失败，之后单独加入一个有效 Candidate；Formal 仍无法写入。对提交中 `ViewCommand` 的只读内存探针确认，Candidate 事件再次尝试发布 Formal、再次报告故障，且没有向 Browser 交付新清单。Candidate 直到 Formal 发布恢复后才出现。冷启动降级及 Formal 语义诊断分支有独立 Candidate 路径，单次 Formal 失败保留旧快照也正确；问题是后续独立 Candidate 的发布仍被 `retryAll` 和缓存失败后的提前返回阻断。现有热刷新用例在 Candidate 编辑前已用完注入的失败次数，不能检出这个分支（`.xirang/changes/setup-without-model/design.md:17`；`.xirang/records/setup-without-model.md:68–76`；`src/core/view.ts:607–635,692–705,725–775`；`test/core/view.test.ts:1156–1212`）。Recurs: 45ae1f353d6b1b40e4448f32d3425adcba55303b；冷启动的独立浏览已修，热会话中的独立发布仍遗漏。",
+        "CRITICAL [design D2: “先确认已 setup、受管路径安全可读……集合查询、模型校验与 Browser 使用同一结论”] — 未 setup 且没有活动 Change 时，调用提交中的校验入口，`validate --contracts` 和 `validate --all` 均静默退出 0，与合法空工作区不可区分；显式 `validate --type contract probe` 则把未 setup 或不安全的 Formal 根目录误报为 `Element not found`。`arch` 的同一输入会给出实际诊断，批量校验也能拒绝不安全的 Formal 根目录。原因是工作区错误未进入批量发现过滤器，显式校验又只检查带被省略宿主的错误。现有缺 setup 验收覆盖查询、Record、新建 Change、Candidate 和补全，却不执行这两个 Contract 校验分支（`src/core/model/formal-state.ts:19–51`；`src/commands/arch/reader.ts:7–17`；`src/commands/validate.ts:196–214,303–351,404–436`；`test/integration/record-workflow.test.ts:58–94,118–143`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；共同读取层已修，Contract 校验仍在读取后丢弃了诊断。",
+        "CRITICAL [web / Key Acceptance Cases: 切换 Presentation Mode 后自动适配视口] — 在 Candidate 或 Change 中先手动平移，再在 `complete` 和 `complete-with-diff` 间切换，提交中的状态分支保留当前视口，而不是重新缩放并居中。两个模式都被投影桥接转换成 `full`，视口逻辑只比较这两个值，因而不发出重新适配所需的 `initialProjection`；无 focus 时过渡函数明确返回原视口。从 `diff-only` 切到 `complete-with-diff` 会改变这个值，现有浏览器测试只验证了该方向，未覆盖两个 `full` 模式间的双向切换（`.xirang/changes/setup-without-model/elements/web.md:266–282`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:404–424`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:507–557`；`likec4/packages/diagram/src/likec4diagram/state/machine.actions.ts:1126–1137`；`likec4/packages/diagram/src/likec4diagram/xyflow-diagram/diagram-view.ts:95–114`；`test/e2e/semantic-browser-model-view.spec.ts:369–409`）。",
+        "QUESTION [web / Key Acceptance Cases: “导出图片保留业务 presentation、diff overlay 与 REMOVED ghosts”] — 同一验收章节同时规定 `complete-with-diff` 不呈现已删除的 Elements，保留 Contract 也规定 PNG/JPG 所见即所得、节点 ghosts 只出现于 `diff-only`。本次按画布与图片一致、不在导出时添加已删除节点判断；若该案例意在让图片包含画布没有的节点，需要确认以哪条承诺为准（`.xirang/changes/setup-without-model/elements/web.md:168–177,290–301`；`.xirang/model/elements/web.md:46–48,76–78`）。"
+      ],
+      "recordedRevision": 22
     }
   ],
   "opt": null,

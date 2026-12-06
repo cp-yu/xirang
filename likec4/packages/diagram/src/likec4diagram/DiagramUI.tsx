@@ -229,8 +229,9 @@ function XirangArchitectureOverlay() {
   const modelView = useRef(currentView)
   const previousFocusAncestors = useRef<string[]>([])
   const effectiveMode = resolveEffectiveMode(selected.source, mode)
+  const displayedMode = selected.projectionPresentationMode ?? effectiveMode
   /** Previous run's View/Change/Mode selection; null before the first projection update. */
-  const previousSelection = useRef<{ id: string; change: string | null; mode: ReturnType<typeof resolveEffectiveMode> } | null>(null)
+  const previousSelection = useRef<{ id: string; change: string | null; mode: string } | null>(null)
   const [relationshipDetails, setRelationshipDetails] = useState<string[]>([])
   const [relationshipModalOpened, setRelationshipModalOpened] = useState(false)
   const [metamodelEntry, setMetamodelEntry] = useState<{ entry: XirangDiffEntry; opened: boolean } | null>(null)
@@ -511,7 +512,7 @@ function XirangArchitectureOverlay() {
     const selectionChanged = !!displayed && (previousSelectionState === null
       || previousSelectionState.id !== selected.id
       || previousSelectionState.change !== (selected.change ?? null)
-      || previousSelectionState.mode !== effectiveMode)
+      || previousSelectionState.mode !== displayedMode)
     if (!manifest && displayed && previousSelectionState !== null && previousSelectionState.id !== selected.id) {
       previousFocusAncestors.current = []
       if (!focusIdentity) actorRef.send({ type: 'navigate.focus', focusIdentity: breadcrumbRoot ?? null, replaceHistory: true })
@@ -519,7 +520,7 @@ function XirangArchitectureOverlay() {
       // so the change-derived view is rendered even when focusIdentity
       // is already the root identity and won't trigger a re-render.
     }
-    if (displayed) previousSelection.current = { id: selected.id, change: selected.change ?? null, mode: effectiveMode }
+    if (displayed) previousSelection.current = { id: selected.id, change: selected.change ?? null, mode: displayedMode }
     let previousAncestorPath = previousFocusAncestors.current
     if (focusIdentity && declarations.has(focusIdentity)) {
       previousAncestorPath = []
@@ -560,7 +561,7 @@ function XirangArchitectureOverlay() {
     if (!manifest && focusIdentity && resolvedFocus !== focusIdentity) {
       actorRef.send({ type: 'navigate.focus', focusIdentity: resolvedFocus ?? null })
     }
-  }, [actorRef, currentView.id, declarations, effectiveMode, enableStaticView, expandedNodes, focusIdentity, isReady, manifest, breadcrumbRoot, selected, selectedRevision])
+  }, [actorRef, currentView.id, declarations, displayedMode, enableStaticView, expandedNodes, focusIdentity, isReady, manifest, breadcrumbRoot, selected, selectedRevision])
 
   // Mirror the interactive view state so the Header export can reproduce it in the export tab.
   // Static rendering (the export page) never writes: its own defaults must not overwrite the snapshot.
@@ -618,7 +619,9 @@ function XirangArchitectureOverlay() {
   const refreshIssue = manifest?.refreshIssue
   const hasSourceError = selected.diagnostics.some(item => item.level === 'ERROR')
   const projectionError = hasSourceError ? undefined : selected.projectionError
-  const lastPublished = selected.projection && (refreshIssue || (!invalidFormal && selected.lastPublished))
+  const independentCandidate = selected.change === 'candidate' && selected.valid && selected.comparisonUnavailable
+  const refreshRetainsSource = refreshIssue && !(independentCandidate && refreshIssue.code === 'VIEW_CACHE_PUBLICATION_FAILED')
+  const lastPublished = selected.projection && (refreshRetainsSource || (!invalidFormal && selected.lastPublished))
   const diagnostics = (refreshIssue || lastPublished || projectionError || selected.diagnostics.length > 0) && (
     <Stack gap={2} role={refreshIssue || projectionError || hasSourceError ? 'alert' : 'status'}>
       {refreshIssue && <Text size="xs" c="red">{refreshIssue.message}</Text>}

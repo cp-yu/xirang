@@ -753,6 +753,24 @@ describe('top-level validate command', () => {
     }));
   });
 
+  it.each(['not setup', 'missing config', 'unsafe Formal root'] as const)('reports %s instead of empty or missing Contracts', async state => {
+    const workspace = path.join(testDir, '.xirang');
+    await fs.rm(path.join(workspace, 'changes'), { recursive: true });
+    const model = path.join(workspace, 'model');
+    if (state === 'not setup') await fs.rm(workspace, { recursive: true });
+    if (state === 'missing config') await fs.rm(path.join(workspace, 'config.yaml'));
+    if (state === 'unsafe Formal root') {
+      await fs.rm(model, { recursive: true });
+      await fs.writeFile(model, 'not a directory');
+    }
+    const code = state === 'unsafe Formal root' ? 'INVALID_SEMANTIC_DIRECTORY' : 'MISSING_WORKSPACE';
+    for (const selection of [['--contracts'], ['--all'], ['--type', 'contract', 'alpha.id'], ['alpha.id']]) {
+      const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(JSON.parse(result.stderr)).toMatchObject({ type: 'contract', issues: [{ message: expect.stringContaining(code) }] });
+    }
+  });
+
   it('ignores a same-identity View error when validating a Contract', async () => {
     const file = 'views/alpha.md';
     await fs.writeFile(path.join(testDir, '.xirang/model', file), '---\nentity: authored-view\nidentity: alpha.id\ninclude: 42\n---\n');

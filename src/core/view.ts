@@ -603,6 +603,11 @@ function cachePublicationIssue(target: string, error: unknown): ChangeDiagnostic
   return { level: 'ERROR', code: 'VIEW_CACHE_PUBLICATION_FAILED', path: target, message: describeError(error) };
 }
 
+function independentCandidateKey(candidate: ViewRuntimeCandidateSource | undefined): string | undefined {
+  if (!candidate?.valid || !candidate.likec4Sources) return undefined;
+  return runtimeFingerprint([candidate.partitionFingerprints, candidate.contractFingerprint]);
+}
+
 /** Do not publish projections computed against a Formal model whose cache did not commit. */
 function withoutUnpublishedFormal(
   next: ViewRuntimeSnapshot,
@@ -723,6 +728,8 @@ export class ViewCommand {
         diagnostic(`${label}: ${issue.message}`, issue.code, options.json);
       };
       let retryAll = !!startupIssue;
+      // This only deduplicates proposals; the Browser still decides what is admitted.
+      let offeredCandidate = independentCandidateKey(proposal.candidate);
       const refresh = () => {
         refreshing = refreshing.then(async () => {
           if (!hasPendingRefresh()) return;
@@ -758,8 +765,15 @@ export class ViewCommand {
             } catch (error) {
               for (const directory of written) published.delete(directory);
               retryAll = true;
-              // Leave the whole accepted snapshot intact, including its Candidate and Change comparisons.
-              reportFailure(refreshRevision, cachePublicationIssue(publishing, error), 'View cache publication failed');
+              const issue = cachePublicationIssue(publishing, error);
+              reportFailure(refreshRevision, issue, 'View cache publication failed');
+              // Keep the admitted snapshot on a Formal-only failure. A different Candidate
+              // target can be offered independently, even when discovered by a full rescan.
+              const independent = independentCandidateKey(next.candidate);
+              if (!reportRefreshFailure || !independent || offeredCandidate === independent) return;
+              const model = buildSemanticModelSource(undefined, projectRoot, [issue]);
+              await writeViewRuntimeSnapshot(withoutUnpublishedFormal(proposal, model, {}, issue), changeManifestFile);
+              offeredCandidate = independent;
               return;
             }
           }
@@ -770,6 +784,7 @@ export class ViewCommand {
             throw error;
           }
           retryAll = false;
+          offeredCandidate = independentCandidateKey(next.candidate);
         }).catch(error => {
           retryAll = true;
           reportFailure(revision, manifestIssue(describeError(error)), 'View refresh failed');

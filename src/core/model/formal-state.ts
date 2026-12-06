@@ -36,6 +36,12 @@ function missingWorkspace(message = 'Semantic Model unavailable: run xirang setu
   return { level: 'ERROR', code: 'MISSING_WORKSPACE', path: '.xirang', message };
 }
 
+/** A boundary failure makes Formal discovery unavailable, not an empty result. */
+export function isFormalLocationIssue(item: ModelDiagnostic): boolean {
+  return item.level === 'ERROR' && (item.code === 'MISSING_WORKSPACE'
+    || (item.code === 'INVALID_SEMANTIC_DIRECTORY' && !item.omittedOwner));
+}
+
 export async function requireWorkspaceSetup(projectRoot: string): Promise<void> {
   const issue = await workspaceSetupIssue(projectRoot);
   if (issue) throw Object.assign(new Error(`${issue.code}: ${issue.message}`), { code: issue.code });

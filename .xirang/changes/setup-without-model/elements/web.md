@@ -174,7 +174,13 @@ DOT、D2、Mermaid、PlantUML、Draw.io 和层级树 SHALL 导出在当前选中
 #### Acceptance Case: 图片导出所见即所得：导出 Complete with diff
 
 - 用户在 `complete-with-diff` 中导出 PNG 或 JPG
-- 导出图片保留业务 presentation、diff overlay 与 REMOVED ghosts
+- 导出图片保留画布上可见的业务 presentation 和 diff overlay
+- 图片不加入画布未显示的 REMOVED Element
+
+#### Acceptance Case: 图片导出所见即所得：导出 Diff only
+
+- 用户在 `diff-only` 中导出 PNG 或 JPG
+- REMOVED Element 的 ghost 只在此模式的画布中呈现；只有当前画布显示的 ghost 才随图片导出
 
 #### Acceptance Case: 图片导出所见即所得：无前置 snapshot
 

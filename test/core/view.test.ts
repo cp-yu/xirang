@@ -1153,6 +1153,49 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     }).execute(tempDir);
   }, 10_000);
 
+  it('offers a separate valid Candidate target while warm Formal cache publication still fails', async ctx => {
+    if (!(await fsWatchSupported())) return ctx.skip();
+    await writeProjectModel(tempDir, minimalModel());
+    const formalUnit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
+    const initialUnit = await fs.readFile(formalUnit, 'utf8');
+    const candidate = await writeCandidateSource(tempDir);
+    await writeModel(candidate, minimalModel({ elements: [{ identity: 'candidate.child', title: 'Independent updated Candidate' }] }));
+    const staged = path.join(tempDir, 'staged-candidate');
+    await fs.rename(candidate, staged);
+    await new ViewCommand(async ({ changeManifestFile, likec4SourceDir: live, setRefreshFailureReporter }) => {
+      const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      const reportFailure = vi.fn();
+      setRefreshFailureReporter?.(reportFailure);
+      const before = await readManifest();
+      const rename = fs.rename.bind(fs);
+      let blocked = true;
+      const publisher = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+        if (blocked && to === path.join(live, 'relations.c4')) throw new Error('Persistent Formal cache rename failure');
+        return rename(from, to);
+      });
+      try {
+        await fs.writeFile(formalUnit, initialUnit.replace(/^title:.*$/m, 'title: Pending Formal'));
+        await vi.waitFor(() => expect(reportFailure).toHaveBeenCalledWith(1, expect.objectContaining({ code: 'VIEW_CACHE_PUBLICATION_FAILED' })));
+        expect(await readManifest()).toEqual(before);
+        await fs.rename(staged, candidate);
+        await expect.poll(async () => (await readManifest()).candidate?.likec4Sources?.['model.c4'], { timeout: 5_000 })
+          .toContain('Independent updated Candidate');
+        const degraded = await readManifest();
+        expect(degraded.model).toMatchObject({ targetUnavailable: true, diagnostics: [{ code: 'VIEW_CACHE_PUBLICATION_FAILED' }] });
+        expect(degraded.candidate).toMatchObject({ valid: true, comparisonUnavailable: true });
+        expect(degraded.candidate?.diffLikec4Sources).toBeUndefined();
+        expect(JSON.stringify(degraded)).not.toContain('Pending Formal');
+        blocked = false;
+        await fs.writeFile(formalUnit, initialUnit.replace(/^title:.*$/m, 'title: Recovered Formal'));
+        await expect.poll(async () => (await readManifest()).model.likec4Sources['model.c4'], { timeout: 5_000 }).toContain('Recovered Formal');
+        expect((await readManifest()).candidate?.diff).toBeDefined();
+        expect((await readManifest()).candidate?.comparisonUnavailable).toBeUndefined();
+      } finally {
+        publisher.mockRestore();
+      }
+    }).execute(tempDir);
+  }, 15_000);
+
   for (const mode of ['warm', 'cold'] as const) {
     it(`rebuilds from text after repeated disk publication failures without restoring a cache (${mode})`, async ctx => {
       if (!(await fsWatchSupported())) return ctx.skip();

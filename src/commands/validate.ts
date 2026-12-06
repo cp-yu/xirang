@@ -10,6 +10,7 @@ import { nearestMatches } from '../utils/match.js';
 import type { ValidationIssue, ValidationReport } from '../core/validation/types.js';
 import { readFormalSemanticModel, compileChangeDelta, type CompiledChange, type CompiledDelta } from '../core/change-compiler.js';
 import { isUnreadableUnit, readDeltaFiles, type ParsedModel } from '../core/model/parser.js';
+import { isFormalLocationIssue } from '../core/model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from '../core/model/index-map.js';
 import { DIAGNOSTIC_UNIT, type ModelDiagnostic } from '../core/model/types.js';
 import { conciseDiffEntries, renderChangeDiff } from '../core/change-diff-renderer.js';
@@ -132,8 +133,10 @@ export class ValidateCommand {
     items.push(...changes.map(id => ({ name: `change/${id}`, value: { type: 'change' as const, id } })));
     items.push(...contracts.map(id => ({ name: `contract/${id}`, value: { type: 'contract' as const, id } })));
     if (items.length === 0) {
-      diagnostic('No items found to validate.');
-      process.exitCode = 1;
+      if (!this.reportFormalLocationIssue(base, opts.json)) {
+        diagnostic('No items found to validate.');
+        process.exitCode = 1;
+      }
       return;
     }
     const picked = await select<{ type: ItemType; id: string }>({ message: 'Pick an item', choices: items });
@@ -163,6 +166,7 @@ export class ValidateCommand {
     const type = isChange ? 'change' : isContract ? 'contract' : undefined;
 
     if (!type) {
+      if (this.reportFormalLocationIssue(base, opts.json, itemName)) return;
       diagnostic(`Unknown item '${itemName}'`);
       const suggestions = nearestMatches(itemName, [...changes, ...contracts]);
       if (suggestions.length) diagnostic(`Did you mean: ${suggestions.join(', ')}?`);
@@ -205,12 +209,22 @@ export class ValidateCommand {
       process.exitCode = result.report.valid ? 0 : 1;
       return;
     }
+    const formal = base ?? await readFormalSemanticModel(process.cwd());
+    if (this.reportFormalLocationIssue(formal, opts.json, id)) return;
     const start = Date.now();
-    const report = validateElementContract(validator, id, base ?? await readFormalSemanticModel(process.cwd()));
+    const report = validateElementContract(validator, id, formal);
     const durationMs = Date.now() - start;
     if (opts.strict && report.summary.warnings) report.valid = false;
     this.printReport('contract', id, report, durationMs, opts.json);
     process.exitCode = report.valid ? 0 : 1;
+  }
+
+  private reportFormalLocationIssue(base: ParsedModel, json: boolean, id?: string): boolean {
+    const issue = base.diagnostics.find(isFormalLocationIssue);
+    if (!issue) return false;
+    this.printReport('contract', id ?? issue.path, { valid: false, issues: [modelIssue(issue)] }, 0, json);
+    process.exitCode = 1;
+    return true;
   }
 
   private printReport(type: ItemType, id: string, report: Pick<ValidationReport, 'valid' | 'issues'>, _durationMs: number, json: boolean, compiled?: CompiledChange): void {
@@ -309,6 +323,10 @@ export class ValidateCommand {
       return;
     }
     const base = await readFormalSemanticModel(process.cwd());
+    if (scope.contracts && !changeIds.length && this.reportFormalLocationIssue(base, opts.json)) {
+      spinner?.stop();
+      return;
+    }
     const contractIds = scope.contracts ? validationContractElementIds(base) : [];
     const contractDiagnostics = contractIds.length ? [...base.diagnostics, ...validateSemanticModel(base.model, base.diagnostics)] : [];
     const unknownKinds = new Set(scope.contracts ? base.model.elements.flatMap(({ declaration }) =>
