@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 20,
+  "revision": 21,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -259,6 +259,14 @@
         "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 未通过校验的来源不可作为导航基准；修复后已打开页面应恢复] — 在有效 Formal 下，冷启动打开一个从未有有效目标的 Candidate 或活动 Change，并通过深链聚焦其自指父节点的元素。编译正确报告 `CONTAINMENT_CYCLE`，也不生成目标图；但服务端仍把失败架构放入已接纳清单，客户端据此接受该 focus。随后修复输入并移除该元素，服务端能接纳新的有效目标；已打开页面在同一历史条目上恢复 focus 时，却沿失败架构反复访问同一祖先，无法完成刷新。只读探针用实际生成和接纳的清单调用 HEAD 的导航函数：两种来源均保留无效 focus，修复后均超过八次对同一 identity 的查询；有真正已接纳旧图的热刷新对照正常返回。Formal 的失败分支只给空架构，不走此机制。原因是生成端在禁止投影时仍输出 `architecture`，接纳端无目标且无可留旧来源时原样返回该结构，导航端把它当成可聚焦模型且祖先遍历没有去重（`src/core/view.ts:317–345,370–410,452–489`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:47–75,85–92`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:102–149,309–323,349–365`）。现有测试覆盖不可绘制、诊断更新和有效旧图，却没有在无有效目标时带着失败架构中的 focus 修复原页面（`test/e2e/semantic-browser-publication.spec.ts:358–390`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.spec.ts:50–87`）。Recurs: 2b98ea2b3bc4ba7cb19752e5239fc22736a50ee2；上轮遗漏了导航数据，旧图的接纳权责已修，但未接纳的架构仍能驱动恢复。"
       ],
       "recordedRevision": 20
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "2c6d36c967a1a072b974ebe9f1016c6fb7506e09",
+      "result": "PASS",
+      "summary": "上次 FAIL 已修复。无有效目标的 Candidate 和活动 Change 只发布诊断与可用 Plan，不再把失败架构、视图、契约或差异交给导航；祖先回退遇环会终止。独立只读回放确认两种来源的无效编辑不改变已接纳 hash，修复后导航恢复；桌面和移动 Browser 日志均证实在同一页面恢复。已接纳旧图、只失效比较及独立有效目标的对照行为保留（likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:11–24,57–106；likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:349–367；test/e2e/semantic-browser-publication.spec.ts:405–462）。绑定 Record 的 coverage 仍为 current，无需新裁定。HEAD 未变化。",
+      "findings": [],
+      "recordedRevision": 21
     }
   ],
   "opt": null,
