@@ -1115,7 +1115,8 @@ export const updateView = () =>
           event.anchorIdentity,
         )
         enqueue(cancelFitDiagram())
-        if (transition.fit) enqueue(raiseFitDiagram())
+        // Fit before the projection becomes interactive so early expansion can preserve that viewport.
+        if (transition.fit) enqueue.raise({ type: 'xyflow.fitDiagram', duration: 0, bounds: viewBounds(context, nextView) })
         else enqueue(setViewport({ viewport: transition.viewport, duration: 0 }))
         return
       }

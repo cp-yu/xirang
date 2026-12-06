@@ -89,6 +89,15 @@ function RouteComponent() {
       </div>
       <Text size="lg" fw={600} mt="md" mb="xs">Views</Text>
       {isEmptyXirangModel(runtime.sources[0]) && <Text role="status" size="sm">The Semantic Model has no content yet.</Text>}
+      {(runtime.manifest?.refreshIssue || runtime.manifest?.model.valid === false) && (
+        <Box role="alert">
+          {runtime.manifest.refreshIssue && <Text size="sm" c="red">{runtime.manifest.refreshIssue.message}</Text>}
+          {runtime.manifest.model.diagnostics.map((diagnostic, index) => (
+            <Text key={index} size="sm" c="red">{xirangDiagnosticMessage(diagnostic)}</Text>
+          ))}
+          {views.some(view => view.nodes.length > 0) && <Text size="xs">Showing the last published views, not the current result.</Text>}
+        </Box>
+      )}
       <CardGrid>
         {views.map((v) => <ViewCard key={v.id} view={v} />)}
       </CardGrid>

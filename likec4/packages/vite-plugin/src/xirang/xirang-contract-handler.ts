@@ -5,11 +5,21 @@ export interface XirangContractContent {
 }
 
 export interface XirangContractSourceSnapshot {
+  valid?: boolean
+  comparisonUnavailable?: boolean
+  targetUnavailable?: boolean
+  diagnostics?: Array<{ message: string; level?: string; code?: string; path?: string; source?: 'formal' }>
+  renderFingerprint?: string
+  comparisonRenderFingerprint?: string
   sourceFingerprint?: string
   diffSourceFingerprint?: string
   diff?: { entries: Array<{ kind: string; identity: string; operation: 'ADDED' | 'MODIFIED' | 'REMOVED' }> }
-  architecture?: { elements: Array<{ declaration: { identity: string; parent: string | null } }> }
-  diffArchitecture?: { elements: Array<{ declaration: { identity: string; parent: string | null } }> }
+  architecture?: {
+    elements: Array<{ declaration: { identity: string; parent: string | null } }>
+    relationships?: unknown[]
+    views?: unknown[]
+  }
+  diffArchitecture?: XirangContractSourceSnapshot['architecture']
   contracts?: Record<string, string>
   contractLinks?: Record<string, NonNullable<XirangContractContent['links']>>
   contractFingerprint?: string
@@ -35,6 +45,8 @@ export interface XirangAuthoredViewSnapshot {
 
 export interface XirangRuntimeManifestSnapshot {
   version: 5
+  refreshRevision?: number
+  refreshIssue?: NonNullable<XirangContractSourceSnapshot['diagnostics']>[number]
   modelFingerprint: string
   model: XirangContractSourceSnapshot
   authoredViews: Record<string, XirangAuthoredViewSnapshot>

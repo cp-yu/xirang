@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "2e52bfa214d7f9d099267eef24202c03761956cc537099713b9af3b4d29512ce",
-  "targetFingerprint": "7e1103452bc728ef4fb98e08a21f070fa31592b99d01b6179ef9644deb740855",
-  "recordedAt": "2026-12-05T16:26:51.383Z",
+  "sourceVersion": "b4b728b78e0028de6cca48f93836bb27f4389f7432474f3b44360263b9438bf1",
+  "targetFingerprint": "2a932e7ef9fcf2f0b4b368b7ed91e193e6e12ea3fd1dfe1c9a4775adab4c58a7",
+  "recordedAt": "2026-12-06T01:27:09.690Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -807,6 +807,60 @@
           "quote": "Formal 修复后，Browser SHALL 以当前 Formal 判定比较是否可用；Delta 若仍无效，继续报告实际 Delta 错误，不沿用 Formal 比较不可用的旧标记。"
         }
       ]
+    },
+    {
+      "identity": "browser-published-snapshot-only",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "继续从权威文本生成缓存",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Browser 的 LikeC4 磁盘缓存 SHALL 只从当前权威语义来源文本重建"
+        },
+        {
+          "detail": "首屏、后续投影与比较使用同一已验证且已发布快照，不回退磁盘",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "首屏、后续投影及比较 SHALL 共用同一次已验证且已发布的快照，不回退到磁盘缓存。"
+        },
+        {
+          "detail": "生成、验证失败报告具体原因",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Candidate 或 Change 的生成内容验证失败时，该来源报告具体原因，不把 Formal 图当作其结果"
+        },
+        {
+          "detail": "发布失败报告实际原因，不显示失败版本",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "缓存发布或清单发布失败时，首屏及已打开页面均不得显示失败版本；Browser 报告实际故障"
+        },
+        {
+          "detail": "失败版本 Formal 不进入比较及依赖 Formal 的 Change 目标",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "比较与依赖 Formal 的 Change 目标不得使用未发布的 Formal。"
+        },
+        {
+          "detail": "有效 Candidate 可独立浏览，不与未发布 Formal 比较",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "自身可发布的 Candidate 目标仍可独立浏览，但 SHALL NOT 显示与未发布 Formal 的比较。"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -1205,5 +1259,5 @@
       }
     }
   ],
-  "checksum": "e1aac0a44d6ed5d8b08c338c800170395979028efe642cc99683090318ed2998"
+  "checksum": "042e96585a0feaa7138c7b9ab9021b1ca5c93eeee38a8ff4a39b5c89d92a8787"
 }

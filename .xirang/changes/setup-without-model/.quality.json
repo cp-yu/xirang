@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 6,
+  "revision": 7,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -91,6 +91,20 @@
         "CRITICAL [web / 支持分层语义浏览: Formal 比较是否可用应反映当前基准] — 从 Formal 损坏且 Change 另有无效 parent 的冷启动开始，仅修复 Formal。正在运行的会话已报告 Formal 有效、仅剩 Delta 错误，却仍标记 `comparisonUnavailable: true`，不提供诊断 diff；用完全相同的文件重新构建清单则有 diff，且不再声称 Formal 比较不可用。预期是保留 Change 未通过校验的状态和真实原因，不再沿用旧的 Formal 不可用标记。新清单计算出了比较，但保留逻辑把之前的降级清单误当作 last-known-good，复用其标记和投影（`src/core/view.ts:334–360,373–400,491–499,526–539`）；Browser 会直接显示该标记（`likec4/packages/likec4-spa/src/routes/_single/single-index.tsx:217–220,242–253`）。独立对照和本轮随附的 `repaired-cold-cache.manifest.json` 均证实；进一步修好 Delta 能恢复。现有目标测试检查损坏时和目标可用时，不覆盖仅修好 Formal 的这一步（`test/core/view.test.ts:319–372`）。"
       ],
       "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "10e7948969f569b963915ad2334d01ca8bb8b395",
+      "result": "FAIL",
+      "summary": "本轮复核限于修正及受影响行为的正确性和证据。补全已拒绝不可读或不安全的 Formal；仅修好 Formal 后，活动 Change 的比较状态已正确更新；普通 Candidate 中断恢复和原有入口门禁仍有效。Browser 已不依赖旧磁盘备份，连续失败后也能从相同语义文本重建。但真实 CLI、投影接口和无头浏览器验证仍发现五项阻断：未发布的内容可进入当前视图，部分构建或发布失败也没有向 Browser 报告实际原因。HEAD 未变。",
+      "findings": [
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 不把半成品当作当前 Browser 结果] — 在热会话让 `model.c4` 写入新标题后阻断 `relations.c4` 的替换。Formal 投影仍正确返回旧快照，但没有自己的 LikeC4 源的无效 Candidate 和 Change，在三个 mode 都返回 HTTP 200 及部分写入的新 Formal 图；实际页面也在相应 Model Selection 下显示了新标题。原因是服务端缺少选中模型的投影源时，回退到正在监听磁盘缓存的 `context.views`，而不是报告该投影不可用（`src/core/view.ts:355–360,438–471,630–640`；`likec4/packages/vite-plugin/src/plugin.ts:507–513`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:244–281,353–394`）。有独立投影源的 Candidate 的 Complete 模式未走此回退。现有连续失败验证只请求 Semantic Model 并检查它的清单与磁盘，不会检出此分支（`test/core/view.test.ts:1098–1150`；随附 `interrupted-1.projection.json`）。Recurs: c7be77a1b7d7f9c1a331a73acc2d02dad6d5bde5；要求已从恢复磁盘改为隔离未发布内容，不再要求旧备份，但当前投影视图仍可读到未发布的磁盘版本。",
+        "CRITICAL [design D5:「失败不发布新快照为当前」] — Formal 磁盘发布失败时，清单只恢复旧 Formal 和 Authored Views，却仍接受基于失败版本重新计算的 Candidate 比较和活动 Change。真实浏览器中的有效 Change 标记 `VALID`，显示未发布的 Formal 子节点标题；有效 Candidate 的 Complete 图仍正确保留自己的目标节点，但 Diff only 的移除节点使用失败版本的 Formal 标题。预期是依赖 Formal 的投影和比较不得越过该 Formal 快照的发布边界；独立的目标浏览不应因此被阻断。问题并非磁盘回退：新基准已被编入这些模型自己的 LikeC4 源（`src/core/view.ts:334–360,438–471,526–553,671–696`；`likec4/packages/vite-plugin/src/plugin.ts:398–409,431–447`；既有刷新约束见 `.xirang/model/elements/xirang-projection-service.md:157–171`）。现有测试只断言 `failure.model` 仍是旧版本，无法检出同一清单中两种 Formal 基准并存（`test/core/view.test.ts:1079–1095,1098–1150`）。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 先验证完整新快照，失败不接受不完整结果] — 在合法工作区分别给 Candidate 与活动 Change 加入 `autoLayout: nonsense` 的 Authored View。真实 LikeC4 validator 在服务日志中报告 `views.c4` 语法错误，但两项均被清单标为 `valid: true`、无诊断；请求该 Authored View 仍获 HTTP 200 和空诊断。相同输入放入 Formal 会在暂存验证阶段拒绝。原因是 Candidate 和 Change 的内存源绕过暂存校验，Vite 预热用默认不拒绝校验错误的 `fromSources`，因此预热完成并不证明来源有效（`src/core/model/parser.ts:316–337`；`src/core/likec4/generator.ts:129–136`；`src/core/view.ts:302–330,438–471`；`likec4/packages/vite-plugin/src/plugin.ts:391–410,431–447`；`likec4/packages/language-services/src/common/handleInitOptions.ts:17–29`、`options.ts:49–55`）。现有分层浏览用例和 Formal 暂存失败测试在派生投影接受无效 LikeC4 源时仍能通过（`test/core/view.test.ts:374–394,1079–1095`）。",
+        "CRITICAL [web / 支持分层语义浏览: 缓存构建失败时 Browser 报告具体原因] — Formal 的 Authored View 使用无效 `autoLayout` 时，子进程给出失败文件、行号和期望值，Browser 清单及页面却只有 `LikeC4 exited with code 1`。热刷新正确保留旧图、有效修复能重发；冷启动正确不读旧磁盘，但同样只显示退出码。原因是 runner 将具体内容单独写到 CLI stderr，仅以退出码拒绝 Promise；Browser 的结构化错误只接收到该通用异常（`src/commands/arch/runner.ts:92–109`；`src/core/likec4/artifact-cache.ts:61–65`；`src/core/view.ts:614–616,642–655,684–692`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:597–611`）。现有构建失败测试直接注入含具体文字的异常，不验证真实验证器的原因是否传到页面（`test/core/view.test.ts:1079–1095`）。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 清单发布失败时 Browser 不接受新结果并报告实际原因] — 已打开且已加载旧 Formal 图的会话中，让缓存文件更新成功，但让清单 rename 持续返回 `EPERM`。CLI 报告具体错误，HTTP 清单仍显示旧指纹、`valid: true` 且无诊断；原 Browser 文档却显示来自新磁盘缓存的图，不标记陈旧或失败。解除故障、再编辑语义后可以正常发布。原因是清单写入失败的 catch 只写 CLI；原生磁盘 watcher 仍更新视图模块，页面缺少可用投影时回退到原生视图（`src/core/view.ts:557–579,684–699`；`likec4/packages/vite-plugin/src/plugin.ts:413–447,611–623`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:526–535`）。现有持续 EPERM 测试只断言 CLI 错误、旧清单和后续重试，Browser 不告警且渲染未提交的新内容时仍会通过（`test/core/view.test.ts:949–1006`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；磁盘文件发布错误已接入 Browser 诊断，但先前遗漏了最后的清单发布错误。"
+      ],
+      "recordedRevision": 7
     }
   ],
   "opt": null,

@@ -40,7 +40,7 @@
   - Contract: `web` / Section "启动边界：项目根发现与无项目失败"
   - Contract: `web` / Section "支持分层语义浏览"
   - Contract: `xirang-projection-service` / Section "原子刷新基础 LikeC4 缓存"
-  - Verify: 空模型查询成功且可继续首建，确认记录可重读、绑定和核对；损坏不走首建，有效模型无匹配仍是空结果，日常使用不多读首建说明、不多跑检查；浏览器在缓存构建或发布失败后从文本重建，且区分会话内旧图与当前结果。
+  - Verify: 空模型查询成功且可继续首建，确认记录可重读、绑定和核对；损坏不走首建，有效模型无匹配仍是空结果，日常使用不多读首建说明、不多跑检查；浏览器在缓存构建或发布失败后从文本重建，且区分会话内旧图与当前结果；从首屏、各模型选择和比较模式观察，未验证或未发布的内容不会显示为当前结果，独立有效的 Candidate 仍可浏览。
 
 - [x] G4: 让首个 Change 从空基准形成、恢复实施并安全交付完整模型
   - Contract: `artifact-workflow-commands` / Section "Status Command"
@@ -69,6 +69,8 @@
 - [x] [code_fix] Delta 应用有冲突时，即使诊断预览仍能读到旧声明，也不签发或替换 Change 覆盖。
 - [x] [code_fix] 统一在受管读写前确认已 setup；模型目录、占位或实际内容不得绕过。拒绝时不执行 Candidate 恢复、不签发覆盖、不返回 Formal Contract 补全。
 - [x] [code_fix] Formal 损坏时仅只读展示可确定且完整有效的活动 Change 目标，报告比较不可用；确定移除受损 Contract 的宿主时无需推断坏文本。其余目标报告原因且不降级为 Formal 旧图。
-- [x] [code_fix] Browser 缓存失败后不恢复或保留旧磁盘备份；同一有效文本重试可完整发布，不显示半成品。
+- [x] [code_fix] Browser 缓存失败后不恢复或保留旧磁盘备份；同一有效文本重试可完整发布，首屏与各浏览模式均不显示半成品。
+- [x] [code_fix] Candidate、Change 及比较只呈现通过验证的已发布来源；Formal 发布失败不污染比较，仍可独立浏览可发布的 Candidate 目标。
+- [x] [code_fix] Browser 显示实际生成验证和清单发布错误，而非只在 CLI 报错或显示退出码。
 - [x] [code_fix] Formal 修好后即时更新比较可用性；仍无效的 Delta 只报告当前问题。
 - [x] [code_fix] 补全拒绝不安全或不可读取的 Formal 源，不把被跳过的错误当成正常候选。

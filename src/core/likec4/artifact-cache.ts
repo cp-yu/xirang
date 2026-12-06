@@ -62,7 +62,8 @@ export async function publishLikeC4Directory(
     for (const [file, content] of sources) {
       await fs.writeFile(path.join(staging, file), content, 'utf8');
     }
-    await runner(['validate', staging, '--no-layout']);
+    if (restoreOnFailure) await runner(['validate', staging, '--no-layout']);
+    else await runner(['validate', staging, '--no-layout', '--json'], { captureFailureOutput: true });
 
     if (restoreOnFailure && current) {
       backup = await fs.mkdtemp(path.join(parent, '.cache-likec4-backup-'));

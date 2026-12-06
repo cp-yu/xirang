@@ -13,6 +13,7 @@ export interface ProjectionRequest {
   focus: string | null
   expanded: string[]
   expectedFingerprint: string
+  expectedRefreshRevision?: number
 }
 
 export interface ProjectionResponse {
@@ -30,6 +31,7 @@ export function computeProjectionKey(request: ProjectionRequest): string {
     focus: request.focus ?? null,
     expanded: [...request.expanded].sort(),
     expectedFingerprint: request.expectedFingerprint,
+    expectedRefreshRevision: request.expectedRefreshRevision,
   })
   return createHash('sha256').update(payload).digest('hex').slice(0, 32)
 }
@@ -67,12 +69,15 @@ export function parseProjectionRequest(raw: unknown): ParseProjectionResult {
     ? (body['expanded'] as string[])
     : []
 
-  return { ok: true, request: { viewId, model: model as ProjectionModelSelection, mode, focus, expanded, expectedFingerprint } }
+  const expectedRefreshRevision = typeof body['expectedRefreshRevision'] === 'number' ? body['expectedRefreshRevision'] : undefined
+  return { ok: true, request: { viewId, model: model as ProjectionModelSelection, mode, focus, expanded, expectedFingerprint,
+    ...(expectedRefreshRevision === undefined ? {} : { expectedRefreshRevision }) } }
 }
 
 /** Validates fingerprint against the manifest; throws `XirangContractError(409)` on mismatch. */
 export function assertFingerprintFresh(request: ProjectionRequest, manifest: XirangRuntimeManifestSnapshot): void {
-  if (request.expectedFingerprint !== manifest.modelFingerprint) {
+  if (request.expectedFingerprint !== manifest.modelFingerprint
+    || (request.expectedRefreshRevision !== undefined && request.expectedRefreshRevision !== (manifest.refreshRevision ?? 0))) {
     throw new XirangContractError(409, JSON.stringify({
       error: 'stale',
       message: 'Model fingerprint changed; retry with the current fingerprint',
@@ -118,10 +123,6 @@ export function diffDrivenIncludes(
   })
 }
 
-/**
- * Handles `POST /__xirang/projection`. The `views` argument and `readManifest` are injected so
- * the pure functions are unit-testable without an HTTP server.
- */
 type ParsedRelationshipShape = Record<string, unknown> & {
   id?: string
   source?: { id?: string } | string
@@ -218,8 +219,7 @@ export async function handleProjection(
   request: ProjectionRequest,
   context: {
     readManifest: () => Promise<string>
-    views: { diagrams(projectId?: string): Promise<LayoutedView[]> }
-    loadSources?: (sources: Record<string, string>, fingerprint: string) => Promise<{
+    loadSources: (sources: Record<string, string>, fingerprint: string) => Promise<{
       diagrams(projectId?: string): Promise<LayoutedView[]>
       parsedModel?: () => Promise<{ relationships(): Iterable<unknown> }>
     } & XirangLayoutSource>
@@ -257,6 +257,11 @@ export async function handleProjection(
         : `View ${request.viewId} not found`)
   }
 
+  if (source.targetUnavailable || !source.likec4Sources || (source.comparisonUnavailable && request.mode !== 'complete')) {
+    const reason = source.diagnostics?.map(item => item.message).join('\n')
+    throw new XirangContractError(422, reason || 'The selected projection is unavailable')
+  }
+
   // complete and complete-with-diff render the target sources with the diff overlay on top;
   // only diff-only switches to the before-after union sources for removed ghosts.
   const projectionSource = request.model !== 'semantic-model' && request.mode === 'diff-only' && source.diffLikec4Sources
@@ -272,13 +277,12 @@ export async function handleProjection(
   const projectionKey = computeProjectionKey({
     ...request,
     expectedFingerprint: source.sourceFingerprint ?? request.expectedFingerprint,
+    ...(manifestRaw.refreshRevision === undefined ? {} : { expectedRefreshRevision: manifestRaw.refreshRevision }),
   })
   const cached = context.cache.get(projectionKey)
   if (cached) return cached
 
-  const likec4 = projectionSource.likec4Sources && context.loadSources
-    ? await context.loadSources(projectionSource.likec4Sources, projectionSource.sourceFingerprint ?? manifestRaw.modelFingerprint)
-    : null
+  const likec4 = await context.loadSources(projectionSource.likec4Sources!, projectionSource.sourceFingerprint ?? manifestRaw.modelFingerprint)
   const authoredView = request.viewId === 'full-model'
     ? undefined
     : (request.model === 'semantic-model'
@@ -354,7 +358,7 @@ export async function handleProjection(
   let usedLikec4 = likec4
   let usedPaths = paths
   let projectionView: LayoutedView | undefined
-  if (adhocPredicates && likec4) {
+  if (adhocPredicates) {
     try {
       projectionView = await layoutProjectionView(
         likec4, adhocPredicates, context.projectId, request.viewId === 'full-model',
@@ -363,7 +367,7 @@ export async function handleProjection(
       // The before-after union can exceed Graphviz routing capacity on large Candidates;
       // retry the diff-driven visible set against the candidate-only target sources.
       // Removed ghosts are dropped in this deterministic fallback.
-      if (request.model !== 'candidate' || request.mode !== 'diff-only' || !source.likec4Sources || !context.loadSources) throw error
+      if (request.model !== 'candidate' || request.mode !== 'diff-only') throw error
       const targetLikec4 = await context.loadSources(source.likec4Sources, source.sourceFingerprint ?? manifestRaw.modelFingerprint)
       const targetPaths = source.likec4ElementPaths ?? {}
       const targetBoundary = new Set((source.architecture?.elements ?? []).map(element => element.declaration.identity))
@@ -377,10 +381,9 @@ export async function handleProjection(
       usedPaths = targetPaths
     }
   } else {
-    projectionView = await (likec4 ? likec4.diagrams(context.projectId) : context.views.diagrams(context.projectId))
-      .then(diagrams => diagrams.find(view => view.id === diagramId))
+    projectionView = await likec4.diagrams(context.projectId).then(diagrams => diagrams.find(view => view.id === diagramId))
   }
-  const enrichedProjectionView = projectionView && usedLikec4
+  const enrichedProjectionView = projectionView
     ? attachRelationshipMetadata(projectionView, await buildRelationshipMap(usedLikec4), usedPaths, source.diff?.entries)
     : projectionView
   const view = enrichedProjectionView

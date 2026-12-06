@@ -29,6 +29,7 @@ export interface ViewLaunchOptions {
   projectRoot: string;
   likec4SourceDir: string;
   changeManifestFile: string;
+  setRefreshFailureReporter?: (report: (revision: number, issue: ChangeDiagnostic) => void) => void;
   listen?: string;
   port?: number;
   json?: boolean;
@@ -56,7 +57,7 @@ export function findXirangProjectRoot(startPath: string): string | undefined {
   }
 }
 
-export const launchEmbeddedLikeC4: ViewLauncher = async ({ likec4SourceDir, changeManifestFile, listen, port, json }) => {
+export const launchEmbeddedLikeC4: ViewLauncher = async ({ likec4SourceDir, changeManifestFile, setRefreshFailureReporter, listen, port, json }) => {
   const args = [
     'start',
     likec4SourceDir,
@@ -69,7 +70,9 @@ export const launchEmbeddedLikeC4: ViewLauncher = async ({ likec4SourceDir, chan
   if (port !== undefined) {
     args.push('--port', String(port));
   }
-  await runLikeC4(args, { json });
+  await runLikeC4(args, { json, ...(setRefreshFailureReporter ? {
+    onServerReady: send => setRefreshFailureReporter((revision, issue) => send({ type: 'xirang-refresh-failed', revision, issue })),
+  } : {}) });
 };
 
 function runtimeLikeC4(model: SemanticModel): { likec4Sources: Record<string, string>; likec4ElementPaths: Record<string, string> };
@@ -134,6 +137,7 @@ export interface ViewRuntimeCandidateSource {
   label: 'Candidate';
   source: 'candidate';
   valid: boolean;
+  comparisonUnavailable?: boolean;
   semanticModelFingerprint?: string;
   sourceFingerprint?: string;
   diffSourceFingerprint?: string;
@@ -161,6 +165,7 @@ export interface ViewRuntimeAuthoredView extends ResolvedViewSelection {
 
 export interface ViewRuntimeSnapshot {
   version: 5;
+  refreshRevision?: number;
   modelFingerprint: string;
   model: ViewRuntimeSemanticModel;
   authoredViews: Record<string, ViewRuntimeAuthoredView>;
@@ -455,6 +460,7 @@ async function buildCandidateSources(
       label: 'Candidate',
       source: 'candidate',
       valid: candidateValid,
+      ...(result.comparison.baseline === 'invalid' ? { comparisonUnavailable: true } : {}),
       ...(result.comparison.baseline === 'formal' ? { semanticModelFingerprint: result.comparison.formalFingerprint } : {}),
       ...(sourceFingerprint ? { sourceFingerprint } : {}),
       ...(runtime.partitionFingerprints ? { partitionFingerprints: runtime.partitionFingerprints } : {}),
@@ -510,32 +516,27 @@ export async function buildViewRuntimeSnapshot(
   if (workspaceError) throw new Error(`${workspaceError.code}: ${workspaceError.message}`);
   const diagnostics = formalBaselineDiagnostics(baseline);
   const freshModel = buildSemanticModelSource(formal, projectRoot, diagnostics);
-  if (options.onlyCandidate) {
-    // A Candidate-only edit cannot change the formal model; reuse its derived sources when
-    // the fingerprint is unchanged and fall back to a full rebuild otherwise (e.g. a
-    // dropped watcher event during promotion).
-    const previous = options.previous;
-    if (previous && previous.model.sourceFingerprint === freshModel.sourceFingerprint
-      && JSON.stringify(previous.model.diagnostics) === JSON.stringify(diagnostics)
-      && previous.model.contractFingerprint === freshModel.contractFingerprint) {
-      const { candidate: _previousCandidate, ...rest } = previous;
-      const nextCandidate = await buildCandidateSources(projectRoot, formal);
-      const candidate = nextCandidate ? retainLastKnownGood(nextCandidate, previous.candidate) : undefined;
-      return { ...rest, ...(candidate ? { candidate } : {}) };
-    }
+  const prior = options.previous;
+  const sameFormal = prior?.model.sourceFingerprint === freshModel.sourceFingerprint
+    && prior.model.contractFingerprint === freshModel.contractFingerprint
+    && JSON.stringify(prior.model.diagnostics) === JSON.stringify(diagnostics);
+  if (options.onlyCandidate && sameFormal) {
+    const { candidate: previousCandidate, ...rest } = prior;
+    const nextCandidate = await buildCandidateSources(projectRoot, formal);
+    const candidate = nextCandidate ? retainLastKnownGood(nextCandidate, previousCandidate) : undefined;
+    return { ...rest, ...(candidate ? { candidate } : {}) };
   }
   const changes = await listActiveChanges(projectRoot);
   const previous = options.previous?.changes ?? {};
   const entries = await Promise.all(
     changes.map(async change => {
-      const cached = options.onlyChange && options.onlyChange !== change ? previous[change] : undefined;
+      const cached = sameFormal && options.onlyChange && options.onlyChange !== change ? previous[change] : undefined;
       return [change, cached ?? retainLastKnownGood(await buildChangeDerivedView(projectRoot, change, formal, diagnostics), previous[change])] as const;
     }),
   );
   const sources = Object.fromEntries(entries);
 
   const candidateSources = await buildCandidateSources(projectRoot, formal);
-  const prior = options.previous;
   const semanticModel = !freshModel.valid && prior
     ? { ...prior.model, valid: false, diagnostics }
     : freshModel;
@@ -615,6 +616,38 @@ function cachePublicationIssue(target: string, error: unknown): ChangeDiagnostic
   return { level: 'ERROR', code: 'VIEW_CACHE_PUBLICATION_FAILED', path: target, message: describeError(error) };
 }
 
+/** Do not publish projections computed against a Formal model whose cache did not commit. */
+function withoutUnpublishedFormal(
+  next: ViewRuntimeSnapshot,
+  model: ViewRuntimeSemanticModel,
+  authoredViews: ViewRuntimeSnapshot['authoredViews'],
+  issue: ChangeDiagnostic,
+): ViewRuntimeSnapshot {
+  const formalIssue = { ...issue, source: 'formal' as const };
+  const changes = Object.fromEntries(Object.entries(next.changes).map(([name, source]) => [name, {
+    change: source.change,
+    label: source.label,
+    valid: false,
+    comparisonUnavailable: true,
+    targetUnavailable: true,
+    diagnostics: [formalIssue, ...source.diagnostics],
+    ...(source.changePlan ? { changePlan: source.changePlan } : {}),
+  }]));
+  let candidate = next.candidate;
+  if (candidate) {
+    const { semanticModelFingerprint: discardedBaseline, diff: discardedDiff, diffArchitecture: discardedArchitecture,
+      diffSourceFingerprint: discardedFingerprint, diffLikec4Sources: discardedSources,
+      diffLikec4ElementPaths: discardedPaths, ...target } = candidate;
+    candidate = {
+      ...target,
+      sourceFingerprint: target.likec4Sources ? runtimeFingerprint(target.likec4Sources) : undefined,
+      comparisonUnavailable: true,
+      diagnostics: [formalIssue, ...target.diagnostics],
+    };
+  }
+  return { ...next, model, modelFingerprint: model.sourceFingerprint, authoredViews, candidate, changes };
+}
+
 export class ViewCommand {
   constructor(private readonly launch: ViewLauncher = launchEmbeddedLikeC4) {}
 
@@ -626,18 +659,19 @@ export class ViewCommand {
 
     const snapshotDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-view-'));
     try {
-      let runtimeSnapshot = await buildViewRuntimeSnapshot(projectRoot);
+      let runtimeSnapshot: ViewRuntimeSnapshot = { ...await buildViewRuntimeSnapshot(projectRoot), refreshRevision: 0 };
       // The server must keep watching the same directory. After a degraded startup,
       // publish to the persistent cache as well as the isolated live directory on recovery.
       const cache = likec4CacheDir(projectRoot);
       let live = runtimeSnapshot.model.valid ? cache : path.join(snapshotDirectory, 'sources');
       const published = new Map<string, string>();
       const publish = async (directory: string, model: ViewRuntimeSemanticModel) => {
-        if (published.get(directory) === model.sourceFingerprint) return;
+        if (published.get(directory) === model.sourceFingerprint) return false;
         // After a failed publication the bytes at this destination are unconfirmed.
         published.delete(directory);
         await publishLikeC4Directory(directory, Object.entries(model.likec4Sources));
         published.set(directory, model.sourceFingerprint);
+        return true;
       };
       try {
         await publish(live, runtimeSnapshot.model);
@@ -651,10 +685,13 @@ export class ViewCommand {
         } catch (fallbackError) {
           throw new AggregateError([error, fallbackError], 'Unable to publish the managed LikeC4 cache or start its temporary fallback');
         }
-        runtimeSnapshot = { ...runtimeSnapshot, model, modelFingerprint: model.sourceFingerprint, authoredViews: {} };
+        runtimeSnapshot = withoutUnpublishedFormal(runtimeSnapshot, model, {}, issue);
         diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
       }
       const changeManifestFile = await writeViewRuntimeSnapshot(runtimeSnapshot, snapshotDirectory);
+      let revision = 0;
+      let reportRefreshFailure: ((revision: number, issue: ChangeDiagnostic) => void) | undefined;
+      let pendingRefreshFailure: { revision: number; issue: ChangeDiagnostic } | undefined;
       let sourceWatcher: FSWatcher | undefined;
       let refreshTimer: NodeJS.Timeout | undefined;
       let refreshing = Promise.resolve();
@@ -669,6 +706,7 @@ export class ViewCommand {
         refreshCandidate = false;
         refreshChanges.clear();
         refreshing = refreshing.then(async () => {
+          const refreshRevision = ++revision;
           let next = runtimeSnapshot;
           if (all) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
           else {
@@ -679,23 +717,36 @@ export class ViewCommand {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyCandidate: true });
             }
           }
+          const written = new Set<string>();
           if (next.model.valid) {
             let publishing = cache;
             try {
-              await publish(cache, next.model);
+              if (await publish(cache, next.model)) written.add(cache);
               publishing = live;
-              await publish(live, next.model);
+              if (await publish(live, next.model)) written.add(live);
             } catch (error) {
+              for (const directory of written) published.delete(directory);
+              written.clear();
               const issue = cachePublicationIssue(publishing, error);
               const model = { ...runtimeSnapshot.model, valid: false, diagnostics: [...next.model.diagnostics, issue] };
-              next = { ...next, model, modelFingerprint: model.sourceFingerprint, authoredViews: runtimeSnapshot.authoredViews };
+              next = withoutUnpublishedFormal(next, model, runtimeSnapshot.authoredViews, issue);
               diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
             }
           }
-          await writeViewRuntimeSnapshot(next, snapshotDirectory);
+          next = { ...next, refreshRevision };
+          try {
+            await writeViewRuntimeSnapshot(next, snapshotDirectory);
+          } catch (error) {
+            for (const directory of written) published.delete(directory);
+            throw error;
+          }
           runtimeSnapshot = next;
+          pendingRefreshFailure = undefined;
         }).catch(error => {
-          diagnostic(`View refresh failed: ${describeError(error)}`, 'VIEW_RUNTIME_REFRESH_FAILED', options.json);
+          const issue: ChangeDiagnostic = { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message: describeError(error) };
+          if (reportRefreshFailure) reportRefreshFailure(revision, issue);
+          else pendingRefreshFailure = { revision, issue };
+          diagnostic(`View refresh failed: ${issue.message}`, issue.code, options.json);
         });
       };
       try {
@@ -720,6 +771,13 @@ export class ViewCommand {
           projectRoot,
           likec4SourceDir: live,
           changeManifestFile,
+          setRefreshFailureReporter: report => {
+            reportRefreshFailure = report;
+            if (pendingRefreshFailure) {
+              report(pendingRefreshFailure.revision, pendingRefreshFailure.issue);
+              pendingRefreshFailure = undefined;
+            }
+          },
           listen: options.listen,
           port: options.port,
           json: options.json,

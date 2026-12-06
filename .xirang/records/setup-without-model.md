@@ -65,6 +65,13 @@ entries:
     nature: normative
     decision: accepted
     content: Semantic Model 文本是权威，浏览器的 LikeC4 磁盘缓存只从当前来源文本构建，不从旧缓存恢复，也不为恢复保留磁盘备份。来源有效就生成并发布新缓存；构建或发布失败显示具体诊断，不把半成品当成当前 Browser 结果；来源修好后重新构建。已打开页面可继续显示已加载的上次有效图，但必须明确标注不是当前结果；冷启动不把旧磁盘缓存当成有效模型。原有 Formal 比较与交付门禁不放宽，Formal 修好后不继续沿用比较不可用的旧标记。
+  - identity: browser-published-snapshot-only
+    nature: normative
+    decision: accepted
+    content: |-
+      语义文本继续作为权威，Browser 从文本重建生成物。首屏、投影和比较都只读取同一次已验证且已发布的快照，不回退到磁盘缓存。
+      生成、验证或发布失败时，Browser 显示具体原因，不把失败版本的图或 Formal 比较基准显示为当前结果。
+      自身有效的 Candidate 仍可独立浏览；该能力不等于可以与未发布的 Formal 比较。
 structure:
   elements: []
   relationships: []

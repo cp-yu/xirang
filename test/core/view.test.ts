@@ -90,6 +90,7 @@ describe('ViewCommand', () => {
       port: undefined,
       json: undefined,
       changeManifestFile: expect.stringContaining('xirang-change-manifest.json'),
+      setRefreshFailureReporter: expect.any(Function),
     });
     expect((await fs.readdir(likec4CacheDir(tempDir))).sort())
       .toEqual(['likec4.config.json', 'model.c4', 'relations.c4', 'specification.c4', 'views.c4']);
@@ -946,7 +947,10 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     expect(after.changes).toBe(before.changes);
   });
 
-  it.for(['none', 'transient EPERM', 'persistent EPERM'] as const)('refreshes only the Candidate through the watcher (rename failure: %s)', async (failure, ctx) => {
+  it.for([
+    ['none', 'ready'], ['transient EPERM', 'ready'], ['persistent EPERM', 'ready'],
+    ['persistent EPERM', 'ready after failure'], ['persistent EPERM', 'ready after recovery'],
+  ] as const)('refreshes only the Candidate through the watcher (rename failure: %s, server: %s)', async ([failure, readiness], ctx) => {
     if (!(await fsWatchSupported())) return ctx.skip();
     await writeProjectModel(tempDir, minimalModel());
     await writeChangeDelta(tempDir, 'test-change', {
@@ -956,6 +960,9 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     await writeModel(candidateRoot, minimalModel());
 
     const launch: ViewLauncher = async options => {
+      const reportFailure = vi.fn();
+      const ready = () => options.setRefreshFailureReporter?.(reportFailure);
+      if (readiness === 'ready') ready();
       const readManifest = async () => JSON.parse(
         await fs.readFile(options.changeManifestFile, 'utf8'),
       ) as ViewRuntimeSnapshot;
@@ -983,6 +990,12 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
             code: 'VIEW_RUNTIME_REFRESH_FAILED', message: 'View refresh failed: EPERM: manifest is held open',
           })), { timeout: 10_000, interval: 20 });
           expect(attempts).toBe(5);
+          if (readiness === 'ready after failure') ready();
+          if (readiness !== 'ready after recovery') {
+            expect(reportFailure).toHaveBeenCalledWith(1, expect.objectContaining({
+              code: 'VIEW_RUNTIME_REFRESH_FAILED', message: 'EPERM: manifest is held open',
+            }));
+          }
           expect(await readManifest()).toEqual(before);
           expect(await fs.readdir(path.dirname(options.changeManifestFile)))
             .toEqual([path.basename(options.changeManifestFile)]);
@@ -993,6 +1006,10 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
         for (let attempt = 0; attempt < 500; attempt += 1) {
           const after = await readManifest();
           if (after.candidate?.sourceFingerprint !== before.candidate?.sourceFingerprint) {
+            if (readiness === 'ready after recovery') {
+              ready();
+              expect(reportFailure).not.toHaveBeenCalled();
+            }
             expect(attempts).toBeGreaterThanOrEqual(failure === 'transient EPERM' ? 2 : 1);
             expect(error).toHaveBeenCalledTimes(failure === 'persistent EPERM' ? 1 : 0);
             expect(after.model.sourceFingerprint).toBe(before.model.sourceFingerprint);
@@ -1103,6 +1120,13 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
       const unit = path.join(formal, 'elements', 'root.md');
       const original = await fs.readFile(unit, 'utf8');
       const cache = likec4CacheDir(tempDir);
+      if (mode === 'warm') {
+        const candidate = await writeCandidateSource(tempDir);
+        await writeModel(candidate, minimalModel({ elements: [{ identity: 'candidate.child', title: 'Independent candidate' }] }));
+        await writeChangeDelta(tempDir, 'uses-formal', {
+          'elements/child.md': elementUnit({ identity: 'child', kind: 'capability', parent: 'root' }).replace('---\n', '---\noperation: ADDED\n'),
+        });
+      }
       if (mode === 'cold') {
         await new ViewCommand(async () => undefined).execute(tempDir);
         await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: 7'));
@@ -1130,6 +1154,14 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
               expect(failure.model.valid).toBe(false);
               expect(failure.modelFingerprint).toBe(before.modelFingerprint);
               expect(failure.model.likec4Sources).toEqual(before.model.likec4Sources);
+              if (mode === 'warm') {
+                expect(failure.candidate).toMatchObject({ valid: true, comparisonUnavailable: true });
+                expect(failure.candidate?.likec4Sources).toEqual(before.candidate?.likec4Sources);
+                expect(failure.candidate?.diff).toBeUndefined();
+                expect(failure.candidate?.diffLikec4Sources).toBeUndefined();
+                expect(failure.changes['uses-formal']).toMatchObject({ valid: false, targetUnavailable: true });
+                expect(failure.changes['uses-formal']?.likec4Sources).toBeUndefined();
+              }
             }
             if (mode === 'warm') await fs.writeFile(unit, original);
             else await fs.rename(formal, path.join(tempDir, 'old-model'));
@@ -1137,6 +1169,10 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
             const recovered = await readManifest();
             expect(recovered.modelFingerprint).toBe(before.modelFingerprint);
             expect(recovered.model.diagnostics).toEqual([]);
+            if (mode === 'warm') {
+              expect(recovered.candidate?.diff).toBeDefined();
+              expect(recovered.changes['uses-formal']?.valid).toBe(true);
+            }
             for (const directory of new Set([cache, live])) {
               expect((await fs.readdir(directory)).sort()).toEqual(Object.keys(recovered.model.likec4Sources).sort());
               for (const [file, bytes] of Object.entries(recovered.model.likec4Sources)) {

@@ -6,7 +6,7 @@ import { type XirangRuntimeManifest, type XirangViewSource, useXirangViewSources
 import { HttpProjectionLoader } from './HttpProjectionLoader'
 import type { SearchParams } from '../searchParams'
 import { selectDiagramSnapshot, useDiagramActorRef, useDiagramSelector } from '@likec4/diagram'
-import { type DiagramView } from '@likec4/core/types'
+import type { DiagramView } from '@likec4/core/types'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { createContext, type PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -52,15 +52,7 @@ export interface ProjectionRequestDescriptor {
   focus: string | null
   expanded: string[]
   expectedFingerprint: string
-}
-
-export interface ProjectionRequestDescriptor {
-  viewId: string
-  model: SemanticBrowserModelSelection
-  mode: SemanticBrowserMode
-  focus: string | null
-  expanded: string[]
-  expectedFingerprint: string
+  expectedRefreshRevision?: number
 }
 
 export interface SemanticBrowserProjectionLoader<T = unknown> {
@@ -174,7 +166,8 @@ function clampState(state: SemanticBrowserState, manifest: SemanticBrowserManife
   const allowed = focusableIdentities(normalizedState, manifest)
   const focus = state.focus && allowed.has(state.focus) ? state.focus : null
   const expanded = new Set([...state.expanded].filter(identity => allowed.has(identity)))
-  const presentationMode = normalizeMode(modelSelection, state.presentationMode)
+  const comparisonUnavailable = sourceForModel(manifest, modelSelection)?.comparisonUnavailable
+  const presentationMode = comparisonUnavailable ? 'complete' : normalizeMode(modelSelection, state.presentationMode)
   return { modelSelection, viewSelection, presentationMode, focus, expanded }
 }
 
@@ -183,7 +176,10 @@ export function reconcileSemanticBrowserState(
   manifest: SemanticBrowserManifest,
 ): SemanticBrowserState {
   const modelRemoved = state.modelSelection !== 'semantic-model' && !validModels(manifest).has(state.modelSelection)
-  return clampState(modelRemoved ? { ...state, expanded: new Set() } : state, manifest)
+  const next = clampState(modelRemoved ? { ...state, expanded: new Set() } : state, manifest)
+  return next.modelSelection === state.modelSelection && next.viewSelection === state.viewSelection
+    && next.presentationMode === state.presentationMode && next.focus === state.focus
+    && next.expanded.size === state.expanded.size && [...next.expanded].every(id => state.expanded.has(id)) ? state : next
 }
 
 export function createSemanticBrowserState(
@@ -301,34 +297,8 @@ export function SemanticBrowserControllerProvider({
   return <SemanticBrowserControllerContext.Provider value={value}>{children}</SemanticBrowserControllerContext.Provider>
 }
 
-export function SemanticBrowserRuntimeProvider({
-  loader,
-  children,
-}: PropsWithChildren<{
-  loader: { manifest?(signal: AbortSignal): Promise<unknown>; subscribeManifest?(listener: () => void): () => void }
-}>) {
-  const [manifest, setManifest] = useState<SemanticBrowserManifest | null>(null)
-  useEffect(() => {
-    if (!loader.manifest) return
-    let active = true
-    let controller = new AbortController()
-    const load = () => {
-      controller.abort()
-      controller = new AbortController()
-      void loader.manifest!(controller.signal).then(payload => {
-        if (!active || controller.signal.aborted) return
-        setManifest(payload as SemanticBrowserManifest)
-      }).catch(() => undefined)
-    }
-    load()
-    const unsubscribe = loader.subscribeManifest?.(load)
-    return () => {
-      active = false
-      controller.abort()
-      unsubscribe?.()
-    }
-  }, [loader])
-
+export function SemanticBrowserRuntimeProvider({ children }: PropsWithChildren) {
+  const { manifest } = useXirangViewSources()
   if (!manifest) return <>{children}</>
   return <SemanticBrowserControllerProvider manifest={manifest}>{children}</SemanticBrowserControllerProvider>
 }
@@ -365,33 +335,40 @@ export function SemanticBrowserRouteSync() {
     if (!controller) return
     runtime.select(controller.state.viewSelection)
     const abort = new AbortController()
-    const request = projectionRequestForSemanticBrowser(controller.state, controller.manifest.modelFingerprint)
-    // Defer the request by one microtask and check the abort signal before sending so
-    // React StrictMode's mount→cleanup→mount double-fire in dev never ships a
-    // throwaway projection request that the cleanup would abort anyway.
+    const source = sourceForModel(controller.manifest, controller.state.modelSelection)
+    const state = source?.comparisonUnavailable ? { ...controller.state, presentationMode: 'complete' as const } : controller.state
+    const request = projectionRequestForSemanticBrowser(state, controller.manifest.modelFingerprint)
+    const revision = runtime.manifest?.refreshRevision ?? 0
+    request.expectedRefreshRevision = revision
+    const comparisonLayout = request.mode === 'diff-only'
+    const renderFingerprint = comparisonLayout ? source?.comparisonRenderFingerprint : source?.renderFingerprint
+    const selection = {
+      viewId: request.viewId,
+      model: request.model,
+      frameKey: JSON.stringify([comparisonLayout, request.focus, request.expanded]),
+      presentationMode: request.mode,
+      ...(renderFingerprint ? { renderFingerprint } : {}),
+      mode: request.mode === 'diff-only' ? 'diff' as const : 'full' as const,
+      showDiff: request.mode !== 'complete',
+      revision,
+    }
+    runtime.applyBrowserProjection(selection)
+    // Avoid sending the throwaway request created by StrictMode's mount/cleanup sequence.
     void Promise.resolve().then(async () => {
       if (abort.signal.aborted) return
       try {
         const result = await projectionLoader.load(request, abort.signal)
         if (abort.signal.aborted) return
-        runtime.applyBrowserProjection({
-          viewId: controller.state.viewSelection,
-          model: controller.state.modelSelection,
-          mode: controller.state.presentationMode === 'diff-only' ? 'diff' : 'full',
-          showDiff: controller.state.presentationMode !== 'complete',
-          projectionKey: result.projectionKey,
-          view: result.view,
-        })
-        // The controller (URL / selection) is the single source of truth for focus.
-        // Drive the actor once per projection apply rather than reactively, so the
-        // controller→actor and actor→controller syncs cannot fight and oscillate.
+        runtime.applyBrowserProjection({ ...selection, projectionKey: result.projectionKey, view: result.view })
         actorRef.send({ type: 'navigate.focus', focusIdentity: request.focus ?? null, replaceHistory: true })
       } catch (error) {
-        if (!abort.signal.aborted) console.error('Unable to load Semantic Browser projection', error)
+        if (!abort.signal.aborted) {
+          runtime.applyBrowserProjection({ ...selection, error: error instanceof Error ? error.message : String(error) })
+        }
       }
     })
     return () => abort.abort()
-  }, [controller?.manifest.modelFingerprint, controller?.state, runtime.applyBrowserProjection, runtime.select])
+  }, [controller?.manifest.modelFingerprint, controller?.state, runtime.manifest?.refreshRevision, runtime.applyBrowserProjection, runtime.select])
 
   useEffect(() => {
     if (!controller) return
@@ -535,7 +512,7 @@ function SemanticBrowserControlsSelects() {
     ...(manifest.candidate ? [{ value: 'candidate', label: manifest.candidate.label ?? 'Candidate' }] : []),
     ...Object.entries(manifest.changes).map(([id, change]) => ({ value: `change:${id}`, label: change.label })),
   ]
-  const modeOptions = state.modelSelection === 'semantic-model'
+  const modeOptions = state.modelSelection === 'semantic-model' || sourceForModel(manifest, state.modelSelection)?.comparisonUnavailable
     ? [
         { value: 'complete', label: 'Complete' },
         { value: 'complete-with-diff', label: 'Complete with diff', disabled: true },

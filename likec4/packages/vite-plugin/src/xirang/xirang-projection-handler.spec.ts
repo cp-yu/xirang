@@ -16,7 +16,7 @@ function makeManifest(fingerprint = FINGERPRINT) {
   return JSON.stringify({
     version: 5,
     modelFingerprint: fingerprint,
-    model: { contracts: {} },
+    model: { contracts: {}, likec4Sources: { 'model.c4': 'model {}' } },
     authoredViews: {},
     changes: {},
   })
@@ -152,7 +152,7 @@ describe('handleProjection', () => {
   function makeContext(overrides: { views?: { diagrams: () => Promise<LayoutedView[]> } } = {}) {
     return {
       readManifest: async () => makeManifest(),
-      views: overrides.views ?? { diagrams: async (_projectId?: string) => [fakeView('full-model')] },
+      loadSources: async () => overrides.views ?? { diagrams: async (_projectId?: string) => [fakeView('full-model')] },
       cache: new ProjectionCache<ReturnType<typeof handleProjection> extends Promise<infer T> ? T : never>(50),
       projectId: 'xirang',
     }
@@ -177,6 +177,38 @@ describe('handleProjection', () => {
     expect(diagrams).not.toHaveBeenCalled()
   })
 
+  it('rejects and invalidates the previous projection revision even with the same Formal fingerprint', async () => {
+    const diagrams = vi.fn(async () => [fakeView('full-model')])
+    const ctx = makeContext({ views: { diagrams } })
+    let refreshRevision = 1
+    ctx.readManifest = async () => JSON.stringify({ ...JSON.parse(makeManifest()), refreshRevision })
+
+    const first = await handleProjection({ ...validRequest, expectedRefreshRevision: 1 }, ctx)
+    refreshRevision = 2
+    await expect(handleProjection({ ...validRequest, expectedRefreshRevision: 1 }, ctx))
+      .rejects.toMatchObject({ statusCode: 409 })
+    expect(diagrams).toHaveBeenCalledTimes(1)
+
+    const next = await handleProjection({ ...validRequest, expectedRefreshRevision: 2 }, ctx)
+    expect(next.projectionKey).not.toBe(first.projectionKey)
+    expect(diagrams).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['candidate', 'change:next'] as const)('never renders another source for unavailable %s', async model => {
+    const diagnostics = [{ message: 'Cannot publish the selected model' }]
+    const unavailable = { diagnostics }
+    const loadSources = vi.fn(async () => ({ diagrams: async () => [fakeView('full-model')] }))
+    const ctx = { ...makeContext(), loadSources, readManifest: async () => JSON.stringify({
+      ...JSON.parse(makeManifest()), candidate: unavailable, changes: { next: unavailable },
+    }) }
+    for (const mode of ['complete', 'complete-with-diff', 'diff-only'] as const) {
+      await expect(handleProjection({ ...validRequest, model, mode }, ctx)).rejects.toMatchObject({
+        statusCode: 422, message: diagnostics[0]!.message,
+      })
+    }
+    expect(loadSources).not.toHaveBeenCalled()
+  })
+
   it('loads a Change target through its root-lowered LikeC4 sources', async () => {
     const diagrams = vi.fn(async () => [fakeView('full-model')])
     const loadSources = vi.fn(async () => ({ diagrams }))
@@ -189,7 +221,6 @@ describe('handleProjection', () => {
         authoredViews: {},
         changes: { next: { likec4Sources: { 'model.c4': 'model {}' } } },
       }),
-      views: { diagrams: vi.fn(async () => []) },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -218,7 +249,6 @@ describe('handleProjection', () => {
           },
         },
       }),
-      views: { diagrams: vi.fn(async () => []) },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -245,7 +275,6 @@ describe('handleProjection', () => {
           },
         },
       }),
-      views: { diagrams: vi.fn(async () => []) },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -289,7 +318,6 @@ describe('handleProjection', () => {
     }
     const make = (mode: ProjectionRequest['mode']) => handleProjection({ ...validRequest, model: 'change:next', mode }, {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -331,7 +359,6 @@ describe('handleProjection', () => {
     }
     const context = {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -366,7 +393,6 @@ describe('handleProjection', () => {
     }
     const context = {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -491,7 +517,6 @@ describe('handleProjection Candidate sources', () => {
     }
     return {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -540,7 +565,6 @@ describe('handleProjection Candidate sources', () => {
     const loadSources = vi.fn(async () => ({ diagrams: async () => [], viewsService: { adhocView } }))
     await handleProjection(baseRequest, {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -577,7 +601,6 @@ describe('handleProjection Candidate sources', () => {
       { viewId: 'scoped', model: 'change:next', mode: 'complete', focus: null, expanded: [], expectedFingerprint: FINGERPRINT },
       {
         readManifest: async () => JSON.stringify(manifest),
-        views: { diagrams: async () => [] },
         loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
         cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
         projectId: 'xirang',
@@ -686,7 +709,6 @@ describe('handleProjection Candidate sources', () => {
           diff: { entries: [{ kind: 'element-declaration', identity: 'removed' }] },
         },
       }),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -731,7 +753,6 @@ describe('handleProjection Candidate sources', () => {
           diff: { entries: [{ kind: 'element-declaration', identity: 'a.child' }] },
         },
       }),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -800,7 +821,6 @@ describe('official LikeC4 pipeline integration', () => {
     }
     const makeContext = () => ({
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async (input: Record<string, string>) => (await import('@likec4/language-services/node')).fromSources(input),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -887,7 +907,6 @@ describe('official LikeC4 pipeline integration', () => {
     }
     const context = {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async (input: Record<string, string>) => (await import('@likec4/language-services/node')).fromSources(input),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -944,7 +963,6 @@ describe('official LikeC4 pipeline integration', () => {
     }
     const context = {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async (input: Record<string, string>) => (await import('@likec4/language-services/node')).fromSources(input),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',

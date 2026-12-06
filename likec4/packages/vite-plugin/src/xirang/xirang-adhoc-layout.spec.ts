@@ -97,7 +97,6 @@ describe('handleProjection layout', () => {
       { viewId, model: selection, mode: 'complete', focus: null, expanded: [], expectedFingerprint: 'fp' },
       {
         readManifest: async () => JSON.stringify(manifest),
-        views: { diagrams: async () => [] },
         loadSources: async () => ({ diagrams: async () => [], ...likec4 }),
         cache: new ProjectionCache(50),
         projectId: 'xirang',

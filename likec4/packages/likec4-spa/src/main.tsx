@@ -11,7 +11,7 @@ const contractLoader = new HttpContractLoader(fetch, likec4hot)
 createRoot(document.getElementById('likec4-root')!).render(
   <StrictMode>
     <XirangContractLoaderProvider loader={contractLoader}>
-      <SemanticBrowserRuntimeProvider loader={contractLoader}>
+      <SemanticBrowserRuntimeProvider>
         <Routes />
       </SemanticBrowserRuntimeProvider>
     </XirangContractLoaderProvider>

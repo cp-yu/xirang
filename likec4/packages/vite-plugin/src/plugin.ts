@@ -15,6 +15,7 @@ import { iconBundlePlugin } from './icon-bundle-plugin'
 import { logger } from './logger'
 import { assertXirangManifest, assertXirangProject, parseXirangContractSource, readXirangContract, XirangContractError, type XirangRuntimeManifestSnapshot } from './xirang/xirang-contract-handler'
 import { BaseModelCache } from './xirang/base-model-cache'
+import { validateRuntimeManifest } from './xirang/validate-runtime-manifest'
 import { ProjectionCache } from './xirang/projection-cache'
 import { handleProjection, parseProjectionRequest, type ProjectionResponse } from './xirang/xirang-projection-handler'
 import { enablePluginRPC } from './rpc'
@@ -202,6 +203,8 @@ export function LikeC4VitePlugin({
   ...pluginOpts
 }: LikeC4VitePluginOptions): PluginOption {
   let likec4: LikeC4LanguageServices
+  let formalRuntime: LikeC4LanguageServices | undefined
+  let acceptedManifest: XirangRuntimeManifestSnapshot | undefined
   let assetsDir: string
   let rpcEnabled = false
   let ai: AIOptions | undefined = undefined
@@ -239,7 +242,7 @@ export function LikeC4VitePlugin({
       isAIAvailable,
       ai,
       assetsDir,
-      likec4,
+      get likec4() { return formalRuntime ?? likec4 },
       logger,
       ...value,
     }
@@ -358,23 +361,19 @@ export function LikeC4VitePlugin({
       },
     },
 
-    async transformIndexHtml(html) {
-      if (!xirangChangeManifest) return html
-      try {
-        const payload = (await fs.readFile(xirangChangeManifest, 'utf8'))
-          .replaceAll('<', '\\u003c')
-          .replaceAll('\u2028', '\\u2028')
-          .replaceAll('\u2029', '\\u2029')
-        return {
-          html,
-          tags: [{
-            tag: 'script',
-            children: `globalThis.__OPSX_RUNTIME__=${payload}`,
-            injectTo: 'head-prepend',
-          }],
-        }
-      } catch {
-        return html
+    transformIndexHtml(html) {
+      if (!acceptedManifest) return html
+      const payload = JSON.stringify(acceptedManifest)
+        .replaceAll('<', '\\u003c')
+        .replaceAll('\u2028', '\\u2028')
+        .replaceAll('\u2029', '\\u2029')
+      return {
+        html,
+        tags: [{
+          tag: 'script',
+          children: `globalThis.__OPSX_RUNTIME__=${payload}`,
+          injectTo: 'head-prepend',
+        }],
       }
     },
 
@@ -390,25 +389,62 @@ export function LikeC4VitePlugin({
 
       if (xirangChangeManifest) {
         const xirangProjectionCache = new ProjectionCache<ProjectionResponse>(200)
-        const xirangBaseModelCache = new BaseModelCache(sources => fromSources(sources))
-        let acceptedManifestRaw = await fs.readFile(xirangChangeManifest, 'utf8')
-        const initialManifest = JSON.parse(acceptedManifestRaw) as unknown
-        assertXirangManifest(initialManifest)
-        let acceptedManifest: XirangRuntimeManifestSnapshot = initialManifest
-        const sourceEntries = (manifest: XirangRuntimeManifestSnapshot) => [
-          [manifest.model.sourceFingerprint ?? manifest.modelFingerprint, manifest.model.likec4Sources] as const,
-          ...Object.values(manifest.changes).flatMap(source => [
-            [source.sourceFingerprint, source.likec4Sources] as const,
-            [source.diffSourceFingerprint, source.diffLikec4Sources] as const,
-          ]),
-          [manifest.candidate?.sourceFingerprint, manifest.candidate?.likec4Sources] as const,
-          [manifest.candidate?.diffSourceFingerprint, manifest.candidate?.diffLikec4Sources] as const,
-        ].filter((entry): entry is readonly [string, Record<string, string>] => !!entry[0] && !!entry[1])
-        const prewarmManifest = async (manifest: XirangRuntimeManifestSnapshot) => {
-          await Promise.all(sourceEntries(manifest).map(([fingerprint, sources]) => xirangBaseModelCache.get(fingerprint, sources)))
+        const xirangBaseModelCache = new BaseModelCache(sources => fromSources(sources, { throwIfInvalid: true }))
+        let acceptedFile = ''
+        let acceptedRevision = 0
+        let failureRevision = 0
+        let refresh = Promise.resolve()
+        const notify = () => server.hot.send(xirangChangeManifestChangedEvent, {})
+        const reportFailure = (revision: number, issue: NonNullable<XirangRuntimeManifestSnapshot['refreshIssue']>) => {
+          if (!acceptedManifest || revision <= acceptedRevision || revision < failureRevision) return
+          failureRevision = revision
+          acceptedManifest = { ...acceptedManifest, refreshIssue: issue }
+          notify()
         }
-        await prewarmManifest(acceptedManifest)
-        server.httpServer?.once('close', () => void xirangBaseModelCache.dispose())
+        const onParentMessage = (message: unknown) => {
+          if (!message || typeof message !== 'object') return
+          const event = message as { type?: string; revision?: number; issue?: XirangRuntimeManifestSnapshot['refreshIssue'] }
+          if (event.type === 'xirang-refresh-failed' && Number.isSafeInteger(event.revision) && typeof event.issue?.message === 'string') {
+            reportFailure(event.revision!, event.issue)
+          }
+        }
+        const loadSources = (sources: Record<string, string>, fingerprint: string) => xirangBaseModelCache.get(fingerprint, sources)
+        const accept = async (raw: string) => {
+          const manifest = JSON.parse(raw) as unknown
+          assertXirangManifest(manifest)
+          const { snapshot, formal } = await validateRuntimeManifest(manifest, loadSources)
+          const revision = snapshot.refreshRevision ?? 0
+          if (revision < failureRevision) return
+          const previous = acceptedManifest
+          // Layouted native metadata and every Xirang endpoint switch from the same manifest.
+          acceptedManifest = snapshot
+          acceptedFile = raw
+          acceptedRevision = revision
+          formalRuntime = formal.languageServices
+          const fingerprints = new Set([snapshot.modelFingerprint,
+            ...[snapshot.model, snapshot.candidate, ...Object.values(snapshot.changes)].flatMap(source =>
+              [source?.sourceFingerprint, source?.diffSourceFingerprint].filter((value): value is string => !!value)),
+          ])
+          xirangProjectionCache.retainFingerprints(fingerprints)
+          if (previous) {
+            notify()
+            if (snapshot.modelFingerprint !== previous.modelFingerprint) {
+              for (const project of likec4.projects()) {
+                for (const module of hmrProjectVirtuals) {
+                  const loaded = server.moduleGraph.getModuleById(module.virtualId(project.id))
+                  if (loaded) await server.reloadModule(loaded)
+                }
+              }
+            }
+          }
+          await xirangBaseModelCache.retainFingerprints(fingerprints)
+        }
+        await accept(await fs.readFile(xirangChangeManifest, 'utf8'))
+        process.on('message', onParentMessage)
+        server.httpServer?.once('close', () => {
+          process.off('message', onParentMessage)
+          void xirangBaseModelCache.dispose()
+        })
 
         server.middlewares.use('/__xirang/changes', async (req, res) => {
           try {
@@ -418,7 +454,7 @@ export function LikeC4VitePlugin({
             res.statusCode = 200
             res.setHeader('Content-Type', 'application/json; charset=utf-8')
             res.setHeader('Cache-Control', 'no-store')
-            res.end(acceptedManifestRaw)
+            res.end(JSON.stringify(acceptedManifest))
           } catch (error) {
             const xirangError = error instanceof XirangContractError
               ? error
@@ -428,30 +464,26 @@ export function LikeC4VitePlugin({
             res.end(JSON.stringify({ error: xirangError.message }))
           }
         })
-        const notifyManifest = async (changedPath: string) => {
+        const notifyManifest = (changedPath: string) => {
           if (changedPath !== xirangChangeManifest) return
-          try {
-            const candidateRaw = await fs.readFile(xirangChangeManifest, 'utf8')
-            if (candidateRaw === acceptedManifestRaw) return
-            const manifest = JSON.parse(candidateRaw) as unknown
-            assertXirangManifest(manifest)
-            await prewarmManifest(manifest)
-            const fingerprints = new Set([
-              manifest.modelFingerprint,
-              ...sourceEntries(manifest).map(([fingerprint]) => fingerprint),
-            ])
-            acceptedManifest = manifest
-            acceptedManifestRaw = candidateRaw
-            xirangProjectionCache.retainFingerprints(fingerprints)
-            await xirangBaseModelCache.retainFingerprints(fingerprints)
-            server.hot.send(xirangChangeManifestChangedEvent, {})
-          } catch (error) {
-            logger.error(String(error))
-          }
+          refresh = refresh.then(async () => {
+            let revision = acceptedRevision + 1
+            try {
+              const raw = await fs.readFile(xirangChangeManifest, 'utf8')
+              if (raw === acceptedFile) return
+              revision = (JSON.parse(raw) as { refreshRevision?: number }).refreshRevision ?? revision
+              await accept(raw)
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error)
+              reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', message })
+              logger.error(message)
+            }
+          })
         }
         server.watcher.add(xirangChangeManifest)
         server.watcher.on('add', notifyManifest)
         server.watcher.on('change', notifyManifest)
+        notifyManifest(xirangChangeManifest)
 
         server.middlewares.use('/__xirang/contract', async (req, res) => {
           try {
@@ -506,9 +538,8 @@ export function LikeC4VitePlugin({
             }
             const project = likec4.projects()[0]!
             const result = await handleProjection(parsed.request, {
-              readManifest: async () => acceptedManifestRaw,
-              views: likec4.views,
-              loadSources: (sources, fingerprint) => xirangBaseModelCache.get(fingerprint, sources),
+              readManifest: async () => JSON.stringify(acceptedManifest),
+              loadSources,
               cache: xirangProjectionCache,
               projectId: project.id,
             })
@@ -539,6 +570,7 @@ export function LikeC4VitePlugin({
       }
       // Call when server is ready
       return () => {
+        if (xirangChangeManifest) return
         const hotChannel = server.hot
 
         const isProjectsChange = projectsChangeDetector()
