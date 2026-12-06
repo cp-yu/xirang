@@ -229,9 +229,10 @@ function attachRelationshipMetadata(
   view: LayoutedView,
   relationships: ReadonlyMap<string, { source: string; target: string; kind: string | null }> | undefined,
   paths: Record<string, string>,
-  diffEntries: ReadonlyArray<{ kind: string; identity: string; operation: 'ADDED' | 'MODIFIED' | 'REMOVED' }> = [],
+  diffEntries: ReadonlyArray<DiffEntry> = [],
+  changedEdgesOnly = false,
 ): LayoutedView {
-  if (!relationships) return view
+  if (!relationships && !changedEdgesOnly) return view
   const reverse = new Map(Object.entries(paths).map(([identity, path]) => [path, identity]))
   const relationshipOperations = new Map<string, 'ADDED' | 'MODIFIED' | 'REMOVED'>()
   for (const entry of diffEntries) {
@@ -239,32 +240,42 @@ function attachRelationshipMetadata(
       relationshipOperations.set(entry.identity, entry.operation)
     }
   }
+  const edges = view.edges.flatMap(edge => {
+    const relations = (edge as unknown as { relations?: string[] }).relations ?? []
+    const triples = relations.flatMap(id => {
+      const relationship = relationships?.get(id)
+      if (!relationship) return []
+      const source = reverse.get(relationship.source)
+      const target = reverse.get(relationship.target)
+      const kind = relationship.kind
+      return source && target && kind ? [`${source}|${kind}|${target}`] : []
+    })
+    const operation = triples
+      .map(identity => relationshipOperations.get(identity))
+      .find((value): value is 'ADDED' | 'MODIFIED' | 'REMOVED' => value !== undefined)
+    // Keep a whole displayed aggregate if any of its constituent relations changed.
+    if (changedEdgesOnly && !operation) return []
+    if (triples.length === 0) return [edge]
+    return [{
+      ...edge,
+      metadata: {
+        ...((edge as unknown as { metadata?: Record<string, unknown> }).metadata ?? {}),
+        xirangRelations: triples,
+        ...(triples.length === 1 ? { xirangRelation: triples[0] } : {}),
+        ...(operation ? { xirangOperation: operation } : {}),
+      },
+    }]
+  })
+  if (edges.length === view.edges.length) return { ...view, edges }
+  // The returned projection is also used by image export and edge navigation.
+  const kept = new Set(edges.map(edge => edge.id))
   return {
     ...view,
-    edges: view.edges.map(edge => {
-      const relations = (edge as unknown as { relations?: string[] }).relations ?? []
-      const triples = relations.flatMap(id => {
-        const relationship = relationships.get(id)
-        if (!relationship) return []
-        const source = reverse.get(relationship.source)
-        const target = reverse.get(relationship.target)
-        const kind = relationship.kind
-        return source && target && kind ? [`${source}|${kind}|${target}`] : []
-      })
-      const operation = triples
-        .map(identity => relationshipOperations.get(identity))
-        .find((value): value is 'ADDED' | 'MODIFIED' | 'REMOVED' => value !== undefined)
-      if (triples.length === 0 && !operation) return edge
-      return {
-        ...edge,
-        metadata: {
-          ...((edge as unknown as { metadata?: Record<string, unknown> }).metadata ?? {}),
-          xirangRelations: triples,
-          ...(triples.length === 1 ? { xirangRelation: triples[0] } : {}),
-          ...(operation ? { xirangOperation: operation } : {}),
-        },
-      }
-    }),
+    edges,
+    nodes: view.nodes.map(node => ({ ...node,
+      inEdges: node.inEdges.filter(id => kept.has(id)),
+      outEdges: node.outEdges.filter(id => kept.has(id)),
+    })),
   }
 }
 
@@ -436,7 +447,8 @@ export async function handleProjection(
   }
   const usedPaths = usedSource.likec4ElementPaths ?? {}
   const enrichedProjectionView = projectionView
-    ? attachRelationshipMetadata(projectionView, await buildRelationshipMap(usedLikec4), usedPaths, source.diff?.entries)
+    ? attachRelationshipMetadata(projectionView, await buildRelationshipMap(usedLikec4), usedPaths, source.diff?.entries,
+      request.mode === 'diff-only' && request.model !== 'semantic-model')
     : projectionView
   const view = enrichedProjectionView
     ? ({ ...enrichedProjectionView, id: diagramId as typeof enrichedProjectionView.id } as typeof enrichedProjectionView)

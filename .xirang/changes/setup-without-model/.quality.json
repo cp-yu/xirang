@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 24,
+  "revision": 25,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -311,6 +311,16 @@
         "CRITICAL [design D2: “受管路径安全可读……集合查询、模型校验与 Browser 使用同一结论”] — 让一个 Contract 正常可读、另一个源单元读取返回 `EACCES`。交互式“选择单项”只列出正常 Contract，选中后静默退出 0，没有说明列表发现不完整。批量校验及显式或自动查找受阻条目会报告真实路径；直接校验已知正常 Contract 不受影响，这是正确的对照。原因是交互入口只在候选列表完全为空时报告发现诊断，有任何可选项便跳过。列表为空时的交互测试和列表不完整时的批量测试，即使此缺陷仍在也会通过（`.xirang/changes/setup-without-model/design.md:14`；`.xirang/changes/setup-without-model/elements/semantic-model.md:12–16`；`src/commands/validate.ts:114–143,317–331`；`test/commands/validate.test.ts:775–799,824–846`）。Recurs: 4aff9a54cb0345318f3f8c8390840b99688a3557；上轮遗漏的空列表路径已修，修正没有覆盖部分发现成功的交互路径。"
       ],
       "recordedRevision": 24
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "625390e0064eeb372287995f2a154b52e6f2226a",
+      "result": "FAIL",
+      "summary": "上轮三项原始反例均已修复：映射后的新增和移除关系保留可见两端及标记；Formal 发布故障时活动 Change 名单仍更新，新条目的诊断可打开；交互校验在选择前报告部分发现失败。但相邻场景仍有一项阻塞：Diff only 会画出与差异无关的独立反向边。审查期间 HEAD 未变，工作区与暂存区均干净。",
+      "findings": [
+        "CRITICAL [web / 呈现 Model 目标与差异：Diff only 模式: “仅保留 changed objects、必要 ancestors、Relationship endpoints 与 removed ghosts”] — 在唯一差异为一条映射到 `drill → long` 的新增或移除关系时，另保留一条完全未变化的 `long → drill`。预期 Diff only 保留两个必要端点及有差异的边，不绘制独立的反向边；实际 Candidate 与活动 Change 的真实画布都绘制两条边，变化标记本身正确。注入 Candidate union 布局拒绝后也复现：新增时仍显示两条边，移除时反而只剩无关的反向边。没有反向边的对照通过；两种 Complete 模式和结构导出按目标语义保留反向边是正确的。原因是 Diff only 的 include 只约束节点，LikeC4 仍计算这些节点之间的其他关系；服务端只附加差异元数据，客户端把未变边调淡而不移除。现有回归夹具只有一条边，即使实现保留所有可见边也会通过。本判断只针对独立绘制、没有任何差异的边，不要求拆分承载变化关系的聚合边（`.xirang/changes/setup-without-model/elements/web.md:303–307`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:147–175,405–449`；`likec4/packages/diagram/src/xirang/architectureView.ts:139–168`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.spec.ts:955–1006`）。"
+      ],
+      "recordedRevision": 25
     }
   ],
   "opt": null,

@@ -928,7 +928,7 @@ describe('official LikeC4 pipeline integration', () => {
         for (const mode of (model === 'semantic-model' ? ['complete'] as const : ['complete', 'complete-with-diff', 'diff-only'] as const)) {
           const result = await handleProjection({ ...request, model, mode, expanded: [] }, context)
           expect(result.view.nodes.map(node => node.title).sort()).toEqual(['Keep', 'Peer'])
-          expect(result.view.edges).toHaveLength(1)
+          expect(result.view.edges).toHaveLength(mode === 'diff-only' ? 0 : 1)
           expect(result.viewHasChanges).toBe(model === 'semantic-model' ? undefined : false)
         }
       }
@@ -941,7 +941,7 @@ describe('official LikeC4 pipeline integration', () => {
       }
       const result = await handleProjection({ ...request, model: 'candidate', mode: 'diff-only', expanded: [] }, retry)
       expect(result.view.nodes.map(node => node.title).sort()).toEqual(['Keep', 'Peer'])
-      expect(result.view.edges).toHaveLength(1)
+      expect(result.view.edges).toHaveLength(0)
       expect(result.viewHasChanges).toBe(true)
       const tree = await readViewExport(manifest, new URLSearchParams({ project: 'xirang', view: 'leaves', format: 'tree' }), async () => likec4)
       expect(JSON.stringify(tree)).toContain('Keep')
@@ -952,7 +952,9 @@ describe('official LikeC4 pipeline integration', () => {
     }
   })
 
-  it.each(['ADDED', 'REMOVED'] as const)('renders a sole %s relationship between its mapped Authored endpoints', async operation => {
+  it.each(['ADDED', 'REMOVED'] as const)('renders a sole %s Authored relationship with mapped endpoints, not an unchanged reverse edge', async operation => {
+    const unchanged = `root.peer -[invokes]-> root.group 'invokes'
+      root.group -[invokes]-> root.peer 'invokes'`
     const { fromSources } = await import('@likec4/language-services/node')
     const sources = {
       'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',
@@ -965,9 +967,12 @@ describe('official LikeC4 pipeline integration', () => {
           peer = part 'Peer'
           other = part 'Unchanged'
         } }`,
-      'relations.c4': "model { root.group.hidden -[invokes]-> root.peer 'invokes' }",
+      'relations.c4': `model {
+        root.group.hidden -[invokes]-> root.peer 'invokes'
+        ${unchanged}
+      }`,
     }
-    const target = operation === 'REMOVED' ? { ...sources, 'relations.c4': 'model {}' } : sources
+    const target = operation === 'REMOVED' ? { ...sources, 'relations.c4': `model { ${unchanged} }` } : sources
     const likec4ElementPaths = { root: 'root', group: 'root.group', hidden: 'root.group.hidden', peer: 'root.peer', other: 'root.other' }
     const architecture = { elements: Object.entries({ root: null, group: 'root', hidden: 'group', peer: 'root', other: 'root' })
       .map(([identity, parent]) => ({ declaration: { identity, parent } })) }
@@ -985,8 +990,13 @@ describe('official LikeC4 pipeline integration', () => {
       expect(viewHasChanges).toBe(true)
       expect(view.nodes.map(node => node.title).sort()).toEqual(['Group', 'Peer'])
       expect(view.edges.map(edge => ({ source: edge.source, target: edge.target, metadata: 'metadata' in edge ? edge.metadata : undefined }))).toEqual(hasEdge ? [{
-        source: 'root.group', target: 'root.peer', metadata: expect.objectContaining({ xirangRelations: [triple], xirangOperation: operation }),
+        source: 'root.group', target: 'root.peer', metadata: expect.objectContaining({
+          xirangRelations: expect.arrayContaining([triple, 'group|invokes|peer']), xirangOperation: operation,
+        }),
       }] : [])
+      const expectedEdges = view.edges.map(edge => edge.id)
+      expect(view.nodes.flatMap(node => node.inEdges)).toEqual(expectedEdges)
+      expect(view.nodes.flatMap(node => node.outEdges)).toEqual(expectedEdges)
     }
     const request = { viewId: 'scoped', focus: null, expanded: [], mode: 'diff-only' } as const
     const context = {
@@ -997,6 +1007,10 @@ describe('official LikeC4 pipeline integration', () => {
     try {
       for (const model of ['candidate', 'change:demo'] as const) {
         await assertDiff(handleProjection({ ...request, model, expanded: [] }, context), true)
+        for (const mode of ['complete', 'complete-with-diff'] as const) {
+          const { view } = await handleProjection({ ...request, mode, model, expanded: [] }, context)
+          expect(view.edges).toContainEqual(expect.objectContaining({ source: 'root.peer', target: 'root.group' }))
+        }
       }
       const retry = { ...context, cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100),
         loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union'
