@@ -77,11 +77,10 @@ describe('parseProjectionRequest', () => {
     expect(result.message).toContain('mode')
   })
 
-  it('rejects a missing fingerprint', () => {
-    const result = parseProjectionRequest({ viewId: 'full-model', model: 'semantic-model', mode: 'complete' })
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.message).toContain('expectedFingerprint')
+  it('accepts a latest-snapshot request and still rejects a malformed supplied fingerprint', () => {
+    const request = { viewId: 'full-model', model: 'semantic-model', mode: 'complete' }
+    expect(parseProjectionRequest(request)).toMatchObject({ ok: true })
+    expect(parseProjectionRequest({ ...request, expectedFingerprint: '' })).toMatchObject({ ok: false, statusCode: 400 })
   })
 })
 

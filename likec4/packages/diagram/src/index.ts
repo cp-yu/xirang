@@ -134,6 +134,7 @@ export {
   type XirangViewMode,
   type XirangViewSource,
   XirangContractLoaderProvider,
+  XirangSnapshotMismatch,
   isEmptyXirangModel,
   resolveEffectiveMode,
   xirangDiagnosticMessage,

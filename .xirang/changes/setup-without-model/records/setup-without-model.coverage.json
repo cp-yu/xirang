@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "b4b728b78e0028de6cca48f93836bb27f4389f7432474f3b44360263b9438bf1",
-  "targetFingerprint": "2a932e7ef9fcf2f0b4b368b7ed91e193e6e12ea3fd1dfe1c9a4775adab4c58a7",
-  "recordedAt": "2026-12-06T01:27:09.690Z",
+  "sourceVersion": "b449673672555689a793a4e6bc5fe9c73ee52fb488638269c6fbad48312093aa",
+  "targetFingerprint": "469d886fcc600f5479d396933bf9e97572b5530a8f002aa76dfd018ac89dc729",
+  "recordedAt": "2026-12-06T03:31:19.351Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -859,6 +859,54 @@
             "section": "支持分层语义浏览"
           },
           "quote": "自身可发布的 Candidate 目标仍可独立浏览，但 SHALL NOT 显示与未发布 Formal 的比较。"
+        },
+        {
+          "detail": "请求到达时返回最新成功发布版本",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "服务端 SHALL 仅提供请求到达时最新成功发布的快照。"
+        },
+        {
+          "detail": "成功即替换旧版且不回读版本历史",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "新版发布后替换旧版，不保存旧版本供回读。"
+        },
+        {
+          "detail": "各语义响应共享快照 hash",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "HTML、清单及单独加载的语义内容 SHALL 标识同一快照的版本 hash；"
+        },
+        {
+          "detail": "不同 hash 时不拼接，拉取完整快照并更新全部读面",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Browser 收到不一致的 hash 时不得将内容拼入当前页面，SHALL 重新取得最新完整快照并统一更新首页、投影、详情与比较。"
+        },
+        {
+          "detail": "失败不获得新 hash，错误单独报告",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "失败的发布尝试没有新的版本 hash，错误另行报告。"
+        },
+        {
+          "detail": "读取跨过成功发布时不给旧页面混入新版",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "服务端返回新版和新 hash；Browser 不在旧内容上显示新版片段，重新取得新版后统一呈现"
         }
       ]
     }
@@ -1259,5 +1307,5 @@
       }
     }
   ],
-  "checksum": "042e96585a0feaa7138c7b9ab9021b1ca5c93eeee38a8ff4a39b5c89d92a8787"
+  "checksum": "026ccdd987e84aac683348011a4c536bead07b2a98137bf5f36297b52bf16a58"
 }

@@ -654,6 +654,13 @@ function XirangArchitectureOverlay() {
           : categories.map(category => `${category.label} ${category.text}`).join(' · ')}
       </Text>
       {selected.targetUnavailable && <Text size="xs" c="red" role="alert">Change target unavailable</Text>}
+      {overlay.diagnostics.length > 0 && (
+        <Stack gap={2} role={overlay.diagnostics.some(item => item.level === 'ERROR') ? 'alert' : 'status'}>
+          {overlay.diagnostics.map((diagnostic, index) => (
+            <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{xirangDiagnosticMessage(diagnostic)}</Text>
+          ))}
+        </Stack>
+      )}
       {!panelCollapsed && (
         <>
           <ChangeListPanel
@@ -701,9 +708,6 @@ function XirangArchitectureOverlay() {
           })}
         </Stack>
       )}
-      {overlay.diagnostics.map((diagnostic, index) => (
-        <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{xirangDiagnosticMessage(diagnostic)}</Text>
-      ))}
         </>
       )}
     </Stack>

@@ -19,6 +19,10 @@ export const Route = createFileRoute('/project/$projectId')({
   },
   loader: async ({ context }) => {
     const projectId = context.projectId
+    if ('__OPSX_RUNTIME__' in globalThis) {
+      if (!context.projects.includes(projectId)) throw notFound()
+      return { $likec4model: undefined, projectId }
+    }
     const likec4model = await loadModel(projectId)
     const data = likec4model.$likec4data.value
     if (!data) {

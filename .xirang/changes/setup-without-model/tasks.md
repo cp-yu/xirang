@@ -72,5 +72,7 @@
 - [x] [code_fix] Browser 缓存失败后不恢复或保留旧磁盘备份；同一有效文本重试可完整发布，首屏与各浏览模式均不显示半成品。
 - [x] [code_fix] Candidate、Change 及比较只呈现通过验证的已发布来源；Formal 发布失败不污染比较，仍可独立浏览可发布的 Candidate 目标。
 - [x] [code_fix] Browser 显示实际生成验证和清单发布错误，而非只在 CLI 报错或显示退出码。
+- [x] [code_fix] 暂停首页或 Contract 读取，在两次成功发布之间验证不会混用旧图、旧比较与新版正文；Candidate 或 Change 独立变化同样触发快照更新。
+- [x] [code_fix] 窄屏及桌面收起面板时，具体构建错误和比较不可用的 Formal 原因仍可读。
 - [x] [code_fix] Formal 修好后即时更新比较可用性；仍无效的 Delta 只报告当前问题。
 - [x] [code_fix] 补全拒绝不安全或不可读取的 Formal 源，不把被跳过的错误当成正常候选。

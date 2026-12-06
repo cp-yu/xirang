@@ -15,11 +15,11 @@ import { iconBundlePlugin } from './icon-bundle-plugin'
 import { logger } from './logger'
 import { assertXirangManifest, assertXirangProject, parseXirangContractSource, readXirangContract, XirangContractError, type XirangRuntimeManifestSnapshot } from './xirang/xirang-contract-handler'
 import { BaseModelCache } from './xirang/base-model-cache'
-import { validateRuntimeManifest } from './xirang/validate-runtime-manifest'
+import { publishedSnapshotHash, validateRuntimeManifest } from './xirang/validate-runtime-manifest'
 import { ProjectionCache } from './xirang/projection-cache'
 import { handleProjection, parseProjectionRequest, type ProjectionResponse } from './xirang/xirang-projection-handler'
 import { enablePluginRPC } from './rpc'
-import { xirangChangeManifestChangedEvent } from './rpc/protocol'
+import { xirangChangeManifestChangedEvent, xirangSnapshotHeader } from './rpc/protocol'
 import { splitErrorMessage } from './rpc/sendError'
 import { type ProjectsData, type SharedVirtualModuleOptions, k } from './virtuals/_shared'
 import { type AppConfig, createAppConfigModule } from './virtuals/app-config'
@@ -394,6 +394,11 @@ export function LikeC4VitePlugin({
         let acceptedRevision = 0
         let failureRevision = 0
         let refresh = Promise.resolve()
+        let inFlightProjections = 0
+        let activeFingerprints = new Set<string>()
+        const pruneSources = () => inFlightProjections === 0
+          ? xirangBaseModelCache.retainFingerprints(activeFingerprints)
+          : Promise.resolve()
         const notify = () => server.hot.send(xirangChangeManifestChangedEvent, {})
         const reportFailure = (revision: number, issue: NonNullable<XirangRuntimeManifestSnapshot['refreshIssue']>) => {
           if (!acceptedManifest || revision <= acceptedRevision || revision < failureRevision) return
@@ -414,30 +419,23 @@ export function LikeC4VitePlugin({
           assertXirangManifest(manifest)
           const { snapshot, formal } = await validateRuntimeManifest(manifest, loadSources)
           const revision = snapshot.refreshRevision ?? 0
-          if (revision < failureRevision) return
           const previous = acceptedManifest
-          // Layouted native metadata and every Xirang endpoint switch from the same manifest.
-          acceptedManifest = snapshot
+          const nativeModel = previous?.modelFingerprint === snapshot.modelFingerprint && previous.nativeModel
+            ? previous.nativeModel
+            : (await formal.layoutedModel()).$data
+          if (revision < failureRevision) return
+          // The landing model and manifest are published together; no independently hot-loaded model in the Browser.
+          acceptedManifest = { ...snapshot, nativeModel, snapshotHash: publishedSnapshotHash(snapshot) }
           acceptedFile = raw
           acceptedRevision = revision
           formalRuntime = formal.languageServices
-          const fingerprints = new Set([snapshot.modelFingerprint,
+          activeFingerprints = new Set([snapshot.modelFingerprint,
             ...[snapshot.model, snapshot.candidate, ...Object.values(snapshot.changes)].flatMap(source =>
               [source?.sourceFingerprint, source?.diffSourceFingerprint].filter((value): value is string => !!value)),
           ])
-          xirangProjectionCache.retainFingerprints(fingerprints)
-          if (previous) {
-            notify()
-            if (snapshot.modelFingerprint !== previous.modelFingerprint) {
-              for (const project of likec4.projects()) {
-                for (const module of hmrProjectVirtuals) {
-                  const loaded = server.moduleGraph.getModuleById(module.virtualId(project.id))
-                  if (loaded) await server.reloadModule(loaded)
-                }
-              }
-            }
-          }
-          await xirangBaseModelCache.retainFingerprints(fingerprints)
+          xirangProjectionCache.retainFingerprints(activeFingerprints)
+          if (previous) notify()
+          await pruneSources()
         }
         await accept(await fs.readFile(xirangChangeManifest, 'utf8'))
         process.on('message', onParentMessage)
@@ -454,7 +452,9 @@ export function LikeC4VitePlugin({
             res.statusCode = 200
             res.setHeader('Content-Type', 'application/json; charset=utf-8')
             res.setHeader('Cache-Control', 'no-store')
-            res.end(JSON.stringify(acceptedManifest))
+            const snapshot = acceptedManifest!
+            res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+            res.end(JSON.stringify(snapshot))
           } catch (error) {
             const xirangError = error instanceof XirangContractError
               ? error
@@ -486,6 +486,9 @@ export function LikeC4VitePlugin({
         notifyManifest(xirangChangeManifest)
 
         server.middlewares.use('/__xirang/contract', async (req, res) => {
+          const snapshot = acceptedManifest!
+          res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+          res.setHeader('Cache-Control', 'no-store')
           try {
             if (req.method !== 'GET') {
               throw new XirangContractError(405, 'Method not allowed')
@@ -499,7 +502,7 @@ export function LikeC4VitePlugin({
             }
             assertXirangProject(project, likec4.projects())
             const contract = readXirangContract(
-              acceptedManifest,
+              snapshot,
               source,
               element,
             )
@@ -528,6 +531,9 @@ export function LikeC4VitePlugin({
               req.on('end', resolve)
               req.on('error', reject)
             })
+            const snapshot = acceptedManifest!
+            res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+            res.setHeader('Cache-Control', 'no-store')
             const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
             const parsed = parseProjectionRequest(body)
             if (!parsed.ok) {
@@ -537,16 +543,22 @@ export function LikeC4VitePlugin({
               return
             }
             const project = likec4.projects()[0]!
-            const result = await handleProjection(parsed.request, {
-              readManifest: async () => JSON.stringify(acceptedManifest),
-              loadSources,
-              cache: xirangProjectionCache,
-              projectId: project.id,
-            })
-            res.statusCode = 200
-            res.setHeader('Content-Type', 'application/json; charset=utf-8')
-            res.setHeader('Cache-Control', 'no-store')
-            res.end(JSON.stringify(result))
+            inFlightProjections++
+            try {
+              const result = await handleProjection(parsed.request, {
+                readManifest: async () => JSON.stringify(snapshot),
+                loadSources,
+                cache: xirangProjectionCache,
+                projectId: project.id,
+              })
+              res.statusCode = 200
+              res.setHeader('Content-Type', 'application/json; charset=utf-8')
+              res.end(JSON.stringify(result))
+            } finally {
+              // A request that already captured its snapshot can finish even when the latest is replaced.
+              inFlightProjections--
+              void pruneSources()
+            }
           } catch (error) {
             const xirangError = error instanceof XirangContractError
               ? error

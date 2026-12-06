@@ -1,4 +1,4 @@
-import type { DiagramView } from '@likec4/core/types'
+import type { DiagramView, LayoutedLikeC4ModelData } from '@likec4/core/types'
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 export interface XirangContractLink {
@@ -163,6 +163,8 @@ export interface XirangChangeSource extends Omit<XirangViewSource, 'id' | 'sourc
 export interface XirangRuntimeManifest {
   version: 5
   refreshRevision?: number
+  snapshotHash?: string
+  nativeModel?: LayoutedLikeC4ModelData
   refreshIssue?: XirangViewDiagnostic
   modelFingerprint: string
   model: XirangViewSource
@@ -171,9 +173,13 @@ export interface XirangRuntimeManifest {
   changes: Record<string, XirangChangeSource>
 }
 
+export class XirangSnapshotMismatch extends Error {
+  constructor() { super('Semantic Browser snapshot changed') }
+}
+
 export interface XirangContractLoader {
   /** `null` when the Element has no Contract; one Element carries at most one Contract. */
-  load(project: string, element: string, signal: AbortSignal, source?: string): Promise<XirangContractContent | null>
+  load(project: string, element: string, signal: AbortSignal, source?: string, snapshotHash?: string): Promise<XirangContractContent | null>
   manifest?(signal: AbortSignal): Promise<XirangRuntimeManifest>
   subscribeManifest?(listener: () => void): () => void
 }
@@ -206,6 +212,7 @@ export interface XirangViewSourceContextValue {
   mode: XirangViewMode
   setMode(mode: XirangViewMode): void
   applyBrowserProjection(selection: BrowserProjection & { mode: XirangViewMode }): void
+  refreshManifest(): void
 }
 
 /** Diff display mode of a Xirang source. */
@@ -307,6 +314,7 @@ const XirangViewSourceContext = createContext<XirangViewSourceContextValue>({
   mode: 'full',
   setMode: () => undefined,
   applyBrowserProjection: () => undefined,
+  refreshManifest: () => undefined,
 })
 
 export function XirangContractLoaderProvider({
@@ -330,6 +338,8 @@ export function XirangContractLoaderProvider({
   const [mode, setMode] = useState<XirangViewMode>('full')
   const [browserProjection, setBrowserProjection] = useState<BrowserProjection | null>(null)
 
+  const [reload, setReload] = useState(0)
+  const refreshManifest = useCallback(() => setReload(current => current + 1), [])
   useEffect(() => {
     if (!loader.manifest) return
     let controller = new AbortController()
@@ -339,8 +349,16 @@ export function XirangContractLoaderProvider({
       controller = request
       loader.manifest!(request.signal).then(manifest => {
         if (request.signal.aborted) return
-        setManifest(current => manifest.refreshRevision !== undefined && current?.refreshRevision === manifest.refreshRevision
-          && current.refreshIssue?.message === manifest.refreshIssue?.message ? current : manifest)
+        setManifest(current => {
+          if (!current) return manifest
+          if ((manifest.refreshRevision ?? 0) < (current.refreshRevision ?? 0)) return current
+          if (manifest.refreshRevision !== undefined && current.refreshRevision === manifest.refreshRevision
+            && current.snapshotHash === manifest.snapshotHash
+            && current.refreshIssue?.message === manifest.refreshIssue?.message) return current
+          return current.nativeModel && manifest.nativeModel && current.modelFingerprint === manifest.modelFingerprint
+            ? { ...manifest, nativeModel: current.nativeModel }
+            : manifest
+        })
         setSelectedId(current => isKnownViewId(manifest, current) ? current : 'full-model')
       }).catch(() => undefined)
     }
@@ -350,7 +368,7 @@ export function XirangContractLoaderProvider({
       controller.abort()
       unsubscribe?.()
     }
-  }, [loader])
+  }, [loader, reload])
 
   const applyBrowserProjection = useCallback((selection: BrowserProjection & { mode: XirangViewMode }) => {
     setSelectedId(selection.viewId)
@@ -385,8 +403,9 @@ export function XirangContractLoaderProvider({
       mode,
       setMode,
       applyBrowserProjection,
+      refreshManifest,
     }
-  }, [applyBrowserProjection, browserProjection, manifest, mode, selectedId, sources])
+  }, [applyBrowserProjection, browserProjection, manifest, mode, refreshManifest, selectedId, sources])
 
   return (
     <XirangContractLoaderContext.Provider value={loader}>

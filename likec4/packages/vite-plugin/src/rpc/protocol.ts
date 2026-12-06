@@ -1,6 +1,8 @@
 import type { AdhocViewPredicate } from '@likec4/core/compute-view'
 import type { LayoutedElementView, ProjectId, ViewChange, ViewId } from '@likec4/core/types'
 
+export const xirangSnapshotHeader = 'X-Xirang-Snapshot'
+
 export const xirangChangeManifestChangedEvent = 'xirang:change-manifest-changed'
 
 export interface LikeC4VitePluginRpc {

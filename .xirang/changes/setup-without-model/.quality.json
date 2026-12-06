@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 7,
+  "revision": 8,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -105,6 +105,18 @@
         "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 清单发布失败时 Browser 不接受新结果并报告实际原因] — 已打开且已加载旧 Formal 图的会话中，让缓存文件更新成功，但让清单 rename 持续返回 `EPERM`。CLI 报告具体错误，HTTP 清单仍显示旧指纹、`valid: true` 且无诊断；原 Browser 文档却显示来自新磁盘缓存的图，不标记陈旧或失败。解除故障、再编辑语义后可以正常发布。原因是清单写入失败的 catch 只写 CLI；原生磁盘 watcher 仍更新视图模块，页面缺少可用投影时回退到原生视图（`src/core/view.ts:557–579,684–699`；`likec4/packages/vite-plugin/src/plugin.ts:413–447,611–623`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:526–535`）。现有持续 EPERM 测试只断言 CLI 错误、旧清单和后续重试，Browser 不告警且渲染未提交的新内容时仍会通过（`test/core/view.test.ts:949–1006`）。Recurs: 6fa3327bb8f85b3253a0d3aef1f5fd7e77d75fe3；磁盘文件发布错误已接入 Browser 诊断，但先前遗漏了最后的清单发布错误。"
       ],
       "recordedRevision": 7
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "632f8f04251cfff55382a36051e937efe87c92ad",
+      "result": "FAIL",
+      "summary": "本轮仅复核五项 Browser 修正及受影响行为的正确性与证据。独立冷、热启动验证确认：半写入缓存不再进入投影；清单替换失败会保留已接受快照并报告实际错误；无效派生来源会被拒绝；独立 Candidate 仍可浏览；同一语义文本可重发恢复。另复现三项阻断：Contracts 与首页比较仍可能跨版本混用，收起的 Change 面板会隐藏具体故障。HEAD 未变。",
+      "findings": [
+        "CRITICAL [design D5:「首屏、投影、比较及 Contracts 统一从已接受的 runtime manifest 读取」] — 在 Formal、Candidate 和活动 Change 上均复现：页面仍显示旧快照的元素标题和 Properties；其 Contract 请求在新快照发布后才到达服务端，页面便在旧元素详情中显示新正文。Candidate 和 Change 两例的 Formal fingerprint 未变化。页面收到新清单后能正确更新；问题在于更新前已混用两版。Contract 请求仅带 project、element 和 source，服务端直接读请求抵达时的 acceptedManifest，客户端只检查请求有无被取消；相邻的投影路径则会校验版本（`likec4/packages/likec4-spa/src/xirang/HttpContractLoader.ts:15–34`；`likec4/packages/vite-plugin/src/plugin.ts:488–509`；`likec4/packages/diagram/src/overlays/element-details/ContractsTab.tsx:25–37,121–144`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:334–366`）。现有刷新测试先获取旧响应，再延迟交付以验证取消；它不会检出旧请求到达服务端时读到新正文的顺序（`test/e2e/semantic-browser-contract-links.spec.ts:162–215`）。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存:「首屏、后续投影及比较 SHALL 共用同一次已验证且已发布的快照」] — 在首页收到 revision 0 的 HTML 后、请求其原生模型模块前成功发布 revision 1。实际首屏同时显示 revision 1 的 Formal View 卡片和 revision 0 的 Candidate 比较结果 `No semantic graph changes`，而 revision 1 已有一条差异。首页的 Formal 卡片独立读取原生模型模块，Candidate 和 Change 比较卡片读取客户端已接受的清单；原生模块没有按页面版本取数（`likec4/packages/vite-plugin/src/plugin.ts:236–247,364–376,412–437`；`likec4/packages/vite-plugin/src/virtuals/model.ts:34–42`；`likec4/packages/likec4-spa/src/routes/_single/single-index.tsx:43–51,101–139,224–266`）。已验证发布失败时首页不会显示失败版本；现有首屏测试验证直接进入 Candidate 时不会抢先挂载 Formal 节点，但不会检出两次成功发布交错时的首页比较（`test/e2e/semantic-browser-candidate-views.spec.ts:22–50,132–141`）。",
+        "CRITICAL [web / 支持分层语义浏览: Browser 报告具体失败原因并同时展示可浏览目标与 Formal 诊断] — 直接打开窄屏 Candidate 或 Change 时，无效 `autoLayout` 只显示 `Change target unavailable`，具体的校验位置和 `nonsense` 不出现；Formal 根标题类型错误时，有效 Candidate 和完整修复 Change 均能显示自己的图，但只显示 `Formal comparison unavailable`，不显示标题错误。手动收起桌面面板也复现。展开后可读到真实原因，说明服务端已传递诊断；页面却因已有诊断而抑制投影告警，并将诊断正文放进窄屏默认收起的 Change 面板，展开按钮也未提示可查看故障原因（`.xirang/changes/setup-without-model/elements/web.md:22–26`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:240–244,604–628,651–657,704–708`）。Formal 页和清单替换失败的独立告警不受影响。Recurs: 10e7948969f569b963915ad2334d01ca8bb8b395；具体原因的传输和 Formal 告警已修，派生来源的默认故障呈现仍未覆盖。"
+      ],
+      "recordedRevision": 8
     }
   ],
   "opt": null,

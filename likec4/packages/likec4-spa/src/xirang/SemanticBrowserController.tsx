@@ -2,7 +2,7 @@ import { css } from '@likec4/styles/css'
 import { hstack } from '@likec4/styles/patterns'
 import { NativeSelect } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { type XirangRuntimeManifest, type XirangViewSource, useXirangViewSources } from '@likec4/diagram'
+import { type XirangRuntimeManifest, type XirangViewSource, useXirangViewSources, XirangSnapshotMismatch } from '@likec4/diagram'
 import { HttpProjectionLoader } from './HttpProjectionLoader'
 import type { SearchParams } from '../searchParams'
 import { selectDiagramSnapshot, useDiagramActorRef, useDiagramSelector } from '@likec4/diagram'
@@ -51,8 +51,9 @@ export interface ProjectionRequestDescriptor {
   mode: SemanticBrowserMode
   focus: string | null
   expanded: string[]
-  expectedFingerprint: string
+  expectedFingerprint?: string
   expectedRefreshRevision?: number
+  snapshotHash?: string
 }
 
 export interface SemanticBrowserProjectionLoader<T = unknown> {
@@ -339,7 +340,13 @@ export function SemanticBrowserRouteSync() {
     const state = source?.comparisonUnavailable ? { ...controller.state, presentationMode: 'complete' as const } : controller.state
     const request = projectionRequestForSemanticBrowser(state, controller.manifest.modelFingerprint)
     const revision = runtime.manifest?.refreshRevision ?? 0
-    request.expectedRefreshRevision = revision
+    const snapshotHash = runtime.manifest?.snapshotHash
+    if (snapshotHash) {
+      request.snapshotHash = snapshotHash
+      delete request.expectedFingerprint
+    } else {
+      request.expectedRefreshRevision = revision
+    }
     const comparisonLayout = request.mode === 'diff-only'
     const renderFingerprint = comparisonLayout ? source?.comparisonRenderFingerprint : source?.renderFingerprint
     const selection = {
@@ -362,13 +369,13 @@ export function SemanticBrowserRouteSync() {
         runtime.applyBrowserProjection({ ...selection, projectionKey: result.projectionKey, view: result.view })
         actorRef.send({ type: 'navigate.focus', focusIdentity: request.focus ?? null, replaceHistory: true })
       } catch (error) {
-        if (!abort.signal.aborted) {
-          runtime.applyBrowserProjection({ ...selection, error: error instanceof Error ? error.message : String(error) })
-        }
+        if (abort.signal.aborted) return
+        if (error instanceof XirangSnapshotMismatch) runtime.refreshManifest()
+        else runtime.applyBrowserProjection({ ...selection, error: error instanceof Error ? error.message : String(error) })
       }
     })
     return () => abort.abort()
-  }, [controller?.manifest.modelFingerprint, controller?.state, runtime.manifest?.refreshRevision, runtime.applyBrowserProjection, runtime.select])
+  }, [controller?.manifest.modelFingerprint, controller?.state, runtime.manifest?.refreshRevision, runtime.manifest?.snapshotHash, runtime.applyBrowserProjection, runtime.refreshManifest, runtime.select])
 
   useEffect(() => {
     if (!controller) return

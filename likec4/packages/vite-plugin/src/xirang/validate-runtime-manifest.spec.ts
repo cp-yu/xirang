@@ -1,8 +1,19 @@
 import { fromSources } from '@likec4/language-services/node'
 import { expect, it } from 'vitest'
 import { BaseModelCache } from './base-model-cache'
-import { validateRuntimeManifest } from './validate-runtime-manifest'
+import { publishedSnapshotHash, validateRuntimeManifest } from './validate-runtime-manifest'
 import type { XirangRuntimeManifestSnapshot } from './xirang-contract-handler'
+
+it('versions accepted content across all sources, but not failed publication status', () => {
+  const manifest: XirangRuntimeManifestSnapshot = {
+    version: 5, modelFingerprint: 'formal', model: { contracts: { a: 'Formal' } }, authoredViews: {},
+    candidate: { contracts: { a: 'Candidate' } }, changes: { next: { contracts: { a: 'Change' } } },
+  }
+  const original = publishedSnapshotHash(manifest)
+  expect(publishedSnapshotHash({ ...manifest, refreshRevision: 3, refreshIssue: { message: 'Failed to publish' } })).toBe(original)
+  expect(publishedSnapshotHash({ ...manifest, candidate: { contracts: { a: 'Updated Candidate' } } })).not.toBe(original)
+  expect(publishedSnapshotHash({ ...manifest, changes: { next: { contracts: { a: 'Updated Change' } } } })).not.toBe(original)
+})
 
 it('rejects invalid generated targets and comparisons without discarding independent valid sources', async () => {
   const valid = {

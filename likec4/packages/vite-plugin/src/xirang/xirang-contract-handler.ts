@@ -1,3 +1,5 @@
+import type { LayoutedLikeC4ModelData } from '@likec4/core/types'
+
 export interface XirangContractContent {
   element: string
   md: string
@@ -46,6 +48,8 @@ export interface XirangAuthoredViewSnapshot {
 export interface XirangRuntimeManifestSnapshot {
   version: 5
   refreshRevision?: number
+  snapshotHash?: string
+  nativeModel?: LayoutedLikeC4ModelData
   refreshIssue?: NonNullable<XirangContractSourceSnapshot['diagnostics']>[number]
   modelFingerprint: string
   model: XirangContractSourceSnapshot

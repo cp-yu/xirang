@@ -12,7 +12,7 @@ export interface ProjectionRequest {
   mode: 'complete' | 'complete-with-diff' | 'diff-only'
   focus: string | null
   expanded: string[]
-  expectedFingerprint: string
+  expectedFingerprint?: string
   expectedRefreshRevision?: number
 }
 
@@ -60,8 +60,8 @@ export function parseProjectionRequest(raw: unknown): ParseProjectionResult {
   if (mode !== 'complete' && mode !== 'complete-with-diff' && mode !== 'diff-only') {
     return { ok: false, statusCode: 400, message: 'mode must be complete, complete-with-diff, or diff-only' }
   }
-  if (typeof expectedFingerprint !== 'string' || expectedFingerprint === '') {
-    return { ok: false, statusCode: 400, message: 'Missing or invalid expectedFingerprint' }
+  if (expectedFingerprint !== undefined && (typeof expectedFingerprint !== 'string' || expectedFingerprint === '')) {
+    return { ok: false, statusCode: 400, message: 'Invalid expectedFingerprint' }
   }
 
   const focus = typeof body['focus'] === 'string' ? body['focus'] : null
@@ -70,13 +70,14 @@ export function parseProjectionRequest(raw: unknown): ParseProjectionResult {
     : []
 
   const expectedRefreshRevision = typeof body['expectedRefreshRevision'] === 'number' ? body['expectedRefreshRevision'] : undefined
-  return { ok: true, request: { viewId, model: model as ProjectionModelSelection, mode, focus, expanded, expectedFingerprint,
+  return { ok: true, request: { viewId, model: model as ProjectionModelSelection, mode, focus, expanded,
+    ...(expectedFingerprint === undefined ? {} : { expectedFingerprint }),
     ...(expectedRefreshRevision === undefined ? {} : { expectedRefreshRevision }) } }
 }
 
 /** Validates fingerprint against the manifest; throws `XirangContractError(409)` on mismatch. */
 export function assertFingerprintFresh(request: ProjectionRequest, manifest: XirangRuntimeManifestSnapshot): void {
-  if (request.expectedFingerprint !== manifest.modelFingerprint
+  if ((request.expectedFingerprint !== undefined && request.expectedFingerprint !== manifest.modelFingerprint)
     || (request.expectedRefreshRevision !== undefined && request.expectedRefreshRevision !== (manifest.refreshRevision ?? 0))) {
     throw new XirangContractError(409, JSON.stringify({
       error: 'stale',
@@ -276,7 +277,7 @@ export async function handleProjection(
 
   const projectionKey = computeProjectionKey({
     ...request,
-    expectedFingerprint: source.sourceFingerprint ?? request.expectedFingerprint,
+    expectedFingerprint: source.sourceFingerprint ?? manifestRaw.modelFingerprint,
     ...(manifestRaw.refreshRevision === undefined ? {} : { expectedRefreshRevision: manifestRaw.refreshRevision }),
   })
   const cached = context.cache.get(projectionKey)

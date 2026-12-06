@@ -44,6 +44,21 @@ export async function validateRuntimeManifest<T>(manifest: XirangRuntimeManifest
   return { snapshot, formal }
 }
 
+/** Diagnostics describe the refresh attempt, not the version of admitted semantic data. */
+export function publishedSnapshotHash(manifest: XirangRuntimeManifestSnapshot): string {
+  const { refreshIssue: _issue, refreshRevision: _revision, snapshotHash: _hash, nativeModel: _native, ...snapshot } = manifest
+  const semantic = (source: XirangContractSourceSnapshot) => {
+    const { diagnostics: _diagnostics, valid: _valid, ...data } = source
+    return data
+  }
+  return createHash('sha256').update(JSON.stringify({
+    ...snapshot,
+    model: semantic(snapshot.model),
+    candidate: snapshot.candidate && semantic(snapshot.candidate),
+    changes: Object.fromEntries(Object.entries(snapshot.changes).map(([id, source]) => [id, semantic(source)])),
+  })).digest('hex')
+}
+
 function renderFingerprints(source: XirangContractSourceSnapshot): XirangContractSourceSnapshot {
   if (!source.likec4Sources || source.targetUnavailable) return source
   const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
