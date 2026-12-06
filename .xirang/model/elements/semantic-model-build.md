@@ -36,7 +36,7 @@ Build 启动时 SHALL 让用户选择探索范围（whole project、code and tes
 - **用户选择重新构建**
 
   - 用户选择“重新构建 Xirang”
-  - 初始化 clean Candidate skeleton，当前 formal source MAY 作为选定证据但不被复制到 Candidate
+  - clean Candidate 只有空的四个语义分区，不预设根身份、Kind 或项目定义；首次 Build 同样可从此起点编写。当前 formal source MAY 作为选定证据但不被复制到 Candidate
 
 - **用户指定构建起点**
 
@@ -236,7 +236,7 @@ Candidate semantic review SHALL 只以 `BLOCKER` 或 `HIGH` findings 判定 FAIL
 
 ### Section: Promotion 后验证 Build 后置条件
 
-Promotion 成功后，Semantic Model Build SHALL 依次确认 Candidate inactive、`.xirang/model/` 四个分区均为真实目录且 `arch validate --json` success，才报告 Build 完成。
+Promotion 成功后，Semantic Model Build SHALL 依次确认 Candidate inactive、正式模型通过 `arch validate --json`，且可读内容与已确认目标一致，才报告 Build 完成。
 
 - **Post-promotion Validation 有 Warning**
 

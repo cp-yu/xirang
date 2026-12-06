@@ -51,12 +51,12 @@ Record SHALL 以文件名称作为唯一标识符，条目与结构对象保留�
 
 ### Section: 保存相关 Semantic Model 基准快照
 
-记录 SHALL 保存 相关 Semantic Model 上下文基准，以区分捕获时不存在的 formal model、存在且有效的模型及之后上下文变化。相关语义身份包括结构部分的对象及显式关联的 identity，SHALL NOT 以自然语言猜测完整依赖范围；CLI 比较能确定的上下文变化，其结果不是语义覆盖证明。
+记录 SHALL 保存相关 Semantic Model 的内容基准，以区分捕获时没有语义内容、已有语义内容及之后的相关变化。相关语义身份包括结构部分的对象及显式关联的 identity，SHALL NOT 以自然语言猜测完整依赖范围；CLI 比较能确定的上下文变化，其结果不是语义覆盖证明。
 
-- **首次 Build 无正式模型**
+- **首次 Build 或 Change 无正式模型**
 
-  - 合法 Build 上下文中尚不存在 formal model
-  - 基准明确记录缺失状态，允许保存已确认设计。
+  - 已初始化工作区内，首个 Change 或 Build 尚无 formal model
+  - 基准记录为空，允许保存已确认设计；安全空目录的增减不构成语义变化。
 
 - **模型损坏不等于缺失**
 

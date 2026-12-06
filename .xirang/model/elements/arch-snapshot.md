@@ -77,15 +77,15 @@ Element Declarations SHALL 以嵌套树呈现：缩进表达 parent/children 层
 
 ### Section: snapshot SHALL 只处理 Formal Semantic Model
 
-命令 SHALL 只读取 Formal Semantic Model，SHALL NOT 提供 `--change` 或 `--code`，SHALL NOT 读取 Change artifacts、Semantic Delta 或实现代码，也 SHALL NOT 输出 Agent judgments。模型缺失或校验失败 SHALL 以非零状态退出并报告。
+命令 SHALL 只读取 Formal Semantic Model，SHALL NOT 提供 `--change` 或 `--code`，SHALL NOT 读取 Change artifacts、Semantic Delta 或实现代码，也 SHALL NOT 输出 Agent judgments。已 setup 且无语义内容时 SHALL 成功输出空模型骨架；未 setup、不可读或校验失败时 SHALL 以非零状态退出并报告。
 
 - **命令保持只读**
 
   - `xirang arch snapshot` 成功或失败
   - 命令 SHALL NOT 创建 report、cache 或其他项目文件
 
-- **模型缺失失败**
+- **无可读基准或模型损坏**
 
-  - Formal Semantic Model 不存在或校验失败
+  - 未初始化工作区、来源不安全或已存内容校验失败
   - 命令 SHALL 非零退出
   - SHALL 报告模型不可用或具体校验错误

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 30,
+  "revision": 33,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -369,8 +369,25 @@
       "summary": "上轮阻断已修复。独立运行真实嵌入式服务，确认 Formal 解析失败、持久缓存目的地不可用、以及部分写入后 rename 失败这三种冷启动情形，首次恢复为合法空 Formal 时均从权威文本重建持久缓存和临时 live；两处各五个文件与已发布清单逐字节一致，HTTP 清单恢复有效并清除诊断。共用发布入口只记录成功发布的有效 Formal 指纹，不再复用启动占位（`src/core/view.ts:680–707,754–778`）。冷启动修为非空、热刷新逐字节恢复、健康 Formal 未变时不重写缓存，均通过复验（`test/core/view.test.ts:1020–1028,1088–1188`）。配置文件符号链接兼容仍明确排除，受管目录规则未变，CLI 确认绑定 Record 的覆盖为 `current`（`design.md:9–16`、`.xirang/records/setup-without-model.md:87–91`）。独立构建和 87 项定向测试通过；实测限于 Linux，证据保存在 `/tmp/xirang-review-dea04e.puoMrZ/`。HEAD 未变化，工作区及暂存区干净。",
       "findings": [],
       "recordedRevision": 30
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "17cda19feea2038823031c9a1569a97e200a5253",
+      "result": "PASS",
+      "summary": "独立审查了从 e041df4e6b29ffa9c7def3dd433a0c8786014d1d 到 HEAD 的累计 Change，覆盖关键首次建模、无模型状态判定、首个 Change 交付及 Browser 发布与恢复行为；审查期间 HEAD 未变化。完整测试套件在隔离副本中受依赖和环境问题影响，未能作为整体验证通过；主工作区已有根测试与双端浏览器验证证据。",
+      "findings": [],
+      "recordedRevision": 31
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "已完成独立只读优化检查；Formal 读取、LikeC4 生成、缓存发布与 Browser 投影已有行为证据和测试约束，未发现同时具备明确收益、低风险且可可靠验证的优化机会。"
+  },
+  "seal": {
+    "commit": "17cda19feea2038823031c9a1569a97e200a5253",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "setup-without-model 全部 Change：首次 setup、clean Candidate、首次 Explore/Record/Propose/Apply/Archive，以及 Browser 快照发布、缓存恢复、投影和双端导出回归。",
+    "assessment": "已完成当前提交的独立 full-change Review（PASS），冷启动缓存修正的增量 Review（PASS），以及只读优化检查（无值得执行的优化）。主工作区根测试 156 files / 2885 passed / 2 skipped，TypeScript 构建通过；Linux 桌面 Chrome 29 passed、移动视口 28 passed。独立 Reviewer 的隔离副本整套测试受依赖与环境问题影响，未将其作为整体验证通过；跨平台 Windows/macOS 未在本机实测。"
+  }
 }

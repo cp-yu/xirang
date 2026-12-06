@@ -15,7 +15,7 @@ Project and Tooling Configuration SHALL 建立和维护工作区、配置及所�
 
 ### Section: Business Logic
 
-系统 SHALL 通过 setup 建立新工作区并保留已有用户内容，以用户提供的完整 Project Definition 初始化 Project Root Declaration，不用紧凑 summary 或实现推断代替规范定义；Project Build 负责后续完整模型。所选工具获得 common、六个阶段 skills、支持的内部 Agent 制品及共享 references。
+系统 SHALL 通过 setup 建立新工作区并保留已有用户内容，不索取 Project Definition，不创建任何模型种子；正式模型由后续 Build 或首个 Change 建立。所选工具获得 common、六个阶段 skills、支持的内部 Agent 制品及共享 references。
 
 工作面 SHALL 支持 common 的自然语言阶段入口与直接阶段入口。补齐缺少公共指导时保留已选阶段，不循环加载；公共基础、阶段流程、专项规则各有唯一来源，按需加载并在同项目有效上下文中复用。复用不取消模型、Record、配置、Git 或 Quality 状态检查。
 
@@ -41,7 +41,7 @@ architecture.outline.definitionDepth SHALL 为非负整数，默认 2，共享�
 
 #### Acceptance Case: 项目与工具建立
 
-用户提供 Project Definition 并选择工具后，建立模型骨架、配置和对应工作面；Root 使用完整 Definition，所有公共/阶段入口可达。
+用户只选择工具即可建立配置和对应工作面，不产生正式模型，所有公共/阶段入口可达。
 
 #### Acceptance Case: 自然语言与直接入口
 

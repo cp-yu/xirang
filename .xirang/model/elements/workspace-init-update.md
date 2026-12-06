@@ -15,7 +15,7 @@ definition: 工作区初始化与更新是 CLI 中初始化和更新息壤工作
 
 ### Section: Business Logic
 
-setup SHALL 创建或保留 .xirang durable core、模型四分区骨架、changes、references 和项目配置；新配置含 configVersion 基线及字段说明。已有模型、配置和用户内容保持，用户明确选择工具后刷新对应工作面。
+setup SHALL 创建或保留 .xirang durable core、changes、references 和项目配置；新配置含 configVersion 基线及字段说明。首次安装不要求项目定义，不创建正式模型；已有模型、配置和用户内容保持，用户明确选择工具后刷新对应工作面。
 
 setup/update SHALL 交付固定六阶段 skills：propose、explore、apply、archive、build、snack，连同 common、适用内部角色及 references。工具检测和适配以显式元数据与受管 skills 为依据。非交互 setup 使用明确 supported --tools；跨平台操作使用路径 API。
 
@@ -35,7 +35,7 @@ setup/update SHALL 交付固定六阶段 skills：propose、explore、apply、ar
 
 #### Acceptance Case: 首次与已有项目
 
-新项目 setup 创建四分区、配置、changes/references 和所选工作面；已有项目再次 setup 保留模型及用户配置，不推断项目 Elements 或 Contracts。
+新项目 setup 创建配置、changes/references 和所选工作面，不创建正式模型；已有项目再次 setup 保留模型及用户配置，不推断项目 Elements 或 Contracts。
 
 #### Acceptance Case: 非交互与跨平台
 

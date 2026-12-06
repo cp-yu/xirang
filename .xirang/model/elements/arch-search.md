@@ -66,7 +66,7 @@ definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行�
 
 - **无匹配正常返回**
 
-  - 没有任何 Formal Element 字段或宿主 Element 的 Contract 文本命中 query
+  - 有效 Formal 中没有任何 Element 字段或宿主 Element 的 Contract 文本命中 query
   - 命令 SHALL exit code `0`
   - JSON 输出 SHALL 包含空 `matches` 数组
 
@@ -75,6 +75,9 @@ definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行�
   - 用户从 search 结果选定一个 identity
   - `arch query <identity> --json` 返回其完整 Declaration
   - 需要 Contract 时使用 `--contract` 返回完整 Contract
+
+- **空起点与损坏来源**
+  - 已 setup 且尚无语义内容：搜索 SHALL 成功返回空 `matches`，并指出可从授权项目证据继续 Explore，无须先 Build。若只有根 Kind `hello-project` 而无根 Element，则报告模型缺陷，不给首建途径。
 
 ### Section: arch search SHALL 保持只读和跨平台一致
 

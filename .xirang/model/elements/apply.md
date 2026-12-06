@@ -19,6 +19,8 @@ Apply SHALL 以 Expected Semantic Model 为项目目标状态。
 
 Apply SHALL 从首次实现和首次修正起，按完整用户承诺而非已有实现或测试确定预期。从用户起点追到可观察结果；对契约要求不同结果的入口，分别核对区分条件及其结果。
 
+首次进入或恢复 Apply 时，若 CLI 指出当前 Change 是目标读源，Apply SHALL 在检查绑定记录覆盖、相关 drift、整个 Change 就绪性和实施授权的前提下，依据经校验的当前 Change 读取所需目标语义，不用未发布的 Formal 补足目标。缺少授权时可做只读检查，不改项目；校验失败不得把预览或未经校验的 Delta 当作可实施的目标。基准已有语义内容的 Apply 不因首建增加前置检查。
+
 ### Section: 落实全部项目改动
 
 Apply SHALL 结合 Change Plan 与当前项目状态落实 Change 要求的全部项目改动。

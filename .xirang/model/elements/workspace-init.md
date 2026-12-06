@@ -4,18 +4,18 @@ identity: workspace-init
 kind: capability-specification
 parent: workspace-init-update
 title: Workspace Init
-definition: Workspace Init 是 setup 创建完整息壤工作区的能力。它创建或保留 .xirang durable core、model 四分区骨架、changes、references 及固定 Agent workflow 集合，支持跨平台和非交互使用；后续 Project Build 通过工作面指导衔接，不以初始化完成代替模型构建。Element Declaration 与 Contract 共用 elements 单元，不存在独立 Contract store。
+definition: Workspace Init 是 setup 建立或扩展息壤工作区的能力。它建立项目配置、changes、references 和所选工具的工作面，支持交互、非交互及跨平台安装；它不创建或修复正式模型，首次建模由后续 Build 或 Change 完成。
 ---
 
 ## Specification
 
 ### Section: Scope and Non-goals
 
-Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项目配置及所选工具工作面，并保留已有用户内容。它不推断项目的完整 Elements/Contracts，不把 setup 完成等同 Project Build 完成。
+Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项目配置及所选工具工作面，并保留已有用户内容。安装成功只表示工作区就绪；setup 不收集项目定义，也不创建正式模型。
 
 ### Section: Business Logic
 
-新工作区 SHALL 包含 .xirang/model/{metamodel,elements,relationships,views}、changes、changes/archive、references；seed 为 project、element、perspective Kind 及稳定 identity 的 project.root Declaration。Root 采用完整 Project Definition，optional 且无 Contract 的 Element 以 declaration-only 单元表达；Contract 与 Declaration 共用 elements 单元，不建独立 Contract store。默认 Kinds 不预设固定层数或 C4 层级。
+新工作区 SHALL 建立项目配置、changes、changes/archive、references 及所选工具工作面，不创建 `.xirang/model/`。交互和非交互安装都不询问或要求 Project Definition，不生成 `project.root` 或其他根、占位契约或任何 Kind，包括 `project`、`element`、`perspective`。首次项目语义由后续 Build 或 Change 写入。
 
 setup SHALL 为显式选择的工具交付 common、六个阶段 skills 和适用内部角色/共享 references。Project Build 使用 xirang-build，调用指导由工具适配按需提供，不在无必要结果的回执中重复整套 onboarding。所有路径使用平台 API，非交互场景要求显式合法 --tools。
 
@@ -27,7 +27,7 @@ setup SHALL 创建带完整字段说明、功能性默认值和可选注释示�
 
 ### Section: Edge Cases and Exception Handling
 
-非法或缺少必需的非交互 tools 选择 SHALL 给出可操作诊断，不能猜测安装对象。已有模型与用户文件不因初始化被覆盖；配置文件存在时保留原内容，损坏文件交由用户或授权 Agent 处理。路径分隔符差异不得改变 seed 语义。发现需要迁移的非活动 workspace 时遵循明确名单和用户确认边界，不未经确认删除或部分移动。
+非法或缺少必需的非交互 tools 选择 SHALL 给出可操作诊断，不能猜测安装对象。已有模型与用户文件不因初始化被覆盖；配置文件存在时保留原内容，损坏文件交由用户或授权 Agent 处理。`--project-definition` 不是可接受的安装参数；显式传入时 SHALL 在任何工作区写入前非零退出，提示移除参数即可安装、项目定义留给 Build 或 Change，不忽略输入继续安装或声称定义已保存。路径分隔符不改变这些边界。发现需要迁移的非活动 workspace 时遵循明确名单和用户确认边界，不未经确认删除或部分移动。
 
 ### Section: Key Acceptance Cases
 
@@ -35,7 +35,7 @@ setup SHALL 创建带完整字段说明、功能性默认值和可选注释示�
 
 #### Acceptance Case: 新项目骨架
 
-无 .xirang 时 setup 创建四分区、changes/archive、references、默认 Kinds 和 project.root；不产生独立 Contracts 目录、.c4 或平行模型 store，不推断项目语义。
+用户尚未确定如何表达项目，选择工具但未提供项目定义：完成安装，配置、changes/archive、references 和工作面可用，`.xirang/model/` 不存在。用户即使已有定义，setup 也不是写入它的入口。
 
 #### Acceptance Case: 新配置与发现入口
 
@@ -52,3 +52,7 @@ setup SHALL 创建带完整字段说明、功能性默认值和可选注释示�
 #### Acceptance Case: 跨平台及输出通道
 
 Windows、macOS、Linux 获得等价逻辑骨架与默认值；必要配置引导进入 stderr，无请求数据时 stdout 空，JSON 不混成功装饰。
+
+#### Acceptance Case: 旧脚本携带项目定义
+
+在新项目或已有项目中显式传 `--project-definition`：退出码非零，提示移除参数并在 Build 或 Change 中定义项目；不创建工作区，也不修改已有模型、配置或工具文件。
