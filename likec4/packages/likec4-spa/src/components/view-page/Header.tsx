@@ -1,10 +1,14 @@
+import { ViewId } from '@likec4/core/types'
 import {
   clearXirangExportSnapshotFromStorage,
   getXirangExportSnapshot,
   useLikeC4Projects,
+  useXirangViewSources,
+  XirangSnapshotMismatch,
   writeXirangExportSnapshotToStorage,
 } from '@likec4/diagram'
 import {
+  Alert,
   Button,
   Divider,
   Menu,
@@ -21,8 +25,11 @@ import {
   useMatches,
 } from '@tanstack/react-router'
 import { AnimatePresence } from 'motion/react'
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useCurrentProject, useCurrentViewId } from '../../hooks'
+import type { SearchParams } from '../../searchParams'
+import { encodeSemanticBrowserUrl, useSemanticBrowserSelection } from '../../xirang/SemanticBrowserController'
+import { fetchViewExport, loadStaticViewExport } from '../../xirang/view-export'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
 import { NavigationPanel } from './NavigationPanel'
 import { SelectProject } from './SelectProject'
@@ -103,13 +110,40 @@ const enableJpegDownload = <P extends Record<string, unknown>>(params: P): P & {
   format: 'jpeg' as const,
 })
 
+const drawioRetry = 'The view changed. Export to Draw.io again after it refreshes.'
+
 function ExportButton() {
   const isInsideProject = useMatches({
     select: matches => matches.some(({ routeId }) => routeId === '/project/$projectId'),
   })
   const [isDrawioLoading, setIsDrawioLoading] = useState(false)
+  const [drawioIssue, setDrawioIssue] = useState<string | { message: string; requestKey: string }>()
   const project = useCurrentProject()
   const viewId = useCurrentViewId()
+  const { manifest, refreshManifest } = useXirangViewSources()
+  const snapshotHash = manifest?.snapshotHash
+  const diagnosticRevision = manifest?.diagnosticRevision
+  const waitingForPublication = '__OPSX_RUNTIME__' in globalThis && !snapshotHash
+  const selection = useSemanticBrowserSelection()
+  const model = selection?.modelSelection ?? 'semantic-model'
+  const view = selection?.viewSelection ?? viewId
+  const requestKey = JSON.stringify([project.id, model, view, snapshotHash, diagnosticRevision])
+  const fileParams = { viewId: selection ? ViewId('full-model') : viewId }
+  const fileSearch = (previous: SearchParams) => selection
+    ? { ...previous, view: 'full-model', model: undefined, mode: undefined, focus: undefined, ...encodeSemanticBrowserUrl(selection) }
+    : previous
+  const drawioRequest = useRef<AbortController>(null)
+  useLayoutEffect(() => {
+    if (!drawioRequest.current) {
+      setDrawioIssue(issue => typeof issue === 'string' ? issue : undefined)
+      return
+    }
+    drawioRequest.current.abort()
+    drawioRequest.current = null
+    setIsDrawioLoading(false)
+    setDrawioIssue(drawioRetry)
+  }, [requestKey])
+  useLayoutEffect(() => () => drawioRequest.current?.abort(), [])
 
   /**
    * Carries the current Xirang view state (source, mode, focus, expansion) to the export tab:
@@ -118,7 +152,7 @@ function ExportButton() {
    */
   const handleImageExport = useCallback((event: React.MouseEvent<HTMLElement>) => {
     const snapshot = getXirangExportSnapshot()
-    if (!snapshot) {
+    if (!snapshot?.projection) {
       clearXirangExportSnapshotFromStorage()
       return
     }
@@ -133,20 +167,32 @@ function ExportButton() {
   }, [])
 
   const handleDrawioExport = useCallback(async () => {
+    const request = new AbortController()
+    drawioRequest.current = request
     try {
+      setDrawioIssue(undefined)
       setIsDrawioLoading(true)
-      const { loadDrawioSources } = await import('likec4:drawio')
-      const { drawioEditUrl } = await loadDrawioSources(project.id)
-      const url = drawioEditUrl(viewId)
-      window.open(url, '_blank', 'noopener,noreferrer')
+      const { source } = snapshotHash
+        ? await fetchViewExport(project.id, { model, view }, 'drawio', { hash: snapshotHash, diagnosticRevision }, request.signal)
+        : await loadStaticViewExport(project.id, viewId, 'drawio')
+      if (!request.signal.aborted) window.open(source, '_blank', 'noopener,noreferrer')
     } catch (error) {
-      console.error('Failed to export to Draw.io:', error)
+      if (request.signal.aborted) return
+      if (error instanceof XirangSnapshotMismatch) {
+        setDrawioIssue(drawioRetry)
+        refreshManifest()
+      } else {
+        setDrawioIssue({ message: error instanceof Error ? error.message : String(error), requestKey })
+      }
     } finally {
-      setIsDrawioLoading(false)
+      if (drawioRequest.current === request) {
+        drawioRequest.current = null
+        setIsDrawioLoading(false)
+      }
     }
-  }, [project.id, viewId])
+  }, [model, project.id, refreshManifest, snapshotHash, diagnosticRevision, requestKey, view, viewId])
 
-  return (
+  const menu = (
     <Menu shadow="md" width={200} trigger="click-hover" openDelay={200}>
       <MenuTarget>
         <Button
@@ -189,7 +235,8 @@ function ExportButton() {
           renderRoot={(props) => (
             <Link
               to={isInsideProject ? '/project/$projectId/view/$viewId/dot/' : '/view/$viewId/dot/'}
-              search
+              params={fileParams}
+              search={fileSearch}
               {...props} />
           )}
         >
@@ -199,7 +246,8 @@ function ExportButton() {
           renderRoot={(props) => (
             <Link
               to={isInsideProject ? '/project/$projectId/view/$viewId/d2' : '/view/$viewId/d2'}
-              search
+              params={fileParams}
+              search={fileSearch}
               {...props} />
           )}
         >
@@ -209,7 +257,8 @@ function ExportButton() {
           renderRoot={(props) => (
             <Link
               to={isInsideProject ? '/project/$projectId/view/$viewId/mmd' : '/view/$viewId/mmd'}
-              search
+              params={fileParams}
+              search={fileSearch}
               {...props} />
           )}>
           Export as .mmd
@@ -218,7 +267,8 @@ function ExportButton() {
           renderRoot={(props) => (
             <Link
               to={isInsideProject ? '/project/$projectId/view/$viewId/puml' : '/view/$viewId/puml'}
-              search
+              params={fileParams}
+              search={fileSearch}
               {...props} />
           )}>
           Export as .puml
@@ -227,12 +277,13 @@ function ExportButton() {
           renderRoot={(props) => (
             <Link
               to={isInsideProject ? '/project/$projectId/view/$viewId/tree' : '/view/$viewId/tree'}
-              search
+              params={fileParams}
+              search={fileSearch}
               {...props} />
           )}>
           Export hierarchy tree
         </MenuItem>
-        <MenuItem disabled={isDrawioLoading} onClick={handleDrawioExport}>Export to Draw.io</MenuItem>
+        <MenuItem disabled={isDrawioLoading || waitingForPublication} onClick={handleDrawioExport}>Export to Draw.io</MenuItem>
         <MenuItem disabled>Export to Miro</MenuItem>
         <MenuItem disabled>Export to Notion</MenuItem>
         {
@@ -245,5 +296,15 @@ function ExportButton() {
         }
       </MenuDropdown>
     </Menu>
+  )
+  const issue = typeof drawioIssue === 'string' ? drawioIssue
+    : drawioIssue?.requestKey === requestKey ? drawioIssue.message : undefined
+  return (
+    <>
+      {issue && (
+        <Alert color="yellow" role="alert" withCloseButton onClose={() => setDrawioIssue(undefined)}>{issue}</Alert>
+      )}
+      {menu}
+    </>
   )
 }

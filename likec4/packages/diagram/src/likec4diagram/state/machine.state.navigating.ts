@@ -9,6 +9,7 @@ import { parsePaddings } from '../../utils/xyflow'
 import { convertToXYFlow } from '../convert-to-xyflow'
 import { mergeXYNodesEdges } from './assign'
 import {
+  acceptProjectionFocus,
   cancelFitDiagram,
   disableCompareWithLatest,
   raiseSetViewport,
@@ -286,6 +287,7 @@ export const navigating = machine.createStateConfig({
           }, { delay: 250 })
         }
       }),
+      acceptProjectionFocus(),
     ],
   },
 })

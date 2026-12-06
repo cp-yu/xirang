@@ -1,27 +1,18 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
-import { loadMmdSources } from 'likec4:mmd'
+import { createFileRoute } from '@tanstack/react-router'
 import { ViewAsMmd } from '../../pages/ViewAsMmd'
+import { loadViewExport, ViewExportPage } from '../../pages/ViewExportPage'
 
 export const Route = createFileRoute('/project/$projectId/view/$viewId/mmd')({
   component: Page,
   staleTime: Infinity,
-  loader: async ({ params, context }) => {
-    const projectId = context.projectId
-    const { viewId } = params
-    try {
-      const { mmdSource } = await loadMmdSources(projectId)
-      return {
-        source: mmdSource(viewId),
-      }
-    } catch (error) {
-      console.error(error)
-      throw notFound()
-    }
-  },
+  loader: ({ params, context }) => loadViewExport(context.projectId, params.viewId, 'mmd'),
 })
 
 function Page() {
-  const { viewId } = Route.useParams()
-  const { source } = Route.useLoaderData()
-  return <ViewAsMmd viewId={viewId} mmdSource={source} />
+  const { request, data } = Route.useLoaderData()
+  return (
+    <ViewExportPage request={request} data={data}>
+      {({ source }) => <ViewAsMmd viewId={request.view} mmdSource={source} />}
+    </ViewExportPage>
+  )
 }

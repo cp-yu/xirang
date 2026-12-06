@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
+import { readFormalBaseline } from './model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from './model/index-map.js';
-import { changeRoot, modelRoot } from './model/paths.js';
-import { parseContract, parseSemanticModel, readDeltaFiles, type ParsedModel } from './model/parser.js';
+import { changeRoot } from './model/paths.js';
+import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.js';
 import {
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
@@ -56,8 +57,8 @@ async function readChangeTitle(projectRoot: string, changeName: string): Promise
   return heading?.[1].trim() || changeName;
 }
 
-export async function readFormalSemanticModel(projectRoot: string, isolateUnreadableUnits = false): Promise<ParsedModel> {
-  return parseSemanticModel(modelRoot(projectRoot), isolateUnreadableUnits);
+export async function readFormalSemanticModel(projectRoot: string): Promise<ParsedModel> {
+  return (await readFormalBaseline(projectRoot)).parsed;
 }
 
 /** Locate actual source units without attributing operations to navigation placeholders. */
@@ -345,6 +346,8 @@ export interface CompiledDelta {
   delta: SemanticDelta;
   sources: ParsedDelta['sources'];
   taskSectionLookup(): TaskSectionLookup;
+  /** A complete target safe to render without treating an invalid Formal as a delivery base. */
+  readOnlyTarget(): SemanticModel | null;
   compiled: CompiledChange;
 }
 
@@ -403,7 +406,14 @@ export async function compileChangeDelta(
     }
     return locate(base.index, parsed.sources, item);
   };
+  // Preserve target diagnostics for unchanged defects, but do not let a Delta
+  // silently repair an invalid baseline and pass as an ordinary Change.
+  const formalIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'ERROR')
+    ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
+      target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
+    : [];
   const diagnostics = [
+    ...formalIssues.map(item => toChangeDiagnostic(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' })),
     ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
@@ -427,6 +437,28 @@ export async function compileChangeDelta(
     base,
     delta: parsed.delta,
     sources: parsed.sources,
+    readOnlyTarget() {
+      if (valid) return applied.expected;
+      if (uncertain.size > 0 || [...inputIssues, ...applicationIssues, ...unwritableIssues, ...contractIssues]
+        .some(issue => issue.level === 'ERROR')) return null;
+      // Only a complete operation on the affected unit can discard its parse error.
+      // A dropped/ambiguous unit or malformed content without known ownership cannot be inferred.
+      const replaced = new Set<string>();
+      const removedHosts = new Set<string>();
+      for (const { entity, identity, operation } of determinateDelta.entries) {
+        if (operation !== 'ADDED') replaced.add(identityKey(entity, identity));
+        if (operation === 'REMOVED' && entity === 'element-declaration') removedHosts.add(identity);
+      }
+      if (base.diagnostics.some(issue => {
+        if (issue.level !== 'ERROR') return false;
+        if (issue.omittedOwner) return true;
+        // A determinate Element removal also discards every diagnostic from its Contract.
+        if (issue.entity === 'element-declaration' && issue.identity && removedHosts.has(issue.identity)) return false;
+        const unit = issue[DIAGNOSTIC_UNIT];
+        return !unit || !replaced.has(identityKey(unit.entity, unit.identity));
+      })) return null;
+      return validateSemanticModel(applied.expected).some(issue => issue.level === 'ERROR') ? null : applied.expected;
+    },
     taskSectionLookup() {
       const sections = new Map<string, Set<string>>();
       for (const model of [base.model, previewModel]) {
@@ -442,7 +474,7 @@ export async function compileChangeDelta(
       title: await readChangeTitle(projectRoot, changeName),
       formalFingerprint,
       changeFingerprint,
-      target: unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,
+      target: formalIssues.some(item => item.level === 'ERROR') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,
       diff,
       diagnostics,
       valid,

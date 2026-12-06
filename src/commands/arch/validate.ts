@@ -1,5 +1,5 @@
-import { compileChange, readFormalSemanticModel } from '../../core/change-compiler.js';
-import { validateSemanticModel } from '../../core/model/validator.js';
+import { compileChange } from '../../core/change-compiler.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import { validateArchitecture, type ArchitectureValidationResult } from '../../utils/architecture-validator.js';
 
 export interface ValidateArchitectureOptions {
@@ -21,6 +21,5 @@ export async function validateArchitectureCommand(
     };
   }
 
-  const parsed = await readFormalSemanticModel(projectRoot);
-  return validateArchitecture([...parsed.diagnostics, ...validateSemanticModel(parsed.model)]);
+  return validateArchitecture(formalBaselineDiagnostics(await readFormalBaseline(projectRoot)));
 }

@@ -1,3 +1,4 @@
+import { isEmptySemanticModel } from '../../core/model/types.js';
 import type {
   ElementKind,
   Relationship,
@@ -10,7 +11,7 @@ import {
 } from '../../core/project-config.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
 import { buildModelTree, sortArchitectureRelationships } from './snapshot.js';
-import { readValidArchitecture } from './reader.js';
+import { EMPTY_MODEL_GUIDANCE, readValidArchitecture } from './reader.js';
 
 export interface OutlineElement {
   identity: string;
@@ -24,6 +25,7 @@ export interface OutlineElement {
 }
 
 export interface ArchitectureOutlineResult {
+  guidance?: string;
   definitionDepth?: number;
   elements: OutlineElement[];
   relations?: Relationship[];
@@ -104,10 +106,6 @@ export async function outlineArchitecture(
   options: OutlineOptions = {},
 ): Promise<ArchitectureOutlineResult> {
   const model = await readValidArchitecture(projectRoot);
-  if (model.elements.length === 0) {
-    throw new Error('Semantic Model unavailable: no Elements found');
-  }
-
   const definitionsSelected = options.definitions === true || options.definitionDepth !== undefined;
   const configuredDepth = definitionsSelected
     ? validateDefinitionDepth(options.definitionDepth
@@ -146,6 +144,7 @@ export async function outlineArchitecture(
 
   return {
     ...(configuredDepth === undefined ? {} : { definitionDepth: configuredDepth }),
+    ...(isEmptySemanticModel(model) ? { guidance: EMPTY_MODEL_GUIDANCE } : {}),
     elements,
     ...(relations === undefined ? {} : { relations }),
     ...(metamodel === undefined ? {} : { metamodel }),
@@ -221,7 +220,7 @@ export function formatArchitectureOutlineText(result: ArchitectureOutlineResult)
       });
     }
   }
-  const sections = [lines.join('\n')];
+  const sections = [result.guidance ?? lines.join('\n')];
   if (result.relations !== undefined) sections.push(renderRelations(result.relations, false).join('\n'));
   if (result.metamodel !== undefined) sections.push(renderMetamodel(result.metamodel, false).join('\n'));
   return sections.join('\n\n');
@@ -239,7 +238,7 @@ export function formatArchitectureOutlineMarkdown(result: ArchitectureOutlineRes
       stack.push({ node: node.childNodes[index], depth: depth + 1 });
     }
   }
-  const sections = [lines.join('\n')];
+  const sections = [result.guidance ?? lines.join('\n')];
   if (result.relations !== undefined) sections.push(renderRelations(result.relations, true).join('\n'));
   if (result.metamodel !== undefined) sections.push(renderMetamodel(result.metamodel, true).join('\n'));
   return sections.join('\n\n');

@@ -182,7 +182,6 @@ ${BASELINE_CLOSE}
 ${BASELINE_CLOSE}
 `.length))));
     if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound');
-    if (payload.context === 'change' && baseline.modelState === 'absent') fail('INVALID_BASELINE', 'Change record requires a formal model');
     return { metadata, payload, baseline };
   } catch (error) {
     if (error instanceof RecordDocumentError) throw error;
@@ -239,7 +238,6 @@ export function renderDesignRecord(document: DesignRecordDocument): string {
   const payload = normalizeRecordPayload(document.payload);
   const baseline = parseBaseline(document.baseline);
   if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound');
-  if (payload.context === 'change' && baseline.modelState === 'absent') fail('INVALID_BASELINE', 'Change record requires a formal model');
   return [
     '---', `entity: ${metadata.entity}`,
     ...(metadata.explorationId ? [`explorationId: ${renderScalar(metadata.explorationId)}`] : []),

@@ -17,7 +17,8 @@ import {
   SEMANTIC_PARTITIONS,
   type SemanticDirectoryTransactionFileSystem,
 } from '../model/transaction.js';
-import { modelRoot } from '../model/paths.js';
+import { requireWorkspaceSetup } from '../model/formal-state.js';
+import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
 import { validateSemanticModel } from '../model/validator.js';
 import {
@@ -55,30 +56,18 @@ function isPartitionFile(relativePath: string): boolean {
   return SEMANTIC_PARTITIONS.some(partition => relativePath.startsWith(`${partition}/`));
 }
 
-function snapshotTargetTree(snapshot: CandidateSnapshot): Map<string, Buffer> {
-  const files = new Map<string, Buffer>();
-  for (const file of snapshot.files) {
-    if (!isPartitionFile(file.path)) continue;
-    files.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
-  }
-  return files;
-}
-
 function buildBytes(snapshot: CandidateSnapshot): Buffer {
   const file = snapshot.files.find(entry => entry.path === 'build.md');
   if (!file) throw new Error('Candidate validation failed: build.md is missing.');
   return Buffer.from(file.bytes);
 }
 
-async function stageCandidateTarget(stagingRoot: string, snapshot: CandidateSnapshot): Promise<void> {
-  for (const partition of SEMANTIC_PARTITIONS) {
-    await fs.mkdir(path.join(stagingRoot, partition), { recursive: true });
-  }
-  for (const file of snapshot.files) {
-    if (!isPartitionFile(file.path)) continue;
-    const target = path.join(stagingRoot, ...file.path.split('/'));
+async function stageCandidateTarget(stagingRoot: string, targetTree: ReadonlyMap<string, Buffer>): Promise<void> {
+  for (const partition of SEMANTIC_PARTITIONS) await fs.mkdir(path.join(stagingRoot, partition));
+  for (const [relative, bytes] of targetTree) {
+    const target = path.join(stagingRoot, ...relative.slice(MODEL_PATH_PREFIX.length + 1).split('/'));
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, file.bytes);
+    await fs.writeFile(target, bytes);
   }
 }
 
@@ -186,7 +175,8 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
 export async function recoverPendingCandidatePromotions(projectRootInput: string): Promise<void> {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
-  if (!await assertRegularDirectories([projectRoot, xirangRoot], 'INVALID_CANDIDATE_PATH', 'Candidate', true)) return;
+  await assertRegularDirectories([projectRoot, xirangRoot], 'INVALID_CANDIDATE_PATH', 'Candidate', true);
+  await requireWorkspaceSetup(projectRoot);
   const entries = await fs.readdir(xirangRoot, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -246,11 +236,14 @@ export async function promoteCandidate(
 
     const previousTree = await readSemanticTree(projectRoot);
     const previousFormalFingerprint = semanticTreeFingerprint(previousTree);
-    const targetTree = snapshotTargetTree(frozen.snapshot);
+    const targetTree = new Map([...previousTree].filter(([file]) => path.posix.basename(file) === PARTITION_KEEP_FILE));
+    for (const file of frozen.snapshot.files) {
+      if (isPartitionFile(file.path)) targetTree.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
+    }
     const manifest = buildManifest(previousTree, targetTree);
     const recordSource = frozen.snapshot.files.find(file => file.path === RECORD_SOURCE_FILE)?.bytes;
     const recordCoverage = frozen.snapshot.files.find(file => file.path === RECORD_COVERAGE_FILE)?.bytes;
-    await stageCandidateTarget(stagingRoot, frozen.snapshot);
+    await stageCandidateTarget(stagingRoot, targetTree);
     history = await reserveCandidateHistory(
       projectRoot,
       suppliedDigest,

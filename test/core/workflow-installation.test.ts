@@ -186,7 +186,7 @@ describe('workflow installation planning', () => {
   it('refreshes the same-version old skill layout, but does not retire it during repeated setup', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
     const setup = ['setup', '--tools', 'pi', '--json'];
-    const initialized = await runCLI([...setup, '--project-definition', 'Old reference layout fixture.'], options);
+    const initialized = await runCLI(setup, options);
     expect(initialized.exitCode, initialized.stderr).toBe(0);
 
     const config = path.join(testDir, '.xirang', 'config.yaml');
@@ -227,7 +227,7 @@ describe('workflow installation planning', () => {
 
   it.each(['xirang-semantic-refinement.md', 'c4', undefined])('reports only fields actually changed by config migration (%s)', async decomposition => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Migration diagnostics fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const config = path.join(testDir, '.xirang', 'config.yaml');
     await fs.writeFile(config, `configVersion: 1\n${decomposition === undefined ? '' : `decomposition: ${decomposition}\n`}`);
@@ -250,7 +250,7 @@ describe('workflow installation planning', () => {
     // canonical form to stay string-identical on macOS's /var → /private symlink.
     const base = nodeFs.realpathSync.native(testDir);
     const options = { cwd: base, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Migration write failure fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const config = path.join(base, '.xirang', 'config.yaml');
     const original = 'configVersion: 1\ndecomposition: xirang-semantic-refinement.md\n';
@@ -280,7 +280,7 @@ describe('workflow installation planning', () => {
 
   it.skipIf(process.platform === 'win32')('skips config migration without replacing a relative config symlink or editing its target', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Linked config fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const config = path.join(testDir, '.xirang', 'config.yaml');
     const target = path.join(testDir, 'team-config.yaml');
@@ -317,7 +317,7 @@ describe('workflow installation planning', () => {
   it.skipIf(process.platform === 'win32')('keeps a dangling preferred config active instead of migrating the fallback', async () => {
     const base = nodeFs.realpathSync.native(testDir);
     const options = { cwd: base, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setupArgs = ['setup', '--tools', 'pi', '--project-definition', 'Dangling config fixture.', '--json'];
+    const setupArgs = ['setup', '--tools', 'pi', '--json'];
     const setup = await runCLI(setupArgs, options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const preferred = path.join(base, '.xirang', 'config.yaml');
@@ -361,7 +361,7 @@ describe('workflow installation planning', () => {
 
   it('reports retained unowned registered flat references but not unregistered user files', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Retirement ownership notification fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const root = path.join(testDir, '.xirang', 'references');
     const retained = path.join(root, 'xirang-test-quality.md');
@@ -385,7 +385,7 @@ describe('workflow installation planning', () => {
       const blocked = path.join(testDir, ...blockedPath.split('/'));
       await fs.mkdir(path.dirname(blocked), { recursive: true });
       await fs.writeFile(blocked, 'User content');
-      const setup = ['setup', '--tools', 'pi', '--project-definition', 'Blocked tool installation.', '--json'];
+      const setup = ['setup', '--tools', 'pi', '--json'];
       const failed = await runCLI(setup, options);
       expect(failed.exitCode).not.toBe(0);
       expect(failed.stderr).toContain(blocked.replaceAll('\\', '\\\\'));
@@ -403,7 +403,7 @@ describe('workflow installation planning', () => {
 
   it.each(['old', 'header only', 'truncated body'] as const)('finishes a same-version refresh with %s Reviewer output and a user-owned skill directory', async incomplete => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Interrupted refresh fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const reviewer = path.join(testDir, '.pi', 'agents', 'xirang-reviewer.md');
     const expected = await fs.readFile(reviewer, 'utf8');
@@ -437,7 +437,7 @@ describe('workflow installation planning', () => {
 
   it.each(process.platform === 'win32' ? ['file', 'directory'] as const : ['file', 'directory', 'symbolic link'] as const)('does not discover a tool from a user-owned skill %s alone', async kind => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'none', '--project-definition', 'Unmanaged tool fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'none', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const skill = path.join(testDir, '.pi', 'skills', 'xirang-propose', 'SKILL.md');
     const note = kind === 'directory' ? path.join(skill, 'notes.md') : kind === 'symbolic link' ? path.join(testDir, 'external.md') : skill;
@@ -458,7 +458,7 @@ describe('workflow installation planning', () => {
 
   it('finishes all registered cleanup without refreshing a synchronized tool or touching user artifacts', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'claude', '--project-definition', 'Interrupted cleanup fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'claude', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const root = path.join(testDir, '.claude');
     const skills = path.join(root, 'skills');
@@ -507,7 +507,7 @@ describe('workflow installation planning', () => {
 
   it('retires unmarked baseline bodies only at their registered paths', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Legacy reference ownership fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const skills = path.join(testDir, '.pi', 'skills');
     const root = path.join(testDir, '.xirang', 'references');
@@ -545,7 +545,7 @@ describe('workflow installation planning', () => {
   it.each(['claude', 'cursor', 'windsurf', 'codex', 'gemini', 'continue', 'cline'] as const)(
     'cleans registered expanded-workflow artifacts at the historical path for configured %s', async tool => {
       const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-      const setup = await runCLI(['setup', '--tools', tool, '--project-definition', 'Historical path fixture.', '--json'], options);
+      const setup = await runCLI(['setup', '--tools', tool, '--json'], options);
       expect(setup.exitCode, setup.stderr).toBe(0);
       const roots = {
         claude: ['.claude', 'commands/xirang'], cursor: ['.cursor', 'commands'], windsurf: ['.windsurf', 'workflows'],
@@ -571,7 +571,7 @@ describe('workflow installation planning', () => {
 
   it.each(['.xirang', '.xirang/references', '.xirang/references/model'])('rejects a linked shared-guidance ancestor at %s before setup or update writes', async relative => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = ['setup', '--tools', 'pi', '--project-definition', 'Linked guidance fixture.', '--json'];
+    const setup = ['setup', '--tools', 'pi', '--json'];
     const initialized = await runCLI(setup, options);
     expect(initialized.exitCode, initialized.stderr).toBe(0);
     const base = path.join(testDir, '.xirang');
@@ -601,7 +601,7 @@ describe('workflow installation planning', () => {
 
   it('recovers a tool when the managed common skill is the only published skill', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Common-only recovery fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const skills = path.join(testDir, '.pi', 'skills');
     const names = await fs.readdir(skills);
@@ -620,7 +620,7 @@ describe('workflow installation planning', () => {
     ['legacy brand at an active path', 'author: openspec, generatedBy: "0.2.11"'],
   ])('does not discover or replace a same-name skill with %s', async (_kind, metadata) => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'none', '--project-definition', 'Ownership fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'none', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const skill = path.join(testDir, '.pi', 'skills', 'xirang-propose', 'SKILL.md');
     await fs.mkdir(path.dirname(skill), { recursive: true });
@@ -643,7 +643,7 @@ describe('workflow installation planning', () => {
 
   it('reports and completes cleanup of the historical flat inventory when that is the only change', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Retired inventory fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const root = path.join(testDir, '.xirang', 'references');
     // Independently captured from the pre-migration all-tool setup, plus the retired decomposition guide.
@@ -670,7 +670,7 @@ describe('workflow installation planning', () => {
     { target: 'quality/review.md', retired: 'xirang-apply-step-3-review.md', kind: 'file' },
   ])('does not migrate or retire old guidance if a user-owned $kind blocks $target', async ({ target, retired, kind }) => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Default collision fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const config = path.join(testDir, '.xirang', 'config.yaml');
     const v1 = 'configVersion: 1\ndecomposition: xirang-semantic-refinement.md\n';
@@ -700,7 +700,7 @@ describe('workflow installation planning', () => {
 
   it.each(['setup', 'setup nested', 'update'] as const)('rejects conflicting registrations before %s persists anything', async command => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = ['setup', '--tools', 'pi', '--project-definition', 'Reference registration fixture.', '--json'];
+    const setup = ['setup', '--tools', 'pi', '--json'];
     const root = path.join(testDir, '.xirang', 'references');
     if (command === 'update') {
       const initialized = await runCLI(setup, options);
@@ -736,7 +736,7 @@ describe('workflow installation planning', () => {
     const workspace = path.join(testDir, 'workspace');
     await fs.mkdir(workspace);
     const options = { cwd: workspace, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'pi', '--project-definition', 'Apply reference update fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
 
     const referencesDir = path.join(workspace, '.xirang', 'references');
@@ -776,7 +776,7 @@ describe('workflow installation planning', () => {
     ['partial field name', 'developer_instr', '', undefined],
   ])('recovers generated Codex reviewer with %s left at EOF', async (_case, body, header, model) => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'codex', '--project-definition', 'Interrupted agent install.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'codex', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const agent = path.join(testDir, '.codex', 'agents', 'xirang-reviewer.toml');
     const expected = await fs.readFile(agent, 'utf8');
@@ -795,7 +795,7 @@ describe('workflow installation planning', () => {
 
   it('does not guess a model when the Codex prefix is damaged', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'codex', '--project-definition', 'Damaged user model.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'codex', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const agent = path.join(testDir, '.codex', 'agents', 'xirang-reviewer.toml');
     const original = await fs.readFile(agent, 'utf8');
@@ -819,7 +819,7 @@ describe('workflow installation planning', () => {
     ['pi', 'md', 'model: "vendor/model$$$$preview"', 'model: "vendor/model$$$$preview"'],
   ])('preserves the user model across ordinary update and refresh for %s: %s %s', async (toolId, extension, setting, expected) => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', toolId, '--project-definition', 'User model fixture.', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', toolId, '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const agent = path.join(testDir, `.${toolId}`, 'agents', `xirang-reviewer.${extension}`);
     const initial = await fs.readFile(agent, 'utf8');
@@ -1002,7 +1002,7 @@ describe('workflow installation planning', () => {
     ]).sort();
 
     for (const [label, args] of [
-      ['setup', ['setup', '--tools', 'all', '--project-definition', 'Workflow entry inventory.']],
+      ['setup', ['setup', '--tools', 'all']],
       ['update', ['update']],
       ['update --force', ['update', '--force']],
     ] as const) {

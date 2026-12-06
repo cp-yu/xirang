@@ -17,7 +17,7 @@ describe('architecture query', () => {
     await writeProjectModel(root, {
       elementKinds: [
         { identity: 'project', contract: 'required', root: true, children: ['capability'] },
-        { identity: 'capability', parents: ['project'], children: ['capability'] },
+        { identity: 'capability', parents: ['project', 'capability'], children: ['capability'] },
       ],
       relationshipKinds: [{ identity: 'invokes' }],
       elements: [

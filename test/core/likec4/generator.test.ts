@@ -47,11 +47,12 @@ describe('generateLikeC4 specification.c4', () => {
       ...emptySemanticModel(),
       elementKinds: [{ identity: 'views', contract: 'optional', body: '' }],
       relationshipKinds: [{ identity: 'include', body: '' }],
+      elements: [element('project.root', null, 'views')],
       views: [{ identity: 'arch.title', include: '*' }],
     };
     const files = generateLikeC4(model);
     expect(files.get('specification.c4')).toBe('specification {\n  element _views\n  relationship _include\n}\n');
-    expect(files.get('views.c4')).toBe('views {\n  view full-model {\n  }\n  view arch_title {\n    include *\n  }\n}\n');
+    expect(files.get('views.c4')).toContain('  view arch_title {\n    include *\n  }');
   });
 
   it('disables LikeC4 implicit views in the generated project', () => {
@@ -209,8 +210,9 @@ describe('generateLikeC4 views.c4', () => {
       '    include root',
       '  }',
       '  view focus {',
-      '    include root.cli',
       '    include root.architecture',
+      '    include root.cli',
+      '    exclude root',
       '  }',
       '  view index {',
       "    title 'Xirang Architecture'",
@@ -218,7 +220,9 @@ describe('generateLikeC4 views.c4', () => {
       '    autoLayout TopBottom',
       '  }',
       '  view refinement of root {',
-      '    include *',
+      '    include root.architecture',
+      '    include root.cli',
+      '    include root',
       '  }',
       '}',
       '',

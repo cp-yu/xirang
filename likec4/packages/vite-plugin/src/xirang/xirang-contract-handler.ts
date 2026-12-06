@@ -1,3 +1,5 @@
+import type { LayoutedLikeC4ModelData } from '@likec4/core/types'
+
 export interface XirangContractContent {
   element: string
   md: string
@@ -5,11 +7,33 @@ export interface XirangContractContent {
 }
 
 export interface XirangContractSourceSnapshot {
+  id?: string
+  label?: string
+  source?: string
+  change?: string
+  changePlan?: Record<string, string>
+  semanticModelFingerprint?: string
+  valid?: boolean
+  comparisonUnavailable?: boolean
+  targetUnavailable?: boolean
+  lastPublished?: boolean
+  diagnostics?: Array<{ message: string; level?: string; code?: string; path?: string; source?: 'formal' }>
+  renderFingerprint?: string
+  comparisonRenderFingerprint?: string
   sourceFingerprint?: string
   diffSourceFingerprint?: string
-  diff?: { entries: Array<{ kind: string; identity: string; operation: 'ADDED' | 'MODIFIED' | 'REMOVED' }> }
-  architecture?: { elements: Array<{ declaration: { identity: string; parent: string | null } }> }
-  diffArchitecture?: { elements: Array<{ declaration: { identity: string; parent: string | null } }> }
+  diff?: {
+    entries: Array<{ kind: string; identity: string; operation: 'ADDED' | 'MODIFIED' | 'REMOVED' }>
+    summary?: { total: number; ADDED: number; MODIFIED: number; REMOVED: number }
+    valid?: boolean
+    diagnostics?: XirangContractSourceSnapshot['diagnostics']
+  }
+  architecture?: {
+    elements: Array<{ declaration: { identity: string; parent: string | null; kind?: string } }>
+    relationships?: Array<{ source: string; target: string; kind: string }>
+    views?: unknown[]
+  }
+  diffArchitecture?: XirangContractSourceSnapshot['architecture']
   contracts?: Record<string, string>
   contractLinks?: Record<string, NonNullable<XirangContractContent['links']>>
   contractFingerprint?: string
@@ -35,6 +59,12 @@ export interface XirangAuthoredViewSnapshot {
 
 export interface XirangRuntimeManifestSnapshot {
   version: 5
+  refreshRevision?: number
+  formalPublicationIssue?: NonNullable<XirangContractSourceSnapshot['diagnostics']>[number]
+  diagnosticRevision?: number
+  snapshotHash?: string
+  nativeModel?: LayoutedLikeC4ModelData
+  refreshIssue?: NonNullable<XirangContractSourceSnapshot['diagnostics']>[number]
   modelFingerprint: string
   model: XirangContractSourceSnapshot
   authoredViews: Record<string, XirangAuthoredViewSnapshot>

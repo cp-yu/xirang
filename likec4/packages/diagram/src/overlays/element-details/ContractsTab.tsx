@@ -7,14 +7,15 @@ import {
   type XirangViewSource,
   useXirangContractLoader,
   useXirangViewSources,
+  XirangSnapshotMismatch,
   xirangViewSourceRevision,
 } from '../../xirang/ContractLoaderContext'
 
-export type ContractLoadState =
-  | { status: 'idle' }
-  | { status: 'loading'; project: string; element: string }
-  | { status: 'success'; project: string; element: string; content: XirangContractContent | null }
-  | { status: 'error'; project: string; element: string; message: string }
+export type ContractLoadState = { status: 'idle' } | ({ project: string; element: string; scope?: string } & (
+  | { status: 'loading' }
+  | { status: 'success'; content: XirangContractContent | null }
+  | { status: 'error'; message: string }
+))
 
 export class XirangContractLoadController {
   private abortController: AbortController | undefined
@@ -22,26 +23,36 @@ export class XirangContractLoadController {
 
   constructor(private readonly update: (state: ContractLoadState) => void) {}
 
-  load(loader: XirangContractLoader, project: string, element: string, change?: string): void {
+  load(loader: XirangContractLoader, project: string, element: string, change?: string, snapshot?: {
+    hash: string
+    scope: string
+    refresh: () => void
+  }): void {
     this.abortController?.abort()
     const abortController = this.abortController = new AbortController()
     const requestId = ++this.requestId
-    this.update({ status: 'loading', project, element })
-
-    loader.load(project, element, abortController.signal, change).then(
+    const target = { project, element, ...(snapshot ? { scope: snapshot.scope } : {}) }
+    this.update({ status: 'loading', ...target })
+    const result = snapshot
+      ? loader.load(project, element, abortController.signal, change, snapshot.hash)
+      : loader.load(project, element, abortController.signal, change)
+    result.then(
       content => {
         if (requestId === this.requestId && !abortController.signal.aborted) {
-          this.update({ status: 'success', project, element, content })
+          this.update({ status: 'success', ...target, content })
         }
       },
       error => {
         if (requestId !== this.requestId || abortController.signal.aborted) {
           return
         }
+        if (snapshot && error instanceof XirangSnapshotMismatch) {
+          snapshot.refresh()
+          return
+        }
         this.update({
           status: 'error',
-          project,
-          element,
+          ...target,
           message: error instanceof Error ? error.message : 'Unable to load Contract',
         })
       },
@@ -125,8 +136,11 @@ export function ContractsTab({
   const revision = xirangViewSourceRevision(runtime.selected)
   // `selected.change` carries the source-encoded model value (`candidate` or `change:<name>`).
   const selectedSource = runtime.selected.source === 'semantic-model' ? undefined : runtime.selected.change
+  const hash = runtime.manifest?.snapshotHash
+  const scope = hash ? JSON.stringify([hash, selectedSource]) : undefined
+  const { refreshManifest } = runtime
   const displayState = state.status === 'idle'
-      || (state.project === project && state.element === element)
+      || (state.project === project && state.element === element && state.scope === scope)
     ? state
     : { status: 'idle' as const }
 
@@ -139,9 +153,9 @@ export function ContractsTab({
     if (!active || !loader) {
       return
     }
-    controller.load(loader, project, element, selectedSource)
+    controller.load(loader, project, element, selectedSource, hash && scope ? { hash, scope, refresh: refreshManifest } : undefined)
     return () => controller.dispose()
-  }, [active, controller, element, loader, project, revision, selectedSource])
+  }, [active, controller, element, hash, loader, project, refreshManifest, revision, scope, selectedSource])
 
   return (
     <Stack gap="sm" h="100%" data-xirang-contracts data-xirang-view-source={runtime.selected.id}>

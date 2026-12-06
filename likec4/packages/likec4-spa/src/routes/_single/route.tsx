@@ -12,6 +12,8 @@ export const Route = createFileRoute('/_single')({
   },
   loader: async ({ context }) => {
     const projectId = context.projectId
+    // The managed HTML already contains native metadata in the same release as comparisons.
+    if ('__OPSX_RUNTIME__' in globalThis) return { $likec4model: undefined, projectId }
     const data = await loadModel(projectId)
     return {
       $likec4model: data.$likec4model,

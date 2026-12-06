@@ -3,9 +3,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { modelRoot } from '../model/paths.js';
+import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
-import { MODEL_FILE_MANIFEST } from '../templates/model-skeleton.js';
 import { compareUtf8Bytes } from './canonical.js';
 
 export type CandidateBaselineInput =
@@ -48,7 +47,8 @@ async function exists(target: string): Promise<boolean> {
 }
 
 async function assertDirectory(target: string, label: string): Promise<void> {
-  const stat = await fs.stat(target).catch(() => null);
+  const stat = await fs.lstat(target).catch(() => null);
+  if (stat?.isSymbolicLink()) throw new Error(`${label} is a symlink: ${target}`);
   if (!stat?.isDirectory()) throw new Error(`${label} directory not found: ${target}`);
 }
 
@@ -62,22 +62,23 @@ async function assertNoSymlinks(root: string): Promise<void> {
     const stat = await fs.lstat(target);
     if (stat.isSymbolicLink()) throw new Error(`Candidate source contains a symlink: ${target}`);
     if (stat.isDirectory()) await assertNoSymlinks(target);
+    else if (!stat.isFile()) throw new Error(`Candidate source is not a regular file: ${target}`);
   }
 }
 
 async function copySource(source: string, staging: string): Promise<void> {
+  await assertDirectory(source, 'Candidate source');
   for (const partition of PARTITIONS) {
     const directory = path.join(source, partition);
+    const destination = path.join(staging, partition);
+    if (!await exists(directory)) {
+      await fs.mkdir(destination);
+      continue;
+    }
     await assertDirectory(directory, partition);
     await assertNoSymlinks(directory);
+    await fs.cp(directory, destination, { recursive: true, force: false });
   }
-  for (const partition of PARTITIONS) {
-    await fs.cp(path.join(source, partition), path.join(staging, partition), { recursive: true, force: false });
-  }
-}
-
-function inferProjectName(projectRoot: string): string {
-  return path.basename(projectRoot) || 'Project';
 }
 
 interface PathSemantics {
@@ -98,35 +99,31 @@ export function toCanonicalProjectRelativePath(
   return relative.split(pathSemantics.sep).join('/') || '.';
 }
 
-async function writeCleanSkeleton(projectRoot: string, staging: string): Promise<void> {
-  for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition), { recursive: true });
-  const projectName = inferProjectName(projectRoot);
-  const context = {
-    projectName,
-    projectDefinition: `Project Definition for ${projectName} is not yet defined.`,
-  };
-  for (const entry of MODEL_FILE_MANIFEST) {
-    await fs.writeFile(path.join(staging, ...entry.relativePath.split('/')), entry.render(context), 'utf8');
-  }
-}
-
 async function resolveBaseline(
   projectRoot: string,
   input: CandidateBaselineInput,
   staging: string,
 ): Promise<CandidateBaseline> {
   if (input.kind === 'clean') {
-    await writeCleanSkeleton(projectRoot, staging);
+    for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
     return { kind: 'clean', reference: null };
   }
 
-  const source = input.kind === 'current'
-    ? modelRoot(projectRoot)
-    : path.resolve(projectRoot, input.path);
+  if (input.kind === 'current') {
+    const baseline = await readFormalBaseline(projectRoot);
+    const errors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
+    if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}`).join('\n'));
+    for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
+    for (const [file, bytes] of baseline.files) {
+      const output = path.join(staging, ...file.split('/'));
+      await fs.mkdir(path.dirname(output), { recursive: true });
+      await fs.writeFile(output, bytes, { flag: 'wx' });
+    }
+    return { kind: 'current', reference: '.xirang' };
+  }
+  const source = path.resolve(projectRoot, input.path);
   await copySource(source, staging);
-  return input.kind === 'current'
-    ? { kind: 'current', reference: '.xirang' }
-    : { kind: 'path', reference: toCanonicalProjectRelativePath(projectRoot, source) };
+  return { kind: 'path', reference: toCanonicalProjectRelativePath(projectRoot, source) };
 }
 
 export async function initializeCandidate(
@@ -136,7 +133,7 @@ export async function initializeCandidate(
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  await assertDirectory(xirangRoot, 'Xirang workspace');
+  await requireWorkspaceSetup(projectRoot);
   if (await exists(candidate)) throw new Error('An active .xirang/candidate workspace already exists.');
 
   const staging = path.join(xirangRoot, `.candidate-${randomUUID()}`);
@@ -208,6 +205,7 @@ export async function getCandidateStatus(projectRootInput: string): Promise<Cand
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
+  await requireWorkspaceSetup(projectRoot);
   const history = await historyStatus(xirangRoot);
 
   if (!await exists(candidate)) {

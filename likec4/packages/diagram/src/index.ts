@@ -134,7 +134,11 @@ export {
   type XirangViewMode,
   type XirangViewSource,
   XirangContractLoaderProvider,
+  XirangSnapshotMismatch,
+  isEmptyXirangModel,
   resolveEffectiveMode,
+  xirangDefaultFocusIdentity,
+  xirangDiagnosticMessage,
   useXirangContractLoader,
   useXirangViewSources,
 } from './xirang/ContractLoaderContext'

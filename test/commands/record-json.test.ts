@@ -14,6 +14,8 @@ describe('Record results and diagnostics', () => {
     return file;
   }
   async function create() {
+    await fs.mkdir(path.join(root, '.xirang'));
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
     const payload = await input('payload.json', { schemaVersion: 4, context: 'build', entries: ['A', 'B', 'C'].map(identity => ({ identity, nature: 'normative', decision: 'accepted', content: `${identity} 第一行\n第二行` })) });
     const result = await runCLI(['record', 'create', 'design.md', '--from', payload, '--json'], { cwd: root });
     expect(result.exitCode).toBe(0);

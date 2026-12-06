@@ -11,6 +11,7 @@ export interface XirangExportSnapshot {
   mode: XirangViewMode
   focus: string | null
   expanded: string[]
+  snapshotHash?: string
   projection?: DiagramView
 }
 
@@ -45,6 +46,7 @@ export function readXirangExportSnapshotFromStorage(storage?: Storage): XirangEx
       mode: parsed.mode,
       focus: typeof parsed.focus === 'string' ? parsed.focus : null,
       expanded: parsed.expanded.filter((entry): entry is string => typeof entry === 'string'),
+      ...(typeof parsed.snapshotHash === 'string' ? { snapshotHash: parsed.snapshotHash } : {}),
       ...(parsed.projection && typeof parsed.projection === 'object' ? { projection: parsed.projection } : {}),
     }
   } catch {

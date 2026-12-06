@@ -88,9 +88,12 @@ program
   .command('setup [path]')
   .description('Set up Xirang in your project')
   .option('--tools <tools>', toolsOptionDescription)
-  .option('--project-definition <definition>', 'Complete Project Definition for a new non-interactive workspace')
+  .addOption(new Option('--project-definition [definition]').hideHelp())
+  .on('option:project-definition', () => {
+    throw new Error('setup no longer accepts --project-definition. Remove it to set up the workspace, then define the project in Build or the first Change.');
+  })
   .option('--force', 'Archive retired managed files without prompting')
-  .action(async (targetPath = '.', options?: { tools?: string; projectDefinition?: string; force?: boolean }) => {
+  .action(async (targetPath = '.', options?: { tools?: string; force?: boolean }) => {
     try {
       const resolvedPath = path.resolve(targetPath);
 
@@ -113,7 +116,6 @@ program
       await new SetupCommand({
         tools: options?.tools,
         force: options?.force,
-        projectDefinition: options?.projectDefinition,
       }).execute(targetPath);
     } catch (error) {
       diagnostic((error as Error).message);
@@ -170,7 +172,7 @@ program
       const viewCommand = new ViewCommand();
       await viewCommand.execute('.', { listen: options.listen, port: options.port, json: options.json });
     } catch (error) {
-      diagnostic((error as Error).message);
+      diagnostic(describeError(error));
       process.exit(1);
     }
   });

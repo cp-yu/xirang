@@ -2,13 +2,13 @@ import { css } from '@likec4/styles/css'
 import { hstack } from '@likec4/styles/patterns'
 import { NativeSelect } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { type XirangRuntimeManifest, type XirangViewSource, useXirangViewSources } from '@likec4/diagram'
+import { type XirangRuntimeManifest, type XirangViewSource, useXirangViewSources, xirangDefaultFocusIdentity, XirangSnapshotMismatch } from '@likec4/diagram'
 import { HttpProjectionLoader } from './HttpProjectionLoader'
-import type { SearchParams } from '../searchParams'
-import { selectDiagramSnapshot, useDiagramActorRef, useDiagramSelector } from '@likec4/diagram'
-import { type DiagramView } from '@likec4/core/types'
-import { useNavigate, useSearch } from '@tanstack/react-router'
-import { createContext, type PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { type SearchParams, searchParamsSchema } from '../searchParams'
+import { useDiagramActorRef } from '@likec4/diagram'
+import type { DiagramView } from '@likec4/core/types'
+import { useMatches, useNavigate, useRouterState } from '@tanstack/react-router'
+import { createContext, type PropsWithChildren, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 type XirangChangeSource = Omit<XirangViewSource, 'id' | 'source'> & { change: string }
 
@@ -27,10 +27,10 @@ export interface SemanticBrowserState {
 }
 
 export interface SemanticBrowserUrlState {
-  view?: string
-  model?: string
-  mode?: SemanticBrowserMode
-  focus?: string
+  view?: string | undefined
+  model?: string | undefined
+  mode?: SemanticBrowserMode | undefined
+  focus?: string | undefined
 }
 
 export interface SemanticBrowserHistoryState {
@@ -38,6 +38,7 @@ export interface SemanticBrowserHistoryState {
 }
 
 export type SemanticBrowserAction =
+  | { type: 'url.apply'; url: SemanticBrowserUrlState }
   | { type: 'view.select'; view: string }
   | { type: 'model.select'; model: SemanticBrowserModelSelection }
   | { type: 'mode.select'; mode: SemanticBrowserMode }
@@ -51,16 +52,9 @@ export interface ProjectionRequestDescriptor {
   mode: SemanticBrowserMode
   focus: string | null
   expanded: string[]
-  expectedFingerprint: string
-}
-
-export interface ProjectionRequestDescriptor {
-  viewId: string
-  model: SemanticBrowserModelSelection
-  mode: SemanticBrowserMode
-  focus: string | null
-  expanded: string[]
-  expectedFingerprint: string
+  expectedFingerprint?: string
+  expectedRefreshRevision?: number
+  snapshotHash?: string
 }
 
 export interface SemanticBrowserProjectionLoader<T = unknown> {
@@ -136,35 +130,12 @@ function normalizeMode(model: SemanticBrowserModelSelection, requestedMode?: Sem
   return model === 'semantic-model' ? 'complete' : (requestedMode ?? defaultMode(model))
 }
 
-/** Identities the actor may focus in a view; shared by clamping and the actor→controller mirror. */
+/** Identities the actor may focus in a view; shared by URL clamping and explicit actor intents. */
 function focusableIdentities(
   state: Pick<SemanticBrowserState, 'modelSelection' | 'viewSelection'>,
   manifest: SemanticBrowserManifest,
 ): Set<string> {
   return new Set(sourceForView(manifest, state.modelSelection, state.viewSelection))
-}
-
-/**
- * Focus the controller should mirror from the actor: `'clear'` when the actor reached the
- * view root (breadcrumb click), a focus identity when the actor navigated inside the view,
- * or `null` when the controller already agrees or the actor focus is outside the view.
- * Out-of-view actor focus must never be mirrored: the clamp would reject it and the effect
- * would re-fire forever, starving in-flight projections.
- */
-export function mirrorActorFocus(
-  state: SemanticBrowserState,
-  manifest: SemanticBrowserManifest,
-  diagramFocus: string | null,
-  architectureRoot: string,
-): 'clear' | string | null {
-  const semanticFocus = (diagramFocus ?? architectureRoot) === architectureRoot ? null : diagramFocus
-  if (semanticFocus === null) {
-    // Clear only when the user explicitly navigated to the root element (breadcrumb click,
-    // diagramFocus is the root id); a null actor focus means a deep-link projection is in
-    // flight and the controller focus must not be cleared.
-    return diagramFocus === architectureRoot && state.focus !== null ? 'clear' : null
-  }
-  return semanticFocus !== state.focus && focusableIdentities(state, manifest).has(semanticFocus) ? semanticFocus : null
 }
 
 function clampState(state: SemanticBrowserState, manifest: SemanticBrowserManifest): SemanticBrowserState {
@@ -174,7 +145,8 @@ function clampState(state: SemanticBrowserState, manifest: SemanticBrowserManife
   const allowed = focusableIdentities(normalizedState, manifest)
   const focus = state.focus && allowed.has(state.focus) ? state.focus : null
   const expanded = new Set([...state.expanded].filter(identity => allowed.has(identity)))
-  const presentationMode = normalizeMode(modelSelection, state.presentationMode)
+  const comparisonUnavailable = sourceForModel(manifest, modelSelection)?.comparisonUnavailable
+  const presentationMode = comparisonUnavailable ? 'complete' : normalizeMode(modelSelection, state.presentationMode)
   return { modelSelection, viewSelection, presentationMode, focus, expanded }
 }
 
@@ -183,7 +155,10 @@ export function reconcileSemanticBrowserState(
   manifest: SemanticBrowserManifest,
 ): SemanticBrowserState {
   const modelRemoved = state.modelSelection !== 'semantic-model' && !validModels(manifest).has(state.modelSelection)
-  return clampState(modelRemoved ? { ...state, expanded: new Set() } : state, manifest)
+  const next = clampState(modelRemoved ? { ...state, expanded: new Set() } : state, manifest)
+  return next.modelSelection === state.modelSelection && next.viewSelection === state.viewSelection
+    && next.presentationMode === state.presentationMode && next.focus === state.focus
+    && next.expanded.size === state.expanded.size && [...next.expanded].every(id => state.expanded.has(id)) ? state : next
 }
 
 export function createSemanticBrowserState(
@@ -214,6 +189,9 @@ export function reduceSemanticBrowserState(
   manifest: SemanticBrowserManifest,
 ): SemanticBrowserState {
   switch (action.type) {
+    case 'url.apply':
+      // Resolve the View and focus against the URL's model, not the previous selection.
+      return createSemanticBrowserState(manifest, action.url, historyStateForSemanticBrowser(state))
     case 'view.select':
       return clampState({ ...state, viewSelection: action.view }, manifest)
     case 'model.select':
@@ -282,13 +260,17 @@ export function SemanticBrowserControllerProvider({
   initialHistory?: SemanticBrowserHistoryState
 }>) {
   const [state, setState] = useState(() => createSemanticBrowserState(manifest, initialUrl, initialHistory))
-  useEffect(() => {
-    setState(current => reconcileSemanticBrowserState(current, manifest))
-  }, [manifest])
-  const dispatch = (action: SemanticBrowserAction) => {
-    setState(current => reduceSemanticBrowserState(current, action, manifest))
-  }
-  const value = useMemo<SemanticBrowserControllerValue>(() => ({
+  useEffect(() => setState(current => reconcileSemanticBrowserState(current, manifest)), [manifest])
+  return <SemanticBrowserControllerContext.Provider value={controllerValue(manifest, state,
+    action => setState(current => reduceSemanticBrowserState(current, action, manifest)))}>{children}</SemanticBrowserControllerContext.Provider>
+}
+
+function controllerValue(
+  manifest: SemanticBrowserManifest,
+  state: SemanticBrowserState,
+  dispatch: SemanticBrowserControllerValue['dispatch'],
+): SemanticBrowserControllerValue {
+  return {
     manifest,
     state,
     dispatch,
@@ -297,194 +279,173 @@ export function SemanticBrowserControllerProvider({
     selectMode: mode => dispatch({ type: 'mode.select', mode }),
     selectFocus: focus => dispatch({ type: 'focus.select', focus }),
     setExpanded: expanded => dispatch({ type: 'expanded.set', expanded }),
-  }), [manifest, state])
-  return <SemanticBrowserControllerContext.Provider value={value}>{children}</SemanticBrowserControllerContext.Provider>
+  }
 }
 
-export function SemanticBrowserRuntimeProvider({
-  loader,
-  children,
-}: PropsWithChildren<{
-  loader: { manifest?(signal: AbortSignal): Promise<unknown>; subscribeManifest?(listener: () => void): () => void }
-}>) {
-  const [manifest, setManifest] = useState<SemanticBrowserManifest | null>(null)
-  useEffect(() => {
-    if (!loader.manifest) return
-    let active = true
-    let controller = new AbortController()
-    const load = () => {
-      controller.abort()
-      controller = new AbortController()
-      void loader.manifest!(controller.signal).then(payload => {
-        if (!active || controller.signal.aborted) return
-        setManifest(payload as SemanticBrowserManifest)
-      }).catch(() => undefined)
-    }
-    load()
-    const unsubscribe = loader.subscribeManifest?.(load)
-    return () => {
-      active = false
-      controller.abort()
-      unsubscribe?.()
-    }
-  }, [loader])
-
+export function SemanticBrowserRuntimeProvider({ children }: PropsWithChildren) {
+  const { manifest } = useXirangViewSources()
   if (!manifest) return <>{children}</>
-  return <SemanticBrowserControllerProvider manifest={manifest}>{children}</SemanticBrowserControllerProvider>
+  return <HistoryController manifest={manifest}>{children}</HistoryController>
 }
 
-/** Canonical URL-state key shared by the URL-apply and URL-commit effects; they must never drift. */
-function canonicalSearchKey(search: Pick<SearchParams, 'view' | 'model' | 'mode' | 'focus'>): string {
-  const model = (search.model === 'candidate' || search.model?.startsWith('change:')
-    ? search.model
-    : 'semantic-model') as SemanticBrowserModelSelection
-  const normalizedMode = normalizeMode(model, search.mode)
+const selectionSearchSchema = searchParamsSchema.pick({ view: true, model: true, mode: true, focus: true })
+
+function HistoryController({ manifest, children }: PropsWithChildren<{ manifest: SemanticBrowserManifest }>) {
+  // Match search can lag behind location.state during a history transition.
+  // Resolve both inputs from the same entry, never from two router snapshots.
+  const { href, pathname, search, history, entryKey } = useRouterState({
+    structuralSharing: true,
+    select: ({ location }) => ({
+      href: location.href,
+      pathname: location.pathname,
+      search: selectionSearchSchema.parse(location.search),
+      history: (location.state as { xirang?: SemanticBrowserHistoryState }).xirang,
+      entryKey: location.state.key,
+    }),
+  })
+  const navigate = useNavigate()
+  const isDiagram = useMatches({ select: matches => matches.some(({ routeId }) =>
+    routeId === '/_single/view/$viewId/' || routeId === '/project/$projectId/view/$viewId/') })
+  const previous = useRef<{ manifest: SemanticBrowserManifest; href: string; entryKey: string | undefined }>(null)
+  const key = searchKey(search)
+  const state = useMemo(() => {
+    const prior = previous.current
+    const sameEntry = prior && prior.href === href && prior.entryKey === entryKey
+    const url = sameEntry && prior.manifest !== manifest ? withSurvivingFocus(search, prior.manifest, manifest) : search
+    return createSemanticBrowserState(manifest, url, history)
+  }, [manifest, href, entryKey, search, history])
+  useLayoutEffect(() => {
+    const prior = previous.current
+    // Keep the last model that knew this focus until the repaired URL commits.
+    if (!prior || prior.href !== href || prior.entryKey !== entryKey || state.focus === (search.focus ?? null)) {
+      previous.current = { manifest, href, entryKey }
+    }
+  }, [manifest, href, entryKey, search.focus, state.focus])
+
+  const write = (next: SemanticBrowserState, replace: boolean) => {
+    const encoded = encodeSemanticBrowserUrl(next)
+    void navigate({
+      to: pathname,
+      replace,
+      viewTransition: false,
+      search: previous => ({ ...previous, view: 'full-model', model: undefined, mode: undefined, focus: undefined, ...encoded }),
+      state: previous => ({ ...previous, xirang: historyStateForSemanticBrowser(next) }),
+    })
+  }
+  useEffect(() => {
+    if (isDiagram && key !== JSON.stringify(encodeSemanticBrowserUrl(state))) write(state, true)
+  }, [isDiagram, key, state])
+  const controller = controllerValue(manifest, state, action => {
+    if (!isDiagram) return
+    const next = reduceSemanticBrowserState(state, action, manifest)
+    const sameRoute = JSON.stringify(encodeSemanticBrowserUrl(next)) === JSON.stringify(encodeSemanticBrowserUrl(state))
+    if (!sameRoute || JSON.stringify(historyStateForSemanticBrowser(next)) !== JSON.stringify(historyStateForSemanticBrowser(state))) {
+      write(next, sameRoute)
+    }
+  })
+  return <SemanticBrowserControllerContext.Provider value={controller}>{children}</SemanticBrowserControllerContext.Provider>
+}
+
+/** Only a live refresh can recover an ancestor from the prior published model. */
+function withSurvivingFocus(search: SemanticBrowserUrlState, prior: SemanticBrowserManifest, manifest: SemanticBrowserManifest) {
+  if (!search.focus) return search
+  const before = createSemanticBrowserState(prior, search)
+  const after = createSemanticBrowserState(manifest, search)
+  if (before.focus !== search.focus || after.focus) return search
+  // A missing View or Model may fall back to a scope that still admits an old ancestor.
+  const allowed = focusableIdentities(after, manifest)
+  const declarations = new Map(sourceForModel(prior, before.modelSelection)?.architecture?.elements
+    .map(({ declaration }) => [declaration.identity, declaration]))
+  const root = defaultFocusIdentity(after, manifest)
+  const visited = new Set([search.focus])
+  let focus = declarations.get(search.focus)?.parent
+  while (focus && !visited.has(focus)) {
+    if (allowed.has(focus)) return { ...search, focus: focus === root ? undefined : focus }
+    visited.add(focus)
+    focus = declarations.get(focus)?.parent
+  }
+  return search
+}
+
+function defaultFocusIdentity(state: SemanticBrowserState, manifest: SemanticBrowserManifest) {
+  const source = sourceForModel(manifest, state.modelSelection)
+  const view = state.viewSelection === 'full-model' ? undefined : sourceViewsFor(manifest, state.modelSelection)[state.viewSelection]
+  return xirangDefaultFocusIdentity(source?.architecture, view)
+}
+
+function searchKey(search: Pick<SearchParams, 'view' | 'model' | 'mode' | 'focus'>): string {
   return JSON.stringify({
     view: search.view === 'full-model' ? undefined : search.view,
     model: search.model,
-    mode: normalizedMode === defaultMode(model) ? undefined : normalizedMode,
+    mode: search.mode,
     focus: search.focus,
   })
 }
 
 export function SemanticBrowserRouteSync() {
   const controller = useContext(SemanticBrowserControllerContext)
-  const navigate = useNavigate()
-  const search = useSearch({ from: '__root__' })
   const runtime = useXirangViewSources()
   const actorRef = useDiagramActorRef()
-  const diagramFocus = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
-  const diagramExpanded = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.expandedNodes))
-  const initializedUrl = useRef(false)
-  const applyingUrl = useRef(false)
-  const seenUrl = useRef('')
-  const pendingUrl = useRef<string | null>(null)
-  const lastCommitted = useRef('')
-
   useEffect(() => {
     if (!controller) return
     runtime.select(controller.state.viewSelection)
     const abort = new AbortController()
-    const request = projectionRequestForSemanticBrowser(controller.state, controller.manifest.modelFingerprint)
-    // Defer the request by one microtask and check the abort signal before sending so
-    // React StrictMode's mount→cleanup→mount double-fire in dev never ships a
-    // throwaway projection request that the cleanup would abort anyway.
+    const source = sourceForModel(controller.manifest, controller.state.modelSelection)
+    const state = source?.comparisonUnavailable ? { ...controller.state, presentationMode: 'complete' as const } : controller.state
+    const request = projectionRequestForSemanticBrowser(state, controller.manifest.modelFingerprint)
+    const revision = runtime.manifest?.refreshRevision ?? 0
+    const snapshotHash = runtime.manifest?.snapshotHash
+    if (snapshotHash) {
+      request.snapshotHash = snapshotHash
+      delete request.expectedFingerprint
+    } else {
+      request.expectedRefreshRevision = revision
+    }
+    const comparisonLayout = request.mode === 'diff-only'
+    const renderFingerprint = comparisonLayout ? source?.comparisonRenderFingerprint : source?.renderFingerprint
+    const selection = {
+      viewId: request.viewId,
+      model: request.model,
+      frameKey: JSON.stringify([comparisonLayout, request.focus, request.expanded]),
+      focus: request.focus,
+      presentationMode: request.mode,
+      ...(renderFingerprint ? { renderFingerprint } : {}),
+      mode: request.mode === 'diff-only' ? 'diff' as const : 'full' as const,
+      showDiff: request.mode !== 'complete',
+      revision,
+    }
+    runtime.applyBrowserProjection(selection)
+    // Avoid sending the throwaway request created by StrictMode's mount/cleanup sequence.
     void Promise.resolve().then(async () => {
       if (abort.signal.aborted) return
       try {
         const result = await projectionLoader.load(request, abort.signal)
         if (abort.signal.aborted) return
-        runtime.applyBrowserProjection({
-          viewId: controller.state.viewSelection,
-          model: controller.state.modelSelection,
-          mode: controller.state.presentationMode === 'diff-only' ? 'diff' : 'full',
-          showDiff: controller.state.presentationMode !== 'complete',
-          projectionKey: result.projectionKey,
-          view: result.view,
+        runtime.applyBrowserProjection({ ...selection, projectionKey: result.projectionKey, view: result.view,
+          ...(result.viewHasChanges === undefined ? {} : { viewHasChanges: result.viewHasChanges }),
         })
-        // The controller (URL / selection) is the single source of truth for focus.
-        // Drive the actor once per projection apply rather than reactively, so the
-        // controller→actor and actor→controller syncs cannot fight and oscillate.
-        actorRef.send({ type: 'navigate.focus', focusIdentity: request.focus ?? null, replaceHistory: true })
       } catch (error) {
-        if (!abort.signal.aborted) console.error('Unable to load Semantic Browser projection', error)
+        if (abort.signal.aborted) return
+        if (error instanceof XirangSnapshotMismatch) runtime.refreshManifest()
+        else runtime.applyBrowserProjection({ ...selection, error: error instanceof Error ? error.message : String(error) })
       }
     })
     return () => abort.abort()
-  }, [controller?.manifest.modelFingerprint, controller?.state, runtime.applyBrowserProjection, runtime.select])
+  }, [controller?.manifest.modelFingerprint, controller?.state, runtime.manifest?.refreshRevision, runtime.manifest?.snapshotHash, runtime.applyBrowserProjection, runtime.refreshManifest, runtime.select])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!controller) return
-    const current = canonicalSearchKey(search)
-    if (current === seenUrl.current) return
-    if (current === pendingUrl.current) {
-      pendingUrl.current = null
-      seenUrl.current = current
-      return
-    }
-    if (pendingUrl.current !== null) return
-    seenUrl.current = current
-    initializedUrl.current = true
-    if (current === lastCommitted.current) return
-    applyingUrl.current = true
-    controller.dispatch({ type: 'view.select', view: search.view })
-    controller.dispatch({
-      type: 'model.select',
-      model: search.model === 'candidate' || search.model?.startsWith('change:')
-        ? search.model as SemanticBrowserModelSelection
-        : 'semantic-model',
+    const architectureRoot = defaultFocusIdentity(controller.state, controller.manifest)
+    const focus = actorRef.on('focusRequested', ({ identity }) => {
+      const next = identity === architectureRoot ? null : identity
+      if (next === null || focusableIdentities(controller.state, controller.manifest).has(next)) controller.selectFocus(next)
     })
-    controller.dispatch({ type: 'mode.select', mode: search.mode ?? defaultMode('semantic-model') })
-    controller.dispatch({ type: 'focus.select', focus: search.focus ?? null })
-  }, [controller, search.model, search.focus, search.mode, search.view])
-
-  useEffect(() => {
-    if (!controller || !initializedUrl.current) return
-    const next = encodeSemanticBrowserUrl(controller.state)
-    const key = JSON.stringify(next)
-    const current = canonicalSearchKey(search)
-    if (applyingUrl.current) {
-      if (key === current) {
-        applyingUrl.current = false
-        lastCommitted.current = current
-      }
-      return
-    }
-    if (key === lastCommitted.current) return
-    if (key === current) return
-    lastCommitted.current = key
-    pendingUrl.current = key
-    void navigate({
-      to: './',
-      viewTransition: false,
-      search: previous => {
-        const nextSearch = { ...previous, ...next }
-        for (const key of ['view', 'model', 'mode', 'focus'] as const) {
-          if (!(key in next)) delete nextSearch[key]
-        }
-        return nextSearch
-      },
-    })
-  }, [controller, navigate, search.model, search.focus, search.mode, search.view, controller?.state])
-
-  const architectureRoot = runtime.selected.roots?.[0]
-    ?? runtime.selected.architecture?.elements.find(element => element.declaration.parent === null)?.declaration.identity
-  const diagramExpandedKey = JSON.stringify([...diagramExpanded].sort())
-  const controllerExpandedKey = JSON.stringify([...(controller?.state.expanded ?? [])].sort())
-  const previousDiagramExpanded = useRef(diagramExpandedKey)
-  const previousControllerExpanded = useRef(controllerExpandedKey)
-
-  useEffect(() => {
-    if (!controller || !architectureRoot) return
-    const diagramChanged = diagramExpandedKey !== previousDiagramExpanded.current
-    const controllerChanged = controllerExpandedKey !== previousControllerExpanded.current
-    previousDiagramExpanded.current = diagramExpandedKey
-    previousControllerExpanded.current = controllerExpandedKey
-    if (diagramExpandedKey === controllerExpandedKey) return
-    if (diagramChanged && !controllerChanged) {
-      controller.dispatch({ type: 'expanded.set', expanded: diagramExpanded })
-      return
-    }
-    actorRef.send({ type: 'expand.set', expanded: new Set(controller.state.expanded) })
-  }, [actorRef, architectureRoot, controller, controllerExpandedKey, diagramExpanded, diagramExpandedKey])
-
-  useEffect(() => {
-    if (!controller || !architectureRoot) return
-    const mirrored = mirrorActorFocus(controller.state, controller.manifest, diagramFocus, architectureRoot)
-    if (mirrored === 'clear') controller.dispatch({ type: 'focus.select', focus: null })
-    else if (mirrored !== null) controller.dispatch({ type: 'focus.select', focus: mirrored })
-  }, [architectureRoot, controller, diagramFocus])
-  useEffect(() => {
-    if (!controller) return
-    const state = historyStateForSemanticBrowser(controller.state)
-    const serialized = JSON.stringify(state)
-    // Only write when the Xirang history payload actually differs. Writing a fresh
-    // state object on every effect run notifies the router (TanStack patches
-    // replaceState), which can re-mount this route and re-run the effect forever.
-    const current = (window.history.state as { xirang?: SemanticBrowserHistoryState } | null)?.xirang
-    if (current && JSON.stringify(current) === serialized) return
-    window.history.replaceState({ ...window.history.state, xirang: state }, '')
-  }, [controller, controller?.state])
+    const expansion = actorRef.on('expansionRequested', ({ expanded }) => controller.setExpanded(expanded))
+    return () => { focus.unsubscribe(); expansion.unsubscribe() }
+  }, [actorRef, controller])
+  useLayoutEffect(() => {
+    if (controller) actorRef.send({ type: 'expand.set', expanded: controller.state.expanded, restore: true })
+  }, [actorRef, controller?.state.expanded])
 
   return null
 }
@@ -535,7 +496,7 @@ function SemanticBrowserControlsSelects() {
     ...(manifest.candidate ? [{ value: 'candidate', label: manifest.candidate.label ?? 'Candidate' }] : []),
     ...Object.entries(manifest.changes).map(([id, change]) => ({ value: `change:${id}`, label: change.label })),
   ]
-  const modeOptions = state.modelSelection === 'semantic-model'
+  const modeOptions = state.modelSelection === 'semantic-model' || sourceForModel(manifest, state.modelSelection)?.comparisonUnavailable
     ? [
         { value: 'complete', label: 'Complete' },
         { value: 'complete-with-diff', label: 'Complete with diff', disabled: true },
@@ -602,6 +563,10 @@ export function SemanticBrowserMobileControls() {
   const isDesktop = useMediaQuery('(min-width: 48em)') ?? true
   if (isDesktop) return null
   return <SemanticBrowserControlsShell className={semanticBrowserControlsChip} />
+}
+
+export function useSemanticBrowserSelection(): SemanticBrowserState | undefined {
+  return useContext(SemanticBrowserControllerContext)?.state
 }
 
 export function useSemanticBrowserController(): SemanticBrowserControllerValue {

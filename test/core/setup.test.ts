@@ -3,11 +3,9 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { parse as parseYaml } from 'yaml';
-import { SETUP_MODEL_FILE_MANIFEST, SetupCommand } from '../../src/core/setup.js';
+import { SetupCommand } from '../../src/core/setup.js';
 import { parseSemanticModel } from '../../src/core/model/parser.js';
-import { modelRoot } from '../../src/core/model/paths.js';
 import { validateSemanticModel } from '../../src/core/model/validator.js';
-import { PARTITIONS } from '../../src/core/model/types.js';
 import { saveGlobalConfig, getGlobalConfig } from '../../src/core/global-config.js';
 import { runCLI } from '../helpers/run-cli.js';
 
@@ -31,16 +29,14 @@ vi.mock('../../src/prompts/searchable-multi-select.js', () => ({
   searchableMultiSelect: searchableMultiSelectMock,
 }));
 
-const TEST_PROJECT_DEFINITION = 'Test project with an explicit identity and scope boundary.';
 type TestSetupOptions = {
   tools?: string;
   force?: boolean;
   interactive?: boolean;
-  projectDefinition?: string;
 };
 
 function createSetupCommand(options: TestSetupOptions = {}): SetupCommand {
-  return new SetupCommand({ projectDefinition: TEST_PROJECT_DEFINITION, ...options });
+  return new SetupCommand(options);
 }
 
 describe('SetupCommand', () => {
@@ -91,9 +87,7 @@ describe('SetupCommand', () => {
 
       const xirangPath = path.join(testDir, '.xirang');
       expect(await directoryExists(xirangPath)).toBe(true);
-      for (const partition of PARTITIONS) {
-        expect(await directoryExists(path.join(xirangPath, 'model', partition))).toBe(true);
-      }
+      expect(await directoryExists(path.join(xirangPath, 'model'))).toBe(false);
       expect(await directoryExists(path.join(xirangPath, 'specs'))).toBe(false);
       expect(await directoryExists(path.join(xirangPath, 'changes'))).toBe(true);
       expect(await directoryExists(path.join(xirangPath, 'changes', 'archive'))).toBe(true);
@@ -326,7 +320,7 @@ describe('SetupCommand', () => {
 
       // Should create the durable core but no skills.
       const xirangPath = path.join(testDir, '.xirang');
-      expect(await directoryExists(path.join(xirangPath, 'model', 'elements'))).toBe(true);
+      expect(await directoryExists(path.join(xirangPath, 'model'))).toBe(false);
       expect(await directoryExists(path.join(xirangPath, 'changes'))).toBe(true);
       expect(await directoryExists(path.join(xirangPath, 'references'))).toBe(true);
       expect(await fileExists(path.join(xirangPath, 'config.yaml'))).toBe(true);
@@ -582,12 +576,12 @@ context: |
         }
         return originalWriteFile(...args);
       });
-      const result = await runCLI(['setup', testDir, '--tools', 'none', '--project-definition', TEST_PROJECT_DEFINITION, ...(json ? ['--json'] : [])]);
+      const result = await runCLI(['setup', testDir, '--tools', 'none', ...(json ? ['--json'] : [])]);
       expect(result).toMatchObject({ exitCode: 1, stdout: '' });
       const message = json ? JSON.parse(result.stderr).message : result.stderr;
       expect(message).toContain('EACCES');
       expect(message).toContain(configPath);
-      expect(await fs.readFile(path.join(testDir, '.xirang/model/elements/project.root.md'), 'utf8')).toContain(TEST_PROJECT_DEFINITION);
+      expect(await directoryExists(path.join(testDir, '.xirang', 'model'))).toBe(false);
       expect(await fileExists(configPath)).toBe(false);
     });
 
@@ -696,82 +690,16 @@ describe('Xirang skeleton generation', () => {
     vi.restoreAllMocks();
   });
 
-  it('seeds the four partitions with a metamodel root that validates', async () => {
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
-    await initCommand.execute(testDir);
+  it('does not prompt for semantics during interactive setup', async () => {
+    const setup = new SetupCommand({ force: true });
+    vi.spyOn(setup as any, 'canPromptInteractively').mockReturnValue(true);
+    vi.spyOn(setup as any, 'getSelectedTools').mockResolvedValue(['claude']);
+    inputMock.mockResolvedValue('zh-CN');
 
-    expect(SETUP_MODEL_FILE_MANIFEST.map((file) => file.relativePath)).toEqual([
-      'metamodel/project.md',
-      'metamodel/element.md',
-      'metamodel/perspective.md',
-      'elements/project.root.md',
-    ]);
-    for (const partition of PARTITIONS) {
-      expect(await directoryExists(path.join(testDir, '.xirang', 'model', partition))).toBe(true);
-    }
-    for (const file of SETUP_MODEL_FILE_MANIFEST) {
-      expect(await fileExists(path.join(testDir, '.xirang', 'model', ...file.relativePath.split('/')))).toBe(true);
-      expect(typeof file.render).toBe('function');
-    }
-    expect(await directoryExists(path.join(testDir, '.xirang', 'architecture'))).toBe(false);
-    expect(await directoryExists(path.join(testDir, '.xirang', 'specs'))).toBe(false);
+    await setup.execute(testDir);
 
-    const parsed = await parseSemanticModel(modelRoot(testDir));
-    expect(parsed.diagnostics).toEqual([]);
-    expect(validateSemanticModel(parsed.model)).toEqual([]);
-    expect(parsed.model.elementKinds.map(({ identity, contract, root }) => ({ identity, contract, root }))).toEqual([
-      { identity: 'element', contract: 'optional', root: undefined },
-      { identity: 'perspective', contract: 'optional', root: undefined },
-      { identity: 'project', contract: 'optional', root: true },
-    ]);
-    expect(parsed.model.elements[0].declaration).toMatchObject({
-      identity: 'project.root',
-      kind: 'project',
-      parent: null,
-      definition: TEST_PROJECT_DEFINITION,
-    });
-    const rootUnit = await fs.readFile(path.join(testDir, '.xirang', 'model', 'elements', 'project.root.md'), 'utf8');
-    expect(rootUnit).toContain('\ndefinition:');
-    expect(rootUnit).not.toContain('\nsummary:');
-  });
-
-  it('persists the explicitly authorized Project Definition in non-interactive setup', async () => {
-    const projectDefinition = 'A complete Project Definition with explicit identity and scope boundaries.';
-    const initCommand = createSetupCommand({
-      tools: 'none',
-      force: true,
-      projectDefinition,
-    });
-
-    await initCommand.execute(testDir);
-
-    const parsed = await parseSemanticModel(modelRoot(testDir));
-    expect(parsed.model.elements[0].declaration.definition).toBe(projectDefinition);
-  });
-
-  it('collects the Project Definition during interactive setup', async () => {
-    const projectDefinition = '交互授权的完整 Project Definition，包含项目身份与范围边界。';
-    const initCommand = new SetupCommand({ force: true });
-    vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(true);
-    vi.spyOn(initCommand as any, 'getSelectedTools').mockResolvedValue(['claude']);
-    inputMock
-      .mockResolvedValueOnce('zh-CN')
-      .mockResolvedValueOnce(projectDefinition);
-
-    await initCommand.execute(testDir);
-
-    const parsed = await parseSemanticModel(modelRoot(testDir));
-    expect(parsed.model.elements[0].declaration.definition).toBe(projectDefinition);
-    expect(inputMock).toHaveBeenCalledWith(expect.objectContaining({
-      message: expect.stringContaining('Project Definition'),
-    }));
-  });
-
-  it('fails closed before creating a workspace when non-interactive Project Definition input is absent', async () => {
-    const initCommand = new SetupCommand({ tools: 'none', force: true });
-
-    await expect(initCommand.execute(testDir)).rejects.toThrow('Non-interactive setup requires --project-definition');
-    expect(await directoryExists(path.join(testDir, '.xirang'))).toBe(false);
+    expect(inputMock).toHaveBeenCalledTimes(1);
+    await expect(fs.access(path.join(testDir, '.xirang', 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('should not generate Xirang YAML files', async () => {
@@ -780,15 +708,6 @@ describe('Xirang skeleton generation', () => {
 
     expect(await fileExists(path.join(testDir, '.xirang', 'project.xirang.yaml'))).toBe(false);
     expect(await fileExists(path.join(testDir, '.xirang', 'project.xirang.relations.yaml'))).toBe(false);
-  });
-
-  it('should infer the Project Root title from package.json', async () => {
-    await fs.writeFile(path.join(testDir, 'package.json'), JSON.stringify({ name: '@scope/my-awesome-project' }));
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
-    await initCommand.execute(testDir);
-
-    const unit = await fs.readFile(path.join(testDir, '.xirang', 'model', 'elements', 'project.root.md'), 'utf-8');
-    expect(unit).toContain('title: "@scope/my-awesome-project"');
   });
 
   it('should not overwrite existing Semantic Model units in extend mode', async () => {

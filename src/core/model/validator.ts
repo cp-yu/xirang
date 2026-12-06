@@ -3,6 +3,7 @@ import { validateBusinessSpecification } from './business-specification.js';
 import {
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
+  isEmptySemanticModel,
   IDENTITY_PATTERN,
   RESERVED_AUTHORED_VIEW_IDENTITY,
   relationshipIdentity,
@@ -150,7 +151,7 @@ function checkHierarchy(model: SemanticModel, kinds: Map<string, ElementKind>, d
     }
   }
 
-  if (roots.length === 0 && !possibleRoot) diagnostics.push(error('MISSING_PROJECT_ROOT', 'Semantic Model has no Project Root'));
+  if (roots.length === 0 && !possibleRoot && !isEmptySemanticModel(model)) diagnostics.push(error('MISSING_PROJECT_ROOT', 'Semantic Model has no Project Root'));
   else if (roots.length > 1) {
     diagnostics.push(error('MULTIPLE_PROJECT_ROOTS', `Semantic Model has multiple Project Roots: ${roots.join(', ')}`));
   }

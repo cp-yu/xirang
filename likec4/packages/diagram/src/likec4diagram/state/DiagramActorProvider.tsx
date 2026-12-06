@@ -18,6 +18,7 @@ import {
 } from '../../hooks/useDiagram'
 import { useUpdateEffect } from '../../hooks/useUpdateEffect'
 import type { ViewPaddings } from '../../LikeC4Diagram.props'
+import { useXirangViewSources } from '../../xirang/ContractLoaderContext'
 import type { Types } from '../types'
 import { DiagramApi } from './diagram-api'
 import { diagramMachine } from './machine'
@@ -53,6 +54,9 @@ export function DiagramActorProvider({
 
   const editor = useEditorActorLogic()
   const features = useEnabledFeatures()
+  const managed = !!useXirangViewSources().manifest && !features.enableStaticView
+  // In the Semantic Browser, both native entry points may supply the view identity, not its graph.
+  const initialView = managed ? { ...view, hash: `${view.id}:xirang:unavailable`, nodes: [], edges: [] } : view
 
   const actor = useActorRef(
     diagramMachine.provide({
@@ -66,7 +70,7 @@ export function DiagramActorProvider({
       // ...inspector,
       input: {
         xystore,
-        view,
+        view: initialView,
         zoomable,
         pannable,
         fitViewPadding,
@@ -107,10 +111,12 @@ export function DiagramActorProvider({
     actor.send({ type: 'switch.dynamicViewVariant', variant: _defaultVariant })
   }, [actor, _defaultVariant])
 
-  useEffect(
-    () => actor.send({ type: 'update.view', view, source: 'external' }),
-    [actor, view],
-  )
+  useEffect(() => {
+    const { context } = actor.getSnapshot()
+    // Initialize XY data even for the empty shell; later native metadata must not erase a live projection.
+    if (managed && context.initialized.xydata) return
+    actor.send({ type: 'update.view', view: initialView, source: 'external' })
+  }, [actor, managed, initialView])
 
   return (
     <DiagramActorContextProvider value={actor}>

@@ -5,16 +5,18 @@ import path from 'node:path';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import { compileChangeDelta, readFormalSemanticModel } from '../change-compiler.js';
+import { compileChangeDelta } from '../change-compiler.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readDeltaTree, readModelTree } from '../model/parser.js';
 import { archiveSnapshotFingerprint } from '../model/transaction.js';
-import { relationshipIdentity, type ModelDiagnostic, type SemanticModel } from '../model/types.js';
+import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
+import { emptySemanticModel, relationshipIdentity, type ModelDiagnostic, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest, type CandidateDigestEntry } from '../candidate/digest.js';
 import { canonicalJson } from '../semantic-diff.js';
 import { assertChangeDirectory, assertRegularDirectories, projectRelativePosix, RECORD_COVERAGE_FILE, RECORD_SOURCE_FILE, changeCoveragePath, validateRecordFilename } from './paths.js';
 import { compareStructure, refLabel } from './structure.js';
 import { parseDesignRecord } from './document.js';
 import type { DerivedStructureObject, DesignRecordDocument, DesignRecordPayload, RecordStructure } from './types.js';
+import { readRecordSemanticContext } from './validator.js';
 import { listBoundRecords, showRecord, withRecordWriteLock } from './workspace.js';
 import { captureCoverageBaseline, changedCoverageIdentities, coverageRefs, validCoverageBaselineValue, type CoverageLocation, type CoverageBaseline } from './baseline.js';
 
@@ -67,10 +69,13 @@ async function readTargetModel(projectRoot: string, target: RecordTarget): Promi
     return { directory, model: parsed.model, fingerprint: computeCandidateDigest([...files].map(([path, bytes]) => ({ path, bytes }))) };
   }
   const directory = await assertChangeDirectory(projectRoot, target.change!);
+  const baseline = await readFormalBaseline(projectRoot);
+  const formalErrors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
+  if (formalErrors.length) gateFail('CHANGE_VALIDATION_FAILED', formalErrors.map(item => `${item.code}: ${item.message}`).join('; '));
   const delta = await readDeltaTree(directory);
   const deltaFiles = decodeSemanticFiles(delta, undefined, 'delta');
-  const { compiled, base } = await compileChangeDelta(projectRoot, target.change!, { deltaFiles });
-  if (!compiled.target) gateFail('CHANGE_VALIDATION_FAILED', compiled.diagnostics.filter(item => item.level === 'ERROR').map(item => item.message).join('; '));
+  const { compiled, base } = await compileChangeDelta(projectRoot, target.change!, { base: baseline.parsed, deltaFiles });
+  if (!compiled.valid || !compiled.target) gateFail('CHANGE_VALIDATION_FAILED', compiled.diagnostics.filter(item => item.level === 'ERROR').map(item => `${item.code}: ${item.message}`).join('; '));
   return { directory, model: compiled.target, fingerprint: archiveSnapshotFingerprint(delta), base: base.model };
 }
 
@@ -307,6 +312,7 @@ export interface RecordCoverageResult {
 export async function recordCoverage(
   projectRoot: string, explorationId: string, target: RecordTarget, input: unknown,
 ): Promise<RecordCoverageResult> {
+  await requireWorkspaceSetup(projectRoot);
   return withRecordWriteLock(projectRoot, async () => {
     const source = await loadSource(projectRoot, explorationId, target);
     const sourceVersion = source.sourceVersion;
@@ -397,8 +403,13 @@ function readChangeReceipt(input: unknown, filename: string, source: Buffer) {
 
   const sourceMatches = saved.sourceVersion === createHash('sha256').update(source).digest('hex');
   let payload: DesignRecordPayload | undefined;
+  let sourceModelState: DesignRecordDocument['baseline']['modelState'] | undefined;
   if (sourceMatches) {
-    try { payload = parseDesignRecord(source.toString('utf8')).payload; } catch { return; }
+    try {
+      const document = parseDesignRecord(source.toString('utf8'));
+      payload = document.payload;
+      sourceModelState = document.baseline.modelState;
+    } catch { return; }
   }
   const { entries, diagnostics } = checkCoverage(payload, undefined, { entries: saved.entries });
   if (diagnostics.length) return;
@@ -409,7 +420,7 @@ function readChangeReceipt(input: unknown, filename: string, source: Buffer) {
     const requiredRefs = coverageRefs(payload, locations);
     if (requiredRefs.length !== refs.size || !requiredRefs.every(ref => refs.has(canonicalJson(ref)))) return;
   } else if (!locations.every(ref => refs.has(canonicalJson(ref)))) return;
-  return { sourceMatches, baseline: baseline as CoverageBaseline, targetFingerprint: saved.targetFingerprint };
+  return { sourceMatches, sourceModelState, baseline: baseline as CoverageBaseline, targetFingerprint: saved.targetFingerprint };
 }
 
 export interface ChangeRecordStatus {
@@ -428,7 +439,7 @@ export async function readChangeRecordStatus(projectRoot: string, change: string
   const exactNames = new Set(stat ? await fs.readdir(coverageDirectory) : []);
   const results: ChangeRecordStatus[] = [];
   let fingerprint: string | null | undefined;
-  let model: SemanticModel | undefined;
+  let context: Awaited<ReturnType<typeof readRecordSemanticContext>> | undefined;
   for (const record of records) {
     const { filename, bytes } = record;
     const file = changeCoveragePath(directory, filename);
@@ -449,8 +460,9 @@ export async function readChangeRecordStatus(projectRoot: string, change: string
       const files = await readModelTree(directory, true, issues);
       fingerprint = issues.length ? null : archiveSnapshotFingerprint(files);
     }
-    model ??= (await readFormalSemanticModel(projectRoot)).model;
-    const drift = changedCoverageIdentities(model, saved.baseline);
+    context ??= await readRecordSemanticContext(projectRoot);
+    const drift = changedCoverageIdentities(context.model ?? emptySemanticModel(), saved.baseline);
+    if (saved.sourceModelState && saved.sourceModelState !== (context.model ? 'present' : 'absent')) drift.unshift('model-state');
     const coverage = saved.sourceMatches && saved.targetFingerprint === fingerprint ? 'current' : 'stale';
     results.push({ filename, coverage, ...(drift.length ? { drift } : {}) });
   }

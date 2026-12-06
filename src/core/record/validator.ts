@@ -1,55 +1,25 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { modelRoot } from '../model/paths.js';
-import { parseSemanticModelFiles } from '../model/parser.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../model/formal-state.js';
+import { isEmptySemanticModel } from '../model/types.js';
 import { MODEL_PATH_PREFIX, semanticTreeFingerprint } from '../model/transaction.js';
-import { PARTITIONS } from '../model/types.js';
-import { validateSemanticModel } from '../model/validator.js';
-import type { DesignRecordPayload } from './types.js';
 import type { RecordSemanticContext } from './workspace.js';
 
-function fail(code: string, message: string): never {
-  throw Object.assign(new Error(message), { code });
-}
-
-export async function readRecordSemanticContext(
-  projectRoot: string, context: DesignRecordPayload['context'],
-): Promise<RecordSemanticContext> {
+export async function readRecordSemanticContext(projectRoot: string): Promise<RecordSemanticContext> {
   const root = path.resolve(projectRoot);
-  for (const directory of [root, path.join(root, '.xirang'), modelRoot(root)]) {
-    const stat = await fs.lstat(directory).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return undefined;
-      throw error;
-    });
-    if (!stat) {
-      if (directory === root) fail('UNSAFE_MANAGED_PATH', 'Project root does not exist');
-      if (context !== 'build') fail('SEMANTIC_MODEL_MISSING', 'Change record requires a formal Semantic Model');
-      return { model: null, semanticModelFingerprint: semanticTreeFingerprint(new Map()) };
-    }
-    if (stat.isSymbolicLink() || !stat.isDirectory()) fail('UNSAFE_MANAGED_PATH', `Not a regular model directory: ${directory}`);
+  if (!(await fs.lstat(root)).isDirectory()) {
+    throw Object.assign(new Error(`Not a regular project directory: ${root}`), { code: 'UNSAFE_MANAGED_PATH' });
   }
-  const files = new Map<string, Buffer>();
-  const visit = async (directory: string, relative: string): Promise<void> => {
-    const stat = await fs.lstat(directory).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') fail('SEMANTIC_MODEL_INVALID', `Missing model partition: ${relative}`);
-      throw error;
-    });
-    if (stat.isSymbolicLink() || !stat.isDirectory()) fail('UNSAFE_MANAGED_PATH', `Not a regular model directory: ${relative}`);
-    for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
-      const child = path.join(directory, entry.name);
-      const key = `${relative}/${entry.name}`;
-      if (entry.isSymbolicLink()) fail('UNSAFE_MANAGED_PATH', `Model source is a symlink: ${key}`);
-      if (entry.isDirectory()) await visit(child, key);
-      else if (entry.isFile()) files.set(key, await fs.readFile(child));
-      else fail('UNSAFE_MANAGED_PATH', `Model source is not a regular file: ${key}`);
-    }
-  };
-  for (const partition of PARTITIONS) await visit(path.join(modelRoot(root), partition), partition);
-  const parsed = parseSemanticModelFiles([...files].map(([name, bytes]) => [name, bytes.toString('utf8')]));
-  const errors = [...parsed.diagnostics, ...validateSemanticModel(parsed.model)].filter(item => item.level === 'ERROR');
-  if (errors.length) fail('SEMANTIC_MODEL_INVALID', errors.map(item => `${item.code}: ${item.message}`).join('; '));
+  const baseline = await readFormalBaseline(root);
+  const errors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
+  if (errors.length) {
+    const code = errors.some(item => ['INVALID_SEMANTIC_DIRECTORY', 'UNSAFE_SEMANTIC_UNIT'].includes(item.code))
+      ? 'UNSAFE_MANAGED_PATH' : errors.some(item => item.code === 'MISSING_WORKSPACE')
+        ? 'SEMANTIC_MODEL_MISSING' : 'SEMANTIC_MODEL_INVALID';
+    throw Object.assign(new Error(errors.map(item => `${item.code}: ${item.message}`).join('; ')), { code });
+  }
   return {
-    model: parsed.model,
-    semanticModelFingerprint: semanticTreeFingerprint(new Map([...files].map(([name, bytes]) => [`${MODEL_PATH_PREFIX}/${name}`, bytes]))),
+    model: isEmptySemanticModel(baseline.parsed.model) ? null : baseline.parsed.model,
+    semanticModelFingerprint: semanticTreeFingerprint(new Map([...baseline.files].map(([name, bytes]) => [`${MODEL_PATH_PREFIX}/${name}`, bytes]))),
   };
 }

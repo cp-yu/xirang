@@ -1,6 +1,6 @@
-import type { ElementDeclaration } from '../../core/model/types.js';
+import { isEmptySemanticModel, type ElementDeclaration } from '../../core/model/types.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
-import { readValidArchitecture } from './reader.js';
+import { EMPTY_MODEL_GUIDANCE, readValidArchitecture } from './reader.js';
 
 export interface ArchitectureSearchOptions {
   limit?: number;
@@ -22,6 +22,7 @@ export interface ArchitectureSearchResult {
   matches: ArchitectureSearchMatch[];
   totalMatches: number;
   diagnostics: string[];
+  guidance?: string;
 }
 
 interface RankedEvidence extends ArchitectureSearchEvidence {
@@ -111,11 +112,12 @@ export async function searchArchitecture(
     })),
     totalMatches,
     diagnostics: [],
+    ...(isEmptySemanticModel(model) ? { guidance: EMPTY_MODEL_GUIDANCE } : {}),
   };
 }
 
 export function formatArchitectureSearchText(result: ArchitectureSearchResult): string {
-  if (result.matches.length === 0) return `No Semantic Model matches for: ${result.query}`;
+  if (result.matches.length === 0) return [`No Semantic Model matches for: ${result.query}`, result.guidance].filter(Boolean).join('\n');
   return result.matches.map(match => [
     `${match.element.identity}  ${match.element.title} (parent: ${match.element.parent ?? '(none)'})`,
     `Matched fields: ${match.matchedFields.join(', ')}`,

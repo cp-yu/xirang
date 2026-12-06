@@ -13,6 +13,7 @@ import { projects } from 'likec4:projects'
 import { map } from 'remeda'
 import { ErrorBoundary } from '../components/ErrorComponent'
 import { resolveForceColorScheme, searchParamsSchema } from '../searchParams'
+import { SemanticBrowserRuntimeProvider } from '../xirang/SemanticBrowserController'
 
 export type Context = {
   /**
@@ -70,7 +71,9 @@ function RootComponent() {
     >
       <FramerMotionConfig>
         <ErrorBoundary>
-          <Outlet />
+          <SemanticBrowserRuntimeProvider>
+            <Outlet />
+          </SemanticBrowserRuntimeProvider>
         </ErrorBoundary>
       </FramerMotionConfig>
     </DefaultMantineProvider>

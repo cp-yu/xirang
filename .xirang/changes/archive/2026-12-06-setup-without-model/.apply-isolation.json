@@ -1,0 +1,6 @@
+{
+  "method": "branch",
+  "branchName": "setup-without-model",
+  "originalBranch": "main",
+  "baseCommit": "e041df4e6b29ffa9c7def3dd433a0c8786014d1d"
+}

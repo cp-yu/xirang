@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 const cli = path.resolve('bin/xirang.js');
 const roots: string[] = [];
@@ -30,9 +30,292 @@ async function input(root: string, name: string, data: unknown) {
   return file;
 }
 
+function setupFresh(root: string) {
+  const result = spawnSync(process.execPath, [cli, 'setup', '--tools', 'none'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, XDG_CONFIG_HOME: path.join(root, 'config-home'), XIRANG_INTERACTIVE: '0' },
+  });
+  expect(result.status, result.stderr).toBe(0);
+}
+
+async function expectGitCheckoutWithoutEmptyPartitions(root: string) {
+  const git = (args: string[], cwd = root) => {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+  };
+  git(['init']);
+  git(['add', '--', path.join('.xirang', 'model'), path.join('.xirang', 'config.yaml')]);
+  git(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'First Formal model']);
+  const checkout = path.join(await workspace(), 'clone');
+  git(['clone', root, checkout]);
+  run(checkout, ['arch', 'validate', '--json']);
+  for (const partition of ['relationships', 'views']) {
+    await expect(fs.lstat(path.join(checkout, '.xirang', 'model', partition))).rejects.toMatchObject({ code: 'ENOENT' });
+  }
+  run(checkout, ['candidate', 'init', '--from', 'current', '--json']);
+}
+
 describe('built Record CLI workflow', () => {
+  it('requires setup before initial Change, Candidate and Record operations without leaving writes', async () => {
+    const root = await workspace();
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Confirm the project scope.' },
+    ] });
+    const managed = path.join(root, '.xirang');
+    async function expectRejected() {
+      expect(run(root, ['arch', 'search', 'unmatched', '--json'], 1).message).toContain('MISSING_WORKSPACE');
+      expect(run(root, ['record', 'create', 'intent.md', '--from', payload, '--json'], 1).code).toBe('SEMANTIC_MODEL_MISSING');
+      for (const from of ['clean', 'current']) {
+        expect(run(root, ['candidate', 'init', '--from', from, '--json'], 1).message).toMatch(/xirang setup/);
+      }
+      const created = spawnSync(process.execPath, [cli, 'new', 'change', 'first-model'], { cwd: root, encoding: 'utf8' });
+      expect(created.status).toBe(1);
+      expect(created.stderr).toMatch(/xirang setup/);
+    }
+    await expectRejected();
+    await expect(fs.lstat(managed)).rejects.toMatchObject({ code: 'ENOENT' });
+    await fs.mkdir(managed);
+    await expectRejected();
+    expect(await fs.readdir(managed)).toEqual([]);
+
+    const model = path.join(managed, 'model');
+    await fs.mkdir(model);
+    await expectRejected();
+    await fs.writeFile(path.join(model, '.gitkeep'), '');
+    await expectRejected();
+    await writeModel(model, minimalModel());
+    await expectRejected();
+    expect(await fs.readdir(managed)).toEqual(['model']);
+    await fs.rm(model, { recursive: true });
+
+    setupFresh(root);
+    run(root, ['record', 'create', 'intent.md', '--from', payload, '--json']);
+    run(root, ['candidate', 'init', '--from', 'clean', '--json']);
+    run(root, ['new', 'change', 'first-model']);
+    await expect(fs.lstat(path.join(managed, 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('checks setup before Candidate recovery, coverage writes, or semantic completions', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const managed = path.join(root, '.xirang');
+    await writeProjectModel(root, minimalModel({ elements: [{
+      identity: 'scoped', definition: 'Keep the confirmed scope.',
+      sections: '## Specification\n\n### Section: Confirmed scope\nThe project SHALL retain its scope.',
+    }] }));
+    const file = 'build-scope.md';
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep the confirmed scope.' },
+    ] });
+    run(root, ['record', 'create', file, '--from', payload, '--json']);
+    run(root, ['candidate', 'init', '--from', 'current']);
+    const candidate = path.join(managed, 'candidate');
+    await fs.copyFile(path.join(managed, 'records', file), path.join(candidate, 'record-source.md'));
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: 'scope', result: 'covered', details: [
+      { detail: 'scope', location: { element: 'scoped' }, quote: 'Keep the confirmed scope.' },
+    ] }] });
+    const args = ['record', 'coverage', file, '--candidate', '--from', coverage, '--json'];
+    run(root, args);
+    expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
+    const receipt = path.join(candidate, 'record-coverage.json');
+    const before = await fs.readFile(receipt);
+    const config = path.join(managed, 'config.yaml');
+    await fs.rename(config, path.join(root, 'saved-config.yaml'));
+    const pending = path.join(managed, '.candidate-promotion-interrupted');
+    await fs.mkdir(pending);
+    const pendingFile = path.join(pending, 'preserve.txt');
+    await fs.writeFile(pendingFile, 'unchanged');
+
+    const { message } = run(root, args, 1);
+    expect(message).toContain('MISSING_WORKSPACE');
+    expect(await fs.readFile(receipt)).toEqual(before);
+    expect(run(root, ['__complete', 'contracts'])).toBe('');
+    for (const command of [['init', '--from', 'clean'], ['promote', '--digest', '0'.repeat(64)], ['status']]) {
+      expect(run(root, ['candidate', ...command, '--json'], 1).message).toContain('MISSING_WORKSPACE');
+      expect(await fs.readFile(pendingFile, 'utf8')).toBe('unchanged');
+    }
+    expect(run(root, ['candidate', 'validate', '--json'], 1).diagnostics).toMatchObject([{ code: 'MISSING_WORKSPACE' }]);
+
+    await fs.rename(path.join(root, 'saved-config.yaml'), config);
+    expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
+    const completion = () => spawnSync(process.execPath, [cli, '__complete', 'contracts'], { cwd: root, encoding: 'utf8' });
+    const invalid = path.join(managed, 'model', 'elements', 'unreadable.md');
+    await fs.writeFile(invalid, Buffer.from([0xff]));
+    expect(completion()).toMatchObject({ status: 1, stdout: '', stderr: '' });
+    await fs.unlink(invalid);
+    if (process.platform !== 'win32') {
+      const outside = path.join(root, 'outside');
+      await fs.mkdir(outside);
+      await fs.symlink(outside, invalid);
+      expect(completion()).toMatchObject({ status: 1, stdout: '', stderr: '' });
+      await fs.unlink(invalid);
+      const views = path.join(managed, 'model', 'views');
+      await fs.rename(views, path.join(root, 'original-views'));
+      await fs.symlink(outside, views);
+      expect(completion()).toMatchObject({ status: 1, stdout: '', stderr: '' });
+      await fs.unlink(views);
+      await fs.rename(path.join(root, 'original-views'), views);
+    }
+    expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
+    expect(run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1).message).toContain('digest mismatch');
+    await expect(fs.lstat(pending)).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 25_000);
+
+  it('does not use a damaged Formal as a first Change or Candidate baseline or a Record context', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const formal = path.join(root, '.xirang/model');
+    const candidate = path.join(root, '.xirang/candidate');
+    const name = 'initial';
+    const file = 'scope.md';
+    const text = 'Own the project definition.';
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'change', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: text },
+    ] });
+    run(root, ['record', 'create', file, '--from', payload, '--json']);
+    run(root, ['new', 'change', name]);
+    run(root, ['record', 'bind', file, '--change', name, '--json']);
+    const added = (unit: string) => `---\noperation: ADDED\n${unit.slice(4)}`;
+    await writeChangeDelta(root, name, {
+      'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
+      'elements/owner.md': added(elementUnit({ identity: 'owner', kind: 'product', parent: null, definition: text })),
+    });
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: 'scope', result: 'covered', details: [
+      { detail: 'Project definition', location: { element: 'owner' }, quote: text },
+    ] }] });
+    run(root, ['record', 'coverage', file, '--change', name, '--from', coverage, '--json']);
+    run(root, ['candidate', 'init', '--from', 'clean', '--json']);
+    await writeModel(candidate, minimalModel());
+    const { reviewDigest } = run(root, ['candidate', 'validate', '--json']);
+    await writeModel(formal, minimalModel());
+    const unit = path.join(formal, 'elements', 'root.md');
+    const good = await fs.readFile(unit, 'utf8');
+    const malformed = Buffer.from(good.replace(/^(definition: ).+$/m, '$1invalid UTF byte @'), 'utf8');
+    malformed[malformed.indexOf('@')] = 0xff;
+    const before = await fs.readFile(path.join(root, '.xirang/records', file));
+
+    for (const [code, damage] of [
+      ['MISSING_PROJECT_ROOT', null],
+      ['NON_UTF8_UNIT_CONTENT', malformed],
+    ] as const) {
+      if (damage) await fs.writeFile(unit, damage); else await fs.rm(unit);
+      const rejectedCreation = spawnSync(process.execPath, [cli, 'new', 'change', 'reject-before-write', '--description', 'must not be saved'], {
+        cwd: root, encoding: 'utf8',
+      });
+      expect(rejectedCreation.status, rejectedCreation.stdout + rejectedCreation.stderr).toBe(1);
+      expect(rejectedCreation.stderr).toContain(code);
+      await expect(fs.lstat(path.join(root, '.xirang', 'changes', 'reject-before-write'))).rejects.toMatchObject({ code: 'ENOENT' });
+      const search = run(root, ['arch', 'search', 'unmatched', '--json'], 1);
+      expect(search.message).toContain(code);
+      expect(search.message).not.toContain('MISSING_FORMAL_MODEL');
+      const withoutReceipts = run(root, ['status', '--change', name, '--no-records', '--json']);
+      expect(withoutReceipts.targetSource).toBeUndefined();
+      const result = run(root, ['candidate', 'validate', '--json'], 1);
+      expect(result.diagnostics).toContainEqual(expect.objectContaining({ code, source: 'formal' }));
+      expect(result.reviewDigest).toBeUndefined();
+      expect(run(root, ['candidate', 'promote', '--digest', reviewDigest, '--json'], 1).message).toContain(code);
+      const changeResult = spawnSync(process.execPath, [cli, 'arch', 'validate', '--change', name, '--json'], { cwd: root, encoding: 'utf8' });
+      expect(changeResult.status).toBe(1);
+      expect(changeResult.stdout + changeResult.stderr).toContain(code);
+      expect(run(root, ['record', 'create', 'new.md', '--from', payload, '--json'], 1)).toMatchObject({
+        code: 'SEMANTIC_MODEL_INVALID', message: expect.stringContaining(code),
+      });
+      expect(run(root, ['record', 'status', file, '--json'], 1).message).toContain(code);
+      expect(run(root, ['status', '--change', name, '--json'], 1).message).toContain(code);
+      expect(await fs.readFile(path.join(root, '.xirang/records', file))).toEqual(before);
+      await expect(fs.lstat(path.join(root, '.xirang/records/new.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+    }
+  }, 30_000);
+
+  it('gates every Formal-only architecture entry and current Candidate on semantic validity', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const managed = path.join(root, '.xirang');
+    await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child', kind: 'unknown-kind', parent: 'root' }] }));
+    const output = path.join(root, 'export');
+    for (const args of [
+      ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
+      ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
+      ['arch', 'snapshot'], ['arch', 'plan-remove', 'root'],
+      ['arch', 'export', '--output', output], ['arch', 'validate'],
+      ['candidate', 'init', '--from', 'current', '--json'],
+    ]) {
+      const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8' });
+      expect.soft(result.status, args.join(' ')).toBe(1);
+      expect.soft(result.stdout, args.join(' ')).toBe('');
+      expect.soft(result.stderr, args.join(' ')).toContain('UNDECLARED_ELEMENT_KIND');
+    }
+    await expect(fs.lstat(output)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.lstat(path.join(managed, 'candidate'))).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 30_000);
+
+  it('does not sign coverage against a damaged but readable baseline', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const text = 'Own the project definition.';
+    const file = 'scope.md';
+    const name = 'change-scope';
+    const formal = path.join(root, '.xirang/model');
+    const child = path.join(formal, 'elements/child.md');
+    const childUnit = elementUnit({ identity: 'child', kind: 'domain', parent: 'root', title: 'Child' });
+    await writeProjectModel(root, minimalModel());
+    await fs.writeFile(child, childUnit);
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'change', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: text },
+    ] });
+    run(root, ['record', 'create', file, '--from', payload, '--json']);
+    run(root, ['new', 'change', name]);
+    run(root, ['record', 'bind', file, '--change', name, '--json']);
+    await writeChangeDelta(root, name, {
+      'elements/root.md': `---\noperation: MODIFIED\n${elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: text }).slice(4)}`,
+    });
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: 'scope', result: 'covered', details: [
+      { detail: 'Project definition', location: { element: 'root' }, quote: text },
+    ] }] });
+    const args = ['record', 'coverage', file, '--change', name, '--from', coverage, '--json'];
+    run(root, args);
+    const receipt = path.join(root, '.xirang/changes', name, 'records/scope.coverage.json');
+    const before = await fs.readFile(receipt);
+    await fs.writeFile(child, childUnit.replace('title: "Child"', 'title: 7'));
+    expect(run(root, args, 1).message).toContain('INVALID_ELEMENT_TITLE');
+    expect(await fs.readFile(receipt)).toEqual(before);
+    await fs.writeFile(child, childUnit);
+    run(root, args);
+    expect(run(root, ['status', '--change', name, '--json']).records).toEqual([{ filename: file, coverage: 'current' }]);
+  });
+
+  it('does not sign a coverage quote left over from a conflicting ADDED operation', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    await writeProjectModel(root, minimalModel());
+    const name = 'change-scope';
+    const file = 'scope.md';
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'change', entries: [
+      { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Cover the project definition.' },
+    ] });
+    run(root, ['record', 'create', file, '--from', payload, '--json']);
+    run(root, ['new', 'change', name]);
+    run(root, ['record', 'bind', file, '--change', name, '--json']);
+    const quote = 'Project root definition.';
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: 'scope', result: 'covered', details: [
+      { detail: 'Project definition', location: { element: 'root' }, quote },
+    ] }] });
+    const args = ['record', 'coverage', file, '--change', name, '--from', coverage, '--json'];
+    const changed = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Updated', definition: quote });
+    const units = (operation: 'MODIFIED' | 'ADDED') => ({ 'elements/root.md': `---\noperation: ${operation}\n${changed.slice(4)}` });
+    await writeChangeDelta(root, name, units('MODIFIED'));
+    run(root, args);
+    const receipt = path.join(root, '.xirang', 'changes', name, 'records', 'scope.coverage.json');
+    const prior = await fs.readFile(receipt);
+    await writeChangeDelta(root, name, units('ADDED'));
+    expect(run(root, args, 1)).toMatchObject({ code: 'CHANGE_VALIDATION_FAILED', message: expect.stringContaining('ADDED_IDENTITY_EXISTS') });
+    expect(await fs.readFile(receipt)).toEqual(prior);
+    expect(run(root, ['status', '--change', name, '--json']).records).toEqual([{ filename: file, coverage: 'stale' }]);
+  });
+
   it.each(['LF', 'CRLF'] as const)('promotes exact Build source bytes with %s and retains them in history', async eol => {
     const root = await workspace();
+    setupFresh(root);
+    await expect(fs.access(path.join(root, '.xirang', 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
     const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'A confirmed project root scope.' },
       { identity: 'future', nature: 'normative', decision: 'pending', content: 'Future independent direction' },
@@ -43,7 +326,12 @@ describe('built Record CLI workflow', () => {
     if (eol === 'CRLF') await fs.writeFile(source, (await fs.readFile(source, 'utf8')).replaceAll('\n', '\r\n'));
     const bytes = await fs.readFile(source);
     run(root, ['candidate', 'init', '--from', 'clean', '--json']);
-    const definition = path.join(root, '.xirang/candidate/elements/project.root.md');
+    const candidate = path.join(root, '.xirang', 'candidate');
+    await writeModel(candidate, {
+      elementKinds: [{ identity: 'project', root: true }],
+      elements: [{ identity: 'project.root', kind: 'project', parent: null }],
+    });
+    const definition = path.join(candidate, 'elements', 'project.root.md');
     await fs.writeFile(definition, (await fs.readFile(definition, 'utf8')).replace(/^definition:.*$/m, 'definition: "Cafe\\u0301"'));
     expect(run(root, ['candidate', 'validate', '--json']).reviewDigest).toBeDefined();
     const quote = 'Cafe\u0301';
@@ -61,20 +349,105 @@ describe('built Record CLI workflow', () => {
     expect(Object.keys(validation)).toEqual(['reviewDigest']);
     const details = run(root, ['candidate', 'validate', '--details', '--json']);
     expect(details.reviewDigest).toBe(validation.reviewDigest);
-    expect(details.comparison.baseline).toBe('absent');
+    expect(details.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
     const rejected = run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1);
     expect(rejected.message).toMatch(/digest mismatch/i);
     expect(rejected.message).toMatch(/no active Build Record was removed/i);
     expect(await fs.readFile(source)).toEqual(bytes);
     const promotion = run(root, ['candidate', 'promote', '--digest', validation.reviewDigest, '--json']);
     expect(promotion.record).toEqual({ filename, status: 'removed' });
+    if (eol === 'LF') await expectGitCheckoutWithoutEmptyPartitions(root);
     expect(await fs.readFile(path.join(root, promotion.historyPath, 'record-source.md'))).toEqual(bytes);
     await expect(fs.access(path.join(root, promotion.historyPath, 'record-coverage.json'))).resolves.toBeUndefined();
     expect(run(root, ['record', 'list', '--json'])).toEqual({ records: [] });
   });
 
+  it('records, checks, and delivers the first Change without a prior Build', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const formal = path.join(root, '.xirang', 'model');
+    await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    const search = run(root, ['arch', 'search', 'unmatched', '--json']);
+    expect(search).toMatchObject({ matches: [], guidance: expect.stringContaining('Explore') });
+    expect(search.guidance).toContain('Propose');
+    expect(run(root, ['arch', 'outline', '--json'])).toMatchObject({ elements: [], statistics: { elementCount: 0 } });
+    expect(run(root, ['arch', 'snapshot', '--json'])).toMatchObject({ elements: [] });
+    run(root, ['arch', 'validate', '--json']);
+    for (const args of [['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found']]) {
+      expect(run(root, ['arch', ...args, '--json'], 1).message).toMatch(/not found|not exist/i);
+    }
+    const name = 'first-model';
+    const id = 'usbipd-auto';
+    const filename = 'root.md';
+    const entry = { identity: 'first-root', nature: 'normative', decision: 'accepted', content: 'Own the project definition.' };
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'change', entries: [entry], structure: {
+      elementKinds: [{ identity: 'product', contract: 'optional', root: true }],
+      elements: [{ identity: id, kind: 'product', parent: null, definition: entry.content }],
+    } });
+    run(root, ['record', 'create', filename, '--from', payload, '--json']);
+    expect(run(root, ['record', 'show', filename, '--json']).entries).toEqual([entry]);
+    run(root, ['new', 'change', name]);
+    const validate = `xirang validate --change ${name} --json`;
+    const scaffold = run(root, ['status', '--change', name, '--json']);
+    expect(scaffold).toMatchObject({ state: 'blocked', targetSource: { artifact: 'semantic-delta', validate },
+      artifacts: expect.arrayContaining([expect.objectContaining({ id: 'semantic-delta', outputs: [] })]) });
+    run(root, ['record', 'bind', filename, '--change', name, '--json']);
+    const coverage = await input(root, 'coverage.json', { entries: [{ identity: entry.identity, result: 'covered', details: [
+      { detail: 'Project definition is present', location: { element: id }, quote: entry.content },
+    ] }] });
+    const added = (unit: string) => `---\noperation: ADDED\n${unit.slice(4)}`;
+    await writeChangeDelta(root, name, {
+      'proposal.md': '## Why\n\nDefine the new project.\n\n## What Changes\n\n- Introduce its root.\n',
+      'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
+      [`elements/${id}.md`]: added(elementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content })),
+      'views/overview.md': '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
+    });
+    run(root, ['validate', '--change', name, '--preview', '--json']);
+    run(root, ['record', 'coverage', filename, '--change', name, '--from', coverage, '--json']);
+    const status = run(root, ['status', '--change', name, '--json']);
+    expect(status).toMatchObject({ records: [{ filename, coverage: 'current' }], targetSource: { artifact: 'semantic-delta', validate } });
+    const placeholder = path.join(formal, 'relationships', '.gitkeep');
+    await fs.mkdir(path.dirname(placeholder), { recursive: true });
+    await fs.writeFile(placeholder, '');
+    expect(run(root, ['status', '--change', name, '--json'])).toMatchObject({ records: [{ filename, coverage: 'current' }], targetSource: status.targetSource });
+    expect(run(root, ['arch', 'search', 'unmatched', '--json'])).toEqual(search);
+    await fs.rm(formal, { recursive: true });
+    const source = status.artifacts.find((artifact: { id: string }) => artifact.id === status.targetSource.artifact);
+    expect(source.outputs).toEqual(expect.arrayContaining([
+      ['.xirang', 'changes', name, 'elements', `${id}.md`].join('/'),
+      ['.xirang', 'changes', name, 'metamodel', 'product.md'].join('/'),
+    ]));
+    expect(run(root, ['status', '--change', name])).toContain(validate);
+    const competingRoot = path.join(root, '.xirang', 'changes', name, 'elements', 'another.md');
+    await fs.writeFile(competingRoot, added(elementUnit({ identity: 'another', kind: 'product', parent: null })));
+    expect(run(root, ['status', '--change', name, '--json'])).toMatchObject({
+      targetSource: { artifact: 'semantic-delta', validate }, records: [{ filename, coverage: 'stale' }],
+    });
+    const rejected = spawnSync(process.execPath, [cli, ...validate.split(' ').slice(1)], { cwd: root, encoding: 'utf8' });
+    expect(rejected.status).toBe(1);
+    await fs.rm(competingRoot);
+    await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    const archived = spawnSync(process.execPath, [cli, 'archive', name, '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    expect(archived.status, archived.stderr).toBe(0);
+    expect(JSON.parse(archived.stdout).movedRecords).toEqual([filename]);
+    const snapshot = run(root, ['arch', 'outline', '--json']);
+    expect(JSON.stringify(snapshot)).toContain(`"identity":"${id}"`);
+    await writeChangeDelta(root, 'retire-overview', {
+      'views/overview.md': '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\n---\n',
+    });
+    const retired = spawnSync(process.execPath, [cli, 'archive', 'retire-overview', '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    expect(retired.status, retired.stderr).toBe(0);
+    expect(await fs.readdir(path.join(formal, 'views'))).toEqual([]);
+    expect(run(root, ['arch', 'search', 'unmatched', '--json'])).toMatchObject({ matches: [] });
+    expect(run(root, ['arch', 'search', 'unmatched', '--json']).guidance).toBeUndefined();
+    run(root, ['new', 'change', name]);
+    expect(run(root, ['status', '--change', name, '--json']).targetSource).toBeUndefined();
+    await expectGitCheckoutWithoutEmptyPartitions(root);
+  });
+
   it.skipIf(process.platform === 'win32')('rejects a linked Build snapshot before renewing coverage', async () => {
     const root = await workspace();
+    setupFresh(root);
     const filename = 'resume.md';
     const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Root scope.' },
@@ -88,6 +461,7 @@ describe('built Record CLI workflow', () => {
     const receipt = path.join(candidate, 'record-coverage.json');
     run(root, ['record', 'create', filename, '--from', payload, '--json']);
     run(root, ['candidate', 'init', '--from', 'clean', '--json']);
+    await writeModel(candidate, minimalModel());
     run(root, ['record', 'coverage', filename, '--candidate', '--from', coverage, '--json']);
     const previousReceipt = await fs.readFile(receipt);
     const source = await fs.readFile(record);
@@ -155,8 +529,9 @@ describe('built Record CLI workflow', () => {
     };
     await writeProjectModel(root, minimalModel());
     git('init');
+    for (const directory of ['relationships', 'views']) await fs.writeFile(path.join(root, '.xirang', 'model', directory, '.gitkeep'), '');
     await fs.writeFile(path.join(root, '.gitattributes'), '* text=auto eol=lf\n');
-    git('add', '.gitattributes', '.xirang/model');
+    git('add', '.gitattributes', '.xirang/config.yaml', '.xirang/model');
     git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'Formal model');
     const change = 'root-change';
     const changeDir = await writeChangeDelta(root, change, {

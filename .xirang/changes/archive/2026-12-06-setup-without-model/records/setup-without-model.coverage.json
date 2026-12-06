@@ -1,0 +1,1447 @@
+{
+  "schemaVersion": 2,
+  "filename": "setup-without-model.md",
+  "sourceVersion": "ececacb6c7459e490f0f90e7a432db4d040f8e4d2d0b140368a45439a8b2d2ca",
+  "targetFingerprint": "00dff580fbfe1e56b973819f7f37db8e1676ae1109aacec1161e49a76cf218d8",
+  "recordedAt": "2026-12-06T11:37:16.491Z",
+  "entries": [
+    {
+      "identity": "setup-does-not-author-project-semantics",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "安装工作区与所选工具工作面",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "建立项目配置、changes、changes/archive、references 及所选工具工作面"
+        },
+        {
+          "detail": "就绪时可以没有正式模型",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "不创建 `.xirang/model/`"
+        },
+        {
+          "detail": "交互、非交互均不索取或要求定义",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "交互和非交互安装都不询问或要求 Project Definition"
+        },
+        {
+          "detail": "不预建固定或其他根及占位契约",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "不生成 `project.root` 或其他根、占位契约"
+        },
+        {
+          "detail": "不默认创建任何 Kind，包括三种旧默认",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "任何 Kind，包括 `project`、`element`、`perspective`"
+        },
+        {
+          "detail": "首份正式语义由后续阶段产生",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "首次项目语义由后续 Build 或 Change 写入"
+        },
+        {
+          "detail": "尚未想好表述也可成功安装且不留下正式语义",
+          "location": {
+            "element": "workspace-init",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "新项目骨架"
+          },
+          "quote": "用户尚未确定如何表达项目，选择工具但未提供项目定义：完成安装，配置、changes/archive、references 和工作面可用，`.xirang/model/` 不存在。"
+        },
+        {
+          "detail": "即使已想好也不通过 setup 写入",
+          "location": {
+            "element": "workspace-init",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "新项目骨架"
+          },
+          "quote": "用户即使已有定义，setup 也不是写入它的入口。"
+        }
+      ]
+    },
+    {
+      "identity": "reject-obsolete-project-definition-option",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "移除而非改为选填参数",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "`--project-definition` 不是可接受的安装参数"
+        },
+        {
+          "detail": "拒绝发生在所有工作区写入前且退出非零",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "显式传入时 SHALL 在任何工作区写入前非零退出"
+        },
+        {
+          "detail": "给出旧脚本迁移路径",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "提示移除参数即可安装、项目定义留给 Build 或 Change"
+        },
+        {
+          "detail": "不忽略、继续或声称保存",
+          "location": {
+            "element": "workspace-init",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "不忽略输入继续安装或声称定义已保存"
+        },
+        {
+          "detail": "显式传入的新旧工作区均无安装副作用",
+          "location": {
+            "element": "workspace-init",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "旧脚本携带项目定义"
+          },
+          "quote": "不创建工作区，也不修改已有模型、配置或工具文件。"
+        }
+      ]
+    },
+    {
+      "identity": "clean-candidate-starts-without-semantics",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "clean 创建且只有四个空的语义分区",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "metamodel、elements、relationships、views 四个空分区"
+        },
+        {
+          "detail": "不写入类型与其他语义种子",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "不预写任何 Kind、根 Element、占位定义、契约或其他语义对象"
+        },
+        {
+          "detail": "编写时可暂时不完整",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "Candidate 可继续编写"
+        },
+        {
+          "detail": "项目自主选根具体示例",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "用户选用 identity `usbipd-auto`、`parent: null`，自行声明合法根 Kind 并补齐模型。完整校验通过后可依既有确认门禁提升，不需要先删除或覆盖 `project.root`。"
+        },
+        {
+          "detail": "current 完整复制已有语义",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "SHALL 按四个逻辑分区从当前模型初始化，已有语义单元完整复制到 Candidate"
+        },
+        {
+          "detail": "保留已有根身份与内容",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+          },
+          "quote": "SHALL 保留 source bytes 和稳定 identities"
+        },
+        {
+          "detail": "一律沿用普通模型校验，不另设门禁",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate validation SHALL 确定性且只读"
+          },
+          "quote": "对 Candidate 模型执行与 Semantic Model 一致的 Semantic Closure validation。"
+        },
+        {
+          "detail": "根约束取决于是否含有语义，不增加特例条款或提示",
+          "location": {
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
+          },
+          "quote": "语义内容为空时校验通过；非空模型 SHALL 恰有一个 Project Root"
+        }
+      ]
+    },
+    {
+      "identity": "first-change-from-unmodeled-workspace",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "空起点可记录且不用先 Build",
+          "location": {
+            "element": "design-record-operations",
+            "section": "校验记录结构与上下文"
+          },
+          "quote": "已初始化工作区没有语义内容时，首次 Explore 可为首个 Change 创建、读取和更新确认记录，无须先 Build"
+        },
+        {
+          "detail": "首个 Change 以空基准描述完整目标",
+          "location": {
+            "element": "propose",
+            "section": "编写完整 Semantic Delta"
+          },
+          "quote": "Propose SHALL 以空基准编译全部目标单元，建模时包含项目选定的 Kind、唯一根以及目标所需的其他单元。"
+        },
+        {
+          "detail": "归档前联合校验目标",
+          "location": {
+            "element": "change-sync",
+            "section": "Business Logic"
+          },
+          "quote": "交付 SHALL 以空实体集为基准，对整个 Delta 的应用结果执行完整模型校验。"
+        },
+        {
+          "detail": "真正空不失败，非空才检查唯一根",
+          "location": {
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
+          },
+          "quote": "语义内容为空时校验通过；非空模型 SHALL 恰有一个 Project Root"
+        },
+        {
+          "detail": "非空目标仍须有一个根且所有引用有效",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "首个 Change 交付完整模型"
+          },
+          "quote": "若非空目标无根、有两个根或引用缺失的 Kind，则拒绝交付"
+        },
+        {
+          "detail": "损坏不可用于首次记录",
+          "location": {
+            "element": "design-record-operations",
+            "section": "校验记录结构与上下文"
+          },
+          "quote": "后者失败并保持记录不变；不能将无法读取的模型当作有效空模型。"
+        },
+        {
+          "detail": "损坏不可用于交付",
+          "location": {
+            "element": "change-sync",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "已有正式模型不完整或不可读"
+        }
+      ]
+    },
+    {
+      "identity": "keep-formal-partitions-in-git",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "setup 不创建模型目录或占位",
+          "location": {
+            "element": "workspace-init",
+            "section": "Business Logic"
+          },
+          "quote": "不创建 `.xirang/model/`"
+        },
+        {
+          "detail": "已有 .gitkeep 不算语义对象",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "占位文件不参与语义"
+        },
+        {
+          "detail": "两条建模路径都不以占位文件维持目录",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "Build 与 Change 不为保留空目录生成 `.gitkeep`"
+        },
+        {
+          "detail": "不用清理已有占位",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "已有占位无需清理。"
+        },
+        {
+          "detail": "已有目录只剩占位也可继续建模",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "整个正式目录不存在、分区全空或只剩 `.gitkeep` 时，都是可继续建模的有效空模型。"
+        }
+      ]
+    },
+    {
+      "identity": "on-demand-first-model-guidance",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "首建由正常 CLI 入口判定，不把目录检查外包给 Agent",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "首建状态 SHALL 由 CLI 在已有入口按当前工作区与正式来源判定，不要求调用方另行探测目录或执行首建预检。"
+        },
+        {
+          "detail": "首次 Explore 可读授权项目证据并记录确认",
+          "location": {
+            "element": "explore",
+            "section": "识别语义影响面"
+          },
+          "quote": "基于用户意图与授权项目证据识别拟建范围，按确认即记录，不要求先 Build"
+        },
+        {
+          "detail": "首次 Propose 从空基准形成完整目标，不用先 Build",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "由 Propose 形成首个完整 Change，无须先 Build。"
+        },
+        {
+          "detail": "常驻工作面没有分阶段的首建流程",
+          "location": {
+            "element": "skill-generation",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "常驻指导不分阶段铺陈首建流程"
+        },
+        {
+          "detail": "正常阶段不为首建另做检查或加载说明",
+          "location": {
+            "element": "skill-generation",
+            "section": "Edge Cases and Exception Handling"
+          },
+          "quote": "不要求为判别首建额外运行检查或加载专项说明"
+        },
+        {
+          "detail": "首次进入及恢复 Apply 都从当前状态取得目标读源",
+          "location": {
+            "element": "status-command",
+            "section": "指出首个 Change 的目标读源"
+          },
+          "quote": "首次进入或新会话恢复：已 setup，基准没有语义内容，活动 Change 含根 Kind 和唯一根。status 给出该 Change 的校验与读源"
+        },
+        {
+          "detail": "目标须经校验并读当前制品实际输出，不能依赖旧会话",
+          "location": {
+            "element": "status-command",
+            "section": "指出首个 Change 的目标读源"
+          },
+          "quote": "以已有 Change 校验入口验证当前版本；通过后，从本次 `semantic-delta` 制品列出的实际输出读取目标声明、Contract 等所需的完整内容。"
+        },
+        {
+          "detail": "读源不豁免绑定记录覆盖或相关 drift 门禁",
+          "location": {
+            "element": "apply",
+            "section": "进入前确认绑定记录已落实"
+          },
+          "quote": "覆盖缺失或过期时 SHALL 在实现前停止，告知用户需返回 Propose，经用户同意后转入 Propose；相关范围发生 drift 时 SHALL 停止并先与用户解决设计"
+        },
+        {
+          "detail": "读源不替代整个 Change 的就绪性判断",
+          "location": {
+            "element": "apply",
+            "section": "以 Expected Semantic Model 为目标"
+          },
+          "quote": "在检查绑定记录覆盖、相关 drift、整个 Change 就绪性和实施授权的前提下"
+        },
+        {
+          "detail": "确认设计不等于授权开始实施",
+          "location": {
+            "element": "status-command",
+            "section": "指出首个 Change 的目标读源"
+          },
+          "quote": "仅有设计确认而未授权实施也不开工。"
+        },
+        {
+          "detail": "损坏的模型不承载写入基准，也不能引导走首建",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "正式来源存在但损坏时报告实际缺口，不给合法首建指引，不允许记录、编译或交付以空基准绕过缺陷。"
+        },
+        {
+          "detail": "通用读源规则区分修改原文与新增目标",
+          "location": {
+            "element": "propose",
+            "section": "编写完整 Semantic Delta"
+          },
+          "quote": "修改或移除已有 Section 时核对其 Formal 原文；新增 Element 或 Section 的目标来自已确认设计，不要求从 Formal 读到尚不存在的对象。"
+        },
+        {
+          "detail": "不因本次初始化引入整套 arch Change 查询",
+          "location": {
+            "element": "deterministic-operations",
+            "section": "对模型和 Change 提供结构化操作"
+          },
+          "quote": "不隐式选择活动 Change，也不为首次建模引入一套 `arch … --change` 查询。"
+        },
+        {
+          "detail": "首次使用不依赖首建专项文档",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "首建指引不进入日常流程"
+          },
+          "quote": "不要求先 Build 或额外查阅首建文档"
+        },
+        {
+          "detail": "常规有效项目不增加预检或首建教程",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "首建指引不进入日常流程"
+          },
+          "quote": "在另一个已有有效非空模型的项目执行相同阶段，Agent 不为识别首建多跑检查，日常输出和必读工作面不增加首建教程。"
+        },
+        {
+          "detail": "空按内容判断，并不要求目录从未创建",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "整个正式目录不存在、分区全空或只剩 `.gitkeep` 时，都是可继续建模的有效空模型。"
+        },
+        {
+          "detail": "空模型正常搜索零匹配，在原入口给出下一步",
+          "location": {
+            "element": "arch-search",
+            "section": "arch search SHALL 返回可解释的统一结果"
+          },
+          "quote": "搜索 SHALL 成功返回空 `matches`，并指出可从授权项目证据继续 Explore，无须先 Build。"
+        },
+        {
+          "detail": "Browser 呈现确实没有内容的状态",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Browser SHALL 显示尚无内容，不虚构根节点。"
+        },
+        {
+          "detail": "只有 hello-project Kind 不等于空，仍须根实例",
+          "location": {
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
+          },
+          "quote": "模型已有语义内容（例如仅声明根 Kind `hello-project`），但没有 Project Root Element 实例"
+        },
+        {
+          "detail": "缺根实例报告真实错误",
+          "location": {
+            "element": "semantic-validation",
+            "section": "语义验证器 SHALL 检查 ownership cardinality"
+          },
+          "quote": "SHALL 返回 `MISSING_PROJECT_ROOT` ERROR"
+        },
+        {
+          "detail": "读取错误不能当作空模型",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "受管路径不安全、内容不可读取或解析失败须报告实际错误，不得当作零对象。"
+        }
+      ]
+    },
+    {
+      "identity": "nonempty-model-with-unmaterialized-partitions",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "缺分区按该分区零对象读取",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "不存在的分区目录 SHALL 按该分区没有语义对象处理"
+        },
+        {
+          "detail": "Git 不保留空目录不需补目录或占位",
+          "location": {
+            "element": "semantic-model",
+            "section": "完整四分区持久化"
+          },
+          "quote": "不要求为零对象的分区保留物理目录"
+        },
+        {
+          "detail": "正例：合法根和 Kind 的 Git 检出即使没有关系和视图目录仍有效",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "已有合法根 Element 和 Kind，Git 检出后没有 `relationships/` 和 `views/`：模型有效，分别读作零条关系、零个视图，不必补目录。"
+        },
+        {
+          "detail": "反例：真正的悬空关系仍报告端点错误",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "若实际存在一条指向不存在 Element 的关系，校验须报告端点错误；不能用空分区规则跳过该关系。"
+        },
+        {
+          "detail": "已有目录或单元不可读时仍报错",
+          "location": {
+            "element": "semantic-model",
+            "section": "保持文件组织非规范"
+          },
+          "quote": "受管路径不安全、内容不可读取或解析失败须报告实际错误，不得当作零对象。"
+        }
+      ]
+    },
+    {
+      "identity": "first-delivery-rechecks-content-and-path-safety",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "实际写入前仍复查基准与受管路径",
+          "location": {
+            "element": "change-sync",
+            "section": "Business Logic"
+          },
+          "quote": "写入前复查基准内容与受管路径安全"
+        },
+        {
+          "detail": "另一进程仅创建安全空 views/，检查后继续并保留目录",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "空基准写入前复核"
+          },
+          "quote": "另一进程只建了空的 `views/`：写入前复查内容未变且路径安全，继续交付，保留该目录"
+        },
+        {
+          "detail": "封存失败回滚不得删除他人创建的目录",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "空基准写入前复核"
+          },
+          "quote": "后续封存失败回滚也不删除它"
+        },
+        {
+          "detail": "期间增加语义内容或改变路径安全性时停止且不覆盖",
+          "location": {
+            "element": "change-sync",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "空基准写入前复核"
+          },
+          "quote": "已加入实际语义内容，或目标路径已变得不安全，则停止，不覆盖。"
+        },
+        {
+          "detail": "其他交付门禁不因此豁免",
+          "location": {
+            "element": "change-sync",
+            "section": "Business Logic"
+          },
+          "quote": "通过门禁后按实际目标单元写入"
+        }
+      ]
+    },
+    {
+      "identity": "browse-determinate-change-when-formal-invalid",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "Formal 损坏时只读 Change：完整且可确定的输入形成完整目标",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Formal 损坏时，活动 Change SHALL 仅在编译器能从完整、可确定的输入形成完整目标且目标独立通过完整语义校验时可只读浏览。"
+        },
+        {
+          "detail": "Change 目标独立通过完整语义校验",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "且目标独立通过完整语义校验时可只读浏览。"
+        },
+        {
+          "detail": "展示 Change 目标与 Formal 诊断",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Browser SHALL 展示 Change 目标与 Formal 诊断，"
+        },
+        {
+          "detail": "明确比较不可用",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "并明确 Formal 比较不可用"
+        },
+        {
+          "detail": "不放宽交付门禁",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "交付仍被阻止。"
+        },
+        {
+          "detail": "完整替换无效根标题后可以浏览修复目标，仍不得比较或交付",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "例如 Formal 根标题类型错误，但活动 Change 用完整声明替换它，编译得到完整有效的目标时，Browser SHALL 显示使用修复后标题的目标图，而 Formal 比较不可用，Change 不得交付。"
+        },
+        {
+          "detail": "输入缺失：报告原因",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因"
+        },
+        {
+          "detail": "作用对象不确定：报告原因",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因"
+        },
+        {
+          "detail": "目标校验失败时：报告原因",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因"
+        },
+        {
+          "detail": "禁止猜测输入",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "不猜测输入"
+        },
+        {
+          "detail": "不能拿 Formal 旧图替代目标",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "不以 Formal 旧图替代 Change 目标。"
+        }
+      ]
+    },
+    {
+      "identity": "candidate-recovery-assumes-managed-paths-unchanged",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "不覆盖中断后人为换成符号链接",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+          },
+          "quote": "Candidate 提升中断后的自动恢复以事务受管目录未被人为替换为符号链接为前提"
+        },
+        {
+          "detail": "已有路径安全门禁照常适用",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+          },
+          "quote": "已有的受管路径安全检查仍适用。"
+        },
+        {
+          "detail": "正常可恢复事务、其他提升门禁不变",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+          },
+          "quote": "然后以一个可恢复 transaction 替换完整 formal 分区。"
+        }
+      ]
+    },
+    {
+      "identity": "browser-rebuilds-cache-from-semantic-source",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "权威来源与完整重建",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Browser 的 LikeC4 磁盘缓存 SHALL 只从当前权威语义来源文本重建"
+        },
+        {
+          "detail": "不从旧缓存恢复",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "不从旧缓存恢复"
+        },
+        {
+          "detail": "不为恢复保留磁盘备份",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "也不为恢复保留磁盘备份"
+        },
+        {
+          "detail": "先生成并验证整个新缓存",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "并先在临时目录验证整个新缓存"
+        },
+        {
+          "detail": "成功时发布新快照",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "成功发布后，Browser SHALL 原子接受完整的新快照"
+        },
+        {
+          "detail": "构建或发布失败需具体诊断",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "来源解析、构建或发布失败时，Browser SHALL 报告具体原因"
+        },
+        {
+          "detail": "不把半成品作为当前图",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "不把半成品或未验证的旧磁盘缓存当作当前 Browser 结果。"
+        },
+        {
+          "detail": "来源修复重新从文本完整生成",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "下一次受管来源修复后 SHALL 从来源文本完整重建，不依赖失败前后的磁盘缓存内容。"
+        },
+        {
+          "detail": "允许保留已加载的上次有效图",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "已打开的页面 MAY 继续显示已加载的上次有效图"
+        },
+        {
+          "detail": "必须标明旧图不是当前结果",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "但 SHALL 明确标注它不是当前结果"
+        },
+        {
+          "detail": "冷启动不把旧磁盘缓存当有效模型",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "冷启动 SHALL NOT 把旧磁盘缓存当成有效模型。"
+        },
+        {
+          "detail": "Formal 损坏时不允许比较或交付",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "而 Formal 比较不可用，Change 不得交付。"
+        },
+        {
+          "detail": "Formal 修好后具有当前比较可用性，不保留陈旧诊断",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "Formal 修复后，Browser SHALL 以当前 Formal 判定比较是否可用；Delta 若仍无效，继续报告实际 Delta 错误，不沿用 Formal 比较不可用的旧标记。"
+        }
+      ]
+    },
+    {
+      "identity": "browser-published-snapshot-only",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "继续从权威文本生成缓存",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Browser 的 LikeC4 磁盘缓存 SHALL 只从当前权威语义来源文本重建"
+        },
+        {
+          "detail": "首屏、后续投影与比较使用同一已验证且已发布快照，不回退磁盘",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "首屏、后续投影及比较 SHALL 共用同一次已验证且已发布的快照，不回退到磁盘缓存。"
+        },
+        {
+          "detail": "生成、验证失败报告具体原因",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Candidate 或 Change 的生成内容验证失败时，该来源报告具体原因，不把 Formal 图当作其结果"
+        },
+        {
+          "detail": "发布失败报告实际原因，不显示失败版本",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "缓存发布或清单发布失败时，首屏及已打开页面均不得显示失败版本；Browser 报告实际故障"
+        },
+        {
+          "detail": "失败版本 Formal 不进入比较及依赖 Formal 的 Change 目标",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "比较与依赖 Formal 的 Change 目标不得使用未发布的 Formal。"
+        },
+        {
+          "detail": "有效 Candidate 可独立浏览，不与未发布 Formal 比较",
+          "location": {
+            "element": "web",
+            "section": "支持分层语义浏览"
+          },
+          "quote": "自身可发布的 Candidate 目标仍可独立浏览，但 SHALL NOT 显示与未发布 Formal 的比较。"
+        },
+        {
+          "detail": "请求到达时返回最新成功发布版本",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "服务端 SHALL 仅提供请求到达时最新成功发布的快照。"
+        },
+        {
+          "detail": "成功即替换旧版且不回读版本历史",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "新版发布后替换旧版，不保存旧版本供回读。"
+        },
+        {
+          "detail": "各语义响应共享快照 hash",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "HTML、清单及单独加载的语义内容 SHALL 标识同一快照的版本 hash；"
+        },
+        {
+          "detail": "不同 hash 时不拼接，拉取完整快照并更新全部读面",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "Browser 收到不一致的 hash 时不得将内容拼入当前页面，SHALL 重新取得最新完整快照并统一更新首页、投影、详情与比较。"
+        },
+        {
+          "detail": "失败不获得新 hash，错误单独报告",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "失败的发布尝试没有新的版本 hash，错误另行报告。"
+        },
+        {
+          "detail": "读取跨过成功发布时不给旧页面混入新版",
+          "location": {
+            "element": "xirang-projection-service",
+            "section": "原子刷新基础 LikeC4 缓存"
+          },
+          "quote": "服务端返回新版和新 hash；Browser 不在旧内容上显示新版片段，重新取得新版后统一呈现"
+        }
+      ]
+    },
+    {
+      "identity": "structural-export-respects-selected-view",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "六类文件导出都使用当前所选模型与 View",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "DOT、D2、Mermaid、PlantUML、Draw.io 和层级树 SHALL 导出在当前选中的 Formal、Candidate 或活动 Change 目标内解析出的完整 View。"
+        },
+        {
+          "detail": "Full Model 保留当前所选模型全部元素及层级",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "Full Model SHALL 导出当前所选模型全部元素及其层级"
+        },
+        {
+          "detail": "Authored View 保留边界内全部元素及层级，排除边界外元素",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "Authored View SHALL 只导出其声明边界内全部元素及其层级，不包含边界外元素。"
+        },
+        {
+          "detail": "不随聚焦或就地展开裁剪",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "文件类导出 SHALL NOT 反映当前 focus 或就地展开状态"
+        },
+        {
+          "detail": "Candidate 有 A、B 且当前 Authored View 只选 A",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "文件类导出保持完整模型结构：在当前 Candidate 内导出 Authored View"
+          },
+          "quote": "Candidate 有 A、B，当前 Authored View 只选了 A"
+        },
+        {
+          "detail": "六类导出保留 A、排除 B、不混入 Formal",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "文件类导出保持完整模型结构：在当前 Candidate 内导出 Authored View"
+          },
+          "quote": "DOT、D2、Mermaid、PlantUML、Draw.io 和层级树都只包含 A，不包含 B，也不替换成 Formal 内容"
+        }
+      ]
+    },
+    {
+      "identity": "image-export-matches-visible-diff",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "PNG/JPG 在 Complete with diff 时匹配当前画布的可见业务呈现和差异叠加",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "图片导出所见即所得：导出 Complete with diff"
+          },
+          "quote": "导出图片保留画布上可见的业务 presentation 和 diff overlay"
+        },
+        {
+          "detail": "Complete with diff 图片不额外加入已删除元素",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "图片导出所见即所得：导出 Complete with diff"
+          },
+          "quote": "图片不加入画布未显示的 REMOVED Element"
+        },
+        {
+          "detail": "已删除元素的 ghost 只在 Diff only 画布呈现",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "图片导出所见即所得：导出 Diff only"
+          },
+          "quote": "REMOVED Element 的 ghost 只在此模式的画布中呈现"
+        },
+        {
+          "detail": "Diff only 图片只导出画布呈现的 ghost",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "图片导出所见即所得：导出 Diff only"
+          },
+          "quote": "只有当前画布显示的 ghost 才随图片导出"
+        }
+      ]
+    }
+  ],
+  "baseline": [
+    {
+      "ref": {
+        "identity": "workspace-init"
+      },
+      "value": [
+        {
+          "declaration": {
+            "identity": "workspace-init",
+            "kind": "capability-specification",
+            "parent": "workspace-init-update",
+            "title": "Workspace Init",
+            "definition": "Workspace Init 是 setup 创建完整息壤工作区的能力。它创建或保留 .xirang durable core、model 四分区骨架、changes、references 及固定 Agent workflow 集合，支持跨平台和非交互使用；后续 Project Build 通过工作面指导衔接，不以初始化完成代替模型构建。Element Declaration 与 Contract 共用 elements 单元，不存在独立 Contract store。"
+          },
+          "sections": [
+            {
+              "name": "Scope and Non-goals",
+              "body": "Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项目配置及所选工具工作面，并保留已有用户内容。它不推断项目的完整 Elements/Contracts，不把 setup 完成等同 Project Build 完成。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Business Logic",
+              "body": "新工作区 SHALL 包含 .xirang/model/{metamodel,elements,relationships,views}、changes、changes/archive、references；seed 为 project、element、perspective Kind 及稳定 identity 的 project.root Declaration。Root 采用完整 Project Definition，optional 且无 Contract 的 Element 以 declaration-only 单元表达；Contract 与 Declaration 共用 elements 单元，不建独立 Contract store。默认 Kinds 不预设固定层数或 C4 层级。\n\nsetup SHALL 为显式选择的工具交付 common、六个阶段 skills 和适用内部角色/共享 references。Project Build 使用 xirang-build，调用指导由工具适配按需提供，不在无必要结果的回执中重复整套 onboarding。所有路径使用平台 API，非交互场景要求显式合法 --tools。\n\nsetup SHALL 创建带完整字段说明、功能性默认值和可选注释示例的项目配置，configVersion 为 2，definitionDepth 为 2，decomposition 为 .xirang/references/model/decomposition.md；可选项不为介绍而启用。仅 setup 创建项目配置，其他命令不恢复缺失或损坏文件。\n\n已有工作区 SHALL 保留模型、配置及用户内容；有 .yml 时沿用，不另造 .yaml。保留用户明确 decomposition（包括 c4 或自定义路径），只在用户明确选择工具后刷新受管工作面，不把重跑 setup 当隐式配置迁移。\n\n完成后 SHALL 给出简短配置引导：实际位置、文档语言、项目背景与制品规则、分解指导、实现隔离、Git 合并策略与归档后分支保留，以及 config/config project/config check 入口。可用英文；必要引导、警告与错误写 stderr，无其他请求结果时 stdout 为空，JSON 模式不混入请求数据流，不输出泛化成功装饰或全部生成路径。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Edge Cases and Exception Handling",
+              "body": "非法或缺少必需的非交互 tools 选择 SHALL 给出可操作诊断，不能猜测安装对象。已有模型与用户文件不因初始化被覆盖；配置文件存在时保留原内容，损坏文件交由用户或授权 Agent 处理。路径分隔符差异不得改变 seed 语义。发现需要迁移的非活动 workspace 时遵循明确名单和用户确认边界，不未经确认删除或部分移动。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Key Acceptance Cases",
+              "body": "以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。",
+              "acceptanceCases": [
+                {
+                  "name": "新项目骨架",
+                  "body": "无 .xirang 时 setup 创建四分区、changes/archive、references、默认 Kinds 和 project.root；不产生独立 Contracts 目录、.c4 或平行模型 store，不推断项目语义。"
+                },
+                {
+                  "name": "新配置与发现入口",
+                  "body": "新 YAML 有 configVersion 2、definitionDepth 2、默认分解文件 .xirang/references/model/decomposition.md 及完整说明，可选内容为注释示例；完成提示含实际路径、代表性能力和三个配置入口。"
+                },
+                {
+                  "name": "保留已有配置",
+                  "body": "已有 .yml 及 decomposition: c4 或 .pi/skills/xirang-project-decomposition/SKILL.md：原样保留，不另造 .yaml、不覆盖为默认方法。"
+                },
+                {
+                  "name": "工具选择与调用",
+                  "body": "合法非交互 --tools 交付固定六阶段和 common，Build invocation 使用工具适配的 xirang-build；非法值有可操作错误。"
+                },
+                {
+                  "name": "跨平台及输出通道",
+                  "body": "Windows、macOS、Linux 获得等价逻辑骨架与默认值；必要配置引导进入 stderr，无请求数据时 stdout 空，JSON 不混成功装饰。"
+                }
+              ]
+            }
+          ]
+        },
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "ref": {
+        "identity": "workspace-init-update"
+      },
+      "value": [
+        {
+          "declaration": {
+            "identity": "workspace-init-update",
+            "kind": "capability-specification",
+            "parent": "project-tooling-configuration",
+            "title": "工作区初始化与更新",
+            "definition": "工作区初始化与更新是 CLI 中初始化和更新息壤工作区的能力。它通过 `xirang setup` 与 `xirang update` 创建或保留 `.xirang` durable workspace、安装固定 Agent workflow 集合、刷新受管 Agent surfaces，并维护配置默认值与退役 workspace 的迁移。"
+          },
+          "sections": [
+            {
+              "name": "Scope and Non-goals",
+              "body": "工作区初始化与更新 SHALL 建立并维护 durable workspace、项目配置及所选工具的受管工作面，区分首次创建和已有工作区维护。它不从项目证据推断 Candidate 语义，也不将初始化声明为 Project Build 完成。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Business Logic",
+              "body": "setup SHALL 创建或保留 .xirang durable core、模型四分区骨架、changes、references 和项目配置；新配置含 configVersion 基线及字段说明。已有模型、配置和用户内容保持，用户明确选择工具后刷新对应工作面。\n\nsetup/update SHALL 交付固定六阶段 skills：propose、explore、apply、archive、build、snack，连同 common、适用内部角色及 references。工具检测和适配以显式元数据与受管 skills 为依据。非交互 setup 使用明确 supported --tools；跨平台操作使用路径 API。\n\n只有 setup SHALL 创建项目配置。update 只处理已有、可解析且版本合法的 .yaml 或 .yml，优先 .yaml；完整迁移链预检后执行最近 10 次操作支持范围内的迁移，全部成功后原子写回内容和版本。按明确清单补必要结构/说明及清理内容，保护用户值、注释、排版，报告实际修改，重复 update 不重复修改或报告。\n\n受管工作面按当前模板同步，必要数据写 stdout，具体警告/错误和必要生效引导写 stderr，无必要结果的成功操作保持静默。受管清理按明确名单与所有权依据保留用户内容。对明确支持迁移的非活动 workspace，用户确认后完整移动到 .xirang/history/legacy-<timestamp>/ 并以 manifest 记录原始相对路径，运行时使用当前活动路径。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Edge Cases and Exception Handling",
+              "body": "无工作区的 update SHALL 失败并指引 setup，不创建部分 workspace。非交互 setup 缺少合法 tools 选择时报告可操作错误。项目配置缺失、损坏或版本不可用时诊断并保留，不恢复或猜测版本；链不全、超窗口或执行失败不保留部分迁移。\n\n超窗口 SHALL 报告当前、目标及最低起始版本，由用户先用旧 CLI 分段中转。用户拒绝非活动 workspace 迁移时 setup/update 失败，不删除或部分移动该目录。文件权限/写入错误须定位路径；用户文件不因名字相同而成为清理对象。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Key Acceptance Cases",
+              "body": "以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。",
+              "acceptanceCases": [
+                {
+                  "name": "首次与已有项目",
+                  "body": "新项目 setup 创建四分区、配置、changes/references 和所选工作面；已有项目再次 setup 保留模型及用户配置，不推断项目 Elements 或 Contracts。"
+                },
+                {
+                  "name": "非交互与跨平台",
+                  "body": "无 prompts 环境显式传 supported --tools 可完成初始化；无效工具值失败。Windows/POSIX 的逻辑目录与生成内容一致。"
+                },
+                {
+                  "name": "十步迁移边界",
+                  "body": "目标 15、保留 5→6 至 14→15 时，版本 5 可成功升至 15；版本 3 保持原样并提示旧 CLI 中转；版本 15 不重复迁移。"
+                },
+                {
+                  "name": "缺失配置与重复更新",
+                  "body": "删除配置后 update 不创建文件；已有配置成功更新后再次 update 无重复清理或无意义成功回执。"
+                },
+                {
+                  "name": "非活动工作区确认",
+                  "body": "支持迁移的 workspace 在用户确认后完整进入 history 且 manifest 记录原路径；用户拒绝时命令失败、原目录完整不变。"
+                }
+              ]
+            }
+          ]
+        },
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Business Logic"
+      },
+      "value": {
+        "name": "Business Logic",
+        "body": "新工作区 SHALL 包含 .xirang/model/{metamodel,elements,relationships,views}、changes、changes/archive、references；seed 为 project、element、perspective Kind 及稳定 identity 的 project.root Declaration。Root 采用完整 Project Definition，optional 且无 Contract 的 Element 以 declaration-only 单元表达；Contract 与 Declaration 共用 elements 单元，不建独立 Contract store。默认 Kinds 不预设固定层数或 C4 层级。\n\nsetup SHALL 为显式选择的工具交付 common、六个阶段 skills 和适用内部角色/共享 references。Project Build 使用 xirang-build，调用指导由工具适配按需提供，不在无必要结果的回执中重复整套 onboarding。所有路径使用平台 API，非交互场景要求显式合法 --tools。\n\nsetup SHALL 创建带完整字段说明、功能性默认值和可选注释示例的项目配置，configVersion 为 2，definitionDepth 为 2，decomposition 为 .xirang/references/model/decomposition.md；可选项不为介绍而启用。仅 setup 创建项目配置，其他命令不恢复缺失或损坏文件。\n\n已有工作区 SHALL 保留模型、配置及用户内容；有 .yml 时沿用，不另造 .yaml。保留用户明确 decomposition（包括 c4 或自定义路径），只在用户明确选择工具后刷新受管工作面，不把重跑 setup 当隐式配置迁移。\n\n完成后 SHALL 给出简短配置引导：实际位置、文档语言、项目背景与制品规则、分解指导、实现隔离、Git 合并策略与归档后分支保留，以及 config/config project/config check 入口。可用英文；必要引导、警告与错误写 stderr，无其他请求结果时 stdout 为空，JSON 模式不混入请求数据流，不输出泛化成功装饰或全部生成路径。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "新项目骨架"
+      },
+      "value": {
+        "name": "新项目骨架",
+        "body": "无 .xirang 时 setup 创建四分区、changes/archive、references、默认 Kinds 和 project.root；不产生独立 Contracts 目录、.c4 或平行模型 store，不推断项目语义。"
+      }
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Edge Cases and Exception Handling"
+      },
+      "value": {
+        "name": "Edge Cases and Exception Handling",
+        "body": "非法或缺少必需的非交互 tools 选择 SHALL 给出可操作诊断，不能猜测安装对象。已有模型与用户文件不因初始化被覆盖；配置文件存在时保留原内容，损坏文件交由用户或授权 Agent 处理。路径分隔符差异不得改变 seed 语义。发现需要迁移的非活动 workspace 时遵循明确名单和用户确认边界，不未经确认删除或部分移动。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "workspace-init",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "旧脚本携带项目定义"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "candidate-commands",
+        "section": "Candidate initialization SHALL 创建一个隔离 workspace"
+      },
+      "value": {
+        "name": "Candidate initialization SHALL 创建一个隔离 workspace",
+        "body": "`xirang candidate init` SHALL 根据一个明确的起点创建唯一 active `.xirang/candidate/` workspace：current formal model、clean skeleton 或用户指定路径。\n\n- **初始化 clean Candidate**\n\n  - command 使用 clean starting point\n  - 创建 candidate.yaml、build.md、四个 canonical Candidate 分区，以及与 setup 共用的 project、element、perspective Kind seeds 和 Project Root 骨架\n  - 不推断业务 Elements 或 Contracts，不修改 .xirang/model/\n\n- **初始化 current Candidate**\n\n  - command 使用 current model starting point\n  - SHALL 将当前 `.xirang/model/` 完整复制到 Candidate\n  - SHALL 保留 source bytes 和稳定 identities\n\n- **Active Candidate 已存在**\n\n  - `.xirang/candidate/` 已存在\n  - initialization SHALL 失败且不得覆盖该 workspace\n  - status SHALL 提供 resume 或显式 restart 指引\n\n- **Windows Candidate path**\n\n  - initialization 在 Windows 上运行\n  - filesystem paths SHALL 使用 Node.js path APIs 构建\n  - `candidate.yaml` SHALL 只保存 canonical project-relative path representation",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "candidate-commands",
+        "section": "Candidate validation SHALL 确定性且只读"
+      },
+      "value": {
+        "name": "Candidate validation SHALL 确定性且只读",
+        "body": "`xirang candidate validate` SHALL 在不写入任何 workspace file 的情况下，对 `build.md`、覆盖结果 `record-coverage.json` 与四个 Candidate 分区执行 canonical representation 校验，对 Candidate 模型执行 Semantic Closure validation；即使四分区没有文件也要检查，缺 Project Root 不返回 digest。`record-source.md` SHALL 按原始 UTF-8 Record 格式校验并保留精确字节，允许 Record 接受的换行。Candidate 与其受管理祖先（含 `.xirang`）须为真实目录。校验在读取这些路径下的内容前拒绝符号链接；提升在进入恢复或写入前同样拒绝链接形式的 `.xirang`。来源快照路径不允许符号链接或非普通文件；在写入 Candidate 覆盖结果与复制快照前即拒绝这种路径，以免之后校验才发现。`record-source.md` 和 `record-coverage.json` 均须为普通文件，必须成对存在或都不存在。覆盖记录成功后、复制来源前的中间状态可以存在，但没有来源快照就不返回 review digest，也不能提升。两份制品俱全时 SHALL 校验覆盖结果对应该快照的精确字节与当前 Candidate 四分区单元的精确路径及字节，并将快照的已确认结构逐字段与 Candidate 比对；结构对象缺失、已确认字段不一致或 `removed: true` 对象仍存在时报告差异。valid result SHALL 包含绑定精确 reviewed bytes 的 SHA-256 `reviewDigest`。其输入涵盖 `candidate.yaml`、`build.md`、四分区的 Candidate 单元及存在的来源和覆盖文件，绑定文件路径及原始字节；Formal 对比与差异输出不参与。\n\n- **覆盖凭据没有来源快照**\n\n  - Candidate 只有覆盖凭据，来源尚未复制或后来被移除\n  - 校验报告缺少来源，不交付 digest。提升保留当前 Candidate、活动来源与正式模型，不创建 Build history。\n\n- **Valid Candidate 生成 review digest**\n\n  - Candidate 具有一个 Project Root、合法 identity 与 containment、合法 kind policies、完整 required contracts、合法 Sections 与合法 semantic relations\n  - Candidate 自有制品满足其 canonical encoding、newline、Unicode、ordering 与 frontmatter 规则；复制的 Record 满足其来源格式，所有文件遵守 path 与 no-symlink 规则\n  - validation 默认 SHALL 只返回必要的 `reviewDigest`；--details SHALL 额外返回 deterministic inventory 与 formal comparison/diff。警告与错误 SHALL 写入 stderr，--json 时为结构化 JSON；无效 Candidate 非零退出且不得交付可用于提升的 digest\n  - 对未变化 bytes 重复 validation SHALL 返回相同 digest\n\n- **Non-canonical Candidate 被拒绝**\n\n  - Candidate 自有制品违反 canonical representation rule\n  - validation SHALL 返回包含 file、location、violated rule 与 expected representation 的 failure diagnostic\n  - SHALL NOT 自动 format、reorder、normalize 或 rewrite Candidate\n\n- **Validate 不修改文件**\n\n  - validation 成功或失败\n  - Candidate、formal model 与 history 下的 bytes SHALL 保持不变\n\n- **来源绑定 review digest**\n\n  - Candidate 包含由 Build 复制的确认记录快照与覆盖结果\n  - 按各自格式校验并将二者精确字节纳入 reviewDigest；任一字节改变使 digest 改变，校验不写文件。\n\n- **覆盖结果与快照或 Candidate 不对应**\n\n  - 覆盖记录后 Candidate 单元或来源快照字节发生变化\n  - validation 报告覆盖过期并失败，不交付 digest。\n\n- **快照结构与 Candidate 不一致**\n\n  - 快照结构确认 Element D 的 parent 为 X，Candidate 中为 Y\n  - validation 逐项报告字段差异并失败。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "semantic-validation",
+        "section": "语义验证器 SHALL 检查 ownership cardinality"
+      },
+      "value": {
+        "name": "语义验证器 SHALL 检查 ownership cardinality",
+        "body": "语义验证器 SHALL 将层级 containment 解释为 abstraction/refinement，而非 domain ownership。新版 model SHALL 恰有一个 Project Root；每个非 root element SHALL 恰有一个 parent，containment SHALL 无环，并 SHALL 遵守 Metamodel 中显式声明的 parent/child constraints。\n\n- **检测缺失 Project Root**\n  - 新版 model 不包含 Project Root\n  - SHALL 返回 `MISSING_PROJECT_ROOT` ERROR\n\n- **检测多个 Project Roots**\n  - 新版 model 包含多个 root elements\n  - SHALL 返回 `MULTIPLE_PROJECT_ROOTS` ERROR\n  - SHALL 列出 root element IDs\n\n- **检测 containment cycle**\n  - parent chain 形成 cycle\n  - SHALL 返回 `CONTAINMENT_CYCLE` ERROR\n  - SHALL 展示 cycle path\n\n- **默认开放与显式约束**\n  - Metamodel 未声明 kind pair constraint\n  - nesting SHALL 通过\n  - Metamodel 明确禁止该 parent/child pair\n  - SHALL 返回 `INVALID_CONTAINMENT` ERROR\n\n- **Root 缺失或重复**\n  - model 不包含 Project Root 或包含多个 Project Roots\n  - validation SHALL 返回 ERROR\n  - SHALL 列出检测到的 root element IDs",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "design-record-operations",
+        "section": "校验记录结构与上下文"
+      },
+      "value": {
+        "name": "校验记录结构与上下文",
+        "body": "create、update 与 validate SHALL 对结构部分做确定性校验：Element Kind 与 Relationship Kind SHALL 存在于当前 Metamodel 或记录中未删除的 Kind；Element parent SHALL 解析到当前模型或记录中未删除的 Element，或按 Kind 规则为 Project Root；Relationship 两端 SHALL 解析到当前模型或记录中未删除的 Element；字段 SHALL 限于对应实体已声明的字段。无正式模型的初始 Build 只以记录自身解析。Validation SHALL 同时报告格式、文件身份、显式上下文关联与模型变化，不推断自然语言冲突或完备性；相关上下文变化 SHALL 阻止复用旧检查结论。存在而损坏的模型 SHALL 报错。\n\n- **结构引用无法解析**\n\n  - 结构对象使用不存在的 kind，或 parent、Relationship 端点既不在当前模型也不在记录中\n  - 返回带对象 identity、字段与原因的稳定诊断，拒绝写入。\n\n- **合法缺失与损坏分离**\n\n  - 首次 Build 没有正式模型，或已有模型损坏\n  - 前者可按记录自身解析并保存，后者失败并保持记录不变。\n\n- **格式合法不等于意图完整**\n\n  - 记录通过格式与结构校验但仍可能遗漏某个行为例外\n  - CLI 只报告确定性有效性，不输出已完成语义覆盖的结论。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "propose",
+        "section": "编写完整 Semantic Delta"
+      },
+      "value": {
+        "name": "编写完整 Semantic Delta",
+        "body": "Propose SHALL 以 Semantic Delta 表达 Change 的完整目标语义。\n\n- **目标设计已明确**\n\n  - Agent 编译目标状态\n  - Delta 完整表达新增、修改或移除的语义",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Business Logic"
+      },
+      "value": {
+        "name": "Business Logic",
+        "body": "同步 SHALL 从同一正式模型快照解析四分区 operation，物化完整目标、构建 identity 索引与差异、联合校验 syntax、identity、contract policy、引用及目标完整性，写入前复核正式模型指纹。只写有差异的单元；不同实体类型的同名 identity 分开路由。未提及的分区不变，无 operation 不写。合法且目标已完全体现在正式模型（包括 REMOVED 已不存在）时无需重写；不能用 identity 相同掩盖内容冲突。\n\n按完整 Section target 与 normalized identity 查找应用 ADDED/MODIFIED/REMOVED，不把冲突 ADDED 当修改；MODIFIED 不保留目标未包含的 Acceptance Case。拒绝 RENAMED，引导移除旧项并新增。按方向和 kind 识别 Relationship，仅允许新增或移除并检查端点。创建 Contract 时保留投影的语言策略、规范标题、关键词、identity 与代码记号，不向无关 Section 注入内容。\n\n默认和 quick 交付 SHALL 与预览按同一 Markdown 边界识别操作、正文和示例。映射后仅按 Formal 规则检查新增或修改 Section 的完整目标正文；保留原始 Markdown 而非校验提取的文字。交付后回读的 Section 与案例同预览一致。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "首个 Change 交付完整模型"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Edge Cases and Exception Handling"
+      },
+      "value": {
+        "name": "Edge Cases and Exception Handling",
+        "body": "同步 SHALL 在正式基线变化、目标路径冲突、存在悬空引用、实际 Delta 无正式模型、空 operation block、非法记法或联合校验失败时阻止交付，指出语义单元与路径，不部分写入。没有声明操作和 Section 操作的 Element 单元仅可作为与 Formal 声明相同的导航占位，不得借此声明变更；只读变更校验与交付使用同一检查。Delta 的 Section 标题必须非空，不得附加与标题以空格分隔的 Markdown 闭合井号，以免将排版误作 identity。Section 操作正文必须归属于有效 Section，不得将非空的游离正文静默丢弃。不同平台均基于原路径组件准备与恢复模型单元。在同一次调用内，写入及其后的封存若失败，撤销已写部分，恢复原模型文件及其权限，保留预先存在的模型目录；成功时可由目标重建索引。仅输出真实警告和错误，JSON 模式输出结构化诊断。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "semantic-model",
+        "section": "保持文件组织非规范"
+      },
+      "value": {
+        "name": "保持文件组织非规范",
+        "body": "目录内文件名与位置 SHALL 只作为组织约定；默认可使用 `elements/<identity>.md`、`metamodel/<kind identity>.md`、`views/<view identity>.md` 并按 Relationship Kind 分组容器，但偏离默认 SHALL NOT 改变模型语义。\n\n- **使用非默认文件名**\n\n  - 有效单元使用不同文件名\n  - 加载与模型比较依据 entity 和 identity 正常处理该单元",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "deterministic-operations",
+        "section": "对模型和 Change 提供结构化操作"
+      },
+      "value": {
+        "name": "对模型和 Change 提供结构化操作",
+        "body": "Deterministic Operations SHALL 支持 Semantic Model 与 Change 的查询、搜索、影响分析、差异、验证与派生呈现，并以 identity 而非文件位置寻址语义对象。发现型命令 SHALL 默认返回完成其职责所需的最小投影；完整语义 SHALL 只在调用方显式提供 stable identity 后由 `arch query` 返回，完整 Contract SHALL 只在显式使用 `--contract` 时返回。CLI 不得以默认摘要、截断或改写替代完整 Definition 或 Contract。\n\n- **渐进式模型读取**\n\n  - Agent 尚不知道相关 identity\n  - 使用 `xirang arch search <query> --limit <n> --json` 定位候选\n  - 再按需使用 `arch outline` 或 `arch impact` 获取层级和关系范围，使用 `arch query` 获取选定 Declaration，最后使用 `arch query --contract` 获取选定完整 Contract\n\n- **全局结构诊断**\n\n  - Agent 需要恢复全局结构，或整体模型认知在上下文压缩、长会话或切换后丢失\n  - 使用 `xirang arch snapshot` 获取完整 Declaration、Relationships 和 Metamodel\n  - snapshot 不包含 Contract，普通探索不将其作为默认入口\n\n- **显式完整读取**\n\n  - Agent 已确定需要判断某个 Element 的完整语义\n  - `arch query <identity> --json` 返回完整 Declaration，`--contract` 额外返回该 identity 自有的完整 Contract\n  - 不从 impact、outline、旧摘要或实现证据猜测缺失语义",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "explore",
+        "section": "识别语义影响面"
+      },
+      "value": {
+        "name": "识别语义影响面",
+        "body": "Explore SHALL 结合 Semantic Model 的 Elements、Relationships、Element Contracts 与授权项目证据识别影响面。普通探索 SHALL 按明确问题渐进读取：先用 `arch search --limit` 定位候选，再用层级或影响 projection 缩小范围，再查询选定 identity 的完整 Declaration，只有需要判断完整规范语义时才查询完整 Contract。Explore 不得自动读取影响分析返回的全部 Elements Contracts。\n\n- **逐步确定语义范围**\n\n  - 用户意图涉及尚未定位的模型概念\n  - Explore 按 `arch search`、`arch outline`/`arch impact`、`arch query`、`arch query --contract` 顺序按需展开\n  - 每次扩大读取都回答一个明确的设计问题\n\n- **保留完整语义读取**\n\n  - 选定 Element 的 Definition 或 Contract 影响判断\n  - Explore 查询该 stable identity 的完整语义\n  - 未加载的 Definition、impact identity、旧摘要或实现证据不得代替该读取\n\n- **全局恢复有明确触发条件**\n\n  - 整体模型理解已丢失、上下文压缩或需要全局结构诊断\n  - Explore 使用 `arch outline` 显式展开所需结构，必要时使用无 Contract 的完整 `arch snapshot`\n  - snapshot 不是普通探索的默认入口",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "skill-generation",
+        "section": "Edge Cases and Exception Handling"
+      },
+      "value": {
+        "name": "Edge Cases and Exception Handling",
+        "body": "指导 SHALL 对实际缺口采用下列边界：缺少 context 不制造要求，查询失败报告且不伪称成功，不引入监听；无法读取配置选中的分解方法时停止结构工作，不替换方法。模型缺失/无效时，只读探索可声明限制并使用部分证据，编译或写入语义的工作不得视为空完整模型。\n\n来源或目标变化、相关 drift、状态未知及上下文丢失 SHALL 触发所需当前依据重读；普通阶段复用不取消 Record、模型、配置、Git 或 Quality 检查。读取输出被截断时缩小或分批取得缺失内容，不能当作完整证据。缺少实质用户决策时停在适用确认点，已进入阶段不代表获得决定授权。生成 frontmatter 含特殊字符时必须仍可解析，不能以表面无引号文本假定正确。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "status-command",
+        "section": "指出首个 Change 的目标读源"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "apply",
+        "section": "进入前确认绑定记录已落实"
+      },
+      "value": {
+        "name": "进入前确认绑定记录已落实",
+        "body": "Apply SHALL 以整个 Change 为单位开工：Change 中仍有影响目标的未决决策时不开始实现，不支持先实现已就绪的局部目标而其余目标继续设计。每次进入 Apply，包括首次开始与中途暂停后恢复，SHALL 读取 CLI 报告的每份绑定记录覆盖状态，不重做覆盖检查。覆盖缺失或过期时 SHALL 在实现前停止，告知用户需返回 Propose，经用户同意后转入 Propose；相关范围发生 drift 时 SHALL 停止并先与用户解决设计；全部为当前且无相关 drift 时才继续实现。实现后、交给 Review 前不再重复该核对。\n\nApply 中用户要求或裁定设计修改时，SHALL 在更新记录、修改 Change 制品与继续实现之前，先呈现简短设计变更摘要，说明改了什么、影响哪些 Section 或决策，并等待用户确认；用户对 Apply 已呈现读法（如 Review QUESTION）的裁定本身即构成授权，不再询问。确认后 SHALL 先更新记录；改动局限于其点名的 Section 时，以 Propose 职责在 Apply 内完成定点修订，该确认即授权本次修订与 Apply 继续，修订后直接继续 Apply；否则转入 Propose 属于阶段转变，经用户同意后由 Propose 更新 Change 与覆盖，再重新进入 Apply。\n\n- **记录在暂停期间被修订**\n\n  - Apply 暂停后用户在 Explore 修订了绑定记录 r1，恢复 Apply\n  - status 报告 r1 过期，Apply 不继续实现，告知需回到 Propose 更新 Change 并重新记录覆盖，经用户同意后转入 Propose。\n\n- **无关归档不阻塞**\n\n  - 暂停期间另一个 Change 归档，只修改了与 r1 相关范围无关的 Element\n  - 恢复时 r1 仍为当前，Apply 继续。\n\n- **相关范围被修改**\n\n  - 暂停期间另一个 Change 归档修改了 r1 覆盖位置所在的 Section\n  - Apply 停止并先与用户确认设计前提是否仍成立。\n\n- **没有绑定记录**\n\n  - Change 没有绑定记录\n  - 入口核对不阻塞，按既有准备流程继续。\n\n- **实验后改变方案**\n\n  - Apply 中途实验表明原定的无头登录不可行，用户回复“既然当前方法可行，那就使用当前方法”，随后说“可以继续了”\n  - Apply 先呈现设计变更摘要（改用的方法、受影响的 Section 与设计决定）并等待确认；确认前不更新记录、不修改 Change 制品、不继续实现。\n\n- **裁定已呈现的读法**\n\n  - Apply 把一个 Review QUESTION 的两种读法交用户，用户选择较窄读法\n  - 该裁定已授权修订，Apply 不再另行呈现摘要请求确认，更新记录后按定点修订继续。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "apply",
+        "section": "以 Expected Semantic Model 为目标"
+      },
+      "value": {
+        "name": "以 Expected Semantic Model 为目标",
+        "body": "Apply SHALL 以 Expected Semantic Model 为项目目标状态。\n\n- **开始 Change Implementation**\n  - 当前模型与 Delta 可推导 Expected Model\n  - Apply 依据该目标判断实现工作\n\nApply SHALL 从首次实现和首次修正起，按完整用户承诺而非已有实现或测试确定预期。从用户起点追到可观察结果；对契约要求不同结果的入口，分别核对区分条件及其结果。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "skill-generation",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "首建指引不进入日常流程"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "arch-search",
+        "section": "arch search SHALL 返回可解释的统一结果"
+      },
+      "value": {
+        "name": "arch search SHALL 返回可解释的统一结果",
+        "body": "命令 SHALL 从一个 canonical result object 投影 human-readable 与 `--json` 输出。默认每个 match SHALL 返回最小候选投影：stable identity、title、parent、匹配字段、有限 match evidence，以及候选计数；默认不返回完整 Element Declaration 或 Contract。`--limit <n>` SHALL 只在完整排序后截断最终 matches。显式请求完整语义时由 `arch query <identity>` 返回，不得在 search 结果中摘要或截断完整语义内容。\n\n- **JSON 输出保留有限 match evidence**\n\n  - 用户执行 `xirang arch search \"Impact\" --json`\n  - stdout SHALL 为可解析 JSON\n  - 每个结果 SHALL 返回 identity、title、parent、匹配字段、有限证据与计数\n  - 默认结果 SHALL NOT 携带完整 Definition、Sections 或 Acceptance Cases\n\n- **limit 在排序后生效**\n\n  - 完整结果包含多个已排序 matches 且用户传入 `--limit 2`\n  - 命令 SHALL 返回完整排序结果的前两项\n  - SHALL NOT 改变匹配分数或排序规则\n\n- **无匹配正常返回**\n\n  - 没有任何 Formal Element 字段或宿主 Element 的 Contract 文本命中 query\n  - 命令 SHALL exit code `0`\n  - JSON 输出 SHALL 包含空 `matches` 数组\n\n- **按候选 identity 获取完整语义**\n\n  - 用户从 search 结果选定一个 identity\n  - `arch query <identity> --json` 返回其完整 Declaration\n  - 需要 Contract 时使用 `--contract` 返回完整 Contract",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "支持分层语义浏览"
+      },
+      "value": {
+        "name": "支持分层语义浏览",
+        "body": "Web SHALL 在单一 route 中使用 Full Model 或 Authored View Selection，并可结合 Model Selection（active Candidate 或活动 Change 的 Expected Semantic Model），在被浏览 Model 实例内呈现不同抽象层级的 Elements、Element Contracts 与 Relationships；普通 Browser 的当前层 SHALL 由 View Selection 边界、focus、direct children、已就地展开后代与可映射到不同可见 endpoints 的 Relationships 共同确定。\n\n交互式 Browser SHALL 为所有 Model Selection 提供当前 focus 的 breadcrumb，包括 Candidate 与活动 Change，并保持 ancestor 导航可用。原生视图缺少标题时，导航栏与视图详情 SHALL 使用当前 View Selection 的可读名称；focus 不为视图 root 时附带 focus Element 标题。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "semantic-model",
+        "section": "完整四分区持久化"
+      },
+      "value": {
+        "name": "完整四分区持久化",
+        "body": "Semantic Model SHALL 完整持久化于 `.xirang/model/` 的 `metamodel`、`elements`、`relationships` 与 `views` 四个分区。\n\n- **加载正式模型**\n\n  - CLI 读取 `.xirang/model/`\n  - CLI 联合四个分区构建完整模型",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "change-sync",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "空基准写入前复核"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "candidate-commands",
+        "section": "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+      },
+      "value": {
+        "name": "Candidate promotion SHALL 保留 history 并原子替换 formal source",
+        "body": "Promotion 在替换 formal source 前 SHALL 创建包含 `build.md`、存在时的已确认设计来源快照与覆盖结果、promotion metadata 与完整 previous model 的 immutable `.xirang/history/builds/<build-id>/` entry，然后以一个可恢复 transaction 替换完整 formal 分区。promotion 全部成功后，若覆盖结果所指的活动 Build Record 字节与已提升的来源快照完全一致，SHALL 删除该活动 Record；不一致、缺失或 promotion 失败时 SHALL 保留活动 Record 并报告其状态。字节核对与删除须保护其他 Xirang CLI 写操作，不处理非 CLI 进程的并发写入。\n\n- **Promotion 成功**\n\n  - digest 与 revalidation gates 通过\n  - history SHALL 包含完整 previous formal source 与 project-relative promotion metadata\n  - `.xirang/model/` SHALL 与 Candidate target 完全一致，包括删除 Candidate 中不存在的 stale formal files\n  - post-write formal validation SHALL 通过\n  - 只有所有前置步骤成功后才 SHALL 删除 active Candidate\n\n- **Backup 无法完成**\n\n  - 无法将完整 previous formal source 写入 history\n  - promotion SHALL 在替换 formal source 前失败\n  - SHALL NOT 留下 partial successful history entry\n\n- **Replacement 期间 promotion 失败**\n\n  - staging、directory replacement 或 post-write validation 失败\n  - transaction SHALL 恢复 previous formal model\n  - SHALL 保留 active Candidate\n  - SHALL 删除 incomplete transaction/history state\n\n- **History 保留**\n\n  - promotion 重复成功\n  - 息壤 SHALL 保留全部 build history entries，直到用户删除\n  - formal readers SHALL NOT 将 history 用作 runtime fallback semantic source\n\n- **来源只进入 history**\n\n  - 带确认记录来源的 Candidate 成功 promotion\n  - history 保留该精确来源与覆盖结果，formal target 仍仅由四个规范分区组成，不把二者作为运行时语义。\n\n- **提升后清理一致的活动记录**\n\n  - 活动 Build Record 与已提升快照字节完全一致\n  - promotion 成功后删除该活动 Record。\n\n- **活动记录在复制后变化**\n\n  - 用户在复制后修订了活动 Build Record\n  - promotion 成功但保留该 Record，并报告其与快照不同。\n\n- **全部已审文件被删除**\n\n  - Candidate 目录仍在，仅留下 `candidate.yaml`\n  - 使用旧摘要请求提升时，同时报告 digest 不符与 Candidate 不完整，不写入正式模型或历史。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "xirang-projection-service",
+        "section": "原子刷新基础 LikeC4 缓存"
+      },
+      "value": {
+        "name": "原子刷新基础 LikeC4 缓存",
+        "body": "Web 服务端 SHALL 在受管 Semantic Model、Authored View、Relationship、Metamodel、Contract、Candidate 或活动 Change source 变化时合并连续事件，依据显式生成文件清单完整重建基础 `.cache-likec4` 内容，并在临时目录校验成功后以保留 live 目录身份的方式原子发布：每个生成文件先写入 live 目录内的同目录临时文件再 rename 覆盖，SHALL NOT 整体 rename 或删除被监听的 live 目录；发布后失效旧 fingerprint 对应的 runtime projections。发布失败时 SHALL 从 last-known-good 备份恢复 live 内容、发布结构化 diagnostics，并在源修复后自动重试；恢复也失败时 SHALL 保留备份目录并报告包含发布与恢复错误的复合失败。\n\n- **模型变化后刷新 Browser**\n\n  - 一个受管模型 source 发生变化且完整缓存重建成功\n  - 服务端原子替换基础缓存、重建 manifest、失效旧 projections 并发送一次 HMR 更新\n  - Browser 无需重启即可呈现新模型\n\n- **发布保持被监听目录稳定**\n\n  - 服务端在递归 watcher 监听 live 目录期间重建基础缓存\n  - 发布以 live 目录内逐文件临时文件 rename 完成，SHALL NOT 整体 rename 或删除被监听目录\n  - watcher 不因 backup 目录被清理而报未处理错误\n\n- **重建失败**\n\n  - 新 source 无法解析、验证或生成完整 LikeC4 cache\n  - 当前 last-known-good cache 保持可用\n  - Browser 显示结构化 diagnostics，且不读取半成品\n\n- **跨平台处理缓存路径**\n\n  - watcher 在 Windows、macOS 或 Linux 返回 source path\n  - 服务端使用 Node.js path API 与 normalized project-relative key 定位显式缓存依赖\n  - 不假设路径分隔符或通过模糊 pattern 删除生成文件",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "文件类导出保持完整模型结构"
+      },
+      "value": {
+        "name": "文件类导出保持完整模型结构",
+        "body": "Web 的 dot、d2、mmd、puml、Draw.io 与层级树导出 SHALL 导出当前所选 source 的完整模型结构（全部 Elements 与其层级），SHALL NOT 反映当前 focus 与就地展开状态；该行为是导出能力的既定范围而非缺陷，图片导出（PNG/JPG）按“图片导出所见即所得”呈现当前视图。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "文件类导出保持完整模型结构：在当前 Candidate 内导出 Authored View"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "图片导出所见即所得：导出 Complete with diff"
+      },
+      "value": {
+        "name": "图片导出所见即所得：导出 Complete with diff",
+        "body": "- 用户在 `complete-with-diff` 中导出 PNG 或 JPG\n- 导出图片保留业务 presentation、diff overlay 与 REMOVED ghosts"
+      }
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "图片导出所见即所得：导出 Diff only"
+      },
+      "value": null
+    }
+  ],
+  "checksum": "7520d494e49bb5c0dfc78fe66eef6eb3db427aae80c610861c4eea720aa1bb5f"
+}

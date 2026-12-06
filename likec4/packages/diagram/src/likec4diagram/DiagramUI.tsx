@@ -21,9 +21,11 @@ import {
   type XirangDiffKind,
   type XirangDiffOperation,
   type XirangViewSource,
-  isXirangContractDiagnostic,
+  isEmptyXirangModel,
   resolveEffectiveMode,
   useXirangViewSources,
+  xirangDefaultFocusIdentity,
+  xirangDiagnosticMessage,
   xirangViewSourceRevision,
 } from '../xirang/ContractLoaderContext'
 import {
@@ -35,7 +37,6 @@ import {
   listDiffCategories,
   resolveLocateTarget,
   summarizeXirangDiff,
-  xirangViewTitle,
 } from '../xirang/changePanelModel'
 import {
   computeLocateViewport,
@@ -116,7 +117,6 @@ export function getArchitectureOverlayModel(source: XirangViewSource) {
     changedElements: collectChangedElements(allEntries, declarations),
     changedRelationships: collectChangedRelationships(allEntries, identity => declarations.get(identity)?.title ?? identity),
     metamodel: metamodel.sort((left, right) => left.kind.localeCompare(right.kind) || left.identity.localeCompare(right.identity)),
-    diagnostics: source.diagnostics.filter(diagnostic => !isXirangContractDiagnostic(diagnostic)),
   }
 }
 
@@ -215,7 +215,7 @@ function FloatingChrome({
 }
 
 function XirangArchitectureOverlay() {
-  const { selected, mode } = useXirangViewSources()
+  const { selected, mode, manifest } = useXirangViewSources()
   const { enableStaticView } = useEnabledFeatures()
   const breadcrumbDragControls = useDragControls()
   const selectedRevision = xirangViewSourceRevision(selected)
@@ -223,13 +223,15 @@ function XirangArchitectureOverlay() {
   const diagram = useDiagram()
   const currentView = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.view))
   const isReady = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.matches('ready')))
-  const focusIdentity = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
+  const actorFocus = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
+  const focusIdentity = manifest && !enableStaticView ? selected.projectionFocus ?? null : actorFocus
   const expandedNodes = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.expandedNodes))
   const modelView = useRef(currentView)
   const previousFocusAncestors = useRef<string[]>([])
   const effectiveMode = resolveEffectiveMode(selected.source, mode)
+  const displayedMode = selected.projectionPresentationMode ?? effectiveMode
   /** Previous run's View/Change/Mode selection; null before the first projection update. */
-  const previousSelection = useRef<{ id: string; change: string | null; mode: ReturnType<typeof resolveEffectiveMode> } | null>(null)
+  const previousSelection = useRef<{ id: string; change: string | null; mode: string } | null>(null)
   const [relationshipDetails, setRelationshipDetails] = useState<string[]>([])
   const [relationshipModalOpened, setRelationshipModalOpened] = useState(false)
   const [metamodelEntry, setMetamodelEntry] = useState<{ entry: XirangDiffEntry; opened: boolean } | null>(null)
@@ -250,13 +252,13 @@ function XirangArchitectureOverlay() {
     setPendingLocate(null)
   }, [selectedRevision])
   const overlay = useMemo(() => getArchitectureOverlayModel(selected), [selected])
-  const { declarations, childrenByIdentity, rootIdentity } = useMemo(() => {
+  const viewScope = useMemo(() => selected.selection ? new Set(selected.selection) : null, [selected.selection])
+  const { declarations, childrenByIdentity } = useMemo(() => {
     const declarations = new Map((selected.architecture?.elements ?? [])
       .map(element => [element.declaration.identity, element.declaration]))
-    const rootIdentity = [...declarations.values()].find(declaration => declaration.parent === null)?.identity
     const childrenByIdentity = new Map<string, string[]>()
     for (const declaration of declarations.values()) {
-      if (!declaration.parent) continue
+      if (!declaration.parent || (viewScope && !viewScope.has(declaration.identity))) continue
       let children = childrenByIdentity.get(declaration.parent)
       if (!children) {
         children = []
@@ -264,8 +266,8 @@ function XirangArchitectureOverlay() {
       }
       children.push(declaration.identity)
     }
-    return { declarations, childrenByIdentity, rootIdentity }
-  }, [selected])
+    return { declarations, childrenByIdentity }
+  }, [selected.architecture, viewScope])
   const hasChildren = (identity: string) => (childrenByIdentity.get(identity)?.length ?? 0) > 0
   const nodeIdentity = (node: { id: string; metadata?: Readonly<Record<string, unknown>> | null | undefined }) =>
     typeof node.metadata?.['xirangIdentity'] === 'string'
@@ -273,8 +275,7 @@ function XirangArchitectureOverlay() {
       : typeof node.metadata?.['elementId'] === 'string'
         ? node.metadata['elementId'] as string
         : node.id
-  const breadcrumbRoot = selected.roots?.[0] ?? rootIdentity
-  const viewScope = selected.selection ? new Set(selected.selection) : null
+  const breadcrumbRoot = xirangDefaultFocusIdentity(selected.architecture, selected)
   const breadcrumbIdentities = useMemo(() => {
     const identities: string[] = []
     let breadcrumbIdentity = focusIdentity ?? breadcrumbRoot
@@ -286,7 +287,7 @@ function XirangArchitectureOverlay() {
     }
     return identities
   }, [declarations, focusIdentity, breadcrumbRoot, viewScope])
-  const breadcrumb = breadcrumbIdentities.length > 0 && (
+  const breadcrumb = (selected.virtualRoot || breadcrumbIdentities.length > 0) && (
     <FloatingChrome dragControls={breadcrumbDragControls} position={{ left: 60, bottom: 16 }}>
       <Group
         data-xirang-focus-breadcrumb
@@ -299,6 +300,15 @@ function XirangArchitectureOverlay() {
         style={{ cursor: 'grab', flexWrap: 'wrap', maxWidth: 'calc(100vw - 80px)' }}
       >
         <IconGripVertical size={12} />
+        {selected.virtualRoot && (
+          <Button
+            size="compact-xs"
+            variant={focusIdentity ? 'subtle' : 'filled'}
+            onClick={() => actorRef.send({ type: 'navigate.focus', focusIdentity: null })}
+          >
+            {selected.label}
+          </Button>
+        )}
         {breadcrumbIdentities.map(identity => (
           <Button
             key={identity}
@@ -456,8 +466,13 @@ function XirangArchitectureOverlay() {
    * The handler reads mutable state through a ref so the listener binds once per view instead of
    * being torn down and re-added on every render.
    */
-  const expandDepthState = useRef({ focus: focusIdentity ?? breadcrumbRoot, childrenByIdentity, hasChildren })
-  expandDepthState.current = { focus: focusIdentity ?? breadcrumbRoot, childrenByIdentity, hasChildren }
+  const effectiveFocus = focusIdentity ?? breadcrumbRoot
+  const expansion = {
+    children: childrenByIdentity,
+    firstLevel: effectiveFocus ? childrenByIdentity.get(effectiveFocus) : selected.virtualRoot ? selected.roots : undefined,
+  }
+  const expandDepthState = useRef(expansion)
+  expandDepthState.current = expansion
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
@@ -467,23 +482,17 @@ function XirangArchitectureOverlay() {
       if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
       event.preventDefault()
       const depth = Number(match[1])
-      const { focus, childrenByIdentity: children, hasChildren: branch } = expandDepthState.current
-      if (depth <= 1 || !focus) {
-        actorRef.send({ type: 'expand.set', expanded: new Set() })
-        return
-      }
+      const { children, firstLevel } = expandDepthState.current
       const expanded = new Set<string>()
-      let level = [focus]
-      for (let distance = 1; distance < depth; distance++) {
+      let level = firstLevel ?? []
+      for (let distance = 1; distance < depth && level.length > 0; distance++) {
         const next: string[] = []
         for (const identity of level) {
-          for (const child of children.get(identity) ?? []) {
-            if (!branch(child)) continue
-            expanded.add(child)
-            next.push(child)
-          }
+          const descendants = children.get(identity)
+          if (!descendants?.length) continue
+          expanded.add(identity)
+          next.push(...descendants)
         }
-        if (next.length === 0) break
         level = next
       }
       actorRef.send({ type: 'expand.set', expanded })
@@ -493,24 +502,25 @@ function XirangArchitectureOverlay() {
   }, [actorRef, selected.id])
 
   useEffect(() => {
-    if (selected.id === 'full-model' && !currentView.hash.includes(':xirang:')) modelView.current = currentView
-  }, [currentView])
+    if (!manifest && selected.id === 'full-model' && !currentView.hash.includes(':xirang:')) modelView.current = currentView
+  }, [currentView, manifest])
 
   useEffect(() => {
     if (!isReady) return
+    const displayed = selected.projection || !manifest || enableStaticView
     const previousSelectionState = previousSelection.current
-    const selectionChanged = previousSelectionState === null
+    const selectionChanged = !!displayed && (previousSelectionState === null
       || previousSelectionState.id !== selected.id
       || previousSelectionState.change !== (selected.change ?? null)
-      || previousSelectionState.mode !== effectiveMode
-    if (previousSelectionState !== null && previousSelectionState.id !== selected.id) {
+      || previousSelectionState.mode !== displayedMode)
+    if (!manifest && displayed && previousSelectionState !== null && previousSelectionState.id !== selected.id) {
       previousFocusAncestors.current = []
       if (!focusIdentity) actorRef.send({ type: 'navigate.focus', focusIdentity: breadcrumbRoot ?? null, replaceHistory: true })
       // Send the view update immediately instead of returning,
       // so the change-derived view is rendered even when focusIdentity
       // is already the root identity and won't trigger a re-render.
     }
-    previousSelection.current = { id: selected.id, change: selected.change ?? null, mode: effectiveMode }
+    if (displayed) previousSelection.current = { id: selected.id, change: selected.change ?? null, mode: displayedMode }
     let previousAncestorPath = previousFocusAncestors.current
     if (focusIdentity && declarations.has(focusIdentity)) {
       previousAncestorPath = []
@@ -521,9 +531,15 @@ function XirangArchitectureOverlay() {
       }
       previousFocusAncestors.current = previousAncestorPath
     }
-    const resolvedFocus = [focusIdentity, ...previousAncestorPath, rootIdentity]
+    const resolvedFocus = [focusIdentity, ...previousAncestorPath, breadcrumbRoot]
       .find((identity): identity is string => !!identity && declarations.has(identity))
-    const projectionView = selected.projection ?? modelView.current
+    const projectionView = selected.projection ?? (manifest && !enableStaticView ? {
+      ...modelView.current,
+      id: currentView.id,
+      hash: `${selected.id}:xirang:unavailable`,
+      nodes: [],
+      edges: [],
+    } : modelView.current)
     const view = selected.architecture
       ? applyXirangPresentationOverlay(applyXirangRelationshipPresentation(projectionView, selected), selected)
       : projectionView
@@ -540,25 +556,31 @@ function XirangArchitectureOverlay() {
       // selection changes (including the quick-entry path); focus drills and
       // expand-in-place keep the current viewport.
       initialProjection: selectionChanged,
+      ...(selected.projectionFocus !== undefined && { projectionFocus: selected.projectionFocus }),
     })
-    if (focusIdentity && resolvedFocus !== focusIdentity) {
+    if (!manifest && focusIdentity && resolvedFocus !== focusIdentity) {
       actorRef.send({ type: 'navigate.focus', focusIdentity: resolvedFocus ?? null })
     }
-  }, [actorRef, currentView.id, declarations, effectiveMode, expandedNodes, focusIdentity, isReady, rootIdentity, selected, selectedRevision])
+  }, [actorRef, currentView.id, declarations, displayedMode, enableStaticView, expandedNodes, focusIdentity, isReady, manifest, breadcrumbRoot, selected, selectedRevision])
 
   // Mirror the interactive view state so the Header export can reproduce it in the export tab.
   // Static rendering (the export page) never writes: its own defaults must not overwrite the snapshot.
   useEffect(() => {
     if (enableStaticView) return
+    // Label only a projection admitted against this manifest, not the actor's possibly older frame.
+    const projection = manifest
+      ? selected.projection && applyXirangPresentationOverlay(applyXirangRelationshipPresentation(selected.projection, selected), selected)
+      : currentView
     setXirangExportSnapshot({
       view: selected.id,
       model: selected.change ?? 'semantic-model',
       mode: effectiveMode,
       focus: focusIdentity,
       expanded: [...expandedNodes].sort(),
-      projection: currentView,
+      ...(projection && { projection }),
+      ...(manifest?.snapshotHash && { snapshotHash: manifest.snapshotHash }),
     })
-  }, [currentView, enableStaticView, effectiveMode, expandedNodes, focusIdentity, selected.change, selected.id])
+  }, [currentView, enableStaticView, effectiveMode, expandedNodes, focusIdentity, manifest?.snapshotHash, selected])
 
   const relationshipPanel = (
     <Modal
@@ -592,7 +614,40 @@ function XirangArchitectureOverlay() {
 
   const categories = useMemo(() => listDiffCategories(overlay.categories), [overlay.categories])
 
-  const changeDetails = !enableStaticView && (selected.change || selected.diff || selected.changePlan) && (
+  const emptyModel = isEmptyXirangModel(selected)
+  const invalidFormal = selected.source === 'semantic-model' && !selected.valid
+  const refreshIssue = manifest?.refreshIssue
+  const hasSourceError = selected.diagnostics.some(item => item.level === 'ERROR')
+  const projectionError = hasSourceError ? undefined : selected.projectionError
+  const lastPublished = selected.projection && (refreshIssue || (!invalidFormal && selected.lastPublished))
+  const diagnostics = (refreshIssue || lastPublished || projectionError || selected.diagnostics.length > 0) && (
+    <Stack gap={2} role={refreshIssue || projectionError || hasSourceError ? 'alert' : 'status'}>
+      {refreshIssue && <Text size="xs" c="red">{refreshIssue.message}</Text>}
+      {lastPublished && <Text size="xs">Showing the last published view, not the current result.</Text>}
+      {projectionError && <Text size="xs" c="red">{projectionError}</Text>}
+      {selected.diagnostics.map((diagnostic, index) => (
+        <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{xirangDiagnosticMessage(diagnostic)}</Text>
+      ))}
+    </Stack>
+  )
+  const comparisonUnavailable = selected.comparisonUnavailable || (selected.change === 'candidate'
+    && !selected.diff && selected.diagnostics.some(item => item.source === 'formal' && item.level === 'ERROR'))
+  const hasChangeDetails = !!(selected.change || selected.diff || selected.changePlan || comparisonUnavailable)
+  const sourceNotice = !enableStaticView && !hasChangeDetails && (emptyModel || invalidFormal || diagnostics) && (
+    <Stack className={changeDetailsPanel} p="xs" gap={6}>
+      {emptyModel && <Text size="sm" role="status">The Semantic Model has no content yet.</Text>}
+      {invalidFormal && !emptyModel && (
+        <>
+          <Text size="sm" fw={600}>The Formal Semantic Model could not be loaded.</Text>
+          {selected.projection && selected.architecture && selected.architecture.elements.length > 0 && (
+            <Text size="xs">Showing the last valid model.</Text>
+          )}
+        </>
+      )}
+      {diagnostics}
+    </Stack>
+  )
+  const changeDetails = !enableStaticView && hasChangeDetails && (
     <Stack ref={changePanelRef} className={changeDetailsPanel} p="xs" gap={6} data-xirang-change-panel data-xirang-change-panel-collapsed={panelCollapsed}>
       <Group gap="xs" wrap="nowrap" justify="space-between">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -612,12 +667,20 @@ function XirangArchitectureOverlay() {
         </ActionIcon>
       </Group>
       <Text size="xs" c="dimmed" data-xirang-change-counts>
-        {categories.length === 0
-          ? 'No semantic changes'
+        {comparisonUnavailable ? 'Formal comparison unavailable' : selected.targetUnavailable
+          ? 'Target unavailable'
+          : selected.viewHasChanges === false ? 'No semantic changes in this View'
+          : !selected.diff && selected.viewHasChanges === true ? 'Semantic differences hidden in Complete mode'
+          : categories.length === 0 ? 'No semantic changes'
           : categories.map(category => `${category.label} ${category.text}`).join(' · ')}
       </Text>
+      {selected.targetUnavailable && <Text size="xs" c="red" role="alert">Change target unavailable</Text>}
+      {diagnostics}
       {!panelCollapsed && (
         <>
+          {selected.viewHasChanges === false && selected.diff && selected.diff.entries.length > 0 && (
+            <Text size="xs" c="dimmed">Changes across the selected Model</Text>
+          )}
           <ChangeListPanel
             elements={overlay.changedElements}
             relationships={overlay.changedRelationships}
@@ -663,9 +726,6 @@ function XirangArchitectureOverlay() {
           })}
         </Stack>
       )}
-      {overlay.diagnostics.map((diagnostic, index) => (
-        <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{diagnostic.message}</Text>
-      ))}
         </>
       )}
     </Stack>
@@ -675,6 +735,7 @@ function XirangArchitectureOverlay() {
     <>
       {!enableStaticView && breadcrumb}
       {relationshipPanel}
+      {sourceNotice}
       {changeDetails}
       {!enableStaticView && <XirangMinimap />}
       <MetamodelDiffModal
@@ -706,7 +767,10 @@ function XirangArchitectureOverlay() {
   )
 }
 
-export const LikeC4DiagramUI = memo(({ navigationPanelExtra }: { navigationPanelExtra?: ReactNode }) => {
+export const LikeC4DiagramUI = memo(({ navigationPanelExtra, frozenXirangProjection }: {
+  navigationPanelExtra?: ReactNode
+  frozenXirangProjection?: boolean | undefined
+}) => {
   const {
     enableControls,
     enableNotations,
@@ -735,7 +799,7 @@ export const LikeC4DiagramUI = memo(({ navigationPanelExtra }: { navigationPanel
       {enableSearch && actors.search && <Search searchActorRef={actors.search} />}
       {enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
       {enableCompareWithLatest && <LayoutDriftFrame />}
-      <XirangArchitectureOverlay />
+      {!frozenXirangProjection && <XirangArchitectureOverlay />}
     </ErrorBoundary>
   )
 })

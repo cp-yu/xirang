@@ -12,9 +12,11 @@ import { Link } from '@tanstack/react-router'
 import {
   StaticLikeC4Diagram,
   type XirangViewSource,
+  isEmptyXirangModel,
   listXirangDiffCategories,
   summarizeXirangDiff,
   useXirangViewSources,
+  xirangDiagnosticMessage,
 } from '@likec4/diagram'
 import { useEffect, useState, type PropsWithChildren } from 'react'
 
@@ -86,6 +88,16 @@ function RouteComponent() {
         </NavigationPanel.Root>
       </div>
       <Text size="lg" fw={600} mt="md" mb="xs">Views</Text>
+      {isEmptyXirangModel(runtime.sources[0]) && <Text role="status" size="sm">The Semantic Model has no content yet.</Text>}
+      {(runtime.manifest?.refreshIssue || runtime.manifest?.model.valid === false) && (
+        <Box role="alert">
+          {runtime.manifest.refreshIssue && <Text size="sm" c="red">{runtime.manifest.refreshIssue.message}</Text>}
+          {runtime.manifest.model.diagnostics.map((diagnostic, index) => (
+            <Text key={index} size="sm" c="red">{xirangDiagnosticMessage(diagnostic)}</Text>
+          ))}
+          {views.some(view => view.nodes.length > 0) && <Text size="xs">Showing the last published views, not the current result.</Text>}
+        </Box>
+      )}
       <CardGrid>
         {views.map((v) => <ViewCard key={v.id} view={v} />)}
       </CardGrid>
@@ -96,6 +108,7 @@ function RouteComponent() {
             <SourceCard
               key={candidate.id}
               source={candidate}
+              isCandidate
               onOpen={() => void navigate({
                 to: '/view/$viewId/',
                 params: { viewId: 'full-model' },
@@ -203,13 +216,17 @@ function ViewCard({ view }: { view: DiagramView }) {
 
 function SourceCard({
   source,
+  isCandidate,
   onOpen,
 }: {
-  source: Pick<XirangViewSource, 'label' | 'valid' | 'diagnostics' | 'diff'>
+  source: Pick<XirangViewSource, 'label' | 'valid' | 'diagnostics' | 'diff' | 'comparisonUnavailable' | 'targetUnavailable'>
+  isCandidate?: boolean
   onOpen: () => void
 }) {
   const categories = source.diff ? listXirangDiffCategories(summarizeXirangDiff(source.diff.entries)) : []
   const errorDiagnostics = source.diagnostics.filter(d => d.level === 'ERROR')
+  const comparisonUnavailable = source.comparisonUnavailable
+    || (isCandidate && !source.diff && errorDiagnostics.some(d => d.source === 'formal'))
 
   return (
     <Card
@@ -239,8 +256,10 @@ function SourceCard({
         ))}
       </Group>
 
+      {comparisonUnavailable && <Text size="xs" c="dimmed">Formal comparison unavailable</Text>}
+      {source.targetUnavailable && <Text size="xs" c="red">Change target unavailable</Text>}
       {errorDiagnostics.map((d, i) => (
-        <Text key={i} size="xs" c="red" className={css({ lineClamp: 2 })}>{d.message}</Text>
+        <Text key={i} size="xs" c="red" className={css({ lineClamp: 2 })}>{xirangDiagnosticMessage(d)}</Text>
       ))}
 
       {errorDiagnostics.length === 0 && source.diff && categories.length === 0 && (

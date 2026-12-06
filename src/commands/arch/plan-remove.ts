@@ -1,6 +1,7 @@
 import { diagnostic } from '../../utils/output.js';
 import type { Command } from 'commander';
-import { compileChange, readFormalSemanticModel } from '../../core/change-compiler.js';
+import { compileChange } from '../../core/change-compiler.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import type { ElementDeclaration, SemanticModel } from '../../core/model/types.js';
 import type { ChangeDiagnostic } from '../../core/semantic-diff.js';
 
@@ -66,9 +67,12 @@ export async function planRemove(
   identity: string,
   change?: string,
 ): Promise<RemovalPlan> {
-  const parsed = await readFormalSemanticModel(projectRoot);
-  const formal = parsed.model;
-  const compiled = change ? await compileChange(projectRoot, change) : null;
+  const baseline = await readFormalBaseline(projectRoot);
+  const diagnostics = formalBaselineDiagnostics(baseline);
+  const errors = diagnostics.filter(item => item.level === 'ERROR');
+  if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}`).join('\n'));
+  const formal = baseline.parsed.model;
+  const compiled = change ? await compileChange(projectRoot, change, { base: baseline.parsed }) : null;
   if (compiled && compiled.target === null) {
     throw new Error(compiled.diagnostics.map(item => `${item.code}: ${item.message}`).join('\n'));
   }
@@ -90,7 +94,7 @@ export async function planRemove(
     handled,
     unresolved,
     requiredCount: unresolved.length,
-    diagnostics: compiled?.diagnostics ?? parsed.diagnostics,
+    diagnostics: compiled?.diagnostics ?? diagnostics,
   };
 }
 

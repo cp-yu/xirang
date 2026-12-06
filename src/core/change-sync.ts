@@ -1,4 +1,5 @@
 import { compileChangeDelta } from './change-compiler.js';
+import { readFormalBaseline } from './model/formal-state.js';
 import { changeRoot, modelRoot } from './model/paths.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readDeltaTree, readModelTree } from './model/parser.js';
 import { Validator } from './validation/validator.js';
@@ -9,7 +10,6 @@ import {
   applySemanticTreeManifest,
   archiveSnapshotFingerprint,
   buildManifest,
-  readSyncModelTree,
   MODEL_PATH_PREFIX,
   type PreparedSyncManifestEntry,
   type SyncTransactionFileSystem,
@@ -65,21 +65,16 @@ function verifyTargetModel(files: ReadonlyMap<string, Buffer>, fingerprint: stri
 }
 
 export async function prepareChangeSync(projectRoot: string, changeName: string): Promise<PreparedChangeSync> {
-  const before = await readSyncModelTree(projectRoot);
-  const units = new Map([...before].map(([file, bytes]) => [file.slice(MODEL_PATH_PREFIX.length + 1), bytes]));
-  const base = parseModelTree(units);
+  const { files: units, parsed: base } = await readFormalBaseline(projectRoot);
+  const before = new Map([...units].map(([file, bytes]) => [`${MODEL_PATH_PREFIX}/${file}`, bytes]));
   const changeDir = changeRoot(projectRoot, changeName);
   const deltaSnapshot = await readDeltaTree(changeDir);
   const deltaReadDiagnostics: ModelDiagnostic[] = [];
   const files = decodeSemanticFiles(deltaSnapshot, deltaReadDiagnostics, 'delta');
-  const { compiled, delta, sources } = await compileChangeDelta(projectRoot, changeName, {
+  const { compiled } = await compileChangeDelta(projectRoot, changeName, {
     base, deltaFiles: files, deltaReadDiagnostics, allowAlreadyApplied: true,
   });
   const errors = compiled.diagnostics.filter(item => item.level === 'ERROR').map(formatSyncDiagnostic);
-  if (base.model.elements.length === 0 && delta.entries.length > 0) {
-    const unit = sources.find(source => source.entities.length > 0);
-    errors.push(`${unit ? `delta:${unit.path}` : MODEL_PATH_PREFIX}: MISSING_FORMAL_MODEL: cannot apply a Semantic Delta without a Formal model`);
-  }
   if (errors.length || !compiled.target) {
     throw new Error(errors.join('\n'));
   }

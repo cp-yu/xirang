@@ -5,14 +5,15 @@ import { parseDesignRecord } from '../record/document.js';
 import { validateCandidateRecordCoverage } from '../record/coverage.js';
 import { assertContainedPath, assertRegularDirectories, RECORD_COVERAGE_FILE, RECORD_SOURCE_FILE } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { MODEL_DIR_NAME, modelRoot } from '../model/paths.js';
+import { MODEL_DIR_NAME } from '../model/paths.js';
 import {
   createSemanticDiff,
   semanticModelFingerprint,
   type ChangeDiagnostic,
   type ChangeDiff,
 } from '../semantic-diff.js';
-import { parseSemanticModelFiles, readModelTree } from '../model/parser.js';
+import { parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
+import { formalBaselineDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
 import { validateSemanticModel } from '../model/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
@@ -33,9 +34,9 @@ export interface CandidateInventory {
 
 export type CandidateComparison =
   | {
-      baseline: 'absent';
+      baseline: 'invalid';
       diff: 'unavailable';
-      reason: 'formal-model-absent';
+      reason: 'formal-model-invalid';
     }
   | {
       baseline: 'formal';
@@ -66,6 +67,8 @@ export interface CandidateSnapshot {
 export interface CandidateSnapshotValidation {
   result: CandidateValidationResult;
   snapshot: CandidateSnapshot;
+  parsed: ReturnType<typeof parseCandidateSemanticModel> | null;
+  candidateValid: boolean;
 }
 
 function location(): { line: number; column: number; offset: number } {
@@ -326,6 +329,7 @@ export function validateCandidateSemanticModel(files: CandidateSnapshotFile[]): 
 export async function validateCandidateDirectory(
   projectRootInput: string,
   candidateRootInput: string,
+  formal?: ParsedModel,
 ): Promise<CandidateSnapshotValidation> {
   const projectRoot = path.resolve(projectRootInput);
   const candidateRoot = path.resolve(candidateRootInput);
@@ -337,20 +341,24 @@ export async function validateCandidateDirectory(
   if (parent) {
     for (const component of parent.split(path.sep)) ancestors.push(path.join(ancestors.at(-1)!, component));
   }
+  const unavailable = (issue: ChangeDiagnostic): CandidateSnapshotValidation => ({
+    result: {
+      valid: false, diagnostics: [issue], inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [], views: [] }, bytes: 0 },
+      comparison: { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' },
+    },
+    snapshot: { root: candidateRoot, files: [], reviewDigest: computeCandidateDigest([]) },
+    candidateValid: false,
+    parsed: null,
+  });
+  const workspaceIssue = await workspaceSetupIssue(projectRoot);
+  if (workspaceIssue?.code === 'MISSING_WORKSPACE') return unavailable({ ...workspaceIssue, source: 'formal' });
   let readable = false;
   try {
     readable = await assertRegularDirectories(ancestors, 'INVALID_CANDIDATE_PATH', 'Candidate', true);
   } catch (error) {
     const issue = error as NodeJS.ErrnoException;
     if (issue.code !== 'INVALID_CANDIDATE_PATH') throw error;
-    diagnostics.push(diagnostic(issue.code, path.relative(projectRoot, issue.path!) || '.', issue.message));
-    return {
-      result: {
-        valid: false, diagnostics, inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [], views: [] }, bytes: 0 },
-        comparison: { baseline: 'absent', diff: 'unavailable', reason: 'formal-model-absent' },
-      },
-      snapshot: { root: candidateRoot, files: [], reviewDigest: computeCandidateDigest([]) },
-    };
+    return unavailable(diagnostic(issue.code, path.relative(projectRoot, issue.path!) || '.', issue.message));
   }
   const rootStat = readable ? await fs.lstat(candidateRoot).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
@@ -386,24 +394,20 @@ export async function validateCandidateDirectory(
     }
   }
 
+  const candidateValid = diagnostics.every(item => item.level !== 'ERROR');
+  const baseline = formal ?? (await readFormalBaseline(projectRoot)).parsed;
+  const formalDiagnostics = formalBaselineDiagnostics({ parsed: baseline });
+  diagnostics.push(...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })));
   const normalizedDiagnostics = dedupeDiagnostics(diagnostics.map(normalizeDiagnostic));
   const valid = normalizedDiagnostics.every(item => item.level !== 'ERROR');
-  const formalTree = await readModelTree(modelRoot(projectRoot));
   let comparison: CandidateComparison;
   let diff: ChangeDiff | undefined;
-  if (formalTree.size === 0) {
-    comparison = {
-      baseline: 'absent',
-      diff: 'unavailable',
-      reason: 'formal-model-absent',
-    };
+  if (formalDiagnostics.some(issue => issue.level === 'ERROR')) {
+    comparison = { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' };
   } else {
-    const formal = parseSemanticModelFiles(
-      [...formalTree].map(([file, bytes]) => [file, bytes.toString('utf8')] as const),
-    );
-    const formalFingerprint = semanticModelFingerprint(formal.model);
+    const formalFingerprint = semanticModelFingerprint(baseline.model);
     comparison = { baseline: 'formal', diff: 'available', formalFingerprint };
-    diff = createSemanticDiff(formal.model, candidateModel.model, {
+    diff = createSemanticDiff(baseline.model, candidateModel.model, {
       change: 'candidate',
       valid,
       formalFingerprint,
@@ -431,12 +435,14 @@ export async function validateCandidateDirectory(
       ...(valid ? { reviewDigest } : {}),
     },
     snapshot,
+    candidateValid,
+    parsed: candidateModel,
   };
 }
 
-export async function validateCandidateSnapshot(projectRootInput: string): Promise<CandidateSnapshotValidation> {
+export async function validateCandidateSnapshot(projectRootInput: string, formal?: ParsedModel): Promise<CandidateSnapshotValidation> {
   const projectRoot = path.resolve(projectRootInput);
-  return validateCandidateDirectory(projectRoot, path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'));
+  return validateCandidateDirectory(projectRoot, path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'), formal);
 }
 
 export async function validateCandidate(projectRoot: string): Promise<CandidateValidationResult> {

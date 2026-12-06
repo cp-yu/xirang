@@ -1,28 +1,17 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
-import { loadDotSources } from 'likec4:dot'
+import { createFileRoute } from '@tanstack/react-router'
 import { ViewAsDot } from '../../pages/ViewAsDot'
+import { loadViewExport, ViewExportPage } from '../../pages/ViewExportPage'
 
 export const Route = createFileRoute('/project/$projectId/view/$viewId/dot')({
   component: Page,
-  loader: async ({ params, context }) => {
-    const projectId = context.projectId
-    const { viewId } = params
-    try {
-      const { dotSource, svgSource } = await loadDotSources(projectId)
-      const dot = dotSource(viewId)
-      const dotSvg = svgSource(viewId)
-      return {
-        dot,
-        dotSvg,
-      }
-    } catch (error) {
-      console.error(error)
-      throw notFound()
-    }
-  },
+  loader: ({ params, context }) => loadViewExport(context.projectId, params.viewId, 'dot'),
 })
 
 function Page() {
-  const { dot, dotSvg } = Route.useLoaderData()
-  return <ViewAsDot dot={dot} dotSvg={dotSvg} />
+  const { request, data } = Route.useLoaderData()
+  return (
+    <ViewExportPage request={request} data={data}>
+      {({ source, svg }) => <ViewAsDot dot={source} dotSvg={svg ?? ''} />}
+    </ViewExportPage>
+  )
 }

@@ -19,6 +19,37 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.react-flow__pane')).toBeVisible({ timeout:20_000 })
 })
 
+test('browses the complete candidate model only after its own projection is ready', async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  // A subsequent render may clear native nodes before the request starts; count any that were mounted.
+  await page.addInitScript(() => {
+    const recordNodes = () => {
+      if (document.querySelector('.react-flow__node')) document.documentElement.dataset.projectionNodesMounted = 'true'
+    }
+    new MutationObserver(recordNodes).observe(document, { childList: true, subtree: true })
+  })
+  await page.route('**/__xirang/projection', async route => {
+    if (route.request().postDataJSON()?.model === 'candidate') {
+      pending.resolve()
+      await release.promise
+    }
+    await route.continue()
+  })
+  try {
+    await page.goto('/view/full-model/?model=candidate&mode=complete')
+    await pending.promise
+    await expect(page.locator('.react-flow__pane')).toBeVisible()
+    await expect(page.getByLabel('Model Selection')).toHaveValue('candidate')
+    await expect(page.locator('.react-flow__node')).toHaveCount(0)
+    await expect(page.locator('html')).not.toHaveAttribute('data-projection-nodes-mounted', 'true')
+  } finally {
+    release.resolve()
+  }
+  await expect(page.locator('.react-flow__node[data-xirang-identity="perspective.browser"]')).toBeVisible()
+  await expect(page.locator('.react-flow__node[data-xirang-identity="capability.assistant"]')).toHaveCount(0)
+})
+
 test('browses the complete candidate model through the collapsed baseline', async ({ page }) => {
   await openCandidate(page)
   // Candidate is a Model value with three presentation modes.

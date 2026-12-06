@@ -1018,6 +1018,7 @@ export const handleNavigate = () =>
             },
           lastOnNavigate: null,
         })
+        if (!event.replaceHistory) enqueue.emit({ type: 'focusRequested', identity: event.focusIdentity })
         break
       }
       case 'navigate.to': {
@@ -1046,6 +1047,7 @@ export const handleNavigate = () =>
             navigationHistory: { currentIndex: currentIndex - 1, history },
             lastOnNavigate: null,
           })
+          enqueue.emit({ type: 'focusRequested', identity: stepBack.focusIdentity ?? null })
           break
         }
         enqueue.assign({
@@ -1067,6 +1069,7 @@ export const handleNavigate = () =>
             navigationHistory: { currentIndex: currentIndex + 1, history },
             lastOnNavigate: null,
           })
+          enqueue.emit({ type: 'focusRequested', identity: stepForward.focusIdentity ?? null })
           break
         }
         enqueue.assign({
@@ -1081,6 +1084,19 @@ export const handleNavigate = () =>
       }
       default:
         nonexhaustive(event)
+    }
+  })
+
+/** Apply focus only with its projection, after updating the actor's view/history entry. */
+export const acceptProjectionFocus = () =>
+  machine.assign(({ context, event }) => {
+    if (event.type !== 'update.view' || event.projectionFocus === undefined) return {}
+    const { currentIndex, history } = context.navigationHistory
+    const current = history[currentIndex]
+    const focusIdentity = event.projectionFocus
+    return {
+      focusIdentity,
+      ...(current && { navigationHistory: { currentIndex: 0, history: [{ ...current, focusIdentity }] } }),
     }
   })
 
@@ -1108,14 +1124,19 @@ export const updateView = () =>
       enqueue(sendSynced())
 
       if (event.source === 'projection') {
+        enqueue(acceptProjectionFocus())
+        // The canvas can already have applied a fit or pan before onMoveEnd updates the actor.
+        const transform = context.xystore?.getState().transform
+        const viewport = transform ? { x: transform[0], y: transform[1], zoom: transform[2] } : context.viewport
         const transition = projectionViewportTransition(
           event.initialProjection ? null : context.view,
           nextView,
-          context.viewport,
+          viewport,
           event.anchorIdentity,
         )
         enqueue(cancelFitDiagram())
-        if (transition.fit) enqueue(raiseFitDiagram())
+        // Fit before the projection becomes interactive so early expansion can preserve that viewport.
+        if (transition.fit) enqueue.raise({ type: 'xyflow.fitDiagram', duration: 0, bounds: viewBounds(context, nextView) })
         else enqueue(setViewport({ viewport: transition.viewport, duration: 0 }))
         return
       }

@@ -96,7 +96,7 @@ export async function handler({
   }
   const languageServices = await fromWorkspace(path, {
     graphviz: useDotBin ? 'binary' : 'wasm',
-    watch: enableHMR,
+    watch: enableHMR && !xirangChangeManifest,
   })
   const likec4AssetsDir = await mkdtemp(join(tmpdir(), '.likec4-assets-'))
   // const likec4AssetsDir = join(languageServices.workspace, '.likec4-assets')

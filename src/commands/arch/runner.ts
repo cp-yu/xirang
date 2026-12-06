@@ -1,10 +1,15 @@
 import { spawn } from 'node:child_process';
-import { diagnostic } from '../../utils/output.js';
+import { describeError, diagnostic } from '../../utils/output.js';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export type LikeC4Runner = (args: string[], options?: { json?: boolean }) => Promise<void>;
+export type LikeC4Runner = (args: string[], options?: {
+  json?: boolean;
+  captureFailureOutput?: boolean;
+  onServerReady?: (send: (message: object) => void) => void;
+  startupManifestFallback?: (message: string) => object;
+}) => Promise<void>;
 
 // The LikeC4 CLI loads its runtime dependencies (language-server, language-services,
 // core, layouts, ...) from the built `dist/` of these packages. Sources newer than
@@ -17,6 +22,7 @@ export const CLI_RUNTIME_PACKAGES = [
   'likec4',
   'language-server',
   'language-services',
+  'vite-plugin',
   'core',
   'layouts',
   'log',
@@ -91,14 +97,35 @@ export const runLikeC4: LikeC4Runner = async (args, options = {}) => {
   if (mode === 'source') diagnostic(STALE_WARNING.trim(), 'LIKEC4_STALE_BUILD');
   await new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, argv, { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    let stdout = '';
+    let stderr = '';
     const report = (chunk: string) => {
       if (chunk.trim()) diagnostic(chunk.trim(), 'LIKEC4_DIAGNOSTIC');
     };
-    child.stdout?.setEncoding('utf8').on('data', report);
-    child.stderr?.setEncoding('utf8').on('data', report);
+    const send = (message: object) => {
+      if (child.connected) child.send(message, error => {
+        if (error) diagnostic(error.message, 'LIKEC4_IPC_FAILED');
+      });
+    };
+    child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
+      if (options.captureFailureOutput) stdout += chunk;
+      else report(chunk);
+    });
+    child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+      if (options.captureFailureOutput) stderr = (stderr + chunk).slice(-16_384);
+      report(chunk);
+    });
     child.on('message', message => {
-      const event = message as { type?: string; urls?: { local: string[]; network: string[] } };
-      if (event.type === 'xirang-server-ready' && event.urls) {
+      const event = message as { type?: string; message?: string; urls?: { local: string[]; network: string[] } };
+      if (event.type === 'xirang-request-startup-fallback' && typeof event.message === 'string') {
+        try {
+          const manifest = options.startupManifestFallback?.(event.message);
+          send({ type: 'xirang-startup-fallback', manifest });
+        } catch (error) {
+          send({ type: 'xirang-startup-fallback', error: describeError(error) });
+        }
+      } else if (event.type === 'xirang-server-ready' && event.urls) {
+        options.onServerReady?.(send);
         if (options.json) console.log(JSON.stringify({ urls: event.urls }));
         else for (const url of [...event.urls.local, ...event.urls.network]) console.log(url);
       }
@@ -106,10 +133,23 @@ export const runLikeC4: LikeC4Runner = async (args, options = {}) => {
     child.once('error', reject);
     child.once('close', code => {
       if (code === 0) resolve();
-      else reject(new Error(`LikeC4 exited with code ${code}`));
+      else {
+        // The validator prints the source location and reason; keep them in the error
+        // as well as the CLI stream so the Browser can show the actual failure.
+        const details = options.captureFailureOutput ? describeValidationFailure(stdout, stderr) : '';
+        reject(new Error(`LikeC4 exited with code ${code}${details ? `: ${details}` : ''}`));
+      }
     });
   });
 };
+
+function describeValidationFailure(stdout: string, stderr: string): string {
+  try {
+    const { errors } = JSON.parse(stdout) as { errors?: Array<{file: string; line: number; message: string}> };
+    if (errors?.length) return errors.map(({ file, line, message }) => `${file}:${line}: ${message}`).join('\n');
+  } catch { /* Non-validation launch errors are reported by the child on stderr. */ }
+  return (stderr || stdout).replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').trim();
+}
 
 function newestMtime(dir: string): number {
   let newest = 0;

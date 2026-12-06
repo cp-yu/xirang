@@ -11,13 +11,19 @@ definition: Web 是息壤在浏览器中的可视化交互界面，以经 Xirang
 
 ### Section: 启动边界：项目根发现与无项目失败
 
-`xirang view` SHALL 从嵌套目录沿父目录向上发现最近的 `.xirang/` 项目根，并仅在该项目根下启动嵌入式浏览器；不存在 `.xirang/` 项目时 SHALL 以非零状态失败。
+`xirang view` SHALL 从嵌套目录沿父目录向上发现最近的 `.xirang/` 项目根，并仅在该项目根下启动嵌入式浏览器；不存在 `.xirang/` 项目，或受管工作区路径不安全时 SHALL 以非零状态失败，不在该路径下写缓存或启动服务。
 
 ### Section: 支持分层语义浏览
 
 Web SHALL 在单一 route 中使用 Full Model 或 Authored View Selection，并可结合 Model Selection（active Candidate 或活动 Change 的 Expected Semantic Model），在被浏览 Model 实例内呈现不同抽象层级的 Elements、Element Contracts 与 Relationships；普通 Browser 的当前层 SHALL 由 View Selection 边界、focus、direct children、已就地展开后代与可映射到不同可见 endpoints 的 Relationships 共同确定。
 
 交互式 Browser SHALL 为所有 Model Selection 提供当前 focus 的 breadcrumb，包括 Candidate 与活动 Change，并保持 ancestor 导航可用。原生视图缺少标题时，导航栏与视图详情 SHALL 使用当前 View Selection 的可读名称；focus 不为视图 root 时附带 focus Element 标题。
+
+有效工作区没有语义内容时，Browser SHALL 显示尚无内容，不虚构根节点。Formal 损坏时，Browser SHALL 报告 Formal 诊断、明确比较不可用，并允许只读浏览自身有效的 Candidate 目标。该浏览不放宽提升门禁。缓存构建或发布失败时，Browser SHALL 报告具体原因。已打开的页面 MAY 继续显示已加载的上次有效图，但 SHALL 明确标注它不是当前结果；冷启动 SHALL NOT 把旧磁盘缓存当成有效模型。首屏与后续投影 SHALL 只使用同一次已验证且已发布的快照，不以磁盘缓存或其他模型的图替代不可用的选择。自身可发布的 Candidate 目标仍可独立浏览，但 SHALL NOT 显示与未发布 Formal 的比较。
+
+Formal 损坏时，活动 Change SHALL 仅在编译器能从完整、可确定的输入形成完整目标且目标独立通过完整语义校验时可只读浏览。Browser SHALL 展示 Change 目标与 Formal 诊断，并明确 Formal 比较不可用；交付仍被阻止。输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因，不猜测输入，不以 Formal 旧图替代 Change 目标。
+
+例如 Formal 根标题类型错误，但活动 Change 用完整声明替换它，编译得到完整有效的目标时，Browser SHALL 显示使用修复后标题的目标图，而 Formal 比较不可用，Change 不得交付。Formal 修复后，Browser SHALL 以当前 Formal 判定比较是否可用；Delta 若仍无效，继续报告实际 Delta 错误，不沿用 Formal 比较不可用的旧标记。
 
 ### Section: 保持 Authored View 声明视角
 
@@ -37,7 +43,7 @@ Web 的 focus breadcrumb 导航 SHALL 可通过拖动手柄在 diagram 容器内
 
 ### Section: 提供当前 view 的层级树导出
 
-Web SHALL 为当前 view 提供层级树导出：按视图内呈现元素的父子层级构建树，根为视图根元素，子元素按声明层级嵌套，且树 SHALL 仅包含当前 view 呈现的元素。
+Web SHALL 在当前所选模型内解析当前 View，为其提供层级树导出：以该 View 的根为起点，按声明中的父子关系组织边界内全部元素，不包含边界外元素，也不因当前 focus 或就地展开状态裁剪。
 
 ### Section: 层级树多格式与字段选择
 
@@ -49,7 +55,7 @@ Web SHALL 通过既有图片导出入口导出当前 layouted projection：PNG/J
 
 ### Section: 文件类导出保持完整模型结构
 
-Web 的 dot、d2、mmd、puml、Draw.io 与层级树导出 SHALL 导出当前所选 source 的完整模型结构（全部 Elements 与其层级），SHALL NOT 反映当前 focus 与就地展开状态；该行为是导出能力的既定范围而非缺陷，图片导出（PNG/JPG）按“图片导出所见即所得”呈现当前视图。
+DOT、D2、Mermaid、PlantUML、Draw.io 和层级树 SHALL 导出在当前选中的 Formal、Candidate 或活动 Change 目标内解析出的完整 View。Full Model SHALL 导出当前所选模型全部元素及其层级；Authored View SHALL 只导出其声明边界内全部元素及其层级，不包含边界外元素。文件类导出 SHALL NOT 反映当前 focus 或就地展开状态；PNG/JPG 按“图片导出所见即所得”呈现当前视图。
 
 ### Section: 提供三维独立控制
 
@@ -234,7 +240,13 @@ Web SHALL 将 Model Selection、View Selection 与 Presentation Mode 组合为�
 #### Acceptance Case: 图片导出所见即所得：导出 Complete with diff
 
 - 用户在 `complete-with-diff` 中导出 PNG 或 JPG
-- 导出图片保留业务 presentation、diff overlay 与 REMOVED ghosts
+- 导出图片保留画布上可见的业务 presentation 和 diff overlay
+- 图片不加入画布未显示的 REMOVED Element
+
+#### Acceptance Case: 图片导出所见即所得：导出 Diff only
+
+- 用户在 `diff-only` 中导出 PNG 或 JPG
+- REMOVED Element 的 ghost 只在此模式的画布中呈现；只有当前画布显示的 ghost 才随图片导出
 
 #### Acceptance Case: 图片导出所见即所得：无前置 snapshot
 
@@ -244,12 +256,18 @@ Web SHALL 将 Model Selection、View Selection 与 Presentation Mode 组合为�
 #### Acceptance Case: 文件类导出保持完整模型结构：导出 dot/mmd/puml/d2/Draw.io 文件
 
 - 用户在聚焦并就地展开后导出 dot、d2、mmd、puml 或 Draw.io
-- 导出内容为完整模型结构，包含全部 Elements 与其层级，与当前 focus 和就地展开无关
+- 导出包含在当前选中模型内解析的完整 View 及其元素层级，与当前 focus 和就地展开无关
 
 #### Acceptance Case: 文件类导出保持完整模型结构：导出层级树
 
 - 用户在聚焦后导出层级树
-- 树包含当前 source 的完整模型层级，而非仅当前 focus 视图
+- 树包含当前 View 边界内的完整元素层级，而非仅当前 focus 视图
+
+#### Acceptance Case: 文件类导出保持完整模型结构：在当前 Candidate 内导出 Authored View
+
+- Candidate 有 A、B，当前 Authored View 只选了 A
+- DOT、D2、Mermaid、PlantUML、Draw.io 和层级树都只包含 A，不包含 B，也不替换成 Formal 内容
+- 切换到 Full Model 后，六种导出都包含该 Candidate 的 A、B
 
 #### Acceptance Case: 提供三维独立控制：三维独立切换
 

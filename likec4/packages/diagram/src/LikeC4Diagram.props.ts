@@ -294,6 +294,9 @@ export interface LikeC4DiagramProperties<A extends Any = Unknown> {
    */
   where?: WhereOperator<A> | undefined
 
+  /** The supplied Xirang projection already carries its presentation; render it without a live overlay. */
+  frozenXirangProjection?: boolean | undefined
+
   /**
    * Xirang: initial focus Element identity for the diagram state machine;
    * absent means the Project Root. Used by static export seeding.

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SetupCommand } from '../../src/core/setup.js';
+import { writeProjectModel } from '../helpers/model-fixture.js';
 import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import { recordCoverage } from '../../src/core/record/coverage.js';
@@ -15,11 +15,10 @@ describe('Candidate build history', () => {
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-history-'));
-    await new SetupCommand({
-      tools: 'none',
-      force: true,
-      projectDefinition: 'Candidate history test project.',
-    }).execute(root);
+    await writeProjectModel(root, {
+      elementKinds: [{ identity: 'project', root: true }],
+      elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate history test project.' }],
+    });
   });
 
   afterEach(async () => {
@@ -31,7 +30,7 @@ describe('Candidate build history', () => {
     const source = await createRecord(root, 'history-source.md', {
       schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
       entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve history without promoting provenance.' }],
-    }, await readRecordSemanticContext(root, 'build'));
+    }, await readRecordSemanticContext(root));
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'record-source.md'), source.bytes);
     await recordCoverage(root, 'history-source.md', { candidate: true }, {
       entries: [{ identity: 'intent', result: 'not-applicable', reason: 'History retention is not a model commitment.' }],

@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { describeError } from '../../utils/output.js';
+import { inspectFormalLocation } from './formal-state.js';
 import { MODEL_DIR_NAME, modelRoot } from './paths.js';
 import { readModelTree } from './parser.js';
 import { PARTITIONS } from './types.js';
@@ -39,7 +40,7 @@ export interface SemanticTreeTransactionOptions {
 
 export type SemanticDirectoryTransactionFileSystem = Pick<
   typeof fs,
-  'mkdir' | 'rename' | 'rm' | 'stat'
+  'mkdir' | 'rename' | 'rm' | 'rmdir' | 'stat'
 >;
 
 export interface SemanticDirectoryTransactionOptions {
@@ -57,6 +58,7 @@ interface SemanticDirectoryTransactionJournal {
   targetFingerprints: Record<string, string>;
   backupDirectory: string;
   existed: Record<string, boolean>;
+  formalRootAbsent?: boolean;
 }
 
 export const SEMANTIC_DIRECTORY_JOURNAL = 'semantic-transaction.json';
@@ -97,6 +99,12 @@ async function preserveConcurrentFormalDirectory(
   );
   await fs.mkdir(recoveryRoot, { recursive: true });
   await fs.rename(source, path.join(recoveryRoot, name));
+}
+
+async function removeEmptyDirectory(directory: string, rmdir = fs.rmdir): Promise<void> {
+  await rmdir(directory).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
 }
 
 export async function recoverSemanticDirectoryTransaction(
@@ -144,6 +152,7 @@ export async function recoverSemanticDirectoryTransaction(
       }
     }
   }
+  if (journal.formalRootAbsent) await removeEmptyDirectory(formalRoot);
   return 'rolled-back';
 }
 
@@ -157,9 +166,14 @@ export async function applySemanticDirectoryTransaction(
     mkdir: fs.mkdir,
     rename: fs.rename,
     rm: fs.rm,
+    rmdir: fs.rmdir,
     stat: fs.stat,
     ...options.filesystem,
   };
+  const formalState = await inspectFormalLocation(projectRoot);
+  if (formalState.diagnostics.length) throw new Error(formalState.diagnostics[0]!.message);
+  await readModelTree(modelRoot(projectRoot));  // Reject unsafe partition paths before reading the exact byte tree.
+  const formalRootAbsent = !formalState.exists;
   const currentFingerprint = semanticTreeFingerprint(await readSemanticTree(projectRoot));
   if (currentFingerprint !== formalFingerprint) {
     throw new Error('Prepared sync is stale: Semantic Model changed after validation');
@@ -173,7 +187,6 @@ export async function applySemanticDirectoryTransaction(
   const backedUp = new Set<string>();
   const installed = new Set<string>();
   await filesystem.mkdir(backupRoot, { recursive: true });
-  await filesystem.mkdir(formalRoot, { recursive: true });
   for (const name of names) {
     const source = path.join(stagingRoot, name);
     if (!(await filesystem.stat(source)).isDirectory()) {
@@ -193,10 +206,16 @@ export async function applySemanticDirectoryTransaction(
     targetFingerprints,
     backupDirectory,
     existed: Object.fromEntries(names.map(name => [name, existed.get(name) ?? false])),
+    formalRootAbsent,
   };
   await writeSemanticDirectoryJournal(stagingRoot, journal);
 
+  let createdFormalRoot = false;
   try {
+    if (formalRootAbsent) {
+      await filesystem.mkdir(formalRoot);
+      createdFormalRoot = true;
+    }
     for (const name of names) {
       if (!existed.get(name)) continue;
       await filesystem.rename(path.join(formalRoot, name), path.join(backupRoot, name));
@@ -253,6 +272,14 @@ export async function applySemanticDirectoryTransaction(
       } catch (rollbackError) {
         rollbackErrors.push(rollbackError as Error);
       }
+    }
+    if (formalRootAbsent && !createdFormalRoot) {
+      // mkdir failed before any partition moves; a racing directory is not ours to remove.
+      await writeSemanticDirectoryJournal(stagingRoot, { ...journal, formalRootAbsent: false });
+    }
+    if (createdFormalRoot) {
+      try { await removeEmptyDirectory(formalRoot, filesystem.rmdir); }
+      catch (rollbackError) { rollbackErrors.push(rollbackError as Error); }
     }
     if (rollbackErrors.length > 0) {
       throw new AggregateError(
@@ -341,6 +368,10 @@ export async function readSemanticTree(projectRoot: string): Promise<Map<string,
 
 /** The patch transaction uses exactly the units visible to a Formal model reader. */
 export async function readSyncModelTree(projectRoot: string): Promise<Map<string, Buffer>> {
+  const state = await inspectFormalLocation(projectRoot);
+  if (state.diagnostics.length) {
+    throw new Error(state.diagnostics.map(issue => `${issue.code}: ${issue.message}`).join('\n'));
+  }
   const units = await readModelTree(modelRoot(projectRoot));
   return new Map([...units].map(([file, bytes]) => [`${MODEL_PATH_PREFIX}/${file}`, bytes]));
 }

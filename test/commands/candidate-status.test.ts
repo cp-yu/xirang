@@ -14,6 +14,7 @@ describe('Candidate status', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-status-'));
     await fs.mkdir(path.join(root, '.xirang'), { recursive: true });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'configVersion: 2\n');
   });
 
   afterEach(async () => {
@@ -44,7 +45,7 @@ describe('Candidate status', () => {
     expect(status.active).toBe(true);
     expect(status.baseline).toEqual({ kind: 'clean', reference: null });
     expect(status.inventory.partitions.views).toEqual(['views/a.md', 'views/z.md']);
-    expect(status.inventory.partitions.elements).toEqual(['elements/project.root.md']);
+    expect(status.inventory.partitions.elements).toEqual([]);
     expect(status.readiness).toEqual({
       metadata: true,
       build: true,

@@ -56,10 +56,10 @@ export function formatCandidateValidation(result: CandidateValidationResult): st
     `Candidate validation: ${result.valid ? 'valid' : 'invalid'}`,
     ...PARTITIONS.map(partition => `${partition}: ${result.inventory.partitions[partition].length} file(s)`),
     `Candidate bytes: ${result.inventory.bytes}`,
-    `Formal comparison baseline: ${result.comparison.baseline === 'formal' ? 'available' : 'absent'}`,
+    `Formal comparison baseline: ${result.comparison.baseline === 'formal' ? 'available' : result.comparison.baseline}`,
     ...(result.comparison.diff === 'available'
       ? [`Formal diff entries: ${result.diff!.summary.total}`, stringifyYaml(result.diff!.entries, { lineWidth: 0 }).trimEnd()]
-      : ['Formal diff: unavailable (formal model absent)']),
+      : [`Formal diff: unavailable (formal model ${result.comparison.baseline})`]),
   ];
   if (result.reviewDigest) lines.push(`Review digest: ${result.reviewDigest}`);
   for (const item of result.diagnostics) {

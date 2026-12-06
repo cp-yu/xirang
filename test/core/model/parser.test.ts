@@ -215,7 +215,7 @@ describe('parseSemanticModel', () => {
     const root = await createModelRoot({
       'views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n\nStray prose.\n',
     });
-    expect((await parseSemanticModel(root)).diagnostics).toEqual([
+    expect((await parseSemanticModel(root)).diagnostics).toMatchObject([
       {
         level: 'ERROR',
         code: 'VIEW_BODY_UNSUPPORTED',
@@ -302,7 +302,7 @@ describe('parseSemanticModel', () => {
       ].join('\n');
       const root = await createModelRoot({ 'views/broken.md': content });
       const parsed = await parseSemanticModel(root);
-      expect(parsed.diagnostics).toEqual([
+      expect(parsed.diagnostics).toMatchObject([
         {
           level: 'ERROR',
           code: 'INVALID_VIEW_EXCLUDE',

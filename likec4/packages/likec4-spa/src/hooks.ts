@@ -1,10 +1,11 @@
 import type { LayoutedView, LayoutType, ViewId } from '@likec4/core/types'
-import { useUpdateEffect } from '@likec4/diagram'
+import { useUpdateEffect, useXirangViewSources } from '@likec4/diagram'
+import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
 import { type MakeRouteMatchUnion, useMatches, useParams } from '@tanstack/react-router'
-import { deepEqual, shallowEqual } from 'fast-equals'
+import { deepEqual } from 'fast-equals'
 import { type Project, useLikeC4Projects } from 'likec4:projects'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLikeC4ModelAtom } from './context/safeCtx'
 
 // To get the transparent background
@@ -24,23 +25,8 @@ export function useTransparentBackground(enabled = true) {
 
 export function useLikeC4Views(): ReadonlyArray<LayoutedView> {
   const $likec4model = useLikeC4ModelAtom()
-  const [views, setViews] = useState([] as LayoutedView[])
-  useEffect(() => {
-    return $likec4model.subscribe((next) => {
-      setViews(prev => {
-        const nextViews = [...next.views()].map((v) => {
-          const n = v.$layouted
-          const p = prev.find(_ => _.id === v.id)
-          return !!p && deepEqual(n, p) ? p : n
-        })
-        if (shallowEqual(prev, nextViews)) {
-          return prev
-        }
-        return nextViews
-      })
-    })
-  }, [$likec4model])
-  return views
+  const model = useStore($likec4model)
+  return useMemo(() => [...model.views()].map(view => view.$layouted), [model])
 }
 
 export function useCurrentViewId(): ViewId {
@@ -57,6 +43,8 @@ export function useCurrentViewId(): ViewId {
 export function useCurrentView(): [LayoutedView | null, (layoutType: LayoutType) => void] {
   const viewId = useCurrentViewId()
   const $likec4model = useLikeC4ModelAtom()
+  const { manifest } = useXirangViewSources()
+  const native = useStore($likec4model)
   const [layoutType, setLayoutType] = useState<LayoutType>('manual')
 
   useUpdateEffect(() => {
@@ -65,6 +53,7 @@ export function useCurrentView(): [LayoutedView | null, (layoutType: LayoutType)
 
   const [view, setView] = useState(() => $likec4model.get().findView(viewId)?.$layouted ?? null)
   useEffect(() => {
+    if (manifest?.nativeModel) return
     return $likec4model.subscribe((next, old) => {
       setView(current => {
         const vm = next.findView(viewId)
@@ -79,8 +68,12 @@ export function useCurrentView(): [LayoutedView | null, (layoutType: LayoutType)
         return nextView
       })
     })
-  }, [$likec4model, viewId, layoutType])
+  }, [$likec4model, viewId, layoutType, manifest?.nativeModel])
 
+  if (manifest?.nativeModel) {
+    const entry = native.findView(viewId)
+    return [(layoutType === 'auto' ? entry?.$view : entry?.$layouted) ?? null, setLayoutType]
+  }
   return [view, setLayoutType] as const
 }
 

@@ -15,10 +15,12 @@ import { iconBundlePlugin } from './icon-bundle-plugin'
 import { logger } from './logger'
 import { assertXirangManifest, assertXirangProject, parseXirangContractSource, readXirangContract, XirangContractError, type XirangRuntimeManifestSnapshot } from './xirang/xirang-contract-handler'
 import { BaseModelCache } from './xirang/base-model-cache'
+import { publishedSnapshotHash, validateRuntimeManifest } from './xirang/validate-runtime-manifest'
 import { ProjectionCache } from './xirang/projection-cache'
+import { readViewExport } from './xirang/view-export'
 import { handleProjection, parseProjectionRequest, type ProjectionResponse } from './xirang/xirang-projection-handler'
 import { enablePluginRPC } from './rpc'
-import { xirangChangeManifestChangedEvent } from './rpc/protocol'
+import { xirangChangeManifestChangedEvent, xirangDiagnosticRevisionHeader, xirangSnapshotHeader } from './rpc/protocol'
 import { splitErrorMessage } from './rpc/sendError'
 import { type ProjectsData, type SharedVirtualModuleOptions, k } from './virtuals/_shared'
 import { type AppConfig, createAppConfigModule } from './virtuals/app-config'
@@ -194,6 +196,37 @@ const _virtuals = [
 
 const VITE_PLUGIN_LIKEC4 = 'vite-plugin-likec4'
 
+function requestStartupFallback(message: string): Promise<unknown> {
+  const send = process.send?.bind(process)
+  if (!send) return Promise.reject(new Error('No Xirang parent to provide startup diagnostics'))
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      process.off('message', onMessage)
+      process.off('disconnect', onDisconnect)
+    }
+    const onDisconnect = () => {
+      cleanup()
+      reject(new Error('Xirang parent disconnected during startup'))
+    }
+    const onMessage = (event: unknown) => {
+      if (!event || typeof event !== 'object') return
+      const response = event as { type?: string; manifest?: unknown; error?: string }
+      if (response.type !== 'xirang-startup-fallback') return
+      cleanup()
+      if (response.manifest) resolve(response.manifest)
+      else reject(new Error(response.error ?? 'No Xirang startup fallback available'))
+    }
+    process.on('message', onMessage)
+    process.once('disconnect', onDisconnect)
+    send({ type: 'xirang-request-startup-fallback', message }, error => {
+      if (error) {
+        cleanup()
+        reject(error)
+      }
+    })
+  })
+}
+
 export function LikeC4VitePlugin({
   environments,
   appConfig,
@@ -202,6 +235,8 @@ export function LikeC4VitePlugin({
   ...pluginOpts
 }: LikeC4VitePluginOptions): PluginOption {
   let likec4: LikeC4LanguageServices
+  let formalRuntime: LikeC4LanguageServices | undefined
+  let acceptedManifest: XirangRuntimeManifestSnapshot | undefined
   let assetsDir: string
   let rpcEnabled = false
   let ai: AIOptions | undefined = undefined
@@ -239,7 +274,7 @@ export function LikeC4VitePlugin({
       isAIAvailable,
       ai,
       assetsDir,
-      likec4,
+      get likec4() { return formalRuntime ?? likec4 },
       logger,
       ...value,
     }
@@ -358,23 +393,19 @@ export function LikeC4VitePlugin({
       },
     },
 
-    async transformIndexHtml(html) {
-      if (!xirangChangeManifest) return html
-      try {
-        const payload = (await fs.readFile(xirangChangeManifest, 'utf8'))
-          .replaceAll('<', '\\u003c')
-          .replaceAll('\u2028', '\\u2028')
-          .replaceAll('\u2029', '\\u2029')
-        return {
-          html,
-          tags: [{
-            tag: 'script',
-            children: `globalThis.__OPSX_RUNTIME__=${payload}`,
-            injectTo: 'head-prepend',
-          }],
-        }
-      } catch {
-        return html
+    transformIndexHtml(html) {
+      if (!acceptedManifest) return html
+      const payload = JSON.stringify(acceptedManifest)
+        .replaceAll('<', '\\u003c')
+        .replaceAll('\u2028', '\\u2028')
+        .replaceAll('\u2029', '\\u2029')
+      return {
+        html,
+        tags: [{
+          tag: 'script',
+          children: `globalThis.__OPSX_RUNTIME__=${payload}`,
+          injectTo: 'head-prepend',
+        }],
       }
     },
 
@@ -390,25 +421,90 @@ export function LikeC4VitePlugin({
 
       if (xirangChangeManifest) {
         const xirangProjectionCache = new ProjectionCache<ProjectionResponse>(200)
-        const xirangBaseModelCache = new BaseModelCache(sources => fromSources(sources))
-        let acceptedManifestRaw = await fs.readFile(xirangChangeManifest, 'utf8')
-        const initialManifest = JSON.parse(acceptedManifestRaw) as unknown
-        assertXirangManifest(initialManifest)
-        let acceptedManifest: XirangRuntimeManifestSnapshot = initialManifest
-        const sourceEntries = (manifest: XirangRuntimeManifestSnapshot) => [
-          [manifest.model.sourceFingerprint ?? manifest.modelFingerprint, manifest.model.likec4Sources] as const,
-          ...Object.values(manifest.changes).flatMap(source => [
-            [source.sourceFingerprint, source.likec4Sources] as const,
-            [source.diffSourceFingerprint, source.diffLikec4Sources] as const,
-          ]),
-          [manifest.candidate?.sourceFingerprint, manifest.candidate?.likec4Sources] as const,
-          [manifest.candidate?.diffSourceFingerprint, manifest.candidate?.diffLikec4Sources] as const,
-        ].filter((entry): entry is readonly [string, Record<string, string>] => !!entry[0] && !!entry[1])
-        const prewarmManifest = async (manifest: XirangRuntimeManifestSnapshot) => {
-          await Promise.all(sourceEntries(manifest).map(([fingerprint, sources]) => xirangBaseModelCache.get(fingerprint, sources)))
+        const xirangBaseModelCache = new BaseModelCache(sources => fromSources(sources, { throwIfInvalid: true }))
+        let acceptedFile = ''
+        let acceptedRevision = 0
+        let admittedFormal: Awaited<ReturnType<typeof fromSources>> | undefined
+        let failureRevision = 0
+        let diagnosticRevision = 0
+        let refresh = Promise.resolve()
+        let sourceUsers = 0
+        let activeFingerprints = new Set<string>()
+        const pruneSources = () => sourceUsers === 0
+          ? xirangBaseModelCache.retainFingerprints(activeFingerprints)
+          : Promise.resolve()
+        const notify = () => server.hot.send(xirangChangeManifestChangedEvent, {})
+        const reportFailure = (revision: number, issue: NonNullable<XirangRuntimeManifestSnapshot['refreshIssue']>) => {
+          if (!acceptedManifest || revision <= acceptedRevision || revision < failureRevision) return
+          failureRevision = revision
+          acceptedManifest = { ...acceptedManifest, refreshIssue: issue, diagnosticRevision: ++diagnosticRevision }
+          notify()
         }
-        await prewarmManifest(acceptedManifest)
-        server.httpServer?.once('close', () => void xirangBaseModelCache.dispose())
+        const onParentMessage = (message: unknown) => {
+          if (!message || typeof message !== 'object') return
+          const event = message as { type?: string; revision?: number; issue?: XirangRuntimeManifestSnapshot['refreshIssue'] }
+          if (event.type === 'xirang-refresh-failed' && Number.isSafeInteger(event.revision) && typeof event.issue?.message === 'string') {
+            reportFailure(event.revision!, event.issue)
+          }
+        }
+        const loadSources = (sources: Record<string, string>, fingerprint: string) => xirangBaseModelCache.get(fingerprint, sources)
+        const withSources = async <T>(read: () => Promise<T>): Promise<T> => {
+          sourceUsers++
+          try {
+            return await read()
+          } finally {
+            sourceUsers--
+            void pruneSources()
+          }
+        }
+        const accept = (manifest: unknown, raw?: string) => withSources(async () => {
+          assertXirangManifest(manifest)
+          const revision = manifest.refreshRevision ?? 0
+          const previous = acceptedManifest
+          if (revision < failureRevision || (previous && revision <= acceptedRevision)) return
+          let nativeModel = previous?.nativeModel
+          const { snapshot, formal } = await validateRuntimeManifest<Awaited<ReturnType<typeof fromSources>>>(manifest, loadSources, previous, {
+            ...(admittedFormal ? { last: admittedFormal } : {}),
+            async prepare(source, fingerprint) {
+              if (previous?.modelFingerprint !== fingerprint || !nativeModel) nativeModel = (await source.layoutedModel()).$data
+            },
+          })
+          if (revision < failureRevision) return
+          if (!nativeModel) throw new Error('The Xirang runtime has no admitted native model')
+          // The landing model and manifest are published together; no independently hot-loaded model in the Browser.
+          acceptedManifest = { ...snapshot, nativeModel, diagnosticRevision: ++diagnosticRevision, snapshotHash: publishedSnapshotHash(snapshot) }
+          acceptedFile = raw ?? ''
+          acceptedRevision = revision
+          admittedFormal = formal
+          formalRuntime = formal.languageServices
+          activeFingerprints = new Set([snapshot.modelFingerprint,
+            ...[snapshot.model, snapshot.candidate, ...Object.values(snapshot.changes)].flatMap(source =>
+              [source?.sourceFingerprint, source?.diffSourceFingerprint].filter((value): value is string => !!value)),
+          ])
+          xirangProjectionCache.retainFingerprints(activeFingerprints)
+          if (previous) notify()
+        })
+        let startupFile: string | undefined
+        let degradedStartup = false
+        try {
+          startupFile = await fs.readFile(xirangChangeManifest, 'utf8')
+          await accept(JSON.parse(startupFile), startupFile)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          try {
+            // Keep startup diagnostics and independent targets available even without a readable, valid manifest file.
+            await accept(await requestStartupFallback(message), startupFile)
+            degradedStartup = true
+          } catch (fallbackError) {
+            await xirangBaseModelCache.dispose()
+            throw new AggregateError([error, fallbackError], 'Unable to admit the Xirang manifest or its diagnostic fallback')
+          }
+        }
+        process.on('message', onParentMessage)
+        server.httpServer?.once('close', () => {
+          process.off('message', onParentMessage)
+          void xirangBaseModelCache.dispose()
+        })
 
         server.middlewares.use('/__xirang/changes', async (req, res) => {
           try {
@@ -418,7 +514,9 @@ export function LikeC4VitePlugin({
             res.statusCode = 200
             res.setHeader('Content-Type', 'application/json; charset=utf-8')
             res.setHeader('Cache-Control', 'no-store')
-            res.end(acceptedManifestRaw)
+            const snapshot = acceptedManifest!
+            res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+            res.end(JSON.stringify(snapshot))
           } catch (error) {
             const xirangError = error instanceof XirangContractError
               ? error
@@ -428,32 +526,35 @@ export function LikeC4VitePlugin({
             res.end(JSON.stringify({ error: xirangError.message }))
           }
         })
-        const notifyManifest = async (changedPath: string) => {
+        const refreshManifest = (changedPath: string, reconciling = false) => {
           if (changedPath !== xirangChangeManifest) return
-          try {
-            const candidateRaw = await fs.readFile(xirangChangeManifest, 'utf8')
-            if (candidateRaw === acceptedManifestRaw) return
-            const manifest = JSON.parse(candidateRaw) as unknown
-            assertXirangManifest(manifest)
-            await prewarmManifest(manifest)
-            const fingerprints = new Set([
-              manifest.modelFingerprint,
-              ...sourceEntries(manifest).map(([fingerprint]) => fingerprint),
-            ])
-            acceptedManifest = manifest
-            acceptedManifestRaw = candidateRaw
-            xirangProjectionCache.retainFingerprints(fingerprints)
-            await xirangBaseModelCache.retainFingerprints(fingerprints)
-            server.hot.send(xirangChangeManifestChangedEvent, {})
-          } catch (error) {
-            logger.error(String(error))
-          }
+          refresh = refresh.then(async () => {
+            let revision = acceptedRevision + 1
+            try {
+              const raw = await fs.readFile(xirangChangeManifest, 'utf8')
+              if (raw === acceptedFile) return
+              const manifest = JSON.parse(raw) as { refreshRevision?: number }
+              revision = manifest.refreshRevision ?? revision
+              await accept(manifest, raw)
+            } catch (error) {
+              // Rechecking the same failed startup file must not replace the original diagnosis.
+              if (reconciling && degradedStartup) return
+              const message = error instanceof Error ? error.message : String(error)
+              reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', message })
+              logger.error(message)
+            }
+          })
         }
+        const notifyManifest = (changedPath: string) => refreshManifest(changedPath)
         server.watcher.add(xirangChangeManifest)
         server.watcher.on('add', notifyManifest)
         server.watcher.on('change', notifyManifest)
+        refreshManifest(xirangChangeManifest, true)
 
         server.middlewares.use('/__xirang/contract', async (req, res) => {
+          const snapshot = acceptedManifest!
+          res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+          res.setHeader('Cache-Control', 'no-store')
           try {
             if (req.method !== 'GET') {
               throw new XirangContractError(405, 'Method not allowed')
@@ -467,7 +568,7 @@ export function LikeC4VitePlugin({
             }
             assertXirangProject(project, likec4.projects())
             const contract = readXirangContract(
-              acceptedManifest,
+              snapshot,
               source,
               element,
             )
@@ -485,6 +586,26 @@ export function LikeC4VitePlugin({
           }
         })
 
+        server.middlewares.use('/__xirang/export', async (req, res) => {
+          const snapshot = acceptedManifest!
+          res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+          res.setHeader(xirangDiagnosticRevisionHeader, String(snapshot.diagnosticRevision))
+          res.setHeader('Cache-Control', 'no-store')
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          try {
+            if (req.method !== 'GET') throw new XirangContractError(405, 'Method not allowed')
+            const params = new URL(req.url ?? '/', 'http://localhost').searchParams
+            const result = await withSources(() => readViewExport(snapshot, params, loadSources))
+            res.end(JSON.stringify(result))
+          } catch (error) {
+            const xirangError = error instanceof XirangContractError
+              ? error
+              : new XirangContractError(500, 'Unable to export view')
+            res.statusCode = xirangError.statusCode
+            res.end(JSON.stringify({ error: xirangError.message }))
+          }
+        })
+
         server.middlewares.use('/__xirang/projection', async (req, res) => {
           try {
             if (req.method !== 'POST') {
@@ -496,6 +617,9 @@ export function LikeC4VitePlugin({
               req.on('end', resolve)
               req.on('error', reject)
             })
+            const snapshot = acceptedManifest!
+            res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+            res.setHeader('Cache-Control', 'no-store')
             const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
             const parsed = parseProjectionRequest(body)
             if (!parsed.ok) {
@@ -505,16 +629,14 @@ export function LikeC4VitePlugin({
               return
             }
             const project = likec4.projects()[0]!
-            const result = await handleProjection(parsed.request, {
-              readManifest: async () => acceptedManifestRaw,
-              views: likec4.views,
-              loadSources: (sources, fingerprint) => xirangBaseModelCache.get(fingerprint, sources),
+            const result = await withSources(() => handleProjection(parsed.request, {
+              readManifest: async () => JSON.stringify(snapshot),
+              loadSources,
               cache: xirangProjectionCache,
               projectId: project.id,
-            })
+            }))
             res.statusCode = 200
             res.setHeader('Content-Type', 'application/json; charset=utf-8')
-            res.setHeader('Cache-Control', 'no-store')
             res.end(JSON.stringify(result))
           } catch (error) {
             const xirangError = error instanceof XirangContractError
@@ -539,6 +661,7 @@ export function LikeC4VitePlugin({
       }
       // Call when server is ready
       return () => {
+        if (xirangChangeManifest) return
         const hotChannel = server.hot
 
         const isProjectsChange = projectsChangeDetector()

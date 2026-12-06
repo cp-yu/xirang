@@ -1,5 +1,6 @@
 import path from 'path';
 import { FileSystemUtils } from './file-system.js';
+import { formalBaselineDiagnostics, readFormalBaseline } from '../core/model/formal-state.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from '../core/config.js';
 /**
  * Result of validating a change name.
@@ -84,6 +85,14 @@ export async function createChange(projectRoot: string, name: string): Promise<v
   // Check if change already exists
   if (await FileSystemUtils.directoryExists(changeDir)) {
     throw new Error(`Change '${name}' already exists at ${changeDir}`);
+  }
+
+  const baseline = await readFormalBaseline(projectRoot);
+  const errors = formalBaselineDiagnostics(baseline).filter(issue => issue.level === 'ERROR');
+  if (errors.length) {
+    const diagnostics = errors.map(issue => `${issue.code}: ${issue.message}`);
+    if (baseline.exists || errors.some(issue => issue.path === '.')) diagnostics.push('Change creation stopped: the existing Formal model is not a valid baseline. Report the problem and stop here. Do not bypass this check by creating Change files manually, editing or removing the Formal model, or switching to Build. Model repair requires separate user authorization.');
+    throw new Error(diagnostics.join('\n'));
   }
 
   // Create the directory (including parent directories if needed)

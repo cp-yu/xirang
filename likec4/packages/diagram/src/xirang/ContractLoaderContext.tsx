@@ -1,4 +1,4 @@
-import type { DiagramView } from '@likec4/core/types'
+import type { DiagramView, LayoutedLikeC4ModelData } from '@likec4/core/types'
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 export interface XirangContractLink {
@@ -83,6 +83,7 @@ export interface XirangViewDiagnostic {
   path: string
   message: string
   identity?: string
+  source?: 'formal' | 'delta'
 }
 
 export interface XirangViewSource {
@@ -91,7 +92,12 @@ export interface XirangViewSource {
   source: 'semantic-model' | 'change-derived-view' | 'candidate'
   change?: string
   valid: boolean
+  comparisonUnavailable?: boolean
+  targetUnavailable?: boolean
+  lastPublished?: boolean
   semanticModelFingerprint?: string
+  renderFingerprint?: string
+  comparisonRenderFingerprint?: string
   changeFingerprint?: string
   sourceFingerprint?: string
   partitionFingerprints?: Record<string, string>
@@ -112,18 +118,33 @@ export interface XirangViewSource {
   }
   /** Official layouted projection for the current Browser controller state. */
   projection?: DiagramView
+  /** Focus and presentation mode admitted with the displayed Browser projection. */
+  projectionFocus?: string | null
+  projectionPresentationMode?: string
+  viewHasChanges?: boolean
   projectionKey?: string
+  projectionError?: string
   diagnostics: XirangViewDiagnostic[]
   /** Change plan files (design.md, proposal.md, tasks.md). */
   changePlan?: Record<string, string>
 }
 
-/**
- * Contract diagnostics are the ones bound to a Requirement or Scenario identity. The `elements/`
- * partition carries Declaration and Contract alike, so a storage prefix cannot separate them.
- */
-export function isXirangContractDiagnostic(diagnostic: Pick<XirangViewDiagnostic, 'identity'>): boolean {
-  return diagnostic.identity !== undefined && diagnostic.identity.includes('#')
+/** A virtual View root is not an Element and must never become an implicit focus. */
+export function xirangDefaultFocusIdentity(
+  architecture: XirangSemanticModel | undefined,
+  view?: Pick<XirangViewSource, 'roots' | 'virtualRoot'>,
+): string | undefined {
+  if (view?.virtualRoot) return undefined
+  if (view?.roots) return view.roots[0]
+  return architecture?.elements.find(({ declaration }) => declaration.parent === null)?.declaration.identity
+}
+
+export function isEmptyXirangModel(source?: XirangViewSource): boolean {
+  return source?.source === 'semantic-model' && source.valid && source.architecture?.elements.length === 0
+}
+
+export function xirangDiagnosticMessage(diagnostic: XirangViewDiagnostic): string {
+  return diagnostic.source === 'formal' ? `Formal: ${diagnostic.message}` : diagnostic.message
 }
 
 /** Stable refresh key for a Semantic Model or Change-derived View source. */
@@ -148,6 +169,11 @@ export interface XirangChangeSource extends Omit<XirangViewSource, 'id' | 'sourc
 
 export interface XirangRuntimeManifest {
   version: 5
+  refreshRevision?: number
+  diagnosticRevision?: number
+  snapshotHash?: string
+  nativeModel?: LayoutedLikeC4ModelData
+  refreshIssue?: XirangViewDiagnostic
   modelFingerprint: string
   model: XirangViewSource
   authoredViews: Record<string, XirangAuthoredViewDescriptor>
@@ -155,16 +181,36 @@ export interface XirangRuntimeManifest {
   changes: Record<string, XirangChangeSource>
 }
 
+export class XirangSnapshotMismatch extends Error {
+  constructor() { super('Semantic Browser snapshot changed') }
+}
+
 export interface XirangContractLoader {
   /** `null` when the Element has no Contract; one Element carries at most one Contract. */
-  load(project: string, element: string, signal: AbortSignal, source?: string): Promise<XirangContractContent | null>
+  load(project: string, element: string, signal: AbortSignal, source?: string, snapshotHash?: string): Promise<XirangContractContent | null>
   manifest?(signal: AbortSignal): Promise<XirangRuntimeManifest>
   subscribeManifest?(listener: () => void): () => void
 }
 
 const XirangContractLoaderContext = createContext<XirangContractLoader | null>(null)
 
+type BrowserProjection = {
+  viewId: string
+  model: string
+  showDiff: boolean
+  projectionKey?: string
+  revision?: number
+  renderFingerprint?: string
+  frameKey?: string
+  focus?: string | null
+  presentationMode?: string
+  viewHasChanges?: boolean
+  view?: DiagramView
+  error?: string
+}
+
 export interface XirangViewSourceContextValue {
+  manifest?: XirangRuntimeManifest | null
   sources: readonly XirangViewSource[]
   /** Active change inputs, separate from view source identities. */
   changes: readonly XirangChangeSource[]
@@ -175,14 +221,8 @@ export interface XirangViewSourceContextValue {
   /** User-chosen diff display mode; effective mode is clamped per source. */
   mode: XirangViewMode
   setMode(mode: XirangViewMode): void
-  applyBrowserProjection(selection: {
-    viewId: string
-    model: string
-    mode: XirangViewMode
-    showDiff: boolean
-    projectionKey: string
-    view: DiagramView
-  }): void
+  applyBrowserProjection(selection: BrowserProjection & { mode: XirangViewMode }): void
+  refreshManifest(): void
 }
 
 /** Diff display mode of a Xirang source. */
@@ -232,13 +272,7 @@ export function resolveSelectedViewSource(args: {
   sources: readonly XirangViewSource[]
   selectedId: string
   manifest: XirangRuntimeManifest | null
-  browserProjection: {
-    viewId: string
-    model: string
-    showDiff: boolean
-    projectionKey: string
-    view: DiagramView
-  } | null
+  browserProjection: BrowserProjection | null
 }): XirangViewSource {
   const { sources, selectedId, manifest, browserProjection } = args
   const base = sources.find(source => source.id === selectedId) ?? sources[0] ?? modelViewSource
@@ -253,7 +287,15 @@ export function resolveSelectedViewSource(args: {
     : selectedSource
   const viewMeta = selectedId === 'full-model'
     ? undefined
-    : (selectedSource?.authoredViews ?? manifest?.authoredViews)?.[selectedId]
+    : (selectedSource ? selectedSource.authoredViews : manifest?.authoredViews)?.[selectedId]
+  // A Contract file rename can change the manifest without changing the renderable source.
+  // Keep its layout (and open detail dialog) when the published fingerprints still agree.
+  const renderSource = browserProjection.model === 'semantic-model' ? manifest?.model : selectedSource
+  const comparisonLayout = browserProjection.presentationMode === 'diff-only'
+  const renderFingerprint = comparisonLayout ? renderSource?.comparisonRenderFingerprint : renderSource?.renderFingerprint
+  const sameRenderableSource = browserProjection.renderFingerprint !== undefined && browserProjection.renderFingerprint === renderFingerprint
+  const active = browserProjection.revision === undefined || browserProjection.revision === (manifest?.refreshRevision ?? 0)
+    || sameRenderableSource
   return {
     ...(change ?? base),
     id: selectedId,
@@ -267,8 +309,14 @@ export function resolveSelectedViewSource(args: {
       : {}),
     source: browserProjection.model !== 'semantic-model' ? 'change-derived-view' : base.source,
     ...(browserProjection.model !== 'semantic-model' ? { change: browserProjection.model } : {}),
-    projection: browserProjection.view,
-    projectionKey: browserProjection.projectionKey,
+    ...(active && browserProjection.view ? {
+      projection: browserProjection.view,
+      ...(browserProjection.viewHasChanges === undefined ? {} : { viewHasChanges: browserProjection.viewHasChanges }),
+      projectionFocus: browserProjection.focus ?? null,
+      ...(browserProjection.presentationMode ? { projectionPresentationMode: browserProjection.presentationMode } : {}),
+    } : {}),
+    ...(active && browserProjection.projectionKey ? { projectionKey: browserProjection.projectionKey } : {}),
+    ...(active && browserProjection.error ? { projectionError: browserProjection.error } : {}),
   }
 }
 
@@ -281,6 +329,7 @@ const XirangViewSourceContext = createContext<XirangViewSourceContextValue>({
   mode: 'full',
   setMode: () => undefined,
   applyBrowserProjection: () => undefined,
+  refreshManifest: () => undefined,
 })
 
 export function XirangContractLoaderProvider({
@@ -298,19 +347,14 @@ export function XirangContractLoaderProvider({
       && 'changes' in embeddedManifest
       ? embeddedManifest as XirangRuntimeManifest
       : null)
-  const initialSources = initialRuntime ? manifestToSources(initialRuntime) : [modelViewSource]
   const [manifest, setManifest] = useState<XirangRuntimeManifest | null>(initialRuntime)
-  const [sources, setSources] = useState<readonly XirangViewSource[]>(initialSources)
+  const sources = useMemo(() => manifest ? manifestToSources(manifest) : [modelViewSource], [manifest])
   const [selectedId, setSelectedId] = useState('full-model')
   const [mode, setMode] = useState<XirangViewMode>('full')
-  const [browserProjection, setBrowserProjection] = useState<{
-    viewId: string
-    model: string
-    showDiff: boolean
-    projectionKey: string
-    view: DiagramView
-  } | null>(null)
+  const [browserProjection, setBrowserProjection] = useState<BrowserProjection | null>(null)
 
+  const [reload, setReload] = useState(0)
+  const refreshManifest = useCallback(() => setReload(current => current + 1), [])
   useEffect(() => {
     if (!loader.manifest) return
     let controller = new AbortController()
@@ -320,9 +364,20 @@ export function XirangContractLoaderProvider({
       controller = request
       loader.manifest!(request.signal).then(manifest => {
         if (request.signal.aborted) return
-        const next = manifestToSources(manifest)
-        setManifest(manifest)
-        setSources(next)
+        setManifest(current => {
+          if (!current) return manifest
+          if (manifest.diagnosticRevision !== undefined && current.diagnosticRevision !== undefined) {
+            if (manifest.diagnosticRevision <= current.diagnosticRevision) return current
+          } else {
+            if ((manifest.refreshRevision ?? 0) < (current.refreshRevision ?? 0)) return current
+            if (manifest.refreshRevision !== undefined && current.refreshRevision === manifest.refreshRevision
+              && current.snapshotHash === manifest.snapshotHash
+              && current.refreshIssue?.message === manifest.refreshIssue?.message) return current
+          }
+          return current.nativeModel && manifest.nativeModel && current.modelFingerprint === manifest.modelFingerprint
+            ? { ...manifest, nativeModel: current.nativeModel }
+            : manifest
+        })
         setSelectedId(current => isKnownViewId(manifest, current) ? current : 'full-model')
       }).catch(() => undefined)
     }
@@ -332,19 +387,26 @@ export function XirangContractLoaderProvider({
       controller.abort()
       unsubscribe?.()
     }
-  }, [loader])
+  }, [loader, reload])
 
-  const applyBrowserProjection = useCallback((selection: {
-    viewId: string
-    model: string
-    mode: XirangViewMode
-    showDiff: boolean
-    projectionKey: string
-    view: DiagramView
-  }) => {
+  const applyBrowserProjection = useCallback((selection: BrowserProjection & { mode: XirangViewMode }) => {
     setSelectedId(selection.viewId)
     setMode(selection.mode)
-    setBrowserProjection(selection)
+    setBrowserProjection(current => {
+      if (selection.view || selection.error || !current?.view || current.viewId !== selection.viewId) return selection
+      if (selection.renderFingerprint && current.renderFingerprint === selection.renderFingerprint
+        && current.frameKey === selection.frameKey) {
+        // Matching geometry does not prove the new source has the same differences.
+        const { viewHasChanges, ...frame } = current
+        return { ...frame, ...selection,
+          ...(current.model === selection.model && current.revision === selection.revision && viewHasChanges !== undefined
+            ? { viewHasChanges } : {}),
+        }
+      }
+      if (current.model === selection.model && current.presentationMode === selection.presentationMode
+        && current.revision === selection.revision) return current
+      return selection
+    })
   }, [])
 
   const value = useMemo<XirangViewSourceContextValue>(() => {
@@ -355,6 +417,7 @@ export function XirangContractLoaderProvider({
       browserProjection,
     })
     return {
+      manifest,
       sources,
       changes: manifest ? Object.values(manifest.changes) : [],
       candidate: manifest?.candidate ?? null,
@@ -363,8 +426,9 @@ export function XirangContractLoaderProvider({
       mode,
       setMode,
       applyBrowserProjection,
+      refreshManifest,
     }
-  }, [applyBrowserProjection, browserProjection, manifest, mode, selectedId, sources])
+  }, [applyBrowserProjection, browserProjection, manifest, mode, refreshManifest, selectedId, sources])
 
   return (
     <XirangContractLoaderContext.Provider value={loader}>

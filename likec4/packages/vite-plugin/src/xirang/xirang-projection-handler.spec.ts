@@ -16,7 +16,7 @@ function makeManifest(fingerprint = FINGERPRINT) {
   return JSON.stringify({
     version: 5,
     modelFingerprint: fingerprint,
-    model: { contracts: {} },
+    model: { contracts: {}, likec4Sources: { 'model.c4': 'model {}' } },
     authoredViews: {},
     changes: {},
   })
@@ -77,11 +77,10 @@ describe('parseProjectionRequest', () => {
     expect(result.message).toContain('mode')
   })
 
-  it('rejects a missing fingerprint', () => {
-    const result = parseProjectionRequest({ viewId: 'full-model', model: 'semantic-model', mode: 'complete' })
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.message).toContain('expectedFingerprint')
+  it('accepts a latest-snapshot request and still rejects a malformed supplied fingerprint', () => {
+    const request = { viewId: 'full-model', model: 'semantic-model', mode: 'complete' }
+    expect(parseProjectionRequest(request)).toMatchObject({ ok: true })
+    expect(parseProjectionRequest({ ...request, expectedFingerprint: '' })).toMatchObject({ ok: false, statusCode: 400 })
   })
 })
 
@@ -152,7 +151,7 @@ describe('handleProjection', () => {
   function makeContext(overrides: { views?: { diagrams: () => Promise<LayoutedView[]> } } = {}) {
     return {
       readManifest: async () => makeManifest(),
-      views: overrides.views ?? { diagrams: async (_projectId?: string) => [fakeView('full-model')] },
+      loadSources: async () => overrides.views ?? { diagrams: async (_projectId?: string) => [fakeView('full-model')] },
       cache: new ProjectionCache<ReturnType<typeof handleProjection> extends Promise<infer T> ? T : never>(50),
       projectId: 'xirang',
     }
@@ -177,6 +176,38 @@ describe('handleProjection', () => {
     expect(diagrams).not.toHaveBeenCalled()
   })
 
+  it('rejects and invalidates the previous projection revision even with the same Formal fingerprint', async () => {
+    const diagrams = vi.fn(async () => [fakeView('full-model')])
+    const ctx = makeContext({ views: { diagrams } })
+    let refreshRevision = 1
+    ctx.readManifest = async () => JSON.stringify({ ...JSON.parse(makeManifest()), refreshRevision })
+
+    const first = await handleProjection({ ...validRequest, expectedRefreshRevision: 1 }, ctx)
+    refreshRevision = 2
+    await expect(handleProjection({ ...validRequest, expectedRefreshRevision: 1 }, ctx))
+      .rejects.toMatchObject({ statusCode: 409 })
+    expect(diagrams).toHaveBeenCalledTimes(1)
+
+    const next = await handleProjection({ ...validRequest, expectedRefreshRevision: 2 }, ctx)
+    expect(next.projectionKey).not.toBe(first.projectionKey)
+    expect(diagrams).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['candidate', 'change:next'] as const)('never renders another source for unavailable %s', async model => {
+    const diagnostics = [{ message: 'Cannot publish the selected model' }]
+    const unavailable = { diagnostics }
+    const loadSources = vi.fn(async () => ({ diagrams: async () => [fakeView('full-model')] }))
+    const ctx = { ...makeContext(), loadSources, readManifest: async () => JSON.stringify({
+      ...JSON.parse(makeManifest()), candidate: unavailable, changes: { next: unavailable },
+    }) }
+    for (const mode of ['complete', 'complete-with-diff', 'diff-only'] as const) {
+      await expect(handleProjection({ ...validRequest, model, mode }, ctx)).rejects.toMatchObject({
+        statusCode: 422, message: diagnostics[0]!.message,
+      })
+    }
+    expect(loadSources).not.toHaveBeenCalled()
+  })
+
   it('loads a Change target through its root-lowered LikeC4 sources', async () => {
     const diagrams = vi.fn(async () => [fakeView('full-model')])
     const loadSources = vi.fn(async () => ({ diagrams }))
@@ -189,7 +220,6 @@ describe('handleProjection', () => {
         authoredViews: {},
         changes: { next: { likec4Sources: { 'model.c4': 'model {}' } } },
       }),
-      views: { diagrams: vi.fn(async () => []) },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -218,7 +248,6 @@ describe('handleProjection', () => {
           },
         },
       }),
-      views: { diagrams: vi.fn(async () => []) },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -245,7 +274,6 @@ describe('handleProjection', () => {
           },
         },
       }),
-      views: { diagrams: vi.fn(async () => []) },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -289,7 +317,6 @@ describe('handleProjection', () => {
     }
     const make = (mode: ProjectionRequest['mode']) => handleProjection({ ...validRequest, model: 'change:next', mode }, {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache(50),
       projectId: 'xirang',
@@ -331,7 +358,6 @@ describe('handleProjection', () => {
     }
     const context = {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -341,43 +367,6 @@ describe('handleProjection', () => {
     await handleProjection({ ...validRequest, viewId: 'equivalent' }, context)
 
     expect(adhocView.mock.calls[0]?.[0]).toEqual(adhocView.mock.calls[1]?.[0])
-  })
-
-  it('expands in place inside an Authored view through expanded children selectors', async () => {
-    const adhocView = vi.fn(async (_predicates: any[], _projectId?: string) => fakeView('adhoc'))
-    const manifest = {
-      version: 5,
-      modelFingerprint: FINGERPRINT,
-      model: {
-        sourceFingerprint: FINGERPRINT,
-        architecture: { elements: [
-          { declaration: { identity: 'root', parent: null } },
-          { declaration: { identity: 'a', parent: 'root' } },
-          { declaration: { identity: 'a.child', parent: 'a' } },
-          { declaration: { identity: 'b', parent: 'root' } },
-        ] },
-        likec4Sources: { 'model.c4': 'model {}' },
-        likec4ElementPaths: { root: 'root', a: 'root.a', 'a.child': 'root.a.child', b: 'root.b' },
-      },
-      authoredViews: {
-        scoped: { title: 'Scoped', selection: ['root', 'a', 'a.child', 'b'], roots: ['root'], virtualRoot: false },
-      },
-      changes: {},
-    }
-    const context = {
-      readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
-      loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
-      cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
-      projectId: 'xirang',
-    }
-
-    await handleProjection({ ...validRequest, viewId: 'scoped', expanded: ['a'] }, context)
-
-    const predicates = adhocView.mock.calls[0]?.[0] as Array<{ include?: Array<{ ref: { model: string }; selector?: string }> }>
-    const include = predicates[0]?.include ?? []
-    expect(include.map(item => `${item.ref.model}${item.selector ? `:${item.selector}` : ''}`))
-      .toEqual(['root.a', 'root.b', 'root.a:children'])
   })
 
   it('carries every relation from an aggregated official edge as stable Xirang triples', async () => {
@@ -433,19 +422,7 @@ describe('handleProjection', () => {
     )).rejects.toMatchObject({ statusCode: 404 })
   })
 
-  it('delegates to the views service for each unique request', async () => {
-    const diagrams = vi.fn<() => Promise<LayoutedView[]>>()
-      .mockResolvedValue([fakeView('full-model'), fakeView('overview')])
-    const ctx = makeContext({ views: { diagrams } })
 
-    const modelResult = await handleProjection({ ...validRequest, viewId: 'full-model' }, ctx)
-    const overviewResult = await handleProjection({ ...validRequest, viewId: 'overview' }, ctx)
-
-    expect(modelResult.view.id).toBe('full-model')
-    expect(overviewResult.view.id).toBe('overview')
-    // Both were computed (different keys), but only two calls
-    expect(diagrams).toHaveBeenCalledTimes(2)
-  })
 })
 
 describe('handleProjection Candidate sources', () => {
@@ -491,7 +468,6 @@ describe('handleProjection Candidate sources', () => {
     }
     return {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -540,7 +516,6 @@ describe('handleProjection Candidate sources', () => {
     const loadSources = vi.fn(async () => ({ diagrams: async () => [], viewsService: { adhocView } }))
     await handleProjection(baseRequest, {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -577,7 +552,6 @@ describe('handleProjection Candidate sources', () => {
       { viewId: 'scoped', model: 'change:next', mode: 'complete', focus: null, expanded: [], expectedFingerprint: FINGERPRINT },
       {
         readManifest: async () => JSON.stringify(manifest),
-        views: { diagrams: async () => [] },
         loadSources: async () => ({ diagrams: async () => [], viewsService: { adhocView } }),
         cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
         projectId: 'xirang',
@@ -686,7 +660,6 @@ describe('handleProjection Candidate sources', () => {
           diff: { entries: [{ kind: 'element-declaration', identity: 'removed' }] },
         },
       }),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -731,7 +704,6 @@ describe('handleProjection Candidate sources', () => {
           diff: { entries: [{ kind: 'element-declaration', identity: 'a.child' }] },
         },
       }),
-      views: { diagrams: async () => [] },
       loadSources,
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -800,7 +772,6 @@ describe('official LikeC4 pipeline integration', () => {
     }
     const makeContext = () => ({
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async (input: Record<string, string>) => (await import('@likec4/language-services/node')).fromSources(input),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -850,6 +821,209 @@ describe('official LikeC4 pipeline integration', () => {
     await likec4.dispose()
   })
 
+  it('keeps the Authored boundary on focus, expansion, singleton views and failed Candidate union layout', async () => {
+    const { fromSources } = await import('@likec4/language-services/node')
+    const sources = {
+      'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',
+      'model.c4': `specification { element part }
+        model {
+          root = part 'Root' {
+            group = part 'Group' {
+              keep = part 'Keep'
+              excluded = part 'Excluded'
+            }
+            peer = part 'Peer'
+          }
+        }
+        views { view sole { include * } }`,
+    }
+    const authoredViews = {
+      scoped: { title: 'Scoped', selection: ['root', 'group', 'keep', 'peer'], roots: ['root'], virtualRoot: false },
+      sole: { title: 'One', selection: ['root'], roots: ['root'], virtualRoot: false },
+      'sole.item': { title: 'Same one', selection: ['root'], roots: ['root'], virtualRoot: false },
+    }
+    const architecture = { elements: Object.entries({ root: null, group: 'root', keep: 'group', excluded: 'group', peer: 'root' })
+      .map(([identity, parent]) => ({ declaration: { identity, parent } })) }
+    const likec4ElementPaths = { root: 'root', group: 'root.group', keep: 'root.group.keep', excluded: 'root.group.excluded', peer: 'root.peer' }
+    const base = { architecture, authoredViews, likec4ElementPaths, likec4Sources: sources }
+    const derived = { ...base, diffSourceFingerprint: 'union', diffLikec4Sources: sources, diffArchitecture: architecture,
+      diffLikec4ElementPaths: likec4ElementPaths,
+      diff: { entries: [{ kind: 'element-declaration', identity: 'excluded', operation: 'MODIFIED' }] } }
+    const manifest = {
+      version: 5, modelFingerprint: FINGERPRINT, model: base, authoredViews, candidate: derived, changes: { demo: derived },
+    }
+    const likec4 = await fromSources(sources, { throwIfInvalid: true })
+    const failure = new Error('Union layout failed')
+    const context = {
+      readManifest: async () => JSON.stringify(manifest),
+      loadSources: async () => likec4,
+      cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100),
+      projectId: 'xirang',
+    }
+    const request = { viewId: 'scoped', focus: null, expanded: [] }
+    const titles = async (result: ReturnType<typeof handleProjection>) => (await result).view.nodes.map(node => node.title).sort()
+    try {
+      for (const model of ['semantic-model', 'candidate', 'change:demo'] as const) {
+        const modes = model === 'semantic-model' ? ['complete'] as const : ['complete', 'complete-with-diff', 'diff-only'] as const
+        for (const mode of modes) {
+          expect(await titles(handleProjection({ ...request, model, mode, focus: 'group' }, context))).toEqual(['Group', 'Keep'])
+          expect(await titles(handleProjection({ ...request, model, mode, expanded: ['group'] }, context))).toEqual(['Group', 'Keep', 'Peer'])
+        }
+        for (const viewId of ['sole', 'sole.item']) {
+          expect(await titles(handleProjection({ ...request, model, viewId, mode: 'complete' }, context))).toEqual(['Root'])
+        }
+      }
+      derived.diff.entries.push(...['keep', 'peer'].map(identity => ({ kind: 'element-declaration', identity, operation: 'MODIFIED' })))
+      const retry = {
+        ...context,
+        cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100),
+        loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union'
+          ? { diagrams: async () => [], viewsService: { adhocView: async () => { throw failure } } }
+          : likec4,
+      }
+      const difference = { ...request, model: 'candidate', mode: 'diff-only' } as const
+      expect(await titles(handleProjection(difference, retry))).toEqual(['Group', 'Keep', 'Peer', 'Root'])
+      expect(await titles(handleProjection({ ...difference, focus: 'group' }, retry))).toEqual(['Group', 'Keep'])
+      await expect(handleProjection({ ...difference, model: 'change:demo' }, retry)).rejects.toBe(failure)
+    } finally {
+      await likec4.dispose()
+    }
+  })
+
+  it('keeps selected endpoints and their relationship without adding omitted ancestors in any Authored projection', async () => {
+    const { fromSources } = await import('@likec4/language-services/node')
+    const { readViewExport } = await import('./view-export')
+    const sources = {
+      'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',
+      'model.c4': `specification { element part }
+        model {
+          root = part 'Root' {
+            group = part 'Excluded container' {
+              keep = part 'Keep'
+              excluded = part 'Another excluded element'
+            }
+            peer = part 'Peer'
+          }
+          root.group.keep -> root.peer 'relates'
+        }`,
+    }
+    const likec4ElementPaths = { root: 'root', group: 'root.group', keep: 'root.group.keep', excluded: 'root.group.excluded', peer: 'root.peer' }
+    const architecture = { elements: Object.entries({ root: null, group: 'root', keep: 'group', excluded: 'group', peer: 'root' })
+      .map(([identity, parent]) => ({ declaration: { identity, parent } })) }
+    const authoredViews = { leaves: { title: 'Leaves', selection: ['keep', 'peer'], roots: ['keep', 'peer'], virtualRoot: true } }
+    const base = { architecture, authoredViews, likec4ElementPaths, likec4Sources: sources }
+    const derived = { ...base, diffSourceFingerprint: 'union', diffLikec4Sources: sources, diffArchitecture: architecture,
+      diffLikec4ElementPaths: likec4ElementPaths,
+      diff: { entries: [{ kind: 'section', identity: 'excluded#Rule', operation: 'MODIFIED' as const }] } }
+    const manifest = { version: 5 as const, modelFingerprint: FINGERPRINT, model: base, authoredViews,
+      candidate: derived, changes: { demo: derived } }
+    const likec4 = await fromSources(sources, { throwIfInvalid: true })
+    const context = {
+      readManifest: async () => JSON.stringify(manifest), loadSources: async () => likec4,
+      cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100), projectId: 'xirang',
+    }
+    const request = { viewId: 'leaves', focus: null, expanded: [] } as const
+    try {
+      for (const model of ['semantic-model', 'candidate', 'change:demo'] as const) {
+        for (const mode of (model === 'semantic-model' ? ['complete'] as const : ['complete', 'complete-with-diff', 'diff-only'] as const)) {
+          const result = await handleProjection({ ...request, model, mode, expanded: [] }, context)
+          expect(result.view.nodes.map(node => node.title).sort()).toEqual(['Keep', 'Peer'])
+          expect(result.view.edges).toHaveLength(mode === 'diff-only' ? 0 : 1)
+          expect(result.viewHasChanges).toBe(model === 'semantic-model' ? undefined : false)
+        }
+      }
+      derived.diff.entries.push(...['keep', 'peer'].map(id => ({ kind: 'section', identity: `${id}#Rule`, operation: 'MODIFIED' as const })))
+      const retry = {
+        ...context, cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100),
+        loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union'
+          ? { diagrams: async () => [], viewsService: { adhocView: async () => { throw new Error('Union rejected') } } }
+          : likec4,
+      }
+      const result = await handleProjection({ ...request, model: 'candidate', mode: 'diff-only', expanded: [] }, retry)
+      expect(result.view.nodes.map(node => node.title).sort()).toEqual(['Keep', 'Peer'])
+      expect(result.view.edges).toHaveLength(0)
+      expect(result.viewHasChanges).toBe(true)
+      const tree = await readViewExport(manifest, new URLSearchParams({ project: 'xirang', view: 'leaves', format: 'tree' }), async () => likec4)
+      expect(JSON.stringify(tree)).toContain('Keep')
+      expect(JSON.stringify(tree)).toContain('Peer')
+      expect(JSON.stringify(tree)).not.toContain('Excluded container')
+    } finally {
+      await likec4.dispose()
+    }
+  })
+
+  it.each(['ADDED', 'REMOVED'] as const)('renders a sole %s Authored relationship with mapped endpoints, not an unchanged reverse edge', async operation => {
+    const unchanged = `root.peer -[invokes]-> root.group 'invokes'
+      root.group -[invokes]-> root.peer 'invokes'`
+    const { fromSources } = await import('@likec4/language-services/node')
+    const sources = {
+      'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',
+      'model.c4': `specification {
+          element part
+          relationship invokes
+        }
+        model { root = part 'Root' {
+          group = part 'Group' { hidden = part 'Hidden' }
+          peer = part 'Peer'
+          other = part 'Unchanged'
+        } }`,
+      'relations.c4': `model {
+        root.group.hidden -[invokes]-> root.peer 'invokes'
+        ${unchanged}
+      }`,
+    }
+    const target = operation === 'REMOVED' ? { ...sources, 'relations.c4': `model { ${unchanged} }` } : sources
+    const likec4ElementPaths = { root: 'root', group: 'root.group', hidden: 'root.group.hidden', peer: 'root.peer', other: 'root.other' }
+    const architecture = { elements: Object.entries({ root: null, group: 'root', hidden: 'group', peer: 'root', other: 'root' })
+      .map(([identity, parent]) => ({ declaration: { identity, parent } })) }
+    const authoredViews = { scoped: { title: 'Scoped', selection: ['group', 'peer', 'other'], roots: ['group', 'peer', 'other'], virtualRoot: true } }
+    const base = { architecture, authoredViews, likec4ElementPaths, likec4Sources: target }
+    const triple = 'hidden|invokes|peer'
+    const derived = { ...base, diffSourceFingerprint: 'union', diffLikec4Sources: sources, diffArchitecture: architecture,
+      diffLikec4ElementPaths: likec4ElementPaths, diff: { entries: [{ kind: 'relationship', identity: triple, operation }] } }
+    const manifest = { version: 5 as const, modelFingerprint: FINGERPRINT, model: base, authoredViews,
+      candidate: derived, changes: { demo: derived } }
+    const union = await fromSources(sources, { throwIfInvalid: true })
+    const targetModel = target === sources ? union : await fromSources(target, { throwIfInvalid: true })
+    const assertDiff = async (result: ReturnType<typeof handleProjection>, hasEdge: boolean) => {
+      const { view, viewHasChanges } = await result
+      expect(viewHasChanges).toBe(true)
+      expect(view.nodes.map(node => node.title).sort()).toEqual(['Group', 'Peer'])
+      expect(view.edges.map(edge => ({ source: edge.source, target: edge.target, metadata: 'metadata' in edge ? edge.metadata : undefined }))).toEqual(hasEdge ? [{
+        source: 'root.group', target: 'root.peer', metadata: expect.objectContaining({
+          xirangRelations: expect.arrayContaining([triple, 'group|invokes|peer']), xirangOperation: operation,
+        }),
+      }] : [])
+      const expectedEdges = view.edges.map(edge => edge.id)
+      expect(view.nodes.flatMap(node => node.inEdges)).toEqual(expectedEdges)
+      expect(view.nodes.flatMap(node => node.outEdges)).toEqual(expectedEdges)
+    }
+    const request = { viewId: 'scoped', focus: null, expanded: [], mode: 'diff-only' } as const
+    const context = {
+      readManifest: async () => JSON.stringify(manifest),
+      loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union' ? union : targetModel,
+      cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100), projectId: 'xirang',
+    }
+    try {
+      for (const model of ['candidate', 'change:demo'] as const) {
+        await assertDiff(handleProjection({ ...request, model, expanded: [] }, context), true)
+        for (const mode of ['complete', 'complete-with-diff'] as const) {
+          const { view } = await handleProjection({ ...request, mode, model, expanded: [] }, context)
+          expect(view.edges).toContainEqual(expect.objectContaining({ source: 'root.peer', target: 'root.group' }))
+        }
+      }
+      const retry = { ...context, cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100),
+        loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union'
+          ? { diagrams: async () => [], viewsService: { adhocView: async () => { throw new Error('Union rejected') } } }
+          : targetModel,
+      }
+      await assertDiff(handleProjection({ ...request, model: 'candidate', expanded: [] }, retry), operation === 'ADDED')
+    } finally {
+      if (targetModel !== union) await targetModel.dispose()
+      await union.dispose()
+    }
+  })
+
   it('lays out a virtualRoot Authored selection through official Graphviz without a synthetic Element', { timeout: 120_000 }, async () => {
     const sources = {
       'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',
@@ -887,7 +1061,6 @@ describe('official LikeC4 pipeline integration', () => {
     }
     const context = {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async (input: Record<string, string>) => (await import('@likec4/language-services/node')).fromSources(input),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',
@@ -944,7 +1117,6 @@ describe('official LikeC4 pipeline integration', () => {
     }
     const context = {
       readManifest: async () => JSON.stringify(manifest),
-      views: { diagrams: async () => [] },
       loadSources: async (input: Record<string, string>) => (await import('@likec4/language-services/node')).fromSources(input),
       cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(50),
       projectId: 'xirang',

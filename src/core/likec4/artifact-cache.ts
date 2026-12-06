@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { generateLikeC4 } from './generator.js';
 import { likec4CacheDir } from './paths.js';
-import type { SemanticModel } from '../model/types.js';
 import { runLikeC4, type LikeC4Runner } from '../../commands/arch/runner.js';
 
 async function publishDirectory(source: string, target: string): Promise<void> {
@@ -33,30 +31,41 @@ async function publishDirectory(source: string, target: string): Promise<void> {
   }
 }
 
-/** Generate and validate a complete cache before replacing the last-known-good contents. */
-export async function generateLikeC4Artifacts(
+export function publishLikeC4Artifacts(
   projectRoot: string,
-  model: SemanticModel,
-  runner: LikeC4Runner = runLikeC4,
-  publisher: (source: string, target: string) => Promise<void> = publishDirectory,
+  sources: Iterable<readonly [string, string]>,
+  runner?: LikeC4Runner,
+  publisher?: (source: string, target: string) => Promise<void>,
 ): Promise<string> {
-  const target = likec4CacheDir(projectRoot);
+  return publishLikeC4Directory(likec4CacheDir(projectRoot), sources, { runner, publisher, restoreOnFailure: true });
+}
+
+/** Generate and validate a complete cache from sources, independently of any previous cache. */
+export async function publishLikeC4Directory(
+  target: string,
+  sources: Iterable<readonly [string, string]>,
+  options: { runner?: LikeC4Runner; publisher?: (source: string, target: string) => Promise<void>; restoreOnFailure?: boolean } = {},
+): Promise<string> {
   const parent = path.dirname(target);
+  const { runner = runLikeC4, publisher = publishDirectory, restoreOnFailure = false } = options;
+  if (!(await fs.lstat(parent)).isDirectory()) throw new Error(`Unsafe LikeC4 cache parent: ${parent}`);
+  const current = await fs.lstat(target).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (current && !current.isDirectory()) throw new Error(`Unsafe LikeC4 cache directory: ${target}`);
   const staging = await fs.mkdtemp(path.join(parent, '.cache-likec4-staging-'));
   let backup: string | undefined;
   let publishing = false;
   let retainBackup = false;
   try {
-    for (const [file, content] of generateLikeC4(model)) {
+    for (const [file, content] of sources) {
       await fs.writeFile(path.join(staging, file), content, 'utf8');
     }
-    await runner(['validate', staging, '--no-layout']);
+    if (restoreOnFailure) await runner(['validate', staging, '--no-layout']);
+    else await runner(['validate', staging, '--no-layout', '--json'], { captureFailureOutput: true });
 
-    const hadTarget = await fs.stat(target).then(stat => stat.isDirectory()).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return false;
-      throw error;
-    });
-    if (hadTarget) {
+    if (restoreOnFailure && current) {
       backup = await fs.mkdtemp(path.join(parent, '.cache-likec4-backup-'));
       await fs.cp(target, backup, { recursive: true });
     }
@@ -65,7 +74,7 @@ export async function generateLikeC4Artifacts(
     await publisher(staging, target);
     return target;
   } catch (error) {
-    if (publishing) {
+    if (restoreOnFailure && publishing) {
       try {
         if (backup) await publishDirectory(backup, target);
         else await fs.rm(target, { recursive: true, force: true });

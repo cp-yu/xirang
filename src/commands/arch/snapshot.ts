@@ -195,10 +195,6 @@ export async function snapshotArchitecture(
   projectRoot: string,
 ): Promise<ArchitectureSnapshotResult> {
   const model = await readValidArchitecture(projectRoot);
-  if (model.elements.length === 0) {
-    throw new Error('Semantic Model unavailable: no Elements found');
-  }
-
   const elements = buildModelTree(model);
   const relations = sortArchitectureRelationships(model.relationships);
   const elementKinds = model.elementKinds.map(kind => ({ ...kind }));

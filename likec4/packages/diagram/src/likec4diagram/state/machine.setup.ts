@@ -228,6 +228,7 @@ export type Events =
     source?: 'editor' | 'external' | 'projection'
     anchorIdentity?: string | null
     initialProjection?: boolean
+    projectionFocus?: string | null
   }
   | {
     // Same as 'update.view', but with XYFlow nodes and edges
@@ -236,6 +237,7 @@ export type Events =
     source?: 'editor' | 'external' | 'projection'
     anchorIdentity?: string | null
     initialProjection?: boolean
+    projectionFocus?: string | null
     xynodes: Types.Node[]
     xyedges: Types.Edge[]
   }
@@ -251,7 +253,7 @@ export type Events =
   | { type: 'navigate.to'; viewId: ViewId; fromNode?: NodeId | undefined; focusOnElement?: Fqn | undefined; focusIdentity?: string | undefined }
   | { type: 'navigate.focus'; focusIdentity: string | null; replaceHistory?: boolean }
   | { type: 'expand.toggle'; identity: string }
-  | { type: 'expand.set'; expanded: ReadonlySet<string> }
+  | { type: 'expand.set'; expanded: ReadonlySet<string>; restore?: boolean }
   | { type: 'navigate.back' }
   | { type: 'navigate.forward' }
   | { type: 'layout.align'; mode: AlignmentMode }
@@ -283,6 +285,8 @@ export type Events =
 export type EmittedEvents =
   | { type: 'initialized'; instance: XYFlowInstance }
   | { type: 'navigateTo'; viewId: ViewId }
+  | { type: 'focusRequested'; identity: string | null }
+  | { type: 'expansionRequested'; expanded: ReadonlySet<string> }
   | { type: 'openSource'; params: OpenSourceParams }
   | { type: 'paneClick' }
   | { type: 'nodeClick'; node: DiagramNode; xynode: Types.Node; ctrlKey?: boolean }

@@ -23,7 +23,7 @@ Definition projection SHALL 使用有效 architecture.outline.definitionDepth，
 
 ### Section: Edge Cases and Exception Handling
 
-非法 --definition-depth（负数或非整数）SHALL 非零退出并说明合法值，不静默替换为默认。配置字段非法时按项目配置普通读取规则告警并回退 2。Formal Model 缺失或无效 SHALL 非零退出并报告模型错误，不以空 outline 代替完整模型。depth 0 是合法值，仅加载 Project Root Definition，全部 descendants 仍可发现，其他展开按各自选项返回。
+非法 --definition-depth（负数或非整数）SHALL 非零退出并说明合法值，不静默替换为默认。配置字段非法时按项目配置普通读取规则告警并回退 2。已初始化且无语义内容时 SHALL 成功返回空层级与零计数；无工作区、来源不安全、不可读或内容无效时 SHALL 非零退出并报告实际错误。depth 0 是合法值，仅加载 Project Root Definition，全部 descendants 仍可发现，其他展开按各自选项返回。
 
 ### Section: Key Acceptance Cases
 
@@ -41,9 +41,9 @@ Definition projection SHALL 使用有效 architecture.outline.definitionDepth，
 
 显式深度 0 只加载 Project Root；全部 descendants 保持导航可见，所选 Relationships/Metamodel 完整返回。
 
-#### Acceptance Case: 非法深度与模型缺失
+#### Acceptance Case: 非法深度、空模型与读取失败
 
-命令深度 -1 或非整数时失败；模型缺失时失败并诊断，均不输出伪造空模型。
+命令深度 -1 或非整数时失败；已 setup 的空模型返回空层级；现存来源读取失败则报告错误，不返回伪造的空层级。
 
 #### Acceptance Case: 确定性与跨平台只读
 

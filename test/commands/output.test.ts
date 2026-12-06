@@ -34,6 +34,8 @@ let root: string;
 beforeEach(async () => { root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-output-'))); });
 afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 it('creates changes without success receipts in either mode', async () => {
+  await fs.mkdir(path.join(root, '.xirang'));
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
   for (const json of [[], ['--json']]) {
     const name = json.length ? 'json-change' : 'text-change';
     expect(await runCLI(['new', 'change', name, ...json], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
@@ -1286,7 +1288,10 @@ it('reports only Goals progress on abandonment even when task layout is invalid'
 it('rejects invalid final archive validation without moving the active Change', async () => {
   const active = path.join(root, '.xirang', 'changes', 'invalid');
   await fs.mkdir(active, { recursive: true });
-  await fs.writeFile(path.join(active, '.delta-noop'), '');
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
+  const metamodel = path.join(active, 'metamodel');
+  await fs.mkdir(metamodel);
+  await fs.writeFile(path.join(metamodel, 'project.md'), '---\noperation: ADDED\nentity: element-kind\nidentity: project\nroot: true\ncontract: optional\n---\n');
   for (const json of [[], ['--json']]) {
     const result = await runCLI(['archive', 'invalid', '--yes', '--quick', ...json], { cwd: root });
     expect(result.exitCode).toBe(1);

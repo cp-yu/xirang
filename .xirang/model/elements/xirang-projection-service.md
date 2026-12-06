@@ -128,25 +128,37 @@ Web SHALL 由服务端根据 View Selection、Model Selection、Presentation Mod
 
 ### Section: 原子刷新基础 LikeC4 缓存
 
-Web 服务端 SHALL 在受管 Semantic Model、Authored View、Relationship、Metamodel、Contract、Candidate 或活动 Change source 变化时合并连续事件，依据显式生成文件清单完整重建基础 `.cache-likec4` 内容，并在临时目录校验成功后以保留 live 目录身份的方式原子发布：每个生成文件先写入 live 目录内的同目录临时文件再 rename 覆盖，SHALL NOT 整体 rename 或删除被监听的 live 目录；发布后失效旧 fingerprint 对应的 runtime projections。发布失败时 SHALL 从 last-known-good 备份恢复 live 内容、发布结构化 diagnostics，并在源修复后自动重试；恢复也失败时 SHALL 保留备份目录并报告包含发布与恢复错误的复合失败。
+Browser 的 LikeC4 磁盘缓存 SHALL 只从当前权威语义来源文本重建，不从旧缓存恢复，也不为恢复保留磁盘备份。Web 服务端 SHALL 合并受管 Semantic Model、Authored View、Relationship、Metamodel、Contract、Candidate 或活动 Change 的连续变化，依据显式生成文件清单生成基础 `.cache-likec4` 并先在临时目录验证整个新缓存。替换单个生成文件使用同目录临时文件和 rename，不整体替换被监听的 live 目录。
+
+成功发布后，Browser SHALL 原子接受完整的新快照，失效旧 fingerprint 对应的 runtime projections。首屏、后续投影及比较 SHALL 共用同一次已验证且已发布的快照，不回退到磁盘缓存。发布前 SHALL 验证每个可呈现来源，包括用于比较的来源；比较与依赖 Formal 的 Change 目标不得使用未发布的 Formal。清单、请求新鲜度判断与缓存键必须对应实际可渲染的完整来源。合法空模型是可发布的当前快照。
+
+服务端 SHALL 仅提供请求到达时最新成功发布的快照。新版发布后替换旧版，不保存旧版本供回读。HTML、清单及单独加载的语义内容 SHALL 标识同一快照的版本 hash；Browser 收到不一致的 hash 时不得将内容拼入当前页面，SHALL 重新取得最新完整快照并统一更新首页、投影、详情与比较。失败的发布尝试没有新的版本 hash，错误另行报告。
+
+来源解析、构建或发布失败时，Browser SHALL 报告具体原因，不把半成品或未验证的旧磁盘缓存当作当前 Browser 结果。下一次受管来源修复后 SHALL 从来源文本完整重建，不依赖失败前后的磁盘缓存内容。
 
 - **模型变化后刷新 Browser**
 
-  - 一个受管模型 source 发生变化且完整缓存重建成功
-  - 服务端原子替换基础缓存、重建 manifest、失效旧 projections 并发送一次 HMR 更新
+  - 一个受管模型来源发生变化且完整缓存重建成功
+  - 服务端发布完整缓存与新 manifest、失效旧 projections 并发送一次 HMR 更新
   - Browser 无需重启即可呈现新模型
 
-- **发布保持被监听目录稳定**
+- **请求期间发布新版**
 
-  - 服务端在递归 watcher 监听 live 目录期间重建基础缓存
-  - 发布以 live 目录内逐文件临时文件 rename 完成，SHALL NOT 整体 rename 或删除被监听目录
-  - watcher 不因 backup 目录被清理而报未处理错误
+  - Browser 正显示旧版，Contract 或首页资源到达服务端前成功发布新版
+  - 服务端返回新版和新 hash；Browser 不在旧内容上显示新版片段，重新取得新版后统一呈现
+  - 仅修改 Candidate 或 Change 而 Formal 不变时，仍以整份快照的 hash 判定
 
-- **重建失败**
+- **重建失败后再次构建**
 
-  - 新 source 无法解析、验证或生成完整 LikeC4 cache
-  - 当前 last-known-good cache 保持可用
-  - Browser 显示结构化 diagnostics，且不读取半成品
+  - 来源无效，或一次或多次构建或发布失败
+  - Browser 报告实际失败，不接受不完整的结果
+  - 随后的有效输入可完整重建，哪怕语义与上次显示的内容相同；不读取旧缓存作为恢复来源
+
+- **派生来源或发布失败**
+
+  - Candidate 或 Change 的生成内容验证失败时，该来源报告具体原因，不把 Formal 图当作其结果
+  - 缓存发布或清单发布失败时，首屏及已打开页面均不得显示失败版本；Browser 报告实际故障
+  - Formal 未能发布时，自身可发布的 Candidate 仍可显示独立目标；比较不得使用失败版本的 Formal
 
 - **跨平台处理缓存路径**
 

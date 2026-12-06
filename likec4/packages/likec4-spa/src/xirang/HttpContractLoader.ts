@@ -1,5 +1,6 @@
 import type { XirangContractContent, XirangRuntimeManifest, XirangContractLoader } from '@likec4/diagram'
 import { xirangChangeManifestChangedEvent } from '@likec4/vite-plugin/protocol'
+import { assertSnapshotResponse } from './assertSnapshotResponse'
 
 export interface XirangHotChannel {
   on(event: string, listener: (payload: any) => void): void
@@ -13,10 +14,11 @@ export class HttpContractLoader implements XirangContractLoader {
   ) {}
 
   /** 404 is the "no Contract" answer, not a failure: one Element carries at most one Contract. */
-  async load(project: string, element: string, signal: AbortSignal, source?: string): Promise<XirangContractContent | null> {
+  async load(project: string, element: string, signal: AbortSignal, source?: string, snapshotHash?: string): Promise<XirangContractContent | null> {
     const query = new URLSearchParams({ project, element })
     if (source !== undefined) query.set('source', source)
     const response = await this.fetcher.call(globalThis, `/__xirang/contract?${query}`, { signal })
+    assertSnapshotResponse(response, snapshotHash)
     const payload = await response.json() as XirangContractContent | { error?: string }
     if (!response.ok) {
       if (response.status === 404) return null

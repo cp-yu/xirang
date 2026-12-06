@@ -138,7 +138,8 @@ test('opens relative Contract references from nested and duplicate footnotes by 
 test('opens relative Contract references with explicit feedback when an advertised Contract disappears', async ({ page }) => {
   await page.route('**/__xirang/contract?**', async route => {
     if (new URL(route.request().url()).searchParams.get('element') === 'single') {
-      await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Contract not found' }) })
+      const response = await route.fetch()
+      await route.fulfill({ response, status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Contract not found' }) })
     } else {
       await route.continue()
     }
@@ -157,6 +158,67 @@ test('opens relative Contract references with explicit feedback when an advertis
   await dialog.getByRole('tab', { name: 'Properties', exact: true }).click()
   await expect(dialog.getByRole('tab', { name: 'Properties', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(dialog).toContainText('Single Contract')
+})
+
+test('opens relative Contract references without mixing a late response into the previous snapshot', async ({ page }) => {
+  // The hash mismatch alone must trigger the refresh, even without the HMR notification.
+  await page.routeWebSocket('**', () => {})
+  await page.goto('/view/full-model/?view=index')
+  const node = page.locator('.react-flow__node[data-xirang-identity="single"]')
+  await expect(node).toBeVisible()
+  await node.click()
+  await expect(node).toHaveClass(/selected/)
+  await node.click()
+  const dialog = page.locator('dialog[open]')
+  const file = path.resolve('test/fixtures/contract-browser/.xirang/model/elements/single.md')
+  const original = await fs.readFile(file, 'utf8')
+  const before = (await page.request.get('/__xirang/changes')).headers()['x-xirang-snapshot']
+  const contractStarted = Promise.withResolvers<void>()
+  const releaseContract = Promise.withResolvers<void>()
+  const releaseManifest = Promise.withResolvers<void>()
+  const reloadRequested = Promise.withResolvers<void>()
+  const contractDelivered = Promise.withResolvers<{ hash: string | undefined; text: string }>()
+  await page.route('**/__xirang/changes', async route => {
+    reloadRequested.resolve()
+    await releaseManifest.promise
+    await route.continue().catch(() => undefined)
+  })
+  await page.route('**/__xirang/contract?**', async route => {
+    contractStarted.resolve()
+    await releaseContract.promise
+    const response = await route.fetch()
+    const text = await response.text()
+    await route.fulfill({ response, body: text })
+    contractDelivered.resolve({ hash: response.headers()['x-xirang-snapshot'], text })
+  })
+
+  const newerTitle = 'Updated Single Contract'
+  const newerBody = 'This Contract belongs only to the newly published snapshot.'
+  try {
+    await dialog.getByRole('tab', { name: 'Contracts' }).click()
+    await contractStarted.promise
+    await fs.writeFile(file, original.replace('title: Single Contract', 'title: ' + newerTitle)
+      .replace('The fixture SHALL expose one Element Contract through the Semantic Browser.', newerBody))
+    await expect.poll(async () => (await page.request.get('/__xirang/changes')).headers()['x-xirang-snapshot'],
+      { timeout: 20_000 }).not.toBe(before)
+    releaseContract.resolve()
+    const delivered = await contractDelivered.promise
+    expect(delivered.hash).not.toBe(before)
+    expect(delivered.text).toContain(newerBody)
+    // The late Contract response must trigger a full refresh without HMR.
+    await reloadRequested.promise
+    await expect(dialog).toContainText('Loading…')
+    await expect(page.getByText(newerBody, { exact: true })).toHaveCount(0)
+    await expect(node).toContainText('Single Contract')
+    releaseManifest.resolve()
+    await expect(node).toContainText(newerTitle)
+    await expect(page.getByText(newerBody, { exact: true })).toBeVisible()
+  } finally {
+    releaseContract.resolve()
+    releaseManifest.resolve()
+    await fs.writeFile(file, original)
+    await waitForRuntimeSettled(page)
+  }
 })
 
 test('opens relative Contract references without replaying a pending anchor after a source refresh', async ({ page }) => {
@@ -243,7 +305,8 @@ for (const model of ['candidate', 'change:browser-change']) {
       : 'test/fixtures/contract-browser/.xirang/changes/browser-change/elements/capability.leaf.md')
     const original = await fs.readFile(file, 'utf8')
     try {
-      await page.goto(`/view/full-model/?model=${model}`)
+      // Exercise Contract recovery without the Complete-with-diff panel covering the target node.
+      await page.goto(`/view/full-model/?model=${model}&mode=complete`)
       const node = page.locator('.react-flow__node[data-xirang-identity="single"]')
       await expect(node).toBeVisible({ timeout: 20_000 })
       await node.click()

@@ -11,10 +11,10 @@ definition: Semantic Validation 定义 Semantic Model 语义验证器的检查�
 
 ### Section: 语义验证器 SHALL 检查 ownership cardinality
 
-语义验证器 SHALL 将层级 containment 解释为 abstraction/refinement，而非 domain ownership。新版 model SHALL 恰有一个 Project Root；每个非 root element SHALL 恰有一个 parent，containment SHALL 无环，并 SHALL 遵守 Metamodel 中显式声明的 parent/child constraints。
+语义验证器 SHALL 将层级 containment 解释为 abstraction/refinement，而非 domain ownership。语义内容为空时校验通过；非空模型 SHALL 恰有一个 Project Root；每个非 root element SHALL 恰有一个 parent，containment SHALL 无环，并 SHALL 遵守 Metamodel 中显式声明的 parent/child constraints。
 
 - **检测缺失 Project Root**
-  - 新版 model 不包含 Project Root
+  - 模型已有语义内容（例如仅声明根 Kind `hello-project`），但没有 Project Root Element 实例
   - SHALL 返回 `MISSING_PROJECT_ROOT` ERROR
 
 - **检测多个 Project Roots**
@@ -34,9 +34,10 @@ definition: Semantic Validation 定义 Semantic Model 语义验证器的检查�
   - SHALL 返回 `INVALID_CONTAINMENT` ERROR
 
 - **Root 缺失或重复**
-  - model 不包含 Project Root 或包含多个 Project Roots
+  - 非空模型不包含 Project Root 或包含多个 Project Roots
   - validation SHALL 返回 ERROR
   - SHALL 列出检测到的 root element IDs
+
 ### Section: 验证器 SHALL 检测 precedes cycle
 
 验证器 SHALL 确保 `precedes` relations 形成有向无环图，并 SHALL 对任意 element kinds 使用 canonical identity 报告 path。
@@ -96,6 +97,7 @@ definition: Semantic Validation 定义 Semantic Model 语义验证器的检查�
 - **Optional contract 缺失（kind policy）**
   - optional element 没有对应 Contract
   - validation SHALL 通过且 MUST NOT 报缺失 contract warning
+
 ### Section: 验证器 SHALL 提供结构化错误输出
 
 验证结果 SHALL 区分 errors 与 warnings，并为 root、element identity、containment、contracts 与 relations 提供稳定 code、message 和可选 element ID。

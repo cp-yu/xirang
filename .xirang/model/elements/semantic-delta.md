@@ -10,13 +10,17 @@ definition: Semantic Delta 是 Change 的规范性组成，由一组相对于当
 ## Specification
 
 ### Section: 唯一确定目标模型
+
 Semantic Delta SHALL 由一组 Semantic Delta Entries 构成，并与当前 Semantic Model 共同唯一确定 Expected Semantic Model。
 
 - **应用完整 Delta**
   - 同一 Change 的全部 Entries 一并应用
   - 结果是唯一的 Expected Semantic Model
 
+已初始化工作区没有语义内容时，首个 Change SHALL 以有效的空实体集作为运算基准。全部 Entries 的应用结果仍须满足完整模型的规则。
+
 ### Section: 与 Model 同构存储
+
 Semantic Delta SHALL 持久化于 `.xirang/changes/<change>/` 的四个模型分区，并在 Model 单元字段基础上为每个 Entry 携带 operation。
 
 - **加载 Change Delta**
@@ -33,7 +37,9 @@ Semantic Delta SHALL 持久化于 `.xirang/changes/<change>/` 的四个模型分
   - Metamodel、Element Declaration 与 Relationship operations SHALL 写入对应分区单元
   - Section operations SHALL 写入对应 change-local `elements/` 单元正文
   - 系统 SHALL 共同 materialize 一个 Target Semantic Model
+
 ### Section: 不污染目标状态
+
 Delta operation 与变更历史 SHALL 只属于 Change，SHALL NOT 成为 Expected Semantic Model 或同步后 Semantic Model 的组成。
 
 - **同步 Delta**
@@ -41,6 +47,7 @@ Delta operation 与变更历史 SHALL 只属于 Change，SHALL NOT 成为 Expect
   - 结果只保留目标语义内容而不保留修改语
 
 ### Section: 使用统一修改语
+
 Semantic Delta 的修改语 SHALL 只有 ADDED、MODIFIED 与 REMOVED；ADDED 与 MODIFIED 携带对应实体的完整目标内容，REMOVED 只声明需要移除实体的 identity。
 
 - **修改现有实体**
@@ -61,7 +68,9 @@ Semantic Delta 的修改语 SHALL 只有 ADDED、MODIFIED 与 REMOVED；ADDED �
   - skill 指导 delta authoring
   - MUST NOT 将 raw LikeC4 `extend` 描述为 canonical operation
   - SHALL 指引使用 identity-level 单元记法
+
 ### Section: 在 Entry 粒度表达 operation
+
 Delta 中的 Metamodel、View 与 Element Declaration Entry SHALL 在 frontmatter 携带 `operation`；Element Contract 的 Section Entries SHALL 通过 `## ADDED Sections`、`## MODIFIED Sections` 与 `## REMOVED Sections` 分节获得修改语；Relationship entries SHALL 各自携带 operation（仅 ADDED 或 REMOVED，endpoint/kind 变化以 REMOVED 旧 tuple 与 ADDED 新 tuple 表达）。
 
 - **仅修改 Element Contract**
@@ -69,6 +78,7 @@ Delta 中的 Metamodel、View 与 Element Declaration Entry SHALL 在 frontmatte
   - Element frontmatter 只用于定位且不声明 Declaration operation
 
 ### Section: 支持 Element 单元内独立 Entries
+
 一个 Element Delta 单元 SHALL 能独立表达 Declaration Entry 与零到多个 Section Entries；仅修改 Declaration 时正文 SHALL 为空。
 
 - **同时修改声明和契约**
@@ -76,6 +86,7 @@ Delta 中的 Metamodel、View 与 Element Declaration Entry SHALL 在 frontmatte
   - 同一单元分别以 frontmatter operation 和 Sections 分节表达完整目标 Entries
 
 ### Section: 禁止冲突操作
+
 同一 identity 在一个 Semantic Delta 中 SHALL NOT 出现冲突操作；`ADDED` identity 已存在、`MODIFIED`/`REMOVED` identity 不存在、声明 MODIFIED 无有效变化 SHALL 被验证拒绝。
 
 - **检测身份前置条件**
@@ -98,7 +109,9 @@ Delta 中的 Metamodel、View 与 Element Declaration Entry SHALL 在 frontmatte
   - 同一 identity 出现多个不构成合法 structural replacement 的 operations
   - validation SHALL 返回 conflict ERROR
   - MUST NOT 依赖 source order 选择 operation
+
 ### Section: 联合验证 Kind 目标
+
 Metamodel Entry 以 Element Kinds 与 Relationship Kinds 的稳定 identity 识别对象；Kind 变化 SHALL 与 Expected Semantic Model 中的 Element Declarations 与 Relationships 联合理解。
 
 - **修改 Kind 约束**

@@ -366,6 +366,49 @@ test('expands in place with ctrl+click and collapses with Shift+0', async ({ pag
   await expect(perspective).toBeVisible()
 })
 
+for (const model of ['candidate', 'change:browser-change']) {
+  test(`fits the diagram after switching between Complete modes for ${model}`, async ({ page }) => {
+    await page.goto(`/view/full-model/?model=${model}&mode=complete`)
+    await expect(page.locator('.react-flow__node[data-xirang-identity="perspective.browser"]')).toBeVisible()
+    await waitForViewportSettled(page)
+    const fitted = await viewportTransform(page)
+    for (const mode of ['complete-with-diff', 'complete']) {
+      const origin = await page.locator('.react-flow__pane').evaluate(pane => {
+        const { left, top, width, height } = pane.getBoundingClientRect()
+        for (const alongY of [0.8, 0.68, 0.52, 0.3]) for (const alongX of [0.7, 0.5, 0.3, 0.16]) {
+          const x = Math.floor(left + width * alongX)
+          const y = Math.floor(top + height * alongY)
+          if (document.elementFromPoint(x, y) === pane) return { x, y }
+        }
+        return null
+      })
+      expect(origin).not.toBeNull()
+      await page.mouse.move(origin!.x, origin!.y)
+      await page.mouse.down()
+      await page.mouse.move(origin!.x + 68, origin!.y - 36, { steps: 7 })
+      await page.mouse.up()
+      await expect.poll(() => viewportTransform(page)).not.toBe(fitted)
+      await waitForViewportSettled(page)
+      const beforeSwitch = await viewportTransform(page)
+      expect(beforeSwitch).not.toBe(fitted)
+      const projection = page.waitForResponse(response =>
+        response.url().endsWith('/__xirang/projection') && response.request().method() === 'POST'
+        && response.request().postDataJSON()?.mode === mode)
+      await page.getByLabel('Presentation Mode').selectOption(mode)
+      const response = await projection
+      expect(response.ok()).toBe(true)
+      await response.finished()
+      // The reused layout can fit before the new projection arrives. Verify that the
+      // center survives the reply and the canvas's pending move-end notification.
+      await expect.poll(async () => {
+        const before = await viewportTransform(page)
+        await page.waitForTimeout(240)
+        return before === fitted && await viewportTransform(page) === fitted
+      }).toBe(true)
+    }
+  })
+}
+
 test('fits the diagram after switching', async ({ page }) => {
   await page.goto('/view/full-model/?model=change:browser-change&mode=diff-only')
   await expect(page.locator('.react-flow__pane')).toBeVisible({ timeout: 20_000 })

@@ -8,7 +8,6 @@ import {
   createSemanticBrowserState,
   encodeSemanticBrowserUrl,
   historyStateForSemanticBrowser,
-  mirrorActorFocus,
   projectionRequestForSemanticBrowser,
   reconcileSemanticBrowserState,
   reduceSemanticBrowserState,
@@ -123,6 +122,21 @@ describe('SemanticBrowserController state machine', () => {
     expect(reduceSemanticBrowserState(selected, { type: 'mode.select', mode: 'complete' }, manifest).presentationMode).toBe('complete')
     expect(reduceSemanticBrowserState(selected, { type: 'mode.select', mode: 'complete-with-diff' }, manifest).presentationMode).toBe('complete-with-diff')
     expect(reduceSemanticBrowserState(selected, { type: 'mode.select', mode: 'diff-only' }, manifest).presentationMode).toBe('diff-only')
+  })
+
+  it.each(['candidate', 'change:auth'])('restores a View owned by the URL model %s', model => {
+    const view = { title: 'Target API', selection: ['root.api'], roots: ['root.api'], virtualRoot: false }
+    const withTargetView = {
+      ...manifest,
+      candidate: { ...manifest.candidate!, authoredViews: { target: view } },
+      changes: { auth: { ...manifest.changes.auth!, authoredViews: { target: view } } },
+    }
+    const formal = createSemanticBrowserState(withTargetView, { view: 'api' })
+    const url = { model, view: 'target', mode: 'diff-only' as const, focus: 'root.api' }
+    const restored = reduceSemanticBrowserState(formal, { type: 'url.apply', url }, withTargetView)
+    expect(encodeSemanticBrowserUrl(restored)).toEqual(url)
+    const defaultMode = reduceSemanticBrowserState(formal, { type: 'url.apply', url: { model, view: 'target' } }, withTargetView)
+    expect(defaultMode.presentationMode).toBe(model === 'candidate' ? 'complete' : 'complete-with-diff')
   })
 
   it('accepts candidate complete-with-diff instead of clamping it', () => {
@@ -301,35 +315,5 @@ describe('SemanticBrowserController state machine', () => {
       expanded: ['root.api', 'root.db'],
       expectedFingerprint: 'model-fp',
     })
-  })
-})
-
-describe('mirrorActorFocus', () => {
-  const modelState = createSemanticBrowserState(manifest, { view: 'full-model' })
-  const authoredState = createSemanticBrowserState(manifest, { view: 'api' })
-
-  it('mirrors an actor focus that is inside the view', () => {
-    expect(mirrorActorFocus(authoredState, manifest, 'root.api', 'root')).toBe('root.api')
-  })
-
-  it('never mirrors an actor focus outside the view (would be clamped and loop)', () => {
-    expect(mirrorActorFocus(authoredState, manifest, 'root.db', 'root')).toBeNull()
-    // View root with no controller focus: nothing to clear.
-    expect(mirrorActorFocus(authoredState, manifest, 'root', 'root')).toBeNull()
-  })
-
-  it('clears the controller focus only when the actor reaches the view root with a focus set', () => {
-    const focused = createSemanticBrowserState(manifest, { view: 'api', focus: 'root.api' })
-    expect(mirrorActorFocus(focused, manifest, 'root', 'root')).toBe('clear')
-  })
-
-  it('leaves the full-model actor at its default null focus untouched', () => {
-    expect(mirrorActorFocus(modelState, manifest, null, 'root')).toBeNull()
-    expect(mirrorActorFocus(modelState, manifest, 'root', 'root')).toBeNull()
-  })
-
-  it('does not mirror an actor focus the controller already holds', () => {
-    const focused = createSemanticBrowserState(manifest, { view: 'api', focus: 'root.api' })
-    expect(mirrorActorFocus(focused, manifest, 'root.api', 'root')).toBeNull()
   })
 })

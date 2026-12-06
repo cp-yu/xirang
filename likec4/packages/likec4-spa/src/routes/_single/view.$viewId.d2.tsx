@@ -1,26 +1,18 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
-import { loadD2Sources } from 'likec4:d2'
+import { createFileRoute } from '@tanstack/react-router'
 import { ViewAsD2 } from '../../pages/ViewAsD2'
+import { loadViewExport, ViewExportPage } from '../../pages/ViewExportPage'
 
 export const Route = createFileRoute('/_single/view/$viewId/d2')({
   component: Page,
   staleTime: Infinity,
-  loader: async ({ context, params }) => {
-    const projectId = context.projectId
-    const { viewId } = params
-    try {
-      const { d2Source } = await loadD2Sources(projectId)
-      return {
-        source: d2Source(viewId),
-      }
-    } catch (error) {
-      console.error(error)
-      throw notFound()
-    }
-  },
+  loader: ({ params, context }) => loadViewExport(context.projectId, params.viewId, 'd2'),
 })
 
 function Page() {
-  const { source } = Route.useLoaderData()
-  return <ViewAsD2 d2Source={source} />
+  const { request, data } = Route.useLoaderData()
+  return (
+    <ViewExportPage request={request} data={data}>
+      {({ source }) => <ViewAsD2 d2Source={source} />}
+    </ViewExportPage>
+  )
 }

@@ -46,7 +46,7 @@ definition: 面向 Agent、以结构化用户意图驱动项目构建与持续�
 
 ### Section: 维护全局语义不变量
 
-Project Root SHALL 唯一；每个非根 Element SHALL 恰有一个 parent；稳定 Element identity SHALL 独立于 containment path；每个 Element Contract SHALL 有一个显式 owner Element；contract required 的 Elements SHALL 具有真实契约。
+非空语义模型 SHALL 恰有一个 Project Root；每个非根 Element SHALL 恰有一个 parent；稳定 Element identity SHALL 独立于 containment path；每个 Element Contract SHALL 有一个显式 owner Element；contract required 的 Elements SHALL 具有真实契约。
 
 - **source 不完整**
   - 绑定、层级决策、契约、关系端点或必需策略无法从授权 source 确定

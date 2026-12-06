@@ -4,14 +4,16 @@ import {
   renderTreeText,
   treeToJson,
   type ViewTreeField,
+  type ViewTreeNode,
 } from '@likec4/generators'
 import { Box, Button, Checkbox, Code, Group, ScrollArea, SegmentedControl } from '@mantine/core'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { CopyToClipboard } from '../components/CopyToClipboard'
-import { useCurrentView, useCurrentViewId } from '../hooks'
+import { useCurrentProject, useCurrentView, useCurrentViewId } from '../hooks'
 import { DEFAULT_TREE_FIELDS, DEFAULT_TREE_FORMAT, type TreeFormat } from '../lib/tree-route-search'
 import * as styles from './styles.css'
+import { ViewExportPage } from './ViewExportPage'
 
 const formatOptions: { label: string; value: TreeFormat }[] = [
   { label: 'Text', value: 'text' },
@@ -36,14 +38,29 @@ const mimeFor = (format: string): string =>
     : 'text/plain;charset=utf-8'
 
 export function ViewAsTree() {
+  const viewId = useCurrentViewId()
+  const project = useCurrentProject()
+  if (!('__OPSX_RUNTIME__' in globalThis)) return <NativeTree />
+  return (
+    <ViewExportPage request={{ project: project.id, view: viewId, format: 'tree' }} data={null}>
+      {({ tree }) => <TreeContent tree={tree} />}
+    </ViewExportPage>
+  )
+}
+
+function NativeTree() {
   const [view] = useCurrentView()
+  const tree = useMemo(() => view ? buildViewTree(view) : null, [view])
+  return tree ? <TreeContent tree={tree} /> : <Box>Loading...</Box>
+}
+
+function TreeContent({ tree }: { tree: ViewTreeNode[] }) {
   const viewId = useCurrentViewId()
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as { format?: TreeFormat; fields?: ViewTreeField[] }
   const format = search.format ?? DEFAULT_TREE_FORMAT
   const fields = search.fields ?? DEFAULT_TREE_FIELDS
 
-  const tree = useMemo(() => (view ? buildViewTree(view) : []), [view])
   const content = useMemo(() => {
     switch (format) {
       case 'markdown':
@@ -73,10 +90,6 @@ export function ViewAsTree() {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-  }
-
-  if (!view) {
-    return <Box>Loading...</Box>
   }
 
   return (

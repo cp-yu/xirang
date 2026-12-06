@@ -753,6 +753,83 @@ describe('top-level validate command', () => {
     }));
   });
 
+  it.each(['not setup', 'missing config', 'unsafe Formal root', 'non-directory partition'] as const)('reports %s instead of empty or missing Contracts', async state => {
+    const workspace = path.join(testDir, '.xirang');
+    await fs.rm(path.join(workspace, 'changes'), { recursive: true });
+    const model = path.join(workspace, 'model');
+    if (state === 'not setup') await fs.rm(workspace, { recursive: true });
+    if (state === 'missing config') await fs.rm(path.join(workspace, 'config.yaml'));
+    if (state === 'unsafe Formal root' || state === 'non-directory partition') {
+      const location = state === 'unsafe Formal root' ? model : path.join(model, 'elements');
+      await fs.rm(location, { recursive: true });
+      await fs.writeFile(location, 'not a directory');
+    }
+    const code = state === 'not setup' || state === 'missing config' ? 'MISSING_WORKSPACE' : 'INVALID_SEMANTIC_DIRECTORY';
+    for (const selection of [['--contracts'], ['--all'], ['--type', 'contract', 'alpha.id'], ['alpha.id']]) {
+      const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(JSON.parse(result.stderr)).toMatchObject({ type: 'contract', issues: [{ message: expect.stringContaining(code) }] });
+    }
+  });
+
+  it('reports an unreadable partition from interactive item discovery rather than an empty list', async () => {
+    await fs.rm(changesDir, { recursive: true });
+    const stdin = process.stdin;
+    const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');
+    Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
+    const prompt = vi.mocked(select).mockResolvedValueOnce('one');
+    const readdir = fs.readdir;
+    const spy = vi.spyOn(fs, 'readdir').mockImplementation((requested, ...options) => requested === elementsDir
+      ? Promise.reject(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
+      : readdir(requested, ...options));
+    try {
+      const cli = { cwd: testDir, env: { CI: undefined, XIRANG_INTERACTIVE: undefined } };
+      for (const selection of [['--contracts'], ['probe'], ['probe', '--type', 'contract'], []]) {
+        const result = await runCLI(['validate', ...selection, '--json'], cli);
+        expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+        expect(JSON.parse(result.stderr).issues).toEqual([expect.objectContaining({
+          path: 'elements', message: expect.stringContaining('UNREADABLE_SEMANTIC_DIRECTORY'),
+        })]);
+      }
+    } finally {
+      spy.mockRestore();
+      prompt.mockReset();
+      if (original) Object.defineProperty(stdin, 'isTTY', original);
+      else Reflect.deleteProperty(stdin, 'isTTY');
+    }
+  });
+
+  it('reports partial Contract discovery while allowing validation of a known item from the picker', async () => {
+    await fs.rm(changesDir, { recursive: true });
+    const unreadable = path.join(elementsDir, 'unreadable.md');
+    await fs.writeFile(unreadable, elementUnit({ identity: 'unreadable', sections: ALPHA_CONTRACT }));
+    const stdin = process.stdin;
+    const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');
+    Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
+    const prompt = vi.mocked(select).mockResolvedValueOnce('one').mockResolvedValueOnce({ type: 'contract', id: 'alpha.id' });
+    const read = fs.readFile;
+    const fault = vi.spyOn(fs, 'readFile').mockImplementation((file, options) => file === unreadable
+      ? Promise.reject(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
+      : read(file, options));
+    try {
+      const options = { cwd: testDir, env: { CI: undefined, XIRANG_INTERACTIVE: undefined } };
+      const picked = await runCLI(['validate', '--json'], options);
+      expect(picked).toMatchObject({ exitCode: 0, stdout: '' });
+      expect(JSON.parse(picked.stderr).issues).toEqual([expect.objectContaining({
+        path: 'elements/unreadable.md', message: expect.stringContaining('UNREADABLE_SEMANTIC_UNIT'),
+      })]);
+      expect(prompt).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        choices: [{ name: 'contract/alpha.id', value: { type: 'contract', id: 'alpha.id' } }],
+      }));
+      expect(await runCLI(['validate', '--json', 'alpha.id'], options)).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    } finally {
+      fault.mockRestore();
+      prompt.mockReset();
+      if (original) Object.defineProperty(stdin, 'isTTY', original);
+      else Reflect.deleteProperty(stdin, 'isTTY');
+    }
+  });
+
   it('ignores a same-identity View error when validating a Contract', async () => {
     const file = 'views/alpha.md';
     await fs.writeFile(path.join(testDir, '.xirang/model', file), '---\nentity: authored-view\nidentity: alpha.id\ninclude: 42\n---\n');

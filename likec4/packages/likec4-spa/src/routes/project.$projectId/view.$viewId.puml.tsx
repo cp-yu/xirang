@@ -1,26 +1,18 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
-import { loadPumlSources } from 'likec4:puml'
+import { createFileRoute } from '@tanstack/react-router'
 import { ViewAsPuml } from '../../pages/ViewAsPuml'
+import { loadViewExport, ViewExportPage } from '../../pages/ViewExportPage'
 
 export const Route = createFileRoute('/project/$projectId/view/$viewId/puml')({
   component: Page,
   staleTime: Infinity,
-  loader: async ({ params, context }) => {
-    const projectId = context.projectId
-    const { viewId } = params
-    try {
-      const { pumlSource } = await loadPumlSources(projectId)
-      return {
-        source: pumlSource(viewId),
-      }
-    } catch (error) {
-      console.error(error)
-      throw notFound()
-    }
-  },
+  loader: ({ params, context }) => loadViewExport(context.projectId, params.viewId, 'puml'),
 })
 
 function Page() {
-  const { source } = Route.useLoaderData()
-  return <ViewAsPuml pumlSource={source} />
+  const { request, data } = Route.useLoaderData()
+  return (
+    <ViewExportPage request={request} data={data}>
+      {({ source }) => <ViewAsPuml pumlSource={source} />}
+    </ViewExportPage>
+  )
 }
