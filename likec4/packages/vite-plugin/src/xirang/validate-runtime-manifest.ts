@@ -3,32 +3,79 @@ import type { XirangContractSourceSnapshot, XirangRuntimeManifestSnapshot } from
 
 type LoadSources<T> = (sources: Record<string, string>, fingerprint: string) => Promise<T>
 
-/** Admit each renderable source only after the official LikeC4 parser and validator succeed. */
-export async function validateRuntimeManifest<T>(manifest: XirangRuntimeManifestSnapshot, load: LoadSources<T>) {
-  const { model, modelFingerprint } = manifest
-  if (!model.likec4Sources) throw new Error('The runtime manifest has no Formal projection sources')
-  const formal = await load(model.likec4Sources, model.sourceFingerprint ?? modelFingerprint)
+/** Cache admission against the actual generated texts, not just the producer's input key. */
+function sourceKey(sources: Record<string, string>, inputKey?: string): string {
+  return createHash('sha256').update(JSON.stringify([inputKey, Object.entries(sources).sort()])).digest('hex')
+}
 
-  async function validateDerived(source: XirangContractSourceSnapshot): Promise<XirangContractSourceSnapshot> {
+/** Only this boundary can select an earlier result: the caller passes its last admitted snapshot. */
+export async function validateRuntimeManifest<T>(
+  manifest: XirangRuntimeManifestSnapshot,
+  load: LoadSources<T>,
+  previous?: XirangRuntimeManifestSnapshot,
+) {
+  const current = manifest.model
+  if ([current, manifest.candidate, ...Object.values(manifest.changes)].some(source => source?.lastPublished)) {
+    throw new Error('A proposed manifest cannot mark a source as previously published')
+  }
+  if (!current.likec4Sources) throw new Error('The runtime manifest has no Formal projection sources')
+  const retainFormal = current.targetUnavailable && previous?.model.likec4Sources && !previous.model.targetUnavailable
+  const model = retainFormal
+    ? { ...previous.model, valid: false, lastPublished: true, diagnostics: current.diagnostics ?? [] }
+    : { ...current, sourceFingerprint: sourceKey(current.likec4Sources, current.sourceFingerprint ?? manifest.modelFingerprint) }
+  const authoredViews = retainFormal ? previous.authoredViews : manifest.authoredViews
+  if (!model.likec4Sources || !model.sourceFingerprint) throw new Error('The runtime manifest has no Formal projection sources')
+  const modelFingerprint = model.sourceFingerprint
+  const formal = await load(model.likec4Sources, modelFingerprint)
+
+  async function validateDerived(
+    proposal: XirangContractSourceSnapshot,
+    admitted?: XirangContractSourceSnapshot,
+  ): Promise<XirangContractSourceSnapshot> {
+    const { sourceFingerprint: targetKey, diffSourceFingerprint: comparisonKey, ...proposalData } = proposal
+    const targetFingerprint = proposal.likec4Sources && sourceKey(proposal.likec4Sources, targetKey)
+    const comparisonFingerprint = proposal.diffLikec4Sources && sourceKey(proposal.diffLikec4Sources, comparisonKey)
+    const source: XirangContractSourceSnapshot = { ...proposalData,
+      ...(targetFingerprint ? { sourceFingerprint: targetFingerprint } : {}),
+      ...(comparisonFingerprint ? { diffSourceFingerprint: comparisonFingerprint } : {}),
+    }
     const withoutComparison = () => {
       const { diff: _diff, diffLikec4Sources: _sources, diffLikec4ElementPaths: _paths,
         diffArchitecture: _architecture, diffSourceFingerprint: _fingerprint, ...target } = source
       return { ...target, comparisonUnavailable: true }
     }
+    // A current independent target is not stale, even when only the Formal comparison failed.
+    const retain = (failure: XirangContractSourceSnapshot) => {
+      if (current.targetUnavailable || source.comparisonUnavailable || admitted?.comparisonUnavailable
+        || !admitted?.likec4Sources || admitted.targetUnavailable
+        || source.semanticModelFingerprint !== admitted.semanticModelFingerprint) return failure
+      const { changePlan: _previousPlan, ...content } = admitted
+      const diagnostics = failure.diagnostics ?? []
+      return {
+        ...content,
+        valid: false,
+        lastPublished: true,
+        diagnostics,
+        ...(source.changePlan ? { changePlan: source.changePlan } : {}),
+        ...(content.diff && source.change ? { diff: { ...content.diff, valid: false, diagnostics } } : {}),
+      }
+    }
+    if (!source.likec4Sources || !targetFingerprint) return retain(source)
     try {
-      if (source.likec4Sources) await load(source.likec4Sources, source.sourceFingerprint ?? modelFingerprint)
+      await load(source.likec4Sources, targetFingerprint)
     } catch (error) {
       const { architecture: _architecture, authoredViews: _views, likec4Sources: _sources, likec4ElementPaths: _paths,
-        contracts: _contracts, contractLinks: _links, contractFingerprint: _fingerprint, ...diagnosticSource } = withoutComparison()
-      return {
+        sourceFingerprint: _sourceFingerprint, contracts: _contracts, contractLinks: _links, contractFingerprint: _fingerprint,
+        ...diagnosticSource } = withoutComparison()
+      return retain({
         ...diagnosticSource,
         valid: false,
         targetUnavailable: true,
         diagnostics: [...(source.diagnostics ?? []), issue(error)],
-      }
+      })
     }
     try {
-      if (source.diffLikec4Sources) await load(source.diffLikec4Sources, source.diffSourceFingerprint ?? modelFingerprint)
+      if (source.diffLikec4Sources && comparisonFingerprint) await load(source.diffLikec4Sources, comparisonFingerprint)
     } catch (error) {
       return renderFingerprints({ ...withoutComparison(), diagnostics: [...(source.diagnostics ?? []), issue(error)] })
     }
@@ -36,28 +83,31 @@ export async function validateRuntimeManifest<T>(manifest: XirangRuntimeManifest
   }
 
   const [changes, candidate] = await Promise.all([
-    Promise.all(Object.entries(manifest.changes).map(async ([name, source]) => [name, await validateDerived(source)] as const)),
-    manifest.candidate && validateDerived(manifest.candidate),
+    Promise.all(Object.entries(manifest.changes).map(async ([name, source]) =>
+      [name, await validateDerived(source, previous?.changes[name])] as const)),
+    manifest.candidate && validateDerived(manifest.candidate, previous?.candidate),
   ])
-  const snapshot = { ...manifest, model: renderFingerprints({ ...model, authoredViews: manifest.authoredViews }),
+  const snapshot = { ...manifest, modelFingerprint, model: renderFingerprints({ ...model, authoredViews }), authoredViews,
     ...(candidate ? { candidate } : {}), changes: Object.fromEntries(changes) }
   return { snapshot, formal }
 }
 
-/** Diagnostics describe the refresh attempt, not the version of admitted semantic data. */
+/** Hash the admitted presentation, not validation, compiler or cache-key bookkeeping. */
 export function publishedSnapshotHash(manifest: XirangRuntimeManifestSnapshot): string {
-  const { refreshIssue: _issue, refreshRevision: _revision, diagnosticRevision: _diagnosticRevision, snapshotHash: _hash, nativeModel: _native, ...snapshot } = manifest
-  const semantic = (source: XirangContractSourceSnapshot) => {
-    const { diagnostics: _diagnostics, valid: _valid, lastPublished: _lastPublished, diff, ...data } = source
-    if (!diff) return data
-    const { diagnostics: _diffDiagnostics, valid: _diffValid, ...comparison } = diff
-    return { ...data, diff: comparison }
-  }
+  const semantic = ({ id, label, source, change, changePlan, comparisonUnavailable, targetUnavailable,
+    architecture, diffArchitecture, contracts, contractLinks, likec4Sources, likec4ElementPaths,
+    diffLikec4Sources, diffLikec4ElementPaths, authoredViews, diff }: XirangContractSourceSnapshot) => ({
+    id, label, source, change, changePlan, comparisonUnavailable, targetUnavailable,
+    architecture, diffArchitecture, contracts, contractLinks, likec4Sources, likec4ElementPaths,
+    diffLikec4Sources, diffLikec4ElementPaths, authoredViews,
+    diff: diff && { entries: diff.entries, summary: diff.summary },
+  })
   const content = {
-    ...snapshot,
-    model: semantic(snapshot.model),
-    candidate: snapshot.candidate && semantic(snapshot.candidate),
-    changes: Object.fromEntries(Object.entries(snapshot.changes).map(([id, source]) => [id, semantic(source)])),
+    version: manifest.version,
+    authoredViews: manifest.authoredViews,
+    model: semantic(manifest.model),
+    candidate: manifest.candidate && semantic(manifest.candidate),
+    changes: Object.fromEntries(Object.entries(manifest.changes).map(([id, source]) => [id, semantic(source)])),
   }
   // A narrow refresh may reconstruct an equivalent object in a different insertion order.
   const canonical = JSON.stringify(content, (_key, value: unknown) => {

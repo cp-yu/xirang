@@ -101,7 +101,6 @@ export interface ViewRuntimeSemanticModel {
   source: 'semantic-model';
   valid: boolean;
   targetUnavailable?: boolean;
-  lastPublished?: boolean;
   sourceFingerprint: string;
   partitionFingerprints: Record<Partition, string>;
   architecture: BrowserSemanticModel;
@@ -119,7 +118,6 @@ export interface ViewRuntimeChangeDerivedView {
   valid: boolean;
   comparisonUnavailable?: boolean;
   targetUnavailable?: boolean;
-  lastPublished?: boolean;
   semanticModelFingerprint?: string;
   changeFingerprint?: string;
   sourceFingerprint?: string;
@@ -149,7 +147,6 @@ export interface ViewRuntimeCandidateSource {
   source: 'candidate';
   valid: boolean;
   comparisonUnavailable?: boolean;
-  lastPublished?: boolean;
   semanticModelFingerprint?: string;
   sourceFingerprint?: string;
   diffSourceFingerprint?: string;
@@ -507,19 +504,6 @@ async function buildCandidateSources(
   }
 }
 
-function retainLastKnownGood<T extends ViewRuntimeChangeDerivedView | ViewRuntimeCandidateSource>(next: T, previous?: T): T {
-  if (next.valid || !previous?.contracts || previous.semanticModelFingerprint !== next.semanticModelFingerprint
-    || ('change' in next && next.comparisonUnavailable) || ('change' in previous && previous.comparisonUnavailable)) return next;
-  return {
-    ...previous,
-    valid: false,
-    lastPublished: true,
-    diagnostics: next.diagnostics,
-    ...('change' in next && previous.diff ? { diff: { ...previous.diff, valid: false, diagnostics: next.diagnostics } } : {}),
-    ...('changePlan' in next ? { changePlan: next.changePlan } : {}),
-  };
-}
-
 export async function buildViewRuntimeSnapshot(
   projectRoot: string,
   options: { previous?: ViewRuntimeSnapshot; onlyChange?: string; onlyCandidate?: boolean } = {},
@@ -535,36 +519,32 @@ export async function buildViewRuntimeSnapshot(
     && prior.model.contractFingerprint === freshModel.contractFingerprint
     && JSON.stringify(prior.model.diagnostics) === JSON.stringify(diagnostics);
   if (options.onlyCandidate && sameFormal) {
-    const { candidate: previousCandidate, ...rest } = prior;
+    const { candidate: discardedCandidate, ...rest } = prior;
     const nextCandidate = await buildCandidateSources(projectRoot, formal);
-    const candidate = nextCandidate ? retainLastKnownGood(nextCandidate, previousCandidate) : undefined;
-    return { ...rest, ...(candidate ? { candidate } : {}) };
+    return { ...rest, ...(nextCandidate ? { candidate: nextCandidate } : {}) };
   }
   const changes = await listActiveChanges(projectRoot);
   const previous = options.previous?.changes ?? {};
   const entries = await Promise.all(
     changes.map(async change => {
       const cached = sameFormal && options.onlyChange && options.onlyChange !== change ? previous[change] : undefined;
-      return [change, cached ?? retainLastKnownGood(await buildChangeDerivedView(projectRoot, change, formal, diagnostics), previous[change])] as const;
+      return [change, cached ?? await buildChangeDerivedView(projectRoot, change, formal, diagnostics)] as const;
     }),
   );
   const sources = Object.fromEntries(entries);
 
   const candidateSources = await buildCandidateSources(projectRoot, formal);
-  const semanticModel = !freshModel.valid && prior && !prior.model.targetUnavailable
-    ? { ...prior.model, valid: false, lastPublished: true, diagnostics }
-    : freshModel;
 
   // The Browser server consumes the resolved selection directly, so closure, exclude precedence
   // and virtual-root detection stay in one place instead of being re-derived per consumer.
-  const authoredViews = freshModel.valid ? sourceAuthoredViews(formal.model) : prior?.authoredViews ?? {};
+  const authoredViews = freshModel.valid ? sourceAuthoredViews(formal.model) : {};
 
   return {
     version: 5,
-    modelFingerprint: semanticModel.sourceFingerprint,
-    model: semanticModel,
+    modelFingerprint: freshModel.sourceFingerprint,
+    model: freshModel,
     authoredViews,
-    ...(candidateSources ? { candidate: retainLastKnownGood(candidateSources, options.previous?.candidate) } : {}),
+    ...(candidateSources ? { candidate: candidateSources } : {}),
     changes: sources,
   };
 }
@@ -695,11 +675,11 @@ export class ViewCommand {
       }
       // A change before its parent is armed may not produce an event at all.
       // Read the initial sources only after the watch tree has been scanned.
-      let runtimeSnapshot: ViewRuntimeSnapshot = { ...await buildViewRuntimeSnapshot(projectRoot), refreshRevision: 0 };
+      let proposal: ViewRuntimeSnapshot = { ...await buildViewRuntimeSnapshot(projectRoot), refreshRevision: 0 };
       // The server must keep watching the same directory. After a degraded startup,
       // publish to the persistent cache as well as the isolated live directory on recovery.
       const cache = likec4CacheDir(projectRoot);
-      let live = runtimeSnapshot.model.valid ? cache : path.join(snapshotDirectory, 'sources');
+      let live = proposal.model.valid ? cache : path.join(snapshotDirectory, 'sources');
       const published = new Map<string, string>();
       const publish = async (directory: string, model: ViewRuntimeSemanticModel) => {
         if (published.get(directory) === model.sourceFingerprint) return false;
@@ -710,7 +690,7 @@ export class ViewCommand {
         return true;
       };
       try {
-        await publish(live, runtimeSnapshot.model);
+        await publish(live, proposal.model);
       } catch (error) {
         if (live !== cache) throw error;
         const issue = cachePublicationIssue(cache, error);
@@ -721,29 +701,28 @@ export class ViewCommand {
         } catch (fallbackError) {
           throw new AggregateError([error, fallbackError], 'Unable to publish the managed LikeC4 cache or start its temporary fallback');
         }
-        runtimeSnapshot = withoutUnpublishedFormal(runtimeSnapshot, model, {}, issue);
+        proposal = withoutUnpublishedFormal(proposal, model, {}, issue);
         diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
       }
-      const changeManifestFile = path.join(snapshotDirectory, 'xirang-change-manifest.json');
+      let changeManifestFile = path.join(snapshotDirectory, 'xirang-change-manifest.json');
       const manifestIssue = (message: string): ChangeDiagnostic => ({
         level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message,
       });
-      let startupWriteIssue: ChangeDiagnostic | undefined;
+      let startupIssue: ChangeDiagnostic | undefined;
       try {
-        await writeViewRuntimeSnapshot(runtimeSnapshot, changeManifestFile);
+        await writeViewRuntimeSnapshot(proposal, changeManifestFile);
       } catch (error) {
-        startupWriteIssue = manifestIssue(describeError(error));
-        diagnostic(`View manifest publication failed: ${startupWriteIssue.message}`, startupWriteIssue.code, options.json);
+        startupIssue = manifestIssue(describeError(error));
+        diagnostic(`View manifest publication failed: ${startupIssue.message}`, startupIssue.code, options.json);
       }
       let revision = 0;
       let reportRefreshFailure: ((revision: number, issue: ChangeDiagnostic) => void) | undefined;
-      let pendingRefreshFailure: { revision: number; issue: ChangeDiagnostic } | undefined;
       const reportFailure = (revision: number, issue: ChangeDiagnostic, label: string) => {
         if (reportRefreshFailure) reportRefreshFailure(revision, issue);
-        else pendingRefreshFailure = { revision, issue };
+        else startupIssue = issue;
         diagnostic(`${label}: ${issue.message}`, issue.code, options.json);
       };
-      let retryAll = !!startupWriteIssue;
+      let retryAll = !!startupIssue;
       const refresh = () => {
         refreshing = refreshing.then(async () => {
           if (!hasPendingRefresh()) return;
@@ -757,8 +736,8 @@ export class ViewCommand {
           refreshChanges.clear();
           const refreshRevision = ++revision;
           if (rescan) sourceWatcher.rescan();
-          let next = runtimeSnapshot;
-          if (all) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
+          let next = proposal;
+          if (all) next = await buildViewRuntimeSnapshot(projectRoot, { previous: proposal });
           else {
             for (const change of changes) {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyChange: change });
@@ -767,6 +746,8 @@ export class ViewCommand {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyCandidate: true });
             }
           }
+          // Keep the latest proposal for cold diagnostics and compilation reuse, never for serving old results.
+          proposal = { ...next, refreshRevision };
           const written = new Set<string>();
           if (next.model.valid) {
             let publishing = cache;
@@ -782,16 +763,13 @@ export class ViewCommand {
               return;
             }
           }
-          next = { ...next, refreshRevision };
           try {
-            await writeViewRuntimeSnapshot(next, changeManifestFile);
+            await writeViewRuntimeSnapshot(proposal, changeManifestFile);
           } catch (error) {
             for (const directory of written) published.delete(directory);
             throw error;
           }
-          runtimeSnapshot = next;
           retryAll = false;
-          pendingRefreshFailure = undefined;
         }).catch(error => {
           retryAll = true;
           reportFailure(revision, manifestIssue(describeError(error)), 'View refresh failed');
@@ -804,30 +782,29 @@ export class ViewCommand {
         };
         if (hasPendingRefresh()) scheduleRefresh();
       };
-      if (!startupWriteIssue) {
-        // Reconcile watcher events observed during the initial build before serving the manifest.
+      if (!startupIssue) {
+        // Reconcile events observed during the initial build. A failed replacement
+        // must not let the server bootstrap from the superseded, unadmitted file.
         refresh();
         await refreshing;
-        startRefreshing();
+        // A lock that stopped replacement can also stop deletion. Use a fresh
+        // handoff path and leave the superseded proposal for session cleanup.
+        if (startupIssue) changeManifestFile = path.join(snapshotDirectory, 'xirang-recovery-manifest.json');
       }
-      const startupSnapshot = runtimeSnapshot;
       await this.launch({
         projectRoot,
         likec4SourceDir: live,
         changeManifestFile,
         startupManifestFallback: message => {
-          const issue = startupWriteIssue ?? manifestIssue(message);
+          const issue = startupIssue ?? manifestIssue(message);
           // A failed handoff did not publish Formal. Only independent, validated sources may be displayed.
           const model = buildSemanticModelSource(undefined, projectRoot, [issue]);
-          return withoutUnpublishedFormal(startupSnapshot, model, {}, issue);
+          return withoutUnpublishedFormal(proposal, model, {}, issue);
         },
         setRefreshFailureReporter: report => {
           reportRefreshFailure = report;
-          if (startupWriteIssue) startRefreshing();
-          if (pendingRefreshFailure) {
-            report(pendingRefreshFailure.revision, pendingRefreshFailure.issue);
-            pendingRefreshFailure = undefined;
-          }
+          // Buffer subsequent watch events until the server has admitted the initial result.
+          startRefreshing();
         },
         listen: options.listen,
         port: options.port,

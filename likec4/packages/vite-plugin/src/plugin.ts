@@ -461,7 +461,7 @@ export function LikeC4VitePlugin({
           const revision = manifest.refreshRevision ?? 0
           const previous = acceptedManifest
           if (revision < failureRevision || (previous && revision <= acceptedRevision)) return
-          const { snapshot, formal } = await validateRuntimeManifest(manifest, loadSources)
+          const { snapshot, formal } = await validateRuntimeManifest(manifest, loadSources, previous)
           const nativeModel = previous?.modelFingerprint === snapshot.modelFingerprint && previous.nativeModel
             ? previous.nativeModel
             : (await formal.layoutedModel()).$data

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 18,
+  "revision": 19,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -238,6 +238,17 @@
         "QUESTION [web / 支持分层语义浏览: “仅在编译器能从完整、可确定的输入形成完整目标且目标独立通过完整语义校验时可只读浏览”] — 建议维持已确认的有界读法：仅在受管解析器能确定单元和作用对象、已有 Delta 操作能完整应用、且结果独立通过语义校验时展示目标；不从不可读取、未能解析或归属不明的原文中推测缺失语义。更宽的读法会要求从任意组合的 YAML/Markdown 破损中恢复意图，案例可不断产生。按有界读法，完整替换已确定归属且标题损坏的根，与拒绝不确定输入，是不同且已有证据的结果；不把更宽的恢复能力列为交付缺陷（`.xirang/records/setup-without-model.md:56–59`；`src/core/change-compiler.ts:440–469`；`test/e2e/semantic-browser-publication.spec.ts:250–265`）。"
       ],
       "recordedRevision": 18
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "2b98ea2b3bc4ba7cb19752e5239fc22736a50ee2",
+      "result": "FAIL",
+      "summary": "复核了原意见的六项，HEAD 未变化。首份清单的写入、rename、读取、解析和接纳单点故障均有实际 Browser 诊断与恢复证据；已接纳的 Change/Candidate 留旧标签、独立当前目标、路径修正、检出文档和已建模 Agent 对照均已核对。仍有两项阻断：留旧依据可能从未获服务端接纳；从未有效的 Change 连续失败仍可能改变全局 hash。CLI 确认绑定 Record 的 coverage 为 current，原 QUESTION 已有明确裁定，无需再次提问。",
+      "findings": [
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 首屏和热刷新只能使用已接纳的快照；留旧不能采用从未接纳的结果] — 冷启动时，若首轮读取的有效来源在启动前补读时已失效，预期首屏报告当前错误，不把先前仅由 CLI 生成的结果称为上次发布。实际补读把 CLI 的 `runtimeSnapshot` 当作 `previous`，所以 Formal、Candidate 和 Change 都可能在首次服务端接纳前就带着旧图和 `lastPublished: true`。首份清单读取或接纳失败时，新 IPC fallback 虽会丢弃 Formal 和依赖它的 Change，却仍会携带这个失效 Candidate 的旧图。热刷新存在同一问题：若服务端已接纳 A、清单 B 写盘成功但接纳失败，再遇到无效输入 C，补读会保留 B 而不是 A。进程内只读探针分别核对三种来源，均得到 B 的标题与投影、C 的诊断及 `lastPublished: true`；另核对了启动 fallback 确会携带该 Candidate。原因是父进程以写盘成功推进留旧基准，服务端验证并接纳是另一道门禁（`src/core/view.ts:510–520,537–567,627–655,758–768,785–826`；`likec4/packages/vite-plugin/src/plugin.ts:459–495,523–546`）。现有单点故障探针保持 Candidate 有效，留旧 E2E 则先等待有效页面，均无法检出这个顺序（`test/core/view.test.ts:1223–1246`；`test/e2e/semantic-browser-publication.spec.ts:280–354`）。Recurs: 7e0d49ecba91c0a79f961bfa5e4a2d0c567fd5ef；单点故障送达和真正已接纳旧图的标记已修，但启动竞态及被拒绝清单的留旧依据仍不正确。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 失败的发布尝试不改变已接纳内容的 hash，错误独立更新] — 在有效 Formal 上让活动 Change 从未有过有效目标，连续将一个 `MODIFIED` Section 指向两个不同的不存在标题。两次都报告 `MODIFIED_IDENTITY_MISSING`，均没有可渲染的 Change 目标，实际差异预览与其他已接纳内容也相同；但只读探针调用实际快照构建及 HEAD 的 hash 函数，得到不同的全局 hash（`9953dd3e…`、`bc44f248…`）。编译器对原始 Delta 条目取指纹；Browser 将该值写入 `sourceFingerprint`、`changeFingerprint` 和 `diff.changeFingerprint`，hash 只排除了诊断与 `valid`，仍把被拒绝操作的指纹当作已接纳内容。服务端不会替这个无投影的来源删除这些字段，并把计算结果作为 `X-Xirang-Snapshot` 返回（`src/core/change-compiler.ts:362–371,424–434`；`src/core/view.ts:235–245,384–411`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:12–44,47–65,68–72`；`likec4/packages/vite-plugin/src/plugin.ts:459–472,503–513`）。有已接纳旧目标的对照保持原 hash；现有 E2E 只覆盖这个对照，无法检出从未有过有效目标的分支（`test/e2e/semantic-browser-publication.spec.ts:280–319`）。Recurs: 7e0d49ecba91c0a79f961bfa5e4a2d0c567fd5ef；旧有效 Change 的嵌套诊断已不进入 hash，但没有旧目标时仍有失败输入经由指纹进入 hash。"
+      ],
+      "recordedRevision": 19
     }
   ],
   "opt": null,

@@ -33,6 +33,63 @@ it('keeps the same version for distinct failed attempts that retain the publishe
   expect(publishedSnapshotHash({ ...manifest, changes: { next: { diff: { entries: [] } } } })).not.toBe(original)
 })
 
+it('versions the admitted preview, not the input fingerprints of unavailable Changes', () => {
+  const snapshot = (rejected: string, plan = 'Plan') => {
+    const diff = {
+      entries: [{ kind: 'section', identity: 'visible', operation: 'MODIFIED' as const }],
+      formalFingerprint: 'base', changeFingerprint: rejected,
+    }
+    const change = { diff, changePlan: { 'design.md': plan }, valid: false, targetUnavailable: true,
+      sourceFingerprint: `unrenderable-${rejected}`, changeFingerprint: rejected }
+    return { version: 5 as const, modelFingerprint: 'formal', model: {}, authoredViews: {}, changes: { next: change } }
+  }
+  expect(publishedSnapshotHash(snapshot('Nonexistent One'))).toBe(publishedSnapshotHash(snapshot('Nonexistent Two')))
+  expect(publishedSnapshotHash(snapshot('Nonexistent One'))).not.toBe(publishedSnapshotHash(snapshot('Nonexistent One', 'New plan')))
+})
+
+it('retains only admitted sources after a rejected publication, never a proposed or failed target', async () => {
+  const sources = (title: string) => ({ 'model.c4': `specification { element system } model { root = system "${title}" }` })
+  const valid = (title: string) => ({ valid: true, semanticModelFingerprint: 'base', sourceFingerprint: title,
+    likec4Sources: sources(title), contracts: { root: title } })
+  const base: XirangRuntimeManifestSnapshot = {
+    version: 5, modelFingerprint: 'formal', model: valid('Formal A'), authoredViews: {},
+    candidate: valid('Candidate A'), changes: { next: valid('Change A') },
+  }
+  const invalid = (message: string) => ({ valid: false, semanticModelFingerprint: 'base', diagnostics: [{ message }] })
+  const cache = new BaseModelCache(s => fromSources(s, { throwIfInvalid: true }))
+  const load = (s: Record<string, string>, fp: string) => cache.get(fp, s)
+  try {
+    const { snapshot: admitted } = await validateRuntimeManifest(base, load)
+    const corrupt = { 'model.c4': 'not a valid LikeC4 source' }
+    await expect(validateRuntimeManifest({ ...base, model: { ...valid('Formal B'), sourceFingerprint: 'Formal A', likec4Sources: corrupt },
+      candidate: valid('Candidate B'), changes: { next: valid('Change B') } }, load, admitted)).rejects.toThrow()
+    await expect(validateRuntimeManifest({ ...base, candidate: { ...valid('Candidate B'), lastPublished: true } }, load, admitted))
+      .rejects.toThrow('A proposed manifest cannot mark a source as previously published')
+    const current = { ...base, candidate: invalid('Candidate C invalid'), changes: { next: invalid('Change C invalid') } }
+    const { snapshot: first } = await validateRuntimeManifest(current, load)
+    expect(first.candidate).toMatchObject(invalid('Candidate C invalid'))
+    expect(first.changes['next']).toMatchObject(invalid('Change C invalid'))
+    expect(first.candidate?.contracts).toBeUndefined()
+    expect(first.changes['next']?.contracts).toBeUndefined()
+    const { snapshot: retained } = await validateRuntimeManifest(current, load, admitted)
+    expect(retained.candidate).toMatchObject({ ...invalid('Candidate C invalid'), lastPublished: true, contracts: { root: 'Candidate A' } })
+    expect(retained.changes['next']).toMatchObject({ ...invalid('Change C invalid'), lastPublished: true, contracts: { root: 'Change A' } })
+    expect(publishedSnapshotHash(retained)).toBe(publishedSnapshotHash(admitted))
+
+    const damaged = { ...current, model: { ...valid('Empty fallback'), valid: false, targetUnavailable: true,
+      diagnostics: [{ message: 'Formal C invalid' }] } }
+    const { snapshot: cold } = await validateRuntimeManifest(damaged, load)
+    expect(cold.model.targetUnavailable).toBe(true)
+    expect(cold.model.lastPublished).toBeUndefined()
+    const { snapshot: previous } = await validateRuntimeManifest(damaged, load, admitted)
+    expect(previous.model).toMatchObject({ valid: false, lastPublished: true, contracts: { root: 'Formal A' },
+      diagnostics: [{ message: 'Formal C invalid' }] })
+    expect(previous.model.targetUnavailable).not.toBe(true)
+  } finally {
+    await cache.dispose()
+  }
+})
+
 it('rejects invalid generated targets and comparisons without discarding independent valid sources', async () => {
   const valid = {
     'model.c4': 'specification { element system } model { root = system "Root" }',
@@ -57,7 +114,7 @@ it('rejects invalid generated targets and comparisons without discarding indepen
     expect(snapshot.changes['broken']).toMatchObject({ valid: false, targetUnavailable: true })
     expect(snapshot.changes['broken']?.diagnostics?.[0]?.message).toContain('views.c4')
     expect(snapshot.changes['broken']?.likec4Sources).toBeUndefined()
-    expect(snapshot.changes['good']).toMatchObject(manifest.changes['good']!)
+    expect(snapshot.changes['good']).toMatchObject({ valid: true, likec4Sources: valid })
     expect(snapshot.changes['good']?.renderFingerprint).toBeTruthy()
   } finally {
     await cache.dispose()

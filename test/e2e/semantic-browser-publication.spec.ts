@@ -355,6 +355,41 @@ test('identifies the retained Candidate when its current declaration is invalid'
   }
 })
 
+test('shows the selected Section error without changing versions for rejected inputs with no valid target', async ({ page, request }) => {
+  const original = await fs.readFile(path.join(modelRoot, 'model/elements/capability.assistant.md'), 'utf8')
+  const name = 'never-admitted'
+  const directory = path.join(modelRoot, 'changes', name)
+  const file = path.join(directory, 'elements/assistant.md')
+  const base = original.replace('---\n', '---\noperation: MODIFIED\n')
+  const delta = (title: string) => `${base}\n## MODIFIED Sections\n\n### Section: ${title}\n\nThe system SHALL show the result.\n`
+  const manifestOf = async () => {
+    const response = await request.get('/__xirang/changes')
+    expect(response.ok()).toBe(true)
+    return response.json()
+  }
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  try {
+    await fs.writeFile(file, delta('Nonexistent One'))
+    await expect.poll(async () => (await manifestOf()).changes[name]?.diagnostics.map((d: { code: string }) => d.code))
+      .toContain('MODIFIED_IDENTITY_MISSING')
+    const before = await snapshot(request)
+    await page.goto(`/view/full-model/?model=change:${name}&mode=complete`)
+    const panel = page.locator('[data-xirang-change-panel]')
+    await expect(panel.getByText(/Nonexistent One/).first()).toBeVisible()
+    await fs.writeFile(file, delta('Nonexistent Two'))
+    await expect(panel.getByText(/Nonexistent Two/).first()).toBeVisible()
+    await expect(panel.getByText(/Nonexistent One/)).toHaveCount(0)
+    await expect(panel.getByText('Showing the last published view, not the current result.')).toHaveCount(0)
+    const after = await snapshot(request)
+    expect(after.diagnosticRevision).toBeGreaterThan(before.diagnosticRevision)
+    expect(after.snapshotHash).toBe(before.snapshotHash)
+    expect((await manifestOf()).changes[name].likec4Sources).toBeUndefined()
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true })
+    await expect.poll(async () => (await snapshot(request)).changes[name]).toBeUndefined()
+  }
+})
+
 test('structural exports use the selected source and complete authored boundary', async ({ page, request }) => {
   test.setTimeout(65000)
   const file = path.join(modelRoot, 'candidate/views/candidate-exports.md')

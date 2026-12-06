@@ -7,6 +7,12 @@ export interface XirangContractContent {
 }
 
 export interface XirangContractSourceSnapshot {
+  id?: string
+  label?: string
+  source?: string
+  change?: string
+  changePlan?: Record<string, string>
+  semanticModelFingerprint?: string
   valid?: boolean
   comparisonUnavailable?: boolean
   targetUnavailable?: boolean
@@ -18,6 +24,7 @@ export interface XirangContractSourceSnapshot {
   diffSourceFingerprint?: string
   diff?: {
     entries: Array<{ kind: string; identity: string; operation: 'ADDED' | 'MODIFIED' | 'REMOVED' }>
+    summary?: { total: number; ADDED: number; MODIFIED: number; REMOVED: number }
     valid?: boolean
     diagnostics?: XirangContractSourceSnapshot['diagnostics']
   }
