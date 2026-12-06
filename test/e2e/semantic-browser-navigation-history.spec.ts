@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/view/full-model/')
@@ -53,4 +55,136 @@ test('scopes an Authored View projection and keeps its focus breadcrumb', async 
   await expect(breadcrumb).toBeVisible()
   await expect(breadcrumb).toContainText('Long Contract')
   await expect(page).not.toHaveURL(/focus=/)
+})
+
+test('restores controls and projection across history after an obsolete deep link', async ({ page, request }) => {
+  const file = path.resolve('test/fixtures/contract-browser/.xirang/candidate/views/history-only.md')
+  await fs.writeFile(file, `---
+entity: authored-view
+identity: history.only
+include: [perspective.browser]
+title: History Boundary
+---
+`)
+  const snapshot = async () => (await request.get('/__xirang/changes')).json()
+  try {
+    await expect.poll(async () => (await snapshot()).candidate?.authoredViews?.['history.only']?.title).toBe('History Boundary')
+    const project = (await snapshot()).nativeModel.projectId
+    for (const route of ['/view/full-model/', `/project/${project}/view/full-model/`]) {
+      await page.goto(`${route}?view=missing&focus=missing&mode=diff-only`)
+      await expect(page).not.toHaveURL(/missing|mode=/)
+      const model = page.getByLabel('Model Selection')
+      const view = page.getByLabel('View Selection')
+      const mode = page.getByLabel('Presentation Mode')
+      const historyIndex = () => page.evaluate(() => window.history.state.__TSR_index)
+      const initial = await historyIndex()
+      const steps = [
+        { model: 'semantic-model', view: 'full-model', mode: 'complete' },
+        { model: 'candidate', view: 'full-model', mode: 'complete' },
+        { model: 'candidate', view: 'history.only', mode: 'complete' },
+        { model: 'candidate', view: 'history.only', mode: 'complete-with-diff' },
+      ]
+      const checkStep = async (index: number, navigate: () => Promise<unknown>) => {
+        const expected = steps[index]!
+        const projection = page.waitForResponse(response => {
+          if (!response.url().endsWith('/__xirang/projection') || !response.ok()) return false
+          const payload = response.request().postDataJSON()
+          return payload.model === expected.model && payload.viewId === expected.view && payload.mode === expected.mode
+        })
+        await navigate()
+        await expect(model).toHaveValue(expected.model)
+        await expect(view).toHaveValue(expected.view)
+        await expect(mode).toHaveValue(expected.mode)
+        await projection
+        expect(await historyIndex()).toBe(initial + index)
+      }
+      await checkStep(1, () => model.selectOption('candidate'))
+      await checkStep(2, () => view.selectOption('history.only'))
+      await checkStep(3, () => mode.selectOption('complete-with-diff'))
+      for (const index of [2, 1, 0]) await checkStep(index, () => page.evaluate(() => window.history.back()))
+      for (const index of [1, 2, 3]) await checkStep(index, () => page.evaluate(() => window.history.forward()))
+    }
+  } finally {
+    await fs.rm(file, { force: true })
+    await expect.poll(async () => (await snapshot()).candidate?.authoredViews?.['history.only']).toBeUndefined()
+  }
+})
+
+test('restores root projection on back after down-drill without inserting another history entry', async ({ page, request }) => {
+  for (const route of ['/view/full-model/', `/project/${(await (await request.get('/__xirang/changes')).json()).nativeModel.projectId}/view/full-model/`]) {
+    await page.goto(route)
+    const parent = page.locator('.react-flow__node[data-xirang-identity="perspective.browser"]')
+    const child = page.locator('.react-flow__node[data-xirang-identity="capability.drill"]')
+    await parent.dblclick({ position: { x: 12, y: 12 } })
+    await expect(page).toHaveURL(/focus=perspective\.browser/)
+    await expect(child).toBeVisible()
+    await page.evaluate(() => window.history.back())
+    await expect(page).not.toHaveURL(/focus=/)
+    await expect(child).toHaveCount(0)
+    await expect(parent).toBeVisible()
+    await page.evaluate(() => window.history.forward())
+    await expect(page).toHaveURL(/focus=perspective\.browser/)
+    await expect(child).toBeVisible()
+  }
+})
+
+test('restores per-entry expansion without putting it in the URL and folds on reload', async ({ page }) => {
+  const pane = page.locator('.react-flow__pane')
+  const branch = page.locator('.react-flow__node[data-xirang-identity="capability.drill"]')
+  const change = page.getByLabel('Model Selection')
+  const initial = page.url()
+  await expect(branch).toHaveCount(0)
+  await pane.press('Shift+Digit3')
+  await expect(branch).toBeVisible()
+  expect(page.url()).toBe(initial)
+  await change.selectOption('change:browser-change')
+  await expect(page).toHaveURL(/model=change/)
+  await pane.press('Shift+Digit0')
+  await expect(branch).toHaveCount(0)
+  await page.evaluate(() => window.history.back())
+  await expect(page).toHaveURL(initial)
+  await expect(branch).toBeVisible()
+  await page.evaluate(() => window.history.forward())
+  await expect(page).toHaveURL(/model=change/)
+  await expect(branch).toHaveCount(0)
+  await page.evaluate(() => window.history.back())
+  await expect(branch).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.react-flow__node[data-xirang-identity="perspective.browser"]')).toBeVisible()
+  await expect(branch).toHaveCount(0)
+})
+
+test('replaces a removed focus with the nearest surviving ancestor on refresh', async ({ page, request }) => {
+  const element = path.resolve('test/fixtures/contract-browser/.xirang/model/elements/history.removed.md')
+  const snapshot = async () => (await request.get('/__xirang/changes')).json()
+  const hasElement = async () => (await snapshot()).model.architecture.elements.some(
+    ({ declaration }: { declaration: { identity: string } }) => declaration.identity === 'history.removed',
+  )
+  await fs.writeFile(element, `---
+entity: element-declaration
+identity: history.removed
+kind: capability
+parent: capability.drill
+title: Temporary History Focus
+definition: Exercises ancestor recovery on a live Model refresh.
+---
+`)
+  try {
+    await expect.poll(hasElement).toBe(true)
+    await page.goto('/view/full-model/?focus=history.removed')
+    const crumb = page.locator('[data-xirang-focus-breadcrumb]')
+    await expect(crumb).toContainText('Temporary History Focus')
+    const historyIndex = () => page.evaluate(() => window.history.state.__TSR_index)
+    const index = await historyIndex()
+    await fs.rm(element)
+    await expect.poll(hasElement).toBe(false)
+    await expect(page).toHaveURL(/focus=capability\.drill/)
+    await expect(crumb).toContainText('Drill-down Capability')
+    await expect(crumb).not.toContainText('Temporary History Focus')
+    await expect(page.locator('.react-flow__node[data-xirang-identity="capability.leaf"]')).toBeVisible()
+    expect(await historyIndex()).toBe(index)
+  } finally {
+    await fs.rm(element, { force: true })
+    await expect.poll(hasElement).toBe(false)
+  }
 })

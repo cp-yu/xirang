@@ -117,11 +117,12 @@ function ExportButton() {
     select: matches => matches.some(({ routeId }) => routeId === '/project/$projectId'),
   })
   const [isDrawioLoading, setIsDrawioLoading] = useState(false)
-  const [drawioIssue, setDrawioIssue] = useState<string>()
+  const [drawioIssue, setDrawioIssue] = useState<string | { message: string; diagnosticRevision: number | undefined }>()
   const project = useCurrentProject()
   const viewId = useCurrentViewId()
   const { manifest, refreshManifest } = useXirangViewSources()
   const snapshotHash = manifest?.snapshotHash
+  const diagnosticRevision = manifest?.diagnosticRevision
   const waitingForPublication = '__OPSX_RUNTIME__' in globalThis && !snapshotHash
   const selection = useSemanticBrowserSelection()
   const model = selection?.modelSelection ?? 'semantic-model'
@@ -137,7 +138,7 @@ function ExportButton() {
     drawioRequest.current = null
     setIsDrawioLoading(false)
     setDrawioIssue(drawioRetry)
-  }, [project.id, snapshotHash, model, view])
+  }, [project.id, snapshotHash, diagnosticRevision, model, view])
   useLayoutEffect(() => () => drawioRequest.current?.abort(), [])
 
   /**
@@ -168,7 +169,7 @@ function ExportButton() {
       setDrawioIssue(undefined)
       setIsDrawioLoading(true)
       const { source } = snapshotHash
-        ? await fetchViewExport(project.id, { model, view }, 'drawio', snapshotHash, request.signal)
+        ? await fetchViewExport(project.id, { model, view }, 'drawio', { hash: snapshotHash, diagnosticRevision }, request.signal)
         : await loadStaticViewExport(project.id, viewId, 'drawio')
       if (!request.signal.aborted) window.open(source, '_blank', 'noopener,noreferrer')
     } catch (error) {
@@ -177,7 +178,7 @@ function ExportButton() {
         setDrawioIssue(drawioRetry)
         refreshManifest()
       } else {
-        setDrawioIssue(error instanceof Error ? error.message : String(error))
+        setDrawioIssue({ message: error instanceof Error ? error.message : String(error), diagnosticRevision })
       }
     } finally {
       if (drawioRequest.current === request) {
@@ -185,7 +186,7 @@ function ExportButton() {
         setIsDrawioLoading(false)
       }
     }
-  }, [model, project.id, refreshManifest, snapshotHash, view, viewId])
+  }, [model, project.id, refreshManifest, snapshotHash, diagnosticRevision, view, viewId])
 
   const menu = (
     <Menu shadow="md" width={200} trigger="click-hover" openDelay={200}>
@@ -292,10 +293,12 @@ function ExportButton() {
       </MenuDropdown>
     </Menu>
   )
+  const issue = typeof drawioIssue === 'string' ? drawioIssue
+    : drawioIssue?.diagnosticRevision === diagnosticRevision ? drawioIssue?.message : undefined
   return (
     <>
-      {drawioIssue && (
-        <Alert color="yellow" role="alert" withCloseButton onClose={() => setDrawioIssue(undefined)}>{drawioIssue}</Alert>
+      {issue && (
+        <Alert color="yellow" role="alert" withCloseButton onClose={() => setDrawioIssue(undefined)}>{issue}</Alert>
       )}
       {menu}
     </>

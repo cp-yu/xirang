@@ -49,6 +49,7 @@ export interface XirangAuthoredViewSnapshot {
 export interface XirangRuntimeManifestSnapshot {
   version: 5
   refreshRevision?: number
+  diagnosticRevision?: number
   snapshotHash?: string
   nativeModel?: LayoutedLikeC4ModelData
   refreshIssue?: NonNullable<XirangContractSourceSnapshot['diagnostics']>[number]

@@ -46,7 +46,7 @@ export async function validateRuntimeManifest<T>(manifest: XirangRuntimeManifest
 
 /** Diagnostics describe the refresh attempt, not the version of admitted semantic data. */
 export function publishedSnapshotHash(manifest: XirangRuntimeManifestSnapshot): string {
-  const { refreshIssue: _issue, refreshRevision: _revision, snapshotHash: _hash, nativeModel: _native, ...snapshot } = manifest
+  const { refreshIssue: _issue, refreshRevision: _revision, diagnosticRevision: _diagnosticRevision, snapshotHash: _hash, nativeModel: _native, ...snapshot } = manifest
   const semantic = (source: XirangContractSourceSnapshot) => {
     const { diagnostics: _diagnostics, valid: _valid, lastPublished: _lastPublished, ...data } = source
     return data

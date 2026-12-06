@@ -548,7 +548,7 @@ function XirangArchitectureOverlay() {
       // expand-in-place keep the current viewport.
       initialProjection: selectionChanged,
     })
-    if (focusIdentity && resolvedFocus !== focusIdentity) {
+    if (!manifest && focusIdentity && resolvedFocus !== focusIdentity) {
       actorRef.send({ type: 'navigate.focus', focusIdentity: resolvedFocus ?? null })
     }
   }, [actorRef, currentView.id, declarations, effectiveMode, enableStaticView, expandedNodes, focusIdentity, isReady, manifest, rootIdentity, selected, selectedRevision])

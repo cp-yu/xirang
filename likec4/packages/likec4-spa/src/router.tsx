@@ -13,6 +13,14 @@ import { routeTree } from './routeTree.gen'
 
 type RouteTree = typeof routeTree
 
+// A reload starts folded. Keep everything else on this entry, including the
+// router's history index, so Back/Forward can still restore other entries.
+if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+  && window.history.state?.xirang) {
+  const { xirang: _expanded, ...state } = window.history.state
+  window.history.replaceState(state, '')
+}
+
 const router = createTanstackRouter<RouteTree, 'always', true>({
   routeTree,
   context: {

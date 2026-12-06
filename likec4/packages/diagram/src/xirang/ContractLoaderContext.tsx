@@ -156,6 +156,7 @@ export interface XirangChangeSource extends Omit<XirangViewSource, 'id' | 'sourc
 export interface XirangRuntimeManifest {
   version: 5
   refreshRevision?: number
+  diagnosticRevision?: number
   snapshotHash?: string
   nativeModel?: LayoutedLikeC4ModelData
   refreshIssue?: XirangViewDiagnostic
@@ -344,10 +345,14 @@ export function XirangContractLoaderProvider({
         if (request.signal.aborted) return
         setManifest(current => {
           if (!current) return manifest
-          if ((manifest.refreshRevision ?? 0) < (current.refreshRevision ?? 0)) return current
-          if (manifest.refreshRevision !== undefined && current.refreshRevision === manifest.refreshRevision
-            && current.snapshotHash === manifest.snapshotHash
-            && current.refreshIssue?.message === manifest.refreshIssue?.message) return current
+          if (manifest.diagnosticRevision !== undefined && current.diagnosticRevision !== undefined) {
+            if (manifest.diagnosticRevision <= current.diagnosticRevision) return current
+          } else {
+            if ((manifest.refreshRevision ?? 0) < (current.refreshRevision ?? 0)) return current
+            if (manifest.refreshRevision !== undefined && current.refreshRevision === manifest.refreshRevision
+              && current.snapshotHash === manifest.snapshotHash
+              && current.refreshIssue?.message === manifest.refreshIssue?.message) return current
+          }
           return current.nativeModel && manifest.nativeModel && current.modelFingerprint === manifest.modelFingerprint
             ? { ...manifest, nativeModel: current.nativeModel }
             : manifest

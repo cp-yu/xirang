@@ -1,5 +1,7 @@
 import type { ProjectId } from '@likec4/core/types'
 import type { ViewTreeNode } from '@likec4/generators'
+import { XirangSnapshotMismatch } from '@likec4/diagram'
+import { xirangDiagnosticRevisionHeader } from '@likec4/vite-plugin/protocol'
 import { useSearch } from '@tanstack/react-router'
 import { assertSnapshotResponse } from './assertSnapshotResponse'
 
@@ -17,12 +19,16 @@ export async function fetchViewExport<F extends ViewExportFormat>(
   project: ProjectId,
   selection: { view: string; model: string },
   format: F,
-  snapshotHash: string,
+  snapshot: { hash: string; diagnosticRevision: number | undefined },
   signal: AbortSignal,
 ): Promise<ExportPayload<F>> {
   const params = new URLSearchParams({ project, ...selection, format })
   const response = await fetch(`/__xirang/export?${params}`, { signal })
-  assertSnapshotResponse(response, snapshotHash)
+  assertSnapshotResponse(response, snapshot.hash)
+  if (!response.ok && snapshot.diagnosticRevision !== undefined
+    && response.headers.get(xirangDiagnosticRevisionHeader) !== String(snapshot.diagnosticRevision)) {
+    throw new XirangSnapshotMismatch()
+  }
   const payload = await response.json() as ExportPayload<F> & { error?: string }
   if (!response.ok) throw new Error(payload.error ?? `Unable to export view (${response.status})`)
   return payload

@@ -1018,6 +1018,7 @@ export const handleNavigate = () =>
             },
           lastOnNavigate: null,
         })
+        if (!event.replaceHistory) enqueue.emit({ type: 'focusRequested', identity: event.focusIdentity })
         break
       }
       case 'navigate.to': {
@@ -1046,6 +1047,7 @@ export const handleNavigate = () =>
             navigationHistory: { currentIndex: currentIndex - 1, history },
             lastOnNavigate: null,
           })
+          enqueue.emit({ type: 'focusRequested', identity: stepBack.focusIdentity ?? null })
           break
         }
         enqueue.assign({
@@ -1067,6 +1069,7 @@ export const handleNavigate = () =>
             navigationHistory: { currentIndex: currentIndex + 1, history },
             lastOnNavigate: null,
           })
+          enqueue.emit({ type: 'focusRequested', identity: stepForward.focusIdentity ?? null })
           break
         }
         enqueue.assign({

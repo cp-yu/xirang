@@ -50,15 +50,19 @@ const _diagramMachine = machine.createMachine({
     },
     /** Expansion is view-wide state, not per focus level: it must survive focus and history moves. */
     'expand.toggle': {
-      actions: assign(({ context, event }) => {
+      actions: [assign(({ context, event }) => {
         const next = new Set(context.expandedNodes)
         if (next.has(event.identity)) next.delete(event.identity)
         else next.add(event.identity)
         return { expandedNodes: next }
-      }),
+      }), machine.emit(({ context }) => ({ type: 'expansionRequested', expanded: context.expandedNodes }))],
     },
     'expand.set': {
-      actions: assign(({ event }) => ({ expandedNodes: event.expanded })),
+      actions: machine.enqueueActions(({ event, enqueue }) => {
+        if (event.type !== 'expand.set') return
+        enqueue.assign({ expandedNodes: event.expanded })
+        if (!event.restore) enqueue.emit({ type: 'expansionRequested', expanded: event.expanded })
+      }),
     },
     'update.edgeData': {
       actions: assign(updateEdgeData),

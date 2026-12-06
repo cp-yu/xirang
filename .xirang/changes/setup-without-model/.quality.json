@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 11,
+  "revision": 12,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -156,6 +156,18 @@
         "WARNING [xirang-projection-service / 原子刷新基础 LikeC4 缓存: Draw.io 拒绝过期响应后应让用户知道本次操作未完成] — 延迟同一次 Draw.io 请求并成功发布新版：禁用 HMR 时，HTTP 版本不匹配会刷新页面并提示重试；启用 HMR 且清单先更新时，页面已显示新图，但第一次点击既不打开也不提示，第二次点击才成功。更新 hash 的清理函数会取消在途请求，而已取消分支在设置提示前直接返回。现有持久用例只检查正常的 Draw.io 响应，不能检出此顺序（`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:114–123,146–167,269–273`；`test/e2e/semantic-browser-publication.spec.ts:83–101,187–201`）。Recurs: 84d92cff95b0574622b5ac008d00947e2ee7e417；HTTP 先到分支已修，HMR 先到的取消路径仍然静默。"
       ],
       "recordedRevision": 11
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "66fd3103ccef444818b416cd8c4cd175fcf5b323",
+      "result": "FAIL",
+      "summary": "上一轮四个原始复现场景均已修复：失效深链后的六种导出使用实际选择；冷启动损坏 Formal 被拒绝，合法空模型仍可导出；当前只读目标不再被误标为旧结果；Draw.io 在 HMR 先到时提示重试。增量审查仍确认三个阻断：同 hash 的错误更新残留旧诊断，以及两个浏览器后退恢复失效的路径。HEAD 未变。",
+      "findings": [
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: Browser 报告当前实际故障，失败不占用新 hash] — 在从未成功发布 Formal 的会话中，修正非法标题，同时让定义无效。服务端维持同一 hash，清单和新请求只报告定义错误；已打开的 DOT、D2、Mermaid、PlantUML 和层级树却同时显示新错误和已经消失的标题错误。Draw.io 也复现：在服务端已生成旧 422 后延迟响应，等图页显示新诊断再放行，旧标题错误重新出现。五种页面按 hash 保留旧请求结果，并用与当前诊断的文本相等来去重；诊断一变，旧 422 反而重新显示。Draw.io 的取消条件不含诊断变化，同 hash 的旧错误仍获准显示。冷启动首次拒绝、相同状态的新页面、完全修好后的恢复均通过；单独损坏 Candidate 或 Change 且该次更新改变 hash 的对照也没有残留旧错误。现有用例能区分初次失败、旧结构和当前目标，却没有覆盖同 hash 下错误更替（`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:18–20,34–44`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:47–65`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:28–38,49–85`；`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:123–141,164–188`；`test/e2e/semantic-browser-publication.spec.ts:196–238`）。Recurs: 84d92cff95b0574622b5ac008d00947e2ee7e417；故障送达和首次显示已修，后续同版本诊断仍可能显示错误原因。",
+        "CRITICAL [web / URL 编码导航状态并响应浏览器前进后退: 后退恢复上一历史条目的 Presentation Mode 和投影] — 从失效深链回退后，依次选择 Candidate、其 Authored View 和 `complete-with-diff`。三个操作各产生一个历史步，但第一次后退只改变地址和路由 search；两类项目路由的控件均停在 `complete-with-diff`，没有请求该历史条目对应的 `complete` 投影。运行时观察到，刚推送的模式 URL 尚留在 `pendingUrl`，而后退到的 key 已等于 `seenUrl`，同步逻辑既不重新应用该条目，又从 pending 分支退出。继续后退到不同 View/Model 会恢复；直接从正常 Full Model 深链切换 Candidate/Change 模式的前进、后退对照通过。现有历史测试只断言地址，控件和投影没有恢复时仍可通过（`.xirang/model/elements/web.md:30–32`；`.xirang/changes/setup-without-model/elements/web.md:108–124`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:343–386,388–424`；`test/e2e/semantic-browser-navigation-history.spec.ts:8–28`）。",
+        "CRITICAL [web / URL 编码导航状态并响应浏览器前进后退: 下钻后后退恢复先前 focus 与 projection，不重新压入历史] — 从 Formal Full Model 根双击分支下钻后，单项目和显式项目路由均复现：后退到根时发出正确的无 focus 请求，但随即再次请求原分支、重新写入原 `focus` 历史条目，并最终仍显示分支和子节点。不同于上述模式问题，此处后退已被 Controller 应用；请求与历史记录表明，投影尚未同步回 diagram actor 时，旧 actor focus 被镜像回 Controller。反向对照通过：从分支点击根 breadcrumb，再后退可恢复分支。现有深链和 breadcrumb 验收不观察从下钻条目后退时的画布（`.xirang/model/elements/web.md:30–32`；`.xirang/changes/setup-without-model/elements/web.md:102–106`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:149–163,370–384,388–424,447–452`；`test/e2e/semantic-browser-navigation-history.spec.ts:31–55`）。"
+      ],
+      "recordedRevision": 12
     }
   ],
   "opt": null,

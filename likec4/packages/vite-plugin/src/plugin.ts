@@ -20,7 +20,7 @@ import { ProjectionCache } from './xirang/projection-cache'
 import { readViewExport } from './xirang/view-export'
 import { handleProjection, parseProjectionRequest, type ProjectionResponse } from './xirang/xirang-projection-handler'
 import { enablePluginRPC } from './rpc'
-import { xirangChangeManifestChangedEvent, xirangSnapshotHeader } from './rpc/protocol'
+import { xirangChangeManifestChangedEvent, xirangDiagnosticRevisionHeader, xirangSnapshotHeader } from './rpc/protocol'
 import { splitErrorMessage } from './rpc/sendError'
 import { type ProjectsData, type SharedVirtualModuleOptions, k } from './virtuals/_shared'
 import { type AppConfig, createAppConfigModule } from './virtuals/app-config'
@@ -394,6 +394,7 @@ export function LikeC4VitePlugin({
         let acceptedFile = ''
         let acceptedRevision = 0
         let failureRevision = 0
+        let diagnosticRevision = 0
         let refresh = Promise.resolve()
         let sourceUsers = 0
         let activeFingerprints = new Set<string>()
@@ -404,7 +405,7 @@ export function LikeC4VitePlugin({
         const reportFailure = (revision: number, issue: NonNullable<XirangRuntimeManifestSnapshot['refreshIssue']>) => {
           if (!acceptedManifest || revision <= acceptedRevision || revision < failureRevision) return
           failureRevision = revision
-          acceptedManifest = { ...acceptedManifest, refreshIssue: issue }
+          acceptedManifest = { ...acceptedManifest, refreshIssue: issue, diagnosticRevision: ++diagnosticRevision }
           notify()
         }
         const onParentMessage = (message: unknown) => {
@@ -435,7 +436,7 @@ export function LikeC4VitePlugin({
             : (await formal.layoutedModel()).$data
           if (revision < failureRevision) return
           // The landing model and manifest are published together; no independently hot-loaded model in the Browser.
-          acceptedManifest = { ...snapshot, nativeModel, snapshotHash: publishedSnapshotHash(snapshot) }
+          acceptedManifest = { ...snapshot, nativeModel, diagnosticRevision: ++diagnosticRevision, snapshotHash: publishedSnapshotHash(snapshot) }
           acceptedFile = raw
           acceptedRevision = revision
           formalRuntime = formal.languageServices
@@ -532,6 +533,7 @@ export function LikeC4VitePlugin({
         server.middlewares.use('/__xirang/export', async (req, res) => {
           const snapshot = acceptedManifest!
           res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
+          res.setHeader(xirangDiagnosticRevisionHeader, String(snapshot.diagnosticRevision))
           res.setHeader('Cache-Control', 'no-store')
           res.setHeader('Content-Type', 'application/json; charset=utf-8')
           try {

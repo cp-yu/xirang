@@ -47,26 +47,27 @@ function PublishedViewExport<F extends PageFormat>({ request: { project, model, 
   children: (data: ExportPayload<F>) => ReactNode
 }) {
   const { manifest, refreshManifest } = useXirangViewSources()
-  const [result, setResult] = useState<ExportPayload<F> | { error: string }>()
+  const diagnosticRevision = manifest?.diagnosticRevision
+  const [data, setData] = useState<ExportPayload<F>>()
+  const [failure, setFailure] = useState<{ message: string; diagnosticRevision: number | undefined }>()
   useEffect(() => {
     const controller = new AbortController()
-    fetchViewExport(project, { model, view }, format, snapshotHash, controller.signal).then(data => {
-      if (!controller.signal.aborted) setResult(data)
+    fetchViewExport(project, { model, view }, format, { hash: snapshotHash, diagnosticRevision }, controller.signal).then(data => {
+      if (!controller.signal.aborted) setData(data)
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
       if (error instanceof XirangSnapshotMismatch) refreshManifest()
-      else setResult({ error: error instanceof Error ? error.message : String(error) })
+      else setFailure({ message: error instanceof Error ? error.message : String(error), diagnosticRevision })
     })
     return () => controller.abort()
-  }, [project, model, view, format, snapshotHash, refreshManifest])
+  }, [project, model, view, format, snapshotHash, diagnosticRevision, refreshManifest])
 
   const source = model === 'semantic-model' ? manifest?.model : model === 'candidate' ? manifest?.candidate
     : model.startsWith('change:') ? manifest?.changes[model.slice('change:'.length)] : undefined
   const refreshIssue = manifest?.refreshIssue
   const diagnostics = source?.diagnostics ?? []
-  const error = result && 'error' in result ? result.error : undefined
+  const error = failure && failure.diagnosticRevision === diagnosticRevision ? failure.message : undefined
   const showExportError = error && error !== diagnostics.map(issue => issue.message).join('\n')
-  const hasExport = !!result && !('error' in result)
   return (
     <Stack h="100%" gap={0}>
       {(refreshIssue || diagnostics.length > 0 || source?.comparisonUnavailable) && (
@@ -75,14 +76,14 @@ function PublishedViewExport<F extends PageFormat>({ request: { project, model, 
             {refreshIssue && <span>{refreshIssue.message}</span>}
             {diagnostics.map((issue, index) => <span key={index}>{xirangDiagnosticMessage(issue)}</span>)}
             {source?.comparisonUnavailable && <span>Formal comparison unavailable</span>}
-            {hasExport && (refreshIssue || source?.lastPublished) && <span>Showing the last published view, not the current result.</span>}
+            {data && (refreshIssue || source?.lastPublished) && <span>Showing the last published view, not the current result.</span>}
           </Stack>
         </Alert>
       )}
       <Box style={{ flex: 1, minHeight: 0 }}>
-        {!result ? <Loader /> : 'error' in result ? showExportError && (
-          <Alert color="red" role="alert" mx="sm" mt={{ base: 48, md: 'sm' }}>{result.error}</Alert>
-        ) : children(result)}
+        {data ? children(data) : error ? showExportError && (
+          <Alert color="red" role="alert" mx="sm" mt={{ base: 48, md: 'sm' }}>{error}</Alert>
+        ) : <Loader />}
       </Box>
     </Stack>
   )
