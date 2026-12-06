@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, promises as fs, watch, type FSWatcher } from 'node:fs';
+import { existsSync, lstatSync, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describeError, diagnostic } from '../utils/output.js';
 import { XIRANG_DIR_NAME } from './config.js';
+import { createViewSourceWatcher } from './view-source-watcher.js';
 import { compileChangeDelta } from './change-compiler.js';
 import { deriveLocalNames } from './likec4/local-names.js';
 import { generateLikeC4 } from './likec4/generator.js';
@@ -608,7 +609,7 @@ export function changeFromWatcherPath(normalized: string): string | null {
 export type WatcherRefresh = { all: true } | { all: false; change: string } | { all: false; candidate: true };
 
 export function watcherRefreshForPath(normalized: string | null): WatcherRefresh | null {
-  if (normalized === null || normalized === 'changes/archive' || normalized.startsWith('changes/archive/')) {
+  if (normalized === null || normalized === 'changes' || normalized === 'changes/archive' || normalized.startsWith('changes/archive/')) {
     return { all: true };
   }
   if (normalized === 'model' || PARTITIONS.some(partition =>
@@ -703,24 +704,27 @@ export class ViewCommand {
         else pendingRefreshFailure = { revision, issue };
         diagnostic(`${label}: ${issue.message}`, issue.code, options.json);
       };
-      let sourceWatcher: FSWatcher | undefined;
       let refreshTimer: NodeJS.Timeout | undefined;
       let refreshing = Promise.resolve();
+      let rescanWatchers = false;
       let refreshAll = false;
       let retryAll = false;
       let refreshCandidate = false;
       const refreshChanges = new Set<string>();
       const refresh = () => {
         const all = refreshAll;
+        const rescan = rescanWatchers;
         const candidate = refreshCandidate;
         const changes = [...refreshChanges];
+        rescanWatchers = false;
         refreshAll = false;
         refreshCandidate = false;
         refreshChanges.clear();
         refreshing = refreshing.then(async () => {
           const refreshRevision = ++revision;
           let next = runtimeSnapshot;
-          if (all || retryAll) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
+          const topologyChanged = rescan && sourceWatcher.rescan();
+          if (all || retryAll || topologyChanged) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
           else {
             for (const change of changes) {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyChange: change });
@@ -759,31 +763,30 @@ export class ViewCommand {
           reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message: describeError(error) }, 'View refresh failed');
         });
       };
-      const queueRefresh = (requested: WatcherRefresh | null) => {
-        if (!requested) return;
+      const queueRefresh = (requested: WatcherRefresh) => {
         if (requested.all) refreshAll = true;
         else if ('candidate' in requested) refreshCandidate = true;
         else refreshChanges.add(requested.change);
         if (refreshTimer) clearTimeout(refreshTimer);
         refreshTimer = setTimeout(refresh, 75);
       };
-      try {
-        sourceWatcher = watch(path.join(projectRoot, XIRANG_DIR_NAME), { recursive: true }, (_event, filename) => {
-          const normalized = filename
-            ? normalizeWatcherPath(filename, path.join(projectRoot, XIRANG_DIR_NAME))
-            : null;
+      const watcherRoot = path.join(projectRoot, XIRANG_DIR_NAME);
+      const sourceWatcher = createViewSourceWatcher(watcherRoot, relative =>
+        relative !== 'changes/archive' && watcherRefreshForPath(relative) !== null, (filename, rescan) => {
+          const normalized = filename ? normalizeWatcherPath(filename, watcherRoot) : null;
           if (filename && !normalized) return;
-          queueRefresh(watcherRefreshForPath(normalized));
+          const requested = watcherRefreshForPath(normalized);
+          if (!requested) return;
+          rescanWatchers ||= rescan;
+          queueRefresh(requested);
         });
-        sourceWatcher.on('error', (error: NodeJS.ErrnoException) => {
-          if (error.code !== 'ENOENT' || error.syscall !== 'scandir') throw error;
-          // A directory disappeared during the recursive scan; some change events may have been missed.
-          queueRefresh({ all: true });
-        });
-      } catch {
-        sourceWatcher = undefined;
-      }
       try {
+        try {
+          if (sourceWatcher.rescan()) queueRefresh({ all: true });
+        } catch (error) {
+          // Initial read diagnostics still belong in the Browser when watching is unavailable.
+          diagnostic(`View source watcher setup failed: ${describeError(error)}`, 'VIEW_SOURCE_WATCH_FAILED', options.json);
+        }
         await this.launch({
           projectRoot,
           likec4SourceDir: live,
@@ -800,7 +803,7 @@ export class ViewCommand {
           json: options.json,
         });
       } finally {
-        sourceWatcher?.close();
+        sourceWatcher.close();
         if (refreshTimer) clearTimeout(refreshTimer);
         await refreshing;
       }

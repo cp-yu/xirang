@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 13,
+  "revision": 14,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -181,6 +181,19 @@
         "WARNING [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 同 hash 的旧导出诊断不应留在界面] — 独立浏览器探针确认五种已打开页面都从旧错误切到新错误并在修复后恢复，Draw.io 两种响应顺序也通过。持久单测只验证请求 helper 对诊断修订的接受和拒绝，浏览器测试覆盖了新版发布中断 Draw.io 和旧结果标注；若页面重新渲染缓存的旧错误、而 helper 仍然正确，现有用例仍可通过。建议保留一个同 hash 下诊断更替的浏览器回归用例（`likec4/packages/likec4-spa/src/xirang/view-export.spec.ts:21–37`；`test/e2e/semantic-browser-publication.spec.ts:163–238`；`git grep -n -i -E 'diagnosticRevision|same.hash|invalid_element_title' HEAD -- 'test/e2e/*.spec.ts'` 无匹配）。"
       ],
       "recordedRevision": 13
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f2ff43b87e74d9f8c493689e750a0bf655dbd811",
+      "result": "FAIL",
+      "summary": "上轮三个原反例均已修复，Draw.io 在途切换 View 或 Model 后也能正确取消并重试。原生 watcher 的 ENOENT 路径通过：活动 Change 消失后，已打开页面回到 Formal，后续编辑及重建同名 Change 无需重启即可发布。另确认三个相邻阻断：View 与 focus 同时移除时跳过最近祖先；虚拟根视图的面包屑错误；同一 watcher 扫描遇到普通文件替换目录时仍退出。最终根回归和 watcher 定向组均已完成并通过。审查期间 HEAD 未移动。",
+      "findings": [
+        "CRITICAL [web / focus 失效时确定性回退: 选择最近仍可用的旧祖先] — 在一次有效发布中同时移除当前 Authored View 和当前 focus，最近祖先仍属于旧 View，也仍在回退后的 Full Model 中。Formal、Candidate 与活动 Change 均实际发送 `focus: null`，画布和面包屑回到 Project Root；预期是聚焦那个仍可用的祖先。`withSurvivingFocus` 遇到 View Selection 变化即返回，未搜索旧祖先链。View 保持不变时，普通父节点和换根后仍存在的旧根均正确恢复。现有热刷新 E2E 只删除 focus，不会检出该组合（`.xirang/model/elements/web.md:26–32`；`.xirang/changes/setup-without-model/elements/web.md:92–100`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:309–323,349–375`；`test/e2e/semantic-browser-navigation-history.spec.ts:180–212`）。证据：`/tmp/xirang-r13-independent.ftsfuA/check-view-and-focus-removed.log`。Recurs: 1f0bd698882c6518c0cff4d89ff3726d58297676；换根反例已修，先前遗漏了同一次发布使当前 View 失效的路径。",
+        "CRITICAL [authored-views / 使用 Virtual Projection Root: 面包屑首项使用 Authored View 标题或 identity] — 两条路由 × Formal、Candidate、活动 Change 均复现。打开有两个独立顶层分支的 Authored View，已发布清单明确标记 `virtualRoot: true`，默认画布确实显示两个分支，面包屑却把第一个真实分支显示为根。下钻该分支后，URL 和画布正确，但面包屑仍只有该分支，没有入口返回虚拟根的总览。单一真实根的对照通过。Controller 已不再把第一个真实顶层分支当成虚拟 View 的默认 focus，但面包屑仍直接取 `selected.roots[0]`，只渲染真实声明。现有来源单测只断言虚拟根描述，跨 View E2E 使用真实根，均无法检出这项界面缺失（`.xirang/model/elements/authored-views.md:83–101`；`.xirang/changes/setup-without-model/elements/web.md:86–90`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:368–375,436–442`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:276–312`；`test/core/view.test.ts:197–217`；`test/e2e/semantic-browser-navigation-history.spec.ts:131–152`）。证据：`/tmp/xirang-r13-independent.ftsfuA/virtual-root-matrix.log` 与 `virtual-root-behavior.log`。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 受管来源变化后无需重启即可发布] — 在相同的原生 stat→scandir 窗口，让活动 Change 目录被同路径的普通文件替代，而不是仅消失。Node 确实从 `#watchFolder` 发出 `ENOTDIR` / `scandir`；服务的 error handler 重新抛出，CLI 退出码为 1，没有进入权威来源重读，也无法在原会话中继续发布。预期是保住会话，通过现有读源判定该来源的实际状态，并让后续有效输入重新发布。仅删除目录的 `ENOENT` 对照已通过：活动 Change 被撤下、Formal 后续编辑及同名 Change 重建均发布；初始扫描删除的对照也继续接受后续发布。持久单测模拟 `ENOENT` 且不发正常事件，能保护纯删除修正，但无法检出同一路径的类型替换（`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:14–26,34–38`；`.xirang/changes/setup-without-model/design.md:17`；`src/core/view.ts:713–759,762–782`；`test/core/view.test.ts:1217–1234`）。证据：`/tmp/xirang-r13-independent.ftsfuA/watch-type-replaced.log` 与 `unique-active-watch-race.log`。",
+        "QUESTION [xirang-projection-service / 原子刷新基础 LikeC4 缓存:「Web 服务端 SHALL 合并受管 Semantic Model、Authored View、Relationship、Metamodel、Contract、Candidate 或活动 Change 的连续变化」] — 文件系统可在检查和使用之间继续改变路径类型、权限或祖先，原句若读成覆盖一切外部竞态，无法穷举。此次按有界解释判断：项目及 `.xirang` 仍然存在，已监听的受管子目录在一次扫描中被移除或被普通文件替代，后续输入可以修正。不将整个工作区被移走、任意权限抖动或跨进程崩溃纳入本次意见。纯移除通过；普通文件替换在此界内失败。"
+      ],
+      "recordedRevision": 14
     }
   ],
   "opt": null,

@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EventEmitter } from 'node:events';
-import { promises as fs } from 'node:fs';
-import { type FSWatcher, watch } from 'node:fs';
+import { promises as fs, rmSync, writeFileSync, type FSWatcher, watch } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -23,9 +21,15 @@ import { compileChange } from '../../src/core/change-compiler.js';
 import type { ChangeDiff } from '../../src/core/semantic-diff.js';
 import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeModel, writeProjectModel } from '../helpers/model-fixture.js';
 
+const beforeDirectoryScan = vi.hoisted(() => vi.fn<(directory: string) => void>());
+
 vi.mock('node:fs', async importOriginal => {
   const real = await importOriginal<typeof import('node:fs')>();
-  return { ...real, watch: vi.fn(real.watch) };
+  const readdirSync = ((...args: Parameters<typeof real.readdirSync>) => {
+    beforeDirectoryScan(String(args[0]));
+    return real.readdirSync(...args);
+  }) as typeof real.readdirSync;
+  return { ...real, readdirSync };
 });
 
 vi.mock('../../src/commands/arch/runner.js', () => ({ runLikeC4: vi.fn() }));
@@ -35,7 +39,7 @@ const CONTRACT = '## Specification\n\n### Section: Existing\nThe system SHALL pr
 let watcherProbe: Promise<boolean> | undefined;
 
 /**
- * `fs.watch` with `recursive: true` delivers no events on filesystems without
+ * `fs.watch` can deliver no events on filesystems without
  * inotify support (e.g. WSL2 DrvFS mounts when TMPDIR points at /mnt/c), so
  * watcher-driven refresh tests cannot observe edits there. Probe once.
  */
@@ -45,7 +49,7 @@ function fsWatchSupported(): Promise<boolean> {
     let watcher: FSWatcher | undefined;
     try {
       return await new Promise<boolean>(resolve => {
-        watcher = watch(probeDir, { recursive: true }, () => resolve(true));
+        watcher = watch(probeDir, () => resolve(true));
         watcher.on('error', () => resolve(false));
         fs.writeFile(path.join(probeDir, 'probe.md'), 'probe', 'utf8').catch(() => resolve(false));
         setTimeout(() => resolve(false), 2_000);
@@ -804,6 +808,7 @@ describe('changeFromWatcherPath', () => {
 
 describe('watcherRefreshForPath', () => {
   it('refreshes all sources for archive-side and missing-filename events', () => {
+    expect(watcherRefreshForPath('changes')).toEqual({ all: true });
     expect(watcherRefreshForPath('changes/archive/2026-01-01-my-change')).toEqual({ all: true });
     expect(watcherRefreshForPath(null)).toEqual({ all: true });
   });
@@ -1214,24 +1219,55 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     } finally { publisher.mockRestore(); }
   });
 
-  it('reconciles from source after a directory disappears inside a recursive watcher scan', async () => {
+  it.for([
+    ['startup', 'delete'],
+    ['startup', 'replace'],
+    ['live', 'delete'],
+    ['live', 'replace'],
+  ] as const)('keeps publishing after a %s scan encounters a directory %s', { timeout: 25_000 }, async ([phase, mutation], ctx) => {
+    if (!(await fsWatchSupported())) return ctx.skip();
     await writeProjectModel(tempDir, minimalModel());
-    const watcher = Object.assign(new EventEmitter(), { close: vi.fn() });
-    vi.mocked(watch).mockReturnValueOnce(watcher as unknown as FSWatcher);
-    const launch: ViewLauncher = async ({ changeManifestFile }) => {
-      const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
-      const before = await readManifest();
-      const edited = minimalModel();
-      edited.elements![0]!.definition = 'Authoritative edit despite missed file events';
-      await writeProjectModel(tempDir, edited);
-      // This scan fails after the watcher is installed. Deliver no normal change event.
-      watcher.emit('error', Object.assign(new Error('Directory disappeared'), { code: 'ENOENT', syscall: 'scandir' }));
-      await expect.poll(async () => (await readManifest()).modelFingerprint).not.toBe(before.modelFingerprint);
-      const model = await fs.readFile(path.join(likec4CacheDir(tempDir), 'model.c4'), 'utf8');
-      expect(model).toContain('Authoritative edit despite missed file events');
-    };
-    await new ViewCommand(launch).execute(tempDir);
-    expect(watcher.close).toHaveBeenCalledOnce();
+    const change = 'changing-directory';
+    const directory = path.join(tempDir, '.xirang', 'changes', change);
+    const writeChange = (title: string) => writeChangeDelta(tempDir, change, {
+      'elements/child.md': elementUnit({ identity: 'child', kind: 'capability', parent: 'root', title })
+        .replace('---\n', '---\noperation: ADDED\n'),
+    });
+    await writeChange('Original target');
+    let interrupted = false;
+    const interruptScan = () => beforeDirectoryScan.mockImplementation(filename => {
+      if (filename !== directory || interrupted) return;
+      interrupted = true;
+      rmSync(directory, { recursive: true });
+      if (mutation === 'replace') writeFileSync(directory, 'Not a Change directory');
+    });
+    if (phase === 'startup') interruptScan();
+    try {
+      await new ViewCommand(async ({ changeManifestFile }) => {
+        const read = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+        const changeTitle = async () => (await read()).changes[change]?.architecture?.elements
+          .find(element => element.declaration.identity === 'child')?.declaration.title;
+        if (phase === 'live') {
+          expect(await changeTitle()).toBe('Original target');
+          interruptScan();
+          await fs.writeFile(path.join(directory, 'rescan'), 'Trigger directory enumeration');
+        }
+        await expect.poll(async () => (await read()).changes[change], { timeout: 5_000 }).toBeUndefined();
+        expect(interrupted).toBe(true);
+        const edited = minimalModel();
+        edited.elements![0]!.definition = 'Formal edit after the scan race';
+        await writeProjectModel(tempDir, edited);
+        await expect.poll(async () => (await read()).model.likec4Sources['model.c4'], { timeout: 5_000 })
+          .toContain('Formal edit after the scan race');
+        if (mutation === 'replace') await fs.rm(directory);
+        await writeChange('Recreated target');
+        await expect.poll(changeTitle, { timeout: 5_000 }).toBe('Recreated target');
+        await writeChange('Later nested edit');
+        await expect.poll(changeTitle, { timeout: 5_000 }).toBe('Later nested edit');
+      }).execute(tempDir);
+    } finally {
+      beforeDirectoryScan.mockReset();
+    }
   });
 
   it('regenerates artifacts on a model edit through the watcher', async ctx => {

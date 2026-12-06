@@ -1,6 +1,6 @@
 import { selectDiagramSnapshot, useDiagramSelector } from '../hooks'
 import { xirangViewTitle } from './changePanelModel'
-import { useXirangViewSources } from './ContractLoaderContext'
+import { useXirangViewSources, xirangDefaultFocusIdentity } from './ContractLoaderContext'
 
 /**
  * Title of the current Xirang View Selection (Full Model or Authored View, plus the focused Element when it
@@ -11,8 +11,7 @@ export function useXirangViewTitle(): string | null {
   const actorFocus = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
   const focusIdentity = manifest ? selected.projectionFocus ?? null : actorFocus
   if (!selected.architecture) return null
-  const root = selected.roots?.[0]
-    ?? selected.architecture.elements.find(element => element.declaration.parent === null)?.declaration.identity
+  const root = xirangDefaultFocusIdentity(selected.architecture, selected)
   const focusTitle = focusIdentity && focusIdentity !== root
     ? selected.architecture.elements.find(element => element.declaration.identity === focusIdentity)?.declaration.title ?? null
     : null

@@ -137,6 +137,7 @@ export {
   XirangSnapshotMismatch,
   isEmptyXirangModel,
   resolveEffectiveMode,
+  xirangDefaultFocusIdentity,
   xirangDiagnosticMessage,
   useXirangContractLoader,
   useXirangViewSources,

@@ -127,6 +127,16 @@ export interface XirangViewSource {
   changePlan?: Record<string, string>
 }
 
+/** A virtual View root is not an Element and must never become an implicit focus. */
+export function xirangDefaultFocusIdentity(
+  architecture: XirangSemanticModel | undefined,
+  view?: Pick<XirangViewSource, 'roots' | 'virtualRoot'>,
+): string | undefined {
+  if (view?.virtualRoot) return undefined
+  if (view?.roots) return view.roots[0]
+  return architecture?.elements.find(({ declaration }) => declaration.parent === null)?.declaration.identity
+}
+
 export function isEmptyXirangModel(source?: XirangViewSource): boolean {
   return source?.source === 'semantic-model' && source.valid && source.architecture?.elements.length === 0
 }

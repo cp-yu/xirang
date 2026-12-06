@@ -24,6 +24,7 @@ import {
   isEmptyXirangModel,
   resolveEffectiveMode,
   useXirangViewSources,
+  xirangDefaultFocusIdentity,
   xirangDiagnosticMessage,
   xirangViewSourceRevision,
 } from '../xirang/ContractLoaderContext'
@@ -36,7 +37,6 @@ import {
   listDiffCategories,
   resolveLocateTarget,
   summarizeXirangDiff,
-  xirangViewTitle,
 } from '../xirang/changePanelModel'
 import {
   computeLocateViewport,
@@ -251,13 +251,13 @@ function XirangArchitectureOverlay() {
     setPendingLocate(null)
   }, [selectedRevision])
   const overlay = useMemo(() => getArchitectureOverlayModel(selected), [selected])
-  const { declarations, childrenByIdentity, rootIdentity } = useMemo(() => {
+  const viewScope = useMemo(() => selected.selection ? new Set(selected.selection) : null, [selected.selection])
+  const { declarations, childrenByIdentity } = useMemo(() => {
     const declarations = new Map((selected.architecture?.elements ?? [])
       .map(element => [element.declaration.identity, element.declaration]))
-    const rootIdentity = [...declarations.values()].find(declaration => declaration.parent === null)?.identity
     const childrenByIdentity = new Map<string, string[]>()
     for (const declaration of declarations.values()) {
-      if (!declaration.parent) continue
+      if (!declaration.parent || (viewScope && !viewScope.has(declaration.identity))) continue
       let children = childrenByIdentity.get(declaration.parent)
       if (!children) {
         children = []
@@ -265,8 +265,8 @@ function XirangArchitectureOverlay() {
       }
       children.push(declaration.identity)
     }
-    return { declarations, childrenByIdentity, rootIdentity }
-  }, [selected])
+    return { declarations, childrenByIdentity }
+  }, [selected.architecture, viewScope])
   const hasChildren = (identity: string) => (childrenByIdentity.get(identity)?.length ?? 0) > 0
   const nodeIdentity = (node: { id: string; metadata?: Readonly<Record<string, unknown>> | null | undefined }) =>
     typeof node.metadata?.['xirangIdentity'] === 'string'
@@ -274,8 +274,7 @@ function XirangArchitectureOverlay() {
       : typeof node.metadata?.['elementId'] === 'string'
         ? node.metadata['elementId'] as string
         : node.id
-  const breadcrumbRoot = selected.roots?.[0] ?? rootIdentity
-  const viewScope = selected.selection ? new Set(selected.selection) : null
+  const breadcrumbRoot = xirangDefaultFocusIdentity(selected.architecture, selected)
   const breadcrumbIdentities = useMemo(() => {
     const identities: string[] = []
     let breadcrumbIdentity = focusIdentity ?? breadcrumbRoot
@@ -287,7 +286,7 @@ function XirangArchitectureOverlay() {
     }
     return identities
   }, [declarations, focusIdentity, breadcrumbRoot, viewScope])
-  const breadcrumb = breadcrumbIdentities.length > 0 && (
+  const breadcrumb = (selected.virtualRoot || breadcrumbIdentities.length > 0) && (
     <FloatingChrome dragControls={breadcrumbDragControls} position={{ left: 60, bottom: 16 }}>
       <Group
         data-xirang-focus-breadcrumb
@@ -300,6 +299,15 @@ function XirangArchitectureOverlay() {
         style={{ cursor: 'grab', flexWrap: 'wrap', maxWidth: 'calc(100vw - 80px)' }}
       >
         <IconGripVertical size={12} />
+        {selected.virtualRoot && (
+          <Button
+            size="compact-xs"
+            variant={focusIdentity ? 'subtle' : 'filled'}
+            onClick={() => actorRef.send({ type: 'navigate.focus', focusIdentity: null })}
+          >
+            {selected.label}
+          </Button>
+        )}
         {breadcrumbIdentities.map(identity => (
           <Button
             key={identity}
@@ -457,8 +465,13 @@ function XirangArchitectureOverlay() {
    * The handler reads mutable state through a ref so the listener binds once per view instead of
    * being torn down and re-added on every render.
    */
-  const expandDepthState = useRef({ focus: focusIdentity ?? breadcrumbRoot, childrenByIdentity, hasChildren })
-  expandDepthState.current = { focus: focusIdentity ?? breadcrumbRoot, childrenByIdentity, hasChildren }
+  const effectiveFocus = focusIdentity ?? breadcrumbRoot
+  const expansion = {
+    children: childrenByIdentity,
+    firstLevel: effectiveFocus ? childrenByIdentity.get(effectiveFocus) : selected.virtualRoot ? selected.roots : undefined,
+  }
+  const expandDepthState = useRef(expansion)
+  expandDepthState.current = expansion
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
@@ -468,23 +481,17 @@ function XirangArchitectureOverlay() {
       if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
       event.preventDefault()
       const depth = Number(match[1])
-      const { focus, childrenByIdentity: children, hasChildren: branch } = expandDepthState.current
-      if (depth <= 1 || !focus) {
-        actorRef.send({ type: 'expand.set', expanded: new Set() })
-        return
-      }
+      const { children, firstLevel } = expandDepthState.current
       const expanded = new Set<string>()
-      let level = [focus]
-      for (let distance = 1; distance < depth; distance++) {
+      let level = firstLevel ?? []
+      for (let distance = 1; distance < depth && level.length > 0; distance++) {
         const next: string[] = []
         for (const identity of level) {
-          for (const child of children.get(identity) ?? []) {
-            if (!branch(child)) continue
-            expanded.add(child)
-            next.push(child)
-          }
+          const descendants = children.get(identity)
+          if (!descendants?.length) continue
+          expanded.add(identity)
+          next.push(...descendants)
         }
-        if (next.length === 0) break
         level = next
       }
       actorRef.send({ type: 'expand.set', expanded })
@@ -523,7 +530,7 @@ function XirangArchitectureOverlay() {
       }
       previousFocusAncestors.current = previousAncestorPath
     }
-    const resolvedFocus = [focusIdentity, ...previousAncestorPath, rootIdentity]
+    const resolvedFocus = [focusIdentity, ...previousAncestorPath, breadcrumbRoot]
       .find((identity): identity is string => !!identity && declarations.has(identity))
     const projectionView = selected.projection ?? (manifest && !enableStaticView ? {
       ...modelView.current,
@@ -553,7 +560,7 @@ function XirangArchitectureOverlay() {
     if (!manifest && focusIdentity && resolvedFocus !== focusIdentity) {
       actorRef.send({ type: 'navigate.focus', focusIdentity: resolvedFocus ?? null })
     }
-  }, [actorRef, currentView.id, declarations, effectiveMode, enableStaticView, expandedNodes, focusIdentity, isReady, manifest, rootIdentity, selected, selectedRevision])
+  }, [actorRef, currentView.id, declarations, effectiveMode, enableStaticView, expandedNodes, focusIdentity, isReady, manifest, breadcrumbRoot, selected, selectedRevision])
 
   // Mirror the interactive view state so the Header export can reproduce it in the export tab.
   // Static rendering (the export page) never writes: its own defaults must not overwrite the snapshot.

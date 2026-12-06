@@ -2,7 +2,7 @@ import { css } from '@likec4/styles/css'
 import { hstack } from '@likec4/styles/patterns'
 import { NativeSelect } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { type XirangRuntimeManifest, type XirangViewSource, useXirangViewSources, XirangSnapshotMismatch } from '@likec4/diagram'
+import { type XirangRuntimeManifest, type XirangViewSource, useXirangViewSources, xirangDefaultFocusIdentity, XirangSnapshotMismatch } from '@likec4/diagram'
 import { HttpProjectionLoader } from './HttpProjectionLoader'
 import { type SearchParams, searchParamsSchema } from '../searchParams'
 import { useDiagramActorRef } from '@likec4/diagram'
@@ -351,8 +351,8 @@ function withSurvivingFocus(search: SemanticBrowserUrlState, prior: SemanticBrow
   if (!search.focus) return search
   const before = createSemanticBrowserState(prior, search)
   const after = createSemanticBrowserState(manifest, search)
-  if (before.focus !== search.focus || after.focus || after.modelSelection !== before.modelSelection
-    || after.viewSelection !== before.viewSelection) return search
+  if (before.focus !== search.focus || after.focus) return search
+  // A missing View or Model may fall back to a scope that still admits an old ancestor.
   const allowed = focusableIdentities(after, manifest)
   const declarations = new Map(sourceForModel(prior, before.modelSelection)?.architecture?.elements
     .map(({ declaration }) => [declaration.identity, declaration]))
@@ -365,14 +365,10 @@ function withSurvivingFocus(search: SemanticBrowserUrlState, prior: SemanticBrow
   return search
 }
 
-/** Resolve the default in the current View; a virtual root is not an Element. */
-function defaultFocusIdentity(state: SemanticBrowserState, manifest: SemanticBrowserManifest): string | undefined {
-  if (state.viewSelection !== 'full-model') {
-    const view = sourceViewsFor(manifest, state.modelSelection)[state.viewSelection]
-    return view && !view.virtualRoot ? view.roots[0] : undefined
-  }
-  return sourceForModel(manifest, state.modelSelection)?.architecture?.elements
-    .find(({ declaration }) => declaration.parent === null)?.declaration.identity
+function defaultFocusIdentity(state: SemanticBrowserState, manifest: SemanticBrowserManifest) {
+  const source = sourceForModel(manifest, state.modelSelection)
+  const view = state.viewSelection === 'full-model' ? undefined : sourceViewsFor(manifest, state.modelSelection)[state.viewSelection]
+  return xirangDefaultFocusIdentity(source?.architecture, view)
 }
 
 function searchKey(search: Pick<SearchParams, 'view' | 'model' | 'mode' | 'focus'>): string {
