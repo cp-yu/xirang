@@ -799,6 +799,37 @@ describe('top-level validate command', () => {
     }
   });
 
+  it('reports partial Contract discovery while allowing validation of a known item from the picker', async () => {
+    await fs.rm(changesDir, { recursive: true });
+    const unreadable = path.join(elementsDir, 'unreadable.md');
+    await fs.writeFile(unreadable, elementUnit({ identity: 'unreadable', sections: ALPHA_CONTRACT }));
+    const stdin = process.stdin;
+    const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');
+    Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
+    const prompt = vi.mocked(select).mockResolvedValueOnce('one').mockResolvedValueOnce({ type: 'contract', id: 'alpha.id' });
+    const read = fs.readFile;
+    const fault = vi.spyOn(fs, 'readFile').mockImplementation((file, options) => file === unreadable
+      ? Promise.reject(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
+      : read(file, options));
+    try {
+      const options = { cwd: testDir, env: { CI: undefined, XIRANG_INTERACTIVE: undefined } };
+      const picked = await runCLI(['validate', '--json'], options);
+      expect(picked).toMatchObject({ exitCode: 0, stdout: '' });
+      expect(JSON.parse(picked.stderr).issues).toEqual([expect.objectContaining({
+        path: 'elements/unreadable.md', message: expect.stringContaining('UNREADABLE_SEMANTIC_UNIT'),
+      })]);
+      expect(prompt).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        choices: [{ name: 'contract/alpha.id', value: { type: 'contract', id: 'alpha.id' } }],
+      }));
+      expect(await runCLI(['validate', '--json', 'alpha.id'], options)).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    } finally {
+      fault.mockRestore();
+      prompt.mockReset();
+      if (original) Object.defineProperty(stdin, 'isTTY', original);
+      else Reflect.deleteProperty(stdin, 'isTTY');
+    }
+  });
+
   it('ignores a same-identity View error when validating a Contract', async () => {
     const file = 'views/alpha.md';
     await fs.writeFile(path.join(testDir, '.xirang/model', file), '---\nentity: authored-view\nidentity: alpha.id\ninclude: 42\n---\n');

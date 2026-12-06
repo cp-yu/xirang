@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 23,
+  "revision": 24,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -299,6 +299,18 @@
         "CRITICAL [web / Key Acceptance Cases: “当前 Model 在新 View 中无差异”须显式提示] — 对 Candidate 和活动 Change 各用一个只修改被新 Authored View 排除的 Element 的合法目标。实际投影在 `complete-with-diff` 和 `diff-only` 都返回未标记的普通框架，而差异面板仍使用整个来源的一条 MODIFIED 计数，没有告知当前 View 无差异。服务端将无边界内条目的情况回退为普通选择，响应不携带范围内为空的状态，客户端只消费全局计数。保持 Model、View 与 Mode 的行为正确；已有测试用类似数据检查节点未越界，但即使没有空差异提示仍会通过（`.xirang/changes/setup-without-model/elements/web.md:230–234`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:256–259,394–396`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:404–429`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:84–119,671–675`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.spec.ts:849–871`）。"
       ],
       "recordedRevision": 23
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "265488a30cd7a83557d0f486165f233529920b01",
+      "result": "FAIL",
+      "summary": "复查上轮七项修正及直接受影响的路径，确认三项阻塞。上轮真实关系引入边界外祖先的问题已修；Candidate 在 Formal 故障期间的接纳、状态更新、比较恢复和新旧标记均通过复测。切换到无差异的 Authored View 能保留 Model 与 Mode 并提示无差异；PNG/JPG 导出与两种 Complete 模式间双向切换后的视口适配也通过复测。审查期间 HEAD 未变，工作区和暂存区均无改动。",
+      "findings": [
+        "CRITICAL [web / 呈现 Model 目标与差异：Diff only 模式: 保留变化关系及其可见端点] — 用实际嵌入式 Browser 和官方 LikeC4/Graphviz 复现：Authored View 选择 `capability.drill` 和 `long`，排除 `capability.leaf`，而 `leaf → long` 是唯一新增或移除的关系。Candidate 与活动 Change 的 `diff-only` 均返回 `viewHasChanges: true`，却只画 `long`，漏掉映射后的 `drill → long` 及 `drill` 端点。新增关系在两种 Complete 模式中正确呈现；六种结构导出均保持选择边界，带边的五种格式也保留了目标中的关系。原因是范围判断沿端点祖先查找可见节点，生成 Diff-only 节点时却只匹配原始端点。Candidate 目标重试也调用同一筛选器；已实测直接端点的重试正确，未单独注入映射端点的重试故障。现有测试用 Section 差异驱动投影，即使仅有映射关系差异时漏边也会通过（`.xirang/changes/setup-without-model/elements/web.md:16–18,296–307`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:102–128,138–165,292–299,395–439`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.spec.ts:893–949`）。",
+        "CRITICAL [web / 首页提供 Candidate 与活动 Change 快速入口: 活动 Change 名单须反映当前来源] — 在运行中的 Browser 持续注入 Formal 缓存 rename 失败，移出旧活动 Change 并新增一个活动 Change。刷新序号前进，但即使重新加载页面，模型选择器与首页仍有已移出的入口，没有新增入口；Formal 恢复后，两处名单才同时更新。对提交中的服务端接纳函数注入原生布局拒绝，也得到相同的旧名单及恢复对照。应当保留仍活动条目的上次接纳结果并标旧，而不是保留已移出的入口；新活动条目即使不能发布投影，也应可打开并看到不可用原因。生产端已提交当前名单与诊断，但接纳端一遇 Formal 发布故障就整份复制 `previous.changes`。现有缓存与布局故障测试沿用同一个 Change identity，不能发现成员增删被冻结（`.xirang/model/elements/web.md:54–56,66–70`；`.xirang/changes/setup-without-model/elements/web.md:22–26`；`src/core/view.ts:528–550,608–637,754–768`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:56–67,116–125`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:485–498`；`likec4/packages/likec4-spa/src/routes/_single/single-index.tsx:125–139`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.spec.ts:93–156`）。",
+        "CRITICAL [design D2: “受管路径安全可读……集合查询、模型校验与 Browser 使用同一结论”] — 让一个 Contract 正常可读、另一个源单元读取返回 `EACCES`。交互式“选择单项”只列出正常 Contract，选中后静默退出 0，没有说明列表发现不完整。批量校验及显式或自动查找受阻条目会报告真实路径；直接校验已知正常 Contract 不受影响，这是正确的对照。原因是交互入口只在候选列表完全为空时报告发现诊断，有任何可选项便跳过。列表为空时的交互测试和列表不完整时的批量测试，即使此缺陷仍在也会通过（`.xirang/changes/setup-without-model/design.md:14`；`.xirang/changes/setup-without-model/elements/semantic-model.md:12–16`；`src/commands/validate.ts:114–143,317–331`；`test/commands/validate.test.ts:775–799,824–846`）。Recurs: 4aff9a54cb0345318f3f8c8390840b99688a3557；上轮遗漏的空列表路径已修，修正没有覆盖部分发现成功的交互路径。"
+      ],
+      "recordedRevision": 24
     }
   ],
   "opt": null,

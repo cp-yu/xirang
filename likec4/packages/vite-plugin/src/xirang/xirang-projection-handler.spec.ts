@@ -952,6 +952,64 @@ describe('official LikeC4 pipeline integration', () => {
     }
   })
 
+  it.each(['ADDED', 'REMOVED'] as const)('renders a sole %s relationship between its mapped Authored endpoints', async operation => {
+    const { fromSources } = await import('@likec4/language-services/node')
+    const sources = {
+      'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',
+      'model.c4': `specification {
+          element part
+          relationship invokes
+        }
+        model { root = part 'Root' {
+          group = part 'Group' { hidden = part 'Hidden' }
+          peer = part 'Peer'
+          other = part 'Unchanged'
+        } }`,
+      'relations.c4': "model { root.group.hidden -[invokes]-> root.peer 'invokes' }",
+    }
+    const target = operation === 'REMOVED' ? { ...sources, 'relations.c4': 'model {}' } : sources
+    const likec4ElementPaths = { root: 'root', group: 'root.group', hidden: 'root.group.hidden', peer: 'root.peer', other: 'root.other' }
+    const architecture = { elements: Object.entries({ root: null, group: 'root', hidden: 'group', peer: 'root', other: 'root' })
+      .map(([identity, parent]) => ({ declaration: { identity, parent } })) }
+    const authoredViews = { scoped: { title: 'Scoped', selection: ['group', 'peer', 'other'], roots: ['group', 'peer', 'other'], virtualRoot: true } }
+    const base = { architecture, authoredViews, likec4ElementPaths, likec4Sources: target }
+    const triple = 'hidden|invokes|peer'
+    const derived = { ...base, diffSourceFingerprint: 'union', diffLikec4Sources: sources, diffArchitecture: architecture,
+      diffLikec4ElementPaths: likec4ElementPaths, diff: { entries: [{ kind: 'relationship', identity: triple, operation }] } }
+    const manifest = { version: 5 as const, modelFingerprint: FINGERPRINT, model: base, authoredViews,
+      candidate: derived, changes: { demo: derived } }
+    const union = await fromSources(sources, { throwIfInvalid: true })
+    const targetModel = target === sources ? union : await fromSources(target, { throwIfInvalid: true })
+    const assertDiff = async (result: ReturnType<typeof handleProjection>, hasEdge: boolean) => {
+      const { view, viewHasChanges } = await result
+      expect(viewHasChanges).toBe(true)
+      expect(view.nodes.map(node => node.title).sort()).toEqual(['Group', 'Peer'])
+      expect(view.edges.map(edge => ({ source: edge.source, target: edge.target, metadata: 'metadata' in edge ? edge.metadata : undefined }))).toEqual(hasEdge ? [{
+        source: 'root.group', target: 'root.peer', metadata: expect.objectContaining({ xirangRelations: [triple], xirangOperation: operation }),
+      }] : [])
+    }
+    const request = { viewId: 'scoped', focus: null, expanded: [], mode: 'diff-only' } as const
+    const context = {
+      readManifest: async () => JSON.stringify(manifest),
+      loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union' ? union : targetModel,
+      cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100), projectId: 'xirang',
+    }
+    try {
+      for (const model of ['candidate', 'change:demo'] as const) {
+        await assertDiff(handleProjection({ ...request, model, expanded: [] }, context), true)
+      }
+      const retry = { ...context, cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100),
+        loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union'
+          ? { diagrams: async () => [], viewsService: { adhocView: async () => { throw new Error('Union rejected') } } }
+          : targetModel,
+      }
+      await assertDiff(handleProjection({ ...request, model: 'candidate', expanded: [] }, retry), operation === 'ADDED')
+    } finally {
+      if (targetModel !== union) await targetModel.dispose()
+      await union.dispose()
+    }
+  })
+
   it('lays out a virtualRoot Authored selection through official Graphviz without a synthetic Element', { timeout: 120_000 }, async () => {
     const sources = {
       'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',

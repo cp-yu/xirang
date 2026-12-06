@@ -132,11 +132,15 @@ export class ValidateCommand {
     const items: { name: string; value: { type: ItemType; id: string } }[] = [];
     items.push(...changes.map(id => ({ name: `change/${id}`, value: { type: 'change' as const, id } })));
     items.push(...contracts.map(id => ({ name: `contract/${id}`, value: { type: 'contract' as const, id } })));
+    const discoveryIssues = contractDiscoveryIssues(base);
+    // Discovering some selectable items does not make the collection complete.
+    if (discoveryIssues.length) {
+      if (items.length && !opts.json) diagnostic('The Contract list is incomplete. You can still validate a listed item.');
+      this.reportContractDiscoveryIssues(discoveryIssues, opts.json);
+    }
     if (items.length === 0) {
-      if (!this.reportContractDiscoveryIssues(contractDiscoveryIssues(base), opts.json)) {
-        diagnostic('No items found to validate.');
-        process.exitCode = 1;
-      }
+      if (!discoveryIssues.length) diagnostic('No items found to validate.');
+      process.exitCode = 1;
       return;
     }
     const picked = await select<{ type: ItemType; id: string }>({ message: 'Pick an item', choices: items });
@@ -166,7 +170,10 @@ export class ValidateCommand {
     const type = isChange ? 'change' : isContract ? 'contract' : undefined;
 
     if (!type) {
-      if (this.reportContractDiscoveryIssues(contractDiscoveryIssues(base, itemName), opts.json, itemName)) return;
+      if (this.reportContractDiscoveryIssues(contractDiscoveryIssues(base, itemName), opts.json, itemName)) {
+        process.exitCode = 1;
+        return;
+      }
       diagnostic(`Unknown item '${itemName}'`);
       const suggestions = nearestMatches(itemName, [...changes, ...contracts]);
       if (suggestions.length) diagnostic(`Did you mean: ${suggestions.join(', ')}?`);
@@ -211,7 +218,10 @@ export class ValidateCommand {
     }
     const formal = base ?? await readFormalSemanticModel(process.cwd());
     const locationIssues = formal.diagnostics.filter(isFormalLocationIssue);
-    if (this.reportContractDiscoveryIssues(locationIssues, opts.json, id)) return;
+    if (this.reportContractDiscoveryIssues(locationIssues, opts.json, id)) {
+      process.exitCode = 1;
+      return;
+    }
     const start = Date.now();
     const report = validateElementContract(validator, id, formal);
     const durationMs = Date.now() - start;
@@ -223,7 +233,6 @@ export class ValidateCommand {
   private reportContractDiscoveryIssues(issues: ModelDiagnostic[], json: boolean, id?: string): boolean {
     if (!issues.length) return false;
     this.printReport('contract', id ?? issues[0].path, { valid: false, issues: issues.map(item => modelIssue(item)) }, 0, json);
-    process.exitCode = 1;
     return true;
   }
 

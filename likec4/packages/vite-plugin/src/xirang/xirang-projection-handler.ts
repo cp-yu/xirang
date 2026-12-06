@@ -99,32 +99,41 @@ type XirangArchitectureElement = { declaration: { identity: string; parent: stri
 type Architecture = XirangContractSourceSnapshot['architecture']
 type DiffEntry = NonNullable<XirangContractSourceSnapshot['diff']>['entries'][number]
 
+type Declarations = ReadonlyMap<string, XirangArchitectureElement['declaration']>
+
+/** A relationship with no two distinct visible endpoints cannot be displayed in this boundary. */
+function resolveRelationshipEndpoints(
+  declarations: Declarations,
+  boundary: ReadonlySet<string>,
+  source: string | undefined,
+  target: string | undefined,
+): [string, string] | undefined {
+  const endpoint = (id: string | undefined) => {
+    let current = id
+    while (current !== undefined) {
+      if (boundary.has(current)) return current
+      current = declarations.get(current)?.parent ?? undefined
+    }
+    return undefined
+  }
+  const start = endpoint(source), end = endpoint(target)
+  return start && end && start !== end ? [start, end] : undefined
+}
+
 function scopedDiffEntries(architecture: Architecture, entries: DiffEntry[], viewId: string, boundary: ReadonlySet<string>): DiffEntry[] {
   const byId = new Map(architecture?.elements.map(({ declaration }) => [declaration.identity, declaration]))
   const visibleKinds = new Set([...boundary].map(id => byId.get(id)?.kind))
-  const endpoint = (id: string) => {
-    let current: string | null = id
-    while (current !== null) {
-      if (boundary.has(current)) return current
-      current = byId.get(current)?.parent ?? null
-    }
-    return null
-  }
-  const connectsDistinctElements = (source: string, target: string) => {
-    const start = endpoint(source), end = endpoint(target)
-    return !!start && !!end && start !== end
-  }
   return entries.filter(({ kind, identity }) => {
     switch (kind) {
       case 'element-declaration': return boundary.has(identity)
       case 'section': return boundary.has(identity.split('#', 1)[0]!)
       case 'relationship': {
         const [source, , target] = identity.split('|')
-        return !!source && !!target && connectsDistinctElements(source, target)
+        return !!resolveRelationshipEndpoints(byId, boundary, source, target)
       }
       case 'element-kind': return visibleKinds.has(identity)
       case 'relationship-kind': return architecture?.relationships?.some(relation =>
-        relation.kind === identity && connectsDistinctElements(relation.source, relation.target)) ?? false
+        relation.kind === identity && resolveRelationshipEndpoints(byId, boundary, relation.source, relation.target)) ?? false
       case 'authored-view': return identity === viewId
       default: return false
     }
@@ -135,29 +144,30 @@ function scopedDiffEntries(architecture: Architecture, entries: DiffEntry[], vie
  * Computes the diff-driven visible set as include predicates: changed elements, their
  * in-boundary ancestors, changed relationship endpoints and changed-Contract hosts.
  */
-export function diffDrivenIncludes(
-  architecture: { elements: XirangArchitectureElement[] } | undefined,
+function diffDrivenIncludes(
+  architecture: Architecture,
   paths: Record<string, string>,
   diffEntries: ReadonlyArray<{ kind: string; identity: string }>,
   boundary: ReadonlySet<string>,
+  authored: boolean,
 ): Array<{ ref: { model: string } }> {
-  const elementsByIdentity = new Map((architecture?.elements ?? []).map(element => [element.declaration.identity, element]))
+  const declarations = new Map(architecture?.elements.map(({ declaration }) => [declaration.identity, declaration]))
   const visible = new Set<string>()
   for (const entry of diffEntries) {
     if (entry.kind === 'element-declaration' && boundary.has(entry.identity)) visible.add(entry.identity)
     if (entry.kind === 'relationship') {
-      const [sourceIdentity, , targetIdentity] = entry.identity.split('|')
-      if (sourceIdentity && boundary.has(sourceIdentity)) visible.add(sourceIdentity)
-      if (targetIdentity && boundary.has(targetIdentity)) visible.add(targetIdentity)
+      const [source, , target] = entry.identity.split('|')
+      const endpoints = authored ? resolveRelationshipEndpoints(declarations, boundary, source, target) : [source, target]
+      for (const endpoint of endpoints ?? []) if (endpoint && boundary.has(endpoint)) visible.add(endpoint)
     }
     const host = entry.identity.split('#')[0]
     if (host && boundary.has(host) && (entry.kind === 'section' || entry.kind === 'requirement' || entry.kind === 'scenario' || entry.kind === 'property')) visible.add(host)
   }
   for (const identity of [...visible]) {
-    let parent = elementsByIdentity.get(identity)?.declaration.parent ?? null
+    let parent = declarations.get(identity)?.parent ?? null
     while (parent !== null && boundary.has(parent)) {
       visible.add(parent)
-      parent = elementsByIdentity.get(parent)?.declaration.parent ?? null
+      parent = declarations.get(parent)?.parent ?? null
     }
   }
   return [...visible].map(identity => {
@@ -294,7 +304,7 @@ function projectionIncludes(
     return authoredView ? boundedAuthoredPredicates(includes, new Set([...boundary].map(id => paths[id] ?? id))) : [{ include: includes }]
   }
   if (diffEntries) {
-    const includes = diffDrivenIncludes(architecture, paths, diffEntries, boundary)
+    const includes = diffDrivenIncludes(architecture, paths, diffEntries, boundary, !!authoredView)
     if (includes.length > 0) return predicates(includes)
   }
 

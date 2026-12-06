@@ -156,6 +156,38 @@ it('admits the current Candidate lifecycle without a rejected native Formal layo
   expect(recovered.candidate?.comparisonUnavailable).toBeUndefined()
 })
 
+it.each(['cache replacement', 'native layout'] as const)('keeps active Change membership current after failed Formal %s', async failure => {
+  const source = (title: string) => ({ valid: true, likec4Sources: { 'model.c4': title }, contracts: { root: title } })
+  const change = (id: string, title: string) => ({ ...source(title), change: id, changePlan: { 'proposal.md': title } })
+  const base: XirangRuntimeManifestSnapshot = {
+    version: 5, authoredViews: {}, modelFingerprint: 'formal', model: source('Formal A'),
+    changes: { stable: change('stable', 'Admitted stable'), removed: change('removed', 'Archived'),
+      unverified: { valid: false, change: 'unverified', diagnostics: [{ message: 'Earlier error' }] } },
+  }
+  const load = async (sources: Record<string, string>) => sources
+  const { snapshot: previous, formal } = await validateRuntimeManifest(base, load)
+  const next = { ...base, model: source('Formal B'), changes: {
+    stable: change('stable', 'Pending stable'), added: change('added', 'New plan'), unverified: change('unverified', 'Current plan'),
+  } }
+  const rejected = failure === 'cache replacement'
+    ? await validateRuntimeManifest({ ...next, model: { ...source('Shell'), targetUnavailable: true },
+      formalPublicationIssue: { message: failure } }, load, previous)
+    : await validateRuntimeManifest(next, load, previous, { last: formal, prepare: async () => { throw new Error(failure) } })
+  expect(Object.keys(rejected.snapshot.changes).sort()).toEqual(['added', 'stable', 'unverified'])
+  expect(rejected.snapshot.changes['stable']).toMatchObject({ lastPublished: true, valid: false, contracts: { root: 'Admitted stable' } })
+  for (const id of ['added', 'unverified']) {
+    expect(rejected.snapshot.changes[id]).toMatchObject({ change: id, valid: false, targetUnavailable: true,
+      comparisonUnavailable: true, changePlan: next.changes[id as 'added' | 'unverified'].changePlan,
+      diagnostics: [expect.objectContaining({ source: 'formal', message: failure })] })
+    expect(rejected.snapshot.changes[id]?.likec4Sources).toBeUndefined()
+    expect(rejected.snapshot.changes[id]?.lastPublished).toBeUndefined()
+  }
+  const { snapshot: recovered } = await validateRuntimeManifest(next, load, rejected.snapshot)
+  expect(Object.keys(recovered.changes).sort()).toEqual(['added', 'stable', 'unverified'])
+  expect(recovered.changes['added']).toMatchObject({ valid: true, contracts: { root: 'New plan' } })
+  expect(recovered.changes['stable']?.lastPublished).toBeUndefined()
+})
+
 it('publishes only diagnostic data from targets that have never been admitted', async () => {
   const partial = (title: string) => ({
     id: 'candidate', label: 'Candidate', valid: false,

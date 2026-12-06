@@ -114,14 +114,16 @@ export async function validateRuntimeManifest<T>(
     return renderFingerprints(source)
   }
   async function changesForPublication(): Promise<XirangRuntimeManifestSnapshot['changes']> {
-    if (publicationFailure && previous) {
-      const reason = { ...publicationFailure, source: 'formal' as const }
-      return Object.fromEntries(Object.entries(previous.changes).map(([id, source]) => [id, markRetained(source, reason)]))
-    }
+    const reason = publicationFailure && { ...publicationFailure, source: 'formal' as const }
     return Object.fromEntries(await Promise.all(Object.entries(manifest.changes).map(async ([name, source]) => {
-      const proposal = publicationFailure ? diagnosticSource({ ...source, comparisonUnavailable: true,
-        diagnostics: withDiagnostic(source, { ...publicationFailure, source: 'formal' }) }) : source
-      return [name, await validateDerived(proposal, previous?.changes[name])] as const
+      const admitted = previous && Object.hasOwn(previous.changes, name) ? previous.changes[name] : undefined
+      if (!reason) return [name, await validateDerived(source, admitted)] as const
+      // Activity comes from this scan; only a still-active Change can retain past content.
+      const diagnostics = withDiagnostic(source, reason)
+      const retained = admitted?.likec4Sources && !admitted.targetUnavailable
+        ? { ...markRetained(admitted, reason), diagnostics }
+        : diagnosticSource({ ...source, comparisonUnavailable: true, diagnostics })
+      return [name, retained] as const
     })))
   }
   async function candidateForPublication(): Promise<XirangContractSourceSnapshot | undefined> {
