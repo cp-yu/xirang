@@ -19,7 +19,7 @@ import { Box } from '@likec4/styles/jsx'
 import { Alert, LoadingOverlay } from '@mantine/core'
 import { useSearch } from '@tanstack/react-router'
 import type { CSSProperties } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useCurrentView, useTransparentBackground } from '../hooks'
 import {
   computeExportPageLayout,
@@ -118,28 +118,6 @@ async function downloadAsJpeg({
 }
 
 /**
- * Applies the interactive view state (source and display mode) to the export page's
- * Xirang controller state once before rendering the frozen projection snapshot.
- */
-function ApplyXirangExportState({
-  snapshot,
-  onApplied,
-}: {
-  snapshot: XirangExportSnapshot
-  onApplied: () => void
-}) {
-  const { select, setMode } = useXirangViewSources()
-  useEffect(() => {
-    select(snapshot.view)
-    setMode(snapshot.mode)
-    onApplied()
-    // Apply once with the frozen snapshot; the export page has no live navigation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  return null
-}
-
-/**
  * Renders the single-view export page used by browser downloads and CLI screenshots.
  */
 export function ExportPage() {
@@ -162,14 +140,13 @@ export function ExportPage() {
     }
   })
 
-  if (!diagram) {
+  const exportDiagram = seed.snapshot?.projection ?? diagram
+  if (!exportDiagram || (seed.snapshot?.snapshotHash && !manifest)) {
     return <div>Loading...</div>
   }
-
-  if (manifest?.snapshotHash && seed.snapshot && seed.snapshot.snapshotHash !== manifest.snapshotHash) {
+  if (manifest && seed.snapshot && seed.snapshot.snapshotHash !== manifest.snapshotHash) {
     return <Alert color="yellow" role="alert">This view has changed. Return to the diagram and export it again.</Alert>
   }
-  const exportDiagram = seed.snapshot?.projection ?? diagram
   return <GuardedExportPage diagram={exportDiagram} isJpeg={isJpeg} seed={seed} />
 }
 
@@ -203,12 +180,7 @@ function GuardedExportPage({
   const viewportRef = useRef<HTMLDivElement>(null)
   const loadingOverlayRef = useRef<HTMLDivElement>(null)
 
-  // to track if download has already occurred
   const downloadedRef = useRef(false)
-  // The download waits until the snapshot is applied so the captured pixels are the final view;
-  // a missing snapshot (direct export URL open) means no gating.
-  const snapshotAppliedRef = useRef(snapshot === null)
-  const initializedRef = useRef(false)
 
   const bounds = pickViewBounds(diagram, dynamic)
   const viewDescription = RichText.from(diagram.description)
@@ -224,7 +196,7 @@ function GuardedExportPage({
   })
 
   const downloadDiagram = () => {
-    if (!download || !snapshotAppliedRef.current) {
+    if (!download) {
       return
     }
     const viewport = viewportRef.current
@@ -249,24 +221,6 @@ function GuardedExportPage({
       })
     }
   }
-  const downloadDiagramRef = useRef(downloadDiagram)
-  downloadDiagramRef.current = downloadDiagram
-
-  // Single scheduling site: downloads once both the snapshot is applied and the diagram is
-  // initialized, so the captured pixels are the final view. A missing snapshot means no gating.
-  const maybeScheduleDownload = () => {
-    if (!download || !snapshotAppliedRef.current || !initializedRef.current || downloadedRef.current) {
-      return
-    }
-    window.setTimeout(downloadDiagramRef.current, 500)
-  }
-  const maybeScheduleDownloadRef = useRef(maybeScheduleDownload)
-  maybeScheduleDownloadRef.current = maybeScheduleDownload
-
-  const handleSnapshotApplied = useCallback(() => {
-    snapshotAppliedRef.current = true
-    maybeScheduleDownloadRef.current()
-  }, [])
 
   return (
     <Box
@@ -329,6 +283,7 @@ function GuardedExportPage({
           nodesSelectable={false}
           enableElementTags={false}
           static
+          frozenXirangProjection={snapshot !== null}
           initialFocusIdentity={initialFocusIdentity}
           initialExpanded={initialExpanded}
           onInitialized={() => {
@@ -344,13 +299,9 @@ function GuardedExportPage({
               el.style.transform = 'translate(' + x + 'px, ' + y + 'px)'
             })
 
-            initializedRef.current = true
-            maybeScheduleDownloadRef.current()
+            if (download) window.setTimeout(downloadDiagram, 500)
           }}
         />
-        {snapshot && (
-          <ApplyXirangExportState snapshot={snapshot} onApplied={handleSnapshotApplied} />
-        )}
       </Box>
       {layout.description && (
         <ExportDescriptionPanel

@@ -767,7 +767,10 @@ function XirangArchitectureOverlay() {
   )
 }
 
-export const LikeC4DiagramUI = memo(({ navigationPanelExtra }: { navigationPanelExtra?: ReactNode }) => {
+export const LikeC4DiagramUI = memo(({ navigationPanelExtra, frozenXirangProjection }: {
+  navigationPanelExtra?: ReactNode
+  frozenXirangProjection?: boolean | undefined
+}) => {
   const {
     enableControls,
     enableNotations,
@@ -796,7 +799,7 @@ export const LikeC4DiagramUI = memo(({ navigationPanelExtra }: { navigationPanel
       {enableSearch && actors.search && <Search searchActorRef={actors.search} />}
       {enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
       {enableCompareWithLatest && <LayoutDriftFrame />}
-      <XirangArchitectureOverlay />
+      {!frozenXirangProjection && <XirangArchitectureOverlay />}
     </ErrorBoundary>
   )
 })

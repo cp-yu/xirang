@@ -1,4 +1,31 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+
+// Capture the diagram just as the actual image download starts, before the popup closes.
+async function recordImagePresentation(page: Page) {
+  const captures: { color: string | null; badges: string[] }[] = []
+  await page.context().exposeBinding('recordImagePresentation', (_, value: typeof captures[number]) => {
+    captures.push(value)
+  })
+  await page.context().addInitScript(() => {
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function() {
+      const diagram = document.querySelector('[data-testid="export-diagram-area"]')
+      if (this.download && diagram) {
+        const { recordImagePresentation } = window as typeof window & {
+          recordImagePresentation: (value: { color: string | null; badges: string[] }) => void
+        }
+        recordImagePresentation({
+          color: diagram.querySelector('[data-xirang-identity="long"] [data-likec4-color]')?.getAttribute('data-likec4-color') ?? null,
+          badges: Array.from(diagram.querySelectorAll('[data-xirang-edge-diff]'), badge => badge.textContent ?? '').sort(),
+        })
+      }
+      click.call(this)
+    }
+  })
+  return captures
+}
 
 async function visibleNodeIds(page: Page): Promise<string[]> {
   return page.locator('.react-flow__node:visible').evaluateAll(nodes =>
@@ -87,6 +114,43 @@ test('exports a change source with only the ghosts shown on the current canvas',
   const comparisonExport = await exportPngAndCapturePopup(page)
   expect(comparisonExport.snapshot).toMatchObject({ view: 'full-model', model: 'change:browser-change', mode: 'diff' })
   expect(comparisonExport.popupNodes).toEqual(comparison)
+})
+
+test('exports candidate colors and relationship badges in PNG and JPG', async ({ page, request }) => {
+  const captures = await recordImagePresentation(page)
+  const kind = path.resolve('test/fixtures/contract-browser/.xirang/candidate/metamodel/capability.md')
+  const original = await readFile(kind, 'utf8')
+  const publishedHash = async () => (await request.get('/__xirang/changes')).headers()['x-xirang-snapshot']
+  const before = await publishedHash()
+  expect(before).toBeTruthy()
+  try {
+    // Keep this alternate palette local to the test; other cases use an unchanged capability kind.
+    await writeFile(kind, original.replace('color: blue', 'color: red'))
+    await expect.poll(publishedHash).not.toBe(before)
+    for (const [mode, badges] of [['complete', []], ['diff-only', ['+2', '−']]] as const) {
+      await page.goto(`/view/full-model/?model=candidate&mode=${mode}`)
+      await expect(page.locator('[data-xirang-identity="long"] [data-likec4-color="red"]').first()).toBeVisible()
+      await expect.poll(async () => (await page.locator('[data-xirang-edge-diff]').allTextContents()).sort()).toEqual(badges)
+
+      for (const [format, signature] of [['png', '89504e470d0a1a0a'], ['jpg', 'ffd8ff']]) {
+        const prior = captures.length
+        await page.getByRole('button', { name: 'Export', exact: true }).click()
+        const [popup] = await Promise.all([
+          page.waitForEvent('popup'),
+          page.getByRole('menuitem', { name: `Export as .${format}` }).click(),
+        ])
+        const download = await popup.waitForEvent('download')
+        const bytes = await readFile(await download.path())
+        expect(bytes.subarray(0, signature.length / 2).toString('hex')).toBe(signature)
+        await expect.poll(() => captures.length).toBe(prior + 1)
+        expect(captures[prior]).toEqual({ color: 'red', badges })
+        await popup.close()
+      }
+    }
+  } finally {
+    await writeFile(kind, original)
+    await expect.poll(publishedHash).toBe(before)
+  }
 })
 
 test('exports without a snapshot', async ({ page }) => {

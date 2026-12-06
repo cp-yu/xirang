@@ -88,6 +88,7 @@ export function LikeC4Diagram<A extends Any = Any>({
   where,
   reactFlowProps,
   renderNodes,
+  frozenXirangProjection,
   initialFocusIdentity,
   initialExpanded,
   navigationPanelExtra,
@@ -216,7 +217,10 @@ export function LikeC4Diagram<A extends Any = Any>({
                           >
                             {children}
                           </LikeC4DiagramXYFlow>
-                          <LikeC4DiagramUI navigationPanelExtra={navigationPanelExtra} />
+                          <LikeC4DiagramUI
+                            navigationPanelExtra={navigationPanelExtra}
+                            frozenXirangProjection={frozenXirangProjection}
+                          />
                         </CurrentViewModelProvider>
                       </DiagramActorProvider>
                     </XYFlowProvider>
