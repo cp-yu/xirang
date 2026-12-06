@@ -1,9 +1,10 @@
 import { computeAdhocView } from '@likec4/core/compute-view'
 import { LikeC4Model } from '@likec4/core/model'
-import { Fqn, ViewId } from '@likec4/core/types'
+import { ViewId } from '@likec4/core/types'
 import { buildViewTree, generateD2, generateDrawio, generateDrawioEditUrl, generateMermaid, generatePuml } from '@likec4/generators'
 import type { LikeC4LanguageServices } from '@likec4/language-services'
 import { type XirangRuntimeManifestSnapshot, XirangContractError } from './xirang-contract-handler'
+import { boundedAuthoredPredicates } from './authored-view-predicates'
 
 /** All managed file formats use one complete View of the selected target, never a focused/diff projection. */
 export async function readViewExport(
@@ -38,11 +39,10 @@ export async function readViewExport(
   const projectId = languageServices.projects().find(item => item.id === project)?.id
   if (!projectId) throw new XirangContractError(404, 'Project not found')
   const computed = await languageServices.computedModel(projectId)
-  const view = selection
+  const paths = selection?.selection.map(identity => source.likec4ElementPaths?.[identity] ?? identity)
+  const view = selection && paths
     ? {
-      ...computeAdhocView(computed, [{
-        include: selection.selection.map(identity => ({ ref: { model: Fqn(source.likec4ElementPaths?.[identity] ?? identity) } })),
-      }]),
+      ...computeAdhocView(computed, boundedAuthoredPredicates(paths.map(model => ({ ref: { model } })), new Set(paths))),
       _type: 'element' as const,
       hash: '',
       id: ViewId(viewId),

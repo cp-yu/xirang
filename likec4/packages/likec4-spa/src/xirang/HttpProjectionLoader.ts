@@ -5,6 +5,7 @@ export interface XirangProjectionResponse<T = unknown> {
   projectionKey: string
   view: T
   diagnostics: string[]
+  viewHasChanges?: boolean
 }
 
 export class XirangProjectionError extends Error {

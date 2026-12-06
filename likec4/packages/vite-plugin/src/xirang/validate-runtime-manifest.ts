@@ -28,20 +28,43 @@ export async function validateRuntimeManifest<T>(
   manifest: XirangRuntimeManifestSnapshot,
   load: LoadSources<T>,
   previous?: XirangRuntimeManifestSnapshot,
+  formalAdmission?: {
+    prepare: (formal: T, fingerprint: string) => Promise<void>
+    last?: T
+  },
 ) {
+  const { formalPublicationIssue, candidate: proposedCandidate, ...proposalData } = manifest
   const current = manifest.model
   if ([current, manifest.candidate, ...Object.values(manifest.changes)].some(source => source?.lastPublished)) {
     throw new Error('A proposed manifest cannot mark a source as previously published')
   }
   if (!current.likec4Sources) throw new Error('The runtime manifest has no Formal projection sources')
-  const retainFormal = current.targetUnavailable && previous?.model.likec4Sources && !previous.model.targetUnavailable
-  const model = retainFormal
-    ? { ...previous.model, valid: false, lastPublished: true, diagnostics: current.diagnostics ?? [] }
-    : { ...current, sourceFingerprint: sourceKey(current.likec4Sources, current.sourceFingerprint ?? manifest.modelFingerprint) }
-  const authoredViews = retainFormal ? previous.authoredViews : current.targetUnavailable ? {} : manifest.authoredViews
-  if (!model.likec4Sources || !model.sourceFingerprint) throw new Error('The runtime manifest has no Formal projection sources')
-  const modelFingerprint = model.sourceFingerprint
-  const formal = await load(model.likec4Sources, modelFingerprint)
+  let publicationFailure = formalPublicationIssue
+  let model: XirangContractSourceSnapshot = {
+    ...current,
+    sourceFingerprint: sourceKey(current.likec4Sources, current.sourceFingerprint ?? manifest.modelFingerprint),
+  }
+  let authoredViews = current.targetUnavailable ? {} : manifest.authoredViews
+  const retainFormal = (diagnostics: NonNullable<XirangContractSourceSnapshot['diagnostics']>) => {
+    if (!previous?.model.likec4Sources || previous.model.targetUnavailable) return
+    model = { ...previous.model, valid: false, lastPublished: true, diagnostics }
+    authoredViews = previous.authoredViews
+  }
+  if (current.targetUnavailable) retainFormal(current.diagnostics ?? [])
+  let modelFingerprint = model.sourceFingerprint!
+  let formal: T
+  try {
+    formal = await load(model.likec4Sources!, modelFingerprint)
+    await formalAdmission?.prepare(formal, modelFingerprint)
+  } catch (error) {
+    if (!previous || formalAdmission?.last === undefined) throw error
+    publicationFailure ??= issue(error, 'VIEW_RUNTIME_REFRESH_FAILED')
+    model = { ...previous.model, valid: false, diagnostics: [publicationFailure] }
+    retainFormal([publicationFailure])
+    authoredViews = previous.authoredViews
+    modelFingerprint = previous.modelFingerprint
+    formal = formalAdmission.last
+  }
 
   async function validateDerived(
     proposal: XirangContractSourceSnapshot,
@@ -53,11 +76,6 @@ export async function validateRuntimeManifest<T>(
     const source: XirangContractSourceSnapshot = { ...proposalData,
       ...(targetFingerprint ? { sourceFingerprint: targetFingerprint } : {}),
       ...(comparisonFingerprint ? { diffSourceFingerprint: comparisonFingerprint } : {}),
-    }
-    const withoutComparison = () => {
-      const { diff: _diff, diffLikec4Sources: _sources, diffLikec4ElementPaths: _paths,
-        diffArchitecture: _architecture, diffSourceFingerprint: _fingerprint, ...target } = source
-      return { ...target, comparisonUnavailable: true }
     }
     // A current independent target is not stale, even when only the Formal comparison failed.
     const retain = (failure: XirangContractSourceSnapshot) => {
@@ -91,34 +109,59 @@ export async function validateRuntimeManifest<T>(
     try {
       if (source.diffLikec4Sources && comparisonFingerprint) await load(source.diffLikec4Sources, comparisonFingerprint)
     } catch (error) {
-      return renderFingerprints({ ...withoutComparison(), diagnostics: [...(source.diagnostics ?? []), issue(error)] })
+      return renderFingerprints({ ...withoutComparison(source), diagnostics: [...(source.diagnostics ?? []), issue(error)] })
     }
     return renderFingerprints(source)
   }
-
-  const cacheFailure = current.targetUnavailable && current.diagnostics?.find(item => item.code === 'VIEW_CACHE_PUBLICATION_FAILED')
-  async function changesForPublication() {
-    // A target-only Candidate proposal after a cache failure cannot admit new
-    // Change comparisons. Keep those already admitted, marked as retained.
-    if (cacheFailure && previous) {
-      return Object.fromEntries(Object.entries(previous.changes).map(([id, source]) => [id, {
-        ...source,
-        ...(source.likec4Sources ? { valid: false, lastPublished: true } : {}),
-        diagnostics: [{ ...cacheFailure, source: 'formal' as const },
-          ...(source.diagnostics ?? []).filter(item => item.code !== cacheFailure.code || item.source !== 'formal')],
-      }]))
+  async function changesForPublication(): Promise<XirangRuntimeManifestSnapshot['changes']> {
+    if (publicationFailure && previous) {
+      const reason = { ...publicationFailure, source: 'formal' as const }
+      return Object.fromEntries(Object.entries(previous.changes).map(([id, source]) => [id, markRetained(source, reason)]))
     }
-    return Object.fromEntries(await Promise.all(Object.entries(manifest.changes).map(async ([name, source]) =>
-      [name, await validateDerived(source, previous?.changes[name])] as const)))
+    return Object.fromEntries(await Promise.all(Object.entries(manifest.changes).map(async ([name, source]) => {
+      const proposal = publicationFailure ? diagnosticSource({ ...source, comparisonUnavailable: true,
+        diagnostics: withDiagnostic(source, { ...publicationFailure, source: 'formal' }) }) : source
+      return [name, await validateDerived(proposal, previous?.changes[name])] as const
+    })))
   }
-  const [changes, candidate] = await Promise.all([
-    changesForPublication(),
-    manifest.candidate && validateDerived(manifest.candidate, previous?.candidate),
-  ])
-  const snapshot = { ...manifest, modelFingerprint, authoredViews,
+  async function candidateForPublication(): Promise<XirangContractSourceSnapshot | undefined> {
+    if (!proposedCandidate || !publicationFailure) return proposedCandidate && validateDerived(proposedCandidate, previous?.candidate)
+    const candidate = proposedCandidate
+    const reason = { ...publicationFailure, source: 'formal' as const }
+    const target = withoutComparison(candidate)
+    // Unchanged content with an admitted comparison may keep that past comparison,
+    // never use the new Formal proposal to recompute it. An independent target is current.
+    const old = previous?.candidate
+    if (candidate.valid && old?.likec4Sources && !old.targetUnavailable && !old.comparisonUnavailable
+      && candidateTargetKey(target) === candidateTargetKey(old)) return { ...markRetained(old, reason), diagnostics: withDiagnostic(candidate, reason) }
+    return validateDerived({ ...target, diagnostics: withDiagnostic(candidate, reason) })
+  }
+  const [changes, candidate] = await Promise.all([changesForPublication(), candidateForPublication()])
+  const snapshot = { ...proposalData, modelFingerprint, authoredViews,
     model: model.targetUnavailable ? diagnosticSource(model) : renderFingerprints({ ...model, authoredViews }),
     ...(candidate ? { candidate } : {}), changes }
   return { snapshot, formal }
+}
+
+function withoutComparison(source: XirangContractSourceSnapshot): XirangContractSourceSnapshot {
+  const { diff: _diff, diffLikec4Sources: _sources, diffLikec4ElementPaths: _paths,
+    diffArchitecture: _architecture, diffSourceFingerprint: _fingerprint, semanticModelFingerprint: _baseline, ...target } = source
+  return { ...target, comparisonUnavailable: true }
+}
+
+type Diagnostic = NonNullable<XirangContractSourceSnapshot['diagnostics']>[number]
+
+function withDiagnostic(source: XirangContractSourceSnapshot, reason: Diagnostic): Diagnostic[] {
+  return [reason, ...(source.diagnostics ?? []).filter(item => item.source !== 'formal' ||
+    (item.code !== 'VIEW_CACHE_PUBLICATION_FAILED' && item.code !== 'VIEW_RUNTIME_REFRESH_FAILED'))]
+}
+
+function markRetained(source: XirangContractSourceSnapshot, reason: Diagnostic): XirangContractSourceSnapshot {
+  return { ...source, ...(source.likec4Sources ? { valid: false, lastPublished: true } : {}), diagnostics: withDiagnostic(source, reason) }
+}
+
+function candidateTargetKey({ architecture, contracts, contractLinks, likec4Sources, likec4ElementPaths, authoredViews }: XirangContractSourceSnapshot): string {
+  return canonicalJson([architecture, contracts, contractLinks, likec4Sources, likec4ElementPaths, authoredViews])
 }
 
 /** Hash the admitted presentation, not validation, compiler or cache-key bookkeeping. */
@@ -138,12 +181,15 @@ export function publishedSnapshotHash(manifest: XirangRuntimeManifestSnapshot): 
     candidate: manifest.candidate && semantic(manifest.candidate),
     changes: Object.fromEntries(Object.entries(manifest.changes).map(([id, source]) => [id, semantic(source)])),
   }
-  // A narrow refresh may reconstruct an equivalent object in a different insertion order.
-  const canonical = JSON.stringify(content, (_key, value: unknown) => {
+  return createHash('sha256').update(canonicalJson(content)).digest('hex')
+}
+
+// A narrow refresh may reconstruct an equivalent object in a different insertion order.
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value
     return Object.fromEntries(Object.keys(value).sort().map(key => [key, (value as Record<string, unknown>)[key]]))
   })
-  return createHash('sha256').update(canonical).digest('hex')
 }
 
 function renderFingerprints(source: XirangContractSourceSnapshot): XirangContractSourceSnapshot {
@@ -163,6 +209,6 @@ function renderFingerprints(source: XirangContractSourceSnapshot): XirangContrac
   }
 }
 
-function issue(error: unknown) {
-  return { level: 'ERROR', code: 'VIEW_LIKEC4_VALIDATION_FAILED', message: error instanceof Error ? error.message : String(error) }
+function issue(error: unknown, code = 'VIEW_LIKEC4_VALIDATION_FAILED') {
+  return { level: 'ERROR', code, message: error instanceof Error ? error.message : String(error) }
 }

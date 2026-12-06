@@ -619,9 +619,7 @@ function XirangArchitectureOverlay() {
   const refreshIssue = manifest?.refreshIssue
   const hasSourceError = selected.diagnostics.some(item => item.level === 'ERROR')
   const projectionError = hasSourceError ? undefined : selected.projectionError
-  const independentCandidate = selected.change === 'candidate' && selected.valid && selected.comparisonUnavailable
-  const refreshRetainsSource = refreshIssue && !(independentCandidate && refreshIssue.code === 'VIEW_CACHE_PUBLICATION_FAILED')
-  const lastPublished = selected.projection && (refreshRetainsSource || (!invalidFormal && selected.lastPublished))
+  const lastPublished = selected.projection && (refreshIssue || (!invalidFormal && selected.lastPublished))
   const diagnostics = (refreshIssue || lastPublished || projectionError || selected.diagnostics.length > 0) && (
     <Stack gap={2} role={refreshIssue || projectionError || hasSourceError ? 'alert' : 'status'}>
       {refreshIssue && <Text size="xs" c="red">{refreshIssue.message}</Text>}
@@ -671,6 +669,8 @@ function XirangArchitectureOverlay() {
       <Text size="xs" c="dimmed" data-xirang-change-counts>
         {comparisonUnavailable ? 'Formal comparison unavailable' : selected.targetUnavailable
           ? 'Target unavailable'
+          : selected.viewHasChanges === false ? 'No semantic changes in this View'
+          : !selected.diff && selected.viewHasChanges === true ? 'Semantic differences hidden in Complete mode'
           : categories.length === 0 ? 'No semantic changes'
           : categories.map(category => `${category.label} ${category.text}`).join(' · ')}
       </Text>
@@ -678,6 +678,9 @@ function XirangArchitectureOverlay() {
       {diagnostics}
       {!panelCollapsed && (
         <>
+          {selected.viewHasChanges === false && selected.diff && selected.diff.entries.length > 0 && (
+            <Text size="xs" c="dimmed">Changes across the selected Model</Text>
+          )}
           <ChangeListPanel
             elements={overlay.changedElements}
             relationships={overlay.changedRelationships}

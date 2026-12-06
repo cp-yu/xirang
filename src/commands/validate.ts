@@ -133,7 +133,7 @@ export class ValidateCommand {
     items.push(...changes.map(id => ({ name: `change/${id}`, value: { type: 'change' as const, id } })));
     items.push(...contracts.map(id => ({ name: `contract/${id}`, value: { type: 'contract' as const, id } })));
     if (items.length === 0) {
-      if (!this.reportFormalLocationIssue(base, opts.json)) {
+      if (!this.reportContractDiscoveryIssues(contractDiscoveryIssues(base), opts.json)) {
         diagnostic('No items found to validate.');
         process.exitCode = 1;
       }
@@ -166,7 +166,7 @@ export class ValidateCommand {
     const type = isChange ? 'change' : isContract ? 'contract' : undefined;
 
     if (!type) {
-      if (this.reportFormalLocationIssue(base, opts.json, itemName)) return;
+      if (this.reportContractDiscoveryIssues(contractDiscoveryIssues(base, itemName), opts.json, itemName)) return;
       diagnostic(`Unknown item '${itemName}'`);
       const suggestions = nearestMatches(itemName, [...changes, ...contracts]);
       if (suggestions.length) diagnostic(`Did you mean: ${suggestions.join(', ')}?`);
@@ -210,7 +210,8 @@ export class ValidateCommand {
       return;
     }
     const formal = base ?? await readFormalSemanticModel(process.cwd());
-    if (this.reportFormalLocationIssue(formal, opts.json, id)) return;
+    const locationIssues = formal.diagnostics.filter(isFormalLocationIssue);
+    if (this.reportContractDiscoveryIssues(locationIssues, opts.json, id)) return;
     const start = Date.now();
     const report = validateElementContract(validator, id, formal);
     const durationMs = Date.now() - start;
@@ -219,10 +220,9 @@ export class ValidateCommand {
     process.exitCode = report.valid ? 0 : 1;
   }
 
-  private reportFormalLocationIssue(base: ParsedModel, json: boolean, id?: string): boolean {
-    const issue = base.diagnostics.find(isFormalLocationIssue);
-    if (!issue) return false;
-    this.printReport('contract', id ?? issue.path, { valid: false, issues: [modelIssue(issue)] }, 0, json);
+  private reportContractDiscoveryIssues(issues: ModelDiagnostic[], json: boolean, id?: string): boolean {
+    if (!issues.length) return false;
+    this.printReport('contract', id ?? issues[0].path, { valid: false, issues: issues.map(item => modelIssue(item)) }, 0, json);
     process.exitCode = 1;
     return true;
   }
@@ -323,19 +323,9 @@ export class ValidateCommand {
       return;
     }
     const base = await readFormalSemanticModel(process.cwd());
-    if (scope.contracts && !changeIds.length && this.reportFormalLocationIssue(base, opts.json)) {
-      spinner?.stop();
-      return;
-    }
     const contractIds = scope.contracts ? validationContractElementIds(base) : [];
     const contractDiagnostics = contractIds.length ? [...base.diagnostics, ...validateSemanticModel(base.model, base.diagnostics)] : [];
-    const unknownKinds = new Set(scope.contracts ? base.model.elements.flatMap(({ declaration }) =>
-      !base.contractElementIds.has(declaration.identity) && !base.index.moduleOf('element-kind', declaration.kind) ? [declaration.kind] : []) : []);
-    // Report damaged Contract notation and blocked discovery separately from known Element identities.
-    const unowned = scope.contracts && !changeIds.length
-      ? base.diagnostics.filter(item => item.level === 'ERROR' && !item.identity && (
-        item.entity === 'element-declaration' || preventsContractDiscovery(item, unknownKinds)))
-      : [];
+    const unowned = scope.contracts && !changeIds.length ? contractDiscoveryIssues(base) : [];
     for (const item of unowned) {
       this.printReport('contract', item.path, { valid: false, issues: [modelIssue(item)] }, 0, opts.json);
     }
@@ -419,11 +409,20 @@ function couldSupplyKind(item: ModelDiagnostic, kind: string): boolean {
   return owner !== undefined && (!owner.entity || owner.entity === 'element-kind') && (!owner.identity || owner.identity === kind);
 }
 
-function preventsContractDiscovery(item: ModelDiagnostic, unknownKinds: ReadonlySet<string>): boolean {
-  const owner = item.omittedOwner;
-  if (isUnreadableUnit(item) && (!owner?.entity || owner.entity === 'element-declaration')) return true;
-  return owner !== undefined && (!owner.entity || owner.entity === 'element-kind')
-    && (owner.identity ? unknownKinds.has(owner.identity) : unknownKinds.size > 0);
+function contractDiscoveryIssues(base: ParsedModel, identity?: string): ModelDiagnostic[] {
+  const unknownKinds = new Set(base.model.elements.flatMap(({ declaration }) =>
+    (!identity || declaration.identity === identity) && !base.contractElementIds.has(declaration.identity)
+    && !base.index.moduleOf('element-kind', declaration.kind) ? [declaration.kind] : []));
+  return base.diagnostics.filter(item => {
+    if (isFormalLocationIssue(item)) return true;
+    if (item.level !== 'ERROR') return false;
+    const owner = item.omittedOwner;
+    const mayBeElement = !owner?.entity || owner.entity === 'element-declaration';
+    if (identity && owner && mayBeElement && (!owner.identity || owner.identity === identity)) return true;
+    if (item.identity || (identity && owner?.identity && owner.identity !== identity && mayBeElement)) return false;
+    if (item.entity === 'element-declaration' || (mayBeElement && isUnreadableUnit(item))) return true;
+    return [...unknownKinds].some(kind => couldSupplyKind(item, kind));
+  });
 }
 
 function modelIssue(item: ModelDiagnostic, index?: ModelIndex): ValidationIssue {
@@ -445,10 +444,9 @@ function validateElementContract(validator: Validator, identity: string, parsed:
     summary: { errors: duplicates.length, warnings: 0, info: 0 } };
   const element = parsed.model.elements.find(item => item.declaration.identity === identity);
   if (!element) {
-    const blockers = parsed.diagnostics.filter(({ omittedOwner: owner }) => owner
-      && (!owner.entity || owner.entity === 'element-declaration') && (!owner.identity || owner.identity === identity));
-    if (blockers.length) return { valid: false, issues: blockers.map(item => modelIssue({ ...item, identity: item.omittedOwner?.identity })),
-      summary: { errors: blockers.length, warnings: 0, info: 0 } };
+    const issues = contractDiscoveryIssues(parsed, identity);
+    if (issues.length) return { valid: false, issues: issues.map(item => modelIssue({ ...item, identity: item.omittedOwner?.identity })),
+      summary: { errors: issues.length, warnings: 0, info: 0 } };
     const suggestions = nearestMatches(identity, validationContractElementIds(parsed));
     const message = `Element not found: ${identity}${suggestions.length ? `. Did you mean: ${suggestions.join(', ')}?` : ''}`;
     return { valid: false, issues: [{ level: 'ERROR', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };

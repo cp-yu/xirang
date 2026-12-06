@@ -424,6 +424,7 @@ export function LikeC4VitePlugin({
         const xirangBaseModelCache = new BaseModelCache(sources => fromSources(sources, { throwIfInvalid: true }))
         let acceptedFile = ''
         let acceptedRevision = 0
+        let admittedFormal: Awaited<ReturnType<typeof fromSources>> | undefined
         let failureRevision = 0
         let diagnosticRevision = 0
         let refresh = Promise.resolve()
@@ -461,15 +462,20 @@ export function LikeC4VitePlugin({
           const revision = manifest.refreshRevision ?? 0
           const previous = acceptedManifest
           if (revision < failureRevision || (previous && revision <= acceptedRevision)) return
-          const { snapshot, formal } = await validateRuntimeManifest(manifest, loadSources, previous)
-          const nativeModel = previous?.modelFingerprint === snapshot.modelFingerprint && previous.nativeModel
-            ? previous.nativeModel
-            : (await formal.layoutedModel()).$data
+          let nativeModel = previous?.nativeModel
+          const { snapshot, formal } = await validateRuntimeManifest<Awaited<ReturnType<typeof fromSources>>>(manifest, loadSources, previous, {
+            ...(admittedFormal ? { last: admittedFormal } : {}),
+            async prepare(source, fingerprint) {
+              if (previous?.modelFingerprint !== fingerprint || !nativeModel) nativeModel = (await source.layoutedModel()).$data
+            },
+          })
           if (revision < failureRevision) return
+          if (!nativeModel) throw new Error('The Xirang runtime has no admitted native model')
           // The landing model and manifest are published together; no independently hot-loaded model in the Browser.
           acceptedManifest = { ...snapshot, nativeModel, diagnosticRevision: ++diagnosticRevision, snapshotHash: publishedSnapshotHash(snapshot) }
           acceptedFile = raw ?? ''
           acceptedRevision = revision
+          admittedFormal = formal
           formalRuntime = formal.languageServices
           activeFingerprints = new Set([snapshot.modelFingerprint,
             ...[snapshot.model, snapshot.candidate, ...Object.values(snapshot.changes)].flatMap(source =>

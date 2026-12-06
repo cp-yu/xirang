@@ -421,7 +421,9 @@ export function SemanticBrowserRouteSync() {
       try {
         const result = await projectionLoader.load(request, abort.signal)
         if (abort.signal.aborted) return
-        runtime.applyBrowserProjection({ ...selection, projectionKey: result.projectionKey, view: result.view })
+        runtime.applyBrowserProjection({ ...selection, projectionKey: result.projectionKey, view: result.view,
+          ...(result.viewHasChanges === undefined ? {} : { viewHasChanges: result.viewHasChanges }),
+        })
       } catch (error) {
         if (abort.signal.aborted) return
         if (error instanceof XirangSnapshotMismatch) runtime.refreshManifest()

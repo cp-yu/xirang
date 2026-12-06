@@ -9,6 +9,7 @@ import {
 } from './xirang-contract-handler'
 import { ProjectionCache } from './projection-cache'
 import { layoutProjectionView, type XirangLayoutSource } from './xirang-adhoc-layout'
+import { boundedAuthoredPredicates } from './authored-view-predicates'
 
 export type ProjectionModelSelection = 'semantic-model' | 'candidate' | `change:${string}`
 
@@ -26,6 +27,7 @@ export interface ProjectionResponse {
   projectionKey: string
   view: LayoutedView
   diagnostics: string[]
+  viewHasChanges?: boolean
 }
 
 /** Stable fingerprint-scoped key for the runtime projection cache. */
@@ -93,7 +95,41 @@ export function assertFingerprintFresh(request: ProjectionRequest, manifest: Xir
   }
 }
 
-type XirangArchitectureElement = { declaration: { identity: string; parent: string | null } }
+type XirangArchitectureElement = { declaration: { identity: string; parent: string | null; kind?: string } }
+type Architecture = XirangContractSourceSnapshot['architecture']
+type DiffEntry = NonNullable<XirangContractSourceSnapshot['diff']>['entries'][number]
+
+function scopedDiffEntries(architecture: Architecture, entries: DiffEntry[], viewId: string, boundary: ReadonlySet<string>): DiffEntry[] {
+  const byId = new Map(architecture?.elements.map(({ declaration }) => [declaration.identity, declaration]))
+  const visibleKinds = new Set([...boundary].map(id => byId.get(id)?.kind))
+  const endpoint = (id: string) => {
+    let current: string | null = id
+    while (current !== null) {
+      if (boundary.has(current)) return current
+      current = byId.get(current)?.parent ?? null
+    }
+    return null
+  }
+  const connectsDistinctElements = (source: string, target: string) => {
+    const start = endpoint(source), end = endpoint(target)
+    return !!start && !!end && start !== end
+  }
+  return entries.filter(({ kind, identity }) => {
+    switch (kind) {
+      case 'element-declaration': return boundary.has(identity)
+      case 'section': return boundary.has(identity.split('#', 1)[0]!)
+      case 'relationship': {
+        const [source, , target] = identity.split('|')
+        return !!source && !!target && connectsDistinctElements(source, target)
+      }
+      case 'element-kind': return visibleKinds.has(identity)
+      case 'relationship-kind': return architecture?.relationships?.some(relation =>
+        relation.kind === identity && connectsDistinctElements(relation.source, relation.target)) ?? false
+      case 'authored-view': return identity === viewId
+      default: return false
+    }
+  })
+}
 
 /**
  * Computes the diff-driven visible set as include predicates: changed elements, their
@@ -115,7 +151,7 @@ export function diffDrivenIncludes(
       if (targetIdentity && boundary.has(targetIdentity)) visible.add(targetIdentity)
     }
     const host = entry.identity.split('#')[0]
-    if (host && boundary.has(host) && (entry.kind === 'requirement' || entry.kind === 'scenario' || entry.kind === 'property')) visible.add(host)
+    if (host && boundary.has(host) && (entry.kind === 'section' || entry.kind === 'requirement' || entry.kind === 'scenario' || entry.kind === 'property')) visible.add(host)
   }
   for (const identity of [...visible]) {
     let parent = elementsByIdentity.get(identity)?.declaration.parent ?? null
@@ -229,8 +265,8 @@ function projectionIncludes(
   { architecture, likec4ElementPaths: paths = {} }: XirangContractSourceSnapshot,
   { focus: requestedFocus, expanded }: ProjectionRequest,
   authoredView: XirangAuthoredViewSnapshot | undefined,
-  diff: XirangContractSourceSnapshot['diff'],
-): ProjectionInclude[] {
+  diffEntries: ReadonlyArray<{ kind: string; identity: string }> | undefined,
+) {
   const selection = authoredView && new Set(authoredView.selection)
   const elements = (architecture?.elements ?? []).filter(({ declaration }) => !selection || selection.has(declaration.identity))
   const identities = new Set(elements.map(({ declaration }) => declaration.identity))
@@ -253,9 +289,13 @@ function projectionIncludes(
       for (const child of children(identity)) stack.push(child)
     }
   }
-  if (diff) {
-    const includes = diffDrivenIncludes(architecture, paths, diff.entries, boundary)
-    if (includes.length > 0) return includes
+  const predicates = (includes: ProjectionInclude[]) => {
+    if (!includes.length) return []
+    return authoredView ? boundedAuthoredPredicates(includes, new Set([...boundary].map(id => paths[id] ?? id))) : [{ include: includes }]
+  }
+  if (diffEntries) {
+    const includes = diffDrivenIncludes(architecture, paths, diffEntries, boundary)
+    if (includes.length > 0) return predicates(includes)
   }
 
   const ref = (identity: string): ProjectionInclude => ({ ref: { model: paths[identity] ?? identity } })
@@ -276,7 +316,7 @@ function projectionIncludes(
   for (const identity of expanded) {
     if (!authoredView || boundary.has(identity)) visible.push(...childrenOf(identity))
   }
-  return visible
+  return predicates(visible)
 }
 
 export async function handleProjection(
@@ -352,14 +392,18 @@ export async function handleProjection(
   if (request.viewId !== 'full-model' && !authoredView?.selection.length) {
     throw new XirangContractError(404, `View ${request.viewId} not found in computed model`)
   }
-  const diff = request.mode === 'diff-only' && request.model !== 'semantic-model' ? source.diff : undefined
+  const entries = request.model !== 'semantic-model' ? source.diff?.entries : undefined
+  const viewEntries = entries && authoredView
+    ? scopedDiffEntries(source.diffArchitecture ?? source.architecture, entries, request.viewId, new Set(authoredView.selection))
+    : entries
+  const diff = request.mode === 'diff-only' ? viewEntries : undefined
   const load = (input: XirangContractSourceSnapshot) =>
     context.loadSources(input.likec4Sources!, input.sourceFingerprint ?? manifestRaw.modelFingerprint)
   const diagramId = request.viewId
   const layout = async (likec4: Awaited<ReturnType<typeof load>>, input: XirangContractSourceSnapshot) => {
-    const includes = projectionIncludes(input, request, authoredView, diff)
-    if (includes.length > 0) {
-      return await layoutProjectionView(likec4, [{ include: includes }], context.projectId, diagramId === 'full-model')
+    const predicates = projectionIncludes(input, request, authoredView, diff)
+    if (predicates.length > 0) {
+      return await layoutProjectionView(likec4, predicates, context.projectId, diagramId === 'full-model')
     }
     // Pre-generated diagrams do not implement the resolved Authored View boundary.
     return authoredView ? undefined : (await likec4.diagrams(context.projectId)).find(view => view.id === diagramId)
@@ -391,7 +435,8 @@ export async function handleProjection(
     throw new XirangContractError(404, `View ${request.viewId} not found in computed model`)
   }
 
-  const response: ProjectionResponse = { projectionKey, view, diagnostics: [] }
+  const response: ProjectionResponse = { projectionKey, view, diagnostics: [],
+    ...(viewEntries ? { viewHasChanges: viewEntries.length > 0 } : {}) }
   context.cache.set(projectionKey, source.sourceFingerprint ?? manifestRaw.modelFingerprint, response)
   return response
 }

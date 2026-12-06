@@ -175,6 +175,8 @@ export interface ViewRuntimeAuthoredView extends ResolvedViewSelection {
 export interface ViewRuntimeSnapshot {
   version: 5;
   refreshRevision?: number;
+  /** A failed Formal publication is part of this proposal, not an out-of-order transport error. */
+  formalPublicationIssue?: ChangeDiagnostic;
   modelFingerprint: string;
   model: ViewRuntimeSemanticModel;
   authoredViews: Record<string, ViewRuntimeAuthoredView>;
@@ -603,11 +605,6 @@ function cachePublicationIssue(target: string, error: unknown): ChangeDiagnostic
   return { level: 'ERROR', code: 'VIEW_CACHE_PUBLICATION_FAILED', path: target, message: describeError(error) };
 }
 
-function independentCandidateKey(candidate: ViewRuntimeCandidateSource | undefined): string | undefined {
-  if (!candidate?.valid || !candidate.likec4Sources) return undefined;
-  return runtimeFingerprint([candidate.partitionFingerprints, candidate.contractFingerprint]);
-}
-
 /** Do not publish projections computed against a Formal model whose cache did not commit. */
 function withoutUnpublishedFormal(
   next: ViewRuntimeSnapshot,
@@ -637,7 +634,7 @@ function withoutUnpublishedFormal(
       diagnostics: [formalIssue, ...target.diagnostics],
     };
   }
-  return { ...next, model, modelFingerprint: model.sourceFingerprint, authoredViews, candidate, changes };
+  return { ...next, model, modelFingerprint: model.sourceFingerprint, authoredViews, candidate, changes, formalPublicationIssue: issue };
 }
 
 export class ViewCommand {
@@ -727,9 +724,7 @@ export class ViewCommand {
         else startupIssue = issue;
         diagnostic(`${label}: ${issue.message}`, issue.code, options.json);
       };
-      let retryAll = !!startupIssue;
-      // This only deduplicates proposals; the Browser still decides what is admitted.
-      let offeredCandidate = independentCandidateKey(proposal.candidate);
+      let retryAll = !!startupIssue || !!proposal.formalPublicationIssue;
       const refresh = () => {
         refreshing = refreshing.then(async () => {
           if (!hasPendingRefresh()) return;
@@ -766,14 +761,10 @@ export class ViewCommand {
               for (const directory of written) published.delete(directory);
               retryAll = true;
               const issue = cachePublicationIssue(publishing, error);
-              reportFailure(refreshRevision, issue, 'View cache publication failed');
-              // Keep the admitted snapshot on a Formal-only failure. A different Candidate
-              // target can be offered independently, even when discovered by a full rescan.
-              const independent = independentCandidateKey(next.candidate);
-              if (!reportRefreshFailure || !independent || offeredCandidate === independent) return;
+              diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
+              // Send one ordered proposal for every scan, including invalid or absent Candidate.
               const model = buildSemanticModelSource(undefined, projectRoot, [issue]);
               await writeViewRuntimeSnapshot(withoutUnpublishedFormal(proposal, model, {}, issue), changeManifestFile);
-              offeredCandidate = independent;
               return;
             }
           }
@@ -784,7 +775,6 @@ export class ViewCommand {
             throw error;
           }
           retryAll = false;
-          offeredCandidate = independentCandidateKey(next.candidate);
         }).catch(error => {
           retryAll = true;
           reportFailure(revision, manifestIssue(describeError(error)), 'View refresh failed');

@@ -29,8 +29,8 @@ export interface XirangContractSourceSnapshot {
     diagnostics?: XirangContractSourceSnapshot['diagnostics']
   }
   architecture?: {
-    elements: Array<{ declaration: { identity: string; parent: string | null } }>
-    relationships?: unknown[]
+    elements: Array<{ declaration: { identity: string; parent: string | null; kind?: string } }>
+    relationships?: Array<{ source: string; target: string; kind: string }>
     views?: unknown[]
   }
   diffArchitecture?: XirangContractSourceSnapshot['architecture']
@@ -60,6 +60,7 @@ export interface XirangAuthoredViewSnapshot {
 export interface XirangRuntimeManifestSnapshot {
   version: 5
   refreshRevision?: number
+  formalPublicationIssue?: NonNullable<XirangContractSourceSnapshot['diagnostics']>[number]
   diagnosticRevision?: number
   snapshotHash?: string
   nativeModel?: LayoutedLikeC4ModelData

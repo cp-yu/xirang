@@ -25,7 +25,7 @@ async function snapshot(request: APIRequestContext) {
   return manifest as {
     snapshotHash: string
     diagnosticRevision: number
-    nativeModel: { projectId: string }
+    nativeModel: { projectId: string; views: Record<string, { title?: string; nodes: Array<{ metadata?: { elementId?: string } }>; edges: unknown[] }> }
     candidate?: RuntimeSourceStatus
     changes: Record<string, RuntimeSourceStatus>
   }
@@ -252,6 +252,63 @@ test('Draw.io clears the completed error when the export selection changes', asy
   await page.getByLabel('Model Selection').selectOption('candidate')
   await expect(page.getByRole('alert').filter({ hasText: exportError })).toHaveCount(0)
   expect((await snapshot(request)).snapshotHash).toBe(current.snapshotHash)
+})
+
+test('keeps the Authored preview within its selection on the landing page', async ({ page, request }) => {
+  const before = await snapshot(request)
+  const file = path.join(modelRoot, 'model/views/preview-proof.md')
+  try {
+    await fs.writeFile(file, `---
+entity: authored-view
+identity: preview-proof
+include: [capability.leaf, capability.peer]
+title: Leaf and peer only
+---
+`)
+    const nativePreview = async () => Object.values((await snapshot(request)).nativeModel.views)
+      .find(view => view.title === 'Leaf and peer only')
+    await expect.poll(nativePreview).toBeDefined()
+    const preview = (await nativePreview())!
+    expect(preview.nodes.map(node => node.metadata?.elementId).sort()).toEqual(['capability.leaf', 'capability.peer'])
+    expect(preview.edges).toHaveLength(1)
+    await page.goto('/')
+    await expect(page.getByText('Leaf and peer only', { exact: true })).toBeVisible()
+  } finally {
+    await fs.rm(file, { force: true })
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).toBe(before.snapshotHash)
+  }
+})
+
+test('switching to a View with no differences keeps the selected source and presentation mode', async ({ page, request }) => {
+  const before = await snapshot(request)
+  const identity = 'only-unchanged'
+  const files = ['model', 'candidate'].map(source => path.join(modelRoot, source, 'views', `${identity}.md`))
+  const unit = `---\nentity: authored-view\nidentity: ${identity}\ninclude: [none]\ntitle: Only unchanged elements\n---\n`
+  try {
+    for (const file of files) {
+      await fs.mkdir(path.dirname(file), { recursive: true })
+      await fs.writeFile(file, unit)
+    }
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).not.toBe(before.snapshotHash)
+    for (const model of ['candidate', 'change:browser-change']) {
+      for (const mode of ['complete-with-diff', 'diff-only']) {
+        await page.goto(`/view/full-model/?model=${model}&mode=${mode}`)
+        const views = page.getByLabel('View Selection')
+        await expect(views.locator(`option[value="${identity}"]`)).toHaveCount(1)
+        const notice = page.locator('[data-xirang-change-counts]')
+        await expect(notice).not.toHaveText('No semantic changes in this View')
+        await views.selectOption(identity)
+        await expect(notice).toHaveText('No semantic changes in this View')
+        await expect(page.getByLabel('Model Selection')).toHaveValue(model)
+        await expect(views).toHaveValue(identity)
+        await expect(page.getByLabel('Presentation Mode')).toHaveValue(mode)
+        await expect(page.locator('.react-flow__node[data-xirang-identity="none"]')).toBeVisible()
+      }
+    }
+  } finally {
+    for (const file of files) await fs.rm(file, { force: true })
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).toBe(before.snapshotHash)
+  }
 })
 
 test('file exports distinguish retained results from current read-only targets', async ({ page, request }) => {

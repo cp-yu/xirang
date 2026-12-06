@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 22,
+  "revision": 23,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -283,6 +283,22 @@
         "QUESTION [web / Key Acceptance Cases: “导出图片保留业务 presentation、diff overlay 与 REMOVED ghosts”] — 同一验收章节同时规定 `complete-with-diff` 不呈现已删除的 Elements，保留 Contract 也规定 PNG/JPG 所见即所得、节点 ghosts 只出现于 `diff-only`。本次按画布与图片一致、不在导出时添加已删除节点判断；若该案例意在让图片包含画布没有的节点，需要确认以哪条承诺为准（`.xirang/changes/setup-without-model/elements/web.md:168–177,290–301`；`.xirang/model/elements/web.md:46–48,76–78`）。"
       ],
       "recordedRevision": 22
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "4aff9a54cb0345318f3f8c8390840b99688a3557",
+      "result": "FAIL",
+      "summary": "针对上轮六项修复及直接相邻行为复查，确认 7 项阻塞。原有排除子树、单节点视图和常规 Candidate 重试用例已修复，但带关系的合法视图仍可越界；热刷新和 Contract 发现也仍有遗漏。Complete 两模式双向切换后重新居中的证据成立；PNG/JPG 的 Record、Delta 与当前画布实现符合用户裁定。审查期间 HEAD 未变。",
+      "findings": [
+        "CRITICAL [web / 支持分层语义浏览: 投影不得显示 Authored View 选择闭包外的 Element] — 用正式校验通过的模型，只选 `visible` 和 `peer`，不选 `visible` 的父节点 `group`。没有关系时，官方 LikeC4/Graphviz 只返回两个选中节点；加入一条 `visible → peer` 后，Formal、Candidate 和活动 Change 的全部可用模式都额外返回真实节点 `group`，Candidate 的 union 布局失败重试也一样。聚焦 `visible` 和只选 `visible` 的单节点对照正确。处理器约束了显式 include，但 LikeC4 会从关系补入真实祖先，最终投影没有再约束结果；现有排除子树和虚拟根测试均无这条关系，仍会通过（`.xirang/changes/setup-without-model/elements/web.md:69–90`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:228–279,349–396`；`likec4/packages/core/src/compute-view/element-view/memory/stage-include.ts:57–97`、`stage-final.ts:36–74`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.spec.ts:824–942`）。Recurs: e4162e88c4930d8573d5a1324621ef1afaf2c47e；显式选择器及普通重试已修，遗漏了关系隐式纳入祖先的路径。",
+        "CRITICAL [design D5: Formal 缓存失败期间仍须反映 Candidate 的当前状态] — 对提交中的生产端和接纳逻辑做只读故障注入：Formal rename 持续失败时，新建有效 Candidate 能被接纳，之后改成另一个有效目标也能被接纳；但把它改成无效标题，Browser 不收到 Candidate 诊断，仍把旧图标为 `Valid` 且不标旧；删掉 Candidate 目录并重扫后，旧 Candidate 仍是可选项。预期无效时显示真实诊断，若保留旧图须明确标旧；删除后不应再可选。读取端已区分无效和缺席，但两者都没有有效目标指纹，缓存失败分支直接返回，服务端只收到全局 Formal 错误。现有测试接纳首个有效 Candidate 后即解除故障，不能发现两种后续状态（`.xirang/model/elements/web.md:54–56`；`.xirang/changes/setup-without-model/elements/web.md:18–24`；`src/core/view.ts:444–474,606–609,756–787`；`likec4/packages/vite-plugin/src/plugin.ts:436–447`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:619–632`；`test/core/view.test.ts:1156–1197`）。Recurs: e4162e88c4930d8573d5a1324621ef1afaf2c47e；热会话只修通了有效 Candidate 的更新。",
+        "CRITICAL [design D5: “正式来源未成功发布时……独立 Candidate 目标仍可发布”] — 对提交中的 `ViewCommand` 和 Vite 接纳逻辑，在内存中暂停独立 Candidate C 的接纳。C 的清单已写出；此时再触发一次只涉及 Formal 的失败，然后放行，Vite 丢弃 C。重读相同 Candidate 内容也不会再发，直到内容改变或 Formal 恢复。原因是新版诊断抬高了全局失败序号，而生产端在写出清单、尚未获接纳时就按内容去重。无后续失败时的接纳和改成不同 Candidate 后的接纳均正常；现有生产端测试等清单写出，服务端测试直接接纳单份清单，均可在该顺序仍失败时通过（`.xirang/changes/setup-without-model/design.md:17–19`；`src/core/view.ts:725–777`；`likec4/packages/vite-plugin/src/plugin.ts:436–479,523–546`；`test/core/view.test.ts:1176–1192`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.spec.ts:93–114`）。Recurs: e4162e88c4930d8573d5a1324621ef1afaf2c47e；顺序执行已修，但接纳前后两端的状态仍未协调。",
+        "CRITICAL [design D5: 独立 Candidate 的发布不得依赖 Formal 通过服务端布局接纳] — 另一项只读探针让 Formal 的磁盘发布成功，仅在服务端 `formal.layoutedModel()` 注入拒绝。运行中的会话正确报告该错误并保留旧 Formal；但随后单独更新且已验证的新 Candidate 仍无法接纳，解除 Formal 故障、不改 Candidate 即可接纳。原因是独立分支只在 CLI 缓存发布抛错时执行，服务端布局拒绝则丢弃整份提案，只有启动分支会请求降级清单。现有热失败测试覆盖前一个阶段，不能发现这个分支；探针确认的是布局接口拒绝后的行为，不主张已经复现某种具体的 Graphviz 原生故障（`.xirang/changes/setup-without-model/design.md:17`；`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:40–44`；`src/core/view.ts:759–787`；`likec4/packages/vite-plugin/src/plugin.ts:459–495,523–539`；`test/core/view.test.ts:1165–1187`）。Recurs: e4162e88c4930d8573d5a1324621ef1afaf2c47e；上轮修复只处理了缓存写入阶段。",
+        "CRITICAL [web / 支持分层语义浏览: 区分当前已验证的只读目标与保留的旧结果] — 独立 Candidate 已接纳，且之后只发生 Formal 缓存失败、Candidate 内容与已接纳 hash 均不变。交互图正确说明 Formal 故障且不把 Candidate 标旧；对提交中的结构导出组件作只读渲染探针，DOT、D2、Mermaid、PlantUML 与层级树都仍展示当前 Candidate，却统一提示「上次发布的 View，不是当前结果」。共享页面把全局 `refreshIssue` 当成任一所选来源陈旧的充分条件。无后续故障的当前目标及真正 `lastPublished` 的对照都正确；已有浏览器测试验证的是 Formal 语义损坏，不是独立 Candidate 接纳后的同 hash 故障通知（`.xirang/changes/setup-without-model/elements/web.md:22–34`；`likec4/packages/vite-plugin/src/plugin.ts:436–440`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:619–631`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:65–81`；`test/e2e/semantic-browser-publication.spec.ts:257–293`）。Recurs: 8bb3b6bb084a328aff21693540c1f3d246677236；当前只读目标被误标为旧结果的问题在热缓存故障路径重现。",
+        "CRITICAL [design D2: “受管路径安全可读……集合查询、模型校验与 Browser 使用同一结论”] — 对提交中的 CLI 和模型读取器做只读探针：`elements/` 被普通文件或符号链接取代、目录枚举返回 EACCES、或目录内有不安全或不可读的源单元时，批量 `--contracts` 与 `--type contract probe` 都给出真实路径诊断；`validate probe` 却只报 `Unknown item`，交互的选择单项入口只报 `No items found`。这些情况无法判断对象是否存在，不能与安全空工作区同报法。定位检查接受无 `omittedOwner` 的 Formal 根错误，却吃掉读取器以空 `omittedOwner` 表示的发现障碍。缺配置、不安全 Formal 根和合法空工作区的对照正确；新增测试只覆盖前两类根错误，单元损坏用例只走批量入口（`src/core/model/parser.ts:507–561`；`src/core/model/formal-state.ts:38–43`；`src/commands/validate.ts:125–175,222–227,441–454`；`test/commands/validate.test.ts:443–461,756–772`）。Recurs: e4162e88c4930d8573d5a1324621ef1afaf2c47e；公共根错误已修，自动发现仍遗漏分区和单元读取错误。",
+        "CRITICAL [web / Key Acceptance Cases: “当前 Model 在新 View 中无差异”须显式提示] — 对 Candidate 和活动 Change 各用一个只修改被新 Authored View 排除的 Element 的合法目标。实际投影在 `complete-with-diff` 和 `diff-only` 都返回未标记的普通框架，而差异面板仍使用整个来源的一条 MODIFIED 计数，没有告知当前 View 无差异。服务端将无边界内条目的情况回退为普通选择，响应不携带范围内为空的状态，客户端只消费全局计数。保持 Model、View 与 Mode 的行为正确；已有测试用类似数据检查节点未越界，但即使没有空差异提示仍会通过（`.xirang/changes/setup-without-model/elements/web.md:230–234`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.ts:256–259,394–396`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:404–429`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:84–119,671–675`；`likec4/packages/vite-plugin/src/xirang/xirang-projection-handler.spec.ts:849–871`）。"
+      ],
+      "recordedRevision": 23
     }
   ],
   "opt": null,

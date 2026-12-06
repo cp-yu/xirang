@@ -890,6 +890,68 @@ describe('official LikeC4 pipeline integration', () => {
     }
   })
 
+  it('keeps selected endpoints and their relationship without adding omitted ancestors in any Authored projection', async () => {
+    const { fromSources } = await import('@likec4/language-services/node')
+    const { readViewExport } = await import('./view-export')
+    const sources = {
+      'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',
+      'model.c4': `specification { element part }
+        model {
+          root = part 'Root' {
+            group = part 'Excluded container' {
+              keep = part 'Keep'
+              excluded = part 'Another excluded element'
+            }
+            peer = part 'Peer'
+          }
+          root.group.keep -> root.peer 'relates'
+        }`,
+    }
+    const likec4ElementPaths = { root: 'root', group: 'root.group', keep: 'root.group.keep', excluded: 'root.group.excluded', peer: 'root.peer' }
+    const architecture = { elements: Object.entries({ root: null, group: 'root', keep: 'group', excluded: 'group', peer: 'root' })
+      .map(([identity, parent]) => ({ declaration: { identity, parent } })) }
+    const authoredViews = { leaves: { title: 'Leaves', selection: ['keep', 'peer'], roots: ['keep', 'peer'], virtualRoot: true } }
+    const base = { architecture, authoredViews, likec4ElementPaths, likec4Sources: sources }
+    const derived = { ...base, diffSourceFingerprint: 'union', diffLikec4Sources: sources, diffArchitecture: architecture,
+      diffLikec4ElementPaths: likec4ElementPaths,
+      diff: { entries: [{ kind: 'section', identity: 'excluded#Rule', operation: 'MODIFIED' as const }] } }
+    const manifest = { version: 5 as const, modelFingerprint: FINGERPRINT, model: base, authoredViews,
+      candidate: derived, changes: { demo: derived } }
+    const likec4 = await fromSources(sources, { throwIfInvalid: true })
+    const context = {
+      readManifest: async () => JSON.stringify(manifest), loadSources: async () => likec4,
+      cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100), projectId: 'xirang',
+    }
+    const request = { viewId: 'leaves', focus: null, expanded: [] } as const
+    try {
+      for (const model of ['semantic-model', 'candidate', 'change:demo'] as const) {
+        for (const mode of (model === 'semantic-model' ? ['complete'] as const : ['complete', 'complete-with-diff', 'diff-only'] as const)) {
+          const result = await handleProjection({ ...request, model, mode, expanded: [] }, context)
+          expect(result.view.nodes.map(node => node.title).sort()).toEqual(['Keep', 'Peer'])
+          expect(result.view.edges).toHaveLength(1)
+          expect(result.viewHasChanges).toBe(model === 'semantic-model' ? undefined : false)
+        }
+      }
+      derived.diff.entries.push(...['keep', 'peer'].map(id => ({ kind: 'section', identity: `${id}#Rule`, operation: 'MODIFIED' as const })))
+      const retry = {
+        ...context, cache: new ProjectionCache<Awaited<ReturnType<typeof handleProjection>>>(100),
+        loadSources: async (_sources: Record<string, string>, fingerprint: string) => fingerprint === 'union'
+          ? { diagrams: async () => [], viewsService: { adhocView: async () => { throw new Error('Union rejected') } } }
+          : likec4,
+      }
+      const result = await handleProjection({ ...request, model: 'candidate', mode: 'diff-only', expanded: [] }, retry)
+      expect(result.view.nodes.map(node => node.title).sort()).toEqual(['Keep', 'Peer'])
+      expect(result.view.edges).toHaveLength(1)
+      expect(result.viewHasChanges).toBe(true)
+      const tree = await readViewExport(manifest, new URLSearchParams({ project: 'xirang', view: 'leaves', format: 'tree' }), async () => likec4)
+      expect(JSON.stringify(tree)).toContain('Keep')
+      expect(JSON.stringify(tree)).toContain('Peer')
+      expect(JSON.stringify(tree)).not.toContain('Excluded container')
+    } finally {
+      await likec4.dispose()
+    }
+  })
+
   it('lays out a virtualRoot Authored selection through official Graphviz without a synthetic Element', { timeout: 120_000 }, async () => {
     const sources = {
       'likec4.config.json': '{"name":"xirang","implicitViews":false,"defaultLandscapeView":false}',

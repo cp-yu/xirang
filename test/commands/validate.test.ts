@@ -753,21 +753,49 @@ describe('top-level validate command', () => {
     }));
   });
 
-  it.each(['not setup', 'missing config', 'unsafe Formal root'] as const)('reports %s instead of empty or missing Contracts', async state => {
+  it.each(['not setup', 'missing config', 'unsafe Formal root', 'non-directory partition'] as const)('reports %s instead of empty or missing Contracts', async state => {
     const workspace = path.join(testDir, '.xirang');
     await fs.rm(path.join(workspace, 'changes'), { recursive: true });
     const model = path.join(workspace, 'model');
     if (state === 'not setup') await fs.rm(workspace, { recursive: true });
     if (state === 'missing config') await fs.rm(path.join(workspace, 'config.yaml'));
-    if (state === 'unsafe Formal root') {
-      await fs.rm(model, { recursive: true });
-      await fs.writeFile(model, 'not a directory');
+    if (state === 'unsafe Formal root' || state === 'non-directory partition') {
+      const location = state === 'unsafe Formal root' ? model : path.join(model, 'elements');
+      await fs.rm(location, { recursive: true });
+      await fs.writeFile(location, 'not a directory');
     }
-    const code = state === 'unsafe Formal root' ? 'INVALID_SEMANTIC_DIRECTORY' : 'MISSING_WORKSPACE';
+    const code = state === 'not setup' || state === 'missing config' ? 'MISSING_WORKSPACE' : 'INVALID_SEMANTIC_DIRECTORY';
     for (const selection of [['--contracts'], ['--all'], ['--type', 'contract', 'alpha.id'], ['alpha.id']]) {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 1, stdout: '' });
       expect(JSON.parse(result.stderr)).toMatchObject({ type: 'contract', issues: [{ message: expect.stringContaining(code) }] });
+    }
+  });
+
+  it('reports an unreadable partition from interactive item discovery rather than an empty list', async () => {
+    await fs.rm(changesDir, { recursive: true });
+    const stdin = process.stdin;
+    const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');
+    Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
+    const prompt = vi.mocked(select).mockResolvedValueOnce('one');
+    const readdir = fs.readdir;
+    const spy = vi.spyOn(fs, 'readdir').mockImplementation((requested, ...options) => requested === elementsDir
+      ? Promise.reject(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
+      : readdir(requested, ...options));
+    try {
+      const cli = { cwd: testDir, env: { CI: undefined, XIRANG_INTERACTIVE: undefined } };
+      for (const selection of [['--contracts'], ['probe'], ['probe', '--type', 'contract'], []]) {
+        const result = await runCLI(['validate', ...selection, '--json'], cli);
+        expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+        expect(JSON.parse(result.stderr).issues).toEqual([expect.objectContaining({
+          path: 'elements', message: expect.stringContaining('UNREADABLE_SEMANTIC_DIRECTORY'),
+        })]);
+      }
+    } finally {
+      spy.mockRestore();
+      prompt.mockReset();
+      if (original) Object.defineProperty(stdin, 'isTTY', original);
+      else Reflect.deleteProperty(stdin, 'isTTY');
     }
   });
 

@@ -121,6 +121,7 @@ export interface XirangViewSource {
   /** Focus and presentation mode admitted with the displayed Browser projection. */
   projectionFocus?: string | null
   projectionPresentationMode?: string
+  viewHasChanges?: boolean
   projectionKey?: string
   projectionError?: string
   diagnostics: XirangViewDiagnostic[]
@@ -203,6 +204,7 @@ type BrowserProjection = {
   frameKey?: string
   focus?: string | null
   presentationMode?: string
+  viewHasChanges?: boolean
   view?: DiagramView
   error?: string
 }
@@ -309,6 +311,7 @@ export function resolveSelectedViewSource(args: {
     ...(browserProjection.model !== 'semantic-model' ? { change: browserProjection.model } : {}),
     ...(active && browserProjection.view ? {
       projection: browserProjection.view,
+      ...(browserProjection.viewHasChanges === undefined ? {} : { viewHasChanges: browserProjection.viewHasChanges }),
       projectionFocus: browserProjection.focus ?? null,
       ...(browserProjection.presentationMode ? { projectionPresentationMode: browserProjection.presentationMode } : {}),
     } : {}),
@@ -393,8 +396,12 @@ export function XirangContractLoaderProvider({
       if (selection.view || selection.error || !current?.view || current.viewId !== selection.viewId) return selection
       if (selection.renderFingerprint && current.renderFingerprint === selection.renderFingerprint
         && current.frameKey === selection.frameKey) {
-        // The new Model selection can have identical graph inputs but different Contract provenance.
-        return { ...current, ...selection }
+        // Matching geometry does not prove the new source has the same differences.
+        const { viewHasChanges, ...frame } = current
+        return { ...frame, ...selection,
+          ...(current.model === selection.model && current.revision === selection.revision && viewHasChanges !== undefined
+            ? { viewHasChanges } : {}),
+        }
       }
       if (current.model === selection.model && current.presentationMode === selection.presentationMode
         && current.revision === selection.revision) return current

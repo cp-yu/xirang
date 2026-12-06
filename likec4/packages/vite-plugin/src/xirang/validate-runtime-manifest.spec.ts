@@ -100,17 +100,60 @@ it('admits a new independent Candidate during warm Formal cache failure without 
   }
   const { snapshot: previous } = await validateRuntimeManifest(proposed, load)
   const { snapshot: current } = await validateRuntimeManifest({
-    ...proposed, model: { ...source('Internal shell'), valid: false, targetUnavailable: true, diagnostics: [issue] },
-    candidate: { ...source('Candidate B'), comparisonUnavailable: true, diagnostics: [issue] },
+    ...proposed, formalPublicationIssue: issue,
+    model: { ...source('Internal shell'), valid: false, targetUnavailable: true, diagnostics: [issue] },
+    candidate: { ...source('Candidate B'), comparisonUnavailable: true, diagnostics: [{ ...issue, source: 'formal' }] },
     changes: { active: source('Unadmitted Change B') },
   }, load, previous)
   expect(current.model).toMatchObject({ lastPublished: true, diagnostics: [issue], contracts: { root: 'Formal A' } })
   expect(current.changes['active']).toMatchObject({ lastPublished: true, diff: previous.changes['active']?.diff,
     diagnostics: [{ ...issue, source: 'formal' }], contracts: { root: 'Change A' } })
-  expect(current.candidate).toMatchObject({ comparisonUnavailable: true, diagnostics: [issue], contracts: { root: 'Candidate B' } })
+  expect(current.candidate).toMatchObject({ comparisonUnavailable: true, diagnostics: [{ ...issue, source: 'formal' }], contracts: { root: 'Candidate B' } })
   expect(current.candidate?.lastPublished).toBeUndefined()
   expect(current.candidate?.diff).toBeUndefined()
   expect(publishedSnapshotHash(current)).not.toBe(publishedSnapshotHash(previous))
+})
+
+it('admits the current Candidate lifecycle without a rejected native Formal layout', async () => {
+  const source = (title: string) => ({ valid: true, likec4Sources: { 'model.c4': title }, contracts: { root: title } })
+  const derived = (title: string) => ({ ...source(title), diffLikec4Sources: { 'diff.c4': title },
+    diff: { entries: [{ kind: 'element-declaration', identity: 'root', operation: 'MODIFIED' as const }] } })
+  const proposal: XirangRuntimeManifestSnapshot = {
+    version: 5, authoredViews: {}, modelFingerprint: 'formal', model: source('Formal A'),
+    candidate: derived('Candidate A'), changes: { active: derived('Change A') },
+  }
+  const load = async (sources: Record<string, string>) => sources
+  const { snapshot: start, formal } = await validateRuntimeManifest(proposal, load)
+  const broken = { ...proposal, model: source('Failed Formal B'), changes: { active: derived('Unadmitted Change B') } }
+  const preparation = { last: formal, prepare: async () => { throw new Error('Native layout rejected Formal B') } }
+  const admit = async (next: XirangRuntimeManifestSnapshot, previous = start) =>
+    (await validateRuntimeManifest(next, load, previous, preparation)).snapshot
+  const same = await admit(broken)
+  expect(publishedSnapshotHash(same)).toBe(publishedSnapshotHash(start))
+  expect(same.model).toMatchObject({ lastPublished: true, contracts: { root: 'Formal A' } })
+  expect(same.candidate).toMatchObject({ lastPublished: true, diff: start.candidate?.diff, contracts: { root: 'Candidate A' } })
+
+  const changed = await admit({ ...broken, candidate: derived('Current Candidate B') }, same)
+  expect(changed.changes['active']).toMatchObject({ lastPublished: true, diff: start.changes['active']?.diff, contracts: { root: 'Change A' } })
+  expect(changed.candidate).toMatchObject({ valid: true, comparisonUnavailable: true, contracts: { root: 'Current Candidate B' },
+    diagnostics: [{ source: 'formal', message: 'Native layout rejected Formal B' }] })
+  expect(changed.candidate?.diff).toBeUndefined()
+  expect(changed.candidate?.lastPublished).toBeUndefined()
+  const repeated = await admit({ ...broken, candidate: derived('Current Candidate B') }, changed)
+  expect(publishedSnapshotHash(repeated)).toBe(publishedSnapshotHash(changed))
+  expect(repeated.candidate?.lastPublished).toBeUndefined()
+
+  const invalid = await admit({ ...broken, candidate: { valid: false, diagnostics: [{ message: 'Invalid Candidate' }] } }, repeated)
+  expect(invalid.candidate).toMatchObject({ targetUnavailable: true, valid: false,
+    diagnostics: expect.arrayContaining([{ message: 'Invalid Candidate' }]) })
+  expect(invalid.candidate?.contracts).toBeUndefined()
+  const { candidate: _removed, ...missing } = broken
+  expect((await admit(missing, invalid)).candidate).toBeUndefined()
+
+  const recovered = (await validateRuntimeManifest({ ...proposal, candidate: derived('Current Candidate B') }, load, repeated)).snapshot
+  expect(recovered.model.lastPublished).toBeUndefined()
+  expect(recovered.candidate?.diff).toBeDefined()
+  expect(recovered.candidate?.comparisonUnavailable).toBeUndefined()
 })
 
 it('publishes only diagnostic data from targets that have never been admitted', async () => {
