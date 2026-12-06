@@ -51,12 +51,18 @@ export function publishedSnapshotHash(manifest: XirangRuntimeManifestSnapshot): 
     const { diagnostics: _diagnostics, valid: _valid, ...data } = source
     return data
   }
-  return createHash('sha256').update(JSON.stringify({
+  const content = {
     ...snapshot,
     model: semantic(snapshot.model),
     candidate: snapshot.candidate && semantic(snapshot.candidate),
     changes: Object.fromEntries(Object.entries(snapshot.changes).map(([id, source]) => [id, semantic(source)])),
-  })).digest('hex')
+  }
+  // A narrow refresh may reconstruct an equivalent object in a different insertion order.
+  const canonical = JSON.stringify(content, (_key, value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, (value as Record<string, unknown>)[key]]))
+  })
+  return createHash('sha256').update(canonical).digest('hex')
 }
 
 function renderFingerprints(source: XirangContractSourceSnapshot): XirangContractSourceSnapshot {

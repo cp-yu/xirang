@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 9,
+  "revision": 10,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -129,6 +129,20 @@
         "CRITICAL [web / 支持分层语义浏览:「输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因」] — 冷启动已有的活动 Change、热会话中新建的活动 Change，以及从有效状态变坏的已打开 Change，均复现 `ADDED` Section 缺少 SHALL/MUST 时所选模型页只标 `Invalid`，不显示实际原因；手机和桌面即使展开面板也不显示。前两种的投影返回带具体原因的 HTTP 422；已有图的 Complete 模式仍可显示旧图，但也不说明新输入为何失败。首页能够显示这条错误，修正 Section 后同一会话恢复。原因是总览先滤掉身份形如 `element#section` 的诊断，而独立投影告警又因原始诊断非空而被抑制；不可投影或 Complete 模式也不能依赖 Diff 详情补位（`src/core/change-compiler.ts:234–249`；`likec4/packages/diagram/src/xirang/ContractLoaderContext.tsx:135–141,268–276`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:118–122,621–627,651–664`）。Recurs: 632f8f04251cfff55382a36051e937efe87c92ad；原先被收起面板隐藏的生成错误和 Formal 标题错误已通过复测，但把诊断移出折叠区并未修正这组在渲染前被过滤的错误。"
       ],
       "recordedRevision": 9
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "84d92cff95b0574622b5ac008d00947e2ee7e417",
+      "result": "FAIL",
+      "summary": "仅复核上一轮三项 Browser 修正及其受影响行为的正确性与验收证据。独立验证通过：Formal 缓存或清单发布失败保留旧 hash 和已接受的比较，同文本修复可清除错误；禁用 HMR 后，迟到的 Formal DOT 不会拼入旧页面；所选 Change 的 Section 错误在冷启动、热更新及面板折叠时可见。仍有三个阻断：文件导出选择了错误的模型来源，导出页不报告已知发布失败，PNG/JPG 在没有可用投影时不执行默认回退。HEAD 未变。",
+      "findings": [
+        "CRITICAL [web / 文件类导出保持完整模型结构: 导出当前所选 source 的完整模型结构] — 在单项目和显式项目路由上，从已经显示正确 Candidate 或 Change 图的页面点击导出，DOT、D2、Mermaid、PlantUML、Draw.io 和层级树均输出 Formal；Formal 对照通过。仅有 Candidate 内容时，从 Full Model 或 Candidate Authored View 出发也没有导出 Candidate。四种文件路由保留了 `model` 查询值，但请求只发送 project、view、format；Draw.io 同样不发送模型选择，服务端固定使用 `formalRuntime`，层级树则直接读取原生 `useCurrentView()`。五种受管响应的 hash 均与当前清单一致，因此相同 hash 不能检出选错来源。现有验收只核对 Formal 改名、版本竞争与聚焦无关，固定导出 Formal 仍会通过（`.xirang/model/elements/web.md:50–56,244–252`；`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:142–158,199–246`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:8–19,27–60`；`likec4/packages/likec4-spa/src/xirang/view-export.ts:7–19`；`likec4/packages/vite-plugin/src/plugin.ts:532–549`；`likec4/packages/vite-plugin/src/xirang/view-export.ts:5–36`；`likec4/packages/likec4-spa/src/pages/ViewAsTree.tsx:38–56`；`test/e2e/semantic-browser-publication.spec.ts:18–97`；`test/e2e/semantic-browser-image-export.spec.ts:107–128`）。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 发布失败时 Browser 报告实际故障] — 在有效会话中注入 Formal 缓存部分写入失败。普通图正确显示具体故障，并标明正在显示上次发布结果；同一会话中已打开的 DOT，以及故障后新开的 DOT、D2、Mermaid、PlantUML 和层级树，却显示旧内容，没有故障或陈旧标记。保留原 hash 和旧内容本身正确；问题是清单已携带 `refreshIssue`，但文件导出页只使用 hash 并显示导出请求自身的错误，层级树也不消费该故障。未将排除交互式提示的静态 PNG/JPG 算入此项（`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:18–20,34–44`；`.xirang/changes/setup-without-model/elements/web.md:22–24`；`likec4/packages/vite-plugin/src/plugin.ts:403–409,456–466`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:607–620`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:27–63`；`likec4/packages/likec4-spa/src/pages/ViewAsTree.tsx:38–56,78–110`）。Recurs: 10e7948969f569b963915ad2334d01ca8bb8b395；普通图的故障传递已修，文件导出表面仍遗漏。",
+        "CRITICAL [web / 图片导出所见即所得: 没有可用 snapshot 时回退到既有默认导出行为] — 在有效 Formal 已发布、首次投影请求尚未完成时，PNG 和 JPG 入口都可点击。实际点击写入了与当前清单同 hash、但没有投影的记录；两个导出页随即提示返回重试，均无画布。同一清单下直接打开无记录的导出页会正常显示默认图。原因是交互页在没有投影时仍写入记录，导出页把缺少投影和版本过期合并拒绝。带真实投影的旧 hash 快照确会被拒绝，本项不要求恢复旧画面（`.xirang/model/elements/web.md:46–48,239–242`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:556–573`；`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:125–140,175–198`；`likec4/packages/likec4-spa/src/pages/ExportPage.tsx:145–172`）。",
+        "WARNING [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 版本不一致时拒绝内容并重新取得最新快照] — 禁用 HMR 并延迟 Draw.io 请求，发布下一版后再放行：旧页面没有打开错误版本，图也正确刷新，但第一次导出操作无提示地被丢弃；再次点击才成功。当前处理只调用 `refreshManifest()`，没有重试或反馈；现有测试只覆盖 hash 匹配时打开 Draw.io（`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:142–158`；`test/e2e/semantic-browser-publication.spec.ts:76–97`）。",
+        "WARNING [web / 图片导出所见即所得: 被替换版本的已存投影不得当作当前导出] — 独立验证用交互页实际保存的完整投影，确认旧 hash 的 PNG 和 JPG 均被拒绝。持久用例只准备旧 hash、没有投影；若删去 hash 校验但保留缺投影判断，该用例仍会通过（`likec4/packages/likec4-spa/src/pages/ExportPage.tsx:164–172`；`test/e2e/semantic-browser-image-export.spec.ts:97–105`）。"
+      ],
+      "recordedRevision": 10
     }
   ],
   "opt": null,

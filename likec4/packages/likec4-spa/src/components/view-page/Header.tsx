@@ -7,6 +7,7 @@ import {
   writeXirangExportSnapshotToStorage,
 } from '@likec4/diagram'
 import {
+  Alert,
   Button,
   Divider,
   Menu,
@@ -25,7 +26,7 @@ import {
 import { AnimatePresence } from 'motion/react'
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useCurrentProject, useCurrentViewId } from '../../hooks'
-import { fetchViewExport, loadStaticViewExport } from '../../xirang/view-export'
+import { fetchViewExport, loadStaticViewExport, useViewExportSelection } from '../../xirang/view-export'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
 import { NavigationPanel } from './NavigationPanel'
 import { SelectProject } from './SelectProject'
@@ -111,12 +112,15 @@ function ExportButton() {
     select: matches => matches.some(({ routeId }) => routeId === '/project/$projectId'),
   })
   const [isDrawioLoading, setIsDrawioLoading] = useState(false)
+  const [drawioIssue, setDrawioIssue] = useState<string>()
   const project = useCurrentProject()
   const viewId = useCurrentViewId()
   const { manifest, refreshManifest } = useXirangViewSources()
   const snapshotHash = manifest?.snapshotHash
+  const waitingForPublication = '__OPSX_RUNTIME__' in globalThis && !snapshotHash
+  const { model, view } = useViewExportSelection(viewId)
   const drawioRequest = useRef<AbortController>(null)
-  useLayoutEffect(() => () => drawioRequest.current?.abort(), [project.id, snapshotHash, viewId])
+  useLayoutEffect(() => () => drawioRequest.current?.abort(), [project.id, snapshotHash, model, view])
 
   /**
    * Carries the current Xirang view state (source, mode, focus, expansion) to the export tab:
@@ -125,7 +129,7 @@ function ExportButton() {
    */
   const handleImageExport = useCallback((event: React.MouseEvent<HTMLElement>) => {
     const snapshot = getXirangExportSnapshot()
-    if (!snapshot) {
+    if (!snapshot?.projection) {
       clearXirangExportSnapshotFromStorage()
       return
     }
@@ -143,21 +147,26 @@ function ExportButton() {
     const request = new AbortController()
     drawioRequest.current = request
     try {
+      setDrawioIssue(undefined)
       setIsDrawioLoading(true)
       const { source } = snapshotHash
-        ? await fetchViewExport(project.id, viewId, 'drawio', snapshotHash, request.signal)
+        ? await fetchViewExport(project.id, { model, view }, 'drawio', snapshotHash, request.signal)
         : await loadStaticViewExport(project.id, viewId, 'drawio')
       if (!request.signal.aborted) window.open(source, '_blank', 'noopener,noreferrer')
     } catch (error) {
       if (request.signal.aborted) return
-      if (error instanceof XirangSnapshotMismatch) refreshManifest()
-      else console.error('Failed to export to Draw.io:', error)
+      if (error instanceof XirangSnapshotMismatch) {
+        setDrawioIssue('The view changed. Export to Draw.io again after it refreshes.')
+        refreshManifest()
+      } else {
+        setDrawioIssue(error instanceof Error ? error.message : String(error))
+      }
     } finally {
       if (drawioRequest.current === request) setIsDrawioLoading(false)
     }
-  }, [project.id, refreshManifest, snapshotHash, viewId])
+  }, [model, project.id, refreshManifest, snapshotHash, view, viewId])
 
-  return (
+  const menu = (
     <Menu shadow="md" width={200} trigger="click-hover" openDelay={200}>
       <MenuTarget>
         <Button
@@ -243,7 +252,7 @@ function ExportButton() {
           )}>
           Export hierarchy tree
         </MenuItem>
-        <MenuItem disabled={isDrawioLoading} onClick={handleDrawioExport}>Export to Draw.io</MenuItem>
+        <MenuItem disabled={isDrawioLoading || waitingForPublication} onClick={handleDrawioExport}>Export to Draw.io</MenuItem>
         <MenuItem disabled>Export to Miro</MenuItem>
         <MenuItem disabled>Export to Notion</MenuItem>
         {
@@ -256,5 +265,13 @@ function ExportButton() {
         }
       </MenuDropdown>
     </Menu>
+  )
+  return (
+    <>
+      {drawioIssue && (
+        <Alert color="yellow" role="alert" withCloseButton onClose={() => setDrawioIssue(undefined)}>{drawioIssue}</Alert>
+      )}
+      {menu}
+    </>
   )
 }

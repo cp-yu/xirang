@@ -125,6 +125,21 @@ describe('SemanticBrowserController state machine', () => {
     expect(reduceSemanticBrowserState(selected, { type: 'mode.select', mode: 'diff-only' }, manifest).presentationMode).toBe('diff-only')
   })
 
+  it.each(['candidate', 'change:auth'])('restores a View owned by the URL model %s', model => {
+    const view = { title: 'Target API', selection: ['root.api'], roots: ['root.api'], virtualRoot: false }
+    const withTargetView = {
+      ...manifest,
+      candidate: { ...manifest.candidate!, authoredViews: { target: view } },
+      changes: { auth: { ...manifest.changes.auth!, authoredViews: { target: view } } },
+    }
+    const formal = createSemanticBrowserState(withTargetView, { view: 'api' })
+    const url = { model, view: 'target', mode: 'diff-only' as const, focus: 'root.api' }
+    const restored = reduceSemanticBrowserState(formal, { type: 'url.apply', url }, withTargetView)
+    expect(encodeSemanticBrowserUrl(restored)).toEqual(url)
+    const defaultMode = reduceSemanticBrowserState(formal, { type: 'url.apply', url: { model, view: 'target' } }, withTargetView)
+    expect(defaultMode.presentationMode).toBe(model === 'candidate' ? 'complete' : 'complete-with-diff')
+  })
+
   it('accepts candidate complete-with-diff instead of clamping it', () => {
     const state = createSemanticBrowserState(manifest, { model: 'candidate', mode: 'complete-with-diff' })
     expect(state.presentationMode).toBe('complete-with-diff')

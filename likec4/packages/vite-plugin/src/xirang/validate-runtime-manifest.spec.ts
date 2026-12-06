@@ -7,9 +7,11 @@ import type { XirangRuntimeManifestSnapshot } from './xirang-contract-handler'
 it('versions accepted content across all sources, but not failed publication status', () => {
   const manifest: XirangRuntimeManifestSnapshot = {
     version: 5, modelFingerprint: 'formal', model: { contracts: { a: 'Formal' } }, authoredViews: {},
-    candidate: { contracts: { a: 'Candidate' } }, changes: { next: { contracts: { a: 'Change' } } },
+    candidate: { contracts: { a: 'Candidate', b: 'Second' } }, changes: { next: { contracts: { a: 'Change' } } },
   }
   const original = publishedSnapshotHash(manifest)
+  const { candidate, ...otherSources } = manifest
+  expect(publishedSnapshotHash({ ...otherSources, candidate: { ...candidate, contracts: { b: 'Second', a: 'Candidate' } } })).toBe(original)
   expect(publishedSnapshotHash({ ...manifest, refreshRevision: 3, refreshIssue: { message: 'Failed to publish' } })).toBe(original)
   expect(publishedSnapshotHash({ ...manifest, candidate: { contracts: { a: 'Updated Candidate' } } })).not.toBe(original)
   expect(publishedSnapshotHash({ ...manifest, changes: { next: { contracts: { a: 'Updated Change' } } } })).not.toBe(original)

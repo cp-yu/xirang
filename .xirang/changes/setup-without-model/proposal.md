@@ -30,7 +30,7 @@ None
 - `propose`：首个 Delta 按空基准表达完整模型。
 - `semantic-model`、`hierarchical-elements`、`semantic-validation`、`project.root`：四个逻辑分区与统一的空模型、非空模型唯一根规则。
 - `arch-outline`、`arch-snapshot`：可读空模型的成功结果与实际错误分开。
-- `web`、`xirang-projection-service`：空态与独立来源可浏览；缓存由语义文本重建，不依赖磁盘回滚；首屏、投影与比较只消费已验证且已发布的快照，显示当前可用性和实际失败。
+- `web`、`xirang-projection-service`：空态与独立来源可浏览；缓存由语义文本重建，不依赖磁盘回滚；首屏、投影与比较只消费已验证且已发布的快照，显示当前可用性和实际失败；文件导出保持当前所选模型中的完整 View。
 - `semantic-delta`：从无正式模型的起点解析首个 Delta。
 - `validation-commands`：首次 Change 校验与预览共享同一基准。
 - `skill-generation`：日常工作面使用通用读源规则，不分阶段重复首建流程。

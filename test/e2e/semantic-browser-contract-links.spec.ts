@@ -305,7 +305,8 @@ for (const model of ['candidate', 'change:browser-change']) {
       : 'test/fixtures/contract-browser/.xirang/changes/browser-change/elements/capability.leaf.md')
     const original = await fs.readFile(file, 'utf8')
     try {
-      await page.goto(`/view/full-model/?model=${model}`)
+      // Exercise Contract recovery without the Complete-with-diff panel covering the target node.
+      await page.goto(`/view/full-model/?model=${model}&mode=complete`)
       const node = page.locator('.react-flow__node[data-xirang-identity="single"]')
       await expect(node).toBeVisible({ timeout: 20_000 })
       await node.click()

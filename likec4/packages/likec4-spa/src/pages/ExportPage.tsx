@@ -153,7 +153,8 @@ export function ExportPage() {
   // Frozen at mount: the interactive view state cloned into this tab by the Header export,
   // with the machine seed values derived exactly once alongside the snapshot read.
   const [seed] = useState(() => {
-    const snapshot = readXirangExportSnapshotFromStorage()
+    const stored = readXirangExportSnapshotFromStorage()
+    const snapshot = stored?.projection ? stored : null
     return {
       snapshot,
       focus: snapshot?.focus ?? undefined,
@@ -165,8 +166,8 @@ export function ExportPage() {
     return <div>Loading...</div>
   }
 
-  if (manifest?.snapshotHash && seed.snapshot && (seed.snapshot.snapshotHash !== manifest.snapshotHash || !seed.snapshot.projection)) {
-    return <Alert color="yellow" role="alert">This view has changed or is not ready. Return to the diagram and export it again.</Alert>
+  if (manifest?.snapshotHash && seed.snapshot && seed.snapshot.snapshotHash !== manifest.snapshotHash) {
+    return <Alert color="yellow" role="alert">This view has changed. Return to the diagram and export it again.</Alert>
   }
   const exportDiagram = seed.snapshot?.projection ?? diagram
   return <GuardedExportPage diagram={exportDiagram} isJpeg={isJpeg} seed={seed} />

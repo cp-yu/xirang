@@ -74,6 +74,12 @@ entries:
       自身有效的 Candidate 仍可独立浏览；该能力不等于可以与未发布的 Formal 比较。
       服务端只提供最新成功发布的快照；新版成功发布后直接替换旧版，不保存旧版本供回读。失败的发布尝试没有新的版本 hash，具体错误单独报告。
       Browser 的每份语义内容响应标识同一份已发布快照的版本 hash；如果与浏览器当前快照不一致，浏览器不得把该内容拼入旧页面，应重新拉取整份最新快照并统一更新首页、图、详情与比较。请求到达服务端时按当时已发布的最新版本返回。
+  - identity: structural-export-respects-selected-view
+    nature: normative
+    decision: accepted
+    content: |
+      DOT、D2、Mermaid、PlantUML、Draw.io 和层级树都导出在当前选中的 Formal、Candidate 或活动 Change 目标内解析出的完整 View。Full Model 导出当前所选模型全部元素及其层级；Authored View 只导出其声明边界内全部元素及其层级，不包含边界外元素。不受当前 focus 或就地展开状态影响。
+      例如 Candidate 有 A、B，当前 Authored View 只选了 A：六种导出都只包含 A，不包含 B，也不替换成 Formal 内容。
 structure:
   elements: []
   relationships: []

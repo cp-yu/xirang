@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "setup-without-model.md",
-  "sourceVersion": "b449673672555689a793a4e6bc5fe9c73ee52fb488638269c6fbad48312093aa",
-  "targetFingerprint": "469d886fcc600f5479d396933bf9e97572b5530a8f002aa76dfd018ac89dc729",
-  "recordedAt": "2026-12-06T03:31:19.351Z",
+  "sourceVersion": "266a358dcd7f2b5f500ae1a0a5e20475a7f888cde73e8a820039501888eb390b",
+  "targetFingerprint": "5e0f3673f91555218cb38d5e74640c65673f6e107b52fed027df419a26419fc1",
+  "recordedAt": "2026-12-06T04:22:33.151Z",
   "entries": [
     {
       "identity": "setup-does-not-author-project-semantics",
@@ -909,6 +909,62 @@
           "quote": "服务端返回新版和新 hash；Browser 不在旧内容上显示新版片段，重新取得新版后统一呈现"
         }
       ]
+    },
+    {
+      "identity": "structural-export-respects-selected-view",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "六类文件导出都使用当前所选模型与 View",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "DOT、D2、Mermaid、PlantUML、Draw.io 和层级树 SHALL 导出在当前选中的 Formal、Candidate 或活动 Change 目标内解析出的完整 View。"
+        },
+        {
+          "detail": "Full Model 保留当前所选模型全部元素及层级",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "Full Model SHALL 导出当前所选模型全部元素及其层级"
+        },
+        {
+          "detail": "Authored View 保留边界内全部元素及层级，排除边界外元素",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "Authored View SHALL 只导出其声明边界内全部元素及其层级，不包含边界外元素。"
+        },
+        {
+          "detail": "不随聚焦或就地展开裁剪",
+          "location": {
+            "element": "web",
+            "section": "文件类导出保持完整模型结构"
+          },
+          "quote": "文件类导出 SHALL NOT 反映当前 focus 或就地展开状态"
+        },
+        {
+          "detail": "Candidate 有 A、B 且当前 Authored View 只选 A",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "文件类导出保持完整模型结构：在当前 Candidate 内导出 Authored View"
+          },
+          "quote": "Candidate 有 A、B，当前 Authored View 只选了 A"
+        },
+        {
+          "detail": "六类导出保留 A、排除 B、不混入 Formal",
+          "location": {
+            "element": "web",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "文件类导出保持完整模型结构：在当前 Candidate 内导出 Authored View"
+          },
+          "quote": "DOT、D2、Mermaid、PlantUML、Draw.io 和层级树都只包含 A，不包含 B，也不替换成 Formal 内容"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -1305,7 +1361,26 @@
         "body": "Web 服务端 SHALL 在受管 Semantic Model、Authored View、Relationship、Metamodel、Contract、Candidate 或活动 Change source 变化时合并连续事件，依据显式生成文件清单完整重建基础 `.cache-likec4` 内容，并在临时目录校验成功后以保留 live 目录身份的方式原子发布：每个生成文件先写入 live 目录内的同目录临时文件再 rename 覆盖，SHALL NOT 整体 rename 或删除被监听的 live 目录；发布后失效旧 fingerprint 对应的 runtime projections。发布失败时 SHALL 从 last-known-good 备份恢复 live 内容、发布结构化 diagnostics，并在源修复后自动重试；恢复也失败时 SHALL 保留备份目录并报告包含发布与恢复错误的复合失败。\n\n- **模型变化后刷新 Browser**\n\n  - 一个受管模型 source 发生变化且完整缓存重建成功\n  - 服务端原子替换基础缓存、重建 manifest、失效旧 projections 并发送一次 HMR 更新\n  - Browser 无需重启即可呈现新模型\n\n- **发布保持被监听目录稳定**\n\n  - 服务端在递归 watcher 监听 live 目录期间重建基础缓存\n  - 发布以 live 目录内逐文件临时文件 rename 完成，SHALL NOT 整体 rename 或删除被监听目录\n  - watcher 不因 backup 目录被清理而报未处理错误\n\n- **重建失败**\n\n  - 新 source 无法解析、验证或生成完整 LikeC4 cache\n  - 当前 last-known-good cache 保持可用\n  - Browser 显示结构化 diagnostics，且不读取半成品\n\n- **跨平台处理缓存路径**\n\n  - watcher 在 Windows、macOS 或 Linux 返回 source path\n  - 服务端使用 Node.js path API 与 normalized project-relative key 定位显式缓存依赖\n  - 不假设路径分隔符或通过模糊 pattern 删除生成文件",
         "acceptanceCases": []
       }
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "文件类导出保持完整模型结构"
+      },
+      "value": {
+        "name": "文件类导出保持完整模型结构",
+        "body": "Web 的 dot、d2、mmd、puml、Draw.io 与层级树导出 SHALL 导出当前所选 source 的完整模型结构（全部 Elements 与其层级），SHALL NOT 反映当前 focus 与就地展开状态；该行为是导出能力的既定范围而非缺陷，图片导出（PNG/JPG）按“图片导出所见即所得”呈现当前视图。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "web",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "文件类导出保持完整模型结构：在当前 Candidate 内导出 Authored View"
+      },
+      "value": null
     }
   ],
-  "checksum": "026ccdd987e84aac683348011a4c536bead07b2a98137bf5f36297b52bf16a58"
+  "checksum": "6b43f84901d11c10c1dc9b5d59a6a65fb759ceba19bd1b3e31a07e259f093e29"
 }

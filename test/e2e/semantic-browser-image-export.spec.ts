@@ -95,13 +95,54 @@ test('exports without a snapshot', async ({ page }) => {
 })
 
 test('does not export a superseded image snapshot', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('xirang:export-snapshot', JSON.stringify({
+  const manifest = await (await page.request.get('/__xirang/changes')).json()
+  const response = await page.request.post('/__xirang/projection', { data: {
+    viewId: 'full-model', model: 'semantic-model', mode: 'complete', focus: null, expanded: [],
+  } })
+  expect(response.ok()).toBe(true)
+  const { view: projection } = await response.json()
+  expect(response.headers()['x-xirang-snapshot']).toBe(manifest.snapshotHash)
+  await page.addInitScript(projection => sessionStorage.setItem('xirang:export-snapshot', JSON.stringify({
     view: 'full-model', model: 'semantic-model', mode: 'full', expanded: [],
-    snapshotHash: 'superseded-snapshot',
-  })))
+    snapshotHash: 'superseded-snapshot', projection,
+  })), projection)
   await page.goto('/export/full-model/?download=true')
   await expect(page.getByRole('alert')).toContainText('Return to the diagram and export it again')
   await expect(page.getByTestId('export-page')).toHaveCount(0)
+})
+
+test('uses default image export when the first interactive projection is pending', async ({ page, context }) => {
+  const release = Promise.withResolvers<void>()
+  let pending = false
+  await page.route('**/__xirang/projection', async route => {
+    pending = true
+    await release.promise
+    await route.continue()
+  })
+  // Keep the popup open long enough to observe the default rendering; disable the auto-download only.
+  await context.route('**/export/full-model/**', async route => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.has('download')) {
+      url.searchParams.delete('download')
+      await route.fulfill({ status: 302, headers: { location: url.href } })
+    } else await route.continue()
+  })
+  try {
+    await page.goto('/view/full-model/')
+    await expect.poll(() => pending).toBe(true)
+    for (const format of ['png', 'jpg']) {
+      await page.getByRole('button', { name: 'Export', exact: true }).click()
+      const opened = page.waitForEvent('popup')
+      await page.getByRole('menuitem', { name: `Export as .${format}` }).click()
+      const popup = await opened
+      await expect(popup.getByTestId('export-page')).toBeVisible()
+      await expect(popup.locator('.react-flow__node').first()).toBeVisible()
+      await expect(popup.getByRole('alert')).toHaveCount(0)
+      await popup.close()
+    }
+  } finally {
+    release.resolve()
+  }
 })
 
 test('exports the complete model structure for file formats', async ({ page }) => {

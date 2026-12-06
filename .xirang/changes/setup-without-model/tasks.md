@@ -39,8 +39,11 @@
   - Contract: `arch-snapshot` / Section "snapshot SHALL 只处理 Formal Semantic Model"
   - Contract: `web` / Section "启动边界：项目根发现与无项目失败"
   - Contract: `web` / Section "支持分层语义浏览"
+  - Contract: `web` / Section "提供当前 view 的层级树导出"
+  - Contract: `web` / Section "文件类导出保持完整模型结构"
+  - Contract: `web` / Section "Key Acceptance Cases"
   - Contract: `xirang-projection-service` / Section "原子刷新基础 LikeC4 缓存"
-  - Verify: 空模型查询成功且可继续首建，确认记录可重读、绑定和核对；损坏不走首建，有效模型无匹配仍是空结果，日常使用不多读首建说明、不多跑检查；浏览器在缓存构建或发布失败后从文本重建，且区分会话内旧图与当前结果；从首屏、各模型选择和比较模式观察，未验证或未发布的内容不会显示为当前结果，独立有效的 Candidate 仍可浏览。缓存发布失败不改变 hash 或已接纳的比较结果；禁用 HMR 时拒绝跨版本导出响应，刷新整份清单后才渲染；面板收起时仍显示所选 Change 的 Section 错误。
+  - Verify: 空模型查询成功且可继续首建，确认记录可重读、绑定和核对；损坏不走首建，有效模型无匹配仍是空结果，日常使用不多读首建说明、不多跑检查；浏览器在缓存构建或发布失败后从文本重建，且区分会话内旧图与当前结果；从首屏、各模型选择和比较模式观察，未验证或未发布的内容不会显示为当前结果，独立有效的 Candidate 仍可浏览。缓存发布失败不改变 hash 或已接纳的比较结果；禁用 HMR 时拒绝跨版本导出响应，刷新整份清单后才渲染；面板收起时仍显示所选 Change 的 Section 错误；同一快照中的三个模型来源及其 Full Model 和 Authored View 导出互不替代，源内边界不随焦点与展开改变。
 
 - [x] G4: 让首个 Change 从空基准形成、恢复实施并安全交付完整模型
   - Contract: `artifact-workflow-commands` / Section "Status Command"

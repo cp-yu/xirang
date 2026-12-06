@@ -12,7 +12,15 @@ async function snapshot(request: APIRequestContext) {
   expect(response.ok()).toBe(true)
   const manifest = await response.json()
   expect(response.headers()[snapshotHeader]).toBe(manifest.snapshotHash)
-  return manifest as { snapshotHash: string; changes: Record<string, { valid: boolean }> }
+  return manifest as { snapshotHash: string; nativeModel: { projectId: string }; changes: Record<string, { valid: boolean }> }
+}
+
+function decodeDrawio(url: URL): string {
+  const { data } = JSON.parse(decodeURIComponent(url.hash.slice('#create='.length)))
+  const outer = decodeURIComponent(inflateRawSync(Buffer.from(data, 'base64')).toString())
+  const diagram = outer.match(/<diagram\b[^>]*>([^<]+)<\/diagram>/)?.[1]
+  expect(diagram).toBeTruthy()
+  return decodeURIComponent(inflateRawSync(Buffer.from(diagram!, 'base64')).toString())
 }
 
 test('file exports follow the published snapshot without HMR', async ({ page, context, request }) => {
@@ -88,11 +96,7 @@ test('file exports follow the published snapshot without HMR', async ({ page, co
     expect((await drawio).headers()[snapshotHeader]).toBe(current.snapshotHash)
     await expect(page.locator('body')).toHaveAttribute('data-drawio-url', /^https:\/\/app\.diagrams\.net\/#create=/)
     const url = new URL((await page.locator('body').getAttribute('data-drawio-url'))!)
-    const { data } = JSON.parse(decodeURIComponent(url.hash.slice('#create='.length)))
-    const outer = decodeURIComponent(inflateRawSync(Buffer.from(data, 'base64')).toString())
-    const diagram = outer.match(/<diagram\b[^>]*>([^<]+)<\/diagram>/)?.[1]
-    expect(diagram).toBeTruthy()
-    const xml = decodeURIComponent(inflateRawSync(Buffer.from(diagram!, 'base64')).toString())
+    const xml = decodeDrawio(url)
     expect(xml).toContain(newTitle)
     expect(xml).not.toContain(oldTitle)
   } finally {
@@ -135,5 +139,68 @@ test('shows the selected Section error even with the Change panel collapsed', as
   } finally {
     await fs.rm(directory, { recursive: true, force: true })
     await expect.poll(async () => (await snapshot(request)).changes[name]).toBeUndefined()
+  }
+})
+
+
+test('structural exports use the selected source and complete authored boundary', async ({ page, request }) => {
+  test.setTimeout(65000)
+  const file = path.join(modelRoot, 'candidate/views/candidate-exports.md')
+  const before = await snapshot(request)
+  await fs.writeFile(file, `---
+entity: authored-view
+identity: candidate.exports
+include: [perspective.browser]
+exclude: [capability.peer]
+title: Candidate Export Boundary
+---
+`)
+  const diagramUrl = '/view/full-model/?model=candidate&view=candidate.exports&mode=diff-only&focus=capability.drill'
+  try {
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).not.toBe(before.snapshotHash)
+    const current = await snapshot(request)
+    for (const format of [...formats, 'tree']) {
+      await page.goto(`/view/full-model/${format}?model=candidate&view=candidate.exports&mode=diff-only&focus=capability.drill`)
+      const contents = page.locator('pre').first()
+      await expect(contents).toContainText('New Candidate Capability')
+      await expect(contents).toContainText('Leaf Capability')
+      await expect(contents).not.toContainText(/Assistant Capability|Peer Capability|Long Contract/)
+    }
+
+    // The same snapshot has three valid but different sources, so a hash-only test would miss this bug.
+    const project = current.nativeModel.projectId
+    for (const [model, included, excluded] of [
+      ['semantic-model', 'Assistant Capability', 'New Candidate Capability'],
+      ['candidate', 'New Candidate Capability', 'Assistant Capability'],
+      ['change:browser-change', 'Added Parent Capability', 'New Candidate Capability'],
+    ] as const) {
+      const params = new URLSearchParams({ project, model, view: 'full-model', format: 'tree' })
+      const response = await request.get(`/__xirang/export?${params}`)
+      expect(response.ok()).toBe(true)
+      expect(response.headers()[snapshotHeader]).toBe(current.snapshotHash)
+      const tree = JSON.stringify((await response.json()).tree)
+      expect(tree).toContain(included)
+      expect(tree).not.toContain(excluded)
+      expect(tree).toContain('Long Contract')
+    }
+
+    await page.addInitScript(() => {
+      window.open = url => {
+        document.body.dataset.drawioUrl = String(url)
+        return null
+      }
+    })
+    await page.goto(diagramUrl)
+    await expect(page.getByLabel('View Selection')).toHaveValue('candidate.exports')
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Export to Draw.io' }).click()
+    await expect(page.locator('body')).toHaveAttribute('data-drawio-url', /^https:/)
+    const xml = decodeDrawio(new URL((await page.locator('body').getAttribute('data-drawio-url'))!))
+    expect(xml).toContain('New Candidate Capability')
+    expect(xml).toContain('Leaf Capability')
+    expect(xml).not.toMatch(/Assistant Capability|Peer Capability|Long Contract/)
+  } finally {
+    await fs.rm(file, { force: true })
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).toBe(before.snapshotHash)
   }
 })

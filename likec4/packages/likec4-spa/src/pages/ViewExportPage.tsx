@@ -1,13 +1,14 @@
 import type { ProjectId } from '@likec4/core/types'
-import { useXirangViewSources, XirangSnapshotMismatch } from '@likec4/diagram'
-import { Alert, Loader } from '@mantine/core'
+import { useXirangViewSources, xirangDiagnosticMessage, XirangSnapshotMismatch } from '@likec4/diagram'
+import { Alert, Box, Loader, Stack } from '@mantine/core'
 import { notFound } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useState } from 'react'
-import { fetchViewExport, loadStaticViewExport, type ViewExport, type ViewExportFormat } from '../xirang/view-export'
+import { type ExportPayload, fetchViewExport, loadStaticViewExport, type StaticExportFormat, useViewExportSelection, type ViewExportFormat } from '../xirang/view-export'
 
-type ExportRequest = { project: ProjectId; view: string; format: Exclude<ViewExportFormat, 'drawio'> }
+type PageFormat = Exclude<ViewExportFormat, 'drawio'>
+type ExportRequest<F extends PageFormat> = { project: ProjectId; view: string; format: F }
 
-export async function loadViewExport(project: ProjectId, view: string, format: ExportRequest['format']) {
+export async function loadViewExport<F extends Exclude<StaticExportFormat, 'drawio'>>(project: ProjectId, view: string, format: F) {
   const request = { project, view, format }
   if ('__OPSX_RUNTIME__' in globalThis) return { request, data: null }
   try {
@@ -19,37 +20,37 @@ export async function loadViewExport(project: ProjectId, view: string, format: E
   }
 }
 
-export function ViewExportPage({ request, data, children }: {
-  request: ExportRequest
-  data: ViewExport | null
-  children: (data: ViewExport) => ReactNode
+export function ViewExportPage<F extends PageFormat>({ request, data, children }: {
+  request: ExportRequest<F>
+  data: ExportPayload<F> | null
+  children: (data: ExportPayload<F>) => ReactNode
 }) {
-  const { manifest, refreshManifest } = useXirangViewSources()
+  const { manifest } = useXirangViewSources()
+  const { model, view } = useViewExportSelection(request.view)
   if (data) return children(data)
   const snapshotHash = manifest?.snapshotHash
   if (!snapshotHash) return <Loader />
   return (
     <PublishedViewExport
-      key={JSON.stringify([snapshotHash, request.project, request.view, request.format])}
-      request={request}
+      key={JSON.stringify([snapshotHash, request.project, model, view, request.format])}
+      request={{ ...request, model, view }}
       snapshotHash={snapshotHash}
-      refreshManifest={refreshManifest}
     >
       {children}
     </PublishedViewExport>
   )
 }
 
-function PublishedViewExport({ request: { project, view, format }, snapshotHash, refreshManifest, children }: {
-  request: ExportRequest
+function PublishedViewExport<F extends PageFormat>({ request: { project, model, view, format }, snapshotHash, children }: {
+  request: ExportRequest<F> & { model: string }
   snapshotHash: string
-  refreshManifest: () => void
-  children: (data: ViewExport) => ReactNode
+  children: (data: ExportPayload<F>) => ReactNode
 }) {
-  const [result, setResult] = useState<ViewExport | { error: string }>()
+  const { manifest, refreshManifest } = useXirangViewSources()
+  const [result, setResult] = useState<ExportPayload<F> | { error: string }>()
   useEffect(() => {
     const controller = new AbortController()
-    fetchViewExport(project, view, format, snapshotHash, controller.signal).then(data => {
+    fetchViewExport(project, { model, view }, format, snapshotHash, controller.signal).then(data => {
       if (!controller.signal.aborted) setResult(data)
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
@@ -57,8 +58,28 @@ function PublishedViewExport({ request: { project, view, format }, snapshotHash,
       else setResult({ error: error instanceof Error ? error.message : String(error) })
     })
     return () => controller.abort()
-  }, [project, view, format, snapshotHash, refreshManifest])
-  if (!result) return <Loader />
-  if ('error' in result) return <Alert color="red" role="alert">{result.error}</Alert>
-  return children(result)
+  }, [project, model, view, format, snapshotHash, refreshManifest])
+
+  const source = model === 'semantic-model' ? manifest?.model : model === 'candidate' ? manifest?.candidate
+    : model.startsWith('change:') ? manifest?.changes[model.slice('change:'.length)] : undefined
+  const refreshIssue = manifest?.refreshIssue
+  const hasExport = !!result && !('error' in result)
+  return (
+    <Stack h="100%" gap={0}>
+      {(refreshIssue || !!source?.diagnostics.length) && (
+        <Alert color="yellow" role="alert" mx="sm" mt={{ base: 48, md: 'sm' }}>
+          <Stack gap="xs">
+            {refreshIssue && <span>{refreshIssue.message}</span>}
+            {source?.diagnostics.map((issue, index) => <span key={index}>{xirangDiagnosticMessage(issue)}</span>)}
+            {hasExport && (refreshIssue || source?.valid === false) && <span>Showing the last published view, not the current result.</span>}
+          </Stack>
+        </Alert>
+      )}
+      <Box style={{ flex: 1, minHeight: 0 }}>
+        {!result ? <Loader /> : 'error' in result ? (
+          <Alert color="red" role="alert" mx="sm" mt={{ base: 48, md: 'sm' }}>{result.error}</Alert>
+        ) : children(result)}
+      </Box>
+    </Stack>
+  )
 }

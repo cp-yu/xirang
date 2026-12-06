@@ -531,14 +531,13 @@ export function LikeC4VitePlugin({
 
         server.middlewares.use('/__xirang/export', async (req, res) => {
           const snapshot = acceptedManifest!
-          const runtime = formalRuntime!
           res.setHeader(xirangSnapshotHeader, snapshot.snapshotHash!)
           res.setHeader('Cache-Control', 'no-store')
           res.setHeader('Content-Type', 'application/json; charset=utf-8')
           try {
             if (req.method !== 'GET') throw new XirangContractError(405, 'Method not allowed')
             const params = new URL(req.url ?? '/', 'http://localhost').searchParams
-            const result = await withSources(() => readViewExport(runtime, params))
+            const result = await withSources(() => readViewExport(snapshot, params, loadSources))
             res.end(JSON.stringify(result))
           } catch (error) {
             const xirangError = error instanceof XirangContractError

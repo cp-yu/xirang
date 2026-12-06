@@ -27,10 +27,10 @@ export interface SemanticBrowserState {
 }
 
 export interface SemanticBrowserUrlState {
-  view?: string
-  model?: string
-  mode?: SemanticBrowserMode
-  focus?: string
+  view?: string | undefined
+  model?: string | undefined
+  mode?: SemanticBrowserMode | undefined
+  focus?: string | undefined
 }
 
 export interface SemanticBrowserHistoryState {
@@ -38,6 +38,7 @@ export interface SemanticBrowserHistoryState {
 }
 
 export type SemanticBrowserAction =
+  | { type: 'url.apply'; url: SemanticBrowserUrlState }
   | { type: 'view.select'; view: string }
   | { type: 'model.select'; model: SemanticBrowserModelSelection }
   | { type: 'mode.select'; mode: SemanticBrowserMode }
@@ -211,6 +212,9 @@ export function reduceSemanticBrowserState(
   manifest: SemanticBrowserManifest,
 ): SemanticBrowserState {
   switch (action.type) {
+    case 'url.apply':
+      // Resolve the View and focus against the URL's model, not the previous selection.
+      return createSemanticBrowserState(manifest, action.url, historyStateForSemanticBrowser(state))
     case 'view.select':
       return clampState({ ...state, viewSelection: action.view }, manifest)
     case 'model.select':
@@ -391,15 +395,7 @@ export function SemanticBrowserRouteSync() {
     initializedUrl.current = true
     if (current === lastCommitted.current) return
     applyingUrl.current = true
-    controller.dispatch({ type: 'view.select', view: search.view })
-    controller.dispatch({
-      type: 'model.select',
-      model: search.model === 'candidate' || search.model?.startsWith('change:')
-        ? search.model as SemanticBrowserModelSelection
-        : 'semantic-model',
-    })
-    controller.dispatch({ type: 'mode.select', mode: search.mode ?? defaultMode('semantic-model') })
-    controller.dispatch({ type: 'focus.select', focus: search.focus ?? null })
+    controller.dispatch({ type: 'url.apply', url: search })
   }, [controller, search.model, search.focus, search.mode, search.view])
 
   useEffect(() => {
