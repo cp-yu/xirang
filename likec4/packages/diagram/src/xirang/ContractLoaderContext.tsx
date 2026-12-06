@@ -94,6 +94,7 @@ export interface XirangViewSource {
   valid: boolean
   comparisonUnavailable?: boolean
   targetUnavailable?: boolean
+  lastPublished?: boolean
   semanticModelFingerprint?: string
   renderFingerprint?: string
   comparisonRenderFingerprint?: string

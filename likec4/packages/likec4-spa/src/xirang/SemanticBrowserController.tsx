@@ -38,7 +38,7 @@ export interface SemanticBrowserHistoryState {
 }
 
 export type SemanticBrowserAction =
-  | { type: 'url.apply'; url: SemanticBrowserUrlState }
+  | { type: 'url.apply'; url: SemanticBrowserUrlState; navigation?: symbol }
   | { type: 'view.select'; view: string }
   | { type: 'model.select'; model: SemanticBrowserModelSelection }
   | { type: 'mode.select'; mode: SemanticBrowserMode }
@@ -64,6 +64,7 @@ export interface SemanticBrowserProjectionLoader<T = unknown> {
 export interface SemanticBrowserControllerValue {
   manifest: SemanticBrowserManifest
   state: SemanticBrowserState
+  appliedNavigation: symbol | null
   dispatch(action: SemanticBrowserAction): void
   selectView(view: string): void
   selectModel(model: SemanticBrowserModelSelection): void
@@ -282,23 +283,33 @@ export function SemanticBrowserControllerProvider({
   initialUrl?: SemanticBrowserUrlState
   initialHistory?: SemanticBrowserHistoryState
 }>) {
-  const [state, setState] = useState(() => createSemanticBrowserState(manifest, initialUrl, initialHistory))
+  const [{ state, appliedNavigation }, setController] = useState(() => ({
+    state: createSemanticBrowserState(manifest, initialUrl, initialHistory),
+    appliedNavigation: null as symbol | null,
+  }))
   useEffect(() => {
-    setState(current => reconcileSemanticBrowserState(current, manifest))
+    setController(current => {
+      const state = reconcileSemanticBrowserState(current.state, manifest)
+      return state === current.state ? current : { ...current, state }
+    })
   }, [manifest])
   const dispatch = (action: SemanticBrowserAction) => {
-    setState(current => reduceSemanticBrowserState(current, action, manifest))
+    setController(current => ({
+      state: reduceSemanticBrowserState(current.state, action, manifest),
+      appliedNavigation: action.type === 'url.apply' ? action.navigation ?? null : current.appliedNavigation,
+    }))
   }
   const value = useMemo<SemanticBrowserControllerValue>(() => ({
     manifest,
     state,
+    appliedNavigation,
     dispatch,
     selectView: view => dispatch({ type: 'view.select', view }),
     selectModel: model => dispatch({ type: 'model.select', model }),
     selectMode: mode => dispatch({ type: 'mode.select', mode }),
     selectFocus: focus => dispatch({ type: 'focus.select', focus }),
     setExpanded: expanded => dispatch({ type: 'expanded.set', expanded }),
-  }), [manifest, state])
+  }), [manifest, state, appliedNavigation])
   return <SemanticBrowserControllerContext.Provider value={value}>{children}</SemanticBrowserControllerContext.Provider>
 }
 
@@ -308,16 +319,11 @@ export function SemanticBrowserRuntimeProvider({ children }: PropsWithChildren) 
   return <SemanticBrowserControllerProvider manifest={manifest}>{children}</SemanticBrowserControllerProvider>
 }
 
-/** Canonical URL-state key shared by the URL-apply and URL-commit effects; they must never drift. */
-function canonicalSearchKey(search: Pick<SearchParams, 'view' | 'model' | 'mode' | 'focus'>): string {
-  const model = (search.model === 'candidate' || search.model?.startsWith('change:')
-    ? search.model
-    : 'semantic-model') as SemanticBrowserModelSelection
-  const normalizedMode = normalizeMode(model, search.mode)
+function searchKey(search: Pick<SearchParams, 'view' | 'model' | 'mode' | 'focus'>): string {
   return JSON.stringify({
     view: search.view === 'full-model' ? undefined : search.view,
     model: search.model,
-    mode: normalizedMode === defaultMode(model) ? undefined : normalizedMode,
+    mode: search.mode,
     focus: search.focus,
   })
 }
@@ -330,11 +336,9 @@ export function SemanticBrowserRouteSync() {
   const actorRef = useDiagramActorRef()
   const diagramFocus = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.focusIdentity))
   const diagramExpanded = useDiagramSelector(selectDiagramSnapshot(snapshot => snapshot.context.expandedNodes))
-  const initializedUrl = useRef(false)
-  const applyingUrl = useRef(false)
-  const seenUrl = useRef('')
+  const seenUrl = useRef<string | null>(null)
   const pendingUrl = useRef<string | null>(null)
-  const lastCommitted = useRef('')
+  const applyingNavigation = useRef<symbol | null>(null)
 
   useEffect(() => {
     if (!controller) return
@@ -383,39 +387,31 @@ export function SemanticBrowserRouteSync() {
 
   useEffect(() => {
     if (!controller) return
-    const current = canonicalSearchKey(search)
-    if (current === seenUrl.current) return
-    if (current === pendingUrl.current) {
-      pendingUrl.current = null
+    const current = searchKey(search)
+    if (current !== seenUrl.current) {
       seenUrl.current = current
-      return
+      const isOwnNavigation = current === pendingUrl.current
+      pendingUrl.current = null
+      if (!isOwnNavigation) {
+        const navigation = Symbol()
+        applyingNavigation.current = navigation
+        controller.dispatch({ type: 'url.apply', url: search, navigation })
+        return
+      }
     }
     if (pendingUrl.current !== null) return
-    seenUrl.current = current
-    initializedUrl.current = true
-    if (current === lastCommitted.current) return
-    applyingUrl.current = true
-    controller.dispatch({ type: 'url.apply', url: search })
-  }, [controller, search.model, search.focus, search.mode, search.view])
-
-  useEffect(() => {
-    if (!controller || !initializedUrl.current) return
+    // An obsolete deep link need not match the resolved selection. Wait for its
+    // action to be applied, then replace the obsolete URL instead of pushing it.
+    const replace = applyingNavigation.current !== null
+    if (replace && applyingNavigation.current !== controller.appliedNavigation) return
+    applyingNavigation.current = null
     const next = encodeSemanticBrowserUrl(controller.state)
     const key = JSON.stringify(next)
-    const current = canonicalSearchKey(search)
-    if (applyingUrl.current) {
-      if (key === current) {
-        applyingUrl.current = false
-        lastCommitted.current = current
-      }
-      return
-    }
-    if (key === lastCommitted.current) return
     if (key === current) return
-    lastCommitted.current = key
     pendingUrl.current = key
     void navigate({
       to: './',
+      replace,
       viewTransition: false,
       search: previous => {
         const nextSearch = { ...previous, ...next }
@@ -582,6 +578,10 @@ export function SemanticBrowserMobileControls() {
   const isDesktop = useMediaQuery('(min-width: 48em)') ?? true
   if (isDesktop) return null
   return <SemanticBrowserControlsShell className={semanticBrowserControlsChip} />
+}
+
+export function useSemanticBrowserSelection(): SemanticBrowserState | undefined {
+  return useContext(SemanticBrowserControllerContext)?.state
 }
 
 export function useSemanticBrowserController(): SemanticBrowserControllerValue {

@@ -13,6 +13,8 @@ it('versions accepted content across all sources, but not failed publication sta
   const { candidate, ...otherSources } = manifest
   expect(publishedSnapshotHash({ ...otherSources, candidate: { ...candidate, contracts: { b: 'Second', a: 'Candidate' } } })).toBe(original)
   expect(publishedSnapshotHash({ ...manifest, refreshRevision: 3, refreshIssue: { message: 'Failed to publish' } })).toBe(original)
+  expect(publishedSnapshotHash({ ...manifest, model: { ...manifest.model, valid: false, lastPublished: true } })).toBe(original)
+  expect(publishedSnapshotHash({ ...manifest, model: { ...manifest.model, targetUnavailable: true } })).not.toBe(original)
   expect(publishedSnapshotHash({ ...manifest, candidate: { contracts: { a: 'Updated Candidate' } } })).not.toBe(original)
   expect(publishedSnapshotHash({ ...manifest, changes: { next: { contracts: { a: 'Updated Change' } } } })).not.toBe(original)
 })

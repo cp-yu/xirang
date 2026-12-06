@@ -108,6 +108,137 @@ test('file exports follow the published snapshot without HMR', async ({ page, co
   }
 })
 
+test('structural exports follow controls after obsolete deep links', async ({ page, request }) => {
+  test.setTimeout(90000)
+  const before = await snapshot(request)
+  const project = before.nativeModel.projectId
+  const routes = ['/view/full-model/', `/project/${project}/view/full-model/`]
+  const invalidSelections = ['focus=missing', 'view=missing', 'model=change:missing', 'model=semantic-model']
+  await page.addInitScript(() => {
+    window.open = url => {
+      document.body.dataset.drawioUrl = String(url)
+      return null
+    }
+  })
+  const file = path.join(modelRoot, 'candidate/views/obsolete-link.md')
+  await fs.writeFile(file, `---
+entity: authored-view
+identity: candidate.exports
+include: [perspective.browser]
+title: Candidate Export Boundary
+---
+`)
+  try {
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).not.toBe(before.snapshotHash)
+    for (const route of routes) {
+      for (const [index, format] of [...formats, 'tree', 'drawio'].entries()) {
+        await page.goto(`${route}?${invalidSelections[index % invalidSelections.length]}`)
+        await page.getByLabel('Model Selection').selectOption('candidate')
+        await page.getByLabel('View Selection').selectOption('candidate.exports')
+        await expect(page.getByLabel('View Selection')).toHaveValue('candidate.exports')
+        await page.getByRole('button', { name: 'Export', exact: true }).click()
+        const response = page.waitForResponse(response => response.url().includes('/__xirang/export?')
+          && new URL(response.url()).searchParams.get('format') === format)
+        const name = format === 'drawio' ? 'Export to Draw.io' : format === 'tree' ? 'Export hierarchy tree' : `Export as .${format}`
+        await page.getByRole('menuitem', { name, exact: true }).click()
+        const loaded = await response
+        expect(loaded.ok()).toBe(true)
+        expect(new URL(loaded.url()).searchParams.get('model')).toBe('candidate')
+        expect(new URL(loaded.url()).searchParams.get('view')).toBe('candidate.exports')
+        if (format === 'drawio') {
+          await expect(page.locator('body')).toHaveAttribute('data-drawio-url', /^https:/)
+          expect(decodeDrawio(new URL((await page.locator('body').getAttribute('data-drawio-url'))!))).toContain('New Candidate Capability')
+        } else {
+          await expect(page.locator('pre').first()).toContainText('New Candidate Capability')
+          await expect(page.locator('pre').first()).not.toContainText(/Long Contract|Assistant Capability/)
+        }
+      }
+    }
+  } finally {
+    await fs.rm(file, { force: true })
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).toBe(before.snapshotHash)
+  }
+})
+
+test('Draw.io reports interrupted export when a new publication arrives first', async ({ page, request }) => {
+  const file = path.join(modelRoot, 'model/elements/capability.assistant.md')
+  const original = await fs.readFile(file, 'utf8')
+  const before = await snapshot(request)
+  await page.addInitScript(() => {
+    window.open = url => {
+      document.body.dataset.drawioUrl = String(url)
+      return null
+    }
+  })
+  const changedTitle = 'Assistant Published Before Draw.io'
+  let entered = false
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/__xirang/export?*', async route => {
+    if (!entered) {
+      entered = true
+      await gate
+    }
+    await route.continue()
+  })
+  const clickDrawio = async () => {
+    const item = page.getByRole('menuitem', { name: 'Export to Draw.io', exact: true })
+    if (!(await item.isVisible())) await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await item.click()
+  }
+  try {
+    await page.goto('/view/full-model/?focus=capability.drill')
+    await expect(page.getByText('Assistant Capability', { exact: true }).first()).toBeVisible()
+    await clickDrawio()
+    await expect.poll(() => entered).toBe(true)
+    await fs.writeFile(file, original.replace('Assistant Capability', changedTitle))
+    await expect(page.getByText(changedTitle, { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Export to Draw.io again' })).toBeVisible()
+    await expect(page.locator('body')).not.toHaveAttribute('data-drawio-url', /./)
+    release()
+    await clickDrawio()
+    await expect(page.locator('body')).toHaveAttribute('data-drawio-url', /^https:/)
+    expect(decodeDrawio(new URL((await page.locator('body').getAttribute('data-drawio-url'))!))).toContain(changedTitle)
+  } finally {
+    release()
+    await fs.writeFile(file, original)
+    await expect.poll(async () => (await snapshot(request)).snapshotHash, { timeout: 15000 }).toBe(before.snapshotHash)
+  }
+})
+
+test('file exports distinguish retained results from current read-only targets', async ({ page, request }) => {
+  const file = path.join(modelRoot, 'model/elements/project.root.md')
+  const original = await fs.readFile(file, 'utf8')
+  const title = 'Xirang Contract Browser'
+  const change = 'repair-export-root'
+  const directory = path.join(modelRoot, 'changes', change)
+  const repairedTitle = 'Repaired Export Root'
+  const before = await snapshot(request)
+  await fs.mkdir(path.join(directory, 'elements'), { recursive: true })
+  try {
+    await fs.writeFile(path.join(directory, 'elements', 'root.md'), original.replace('---\n', '---\noperation: MODIFIED\n')
+      .replace(/^title: .+$/m, `title: ${repairedTitle}`))
+    await expect.poll(async () => (await snapshot(request)).changes[change]?.valid).toBe(true)
+    await page.goto('/view/full-model/tree')
+    await expect(page.locator('pre').first()).toContainText(title)
+    await fs.writeFile(file, original.replace(/^title: .+$/m, 'title: 7'))
+    await expect(page.getByText('Showing the last published view, not the current result.')).toBeVisible()
+    await expect(page.locator('pre').first()).toContainText(title)
+
+    for (const [model, expected] of [[`change:${change}`, repairedTitle], ['candidate', 'New Candidate Capability']] as const) {
+      await page.goto(`/view/full-model/tree?model=${model}`)
+      await expect(page.locator('pre').first()).toContainText(expected)
+      await expect(page.getByRole('alert')).toContainText('title must be a string')
+      await expect(page.getByRole('alert')).toContainText('Formal comparison unavailable')
+      await expect(page.getByText('Showing the last published view, not the current result.')).toHaveCount(0)
+    }
+  } finally {
+    await fs.writeFile(file, original)
+    await fs.rm(directory, { recursive: true, force: true })
+    await expect.poll(async () => (await snapshot(request)).snapshotHash, { timeout: 15000 }).toBe(before.snapshotHash)
+  }
+})
+
 test('shows the selected Section error even with the Change panel collapsed', async ({ page, request }) => {
   const original = await fs.readFile(path.join(modelRoot, 'model/elements/capability.assistant.md'), 'utf8')
   const name = 'section-diagnostic-test'

@@ -327,11 +327,18 @@ describe('ViewCommand', () => {
     await writeChangeDelta(tempDir, change, { 'elements/root.md': fix(prior.replace(/^title:.*$/m, 'title: Repaired target')) });
     const before = await buildViewRuntimeSnapshot(tempDir);
     await fs.writeFile(root, prior.replace(/^title:.*$/m, 'title: 7'));
+    const cold = await buildViewRuntimeSnapshot(tempDir);
+    expect(cold.model).toMatchObject({ valid: false, targetUnavailable: true, architecture: { elements: [] } });
+    expect(cold.model.lastPublished).toBeUndefined();
+    expect((await buildViewRuntimeSnapshot(tempDir, { previous: cold })).model.lastPublished).toBeUndefined();
     const damaged = await buildViewRuntimeSnapshot(tempDir, { previous: before });
+    expect(damaged.model).toMatchObject({ valid: false, lastPublished: true, likec4Sources: before.model.likec4Sources });
+    expect(damaged.model.targetUnavailable).toBeUndefined();
     const detached = damaged.changes[change]!;
     expect(detached).toMatchObject({ valid: false, comparisonUnavailable: true, targetUnavailable: false,
       likec4Sources: { 'model.c4': expect.stringContaining('Repaired target') },
       diagnostics: expect.arrayContaining([expect.objectContaining({ code: 'INVALID_ELEMENT_TITLE', source: 'formal' })]) });
+    expect(detached.lastPublished).toBeUndefined();
     expect(detached.diff).toBeUndefined();
     expect(detached.diffLikec4Sources).toBeUndefined();
     expect((await compileChange(tempDir, change)).valid).toBe(false);
@@ -1327,6 +1334,7 @@ describe('buildViewRuntimeSnapshot last-known-good', () => {
         const after = await buildViewRuntimeSnapshot(tempDir, { previous, ...(partial ? source === 'change' ? { onlyChange: 'valid-change' } : { onlyCandidate: true } : {}) });
         const broken = select(after);
         expect(broken.valid).toBe(false);
+        expect(broken.lastPublished).toBe(true);
         expect(broken.diagnostics.length).toBeGreaterThan(0);
         expect(broken.contracts).toEqual(good.contracts);
         expect(broken.contractLinks).toEqual(good.contractLinks);

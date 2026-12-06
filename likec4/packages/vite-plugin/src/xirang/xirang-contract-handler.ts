@@ -10,6 +10,7 @@ export interface XirangContractSourceSnapshot {
   valid?: boolean
   comparisonUnavailable?: boolean
   targetUnavailable?: boolean
+  lastPublished?: boolean
   diagnostics?: Array<{ message: string; level?: string; code?: string; path?: string; source?: 'formal' }>
   renderFingerprint?: string
   comparisonRenderFingerprint?: string

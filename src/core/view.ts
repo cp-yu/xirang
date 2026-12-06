@@ -92,6 +92,8 @@ export interface ViewRuntimeSemanticModel {
   label: 'Full Model';
   source: 'semantic-model';
   valid: boolean;
+  targetUnavailable?: boolean;
+  lastPublished?: boolean;
   sourceFingerprint: string;
   partitionFingerprints: Record<Partition, string>;
   architecture: BrowserSemanticModel;
@@ -109,6 +111,7 @@ export interface ViewRuntimeChangeDerivedView {
   valid: boolean;
   comparisonUnavailable?: boolean;
   targetUnavailable?: boolean;
+  lastPublished?: boolean;
   semanticModelFingerprint?: string;
   changeFingerprint?: string;
   sourceFingerprint?: string;
@@ -138,6 +141,7 @@ export interface ViewRuntimeCandidateSource {
   source: 'candidate';
   valid: boolean;
   comparisonUnavailable?: boolean;
+  lastPublished?: boolean;
   semanticModelFingerprint?: string;
   sourceFingerprint?: string;
   diffSourceFingerprint?: string;
@@ -258,6 +262,7 @@ function buildSemanticModelSource(formal: ParsedModel | undefined, projectRoot: 
     label: 'Full Model',
     source: 'semantic-model',
     valid,
+    ...(!valid ? { targetUnavailable: true } : {}),
     sourceFingerprint: hashString(JSON.stringify(fingerprints)),
     partitionFingerprints: fingerprints,
     architecture: projectBrowserArchitecture(renderable),
@@ -500,6 +505,7 @@ function retainLastKnownGood<T extends ViewRuntimeChangeDerivedView | ViewRuntim
   return {
     ...previous,
     valid: false,
+    lastPublished: true,
     diagnostics: next.diagnostics,
     ...('change' in next && previous.diff ? { diff: { ...previous.diff, valid: false, diagnostics: next.diagnostics } } : {}),
     ...('changePlan' in next ? { changePlan: next.changePlan } : {}),
@@ -537,8 +543,8 @@ export async function buildViewRuntimeSnapshot(
   const sources = Object.fromEntries(entries);
 
   const candidateSources = await buildCandidateSources(projectRoot, formal);
-  const semanticModel = !freshModel.valid && prior
-    ? { ...prior.model, valid: false, diagnostics }
+  const semanticModel = !freshModel.valid && prior && !prior.model.targetUnavailable
+    ? { ...prior.model, valid: false, lastPublished: true, diagnostics }
     : freshModel;
 
   // The Browser server consumes the resolved selection directly, so closure, exclude precedence

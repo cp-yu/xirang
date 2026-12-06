@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 10,
+  "revision": 11,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -143,6 +143,19 @@
         "WARNING [web / 图片导出所见即所得: 被替换版本的已存投影不得当作当前导出] — 独立验证用交互页实际保存的完整投影，确认旧 hash 的 PNG 和 JPG 均被拒绝。持久用例只准备旧 hash、没有投影；若删去 hash 校验但保留缺投影判断，该用例仍会通过（`likec4/packages/likec4-spa/src/pages/ExportPage.tsx:164–172`；`test/e2e/semantic-browser-image-export.spec.ts:97–105`）。"
       ],
       "recordedRevision": 10
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "8bb3b6bb084a328aff21693540c1f3d246677236",
+      "result": "FAIL",
+      "summary": "仅复核上一轮 Browser 纠正与「所选模型内完整 View」裁定的正确性和验收证据。正常选择下，三个模型的 Full Model 与 Authored View 导出、边界裁剪、发布故障提示、PNG/JPG 未就绪回退和过期投影拒绝均有通过证据。仍有三个阻断：深链回退后导出不跟随当前选择、冷启动损坏 Formal 被当作空结构导出、已验证的只读 Change 被误标为旧结果。Draw.io 在 HMR 先到时仍会无提示丢弃本次操作。HEAD 未变。",
+      "findings": [
+        "CRITICAL [web / 文件类导出保持完整模型结构: 六种导出使用当前所选模型内的完整 View] — 从含已失效 `focus` 的深链进入，在控件中选 Candidate 及其有效 Authored View，画布已显示该 View，但地址仍保留旧参数。单项目和显式项目路由下，六种菜单操作均请求 Formal Full Model；五种导出页实际显示 Formal，响应 hash 仍正确。另从失效 `view`、不存在的 `model` 或显式 `model=semantic-model` 进入，同一机制分别造成 404 或输出 Formal。原因是 URL 回退后，`applyingUrl` 只有在规范化状态能匹配原 URL 时才清除；而导出读取 URL，不读取实际控件选择。正常 URL 下的 36 项 Full Model 菜单对照和三个模型的同名 Authored View 验证通过；现有持久用例预先构造正确 URL，无法检出此分流（`.xirang/changes/setup-without-model/elements/web.md:28–34,108–124,184–198`；`likec4/packages/likec4-spa/src/xirang/SemanticBrowserController.tsx:187–217,311–322,384–428`；`likec4/packages/likec4-spa/src/xirang/view-export.ts:11–27`；`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:146–167,208–255`；`test/e2e/semantic-browser-publication.spec.ts:158–201`）。Recurs: 84d92cff95b0574622b5ac008d00947e2ee7e417；服务端固定 Formal 已修，但从浏览状态传递选择的纠正仍不完整。",
+        "CRITICAL [web / 支持分层语义浏览: 冷启动损坏的 Formal 与合法空模型必须区分] — 首次启动前将 Formal 根标题改为数字，此进程从未发布过有效 Formal。六种导出仍全部返回 HTTP 200 和空结构；五种导出页虽然显示具体错误，却把空结构标为「上次发布的 View」，层级树仍可下载。真正尚未建模的对照同样返回空结构，但有合法空模型的有效性状态。原因是冷启动的空渲染占位仍有 `likec4Sources`，导出只检查该字段及 `targetUnavailable`，没有区分合法空态、真实旧快照和失败占位。热会话已有有效结果时保留旧结构并标记的对照通过（`.xirang/changes/setup-without-model/elements/web.md:22–26,28–34`；`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:14–20,34–44`；`src/core/view.ts:252–267,539–555`；`likec4/packages/vite-plugin/src/xirang/view-export.ts:21–37,51–67`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:63–81`；`likec4/packages/likec4-spa/src/pages/ViewAsTree.tsx:85–92,122–129`）。",
+        "CRITICAL [web / 支持分层语义浏览: Formal 损坏时区分当前已验证的只读目标与旧结果，并说明比较不可用] — 在 Formal 根标题损坏的冷启动中，活动 Change 用完整声明修复该根，清单标明 `targetUnavailable: false`、`comparisonUnavailable: true`。五种导出页确实返回并展示修复后的当前目标，却统一提示「上次发布的 View，不是当前结果」，没有说明是 Formal 比较不可用；有效独立 Candidate 的同组导出未被误标为旧结果，但也只显示 Formal 诊断。原因是页面用 `source.valid === false` 判定陈旧，把受损 Formal 导致的整体校验失败当作目标过期，并且不渲染比较状态。原先的缓存发布失败诊断及真实旧结果标记已通过，不能证明这两种独立目标的状态判断正确（`.xirang/changes/setup-without-model/elements/web.md:22–26`；`.xirang/records/setup-without-model.md:56–59`；`src/core/view.ts:360–365,378–404,458–479`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:63–81`）。",
+        "WARNING [xirang-projection-service / 原子刷新基础 LikeC4 缓存: Draw.io 拒绝过期响应后应让用户知道本次操作未完成] — 延迟同一次 Draw.io 请求并成功发布新版：禁用 HMR 时，HTTP 版本不匹配会刷新页面并提示重试；启用 HMR 且清单先更新时，页面已显示新图，但第一次点击既不打开也不提示，第二次点击才成功。更新 hash 的清理函数会取消在途请求，而已取消分支在设置提示前直接返回。现有持久用例只检查正常的 Draw.io 响应，不能检出此顺序（`likec4/packages/likec4-spa/src/components/view-page/Header.tsx:114–123,146–167,269–273`；`test/e2e/semantic-browser-publication.spec.ts:83–101,187–201`）。Recurs: 84d92cff95b0574622b5ac008d00947e2ee7e417；HTTP 先到分支已修，HMR 先到的取消路径仍然静默。"
+      ],
+      "recordedRevision": 11
     }
   ],
   "opt": null,

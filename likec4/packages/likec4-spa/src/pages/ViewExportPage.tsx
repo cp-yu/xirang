@@ -63,20 +63,24 @@ function PublishedViewExport<F extends PageFormat>({ request: { project, model, 
   const source = model === 'semantic-model' ? manifest?.model : model === 'candidate' ? manifest?.candidate
     : model.startsWith('change:') ? manifest?.changes[model.slice('change:'.length)] : undefined
   const refreshIssue = manifest?.refreshIssue
+  const diagnostics = source?.diagnostics ?? []
+  const error = result && 'error' in result ? result.error : undefined
+  const showExportError = error && error !== diagnostics.map(issue => issue.message).join('\n')
   const hasExport = !!result && !('error' in result)
   return (
     <Stack h="100%" gap={0}>
-      {(refreshIssue || !!source?.diagnostics.length) && (
+      {(refreshIssue || diagnostics.length > 0 || source?.comparisonUnavailable) && (
         <Alert color="yellow" role="alert" mx="sm" mt={{ base: 48, md: 'sm' }}>
           <Stack gap="xs">
             {refreshIssue && <span>{refreshIssue.message}</span>}
-            {source?.diagnostics.map((issue, index) => <span key={index}>{xirangDiagnosticMessage(issue)}</span>)}
-            {hasExport && (refreshIssue || source?.valid === false) && <span>Showing the last published view, not the current result.</span>}
+            {diagnostics.map((issue, index) => <span key={index}>{xirangDiagnosticMessage(issue)}</span>)}
+            {source?.comparisonUnavailable && <span>Formal comparison unavailable</span>}
+            {hasExport && (refreshIssue || source?.lastPublished) && <span>Showing the last published view, not the current result.</span>}
           </Stack>
         </Alert>
       )}
       <Box style={{ flex: 1, minHeight: 0 }}>
-        {!result ? <Loader /> : 'error' in result ? (
+        {!result ? <Loader /> : 'error' in result ? showExportError && (
           <Alert color="red" role="alert" mx="sm" mt={{ base: 48, md: 'sm' }}>{result.error}</Alert>
         ) : children(result)}
       </Box>
