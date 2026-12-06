@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 28,
+  "revision": 29,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -351,6 +351,16 @@
         "QUESTION [design D2:「先确认已 setup、受管路径安全可读」] — 建议把配置链接的验收限于历史配置入口认可、目标在同一项目内且为可读普通文件的稳定链接；不延伸到项目外目标、悬空链接、链接链或检查后被并发替换的路径。链接目标、链长及外部替换时序可不断产生新组合。若希望连既有的项目内配置链接也一律废弃，这将改变普通项目的使用条件；在未作此裁定前，上述阻断按保留既有可读配置行为判断，不放宽 `.xirang` 或 Formal 受管目录的链接限制。"
       ],
       "recordedRevision": 28
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "24236d71eee4d7b51886a5cbbe601c91da1e9958",
+      "result": "FAIL",
+      "summary": "原热刷新反例已修复：独立运行 `xirang view`，确认 Formal 解析失败后逐字节恢复原文，会重建 `.cache-likec4` 的全部五个文件，清除诊断并恢复原快照 hash。配置文件符号链接兼容已按用户裁定排除；Change Plan 与绑定 Record 一致，CLI 返回 `coverage: current`，受管目录的链接限制未放宽（`design.md:9–16`、`.xirang/records/setup-without-model.md:87–91`、`test/core/view.test.ts:444–457`）。隔离构建及 85 项定向测试通过，但首次冷启动恢复仍有一项阻断。独立复现限于 Linux；HEAD 未变化，工作区与暂存区保持干净。",
+      "findings": [
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 来源修复后须从权威文本完整重建，包括合法空模型] — 两条冷启动路径复现同一缺口：① Formal 解析失败；② 合法空 Formal 因持久缓存目的地故障而降级。两者均在 Browser 报错后移除可丢弃的临时 live 缓存 `model.c4`，再将权威来源修为合法空模型，或解除发布故障并触发受管来源重读。预期从文本重建两处缓存后才报告成功；实际持久 `.cache-likec4` 五个文件完整，HTTP 清单报告 `valid: true` 且无诊断，但服务继续监听的临时 live 目录仍缺 `model.c4`。无效启动的空占位和合法空 Formal 共享来源指纹；启动发布将占位指纹记入临时目录，首次有效刷新因此跳过该目录的生成与验证。本轮的清理只在刷新读到无效 Formal 时执行，不覆盖这两条启动路径（`src/core/view.ts:263–278,680–707,751–778,802–805`；要求见 `.xirang/changes/setup-without-model/elements/xirang-projection-service.md:14–20,34–38` 与 `design.md:17`）。对照：冷启动修为非空模型、以及同一会话再经历一次无效刷新后修回空模型，两处均完整。现有持久测试覆盖热刷新原样恢复、冷启动修为不同指纹，以及先经刷新发布失败再修为空，均不能检出首次有效刷新复用占位指纹（`test/core/view.test.ts:1088–1140,1218–1280`）。复现脚本和日志保存在 `/tmp/xirang-incremental-24236d.qT4xPm/`（`cold.mjs`、`cold-publish.mjs`、`retry-cold-{empty,nonempty,publish}.log`）。Recurs: 9f0900f5771dbec3ae93ab37892b958b02c76aea；上轮热刷新已修，冷启动分支仍遗漏。`89a6efca0e05d1960914a0dee3881c913ddd42d1` 也曾记录临时 live 的同指纹短路，但触发条件是后续发布与回滚失败；本次未要求恢复旧缓存或备份。"
+      ],
+      "recordedRevision": 29
     }
   ],
   "opt": null,

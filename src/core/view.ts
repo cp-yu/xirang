@@ -684,11 +684,12 @@ export class ViewCommand {
       let live = proposal.model.valid ? cache : path.join(snapshotDirectory, 'sources');
       const published = new Map<string, string>();
       const publish = async (directory: string, model: ViewRuntimeSemanticModel) => {
-        if (published.get(directory) === model.sourceFingerprint) return false;
+        if (model.valid && published.get(directory) === model.sourceFingerprint) return false;
         // After a failed publication the bytes at this destination are unconfirmed.
         published.delete(directory);
         await publishLikeC4Directory(directory, Object.entries(model.likec4Sources));
-        published.set(directory, model.sourceFingerprint);
+        // A startup placeholder is renderable but cannot stand in for a validated Formal source.
+        if (model.valid) published.set(directory, model.sourceFingerprint);
         return true;
       };
       try {

@@ -1140,6 +1140,53 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     }).execute(tempDir);
   }, 10_000);
 
+  it.for(['invalid-source', 'cache-publication-failure'] as const)(
+    'rebuilds both caches on the first empty Formal recovery after %s',
+    { timeout: 10_000 },
+    async (failure, ctx) => {
+      if (!(await fsWatchSupported())) return ctx.skip();
+      await writeProjectModel(tempDir, minimalModel());
+      const formal = path.join(tempDir, '.xirang', 'model');
+      const saved = path.join(tempDir, 'unmanaged-model');
+      const cache = likec4CacheDir(tempDir);
+      if (failure === 'invalid-source') {
+        const unit = path.join(formal, 'elements', 'root.md');
+        const original = await fs.readFile(unit, 'utf8');
+        await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: 7'));
+      } else {
+        await fs.rename(formal, saved);
+        await fs.writeFile(cache, 'The managed cache destination is not a directory.');
+      }
+
+      await new ViewCommand(async ({ changeManifestFile, likec4SourceDir: live, setRefreshFailureReporter }) => {
+        setRefreshFailureReporter?.(() => undefined);
+        const read = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+        const diagnostic = failure === 'invalid-source' ? 'INVALID_ELEMENT_TITLE' : 'VIEW_CACHE_PUBLICATION_FAILED';
+        const initial = await read();
+        expect(initial.model.valid).toBe(false);
+        expect(initial.model.diagnostics).toContainEqual(expect.objectContaining({ code: diagnostic }));
+        expect(live).not.toBe(cache);
+        await fs.rm(path.join(live, 'model.c4'));
+
+        if (failure === 'invalid-source') await fs.rename(formal, saved);
+        else {
+          await fs.rm(cache);
+          await fs.mkdir(formal);
+        }
+
+        await expect.poll(async () => (await read()).model.valid, { timeout: 5_000 }).toBe(true);
+        const recovered = await read();
+        expect(recovered.model).toMatchObject({ diagnostics: [], architecture: { elements: [] } });
+        for (const directory of [cache, live]) {
+          expect((await fs.readdir(directory)).sort()).toEqual(Object.keys(recovered.model.likec4Sources).sort());
+          for (const [file, content] of Object.entries(recovered.model.likec4Sources)) {
+            expect(await fs.readFile(path.join(directory, file), 'utf8')).toBe(content);
+          }
+        }
+      }).execute(tempDir);
+    },
+  );
+
   it('reports a staging validation failure without exposing those sources', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();
     await writeProjectModel(tempDir, minimalModel());
