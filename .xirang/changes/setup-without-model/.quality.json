@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 29,
+  "revision": 30,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -361,6 +361,14 @@
         "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 来源修复后须从权威文本完整重建，包括合法空模型] — 两条冷启动路径复现同一缺口：① Formal 解析失败；② 合法空 Formal 因持久缓存目的地故障而降级。两者均在 Browser 报错后移除可丢弃的临时 live 缓存 `model.c4`，再将权威来源修为合法空模型，或解除发布故障并触发受管来源重读。预期从文本重建两处缓存后才报告成功；实际持久 `.cache-likec4` 五个文件完整，HTTP 清单报告 `valid: true` 且无诊断，但服务继续监听的临时 live 目录仍缺 `model.c4`。无效启动的空占位和合法空 Formal 共享来源指纹；启动发布将占位指纹记入临时目录，首次有效刷新因此跳过该目录的生成与验证。本轮的清理只在刷新读到无效 Formal 时执行，不覆盖这两条启动路径（`src/core/view.ts:263–278,680–707,751–778,802–805`；要求见 `.xirang/changes/setup-without-model/elements/xirang-projection-service.md:14–20,34–38` 与 `design.md:17`）。对照：冷启动修为非空模型、以及同一会话再经历一次无效刷新后修回空模型，两处均完整。现有持久测试覆盖热刷新原样恢复、冷启动修为不同指纹，以及先经刷新发布失败再修为空，均不能检出首次有效刷新复用占位指纹（`test/core/view.test.ts:1088–1140,1218–1280`）。复现脚本和日志保存在 `/tmp/xirang-incremental-24236d.qT4xPm/`（`cold.mjs`、`cold-publish.mjs`、`retry-cold-{empty,nonempty,publish}.log`）。Recurs: 9f0900f5771dbec3ae93ab37892b958b02c76aea；上轮热刷新已修，冷启动分支仍遗漏。`89a6efca0e05d1960914a0dee3881c913ddd42d1` 也曾记录临时 live 的同指纹短路，但触发条件是后续发布与回滚失败；本次未要求恢复旧缓存或备份。"
       ],
       "recordedRevision": 29
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "dea04e2317aac5303c23577553eee9a0a7a43e84",
+      "result": "PASS",
+      "summary": "上轮阻断已修复。独立运行真实嵌入式服务，确认 Formal 解析失败、持久缓存目的地不可用、以及部分写入后 rename 失败这三种冷启动情形，首次恢复为合法空 Formal 时均从权威文本重建持久缓存和临时 live；两处各五个文件与已发布清单逐字节一致，HTTP 清单恢复有效并清除诊断。共用发布入口只记录成功发布的有效 Formal 指纹，不再复用启动占位（`src/core/view.ts:680–707,754–778`）。冷启动修为非空、热刷新逐字节恢复、健康 Formal 未变时不重写缓存，均通过复验（`test/core/view.test.ts:1020–1028,1088–1188`）。配置文件符号链接兼容仍明确排除，受管目录规则未变，CLI 确认绑定 Record 的覆盖为 `current`（`design.md:9–16`、`.xirang/records/setup-without-model.md:87–91`）。独立构建和 87 项定向测试通过；实测限于 Linux，证据保存在 `/tmp/xirang-review-dea04e.puoMrZ/`。HEAD 未变化，工作区及暂存区干净。",
+      "findings": [],
+      "recordedRevision": 30
     }
   ],
   "opt": null,
