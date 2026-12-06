@@ -1098,17 +1098,17 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     await writeProjectModel(tempDir, minimalModel());
     const unit = path.join(tempDir, '.xirang', 'model', 'elements', 'root.md');
     const original = await fs.readFile(unit, 'utf8');
-    await new ViewCommand(async ({ changeManifestFile }) => {
+    await new ViewCommand(async ({ changeManifestFile, setRefreshFailureReporter }) => {
+      const reportFailure = vi.fn();
+      setRefreshFailureReporter?.(reportFailure);
       const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
       const before = await readManifest();
       vi.mocked(runLikeC4).mockRejectedValueOnce(new Error('staged LikeC4 validation failed'));
       await fs.writeFile(unit, original.replace(/^title:.*$/m, 'title: Pending cache refresh'));
-      await expect.poll(async () => (await readManifest()).model.diagnostics.at(-1)?.message, { timeout: 5_000 })
-        .toContain('staged LikeC4 validation failed');
-      const failure = await readManifest();
-      expect(failure.model.valid).toBe(false);
-      expect(failure.modelFingerprint).toBe(before.modelFingerprint);
-      expect(failure.model.likec4Sources).toEqual(before.model.likec4Sources);
+      await vi.waitFor(() => expect(reportFailure).toHaveBeenCalledWith(1, expect.objectContaining({
+        code: 'VIEW_CACHE_PUBLICATION_FAILED', message: 'staged LikeC4 validation failed',
+      })), { timeout: 5_000 });
+      expect(await readManifest()).toEqual(before);
     }).execute(tempDir);
   }, 10_000);
 
@@ -1133,7 +1133,9 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
       }
       const noBackup = vi.spyOn(fs, 'cp');
       try {
-        await new ViewCommand(async ({ changeManifestFile, likec4SourceDir: live }) => {
+        await new ViewCommand(async ({ changeManifestFile, likec4SourceDir: live, setRefreshFailureReporter }) => {
+          const reportFailure = vi.fn();
+          setRefreshFailureReporter?.(reportFailure);
           const readManifest = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
           const before = await readManifest();
           const rename = fs.rename.bind(fs);
@@ -1148,28 +1150,22 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
           try {
             for (const attempt of [1, 2]) {
               await fs.writeFile(unit, original.replace(/^title:.*$/m, `title: Interrupted ${attempt}`));
-              await expect.poll(async () => (await readManifest()).model.diagnostics.at(-1)?.message, { timeout: 5_000 })
-                .toContain(`Disk publication interrupted ${attempt}`);
-              const failure = await readManifest();
-              expect(failure.model.valid).toBe(false);
-              expect(failure.modelFingerprint).toBe(before.modelFingerprint);
-              expect(failure.model.likec4Sources).toEqual(before.model.likec4Sources);
-              if (mode === 'warm') {
-                expect(failure.candidate).toMatchObject({ valid: true, comparisonUnavailable: true });
-                expect(failure.candidate?.likec4Sources).toEqual(before.candidate?.likec4Sources);
-                expect(failure.candidate?.diff).toBeUndefined();
-                expect(failure.candidate?.diffLikec4Sources).toBeUndefined();
-                expect(failure.changes['uses-formal']).toMatchObject({ valid: false, targetUnavailable: true });
-                expect(failure.changes['uses-formal']?.likec4Sources).toBeUndefined();
-              }
+              await vi.waitFor(() => expect(reportFailure).toHaveBeenCalledWith(attempt, expect.objectContaining({
+                code: 'VIEW_CACHE_PUBLICATION_FAILED', message: `Disk publication interrupted ${attempt}`,
+              })), { timeout: 5_000 });
+              expect(await readManifest()).toEqual(before);
             }
-            if (mode === 'warm') await fs.writeFile(unit, original);
-            else await fs.rename(formal, path.join(tempDir, 'old-model'));
-            await expect.poll(async () => (await readManifest()).model.valid, { timeout: 5_000 }).toBe(true);
+            if (mode === 'warm') {
+              // A Candidate-only edit after the failed transaction must retry the pending Formal edit too.
+              const candidate = path.join(tempDir, '.xirang', 'candidate');
+              await fs.writeFile(path.join(candidate, 'build.md'), '# Recovered with pending Formal\n');
+            } else await fs.rename(formal, path.join(tempDir, 'old-model'));
+            await expect.poll(async () => (await readManifest()).refreshRevision, { timeout: 5_000 }).toBeGreaterThan(2);
             const recovered = await readManifest();
-            expect(recovered.modelFingerprint).toBe(before.modelFingerprint);
+            expect(recovered.model.valid).toBe(true);
             expect(recovered.model.diagnostics).toEqual([]);
             if (mode === 'warm') {
+              expect(recovered.model.likec4Sources['model.c4']).toContain('Interrupted 2');
               expect(recovered.candidate?.diff).toBeDefined();
               expect(recovered.changes['uses-formal']?.valid).toBe(true);
             }

@@ -16,10 +16,8 @@ export class BaseModelCache<T extends { dispose?: () => void | Promise<void> }> 
 
   async retainFingerprints(fingerprints: ReadonlySet<string>): Promise<void> {
     const stale = [...this.entries].filter(([fingerprint]) => !fingerprints.has(fingerprint));
-    for (const [fingerprint, value] of stale) {
-      this.entries.delete(fingerprint);
-      await value.then(model => model.dispose?.()).catch(() => undefined);
-    }
+    for (const [fingerprint] of stale) this.entries.delete(fingerprint);
+    await Promise.all(stale.map(([, value]) => value.then(model => model.dispose?.()).catch(() => undefined)));
   }
 
   async dispose(): Promise<void> {

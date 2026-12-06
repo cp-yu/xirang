@@ -2,16 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { XirangViewSource } from '../xirang/ContractLoaderContext'
 import { getArchitectureOverlayModel, getMetamodelGroups, METAMODEL_COLLAPSE_THRESHOLD } from './DiagramUI'
 
-const source = (
-  diff: XirangViewSource['diff'] | undefined,
-  diagnostics: XirangViewSource['diagnostics'] = [],
-): XirangViewSource => ({
+const source = (diff: XirangViewSource['diff']): XirangViewSource => ({
   id: 'change:test',
   label: 'test',
   source: 'change-derived-view',
   change: 'test',
   valid: true,
-  diagnostics,
+  diagnostics: [],
   ...(diff ? { diff } : {}),
 })
 
@@ -62,7 +59,7 @@ describe('getArchitectureOverlayModel', () => {
     ])
   })
 
-  it('从 context 移除 changed identity，并过滤 contract 诊断', () => {
+  it('从 context 移除 changed identity', () => {
     const overlay = getArchitectureOverlayModel(source({
       summary: { total: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
       entries: [{
@@ -72,13 +69,9 @@ describe('getArchitectureOverlayModel', () => {
         before: { parent: 'old-parent' },
         after: { parent: 'new-parent' },
       }],
-    }, [
-      { level: 'ERROR', code: 'E1', path: 'p', message: 'contract diagnostic', identity: 'a#req' },
-      { level: 'ERROR', code: 'E2', path: 'p', message: 'structural diagnostic' },
-    ]))
+    }))
     expect(overlay.changed).toEqual(['a'])
     expect(overlay.context).toEqual(['new-parent', 'old-parent'])
-    expect(overlay.diagnostics.map(diagnostic => diagnostic.code)).toEqual(['E2'])
   })
 })
 

@@ -22,7 +22,6 @@ import {
   type XirangDiffOperation,
   type XirangViewSource,
   isEmptyXirangModel,
-  isXirangContractDiagnostic,
   resolveEffectiveMode,
   useXirangViewSources,
   xirangDiagnosticMessage,
@@ -118,7 +117,6 @@ export function getArchitectureOverlayModel(source: XirangViewSource) {
     changedElements: collectChangedElements(allEntries, declarations),
     changedRelationships: collectChangedRelationships(allEntries, identity => declarations.get(identity)?.title ?? identity),
     metamodel: metamodel.sort((left, right) => left.kind.localeCompare(right.kind) || left.identity.localeCompare(right.identity)),
-    diagnostics: source.diagnostics.filter(diagnostic => !isXirangContractDiagnostic(diagnostic)),
   }
 }
 
@@ -559,15 +557,20 @@ function XirangArchitectureOverlay() {
   // Static rendering (the export page) never writes: its own defaults must not overwrite the snapshot.
   useEffect(() => {
     if (enableStaticView) return
+    // Label only a projection admitted against this manifest, not the actor's possibly older frame.
+    const projection = manifest
+      ? selected.projection && applyXirangPresentationOverlay(applyXirangRelationshipPresentation(selected.projection, selected), selected)
+      : currentView
     setXirangExportSnapshot({
       view: selected.id,
       model: selected.change ?? 'semantic-model',
       mode: effectiveMode,
       focus: focusIdentity,
       expanded: [...expandedNodes].sort(),
-      projection: currentView,
+      ...(projection && { projection }),
+      ...(manifest?.snapshotHash && { snapshotHash: manifest.snapshotHash }),
     })
-  }, [currentView, enableStaticView, effectiveMode, expandedNodes, focusIdentity, selected.change, selected.id])
+  }, [currentView, enableStaticView, effectiveMode, expandedNodes, focusIdentity, manifest?.snapshotHash, selected])
 
   const relationshipPanel = (
     <Modal
@@ -603,33 +606,37 @@ function XirangArchitectureOverlay() {
 
   const emptyModel = isEmptyXirangModel(selected)
   const invalidFormal = selected.source === 'semantic-model' && !selected.valid
-  const formalNotice = !enableStaticView && (emptyModel || invalidFormal) && (
-    <Stack className={changeDetailsPanel} p="xs" gap={6} role={emptyModel ? 'status' : 'alert'}>
-      {emptyModel
-        ? <Text size="sm">The Semantic Model has no content yet.</Text>
-        : <>
-          <Text size="sm" fw={600}>The Formal Semantic Model could not be loaded.</Text>
-          {selected.projection && selected.architecture && selected.architecture.elements.length > 0 && (
-            <Text size="xs">Showing the last valid model.</Text>
-          )}
-          {selected.diagnostics.map((diagnostic, index) => (
-            <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{diagnostic.message}</Text>
-          ))}
-        </>}
-    </Stack>
-  )
   const refreshIssue = manifest?.refreshIssue
-  const projectionNotice = !enableStaticView && (refreshIssue || (selected.projectionError && !invalidFormal && !selected.diagnostics.length)) && (
-    <Stack className={changeDetailsPanel} p="xs" gap={6} role="alert">
+  const hasSourceError = selected.diagnostics.some(item => item.level === 'ERROR')
+  const projectionError = hasSourceError ? undefined : selected.projectionError
+  const diagnostics = (refreshIssue || projectionError || selected.diagnostics.length > 0) && (
+    <Stack gap={2} role={refreshIssue || projectionError || hasSourceError ? 'alert' : 'status'}>
       {refreshIssue && <Text size="xs" c="red">{refreshIssue.message}</Text>}
       {refreshIssue && selected.projection && <Text size="xs">Showing the last published view, not the current result.</Text>}
-      {!refreshIssue && <Text size="xs" c="red">{selected.projectionError}</Text>}
+      {projectionError && <Text size="xs" c="red">{projectionError}</Text>}
+      {selected.diagnostics.map((diagnostic, index) => (
+        <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{xirangDiagnosticMessage(diagnostic)}</Text>
+      ))}
     </Stack>
   )
   const comparisonUnavailable = selected.comparisonUnavailable || (selected.change === 'candidate'
     && !selected.diff && selected.diagnostics.some(item => item.source === 'formal' && item.level === 'ERROR'))
-
-  const changeDetails = !enableStaticView && (selected.change || selected.diff || selected.changePlan || comparisonUnavailable) && (
+  const hasChangeDetails = !!(selected.change || selected.diff || selected.changePlan || comparisonUnavailable)
+  const sourceNotice = !enableStaticView && !hasChangeDetails && (emptyModel || invalidFormal || diagnostics) && (
+    <Stack className={changeDetailsPanel} p="xs" gap={6}>
+      {emptyModel && <Text size="sm" role="status">The Semantic Model has no content yet.</Text>}
+      {invalidFormal && !emptyModel && (
+        <>
+          <Text size="sm" fw={600}>The Formal Semantic Model could not be loaded.</Text>
+          {selected.projection && selected.architecture && selected.architecture.elements.length > 0 && (
+            <Text size="xs">Showing the last valid model.</Text>
+          )}
+        </>
+      )}
+      {diagnostics}
+    </Stack>
+  )
+  const changeDetails = !enableStaticView && hasChangeDetails && (
     <Stack ref={changePanelRef} className={changeDetailsPanel} p="xs" gap={6} data-xirang-change-panel data-xirang-change-panel-collapsed={panelCollapsed}>
       <Group gap="xs" wrap="nowrap" justify="space-between">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -654,13 +661,7 @@ function XirangArchitectureOverlay() {
           : categories.map(category => `${category.label} ${category.text}`).join(' · ')}
       </Text>
       {selected.targetUnavailable && <Text size="xs" c="red" role="alert">Change target unavailable</Text>}
-      {overlay.diagnostics.length > 0 && (
-        <Stack gap={2} role={overlay.diagnostics.some(item => item.level === 'ERROR') ? 'alert' : 'status'}>
-          {overlay.diagnostics.map((diagnostic, index) => (
-            <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{xirangDiagnosticMessage(diagnostic)}</Text>
-          ))}
-        </Stack>
-      )}
+      {diagnostics}
       {!panelCollapsed && (
         <>
           <ChangeListPanel
@@ -717,8 +718,7 @@ function XirangArchitectureOverlay() {
     <>
       {!enableStaticView && breadcrumb}
       {relationshipPanel}
-      {formalNotice}
-      {projectionNotice}
+      {sourceNotice}
       {changeDetails}
       {!enableStaticView && <XirangMinimap />}
       <MetamodelDiffModal

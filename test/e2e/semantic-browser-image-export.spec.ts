@@ -94,6 +94,16 @@ test('exports without a snapshot', async ({ page }) => {
   await expect(page.locator('[data-testid="export-page"]')).toBeVisible()
 })
 
+test('does not export a superseded image snapshot', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('xirang:export-snapshot', JSON.stringify({
+    view: 'full-model', model: 'semantic-model', mode: 'full', expanded: [],
+    snapshotHash: 'superseded-snapshot',
+  })))
+  await page.goto('/export/full-model/?download=true')
+  await expect(page.getByRole('alert')).toContainText('Return to the diagram and export it again')
+  await expect(page.getByTestId('export-page')).toHaveCount(0)
+})
+
 test('exports the complete model structure for file formats', async ({ page }) => {
   await page.goto('/view/full-model/')
   await expect(page.locator('.react-flow__pane')).toBeVisible({ timeout: 20_000 })

@@ -16,7 +16,7 @@ import {
 } from '@likec4/diagram'
 import { ElementShape, Markdown } from '@likec4/diagram/custom'
 import { Box } from '@likec4/styles/jsx'
-import { LoadingOverlay } from '@mantine/core'
+import { Alert, LoadingOverlay } from '@mantine/core'
 import { useSearch } from '@tanstack/react-router'
 import type { CSSProperties } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -144,6 +144,7 @@ function ApplyXirangExportState({
  */
 export function ExportPage() {
   const [diagram] = useCurrentView()
+  const { manifest } = useXirangViewSources()
   const { format } = useSearch({ strict: false })
   const isJpeg = format === 'jpeg'
 
@@ -164,6 +165,9 @@ export function ExportPage() {
     return <div>Loading...</div>
   }
 
+  if (manifest?.snapshotHash && seed.snapshot && (seed.snapshot.snapshotHash !== manifest.snapshotHash || !seed.snapshot.projection)) {
+    return <Alert color="yellow" role="alert">This view has changed or is not ready. Return to the diagram and export it again.</Alert>
+  }
   const exportDiagram = seed.snapshot?.projection ?? diagram
   return <GuardedExportPage diagram={exportDiagram} isJpeg={isJpeg} seed={seed} />
 }

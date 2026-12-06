@@ -1,0 +1,139 @@
+import { expect, test, type APIRequestContext } from '@playwright/test'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { inflateRawSync } from 'node:zlib'
+
+const modelRoot = path.resolve('test/fixtures/contract-browser/.xirang')
+const formats = ['dot', 'd2', 'mmd', 'puml'] as const
+const snapshotHeader = 'x-xirang-snapshot'
+
+async function snapshot(request: APIRequestContext) {
+  const response = await request.get('/__xirang/changes')
+  expect(response.ok()).toBe(true)
+  const manifest = await response.json()
+  expect(response.headers()[snapshotHeader]).toBe(manifest.snapshotHash)
+  return manifest as { snapshotHash: string; changes: Record<string, { valid: boolean }> }
+}
+
+test('file exports follow the published snapshot without HMR', async ({ page, context, request }) => {
+  test.setTimeout(60000)
+  const file = path.join(modelRoot, 'model/elements/capability.assistant.md')
+  const original = await fs.readFile(file, 'utf8')
+  const before = await snapshot(request)
+  const oldTitle = 'Assistant Capability'
+  const newTitle = 'Assistant Refreshed in Exports'
+  const exportContents = page.locator('pre').first()
+  for (const format of formats) {
+    await page.goto(`/view/full-model/${format}`)
+    await expect(exportContents).toContainText(oldTitle)
+  }
+
+  // Hold the managed content request until after publishing. This page has old HTML
+  // and an old manifest, and the export mismatch is its only refresh signal.
+  const blockedPage = await context.newPage()
+  let entered = false
+  let release!: () => void
+  const hold = new Promise<void>(resolve => { release = resolve })
+  await blockedPage.routeWebSocket('**', () => {})
+  await blockedPage.route('**/__xirang/export?*', async route => {
+    entered = true
+    await hold
+    await route.continue()
+  })
+  let holdRefresh = false
+  let refreshRequested = false
+  let releaseRefresh!: () => void
+  const refreshGate = new Promise<void>(resolve => { releaseRefresh = resolve })
+  await blockedPage.route('**/__xirang/changes', async route => {
+    if (holdRefresh) {
+      refreshRequested = true
+      await refreshGate
+    }
+    await route.continue()
+  })
+  try {
+    const initialManifest = blockedPage.waitForResponse(response => response.url().endsWith('/__xirang/changes'))
+    await blockedPage.goto('/view/full-model/dot', { waitUntil: 'domcontentloaded' })
+    expect((await initialManifest).headers()[snapshotHeader]).toBe(before.snapshotHash)
+    await expect.poll(() => entered).toBe(true)
+    await fs.writeFile(file, original.replace(oldTitle, newTitle))
+    await expect.poll(async () => (await snapshot(request)).snapshotHash, { timeout: 15000 }).not.toBe(before.snapshotHash)
+    const current = await snapshot(request)
+    holdRefresh = true
+    release()
+    await expect.poll(() => refreshRequested).toBe(true)
+    await expect(blockedPage.locator('pre')).toHaveCount(0)
+    releaseRefresh()
+    await expect(blockedPage.locator('pre').first()).toContainText(newTitle)
+
+    for (const format of formats) {
+      const loaded = page.waitForResponse(response => response.url().includes('/__xirang/export?')
+        && new URL(response.url()).searchParams.get('format') === format)
+      await page.goto(`/view/full-model/${format}`)
+      await expect(exportContents).toContainText(newTitle)
+      expect((await loaded).headers()[snapshotHeader]).toBe(current.snapshotHash)
+    }
+    // Observe the real Draw.io action without opening the external editor.
+    await page.addInitScript(() => {
+      window.open = url => {
+        document.body.dataset.drawioUrl = String(url)
+        return null
+      }
+    })
+    await page.goto('/view/full-model/')
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    const drawio = page.waitForResponse(response => response.url().includes('/__xirang/export?')
+      && new URL(response.url()).searchParams.get('format') === 'drawio')
+    await page.getByRole('menuitem', { name: 'Export to Draw.io' }).click()
+    expect((await drawio).headers()[snapshotHeader]).toBe(current.snapshotHash)
+    await expect(page.locator('body')).toHaveAttribute('data-drawio-url', /^https:\/\/app\.diagrams\.net\/#create=/)
+    const url = new URL((await page.locator('body').getAttribute('data-drawio-url'))!)
+    const { data } = JSON.parse(decodeURIComponent(url.hash.slice('#create='.length)))
+    const outer = decodeURIComponent(inflateRawSync(Buffer.from(data, 'base64')).toString())
+    const diagram = outer.match(/<diagram\b[^>]*>([^<]+)<\/diagram>/)?.[1]
+    expect(diagram).toBeTruthy()
+    const xml = decodeURIComponent(inflateRawSync(Buffer.from(diagram!, 'base64')).toString())
+    expect(xml).toContain(newTitle)
+    expect(xml).not.toContain(oldTitle)
+  } finally {
+    release()
+    releaseRefresh()
+    await blockedPage.close()
+    await fs.writeFile(file, original)
+    await expect.poll(async () => (await snapshot(request)).snapshotHash, { timeout: 15000 }).toBe(before.snapshotHash)
+  }
+})
+
+test('shows the selected Section error even with the Change panel collapsed', async ({ page, request }) => {
+  const original = await fs.readFile(path.join(modelRoot, 'model/elements/capability.assistant.md'), 'utf8')
+  const name = 'section-diagnostic-test'
+  const directory = path.join(modelRoot, 'changes', name)
+  const file = path.join(directory, 'elements/assistant.md')
+  const base = original.replace('---\n', '---\noperation: MODIFIED\n')
+  const section = '\n## ADDED Sections\n\n### Section: Export Requirement\n\n'
+  const valid = `${base}${section}The system SHALL retain the current result.\n`
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  try {
+    await fs.writeFile(file, valid)
+    await expect.poll(async () => (await snapshot(request)).changes[name]?.valid).toBe(true)
+    await page.goto(`/view/full-model/?model=change:${name}&mode=complete`)
+    const panel = page.locator('[data-xirang-change-panel]')
+    await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
+    const collapse = panel.getByRole('button', { name: 'Collapse Change panel' })
+    if (await collapse.isVisible()) await collapse.click()
+    await expect(panel).toHaveAttribute('data-xirang-change-panel-collapsed', 'true')
+
+    await fs.writeFile(file, `${base}${section}Non-normative wording.\n`)
+    await expect(panel.getByText('Invalid', { exact: true })).toBeVisible()
+    await expect(panel.getByText(/Export Requirement.*must contain SHALL or MUST/)).toBeVisible()
+    await panel.getByRole('button', { name: 'Expand Change panel' }).click()
+    await expect(panel.getByText(/Export Requirement.*must contain SHALL or MUST/)).toBeVisible()
+
+    await fs.writeFile(file, valid)
+    await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
+    await expect(panel.getByText(/must contain SHALL or MUST/)).toHaveCount(0)
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true })
+    await expect.poll(async () => (await snapshot(request)).changes[name]).toBeUndefined()
+  }
+})

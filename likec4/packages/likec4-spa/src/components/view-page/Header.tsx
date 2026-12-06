@@ -2,6 +2,8 @@ import {
   clearXirangExportSnapshotFromStorage,
   getXirangExportSnapshot,
   useLikeC4Projects,
+  useXirangViewSources,
+  XirangSnapshotMismatch,
   writeXirangExportSnapshotToStorage,
 } from '@likec4/diagram'
 import {
@@ -21,8 +23,9 @@ import {
   useMatches,
 } from '@tanstack/react-router'
 import { AnimatePresence } from 'motion/react'
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useCurrentProject, useCurrentViewId } from '../../hooks'
+import { fetchViewExport, loadStaticViewExport } from '../../xirang/view-export'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
 import { NavigationPanel } from './NavigationPanel'
 import { SelectProject } from './SelectProject'
@@ -110,6 +113,10 @@ function ExportButton() {
   const [isDrawioLoading, setIsDrawioLoading] = useState(false)
   const project = useCurrentProject()
   const viewId = useCurrentViewId()
+  const { manifest, refreshManifest } = useXirangViewSources()
+  const snapshotHash = manifest?.snapshotHash
+  const drawioRequest = useRef<AbortController>(null)
+  useLayoutEffect(() => () => drawioRequest.current?.abort(), [project.id, snapshotHash, viewId])
 
   /**
    * Carries the current Xirang view state (source, mode, focus, expansion) to the export tab:
@@ -133,18 +140,22 @@ function ExportButton() {
   }, [])
 
   const handleDrawioExport = useCallback(async () => {
+    const request = new AbortController()
+    drawioRequest.current = request
     try {
       setIsDrawioLoading(true)
-      const { loadDrawioSources } = await import('likec4:drawio')
-      const { drawioEditUrl } = await loadDrawioSources(project.id)
-      const url = drawioEditUrl(viewId)
-      window.open(url, '_blank', 'noopener,noreferrer')
+      const { source } = snapshotHash
+        ? await fetchViewExport(project.id, viewId, 'drawio', snapshotHash, request.signal)
+        : await loadStaticViewExport(project.id, viewId, 'drawio')
+      if (!request.signal.aborted) window.open(source, '_blank', 'noopener,noreferrer')
     } catch (error) {
-      console.error('Failed to export to Draw.io:', error)
+      if (request.signal.aborted) return
+      if (error instanceof XirangSnapshotMismatch) refreshManifest()
+      else console.error('Failed to export to Draw.io:', error)
     } finally {
-      setIsDrawioLoading(false)
+      if (drawioRequest.current === request) setIsDrawioLoading(false)
     }
-  }, [project.id, viewId])
+  }, [project.id, refreshManifest, snapshotHash, viewId])
 
   return (
     <Menu shadow="md" width={200} trigger="click-hover" openDelay={200}>

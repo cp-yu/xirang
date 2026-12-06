@@ -132,14 +132,6 @@ export function xirangDiagnosticMessage(diagnostic: XirangViewDiagnostic): strin
   return diagnostic.source === 'formal' ? `Formal: ${diagnostic.message}` : diagnostic.message
 }
 
-/**
- * Contract diagnostics are the ones bound to a Requirement or Scenario identity. The `elements/`
- * partition carries Declaration and Contract alike, so a storage prefix cannot separate them.
- */
-export function isXirangContractDiagnostic(diagnostic: Pick<XirangViewDiagnostic, 'identity'>): boolean {
-  return diagnostic.identity !== undefined && diagnostic.identity.includes('#')
-}
-
 /** Stable refresh key for a Semantic Model or Change-derived View source. */
 export function xirangViewSourceRevision(source: XirangViewSource): string {
   const fingerprints = source.partitionFingerprints

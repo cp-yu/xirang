@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 8,
+  "revision": 9,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -117,6 +117,18 @@
         "CRITICAL [web / 支持分层语义浏览: Browser 报告具体失败原因并同时展示可浏览目标与 Formal 诊断] — 直接打开窄屏 Candidate 或 Change 时，无效 `autoLayout` 只显示 `Change target unavailable`，具体的校验位置和 `nonsense` 不出现；Formal 根标题类型错误时，有效 Candidate 和完整修复 Change 均能显示自己的图，但只显示 `Formal comparison unavailable`，不显示标题错误。手动收起桌面面板也复现。展开后可读到真实原因，说明服务端已传递诊断；页面却因已有诊断而抑制投影告警，并将诊断正文放进窄屏默认收起的 Change 面板，展开按钮也未提示可查看故障原因（`.xirang/changes/setup-without-model/elements/web.md:22–26`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:240–244,604–628,651–657,704–708`）。Formal 页和清单替换失败的独立告警不受影响。Recurs: 10e7948969f569b963915ad2334d01ca8bb8b395；具体原因的传输和 Formal 告警已修，派生来源的默认故障呈现仍未覆盖。"
       ],
       "recordedRevision": 8
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "7e2d81bcd00e289e314ac32a3449918580e06ee5",
+      "result": "FAIL",
+      "summary": "本轮仅复核 Browser 三项修正及受影响行为的正确性与证据。上轮的原始反例均已修复：禁用 HMR 后，Formal、Candidate 和 Change 的迟到 Contract 不再拼入旧页面；首页 Formal 卡片和 Candidate 比较一起更新；收起面板时仍可读到原先缺失的生成错误和 Formal 诊断。按修订后的发布约定，另复现三项阻断：失败可产生新 hash、文件导出可跨版本、Section 错误仍可从所选模型页消失。HEAD 未变。",
+      "findings": [
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存:「失败的发布尝试没有新的版本 hash，错误另行报告」] — 在健康会话中只编辑 Formal，并在 `model.c4` 已替换后阻断下一文件写入；Candidate 和 Change 文件均未改，失败版本未获准使用，旧 Formal 和独立 Candidate 内容也未改变，但首页 HTML 和 `/__xirang/changes` 返回了新的 `X-Xirang-Snapshot` 版本。缓存失败分支剥去比较数据、改变活动 Change 的可用状态后照常发布清单；服务端把这些降级字段计入新 hash，而不是另行报告失败状态（`src/core/view.ts:619–648,721–749`；`likec4/packages/vite-plugin/src/plugin.ts:402–428,447–457`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:47–59`）。清单 rename 失败、以及无 Candidate 或 Change 的同类缓存失败均正确保留旧 hash；恢复相同有效文本也回到原 hash。现有 hash 单测只改变顶层失败字段，不能检出实际失败分支重写派生数据后换 hash（`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.spec.ts:7–17`）。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存:「HTML、清单及单独加载的语义内容 SHALL 标识同一快照的版本 hash」] — 首页普通卡片已修复，但 DOT、D2、Mermaid 和 PlantUML 导出页仍加载无版本 hash 的独立语义模块。先打开导出、成功发布改名、再用新页面打开导出，四种格式都显示旧标题，而 HTML 和普通图都已是新版本。反向暂停首次模块请求，也能让旧版 HTML 显示新版导出文本。受管刷新已不再失效这些原生模块，导出路由仍直接加载模块并永久缓存路由结果，不检查版本（`likec4/packages/vite-plugin/src/plugin.ts:164–172,332–345,417–438`；`likec4/packages/likec4-spa/src/routes/_single/view.$viewId.{dot,d2,mmd,puml}.tsx:1–28`）。Draw.io 的本地模块在发布后也仍返回相同的无版本内容；未打开外部编辑器。层级树、嵌入图和默认图片导出页则在新页面正确显示最新标题。Recurs: 632f8f04251cfff55382a36051e937efe87c92ad；首页本身已修复，但相同的原生模块边界遗漏了文件导出，取消模块刷新后也会向新页面提供旧结果。",
+        "CRITICAL [web / 支持分层语义浏览:「输入缺失、作用对象不确定或目标校验失败时，Browser SHALL 显示原因」] — 冷启动已有的活动 Change、热会话中新建的活动 Change，以及从有效状态变坏的已打开 Change，均复现 `ADDED` Section 缺少 SHALL/MUST 时所选模型页只标 `Invalid`，不显示实际原因；手机和桌面即使展开面板也不显示。前两种的投影返回带具体原因的 HTTP 422；已有图的 Complete 模式仍可显示旧图，但也不说明新输入为何失败。首页能够显示这条错误，修正 Section 后同一会话恢复。原因是总览先滤掉身份形如 `element#section` 的诊断，而独立投影告警又因原始诊断非空而被抑制；不可投影或 Complete 模式也不能依赖 Diff 详情补位（`src/core/change-compiler.ts:234–249`；`likec4/packages/diagram/src/xirang/ContractLoaderContext.tsx:135–141,268–276`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:118–122,621–627,651–664`）。Recurs: 632f8f04251cfff55382a36051e937efe87c92ad；原先被收起面板隐藏的生成错误和 Formal 标题错误已通过复测，但把诊断移出折叠区并未修正这组在渲染前被过滤的错误。"
+      ],
+      "recordedRevision": 9
     }
   ],
   "opt": null,

@@ -692,10 +692,16 @@ export class ViewCommand {
       let revision = 0;
       let reportRefreshFailure: ((revision: number, issue: ChangeDiagnostic) => void) | undefined;
       let pendingRefreshFailure: { revision: number; issue: ChangeDiagnostic } | undefined;
+      const reportFailure = (revision: number, issue: ChangeDiagnostic, label: string) => {
+        if (reportRefreshFailure) reportRefreshFailure(revision, issue);
+        else pendingRefreshFailure = { revision, issue };
+        diagnostic(`${label}: ${issue.message}`, issue.code, options.json);
+      };
       let sourceWatcher: FSWatcher | undefined;
       let refreshTimer: NodeJS.Timeout | undefined;
       let refreshing = Promise.resolve();
       let refreshAll = false;
+      let retryAll = false;
       let refreshCandidate = false;
       const refreshChanges = new Set<string>();
       const refresh = () => {
@@ -708,7 +714,7 @@ export class ViewCommand {
         refreshing = refreshing.then(async () => {
           const refreshRevision = ++revision;
           let next = runtimeSnapshot;
-          if (all) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
+          if (all || retryAll) next = await buildViewRuntimeSnapshot(projectRoot, { previous: runtimeSnapshot });
           else {
             for (const change of changes) {
               next = await buildViewRuntimeSnapshot(projectRoot, { previous: next, onlyChange: change });
@@ -726,11 +732,10 @@ export class ViewCommand {
               if (await publish(live, next.model)) written.add(live);
             } catch (error) {
               for (const directory of written) published.delete(directory);
-              written.clear();
-              const issue = cachePublicationIssue(publishing, error);
-              const model = { ...runtimeSnapshot.model, valid: false, diagnostics: [...next.model.diagnostics, issue] };
-              next = withoutUnpublishedFormal(next, model, runtimeSnapshot.authoredViews, issue);
-              diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
+              retryAll = true;
+              // Leave the whole accepted snapshot intact, including its Candidate and Change comparisons.
+              reportFailure(refreshRevision, cachePublicationIssue(publishing, error), 'View cache publication failed');
+              return;
             }
           }
           next = { ...next, refreshRevision };
@@ -741,12 +746,11 @@ export class ViewCommand {
             throw error;
           }
           runtimeSnapshot = next;
+          retryAll = false;
           pendingRefreshFailure = undefined;
         }).catch(error => {
-          const issue: ChangeDiagnostic = { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message: describeError(error) };
-          if (reportRefreshFailure) reportRefreshFailure(revision, issue);
-          else pendingRefreshFailure = { revision, issue };
-          diagnostic(`View refresh failed: ${issue.message}`, issue.code, options.json);
+          retryAll = true;
+          reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message: describeError(error) }, 'View refresh failed');
         });
       };
       try {
