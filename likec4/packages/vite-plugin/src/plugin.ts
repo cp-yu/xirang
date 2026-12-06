@@ -196,6 +196,37 @@ const _virtuals = [
 
 const VITE_PLUGIN_LIKEC4 = 'vite-plugin-likec4'
 
+function requestStartupFallback(message: string): Promise<unknown> {
+  const send = process.send?.bind(process)
+  if (!send) return Promise.reject(new Error('No Xirang parent to provide startup diagnostics'))
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      process.off('message', onMessage)
+      process.off('disconnect', onDisconnect)
+    }
+    const onDisconnect = () => {
+      cleanup()
+      reject(new Error('Xirang parent disconnected during startup'))
+    }
+    const onMessage = (event: unknown) => {
+      if (!event || typeof event !== 'object') return
+      const response = event as { type?: string; manifest?: unknown; error?: string }
+      if (response.type !== 'xirang-startup-fallback') return
+      cleanup()
+      if (response.manifest) resolve(response.manifest)
+      else reject(new Error(response.error ?? 'No Xirang startup fallback available'))
+    }
+    process.on('message', onMessage)
+    process.once('disconnect', onDisconnect)
+    send({ type: 'xirang-request-startup-fallback', message }, error => {
+      if (error) {
+        cleanup()
+        reject(error)
+      }
+    })
+  })
+}
+
 export function LikeC4VitePlugin({
   environments,
   appConfig,
@@ -425,19 +456,19 @@ export function LikeC4VitePlugin({
             void pruneSources()
           }
         }
-        const accept = (raw: string) => withSources(async () => {
-          const manifest = JSON.parse(raw) as unknown
+        const accept = (manifest: unknown, raw?: string) => withSources(async () => {
           assertXirangManifest(manifest)
-          const { snapshot, formal } = await validateRuntimeManifest(manifest, loadSources)
-          const revision = snapshot.refreshRevision ?? 0
+          const revision = manifest.refreshRevision ?? 0
           const previous = acceptedManifest
+          if (revision < failureRevision || (previous && revision <= acceptedRevision)) return
+          const { snapshot, formal } = await validateRuntimeManifest(manifest, loadSources)
           const nativeModel = previous?.modelFingerprint === snapshot.modelFingerprint && previous.nativeModel
             ? previous.nativeModel
             : (await formal.layoutedModel()).$data
           if (revision < failureRevision) return
           // The landing model and manifest are published together; no independently hot-loaded model in the Browser.
           acceptedManifest = { ...snapshot, nativeModel, diagnosticRevision: ++diagnosticRevision, snapshotHash: publishedSnapshotHash(snapshot) }
-          acceptedFile = raw
+          acceptedFile = raw ?? ''
           acceptedRevision = revision
           formalRuntime = formal.languageServices
           activeFingerprints = new Set([snapshot.modelFingerprint,
@@ -447,7 +478,22 @@ export function LikeC4VitePlugin({
           xirangProjectionCache.retainFingerprints(activeFingerprints)
           if (previous) notify()
         })
-        await accept(await fs.readFile(xirangChangeManifest, 'utf8'))
+        let startupFile: string | undefined
+        let degradedStartup = false
+        try {
+          startupFile = await fs.readFile(xirangChangeManifest, 'utf8')
+          await accept(JSON.parse(startupFile), startupFile)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          try {
+            // Keep startup diagnostics and independent targets available even without a readable, valid manifest file.
+            await accept(await requestStartupFallback(message), startupFile)
+            degradedStartup = true
+          } catch (fallbackError) {
+            await xirangBaseModelCache.dispose()
+            throw new AggregateError([error, fallbackError], 'Unable to admit the Xirang manifest or its diagnostic fallback')
+          }
+        }
         process.on('message', onParentMessage)
         server.httpServer?.once('close', () => {
           process.off('message', onParentMessage)
@@ -474,26 +520,30 @@ export function LikeC4VitePlugin({
             res.end(JSON.stringify({ error: xirangError.message }))
           }
         })
-        const notifyManifest = (changedPath: string) => {
+        const refreshManifest = (changedPath: string, reconciling = false) => {
           if (changedPath !== xirangChangeManifest) return
           refresh = refresh.then(async () => {
             let revision = acceptedRevision + 1
             try {
               const raw = await fs.readFile(xirangChangeManifest, 'utf8')
               if (raw === acceptedFile) return
-              revision = (JSON.parse(raw) as { refreshRevision?: number }).refreshRevision ?? revision
-              await accept(raw)
+              const manifest = JSON.parse(raw) as { refreshRevision?: number }
+              revision = manifest.refreshRevision ?? revision
+              await accept(manifest, raw)
             } catch (error) {
+              // Rechecking the same failed startup file must not replace the original diagnosis.
+              if (reconciling && degradedStartup) return
               const message = error instanceof Error ? error.message : String(error)
               reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', message })
               logger.error(message)
             }
           })
         }
+        const notifyManifest = (changedPath: string) => refreshManifest(changedPath)
         server.watcher.add(xirangChangeManifest)
         server.watcher.on('add', notifyManifest)
         server.watcher.on('change', notifyManifest)
-        notifyManifest(xirangChangeManifest)
+        refreshManifest(xirangChangeManifest, true)
 
         server.middlewares.use('/__xirang/contract', async (req, res) => {
           const snapshot = acceptedManifest!

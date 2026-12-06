@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "setup-without-model",
-  "revision": 16,
+  "revision": 18,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -214,6 +214,30 @@
         "CRITICAL [design D5:「应重读权威来源并继续监听，以接收后续修复」] — 在首次扫描和运行中重扫各验证三种来源：Formal、Candidate、活动 Change。探针在原生枚举已取得 `elements/` 条目后、Node 对未知条目类型执行逐项 `lstat` 前，真实删除该子目录；项目、`.xirang` 和直接父目录均保持原位。探针只注入 `DT_UNKNOWN` 来进入 Node 的真实逐项查询路径，不伪造 `lstat` 错误或 watcher 事件。六例均正确发布了删除后的状态；但重新创建 `elements/` 并写入有效内容后，等候 12.5 秒，首轮清单仍停在 revision 0、运行中清单仍停在 revision 1。随后仅向无关的 `changes/` 路径写入一个触发重扫的文件，原会话立即重新注册监听并发布修复后的内容。监听日志指出原因：`readdirSync({ withFileTypes: true })` 因子条目 `lstat` 抛出 ENOENT，仍存在且已监听的父目录未进入 `seen`，随后被 `finally` 关闭（`src/core/view-source-watcher.ts:25–29,35–67`）。这不同于重读范围过窄；修复事件根本未被监听到（`src/core/view.ts:677–687,737–751`）。保持原生已知条目类型的 Candidate 启动和运行中对照均自动恢复；三个来源的同路径普通文件替换也全部恢复，因为逐项 `lstat` 能读到普通文件，不会以 ENOENT 中止父目录枚举。现有测试只模拟进入故障目录后出错，或在父级枚举前使子目录消失；即使错误关闭仍存在的父级监听，这些测试也会通过（`test/core/view.test.ts:1238–1266,1283–1303,1323–1339`）。失败日志和 HTTP 输出：`/tmp/xirang-r15-opinion-recheck.2dp628/bound-unknown-{startup,live}-{model,candidate,change}-delete.log` 及对应子目录的 `after-repair.manifest.json`、`after-nudge.manifest.json`、`scope.server.log`；六个退出码均为 1。合同：`.xirang/changes/setup-without-model/design.md:19`、`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:20–26,34–38`。Recurs: 0291a6fe9a1e775d3bd627d56e7752ff27025425；先前漏读首份或本轮快照的问题已修复，同一决策的持续监听保证在此枚举路径仍未满足。"
       ],
       "recordedRevision": 16
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "7e0d49ecba91c0a79f961bfa5e4a2d0c567fd5ef",
+      "result": "PASS",
+      "summary": "上轮的父目录监听丢失已修复。独立复跑在旧提交上重现了启动时的 Candidate 故障和运行中的活动 Change 故障；在本提交上，Formal、Candidate、活动 Change 各在启动和运行中验证了子目录于枚举后、逐项检查前消失的情形。六例中，仍存在的父目录监听均只注册一次、未被关闭；仅恢复目标分区即可发布，随后仅修改分区内文件也能再次发布。同路径普通文件替换的对照通过。实现将父目录监听的存续与子项枚举分开，未改变启动或运行中重扫的重读边界（`.xirang/changes/setup-without-model/design.md:19`；`src/core/view-source-watcher.ts:35–71`；`src/core/view.ts:677–698,737–751`）。独立定向单测 80/80 通过，包括两条持久回归（`test/core/view.test.ts:1351–1394`）。HEAD 未移动。",
+      "findings": [],
+      "recordedRevision": 17
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "7e0d49ecba91c0a79f961bfa5e4a2d0c567fd5ef",
+      "result": "FAIL",
+      "summary": "审查了 setup-without-model 从隔离基线到 HEAD 的累计正确性与验收证据。首次 Build 和首次 Change 的 CLI 交付、无空分区的 Git 检出、旧安装参数的拒绝均有支持证据；仍有六项阻断：冷启动清单故障、失败后版本 hash、旧图标注、POSIX 路径监听、交付文档，以及已建模项目的 Agent 对照证据。审查期间 HEAD 未变化。",
+      "findings": [
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 首屏及已打开页面均须报告清单发布的实际故障] — 在项目和 `.xirang` 均正常、仅首份临时清单写入或 rename 发生可恢复故障的情况下，源码显示 CLI 会在创建故障报告器及调用 Browser 启动器前直接退出；首屏没有实际故障诊断，独立有效的 Candidate 也无法浏览。首份清单在 `src/core/view.ts:565–587,712–735,798–817` 是启动的必经路径；服务端首次读取和接纳清单也在安装故障监听和 HTTP 路由之前，且没有已接纳快照时的报告函数直接返回（`likec4/packages/vite-plugin/src/plugin.ts:405–409,428–457`）。热刷新 rename 故障已有独立报告；冷启动缓存失败也有保留独立 Candidate 的降级分支。`test/core/view.test.ts:972–1006,1118–1195` 的清单故障注入发生在启动器内部，冷启动注入的是缓存故障，均不会检出首份清单失败。要求见 `.xirang/changes/setup-without-model/elements/xirang-projection-service.md:16–20,40–44`。Recurs: 10e7948969f569b963915ad2334d01ca8bb8b395；热刷新清单故障的报告路径已修，首次发布路径仍遗漏。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 失败的发布尝试没有新的版本 hash，错误另行报告] — 有效 Change 发布后，只把其 Section 改成无效输入，Formal、Plan、已接纳图、Contracts 和差异条目均可保持不变。实现保留旧 Change，却把本次错误写入旧 `diff.valid` 和 `diff.diagnostics`；服务端只排除来源顶层的诊断字段，仍把嵌套失败状态计入响应的 `X-Xirang-Snapshot`。直接运行 HEAD 的 hash 函数，以同一份已接纳内容分别附上两种失败诊断，得到三个不同 hash；只改顶层诊断的对照保持原 hash（`src/core/view.ts:503–513,539–542`；`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.ts:12–44,47–81`；`likec4/packages/vite-plugin/src/plugin.ts:428–439,457–467`）。Candidate 的保留分支不重写嵌套 diff；已有缓存/清单写入失败路径也可只报告错误。`likec4/packages/vite-plugin/src/xirang/validate-runtime-manifest.spec.ts:7–19` 只覆盖顶层失败字段；`test/core/view.test.ts:1482–1540` 验证保留内容，却没断言失败前后的全局版本。Recurs: 7e2d81bcd00e289e314ac32a3449918580e06ee5；Formal 缓存写入失败已独立报告，但 Change 保留分支仍将失败诊断当成了新版本内容。",
+        "CRITICAL [web / 支持分层语义浏览: 已打开页面若保留上次有效图，须明确标注它不是当前结果] — 健康 Formal 下，让已打开的 Candidate 或活动 Change 的新输入失效。服务端会保留对应的旧图、Contracts 和布局指纹，并标记 `lastPublished: true`；交互图却只显示 `Invalid` 和本次诊断。它只在全局 `refreshIssue` 下显示通用旧图提示，或为 Formal 显示专用提示，未消费派生来源的旧图标记。用户因而无法从该标记区分保留下来的旧图和当前已验证但不可交付的只读目标。文件类导出正确消费了来源自己的 `lastPublished`，不受此遗漏影响（`.xirang/changes/setup-without-model/elements/web.md:20–26`；`src/core/view.ts:503–514,530–560`；`likec4/packages/diagram/src/xirang/ContractLoaderContext.tsx:277–311`；`likec4/packages/diagram/src/likec4diagram/DiagramUI.tsx:616–674`；`likec4/packages/likec4-spa/src/pages/ViewExportPage.tsx:65–81`）。`test/core/view.test.ts:1482–1540` 检查两种来源确实保留旧结果；`test/e2e/semantic-browser-publication.spec.ts:241–301` 检查文件导出标记及交互图显示错误，却没有检查交互图标注旧结果。Recurs: 8bb3b6bb084a328aff21693540c1f3d246677236；文件导出将当前只读目标误标为旧结果的问题已修，但交互图遗漏了反向区分。",
+        "CRITICAL [xirang-projection-service / 原子刷新基础 LikeC4 缓存: 使用原生路径处理受管来源并持续接收修复] — Linux 上项目目录名含字面反斜杠时，首次扫描和读取使用原生路径，但 watcher 将绝对路径交给 `normalizeWatcherPath` 后，它先把反斜杠改成 `/`，再做项目内相对路径检查。直接运行 HEAD 函数，Formal、Candidate、活动 Change 的三个原生绝对路径均被判为项目外并返回 `null`；普通项目路径对照均得到正确键。回调在设置重扫或刷新前直接丢弃这些带文件名的事件，因此正常编辑和修复不能依赖该监听路径；无文件名的全量刷新分支不走此判断。`test/core/view.test.ts:772–798` 把反斜杠只当成模拟分隔符，会放过有效 POSIX 路径中的字面字符。合同和实现：`.xirang/changes/setup-without-model/design.md:14,17–19`、`.xirang/changes/setup-without-model/elements/xirang-projection-service.md:46–50`、`src/core/view-source-watcher.ts:35–60`、`src/core/view.ts:594–601,677–698`。未在 macOS 或 Windows 实测。Recurs: 2e871f9fe38cabeb0d480a4e89ca64ede129e0bc；修复事件漏收的前一条路径涉及父级监听被关闭，本次是已收到的原生路径被错误过滤，机制不同。",
+        "CRITICAL [semantic-model / 保持文件组织非规范: Git 检出后的有效模型不必补空分区] — `docs/commands.md:3` 仍要求用户把四个物理分区都保存在 Git，声称首交付生成 `.gitkeep`，并声称缺少空分区的已有模型会被拒绝。这三条都是与已确认迁移路径相反的操作指导（`.xirang/changes/setup-without-model/elements/semantic-model.md:14–30`；同 Change `design.md:14–16,32–34`）。CLI 证据支持相反的正确行为：首次 Build 和首次 Change 均有真实 Git 检出，不存在 `relationships/` 或 `views/` 也能校验 Formal 并从 current 初始化 Candidate（`test/integration/record-workflow.test.ts:40–54,348–359,430–445`）。因此这是交付文档错误，不是 CLI 拒绝了该案例。",
+        "CRITICAL [design D5–D6 / One-time Verification: 已有有效模型的同阶段 Agent 对照须核对实际命令、读源与产物] — 这是验收证据缺口，不是对已有模型功能失效的判断。已查到 `bigmodel/glm-5.3-flash` 的首建 Explore 写入确认记录、Propose 形成目标、Apply 和恢复会话读取状态/覆盖的原始事件；损坏复测也显示 `new change` 在写入前拒绝且未产生 Change。有效非空基准的唯一已定位 Agent 对照 `4d0cf348-65fb-4620-bcf8-1d4650f52225/events.jsonl:38–51,143–150,214–255` 只运行 Propose。`rg -l -F '\"cwd\":\"/tmp/xirang-on-demand-agent-PgPmKU/normal\"' /tmp/pi-subagents-uid-1000/async-subagent-runs -g events.jsonl` 只命中这一个会话，且 `/tmp/xirang-on-demand-agent-test.js:10–36` 只为该对照安排 Propose。现有 CLI 集成对照能证明非空模型搜索不输出首建说明、status 不切去首建读源，但若普通 Explore 额外读取首建说明、或普通 Apply 增加首建预检，它仍会通过。所缺的是设计要求的代表性普通 Explore 和 Apply 会话，而非更多措辞样本（`.xirang/changes/setup-without-model/design.md:38–44`；同 Change `elements/explore.md:12–26`、`elements/apply.md:12–22`；`guidance/skills/apply-change.md:53–60`；`test/integration/record-workflow.test.ts:441–445`）。",
+        "QUESTION [web / 支持分层语义浏览: “仅在编译器能从完整、可确定的输入形成完整目标且目标独立通过完整语义校验时可只读浏览”] — 建议维持已确认的有界读法：仅在受管解析器能确定单元和作用对象、已有 Delta 操作能完整应用、且结果独立通过语义校验时展示目标；不从不可读取、未能解析或归属不明的原文中推测缺失语义。更宽的读法会要求从任意组合的 YAML/Markdown 破损中恢复意图，案例可不断产生。按有界读法，完整替换已确定归属且标题损坏的根，与拒绝不确定输入，是不同且已有证据的结果；不把更宽的恢复能力列为交付缺陷（`.xirang/records/setup-without-model.md:56–59`；`src/core/change-compiler.ts:440–469`；`test/e2e/semantic-browser-publication.spec.ts:250–265`）。"
+      ],
+      "recordedRevision": 18
     }
   ],
   "opt": null,

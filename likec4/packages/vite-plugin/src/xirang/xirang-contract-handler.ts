@@ -16,7 +16,11 @@ export interface XirangContractSourceSnapshot {
   comparisonRenderFingerprint?: string
   sourceFingerprint?: string
   diffSourceFingerprint?: string
-  diff?: { entries: Array<{ kind: string; identity: string; operation: 'ADDED' | 'MODIFIED' | 'REMOVED' }> }
+  diff?: {
+    entries: Array<{ kind: string; identity: string; operation: 'ADDED' | 'MODIFIED' | 'REMOVED' }>
+    valid?: boolean
+    diagnostics?: XirangContractSourceSnapshot['diagnostics']
+  }
   architecture?: {
     elements: Array<{ declaration: { identity: string; parent: string | null } }>
     relationships?: unknown[]

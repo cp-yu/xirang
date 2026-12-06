@@ -1,6 +1,6 @@
 # Workflow Skills And Architecture Commands
 
-`xirang setup` installs the workspace and tool guidance without writing project semantics. Remove the obsolete `--project-definition` argument. Use Build or the first Change to create the complete formal model. Keep all four formal partitions in Git; the initial delivery writes `.gitkeep` files to preserve empty directories. This version rejects existing models with missing partitions; it does not migrate them automatically.
+`xirang setup` installs the workspace and tool guidance without writing project semantics. Remove the obsolete `--project-definition` argument. Use Build or the first Change to create the complete formal model. The four formal partitions are logical: empty partitions need not exist on disk or in Git. The initial delivery does not create `.gitkeep` files; existing placeholders may remain and carry no semantics. Malformed content in an existing partition is still rejected.
 
 Xirang exposes managed workflows as skills. It does not generate a parallel slash-command surface.
 

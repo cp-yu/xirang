@@ -48,8 +48,10 @@ export async function validateRuntimeManifest<T>(manifest: XirangRuntimeManifest
 export function publishedSnapshotHash(manifest: XirangRuntimeManifestSnapshot): string {
   const { refreshIssue: _issue, refreshRevision: _revision, diagnosticRevision: _diagnosticRevision, snapshotHash: _hash, nativeModel: _native, ...snapshot } = manifest
   const semantic = (source: XirangContractSourceSnapshot) => {
-    const { diagnostics: _diagnostics, valid: _valid, lastPublished: _lastPublished, ...data } = source
-    return data
+    const { diagnostics: _diagnostics, valid: _valid, lastPublished: _lastPublished, diff, ...data } = source
+    if (!diff) return data
+    const { diagnostics: _diffDiagnostics, valid: _diffValid, ...comparison } = diff
+    return { ...data, diff: comparison }
   }
   const content = {
     ...snapshot,

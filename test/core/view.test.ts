@@ -104,6 +104,7 @@ describe('ViewCommand', () => {
       port: undefined,
       json: undefined,
       changeManifestFile: expect.stringContaining('xirang-change-manifest.json'),
+      startupManifestFallback: expect.any(Function),
       setRefreshFailureReporter: expect.any(Function),
     });
     expect((await fs.readdir(likec4CacheDir(tempDir))).sort())
@@ -770,31 +771,20 @@ describe('Manifest version 5', () => {
 });
 
 describe('normalizeWatcherPath', () => {
-  it('preserves POSIX paths unchanged', () => {
-    expect(normalizeWatcherPath('model/elements/foo.md')).toBe('model/elements/foo.md');
+  it('uses POSIX containment without rewriting literal backslashes', () => {
+    const root = '/workspace/literal\\backslash/.xirang';
+    expect(normalizeWatcherPath(`${root}/model/elements/foo.md`, root, path.posix)).toBe('model/elements/foo.md');
+    expect(normalizeWatcherPath(`${root}/changes/a\\b/design.md`, root, path.posix)).toBe('changes/a\\b/design.md');
+    expect(normalizeWatcherPath('/workspace/literal/backslash/.xirang/model/elements/foo.md', root, path.posix)).toBeNull();
+    expect(normalizeWatcherPath('../outside.md', root, path.posix)).toBeNull();
   });
 
-  it('converts Windows backslash paths to forward slashes', () => {
-    expect(normalizeWatcherPath('model\\elements\\foo.md')).toBe('model/elements/foo.md');
-  });
-
-  it('handles mixed separators', () => {
-    expect(normalizeWatcherPath('changes\\my-change/elements/bar.md')).toBe('changes/my-change/elements/bar.md');
-  });
-
-  it('accepts Buffer input', () => {
-    expect(normalizeWatcherPath(Buffer.from('model\\elements\\foo.md'))).toBe('model/elements/foo.md');
-  });
-
-  it('resolves relative paths against a managed root and rejects traversal', () => {
-    const root = path.join(os.tmpdir(), 'xirang-watch-root');
-    expect(normalizeWatcherPath('model\\elements\\foo.md', root)).toBe('model/elements/foo.md');
-    expect(normalizeWatcherPath('../outside.md', root)).toBeNull();
-  });
-  it('POSIX and Windows paths for the same source file map to the same detection key', () => {
-    const posix = normalizeWatcherPath('model/elements/foo.md');
-    const windows = normalizeWatcherPath('model\\elements\\foo.md');
-    expect(posix).toBe(windows);
+  it('uses Windows containment and returns portable detection keys', () => {
+    const root = 'C:\\work\\.xirang';
+    const raw = Buffer.from('c:\\work\\.xirang\\changes\\my-change/elements/bar.md');
+    expect(normalizeWatcherPath(raw, root, path.win32)).toBe('changes/my-change/elements/bar.md');
+    expect(normalizeWatcherPath('model/elements/foo.md', root, path.win32)).toBe('model/elements/foo.md');
+    expect(normalizeWatcherPath('D:\\outside.md', root, path.win32)).toBeNull();
   });
 });
 
@@ -1052,6 +1042,32 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     await new ViewCommand(launch).execute(tempDir, { json: true });
   });
 
+  it('watches Formal, Candidate and active Change in a POSIX root containing a literal backslash', async ctx => {
+    if (path.sep !== '/' || !(await fsWatchSupported())) return ctx.skip();
+    const root = path.join(tempDir, 'work\\tree');
+    await writeBaseModel(root);
+    const candidate = await writeCandidateSource(root);
+    await writeModel(candidate, minimalModel());
+    const change = 'watched';
+    await writeChangeDelta(root, change, { 'elements/alpha.md': sectionDelta('Original Section') });
+    await new ViewCommand(async ({ changeManifestFile }) => {
+      const current = async () => JSON.parse(await fs.readFile(changeManifestFile, 'utf8')) as ViewRuntimeSnapshot;
+      const initial = await current();
+      const changeFile = path.join(root, '.xirang', 'changes', change, 'elements/alpha.md');
+      const formalFile = path.join(root, '.xirang', 'model', 'elements', 'alpha.id.md');
+      const formal = await fs.readFile(formalFile, 'utf8');
+      await fs.writeFile(path.join(candidate, 'build.md'), '# Edited the Candidate plan\n');
+      await vi.waitFor(async () => expect((await current()).candidate?.sourceFingerprint)
+        .not.toBe(initial.candidate?.sourceFingerprint), { timeout: 5_000 });
+      await fs.writeFile(changeFile, sectionDelta('Updated Section'));
+      await vi.waitFor(async () => expect((await current()).changes[change]?.contracts?.['alpha.id'])
+        .toContain('Updated Section'), { timeout: 5_000 });
+      await fs.writeFile(formalFile, formal.replace('The system SHALL preserve', 'The system SHALL continue to preserve'));
+      await vi.waitFor(async () => expect((await current()).model.contracts['alpha.id'])
+        .toContain('continue to preserve'), { timeout: 5_000 });
+    }).execute(root);
+  }, 20_000);
+
   it('publishes a full refresh when Formal disappears while the Browser is open', async ctx => {
     if (!(await fsWatchSupported())) return ctx.skip();
     await writeProjectModel(tempDir, minimalModel());
@@ -1203,6 +1219,43 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
       } finally { noBackup.mockRestore(); }
     }, 10_000);
   }
+
+  it.each(['write', 'rename'] as const)('starts with an independent Candidate after initial manifest %s fails', async fault => {
+    await writeBaseModel(tempDir);
+    const candidateRoot = await writeCandidateSource(tempDir);
+    await writeModel(candidateRoot, minimalModel());
+    await writeChangeDelta(tempDir, 'test-change', { 'elements/alpha.md': sectionDelta('New behavior') });
+    const write = fs.writeFile.bind(fs);
+    const rename = fs.rename.bind(fs);
+    const message = `Initial manifest ${fault} failed`;
+    const writer = vi.spyOn(fs, 'writeFile').mockImplementation(async (file, ...args) => {
+      if (fault === 'write' && /xirang-change-manifest[.]json[.].*[.]tmp$/.test(String(file))) throw new Error(message);
+      await write(file, ...args);
+    });
+    const publisher = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (fault === 'rename' && path.basename(String(to)) === 'xirang-change-manifest.json') throw new Error(message);
+      await rename(from, to);
+    });
+    const launch = vi.fn<ViewLauncher>().mockImplementation(async ({ changeManifestFile, startupManifestFallback }) => {
+      await expect(fs.stat(changeManifestFile)).rejects.toMatchObject({ code: 'ENOENT' });
+      const fallback = startupManifestFallback?.('Missing primary manifest');
+      expect(fallback?.model).toMatchObject({ valid: false, targetUnavailable: true,
+        diagnostics: [expect.objectContaining({ message, code: 'VIEW_RUNTIME_REFRESH_FAILED' })] });
+      expect(fallback?.candidate).toMatchObject({ valid: true, comparisonUnavailable: true, contracts: expect.any(Object) });
+      expect(fallback?.candidate?.diff).toBeUndefined();
+      expect(fallback?.changes['test-change']).toMatchObject({ valid: false, targetUnavailable: true });
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await new ViewCommand(launch).execute(tempDir);
+      expect(launch).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledWith(expect.stringContaining(message));
+    } finally {
+      writer.mockRestore();
+      publisher.mockRestore();
+      error.mockRestore();
+    }
+  });
 
   it('reports both publication errors if it cannot launch a diagnostic fallback', async () => {
     await writeProjectModel(tempDir, minimalModel());

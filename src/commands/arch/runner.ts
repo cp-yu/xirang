@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { diagnostic } from '../../utils/output.js';
+import { describeError, diagnostic } from '../../utils/output.js';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ export type LikeC4Runner = (args: string[], options?: {
   json?: boolean;
   captureFailureOutput?: boolean;
   onServerReady?: (send: (message: object) => void) => void;
+  startupManifestFallback?: (message: string) => object;
 }) => Promise<void>;
 
 // The LikeC4 CLI loads its runtime dependencies (language-server, language-services,
@@ -115,8 +116,15 @@ export const runLikeC4: LikeC4Runner = async (args, options = {}) => {
       report(chunk);
     });
     child.on('message', message => {
-      const event = message as { type?: string; urls?: { local: string[]; network: string[] } };
-      if (event.type === 'xirang-server-ready' && event.urls) {
+      const event = message as { type?: string; message?: string; urls?: { local: string[]; network: string[] } };
+      if (event.type === 'xirang-request-startup-fallback' && typeof event.message === 'string') {
+        try {
+          const manifest = options.startupManifestFallback?.(event.message);
+          send({ type: 'xirang-startup-fallback', manifest });
+        } catch (error) {
+          send({ type: 'xirang-startup-fallback', error: describeError(error) });
+        }
+      } else if (event.type === 'xirang-server-ready' && event.urls) {
         options.onServerReady?.(send);
         if (options.json) console.log(JSON.stringify({ urls: event.urls }));
         else for (const url of [...event.urls.local, ...event.urls.network]) console.log(url);

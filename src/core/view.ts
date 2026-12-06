@@ -30,6 +30,7 @@ export interface ViewLaunchOptions {
   projectRoot: string;
   likec4SourceDir: string;
   changeManifestFile: string;
+  startupManifestFallback?: (message: string) => ViewRuntimeSnapshot;
   setRefreshFailureReporter?: (report: (revision: number, issue: ChangeDiagnostic) => void) => void;
   listen?: string;
   port?: number;
@@ -58,7 +59,9 @@ export function findXirangProjectRoot(startPath: string): string | undefined {
   }
 }
 
-export const launchEmbeddedLikeC4: ViewLauncher = async ({ likec4SourceDir, changeManifestFile, setRefreshFailureReporter, listen, port, json }) => {
+export const launchEmbeddedLikeC4: ViewLauncher = async ({
+  likec4SourceDir, changeManifestFile, startupManifestFallback, setRefreshFailureReporter, listen, port, json,
+}) => {
   const args = [
     'start',
     likec4SourceDir,
@@ -71,9 +74,13 @@ export const launchEmbeddedLikeC4: ViewLauncher = async ({ likec4SourceDir, chan
   if (port !== undefined) {
     args.push('--port', String(port));
   }
-  await runLikeC4(args, { json, ...(setRefreshFailureReporter ? {
-    onServerReady: send => setRefreshFailureReporter((revision, issue) => send({ type: 'xirang-refresh-failed', revision, issue })),
-  } : {}) });
+  await runLikeC4(args, {
+    json,
+    ...(startupManifestFallback ? { startupManifestFallback } : {}),
+    ...(setRefreshFailureReporter ? {
+      onServerReady: send => setRefreshFailureReporter((revision, issue) => send({ type: 'xirang-refresh-failed', revision, issue })),
+    } : {}),
+  });
 };
 
 function runtimeLikeC4(model: SemanticModel): { likec4Sources: Record<string, string>; likec4ElementPaths: Record<string, string> };
@@ -562,8 +569,7 @@ export async function buildViewRuntimeSnapshot(
   };
 }
 
-async function writeViewRuntimeSnapshot(snapshot: ViewRuntimeSnapshot, directory: string): Promise<string> {
-  const target = path.join(directory, 'xirang-change-manifest.json');
+async function writeViewRuntimeSnapshot(snapshot: ViewRuntimeSnapshot, target: string): Promise<void> {
   const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
   try {
     await fs.writeFile(temporary, JSON.stringify(snapshot));
@@ -571,7 +577,7 @@ async function writeViewRuntimeSnapshot(snapshot: ViewRuntimeSnapshot, directory
     for (let retryDelay = 10; ; retryDelay *= 2) {
       try {
         await fs.rename(temporary, target);
-        return target;
+        return;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EPERM' || retryDelay > 80) throw error;
         await delay(retryDelay);
@@ -587,18 +593,12 @@ async function writeViewRuntimeSnapshot(snapshot: ViewRuntimeSnapshot, directory
   }
 }
 
-/**
- * Normalizes a filesystem watcher path to a forward-slash, relative-to-XIRANG_DIR string.
- * Handles both POSIX and Windows separators so the same detection keys work on all platforms.
- */
-export function normalizeWatcherPath(raw: Buffer | string, root?: string): string | null {
-  const value = raw.toString().replace(/\\/g, '/');
-  if (!root) return value;
-  const rootPath = path.resolve(root);
-  const absolute = path.resolve(rootPath, value);
-  const relative = path.relative(rootPath, absolute);
-  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return null;
-  return relative.split(path.sep).join('/');
+/** Check containment using native path semantics before producing the portable detection key. */
+export function normalizeWatcherPath(raw: Buffer | string, root: string, filesystemPath = path): string | null {
+  const absolute = filesystemPath.resolve(root, raw.toString());
+  const relative = filesystemPath.relative(root, absolute);
+  if (relative === '..' || relative.startsWith(`..${filesystemPath.sep}`) || filesystemPath.isAbsolute(relative)) return null;
+  return relative.split(filesystemPath.sep).join('/');
 }
 
 export function changeFromWatcherPath(normalized: string): string | null {
@@ -724,7 +724,17 @@ export class ViewCommand {
         runtimeSnapshot = withoutUnpublishedFormal(runtimeSnapshot, model, {}, issue);
         diagnostic(`View cache publication failed: ${issue.message}`, issue.code, options.json);
       }
-      const changeManifestFile = await writeViewRuntimeSnapshot(runtimeSnapshot, snapshotDirectory);
+      const changeManifestFile = path.join(snapshotDirectory, 'xirang-change-manifest.json');
+      const manifestIssue = (message: string): ChangeDiagnostic => ({
+        level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message,
+      });
+      let startupWriteIssue: ChangeDiagnostic | undefined;
+      try {
+        await writeViewRuntimeSnapshot(runtimeSnapshot, changeManifestFile);
+      } catch (error) {
+        startupWriteIssue = manifestIssue(describeError(error));
+        diagnostic(`View manifest publication failed: ${startupWriteIssue.message}`, startupWriteIssue.code, options.json);
+      }
       let revision = 0;
       let reportRefreshFailure: ((revision: number, issue: ChangeDiagnostic) => void) | undefined;
       let pendingRefreshFailure: { revision: number; issue: ChangeDiagnostic } | undefined;
@@ -733,7 +743,7 @@ export class ViewCommand {
         else pendingRefreshFailure = { revision, issue };
         diagnostic(`${label}: ${issue.message}`, issue.code, options.json);
       };
-      let retryAll = false;
+      let retryAll = !!startupWriteIssue;
       const refresh = () => {
         refreshing = refreshing.then(async () => {
           if (!hasPendingRefresh()) return;
@@ -774,7 +784,7 @@ export class ViewCommand {
           }
           next = { ...next, refreshRevision };
           try {
-            await writeViewRuntimeSnapshot(next, snapshotDirectory);
+            await writeViewRuntimeSnapshot(next, changeManifestFile);
           } catch (error) {
             for (const directory of written) published.delete(directory);
             throw error;
@@ -784,23 +794,36 @@ export class ViewCommand {
           pendingRefreshFailure = undefined;
         }).catch(error => {
           retryAll = true;
-          reportFailure(revision, { level: 'ERROR', code: 'VIEW_RUNTIME_REFRESH_FAILED', path: changeManifestFile, message: describeError(error) }, 'View refresh failed');
+          reportFailure(revision, manifestIssue(describeError(error)), 'View refresh failed');
         });
       };
-      // Reconcile watcher events observed during the initial build before serving the manifest.
-      refresh();
-      await refreshing;
-      scheduleRefresh = () => {
-        if (refreshTimer) clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(refresh, 75);
+      const startRefreshing = () => {
+        scheduleRefresh = () => {
+          if (refreshTimer) clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(refresh, 75);
+        };
+        if (hasPendingRefresh()) scheduleRefresh();
       };
-      if (hasPendingRefresh()) scheduleRefresh();
+      if (!startupWriteIssue) {
+        // Reconcile watcher events observed during the initial build before serving the manifest.
+        refresh();
+        await refreshing;
+        startRefreshing();
+      }
+      const startupSnapshot = runtimeSnapshot;
       await this.launch({
         projectRoot,
         likec4SourceDir: live,
         changeManifestFile,
+        startupManifestFallback: message => {
+          const issue = startupWriteIssue ?? manifestIssue(message);
+          // A failed handoff did not publish Formal. Only independent, validated sources may be displayed.
+          const model = buildSemanticModelSource(undefined, projectRoot, [issue]);
+          return withoutUnpublishedFormal(startupSnapshot, model, {}, issue);
+        },
         setRefreshFailureReporter: report => {
           reportRefreshFailure = report;
+          if (startupWriteIssue) startRefreshing();
           if (pendingRefreshFailure) {
             report(pendingRefreshFailure.revision, pendingRefreshFailure.issue);
             pendingRefreshFailure = undefined;

@@ -19,6 +19,20 @@ it('versions accepted content across all sources, but not failed publication sta
   expect(publishedSnapshotHash({ ...manifest, changes: { next: { contracts: { a: 'Updated Change' } } } })).not.toBe(original)
 })
 
+it('keeps the same version for distinct failed attempts that retain the published comparison', () => {
+  const diff = { entries: [{ kind: 'section', identity: 'greeting', operation: 'MODIFIED' as const }] }
+  const manifest: XirangRuntimeManifestSnapshot = {
+    version: 5, modelFingerprint: 'formal', model: {}, authoredViews: {}, changes: { next: { diff } },
+  }
+  const original = publishedSnapshotHash(manifest)
+  for (const message of ['Invalid Section', 'Unrecognized operation']) {
+    const diagnostics = [{ message }]
+    const failed = { valid: false, lastPublished: true, diagnostics, diff: { ...diff, valid: false, diagnostics } }
+    expect(publishedSnapshotHash({ ...manifest, changes: { next: failed } })).toBe(original)
+  }
+  expect(publishedSnapshotHash({ ...manifest, changes: { next: { diff: { entries: [] } } } })).not.toBe(original)
+})
+
 it('rejects invalid generated targets and comparisons without discarding independent valid sources', async () => {
   const valid = {
     'model.c4': 'specification { element system } model { root = system "Root" }',

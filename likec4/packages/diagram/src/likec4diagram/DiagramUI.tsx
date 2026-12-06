@@ -618,10 +618,11 @@ function XirangArchitectureOverlay() {
   const refreshIssue = manifest?.refreshIssue
   const hasSourceError = selected.diagnostics.some(item => item.level === 'ERROR')
   const projectionError = hasSourceError ? undefined : selected.projectionError
-  const diagnostics = (refreshIssue || projectionError || selected.diagnostics.length > 0) && (
+  const lastPublished = selected.projection && (refreshIssue || (!invalidFormal && selected.lastPublished))
+  const diagnostics = (refreshIssue || lastPublished || projectionError || selected.diagnostics.length > 0) && (
     <Stack gap={2} role={refreshIssue || projectionError || hasSourceError ? 'alert' : 'status'}>
       {refreshIssue && <Text size="xs" c="red">{refreshIssue.message}</Text>}
-      {refreshIssue && selected.projection && <Text size="xs">Showing the last published view, not the current result.</Text>}
+      {lastPublished && <Text size="xs">Showing the last published view, not the current result.</Text>}
       {projectionError && <Text size="xs" c="red">{projectionError}</Text>}
       {selected.diagnostics.map((diagnostic, index) => (
         <Text key={index} size="xs" c={diagnostic.level === 'ERROR' ? 'red' : 'yellow'}>{xirangDiagnosticMessage(diagnostic)}</Text>

@@ -263,6 +263,12 @@ test('file exports distinguish retained results from current read-only targets',
       await expect(page.getByRole('alert')).toContainText('title must be a string')
       await expect(page.getByRole('alert')).toContainText('Formal comparison unavailable')
       await expect(page.getByText('Showing the last published view, not the current result.')).toHaveCount(0)
+
+      const focus = model === 'candidate' ? '&focus=perspective.browser' : ''
+      await page.goto(`/view/full-model/?model=${model}&mode=complete${focus}`)
+      await expect(page.getByText(expected, { exact: true }).first()).toBeVisible()
+      await expect(page.getByText('Formal comparison unavailable', { exact: true }).first()).toBeVisible()
+      await expect(page.getByText('Showing the last published view, not the current result.')).toHaveCount(0)
     }
   } finally {
     await fs.writeFile(file, original)
@@ -283,28 +289,71 @@ test('shows the selected Section error even with the Change panel collapsed', as
   try {
     await fs.writeFile(file, valid)
     await expect.poll(async () => (await snapshot(request)).changes[name]?.valid).toBe(true)
-    await page.goto(`/view/full-model/?model=change:${name}&mode=complete`)
+    const before = await snapshot(request)
+    await page.goto(`/view/full-model/?model=change:${name}&mode=complete&focus=capability.drill`)
     const panel = page.locator('[data-xirang-change-panel]')
+    const lastPublished = panel.getByText('Showing the last published view, not the current result.')
     await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
     const collapse = panel.getByRole('button', { name: 'Collapse Change panel' })
     if (await collapse.isVisible()) await collapse.click()
     await expect(panel).toHaveAttribute('data-xirang-change-panel-collapsed', 'true')
 
-    await fs.writeFile(file, `${base}${section}Non-normative wording.\n`)
-    await expect(panel.getByText('Invalid', { exact: true })).toBeVisible()
-    await expect(panel.getByText(/Export Requirement.*must contain SHALL or MUST/)).toBeVisible()
+    for (const title of ['Export Requirement', 'Another Invalid Requirement']) {
+      const previous = await snapshot(request)
+      await fs.writeFile(file, `${base}${section.replace('Export Requirement', title)}Non-normative wording.\n`)
+      await expect(panel.getByText('Invalid', { exact: true })).toBeVisible()
+      await expect(panel.getByText(new RegExp(`${title}.*must contain SHALL or MUST`))).toBeVisible()
+      const current = await snapshot(request)
+      expect(current.diagnosticRevision).toBeGreaterThan(previous.diagnosticRevision)
+      expect(current.snapshotHash).toBe(before.snapshotHash)
+      await expect(lastPublished).toBeVisible()
+      await expect(page.getByText('Assistant Capability', { exact: true }).first()).toBeVisible()
+    }
     await panel.getByRole('button', { name: 'Expand Change panel' }).click()
-    await expect(panel.getByText(/Export Requirement.*must contain SHALL or MUST/)).toBeVisible()
+    await expect(panel.getByText(/Another Invalid Requirement.*must contain SHALL or MUST/)).toBeVisible()
 
     await fs.writeFile(file, valid)
     await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
     await expect(panel.getByText(/must contain SHALL or MUST/)).toHaveCount(0)
+    await expect(lastPublished).toHaveCount(0)
   } finally {
     await fs.rm(directory, { recursive: true, force: true })
     await expect.poll(async () => (await snapshot(request)).changes[name]).toBeUndefined()
   }
 })
 
+
+test('identifies the retained Candidate when its current declaration is invalid', async ({ page, request }) => {
+  const file = path.join(modelRoot, 'candidate/elements/capability.new-in-candidate.md')
+  const original = await fs.readFile(file, 'utf8')
+  const before = await snapshot(request)
+  try {
+    await page.goto('/view/full-model/?model=candidate&mode=complete&focus=perspective.browser')
+    const panel = page.locator('[data-xirang-change-panel]')
+    const title = page.getByText('New Candidate Capability', { exact: true }).first()
+    const lastPublished = panel.getByText('Showing the last published view, not the current result.')
+    await expect(title).toBeVisible()
+    await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
+    await expect(lastPublished).toHaveCount(0)
+    const collapse = panel.getByRole('button', { name: 'Collapse Change panel' })
+    if (await collapse.isVisible()) await collapse.click()
+    await expect(panel).toHaveAttribute('data-xirang-change-panel-collapsed', 'true')
+
+    await fs.writeFile(file, original.replace(/^title: .+$/m, 'title: 7'))
+    await expect(panel.getByText('Invalid', { exact: true })).toBeVisible()
+    await expect(panel.getByText(/title must be a string/)).toBeVisible()
+    await expect(title).toBeVisible()
+    await expect(lastPublished).toBeVisible()
+    expect((await snapshot(request)).snapshotHash).toBe(before.snapshotHash)
+
+    await fs.writeFile(file, original)
+    await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
+    await expect(lastPublished).toHaveCount(0)
+  } finally {
+    await fs.writeFile(file, original)
+    await expect.poll(async () => (await snapshot(request)).snapshotHash).toBe(before.snapshotHash)
+  }
+})
 
 test('structural exports use the selected source and complete authored boundary', async ({ page, request }) => {
   test.setTimeout(65000)
