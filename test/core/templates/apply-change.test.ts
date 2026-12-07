@@ -15,10 +15,7 @@ import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/co
 import { describe, expect, it } from 'vitest';
 
 import { getApplyChangeSkillTemplate } from '../../../src/core/templates/workflows/apply-change.js';
-import { getXirangProposeSkillTemplate } from '../../../src/core/templates/workflows/propose.js';
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
-import { assembleGuidance } from '../../../src/core/templates/guidance-source.js';
-import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 
 // Exercise the command supplied by the generated dispatch rule, including its actual cwd and flags.
 function readQualityHistory(cwd: string, args: string[]) {
@@ -78,7 +75,7 @@ describe('apply change workflow template', () => {
 
   it('keeps the generated apply reference set complete', () => {
     const references = getApplyChangeSkillTemplate().referenceFiles ?? [];
-    expect(references).toHaveLength(19);
+    expect(references).toHaveLength(21);
     for (const reference of references) {
       expect(reference.content.length).toBeGreaterThan(0);
     }
@@ -123,15 +120,6 @@ describe('apply change workflow template', () => {
     expect(handoff).toContain('The byte and status checks are required even when no commit is needed');
   });
 
-  it('queries the Semantic Model by identity before implementation', () => {
-    const instructions = workflowReference(getApplyChangeSkillTemplate(), 'apply/implementation');
-    expect(instructions).toContain('xirang arch impact <identity> --depth 2 --json');
-    expect(instructions).toContain('xirang arch query <selected-identities...> --contract --json');
-    expect(instructions).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
-    expect(instructions).not.toContain('elementId');
-    expect(instructions).not.toContain('owned Specs');
-  });
-
   it('routes recovery through impact discovery before batch semantic reads', () => {
     const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
     const impactIndex = preparation.indexOf('xirang arch impact <identity> --depth <n> --json');
@@ -167,6 +155,8 @@ describe('apply change workflow template', () => {
       'references/apply/isolation-current-branch.md',
       'references/apply/design-revision.md',
       'references/apply/partial-review.md',
+      'references/implementation/coding.md',
+      'references/experiments/routing.md',
       'references/apply/implementation.md',
       'references/apply/repeated-failure.md',
       'references/apply/output.md',
@@ -267,29 +257,6 @@ describe('apply change workflow template', () => {
     }
     expect(preparation).toContain('MUST NOT read the other two');
     expect(preparation).toContain('Do not read the selected reference during Preparation');
-  });
-
-  it('projects shared guarantee guidance and coverage criteria to their consumers only', () => {
-    const guaranteeCheck = assembleGuidance(guidancePlaceholders['contract-behavior-guidance'](), guidancePlaceholders);
-    const criterion = guidancePlaceholders['open-ended-reach']().body;
-    expect(guaranteeCheck).toContain('xirang config project --read reach');
-    expect(criterion.trim()).not.toBe('');
-    expect(guaranteeCheck).toContain(criterion);
-
-    const apply = getApplyChangeSkillTemplate();
-    const implementation = workflowReference(apply, 'apply/implementation');
-    const reviewer = getReviewerSubagentTemplate().prompt;
-    const propose = getXirangProposeSkillTemplate().instructions;
-    const common = getCommonSkillTemplate().instructions;
-    expect(apply.instructions).not.toContain(criterion);
-    expect(implementation).toContain(guaranteeCheck);
-    expect(reviewer).toContain(guaranteeCheck);
-    expect(propose).not.toContain(guaranteeCheck);
-    expect(common).not.toContain(guaranteeCheck);
-    for (const surface of [implementation, reviewer, propose]) {
-      expect(surface.split(criterion)).toHaveLength(2);
-    }
-    expect(common).not.toContain(criterion);
   });
 
   it('omits the retired correction instruction from Apply and its references', () => {

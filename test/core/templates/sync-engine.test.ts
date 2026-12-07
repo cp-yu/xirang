@@ -5,6 +5,8 @@ import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { gunzipSync } from 'zlib';
+import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
+import { parse as parseToml } from 'smol-toml';
 import { parse as parseYaml } from 'yaml';
 
 import { generateSubagentContent, type SubagentTemplate } from '../../../src/core/shared/subagent-generation.js';
@@ -84,7 +86,7 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     await ArtifactSyncEngine.retireProjectReferences(testDir);
     for (const name of Object.keys(previous)) expect(await fs.readFile(path.join(references, name), 'utf8')).toBe('User-owned guidance');
     const common = await fs.readFile(path.join(testDir, '.pi', 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
-    expect(common).toContain('xirang config project --select context --json');
+    expect(common).toContain('xirang config project --select context');
     expect(await exists(path.join(references, 'configuration/edit.md'))).toBe(true);
     expect(await exists(path.join(references, 'artifacts/semantic-delta.md'))).toBe(true);
     for (const name of ['xirang-propose', 'xirang-snack']) {
@@ -122,13 +124,17 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
         fs.stat(path.join(testDir, toolDir, 'skills', 'xirang-explore', 'SKILL.md'))
       ).resolves.toBeDefined();
 
+      const foundation = guidancePlaceholders['common-foundation']().body;
+      const common = await fs.readFile(path.join(testDir, toolDir, 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
+      expect(common).toContain(foundation);
       for (const name of [
         'xirang-reviewer',
         'xirang-optimizer',
       ]) {
-        await expect(
-          fs.stat(path.join(testDir, toolDir, 'agents', `${name}.${ext}`))
-        ).resolves.toBeDefined();
+        const agent = await fs.readFile(path.join(testDir, toolDir, 'agents', `${name}.${ext}`), 'utf8');
+        const prompt = ext === 'toml' ? String(parseToml(agent).developer_instructions) : agent;
+        expect(prompt).toContain(foundation);
+        expect(prompt).not.toMatch(/xirang-common|\| Stage \| Skill \|/);
         expect(await exists(path.join(testDir, toolDir, 'skills', name, 'SKILL.md'))).toBe(false);
       }
     }

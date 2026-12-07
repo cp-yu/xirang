@@ -331,19 +331,6 @@ describe('propose template post-validation flow', () => {
     expect(body).not.toContain('announce each artifact');
   });
 
-  it('delivers one shared configuration-use protocol to artifact authors', () => {
-    const template = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing'));
-    const guidance = getCommonSkillTemplate().instructions;
-    expect(guidance).toContain('xirang config project --select context --json');
-    expect(template.referenceFiles?.some(file => file.path === 'references/configuration-use.md')).toBe(false);
-    expect(guidance).toMatch(/proseLanguage[^\n]*context[^\n]*all applicable artifacts/);
-    expect(guidance).toMatch(/rules\[artifactId\][^\n]*only[^\n]*matching artifact/);
-    expect(guidance).toMatch(/additive[^\n]*built-in Definition, Guidance and Template[^\n]*never as replacements/);
-    expect(guidance).toContain('MODIFIED Section must use its exact existing title');
-    expect(guidance).toContain('Preserve canonical tokens:');
-    expect(guidance).toContain('With no language override, retain default writing behavior.');
-  });
-
   it.each([
     ['role permissions', /read-only role[^.]*read-only/i],
     ['lasting authorization', /explicit lasting preference[^.]*authorizes persistence[^.]*without another save confirmation/i],

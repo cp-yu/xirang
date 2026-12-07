@@ -389,7 +389,8 @@ describe('built Record CLI workflow', () => {
     run(root, ['new', 'change', name]);
     const validate = `xirang validate --change ${name} --json`;
     const scaffold = run(root, ['status', '--change', name, '--json']);
-    expect(scaffold).toMatchObject({ state: 'blocked', targetSource: { artifact: 'semantic-delta', validate },
+    expect(scaffold).not.toHaveProperty('targetSource');
+    expect(scaffold).toMatchObject({ state: 'blocked',
       artifacts: expect.arrayContaining([expect.objectContaining({ id: 'semantic-delta', outputs: [] })]) });
     run(root, ['record', 'bind', filename, '--change', name, '--json']);
     const coverage = await input(root, 'coverage.json', { entries: [{ identity: entry.identity, result: 'covered', details: [
@@ -405,23 +406,23 @@ describe('built Record CLI workflow', () => {
     run(root, ['validate', '--change', name, '--preview', '--json']);
     run(root, ['record', 'coverage', filename, '--change', name, '--from', coverage, '--json']);
     const status = run(root, ['status', '--change', name, '--json']);
-    expect(status).toMatchObject({ records: [{ filename, coverage: 'current' }], targetSource: { artifact: 'semantic-delta', validate } });
+    expect(status).toMatchObject({ records: [{ filename, coverage: 'current' }] });
     const placeholder = path.join(formal, 'relationships', '.gitkeep');
     await fs.mkdir(path.dirname(placeholder), { recursive: true });
     await fs.writeFile(placeholder, '');
-    expect(run(root, ['status', '--change', name, '--json'])).toMatchObject({ records: [{ filename, coverage: 'current' }], targetSource: status.targetSource });
+    expect(run(root, ['status', '--change', name, '--json'])).toMatchObject({ records: [{ filename, coverage: 'current' }] });
     expect(run(root, ['arch', 'search', 'unmatched', '--json'])).toEqual(search);
     await fs.rm(formal, { recursive: true });
-    const source = status.artifacts.find((artifact: { id: string }) => artifact.id === status.targetSource.artifact);
+    const source = status.artifacts.find((artifact: { id: string }) => artifact.id === 'semantic-delta');
     expect(source.outputs).toEqual(expect.arrayContaining([
       ['.xirang', 'changes', name, 'elements', `${id}.md`].join('/'),
       ['.xirang', 'changes', name, 'metamodel', 'product.md'].join('/'),
     ]));
-    expect(run(root, ['status', '--change', name])).toContain(validate);
+    expect(run(root, ['status', '--change', name])).not.toContain('Target source:');
     const competingRoot = path.join(root, '.xirang', 'changes', name, 'elements', 'another.md');
     await fs.writeFile(competingRoot, added(elementUnit({ identity: 'another', kind: 'product', parent: null })));
     expect(run(root, ['status', '--change', name, '--json'])).toMatchObject({
-      targetSource: { artifact: 'semantic-delta', validate }, records: [{ filename, coverage: 'stale' }],
+      records: [{ filename, coverage: 'stale' }],
     });
     const rejected = spawnSync(process.execPath, [cli, ...validate.split(' ').slice(1)], { cwd: root, encoding: 'utf8' });
     expect(rejected.status).toBe(1);

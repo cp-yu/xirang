@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 提供 `xirang expected` 期望状态投影，并移除 status 的目标读源提示
+- [x] G1: 提供 `xirang expected` 期望状态投影，并移除 status 的目标读源提示
   - Contract: `expected-command` / Section "编译 Change 后投影目标"
   - Contract: `expected-command` / Section "默认输出改动索引"
   - Contract: `expected-command` / Section "按 identity 投影期望内容"
@@ -12,7 +12,7 @@
   - Contract: `status-command` / Section "指出首个 Change 的目标读源"
   - Verify: Formal 为空与非空两种项目都能投影；`status --change` 的文本与 JSON 在 Formal 为空时也不再出现目标读源提示或 `targetSource`；`xirang --help` 列出 `expected`，其 `--help` 只说明调用方式，shell 补全可对第一个参数补全活动 Change；`validate --change --preview` 输出不变。
 
-- [ ] G2: 按公共基础与主 Agent 部分生成 common 与内部角色制品，并交付迁出的四份 reference
+- [x] G2: 按公共基础与主 Agent 部分生成 common 与内部角色制品，并交付迁出的四份 reference
   - Contract: `skill-generation` / Section "Business Logic"
   - Contract: `skill-generation` / Section "Key Acceptance Cases"
   - Contract: `skill-generation` / Section "阶段指导渐进开放"

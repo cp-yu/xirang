@@ -7,6 +7,7 @@ export interface SkillTemplate {
   description: string;
   instructions: string;
   referenceFiles?: SkillReferenceFile[];
+  referenceDependencies?: SkillReferenceFile[];
   license?: string;
   compatibility?: string;
   metadata?: Record<string, string>;

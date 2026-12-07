@@ -53,7 +53,7 @@ describe('xirang archive skill content', () => {
   it('states archive consumes git policy from project config command output', () => {
     const instructions = readReference('references/archive/git-handoff.md');
 
-    expect(instructions).toContain('xirang config project --select git --json');
+    expect(getArchiveChangeSkillTemplate().instructions).toContain('xirang config project --select git');
     expect(instructions).toContain('git.commitMessage.archive');
     expect(instructions).toContain('git.commitMessage.merge');
     expect(getArchiveChangeSkillTemplate().instructions).toContain('git.merge.strategy');
@@ -105,7 +105,7 @@ describe('xirang archive skill content', () => {
     const stageReads = [
       /^Before doing stage work, (?:load|read) the xirang-common skill\b/i,
       /^Keep the selected stage while (?:loading|reading) it; do not route back or (?:load|read) this stage again\.$/i,
-      /^(?:Read|Load) this stage's additional guidance with `xirang config project --select stageRules\.archive --json`\.$/i,
+      /^(?:Read|Load) this stage's additional guidance with `xirang config project --select stageRules\.archive`\.$/i,
       /^For workflow-managed writes, (?:read|load) the resolved file definition before its instruction and template, and MUST NOT copy definitions, config projections, or reasoning into artifacts\.$/i,
       /^Only (?:when|if) the user explicitly (?:requests abandonment|asks to abandon(?: the Change)?), (?:read|load) `\.xirang\/references\/archive\/abandon\.md`\.$/i,
       /^In a Git repository, (?:read|load) `\.apply-isolation\.json` before running the archive CLI and retain its validated `method`, `branchName`, `originalBranch`, `worktreePath`, and `sourceRoot` values\.$/i,

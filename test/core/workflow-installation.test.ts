@@ -1,3 +1,4 @@
+import { GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../../src/core/project-config.js';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs/promises';
@@ -7,7 +8,6 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
 import { WorkflowManifestRegistry } from '../../src/core/templates/manifest/index.js';
 import { AI_TOOLS } from '../../src/core/config.js';
 import { projectReferenceRoutes } from '../helpers/common-guidance.js';
@@ -633,7 +633,7 @@ describe('workflow installation planning', () => {
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(17);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(18);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);
@@ -935,7 +935,7 @@ describe('workflow installation planning', () => {
     );
     for (const reference of applyReferences) {
       const referencePath = path.join(testDir, '.xirang', 'references', reference.path.slice('references/'.length));
-      if (['references/debugging/diagnosis.md', 'references/implementation/code-retirement.md'].includes(reference.path)) {
+      if (['references/debugging/diagnosis.md', 'references/implementation/code-retirement.md', 'references/implementation/coding.md'].includes(reference.path)) {
         expect.soft(planned.skillFiles).toContain(referencePath);
         await expect.soft(fs.readFile(referencePath, 'utf8')).resolves.toContain(reference.content.trim());
       } else {
@@ -1067,47 +1067,6 @@ describe('workflow installation planning', () => {
       expect(result.error).toBeUndefined();
     });
 
-    async function handoffRows(file: string, heading?: string) {
-      const content = await fs.readFile(file, 'utf8');
-      const tree = unified().use(remarkParse).use(remarkGfm).parse(content);
-      let section = tree.children;
-      if (heading) {
-        const start = section.findIndex(node => node.type === 'heading' &&
-          node.children.some(child => child.type === 'text' && child.value === heading));
-        expect(start, file).toBeGreaterThanOrEqual(0);
-        section = section.slice(start + 1);
-        const end = section.findIndex(node => node.type === 'heading');
-        if (end >= 0) section = section.slice(0, end);
-      }
-      const tables = section.filter(node => node.type === 'table');
-      expect(tables).toHaveLength(1);
-      // Codes in the table are the cases and their outcomes, not a snapshot of explanatory prose.
-      const [header, ...rows] = tables[0].children.map(row => row.children.map(cell =>
-        cell.children.flatMap(node => node.type === 'inlineCode' ? [node.value] : [])));
-      return { header, rows: rows.map(row => row.map(cell => cell.sort())) };
-    }
-
-    it('decides default Archive for missing or invalid Seal and each existing authorization case', async () => {
-      const { rows } = await handoffRows(path.join(testDir, '.xirang', 'references', 'apply', 'output.md'));
-      expect(rows).toHaveLength(3);
-      expect(rows).toEqual(expect.arrayContaining([
-        [['invalid-seal', 'missing-seal'], ['any-authorization'], ['stop-default-delivery']],
-        [['valid-seal'], ['apply-only'], ['offer-archive-skill']],
-        [['valid-seal'], ['archive-already-authorized-separately', 'archive-authorized-in-same-request'], ['enter-archive-without-reasking']],
-      ]));
-    });
-
-    it('routes each explicit design gap to the proper outcome with and without Explore authorization', async () => {
-      const { header, rows } = await handoffRows(path.join(testDir, '.pi', 'skills', 'xirang-propose', 'SKILL.md'), 'Stage handoff');
-      expect(header).toEqual([[], ['explore-not-authorized'], ['explore-authorized']]);
-      expect(rows).toHaveLength(2);
-      expect(rows).toEqual(expect.arrayContaining([
-        [['isolated-gap'], ['confirm-in-propose'], ['confirm-in-propose']],
-        [['direction-reconsideration-needed', 'feasibility-experiment-needed', 'other-substantial-gap', 'substantial-redesign-needed'],
-          ['recommend-explore-and-pause'], ['enter-explore']],
-      ]));
-    });
-
     it.each([
       ['records', 'write.md', 'xirang-propose'],
       ['propose', 'drafting.md', 'xirang-propose'],
@@ -1118,7 +1077,8 @@ describe('workflow installation planning', () => {
       const locators = nodes.flatMap(node =>
         node.type === 'inlineCode' && node.value?.endsWith('#stage-handoff') ? [node.value] : []);
       expect(locators).toEqual([`${skill}#stage-handoff`]);
-      await handoffRows(path.join(testDir, '.pi', 'skills', skill, 'SKILL.md'), 'Stage handoff');
+      const target = await fs.readFile(path.join(testDir, '.pi', 'skills', skill, 'SKILL.md'), 'utf8');
+      expect(target).toMatch(/^## Stage handoff$/m);
     });
   });
 
@@ -1174,13 +1134,17 @@ describe('workflow installation planning', () => {
         await expect(fs.lstat(siblingReferences), siblingReferences).rejects.toMatchObject({ code: 'ENOENT' });
       }
       const bodies = await Promise.all([...artifacts.skillFiles, ...artifacts.agentFiles].map(file => fs.readFile(file, 'utf8')));
-      const pending = bodies.flatMap(projectReferenceRoutes);
+      // A configuration-backed read reaches the configured reference, not a hardcoded path.
+      const routes = (body: string) => [...projectReferenceRoutes(body), ...GUIDANCE_FIELDS
+        .filter(field => body.includes(`xirang config project --read ${field}`))
+        .map(field => PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field])];
+      const pending = bodies.flatMap(routes);
       const delivered = new Set(names);
       const links = new Set<string>();
       for (const link of pending) {
         if (links.has(link)) continue;
         links.add(link);
-        if (delivered.has(link)) pending.push(...projectReferenceRoutes(await fs.readFile(path.join(testDir, link), 'utf8')));
+        if (delivered.has(link)) pending.push(...routes(await fs.readFile(path.join(testDir, link), 'utf8')));
       }
       expect([...links].sort()).toEqual(names.sort());
     },

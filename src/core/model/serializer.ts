@@ -7,6 +7,7 @@ import type {
   Relationship,
   RelationshipKind,
   SemanticModel,
+  Section,
 } from './types.js';
 
 function unit(frontmatter: string, body: string): string {
@@ -15,17 +16,17 @@ function unit(frontmatter: string, body: string): string {
 
 export function serializeContract(element: ModelElement): string {
   if (element.sections.length === 0) return '';
-  const parts: string[] = ['## Specification'];
-  for (const section of element.sections) {
-    let block = `### Section: ${section.name}`;
-    if (section.body !== '') block += `\n\n${section.body}`;
-    for (const acceptanceCase of section.acceptanceCases) {
-      block += `\n\n#### Acceptance Case: ${acceptanceCase.name}`;
-      if (acceptanceCase.body !== '') block += `\n\n${acceptanceCase.body}`;
-    }
-    parts.push(block);
+  return ['## Specification', ...element.sections.map(serializeSection)].join('\n\n');
+}
+
+export function serializeSection(section: Section): string {
+  let block = `### Section: ${section.name}`;
+  if (section.body !== '') block += `\n\n${section.body}`;
+  for (const acceptanceCase of section.acceptanceCases) {
+    block += `\n\n#### Acceptance Case: ${acceptanceCase.name}`;
+    if (acceptanceCase.body !== '') block += `\n\n${acceptanceCase.body}`;
   }
-  return parts.join('\n\n');
+  return block;
 }
 
 export function serializeElementUnit(element: ModelElement): string {

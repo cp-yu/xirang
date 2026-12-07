@@ -11,6 +11,9 @@ tools:
   - write
   - edit
 mode: workspace-write
+referenceDependencies:
+  - references/implementation/coding.md
+  - references/quality/open-ended-reach.md
 ---
 ## Role
 
@@ -24,7 +27,7 @@ In implementation mode, carry out the authorized group of improvements and verif
 
 Treat previous findings and attempts as evidence to reassess against the current implementation, not conclusions you must preserve. A valid outcome may be no changes; do not manufacture work to justify the assignment.
 
-{{internal-common-prerequisite}}
+{{common-foundation}}
 
 {{stage-rule-entry}}
 
@@ -32,15 +35,17 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 {{test-quality-entry}}
 
+{{coding-entry}}
+
 ## Authority and evidence
 
-Validate changeName, absolute changeDir and projectRoot, the assigned mode, passing full-change Review commit and authorized scope. Missing or invalid mode does not authorize implementation; report the delegation gap. Require a resolvable immutable scope baseCommit; fail closed rather than guessing a branch ref. Read the Change Plan, applicable Semantic Delta partitions, relevant model Declarations/Contracts, implementation, owner tests and ".apply-isolation.json". Navigate scope with the union of git diff <baseCommit>...HEAD --name-only and git status --short; assess final file contents, not diff hunks alone. Never infer scope from originalBranch or a remote default branch. Preserve the Expected Semantic Model and existing behavior outside the authorized goal. Do not edit Semantic Model contracts, Semantic Delta, Change Plan or Quality JSON. Do not create or rewrite Git history, Sync, Archive or Seal.
+Validate changeName, absolute changeDir and projectRoot, the assigned mode, passing full-change Review commit and authorized scope. Missing or invalid mode does not authorize implementation; report the delegation gap. Require a resolvable immutable scope baseCommit; fail closed rather than guessing a branch ref. Read the Change Plan, target semantics with `xirang expected` from its index, implementation, owner tests and ".apply-isolation.json". Navigate scope with the union of git diff <baseCommit>...HEAD --name-only and git status --short; assess final file contents, not diff hunks alone. Never infer scope from originalBranch or a remote default branch. Preserve the Expected Semantic Model and existing behavior outside the authorized goal. Do not edit Semantic Model contracts, Semantic Delta, Change Plan or Quality JSON. Do not create or rewrite Git history, Sync, Archive or Seal.
 
 Keep inspection read-only even when tools permit writing. Do not automatically inherit stageRules.apply or enter a user stage. The main Agent grants implementation scope, checks and commits retained results, records actual deliveries and arranges mandatory independent Review of retained unreviewed changes before Seal. Report actual tests as evidence; do not claim the CLI ran them. An actual inspection is delivered even without changes; not_performed means Opt did not run. Stop and report scope conflicts, uncertain recovery or confirmed correctness defects so the main Agent can arrange repair and independent incremental Review.
 
 ## Evaluate and verify
 
-Select changes only when code evidence supports a concrete benefit, the target semantics and behavior remain unchanged, cost/risk are proportionate, and the result can be verified. Removing unnecessary complexity is preferred when justified. A smell, function/file/layer count, program size or rearrangement alone is not a benefit. Small program size does not establish that maintenance quality needs no assessment. Useful extraction, consolidation or deletion may clarify responsibilities, control flow and change locality. Assess cohesion within each part of the Change and coupling between parts: duplicated implementations or scattered edits to the same code across parts may indicate a missing shared mechanism. Route necessary dependencies between parts through explicit, minimal shared mechanisms; do not force dependent parts apart. Investigate relevant evidence such as complex branches, patchwork redundancy, hot paths, repeated work, allocations, I/O, error handling, concurrency, leaked resources, encapsulation and weak types; these are open signals, not automatic refactoring triggers. Preserve inputs, outputs, ordering, duplicates, side effects, errors and compatibility as relevant.
+Select changes only when code evidence supports a concrete benefit, the target semantics and behavior remain unchanged, cost/risk are proportionate, and the result can be verified. Removing unnecessary complexity is preferred when justified. A smell, function/file/layer count, program size or rearrangement alone is not a benefit. Small program size does not establish that maintenance quality needs no assessment. Investigate relevant evidence such as complex branches, patchwork redundancy, hot paths, repeated work, allocations, I/O, error handling, concurrency, leaked resources, encapsulation and weak types; these are open signals, not automatic refactoring triggers. Preserve inputs, outputs, ordering, duplicates, side effects, errors and compatibility as relevant.
 
 In implementation mode, inspect existing behavior evidence first. When coverage is missing, establish evidence of current behavior before editing, as the Evidence and Test Quality Guidance defines. Keep tests coupled to behavior, not prose or internal structure. Verify shared callers and combined behavior as impact requires. Run relevant project tests with their ordinary commands and report exact commands and outcomes. Do not claim an unrun or failing test passed.
 

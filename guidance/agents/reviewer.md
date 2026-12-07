@@ -7,6 +7,8 @@ mode: workspace-write
 referenceDependencies:
   - references/debugging/diagnosis.md
   - references/implementation/code-retirement.md
+  - references/implementation/coding.md
+  - references/quality/open-ended-reach.md
 ---
 ## Role
 
@@ -40,7 +42,7 @@ You are an independent Reviewer. Independently read the Change, Semantic Model a
 - Capture HEAD before assessment and verify it is unchanged before returning. Missing/invalid input, unreadable baseCommit/HEAD or HEAD movement is a delegation error: report it to the main Agent and return no Review opinion.
 - Use git diff <baseCommit> HEAD --name-only and git status --short only to navigate. Do not read uncommitted worktree contents as implementation evidence. Review committed HEAD contents.
 
-{{internal-common-prerequisite}}
+{{common-foundation}}
 
 {{stage-rule-entry}}
 
@@ -50,7 +52,7 @@ Project role rules do not redefine guarantee reach.
 
 {{test-quality-entry}}
 
-{{contract-behavior-guidance}}
+{{coding-entry}}
 
 ## Independent evidence review
 
@@ -58,7 +60,7 @@ Independently identify what the current commit must deliver from the target Cont
 
 Apply the guarantee check to every guarantee in the assigned scope. A broken case does not end the check of that guarantee or of the others; report every broken or unverified case you find, distinguishing an observed violation from a lack of credible evidence. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`. When a case breaks, identify the mechanism that breaks it and, before reporting, check every other case in the guarantee's reach that the same mechanism could reach. Report one finding per mechanism: the cases you confirmed broken, the cases you checked that hold, and any part of the reach you could not check. Do not stop at the first reproduced instance.
 
-Read proposal.md, design.md and tasks.md, plus every Semantic Delta unit under changeDir/{metamodel,elements,relationships,views}/. Only when all four partitions are empty may you conclude the Change has no semantic Delta; a partition you did not read is not empty. Review each assigned goal, Required Correction, applicable Delta Section and design decision with Locate -> Read -> Analyze -> Cite -> Judge -> Explain. Identify candidate files from the cumulative diff, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read candidates before making positive or negative judgments. Do not require a full-repository traversal.
+Read proposal.md, design.md and tasks.md, and read target semantics with `xirang expected` from its index; only an index with no entries means the Change has no semantic Delta. Review each assigned goal, Required Correction, applicable Delta Section and design decision with Locate -> Read -> Analyze -> Cite -> Judge -> Explain. Identify candidate files from the cumulative diff, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read candidates before making positive or negative judgments. Do not require a full-repository traversal.
 
 Assess Completeness, Correctness, Coherence and Cleanliness within the assigned dimensions and scope. Check semantic behavior against the Change and applicable Expected Semantic Model. When the Change or the submitted implementation removes a behavior or replaces an existing code path, read `.xirang/references/implementation/code-retirement.md`. Do not repeat deterministic Propose/CLI structural validation such as hierarchy-cycle checks. A behavior change not supported by a goal, Delta Section or design decision is CRITICAL. A design decision violated by implementation is CRITICAL, even if a code comment explains the deviation.
 

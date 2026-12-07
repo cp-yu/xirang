@@ -25,7 +25,7 @@ describe('explore template integration', () => {
     const commonLoad = instructions.indexOf('../xirang-common/SKILL.md');
     expect(commonLoad).toBeGreaterThan(instructions.indexOf(rule));
     expect(instructions.slice(0, instructions.indexOf(rule))).not.toMatch(/xirang\s+config\s+project[^`\n]*--select(?:=|\s+)['"]?context\b/i);
-    expect(template).toContain('`xirang config project --select context --json`');
+    expect(template).toContain('`xirang config project --select context`');
     const [create, update, permission, ...extra] = rule.split(/(?<=\.)\s+/);
     expect(extra).toEqual([]);
     expect(create).toMatch(/^(?:If|When) a todo tool is available, (?:create|set up) (?:one|a single|exactly 1) (?:\w+ )?checklist (?:before|prior to) (?:\w+ )*project context: .*evidence.*visual.*one question.*options.*confirmation.*self-review.*summary.*handoff\.$/i);

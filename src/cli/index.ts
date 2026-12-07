@@ -10,6 +10,7 @@ import { ListCommand } from '../core/list.js';
 import { ArchiveCommand, type ArchiveOptions } from '../core/archive.js';
 import { ViewCommand } from '../core/view.js';
 import { ValidateCommand } from '../commands/validate.js';
+import { expectedCommand } from '../commands/expected.js';
 import { ShowCommand } from '../commands/show.js';
 import { CompletionCommand } from '../commands/completion.js';
 import { registerConfigCommand } from '../commands/config.js';
@@ -219,6 +220,12 @@ program
       process.exit(1);
     }
   });
+
+program.command('expected <change> [identities...]')
+  .description('List changed objects or read selected expected content')
+  .option('--all', 'Read all changed objects')
+  .option('--json', 'Output as JSON')
+  .action(expectedCommand);
 
 // Top-level show command
 program

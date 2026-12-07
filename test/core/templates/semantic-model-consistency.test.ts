@@ -30,7 +30,6 @@ function activeGuidance(): string[] {
 describe('generated Xirang Semantic Model guidance', () => {
   it('reuses one shared context across relevant workflow surfaces', () => {
     for (const guidance of activeGuidance()) {
-      expect(guidance).toContain('xirang-common');
       expect(guidance).toContain('model/context.md');
       expect(guidance).not.toContain(commonReference('model/context'));
     }

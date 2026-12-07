@@ -28,7 +28,7 @@ For workflow-managed writes, read the resolved file definition before its instru
 **Steps**
 
 1. **Select change and mode**
-   Default to delivery with Quality. Select quick or abandon only on explicit user instruction; the modes are mutually exclusive. Dispatch abandon to step 2 before any delivery checks. If the delivery name cannot be inferred, ask for the exact Change name; do not run `xirang list --json` because it reads Quality. Do not guess. If the explicitly named Change is no longer active, ask the CLI for its existing archive location and stop; do not resume Git handoff.
+   Default to delivery with Quality. The modes are mutually exclusive. Dispatch abandon to step 2 before any delivery checks. If the delivery name cannot be inferred, ask for the exact Change name; do not run `xirang list --json` because it reads Quality. Do not guess. If the explicitly named Change is no longer active, ask the CLI for its existing archive location and stop; do not resume Git handoff.
 
 2. **Abandon without delivery**
    Only when the user explicitly requests abandonment, read `.xirang/references/archive/abandon.md`.
@@ -42,7 +42,7 @@ For workflow-managed writes, read the resolved file definition before its instru
    A single call validates and applies the Delta before moving the Change. MUST NOT write Formal manually. If the CLI did not complete a new delivery, including cancellation, failure, or `alreadyArchived`, report the result and stop before Git handoff. Do not treat the presence of an old archive as a new delivery.
 
 5–6. **Git handoff and agent git flow**
-   After the CLI completes a new delivery in a Git repository, read `.xirang/references/archive/git-handoff.md`. If this is not a Git repository, report the result and stop before Git handoff.
+   After the CLI completes a new delivery in a Git repository, read `.xirang/references/archive/git-handoff.md`. Query effective Git policy (`git.merge.strategy`, `git.branch.deleteAfterArchive` and `git.commitMessage.*`) with `xirang config project --select git`. If this is not a Git repository, report the result and stop before Git handoff.
 
 7. **Display summary**
    Include change, schema, archive location, quality gate result, Semantic Model sync result, agent-owned git follow-up status, Merge Strategy and cleanup responsibility. If reporting Review, Opt or Seal evidence, use the preserved archive record and previously observed evidence; never run a new Quality gate. Disclose known abandoned optimization attempts and remaining warnings. Do not report that CLI created an archive commit, performed a merge or deleted a feature branch.

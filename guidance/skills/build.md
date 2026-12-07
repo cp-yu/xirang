@@ -23,7 +23,7 @@ Build the project Xirang Semantic Model from user-authorized intent and evidence
 
 {{decomposition-entry}}
 
-Before authoring, follow common’s configuration-use rules and query the effective configuration fields needed for this Build. Reuse current guidance and configuration.
+Before authoring, read `.xirang/references/configuration/use.md` and query the effective configuration fields needed for this Build. Reuse current guidance and configuration.
 
 ## Confirmed design inputs
 

@@ -1,0 +1,79 @@
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { runCLI } from '../helpers/run-cli.js';
+
+let root: string;
+const run = (...args: string[]) => runCLI(['expected', 'demo', ...args], { cwd: root });
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'xr-expected-'));
+  const item = { identity: 'item', sections: '## Specification\n\n### Section: Behavior\n\nSHALL retain context.\nOld detail.\n\n### Section: Stable\n\nSHALL keep this promise.' };
+  await writeProjectModel(root, minimalModel({ elements: [item], relationshipKinds: [{ identity: 'item' }] }));
+  await writeChangeDelta(root, 'demo', { 'elements/changed.md': elementUnit({ ...item, sections: '## MODIFIED Sections\n\n### Section: Behavior\n\nSHALL retain context.\nNew detail.' }) });
+});
+afterEach(() => fs.rm(root, { recursive: true, force: true }));
+
+it('indexes a section-only change without prose; selected content retains context exactly once', async () => {
+  const index = await run();
+  expect(index.exitCode, index.stderr).toBe(0);
+  expect(index.stdout).toContain('~ Behavior');
+  expect(index.stdout).not.toMatch(/detail|promise/);
+  const detail = await run('element:item', 'root');
+  expect(detail.exitCode, detail.stderr).toBe(0);
+  expect(detail.stdout.match(/SHALL retain context\./g)).toHaveLength(1);
+  expect(detail.stdout).toContain('-Old detail.\n+New detail.');
+  expect(detail.stdout).toContain('SHALL keep this promise.');
+  const all = JSON.parse((await run('--all', '--json')).stdout);
+  expect(all.entries.map((e: {identity:string}) => e.identity)).toEqual(['item']);
+  expect(all.entries[0].sections[0]).toMatchObject({title:'Behavior', operation:'MODIFIED', before:expect.stringContaining('Old detail.'), after:expect.stringContaining('New detail.')});
+});
+
+it.each([['item'], ['root', 'unknown'], ['root', '--all']])('rejects %j without partial output', async (...args) => {
+  const result = await run(...args, '--json');
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toBe('');
+  expect(JSON.parse(result.stderr).message).toMatch(/element:item.*relationship-kind:item|unknown|--all/);
+});
+
+it('uses the same compiler on an initialized empty model and returns zero entries for an empty Delta', async () => {
+  await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true });
+  const dir = path.join(root, '.xirang', 'changes', 'demo');
+  await fs.rm(path.join(dir, 'elements'), { recursive: true });
+  await fs.writeFile(path.join(dir, '.delta-noop'), '');
+  expect(JSON.parse((await run('--json')).stdout)).toEqual({ summary: { total: 0, ADDED: 0, REMOVED: 0, MODIFIED: 0 }, entries: [] });
+  await fs.rm(path.join(dir, '.delta-noop'));
+  await writeChangeDelta(root, 'demo', {
+    'elements/root.md': elementUnit({ identity: 'root', parent: null, kind: 'project' }).replace('entity:', 'operation: ADDED\nentity:'),
+    'metamodel/project.md': '---\noperation: ADDED\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\nShared kind semantics.\n',
+  });
+  expect(JSON.parse((await run('--all', '--json')).stdout)).toMatchObject({ summary: { ADDED: 2 }, entries: expect.arrayContaining([
+    expect.objectContaining({ entity: 'element-kind', after: expect.objectContaining({ body: 'Shared kind semantics.' }) }),
+    expect.objectContaining({ entity: 'element', after: expect.objectContaining({ parent: null }), children: [] }),
+  ]) });
+});
+
+it('keeps removed Element content, including its Contract, and the complete relationship tuple', async () => {
+  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections: '## Specification\n\n### Section: Old\n\nSHALL keep original body.' }], relationshipKinds: [{ identity: 'item' }], relationships: [{ source: 'root', kind: 'item', target: 'item' }] }));
+  await writeChangeDelta(root, 'demo', {
+    'elements/changed.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: item\n---\n',
+    'relationships/old.yaml': 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: item\n    target: item\n',
+    'views/new.md': '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
+  });
+  const all = await run('--all');
+  expect(all.exitCode, all.stderr).toBe(0);
+  expect(all.stdout).toContain('-SHALL keep original body.');
+  const entries = JSON.parse((await run('--json')).stdout).entries;
+  expect(entries).toContainEqual(expect.objectContaining({ source: 'root', kind: 'item', target: 'item', operation: 'REMOVED' }));
+  const detail = JSON.parse((await run('overview', 'relationship-kind:item', 'root', '--json')).stdout).entries;
+  expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['authored-view', 'relationship-kind', 'element']);
+  expect(detail[2].children).toEqual([]);
+});
+
+it('rejects a duplicate Delta operation before emitting an index', async () => {
+  await writeChangeDelta(root, 'demo', { 'elements/conflict.md': await fs.readFile(path.join(root, '.xirang', 'changes', 'demo', 'elements', 'changed.md'), 'utf8') });
+  const result = await run('--json');
+  expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+  expect(JSON.parse(result.stderr).issues.length).toBeGreaterThan(0);
+});

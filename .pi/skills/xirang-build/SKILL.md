@@ -13,7 +13,7 @@ Build the project Xirang Semantic Model from user-authorized intent and evidence
 
 Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
-Read this stage's additional guidance with `xirang config project --select stageRules.build --json`. Apply only this stage's rules under common's configuration scope.
+Read this stage's additional guidance with `xirang config project --select stageRules.build`. Apply only this stage's rules under common's configuration scope.
 
 A business-specification Contract defines the target project's functional behavior, constraints and observable acceptance outcomes. Before exploring or authoring an Element Contract, assess whether it serves this purpose. If so, or if its Kind already declares `contractFormat: business-specification`, read project-root file `.xirang/references/model/business-specification.md`.
 
@@ -21,7 +21,7 @@ Before exploring or writing an Element Declaration or Contract, read project-roo
 
 Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
 
-Before authoring, follow common’s configuration-use rules and query the effective configuration fields needed for this Build. Reuse current guidance and configuration.
+Before authoring, read `.xirang/references/configuration/use.md` and query the effective configuration fields needed for this Build. Reuse current guidance and configuration.
 
 ## Confirmed design inputs
 
