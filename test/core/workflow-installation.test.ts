@@ -1047,12 +1047,14 @@ describe('workflow installation planning', () => {
 
       const output = await fs.readFile(path.join(testDir, '.xirang', 'references', 'apply', 'output.md'), 'utf8');
       const { nodes } = await installedReference(output, name);
-      const paragraphs = nodes.filter(node => node.type === 'paragraph').map(node =>
-        [...markdownNodes(node)].filter(n => n.type === 'text' || n.type === 'inlineCode').map(n => n.value).join(''));
-      const handoff = paragraphs.filter(text => text.match(/[\w-]+/g)?.includes(name));
-      expect(handoff).toHaveLength(1);
-      expect(handoff[0]).toContain('<change-name>');
-      expect(paragraphs.join('\n')).not.toMatch(/(?:\$|\/(?:skill:)?)xirang[-:]/);
+      const visible = nodes.flatMap(node => {
+        if (node.type === 'code') return [node.value];
+        if (node.type !== 'paragraph' && node.type !== 'heading') return [];
+        return [[...markdownNodes(node)].filter(n => n.type === 'text' || n.type === 'inlineCode').map(n => n.value).join('')];
+      }).join('\n');
+      expect(visible.match(/[\w-]+/g)).toContain(name);
+      expect(visible).toContain('<change-name>');
+      expect(visible).not.toMatch(/(?:\$|\/(?:skill:)?)xirang[-:]/);
     });
 
     it('renders the installed Explore target rather than an obsolete command', async () => {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 7,
+  "revision": 8,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -91,6 +91,16 @@
         "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引；tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：入口与参数须可见，但不限定顺序] — 当前交付文本符合裁定（.xirang/references/apply/output.md:8–10），但 test/core/workflow-installation.test.ts:1042–1054 将同一段落的行内代码按固定数组 `[name, '<change-name>']` 比较，实际验证的是标记顺序和 Markdown 写法，不只是可见入口与参数。在只读挂载中，原文 5/5 通过；只把指令改成先给出 `<change-name>` 对应的实际名称、再提示 `xirang-archive-change`，仍要求两者出现在末句，5/5 却全部失败。仅将参数改为同样可见的强调文本也全部失败；真正删去参数则正确失败（/tmp/xr-r6-independent.NbsPxO/{baseline,reorder,emphasis,missing}.log）。应保留实际安装目标、工具中立和参数可见性的检查，不固定二者次序或可见文本的标记形式，也无需程序化判读自然语言授权。Recurs: 52e4b48e76c7c731339ff916bd0fd899f2bdb8aa；用户已改变验收要求，历史中文输出不再是缺陷，本次确认的是既有测试没有随裁定放宽。"
       ],
       "recordedRevision": 7
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "37a340c562764a7198bcd219daf3195992a83ee5",
+      "result": "FAIL",
+      "summary": "上轮的两个反例已修复：交换 skill 与参数的顺序、改变参数的强调标记，独立复跑均为 5/5 通过。安装目标、可见参数和工具中立检查仍能检出缺失、错误或快捷命令变体；逐入口可达性复跑 24/24 通过。剩余问题仅在测试：它仍把指引的 Markdown 分段误作协议要求。当前交付指引符合用户裁定；f7d1e36c 的历史中文末句也符合该裁定，但本轮没有新的模型实跑。审查前后 HEAD 未变，工作区干净。",
+      "findings": [
+        "CRITICAL [tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：交接入口与参数须可见，不限定指引的 Markdown 排版] — test/core/workflow-installation.test.ts:1049–1055 只在含 skill 名的单个段落内查找 `<change-name>`。用户要求的是 Agent 回复的末句同时包含两项，并未要求指导 Agent 的两条指令写在同一段。只读对照中，第一句要求在回复末句提示归档 skill，第二句明确要求「在同一句中」给出实际 Change 名；两句同段时五种工具全部通过，仅将句间空格换成 Markdown 空行，文字、可见参数、安装目标和授权条件均未改变，五种工具却全部失败。删除参数的负例仍正确失败。证据：/tmp/xr-r7-review.cfS11V/{one-paragraph,two-paragraphs,missing}.log。应保留交接指引中可见目标、参数及工具中立性的检查，不以段落边界代替协议，也不需要程序判读自然语言。Recurs: c31206b8742790831281b81491bd8ea8c2e2c6bf；原有顺序和行内标记限制已解除，等义排版仍会误报。"
+      ],
+      "recordedRevision": 8
     }
   ],
   "opt": null,
