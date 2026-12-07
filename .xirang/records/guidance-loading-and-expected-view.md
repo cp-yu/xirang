@@ -214,6 +214,8 @@ entries:
       "While a material decision is unresolved, do not write dependent content. Resolve an isolated gap within Propose. For a gap needing a feasibility experiment, reconsidered direction or substantial redesign, recommend Explore."
       apply/output.md Stage handoff 决策表改为：
       "Without a valid Seal, do not announce readiness or start default Archive. With a valid Seal, enter Archive if the user has already requested it; otherwise offer the `xirang-archive-change` skill with the Change name. Archive still runs its own entry checks."
+
+      用户确认：仅获 Apply 授权且 Seal 有效时，回复末句包含 `xirang-archive-change` skill 和实际 Change 名即可，不限定两者顺序，不要求 Change 名位于句末。
   - identity: authorization-cleanup
     nature: normative
     decision: accepted

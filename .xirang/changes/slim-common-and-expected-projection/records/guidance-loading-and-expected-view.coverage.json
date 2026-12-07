@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "guidance-loading-and-expected-view.md",
-  "sourceVersion": "d8c482ceda59a907d436621058970aeb29c68e4d5b73ff4d2889d993f845ba2b",
-  "targetFingerprint": "be9499e6a951ca47e9b72070005daf3d9af766763f76ee1387c14fcb71200f3c",
-  "recordedAt": "2026-12-07T07:41:31.435Z",
+  "sourceVersion": "26199f2b6808ee286233c600834e2a20a0ef48f0934e01d2d7c0870ffd86fc19",
+  "targetFingerprint": "b9109434af12c332188a9d3bfef614521831e3e237521797bda9d2c0591f7265",
+  "recordedAt": "2026-12-07T08:19:16.602Z",
   "entries": [
     {
       "identity": "common-slim",
@@ -1061,6 +1061,14 @@
             "section": "Workflow 引用 SHALL 通过显式工具表面元数据渲染"
           },
           "quote": "Apply 无有效 Seal 时不宣布就绪、不开始默认归档"
+        },
+        {
+          "detail": "末句包含归档 skill 与实际 Change 名，顺序不限",
+          "location": {
+            "element": "apply-workflow",
+            "section": "Apply 完成时输出 archive 指引"
+          },
+          "quote": "在回复末句提示调用 `xirang-archive-change` skill 并标出实际 Change 名，两者顺序不限"
         }
       ]
     },
@@ -1966,6 +1974,17 @@
     },
     {
       "ref": {
+        "element": "apply-workflow",
+        "section": "Apply 完成时输出 archive 指引"
+      },
+      "value": {
+        "name": "Apply 完成时输出 archive 指引",
+        "body": "Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Apply 授权时，SHALL 在汇总末尾给出标准归档入口：提示调用 `xirang-archive-change` skill，并标出目标 Change 名。指引由 `.xirang/references/apply/output.md` 与交接决策表一并交付，不列工具专属快捷命令，不自行启动 Archive。用户已授权归档时按 Archive 的门禁进入，不重复询问；没有有效 Seal 时不宣布默认归档就绪，也不进入默认 Archive。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
         "element": "review",
         "section": "结论绑定被评估状态"
       },
@@ -2010,17 +2029,6 @@
     },
     {
       "ref": {
-        "element": "apply-workflow",
-        "section": "Apply 完成时输出 archive 指引"
-      },
-      "value": {
-        "name": "Apply 完成时输出 archive 指引",
-        "body": "Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Apply 授权时，SHALL 在汇总末尾给出标准归档入口：提示调用 `xirang-archive-change` skill，并标出目标 Change 名。指引由 `.xirang/references/apply/output.md` 与交接决策表一并交付，不列工具专属快捷命令，不自行启动 Archive。用户已授权归档时按 Archive 的门禁进入，不重复询问；没有有效 Seal 时不宣布默认归档就绪，也不进入默认 Archive。",
-        "acceptanceCases": []
-      }
-    },
-    {
-      "ref": {
         "element": "agent",
         "section": "大输出写入文件"
       },
@@ -2042,5 +2050,5 @@
       }
     }
   ],
-  "checksum": "361c7e3a342ec97cd0838dd228693aa4230576cf71996362f0d04305c2141fb0"
+  "checksum": "d350784047f9df04dacd0101996d05c88ec2d05026b0a1b6d2ee90c911065969"
 }
