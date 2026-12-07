@@ -1,10 +1,10 @@
 import { isUtf8 } from 'node:buffer';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { isNode, isSeq, LineCounter, parseDocument } from 'yaml';
+import { isNode, isSeq, LineCounter } from 'yaml';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { extractSpecificationSection, isMarkdownBlank, trimMarkdownEdges, type SectionBlock } from '../parsers/section-blocks.js';
-import { normalizeLineEndings, splitFrontmatter } from './frontmatter.js';
+import { normalizeLineEndings, readYamlDocument, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import { createModelIndex, type IndexedEntity, type IndexedRelationship, type ModelIndex, type SourceModule } from './index-map.js';
 import { isIgnoredDeltaFile } from './paths.js';
 import { validateNodePresentation } from './node-presentation.js';
@@ -353,13 +353,12 @@ export interface ParsedRelationshipContainer {
 }
 
 /** Parses a `relationships:` list container. */
-export function parseRelationshipContainer(file: string, content: string): ParsedRelationshipContainer {
+export function parseRelationshipContainer(file: string, content: string, onWarning?: YamlWarningSink): ParsedRelationshipContainer {
   const counter = new LineCounter();
   let document: unknown;
   let lines: (number | undefined)[] = [];
   try {
-    const yaml = parseDocument(normalizeLineEndings(content), { lineCounter: counter, logLevel: 'error' });
-    if (yaml.errors.length) throw yaml.errors[0];
+    const yaml = readYamlDocument(normalizeLineEndings(content), file, onWarning, counter);
     document = yaml.toJS();
     const list = yaml.get('relationships', true);
     if (isSeq(list)) lines = list.items.map(node => isNode(node) && node.range ? counter.linePos(node.range[0]).line : undefined);
@@ -421,7 +420,7 @@ function hasContractNotation(split: ReturnType<typeof splitFrontmatter>, content
 }
 
 /** Parses an in-memory partition tree keyed by POSIX paths relative to the model root. */
-export function parseSemanticModelFiles(files: Iterable<readonly [string, string]>): ParsedModel {
+export function parseSemanticModelFiles(files: Iterable<readonly [string, string]>, onWarning?: YamlWarningSink): ParsedModel {
   const model = emptySemanticModel();
   const diagnostics: ModelDiagnostic[] = [];
   const entities: IndexedEntity[] = [];
@@ -442,7 +441,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
     const module: SourceModule = { partition, path: relativePath };
 
     if (isMarkdownUnit(content)) {
-      const split = splitFrontmatter(content, { path: relativePath, diagnostics });
+      const split = splitFrontmatter(content, relativePath, onWarning);
       const outcome = split.ok ? parseUnit(relativePath, split.data, split.body, split.bodyStartLine)
         : [error(split.code, relativePath, split.message)];
       if (Array.isArray(outcome)) {
@@ -471,7 +470,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
       continue;
     }
 
-    const container = parseRelationshipContainer(relativePath, content);
+    const container = parseRelationshipContainer(relativePath, content, onWarning);
     if (!container.recognized && extractSpecificationSection(content).headerLine) {
       diagnostics.push({ ...error('MALFORMED_FRONTMATTER', relativePath, 'Contract requires YAML frontmatter starting and ending with --- on its own line.'),
         entity: 'element-declaration', omittedOwner: {} });
@@ -584,7 +583,7 @@ export function omittedUnitOwner(data: Record<string, unknown>, origin: 'formal'
   };
 }
 
-export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'formal' | 'delta' = 'formal'): Map<string, string> {
+export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'formal' | 'delta' = 'formal', onWarning?: YamlWarningSink): Map<string, string> {
   const decoded = new Map<string, string>();
   for (const [file, bytes] of files) {
     if (!isUtf8(bytes)) {
@@ -592,7 +591,7 @@ export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnost
       if (!diagnostics) throw new Error(`${file}: ${issue.code}: ${issue.message}`);
       issue.omittedOwner = {};
       const content = normalizeLineEndings(bytes.toString('utf8'));
-      const split = splitFrontmatter(content);
+      const split = splitFrontmatter(content, file, onWarning);
       // A decode error in the body does not invalidate an intact header. Never use replacement text as identity.
       if (split.ok && !content.slice(0, content.length - split.body.length).includes('\uFFFD')) {
         issue.omittedOwner = omittedUnitOwner(split.data, origin);

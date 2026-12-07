@@ -1,6 +1,7 @@
 import { createTwoFilesPatch, OMIT_HEADERS } from 'diff';
 import { stringify } from 'yaml';
 import { compileChangeDelta } from '../core/change-compiler.js';
+import type { ChangeDiagnostic } from '../core/semantic-diff.js';
 import type { DeltaEntry } from '../core/model/delta.js';
 import { serializeSection } from '../core/model/serializer.js';
 import { relationshipIdentity, type DeltaOperation, type ModelElement, type SemanticModel } from '../core/model/types.js';
@@ -105,17 +106,22 @@ export async function expectedCommand(change: string, identities: string[], opti
   const root = process.cwd();
   const active = await getAvailableChanges(root);
   if (!active.includes(change)) throw new Error(`No active Change '${change}'. Available changes: ${active.sort().join(', ') || '(none)'}`);
-  const { base, compiled, delta } = await compileChangeDelta(root, change);
-  const result = compiled.valid && compiled.target
-    ? projection(base.model, compiled.target, delta.entries, identities, !!options.all)
-    : null;
-  const issues = compiled.diagnostics;
-  if (issues.length) {
-    console.error(options.json ? JSON.stringify({ issues }) : issues.map(i => `${i.path}: ${i.code}: ${i.message}`).join('\n'));
+  const issues: ChangeDiagnostic[] = [];
+  let result: ReturnType<typeof projection> | undefined;
+  let failure: string | undefined;
+  try {
+    const { base, compiled, delta } = await compileChangeDelta(root, change, { onYamlWarning: issue => issues.push(issue) });
+    issues.push(...compiled.diagnostics);
+    if (compiled.valid && compiled.target) result = projection(base.model, compiled.target, delta.entries, identities, !!options.all);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    failure = error.message;
   }
-  if (!result) {
-    process.exitCode = 1;
-    return;
+  if (issues.length || failure !== undefined) {
+    console.error(options.json ? JSON.stringify({
+      ...(failure !== undefined && { code: 'COMMAND_ERROR', message: failure }), ...(issues.length && { issues }),
+    }) : [...issues.map(i => `${i.path}: ${i.code}: ${i.message}`), ...(failure !== undefined ? [failure] : [])].join('\n'));
   }
-  console.log(options.json ? JSON.stringify(result) : markdown(result));
+  if (result) console.log(options.json ? JSON.stringify(result) : markdown(result));
+  else process.exitCode = 1;
 }

@@ -137,3 +137,17 @@ it('reports unsupported relationship collection keys without leaking a YAML conv
   expect(result.stdout).toBe('');
   expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({ code: 'UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD' }));
 });
+
+it('retains a relationship tag warning when identity selection subsequently fails', async () => {
+  await writeChangeDelta(root, 'demo', { 'relationships/new.yaml':
+    'relationships:\n  - operation: ADDED\n    source: root\n    kind: !vendor item\n    target: item\n' });
+  for (const id of ['missing', 'item']) {
+    const result = builtExpected(id);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(JSON.parse(result.stderr)).toMatchObject({
+      message: expect.stringContaining(id),
+      issues: [expect.objectContaining({ source: 'delta', code: 'TAG_RESOLVE_FAILED' })],
+    });
+  }
+});

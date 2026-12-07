@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 12,
+  "revision": 13,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -141,6 +141,18 @@
         "WARNING [expected-command / 文本与 JSON 输出：Change 补全的位置] — 已生成的 Bash 补全在第一个位置正确建议活动 Change，但在第二个位置 `xirang expected demo has<TAB>` 仍建议另一个 Change `has-proposal`；接受建议后，CLI 实际返回 `Unknown identity 'has-proposal'`。`src/core/completions/positional-types.ts:13–18` 为整条命令指定 `change-id`，`src/core/completions/generators/bash-generator.ts:145–165` 不区分参数序号。其余三种生成脚本也把 Change 提供器挂在整条命令上，本轮未实跑其 shell。Contract 明确要求的首参补全成立，并未要求实现 identity 补全，故不阻断。Recurs: 678e02d09a469333b43fa1adebe1346968d3e99f；先前记录的同一非阻断行为仍在，不是新回归。"
       ],
       "recordedRevision": 12
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "88f832583defaf6ecd78e609e477f0fe200c04b1",
+      "result": "FAIL",
+      "summary": "上轮复现的非 JSON 文本泄漏已修复：无效 `operation: !MODIFIED` 在索引、定点和 `--all` 三个入口均非零退出，stdout 为空，stderr 是同时含告警与错误的 JSON；Relationship 集合键也不再泄出 Node 转换提示。仍不能通过：修正后有些入口靠丢弃真实告警保持输出可解析，其中 Record 读取和无改动的 Delta 写回是与上个提交对照确认的回归。非阻塞的补全 WARNING 不在本轮修正范围内，未判为已解决。审查首尾 checkout 和暂存区均干净，HEAD 未变；未运行 CI 或归档。",
+      "findings": [
+        "CRITICAL [expected-command / 文本与 JSON 输出；cli / 保持非交互输出简洁：定点选择失败时仍须保留已产生的告警] — 同一份带未知 YAML 标签的有效模型，`expected demo element:root --json` 返回投影及 `TAG_RESOLVE_FAILED`；改为请求不存在的 identity，或请求跨类型同名的 `root`，stderr 就只剩 identity 错误。退出码和空 stdout 均正确，丢失的是编译时已经得到的告警。`src/commands/expected.ts:45–50,108–115` 先执行可能抛错的 identity 选择，随后才输出 `compiled.diagnostics`。Formal、Delta 两侧的四类 frontmatter 对象均复现；索引、`--all`、成功的限定名查询能保留告警。`/tmp/xr-r11-matrix.py` 的 `neighbor` 只检查未知 identity 的错误消息，丢掉全部告警也会通过。Recurs: c67c3776dc31f78e628ab6890b53af322bab0962；原始文本泄漏已消除，但混合诊断的修正不完整。",
+        "CRITICAL [cli / 统一结果与诊断通道、保持非交互输出简洁：共享解析器不得让其他调用方静默丢失真实告警] — 在同一临时 Record 的 frontmatter 上增加 `!vendor` 标签，旧提交的 `record show`、`record list` 都返回原数据并报告未解析标签；当前提交返回相同数据、退出 0，但 stderr 完全为空。`record validate` 在另有 drift 时也只剩 drift 错误。向 `delta writeback demo --source elements/root.md --json` 提交语义不变、仅含未知标签的输入，两版都未改文件，只有新版静默吞掉告警。原因是 `src/core/model/frontmatter.ts:44–51` 仅在调用方提供 diagnostics 数组时保存解析告警，而 `src/core/record/document.ts:168–171,196–209` 和 `src/core/expected-model-writeback.ts:96,112–115` 未提供接收方。相邻的 `arch query`、`arch validate`、`show`、`validate --change --preview` 能交付结构化告警。新增测试只从 `expected` 入口运行，不能检出这些回归；未执行会修改记录的后续操作。",
+        "CRITICAL [expected-command / 文本与 JSON 输出；cli / 保持非交互输出简洁：Relationship 输入的真实解析告警须保留] — 对 Formal 和 Delta 的关系容器分别使用 `kind: !special links`。同版本 YAML 解析器明确返回 `TAG_RESOLVE_FAILED`，且回退值为 `links`；但三个投影入口均正常输出、stderr 为空。若回退值改为不存在的 Kind，stderr 只有 `UNDECLARED_RELATIONSHIP_KIND`。`src/core/model/parser.ts:356–377` 检查 `yaml.errors` 后转换文档，却没有取 `yaml.warnings`。这不同于应抑制的集合键转换提示：前者说明输入的标签未被理解。无标签关系正常无告警，非法集合键仍报告结构化字段错误。`test/commands/expected.test.ts:132–138` 覆盖后者，不覆盖前者。Recurs: c67c3776dc31f78e628ab6890b53af322bab0962；双版本对照确认这是同一诊断保证此前遗漏的分支，不是本提交新引入的回归。"
+      ],
+      "recordedRevision": 13
     }
   ],
   "opt": null,

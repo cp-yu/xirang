@@ -33,6 +33,7 @@ export interface CompileChangeOptions {
   /** Pre-parsed Semantic Model; avoids re-reading the four partitions. */
   base?: ParsedModel;
   allowAlreadyApplied?: boolean;
+  onYamlWarning?: (issue: ChangeDiagnostic) => void;
   deltaFiles?: ReadonlyMap<string, string>;
   deltaReadDiagnostics?: readonly ModelDiagnostic[];
 }
@@ -357,10 +358,12 @@ export async function compileChangeDelta(
   changeName: string,
   options: CompileChangeOptions = {},
 ): Promise<CompiledDelta> {
-  const base = options.base ?? await readFormalSemanticModel(projectRoot);
+  const { onYamlWarning } = options;
+  const sink = (source: 'formal' | 'delta') => onYamlWarning && ((issue: ModelDiagnostic) => onYamlWarning({ ...issue, source }));
+  const base = options.base ?? (await readFormalBaseline(projectRoot, sink('formal'))).parsed;
   const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const parsed = parseSemanticDeltaFiles(
-    options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName)), navigationBaseline,
+    options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName)), navigationBaseline, sink('delta'),
   );
   const uncertain = uncertainFormalIdentities(base, parsed.delta);
   const inputIssues = [...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
