@@ -86,7 +86,7 @@ Xirang 是面向 Agent 软件开发的人类意图编程框架。它持续维护
 
 ## 1. Semantic Model
 
-Semantic Model 是项目用户意图的结构化语义表达。它以帮助用户从不同抽象层级理解、讨论和决策项目为首要目标，并为 Agent 导航、验证、实现和持续演进项目提供明确的语义依据。
+Semantic Model 是项目用户意图的完整结构化规范表达，独立建模以统一声明项目是什么。它服务两个目标：让用户以更少的注意力在不同抽象层级理解、讨论和决策项目；让 Agent 据此导航、验证、实现和演进项目，使最终产品与模型保持一致。它包含 Metamodel、Hierarchical Elements、Relationships 与 Views，不包含单次演进的 Semantic Delta、Change Plan 或落实这些意图的 Realization 过程。
 
 模型在可扩展 Metamodel 的约束下，以 Hierarchical Elements 表达任意深度的项目抽象。每个 Element 由 Element Declaration 与 Element Contract 共同表达：Element Declaration 定义其身份、类型、概要及层级位置，Element Contract 规范其职责、保证、约束与行为。Relationships 表达 Elements 之间的协作、依赖与约束；Views 面向用户组织和呈现模型，但不改变模型的规范性语义。
 
@@ -122,11 +122,11 @@ Element Contract 定义 Element 在一个确定模型状态中、其自身抽象
 
 #### 4. Section
 
-Section 是 Element Contract 中具有稳定 identity 的规范性语义单元，用于表达宿主 Element 在自身抽象层级上的一项可独立演进的职责、保证、约束或行为。可独立演进，是指该项语义能够独立新增、修改或移除，而不要求同一 Contract 中其他 Sections 同时发生语义变化。Section 是业务规格的顶层大点，组内内容以自由载体完整表达，不限定表达形式，也不要求固定的子标题结构。
+Section 是 Element Contract 中具有稳定 identity 的规范性语义单元，用于表达宿主 Element 在自身抽象层级上一个可独立演进的机制或规则体及其蕴含的承诺。它是 Contract 的顶层大点：组内以自由形式完整表达该机制，不限定表达载体，也不要求固定的子标题结构。
 
 ##### 5. Acceptance Case
 
-Acceptance Case 是「关键验收案例」Section 内部的结构子单元，用于表达该 Section 在特定条件下的可观察验收结果，可直接交付测试团队转化为自动化测试契约。它只能具体化宿主 Section 已定义的规范承诺，不得引入可独立演进的语义；它不作为独立 Semantic Delta Entry。Acceptance Case 不是通用结构要求：它只属于承载验收用例的 Section，其它 Sections 内部不受其约束。
+Acceptance Case 是承载关键验收用例的 Section 内部的结构子单元，以具体条件、动作与可观察结果具体化本 Contract 机制已定义的承诺，并只补充机制未钉住的信息，可直接交付测试团队转化为自动化测试契约。它是承载验收用例的专属形式，不构成通用结构要求——其它 Sections 内部不受其约束。 它不引入可独立演进的语义，也不作为独立 Semantic Delta Entry。
 
 ## 2. Relationships
 

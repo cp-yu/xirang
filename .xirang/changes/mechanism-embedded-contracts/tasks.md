@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 写作指导、业务规格标准与 Build 独立语义审查清单落地「承诺随机制表达」与案例判据
+- [x] G1: 写作指导、业务规格标准与 Build 独立语义审查清单落地「承诺随机制表达」与案例判据
   - Contract: `authoring-conventions` / Section "Behavior-First Specification Boundary"
   - Contract: `authoring-conventions` / Section "精简 Contract 表达"
   - Contract: `business-specification-standard` / Section "4+N 内容结构"
@@ -12,7 +12,7 @@
   - Contract: `element-contract` / Section "承诺随机制表达"
   - Contract: `section` / Section "以独立机制划定 Section"
   - Verify: 重新生成后的 references 与各工具工作面包含 design.md D4 的已确认措辞；Build 审查的 BLOCKER/HIGH 门禁不变；`test/fixtures/legacy-reference-bodies/` 不变；不为说明性文字新增精确文本测试。
-- [ ] G2: 仓库配置与项目定义文档对齐目标语义
+- [x] G2: 仓库配置与项目定义文档对齐目标语义
   - Contract: `element-contract` / Section "承诺随机制表达"
   - Contract: `section` / Section "以独立机制划定 Section"
   - Contract: `acceptance-case` / Section "由机制推出并具有信息增量"
