@@ -83,6 +83,7 @@ function lines({ before, after }: Pair<string>): string {
 }
 
 function markdown({ entries }: ReturnType<typeof projection>): string {
+  if (!entries.length) return 'No change entries.';
   const output: string[] = [];
   for (const e of entries) {
     const header = `${mark[e.operation]} ${e.entity} ${e.identity} (${e.operation})`;

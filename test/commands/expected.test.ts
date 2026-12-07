@@ -19,6 +19,7 @@ it('indexes a section-only change without prose; selected content retains contex
   const index = await run();
   expect(index.exitCode, index.stderr).toBe(0);
   expect(index.stdout).toContain('~ Behavior');
+  expect(index.stdout.trim().split('\n')).toHaveLength(1);
   expect(index.stdout).not.toMatch(/detail|promise/);
   const detail = await run('element:item', 'root');
   expect(detail.exitCode, detail.stderr).toBe(0);
@@ -44,7 +45,7 @@ it('uses the same compiler on an initialized empty model and returns zero entrie
   await fs.writeFile(path.join(dir, '.delta-noop'), '');
   const empty = await run();
   expect(empty.exitCode, empty.stderr).toBe(0);
-  expect(empty.stdout.trim()).toBe('');
+  expect(empty.stdout.trim()).toMatch(/^no change entries\.?$/i);
   expect(JSON.parse((await run('--json')).stdout)).toEqual({ entries: [] });
   await fs.rm(path.join(dir, '.delta-noop'));
   await writeChangeDelta(root, 'demo', {
