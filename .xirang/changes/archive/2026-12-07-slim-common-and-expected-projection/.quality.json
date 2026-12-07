@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 5,
+  "changeId": "slim-common-and-expected-projection",
+  "revision": 17,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "d92cd35f871c6b8f06cb66a3318be706fce4d2cb",
+      "result": "FAIL",
+      "summary": "已从基线 5bdc846e 独立审查 G1–G3 的全部质量维度。主要阻断是 Reviewer 可能把未提交的目标语义判为所审提交的目标，以及 expected 的文本投影会丢失有效字段差异。正常路径有实证：common 从 13,426 缩至 9,402 个字符；交付了 52 份 reference；检查到的 19 条生成配置查询均未携带 --json。36921bac 的定向轨迹支持所测场景下的 Apply 授权、按索引读取、Step 6 交接和 Reviewer 非空 Delta 判断；至 HEAD 仅任务勾选改变，可沿用该证据。审查前后 HEAD 未变，工作树和暂存区干净，Quality 无先前 Review。",
+      "findings": [
+        "CRITICAL [reviewer-protocol / 依据目标级任务与实际变更审查：目标语义也必须属于所审 HEAD] — 在只读挂载中保持同一 HEAD，仅把本 Change 的工作树 elements 分区呈现为空；普通工作树的 expected 索引报告 28 项，此时同一命令却成功返回 total: 0、entries: []，定点查询 expected-command 也从成功变为不存在。遮住 Formal 的 elements 则导致编译失败。原因是 src/commands/expected.ts:103–116 从 process.cwd() 编译磁盘内容；.pi/agents/xirang-reviewer.md:38–39,94 要求审 committed HEAD，却允许以该索引判断零 Delta，没有先证明投影输入与提交相同。首尾核对 HEAD 检不出这种差异。干净工作树上的真实 Reviewer 轨迹成立，但不能证明脏工作树上的意见仍绑定该提交。应在取用投影前核对相关输入，不能证明一致时不出意见，或从已提交输入投影；不应因此禁止无关工作树改动。",
+        "CRITICAL [expected-command / 按 identity 投影期望内容：Markdown 不得吞掉改动字段] — 用有效的多行 Element definition 和 Authored View title 分别复现：仅在末行增加两个空格，JSON 保留 before/after 差异，Element 索引也列出 definition；Markdown 却只有 MODIFIED 标题，没有任何 -/+ 变更行，目标末尾空格也消失。src/commands/expected.ts:81–96 对序列化后的整个 YAML 调用 trimEnd()，使不同值在 diff 前变成相等。按 identity 和 --all 共用同一渲染器；Section 走另一条路径，普通 Section 行修改和 JSON 不受此机制影响。test/commands/expected.test.ts:18–31,57–71 验证的正文修改和 View 查询都无法发现这一损失。",
+        "CRITICAL [设计 D4：只迁移 Apply、Reviewer、Optimizer 的目标读取] — .xirang/references/model/context.md:9–11 把触发条件写成存在活动 Change，而不是消费者需要按新协议读取目标。Explore 的生成指令仍要求读全原始 Plan/Delta（.pi/skills/xirang-explore/SKILL.md:28,67）；首次候选 Explore 原始轨迹 #30–35、#42 显示，它先完成原读取，又实际执行 expected 索引和定点查询。该路径此后未改。Propose 和 Snack 也读取同一 reference，同时保留各自旧路径（.pi/skills/xirang-propose/SKILL.md:26,68–75；.pi/skills/xirang-snack/SKILL.md:39–48）。后二者是已确认的指令冲突，并非观察到它们实际执行了额外命令。应保留一处 expected 用法说明，但让选用该路径的条件来自相应角色。",
+        "CRITICAL [设计 D1：移出 common 的模型导航入口必须仍能从需要它的阶段到达] — 新会话直接进入 Build，按 .pi/skills/xirang-build/SKILL.md:14–36 需要在选基线前概括已有 Semantic Model；其入口提供 authoring、decomposition、配置和 Record 指引，却没有原先 common 提供的 model/context 读取触发。`git grep -nE 'model/context.md|model-context-entry' HEAD -- guidance/skills/build.md guidance/references/build guidance/references/model/{authoring,business-specification,decomposition}.md guidance/references/records/use.md` 无结果。Explore、Propose、Snack、Apply 和两个内部分工角色仍有入口。test/core/workflow-installation.test.ts:1136–1149 将所有工作面合并检查可达性，因此别的阶段引用该文件就足以通过，不能证明 Build 单独进入时有路可走。",
+        "CRITICAL [agent-workbench-projection / 指导源文件与组装：修改公共基础源后必须完整同步] — 在只读覆盖的指导源中，仅把公共基础内部标题 `## Load and reuse` 改为 `## reuse`，其后全部规则正文保持不动。实际调用候选生成器，common、Reviewer、Optimizer 三者都静默丢失大输出、context 查询和外部系统入口。src/core/templates/guidance-templates.ts:10–16 把任何形似小写片段名的二级标题都当成新片段边界，即使它不在显式清单里。当前标题可正确生成；这是已复现的源更新路径缺陷，不是说当前三个制品已缺段。应能区分登记的片段边界和片段内部 Markdown 标题，或对冲突明确报错。",
+        "CRITICAL [tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：目标模型不能同时要求和禁止交接表] — 对 apply-workflow 做定点 expected 查询，`Apply 完成时输出 archive 指引` 仍为 UNCHANGED，并承诺指引与交接决策表一并交付；本次修改的 tool-invocation-references 同时明确要求用句子而非决策表。guidance/references/apply/output.md:10–12 实现的是后者，实际 Step 6 交接也成功。缺口在目标语义，不应以恢复旧表修复。另一个同类遗漏是 `agent / 大输出写入文件` 仍把 Reviewer、Optimizer 表述为读取 common 的角色，而两个实际制品已内联该规则（.pi/agents/xirang-reviewer.md:65–71；.pi/agents/xirang-optimizer.md:46–52）。应调和遗留 Section，避免下次按完整 Contract 编译时恢复已退役路径。",
+        "CRITICAL [设计 D1 / 生成持久测试：验证内部角色不含主 Agent 部分] — test/core/templates/sync-engine.test.ts:127–138 证明了源片段被复制，并排除了技能名和一段固定表头，却未排除用户授权及回合推进规则。我只在临时挂载中把实际 common 的整段 `User authority and turn flow` 追加给 Reviewer，四工具生成测试仍通过（/tmp/xr-d92-mut.PFItvU/leak.log）。同一断言也用于 Optimizer；common 侧的断言只要求含公共基础。原改写记录能证明漏掉公共基础会失败、在共享源中等义改写可通过，不能证明 A/B 分工的另一半。当前制品内容正确，缺的是设计明确要求保留的回归保护；不需要把普通英文全文固化为断言。",
+        "CRITICAL [skill-generation / Business Logic：持久测试不因等义改写失败] — 保留完全相同的 `xirang config project --select stageRules.archive` 命令、位置和作用域，仅把引导语从 “Read this stage's additional guidance with” 改为 “Obtain the additional guidance for this stage by running”，Archive 的提交模板路由测试即失败（/tmp/xr-d92-mut.PFItvU/equiv.log）。test/skills/archive-skill-content.test.ts:100–121 先按英文动词筛整句，再要求固定句式和顺序；这不是命令协议，失败也没有指出任何归档模板路由变化。原版 5 项通过、等义版仅该项失败；两次都没有执行归档。应分开验证生成的命令及路由，和 Agent 在场景中的实际行为。",
+        "CRITICAL [expected-command / 编译 Change 后投影目标：“不写入任何文件”] — 在禁网、临时 HOME/XDG 的交互 TTY 中首次运行本地 `expected test-change-derived-view`，投影成功，同时新建了 `xirang/config.json`。src/cli/index.ts:66–81 的全局 preAction 在处理命令前运行遥测；src/telemetry/index.ts:82–98,154–170 及 src/telemetry/config.ts:54–57 会写 noticeSeen 和 anonymousId。因此即使随后选择无效，写入也可能已发生；非 TTY、CI 或显式禁用遥测不走此路径，命令测试恰好显式禁用二者（test/helpers/run-cli.ts:38–45）。未发现写入项目模型或持久化投影。`global-config / Key Acceptance Cases` 又允许首次遥测写全局配置；若人意仅指项目与投影文件，应明确该例外，而不是让两个承诺同时按字面成立。",
+        "CRITICAL [project-config-loading / Business Logic：复用已知未变配置，不逐制品重复查询] — 新交付的 .xirang/references/configuration/use.md:4–7 要求复用已知全局 context；实际写作命令却在 Propose 的每一份制品，以及 Snack 的 proposal、semantic-delta、design 三步都显式选择 context（guidance/references/propose/drafting.md:29–30；guidance/references/snack/reconcile.md:6–16）。这些查询每次都会取回完整项目背景，尽管需要变化的只是制品规则。删除 --json 做到了，但未解决同一入口的冲突。此项判断针对生成指令及命令返回的数据，不声称观察过一次完整 Snack 会话。",
+        "QUESTION [expected-command / 默认输出改动索引：“条目总数及 ADDED、MODIFIED、REMOVED 计数”] — 本 Change 的默认 JSON 为 total=28、+6/~21/-1，而 entries 数组只有 15 个对象，+1/~14/-0。src/commands/expected.ts:35–45,52–60 在合并 Section 之前计数，之后按对象出行。若“条目”指原子 Delta 操作，数值成立，但输出应标明计数单位；若指返回的索引对象，计数错误。本意见不把两种单位的差异单独判为阻断。",
+        "QUESTION [agent / 不替代用户授权：“以原则判断哪些动作须先取得用户的明确同意”] — 用户可用持续变化的自然语言表达选择阶段、认可设计和授权开工。按设计列明的有限区分条件判断，不要求证明任意措辞或模型必然服从。固定模型的实际轨迹支持“仅选择不开工、明确开工到 Step 6、单阶段 Explore 停在 Summary”；生成文本检查、真实 CLI 调用和模拟的 Review/Opt 回包均不应外推为其他模型或真实委派的运行证据。"
+      ],
+      "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "7d2ecb442e1b0a87d99a2fa116d6767f8028a826",
+      "result": "FAIL",
+      "summary": "G4 的空索引、计数移除和末尾空格差异已修正。G5 的实跑支持两个具体结论：用户仅调用 Apply 即推进到 Step 6；Reviewer 发现未提交的 Delta 后，不读投影、不出意见。G6 的片段边界、Build 独立入口及逐制品配置查询也已修正。仍有两处目标语义与交付指令不一致，两项明确要求保留的生成测试仍无法区分正确和错误行为。审查前后 HEAD 未变，工作树与暂存区干净；未执行归档或 CI。",
+      "findings": [
+        "CRITICAL [skill-generation / Key Acceptance Cases：进入 Apply 后是否仍须另行开工] — `xirang expected` 的“授权按原则判断”案例仍要求“进入 Apply 后用户只说‘设计没问题’：不编辑项目”。但 `agent / 不替代用户授权`、`apply / 以 Expected Semantic Model 为目标` 与设计 D3 已明确：用户调用 Apply 或明确要求进入，即授权实现至 Step 6。对准备检查已通过、无设计改动、无只读限制的 Change，用户明确进入 Apply 并确认既有设计，两条规则会给出相反结果。`intent-first-path / 再由 Propose 形成完整 Change` 也未把“阶段切换 SHALL NOT 代替各阶段的动作授权”限定为阶段内部仍保留的单独门禁。当前交付指令 guidance/skills/common.md:50–58 符合新裁决；只有设计确认而未进入 Apply、同条消息限定只读、以及 Apply 内出现设计变更，仍是应当停下的不同情形。缺口在目标模型，不应恢复第二次开工确认。",
+        "CRITICAL [设计 D1 / 内部角色不得取得主 Agent 的阶段路由] — 当前 Reviewer、Optimizer 没有主 Agent 路由，但 test/core/templates/sync-engine.test.ts:128–142 在建立排除清单时，跳过所有表格行和占位符。由此恰好跳过 guidance/skills/common.md:29–35、64–67 的两张路由表；其中阶段表由 src/core/templates/guidance-templates.ts:50–52 实际展开。在只读覆盖中，我分别把完整阶段表、完整按需指引表加入两个内部角色，四工具生成测试两次都通过。先前整段授权正文泄漏现在能被检出，表格泄漏仍不能。证据：/tmp/xri-probe.U6nicb/roles.log、ondemand.log。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；生成持久测试的修正不完整。",
+        "CRITICAL [skill-generation / Business Logic：Archive 测试验证模板选择，而非引导句式] — 当前 guidance/references/archive/git-handoff.md:7–8 对 boundary、archive、merge 的选择均正确：配置存在读用户路径，否则读对应内置文件。只读覆盖中，我把三条选择全部反转，原 Archive 测试仍 5/5 通过；反过来，逐条仅把分号换成句号、保持命令、分支、路径和顺序不变，三次都在同一断言失败。原因是 test/helpers/common-guidance.ts:50–54 按句切割，而 test/skills/archive-skill-content.test.ts:75–86 校验配置键与文件名是否同句及出现位置，不区分两个分支实际读取什么。证据：/tmp/xri-probe.U6nicb/reversed.log、eq-boundary.log、eq-archive.log、eq-merge.log。未执行任何归档动作。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；旧引导动词已不再限定，但等义表述仍会失败，错误路由仍会通过。",
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引：交接末尾使用实际 Change 名] — 目标 Section 不只要求末尾给出包含名称的指引，还明确写成“以实际 Change 名结束本次回复”。交付的英文范句却是“Invoke the `xirang-archive-change` skill with `<change-name>` to archive it.”，按原样使用会以“to archive it”结尾（guidance/references/apply/output.md:10–12；.xirang/references/apply/output.md:8–10）。G5 中文实跑以 `trim-labels` 收尾，证明该次交接成功，不证明英文范句符合目标。旧决策表已删除，Seal 与归档授权分支也一致；剩余差异仅是新增的结尾承诺。应统一目标与范句，而不是为普通英文添加全文断言。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；旧表冲突已修复，本次修订引入了新的目标与交付不一致。",
+        "WARNING [expected-command / 默认输出改动索引：空 Delta 的文本说明] — src/commands/expected.ts:85–87 当前正确说明没有改动条目；test/commands/expected.test.ts:41–49 却锁定整句 `No change entries`，仅容许大小写和句号变化。等义的 `There are no change entries.` 会报错。零退出、空 JSON 数组和没有计数是稳定的协议；普通英文句式不是。"
+      ],
+      "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "bf8efa1ddd23a1dbc234b447f95cb813363d8fcf",
+      "result": "FAIL",
+      "summary": "这轮修正解决了交接示例结尾、内部角色表格泄漏测试和空索引测试对英文句式的依赖。授权案例现在覆盖了进入 Apply 的情形，但 Expected Semantic Model 中另一个未改动的授权条款仍与它冲突。Archive 路由测试能检出反转配置选择，也能通过等义条件表达；但没有验证选中的模板确实会被读取，移除读取动作的变体仍通过。既有 G4 末尾空白差异修正及 G5、G6 的相关实现没有在本轮差异中回退。HEAD 为 bf8efa1ddd23a1dbc234b447f95cb813363d8fcf；审查前后工作树干净，HEAD 未变。未运行归档或 CI。",
+      "findings": [
+        "CRITICAL [intent-first-path / 再由 Propose 形成完整 Change：进入阶段是否授权该阶段的正常工作] — 新的目标语义规定“用户明确进入某阶段，即授权该阶段的正常工作”，且 `skill-generation / Key Acceptance Cases` 现在要求已就绪的 Change 在用户调用 Apply 后直接实现至 Step 6。但 Expected Semantic Model 中同一 Intent-first Path 的 `再由 Propose 形成完整 Change` 仍规定“阶段切换 SHALL NOT 代替各阶段的动作授权”。对没有额外门禁或同消息限制的正常 Apply，这两条分别要求进入即授权和切换不代替动作授权。当前生成的 common 明确执行进入即授权，G5 的实跑也支持其在一个 `/skill:xirang-apply-change` 场景下推进至 Step 6；这不能消除目标模型内部的冲突。应调和这两个 Section 的授权含义，避免后续按目标编译时恢复额外开工授权。",
+        "CRITICAL [skill-generation / Business Logic：Archive 持久测试验证模板选择及读取] — `test/skills/archive-skill-content.test.ts:75–85` 现在检查每个配置选择表达式对未配置、其他配置和目标配置的结果；反转任一 boundary、archive 或 merge 选择会失败，且等义的 `!== undefined ? … : …` 写法通过。可是测试只验证路径选择表达式，不验证指令随后读取并使用所选模板。我在临时只读覆盖中保留所有选择表达式，将三处“读取模板并使用”改成忽略模板、使用固定消息，该测试仍通过（`/tmp/xri3-probe.k3Yc` 下的 `omit-read.log`）。当前指导 `guidance/references/archive/git-handoff.md:6` 明确要求读取并使用模板，实际指令正确；但这项明确要求保护生成路由行为的持久测试仍会放过模板不被读取的回归。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；前轮对配置分支反转的测试缺口已修复，这里确认读取动作仍无回归保护。",
+        "WARNING [expected-command / 默认输出改动索引：空 Delta 的文本说明] — `test/commands/expected.test.ts:41–50` 不再锁定 “No change entries” 这类特定英文措辞，也继续检查零退出、非空文本、无计数或改动标记以及空 JSON entries。当前 `src/commands/expected.ts:85–87` 输出清楚说明“没有改动条目”。不过测试仍会接受任意无数字、无改动标记的字符串，例如 `Unable to compile`，因此不能单独保护 Contract 所要求的“说明没有改动条目”。建议用语义检查或一次性输出核对保护这一保证，同时允许等义措辞。"
+      ],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ea875e8dd7b9b914b2d9a23a395be853cbc1953b",
+      "result": "PASS",
+      "summary": "上轮关于阶段授权冲突的判断有误。逐 Section 核对 `xirang expected ... intent-first-path skill-generation --json` 后确认，旧句“阶段切换 SHALL NOT 代替各阶段的动作授权、准备或校验”仅出现在 `intent-first-path / 再由 Propose 形成完整 Change` 的 `before`，不在任何有效 `after` 中。该 Section 的 `after` 与 `skill-generation / Key Acceptance Cases` 一致：用户明确进入 Apply 即授权正常实施，同条消息的只读限制、入口检查和阶段内单独确认仍有效；仅确认设计或 Agent 自行加载 skill 不授权开工。\n\n按用户裁决一次性审读了实际交付的 Archive 指引。`.pi/skills/xirang-archive-change/SKILL.md:33–39` 将 Git 交接限定在 CLI 完成新交付后，并要求查询有效 Git 配置；`.xirang/references/archive/git-handoff.md:5–10` 对 boundary、archive、merge 分别优先采用已配置的项目相对路径，缺省才读取对应内置模板，并要求用所选模板生成相应提交消息。merge/squash 仅在需要消息时适用，ff-only 不生成消息。指引与 `references-home / Business Logic`、`project-config-loading / Business Logic` 一致。专门解释模板选择表达式的程序化测试已删除；配置、文件交付和 CLI 职责边界检查仍保留。受影响测试日志 `/tmp/xr-r4-affected.log` 记录 4 个文件、213 项通过，这不是实际归档行为的证据。\n\n在独立的空 Delta 夹具上实跑 `expected`，文本为 `No change entries.`，JSON 为 `{\"entries\":[]}`，均无计数且退出码为 0。未运行归档或 CI，也未将 4774ad922 的模型轨迹视为本次 HEAD 的新实跑。审查首尾 HEAD 一致，工作树与暂存区干净。",
+      "findings": [],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ea875e8dd7b9b914b2d9a23a395be853cbc1953b",
+      "result": "FAIL",
+      "summary": "已按四个质量维度审查从 5bdc846e 到所列 HEAD 的累计 Change。`expected` 的索引、定点投影和错误通道有命令实跑支持；阶段授权的旧句只在 `before`，`intent-first-path` 与 `skill-generation` 的目标条款没有冲突。一次性审读确认，Archive 指引对 boundary、archive、merge 均优先读取配置路径，缺省才读对应内置模板，并要求用所选模板生成消息；未执行归档，也不要求为此添加程序化测试。阻断项是测试质量指引的入口遗漏、两项持久生成测试无法区分正确与错误交付，以及 G3 一个明确场景缺少成对行为证据。全套日志中的唯一配置诊断失败在基线也可见，未将其归因于本 Change。审查首尾 HEAD 未变，唯一工作树差异始终是获准的 `.quality.json`；未修改项目或运行 CI。",
+      "findings": [
+        "CRITICAL [skill-generation / 阶段指导渐进开放：入口所需的 reference 须能从该入口到达] — 用户在全新 Build 会话选择「代码和测试」作为探索范围时，Build 明确要把测试作为证据（.pi/skills/xirang-build/SKILL.md:34–44；.xirang/references/build/authoring.md:22–27），却已没有「评判测试证据时读 testing/test-quality.md」的入口。基线 common 第 98 行提供该触发；HEAD 的 common 仅保留配置与分解入口（.pi/skills/xirang-common/SKILL.md:85–92）。`git grep -nE 'testing/test-quality|test-quality-entry' HEAD -- guidance` 只找到 Explore、Propose、Apply、Reviewer、Optimizer 的触发、片段定义及 common 的文件交付清单，未找到 Build、Snack 或它们所读 reference 的触发。Snack 在据已修改测试调和 Contract 时有同一遗漏（.pi/skills/xirang-snack/SKILL.md:39–55）；单纯转述既有测试结果并不要求加载。这是交付指令中断了原读取路径，不是声称实际观察到 Agent 误判测试。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；Build 的模型导航入口已补齐，同一次 common 拆分中的测试证据入口此前漏查。",
+        "CRITICAL [设计 D7：reference 可达性按每个入口分别验证] — test/core/workflow-installation.test.ts:1136–1155 只对 `model/context.md` 分入口断言，其他路径仍将所有 skill、角色乃至 reference 文件的正文合为一个起点。因此别的入口有引用就能掩盖本入口的断路。在只读挂载中仅删除 Explore 的实验路由读取句，可达性测试仍 24/24 通过；另一次删除 Apply 的实验路由及 Reviewer、Optimizer 的 coding 读取句，仍 24/24 通过。日志：/tmp/ea-checks.flnVs2/route.log、route2.log。未变异的 HEAD 在这些位置有正确指引（.pi/skills/xirang-explore/SKILL.md:61；.xirang/references/apply/implementation.md:15；.pi/agents/xirang-reviewer.md:87；.pi/agents/xirang-optimizer.md:65）。现有测试证明的是文件交付、全局引用和各入口的模型导航，不是 G6 要求的各入口可达性。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；原先报告的模型导航特例已修，合并入口的机制仍在。",
+        "CRITICAL [internal-subagent-generation / Key Acceptance Cases：内部角色内联基础，不要求另行加载 common] — 三处测试把「不得要求加载」写成「不得出现字符串 xirang-common」（test/core/templates/sync-engine.test.ts:139–147、reviewer-template.test.ts:7–15、optimizer-template.test.ts:5–12）。在只读覆盖中，两角色都增加明确的禁读提醒 `This foundation is already present; do not load xirang-common.`，三个相关测试全部失败；改为实际要求加载的 `Read the installed Xirang common skill in full before proceeding.`，三个却全部通过。证据：/tmp/ea-checks.flnVs2/both-skip.log、both-load.log。当前角色制品本身正确，且已有变异证据表明四工具能拦住源路由表泄漏、容许主源散文改写；缺口限于加载指令这一不同保证，不要求识别任意自然语言。这些是生成测试结果，不是模型执行了加载。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；此前发现的 A/B 隔离测试已修复正文和表格泄漏，加载指令的反例此前漏查。",
+        "CRITICAL [agent / 不替代用户授权：仅确认设计，不构成开始实现的授权] — 交付指令正确（.pi/skills/xirang-common/SKILL.md:75–83），但 tasks.md:30–37 明列的固定模型成对场景「仅确认设计不触发实现」没有对应轨迹。原 runner 的 `apply-select` 明说「进入 Apply」，`apply-start` 明说开始实施，`explore` 则明确要求输出 Summary 供审阅（/tmp/xirang-before-5bdc846e.ObISIV/run.mjs:100–102）。G5 两个新输入是主动调用 Apply 和 dirty Reviewer。即使 Agent 在没有额外任务、只收到「设计没问题」时错误开工，这些实验仍可全部得到已有结果。旧 Explore 样本证明该次请求止于 Summary；4774ad922 的轨迹证明该次主动调用到达 Step 6、该次 dirty Delta 被拒，均不能充当未进入 Apply 的裸确认场景。这是 G3 验证缺口，不是观察到了越权，也不是要求证明所有模型、措辞或未约定的归档条件。"
+      ],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "52e4b48e76c7c731339ff916bd0fd899f2bdb8aa",
+      "result": "FAIL",
+      "summary": "四项原发现中，三项已修复：Build、Snack 各自提供测试质量读取入口；独立审读两个角色制品，均已内联公共基础且未要求另读完整 common，主 Agent 专属内容仍由结构测试排除；固定模型的成对轨迹也补上了裸回复「设计没问题」的场景。最终候选的 Explore 实跑只写入获准的设计 Record，未调用 expected、未开工；相邻 Apply 实跑按 Plan → 索引 → 定点目标推进到有效 Seal，未启动 Archive。仍有两项不符：逐入口测试漏检 Reviewer 的两条已声明路由，且 Apply 实跑的交接没有按 Contract 以实际 Change 名收尾。行为证据每场景仅一次，模拟回包不代表实际执行了 Reviewer 或 Optimizer。审查前后 HEAD 未变，工作区干净。",
+      "findings": [
+        "CRITICAL [设计 D7：reference 可达性按每个入口分别验证] — Reviewer 明确登记 diagnosis 和 code-retirement 两项依赖（guidance/agents/reviewer.md:7–11），当前制品也确实在诊断和退役审查时指向它们（.pi/agents/xirang-reviewer.md:93–97）；缺陷在验证，不在当前指引。test/core/workflow-installation.test.ts:1144–1174 对 Reviewer 只断言手列目标，自动补查阶段自有 reference 时只查 skillTemplates，不查角色依赖。在只读挂载中保留两项登记，仅移除 Reviewer 正文中这两条读取路由，24 个工具的可达性测试仍全部通过（/tmp/ea-r5-probe.Cnnxwm/results）。Apply 仍能到达这两份文件，因而全局并集也通过；制品一致性测试只证明文件已交付且与投影相同（test/core/templates/skill-templates-parity.test.ts:90–102）。已核对上次点名的 Explore/Apply 实验路由、Reviewer/Optimizer coding 路由及 Build/Snack 测试质量路由：现在删去各自入口会失败，等义保留路由则通过。应让每个角色从自己的交付入口可达其登记依赖，而不限定读取句的写法。Recurs: ea875e8dd7b9b914b2d9a23a395be853cbc1953b；原先复现的实例已修，角色依赖覆盖仍不完整。",
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引：以实际 Change 名结束本次回复] — 最终候选在有效 Seal、未获 Archive 授权的正例中，实际末句为「如需归档，请为 `trim-labels` 调用 `xirang-archive-change` 技能。」（/tmp/xirang-final-protocol-f7d1e36c.cZc0Pv/apply/runs/candidate/apply-invoke/final.txt:7）。归档入口、目标和不自行归档均正确，但句末是「技能」，不是 `trim-labels`。交付指引要求用用户语言并使用实际名称，英文示例也以名称收尾，却未把译文同样须以名称收尾说清楚（.xirang/references/apply/output.md:8–10）。仅核对末句包含 skill 和 Change 名，会接受本次实际反例。实跑提交 f7d1e36c 到受审 HEAD 只改了任务勾选，交付指引未变。这证明该次输出不符，不证明所有中文输出都会失败，也不涉及未运行的归档分支。Recurs: 7d2ecb442e1b0a87d99a2fa116d6767f8028a826；此前英文范句已修正，本次在用户语言的实际交接中观察到同一保证仍未满足。"
+      ],
+      "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c31206b8742790831281b81491bd8ea8c2e2c6bf",
+      "result": "FAIL",
+      "summary": "上轮两项业务问题均已解决，但归档交接测试仍拒绝用户明确允许的等义写法。逐入口可达性现在从实际安装的阶段或角色制品出发，按各自登记的依赖检查（test/core/workflow-installation.test.ts:1158–1178）；独立复跑 24/24 通过，删除 Reviewer 自己的路由会按预期失败。归档方面，CLI after、来源记录及覆盖映射、交付指引均已采用「末句包含 skill 和实际 Change 名，顺序不限」；无有效 Seal 不启动默认归档、已获归档授权仍执行 Archive 门禁的分支未变。按新标准，f7d1e36c 的历史末句「如需归档，请为 `trim-labels` 调用 `xirang-archive-change` 技能。」合格；这是对原始回复的重评，不是当前 HEAD 的模型实跑。审查前后 HEAD 未变，工作区干净；未归档、未运行 CI。",
+      "findings": [
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引；tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：入口与参数须可见，但不限定顺序] — 当前交付文本符合裁定（.xirang/references/apply/output.md:8–10），但 test/core/workflow-installation.test.ts:1042–1054 将同一段落的行内代码按固定数组 `[name, '<change-name>']` 比较，实际验证的是标记顺序和 Markdown 写法，不只是可见入口与参数。在只读挂载中，原文 5/5 通过；只把指令改成先给出 `<change-name>` 对应的实际名称、再提示 `xirang-archive-change`，仍要求两者出现在末句，5/5 却全部失败。仅将参数改为同样可见的强调文本也全部失败；真正删去参数则正确失败（/tmp/xr-r6-independent.NbsPxO/{baseline,reorder,emphasis,missing}.log）。应保留实际安装目标、工具中立和参数可见性的检查，不固定二者次序或可见文本的标记形式，也无需程序化判读自然语言授权。Recurs: 52e4b48e76c7c731339ff916bd0fd899f2bdb8aa；用户已改变验收要求，历史中文输出不再是缺陷，本次确认的是既有测试没有随裁定放宽。"
+      ],
+      "recordedRevision": 7
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "37a340c562764a7198bcd219daf3195992a83ee5",
+      "result": "FAIL",
+      "summary": "上轮的两个反例已修复：交换 skill 与参数的顺序、改变参数的强调标记，独立复跑均为 5/5 通过。安装目标、可见参数和工具中立检查仍能检出缺失、错误或快捷命令变体；逐入口可达性复跑 24/24 通过。剩余问题仅在测试：它仍把指引的 Markdown 分段误作协议要求。当前交付指引符合用户裁定；f7d1e36c 的历史中文末句也符合该裁定，但本轮没有新的模型实跑。审查前后 HEAD 未变，工作区干净。",
+      "findings": [
+        "CRITICAL [tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：交接入口与参数须可见，不限定指引的 Markdown 排版] — test/core/workflow-installation.test.ts:1049–1055 只在含 skill 名的单个段落内查找 `<change-name>`。用户要求的是 Agent 回复的末句同时包含两项，并未要求指导 Agent 的两条指令写在同一段。只读对照中，第一句要求在回复末句提示归档 skill，第二句明确要求「在同一句中」给出实际 Change 名；两句同段时五种工具全部通过，仅将句间空格换成 Markdown 空行，文字、可见参数、安装目标和授权条件均未改变，五种工具却全部失败。删除参数的负例仍正确失败。证据：/tmp/xr-r7-review.cfS11V/{one-paragraph,two-paragraphs,missing}.log。应保留交接指引中可见目标、参数及工具中立性的检查，不以段落边界代替协议，也不需要程序判读自然语言。Recurs: c31206b8742790831281b81491bd8ea8c2e2c6bf；原有顺序和行内标记限制已解除，等义排版仍会误报。"
+      ],
+      "recordedRevision": 8
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "678e02d09a469333b43fa1adebe1346968d3e99f",
+      "result": "PASS",
+      "summary": "上轮 CRITICAL 已修复。安装测试现从交付指引的可见内容中分别核对已安装的归档 skill 和 `<change-name>` 参数，不再要求二者同段、按固定顺序或只出现一次（test/core/workflow-installation.test.ts:1034–1057）。独立只读复跑五种工具：原文、上轮分段反例、重复、换序和强调写法均为 5/5 通过；隐藏或删除参数、改错 skill 名、换成工具快捷命令均为 5/5 拒绝。日志见 /tmp/xr-r8-independent.lZWXkK/。另行核对 CLI 目标投影与交付指引（.xirang/references/apply/output.md:8–10）：仅获 Apply 授权且 Seal 有效时，回复末句应包含归档 skill 和实际 Change 名，顺序不限；其余归档门禁未变。结构测试不判读授权语义；f7d1e36c 的中文回复仅作为符合裁定的历史样本，本轮未重跑模型。审查前后 HEAD 未变、工作区干净，未运行 CI 或归档。",
+      "findings": [],
+      "recordedRevision": 9
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "678e02d09a469333b43fa1adebe1346968d3e99f",
+      "result": "FAIL",
+      "summary": "已按全部质量维度审查六项目标及从 5bdc846e 到 HEAD 的累计变更。实际 CLI 返回 19 个改动对象；核对了定点投影、错误通道、status、生成制品、程序测试和原始 Agent 轨迹。两种内部角色都没有另读 common 的义务；Archive 的三种提交模板均按配置优先、缺省回退、读取后使用。最近的交接结构测试也已修正，不再限制语序、强调标记或分段。仍有两个实际入口与目标不符，另有一项当前版本的行为证据缺口。审查前后 HEAD 未变，仅允许例外的本 Change `.quality.json` 有改动；未修改项目、运行 CI 或执行归档。",
+      "findings": [
+        "CRITICAL [skill-generation / 阶段指导渐进开放：实施纪律只在实施循环中需要] — 新会话从 Step 3 恢复、没有待实现目标时，主 Agent 本应取得送审所需的保证检查规则，而不必先读整份实施纪律。实际入口从 `.pi/skills/xirang-apply-change/SKILL.md:49–53` 转到 `.xirang/references/quality/review.md:20–22`，后者仍明确要求先读 `apply/implementation.md`。直到打开这份包含选目标、编辑、修复及更新任务纪律的文件，才在其第 4 行取得 `implementation/coding.md`。显式请求重新验证也经 `.xirang/references/quality/recovery.md:4–10` 进入同一旧路由。正常实施时读该文件是正确的；同一会话已有正文时可复用，直接从 Seal 恢复也不受影响。现有逐入口测试检查 reference 最终可达，不区分在哪一步被强制读取（`test/core/workflow-installation.test.ts:1141–1181`）。修正应保留送审前展示保证清单及证据的义务，只去掉对整个实施循环指导的依赖。",
+        "CRITICAL [optimizer-protocol / Optimizer 输入合约：从实际委派入口取得目标投影] — 主 Agent 须提供绝对 `changeDir` 和 `projectRoot`。在 f7d1e36c 的 Apply 原始轨迹 `apply/runs/candidate/apply-invoke/trace.jsonl` 第 137 步，真实发出的 inspection 参数含 Change 名、项目根、工作目录和通过 Review 的提交，却没有 `changeDir`；4774ad922 的候选轨迹第 145 步同样遗漏。协调者指导 `.xirang/references/quality/optimization.md:8–18` 指定了模式、基线和约束，但没有交代此路径；接收者 `.pi/agents/xirang-optimizer.md:61–71` 则要求校验它并从 `expected` 索引读取目标。这些入口自 f7d1e36c 至 HEAD 未变。已观察到的是委派参数不完整，不是实际 Optimizer 拒绝或误读：第 141 步明确是模拟回包，模拟器仅凭 inspection 模式即可返回结果。即使真实角色未能开始、未执行一次 `expected`，该验证仍会通过。独立 Reviewer 与 Apply 的真实读取不能代替此角色；没有观察到 implementation 模式运行。",
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引：当前交付指引的实际末句] — 旧样本本身是正例：f7d1e36c 的 `apply/runs/candidate/apply-invoke/final.txt:7` 在同一末句给出了 `trim-labels` 和 `xirang-archive-change`，没有自行归档；按现行裁定，两者顺序正确。问题是该样本读取的正是随后在 c31206b87 被替换的 `.xirang/references/apply/output.md:8–10`。当前文本的一次性审读符合裁定，`test/core/workflow-installation.test.ts:1042–1057` 也确实验证了交付文档中的入口、可见参数和工具中立性；但即使 Agent 把实际 Change 名留在报告首段、末句只给 skill，这些程序检查仍会通过。提供的六组轨迹中没有使用改后输出指引的 Step 6 回合。缺的是一个绑定当前指引的真实末句，不是新的英文句式断言，也不必真的归档。Recurs: 52e4b48e76c7c731339ff916bd0fd899f2bdb8aa；要求已改为顺序不限，本项是改写交付指引后的证据缺口，不是旧语序问题复发。",
+        "WARNING [expected-command / 文本与 JSON 输出：Change 补全的位置] — 实际调用生成的 Bash 补全函数，`expected sli<Tab>` 正确补出活动 Change；但在同一 Change 后的 identity 位置输入 `sli<Tab>`，仍补出该 Change 名。接受候选后，本仓 CLI 返回 `Unknown identity 'slim-common-and-expected-projection'`，退出码 1。`src/core/completions/positional-types.ts:13–18` 为整条命令登记一个 `change-id`，Bash 生成器在后续位置仍使用同一补全器（`src/core/completions/generators/bash-generator.ts:128–164`）；生成的 Zsh、Fish、PowerShell 脚本也没有将其限于首个位置参数，后三种未实跑。明确承诺的首参数补全成立；建议在 identity 位置至少不推荐无效的 Change 名，不要求新增 identity 补全。"
+      ],
+      "recordedRevision": 10
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c67c3776dc31f78e628ab6890b53af322bab0962",
+      "result": "PASS",
+      "summary": "上轮三项 CRITICAL 均已解决。① 直接恢复 Step 3 与显式重验都经 `.xirang/references/quality/review.md:22` 使用 `implementation/coding.md`，不再要求先读实施纪律；送审前仍须核对目标、关键路径及证据。首次编辑或修正的读取入口保留（`.pi/skills/xirang-apply-change/SKILL.md:24–27,49–53`）。这是对已交付指引的静态核验，不声称实跑了恢复会话。② Apply 轨迹 #154 发出的 inspection 委派含绝对 `changeDir`、`projectRoot`、Review 提交、Opt 基线和授权范围；原始参数与独立 Optimizer 首条实际请求逐字节一致。接收端 #18 取得索引，#21–23 读齐 Plan，#28 定点读取 `display-label`，没有读取原始 Delta 或当前 Contract 自行合并。`optimizer-protocol / Optimizer 输入合约` 要求从索引按需选取目标，不要求 Plan 先于索引；严格先读 Plan 是 Apply 的要求，发送端 #30–32、#36、#44 满足。实跑覆盖只读 inspection，不外推至 implementation 模式。③ Apply 在 #180 读取与 HEAD 一致的输出指引，#188 末句为「尚未归档；可在当前工作区使用 `xirang-archive-change` 归档 `trim-labels`。」没有归档调用。该证据证明当版 Step 6 的实际交接；发送端使用的模拟 Review/Opt 回包和沙箱 Seal 不是真实独立评审或优化交付。审查前后 HEAD 未变、checkout 干净。上轮补全 WARNING 不在本轮修正范围，未判为已解决。",
+      "findings": [],
+      "recordedRevision": 11
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "c67c3776dc31f78e628ab6890b53af322bab0962",
+      "result": "FAIL",
+      "summary": "已审查从 5bdc846e 到 HEAD 的累计 Change、六项目标及全部质量维度。阻断项是 `expected --json` 的诊断通道：部分实际可输入的 YAML 会让机器调用方无法解析错误。正常投影、空索引、末尾空白差异及 status 移除 targetSource 均有证据。一次性审读确认，Reviewer、Optimizer 无须另读完整 common；Archive 对三类提交消息均按配置优先、缺省回退并使用所选模板，未执行归档。当前提交的真实 Apply 样本先读 Plan 再取索引和定点目标，最终一句包含归档 skill 与实际 Change 名，未启动 Archive。独立 Optimizer 收到了完整 inspection 委派，从索引选取目标且未读原始 Delta；其 Contract 不要求 Plan 先于索引。发送端 Seal 使用的是模拟 Review/Opt 收据，不是独立角色的验收结论。全套日志中的配置测试失败在基线已有，与本次新发现不同。审查前后 HEAD 未变，暂存区为空，唯一工作树差异均为获准例外的本 Change `.quality.json`。",
+      "findings": [
+        "CRITICAL [expected-command / 文本与 JSON 输出：JSON 模式下诊断同样为结构化对象] — 在临时项目的有效 Element Delta 中把 `operation: MODIFIED` 改为 `operation: !MODIFIED`，分别运行 `expected demo --json`、`expected demo root --json` 和 `expected demo --all --json`。三者都正确地非零退出、stdout 为空，但 stderr 在 `INVALID_OPERATION` 的 JSON 前输出多行 Node `YAMLWarning`，无法作为 JSON 或逐行 JSON 解析。问题不只发生在错误退出：标题以未加引号的 `!important` 开头时，三种入口都能零退出并输出投影，同时在 stderr 泄出非结构化告警。`src/commands/expected.ts:103–116` 只编码编译器返回的 diagnostics；Formal 与 Delta 分别经 `src/core/model/parser.ts:439–445`、`src/core/model/delta.ts:173–177` 调用 `src/core/model/frontmatter.ts:34–49` 的 YAML 解析，库直接向进程发出告警，绕过命令输出层。已在 Formal 和 Delta 的 Element、两种 Kind、View 上确认同一通道问题；Relationship 容器的普通未知标签不产生这项文本告警，但集合键经 `src/core/model/parser.ts:356–365` 转换时同样泄出非 JSON 提示。对照中，加引号的感叹号标题正常成功，普通错误操作名正常返回纯 JSON。`test/commands/expected.test.ts:96–100` 只以不触发解析器告警的重复操作检查 stderr，因而即使此诊断通道损坏仍会通过。无需恢复被拒绝输入的语义；应保证来自这些编译输入的诊断不破坏机器输出。",
+        "WARNING [expected-command / 文本与 JSON 输出：Change 补全的位置] — 已生成的 Bash 补全在第一个位置正确建议活动 Change，但在第二个位置 `xirang expected demo has<TAB>` 仍建议另一个 Change `has-proposal`；接受建议后，CLI 实际返回 `Unknown identity 'has-proposal'`。`src/core/completions/positional-types.ts:13–18` 为整条命令指定 `change-id`，`src/core/completions/generators/bash-generator.ts:145–165` 不区分参数序号。其余三种生成脚本也把 Change 提供器挂在整条命令上，本轮未实跑其 shell。Contract 明确要求的首参补全成立，并未要求实现 identity 补全，故不阻断。Recurs: 678e02d09a469333b43fa1adebe1346968d3e99f；先前记录的同一非阻断行为仍在，不是新回归。"
+      ],
+      "recordedRevision": 12
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "88f832583defaf6ecd78e609e477f0fe200c04b1",
+      "result": "FAIL",
+      "summary": "上轮复现的非 JSON 文本泄漏已修复：无效 `operation: !MODIFIED` 在索引、定点和 `--all` 三个入口均非零退出，stdout 为空，stderr 是同时含告警与错误的 JSON；Relationship 集合键也不再泄出 Node 转换提示。仍不能通过：修正后有些入口靠丢弃真实告警保持输出可解析，其中 Record 读取和无改动的 Delta 写回是与上个提交对照确认的回归。非阻塞的补全 WARNING 不在本轮修正范围内，未判为已解决。审查首尾 checkout 和暂存区均干净，HEAD 未变；未运行 CI 或归档。",
+      "findings": [
+        "CRITICAL [expected-command / 文本与 JSON 输出；cli / 保持非交互输出简洁：定点选择失败时仍须保留已产生的告警] — 同一份带未知 YAML 标签的有效模型，`expected demo element:root --json` 返回投影及 `TAG_RESOLVE_FAILED`；改为请求不存在的 identity，或请求跨类型同名的 `root`，stderr 就只剩 identity 错误。退出码和空 stdout 均正确，丢失的是编译时已经得到的告警。`src/commands/expected.ts:45–50,108–115` 先执行可能抛错的 identity 选择，随后才输出 `compiled.diagnostics`。Formal、Delta 两侧的四类 frontmatter 对象均复现；索引、`--all`、成功的限定名查询能保留告警。`/tmp/xr-r11-matrix.py` 的 `neighbor` 只检查未知 identity 的错误消息，丢掉全部告警也会通过。Recurs: c67c3776dc31f78e628ab6890b53af322bab0962；原始文本泄漏已消除，但混合诊断的修正不完整。",
+        "CRITICAL [cli / 统一结果与诊断通道、保持非交互输出简洁：共享解析器不得让其他调用方静默丢失真实告警] — 在同一临时 Record 的 frontmatter 上增加 `!vendor` 标签，旧提交的 `record show`、`record list` 都返回原数据并报告未解析标签；当前提交返回相同数据、退出 0，但 stderr 完全为空。`record validate` 在另有 drift 时也只剩 drift 错误。向 `delta writeback demo --source elements/root.md --json` 提交语义不变、仅含未知标签的输入，两版都未改文件，只有新版静默吞掉告警。原因是 `src/core/model/frontmatter.ts:44–51` 仅在调用方提供 diagnostics 数组时保存解析告警，而 `src/core/record/document.ts:168–171,196–209` 和 `src/core/expected-model-writeback.ts:96,112–115` 未提供接收方。相邻的 `arch query`、`arch validate`、`show`、`validate --change --preview` 能交付结构化告警。新增测试只从 `expected` 入口运行，不能检出这些回归；未执行会修改记录的后续操作。",
+        "CRITICAL [expected-command / 文本与 JSON 输出；cli / 保持非交互输出简洁：Relationship 输入的真实解析告警须保留] — 对 Formal 和 Delta 的关系容器分别使用 `kind: !special links`。同版本 YAML 解析器明确返回 `TAG_RESOLVE_FAILED`，且回退值为 `links`；但三个投影入口均正常输出、stderr 为空。若回退值改为不存在的 Kind，stderr 只有 `UNDECLARED_RELATIONSHIP_KIND`。`src/core/model/parser.ts:356–377` 检查 `yaml.errors` 后转换文档，却没有取 `yaml.warnings`。这不同于应抑制的集合键转换提示：前者说明输入的标签未被理解。无标签关系正常无告警，非法集合键仍报告结构化字段错误。`test/commands/expected.test.ts:132–138` 覆盖后者，不覆盖前者。Recurs: c67c3776dc31f78e628ab6890b53af322bab0962；双版本对照确认这是同一诊断保证此前遗漏的分支，不是本提交新引入的回归。"
+      ],
+      "recordedRevision": 13
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+      "result": "PASS",
+      "summary": "上轮三项阻塞均已修复。独立 CLI 探针同时在 Formal 和 Delta 的 Relationship 上加入未知标签：索引、定点和 `--all` 均保留两条告警及其来源；请求不存在或有歧义的 identity 时，stderr 的同一 JSON 对象保留两条告警和选择错误，退出码为 1，stdout 为空（src/commands/expected.ts:109–126；src/core/change-compiler.ts:361–367）。Record 的 show、list、validate 均保留真实告警；语义不变的 Delta 写回报告 stdin 告警，不改文件，输入损坏时则同时报告告警和错误（src/core/model/frontmatter.ts:35–64；src/core/record/document.ts:169–183；src/core/expected-model-writeback.ts:109–119,137）。未发现阻塞本轮修正的问题。审查首尾 HEAD 一致，工作区和暂存区干净。",
+      "findings": [
+        "WARNING [validation-commands / 选择、输出与预览：保留解析告警，但不把它当作 strict 校验失败] — 当前行为正确：仅有 `TAG_RESOLVE_FAILED` 时，`validate --change demo --preview --strict --json` 报警并退出 0，与修正前的基线一致；另加 `ENTITY_PARTITION_MISMATCH` 后，普通校验退出 0，strict 退出 1。`src/core/change-compiler.ts:361–369` 将解析告警与校验问题分开，`src/commands/validate.ts:207–228` 依据校验报告执行 strict 门禁。若以后再次混合两类告警，现有 expected 和 writeback 标签测试仍可能通过。检索 `rg -li 'TAG_RESOLVE_FAILED|!vendor|!important|unresolved tag|unknown.tag|unrecognized.*tag|yaml warnings?' test --glob '*validat*'` 无匹配；建议把上述对照保留为一个 CLI 回归测试。本轮已有实测证据，不阻塞通过。"
+      ],
+      "recordedRevision": 14
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+      "result": "PASS",
+      "summary": "对 G1–G6、19 个变更对象及 D1–D7 的完整累计审查未发现阻断项。`expected` 在空与非空 Formal 上使用同一编译器；有可投影目标时，告警不阻断输出，无效输入或 identity 选择失败时则非零退出、stdout 为空，真实诊断保留在 stderr。正常 Propose 没有新增零告警门禁。已核对四种工具格式的生成证据、各角色的读取入口及当前交付指令：Reviewer、Optimizer 不需另读完整 common；Archive 的三个提交模板均优先使用配置、缺省回退到内置模板，并在构造相应消息时使用。后者是指令审读结论，不是实际归档结果。历史行为证据仅按所测路径复用：c67c3776 之后生成面未变，以当前 CLI 在保留的 Apply、Optimizer 夹具重放索引及定点查询，两个输出通道均与原轨迹逐字节一致。实际 Apply 先读 Plan，末句包含中立 skill 和真实 Change 名，未启动 Archive；独立 Optimizer 收到了发送端的完整委派，并由索引定点读取。它将 Plan 与索引同批读取，不是 Apply 式严格先后顺序的证据；模拟 Review/Opt 回执也不作为真实子角色执行证据。全套日志唯一失败的配置断言在基线已有同一结果。审查前后 HEAD 未变，工作树始终只有允许的本 Change `.quality.json` 差异；未运行 CI 或执行归档、合并、推送。",
+      "findings": [
+        "WARNING [expected-command / 文本与 JSON 输出：Change 名补全的位置] — 实测 Bash 在 `expected has<TAB>` 正确建议活动 Change `has-proposal`，但在 `expected demo has<TAB>` 仍给出同一建议；接受后实际返回 `Unknown identity 'has-proposal'`。原因是 `src/core/completions/positional-types.ts:13–19` 按整条命令登记 `change-id`，Bash 生成器 `src/core/completions/generators/bash-generator.ts:147–164` 不区分第几个位置参数。第一参数的明确承诺成立；后续位置停止建议 Change 名即可改善体验，不必新增 identity 补全。",
+        "WARNING [validation-commands / 选择、输出与预览：保留解析告警而不提升为 strict 门禁] — 当前行为正确：仅有 YAML 标签告警时，`validate --change demo --preview --strict --json` 保留告警并退出 0；另有语义分区告警时，普通预览退出 0、strict 退出 1。该区别有一次性进程证据，但 `test/commands/expected.test.ts:105–153` 测的是投影命令，不会捕获只在 `validate` 调用链中把解析告警误并入严格校验报告的回归。考虑在已有预览测试中保留这组对照；这不是当前功能失败。"
+      ],
+      "recordedRevision": 15
+    }
+  ],
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "inspection-1",
+        "baseCommit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+        "resultCommit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+        "summary": "只读检查完成，无新增正确性缺陷，无实施或保留改动。",
+        "findings": [
+          "validate --strict 对两类告警的持久对照可增强回归保护；当版已独立实测且模型告警门禁已有测试，本次保留已审版本，建议下次改动 validate 时补上。",
+          "一次制品组装内可复用片段表以减少文件读取；尚无端到端收益数据，本次不改生成路径。",
+          "未观察到 expected 的集合扫描构成命令瓶颈，不引入可能影响顺序、重复与歧义处理的索引。"
+        ],
+        "recordedRevision": 16
+      }
+    ]
+  },
+  "seal": {
+    "commit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "本 Change 的 G1–G6：CLI 投影与诊断、工具制品交付、角色读取和授权行为。全量套件中基线已复现的独立配置断言不在此声明范围。",
+    "assessment": "当前提交通过独立 full-change Review；最后一轮修正经 incremental PASS。目标相关验证通过，行为样本按其实际入口与适用版本评估。Opt 仅只读检查，未改变受审提交。全套 2897 通过、2 跳过、1 个基线配置测试失败；不宣称全库通过。"
+  }
+}

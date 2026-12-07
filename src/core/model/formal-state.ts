@@ -3,6 +3,7 @@ import path from 'node:path';
 import { projectConfigPath } from '../project-config-path.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree } from './parser.js';
 import { validateSemanticModel } from './validator.js';
+import type { YamlWarningSink } from './frontmatter.js';
 import { modelRoot } from './paths.js';
 import type { ModelDiagnostic } from './types.js';
 
@@ -59,11 +60,11 @@ export async function inspectFormalLocation(projectRoot: string): Promise<{ exis
 }
 
 /** Read bytes and parse once, preserving partial evidence for Change diagnostics. */
-export async function readFormalBaseline(projectRoot: string) {
+export async function readFormalBaseline(projectRoot: string, onWarning?: YamlWarningSink) {
   const { exists, diagnostics } = await inspectFormalLocation(projectRoot);
   const issues: ModelDiagnostic[] = [];
   const files = exists ? await readModelTree(modelRoot(projectRoot), false, issues) : new Map<string, Buffer>();
-  const parsed = parseSemanticModelFiles(decodeSemanticFiles(files, issues));
+  const parsed = parseSemanticModelFiles(decodeSemanticFiles(files, issues, 'formal', onWarning), onWarning);
   parsed.diagnostics.unshift(...diagnostics, ...issues);
   return { exists, files, parsed };
 }

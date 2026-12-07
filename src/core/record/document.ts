@@ -1,6 +1,6 @@
-import { parse as parseYaml, parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
+import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
-import { renderScalar, splitFrontmatter } from '../model/frontmatter.js';
+import { readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { validateExplorationId, validateRecordSlug } from './paths.js';
 import type { DesignRecordDocument, DesignRecordMetadata, DesignRecordPayload, RecordEntry, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
 
@@ -177,10 +177,10 @@ ${BASELINE_OPEN}
 ${BASELINE_CLOSE}
 `)) fail('MALFORMED_DOCUMENT', 'Missing Semantic Model baseline block');
   try {
-    const payload = normalizeRecordPayload(parseYaml(frontmatter.body.slice(0, markerIndex)));
-    const baseline = parseBaseline(parseYaml(frontmatter.body.slice(markerIndex + marker.length, -(`
+    const payload = normalizeRecordPayload(readYamlDocument(frontmatter.body.slice(0, markerIndex)).toJS());
+    const baseline = parseBaseline(readYamlDocument(frontmatter.body.slice(markerIndex + marker.length, -(`
 ${BASELINE_CLOSE}
-`.length))));
+`.length))).toJS());
     if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound');
     return { metadata, payload, baseline };
   } catch (error) {

@@ -27,7 +27,7 @@ const MANIFEST_ENTRIES: readonly WorkflowManifestEntry[] = [
     workflowId: 'propose',
     skillDirName: 'xirang-propose',
     promptMeta: {
-      description: 'Create proposal, design, and tasks from a request',
+      description: 'Form the complete Change from the confirmed design',
     },
     getSkillTemplate: getXirangProposeSkillTemplate,
   },
@@ -59,7 +59,7 @@ const MANIFEST_ENTRIES: readonly WorkflowManifestEntry[] = [
     workflowId: 'build',
     skillDirName: 'xirang-build',
     promptMeta: {
-      description: 'Build or rebuild one reviewed Architecture and Specs Candidate',
+      description: 'Build or rebuild the Semantic Model as one reviewed Candidate',
     },
     getSkillTemplate: getBuildSkillTemplate,
   },

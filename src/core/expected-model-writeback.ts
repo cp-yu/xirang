@@ -93,7 +93,7 @@ export async function writebackExpectedModel(
   const files = await readDeltaFiles(directory);
   const original = files.get(sourcePath);
   if (original === undefined) fail('INVALID_SOURCE', '请选择审阅投影中的 Delta 源文件。');
-  const unit = splitFrontmatter(original);
+  const unit = splitFrontmatter(original, sourcePath, null);
   if (!unit.ok || unit.data.entity !== 'element-declaration') {
     const projection = serializeSemanticModel(current.compiled.target);
     const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
@@ -109,7 +109,7 @@ export async function writebackExpectedModel(
   const identity = String(unit.data.identity);
   const expected = current.compiled.target.elements.find(element => element.declaration.identity === identity);
   if (!expected) return { changed: false, ignoredChanges: text.trim() ? ['content'] : [] };
-  const input = splitFrontmatter(text);
+  const input = splitFrontmatter(text, 'stdin');
   if (!input.ok) fail('INVALID_INPUT', input.message);
   const existingFields = { entity: 'element-declaration', ...expected.declaration };
   const ignoredChanges = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]

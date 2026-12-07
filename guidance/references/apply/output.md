@@ -9,12 +9,4 @@ Continue Archive from the same Apply workspace. Apply MUST NOT switch branches o
 
 ## Stage handoff
 
-Use this decision table for default delivery. Archive still runs its own entry checks. Quick delivery and abandonment are not implied by any row.
-
-| Seal | User authorization | Action |
-| --- | --- | --- |
-| `missing-seal`, `invalid-seal` | `any-authorization` | `stop-default-delivery` — do not announce readiness or start default Archive. |
-| `valid-seal` | `apply-only` | `offer-archive-skill` — include the installed skill name and Change name in the output, without starting Archive. |
-| `valid-seal` | `archive-authorized-in-same-request`, `archive-already-authorized-separately` | `enter-archive-without-reasking` — proceed to Archive under the existing authorization. |
-
-> Archive ready. Invoke the `xirang-archive-change` skill with `<change-name>` to complete the workflow.
+Without a valid Seal, do not announce readiness or start default Archive. With a valid Seal, enter Archive if the user has already requested it; Archive still runs its own entry checks. If the Seal is valid but Archive was not requested, offer the `xirang-archive-change` skill in your final sentence and replace `<change-name>` with the actual Change name. Use whichever order reads naturally in the user’s language.

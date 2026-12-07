@@ -15,7 +15,7 @@ Reviewer SHALL 从主 Agent 提供的 `changeName`、绝对 `projectRoot`、`rev
 
 Reviewer 被续用于审查失败 Review 后的修正时，SHALL 重新读取失败意见所审 commit 到当前 HEAD 的差异，以已提交的 HEAD 内容判断，不凭对早先代码的记忆。
 
-Reviewer SHALL 在返回前核对 HEAD 是否仍为开始时取得的 commit。输入、Git 基线或委派无效，或者审查期间 HEAD 变化时，停止并向主 Agent 报告原因，不生成 opinion；有效审查的结论仅适用于实际审查的 commit 和受托工作。
+Reviewer SHALL 在返回前核对 HEAD 是否仍为开始时取得的 commit。审查 checkout 除本 Change 的 `.quality.json` 外存在未提交改动时，委派无效。输入、Git 基线或委派无效，或者审查期间 HEAD 变化时，停止并向主 Agent 报告原因，不生成 opinion；有效审查的结论仅适用于实际审查的 commit 和受托工作。
 
 Reviewer SHALL 独立核实当前契约覆盖的连续行为，对结论所依据的受审状态负责，不用历史意见替代当前证据。
 

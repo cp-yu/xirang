@@ -13,6 +13,7 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'setup': 'path',
   'update': 'path',
   'validate': 'change-or-contract-id',
+  'expected': 'change-id',
   'show': 'change-id',
   'archive': 'archive-change-id',
 

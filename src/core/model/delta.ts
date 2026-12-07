@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { DELTA_SECTION_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
-import { frontmatterKeys, normalizeLineEndings, splitFrontmatter } from './frontmatter.js';
+import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
   malformedSectionHeader,
   omittedUnitOwner,
@@ -170,8 +170,8 @@ function parseElementSections(file: string, identity: string, body: string, body
   for (const name of plan.removed) entries.push({ operation: 'REMOVED', entity: 'section', identity: `${identity}#${name}` });
 }
 
-function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
-  const split = splitFrontmatter(content);
+function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline, onWarning?: YamlWarningSink): void {
+  const split = splitFrontmatter(content, file, onWarning);
   if (!split.ok) {
     diagnostics.push({ ...error(split.code, file, split.message), omittedOwner: {} });
     return;
@@ -258,8 +258,8 @@ function parseFrontmatterEntry(file: string, split: Extract<ReturnType<typeof sp
   });
 }
 
-function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[], diagnostics: ModelDiagnostic[]): void {
-  const container = parseRelationshipContainer(file, content);
+function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], onWarning?: YamlWarningSink): void {
+  const container = parseRelationshipContainer(file, content, onWarning);
   diagnostics.push(...container.diagnostics.map(issue => container.recognized ? issue : { ...issue, omittedOwner: {} }));
   if (!container.entries.length && !container.diagnostics.length) {
     diagnostics.push(error('EMPTY_OPERATION_BLOCK', file, 'Relationship Delta contains no relationship entries'));
@@ -327,20 +327,20 @@ function detectConflicts(units: DeltaUnit[], diagnostics: ModelDiagnostic[]): vo
   }
 }
 
-export function parseSemanticDeltaFiles(files: ReadonlyMap<string, string>, navigationBaseline?: NavigationBaseline): ParsedDelta {
+export function parseSemanticDeltaFiles(files: ReadonlyMap<string, string>, navigationBaseline?: NavigationBaseline, onWarning?: YamlWarningSink): ParsedDelta {
   const units: DeltaUnit[] = [];
   const sources: ParsedDelta['sources'] = [];
   const diagnostics: ModelDiagnostic[] = [];
   for (const [file, content] of [...files].sort(([left], [right]) => compareUtf8Bytes(left, right))) {
     const entries: DeltaEntry[] = [];
-    if (normalizeLineEndings(content).startsWith('---\n')) parseDeltaUnit(file, content, entries, diagnostics, navigationBaseline);
-    else parseDeltaContainer(file, content, entries, diagnostics);
+    if (normalizeLineEndings(content).startsWith('---\n')) parseDeltaUnit(file, content, entries, diagnostics, navigationBaseline, onWarning);
+    else parseDeltaContainer(file, content, entries, diagnostics, onWarning);
     const first = entries[0];
     if (first) units.push({ key: `${first.entity}\u0000${first.identity}`, path: file, entries });
     const entities = entries.map(({ entity, identity }) => ({ entity, identity }));
     const navigationOnly = entities.length === 0;
     if (navigationOnly) {
-      const unit = splitFrontmatter(content);
+      const unit = splitFrontmatter(content, file, null);
       if (unit.ok && unit.data.entity === 'element-declaration' && typeof unit.data.identity === 'string') {
         entities.push({ entity: 'element-declaration', identity: unit.data.identity });
       }

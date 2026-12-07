@@ -9,6 +9,7 @@ metadata:
   author: xirang
   version: "1.0"
 references:
+  - references/quality/open-ended-reach.md
   - references/propose/drafting.md
   - references/propose/closing.md
 ---
@@ -51,7 +52,7 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 - **Evidence and judgment**: Reuse confirmed decisions and still-applicable evidence. Before recommending an approach or treating it as ready, independently assess whether it is feasible and can achieve the intended outcome within the constraints. Obtain missing evidence and check its reliability and applicability; state your assessment and key reasons.
 - **Local detail and faithful writing**: independently resolve local model organization from confirmed intent and modeling rules, handle minor details within the agreed scope and approach, organize cases, and correct expression or derivation errors; preserve the user's clear wording when it remains appropriate in the target model. Before presenting a draft and after a local revision, compare authored branch outcomes, defaults, error results, and restrictions with the confirmed source: check the triggering condition, action, affected operation or state, time boundary, and result. If the wording requires or forbids an outcome the source leaves open, identify that difference instead of treating it as a paraphrase. Remove unintended strengthening; use Decision gap when completing the target requires a substantive choice. A ruling limited to one local edit does not confirm other draft additions. For a guarantee this Change adds or changes, decide its reach with the guidance from `xirang config project --read reach`; when that reach depends on entry points, input sources or environments, state in its Contract or design decision which it covers and which it excludes, so Apply and Review need not guess its reach. A reach that departs from that guidance needs a basis in the confirmed design; otherwise it is a Decision gap.
 
-  {{open-ended-reach}}
+  To identify open-ended reach, read `.xirang/references/quality/open-ended-reach.md`.
 
   Bound it in the Contract or design decision yourself; when bounding would change a confirmed commitment or the user's intent is unclear, treat it as a Decision gap.
 - **Decision gap**: for a user ruling found while drafting, discuss and confirm small content or approach adjustments within Propose and update the shared record under its permission rules; a design discussion or record revision alone does not require changing workflow. For a gap needing a stage decision, use **Stage handoff** below.
@@ -59,14 +60,7 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
 ## Stage handoff
 
-Use this decision table for design gaps in Propose. While a material decision is unresolved, do not write dependent content. Independent user requests to change stages follow common's stage entry rule.
-
-| Design gap | `explore-not-authorized` | `explore-authorized` |
-| --- | --- | --- |
-| `isolated-gap` | `confirm-in-propose` — resolve locally. | `confirm-in-propose` — resolve locally. |
-| `feasibility-experiment-needed`, `direction-reconsideration-needed`, `substantial-redesign-needed`, `other-substantial-gap` | `recommend-explore-and-pause` — stay in Propose and wait for the user's decision. | `enter-explore` — switch with the user's authorization and apply the Explore entry rules. |
-
-Examples for the readiness summary (not new routing rules): confirm an isolated decision here or recommend [[skill:explore]] for substantial design work.
+While a material decision is unresolved, do not write dependent content. Resolve an isolated gap within Propose. For a gap needing a feasibility experiment, reconsidered direction or substantial redesign, recommend [[skill:explore]].
 
 ## Flow
 

@@ -45,7 +45,7 @@ export class Validator {
     const issues: ValidationIssue[] = [];
     const files = context?.files ?? await readDeltaFiles(changeDir);
 
-    for (const [entryPath, unit, bodyStartLine] of elementDeltaUnits(files)) {
+    for (const [entryPath, unit, bodyStartLine] of elementDeltaUnits(files, context?.reportedDiagnostics !== undefined)) {
       const plan = parseDeltaSpec(unit);
       for (const { path, line, code, message } of sectionNotationIssues(plan, entryPath, bodyStartLine)) {
         if (!context?.reportedDiagnostics?.some(issue => issue.source === 'delta' && issue.path === path && issue.line === line && issue.code === code)) {
@@ -122,9 +122,9 @@ async function declaresExplicitNoDelta(changeDir: string): Promise<boolean> {
 }
 
 /** Section notation applies by declared entity, independent of which partition holds the unit. */
-function elementDeltaUnits(files: ReadonlyMap<string, string>): Array<[string, string, number]> {
+function elementDeltaUnits(files: ReadonlyMap<string, string>, alreadyRead: boolean): Array<[string, string, number]> {
   return [...files].flatMap(([file, content]): Array<[string, string, number]> => {
-    const split = splitFrontmatter(content);
+    const split = splitFrontmatter(content, file, alreadyRead ? null : undefined);
     return split.ok && readEntity(split.data) === 'element-declaration'
       && !isMarkdownBlank(split.body) ? [[file, split.body, split.bodyStartLine]] : [];
   });

@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -64,6 +66,16 @@ describe('Expected Model text writeback', () => {
     ]));
     expect(await fs.readFile(otherPath, 'utf8')).toBe(other);
     expect(await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8')).toBe(formal);
+  });
+
+  it('reports an unrecognized input tag without rewriting unchanged semantics', async () => {
+    const text = serializeElementUnit(await expected()).replace('definition: ', 'definition: !vendor ');
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
+      { cwd: root, input: text, encoding: 'utf8', timeout: 10_000, env: { ...process.env, XIRANG_TELEMETRY: '0' } });
+    expect(result).toMatchObject({ status: 0, stdout: '' });
+    expect(JSON.parse(result.stderr)).toMatchObject({ code: 'TAG_RESOLVE_FAILED' });
+    expect(await fs.readFile(source, 'utf8')).toBe(original);
   });
 
   it('saves an Expected Model edit even though the Change has a coverage warning', async () => {

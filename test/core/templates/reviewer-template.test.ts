@@ -3,25 +3,15 @@ import { markdownCodeBlocks, markdownDecision } from '../../helpers/markdown-scr
 
 import { generateSubagentContent } from '../../../src/core/shared/subagent-generation.js';
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
-import { getApplyChangeSkillTemplate } from '../../../src/core/templates/workflows/apply-change.js';
 
 describe('reviewer subagent template', () => {
   it('includes Xirang philosophy and shared semantic navigation context', () => {
     const prompt = getReviewerSubagentTemplate().prompt;
 
-    expect(prompt).toContain('xirang-common');
     expect(prompt).toContain('model/context.md');
     expect(prompt).toContain('testing/test-quality.md');
     expect(prompt).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
     expect(prompt).toContain('semantic relationships');
-  });
-
-  it('shares the same projected reference dependencies as Apply', () => {
-    const reviewerRefs = getReviewerSubagentTemplate().referenceDependencies;
-    const applyRefs = getApplyChangeSkillTemplate().referenceFiles;
-    const sharedPaths = ['references/debugging/diagnosis.md', 'references/implementation/code-retirement.md'];
-    expect(reviewerRefs?.map(file => file.path)).toEqual(sharedPaths);
-    expect(reviewerRefs).toEqual(applyRefs?.filter(file => sharedPaths.includes(file.path)));
   });
 
   it.each(['claude', 'pi', 'opencode', 'codex'] as const)('preserves both QUESTION finding formats for %s', tool => {
@@ -68,23 +58,12 @@ describe('reviewer subagent template', () => {
     expect(generateSubagentContent(template, 'codex', 'TEST')).toContain('sandbox_mode = "workspace-write"');
   });
 
-  it('requires all Delta partitions before concluding there is no semantic change', () => {
-    const prompt = getReviewerSubagentTemplate().prompt;
-
-    expect(prompt).toContain('every Semantic Delta unit under changeDir/{metamodel,elements,relationships,views}/');
-    expect(prompt).toContain('Only when all four partitions are empty may you conclude the Change has no semantic Delta');
-    expect(prompt).toContain('a partition you did not read is not empty');
-    expect(prompt).not.toContain('xirangAlignment');
-    expect(prompt).toContain('Do not repeat deterministic Propose/CLI structural validation such as hierarchy-cycle checks.');
-  });
-
   it('uses the immutable apply baseline and committed HEAD as evidence', () => {
     const prompt = getReviewerSubagentTemplate().prompt;
 
     expect(prompt).toContain('baseCommit');
     expect(prompt).toContain('git diff <baseCommit> HEAD --name-only');
     expect(prompt).toContain('git status --short');
-    expect(prompt).toContain('Do not read uncommitted worktree contents as implementation evidence');
     expect(prompt).not.toContain('git diff <originalBranch>...HEAD');
   });
 });

@@ -48,7 +48,6 @@ describe('xirang reviewer skill content', () => {
 
     expect(instructions).toContain('git diff <baseCommit> HEAD --name-only');
     expect(instructions).toContain('git status --short');
-    expect(instructions).toContain('Do not read uncommitted worktree contents as implementation evidence');
     expect(instructions).toContain('final committed file paths and line ranges');
     expect(instructions).not.toContain('git diff <originalBranch>...HEAD');
     expect(instructions).not.toContain('git log -5 --oneline');

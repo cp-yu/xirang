@@ -1,3 +1,4 @@
+import { GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../../src/core/project-config.js';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs/promises';
@@ -7,10 +8,10 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
 import { WorkflowManifestRegistry } from '../../src/core/templates/manifest/index.js';
 import { AI_TOOLS } from '../../src/core/config.js';
 import { projectReferenceRoutes } from '../helpers/common-guidance.js';
+import { getInternalSubagentTemplates } from '../../src/core/shared/subagent-generation.js';
 import { getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { runCLI } from '../helpers/run-cli.js';
 import {
@@ -633,7 +634,7 @@ describe('workflow installation planning', () => {
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(17);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(18);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);
@@ -935,7 +936,7 @@ describe('workflow installation planning', () => {
     );
     for (const reference of applyReferences) {
       const referencePath = path.join(testDir, '.xirang', 'references', reference.path.slice('references/'.length));
-      if (['references/debugging/diagnosis.md', 'references/implementation/code-retirement.md'].includes(reference.path)) {
+      if (['references/debugging/diagnosis.md', 'references/implementation/code-retirement.md', 'references/implementation/coding.md'].includes(reference.path)) {
         expect.soft(planned.skillFiles).toContain(referencePath);
         await expect.soft(fs.readFile(referencePath, 'utf8')).resolves.toContain(reference.content.trim());
       } else {
@@ -1045,12 +1046,15 @@ describe('workflow installation planning', () => {
       expect(instructions).not.toContain('[[invoke:archive');
 
       const output = await fs.readFile(path.join(testDir, '.xirang', 'references', 'apply', 'output.md'), 'utf8');
-      const { nodes, references } = await installedReference(output, name);
-      expect(references).toEqual([name]);
-      const invocation = nodes.find(({ type, children }) => type === 'paragraph' &&
-        children?.some(node => node.type === 'inlineCode' && node.value === name));
-      expect(invocation?.children?.filter(node => node.type === 'inlineCode').map(node => node.value))
-        .toEqual([name, '<change-name>']);
+      const { nodes } = await installedReference(output, name);
+      const visible = nodes.flatMap(node => {
+        if (node.type === 'code') return [node.value];
+        if (node.type !== 'paragraph' && node.type !== 'heading') return [];
+        return [[...markdownNodes(node)].filter(n => n.type === 'text' || n.type === 'inlineCode').map(n => n.value).join('')];
+      }).join('\n');
+      expect(visible.match(/[\w-]+/g)).toContain(name);
+      expect(visible).toContain('<change-name>');
+      expect(visible).not.toMatch(/(?:\$|\/(?:skill:)?)xirang[-:]/);
     });
 
     it('renders the installed Explore target rather than an obsolete command', async () => {
@@ -1067,47 +1071,6 @@ describe('workflow installation planning', () => {
       expect(result.error).toBeUndefined();
     });
 
-    async function handoffRows(file: string, heading?: string) {
-      const content = await fs.readFile(file, 'utf8');
-      const tree = unified().use(remarkParse).use(remarkGfm).parse(content);
-      let section = tree.children;
-      if (heading) {
-        const start = section.findIndex(node => node.type === 'heading' &&
-          node.children.some(child => child.type === 'text' && child.value === heading));
-        expect(start, file).toBeGreaterThanOrEqual(0);
-        section = section.slice(start + 1);
-        const end = section.findIndex(node => node.type === 'heading');
-        if (end >= 0) section = section.slice(0, end);
-      }
-      const tables = section.filter(node => node.type === 'table');
-      expect(tables).toHaveLength(1);
-      // Codes in the table are the cases and their outcomes, not a snapshot of explanatory prose.
-      const [header, ...rows] = tables[0].children.map(row => row.children.map(cell =>
-        cell.children.flatMap(node => node.type === 'inlineCode' ? [node.value] : [])));
-      return { header, rows: rows.map(row => row.map(cell => cell.sort())) };
-    }
-
-    it('decides default Archive for missing or invalid Seal and each existing authorization case', async () => {
-      const { rows } = await handoffRows(path.join(testDir, '.xirang', 'references', 'apply', 'output.md'));
-      expect(rows).toHaveLength(3);
-      expect(rows).toEqual(expect.arrayContaining([
-        [['invalid-seal', 'missing-seal'], ['any-authorization'], ['stop-default-delivery']],
-        [['valid-seal'], ['apply-only'], ['offer-archive-skill']],
-        [['valid-seal'], ['archive-already-authorized-separately', 'archive-authorized-in-same-request'], ['enter-archive-without-reasking']],
-      ]));
-    });
-
-    it('routes each explicit design gap to the proper outcome with and without Explore authorization', async () => {
-      const { header, rows } = await handoffRows(path.join(testDir, '.pi', 'skills', 'xirang-propose', 'SKILL.md'), 'Stage handoff');
-      expect(header).toEqual([[], ['explore-not-authorized'], ['explore-authorized']]);
-      expect(rows).toHaveLength(2);
-      expect(rows).toEqual(expect.arrayContaining([
-        [['isolated-gap'], ['confirm-in-propose'], ['confirm-in-propose']],
-        [['direction-reconsideration-needed', 'feasibility-experiment-needed', 'other-substantial-gap', 'substantial-redesign-needed'],
-          ['recommend-explore-and-pause'], ['enter-explore']],
-      ]));
-    });
-
     it.each([
       ['records', 'write.md', 'xirang-propose'],
       ['propose', 'drafting.md', 'xirang-propose'],
@@ -1118,7 +1081,8 @@ describe('workflow installation planning', () => {
       const locators = nodes.flatMap(node =>
         node.type === 'inlineCode' && node.value?.endsWith('#stage-handoff') ? [node.value] : []);
       expect(locators).toEqual([`${skill}#stage-handoff`]);
-      await handoffRows(path.join(testDir, '.pi', 'skills', skill, 'SKILL.md'), 'Stage handoff');
+      const target = await fs.readFile(path.join(testDir, '.pi', 'skills', skill, 'SKILL.md'), 'utf8');
+      expect(target).toMatch(/^## Stage handoff$/m);
     });
   });
 
@@ -1159,7 +1123,8 @@ describe('workflow installation planning', () => {
       const workflows = ['apply', 'archive', 'build', 'explore', 'propose', 'snack'];
       const result = await ArtifactSyncEngine.syncOne({ toolId, projectPath: testDir, workflows, version: '0.0.0-test' });
       expect(result.error).toBeUndefined();
-      const artifacts = getPlannedToolArtifacts(testDir, toolId, createWorkflowArtifactPlan(workflows));
+      const plan = createWorkflowArtifactPlan(workflows);
+      const artifacts = getPlannedToolArtifacts(testDir, toolId, plan);
       const root = path.join(testDir, '.xirang', 'references');
       const references = await fs.readdir(root, { withFileTypes: true, recursive: true });
       const names = references.filter(entry => entry.isFile()).map(entry =>
@@ -1173,16 +1138,47 @@ describe('workflow installation planning', () => {
         const siblingReferences = path.join(path.dirname(skill), 'references');
         await expect(fs.lstat(siblingReferences), siblingReferences).rejects.toMatchObject({ code: 'ENOENT' });
       }
-      const bodies = await Promise.all([...artifacts.skillFiles, ...artifacts.agentFiles].map(file => fs.readFile(file, 'utf8')));
-      const pending = bodies.flatMap(projectReferenceRoutes);
-      const delivered = new Set(names);
-      const links = new Set<string>();
-      for (const link of pending) {
-        if (links.has(link)) continue;
-        links.add(link);
-        if (delivered.has(link)) pending.push(...projectReferenceRoutes(await fs.readFile(path.join(testDir, link), 'utf8')));
+      // Installed references are destinations, never roots. Follow each entry's
+      // links independently so another stage cannot supply a missing route.
+      const routes = (body: string) => [...projectReferenceRoutes(body), ...GUIDANCE_FIELDS
+        .filter(field => body.includes(`xirang config project --read ${field}`))
+        .map(field => PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field])];
+      const edges = new Map(await Promise.all(names.map(async name =>
+        [name, routes(await fs.readFile(path.join(testDir, name), 'utf8'))] as const)));
+      const allReached = new Set<string>();
+      const modelAndTests = ['model/context', 'testing/test-quality'];
+      const coding = ['implementation/coding', 'quality/open-ended-reach'];
+      const required: Record<string, string[]> = {
+        'xirang-common': ['configuration/use', 'configuration/edit', 'model/decomposition-authoring', 'implementation/external-systems'],
+        'xirang-build': modelAndTests,
+        'xirang-snack': modelAndTests,
+        'xirang-propose': [...modelAndTests, 'configuration/use', 'quality/open-ended-reach'],
+        'xirang-explore': [...modelAndTests, 'experiments/routing'],
+        'xirang-apply-change': [...modelAndTests, ...coding, 'experiments/routing'],
+        'xirang-reviewer': [...modelAndTests, ...coding, 'implementation/external-systems'],
+        'xirang-optimizer': [...modelAndTests, ...coding, 'implementation/external-systems'],
+      };
+      const registered = new Map([
+        ...plan.skillTemplates.map(({ dirName, template }) => [dirName, [
+          // Common also delivers shared files for use by other entries.
+          ...(dirName === 'xirang-common' ? [] : template.referenceFiles ?? []),
+          ...(template.referenceDependencies ?? []),
+        ]] as const),
+        ...getInternalSubagentTemplates().map(role => [role.name, role.referenceDependencies ?? []] as const),
+      ]);
+      for (const file of [...artifacts.skillFiles.filter(f => path.basename(f) === 'SKILL.md'), ...artifacts.agentFiles]) {
+        const entry = path.basename(file) === 'SKILL.md' ? path.basename(path.dirname(file)) : path.parse(file).name;
+        const reached = new Set(routes(await fs.readFile(file, 'utf8')));
+        for (const link of reached) {
+          expect(edges.has(link), `${entry}: ${link}`).toBe(true);
+          allReached.add(link);
+          for (const next of edges.get(link)!) reached.add(next);
+        }
+        for (const ref of required[entry] ?? []) expect(reached, entry).toContain(`.xirang/references/${ref}.md`);
+        expect(registered.has(entry), entry).toBe(true);
+        for (const ref of registered.get(entry)!) expect(reached, entry).toContain(`.xirang/${ref.path}`);
       }
-      expect([...links].sort()).toEqual(names.sort());
+      expect([...allReached].sort()).toEqual(names.sort());
     },
   );
 

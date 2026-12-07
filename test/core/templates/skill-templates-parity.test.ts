@@ -35,7 +35,7 @@ describe('skill templates split parity', () => {
     expect(rendered).toContain('Step 5: Seal');
     expect(rendered).toContain('## Apply Step 1: Preparation');
     expect(rendered).toContain('.xirang/references/quality/review.md');
-    expect(template.referenceFiles).toHaveLength(19);
+    expect(template.referenceFiles).toHaveLength(21);
     expect(template.referenceFiles?.map((file) => file.path)).toEqual(expect.arrayContaining([
       'references/debugging/diagnosis.md',
       'references/implementation/code-retirement.md',
@@ -94,7 +94,7 @@ describe('skill templates split parity', () => {
       const reviewer = getReviewerSubagentTemplate();
       expect(await readFile('.pi/agents/xirang-reviewer.md', 'utf-8')).toBe(generateSubagentContent(reviewer, 'pi', version));
       const references = collectSharedReferenceFiles([{ template: reviewer, workflowId: reviewer.name }]);
-      expect(references.map(reference => reference.fileName)).toEqual(['debugging/diagnosis.md', 'implementation/code-retirement.md']);
+      expect(references.map(reference => reference.fileName)).toEqual(['debugging/diagnosis.md', 'implementation/code-retirement.md', 'implementation/coding.md', 'quality/open-ended-reach.md']);
       await ArtifactSyncEngine.syncProjectReferences(projectPath, references);
       for (const { fileName } of references) {
         const relativePath = path.join('.xirang', 'references', fileName);
@@ -131,7 +131,7 @@ describe('skill templates split parity', () => {
         runTransforms(instructions, { toolId: 'pi', workflowId, artifactType: 'skill' })
       );
       expect(rendered).toContain('xirang-common');
-      expect(rendered).toContain(`config project --select stageRules.${workflowId} --json`);
+      expect(rendered).toContain(`config project --select stageRules.${workflowId}`);
       const stageQueries = [...rendered.matchAll(/--select stageRules\.([a-z]+)/g)].map(match => match[1]);
       expect(new Set(stageQueries)).toEqual(new Set([workflowId]));
       expect(rendered).not.toContain('capabilityId');

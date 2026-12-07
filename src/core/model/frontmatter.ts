@@ -1,5 +1,6 @@
-import { parse as parseYaml } from 'yaml';
-import type { EntityType } from './types.js';
+import { parse as parseYaml, parseDocument, type LineCounter } from 'yaml';
+import { diagnostic } from '../../utils/output.js';
+import type { EntityType, ModelDiagnostic } from './types.js';
 
 export type FrontmatterResult =
   | { ok: true; data: Record<string, unknown>; body: string; bodyStartLine: number }
@@ -31,7 +32,19 @@ function malformed(message: string, body?: string): FrontmatterResult {
   return { ok: false, code: 'MALFORMED_FRONTMATTER', message, ...(body !== undefined ? { body } : {}) };
 }
 
-export function splitFrontmatter(content: string): FrontmatterResult {
+export type YamlWarningSink = (issue: ModelDiagnostic) => void;
+
+// Parser warnings are advisory, not validation issues. Only a secondary read of
+// already inspected bytes should explicitly skip reporting them (sink = null).
+export function readYamlDocument(content: string, path = '', sink: YamlWarningSink | null = issue =>
+  diagnostic(path ? `${path}: ${issue.message}` : issue.message, issue.code), lineCounter?: LineCounter) {
+  const doc = parseDocument(content, { logLevel: 'error', lineCounter });
+  for (const { code, message } of doc.warnings) sink?.({ level: 'WARNING', code, path, message });
+  if (doc.errors.length) throw doc.errors[0];
+  return doc;
+}
+
+export function splitFrontmatter(content: string, path?: string, sink?: YamlWarningSink | null): FrontmatterResult {
   const normalized = normalizeLineEndings(content);
   if (!normalized.startsWith('---\n')) return malformed('Unit is missing its frontmatter opening delimiter');
   const end = normalized.indexOf('\n---', 3);
@@ -43,7 +56,7 @@ export function splitFrontmatter(content: string): FrontmatterResult {
   const body = closingLineEnd === -1 ? '' : normalized.slice(closingLineEnd + 1);
   let data: unknown;
   try {
-    data = parseYaml(normalized.slice(4, end + 1));
+    data = readYamlDocument(normalized.slice(4, end + 1), path, sink).toJS();
   } catch (error) {
     return malformed(error instanceof Error ? error.message : 'Invalid YAML frontmatter', body);
   }
@@ -60,7 +73,7 @@ function isPlainSafe(value: string): boolean {
   if (/^[-?:,[\]{}#&*!|>'"%@`]/.test(value)) return false;
   if (/:\s|\s#/.test(value) || value.endsWith(':')) return false;
   try {
-    return parseYaml(value) === value;
+    return parseYaml(value, { logLevel: 'error' }) === value;
   } catch {
     return false;
   }
