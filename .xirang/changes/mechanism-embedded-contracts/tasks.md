@@ -1,0 +1,33 @@
+## Goals
+
+- [ ] G1: 写作指导、业务规格标准与 Build 独立语义审查清单落地「承诺随机制表达」与案例判据
+  - Contract: `authoring-conventions` / Section "Behavior-First Specification Boundary"
+  - Contract: `authoring-conventions` / Section "精简 Contract 表达"
+  - Contract: `business-specification-standard` / Section "4+N 内容结构"
+  - Contract: `business-specification-standard` / Section "验收案例作为 TDD 依据"
+  - Contract: `business-specification-standard` / Section "结构门禁与语义审查"
+  - Contract: `semantic-model-build` / Section "按独立演进边界编写 Sections"
+  - Contract: `semantic-model-build` / Section "保留独立整体约束"
+  - Contract: `semantic-model-build` / Section "确定性校验后执行独立语义审查"
+  - Contract: `element-contract` / Section "承诺随机制表达"
+  - Contract: `section` / Section "以独立机制划定 Section"
+  - Verify: 重新生成后的 references 与各工具工作面包含 design.md D4 的已确认措辞；Build 审查的 BLOCKER/HIGH 门禁不变；`test/fixtures/legacy-reference-bodies/` 不变；不为说明性文字新增精确文本测试。
+- [ ] G2: 仓库配置与项目定义文档对齐目标语义
+  - Contract: `element-contract` / Section "承诺随机制表达"
+  - Contract: `section` / Section "以独立机制划定 Section"
+  - Contract: `acceptance-case` / Section "由机制推出并具有信息增量"
+  - Verify: `.xirang/config.yaml` 的 `rules.proposal` 第一条在触及仍为平铺 SHALL 清单的 Contract 时同样先说明范围并询问局部重构，原有 4+N 判断保持；`AGENTS.md` 中 Semantic Model、Section 与 Acceptance Case 段落与目标 Definition 一致；`xirang-definition.md` 不变。
+- [ ] G3: 框架概念 Contract 重写后 CLI 结构行为保持不变
+  - Contract: `element-contract` / Section "只表达当前模型状态"
+  - Contract: `element-contract` / Section "使用规范 Contract 结构"
+  - Contract: `element-contract` / Section "完整表达自身抽象层级语义"
+  - Contract: `section` / Section "正文载体与表达边界"
+  - Contract: `section` / Section "业务规格覆盖的必备大点"
+  - Contract: `acceptance-case` / Section "规范约束与测试契约"
+  - Contract: `business-specification-standard` / Section "适用范围显式声明"
+  - Verify: 完整模型与本 Change 校验通过；业务规格结构门禁（四个固定 Section、至少一个非空 Acceptance Case、Acceptance Case 位置）的判定结果与改动前一致；现有测试通过。
+- [ ] G4: 一次性行为对照确认 Agent 撰写 Contract 的方式发生预期变化
+  - Contract: `element-contract` / Section "承诺随机制表达"
+  - Contract: `acceptance-case` / Section "由机制推出并具有信息增量"
+  - Contract: `business-specification-standard` / Section "验收案例作为 TDD 依据"
+  - Verify: 按 `.pi/skills/harness-optimization-methodology` 以 `llmgw/gpt-6.2-sol` 对改动前后两版指导执行 design.md 所列两个场景，每场景每版各 2 次；改动后版本的承诺写在机制中、案例可推导且有信息增量，用户确认例子与数值保留，4+N 与 CLI 校验无回归；结果为一次性证据，不形成持久测试，结论限于样本范围内的明显变化。

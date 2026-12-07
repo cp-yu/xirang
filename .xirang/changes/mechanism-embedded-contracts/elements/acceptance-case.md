@@ -1,0 +1,37 @@
+---
+operation: MODIFIED
+entity: element-declaration
+identity: acceptance-case
+kind: element
+parent: section
+title: Acceptance Case
+definition: Acceptance Case 是承载关键验收用例的 Section 内部的结构子单元，以具体条件、动作与可观察结果具体化本 Contract 机制已定义的承诺，并只补充机制未钉住的信息，可直接交付测试团队转化为自动化测试契约。它是承载验收用例的专属形式，不构成通用结构要求——其它 Sections 内部不受其约束。
+---
+
+## ADDED Sections
+
+### Section: 由机制推出并具有信息增量
+
+Acceptance Case SHALL 具体化本 Contract 机制已定义的承诺（业务规格中为 Business Logic 与 Edge Cases and Exception Handling），并能由该机制推出；机制推不出的案例是需要解决的矛盾，SHALL NOT 作为案例保留。每个案例 SHALL 至少补充一项机制未钉住的信息：用户确认的原样例子（保留其数值、例外与时序）、歧义规则的一种读法，或关键路径、边界值；只对显然规则作实例化的案例不写。案例数量以足够指导验收为准，不按正向、边界、冲突等类型配额，也不要求逐一覆盖 Contract 中的每个细节。
+
+写不出有信息增量的案例时依次判断：机制缺少可观察结果时补全结果；内容本质是概念、组织或指导时改用非业务规格 Kind；本层没有独立可观察行为、只是子节点的汇总或碎片时并入父或兄弟 Element。该诊断是撰写指导，不作为 CLI 规则。
+
+用户确认的例子：
+
+- Business Logic 写的是计算器，案例却描述「输入一段文字后输出下一个文字」（LLM 功能）：机制推不出该案例，二者冲突。
+- 计算器的案例写「必须 1+100=101」：只是显然规则的实例化，没有信息增量，不写。
+
+### Section: 规范约束与测试契约
+
+每个 Acceptance Case SHALL 是所在 Contract 中具有规范约束力的组成：实现进入案例声明的条件时，SHALL 满足其规范结果。案例 SHALL 以便于测试团队直接转化为自动化测试的条件、动作与可观察结果书写，SHALL NOT 承载实现设计。
+
+- `tasks.md` 的目标通过引用承载案例的 Section 建立验证关系。
+- 业务规格 Contract SHALL 包含 Key Acceptance Cases 及至少一个非空案例，作为 TDD 的规范依据；测试的预期结果 SHALL 来自已确认意图与规范承诺，不得由实现自行定义。
+
+## REMOVED Sections
+
+### Section: 覆盖正向、边界与冲突三类用例
+
+### Section: 保持规范约束力
+
+### Section: 可直接转化为测试契约
