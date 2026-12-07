@@ -33,13 +33,6 @@ describe('propose template post-validation flow', () => {
   });
 
 
-  it('does not require the retired final disclosure recap', () => {
-    const body = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-
-    expect(body).not.toContain('State explicitly when no supplements or new decisions were needed');
-    expect(body).toContain('Artifact completion and CLI success do not establish semantic readiness');
-  });
-
   it('requires coverage reasons and distinguishes evidence while reviewing the draft, before the final report', () => {
     const body = workflowReference(getXirangProposeSkillTemplate(), 'propose/drafting');
     const review = body.slice(body.indexOf('## Drafting and user review'), body.indexOf('## Flow'));

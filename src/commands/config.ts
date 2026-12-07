@@ -113,8 +113,8 @@ export function registerConfigCommand(program: Command): void {
           process.stdout.write(`# ${key}: ${file}\n${body}`);
         } catch (error) {
           const hint = file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? ' Run xirang update to restore the default file.' :
-            file && !/[\\/]/.test(file) ? ' Bare-name aliases are not supported; use a file path.' : '';
-          report(`Cannot read ${key}${file ? ` (${file})` : ''}: ${error instanceof Error ? error.message : error}.${hint} If you are an Agent, report this to the user and stop work that depends on it; do not substitute another policy.`, 'CONFIG_REFERENCE_UNREADABLE');
+            file && !/[\\/]/.test(file) ? ` Bare-name aliases are not supported. Use the file path (for example .xirang/references/${file}${file.endsWith('.md') ? '' : '.md'} if your file is there).` : '';
+          report(`Cannot read ${key}${file ? ` (${file})` : ''}: ${error instanceof Error ? error.message : error}.${hint}\nAgent actions: report-to-user, stop-dependent-work, do-not-substitute-policy`, 'CONFIG_REFERENCE_UNREADABLE');
           process.exitCode = 1;
         }
         return;

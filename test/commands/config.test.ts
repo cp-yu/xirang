@@ -84,15 +84,28 @@ describe('config command integration', () => {
     expect(await read('decomposition')).toMatchObject({ exitCode: 0, stdout: `# decomposition: ${custom}\n${body}` });
     writeConfig({ reach: 'my guidance.md' });
     expect(await read('reach')).toMatchObject({ exitCode: 0, stdout: `# reach: my guidance.md\n${body}` });
-    writeConfig({ reach: 'missing' });
-    const missing = await read('reach');
-    expect(missing.exitCode).not.toBe(0);
-    expect(missing.stdout).toBe('');
-    expect(missing.stderr).toContain('reach');
-    expect(missing.stderr).toContain('missing');
     writeConfig();
     fs.unlinkSync(path.join(tempDir, '.xirang', 'references', 'quality', 'reach.md'));
     expect(await read('reach')).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
+  });
+
+  it.each(['reach', 'decomposition'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
+    installDefaultReach();
+    const config = path.join(tempDir, '.xirang', 'config.yaml');
+    for (const [file, legacyPath] of [
+      ['method', '.xirang/references/method.md'], ['method.md', '.xirang/references/method.md'], ['docs/method.md', undefined],
+    ] as const) {
+      fs.writeFileSync(config, stringify({ schema: 'semantic-model', [field]: file }));
+      const result = await runCLI(['config', 'project', '--read', field], { cwd: tempDir });
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain(field);
+      expect(result.stderr).toContain(file);
+      const actions = result.stderr.match(/^Agent actions: (.+)$/m)?.[1].split(',').map(action => action.trim());
+      expect(actions?.sort()).toEqual(['do-not-substitute-policy', 'report-to-user', 'stop-dependent-work']);
+      if (legacyPath) expect(result.stderr).toContain(legacyPath);
+      else expect(result.stderr).not.toContain('.xirang/references/');
+    }
   });
 
   it('selects isolated stage rules and diagnoses invalid stages without losing valid content', async () => {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "guarantee-reach-and-review-efficiency",
-  "revision": 1,
+  "revision": 2,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -17,6 +17,17 @@
         "WARNING [references-home / Business Logic: 分组 reference 的总数] — Change 的 elements/references-home.md:16 仍写“共 47 份”，但同一文件第 18–33 行清单和第 107–109 行验收要求的是有工具 48 份、无工具 17 份。`git ls-tree -r --name-only HEAD guidance/references` 和已提交的 `.xirang/references` 都是 48 份；无工具测试也明确检查第 17 份中的 reach（test/core/setup.test.ts:339–346）。交付数量正确，应修正语义正文的旧数字，不应删除文件。"
       ],
       "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "1ccc2adc23aa97863238ebe1710f12af75f0ee10",
+      "result": "FAIL",
+      "summary": "上轮五项阻断中，四项已解决，reference 数量 WARNING 也已解决。两个指导字段现在都接受 Windows 当前盘根路径，并继续拒绝盘符相对路径和非法相对反斜杠（src/core/project-config.ts:39–50,302–306）。共享 design 指导已明确：窄 Change 的 Propose 也写 design 和关键路径，Snack 可省略关键路径（.xirang/references/artifacts/design.md:29–34）。六个阶段和三个内部角色均从配置使用的登记取得自身查询键；实际生成的九个入口无串键（src/core/project-config.ts:14–15；src/core/templates/guidance-templates.ts:20–28）。两份独立 Propose transcript 均加载了与 HEAD 匹配的 skill 并实际取得默认 reach：A 直接交付限定公开 CLI 的草案，B 提出重复订单的业务裁决并暂缓定稿，满足本次有限场景验收（.pi/skills/xirang-propose/SKILL.md:49–54）。references-home 的正文、清单、验收和已提交投影现均为 48 份，无工具交付仍为 17 份（Change 的 elements/references-home.md:16–33,105–109）。剩余阻断是两项持久测试仍不能区分其负责的协议行为，不是 CLI 当前输出错误，也不是 Propose 实验失败。审查前后 HEAD 未变。",
+      "findings": [
+        "CRITICAL [config-command / Key Acceptance Cases: 不可用指导的 Agent 上报要求与裸名称迁移提示须有可区分的持久验证] — 当前 CLI 行为正确：实际用 reach、decomposition 分别读取缺失的根文件名和子目录路径，四次均退出 1、stdout 为空，stderr 要求告知用户、停止依赖工作且不替换指导；仅根文件名另有裸名称提示（src/commands/config.ts:104–118）。但 test/commands/config.test.ts:87–95 现在只检查退出状态、空 stdout、字段名、文件名及默认缺失时的 `xirang update`。我在只读挂载中删除裸名称提示，并将 Agent 指令反转为 `Use another policy and continue.`，运行该测试仍通过。`git grep -niE 'report this|report.{0,40}user|bare-name aliases|do not substitute another policy' HEAD -- test/commands/config.test.ts test/core/project-config.test.ts` 也无匹配。一次性 diag.err 能证明当前诊断，不能代替已接受的持久测试要求（.xirang/records/apply-quality-efficiency.md:182–188；Change 的 design.md:94–99）。Recurs: 4dec902b80f8159cdcbff08470358321a8ee2e7b。修正消除了对旧英文措辞的依赖，却也删掉了对这两项诊断义务的区分能力。",
+        "CRITICAL [design D4 / 测试维护: 保持行为的改写应通过，改变协议行为的改写应被检出] — 已删除上一轮点名的机制挑战短语，但本次改写并保留的 Propose 收尾测试仍用两句散文判断协议（test/core/templates/propose-template.test.ts:36–40）。我独立运行了同一测试的两个只读变体：把 guidance/references/propose/closing.md:16 的“制品完成且 CLI 成功并不能证明语义就绪”等义改述，测试失败；反过来，在同一收尾指令明确重新要求“没有补充或新决定也必须在最终回复重述”，测试却通过。前者未改行为，后者恰好恢复了测试名称声称应禁止的行为。不需要穷举同义词。对照检查中，新增的三个角色路由测试能接受等义引导语，并能全部检出查询键错换为 apply（test/core/templates/skill-templates-parity.test.ts:109–116）。Recurs: 4dec902b80f8159cdcbff08470358321a8ee2e7b。属于同一测试中的不完整修正；现有绿色结果只支持特定字符串存在或缺失。"
+      ],
+      "recordedRevision": 2
     }
   ],
   "opt": null,
