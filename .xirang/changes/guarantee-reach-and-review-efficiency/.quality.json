@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 5,
+  "changeId": "guarantee-reach-and-review-efficiency",
+  "revision": 1,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "4dec902b80f8159cdcbff08470358321a8ee2e7b",
+      "result": "FAIL",
+      "summary": "已审查完整累计 Change，审查前后 HEAD 未变。Reviewer 分级补验成立：同一夹具未承诺时 2/2 不阻断，D1 明确承诺时 2/2 判 CRITICAL；历史正常导出缺陷和明确承诺的监听缺陷在复验中各 2/2 判 CRITICAL。提问场景也给出了未见事实且未重复已知状态。核对了实际 transcript、模型、收到的指导正文，以及 6a0bb7a4 至 HEAD 的差异；后续提交未改动这些运行覆盖的实现或提示词。项目 CLI 的两种 --read 输出均与 HEAD 中所选文件逐字节相符。不能据此判整个 Change 通过：Windows 路径分类、两个阶段共用的 design 指导、角色键登记、Propose 行为取证和测试区分能力仍有问题。",
+      "findings": [
+        "CRITICAL [design D2: 绝对路径按 Node path 判定] — Windows 当前盘根路径 `\\methods\\c4.md` 被两个指导字段同时拒绝。`path.win32.isAbsolute` 对它返回 true；从 `C:\\project` 解析得到 `C:\\methods\\c4.md`。但 src/core/project-config.ts:39–50 只放行 POSIX 绝对路径、带盘符和双反斜杠前缀，因而在 301–306 行省略该值，两个 `--read` 都在文件读取前报告“没有有效路径”（src/commands/config.ts:104–118）。已用项目 CLI 和只读配置映射验证两个入口；盘符绝对路径、UNC、POSIX 路径通过分类，普通相对反斜杠和 `C:foo` 仍正确拒绝。test/core/project-config.test.ts:174–219 的盘符样例不能检出这个区别。未声称在原生 Windows 上做了文件读取。",
+        "CRITICAL [design D6: Intent-first 必填，Implementation-first 可不写关键路径] — 同一份交付给两个阶段的 design 指导仍按复杂度而非阶段区分义务。对目标明确、只改一个模块的 Propose，`.xirang/references/artifacts/design.md:29–33` 明说只在列举条件之一成立时创建 design；但 Propose 收尾要求这份文件列明关键路径及验证（guidance/references/propose/closing.md:6–10），且 tasks 依赖 design（definitions/change-artifacts.yaml:12–21）。反过来，Snack 调和 design 时必须读取同一 reference（.xirang/references/snack/reconcile.md:13–15），其 Decisions 无条件要求点名关键路径（.xirang/references/artifacts/design.md:35–38）。这与 Change 的 elements/design-document.md:12–18 承诺相反。复杂 Propose 的指令是一致的；只检查新增收尾语句、或只看 Snack skill 的 diff，会漏掉两个共享入口的冲突。确认的是已交付的指令冲突，不是声称观察到了 Agent 漏写。",
+        "CRITICAL [agent-workbench-projection / Business Logic: 从同一键登记交付 stageRules 的作用域与查询入口] — 三个角色今天查询的键都正确；在只读配置中分别赋予不同值后，CLI 也只返回对应值。问题是配置与生成并未共用键登记：src/core/project-config.ts:14–15,153–155 定义配置键，三个查询分别硬编码在 guidance/agents/reviewer.md:43–45、optimizer.md:27–29、experimenter.md:18–22；生成器读取 Markdown 并展开占位，不从该登记取得角色键（src/core/templates/guidance-templates.ts:20–43,81–88；`git grep -n PROJECT_CONFIG_STAGES HEAD -- src/core/templates guidance` 无结果）。这不满足 Change 的 elements/agent-workbench-projection.md:38 所写的机制。在一个角色制品中误用另一个合法角色键，配置测试仍绿；现有投影隔离测试只遍历六个阶段（test/core/templates/skill-templates-parity.test.ts:109–125）。",
+        "CRITICAL [propose / 写明保证的适用边界: 验收须检查可区分决策场景中的实际行为] — HEAD 的 Propose 指令确实写出了两个分支（.pi/skills/xirang-propose/SKILL.md:49–54），但未取得当前 Propose 实际选择分支的证据。Change 的 elements/propose.md:12–26 明确区分：意图已确定时自行写明有界保证；偏离已确认依据、意图不明或会改变承诺时先问而不定稿。逐项检查所给 `results/round-2/runs.json`、`supplement/results.json` 指向的 transcript，没有一个是由候选 Propose 起草或请求裁决的场景；test/core/templates/apply-change.test.ts:272–292 验证的是片段投放。即便 Propose 对两种情况都询问，或都自行定稿，Reviewer 的分级实验与投放断言仍可全部通过。旧行为记录也不能直接替代，因为 guidance/skills/propose.md:49–57 正是本次改动路径。这里是证据缺口，不是已观察到 Propose 作出错误决定。",
+        "CRITICAL [design D4 / 测试维护: 等义改写不破坏测试，协议行为改变能被检出] — 两处受本 Change 影响的断言把英文词串当成了行为。① test/core/templates/propose-template.test.ts:36–41 固定 `try relevant boundary or competing-event sequences`：在内存中把 guidance/references/propose/closing.md:10 等义改为 `exercise the relevant sequences of boundary or competing events`，断言即失败；原句只删 `within the guarantee's reach`，断言却仍通过。② test/commands/config.test.ts:87–94 对真实 CLI 的退出码和空 stdout 有效，但 stderr 正则固定 `report this to the user`：等义改为 `tell the user` 不通过，保留原词、把后续要求反转为“继续并换策略”却通过。src/commands/config.ts:114–118 当前给出的诊断是正确的。补验 mutation 日志只证明另一条 decomposition 命令路由的一次改写，不能证明这两个断言能区分协议；也不应把诊断文字测试说成 Agent 已遵循诊断。",
+        "WARNING [references-home / Business Logic: 分组 reference 的总数] — Change 的 elements/references-home.md:16 仍写“共 47 份”，但同一文件第 18–33 行清单和第 107–109 行验收要求的是有工具 48 份、无工具 17 份。`git ls-tree -r --name-only HEAD guidance/references` 和已提交的 `.xirang/references` 都是 48 份；无工具测试也明确检查第 17 份中的 reach（test/core/setup.test.ts:339–346）。交付数量正确，应修正语义正文的旧数字，不应删除文件。"
+      ],
+      "recordedRevision": 1
+    }
+  ],
+  "opt": null,
+  "seal": null
+}

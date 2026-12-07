@@ -26,16 +26,12 @@ validation:
 Create the design document that explains HOW to implement the change, documenting confirmed design decisions. Reuse Explore conclusions and the current Design Record. Reasonable inferred details, including supporting guarantees, may be authored within the agreed scope and approach without separate confirmation; explain their basis and locations in draft review. Check authored branch outcomes, defaults, error results and restrictions against confirmed commitments. Changes to confirmed commitments, scope expansion or material business/architecture trade-offs require asking the user before treating a choice as settled. For a design gap in Propose, follow `xirang-propose#stage-handoff`.
 Use design.md for technical decisions, refactor rationale, rejected approaches, exploration decisions, implementation strategy, and why an old path should not be used. These belong here instead of semantic-delta unless they change externally observable behavior. Reconcile confirmed observable behavior and inferred guarantees with the Semantic Delta and tasks rather than defining it only in design.md.
 
-When to include design.md (create only if any apply):
-- Cross-cutting change (multiple services/modules) or new architectural pattern
-- New external dependency or significant data model changes
-- Security, performance, or migration complexity
-- Ambiguity that benefits from technical decisions before coding
+Propose always writes design.md. For a narrow Change, keep it brief. Snack reconciles a simplified design with the existing implementation.
 
 Sections:
 - **Context**: Background, current state, constraints, stakeholders
 - **Goals / Non-Goals**: What this design achieves and explicitly excludes
-- **Decisions**: Key technical choices with rationale (why X over Y?). Include alternatives considered for each decision. Name the key-path guarantees and how each is verified; optionally suggest goals for early partial Review of those guarantees.
+- **Decisions**: Key technical choices with rationale (why X over Y?). Include alternatives considered for each decision. In Propose, name the key-path guarantees and how each is verified; this is optional in Snack. Propose may suggest goals for early partial Review of those guarantees.
 - **Risks / Trade-offs**: Known limitations, things that could go wrong. Format: [Risk] → Mitigation
 - **Migration Plan**: Steps to deploy, rollback strategy (if applicable)
 - **Open Questions**: Outstanding decisions or unknowns to resolve

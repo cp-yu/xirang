@@ -17,7 +17,7 @@ Reconcile Xirang artifacts from already-written code (code-first artifact reconc
 
 {{common-prerequisite}}
 
-Read this stage's additional guidance with `xirang config project --select stageRules.snack --json`. Apply only this stage's rules under common's configuration scope.
+{{stage-rule-entry}}
 
 {{business-specification-standard-root}}
 

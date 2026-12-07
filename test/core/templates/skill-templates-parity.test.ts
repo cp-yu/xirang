@@ -17,6 +17,8 @@ import { generateSkillContent } from '../../../src/core/shared/skill-generation.
 import { runTransforms } from '../../../src/core/templates/transforms/index.js';
 import { ArtifactSyncEngine, collectSharedReferenceFiles } from '../../../src/core/templates/sync-engine.js';
 import { generateSubagentContent } from '../../../src/core/shared/subagent-generation.js';
+import { getOptimizerSubagentTemplate } from '../../../src/core/templates/workflows/optimizer.js';
+import { getExperimenterSubagentTemplate } from '../../../src/core/templates/workflows/experimenter.js';
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
 
 describe('skill templates split parity', () => {
@@ -102,6 +104,15 @@ describe('skill templates split parity', () => {
     } finally {
       await rm(projectPath, { recursive: true, force: true });
     }
+  });
+
+  it.each([
+    ['reviewer', getReviewerSubagentTemplate],
+    ['optimizer', getOptimizerSubagentTemplate],
+    ['experimenter', getExperimenterSubagentTemplate],
+  ] as const)('routes only the %s rule query to its internal role', (role, template) => {
+    const queries = [...template().prompt.matchAll(/config project --select stageRules\.([a-z]+)/g)];
+    expect(queries.map(query => query[1])).toEqual([role]);
   });
 
   it('renders every tracked workflow surface with canonical Semantic Model guidance', () => {

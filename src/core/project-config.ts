@@ -4,14 +4,14 @@ import path from 'path';
 import { parseDocument } from 'yaml';
 import { z } from 'zod';
 import { loadChangeArtifactsDefinition } from './artifact-graph/definition.js';
-import { WorkflowManifestRegistry } from './templates/manifest/registry.js';
+import { INTERNAL_ROLE_KEYS, WorkflowManifestRegistry } from './templates/manifest/registry.js';
 import { projectConfigPath } from './project-config-path.js';
 
 const BuiltInSchemaIdSchema = z.enum(['semantic-model']);
 
 export const CURRENT_CONFIG_VERSION = 2;
 
-export const PROJECT_CONFIG_STAGES = [...WorkflowManifestRegistry.getAllWorkflowIds(), 'reviewer', 'optimizer', 'experimenter'];
+export const PROJECT_CONFIG_STAGES = [...WorkflowManifestRegistry.getAllWorkflowIds(), ...INTERNAL_ROLE_KEYS];
 export const GUIDANCE_FIELDS = ['decomposition', 'reach'] as const;
 
 export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
@@ -45,7 +45,7 @@ function isProjectRootRelativePath(value: string): boolean {
 
 const guidancePath = z.string().refine(value => {
   if (!value.trim() || /[\x00-\x1f]/.test(value)) return false;
-  return path.posix.isAbsolute(value) || /^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\') ||
+  return path.posix.isAbsolute(value) || path.win32.isAbsolute(value) ||
     (isProjectRootRelativePath(value) && !value.split('/').includes('..'));
 }, 'Expected an absolute or project-root relative file path');
 

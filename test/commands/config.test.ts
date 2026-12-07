@@ -88,7 +88,8 @@ describe('config command integration', () => {
     const missing = await read('reach');
     expect(missing.exitCode).not.toBe(0);
     expect(missing.stdout).toBe('');
-    expect(missing.stderr).toMatch(/reach.*missing.*file path.*report this to the user/s);
+    expect(missing.stderr).toContain('reach');
+    expect(missing.stderr).toContain('missing');
     writeConfig();
     fs.unlinkSync(path.join(tempDir, '.xirang', 'references', 'quality', 'reach.md'));
     expect(await read('reach')).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });

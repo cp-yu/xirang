@@ -175,6 +175,7 @@ describe('project-config', () => {
     describe('decomposition', () => {
       it.each([
         '/abs/c4.md',
+        '\\methods\\c4.md',
         'C:\\methods\\c4.md',
         'c4',
         'xirang-semantic-refinement.md',

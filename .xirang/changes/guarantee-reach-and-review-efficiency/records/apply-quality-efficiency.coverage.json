@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "filename": "apply-quality-efficiency.md",
   "sourceVersion": "8e93e482908e0a7f9186058c228935355c1083dfc42e2ad2ffa1c78daca742ee",
-  "targetFingerprint": "f95baa281a7e08873064cd401ce90adc90a56385ab11a220eff47dcd13375f3f",
-  "recordedAt": "2026-12-07T01:21:29.382Z",
+  "targetFingerprint": "a031000326989cb742f5e862066faaad2aba41b772fb392914dfde70f96cc5c7",
+  "recordedAt": "2026-12-07T01:32:50.658Z",
   "entries": [
     {
       "identity": "user-question-context",
@@ -996,5 +996,5 @@
       }
     }
   ],
-  "checksum": "d5efafe0ef38e936db5788e176826475142a555e63d9feaf50b7a69d230003bd"
+  "checksum": "04ba89611484e67bf29fafdc77b8c382ee45a227c80a6b29c68bbb65fd5e6667"
 }

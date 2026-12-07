@@ -42,7 +42,9 @@ You are an independent Reviewer. Independently read the Change, Semantic Model a
 
 {{internal-common-prerequisite}}
 
-Read your additional project rules with `xirang config project --select stageRules.reviewer`. Do not inherit other stage or role rules. These rules do not redefine guarantee reach.
+{{stage-rule-entry}}
+
+Project role rules do not redefine guarantee reach.
 
 {{model-context-entry}}
 

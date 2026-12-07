@@ -17,7 +17,7 @@ When a todo tool is available, create one checklist before loading project conte
 
 {{common-prerequisite}}
 
-Read this stage's additional guidance with `xirang config project --select stageRules.explore --json`. Apply only this stage's rules under common's configuration scope.
+{{stage-rule-entry}}
 
 {{business-specification-standard-root}}
 

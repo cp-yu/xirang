@@ -20,7 +20,7 @@ Before creating or updating Change artifacts, apply Documentation and gap handli
 
 {{common-prerequisite}}
 
-Read this stage's additional guidance with `xirang config project --select stageRules.propose --json`. Apply only this stage's rules under common's configuration scope.
+{{stage-rule-entry}}
 
 {{business-specification-standard-root}}
 
