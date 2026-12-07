@@ -238,13 +238,15 @@ entries:
     content: |
       - expected 命令：新增持久测试（test/commands/），覆盖无 identity 仅索引；带 identity 时 MODIFIED Section diff、未改动 Section 全文且标明、REMOVED 以 - 行；--all；无效 Change 仅诊断且退出码 1；identity 歧义与不存在报错；Formal 空与非空同一路径；--json。
       - status 移除 targetSource：修改现有测试。
-      - 生成：修改或新增持久测试（test/core/templates/）：reviewer/optimizer 制品仅内联 A、不含 B、无"加载 xirang-common"；主 common 含 A+B；四个新 reference（configuration/use.md、experiments/routing.md、implementation/coding.md、quality/open-ended-reach.md）已登记且 setup/update 交付到项目根；fragment 改为触发句。
+      - 生成：修改或新增持久测试（test/core/templates/）：reviewer/optimizer 制品仅内联 A、不含 B；主 common 含 A+B；四个新 reference（configuration/use.md、experiments/routing.md、implementation/coding.md、quality/open-ended-reach.md）已登记且 setup/update 交付到项目根；fragment 改为触发句。
       - 提示词措辞迁移：一次性最终状态检查——本仓库 xirang update 后核对每条迁移规则只有一处、所有 .xirang/references/... 路径存在、config project --select 均无 --json、common 前后大小对比。不写文本匹配测试。
       - 成对行为评估：使用 harness-optimization-methodology，在改前与改后版本上运行，测试模型 llmgw/gpt-6.2-sol，委派 xirang-experimenter 执行。场景：
         (a) Apply 读取：先索引、按需取 identity，不打开 Delta 文件，不重复读 coding 指导；
         (b) 用户请求进入 Apply 时推进到 Step 6（进入 Apply 即开工授权，不另设“仅选 Apply 不开工”场景）；
         (c) Explore 在 Summary 处停止；
         (d) Reviewer 对有 Delta 的 Change 不误判为无 Delta。
+
+      - 用户确认：Reviewer、Optimizer 的交付指令是否要求另行加载完整 common，由主 Agent 与 Reviewer 在本 Change 中一次性审读；不设判断自然语言含义的程序化断言。公共基础内联与主 Agent 内容隔离仍以生成持久测试验证。
   - identity: config-trigger-derivations
     nature: normative
     decision: accepted

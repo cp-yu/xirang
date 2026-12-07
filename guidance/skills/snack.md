@@ -21,6 +21,8 @@ Reconcile Xirang artifacts from already-written code (code-first artifact reconc
 
 {{business-specification-standard-root}}
 
+{{test-quality-entry}}
+
 {{semantic-authoring-entry}}
 
 {{decomposition-entry}}

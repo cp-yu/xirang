@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "guidance-loading-and-expected-view.md",
-  "sourceVersion": "e1f39bcbc5706ed2a5d78018e056070f41b51719969eb92f9337bd7a39d49e32",
+  "sourceVersion": "d8c482ceda59a907d436621058970aeb29c68e4d5b73ff4d2889d993f845ba2b",
   "targetFingerprint": "be9499e6a951ca47e9b72070005daf3d9af766763f76ee1387c14fcb71200f3c",
-  "recordedAt": "2026-12-07T07:20:28.478Z",
+  "recordedAt": "2026-12-07T07:41:31.435Z",
   "entries": [
     {
       "identity": "common-slim",
@@ -2042,5 +2042,5 @@
       }
     }
   ],
-  "checksum": "3fa3cf2bdaeed5deb2da57987fa53408c94d291820ea8e3da310cc03c4c3af94"
+  "checksum": "361c7e3a342ec97cd0838dd228693aa4230576cf71996362f0d04305c2141fb0"
 }

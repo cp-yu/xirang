@@ -143,7 +143,6 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
         const agent = await fs.readFile(path.join(testDir, toolDir, 'agents', `${name}.${ext}`), 'utf8');
         const prompt = ext === 'toml' ? String(parseToml(agent).developer_instructions) : agent;
         expect(prompt).toContain(foundation);
-        expect(prompt).not.toContain('xirang-common');
         for (const line of mainOnly) expect(prompt).not.toContain(line);
         expect(await exists(path.join(testDir, toolDir, 'skills', name, 'SKILL.md'))).toBe(false);
       }

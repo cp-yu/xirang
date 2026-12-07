@@ -1119,7 +1119,8 @@ describe('workflow installation planning', () => {
       const workflows = ['apply', 'archive', 'build', 'explore', 'propose', 'snack'];
       const result = await ArtifactSyncEngine.syncOne({ toolId, projectPath: testDir, workflows, version: '0.0.0-test' });
       expect(result.error).toBeUndefined();
-      const artifacts = getPlannedToolArtifacts(testDir, toolId, createWorkflowArtifactPlan(workflows));
+      const plan = createWorkflowArtifactPlan(workflows);
+      const artifacts = getPlannedToolArtifacts(testDir, toolId, plan);
       const root = path.join(testDir, '.xirang', 'references');
       const references = await fs.readdir(root, { withFileTypes: true, recursive: true });
       const names = references.filter(entry => entry.isFile()).map(entry =>
@@ -1133,26 +1134,43 @@ describe('workflow installation planning', () => {
         const siblingReferences = path.join(path.dirname(skill), 'references');
         await expect(fs.lstat(siblingReferences), siblingReferences).rejects.toMatchObject({ code: 'ENOENT' });
       }
-      const bodies = await Promise.all([...artifacts.skillFiles, ...artifacts.agentFiles].map(file => fs.readFile(file, 'utf8')));
-      // A configuration-backed read reaches the configured reference, not a hardcoded path.
+      // Installed references are destinations, never roots. Follow each entry's
+      // links independently so another stage cannot supply a missing route.
       const routes = (body: string) => [...projectReferenceRoutes(body), ...GUIDANCE_FIELDS
         .filter(field => body.includes(`xirang config project --read ${field}`))
         .map(field => PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field])];
-      // Each model-reading role or stage needs its own model navigation entry.
-      const modelReaders = ['xirang-build', 'xirang-explore', 'xirang-propose', 'xirang-snack', 'xirang-apply-change', 'xirang-reviewer', 'xirang-optimizer'];
-      for (const [index, file] of [...artifacts.skillFiles, ...artifacts.agentFiles].entries()) {
-        const name = path.basename(file) === 'SKILL.md' ? path.basename(path.dirname(file)) : path.parse(file).name;
-        if (modelReaders.includes(name)) expect(routes(bodies[index]), name).toContain('.xirang/references/model/context.md');
+      const edges = new Map(await Promise.all(names.map(async name =>
+        [name, routes(await fs.readFile(path.join(testDir, name), 'utf8'))] as const)));
+      const allReached = new Set<string>();
+      const modelAndTests = ['model/context', 'testing/test-quality'];
+      const coding = ['implementation/coding', 'quality/open-ended-reach'];
+      const required: Record<string, string[]> = {
+        'xirang-common': ['configuration/use', 'configuration/edit', 'model/decomposition-authoring', 'implementation/external-systems'],
+        'xirang-build': modelAndTests,
+        'xirang-snack': modelAndTests,
+        'xirang-propose': [...modelAndTests, 'configuration/use', 'quality/open-ended-reach'],
+        'xirang-explore': [...modelAndTests, 'experiments/routing'],
+        'xirang-apply-change': [...modelAndTests, ...coding, 'experiments/routing'],
+        'xirang-reviewer': [...modelAndTests, ...coding, 'implementation/external-systems'],
+        'xirang-optimizer': [...modelAndTests, ...coding, 'implementation/external-systems'],
+      };
+      for (const file of [...artifacts.skillFiles.filter(f => path.basename(f) === 'SKILL.md'), ...artifacts.agentFiles]) {
+        const entry = path.basename(file) === 'SKILL.md' ? path.basename(path.dirname(file)) : path.parse(file).name;
+        const reached = new Set(routes(await fs.readFile(file, 'utf8')));
+        for (const link of reached) {
+          expect(edges.has(link), `${entry}: ${link}`).toBe(true);
+          allReached.add(link);
+          for (const next of edges.get(link)!) reached.add(next);
+        }
+        for (const ref of required[entry] ?? []) expect(reached, entry).toContain(`.xirang/references/${ref}.md`);
+        // Common delivers shared files on behalf of its consumers; stage-owned
+        // references, unlike this shared inventory, must be reachable by that stage.
+        if (entry !== 'xirang-common') {
+          const stage = plan.skillTemplates.find(s => s.dirName === entry);
+          for (const ref of stage?.template.referenceFiles ?? []) expect(reached, entry).toContain(`.xirang/${ref.path}`);
+        }
       }
-      const pending = bodies.flatMap(routes);
-      const delivered = new Set(names);
-      const links = new Set<string>();
-      for (const link of pending) {
-        if (links.has(link)) continue;
-        links.add(link);
-        if (delivered.has(link)) pending.push(...routes(await fs.readFile(path.join(testDir, link), 'utf8')));
-      }
-      expect([...links].sort()).toEqual(names.sort());
+      expect([...allReached].sort()).toEqual(names.sort());
     },
   );
 

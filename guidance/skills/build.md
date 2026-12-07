@@ -21,6 +21,8 @@ Build the project Xirang Semantic Model from user-authorized intent and evidence
 
 {{model-context-entry}}
 
+{{test-quality-entry}}
+
 {{semantic-authoring-entry}}
 
 {{decomposition-entry}}

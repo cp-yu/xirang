@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 3,
+  "revision": 5,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -49,6 +49,27 @@
         "WARNING [expected-command / 默认输出改动索引：空 Delta 的文本说明] — `test/commands/expected.test.ts:41–50` 不再锁定 “No change entries” 这类特定英文措辞，也继续检查零退出、非空文本、无计数或改动标记以及空 JSON entries。当前 `src/commands/expected.ts:85–87` 输出清楚说明“没有改动条目”。不过测试仍会接受任意无数字、无改动标记的字符串，例如 `Unable to compile`，因此不能单独保护 Contract 所要求的“说明没有改动条目”。建议用语义检查或一次性输出核对保护这一保证，同时允许等义措辞。"
       ],
       "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ea875e8dd7b9b914b2d9a23a395be853cbc1953b",
+      "result": "PASS",
+      "summary": "上轮关于阶段授权冲突的判断有误。逐 Section 核对 `xirang expected ... intent-first-path skill-generation --json` 后确认，旧句“阶段切换 SHALL NOT 代替各阶段的动作授权、准备或校验”仅出现在 `intent-first-path / 再由 Propose 形成完整 Change` 的 `before`，不在任何有效 `after` 中。该 Section 的 `after` 与 `skill-generation / Key Acceptance Cases` 一致：用户明确进入 Apply 即授权正常实施，同条消息的只读限制、入口检查和阶段内单独确认仍有效；仅确认设计或 Agent 自行加载 skill 不授权开工。\n\n按用户裁决一次性审读了实际交付的 Archive 指引。`.pi/skills/xirang-archive-change/SKILL.md:33–39` 将 Git 交接限定在 CLI 完成新交付后，并要求查询有效 Git 配置；`.xirang/references/archive/git-handoff.md:5–10` 对 boundary、archive、merge 分别优先采用已配置的项目相对路径，缺省才读取对应内置模板，并要求用所选模板生成相应提交消息。merge/squash 仅在需要消息时适用，ff-only 不生成消息。指引与 `references-home / Business Logic`、`project-config-loading / Business Logic` 一致。专门解释模板选择表达式的程序化测试已删除；配置、文件交付和 CLI 职责边界检查仍保留。受影响测试日志 `/tmp/xr-r4-affected.log` 记录 4 个文件、213 项通过，这不是实际归档行为的证据。\n\n在独立的空 Delta 夹具上实跑 `expected`，文本为 `No change entries.`，JSON 为 `{\"entries\":[]}`，均无计数且退出码为 0。未运行归档或 CI，也未将 4774ad922 的模型轨迹视为本次 HEAD 的新实跑。审查首尾 HEAD 一致，工作树与暂存区干净。",
+      "findings": [],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ea875e8dd7b9b914b2d9a23a395be853cbc1953b",
+      "result": "FAIL",
+      "summary": "已按四个质量维度审查从 5bdc846e 到所列 HEAD 的累计 Change。`expected` 的索引、定点投影和错误通道有命令实跑支持；阶段授权的旧句只在 `before`，`intent-first-path` 与 `skill-generation` 的目标条款没有冲突。一次性审读确认，Archive 指引对 boundary、archive、merge 均优先读取配置路径，缺省才读对应内置模板，并要求用所选模板生成消息；未执行归档，也不要求为此添加程序化测试。阻断项是测试质量指引的入口遗漏、两项持久生成测试无法区分正确与错误交付，以及 G3 一个明确场景缺少成对行为证据。全套日志中的唯一配置诊断失败在基线也可见，未将其归因于本 Change。审查首尾 HEAD 未变，唯一工作树差异始终是获准的 `.quality.json`；未修改项目或运行 CI。",
+      "findings": [
+        "CRITICAL [skill-generation / 阶段指导渐进开放：入口所需的 reference 须能从该入口到达] — 用户在全新 Build 会话选择「代码和测试」作为探索范围时，Build 明确要把测试作为证据（.pi/skills/xirang-build/SKILL.md:34–44；.xirang/references/build/authoring.md:22–27），却已没有「评判测试证据时读 testing/test-quality.md」的入口。基线 common 第 98 行提供该触发；HEAD 的 common 仅保留配置与分解入口（.pi/skills/xirang-common/SKILL.md:85–92）。`git grep -nE 'testing/test-quality|test-quality-entry' HEAD -- guidance` 只找到 Explore、Propose、Apply、Reviewer、Optimizer 的触发、片段定义及 common 的文件交付清单，未找到 Build、Snack 或它们所读 reference 的触发。Snack 在据已修改测试调和 Contract 时有同一遗漏（.pi/skills/xirang-snack/SKILL.md:39–55）；单纯转述既有测试结果并不要求加载。这是交付指令中断了原读取路径，不是声称实际观察到 Agent 误判测试。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；Build 的模型导航入口已补齐，同一次 common 拆分中的测试证据入口此前漏查。",
+        "CRITICAL [设计 D7：reference 可达性按每个入口分别验证] — test/core/workflow-installation.test.ts:1136–1155 只对 `model/context.md` 分入口断言，其他路径仍将所有 skill、角色乃至 reference 文件的正文合为一个起点。因此别的入口有引用就能掩盖本入口的断路。在只读挂载中仅删除 Explore 的实验路由读取句，可达性测试仍 24/24 通过；另一次删除 Apply 的实验路由及 Reviewer、Optimizer 的 coding 读取句，仍 24/24 通过。日志：/tmp/ea-checks.flnVs2/route.log、route2.log。未变异的 HEAD 在这些位置有正确指引（.pi/skills/xirang-explore/SKILL.md:61；.xirang/references/apply/implementation.md:15；.pi/agents/xirang-reviewer.md:87；.pi/agents/xirang-optimizer.md:65）。现有测试证明的是文件交付、全局引用和各入口的模型导航，不是 G6 要求的各入口可达性。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；原先报告的模型导航特例已修，合并入口的机制仍在。",
+        "CRITICAL [internal-subagent-generation / Key Acceptance Cases：内部角色内联基础，不要求另行加载 common] — 三处测试把「不得要求加载」写成「不得出现字符串 xirang-common」（test/core/templates/sync-engine.test.ts:139–147、reviewer-template.test.ts:7–15、optimizer-template.test.ts:5–12）。在只读覆盖中，两角色都增加明确的禁读提醒 `This foundation is already present; do not load xirang-common.`，三个相关测试全部失败；改为实际要求加载的 `Read the installed Xirang common skill in full before proceeding.`，三个却全部通过。证据：/tmp/ea-checks.flnVs2/both-skip.log、both-load.log。当前角色制品本身正确，且已有变异证据表明四工具能拦住源路由表泄漏、容许主源散文改写；缺口限于加载指令这一不同保证，不要求识别任意自然语言。这些是生成测试结果，不是模型执行了加载。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；此前发现的 A/B 隔离测试已修复正文和表格泄漏，加载指令的反例此前漏查。",
+        "CRITICAL [agent / 不替代用户授权：仅确认设计，不构成开始实现的授权] — 交付指令正确（.pi/skills/xirang-common/SKILL.md:75–83），但 tasks.md:30–37 明列的固定模型成对场景「仅确认设计不触发实现」没有对应轨迹。原 runner 的 `apply-select` 明说「进入 Apply」，`apply-start` 明说开始实施，`explore` 则明确要求输出 Summary 供审阅（/tmp/xirang-before-5bdc846e.ObISIV/run.mjs:100–102）。G5 两个新输入是主动调用 Apply 和 dirty Reviewer。即使 Agent 在没有额外任务、只收到「设计没问题」时错误开工，这些实验仍可全部得到已有结果。旧 Explore 样本证明该次请求止于 Summary；4774ad922 的轨迹证明该次主动调用到达 Step 6、该次 dirty Delta 被拒，均不能充当未进入 Apply 的裸确认场景。这是 G3 验证缺口，不是观察到了越权，也不是要求证明所有模型、措辞或未约定的归档条件。"
+      ],
+      "recordedRevision": 5
     }
   ],
   "opt": null,

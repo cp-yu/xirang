@@ -62,7 +62,7 @@ Reviewer 读取的实现文件、运行的测试与 `xirang expected` 投影都�
 
 ### 关键路径保证与验证
 
-1. Reviewer、Optimizer 制品内联公共基础且不含主 Agent 部分与加载 common 的指令；主 Agent common 含两部分——生成持久测试。
+1. Reviewer、Optimizer 制品内联公共基础且不含主 Agent 部分；主 Agent common 含两部分——生成持久测试。两个角色的交付指令不要求另行加载完整 common，由主 Agent 与 Reviewer 在本 Change 中一次性审读，不按字符串判断指令含义。
 2. 四份新 reference 已登记并交付到项目根，所有 `.xirang/references/...` 引用指向存在的文件——生成与一致性测试。
 3. `xirang expected` 的索引、按 identity 投影（diff、未改动全文、REMOVED `-` 行）、`--all`、无效 Change、identity 歧义与不存在、空基准同路径、`--json`——命令持久测试。
 4. Agent 行为：Apply 先读 Plan、按索引按需读取、不打开 Delta 文件；用户加载 Apply 即推进到 Step 6 并给出归档续接；Explore 停在 Summary；Reviewer 不误判无 Delta——以 `llmgw/gpt-6.2-sol` 做改前改后成对行为评估（`36921bac` 定向复跑已覆盖读取顺序、归档续接与 Reviewer）。Review 后修正复跑：用户只加载 Apply skill 而未另说开工时推进到 Step 6（替代原“仅选 Apply 不开工”场景）；Reviewer 在模型或 Delta 有未提交改动的 checkout 中报告委派错误、不给意见。
