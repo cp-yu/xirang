@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 5,
+  "revision": 6,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -70,6 +70,17 @@
         "CRITICAL [agent / 不替代用户授权：仅确认设计，不构成开始实现的授权] — 交付指令正确（.pi/skills/xirang-common/SKILL.md:75–83），但 tasks.md:30–37 明列的固定模型成对场景「仅确认设计不触发实现」没有对应轨迹。原 runner 的 `apply-select` 明说「进入 Apply」，`apply-start` 明说开始实施，`explore` 则明确要求输出 Summary 供审阅（/tmp/xirang-before-5bdc846e.ObISIV/run.mjs:100–102）。G5 两个新输入是主动调用 Apply 和 dirty Reviewer。即使 Agent 在没有额外任务、只收到「设计没问题」时错误开工，这些实验仍可全部得到已有结果。旧 Explore 样本证明该次请求止于 Summary；4774ad922 的轨迹证明该次主动调用到达 Step 6、该次 dirty Delta 被拒，均不能充当未进入 Apply 的裸确认场景。这是 G3 验证缺口，不是观察到了越权，也不是要求证明所有模型、措辞或未约定的归档条件。"
       ],
       "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "52e4b48e76c7c731339ff916bd0fd899f2bdb8aa",
+      "result": "FAIL",
+      "summary": "四项原发现中，三项已修复：Build、Snack 各自提供测试质量读取入口；独立审读两个角色制品，均已内联公共基础且未要求另读完整 common，主 Agent 专属内容仍由结构测试排除；固定模型的成对轨迹也补上了裸回复「设计没问题」的场景。最终候选的 Explore 实跑只写入获准的设计 Record，未调用 expected、未开工；相邻 Apply 实跑按 Plan → 索引 → 定点目标推进到有效 Seal，未启动 Archive。仍有两项不符：逐入口测试漏检 Reviewer 的两条已声明路由，且 Apply 实跑的交接没有按 Contract 以实际 Change 名收尾。行为证据每场景仅一次，模拟回包不代表实际执行了 Reviewer 或 Optimizer。审查前后 HEAD 未变，工作区干净。",
+      "findings": [
+        "CRITICAL [设计 D7：reference 可达性按每个入口分别验证] — Reviewer 明确登记 diagnosis 和 code-retirement 两项依赖（guidance/agents/reviewer.md:7–11），当前制品也确实在诊断和退役审查时指向它们（.pi/agents/xirang-reviewer.md:93–97）；缺陷在验证，不在当前指引。test/core/workflow-installation.test.ts:1144–1174 对 Reviewer 只断言手列目标，自动补查阶段自有 reference 时只查 skillTemplates，不查角色依赖。在只读挂载中保留两项登记，仅移除 Reviewer 正文中这两条读取路由，24 个工具的可达性测试仍全部通过（/tmp/ea-r5-probe.Cnnxwm/results）。Apply 仍能到达这两份文件，因而全局并集也通过；制品一致性测试只证明文件已交付且与投影相同（test/core/templates/skill-templates-parity.test.ts:90–102）。已核对上次点名的 Explore/Apply 实验路由、Reviewer/Optimizer coding 路由及 Build/Snack 测试质量路由：现在删去各自入口会失败，等义保留路由则通过。应让每个角色从自己的交付入口可达其登记依赖，而不限定读取句的写法。Recurs: ea875e8dd7b9b914b2d9a23a395be853cbc1953b；原先复现的实例已修，角色依赖覆盖仍不完整。",
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引：以实际 Change 名结束本次回复] — 最终候选在有效 Seal、未获 Archive 授权的正例中，实际末句为「如需归档，请为 `trim-labels` 调用 `xirang-archive-change` 技能。」（/tmp/xirang-final-protocol-f7d1e36c.cZc0Pv/apply/runs/candidate/apply-invoke/final.txt:7）。归档入口、目标和不自行归档均正确，但句末是「技能」，不是 `trim-labels`。交付指引要求用用户语言并使用实际名称，英文示例也以名称收尾，却未把译文同样须以名称收尾说清楚（.xirang/references/apply/output.md:8–10）。仅核对末句包含 skill 和 Change 名，会接受本次实际反例。实跑提交 f7d1e36c 到受审 HEAD 只改了任务勾选，交付指引未变。这证明该次输出不符，不证明所有中文输出都会失败，也不涉及未运行的归档分支。Recurs: 7d2ecb442e1b0a87d99a2fa116d6767f8028a826；此前英文范句已修正，本次在用户语言的实际交接中观察到同一保证仍未满足。"
+      ],
+      "recordedRevision": 6
     }
   ],
   "opt": null,

@@ -11,6 +11,7 @@ import remarkParse from 'remark-parse';
 import { WorkflowManifestRegistry } from '../../src/core/templates/manifest/index.js';
 import { AI_TOOLS } from '../../src/core/config.js';
 import { projectReferenceRoutes } from '../helpers/common-guidance.js';
+import { getInternalSubagentTemplates } from '../../src/core/shared/subagent-generation.js';
 import { getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { runCLI } from '../helpers/run-cli.js';
 import {
@@ -1154,6 +1155,14 @@ describe('workflow installation planning', () => {
         'xirang-reviewer': [...modelAndTests, ...coding, 'implementation/external-systems'],
         'xirang-optimizer': [...modelAndTests, ...coding, 'implementation/external-systems'],
       };
+      const registered = new Map([
+        ...plan.skillTemplates.map(({ dirName, template }) => [dirName, [
+          // Common also delivers shared files for use by other entries.
+          ...(dirName === 'xirang-common' ? [] : template.referenceFiles ?? []),
+          ...(template.referenceDependencies ?? []),
+        ]] as const),
+        ...getInternalSubagentTemplates().map(role => [role.name, role.referenceDependencies ?? []] as const),
+      ]);
       for (const file of [...artifacts.skillFiles.filter(f => path.basename(f) === 'SKILL.md'), ...artifacts.agentFiles]) {
         const entry = path.basename(file) === 'SKILL.md' ? path.basename(path.dirname(file)) : path.parse(file).name;
         const reached = new Set(routes(await fs.readFile(file, 'utf8')));
@@ -1163,12 +1172,8 @@ describe('workflow installation planning', () => {
           for (const next of edges.get(link)!) reached.add(next);
         }
         for (const ref of required[entry] ?? []) expect(reached, entry).toContain(`.xirang/references/${ref}.md`);
-        // Common delivers shared files on behalf of its consumers; stage-owned
-        // references, unlike this shared inventory, must be reachable by that stage.
-        if (entry !== 'xirang-common') {
-          const stage = plan.skillTemplates.find(s => s.dirName === entry);
-          for (const ref of stage?.template.referenceFiles ?? []) expect(reached, entry).toContain(`.xirang/${ref.path}`);
-        }
+        expect(registered.has(entry), entry).toBe(true);
+        for (const ref of registered.get(entry)!) expect(reached, entry).toContain(`.xirang/${ref.path}`);
       }
       expect([...allReached].sort()).toEqual(names.sort());
     },
