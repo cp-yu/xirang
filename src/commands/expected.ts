@@ -106,12 +106,16 @@ export async function expectedCommand(change: string, identities: string[], opti
   const active = await getAvailableChanges(root);
   if (!active.includes(change)) throw new Error(`No active Change '${change}'. Available changes: ${active.sort().join(', ') || '(none)'}`);
   const { base, compiled, delta } = await compileChangeDelta(root, change);
-  if (!compiled.valid || !compiled.target) {
-    const issues = compiled.diagnostics;
+  const result = compiled.valid && compiled.target
+    ? projection(base.model, compiled.target, delta.entries, identities, !!options.all)
+    : null;
+  const issues = compiled.diagnostics;
+  if (issues.length) {
     console.error(options.json ? JSON.stringify({ issues }) : issues.map(i => `${i.path}: ${i.code}: ${i.message}`).join('\n'));
+  }
+  if (!result) {
     process.exitCode = 1;
     return;
   }
-  const result = projection(base.model, compiled.target, delta.entries, identities, !!options.all);
   console.log(options.json ? JSON.stringify(result) : markdown(result));
 }

@@ -358,7 +358,7 @@ export function parseRelationshipContainer(file: string, content: string): Parse
   let document: unknown;
   let lines: (number | undefined)[] = [];
   try {
-    const yaml = parseDocument(normalizeLineEndings(content), { lineCounter: counter });
+    const yaml = parseDocument(normalizeLineEndings(content), { lineCounter: counter, logLevel: 'error' });
     if (yaml.errors.length) throw yaml.errors[0];
     document = yaml.toJS();
     const list = yaml.get('relationships', true);
@@ -442,7 +442,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
     const module: SourceModule = { partition, path: relativePath };
 
     if (isMarkdownUnit(content)) {
-      const split = splitFrontmatter(content);
+      const split = splitFrontmatter(content, { path: relativePath, diagnostics });
       const outcome = split.ok ? parseUnit(relativePath, split.data, split.body, split.bodyStartLine)
         : [error(split.code, relativePath, split.message)];
       if (Array.isArray(outcome)) {

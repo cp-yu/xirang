@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 10,
+  "revision": 12,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -122,6 +122,25 @@
         "WARNING [expected-command / 文本与 JSON 输出：Change 补全的位置] — 实际调用生成的 Bash 补全函数，`expected sli<Tab>` 正确补出活动 Change；但在同一 Change 后的 identity 位置输入 `sli<Tab>`，仍补出该 Change 名。接受候选后，本仓 CLI 返回 `Unknown identity 'slim-common-and-expected-projection'`，退出码 1。`src/core/completions/positional-types.ts:13–18` 为整条命令登记一个 `change-id`，Bash 生成器在后续位置仍使用同一补全器（`src/core/completions/generators/bash-generator.ts:128–164`）；生成的 Zsh、Fish、PowerShell 脚本也没有将其限于首个位置参数，后三种未实跑。明确承诺的首参数补全成立；建议在 identity 位置至少不推荐无效的 Change 名，不要求新增 identity 补全。"
       ],
       "recordedRevision": 10
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c67c3776dc31f78e628ab6890b53af322bab0962",
+      "result": "PASS",
+      "summary": "上轮三项 CRITICAL 均已解决。① 直接恢复 Step 3 与显式重验都经 `.xirang/references/quality/review.md:22` 使用 `implementation/coding.md`，不再要求先读实施纪律；送审前仍须核对目标、关键路径及证据。首次编辑或修正的读取入口保留（`.pi/skills/xirang-apply-change/SKILL.md:24–27,49–53`）。这是对已交付指引的静态核验，不声称实跑了恢复会话。② Apply 轨迹 #154 发出的 inspection 委派含绝对 `changeDir`、`projectRoot`、Review 提交、Opt 基线和授权范围；原始参数与独立 Optimizer 首条实际请求逐字节一致。接收端 #18 取得索引，#21–23 读齐 Plan，#28 定点读取 `display-label`，没有读取原始 Delta 或当前 Contract 自行合并。`optimizer-protocol / Optimizer 输入合约` 要求从索引按需选取目标，不要求 Plan 先于索引；严格先读 Plan 是 Apply 的要求，发送端 #30–32、#36、#44 满足。实跑覆盖只读 inspection，不外推至 implementation 模式。③ Apply 在 #180 读取与 HEAD 一致的输出指引，#188 末句为「尚未归档；可在当前工作区使用 `xirang-archive-change` 归档 `trim-labels`。」没有归档调用。该证据证明当版 Step 6 的实际交接；发送端使用的模拟 Review/Opt 回包和沙箱 Seal 不是真实独立评审或优化交付。审查前后 HEAD 未变、checkout 干净。上轮补全 WARNING 不在本轮修正范围，未判为已解决。",
+      "findings": [],
+      "recordedRevision": 11
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "c67c3776dc31f78e628ab6890b53af322bab0962",
+      "result": "FAIL",
+      "summary": "已审查从 5bdc846e 到 HEAD 的累计 Change、六项目标及全部质量维度。阻断项是 `expected --json` 的诊断通道：部分实际可输入的 YAML 会让机器调用方无法解析错误。正常投影、空索引、末尾空白差异及 status 移除 targetSource 均有证据。一次性审读确认，Reviewer、Optimizer 无须另读完整 common；Archive 对三类提交消息均按配置优先、缺省回退并使用所选模板，未执行归档。当前提交的真实 Apply 样本先读 Plan 再取索引和定点目标，最终一句包含归档 skill 与实际 Change 名，未启动 Archive。独立 Optimizer 收到了完整 inspection 委派，从索引选取目标且未读原始 Delta；其 Contract 不要求 Plan 先于索引。发送端 Seal 使用的是模拟 Review/Opt 收据，不是独立角色的验收结论。全套日志中的配置测试失败在基线已有，与本次新发现不同。审查前后 HEAD 未变，暂存区为空，唯一工作树差异均为获准例外的本 Change `.quality.json`。",
+      "findings": [
+        "CRITICAL [expected-command / 文本与 JSON 输出：JSON 模式下诊断同样为结构化对象] — 在临时项目的有效 Element Delta 中把 `operation: MODIFIED` 改为 `operation: !MODIFIED`，分别运行 `expected demo --json`、`expected demo root --json` 和 `expected demo --all --json`。三者都正确地非零退出、stdout 为空，但 stderr 在 `INVALID_OPERATION` 的 JSON 前输出多行 Node `YAMLWarning`，无法作为 JSON 或逐行 JSON 解析。问题不只发生在错误退出：标题以未加引号的 `!important` 开头时，三种入口都能零退出并输出投影，同时在 stderr 泄出非结构化告警。`src/commands/expected.ts:103–116` 只编码编译器返回的 diagnostics；Formal 与 Delta 分别经 `src/core/model/parser.ts:439–445`、`src/core/model/delta.ts:173–177` 调用 `src/core/model/frontmatter.ts:34–49` 的 YAML 解析，库直接向进程发出告警，绕过命令输出层。已在 Formal 和 Delta 的 Element、两种 Kind、View 上确认同一通道问题；Relationship 容器的普通未知标签不产生这项文本告警，但集合键经 `src/core/model/parser.ts:356–365` 转换时同样泄出非 JSON 提示。对照中，加引号的感叹号标题正常成功，普通错误操作名正常返回纯 JSON。`test/commands/expected.test.ts:96–100` 只以不触发解析器告警的重复操作检查 stderr，因而即使此诊断通道损坏仍会通过。无需恢复被拒绝输入的语义；应保证来自这些编译输入的诊断不破坏机器输出。",
+        "WARNING [expected-command / 文本与 JSON 输出：Change 补全的位置] — 已生成的 Bash 补全在第一个位置正确建议活动 Change，但在第二个位置 `xirang expected demo has<TAB>` 仍建议另一个 Change `has-proposal`；接受建议后，CLI 实际返回 `Unknown identity 'has-proposal'`。`src/core/completions/positional-types.ts:13–18` 为整条命令指定 `change-id`，`src/core/completions/generators/bash-generator.ts:145–165` 不区分参数序号。其余三种生成脚本也把 Change 提供器挂在整条命令上，本轮未实跑其 shell。Contract 明确要求的首参补全成立，并未要求实现 identity 补全，故不阻断。Recurs: 678e02d09a469333b43fa1adebe1346968d3e99f；先前记录的同一非阻断行为仍在，不是新回归。"
+      ],
+      "recordedRevision": 12
     }
   ],
   "opt": null,

@@ -171,7 +171,7 @@ function parseElementSections(file: string, identity: string, body: string, body
 }
 
 function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
-  const split = splitFrontmatter(content);
+  const split = splitFrontmatter(content, { path: file, diagnostics });
   if (!split.ok) {
     diagnostics.push({ ...error(split.code, file, split.message), omittedOwner: {} });
     return;

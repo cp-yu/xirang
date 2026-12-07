@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -98,4 +100,40 @@ it('rejects a duplicate Delta operation before emitting an index', async () => {
   const result = await run('--json');
   expect(result).toMatchObject({ exitCode: 1, stdout: '' });
   expect(JSON.parse(result.stderr).issues.length).toBeGreaterThan(0);
+});
+
+// Observe both OS pipes: YAML can emit process warnings outside an in-process CLI capture.
+const builtExpected = (...args: string[]) => spawnSync(process.execPath, [
+  fileURLToPath(new URL('../../bin/xirang.js', import.meta.url)), 'expected', 'demo', ...args, '--json',
+], { cwd: root, encoding: 'utf8', env: { ...process.env, XIRANG_TELEMETRY: '0' } });
+
+it('keeps the unknown-tag warning and the invalid operation together on the JSON error channel', async () => {
+  await writeChangeDelta(root, 'demo', { 'elements/changed.md': elementUnit({ identity: 'item' })
+    .replace('entity:', 'operation: !MODIFIED\nentity:') });
+  const result = builtExpected();
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe('');
+  expect(JSON.parse(result.stderr).issues).toEqual(expect.arrayContaining([
+    expect.objectContaining({ level: 'WARNING', message: expect.stringContaining('!MODIFIED') }),
+    expect.objectContaining({ level: 'ERROR', code: 'INVALID_OPERATION' }),
+  ]));
+});
+
+it('separates a successful projection from structured Formal YAML warnings', async () => {
+  await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'),
+    elementUnit({ identity: 'root', kind: 'project', parent: null }).replace('title: "root"', 'title: !important Root'));
+  const result = builtExpected('root');
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout).entries[0].after.title).toBe('Root');
+  expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({
+    level: 'WARNING', source: 'formal', message: expect.stringContaining('!important'),
+  }));
+});
+
+it('reports unsupported relationship collection keys without leaking a YAML conversion notice', async () => {
+  await writeChangeDelta(root, 'demo', { 'relationships/bad.yaml': 'relationships: []\n? [unexpected, key]\n: value\n' });
+  const result = builtExpected('--all');
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe('');
+  expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({ code: 'UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD' }));
 });

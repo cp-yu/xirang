@@ -1,5 +1,5 @@
-import { parse as parseYaml } from 'yaml';
-import type { EntityType } from './types.js';
+import { parse as parseYaml, parseDocument } from 'yaml';
+import type { EntityType, ModelDiagnostic } from './types.js';
 
 export type FrontmatterResult =
   | { ok: true; data: Record<string, unknown>; body: string; bodyStartLine: number }
@@ -31,7 +31,7 @@ function malformed(message: string, body?: string): FrontmatterResult {
   return { ok: false, code: 'MALFORMED_FRONTMATTER', message, ...(body !== undefined ? { body } : {}) };
 }
 
-export function splitFrontmatter(content: string): FrontmatterResult {
+export function splitFrontmatter(content: string, source?: { path: string; diagnostics: ModelDiagnostic[] }): FrontmatterResult {
   const normalized = normalizeLineEndings(content);
   if (!normalized.startsWith('---\n')) return malformed('Unit is missing its frontmatter opening delimiter');
   const end = normalized.indexOf('\n---', 3);
@@ -43,7 +43,12 @@ export function splitFrontmatter(content: string): FrontmatterResult {
   const body = closingLineEnd === -1 ? '' : normalized.slice(closingLineEnd + 1);
   let data: unknown;
   try {
-    data = parseYaml(normalized.slice(4, end + 1));
+    const doc = parseDocument(normalized.slice(4, end + 1), { logLevel: 'error' });
+    for (const warning of doc.warnings) {
+      source?.diagnostics.push({ level: 'WARNING', code: warning.code, path: source.path, message: warning.message });
+    }
+    if (doc.errors.length) throw doc.errors[0];
+    data = doc.toJS();
   } catch (error) {
     return malformed(error instanceof Error ? error.message : 'Invalid YAML frontmatter', body);
   }
@@ -60,7 +65,7 @@ function isPlainSafe(value: string): boolean {
   if (/^[-?:,[\]{}#&*!|>'"%@`]/.test(value)) return false;
   if (/:\s|\s#/.test(value) || value.endsWith(':')) return false;
   try {
-    return parseYaml(value) === value;
+    return parseYaml(value, { logLevel: 'error' }) === value;
   } catch {
     return false;
   }
