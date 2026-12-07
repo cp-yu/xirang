@@ -17,7 +17,7 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 
 四分区差量的 Definition、Guidance、Template SHALL 从 semantic-delta 制品的写作指导源文件投影到项目根 `.xirang/references/artifacts/semantic-delta.md`，文件名与工作面入口一致，Windows、macOS、Linux 上均可按项目根定位。
 
-内置 reference SHALL 唯一物化于项目根 `.xirang/references/<组>/<名>.md`，源文件为安装包内 `guidance/references/<组>/<名>.md`，两者一一对应；各工具 skill 目录不保存副本。子目录本身表明由 Xirang 管理，文件名不带 `xirang-` 前缀；名称与所在组及职责一致，而不是沿用旧文件名。reference 按 Agent 当下正在做的事组织：阶段专属内容按阶段分组，跨阶段内容按动作分组，共 47 份：
+内置 reference SHALL 唯一物化于项目根 `.xirang/references/<组>/<名>.md`，源文件为安装包内 `guidance/references/<组>/<名>.md`，两者一一对应；各工具 skill 目录不保存副本。子目录本身表明由 Xirang 管理，文件名不带 `xirang-` 前缀；名称与所在组及职责一致，而不是沿用旧文件名。reference 按 Agent 当下正在做的事组织：阶段专属内容按阶段分组，跨阶段内容按动作分组，共 48 份：
 
 | 组 | reference |
 |---|---|
@@ -29,7 +29,7 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 | `build/` | authoring、review、promotion |
 | `snack/` | reconcile |
 | `apply/` | isolation-branch、isolation-worktree、isolation-current-branch、design-revision、partial-review、implementation、repeated-failure、output |
-| `quality/` | review、review-findings、correction-review、optimization、optimization-failure、wording-clarification、seal、cli、recovery |
+| `quality/` | review、review-findings、correction-review、reach、optimization、optimization-failure、wording-clarification、seal、cli、recovery |
 | `testing/` | test-quality |
 | `debugging/` | diagnosis |
 | `implementation/` | code-retirement、external-systems |
@@ -46,7 +46,7 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 
 `testing/test-quality.md` SHALL 以 Evidence and Test Quality Guidance 为标题，作为证据与测试质量的唯一出处：承载什么算可信证据（对情况结果的观察，该情况失守时会显示出来）、持久测试只是证据形式之一而一次性检查、最终状态检查与绑定 commit 的真实环境运行同样有效、持久测试按回归保护价值取舍、不为形式先写失败测试，以及早先 commit 取得的证据在其后 diff 未触及所覆盖路径时才可沿用且沿用时须写明该判断。其他 skill、内部 Agent 制品、reference 与共享片段引用它，不重复描述；路径不变，现有入口无需改动。
 
-`quality/correction-review.md` SHALL 承载 full-change Review 失败后修正的复审指导，在 full-change Review 失败后、复审修正前读取：续用给出失败意见的 Reviewer（每个失败维度一个）做针对修正的 incremental Review，要求其重新读取该 Review 所审 commit 到 HEAD 的 diff、以已提交 HEAD 而非记忆判断；incremental Review 通过后由新的 Reviewer 做 full-change Review，不续用先前 Reviewer；该 full-change Review 再次失败时，先按 `quality/review-findings.md` 做收敛检查再修正。
+`quality/correction-review.md` SHALL 承载 full-change Review 失败后修正的复审指导，在 full-change Review 失败后、复审修正前读取：续用给出失败意见的 Reviewer（每个失败维度一个）做针对修正的 incremental Review，要求其重新读取该 Review 所审 commit 到 HEAD 的 diff、以已提交 HEAD 而非记忆判断；incremental Review 通过后由新的 Reviewer 做 full-change Review，不续用先前 Reviewer；该 full-change Review 再次失败时重复该流程。
 
 `implementation/external-systems.md` SHALL 承载设计、实现或验证依赖项目控制之外系统（网站、第三方 API、浏览器或设备）的行为时的指导，由 Explore、Propose、Apply 与 Reviewer 共用。其唯一加载入口是 common 按需指导表中的一行（Trigger：Design, implement or verify behavior that depends on an external system），各阶段 skill 与 `apply/implementation.md` 不另设触发；它与 common 的其他公共参考一同交付，不依赖是否安装某个阶段。内容包括：
 
@@ -55,6 +55,8 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 - 真实环境证据：关键路径保证依赖外部系统时，在真实环境验证，夹具结果不能替代；证据绑定其取得时的 commit 并存放在 Git 之外，因为真实日志可能含账号数据。只有需要用户本人身份、凭证或亲自在场的步骤才请用户配合，并一次提出，其余检查由 Agent 自行运行；取不到证据时报告证据缺口，不以夹具代替。
 
 默认结构分解指导 SHALL 交付为 `.xirang/references/model/decomposition.md`，可通过默认 decomposition 值解析读取，按领域概念、能力或用户目标形成任意深度结构，区分有语义边界的 Perspective 与仅呈现的 View，使用类型化 Relationships 表达跨视角联系，在 Kind 不足时扩展元模型；不限制 C4 或固定层数。用户显式项目方法优先，框架身份、父子精化、MECE、广度优先与确认纪律由共享语义写作/工作流承担。本项目方法保留 semantic-objects/realization 及 realization-process/collaboration-structure 维度，项目专属划分不成为所有项目默认要求。
+
+默认保证边界指导 SHALL 交付为 `.xirang/references/quality/reach.md`，是未配置 reach 时使用的公共参考，`--tools none` 时同样交付。它只规定保证覆盖哪些情况，不承载审查协议：覆盖用户与受支持环境能现实产生的情况，深度与失败后果相称；现实指用户或受支持环境在无意破坏程序时可预期产生；考虑保证依赖的每个受支持入口、输入来源与环境。四层依次为：主场景（每种预期用法、每个受支持入口、代表性合法输入）；常规变化（用户或输入来源可预期产生的空、边界与非法输入，用户可预期的重复或重排操作，各得正确结果或清楚错误）；常规失败（受支持环境常见的文件缺失或不可读、写入失败、网络错误、中断或部分完成，各留下正确或可恢复状态及清楚错误）；高后果（失败会丢失或损坏用户数据、泄露机密或破坏无关工作时，也覆盖上述情况中较少见但仍现实的变化）。项目通过 reach 指定自己的文件时整份替换默认文件。
 
 指导 SHALL 按实际工作需要读取，当前有效可用时复用，换项目、正文丢失或指导变化时重读；common 不预加载全部 references。业务规格写作前加载完整标准，Apply 仅消费 Contract 时不额外加载 4+N 编写规则。
 
@@ -112,9 +114,9 @@ Explore 讨论设计时读取 `records/use.md`，记录用户确认时另读 `re
 
 #### Acceptance Case: 按组子目录交付
 
-至少配置一种 Agent 工具时，setup 或 update 交付全部 47 份分组 reference（含 `.xirang/references/debugging/diagnosis.md`、`.xirang/references/implementation/code-retirement.md`、`.xirang/references/implementation/external-systems.md`、`.xirang/references/quality/correction-review.md`、`.xirang/references/apply/implementation.md` 与 `.xirang/references/apply/repeated-failure.md`）。Propose 起草阶段的指导位于 `.xirang/references/propose/drafting.md`，四分区差量写作指导位于 `.xirang/references/artifacts/semantic-delta.md`；`.xirang/references/` 顶层不再生成 `xirang-*.md` 受管文件。Windows 与 POSIX 上得到相同的组目录与文件名，生成正文中的引用均为 POSIX 记法。
+至少配置一种 Agent 工具时，setup 或 update 交付全部 48 份分组 reference（含 `.xirang/references/debugging/diagnosis.md`、`.xirang/references/implementation/code-retirement.md`、`.xirang/references/implementation/external-systems.md`、`.xirang/references/quality/correction-review.md`、`.xirang/references/apply/implementation.md` 与 `.xirang/references/apply/repeated-failure.md`）。Propose 起草阶段的指导位于 `.xirang/references/propose/drafting.md`，四分区差量写作指导位于 `.xirang/references/artifacts/semantic-delta.md`；`.xirang/references/` 顶层不再生成 `xirang-*.md` 受管文件。Windows 与 POSIX 上得到相同的组目录与文件名，生成正文中的引用均为 POSIX 记法。
 
-`xirang setup --tools none` 只交付 16 份公共参考（含默认结构分解指导与 `.xirang/references/implementation/external-systems.md`），不交付 Propose 等阶段专属参考（如 `quality/correction-review.md`），不安装任何工具 skill。无工具工作区的 update 不扩展交付范围。
+`xirang setup --tools none` 只交付 17 份公共参考（含默认结构分解指导、默认保证边界指导 `.xirang/references/quality/reach.md` 与 `.xirang/references/implementation/external-systems.md`），不交付 Propose 等阶段专属参考（如 `quality/correction-review.md`），不安装任何工具 skill。无工具工作区的 update 不扩展交付范围。
 
 #### Acceptance Case: 旧平铺文件清理
 

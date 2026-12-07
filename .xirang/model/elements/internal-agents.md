@@ -13,7 +13,7 @@ definition: Internal Agents 是在与主 Agent 隔离的上下文中接受委托
 
 Internal Agents SHALL 按角色与委托问题独立读取所需依据。Reviewer、Optimizer 读取 Semantic Model、Change 与当前项目证据；Experimenter 读取问题、约束、决策背景和所需项目证据，不要求尚未形成的完整 Change。
 
-内部角色 SHALL NOT 自动继承 stageRules.apply，也不以 Reviewer、Optimizer 或 Experimenter 注册阶段规则键；协调者传入任务相关项目约束。
+内部角色 SHALL NOT 继承 stageRules.apply 或其他阶段规则。Reviewer、Optimizer、Experimenter SHALL 各自读取 stageRules.reviewer、stageRules.optimizer、stageRules.experimenter 作为内置角色指导之外的附加要求，缺失或为空不增加义务；协调者不转交这些规则，仍可在委派中传入其他任务相关项目约束。
 
 ### Section: 输出结构化结论
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "guarantee-reach-and-review-efficiency",
-  "revision": 3,
+  "revision": 8,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -38,8 +38,62 @@
         "CRITICAL [config-command / Key Acceptance Cases: 裸名称被拒绝时，持久验证须能检出是否要求改用文件路径] — Change 的 elements/config-command.md:26,118–120 要求告知用户“不再接受裸名称、需改用路径”；.xirang/records/apply-quality-efficiency.md:182–188 明确要求以持久测试覆盖该行为。HEAD 的 src/commands/config.ts:114–118 正确交付了提示，但 test/commands/config.test.ts:92–107 只以 `.xirang/references/method.md` 是否出现来判断这项义务。在只读隔离中，我保留该路径，把建议反转为“对此路径，请使用裸名称而不是文件路径”：reach、decomposition 的新测试都通过，两个 config 测试文件也全部通过（151/151）。反向对照：保留明确正确的 `Bare-name aliases are not supported; use a file path.`、仅删除可选示例，两项新测试却都失败。该机制影响有、无 `.md` 后缀的根文件名；普通子路径不提示迁移、默认文件缺失提示 `xirang update`、三项 Agent 处置和有效路径读取均已独立核实。修正应让测试区分“改用文件路径”与“继续使用别名”，而非把示例地址当作迁移动作。Recurs: 1ccc2adc23aa97863238ebe1710f12af75f0ee10。属于上轮迁移提示验证的不完整修正，不是当前 CLI 输出违约。"
       ],
       "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "680234baba6371470d56738a14d44a33634a7e60",
+      "result": "PASS",
+      "summary": "88e3f9bd 的最后一项阻断已解决。`reach` 和 `decomposition` 读取缺失的根文件名时，CLI 明确给出 `replace-bare-name-with-file-path`；普通子路径不触发该动作，默认文件缺失仍提示 `xirang update`，有效文件仍输出来源与全文（src/commands/config.ts:104–120）。持久测试从实际 stderr 提取动作集合，不再用可选示例路径推断迁移方向（test/commands/config.test.ts:92–108）。独立变体验证中，反转方向、删除迁移动作、将其误用于子路径，均使两个字段的测试失败；仅改写诊断散文并调整动作顺序，两个测试均通过。本意见仅覆盖该项修正及其直接影响，审查前后 HEAD 未变。",
+      "findings": [],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "680234baba6371470d56738a14d44a33634a7e60",
+      "result": "PASS",
+      "summary": "全质量维度审查通过。已核对 baseCommit 8398264e 至 HEAD 的累计实现、G1–G6、D1–D6 和 22 个 Element Delta；审查前后 HEAD 未变。两个 --read 命令在本项目的实际输出均与已提交的来源路径及文件全文逐字节一致；路径分类、失败处置与三个内部角色的独立查询分别见 src/core/project-config.ts:39–50,299–305、src/commands/config.ts:97–121 和 src/core/templates/guidance-templates.ts:20–28。Review 测试范围、修正复审顺序及 Propose/Snack 的不同义务均与设计一致（.xirang/references/quality/review.md:4–10、.xirang/references/quality/correction-review.md:4–7、guidance/references/artifacts/design.md:21–26、guidance/references/propose/closing.md:6–10）。此前失败项未复现：当前测试区分迁移动作与可选示例，不再依赖被点名的 Propose 收尾散文。模型行为证据可限于原场景沿用：6a0bb7a4 后未改变被测的 reach 分级规则和提问规则；1ccc2adc 的 Propose、design 指导和默认 reach 制品哈希均与 HEAD 相同。配对场景中未承诺组两次均未阻断，明确承诺组两次均判 CRITICAL；Propose 实际区分了可直接起草与需用户裁决的情况。历史恢复负例仍是失败记录，不据此声称误报消失或 Apply 已提速。",
+      "findings": [
+        "WARNING [agent-prompt-guidance / 从契约出发的行为检查：未写明的条件须读取有效 reach 指导] — 当前 Apply 与 Reviewer 均指向正确命令（.xirang/references/apply/implementation.md:4–8；.pi/agents/xirang-reviewer.md:49–55），实际 CLI 与一次性实验也提供了当前行为证据。持久投影测试从同一片段生成期望值，因此，若把共享命令误改为只返回路径的 `--select reach` 后同步生成制品，片段分发断言仍会通过（test/core/templates/apply-change.test.ts:272–292）；`git grep -n -F -- '--read reach' HEAD -- test/core/templates test/skills` 无结果。建议在现有投影测试中只保护 `--read reach` 这一命令协议，不固定周边英文，也不把命令存在当作模型已执行的证明。此项不阻塞。"
+      ],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "669eccf81ba21ad0d8f610b4ae1796008c3605bf",
+      "result": "PASS",
+      "summary": "累计 Opt 只替换了一行测试断言。新断言要求共享片段包含 `xirang config project --read reach`；原有断言继续核对该片段是否进入 Apply 和 Reviewer，不固定命令前后的散文（test/core/templates/apply-change.test.ts:272–292）。已在提交的两个制品中分别确认该片段恰好出现一次（.xirang/references/apply/implementation.md:4–8；.pi/agents/xirang-reviewer.md:51–55）。既有变异日志显示：把 `--read` 换成 `--select`，旧断言仍通过，新断言在第 275 行失败；保留命令、等义改写散文时，新断言通过。独立运行本项目 CLI 也确认默认 `--read reach` 返回来源行和完整正文。前者验证文本投影，后者验证命令运行；两者都不证明模型会遵循指导。本轮未重跑变异或模型实验。审查前后 HEAD 未变。",
+      "findings": [],
+      "recordedRevision": 7
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "inspection-1",
+        "baseCommit": "680234baba6371470d56738a14d44a33634a7e60",
+        "resultCommit": "680234baba6371470d56738a14d44a33634a7e60",
+        "summary": "只读检查：共享片段自比可能漏掉读取命令退化，无需改生产实现。",
+        "findings": [
+          "接受一项可独立验证的测试改进。"
+        ],
+        "recordedRevision": 6
+      },
+      {
+        "opinionId": "implementation-1",
+        "baseCommit": "680234baba6371470d56738a14d44a33634a7e60",
+        "resultCommit": "669eccf81ba21ad0d8f610b4ae1796008c3605bf",
+        "summary": "用命令协议断言替代非空断言；错误 --select 变体失败、等义措辞通过，测试文件 40 项通过。",
+        "findings": [],
+        "recordedRevision": 6
+      }
+    ]
+  },
+  "seal": {
+    "commit": "669eccf81ba21ad0d8f610b4ae1796008c3605bf",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "680234ba 类型检查与 32 个相关测试文件 749 项通过。Opt 后只修改一行测试断言，669eccf8 上受影响文件 40 项通过；--read/--select 与等义措辞变体、实际 CLI 输出、角色行为样本分层核验，未将投影当作模型行为证据。",
+    "assessment": "G1–G6 完成，Change 校验与绑定覆盖有效。全量独立 Review 已通过，唯一 WARNING 经测试优化处理，最终提交上 post-Opt 独立增量 Review 通过且无 findings。历史负例未证明误阻断消失；配对实验仅证明给定情形下的分级，未证明整体 Apply 提速。"
+  }
 }
