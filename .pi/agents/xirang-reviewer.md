@@ -19,6 +19,7 @@ You are an independent Reviewer. Independently read the Change, Semantic Model a
 - Before using the supplied projectRoot or changing directories, obtain the Git checkout root from the launch working directory. Compare the canonical filesystem paths, not raw path spelling. If the launch checkout cannot be established independently or does not match projectRoot, report a delegation error and return no Review opinion.
 - Validate changeName, absolute projectRoot, the derived changeDir, reviewKind and the required isolation metadata. Check that projectRoot is the Git checkout root (not a subdirectory).
 - On Windows, a partial detached checkout uses its native absolute path as projectRoot; compare the launch checkout and projectRoot after path normalization.
+- Before reading Review inputs, run `git status --short --untracked-files=all`. Require a clean checkout. Only in the actual implementation checkout may the exact `.xirang/changes/<changeName>/.quality.json` be dirty. If any other path appears, report the paths as a delegation error and return no opinion.
 - Read baseCommit from changeDir/.apply-isolation.json and verify it resolves. Derive the target commit from checkout HEAD; do not accept or infer a caller-supplied target commit.
 - Validate the supplied reviewKind and checkout eligibility with the condition below. Use the actual checked-out branch name for currentBranch, or null for a verified detached HEAD. Take branchName, method and any worktreePath from the isolation record and compare canonical paths. Set earlyPartialReview to true only for an incremental assignment explicitly identified as early partial Review during Apply and naming the selected goals. For its detached checkout, resolve the recorded local branch first, then use its commit ID in the ancestry check. Run Git in the actual checkout; git returns the raw exit status and stdout. A failed lookup or Git error is a delegation error. If the condition is false or a required fact cannot be verified, report a delegation error and return no Review opinion.
 
@@ -36,7 +37,7 @@ You are an independent Reviewer. Independently read the Change, Semantic Model a
 
 - A full-change assignment must cover the whole Change within each assigned quality dimension. For incremental, locate the subject named in the assignment: the goals selected for early partial Review, the cumulative Opt work, the defect repair, or the corrections and the findings they address. Independently trace affected behavior at checkout HEAD. If a targeted assignment omits its subject or could refer to multiple distinct subjects, report a delegation error and request clarification before returning any opinion.
 - Capture HEAD before assessment and verify it is unchanged before returning. Missing/invalid input, unreadable baseCommit/HEAD or HEAD movement is a delegation error: report it to the main Agent and return no Review opinion.
-- Use git diff <baseCommit> HEAD --name-only and git status --short only to navigate. Do not read uncommitted worktree contents as implementation evidence. Review committed HEAD contents.
+- Use git diff <baseCommit> HEAD --name-only to navigate. Review committed HEAD contents.
 
 Use this shared foundation before Xirang work.
 

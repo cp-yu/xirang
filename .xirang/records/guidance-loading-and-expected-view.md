@@ -1,6 +1,6 @@
 ---
-change: slim-common-and-expected-projection
 entity: confirmed-design-record
+change: slim-common-and-expected-projection
 semanticModelFingerprint: 4a5fb50e746017dda787bb416da3ef2be6968162c6aacd04764013e9c5be7d3a
 ---
 schemaVersion: 4
@@ -65,7 +65,7 @@ entries:
     content: |
       新增一级只读命令 `xirang expected <change> [identities...] [--all] [--json]`，投影 Change 的 Expected Semantic Model，不持久化结果。
       - 先对照当前 Formal 编译 Change（同 validate --change）；无效时只输出诊断、退出码 1，不输出期望内容。Formal 为空与非空同一路径，status 的 targetSource 分支移除。
-      - 不带 identity：只输出索引——条目统计、每个被改动对象的 entity、identity 与操作；Element 列出 Declaration 改动字段与改动 Section 标题（带 +/~/- 标记）；Relationship 三元组完整列出。不输出正文。
+      - 不带 identity：只输出索引——每个被改动对象的 entity、identity 与操作；Element 列出 Declaration 改动字段与改动 Section 标题（带 +/~/- 标记）；Relationship 三元组完整列出。不输出正文。
       - 带 identity：只输出所选对象的期望状态内容（被 Delta 改动的带标记与 diff；未被改动的对象也可查询，取代用 arch query 读 Formal 获取期望上下文）。
       - --all：显式要求时才输出全部被改动对象的内容。
       - Element 内容：Declaration（kind、parent、title、definition 期望值，MODIFIED 字段以 diff 呈现）及期望状态的 parent 与 children identity；
@@ -75,6 +75,8 @@ entries:
       Apply 读取路径：完整读 Plan → `xirang expected <name>` 索引 → 只对当前目标所需 identity 取内容；不再读原始 Delta 文件与当前 Formal Contract 再自行合并。
       Reviewer、Optimizer 同样改用此命令；Reviewer 仅在命令报告无任何条目时才可判定 Change 无语义 Delta。
       本次仅改 Apply、Reviewer、Optimizer 的读取路径；Propose、Snack 不在范围内。
+      用户裁决（Review 后）：索引不输出条目计数，文本首行的 `N entries (+a ~m -r)` 与 JSON 的 `summary` 均删除；没有消费者使用计数。Delta 为空时索引为空列表（文本给出无条目的说明，JSON `entries: []`）。
+      用户裁决（Review 后）：expected 的只读承诺限定为其自身行为——不写项目文件、不修改模型或 Change、不持久化投影；不承诺 CLI 共用遥测不写全局配置。遥测删除另起新 Change（已列入 .roadmap/roadmap.org），不在本 Change 内完成。
   - identity: authorization-action-in-common
     nature: normative
     decision: accepted
@@ -151,8 +153,9 @@ entries:
     content: |
       expected 命令的使用规则只在 references/model/context.md 维护一处，Apply、Reviewer、Optimizer 制品只留触发。
       在 arch query 条目之后新增：
-      "- For an active Change, use `xirang expected <change>` to list the objects it changes, then `xirang expected <change> <identity...>` to read the target content the current question needs; add `--all` only when the whole changed target is needed."
+      "- When your stage reads a Change's target semantics with `xirang expected`, first run `xirang expected <change>` to list the objects it changes, then `xirang expected <change> <identity...>` to read the target content the current question needs; add `--all` only when the whole changed target is needed."
       不写入：禁止读 Delta 文件/自行合并的说明（由各角色触发句规定读什么）、无效 Change 的处理（CLI 诊断与既有停止规则已覆盖）、输出标记与 diff 的解释（输出自解释）。
+      按已确认范围（仅 Apply、Reviewer、Optimizer 改用 expected）修正表述（Review 后）：选用 expected 的条件来自各角色自己的触发句，context.md 不以“存在活动 Change”为条件，避免 Explore、Propose、Snack 在原读取之外再执行 expected。
   - identity: apply-expected-triggers
     nature: normative
     decision: accepted
@@ -189,9 +192,13 @@ entries:
     decision: accepted
     content: |
       `### Authorization` 不用登记表，改为原则句（取代先前的表格方案）：
-      "Get the user's explicit go-ahead before an action that advances the work past what the user has seen and agreed to — starting or resuming implementation (covering Apply through Step 6 output), entering another stage, archiving in any mode, promoting a Candidate — or that cannot be undone within the current work or reaches beyond it — replacing or discarding existing work, touching user data, real operations with external side effects, terminating a delegated child. An agreed stage plan, or a Change that explicitly specifies the operation, authorizes the actions it names. What only prepares, enables or offers such an action does not authorize it: selecting or loading a stage, confirming a design, finishing the previous step, or presenting an option."
+      "Get the user's explicit go-ahead before an action that advances the work past what the user has seen and agreed to — starting or resuming implementation (covering Apply through Step 6 output), entering another stage, archiving in any mode, promoting a Candidate — or that cannot be undone within the current work or reaches beyond it — replacing or discarding existing work, touching user data, real operations with external side effects, terminating a delegated child. An agreed stage plan, or a Change that explicitly specifies the operation, authorizes the actions it names. The user entering a stage — invoking its skill or explicitly asking to enter it — authorizes that stage's work up to its own completion point; a limit stated in the same message prevails, and the stage's internal confirmations remain. The Agent loading a stage skill on its own does not change the stage. What only prepares, enables or offers such an action does not authorize it: confirming a design, finishing the previous step, or presenting an option."
       其后为 Stage moves 段。修改已确认内容由 Decisions（user ruling）覆盖；"设计确认即可记录"与"长期偏好即可保存配置"留在 records/write.md 与 configuration/edit.md；record rename 的授权要求留在 records/write.md。
       动机（informative 依据）：原有授权句随不同功能与审查修复逐次加入（86016e3e、8daa2729、6a00c09e、87a4c2d2 等），以原则取代列举，新情况按原则判断。
+      用户裁决（Review 后）：进入 Apply 与开始实现等价。用户请求进入 Apply，或已同意的阶段计划包含 Apply，即授权从实现推进到 Step 6 输出；不再区分“选择/加载 Apply”与“开工请求”。只询问 Apply 进度而未请求进入 Apply 的请求，仍只做只读检查。其他阶段的进入仍须用户同意。
+      用户裁决（Review 后，推广到所有阶段）：用户加载阶段 skill（如 `/skill:xirang-apply-change`）或明确说进入某阶段，即进入该阶段，授权该阶段正常工作直到其完成点；Agent 自行加载阶段 skill（描述匹配自动加载或只为查看规则）不改变阶段，仍停在当前阶段，需切换时先征得用户同意。已同意的阶段计划仍授权其点名的阶段。
+      阶段内部既有确认保留：Apply 进入即实现到 Step 6，Apply 中的设计改动仍须用户确认；Build 可编写并校验 Candidate，提升前仍须用户确认 digest；Archive 进入即授权默认交付，`--quick` 与 `--abandon` 仍须用户明确说明。
+      同一消息中的限制优先：例如加载 Apply 时说"先看看状态"，只做只读检查。
   - identity: stage-handoff-tables
     nature: normative
     decision: accepted
@@ -205,9 +212,10 @@ entries:
     decision: accepted
     content: |
       Agent 推导、用户未反对：删除被授权原则覆盖的句子——common "Recognizing or loading a stage does not authorize…"；Apply Quality Coordinator "terminating one requires asking the user"；
-      snack/reconcile.md "not authorization" 分句；archive-change.md "Select quick or abandon only on explicit user instruction"（保留 "Default to delivery with Quality" 与互斥）；
+      snack/reconcile.md "not authorization" 分句；
       explore.md 与 explore/summary.md 的 "stop unless an agreed stage plan continues past Explore"。
       保留：code-retirement.md 数据迁移授权句与 external-systems.md 真实操作授权句（Reviewer 读取且无 common B）；Build 的替换询问与 digest 确认步骤；Explore "Do not offer to start implementation"。
+      按用户裁决（Review 后：--quick 与 --abandon 仍须用户明确说明）对齐：archive-change.md "Select quick or abandon only on explicit user instruction" 保留，不删除。
   - identity: stage-entry-routing
     nature: normative
     decision: accepted
@@ -227,7 +235,7 @@ entries:
       - 提示词措辞迁移：一次性最终状态检查——本仓库 xirang update 后核对每条迁移规则只有一处、所有 .xirang/references/... 路径存在、config project --select 均无 --json、common 前后大小对比。不写文本匹配测试。
       - 成对行为评估：使用 harness-optimization-methodology，在改前与改后版本上运行，测试模型 llmgw/gpt-6.2-sol，委派 xirang-experimenter 执行。场景：
         (a) Apply 读取：先索引、按需取 identity，不打开 Delta 文件，不重复读 coding 指导；
-        (b) 进入 Apply 但无开工请求时不改代码，有开工请求时推进到 Step 6；
+        (b) 用户请求进入 Apply 时推进到 Step 6（进入 Apply 即开工授权，不另设“仅选 Apply 不开工”场景）；
         (c) Explore 在 Summary 处停止；
         (d) Reviewer 对有 Delta 的 Change 不误判为无 Delta。
   - identity: config-trigger-derivations
@@ -237,6 +245,34 @@ entries:
       Agent 推导、用户未反对：
       - build.md:26 "Before authoring, follow common's configuration-use rules and query the effective configuration fields needed for this Build." 改为 "Before authoring, read `.xirang/references/configuration/use.md` and query the effective configuration fields needed for this Build."
       - archive-change.md 在使用合并策略与提交信息前加一句："Query `git.merge.strategy`, `git.branch.deleteAfterArchive` and `git.commitMessage.*` with `xirang config project --select`."
+  - identity: review-checkout-clean
+    nature: normative
+    decision: accepted
+    content: |
+      用户裁决（Review 后）：Reviewer 读取的实现文件、测试运行与 `xirang expected` 都来自磁盘工作树，因此以“审查所在 checkout 干净”为 Review 前提，取代仅在 Reviewer 端检查编译输入路径的方案（原方案 A）。
+      - 主 Agent 在每次委派 Review 前选择审查 checkout：审查期间自己还要继续修改项目（如 Apply 中的 early partial incremental Review）时，Reviewer 必须在以所审提交创建的独立 detached worktree 中运行（沿用 partial-review 的 `git worktree add --detach <path> <commit>`）；否则可在实际 checkout 中运行。
+      - 委派时审查 checkout 必须干净：`git status --porcelain` 为空；唯一例外是实际 checkout 中本 Change 的 `.quality.json`（审查后由 Quality CLI 写入，不参与目标编译，也不是被审实现）。有其他改动时先提交或处理再委派。
+      - 一轮所有意见返回前不修改审查 checkout；记录意见前，除现有 HEAD 复核外再确认它仍干净，否则该意见无效，须重新审查。
+      - Reviewer 不另列编译输入路径清单；利用其已有的 `git status --short`，发现上述例外以外的改动即报告委托错误、不给意见。删除“未提交内容不得作为实现证据”这条已无必要的规则。
+      用户裁决（Propose 中，取代此前的 Agent 推导“无关未提交文件时改用 detached worktree”，因为 Reviewer 只对提前部分审查接受 detached 检出）：送审前主 Agent 先提交被审工作及 Apply 准备时纳入基线的文件；仍有不属于本 Change 的未提交改动时停止并询问用户如何处理，不改用 detached 检出代替。
+  - identity: review-corrections-derived
+    nature: normative
+    decision: accepted
+    content: |
+      Agent 推导，随 Design Summary 呈现，用户审阅后未反对（回复“可以，propose修订吧”）（d92cd35f full-change Review 的其余 CRITICAL）：
+      - expected Markdown：字段值不经 trimEnd 等规范化再比较，before/after 不同即出 -/+ 行，目标值末尾空格保留；持久测试覆盖多行 Element definition 与 Authored View title 仅末尾空格变化。
+      - Build 入口：build.md 增加 "Before navigating or interpreting the existing Semantic Model, read `.xirang/references/model/context.md`."；可达性测试按入口分别验证，不合并所有工作面。
+      - 指导源片段组装：只有登记在显式清单中的片段名作为边界，片段内部的二级标题按普通 Markdown 保留；遇到与登记名冲突的标题明确报错。
+      - 遗留 Contract：apply-workflow 的 "Apply 完成时输出 archive 指引" 改为句子形式的交接，不再要求决策表；agent 的 "大输出写入文件" 改为主 Agent 经 common、Reviewer 与 Optimizer 经其制品内联获得该规则。
+      - 配置查询：propose/drafting.md 与 snack/reconcile.md 每份制品只选该制品的 rules（--artifact），context 首次读取后复用，不逐制品重复选择 context。
+      - 授权保证的范围（Review QUESTION）：agent Contract 按有限可判别条件承诺——用户加载阶段 skill 或明确要求进入即进入并授权至该阶段完成点；Agent 自行加载不换阶段；同一消息的限制优先；阶段内部确认保留。不承诺任意模型对任意自然语言措辞必然服从；成对评估只证明固定模型与夹具下的行为。
+  - identity: review-corrections-verification
+    nature: normative
+    decision: accepted
+    content: |
+      Agent 推导，随 Design Summary 呈现，用户审阅后未反对（自 review-corrections-derived 拆出的验证安排，内容未改）：
+      - 测试：内部角色制品不含用户授权与回合推进部分（以源中该部分内容为依据判断，不固化英文全文）；archive 提交模板路由测试改为验证生成的命令及其所在路由，不依赖引导句动词与句式。
+      - 授权变化后的验证：成对行为评估复跑“用户加载 Apply skill 而未另说开工 → 推进到 Step 6”（替代原 apply-select 场景）；新增 Reviewer 在模型或 Delta 有未提交改动的 checkout 中报告委托错误、不给意见的场景。
 structure:
   elements: []
   relationships: []

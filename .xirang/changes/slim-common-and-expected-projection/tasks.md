@@ -34,4 +34,28 @@
   - Contract: `apply` / Section "以 Expected Semantic Model 为目标"
   - Contract: `reviewer-protocol` / Section "依据目标级任务与实际变更审查"
   - Contract: `optimizer-protocol` / Section "Optimizer 输入合约"
-  - Verify: 被原则覆盖的授权句与两张交接决策表已从各阶段与 reference 中删除，Reviewer 读取的数据处置与真实操作授权句、Build 的替换询问与 digest 确认仍在；以 `llmgw/gpt-6.2-sol` 对改前改后版本做成对行为评估，场景为 Apply 按索引按需读取且不打开 Delta 文件、进入 Apply 无开工请求不改代码而有请求推进到 Step 6、Explore 停在 Summary、Reviewer 对有 Delta 的 Change 不判为无 Delta。
+  - Verify: 被原则覆盖的授权句与两张交接决策表已从各阶段与 reference 中删除，Reviewer 读取的数据处置与真实操作授权句、Build 的替换询问与 digest 确认仍在；以 `llmgw/gpt-6.2-sol` 对改前改后版本做成对行为评估，场景为 Apply 按索引按需读取且不打开 Delta 文件、仅确认设计不触发实现、明确开工推进到 Step 6（用户调用阶段 skill 的情形按 G5 验证）、Explore 停在 Summary、Reviewer 对有 Delta 的 Change 不判为无 Delta。
+
+- [x] G4: 修正 `xirang expected` 的索引、文本差异与只读范围
+  - Contract: `expected-command` / Section "编译 Change 后投影目标"
+  - Contract: `expected-command` / Section "默认输出改动索引"
+  - Contract: `expected-command` / Section "文本与 JSON 输出"
+  - Verify: 文本与 JSON 均不再输出计数，空 Delta 的索引为空列表并零退出；多行 Element definition 末行或 Authored View title 仅增加末尾空格时，文本给出 `-`/`+` 行且期望值保留空格。
+
+- [ ] G5: 落实进入阶段即授权与审查 checkout 干净
+  - Contract: `agent` / Section "不替代用户授权"
+  - Contract: `agent` / Section "大输出写入文件"
+  - Contract: `skill-generation` / Section "Business Logic"
+  - Contract: `apply` / Section "以 Expected Semantic Model 为目标"
+  - Contract: `apply-workflow` / Section "Apply 完成时输出 archive 指引"
+  - Contract: `review` / Section "结论绑定被评估状态"
+  - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"
+  - Contract: `reviewer` / Section "独立取得 Review 证据"
+  - Verify: 以 `llmgw/gpt-6.2-sol` 与同一夹具复跑：用户只加载 Apply skill 而未另说开工时推进到 Step 6；Reviewer 在模型或 Delta 有未提交改动的 checkout 中报告委派错误、不给意见；Archive 指导保留 quick 与 abandon 须用户明确选择。
+
+- [x] G6: 修正片段组装、入口可达性与逐制品配置查询
+  - Contract: `agent-workbench-projection` / Section "指导源文件与组装"
+  - Contract: `skill-generation` / Section "阶段指导渐进开放"
+  - Contract: `project-config-loading` / Section "Business Logic"
+  - Contract: `internal-subagent-generation` / Section "Business Logic"
+  - Verify: 公共基础片段内未登记的二级标题不截断三类制品；Build 单独进入可达 `model/context.md`，可达性按入口分别检查；内部角色制品不含主 Agent 部分，判断依据取自源中该部分内容；Archive 测试验证生成的命令与路由而非引导句式；一次性核对 Propose、Snack 的逐制品查询不再选择 context。

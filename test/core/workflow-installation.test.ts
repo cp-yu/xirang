@@ -1138,6 +1138,12 @@ describe('workflow installation planning', () => {
       const routes = (body: string) => [...projectReferenceRoutes(body), ...GUIDANCE_FIELDS
         .filter(field => body.includes(`xirang config project --read ${field}`))
         .map(field => PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[field])];
+      // Each model-reading role or stage needs its own model navigation entry.
+      const modelReaders = ['xirang-build', 'xirang-explore', 'xirang-propose', 'xirang-snack', 'xirang-apply-change', 'xirang-reviewer', 'xirang-optimizer'];
+      for (const [index, file] of [...artifacts.skillFiles, ...artifacts.agentFiles].entries()) {
+        const name = path.basename(file) === 'SKILL.md' ? path.basename(path.dirname(file)) : path.parse(file).name;
+        if (modelReaders.includes(name)) expect(routes(bodies[index]), name).toContain('.xirang/references/model/context.md');
+      }
       const pending = bodies.flatMap(routes);
       const delivered = new Set(names);
       const links = new Set<string>();

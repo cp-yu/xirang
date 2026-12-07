@@ -33,9 +33,7 @@ function projection(base: SemanticModel, target: SemanticModel, delta: DeltaEntr
   const before = catalog(base);
   const after = catalog(target);
   const changes = new Map<string, { op?: DeltaOperation; sections: Map<string, DeltaOperation> }>();
-  const summary = { total: delta.length, ADDED: 0, MODIFIED: 0, REMOVED: 0 };
   for (const { identity, entity, operation } of delta) {
-    summary[operation]++;
     const section = entity === 'section';
     const sep = identity.indexOf('#');
     const key = section ? `element:${identity.slice(0, sep)}` : `${entity === 'element-declaration' ? 'element' : entity}:${identity}`;
@@ -75,7 +73,7 @@ function projection(base: SemanticModel, target: SemanticModel, delta: DeltaEntr
     }
     return entry;
   });
-  return { summary, entries };
+  return { entries };
 }
 
 function lines({ before, after }: Pair<string>): string {
@@ -84,16 +82,17 @@ function lines({ before, after }: Pair<string>): string {
   return createTwoFilesPatch('', '', before + '\n', after + '\n', '', '', { context: Infinity, headerOptions: OMIT_HEADERS }).replace(/\n$/, '');
 }
 
-function markdown({ summary, entries }: ReturnType<typeof projection>): string {
-  const output = [`${summary.total} entries (+${summary.ADDED} ~${summary.MODIFIED} -${summary.REMOVED})`];
+function markdown({ entries }: ReturnType<typeof projection>): string {
+  const output: string[] = [];
   for (const e of entries) {
     const header = `${mark[e.operation]} ${e.entity} ${e.identity} (${e.operation})`;
     if (!e.before && !e.after) {
       output.push([header, ...(e.fields ?? []), ...(e.sections ?? []).map(s => `${mark[s.operation]} ${s.title}`)].join('  '));
       continue;
     }
-    const yaml = (v?: object) => v && stringify(v, { lineWidth: 0 }).trimEnd();
-    output.push(`\n## ${header}`, lines({ before: yaml(e.before), after: yaml(e.after) }));
+    const yaml = (v?: object) => v && stringify(v, { lineWidth: 0 }).replace(/\n$/, '');
+    if (output.length) output.push('');
+    output.push(`## ${header}`, lines({ before: yaml(e.before), after: yaml(e.after) }));
     if (e.children) output.push(`Children: ${e.children.join(', ') || '(none)'}`);
     for (const s of e.sections ?? []) output.push(`\n### ${s.operation}: ${s.title}`, lines(s));
   }

@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { gunzipSync } from 'zlib';
+import { readGuidanceSource } from '../../../src/core/templates/guidance-source.js';
 import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 import { parse as parseToml } from 'smol-toml';
 import { parse as parseYaml } from 'yaml';
@@ -127,6 +128,9 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
       const foundation = guidancePlaceholders['common-foundation']().body;
       const common = await fs.readFile(path.join(testDir, toolDir, 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
       expect(common).toContain(foundation);
+      const mainOnly = readGuidanceSource(path.join('skills', 'common.md')).body
+        .split('\n').filter(line => line.trim() && !line.startsWith('{{') && !line.startsWith('|'));
+      for (const line of mainOnly) expect(common).toContain(line);
       for (const name of [
         'xirang-reviewer',
         'xirang-optimizer',
@@ -134,7 +138,8 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
         const agent = await fs.readFile(path.join(testDir, toolDir, 'agents', `${name}.${ext}`), 'utf8');
         const prompt = ext === 'toml' ? String(parseToml(agent).developer_instructions) : agent;
         expect(prompt).toContain(foundation);
-        expect(prompt).not.toMatch(/xirang-common|\| Stage \| Skill \|/);
+        expect(prompt).not.toContain('xirang-common');
+        for (const line of mainOnly) expect(prompt).not.toContain(line);
         expect(await exists(path.join(testDir, toolDir, 'skills', name, 'SKILL.md'))).toBe(false);
       }
     }

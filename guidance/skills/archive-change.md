@@ -28,7 +28,7 @@ For workflow-managed writes, read the resolved file definition before its instru
 **Steps**
 
 1. **Select change and mode**
-   Default to delivery with Quality. The modes are mutually exclusive. Dispatch abandon to step 2 before any delivery checks. If the delivery name cannot be inferred, ask for the exact Change name; do not run `xirang list --json` because it reads Quality. Do not guess. If the explicitly named Change is no longer active, ask the CLI for its existing archive location and stop; do not resume Git handoff.
+   Default to delivery with Quality. Select quick or abandon only on explicit user instruction. The modes are mutually exclusive. Dispatch abandon to step 2 before any delivery checks. If the delivery name cannot be inferred, ask for the exact Change name; do not run `xirang list --json` because it reads Quality. Do not guess. If the explicitly named Change is no longer active, ask the CLI for its existing archive location and stop; do not resume Git handoff.
 
 2. **Abandon without delivery**
    Only when the user explicitly requests abandonment, read `.xirang/references/archive/abandon.md`.

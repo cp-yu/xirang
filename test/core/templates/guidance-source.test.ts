@@ -1,12 +1,13 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { loadChangeArtifactsDefinition } from '../../../src/core/artifact-graph/definition.js';
 import { artifactReferences, loadArtifactReference } from '../../../src/core/templates/fragments/artifact-references.js';
 import { assembleGuidance, GUIDANCE_DIR, readGuidanceSource } from '../../../src/core/templates/guidance-source.js';
-import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
+import * as sourceFiles from '../../../src/core/templates/guidance-source.js';
+import { loadSkillGuidance, loadAgentGuidance, guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 
 describe('packaged guidance', () => {
   it('expands named fragments, retaining indentation and non-placeholder text', () => {
@@ -23,6 +24,26 @@ describe('packaged guidance', () => {
   it('expands a whole-line slot surrounded by spaces or tabs without consuming the line break', () => {
     const source = { sourcePath: 'sample.md', body: 'first\r\n\t{{sample}}  \t\r\nlast' };
     expect(assembleGuidance(source, { sample: () => 'value' })).toBe('first\r\n\tvalue\r\nlast');
+  });
+
+  it('uses registered fragment names as boundaries, preserving internal headings in each consumer', () => {
+    const read = sourceFiles.readGuidanceSource;
+    const original = read('fragments.md');
+    const heading = '## common-foundation';
+    const internal = '## reuse\nContent after an internal heading.';
+    let body = original.body.replace(heading, `${heading}\n${internal}`);
+    const source = vi.spyOn(sourceFiles, 'readGuidanceSource').mockImplementation(file =>
+      file === 'fragments.md' ? { ...original, body } : read(file));
+    try {
+      for (const text of [loadSkillGuidance('common').instructions, ...['reviewer', 'optimizer'].map(name => loadAgentGuidance(name).prompt)]) {
+        expect(text).toContain(internal);
+      }
+      for (body of [original.body.replace(heading, '## missing'), original.body + `\n${heading}\nRepeated`]) {
+        expect(() => loadSkillGuidance('common')).toThrow(/common-foundation/);
+      }
+    } finally {
+      source.mockRestore();
+    }
   });
 
   it('has no unresolved or unused placeholder manifest entries', () => {

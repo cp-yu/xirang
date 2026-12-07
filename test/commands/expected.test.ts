@@ -42,13 +42,16 @@ it('uses the same compiler on an initialized empty model and returns zero entrie
   const dir = path.join(root, '.xirang', 'changes', 'demo');
   await fs.rm(path.join(dir, 'elements'), { recursive: true });
   await fs.writeFile(path.join(dir, '.delta-noop'), '');
-  expect(JSON.parse((await run('--json')).stdout)).toEqual({ summary: { total: 0, ADDED: 0, REMOVED: 0, MODIFIED: 0 }, entries: [] });
+  const empty = await run();
+  expect(empty.exitCode, empty.stderr).toBe(0);
+  expect(empty.stdout.trim()).toBe('');
+  expect(JSON.parse((await run('--json')).stdout)).toEqual({ entries: [] });
   await fs.rm(path.join(dir, '.delta-noop'));
   await writeChangeDelta(root, 'demo', {
     'elements/root.md': elementUnit({ identity: 'root', parent: null, kind: 'project' }).replace('entity:', 'operation: ADDED\nentity:'),
     'metamodel/project.md': '---\noperation: ADDED\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\nShared kind semantics.\n',
   });
-  expect(JSON.parse((await run('--all', '--json')).stdout)).toMatchObject({ summary: { ADDED: 2 }, entries: expect.arrayContaining([
+  expect(JSON.parse((await run('--all', '--json')).stdout)).toMatchObject({ entries: expect.arrayContaining([
     expect.objectContaining({ entity: 'element-kind', after: expect.objectContaining({ body: 'Shared kind semantics.' }) }),
     expect.objectContaining({ entity: 'element', after: expect.objectContaining({ parent: null }), children: [] }),
   ]) });
@@ -69,6 +72,23 @@ it('keeps removed Element content, including its Contract, and the complete rela
   const detail = JSON.parse((await run('overview', 'relationship-kind:item', 'root', '--json')).stdout).entries;
   expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['authored-view', 'relationship-kind', 'element']);
   expect(detail[2].children).toEqual([]);
+});
+
+it('preserves trailing spaces in multiline declaration and view field diffs', async () => {
+  const before = 'first line\nlast line';
+  const view = (title: string) => `---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: ${JSON.stringify(title)}\n---\n`;
+  const modified = (unit: string) => unit.replace('entity:', 'operation: MODIFIED\nentity:');
+  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', definition: before }] }));
+  await fs.writeFile(path.join(root, '.xirang', 'model', 'views', 'overview.md'), view(before));
+  await writeChangeDelta(root, 'demo', {
+    'elements/changed.md': modified(elementUnit({ identity: 'item', definition: before + '  ' })),
+    'views/change.md': modified(view(before + '  ')),
+  });
+  for (const id of ['element:item', 'overview']) {
+    const detail = await run(id);
+    expect(detail.exitCode, detail.stderr).toBe(0);
+    expect(detail.stdout).toMatch(/^- +last line\n\+ +last line {2}$/m);
+  }
 });
 
 it('rejects a duplicate Delta operation before emitting an index', async () => {

@@ -10,12 +10,32 @@ import type { SubagentTemplate } from '../shared/subagent-generation.js';
 function fragment(name: string) {
   return () => {
     const { body, sourcePath } = readGuidanceSource('fragments.md');
-    const parts = body.replaceAll('\r\n', '\n').split(/^## (?=[a-z][a-z-]+$)/m).slice(1);
-    const matches = parts.filter(part => part.startsWith(`${name}\n`));
-    if (matches.length !== 1) throw new Error(`Expected one '${name}' fragment in '${sourcePath}'`);
-    return { body: matches[0].slice(name.length + 1).trimEnd(), sourcePath };
+    const parts = body.replaceAll('\r\n', '\n').split(fragmentBoundary);
+    const fragments = new Map<string, string>();
+    for (let i = 1; i < parts.length; i += 2) {
+      if (fragments.has(parts[i])) throw new Error(`Duplicate '${parts[i]}' fragment in '${sourcePath}'`);
+      fragments.set(parts[i], parts[i + 1].replace(/^\n/, '').trimEnd());
+    }
+    for (const key of fragmentNames) {
+      if (!fragments.has(key)) throw new Error(`Missing '${key}' fragment in '${sourcePath}'`);
+    }
+    return { body: fragments.get(name)!, sourcePath };
   };
 }
+
+const sharedFragments = {
+  'common-prerequisite': fragment('common-prerequisite'),
+  'decomposition-entry': fragment('decomposition-entry'),
+  'common-foundation': fragment('common-foundation'),
+  'model-context-entry': fragment('model-context-entry'),
+  'semantic-authoring-entry': fragment('semantic-authoring-entry'),
+  'test-quality-entry': fragment('test-quality-entry'),
+  'business-specification-standard-root': fragment('business-specification-standard-root'),
+  'coding-entry': fragment('coding-entry'),
+  'artifact-doc-language-contract': fragment('artifact-doc-language-contract'),
+};
+const fragmentNames = [...Object.keys(sharedFragments), 'stage-rules', 'role-rules'];
+const fragmentBoundary = new RegExp(`^## (${fragmentNames.join('|')})$`, 'm');
 
 export const guidancePlaceholders = {
   'stage-rule-entry': (sourcePath: string) => {
@@ -26,15 +46,7 @@ export const guidancePlaceholders = {
     if (!key) throw new Error(`Unregistered stageRules consumer: ${sourcePath}`);
     return fragment(role ? 'role-rules' : 'stage-rules')().body.replace('<key>', key);
   },
-  'common-prerequisite': fragment('common-prerequisite'),
-  'decomposition-entry': fragment('decomposition-entry'),
-  'common-foundation': fragment('common-foundation'),
-  'model-context-entry': fragment('model-context-entry'),
-  'semantic-authoring-entry': fragment('semantic-authoring-entry'),
-  'test-quality-entry': fragment('test-quality-entry'),
-  'business-specification-standard-root': fragment('business-specification-standard-root'),
-  'coding-entry': fragment('coding-entry'),
-  'artifact-doc-language-contract': fragment('artifact-doc-language-contract'),
+  ...sharedFragments,
   'workflow-stages': () => WorkflowManifestRegistry.entries.map(entry =>
     `| ${entry.workflowId} | ${entry.skillDirName} | ${entry.promptMeta.description} |`
   ).join('\n'),

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 5,
+  "changeId": "slim-common-and-expected-projection",
+  "revision": 1,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "d92cd35f871c6b8f06cb66a3318be706fce4d2cb",
+      "result": "FAIL",
+      "summary": "已从基线 5bdc846e 独立审查 G1–G3 的全部质量维度。主要阻断是 Reviewer 可能把未提交的目标语义判为所审提交的目标，以及 expected 的文本投影会丢失有效字段差异。正常路径有实证：common 从 13,426 缩至 9,402 个字符；交付了 52 份 reference；检查到的 19 条生成配置查询均未携带 --json。36921bac 的定向轨迹支持所测场景下的 Apply 授权、按索引读取、Step 6 交接和 Reviewer 非空 Delta 判断；至 HEAD 仅任务勾选改变，可沿用该证据。审查前后 HEAD 未变，工作树和暂存区干净，Quality 无先前 Review。",
+      "findings": [
+        "CRITICAL [reviewer-protocol / 依据目标级任务与实际变更审查：目标语义也必须属于所审 HEAD] — 在只读挂载中保持同一 HEAD，仅把本 Change 的工作树 elements 分区呈现为空；普通工作树的 expected 索引报告 28 项，此时同一命令却成功返回 total: 0、entries: []，定点查询 expected-command 也从成功变为不存在。遮住 Formal 的 elements 则导致编译失败。原因是 src/commands/expected.ts:103–116 从 process.cwd() 编译磁盘内容；.pi/agents/xirang-reviewer.md:38–39,94 要求审 committed HEAD，却允许以该索引判断零 Delta，没有先证明投影输入与提交相同。首尾核对 HEAD 检不出这种差异。干净工作树上的真实 Reviewer 轨迹成立，但不能证明脏工作树上的意见仍绑定该提交。应在取用投影前核对相关输入，不能证明一致时不出意见，或从已提交输入投影；不应因此禁止无关工作树改动。",
+        "CRITICAL [expected-command / 按 identity 投影期望内容：Markdown 不得吞掉改动字段] — 用有效的多行 Element definition 和 Authored View title 分别复现：仅在末行增加两个空格，JSON 保留 before/after 差异，Element 索引也列出 definition；Markdown 却只有 MODIFIED 标题，没有任何 -/+ 变更行，目标末尾空格也消失。src/commands/expected.ts:81–96 对序列化后的整个 YAML 调用 trimEnd()，使不同值在 diff 前变成相等。按 identity 和 --all 共用同一渲染器；Section 走另一条路径，普通 Section 行修改和 JSON 不受此机制影响。test/commands/expected.test.ts:18–31,57–71 验证的正文修改和 View 查询都无法发现这一损失。",
+        "CRITICAL [设计 D4：只迁移 Apply、Reviewer、Optimizer 的目标读取] — .xirang/references/model/context.md:9–11 把触发条件写成存在活动 Change，而不是消费者需要按新协议读取目标。Explore 的生成指令仍要求读全原始 Plan/Delta（.pi/skills/xirang-explore/SKILL.md:28,67）；首次候选 Explore 原始轨迹 #30–35、#42 显示，它先完成原读取，又实际执行 expected 索引和定点查询。该路径此后未改。Propose 和 Snack 也读取同一 reference，同时保留各自旧路径（.pi/skills/xirang-propose/SKILL.md:26,68–75；.pi/skills/xirang-snack/SKILL.md:39–48）。后二者是已确认的指令冲突，并非观察到它们实际执行了额外命令。应保留一处 expected 用法说明，但让选用该路径的条件来自相应角色。",
+        "CRITICAL [设计 D1：移出 common 的模型导航入口必须仍能从需要它的阶段到达] — 新会话直接进入 Build，按 .pi/skills/xirang-build/SKILL.md:14–36 需要在选基线前概括已有 Semantic Model；其入口提供 authoring、decomposition、配置和 Record 指引，却没有原先 common 提供的 model/context 读取触发。`git grep -nE 'model/context.md|model-context-entry' HEAD -- guidance/skills/build.md guidance/references/build guidance/references/model/{authoring,business-specification,decomposition}.md guidance/references/records/use.md` 无结果。Explore、Propose、Snack、Apply 和两个内部分工角色仍有入口。test/core/workflow-installation.test.ts:1136–1149 将所有工作面合并检查可达性，因此别的阶段引用该文件就足以通过，不能证明 Build 单独进入时有路可走。",
+        "CRITICAL [agent-workbench-projection / 指导源文件与组装：修改公共基础源后必须完整同步] — 在只读覆盖的指导源中，仅把公共基础内部标题 `## Load and reuse` 改为 `## reuse`，其后全部规则正文保持不动。实际调用候选生成器，common、Reviewer、Optimizer 三者都静默丢失大输出、context 查询和外部系统入口。src/core/templates/guidance-templates.ts:10–16 把任何形似小写片段名的二级标题都当成新片段边界，即使它不在显式清单里。当前标题可正确生成；这是已复现的源更新路径缺陷，不是说当前三个制品已缺段。应能区分登记的片段边界和片段内部 Markdown 标题，或对冲突明确报错。",
+        "CRITICAL [tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：目标模型不能同时要求和禁止交接表] — 对 apply-workflow 做定点 expected 查询，`Apply 完成时输出 archive 指引` 仍为 UNCHANGED，并承诺指引与交接决策表一并交付；本次修改的 tool-invocation-references 同时明确要求用句子而非决策表。guidance/references/apply/output.md:10–12 实现的是后者，实际 Step 6 交接也成功。缺口在目标语义，不应以恢复旧表修复。另一个同类遗漏是 `agent / 大输出写入文件` 仍把 Reviewer、Optimizer 表述为读取 common 的角色，而两个实际制品已内联该规则（.pi/agents/xirang-reviewer.md:65–71；.pi/agents/xirang-optimizer.md:46–52）。应调和遗留 Section，避免下次按完整 Contract 编译时恢复已退役路径。",
+        "CRITICAL [设计 D1 / 生成持久测试：验证内部角色不含主 Agent 部分] — test/core/templates/sync-engine.test.ts:127–138 证明了源片段被复制，并排除了技能名和一段固定表头，却未排除用户授权及回合推进规则。我只在临时挂载中把实际 common 的整段 `User authority and turn flow` 追加给 Reviewer，四工具生成测试仍通过（/tmp/xr-d92-mut.PFItvU/leak.log）。同一断言也用于 Optimizer；common 侧的断言只要求含公共基础。原改写记录能证明漏掉公共基础会失败、在共享源中等义改写可通过，不能证明 A/B 分工的另一半。当前制品内容正确，缺的是设计明确要求保留的回归保护；不需要把普通英文全文固化为断言。",
+        "CRITICAL [skill-generation / Business Logic：持久测试不因等义改写失败] — 保留完全相同的 `xirang config project --select stageRules.archive` 命令、位置和作用域，仅把引导语从 “Read this stage's additional guidance with” 改为 “Obtain the additional guidance for this stage by running”，Archive 的提交模板路由测试即失败（/tmp/xr-d92-mut.PFItvU/equiv.log）。test/skills/archive-skill-content.test.ts:100–121 先按英文动词筛整句，再要求固定句式和顺序；这不是命令协议，失败也没有指出任何归档模板路由变化。原版 5 项通过、等义版仅该项失败；两次都没有执行归档。应分开验证生成的命令及路由，和 Agent 在场景中的实际行为。",
+        "CRITICAL [expected-command / 编译 Change 后投影目标：“不写入任何文件”] — 在禁网、临时 HOME/XDG 的交互 TTY 中首次运行本地 `expected test-change-derived-view`，投影成功，同时新建了 `xirang/config.json`。src/cli/index.ts:66–81 的全局 preAction 在处理命令前运行遥测；src/telemetry/index.ts:82–98,154–170 及 src/telemetry/config.ts:54–57 会写 noticeSeen 和 anonymousId。因此即使随后选择无效，写入也可能已发生；非 TTY、CI 或显式禁用遥测不走此路径，命令测试恰好显式禁用二者（test/helpers/run-cli.ts:38–45）。未发现写入项目模型或持久化投影。`global-config / Key Acceptance Cases` 又允许首次遥测写全局配置；若人意仅指项目与投影文件，应明确该例外，而不是让两个承诺同时按字面成立。",
+        "CRITICAL [project-config-loading / Business Logic：复用已知未变配置，不逐制品重复查询] — 新交付的 .xirang/references/configuration/use.md:4–7 要求复用已知全局 context；实际写作命令却在 Propose 的每一份制品，以及 Snack 的 proposal、semantic-delta、design 三步都显式选择 context（guidance/references/propose/drafting.md:29–30；guidance/references/snack/reconcile.md:6–16）。这些查询每次都会取回完整项目背景，尽管需要变化的只是制品规则。删除 --json 做到了，但未解决同一入口的冲突。此项判断针对生成指令及命令返回的数据，不声称观察过一次完整 Snack 会话。",
+        "QUESTION [expected-command / 默认输出改动索引：“条目总数及 ADDED、MODIFIED、REMOVED 计数”] — 本 Change 的默认 JSON 为 total=28、+6/~21/-1，而 entries 数组只有 15 个对象，+1/~14/-0。src/commands/expected.ts:35–45,52–60 在合并 Section 之前计数，之后按对象出行。若“条目”指原子 Delta 操作，数值成立，但输出应标明计数单位；若指返回的索引对象，计数错误。本意见不把两种单位的差异单独判为阻断。",
+        "QUESTION [agent / 不替代用户授权：“以原则判断哪些动作须先取得用户的明确同意”] — 用户可用持续变化的自然语言表达选择阶段、认可设计和授权开工。按设计列明的有限区分条件判断，不要求证明任意措辞或模型必然服从。固定模型的实际轨迹支持“仅选择不开工、明确开工到 Step 6、单阶段 Explore 停在 Summary”；生成文本检查、真实 CLI 调用和模拟的 Review/Opt 回包均不应外推为其他模型或真实委派的运行证据。"
+      ],
+      "recordedRevision": 1
+    }
+  ],
+  "opt": null,
+  "seal": null
+}
