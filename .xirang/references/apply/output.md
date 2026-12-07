@@ -7,4 +7,4 @@ Continue Archive from the same Apply workspace. Apply MUST NOT switch branches o
 
 ## Stage handoff
 
-Without a valid Seal, do not announce readiness or start default Archive. With a valid Seal, enter Archive if the user has already requested it; otherwise offer the `xirang-archive-change` skill with `<change-name>`. Archive still runs its own entry checks.
+Without a valid Seal, do not announce readiness or start default Archive. With a valid Seal, enter Archive if the user has already requested it; Archive still runs its own entry checks. If the Seal is valid but Archive was not requested, finish your reply with this handoff in the user’s language, using the actual Change name: “Invoke the `xirang-archive-change` skill with `<change-name>` to archive it.”
