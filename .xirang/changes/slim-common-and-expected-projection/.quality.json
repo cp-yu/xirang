@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 8,
+  "revision": 10,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -101,6 +101,27 @@
         "CRITICAL [tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：交接入口与参数须可见，不限定指引的 Markdown 排版] — test/core/workflow-installation.test.ts:1049–1055 只在含 skill 名的单个段落内查找 `<change-name>`。用户要求的是 Agent 回复的末句同时包含两项，并未要求指导 Agent 的两条指令写在同一段。只读对照中，第一句要求在回复末句提示归档 skill，第二句明确要求「在同一句中」给出实际 Change 名；两句同段时五种工具全部通过，仅将句间空格换成 Markdown 空行，文字、可见参数、安装目标和授权条件均未改变，五种工具却全部失败。删除参数的负例仍正确失败。证据：/tmp/xr-r7-review.cfS11V/{one-paragraph,two-paragraphs,missing}.log。应保留交接指引中可见目标、参数及工具中立性的检查，不以段落边界代替协议，也不需要程序判读自然语言。Recurs: c31206b8742790831281b81491bd8ea8c2e2c6bf；原有顺序和行内标记限制已解除，等义排版仍会误报。"
       ],
       "recordedRevision": 8
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "678e02d09a469333b43fa1adebe1346968d3e99f",
+      "result": "PASS",
+      "summary": "上轮 CRITICAL 已修复。安装测试现从交付指引的可见内容中分别核对已安装的归档 skill 和 `<change-name>` 参数，不再要求二者同段、按固定顺序或只出现一次（test/core/workflow-installation.test.ts:1034–1057）。独立只读复跑五种工具：原文、上轮分段反例、重复、换序和强调写法均为 5/5 通过；隐藏或删除参数、改错 skill 名、换成工具快捷命令均为 5/5 拒绝。日志见 /tmp/xr-r8-independent.lZWXkK/。另行核对 CLI 目标投影与交付指引（.xirang/references/apply/output.md:8–10）：仅获 Apply 授权且 Seal 有效时，回复末句应包含归档 skill 和实际 Change 名，顺序不限；其余归档门禁未变。结构测试不判读授权语义；f7d1e36c 的中文回复仅作为符合裁定的历史样本，本轮未重跑模型。审查前后 HEAD 未变、工作区干净，未运行 CI 或归档。",
+      "findings": [],
+      "recordedRevision": 9
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "678e02d09a469333b43fa1adebe1346968d3e99f",
+      "result": "FAIL",
+      "summary": "已按全部质量维度审查六项目标及从 5bdc846e 到 HEAD 的累计变更。实际 CLI 返回 19 个改动对象；核对了定点投影、错误通道、status、生成制品、程序测试和原始 Agent 轨迹。两种内部角色都没有另读 common 的义务；Archive 的三种提交模板均按配置优先、缺省回退、读取后使用。最近的交接结构测试也已修正，不再限制语序、强调标记或分段。仍有两个实际入口与目标不符，另有一项当前版本的行为证据缺口。审查前后 HEAD 未变，仅允许例外的本 Change `.quality.json` 有改动；未修改项目、运行 CI 或执行归档。",
+      "findings": [
+        "CRITICAL [skill-generation / 阶段指导渐进开放：实施纪律只在实施循环中需要] — 新会话从 Step 3 恢复、没有待实现目标时，主 Agent 本应取得送审所需的保证检查规则，而不必先读整份实施纪律。实际入口从 `.pi/skills/xirang-apply-change/SKILL.md:49–53` 转到 `.xirang/references/quality/review.md:20–22`，后者仍明确要求先读 `apply/implementation.md`。直到打开这份包含选目标、编辑、修复及更新任务纪律的文件，才在其第 4 行取得 `implementation/coding.md`。显式请求重新验证也经 `.xirang/references/quality/recovery.md:4–10` 进入同一旧路由。正常实施时读该文件是正确的；同一会话已有正文时可复用，直接从 Seal 恢复也不受影响。现有逐入口测试检查 reference 最终可达，不区分在哪一步被强制读取（`test/core/workflow-installation.test.ts:1141–1181`）。修正应保留送审前展示保证清单及证据的义务，只去掉对整个实施循环指导的依赖。",
+        "CRITICAL [optimizer-protocol / Optimizer 输入合约：从实际委派入口取得目标投影] — 主 Agent 须提供绝对 `changeDir` 和 `projectRoot`。在 f7d1e36c 的 Apply 原始轨迹 `apply/runs/candidate/apply-invoke/trace.jsonl` 第 137 步，真实发出的 inspection 参数含 Change 名、项目根、工作目录和通过 Review 的提交，却没有 `changeDir`；4774ad922 的候选轨迹第 145 步同样遗漏。协调者指导 `.xirang/references/quality/optimization.md:8–18` 指定了模式、基线和约束，但没有交代此路径；接收者 `.pi/agents/xirang-optimizer.md:61–71` 则要求校验它并从 `expected` 索引读取目标。这些入口自 f7d1e36c 至 HEAD 未变。已观察到的是委派参数不完整，不是实际 Optimizer 拒绝或误读：第 141 步明确是模拟回包，模拟器仅凭 inspection 模式即可返回结果。即使真实角色未能开始、未执行一次 `expected`，该验证仍会通过。独立 Reviewer 与 Apply 的真实读取不能代替此角色；没有观察到 implementation 模式运行。",
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引：当前交付指引的实际末句] — 旧样本本身是正例：f7d1e36c 的 `apply/runs/candidate/apply-invoke/final.txt:7` 在同一末句给出了 `trim-labels` 和 `xirang-archive-change`，没有自行归档；按现行裁定，两者顺序正确。问题是该样本读取的正是随后在 c31206b87 被替换的 `.xirang/references/apply/output.md:8–10`。当前文本的一次性审读符合裁定，`test/core/workflow-installation.test.ts:1042–1057` 也确实验证了交付文档中的入口、可见参数和工具中立性；但即使 Agent 把实际 Change 名留在报告首段、末句只给 skill，这些程序检查仍会通过。提供的六组轨迹中没有使用改后输出指引的 Step 6 回合。缺的是一个绑定当前指引的真实末句，不是新的英文句式断言，也不必真的归档。Recurs: 52e4b48e76c7c731339ff916bd0fd899f2bdb8aa；要求已改为顺序不限，本项是改写交付指引后的证据缺口，不是旧语序问题复发。",
+        "WARNING [expected-command / 文本与 JSON 输出：Change 补全的位置] — 实际调用生成的 Bash 补全函数，`expected sli<Tab>` 正确补出活动 Change；但在同一 Change 后的 identity 位置输入 `sli<Tab>`，仍补出该 Change 名。接受候选后，本仓 CLI 返回 `Unknown identity 'slim-common-and-expected-projection'`，退出码 1。`src/core/completions/positional-types.ts:13–18` 为整条命令登记一个 `change-id`，Bash 生成器在后续位置仍使用同一补全器（`src/core/completions/generators/bash-generator.ts:128–164`）；生成的 Zsh、Fish、PowerShell 脚本也没有将其限于首个位置参数，后三种未实跑。明确承诺的首参数补全成立；建议在 identity 位置至少不推荐无效的 Change 名，不要求新增 identity 补全。"
+      ],
+      "recordedRevision": 10
     }
   ],
   "opt": null,

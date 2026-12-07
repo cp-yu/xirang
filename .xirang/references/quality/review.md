@@ -19,7 +19,7 @@ Before any Opt work, complete ordinary goals and Required Corrections, run the r
 
 If a required opinion is missing or invalid, do not count it as PASS or FAIL. Follow the reported error: for a wrong checkout, resend the assignment with the correct projectRoot; if HEAD changed during review, wait until the intended changes are committed and request fresh opinions for that commit. Do not combine opinions from different commits.
 
-Before delegating, read `.xirang/references/apply/implementation.md` if not already available and complete its guarantee check. Identify the reviewed commit alongside its guarantee list in the conversation before dispatch.
+Before delegating, use the guarantee check in `.xirang/references/implementation/coding.md`. Reconcile or rebuild the guarantee list from the target Contracts and Acceptance Cases for the work under review. In the conversation, identify the commit, mark its key paths, and show each included condition, entry point, expected observable outcome and actual evidence. Fix broken cases and close evidence gaps before dispatch; keep the list out of the assignment.
 
 Read `.xirang/references/quality/review-findings.md` when handling QUESTION or FAIL findings. Start a new Reviewer for each assignment except the incremental correction Review following a failed full-change Review. After a failed full-change Review, follow `.xirang/references/quality/correction-review.md`.
 
