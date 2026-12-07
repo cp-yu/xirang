@@ -277,8 +277,9 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      Agent 推导，随 Design Summary 呈现，用户审阅后未反对（自 review-corrections-derived 拆出的验证安排，内容未改）：
-      - 测试：内部角色制品不含用户授权与回合推进部分（以源中该部分内容为依据判断，不固化英文全文）；archive 提交模板路由测试改为验证生成的命令及其所在路由，不依赖引导句动词与句式。
+      Agent 推导，随 Design Summary 呈现，用户审阅后未反对（自 review-corrections-derived 拆出的验证安排）：
+      - 测试：内部角色制品不含用户授权与回合推进部分（以源中该部分内容为依据判断，不固化英文全文）。
+      - 用户裁决：Archive 提交模板提示词不设程序化测试；在本次 Change 中，由 Agent 与 Reviewer 一次性评估交付的指引是否合理、符合 Contract。用户已确认本版本的指引通过此项。
       - 授权变化后的验证：成对行为评估复跑“用户加载 Apply skill 而未另说开工 → 推进到 Step 6”（替代原 apply-select 场景）；新增 Reviewer 在模型或 Delta 有未提交改动的 checkout 中报告委托错误、不给意见的场景。
 structure:
   elements: []

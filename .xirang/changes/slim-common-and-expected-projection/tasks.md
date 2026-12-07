@@ -60,4 +60,4 @@
   - Contract: `skill-generation` / Section "阶段指导渐进开放"
   - Contract: `project-config-loading` / Section "Business Logic"
   - Contract: `internal-subagent-generation` / Section "Business Logic"
-  - Verify: 公共基础片段内未登记的二级标题不截断三类制品；Build 单独进入可达 `model/context.md`，可达性按入口分别检查；内部角色制品不含主 Agent 部分，判断依据取自源中该部分内容；Archive 测试验证生成的命令与路由而非引导句式；一次性核对 Propose、Snack 的逐制品查询不再选择 context。
+  - Verify: 公共基础片段内未登记的二级标题不截断三类制品；Build 单独进入可达 `model/context.md`，可达性按入口分别检查；内部角色制品不含主 Agent 部分，判断依据取自源中该部分内容；Archive 提交模板指引由主 Agent 与 Reviewer 一次性评估其合理性及与 Contract 的一致性，不设针对该提示词的程序化测试；一次性核对 Propose、Snack 的逐制品查询不再选择 context。

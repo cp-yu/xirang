@@ -67,7 +67,7 @@ Reviewer 读取的实现文件、运行的测试与 `xirang expected` 投影都�
 3. `xirang expected` 的索引、按 identity 投影（diff、未改动全文、REMOVED `-` 行）、`--all`、无效 Change、identity 歧义与不存在、空基准同路径、`--json`——命令持久测试。
 4. Agent 行为：Apply 先读 Plan、按索引按需读取、不打开 Delta 文件；用户加载 Apply 即推进到 Step 6 并给出归档续接；Explore 停在 Summary；Reviewer 不误判无 Delta——以 `llmgw/gpt-6.2-sol` 做改前改后成对行为评估（`36921bac` 定向复跑已覆盖读取顺序、归档续接与 Reviewer）。Review 后修正复跑：用户只加载 Apply skill 而未另说开工时推进到 Step 6（替代原“仅选 Apply 不开工”场景）；Reviewer 在模型或 Delta 有未提交改动的 checkout 中报告委派错误、不给意见。
 5. `expected` 修正：仅末尾空白改变的多行 definition 与 Authored View title 在文本中给出 `-`/`+` 行；空 Delta 的索引为空列表、无计数——命令持久测试。
-6. 生成修正：片段内部标题不截断片段；内部角色制品不含主 Agent 部分（以源中该部分内容判断，不固化英文全文）；Build 单独进入可达 `model/context.md`；Archive 测试验证生成的命令及其路由而非引导句式——生成持久测试。
+6. 生成修正：片段内部标题不截断片段；内部角色制品不含主 Agent 部分（以源中该部分内容判断，不固化英文全文）；Build 单独进入可达 `model/context.md`——以上由生成持久测试验证。Archive 提交模板指引单独由主 Agent 与 Reviewer 在本次 Change 中一次性评估：核对配置路径优先、缺省回退，以及生成对应提交消息前读取并使用所选模板。不为这段提示词编写程序化测试，也不以文字评估声称实际执行过归档。
 
 提示词措辞迁移按测试质量指导做一次性最终状态检查（本仓库 `xirang update` 后核对每条迁移规则只有一处、引用路径存在、`--select` 无 `--json`、common 改前改后大小），不写文本匹配测试。
 

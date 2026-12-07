@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 2,
+  "revision": 3,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -37,6 +37,18 @@
         "WARNING [expected-command / 默认输出改动索引：空 Delta 的文本说明] — src/commands/expected.ts:85–87 当前正确说明没有改动条目；test/commands/expected.test.ts:41–49 却锁定整句 `No change entries`，仅容许大小写和句号变化。等义的 `There are no change entries.` 会报错。零退出、空 JSON 数组和没有计数是稳定的协议；普通英文句式不是。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "bf8efa1ddd23a1dbc234b447f95cb813363d8fcf",
+      "result": "FAIL",
+      "summary": "这轮修正解决了交接示例结尾、内部角色表格泄漏测试和空索引测试对英文句式的依赖。授权案例现在覆盖了进入 Apply 的情形，但 Expected Semantic Model 中另一个未改动的授权条款仍与它冲突。Archive 路由测试能检出反转配置选择，也能通过等义条件表达；但没有验证选中的模板确实会被读取，移除读取动作的变体仍通过。既有 G4 末尾空白差异修正及 G5、G6 的相关实现没有在本轮差异中回退。HEAD 为 bf8efa1ddd23a1dbc234b447f95cb813363d8fcf；审查前后工作树干净，HEAD 未变。未运行归档或 CI。",
+      "findings": [
+        "CRITICAL [intent-first-path / 再由 Propose 形成完整 Change：进入阶段是否授权该阶段的正常工作] — 新的目标语义规定“用户明确进入某阶段，即授权该阶段的正常工作”，且 `skill-generation / Key Acceptance Cases` 现在要求已就绪的 Change 在用户调用 Apply 后直接实现至 Step 6。但 Expected Semantic Model 中同一 Intent-first Path 的 `再由 Propose 形成完整 Change` 仍规定“阶段切换 SHALL NOT 代替各阶段的动作授权”。对没有额外门禁或同消息限制的正常 Apply，这两条分别要求进入即授权和切换不代替动作授权。当前生成的 common 明确执行进入即授权，G5 的实跑也支持其在一个 `/skill:xirang-apply-change` 场景下推进至 Step 6；这不能消除目标模型内部的冲突。应调和这两个 Section 的授权含义，避免后续按目标编译时恢复额外开工授权。",
+        "CRITICAL [skill-generation / Business Logic：Archive 持久测试验证模板选择及读取] — `test/skills/archive-skill-content.test.ts:75–85` 现在检查每个配置选择表达式对未配置、其他配置和目标配置的结果；反转任一 boundary、archive 或 merge 选择会失败，且等义的 `!== undefined ? … : …` 写法通过。可是测试只验证路径选择表达式，不验证指令随后读取并使用所选模板。我在临时只读覆盖中保留所有选择表达式，将三处“读取模板并使用”改成忽略模板、使用固定消息，该测试仍通过（`/tmp/xri3-probe.k3Yc` 下的 `omit-read.log`）。当前指导 `guidance/references/archive/git-handoff.md:6` 明确要求读取并使用模板，实际指令正确；但这项明确要求保护生成路由行为的持久测试仍会放过模板不被读取的回归。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；前轮对配置分支反转的测试缺口已修复，这里确认读取动作仍无回归保护。",
+        "WARNING [expected-command / 默认输出改动索引：空 Delta 的文本说明] — `test/commands/expected.test.ts:41–50` 不再锁定 “No change entries” 这类特定英文措辞，也继续检查零退出、非空文本、无计数或改动标记以及空 JSON entries。当前 `src/commands/expected.ts:85–87` 输出清楚说明“没有改动条目”。不过测试仍会接受任意无数字、无改动标记的字符串，例如 `Unable to compile`，因此不能单独保护 Contract 所要求的“说明没有改动条目”。建议用语义检查或一次性输出核对保护这一保证，同时允许等义措辞。"
+      ],
+      "recordedRevision": 3
     }
   ],
   "opt": null,
