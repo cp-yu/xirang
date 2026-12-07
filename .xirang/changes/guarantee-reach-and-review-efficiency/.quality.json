@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "guarantee-reach-and-review-efficiency",
-  "revision": 2,
+  "revision": 3,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -28,6 +28,16 @@
         "CRITICAL [design D4 / 测试维护: 保持行为的改写应通过，改变协议行为的改写应被检出] — 已删除上一轮点名的机制挑战短语，但本次改写并保留的 Propose 收尾测试仍用两句散文判断协议（test/core/templates/propose-template.test.ts:36–40）。我独立运行了同一测试的两个只读变体：把 guidance/references/propose/closing.md:16 的“制品完成且 CLI 成功并不能证明语义就绪”等义改述，测试失败；反过来，在同一收尾指令明确重新要求“没有补充或新决定也必须在最终回复重述”，测试却通过。前者未改行为，后者恰好恢复了测试名称声称应禁止的行为。不需要穷举同义词。对照检查中，新增的三个角色路由测试能接受等义引导语，并能全部检出查询键错换为 apply（test/core/templates/skill-templates-parity.test.ts:109–116）。Recurs: 4dec902b80f8159cdcbff08470358321a8ee2e7b。属于同一测试中的不完整修正；现有绿色结果只支持特定字符串存在或缺失。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "88e3f9bd743acf004fd0850d9e9c78c442b28efd",
+      "result": "FAIL",
+      "summary": "只剩一项阻断：裸名称迁移提示的持久测试检查了示例路径，却没有区分迁移方向。当前 CLI 本身给出的方向是正确的。三项 Agent 处置的验证已修好：两个字段都允许处置顺序和说明散文改写，删除“停止依赖工作”则都失败（src/commands/config.ts:114–119；test/commands/config.test.ts:98–107）。Propose 的失真收尾测试已删除；在 HEAD 的 test/、tests/ 中用 git grep 检索上轮的两句断言均无匹配，实际收尾指导仍在 guidance/references/propose/closing.md:9–16。1ccc2adc 至 HEAD 未修改 Propose 提示词，也未修改成功读取 reach 的路径，故先前两次 Propose 决策实验在原验证范围内仍可沿用。审查前后 HEAD 未变。",
+      "findings": [
+        "CRITICAL [config-command / Key Acceptance Cases: 裸名称被拒绝时，持久验证须能检出是否要求改用文件路径] — Change 的 elements/config-command.md:26,118–120 要求告知用户“不再接受裸名称、需改用路径”；.xirang/records/apply-quality-efficiency.md:182–188 明确要求以持久测试覆盖该行为。HEAD 的 src/commands/config.ts:114–118 正确交付了提示，但 test/commands/config.test.ts:92–107 只以 `.xirang/references/method.md` 是否出现来判断这项义务。在只读隔离中，我保留该路径，把建议反转为“对此路径，请使用裸名称而不是文件路径”：reach、decomposition 的新测试都通过，两个 config 测试文件也全部通过（151/151）。反向对照：保留明确正确的 `Bare-name aliases are not supported; use a file path.`、仅删除可选示例，两项新测试却都失败。该机制影响有、无 `.md` 后缀的根文件名；普通子路径不提示迁移、默认文件缺失提示 `xirang update`、三项 Agent 处置和有效路径读取均已独立核实。修正应让测试区分“改用文件路径”与“继续使用别名”，而非把示例地址当作迁移动作。Recurs: 1ccc2adc23aa97863238ebe1710f12af75f0ee10。属于上轮迁移提示验证的不完整修正，不是当前 CLI 输出违约。"
+      ],
+      "recordedRevision": 3
     }
   ],
   "opt": null,
