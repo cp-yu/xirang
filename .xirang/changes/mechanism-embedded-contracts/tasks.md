@@ -26,7 +26,7 @@
   - Contract: `acceptance-case` / Section "规范约束与测试契约"
   - Contract: `business-specification-standard` / Section "适用范围显式声明"
   - Verify: 完整模型与本 Change 校验通过；业务规格结构门禁（四个固定 Section、至少一个非空 Acceptance Case、Acceptance Case 位置）的判定结果与改动前一致；现有测试通过。
-- [ ] G4: 一次性行为对照确认 Agent 撰写 Contract 的方式发生预期变化
+- [x] G4: 一次性行为对照确认 Agent 撰写 Contract 的方式发生预期变化
   - Contract: `element-contract` / Section "承诺随机制表达"
   - Contract: `acceptance-case` / Section "由机制推出并具有信息增量"
   - Contract: `business-specification-standard` / Section "验收案例作为 TDD 依据"
