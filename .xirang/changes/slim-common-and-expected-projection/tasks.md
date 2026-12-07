@@ -42,7 +42,7 @@
   - Contract: `expected-command` / Section "文本与 JSON 输出"
   - Verify: 文本与 JSON 均不再输出计数，空 Delta 的索引为空列表并零退出；多行 Element definition 末行或 Authored View title 仅增加末尾空格时，文本给出 `-`/`+` 行且期望值保留空格。
 
-- [ ] G5: 落实进入阶段即授权与审查 checkout 干净
+- [x] G5: 落实进入阶段即授权与审查 checkout 干净
   - Contract: `agent` / Section "不替代用户授权"
   - Contract: `agent` / Section "大输出写入文件"
   - Contract: `skill-generation` / Section "Business Logic"
