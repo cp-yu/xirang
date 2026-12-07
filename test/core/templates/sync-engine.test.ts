@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { gunzipSync } from 'zlib';
-import { readGuidanceSource } from '../../../src/core/templates/guidance-source.js';
+import { assembleGuidance, readGuidanceSource } from '../../../src/core/templates/guidance-source.js';
 import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 import { parse as parseToml } from 'smol-toml';
 import { parse as parseYaml } from 'yaml';
@@ -128,8 +128,13 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
       const foundation = guidancePlaceholders['common-foundation']().body;
       const common = await fs.readFile(path.join(testDir, toolDir, 'skills', 'xirang-common', 'SKILL.md'), 'utf8');
       expect(common).toContain(foundation);
-      const mainOnly = readGuidanceSource(path.join('skills', 'common.md')).body
-        .split('\n').filter(line => line.trim() && !line.startsWith('{{') && !line.startsWith('|'));
+      // Render slots as in the delivered skill. Table headings shared with the
+      // foundation are not main-only rules, but their routing rows are.
+      const main = assembleGuidance(readGuidanceSource(path.join('skills', 'common.md')), {
+        ...guidancePlaceholders, 'common-foundation': () => '',
+      });
+      const sharedLines = new Set(foundation.split('\n'));
+      const mainOnly = main.split('\n').filter(line => line.trim() && !sharedLines.has(line));
       for (const line of mainOnly) expect(common).toContain(line);
       for (const name of [
         'xirang-reviewer',

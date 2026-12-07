@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "guidance-loading-and-expected-view.md",
-  "sourceVersion": "03f2fe50372db81a78500cb8bc15c25fc943f41df3d78c8de722271d13d861a9",
-  "targetFingerprint": "230bfba754a42b597984cb301b7d55b37f8098a9cf18447742eb44dc2f0e57cf",
-  "recordedAt": "2026-12-07T06:31:37.152Z",
+  "sourceVersion": "3c9f5da56f6f57de25deb090d1882f77a6e3a6e52e5112f0a8e8a2831b465a8a",
+  "targetFingerprint": "be9499e6a951ca47e9b72070005daf3d9af766763f76ee1387c14fcb71200f3c",
+  "recordedAt": "2026-12-07T07:02:29.700Z",
   "entries": [
     {
       "identity": "common-slim",
@@ -980,6 +980,57 @@
             "section": "以 Expected Semantic Model 为目标"
           },
           "quote": "用户进入 Apply 即授权实现至 Step 6 输出"
+        },
+        {
+          "detail": "只有设计确认或 Agent 自行加载不构成进入 Apply",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "授权按原则判断"
+          },
+          "quote": "在 Explore 或 Propose 中，用户只说“设计没问题”，未请求进入 Apply，也没有已同意的 Apply 阶段计划：确认设计，不开始实现；Agent 自行加载 Apply skill 不改变阶段。"
+        },
+        {
+          "detail": "已就绪时用户调用或明确进入 Apply，无需二次授权",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "授权按原则判断"
+          },
+          "quote": "整个 Change 已就绪，用户调用 Apply skill，或说“进入 Apply，设计没问题”：完成入口检查后直接实现并推进到 Step 6，不再索要开工确认。"
+        },
+        {
+          "detail": "调用同时限定“先看看状态”只读",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "授权按原则判断"
+          },
+          "quote": "用户调用 Apply skill，同时说“先看看状态”：本次只做只读检查，不改项目。"
+        },
+        {
+          "detail": "用户明确进入某阶段，即授权该阶段的正常工作；已同意的阶段计划同样授权其点名的阶段",
+          "location": {
+            "element": "intent-first-path",
+            "section": "再由 Propose 形成完整 Change"
+          },
+          "quote": "用户明确进入某阶段，即授权该阶段的正常工作；已同意的阶段计划同样授权其点名的阶段"
+        },
+        {
+          "detail": "该授权不免除阶段的准备、校验或阶段内另行规定的确认",
+          "location": {
+            "element": "intent-first-path",
+            "section": "再由 Propose 形成完整 Change"
+          },
+          "quote": "该授权不免除阶段的准备、校验或阶段内另行规定的确认"
+        },
+        {
+          "detail": "同一请求中的范围限制优先",
+          "location": {
+            "element": "intent-first-path",
+            "section": "再由 Propose 形成完整 Change"
+          },
+          "quote": "同一请求中的范围限制优先"
         }
       ]
     },
@@ -1672,6 +1723,47 @@
     },
     {
       "ref": {
+        "identity": "intent-first-path"
+      },
+      "value": [
+        {
+          "declaration": {
+            "identity": "intent-first-path",
+            "kind": "element",
+            "parent": "change-formation",
+            "title": "Intent-first Path",
+            "definition": "Intent-first Path 是 Change Formation 的路径之一：从用户意图出发，先形成 Change，再进入实现。Explore 澄清需要讨论的设计，Propose 基于充分确认的意图形成完整 Change；用户可在 Explore、Propose 与 Apply 之间切换，但开工要求完整 Change 及明确实施授权。"
+          },
+          "sections": [
+            {
+              "name": "从用户意图出发",
+              "body": "Intent-first Path SHALL 以尚待形成 Change 的用户意图为起点，并在项目实现前形成 Change。\n\n- **用户提出新意图**\n  - 目标实现尚未发生\n  - Agent 先进入 Formation",
+              "acceptanceCases": []
+            },
+            {
+              "name": "先由 Explore 形成 Change 雏形",
+              "body": "设计尚需系统澄清时，Intent-first Path SHALL 通过 Explore 澄清意图、范围与影响，在满足 Explore 自身门禁时形成不持久化的 Design Summary。若已确认依据足以形成 Change，SHALL 不强制先执行 Explore 或另行接受 Summary。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "再由 Propose 形成完整 Change",
+              "body": "Intent-first Path SHALL 通过 Propose 将已确认意图收成包含 Semantic Delta 与 Change Plan 的完整 Change；已有适用 Summary 时复用，没有 Summary 时直接核对当前设计依据与待确认决策。用户可随时切换或返回 Explore、Propose 或 Apply，无需上一阶段宣布完成；阶段切换 SHALL NOT 代替各阶段的动作授权、准备或校验。",
+              "acceptanceCases": []
+            },
+            {
+              "name": "Formation 后方可实现",
+              "body": "对于 Intent-first Path，Apply SHALL 只在用户明确授权实施、整个 Change 的目标相关决策已解决、Delta 与 Plan 完整，且满足 Apply 入口要求时开始或恢复实现。SHALL NOT 要求另行接受整份 Change，也不允许对当前 Change 局部开工。\n\n- **完整 Change 审阅后用户要求实施**\n  - 用户未另行接受 Summary 或整份 Change，其他开工条件具备\n  - 进入 Apply 并完成入口检查后开始实现。\n\n- **只有设计确认**\n  - 还有影响目标的待决事项，或未获明确实施授权\n  - 项目实现不得开始。",
+              "acceptanceCases": []
+            }
+          ]
+        },
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "ref": {
         "element": "skill-generation",
         "section": "Business Logic"
       },
@@ -1844,6 +1936,25 @@
     },
     {
       "ref": {
+        "element": "skill-generation",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "授权按原则判断"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "intent-first-path",
+        "section": "再由 Propose 形成完整 Change"
+      },
+      "value": {
+        "name": "再由 Propose 形成完整 Change",
+        "body": "Intent-first Path SHALL 通过 Propose 将已确认意图收成包含 Semantic Delta 与 Change Plan 的完整 Change；已有适用 Summary 时复用，没有 Summary 时直接核对当前设计依据与待确认决策。用户可随时切换或返回 Explore、Propose 或 Apply，无需上一阶段宣布完成；阶段切换 SHALL NOT 代替各阶段的动作授权、准备或校验。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
         "element": "tool-invocation-references",
         "section": "Workflow 引用 SHALL 通过显式工具表面元数据渲染"
       },
@@ -1931,5 +2042,5 @@
       }
     }
   ],
-  "checksum": "f494850bfc7624e3fd2501cce7f7b28edeb19b9310d181876b9f0fe09f069bc6"
+  "checksum": "dc49122aa5a32d2fea9cfa5ba0d02b07bb9d405feee26c66d5170d0a1048fdaa"
 }

@@ -47,6 +47,8 @@
   - Contract: `agent` / Section "大输出写入文件"
   - Contract: `skill-generation` / Section "Business Logic"
   - Contract: `apply` / Section "以 Expected Semantic Model 为目标"
+  - Contract: `intent-first-path` / Section "再由 Propose 形成完整 Change"
+  - Contract: `skill-generation` / Section "Key Acceptance Cases"
   - Contract: `apply-workflow` / Section "Apply 完成时输出 archive 指引"
   - Contract: `review` / Section "结论绑定被评估状态"
   - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"

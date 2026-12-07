@@ -10,6 +10,7 @@ relatedIdentities:
   - agent-workbench-projection
   - arch-query
   - agent-prompt-guidance
+  - intent-first-path
 entries:
   - identity: common-slim
     nature: normative
@@ -199,6 +200,12 @@ entries:
       用户裁决（Review 后，推广到所有阶段）：用户加载阶段 skill（如 `/skill:xirang-apply-change`）或明确说进入某阶段，即进入该阶段，授权该阶段正常工作直到其完成点；Agent 自行加载阶段 skill（描述匹配自动加载或只为查看规则）不改变阶段，仍停在当前阶段，需切换时先征得用户同意。已同意的阶段计划仍授权其点名的阶段。
       阶段内部既有确认保留：Apply 进入即实现到 Step 6，Apply 中的设计改动仍须用户确认；Build 可编写并校验 Candidate，提升前仍须用户确认 digest；Archive 进入即授权默认交付，`--quick` 与 `--abandon` 仍须用户明确说明。
       同一消息中的限制优先：例如加载 Apply 时说"先看看状态"，只做只读检查。
+
+      用户确认的授权验收条件：
+      在 Explore 或 Propose 中，用户只说“设计没问题”，未请求进入 Apply，也没有已同意的 Apply 阶段计划：确认设计，不开始实现；Agent 自行加载 Apply skill 不改变阶段。
+      整个 Change 已就绪，用户调用 Apply skill，或说“进入 Apply，设计没问题”：完成入口检查后直接实现并推进到 Step 6，不再索要开工确认。
+      用户调用 Apply skill，同时说“先看看状态”：本次只做只读检查，不改项目。
+      用户明确进入某阶段，即授权该阶段的正常工作；已同意的阶段计划同样授权其点名的阶段。该授权不免除阶段的准备、校验或阶段内另行规定的确认。同一请求中的范围限制优先。
   - identity: stage-handoff-tables
     nature: normative
     decision: accepted

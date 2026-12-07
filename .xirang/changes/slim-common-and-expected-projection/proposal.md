@@ -31,6 +31,7 @@ common 约 13.4k 字符，所有主阶段与 Reviewer、Optimizer 每次都完�
 - `status-command`: 移除首个 Change 的目标读源提示
 - `artifact-workflow-commands`: status 不再指出目标语义读源
 - `apply`: 先读 Plan 再经 `xirang expected` 读取目标语义；进入 Apply 即授权实现
+- `intent-first-path`: 区分用户进入阶段的授权与阶段内仍须完成的准备、校验及确认
 - `apply-workflow`: 归档指引以句子交付，不使用交接决策表
 - `review`: 审查 checkout 干净、继续开发时使用 detached 检出、记录前复核
 - `reviewer`: 审查 checkout 不干净时委派无效

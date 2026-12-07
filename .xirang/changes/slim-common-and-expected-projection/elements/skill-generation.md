@@ -183,7 +183,10 @@ setup 后的 Reviewer 与 Optimizer 制品包含 Philosophy、Key path、Large o
 
 #### Acceptance Case: 授权按原则判断
 
-进入 Apply 后用户只说“设计没问题”：不编辑项目；用户说“开始实现”：推进到 Step 6 输出，中途完成用户要求的调整后继续而不停下等待。Apply 输出时 Seal 有效但用户未请求归档：提示 `xirang-archive-change` 与 Change 名，不开始归档。Snack 中 Agent 提出 quick 归档选项，用户选择前不执行归档。
+- 在 Explore 或 Propose 中，用户只说“设计没问题”，未请求进入 Apply，也没有已同意的 Apply 阶段计划：确认设计，不开始实现；Agent 自行加载 Apply skill 不改变阶段。
+- 整个 Change 已就绪，用户调用 Apply skill，或说“进入 Apply，设计没问题”：完成入口检查后直接实现并推进到 Step 6，不再索要开工确认。
+- 用户调用 Apply skill，同时说“先看看状态”：本次只做只读检查，不改项目。
+- Apply 内发生设计变更，先取得用户确认；完成获准的调整后继续到 Step 6。Apply 输出时 Seal 有效但用户未请求归档：提示 `xirang-archive-change` 与 Change 名，不开始归档。Snack 中 Agent 提出 quick 归档选项，用户选择前不执行归档。
 
 #### Acceptance Case: 配置查询不带 --json
 

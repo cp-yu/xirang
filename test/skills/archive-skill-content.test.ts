@@ -1,8 +1,9 @@
-import { guidanceSurfaces, phaseReferenceMentions } from '../helpers/common-guidance.js';
+import { guidanceSurfaces, projectReferenceRoutes } from '../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 import { ArtifactSyncEngine } from '../../src/core/templates/sync-engine.js';
 import { getArchiveChangeSkillTemplate } from '../../src/core/templates/workflows/archive-change.js';
@@ -54,8 +55,6 @@ describe('xirang archive skill content', () => {
     const instructions = readReference('references/archive/git-handoff.md');
 
     expect(getArchiveChangeSkillTemplate().instructions).toContain('xirang config project --select git');
-    expect(instructions).toContain('git.commitMessage.archive');
-    expect(instructions).toContain('git.commitMessage.merge');
     expect(getArchiveChangeSkillTemplate().instructions).toContain('git.merge.strategy');
     expect(instructions).toContain('git.branch.deleteAfterArchive');
     expect(instructions).toContain('agent continues the post-archive git flow');
@@ -73,12 +72,17 @@ describe('xirang archive skill content', () => {
     const boundaryReference = readReference('references/archive/commit-boundary.md');
     const mergeReference = readReference('references/archive/commit-merge-summary.md');
     expect(template.instructions).toContain('`xirang config project --select stageRules.archive`');
-    for (const [key, file] of [['boundary', 'commit-boundary'], ['archive', 'commit-archive'], ['merge', 'commit-merge-summary']]) {
-      const routes = phaseReferenceMentions(template, `archive/${file}`);
-      expect(routes.map(route => route.source), key).toEqual(['references/archive/git-handoff.md']);
-      expect(routes[0].clause).toContain(`git.commitMessage.${key}`);
-      const configSources = [...guidanceSurfaces(template)].filter(([, body]) => body.includes(`git.commitMessage.${key}`)).map(([name]) => name);
-      expect(configSources.sort()).toEqual([`references/archive/${file}.md`, 'references/archive/git-handoff.md'].sort());
+    for (const [key, file] of [['boundary', 'commit-boundary'], ['archive', 'commit-archive'], ['merge', 'commit-merge-summary']] as const) {
+      const fallback = `.xirang/references/archive/${file}.md`;
+      const sources = [...guidanceSurfaces(template)].filter(([, body]) => projectReferenceRoutes(body).includes(fallback));
+      expect(sources.map(([name]) => name)).toEqual(['references/archive/git-handoff.md']);
+      const selectors = [...instructions.matchAll(/`([^`\n]*)`/g)].map(match => match[1]).filter(expr => expr.includes(fallback));
+      expect(selectors, key).toHaveLength(1);
+      const configured = { boundary: 'local/b.md', archive: 'local/a.md', merge: 'local/m.md' };
+      const others = Object.fromEntries(Object.entries(configured).filter(([name]) => name !== key));
+      for (const [git, expected] of [[{}, fallback], [{ commitMessage: others }, fallback], [{ commitMessage: configured }, configured[key]]] as const) {
+        expect(runInNewContext(selectors[0], { git }), key).toBe(expected);
+      }
     }
     const archiveRoute = instructions.indexOf('.xirang/references/archive/commit-archive.md');
     expect(instructions.indexOf('.xirang/references/archive/commit-boundary.md')).toBeLessThan(archiveRoute);

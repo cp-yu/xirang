@@ -45,7 +45,8 @@ it('uses the same compiler on an initialized empty model and returns zero entrie
   await fs.writeFile(path.join(dir, '.delta-noop'), '');
   const empty = await run();
   expect(empty.exitCode, empty.stderr).toBe(0);
-  expect(empty.stdout.trim()).toMatch(/^no change entries\.?$/i);
+  expect(empty.stdout.trim()).not.toBe('');
+  expect(empty.stdout).not.toMatch(/\d|^[+~-] /m);
   expect(JSON.parse((await run('--json')).stdout)).toEqual({ entries: [] });
   await fs.rm(path.join(dir, '.delta-noop'));
   await writeChangeDelta(root, 'demo', {

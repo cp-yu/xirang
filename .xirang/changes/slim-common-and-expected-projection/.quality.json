@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 1,
+  "revision": 2,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -23,6 +23,20 @@
         "QUESTION [agent / 不替代用户授权：“以原则判断哪些动作须先取得用户的明确同意”] — 用户可用持续变化的自然语言表达选择阶段、认可设计和授权开工。按设计列明的有限区分条件判断，不要求证明任意措辞或模型必然服从。固定模型的实际轨迹支持“仅选择不开工、明确开工到 Step 6、单阶段 Explore 停在 Summary”；生成文本检查、真实 CLI 调用和模拟的 Review/Opt 回包均不应外推为其他模型或真实委派的运行证据。"
       ],
       "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "7d2ecb442e1b0a87d99a2fa116d6767f8028a826",
+      "result": "FAIL",
+      "summary": "G4 的空索引、计数移除和末尾空格差异已修正。G5 的实跑支持两个具体结论：用户仅调用 Apply 即推进到 Step 6；Reviewer 发现未提交的 Delta 后，不读投影、不出意见。G6 的片段边界、Build 独立入口及逐制品配置查询也已修正。仍有两处目标语义与交付指令不一致，两项明确要求保留的生成测试仍无法区分正确和错误行为。审查前后 HEAD 未变，工作树与暂存区干净；未执行归档或 CI。",
+      "findings": [
+        "CRITICAL [skill-generation / Key Acceptance Cases：进入 Apply 后是否仍须另行开工] — `xirang expected` 的“授权按原则判断”案例仍要求“进入 Apply 后用户只说‘设计没问题’：不编辑项目”。但 `agent / 不替代用户授权`、`apply / 以 Expected Semantic Model 为目标` 与设计 D3 已明确：用户调用 Apply 或明确要求进入，即授权实现至 Step 6。对准备检查已通过、无设计改动、无只读限制的 Change，用户明确进入 Apply 并确认既有设计，两条规则会给出相反结果。`intent-first-path / 再由 Propose 形成完整 Change` 也未把“阶段切换 SHALL NOT 代替各阶段的动作授权”限定为阶段内部仍保留的单独门禁。当前交付指令 guidance/skills/common.md:50–58 符合新裁决；只有设计确认而未进入 Apply、同条消息限定只读、以及 Apply 内出现设计变更，仍是应当停下的不同情形。缺口在目标模型，不应恢复第二次开工确认。",
+        "CRITICAL [设计 D1 / 内部角色不得取得主 Agent 的阶段路由] — 当前 Reviewer、Optimizer 没有主 Agent 路由，但 test/core/templates/sync-engine.test.ts:128–142 在建立排除清单时，跳过所有表格行和占位符。由此恰好跳过 guidance/skills/common.md:29–35、64–67 的两张路由表；其中阶段表由 src/core/templates/guidance-templates.ts:50–52 实际展开。在只读覆盖中，我分别把完整阶段表、完整按需指引表加入两个内部角色，四工具生成测试两次都通过。先前整段授权正文泄漏现在能被检出，表格泄漏仍不能。证据：/tmp/xri-probe.U6nicb/roles.log、ondemand.log。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；生成持久测试的修正不完整。",
+        "CRITICAL [skill-generation / Business Logic：Archive 测试验证模板选择，而非引导句式] — 当前 guidance/references/archive/git-handoff.md:7–8 对 boundary、archive、merge 的选择均正确：配置存在读用户路径，否则读对应内置文件。只读覆盖中，我把三条选择全部反转，原 Archive 测试仍 5/5 通过；反过来，逐条仅把分号换成句号、保持命令、分支、路径和顺序不变，三次都在同一断言失败。原因是 test/helpers/common-guidance.ts:50–54 按句切割，而 test/skills/archive-skill-content.test.ts:75–86 校验配置键与文件名是否同句及出现位置，不区分两个分支实际读取什么。证据：/tmp/xri-probe.U6nicb/reversed.log、eq-boundary.log、eq-archive.log、eq-merge.log。未执行任何归档动作。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；旧引导动词已不再限定，但等义表述仍会失败，错误路由仍会通过。",
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引：交接末尾使用实际 Change 名] — 目标 Section 不只要求末尾给出包含名称的指引，还明确写成“以实际 Change 名结束本次回复”。交付的英文范句却是“Invoke the `xirang-archive-change` skill with `<change-name>` to archive it.”，按原样使用会以“to archive it”结尾（guidance/references/apply/output.md:10–12；.xirang/references/apply/output.md:8–10）。G5 中文实跑以 `trim-labels` 收尾，证明该次交接成功，不证明英文范句符合目标。旧决策表已删除，Seal 与归档授权分支也一致；剩余差异仅是新增的结尾承诺。应统一目标与范句，而不是为普通英文添加全文断言。Recurs: d92cd35f871c6b8f06cb66a3318be706fce4d2cb；旧表冲突已修复，本次修订引入了新的目标与交付不一致。",
+        "WARNING [expected-command / 默认输出改动索引：空 Delta 的文本说明] — src/commands/expected.ts:85–87 当前正确说明没有改动条目；test/commands/expected.test.ts:41–49 却锁定整句 `No change entries`，仅容许大小写和句号变化。等义的 `There are no change entries.` 会报错。零退出、空 JSON 数组和没有计数是稳定的协议；普通英文句式不是。"
+      ],
+      "recordedRevision": 2
     }
   ],
   "opt": null,
