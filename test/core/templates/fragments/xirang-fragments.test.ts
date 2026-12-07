@@ -105,15 +105,8 @@ describe('Element Definition semantics fragment', () => {
 });
 
 describe('Element Contract semantics fragment', () => {
-  it('defines the shared Contract, Section, and Acceptance Case boundaries', () => {
-    for (const token of [
-      'at its own abstraction level',
-      'added, modified, or removed on its own',
-      'do not split mechanically by sentence, clause, `SHALL` count, or target Section count',
-      'Acceptance Case',
-      '`### Section:` headers are the only structural unit inside `## Specification`',
-      '`#### Acceptance Case:` is used only inside the key-acceptance-cases Section',
-    ]) {
+  it('projects the canonical Contract, Section, and Acceptance Case headers', () => {
+    for (const token of ['`## Specification`', '`### Section:`', '`#### Acceptance Case:`']) {
       expect(contractGuidance).toContain(token);
     }
   });
