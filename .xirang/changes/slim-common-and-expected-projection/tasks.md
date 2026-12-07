@@ -27,7 +27,7 @@
   - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
   - Verify: 四种工具格式的生成结果均满足；由主 Agent 与 Reviewer 一次性审读两个角色的指令不要求另行加载 common；Experimenter 制品不变；原内联的保证检查、开放式判据、实验路由与写制品配置规则在交付面中各只出现一处；生成指导中的 `config project --select` 均无 `--json` 而 `--read` 入口不变；本仓库 `xirang update` 后一次性核对 common 改前改后大小与全部 `.xirang/references/...` 引用可解析。
 
-- [ ] G3: 以 common 统一授权与回合推进，并让 Apply、Reviewer、Optimizer 经 `xirang expected` 读取目标语义
+- [x] G3: 以 common 统一授权与回合推进，并让 Apply、Reviewer、Optimizer 经 `xirang expected` 读取目标语义
   - Contract: `agent` / Section "不替代用户授权"
   - Contract: `agent` / Section "按阶段计划推进并告知阶段转变"
   - Contract: `tool-invocation-references` / Section "Workflow 引用 SHALL 通过显式工具表面元数据渲染"
