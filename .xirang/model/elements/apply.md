@@ -19,7 +19,7 @@ Apply SHALL 以 Expected Semantic Model 为项目目标状态。
 
 Apply SHALL 从首次实现和首次修正起，按完整用户承诺而非已有实现或测试确定预期。从用户起点追到可观察结果；对契约要求不同结果的入口，分别核对区分条件及其结果。
 
-首次进入或恢复 Apply 时，若 CLI 指出当前 Change 是目标读源，Apply SHALL 在检查绑定记录覆盖、相关 drift、整个 Change 就绪性和实施授权的前提下，依据经校验的当前 Change 读取所需目标语义，不用未发布的 Formal 补足目标。缺少授权时可做只读检查，不改项目；校验失败不得把预览或未经校验的 Delta 当作可实施的目标。基准已有语义内容的 Apply 不因首建增加前置检查。
+首次进入或恢复 Apply 时，Apply SHALL 先读取 Change Plan，再经 `xirang expected` 读取目标语义：先取改动索引，再依据 Plan 只为当前工作所需的 identity 取得期望内容，不再打开 Semantic Delta 文件或把当前 Contract 与 Delta 自行合并；正式模型有无语义内容走同一路径，不因首建增加前置检查。CLI 报告 Change 无效时不得把预览或未经校验的 Delta 当作可实施的目标。用户进入 Apply 即授权实现至 Step 6 输出；进入 Apply 的同一消息限定只读检查时，只做只读检查，不改项目。
 
 ### Section: 落实全部项目改动
 

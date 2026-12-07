@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 13,
+  "revision": 17,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -153,8 +153,51 @@
         "CRITICAL [expected-command / 文本与 JSON 输出；cli / 保持非交互输出简洁：Relationship 输入的真实解析告警须保留] — 对 Formal 和 Delta 的关系容器分别使用 `kind: !special links`。同版本 YAML 解析器明确返回 `TAG_RESOLVE_FAILED`，且回退值为 `links`；但三个投影入口均正常输出、stderr 为空。若回退值改为不存在的 Kind，stderr 只有 `UNDECLARED_RELATIONSHIP_KIND`。`src/core/model/parser.ts:356–377` 检查 `yaml.errors` 后转换文档，却没有取 `yaml.warnings`。这不同于应抑制的集合键转换提示：前者说明输入的标签未被理解。无标签关系正常无告警，非法集合键仍报告结构化字段错误。`test/commands/expected.test.ts:132–138` 覆盖后者，不覆盖前者。Recurs: c67c3776dc31f78e628ab6890b53af322bab0962；双版本对照确认这是同一诊断保证此前遗漏的分支，不是本提交新引入的回归。"
       ],
       "recordedRevision": 13
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+      "result": "PASS",
+      "summary": "上轮三项阻塞均已修复。独立 CLI 探针同时在 Formal 和 Delta 的 Relationship 上加入未知标签：索引、定点和 `--all` 均保留两条告警及其来源；请求不存在或有歧义的 identity 时，stderr 的同一 JSON 对象保留两条告警和选择错误，退出码为 1，stdout 为空（src/commands/expected.ts:109–126；src/core/change-compiler.ts:361–367）。Record 的 show、list、validate 均保留真实告警；语义不变的 Delta 写回报告 stdin 告警，不改文件，输入损坏时则同时报告告警和错误（src/core/model/frontmatter.ts:35–64；src/core/record/document.ts:169–183；src/core/expected-model-writeback.ts:109–119,137）。未发现阻塞本轮修正的问题。审查首尾 HEAD 一致，工作区和暂存区干净。",
+      "findings": [
+        "WARNING [validation-commands / 选择、输出与预览：保留解析告警，但不把它当作 strict 校验失败] — 当前行为正确：仅有 `TAG_RESOLVE_FAILED` 时，`validate --change demo --preview --strict --json` 报警并退出 0，与修正前的基线一致；另加 `ENTITY_PARTITION_MISMATCH` 后，普通校验退出 0，strict 退出 1。`src/core/change-compiler.ts:361–369` 将解析告警与校验问题分开，`src/commands/validate.ts:207–228` 依据校验报告执行 strict 门禁。若以后再次混合两类告警，现有 expected 和 writeback 标签测试仍可能通过。检索 `rg -li 'TAG_RESOLVE_FAILED|!vendor|!important|unresolved tag|unknown.tag|unrecognized.*tag|yaml warnings?' test --glob '*validat*'` 无匹配；建议把上述对照保留为一个 CLI 回归测试。本轮已有实测证据，不阻塞通过。"
+      ],
+      "recordedRevision": 14
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+      "result": "PASS",
+      "summary": "对 G1–G6、19 个变更对象及 D1–D7 的完整累计审查未发现阻断项。`expected` 在空与非空 Formal 上使用同一编译器；有可投影目标时，告警不阻断输出，无效输入或 identity 选择失败时则非零退出、stdout 为空，真实诊断保留在 stderr。正常 Propose 没有新增零告警门禁。已核对四种工具格式的生成证据、各角色的读取入口及当前交付指令：Reviewer、Optimizer 不需另读完整 common；Archive 的三个提交模板均优先使用配置、缺省回退到内置模板，并在构造相应消息时使用。后者是指令审读结论，不是实际归档结果。历史行为证据仅按所测路径复用：c67c3776 之后生成面未变，以当前 CLI 在保留的 Apply、Optimizer 夹具重放索引及定点查询，两个输出通道均与原轨迹逐字节一致。实际 Apply 先读 Plan，末句包含中立 skill 和真实 Change 名，未启动 Archive；独立 Optimizer 收到了发送端的完整委派，并由索引定点读取。它将 Plan 与索引同批读取，不是 Apply 式严格先后顺序的证据；模拟 Review/Opt 回执也不作为真实子角色执行证据。全套日志唯一失败的配置断言在基线已有同一结果。审查前后 HEAD 未变，工作树始终只有允许的本 Change `.quality.json` 差异；未运行 CI 或执行归档、合并、推送。",
+      "findings": [
+        "WARNING [expected-command / 文本与 JSON 输出：Change 名补全的位置] — 实测 Bash 在 `expected has<TAB>` 正确建议活动 Change `has-proposal`，但在 `expected demo has<TAB>` 仍给出同一建议；接受后实际返回 `Unknown identity 'has-proposal'`。原因是 `src/core/completions/positional-types.ts:13–19` 按整条命令登记 `change-id`，Bash 生成器 `src/core/completions/generators/bash-generator.ts:147–164` 不区分第几个位置参数。第一参数的明确承诺成立；后续位置停止建议 Change 名即可改善体验，不必新增 identity 补全。",
+        "WARNING [validation-commands / 选择、输出与预览：保留解析告警而不提升为 strict 门禁] — 当前行为正确：仅有 YAML 标签告警时，`validate --change demo --preview --strict --json` 保留告警并退出 0；另有语义分区告警时，普通预览退出 0、strict 退出 1。该区别有一次性进程证据，但 `test/commands/expected.test.ts:105–153` 测的是投影命令，不会捕获只在 `validate` 调用链中把解析告警误并入严格校验报告的回归。考虑在已有预览测试中保留这组对照；这不是当前功能失败。"
+      ],
+      "recordedRevision": 15
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "inspection-1",
+        "baseCommit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+        "resultCommit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+        "summary": "只读检查完成，无新增正确性缺陷，无实施或保留改动。",
+        "findings": [
+          "validate --strict 对两类告警的持久对照可增强回归保护；当版已独立实测且模型告警门禁已有测试，本次保留已审版本，建议下次改动 validate 时补上。",
+          "一次制品组装内可复用片段表以减少文件读取；尚无端到端收益数据，本次不改生成路径。",
+          "未观察到 expected 的集合扫描构成命令瓶颈，不引入可能影响顺序、重复与歧义处理的索引。"
+        ],
+        "recordedRevision": 16
+      }
+    ]
+  },
+  "seal": {
+    "commit": "11be333854c0da45b7fcc66d4a225d4ae0e0a1d8",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "本 Change 的 G1–G6：CLI 投影与诊断、工具制品交付、角色读取和授权行为。全量套件中基线已复现的独立配置断言不在此声明范围。",
+    "assessment": "当前提交通过独立 full-change Review；最后一轮修正经 incremental PASS。目标相关验证通过，行为样本按其实际入口与适用版本评估。Opt 仅只读检查，未改变受审提交。全套 2897 通过、2 跳过、1 个基线配置测试失败；不宣称全库通过。"
+  }
 }

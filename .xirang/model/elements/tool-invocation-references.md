@@ -15,9 +15,9 @@ definition: Tool Invocation References 定义 workflow 引用在不同工具表�
 
 对 `workflowId: archive`，实际交付名是 `xirang-archive-change`。Apply 在 Step 6、Seal 有效且只获 Apply 授权时，SHALL 使用同一份工具中立的归档指引：提示调用 `xirang-archive-change` skill，并保留可见的 `<change-name>` 参数；无须另列自然语言的归档入口。用户仍可直接通过自然语言请求 Archive。该指引不列工具专属快捷命令；其他 workflow 引用和 CLI 引导的渲染规则不受此限制。
 
-整份交付指令 SHALL 对动作、触发条件和阶段切换授权保持一致，参数在 Markdown 中可见，且提示能定位实际安装的 skill。未获得有效 Seal 时，CLI 拒绝默认归档，Change 保持活动。此保证不包含真实 Agent 在不同客户端、模型或会话中必然遵循。以 OpenCode 的 Propose 入口为例：就绪检查发现孤立决策时留在当前阶段；需要较多设计工作时建议 Explore，不自动切换：confirm an isolated decision here or recommend the `xirang-explore` skill for substantial design work.
+整份交付指令 SHALL 对动作、触发条件和阶段切换授权保持一致，参数在 Markdown 中可见，且提示能定位实际安装的 skill。未获得有效 Seal 时，CLI 拒绝默认归档，Change 保持活动。此保证不包含真实 Agent 在不同客户端、模型或会话中必然遵循。以 OpenCode 的 Propose 入口为例：孤立缺口留在当前阶段解决；需要较多设计工作时建议 Explore，不自动切换，交付文本渲染为 recommend the `xirang-explore` skill。
 
-Apply SHALL 以其输出步骤 reference `.xirang/references/apply/output.md` 中的交接决策表为唯一规则来源，Propose SHALL 以其阶段 skill 的交接决策表为唯一规则来源；其他交付指令引用对应的表。Apply 无有效 Seal 时不走默认交付；Seal 有效时，仅授权 Apply 则提示用户可请求归档，不自行执行；已授权归档（包括同一请求中明确授权）则按 Archive 的门禁交付，不要求再次授权。Propose 的孤立决策留在本阶段；较大设计缺口只建议 Explore，未授权时停在 Propose，不写依赖缺口的内容，授权后才切换。
+Apply 的归档交接规则 SHALL 只在其输出步骤 reference `.xirang/references/apply/output.md` 中维护，Propose 的设计缺口交接规则 SHALL 只在其阶段 skill 中维护，二者以句子而非决策表表达；是否获得授权由 common 的用户权限与回合推进统一判断，其他交付指令只引用。Apply 无有效 Seal 时不宣布就绪、不开始默认归档；Seal 有效时，用户已请求归档（包括同一请求中）则按 Archive 的门禁交付，不要求再次授权，否则提示 `xirang-archive-change` skill 与 Change 名，不自行执行。Propose 的孤立缺口留在本阶段解决；需要可行性实验、方向重审或大幅重设计的缺口只建议 Explore，未决时不写依赖缺口的内容，进入 Explore 按 common 的阶段切换规则取得用户同意。
 
 ### Section: 公共 skill 与阶段 skill 的定位
 
