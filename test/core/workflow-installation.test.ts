@@ -1046,12 +1046,13 @@ describe('workflow installation planning', () => {
       expect(instructions).not.toContain('[[invoke:archive');
 
       const output = await fs.readFile(path.join(testDir, '.xirang', 'references', 'apply', 'output.md'), 'utf8');
-      const { nodes, references } = await installedReference(output, name);
-      expect(references).toEqual([name]);
-      const invocation = nodes.find(({ type, children }) => type === 'paragraph' &&
-        children?.some(node => node.type === 'inlineCode' && node.value === name));
-      expect(invocation?.children?.filter(node => node.type === 'inlineCode').map(node => node.value))
-        .toEqual([name, '<change-name>']);
+      const { nodes } = await installedReference(output, name);
+      const paragraphs = nodes.filter(node => node.type === 'paragraph').map(node =>
+        [...markdownNodes(node)].filter(n => n.type === 'text' || n.type === 'inlineCode').map(n => n.value).join(''));
+      const handoff = paragraphs.filter(text => text.match(/[\w-]+/g)?.includes(name));
+      expect(handoff).toHaveLength(1);
+      expect(handoff[0]).toContain('<change-name>');
+      expect(paragraphs.join('\n')).not.toMatch(/(?:\$|\/(?:skill:)?)xirang[-:]/);
     });
 
     it('renders the installed Explore target rather than an obsolete command', async () => {

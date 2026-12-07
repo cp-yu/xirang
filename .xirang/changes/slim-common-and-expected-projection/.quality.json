@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "slim-common-and-expected-projection",
-  "revision": 6,
+  "revision": 7,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -81,6 +81,16 @@
         "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引：以实际 Change 名结束本次回复] — 最终候选在有效 Seal、未获 Archive 授权的正例中，实际末句为「如需归档，请为 `trim-labels` 调用 `xirang-archive-change` 技能。」（/tmp/xirang-final-protocol-f7d1e36c.cZc0Pv/apply/runs/candidate/apply-invoke/final.txt:7）。归档入口、目标和不自行归档均正确，但句末是「技能」，不是 `trim-labels`。交付指引要求用用户语言并使用实际名称，英文示例也以名称收尾，却未把译文同样须以名称收尾说清楚（.xirang/references/apply/output.md:8–10）。仅核对末句包含 skill 和 Change 名，会接受本次实际反例。实跑提交 f7d1e36c 到受审 HEAD 只改了任务勾选，交付指引未变。这证明该次输出不符，不证明所有中文输出都会失败，也不涉及未运行的归档分支。Recurs: 7d2ecb442e1b0a87d99a2fa116d6767f8028a826；此前英文范句已修正，本次在用户语言的实际交接中观察到同一保证仍未满足。"
       ],
       "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c31206b8742790831281b81491bd8ea8c2e2c6bf",
+      "result": "FAIL",
+      "summary": "上轮两项业务问题均已解决，但归档交接测试仍拒绝用户明确允许的等义写法。逐入口可达性现在从实际安装的阶段或角色制品出发，按各自登记的依赖检查（test/core/workflow-installation.test.ts:1158–1178）；独立复跑 24/24 通过，删除 Reviewer 自己的路由会按预期失败。归档方面，CLI after、来源记录及覆盖映射、交付指引均已采用「末句包含 skill 和实际 Change 名，顺序不限」；无有效 Seal 不启动默认归档、已获归档授权仍执行 Archive 门禁的分支未变。按新标准，f7d1e36c 的历史末句「如需归档，请为 `trim-labels` 调用 `xirang-archive-change` 技能。」合格；这是对原始回复的重评，不是当前 HEAD 的模型实跑。审查前后 HEAD 未变，工作区干净；未归档、未运行 CI。",
+      "findings": [
+        "CRITICAL [apply-workflow / Apply 完成时输出 archive 指引；tool-invocation-references / Workflow 引用 SHALL 通过显式工具表面元数据渲染：入口与参数须可见，但不限定顺序] — 当前交付文本符合裁定（.xirang/references/apply/output.md:8–10），但 test/core/workflow-installation.test.ts:1042–1054 将同一段落的行内代码按固定数组 `[name, '<change-name>']` 比较，实际验证的是标记顺序和 Markdown 写法，不只是可见入口与参数。在只读挂载中，原文 5/5 通过；只把指令改成先给出 `<change-name>` 对应的实际名称、再提示 `xirang-archive-change`，仍要求两者出现在末句，5/5 却全部失败。仅将参数改为同样可见的强调文本也全部失败；真正删去参数则正确失败（/tmp/xr-r6-independent.NbsPxO/{baseline,reorder,emphasis,missing}.log）。应保留实际安装目标、工具中立和参数可见性的检查，不固定二者次序或可见文本的标记形式，也无需程序化判读自然语言授权。Recurs: 52e4b48e76c7c731339ff916bd0fd899f2bdb8aa；用户已改变验收要求，历史中文输出不再是缺陷，本次确认的是既有测试没有随裁定放宽。"
+      ],
+      "recordedRevision": 7
     }
   ],
   "opt": null,
