@@ -18,7 +18,7 @@
   - Contract: `internal-agents` / Section "独立读取判断依据"
   - Verify: 生成的 Reviewer、Optimizer、Experimenter 制品各自查询自身键；六个阶段的查询行为不变；配置接受三个新键，未知键仍报错。
 
-- [ ] G3: 交付默认保证边界指导，Reviewer、Apply、Explore、Propose 按保证边界选择情况
+- [x] G3: 交付默认保证边界指导，Reviewer、Apply、Explore、Propose 按保证边界选择情况
   - Contract: `references-home` / Section "Business Logic"
   - Contract: `references-home` / Section "Key Acceptance Cases"
   - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
