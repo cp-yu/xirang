@@ -92,7 +92,7 @@ export function checkProjectConfig(projectRoot: string) {
   for (const field of PROJECT_CONFIG_FIELDS.filter(field => field.reference)) {
     const value = configValue(effective, field.path);
     if (typeof value !== 'string') continue;
-    const target = path.resolve(projectRoot, ...value.split('/'));
+    const target = path.resolve(projectRoot, value);
     try {
       fs.accessSync(target, fs.constants.R_OK);
       if (!fs.statSync(target).isFile()) throw new Error('not a readable file');

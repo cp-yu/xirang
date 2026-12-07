@@ -23,7 +23,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 读取 SHALL 优先 `.xirang/config.yaml`，缺失时选用 `.xirang/config.yml`，不合并；Windows、macOS、Linux 通过平台路径解析定位。每次 CLI 查询读取当前磁盘内容。字段独立校验，合法值经共享管线归一化，消费者不重解 raw YAML。解析层 schema 可省略；有效值为非空合法字符串。
 
-新配置功能性默认值 SHALL 为 configVersion: 2、schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、apply.defaultIsolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、rules、语言覆盖和 git.commitMessage 路径以注释示例介绍。setup 使用这些默认值；适用版本迁移只补缺失的必要字段，并按精确旧值改写已失效的旧默认值，保留仍适用值、嵌套内容、注释和排版。
+新配置功能性默认值 SHALL 为 configVersion: 2、schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、apply.defaultIsolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、rules、reach、语言覆盖和 git.commitMessage 路径以注释示例介绍。setup 使用这些默认值；适用版本迁移只补缺失的必要字段，并按精确旧值改写已失效的旧默认值，保留仍适用值、嵌套内容、注释和排版。
 
 configVersion SHALL 是不小于 1 的整数，由 setup/update 管理，与 CLI 软件版本和工作流 schema 区分；普通解析保留真实合法值，不为无效或缺失值制造 1。Apply 未配置隔离方式时采用 ask，已有 worktree 等合法值保持。
 
@@ -45,15 +45,15 @@ proseLanguage/context 作用于所有适用制品；rules 仅作用于匹配制�
 
 #### 指导与 Git 路径
 
-decomposition SHALL 为非空字符串。含 `/` 时保留为项目根相对路径；否则裸名称限于 `[A-Za-z0-9._-]+`，解析到 `.xirang/references/<值>`，仅在未以 .md 结尾时补后缀。字段缺失采用默认方法；加载不维护方法名单、不解释方法内容、不检查文件存在性，消费端在指导不可读时停止相关工作，check 检查引用可用性。
+decomposition 与 reach SHALL 各为指向指导文件的非空路径，只接受绝对路径（含 Windows 盘符路径）或项目根相对路径，不接受内联文本；不含路径分隔符的值也按项目根相对路径解析，不再映射到 `.xirang/references/` 下的裸名称。字段缺失时分别采用默认文件 `.xirang/references/model/decomposition.md` 与 `.xirang/references/quality/reach.md`。加载不维护方法名单、不解释文件内容、不检查文件存在性；`config project --read <字段>` 与 check 检查所指文件存在且可读。
 
 git.merge.strategy 接受 no-ff、ff-only、squash；branch.deleteAfterArchive 为布尔值。commitMessage.boundary/archive/merge 为可选项目根相对 POSIX 路径，无默认覆盖值；Archive 按场景读取已配置用户模板，否则读取 references 中对应内置模板。路径字符串不改写，平台差异仅影响物理定位。
 
 #### 阶段规则
 
-stageRules SHALL 为独立于 context 和 rules 的阶段名到字符串数组映射，仅支持 explore、propose、apply、archive、build、snack 六个键。每个阶段仅加载 stageRules.<当前阶段>，作为内置指导之外的附加要求；缺失或空数组不增加义务。离开阶段后不将其作为后续阶段规则执行，不声称清除会话记忆；规则本身不自动成为 Semantic Model 或设计制品，期间用户确认的设计决定正常交接。内部 Optimizer、Reviewer、Experimenter 不设阶段规则键，也不自动继承 stageRules.apply；协调者传入与受托任务相关的项目约束。
+stageRules SHALL 为独立于 context 和 rules 的名称到字符串数组映射，支持 explore、propose、apply、archive、build、snack 六个用户阶段键，以及 reviewer、optimizer、experimenter 三个内部角色键。每个阶段仅加载 stageRules.<当前阶段>，每个内部角色仅加载 stageRules.<自身角色>，作为内置指导之外的附加要求；缺失或空数组不增加义务。离开阶段后不将其作为后续阶段规则执行，不声称清除会话记忆；规则本身不自动成为 Semantic Model 或设计制品，期间用户确认的设计决定正常交接。内部角色不继承 stageRules.apply 或其他阶段规则，也不依赖协调者转交自身规则。
 
-stageRules 与 rules 同样保留有效字符串的原文、Markdown 和换行，空数组有效。合法阶段名来自已登记的六阶段集合，不按路径或名称模式推断。context 为共同背景，rules 只约束对应制品，不借 rules.design 承载 Explore 阶段指导。
+stageRules 与 rules 同样保留有效字符串的原文、Markdown 和换行，空数组有效。合法键来自已登记的六个阶段与三个内部角色，不按路径或名称模式推断。context 为共同背景，rules 只约束对应制品，不借 rules.design 承载 Explore 阶段指导。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -68,7 +68,7 @@ stageRules 与 rules 同样保留有效字符串的原文、Markdown 和换行�
 | 某制品 rules 不是数组 | 告警该项，保留其他制品规则 |
 | rules 数组含非字符串或空字符串 | 告警并只保留有效非空字符串 |
 | 未知 artifact ID | 对每项告警，不阻断其他合法规则；显式 --artifact 参数非法则拒绝查询 |
-| decomposition 非字符串、空串、绝对路径、反斜杠、.. 穿越或非法裸名 | 告警并省略，不回退默认方法；其他字段可用 |
+| decomposition 或 reach 非字符串、空串，或项目根相对路径含反斜杠或 .. 穿越 | 告警并省略，不回退默认文件；其他字段可用 |
 | git 路径为绝对路径、.. 上溯、反斜杠或非字符串 | 告警并省略该覆盖，采用内置模板路由 |
 | merge.strategy 非法或 branch.deleteAfterArchive 非布尔 | 分别告警并回退 no-ff 或 false |
 | definitionDepth 负数或非整数 | 告警并回退 2；其他合法字段可用 |
@@ -77,7 +77,7 @@ stageRules 与 rules 同样保留有效字符串的原文、Markdown 和换行�
 
 加载 SHALL 忽略 profile、workflows、delivery、propose、optimization 及其子项；前三者给出可操作警告，propose 静默忽略。git.autoCommit、git.archive.commitMessage.convention、git.merge.commitMessage.convention 告警并省略；git.merge.messageFrom 不进入有效值。普通读取不改写磁盘，check 对明确忽略名单逐项警告并建议删除，仅有此类问题且其他配置合法时退出 0。
 
-stageRules SHALL 沿用字段独立校验：非映射值告警并省略该字段；未知阶段键逐项告警并省略，其他合法阶段保留；某阶段非数组则告警并省略该项，数组内非字符串或空字符串告警并过滤。空数组合法且无附加义务。config check 将未知阶段或非法值按既有错误规则退出 1；不修改配置，不制造内部角色键。
+stageRules SHALL 沿用字段独立校验：非映射值告警并省略该字段；未知阶段键逐项告警并省略，其他合法阶段保留；某阶段非数组则告警并省略该项，数组内非字符串或空字符串告警并过滤。空数组合法且无附加义务。config check 将未知键或非法值按既有错误规则退出 1；不修改配置。
 
 ### Section: Key Acceptance Cases
 
@@ -109,11 +109,11 @@ proposal 有 Rule 1、Rule 2 时，proposal 查询完整保留两条，design �
 
 #### Acceptance Case: 分解路径解析
 
-decomposition 为 c4 时解析为 .xirang/references/c4.md；为 xirang-semantic-refinement.md 时不重复补 .md；为 .pi/skills/xirang-project-decomposition/SKILL.md 时原样保留项目根相对路径。
+decomposition 为 .pi/skills/xirang-project-decomposition/SKILL.md 时原样保留项目根相对路径；为 /opt/methods/c4.md 或 C:\methods\c4.md 时按绝对路径保留；为 c4 时按项目根相对路径 c4 解析，不再映射到 .xirang/references/c4.md。
 
 #### Acceptance Case: 非法分解路径
 
-decomposition 为绝对路径或含 .. 穿越时告警并省略，不隐式注入默认方法；缺失字段则使用默认方法。
+decomposition 为含 .. 穿越的项目根相对路径时告警并省略，不隐式注入默认文件；缺失字段则使用默认文件；reach 缺失时使用 .xirang/references/quality/reach.md。
 
 #### Acceptance Case: Git 混合默认与非法值
 
@@ -137,4 +137,4 @@ stageRules.explore 为 ["每次只讨论一个问题"]，stageRules.apply 为 ["
 
 #### Acceptance Case: 空规则及非法阶段
 
-stageRules.explore 为 [] 时沿用内置指导；stageRules.optimizer 为 ["自动优化"] 是未知键，普通读取告警并省略、check 退出 1；合法 apply 规则仍保留。数组 ["保留原文",123,""] 仅保留第一项并报告无效成员。
+stageRules.explore 为 [] 时沿用内置指导；stageRules.planner 为 ["自动规划"] 是未知键，普通读取告警并省略、check 退出 1；合法 apply 规则仍保留；stageRules.optimizer 为 ["保留回归测试"] 合法，只由 Optimizer 读取。数组 ["保留原文",123,""] 仅保留第一项并报告无效成员。

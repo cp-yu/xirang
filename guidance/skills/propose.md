@@ -20,7 +20,7 @@ Before creating or updating Change artifacts, apply Documentation and gap handli
 
 {{common-prerequisite}}
 
-Read this stage's additional guidance with `xirang config project --select stageRules.propose --json`. Apply only this stage's rules under common's configuration scope.
+{{stage-rule-entry}}
 
 {{business-specification-standard-root}}
 
@@ -49,9 +49,9 @@ Load `.xirang/references/records/use.md` at entry. It owns record discovery, con
 Sort open decisions by common's decision tiers; the items below apply them to drafting.
 
 - **Evidence and judgment**: Reuse confirmed decisions and still-applicable evidence. Before recommending an approach or treating it as ready, independently assess whether it is feasible and can achieve the intended outcome within the constraints. Obtain missing evidence and check its reliability and applicability; state your assessment and key reasons.
-- **Local detail and faithful writing**: independently resolve local model organization from confirmed intent and modeling rules, handle minor details within the agreed scope and approach, organize cases, and correct expression or derivation errors; preserve the user's clear wording when it remains appropriate in the target model. Before presenting a draft and after a local revision, compare authored branch outcomes, defaults, error results, and restrictions with the confirmed source: check the triggering condition, action, affected operation or state, time boundary, and result. If the wording requires or forbids an outcome the source leaves open, identify that difference instead of treating it as a paraphrase. Remove unintended strengthening; use Decision gap when completing the target requires a substantive choice. A ruling limited to one local edit does not confirm other draft additions. When a guarantee's reach depends on entry points, input forms or environments, state in its Contract or design decision which it covers and which it excludes, so Apply and Review need not guess its reach.
+- **Local detail and faithful writing**: independently resolve local model organization from confirmed intent and modeling rules, handle minor details within the agreed scope and approach, organize cases, and correct expression or derivation errors; preserve the user's clear wording when it remains appropriate in the target model. Before presenting a draft and after a local revision, compare authored branch outcomes, defaults, error results, and restrictions with the confirmed source: check the triggering condition, action, affected operation or state, time boundary, and result. If the wording requires or forbids an outcome the source leaves open, identify that difference instead of treating it as a paraphrase. Remove unintended strengthening; use Decision gap when completing the target requires a substantive choice. A ruling limited to one local edit does not confirm other draft additions. For a guarantee this Change adds or changes, decide its reach with the guidance from `xirang config project --read reach`; when that reach depends on entry points, input sources or environments, state in its Contract or design decision which it covers and which it excludes, so Apply and Review need not guess its reach. A reach that departs from that guidance needs a basis in the confirmed design; otherwise it is a Decision gap.
 
-  {{open-ended-coverage}}
+  {{open-ended-reach}}
 
   Bound it in the Contract or design decision yourself; when bounding would change a confirmed commitment or the user's intent is unclear, treat it as a Decision gap.
 - **Decision gap**: for a user ruling found while drafting, discuss and confirm small content or approach adjustments within Propose and update the shared record under its permission rules; a design discussion or record revision alone does not require changing workflow. For a gap needing a stage decision, use **Stage handoff** below.

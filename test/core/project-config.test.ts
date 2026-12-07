@@ -174,11 +174,14 @@ describe('project-config', () => {
   describe('readProjectConfig', () => {
     describe('decomposition', () => {
       it.each([
+        '/abs/c4.md',
+        '\\methods\\c4.md',
+        'C:\\methods\\c4.md',
         'c4',
         'xirang-semantic-refinement.md',
         'xirang-project-decomposition',
         '.pi/skills/foo/SKILL.md',
-      ])('loads a bare-name or path selection: %s', (value) => {
+      ])('loads a guidance path: %s', (value) => {
         const configDir = path.join(tempDir, '.xirang');
         fs.mkdirSync(configDir, { recursive: true });
         fs.writeFileSync(
@@ -203,11 +206,10 @@ describe('project-config', () => {
       it.each([
         ['non-string map', '  method: c4'],
         ['empty string', '""'],
-        ['absolute path', '/abs/c4.md'],
         ['Windows drive-relative path', 'C:methods/c4.md'],
         ['Windows drive-relative path after dot', './C:methods/c4.md'],
         ['parent traversal', '../escape.md'],
-        ['invalid bare name', 'bad name!'],
+        ['relative backslash', 'docs\\bad.md'],
       ])('warns and omits an invalid value: %s', (_label, value) => {
         const configDir = path.join(tempDir, '.xirang');
         fs.mkdirSync(configDir, { recursive: true });
@@ -297,6 +299,7 @@ rules:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           proseLanguage: 'zh-CN',
           context: 'Tech stack: TypeScript, React\nAPI style: RESTful\n',
           git: gitConfig(),
@@ -353,6 +356,7 @@ docLanguage: zh-CN
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -374,6 +378,7 @@ optimization:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
         });
       });
@@ -417,6 +422,7 @@ apply:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           apply: {
             defaultIsolation: 'worktree',
           },
@@ -449,6 +455,7 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig({
             strategy: 'squash',
             deleteAfterArchive: true,
@@ -472,6 +479,7 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -593,6 +601,7 @@ rules:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
           rules: {
             proposal: ['Valid rule'],
@@ -619,6 +628,7 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -643,6 +653,7 @@ rules: ["not", "an", "object"]
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -667,6 +678,7 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -693,6 +705,7 @@ rules:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -721,6 +734,7 @@ rules:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
           rules: {
             proposal: ['Valid rule'],
@@ -752,6 +766,7 @@ rules:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
           rules: {
             proposal: ['Valid rule', 'Another valid rule'],
@@ -782,6 +797,7 @@ rules:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
           rules: {
             'semantic-delta': ['Valid rule'],
@@ -858,6 +874,7 @@ rules:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
+          reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
         });
         expect(config?.context).toBeUndefined();
@@ -1150,11 +1167,11 @@ rules:
       });
     });
 
-    it('normalizes decomposition names and preserves explicit paths', () => {
+    it('preserves root-relative guidance paths without expanding aliases', () => {
       expect(normalizeProjectConfig({
         schema: 'semantic-model',
         decomposition: 'c4',
-      }).decomposition).toBe('.xirang/references/c4.md');
+      }).decomposition).toBe('c4');
       expect(normalizeProjectConfig({
         schema: 'semantic-model',
         decomposition: '.pi/skills/foo/SKILL.md',

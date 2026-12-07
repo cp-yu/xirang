@@ -23,11 +23,15 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 无子命令的 `xirang config` SHALL 展示配置路径、全部受支持字段、用途、默认值、合法值或示例及作用范围；未初始化也可查看，不创建文件。说明与 YAML 来自同一字段定义，可使用英文。顶层 help 与 config --help SHALL 区分 config、config project、config check 和全局管理命令。
 
-`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 configVersion、proseLanguage、context、decomposition、architecture、apply、git、rules、stageRules。可重复 --select 按点路径选择并保留原嵌套结构；--artifact 先限定 rules，再投影选择字段，其他选中有效字段不因制品过滤而丢失。合法未配置可选字段省略，无字段时返回 {}。匹配规则为空时返回空 rules。
+`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 configVersion、proseLanguage、context、decomposition、reach、architecture、apply、git、rules、stageRules。可重复 --select 按点路径选择并保留原嵌套结构；--artifact 先限定 rules，再投影选择字段，其他选中有效字段不因制品过滤而丢失。合法未配置可选字段省略，无字段时返回 {}。匹配规则为空时返回空 rules。
 
 文本以紧凑 YAML-like 表达，JSON 只返回所请求数据；context/rules 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 commitMessage、merge.strategy、branch.deleteAfterArchive 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
 
-`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、当前 schema 的 rules 制品名、版本元数据，以及有效 decomposition 和选用模板引用的存在性/可读性。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
+`config project --read <字段>` SHALL 只支持 decomposition 与 reach，单独使用：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
+
+reach 的配置说明 SHALL 写明：取绝对路径或项目根相对路径；自定义时复制默认 `.xirang/references/quality/reach.md` 并写明保证覆盖哪些情况；审查协议本身不可配置。
+
+`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、当前 schema 的 rules 制品名、版本元数据，以及有效 decomposition、reach 和选用模板引用的存在性/可读性。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
 文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。请求数据写 stdout，警告/错误写 stderr，JSON 模式诊断结构化；跨平台定位和判断一致。
 
@@ -47,7 +51,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 无返回数据且无警告的成功写操作 SHALL 使 stdout/stderr 均为空，以退出 0 表示完成。set 默认拒绝未知键，--allow-unknown 只允许普通未知键，不能绕过字段值校验或已知禁止路径。
 
-stageRules SHALL 可通过既有 --select 点路径查询，例如 config project --select stageRules.explore --json 保留 stageRules.explore 嵌套结构并只交付该阶段规则。--artifact 只过滤 rules，不将制品名解释为阶段名；--select stageRules 返回有效映射。config 说明、注释示例与 check 使用同一六阶段定义，说明其作用域、空值和内部角色边界；不增加专用查询命令。
+stageRules SHALL 可通过既有 --select 点路径查询，例如 config project --select stageRules.explore --json 保留 stageRules.explore 嵌套结构并只交付该阶段规则。--artifact 只过滤 rules，不将制品名解释为阶段名；--select stageRules 返回有效映射。config 说明、注释示例与 check 使用同一组阶段与内部角色键定义，说明其作用域、空值以及内部角色只读取自身键；不增加专用查询命令。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -60,6 +64,8 @@ stageRules SHALL 可通过既有 --select 点路径查询，例如 config projec
 | check 仅有明确忽略名单中的输入 | 逐项警告并建议删除，退出 0，不作为有效值 |
 | 可选字段未填写 | 正常默认或无附加要求，无错误时退出 0 |
 | project 的 --select 路径或 --artifact 非法 | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
+| project 的 --read 字段不是 decomposition 或 reach | 非零退出并列出支持的字段 |
+| --read 所指文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
 | get 请求不存在的键 | stdout 为空，stderr 定位键，退出 1 |
 | set 未允许的未知键或非法值 | 错误退出 1，不写文件；featureFlags 的值须为布尔 |
 | set propose、propose.smartRouting、propose.requireExplore、optimization 及其子键 | 即使 --allow-unknown 也拒绝并不写入 |
@@ -111,4 +117,8 @@ get 不存在键时退出 1 且 stdout 空；unset 不存在键退出 0 且文�
 
 #### Acceptance Case: 阶段点路径与制品命名空间
 
-配置 stageRules.explore、stageRules.apply 与 rules.design：--select stageRules.explore 只返回 Explore 规则；--artifact design --select stageRules.apply --select rules 同时保留 Apply 阶段规则与 design 制品规则，不交付 Explore 规则。合法未配置 stageRules.snack 是空查询，stageRules.optimizer 为非法选择路径而报错，check 对非法配置键也报告错误。
+配置 stageRules.explore、stageRules.apply 与 rules.design：--select stageRules.explore 只返回 Explore 规则；--artifact design --select stageRules.apply --select rules 同时保留 Apply 阶段规则与 design 制品规则，不交付 Explore 规则。合法未配置 stageRules.snack 是空查询，stageRules.planner 为非法选择路径而报错，stageRules.reviewer 为合法选择路径，check 对非法配置键也报告错误。
+
+#### Acceptance Case: 读取指导文件全文
+
+reach 未配置且默认文件存在：`config project --read reach` 首行输出 `# reach: .xirang/references/quality/reach.md`，随后输出该文件全文，退出 0。decomposition 为 docs/method.md 而文件不存在：非零退出，诊断含 docs/method.md、来源字段 decomposition，以及告知用户、停止依赖它的工作、不改用其他指导的要求。decomposition 为 c4 且项目根下没有 c4：诊断另提示该字段不再接受裸名称、需改用路径。删除默认 reach 文件后 `--read reach` 非零退出并提示运行 `xirang update`。

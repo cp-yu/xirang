@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "apply-quality-efficiency.md",
-  "sourceVersion": "4ab224f92941c00938b6468b63601126f9d4872465c322e33da355c2327774fe",
-  "targetFingerprint": "f95baa281a7e08873064cd401ce90adc90a56385ab11a220eff47dcd13375f3f",
-  "recordedAt": "2026-12-06T17:05:26.125Z",
+  "sourceVersion": "8e93e482908e0a7f9186058c228935355c1083dfc42e2ad2ffa1c78daca742ee",
+  "targetFingerprint": "a031000326989cb742f5e862066faaad2aba41b772fb392914dfde70f96cc5c7",
+  "recordedAt": "2026-12-07T01:32:50.658Z",
   "entries": [
     {
       "identity": "user-question-context",
@@ -996,5 +996,5 @@
       }
     }
   ],
-  "checksum": "2bdd0ccde28f9810c3ba8e3b82f3762a6056125154eded6098eb5fb3db397e2b"
+  "checksum": "04ba89611484e67bf29fafdc77b8c382ee45a227c80a6b29c68bbb65fd5e6667"
 }

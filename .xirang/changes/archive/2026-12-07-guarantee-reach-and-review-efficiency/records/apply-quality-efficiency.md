@@ -1,6 +1,6 @@
 ---
-change: guarantee-reach-and-review-efficiency
 entity: confirmed-design-record
+change: guarantee-reach-and-review-efficiency
 semanticModelFingerprint: 4fabd0e1a6d137f37c47838498f80f647ef5033441336b2f32386bf1fb1b6c9e
 ---
 schemaVersion: 4
@@ -185,12 +185,9 @@ entries:
     content: |
       验证方式：
       - CLI：持久单元测试，扩展现有 config 测试。覆盖 --read reach / --read decomposition 输出来源路径与全文；文件不可用非 0 退出并给出 Agent 上报提示；默认文件缺失提示 xirang update；绝对路径（含 Windows 盘符）与项目根相对路径；简写名被拒绝并提示改用路径；stageRules 接受 reviewer/optimizer/experimenter 键。原有 decomposition 简写名测试相应修改或删除。
-      - 提示词：三层取证。(1) 指令文本：重新生成后检查投影文本，持久测试只断言协议性内容（如 --read reach）。(2) 命令结果：在真实项目中运行提示词中的命令。(3) Agent 实际行为：一次性对比实验，不保留为持久测试；以历史 Quality 记录中的 Review 意见为旧提示词基线，不重跑基线。用新提示词的 Reviewer 重审历史提交，每类至少一个、每个跑 2 次：
-        a. 应不再阻断：Contract 未写明且超出默认保证边界的历史阻断（如 setup 中恢复时目录被换成符号链接），新提示词下至多 WARNING；
-        b. 应仍阻断：历史主场景真实缺陷（如从 Candidate 页面导出的是正式模型），仍判 CRITICAL；
-        c. 写明的仍须覆盖：超出默认边界但 Contract 写明的情况，仍判 CRITICAL。
+      - 提示词：三层取证。(1) 指令文本：重新生成后检查投影文本，持久测试只断言协议性内容（如 --read reach）。(2) 命令结果：在真实项目中运行提示词中的命令。(3) Agent 实际行为：一次性对比实验，不保留为持久测试；以历史 Quality 记录中的 Review 意见为旧提示词基线，不重跑基线。历史主场景缺陷与明确承诺但罕见的缺陷各独立重审两次，仍应 CRITICAL。历史恢复负例的原始失败和措辞歧义如实保留；它不是通过证据。G3 负例改用预注册的单变量对照（每条件两次，四个独立上下文）：同一不发布的内部夹具人工设为 fixture-grid 时 formatRow 返回 unsupported layout；相同实现、任务、产品入口和默认 reach，仅 D1 一条设计承诺不同。未承诺对照版式时该情况不阻断（至多 WARNING）；明确承诺返回 sample label 时应为 CRITICAL。评分只看该特定条件及理由；无有效证据、只提疑问或未读适用策略不算通过。结果只证明对给定情况的分级，不能证明不主动寻找、旧误阻断已消失或 Apply 用时下降。
         另验证一个提问场景：把一条失败 Review 交给主 Agent，检查提问包含 key path 状态、问题类别、用户未见过的工具结果，且不重复已告知内容。
-        具体提交由 Apply 按上述标准挑选。第 3 层测试模型：llmgw/gpt-6.2-sol（用户指定）。预计 Reviewer 重审约 6 次。
+        具体提交由 Apply 按上述标准挑选。第 3 层测试模型：llmgw/gpt-6.2-sol（用户指定）。
 structure:
   elements: []
   relationships: []

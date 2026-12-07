@@ -2,7 +2,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { renderQualityCommands, renderQualityReferenceInputs, renderQualityUsage, renderReviewerOpinionSchema } from '../quality/protocol.js';
 import { reviewKindSchema } from '../quality/command-schema.js';
-import { WorkflowManifestRegistry } from './manifest/registry.js';
+import { INTERNAL_ROLE_KEYS, WorkflowManifestRegistry } from './manifest/registry.js';
 import { assembleGuidance, readGuidanceSource } from './guidance-source.js';
 import type { SkillTemplate, SkillReferenceFile } from './types.js';
 import type { SubagentTemplate } from '../shared/subagent-generation.js';
@@ -18,6 +18,14 @@ function fragment(name: string) {
 }
 
 export const guidancePlaceholders = {
+  'stage-rule-entry': (sourcePath: string) => {
+    const name = path.basename(sourcePath, '.md');
+    const role = path.basename(path.dirname(sourcePath)) === 'agents';
+    const key = role ? INTERNAL_ROLE_KEYS.find(id => id === name)
+      : WorkflowManifestRegistry.entries.find(entry => entry.skillDirName === `xirang-${name}`)?.workflowId;
+    if (!key) throw new Error(`Unregistered stageRules consumer: ${sourcePath}`);
+    return fragment(role ? 'role-rules' : 'stage-rules')().body.replace('<key>', key);
+  },
   'common-prerequisite': fragment('common-prerequisite'),
   'decomposition-entry': fragment('decomposition-entry'),
   'internal-common-prerequisite': fragment('internal-common-prerequisite'),
@@ -26,7 +34,7 @@ export const guidancePlaceholders = {
   'test-quality-entry': fragment('test-quality-entry'),
   'business-specification-standard-root': fragment('business-specification-standard-root'),
   'contract-behavior-guidance': fragment('contract-behavior-guidance'),
-  'open-ended-coverage': fragment('open-ended-coverage'),
+  'open-ended-reach': fragment('open-ended-reach'),
   'artifact-doc-language-contract': fragment('artifact-doc-language-contract'),
   'workflow-stages': () => WorkflowManifestRegistry.entries.map(entry =>
     `| ${entry.workflowId} | ${entry.skillDirName} | ${entry.promptMeta.description} |`

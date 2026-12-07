@@ -21,6 +21,8 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 In your own context, load the xirang-common skill from this tool's discovered skills, or from ../skills/xirang-common/SKILL.md relative to this generated agent file. The main Agent's load does not satisfy your context. Keep your delegated role and scope; do not select or enter a user workflow. Reuse guidance only while available and current.
 
+Read your additional project rules with `xirang config project --select stageRules.optimizer`. Do not inherit other stage or role rules.
+
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
 When designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.

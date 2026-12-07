@@ -1,4 +1,5 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
+import path from 'node:path';
 import { diagnostic } from '../utils/output.js';
 import { z } from 'zod';
 import { spawn } from 'node:child_process';
@@ -19,7 +20,7 @@ import {
   validateConfig,
   DEFAULT_CONFIG,
 } from '../core/config-schema.js';
-import { readProjectConfig, ProjectConfigSchema } from '../core/project-config.js';
+import { readProjectConfig, ProjectConfigSchema, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
 import { loadChangeArtifactsDefinition } from '../core/artifact-graph/index.js';
 import { normalizeProjectConfig } from '../core/config-projection.js';
 
@@ -95,11 +96,30 @@ export function registerConfigCommand(program: Command): void {
     .description('Show normalized project-level configuration')
     .option('--json', 'Output as JSON')
     .option('--select <key>', 'Select an effective config field (repeatable)', (value: string, previous: string[]) => [...previous, value], [])
+    .addOption(new Option('--read <field>', 'Print source path and complete guidance file').choices([...GUIDANCE_FIELDS]).conflicts(['json', 'select', 'artifact']))
     .option('--artifact <id>', 'Limit rules to one artifact')
-    .action((options: { json?: boolean; select: string[]; artifact?: string }) => {
+    .action((options: { json?: boolean; select: string[]; artifact?: string; read?: typeof GUIDANCE_FIELDS[number] }) => {
       const report = (message: string, code: string) => console.error(options.json
         ? JSON.stringify({ code, message }) : message);
       const normalized = normalizeProjectConfig(readProjectConfig(process.cwd(), (message) => report(message, 'CONFIG_WARNING')));
+      if (options.read) {
+        const key = options.read;
+        const file = normalized[key];
+        try {
+          if (!file) throw new Error('No valid guidance path in project configuration');
+          const target = path.resolve(process.cwd(), file);
+          if (!fs.statSync(target).isFile()) throw new Error('Not a regular file');
+          const body = fs.readFileSync(target, 'utf8');
+          process.stdout.write(`# ${key}: ${file}\n${body}`);
+        } catch (error) {
+          const actions = ['report-to-user', 'stop-dependent-work', 'do-not-substitute-policy'];
+          if (file && !/[\\/]/.test(file)) actions.push('replace-bare-name-with-file-path');
+          const hint = file === PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] ? ' Run xirang update to restore the default file.' : '';
+          report(`Cannot read ${key}${file ? ` (${file})` : ''}: ${error instanceof Error ? error.message : error}.${hint}\nAgent actions: ${actions.join(', ')}`, 'CONFIG_REFERENCE_UNREADABLE');
+          process.exitCode = 1;
+        }
+        return;
+      }
       const artifactIds = loadChangeArtifactsDefinition().artifacts.map(a => a.id);
       if (options.artifact && !artifactIds.includes(options.artifact)) {
         report(`Unknown artifact '${options.artifact}'. Available: ${artifactIds.join(', ')}`, 'INVALID_ARTIFACT');

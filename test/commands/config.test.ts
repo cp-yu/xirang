@@ -64,19 +64,63 @@ describe('config command integration', () => {
     expect(fs.existsSync(path.join(tempDir, '.xirang'))).toBe(false);
   });
 
+  function installDefaultReach() {
+    const dir = path.join(tempDir, '.xirang', 'references', 'quality');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'reach.md'), 'Default reach');
+  }
+
+  it('prints the selected guidance verbatim with its source and never falls back after a read failure', async () => {
+    installDefaultReach();
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    const writeConfig = (fields = {}) => fs.writeFileSync(file, stringify({ schema: 'semantic-model', configVersion: 2, ...fields }));
+    const read = (field: string) => runCLI(['config', 'project', '--read', field], { cwd: tempDir });
+    writeConfig();
+    expect(await read('reach')).toMatchObject({ exitCode: 0, stdout: '# reach: .xirang/references/quality/reach.md\nDefault reach' });
+    const custom = path.join(tempDir, 'my guidance.md');
+    const body = '# Custom\n\n  exact <content> & spaces\n';
+    fs.writeFileSync(custom, body);
+    writeConfig({ decomposition: custom });
+    expect(await read('decomposition')).toMatchObject({ exitCode: 0, stdout: `# decomposition: ${custom}\n${body}` });
+    writeConfig({ reach: 'my guidance.md' });
+    expect(await read('reach')).toMatchObject({ exitCode: 0, stdout: `# reach: my guidance.md\n${body}` });
+    writeConfig();
+    fs.unlinkSync(path.join(tempDir, '.xirang', 'references', 'quality', 'reach.md'));
+    expect(await read('reach')).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
+  });
+
+  it.each(['reach', 'decomposition'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
+    installDefaultReach();
+    const config = path.join(tempDir, '.xirang', 'config.yaml');
+    for (const [file, migrateBareName] of [
+      ['method', true], ['method.md', true], ['docs/method.md', false],
+    ] as const) {
+      fs.writeFileSync(config, stringify({ schema: 'semantic-model', [field]: file }));
+      const result = await runCLI(['config', 'project', '--read', field], { cwd: tempDir });
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain(field);
+      expect(result.stderr).toContain(file);
+      const actions = result.stderr.match(/^Agent actions: (.+)$/m)?.[1].split(',').map(action => action.trim());
+      const expected = ['do-not-substitute-policy', 'report-to-user', 'stop-dependent-work'];
+      if (migrateBareName) expected.push('replace-bare-name-with-file-path');
+      expect(actions?.sort()).toEqual(expected.sort());
+    }
+  });
+
   it('selects isolated stage rules and diagnoses invalid stages without losing valid content', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
     const source = stringify({ configVersion: 1, schema: 'semantic-model', stageRules: {
-      explore: ['One question\nKeep <content>'], apply: ['Scope', 123, ''], snack: [], optimizer: ['Unsupported'],
+      explore: ['One question\nKeep <content>'], apply: ['Scope', 123, ''], snack: [], planner: ['Unsupported'], optimizer: ['Optimize'], reviewer: ['Review'], experimenter: ['Experiment'],
     }, rules: { design: ['Artifact rule'] } });
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
     const selected = await runCLI(['config', 'project', '--select', 'stageRules.explore', '--json'], { cwd: tempDir });
     expect(selected.exitCode).toBe(0);
     expect(JSON.parse(selected.stdout)).toEqual({ stageRules: { explore: ['One question\nKeep <content>'] } });
     const warnings = selected.stderr.trim().split('\n').map(line => JSON.parse(line));
-    for (const field of ["stageRules stage 'optimizer'", 'stageRules.apply']) {
+    for (const field of ["stageRules stage 'planner'", 'stageRules.apply']) {
       expect(warnings).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field) }));
     }
 
@@ -84,13 +128,14 @@ describe('config command integration', () => {
     expect(JSON.parse(combined.stdout)).toEqual({ stageRules: { apply: ['Scope'] }, rules: { design: ['Artifact rule'] } });
     const empty = await runCLI(['config', 'project', '--select', 'stageRules.snack', '--json'], { cwd: tempDir });
     expect(JSON.parse(empty.stdout)).toEqual({ stageRules: { snack: [] } });
-    const bad = await runCLI(['config', 'project', '--select', 'stageRules.optimizer', '--json'], { cwd: tempDir });
+    const bad = await runCLI(['config', 'project', '--select', 'stageRules.planner', '--json'], { cwd: tempDir });
     expect(bad.exitCode).not.toBe(0);
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).effective.stageRules).toEqual({ explore: ['One question\nKeep <content>'], apply: ['Scope'], snack: [] });
+    expect(JSON.parse(checked.stdout).effective.stageRules).toEqual({ explore: ['One question\nKeep <content>'], apply: ['Scope'], snack: [], optimizer: ['Optimize'], reviewer: ['Review'], experimenter: ['Experiment'] });
     const fields = checked.stderr.trim().split('\n').map(line => JSON.parse(line).field);
-    expect(fields).toEqual(expect.arrayContaining(['stageRules.optimizer', 'stageRules.apply.1', 'stageRules.apply.2']));
+    expect(fields).toEqual(expect.arrayContaining(['stageRules.planner', 'stageRules.apply.1', 'stageRules.apply.2']));
     expect(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8')).toBe(source);
   });
 
@@ -122,6 +167,7 @@ describe('config command integration', () => {
     const source = 'configVersion: 1\nschema: semantic-model\napply:\n  defaultIsolaton: branch\nrules:\n  unknown: [Rule]\n';
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
     fs.writeFileSync(path.join(dir, 'config.yml'), 'ignored: true\n');
+    installDefaultReach();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -143,6 +189,7 @@ describe('config command integration', () => {
     const source = stringify({ configVersion: 1, schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, rules: { 'semantic-delta': ['A < B\nsecond line'], proposal: ['Other'] } });
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, source);
+    installDefaultReach();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
     const report = JSON.parse(result.stdout);
@@ -170,6 +217,7 @@ describe('config command integration', () => {
     fs.mkdirSync(dir);
     const file = path.join(dir, 'config.yaml');
     if (source !== undefined) fs.writeFileSync(file, source);
+    installDefaultReach();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -192,6 +240,7 @@ describe('config command integration', () => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source);
+    installDefaultReach();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -208,6 +257,7 @@ describe('config command integration', () => {
     const source = 'configVersion: "1"\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source);
+    installDefaultReach();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ checkable: true, valid: false });
@@ -228,10 +278,11 @@ describe('config command integration', () => {
     const project = await runCLI(['config', 'project', '--select', 'context', '--json'], { cwd: tempDir });
     expect(project.exitCode).toBe(0);
     expect(JSON.parse(project.stdout)).toEqual({ context: 'retained' });
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout)).toMatchObject({ checkable: true, effective: {
-      context: 'retained', decomposition: '.xirang/references/xirang-semantic-refinement.md',
+      context: 'retained', decomposition: 'xirang-semantic-refinement.md',
     } });
     const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues.map(issue => [issue.field, issue.code])).toEqual([
@@ -246,8 +297,9 @@ describe('config command integration', () => {
     const file = path.join(dir, 'config.yaml');
     const source = 'configVersion: 2\noptimization: &opt {loop: *opt, enabled: true}\ncontext: retained\ndecomposition: present.md\n';
     fs.mkdirSync(references, { recursive: true });
-    fs.writeFileSync(path.join(references, 'present.md'), 'Guidance');
+    fs.writeFileSync(path.join(tempDir, 'present.md'), 'Guidance');
     fs.writeFileSync(file, source);
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode, checked.stderr).toBe(0);
     const report = JSON.parse(checked.stdout);
@@ -266,6 +318,7 @@ describe('config command integration', () => {
     const source = 'configVersion: &v [*v]\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     const report = JSON.parse(checked.stdout);
@@ -284,6 +337,7 @@ describe('config command integration', () => {
     const source = 'configVersion: !wrong 1\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout)).toMatchObject({ checkable: true, valid: false });
@@ -295,7 +349,7 @@ describe('config command integration', () => {
     ]));
     const projected = await runCLI(['config', 'project', '--select', 'decomposition', '--json'], { cwd: tempDir });
     expect(projected.exitCode).toBe(0);
-    expect(JSON.parse(projected.stdout)).toEqual({ decomposition: '.xirang/references/xirang-semantic-refinement.md' });
+    expect(JSON.parse(projected.stdout)).toEqual({ decomposition: 'xirang-semantic-refinement.md' });
     expect(projected.stderr.trim().split('\n').map(line => JSON.parse(line))).toContainEqual(
       expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining('!wrong') }),
     );
@@ -315,6 +369,7 @@ describe('config command integration', () => {
     const projected = await runCLI(['config', 'project', '--select', 'git.commitMessage', '--json'], { cwd: tempDir });
     expect(projected.exitCode).toBe(0);
     expect(JSON.parse(projected.stdout)).toEqual({ git: { commitMessage: { boundary: 'existing.md' } } });
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout)).toMatchObject({ effective: { git: { commitMessage: { boundary: 'existing.md' } } } });
@@ -331,6 +386,7 @@ describe('config command integration', () => {
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ configVersion: 1, context: 'Keep my background', apply: { defaultIsolation: 'worktree' } });
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout).fields).toContainEqual(expect.objectContaining({ path: 'context', value: 'Keep my background', source: 'explicit' }));
@@ -352,6 +408,7 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source);
     const queried = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     const effective = JSON.parse(queried.stdout);
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     const report = JSON.parse(checked.stdout);
     expect(effective.apply).toEqual({ defaultIsolation: expected });
@@ -372,6 +429,7 @@ describe('config command integration', () => {
     const file = path.join(dir, 'config.yaml');
     const source = stringify({ configVersion: 1, schema, rules: { unknown: ['Rule'], proposal: ['', 123, 'Valid'] } });
     fs.writeFileSync(file, source);
+    installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     const fields = checked.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(issue => issue.severity === 'error').map(issue => issue.field);
@@ -389,6 +447,7 @@ describe('config command integration', () => {
     const { setNestedValue } = await import('../../src/core/config-schema.js');
     setNestedValue(value, key, true);
     fs.writeFileSync(path.join(dir, 'config.yaml'), stringify(value));
+    installDefaultReach();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line))).toContainEqual(expect.objectContaining({ field: key, severity: 'error' }));
   });
@@ -619,7 +678,8 @@ rules:
       schema: 'semantic-model',
       proseLanguage: '中文',
       context: 'Project context',
-      decomposition: '.xirang/references/xirang-project-decomposition.md',
+      reach: '.xirang/references/quality/reach.md',
+      decomposition: 'xirang-project-decomposition',
       architecture: {
         outline: {
           definitionDepth: 2,
@@ -659,6 +719,7 @@ rules:
       ...configured,
       ...(configured ? {
         decomposition: '.xirang/references/model/decomposition.md',
+        reach: '.xirang/references/quality/reach.md',
       } : {}),
       git: { merge: { strategy: 'no-ff' }, branch: { deleteAfterArchive: false } },
       architecture: { outline: { definitionDepth: 2 } },

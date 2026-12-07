@@ -1,6 +1,5 @@
 import {
   PROJECT_CONFIG_FUNCTIONAL_DEFAULTS,
-  resolveDecompositionPath,
   type ProjectConfig,
 } from './project-config.js';
 
@@ -10,6 +9,7 @@ export interface NormalizedProjectConfig {
   proseLanguage?: string;
   context?: string;
   decomposition?: string;
+  reach?: string;
   architecture: {
     outline: {
       definitionDepth: number;
@@ -79,7 +79,8 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     schema: normalizeString(config.schema) ?? 'semantic-model',
     proseLanguage: normalizeString(config.proseLanguage),
     context: config.context,
-    decomposition: config.decomposition ? resolveDecompositionPath(config.decomposition) : undefined,
+    decomposition: config.decomposition,
+    reach: config.reach,
     architecture,
     apply,
     git,

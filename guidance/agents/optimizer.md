@@ -26,6 +26,8 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 {{internal-common-prerequisite}}
 
+{{stage-rule-entry}}
+
 {{model-context-entry}}
 
 {{test-quality-entry}}

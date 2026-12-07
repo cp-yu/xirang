@@ -44,7 +44,7 @@ describe('explore template integration', () => {
       'xirang arch outline --format markdown',
       'xirang arch query <identity> --json',
       'xirang arch snapshot --format json',
-      'xirang config project --select decomposition --json',
+      'xirang config project --read decomposition',
       'xirang record list --json',
     ]) expect(template).toContain(command);
     expect(template).not.toContain('xirang-decomposition-use.md');

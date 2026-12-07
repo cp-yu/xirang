@@ -32,7 +32,7 @@ Implement tasks from an Xirang change.
 
 {{common-prerequisite}}
 
-Read this stage's additional guidance with `xirang config project --select stageRules.apply --json`. Apply only this stage's rules under common's configuration scope.
+{{stage-rule-entry}}
 
 {{test-quality-entry}}
 

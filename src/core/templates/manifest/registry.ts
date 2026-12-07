@@ -20,6 +20,8 @@ import type { WorkflowManifestEntry } from './types.js';
 // Manifest entries
 // ---------------------------------------------------------------------------
 
+export const INTERNAL_ROLE_KEYS = ['reviewer', 'optimizer', 'experimenter'] as const;
+
 const MANIFEST_ENTRIES: readonly WorkflowManifestEntry[] = [
   {
     workflowId: 'propose',

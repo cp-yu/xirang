@@ -15,7 +15,7 @@ Build the project Xirang Semantic Model from user-authorized intent and evidence
 
 {{common-prerequisite}}
 
-Read this stage's additional guidance with `xirang config project --select stageRules.build --json`. Apply only this stage's rules under common's configuration scope.
+{{stage-rule-entry}}
 
 {{business-specification-standard-root}}
 
