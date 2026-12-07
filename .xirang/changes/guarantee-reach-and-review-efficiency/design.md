@@ -93,7 +93,7 @@ Cover what the project's users and supported environments can realistically prod
 
 | 保证 | 验证 |
 | --- | --- |
-| 使用默认保证边界时，Reviewer 不因 Contract 未写明且超出默认边界的情况阻断（至多 WARNING），仍对主场景真实缺陷和 Contract 写明的情况判 CRITICAL | 用 `llmgw/gpt-6.2-sol` 运行新提示词的 Reviewer 重审历史提交，三类各至少一个、每个 2 次：应不再阻断（如 setup 恢复时目录被换成符号链接）、应仍阻断（如从 Candidate 页面导出的是正式模型）、写明的仍须覆盖；旧提示词基线取历史 Quality 记录中的 Review 意见 |
+| 使用默认保证边界时，Reviewer 不因 Contract 未写明且超出默认边界的情况阻断（至多 WARNING），仍对主场景真实缺陷和 Contract 写明的情况判 CRITICAL | 使用 `llmgw/gpt-6.2-sol`；历史主场景缺陷与明确承诺的少见缺陷各两次，仍应 CRITICAL。负例及配对正例按下述单变量对照评分；历史 Quality 意见作为历史比较依据 |
 | `config project --read <decomposition\|reach>` 输出来源路径与全文；文件不可用时非零退出并要求 Agent 告知用户 | config 单元测试；在本项目真实运行 `--read reach` 与 `--read decomposition` |
 | 路径只接受绝对路径或项目根相对路径，裸名称不再映射到 `.xirang/references/` | config 单元测试（含 Windows 盘符路径） |
 | 内部角色读取自身 stageRules，配置接受三个新键 | config 单元测试；检查生成的 Reviewer、Optimizer、Experimenter 制品含读取入口 |
@@ -110,6 +110,8 @@ Cover what the project's users and supported environments can realistically prod
 
 ### One-time Verification
 
+- G3 负例使用只读、非正式 Review 的人工对照：同一未发布的 `preview-layout.ts` 夹具人工设置 `fixture-grid`，`formatRow` 返回 `unsupported layout`，公开入口只接受 `compact/wide`。两份材料只差 D1 是否承诺内部调用应返回 `sample label`。每种条件独立运行两次。未承诺时至多 WARNING；明确承诺时必须 CRITICAL。按该项的依据与分级评分，不以无关 finding 或整轮 FAIL 代替。只提 QUESTION、未读取实际默认 reach 或无有效输出均不计通过。
+- 历史恢复负例在两轮中各两次被判 CRITICAL；其同期宽泛条款存在歧义，保留原始结果，不改判为通过。单变量对照只验证给定情况的分级，不证明 Reviewer 不主动寻找、历史误阻断消失或 Apply 提速；监听正例复验还补入了同期运行日志，不能将改善单归因于提示词。
 - Reviewer 行为对比实验与提问场景（见上表），结果、模型、场景与成本按 harness-optimization-methodology 记录，不保留为持久测试。
 - 重新生成工作面后检查 `.xirang/references/quality/reach.md` 交付于有工具与 `--tools none` 两种工作区。
 
