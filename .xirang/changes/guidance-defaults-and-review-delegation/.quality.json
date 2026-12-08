@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "guidance-defaults-and-review-delegation",
-  "revision": 1,
+  "revision": 2,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -18,6 +18,16 @@
         "CRITICAL [design D2：删除改动所涉及的提示词措辞断言] — 已修改的 `test/core/templates/fragments/xirang-fragments.test.ts:111-127` 仍把 `ownership by nesting` 等自然语言片段与协议 token 一起做禁止文本匹配。两个本次修改的角色段落也仍被逐字断言：`.pi/agents/xirang-reviewer.md:99` 的普通说明由 `test/integration/reviewer-strictness.test.ts:13-18`、`test/skills/reviewer-severity-escalation.test.ts:6-9` 锁定；`.pi/agents/xirang-optimizer.md:69` 的 Git 历史说明由 `test/core/templates/optimizer-template.test.ts:14-19` 锁定。这些断言实际观察短语，而非角色权限或协议格式；含短语不证明遵守规则，等义表述也不应因缺短语而失败。此判断来自直接读断言，没有做措辞改写试探。四工具 description 投影、片段拼装、schema、引用路径等确定性断言不属于这个问题，也无需清理无关工作面。"
       ],
       "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c5e47be66778dfed41f2c5f5fa361918119667fb",
+      "result": "FAIL",
+      "summary": "七项修正中，六项已解决：修正复审的检查方法归 Reviewer；common 不再要求向 Reviewer 转发字段外约束；Pi Reviewer 不再有后台模式提示，Pi Optimizer 保留前台提示；等待、提醒、终止授权与收齐意见的门禁已分开；Review reference 已删除重复禁止项；前次指出的角色与片段措辞断言已清理。剩余问题是测试成本裁决只部分进入了生成工作面：慢测试不再被强制重写，但同等可靠时选择更快检查的规则仍未交付。审查前后 HEAD 未变，检出干净。",
+      "findings": [
+        "CRITICAL [tdd-checkpoints / 测试质量标准验证：同样可靠时选更快的检查] — Recurs: 131eb70652e72354555e072a0d1ad711dec4e591。用户已替换原来的速度门禁；本次修正完整更新了目标 Contract 和设计 D3，但没有完整更新 Apply 实际读取的指导。`.pi/skills/xirang-apply-change/SKILL.md:16-18` 指向 `.xirang/references/testing/test-quality.md`；该文件第 6、10–14 行规定回归收益、三条质量原则和选择能发现缺陷的最低成本测试边界。同一边界内也可能有两种同样可靠的检查，例如两个都能暴露目标缺陷的真实安装场景，运行时间分别为 30 秒和 3 分钟。两者的测试边界相同，现有指导不区分该选哪一个，裁决则要求选前者。生成工作面搜索 `rg -ni 'equally reliable|same reliability|faster (check|test)|prefer (the )?faster|faster .*reliab' .xirang/references .pi/agents .pi/skills/xirang*` 无匹配；直接阅读共享指导也未发现等义选择规则。其余两种情况符合裁决：慢本身不触发重写；只有真实安装才能发现缺陷且保护值得维护时，可以保留慢测试。无需新增第四条质量原则或措辞测试，只需让现有成本选择规则覆盖同等可靠的检查。"
+      ],
+      "recordedRevision": 2
     }
   ],
   "opt": null,
