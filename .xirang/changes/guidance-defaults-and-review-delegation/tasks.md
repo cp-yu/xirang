@@ -25,7 +25,7 @@
   - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
   - Verify: 规则只在共享的 `implementation/coding.md` 中出现一次，Apply、Reviewer、Optimizer 都能从各自入口读到。
 
-- [ ] G4: 主 Agent 只按子代理制品 description 所列字段委派 Reviewer 与 Optimizer
+- [x] G4: 主 Agent 只按子代理制品 description 所列字段委派 Reviewer 与 Optimizer
   - Contract: `skill-generation` / Section "阶段指导渐进开放"
   - Contract: `reviewer-protocol` / Section "Reviewer 角色与硬约束"
   - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"
