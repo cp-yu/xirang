@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "mechanism-embedded-contracts",
-  "revision": 4,
+  "revision": 8,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -47,8 +47,35 @@
         "QUESTION [element-contract / 承诺随机制表达: “该要求适用于全部 Element Contract，与 contractFormat 无关”] — 规范适用范围与 Agent 实际遵循的证据范围不同。自然语言输入和模型输出可以持续产生新组合；本次按用户已裁定的边界，检查所有已改规范和指导是否一致，实际行为仅判断 ef14d326 与 f7689777e 的两个场景、每版各两次。八份样本支持概念稿机制分组局部改善、业务稿持平，不证明最终指导在其他场景下被遵循或完整保真。不需要补抽；上项判据冲突在这一边界内即可确认。"
       ],
       "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "a193977dae39d950e865a66ca04a4c9dfcc1a2e8",
+      "result": "PASS",
+      "summary": "841ecf424 全量审查的唯一阻塞项已修复。Expected 中的 acceptance-case / 由机制推出并具有信息增量 与 business-specification-standard / 验收案例作为 TDD 依据 现在区分了两个问题：案例只能写在 Key Acceptance Cases；其结果可以由本 Contract 中一项或多项适用规则推出，不受规则所在 Section 限制。按此判据，桌面和移动视口案例可依据独立 +N 中的边界与滚动规则，只读案例可依据 Scope 中禁止编辑和保存的规则，均不必把规则抄回 Business Logic（.xirang/model/elements/xirang-contract-delivery.md:18–20、38–40、154–165、179–183）。无依据或无信息增量的案例仍不能保留，业务规格至少一个非空案例的门禁未放宽。写作、Record 编译和 Build 审查入口与目标一致。本轮未修改历史模型、CLI 或测试，未补抽 Agent 样本；审查期间 HEAD 未变。",
+      "findings": [],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "a193977dae39d950e865a66ca04a4c9dfcc1a2e8",
+      "result": "PASS",
+      "summary": "已从基线 ef14d326 独立审查整个累计 Change，核对绑定 Record、8 个变更 Element 的 Expected 内容、G1–G4 和 D1–D6。未发现阻塞项。四份样板、写作与 Record 编译指导、Build 审查清单现在区分了两件事：案例只能写在 Key Acceptance Cases，但判定依据可来自本 Contract 的任何适用规则。以自提预约的备货例外、独立 +N 中的视口约束和 Scope 中的只读约束核对，均无需重复规则。Build 对原样沿用 Contract 的豁免仅限新判据，BLOCKER/HIGH 门禁不变。公开登录样例按业务 Kind 校验通过，去掉必需 Section 或案例、留空案例、错置案例均得到相应诊断；普通 Kind 有无验收区均可通过。Formal、Expected 和 Change 校验均退出 0。HEAD 全量测试日志为 2895 通过、1 失败、2 跳过；唯一失败与基线的额外 reach 诊断相同，不是全绿。复核结束时 HEAD 未变。",
+      "findings": [
+        "QUESTION [element-contract / 承诺随机制表达: “该要求适用于全部 Element Contract，与 contractFormat 无关”] — 规范适用全部 Contract，不等于已有证据能证明 Agent 对任意自然语言输入都遵循。按用户已裁定的边界，guidance/references/model/authoring.md:21–26、guidance/references/model/business-specification.md:39–57、guidance/references/records/compile.md:6–8 和 guidance/references/build/review.md:13–16,42–44 支持对最终指令内容的判断；实际模型校验支持对 CLI 结果的判断。Agent 实际撰写行为仅由 ef14d326 与 f7689777e 的八份固定稿支持：概念稿的机制分组有所改善；四份业务稿均保留 17:30、17:31 和已备货时 17:05 的三个确认结果，未显示额外改善。没有最终版本的行为采样，不能由文本投影或 CLI 通过推断普遍遵循或完整保真；不要求补抽。"
+      ],
+      "recordedRevision": 6
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "用户限定本轮为定点修正，本次没有运行时代码变更；在已独立核对的文档和语义样板上再开优化轮会超出本次修正所需的投入。"
+  },
+  "seal": {
+    "commit": "a193977dae39d950e865a66ca04a4c9dfcc1a2e8",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "本次 Change 的结构门禁、样板正反例、生成面与变更回归；不含用户已裁决的历史 reach 夹具断言。全套 Vitest 实际 2895 通过、1 个基线失败、2 跳过，非全绿。",
+    "assessment": "完整独立审查通过。Formal、Expected、Change 校验退出 0；验收区位置与判定依据已分别核对。固定行为实验仅支持旧变体样本下的有限结论，不证明最终指令普遍被遵循。"
+  }
 }
