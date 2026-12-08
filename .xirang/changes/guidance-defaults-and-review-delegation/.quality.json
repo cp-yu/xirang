@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "guidance-defaults-and-review-delegation",
-  "revision": 4,
+  "revision": 6,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -46,6 +46,24 @@
         "CRITICAL [agent-prompt-guidance / 可信证据与持久测试取舍: prompt meaning and wording are assessed once, not guarded by persistent wording assertions] — The target requires prompt meaning and wording to be evaluated once on the generated surface and says tests for prompts changed by this Change should have their wording assertions removed. The unchanged assertion at `test/skills/reviewer-skill-content.test.ts:37` checks that the Reviewer prompt does not contain the exact sentence “Pi callers must run this Reviewer in the background.” The Reviewer prompt and its invocation guidance changed in this Change, so this assertion is a persistent wording check for an affected prompt and should have been removed. It does not establish a behavioral generation guarantee."
       ],
       "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "a865cb13cf0ff3831a5319c46f41d601388cde74",
+      "result": "PASS",
+      "summary": "已确认 15f5b4ae5 的唯一 finding 已修复。`git grep -nF 'Pi callers must run this Reviewer in the background' HEAD -- test` 无匹配。修正后的测试保留了意见 schema、checkout 资格判定和跨工具生成一致性检查。独立验证了四种工具生成的 Reviewer 与 Optimizer description、三个 checkout 判定样例及意见 schema。Pi Reviewer 的调用方式仍由主 Agent 选择，Pi Optimizer 保留前台调用指导。复审结束时 HEAD 未变，检出干净。",
+      "findings": [],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "a865cb13cf0ff3831a5319c46f41d601388cde74",
+      "result": "FAIL",
+      "summary": "发现一处阻塞问题：Propose 编写 design.md 时仍会要求用户重复裁决可由已确认约束确定的选择。其余关键路径已有对应证据，包括四种工具的角色 description、Codex 实际派发、共享验证指导及四步 partial Review。审查期间 HEAD 保持不变。",
+      "findings": [
+        "CRITICAL [propose / 查缺补漏与决策确认：成文中发现的待决事项 SHALL 按共享决策分级处理] — common 要求 Agent 自行处理可推导的选择并报告依据（.pi/skills/xirang-common/SKILL.md:70-73），Propose 入口也采用该分级（.pi/skills/xirang-propose/SKILL.md:44-49）。但正常起草路径要求读取对应制品的指导（.xirang/references/propose/drafting.md:27-32），而 design 指导明确规定重大业务或架构权衡须先询问用户（.xirang/references/artifacts/design.md:26）。例如，用户已确认只有数据持久化后才能回报成功，项目证据也已表明异步确认不能满足该约束。选择同步确认可由这两项依据确定，却仍落入 design 指导的延迟与持久性架构权衡条款。真正改变已确认承诺或依据不足的选择仍应询问，普通可推导细节也已有正确指导。这里确认的是同一起草入口同时给出了相冲突的指令；实际模型是否再次发问未经观测。现有派发实验覆盖 Apply 调用 Reviewer，无法发现这一 Propose 问题。"
+      ],
+      "recordedRevision": 6
     }
   ],
   "opt": null,
