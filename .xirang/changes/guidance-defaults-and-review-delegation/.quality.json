@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "guidance-defaults-and-review-delegation",
-  "revision": 2,
+  "revision": 4,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -28,6 +28,24 @@
         "CRITICAL [tdd-checkpoints / 测试质量标准验证：同样可靠时选更快的检查] — Recurs: 131eb70652e72354555e072a0d1ad711dec4e591。用户已替换原来的速度门禁；本次修正完整更新了目标 Contract 和设计 D3，但没有完整更新 Apply 实际读取的指导。`.pi/skills/xirang-apply-change/SKILL.md:16-18` 指向 `.xirang/references/testing/test-quality.md`；该文件第 6、10–14 行规定回归收益、三条质量原则和选择能发现缺陷的最低成本测试边界。同一边界内也可能有两种同样可靠的检查，例如两个都能暴露目标缺陷的真实安装场景，运行时间分别为 30 秒和 3 分钟。两者的测试边界相同，现有指导不区分该选哪一个，裁决则要求选前者。生成工作面搜索 `rg -ni 'equally reliable|same reliability|faster (check|test)|prefer (the )?faster|faster .*reliab' .xirang/references .pi/agents .pi/skills/xirang*` 无匹配；直接阅读共享指导也未发现等义选择规则。其余两种情况符合裁决：慢本身不触发重写；只有真实安装才能发现缺陷且保护值得维护时，可以保留慢测试。无需新增第四条质量原则或措辞测试，只需让现有成本选择规则覆盖同等可靠的检查。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "15f5b4ae5b0c5a03c80fa3a87d869e66730e5810",
+      "result": "PASS",
+      "summary": "上轮唯一未解决的 finding 已修复。Apply 入口（`.pi/skills/xirang-apply-change/SKILL.md:18`）指向共享指导；生成后的 `.xirang/references/testing/test-quality.md:14` 明确要求：两种检查同样可靠地发现目标缺陷时，优先选更快的。这也覆盖同一测试边界内的选择。若只有真实安装能发现缺陷，就没有同等可靠的更快替代；回归保护值得维护时，可以保留慢测试。速度未成为重写门禁，第 10–12 行仍只有三项质量原则。审查前后 HEAD 未变，检出干净。",
+      "findings": [],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "15f5b4ae5b0c5a03c80fa3a87d869e66730e5810",
+      "result": "FAIL",
+      "summary": "The cumulative Change was reviewed at HEAD 15f5b4ae5b0c5a03c80fa3a87d869e66730e5810. The delegation experiment supports the claimed Codex description visibility and field-only dispatch for its tested setup. One prompt-wording assertion tied to the changed Reviewer prompt remains, contrary to the agreed test-maintenance rule.",
+      "findings": [
+        "CRITICAL [agent-prompt-guidance / 可信证据与持久测试取舍: prompt meaning and wording are assessed once, not guarded by persistent wording assertions] — The target requires prompt meaning and wording to be evaluated once on the generated surface and says tests for prompts changed by this Change should have their wording assertions removed. The unchanged assertion at `test/skills/reviewer-skill-content.test.ts:37` checks that the Reviewer prompt does not contain the exact sentence “Pi callers must run this Reviewer in the background.” The Reviewer prompt and its invocation guidance changed in this Change, so this assertion is a persistent wording check for an affected prompt and should have been removed. It does not establish a behavioral generation guarantee."
+      ],
+      "recordedRevision": 4
     }
   ],
   "opt": null,
