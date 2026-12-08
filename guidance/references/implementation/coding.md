@@ -3,7 +3,7 @@
 ---
 ## Guarantee check
 
-Judge each Contract guarantee by its observable outcome from the user's starting point, including where the Contract requires different outcomes. Use the reach stated by the Contract and design decisions; for conditions they leave unstated, follow `xirang config project --read reach`. A general outcome does not by itself establish every combination of preconditions. When bounding an open-ended guarantee, retain the finite cases it expressly promises. Within that reach, enumerate how the implementation can satisfy or break it. Do not search beyond that reach; a case you notice anyway is at most a non-blocking WARNING.
+Judge each Contract guarantee by its observable outcome from the user's starting point, including where the Contract requires different outcomes. Use the reach stated by the Contract and design decisions; for conditions they leave unstated, follow `xirang config project --read reach`. A general outcome does not by itself establish every combination of preconditions. When bounding an open-ended guarantee, retain the finite cases it expressly promises. Within that reach, enumerate how the implementation can satisfy or break it. Treat a case beyond the main use as within reach only when you can name the user action or supported environment that realistically produces it; do not search for other cases, and report one you notice anyway as at most a non-blocking WARNING.
 
 To identify open-ended reach, read `.xirang/references/quality/open-ended-reach.md`.
 

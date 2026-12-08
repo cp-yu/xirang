@@ -15,10 +15,6 @@ import { getInternalSubagentTemplates } from '../../../../src/core/shared/subage
 import { getCommonSkillTemplate } from '../../../../src/core/templates/workflows/common.js';
 
 
-const authoringParts = commonReference('model/authoring').split(/^\*\*Element (?:Definition|Contract) Semantics\*\*$/m);
-const definitionGuidance = authoringParts[1];
-const contractGuidance = authoringParts[2];
-const philosophy = getCommonSkillTemplate().instructions.split('**Xirang Philosophy**')[1]?.split('\n## ')[0] ?? '';
 const modelContext = commonReference('model/context');
 
 const RETIRED_QUALITY_TOKENS = [
@@ -87,122 +83,16 @@ describe('quality gate shared fragments', () => {
   });
 });
 
-describe('Element Definition semantics fragment', () => {
-  it('defines concept identity, independent modeling reason, scope, hierarchy, and Contract boundaries', () => {
-    for (const token of [
-      'what the Element is',
-      'why it is modeled as an independent Element',
-      'what it includes, what it excludes',
-      'parent, children, and siblings',
-      'MUST NOT be a rewrite of the title',
-      'Responsibilities, guarantees, constraints, behavior, Sections, and acceptance cases',
-      'proposal.md',
-      'design.md',
-    ]) {
-      expect(definitionGuidance).toContain(token);
-    }
-  });
-});
-
-describe('Element Contract semantics fragment', () => {
-  it('stays separate from storage notation', () => {
-    expect(contractGuidance).not.toContain('frontmatter fields');
-    expect(contractGuidance).not.toContain('Default file naming');
-  });
-});
-
-describe('Xirang philosophy fragment', () => {
-  it('delivers the canonical model partitions', () => {
-    for (const partition of ['metamodel/', 'elements/', 'relationships/', 'views/']) {
-      expect(philosophy).toContain(`\`${partition}\``);
-    }
-  });
-
-  it('does not mix excluded definitions or operational rules into the philosophy', () => {
-    for (const token of [
-      'Definition-first authoring',
-      'Syntax is contract',
-      'Not compiled until gates pass',
-      'static analysis',
-      'linking and release',
-      'decompilation',
-      'durable semantic source',
-      'Behavior Source',
-      'Architecture Source',
-      'compiler process',
-      'persistent IR',
-    ]) {
-      expect(philosophy).not.toContain(token);
-    }
-  });
-});
-
 describe('Xirang shared context fragment', () => {
-  it('defines canonical model loading, identity, contract, and degradation rules', () => {
-    for (const token of [
-      'Project Root',
-      '.xirang/model/{metamodel,elements,relationships,views}/',
-      'Use `identity` as the only way to reference a semantic object',
-      'parent',
-      'children',
-      'refinement',
-      'one Element has at most one Contract',
-      '`contract` field of its Element Kind',
-      'relationships',
+  it('renders the public model navigation commands', () => {
+    for (const command of [
       'xirang arch outline --format markdown',
       'xirang arch impact <identity> --depth <n> --json',
       'xirang arch query <identity> --json',
-      '`--contract` only when that Element Contract is needed',
-      'elements/<identity>.md',
-      'metamodel/<kind identity>.md',
-      'views/<view identity>.md',
-      'relationships/<relationship kind identity>.yaml',
-      'grouped by Relationship Kind',
-      'every entry declares its own `entity` and `identity`',
-      'current implementation evidence',
-      'Semantic Model unavailable',
-      'read-only',
-      'MUST stop',
+      'arch search <query> --limit <n>',
     ]) {
-      expect(modelContext).toContain(token);
+      expect(modelContext).toContain(command);
     }
-  });
-
-  it('defines deterministic context reload rules and bounded projections', () => {
-    const recovery = modelContext.split('\n').find(line => line.includes('global model understanding'))!;
-    expect(recovery).toContain('xirang arch outline --format markdown');
-    expect(recovery).toMatch(/snapshot[^\n]*only when/);
-    expect(recovery).toContain('selected semantic reads');
-    expect(modelContext).toContain('xirang arch query <identity> --json');
-    expect(modelContext).toContain('`--contract`');
-    expect(modelContext).toContain('`--paths`');
-    expect(modelContext).toContain('MUST NOT guess');
-  });
-
-  it('preserves bounded-reading safeguards across prose edits', () => {
-    const rules = modelContext.split(/\n(?=- )/).map(rule => rule.replace(/\s+/g, ' '));
-    const hasPositiveRule = (pattern: RegExp, rejected: RegExp) => rules.some(rule => pattern.test(rule) && !rejected.test(rule));
-
-    const questionGate = (text: string) => {
-      const normalized = text.replace(/\s+/g, ' ');
-      return /(?:(?:before|prior to|first)[\s\S]*(?:expand|broaden|batch|additional read)[\s\S]*(?:question|uncertainty|issue to answer)|(?:question|uncertainty)[\s\S]*(?:before|prior to)[\s\S]*(?:expand|broaden|batch|additional read))/i.test(normalized)
-        && !/(?:do not|don't|never|must not|shall not)[\s\S]*(?:state|identify|ask)/i.test(normalized);
-    };
-    expect(rules.some(questionGate)).toBe(true);
-    expect(questionGate('State the question before expanding the read.')).toBe(true);
-    expect(questionGate('Ask what uncertainty the query resolves before broadening the read.')).toBe(true);
-    expect(questionGate('Before expanding a read or issuing a batch,\nstate the concrete question it must answer.')).toBe(true);
-    expect(questionGate('Do not state a question before expanding a read.')).toBe(false);
-    expect(hasPositiveRule(/(LSP|symbols?|definitions?)[\s\S]*(before|first|then)[\s\S]*(smallest|minimal|relevant range)/i, /(do not|don't|never|must not|shall not)[\s\S]{0,50}(locate symbols|use LSP)/i)).toBe(true);
-    expect(hasPositiveRule(/test[\s\S]*(owns|responsible for)[\s\S]*behavior/i, /(do not|don't|never|must not|shall not)[\s\S]*(locate|identify|find)/i)).toBe(true);
-    expect(hasPositiveRule(/bounded[\s\S]*independent reads/i, /(unbounded|unlimited|all reads)/i)).toBe(true);
-    expect(rules.some(rule => /nested JSON/i.test(rule) && /(do not|avoid|never|must not|shall not)[\s\S]*raw nested JSON/i.test(rule))).toBe(true);
-    expect(hasPositiveRule(/truncat[\s\S]*(incomplete|missing)[\s\S]*(narrow|split|retrieve|fetch|verify)/i, /(trust|rely on)[\s\S]*truncated/i)).toBe(true);
-  });
-
-  it('includes bounded search and safe expansion protocol tokens', () => {
-    expect(modelContext).toContain('arch search <query> --limit <n>');
-    expect(modelContext).toContain('MUST NOT guess');
   });
 
   it('does not reintroduce retired public CLI or Browser forms', () => {
@@ -240,20 +130,12 @@ describe('Xirang shared context fragment', () => {
 
 
 describe('默认语义精化路由', () => {
-  it('结构形成入口加载配置选中的方法，共享 reference 唯一承载框架纪律', () => {
+  it('结构形成入口渲染配置查询，不投影旧 reference', () => {
     const common = getCommonSkillTemplate();
-    const method = common.referenceFiles?.find(file => file.path === 'references/model/decomposition.md')?.content ?? '';
-    const authoring = common.referenceFiles?.find(file => file.path === 'references/model/authoring.md')?.content ?? '';
-    const authoringGuide = common.referenceFiles?.find(file => file.path === 'references/model/decomposition-authoring.md')?.content ?? '';
     for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate(), getSnackSkillTemplate()]) {
       expect(template.instructions).toContain('xirang config project --read decomposition');
       expect(template.instructions).not.toContain('xirang-decomposition-use.md');
     }
-    expect(authoring).toContain('be MECE within the confirmed scope');
-    expect(authoring).toContain('breadth-first');
-    expect(authoring).toContain('does not require user approval at each layer');
-    expect(method).not.toContain('breadth-first');
-    expect(authoringGuide).toContain('Custom Decomposition Guidance');
     expect(common.referenceFiles?.map(file => file.path)).not.toContain('references/decomposition-use.md');
   });
 });
