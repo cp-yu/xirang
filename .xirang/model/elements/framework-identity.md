@@ -103,20 +103,6 @@ definition: Framework Identity 定义息壤开发框架的统一产品身份：�
   - 系统 SHALL 报告未找到 `.xirang/` 项目
   - SHALL NOT 自动迁移该 workspace
 
-### Section: Telemetry command identity SHALL 为 xirang
-
-Telemetry events SHALL 使用 `xirang` 作为 executable identity，并使用当前 command path 作为 command property。
-
-- **记录 setup**
-  - 用户执行 `xirang setup`
-  - telemetry SHALL 记录 command `setup`
-  - SHALL NOT 记录 `init`
-
-- **记录 Candidate subcommand**
-  - 用户执行 `xirang candidate validate`
-  - telemetry SHALL 记录完整 command path `candidate:validate`
-  - SHALL NOT 记录 Candidate paths、digest 或项目内容
-
 ### Section: Package.json bin entry SHALL 为 xirang
 
 npm package 的 bin entry SHALL 为 `xirang`。

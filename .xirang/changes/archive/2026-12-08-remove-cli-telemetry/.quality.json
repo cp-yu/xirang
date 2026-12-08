@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 5,
+  "changeId": "remove-cli-telemetry",
+  "revision": 3,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "b405dd048a32429fcbdabc2675b1cfaad61943bb",
+      "result": "PASS",
+      "summary": "Both goals are satisfied. The CLI entry point retains its color hook but no longer loads, enables, sends, or flushes usage telemetry (src/cli/index.ts:26–46). The retirement search found no telemetry paths in the shipped Xirang sources, dependency manifests, or active CLI docs. A read-only run with real PTY stdin independently confirmed normal expected output and error behavior, no request attempt, and no global config creation, even with the former telemetry variable set to 1. The supplied PTY evidence confirmed byte-for-byte preservation of current and legacy files. Windows behavior was checked by tracing the unchanged platform resolver and the removed shared hook, not by running on Windows.",
+      "findings": [
+        "WARNING [global-config / Key Acceptance Cases: upgrade preserves legacy telemetry fields] — The current update path rewrites a global file only for independently retired settings and preserves telemetry as an ordinary unknown field (src/core/update.ts:175–187; src/core/global-config.ts:101–127). The supplied PTY check covers an unchanged update when only telemetry is present, and the config tests cover generic unknown fields. A future regression that drops telemetry only when update already has a reason to rewrite the file would pass those checks. A persistent mixed-file case would protect against that data loss."
+      ],
+      "recordedRevision": 1
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本次是职责退役，删除后保留的根钩子只处理颜色，未改全局配置算法；额外优化会扩大本次兼容性验证与审查范围。"
+  },
+  "seal": {
+    "commit": "b405dd048a32429fcbdabc2675b1cfaad61943bb",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "根工作区全量 Vitest（155 文件，2859 通过，2 跳过）、构建、lint、依赖与打包清单、Linux 真实 PTY 与混合旧配置 update 场景。Windows 路径行为由审查追踪未改解析器和已删除的公共路径，未实机运行。",
+    "assessment": "全量独立 Review 通过。运行入口不再上报或写入遥测状态；正常配置行为及 --no-color 保持不变。对 Review 的非阻塞测试建议，额外验证了含旧 profile 与 telemetry 的文件升级时只清理本来已废弃的设置，保留遥测字段及旧路径文件；未增加持久测试。没有运行 Opt。"
+  }
+}

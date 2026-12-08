@@ -90,7 +90,6 @@
     "diff": "8.0.4",
     "fast-glob": "^3.3.3",
     "ora": "^8.2.0",
-    "posthog-node": "5.20.0",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
     "smol-toml": "1.9.1",

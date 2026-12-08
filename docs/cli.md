@@ -518,10 +518,10 @@ xirang config path
 xirang config list
 
 # Get a specific value
-xirang config get telemetry.enabled
+xirang config get featureFlags.example
 
 # Set a value
-xirang config set telemetry.enabled false
+xirang config set featureFlags.example false
 
 # Set a string value explicitly
 xirang config set user.name "My Name" --string
@@ -590,8 +590,6 @@ xirang completion uninstall
 
 | Variable | Description |
 |----------|-------------|
-| `XIRANG_TELEMETRY` | Set to `0` to disable telemetry |
-| `DO_NOT_TRACK` | Set to `1` to disable telemetry (standard DNT signal) |
 | `XIRANG_CONCURRENCY` | Default concurrency for bulk validation (default: 6) |
 | `EDITOR` or `VISUAL` | Editor for `xirang config edit` |
 | `NO_COLOR` | Disable color output when set |

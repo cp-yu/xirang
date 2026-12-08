@@ -72,7 +72,7 @@ describe('Expected Model text writeback', () => {
     const text = serializeElementUnit(await expected()).replace('definition: ', 'definition: !vendor ');
     const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
     const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
-      { cwd: root, input: text, encoding: 'utf8', timeout: 10_000, env: { ...process.env, XIRANG_TELEMETRY: '0' } });
+      { cwd: root, input: text, encoding: 'utf8', timeout: 10_000 });
     expect(result).toMatchObject({ status: 0, stdout: '' });
     expect(JSON.parse(result.stderr)).toMatchObject({ code: 'TAG_RESOLVE_FAILED' });
     expect(await fs.readFile(source, 'utf8')).toBe(original);

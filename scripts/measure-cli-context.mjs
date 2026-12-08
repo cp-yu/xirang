@@ -28,7 +28,7 @@ async function measure(tree, legacy) {
   await fixture();
   const steps = [];
   async function cli(group, args) {
-    const result = spawnSync(process.execPath, [path.resolve(tree, 'bin/xirang.js'), ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', XIRANG_TELEMETRY: '0', XIRANG_INTERACTIVE: '0' } });
+    const result = spawnSync(process.execPath, [path.resolve(tree, 'bin/xirang.js'), ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', XIRANG_INTERACTIVE: '0' } });
     if (result.status !== 0) throw new Error(`${args.join(' ')}: ${result.stderr || result.stdout}`);
     steps.push({ group, command: args.join(' '), stdout: bytes(result.stdout), stderr: bytes(result.stderr), reads: 0 });
     return result.stdout && args.includes('--json') ? JSON.parse(result.stdout) : undefined;

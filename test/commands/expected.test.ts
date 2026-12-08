@@ -105,7 +105,7 @@ it('rejects a duplicate Delta operation before emitting an index', async () => {
 // Observe both OS pipes: YAML can emit process warnings outside an in-process CLI capture.
 const builtExpected = (...args: string[]) => spawnSync(process.execPath, [
   fileURLToPath(new URL('../../bin/xirang.js', import.meta.url)), 'expected', 'demo', ...args, '--json',
-], { cwd: root, encoding: 'utf8', env: { ...process.env, XIRANG_TELEMETRY: '0' } });
+], { cwd: root, encoding: 'utf8' });
 
 it('keeps the unknown-tag warning and the invalid operation together on the JSON error channel', async () => {
   await writeChangeDelta(root, 'demo', { 'elements/changed.md': elementUnit({ identity: 'item' })
