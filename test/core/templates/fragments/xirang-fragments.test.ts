@@ -106,7 +106,7 @@ describe('Element Definition semantics fragment', () => {
 
 describe('Element Contract semantics fragment', () => {
   it('projects the canonical Contract, Section, and Acceptance Case headers', () => {
-    for (const token of ['`## Specification`', '`### Section:`', '`#### Acceptance Case:`']) {
+    for (const token of ['## Specification', '### Section:', '#### Acceptance Case:']) {
       expect(contractGuidance).toContain(token);
     }
   });

@@ -52,6 +52,6 @@ Goal-level tasks reference the responsible Contract Section and state an observa
 2. Are all four fixed English Section titles present with substantive content?
 3. Does Business Logic explain the complete related mechanism, with internal organization or diagrams as useful?
 4. Are applicable edge cases and exceptional outcomes explicit and consistent with the main mechanism?
-5. Do mandatory Acceptance Cases state confirmed observable outcomes sufficient to guide TDD, each following from Business Logic and adding information?
+5. Do mandatory Acceptance Cases state confirmed observable outcomes sufficient to guide TDD, each adding information and justified by the applicable normal rules, exception rules, or their combination?
 6. Is each +N Section worth maintaining independently, rather than a fragmented step or engineering characteristic?
 7. Do tasks reference the existing contract outcomes without inventing new obligations?

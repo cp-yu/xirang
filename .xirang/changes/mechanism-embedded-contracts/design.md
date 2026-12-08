@@ -56,7 +56,7 @@ CLI 只校验结构；可推导性与信息增量由撰写 Contract 的阶段（
 
 ### D6 四个样板 Element 的重写方式
 
-按机制合并原 Sections：已符合机制划分的 Section 保持不变（如 `section#作为 Contract 的差量单位`、`acceptance-case#仅在关键验收案例大点内使用`），其余按机制合并或改名，原有承诺在新 Section 中完整保留。样板不在规则正文插例；计算器反例、AirwayManagementDevice 等有信息增量的场景放入各自的 Key Acceptance Cases，纯复述不保留。只局部调整写作、Build、Record 编译所需 Sections，不整批重构这些 Element 的历史正文。合并而移除的旧 Sections 不需要单独实现，其承诺由新 Sections 承载。
+按机制合并原 Sections：已符合机制划分的 Section 保持不变（如 `section#作为 Contract 的差量单位`），其余按机制合并或改名，原有承诺在新 Section 中完整保留。样板不在规则正文插例；计算器反例、AirwayManagementDevice 等有信息增量的场景放入各自的 Key Acceptance Cases，纯复述不保留。只局部调整写作、Build、Record 编译所需 Sections，不整批重构这些 Element 的历史正文。合并而移除的旧 Sections 不需要单独实现，其承诺由新 Sections 承载。
 
 ### Key-path guarantees 与验证
 

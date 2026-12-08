@@ -126,7 +126,7 @@ Section 是 Element Contract 中具有稳定 identity 的规范性语义单元�
 
 ##### 5. Acceptance Case
 
-Acceptance Case 是承载关键验收用例的 Section 内部的结构子单元，以具体条件、动作与可观察结果具体化本 Contract 机制已定义的承诺，并只补充机制未钉住的信息，可直接交付测试团队转化为自动化测试契约。它是承载验收用例的专属形式，不构成通用结构要求——其它 Sections 内部不受其约束。 它不引入可独立演进的语义，也不作为独立 Semantic Delta Entry。
+Acceptance Case 是 `Key Acceptance Cases` 中用于判定实现是否合格的具体验收场景，不是测试代码，也不作为独立 Semantic Delta Entry。预期结果可以由本 Contract 的正常逻辑、边界或异常规则单独或共同推出；案例应保留已确认的具体场景、澄清歧义或钉住关键路径与边界。讨论时用例子澄清意图，规则正文不插例。业务规格必须有验收区；普通 Contract 可以省略，或在其中收纳一个或多个 Acceptance Case，不另设 Cases Section。
 
 ## 2. Relationships
 
