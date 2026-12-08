@@ -61,7 +61,7 @@ Select the matching stage below and load its missing guidance before stage work.
 
 Locate the skill using this tool's discovered skill location, or the explicit skill name as a sibling directory of this skill: ../<skill-name>/SKILL.md. Use the declared mapping; do not derive names from titles or invent tool command syntax.
 
-On a stage change, select the new stage's rules and stop treating the previous ones as instructions; this does not clear conversation memory. When delegating, pass task-relevant project constraints; internal roles read their own rules.
+On a stage change, select the new stage's rules and stop treating the previous ones as instructions; this does not clear conversation memory. Pass project constraints only where the delegated role accepts them; internal roles read their own rules.
 
 ## User authority and turn flow
 
@@ -81,6 +81,8 @@ The user may switch to any stage at any time with a natural-language request; sw
 ### Continuing and stopping
 
 Carry authorized work to the end of its scope, including after completing a user-requested adjustment within it. Report progress alongside your next action, not as a standalone reply; a reply without a tool call ends your turn. End the turn only when a user ruling is required, a gate blocks, you are waiting for a delegated child that will resume this session, or the authorized scope's output is complete.
+
+There is no default waiting budget for a delegated task. A wait timing out is not a task failure. Keep waiting without prompting just because time has passed; honor any reminder the user explicitly requested.
 
 ## On-demand guidance
 

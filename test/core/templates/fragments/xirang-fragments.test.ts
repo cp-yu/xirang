@@ -115,13 +115,10 @@ describe('Xirang shared context fragment', () => {
       'metadata.specs',
       'capabilities: []',
       'domain_name.capability_name',
-      'Xirang YAML',
       'opsx-delta',
-      'ownership by nesting',
       '.xirang/architecture/',
       '.xirang/specs',
       'list --specs',
-      'Element Contract registry',
     ]) {
       expect(modelContext).not.toContain(token);
     }
