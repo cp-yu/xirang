@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "filename": "restrained-framework-and-mechanism-contracts.md",
   "sourceVersion": "1dbb84863768d31d5c2f68d755e8586c0fd88112c5a57266ebab33fcf4d0eb20",
-  "targetFingerprint": "e59eb1fa311d111c6dfd1ac98fd35c69c3ba15452933673dd5b5ff42120cd060",
-  "recordedAt": "2026-12-08T03:26:23.997Z",
+  "targetFingerprint": "6ac6dafb23b7cacb59f5a0db4d924f653053f7620c8687d5729963a69bad2ee9",
+  "recordedAt": "2026-12-08T03:40:22.579Z",
   "entries": [
     {
       "identity": "restraint-principle",
@@ -173,12 +173,12 @@
           "quote": "以具体条件、动作和明确的预期结果判定实现是否符合本 Contract 的适用规则"
         },
         {
-          "detail": "4+N 中具体化 Business Logic 与 Edge Cases 的承诺而非容器",
+          "detail": "具体化本 Contract 既有承诺，依据不限于特定 Section",
           "location": {
             "element": "acceptance-case",
             "section": "由机制推出并具有信息增量"
           },
-          "quote": "Acceptance Case SHALL 具体化本 Contract 机制已定义的承诺（业务规格中为 Business Logic 与 Edge Cases and Exception Handling）"
+          "quote": "预期结果可以由一项或多项适用规则共同决定，不要求直接推出，也不以规则所在的 Section 为限"
         }
       ]
     },
@@ -370,7 +370,7 @@
             "element": "business-specification-standard",
             "section": "验收案例作为 TDD 依据"
           },
-          "quote": "案例可由其中一项或多项适用规则推出，不必直接由 Business Logic 推出"
+          "quote": "结果可由一项或多项适用规则推出，不限于特定 Section"
         },
         {
           "detail": "时间充足但异常优先",
@@ -1203,5 +1203,5 @@
       }
     }
   ],
-  "checksum": "a0f4a3928d85d3f5726b4ad284b9fe07ac5769a85116271a27a6989f9f9e7295"
+  "checksum": "776de0cc83a68d8189b84ab1713c9bbc9609ea392f7762754a3e02f9fe0b2c40"
 }

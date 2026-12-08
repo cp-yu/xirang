@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "mechanism-embedded-contracts",
-  "revision": 2,
+  "revision": 4,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -28,6 +28,25 @@
         "QUESTION [element-contract / 承诺随机制表达: \"不穿插说明性例子\"] — 对具体讨论场景和用于判定实现的输入、动作、结果，归属已经明确。本次没有把规则自身的条件分支、协议字面量或术语释义判作外置案例。一个边界是 element-contract / 只表达当前模型状态中的「不写『已删除』之类的说明」：这给出了禁用措辞，但不是独立验收场景。自然语言还可以产生任意类似的短语示意；按上述有界读法，不把这处列为阻塞，也不据此要求重写历史 Sections。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "841ecf4241dd07d04504910c3dc7f6b84a7a71b8",
+      "result": "PASS",
+      "summary": "上轮登录样板的阻塞项和两项测试警告均已解决。docs/concepts.md:73–105 按登录的产品行为要求 operation Kind 声明 required/business-specification，四个必需 Section 均有正文。唯一的验收案例检验恰好空闲 30 分钟时会话失效并须重新认证，两项结果均由 Business Logic 明确规定。两条文字存在性测试已删除，没有用新的措辞匹配代替；实际 CLI 接受文档原文及等义改写，拒绝缺节、缺案例、案例标题层级错误和案例错位。按用户裁决，规则自身的条件和禁用措辞可保留，历史文档不在本轮范围。审查期间 HEAD 未变化。",
+      "findings": [],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "841ecf4241dd07d04504910c3dc7f6b84a7a71b8",
+      "result": "FAIL",
+      "summary": "全量审查有一项阻塞：通用写作指导和 Build 审查允许验收结果由本 Contract 的适用规则推出，但两份重写的目标样板仍把业务案例的依据限定在两个具名 Section。这会排除有独立 +N 机制作为依据的合法案例。上轮登录样板和文字断言问题均已解决；本次失败不是 CLI 回归，也不要求清理历史 Contract 或补抽 Agent 样本。Formal 与 Change 校验均以 0 退出。最终全量测试记录为 2895 通过、1 失败、2 跳过；唯一失败与基线相同。审查期间 HEAD 未变。",
+      "findings": [
+        "CRITICAL [acceptance-case / 由机制推出并具有信息增量；business-specification-standard / 验收案例作为 TDD 依据] — 预期按规则是否适用判断，不按规则放在哪个 Section 判断。实际 Expected 一处将业务规格中的依据写成「Business Logic 与 Edge Cases and Exception Handling」，另一处要求具体化这两节「已定义的承诺」。但 business-specification-standard / 4+N 内容结构明确允许独立机制写入 +N；交付指导也允许 +N，并要求写作与审查依据 applicable rules（guidance/references/model/authoring.md:21–26、guidance/references/model/business-specification.md:43–57、guidance/references/build/review.md:13–16）。一个可判别的实例是现有业务 Contract 的桌面与移动视口案例：弹窗不溢出、内容可滚动的依据在独立视口机制中，不在正常或异常两节；同一 Contract 的只读案例则有 Scope 中禁止编辑和保存的明确依据（.xirang/model/elements/xirang-contract-delivery.md:18–20,38–64,154–165,179–183）。这些是用来检验新判据的现成输入，不是要求改写的历史文件。按两份样板的字面规则，撰写者只能误弃案例，或把承诺重复抄进指定两节。已核对：仅依赖正常规则、仅依赖异常规则以及组合两者的案例均不再受阻；未观测到 Agent 实际误删。结构校验不检查依据，四份业务行为样本也都没有 +N，因此两者即使通过也不能排除这一冲突。修正只需让两份已涉及的样板采用同一判据：正常、边界、异常及其组合是允许的推导来源，不是 Section 白名单。Recurs: 355883fdc0820ac5d2dff98265cbcd991e65c698。上轮指出的异常规则问题已经修复；独立 +N 被排除是早先遗漏的同一保证范围，不是登录修正引入的回归。",
+        "QUESTION [element-contract / 承诺随机制表达: “该要求适用于全部 Element Contract，与 contractFormat 无关”] — 规范适用范围与 Agent 实际遵循的证据范围不同。自然语言输入和模型输出可以持续产生新组合；本次按用户已裁定的边界，检查所有已改规范和指导是否一致，实际行为仅判断 ef14d326 与 f7689777e 的两个场景、每版各两次。八份样本支持概念稿机制分组局部改善、业务稿持平，不证明最终指导在其他场景下被遵循或完整保真。不需要补抽；上项判据冲突在这一边界内即可确认。"
+      ],
+      "recordedRevision": 4
     }
   ],
   "opt": null,
