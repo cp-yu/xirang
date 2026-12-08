@@ -31,7 +31,7 @@ Element Contract SHALL 完整表达宿主 Element 在自身抽象层级承担的
 
 Element Contract SHALL 以机制或规则体表达承诺：每项承诺写在产生它的机制中，Contract 不是相互独立的 SHALL 条目清单。该要求适用于全部 Element Contract，与 contractFormat 无关；business-specification 的 4+N 是它在业务规格上的特化。
 
-例子与 Acceptance Case SHALL 由所属 Contract 的机制推出，并只补充机制未钉住的信息：用户确认的原样例子、歧义规则的一种读法，或关键路径、边界值。机制推不出的例子是需要解决的矛盾，不作为例子保留；只是对显然规则作实例化的例子不写。
+对话中的例子用于理解和澄清设计，可以尚无答案，不必全部进入模型。规则 Section SHALL 只写机制及其承诺，不穿插说明性例子；需要保留的具体验收场景只写成 `Key Acceptance Cases` 中的 Acceptance Case，不另设 Cases Section。业务规格须有验收区；普通 Contract 可有可无。每个验收案例的结果必须有本 Contract 的适用规则为依据，并有信息增量：保留用户确认的具体情形、消除歧义或钉住关键路径、边界。结果需跨多条规则才能推出，不是排除它的理由。
 
 CLI 只校验结构，不判断可推导性与信息增量；这两项由撰写 Contract 的 Build、Propose 与 Snack 判断，并由 Build 的独立语义审查复核。
 

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "restrained-framework-and-mechanism-contracts.md",
-  "sourceVersion": "320d4ee8e625a416dfc55c668626efd0db09d52e99a5f5558dea3cee2ce95a76",
-  "targetFingerprint": "8efd4e73105274f9945633f99b5915b8f6e44ab02d383667fdc16169f0ba77f2",
-  "recordedAt": "2026-12-07T14:50:05.604Z",
+  "sourceVersion": "124d8f95a609c02a5e77f7c902f255a77e072673c466fcb991aadc3a16e1f597",
+  "targetFingerprint": "e59eb1fa311d111c6dfd1ac98fd35c69c3ba15452933673dd5b5ff42120cd060",
+  "recordedAt": "2026-12-08T02:53:06.192Z",
   "entries": [
     {
       "identity": "restraint-principle",
@@ -50,7 +50,8 @@
           "detail": "反例：计算器 Logic 与 LLM 案例冲突",
           "location": {
             "element": "acceptance-case",
-            "section": "由机制推出并具有信息增量"
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "候选案例与机制冲突"
           },
           "quote": "Business Logic 写的是计算器，案例却描述「输入一段文字后输出下一个文字」（LLM 功能）：机制推不出该案例，二者冲突。"
         },
@@ -58,9 +59,18 @@
           "detail": "反例：必须 1+100=101 无信息增量",
           "location": {
             "element": "acceptance-case",
-            "section": "由机制推出并具有信息增量"
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "显然规则的实例化"
           },
           "quote": "计算器的案例写「必须 1+100=101」：只是显然规则的实例化，没有信息增量，不写。"
+        },
+        {
+          "detail": "需要跨规则推导可成为有价值的案例",
+          "location": {
+            "element": "element-contract",
+            "section": "承诺随机制表达"
+          },
+          "quote": "结果需跨多条规则才能推出，不是排除它的理由。"
         }
       ]
     },
@@ -160,7 +170,7 @@
           "location": {
             "element": "acceptance-case"
           },
-          "quote": "具体化本 Contract 机制已定义的承诺"
+          "quote": "以具体条件、动作和明确的预期结果判定实现是否符合本 Contract 的适用规则"
         },
         {
           "detail": "4+N 中具体化 Business Logic 与 Edge Cases 的承诺而非容器",
@@ -303,12 +313,12 @@
       "result": "covered",
       "details": [
         {
-          "detail": "例子与验收由机制推出且只补充机制未钉住的信息（写作指导规范）",
+          "detail": "撰写区分讨论例子与验收案例位置，并检查依据及信息增量",
           "location": {
             "element": "authoring-conventions",
             "section": "精简 Contract 表达"
           },
-          "quote": "例子与验收由机制推出，只补充机制未钉住的信息（用户确认的例子、歧义规则的一种读法、关键路径或边界值）"
+          "quote": "说明性例子用于对话，不放在规则正文；验收案例仅在 Key Acceptance Cases 中，由适用机制推出并具有信息增量"
         }
       ]
     },
@@ -353,6 +363,32 @@
             "section": "结构门禁与语义审查"
           },
           "quote": "以及 Acceptance Case 是否由机制推出并具有信息增量，SHALL 由撰写者与审查者判断"
+        },
+        {
+          "detail": "适用规则并非只能来自 Business Logic",
+          "location": {
+            "element": "business-specification-standard",
+            "section": "验收案例作为 TDD 依据"
+          },
+          "quote": "案例可由其中一项或多项适用规则推出，不必直接由 Business Logic 推出"
+        },
+        {
+          "detail": "时间充足但异常优先",
+          "location": {
+            "element": "acceptance-case",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "边界与例外共同决定结果"
+          },
+          "quote": "离取货还有 55 分钟，但已经开始备货。若普通时间规则允许取消，而异常规则规定备货后不得取消，则请求应被拒绝，预约状态保持不变。"
+        },
+        {
+          "detail": "未决定边界先确认",
+          "location": {
+            "element": "acceptance-case",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "边界与例外共同决定结果"
+          },
+          "quote": "若 Contract 尚未决定备货后的结果，应先讨论并确认规则，而不是由案例擅定结果。"
         }
       ]
     },
@@ -369,12 +405,12 @@
           "quote": "审查范围包括按机制划分的 Section 边界"
         },
         {
-          "detail": "Build 独立审查例子与 Acceptance Case 的可推导性与信息增量",
+          "detail": "Build 核对机制分组、案例位置、依据与信息增量",
           "location": {
             "element": "semantic-model-build",
             "section": "确定性校验后执行独立语义审查"
           },
-          "quote": "以及例子与 Acceptance Case 是否由其机制推出并具有信息增量"
+          "quote": "审查范围包括按机制划分的 Section 边界，以及规则正文不插例、Acceptance Case 仅在验收区且由适用机制推出并具有信息增量"
         },
         {
           "detail": "门禁严重级别不变（仅 BLOCKER/HIGH）",
@@ -490,12 +526,20 @@
           "quote": "Build 的独立语义审查复核这些判据"
         },
         {
-          "detail": "Build 独立语义审查清单补充判据",
+          "detail": "Build 核对机制分组、案例位置、依据与信息增量",
           "location": {
             "element": "semantic-model-build",
             "section": "确定性校验后执行独立语义审查"
           },
-          "quote": "审查范围包括按机制划分的 Section 边界，以及例子与 Acceptance Case 是否由其机制推出并具有信息增量"
+          "quote": "审查范围包括按机制划分的 Section 边界，以及规则正文不插例、Acceptance Case 仅在验收区且由适用机制推出并具有信息增量"
+        },
+        {
+          "detail": "普通 Contract 可有案例",
+          "location": {
+            "element": "acceptance-case",
+            "section": "仅在关键验收案例大点内使用"
+          },
+          "quote": "普通 Contract 可按需设置此区，收纳一个或多个 Acceptance Case，也可以不设"
         }
       ]
     },
@@ -545,6 +589,60 @@
             "section": "确定性校验后执行独立语义审查"
           },
           "quote": "并审查授权完整性和语义正确性"
+        }
+      ]
+    },
+    {
+      "identity": "acceptance-case-placement",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "讨论与规范不同，不必把讨论都落模",
+          "location": {
+            "element": "element-contract",
+            "section": "承诺随机制表达"
+          },
+          "quote": "对话中的例子用于理解和澄清设计，可以尚无答案，不必全部进入模型。"
+        },
+        {
+          "detail": "规则 Section 只讲机制，不插说明例",
+          "location": {
+            "element": "element-contract",
+            "section": "承诺随机制表达"
+          },
+          "quote": "规则 Section SHALL 只写机制及其承诺，不穿插说明性例子"
+        },
+        {
+          "detail": "保留的具体验收场景集中一个验收区",
+          "location": {
+            "element": "element-contract",
+            "section": "承诺随机制表达"
+          },
+          "quote": "需要保留的具体验收场景只写成 `Key Acceptance Cases` 中的 Acceptance Case，不另设 Cases Section"
+        },
+        {
+          "detail": "普通 Contract 可省略或放一至多例",
+          "location": {
+            "element": "acceptance-case",
+            "section": "仅在关键验收案例大点内使用"
+          },
+          "quote": "普通 Contract 可按需设置此区，收纳一个或多个 Acceptance Case，也可以不设"
+        },
+        {
+          "detail": "业务规格保留数量门禁",
+          "location": {
+            "element": "acceptance-case",
+            "section": "规范约束与测试契约"
+          },
+          "quote": "业务规格 Contract SHALL 包含 Key Acceptance Cases 及至少一个非空案例"
+        },
+        {
+          "detail": "可判实现是否合格；不是测试代码",
+          "location": {
+            "element": "acceptance-case",
+            "section": "规范约束与测试契约"
+          },
+          "quote": "实现进入案例声明的条件时，SHALL 满足其规范结果。案例 SHALL 以便于测试团队直接转化为自动化测试的条件、动作与可观察结果书写"
         }
       ]
     }
@@ -864,6 +962,22 @@
     },
     {
       "ref": {
+        "element": "acceptance-case",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "候选案例与机制冲突"
+      },
+      "value": null
+    },
+    {
+      "ref": {
+        "element": "acceptance-case",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "显然规则的实例化"
+      },
+      "value": null
+    },
+    {
+      "ref": {
         "element": "business-specification-standard",
         "section": "4+N 内容结构"
       },
@@ -979,6 +1093,14 @@
     },
     {
       "ref": {
+        "element": "acceptance-case",
+        "section": "Key Acceptance Cases",
+        "acceptanceCase": "边界与例外共同决定结果"
+      },
+      "value": null
+    },
+    {
+      "ref": {
         "element": "semantic-model-build",
         "section": "确定性校验后执行独立语义审查"
       },
@@ -1044,7 +1166,18 @@
         "title": "Semantic Model",
         "definition": "Semantic Model 是项目用户意图的完整结构化规范表达，独立建模以统一声明项目是什么并为 Agent 导航、验证和演进提供依据。它包含 Metamodel、Hierarchical Elements、Relationships 与 Views，不包含单次演进的 Semantic Delta、Change Plan 或落实这些意图的 Realization 过程。"
       }
+    },
+    {
+      "ref": {
+        "element": "acceptance-case",
+        "section": "仅在关键验收案例大点内使用"
+      },
+      "value": {
+        "name": "仅在关键验收案例大点内使用",
+        "body": "Acceptance Case SHALL 仅在承载关键验收用例的 Section 内使用，SHALL NOT 被要求出现在其它 Section 中。\n\n- 每个 Acceptance Case 处理一个该大点已定义的验收场景。\n- 规范 SHALL NOT 因某个非验收 Section 没有 Acceptance Case 而判定 Contract 无效。",
+        "acceptanceCases": []
+      }
     }
   ],
-  "checksum": "7d534650ff68f2fcff600aeac227136d5a7424229f0c81573cc74f520f9bd169"
+  "checksum": "79c32d5661b7914054064828d7dc8fa4898202331f5abaa452cc1befcddc46c6"
 }

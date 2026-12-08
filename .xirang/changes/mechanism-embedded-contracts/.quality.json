@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 5,
+  "changeId": "mechanism-embedded-contracts",
+  "revision": 1,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "355883fdc0820ac5d2dff98265cbcd991e65c698",
+      "result": "FAIL",
+      "summary": "两处仍在使用的写作指导会对同一份 Contract 给出不同判定：业务规格自查排除了只由异常机制推出的合法案例，公开概念指南仍教授旧的 Section 划分与案例选择方式。两项均可从提交内容直接确认，不依赖追加模型采样。Formal、Expected 和 Change 校验均以 0 退出。G3 的单项基线失败和 G4 的有限实验结论均与原始证据一致，不是本次 FAIL 的原因。审查期间 HEAD 未变化。",
+      "findings": [
+        "CRITICAL [business-specification-standard / 验收案例作为 TDD 依据] — Expected 明确允许案例具体化 Business Logic 与 Edge Cases and Exception Handling 中的承诺。生成指导要求把独有的异常条件和结果放在异常 Section，却在自查第 5 项要求每个案例都能从 Business Logic 推出（guidance/references/model/business-specification.md:37–41,53–57；交付投影 .xirang/references/model/business-specification.md:35–39,51–55）。G4 四份业务稿都给出了可判别的实例：甲、乙的结果可由 Business Logic 推出；丙在时间充足时仍被拒绝，只能由异常 Section 的「已开始备货」规则推出，见 runs/var-biz-1/answer.md:7–13,19–29。丙是应保留的用户确认反例，按当前自查字面却不能通过，除非重复规则。Build 清单使用的是正确的「their mechanism」（guidance/references/build/review.md:13–16）。实际样本均保留了丙，没有观察到 Agent 删除案例；已确认的缺陷是判据不一致，不是模型执行失败。结构校验和当前样本通过均不能排除以此自查误删合法案例的回归。",
+        "CRITICAL [section / 以独立机制划定 Section；acceptance-case / 由机制推出并具有信息增量] — 从 README.md:117–124 的 Concepts 入口进入，读者仍会在 docs/concepts.md:117 和 522 得到「一个 Section 表达一项可独立演进的承诺」的定义，并在 125–128 行看到按标准流程、边界、冲突选择案例的旧指导。这不是仅有术语没更新：同页示例的机制只规定登录签发 JWT，验收却另外要求跳转 dashboard（86–100 行）。对照检查中，另一个超时案例的失效和重新认证结果确能由正文推出（90–92、102–106 行），同页第 44 行的 4+N 结构门禁也仍正确。AGENTS.md:125–129 和 guidance/references/model/authoring.md:18–26 已表达新规则；G4 的输入来自生成 references，不含这份公开指南，所以即便指南继续教授旧规则，现有对照也会得到同一结果。应同步当前用户入口，不涉及迁移历史 Contract。",
+        "WARNING [element-contract / 使用规范 Contract 结构] — 修改后的投影测试缩小到了三个协议标题，但仍把 Markdown 展示定界符当成协议的一部分（test/core/templates/fragments/xirang-fragments.test.ts:18–20,107–111）。我分别只改动三个标题在指令中的行内代码定界写法；remark-parse 得出的 Markdown 树完全相同，标题字符也相同，三个变体却都不能通过当前断言。Apply 对照中的 Section→Rule 变异确实失败，保留原反引号的同义改写也确实通过；它证明的是指令文本投影，不能证明所有等义表示都通过，更不能证明 CLI 或 Agent 遵循。可只比较协议 token，而不固定其展示格式。",
+        "QUESTION [element-contract / 承诺随机制表达: \"该要求适用于全部 Element Contract，与 contractFormat 无关\"] — 任意自然语言机制、输入记录与模型输出会不断产生新组合。本次按已裁决的有限边界判断：规范及交付指导须一致，实际遵循只判断两个已指定场景、每版各两次。八份原始稿支持概念稿的机制分组改善；四份业务稿都保留三个确认案例，未显示业务案例质量改善，也未证明稳定收益或完整语义保真。不要求补抽；上述两项指令冲突在此有限边界内已可判断。"
+      ],
+      "recordedRevision": 1
+    }
+  ],
+  "opt": null,
+  "seal": null
+}

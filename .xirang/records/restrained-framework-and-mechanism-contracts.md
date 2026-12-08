@@ -37,7 +37,7 @@ entries:
     content: |
       用户原始意图：承诺应蕴含在 Business Logic（机制）中，伴随功能而存在；只有较特殊的情况才单独写成 Acceptance Case。
       Agent 推导、用户未反对的两条判据：
-      1. 可推导性：每个 Acceptance Case 必须能由 Business Logic 推出；与机制冲突的 Case 不合法。
+      1. 可推导性：每个 Acceptance Case 的预期结果必须有本 Contract 中适用规则的依据，可以来自正常逻辑、边界或错误处理，也可以来自几者的组合，不要求从 Business Logic 单独或直接推出；推导链较长或容易误判正可构成信息增量；与机制冲突的 Case 不合法。
       2. 信息增量：每个 Case 必须至少具有一种价值——用户确认的原样例子、消歧（Logic 有多种读法时钉住一种）、钉死关键路径或边界值；无信息增量的 Case 不写。
       用户原样反例：
       - Business Logic 写的是计算器，Acceptance Case 却描述「输入一段文字后输出下一个文字」（LLM 功能）——Logic 与 Case 冲突。
@@ -59,7 +59,7 @@ entries:
     decision: accepted
     content: |
       用户选择 A：「承诺蕴含于机制」（含可推导性与信息增量判据）写在 element-contract 层，适用于全部 Element Contract，与 contractFormat 无关；business-specification 的 4+N 是其在业务规格上的特化。
-      后果：概念类、角色/指导类 Contract 同样须以成体系的规则/机制表达，再按需给出例子；semantic-model 那类平铺 SHALL 清单不再符合规范，随旧式 Contract 慢慢迁移时整理。
+      后果：概念类、角色/指导类 Contract 同样须以成体系的规则/机制表达，需要保留具体验收场景时使用可选的 Key Acceptance Cases，不在规则正文中举例；semantic-model 那类平铺 SHALL 清单不再符合规范，随旧式 Contract 慢慢迁移时整理。
   - identity: mandatory-acceptance-case
     nature: normative
     decision: accepted
@@ -111,12 +111,7 @@ entries:
   - identity: prompt-authoring-examples-criteria
     nature: normative
     decision: accepted
-    content: |
-      用户确认：不新增条目，在 guidance/references/model/authoring.md 第 21 行原位替换半句：
-      原「acceptance uses concrete inputs and results to verify the commitment」
-      改为「examples and acceptance follow from the mechanism and add only what it leaves open: a user-confirmed example, one reading of an ambiguous rule, or a key path or boundary value.」
-      行为意图：一句表达可推导性与信息增量两条判据，适用于全部 Contract 的例子与 Acceptance Case；冲突 Case 由「follow from the mechanism」排除，不另写冲突句。
-      用户认为单独新增条目啰嗦且与既有内容重复；business-specification.md 中与之重复的表述在其修改处删除。
+    content: 用户确认共享写作指导在原有位置区分讨论用例子和模型中的验收案例：规则正文不插例，保留的验收场景放入 Key Acceptance Cases。预期结果由本 Contract 的适用机制推出，选择案例看信息增量（用户确认的具体场景、消歧、关键路径或边界）。取代旧版把 examples 和 acceptance 并列的半句；不要另设重复流程。
   - identity: prompt-business-spec-acceptance
     nature: normative
     decision: accepted
@@ -180,25 +175,17 @@ entries:
   - identity: self-check-placement
     nature: normative
     decision: accepted
-    content: |
-      用户选择 A：只在两个已有检查点各补半句，不新增流程步骤：
-      1. guidance/references/model/business-specification.md 末尾 Self-check 第 5 条，补「每个 Case 由 Business Logic 推出并有信息增量」；
-      2. guidance/references/build/review.md 第 12 步独立语义审查清单，补 Section 按机制划分、例子/Acceptance Case 可推导且有信息增量。
-      不覆盖 Propose 撰写普通（非业务规格）Contract 的情形：用户认为可接受——普通 Contract 不承载这种 Acceptance Case 内容，且用户可自行检查，即使没有额外审核也可通过。
-      具体措辞逐处确认。
+    content: 仍只用两个已有检查点，不新设普通 Contract 的 Propose 独立审查。业务规格自查第 5 项核对案例结果是否依据适用的正常、边界或异常规则，并有信息增量；Build 独立语义审查核对机制边界、案例位置和相同判据。普通 Contract 可写验收案例，并非必须。
   - identity: prompt-business-spec-self-check
     nature: normative
     decision: accepted
-    content: |
-      用户确认 guidance/references/model/business-specification.md 第 57 行 Self-check 第 5 条改为：
-      「5. Do mandatory Acceptance Cases state confirmed observable outcomes sufficient to guide TDD, each following from Business Logic and adding information?」
-      信息增量的具体含义由 authoring.md 第 21 行承担，此处不展开；承诺写在机制内由第 3 条覆盖，不另加。
+    content: 用户确认不再要求每个案例直接从 Business Logic 推出。第 5 项自查可观察结果是否足以指导 TDD、是否有整个 Contract 适用的正常逻辑、边界或错误处理（或其组合）为依据，以及案例是否有信息增量。确认例：离取货还有 55 分钟，但已经开始备货；若备货后不得取消，则请求应被拒绝，预约状态保持不变。若规则未决定这一边界，先以场景讨论，确认后写明规则，再保留验收案例。
   - identity: prompt-build-review-checklist
     nature: normative
     decision: accepted
     content: |
       用户确认 guidance/references/build/review.md 第 16 行（第 12 步独立语义审查清单）中「Contracts, Section boundaries, Acceptance Case confinement」改为：
-      「Contracts, mechanism-based Section boundaries, whether examples and Acceptance Cases follow from their mechanism and add information, Acceptance Case confinement」。
+      按最新确认，检查 Contract 的机制划分、仅在验收区保留具体验收场景、案例预期结果有适用机制依据并具有信息增量。取代将正文例子和 Acceptance Cases 并列的判据。
       门禁严重级别（仅 BLOCKER/HIGH 失败）不变。
   - identity: proposal-rule-flat-contracts
     nature: normative
@@ -226,6 +213,10 @@ entries:
       「Apply the mechanism and example criteria only to Contracts this Build writes or revises; a Contract carried over unchanged from the Formal model is not a finding under those criteria alone.」
       模型 semantic-model-build「确定性校验后执行独立语义审查」末尾同步：「这两项判据只适用于本次 Build 新写或修改的 Contract；与正式模型一致、原样沿用的 Contract 不因这两项单独构成阻塞问题。」
       原样沿用的 Contract 仍按授权、完整性与语义正确性审查；全量重写时全部按新判据审查。
+  - identity: acceptance-case-placement
+    nature: normative
+    decision: accepted
+    content: 用户确认：对话里的例子帮助用户探索、理解和澄清设计，可以没有确定答案，不必全部进入模型。验收案例还承担据此判断实现是否合格的责任，不是测试代码。所有 Element Contract 中，Business Logic、异常处理和其他规则 Section 只写规则，不穿插说明性例子；要保留的具体验收场景统一写成 Key Acceptance Cases 内的 Acceptance Case。业务规格仍须至少一个非空 Acceptance Case；普通（非业务规格）Contract 也可以按需设置 Key Acceptance Cases 收纳一个或多个 Acceptance Case，无需为了凑格式增设，不另设自由形式的 Cases Section。docs/concepts.md 需要同步，公开文档可用示例教学，其展示的 Contract 同样遵循此规则。
 structure:
   elements: []
   relationships: []

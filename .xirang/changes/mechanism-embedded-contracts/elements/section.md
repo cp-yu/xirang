@@ -33,8 +33,17 @@ Section 正文 SHALL 以最能完整表达该机制的形式书写，SHALL NOT �
 
 - 载体可以是散文、列表、表格、决策表、公式与输入输出依赖表、伪代码块、事件三元组、状态机、时序图或其它更贴合语义的形式，一个 Section 可混合多种载体。组内子标题不构成 identity，不参与差量寻址。
 - 正文 SHALL 保留原文；规范关键词按 Markdown 正文文字判定，不把示例或链接标题当作承诺。Markdown 注释块中的 Section 与 Acceptance Case 标题不产生身份，不需解释块内 HTML 标签。
-- 正文中的标识符与示例 SHALL 引用 Semantic Model 中的稳定 Element identity（如 `apply`、`quality`）；读取点分标识符时将其作为 identity 查询，SHALL NOT 从 dot segments 猜测固定层级。
+- 正文中对语义对象的引用 SHALL 使用其稳定 identity；读取点分标识符时将其作为 identity 查询，SHALL NOT 从 dot segments 猜测固定层级。
 - 正文表达规范语义与机制，SHALL NOT 直接搬运编程语言语句、遍历下标、指针或语言级数据结构 API；实现选择、被否决方案与代码组织说明路由到 `design.md` 或 `tasks.md`，表达机制可使用中性动词与统一缩进。
+
+
+### Section: Key Acceptance Cases
+
+寻址 SHALL 以 Section identity 为准。
+
+#### Acceptance Case: 内部子标题不构成差量目标
+
+Business Logic 中有“超时处理”子标题时，只能以 Business Logic 的 Section identity 寻址，不能单独以该子标题作为 Section 差量目标。
 
 ## REMOVED Sections
 
