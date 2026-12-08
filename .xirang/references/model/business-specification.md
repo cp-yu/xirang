@@ -36,7 +36,7 @@ All four base Section titles in the outline are canonical English tokens regardl
 
 **Edge Cases and Exception Handling** — add distinct exceptional conditions and outcomes, rather than rewording the normal mechanism. Cover applicable exceptional inputs, extreme values, absent resources, resource exhaustion, security concerns and failure outcomes. Use a table or equivalent when helpful. Do not invent irrelevant defensive obligations; state briefly when there are no additional applicable exceptions. This Section remains mandatory.
 
-**Key Acceptance Cases** — use named Acceptance Cases with concrete inputs, conditions, actions and observable outcomes. Preserve the user's confirmed positive and negative examples and exact numbers, exceptions, and timing. These are the contract basis for TDD; Agent-written tests must verify these outcomes rather than define new ones, and test count need not equal case count. If no informative case can be written, check in order whether the mechanism lacks an observable outcome, the Element is a concept or guidance rather than business behavior, or it has no observable behavior at its own level; then complete the outcome, change the Kind, or merge it into its parent or a sibling.
+**Key Acceptance Cases** — use named Acceptance Cases with concrete inputs, conditions, actions and observable outcomes. Preserve the user's confirmed positive and negative examples and exact numbers, exceptions, and timing. These are the basis for acceptance and verification; evidence must verify these outcomes rather than define new ones, and test count need not equal case count. If no informative case can be written, check in order whether the mechanism lacks an observable outcome, the Element is a concept or guidance rather than business behavior, or it has no observable behavior at its own level; then complete the outcome, change the Kind, or merge it into its parent or a sibling.
 
 ## Additional Sections and coverage
 
@@ -52,6 +52,6 @@ Goal-level tasks reference the responsible Contract Section and state an observa
 2. Are all four fixed English Section titles present with substantive content?
 3. Does Business Logic explain the complete related mechanism, with internal organization or diagrams as useful?
 4. Are applicable edge cases and exceptional outcomes explicit and consistent with the main mechanism?
-5. Do mandatory Acceptance Cases state confirmed observable outcomes sufficient to guide TDD, each adding information and justified by the applicable normal rules, exception rules, or their combination?
+5. Do mandatory Acceptance Cases state confirmed observable outcomes sufficient to guide acceptance and verification, each adding information and justified by the applicable normal rules, exception rules, or their combination?
 6. Is each +N Section worth maintaining independently, rather than a fragmented step or engineering characteristic?
 7. Do tasks reference the existing contract outcomes without inventing new obligations?

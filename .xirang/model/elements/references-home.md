@@ -45,9 +45,9 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 
 完整专项指导 SHALL 覆盖模型导航、语义写作及业务规格、结构分解及方法编写、证据与测试质量、外部系统、配置修改、Design Record、Quality 与恢复。Design Record 指导 SHALL 按动作分为四份：`records/use.md` 承载使用记录（读取、面向用户呈现、记录决定与 Summary 门禁），开始使用记录时以及 Propose、Build 进入时读取；`records/write.md` 承载写入记录（确认即记录、条目写入标准、写入协议），需要写入或修订记录时读取；`records/compile.md` 承载编译记录（Change 记录选择与绑定、写作规则），选择、绑定记录或把记录编入 Change 或 Candidate 时读取；`records/coverage.md` 承载覆盖门禁，在收尾的覆盖检查时读取。Explore 不读取编译与覆盖指导。把记录复制为 Candidate `record-source.md` 的规则仅 Build 使用，由 `build/review.md` 承载。共享语义写作指导规定当前状态、Declaration/Contract 边界、Section/Acceptance Case 与源意图忠实性；质量协作指导引用证据与测试质量指导，规定 Review 证据判定、角色委派、意见、Seal 与恢复。common 承载配置使用核心（context 读取与 stageRules 作用域）；写制品才需要的配置规则由 `configuration/use.md` 承载，主 Agent 编写或修订受工作流管理的文档前读取；用户修改请求按需读取 `configuration/edit.md`。
 
-`testing/test-quality.md` SHALL 以 Evidence and Test Quality Guidance 为标题，作为证据与测试质量的唯一出处：承载什么算可信证据（对情况结果的观察，该情况失守时会显示出来）、持久测试只是证据形式之一而一次性检查、最终状态检查与绑定 commit 的真实环境运行同样有效、持久测试按回归保护价值取舍、不为形式先写失败测试，以及早先 commit 取得的证据在其后 diff 未触及所覆盖路径时才可沿用且沿用时须写明该判断。其他 skill、内部 Agent 制品、reference 与共享片段引用它，不重复描述；路径不变，现有入口无需改动。
+`testing/test-quality.md` SHALL 以 Evidence and Test Quality Guidance 为标题，作为证据与测试质量的唯一出处：承载什么算可信证据（对情况结果的观察，该情况失守时会显示出来）、默认以一次性检查验证而只在回归保护值得持续维护时新增持久测试，以及新增或修改持久测试时的品质原则与维护规则。其他 skill、内部 Agent 制品、reference 与共享片段引用它，不重复描述；路径不变，现有入口无需改动。
 
-`quality/correction-review.md` SHALL 承载 full-change Review 失败后修正的复审指导，在 full-change Review 失败后、复审修正前读取：续用给出失败意见的 Reviewer（每个失败维度一个）做针对修正的 incremental Review，要求其重新读取该 Review 所审 commit 到 HEAD 的 diff、以已提交 HEAD 而非记忆判断；incremental Review 通过后由新的 Reviewer 做 full-change Review，不续用先前 Reviewer；该 full-change Review 再次失败时重复该流程。
+`quality/correction-review.md` SHALL 承载 full-change Review 失败后修正的复审指导，在 full-change Review 失败后、复审修正前读取：续用给出失败意见的 Reviewer（每个失败维度一个）做针对修正的 incremental Review，按 description 字段指出所处理的 findings 及其所在 commit；独立重读差异和判断结果由 Reviewer 协议承担；incremental Review 通过后由新的 Reviewer 做 full-change Review，不续用先前 Reviewer；该 full-change Review 再次失败时重复该流程。
 
 `implementation/external-systems.md` SHALL 承载设计、实现或验证依赖项目控制之外系统（网站、第三方 API、浏览器或设备）的行为时的指导，由 Explore、Propose、Apply 与 Reviewer 共用。其唯一加载入口是 common 公共基础按需入口中的一行（Trigger：Design, implement or verify behavior that depends on an external system），各阶段 skill 与 `apply/implementation.md` 不另设触发；它与 common 的其他公共参考一同交付，不依赖是否安装某个阶段。内容包括：
 
@@ -71,7 +71,7 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 
 Git 提交模板 SHALL 支持 git.commitMessage.boundary/archive/merge 的用户路径覆盖，路径为项目根相对 POSIX 字符串。已配置时读取用户文件，否则分别读取 `archive/commit-boundary.md`、`archive/commit-archive.md`、`archive/commit-merge-summary.md`；Agent 生成相应提交前读取对应模板，不在主 skill 内联完整格式，不以 archive CLI 的推荐文字替代读取。boundary 模板说明 subject、Why、Changes、Implementation footer 及信息来源；archive 模板说明 subject/Why/Changes；merge 模板说明 merge/squash 汇总格式。Windows、macOS、Linux 的物理定位使用平台路径解析，声明路径保持 POSIX 记法。
 
-调试与代码退役 SHALL 分别按实际任务提供指导，不是连续的必经步骤。两份 reference 由 Apply 和 Reviewer 共用，入口只说明何时读取；常规新功能开发、预期的 TDD 红灯及常规审查不预读。新功能开发中若出现需要调查的意外故障，转为按需读取调试指导。
+调试与代码退役 SHALL 分别按实际任务提供指导，不是连续的必经步骤。两份 reference 由 Apply 和 Reviewer 共用，入口只说明何时读取；常规新功能开发、预期的红灯及常规审查不预读。新功能开发中若出现需要调查的意外故障，转为按需读取调试指导。
 
 `debugging/diagnosis.md` SHALL 指导诊断者检查完整错误、失败输入和相关输出，在编辑前选择能区分候选原因的检查；沿错误数据追到首次违反契约的职责。拟在报错调用方加 guard、fallback 或特例时，先核对它是否负责容错；调用方有容错职责可在本地修，上游违约就修上游。单个调用方测试变绿不证明修对位置。偶发故障一次重跑通过只说明本次未复现；尽量保留失败输入、环境或事件时序，证据不足则说明缺口，不规定重试次数。
 
@@ -137,7 +137,7 @@ Explore 讨论设计时读取 `records/use.md`，记录用户确认时另读 `re
 
 #### Acceptance Case: 意外故障与偶发绿灯
 
-新功能预期的 TDD 红灯不导致加载诊断 reference；随后发生独立的意外失败则读取。同一偶发故障重跑成功但没有修复证据时报告本次未复现，不报告问题已修复。
+新功能预期的红灯不导致加载诊断 reference；随后发生独立的意外失败则读取。同一偶发故障重跑成功但没有修复证据时报告本次未复现，不报告问题已修复。
 
 在先退役、后来出现独立意外故障的场景，Apply 对照现状与目标后只读取退役指引；计划内红灯不触发诊断，观察到意外故障后才读取诊断。当前条件不满足却读取（包括提前读取），或条件满足而漏读，均不通过。
 

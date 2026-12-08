@@ -61,15 +61,11 @@ Apply SHALL 产出可交由 Verify 独立评估的项目状态。
 
 ### Section: 提供可复现证据
 
-Apply SHALL 为当前项目状态提供可复现证据。真实环境证据 SHALL 绑定其取得时的 commit 并存放在 Git 之外，记录所用命令、环境与输出文件位置，在 Review 委托与最终汇报中以文件路径和 commit 引用，不写入 Change 目录或 Quality 记录。沿用早先 commit 取得的证据时，Apply SHALL 写明自该 commit 起的 diff 未触及该证据所覆盖路径的判断依据；diff 触及该路径时重新取得证据。
+Apply SHALL 为当前项目状态提供可复现证据。真实环境证据 SHALL 绑定其取得时的 commit 并存放在 Git 之外，记录所用命令、环境与输出文件位置，在 Review 委托与最终汇报中以文件路径和 commit 引用，不写入 Change 目录或 Quality 记录。
 
 - **状态交给 Verify**
   - Apply 声明当前实现可评估
   - Verify 可取得证明目标行为的证据
-
-- **沿用早先证据**
-  - 真实站点验收证据取得于较早 commit，之后的提交改动了登录与写入路径
-  - Apply 不沿用该证据，重新取得；若之后的 diff 只改动不在登录路径上的边界分支，可沿用并写明这一判断
 
 ### Section: 集成受托优化执行
 

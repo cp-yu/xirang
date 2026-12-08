@@ -41,7 +41,7 @@ Apply、Reviewer 与 Optimizer SHALL 从首次实现、首次修正、首次审�
 
 - 以每项契约保证从用户起点出发的可观察结果为准；契约对不同情况要求不同结果时，分别核对各自的区分条件与结果。
 - 保证边界（reach）决定一项保证需要覆盖的情况：Contract 与 design 决定写明的覆盖与排除优先；它们未写明的部分，按 `xirang config project --read reach` 输出的保证边界指导选择。stageRules 等附加规则不改变保证边界。design 中只有设计决定是情况来源，实现策略、背景、否决方案与风险说明不是。
-- 分析实现实际采用的机制，在保证边界内逐项列出可能使该保证失败的情况。不主动搜索保证边界外的情况，也不逐条写排除理由；顺带注意到的边界外情况至多作为不阻塞的 WARNING 报告。
+- 分析实现实际采用的机制，在保证边界内逐项列出可能使该保证失败的情况。主要用法之外的情况，只有能写出现实中产生它的用户操作或受支持环境时才算在保证边界内。不主动搜索保证边界外的情况，也不逐条写排除理由；顺带注意到的边界外情况至多作为不阻塞的 WARNING 报告。
 - 某项保证的情况由实现无法控制、能持续产生新变体的来源生成，而不能落到有限的入口、输入形式、状态与环境上时，其保证边界为开放式，无法被完整处理；这类来源例如外部格式或自然语言特性的组合，或在检查与依赖该检查的动作之间随时可能变化的外部状态。识别信号是每发现或修复一个情况，都会暴露同类更细的变体。开放式保证边界不逐例枚举，而是提出有界读法作为范围问题交用户裁定，裁定前按有界读法判定。入口多、环境多不构成开放式保证边界，仍须逐项列全。
 - 措辞存在多种合理读法时，按其明确承诺的读法判定，较宽读法作为范围问题交用户裁定，不自行取最严读法。
 - 纳入的每种情况都须有证据与测试质量指导所定义的可信证据。只验证顺利路径、只验证触发本次检查的路径，或以各步骤分别通过代替连续结果，都不满足本标准。
@@ -66,6 +66,10 @@ Apply、Reviewer 与 Optimizer SHALL 从首次实现、首次修正、首次审�
   - 使用默认保证边界，Contract 只写明 Candidate 提升中断后自动恢复
   - 中断后受管目录被人为替换为符号链接不在保证边界内；检查不为此构造反例，顺带注意到时至多报告 WARNING
 
+- **写不出现实来源的输入不在保证边界内**
+  - 模型文件由 Agent 与 CLI 写入，检查构造 `operation: !MODIFIED`、`title: !vendor Root` 等带 YAML 标签的输入
+  - 写不出现实中产生它的用户操作或受支持环境，该情况在保证边界外，至多报告 WARNING
+
 - **写明的覆盖优先于默认保证边界**
   - Contract 写明脱敏须识别刻意取与响应头相同值的 Cookie
   - 默认保证边界虽不覆盖刻意构造的输入，该情况仍须有可信证据，缺失时为 CRITICAL
@@ -84,28 +88,14 @@ Apply、Reviewer 与 Optimizer SHALL 从首次实现、首次修正、首次审�
 
 ### Section: 修正审查 reference
 
-系统 SHALL 提供 full-change Review 失败后的修正审查 reference `.xirang/references/quality/correction-review.md`，经显式生成清单管理；Apply 在 full-change Review 失败后、审查修正前读取它，由 Review 委派 reference 指引读取。它规定：续用给出失败意见的 Reviewer（每个失败维度各一）做 incremental Review，续用消息给出 `reviewKind` `incremental`、所处理的 findings 与该 Review 所审的 commit，并要求 Reviewer 重新读取该 commit 到 HEAD 的差异、以已提交的 HEAD 内容判断而不凭记忆，确认每条 finding 已解决、修正代码及同一机制可达的其他代码没有类似问题、修正未破坏受影响行为；合并意见以 `incremental` 记录在实际受审 commit 上，FAIL 时修正后再次续用同一 Reviewer；incremental 通过后由新的 Reviewer 做 full-change Review，不续用此前的 Reviewer，Seal 仍要求最新 full-change Review 通过；该 full-change 失败时重复上述流程。续用说明只出现在委派指导中，不写入 Reviewer 角色制品。
+系统 SHALL 提供 full-change Review 失败后的修正审查 reference `.xirang/references/quality/correction-review.md`，经显式生成清单管理；Apply 在 full-change Review 失败后、审查修正前读取它，由 Review 委派 reference 指引读取。它规定：续用给出失败意见的 Reviewer（每个失败维度各一）做 incremental Review，按角色 description 所列字段委派，以失败 findings 及其所在 commit 标识修正对象；合并意见以 `incremental` 记录在实际受审 commit 上，FAIL 时修正后再次续用同一 Reviewer；incremental 通过后由新的 Reviewer 做 full-change Review，不续用此前的 Reviewer，Seal 仍要求最新 full-change Review 通过；该 full-change 失败时重复上述流程。修正的检查方法由 Reviewer 协议承载：独立重读失败提交到 HEAD 的差异，以当前提交判断每条 finding 及修正对相关行为的影响；协调者不在续用消息中转述方法。
 
 ### Section: 可信证据与持久测试取舍
 
 证据与测试质量指导（Evidence and Test Quality Guidance，交付于 `.xirang/references/testing/test-quality.md`）SHALL 是可信证据定义与持久测试取舍的唯一出处；保证检查、Apply、Reviewer 与 Optimizer 引用它，不各自重复描述。它规定：
 
-- 每项“某情况成立”的判断 MUST 有可信证据：实际观察到该情况的可观察结果，且该情况坏掉时证据会显示出来。结果在显然的行为突变下仍不变的检查不是可信证据。缺少可信证据是严重问题。
-- 持久测试只是证据的一种形式；一次性检查、最终状态检查与绑定 commit 的真实环境运行同样有效。仅缺持久测试本身不是问题。
-- 是否新增持久测试按回归保护价值与维护成本判断，只在其回归保护值得持续维护时新增。
-- 不为遵循形式先写失败测试。
-- 早先 commit 取得的证据，只在从该 commit 到当前状态的 diff 未触及其覆盖路径时继续有效；沿用时 SHALL 写明这一判断及其依据。
+- 每项“某情况成立”的判断 MUST 有可信证据：实际观察到该情况的可观察结果，且该情况坏掉时证据会显示出来。缺少可信证据是严重问题。
+- 默认以一次性检查验证；只在回归保护值得持续维护时新增持久测试。仅缺持久测试本身不是问题。
+- 新增或修改持久测试时，测试可隔离重复，不依赖执行顺序或外部可变来源；行为失守时失败，在保持行为的重构、格式与措辞改动下通过；只因一个原因失败，一个测试可覆盖共享同一行为与失败原因的多个 Acceptance Case。先扩展已拥有该行为的测试，选能发现缺陷的最便宜边界；边界情况只在能暴露不同缺陷时添加；行为改变、消失或重复的测试更新或删除；行为难测时改善接口，不 mock 内部。
 
-既有的持久测试品质原则、可测试性设计与新增持久测试前的检查保留在同一指导中。
-
-- **提示词措辞改动**
-  - Change 修改提示词措辞
-  - 以生成工作面的最终状态检查作为证据；不为 TDD 先写一条强文本匹配测试使其失败，再加入对应文本
-
-- **改动触及证据路径时重新取证**
-  - 实站验收证据在 412a3bf 取得，随后 30ae285 修改了登录与写入路径
-  - diff 触及该证据覆盖的路径，须重新取得证据，不得沿用 412a3bf 的结论
-
-- **改动未触及证据路径时沿用**
-  - 自证据取得的 commit 起，diff 只改了某个边界分支，不在登录路径上
-  - 旧证据继续有效，沿用时写明“该 diff 只改该边界分支，不在登录路径上”
+修缺陷前复现失败、行为保持修改前取得当前行为证据分别由诊断指导与 Optimizer 协议承担，本指导不重复。

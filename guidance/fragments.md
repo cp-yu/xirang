@@ -12,15 +12,15 @@ Use this shared foundation before Xirang work.
 
 **Xirang Philosophy**
 
-1. Xirang is a structured representation of human intent that an Agent can compile.
-2. One Xirang Semantic Model is persisted as a single whole in the four partitions `metamodel/`, `elements/`, `relationships/`, and `views/`; a Semantic Delta uses the same four partitions and adds `operation`.
-3. A change reconciles a Semantic Delta toward the target steady state. `proposal.md`, `design.md`, and `tasks.md` are compilation scaffolding, not competing sources of truth.
-4. The Xirang Semantic Model is complete only when an Agent need not guess decisions that affect element hierarchy, contracts, or relationships.
-5. The Agent acts like a compiler and faithfully translates authorized human intent. Existing code is current implementation evidence and MUST NOT silently override the Xirang Semantic Model.
+1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
+2. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. `proposal.md`, `design.md` and `tasks.md` explain why and how; they do not define target semantics, and the Delta prevails where they conflict.
+3. The Semantic Model is complete only when an Agent need not guess any decision that affects element hierarchy, contracts or relationships.
+4. The Agent acts like a compiler and faithfully translates authorized human intent into the project. Existing code is implementation evidence; it MUST NOT silently override confirmed intent or the Semantic Model.
+5. Process guidance gives defaults. Depart from one when you can state a concrete reason, and state it. Confirmed intent, user authorization, gates, protocol formats, role write boundaries and credible evidence for key-path guarantees are not defaults.
 
 ## Semantic foundation
 
-Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Current implementation is evidence, not authority to override confirmed intent or model semantics. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
+Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
 ## Key path
 

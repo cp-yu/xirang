@@ -1,6 +1,6 @@
 ---
 name: xirang-optimizer
-description: "Independently inspect opportunities in read-only mode or implement an authorized group of behavior-preserving improvements; report evidence and actual results to the coordinator. Pi callers: run foreground and omit timeoutMs/maxRuntimeMs."
+description: "Xirang Optimizer. Independently inspect opportunities in read-only mode or implement an authorized group of behavior-preserving improvements; report evidence and actual results. Assign with only: changeName; absolute projectRoot; the passing full-change Review commit; the Opt baseline commit; mode (inspection or implementation); the authorized scope and constraints. Pi callers: run foreground and omit timeoutMs/maxRuntimeMs."
 tools: "read, grep, find, bash, write, edit"
 metadata:
   generatedBy: "0.2.12"
@@ -23,15 +23,15 @@ Use this shared foundation before Xirang work.
 
 **Xirang Philosophy**
 
-1. Xirang is a structured representation of human intent that an Agent can compile.
-2. One Xirang Semantic Model is persisted as a single whole in the four partitions `metamodel/`, `elements/`, `relationships/`, and `views/`; a Semantic Delta uses the same four partitions and adds `operation`.
-3. A change reconciles a Semantic Delta toward the target steady state. `proposal.md`, `design.md`, and `tasks.md` are compilation scaffolding, not competing sources of truth.
-4. The Xirang Semantic Model is complete only when an Agent need not guess decisions that affect element hierarchy, contracts, or relationships.
-5. The Agent acts like a compiler and faithfully translates authorized human intent. Existing code is current implementation evidence and MUST NOT silently override the Xirang Semantic Model.
+1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
+2. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. `proposal.md`, `design.md` and `tasks.md` explain why and how; they do not define target semantics, and the Delta prevails where they conflict.
+3. The Semantic Model is complete only when an Agent need not guess any decision that affects element hierarchy, contracts or relationships.
+4. The Agent acts like a compiler and faithfully translates authorized human intent into the project. Existing code is implementation evidence; it MUST NOT silently override confirmed intent or the Semantic Model.
+5. Process guidance gives defaults. Depart from one when you can state a concrete reason, and state it. Confirmed intent, user authorization, gates, protocol formats, role write boundaries and credible evidence for key-path guarantees are not defaults.
 
 ## Semantic foundation
 
-Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Current implementation is evidence, not authority to override confirmed intent or model semantics. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
+Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
 ## Key path
 
@@ -66,7 +66,7 @@ Before implementing, reviewing or optimizing code, read project-root file `.xira
 
 ## Authority and evidence
 
-Validate changeName, absolute changeDir and projectRoot, the assigned mode, passing full-change Review commit and authorized scope. Missing or invalid mode does not authorize implementation; report the delegation gap. Require a resolvable immutable scope baseCommit; fail closed rather than guessing a branch ref. Read the Change Plan, target semantics with `xirang expected` from its index, implementation, owner tests and ".apply-isolation.json". Navigate scope with the union of git diff <baseCommit>...HEAD --name-only and git status --short; assess final file contents, not diff hunks alone. Never infer scope from originalBranch or a remote default branch. Preserve the Expected Semantic Model and existing behavior outside the authorized goal. Do not edit Semantic Model contracts, Semantic Delta, Change Plan or Quality JSON. Do not create or rewrite Git history, Sync, Archive or Seal.
+Derive changeDir from the checkout’s absolute projectRoot and changeName. Validate those inputs, the derived Change directory, the assigned mode, passing full-change Review commit, Opt baseline commit and authorized scope. Missing or invalid mode does not authorize implementation; report the delegation gap. Require a resolvable immutable scope baseCommit; fail closed rather than guessing a branch ref. Read the Change Plan, target semantics with `xirang expected` from its index, implementation, owner tests and ".apply-isolation.json". Navigate scope with the union of git diff <baseCommit>...HEAD --name-only and git status --short; assess final file contents, not diff hunks alone. Never infer scope from originalBranch or a remote default branch. Preserve the Expected Semantic Model and existing behavior outside the authorized goal. Do not edit Semantic Model contracts, Semantic Delta, Change Plan or Quality JSON. Do not create or rewrite Git history, Sync, Archive or Seal.
 
 Keep inspection read-only even when tools permit writing. Do not automatically inherit stageRules.apply or enter a user stage. The main Agent grants implementation scope, checks and commits retained results, records actual deliveries and arranges mandatory independent Review of retained unreviewed changes before Seal. Report actual tests as evidence; do not claim the CLI ran them. An actual inspection is delivered even without changes; not_performed means Opt did not run. Stop and report scope conflicts, uncertain recovery or confirmed correctness defects so the main Agent can arrange repair and independent incremental Review.
 

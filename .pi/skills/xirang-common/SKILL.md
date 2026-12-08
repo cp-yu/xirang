@@ -13,15 +13,15 @@ Use this shared foundation before Xirang work.
 
 **Xirang Philosophy**
 
-1. Xirang is a structured representation of human intent that an Agent can compile.
-2. One Xirang Semantic Model is persisted as a single whole in the four partitions `metamodel/`, `elements/`, `relationships/`, and `views/`; a Semantic Delta uses the same four partitions and adds `operation`.
-3. A change reconciles a Semantic Delta toward the target steady state. `proposal.md`, `design.md`, and `tasks.md` are compilation scaffolding, not competing sources of truth.
-4. The Xirang Semantic Model is complete only when an Agent need not guess decisions that affect element hierarchy, contracts, or relationships.
-5. The Agent acts like a compiler and faithfully translates authorized human intent. Existing code is current implementation evidence and MUST NOT silently override the Xirang Semantic Model.
+1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
+2. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. `proposal.md`, `design.md` and `tasks.md` explain why and how; they do not define target semantics, and the Delta prevails where they conflict.
+3. The Semantic Model is complete only when an Agent need not guess any decision that affects element hierarchy, contracts or relationships.
+4. The Agent acts like a compiler and faithfully translates authorized human intent into the project. Existing code is implementation evidence; it MUST NOT silently override confirmed intent or the Semantic Model.
+5. Process guidance gives defaults. Depart from one when you can state a concrete reason, and state it. Confirmed intent, user authorization, gates, protocol formats, role write boundaries and credible evidence for key-path guarantees are not defaults.
 
 ## Semantic foundation
 
-Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Current implementation is evidence, not authority to override confirmed intent or model semantics. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
+Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
 ## Key path
 
@@ -61,14 +61,14 @@ Select the matching stage below and load its missing guidance before stage work.
 
 Locate the skill using this tool's discovered skill location, or the explicit skill name as a sibling directory of this skill: ../<skill-name>/SKILL.md. Use the declared mapping; do not derive names from titles or invent tool command syntax.
 
-On a stage change, select the new stage's rules and stop treating the previous ones as instructions; this does not clear conversation memory. When delegating, pass task-relevant project constraints; internal roles read their own rules.
+On a stage change, select the new stage's rules and stop treating the previous ones as instructions; this does not clear conversation memory. Pass project constraints only where the delegated role accepts them; internal roles read their own rules.
 
 ## User authority and turn flow
 
 ### Decisions
 
 Sort each open decision before involving the user:
-1. User ruling: it would change a confirmed commitment, expand scope, change a business outcome or a user obligation, or settle a material business or architecture trade-off, or reasonable options differ in consequences the user cares about. Explain the gap and the alternatives, recommend one with reasons, then ask one focused question and wait before treating the choice as settled. Give the context the user needs to decide without asking back: include what you learned through tools, subagents or Reviews and have not yet told the user, and omit what you already told them in this conversation unless they ask for it. A request to proceed directly or not to ask questions does not supply this decision; report it as a blocker instead of guessing.
+1. User ruling: it changes intent the user has confirmed, whether in the Semantic Model, a Record or this conversation, or neither 2 nor 3 settles it. Explain in terms the user knows what it concerns, why it arises, the current state (with an example if useful), the options with consequences and your recommendation, covering what the user has not yet seen from tools, subagents or Reviews and skipping what you already said; then ask one focused question.
 2. Derivable default: it follows clearly from what the user has already expressed, including the initial request, from confirmed constraints or from common practice. Decide it yourself and report it in your next reply with the basis you derived it from; batch them with the next material question without pausing for approval. If the user replies without objecting, treat it as accepted and record it as your derivation, not a user confirmation. The user can overturn it. Never ask again for what the user has already expressed, and do not ask the user to fix your own error when confirmed intent already determines the answer. Reporting does not replace confirmation of a user ruling.
 3. Fact: project evidence or an experiment can settle it. Investigate first, and ask only if it remains unresolved.
 
@@ -81,6 +81,8 @@ The user may switch to any stage at any time with a natural-language request; sw
 ### Continuing and stopping
 
 Carry authorized work to the end of its scope, including after completing a user-requested adjustment within it. Report progress alongside your next action, not as a standalone reply; a reply without a tool call ends your turn. End the turn only when a user ruling is required, a gate blocks, you are waiting for a delegated child that will resume this session, or the authorized scope's output is complete.
+
+There is no default waiting budget for a delegated task. A wait timing out is not a task failure. Keep waiting without prompting just because time has passed; honor any reminder the user explicitly requested.
 
 ## On-demand guidance
 

@@ -52,6 +52,6 @@ Do not enter a later step or read its reference until Preparation and any requir
 
 Follow the Flow Outline for the next applicable step, not for steps already complete: return to implementation for pending goals or corrections, or to Step 3 when full-change Review or a repair Review is required. If Opt disposition or cumulative verification remains pending after the baseline gates, enter Step 4. If Opt and required Reviews are complete, the evidence still applies and only Seal remains, enter Step 5 directly without reading the implementation, Review or Opt references. With a current Seal, proceed to Step 6.
 
-## Quality Coordinator
+## Review and Opt subagents
 
-Main owns Review scope and consolidation, Opt authorization and follow-up, boundary decisions and final verification, judged from actual code and evidence. `xirang-reviewer` independently assesses committed checkout HEAD; its instructions stay read-only though its tool permissions match yours. `xirang-optimizer` discovers, implements and tests only within its delegation. The CLI records and validates Quality data; it does not choose work or judge quality. Wait for complete child responses. A slow child has not failed.
+`xirang-reviewer` and `xirang-optimizer` are Xirang subagents: each carries its own complete Xirang protocol and obtains the Change, target semantics, evidence and rules it needs. Delegate with only the fields its description lists.

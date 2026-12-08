@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 5,
+  "changeId": "guidance-defaults-and-review-delegation",
+  "revision": 10,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "131eb70652e72354555e072a0d1ad711dec4e591",
+      "result": "FAIL",
+      "summary": "四种工具的 Reviewer、Optimizer 制品都生成了委派字段和五条 Philosophy；Codex 成对实验也确实观察到，改前附带审查指示，改后首次 full-change 委派只含三个必需字段。用户裁决结构、共享保证检查和四步 partial Review 已进入生成工作面。阻断项来自仍然有效的契约与新工作面不一致，以及两处未清理干净的旧指导。审查前后 HEAD 未变，检出干净。",
+      "findings": [
+        "CRITICAL [agent-prompt-guidance / 修正审查 reference：修正检查由谁交代] — 同一次失败后的复审目前有两个不能同时执行的要求。`quality-orchestration / 失败 full-change Review 后的修正审查` 要求只发字段，由 Reviewer 自行重读差异；但 `agent-prompt-guidance / 修正审查 reference` 仍要求续用消息转述检查方法，并明定续用说明不写入角色制品。`references-home / Business Logic` 也仍将要求重读 diff 放在 correction-review reference。实际生成面遵循新决定：`.xirang/references/quality/correction-review.md:4-7` 只按字段续用，`.pi/agents/xirang-reviewer.md:38-40,91-95` 承担重读和同机制检查。首次失败、再次失败后的续用都有此冲突；通过后换新 Reviewer 的流程一致。应对齐遗漏的目标条款，而非把检查指示重新塞回委派。成对实验只测首次派发，不会揭示此冲突。",
+        "CRITICAL [quality-orchestration / 显式 subagent delegation 指令：字段就是委派的全部内容] — `.pi/skills/xirang-common/SKILL.md:64` 无条件要求委派时传递任务相关的项目约束，但 `.pi/skills/xirang-apply-change/SKILL.md:55-57` 和 `.pi/agents/xirang-reviewer.md:1-4` 只允许 description 字段。比如项目背景声明支持 Windows，这是 Reviewer 可自行读取的事实，不是本轮限定范围的用户裁决；主 Agent 不能既转发它，又只发送允许的字段。`skill-generation / Business Logic` 的通用传递要求也仍在。Optimizer 有约束字段，Experimenter 接受约束，这两条路径无需去掉该能力。观察到的是 Reviewer 入口的指示冲突，不是声称样本实际多发了字段。",
+        "CRITICAL [internal-subagent-generation / Business Logic：Pi Reviewer 应获后台调用指导] — 删除通用 Review reference 中的 Pi 说明后，Pi 专属工作面没有接手这项仍有效的承诺。`src/core/shared/subagent-generation.ts:33-42,96-108` 只为 Optimizer 添加前台说明；生成的 `.pi/agents/xirang-reviewer.md:1-7` 只有委派字段。`rg -n 'Reviewers? run in the background|Reviewer.*后台|background.*(environment|extension)' .pi/skills/xirang* .pi/agents .xirang/references` 无匹配。等待所有意见的门禁仍在，Optimizer 的前台说明也在；缺的是 Pi 协调者选择 Reviewer 调用方式的依据。Codex 的可见性证据不能证明 Pi 提供了该指导。若意图是完全取消说明，应同步修订该目标 Contract，而不是恢复工具无关 reference 中的 Pi 指令。",
+        "CRITICAL [quality-orchestration / Subagent 超时和等待规则：超过已设等待预算后询问用户] — 生成的 common 能区分正常等待和授权终止（`.pi/skills/xirang-common/SKILL.md:75-83`），Review reference 也不会把缺失意见记为失败（`.xirang/references/quality/review.md:12-14`）。但这两条都不能触发仍保留的验收案例「等待时间过长」：达到已设预算时，继续等也是一个须交用户决定的选项；当前工作面允许不询问而一直等。`rg -ni 'wait(ing)? budget|budget.{0,40}(wait|terminat)' .pi/skills/xirang* .pi/agents .xirang/references` 无匹配。正常即时返回的实验不区分这两种行为。",
+        "CRITICAL [design D5：Review reference 删除各项“不要发送”指示] — `.xirang/references/quality/review.md:22` 仍明确写着 `keep the list out of the assignment`；源在 `guidance/references/quality/review.md:24`。这不是要求主 Agent 自查，而是在 reference 再规定一次委派不得包含什么。字段清单、其他旧禁止项以及 optimization/correction-review 中的转述要求已经清掉。保留自查和在对话中展示清单即可；description 已决定发送内容。即使这句一直残留，字段合规的派发实验也会通过。",
+        "CRITICAL [tdd-checkpoints / 测试质量标准验证：所选持久测试须足够快] — 目标 Contract 仍要求 Apply 在运行新增或修改的测试前核对它「可重复隔离且足够快」。旧共享指导表达了反馈速度要求，新 `.xirang/references/testing/test-quality.md:8-14` 保留隔离、行为和单一失败原因，却不再要求判断测试对预期反馈周期是否足够快。选择最便宜的可检出边界不等于这个边界一定足够快。`rg -ni 'fast enough|feedback loop|test.{0,25}fast|fast.{0,25}test' guidance .pi/skills/xirang* .pi/agents .xirang/references` 无匹配。该问题仅涉及已经决定维护的测试，不是要求恢复 test-first 或默认持久测试。若新三原则有意取代这项检查，应同步对齐目标 Contract。",
+        "CRITICAL [design D2：删除改动所涉及的提示词措辞断言] — 已修改的 `test/core/templates/fragments/xirang-fragments.test.ts:111-127` 仍把 `ownership by nesting` 等自然语言片段与协议 token 一起做禁止文本匹配。两个本次修改的角色段落也仍被逐字断言：`.pi/agents/xirang-reviewer.md:99` 的普通说明由 `test/integration/reviewer-strictness.test.ts:13-18`、`test/skills/reviewer-severity-escalation.test.ts:6-9` 锁定；`.pi/agents/xirang-optimizer.md:69` 的 Git 历史说明由 `test/core/templates/optimizer-template.test.ts:14-19` 锁定。这些断言实际观察短语，而非角色权限或协议格式；含短语不证明遵守规则，等义表述也不应因缺短语而失败。此判断来自直接读断言，没有做措辞改写试探。四工具 description 投影、片段拼装、schema、引用路径等确定性断言不属于这个问题，也无需清理无关工作面。"
+      ],
+      "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c5e47be66778dfed41f2c5f5fa361918119667fb",
+      "result": "FAIL",
+      "summary": "七项修正中，六项已解决：修正复审的检查方法归 Reviewer；common 不再要求向 Reviewer 转发字段外约束；Pi Reviewer 不再有后台模式提示，Pi Optimizer 保留前台提示；等待、提醒、终止授权与收齐意见的门禁已分开；Review reference 已删除重复禁止项；前次指出的角色与片段措辞断言已清理。剩余问题是测试成本裁决只部分进入了生成工作面：慢测试不再被强制重写，但同等可靠时选择更快检查的规则仍未交付。审查前后 HEAD 未变，检出干净。",
+      "findings": [
+        "CRITICAL [tdd-checkpoints / 测试质量标准验证：同样可靠时选更快的检查] — Recurs: 131eb70652e72354555e072a0d1ad711dec4e591。用户已替换原来的速度门禁；本次修正完整更新了目标 Contract 和设计 D3，但没有完整更新 Apply 实际读取的指导。`.pi/skills/xirang-apply-change/SKILL.md:16-18` 指向 `.xirang/references/testing/test-quality.md`；该文件第 6、10–14 行规定回归收益、三条质量原则和选择能发现缺陷的最低成本测试边界。同一边界内也可能有两种同样可靠的检查，例如两个都能暴露目标缺陷的真实安装场景，运行时间分别为 30 秒和 3 分钟。两者的测试边界相同，现有指导不区分该选哪一个，裁决则要求选前者。生成工作面搜索 `rg -ni 'equally reliable|same reliability|faster (check|test)|prefer (the )?faster|faster .*reliab' .xirang/references .pi/agents .pi/skills/xirang*` 无匹配；直接阅读共享指导也未发现等义选择规则。其余两种情况符合裁决：慢本身不触发重写；只有真实安装才能发现缺陷且保护值得维护时，可以保留慢测试。无需新增第四条质量原则或措辞测试，只需让现有成本选择规则覆盖同等可靠的检查。"
+      ],
+      "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "15f5b4ae5b0c5a03c80fa3a87d869e66730e5810",
+      "result": "PASS",
+      "summary": "上轮唯一未解决的 finding 已修复。Apply 入口（`.pi/skills/xirang-apply-change/SKILL.md:18`）指向共享指导；生成后的 `.xirang/references/testing/test-quality.md:14` 明确要求：两种检查同样可靠地发现目标缺陷时，优先选更快的。这也覆盖同一测试边界内的选择。若只有真实安装能发现缺陷，就没有同等可靠的更快替代；回归保护值得维护时，可以保留慢测试。速度未成为重写门禁，第 10–12 行仍只有三项质量原则。审查前后 HEAD 未变，检出干净。",
+      "findings": [],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "15f5b4ae5b0c5a03c80fa3a87d869e66730e5810",
+      "result": "FAIL",
+      "summary": "The cumulative Change was reviewed at HEAD 15f5b4ae5b0c5a03c80fa3a87d869e66730e5810. The delegation experiment supports the claimed Codex description visibility and field-only dispatch for its tested setup. One prompt-wording assertion tied to the changed Reviewer prompt remains, contrary to the agreed test-maintenance rule.",
+      "findings": [
+        "CRITICAL [agent-prompt-guidance / 可信证据与持久测试取舍: prompt meaning and wording are assessed once, not guarded by persistent wording assertions] — The target requires prompt meaning and wording to be evaluated once on the generated surface and says tests for prompts changed by this Change should have their wording assertions removed. The unchanged assertion at `test/skills/reviewer-skill-content.test.ts:37` checks that the Reviewer prompt does not contain the exact sentence “Pi callers must run this Reviewer in the background.” The Reviewer prompt and its invocation guidance changed in this Change, so this assertion is a persistent wording check for an affected prompt and should have been removed. It does not establish a behavioral generation guarantee."
+      ],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "a865cb13cf0ff3831a5319c46f41d601388cde74",
+      "result": "PASS",
+      "summary": "已确认 15f5b4ae5 的唯一 finding 已修复。`git grep -nF 'Pi callers must run this Reviewer in the background' HEAD -- test` 无匹配。修正后的测试保留了意见 schema、checkout 资格判定和跨工具生成一致性检查。独立验证了四种工具生成的 Reviewer 与 Optimizer description、三个 checkout 判定样例及意见 schema。Pi Reviewer 的调用方式仍由主 Agent 选择，Pi Optimizer 保留前台调用指导。复审结束时 HEAD 未变，检出干净。",
+      "findings": [],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "a865cb13cf0ff3831a5319c46f41d601388cde74",
+      "result": "FAIL",
+      "summary": "发现一处阻塞问题：Propose 编写 design.md 时仍会要求用户重复裁决可由已确认约束确定的选择。其余关键路径已有对应证据，包括四种工具的角色 description、Codex 实际派发、共享验证指导及四步 partial Review。审查期间 HEAD 保持不变。",
+      "findings": [
+        "CRITICAL [propose / 查缺补漏与决策确认：成文中发现的待决事项 SHALL 按共享决策分级处理] — common 要求 Agent 自行处理可推导的选择并报告依据（.pi/skills/xirang-common/SKILL.md:70-73），Propose 入口也采用该分级（.pi/skills/xirang-propose/SKILL.md:44-49）。但正常起草路径要求读取对应制品的指导（.xirang/references/propose/drafting.md:27-32），而 design 指导明确规定重大业务或架构权衡须先询问用户（.xirang/references/artifacts/design.md:26）。例如，用户已确认只有数据持久化后才能回报成功，项目证据也已表明异步确认不能满足该约束。选择同步确认可由这两项依据确定，却仍落入 design 指导的延迟与持久性架构权衡条款。真正改变已确认承诺或依据不足的选择仍应询问，普通可推导细节也已有正确指导。这里确认的是同一起草入口同时给出了相冲突的指令；实际模型是否再次发问未经观测。现有派发实验覆盖 Apply 调用 Reviewer，无法发现这一 Propose 问题。"
+      ],
+      "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "56569a825f3b2579a9db89048970872c1761c8eb",
+      "result": "PASS",
+      "summary": "a865cb13c 的唯一 finding 已解决。Propose 起草 design.md 时，若用户已要求持久化后才回报成功，且项目证据表明异步确认无法满足该要求，生成指导现要求记录同步确认的选择及依据，无需再次询问。若要改变已确认的承诺，或推导与查证后仍有实质选择，则仍须用户裁决。审查起止 HEAD 一致。",
+      "findings": [],
+      "recordedRevision": 7
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "56569a825f3b2579a9db89048970872c1761c8eb",
+      "result": "PASS",
+      "summary": "All five goals and the Required Corrections are supported by the committed implementation. The generated guidance carries the five Philosophy principles, applies the shared decision tiers during Propose, and preserves the distinction between a user-requested reminder and authorization to terminate a child. The four tool projections expose the delegation fields, and the four-step partial Review retains the recording cutoff. All 63 focused tests passed. The recorded Codex comparison showed one field-only Reviewer assignment on the candidate. HEAD remained stable throughout the review.",
+      "findings": [],
+      "recordedRevision": 8
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本次以交付逐条确认的工作面及相关测试清理为界；成对实验和多轮独立审查已完成，额外的提示词优化会增加重新验证成本。"
+  },
+  "seal": {
+    "commit": "56569a825f3b2579a9db89048970872c1761c8eb",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "生成、模板与 Reviewer 相关测试 267 项，安装与更新入口 10 项，Change 校验及指定模型的委派对比证据。",
+    "assessment": "五项目标和历次 Required Corrections 已核对，当前提交的独立 full-change Review 通过，最终评估采用该提交的生成面、运行验证与适用的行为证据。"
+  }
+}

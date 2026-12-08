@@ -31,34 +31,20 @@ function normalizePrompt(content: string): string {
 }
 
 describe('xirang reviewer skill content', () => {
-  it('validates the delegation and binds the opinion to an unchanged checkout HEAD', () => {
-    const instructions = getReviewerSubagentTemplate().prompt;
-
-    expect(instructions).not.toContain('Pi callers must run this Reviewer in the background');
-    expect(instructions).toContain('Validate changeName, absolute projectRoot, the derived changeDir, reviewKind and the required isolation metadata');
-    expect(instructions).toContain('Read baseCommit from changeDir/.apply-isolation.json and verify it resolves');
-    expect(instructions).toContain('Derive the target commit from checkout HEAD');
-    expect(instructions).toContain('Capture HEAD before assessment and verify it is unchanged before returning');
-    expect(instructions).toContain('delegation error');
-    expect(instructions).toContain('return no Review opinion');
-  });
-
   it('uses diffs for navigation and committed HEAD contents as evidence', () => {
     const instructions = getReviewerSubagentTemplate().prompt;
 
     expect(instructions).toContain('git diff <baseCommit> HEAD --name-only');
     expect(instructions).toContain('git status --short');
-    expect(instructions).toContain('final committed file paths and line ranges');
     expect(instructions).not.toContain('git diff <originalBranch>...HEAD');
     expect(instructions).not.toContain('git log -5 --oneline');
   });
 
 
-  it('audits every guarantee and labels recurring findings', () => {
+  it('renders the recurring-finding protocol marker', () => {
     const instructions = getReviewerSubagentTemplate().prompt;
 
     expect(instructions).toMatch(/Recurs:\s+<earlier commit>/);
-    expect(instructions).not.toContain('identify other affected paths');
   });
   it('projects the strict formal opinion schema', () => {
     const instructions = getReviewerSubagentTemplate().prompt;

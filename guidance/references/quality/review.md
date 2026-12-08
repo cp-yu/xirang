@@ -7,7 +7,7 @@
 
 Before each Review, run the required tests: those covering the changes under review and what they could affect, or the full suite when you cannot bound that effect.
 
-For every reviewKind, give the Reviewer changeName, the actual checkout's absolute projectRoot, reviewKind and any selected non-conflicting quality dimensions. Full-change covers the whole Change. For incremental, identify the subject: selected goals for an early partial Review during Apply, cumulative Opt work, baseline defect repair or failed-Review corrections. Use an existing identifier or a brief behavior description that distinguishes the assignment from other work at the same HEAD. Let the Reviewer independently trace its effects. Never send the guarantee list to the Reviewer. For evidence the Reviewer cannot reproduce, provide its file path and commit, not your conclusions. Do not pass reviewId, scope, changeDir or a target commit. The Reviewer derives changeDir and commit from its checkout, reads baseCommit from .apply-isolation.json, and independently reviews committed HEAD. Each delegated full-change dimension covers the whole cumulative Change; dimensions may be reviewed in parallel when assignments do not conflict. Pi Reviewers run in the background so environment extensions are available.
+Quality dimensions may be reviewed in parallel when assignments do not conflict.
 
 Commit the work under review and files authorized for the Apply baseline first. If unrelated uncommitted files remain, stop and ask the user how to handle them; do not substitute another checkout. For early partial Review while implementation continues, use the detached checkout prepared by the partial Review protocol. Otherwise review the actual implementation checkout and do not modify it until the whole round returns.
 
@@ -21,7 +21,7 @@ Before any Opt work, complete ordinary goals and Required Corrections, run the r
 
 If a required opinion is missing or invalid, do not count it as PASS or FAIL. Follow the reported error: for a wrong checkout, resend the assignment with the correct projectRoot; if HEAD changed during review, wait until the intended changes are committed and request fresh opinions for that commit. Do not combine opinions from different commits.
 
-Before delegating, use the guarantee check in `.xirang/references/implementation/coding.md`. Reconcile or rebuild the guarantee list from the target Contracts and Acceptance Cases for the work under review. In the conversation, identify the commit, mark its key paths, and show each included condition, entry point, expected observable outcome and actual evidence. Fix broken cases and close evidence gaps before dispatch; keep the list out of the assignment.
+Before delegating, use the guarantee check in `.xirang/references/implementation/coding.md`. Reconcile or rebuild the guarantee list from the target Contracts and Acceptance Cases for the work under review. In the conversation, identify the commit, mark its key paths, and show each included condition, entry point, expected observable outcome and actual evidence. Fix broken cases and close evidence gaps before dispatch.
 
 Read `.xirang/references/quality/review-findings.md` when handling QUESTION or FAIL findings. Start a new Reviewer for each assignment except the incremental correction Review following a failed full-change Review. After a failed full-change Review, follow `.xirang/references/quality/correction-review.md`.
 

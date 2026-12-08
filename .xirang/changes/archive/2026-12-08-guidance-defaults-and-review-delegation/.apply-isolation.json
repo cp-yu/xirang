@@ -1,0 +1,6 @@
+{
+  "method": "branch",
+  "branchName": "guidance-defaults-and-review-delegation",
+  "originalBranch": "main",
+  "baseCommit": "0e61c8ed4e318067c307dc9fa2df7bc9df2a6be7"
+}

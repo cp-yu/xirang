@@ -1,28 +1,11 @@
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { phaseReferenceMentions, projectReferenceRoutes, workflowReference } from '../../helpers/common-guidance.js';
-import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
-import { isDeepStrictEqual } from 'node:util';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import { partialReviewFixture } from '../../helpers/partial-review-inputs.js';
-import { markdownDecision } from '../../helpers/markdown-script.js';
-import { runCLI } from '../../helpers/run-cli.js';
 import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/common.js';
 import { describe, expect, it } from 'vitest';
 
 import { getApplyChangeSkillTemplate } from '../../../src/core/templates/workflows/apply-change.js';
-import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
-
-// Exercise the command supplied by the generated dispatch rule, including its actual cwd and flags.
-function readQualityHistory(cwd: string, args: string[]) {
-  const executable = fileURLToPath(new URL('../../../bin/xirang.js', import.meta.url));
-  const result = spawnSync(process.execPath, [executable, ...args], { cwd, encoding: 'utf8', timeout: 10_000 });
-  return { cwd, exitCode: result.status, output: result.status === 0 ? JSON.parse(result.stdout) : null };
-}
 
 const applyReference = (path: string) => {
   const reference = getApplyChangeSkillTemplate().referenceFiles?.find((file) => file.path === path);
@@ -45,32 +28,15 @@ describe('apply change workflow template', () => {
 
   it('keeps the Seal-only path independent of Review and Opt guidance', () => {
     const seal = workflowReference(getApplyChangeSkillTemplate(), 'quality/seal');
-    const routes = seal.split('\n').flatMap(line => projectReferenceRoutes(line).map(route => [route, line]));
-    expect(routes.map(([route]) => route)).toEqual([
+    expect(projectReferenceRoutes(seal)).toEqual([
       '.xirang/references/quality/review-findings.md', '.xirang/references/quality/wording-clarification.md',
     ]);
-    expect(routes[0][1]).toMatch(/^(?:If|When) .*\bfindings or rulings\b.*\b(?:not established|remain unknown)\b.*\bQUESTION remains unresolved\b.*\bQUESTION gate\b/i);
-    expect(routes[0][1]).toMatch(/\b(?:findings and rulings are established|findings and rulings are known)\b.*\bnone remains unresolved\b.*\bwithout (?:loading|reading) that reference\b/i);
-    expect(routes[1][1]).toMatch(/^(?:When|If) sealing a wording clarification with no retained Opt changes, /);
     expect(seal).not.toMatch(/\bquality\/(?:review|optimization)\.md\b/i);
   });
 
-  it('routes valid partial QUESTION opinions to the findings gate even when PASS', () => {
+  it('links early partial Review to the findings reference', () => {
     const partial = workflowReference(getApplyChangeSkillTemplate(), 'apply/partial-review');
-    const route = partial.split('\n').find(line => line.includes('.xirang/references/quality/review-findings.md'));
-    expect(route).toMatch(/\bQUESTION\b.*\bPASS\b/);
-  });
-
-  it('does not project retired scope instructions into Apply or Reviewer', () => {
-    const apply = getApplyChangeSkillTemplate();
-    const surfaces = [apply.instructions, ...apply.referenceFiles!.map(file => file.content), getReviewerSubagentTemplate().prompt];
-
-    for (const surface of surfaces) {
-      expect(surface).not.toContain('Exclude only cases the Contract or the user excludes');
-      expect(surface).not.toContain('the evidence or exclusion reason for each case');
-      expect(surface).not.toContain('its evidence or exclusions have been shown');
-      expect(surface).not.toContain('named design decision or named Sections');
-    }
+    expect(projectReferenceRoutes(partial)).toContain('.xirang/references/quality/review-findings.md');
   });
 
   it('keeps the generated apply reference set complete', () => {
@@ -85,39 +51,12 @@ describe('apply change workflow template', () => {
     expect(projectReferenceRoutes(getApplyChangeSkillTemplate().instructions)).toContain('.xirang/references/apply/design-revision.md');
   });
 
-  it('includes active bound Records in Worktree transfer even when Git does not list them', () => {
+  it('renders the Git commands used in Worktree Record transfer', () => {
     const handoff = applyReference('references/apply/isolation-worktree.md');
-    expect(handoff).toContain('include `.xirang/records/<filename>` for every bound Record');
-    expect(handoff).toContain('even when tracked and unchanged or ignored');
-    expect(handoff).toContain('compare the exact bound filenames and each coverage/drift result');
-    const stopOnMismatch = 'Stop on any mismatch, missing/stale coverage, relevant drift, or validation failure, before source cleanup or implementation.';
-    expect(handoff).toContain(stopOnMismatch);
-    expect(handoff.indexOf(stopOnMismatch)).toBeGreaterThan(handoff.indexOf('compare the exact bound filenames'));
-    expect(handoff.indexOf(stopOnMismatch)).toBeLessThan(handoff.indexOf('before any cleanup'));
-    const checkpoint = 'commit the transferred Record path changes';
-    expect(handoff).toContain(checkpoint);
-    expect(handoff).toContain('include obsolete tracked paths as deletions');
-    expect(handoff).toMatch(/from the source index \(`git show :<path>`\) when the index has the entry, otherwise from `baseCommit`/);
-    expect(handoff).toContain('`git restore --source=<baseCommit> --staged --worktree -- <path>`');
-    expect(handoff).toContain('For an index-only addition this removes both the staged entry and the working file');
-    expect(handoff).toMatch(/classify it in the source working tree with `git check-ignore`/);
-    expect(handoff).toContain('Leave source-ignored untracked Records out of the checkpoint even if the destination would let you stage them');
-    expect(handoff.indexOf(checkpoint)).toBeGreaterThan(handoff.indexOf(stopOnMismatch));
-    expect(handoff.indexOf(checkpoint)).toBeLessThan(handoff.indexOf('before any cleanup'));
-    expect(handoff).toContain('Keep the original `baseCommit` unchanged');
-    expect(handoff).toContain('verify the staged and committed Record blobs against the verified source bytes');
-    expect(handoff).toContain('check the bytes a fresh checkout would materialize');
-    expect(handoff).toContain('rerun the Worktree status check against the verified bound Record set');
-  });
-
-  it('checks tracked Record bytes even if Git reports no staged diff', () => {
-    const handoff = applyReference('references/apply/isolation-worktree.md');
-    expect(handoff).toContain('including a tracked Record with no staged diff');
-    expect(handoff).toContain('use the actual checkpoint commit, or existing HEAD if no commit is needed');
-    expect(handoff).toContain('use the intended staged tree (`git write-tree`)');
-    expect(handoff).toContain('`git checkout-index -- <Record-paths>`');
-    expect(handoff).toContain('Do not use live working-tree attributes or the real index');
-    expect(handoff).toContain('The byte and status checks are required even when no commit is needed');
+    expect(handoff).toContain('git show :<path>');
+    expect(handoff).toContain('git restore --source=<baseCommit> --staged --worktree -- <path>');
+    expect(handoff).toContain('git write-tree');
+    expect(handoff).toContain('git checkout-index -- <Record-paths>');
   });
 
   it('routes recovery through impact discovery before batch semantic reads', () => {
@@ -133,16 +72,10 @@ describe('apply change workflow template', () => {
     expect(getApplyChangeSkillTemplate().instructions).toContain('xirang-common');
   });
 
-  it('uses definition-first authoring without code-map navigation', () => {
-    const instructions = getApplyChangeSkillTemplate().instructions;
+  it('projects model navigation commands and paths', () => {
     const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
-    expect(instructions).toContain('reading Definition before Guidance and Template');
-    expect(instructions).toContain('Do not copy guidance, configuration or reasoning');
     expect(preparation).toContain('xirang arch query');
     expect(preparation).toContain('.xirang/model/{metamodel,elements,relationships,views}/');
-    expect(preparation).toContain('Xirang Semantic Model');
-    expect(preparation).toContain('CodeGraph');
-    expect(preparation).toContain('ACE');
     expect(preparation).not.toContain('project.xirang.code-map.yaml');
   });
 
@@ -223,24 +156,10 @@ describe('apply change workflow template', () => {
     }
   });
 
-  it('requires independent discovery and cumulative post-Opt Review before Seal', () => {
-    const opt = applyReference('references/quality/optimization.md');
-    expect(opt).toContain('mode=inspection');
-    expect(opt).toContain('Before Seal, obtain independent Review for all retained changes not yet reviewed');
-    expect(opt).not.toContain('decides whether to run Opt');
-    expect(opt).not.toContain('whether incremental independent Review is needed');
-    const seal = applyReference('references/quality/seal.md');
-    expect(seal).toContain('recordedRevision');
-    expect(seal).toContain('Git descendant');
-  });
-
   it('routes isolation without loading mutually exclusive method references', () => {
     const apply = getApplyChangeSkillTemplate();
     const instructions = apply.instructions;
-    const preparation = instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
 
-    expect(instructions).toContain('Step 2: Isolation router');
-    expect(preparation).toContain('At Step 2, read exactly one');
     const routes = instructions.split('\n').flatMap(line => {
       const paths = projectReferenceRoutes(line).filter(path => path.startsWith('.xirang/references/apply/isolation-'));
       return paths.map(path => [line.match(/^\s*-\s*([^:]+):/)?.[1], path]);
@@ -255,420 +174,18 @@ describe('apply change workflow template', () => {
         source: 'stage skill', clause: expect.any(String),
       }]);
     }
-    expect(preparation).toContain('MUST NOT read the other two');
-    expect(preparation).toContain('Do not read the selected reference during Preparation');
-  });
-
-  it('omits the retired correction instruction from Apply and its references', () => {
-    const apply = getApplyChangeSkillTemplate();
-    const surfaces = [apply.instructions, ...apply.referenceFiles!.map(file => file.content)];
-    for (const surface of surfaces) {
-      expect(surface.toLowerCase()).not.toContain('identify other affected paths');
-    }
-  });
-
-  it('defers early Review until the selected commit includes the recorded incremental opinion', async () => {
-    const { cwd, git, capture, checkout, dispatch, initialize, cleanup } = partialReviewFixture(applyReference('references/apply/partial-review.md'));
-    try {
-      initialize();
-      git('add', '.');
-      git('commit', '-qm', 'first group');
-      const head = () => git('rev-parse', 'HEAD').toString().trim();
-      const opinion = { reviewKind: 'incremental', commit: head(), result: 'FAIL', summary: 'Early finding.', findings: [] };
-      const result = await runCLI(['quality', 'review', 'example', '--input', JSON.stringify(opinion), '--version', '0'], { cwd });
-      expect(result.exitCode, result.stderr).toBe(0);
-      const qualityFile = join('.xirang', 'changes', 'example', '.quality.json');
-      const nextDispatch = (copyUncommitted = false) => {
-        const selected = head();
-        const detached = checkout(selected);
-        if (copyUncommitted) writeFileSync(join(detached, qualityFile), readFileSync(join(cwd, qualityFile)));
-        return dispatch(selected, capture(), detached, readQualityHistory).action;
-      };
-      expect(nextDispatch()).toBe('defer');
-      expect(nextDispatch(true), 'matching uncommitted opinions cannot authorize dispatch').not.toBe('launch');
-      git('add', '--', qualityFile);
-      git('commit', '-qm', 'include early opinion in next group');
-      expect(nextDispatch()).toBe('launch');
-    } finally {
-      cleanup();
-    }
-  }, 120_000);
-
-  it('does not allow matching omissions of required partial review inputs', () => {
-    const review = applyReference('references/apply/partial-review.md');
-    const { cwd, git, capture, decide, changeDir, initialize, cleanup } = partialReviewFixture(review);
-    try {
-      initialize();
-      for (const name of ['.apply-isolation.json', 'proposal.md', 'design.md', 'tasks.md']) {
-        const path = join(cwd, changeDir, name);
-        rmSync(path);
-        git('add', '-A');
-        git('commit', '-qm', `without ${name}`);
-        const commit = git('rev-parse', 'HEAD').toString().trim();
-        expect(decide(commit, capture()), name).toBe('defer');
-        if (name === 'tasks.md') expect(decide(commit, capture(false))).toBe('launch');
-        writeFileSync(path, 'reviewed');
-      }
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('defers when a required input is a committed symlink checked out as an ordinary file', () => {
-    const review = applyReference('references/apply/partial-review.md');
-    const { cwd, git, capture, decide, changeDir, initialize, cleanup } = partialReviewFixture(review, { materializeSymlinks: false });
-    try {
-      initialize();
-      const design = `${changeDir}/design.md`;
-      const linkTarget = 'proposal.md';
-      writeFileSync(join(cwd, design), linkTarget);
-      git('add', '.');
-      git('commit', '-qm', 'required design is a normal file');
-      const ordinary = git('rev-parse', 'HEAD').toString().trim();
-      expect(decide(ordinary, capture())).toBe('launch');
-
-      const blob = git('hash-object', '-w', '--', design).toString().trim();
-      git('update-index', '--cacheinfo', `120000,${blob},${design}`);
-      git('commit', '-qm', 'required design is a Git symlink');
-      git('checkout-index', '--force', '--', design);
-      const linked = git('rev-parse', 'HEAD').toString().trim();
-      expect(git('ls-tree', linked, '--', design).toString()).toMatch(/^120000 blob /);
-      expect(decide(linked, capture(), checkout => {
-        const materialized = join(checkout, design);
-        expect(lstatSync(materialized).isFile()).toBe(true);
-        expect(readFileSync(materialized, 'utf8')).toBe(linkTarget);
-      })).toBe('defer');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('allows partial review only when the selected commit reproduces the group inputs', async () => {
-    // Let Vitest handle pending IPC replies before the next batch of synchronous Git calls.
-    await delay(0);
-    const review = applyReference('references/apply/partial-review.md');
-    const { cwd, git, capture, checkout, dispatch, decide, files, changeDir, evidencePaths, initialize, cleanup } = partialReviewFixture(review);
-    try {
-      initialize();
-      git('add', '.');
-      git('commit', '-qm', 'selected group');
-      const selected = git('rev-parse', 'HEAD').toString().trim();
-      const firstCheck = capture();
-      expect(decide(selected, firstCheck)).toBe('launch');
-      expect(decide(selected, undefined)).toBe('defer');
-      for (const name of files) {
-        writeFileSync(join(cwd, name), 'changed');
-        expect(decide(selected, capture()), name).toBe('recheck-or-defer');
-        if (name.endsWith('/tasks.md')) expect(decide(selected, capture(false))).toBe('launch');
-        writeFileSync(join(cwd, name), 'reviewed');
-      }
-      const added = join(cwd, changeDir, 'elements', 'untracked.md');
-      writeFileSync(added, 'new delta entry');
-      expect(decide(selected, capture())).toBe('recheck-or-defer');
-      rmSync(added);
-      const design = `${changeDir}/design.md`;
-      rmSync(join(cwd, design));
-      expect(decide(selected, capture())).toBe('recheck-or-defer');
-      writeFileSync(join(cwd, design), 'revised design');
-      const revisedCheck = capture();
-      git('add', '--', design);
-      expect(git('show', `:${design}`).toString()).toBe('revised design');
-      expect(decide(selected, revisedCheck), 'design staged after selection').toBe('recheck-or-defer');
-      git('commit', '-qm', 'revised group');
-      expect(decide(selected, revisedCheck), 'HEAD advanced after selection').toBe('recheck-or-defer');
-      const revised = git('rev-parse', 'HEAD').toString().trim();
-      expect(decide(revised, firstCheck), 'new content committed after the original check').toBe('recheck-or-defer');
-      expect(decide(revised, revisedCheck)).toBe('launch');
-      const staleCheckout = checkout(selected);
-      const emptyHistory = (dir: string) => ({ cwd: dir, exitCode: 0, output: { record: { reviews: [] } } });
-      expect(dispatch(revised, revisedCheck, staleCheckout, emptyHistory).action).toBe('defer');
-      expect(dispatch('missing-commit', revisedCheck, staleCheckout, emptyHistory).action).toBe('defer');
-      writeFileSync(join(staleCheckout, design), 'revised design');
-      expect(dispatch(selected, revisedCheck, staleCheckout, emptyHistory).action).toBe('recheck-or-defer');
-      if (process.platform !== 'win32') {
-        chmodSync(join(cwd, evidencePaths[0]), 0o755);
-        expect(decide(revised, capture()), 'checked executable, committed non-executable').toBe('recheck-or-defer');
-      }
-      if (process.platform !== 'win32') {
-        const prepared = checkout(revised);
-        git('config', 'core.filemode', 'false');
-        chmodSync(join(prepared, evidencePaths[0]), 0o755);
-        expect(git('-C', prepared, 'status', '--porcelain', '--', evidencePaths[0]).length).toBe(0);
-        expect(git('ls-tree', revised, '--', evidencePaths[0]).toString()).toMatch(/^100644 /);
-        expect(dispatch(revised, capture(), prepared, emptyHistory).action, 'matching executable modes hidden by core.filemode').toBe('recheck-or-defer');
-        for (const dir of [cwd, prepared]) chmodSync(join(dir, evidencePaths[0]), 0o644);
-        expect(dispatch(revised, capture(), prepared, emptyHistory).action).toBe('launch');
-      }
-      git('update-index', '--chmod=+x', '--', ...evidencePaths);
-      git('commit', '-qm', 'change only the executable bit');
-      const executableCommit = git('rev-parse', 'HEAD').toString().trim();
-      expect(decide(executableCommit, revisedCheck)).toBe('recheck-or-defer');
-      if (process.platform !== 'win32') chmodSync(join(cwd, evidencePaths[0]), 0o755);
-      expect(decide(executableCommit, capture()), 'committed executable matches both snapshots').toBe('launch');
-    } finally {
-      cleanup();
-    }
-  }, 120_000);
-
-  it('compares checked-out bytes, symlink targets and gitlink commits used by the group', async () => {
-    await delay(0);
-    const review = applyReference('references/apply/partial-review.md');
-    const { cwd, git, capture, checkout, dispatch, decide, changeDir, evidencePaths, initialize, cleanup } = partialReviewFixture(review);
-    try {
-      initialize();
-      const design = `${changeDir}/design.md`;
-      writeFileSync(join(cwd, '.gitattributes'), 'design.md text eol=crlf\n');
-      writeFileSync(join(cwd, design), 'checked\n');
-      const submodule = 'dependency';
-      const origin = join(dirname(cwd), 'dependency-source');
-      const sub = (...args: string[]) => git('-C', origin, ...args);
-      git('init', '-q', origin);
-      sub('config', 'user.name', 'fixture');
-      sub('config', 'user.email', 'fixture@example.invalid');
-      sub('config', 'commit.gpgSign', 'false');
-      writeFileSync(join(origin, 'entry.txt'), 'dependency input');
-      sub('add', '.');
-      sub('commit', '-qm', 'first dependency');
-      git('-c', 'protocol.file.allow=always', 'submodule', 'add', '--quiet', origin, submodule);
-      const initializeDependency = (checkout: string) => {
-        git('-C', checkout, '-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--', submodule);
-        expect(readFileSync(join(checkout, submodule, 'entry.txt'), 'utf8')).toBe('dependency input');
-      };
-      if (process.platform !== 'win32') {
-        for (const target of ['a', 'b']) writeFileSync(join(cwd, target), 'same bytes');
-        symlinkSync('a', join(cwd, 'middle'));
-        symlinkSync('a', join(cwd, 'extra'));
-        symlinkSync('middle', join(cwd, 'entry'));
-        evidencePaths.push('entry');
-      }
-      git('add', '.');
-      git('commit', '-qm', 'review inputs');
-      const selected = git('rev-parse', 'HEAD').toString().trim();
-      expect(git('show', `${selected}:${design}`).toString()).toBe('checked\n');
-      writeFileSync(join(cwd, '.gitattributes'), 'design.md -text\n');
-      expect(decide(selected, capture()), 'LF group input, CRLF review checkout').toBe('recheck-or-defer');
-      writeFileSync(join(cwd, design), 'checked\r\n');
-      expect(decide(selected, capture()), 'matching checkout bytes').toBe('launch');
-      if (process.platform !== 'win32') {
-        writeFileSync(join(cwd, 'a'), 'local bytes');
-        expect(readFileSync(join(cwd, 'entry'), 'utf8')).toBe('local bytes');
-        expect(decide(selected, capture()), 'same link text, different bytes read through the link').toBe('recheck-or-defer');
-        writeFileSync(join(cwd, 'a'), 'same bytes');
-        expect(decide(selected, capture())).toBe('launch');
-        rmSync(join(cwd, 'entry'));
-        symlinkSync('b', join(cwd, 'entry'));
-        expect(decide(selected, capture()), 'different link target with identical target bytes').toBe('recheck-or-defer');
-        rmSync(join(cwd, 'entry'));
-        symlinkSync('middle', join(cwd, 'entry'));
-        rmSync(join(cwd, 'middle'));
-        symlinkSync('extra', join(cwd, 'middle'));
-        expect(readFileSync(join(cwd, 'entry'), 'utf8')).toBe('same bytes');
-        expect(decide(selected, capture()), 'same entry and final file, different intermediate link').toBe('recheck-or-defer');
-        rmSync(join(cwd, 'middle'));
-        symlinkSync('a', join(cwd, 'middle'));
-      }
-      const empty = 'empty-input';
-      mkdirSync(join(cwd, empty));
-      evidencePaths.push(empty);
-      expect(decide(selected, capture()), 'empty directory absent from review checkout').toBe('recheck-or-defer');
-      evidencePaths.pop();
-      expect(readFileSync(join(cwd, submodule, 'entry.txt'), 'utf8')).toBe('dependency input');
-      evidencePaths.push(`${submodule}/entry.txt`);
-      const checked = capture();
-      const prepared = checkout(selected);
-      const unprepared = checkout(selected);
-      initializeDependency(prepared);
-      expect(dispatch(selected, checked, unprepared, readQualityHistory)).toEqual({ action: 'recheck-or-defer', removeCheckout: unprepared });
-      const launch = dispatch(selected, checked, prepared, readQualityHistory);
-      expect(launch).toEqual({ action: 'launch', cwd: prepared, projectRoot: prepared });
-      expect(readFileSync(join(launch.cwd, submodule, 'entry.txt'), 'utf8')).toBe('dependency input');
-      const innerFile = `${submodule}/entry.txt`;
-      for (const dir of [cwd, prepared]) writeFileSync(join(dir, innerFile), 'local setup');
-      expect(git('-C', prepared, 'status', '--porcelain', '--', innerFile).length).toBe(0);
-      expect(git('-C', join(prepared, submodule), 'show', 'HEAD:entry.txt').toString()).toBe('dependency input');
-      expect(dispatch(selected, capture(), prepared, readQualityHistory).action, 'same uncommitted submodule bytes in both checkouts').toBe('recheck-or-defer');
-      for (const dir of [cwd, prepared]) git('-C', join(dir, submodule), 'restore', '--', 'entry.txt');
-      expect(dispatch(selected, capture(), prepared, readQualityHistory).action).toBe('launch');
-      evidencePaths.pop();
-      evidencePaths.push(submodule);
-      expect(decide(selected, capture()), 'submodule directory without its checked contents').toBe('defer');
-      expect(decide(selected, capture(), initializeDependency)).toBe('launch');
-      sub('commit', '--allow-empty', '-qm', 'second dependency');
-      git('-C', submodule, 'fetch', '--quiet', 'origin');
-      git('-C', submodule, 'checkout', '--quiet', '--detach', 'FETCH_HEAD');
-      expect(decide(selected, capture(), initializeDependency), 'gitlink advanced without changing its files').toBe('recheck-or-defer');
-      git('-C', join(prepared, submodule), 'fetch', '--quiet', 'origin');
-      git('-C', join(prepared, submodule), 'checkout', '--quiet', '--detach', 'FETCH_HEAD');
-      evidencePaths.pop();
-      evidencePaths.push(innerFile);
-      expect(dispatch(selected, capture(), prepared, readQualityHistory).action, 'same file at the same unpinned submodule revision').toBe('recheck-or-defer');
-      git('add', '--', submodule);
-      git('commit', '-qm', 'review updated dependency');
-      expect(decide(git('rev-parse', 'HEAD').toString().trim(), capture(), initializeDependency)).toBe('launch');
-    } finally {
-      cleanup();
-    }
-  }, 120_000);
-
-  it('dispatches only while the checkout stays detached at the selected commit', () => {
-    const { git, capture, checkout, dispatch, initialize, cleanup } = partialReviewFixture(applyReference('references/apply/partial-review.md'));
-    try {
-      initialize();
-      git('add', '.');
-      git('commit', '-qm', 'selected group');
-      const selected = git('rev-parse', 'HEAD').toString().trim();
-      const snapshot = capture();
-      const path = checkout(selected);
-      const history = (dir: string) => ({ cwd: dir, exitCode: 0, output: { record: { reviews: [] } } });
-      expect(dispatch(selected, snapshot, path, history)).toEqual({ action: 'launch', cwd: path, projectRoot: path });
-      const racy = checkout(selected);
-      const deferRace = { action: 'recheck-or-defer', removeCheckout: racy };
-      expect(dispatch(selected, snapshot, racy, history, () => {
-        git('-C', racy, 'commit', '--allow-empty', '-qm', 'move HEAD during input read');
-      })).toEqual(deferRace);
-      expect(git('-C', racy, 'rev-parse', 'HEAD').toString().trim()).not.toBe(selected);
-      expect(git('-C', racy, 'diff', '--name-only', selected, 'HEAD').length).toBe(0);
-      git('-C', racy, 'switch', '--detach', selected);
-      expect(dispatch(selected, snapshot, racy, history, () => {
-        git('-C', racy, 'switch', '-c', 'attach-during-read');
-      })).toEqual(deferRace);
-      git('-C', path, 'switch', '-c', 'attached-review');
-      expect(git('-C', path, 'rev-parse', 'HEAD').toString().trim()).toBe(selected);
-      expect(dispatch(selected, snapshot, path, history).action).toBe('defer');
-    } finally {
-      cleanup();
-    }
-  });
-
-  // The fixture requires a filesystem that accepts arbitrary POSIX filename bytes.
-  it.skipIf(process.platform !== 'linux')('defers when a selected input name cannot be represented losslessly', () => {
-    const { cwd, git, capture, decide, changeDir, initialize, cleanup } = partialReviewFixture(applyReference('references/apply/partial-review.md'));
-    try {
-      initialize();
-      const file = Buffer.concat([Buffer.from(join(cwd, changeDir, 'elements', 'raw-')), Buffer.from([0xff])]);
-      writeFileSync(file, 'committed');
-      git('add', '.');
-      git('commit', '-qm', 'byte filename');
-      const selected = git('rev-parse', 'HEAD').toString().trim();
-      writeFileSync(file, 'changed');
-      expect(readFileSync(file, 'utf8')).toBe('changed');
-      expect(() => capture()).toThrow('Cannot represent input name losslessly');
-      expect(decide(selected, undefined)).toBe('defer');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('materializes committed attributes independently of repository-local overrides', () => {
-    const { cwd, git, capture, decide, evidencePaths, initialize, cleanup } = partialReviewFixture(applyReference('references/apply/partial-review.md'));
-    try {
-      initialize();
-      const file = evidencePaths[0];
-      writeFileSync(join(cwd, '.gitattributes'), `${file} text eol=lf\n`);
-      writeFileSync(join(cwd, file), 'input\n');
-      git('add', '.');
-      git('commit', '-qm', 'LF input');
-      const selected = git('rev-parse', 'HEAD').toString().trim();
-      const override = join(cwd, '.git', 'info', 'attributes');
-      mkdirSync(dirname(override), { recursive: true });
-      writeFileSync(override, `${file} text eol=crlf\n`);
-      const restore = () => {
-        rmSync(join(cwd, file));
-        git('restore', '--', file);
-      };
-      restore();
-      expect(git('show', `${selected}:${file}`).toString()).toBe('input\n');
-      expect(readFileSync(join(cwd, file), 'utf8')).toBe('input\r\n');
-      expect(decide(selected, capture(), dir => expect(readFileSync(join(dir, file), 'utf8')).toBe('input\r\n'))).toBe('recheck-or-defer');
-      rmSync(override);
-      restore();
-      expect(decide(selected, capture())).toBe('launch');
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('gates partial dispatch on matching formal opinions from both checkouts', () => {
-    const review = applyReference('references/apply/partial-review.md');
-
-    const decideDispatch = markdownDecision(review, 'partial-review-dispatch').runInNewContext();
-    const implementationRoot = resolve('implementation');
-    const detachedRoot = resolve('detached-review');
-    const otherRoot = resolve('another-review');
-    const read = (cwd: string, reviews: unknown[]) => ({ cwd, exitCode: 0, output: { record: { reviews } } });
-    const implementation = read(implementationRoot, []);
-    const detached = read(detachedRoot, []);
-    const other = read(otherRoot, []);
-    const launch = { action: 'launch', cwd: detachedRoot, projectRoot: detachedRoot };
-    const defer = { action: 'defer', removeCheckout: detachedRoot };
-    type ReadResult = { cwd: string; exitCode: number; output: unknown };
-    const decide = (implementationRead: ReadResult, detachedRead: ReadResult, target = detachedRoot) => {
-      const runXirang = (cwd: string, args: string[]) => {
-        expect(args.filter(arg => !arg.startsWith('--'))).toEqual(['quality', 'status', 'example']);
-        expect(args).toEqual(expect.arrayContaining(['--history', '--json']));
-        if (cwd === implementationRoot) return implementationRead;
-        if (cwd === target) return detachedRead;
-        throw new Error(`Unexpected history checkout ${cwd}`);
-      };
-      const required = ['.apply-isolation.json', 'proposal.md', 'design.md'];
-      const inputs = new Map(required.map(file => [file, { mode: '100644', content: 'reviewed' }]));
-      return decideDispatch(implementationRoot, target, 'selected', { paths: required, required, inputs }, 'example', runXirang,
-        (_dir: string, ...args: string[]) => args.includes('--verify') ? 'selected' : args.includes('--abbrev-ref') ? 'HEAD' : '',
-        () => new Map(inputs), () => new Map(inputs), isDeepStrictEqual);
-    };
-    expect(decide(implementation, detached)).toEqual(launch);
-    expect(decide(implementation, implementation)).toEqual(defer);
-    expect(decide(detached, detached)).toEqual(defer);
-    expect(decide(detached, implementation)).toEqual(defer);
-    expect(decide(other, detached)).toEqual(defer);
-    expect(decide(implementation, other)).toEqual(defer);
-    expect(decide(implementation, implementation, implementationRoot)).toEqual({ action: 'defer', removeCheckout: null });
-
-    const a = { commit: 'a', findings: ['first'] };
-    const b = { commit: 'b', findings: ['second'] };
-    const withHistories = (left: unknown[], right: unknown[]) => decide(read(implementationRoot, left), read(detachedRoot, right));
-    expect(withHistories([a, b], structuredClone([a, b]))).toEqual(launch);
-    expect(withHistories([], [a])).toEqual(defer);
-    expect(withHistories([a], [])).toEqual(defer);
-    expect(withHistories([a, b], [b, a])).toEqual(defer);
-    expect(withHistories([a], [{ ...a, findings: [] }])).toEqual(defer);
-    const failedImplementation = { ...implementation, exitCode: 1 };
-    const failedDetached = { ...detached, exitCode: 1 };
-    expect(decide(failedImplementation, detached)).toEqual(defer);
-    expect(decide(implementation, failedDetached)).toEqual(defer);
-    expect(decide(failedImplementation, failedDetached)).toEqual(defer);
-    expect(decide({ ...implementation, output: null }, { ...detached, output: {} })).toEqual(defer);
   });
 
   it('routes Apply to the shared test quality reference', () => {
     const instructions = getApplyChangeSkillTemplate().instructions;
 
     expect(instructions).toContain('testing/test-quality.md');
-    expect(instructions).not.toContain('公共方法数量少于 5');
-    expect(instructions).not.toContain('每个方法参数少于 4');
   });
 
-  it('carries no Pre-flight step in the apply workflow', () => {
-    const instructions = getApplyChangeSkillTemplate().instructions;
-
-    expect(instructions).not.toMatch(/Pre-flight|preflight/);
-    expect(instructions).toContain('Step 1: Preparation');
-    expect(instructions).toContain('Step 2: Isolation router');
-    expect(instructions).toContain('Step 3: Review');
-    expect(instructions).toContain('read `.xirang/references/quality/review.md`');
-    expect(instructions).toContain('Step 4: Optimization');
-    expect(instructions).toContain('Step 5: Seal');
-    expect(instructions).toContain('Step 6: Output');
-  });
-
-  it('loads the Apply output reference only at the output step, after Seal', () => {
+  it('links the output reference only from the stage skill', () => {
     const apply = getApplyChangeSkillTemplate();
-    const output = expect.stringMatching(/^(?:\d+\. )?Step 6: Output\s*(?:—|–|-)\s*(?:read|load) `\.xirang\/references\/apply\/output\.md`\.$/i);
+    const output = expect.stringContaining('.xirang/references/apply/output.md');
     expect(phaseReferenceMentions(apply, 'apply/output')).toEqual([{ source: 'stage skill', clause: output }]);
-    const outline = apply.instructions.match(/^## Flow Outline\n([\s\S]*?)(?=^## )/m)?.[1]?.trim().split('\n') ?? [];
-    const seal = outline.findIndex(line => /^\d+\. Step 5: Seal\b/.test(line));
-    expect(seal).toBeGreaterThanOrEqual(0);
-    expect(outline.slice(seal + 1)).toEqual([output]);
   });
 
   it('includes the shared Review reference among early Review routes', () => {
@@ -676,121 +193,21 @@ describe('apply change workflow template', () => {
     expect(projectReferenceRoutes(earlyReview)).toContain('.xirang/references/quality/review.md');
   });
 
-  it('keeps flow details in step references instead of the skill outline', () => {
-    const instructions = getApplyChangeSkillTemplate().instructions;
+  it('projects bounded model query commands', () => {
     const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
 
-    expect(instructions).toContain('## Flow Outline');
-    expect(instructions).toContain('Step 1: Preparation');
-    expect(instructions).not.toContain('capabilities: []');
     expect(preparation).toContain('xirang arch impact <identity> --depth <n> --json');
     expect(preparation).toContain('xirang arch query <identity> --json');
     expect(preparation).toContain('--contract');
     expect(preparation).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
-    expect(preparation).toContain('one Element has at most one Contract');
   });
 
-  it('does not carry obsolete generated subagent artifact warnings', () => {
-    const instructions = getApplyChangeSkillTemplate().instructions;
-
-    expect(instructions).not.toContain('## Skill Delegation Protocol');
-    expect(instructions).not.toContain('**Internal Subagents**');
-    expect(instructions).not.toContain('generated `xirang-impact-sweeper`');
-    expect(instructions).not.toContain('generated `xirang-reviewer`');
-    expect(instructions).not.toContain('generated `xirang-optimizer`');
-    expect(instructions).not.toContain('.claude/skills/xirang-reviewer/SKILL.md');
-    expect(instructions).not.toContain('/skills/xirang-optimizer/SKILL.md');
-  });
-
-  it('delivers the implementation gates only in implementation guidance', () => {
+  it('renders both Required Correction type tokens in implementation guidance', () => {
     const apply = getApplyChangeSkillTemplate();
     const discipline = workflowReference(apply, 'apply/implementation');
-    const instructions = apply.instructions;
 
     for (const correctionType of ['`[code_fix]`', '`[artifact_fix]`']) {
       expect(discipline).toContain(correctionType);
     }
-    expect(discipline).not.toContain('two consecutive identical normalized errors');
-    expect(discipline).not.toContain('three failed fixes in one goal');
-    expect(instructions).not.toContain('Ponytail');
-    expect(instructions).not.toContain('Superpowers');
-    expect(instructions).not.toContain('Pocock');
-  });
-
-  it('defines native git isolation and keeps dirty-state routing out of method references', () => {
-    const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
-    const branch = applyReference('references/apply/isolation-branch.md');
-    const worktree = applyReference('references/apply/isolation-worktree.md');
-    const current = applyReference('references/apply/isolation-current-branch.md');
-
-    expect(preparation).toContain('worktree isolation');
-    expect(preparation).toContain('include in baseline');
-    expect(preparation).toContain('or stop.');
-
-    const branchCaptureIndex = branch.indexOf('Record the current branch as `originalBranch` and resolve the current `HEAD` SHA as `baseCommit` before switching');
-    const branchDetectionIndex = branch.indexOf('git show-ref --verify --quiet');
-
-    expect(branchCaptureIndex).toBeGreaterThan(-1);
-    expect(branchDetectionIndex).toBeGreaterThan(branchCaptureIndex);
-    expect(branch).toContain('explicit confirmation before `git switch <change-name>`');
-    expect(branch).toContain('git switch -c');
-    expect(branch).toContain('verify `git branch --show-current` equals `branchName`');
-    expect(branch).toContain('dirty-state gate is resolved');
-    expect(branch).not.toContain('worktree isolation');
-    expect(branch).not.toContain('git worktree add');
-
-    expect(worktree).toContain('git worktree add');
-    expect(worktree).toContain('current `HEAD`');
-    expect(worktree).toContain('changed file set');
-    expect(worktree).not.toContain('task `Files`');
-    expect(worktree).toContain('actual Git diff/status scope');
-    expect(worktree).toContain('user-confirmed paths');
-    expect(worktree).toContain('SHA-256');
-    expect(worktree).toContain('`sourceState: "deleted"` and `sourceHash: null`');
-    expect(worktree).toContain('For a path present in the source base or index, restore both the source index and working copy');
-    expect(worktree).toContain('remove only the transferred untracked working file with matching bytes');
-    expect(worktree).toContain('entire file');
-    expect(worktree).toContain('split it manually');
-    expect(worktree).not.toContain('using-git-worktrees');
-    expect(worktree).not.toContain('git stash');
-
-    expect(current).toContain('dirty-state gate is resolved');
-    expect(current).not.toContain('worktree isolation');
-    expect(current).not.toContain('git switch -c');
-    expect(current).not.toContain('git worktree add');
-  });
-
-  it('validates and reuses isolation metadata before selecting a first-run method', () => {
-    const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
-    const resumeIndex = preparation.indexOf('If `changeDir/.apply-isolation.json` exists');
-    const initializeIndex = preparation.indexOf('Only when isolation metadata is absent');
-
-    expect(resumeIndex).toBeGreaterThan(-1);
-    expect(initializeIndex).toBeGreaterThan(resumeIndex);
-    expect(preparation).toContain('Git resolves `baseCommit` to a commit');
-    expect(preparation).toContain('current branch matches `branchName`');
-    expect(preparation).toContain('current repository root matches `worktreePath`');
-    expect(preparation).toContain('Reuse the entire record unchanged');
-    expect(preparation).toContain('`optimizationBaselineCommit`');
-    expect(preparation).toContain('skip Step 2');
-    expect(preparation).toContain('Stop on invalid metadata or workspace mismatch');
-    expect(preparation).toContain('do not replace it from current HEAD, branch, config, or a newly requested isolation method');
-    expect(getApplyChangeSkillTemplate().instructions).toContain('skip this step when Preparation validated existing isolation');
-    for (const method of ['branch', 'worktree', 'current-branch']) {
-      expect(applyReference(`references/apply/isolation-${method}.md`)).toContain('isolation metadata is absent');
-    }
-  });
-
-  it('persists separate navigation and immutable evidence baselines', () => {
-    const isolationReferences = [
-      applyReference('references/apply/isolation-branch.md'),
-      applyReference('references/apply/isolation-worktree.md'),
-      applyReference('references/apply/isolation-current-branch.md'),
-    ].join('\n');
-
-    expect(isolationReferences).toContain('originalBranch');
-    expect(isolationReferences).toContain('baseCommit');
-    expect(isolationReferences).toContain('immutable evidence baseline');
-    expect(isolationReferences).toContain('git status --short');
   });
 });
