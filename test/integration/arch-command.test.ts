@@ -102,35 +102,33 @@ describe('arch commands', () => {
     expect(impact.stdout).toContain('payment.authorize => payment.audit: payment.authorize --invokes [outgoing]--> payment.audit');
   });
 
-  it('keeps first-run telemetry notices out of JSON stdout in a TTY', async () => {
+  it('runs interactive queries without collecting usage or creating global config', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const home = path.join(root, 'home');
+    const configHome = path.join(root, 'config');
 
     try {
       await withInteractiveTTY(async () => {
-        const isolatedHome = path.join(root, 'telemetry-home');
-        const baseEnv = {
+        const env = {
           CI: undefined,
           DO_NOT_TRACK: undefined,
-          HOME: isolatedHome,
-          USERPROFILE: isolatedHome,
+          HOME: home,
+          USERPROFILE: home,
+          XDG_CONFIG_HOME: configHome,
           XIRANG_INTERACTIVE: undefined,
           XIRANG_TELEMETRY: undefined,
         };
-        const search = await runCLI(['arch', 'search', 'Authorize', '--json'], {
-          cwd: root,
-          env: { ...baseEnv, XDG_CONFIG_HOME: path.join(root, 'search-config') },
-        });
-        const impact = await runCLI(['arch', 'impact', 'payment.authorize', '--json'], {
-          cwd: root,
-          env: { ...baseEnv, XDG_CONFIG_HOME: path.join(root, 'impact-config') },
-        });
+        const search = await runCLI(['arch', 'search', 'Authorize', '--json'], { cwd: root, env });
+        const impact = await runCLI(['arch', 'impact', 'payment.authorize', '--json'], { cwd: root, env });
 
-        expect(search.exitCode).toBe(0);
-        expect(impact.exitCode).toBe(0);
+        expect(search.exitCode, search.stderr).toBe(0);
+        expect(impact.exitCode, impact.stderr).toBe(0);
         expect(JSON.parse(search.stdout)).toMatchObject({ matches: [{ element: { identity: 'payment.authorize' } }] });
         expect(JSON.parse(impact.stdout)).toMatchObject({ focusElements: ['payment.authorize'] });
-        expect(search.stderr).toContain('Xirang collects anonymous usage stats');
-        expect(impact.stderr).toContain('Xirang collects anonymous usage stats');
+        expect.soft(search.stderr).toBe('');
+        expect.soft(impact.stderr).toBe('');
+        expect.soft(fetchSpy).not.toHaveBeenCalled();
+        await expect(fs.stat(configHome)).rejects.toMatchObject({ code: 'ENOENT' });
       });
     } finally {
       fetchSpy.mockRestore();

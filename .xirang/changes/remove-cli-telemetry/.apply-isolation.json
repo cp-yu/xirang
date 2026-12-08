@@ -1,0 +1,60 @@
+{
+  "method": "worktree",
+  "branchName": "remove-cli-telemetry",
+  "originalBranch": "main",
+  "baseCommit": "a9c4fd283f0b4b07d62f62af66226fa9577fa28f",
+  "worktreePath": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/remove-cli-telemetry",
+  "sourceRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+  "transferredFiles": [
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/design.md",
+      "sourceState": "present",
+      "sourceHash": "a64f4834ba07b49701cda49944d12dcbe621a674557a380ad3234b33b24b7c3d"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/elements/cli.md",
+      "sourceState": "present",
+      "sourceHash": "8ecd0443806473891bd1639dfa94a11cd93a2a8c0aad20d4e72b752ce9a5a707"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/elements/expected-command.md",
+      "sourceState": "present",
+      "sourceHash": "8f8b3a84bb0acda2d8daabe983a146dd123e44968dffdd0e4dc06d3678abe940"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/elements/framework-identity.md",
+      "sourceState": "present",
+      "sourceHash": "d57096a7a0eb86e6cdaa99d7e8c935ba94205e1e182d18d64daea72cbe697a1e"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/elements/global-config.md",
+      "sourceState": "present",
+      "sourceHash": "14eff545140ebcb0c91f579cf5e3369b2341827a38cc00e4bf5220c7ab3f5849"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/elements/telemetry.md",
+      "sourceState": "present",
+      "sourceHash": "763db2945b65b44992b12e1a82d9096ac71b0831d3147c55ba5f138fe662e37a"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/proposal.md",
+      "sourceState": "present",
+      "sourceHash": "cddc13ab24b8a49c5f80f794af69b4d1171899aae23fab54d98cc35763562a5b"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/records/remove-cli-telemetry.coverage.json",
+      "sourceState": "present",
+      "sourceHash": "fa8e1a7aeb021aca616481c7b2a7454a15a4fe9860f5c2c686565be4769ccceb"
+    },
+    {
+      "path": ".xirang/changes/remove-cli-telemetry/tasks.md",
+      "sourceState": "present",
+      "sourceHash": "d16998f7acc579c66ce71d58b687d0e670fc58f04026c9bac7cf8031e7390310"
+    },
+    {
+      "path": ".xirang/records/remove-cli-telemetry.md",
+      "sourceState": "present",
+      "sourceHash": "cec21c0d6ef365da21775044ed24d663b9654f74196bb316410b6965114d6ede"
+    }
+  ]
+}

@@ -14,7 +14,7 @@ function archiveProcess(cwd: string, name: string, phase: 'claim' | 'write') {
   const preload = new URL('../fixtures/archive-commit-barrier.fixture.mjs', import.meta.url).href;
   const child = fork(cli, ['archive', name, '--quick', '--yes', '--json'], {
     cwd, execArgv: ['--import', preload], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    env: { ...process.env, XIRANG_TEST_ARCHIVE_PAUSE: phase, XIRANG_TELEMETRY: '0' },
+    env: { ...process.env, XIRANG_TEST_ARCHIVE_PAUSE: phase },
   });
   let stderr = '';
   child.stderr?.on('data', data => { stderr += data; });
@@ -108,7 +108,7 @@ describe('architecture archive workflow', () => {
     await fs.mkdir(pendingArchivePath(pending));
     const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
     const lookup = (name: string, ...flags: string[]) => promisify(execFile)(process.execPath,
-      [cli, 'archive', name, '--json', ...flags], { cwd: root, env: { ...process.env, XIRANG_TELEMETRY: '0' } });
+      [cli, 'archive', name, '--json', ...flags], { cwd: root });
 
     const running = archiveProcess(root, 'in-flight', 'write');
     try {

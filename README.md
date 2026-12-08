@@ -140,16 +140,6 @@ pnpm run test:e2e
 
 Root and `likec4/` are independent pnpm workspaces. Root scripts use `pnpm --dir likec4` to orchestrate the vendored engine explicitly.
 
-## Telemetry
-
-Xirang records anonymous command names and version only. It does not collect arguments, paths, file content, or personally identifiable information. Telemetry is disabled in CI.
-
-```bash
-export XIRANG_TELEMETRY=0
-```
-
-`DO_NOT_TRACK=1` is also respected.
-
 ## License
 
 MIT
