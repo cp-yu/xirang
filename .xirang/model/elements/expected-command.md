@@ -11,7 +11,7 @@ definition: Expected Command 定义 `xirang expected` 对活动 Change 的 Expec
 
 ### Section: 编译 Change 后投影目标
 
-`xirang expected <change> [identities...] [--all] [--json]` SHALL 以 `validate --change` 使用的同一 Change compiler，对照当前正式模型编译指定的活动 Change，再基于得到的 Expected Semantic Model 输出投影；命令只读：不写入项目文件，不修改正式模型或 Change，也不持久化投影；该承诺只针对本命令自身的行为，不涵盖所有 CLI 命令共用的遥测行为。正式模型已初始化但没有语义内容时以有效空基准编译，与正式模型已有语义内容时走同一路径。
+`xirang expected <change> [identities...] [--all] [--json]` SHALL 以 `validate --change` 使用的同一 Change compiler，对照当前正式模型编译指定的活动 Change，再基于得到的 Expected Semantic Model 输出投影；命令只读：不写入项目文件，不修改正式模型或 Change，也不持久化投影。正式模型已初始化但没有语义内容时以有效空基准编译，与正式模型已有语义内容时走同一路径。
 
 Change 无效（Delta 记法、operation、identity 冲突或目标模型校验错误）或正式模型损坏时，SHALL 只在 stderr 输出诊断并以非零退出，stdout 不输出任何期望内容或索引。指定的 Change 不存在或不是活动 Change 时同样非零退出，并给出诊断与可用 Change。
 
