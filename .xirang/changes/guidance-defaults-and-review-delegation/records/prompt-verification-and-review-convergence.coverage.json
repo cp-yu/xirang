@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "prompt-verification-and-review-convergence.md",
-  "sourceVersion": "cf08a062184b97a36f75275e42db19c87784bf965a91fe2406cc4991060fb255",
-  "targetFingerprint": "a69f9591da96e8259e6e8feff581f47904adf871db2b15a8b69bb97f0d17bc26",
-  "recordedAt": "2026-12-08T09:12:12.311Z",
+  "sourceVersion": "17c26c4551d030a391d8de0dbed697b222a09bf63d061bf8356e74e164659895",
+  "targetFingerprint": "9ab2ba13ff2b30f6aff988fdb1798f51721d13805322da2e37a40231d5b869a4",
+  "recordedAt": "2026-12-08T10:03:00.668Z",
   "entries": [
     {
       "identity": "prompt-semantics-one-time-evaluation",
@@ -696,6 +696,104 @@
             "section": "Reviewer 角色与硬约束"
           },
           "quote": "被续用审查修正时的审查要求由 Reviewer 协议承载"
+        }
+      ]
+    },
+    {
+      "identity": "pi-reviewer-invocation-mode",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "Pi Reviewer 无默认运行方式，通用与专属入口都不指定后台，可选择后台",
+          "location": {
+            "element": "internal-subagent-generation",
+            "section": "Business Logic"
+          },
+          "quote": "主 Agent 按当前工具能力选择 Reviewer 的调用方式，可以后台调用；通用指导及 Pi 专属制品均不提示或规定 Pi Reviewer 的后台模式。"
+        },
+        {
+          "detail": "保留 Optimizer 前台指导",
+          "location": {
+            "element": "internal-subagent-generation",
+            "section": "Business Logic"
+          },
+          "quote": "Pi Optimizer 使用前台调用指导。"
+        },
+        {
+          "detail": "不改变收齐意见门禁",
+          "location": {
+            "element": "quality-orchestration",
+            "section": "Subagent 超时和等待规则"
+          },
+          "quote": "Review 一轮在收齐各必需维度的有效意见前不记录，缺失或无效意见既不算 PASS 也不算 FAIL。"
+        }
+      ]
+    },
+    {
+      "identity": "subagent-wait-without-default-budget",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "无默认预算、超时不代表失败、不自动询问",
+          "location": {
+            "element": "quality-orchestration",
+            "section": "Subagent 超时和等待规则"
+          },
+          "quote": "息壤不设子代理默认等待预算；一次工具等待超时或仅经过一段时间，不构成失败，也不触发询问。"
+        },
+        {
+          "detail": "缺失不是意见，收齐前不记录推进",
+          "location": {
+            "element": "quality-orchestration",
+            "section": "Subagent 超时和等待规则"
+          },
+          "quote": "Review 一轮在收齐各必需维度的有效意见前不记录，缺失或无效意见既不算 PASS 也不算 FAIL。"
+        },
+        {
+          "detail": "终止须授权",
+          "location": {
+            "element": "quality-orchestration",
+            "section": "Subagent 超时和等待规则"
+          },
+          "quote": "终止受托子代理须先取得用户同意"
+        },
+        {
+          "detail": "用户明确约定十分钟后提醒，不是每轮提醒或终止授权",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases"
+          },
+          "quote": "用户明确要求「十分钟后告诉我」时，主 Agent 按约定提醒；该提醒不授权终止，也不成为其他审查的默认时限。"
+        }
+      ]
+    },
+    {
+      "identity": "persistent-test-cost-not-speed-gate",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "同等可靠时选更快的，慢不是独立重写标准",
+          "location": {
+            "element": "tdd-checkpoints",
+            "section": "测试质量标准验证"
+          },
+          "quote": "选择能发现目标缺陷的最低成本边界；同样可靠时选更快的检查。测试慢本身不要求重写。"
+        },
+        {
+          "detail": "真实安装才可检测时可保留慢测试",
+          "location": {
+            "element": "tdd-checkpoints",
+            "section": "测试质量标准验证"
+          },
+          "quote": "跨平台安装缺陷只有真实安装才能发现，且回归保护值得长期维护时，保留真实安装测试，即使运行较慢。"
+        },
+        {
+          "detail": "测试品质三原则，不增加速度为第四项",
+          "location": {
+            "element": "tdd-checkpoints",
+            "section": "测试质量标准验证"
+          },
+          "quote": "可隔离重复；通过公共接口锁行为、不锁结构；一条失败对准一个行为原因"
         }
       ]
     }
@@ -1944,7 +2042,29 @@
         "body": "`xirang-reviewer` SHALL 独立检查受托质量维度内的最终已提交实现，逐项引用判断证据，不依赖实现对话的结论、Apply 的完成声明或主 Agent 的判断，不修改项目状态。生成的角色说明 SHALL 声明 Reviewer 的独立性而不声明 clean context；是否续用 Reviewer 及续用时的要求由主 Agent 调用 Reviewer 的委派指导说明，不写入 Reviewer 角色说明。生成的 Role 起始段 SHALL 使用已确认的字面指令 `The main Agent supplies changeName, absolute projectRoot and reviewKind, plus any selected quality dimensions in the delegation. Derive changeDir from projectRoot and changeName.`；随后使用已确认的字面说明 `For every reviewKind, use the baseCommit-to-HEAD diff to identify the cumulative Change and committed HEAD contents as evidence. Full-change Review assesses the entire Change. Incremental Review assesses the assigned changes and their affected behavior: cumulative post-Opt changes, the repair of a Change defect missed by full-change Review, the corrections made after a failed Review, or a group of completed goals selected for early partial Review during Apply.`。Reviewer 可使用主 Agent 可用的工具，包括用户提供的检索工具，但工具能力不构成写入授权。Reviewer 不执行 Propose 已由 CLI 完成的 Expected Semantic Model 结构合法性复检；实现与已确认设计冲突时 SHALL 报 CRITICAL，不因代码注释解释偏离而降级。",
         "acceptanceCases": []
       }
+    },
+    {
+      "ref": {
+        "element": "internal-subagent-generation",
+        "section": "Business Logic"
+      },
+      "value": {
+        "name": "Business Logic",
+        "body": "共享注册 SHALL 显式包含 xirang-reviewer、xirang-optimizer、xirang-experimenter，不按目录/glob/regex 推断成员。模板包含 name、description、prompt，可带 tools、disallowedTools、model、mode、metadata、referenceFiles 等语义字段，工具专属 frontmatter 由适配负责。Experimenter 内容承担实验设计、执行、证据及范围边界。Reviewer 与 Optimizer 制品 SHALL 在生成时内联 common 公共基础，作为各自上下文的公共依据，不包含加载 xirang-common 的指令，也不包含仅主 Agent 使用的阶段路由与用户权限规则；Experimenter 不内联公共基础，其角色内容直接包含所需规则。\n\n工具元数据通过 agentsDir 与 agentFormat 声明支持：Claude、Pi、OpenCode 使用 Markdown，Codex 使用 TOML。制品位于项目根下工具 agentsDir 的 agents/<name>.<ext>，目录/文件名称显式登记，使用平台路径解析；Markdown 扩展名 .md，Codex 为 .toml，TOML 字符串正确转义。\n\nsetup/update SHALL 通过共享生成流程交付角色及 workflow skills。模板 model 仅明确且非 inherit 时输出；更新文件有用户非 inherit model 时保留并注入新生成内容，其余受管内容按模板刷新。受管清理按显式名单及文件 ownership/header 证据处理，同名不足以证明所有权。\n\nReviewer 生成面 SHALL 不设专属工具白名单、Edit/Write 否决或只读沙箱：Claude/Pi 省略限定 tools，OpenCode 允许 edit，Codex 使用与可写 Agent 相同工作区沙箱；实际操作仍受只读角色约束，不得修改项目、Change、Quality、checkpoint 或 Git history。Optimizer/Experimenter 在委托范围内可写。Pi Reviewer 指导后台运行以取得环境扩展工具并等待完整结果，Pi Optimizer 使用前台调用指导。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "tdd-checkpoints",
+        "section": "测试质量标准验证"
+      },
+      "value": {
+        "name": "测试质量标准验证",
+        "body": "Apply Master Agent 在为 behavior/code Check 添加或更新测试后，运行 Check 前，MUST 验证测试符合共享测试品质：可重复隔离且足够快；通过公共接口锁行为、不锁结构；一条失败对准一个行为原因。Agent SHALL 先检查已有测试并优先修改，只在现有测试无法保护该行为、且其回归保护值得持续维护时新增持久测试；不新增时以其他可信证据证明该情况。若测试违反上述标准，Agent MUST 重写后再运行 Check。\n\n- **优先修改已有测试**\n\n  - 已有测试已经覆盖同一可观察行为\n  - Agent SHALL 修改或扩展该测试\n  - SHALL NOT 再新增平行测试文件\n\n- **私有方法测试失败**\n\n  - Master Agent 编写的测试直接调用私有方法或访问内部状态\n  - Agent MUST 重写测试，改为通过公共接口间接验证该行为\n\n- **内部 mock 检查失败**\n\n  - Master Agent 编写的测试 mock 了项目内部的类、模块或函数\n  - Agent MUST 重写测试，移除内部 mock，改为真实调用或重构接口\n\n- **独立行为才拆分测试**\n\n  - Master Agent 编写的测试在一个 `it()` 块中验证了两个独立的用户行为\n  - Agent MUST 拆分为两个独立测试\n\n- **同一行为不因多句规格拆分**\n\n  - 多个 Acceptance Case 或规格句子描述同一行为与同一失败原因\n  - Agent SHALL 用一条测试覆盖\n  - SHALL NOT 仅为对应每句话而拆分 `it()`\n\n- **重构存活性检查**\n\n  - Master Agent 编写的测试仅依赖公共接口和行为契约，不依赖实现细节、文档排版或模型散文\n  - 该测试被标记为可在重构后存活，Agent 继续运行 Check\n\n- **公共接口测试通过**\n\n  - Master Agent 编写的测试通过调用公共方法并验证返回值或可观察副作用\n  - Agent 继续运行 Check\n\n- **单一失败原因通过**\n\n  - Master Agent 编写的测试虽有多个 `expect()` 调用，但都在验证同一个用户行为的不同方面（如返回对象的多个字段）\n  - Agent 继续运行 Check\n\n- **变异思考实验失败则重写**\n\n  - 翻转关键比较或删除关键状态更新后，测试仍会通过\n  - Agent MUST 重写断言，使该合理行为变异失败\n  - SHALL NOT 仅断言对象不为 null 或文本包含某句说明性措辞",
+        "acceptanceCases": []
+      }
     }
   ],
-  "checksum": "b784e290eec9bc2daeb4ab81151b2715048cb5ee9139b5657f4c7f5b39238c23"
+  "checksum": "78e8d771c83a70c3ee69711cd67425552228cfad5ff4b3b50d8b9fd89ccd902e"
 }

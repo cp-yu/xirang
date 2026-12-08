@@ -21,7 +21,7 @@ Quality 提示词 SHALL 区分主 Agent、Optimizer、Reviewer 与 CLI：主 Age
 
 ### Section: Subagent 超时和等待规则
 
-受托子代理的等待 SHALL 由 common 的回合与授权规则承担，quality 提示词不另行重复：等待会唤醒本会话的受托子代理时结束回合，终止受托子代理须先取得用户同意；Review 一轮在收齐各必需维度的有效意见前不记录，缺失或无效意见既不算 PASS 也不算 FAIL。
+受托子代理的等待 SHALL 由 common 的回合与授权规则承担，quality 提示词不另行重复：等待会唤醒本会话的受托子代理时结束回合，终止受托子代理须先取得用户同意；Review 一轮在收齐各必需维度的有效意见前不记录，缺失或无效意见既不算 PASS 也不算 FAIL。息壤不设子代理默认等待预算；一次工具等待超时或仅经过一段时间，不构成失败，也不触发询问。有用户明确约定的提醒则遵守该约定。
 
 - **Subagent 未及时返回**
 
@@ -30,11 +30,9 @@ Quality 提示词 SHALL 区分主 Agent、Optimizer、Reviewer 与 CLI：主 Age
   - SHALL 继续等待
   - SHALL NOT 在收到结果前进入 payload 校验
 
-- **等待时间过长**
+- **用户约定的提醒**
 
-  - coordinator 等待某个 subagent 超过设定的等待预算
-  - coordinator SHALL 询问用户是否继续等待或终止
-  - SHALL NOT 在未经用户确认时终止 subagent
+  - 用户明确要求「十分钟后告诉我」时，主 Agent 按约定提醒；该提醒不授权终止，也不成为其他审查的默认时限。
 
 ### Section: 失败 full-change Review 后的修正审查
 

@@ -1,6 +1,6 @@
 ---
-change: guidance-defaults-and-review-delegation
 entity: confirmed-design-record
+change: guidance-defaults-and-review-delegation
 semanticModelFingerprint: 9c38d8f27a7e61c3b06dc769ac1abef88bd7c38ff78e455664d13a5180b5d6d2
 ---
 schemaVersion: 4
@@ -272,6 +272,21 @@ entries:
     decision: accepted
     content: |
       用户：“如果说要对比测试的话，使用 llmgw/gpt-6.2-sol 模型。”本 Change 中若进行 Agent 行为对比测试（如改前/改后成对实验），受测模型固定为 llmgw/gpt-6.2-sol，不替换。
+  - identity: pi-reviewer-invocation-mode
+    nature: normative
+    decision: accepted
+    content: |
+      用户选择 B：息壤不规定或提示 Pi Reviewer 的后台调用模式；通用 Review 指导和 Pi 专属 Reviewer 工作面均不提供这一提示。主 Agent 按当前工具能力选择调用方式，仍可在后台调用。执行方式不改变 Quality 门禁：一轮 Review 须收齐所有必需维度的有效意见后才能记录并继续。范围仅限 Reviewer，不改变 Pi Optimizer 的前台调用指导。
+  - identity: subagent-wait-without-default-budget
+    nature: normative
+    decision: accepted
+    content: |
+      用户确认：息壤不为子代理设默认等待预算，不因时间经过或一次工具等待超时就询问用户；一次等待读取超时不代表任务失败。去掉 quality-orchestration / Subagent 超时和等待规则 中「超过设定的等待预算就询问」的验收案例。未收齐本轮所有必需的有效意见不记录、不进入下一步，缺失意见既不是 PASS 也不是 FAIL；主 Agent 要终止受托任务仍须用户同意。用户若明确要求「十分钟后告诉我」，遵守本次约定；这不是每轮审查的默认提醒，也不授权自动终止。
+  - identity: persistent-test-cost-not-speed-gate
+    nature: normative
+    decision: accepted
+    content: |
+      用户确认：选能发现目标缺陷的最低成本测试边界，若两种检查同样可靠且其一更快，就选更快的；取消“足够快”作为运行持久测试前的硬门禁，不因测试慢而强制重写。若跨平台安装缺陷只有真实安装才能发现，且回归保护值得长期维护，可以保留该慢测试。不为此在已确认的三条持久测试质量原则中新增一条。
 structure:
   elements: []
   relationships: []

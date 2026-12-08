@@ -41,6 +41,8 @@
 
 保留：先定判据再实现、证据必须能失败、持久测试三原则与维护规则。删除：先写失败测试作为默认仪式、持久测试作为默认证据形式、旧证据复用规则（`test-quality.md` 与 `reviewer.md` 两处）。修缺陷前复现失败、行为保持修改前取得当前行为证据已分别在 `debugging/diagnosis.md` 与 `agents/optimizer.md` 中，不重复。`apply/implementation.md` 删除 RED 残留四处（见 `implementation-red-residue`）。“作为 TDD 的规范依据”改为“作为验收与验证的规范依据”，指导中的 `model/business-specification.md` 与 `AGENTS.md` 同步。
 
+已选择持久测试后，以能发现缺陷的最低成本为准，同样可靠则选更快的；慢不是重写门禁。例如只有真实安装才能发现的跨平台回归，保护收益值得时保留。
+
 ### D4 保证边界写出现实来源
 
 `implementation/coding.md` Guarantee check 末句合并为：主要用法之外的情况，只有能写出现实中产生它的用户操作或受支持环境才算在边界内；不主动搜索其他情况，顺带发现的至多报 WARNING。该文件由主 Agent、Reviewer、Optimizer 共同读取，主 Agent 核对 finding 时用同一标准。边界外的重大问题按 Philosophy 第 5 条写明理由仍可阻断，不另加文字。
@@ -55,6 +57,8 @@
 备选：给主 Agent 列出子代理会做什么——会与子代理协议漂移，用户否决；只靠固定格式写在 reference 中——调用时看不到，用户否决。
 
 **等待规则的承载**：删除“Wait for complete child responses. A slow child has not failed.”后，`quality-orchestration` 的等待要求改由 common 承担：等待会唤醒本会话的子代理时结束回合，终止受托子代理须用户同意；`review.md` 仍要求收齐各维度有效意见才记录。“慢不等于失败”这句没有逐字保留在其他位置，按用户判断属于模型已有认知。
+
+Pi Reviewer 的调用方式由主 Agent 按当前工具选择，Pi 专属制品也不指导其后台运行；Pi Optimizer 不变。common 按角色输入传递约束，不向 Reviewer 额外转发可自行读取的项目背景。一次等待读取超时不代表任务失败；不设默认等待预算，不因时间经过询问，用户明确约定的提醒照办。提醒、确认终止与收齐本轮意见是三个不同条件。
 
 ### D6 用户裁决的判定与提问结构
 

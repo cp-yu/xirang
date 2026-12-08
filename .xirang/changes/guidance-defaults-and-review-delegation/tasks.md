@@ -8,6 +8,7 @@
   - Verify: Reviewer、Optimizer 内联的公共基础同样含五条 Philosophy；Semantic foundation 不再含“实现是证据而非权威”的重复句；“不要提问不能代替决定”一句与对应验收案例不再出现；措辞由主 Agent 与 Reviewer 一次性评估。
 
 - [x] G2: 证据与测试指导去掉 TDD 默认仪式，提示词改由一次性评估验证
+  - Contract: `tdd-checkpoints` / Section "测试质量标准验证"
   - Contract: `agent-prompt-guidance` / Section "可信证据与持久测试取舍"
   - Contract: `references-home` / Section "Business Logic"
   - Contract: `references-home` / Section "Key Acceptance Cases"
@@ -26,6 +27,8 @@
   - Verify: 规则只在共享的 `implementation/coding.md` 中出现一次，Apply、Reviewer、Optimizer 都能从各自入口读到。
 
 - [x] G4: 主 Agent 只按子代理制品 description 所列字段委派 Reviewer 与 Optimizer
+  - Contract: `internal-subagent-generation` / Section "Business Logic"
+  - Contract: `agent-prompt-guidance` / Section "修正审查 reference"
   - Contract: `skill-generation` / Section "阶段指导渐进开放"
   - Contract: `reviewer-protocol` / Section "Reviewer 角色与硬约束"
   - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"
@@ -40,3 +43,9 @@
 - [x] G5: early partial Review 改为四步流程
   - Contract: `apply-quality-integration` / Section "Business Logic"
   - Verify: 快照比对与 `partial-input-snapshot`、`partial-review-dispatch` 代码块及其测试辅助不再存在；发起条件段落不变。
+
+## Required Corrections
+
+- [ ] [code_fix] 对齐 common 的委派与等待指导，保留用户约定的提醒、完整意见及终止授权边界；Review reference 不再重复禁止项。
+- [ ] [code_fix] 清理本次触及的角色与片段的措辞断言，保留协议和确定性生成验证。
+- [ ] [artifact_fix] 复核修正复审职责、Pi 调用模式、等待与持久测试成本在修订后的目标及生成面一致。

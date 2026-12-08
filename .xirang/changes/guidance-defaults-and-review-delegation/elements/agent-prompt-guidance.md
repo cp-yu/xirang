@@ -69,3 +69,7 @@ Apply、Reviewer 与 Optimizer SHALL 从首次实现、首次修正、首次审�
 - 新增或修改持久测试时，测试可隔离重复，不依赖执行顺序或外部可变来源；行为失守时失败，在保持行为的重构、格式与措辞改动下通过；只因一个原因失败，一个测试可覆盖共享同一行为与失败原因的多个 Acceptance Case。先扩展已拥有该行为的测试，选能发现缺陷的最便宜边界；边界情况只在能暴露不同缺陷时添加；行为改变、消失或重复的测试更新或删除；行为难测时改善接口，不 mock 内部。
 
 修缺陷前复现失败、行为保持修改前取得当前行为证据分别由诊断指导与 Optimizer 协议承担，本指导不重复。
+
+### Section: 修正审查 reference
+
+系统 SHALL 提供 full-change Review 失败后的修正审查 reference `.xirang/references/quality/correction-review.md`，经显式生成清单管理；Apply 在 full-change Review 失败后、审查修正前读取它，由 Review 委派 reference 指引读取。它规定：续用给出失败意见的 Reviewer（每个失败维度各一）做 incremental Review，按角色 description 所列字段委派，以失败 findings 及其所在 commit 标识修正对象；合并意见以 `incremental` 记录在实际受审 commit 上，FAIL 时修正后再次续用同一 Reviewer；incremental 通过后由新的 Reviewer 做 full-change Review，不续用此前的 Reviewer，Seal 仍要求最新 full-change Review 通过；该 full-change 失败时重复上述流程。修正的检查方法由 Reviewer 协议承载：独立重读失败提交到 HEAD 的差异，以当前提交判断每条 finding 及修正对相关行为的影响；协调者不在续用消息中转述方法。

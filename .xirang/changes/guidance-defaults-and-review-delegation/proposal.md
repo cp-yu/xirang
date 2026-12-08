@@ -25,6 +25,8 @@ None
 - `skill-generation`: Philosophy 内容、common 用户裁决、Apply 的子代理委派一节及相关验收案例。
 - `agent`: 用户裁决的判定条件与提问结构。
 - `propose`: 成文中用户裁决的判定条件与 common 对齐。
+- `internal-subagent-generation`: Pi Reviewer 的运行模式由主 Agent 选择，保留 Pi Optimizer 调用指导。
+- `tdd-checkpoints`: 保持持久测试质量原则，速度不构成运行前硬门禁。
 - `agent-prompt-guidance`: 保证边界须写出现实来源；可信证据与持久测试取舍改为默认一次性验证，删除先写失败测试、旧证据复用与提示词措辞案例。
 - `references-home`: `testing/test-quality.md` 的承载内容；预期红灯表述去掉 TDD。
 - `reviewer-protocol`: 委派字段由制品 description 声明；修正复审要求写入 Reviewer 协议；删除旧证据复用核对。
