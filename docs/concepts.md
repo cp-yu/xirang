@@ -70,7 +70,7 @@ Common patterns:
 
 ### Contract Format
 
-An Element unit contains Sections with free-form bodies; `#### Acceptance Case:` appears only inside the Section that carries the key acceptance cases:
+Login defines product behavior, so its Kind (`operation` here) must declare `contract: required` and `contractFormat: business-specification`. The four Sections separate its scope, normal rules, exceptions, and a concrete acceptance boundary:
 
 ```markdown
 ---
@@ -79,25 +79,24 @@ identity: auth.login
 kind: operation
 parent: auth
 title: Login
+definition: Authenticates users and governs the lifetime of their sessions.
 ---
 
 ## Specification
 
-### Section: User Authentication
-The system SHALL issue a JWT token upon successful login.
-Invalid credentials SHALL produce an error message and no token.
+### Section: Scope and Non-goals
+Login SHALL govern credential authentication and session expiry.
 
-### Section: Session Expiration
-The system MUST expire sessions after 30 minutes of inactivity.
-An idle session SHALL be invalidated and require re-authentication.
+### Section: Business Logic
+Valid credentials SHALL establish a session and return a JWT.
+At 30 minutes of inactivity, the session SHALL expire and require re-authentication.
+
+### Section: Edge Cases and Exception Handling
+Invalid credentials SHALL produce an error message and no token.
 
 ### Section: Key Acceptance Cases
 
-#### Acceptance Case: Valid credentials
-- GIVEN a user with valid credentials
-- WHEN the user submits login form
-- THEN a JWT token is returned
-- AND the user is redirected to dashboard
+The implementation SHALL enforce the idle-time boundary.
 
 #### Acceptance Case: Idle timeout
 - GIVEN an authenticated session
@@ -114,18 +113,17 @@ An idle session SHALL be invalidated and require re-authentication.
 | `identity` | Stable identity of the element that owns this Contract |
 | `kind` / `parent` | Element Kind and refinement parent of the Declaration |
 | `## Specification` | Element Contract body of the Element unit |
-| `### Section:` | One independently evolvable normative commitment; the unit a Semantic Delta addresses |
-| `#### Acceptance Case:` | An observable acceptance result, used only inside the key-acceptance-cases Section |
+| `### Section:` | One independently evolvable mechanism or rule body with the commitments it implies; the unit a Semantic Delta addresses |
+| `#### Acceptance Case:` | A scenario for judging the implementation against a specified outcome, only in `Key Acceptance Cases` |
 | SHALL/MUST/SHOULD | RFC 2119 keywords indicating requirement strength |
 
 ### Why Structure Contracts This Way
 
 **Sections are the "what"** — they state what the system should do without specifying implementation. A Section body is free-form: prose, lists, tables, decision tables, formulas, pseudocode, event triples, state machines — any carrier that expresses the commitment completely, with no required sub-heading structure.
 
-**Acceptance Cases are the "when"** — they provide concrete examples that can be verified. They are not a required part of every Section; use them only inside the key-acceptance-cases Section. Good acceptance cases:
-- Are testable (you could write an automated test for them)
-- Cover the standard flow, plus boundary and conflict flows when applicable
-- Use Given/When/Then or similar structured format
+**Acceptance Cases judge the implementation.** Examples can help settle a question in discussion; do not scatter them through rule Sections. Keep a concrete scenario in the Contract when it preserves a confirmed example, distinguishes plausible readings, or pins down a key path or boundary. Its expected outcome must follow from the applicable rules, which can include both normal logic and exceptions. If the outcome is undecided, settle the rule first. Do not select cases to fill a quota of flow types.
+
+Use only `Key Acceptance Cases` for these scenarios. A business-specification Contract requires it; any other Contract may omit it or include it with one or more cases, without adopting the four business Sections.
 
 **RFC 2119 keywords** (SHALL, MUST, SHOULD, MAY) communicate intent:
 - **MUST/SHALL** — absolute requirement
@@ -519,8 +517,8 @@ After archive:
 | **Project Root** | The unique highest-level element expressing project intent |
 | **Element Contract** | The `## Specification` body of an Element unit; required per its Element Kind's `contract` field |
 | **Domain** | A legacy grouping term; models may define any metamodel kinds |
-| **Section** | One independently evolvable normative commitment and the unit a Semantic Delta addresses; its body is free-form (prose, lists, tables, decision tables, pseudocode, event triples, state machines, etc.) |
-| **Acceptance Case** | A concrete, observable acceptance result, used only inside the key-acceptance-cases Section |
+| **Section** | One independently evolvable mechanism or rule body with the commitments it implies and the unit a Semantic Delta addresses; its body is free-form (prose, lists, tables, decision tables, pseudocode, event triples, state machines, etc.) |
+| **Acceptance Case** | A concrete condition, action and expected outcome used to judge an implementation; belongs only in `Key Acceptance Cases` |
 | **Schema** | A definition of artifact types and their dependencies |
 | **Semantic Delta** | Four partitions under `.xirang/changes/<name>/` expressing the change's ADDED/MODIFIED/REMOVED semantics |
 | **Semantic Model** | The persisted Semantic Model under `.xirang/model/` (four partitions: metamodel, elements, relationships, views) |

@@ -22,8 +22,9 @@ context: |
 rules:
   proposal:
     - 在 Propose 检查本次涉及的 Elements 时，若发现应采用业务规格格式的具体能力
-      仍使用非 4+N 的陈旧 Contract，应向用户说明涉及范围，并询问是否在本次 Change
-      中进行局部重构；用户确认后再调整 Kind、Declaration、完整 Contract 与相关引用。
+      仍使用非 4+N 的陈旧 Contract，或所涉及的 Contract 仍按单条承诺平铺 SHALL 清单，
+      应向用户说明涉及范围，并询问是否在本次 Change
+      中进行局部重构；用户确认后再按需调整 Kind、Declaration、Contract 与相关引用。
       通用概念、组织性 Element 和规范指导不因未采用 4+N 而被判为陈旧格式。
     - 在 Propose 自查本次涉及的 Element Contracts 时，主动判断是否存在值得随本次 Change 整理的重复：
       同一抽象层级重复规定同一义务，或活动、角色、协议分别复制同一套操作步骤。
