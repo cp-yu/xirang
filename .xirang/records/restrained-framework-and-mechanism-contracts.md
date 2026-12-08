@@ -135,12 +135,14 @@ entries:
   - identity: verification-approach
     nature: normative
     decision: accepted
-    content: |
+    content: |-
       用户选择 B：静态检查 + 一次性行为对照。
       静态：重新生成 references 后新措辞落地；Expected 模型校验通过；现有测试通过；说明性文字不加精确文本测试。
       行为对照：按 .pi/skills/harness-optimization-methodology，用同一模型分别以改动前与改动后的指导执行相同场景并对比。
       Agent 建议的判定点（随场景设计确认）：Contract 以机制/规则体为单位、承诺写在机制内而非平铺 SHALL 清单；Case/例子均可由机制推出且有信息增量（无凑数、无冲突）；回归：4+N 结构与 CLI 校验通过、用户确认的例子与数值保留。
       Agent 建议的场景：1）把 framework-identity 重写为新式 Contract（检验非业务规格 Contract 也适用）；2）从一份含用户确认例子的简短设计记录从零写一个小业务能力（检验 Case 信息增量与例子保留）；每个场景每个版本各跑 2 次。
+
+      本次修正不编写或保留用于证明本次改动的文字存在性测试，不以词句或标题子串存在证明正确；用真实模型输入与可观察结果验证结构。无关历史测试不清理。
   - identity: verification-model
     nature: normative
     decision: accepted
@@ -216,7 +218,9 @@ entries:
   - identity: acceptance-case-placement
     nature: normative
     decision: accepted
-    content: 用户确认：对话里的例子帮助用户探索、理解和澄清设计，可以没有确定答案，不必全部进入模型。验收案例还承担据此判断实现是否合格的责任，不是测试代码。所有 Element Contract 中，Business Logic、异常处理和其他规则 Section 只写规则，不穿插说明性例子；要保留的具体验收场景统一写成 Key Acceptance Cases 内的 Acceptance Case。业务规格仍须至少一个非空 Acceptance Case；普通（非业务规格）Contract 也可以按需设置 Key Acceptance Cases 收纳一个或多个 Acceptance Case，无需为了凑格式增设，不另设自由形式的 Cases Section。docs/concepts.md 需要同步，公开文档可用示例教学，其展示的 Contract 同样遵循此规则。
+    content: |-
+      用户确认：对话里的例子帮助用户探索、理解和澄清设计，可以没有确定答案，不必全部进入模型。验收案例还承担据此判断实现是否合格的责任，不是测试代码。所有 Element Contract 中，Business Logic、异常处理和其他规则 Section 只写规则，不穿插说明性例子；要保留的具体验收场景统一写成 Key Acceptance Cases 内的 Acceptance Case。业务规格仍须至少一个非空 Acceptance Case；普通（非业务规格）Contract 也可以按需设置 Key Acceptance Cases 收纳一个或多个 Acceptance Case，无需为了凑格式增设，不另设自由形式的 Cases Section。docs/concepts.md 需要同步，公开文档可用示例教学，其展示的 Contract 同样遵循此规则。
+      范围：规则本身的条件、术语和禁用措辞不是说明性例子，可以直接保留；「不写『已删除』之类的变更叙述」无需移到验收区。只修改本次 Change 涉及的内容，不清理历史。
 structure:
   elements: []
   relationships: []

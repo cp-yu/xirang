@@ -29,7 +29,7 @@
 
 ### D2 讨论用例子与规范验收案例
 
-讨论时可以使用尚无答案的例子。Contract 的规则 Section 写机制，不插说明性例子；确认且值得作为验收依据的情形统一写为 Key Acceptance Cases 内的 Acceptance Case。普通 Contract 可选该区，不另设 Cases Section，不因此改 Kind 或要求其余三个业务规格 Section。结果可由正常、边界、错误处理单独或合并决定；跨多条规则才能推出时，正可能值得写成案例。已确认的适用验收场景从 Record 编译时保留具体输入、数值、例外、时序和结果，不泛化。
+讨论时可以使用尚无答案的例子。Contract 的规则 Section 写机制，不插说明性例子；规则所需的条件、术语、协议字面量和禁用措辞不是独立场景，直接保留。只修订本 Change 已涉及的内容，不清理历史文档或模型。确认且值得作为验收依据的情形统一写为 Key Acceptance Cases 内的 Acceptance Case。普通 Contract 可选该区，不另设 Cases Section，不因此改 Kind 或要求其余三个业务规格 Section。结果可由正常、边界、错误处理单独或合并决定；跨多条规则才能推出时，正可能值得写成案例。已确认的适用验收场景从 Record 编译时保留具体输入、数值、例外、时序和结果，不泛化。
 
 可推导性（由所属 Contract 的机制推出，冲突即矛盾）与信息增量（用户确认的原样例子、歧义规则的一种读法、关键路径或边界值）。业务规格保留「至少 1 个非空 Acceptance Case」门禁，删除按类型的强制。写不出有信息增量的 Case 时依次判断：规格缺口（补全可观察结果）、Kind 错配（改用非业务规格 Kind）、粒度不当（并入父或兄弟 Element）；该诊断是指导信号，不是 CLI 规则。
 - 备选：Key Acceptance Cases 允许为空并说明理由。否决理由：凑数主要来自类型强制而非数量门槛；保留门禁使业务行为总有 TDD 落点。
@@ -66,7 +66,7 @@ CLI 只校验结构；可推导性与信息增量由撰写 Contract 的阶段（
 
 验证：
 - 已完成的八份样本绑定 ef14d326 与 f7689777e：概念机制分组改善，业务稿持平，不证明完整保真或新指导下的模型表现。不补抽。修订后的验收区位置与规则组合以实际投影、目标样板、文档及 CLI 结构校验核对。
-- 静态：重新生成工作面后新措辞落地；`xirang validate --change mechanism-embedded-contracts` 与 Expected 模型校验通过；现有测试通过；按项目规则不为说明性文字新增精确文本测试。
+- 静态：重新生成工作面后新措辞落地；`xirang validate --change mechanism-embedded-contracts` 与 Expected 模型校验通过；现有测试通过；不编写或保留用于证明本次改动的文字存在性测试，使用正确 Kind 下的实际模型校验与反例，不以文字匹配代替行为证据。
 - 一次性行为对照（`.pi/skills/harness-optimization-methodology`）：模型固定为 `llmgw/gpt-6.2-sol`，改动前后两版指导执行相同场景，每场景每版各 2 次。场景一：将 `framework-identity` 重写为新式 Contract（检验非业务规格 Contract）；场景二：依据含用户确认例子的简短设计记录从零撰写一个小业务能力（检验信息增量与例子保留）。判定：承诺是否写在机制中；Case 是否可推导、有信息增量；回归项为 4+N 结构、CLI 校验、用户确认例子与数值保留。
 
 ## Risks / Trade-offs

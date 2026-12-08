@@ -70,7 +70,7 @@ Common patterns:
 
 ### Contract Format
 
-This login Contract uses a generic Kind without the business-specification format. Its rule Sections state mechanisms, and its optional `Key Acceptance Cases` pins down the idle-time boundary:
+Login defines product behavior, so its Kind (`operation` here) must declare `contract: required` and `contractFormat: business-specification`. The four Sections separate its scope, normal rules, exceptions, and a concrete acceptance boundary:
 
 ```markdown
 ---
@@ -84,13 +84,15 @@ definition: Authenticates users and governs the lifetime of their sessions.
 
 ## Specification
 
-### Section: User Authentication
-The system SHALL issue a JWT token upon successful login.
-Invalid credentials SHALL produce an error message and no token.
+### Section: Scope and Non-goals
+Login SHALL govern credential authentication and session expiry.
 
-### Section: Session Expiration
-The system MUST expire sessions after 30 minutes of inactivity.
-An idle session SHALL be invalidated and require re-authentication.
+### Section: Business Logic
+Valid credentials SHALL establish a session and return a JWT.
+At 30 minutes of inactivity, the session SHALL expire and require re-authentication.
+
+### Section: Edge Cases and Exception Handling
+Invalid credentials SHALL produce an error message and no token.
 
 ### Section: Key Acceptance Cases
 

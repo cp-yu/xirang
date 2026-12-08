@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "mechanism-embedded-contracts",
-  "revision": 1,
+  "revision": 2,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -15,6 +15,19 @@
         "QUESTION [element-contract / 承诺随机制表达: \"该要求适用于全部 Element Contract，与 contractFormat 无关\"] — 任意自然语言机制、输入记录与模型输出会不断产生新组合。本次按已裁决的有限边界判断：规范及交付指导须一致，实际遵循只判断两个已指定场景、每版各两次。八份原始稿支持概念稿的机制分组改善；四份业务稿都保留三个确认案例，未显示业务案例质量改善，也未证明稳定收益或完整语义保真。不要求补抽；上述两项指令冲突在此有限边界内已可判断。"
       ],
       "recordedRevision": 1
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "bcab59d357e2c092adc3ff9d54a2ad5d6188479c",
+      "result": "FAIL",
+      "summary": "业务自查已修复：正常规则、异常规则或两者的组合均可决定验收结果，无需把异常抄回 Business Logic。写作、Record 编译和 Build 审查的四份交付投影与生成源一致。公开指南也已修正 Section 定义、删除类型配额和无依据的 dashboard 跳转，但新示范把登录功能错误归为普通 Contract，仍不能作为正确的写作样板。原先的反引号问题已修复；测试另有两项可复现的覆盖局限。审查期间 HEAD 未变化。",
+      "findings": [
+        "CRITICAL [business-specification-standard / 适用范围显式声明；design D5：公开示范 Contract 与标准一致] — docs/concepts.md:73–103 明说登录使用通用 Kind，验收区可选；它实际规定的却是登录成功签发 JWT、凭据无效时不签发、空闲 30 分钟失效并要求重新认证。这是产品功能、约束和可观察结果，不是概念或组织规则。写作者须按目标承诺选择业务规格，不能用既有 Kind 未声明格式作为豁免（guidance/fragments.md:52–58；guidance/references/model/business-specification.md:6–31）。我用文档原文做了内存对照：通用 Kind 下结构校验通过；正文不动，只将 Kind 改为 required/business-specification，即报告缺 Scope and Non-goals、Business Logic、Edge Cases and Exception Handling 三项。原因是校验器按已声明的格式分派，不判断 Kind 是否选对（src/core/model/validator.ts:296–309）。同页 114–124、518–519 行的定义，以及 99–103 行超时案例的结果均已核对正确。另一个 README 链接的完整单元示例 docs/architecture-integration.md:19–38 也只用一个普通 Section 表达支付授权功能，且在正文用 WHEN/THEN 重复成功结果。可保留登录示范并按业务规格编写，或改用真正的概念 Contract 展示可选验收区；无需改 CLI。Recurs: 355883fdc0820ac5d2dff98265cbcd991e65c698。公开示范一致性的修正不完整；把登录明确标成通用 Kind 是本轮新增的问题，并非旧 dashboard 问题仍在。",
+        "WARNING [element-contract / 使用规范 Contract 结构] — test/core/templates/fragments/xirang-fragments.test.ts:107–112 的裸子串检查修复了原来的展示定界符误报。逐一改用双反引号时，三个标题的 Markdown 语法树相同，断言均通过；逐一改名均失败。但给任一标题多加一个 `#`，使实际指令教授错误的标题层级，三个变异却均通过，因为旧 token 仍是新字符串的后缀。现有对照能验证改名，不能验证协议层级。应识别完整标题 token，同时不固定其 Markdown 展示方式。Recurs: 355883fdc0820ac5d2dff98265cbcd991e65c698。旧误报已消失；这是修正引入的漏报。",
+        "WARNING [acceptance-case / 仅在关键验收案例大点内使用] — 同一测试文件 119–123 行直接检查两句英文说明。对 guidance/references/model/authoring.md:26 的交付文本作内存变异：把「不是普遍结构要求」作等义改写，断言失败；保留这两句但把 `belongs only in` 反转为 `is also allowed outside`，断言通过。当前实际投影正确，问题在于这项持久测试既阻碍等义改写，也不能保护它声称检查的位置约束。它测的是指令文本，不是 CLI 判定或 Agent 遵循。",
+        "QUESTION [element-contract / 承诺随机制表达: \"不穿插说明性例子\"] — 对具体讨论场景和用于判定实现的输入、动作、结果，归属已经明确。本次没有把规则自身的条件分支、协议字面量或术语释义判作外置案例。一个边界是 element-contract / 只表达当前模型状态中的「不写『已删除』之类的说明」：这给出了禁用措辞，但不是独立验收场景。自然语言还可以产生任意类似的短语示意；按上述有界读法，不把这处列为阻塞，也不据此要求重写历史 Sections。"
+      ],
+      "recordedRevision": 2
     }
   ],
   "opt": null,

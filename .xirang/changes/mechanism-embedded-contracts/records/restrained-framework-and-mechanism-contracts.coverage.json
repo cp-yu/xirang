@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "restrained-framework-and-mechanism-contracts.md",
-  "sourceVersion": "124d8f95a609c02a5e77f7c902f255a77e072673c466fcb991aadc3a16e1f597",
+  "sourceVersion": "1dbb84863768d31d5c2f68d755e8586c0fd88112c5a57266ebab33fcf4d0eb20",
   "targetFingerprint": "e59eb1fa311d111c6dfd1ac98fd35c69c3ba15452933673dd5b5ff42120cd060",
-  "recordedAt": "2026-12-08T02:53:06.192Z",
+  "recordedAt": "2026-12-08T03:26:23.997Z",
   "entries": [
     {
       "identity": "restraint-principle",
@@ -643,6 +643,14 @@
             "section": "规范约束与测试契约"
           },
           "quote": "实现进入案例声明的条件时，SHALL 满足其规范结果。案例 SHALL 以便于测试团队直接转化为自动化测试的条件、动作与可观察结果书写"
+        },
+        {
+          "detail": "规则自身明确的禁用措辞可保留，不作为说明性例子或验收场景",
+          "location": {
+            "element": "element-contract",
+            "section": "只表达当前模型状态"
+          },
+          "quote": "也不写「已删除」之类的说明"
         }
       ]
     }
@@ -1177,7 +1185,23 @@
         "body": "Acceptance Case SHALL 仅在承载关键验收用例的 Section 内使用，SHALL NOT 被要求出现在其它 Section 中。\n\n- 每个 Acceptance Case 处理一个该大点已定义的验收场景。\n- 规范 SHALL NOT 因某个非验收 Section 没有 Acceptance Case 而判定 Contract 无效。",
         "acceptanceCases": []
       }
+    },
+    {
+      "ref": {
+        "element": "element-contract",
+        "section": "只表达当前模型状态"
+      },
+      "value": {
+        "name": "只表达当前模型状态",
+        "body": "Element Contract SHALL 只包含当前模型状态下成立的规范性语义，SHALL NOT 保留新增、修改、删除或历史过程叙述。",
+        "acceptanceCases": [
+          {
+            "name": "移除一项语义",
+            "body": "- **WHEN** 某项规范性语义不再属于目标状态\n- **THEN** 更新后的 Contract 不再包含该项语义"
+          }
+        ]
+      }
     }
   ],
-  "checksum": "79c32d5661b7914054064828d7dc8fa4898202331f5abaa452cc1befcddc46c6"
+  "checksum": "a0f4a3928d85d3f5726b4ad284b9fe07ac5769a85116271a27a6989f9f9e7295"
 }

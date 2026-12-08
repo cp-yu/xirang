@@ -105,21 +105,9 @@ describe('Element Definition semantics fragment', () => {
 });
 
 describe('Element Contract semantics fragment', () => {
-  it('projects the canonical Contract, Section, and Acceptance Case headers', () => {
-    for (const token of ['## Specification', '### Section:', '#### Acceptance Case:']) {
-      expect(contractGuidance).toContain(token);
-    }
-  });
-
   it('stays separate from storage notation', () => {
     expect(contractGuidance).not.toContain('frontmatter fields');
     expect(contractGuidance).not.toContain('Default file naming');
-  });
-
-  it('keeps Acceptance Cases as key-case-only notation rather than a general structural requirement', () => {
-    expect(contractGuidance).toContain('It is not a general structural requirement');
-    expect(contractGuidance).toContain('do not demand Acceptance Cases from other Sections');
-    expect(contractGuidance).not.toContain('## Workflow Stage');
   });
 });
 
