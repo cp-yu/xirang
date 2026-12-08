@@ -22,7 +22,7 @@ Section SHALL 具有稳定 identity，并作为 Semantic Delta 直接作用于 E
 
 - 业务目标由 Element Declaration 的 `definition` 表达，不重复为 Section。
 - 关联业务机制及其图示 SHALL 集中在 Business Logic 内；+N 仅用于值得独立维护的机制，名称自由。
-- Key Acceptance Cases SHALL 包含至少一个非空 Acceptance Case，作为 TDD 的规范依据；案例按信息增量选择，不按类型配额；其它 Sections SHALL NOT 使用 Acceptance Case。
+- Key Acceptance Cases SHALL 包含至少一个非空 Acceptance Case，作为验收与验证的规范依据；案例按信息增量选择，不按类型配额；其它 Sections SHALL NOT 使用 Acceptance Case。
 
 ### Section: 以独立机制划定 Section
 

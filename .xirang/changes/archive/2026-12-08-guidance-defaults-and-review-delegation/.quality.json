@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "guidance-defaults-and-review-delegation",
-  "revision": 6,
+  "revision": 10,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -64,8 +64,33 @@
         "CRITICAL [propose / 查缺补漏与决策确认：成文中发现的待决事项 SHALL 按共享决策分级处理] — common 要求 Agent 自行处理可推导的选择并报告依据（.pi/skills/xirang-common/SKILL.md:70-73），Propose 入口也采用该分级（.pi/skills/xirang-propose/SKILL.md:44-49）。但正常起草路径要求读取对应制品的指导（.xirang/references/propose/drafting.md:27-32），而 design 指导明确规定重大业务或架构权衡须先询问用户（.xirang/references/artifacts/design.md:26）。例如，用户已确认只有数据持久化后才能回报成功，项目证据也已表明异步确认不能满足该约束。选择同步确认可由这两项依据确定，却仍落入 design 指导的延迟与持久性架构权衡条款。真正改变已确认承诺或依据不足的选择仍应询问，普通可推导细节也已有正确指导。这里确认的是同一起草入口同时给出了相冲突的指令；实际模型是否再次发问未经观测。现有派发实验覆盖 Apply 调用 Reviewer，无法发现这一 Propose 问题。"
       ],
       "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "56569a825f3b2579a9db89048970872c1761c8eb",
+      "result": "PASS",
+      "summary": "a865cb13c 的唯一 finding 已解决。Propose 起草 design.md 时，若用户已要求持久化后才回报成功，且项目证据表明异步确认无法满足该要求，生成指导现要求记录同步确认的选择及依据，无需再次询问。若要改变已确认的承诺，或推导与查证后仍有实质选择，则仍须用户裁决。审查起止 HEAD 一致。",
+      "findings": [],
+      "recordedRevision": 7
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "56569a825f3b2579a9db89048970872c1761c8eb",
+      "result": "PASS",
+      "summary": "All five goals and the Required Corrections are supported by the committed implementation. The generated guidance carries the five Philosophy principles, applies the shared decision tiers during Propose, and preserves the distinction between a user-requested reminder and authorization to terminate a child. The four tool projections expose the delegation fields, and the four-step partial Review retains the recording cutoff. All 63 focused tests passed. The recorded Codex comparison showed one field-only Reviewer assignment on the candidate. HEAD remained stable throughout the review.",
+      "findings": [],
+      "recordedRevision": 8
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本次以交付逐条确认的工作面及相关测试清理为界；成对实验和多轮独立审查已完成，额外的提示词优化会增加重新验证成本。"
+  },
+  "seal": {
+    "commit": "56569a825f3b2579a9db89048970872c1761c8eb",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "生成、模板与 Reviewer 相关测试 267 项，安装与更新入口 10 项，Change 校验及指定模型的委派对比证据。",
+    "assessment": "五项目标和历次 Required Corrections 已核对，当前提交的独立 full-change Review 通过，最终评估采用该提交的生成面、运行验证与适用的行为证据。"
+  }
 }
