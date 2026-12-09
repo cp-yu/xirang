@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "rule-provenance-and-migration-tracing.md",
-  "sourceVersion": "cde9562934e426b660eddd943f49aee925ad0d94099950af2bfb74e9ba8690dc",
-  "targetFingerprint": "fbf6312923c99bb219743b6b87c9833391618d983344023f7c0242efcebf29ef",
-  "recordedAt": "2026-12-09T07:36:50.478Z",
+  "sourceVersion": "a11792afde107f2ac91b938792051f1a6bfbda7bd2744104d353ae6b82fc7d59",
+  "targetFingerprint": "405196b2afcf0fe6d5c7b1c93594f9631c159b7f73cb0240b5cf452c5c25622c",
+  "recordedAt": "2026-12-09T08:11:33.173Z",
   "entries": [
     {
       "identity": "rule-provenance-check",
@@ -394,12 +394,28 @@
           "quote": "为何出现、所涉现有约束为何被引入、当前状态"
         },
         {
-          "detail": "第 3 类融合引入理由与缺少的事实",
+          "detail": "第 3 类只在决定依赖来历时查引入理由及其是否仍成立",
           "location": {
             "element": "skill-generation",
             "section": "Business Logic"
           },
-          "quote": "3. 事实：项目证据或实验能得出，包括现有内容是什么"
+          "quote": "以及在决定依赖它时，它为何被引入、该理由是否仍成立。"
+        },
+        {
+          "detail": "正面说明当时的需要及该内容如何满足它",
+          "location": {
+            "element": "skill-generation",
+            "section": "Business Logic"
+          },
+          "quote": "引入理由说明当时有什么需要，以及引入这项内容如何满足该需要。"
+        },
+        {
+          "detail": "仍查不清时指出缺少哪项事实",
+          "location": {
+            "element": "skill-generation",
+            "section": "Business Logic"
+          },
+          "quote": "仍无法确定时才询问用户，并指出缺少的事实。"
         }
       ]
     },
@@ -472,6 +488,14 @@
             "section": "阶段指导渐进开放"
           },
           "quote": "现有职责全部或部分不再属于其当前实现位置、需要判断旧位置还剩什么时，才读取退役指引。"
+        },
+        {
+          "detail": "选择实现前、送审前按同一条件读取，含无需编辑的自查",
+          "location": {
+            "element": "skill-generation",
+            "section": "阶段指导渐进开放"
+          },
+          "quote": "选择实现前和送审前自查时均按此条件读取；只核查已提交实现、不再编辑时也适用。"
         }
       ]
     },
@@ -514,7 +538,7 @@
     {
       "identity": "verification-plan",
       "result": "not-applicable",
-      "reason": "验证安排属于 Change Plan，不是目标模型承诺；已写入 design.md 关键路径保证与验证、Test Maintenance、One-time Verification，以及 tasks.md 各目标的 Verify。"
+      "reason": "验证安排属于 Change Plan，不是目标模型承诺；已写入 design.md 关键路径保证与验证、Test Maintenance、One-time Verification，以及 tasks.md 各目标的 Verify。首轮后复用基线，仅复测 G1 与 G3 各一个候选，见 design.md 的关键路径保证与验证。"
     },
     {
       "identity": "retiring-trigger-alignment",
@@ -1115,5 +1139,5 @@
       }
     }
   ],
-  "checksum": "82b5471ad874c3eda5e3bad3d45317e9c5f2db4212d26639a60f9806c9414d2d"
+  "checksum": "c328587b9f67f83638d469a19d095d90f76670f04d3e79439dc05a12b75aca7d"
 }

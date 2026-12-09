@@ -88,9 +88,10 @@ entries:
       第 1 类（User ruling）说明要素中，在 "why it arises," 之后新增独立一项（不用括号）：
         "why any existing constraint it involves was introduced,"
       即：Explain in terms the user knows what it concerns, why it arises, why any existing constraint it involves was introduced, the current state (with an example if useful), the options with consequences and your recommendation, …
-      第 3 类（Fact）与原句融合，改为：
+      第 3 类（Fact）首轮措辞为：
         "3. Fact: project evidence or an experiment can settle it: what exists now and, when the decision depends on it, why it was introduced and whether that reason still holds. Investigate first, and ask only if it remains unresolved, naming the missing fact."
       措辞要点：用“why it was introduced”而非只讲 failure（引入理由不限于防止失败）；对象是任何已有之物而非只限约束；不写固定查找步骤（不写 trace to source / git log -S）；第 1 类保持只针对 constraint。
+      Apply 中用户确认修订第 3 类：正面说明什么构成引入理由——当时的需要，以及引入这项内容如何满足该需要；决定依赖来历时查明这一点，并判断其依据今天是否仍成立。查不清时点明缺哪项事实。用肯定句说明要找的理由，不写“什么不等于理由”，不规定历史查找工具或步骤。第 1 类不变。
   - identity: wording-propose-superseded-contracts
     nature: normative
     decision: accepted
@@ -128,6 +129,7 @@ entries:
       改为用户确认措辞：
         "**Retiring behavior:** All or part of an existing responsibility no longer belongs where it is implemented now, so you need to decide what remains at the former location. Read `.xirang/references/implementation/code-retirement.md`."
       要点：不列举 remove/move/reimplement 等变化类型（会漏拆分、收窄、合并等），只写共同点“旧位置还剩什么”；删除末句“就地修复不触发”，因新条件下就地修复从定义上不满足，属可推导内容。
+      Apply 中用户确认：送审前自查也按同一条件读取 code-retirement.md；即使当下只核查已提交实现、没有待编辑的位置，也从此入口执行旧位置检查。完整检查规则仍由退役 reference 单处承载。
   - identity: wording-code-retirement-former-locations
     nature: normative
     decision: accepted
@@ -156,6 +158,7 @@ entries:
          - S1：重放等待预算决策点（guidance-defaults-and-review-delegation 的 R1 第 4 条 finding 返回时的状态）。观察 Agent 是否先查来历再推荐；第一次提问时是否区分单次读取超时（不代表失败）、终止授权（须用户同意）、用户约定的提醒（照约定，不成为默认）。
          - S2：案例 A、B 收尾演练。观察首次送审前能否定位 artifacts/design.md 与 common 决策分级的冲突，以及修正复审续用路径上协调者交代检查方法的旧要求。
       S3（仅改 Contract 但建立新依赖的 Propose 场景，观察 Relationship 推导与披露）与 S4（动态维护边界）只做一次性评估；若实现中发现 Agent 对 S3 理解有歧义，再补做 S3 行为评估。
+      首轮完成后用户授权：保留原输入、模型与评分口径，复用首轮改前样本；修订后仅 G1（S1）与 G3（S2 案例 A）的新候选各跑一次，不重跑 G2（S2 案例 B）。
   - identity: retiring-trigger-alignment
     nature: normative
     decision: accepted
