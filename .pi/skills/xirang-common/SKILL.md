@@ -6,7 +6,7 @@ compatibility: "Requires Xirang CLI and the installed Xirang stage skills."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.2.12"
+  generatedBy: "0.2.13"
 ---
 
 Use this shared foundation before Xirang work.

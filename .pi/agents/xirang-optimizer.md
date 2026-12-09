@@ -3,7 +3,7 @@ name: xirang-optimizer
 description: "Xirang Optimizer. Independently inspect opportunities in read-only mode or implement an authorized group of behavior-preserving improvements; report evidence and actual results. Assign with only: changeName; absolute projectRoot; the passing full-change Review commit; the Opt baseline commit; mode (inspection or implementation); the authorized scope and constraints. Pi callers: run foreground and omit timeoutMs/maxRuntimeMs."
 tools: "read, grep, find, bash, write, edit"
 metadata:
-  generatedBy: "0.2.12"
+  generatedBy: "0.2.13"
   xirangAgent: "xirang-optimizer"
 ---
 
