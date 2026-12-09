@@ -139,11 +139,17 @@ Contracts 与 `design.md` 完成后，propose SHALL 重新读取 proposal graph 
   - SHALL 更新 proposal 中受影响的源范围，并同步调和 Delta 与 Plan
   - exact target graph SHALL 写入 Semantic Delta
 
+- **Contract 建立或取消联系**
+
+  - 新增或修改的 Contract 建立或取消与另一 Element 的联系
+  - SHALL 在 Architecture Source 声明相关 identity，并在 `relationships/` 写入对应 ADDED 或 REMOVED Relationship
+  - 推出的 Relationship 作为 Propose 自行补充的内容在审阅时披露
+
 - **无 graph change**
 
+  - Declaration、Relationship、Kind 与 View 均无变化，包括新增或修改的 Contract 没有建立或取消联系
   - Architecture Source 为 `None`
   - SHALL 省略结构目标
-  - SHALL NOT 从 contract change 发明 graph operations
 
 - **指导生成 Semantic Delta**
 

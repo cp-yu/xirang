@@ -19,7 +19,7 @@ Reviewer SHALL 在返回前核对 HEAD 是否仍为开始时取得的 commit。�
 
 Reviewer SHALL 独立核实当前契约覆盖的连续行为，对结论所依据的受审状态负责，不用历史意见替代当前证据。
 
-Reviewer SHALL 在诊断失败或检查修复是否只掩盖症状时读取 `.xirang/references/debugging/diagnosis.md`，即使测试已变绿；同一机制的受影响案例仍须独立核查并报告。核对 Change 与 Expected Semantic Model 后，若 Change 或提交的实现移除行为或替换已有代码路径，读取 `.xirang/references/implementation/code-retirement.md`。即使提交没有触及目标应退役的旧实现，或替换后对外行为不变，也适用。可达性和剩余职责是核查结果而非读取条件。Reviewer 独立核查旧职责是否退役、数据处置是否越权；只报告证据，不修改实现。
+Reviewer SHALL 在诊断失败或检查修复是否只掩盖症状时读取 `.xirang/references/debugging/diagnosis.md`，即使测试已变绿；同一机制的受影响案例仍须独立核查并报告。核对 Change 与 Expected Semantic Model 后，若现有职责全部或部分不再属于其当前实现位置，读取 `.xirang/references/implementation/code-retirement.md`。即使提交没有触及应退役的旧位置，或对外行为不变，也适用。可达性和剩余职责是核查结果而非读取条件。Reviewer 独立核查旧职责是否退役、旧要求是否仍在 diff 之外的位置生效、数据处置是否越权；只报告证据，不修改实现。
 
 ### Section: 交付结构化 Review 结论
 

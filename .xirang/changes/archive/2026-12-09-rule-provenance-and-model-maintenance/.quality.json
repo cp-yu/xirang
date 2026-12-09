@@ -1,7 +1,7 @@
 {
   "schemaVersion": 5,
   "changeId": "rule-provenance-and-model-maintenance",
-  "revision": 2,
+  "revision": 5,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -20,8 +20,27 @@
       "summary": "9cc237c7e 上的 G3 CRITICAL 已修复。已提交且无需编辑时，恢复 full-change Review、直接恢复修复复审及显式重新验证均进入 Step 3（.pi/skills/xirang-apply-change/SKILL.md:24–27、49–53，.xirang/references/quality/recovery.md:4–10）。该入口现要求每次委派前按受审范围执行同一项保证检查（.xirang/references/quality/review.md:4–8）。旧位置的职责全部或部分迁出时，检查会引向退役指导，要求沿新旧角色或组件的实际入口核实结果；链路不全时须指出缺口（.xirang/references/apply/implementation.md:13–16、21，.xirang/references/implementation/code-retirement.md:8–14）。提前部分审查仍限于所选目标，直接 Seal 仍可跳过 Review。独立运行 Apply 模板测试，21 项全部通过；其中新增用例验证两个生成引用，触发条件及证据要求已在生成正文中逐项核对。审查期间 HEAD 未变化。",
       "findings": [],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "3b3ea672a3f9c16d34fa0f90420b6f2f7cf60d44",
+      "result": "PASS",
+      "summary": "三个目标均有证据支持。G1 的 x82 在首次提问前查到了旧 Verify 提交和 CCG 的单次等待上限，答复区分了读取超时与终止授权。按用户裁决，该场景可以省略另约提醒的选项；当前 common 明确要求履行已有约定（.pi/skills/xirang-common/SKILL.md:69–85）。G2 的五个指定入口均能加载共享模型维护规则（.xirang/references/model/authoring.md:4–6）；k71 在送审前定位了 agent-prompt-guidance 和 references-home 的旧条款。G3 的 u69 沿起草入口找到 artifacts/design.md 中的冲突。此前 9cc237c7 的阻塞已解除：直接送审、恢复修复复审和显式重新验证均进入 Step 3，按受审范围执行退役自查，未查完的链路须报告缺口（.pi/skills/xirang-apply-change/SKILL.md:24–27、49–53，.xirang/references/quality/recovery.md:4–10，.xirang/references/quality/review.md:4–8，.xirang/references/apply/implementation.md:13–21，.xirang/references/implementation/code-retirement.md:8–14）。Reviewer 另有独立读取条件（.pi/agents/xirang-reviewer.md:95–97）。历史实验每个候选场景只有一个样本，直接恢复路径以本次提交的生成指引和引用链核实。审查期间 HEAD 与项目工作区均未变化。",
+      "findings": [
+        "WARNING [apply / 处理 Required Corrections] — 直接送审的修复已提交并通过针对性复审，但 .xirang/changes/rule-provenance-and-model-maintenance/tasks.md:25–27 仍将其列为待办。恢复 Apply 时，入口按待办修正返回实施循环（.pi/skills/xirang-apply-change/SKILL.md:49–53）。生成引用测试覆盖实际修复（test/core/templates/apply-change.test.ts:37–42），不会发现任务状态仍待同步。"
+      ],
+      "recordedRevision": 3
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本 Change 的提示词已逐项比对并经过行为实验；用户已接受当前效果。再做措辞优化需要新的行为对照，超出本轮收口范围。"
+  },
+  "seal": {
+    "commit": "24efb2560efaeded6c8417fd0580873b5ea4ddbd",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "19 个相关测试文件的 384 项测试；行为样本与生成工作面核对；直接送审引用链回归。仅任务完成标记在完整复审后变更，已核对并重新运行 Change 校验。",
+    "assessment": "三个目标与 Required Correction 已完成；初轮 G3 阻塞经原 Reviewer 增量及新 Reviewer 完整复审通过。完整复审的待办标记警告已处理。"
+  }
 }
