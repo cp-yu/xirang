@@ -1,5 +1,20 @@
 # xirang
 
+## 0.2.13
+
+### Patch Changes
+
+- **BREAKING**：Quality 意见类别收敛：`reviewKind` 移除 `supplemental`，统一并入 `incremental`，CLI 拒绝旧值。
+- **BREAKING**：彻底移除 CLI 使用遥测：不再收集、上报或保留使用数据。
+- 新增 `xirang expected` 目标投影：Apply、Reviewer 与 Optimizer 按角色读取本次 Change 的目标语义与对应指导，无需通读全部制品。
+- 指导面瘦身：common 只承载跨阶段共享规则（决策分级、阶段计划、实验分流），各阶段在决策点按证据读取分组 references，并区分默认流程与硬门禁。
+- 规则去留须查引入理由：建议保留或删除既有规则前，查明当时的需要及引入如何满足它，并判断该理由是否仍成立；模型写作要求迁移、收归、替换或删除一项要求时，查找仍陈述旧要求的 Contract 一并修订，随 Contract 增删 Relationship，并在变更触及处局部维护模型。
+- 退役检查统一触发：Apply 与 Reviewer 按同一条件读取退役指导，沿按旧、新要求行事角色的实际入口核查 diff 之外的旧要求；直接进入送审、恢复修正复审与显式重新验证同样执行送审前自查。
+- 保证边界可替换配置：按影响范围选择 full-change 或 incremental 复审；复审提问须结合当前状态、已有裁决与证据缺口。
+- 契约表达按机制组织：Contract 按 Section 机制归并承诺，验收案例收敛信息增量；验收依据不受规则所在 Section 限制。
+- `setup` 安装工作区不再预写语义模型。
+- 语义浏览器稳定性：修复冷启动占位与已发布缓存恢复、差异图聚合关系、目录监听与焦点回退、导出诊断与发布哈希一致性等问题。
+
 ## 0.2.12
 
 ### Patch Changes
