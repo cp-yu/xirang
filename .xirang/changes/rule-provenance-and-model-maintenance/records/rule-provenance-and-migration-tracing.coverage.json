@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "rule-provenance-and-migration-tracing.md",
-  "sourceVersion": "045da9be92926bf98f1211c42ca4c8a1b64f337633784f3057794e7459378d41",
-  "targetFingerprint": "0940b1bb3964925f4ccd1a23ca8e0afba8aedd82b84aed92181115bfb53bf9af",
-  "recordedAt": "2026-12-09T08:19:54.429Z",
+  "sourceVersion": "2ee99dfcac4bea72717ce497cc5c90a69fda4ecea6304a9ae5bf5a099e40bc0c",
+  "targetFingerprint": "c0c2e6ce0330fafbd686a33afad0d53ce803ff67d36fb1071bd2600ced3b6ac7",
+  "recordedAt": "2026-12-09T08:54:59.286Z",
   "entries": [
     {
       "identity": "rule-provenance-check",
@@ -86,13 +86,13 @@
           "quote": "单次最多阻塞 10 分钟的读取上限，超时后任务仍可能正常运行"
         },
         {
-          "detail": "第一次提问区分三者及后果",
+          "detail": "第一次提问区分单次读取超时与终止授权",
           "location": {
             "element": "skill-generation",
             "section": "Key Acceptance Cases",
             "acceptanceCase": "判断旧约束去留前查清引入理由"
           },
-          "quote": "单次等待读取超时不代表任务失败；终止受托任务须用户同意；用户明确约定的提醒照约定执行，不成为默认"
+          "quote": "单次等待读取超时不代表任务失败；终止受托任务须用户同意"
         },
         {
           "detail": "用户无须追问为什么设置等待时间",
@@ -128,6 +128,15 @@
             "section": "变更内 Contract 表达目标稳态"
           },
           "quote": "正文不承载相对其他状态的变更叙述"
+        },
+        {
+          "detail": "未约定提醒时可省略该选项，已约定时仍然履行",
+          "location": {
+            "element": "skill-generation",
+            "section": "Key Acceptance Cases",
+            "acceptanceCase": "判断旧约束去留前查清引入理由"
+          },
+          "quote": "未约定提醒时，首次提问可以省略另约提醒的选项。已有明确约定时按约提醒。"
         }
       ]
     },
@@ -1155,5 +1164,5 @@
       }
     }
   ],
-  "checksum": "4906c94020382e47159bf3b777638139a40872c13361b9e736bb24661f420921"
+  "checksum": "fb655e45958f53b4447a4f1e2a2d4d204a75c909cb901917ca9897000df238e7"
 }

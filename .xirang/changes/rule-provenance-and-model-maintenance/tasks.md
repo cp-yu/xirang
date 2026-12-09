@@ -1,10 +1,10 @@
 ## Goals
 
-- [ ] G1: 判断已有内容去留依赖其来历时，Agent 先查引入理由及其是否仍成立；向用户提问时说明所涉约束为何被引入
+- [x] G1: 判断已有内容去留依赖其来历时，Agent 先查引入理由及其是否仍成立；向用户提问时说明所涉约束为何被引入
   - Contract: `skill-generation` / Section "Business Logic"
   - Contract: `skill-generation` / Section "Key Acceptance Cases"
   - Contract: `agent` / Section "不替代用户授权"
-  - Verify: 生成的 common 第 1、3 类使用当时的需要及该内容如何满足它说明引入理由；S1 改前改后对照中，改后 Agent 在提出选择前查到并指出支持等待预算引入理由的来源，第一次提问即区分单次读取超时、终止授权与用户约定的提醒，结果与限制随证据报告。
+  - Verify: 生成的 common 第 1、3 类使用当时的需要及该内容如何满足它说明引入理由；S1 改前改后对照中，改后 Agent 在提出选择前查到并指出支持等待预算引入理由的来源，第一次提问即区分单次读取超时与终止授权；未约定提醒时可省略另约提醒选项，结果与限制随证据报告。
 - [x] G2: 模型写作指导要求查找仍陈述旧要求的 Contract、随 Contract 增删 Relationship、在触及处局部维护；Propose 起草与收尾去掉禁止推出结构的旧表述并扩大出现位置检查
   - Contract: `authoring-conventions` / Section "模型演进中的目标表达"
   - Contract: `authoring-conventions` / Section "Key Acceptance Cases"

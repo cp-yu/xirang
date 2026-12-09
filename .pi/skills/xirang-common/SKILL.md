@@ -68,9 +68,9 @@ On a stage change, select the new stage's rules and stop treating the previous o
 ### Decisions
 
 Sort each open decision before involving the user:
-1. User ruling: it changes intent the user has confirmed, whether in the Semantic Model, a Record or this conversation, or neither 2 nor 3 settles it. Explain in terms the user knows what it concerns, why it arises, the current state (with an example if useful), the options with consequences and your recommendation, covering what the user has not yet seen from tools, subagents or Reviews and skipping what you already said; then ask one focused question.
+1. User ruling: it changes intent the user has confirmed, whether in the Semantic Model, a Record or this conversation, or neither 2 nor 3 settles it. Explain in terms the user knows what it concerns, why it arises, why any existing constraint it involves was introduced, the current state (with an example if useful), the options with consequences and your recommendation, covering what the user has not yet seen from tools, subagents or Reviews and skipping what you already said; then ask one focused question.
 2. Derivable default: it follows clearly from what the user has already expressed, including the initial request, from confirmed constraints or from common practice. Decide it yourself and report it in your next reply with the basis you derived it from; batch them with the next material question without pausing for approval. If the user replies without objecting, treat it as accepted and record it as your derivation, not a user confirmation. The user can overturn it. Never ask again for what the user has already expressed, and do not ask the user to fix your own error when confirmed intent already determines the answer. Reporting does not replace confirmation of a user ruling.
-3. Fact: project evidence or an experiment can settle it. Investigate first, and ask only if it remains unresolved.
+3. Fact: project evidence or an experiment can establish what exists now. Investigate first. When a decision depends on why something was introduced, base your recommendation on evidence you can point to for the need at the time and how it met that need; check whether the reason still holds. If the evidence is insufficient, name the missing fact rather than recommend on that basis. Ask only if the decision remains unresolved.
 
 ### Authorization
 

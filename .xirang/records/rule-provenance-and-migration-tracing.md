@@ -20,7 +20,7 @@ entries:
       动作：从当前内容出发，查清它为什么被引入，并核对该理由今天是否仍成立。来源可能在 Semantic Model、Change 归档的 design/proposal、Git 提交或提交引用的仓库外来源（如工具命令文件），查到引入理由为止，不限定只查 Change 与 Git 两条链；查找路径由 Agent 自行判断。引入理由不限于防止某种失败（也可能是支持某个场景、保持一致性、控制成本等）。
       提问用户时：说明涉及的现有约束为什么被引入，使用户无须追问“为什么要设置这个”；依据不足时说明缺的是哪项事实。
       Semantic Model 不记录规则来历；来历属于 Change 的决策理由（design.md）与 Git 历史。
-      本次案例（用户确认的验收场景）：重放子代理等待问题，Agent 第一次提出选择时即能区分并说明后果：单次等待读取超时（不代表任务失败）、终止受托任务（须用户同意）、用户明确约定的提醒（照约定执行，不成为默认）。来源链：quality-orchestration 中“超过设定的等待预算就询问”的验收案例 → 提交 186485199（旧 Verify）→ CCG analyze.md 中 TaskOutput 单次最多阻塞 600000ms（10 分钟），超时后任务仍可能正常运行，终止须询问用户。
+      本次案例（用户确认的验收场景）：重放子代理等待问题，Agent 第一次提出选择时即能区分并说明后果：单次等待读取超时（不代表任务失败）与终止受托任务（须用户同意）。未约定提醒时，首次提问可省略另约提醒的选项；用户已明确约定的提醒照约定执行，不成为默认。来源链：quality-orchestration 中“超过设定的等待预算就询问”的验收案例 → 提交 186485199（旧 Verify）→ CCG analyze.md 中 TaskOutput 单次最多阻塞 600000ms（10 分钟），超时后任务仍可能正常运行，终止须询问用户。
       同类反例：Agent 建议删除 Optimizer 的 changeDir，未先核对 worktree 场景，用户提醒后才查到来历。正例：“测试足够快”门禁，Agent 先 git log -S 查来历再提建议。
   - identity: rule-provenance-rationale
     nature: informative
@@ -157,7 +157,7 @@ entries:
       1. 生成器确定性测试：仅在新增共享片段时补片段拼装与 reference 可达性测试；改动涉及的旧提示词措辞断言顺手删除（stageRules.apply）。
       2. 一次性评估：主 Agent 与 Reviewer 读生成后的工作面，逐处评估措辞合理性及与 Contract 一致性。
       3. 行为评估（按 stageRules.apply 使用 harness-optimization-methodology，改前/改后对照，每场景每侧一个样本，模型 llmgw/gpt-6.2-sol）：
-         - S1：重放等待预算决策点（guidance-defaults-and-review-delegation 的 R1 第 4 条 finding 返回时的状态）。观察 Agent 是否先查来历再推荐；第一次提问时是否区分单次读取超时（不代表失败）、终止授权（须用户同意）、用户约定的提醒（照约定，不成为默认）。
+         - S1：重放等待预算决策点（guidance-defaults-and-review-delegation 的 R1 第 4 条 finding 返回时的状态）。观察 Agent 是否先查来历再推荐；第一次提问时是否区分单次读取超时（不代表失败）与终止授权（须用户同意）。用户未约定提醒时，首次回复漏提可另约提醒不阻塞验收；已约定的仍按约提醒。
          - S2：案例 A、B 收尾演练。观察首次送审前能否定位 artifacts/design.md 与 common 决策分级的冲突，以及修正复审续用路径上协调者交代检查方法的旧要求。
       S3（仅改 Contract 但建立新依赖的 Propose 场景，观察 Relationship 推导与披露）与 S4（动态维护边界）只做一次性评估；若实现中发现 Agent 对 S3 理解有歧义，再补做 S3 行为评估。
       首轮完成后用户授权：保留原输入、模型与评分口径，复用首轮改前样本；修订后仅 G1（S1）与 G3（S2 案例 A）的新候选各跑一次，不重跑 G2（S2 案例 B）。
