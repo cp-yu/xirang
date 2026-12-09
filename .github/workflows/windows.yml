@@ -30,6 +30,8 @@ jobs:
           Add-Content $env:GITHUB_PATH $nvim.DirectoryName
           Write-Host "nvim resolved to: $($nvim.FullName)"
       - run: pnpm install --frozen-lockfile
+      - name: Install LikeC4 workspace
+        run: pnpm likec4:install
       - name: Build root workspace
         run: pnpm run build
       - name: Run Candidate View runtime tests

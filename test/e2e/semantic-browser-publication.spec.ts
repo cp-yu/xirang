@@ -460,6 +460,9 @@ test('shows the selected Section error without changing versions for rejected in
 
 for (const kind of ['candidate', 'change'] as const) {
   test(`replaces a removed focus after repairing a never-admitted ${kind}`, async ({ page, request }) => {
+    // Windows: the live likec4 server holds handles on the watched candidate/change
+    // directory, so the test's backup rename fails with EPERM for the server's lifetime.
+    test.skip(process.platform === 'win32', 'watched-directory rename is blocked on Windows while the server is live')
     const name = 'repair-invalid-focus'
     const selection = kind === 'candidate' ? 'candidate' : `change:${name}`
     const directory = kind === 'candidate' ? path.join(modelRoot, 'candidate') : path.join(modelRoot, 'changes', name)
