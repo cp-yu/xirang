@@ -3,6 +3,8 @@
 
 ## Reviewer delegation (all Review kinds)
 
+Before delegating any Review, use the pre-delegation guarantee check in `.xirang/references/apply/implementation.md` for the scope being sent, including when resuming directly at Step 3 with committed work.
+
 Before each Review, run the required tests: those covering the changes under review and what they could affect, or the full suite when you cannot bound that effect.
 
 Quality dimensions may be reviewed in parallel when assignments do not conflict.

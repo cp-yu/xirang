@@ -98,7 +98,7 @@ Snack SHALL 独立判断 Element Contract impact。Element 的 Contract 由该 E
 
 ### Section: Snack 独立判断 Architecture Source impact
 
-Snack SHALL 仅在 Metamodel、Project Root、element identity/definition、containment、semantic relationship 或 view 发生 durable change 时声明 graph scope。Implementation-only movement MUST NOT 单独产生 graph operations。
+Snack SHALL 仅在 Metamodel、Project Root、element identity/definition、containment、semantic relationship 或 view 发生 durable change 时声明 graph scope。Implementation-only movement MUST NOT 单独产生 graph operations。新增或修改的 Contract 建立或取消与另一 Element 的联系时，SHALL 将其作为 semantic relationship 的 durable change 声明并写入对应 Relationship。
 
 - **Durable graph change**
 

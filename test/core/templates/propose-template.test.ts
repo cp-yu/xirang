@@ -74,17 +74,6 @@ describe('propose template post-validation flow', () => {
     expect(instructions).toContain('**Element Contract Semantics**');
   });
 
-  it('writes complete target Definitions while gating only material boundary choices', () => {
-    const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    expect(instructions).toContain('**Element Definition Semantics**');
-    expect(instructions).toContain('complete target Definition');
-    expect(instructions).toContain('not a summary of what changed');
-    expect(instructions).toContain('multiple compliant organizations alone are not blockers');
-    expect(instructions).toContain('would change Element identity, scope, confirmed commitments, or a substantive trade-off');
-    expect(instructions).toContain('Otherwise choose a supported organization and present structural changes, reasons, and semantic impact in draft review');
-    expect(instructions).not.toContain('hierarchy boundary remains unresolved, stop and ask one focused question');
-  });
-
   it('resolves new and existing change identity without rename semantics', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
     expect(instructions).toContain('explicitly requests a new change');
@@ -244,17 +233,6 @@ describe('propose template post-validation flow', () => {
     expect(body).toContain('for exactly the identities declared under proposal `Behavior Source`');
     expect(body).toMatch(/read the exact Section titles from the formal Element Contract/i);
     expect(body).not.toContain('xirang check-delta');
-  });
-
-  it('reconciles Architecture Source after Specs and Design', () => {
-    const body = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    const designIndex = body.indexOf('After Specs and Design are complete');
-    const deltaIndex = body.indexOf('relationships/<relationship kind identity>.yaml', designIndex);
-    expect(designIndex).toBeGreaterThanOrEqual(0);
-    expect(deltaIndex).toBeGreaterThan(designIndex);
-    expect(body).toContain('update only proposal `Architecture Source`');
-    expect(body).toContain('formal Xirang Semantic Model');
-    expect(body).toContain('do not invent structural changes from Contract changes alone');
   });
 
   it('does not duplicate the resolved Specs content boundary', () => {

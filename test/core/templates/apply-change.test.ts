@@ -34,6 +34,13 @@ describe('apply change workflow template', () => {
     expect(seal).not.toMatch(/\bquality\/(?:review|optimization)\.md\b/i);
   });
 
+  it('reaches retirement guidance when Apply enters directly at Review', () => {
+    const review = workflowReference(getApplyChangeSkillTemplate(), 'quality/review');
+    expect(projectReferenceRoutes(review)).toContain('.xirang/references/apply/implementation.md');
+    const implementation = workflowReference(getApplyChangeSkillTemplate(), 'apply/implementation');
+    expect(projectReferenceRoutes(implementation)).toContain('.xirang/references/implementation/code-retirement.md');
+  });
+
   it('links early partial Review to the findings reference', () => {
     const partial = workflowReference(getApplyChangeSkillTemplate(), 'apply/partial-review');
     expect(projectReferenceRoutes(partial)).toContain('.xirang/references/quality/review-findings.md');
