@@ -13,7 +13,7 @@
   - Contract: `propose-workflow` / Section "Propose 在架构 delta 前 reconcile architecture scope"
   - Contract: `snack-workflow` / Section "Snack 独立判断 Architecture Source impact"
   - Verify: 三条规则只在 `model/authoring.md` 维护，且 Propose、Snack、Build、Explore 与 Apply 设计修订入口均可到达；生成面不再出现 “do not invent structural changes from Contract changes alone”；S2 中改后 Agent 在首次送审前定位案例 B 的旧要求。
-- [ ] G3: 退役指导按“现有职责全部或部分不再属于其当前实现位置”触发，并要求沿按旧、新要求行事的角色或组件的实际入口对齐 diff 之外仍给出旧要求的位置
+- [x] G3: 退役指导按“现有职责全部或部分不再属于其当前实现位置”触发，并要求沿按旧、新要求行事的角色或组件的实际入口对齐 diff 之外仍给出旧要求的位置
   - Contract: `skill-generation` / Section "阶段指导渐进开放"
   - Contract: `references-home` / Section "Business Logic"
   - Contract: `references-home` / Section "Key Acceptance Cases"
