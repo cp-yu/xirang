@@ -21,3 +21,7 @@
   - Contract: `apply-role` / Section "写入项目实现"
   - Contract: `reviewer` / Section "独立取得 Review 证据"
   - Verify: Apply 在选择实现前及送审前自查（包括不再编辑时）、Reviewer 与 `code-retirement.md` 开头使用同一读取条件，旧条件不再出现；S2 中改后 Agent 在首次送审前沿起草加载链定位案例 A 中 `artifacts/design.md` 的旧要求，不在该链路未查完时报告已验证。
+
+## Required Corrections
+
+- [ ] [code_fix] 从已提交状态直接送审、恢复修正复审或重新验证时，也按同一条件检查旧职责和实际入口。

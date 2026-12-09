@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 5,
+  "changeId": "rule-provenance-and-model-maintenance",
+  "revision": 1,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "9cc237c7e85cb04ce04fcbed46694b37721b125a",
+      "result": "FAIL",
+      "summary": "G3 有一条阻塞问题。已提交且无需编辑时，Apply 可从续做或重新验证直接进入送审，跳过退役检查。G1 的 x82 轨迹在首次提问前查到旧 Verify 与 CCG，答复区分了读取超时和终止授权，符合本次用户裁决；当前 common 仍要求履行已约定的提醒（.pi/skills/xirang-common/SKILL.md:69–85）。G2 的共享写作指导可从五个指定入口到达，k71 定位了两个仍陈述旧要求的 Contract。行为样本各自只支持该次观察。审查期间 HEAD 和项目工作区保持不变。",
+      "findings": [
+        "CRITICAL [apply / 实现取舍与维护质量：只检查已提交实现时，送审前也须按同一条件读取退役指导] — 新会话恢复一个目标已全部提交的 Change 时，Apply 按 .pi/skills/xirang-apply-change/SKILL.md:24–27、49–53 直接进入 Step 3。该入口只引向通用保证检查（.xirang/references/quality/review.md:22–26），退役触发条件和检查未完成时报告缺口的要求却在实施循环里（.xirang/references/apply/implementation.md:13–16、21）。显式重新验证也直接进入同一 Step 3（.xirang/references/quality/recovery.md:4–6）；直接恢复待办的修复复审同样经过此入口。`rg -n 'code-retirement|apply/implementation' .xirang/references/{quality/review.md,quality/recovery.md,implementation/coding.md}` 无匹配。这样，Apply 能按已加载的全部步骤送审，却未沿新旧职责的实际入口核查 diff 外残留。实施循环中已加载指导时的检查和 Reviewer 自身的触发条件均成立（.pi/agents/xirang-reviewer.md:95–97）。u69 确实找到 artifacts/design.md 并拦下送审，但原始工具轨迹显示它主动打开了 apply/implementation.md，没有读取 code-retirement.md；该样本即使 Step 3 完全缺少这条触发规则也会通过。"
+      ],
+      "recordedRevision": 1
+    }
+  ],
+  "opt": null,
+  "seal": null
+}
