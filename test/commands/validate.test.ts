@@ -10,6 +10,26 @@ vi.mock('@inquirer/prompts', async importOriginal => ({
   ...await importOriginal<typeof import('@inquirer/prompts')>(), select: vi.fn(),
 }));
 
+
+// CI hosts expose temp paths through symlinks (macOS /var/folders) or short names
+// (Windows RUNNER~1); the CLI canonicalizes roots, so injections compare real paths.
+const samePath = async (requested: unknown, expected: string): Promise<boolean> => {
+  const real = async (value: string): Promise<string> => await fs.realpath(value).catch(() => value);
+  const [left, right] = await Promise.all([real(String(requested)), real(expected)]);
+  return left === right || left.toLowerCase() === right.toLowerCase();
+};
+const renameWithRetry = async (from: string, to: string, attempts = 40): Promise<void> => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await fs.rename(from, to);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (attempt >= attempts || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw error;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
+};
+
 const ALPHA_CONTRACT = [
   '## Specification',
   '',
@@ -445,7 +465,7 @@ describe('top-level validate command', () => {
     const location = path.join(testDir, '.xirang/model', file);
     await fs.writeFile(location, elementUnit({ identity: 'damaged', sections: ALPHA_CONTRACT }));
     const readFile = fs.readFile;
-    const spy = vi.spyOn(fs, 'readFile').mockImplementation((requested, options) => requested === location
+    const spy = vi.spyOn(fs, 'readFile').mockImplementation(async (requested, options) => await samePath(requested, location)
       ? Promise.reject(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
       : readFile(requested, options));
     try {
@@ -779,7 +799,7 @@ describe('top-level validate command', () => {
     Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
     const prompt = vi.mocked(select).mockResolvedValueOnce('one');
     const readdir = fs.readdir;
-    const spy = vi.spyOn(fs, 'readdir').mockImplementation((requested, ...options) => requested === elementsDir
+    const spy = vi.spyOn(fs, 'readdir').mockImplementation(async (requested, ...options) => await samePath(requested, elementsDir)
       ? Promise.reject(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
       : readdir(requested, ...options));
     try {
@@ -808,7 +828,7 @@ describe('top-level validate command', () => {
     Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
     const prompt = vi.mocked(select).mockResolvedValueOnce('one').mockResolvedValueOnce({ type: 'contract', id: 'alpha.id' });
     const read = fs.readFile;
-    const fault = vi.spyOn(fs, 'readFile').mockImplementation((file, options) => file === unreadable
+    const fault = vi.spyOn(fs, 'readFile').mockImplementation(async (file, options) => await samePath(file, unreadable)
       ? Promise.reject(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
       : read(file, options));
     try {
@@ -1142,13 +1162,19 @@ describe('top-level validate command', () => {
   });
 
   it.each([1, 2])('caps overlapping Change validation at --concurrency %s', async limit => {
-    const roots = new Set(['alpha.id', 'c1'].map(id => path.join(changesDir, id)));
+    const declared = ['alpha.id', 'c1'].map(id => path.join(changesDir, id));
+    const trackedRoots = new Set<string>();
+    for (const root of declared) {
+      trackedRoots.add(root);
+      trackedRoots.add(await fs.realpath(root).catch(() => root));
+    }
+    const trackedReal = new Set([...trackedRoots].map(root => root.toLowerCase()));
     const lstat = fs.lstat;
     let jobs = 0;
     let active = 0;
     let peak = 0;
     const inspect = vi.spyOn(fs, 'lstat').mockImplementation(async (location, options) => {
-      if (typeof location !== 'string' || !roots.has(location)) return lstat(location, options);
+      if (typeof location !== 'string' || (!trackedRoots.has(location) && !trackedReal.has(location.toLowerCase()))) return lstat(location, options);
       jobs++;
       peak = Math.max(peak, ++active);
       try {
