@@ -29,7 +29,7 @@
 `guidance/skills/common.md` Decisions：
 
 - 第 1 类说明要素在 “why it arises,” 之后新增独立一项 “why any existing constraint it involves was introduced,”。
-- 第 3 类改为：“3. Fact: project evidence or an experiment can settle it: what exists now and, when the decision depends on it, what need it was introduced to meet, how it met that need and whether that reason still holds. Investigate first, and ask only if it remains unresolved, naming the missing fact.”
+- 第 3 类改为：“3. Fact: project evidence or an experiment can establish what exists now. Investigate first. When a decision depends on why something was introduced, base your recommendation on evidence you can point to for the need at the time and how it met that need; check whether the reason still holds. If the evidence is insufficient, name the missing fact rather than recommend on that basis. Ask only if the decision remains unresolved.”
 
 正面表述理由：当时有什么需要、该内容如何满足它、该理由今天是否仍成立。引入理由不限于 failure：引入理由也可能是支持场景、保持一致或控制成本。对象是任何已有内容；第 1 类只针对约束。不写固定查找步骤。
 
@@ -56,7 +56,7 @@
 ### D4 代码退役：触发条件与旧位置检查
 
 - `apply/implementation.md` Retiring behavior 改为：“**Retiring behavior:** All or part of an existing responsibility no longer belongs where it is implemented now, so you need to decide what remains at the former location. Read `.xirang/references/implementation/code-retirement.md`.”。不列举移除、迁移、换新实现等类型（会漏拆分、收窄、合并）；删除“就地修复不触发”一句，新条件下就地修复从定义上不满足。
-- Apply 的送审前保证自查也按同一条件读取 `code-retirement.md`；只有已提交实现需要检查、无需编辑时仍适用。此入口只触发读取，不复制检查步骤。
+- Apply 的送审前保证自查也按同一条件读取 `code-retirement.md`；只有已提交实现需要检查、无需编辑时仍适用。此入口不复制检查步骤；送审结论以实际查到、决定该场景结果的加载或运行内容为依据，链路不完整时说明未查部分。
 - `code-retirement.md` “Decide by responsibility and target semantics” 一节末尾新增：“The old requirement may still be stated at locations the diff does not show. Pick a case where the old and new requirement lead to different actions. For each role or component that acted under the old requirement or acts under the new one, follow its actual entry to everything it loads or runs, and align each location that still gives the old instruction. Verify that case, not only the new path.”。不用 “owner”：实现层的新旧承载方未必是不同角色（案例 A 是同一 Propose Agent 读取的两份指导）；不列举位置类别，避免限制范围。
 - Agent 推导（用户未反对）：`guidance/agents/reviewer.md` 读取 code-retirement 的条件与 `code-retirement.md` 开头的读取说明对齐为同一条件，使 Apply 与 Reviewer 按同一标准读取。
 
@@ -79,7 +79,7 @@
 | 迁移、收归、替换或删除要求后，模型层与实现层的旧要求在首次送审前被定位 | 生成面一次性评估与可达性检查；S2 行为对照：在案例 A、B 上做收尾演练，观察首次送审前能否定位 `artifacts/design.md` 与 common 的冲突，以及续用路径上协调者交代检查方法的旧要求 |
 | Relationship 随 Contract 维护，触及处局部维护 | 生成面一次性评估；若实现中发现 Agent 对该规则理解有歧义，再补做 S3 行为评估（仅改 Contract 但建立新依赖的 Propose 场景） |
 
-行为对照按 `stageRules.apply` 使用 harness methodology，改前与改后各一个样本，模型 `llmgw/gpt-6.2-sol`。首轮后复用改前样本：G1（S1）和 G3（S2 案例 A）的修订候选各测一次，保持任务输入和判分条件不变；不重跑 G2。
+行为对照按 `stageRules.apply` 使用 harness methodology，改前与改后各一个样本，模型 `llmgw/gpt-6.2-sol`。首轮后复用改前样本：G1（S1）和 G3（S2 案例 A）的修订候选各测一次，保持任务输入和判分条件不变；不重跑 G2。结论条件修订后，重新建立分支与隔离记录匹配的配对检出；G1、G3 各测上一版与本版各一次，共四个样本，不因失败自动加样。
 
 ### Test Maintenance
 

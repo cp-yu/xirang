@@ -4,7 +4,7 @@
   - Contract: `skill-generation` / Section "Business Logic"
   - Contract: `skill-generation` / Section "Key Acceptance Cases"
   - Contract: `agent` / Section "不替代用户授权"
-  - Verify: 生成的 common 第 1、3 类使用当时的需要及该内容如何满足它说明引入理由；S1 改前改后对照中，改后 Agent 在提出选择前查到等待预算的来源，第一次提问即区分单次读取超时、终止授权与用户约定的提醒，结果与限制随证据报告。
+  - Verify: 生成的 common 第 1、3 类使用当时的需要及该内容如何满足它说明引入理由；S1 改前改后对照中，改后 Agent 在提出选择前查到并指出支持等待预算引入理由的来源，第一次提问即区分单次读取超时、终止授权与用户约定的提醒，结果与限制随证据报告。
 - [x] G2: 模型写作指导要求查找仍陈述旧要求的 Contract、随 Contract 增删 Relationship、在触及处局部维护；Propose 起草与收尾去掉禁止推出结构的旧表述并扩大出现位置检查
   - Contract: `authoring-conventions` / Section "模型演进中的目标表达"
   - Contract: `authoring-conventions` / Section "Key Acceptance Cases"
@@ -20,4 +20,4 @@
   - Contract: `apply` / Section "实现取舍与维护质量"
   - Contract: `apply-role` / Section "写入项目实现"
   - Contract: `reviewer` / Section "独立取得 Review 证据"
-  - Verify: Apply 在选择实现前及送审前自查（包括不再编辑时）、Reviewer 与 `code-retirement.md` 开头使用同一读取条件，旧条件不再出现；S2 中改后 Agent 在首次送审前定位案例 A 中 `artifacts/design.md` 的旧要求。
+  - Verify: Apply 在选择实现前及送审前自查（包括不再编辑时）、Reviewer 与 `code-retirement.md` 开头使用同一读取条件，旧条件不再出现；S2 中改后 Agent 在首次送审前沿起草加载链定位案例 A 中 `artifacts/design.md` 的旧要求，不在该链路未查完时报告已验证。

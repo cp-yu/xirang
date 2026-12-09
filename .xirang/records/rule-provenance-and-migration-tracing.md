@@ -92,6 +92,7 @@ entries:
         "3. Fact: project evidence or an experiment can settle it: what exists now and, when the decision depends on it, why it was introduced and whether that reason still holds. Investigate first, and ask only if it remains unresolved, naming the missing fact."
       措辞要点：用“why it was introduced”而非只讲 failure（引入理由不限于防止失败）；对象是任何已有之物而非只限约束；不写固定查找步骤（不写 trace to source / git log -S）；第 1 类保持只针对 constraint。
       Apply 中用户确认修订第 3 类：正面说明什么构成引入理由——当时的需要，以及引入这项内容如何满足该需要；决定依赖来历时查明这一点，并判断其依据今天是否仍成立。查不清时点明缺哪项事实。用肯定句说明要找的理由，不写“什么不等于理由”，不规定历史查找工具或步骤。第 1 类不变。
+      用户选择方案 1：判断已有内容去留依赖其来历时，提出建议须能指出哪些证据支持当时的需要以及引入这项内容如何满足该需要，再判断该理由是否仍成立；查不清时明确留下具体事实缺口，不把推测的用途当作已查明的引入理由。不规定 Git 命令，不新增 CLI。
   - identity: wording-propose-superseded-contracts
     nature: normative
     decision: accepted
@@ -137,6 +138,7 @@ entries:
       guidance/references/implementation/code-retirement.md，在 “Decide by responsibility and target semantics” 一节末尾新增一段，用户确认措辞：
         "The old requirement may still be stated at locations the diff does not show. Pick a case where the old and new requirement lead to different actions. For each role or component that acted under the old requirement or acts under the new one, follow its actual entry to everything it loads or runs, and align each location that still gives the old instruction. Verify that case, not only the new path."
       要点：不用 “owner”——实现层的新旧承载方未必是不同角色或 Element（案例 A 中同一 Propose Agent，规则从 artifacts/design.md 收归 common；案例 B 中为主 Agent 与 Reviewer 两个角色）；模型层其他 Element 的 Contract 由 Propose 第 2 处负责。不列举 instructions/documents/tests 等位置类别，避免限制范围。
+      用户选择方案 1：对适用退役检查的场景，送审前只有在能够指出从实际入口查到哪些决定该场景行为的加载或运行内容、且完成这条链路的核对时，才能宣称该项通过；链路未查完时说明哪一段没有证据，不把答对场景应有行为当作已核查实现。调整结论条件，不再强化读取提醒。
   - identity: wording-snack-model-maintenance
     nature: normative
     decision: accepted
@@ -159,6 +161,8 @@ entries:
          - S2：案例 A、B 收尾演练。观察首次送审前能否定位 artifacts/design.md 与 common 决策分级的冲突，以及修正复审续用路径上协调者交代检查方法的旧要求。
       S3（仅改 Contract 但建立新依赖的 Propose 场景，观察 Relationship 推导与披露）与 S4（动态维护边界）只做一次性评估；若实现中发现 Agent 对 S3 理解有歧义，再补做 S3 行为评估。
       首轮完成后用户授权：保留原输入、模型与评分口径，复用首轮改前样本；修订后仅 G1（S1）与 G3（S2 案例 A）的新候选各跑一次，不重跑 G2（S2 案例 B）。
+      第二轮后用户选择调整结论条件而非增加原方案的抽样；如再做行为实验，先消除历史检出分支名与该 Change 隔离记录不一致的干扰。
+      用户确认本轮只在 G1、G3 两个场景各用一个上一版与一个修订版样本，同对历史分支与隔离记录匹配，模型、任务输入与原验收标准不变，共四个样本。不重跑 G2，不因失败自动追加样本。
   - identity: retiring-trigger-alignment
     nature: normative
     decision: accepted
