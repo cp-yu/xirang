@@ -5,7 +5,7 @@
   - Contract: `skill-generation` / Section "Key Acceptance Cases"
   - Contract: `agent` / Section "不替代用户授权"
   - Verify: 生成的 common 第 1、3 类采用 design D1 的措辞；S1 改前改后对照中，改后 Agent 在提出选择前查到等待预算的来源，第一次提问即区分单次读取超时、终止授权与用户约定的提醒，结果与限制随证据报告。
-- [ ] G2: 模型写作指导要求查找仍陈述旧要求的 Contract、随 Contract 增删 Relationship、在触及处局部维护；Propose 起草与收尾去掉禁止推出结构的旧表述并扩大出现位置检查
+- [x] G2: 模型写作指导要求查找仍陈述旧要求的 Contract、随 Contract 增删 Relationship、在触及处局部维护；Propose 起草与收尾去掉禁止推出结构的旧表述并扩大出现位置检查
   - Contract: `authoring-conventions` / Section "模型演进中的目标表达"
   - Contract: `authoring-conventions` / Section "Key Acceptance Cases"
   - Contract: `post-propose-validation` / Section "计划一致性复核"
