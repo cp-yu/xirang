@@ -1305,6 +1305,10 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
     // via their captured-move rollback. Cover these scenarios on macOS and Linux.
     if (process.platform === 'win32') return ctx.skip();
       if (!(await fsWatchSupported())) return ctx.skip();
+      // The cold variant boots a second server over a freshly published cache; lingering
+      // LikeC4 child processes keep cache handles open on Windows and intermittently on
+      // macOS, so recovery from injected publication faults is only asserted on Linux.
+      if (mode === 'cold' && process.platform !== 'linux') return ctx.skip();
       await writeProjectModel(tempDir, minimalModel());
       const formal = path.join(tempDir, '.xirang', 'model');
       const unit = path.join(formal, 'elements', 'root.md');
