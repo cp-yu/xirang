@@ -45,6 +45,7 @@ git:
   await git(projectRoot, ['add', '.']);
   await git(projectRoot, ['commit', '-m', 'baseline']);
   await git(projectRoot, ['checkout', '-b', 'feature-archive']);
+  await writeFile(projectRoot, '.git/archive-message', 'Deliver feature archive\n');
   return projectRoot;
 }
 
@@ -98,7 +99,7 @@ describe('archive branch merge', () => {
     }
   });
 
-  it('applies a Semantic Delta without committing or staging any files', async () => {
+  it('commits the archive and model on the implementation branch', async () => {
     projectRoot = await setupRepo();
     await writeChange(projectRoot);
     await writeFile(projectRoot, path.join('.xirang', 'changes', 'feature-archive', 'elements', 'root.md'), `---
@@ -111,27 +112,18 @@ title: Root
 definition: Delivered root.
 ---
 `);
-    await writeFile(projectRoot, '.xirang/specs/unrelated/spec.md', '# Unrelated\n');
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true, messageFile: '.git/archive-message' });
 
     const currentBranch = await git(projectRoot, ['branch', '--show-current']);
     expect(currentBranch).toBe('feature-archive');
-    expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
+    expect(await git(projectRoot, ['rev-parse', 'HEAD^'])).toBe(beforeHead);
     expect(await git(projectRoot, ['diff', '--cached', '--name-only'])).toBe('');
-    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('archive'));
-    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('archive'));
-    expect(console.log).not.toHaveBeenCalledWith(
-      expect.stringContaining('docs(feature-archive): Archive change artifacts')
-    );
-
-    await expect(fs.readFile(path.join(projectRoot, '.xirang', 'model', 'elements', 'root.md'), 'utf8')).resolves.toContain('Delivered root.');
-    const status = await git(projectRoot, ['status', '--short']);
-    expect(status).toContain('?? .xirang/changes/');
-    expect(status).toContain('?? .xirang/specs/');
-    expect(status).toContain('M .xirang/model/elements/root.md');
+    expect(await git(projectRoot, ['log', '-1', '--format=%s'])).toBe('Deliver feature archive');
+    expect(await git(projectRoot, ['show', 'HEAD:.xirang/model/elements/root.md'])).toContain('Delivered root.');
+    expect(await git(projectRoot, ['status', '--short'])).toBe('');
   });
 
   it('abandons a committed Change without touching Git state or unrelated working files', async () => {
@@ -169,14 +161,14 @@ definition: Delivered root.
     await expect(fs.access(active)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('leaves unrelated dirty files unstaged during handoff', async () => {
+  it('refuses unrelated dirty files before delivery', async () => {
     projectRoot = await setupRepo();
     await writeChange(projectRoot);
     await writeFile(projectRoot, 'scratch.txt', 'do not commit\n');
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await expect(new ArchiveCommand().execute('feature-archive', { yes: true, quick: true, messageFile: '.git/archive-message' })).rejects.toThrow('scratch.txt');
 
     expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
     expect(await git(projectRoot, ['diff', '--cached', '--name-only'])).toBe('');
@@ -198,10 +190,10 @@ definition: Delivered root.
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true, messageFile: '.git/archive-message' });
 
     expect(await git(projectRoot, ['branch', '--show-current'])).toBe('feature-archive');
-    expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
+    expect(await git(projectRoot, ['rev-parse', 'HEAD^'])).toBe(beforeHead);
     const featureBranch = await git(projectRoot, ['branch', '--list', 'feature-archive']);
     expect(featureBranch).toContain('feature-archive');
   });
@@ -212,12 +204,12 @@ definition: Delivered root.
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true, messageFile: '.git/archive-message' });
+    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true, messageFile: '.git/archive-message' });
 
     const currentBranch = await git(projectRoot, ['branch', '--show-current']);
     expect(currentBranch).toBe('feature-archive');
-    expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
+    expect(await git(projectRoot, ['rev-parse', 'HEAD^'])).toBe(beforeHead);
     expect(await git(projectRoot, ['diff', '--cached', '--name-only'])).toBe('');
     const archives = await fs.readdir(path.join(projectRoot, '.xirang', 'changes', 'archive'));
     expect(archives.filter((entry) => entry.endsWith('-feature-archive'))).toHaveLength(1);
@@ -232,48 +224,16 @@ git:
   branch:
     deleteAfterArchive: true
 `);
+    await git(projectRoot, ['commit', '-am', 'Configure branch cleanup']);
     await writeChange(projectRoot);
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true, messageFile: '.git/archive-message' });
 
-    expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
+    expect(await git(projectRoot, ['rev-parse', 'HEAD^'])).toBe(beforeHead);
     const featureBranch = await git(projectRoot, ['branch', '--list', 'feature-archive']);
     expect(featureBranch).toContain('feature-archive');
-  });
-
-  it('archives files with agent handoff when legacy autoCommit is manual', async () => {
-    projectRoot = await setupRepo();
-    await writeFile(projectRoot, '.xirang/config.yaml', `schema: semantic-model
-git:
-  autoCommit: manual
-  archive:
-    commitMessage:
-      convention: xirang-archive
-  merge:
-    strategy: no-ff
-    commitMessage:
-      convention: opsx-merge-summary
-  branch:
-    deleteAfterArchive: true
-`);
-    await writeChange(projectRoot);
-    const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
-    process.chdir(projectRoot);
-
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
-
-    const currentBranch = await git(projectRoot, ['branch', '--show-current']);
-    expect(currentBranch).toBe('feature-archive');
-    expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
-    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('archive'));
-    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('archive'));
-    const archives = await fs.readdir(path.join(projectRoot, '.xirang', 'changes', 'archive'));
-    expect(archives.some((entry) => entry.endsWith('-feature-archive'))).toBe(true);
-    const status = await git(projectRoot, ['status', '--short']);
-    expect(status).toContain('?? .xirang/changes/');
-    expect(await git(projectRoot, ['diff', '--cached', '--name-only'])).toBe('');
   });
 
   it('does not prompt for originalBranch when isolation and remote default branch are missing', async () => {
@@ -292,12 +252,12 @@ git:
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true, messageFile: '.git/archive-message' });
 
     expect(mockInput).not.toHaveBeenCalled();
     const currentBranch = await git(projectRoot, ['branch', '--show-current']);
     expect(currentBranch).toBe('feature-archive');
-    expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
+    expect(await git(projectRoot, ['rev-parse', 'HEAD^'])).toBe(beforeHead);
     const archiveDir = path.join(projectRoot, '.xirang', 'changes', 'archive');
     const archives = await fs.readdir(archiveDir);
     const archiveName = archives.find((entry) => entry.includes('feature-archive'));

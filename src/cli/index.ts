@@ -152,6 +152,7 @@ program
   .option('-y, --yes', 'Skip confirmation prompts')
   .addOption(new Option('--quick', 'Apply and archive without checking the Quality Seal').conflicts('abandon'))
   .option('--abandon', 'Archive without applying the Semantic Delta')
+  .option('--message-file <path>', 'Read the delivery commit message from a file')
   .action(async (changeName?: string, options?: ArchiveOptions) => {
     try {
       const archiveCommand = new ArchiveCommand();
