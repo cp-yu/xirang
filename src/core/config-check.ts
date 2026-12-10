@@ -1,16 +1,15 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { z } from 'zod';
 import { minimumSupportedConfigVersion } from './config-migration.js';
-import { loadChangeArtifactsDefinition } from './artifact-graph/definition.js';
 import { CURRENT_CONFIG_VERSION, ProjectConfigSchema, interpretProjectConfig, parseProjectConfigYaml } from './project-config.js';
 import { normalizeProjectConfig } from './config-projection.js';
 import { configValue, fieldDefault, allowedConfigValues, PROJECT_CONFIG_FIELDS, IGNORED_PROJECT_CONFIG_PATHS } from './config-fields.js';
-import { projectConfigPath } from './project-config-path.js';
+import { projectConfigPath, resolveConfigReference } from './project-config-path.js';
 
 export interface ConfigIssue { severity: 'error' | 'warning'; code: string; field: string; message: string; suggestion: string }
 
 const legacyContainers: Record<string, z.ZodType> = {
+  apply: z.object({ defaultIsolation: z.unknown() }),
   'git.archive': z.object({ commitMessage: z.object({ convention: z.unknown() }) }),
   'git.merge.commitMessage': z.object({ convention: z.unknown() }),
 };
@@ -53,12 +52,6 @@ export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG
   else if (typeof version === 'number' && version > targetVersion) issue('configVersion', `Version ${version} requires a newer CLI (supported target ${targetVersion}); no downgrade is performed`);
   const context = configValue(raw, 'context');
   if (typeof context === 'string' && Buffer.byteLength(context, 'utf8') > 50 * 1024) issue('context', 'Context exceeds the 50KB limit; runtime ignores this field');
-  const ids = loadChangeArtifactsDefinition().artifacts.map(item => item.id);
-  const rules = configValue(raw, 'rules');
-  if (rules && typeof rules === 'object' && !Array.isArray(rules)) for (const [id, values] of Object.entries(rules)) {
-    if (!ids.includes(id)) issue(`rules.${id}`, `Unknown artifact rule; possible spelling mistake. Available: ${ids.join(', ')}`);
-    if (Array.isArray(values)) values.forEach((value, index) => { if (typeof value === 'string' && !value.trim()) issue(`rules.${id}.${index}`, 'Rule must be a nonempty string; runtime ignores this item'); });
-  }
   return issues;
 }
 
@@ -92,12 +85,12 @@ export function checkProjectConfig(projectRoot: string) {
   for (const field of PROJECT_CONFIG_FIELDS.filter(field => field.reference)) {
     const value = configValue(effective, field.path);
     if (typeof value !== 'string') continue;
-    const target = path.resolve(projectRoot, value);
+    const target = resolveConfigReference(projectRoot, field.path, value);
     try {
       fs.accessSync(target, fs.constants.R_OK);
       if (!fs.statSync(target).isFile()) throw new Error('not a readable file');
     } catch (error) {
-      issues.push({ severity: 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `${target}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Correct the reference or provide the readable guidance/template file.' });
+      issues.push({ severity: field.path === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `${target}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Correct the reference or provide a readable guidance file.' });
     }
   }
   const version = configValue(raw, 'configVersion');

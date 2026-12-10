@@ -21,7 +21,7 @@ export function serializeConfig(config: Partial<ProjectConfig>): string {
       lines.push(value === undefined ? yaml.split('\n').map(line => `# ${line}`).join('\n') : yaml);
     }
     return [...lines, ''];
-  }).join('\n') + ['architecture', 'apply', 'git'].flatMap(key => {
+  }).join('\n') + ['architecture', 'git'].flatMap(key => {
     const value = configValue(materialized, key);
     return value === undefined ? [] : [stringify({ [key]: value }).trimEnd(), ''];
   }).join('\n') + '\n';

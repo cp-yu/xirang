@@ -23,6 +23,7 @@ import {
 } from './workflow-installation.js';
 import { ALL_WORKFLOWS, WORKFLOW_TO_SKILL_DIR } from './workflow-surface.js';
 import { migrateProjectConfigDefaults } from './project-config.js';
+import { configRepairHint, formatConfigRepairHint } from './config-repair.js';
 import { ArtifactSyncEngine } from './templates/sync-engine.js';
 import { hasRetiredArtifactOwnership, hasRealArtifactParents } from './shared/artifact-ownership.js';
 import { WorkflowManifestRegistry } from './templates/manifest/index.js';
@@ -86,7 +87,7 @@ export class UpdateCommand {
     if (configMigration.status === 'skipped') {
       diagnostic(
         chalk.yellow(
-          `Project config migration skipped for ${path.relative(resolvedProjectPath, configMigration.path)} (${configMigration.reason})`
+          `Project config migration skipped for ${path.relative(resolvedProjectPath, configMigration.path)} (${configMigration.reason})\n${formatConfigRepairHint(configRepairHint(configMigration.path))}`
         )
       );
     }

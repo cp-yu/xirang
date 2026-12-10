@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { isAlias, isMap, isScalar, parseDocument, Scalar, visit, type Document } from 'yaml';
+import { isAlias, isMap, isScalar, parseDocument, Scalar, visit, Document, YAMLMap } from 'yaml';
 import { CURRENT_CONFIG_VERSION, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from './project-config.js';
 import { inspectConfigValues } from './config-check.js';
 import { projectConfigPath } from './project-config-path.js';
@@ -28,7 +28,74 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [{
       changes: [`decomposition ${LEGACY_DECOMPOSITION} → ${next}`],
     };
   },
-}];
+}, { fromVersion: 2, toVersion: 3, migrate: migrateHookConfig }];
+
+function migrateHookConfig(content: string) {
+  const doc = versionDocument(content);
+  const root = doc.contents;
+  if (!isMap(root)) throw new Error('Expected configuration mapping');
+  const changes: string[] = [];
+  const touched = new Set<string>();
+  const original = new Map(root.items.map(pair => [String(pair.key), pair]));
+  const newline = content.includes('\r\n') ? '\r\n' : '\n';
+  function move(source: string, target: string, name: (key: string) => string | undefined) {
+    if (!doc.has(source)) return;
+    const from = doc.get(source, true);
+    if (!isMap(from)) throw new Error(source + ': expected mapping');
+    for (const pair of [...from.items]) {
+      if (!isScalar(pair.key) || typeof pair.key.value !== 'string') throw new Error(source + ': expected field name');
+      const key = pair.key.value;
+      const next = name(key);
+      if (!next) continue;
+      if (!doc.has(target)) doc.set(target, new YAMLMap());
+      const dest = doc.get(target, true);
+      if (!isMap(dest)) throw new Error(target + ': expected mapping');
+      if (dest.has(next)) throw new Error(target + '.' + next + ': destination already exists');
+      from.delete(key);
+      pair.key.value = next;
+      dest.add(pair);
+      touched.add(source); touched.add(target);
+      changes.push(source + '.' + key + ' → ' + target + '.' + next);
+    }
+    if (!from.items.length) { doc.delete(source); touched.add(source); }
+  }
+  move('stageRules', 'hooks', key => key + '.before');
+  move('rules', 'hooks', key => key + '.before');
+  move('apply', 'git', key => key === 'defaultIsolation' ? 'isolation' : undefined);
+  if (!doc.has('extensions')) { doc.set('extensions', ['git']); touched.add('extensions'); changes.push('extensions: [git]'); }
+  if (doc.hasIn(['git', 'commitMessage'])) {
+    doc.deleteIn(['git', 'commitMessage']); touched.add('git'); changes.push('git.commitMessage retired; use git.commitGuide');
+  }
+  if (!touched.size) return { content, changes };
+  // Render only the replaced top-level pairs. Keep unrelated YAML source verbatim.
+  const edits: { start: number; end: number; text: string }[] = [];
+  const mapEnd = root.range![1];
+  let added = '';
+  for (const field of touched) {
+    const before = original.get(field);
+    const after = root.items.find(pair => String(pair.key) === field);
+    let rendered = '';
+    if (after) {
+      const part = new Document();
+      const map = new YAMLMap(); map.items.push(after.clone()); part.contents = map;
+      rendered = part.toString({ lineWidth: 0 }).replaceAll('\n', newline);
+    }
+    if (!before) { added += rendered; continue; }
+    if (!isScalar(before.key) || !before.key.range || !before.value || typeof before.value !== 'object' || !('range' in before.value) || !Array.isArray(before.value.range)) throw new Error(field + ': cannot locate field in YAML');
+    edits.push({ start: before.key.range[0], end: before.value.range[2], text: rendered });
+  }
+  let result: string;
+  if (root.flow) {
+    // Flow maps have no standalone pair lines. Preserve the surrounding document.
+    const rebuilt = doc.toString({ lineWidth: 0 });
+    result = rebuilt.replaceAll('\n', newline);
+  } else {
+    if (added) edits.push({ start: mapEnd, end: mapEnd, text: (mapEnd && content[mapEnd - 1] !== '\n' ? newline : '') + added });
+    result = edits.sort((a,b) => b.start-a.start).reduce((s,e) => s.slice(0,e.start)+e.text+s.slice(e.end), content);
+  }
+  if (!isDeepStrictEqual(versionDocument(result).toJS(), doc.toJS())) throw new Error('Cannot migrate without changing unrelated YAML values');
+  return { content: result, changes };
+}
 
 export function minimumSupportedConfigVersion(
   target = CURRENT_CONFIG_VERSION,
@@ -51,7 +118,8 @@ export function atomicWriteConfig(file: string, content: string): void {
 
 function versionDocument(content: string) {
   const document = parseDocument(content, { keepSourceTokens: true, logLevel: 'silent' });
-  if (document.errors.length || !isMap(document.contents)) throw new Error('invalid-yaml: configuration must be a parseable YAML object');
+  if (document.errors.length) throw new Error('invalid-yaml: ' + document.errors.map(error => error.message).join('; '));
+  if (!isMap(document.contents)) throw new Error('invalid-yaml: configuration must be a YAML object');
   return document;
 }
 

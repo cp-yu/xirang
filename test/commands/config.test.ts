@@ -108,53 +108,53 @@ describe('config command integration', () => {
     }
   });
 
-  it('selects isolated stage rules and diagnoses invalid stages without losing valid content', async () => {
+  it('selects isolated hook points and diagnoses invalid stages without losing valid content', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', stageRules: {
-      explore: ['One question\nKeep <content>'], apply: ['Scope', 123, ''], snack: [], planner: ['Unsupported'], optimizer: ['Optimize'], reviewer: ['Review'], experimenter: ['Experiment'],
-    }, rules: { design: ['Artifact rule'] } });
+    const source = stringify({ configVersion: 1, schema: 'semantic-model', hooks: {
+      'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope', 123, ''], 'snack.before': [], 'planner.before': ['Unsupported'], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'],
+      'design.before': ['Artifact rule'],
+    } });
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
-    const selected = await runCLI(['config', 'project', '--select', 'stageRules.explore', '--json'], { cwd: tempDir });
+    const selected = await runCLI(['config', 'project', '--select', 'hooks.explore.before', '--json'], { cwd: tempDir });
     expect(selected.exitCode).toBe(0);
-    expect(JSON.parse(selected.stdout)).toEqual({ stageRules: { explore: ['One question\nKeep <content>'] } });
+    expect(JSON.parse(selected.stdout)).toEqual({ hooks: { 'explore.before': ['One question\nKeep <content>'] } });
     const warnings = selected.stderr.trim().split('\n').map(line => JSON.parse(line));
-    for (const field of ["stageRules stage 'planner'", 'stageRules.apply']) {
+    for (const field of ["Unknown hook planner.before", 'hooks.apply.before']) {
       expect(warnings).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field) }));
     }
 
-    const combined = await runCLI(['config', 'project', '--artifact', 'design', '--select', 'stageRules.apply', '--select', 'rules', '--json'], { cwd: tempDir });
-    expect(JSON.parse(combined.stdout)).toEqual({ stageRules: { apply: ['Scope'] }, rules: { design: ['Artifact rule'] } });
-    const empty = await runCLI(['config', 'project', '--select', 'stageRules.snack', '--json'], { cwd: tempDir });
-    expect(JSON.parse(empty.stdout)).toEqual({ stageRules: { snack: [] } });
-    const bad = await runCLI(['config', 'project', '--select', 'stageRules.planner', '--json'], { cwd: tempDir });
+    const combined = await runCLI(['config', 'project', '--select', 'hooks.apply.before', '--select', 'hooks.design.before', '--json'], { cwd: tempDir });
+    expect(JSON.parse(combined.stdout)).toEqual({ hooks: { 'apply.before': ['Scope'], 'design.before': ['Artifact rule'] } });
+    const empty = await runCLI(['config', 'project', '--select', 'hooks.snack.before', '--json'], { cwd: tempDir });
+    expect(JSON.parse(empty.stdout)).toEqual({ hooks: { 'snack.before': [] } });
+    const bad = await runCLI(['config', 'project', '--select', 'hooks.planner.before', '--json'], { cwd: tempDir });
     expect(bad.exitCode).not.toBe(0);
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).effective.stageRules).toEqual({ explore: ['One question\nKeep <content>'], apply: ['Scope'], snack: [], optimizer: ['Optimize'], reviewer: ['Review'], experimenter: ['Experiment'] });
+    expect(JSON.parse(checked.stdout).effective.hooks).toEqual({ 'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'snack.before': [], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'], 'design.before': ['Artifact rule'] });
     const fields = checked.stderr.trim().split('\n').map(line => JSON.parse(line).field);
-    expect(fields).toEqual(expect.arrayContaining(['stageRules.planner', 'stageRules.apply.1', 'stageRules.apply.2']));
+    expect(fields).toEqual(expect.arrayContaining(['hooks.planner.before', 'hooks.apply.before.1', 'hooks.apply.before.2']));
     expect(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8')).toBe(source);
   });
 
   it.each([
-    ['scalar container', 'invalid', undefined, 'stageRules'],
-    ['null container', null, undefined, 'stageRules'],
-    ['array container', ['invalid'], undefined, 'stageRules'],
-    ['non-array stage', { explore: 'invalid', apply: ['  Preserve <content>\nsecond line  '], snack: [] },
-      { apply: ['  Preserve <content>\nsecond line  '], snack: [] }, 'stageRules.explore'],
-  ])('warns on %s during ordinary project reads and preserves valid siblings', async (_name, stageRules, expected, field) => {
+    ['scalar container', 'invalid', undefined, 'hooks'],
+    ['null container', null, undefined, 'hooks'],
+    ['array container', ['invalid'], undefined, 'hooks'],
+    ['non-array stage', { 'explore.before': 'invalid', 'apply.before': ['  Preserve <content>\nsecond line  '], 'snack.before': [] },
+      { 'apply.before': ['  Preserve <content>\nsecond line  '], 'snack.before': [] }, 'hooks.explore.before'],
+  ])('warns on %s during ordinary project reads and preserves valid siblings', async (_name, hooks, expected, field) => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
     const file = path.join(dir, 'config.yaml');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', context: 'Shared context', stageRules,
-      rules: { design: ['Artifact rule'] } });
+    const source = stringify({ configVersion: 1, schema: 'semantic-model', context: 'Shared context', hooks });
     fs.writeFileSync(file, source);
-    const result = await runCLI(['config', 'project', '--select', 'stageRules', '--select', 'context', '--select', 'rules', '--json'], { cwd: tempDir });
+    const result = await runCLI(['config', 'project', '--select', 'hooks', '--select', 'context', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ ...(expected === undefined ? {} : { stageRules: expected }), context: 'Shared context', rules: { design: ['Artifact rule'] } });
+    expect(JSON.parse(result.stdout)).toEqual({ hooks: expected ?? {}, context: 'Shared context' });
     const diagnostics = result.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field as string) }));
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
@@ -164,7 +164,7 @@ describe('config command integration', () => {
     // macOS getcwd resolves /var → /private/var; compare against the real path the CLI reports.
     const dir = path.join(fs.realpathSync(tempDir), '.xirang');
     fs.mkdirSync(dir);
-    const source = 'configVersion: 1\nschema: semantic-model\napply:\n  defaultIsolaton: branch\nrules:\n  unknown: [Rule]\n';
+    const source = 'configVersion: 1\nschema: semantic-model\napply:\n  defaultIsolaton: branch\nhooks:\n  unknown: [Rule]\n';
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
     fs.writeFileSync(path.join(dir, 'config.yml'), 'ignored: true\n');
     installDefaultReach();
@@ -176,7 +176,7 @@ describe('config command integration', () => {
     const errors = result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line));
     expect(errors).toEqual(expect.arrayContaining([
       expect.objectContaining({ field: 'apply.defaultIsolaton', severity: 'error' }),
-      expect.objectContaining({ field: 'rules.unknown', severity: 'error' }),
+      expect.objectContaining({ field: 'hooks.unknown', severity: 'error' }),
     ]));
     expect(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8')).toBe(source);
     expect(fs.readFileSync(path.join(dir, 'config.yml'), 'utf8')).toBe('ignored: true\n');
@@ -186,7 +186,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, rules: { 'semantic-delta': ['A < B\nsecond line'], proposal: ['Other'] } });
+    const source = stringify({ configVersion: 1, schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, hooks: { 'semantic-delta.before': ['A < B\nsecond line'], 'proposal.before': ['Other'] } });
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, source);
     installDefaultReach();
@@ -197,11 +197,11 @@ describe('config command integration', () => {
     expect(report.effective.context).toBe('URL <x> & "quoted"\nline');
     expect(report.fields).toEqual(expect.arrayContaining([
       expect.objectContaining({ path: 'context', source: 'explicit' }),
-      expect.objectContaining({ path: 'apply.defaultIsolation', source: 'default', value: 'ask' }),
+      expect.objectContaining({ path: 'git.isolation', source: 'default', value: 'ask' }),
     ]));
     expect(result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line))).toContainEqual(expect.objectContaining({ field: 'optimization.enabled', severity: 'warning' }));
-    const selected = await runCLI(['config', 'project', '--artifact', 'semantic-delta', '--select', 'rules', '--json'], { cwd: tempDir });
-    expect(JSON.parse(selected.stdout)).toEqual({ rules: { 'semantic-delta': ['A < B\nsecond line'] } });
+    const selected = await runCLI(['config', 'project', '--select', 'hooks.semantic-delta.before', '--json'], { cwd: tempDir });
+    expect(JSON.parse(selected.stdout)).toEqual({ hooks: { 'semantic-delta.before': ['A < B\nsecond line'] } });
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -210,7 +210,7 @@ describe('config command integration', () => {
     ['malformed', 'configVersion: [', 'CONFIG_UNREADABLE'],
     ['non-object', '[]', 'INVALID_CONFIG'],
     ['missing version', 'schema: semantic-model\n', 'INVALID_CONFIG'],
-    ['newer version', 'configVersion: 3\n', 'INVALID_CONFIG'],
+    ['newer version', 'configVersion: 4\n', 'INVALID_CONFIG'],
     ['bad values and reference', 'configVersion: 1\narchitecture: { outline: { definitionDepth: -1 } }\ndecomposition: missing.md\n', 'INVALID_CONFIG'],
   ])('reports %s configuration without creating or repairing files', async (_name, source, code) => {
     const dir = path.join(tempDir, '.xirang');
@@ -224,6 +224,8 @@ describe('config command integration', () => {
     expect(report.valid).toBe(false);
     const errors = result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line));
     expect(errors).toContainEqual(expect.objectContaining({ code, severity: 'error' }));
+    expect(errors.filter(issue => issue.agentPrompt)).toHaveLength(1);
+    expect(errors.at(-1)).toMatchObject({ path: file, tip: expect.any(String), agentPrompt: expect.stringContaining('xirang config check') });
     if (source === undefined) expect(fs.existsSync(file)).toBe(false);
     else expect(fs.readFileSync(file, 'utf8')).toBe(source);
     if (_name === 'bad values and reference') {
@@ -322,7 +324,7 @@ describe('config command integration', () => {
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     const report = JSON.parse(checked.stdout);
-    expect(report).toMatchObject({ checkable: true, valid: false, version: { target: 2 } });
+    expect(report).toMatchObject({ checkable: true, valid: false, version: { target: 3 } });
     expect(report.version).not.toHaveProperty('current');
     const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues.map(issue => [issue.field, issue.code])).toEqual([
@@ -356,36 +358,29 @@ describe('config command integration', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
-  it.each([
-    ['parent segment', 'docs/../existing.md'],
-    ['NUL byte', '"templates/a\\0.md"'],
-  ])('rejects template overrides with a %s and checks the valid sibling', async (_name, archive) => {
+  it('rejects retired template selections and does not read their files', async () => {
     const dir = path.join(tempDir, '.xirang');
-    const file = path.join(dir, 'config.yaml');
-    const source = `configVersion: 2\ndecomposition: ./existing.md\ngit: {commitMessage: {archive: ${archive}, boundary: existing.md}}\n`;
-    fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(tempDir, 'existing.md'), 'Template');
-    fs.writeFileSync(file, source);
-    const projected = await runCLI(['config', 'project', '--select', 'git.commitMessage', '--json'], { cwd: tempDir });
-    expect(projected.exitCode).toBe(0);
-    expect(JSON.parse(projected.stdout)).toEqual({ git: { commitMessage: { boundary: 'existing.md' } } });
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nconfigVersion: 3\ndecomposition: method.md\ngit: {commitMessage: {archive: missing.md}}\n');
+    fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
     installDefaultReach();
-    const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout)).toMatchObject({ effective: { git: { commitMessage: { boundary: 'existing.md' } } } });
-    const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
-    expect(issues).toEqual([expect.objectContaining({ field: 'git.commitMessage.archive', code: 'INVALID_CONFIG' })]);
+    const selected = await runCLI(['config', 'project', '--select', 'git.commitMessage', '--json'], { cwd: tempDir });
+    expect(selected.exitCode).toBe(1);
+    const checked = await runCLI(['config','check','--json'], { cwd: tempDir });
+    expect(checked.exitCode).toBe(0);
+    expect(JSON.parse(checked.stdout).effective.git).not.toHaveProperty('commitMessage');
+    expect(checked.stderr).toContain('IGNORED_CONFIG');
   });
 
   it('preserves independent valid fields when the schema is invalid', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
-    const source = 'configVersion: 1\nschema: invalid\ncontext: Keep my background\napply: { defaultIsolation: worktree }\n';
+    const source = 'configVersion: 1\nschema: invalid\ncontext: Keep my background\ngit: { isolation: worktree }\n';
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, source);
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ configVersion: 1, context: 'Keep my background', apply: { defaultIsolation: 'worktree' } });
+    expect(JSON.parse(result.stdout)).toMatchObject({ configVersion: 1, context: 'Keep my background', git: { isolation: 'worktree' } });
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
@@ -394,32 +389,32 @@ describe('config command integration', () => {
   });
 
   it.each([
-    { apply: undefined, expected: 'ask', sourceKind: 'default' },
-    { apply: {}, expected: 'ask', sourceKind: 'default' },
-    { apply: { defaultIsolation: 'invalid' }, expected: 'ask', sourceKind: 'fallback' },
-    { apply: false, expected: 'ask', sourceKind: 'fallback' },
-    { apply: { defaultIsolation: 'worktree' }, expected: 'worktree', sourceKind: 'explicit' },
-  ])('shares effective isolation defaults with check for $apply', async ({ apply, expected, sourceKind }) => {
+    { git: undefined, expected: 'ask', sourceKind: 'default' },
+    { git: {}, expected: 'ask', sourceKind: 'default' },
+    { git: { isolation: 'invalid' }, expected: 'ask', sourceKind: 'fallback' },
+    { git: false, expected: 'ask', sourceKind: 'fallback' },
+    { git: { isolation: 'worktree' }, expected: 'worktree', sourceKind: 'explicit' },
+  ])('shares effective isolation defaults with check for $git', async ({ git, expected, sourceKind }) => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
     const file = path.join(dir, 'config.yaml');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', apply });
+    const source = stringify({ configVersion: 1, schema: 'semantic-model', git });
     fs.writeFileSync(file, source);
     const queried = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     const effective = JSON.parse(queried.stdout);
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     const report = JSON.parse(checked.stdout);
-    expect(effective.apply).toEqual({ defaultIsolation: expected });
+    expect(effective.git.isolation).toBe(expected);
     expect(report.effective).toEqual(effective);
-    expect(report.fields).toContainEqual(expect.objectContaining({ path: 'apply.defaultIsolation', value: expected, source: sourceKind }));
+    expect(report.fields).toContainEqual(expect.objectContaining({ path: 'git.isolation', value: expected, source: sourceKind }));
     for (const field of report.fields) {
       const actual = field.path.split('.').reduce((value: any, key: string) => value?.[key], effective);
       expect(field.value, field.path).toEqual(actual);
     }
-    const selected = await runCLI(['config', 'project', '--select', 'apply', '--json'], { cwd: tempDir });
-    expect(JSON.parse(selected.stdout)).toEqual({ apply: { defaultIsolation: expected } });
+    const selected = await runCLI(['config', 'project', '--select', 'git.isolation', '--json'], { cwd: tempDir });
+    expect(JSON.parse(selected.stdout)).toEqual({ git: { isolation: expected } });
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -427,16 +422,16 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
     const file = path.join(dir, 'config.yaml');
-    const source = stringify({ configVersion: 1, schema, rules: { unknown: ['Rule'], proposal: ['', 123, 'Valid'] } });
+    const source = stringify({ configVersion: 1, schema, hooks: { unknown: ['Rule'], 'proposal.before': ['', 123, 'Valid'] } });
     fs.writeFileSync(file, source);
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     const fields = checked.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(issue => issue.severity === 'error').map(issue => issue.field);
-    expect(fields).toEqual(expect.arrayContaining(['schema', 'rules.unknown', 'rules.proposal.0', 'rules.proposal.1']));
+    expect(fields).toEqual(expect.arrayContaining(['schema', 'hooks.unknown', 'hooks.proposal.before.0', 'hooks.proposal.before.1']));
     const effective = JSON.parse(checked.stdout).effective;
     expect(effective.schema).toBe('semantic-model');
-    expect(effective.rules.proposal).toEqual(['Valid']);
+    expect(effective.hooks['proposal.before']).toEqual(['Valid']);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -576,13 +571,13 @@ describe('config project command', () => {
     const configDir = path.join(tempDir, '.xirang');
     fs.mkdirSync(configDir);
     const configPath = path.join(configDir, 'config.yaml');
-    fs.writeFileSync(configPath, 'schema: semantic-model\nproseLanguage: 中文\nrules:\n  proposal: [Keep scope]\n  specs: [Keep behavior]\n');
-    const args = ['--json', '--select', 'proseLanguage', '--select', 'rules', '--artifact', 'proposal'];
+    fs.writeFileSync(configPath, 'schema: semantic-model\nproseLanguage: 中文\nhooks:\n  proposal.before: [Keep scope]\n  design.before: [Keep behavior]\n');
+    const args = ['--json', '--select', 'proseLanguage', '--select', 'hooks.proposal.before'];
     await runProjectCommand(args);
-    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ proseLanguage: '中文', rules: { proposal: ['Keep scope'] } });
-    fs.writeFileSync(configPath, 'schema: semantic-model\nproseLanguage: English\nrules: {}\n');
+    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ proseLanguage: '中文', hooks: { 'proposal.before': ['Keep scope'] } });
+    fs.writeFileSync(configPath, 'schema: semantic-model\nproseLanguage: English\nhooks: {}\n');
     await runProjectCommand(args);
-    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ proseLanguage: 'English', rules: {} });
+    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ proseLanguage: 'English' });
   });
 
   it.each([
@@ -590,19 +585,19 @@ describe('config project command', () => {
       const newline = ending === '\r\n' ? '\r\n' : '\n';
       return {
         context: `first line${newline}rules: context content only${ending}`,
-        rules: { proposal: [`first rule${newline}- still the same rule${ending}`] },
+        hooks: { 'proposal.before': [`first rule${newline}- still the same rule${ending}`] },
       };
     }),
-    { context: 'Use # Root as a heading', rules: { proposal: ['- Required rollback plan', 'Include: rollback plan', '# Keep this heading'] } },
-    { context: 'true', rules: { proposal: ['false', 'null', '123', '[]', '{key: value}', ' yes '] } },
-    { context: '', rules: { proposal: ['Keep the empty context'] } },
+    { context: 'Use # Root as a heading', hooks: { 'proposal.before': ['- Required rollback plan', 'Include: rollback plan', '# Keep this heading'] } },
+    { context: 'true', hooks: { 'proposal.before': ['false', 'null', '123', '[]', '{key: value}', ' yes '] } },
+    { context: '', hooks: { 'proposal.before': ['Keep the empty context'] } },
   ])('preserves scalar contents and boundaries in text and JSON (%j)', async selected => {
-    const source = { schema: 'semantic-model', ...selected, rules: { ...selected.rules, specs: ['Other artifact'] } };
+    const source = { schema: 'semantic-model', ...selected, hooks: { ...selected.hooks, 'design.before': ['Other artifact'] } };
     fs.mkdirSync(path.join(tempDir, '.xirang'), { recursive: true });
     const configPath = path.join(tempDir, '.xirang', 'config.yaml');
     const bytes = stringify(source);
     fs.writeFileSync(configPath, bytes);
-    const args = ['--select', 'context', '--select', 'rules', '--artifact', 'proposal'];
+    const args = ['--select', 'context', '--select', 'hooks.proposal.before'];
     await runProjectCommand([...args, '--json']);
     expect(JSON.parse(String(consoleLogSpy.mock.calls.at(-1)![0]))).toEqual(selected);
     await runProjectCommand(args);
@@ -621,11 +616,11 @@ describe('config project command', () => {
       fs.writeFileSync(path.join(dir, 'config.yaml'), stringify(config));
     }
     await runProjectCommand(['--json', '--select', 'git']);
-    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ git: { merge: { strategy }, branch: { deleteAfterArchive } } });
+    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ git: { isolation: 'ask', merge: { strategy }, branch: { deleteAfterArchive } } });
   });
 
   it('distinguishes absent optional fields from invalid selections', async () => {
-    await runProjectCommand(['--json', '--select', 'git.commitMessage.archive']);
+    await runProjectCommand(['--json', '--select', 'git.commitGuide']);
     expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
@@ -654,18 +649,15 @@ optimization:
   directionRetries: 1
 propose:
   smartRouting: false
-apply:
-  defaultIsolation: branch
 git:
-  commitMessage:
-    archive: docs/archive.md
-    merge: docs/merge.md
+  isolation: branch
+  commitGuide: docs/guide.md
   merge:
     strategy: squash
   branch:
     deleteAfterArchive: true
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - Keep it short
 `,
       'utf-8'
@@ -685,14 +677,10 @@ rules:
           definitionDepth: 2,
         },
       },
-      apply: {
-        defaultIsolation: 'branch',
-      },
+      extensions: ['git'],
       git: {
-        commitMessage: {
-          archive: 'docs/archive.md',
-          merge: 'docs/merge.md',
-        },
+        isolation: 'branch',
+        commitGuide: 'docs/guide.md',
         merge: {
           strategy: 'squash',
         },
@@ -700,13 +688,13 @@ rules:
           deleteAfterArchive: true,
         },
       },
-      rules: {
-        proposal: ['Keep it short'],
+      hooks: {
+        'proposal.before': ['Keep it short'],
       },
     });
   });
 
-  it.each([undefined, { schema: 'semantic-model' }, { schema: 'semantic-model', context: '' }, { schema: 'semantic-model', proseLanguage: '中文', rules: {} }])('keeps complete text and JSON config equivalent without absent optional fields (%j)', async configured => {
+  it.each([undefined, { schema: 'semantic-model' }, { schema: 'semantic-model', context: '' }, { schema: 'semantic-model', proseLanguage: '中文', hooks: {} }])('keeps complete text and JSON config equivalent without absent optional fields (%j)', async configured => {
     if (configured) {
       fs.mkdirSync(path.join(tempDir, '.xirang'), { recursive: true });
       fs.writeFileSync(path.join(tempDir, '.xirang', 'config.yaml'), stringify(configured));
@@ -715,15 +703,15 @@ rules:
     const json = JSON.parse(String(consoleLogSpy.mock.calls.at(-1)![0]));
     expect(json).toEqual({
       schema: 'semantic-model',
-      apply: { defaultIsolation: 'ask' },
+      extensions: ['git'],
       ...configured,
       ...(configured ? {
         decomposition: '.xirang/references/model/decomposition.md',
         reach: '.xirang/references/quality/reach.md',
       } : {}),
-      git: { merge: { strategy: 'no-ff' }, branch: { deleteAfterArchive: false } },
+      git: { isolation: 'ask', merge: { strategy: 'no-ff' }, branch: { deleteAfterArchive: false } },
       architecture: { outline: { definitionDepth: 2 } },
-      rules: {},
+      hooks: {},
     });
     await runProjectCommand([]);
     expect(parse(`${consoleLogSpy.mock.calls.at(-1)![0]}\n`)).toEqual(json);

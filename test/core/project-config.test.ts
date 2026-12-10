@@ -8,7 +8,6 @@ import {
   materializeProjectConfigDefaults,
   migrateProjectConfigDefaults,
   readProjectConfig,
-  validateConfigRules,
   type ProjectConfig,
 } from '../../src/core/project-config.js';
 import {
@@ -18,18 +17,17 @@ import {
 function gitConfig({
   strategy = 'no-ff',
   deleteAfterArchive = false,
-  commitMessage,
+  commitGuide,
+  isolation = 'ask',
 }: {
   strategy?: 'no-ff' | 'ff-only' | 'squash';
   deleteAfterArchive?: boolean;
-  commitMessage?: {
-    boundary?: string;
-    archive?: string;
-    merge?: string;
-  };
+  commitGuide?: string;
+  isolation?: 'ask' | 'branch' | 'worktree' | 'none';
 } = {}) {
   return {
-    ...(commitMessage ? { commitMessage } : {}),
+    isolation,
+    ...(commitGuide ? { commitGuide } : {}),
     merge: {
       strategy,
     },
@@ -58,7 +56,7 @@ describe('project-config', () => {
       const defaults = materializeProjectConfigDefaults({ schema: 'semantic-model' });
 
       expect(defaults).toEqual({
-        configVersion: 2,
+        configVersion: 3,
         schema: 'semantic-model',
         decomposition: '.xirang/references/model/decomposition.md',
         architecture: {
@@ -66,14 +64,12 @@ describe('project-config', () => {
             definitionDepth: 2,
           },
         },
-        apply: {
-          defaultIsolation: 'ask',
-        },
+        extensions: ['git'],
         git: gitConfig(),
       });
       expect(defaults).not.toHaveProperty('proseLanguage');
       expect(defaults).not.toHaveProperty('context');
-      expect(defaults).not.toHaveProperty('rules');
+      expect(defaults).not.toHaveProperty('hooks');
       expect(defaults).not.toHaveProperty('propose');
     });
 
@@ -85,11 +81,9 @@ describe('project-config', () => {
 
       expect(defaults.proseLanguage).toBe('zh-CN');
       expect(defaults).not.toHaveProperty('context');
-      expect(defaults).not.toHaveProperty('rules');
+      expect(defaults).not.toHaveProperty('hooks');
       expect(defaults).not.toHaveProperty('propose');
-      expect(defaults.apply).toEqual({
-        defaultIsolation: 'ask',
-      });
+      expect(defaults.git.isolation).toBe('ask');
     });
   });
 
@@ -285,11 +279,11 @@ proseLanguage: zh-CN
 context: |
   Tech stack: TypeScript, React
   API style: RESTful
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - Include rollback plan
     - Identify affected teams
-  semantic-delta:
+  semantic-delta.before:
     - Use Given/When/Then format
 `
         );
@@ -303,9 +297,9 @@ rules:
           proseLanguage: 'zh-CN',
           context: 'Tech stack: TypeScript, React\nAPI style: RESTful\n',
           git: gitConfig(),
-          rules: {
-            proposal: ['Include rollback plan', 'Identify affected teams'],
-            'semantic-delta': ['Use Given/When/Then format'],
+          hooks: {
+            'proposal.before': ['Include rollback plan', 'Identify affected teams'],
+            'semantic-delta.before': ['Use Given/When/Then format'],
           },
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -412,8 +406,8 @@ optimization:
 propose:
   smartRouting: false
   requireExplore: false
-apply:
-  defaultIsolation: worktree
+git:
+  isolation: worktree
 `;
         fs.writeFileSync(configPath, source);
 
@@ -423,10 +417,7 @@ apply:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
-          apply: {
-            defaultIsolation: 'worktree',
-          },
-          git: gitConfig(),
+          git: gitConfig({ isolation: 'worktree' }),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
         expect(fs.readFileSync(configPath, 'utf-8')).toBe(source);
@@ -439,10 +430,7 @@ apply:
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
 git:
-  commitMessage:
-    boundary: docs/boundary.md
-    archive: docs/archive.md
-    merge: docs/merge.md
+  commitGuide: docs/guide.md
   merge:
     strategy: squash
   branch:
@@ -459,11 +447,7 @@ git:
           git: gitConfig({
             strategy: 'squash',
             deleteAfterArchive: true,
-            commitMessage: {
-              boundary: 'docs/boundary.md',
-              archive: 'docs/archive.md',
-              merge: 'docs/merge.md',
-            },
+            commitGuide: 'docs/guide.md',
           }),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -503,14 +487,15 @@ git:
         expect(consoleWarnSpy).not.toHaveBeenCalled();
       });
 
-      it('rejects drive-relative template paths without discarding a valid sibling', () => {
+      it('ignores retired commit templates and points to the replacement field', () => {
         const dir = path.join(tempDir, '.xirang');
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, 'config.yaml'), [
           'git:', '  commitMessage:', '    boundary: C:templates/boundary.md',
           '    archive: ./D:templates/archive.md', '    merge: configs/merge.md', '',
         ].join('\n'));
-        expect(readProjectConfig(tempDir)?.git?.commitMessage).toEqual({ merge: 'configs/merge.md' });
+        expect(readProjectConfig(tempDir)?.git).not.toHaveProperty('commitMessage');
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('use git.commitGuide'));
       });
 
       it('should warn per invalid git field and keep valid siblings', () => {
@@ -544,19 +529,13 @@ git:
           'git.autoCommit is deprecated and ignored; archive handoff is always handled by the agent'
         );
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.archive.commitMessage.convention is deprecated and ignored; use git.commitMessage.archive for path overrides'
+          'git.archive.commitMessage.convention is deprecated and ignored; use git.commitGuide'
         );
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.merge.commitMessage.convention is deprecated and ignored; use git.commitMessage.merge for path overrides'
+          'git.merge.commitMessage.convention is deprecated and ignored; use git.commitGuide'
         );
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.commitMessage.boundary must be a POSIX relative path without ..'
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.commitMessage.archive must be a POSIX relative path without ..'
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.commitMessage.merge must be a POSIX relative path without ..'
+          'git.commitMessage is retired; use git.commitGuide'
         );
         expect(consoleWarnSpy).toHaveBeenCalledWith(
           'git.merge.strategy must be one of: no-ff, ff-only, squash'
@@ -590,8 +569,8 @@ context: Valid context here
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
 context: 123
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - Valid rule
 `
         );
@@ -603,8 +582,8 @@ rules:
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
-          rules: {
-            proposal: ['Valid rule'],
+          hooks: {
+            'proposal.before': ['Valid rule'],
           },
         });
         expect(consoleWarnSpy).toHaveBeenCalledWith(
@@ -644,7 +623,7 @@ context: Valid context
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
 context: Valid context
-rules: ["not", "an", "object"]
+hooks: ["not", "an", "object"]
 `
         );
 
@@ -658,7 +637,7 @@ rules: ["not", "an", "object"]
           git: gitConfig(),
         });
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("Invalid 'rules' field")
+          expect.stringContaining("hooks must be a mapping")
         );
       });
 
@@ -695,7 +674,7 @@ context: Valid context
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
 context: Valid context
-rules:
+hooks:
 `
         );
 
@@ -710,7 +689,7 @@ rules:
           git: gitConfig(),
         });
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("Invalid 'rules' field")
+          expect.stringContaining("hooks must be a mapping")
         );
       });
 
@@ -720,11 +699,11 @@ rules:
         fs.writeFileSync(
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - Valid rule
-  specs: "not an array"
-  design:
+  tasks.before: "not an array"
+  design.before:
     - Another valid rule
 `
         );
@@ -736,13 +715,13 @@ rules:
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
-          rules: {
-            proposal: ['Valid rule'],
-            design: ['Another valid rule'],
+          hooks: {
+            'proposal.before': ['Valid rule'],
+            'design.before': ['Another valid rule'],
           },
         });
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("Rules for 'specs' must be an array of strings")
+          expect.stringContaining("hooks.tasks.before must be an array of strings")
         );
       });
 
@@ -752,8 +731,8 @@ rules:
         fs.writeFileSync(
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - Valid rule
     - ""
     - Another valid rule
@@ -768,12 +747,12 @@ rules:
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
-          rules: {
-            proposal: ['Valid rule', 'Another valid rule'],
+          hooks: {
+            'proposal.before': ['Valid rule', 'Another valid rule'],
           },
         });
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("Rules for 'proposal' contain invalid or empty strings")
+          expect.stringContaining("hooks.proposal.before contains invalid or empty strings")
         );
       });
 
@@ -783,11 +762,11 @@ rules:
         fs.writeFileSync(
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - ""
     - ""
-  semantic-delta:
+  semantic-delta.before:
     - Valid rule
 `
         );
@@ -799,8 +778,9 @@ rules:
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
           git: gitConfig(),
-          rules: {
-            'semantic-delta': ['Valid rule'],
+          hooks: {
+            'proposal.before': [],
+            'semantic-delta.before': ['Valid rule'],
           },
         });
       });
@@ -1025,8 +1005,8 @@ context: |
         fs.writeFileSync(
           path.join(configDir, 'config.yaml'),
           `schema: semantic-model
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - "Use <template> tags in docs"
     - "Reference @mentions and #channels"
     - "Follow {variable} naming"
@@ -1035,65 +1015,12 @@ rules:
 
         const config = readProjectConfig(tempDir);
 
-        expect(config?.rules?.proposal).toEqual([
+        expect(config?.hooks?.['proposal.before']).toEqual([
           'Use <template> tags in docs',
           'Reference @mentions and #channels',
           'Follow {variable} naming',
         ]);
       });
-    });
-  });
-
-  describe('validateConfigRules', () => {
-    it('should return no warnings for valid artifact IDs', () => {
-      const rules = {
-        proposal: ['Rule 1'],
-        specs: ['Rule 2'],
-        design: ['Rule 3'],
-      };
-      const validIds = new Set(['proposal', 'specs', 'design', 'tasks']);
-
-      const warnings = validateConfigRules(rules, validIds, 'semantic-model');
-
-      expect(warnings).toEqual([]);
-    });
-
-    it('should warn about unknown artifact IDs', () => {
-      const rules = {
-        proposal: ['Rule 1'],
-        testplan: ['Rule 2'], // Invalid
-        documentation: ['Rule 3'], // Invalid
-      };
-      const validIds = new Set(['proposal', 'specs', 'design', 'tasks']);
-
-      const warnings = validateConfigRules(rules, validIds, 'semantic-model');
-
-      expect(warnings).toHaveLength(2);
-      expect(warnings[0]).toContain('Unknown artifact ID in rules: "testplan"');
-      expect(warnings[0]).toContain('Valid IDs for schema "semantic-model": design, proposal, specs, tasks');
-      expect(warnings[1]).toContain('Unknown artifact ID in rules: "documentation"');
-    });
-
-    it('should return warnings for all unknown artifact IDs', () => {
-      const rules = {
-        invalid1: ['Rule 1'],
-        invalid2: ['Rule 2'],
-        invalid3: ['Rule 3'],
-      };
-      const validIds = new Set(['proposal', 'specs']);
-
-      const warnings = validateConfigRules(rules, validIds, 'semantic-model');
-
-      expect(warnings).toHaveLength(3);
-    });
-
-    it('should handle empty rules object', () => {
-      const rules = {};
-      const validIds = new Set(['proposal', 'specs']);
-
-      const warnings = validateConfigRules(rules, validIds, 'semantic-model');
-
-      expect(warnings).toEqual([]);
     });
   });
 
@@ -1120,22 +1047,17 @@ rules:
           smartRouting: false,
           requireExplore: false,
         },
-        apply: {
-          defaultIsolation: 'worktree',
-        },
+        extensions: [],
         git: {
           ...gitConfig({
             strategy: 'squash',
             deleteAfterArchive: true,
-            commitMessage: {
-              archive: 'docs/archive.md',
-              merge: 'docs/merge.md',
-            },
+            commitGuide: 'docs/guide.md',
+            isolation: 'worktree',
           }),
         },
-        rules: {
-          proposal: ['  Rule 1  ', ' ', 'Rule 2'],
-          '  ': ['ignored'],
+        hooks: {
+          'proposal.before': ['  Rule 1  ', 'Rule 2'],
         },
       } as any);
 
@@ -1148,21 +1070,17 @@ rules:
             definitionDepth: 2,
           },
         },
-        apply: {
-          defaultIsolation: 'worktree',
-        },
+        extensions: [],
         git: {
           ...gitConfig({
             strategy: 'squash',
             deleteAfterArchive: true,
-            commitMessage: {
-              archive: 'docs/archive.md',
-              merge: 'docs/merge.md',
-            },
+            commitGuide: 'docs/guide.md',
+            isolation: 'worktree',
           }),
         },
-        rules: {
-          proposal: ['  Rule 1  ', 'Rule 2'],
+        hooks: {
+          'proposal.before': ['  Rule 1  ', 'Rule 2'],
         },
       });
     });

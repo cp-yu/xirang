@@ -1,6 +1,12 @@
 import { lstatSync } from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { XIRANG_DIR_NAME } from './config.js';
+
+export function resolveConfigReference(root: string, field: string, value: string) {
+  if (field === 'git.commitGuide' && value.startsWith('~/')) return path.resolve(os.homedir(), './' + value.slice(2));
+  return path.resolve(root, value);
+}
 
 function presentOrInaccessible(file: string): boolean {
   try {

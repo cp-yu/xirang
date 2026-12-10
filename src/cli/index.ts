@@ -16,6 +16,7 @@ import { CompletionCommand } from '../commands/completion.js';
 import { registerConfigCommand } from '../commands/config.js';
 import { registerQualityCommand } from '../commands/quality.js';
 import { registerWorkspaceCommands } from '../commands/workspace.js';
+import { registerHooksCommand } from '../commands/hooks.js';
 import { registerArchCommand } from '../commands/arch/index.js';
 import { registerCandidateCommand } from '../commands/candidate.js';
 import { registerRecordCommand } from '../commands/record.js';
@@ -105,6 +106,7 @@ program
 
 registerQualityCommand(program);
 registerWorkspaceCommands(program);
+registerHooksCommand(program);
 registerArchCommand(program);
 registerCandidateCommand(program);
 registerRecordCommand(program);
