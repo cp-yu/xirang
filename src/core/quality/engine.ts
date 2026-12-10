@@ -36,6 +36,7 @@ export type QualityStatus = keyof typeof qualityStatusDescriptions;
 type QualityStatusGap = keyof typeof qualityStatusGapDescriptions;
 
 export interface QualityRecord {
+  baseline?: { baseCommit: string; branchName: string; checkoutRoot: string };
   schemaVersion: 5;
   changeId: string;
   revision: number;
@@ -72,6 +73,11 @@ const storedReviewSchema = z.union([
 ]);
 const optOpinionSchema = optSchema.options[1].shape.opinions.element.extend({ recordedRevision });
 const qualityRecordSchema = z.object({
+  baseline: z.object({
+    baseCommit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
+    branchName: z.string().min(1),
+    checkoutRoot: z.string().refine(value => path.posix.isAbsolute(value) || path.win32.isAbsolute(value)),
+  }).strict().optional(),
   schemaVersion: z.literal(5), changeId: z.string().min(1), revision: z.number().int().nonnegative(),
   reviews: z.array(storedReviewSchema),
   opt: z.union([

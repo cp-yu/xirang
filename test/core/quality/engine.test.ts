@@ -16,6 +16,7 @@ import {
   transactQualityRecord,
 } from '../../../src/core/quality/engine.js';
 import { removeTempDir } from '../../helpers/quality-fixture.js';
+import { recordBaseline } from '../../../src/core/quality/baseline.js';
 
 import { renderDesignRecord } from '../../../src/core/record/document.js';
 
@@ -40,6 +41,32 @@ describe('quality v5 single-file protocol', () => {
   });
 
   afterEach(async () => removeTempDir(root));
+
+  it('excludes only Records routed to this Change', async () => {
+    const records = path.join(root, '.xirang', 'records');
+    await fs.mkdir(records);
+    await fs.writeFile(path.join(records, 'ours.md'), boundRecord('c1', 'ours'));
+    await fs.writeFile(path.join(records, 'theirs.md'), boundRecord('other', 'theirs'));
+    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ diagnostics: [{ path: '.xirang/records/theirs.md' }] });
+    await fs.rm(path.join(records, 'theirs.md'));
+    expect((await recordBaseline(root, changeDir)).baseCommit).toBe(commit);
+  });
+
+  it('records only with consent for outside changes, then verifies the checkout without moving the baseline', async () => {
+    await fs.writeFile(path.join(changeDir, 'proposal.md'), 'proposal');
+    const file = path.join(root, 'outside work');
+    await fs.writeFile(file, 'user edits');
+    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'DIRTY_BASELINE', diagnostics: [{ path: 'outside work' }] });
+    expect((await readQualityRecord(changeDir)).revision).toBe(0);
+    const saved = await recordBaseline(root, changeDir, true);
+    expect(saved.baseCommit).toBe(commit);
+    expect(await fs.readFile(file, 'utf8')).toBe('user edits');
+    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'advance'], { cwd: root });
+    expect(await recordBaseline(root, changeDir)).toEqual(saved);
+    await execFileAsync('git', ['switch', '-qc', 'different-checkout-branch'], { cwd: root });
+    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'BASELINE_CHECKOUT_MISMATCH' });
+    expect(await readQualityRecord(changeDir)).toMatchObject({ revision: 1, baseline: saved });
+  });
 
   it('uses one record with revision CAS, serialized writers and atomic replacement', async () => {
     const legacySnapshot = Buffer.from('legacy snapshot bytes\n');

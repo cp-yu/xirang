@@ -16,12 +16,22 @@ import { conflictingInputSources, invalidQualityChange, invalidRevision, missing
 import { commandSchemas, qualityOptionMetadata, reviewKindSchema } from '../core/quality/command-schema.js';
 import { renderQualityCommandHelp, renderQualityStatusHelp } from '../core/quality/protocol.js';
 import { validateChangeExists } from './workflow/shared.js';
+import { recordBaseline } from '../core/quality/baseline.js';
 
 type QualityOptions = { input?: string; from?: string; json?: boolean; version?: string };
 
 export function registerQualityCommand(program: Command): void {
   const quality = program.command('quality').description('Record commit-bound Review, Opt disposition and Seal opinions')
     .option('--no-color', 'Disable color output');
+
+  quality.command('baseline <change-name>').description('Record or verify the Change checkout baseline')
+    .option('--include-dirty', 'Include existing uncommitted paths')
+    .option('--json', 'Print baseline as JSON')
+    .action((name, options) => run(async () => {
+      const { projectRoot, changeDir } = await resolveContext(name);
+      console.log(JSON.stringify(await recordBaseline(projectRoot, changeDir, options.includeDirty)));
+      return 0;
+    }));
 
   quality.command('review <change-name>').addHelpText('after', () => `\n${renderQualityCommandHelp('review')}`)
     .option(qualityOptionMetadata.version.flags, qualityOptionMetadata.version.label)
@@ -76,6 +86,7 @@ async function status(name: string, options: { history?: boolean }): Promise<num
   const context = await resolveContext(name);
   const result = await readQualityRecordStatus(context.changeDir, context.projectRoot);
   const { record, ...summary } = result;
+  const baseline = record.baseline;
   const reviews: Record<string, { result: 'PASS' | 'FAIL'; commit: string; basedOn?: string }> = Object.fromEntries(reviewKindSchema.options.flatMap(kind => {
     const last = record.reviews.filter(r => r.reviewKind === kind).at(-1);
     return last ? [[kind, { result: last.result, commit: last.commit }]] : [];
@@ -83,7 +94,7 @@ async function status(name: string, options: { history?: boolean }): Promise<num
   const clarification = latestEffectiveClarification(record.reviews);
   if (clarification) reviews.clarification = { result: clarification.result, commit: clarification.commit, basedOn: clarification.basedOn };
   const latestOpt = record.opt?.disposition === 'delivered' ? record.opt.opinions.at(-1) : undefined;
-  console.log(JSON.stringify({ ...summary, reviews, opt: record.opt ? { disposition: record.opt.disposition, ...(latestOpt ? { baseCommit: latestOpt.baseCommit, resultCommit: latestOpt.resultCommit } : {}) } : null, seal: record.seal ? { commit: record.seal.commit } : null, ...(options.history ? { record } : {}) }));
+  console.log(JSON.stringify({ ...summary, baseline, reviews, opt: record.opt ? { disposition: record.opt.disposition, ...(latestOpt ? { baseCommit: latestOpt.baseCommit, resultCommit: latestOpt.resultCommit } : {}) } : null, seal: record.seal ? { commit: record.seal.commit } : null, ...(options.history ? { record } : {}) }));
   return 0;
 }
 

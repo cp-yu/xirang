@@ -1,0 +1,13 @@
+{
+  "baseline": {
+    "baseCommit": "7d71dce3d35ad9a82f152d6655554f4d93cef3f3",
+    "branchName": "hook-extensions-and-git-adapter",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 5,
+  "changeId": "hook-extensions-and-git-adapter",
+  "revision": 1,
+  "reviews": [],
+  "opt": null,
+  "seal": null
+}
