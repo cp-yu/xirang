@@ -66,6 +66,8 @@ stageRules:
     - Agent 提示词的含义与措辞不写持久测试，由你与 Reviewer 读生成后的工作面，一次性评估其合理性及与 Contract 的一致性。持久测试只覆盖生成器的确定性行为：生成哪些文件、片段拼装、reference 可达性、各工具的命令名渲染、本身即协议的字面量。改动涉及的测试里已有的提示词措辞断言，顺手删除。
   reviewer:
     - Agent 提示词的含义与措辞由你读生成后的工作面，一次性评估其合理性及与 Contract 的一致性；不要求、不试探针对措辞的持久测试。
+  archive:
+    - 交付归档且 Git 交接完成后，回顾本次 Change，将值得 Xirang 自优化的点连同证据记入 `docs/reflection/` 并单独提交；没有则说明。
 proseLanguage: 中文
 git:
   merge:
