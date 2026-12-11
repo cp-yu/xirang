@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 5,
+  "revision": 6,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -76,6 +76,20 @@
         "QUESTION [project-config-loading / Business Logic: “按已启用扩展声明确认命名空间归属”] 两个已启用扩展 alpha、beta 均声明 demo 时，config check 退出 0，只报告 `scope: extension beta`。实现以命名空间为 Map 键，后登记者覆盖前者。契约明确规定了 hook 内容的拼接顺序，但没有规定命名空间可共享、必须唯一或由后者接管。本次按单个声明者判定，未将重复声明另计为阻断。若允许共享，详细报告需体现实际声明者；若要求唯一，检查需指出冲突。见 src/core/hooks/load.ts:14–24，src/core/config-check.ts:94–99。"
       ],
       "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "77431c5af6e2d884a2cd6addfb56ad7ecf84fd50",
+      "result": "FAIL",
+      "summary": "上次五项阻断的原始反例均已修复，命名空间问题也已按用户裁决解决。A.Demo 和 B.Demo 在两种启用顺序下保持独立，旧 configNamespace 声明被拒绝；共享 YAML 目标可能改变无关配置时，update 现在保留原字节和版本。282 项定向测试通过。复审仍发现五项可复现的问题，其中影响最大的是，同一次查询仅多选一个扩展字段，就能改变 git.isolation 返回的值和结构。复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [project-config-loading / Business Logic: 扩展字段按启用声明确认归属，内置 git.isolation 沿用] — 启用名为 `git.review` 的扩展后，check 和完整投影均承认其 `Demo: quick`。单选 `git.review.Demo` 却退出 1，同时选择 `B.Demo` 又能读到原值。`hooks.review` 和 `configVersion.scoring` 同样复现。若扩展名恰为 `git.isolation`，单选该路径返回内置 `worktree`，加选 `B.Demo` 后同一路径返回扩展对象，内置值消失。原因是是否读取清单取决于所有选择项的首段，而读取后又优先匹配最长扩展名。普通 A、B 和 `acme.quality` 的选择均正确；现有测试只覆盖这些无核心前缀的名称。见 src/commands/config.ts:103–107、131–165，src/core/project-config.ts:143–145，test/integration/hooks-command.test.ts:113–133。Recurs: f32d492a1652723256ed1449014f7a1ce1916bb1。带点名称的修正遗漏了核心前缀和混合查询。",
+        "CRITICAL [config-command / Edge Cases and Exception Handling: 合法但未配置的可选字段是有效空查询] — 项目启用了声明 `name: A` 的扩展，未写顶层 A 配置。`config check` 确认配置有效，但 `config project --select A --json` 退出 1；同时选择已有 context，也得不到 context。换成 `acme.quality` 结果相同。显式写入 `A: {}` 后查询正常。清单已足以确认顶层键的身份，但实现只从已有有效值中寻找扩展键，丢失了“已声明、未赋值”的状态。此结论只涉及清单明确声明的顶层键。见 src/core/hooks/manifest.ts:16–24，src/core/project-config.ts:451–456，src/commands/config.ts:131–157。现有集成测试覆盖已赋值和清单损坏，未区分合法缺省与非法路径。见 test/integration/hooks-command.test.ts:79–105。",
+        "CRITICAL [config-command / Business Logic: 可重复 --select 保留原嵌套结构] — 当 `A.Demo` 是含两条记录的数组时，完整选择得到数组。分别选择 `A.Demo.0.mode`、`A.Demo.1.mode` 均被 CLI 接受，但一起选择后得到 `{\"A\":{\"Demo\":{\"0\":{\"mode\":\"quick\"},\"1\":{\"mode\":\"strict\"}}}}`，数组变成了对象。单选第一个元素也产生同样的类型变化。选择器允许遍历数组下标，构造返回值时却把所有中间容器初始化为普通对象。现有测试中的扩展子字段均为标量，无法发现这个结果差异。见 src/commands/config.ts:138–150，src/core/config-schema.ts:94–107，test/integration/hooks-command.test.ts:118–131。",
+        "CRITICAL [workspace-update / Business Logic: 迁移受影响键的说明时保留文字与原有效意图] — 在 `configVersion:` 后写 `# first check the installed version`，在下一行的值 `2` 后写 `# then select the upgrade`，update 成功升到 v3，却把 `then` 一行放在 `first` 之前。v1 的 decomposition 迁移也复现。单条说明已能正确移到键上方。多条说明按源顺序读取，却逐条插入相同偏移，后插入的排在前面；写回校验仅比较解码值。现有测试每个键只有一条说明。见 src/core/config-migration.ts:279–295、324–332，test/core/config-v3-migration.test.ts:92–96。Recurs: f32d492a1652723256ed1449014f7a1ce1916bb1。上次遗漏的注释位置已覆盖，但此次修正颠倒了同一键的说明顺序。",
+        "CRITICAL [workspace-update / Business Logic: 无法安全迁移时报告可定位的字段与原因] — 在 YAML 1.1 的 `apply` 映射内通过合并键提供 `defaultIsolation: worktree`，update 正确保留原字节和 v2 版本，诊断却指向原文件中不存在的 `git`，也未说明旧字段来自合并。以别名提供内层 `defaultIsolation` 键时结果相同。根层继承的 stageRules、rules、apply.defaultIsolation 现在均能准确定位。内层情况因实现只检查显式 `defaultIsolation` 而跳过，直到比较预期目标时才以 `git` 报错。新测试仅断言根层继承的诊断。见 src/core/config-migration.ts:47–76、138–142，test/core/config-v3-migration.test.ts:98–103。Recurs: f32d492a1652723256ed1449014f7a1ce1916bb1。拒写保护有效，字段定位仍有遗漏。"
+      ],
+      "recordedRevision": 6
     }
   ],
   "opt": null,

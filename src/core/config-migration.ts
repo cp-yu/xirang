@@ -73,7 +73,12 @@ function migrateHookConfig(content: string) {
     }
     const from = field.value;
     if (!isMap(from) || !from.range || !isScalar(field.key) || !field.key.range) throw new Error(source + ': expected explicit mapping');
-    if (source === 'apply' && !from.has('defaultIsolation')) continue;
+    if (source === 'apply' && !from.has('defaultIsolation')) {
+      if (Object.hasOwn(decoded.apply, 'defaultIsolation')) {
+        throw new Error('apply.defaultIsolation: cannot relocate an inherited or aliased field');
+      }
+      continue;
+    }
     if (root.flow || from.anchor || field.key.commentBefore || field.key.range[0] !== content.lastIndexOf('\n', field.key.range[0] - 1) + 1) {
       throw new Error(source + ': cannot safely move mapping with surrounding layout');
     }
@@ -280,15 +285,21 @@ function replaceEffectiveScalar(content: string, field: string, value: string | 
     const suffix = token?.type === 'block-scalar' ? token.props : token && 'end' in token ? token.end : [];
     const pair = pairs.at(-1)?.srcToken;
     const comments = [...(pair?.sep ?? []), ...(suffix ?? [])].filter(t => t.type === 'comment');
-    for (const comment of comments) {
-      if (!('source' in comment)) throw new Error(field + ': cannot locate comment');
+    if (comments.length) {
       const keyStart = pair?.start.find(t => ['explicit-key-ind', 'tag', 'anchor'].includes(t.type))?.offset ?? pair?.key?.offset;
       if (keyStart === undefined || !isMap(document.contents) || document.contents.flow) throw new Error(field + ': cannot safely move comment');
       const line = content.lastIndexOf('\n', keyStart - 1) + 1;
       const indent = content.slice(line, keyStart);
       if (!/^ *$/.test(indent)) throw new Error(field + ': cannot safely locate key line');
       const newline = content.includes('\r\n') ? '\r\n' : '\n';
-      edits.push({ start: line, end: line, text: indent + comment.source + newline });
+      const header = comments.map(comment => {
+        if (!('source' in comment)) throw new Error(field + ': cannot locate comment');
+        return indent + comment.source + newline;
+      }).join('');
+      edits.push({ start: line, end: line, text: header });
+    }
+    for (const comment of comments) {
+      if (!('source' in comment)) throw new Error(field + ': cannot locate comment');
       const until = comment.offset + comment.source.length;
       const spaceStart = comment.offset - (content.slice(0, comment.offset).match(/[ \t]*$/)?.[0].length ?? 0);
       if (comment.offset >= start && comment.offset < end) spelling = content.slice(start, spaceStart) + content.slice(until, end);

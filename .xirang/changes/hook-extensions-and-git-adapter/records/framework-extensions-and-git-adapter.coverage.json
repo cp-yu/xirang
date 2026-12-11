@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "framework-extensions-and-git-adapter.md",
-  "sourceVersion": "9afbdb076086cd7b4598f6956991b8c9c4da8eae5c06c97bcc1ad16ad6bfec83",
-  "targetFingerprint": "be4d0c96c730a8d9b86d3effd34cbba5b7f4a721dc9b26b52c2d1948f3fa9c6c",
-  "recordedAt": "2026-12-11T04:36:05.849Z",
+  "sourceVersion": "30173f89436cb8701af52836c051fdcce0bad16f2bd918b33ecae383137505d9",
+  "targetFingerprint": "377139d5ad5868d25147c46704043604dfa83dadd3a914d71419789c230f7ff3",
+  "recordedAt": "2026-12-11T04:51:34.070Z",
   "entries": [
     {
       "identity": "change-goal",
@@ -8044,6 +8044,36 @@
           "quote": "以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。"
         }
       ]
+    },
+    {
+      "identity": "reserved-extension-prefix",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "第三方扩展名首段及错误诊断",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "第三方扩展名的首段 SHALL 避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀"
+        },
+        {
+          "detail": "内置 git 配置归属",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "内置 `git` 使用 `git.*`"
+        },
+        {
+          "detail": "混合查询与非核心前缀名称",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo`、`acme.quality.Demo` 可按各自扩展名查询"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -9631,5 +9661,5 @@
       }
     }
   ],
-  "checksum": "0832772b25d989370616aeb7f9067c3697a65e0058cbc80020c3e4c86956e205"
+  "checksum": "045f6ab95c0077c5792aa953d0a48156862dff6a67414a924ce927c1e85fdf78"
 }

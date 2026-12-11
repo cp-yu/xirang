@@ -132,3 +132,39 @@ it('keeps identically named fields independent under each manifest name', async 
   await fs.writeFile(path.join(root, 'first/extension.yaml'), stringify({ name: 'A', configNamespace: 'old', hooks: {} }));
   await expect(cliRun('extensions', 'check', './first')).rejects.toMatchObject({ stderr: expect.stringContaining('configNamespace') });
 });
+
+it('omits a declared but unset extension and preserves array positions across repeated selections', async () => {
+  const project = async (...keys: string[]) => JSON.parse((await exec(process.execPath, [cli, 'config', 'project', '--json', ...keys.flatMap(key => ['--select', key])], { cwd: root })).stdout);
+  const config = path.join(root, '.xirang/config.yaml');
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first'], context: 'core' }));
+  expect(await project('first')).toEqual({});
+  expect(await project('first', 'context')).toEqual({ context: 'core' });
+  const Demo = [{ mode: 'quick', private: 1 }, { mode: 'strict', private: 2 }];
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first'], first: { Demo } }));
+  expect(await project('first.Demo.1.mode')).toEqual({ first: { Demo: [null, { mode: 'strict' }] } });
+  expect(await project('first.Demo.1.mode', 'first.Demo.0.mode')).toEqual({ first: { Demo: [{ mode: 'quick' }, { mode: 'strict' }] } });
+  expect(await project('first.Demo', 'first.Demo.1.mode')).toEqual({ first: { Demo } });
+});
+
+it('rejects a third-party reserved prefix without changing core selections in mixed queries', async () => {
+  const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
+  await cliRun('setup', '--tools', 'none');
+  const manifest = path.join(root, 'first', 'extension.yaml');
+  await fs.writeFile(path.join(root, 'second', 'extension.yaml'), stringify({ name: 'B', hooks: {} }));
+  const git = { isolation: 'worktree' };
+  const B = { Demo: 'quick' };
+  await fs.writeFile(path.join(root, '.xirang/config.yaml'), stringify({ configVersion: 3, extensions: ['./first', './second'], git, B, 'git.isolation': { Demo: 'other' } }));
+  for (const name of ['git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review']) {
+    await fs.writeFile(manifest, stringify({ name, hooks: {} }));
+    await expect(cliRun('extensions', 'check', './first')).rejects.toMatchObject({ stderr: expect.stringContaining(`reserved configuration prefix '${name.split('.')[0]}'`) });
+  }
+  await fs.writeFile(manifest, stringify({ name: 'git.isolation', hooks: {} }));
+  await expect(cliRun('config', 'check', '--json')).rejects.toMatchObject({ stderr: expect.stringContaining("reserved configuration prefix 'git'") });
+  const project = async (...keys: string[]) => JSON.parse((await cliRun('config', 'project', '--json', ...keys.flatMap(key => ['--select', key]))).stdout);
+  expect(await project('git.isolation')).toEqual({ git });
+  expect(await project('git.isolation', 'B.Demo')).toEqual({ git, B });
+  expect(await project('B.Demo', 'git.isolation')).toEqual({ git, B });
+  expect(await project()).not.toHaveProperty(['git.isolation']);
+  await cliRun('extensions', 'check', 'git');
+  await cliRun('extensions', 'check', './.xirang/extensions/git');
+});

@@ -19,7 +19,7 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
     const report = (error: unknown, point?: string) => onError(new Error('Cannot read extension ' + ref + (point ? ' for hook ' + point : '') + ' (' + filename + '): ' + (error as Error).message + '. Inform the user.', { cause: error }));
     let ext: ReturnType<typeof readExtensionManifest>;
     try {
-      ext = readExtensionManifest(directory);
+      ext = readExtensionManifest(root, directory);
       namespaces.add(ext.name);
     } catch (error) {
       report(error, only);

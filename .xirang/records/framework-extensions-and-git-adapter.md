@@ -629,6 +629,10 @@ entries:
     nature: normative
     decision: accepted
     content: 用户确认以 extension.yaml 的 name 作为扩展配置顶层键，退役独立 configNamespace 声明。A 扩展和 B 扩展都有 Demo 字段时，分别以 A.Demo 和 B.Demo 配置、投影和查询；二者各有自己的值且不依赖启用顺序。内置 Git 沿用 git.isolation 等路径。
+  - identity: reserved-extension-prefix
+    nature: normative
+    decision: accepted
+    content: 用户选择保留核心前缀。第三方扩展名的首段不能是 git、hooks、configVersion 等框架保留字段，声明检查指出冲突；内置 git 继续拥有 git.*。git.isolation 在单选及与 B.Demo 一起选择时均为内置隔离策略。A.Demo、B.Demo 和 acme.quality.Demo 仍可按扩展名独立查询。
 structure:
   elements:
     - identity: extensions

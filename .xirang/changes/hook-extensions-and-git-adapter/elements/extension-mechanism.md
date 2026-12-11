@@ -36,7 +36,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 读取指令按表中的入口交付：`explore/summary.md` 在 “Before a ready Summary:” 前及交接末尾；`propose/closing.md` 在第 10 步开头及第 12 步后；Snack 在结束总结前；`apply/implementation.md` 在委派前保证检查开头；`quality/optimization.md` 与 `quality/seal.md` 在标题后。定点修订另在 `apply/design-revision.md` 读取 `propose.before`。不在 `.xirang/hooks/` 写内容副本；config 与 setup 的引导指向 `.xirang/hooks.md`。
 
-**扩展声明与启用。** 项目配置的 `extensions` SHALL 按顺序列出启用的扩展：内置扩展按名称引用，项目扩展按目录路径引用。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。项目配置的 `hooks` 是项目自身的内联内容：hook 点 → 字符串数组。
+**扩展声明与启用。** 项目配置的 `extensions` SHALL 按顺序列出启用的扩展：内置扩展按名称引用，项目扩展按目录路径引用。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。第三方扩展名的首段 SHALL 避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo`、`acme.quality.Demo` 可按各自扩展名查询。内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。项目配置的 `hooks` 是项目自身的内联内容：hook 点 → 字符串数组。
 
 **合并。** 同一 hook 点的内容 SHALL 先按 `extensions` 的列表顺序拼接各扩展的知识文件，再追加项目 `hooks` 中的内联内容；每段前加来源标题 `**Additional guidance from \`<source>\`:**`，`<source>` 为扩展名或 `project hooks`。内容只追加到内置指导之后，不替换内置指导；Philosophy 中不属于默认值的事项（已确认意图、用户授权、门禁、协议格式、角色写入边界与关键路径保证的可信证据）不因注入内容改变。`.before` 内容从该点起适用；需要先于后续工作完成的动作由注入内容自行写明。
 

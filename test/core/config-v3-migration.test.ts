@@ -90,9 +90,9 @@ it.each([
 });
 
 it('moves comments between changed keys and their scalar values', () => {
-  fs.writeFileSync(file, 'configVersion: # history\n  1\ndecomposition: # policy\n  xirang-semantic-refinement.md\n');
+  fs.writeFileSync(file, 'configVersion: # history\n  1 # verify version\ndecomposition: # policy\n  xirang-semantic-refinement.md # verify path\n');
   expect(migrateProjectConfigDefaults(root).status).toBe('updated');
-  expect(fs.readFileSync(file, 'utf8')).toContain('# history\nconfigVersion:\n  3\n# policy\ndecomposition:\n  .xirang/references/model/decomposition.md');
+  expect(fs.readFileSync(file, 'utf8')).toContain('# history\n# verify version\nconfigVersion:\n  3\n# policy\n# verify path\ndecomposition:\n  .xirang/references/model/decomposition.md');
 });
 
 it.each(['stageRules: {apply: [one]}', 'rules: {tasks: [two]}', 'apply: {defaultIsolation: worktree}'])('reports the inherited field that cannot be moved (%s)', value => {
@@ -106,4 +106,11 @@ it('reports a retained commit policy supplied by a YAML merge', () => {
   fs.writeFileSync(file, '%YAML 1.1\n---\nconfigVersion: 2\n<<: {git: {commitMessage: {archive: policy.md}}}\n');
   expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'updated', changes: expect.arrayContaining([expect.stringMatching(/git.commitMessage.*git.commitGuide/)]) });
   expect(parse(fs.readFileSync(file, 'utf8')).git.commitMessage.archive).toBe('policy.md');
+});
+
+it.each(['apply: {<<: {defaultIsolation: worktree}}', 'context: &key defaultIsolation\napply: {*key : worktree}'])('identifies the effective nested source in an unsafe migration', body => {
+  const source = '%YAML 1.1\n---\nconfigVersion: 2\n' + body + '\n';
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringMatching(/apply\.defaultIsolation.*inherited or aliased/) });
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
 });

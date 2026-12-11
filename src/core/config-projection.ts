@@ -59,7 +59,7 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
 
 
   return {
-    ...config[extensionConfigValues],
+    ...Object.fromEntries(Object.entries(config[extensionConfigValues] ?? {}).filter(([, value]) => value !== undefined)),
     configVersion: config.configVersion,
     schema: normalizeString(config.schema) ?? 'semantic-model',
     proseLanguage: normalizeString(config.proseLanguage),

@@ -20,7 +20,7 @@ import {
   validateConfig,
   DEFAULT_CONFIG,
 } from '../core/config-schema.js';
-import { readProjectConfig, isExtensionConfigKey, ProjectConfigSchema, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
+import { readProjectConfig, extensionConfigValues, isExtensionConfigKey, ProjectConfigSchema, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
 import { hookNames } from '../core/hooks/registry.js';
 import { normalizeProjectConfig } from '../core/config-projection.js';
 
@@ -40,6 +40,22 @@ function isProjectSelection(key: string): boolean {
     if (!(field instanceof z.ZodObject) || !Object.hasOwn(field.shape, part)) return false;
     field = field.shape[part];
   }
+  return true;
+}
+
+/** Preserve source container types and array positions for repeated selections. */
+function projectExtensionPath(result: Record<string, unknown>, namespace: string, root: unknown, parts: string[]): boolean {
+  let source = root;
+  let target = result;
+  let key = namespace;
+  for (const part of parts) {
+    if (!part || part === 'prototype' || part in Object.prototype || !source || typeof source !== 'object' || !Object.hasOwn(source, part)) return false;
+    if (Array.isArray(source) && !/^(0|[1-9]\d*)$/.test(part)) return false;
+    target = (target[key] ??= Array.isArray(source) ? [] : {}) as Record<string, unknown>;
+    source = (source as Record<string, unknown>)[part];
+    key = part;
+  }
+  target[key] = structuredClone(source);
   return true;
 }
 
@@ -103,8 +119,10 @@ export function registerConfigCommand(program: Command): void {
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const report = (message: string, code: string) => console.error(options.json
         ? JSON.stringify({ code, message }) : message);
-      const includeExtensions = !options.read && (!options.select.length || options.select.some(key => isExtensionConfigKey(key.split('.')[0])));
-      const normalized = normalizeProjectConfig(readProjectConfig(process.cwd(), message => report(message, 'CONFIG_WARNING'), includeExtensions));
+      const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
+      const config = readProjectConfig(process.cwd(), message => report(message, 'CONFIG_WARNING'), includeExtensions);
+      const normalized = normalizeProjectConfig(config);
+      const extensionFields = config?.[extensionConfigValues] ?? {};
       if (options.read) {
         const key = options.read;
         const file = key === 'git.commitGuide' ? normalized.git.commitGuide : normalized[key];
@@ -132,24 +150,15 @@ export function registerConfigCommand(program: Command): void {
       if (options.select.length) {
         result = {};
         for (const key of options.select) {
-          const namespace = Object.keys(normalized).filter(name => isExtensionConfigKey(name) && (key === name || key.startsWith(name + '.')))
+          const namespace = Object.keys(extensionFields).filter(name => key === name || key.startsWith(name + '.'))
             .sort((a, b) => b.length - a.length)[0];
           if (namespace) {
             const suffix = key.slice(namespace.length + 1);
-            let value: unknown = (normalized as unknown as Record<string, unknown>)[namespace];
-            const found = !suffix || suffix.split('.').every(part => {
-              if (!part || part === 'prototype' || part in Object.prototype || !value || typeof value !== 'object' || !Object.hasOwn(value, part)) return false;
-              value = (value as Record<string, unknown>)[part];
-              return true;
-            });
-            if (found && key !== namespace + '.') {
-              if (!suffix) result[namespace] = value;
-              else {
-                const fields = (result[namespace] ??= {}) as Record<string, unknown>;
-                setNestedValue(fields, suffix, value);
-              }
+            if (!suffix && key === namespace) {
+              if (extensionFields[namespace] !== undefined) result[namespace] = structuredClone(extensionFields[namespace]);
               continue;
             }
+            if (suffix && projectExtensionPath(result, namespace, extensionFields[namespace], suffix.split('.'))) continue;
           }
           if (!isProjectSelection(key)) {
             report(`Invalid effective configuration field '${key}'`, 'INVALID_CONFIG_SELECTION');

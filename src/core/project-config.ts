@@ -141,8 +141,9 @@ export const IGNORED_PROJECT_CONFIG_PATHS = [
 ] as const;
 
 export function isExtensionConfigKey(key: string) {
-  return !Object.hasOwn(ProjectConfigSchema.shape, key) && !(key in Object.prototype) &&
-    !IGNORED_PROJECT_CONFIG_PATHS.some(path => path.split('.')[0] === key);
+  const [prefix] = key.split('.');
+  return !Object.hasOwn(ProjectConfigSchema.shape, prefix) && !(prefix in Object.prototype) &&
+    !IGNORED_PROJECT_CONFIG_PATHS.some(path => path.split('.')[0] === prefix);
 }
 
 export const extensionConfigValues = Symbol('extensionConfigValues');
@@ -451,8 +452,8 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
 export function addExtensionConfigValues(config: ProjectConfig, raw: unknown, namespaces: ReadonlySet<string>) {
   if (!isPlainRecord(raw)) return;
   for (const key of namespaces) {
-    if (Object.hasOwn(raw, key) && isExtensionConfigKey(key)) {
-      (config[extensionConfigValues] ??= Object.create(null))[key] = raw[key];
+    if (isExtensionConfigKey(key)) {
+      (config[extensionConfigValues] ??= Object.create(null))[key] = Object.hasOwn(raw, key) ? raw[key] : undefined;
     }
   }
 }
