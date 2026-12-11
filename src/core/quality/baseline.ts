@@ -1,10 +1,24 @@
 import { execFile } from 'node:child_process';
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { listBoundRecords } from '../record/workspace.js';
 import { QualityEngineError, readQualityRecord, transactQualityRecord } from './engine.js';
 
 const exec = promisify(execFile);
+
+export async function canonicalPath(target: string): Promise<string> {
+  try { return await fs.realpath(target); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return path.resolve(target);
+  }
+}
+
+export function pathIsWithin(root: string, target: string): boolean {
+  const relative = path.relative(root, target);
+  return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
+}
 
 export async function gitOutput(cwd: string, args: string[]): Promise<string> {
   try {
@@ -17,13 +31,18 @@ export async function gitOutput(cwd: string, args: string[]): Promise<string> {
 export async function checkoutIdentity(cwd: string) {
   const root = await gitOutput(cwd, ['rev-parse', '--show-toplevel']);
   const branch = await gitOutput(cwd, ['branch', '--show-current']);
-  return { checkoutRoot: path.normalize(root.replace(/\r?\n$/, '')), branchName: branch.trimEnd() };
+  return { checkoutRoot: await canonicalPath(root.trimEnd()), branchName: branch.trimEnd() };
 }
 
 export async function dirtyPaths(cwd: string): Promise<string[]> {
   // Without rename detection, both sides of a move are checked independently.
   const output = await gitOutput(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
   return output.split('\0').filter(Boolean).map(item => item.slice(3));
+}
+
+async function dirtyAbsolutePaths(root: string): Promise<Array<{ name: string; absolute: string }>> {
+  const checkoutRoot = await canonicalPath(root);
+  return Promise.all((await dirtyPaths(root)).map(async name => ({ name, absolute: await canonicalPath(path.resolve(checkoutRoot, name)) })));
 }
 
 export async function recordBaseline(projectRoot: string, changeDir: string, includeDirty = false) {
@@ -39,11 +58,10 @@ export async function recordBaseline(projectRoot: string, changeDir: string, inc
   if (!checkout.branchName) throw new QualityEngineError('DETACHED_BASELINE', 'Recording a baseline requires a named Git branch.');
   if (!includeDirty) {
     const records = await listBoundRecords(projectRoot, path.basename(changeDir));
-    const relative = (absolute: string) => path.relative(checkout.checkoutRoot, absolute).split(path.sep).join('/');
-    const allow = new Set(records.map(r => relative(r.absolutePath)));
-    const prefix = relative(changeDir) + '/';
-    const other = (await dirtyPaths(checkout.checkoutRoot)).filter(name => !name.startsWith(prefix) && !allow.has(name));
-    if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other), other.map(name => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
+    const canonicalChange = await canonicalPath(changeDir);
+    const allow = new Set(await Promise.all(records.map(r => canonicalPath(r.absolutePath))));
+    const other = (await dirtyAbsolutePaths(checkout.checkoutRoot)).filter(({ absolute }) => !pathIsWithin(canonicalChange, absolute) && !allow.has(absolute));
+    if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other.map(({ name }) => name)), other.map(({ name }) => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
   }
   const baseline = { ...checkout, baseCommit: (await gitOutput(projectRoot, ['rev-parse', '--verify', 'HEAD^{commit}'])).trim() };
   await transactQualityRecord(changeDir, current.revision, record => ({ ...record, baseline }));

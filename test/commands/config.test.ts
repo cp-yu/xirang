@@ -225,7 +225,8 @@ describe('config command integration', () => {
     const errors = result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line));
     expect(errors).toContainEqual(expect.objectContaining({ code, severity: 'error' }));
     expect(errors.filter(issue => issue.agentPrompt)).toHaveLength(1);
-    expect(errors.at(-1)).toMatchObject({ path: file, tip: expect.any(String), agentPrompt: expect.stringContaining('xirang config check') });
+    const reportedPath = path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
+    expect(errors.at(-1)).toMatchObject({ path: reportedPath, tip: expect.any(String), agentPrompt: expect.stringContaining('xirang config check') });
     if (source === undefined) expect(fs.existsSync(file)).toBe(false);
     else expect(fs.readFileSync(file, 'utf8')).toBe(source);
     if (_name === 'bad values and reference') {
