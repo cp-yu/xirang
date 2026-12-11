@@ -15,15 +15,15 @@ Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项�
 
 ### Section: Business Logic
 
-新工作区 SHALL 建立项目配置、changes、changes/archive、references 及所选工具工作面，不创建 `.xirang/model/`。交互和非交互安装都不询问或要求 Project Definition，不生成 `project.root` 或其他根、占位契约或任何 Kind，包括 `project`、`element`、`perspective`。首次项目语义由后续 Build 或 Change 写入。
+新工作区 SHALL 建立项目配置、changes、changes/archive、references、内置扩展目录 `.xirang/extensions/git/`、由 hook 表生成的 `.xirang/hooks.md` 及所选工具工作面，不创建 `.xirang/model/`。交互和非交互安装都不询问或要求 Project Definition，不生成 `project.root` 或其他根、占位契约或任何 Kind，包括 `project`、`element`、`perspective`。首次项目语义由后续 Build 或 Change 写入。
 
 setup SHALL 为显式选择的工具交付 common、六个阶段 skills 和适用内部角色/共享 references。Project Build 使用 xirang-build，调用指导由工具适配按需提供，不在无必要结果的回执中重复整套 onboarding。所有路径使用平台 API，非交互场景要求显式合法 --tools。
 
-setup SHALL 创建带完整字段说明、功能性默认值和可选注释示例的项目配置，configVersion 为 2，definitionDepth 为 2，decomposition 为 .xirang/references/model/decomposition.md；可选项不为介绍而启用。仅 setup 创建项目配置，其他命令不恢复缺失或损坏文件。
+setup SHALL 创建带完整字段说明、功能性默认值和可选注释示例的项目配置，configVersion 为 3，definitionDepth 为 2，decomposition 为 .xirang/references/model/decomposition.md，extensions 为 [git]，git.isolation 为 ask；可选项不为介绍而启用。仅 setup 创建项目配置，其他命令不恢复缺失或损坏文件。
 
 已有工作区 SHALL 保留模型、配置及用户内容；有 .yml 时沿用，不另造 .yaml。保留用户明确 decomposition（包括 c4 或自定义路径），只在用户明确选择工具后刷新受管工作面，不把重跑 setup 当隐式配置迁移。
 
-完成后 SHALL 给出简短配置引导：实际位置、文档语言、项目背景与制品规则、分解指导、实现隔离、Git 合并策略与归档后分支保留，以及 config/config project/config check 入口。可用英文；必要引导、警告与错误写 stderr，无其他请求结果时 stdout 为空，JSON 模式不混入请求数据流，不输出泛化成功装饰或全部生成路径。
+完成后 SHALL 给出简短配置引导：实际位置、文档语言、项目背景与 hooks、已启用扩展、分解指导、实现隔离、Git 合并策略与归档后分支保留、提交说明指导，以及 config/config project/config check 入口。项目不是 Git 仓库时 SHALL 在 stderr 提示 Apply、Quality 与交付归档需要 Git，安装照常完成。可用英文；必要引导、警告与错误写 stderr，无其他请求结果时 stdout 为空，JSON 模式不混入请求数据流，不输出泛化成功装饰或全部生成路径。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -39,7 +39,7 @@ setup SHALL 创建带完整字段说明、功能性默认值和可选注释示�
 
 #### Acceptance Case: 新配置与发现入口
 
-新 YAML 有 configVersion 2、definitionDepth 2、默认分解文件 .xirang/references/model/decomposition.md 及完整说明，可选内容为注释示例；完成提示含实际路径、代表性能力和三个配置入口。
+新 YAML 有 configVersion 3、definitionDepth 2、默认分解文件 .xirang/references/model/decomposition.md、extensions [git]、git.isolation ask 及完整说明，可选内容（含 hooks 与 git.commitGuide）为注释示例；`.xirang/extensions/git/` 与 `.xirang/hooks.md` 存在；完成提示含实际路径、代表性能力和三个配置入口。
 
 #### Acceptance Case: 保留已有配置
 

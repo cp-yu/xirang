@@ -27,7 +27,7 @@ definition: 配置管理是息壤对项目配置和全局工具配置的统一�
 
 普通读取 SHALL 选择 `.yaml`，仅在其不存在时回退 `.yml`；同时存在时不合并。合法字段经共享归一化供 CLI、运行时与工作流消费，非法字段给出诊断并采用相应回退，不丢弃其他合法字段。每次 CLI 查询反映当前磁盘内容。全局读取按默认值合并有效设置，保留普通未知字段。
 
-只读 check SHALL 支持详细文本及 JSON，聚合所有可继续检查的独立问题，返回真实有效值、显式/默认来源和对应作用域；它不证明 Agent 已执行自然语言规则。`rules.tasks` 仅约束 tasks.md 编写。检查说明采用的文件位置，同时存在的 `.yml` 须标明未采用。Windows、macOS、Linux 的定位和判断语义一致。
+只读 check SHALL 支持详细文本及 JSON，聚合所有可继续检查的独立问题，返回真实有效值、显式/默认来源和对应作用域；它不证明 Agent 已执行自然语言规则。`hooks["tasks.before"]` 仅约束 tasks.md 编写。检查说明采用的文件位置，同时存在的 `.yml` 须标明未采用。Windows、macOS、Linux 的定位和判断语义一致。
 
 #### 配置生命周期与版本演进
 
@@ -37,7 +37,7 @@ update SHALL 在执行前验证完整所需迁移链。全部步骤和最终校�
 
 超窗口须给出项目当前版本、目标版本及 CLI 最低支持起始版本，用户先安装合适旧 CLI 完成前段迁移，再用最新版继续；跨多个窗口可重复分段迁移。CLI 不自动安装或运行旧 CLI，不跳过缺失步骤。
 
-项目 SHALL 以 context 表达共同背景、rules 表达制品附加要求、stageRules 表达 explore/propose/apply/archive/build/snack 对应阶段及 reviewer/optimizer/experimenter 内部角色的附加指导。阶段与内部角色仅加载自身规则，阶段离开后不继续作为后续阶段规则；未配置或为空无附加要求，内部角色不继承阶段规则。项目可通过 reach 选择保证边界指导文件，整份替换默认文件；审查协议不可配置。说明、有效查询与检查保持同一字段和作用域定义，用户确认的设计决定可正常交接。
+项目 SHALL 以 context 表达共同背景，以 hooks 在 hook 表登记的点（阶段与其自查、Quality 子阶段、内部角色、制品编写及阶段完成后）追加指导，以 extensions 启用注入知识的扩展。每个点的内容只在该点生效，阶段离开后不继续作为后续阶段规则；没有内容无附加要求，内部角色不继承阶段内容。项目可通过 reach 选择保证边界指导文件，整份替换默认文件；审查协议不可配置。说明、有效查询与检查保持同一字段和作用域定义，用户确认的设计决定可正常交接。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -60,7 +60,7 @@ update SHALL 在执行前验证完整所需迁移链。全部步骤和最终校�
 
 #### Acceptance Case: 发现并使用项目配置
 
-setup 后，提示含配置路径及 config、config project、config check 三个入口；YAML 有字段说明与可选注释示例，rules.tasks 的作用限于 tasks.md。
+setup 后，提示含配置路径及 config、config project、config check 三个入口；YAML 有字段说明与可选注释示例，`hooks["tasks.before"]` 的作用限于 tasks.md。
 
 #### Acceptance Case: 完整的十次迁移
 
@@ -84,4 +84,4 @@ setup 后，提示含配置路径及 config、config project、config check 三�
 
 #### Acceptance Case: 阶段与制品要求分离
 
-只为 stageRules.explore 配置讨论方法时，Explore 使用它，Propose/Apply 不作为自己的阶段规则执行；rules.design 继续仅约束 design 制品，check 说明两种作用域。
+只为 hooks["explore.before"] 配置讨论方法时，Explore 使用它，Propose/Apply 不作为自己的阶段规则执行；hooks["design.before"] 继续仅约束 design 制品，check 说明两个点的作用范围。

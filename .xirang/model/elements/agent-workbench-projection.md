@@ -39,7 +39,7 @@ common SHALL 由公共基础与主 Agent 部分组成：公共基础提供 Philo
 
 生成的每个 workflow SKILL.md SHALL 不超过 20,000 个字符，每个 reference 不超过 12,500 个字符。字符按 Unicode 码点计数，逐文件计算、覆盖所有已定义工具变体。超限诊断按文件与变体报告实际字符数、限值和超出量，按字符数降序；同文件同长度变体合并，不同长度分别列出。拆分/精简保持协议及可达入口，长度通过不证明行为改善。
 
-公共、阶段和内部角色工作面 SHALL 从同一键登记交付 stageRules 的作用域与查询入口；阶段只查询本阶段，Reviewer、Optimizer、Experimenter 制品只查询自身角色键，不把规则复制进模型。受管生成继续按显式名称登记替换，在 Windows、macOS、Linux 上保持相同阶段规则语义。
+公共、阶段和内部角色工作面 SHALL 从 hook 表交付各点的读取指令：每个显式读取点都在登记位置生成读取指令，与扩展是否启用、该点是否有内容无关，阶段只读取本阶段的点，Reviewer、Optimizer、Experimenter 制品只读取自身角色点，不把内容复制进工作面或模型。受管生成继续按显式名称登记替换，在 Windows、macOS、Linux 上保持相同语义。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -73,9 +73,9 @@ Explore 的 default/claude/codex 均为 20,341 个字符时合并报告，超限
 
 工具只支持 skills：仍交付公共和阶段指导，Build 可通过 Candidate 编写、校验、确认与提升推进。
 
-#### Acceptance Case: 跨平台阶段规则入口
+#### Acceptance Case: 跨平台 hook 读取指令
 
-Windows 与 POSIX 的工具目录分隔符不同，但生成的六个阶段均查询各自 stageRules.<阶段>；工作面按平台路径 API 定位，用户自定义未登记文件不受修改。
+Windows 与 POSIX 的工具目录分隔符不同，但六个阶段的 `.before` 均有内容时，生成的六个阶段入口各自读取本阶段的点；工作面按平台路径 API 定位，用户自定义未登记文件不受修改。
 
 #### Acceptance Case: 公共基础内联到内部角色
 

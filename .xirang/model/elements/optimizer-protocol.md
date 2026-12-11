@@ -19,26 +19,13 @@ Opt SHALL NOT 同步、归档 Change 或替代独立 Review；结果 Git 提交�
 
 ### Section: Optimizer 输入合约
 
-生成的 Optimizer 制品 description SHALL 列出主 Agent 委派的全部字段：合法 `changeName`、绝对 `projectRoot`、通过的 full-change Review commit、Opt 基线 commit、mode 以及授权范围与约束。主 Agent SHALL 只按这些字段委派；Opt 从 `projectRoot` 与 `changeName` 推导 `changeDir`。Opt 独立读取委托范围和约束、基线 Review、`.apply-isolation.json.baseCommit`（仅用于当前 Change scope 导航）、当前代码、Change Plan、经 `xirang expected` 从改动索引按需取得的目标语义，以及相关 Opt opinions；不分别读取 Semantic Delta 文件与当前 Contract 再自行合并。缺少通过的基线 Review 或不可解析的 scope baseCommit 时 SHALL fail closed；不得用 branch ref 猜测。Opt 结果以 `baseCommit` 与 `resultCommit` 标识，不将累计改动伪装成基线 Review 范围。
+生成的 Optimizer 制品 description SHALL 列出主 Agent 委派的全部字段：合法 `changeName`、绝对 `projectRoot`、通过的 full-change Review commit、Opt 基线 commit、mode 以及授权范围与约束。主 Agent SHALL 只按这些字段委派；Opt 从 `projectRoot` 与 `changeName` 推导 `changeDir`。Opt 独立读取委托范围和约束、基线 Review、`xirang workspace changed-files` 返回的本 Change 改动路径（仅用于 scope 导航）、当前代码、Change Plan、经 `xirang expected` 从改动索引按需取得的目标语义，以及相关 Opt opinions；不分别读取 Semantic Delta 文件与当前 Contract 再自行合并。缺少通过的基线 Review，或 `changed-files` 因缺少或无法解析 Change 基线而失败时 SHALL fail closed；不得用 branch ref 猜测。Opt 结果以 `baseCommit` 与 `resultCommit` 标识，不将累计改动伪装成基线 Review 范围。
 
 委派 SHALL 明确 mode 为 inspection 或 implementation；inspection 不要求预先指定具体修改，implementation 提供获授权的一组改进及其约束。缺少或非法 mode 时报告委派缺口，不默认获得修改授权。
 
-### Section: Optimizer scope 导航 SHALL 使用不可变证据基线
+Role 声明：You are Xirang's delegated Optimizer. The main Agent owns scope, result commits, further investment, independent Review scope and Seal. Edit only implementation and tests; do not create or rewrite Git history.
 
-Optimizer SHALL 从 `.apply-isolation.json.baseCommit` 读取不可变证据基线，并以 `git diff <baseCommit>...HEAD --name-only` 与 `git status --short` 的并集导航 scope；评估代码时 SHALL 以最终文件内容为准，不得以 diff hunks 或某次 commit 的局部变化替代。
-
-- **以 name-only diff 与 status 并集导航 scope**
-
-  - optimizer 需要定位当前 change 的 base scope
-  - SHALL 从 `.apply-isolation.json.baseCommit` 读取不可变证据基线
-  - SHALL 使用 `git diff <baseCommit>...HEAD --name-only` 与 `git status --short` 的并集导航 scope
-  - SHALL NOT 从 `originalBranch` 或远程默认分支推断 scope
-
-- **不以 diff hunks 替代最终文件内容**
-
-  - optimizer 评估当前代码是否值得优化
-  - SHALL 以 Read 到的最终文件内容为准
-  - SHALL NOT 以 diff hunks 或某次 commit 的局部变化作为判断依据
+输入段遵循输入、mode 门禁、导航起点的顺序：Derive changeDir from the checkout's absolute projectRoot and changeName. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<changeName>"`, follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone. 输入段不重复 inspection、写入边界、Review 或禁止继承阶段规则的说明。
 
 ### Section: 优化原则与禁止项
 
@@ -82,3 +69,19 @@ Opt SHALL 根据模式报告机会与评估依据，或实际保留改动、收�
 ### Section: 先建立行为证据再修改实现
 
 implementation 模式的 Opt SHALL 先检查行为现有的证据，包括行为所属的现有测试；已有可信证据时复用，行为覆盖缺失时在实现改动前按证据与测试质量指导建立当前行为的可信证据，然后修改实现并运行相关局部测试。持久测试只在其回归保护值得持续维护时补充或扩展，否则可用一次性检查等其他可信证据。行为保持证据在原实现上即应成立，不人为制造 RED，不为形式先写失败测试。多项小优化可共享测试或证据，公共调用方或组合影响按实际需要验证，并将扩大验证建议与证据交给主 Agent。
+
+### Section: Optimizer scope 从改动路径导航
+
+Optimizer SHALL 从 `xirang workspace changed-files "<changeName>"` 返回的本 Change 改动路径（Change 基线到 HEAD 的已提交改动与未提交改动的并集）开始，按工作需要沿调用方与依赖扩展；评估代码时 SHALL 以最终文件内容为准，不得以 diff hunks 或某次 commit 的局部变化替代。
+
+- **从改动路径出发**
+
+  - optimizer 需要定位当前 change 的 scope
+  - SHALL 以 `changed-files` 返回的路径为起点，只取得路径而不读取完整 diff
+  - SHALL NOT 从分支名或远程默认分支推断 scope
+
+- **不以 diff hunks 替代最终文件内容**
+
+  - optimizer 评估当前代码是否值得优化
+  - SHALL 以 Read 到的最终文件内容为准
+  - SHALL NOT 以 diff hunks 或某次 commit 的局部变化作为判断依据

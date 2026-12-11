@@ -4,123 +4,36 @@ identity: change-archive
 kind: capability-specification
 parent: change-closure
 title: Change Archive
-definition: Change Archive 是 CLI 结束活动 Change 的统一能力。它按用户选择在一次调用中交付模型更新并留档，或只封存放弃的方案；它保留原始制品，不判断实现质量、不执行 Git 写操作。
+definition: Change Archive 是 CLI 结束活动 Change 的统一能力。它按用户选择在一次调用中交付模型更新并留档，或只封存放弃的方案；它保留原始制品，交付时同步模型并报告实际移动结果；它不判断实现质量，也不执行合并、分支或 worktree 清理。
 ---
 
 ## Specification
 
-### Section: Agent 在归档后继续 git 流程
-
-本节仅适用于本次成功交付的默认或 quick 归档。
-
-Archive CLI 完成交付并返回新归档位置后，Agent SHALL 无条件继续归档后的 git 流程：先提交残余实现 diff（如有），再无条件创建 semantic boundary commit，然后提交归档制品。
-
-- **无条件创建 semantic boundary commit**
-
-  - archive CLI 完成 sync 与 mv
-  - 残余实现 diff 已提交或不存在
-  - agent SHALL 创建 `--allow-empty` 的 semantic boundary commit
-  - boundary commit SHALL 发生在归档制品提交之前
-  - boundary commit 的 subject SHALL 使用真实语义类型而非 `meta`
-
-- **boundary commit message 承载完整 change 总结**
-
-  - agent 生成 semantic boundary commit message
-  - message body SHALL 包含 `## Why` 章节（来自 proposal 与 design）
-  - SHALL 包含 `## Changes` 章节（按文件清单逐文件描述改动原因）
-  - SHALL 以 `Implementation: <base>..<head> (carried by <commits>)` footer 记录 effective diff 范围
-
-### Section: Boundary commit SHALL 覆盖完整 diff 清单与承载 commits
-
-Boundary commit message 的 `## Changes` 章节 SHALL 如实列出 diff 清单中存在但归档制品未提及的文件；`Implementation:` footer SHALL 记录 effective diff 范围，并列出承载该 diff 的 commits（含 `wip: opt-*` checkpoint commits 与刚创建的普通 implementation commit）。
-
-- **diff 清单中归档制品未提及的文件如实列出**
-
-  - agent 生成 semantic boundary commit message
-  - `git diff --name-only <base>..<head>` 包含归档制品未提及的文件
-  - `## Changes` 章节 SHALL 如实列出这些文件并描述改动原因
-  - SHALL NOT 省略或隐藏未提及文件
-
-- **Implementation footer 列出承载 commits**
-
-  - agent 生成 semantic boundary commit message
-  - `Implementation:` footer SHALL 记录 `Implementation: <base>..<head> (carried by <commits>)` effective diff 范围
-  - 承载 commits 列表 SHALL 包含 `wip: opt-*` checkpoint commits 与刚创建的普通 implementation commit
-
-- **非 git 仓库时只报告归档结果**
-
-  - 项目根目录不是 git 仓库
-  - archive skill SHALL 报告 archive CLI 已完成的归档结果
-  - SHALL NOT 尝试执行 git 提交、合并或分支清理
-
-- **agent 继续 git 流程**
-
-  - archive CLI 完成 sync 与 mv
-  - archive skill SHALL 由 agent 继续处理 git 提交流程
-  - agent SHALL 按顺序处理：残余实现 diff 提交（如有）、semantic boundary commit、Xirang/docs 归档制品提交
-  - agent SHALL 在生成归档制品 commit message 前读取 `git.commitMessage.archive` 指向的用户模板，未配置时读取 `.xirang/references/archive/commit-archive.md`
-
-- **存在未提交实现变更**
-
-  - archive CLI 完成 sync 与 mv
-  - 工作区仍存在未提交的真实项目实现变更
-  - agent SHALL 先创建普通 implementation commit
-  - 该 commit SHALL 只承载尚未提交的真实项目实现变更
-  - agent SHALL 在该 commit 之后继续创建 semantic boundary commit
-
-### Section: Archive 消费 Apply isolation metadata
-
-本节仅适用于本次成功交付的默认或 quick 归档。
-
-Archive skill SHALL 在调用 archive CLI 前读取并保留 active change 的 `.apply-isolation.json`；归档 commits 完成后，Archive SHALL 按 `method` 执行后续导航、merge 与 cleanup；CLI 本身 SHALL NOT 执行这些 Git 操作。
-
-- **Branch isolation 返回原分支合并**
-
-  - retained metadata 的 `method` 为 `branch`
-  - Archive SHALL 在归档 commits 完成后切换到 `originalBranch`
-  - SHALL 按投影的 merge strategy 合并 `branchName`
-
-- **Worktree isolation 从 sourceRoot 合并并清理**
-
-  - retained metadata 的 `method` 为 `worktree`
-  - Archive SHALL 在 `worktreePath` 中完成归档 commits
-  - SHALL 验证 `sourceRoot` 当前分支为 `originalBranch`
-  - SHALL 使用 `git -C <sourceRoot>` 按投影策略合并 `branchName`
-  - 成功合并且 Apply worktree clean 后 SHALL 执行 `git worktree remove <worktreePath>`
-  - 配置要求删除 branch 时 SHALL 在 worktree 删除后确认 merged 再删除 `branchName`
-
-- **Source workspace 的无关修改受保护**
-
-  - worktree archive 访问 `sourceRoot`
-  - Archive MUST NOT reset、clean、stash 或 commit 无关 source-workspace 修改
-  - metadata 与当前状态不匹配时 SHALL 停止并报告，不得猜测
-
-- **Current branch 不执行隔离 cleanup**
-
-  - retained metadata 的 `method` 为 `none`
-  - Archive SHALL NOT 切换或合并当前 branch
-  - SHALL NOT 删除 worktree 或当前 branch
-
 ### Section: Scope and Non-goals
 
-`xirang archive <change>` SHALL 将活动 Change 原样封存并结束其活动状态；默认或 `--quick` 同时应用 Semantic Delta，`--abandon` 只封存。CLI 不提交、合并或清理 Git，不生成展示制品或测试证据。
+`xirang archive <change>` SHALL 将活动 Change 原样封存并结束其活动状态；默认或 `--quick` 同时应用 Semantic Delta，`--abandon` 只封存。CLI SHALL 封存 Change 与绑定 Record，交付时同步模型，不暂存、不提交、不接收提交说明参数，回执不含 Git 提交哈希；CLI 不合并、不切换或删除分支、不清理 worktree，不生成展示制品或测试证据。
 
 ### Section: Business Logic
 
 可直接指定 Change，也可在交互终端选择活动目录（排除归档）。非交互调用 SHALL 显式指定 Change 名；需要确认时还须提供 `--yes`。缺少所需输入时返回诊断，不写入模型或归档。CLI SHALL 区分三种模式：
 
-- 默认检查有效的 Quality Seal；`--quick` 仅豁免 Seal，明确报告跳过，绝不声称 Quality 已通过。两者均校验 Delta、完整目标模型和写入前基线，在同一次调用内应用待写模型单元并将 Change 原样移至 `.xirang/changes/archive/YYYY-MM-DD-<change>/`。首个 Change 可从合法空基准交付完整目标；已有模型损坏不是空起点。没有模型写入时仅封存。正常交付工作流对未完成制品列出警告并要求确认；任务有未勾选目标时提示继续，默认不继续，`--yes` 可显式继续。没有任务文件或全部完成时不触发未完成任务询问。
-- `--abandon` 不检查 Seal、制品完成度或 Delta 合法性，不应用 Delta，不回退或合并实现。对任意实现进度均可封存，包括有提交、任务已勾选或制品不完整。有目标已勾选时先提示 `tasks.md` 的 `## Goals` 中可核实的已勾选目标数/目标总数，不据此推断 Apply 阶段或代码完成度；没有可用进度仍须确认。放弃默认询问一次，拒绝或回车不作改动；`--yes` 跳过询问，不隐藏进度。将活动目录原样移至 `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/`；不补写状态文件，不进入交付后的 Git 流程。
+- 默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。
+- 默认检查有效的 Quality Seal；`--quick` 仅豁免 Seal，明确报告跳过，绝不声称 Quality 已通过。两者均校验 Delta、完整目标模型和写入前基线，在同一次调用内应用待写模型单元并将 Change 原样移至 `.xirang/changes/archive/YYYY-MM-DD-<change>/`。首个 Change 可从合法空基准交付完整目标；已有模型损坏不是空起点。没有模型写入时仅封存。CLI 不修改 Git index 或 HEAD。正常交付工作流对未完成制品列出警告并要求确认；任务有未勾选目标时提示继续，默认不继续，`--yes` 可显式继续。没有任务文件或全部完成时不触发未完成任务询问。
+- `--abandon` 不需要 Git，不提交；不检查 Seal、制品完成度或 Delta 合法性，不应用 Delta，不回退或合并实现。对任意实现进度均可封存，包括有提交、任务已勾选或制品不完整。有目标已勾选时先提示 `tasks.md` 的 `## Goals` 中可核实的已勾选目标数/目标总数，不据此推断 Apply 阶段或代码完成度；没有可用进度仍须确认。放弃默认询问一次，拒绝或回车不作改动；`--yes` 跳过询问，不隐藏进度。将活动目录原样移至 `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/`；不补写状态文件，不进入交付后的 Git 流程。
 - 三种模式 SHALL 在移动 Change 的同一次调用内，将绑定到该 Change 的每份活动 Record 原样移入该 Change 的归档目录，使其不再出现在活动记录中；不检查这些 Record 的覆盖结果或落实情况，未绑定的 Record 保持不变。
-- 返回实际归档位置和必要诊断；一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用、不再次触发 Git 交接。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。
+- 返回实际归档位置和必要诊断；新交付与放弃成功时，输出附带 `archive.after` 的 hook 内容并注明归档模式。一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用，也不附带 `archive.after` 内容。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。
 
 ### Section: Edge Cases and Exception Handling
 
-CLI SHALL 在任何写入前拒绝同时指定 `--quick` 和 `--abandon`。独立 `xirang sync` 为未知命令；`--no-sync`、`--no-validate`、`--no-verify` 为未知选项，不提供兼容别名。缺少工作区、找不到 Change、目标目录冲突或权限错误时给出具体诊断，不覆盖其他归档。Record 路由头不可解码为 UTF-8 或元数据无效、绑定 Record 路径为 symlink、逃逸受控根目录或与归档目录中已有文件冲突时，SHALL 拒绝并报告该 Record，不改动正式模型或活动制品。只验证路由头，不验证正文或覆盖。
+默认、quick、abandon 新归档均 SHALL 在任何写入前读取 `archive.after`。失败则报错并保留正式模型、活动 Change、绑定 Record 与 HEAD；修复或禁用扩展后可重试。仅新归档成功时交付预读内容，查询既有归档既不读取也不交付。
+
+默认交付和 `--quick` SHALL 在写入前拒绝完全空的 Change，并提示补充实际制品。完全空指 Change 目录树没有任何文件、没有绑定 Record，且没有待写模型单元。仅缺少 Delta 或 tasks.md 不构成完全空；`--abandon` 仍可封存空目录，不需要 Git 提交。
+
+CLI SHALL 在任何写入前拒绝同时指定 `--quick` 和 `--abandon`。独立 `xirang sync` 为未知命令；`--no-sync`、`--no-validate`、`--no-verify` 为未知选项，不提供兼容别名。缺少工作区、找不到 Change、目标目录冲突或权限错误时给出具体诊断，不覆盖其他归档。读取某份活动 Record 的路由头失败（不可解码为 UTF-8 或元数据无效）时，视为该 Record 不属于本次归档：只在文本与 JSON 结果中给出 warning，不阻断归档，该 Record 保持活动；这一处理仅限 archive，`record status`、`record coverage` 等入口仍报错。绑定 Record 路径为 symlink、逃逸受控根目录或与归档目录中已有文件冲突时，SHALL 拒绝并报告该 Record，不改动正式模型或活动制品。只验证路由头，不验证正文或覆盖。默认或 quick 交付在非 Git 仓库中时，在任何写入前拒绝。
 
 同一工作区的 Xirang 归档调用（含默认、quick 和 abandon）SHALL 互斥进入写入与补偿阶段；发现其他调用正在提交时拒绝写入并提示重试。归档运行期间，调用方 SHALL 让当前归档命令独占使用相关 Change、绑定 Record、归档路径及交付要写入的 Formal 文件；其他归档调用遵守同一互斥约束。CLI 不检测或协调不遵守这一约束的外部文件操作。CLI 仍 SHALL 拒绝已有目标冲突，且不将可识别的半成品视为成功归档。
 
-同一进程内，模型已写入、Change 或绑定 Record 移动失败时撤回本次写入与已完成的移动，恢复到调用前状态，原 Change 与绑定 Record 仍活动，可重试。出现 I/O 回滚错误时报告实际失败，不声称恢复成功。进程被强杀或断电后不维护恢复日志，不承诺下次调用自动恢复、续跑或回滚；需要时由用户或 Agent 对照 Git diff、模型、Change 目录与活动记录处理，不整体覆盖无关未提交修改。
+同一进程内，模型已写入、Change 或绑定 Record 移动失败，时，撤回本次写入与已完成的移动，恢复到调用前状态，原 Change 与绑定 Record 仍活动，可重试。出现 I/O 回滚错误时报告实际失败，不声称恢复成功。进程被强杀或断电后不维护恢复日志，不承诺下次调用自动恢复、续跑或回滚；需要时由用户或 Agent 对照 Git diff、模型、Change 目录与活动记录处理，不整体覆盖无关未提交修改。
 
 ### Section: Key Acceptance Cases
 
@@ -129,6 +42,14 @@ CLI SHALL 在任何写入前拒绝同时指定 `--quick` 和 `--abandon`。独�
 #### Acceptance Case: 免 Seal 不是免校验
 
 缺少 Seal、Delta 合法且有未完成目标时，quick 提示是否继续；拒绝不写模型、不移动目录。即使指定 --yes，Delta 非法也不交付。
+
+#### Acceptance Case: 归档前读取失败
+
+已启用扩展声明的 `archive.after` 文件缺失：默认、quick 与 abandon 均不归档，不移动绑定 Record 或提交。恢复文件后重试成功，再删去该文件并查询既有归档，仍返回归档位置，不交付 hook。
+
+#### Acceptance Case: 完全空的 Change
+
+Change 仅含空目录、没有绑定 Record 且没有模型写入：默认交付与 `--quick` 拒绝，模型、活动目录、归档目录和 Git HEAD 不变，不添加归档标记；`--abandon --yes` 可原样封存。只有一份 proposal.md、没有 Delta 或 tasks.md 的 Change 不因本规则被拒绝。
 
 #### Acceptance Case: 放弃 change-a
 
@@ -162,42 +83,14 @@ Change C 绑定 r1、r2，r2 的覆盖已过期，另有未绑定的 r3。默认
 
 默认交付已写入模型并移动 Change 后，移动 r1 失败：本次调用撤回模型写入与 Change 移动，C 与 r1 均保持活动，可重试。
 
-### Section: 归档提交保留 Record 移动结果
+#### Acceptance Case: 其他未提交改动阻止交付
 
-默认或 quick 新交付中的 Record 移动 SHALL 作为归档制品而非实现或 semantic boundary 的一部分提交。Archive 工作面 SHALL 用 CLI 的 `movedRecords` 定位归档副本与各自活动路径：同一归档提交包含原样归档副本与 Git 跟踪的对应活动路径删除；并包含交付前工作区已删除、可由最后跟踪的路由头证明属于本 Change 的活动路径（例如隔离后改名的旧路径）。不纳入其它活动 Record，不通过名称猜测归属。已暂存的相关 Record 删除 SHALL 留在归档提交；残余实现提交限定实现路径，semantic boundary 不使用已有暂存内容。归档提交前发现暂存区还有无关内容时停止，不擅自清掉或一并提交。文本 Record 的原样封存指归档正确版本的完整内容，并从活动目录移走。仅 LF/CRLF 不同不算失败，不为此修改 Git 属性或核对 blob 字节。Archive 工作面 SHALL 在 CLI 成功移动 Record 后立即留存完整正文作为基准，早于后续暂存、提交及其钩子。归档提交在合并前 SHALL 使用不继承发送方 Git 配置及属性覆盖的独立检出，与该基准核对正文；若接收提交不同于归档提交，SHALL 对接收提交执行同样核对。验证使用提交内的项目属性，并核对接收提交和工作区的对应活动路径。无法检出、内容缺失或改变、活动副本仍存在时，不声称交付完成，不清理交付 Worktree 或分支。放弃与查询已有归档均不进入 Git 交接。
+默认交付 C 时，工作区除 C 的目录与绑定 Record 外还有未提交的 `src/util.ts`：CLI 拒绝并列出 `src/util.ts`，模型、C 与 Record 均不变。Agent 把它作为实现提交后重跑，交付成功。
 
-- **Worktree 交付跟踪的绑定 Record**
+#### Acceptance Case: CLI 成功不代表 Git 提交
 
-  - 原分支跟踪 `r.md`，交付 Worktree 中 r 与 Change 已封存，另有与本次无关的活动 Record
-  - Agent 将 r 的归档副本与活动路径删除纳入同一归档提交；合并后原分支只保留 r 的归档副本，无关记录保持活动；删除干净的 Worktree 不需要强制清理。
+默认交付或 quick 成功返回归档位置与模式，确实移动记录时给出 movedRecords；调用前后的 HEAD、index 不变。CLI 不返回提交哈希，后续 Agent 提交被拒也不改变既有归档。查询该归档只返回已有位置。
 
+#### Acceptance Case: 放弃不提交
 
-- **隔离后改名并按项目换行规则交付**
-
-  - Worktree 隔离后将已跟踪的绑定 `old.md` 改名为 `new.md`；来源为有效 CRLF Record，Git 对普通文本启用 LF 规范化，另有不属于该 Change 的活动记录删除
-  - Archive 回执只列出实际移动的 `new.md`；Agent 另从交付前的 Git 归属证据确认已删除的 `old.md`。归档提交保存 `new.md` 的完整文本及 `old.md` 的删除，但不纳入不相关删除；合并后活动列表没有这两个名称。
-
-### Section: Archive 通过有效配置消费 git 配置
-
-本节仅适用于本次成功交付的默认或 quick 归档。
-
-archive 流程 SHALL 通过 `xirang config project` 返回的归一化有效配置消费 `git` 配置节点，而非直接读取 raw YAML 键。
-
-- **有效配置被 archive 消费**
-
-  - archive 需要决定归档后 git 流程的 commit message 模板与 merge 策略
-  - archive SHALL 从有效配置读取 `git.commitMessage.*`、`git.merge.strategy` 与 `git.branch.deleteAfterArchive`
-  - SHALL NOT 在模板正文里直接解析 config.yaml
-  - 项目配置不存在或未声明相应 Git 策略时，`xirang config project --select git --json` SHALL 返回有效默认值：`git.merge.strategy: no-ff` 与 `git.branch.deleteAfterArchive: false`；已显式声明的有效值优先
-  - 有效配置未指定 commit message 模板路径时 SHALL 使用内置模板
-
-- **退役字段不再出现**
-
-  - archive 查询有效配置
-  - 结果 SHALL NOT 含 `git.autoCommit` 等退役字段
-
-- **Archive guidance 遵循共享配置使用规则**
-
-  - the skill explains model application during delivery or Required Corrections handling
-  - prose guidance SHALL 遵循 common 的配置使用规则
-  - SHALL preserve canonical structure and normative tokens unchanged
+`--abandon --yes` 封存 C：不创建提交，输出附带注明 abandon 的 `archive.after` 内容。

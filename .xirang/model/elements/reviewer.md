@@ -11,11 +11,11 @@ definition: Reviewer 是从受托 checkout 的 HEAD 独立取得已提交证据�
 
 ### Section: 独立取得 Review 证据
 
-Reviewer SHALL 从主 Agent 提供的 `changeName`、绝对 `projectRoot`、`reviewKind` 与选定的质量维度独立取证；`incremental` 指明委托的审查对象：选定的累计 Opt 工作、基线缺陷的修复、失败 Review 后的修正及其所处理的 findings，或 Apply 中途提前部分审查所选的一组目标。`projectRoot` 指向实际被审查的 checkout：通常为 Change 隔离元数据记录的 checkout，提前部分审查时也可以是固定在本 Change 分支某一提交上的独立检出。`changeDir` 从该目录与 `changeName` 得出。Reviewer 从该 checkout 的 HEAD 读取审查 commit，从 Change 的隔离元数据读取 `baseCommit`，以 `git diff <baseCommit> HEAD --name-only` 定位累计 Change，以 HEAD 的已提交内容及必要的 Semantic Model、Change 与项目证据判断，不以未提交工作区内容、实现对话的结论或主 Agent 的判断替代证据。Reviewer SHALL 根据累计差异、相关 Semantic Model 关系、仓库搜索和 Section 关键词主动识别并读取相关实现与测试文件，包括未修改文件；每个判定相关的文件均在判断前读取。
+Reviewer SHALL 从主 Agent 提供的 `changeName`、绝对 `projectRoot`、`reviewKind` 与选定的质量维度独立取证；`incremental` 指明委托的审查对象：选定的累计 Opt 工作、基线缺陷的修复、失败 Review 后的修正及其所处理的 findings，或 Apply 中途提前部分审查所选的一组目标。`projectRoot` 指向实际被审查的 checkout：通常为 Change 基线记录的 checkout，提前部分审查时也可以是固定在本 Change 分支某一提交上的独立检出。`changeDir` 从该目录与 `changeName` 得出。Reviewer 在该 checkout 运行 `xirang workspace review-check`，取得基线 `baseCommit` 与待审 `head`，以 `git diff <baseCommit> HEAD --name-only` 定位累计 Change，以 HEAD 的已提交内容及必要的 Semantic Model、Change 与项目证据判断，不以未提交工作区内容、实现对话的结论或主 Agent 的判断替代证据。Reviewer SHALL 根据累计差异、相关 Semantic Model 关系、仓库搜索和 Section 关键词主动识别并读取相关实现与测试文件，包括未修改文件；每个判定相关的文件均在判断前读取。
 
 Reviewer 被续用于审查失败 Review 后的修正时，SHALL 重新读取失败意见所审 commit 到当前 HEAD 的差异，以已提交的 HEAD 内容判断，不凭对早先代码的记忆。
 
-Reviewer SHALL 在返回前核对 HEAD 是否仍为开始时取得的 commit。审查 checkout 除本 Change 的 `.quality.json` 外存在未提交改动时，委派无效。输入、Git 基线或委派无效，或者审查期间 HEAD 变化时，停止并向主 Agent 报告原因，不生成 opinion；有效审查的结论仅适用于实际审查的 commit 和受托工作。
+Reviewer SHALL 在返回前再次运行 `xirang workspace review-check`，要求返回的 `head` 与开始时相同。该检查失败（位置、reviewKind、基线、干净状态或检出资格不满足）即委派无效。输入、Git 基线或委派无效，或者审查期间 HEAD 变化时，停止并向主 Agent 报告原因，不生成 opinion；有效审查的结论仅适用于实际审查的 commit 和受托工作。
 
 Reviewer SHALL 独立核实当前契约覆盖的连续行为，对结论所依据的受审状态负责，不用历史意见替代当前证据。
 

@@ -89,32 +89,25 @@ Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Appl
   - Apply 中用户要求改用一种未作为读法呈现过的方案，修改只涉及一个 Section
   - 模板先呈现设计变更摘要并等待确认；确认后记录并按定点修订 reference 改写该 Section，随后继续 Apply
 
-### Section: Worktree 隔离保留绑定记录
+### Section: 记录 Change 基线
 
-首次选择 Worktree 隔离时，SHALL 将源工作区 status 列出的每份绑定 Record 纳入 Change 传递集合，不依赖 Git 是否将其列为变更或忽略。只复制属于目标 Change 的活动 Records。SHA-256 与状态验证 SHALL 覆盖这些文件；清理源工作区或开始实现前，重新查询源与 Worktree，逐项比较与源快照中的绑定文件名、覆盖及 drift 状态。不同则停止；目标没有 `records` 字段只表示空集合，不等于已验证。根据 Git 识别基准提交或源暂存区已跟踪、目前不存在的旧路径时，SHALL 优先用源暂存区对应条目的绑定判定归属，仅在没有该暂存条目时回查基准提交。确认为本 Change 的旧路径删除 SHALL 纳入传递与校验；可能相关但无法确立归属时先向用户询问。适用的 Record 路径变更 SHALL 在清理源或开始实施前提交至 Worktree，并确认旧路径已从提交树移除、参与提交的 Record 的暂存及提交 blob 和分别按待提交树与实际提交树属性得到的检出字节均与已核验来源一致，不使用当前工作区属性替代，提交后重新核对 Worktree 绑定集合、覆盖及 drift。若 Git 过滤使已跟踪路径没有暂存差异，仍以现有 HEAD blob 核对原始和检出字节；即使不需新提交也执行上述状态核对。不符时保留源工作区，不继续实施。`baseCommit` 保持原值；只在确认有可提交的 Record 路径变更时提交，排除在源工作区被忽略的未跟踪 Record 和无关改动；即使目标工作区未忽略这些 Record，也只复制并核对工作区字节，不暂存、不提交。按源基准、暂存条目、工作区字节及忽略状态建立快照，清理前再次核对。验证完成后，将本次已安全传递且在源基准或暂存区跟踪的路径在源暂存区与工作区恢复到源 HEAD（只在源暂存区的新增也须清理，目标已无的路径不必在 Worktree 重复暂存删除）。与源 HEAD 已一致的条目不修改；源基准和暂存区均无条目的文件，只删除已安全传递且未变的工作区副本。
+Apply SHALL 在准备阶段之后、实施循环之前运行 `xirang quality baseline "<name>" --json`；基线取自实际工作的 checkout；已在该 checkout 记录时只核对，不因 HEAD 推进而覆盖。CLI 列出未提交路径时，Agent 询问用户把它们纳入基线或停止 Apply，只在用户选择纳入后以 `--include-dirty` 重新运行，且不改动这些文件。恢复时再次运行同一命令：返回已记录基线则继续；报告当前分支或 checkout 与基线不符时停止，在基线记录的 checkout 中恢复，不重新记录或改写基线。自查与送审前需要本 Change 的改动范围时，以 `xirang workspace changed-files "<name>"` 取得基线到 HEAD 的已提交改动与未提交改动。
 
-- **仅传递 Change 制品而漏传 Record**
+- **首次进入且只有 Change 文件未提交**
+  - 工作区只有 `.xirang/changes/<name>/` 与本 Change 的绑定 Record 未提交
+  - 基线直接记录，不询问用户
+- **恢复时位于错误目录**
+  - worktree 隔离的 Change 在源目录恢复
+  - 基线命令报错并指出记录的 checkout，Apply 不进入实施循环
 
-  - 源有一份已绑定且 current 的 Record，Worktree 只有 Change 制品及其覆盖凭据
-  - 两边的绑定集合不同，停止，不清理源也不开始实现；复制该 Record 后重新检查。
+核心准备保留 status、proseLanguage 与按需 Quality 查询，不查询隔离配置；`### Resume` 不重复准备或隔离门禁，头部不列隔离 reference。基线步骤的工作面表述为：
 
+2. Step 2: Baseline — run `xirang quality baseline "<name>" --json`. If it lists uncommitted paths, ask the user whether to include them in the baseline or stop; rerun with `--include-dirty` only on the user's choice. Never alter those files.
 
-- **隔离前已改名的跟踪 Record**
+准备阶段配置读取的指令为：2. Run `xirang status --change "<name>" --json`, `xirang config project --select proseLanguage`. Read the effective `proseLanguage`. Query `xirang quality status "<name>" --json` when current conclusions or missing Quality gates are needed.
 
-  - 源 HEAD 跟踪绑定的 `old.md`，隔离前用户改为 `new.md` 并重新记录覆盖
-  - Worktree 传递 `new.md` 与 `old.md` 的删除，验证绑定集合后在源清理前提交路径变化。归档并合并后两个名称均不出现在活动目录，归档保存 `new.md` 的完整文本。
+### Section: 提交说明按用户指导
 
-- **隔离前改名、原绑定仅存在于暂存区**
+Apply 期间主 Agent 的每次提交（目标组保存、Required Corrections 修正、Opt 结果、完成后反思等）SHALL 按 `xirang config project --read git.commitGuide` 输出的指导编写提交说明；该配置未设置或文件不可读时按常规约定撰写简洁说明。框架不规定提交说明的格式。
 
-  - 源 HEAD 跟踪未绑定的 `old.md`；用户暂存 C 的绑定后将其改为 `new.md` 并重新记录覆盖
-  - Worktree 根据源暂存区的绑定确定旧路径归属，即使绑定状态差异不能暴露残留的 `old.md`，也传递并提交它的删除；源清理恢复其暂存区与工作区到原 HEAD，归档并合并后两个名称均不活动。
-
-- **源暂存区中的新增 Record**
-
-  - 源 HEAD 不含 `r.md`，源暂存区及工作区都有该绑定 Record
-  - Worktree 提交并核对 `r.md` 后，源暂存区和工作区中的 `r.md` 均被移除；归档与合并后没有活动副本。
-
-- **仅源工作区忽略的 Record**
-
-  - 绑定 Record 被源 `.gitignore` 的未提交改动忽略，Worktree 的基准并不忽略它
-  - 原始字节仍传递并核对，但任何实施提交都不暂存该 Record，也不携带无关的 `.gitignore` 改动。
+Apply skill 正文在 workflow-managed writes 指导后包含：Write every commit message in Apply by the guide from `xirang config project --read git.commitGuide`. Seal 不另行要求将 Quality JSON 交 Git handoff；Apply 输出仍禁止切换分支或删除 worktree，不分派 Archive 的 Git 职责。

@@ -172,7 +172,7 @@ CLI SHALL 从 setup 完成引导、顶层 help 及 config 命令提供项目配�
 
 ### Section: Semantic Delta 制品身份
 
-CLI SHALL 以 semantic-delta 统一标识内置 Change 制品定义中的四分区语义差量制品；状态、依赖与项目规则选择使用同一身份。config project --artifact semantic-delta SHALL 取得 rules.semantic-delta；只读查询不改写模型、Change 或配置。
+CLI SHALL 以 semantic-delta 统一标识内置 Change 制品定义中的四分区语义差量制品；状态、依赖与 hook 点名使用同一身份。`xirang hooks --read semantic-delta.before` SHALL 取得该点内容；只读查询不改写模型、Change 或配置。
 
 ### Section: 命令帮助
 

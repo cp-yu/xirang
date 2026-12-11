@@ -27,7 +27,7 @@ architecture.outline.definitionDepth SHALL 为非负整数，默认 2，共享�
 
 只有 setup SHALL 创建项目配置；update 对已有合法版本配置先验证完整链，仅保留最近 10 次迁移操作，全部成功后原子写回内容与版本。按明确清单补说明/结构、清理陈旧内容并报告，保护仍适用用户值、注释和排版，重复执行不重复修改。
 
-公共、阶段与内部角色工作面 SHALL 支持独立的 stageRules，覆盖 explore、propose、apply、archive、build、snack 六个阶段与 reviewer、optimizer、experimenter 三个内部角色；各阶段与内部角色仅读取自身附加指导，与共同 context、制品 rules 分离。未配置或为空采用内置指导，内部角色不继承阶段规则；规则不自动形成模型内容，已确认设计正常交接。配置说明、查询、校验和生成面保持一致。
+公共、阶段与内部角色工作面 SHALL 按 hook 表交付各点的附加指导：每个显式读取点都在登记位置生成读取指令，与扩展是否启用、该点是否有内容无关，各阶段与内部角色只取得自身点的内容，与共同 context 分离。没有内容时采用内置指导，内部角色不继承阶段内容；hook 内容不自动形成模型内容，已确认设计正常交接。配置说明、查询、校验、生成面与 `.xirang/hooks.md` 使用同一张 hook 表。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -61,4 +61,4 @@ Windows、macOS、Linux 同步后，语义写作/Design Record/default refinemen
 
 #### Acceptance Case: 阶段指导贯通
 
-项目只配置 stageRules.explore，setup/update 生成的 Explore 入口读取该项；Apply 入口读取自己的阶段项，不沿用 Explore 规则，配置查询与 check 显示正确作用域。
+项目关闭所有扩展，只配置 hooks["explore.before"]：update 后Explore 与 Apply 入口各有自己的读取指令，Apply 读取结果为空且不沿用 Explore 内容，配置查询与 check 显示正确作用范围。

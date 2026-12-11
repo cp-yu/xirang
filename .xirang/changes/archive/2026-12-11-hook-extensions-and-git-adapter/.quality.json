@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 15,
+  "revision": 19,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -192,8 +192,44 @@
         "CRITICAL [workspace-update / Business Logic：迁移保留已启用的规则及同一已发布示例中仍可启用的规则] — v2 的 rules 示例同时提供 tasks 和 semantic-delta。只启用 tasks 时，升级后 `tasks.before` 正常；保留的 semantic-delta 示例位于 hooks 下，仍使用旧键且缩进过深，原地取消注释会使配置无法解析。反过来只启用 semantic-delta 时，其 hook 正常，但 tasks 示例留在 architecture 上方；原地取消注释同样使配置无法解析。两条均启用时，两项 hook 都返回预期内容。src/core/config-migration.ts:187–210 确认顶层 rules 已启用后便接受整个块，331–343 仅迁移实际存在的子项，391–396 的检查无法发现剩余注释示例已失效。test/core/config-v3-migration.test.ts:118–139 只按整个 rules 块启用或禁用。Recurs: 8e6b79e7418e48f08951024aa48ab7142f43e355。上轮对示例可用性的修正遗漏了同一块内部分启用的情况。"
       ],
       "recordedRevision": 15
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ec83773421ad105a469116d800c08a8ea75d642c",
+      "result": "PASS",
+      "summary": "e494b42de 的两项阻断均已修复。五个受影响字段的两行受管说明被备注打断时，update 均指出原字段及原因，并逐字节保留 v2 配置。只启用 tasks 或 semantic-delta 时，已启用规则在升级后立即生效；另一条示例可在原地取消注释，随后两条 hook 均返回预期内容。默认配置及常见启用组合共六种均通过 config check，重复 update 后文件字节一致。150 项定向测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [],
+      "recordedRevision": 16
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ec83773421ad105a469116d800c08a8ea75d642c",
+      "result": "PASS",
+      "summary": "按用户裁决审查了完整累计 Change。已安装内置 Git 扩展的工作区中，发布版 v2 默认配置和四种常见启用方式均通过实际 update、config check、hook 读取及重复 update。只启用 tasks 或 semantic-delta 时，已启用规则迁移后生效，另一条示例也能在原地启用并读回。已核对 24 个 hook 的登记位置、三个完成点的成功回执、扩展名称与配置归属、Git 基线和 Reviewer 检出资格。归档 CLI 保留 HEAD 和 index，已有对照样本确认候选工作面使用一次独立 Git 提交完成归档交付。50 项定向测试通过，两次 review-check 返回同一 HEAD。审查范围内未发现阻断问题或用户数据丢失。",
+      "findings": [],
+      "recordedRevision": 17
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "common-workflows-inspection",
+        "baseCommit": "ec83773421ad105a469116d800c08a8ea75d642c",
+        "resultCommit": "ec83773421ad105a469116d800c08a8ea75d642c",
+        "summary": "只读检查完成，未修改代码。常见 hook 读取与配置检查没有需要消除的重复读取。",
+        "findings": [
+          "基线和归档筛选范围外改动的规则可抽取共用，但目前行为一致，已共用 Git 查询，进一步抽取不减少调用；按用户的常用流程范围不投入。"
+        ],
+        "recordedRevision": 18
+      }
+    ]
+  },
+  "seal": {
+    "commit": "ec83773421ad105a469116d800c08a8ea75d642c",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "构建、类型、架构、Change 校验及 157 个文件全量 2865 项通过、2 项跳过；常见 v2 升级及实际 hooks、扩展验证、工作面、Quality 和归档交付经独立审查。",
+    "assessment": "完整和针对性审查均 PASS，无未决项。只读 Opt 未改动实现。验证适用于受审提交。按用户裁决覆盖常见配置和工作流，未执行 CI、原生 Windows 或并发归档专项验证。"
+  }
 }

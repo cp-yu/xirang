@@ -29,10 +29,6 @@ Apply Phase 0 SHALL 读取 `tasks.md` 中的未完成目标及验证方向，以
   - Apply 进入或续做时直接按 skill 正文完成准备
   - 执行实施循环、Review、Optimization、Seal 或输出时 SHALL 读取 `.xirang/references/quality/` 或 `.xirang/references/apply/` 下对应 reference，skill 正文只保留触发条件与路径
 
-- **隔离方法只读取一个 reference**
-  - 已选择 branch、worktree 或 current-branch
-  - Apply SHALL 只读取所选的一份 `apply/isolation-*.md`，不读另两个互斥方法
-
 ### Section: Checks 是任务进度源
 
 系统 SHALL 使用 `tasks.md` 的目标级 checkbox 和 Required Corrections 记录 Apply Phase 0 进度与恢复工作。目标的实现与适用验证证据均成立时 SHALL 勾选目标；证据不足时 SHALL 保持未完成，不把具体文件、命令、测试结果或执行日志回填 tasks。现有 `.quality.json` SHALL 仅用于保存 commit-bound Review 意见、Opt 处置和 Seal 的验证范围/判断摘要，不作为测试输出日志；本流程 SHALL NOT 新增持久化的逐项目标测试日志。Reviewer SHALL 从当前项目与可复现证据独立判断，而不是信任 checkbox 或摘要。
