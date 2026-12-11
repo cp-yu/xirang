@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 4,
+  "revision": 5,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -61,6 +61,21 @@
         "WARNING [extension-mechanism / Acceptance Cases: 每个登记的显式读取位置都有对应指令] — 已逐个核对本提交的 22 个登记位置，每处恰有一条对应指令。缺少覆盖整张登记表的持久验证，尤其是同一点有两个送达位置时，后续漏掉其中一个可能仍通过现有样例。`rg -n 'hookPoints|hookNames|insertHookInstructions|\\.placements' test` 无匹配。实现见 src/core/hooks/registry.ts:15–45、52–66，src/core/templates/guidance-source.ts:38–42。此项是回归风险，当前送达行为已验证。"
       ],
       "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f32d492a1652723256ed1449014f7a1ce1916bb1",
+      "result": "FAIL",
+      "summary": "上次报告的七项发现均已复查，原始反例已修复。实测核心字段查询和 update 均未打开扩展清单，显式扩展字段查询、完整投影和 config check 各读取一次；八类退役字段均未重新进入投影。扩展检查成功时已静默，登记读取位置已有逐项测试。199 项定向测试通过。仍有五项阻断问题，其中影响最大的是迁移可以成功升到 v3，同时改变原本无关的扩展配置。复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic: 成功写回须保留原有效意图] — v2 项目用 `git: &defaults` 保存合并策略，扩展以 `demo: *defaults` 复用它，同时配置 `apply.defaultIsolation: worktree`。迁移前后实测 `config project --select demo`，扩展配置从仅含合并策略变为额外含有 `isolation: worktree`。以锚点共享 hooks 映射时也复现：扩展的 instructions 凭空多出 `apply.before`。迁移在解码后的共享对象上直接写目标字段，比较用的期望值也随之改变，最终校验因此放行。普通独立映射能正确迁移；目标本身是别名时能原样拒写。现有测试覆盖了间接来源，未覆盖目标被其他配置引用。见 src/core/config-migration.ts:41–61、94–113、127–131，test/core/config-v3-migration.test.ts:68–80。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。继承来源已修复，共享目标仍可改变无关有效值。",
+        "CRITICAL [workspace-update / Business Logic: 受影响键的行尾说明移到键上方] — 对 `configVersion: # version history`、下一行缩进写 `2` 的配置，update 成功把值改为 3，说明仍留在键的行尾。v1 的 `decomposition: # decomposition policy`、下一行写旧默认路径时得到相同结果。值和注释同行的原始反例已修复。当前代码只从值节点查找注释，未检查键与另起一行的值之间的注释；现有标量测试可在两种键都出现此问题时通过。见 src/core/config-migration.ts:260–282，test/core/update.test.ts:97–105，test/core/config-v3-migration.test.ts:76–80。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。",
+        "CRITICAL [workspace-update / Business Logic: 无法安全迁移时报告可定位的字段与原因] — 分别通过 YAML 合并键提供 stageRules、rules、apply.defaultIsolation 时，三次 update 都正确保留了原字节和 v2 版本，也给出了文件路径和修复提示。但三次诊断完全相同，只有 `Cannot migrate without changing YAML values or comments`，未指出哪个已识别的旧字段无法搬移。显式目标冲突能报告具体字段。新测试只断言拒写和字节相等，遗漏了拒写后的诊断。见 src/core/config-migration.ts:45–69、127–131，src/core/update.ts:89–98，test/core/config-v3-migration.test.ts:29–33、68–74。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。上次的错误写回已修正，拒写分支尚未完整交付。",
+        "CRITICAL [workspace-update / Business Logic: 保留 git.commitMessage 并报告退役及替代字段] — 显式写入 `git.commitMessage.archive` 时，update 保留原值并提示改用 git.commitGuide。相同有效值来自根合并、git 内部合并或 `git: *alias` 时，三个配置都成功升到 v3 且保留原值，但只报告版本变化，遗漏了退役提示。此处仍按物理 YAML 路径检查，未使用本次修正已取得的有效配置。显式键测试不能发现该问题。见 src/core/config-migration.ts:41–45、122–132，test/core/config-v3-migration.test.ts:49–58。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。原报告的数据删除已修复，此次确认同一退役契约的提示遗漏。",
+        "CRITICAL [project-config-loading / Business Logic: 显式扩展字段查询与完整投影按同一声明确认归属] — 扩展声明 `configNamespace: acme.quality`，配置中同名顶层键的值为 `{value: 2}`。`config check --json` 退出 0，完整投影返回该值，但 `config project --select acme.quality.value --json` 退出 1，详细检查的字段记录也缺少 value。相同操作使用 `demo` 或 `demo-tools` 时均正常。清单接受带点名称，完整投影按字面键读取，选择器和详细字段报告却按点拆分。现有测试只验证简单名称。无论最终支持哪些命名空间名称，同一个声明在校验、投影和查询中的解释都须一致。见 src/core/hooks/manifest.ts:6–15，src/core/project-config.ts:451–457，src/commands/config.ts:32–42，src/core/config-check.ts:94–99，src/core/config-fields.ts:32–37。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。普通命名空间的来源与范围已补齐，带点声明的查询和报告仍不一致。",
+        "QUESTION [project-config-loading / Business Logic: “按已启用扩展声明确认命名空间归属”] 两个已启用扩展 alpha、beta 均声明 demo 时，config check 退出 0，只报告 `scope: extension beta`。实现以命名空间为 Map 键，后登记者覆盖前者。契约明确规定了 hook 内容的拼接顺序，但没有规定命名空间可共享、必须唯一或由后者接管。本次按单个声明者判定，未将重复声明另计为阻断。若允许共享，详细报告需体现实际声明者；若要求唯一，检查需指出冲突。见 src/core/hooks/load.ts:14–24，src/core/config-check.ts:94–99。"
+      ],
+      "recordedRevision": 5
     }
   ],
   "opt": null,

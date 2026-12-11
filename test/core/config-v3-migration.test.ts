@@ -78,3 +78,32 @@ it('retains an inherited empty extension list and moves the version comment on u
   expect(migrateProjectConfigDefaults(root).status).toBe('updated');
   expect(fs.readFileSync(file, 'utf8')).toBe('%YAML 1.1\n---\n# history\nconfigVersion: 3\n<<: {extensions: []}\n');
 });
+
+it.each([
+  'git: &defaults\n  merge: {strategy: squash}\ndemo: *defaults\napply: {defaultIsolation: worktree}',
+  'hooks: &rules {explore.before: [one]}\ndemo: {instructions: *rules}\nstageRules: {apply: [two]}',
+])('preserves unrelated consumers of an anchored destination (%s)', fields => {
+  const source = 'configVersion: 2\n' + fields + '\n';
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining('demo') });
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
+});
+
+it('moves comments between changed keys and their scalar values', () => {
+  fs.writeFileSync(file, 'configVersion: # history\n  1\ndecomposition: # policy\n  xirang-semantic-refinement.md\n');
+  expect(migrateProjectConfigDefaults(root).status).toBe('updated');
+  expect(fs.readFileSync(file, 'utf8')).toContain('# history\nconfigVersion:\n  3\n# policy\ndecomposition:\n  .xirang/references/model/decomposition.md');
+});
+
+it.each(['stageRules: {apply: [one]}', 'rules: {tasks: [two]}', 'apply: {defaultIsolation: worktree}'])('reports the inherited field that cannot be moved (%s)', value => {
+  const source = '%YAML 1.1\n---\nconfigVersion: 2\n<<: {' + value + '}\n';
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining(value.split(':')[0]) });
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
+});
+
+it('reports a retained commit policy supplied by a YAML merge', () => {
+  fs.writeFileSync(file, '%YAML 1.1\n---\nconfigVersion: 2\n<<: {git: {commitMessage: {archive: policy.md}}}\n');
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'updated', changes: expect.arrayContaining([expect.stringMatching(/git.commitMessage.*git.commitGuide/)]) });
+  expect(parse(fs.readFileSync(file, 'utf8')).git.commitMessage.archive).toBe('policy.md');
+});

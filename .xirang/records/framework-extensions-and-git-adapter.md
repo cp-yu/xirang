@@ -625,6 +625,10 @@ entries:
     nature: normative
     decision: accepted
     content: 用户选择 A。普通配置加载、选取核心字段和 update 迁移不打开扩展目录。config project 显式选取扩展字段或请求完整投影时，以及 config check 时，读取已启用扩展的声明确认字段归属。扩展损坏不阻断核心字段查询或配置迁移。未声明的字段不能以扩展值返回；退役配置不能因此恢复。
+  - identity: extension-qualified-fields
+    nature: normative
+    decision: accepted
+    content: 用户确认以 extension.yaml 的 name 作为扩展配置顶层键，退役独立 configNamespace 声明。A 扩展和 B 扩展都有 Demo 字段时，分别以 A.Demo 和 B.Demo 配置、投影和查询；二者各有自己的值且不依赖启用顺序。内置 Git 沿用 git.isolation 等路径。
 structure:
   elements:
     - identity: extensions

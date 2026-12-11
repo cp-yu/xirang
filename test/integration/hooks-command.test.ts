@@ -79,10 +79,10 @@ it('checks a disabled extension independently and checks all files only for the 
 it('projects the enabled project extension namespace and validates its configuration', async () => {
   const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
   await cliRun('setup', '--tools', 'none');
-  await fs.writeFile(path.join(root, 'first', 'extension.yaml'), stringify({ name: 'first', configNamespace: 'demo', hooks: {} }));
+  await fs.writeFile(path.join(root, 'first', 'extension.yaml'), stringify({ name: 'demo', hooks: {} }));
   const config = path.join(root, '.xirang', 'config.yaml');
   await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first'], demo: { mode: 'quick', limit: 2 } }));
-  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout)).toMatchObject({ valid: true, effective: { demo: { mode: 'quick', limit: 2 } }, fields: expect.arrayContaining([expect.objectContaining({ path: 'demo', source: 'explicit', scope: 'extension first' })]) });
+  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout)).toMatchObject({ valid: true, effective: { demo: { mode: 'quick', limit: 2 } }, fields: expect.arrayContaining([expect.objectContaining({ path: 'demo', source: 'explicit', scope: 'extension demo' })]) });
   expect(JSON.parse((await cliRun('config', 'project', '--select', 'demo.mode', '--json')).stdout)).toEqual({ demo: { mode: 'quick' } });
   await fs.writeFile(config, stringify({ configVersion: 3, extensions: [], demo: { mode: 'quick' } }));
   await expect(cliRun('config', 'check', '--json')).rejects.toMatchObject({ stderr: expect.stringContaining('Unknown field demo') });
@@ -101,11 +101,34 @@ it('keeps core queries and migration available when an enabled declaration disap
   expect(JSON.parse((await cliRun('config', 'project', '--json')).stdout)).not.toHaveProperty('demo');
   await expect(cliRun('config', 'project', '--select', 'demo', '--json')).rejects.toMatchObject({ stdout: '' });
   await expect(cliRun('config', 'check', '--json')).rejects.toMatchObject({ stderr: expect.stringContaining('extension.yaml') });
-  await fs.writeFile(manifest, stringify({ name: 'first', configNamespace: 'demo', hooks: {} }));
+  await fs.writeFile(manifest, stringify({ name: 'demo', hooks: {} }));
   expect(JSON.parse((await cliRun('config', 'project', '--json')).stdout).demo).toEqual({ mode: 'quick' });
   await fs.appendFile(file, 'apply: {defaultIsolation: worktree}\n');
-  await fs.writeFile(manifest, stringify({ name: 'first', configNamespace: 'apply', hooks: {} }));
+  await fs.writeFile(manifest, stringify({ name: 'apply', hooks: {} }));
   const result = JSON.parse((await cliRun('config', 'project', '--json')).stdout);
   expect(result).not.toHaveProperty('apply');
   expect(result).not.toHaveProperty('demo');
+});
+
+it('keeps identically named fields independent under each manifest name', async () => {
+  const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
+  await cliRun('setup', '--tools', 'none');
+  const config = path.join(root, '.xirang/config.yaml');
+  const declare = (directory: string, name: string) => fs.writeFile(path.join(root, directory, 'extension.yaml'), stringify({ name, hooks: {} }));
+  await declare('first', 'A');
+  await declare('second', 'B');
+  const values = { A: { Demo: 'quick' }, B: { Demo: 'strict' } };
+  for (const extensions of [['./first', './second'], ['./second', './first']]) {
+    await fs.writeFile(config, stringify({ configVersion: 3, extensions, ...values }));
+    expect(JSON.parse((await cliRun('config', 'project', '--json')).stdout)).toMatchObject(values);
+    for (const [name, data] of Object.entries(values)) {
+      expect(JSON.parse((await cliRun('config', 'project', '--select', name + '.Demo', '--json')).stdout)).toEqual({ [name]: data });
+    }
+  }
+  await declare('first', 'acme.quality');
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first'], 'acme.quality': { value: 2 } }));
+  expect(JSON.parse((await cliRun('config', 'project', '--select', 'acme.quality.value', '--json')).stdout)).toEqual({ 'acme.quality': { value: 2 } });
+  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout).fields).toContainEqual(expect.objectContaining({ path: 'acme.quality', value: { value: 2 } }));
+  await fs.writeFile(path.join(root, 'first/extension.yaml'), stringify({ name: 'A', configNamespace: 'old', hooks: {} }));
+  await expect(cliRun('extensions', 'check', './first')).rejects.toMatchObject({ stderr: expect.stringContaining('configNamespace') });
 });

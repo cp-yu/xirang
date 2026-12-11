@@ -29,17 +29,9 @@ import { resolveConfigReference } from '../core/project-config-path.js';
 import { checkProjectConfig } from '../core/config-check.js';
 import { configRepairHint, formatConfigRepairHint } from '../core/config-repair.js';
 
-function isProjectSelection(key: string, values: object): boolean {
+function isProjectSelection(key: string): boolean {
   const parts = key.split('.');
   if (parts.some(part => !part || part in Object.prototype || part === 'prototype')) return false;
-  if (!Object.hasOwn(ProjectConfigSchema.shape, parts[0])) {
-    let node: unknown = values;
-    return parts.every(part => {
-      if (!node || typeof node !== 'object' || !Object.hasOwn(node, part)) return false;
-      node = (node as Record<string, unknown>)[part];
-      return true;
-    });
-  }
   if (parts[0] === 'hooks') return parts.length === 1 || hookNames.includes(parts.slice(1).join('.'));
   if (parts[0] === 'docLanguage') return false;
   let field: z.ZodType = ProjectConfigSchema;
@@ -140,7 +132,26 @@ export function registerConfigCommand(program: Command): void {
       if (options.select.length) {
         result = {};
         for (const key of options.select) {
-          if (!isProjectSelection(key, normalized)) {
+          const namespace = Object.keys(normalized).filter(name => isExtensionConfigKey(name) && (key === name || key.startsWith(name + '.')))
+            .sort((a, b) => b.length - a.length)[0];
+          if (namespace) {
+            const suffix = key.slice(namespace.length + 1);
+            let value: unknown = (normalized as unknown as Record<string, unknown>)[namespace];
+            const found = !suffix || suffix.split('.').every(part => {
+              if (!part || part === 'prototype' || part in Object.prototype || !value || typeof value !== 'object' || !Object.hasOwn(value, part)) return false;
+              value = (value as Record<string, unknown>)[part];
+              return true;
+            });
+            if (found && key !== namespace + '.') {
+              if (!suffix) result[namespace] = value;
+              else {
+                const fields = (result[namespace] ??= {}) as Record<string, unknown>;
+                setNestedValue(fields, suffix, value);
+              }
+              continue;
+            }
+          }
+          if (!isProjectSelection(key)) {
             report(`Invalid effective configuration field '${key}'`, 'INVALID_CONFIG_SELECTION');
             process.exitCode = 1;
             return;

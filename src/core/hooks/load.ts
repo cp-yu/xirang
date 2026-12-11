@@ -12,7 +12,7 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   const points = hookPoints.filter(p => only === undefined || p.name === only);
   const sections = new Map(points.map(p => [p.name, [] as HookSection[]]));
   const extensions = config?.extensions ?? ['git'];
-  const namespaces = new Map<string, string>();
+  const namespaces = new Set<string>();
   for (const ref of extensions) {
     const directory = extensionDirectory(root, ref);
     const filename = path.join(directory, 'extension.yaml');
@@ -20,7 +20,7 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
     let ext: ReturnType<typeof readExtensionManifest>;
     try {
       ext = readExtensionManifest(directory);
-      if (ext.configNamespace) namespaces.set(ext.configNamespace, ext.name);
+      namespaces.add(ext.name);
     } catch (error) {
       report(error, only);
       continue;

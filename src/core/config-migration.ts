@@ -38,7 +38,9 @@ function migrateHookConfig(content: string) {
   const newline = content.includes('\r\n') ? '\r\n' : '\n';
   const edits: { start: number; end: number; text: string }[] = [];
   const additions = new Map<string, YAMLMap>();
+  const decoded = doc.toJS();
   const expected = doc.toJS();
+  const retainedCommitMessage = expected.git && Object.hasOwn(expected.git, 'commitMessage');
   const hasExtensions = Object.hasOwn(expected, 'extensions');
   // Derive the target from decoded effective values, including merged and aliased keys.
   // The independent source edit below may succeed only if it achieves this target.
@@ -49,7 +51,8 @@ function migrateHookConfig(content: string) {
     const isolation = source === 'apply';
     if (isolation && !Object.hasOwn(values, 'defaultIsolation')) continue;
     const target = isolation ? 'git' : 'hooks';
-    expected[target] ??= {};
+    // Copy on write: YAML aliases elsewhere still refer to the original mapping.
+    expected[target] = { ...expected[target] };
     for (const [key, value] of Object.entries(values)) {
       if (isolation && key !== 'defaultIsolation') throw new Error('apply: cannot preserve sibling layout');
       const name = isolation ? 'isolation' : key + '.before';
@@ -61,7 +64,13 @@ function migrateHookConfig(content: string) {
   if (!hasExtensions) expected.extensions = ['git'];
   for (const [source, target] of [['stageRules', 'hooks'], ['rules', 'hooks'], ['apply', 'git']]) {
     const field = root.items.find(pair => String(pair.key) === source);
-    if (!field) continue;
+    if (!field) {
+      const effective = decoded[source];
+      if (effective !== undefined && (source !== 'apply' || Object.hasOwn(effective, 'defaultIsolation'))) {
+        throw new Error(`${source === 'apply' ? 'apply.defaultIsolation' : source}: cannot relocate an inherited or aliased field`);
+      }
+      continue;
+    }
     const from = field.value;
     if (!isMap(from) || !from.range || !isScalar(field.key) || !field.key.range) throw new Error(source + ': expected explicit mapping');
     if (source === 'apply' && !from.has('defaultIsolation')) continue;
@@ -119,15 +128,21 @@ function migrateHookConfig(content: string) {
       edits.push({ start: offset, end: offset, text: ', extensions: [git]' });
     } else append += 'extensions:' + newline + '  - git' + newline;
   }
-  if (doc.hasIn(['git', 'commitMessage'])) changes.push('git.commitMessage is retired; review it and use git.commitGuide');
+  if (retainedCommitMessage) changes.push('git.commitMessage is retired; review it and use git.commitGuide');
   if (append) {
     const end = root.range[1];
     edits.push({ start: end, end, text: (content[end - 1] === '\n' ? '' : newline) + append });
   }
   const result = edits.reverse().sort((a, b) => b.start - a.start || b.end - a.end).reduce((s, e) => s.slice(0, e.start) + e.text + s.slice(e.end), content);
   // The source edits preserve unrelated bytes. Independently verify all values and comment tokens before writeback.
-  if (!isDeepStrictEqual(versionDocument(result).toJS(), expected) || !isDeepStrictEqual(yamlComments(content), yamlComments(result))) {
-    throw new Error('Cannot migrate without changing YAML values or comments');
+  const actual = versionDocument(result).toJS();
+  for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+    if (Object.hasOwn(expected, key) !== Object.hasOwn(actual, key) || !isDeepStrictEqual(expected[key], actual[key])) {
+      throw new Error(`${key}: migration would change the effective configuration beyond the requested field moves`);
+    }
+  }
+  if (!isDeepStrictEqual(yamlComments(content), yamlComments(result))) {
+    throw new Error(`${changes.join(', ')}: migration would change YAML comments`);
   }
   return { content: result, changes };
 }
@@ -263,9 +278,10 @@ function replaceEffectiveScalar(content: string, field: string, value: string | 
     let spelling = content.slice(start, end);
     const token = node.srcToken;
     const suffix = token?.type === 'block-scalar' ? token.props : token && 'end' in token ? token.end : [];
-    const comment = suffix?.find(t => t.type === 'comment');
-    if (comment && 'source' in comment) {
-      const pair = pairs.at(-1)?.srcToken;
+    const pair = pairs.at(-1)?.srcToken;
+    const comments = [...(pair?.sep ?? []), ...(suffix ?? [])].filter(t => t.type === 'comment');
+    for (const comment of comments) {
+      if (!('source' in comment)) throw new Error(field + ': cannot locate comment');
       const keyStart = pair?.start.find(t => ['explicit-key-ind', 'tag', 'anchor'].includes(t.type))?.offset ?? pair?.key?.offset;
       if (keyStart === undefined || !isMap(document.contents) || document.contents.flow) throw new Error(field + ': cannot safely move comment');
       const line = content.lastIndexOf('\n', keyStart - 1) + 1;
@@ -275,7 +291,7 @@ function replaceEffectiveScalar(content: string, field: string, value: string | 
       edits.push({ start: line, end: line, text: indent + comment.source + newline });
       const until = comment.offset + comment.source.length;
       const spaceStart = comment.offset - (content.slice(0, comment.offset).match(/[ \t]*$/)?.[0].length ?? 0);
-      if (comment.offset < end) spelling = content.slice(start, spaceStart) + content.slice(until, end);
+      if (comment.offset >= start && comment.offset < end) spelling = content.slice(start, spaceStart) + content.slice(until, end);
       else edits.push({ start: spaceStart, end: until, text: '' });
     }
     const text = isScalar(node) ? renderScalarReplacement(node, spelling, value) : String(value);

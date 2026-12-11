@@ -130,3 +130,7 @@ git.commitGuide 为 `~/.codex/skills/git-commit-reasons/SKILL.md` 且文件存�
 #### Acceptance Case: 读取指导文件全文
 
 reach 未配置且默认文件存在：`config project --read reach` 首行输出 `# reach: .xirang/references/quality/reach.md`，随后输出该文件全文，退出 0。decomposition 为 docs/method.md 而文件不存在：非零退出，诊断含 docs/method.md、来源字段 decomposition，以及告知用户、停止依赖它的工作、不改用其他指导的要求。decomposition 为 c4 且项目根下没有 c4：诊断另提示该字段不再接受裸名称、需改用路径。删除默认 reach 文件后 `--read reach` 非零退出并提示运行 `xirang update`。
+
+#### Acceptance Case: 扩展名限定同名字段
+
+扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。

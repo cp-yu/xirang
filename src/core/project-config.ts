@@ -448,9 +448,9 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
   return Object.keys(config).length ? config as ProjectConfig : null;
 }
 
-export function addExtensionConfigValues(config: ProjectConfig, raw: unknown, namespaces: ReadonlyMap<string, string>) {
+export function addExtensionConfigValues(config: ProjectConfig, raw: unknown, namespaces: ReadonlySet<string>) {
   if (!isPlainRecord(raw)) return;
-  for (const key of namespaces.keys()) {
+  for (const key of namespaces) {
     if (Object.hasOwn(raw, key) && isExtensionConfigKey(key)) {
       (config[extensionConfigValues] ??= Object.create(null))[key] = raw[key];
     }

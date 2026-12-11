@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "framework-extensions-and-git-adapter.md",
-  "sourceVersion": "9a5e79852e0ded4e788df36afc575fbfde91d6be05aed258538303cdbc928d94",
-  "targetFingerprint": "0f546ee56646a8e3e95389aaee6603954219cb16ca51f54943d31c25e46c5735",
-  "recordedAt": "2026-12-11T04:16:29.357Z",
+  "sourceVersion": "9afbdb076086cd7b4598f6956991b8c9c4da8eae5c06c97bcc1ad16ad6bfec83",
+  "targetFingerprint": "be4d0c96c730a8d9b86d3effd34cbba5b7f4a721dc9b26b52c2d1948f3fa9c6c",
+  "recordedAt": "2026-12-11T04:36:05.849Z",
   "entries": [
     {
       "identity": "change-goal",
@@ -348,7 +348,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -372,7 +372,7 @@
             "element": "extension-mechanism",
             "section": "Business Logic"
           },
-          "quote": "扩展目录含 `extension.yaml`，声明 `name`、`hooks`（hook 点 → 知识文件）与该扩展的配置命名空间。"
+          "quote": "扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。"
         },
         {
           "detail": "内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。",
@@ -434,7 +434,7 @@
             "element": "extension-mechanism",
             "section": "Business Logic"
           },
-          "quote": "扩展目录含 `extension.yaml`，声明 `name`、`hooks`（hook 点 → 知识文件）与该扩展的配置命名空间。"
+          "quote": "扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。"
         },
         {
           "detail": "内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。",
@@ -641,7 +641,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -854,7 +854,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -949,7 +949,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -1068,7 +1068,7 @@
             "element": "extension-mechanism",
             "section": "Business Logic"
           },
-          "quote": "扩展目录含 `extension.yaml`，声明 `name`、`hooks`（hook 点 → 知识文件）与该扩展的配置命名空间。"
+          "quote": "扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。"
         },
         {
           "detail": "内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。",
@@ -1511,7 +1511,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -1597,7 +1597,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -1763,7 +1763,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -2236,7 +2236,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -2370,7 +2370,7 @@
             "element": "extension-mechanism",
             "section": "Business Logic"
           },
-          "quote": "扩展目录含 `extension.yaml`，声明 `name`、`hooks`（hook 点 → 知识文件）与该扩展的配置命名空间。"
+          "quote": "扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。"
         },
         {
           "detail": "内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。",
@@ -3255,7 +3255,7 @@
             "element": "extension-mechanism",
             "section": "Scope and Non-goals"
           },
-          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并声明自己的配置命名空间。"
+          "quote": "内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。"
         },
         {
           "detail": "内部角色与制品不设 `.after` 点。",
@@ -8014,6 +8014,36 @@
           "quote": "显式查询扩展字段、请求完整配置投影或运行 config check 时，SHALL 按已启用扩展声明确认命名空间归属；未声明或已退役的字段不作为扩展配置返回。"
         }
       ]
+    },
+    {
+      "identity": "extension-qualified-fields",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "name 确定配置顶层键，退役独立声明",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效"
+        },
+        {
+          "detail": "同名字段可分别配置查询；交换顺序仍保持独立",
+          "location": {
+            "element": "config-command",
+            "section": "Key Acceptance Cases"
+          },
+          "quote": "扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。"
+        },
+        {
+          "detail": "Git 沿用现有路径",
+          "location": {
+            "element": "project-config-loading",
+            "section": "Business Logic"
+          },
+          "quote": "以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -9543,7 +9573,63 @@
         "acceptanceCase": "未启用的扩展也可验证"
       },
       "value": null
+    },
+    {
+      "ref": {
+        "element": "config-command",
+        "section": "Key Acceptance Cases"
+      },
+      "value": {
+        "name": "Key Acceptance Cases",
+        "body": "以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。",
+        "acceptanceCases": [
+          {
+            "name": "非项目目录查看说明",
+            "body": "未 setup 的目录运行 config，能看到字段、默认值、范围与三个入口，磁盘不产生项目配置。"
+          },
+          {
+            "name": "项目组合查询",
+            "body": "--select proseLanguage --select rules --artifact proposal 只返回有效语言和 proposal 规则，不返回 semantic-delta 规则。修改语言后再次查询，返回新值。"
+          },
+          {
+            "name": "Semantic Delta 规则贯通",
+            "body": "rules.semantic-delta 为 [\"保持完整目标内容\"] 且 rules.proposal 为 [\"说明动机\"] 时，`config project --artifact semantic-delta --select rules --json` 只返回 [\"保持完整目标内容\"] 对应的规则，proposal 查询只返回自己的规则；check 不把 semantic-delta 判为未知制品。"
+          },
+          {
+            "name": "有效空查询与拼写错误",
+            "body": "合法可选字段未配置时返回 {} 且退出 0；拼错选择路径时 stdout 不冒充空结果，stderr 诊断且非零退出。"
+          },
+          {
+            "name": "独立问题聚合",
+            "body": "apply.defaultIsolaton 与 rules.unknown 同时存在：两项均被定位，check 退出 1，原文件不变。"
+          },
+          {
+            "name": "警告与可选缺失",
+            "body": "其他配置合法且含 optimization 时，check 警告列出节点、有效值不包含它、退出 0；未配置 context 不产生背景义务。"
+          },
+          {
+            "name": "双扩展名与引用",
+            "body": "同时有 .yaml/.yml 时只检查 .yaml 并列出 .yml 未采用；活动配置引用不存在文件时报具体路径并退出 1，不修改配置。"
+          },
+          {
+            "name": "全局类型与保护",
+            "body": "set featureFlags.newFlag true 保存布尔并保持成功静默；set someFutureKey 123 默认拒绝，--allow-unknown 可保存数字；该选项不能保存 propose.smartRouting 或 optimization，也不能接受非法 featureFlags 值。"
+          },
+          {
+            "name": "全局读取与编辑",
+            "body": "get 不存在键时退出 1 且 stdout 空；unset 不存在键退出 0 且文件不变。配置 EDITOR 且全局文件缺失时 edit 可创建全局默认文件，不创建项目配置。"
+          },
+          {
+            "name": "阶段点路径与制品命名空间",
+            "body": "配置 stageRules.explore、stageRules.apply 与 rules.design：--select stageRules.explore 只返回 Explore 规则；--artifact design --select stageRules.apply --select rules 同时保留 Apply 阶段规则与 design 制品规则，不交付 Explore 规则。合法未配置 stageRules.snack 是空查询，stageRules.planner 为非法选择路径而报错，stageRules.reviewer 为合法选择路径，check 对非法配置键也报告错误。"
+          },
+          {
+            "name": "读取指导文件全文",
+            "body": "reach 未配置且默认文件存在：`config project --read reach` 首行输出 `# reach: .xirang/references/quality/reach.md`，随后输出该文件全文，退出 0。decomposition 为 docs/method.md 而文件不存在：非零退出，诊断含 docs/method.md、来源字段 decomposition，以及告知用户、停止依赖它的工作、不改用其他指导的要求。decomposition 为 c4 且项目根下没有 c4：诊断另提示该字段不再接受裸名称、需改用路径。删除默认 reach 文件后 `--read reach` 非零退出并提示运行 `xirang update`。"
+          }
+        ]
+      }
     }
   ],
-  "checksum": "d64ff598696ed3b6f4ff2b59bea983cc7aaac8e160ca471b1573b780d8fe91fc"
+  "checksum": "0832772b25d989370616aeb7f9067c3697a65e0058cbc80020c3e4c86956e205"
 }

@@ -15,7 +15,7 @@ const legacyContainers: Record<string, z.ZodType> = {
   'git.merge.commitMessage': z.object({ convention: z.unknown() }),
 };
 
-export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG_VERSION, namespaces?: ReadonlyMap<string, string>): ConfigIssue[] {
+export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG_VERSION, namespaces?: ReadonlySet<string>): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const issue = (field: string, message: string, warning = false) => issues.push({ severity: warning ? 'warning' : 'error', code: warning ? 'IGNORED_CONFIG' : 'INVALID_CONFIG', field, message, suggestion: warning ? `Remove ${field}; it is ignored.` : `Check the spelling and supported value of ${field}; run xirang config.` });
   // Migration has no manifest snapshot. Keep potential project-extension fields opaque
@@ -92,10 +92,10 @@ export async function checkProjectConfig(projectRoot: string) {
     return { ...field, allowedValues: allowedConfigValues(field.path), value, source, checkable: parsed };
   });
   if (effective && workspace) {
-    for (const [key, owner] of workspace.namespaces) {
+    for (const key of workspace.namespaces) {
       if (!isExtensionConfigKey(key) || !Object.hasOwn(effective, key)) continue;
-      fields.push({ path: key, description: `Configuration declared by ${owner}`, scope: `extension ${owner}`,
-        value: configValue(effective, key), source: 'explicit', allowedValues: undefined, checkable: true });
+      fields.push({ path: key, description: `Configuration declared by ${key}`, scope: `extension ${key}`,
+        value: (effective as unknown as Record<string, unknown>)[key], source: 'explicit', allowedValues: undefined, checkable: true });
     }
   }
   for (const field of PROJECT_CONFIG_FIELDS.filter(field => field.reference)) {

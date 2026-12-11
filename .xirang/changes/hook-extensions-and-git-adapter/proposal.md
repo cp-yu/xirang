@@ -72,3 +72,5 @@ None
 - 指导：Apply、Archive、Reviewer、Optimizer、Propose、Explore、Snack、Quality references 与 fragments。
 - 本仓库 `.xirang/config.yaml`：迁移 stageRules，反思规则移到 `apply.after`，配置 `git.commitGuide`。
 - 文档：`AGENTS.md` 的 Project Definition 协作结构。
+
+扩展作者通过 `extension.yaml` 的 `name` 确定配置顶层键。项目作者通过扩展名分别读取同名字段。

@@ -12,7 +12,7 @@
   - Contract: `cli` / Section "Semantic Delta 制品身份"
   - Contract: `instruction-loader` / Section "向工作面交付静态制品指导"
   - Contract: `change-artifacts` / Section "制品定义先行写作"
-  - Verify: hook 表是生成、`xirang hooks`、`.xirang/hooks.md` 与扩展验证的唯一来源；指定未启用扩展也能只读验证，不指定时只查启用项；update 不受损坏扩展阻断，实际读取受影响点报错并提示告知用户；旧 `stage-rule-entry`、`role-rules` 片段及其 `config project --select stageRules.*` 查询不再出现在任何生成工作面；`quality seal`、`candidate promote`、`archive` 失败或只查询既有归档时输出不含完成后内容。
+  - Verify: 检验 A.Demo、B.Demo 的独立归属与值；hook 表是生成、`xirang hooks`、`.xirang/hooks.md` 与扩展验证的唯一来源；指定未启用扩展也能只读验证，不指定时只查启用项；update 不受损坏扩展阻断，实际读取受影响点报错并提示告知用户；旧 `stage-rule-entry`、`role-rules` 片段及其 `config project --select stageRules.*` 查询不再出现在任何生成工作面；`quality seal`、`candidate promote`、`archive` 失败或只查询既有归档时输出不含完成后内容。
 
 - [x] G2: 项目配置改用 extensions、hooks、git.isolation 与 git.commitGuide，并由 configVersion 3 迁移旧键
   - Contract: `project-config-loading` / Section "Business Logic"
@@ -117,3 +117,5 @@
 - [x] [code_fix] 在非 Git 交付创建锁前拒绝，扩展检查和成功状态转换按约定输出。
 - [x] [code_fix] 迁移依据有效 YAML 值验证目标，保留继承的扩展选择并处理受影响标量键的注释。
 - [x] [code_fix] 按查询范围读取扩展声明，详细检查报告扩展配置来源和作用范围，退役字段保持忽略。
+- [x] [code_fix] 扩展名限定配置字段，完整投影、逐项选择与检查按同一名称定位。
+- [x] [code_fix] 验证共享迁移目标的独立消费者、标量键和值之间的注释、间接来源失败诊断与退役字段提示。
