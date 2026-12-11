@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 6,
+  "revision": 7,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -90,6 +90,16 @@
         "CRITICAL [workspace-update / Business Logic: 无法安全迁移时报告可定位的字段与原因] — 在 YAML 1.1 的 `apply` 映射内通过合并键提供 `defaultIsolation: worktree`，update 正确保留原字节和 v2 版本，诊断却指向原文件中不存在的 `git`，也未说明旧字段来自合并。以别名提供内层 `defaultIsolation` 键时结果相同。根层继承的 stageRules、rules、apply.defaultIsolation 现在均能准确定位。内层情况因实现只检查显式 `defaultIsolation` 而跳过，直到比较预期目标时才以 `git` 报错。新测试仅断言根层继承的诊断。见 src/core/config-migration.ts:47–76、138–142，test/core/config-v3-migration.test.ts:98–103。Recurs: f32d492a1652723256ed1449014f7a1ce1916bb1。拒写保护有效，字段定位仍有遗漏。"
       ],
       "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "b95b63100afea2989f672ab899b80c652f943482",
+      "result": "PASS",
+      "summary": "上次增量复审的五项阻断均已修复。第三方扩展占用当前或退役配置根键时，声明检查指出扩展名和冲突前缀；单选或混合选择 git.isolation 均返回内置值。已声明但未赋值的扩展顶层键返回有效空结果，数组选择保留容器类型和下标。YAML 迁移按原顺序移动同一键的多条说明；无法安全迁移内层合并键或别名时，诊断定位到 apply.defaultIsolation，原文件字节和版本均保留。269 项定向测试通过，复审前后 HEAD 一致。",
+      "findings": [
+        "QUESTION [config-command / Business Logic: “可重复 --select 按点路径选择并保留原嵌套结构”] 两个合法扩展名可以互为前缀。实测同时启用 `acme` 和 `acme.quality`，只给 `acme` 配置嵌套的 `quality.mode: strict` 时，`--select acme` 可读到该值，`--select acme.quality` 返回 `{}`；停用较长名称的扩展后，后一个查询返回较短扩展的嵌套值。当前实现优先匹配最长的已启用扩展名，再解释剩余字段路径。按此读法，较长名称已声明但未赋值，空结果符合裁决，本项不阻断通过。尚待明确的是，两个第三方名称重叠时，是否将这一优先级定为查询契约。见 src/commands/config.ts:149–165、src/core/project-config.ts:452–458。"
+      ],
+      "recordedRevision": 7
     }
   ],
   "opt": null,

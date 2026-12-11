@@ -21,6 +21,8 @@ definition: Config Command 是息壤配置说明、查询、检查与管理的�
 
 `config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 configVersion、proseLanguage、context、decomposition、reach、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
 
+扩展配置选择 SHALL 将点路径首段与已启用扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
+
 文本以紧凑 YAML-like 表达，JSON 只返回所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
 
 `config project --read <字段>` SHALL 只支持 decomposition、reach 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition 与 reach：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
@@ -134,3 +136,7 @@ reach 未配置且默认文件存在：`config project --read reach` 首行输�
 #### Acceptance Case: 扩展名限定同名字段
 
 扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。
+
+#### Acceptance Case: 完整扩展名与嵌套字段
+
+声明扩展名 `acme.quality` 时校验失败。启用扩展 `acme` 并配置 `quality.mode: strict` 后，`--select acme.quality.mode` 返回 `{"acme":{"quality":{"mode":"strict"}}}`。

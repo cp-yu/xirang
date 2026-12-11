@@ -150,15 +150,13 @@ export function registerConfigCommand(program: Command): void {
       if (options.select.length) {
         result = {};
         for (const key of options.select) {
-          const namespace = Object.keys(extensionFields).filter(name => key === name || key.startsWith(name + '.'))
-            .sort((a, b) => b.length - a.length)[0];
-          if (namespace) {
-            const suffix = key.slice(namespace.length + 1);
-            if (!suffix && key === namespace) {
+          const [namespace, ...parts] = key.split('.');
+          if (Object.hasOwn(extensionFields, namespace)) {
+            if (parts.length === 0) {
               if (extensionFields[namespace] !== undefined) result[namespace] = structuredClone(extensionFields[namespace]);
               continue;
             }
-            if (suffix && projectExtensionPath(result, namespace, extensionFields[namespace], suffix.split('.'))) continue;
+            if (projectExtensionPath(result, namespace, extensionFields[namespace], parts)) continue;
           }
           if (!isProjectSelection(key)) {
             report(`Invalid effective configuration field '${key}'`, 'INVALID_CONFIG_SELECTION');

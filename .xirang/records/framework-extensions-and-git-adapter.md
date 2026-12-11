@@ -632,7 +632,11 @@ entries:
   - identity: reserved-extension-prefix
     nature: normative
     decision: accepted
-    content: 用户选择保留核心前缀。第三方扩展名的首段不能是 git、hooks、configVersion 等框架保留字段，声明检查指出冲突；内置 git 继续拥有 git.*。git.isolation 在单选及与 B.Demo 一起选择时均为内置隔离策略。A.Demo、B.Demo 和 acme.quality.Demo 仍可按扩展名独立查询。
+    content: 第三方扩展名不能占用 git、hooks、configVersion 等框架保留字段（含退役根键），声明检查指出冲突；内置 git 拥有 git.*。git.isolation 在单选及与 B.Demo 一起选择时均为内置隔离策略。A.Demo、B.Demo 独立。
+  - identity: exact-extension-name-selection
+    nature: normative
+    decision: accepted
+    content: 扩展名不能包含点号（.）。声明 acme.quality 无效，声明 acme 有效。扩展配置选择以点分隔，首段与已启用的完整扩展名精确匹配，其余段是字段路径；acme.quality.mode 选择 acme 下的 quality.mode，A.Demo 同理。无需显式方括号语法。
 structure:
   elements:
     - identity: extensions

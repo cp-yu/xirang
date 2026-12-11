@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "framework-extensions-and-git-adapter.md",
-  "sourceVersion": "30173f89436cb8701af52836c051fdcce0bad16f2bd918b33ecae383137505d9",
-  "targetFingerprint": "377139d5ad5868d25147c46704043604dfa83dadd3a914d71419789c230f7ff3",
-  "recordedAt": "2026-12-11T04:51:34.070Z",
+  "sourceVersion": "a0f785cbb2518e79f17aa58347fcdb0f4b1c72b02025a534dc1219893aae0b81",
+  "targetFingerprint": "c1479be3c1e1cf8acf1bc3ff954d3122990ef26ca0fe2b3ea8744073194679c7",
+  "recordedAt": "2026-12-11T05:09:31.159Z",
   "entries": [
     {
       "identity": "change-goal",
@@ -8050,28 +8050,42 @@
       "result": "covered",
       "details": [
         {
-          "detail": "第三方扩展名首段及错误诊断",
+          "detail": "保留根键、内置 Git 和独立扩展字段的归属",
           "location": {
             "element": "extension-mechanism",
             "section": "Business Logic"
           },
-          "quote": "第三方扩展名的首段 SHALL 避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀"
+          "quote": "扩展名 SHALL 不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo` 可按各自扩展名查询。"
+        }
+      ]
+    },
+    {
+      "identity": "exact-extension-name-selection",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "名称不含点号",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "扩展名 SHALL 不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo` 可按各自扩展名查询。"
         },
         {
-          "detail": "内置 git 配置归属",
+          "detail": "按首段完全匹配，无需特殊语法",
           "location": {
-            "element": "extension-mechanism",
+            "element": "config-command",
             "section": "Business Logic"
           },
-          "quote": "内置 `git` 使用 `git.*`"
+          "quote": "扩展配置选择 SHALL 将点路径首段与已启用扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。"
         },
         {
-          "detail": "混合查询与非核心前缀名称",
+          "detail": "非法名称与合法嵌套路径",
           "location": {
-            "element": "extension-mechanism",
-            "section": "Business Logic"
+            "element": "config-command",
+            "section": "Key Acceptance Cases"
           },
-          "quote": "单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo`、`acme.quality.Demo` 可按各自扩展名查询"
+          "quote": "声明扩展名 `acme.quality` 时校验失败。启用扩展 `acme` 并配置 `quality.mode: strict` 后，`--select acme.quality.mode` 返回 `{\"acme\":{\"quality\":{\"mode\":\"strict\"}}}`。"
         }
       ]
     }
@@ -9661,5 +9675,5 @@
       }
     }
   ],
-  "checksum": "045f6ab95c0077c5792aa953d0a48156862dff6a67414a924ce927c1e85fdf78"
+  "checksum": "13870c5fcb572d74ef3c1b2188b7b7fca59c192b1c2d2da0398b48b9f983f4a6"
 }

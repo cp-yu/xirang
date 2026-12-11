@@ -126,9 +126,14 @@ it('keeps identically named fields independent under each manifest name', async 
     }
   }
   await declare('first', 'acme.quality');
-  await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first'], 'acme.quality': { value: 2 } }));
-  expect(JSON.parse((await cliRun('config', 'project', '--select', 'acme.quality.value', '--json')).stdout)).toEqual({ 'acme.quality': { value: 2 } });
-  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout).fields).toContainEqual(expect.objectContaining({ path: 'acme.quality', value: { value: 2 } }));
+  await expect(cliRun('extensions', 'check', './first')).rejects.toMatchObject({ stderr: expect.stringContaining("Extension name 'acme.quality' must not contain a dot") });
+  const acme = { quality: { mode: 'strict' } };
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first', './second'], acme, 'acme.quality': { mode: 'quick' } }));
+  await expect(cliRun('config', 'check', '--json')).rejects.toMatchObject({ stderr: expect.stringContaining('must not contain a dot') });
+  await expect(cliRun('config', 'project', '--select', 'acme.quality.mode')).rejects.toMatchObject({ stdout: '' });
+  await declare('second', 'acme');
+  expect(JSON.parse((await cliRun('config', 'project', '--select', 'acme.quality.mode', '--json')).stdout)).toEqual({ acme });
+  await expect(cliRun('config', 'project', '--select', 'ac.quality.mode')).rejects.toMatchObject({ stdout: '' });
   await fs.writeFile(path.join(root, 'first/extension.yaml'), stringify({ name: 'A', configNamespace: 'old', hooks: {} }));
   await expect(cliRun('extensions', 'check', './first')).rejects.toMatchObject({ stderr: expect.stringContaining('configNamespace') });
 });

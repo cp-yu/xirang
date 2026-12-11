@@ -45,7 +45,7 @@
 
 ### D3 扩展的声明与启用
 
-`.xirang/config.yaml` 的 `extensions:` 列出启用的扩展：内置扩展按名称（`git`），项目扩展按目录路径。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（点 → 知识文件），配置顶层键直接使用 `name`，退役 `configNamespace`。第三方扩展名的首段必须避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo`、`acme.quality.Demo` 可按各自扩展名查询。扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。内置 Git 扩展随 CLI 包发布，由 setup 安装到 `.xirang/extensions/git/`。启用的扩展目录缺失或声明无效时，`config check` 报错，读取失败而不静默跳过。`setup` 新配置默认 `extensions: [git]`。普通加载、核心字段选择和 update 迁移只读取项目配置；扩展损坏不阻断核心查询或配置迁移。显式查询扩展字段、请求完整配置投影或运行 config check 时，按已启用扩展声明确认命名空间归属；未声明或已退役的字段不作为扩展配置返回。
+`.xirang/config.yaml` 的 `extensions:` 列出启用的扩展：内置扩展按名称（`git`），项目扩展按目录路径。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（点 → 知识文件），配置顶层键直接使用 `name`，退役 `configNamespace`。扩展名必须不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo` 可按各自扩展名查询。扩展配置路径首段精确匹配名称，后续段定位字段。扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。内置 Git 扩展随 CLI 包发布，由 setup 安装到 `.xirang/extensions/git/`。启用的扩展目录缺失或声明无效时，`config check` 报错，读取失败而不静默跳过。`setup` 新配置默认 `extensions: [git]`。普通加载、核心字段选择和 update 迁移只读取项目配置；扩展损坏不阻断核心查询或配置迁移。显式查询扩展字段、请求完整配置投影或运行 config check 时，按已启用扩展声明确认命名空间归属；未声明或已退役的字段不作为扩展配置返回。
 
 `xirang extensions check [扩展名或目录]` SHALL 只读验证扩展：指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容。通过退出 0；失败非零退出并指出扩展、相关路径和原因。 update 不调用该命令，也不检查或刷新扩展。
 
