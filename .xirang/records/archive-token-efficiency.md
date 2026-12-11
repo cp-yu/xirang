@@ -1,4 +1,5 @@
 ---
+change: hook-extensions-and-git-adapter
 entity: confirmed-design-record
 semanticModelFingerprint: aa5a255ffb259e2a119dd05090873ab70f8b0aff91592e56732eb2bdc8bd298c
 ---
@@ -32,9 +33,8 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      交付归档在 Seal 之后的全部内容合为一个交付提交：残余实现（如有）、归档制品（含 Semantic Model 同步结果）与 Record 移动，不再分别创建残余实现提交、空 semantic boundary commit 与归档制品提交。
-      交付提交说明即 change 总结，格式按 open-boundary-message-shape（有效配置模板，未配置用内置默认）。分支处理（按隔离方式的合并）另成提交，合并提交按 merge-strategy-dependent-message 处理。
-      用户原话："B感觉可以。  seal之后的所有内容一个提交即可。 然后branch的处理又是其他提交。"
+      （经 framework-extensions-and-git-adapter.md archive-commit-by-cli 用户裁决修订）交付归档时，`xirang archive` 在移动前检查归档路径以外的未提交改动，有则拒绝并列出；Agent 判断后把属于本 Change 的残余实现作为普通实现提交，再重新运行归档。CLI 随后在同一次调用中只提交归档制品（含 Semantic Model 同步结果）与 Record 移动，形成一个交付提交；不再创建空 semantic boundary commit。分支处理（按隔离方式的合并）另成提交，合并提交按 merge-strategy-dependent-message 处理。
+      原确认（被修订）：「seal 之后的所有内容一个提交」——残余实现与归档制品合为一个由 Agent 创建的提交。用户原话（原确认）："B感觉可以。  seal之后的所有内容一个提交即可。 然后branch的处理又是其他提交。"
   - identity: open-record-verification
     nature: normative
     decision: accepted
@@ -46,9 +46,9 @@ entries:
     decision: accepted
     content: |
       提交说明的格式由用户的提交要求决定，Xirang 不在规约中硬编码说明结构：
-      - 删除 change-archive 中对 boundary 说明"SHALL 包含 ## Why / 逐文件 ## Changes / Implementation footer"的固定要求；交付提交与合并提交说明按有效配置的模板编写，未配置时使用内置默认模板。
-      - 提交模板配置随提交合并收敛为两类：交付提交与合并提交；合并提交的内置默认为引用交付提交。
-      - 说明所需的确定性材料由确定来源直接提供：实现范围起点使用 .apply-isolation.json 已记录的 baseCommit，文件清单取自 git diff；Agent 不再从 Git 历史推断 base。
+      - 删除 change-archive 中对 boundary 说明"SHALL 包含 ## Why / 逐文件 ## Changes / Implementation footer"的固定要求。
+      - 提交说明配置收敛为一个 `git.commitGuide`（见 single-commit-message-key、commit-guide-key-name），无内置模板；合并说明按 merge-strategy-dependent-message。
+      - （经 framework-extensions-and-git-adapter.md 调整）归档提交由 `xirang archive` 完成，Agent 按 guide 写好说明经 `--message-file` 传入；说明范围见 delivery-message-scope。
       - 说明详细程度造成的 token 成本属于用户所选格式本身，归档流程不再额外增加。
   - identity: open-deterministic-git-prep
     nature: normative
@@ -86,9 +86,8 @@ entries:
       分支合并与 worktree 清理的安全检查交给 Git 自身，Agent 不再做预检与事后核对：
       - 删除：合并后活动路径消失核对、接收提交 Record 正文核对、删除 worktree 前的 clean 预检、删除分支前的 git branch --merged 预检。
       - 直接使用 git worktree remove（不加 --force，脏 worktree 由 Git 拒绝）与 git branch -d（未合并由 Git 拒绝）；git merge 遇冲突或覆盖本地修改由 Git 拒绝。任何一步失败即停止并报告，保留 worktree 与分支。
-      - 保留：worktree 方式合并前确认 sourceRoot 当前分支为 originalBranch（并入那次状态查看）；不 reset、clean、stash 或提交 sourceRoot 的无关修改。
-      - .apply-isolation.json 的读取并入那次状态查看。
-      目标流程：1) xirang archive <name> --json；2) 一次状态查看（git status、isolation metadata、worktree 时 sourceRoot 当前分支）；3) 一次以 && 串联的调用：交付提交 → 按策略合并 →（worktree）删除 worktree →（配置要求）删除分支。method 为 none 时只有交付提交。
+      - 保留：worktree 方式合并前确认 sourceRoot 当前分支为 originalBranch；不 reset、clean、stash 或提交 sourceRoot 的无关修改。
+      目标流程（经 framework-extensions-and-git-adapter.md 调整）：1) 按 guide 写归档提交说明；2) `xirang archive <name> --message-file <path> --json`（CLI 移动前检查未提交改动并完成归档提交）；3) Git 扩展 `archive.after`：读取归档目录中的 `.git-isolation.json`，一次以 && 串联的调用完成按策略合并 →（worktree）删除 worktree →（配置要求且非 squash）删除分支。无 `.git-isolation.json`（当前分支）时没有分支处理。
       用户原话："yes， git本身更适合完成安全检查。"
   - identity: merge-strategy-dependent-message
     nature: normative
@@ -108,23 +107,23 @@ entries:
       - 绑定读取失败只 warning 仅限 archive 的 Record 移动；record status / coverage 等其他入口保持报错。warning 进入 archive 的 JSON 结果，Agent 在归档报告中转述，未移动的 Record 保持活动。
       - 任一 Git 步骤失败时停止并报告已完成与未完成部分；再次调用 archive 沿用既有行为（已归档只返回位置，不恢复 Git 交接）。
   - identity: reflection-stage-rule
-    nature: informative
+    nature: normative
     decision: accepted
     content: |
-      本仓库 stageRules.archive 的反思规则保留在 archive，不在本次范围。用户更希望 Seal 后马上反思，但放到 stageRules.apply 会在 Apply 很早就进入上下文，archive 更合适。
+      （经 framework-extensions-and-git-adapter.md reflection-at-apply-after 用户裁决修订）本仓库的反思规则移到项目 hooks 的 `apply.after`，Seal 成功后立即反思。
+      原确认（被修订）：反思规则保留在 stageRules.archive，因放到 stageRules.apply 会在 Apply 很早就进入上下文；用户更希望 Seal 后马上反思。
   - identity: element-responsibility-split
     nature: normative
     decision: accepted
     content: |
-      Agent 推导，用户回复未反对（非用户亲自确认）：Agent 的 Git 交接规约（交付提交、合并、worktree 清理、提交说明）从 change-archive 移到 archive-role；change-archive 只保留 CLI 行为（应用 Delta、封存、按绑定移动 Record、绑定读取失败 warning、movedRecords 回执），与其"不执行 Git 写操作"的声明一致。
+      （经 framework-extensions-and-git-adapter.md 用户裁决修订）change-archive 负责 CLI 行为：应用 Delta、封存、按绑定移动 Record、绑定读取失败 warning、movedRecords 回执，以及移动前的未提交改动检查与归档路径提交。合并、worktree 清理与分支删除属于 Git 扩展 `archive.after` 内容。原推导中「change-archive 不执行 Git 写操作」被撤销。
   - identity: single-commit-message-key
     nature: normative
     decision: accepted
     content: |
-      只保留一个提交说明配置键（指向一个说明指导文件的路径），仅用于交付提交；合并说明不使用配置文件——no-ff 为一行标题加交付提交哈希的固定引用，squash 用 git commit -C <交付提交>，ff-only 无说明。
+      只保留一个提交说明配置键 `git.commitGuide`（指向一个说明指导文件的路径）。适用范围（经 framework-extensions-and-git-adapter.md git-delivery-messages 用户确认扩大）：归档提交与 Apply 中的阶段性保存提交；合并说明不使用配置文件——no-ff 为一行标题加交付提交哈希的固定引用，squash 用 git commit -C <交付提交> 或按 guide，ff-only 无说明。
       git.commitMessage.boundary / archive / merge 全部退役。未配置时 Agent 不读取任何模板，按常规约定自行写简洁说明。
-      本次允许 breaking change，不提供兼容别名或自动迁移；退役键沿用既有退役字段规则（加载告警并省略、config check 建议删除）（Agent 推导）。
-      新键名称待定（见 commit-guide-key-name）。用户原话："git.commitmessage 换一个名称更好吧？    本次可以breakchange。"
+      本次允许 breaking change，不提供兼容别名或自动迁移；退役键沿用既有退役字段规则（加载告警并省略、config check 建议删除）（Agent 推导）。用户原话："git.commitmessage 换一个名称更好吧？    本次可以breakchange。"
   - identity: commit-message-path-outside-project
     nature: normative
     decision: accepted
@@ -142,9 +141,9 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      归档前的查询合并为一次调用：stageRules.archive、git 有效配置（strategy、deleteAfterArchive、commitGuide）、xirang status 制品检查、.apply-isolation.json、git status（worktree 时含 sourceRoot 当前分支）。
+      （经 framework-extensions-and-git-adapter.md ate-adjustments-derived 调整，Agent 推导、用户未反对）归档前的查询合并为一次调用：`xirang hooks archive.before` 的内容（仅当有内容时由生成读取指令触发）、git 有效配置（strategy、deleteAfterArchive、commitGuide）、`xirang status` 制品检查。`.git-isolation.json` 与 worktree 时 sourceRoot 当前分支的查看移入 Git 扩展 `archive.after`（归档后从归档目录读取）；未提交改动由 `xirang archive` 移动前检查，不预先 `git status`。
       不做进一步节省：制品检查不移入 CLI；最终报告格式不精简。
-      用户原话："归当前的查询感觉可以合并。    其他的感觉没有必要节省了。"
+      用户原话（原确认）："归当前的查询感觉可以合并。    其他的感觉没有必要节省了。"
   - identity: delivery-message-scope
     nature: normative
     decision: accepted
@@ -160,9 +159,9 @@ entries:
       用户原话："如果是branch合并的提交，这里是否会涉及到一个合并提交，讲述所有文件？好像也没必要？"
   - identity: commit-guide-path-derived
     nature: normative
-    decision: pending
+    decision: accepted
     content: |
-      Agent 推导默认（待用户无异议）：git.commitGuide 的 ~/ 在各平台按用户主目录（os.homedir）展开，路径用 path.resolve 定位；config check 对指向不存在文件的 commitGuide 只告警不报错；Agent 读取 guide 时按其中引用按需读取附带文件（如 references/commit-template.md）。
+      Agent 推导（已报告，用户未反对）：git.commitGuide 的 ~/ 在各平台按用户主目录（os.homedir）展开，路径用 path.resolve 定位；config check 对指向不存在文件的 commitGuide 只告警不报错；Agent 读取 guide 时按其中引用按需读取附带文件（如 references/commit-template.md）。
 structure:
   elements: []
   relationships: []
