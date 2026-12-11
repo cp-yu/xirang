@@ -151,8 +151,8 @@ export function registerConfigCommand(program: Command): void {
     .command('check')
     .description('Read-only detailed project configuration validation, effective values, sources and scopes')
     .option('--json', 'Output as JSON')
-    .action((options: { json?: boolean }) => {
-      const { issues, ...report } = checkProjectConfig(process.cwd());
+    .action(async (options: { json?: boolean }) => {
+      const { issues, ...report } = await checkProjectConfig(process.cwd());
       console.log(options.json ? JSON.stringify(report) : formatValueYaml(report));
       for (const [index, issue] of issues.entries()) {
         const hint = !report.valid && index === issues.length - 1 ? configRepairHint(report.path) : undefined;

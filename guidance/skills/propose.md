@@ -21,7 +21,7 @@ Before creating or updating Change artifacts, apply Documentation and gap handli
 
 {{common-prerequisite}}
 
-{{stage-rule-entry}}
+{{hook-propose-before}}
 
 {{business-specification-standard-root}}
 

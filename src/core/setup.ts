@@ -32,6 +32,7 @@ import {
   createWorkflowArtifactPlan,
 } from './workflow-installation.js';
 import { isMap, parseDocument } from 'yaml';
+import { installGitExtension, syncHookDocumentation } from './hooks/workspace.js';
 import { ArtifactSyncEngine } from './templates/sync-engine.js';
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
@@ -116,6 +117,8 @@ export class SetupCommand {
     // Create directory structure and config
     await this.createDirectoryStructure(xirangPath, extendMode);
 
+    await installGitExtension(projectPath);
+    await syncHookDocumentation(projectPath);
     await ArtifactSyncEngine.syncProjectReferences(projectPath, references);
 
     // Sync managed artifacts for each tool

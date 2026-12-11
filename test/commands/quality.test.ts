@@ -19,6 +19,7 @@ describe('quality v5 public CLI', () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-quality-cli-v4-'));
     changeDir = path.join(root, '.xirang', 'changes', 'c1');
     await fs.mkdir(changeDir, { recursive: true });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
     await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] unchanged task\n');
     await fs.writeFile(path.join(root, 'src.ts'), 'export const value = 1;\n');
     await execFileAsync('git', ['init', '-q'], { cwd: root });

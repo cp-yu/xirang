@@ -3,15 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { assertHookName, hookPoints } from './registry.js';
-import { readProjectConfig } from '../project-config.js';
+import { readProjectConfig, type ProjectConfig } from '../project-config.js';
 
 const manifest = z.object({ name: z.string().trim().min(1), hooks: z.record(z.string(), z.string().trim().min(1)), configNamespace: z.string().trim().min(1).optional() }).strict();
 export interface HookSection { source: string; content: string }
-export async function loadHooks(root: string, only?: string) {
+export async function loadHooks(root: string, only?: string, config: Pick<ProjectConfig, 'extensions' | 'hooks'> | null = readProjectConfig(root)) {
   if (only !== undefined) assertHookName(only);
   const points = hookPoints.filter(p => only === undefined || p.name === only);
   const sections = new Map(points.map(p => [p.name, [] as HookSection[]]));
-  const config = readProjectConfig(root);
   const extensions = config?.extensions ?? ['git'];
   for (const ref of extensions) {
     const directory = ref === 'git' ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
@@ -25,7 +24,10 @@ export async function loadHooks(root: string, only?: string) {
         const content = await readFile(path.resolve(directory, file), 'utf8');
         if (content.trim()) dest.push({ source: ext.name, content });
       }
-    } catch (error) { throw new Error('Cannot read extension ' + ref + ' (' + filename + '): ' + (error as Error).message); }
+    } catch (error) {
+      const context = only === undefined ? '' : ' for hook ' + only;
+      throw new Error('Cannot read extension ' + ref + context + ' (' + filename + '): ' + (error as Error).message + '. Inform the user.', { cause: error });
+    }
   }
   for (const [name, dest] of sections) {
     const items = config?.hooks?.[name];
@@ -35,6 +37,14 @@ export async function loadHooks(root: string, only?: string) {
 }
 export function renderHook(sections: HookSection[]) {
   return sections.map(s => '**Additional guidance from `' + s.source + '`:**\n\n' + s.content).join('\n\n');
+}
+export async function readOutputHook(root: string, point: 'archive.after' | 'apply.after' | 'build.after') {
+  const sections = (await loadHooks(root, point)).sections.get(point) ?? [];
+  return sections.length ? { [point]: renderHook(sections) } : undefined;
+}
+
+export function hookOutputText(hooks: Record<string, string> | undefined) {
+  return hooks && ['hooks:', ...Object.entries(hooks).map(([name, body]) => name + ':\n' + body)].join('\n');
 }
 export function describeHooks({ extensions, sections }: Awaited<ReturnType<typeof loadHooks>>) {
   return { extensions, points: hookPoints.map(point => ({ ...point, sources: (sections.get(point.name) ?? []).map(s => s.source) })) };

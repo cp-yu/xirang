@@ -25,6 +25,28 @@ beforeEach(async () => {
 });
 afterEach(async () => fs.rm(root, { recursive: true, force: true }));
 
+it('installs the default Git extension and keeps core guidance independent of extension availability', async () => {
+  const config = path.join(root, '.xirang', 'config.yaml');
+  await fs.unlink(config);
+  const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
+  await cliRun('setup', '--tools', 'pi');
+  expect((await run('--read', 'apply.before')).stdout).toContain('isolation-worktree.md');
+  const doc = () => fs.readFile(path.join(root, '.xirang', 'hooks.md'), 'utf8');
+  const original = await doc();
+  const opt = await fs.readFile(path.join(root, '.xirang', 'references', 'quality', 'optimization.md'), 'utf8');
+  expect(opt).toContain('hooks --read opt.before');
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: [], hooks: { 'apply.before': ['Project isolation policy'] } }));
+  await cliRun('update');
+  expect((await run('--read', 'apply.before')).stdout.trim()).toBe('**Additional guidance from `project hooks`:**\n\nProject isolation policy');
+  expect(await doc()).toBe(original);
+  await fs.rm(path.join(root, '.xirang', 'extensions'), { recursive: true });
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['git'] }));
+  await cliRun('update');
+  await expect(fs.stat(path.join(root, '.xirang', 'extensions'))).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await doc()).toBe(original);
+  await expect(run('--read', 'apply.before')).rejects.toMatchObject({ stdout: '', stderr: expect.stringMatching(/apply.before[\s\S]+Inform the user/) });
+});
+
 it('lists ordered sources and reads current knowledge without regenerating the workbench', async () => {
   const { points } = JSON.parse((await run('--json')).stdout);
   expect(points.find((p: { name: string }) => p.name === 'explore.before').sources).toEqual(['second', 'first', 'project hooks']);
@@ -38,4 +60,16 @@ it('fails explicitly for unknown points and missing knowledge files', async () =
   await expect(run('--read', 'review.before')).rejects.toThrow(/apply.self-review.before/);
   await fs.unlink(path.join(root, 'second', 'entry.md'));
   await expect(run('--read', 'explore.before')).rejects.toThrow(/entry.md/);
+});
+
+it('checks a disabled extension independently and checks all files only for the requested scope', async () => {
+  const check = (...args: string[]) => exec(process.execPath, [cli, 'extensions', 'check', ...args], { cwd: root });
+  const config = path.join(root, '.xirang', 'config.yaml');
+  const bytes = stringify({ extensions: ['./first'] });
+  await fs.writeFile(config, bytes);
+  await check('./second');
+  await fs.unlink(path.join(root, 'second', 'entry.md'));
+  await check();
+  await expect(check('./second')).rejects.toMatchObject({ stdout: '', stderr: expect.stringContaining('entry.md') });
+  expect(await fs.readFile(config, 'utf8')).toBe(bytes);
 });

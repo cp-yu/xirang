@@ -3,6 +3,8 @@
 ---
 # Apply Step 4: Opt and Verification
 
+{{hook-opt-before}}
+
 Complete the QUESTION gate in `.xirang/references/quality/review-findings.md` before choosing an Opt path, including on resumed or direct entry.
 
 If there is a wording ruling, read `.xirang/references/quality/wording-clarification.md`.

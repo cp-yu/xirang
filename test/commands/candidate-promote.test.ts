@@ -53,7 +53,7 @@ describe('Candidate promotion', () => {
       elementKinds: [{ identity: 'project', root: true }],
       elements: [{ identity: 'project.root', kind: 'project', parent: null, definition: 'Candidate promotion test project.' }],
     });
-    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
     await initializeCandidate(root, { kind: 'current' });
     candidate = path.join(root, '.xirang', 'candidate');
   });

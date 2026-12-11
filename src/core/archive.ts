@@ -17,6 +17,7 @@ import { assertRegularDirectories } from './record/paths.js';
 import { listBoundRecords, withRecordWriteLock } from './record/workspace.js';
 import { isInteractive } from '../utils/interactive.js';
 import { prepareArchiveCommit } from './archive-git.js';
+import { hookOutputText, readOutputHook } from './hooks/load.js';
 
 export interface ArchiveMoveFileSystem {
   rename: typeof fs.rename;
@@ -321,10 +322,11 @@ export class ArchiveCommand {
     if (!name.valid || changeName === CHANGE_ARCHIVE_DIR_NAME) throw new Error(name.error ?? 'Invalid archive Change name.');
     const changeDir = path.join(changesDir, changeName);
     const active = await statIfPresent(changeDir);
-    const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], archiveCommit?: string) => {
+    const mode = options.abandon ? 'abandon' : options.quick ? 'quick' : 'default';
+    const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], archiveCommit?: string, hooks?: Record<string, string>) => {
       const archive = path.relative(projectRoot, location);
       if (alreadyArchived && !options.json) diagnostic('Already archived.', 'ARCHIVE_ALREADY_ARCHIVED', false);
-      console.log(options.json ? JSON.stringify({ archive, archiveCommit, ...(alreadyArchived ? { alreadyArchived } : {}), ...(movedRecords.length ? { movedRecords } : {}) }) : [archive, archiveCommit].filter(Boolean).join('\n'));
+      console.log(options.json ? JSON.stringify({ archive, archiveCommit, hooks, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) }) : [archive, archiveCommit, !alreadyArchived && 'Mode: ' + mode, hookOutputText(hooks)].filter(Boolean).join('\n'));
     };
     const historyChanged = () => new Error(`Archive state for '${changeName}' changed during lookup; verify and retry.`);
     const requireCompleteHistory = async (name: string) => {
@@ -343,6 +345,7 @@ export class ArchiveCommand {
     }
 
     await requireNoCompetingArchive(changesDir);
+    const hooks = await readOutputHook(projectRoot, 'archive.after');
     const parent = options.abandon ? path.join(archiveDir, 'abandoned') : archiveDir;
     const archiveName = `${new Date().toISOString().split('T')[0]}-${changeName}`;
     const archivePath = path.join(parent, archiveName);
@@ -435,6 +438,6 @@ export class ArchiveCommand {
       }
       await move(prepared);
     }
-    report(archivePath, false, movedRecords, await readArchiveCommit?.());
+    report(archivePath, false, movedRecords, await readArchiveCommit?.(), hooks);
   }
 }

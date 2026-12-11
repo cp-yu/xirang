@@ -9,10 +9,20 @@ import { pendingArchivePath } from '../../src/core/archive-paths.js';
 import { moveDirectory } from '../../src/core/archive.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
+async function prepareDelivery(root: string) {
+  const git = (...args: string[]) => promisify(execFile)('git', args, { cwd: root });
+  await git('init', '-q');
+  await git('config', 'user.email', 'archive@example.test');
+  await git('config', 'user.name', 'Archive Test');
+  await fs.writeFile(path.join(root, '.git', 'delivery-message'), 'Archive change');
+  await git('add', '.');
+  await git('commit', '-qm', 'Fixture baseline');
+}
+
 function archiveProcess(cwd: string, name: string, phase: 'claim' | 'write') {
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const preload = new URL('../fixtures/archive-commit-barrier.fixture.mjs', import.meta.url).href;
-  const child = fork(cli, ['archive', name, '--quick', '--yes', '--json'], {
+  const child = fork(cli, ['archive', name, '--quick', '--yes', '--json', '--message-file', path.join(cwd, '.git', 'delivery-message')], {
     cwd, execArgv: ['--import', preload], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     env: { ...process.env, XIRANG_TEST_ARCHIVE_PAUSE: phase },
   });
@@ -45,6 +55,7 @@ describe('architecture archive workflow', () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-architecture-archive-'));
     changeDir = path.join(root, '.xirang', 'changes', 'done');
     await fs.mkdir(changeDir, { recursive: true });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
   });
   afterEach(async () => fs.rm(root, { recursive: true, force: true }));
 
@@ -65,6 +76,7 @@ describe('architecture archive workflow', () => {
     const change = (definition: string) => '---\noperation: MODIFIED\n' + elementUnit({ identity: 'existing.id', definition }).slice(4);
     const winningSource = await writeChangeDelta(root, 'first-process', { [unit]: change('Winner') });
     const contenderSource = await writeChangeDelta(root, 'contending-process', { [unit]: change('Contender') });
+    await prepareDelivery(root);
     const contender = archiveProcess(root, 'contending-process', 'claim');
     let winner: ReturnType<typeof archiveProcess> | undefined;
     try {
@@ -110,6 +122,7 @@ describe('architecture archive workflow', () => {
     const lookup = (name: string, ...flags: string[]) => promisify(execFile)(process.execPath,
       [cli, 'archive', name, '--json', ...flags], { cwd: root });
 
+    await prepareDelivery(root);
     const running = archiveProcess(root, 'in-flight', 'write');
     try {
       expect(await running.paused).toBe('write');

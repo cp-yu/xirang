@@ -154,7 +154,7 @@ describe('UpdateCommand', () => {
   ])('preserves the layout of a version scalar (%s)', async (_style, before, after, newline) => {
     const config = path.join(testDir, '.xirang', 'config.yaml');
     await fs.writeFile(config, `configVersion: ${before}${newline}decomposition: xirang-semantic-refinement.md${newline}context: custom # keep${newline}`);
-    expect(checkProjectConfig(testDir).version.current).toBe(1);
+    expect((await checkProjectConfig(testDir)).version.current).toBe(1);
     expect(migrateProjectConfigDefaults(testDir, { targetVersion: 2 }).status).not.toBe('skipped');
     await expect(fs.readFile(config, 'utf8')).resolves.toBe(
       `configVersion: ${after}${newline}decomposition: .xirang/references/model/decomposition.md${newline}context: custom # keep${newline}`,
@@ -169,7 +169,7 @@ describe('UpdateCommand', () => {
   ])('preserves YAML 1.1 numeric form %s', async (before, after) => {
     const config = path.join(testDir, '.xirang', 'config.yaml');
     await fs.writeFile(config, `%YAML 1.1\n---\nconfigVersion: ${before} # keep\ncontext: stable\n`);
-    expect(checkProjectConfig(testDir).version.current).toBe(1);
+    expect((await checkProjectConfig(testDir)).version.current).toBe(1);
     expect(migrateProjectConfigDefaults(testDir, { targetVersion: 2 }).status).not.toBe('skipped');
     await expect(fs.readFile(config, 'utf8')).resolves.toBe(`%YAML 1.1\n---\nconfigVersion: ${after} # keep\ncontext: stable\n`);
   });
@@ -205,7 +205,7 @@ describe('UpdateCommand', () => {
   ])('migrates effective YAML without changing unrelated values (%s)', async (_case, source) => {
     const config = path.join(testDir, '.xirang', 'config.yaml');
     await fs.writeFile(config, source);
-    expect(checkProjectConfig(testDir).version).toMatchObject({ current: 1, target: 3, minimumSupportedStart: 1 });
+    expect((await checkProjectConfig(testDir)).version).toMatchObject({ current: 1, target: 3, minimumSupportedStart: 1 });
     expect(migrateProjectConfigDefaults(testDir, { targetVersion: 2 }).status).not.toBe('skipped');
     const migrated = await fs.readFile(config, 'utf8');
     expect(parseYaml(migrated)).toEqual({ ...parseYaml(source), configVersion: 2, decomposition: '.xirang/references/model/decomposition.md' });

@@ -17,6 +17,7 @@ import { commandSchemas, qualityOptionMetadata, reviewKindSchema } from '../core
 import { renderQualityCommandHelp, renderQualityStatusHelp } from '../core/quality/protocol.js';
 import { validateChangeExists } from './workflow/shared.js';
 import { recordBaseline } from '../core/quality/baseline.js';
+import { readOutputHook } from '../core/hooks/load.js';
 
 type QualityOptions = { input?: string; from?: string; json?: boolean; version?: string };
 
@@ -78,8 +79,10 @@ async function opt(name: string, options: QualityOptions): Promise<number> {
 async function seal(name: string, options: QualityOptions): Promise<number> {
   const context = await resolveContext(name);
   const payload = parse(commandSchemas.seal, await readPayload(options));
+  const hooks = await readOutputHook(context.projectRoot, 'apply.after');
   const record = await recordQualitySeal({ ...context, expectedRevision: requiredRevision(options.version), seal: payload });
-  return success(record.revision);
+  console.log(JSON.stringify({ revision: record.revision, hooks }));
+  return 0;
 }
 
 async function status(name: string, options: { history?: boolean }): Promise<number> {

@@ -24,6 +24,7 @@ import {
 import { ALL_WORKFLOWS, WORKFLOW_TO_SKILL_DIR } from './workflow-surface.js';
 import { migrateProjectConfigDefaults } from './project-config.js';
 import { configRepairHint, formatConfigRepairHint } from './config-repair.js';
+import { syncHookDocumentation } from './hooks/workspace.js';
 import { ArtifactSyncEngine } from './templates/sync-engine.js';
 import { hasRetiredArtifactOwnership, hasRealArtifactParents } from './shared/artifact-ownership.js';
 import { WorkflowManifestRegistry } from './templates/manifest/index.js';
@@ -83,6 +84,7 @@ export class UpdateCommand {
     const references = ArtifactSyncEngine.planProjectReferences(desiredWorkflows, configuredTools);
     const referencesWritten = await ArtifactSyncEngine.syncProjectReferences(resolvedProjectPath, references);
     if (referencesWritten) diagnostic(`Updated ${referencesWritten} shared reference file(s).`, 'REFERENCES_UPDATED');
+    await syncHookDocumentation(resolvedProjectPath);
     const configMigration = migrateProjectConfigDefaults(resolvedProjectPath);
     if (configMigration.status === 'skipped') {
       diagnostic(

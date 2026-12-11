@@ -3,6 +3,8 @@
 ---
 ## Closing
 
+{{hook-propose-self-review-before}}
+
 10. Run the closing consistency gate: first the plan consistency review, then the deterministic validation.
     - Before checking the complete version, rerun `xirang record list --json` and apply the shared selection and binding rules to every applicable Record. Load the compilation reference when one applies. Do not reuse an entry-time no-Record decision if a Record now applies.
     - Review source to target first. Read the complete latest record, confirmed Design Summary and Propose rulings. For each applicable confirmed commitment, identify its responsible Elements at each abstraction level before consulting the authored scope. Read their actual target clauses, including unchanged clauses claimed as no-op; compare conditions, numbers, examples, timing, exceptions and outcomes separately at each owner. Apply the shared nature/decision/applicability rules: accepted applicable normative details need current locations and excerpts; resolve target-affecting pending decisions and justify non-applicability or no effect. Excluded and informative entries do not require invented obligations. Repair missing commitments in Contracts and proposal scope before reconciling Plan.
@@ -15,3 +17,5 @@
 11. After combined validation succeeds, keep each bound record's coverage current by reading `.xirang/references/records/coverage.md` and applying its **Coverage gate**. Reuse the closing gate's complete read while it remains current; changed source or relevant drift requires reload and renewed semantic checks. With no record at the closing gate, skip coverage only under a declared record decision that still applies.
 12. Finish with `xirang status --change "<name>"`. Summarize artifacts created or updated and validation errors and warnings. Artifact completion and CLI success do not establish semantic readiness: unresolved material decisions affecting target behavior, scope or implementation approach block ready-for-apply; disclosed inferred details do not block readiness solely because they lacked separate confirmation. Report readiness for `xirang-apply-change` separately, without claiming unconfirmed content came from Explore. Do NOT generate a presentation artifact or run a separate Diff command.
     Separate observed CLI results, Agent semantic findings and remaining evidence gaps. Support readiness with concise findings from the actual semantic and dependency checks, identifying relevant artifact locations and any unresolved issue; do not infer coverage or coherence from artifact counts, valid references or declared dependencies. No full review transcript or new report artifact is required.
+
+{{hook-propose-after}}

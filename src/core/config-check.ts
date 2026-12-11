@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { loadHooks } from './hooks/load.js';
 import { z } from 'zod';
 import { minimumSupportedConfigVersion } from './config-migration.js';
 import { CURRENT_CONFIG_VERSION, ProjectConfigSchema, interpretProjectConfig, parseProjectConfigYaml } from './project-config.js';
@@ -55,7 +56,7 @@ export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG
   return issues;
 }
 
-export function checkProjectConfig(projectRoot: string) {
+export async function checkProjectConfig(projectRoot: string) {
   const { path: configPath, ignoredPaths } = projectConfigPath(projectRoot);
   const issues: ConfigIssue[] = [];
   let raw: unknown;
@@ -95,6 +96,13 @@ export function checkProjectConfig(projectRoot: string) {
   }
   const version = configValue(raw, 'configVersion');
   // Keep scalar metadata, never echo an unvalidated object graph into the report.
+  if (effective) {
+    try {
+      await loadHooks(projectRoot, undefined, effective);
+    } catch (error) {
+      issues.push({ severity: 'error', code: 'HOOK_WORKSPACE_UNREADABLE', field: 'extensions', message: (error as Error).message, suggestion: 'Check the extension manifest and knowledge file paths.' });
+    }
+  }
   const current = version === null || typeof version === 'number' || typeof version === 'string' || typeof version === 'boolean' ? version : undefined;
   return { path: configPath, ignoredPaths, version: { current, target: CURRENT_CONFIG_VERSION, retainedOperations: 10, minimumSupportedStart: minimumSupportedConfigVersion() }, effective, fields, runtimeWarnings, checkable: parsed, valid: !issues.some(issue => issue.severity === 'error'), issues };
 }

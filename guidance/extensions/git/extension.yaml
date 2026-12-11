@@ -1,0 +1,5 @@
+name: git
+configNamespace: git
+hooks:
+  apply.before: apply-before.md
+  archive.after: archive-after.md

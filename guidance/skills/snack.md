@@ -17,7 +17,7 @@ Reconcile Xirang artifacts from already-written code (code-first artifact reconc
 
 {{common-prerequisite}}
 
-{{stage-rule-entry}}
+{{hook-snack-before}}
 
 {{business-specification-standard-root}}
 

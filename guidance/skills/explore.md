@@ -19,7 +19,7 @@ When a todo tool is available, create one checklist before loading project conte
 
 {{common-prerequisite}}
 
-{{stage-rule-entry}}
+{{hook-explore-before}}
 
 {{business-specification-standard-root}}
 

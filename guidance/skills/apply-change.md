@@ -36,7 +36,7 @@ Implement tasks from an Xirang change.
 
 {{common-prerequisite}}
 
-{{stage-rule-entry}}
+{{hook-apply-before}}
 
 {{test-quality-entry}}
 

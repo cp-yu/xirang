@@ -19,7 +19,7 @@ Deliver or abandon a Change in the Xirang change workflow.
 
 {{common-prerequisite}}
 
-{{stage-rule-entry}}
+{{hook-archive-before}}
 
 For workflow-managed writes, read the resolved file definition before its instruction and template, and MUST NOT copy definitions, config projections, or reasoning into artifacts.
 

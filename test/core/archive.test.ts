@@ -42,6 +42,7 @@ describe('ArchiveCommand', () => {
     const xirangDir = path.join(tempDir, '.xirang');
     await fs.mkdir(path.join(xirangDir, 'changes'), { recursive: true });
     await fs.mkdir(path.join(xirangDir, 'changes', 'archive'), { recursive: true });
+    await fs.writeFile(path.join(xirangDir, 'config.yaml'), 'extensions: []\n');
     await writeModelFixture();
     
     // Suppress console.log during tests
@@ -343,6 +344,7 @@ describe('ArchiveCommand', () => {
       await fs.mkdir(changeDir, { recursive: true });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] Task 1\n', 'utf-8');
       await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), `schema: semantic-model
+extensions: []
 git:
   autoCommit: auto
 `, 'utf-8');
@@ -362,6 +364,7 @@ git:
       await fs.mkdir(changeDir, { recursive: true });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] Task 1\n', 'utf-8');
       await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), `schema: semantic-model
+extensions: []
 git:
   autoCommit: manual
 `, 'utf-8');
@@ -864,7 +867,7 @@ git:
     });
 
     async function prepareFirstChange(includeRoot = true) {
-      await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), '{}\n');
+      await fs.writeFile(path.join(tempDir, '.xirang', 'config.yaml'), 'extensions: []\n');
       const modelDir = path.join(tempDir, '.xirang', 'model');
       await fs.rm(modelDir, { recursive: true });
       const added = (unit: string) => '---\noperation: ADDED\n' + unit.slice(4);
