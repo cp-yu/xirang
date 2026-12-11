@@ -13,7 +13,10 @@ export function extensionDirectory(root: string, ref: string) {
 }
 export function readExtensionManifest(root: string, directory: string) {
   const manifest = schema.parse(parse(readFileSync(path.join(directory, 'extension.yaml'), 'utf8')));
-  const builtInGit = manifest.name === 'git' && path.relative(extensionDirectory(root, 'git'), directory) === '';
+  const builtInGit = path.relative(extensionDirectory(root, 'git'), directory) === '';
+  if (builtInGit && manifest.name !== 'git') {
+    throw new Error(`Built-in extension name mismatch: expected 'git', found '${manifest.name}'`);
+  }
   if (!builtInGit && !isExtensionConfigKey(manifest.name)) {
     throw new Error(`Extension '${manifest.name}' conflicts with reserved configuration prefix '${manifest.name.split('.')[0]}'`);
   }

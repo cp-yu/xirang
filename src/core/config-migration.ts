@@ -142,9 +142,31 @@ function refreshV2SetupComments(source: string) {
   const activeNotes = new Map<string, string[]>();
   const result: string[] = [];
   const matches = (start: number, block: string[]) => block.every((line, i) => tokens.get(offsets[start + i]) === line);
+  // Check the original text before any header or key moves. This applies to
+  // commented examples and live keys equally, even after a document marker.
+  function checkLeadingComments(line: number, field: string) {
+    for (let n = line - 1; n >= 0; n--) {
+      const trimmed = lines[n].trimStart();
+      if (!trimmed) continue;
+      if (!trimmed.startsWith('#')) break;
+      const offset = offsets[n] + lines[n].length - trimmed.length;
+      if (!tokens.has(offset)) break; // part of a preceding scalar value
+      if (!accounted.has(offset)) throw new Error(`${field}: cannot determine the destination of all leading comments`);
+    }
+  }
+  const original = versionDocument(source);
+  const movedKeys = new Map<number, string>();
+  for (const field of ['rules', 'stageRules', 'apply']) {
+    for (const pair of explicitConfigPairs(original, field)) {
+      if (field === 'apply' && isMap(pair.value) && !pair.value.has('defaultIsolation')) continue;
+      if (isScalar(pair.key) && pair.key.range) movedKeys.set(pair.key.range[0], field);
+    }
+  }
   for (let i = 0; i < lines.length; i++) {
     const entry = v2SetupComments.find(item => matches(i, item.header.split('\n')));
     if (!entry) {
+      const field = movedKeys.get(offsets[i]);
+      if (field) checkLeadingComments(i, field);
       if (tokens.has(offsets[i])) {
         const retained = retainedV2SetupComments.find(block => matches(i, block.split('\n')));
         if (retained) retained.split('\n').forEach((_, n) => accounted.add(offsets[i + n]));
@@ -177,22 +199,12 @@ function refreshV2SetupComments(source: string) {
           notes.push(note.slice(1));
           accounted.add(offsets[n]);
         }
-        // Read the source lines directly. The YAML parser attaches the first
-        // pair's leading tokens to the document, unlike later mapping pairs.
-        for (let n = next - 1; n >= 0; n--) {
-          const trimmed = lines[n].trimStart();
-          if (!trimmed) continue;
-          if (!trimmed.startsWith('#')) break;
-          const offset = offsets[n] + lines[n].length - trimmed.length;
-          if (!tokens.has(offset)) break; // e.g. a line inside a preceding block scalar
-          if (!accounted.has(offset)) {
-            throw new Error(`${entry.field}: cannot determine the destination of all leading comments`);
-          }
-        }
+        checkLeadingComments(next, entry.field);
         activeNotes.set(entry.field, notes);
         i = next - 1;
       }
     }
+    if (!activeNotes.has(entry.field)) checkLeadingComments(start, entry.field);
     entries.add(entry.field);
   }
   return { content: result.join(''), entries, activeNotes };

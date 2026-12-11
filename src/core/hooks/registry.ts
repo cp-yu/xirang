@@ -13,7 +13,11 @@ interface HookPoint {
 }
 
 function read(name: string, guarantee: string, ...placements: Placement[]): HookPoint {
-  const location = placements.map(p => `${p.file} (${p.position}${p.anchor ? ' ' + p.anchor : ''})`).join(', ');
+  const location = placements.map(({ file }) => {
+    if (file.startsWith('skills/')) return `xirang-${file.slice('skills/'.length, -'.md'.length)} skill`;
+    if (file.startsWith('agents/')) return `xirang-${file.slice('agents/'.length, -'.md'.length)} agent`;
+    return `.xirang/${file}`;
+  }).join(', ');
   return { name, guarantee, location, delivery: 'read', placements };
 }
 function stage(name: string, skill = name, ...extra: Placement[]) {

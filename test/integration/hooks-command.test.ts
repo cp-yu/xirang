@@ -35,6 +35,16 @@ it('installs the default Git extension and keeps core guidance independent of ex
   expect((await run('--read', 'apply.before')).stdout).toContain('isolation-worktree.md');
   const doc = () => fs.readFile(path.join(root, '.xirang', 'hooks.md'), 'utf8');
   const original = await doc();
+  const listing = JSON.parse((await run('--json')).stdout);
+  for (const { name, delivery, location } of listing.points) {
+    expect(original).toContain(`| ${location}\n`);
+    if (delivery !== 'read') continue;
+    for (const surface of location.split(', ')) {
+      const [id, kind] = surface.split(' ');
+      const filename = kind === 'skill' ? `.pi/skills/${id}/SKILL.md` : kind === 'agent' ? `.pi/agents/${id}.md` : surface;
+      expect(await fs.readFile(path.join(root, filename), 'utf8')).toContain(`xirang hooks --read ${name}`);
+    }
+  }
   const opt = await fs.readFile(path.join(root, '.xirang', 'references', 'quality', 'optimization.md'), 'utf8');
   expect(opt).toContain('hooks --read opt.before');
   await fs.writeFile(config, stringify({ configVersion: 3, extensions: [], hooks: { 'apply.before': ['Project isolation policy'] } }));
@@ -188,4 +198,16 @@ it('checks project extensions by directory and reports the manifest name after l
   for (const args of [['hooks', '--read', 'apply.before'], ['extensions', 'check', './vendor/checks'], ['config', 'check', '--json']]) {
     await expect(cmd(...args)).rejects.toMatchObject({ stderr: expect.stringMatching(/Audit.*apply\.before.*vendor.*checks.*policy\.md/) });
   }
+});
+
+it('rejects a renamed built-in Git declaration across all its consumers', async () => {
+  const cmd = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
+  await cmd('setup', '--tools', 'none');
+  await fs.writeFile(path.join(root, '.xirang/config.yaml'), stringify({ configVersion: 3, extensions: ['git'], Audit: { mode: 'quick' } }));
+  await fs.writeFile(path.join(root, '.xirang/extensions/git/extension.yaml'), stringify({ name: 'Audit', hooks: {} }));
+  for (const args of [['extensions', 'check', 'git'], ['extensions', 'check'], ['extensions', 'check', './.xirang/extensions/git'], ['config', 'check', '--json'], ['hooks', '--read', 'apply.before']]) {
+    await expect(cmd(...args)).rejects.toMatchObject({ stderr: expect.stringMatching(/expected 'git'.*'Audit'/) });
+  }
+  await expect(cmd('config', 'project', '--select', 'Audit.mode', '--json')).rejects.toMatchObject({ stdout: '' });
+  expect(JSON.parse((await cmd('config', 'project', '--json')).stdout)).not.toHaveProperty('Audit');
 });

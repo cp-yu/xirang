@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 11,
+  "revision": 13,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -150,6 +150,27 @@
         "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应字段] — 在旧版 setup 生成的配置中，把已启用的 rules 连同受管说明移到第一个映射键，在说明上方添加一条缩进两格的团队备注，或在备注与说明之间留一个空行。两种情况下，YAML 解析器在迁移前都将备注归于 rules；运行 update --force 后，规则值正确迁入 hooks，版本升至 3，但备注改归 configVersion。换用 stageRules，两种布局也都复现。按已确认的要求，无法确定备注去向时应指出源字段和原因，并保留文件原字节及版本。首键的前置备注可见于 key.commentBefore，但其 srcToken.start 为空；实现仅检查后者，便登记该字段的备注已处理，随后跳过前置备注保护。写回检查只比较备注文字，无法发现归属改变。见 src/core/config-migration.ts:181–186、298–300、365–370。对照验证中，字段位于模板原位置时，两种布局均按约拒写；紧邻说明的顶格备注可正确迁移。test/core/config-v3-migration.test.ts:173–181 固定使用模板原位置，因此此次失败仍能通过测试。Recurs: 3e460a85d73d63ad36b1b80e7c440a5629c24aa2。上轮对备注归属的修正尚未覆盖首键。"
       ],
       "recordedRevision": 11
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "12145597eacb724fdbbf63ee19a50a534d344605",
+      "result": "PASS",
+      "summary": "首键备注改归 configVersion 的缺陷已修复。用旧版 setup 配置复核 rules 和 stageRules，覆盖文件首项、带 YAML 文档标记的首项、模板原位和末项。16 个缩进或空行导致归属不明的案例均报告了配置路径、源字段和原因，保留了原文件字节及 v2 版本。8 个备注紧邻受管说明的案例均升至 v3，两行团队备注按原顺序移到对应 hook 上方，规则值保持一致。134 项定向测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [],
+      "recordedRevision": 12
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "12145597eacb724fdbbf63ee19a50a534d344605",
+      "result": "FAIL",
+      "summary": "发现两项阻断问题。v2 配置迁移会在成功升至 v3 时改变用户备注的归属。仅按名称启用内置 git 时，改名的声明仍能通过验证并暴露另一配置命名空间。248 项定向测试通过。首尾 review-check 返回同一 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应配置] — 在已发布的 v2 setup 配置中，给尚未启用的 rules 示例上方加一行仅针对该示例的团队备注。运行 update --force 后，版本升至 3，备注紧贴 architecture，新的 hooks 说明在其后 17 行。stageRules 的未启用示例也复现。另在以 `---` 开头的自定义配置中，将带专属备注的 rules、stageRules 或 apply 放在第一个键，三者的值均迁到正确目标，备注却留在 configVersion 上方。应当让备注随对应字段迁移，无法确定归属时报告源字段和原因并保留原字节及版本。src/core/config-migration.ts:155–195 只为特定的已启用模板示例收集备注，304–327、364–375 的通用迁移检查只比较注释文本集合。test/core/config-v3-migration.test.ts:118–149 仅给已启用示例添加团队备注，173–188 的首键用例均带受管说明。这些已覆盖的迁移或安全拒写路径通过。Recurs: dbc51eef1678d9a9ee870b603c42c2531da0d5ae。上一轮修复覆盖了已启用模板首键，未覆盖未启用示例和自定义配置。",
+        "CRITICAL [extension-mechanism / Business Logic：内置扩展按名称引用，内置 git 使用 git.*] — 在 setup 生成的临时项目中，仅启用 `[git]`，将已安装的 `.xirang/extensions/git/extension.yaml` 的 name 改为 Audit。`extensions check git`、无参数的 `extensions check` 和 `config check --json` 均成功；`config project --select Audit.mode --json` 返回配置值，`hooks --read apply.before` 把 Git 指导的来源标为 Audit。按名称检查 git 应报告目录内声明与请求名称不符。src/core/hooks/manifest.ts:11–29 只在目录与名称同时匹配时豁免保留键检查，名称不匹配时仍可被接受为普通项目扩展。正确安装的 git 和目录名不同于声明名的项目扩展均可正常检查。test/integration/hooks-command.test.ts:154–189 覆盖这两种合法情况和第三方占用 git 的情况，未覆盖内置目录声明另一个名字。Recurs: 77431c5af6e2d884a2cd6addfb56ad7ecf84fd50。此前已修复第三方占用框架前缀，本次发现的是同一归属保证遗漏的反向情况。",
+        "WARNING [extension-mechanism / Business Logic：用户能从 hooks 文档定位送达位置] — 生成的 `.xirang/hooks.md:6–23` 将 `{{common-prerequisite}}`、`{{common-foundation}}` 和未闭合的 Markdown 片段 `before - Use `xirang workspace changed-files` 展示为定位依据。这些模板锚点在安装后的 skill 和角色正文中已展开。src/core/hooks/registry.ts:15–21、36–42 直接用模板插入锚点生成公开位置说明。实际读取指令的位置正确，三个完成点也分别列出了对应命令。",
+        "QUESTION [workspace-update / Business Logic: “不能安全迁移时保留原文件和版本并报告原因”] YAML 文档标记、缩进、空行和用户注释可形成更多组合。本次按已裁决的边界判断：对受影响字段和已发布示例，能确定备注归属时保留，不能确定时指出字段和原因并保留原字节。上述迁移反例均在此边界内，无须推断任意自然语言备注的含义。"
+      ],
+      "recordedRevision": 13
     }
   ],
   "opt": null,

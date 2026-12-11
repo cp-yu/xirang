@@ -203,3 +203,20 @@ it('omits the example for an effective hook inherited inside an explicit hooks m
   expect(parse(result).hooks['explore.before']).toEqual(['team rule']);
   expect(result).not.toMatch(/^\s*#\s+explore\.before:/m);
 });
+
+it.each(['rules', 'stageRules'])('keeps the v2 file when a user note introduces a disabled %s example', field => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  const source = fixture.replace(`# ${field}: Additive`, `# Team instruction for ${field}\n# ${field}: Additive`);
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining(field) });
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
+});
+
+it.each([['rules', 'tasks: [verify]'], ['stageRules', 'explore: [ask]'], ['apply', 'defaultIsolation: none']])('protects comments on custom %s mappings without setup headers', (field, value) => {
+  for (const prefix of ['---\n', '%YAML 1.1\n---\n', 'schema: semantic-model\n']) {
+    const source = `${prefix}# Team policy\n${field}: {${value}}\nconfigVersion: 2\n`;
+    fs.writeFileSync(file, source);
+    expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining(field) });
+    expect(fs.readFileSync(file, 'utf8')).toBe(source);
+  }
+});

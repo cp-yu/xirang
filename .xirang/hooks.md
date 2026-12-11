@@ -3,30 +3,32 @@
 
 Point | Guarantee | Delivery
 --- | --- | ---
-explore.before | Stage selected, before work begins | skills/explore.md (after {{common-prerequisite}})
-explore.self-review.before | Before Design Summary checks | references/explore/summary.md (before Before a ready Summary:)
-explore.after | Design Summary ready for handoff | references/explore/summary.md (end)
-propose.before | Stage selected, before work begins | skills/propose.md (after {{common-prerequisite}}), references/apply/design-revision.md (before Before updating the Record)
-proposal.before | Before writing this artifact | references/artifacts/proposal.md (start)
-design.before | Before writing this artifact | references/artifacts/design.md (start)
-semantic-delta.before | Before writing this artifact | references/artifacts/semantic-delta.md (start)
-tasks.before | Before writing this artifact | references/artifacts/tasks.md (start)
-propose.self-review.before | Before closing consistency checks | references/propose/closing.md (before 10. Run the closing)
-propose.after | Closing status reported | references/propose/closing.md (end)
-snack.before | Stage selected, before work begins | skills/snack.md (after {{common-prerequisite}})
-snack.after | Before the closing summary | references/snack/reconcile.md (before 14. Finish)
-apply.before | Stage selected, before work begins | skills/apply-change.md (after {{common-prerequisite}})
-apply.self-review.before | Before checks for any Review assignment | references/apply/implementation.md (before - Use `xirang workspace changed-files)
-reviewer.before | Reviewer assignment accepted | agents/reviewer.md (after {{common-foundation}})
-opt.before | Optimization prerequisites met | references/quality/optimization.md (after # Apply Step 4:)
-optimizer.before | Optimizer assignment accepted | agents/optimizer.md (after {{common-foundation}})
-seal.before | Seal prerequisites met | references/quality/seal.md (after # Apply Step 5:)
+explore.before | Stage selected, before work begins | xirang-explore skill
+explore.self-review.before | Before Design Summary checks | .xirang/references/explore/summary.md
+explore.after | Design Summary ready for handoff | .xirang/references/explore/summary.md
+propose.before | Stage selected, before work begins | xirang-propose skill, .xirang/references/apply/design-revision.md
+proposal.before | Before writing this artifact | .xirang/references/artifacts/proposal.md
+design.before | Before writing this artifact | .xirang/references/artifacts/design.md
+semantic-delta.before | Before writing this artifact | .xirang/references/artifacts/semantic-delta.md
+tasks.before | Before writing this artifact | .xirang/references/artifacts/tasks.md
+propose.self-review.before | Before closing consistency checks | .xirang/references/propose/closing.md
+propose.after | Closing status reported | .xirang/references/propose/closing.md
+snack.before | Stage selected, before work begins | xirang-snack skill
+snack.after | Before the closing summary | .xirang/references/snack/reconcile.md
+apply.before | Stage selected, before work begins | xirang-apply-change skill
+apply.self-review.before | Before checks for any Review assignment | .xirang/references/apply/implementation.md
+reviewer.before | Reviewer assignment accepted | xirang-reviewer agent
+opt.before | Optimization prerequisites met | .xirang/references/quality/optimization.md
+optimizer.before | Optimizer assignment accepted | xirang-optimizer agent
+seal.before | Seal prerequisites met | .xirang/references/quality/seal.md
 apply.after | Seal written successfully | xirang quality seal
-archive.before | Stage selected, before work begins | skills/archive-change.md (after {{common-prerequisite}})
+archive.before | Stage selected, before work begins | xirang-archive-change skill
 archive.after | Archive completed; output includes mode | xirang archive
-build.before | Stage selected, before work begins | skills/build.md (after {{common-prerequisite}})
+build.before | Stage selected, before work begins | xirang-build skill
 build.after | Candidate promoted successfully | xirang candidate promote
-experimenter.before | Experimenter assignment accepted | agents/experimenter.md (after ## Inputs and authority)
+experimenter.before | Experimenter assignment accepted | xirang-experimenter agent
+
+In each listed skill, agent or reference, search for `xirang hooks --read <point>` using the point name in the first column.
 
 Workflow delivery (points can be previewed at any time):
 - Intent-first: explore.before → explore.self-review.before → explore.after; propose.before → artifact hooks as needed → propose.self-review.before → propose.after.

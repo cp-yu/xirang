@@ -34,6 +34,7 @@ export async function installGitExtension(root: string) {
 export async function syncHookDocumentation(root: string) {
   const rows = hookPoints.map(p => [p.name, p.guarantee, p.location].join(' | '));
   const body = ['# Project hooks', '', 'Point | Guarantee | Delivery', '--- | --- | ---', ...rows, '',
+    'In each listed skill, agent or reference, search for `xirang hooks --read <point>` using the point name in the first column.', '',
     'Workflow delivery (points can be previewed at any time):',
     '- Intent-first: explore.before → explore.self-review.before → explore.after; propose.before → artifact hooks as needed → propose.self-review.before → propose.after.',
     '- Implementation-first: snack.before → snack.after.',
