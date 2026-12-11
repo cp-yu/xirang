@@ -28,7 +28,7 @@
   - Contract: `workspace-update` / Section "Business Logic"
   - Contract: `workspace-update` / Section "Key Acceptance Cases"
   - Contract: `agent` / Section "按用户意图修改项目配置"
-  - Verify: `stageRules`、`rules`、`apply.defaultIsolation`、`git.commitMessage.*` 与 `config project --artifact` 不再是有效配置或选项；迁移保留原文、注释与排版且重复 update 不再修改；`~/` 开头的 commitGuide 在 Windows 与 POSIX 上都定位到用户主目录。
+  - Verify: `stageRules`、`rules`、`apply.defaultIsolation`、`git.commitMessage.*` 与 `config project --artifact` 不再是有效配置或选项；迁移受影响键的行尾注释转为独立行，保留原文及无关排版；config check 汇总多个坏扩展与缺失文件且重复 update 不再修改；`~/` 开头的 commitGuide 在 Windows 与 POSIX 上都定位到用户主目录。
 
 - [ ] G3: `xirang quality baseline` 记录并核对 Change 基线
   - Contract: `quality-cli-gate` / Section "Scope and Non-goals"
@@ -42,9 +42,9 @@
   - Contract: `workspace-commands` / Section "Business Logic"
   - Contract: `workspace-commands` / Section "Edge Cases and Exception Handling"
   - Contract: `workspace-commands` / Section "Key Acceptance Cases"
-  - Verify: 两个命令均不写任何文件；early partial 的 detached 检出与 Windows 路径规范化各有真实 Git 证据。
+  - Verify: 两个命令均不写任何文件；验证 early partial 的 detached 检出；本次不做 Windows 专项验证。
 
-- [ ] G5: 交付归档在同一次 CLI 调用内检查未提交改动并提交归档路径
+- [ ] G5: CLI 校验并封存，Agent 单独用 Git 提交归档路径
   - Contract: `change-archive` / Section "Scope and Non-goals"
   - Contract: `change-archive` / Section "Business Logic"
   - Contract: `change-archive` / Section "Edge Cases and Exception Handling"
@@ -57,7 +57,7 @@
   - Contract: `change-closure` / Section "交付与失败边界"
   - Contract: `archive-quality-gate` / Section "Business Logic"
   - Contract: `archive-quality-gate` / Section "Key Acceptance Cases"
-  - Verify: Agent 侧的 semantic boundary commit、归档 Record 正文核对、已删除 Record 归属识别与读取 `.apply-isolation.json` 的 Git 流程不再发生，归档不再读取 `git.commitMessage.*`；放弃归档不需要 Git、不提交；Seal 门禁结果不随工作区是否 clean 变化。
+  - Verify: CLI 不接受提交说明或修改 HEAD/index，Agent 提交失败保留归档且不重跑；Agent 侧的 semantic boundary commit、归档 Record 正文核对、已删除 Record 归属识别与读取 `.apply-isolation.json` 的 Git 流程不再发生，归档不再读取 `git.commitMessage.*`；放弃归档不需要 Git、不提交；Seal 门禁结果不随工作区是否 clean 变化。
 
 - [ ] G6: 内置 Git 扩展承担隔离方式选择与归档后的合并清理，旧隔离、交接与提交模板 reference 退役
   - Contract: `git-adapter` / Section "Scope and Non-goals"

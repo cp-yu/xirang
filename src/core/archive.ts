@@ -16,7 +16,7 @@ import { validateChangeName } from '../utils/change-utils.js';
 import { assertRegularDirectories } from './record/paths.js';
 import { listBoundRecords, withRecordWriteLock } from './record/workspace.js';
 import { isInteractive } from '../utils/interactive.js';
-import { prepareArchiveCommit } from './archive-git.js';
+import { checkArchivePaths } from './archive-git.js';
 import { hookOutputText, readOutputHook } from './hooks/load.js';
 
 export interface ArchiveMoveFileSystem {
@@ -290,7 +290,6 @@ export interface ArchiveOptions {
   yes?: boolean;
   quick?: boolean;
   abandon?: boolean;
-  messageFile?: string;
 }
 
 export class ArchiveCommand {
@@ -323,10 +322,10 @@ export class ArchiveCommand {
     const changeDir = path.join(changesDir, changeName);
     const active = await statIfPresent(changeDir);
     const mode = options.abandon ? 'abandon' : options.quick ? 'quick' : 'default';
-    const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], archiveCommit?: string, hooks?: Record<string, string>) => {
+    const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], hooks?: Record<string, string>) => {
       const archive = path.relative(projectRoot, location);
       if (alreadyArchived && !options.json) diagnostic('Already archived.', 'ARCHIVE_ALREADY_ARCHIVED', false);
-      console.log(options.json ? JSON.stringify({ archive, archiveCommit, hooks, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) }) : [archive, archiveCommit, !alreadyArchived && 'Mode: ' + mode, hookOutputText(hooks)].filter(Boolean).join('\n'));
+      console.log(options.json ? JSON.stringify({ archive, hooks, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) }) : [archive, !alreadyArchived && 'Mode: ' + mode, hookOutputText(hooks)].filter(Boolean).join('\n'));
     };
     const historyChanged = () => new Error(`Archive state for '${changeName}' changed during lookup; verify and retry.`);
     const requireCompleteHistory = async (name: string) => {
@@ -356,7 +355,6 @@ export class ArchiveCommand {
       if (existing) throw new Error(`Archive '${archiveName}' already exists.`);
     };
     let movedRecords: string[] = [];
-    let readArchiveCommit: (() => Promise<string>) | undefined;
     const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {
       await withArchiveLock(changesDir, () => withRecordWriteLock(projectRoot, async () => {
         const current = await fs.lstat(changeDir).catch((error: NodeJS.ErrnoException) => {
@@ -370,7 +368,7 @@ export class ArchiveCommand {
         const records = await listBoundRecords(projectRoot, changeName!, message => diagnostic(message, 'INVALID_RECORD_ROUTING', options.json));
         const boundRecords = records.map(record => record.absolutePath);
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
-        const commit = prepared && await prepareArchiveCommit(projectRoot, options.messageFile, changeDir, boundRecords);
+        if (prepared) await checkArchivePaths(projectRoot, changeDir, boundRecords);
         const created: string[] = [];
         try {
           for (const directory of historyParents) {
@@ -380,13 +378,10 @@ export class ArchiveCommand {
           }
           await moveDirectory(changeDir, archivePath, this.filesystem, {
             json: options.json, boundRecords,
-            apply: prepared && commit ? async install => {
+            apply: prepared ? async install => {
               if (!options.quick) await requireSeal(changeDir, projectRoot, changeName!);
               await assertPreparedDelta(changeDir, prepared);
-              const result = await applyPreparedChangeSync(projectRoot, prepared, { postWrite: async () => {
-                await install();
-                readArchiveCommit = await commit(archivePath, prepared.manifest.map(entry => entry.path));
-              } });
+              const result = await applyPreparedChangeSync(projectRoot, prepared, { postWrite: install });
               for (const warning of result.cleanupWarnings) diagnostic(warning, 'FORMAL_STAGING_CLEANUP', options.json);
             } : undefined,
           });
@@ -438,6 +433,6 @@ export class ArchiveCommand {
       }
       await move(prepared);
     }
-    report(archivePath, false, movedRecords, await readArchiveCommit?.(), hooks);
+    report(archivePath, false, movedRecords, hooks);
   }
 }

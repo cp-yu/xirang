@@ -6,7 +6,7 @@
 - CLI：只有 Quality 引擎调用 git（commit 存在、clarification 路径范围、祖先关系）；归档 CLI 自 `f16964406` 起不执行 Git 写操作。
 - 模型：`branch-isolation` 挂在 Apply 下，`change-archive` 承载 Agent 的 Git 流程。
 
-`archive-token-efficiency.md`（ATE）已确认一套归档简化（单一交付提交、交给 Git 做安全检查、`git.commitGuide`、按策略的合并说明），本 Change 将其并入，并按本次裁决调整（归档提交由 CLI 完成）。
+`archive-token-efficiency.md`（ATE）已确认一套归档简化（单一交付提交、交给 Git 做安全检查、`git.commitGuide`、按策略的合并说明），本 Change 将其并入，并按本次裁决调整（归档后由 Agent 单独提交）。
 
 ## Goals / Non-Goals
 
@@ -64,21 +64,17 @@
 
 Reviewer 的检出资格脚本、路径比对与干净检查从指导中删除，其测试由执行提示词代码改为 CLI 测试。否决：`subagent`（像在指挥子代理）、`quality changes`（与 Change 混淆）、`inspect`、`scope`。
 
-### D6 归档提交由 CLI 完成
+### D6 归档后由 Agent 单独提交
 
 默认、quick、abandon 新归档均 SHALL 在任何写入前读取 `archive.after`。失败则报错并保留正式模型、活动 Change、绑定 Record 与 HEAD；修复或禁用扩展后可重试。仅新归档成功时交付预读内容，查询既有归档既不读取也不交付。
 
 完全空的 Change 不能形成可随 Git 检出的归档。交付前拒绝并提示补充实际制品，不生成占位文件；放弃不受此限制。
 
-依据：`f16964406` 撤回 CLI 提交的理由（缺少真实项目 diff 语义）已不成立——实现已在 Apply 提交并由 Seal 绑定，归档只移动 Change、写入模型与移动 Record，路径均由 CLI 报告。
+CLI SHALL 封存 Change 与绑定 Record，交付时同步模型，不暂存、不提交、不接收提交说明参数，回执不含 Git 提交哈希。
 
-- 交付（默认与 quick）在写入前检查归档路径以外的未提交改动（本 Change 目录与绑定 Record 除外），有则拒绝并列出，不写模型、不移动；Agent 判断后把属于本 Change 的残余实现作为普通实现提交，再重跑。
-- 通过后，同一次调用内应用 Delta、移动 Change 与 Record，再以 `--message-file` 提供的说明只提交这些路径；成功输出包含提交哈希与 `archive.after` 内容。
-- 提交失败按现有「移动失败撤回本次写入」的原子边界处理：撤回模型写入与移动，Change 保持活动，报告诊断；不留下已归档未提交的中间状态（Agent 推导，沿用既有失败边界）。
-- 放弃不提交，不触发交付后的 Git 操作；不需要 Git。
-- 删除 semantic boundary commit、归档 Record 正文 clone 核对与已删除 Record 归属识别（ATE `open-boundary-archive-commit-count`、`open-record-verification`、`record-handling-on-archive`）。
+默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。
 
-否决：Agent 自行组织一次提交（需要整理暂存清单，正是 ATE 想减少的工作）；另设交付命令（合并、清理属于 `archive.after`）。
+放弃不触发 Git 操作。已有归档查询只返回位置，不重新交付 hook。本 Change 不新增并发保护或 Windows 专项验证。
 
 ### D7 `git.commitGuide`
 
@@ -104,7 +100,7 @@ Reviewer 的检出资格脚本、路径比对与干净检查从指导中删除�
 - Apply：Flow 第 2 步改为基线步骤（`xirang quality baseline`，CLI 列出未提交路径时询问纳入或停止，`--include-dirty` 仅按用户选择）；删除准备第 7、8 步与恢复小节首句；准备第 2 步不再读隔离配置；skill 正文新增「Write every commit message in Apply by the guide from `xirang config project --read git.commitGuide`.」；`output.md` 删除「Archive owns branch return and isolation cleanup」。
 - Reviewer：「Input and snapshot validation」只保留 `workspace review-check` 条、增量审查对象定位条与 `git diff <baseCommit> HEAD --name-only` 导航条；Role 起始段已确认的字面说明不变。
 - Optimizer：第 41 行改为输入 → mode 门禁 → 从 `workspace changed-files` 起步；写入边界移到 Role 小节（「Edit only implementation and tests; do not create or rewrite Git history.」）；第 43 行整段删除。
-- Archive：删除准备步骤与 Git 交接步骤；新增撰写归档提交说明步骤；运行 CLI 时带 `--message-file`，CLI 列出未提交路径时处理后重跑；总结与模板删除三个 Git 字段；第 1 步删除「do not resume Git handoff」。
+- Archive：调用 archive 不传提交说明；只有新交付成功后单独执行归档提交，再按扩展指导处理分支。
 - Quality：`seal.md` 删除「include it in the normal Git handoff」。
 - 共享：`Configuration use` 的 stageRules 句改为 hook 作用范围并说明 CLI 输出携带的 `hooks` 部分；`design-revision.md` 固定生成 `propose.before` 读取指令。
 - 本仓库 `apply.after`：「回顾本次 Change，将值得 Xirang 自优化的点连同证据记入 `docs/reflection/` 并单独提交；没有则说明。」
@@ -123,11 +119,7 @@ Reviewer 的检出资格脚本、路径比对与干净检查从指导中删除�
 - `wording-13`：用户确认：删除 `guidance/agents/optimizer.md` 第 43 行整段（「Keep inspection read-only…」至「…independent incremental Review.」）。依据：各句与第 19、23、27、49、53、55 行重复；「Do not automatically inherit stageRules.apply or enter a user stage」源自 477a5c464 的 stageRules 作用域隔离，目的已由 role-rules 片段「Do not inherit other stage or role guidance」覆盖，无独立作用。
 - `wording-14`：用户确认（修订先前「移入 Git archive.before」的提议）：删除 `guidance/skills/archive-change.md` 第 3 步「Prepare delivery」整步，不移入 Git 内容。依据：识别已删除 Record 已按 ATE open-deterministic-git-prep 与 record-handling-on-archive 取消；读取隔离记录移到 Git `archive.after`（归档后从归档目录读取）；未提交改动由 CLI 在移动前检查。Git 扩展不在 `archive.before` 注入内容。
 - `wording-15`：回顾本次 Change，将值得 Xirang 自优化的点连同证据记入 `docs/reflection/` 并单独提交；没有则说明。
-- `wording-16`：3. **Write the archive commit message**
-     For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository.
-- `wording-17`：- 命令改为 `xirang archive "<change-name>" --message-file <path> --json`（默认交付）与 `xirang archive "<change-name>" --quick --message-file <path> --json`（quick）。
-  - 新增句：If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun.
-  - 「report the result and stop before Git handoff」改为「report the result and stop」。
+- `wording-16`、`wording-17`：按 D6 先调用 CLI，再按 guide 单独执行 Git 提交。
 - `wording-18`：用户确认：删除 `guidance/skills/archive-change.md` 第 5–6 步「Git handoff and agent git flow」整步，后续编号前移。合并、清理与分支处理由 Git 扩展 `archive.after` 内容随 `xirang archive` 成功输出送达；Git 配置由 Git 内容读取；`git.commitMessage.*` 退役；非 Git 仓库由 CLI 入口报错。
 - `wording-19`：用户确认措辞（`guidance/skills/archive-change.md`；经用户修订：不新增 archive commit）：
 - `wording-20`：用户确认：`guidance/skills/archive-change.md` 第 1 步末尾删除「; do not resume Git handoff」。已归档时 CLI 只返回 alreadyArchived，不携带 `archive.after` 内容。
@@ -152,8 +144,8 @@ Reviewer 的检出资格脚本、路径比对与干净检查从指导中删除�
   For worktree isolation, confirm that `sourceRoot` is on `originalBranch`; do not reset, clean, stash or commit unrelated changes there. Then, in one `&&`-chained call, merge `<change-name>` into `originalBranch` with the configured strategy; for worktree isolation, remove this worktree with `git worktree remove` without `--force`; and when `deleteAfterArchive` is true and the strategy is not squash, delete the branch with `git branch -d`. Let Git refuse conflicts, dirty worktrees and unmerged branches. On any failure, stop, keep the worktree and branch, and report what completed.
   Merge message: for no-ff, one title line referencing the archive commit hash; for squash, a message by the guide for the squashed content, listing the archived Change and the model sync as one entry each, or `git commit -C <archive commit>` when no guide is readable; for ff-only, none.
   Report the merge strategy, what completed or remains pending with the reason, and whether the worktree and branch were removed or kept.
-- `wording-26`：用户确认：`guidance/references/quality/seal.md` 第 12 行删除「; include it in the normal Git handoff」。Quality JSON 位于 Change 目录，随 Change 移入归档并由 CLI 归档提交带上。
-- `wording-27`：用户确认：`guidance/references/apply/output.md` 第 8 行删除「; Archive owns branch return and isolation cleanup」，保留「Apply MUST NOT switch branches or remove the worktree」（CLI 在实现 checkout 归档提交，`archive.after` 在该 worktree 合并与清理）。
+- `wording-26`：用户确认：`guidance/references/quality/seal.md` 第 12 行删除「; include it in the normal Git handoff」。Quality JSON 位于 Change 目录，随 Change 移入归档并由 Agent 的归档提交带上。
+- `wording-27`：用户确认：`guidance/references/apply/output.md` 第 8 行删除「; Archive owns branch return and isolation cleanup」，保留「Apply MUST NOT switch branches or remove the worktree」（Agent 在实现 checkout 归档提交，`archive.after` 在该 worktree 合并与清理）。
 - `wording-28`：- `<stage>.before` / `<role>.before`：各 skill 与角色说明中原 `{{stage-rule-entry}}` 位置；
   - `explore.self-review.before`：`references/explore/summary.md`「Before a ready Summary:」之前；
   - `explore.after`：同文件末尾，交接 Propose 时；
@@ -176,7 +168,7 @@ Reviewer 的检出资格脚本、路径比对与干净检查从指导中删除�
 | K1 hook 内容只在其点送达：每个显式读取点都在登记位置生成读取指令，与扩展是否启用、该点是否有内容无关；`--read` 按扩展顺序再项目 `hooks:` 合并并带来源；`apply.after`、`build.after`、`archive.after` 只在对应 CLI 成功时随输出出现 | 生成器与 CLI 持久测试；核对登记位置、不同扩展配置下生成结果相同、空点与读取失败的区别 |
 | K2 基线真实且稳定：首次只在无其他未提交改动（或用户确认）时记录实际 checkout 的 HEAD、分支与根目录；再次调用不覆盖、在错误分支或目录报错 | CLI 持久测试覆盖首次、拒绝、`--include-dirty`、重跑一致与不一致 |
 | K3 Reviewer 不在错误状态上审查：`review-check` 对错误 checkout、脏工作区、不合格检出与缺少基线均拒绝，通过时返回待审 `head` | CLI 持久测试，含 early partial detached checkout 与 Windows 路径规范化 |
-| K4 归档提交原子：存在其他未提交改动时不写模型、不移动；成功时一个提交只含归档路径与 Record 移动；提交失败撤回本次写入 | CLI 持久测试，含 quick、放弃不提交、提交失败回滚 |
+| K4 CLI 封存不修改 HEAD 或 index，Agent 提交失败仍保留归档，不重跑或合并 | CLI 回执与 Git 状态对照，阅读 Archive 工作面并验证提交失败路径 |
 | K5 Git 扩展的隔离与交付：实际 checkout 中先记录基线、再提交转移文件；`archive.after` 按策略合并与清理，无隔离记录时不做任何事 | 一次性真实运行：在临时仓库按 branch 与 worktree 各走一遍 Apply 入口与归档后流程，证据存放在仓库外 |
 | K6 配置迁移保留用户意图：stageRules、rules、apply.defaultIsolation 的内容迁到新键且原文不变 | update 迁移持久测试 |
 
@@ -191,7 +183,7 @@ Reviewer 的检出资格脚本、路径比对与干净检查从指导中删除�
 - [转移提交成为基线会漏掉转移来的实现] → 已裁决纳入。临时 Git 实验中，转移 `carried.ts` 再提交 `later.ts`，转移前的基线能列出两者，转移后的基线只列出后者；K2、K3、K5 联合验证前者。
 
 - [进行中的旧 Change 只有 `.apply-isolation.json`，归档后不会自动合并] → proposal 标为 BREAKING；归档后由用户手动合并。
-- [归档 CLI 重新承担 Git 写操作，跨 `change-archive`、`archive-role` 与 Git 扩展] → 写入前检查未提交改动，提交失败沿用撤回边界；Git 写只限归档路径。
+- [归档与 Git 提交分步] → 区分 CLI 封存结果与 Agent 提交结果，不把已归档误报为已提交。
 - [用户主动验证成功后文件仍可能被删除] → 读取时验证当前状态，错误不伪装为空；新归档预读，历史查询不受影响。
 - [worktree 转移不再做字节与临时检出核验] → 与 ATE 放弃的归档防护同属假设风险，交由 Git 拒绝与 `xirang status` 绑定集合核对。
 - [基线、`review-check` 与 Git 扩展跨 Apply、Reviewer、归档三个机制：基线若记录在错误目录，Reviewer 与归档合并都会出错] → 在实现 checkout 中、转移提交前记录基线，基线重跑核对分支与目录，`review-check` 以基线校验检出资格。
@@ -203,3 +195,5 @@ Reviewer 的检出资格脚本、路径比对与干净检查从指导中删除�
 2. 退役键 `git.commitMessage.*` 加载告警，`config check` 建议删除并提示改用 `git.commitGuide`。
 3. 进行中的 Change 不迁移 `.apply-isolation.json`；需要继续时重新进入 Apply 并记录基线，归档后手动合并。
 4. 回退：恢复上一版本 CLI 并还原配置文件。
+
+配置迁移与检查：框架生成的 YAML 说明 SHALL 放在对应键上方的独立注释行。迁移受影响键的行尾注释时，保留文字并移为独立注释行；未修改字段保持原布局。不能安全迁移时保留原文件和版本并报告原因。`config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。

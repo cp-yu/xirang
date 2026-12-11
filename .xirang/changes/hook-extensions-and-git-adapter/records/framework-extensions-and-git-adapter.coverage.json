@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "framework-extensions-and-git-adapter.md",
-  "sourceVersion": "0f55f2cee66cfdf24d8b1b2f5d644411756fc722a7289c2581914521cab5d9e0",
-  "targetFingerprint": "5385ad78778d12a8e06a6e7e600194056246d371d26f71511c9f81b76662e514",
-  "recordedAt": "2026-12-11T02:01:00.914Z",
+  "sourceVersion": "eca7f7e58892e00864c3e09a6f8f347c39db45120c77426b516f8de5285d7254",
+  "targetFingerprint": "591faf209269b550aa20f1895a8a069edf2ebc96510e351b981d52dc2614151f",
+  "recordedAt": "2026-12-11T02:47:48.175Z",
   "entries": [
     {
       "identity": "change-goal",
@@ -265,12 +265,12 @@
           "quote": "`.git-isolation.json` 已存在时不再选择或重建隔离。"
         },
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -1414,12 +1414,12 @@
           "quote": "| 非 Git 仓库 | 命令失败，说明本命令需要 Git |"
         },
         {
-          "detail": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。",
+          "detail": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
+          "quote": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。"
+          }
         },
         {
           "detail": "写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；",
@@ -2074,12 +2074,12 @@
           "quote": "`.git-isolation.json` 已存在时不再选择或重建隔离。"
         },
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -3074,12 +3074,12 @@
           "quote": "`.git-isolation.json` 已存在时不再选择或重建隔离。"
         },
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -5260,11 +5260,11 @@
           "quote": "它按用户选择在一次调用中交付模型更新并留档，或只封存放弃的方案；"
         },
         {
-          "detail": "它保留原始制品，交付时在同一次调用内只提交归档路径与 Record 移动；",
+          "detail": "Change Archive 是 CLI 结束活动 Change 的统一能力。它按用户选择在一次调用中交付模型更新并留档，或只封存放弃的方案；它保留原始制品，交付时同步模型并报告实际移动结果；它不判断实现质量，也不执行合并、分支或 worktree 清理。",
+          "quote": "Change Archive 是 CLI 结束活动 Change 的统一能力。它按用户选择在一次调用中交付模型更新并留档，或只封存放弃的方案；它保留原始制品，交付时同步模型并报告实际移动结果；它不判断实现质量，也不执行合并、分支或 worktree 清理。",
           "location": {
             "element": "change-archive"
-          },
-          "quote": "它保留原始制品，交付时在同一次调用内只提交归档路径与 Record 移动；"
+          }
         },
         {
           "detail": "它不判断实现质量，也不执行合并、分支或 worktree 清理。",
@@ -5274,12 +5274,12 @@
           "quote": "它不判断实现质量，也不执行合并、分支或 worktree 清理。"
         },
         {
-          "detail": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。",
+          "detail": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
+          "quote": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。"
+          }
         },
         {
           "detail": "写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；",
@@ -5298,53 +5298,53 @@
           "quote": "存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。"
         },
         {
-          "detail": "默认交付 C 成功：HEAD 新增一个提交，说明取自 `--message-file`，只包含本次模型写入、C 的归档副本与活动目录删除、绑定 Record 的归档副本与活动路径删除；若调用前已有无关文件暂存，则在移动前拒绝，而不是创建该提交。输出给出提交哈希与 `archive.after` 内容。",
+          "detail": "默认交付或 quick 成功返回归档位置与模式，确实移动记录时给出 movedRecords；调用前后的 HEAD、index 不变。CLI 不返回提交哈希，后续 Agent 提交被拒也不改变既有归档。查询该归档只返回已有位置。",
+          "quote": "默认交付或 quick 成功返回归档位置与模式，确实移动记录时给出 movedRecords；调用前后的 HEAD、index 不变。CLI 不返回提交哈希，后续 Agent 提交被拒也不改变既有归档。查询该归档只返回已有位置。",
           "location": {
             "element": "change-archive",
             "section": "Key Acceptance Cases",
-            "acceptanceCase": "一个归档提交"
-          },
-          "quote": "默认交付 C 成功：HEAD 新增一个提交，说明取自 `--message-file`，只包含本次模型写入、C 的归档副本与活动目录删除、绑定 Record 的归档副本与活动路径删除；若调用前已有无关文件暂存，则在移动前拒绝，而不是创建该提交。输出给出提交哈希与 `archive.after` 内容。"
+            "acceptanceCase": "CLI 成功不代表 Git 提交"
+          }
         },
         {
-          "detail": "返回实际归档位置、交付时的归档提交哈希和必要诊断；",
+          "detail": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "quote": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "location": {
+            "element": "archive-role",
+            "section": "通过 CLI 编排 Closure"
+          }
+        },
+        {
+          "detail": "返回实际归档位置和必要诊断；新交付与放弃成功时，输出附带 `archive.after` 的 hook 内容并注明归档模式。一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用，也不附带 `archive.after` 内容。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。",
+          "quote": "返回实际归档位置和必要诊断；新交付与放弃成功时，输出附带 `archive.after` 的 hook 内容并注明归档模式。一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用，也不附带 `archive.after` 内容。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "返回实际归档位置、交付时的归档提交哈希和必要诊断；"
+          }
         },
         {
-          "detail": "步骤 4 使用 `xirang archive \"<change-name>\" --message-file <path> --json` 或 `xirang archive \"<change-name>\" --quick --message-file <path> --json`。",
+          "detail": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
+          "quote": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
           "location": {
             "element": "archive-role",
             "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "步骤 4 使用 `xirang archive \"<change-name>\" --message-file <path> --json` 或 `xirang archive \"<change-name>\" --quick --message-file <path> --json`。"
+          }
         },
         {
-          "detail": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；",
+          "detail": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
+          "quote": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
           "location": {
             "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；"
+            "section": "限定 Closure 制品处理范围"
+          }
         },
         {
-          "detail": "没有 Prepare delivery 或 Git handoff 步骤。",
-          "location": {
-            "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "没有 Prepare delivery 或 Git handoff 步骤。"
-        },
-        {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -5538,12 +5538,12 @@
           "quote": "| ff-only | 无合并说明 |"
         },
         {
-          "detail": "For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository.",
+          "detail": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "quote": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
           "location": {
             "element": "archive-role",
             "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository."
+          }
         }
       ]
     },
@@ -5557,12 +5557,12 @@
       "result": "covered",
       "details": [
         {
-          "detail": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。",
+          "detail": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
+          "quote": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。"
+          }
         },
         {
           "detail": "写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；",
@@ -5581,54 +5581,46 @@
           "quote": "存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。"
         },
         {
-          "detail": "默认交付 C 成功：HEAD 新增一个提交，说明取自 `--message-file`，只包含本次模型写入、C 的归档副本与活动目录删除、绑定 Record 的归档副本与活动路径删除；若调用前已有无关文件暂存，则在移动前拒绝，而不是创建该提交。输出给出提交哈希与 `archive.after` 内容。",
+          "detail": "默认交付或 quick 成功返回归档位置与模式，确实移动记录时给出 movedRecords；调用前后的 HEAD、index 不变。CLI 不返回提交哈希，后续 Agent 提交被拒也不改变既有归档。查询该归档只返回已有位置。",
+          "quote": "默认交付或 quick 成功返回归档位置与模式，确实移动记录时给出 movedRecords；调用前后的 HEAD、index 不变。CLI 不返回提交哈希，后续 Agent 提交被拒也不改变既有归档。查询该归档只返回已有位置。",
           "location": {
             "element": "change-archive",
             "section": "Key Acceptance Cases",
-            "acceptanceCase": "一个归档提交"
-          },
-          "quote": "默认交付 C 成功：HEAD 新增一个提交，说明取自 `--message-file`，只包含本次模型写入、C 的归档副本与活动目录删除、绑定 Record 的归档副本与活动路径删除；若调用前已有无关文件暂存，则在移动前拒绝，而不是创建该提交。输出给出提交哈希与 `archive.after` 内容。"
+            "acceptanceCase": "CLI 成功不代表 Git 提交"
+          }
         },
         {
-          "detail": "`--abandon --yes` 封存 C：不需要 `--message-file`，不创建提交，输出附带注明 abandon 的 `archive.after` 内容。",
+          "detail": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "quote": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "location": {
+            "element": "archive-role",
+            "section": "通过 CLI 编排 Closure"
+          }
+        },
+        {
+          "detail": "`--abandon --yes` 封存 C：不创建提交，输出附带注明 abandon 的 `archive.after` 内容。",
+          "quote": "`--abandon --yes` 封存 C：不创建提交，输出附带注明 abandon 的 `archive.after` 内容。",
           "location": {
             "element": "change-archive",
             "section": "Key Acceptance Cases",
             "acceptanceCase": "放弃不提交"
-          },
-          "quote": "`--abandon --yes` 封存 C：不需要 `--message-file`，不创建提交，输出附带注明 abandon 的 `archive.after` 内容。"
+          }
         },
         {
-          "detail": "For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository.",
+          "detail": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
+          "quote": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
           "location": {
             "element": "archive-role",
             "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository."
+          }
         },
         {
-          "detail": "步骤 4 使用 `xirang archive \"<change-name>\" --message-file <path> --json` 或 `xirang archive \"<change-name>\" --quick --message-file <path> --json`。",
+          "detail": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
+          "quote": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
           "location": {
             "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "步骤 4 使用 `xirang archive \"<change-name>\" --message-file <path> --json` 或 `xirang archive \"<change-name>\" --quick --message-file <path> --json`。"
-        },
-        {
-          "detail": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；",
-          "location": {
-            "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；"
-        },
-        {
-          "detail": "没有 Prepare delivery 或 Git handoff 步骤。",
-          "location": {
-            "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "没有 Prepare delivery 或 Git handoff 步骤。"
+            "section": "限定 Closure 制品处理范围"
+          }
         },
         {
           "detail": "未配置可读指导时按常规撰写简洁说明。",
@@ -5639,12 +5631,12 @@
           "quote": "未配置可读指导时按常规撰写简洁说明。"
         },
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -5714,20 +5706,20 @@
           "quote": "`xirang quality status` SHALL 只读解析 v5 Quality JSON，报告已记录的基线，按 reviewKind 报告当前结论与 commit 关联（仅展示当前有效的 clarification，同时报告 basedOn）、未解决 FAIL、Opt 处置、累计审查缺口与 Seal。"
         },
         {
-          "detail": "交付前以一次调用完成所需查询（`xirang status --no-quality` 制品检查与 commitGuide 读取），不提前读取或评估 Quality，也不预先运行 `git status`；",
+          "detail": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
+          "quote": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
           "location": {
             "element": "archive-role",
             "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "交付前以一次调用完成所需查询（`xirang status --no-quality` 制品检查与 commitGuide 读取），不提前读取或评估 Quality，也不预先运行 `git status`；"
+          }
         },
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -5797,12 +5789,12 @@
       "result": "covered",
       "details": [
         {
-          "detail": "没有 Prepare delivery 或 Git handoff 步骤。",
+          "detail": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
+          "quote": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
           "location": {
             "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "没有 Prepare delivery 或 Git handoff 步骤。"
+            "section": "限定 Closure 制品处理范围"
+          }
         },
         {
           "detail": "归档不查询已删除或改名 Record 的历史绑定。",
@@ -5813,12 +5805,12 @@
           "quote": "归档不查询已删除或改名 Record 的历史绑定。"
         },
         {
-          "detail": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。",
+          "detail": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
+          "quote": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。"
+          }
         },
         {
           "detail": "写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；",
@@ -5837,12 +5829,12 @@
           "quote": "存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。"
         },
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -5899,20 +5891,12 @@
       "result": "covered",
       "details": [
         {
-          "detail": "For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository.",
+          "detail": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "quote": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
           "location": {
             "element": "archive-role",
             "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository."
-        },
-        {
-          "detail": "交付前按 `xirang config project --read git.commitGuide` 输出的指导撰写本次归档提交说明（指导要求逐文件列出时，归档的 Change 目录与模型同步各作一项），保存到仓库外的文件并以 `--message-file` 传入。",
-          "location": {
-            "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "交付前按 `xirang config project --read git.commitGuide` 输出的指导撰写本次归档提交说明（指导要求逐文件列出时，归档的 Change 目录与模型同步各作一项），保存到仓库外的文件并以 `--message-file` 传入。"
+          }
         },
         {
           "detail": "`config project --read git.commitGuide` 输出所指文件全文，文件不存在或不可读时告警并按未配置处理；",
@@ -5929,44 +5913,28 @@
       "result": "covered",
       "details": [
         {
-          "detail": "步骤 4 使用 `xirang archive \"<change-name>\" --message-file <path> --json` 或 `xirang archive \"<change-name>\" --quick --message-file <path> --json`。",
+          "detail": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
+          "quote": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
           "location": {
             "element": "archive-role",
             "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "步骤 4 使用 `xirang archive \"<change-name>\" --message-file <path> --json` 或 `xirang archive \"<change-name>\" --quick --message-file <path> --json`。"
+          }
         },
         {
-          "detail": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；",
+          "detail": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
+          "quote": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
           "location": {
             "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；"
+            "section": "限定 Closure 制品处理范围"
+          }
         },
         {
-          "detail": "没有 Prepare delivery 或 Git handoff 步骤。",
-          "location": {
-            "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "没有 Prepare delivery 或 Git handoff 步骤。"
-        },
-        {
-          "detail": "CLI 列出归档路径以外的未提交改动时，把属于本 Change 的作为实现提交（同样按该指导撰写说明），其余交用户处理，然后重新运行 archive。",
-          "location": {
-            "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "CLI 列出归档路径以外的未提交改动时，把属于本 Change 的作为实现提交（同样按该指导撰写说明），其余交用户处理，然后重新运行 archive。"
-        },
-        {
-          "detail": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。",
+          "detail": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
+          "quote": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。"
+          }
         },
         {
           "detail": "写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；",
@@ -6007,12 +5975,12 @@
       "result": "covered",
       "details": [
         {
-          "detail": "没有 Prepare delivery 或 Git handoff 步骤。",
+          "detail": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
+          "quote": "核心输出列出 Change、schema、归档位置、Quality 门禁、模型同步、已知放弃的优化与剩余警告，不设 Archive Commit、Agent Git Follow-up、Merge Strategy 或 Cleanup Responsibility 行。不另作归档前准备、合并说明或事后 Git 核对。",
           "location": {
             "element": "archive-role",
-            "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "没有 Prepare delivery 或 Git handoff 步骤。"
+            "section": "限定 Closure 制品处理范围"
+          }
         },
         {
           "detail": "框架 SHALL NOT 交付提交说明模板。",
@@ -6056,12 +6024,12 @@
           "quote": "update 后 `.xirang/references/archive/` 只有 abandon.md，`.xirang/references/apply/` 不含 isolation-*.md；Git 隔离方法位于 `.xirang/extensions/git/`。已有项目中受管的旧 `commit-*.md`、`git-handoff.md` 与 `isolation-*.md` 被删除，用户自建文件保留。"
         },
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -6112,12 +6080,12 @@
           "quote": "冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。"
         },
         {
-          "detail": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。",
+          "detail": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
+          "quote": "默认与 `--quick` 交付需要 Git 仓库。写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；存在其他未提交改动时拒绝并列出这些路径，不写模型、不移动任何文件。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "默认与 `--quick` 交付需要 Git 仓库与 `--message-file <path>`。"
+          }
         },
         {
           "detail": "写入前 SHALL 检查归档路径以外的未提交改动：本 Change 目录与绑定到该 Change 的 Record 不计入；",
@@ -6172,20 +6140,20 @@
       "result": "covered",
       "details": [
         {
-          "detail": "活动目录不存在且已有归档可定位时只返回该路径，不再次应用、不再次提交，也不附带 `archive.after` 内容。",
+          "detail": "返回实际归档位置和必要诊断；新交付与放弃成功时，输出附带 `archive.after` 的 hook 内容并注明归档模式。一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用，也不附带 `archive.after` 内容。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。",
+          "quote": "返回实际归档位置和必要诊断；新交付与放弃成功时，输出附带 `archive.after` 的 hook 内容并注明归档模式。一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用，也不附带 `archive.after` 内容。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "活动目录不存在且已有归档可定位时只返回该路径，不再次应用、不再次提交，也不附带 `archive.after` 内容。"
+          }
         },
         {
-          "detail": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；",
+          "detail": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
+          "quote": "Archive Role SHALL 按用户选择调用 `xirang archive \"<change-name>\" --json`；quick 加 `--quick`，abandon 加 `--abandon`。不向 CLI 传提交说明，不手写正式模型；默认 Seal 由 CLI 核验，quick 不声称 Quality 已通过。交付前以一次调用完成所需的制品状态及 commitGuide 查询，CLI 报告范围外未提交改动时，属于本 Change 的实现单独处理，其余交用户处理。未指定目标时交互选择或询问名称；放弃遵守确认且不受实现进度阻塞。",
           "location": {
             "element": "archive-role",
             "section": "通过 CLI 编排 Closure"
-          },
-          "quote": "If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun. 不能交付时 report the result and stop；"
+          }
         }
       ]
     },
@@ -6806,12 +6774,12 @@
       "result": "covered",
       "details": [
         {
-          "detail": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。",
+          "detail": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
+          "quote": "**归档后的交付（`archive.after`）。** 归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，本扩展 SHALL 不执行合并或清理；新交付的独立归档提交属于核心 Archive Agent。交付时归档提交未成功，不进入分支处理。否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；worktree 方法先确认 `sourceRoot` 当前在 `originalBranch`，不 reset、clean、stash 或提交那里的无关修改。随后以一次 `&&` 串联的调用依次：按配置策略把 `<change-name>` 合并入 `originalBranch`；worktree 方法以 `git worktree remove`（不加 `--force`）删除所在 worktree；`git.branch.deleteAfterArchive` 为 true 且策略不是 squash 时以 `git branch -d` 删除分支。冲突、覆盖本地修改、脏 worktree 与未合并分支由 Git 自身拒绝，扩展不另做预检或事后核对。",
           "location": {
             "element": "git-adapter",
             "section": "Business Logic"
-          },
-          "quote": "归档模式为放弃，或归档目录中没有 `.git-isolation.json` 时，Agent SHALL 不做任何 Git 操作。"
+          }
         },
         {
           "detail": "否则读取 `git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `git.commitGuide`；",
@@ -6942,12 +6910,12 @@
           "quote": "| 进行中的旧 Change 只有 `.apply-isolation.json` | 视为没有隔离记录，归档后不合并，由用户手动处理 |"
         },
         {
-          "detail": "返回实际归档位置、交付时的归档提交哈希和必要诊断；",
+          "detail": "返回实际归档位置和必要诊断；新交付与放弃成功时，输出附带 `archive.after` 的 hook 内容并注明归档模式。一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用，也不附带 `archive.after` 内容。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。",
+          "quote": "返回实际归档位置和必要诊断；新交付与放弃成功时，输出附带 `archive.after` 的 hook 内容并注明归档模式。一次新归档确实移动 Record 时，JSON 结果 SHALL 在 `movedRecords` 给出准确文件名。无移动或只查询既有归档时不输出该字段。不输出虚构的验证结果。活动目录不存在且已有归档可定位时只返回该路径，不再次应用，也不附带 `archive.after` 内容。Windows、macOS、Linux 上按路径组件构造两个目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；在 POSIX 上还保留目录项和链接目标的原始字节以及目录权限。",
           "location": {
             "element": "change-archive",
             "section": "Business Logic"
-          },
-          "quote": "返回实际归档位置、交付时的归档提交哈希和必要诊断；"
+          }
         }
       ]
     },
@@ -6964,13 +6932,21 @@
           "quote": "Seal 不另行要求将 Quality JSON 交 Git handoff；"
         },
         {
-          "detail": "默认交付 C 成功：HEAD 新增一个提交，说明取自 `--message-file`，只包含本次模型写入、C 的归档副本与活动目录删除、绑定 Record 的归档副本与活动路径删除；若调用前已有无关文件暂存，则在移动前拒绝，而不是创建该提交。输出给出提交哈希与 `archive.after` 内容。",
+          "detail": "默认交付或 quick 成功返回归档位置与模式，确实移动记录时给出 movedRecords；调用前后的 HEAD、index 不变。CLI 不返回提交哈希，后续 Agent 提交被拒也不改变既有归档。查询该归档只返回已有位置。",
+          "quote": "默认交付或 quick 成功返回归档位置与模式，确实移动记录时给出 movedRecords；调用前后的 HEAD、index 不变。CLI 不返回提交哈希，后续 Agent 提交被拒也不改变既有归档。查询该归档只返回已有位置。",
           "location": {
             "element": "change-archive",
             "section": "Key Acceptance Cases",
-            "acceptanceCase": "一个归档提交"
-          },
-          "quote": "默认交付 C 成功：HEAD 新增一个提交，说明取自 `--message-file`，只包含本次模型写入、C 的归档副本与活动目录删除、绑定 Record 的归档副本与活动路径删除；若调用前已有无关文件暂存，则在移动前拒绝，而不是创建该提交。输出给出提交哈希与 `archive.after` 内容。"
+            "acceptanceCase": "CLI 成功不代表 Git 提交"
+          }
+        },
+        {
+          "detail": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "quote": "默认和 quick 的新归档成功后，Archive Agent SHALL 按 `git.commitGuide` 单独用 Git 提交本次模型同步、Change 与绑定 Record 的活动路径删除及归档副本；不混入无关暂存或工作区改动，不能区分时停止。提交成功后才继续交付后的合并与清理，使用 Agent 实际提交的哈希。提交失败报告“已归档、未提交”，保留归档，不重新运行 archive、不合并。",
+          "location": {
+            "element": "archive-role",
+            "section": "通过 CLI 编排 Closure"
+          }
         }
       ]
     },
@@ -7956,6 +7932,34 @@
             "acceptanceCase": "未启用的扩展也可验证"
           },
           "quote": "项目未启用 `./demo`。指定该目录检查成功且不启用它；删除其声明的知识文件后再检查，非零退出并指出该路径。"
+        }
+      ]
+    },
+    {
+      "identity": "migration-comment-lines",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "框架生成的 YAML 说明 SHALL 放在对应键上方的独立注释行。迁移受影响键的行尾注释时，保留文字并移为独立注释行；未修改字段保持原布局。不能安全迁移时保留原文件和版本并报告原因。",
+          "quote": "框架生成的 YAML 说明 SHALL 放在对应键上方的独立注释行。迁移受影响键的行尾注释时，保留文字并移为独立注释行；未修改字段保持原布局。不能安全迁移时保留原文件和版本并报告原因。",
+          "location": {
+            "element": "workspace-update",
+            "section": "Business Logic"
+          }
+        }
+      ]
+    },
+    {
+      "identity": "config-check-independent-errors",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "`config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。",
+          "quote": "`config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。",
+          "location": {
+            "element": "config-command",
+            "section": "Business Logic"
+          }
         }
       ]
     }
@@ -9358,7 +9362,7 @@
       "ref": {
         "element": "change-archive",
         "section": "Key Acceptance Cases",
-        "acceptanceCase": "一个归档提交"
+        "acceptanceCase": "CLI 成功不代表 Git 提交"
       },
       "value": null
     },
@@ -9370,6 +9374,17 @@
       "value": {
         "name": "通过 CLI 编排 Closure",
         "body": "Archive Role SHALL 在用户选择的模式下调用一次 archive，由 CLI 完成对应状态转换。交付前通过 `xirang status --no-quality` 查询制品，不提前读取或评估 Quality；默认 Seal 只由 Archive CLI 校验，quick 不声称 Quality 已通过。放弃时不因质量、制品或实现进度阻塞，提示实际文件进度并遵守确认；未指定目标时若有交互终端，由 Archive CLI 选择，否则向用户询问确切名称。不得手动写模型。",
+        "acceptanceCases": []
+      }
+    },
+    {
+      "ref": {
+        "element": "archive-role",
+        "section": "限定 Closure 制品处理范围"
+      },
+      "value": {
+        "name": "限定 Closure 制品处理范围",
+        "body": "Archive Role SHALL 原样保留被选 Change 及其已有证据。放弃后只报告留档位置与已知进度，不进入交付后的 Git 提交、合并或清理；已交付后的业务修改走新 Change。",
         "acceptanceCases": []
       }
     },
@@ -9398,17 +9413,6 @@
         "acceptanceCase": "放弃不提交"
       },
       "value": null
-    },
-    {
-      "ref": {
-        "element": "archive-role",
-        "section": "限定 Closure 制品处理范围"
-      },
-      "value": {
-        "name": "限定 Closure 制品处理范围",
-        "body": "Archive Role SHALL 原样保留被选 Change 及其已有证据。放弃后只报告留档位置与已知进度，不进入交付后的 Git 提交、合并或清理；已交付后的业务修改走新 Change。",
-        "acceptanceCases": []
-      }
     },
     {
       "ref": {
@@ -9489,5 +9493,5 @@
       "value": null
     }
   ],
-  "checksum": "d0f7d71429b3e1ea94c99b3c39b0edec1d74f82705ddfea72221bdb9f435623f"
+  "checksum": "57fad4baea86ad2c839f83ba2c1995983c1a62bc019910f30b04000692382a39"
 }

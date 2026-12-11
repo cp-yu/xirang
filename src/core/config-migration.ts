@@ -37,6 +37,7 @@ function migrateHookConfig(content: string) {
   const changes: string[] = [];
   const touched = new Set<string>();
   const original = new Map(root.items.map(pair => [String(pair.key), pair]));
+  const existingChildren = new Map(root.items.flatMap(pair => isMap(pair.value) ? [[String(pair.key), new Set(pair.value.items)] as const] : []));
   const newline = content.includes('\r\n') ? '\r\n' : '\n';
   function move(source: string, target: string, name: (key: string) => string | undefined) {
     if (!doc.has(source)) return;
@@ -51,6 +52,15 @@ function migrateHookConfig(content: string) {
       const dest = doc.get(target, true);
       if (!isMap(dest)) throw new Error(target + ': expected mapping');
       if (dest.has(next)) throw new Error(target + '.' + next + ': destination already exists');
+      // A map header's inline comment belongs to the value node, not its key.
+      if (from.items.every(item => isScalar(item.key) && name(String(item.key.value))) && from.commentBefore) {
+        pair.key.commentBefore = [from.commentBefore, pair.key.commentBefore].filter(Boolean).join('\n');
+        from.commentBefore = undefined;
+      }
+      if (pair.value && typeof pair.value === 'object' && 'comment' in pair.value && typeof pair.value.comment === 'string') {
+        pair.key.commentBefore = [pair.key.commentBefore, pair.value.comment].filter(Boolean).join('\n');
+        pair.value.comment = undefined;
+      }
       from.delete(key);
       pair.key.value = next;
       dest.add(pair);
@@ -79,6 +89,21 @@ function migrateHookConfig(content: string) {
       const part = new Document();
       const map = new YAMLMap(); map.items.push(after.clone()); part.contents = map;
       rendered = part.toString({ lineWidth: 0 }).replaceAll('\n', newline);
+      // Restore the exact spelling of surviving children, even inside an edited map.
+      const prior = existingChildren.get(field);
+      if (prior && isMap(after.value)) {
+        const rebuilt = versionDocument(rendered).get(field, true);
+        if (!isMap(rebuilt)) throw new Error(field + ': cannot locate migrated mapping');
+        for (let i = after.value.items.length - 1; i >= 0; i--) {
+          const child = after.value.items[i];
+          if (!prior.has(child)) continue;
+          const next = rebuilt.items[i];
+          if (!isScalar(child.key) || !child.key.range || !isScalar(next.key) || !next.key.range ||
+              !child.value || typeof child.value !== 'object' || !('range' in child.value) || !Array.isArray(child.value.range) ||
+              !next.value || typeof next.value !== 'object' || !('range' in next.value) || !Array.isArray(next.value.range)) throw new Error(field + ': cannot preserve existing layout');
+          rendered = rendered.slice(0, next.key.range[0]) + content.slice(child.key.range[0], child.value.range[1]) + rendered.slice(next.value.range[1]);
+        }
+      }
     }
     if (!before) { added += rendered; continue; }
     if (!isScalar(before.key) || !before.key.range || !before.value || typeof before.value !== 'object' || !('range' in before.value) || !Array.isArray(before.value.range)) throw new Error(field + ': cannot locate field in YAML');

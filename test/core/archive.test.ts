@@ -51,7 +51,7 @@ describe('ArchiveCommand', () => {
     
     archiveCommand = new ArchiveCommand();
     // Filesystem fault-injection tests exercise the move transaction independently of Git.
-    vi.spyOn(archiveGit, 'prepareArchiveCommit').mockResolvedValue(async () => async () => 'fixture-commit');
+    vi.spyOn(archiveGit, 'checkArchivePaths').mockResolvedValue(undefined);
   });
 
   async function writeModelFixture(): Promise<void> {
@@ -126,9 +126,9 @@ describe('ArchiveCommand', () => {
     if (mode === 'abandon') expect(await readSyncModelTree(tempDir)).toEqual(before);
   });
 
-  it('rejects unrelated staged paths, restores the index on commit failure, and delivers on retry', async () => {
+  it('rejects unrelated staged paths, preserves HEAD and index on delivery even if a later Git commit fails', async () => {
     const name = 'git-archive-rollback';
-    vi.mocked(archiveGit.prepareArchiveCommit).mockRestore();
+    vi.mocked(archiveGit.checkArchivePaths).mockRestore();
     const dir = await writeSemanticArchiveFixture(name);
     const record = await confirmedArchiveRecord('bound.md', name);
     const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: tempDir })).stdout.trimEnd();
@@ -143,9 +143,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(tasks, 'staged version');
     await git('add', tasks);
     await fs.writeFile(tasks, 'working version');
-    const messageFile = path.join(tempDir, '.git', 'archive-message');
-    await fs.writeFile(messageFile, 'Deliver the change\n');
-    const run = () => archiveCommand.execute(name, { yes: true, quick: true, json: true, messageFile });
+    const run = () => archiveCommand.execute(name, { yes: true, quick: true, json: true });
     await fs.writeFile('unrelated', 'unrelated');
     await git('add', 'unrelated');
     await expect(run()).rejects.toThrow('unrelated');
@@ -157,20 +155,14 @@ describe('ArchiveCommand', () => {
     await git('config', 'core.hooksPath', hooks);
     const hook = path.join(hooks, 'pre-commit');
     await fs.writeFile(hook, '#!/bin/sh\necho rejected-for-test >&2\nexit 1\n', { mode: 0o755 });
-    await expect(run()).rejects.toThrow('rejected-for-test');
+    await run();
+    const receipt = JSON.parse(vi.mocked(console.log).mock.lastCall![0]);
+    expect(receipt).not.toHaveProperty('archiveCommit');
     expect(await git('rev-parse', 'HEAD')).toBe(base);
     expect(await git('ls-files', '--stage')).toBe(index);
-    expect(await fs.readFile(tasks, 'utf8')).toBe('working version');
-    expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
-    expect(await readSyncModelTree(tempDir)).toEqual(before);
-    expect(await fs.readdir(path.join(tempDir, '.xirang', 'changes', 'archive'))).toEqual([]);
-    await fs.unlink(hook);
-    await run();
-    expect(await git('rev-parse', 'HEAD^')).toBe(base);
-    expect(await git('log', '-1', '--format=%B')).toBe('Deliver the change');
-    expect(await git('status', '--porcelain')).toBe('');
-    const receipt = JSON.parse(vi.mocked(console.log).mock.lastCall![0]);
-    expect(receipt.archiveCommit).toBe(await git('rev-parse', 'HEAD'));
+    expect(await readSyncModelTree(tempDir)).not.toEqual(before);
+    await expect(git('commit', '-m', 'separate delivery')).rejects.toThrow('rejected-for-test');
+    await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await fs.readFile(path.join(receipt.archive, 'tasks.md'), 'utf8')).toBe('working version');
     expect(await fs.readFile(path.join(receipt.archive, 'records', 'bound.md'))).toEqual(record.bytes);
   });
@@ -1585,7 +1577,7 @@ git:
 
     it('rejects a completely empty Change before writing, but can abandon it', async () => {
       const name = 'empty-tree';
-      vi.mocked(archiveGit.prepareArchiveCommit).mockRestore();
+      vi.mocked(archiveGit.checkArchivePaths).mockRestore();
       const dir = path.join(tempDir, '.xirang', 'changes', name);
       await fs.mkdir(path.join(dir, 'nested', 'empty'), { recursive: true });
       const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: tempDir })).stdout.trimEnd();
@@ -1594,10 +1586,8 @@ git:
       await git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.com', 'commit', '-m', 'initial');
       const head = await git('rev-parse', 'HEAD');
       const before = await readSyncModelTree(tempDir);
-      const messageFile = path.join(tempDir, '.git', 'message');
-      await fs.writeFile(messageFile, 'archive');
       for (const quick of [false, true]) {
-        await expect(archiveCommand.execute(name, { yes: true, quick, messageFile })).rejects.toThrow(/completely empty Change.*actual artifact/);
+        await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow(/completely empty Change.*actual artifact/);
         expect(await fs.readdir(path.join(path.dirname(dir), 'archive'))).toEqual([]);
         expect(await fs.readdir(dir)).toEqual(['nested']);
         expect(await readSyncModelTree(tempDir)).toEqual(before);
@@ -1611,7 +1601,7 @@ git:
 
     it.each(['proposal', 'record'])('delivers a Change containing only a %s without tasks or Delta', async artifact => {
       const name = 'minimal-change';
-      vi.mocked(archiveGit.prepareArchiveCommit).mockRestore();
+      vi.mocked(archiveGit.checkArchivePaths).mockRestore();
       const dir = path.join(tempDir, '.xirang', 'changes', name);
       await fs.mkdir(dir);
       if (artifact === 'proposal') await fs.writeFile(path.join(dir, 'proposal.md'), 'proposal');
@@ -1622,11 +1612,10 @@ git:
       await git('config', 'user.email', 'test@example.com');
       await git('add', '.');
       await git('commit', '-m', 'initial');
-      const messageFile = path.join(tempDir, '.git', 'message');
-      await fs.writeFile(messageFile, 'archive');
-      await archiveCommand.execute(name, { yes: true, quick: true, json: true, messageFile });
+      await archiveCommand.execute(name, { yes: true, quick: true, json: true });
       const { archive } = JSON.parse(vi.mocked(console.log).mock.lastCall![0]);
-      expect(await git('ls-tree', '-r', '--name-only', 'HEAD', '--', archive)).toBe(archive.split(path.sep).join('/') + (artifact === 'record' ? '/records/bound.md' : '/proposal.md'));
+      expect(await fs.stat(path.join(archive, artifact === 'record' ? 'records/bound.md' : 'proposal.md'))).toBeTruthy();
+      expect(await git('ls-tree', '-r', '--name-only', 'HEAD', '--', archive)).toBe('');
     });
 
   });

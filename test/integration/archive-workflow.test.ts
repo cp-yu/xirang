@@ -14,7 +14,6 @@ async function prepareDelivery(root: string) {
   await git('init', '-q');
   await git('config', 'user.email', 'archive@example.test');
   await git('config', 'user.name', 'Archive Test');
-  await fs.writeFile(path.join(root, '.git', 'delivery-message'), 'Archive change');
   await git('add', '.');
   await git('commit', '-qm', 'Fixture baseline');
 }
@@ -22,7 +21,7 @@ async function prepareDelivery(root: string) {
 function archiveProcess(cwd: string, name: string, phase: 'claim' | 'write') {
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const preload = new URL('../fixtures/archive-commit-barrier.fixture.mjs', import.meta.url).href;
-  const child = fork(cli, ['archive', name, '--quick', '--yes', '--json', '--message-file', path.join(cwd, '.git', 'delivery-message')], {
+  const child = fork(cli, ['archive', name, '--quick', '--yes', '--json'], {
     cwd, execArgv: ['--import', preload], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     env: { ...process.env, XIRANG_TEST_ARCHIVE_PAUSE: phase },
   });

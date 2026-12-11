@@ -109,7 +109,7 @@ entries:
     decision: accepted
     content: |
       用户选择方案 C：一个 Change 完成全部内容（含并入的 archive-token-efficiency.md），tasks 按依赖拆分目标，机制与 Quality / CLI 相关改动完成后做一次 early partial Review。
-      当前范围：hook 机制（`extensions:` 与 `hooks:` 配置、扩展目录声明、hook 表、`xirang hooks` 与 `--read`、生成读取指令、CLI 输出携带、`.xirang/hooks.md`）；Git 工作流策略迁入内置 Git 扩展（`apply.before` 隔离、`archive.after` 合并与清理、`.git-isolation.json`）；核心 CLI 新增 `xirang quality baseline`、`xirang workspace review-check` / `changed-files`，`xirang archive` 移动前检查并完成归档提交；`git.commitGuide`；配置迁移；核心指导逐处调整（见 wording-* 条目）；正式模型与 Project Definition 调整。
+      当前范围：hook 机制（`extensions:` 与 `hooks:` 配置、扩展目录声明、hook 表、`xirang hooks` 与 `--read`、生成读取指令、CLI 输出携带、`.xirang/hooks.md`）；Git 工作流策略迁入内置 Git 扩展（`apply.before` 隔离、`archive.after` 合并与清理、`.git-isolation.json`）；核心 CLI 新增 `xirang quality baseline`、`xirang workspace review-check` / `changed-files`，`xirang archive` 移动前检查并封存，Agent 随后单独提交；`git.commitGuide`；配置迁移；核心指导逐处调整（见 wording-* 条目）；正式模型与 Project Definition 调整。
       被否决：A 同范围但不安排提前审查；B 拆成两个 Change。
   - identity: model-placement
     nature: normative
@@ -380,11 +380,7 @@ entries:
   - identity: git-delivery-by-cli
     nature: normative
     decision: accepted
-    content: |
-      用户确认（经用户更正 Agent 的「交付命令」方案）：`xirang archive` 本身负责 Change 移动、Record 处理以及本次归档提交；提交在程序化归档完成之后由同一次 CLI 调用完成。合并提交、分支删除、worktree 清理等属于 Git 扩展 `archive.after` 的内容，由 Agent 按注入知识执行；不另设 CLI 交付命令。
-      依据（用户）：`f16964406` 撤回 CLI 提交的理由（「archive CLI 不能在缺少真实项目 diff 语义的情况下执行 commit、merge…」）已不成立——实现已在 Apply 提交并由 Seal 绑定，`xirang archive` 只移动 Change、写入正式模型与移动 Record，路径均由 CLI 报告。
-      不干净内容（用户原话：「完全可以先程序化内容进行一遍；如果发现不行，再进行判断并处理」）：指导不预先检查，直接运行；CLI 失败时 Agent 再判断并处理后重新运行。
-      用户原话：「合并提交这是 archive.after 的内容。archive 本身只负责 change 移动，record 处理，以及本次的提交。本次提交完全可以使用 apply 时候的阶段提交使用的默认（用户提供）的 commit message。」
+    content: CLI 仅校验、同步模型、封存 Change 与绑定 Record；不暂存、不提交，不接受提交说明参数或返回 Git 哈希。默认和 quick 新交付成功后，Agent 按 git.commitGuide 单独用 Git 提交本次归档涉及的路径，保留无关暂存内容。提交失败报告“已归档、未提交”，不重跑归档、不合并；abandon 不提交。
   - identity: git-delivery-messages
     nature: normative
     decision: accepted
@@ -398,7 +394,7 @@ entries:
     content: |
       用户选择方案 A：既有 Record `archive-token-efficiency.md`（ATE）并入本 Change，两份 Record 都绑定到本 Change；ATE 的归档 Git 流程成为 Git 扩展 `archive.after` 的内容；两份记录的冲突逐项由用户裁决后在各自记录中更新。已识别的重叠与冲突：
       1. 提交格式：ATE `git.commitGuide`（只用于交付提交，无内置模板，三个旧键退役）与本记录提交格式讨论待调和（git-delivery-messages）。
-      2. 谁做交付提交：ATE 为 Agent，本记录 git-delivery-by-cli 为 `xirang archive`——待裁决。
+      2. 谁做交付提交：Agent 在 CLI 归档成功后单独提交。
       3. ATE 分支处理与合并说明规则作为 `archive.after` Git 内容。
       4. ATE reflection-stage-rule 与本仓库 `apply.after` 自优化待调和。
       5. ATE 的 base 来源与归档前单次查询随本记录的基线与 hook 调整。
@@ -406,12 +402,7 @@ entries:
   - identity: archive-commit-by-cli
     nature: normative
     decision: accepted
-    content: |
-      用户裁决（冲突 1，方案 A；推翻 ATE「Agent 做交付提交、残余实现与归档合为一个提交、CLI 不执行 Git 写操作」）：
-      - `xirang archive` 在移动之前检查归档路径以外的未提交改动；有则拒绝并列出，不留下半移动状态。Agent 判断这些改动是否属于本 Change：属于则作为普通实现提交，不属于交用户处理，然后重新运行归档。
-      - 通过检查后，CLI 移动 Change、写入正式模型、移动 Record，并在同一次调用中只提交这些归档路径与 Record 移动。
-      - 提交信息由 Agent 按 `git.commitGuide` 写好，经 `--message-file` 传入；未配置 guide 时 Agent 按常规约定写简洁说明（沿用 ATE）。说明范围沿用 ATE delivery-message-scope：归档目录与 Semantic Model 同步文件按目录各一项。
-      - 放弃（abandon）不提交（沿用现有「放弃不触发交付后的 Git 操作」）。
+    content: CLI 仅校验、同步模型、封存 Change 与绑定 Record；不暂存、不提交，不接受提交说明参数或返回 Git 哈希。默认和 quick 新交付成功后，Agent 按 git.commitGuide 单独用 Git 提交本次归档涉及的路径，保留无关暂存内容。提交失败报告“已归档、未提交”，不重跑归档、不合并；abandon 不提交。
   - identity: reflection-at-apply-after
     nature: normative
     decision: accepted
@@ -440,21 +431,11 @@ entries:
   - identity: wording-16-archive-commit-message
     nature: normative
     decision: accepted
-    content: |
-      用户确认措辞（`guidance/skills/archive-change.md` 新第 3 步，替换原「Prepare delivery」位置）：
-      3. **Write the archive commit message**
-         For delivery, write the message for what this commit carries by the guide from `xirang config project --read git.commitGuide`, listing the archived Change and the model sync as one entry each, and save it to a file outside the repository.
-      保留 ATE delivery-message-scope 的按目录列项；「无 guide 时的处理」「Why 取自 proposal」不写入（读取失败由 CLI warning，按常规撰写）。
-      Agent 推导（已报告，用户未反对）：`--read git.commitGuide` 与 reach 相同读取指向文件内容，不可读时 warning 并按未配置处理。
+    content: Agent 归档后按 git.commitGuide 写自己的 Git 提交说明；要求逐文件列出时归档目录和模型同步各列一项。CLI 不接收说明。
   - identity: wording-17-archive-run-cli
     nature: normative
     decision: accepted
-    content: |
-      用户确认措辞（`guidance/skills/archive-change.md` 原第 4 步「Run archive CLI」）：
-      - 命令改为 `xirang archive "<change-name>" --message-file <path> --json`（默认交付）与 `xirang archive "<change-name>" --quick --message-file <path> --json`（quick）。
-      - 新增句：If it lists uncommitted paths outside the archive, commit those that belong to this Change as an implementation commit by the same guide, leave the rest to the user, then rerun.
-      - 「report the result and stop before Git handoff」改为「report the result and stop」。
-      其余句子（Quality 门禁、quick、Record 随 Change 移动、不手写 Formal）保持原文。
+    content: 默认运行 xirang archive <change> --json，quick 加 --quick；两者均不传提交说明。新交付成功后由 Agent 单独用 Git 提交。提交失败报告已归档、未提交，不重跑归档。
   - identity: wording-18-archive-git-handoff-removed
     nature: normative
     decision: accepted
@@ -538,17 +519,17 @@ entries:
       Merge message: for no-ff, one title line referencing the archive commit hash; for squash, a message by the guide for the squashed content, listing the archived Change and the model sync as one entry each, or `git commit -C <archive commit>` when no guide is readable; for ff-only, none.
       Report the merge strategy, what completed or remains pending with the reason, and whether the worktree and branch were removed or kept.
       依据：ATE branch-handling-via-git-safety、merge-strategy-dependent-message、merge-commit-no-file-listing、derived-defaults-self-review。
-      Agent 撤回先前推导「`xirang archive` 成功输出附带基线」：合并分支即 `<change-name>`，worktree 即归档时所在 checkout，不需要基线。`xirang archive` 成功输出需包含归档提交哈希（供合并说明引用；Agent 推导）。
+      Agent 撤回先前推导「`xirang archive` 成功输出附带基线」：合并分支即 `<change-name>`，worktree 即归档时所在 checkout，不需要基线。`xirang archive` 成功输出不含提交哈希，合并说明引用 Agent 随后独立完成的归档提交。
   - identity: wording-26-seal-quality-json
     nature: normative
     decision: accepted
     content: |
-      用户确认：`guidance/references/quality/seal.md` 第 12 行删除「; include it in the normal Git handoff」。Quality JSON 位于 Change 目录，随 Change 移入归档并由 CLI 归档提交带上。
+      用户确认：`guidance/references/quality/seal.md` 第 12 行删除「; include it in the normal Git handoff」。Quality JSON 位于 Change 目录，随 Change 移入归档并由 Agent 的归档提交带上。
   - identity: wording-27-apply-output-archive
     nature: normative
     decision: accepted
     content: |
-      用户确认：`guidance/references/apply/output.md` 第 8 行删除「; Archive owns branch return and isolation cleanup」，保留「Apply MUST NOT switch branches or remove the worktree」（CLI 在实现 checkout 归档提交，`archive.after` 在该 worktree 合并与清理）。
+      用户确认：`guidance/references/apply/output.md` 第 8 行删除「; Archive owns branch return and isolation cleanup」，保留「Apply MUST NOT switch branches or remove the worktree」（Agent 在实现 checkout 归档提交，`archive.after` 在该 worktree 合并与清理）。
   - identity: wording-01-02-inline-source-heading
     nature: normative
     decision: accepted
@@ -624,6 +605,18 @@ entries:
     nature: normative
     decision: accepted
     content: 保留可独立运行的扩展验证指令；用户可主动验证扩展是否可加载。它不是读取 hook 或运行 update 的前置操作，update 不调用它。
+  - identity: migration-comment-lines
+    nature: normative
+    decision: accepted
+    content: 框架生成的 YAML 说明放在对应键上方的独立注释行。迁移受影响键时，将其行尾注释保留为独立注释行；未修改字段布局不变。无法安全迁移时报告原因并保留原文件及版本。
+  - identity: config-check-independent-errors
+    nature: normative
+    decision: accepted
+    content: config check 汇总所有独立可检查的问题：两个扩展均缺少声明时报告两条路径，同一合法声明的两个知识文件缺失时报告两个文件。hook 实际读取失败仍不输出部分内容。
+  - identity: review-scope-exclusions
+    nature: informative
+    decision: accepted
+    content: 本次不处理并发问题及 Windows 专项修改或专项验证；保留旧审查意见。
 structure:
   elements:
     - identity: extensions

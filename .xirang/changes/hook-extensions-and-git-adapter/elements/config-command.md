@@ -27,6 +27,8 @@ definition: Config Command 是息壤配置说明、查询、检查与管理的�
 
 reach 的配置说明 SHALL 写明：取绝对路径或项目根相对路径；自定义时复制默认 `.xirang/references/quality/reach.md` 并写明保证覆盖哪些情况；审查协议本身不可配置。
 
+`config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。
+
 `config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名、版本元数据，有效 decomposition 与 reach 的存在性/可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
 文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。请求数据写 stdout，警告/错误写 stderr，JSON 模式诊断结构化；跨平台定位和判断一致。

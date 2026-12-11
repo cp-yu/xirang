@@ -32,3 +32,16 @@ it('leaves the original bytes on a destination collision', () => {
   expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining('apply.before') });
   expect(fs.readFileSync(file, 'utf8')).toBe(source);
 });
+
+it('preserves comments on migrated map headers as standalone lines and leaves sibling layout intact', () => {
+  const merge = '  merge: {strategy: squash}';
+  const source = ['configVersion: 2', 'schema: semantic-model', 'stageRules: # stages', '  explore: [one]', 'rules: # artifacts', '  design: [two]', 'apply: # isolation policy', '  defaultIsolation: worktree', 'git:', merge, ''].join('\n');
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root).status).toBe('updated');
+  const migrated = fs.readFileSync(file, 'utf8');
+  for (const comment of ['# stages', '# artifacts', '# isolation policy']) {
+    expect(migrated.split('\n').filter(line => line.trim() === comment)).toHaveLength(1);
+  }
+  expect(migrated.split('\n')).toContain(merge);
+  expect(parse(migrated).git).toEqual({ merge: { strategy: 'squash' }, isolation: 'worktree' });
+});

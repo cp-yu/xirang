@@ -6,8 +6,25 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 1,
-  "reviews": [],
+  "revision": 2,
+  "reviews": [
+    {
+      "reviewKind": "incremental",
+      "commit": "91e9e469111f394d5bb84d342f4c3cf74ef622ea",
+      "result": "FAIL",
+      "summary": "G1–G5 提前部分 Review 不通过。最严重的问题是归档可以成功返回提交哈希，但该提交仍保留活动 Change。开始与返回前的 workspace review-check 均通过，均返回基线 7d71dce3d35ad9a82f152d6655554f4d93cef3f3 和同一 HEAD。未评判 G6–G8，未修改受审 checkout。",
+      "findings": [
+        "CRITICAL [change-archive / Business Logic：一个提交同时保存归档副本与活动路径删除]：在临时 Git 仓库实测 quick 交付。原已跟踪的 Change 从 index 移除、工作副本仍在时，CLI 返回成功和 archiveCommit，但 git ls-tree 在该提交中仍列出活动路径 .xirang/changes/demo/proposal.md。反过来，全新 Change 已暂存但从未提交时，归档被 Git 以路径未匹配拒绝。纯未跟踪和普通已跟踪两组对照均成功。原因是 src/core/archive-git.ts:20–35 从调用前的 index 决定哪些源路径需要删除，而最终提交需要相对于 HEAD 表达删除。默认与 quick、Change 与绑定 Record 共用此逻辑；实测对象为 quick 下的 Change。只测普通跟踪状态无法发现这两种相反结果。",
+        "CRITICAL [change-archive / Edge Cases and Exception Handling：归档提交成功之前不得把本次交付视为既有归档]：src/core/archive.ts:140–165 在复制完成时就移除 pending 标记；同文件 383–389 随后才调用 Git 提交。此时活动目录已移走，并发查询会走 332–344；src/core/archive-paths.ts:139–150 将无标记且稳定的目录判为完成。如果 pre-commit 随后拒绝提交，第一次调用会撤回一个第二次调用已经报告为已归档的位置。此结论来自控制流检查，未动态复现。test/integration/archive-workflow.test.ts:110–140 查的是另一个预置 pending 目录，并未在实际提交期间查询正在交付的 Change。默认和 quick 均有此窗口；abandon 无 Git 提交步骤。",
+        "CRITICAL [change-archive / Business Logic：默认与 quick 从 Archive 工作面可完成单次提交]：实际生成的 Archive skill 仍要求读取 .apply-isolation.json、识别已删除 Record，并对默认和 quick 都调用不带 --message-file 的命令；而新 CLI 会拒绝这种交付。即使手工补入参数，工作面仍指示读取旧 Git handoff 并再做 semantic boundary commit。来源为 guidance/skills/archive-change.md:35–48、guidance/references/archive/git-handoff.md:8；CLI 拒绝点在 src/core/archive-git.ts:9–12。直接向 CLI 提供消息文件的测试绕过了用户入口。此项只针对 G5 明列的旧行为退役与交付结果，不要求提前完成 G6/G7 的全部指导改写。",
+        "CRITICAL [workspace-update / Business Logic：2 → 3 迁移保留用户注释与排版]：分别用带行尾注释的 stageRules:、rules:、apply: 映射调用已提交的迁移逻辑；三次均迁移了值，也都删除了该映射标题后的用户注释。另一个含 git.merge 的输入保留了值，却改变了未修改子项的流式排版。src/core/config-migration.ts:41–67、74–96 搬运子项后删除原父映射，并重新序列化整个目标字段；最终比较仅比较解码值。test/core/config-v3-migration.test.ts:16–26 检查了子项注释和未触及的 context 行，因此这些失败不会使它报错。",
+        "CRITICAL [config-command / Business Logic：config check 汇总所有可独立检查的问题]：src/core/config-check.ts:97–105 对所有扩展只调用一次 loadHooks、只收集一次异常；src/core/hooks/load.ts:15–30 在首个坏声明、非法点名或不可读文件处抛出。两个独立扩展都缺声明时，第二个路径不会被报告；同一有效声明内两个知识文件都缺失时，第二个也不会被检查。普通 hooks --read 遇错不输出部分指导是正确行为，但详细 config check 的契约不同。单个坏文件的测试不能区分这两种要求。",
+        "CRITICAL [workspace-commands / Key Acceptance Cases：Windows 原生 checkout 路径规范化]：这是证据缺口，不是已观察到的 Windows 故障。test/integration/workspace-baseline.test.ts:16–60 有可移植的真实 Git 用例，本次 Linux detached checkout 的首尾检查也确实通过；两者不能证明 Windows 原生路径在 Git 输出与 Node 路径比较之间一致。G4 明确要求真实 Windows Git 证据，本次委派未提供可核对的运行回执；检索区间提交说明中的 Windows/WSL 也未找到对应结果。",
+        "QUESTION [workspace-update / Business Logic: ‘保留仍适用值、context、hooks、decomposition、自定义文件、注释和排版’]：YAML 样式、锚点和注释位置可继续组合。本次按有限边界判断：普通块映射的父键行尾注释、子项注释，以及未修改字段的既有布局应保留；不要求从无法解析的 YAML 恢复用户意图。上述三组注释丢失都发生在这个边界内。"
+      ],
+      "recordedRevision": 2
+    }
+  ],
   "opt": null,
   "seal": null
 }

@@ -440,12 +440,13 @@ describe('built Record CLI workflow', () => {
     git('config', 'user.email', 'test@example.com');
     git('add', '.');
     git('commit', '-m', 'Prepare first delivery');
-    const messageFile = path.join(await workspace(), 'archive-message');
-    await fs.writeFile(messageFile, 'Deliver model');
-    const deliver = (change: string) => spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json', '--message-file', messageFile], { cwd: root, encoding: 'utf8' });
+    const deliver = (change: string) => spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
     const archived = deliver(name);
     expect(archived.status, archived.stderr).toBe(0);
-    expect(JSON.parse(archived.stdout)).toMatchObject({ movedRecords: [filename], archiveCommit: git('rev-parse', 'HEAD') });
+    expect(JSON.parse(archived.stdout)).toMatchObject({ movedRecords: [filename] });
+    expect(JSON.parse(archived.stdout)).not.toHaveProperty('archiveCommit');
+    git('add', '-A', '--', '.xirang');
+    git('commit', '-m', 'Deliver first model');
     const snapshot = run(root, ['arch', 'outline', '--json']);
     expect(JSON.stringify(snapshot)).toContain(`"identity":"${id}"`);
     await writeChangeDelta(root, 'retire-overview', {
@@ -544,6 +545,7 @@ describe('built Record CLI workflow', () => {
       return result.stdout;
     };
     await writeProjectModel(root, minimalModel());
+    await fs.appendFile(path.join(root, '.xirang', 'config.yaml'), '\nextensions: []\n');
     git('init');
     for (const directory of ['relationships', 'views']) await fs.writeFile(path.join(root, '.xirang', 'model', directory, '.gitkeep'), '');
     await fs.writeFile(path.join(root, '.gitattributes'), '* text=auto eol=lf\n');
@@ -675,10 +677,8 @@ describe('built Record CLI workflow', () => {
     }
     git('config', 'user.name', 'Test');
     git('config', 'user.email', 'test@example.com');
-    const messageFile = path.join(await workspace(), 'message');
-    await fs.writeFile(messageFile, 'Archive with Record deletion');
     const beforeDelivery = git('-C', destination, 'rev-parse', 'HEAD').trim();
-    const archive = spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json', '--message-file', messageFile], { cwd: destination, encoding: 'utf8' });
+    const archive = spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json'], { cwd: destination, encoding: 'utf8' });
     expect(archive.status, archive.stderr).toBe(0);
     expect(JSON.parse(archive.stderr)).toMatchObject({ code: 'QUALITY_SKIPPED' });
     const result = JSON.parse(archive.stdout);
@@ -690,8 +690,12 @@ describe('built Record CLI workflow', () => {
       expect(normalizeText(text)).toBe(normalizeText(content.toString('utf8')));
       archivedBaseline.set(file, normalizeText(text));
     }
-    const archiveCommit = result.archiveCommit;
-    expect(archiveCommit).toBe(git('-C', destination, 'rev-parse', 'HEAD').trim());
+    expect(result).not.toHaveProperty('archiveCommit');
+    expect(git('-C', destination, 'rev-parse', 'HEAD').trim()).toBe(beforeDelivery);
+    git('-C', destination, 'add', '-u', '--', '.xirang');
+    git('-C', destination, 'add', '-f', '--', result.archive);
+    git('-C', destination, 'commit', '-m', 'Archive with Record deletion');
+    const archiveCommit = git('-C', destination, 'rev-parse', 'HEAD').trim();
     expect(git('-C', destination, 'rev-parse', 'HEAD^').trim()).toBe(beforeDelivery);
     expect(git('-C', destination, 'diff', 'HEAD^', 'HEAD', '--no-renames', '--diff-filter=D', '--name-only', '--', '.xirang/records/').trim()).toBe(relative(mode === 'renamed-after' ? renamedName : filename).split(path.sep).join('/'));
     const verification = await workspace();

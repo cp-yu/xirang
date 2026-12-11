@@ -8,7 +8,7 @@
 - Git 改为框架前置条件；Git 工作流策略迁入内置 Git 扩展：`apply.before` 注入隔离方式选择（branch、worktree、当前分支），`archive.after` 注入合并、worktree 清理与分支删除；隔离记录改为 `.git-isolation.json`。
 - 新增 `xirang quality baseline`：在实际工作的 checkout 记录本 Change 的基线（commit、分支、checkout 根目录），再次调用时核对分支与目录。
 - 新增 `xirang workspace review-check` 与 `xirang workspace changed-files`：接管 Reviewer 的确定性检查与 Reviewer、Optimizer 的改动文件导航。
-- `xirang archive` 在移动前检查归档路径以外的未提交改动，交付时在同一次调用内完成归档提交（`--message-file`）。
+- `xirang archive` 在移动前检查归档路径以外的未提交改动，CLI 完成归档后，由 Agent 单独用 Git 提交。
 - 新增 `git.commitGuide`：Apply 期间的提交与归档提交按用户指定的提交说明指导编写。
 - 核心指导按 hook 重构逐处调整：Apply 准备改为记录基线，Reviewer、Optimizer、Archive 删除已由 CLI 或 Git 扩展承担的步骤，Seal 后的反思移到本仓库 `apply.after`。
 - **BREAKING**：`stageRules`、`rules` 迁为 `hooks:`，`apply.defaultIsolation` 迁为 `git.isolation`（`xirang update` 自动迁移）；`git.commitMessage.boundary|archive|merge` 退役，不迁移；`config project --artifact` 移除；`.apply-isolation.json` 停用，进行中的旧 Change 不迁移；删除 semantic boundary commit、归档 Record 正文核对与 worktree 字节核验。
@@ -31,7 +31,7 @@
 - `apply-workflow`: 准备阶段记录基线，Apply 期间提交按 commitGuide；移除 Worktree 隔离保留绑定记录。
 - `task-decomposition`: 不再路由隔离 reference。
 - `agent`: 配置修改示例改用 `git.isolation`。
-- `change-closure`、`change-archive`、`archive-role`、`archive-quality-gate`: 归档前未提交改动检查、CLI 归档提交、Agent 撰写提交说明；Git 交接移出。
+- `change-closure`、`change-archive`、`archive-role`、`archive-quality-gate`: 归档前未提交改动检查、Agent 归档提交、Agent 撰写提交说明；Git 交接移出。
 - `quality-cli-gate`: `xirang quality baseline` 与 Quality JSON 基线。
 - `review`、`reviewer`、`reviewer-protocol`: 确定性检查改由 `workspace review-check`，基线来自 Quality。
 - `optimizer-protocol`: 改动导航改由 `workspace changed-files`。
@@ -54,7 +54,7 @@
 
 - `branch-isolation`: parent 由 `apply` 改为 `git-adapter`，定义收窄为 Git 扩展的隔离方法。
 - `collaboration-structure`: 定义由两类结构扩为 Participants、Interaction Surfaces 与 Extensions。
-- `realization`、`change-archive`: 定义纳入 Extensions 与 CLI 归档提交。
+- `realization`、`change-archive`: 定义纳入 Extensions 与 Agent 归档提交。
 
 #### Removed Elements
 
@@ -67,7 +67,7 @@ None
 
 ## Impact
 
-- CLI：`hooks`、`workspace` 命令组；`quality baseline`；`archive --message-file` 与未提交改动检查、归档提交；`config project --read git.commitGuide`；`--artifact` 移除；配置解析、check、setup、update 迁移（configVersion 3）。
+- CLI：`hooks`、`workspace` 命令组；`quality baseline`；归档 CLI 与 Agent 的 Git 提交分离；`config project --read git.commitGuide`；`--artifact` 移除；配置解析、check、setup、update 迁移（configVersion 3）。
 - 生成：hook 读取指令、`.xirang/extensions/git/`、`.xirang/hooks.md`；删除 `apply/isolation-*.md`、`archive/git-handoff.md`、`archive/commit-*.md`。
 - 指导：Apply、Archive、Reviewer、Optimizer、Propose、Explore、Snack、Quality references 与 fragments。
 - 本仓库 `.xirang/config.yaml`：迁移 stageRules，反思规则移到 `apply.after`，配置 `git.commitGuide`。

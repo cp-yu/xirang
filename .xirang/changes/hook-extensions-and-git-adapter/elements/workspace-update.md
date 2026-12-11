@@ -27,6 +27,8 @@ update SHALL 要求 .xirang workspace，根据全局工具设置、显式元数�
 
 update SHALL 选择原有 .yaml 优先、.yml 回退的活动文件，只对可解析、具有合法 configVersion 的配置迁移，不新建第二份文件。配置版本独立软件发布，CLI 只保留最近 10 次迁移操作；先完整验证版本、所需链和窗口，再执行所有步骤及最终结果校验。已是目标版本不重复迁移。
 
+框架生成的 YAML 说明 SHALL 放在对应键上方的独立注释行。迁移受影响键的行尾注释时，保留文字并移为独立注释行；未修改字段保持原布局。不能安全迁移时保留原文件和版本并报告原因。
+
 迁移 SHALL 按明确字段与受管说明清单补必要结构/说明、删除陈旧内容，不按模式猜用户内容；保留仍适用值、context、hooks、decomposition、自定义文件、注释和排版。默认分解指导迁入子目录后，configVersion 1 → 2 步骤 SHALL 仅当 decomposition 的值恰好等于 `xirang-semantic-refinement.md` 时将其改写为 `.xirang/references/model/decomposition.md`，其他值（如 c4、自定义裸名称或项目根相对路径）及缺失字段保持不变；旧值不作为兼容别名继续生效，而由迁移改写。configVersion 2 → 3 步骤 SHALL 将 `stageRules.<键>` 改写为 `hooks["<键>.before"]`、`rules.<制品>` 改写为 `hooks["<制品>.before"]`、`apply.defaultIsolation` 改写为 `git.isolation`，原文内容不变，旧键不保留为别名；缺少 `extensions` 时补 `[git]`，已有值不改；`git.commitMessage.*` 不迁移，报告其已退役并提示改用 `git.commitGuide`。迁移不修改 Change 数据，进行中 Change 的 `.apply-isolation.json` 不转换。全部成功后内容与版本一次原子写回；报告实际修改，重复执行不重复插入或报告。Windows、macOS、Linux 的定位与迁移语义一致。
 
 所需早期操作不在窗口时，诊断 SHALL 给出当前版本、目标版本、最低支持起始版本，提示用户先安装合适旧 CLI 中转再用最新版；跨多个窗口可分段继续，不自动安装旧 CLI，不跳过缺失步骤。

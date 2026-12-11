@@ -11,7 +11,7 @@ definition: Archive Quality Gate 是默认交付归档消费 Quality Seal 的能
 
 ### Section: Business Logic
 
-默认交付 SHALL 检查 Quality JSON 中存在有效 Seal 且绑定的 Git commit 可解析；Seal 门禁不比较 HEAD 或工作区、不要求 clean、不要求提前单独提交 Quality JSON。归档路径以外未提交改动的检查属于归档提交，不属于 Seal 门禁。Review、Opt 与最终验证由 Apply/Quality 负责。显式 quick 不要求 Seal，结果为跳过而非通过；放弃留档不消费 Quality 证据。
+默认交付 SHALL 检查 Quality JSON 中存在有效 Seal 且绑定的 Git commit 可解析；Seal 门禁不比较 HEAD 或工作区、不要求 clean、不要求提前单独提交 Quality JSON。归档路径以外未提交改动的检查属于交付预检，不属于 Seal 门禁。Review、Opt 与最终验证由 Apply/Quality 负责。显式 quick 不要求 Seal，结果为跳过而非通过；放弃留档不消费 Quality 证据。
 
 ### Section: Key Acceptance Cases
 

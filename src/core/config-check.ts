@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { loadHooks } from './hooks/load.js';
+import { checkHookErrors } from './hooks/load.js';
 import { z } from 'zod';
 import { minimumSupportedConfigVersion } from './config-migration.js';
 import { CURRENT_CONFIG_VERSION, ProjectConfigSchema, interpretProjectConfig, parseProjectConfigYaml } from './project-config.js';
@@ -97,10 +97,8 @@ export async function checkProjectConfig(projectRoot: string) {
   const version = configValue(raw, 'configVersion');
   // Keep scalar metadata, never echo an unvalidated object graph into the report.
   if (effective) {
-    try {
-      await loadHooks(projectRoot, undefined, effective);
-    } catch (error) {
-      issues.push({ severity: 'error', code: 'HOOK_WORKSPACE_UNREADABLE', field: 'extensions', message: (error as Error).message, suggestion: 'Check the extension manifest and knowledge file paths.' });
+    for (const error of await checkHookErrors(projectRoot, effective)) {
+      issues.push({ severity: 'error', code: 'HOOK_WORKSPACE_UNREADABLE', field: 'extensions', message: error.message, suggestion: 'Check the extension manifest and knowledge file paths.' });
     }
   }
   const current = version === null || typeof version === 'number' || typeof version === 'string' || typeof version === 'boolean' ? version : undefined;
