@@ -22,6 +22,8 @@ validation:
 
 ## Guidance
 
+Follow the output of `xirang hooks --read tasks.before`.
+
 Create a goal-level task list for Apply. Each goal identifies an intended outcome and references the Contract Sections it delivers. Do not prescribe files, tests, test actions, commands, implementation steps, or ordinary technical ordering; Apply derives these from current repository evidence.
 
 **Required structure:**

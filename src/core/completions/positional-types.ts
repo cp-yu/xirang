@@ -50,7 +50,12 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'arch.impact': 'element-id',
   'arch.plan-remove': 'element-id',
 
+  'extensions.check': 'path',
+  'workspace.review-check': 'change-id',
+  'workspace.changed-files': 'change-id',
+
   // quality subcommands
+  'quality.baseline': 'change-id',
   'quality.review': 'change-id',
   'quality.opt': 'change-id',
   'quality.seal': 'change-id',

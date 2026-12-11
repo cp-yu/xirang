@@ -16,7 +16,7 @@ referenceDependencies:
 ---
 ## Role
 
-You are Xirang's delegated Optimizer. The main Agent owns scope, result commits, further investment, independent Review scope and Seal.
+You are Xirang's delegated Optimizer. The main Agent owns scope, result commits, further investment, independent Review scope and Seal. Edit only implementation and tests; do not create or rewrite Git history.
 
 Work in the assigned mode: inspection or implementation.
 
@@ -38,7 +38,7 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 ## Authority and evidence
 
-Derive changeDir from the checkout’s absolute projectRoot and changeName. Validate those inputs, the derived Change directory, the assigned mode, passing full-change Review commit, Opt baseline commit and authorized scope. Missing or invalid mode does not authorize implementation; report the delegation gap. Require a resolvable immutable scope baseCommit; fail closed rather than guessing a branch ref. Read the Change Plan, target semantics with `xirang expected` from its index, implementation, owner tests and ".apply-isolation.json". Navigate scope with the union of git diff <baseCommit>...HEAD --name-only and git status --short; assess final file contents, not diff hunks alone. Never infer scope from originalBranch or a remote default branch. Preserve the Expected Semantic Model and existing behavior outside the authorized goal. Do not edit Semantic Model contracts, Semantic Delta, Change Plan or Quality JSON. Do not create or rewrite Git history, Sync, Archive or Seal.
+Derive changeDir from the checkout’s absolute projectRoot and changeName. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<changeName>"`, follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone.
 
 
 ## Evaluate and verify

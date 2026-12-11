@@ -35,13 +35,10 @@ describe('skill templates split parity', () => {
     expect(rendered).toContain('Step 5: Seal');
     expect(rendered).toContain('## Apply Step 1: Preparation');
     expect(rendered).toContain('.xirang/references/quality/review.md');
-    expect(template.referenceFiles).toHaveLength(21);
+    expect(template.referenceFiles).toHaveLength(18);
     expect(template.referenceFiles?.map((file) => file.path)).toEqual(expect.arrayContaining([
       'references/debugging/diagnosis.md',
       'references/implementation/code-retirement.md',
-      'references/apply/isolation-branch.md',
-      'references/apply/isolation-worktree.md',
-      'references/apply/isolation-current-branch.md',
       'references/apply/design-revision.md',
       'references/quality/recovery.md',
       'references/quality/cli.md',
@@ -111,7 +108,7 @@ describe('skill templates split parity', () => {
     ['optimizer', getOptimizerSubagentTemplate],
     ['experimenter', getExperimenterSubagentTemplate],
   ] as const)('routes only the %s rule query to its internal role', (role, template) => {
-    const queries = [...template().prompt.matchAll(/config project --select stageRules\.([a-z]+)/g)];
+    const queries = [...template().prompt.matchAll(/hooks --read ([a-z]+)\.before/g)];
     expect(queries.map(query => query[1])).toEqual([role]);
   });
 
@@ -131,8 +128,8 @@ describe('skill templates split parity', () => {
         runTransforms(instructions, { toolId: 'pi', workflowId, artifactType: 'skill' })
       );
       expect(rendered).toContain('xirang-common');
-      expect(rendered).toContain(`config project --select stageRules.${workflowId}`);
-      const stageQueries = [...rendered.matchAll(/--select stageRules\.([a-z]+)/g)].map(match => match[1]);
+      expect(rendered).toContain(`hooks --read ${workflowId}.before`);
+      const stageQueries = [...rendered.matchAll(/hooks --read ([a-z]+)\.before/g)].map(match => match[1]);
       expect(new Set(stageQueries)).toEqual(new Set([workflowId]));
       expect(rendered).not.toContain('capabilityId');
       expect(rendered).not.toContain('metadata.specs');

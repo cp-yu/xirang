@@ -1,46 +1,14 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { markdownCodeBlocks, markdownDecision } from '../helpers/markdown-script.js';
+import { markdownCodeBlocks } from '../helpers/markdown-script.js';
 import { describe, expect, it } from 'vitest';
 
 import { generateSubagentContent } from '../../src/core/shared/subagent-generation.js';
 import { getReviewerSubagentTemplate } from '../../src/core/templates/workflows/reviewer.js';
-
-interface Checkout {
-  reviewKind: string | undefined;
-  earlyPartialReview?: boolean;
-  currentBranch: string | null;
-  branchName: string;
-  method?: string;
-  projectRoot?: string;
-  worktreePath?: string;
-  baseCommit: string;
-  git: (...args: string[]) => { status: number | null; stdout: string };
-}
-
-function checkoutEligibility(prompt: string) {
-  const evaluate = markdownDecision(prompt, 'reviewer-checkout-eligibility').runInNewContext();
-  return ({ reviewKind, currentBranch, branchName, method, projectRoot, worktreePath, baseCommit, git, earlyPartialReview }: Checkout): boolean =>
-    evaluate(reviewKind, currentBranch, branchName, method, projectRoot, worktreePath, baseCommit, git, earlyPartialReview);
-}
 
 function normalizePrompt(content: string): string {
   return content.slice(content.indexOf('## Role')).replace(/\n"""\s*$/, '').replace(/\s+/g, ' ').trim();
 }
 
 describe('xirang reviewer skill content', () => {
-  it('uses diffs for navigation and committed HEAD contents as evidence', () => {
-    const instructions = getReviewerSubagentTemplate().prompt;
-
-    expect(instructions).toContain('git diff <baseCommit> HEAD --name-only');
-    expect(instructions).toContain('git status --short');
-    expect(instructions).not.toContain('git diff <originalBranch>...HEAD');
-    expect(instructions).not.toContain('git log -5 --oneline');
-  });
-
-
   it('renders the recurring-finding protocol marker', () => {
     const instructions = getReviewerSubagentTemplate().prompt;
 
@@ -55,81 +23,6 @@ describe('xirang reviewer skill content', () => {
     expect(new Set(parsedSchema.properties.reviewKind.enum)).toEqual(new Set(['full-change', 'incremental']));
     expect(parsedSchema.properties).not.toHaveProperty('reviewId');
     expect(parsedSchema.properties).not.toHaveProperty('scope');
-  });
-
-  it('admits the recorded checkout and limits the detached exception to partial reviews with valid ancestry', () => {
-    const instructions = getReviewerSubagentTemplate().prompt;
-    const eligibility = checkoutEligibility(instructions);
-    const recorded = {
-      reviewKind: 'incremental', earlyPartialReview: true, branchName: 'implementation', currentBranch: 'implementation',
-      method: 'worktree', projectRoot: 'recorded-root', worktreePath: 'recorded-root',
-      baseCommit: 'base', git: () => ({ status: 0, stdout: 'resolved' }),
-    };
-    const detached = { ...recorded, currentBranch: null, projectRoot: 'review-root' };
-
-    for (const reviewKind of ['partial', 'supplemental', 'unknown', '', undefined]) {
-      expect(eligibility({ ...recorded, reviewKind })).toBe(false);
-      expect(eligibility({ ...detached, reviewKind })).toBe(false);
-    }
-    expect(eligibility(recorded)).toBe(true);
-    expect(eligibility({ ...recorded, git: () => { throw new Error('unexpected Git lookup'); } })).toBe(true);
-    expect(eligibility(detached)).toBe(true);
-    expect(eligibility({ ...recorded, currentBranch: 'other' })).toBe(false);
-    expect(eligibility({ ...detached, currentBranch: 'other' })).toBe(false);
-    expect(eligibility({ ...recorded, projectRoot: 'other-root' })).toBe(false);
-    for (const method of ['branch', 'none']) {
-      expect(eligibility({ ...recorded, method, worktreePath: undefined })).toBe(true);
-    }
-    for (const reviewKind of ['full-change', 'incremental']) {
-      expect(eligibility({ ...recorded, reviewKind })).toBe(true);
-      expect(eligibility({ ...detached, reviewKind, earlyPartialReview: false })).toBe(false);
-    }
-    expect(eligibility({ ...detached, reviewKind: 'full-change' })).toBe(false);
-  });
-
-  it('checks both detached HEAD ancestry bounds using the recorded local branch', () => {
-    const prompt = getReviewerSubagentTemplate().prompt;
-    const eligibility = checkoutEligibility(prompt);
-    const cwd = mkdtempSync(join(tmpdir(), 'xirang-reviewer-ref-'));
-    const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-    const branchName = 'change/review';
-    const checkDetached = (baseCommit: string, eligible: boolean) => {
-      expect(eligibility({
-        reviewKind: 'incremental', earlyPartialReview: true, currentBranch: git('branch', '--show-current') || null, branchName, baseCommit,
-        git: (...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' }),
-      })).toBe(eligible);
-    };
-    try {
-      git('init', '-q', '-b', 'fixture');
-      git('config', 'user.name', 'fixture');
-      git('config', 'user.email', 'fixture@example.invalid');
-      git('config', 'commit.gpgSign', 'false');
-      git('config', 'tag.gpgSign', 'false');
-      const commit = (message = 'fixture') => git('commit', '--allow-empty', '-qm', message);
-      commit();
-      const parent = git('rev-parse', 'HEAD');
-      git('checkout', '-q', '--detach');
-      commit();
-      git('tag', branchName, 'HEAD');
-      checkDetached(parent, false);
-      git('branch', branchName, parent);
-      checkDetached(parent, false);
-      git('branch', '-f', branchName, 'HEAD');
-      git('tag', '-f', branchName, parent);
-      const baseline = git('rev-parse', 'HEAD');
-      checkDetached(baseline, true);
-      commit();
-      git('branch', '-f', branchName, 'HEAD');
-      git('checkout', '-q', '--detach', baseline);
-      checkDetached(parent, true);
-      git('checkout', '-q', '--detach', parent);
-      checkDetached(baseline, false);
-      commit('divergent review commit');
-      checkDetached(baseline, false);
-      checkDetached('missing-base', false);
-    } finally {
-      rmSync(cwd, { recursive: true, force: true });
-    }
   });
 
   it('keeps generated Codex and Claude Reviewer prompt bodies equivalent', () => {

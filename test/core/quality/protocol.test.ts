@@ -69,8 +69,8 @@ describe('quality protocol projection', () => {
     expect(rootHelp.exitCode).toBe(0);
     const commandList = rootHelp.stdout.trim().split(/^Commands:\s*$/m);
     expect(commandList).toHaveLength(2);
-    expect(commandList[1].trim().split(/\r?\n/).map(line => line.trim())).toEqual(
-      ['review', 'opt', 'seal', 'status'].map(command => `${command} [options] <change-name>`),
+    expect(Array.from(commandList[1].matchAll(/^\s*([a-z]+) \[options\] <change-name>/gm), match => match[1])).toEqual(
+      ['baseline', 'review', 'opt', 'seal', 'status'],
     );
     expect(reference()).toContain(readGuidanceSource('references/quality/cli.md').body.split('{{quality-commands}}')[0].trim());
     for (const { code, message } of [...Object.values(clarificationDiagnostics), optSequenceDiagnostic]) {

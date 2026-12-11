@@ -15,6 +15,7 @@ import {
 } from '../core/candidate/validator.js';
 import {
   promoteCandidate,
+  requirePromotionWorkspace,
   recoverPendingCandidatePromotions,
 } from '../core/candidate/promotion.js';
 
@@ -116,6 +117,7 @@ export function registerCandidateCommand(program: Command): void {
     .action(async (options: { digest: string; json?: boolean }) => {
       try {
         // promoteCandidate recovers pending promotions before mutating formal source.
+        await requirePromotionWorkspace(process.cwd());
         const hooks = await readOutputHook(process.cwd(), 'build.after');
         const result = await promoteCandidate(process.cwd(), options.digest);
         console.log(options.json ? JSON.stringify({ historyPath: result.historyPath, hooks, ...(result.record ? { record: result.record } : {}) }) : [result.historyPath, hookOutputText(hooks)].filter(Boolean).join('\n'));

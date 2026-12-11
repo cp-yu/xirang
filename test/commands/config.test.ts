@@ -186,7 +186,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, hooks: { 'semantic-delta.before': ['A < B\nsecond line'], 'proposal.before': ['Other'] } });
+    const source = stringify({ configVersion: 1, extensions: [], schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, hooks: { 'semantic-delta.before': ['A < B\nsecond line'], 'proposal.before': ['Other'] } });
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, source);
     installDefaultReach();
@@ -256,7 +256,7 @@ describe('config command integration', () => {
 
   it('checks actual references in readable configuration even when its version is invalid', async () => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
-    const source = 'configVersion: "1"\ndecomposition: xirang-semantic-refinement.md\n';
+    const source = 'extensions: []\nconfigVersion: "1"\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source);
     installDefaultReach();
@@ -273,7 +273,7 @@ describe('config command integration', () => {
 
   it('keeps independent values and reference diagnostics when schema is an invalid mapping', async () => {
     const dir = path.join(tempDir, '.xirang');
-    const source = 'configVersion: "1"\nschema: {toString: 3}\ncontext: retained\ndecomposition: xirang-semantic-refinement.md\n';
+    const source = 'extensions: []\nconfigVersion: "1"\nschema: {toString: 3}\ncontext: retained\ndecomposition: xirang-semantic-refinement.md\n';
     const file = path.join(dir, 'config.yaml');
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
@@ -297,7 +297,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     const references = path.join(dir, 'references');
     const file = path.join(dir, 'config.yaml');
-    const source = 'configVersion: 2\noptimization: &opt {loop: *opt, enabled: true}\ncontext: retained\ndecomposition: present.md\n';
+    const source = 'extensions: []\nconfigVersion: 2\noptimization: &opt {loop: *opt, enabled: true}\ncontext: retained\ndecomposition: present.md\n';
     fs.mkdirSync(references, { recursive: true });
     fs.writeFileSync(path.join(tempDir, 'present.md'), 'Guidance');
     fs.writeFileSync(file, source);
@@ -317,7 +317,7 @@ describe('config command integration', () => {
   it('reports invalid cyclic version and an unreadable reference as structured diagnostics', async () => {
     const dir = path.join(tempDir, '.xirang');
     const file = path.join(dir, 'config.yaml');
-    const source = 'configVersion: &v [*v]\ndecomposition: xirang-semantic-refinement.md\n';
+    const source = 'extensions: []\nconfigVersion: &v [*v]\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
     installDefaultReach();
@@ -361,7 +361,7 @@ describe('config command integration', () => {
   it('rejects retired template selections and does not read their files', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nconfigVersion: 3\ndecomposition: method.md\ngit: {commitMessage: {archive: missing.md}}\n');
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nconfigVersion: 3\nextensions: []\ndecomposition: method.md\ngit: {commitMessage: {archive: missing.md}}\n');
     fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
     installDefaultReach();
     const selected = await runCLI(['config', 'project', '--select', 'git.commitMessage', '--json'], { cwd: tempDir });

@@ -93,7 +93,7 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     for (const name of ['xirang-propose', 'xirang-snack']) {
       const skill = await fs.readFile(path.join(testDir, '.pi', 'skills', name, 'SKILL.md'), 'utf8');
       expect(skill).toContain(name === 'xirang-snack' ? 'snack/reconcile.md' : 'propose/drafting.md');
-      if (name === 'xirang-snack') expect(await fs.readFile(path.join(references, 'snack', 'reconcile.md'), 'utf8')).toContain('--artifact semantic-delta');
+      if (name === 'xirang-snack') expect(await fs.readFile(path.join(references, 'snack', 'reconcile.md'), 'utf8')).toContain('.xirang/references/artifacts/semantic-delta.md');
       expect(skill).not.toContain('xirang-artifact-specs.md');
     }
   });

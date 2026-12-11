@@ -2,7 +2,6 @@ import path from 'node:path';
 import { hookPoints } from '../hooks/registry.js';
 import { z } from 'zod';
 import { renderQualityCommands, renderQualityReferenceInputs, renderQualityUsage, renderReviewerOpinionSchema } from '../quality/protocol.js';
-import { reviewKindSchema } from '../quality/command-schema.js';
 import { WorkflowManifestRegistry } from './manifest/registry.js';
 import { assembleGuidance, readGuidanceSource } from './guidance-source.js';
 import type { SkillTemplate, SkillReferenceFile } from './types.js';
@@ -54,7 +53,6 @@ export const guidancePlaceholders = {
   'quality-seal-usage': () => renderQualityUsage('seal'),
   'quality-seal-inputs': () => renderQualityReferenceInputs('seal'),
   'reviewer-opinion-schema': renderReviewerOpinionSchema,
-  'reviewer-kind-check': () => `  if (!${JSON.stringify(reviewKindSchema.options)}.includes(reviewKind)) return false;`,
 };
 
 const metadata = {

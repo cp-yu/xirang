@@ -20,6 +20,8 @@ validation:
 
 ## Guidance
 
+Follow the output of `xirang hooks --read proposal.before`.
+
 Create `proposal.md` to explain why the change is needed and bound its semantic source impact.
 
 Use the template sections:

@@ -141,6 +141,7 @@ describe('introspect', () => {
 
     expect(quality).toBeDefined();
     expect(quality?.subcommands?.map((command) => command.name)).toEqual([
+      'baseline',
       'review',
       'opt',
       'seal',

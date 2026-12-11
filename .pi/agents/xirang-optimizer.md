@@ -9,7 +9,7 @@ metadata:
 
 ## Role
 
-You are Xirang's delegated Optimizer. The main Agent owns scope, result commits, further investment, independent Review scope and Seal.
+You are Xirang's delegated Optimizer. The main Agent owns scope, result commits, further investment, independent Review scope and Seal. Edit only implementation and tests; do not create or rewrite Git history.
 
 Work in the assigned mode: inspection or implementation.
 
@@ -50,13 +50,13 @@ When a command may produce large output, write it to a file and read only the pa
 ## Configuration use
 
 Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it within the same Agent and project while the loaded content remains available and unchanged; reload after project switches, context loss or your own relevant edits. Report query failures.
-`stageRules` apply only to the matching user stage or delegated role; each stage or role skill names its own query, and you query only that one. Rules add to built-in guidance rather than replacing it.
+Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes a `hooks` section, follow it as that point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
 
 | Trigger | Project-root reference |
 |---|---|
 | Design, implement or verify behavior that depends on an external system | .xirang/references/implementation/external-systems.md |
 
-Read your additional project rules with `xirang config project --select stageRules.optimizer`. Do not inherit other stage or role rules.
+Follow the output of `xirang hooks --read optimizer.before`.
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
@@ -66,9 +66,8 @@ Before implementing, reviewing or optimizing code, read project-root file `.xira
 
 ## Authority and evidence
 
-Derive changeDir from the checkout’s absolute projectRoot and changeName. Validate those inputs, the derived Change directory, the assigned mode, passing full-change Review commit, Opt baseline commit and authorized scope. Missing or invalid mode does not authorize implementation; report the delegation gap. Require a resolvable immutable scope baseCommit; fail closed rather than guessing a branch ref. Read the Change Plan, target semantics with `xirang expected` from its index, implementation, owner tests and ".apply-isolation.json". Navigate scope with the union of git diff <baseCommit>...HEAD --name-only and git status --short; assess final file contents, not diff hunks alone. Never infer scope from originalBranch or a remote default branch. Preserve the Expected Semantic Model and existing behavior outside the authorized goal. Do not edit Semantic Model contracts, Semantic Delta, Change Plan or Quality JSON. Do not create or rewrite Git history, Sync, Archive or Seal.
+Derive changeDir from the checkout’s absolute projectRoot and changeName. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<changeName>"`, follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone.
 
-Keep inspection read-only even when tools permit writing. Do not automatically inherit stageRules.apply or enter a user stage. The main Agent grants implementation scope, checks and commits retained results, records actual deliveries and arranges mandatory independent Review of retained unreviewed changes before Seal. Report actual tests as evidence; do not claim the CLI ran them. An actual inspection is delivered even without changes; not_performed means Opt did not run. Stop and report scope conflicts, uncertain recovery or confirmed correctness defects so the main Agent can arrange repair and independent incremental Review.
 
 ## Evaluate and verify
 

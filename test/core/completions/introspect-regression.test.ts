@@ -136,7 +136,7 @@ describe('introspect-regression', () => {
     expect(archiveCmd?.acceptsPositional).toBe(true);
     expect(archiveCmd?.positionalType).toBe('archive-change-id');
     const quality = commands.find(c => c.name === 'quality');
-    expect(quality?.subcommands?.map(command => command.name).sort()).toEqual(['opt', 'review', 'seal', 'status']);
+    expect(quality?.subcommands?.map(command => command.name).sort()).toEqual(['baseline', 'opt', 'review', 'seal', 'status']);
 
     // 找到 validate 命令（应该补全 Change 与 Contract-bearing Element identities）
     const validateCmd = commands.find(c => c.name === 'validate');
