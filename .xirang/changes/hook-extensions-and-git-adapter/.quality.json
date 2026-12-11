@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 14,
+  "revision": 15,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -181,6 +181,17 @@
         "CRITICAL [workspace-update / Business Logic：迁移保留已发布示例及用户备注，无法安全迁移时指出字段和原因并保留原字节及版本] — 在原版 v2 setup 配置中，仅在 rules 的两行受管说明与未启用的 `# rules:` 示例之间插入一行团队备注。`update --force` 报告升至 v3，却把备注和旧示例留在原处。按该示例取消注释后，`hooks --read tasks.before` 退出 0、stdout 为空，stderr 提示 rules 已退役并要求再次 update；文件已是 v3，重复 update 不会再迁移。将 stageRules 示例放在末尾也复现，`explore.before` 同样为空。三个退役的 git.commitMessage 示例放在末尾时也会留下旧配置示例。在模板原位置，stageRules 与这三个 Git 示例保留了原字节，但诊断指向下一个字段。原因是 src/core/config-migration.ts:177–208 只在受管说明与示例紧邻时识别完整示例；插入备注后，仍将该说明登记为已处理。375–389 的值和注释检查无法发现示例启用后无效。test/core/config-v3-migration.test.ts:207–222 覆盖了备注位于说明之前及自定义首键的情形，这些原始反例均已修复。Recurs: 12145597eacb724fdbbf63ee19a50a534d344605。上轮对已发布示例备注归属的修正尚不完整。"
       ],
       "recordedRevision": 14
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "e494b42de50af5530bd975d3a9db340998cf971f",
+      "result": "FAIL",
+      "summary": "上次报告的直接反例已修复：在受管说明与示例之间插入备注时，五个字段在模板原位和文件末尾均能报告原字段及原因，并保留 v2 原始字节。仍有两种普通编辑会使升级后的示例失效：在两行受管说明之间插入备注，以及只启用 rules 示例中的一条规则。148 项定向测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：已发布示例无法安全迁移时，指出原字段和原因并保留原字节及版本] — 在已发布 v2 配置的 `# rules: Additive ...` 与下一行 `# Scope: ...` 之间插入一行备注，保留完整的注释示例。`update --force` 报告升至 v3，却留下原 `# rules:` 示例。取消该示例的注释后，`hooks --read tasks.before` 输出为空，并警告 rules 已退役。五个受影响示例移到文件末尾时都能复现旧示例残留；在模板原位，stageRules 和三个 git.commitMessage 示例虽保留原字节，诊断却指向下一个字段。src/core/config-migration.ts:144–145、165–184 只有在两行说明连续匹配后才检查示例；test/core/config-v3-migration.test.ts:225–236 从两行说明之后才开始插入备注。Recurs: 8e6b79e7418e48f08951024aa48ab7142f43e355。此前修正覆盖了说明与示例之间及示例内部的备注，遗漏了说明本身被打断的情况。",
+        "CRITICAL [workspace-update / Business Logic：迁移保留已启用的规则及同一已发布示例中仍可启用的规则] — v2 的 rules 示例同时提供 tasks 和 semantic-delta。只启用 tasks 时，升级后 `tasks.before` 正常；保留的 semantic-delta 示例位于 hooks 下，仍使用旧键且缩进过深，原地取消注释会使配置无法解析。反过来只启用 semantic-delta 时，其 hook 正常，但 tasks 示例留在 architecture 上方；原地取消注释同样使配置无法解析。两条均启用时，两项 hook 都返回预期内容。src/core/config-migration.ts:187–210 确认顶层 rules 已启用后便接受整个块，331–343 仅迁移实际存在的子项，391–396 的检查无法发现剩余注释示例已失效。test/core/config-v3-migration.test.ts:118–139 只按整个 rules 块启用或禁用。Recurs: 8e6b79e7418e48f08951024aa48ab7142f43e355。上轮对示例可用性的修正遗漏了同一块内部分启用的情况。"
+      ],
+      "recordedRevision": 15
     }
   ],
   "opt": null,

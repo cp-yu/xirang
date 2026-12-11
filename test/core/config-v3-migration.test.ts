@@ -227,7 +227,7 @@ it.each(['stageRules', 'rules', 'git.commitMessage.boundary', 'git.commitMessage
     const start = fixture.indexOf(`# ${field}: `);
     const block = fixture.slice(start).match(/^(?:#[^\n]*\n)+/)![0];
     const lines = block.trimEnd().split('\n');
-    for (let position = 2; position < lines.length; position++) {
+    for (let position = 1; position < lines.length; position++) {
       const annotated = [...lines.slice(0, position), '# Team policy', ...lines.slice(position)].join('\n') + '\n';
       for (const source of [fixture.replace(block, annotated), fixture.replace(block, '') + annotated]) {
         fs.writeFileSync(file, source);
@@ -246,4 +246,17 @@ it.each(['boundary', 'archive', 'merge'])('keeps an explicitly enabled legacy Gi
   fs.writeFileSync(file, 'configVersion: 2\n' + active);
   expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'updated' });
   expect(parse(fs.readFileSync(file, 'utf8')).git.commitMessage[key]).toBe(parse(active).git.commitMessage[key]);
+});
+
+it.each(['tasks', 'semantic-delta'])('preserves both the active %s rule and the editable sibling example', enabled => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  const source = fixture.replace('# rules:\n', 'rules:\n').replace(new RegExp(`^#   ${enabled}:\\n#     - [^\\n]+`, 'm'), block => block.replace(/^# /gm, ''));
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'updated' });
+  const migrated = fs.readFileSync(file, 'utf8');
+  const expected = { 'tasks.before': ['Include observable verification outcomes'], 'semantic-delta.before': ['Preserve complete target content'] };
+  expect(parse(migrated).hooks).toEqual({ [enabled + '.before']: expected[(enabled + '.before') as keyof typeof expected] });
+  const sibling = enabled === 'tasks' ? 'semantic-delta' : 'tasks';
+  const activated = migrated.replace(new RegExp(`^  # ${sibling}\\.before:\\n  #   - [^\\n]+`, 'm'), block => block.replace(/^  # /gm, '  '));
+  expect(parse(activated).hooks).toEqual(expected);
 });

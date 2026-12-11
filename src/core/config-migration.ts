@@ -140,6 +140,8 @@ function refreshV2SetupComments(source: string) {
   const entries = new Set<string>();
   const accounted = new Set<number>();
   const activeNotes = new Map<string, string[]>();
+  const pendingRules = new Map<string, string[]>();
+  const removedExampleLines = new Set<number>();
   const result: string[] = [];
   const matches = (start: number, block: string[]) => block.every((line, i) => tokens.get(offsets[start + i]) === line);
   // Check the original text before any header or key moves. This applies to
@@ -163,7 +165,8 @@ function refreshV2SetupComments(source: string) {
     }
   }
   for (let i = 0; i < lines.length; i++) {
-    const entry = v2SetupComments.find(item => matches(i, item.header.split('\n')));
+    if (removedExampleLines.has(i)) continue;
+    const entry = v2SetupComments.find(item => tokens.get(offsets[i]) === item.header.split('\n')[0]);
     if (!entry) {
       const field = movedKeys.get(offsets[i]);
       if (field) checkLeadingComments(i, field);
@@ -174,6 +177,7 @@ function refreshV2SetupComments(source: string) {
       result.push(lines[i]);
       continue;
     }
+    if (!matches(i, entry.header.split('\n'))) throw new Error(`${entry.field}: incomplete setup description`);
     const start = i;
     i += entry.header.split('\n').length - 1;
     for (let n = start; n <= i; n++) accounted.add(offsets[n]);
@@ -206,6 +210,30 @@ function refreshV2SetupComments(source: string) {
           accounted.add(offsets[n]);
         }
         checkLeadingComments(next, entry.field);
+        // A live rule map may contain untouched, commented child examples.
+        // Remove those exact source lines for placement under the target hooks.
+        const childLines = example.slice(1);
+        for (let n = next + 1; n < lines.length; n++) {
+          if (!/^\s/.test(lines[n]) && !lines[n].startsWith('#')) break;
+          const note = tokens.get(offsets[n]);
+          if (!note) continue;
+          if (!childLines.includes(note)) {
+            if (v2SetupComments.some(item => item.header.startsWith(note + '\n'))) break;
+            if (note.startsWith('#   ')) throw new Error(`${entry.field}: cannot identify a commented setup field`);
+            continue;
+          }
+          const index = childLines.indexOf(note);
+          const item = childLines[index + 1];
+          if (!note.endsWith(':') || !item || !matches(n, [note, item])) {
+            throw new Error(`${entry.field}: cannot safely relocate a partial setup example`);
+          }
+          checkLeadingComments(n, entry.field);
+          const point = note.slice('#   '.length, -1) + '.before';
+          pendingRules.set(point, [`# ${point}:`, '#   ' + item.slice('#     '.length)]);
+          removedExampleLines.add(n);
+          removedExampleLines.add(n + 1);
+          n++;
+        }
         activeNotes.set(entry.field, notes);
         i = next - 1;
       } else if (next !== i + 1) {
@@ -215,11 +243,11 @@ function refreshV2SetupComments(source: string) {
     if (!activeNotes.has(entry.field)) checkLeadingComments(start, entry.field);
     entries.add(entry.field);
   }
-  return { content: result.join(''), entries, activeNotes };
+  return { content: result.join(''), entries, activeNotes, pendingRules };
 }
 
 /** Place managed text against the completed target so an example can be enabled in place. */
-function placeSetupComments(content: string, entries: Set<string>, newline: string) {
+function placeSetupComments(content: string, entries: Set<string>, pendingRules: Map<string, string[]>, newline: string) {
   if (!entries.size) return content;
   const doc = versionDocument(content);
   const effective = doc.toJS();
@@ -247,15 +275,8 @@ function placeSetupComments(content: string, entries: Set<string>, newline: stri
       const indent = content.slice(start, at);
       if (!/^ *$/.test(indent)) throw new Error(`${keys.join('.')}: cannot place setup comments in this layout`);
       insert(start, indent, key === 'configVersion' ? [field, ...lines] : [field]);
-      if (key === 'hooks' && isMap(target.value) && !Object.hasOwn(effective.hooks, 'explore.before')) {
-        const first = target.value.items[0]?.key;
-        if (!isScalar(first) || !first.range || !target.value.range || target.value.flow) continue;
-        const firstStart = content.lastIndexOf('\n', first.range[0] - 1) + 1;
-        // Keep any existing comments immediately above their own hook field.
-        const offset = target.value.range[1];
-        const childIndent = content.slice(firstStart, first.range[0]);
-        if (!/^ +$/.test(childIndent) || content[offset - 1] !== '\n') throw new Error('hooks: cannot safely insert example');
-        insert(offset, childIndent, ['# explore.before:', '#   - Discuss one question at a time']);
+      if (key === 'hooks' && isMap(target.value) && !Object.hasOwn(effective.hooks, 'explore.before') && !pendingRules.has('explore.before') && !target.value.flow) {
+        pendingRules.set('explore.before', ['# explore.before:', '#   - Discuss one question at a time']);
       }
     } else if (keys.length === 1) {
       if (key !== 'hooks') throw new Error(`${key}: missing target for setup comments`);
@@ -265,6 +286,16 @@ function placeSetupComments(content: string, entries: Set<string>, newline: stri
       insert(parent.range[1], ' '.repeat(parent.srcToken.indent), [field, key === 'commitGuide' ? '# commitGuide: docs/commit-guide.md' : '# isolation: ask']);
     } else throw new Error(`${keys.join('.')}: cannot place setup comments in this layout`);
   }
+  if (pendingRules.size) {
+    const hooks = doc.get('hooks', true);
+    if (!isMap(hooks) || !hooks.range || hooks.srcToken?.type !== 'block-map' || content[hooks.range[1] - 1] !== '\n') {
+      throw new Error('hooks: cannot place inactive rule examples in the target mapping');
+    }
+    for (const [point, lines] of pendingRules) {
+      if (Object.hasOwn(effective.hooks, point)) throw new Error(`hooks.${point}: example conflicts with an active rule`);
+      insert(hooks.range[1], ' '.repeat(hooks.srcToken.indent), lines);
+    }
+  }
   for (const [at, chunks] of [...insertions].sort(([a], [b]) => b - a)) {
     content = content.slice(0, at) + (at && content[at - 1] !== '\n' ? newline : '') + chunks.join('') + content.slice(at);
   }
@@ -272,7 +303,7 @@ function placeSetupComments(content: string, entries: Set<string>, newline: stri
 }
 
 function migrateHookConfig(originalContent: string) {
-  const { content, entries, activeNotes } = refreshV2SetupComments(originalContent);
+  const { content, entries, activeNotes, pendingRules } = refreshV2SetupComments(originalContent);
   const doc = versionDocument(content);
   const root = doc.contents;
   if (!isMap(root) || !root.range) throw new Error('Expected configuration mapping');
@@ -392,7 +423,7 @@ function migrateHookConfig(originalContent: string) {
   if (!isDeepStrictEqual(beforeComments, yamlComments(result))) {
     throw new Error(`${changes.join(', ')}: migration would change YAML comments`);
   }
-  const documented = placeSetupComments(result, entries, newline);
+  const documented = placeSetupComments(result, entries, pendingRules, newline);
   if (!isDeepStrictEqual(versionDocument(documented).toJS(), actual)) throw new Error('Setup comments changed effective configuration');
   return { content: documented, changes };
 }
