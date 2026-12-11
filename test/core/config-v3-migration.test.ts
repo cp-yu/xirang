@@ -114,3 +114,27 @@ it.each(['apply: {<<: {defaultIsolation: worktree}}', 'context: &key defaultIsol
   expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringMatching(/apply\.defaultIsolation.*inherited or aliased/) });
   expect(fs.readFileSync(file, 'utf8')).toBe(source);
 });
+
+it.each(['none', 'stageRules', 'rules', 'both'])('refreshes the published v2 setup config with %s examples enabled', enabled => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  const source = fixture.replace(/^# (stageRules|rules):\n(?:#   [^\n]+\n)+/gm, (block, key) =>
+    enabled === key || enabled === 'both' ? block.replace(/^# /gm, '') : block);
+  const custom = '# Keep my own instructions about git.commitMessage and stageRules';
+  fs.writeFileSync(file, source + custom + '\n');
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'updated' });
+  const result = fs.readFileSync(file, 'utf8');
+  expect(result).toContain(custom);
+  expect(result).not.toMatch(/^# (?:stageRules|rules|git\.commitMessage\.)/m);
+  expect(result).toContain('# Scope: setup/update. Default: 3.');
+  expect(result).toContain('# hooks:');
+  const { hooks = {}, configVersion } = parse(result);
+  expect(configVersion).toBe(3);
+  const expected: Record<string, string[]> = {};
+  if (enabled === 'stageRules' || enabled === 'both') expected['explore.before'] = ['Discuss one question at a time'];
+  if (enabled === 'rules' || enabled === 'both') {
+    expected['semantic-delta.before'] = ['Preserve complete target content'];
+    expected['tasks.before'] = ['Include observable verification outcomes'];
+  }
+  expect(hooks).toEqual(expected);
+  expect(migrateProjectConfigDefaults(root).status).toBe('unchanged');
+});

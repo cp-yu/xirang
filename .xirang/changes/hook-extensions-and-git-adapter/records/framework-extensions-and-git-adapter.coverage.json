@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "framework-extensions-and-git-adapter.md",
-  "sourceVersion": "a0f785cbb2518e79f17aa58347fcdb0f4b1c72b02025a534dc1219893aae0b81",
-  "targetFingerprint": "c1479be3c1e1cf8acf1bc3ff954d3122990ef26ca0fe2b3ea8744073194679c7",
-  "recordedAt": "2026-12-11T05:09:31.159Z",
+  "sourceVersion": "45eb40eb2e0f0f92216c16c619a5c626d96b99061dd69abdb10373fc45188ce6",
+  "targetFingerprint": "0c0ab339b5e94a6a7bfc8ef3d7a68f16c5143f9077f484637d9b63ffe8e4f522",
+  "recordedAt": "2026-12-11T05:27:47.898Z",
   "entries": [
     {
       "identity": "change-goal",
@@ -7877,12 +7877,12 @@
       "result": "covered",
       "details": [
         {
-          "detail": "`xirang extensions check [扩展名或目录]` SHALL 只读验证扩展",
+          "detail": "`xirang extensions check [内置扩展名或项目扩展目录]` SHALL 只读验证扩展",
           "location": {
             "element": "extension-mechanism",
             "section": "Business Logic"
           },
-          "quote": "`xirang extensions check [扩展名或目录]` SHALL 只读验证扩展"
+          "quote": "`xirang extensions check [内置扩展名或项目扩展目录]` SHALL 只读验证扩展"
         },
         {
           "detail": "指定对象时检查该扩展，无须先启用",
@@ -7932,6 +7932,14 @@
             "acceptanceCase": "未启用的扩展也可验证"
           },
           "quote": "项目未启用 `./demo`。指定该目录检查成功且不启用它；删除其声明的知识文件后再检查，非零退出并指出该路径。"
+        },
+        {
+          "detail": "内置扩展按名、项目扩展按目录；启用前后相同",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "项目扩展始终按目录定位，声明名不作为目录别名；指定对象时检查该扩展，无须先启用"
         }
       ]
     },
@@ -9675,5 +9683,5 @@
       }
     }
   ],
-  "checksum": "13870c5fcb572d74ef3c1b2188b7b7fca59c192b1c2d2da0398b48b9f983f4a6"
+  "checksum": "a95cc1b8c378db09645a7799ec5df8b6b35bb6366a004a3f22483253949d0f17"
 }

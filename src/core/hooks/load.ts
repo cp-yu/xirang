@@ -16,10 +16,12 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   for (const ref of extensions) {
     const directory = extensionDirectory(root, ref);
     const filename = path.join(directory, 'extension.yaml');
-    const report = (error: unknown, point?: string) => onError(new Error('Cannot read extension ' + ref + (point ? ' for hook ' + point : '') + ' (' + filename + '): ' + (error as Error).message + '. Inform the user.', { cause: error }));
+    let source = ref;
+    const report = (error: unknown, point?: string) => onError(new Error('Cannot read extension ' + source + (point ? ' for hook ' + point : '') + ' (' + filename + '): ' + (error as Error).message + '. Inform the user.', { cause: error }));
     let ext: ReturnType<typeof readExtensionManifest>;
     try {
       ext = readExtensionManifest(root, directory);
+      source = ext.name;
       namespaces.add(ext.name);
     } catch (error) {
       report(error, only);

@@ -412,6 +412,9 @@ describe('quality v5 public CLI', () => {
 
   it('preserves explicit lookup of the archive directory through Quality', async () => {
     await fs.mkdir(path.join(root, '.xirang', 'changes', 'archive'));
+    const rejected = await cli(['baseline', 'archive', '--json']);
+    expect(rejected.exitCode).not.toBe(0);
+    expect(await fs.readdir(path.join(root, '.xirang', 'changes', 'archive'))).toEqual([]);
     const result = await cli(['status', 'archive', '--json']);
     expect(result.exitCode, result.stderr).toBe(0);
     expect(await payload(result)).toMatchObject({ qualityStatus: 'missing', revision: 0 });

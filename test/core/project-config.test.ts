@@ -526,7 +526,7 @@ git:
 
         expect(config?.git).toEqual(gitConfig());
         expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.autoCommit is deprecated and ignored; archive handoff is always handled by the agent'
+          'git.autoCommit is deprecated and ignored; archive handoff is handled by the agent; use git.commitGuide for commit guidance'
         );
         expect(consoleWarnSpy).toHaveBeenCalledWith(
           'git.archive.commitMessage.convention is deprecated and ignored; use git.commitGuide'

@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- 新增 hook 机制：中心 hook 表登记各点的契约与送达方式；`extensions:` 显式启用扩展（setup 默认启用 `git`），项目 `hooks:` 内联追加；hook 只追加。提供独立只读的 `xirang extensions check [扩展名或目录]`；update 不验证扩展，在每个显式读取点固定生成「Follow the output of `xirang hooks --read <point>`.」；`apply.after`、`build.after`、`archive.after` 随 `quality seal`、`candidate promote`、`archive` 的成功输出送达；生成 `.xirang/hooks.md` 说明各点时机、位置与先后关系。
+- 新增 hook 机制：中心 hook 表登记各点的契约与送达方式；`extensions:` 显式启用扩展（setup 默认启用 `git`），项目 `hooks:` 内联追加；hook 只追加。提供独立只读的 `xirang extensions check [内置扩展名或项目扩展目录]`；update 不验证扩展，在每个显式读取点固定生成「Follow the output of `xirang hooks --read <point>`.」；`apply.after`、`build.after`、`archive.after` 随 `quality seal`、`candidate promote`、`archive` 的成功输出送达；生成 `.xirang/hooks.md` 说明各点时机、位置与先后关系。
 - Git 改为框架前置条件；Git 工作流策略迁入内置 Git 扩展：`apply.before` 注入隔离方式选择（branch、worktree、当前分支），`archive.after` 注入合并、worktree 清理与分支删除；隔离记录改为 `.git-isolation.json`。
 - 新增 `xirang quality baseline`：在实际工作的 checkout 记录本 Change 的基线（commit、分支、checkout 根目录），再次调用时核对分支与目录。
 - 新增 `xirang workspace review-check` 与 `xirang workspace changed-files`：接管 Reviewer 的确定性检查与 Reviewer、Optimizer 的改动文件导航。

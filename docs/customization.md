@@ -27,11 +27,11 @@ context: |
   Testing: Jest + React Testing Library
   We value backwards compatibility for all public APIs
 
-rules:
-  proposal:
+hooks:
+  proposal.before:
     - Include rollback plan
     - Identify affected teams
-  semantic-delta:
+  semantic-delta.before:
     - Use Given/When/Then format
     - Reference existing patterns before inventing new ones
 ```
@@ -47,12 +47,13 @@ Xirang uses one package-owned Change artifact definition. `schema: semantic-mode
 Run `xirang config project --json` to inspect effective configuration. To read only the values needed for a particular artifact:
 
 ```bash
-xirang config project --artifact proposal --select proseLanguage --select context --select rules --json
+xirang config project --select proseLanguage --select context --json
+xirang hooks --read proposal.before
 ```
 
 The relevant skill and `.xirang/references/artifacts/<id>.md` provide static guidance. The CLI returns current values and diagnostics, not a combined writing prompt.
 
-For Archive's Git follow-up, `xirang config project --select git --json` returns the effective merge and branch-retention policies even without project configuration. The defaults are `no-ff` and `deleteAfterArchive: false`; explicit valid settings override them. Commit-message paths stay optional.
+For Archive's Git follow-up, `xirang config project --select git --json` returns the effective merge and branch-retention policies even without project configuration. The defaults are `no-ff` and `deleteAfterArchive: false`; explicit valid settings override them. Set `git.commitGuide` to provide project-specific commit guidance.
 
 ## See Also
 

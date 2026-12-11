@@ -384,7 +384,7 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
 
       if (rawGit.autoCommit !== undefined) {
         warn(
-          'git.autoCommit is deprecated and ignored; archive handoff is always handled by the agent'
+          'git.autoCommit is deprecated and ignored; archive handoff is handled by the agent; use git.commitGuide for commit guidance'
         );
       }
 

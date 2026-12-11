@@ -29,7 +29,7 @@ export function registerQualityCommand(program: Command): void {
     .option('--include-dirty', 'Include existing uncommitted paths')
     .option('--json', 'Print baseline as JSON')
     .action((name, options) => run(async () => {
-      const { projectRoot, changeDir } = await resolveContext(name);
+      const { projectRoot, changeDir } = await resolveContext(name, { activeOnly: true });
       console.log(JSON.stringify(await recordBaseline(projectRoot, changeDir, options.includeDirty)));
       return 0;
     }));
@@ -101,10 +101,10 @@ async function status(name: string, options: { history?: boolean }): Promise<num
   return 0;
 }
 
-async function resolveContext(name: string): Promise<{ projectRoot: string; changeDir: string }> {
+async function resolveContext(name: string, options?: { activeOnly: boolean }): Promise<{ projectRoot: string; changeDir: string }> {
   const projectRoot = process.cwd();
   let validated: string;
-  try { validated = await validateChangeExists(name, projectRoot); }
+  try { validated = await validateChangeExists(name, projectRoot, options); }
   catch (cause) { throw new QualityEngineError(invalidQualityChange.code, cause instanceof Error ? cause.message : String(cause)); }
   return { projectRoot, changeDir: path.join(projectRoot, XIRANG_DIR_NAME, 'changes', validated) };
 }

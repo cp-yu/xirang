@@ -45,7 +45,7 @@ These commands support `--json` output for programmatic use by AI agents and scr
 | `xirang show <item>` | Read content | `--json` for parsing |
 | `xirang validate` | Check for issues | `--all --json` for bulk validation |
 | `xirang status` | See artifact progress | `--json` for structured status |
-| `xirang config project` | Read current effective configuration | `--select <key>` and `--artifact <id>` narrow the result |
+| `xirang config project` | Read current effective configuration | Repeat `--select <key>` to choose fields |
 | `xirang quality` | Record review and optimization conclusions | `--json` for current commit associations, revision receipts, and diagnostics |
 
 Xirang's quality gate records commit-bound Review opinions, an explicit Opt disposition and the main Agent's Seal. Use `xirang quality review`, `xirang quality opt` and `xirang quality seal` to persist those decisions with CAS revisions. Agents run tests, judge whether evidence still applies and manage recovery through Git; the CLI validates record structure, revisions and referenced commits. Default Archive requires a valid Seal and applies the Semantic Delta as part of delivery. See [`xirang archive`](#xirang-archive) for quick delivery and abandonment.
@@ -476,7 +476,7 @@ tasks.md: Tracking file is missing
 
 Read `.xirang/references/artifacts/<id>.md` only for the artifact being authored, in Definition, Guidance, Template order. Setup and update generate these references from the packaged guidance sources. Reuse a reference already read in the current conversation. For current Element Kinds and Relationship Kinds, use `xirang arch outline --metamodel`.
 
-Use `config project --artifact <id> --select proseLanguage --select context --select rules --json` for current authoring configuration. Repeat `--select` for effective point paths; nesting is preserved, legal unconfigured optional fields are omitted, and invalid paths or unknown artifacts fail. `--artifact` limits only rules before selection.
+Use `xirang config project --select proseLanguage --select context --json` for authoring configuration. Read the guidance for an artifact with `xirang hooks --read <id>.before`. For example, `xirang hooks --read proposal.before` returns the guidance from enabled extensions and the project for writing a proposal.
 
 Use `status --change <name> --json` for artifact paths, dependencies, goal counts, Apply state and gaps; read the returned files when their content is needed. Use `quality status <name> --json` for current Review/Opt/Seal conclusions and revision, adding `--history` only when full opinions are needed.
 

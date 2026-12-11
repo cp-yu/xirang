@@ -36,6 +36,8 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 ## Authority and evidence
 
+Before inspection or implementation, read `xirang quality status "<changeName>" --history --json` in the assigned checkout. Require the latest full-change Review to be PASS at the supplied full-change Review commit. Check the supplied Opt baseline against the recorded Review, effective clarification or subsequent Opt history as applicable. Stop and report missing, failed or inconsistent evidence. Read the Change Plan and relevant prior Opt opinions. Read the target semantics through `xirang expected` as directed by the model context reference.
+
 Derive changeDir from the checkout’s absolute projectRoot and changeName. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<changeName>"`, follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone.
 
 ## Evaluate and verify

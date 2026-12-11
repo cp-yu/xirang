@@ -44,7 +44,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 **查询与文档。** `xirang hooks` SHALL 列出 hook 表、已启用扩展及各点当前生效的来源。setup/update 由 hook 表生成 `.xirang/hooks.md`：按流程顺序列出各点名称、框架此时保证、送达位置或命令，给出各点先后关系的文字流程（如 `explore.before → explore.self-review.before → explore.after → propose.before → …`），以及 `hooks` 与 `extension.yaml` 的写法示例；静态点表与 CLI 一致，当前生效来源由运行时查询提供。
 
-**独立验证。** `xirang extensions check [扩展名或目录]` SHALL 只读验证扩展：指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容。通过退出 0；失败非零退出并指出扩展、相关路径和原因。 此命令不是 update 的步骤，也不是读取 hook 的前置操作。
+**独立验证。** `xirang extensions check [内置扩展名或项目扩展目录]` SHALL 只读验证扩展：项目扩展始终按目录定位，声明名不作为目录别名；指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容。通过退出 0；失败非零退出并指出扩展、相关路径和原因。 此命令不是 update 的步骤，也不是读取 hook 的前置操作。
 
 ### Section: Edge Cases and Exception Handling
 

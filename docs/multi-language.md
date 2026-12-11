@@ -85,10 +85,11 @@ context: |
 To verify your language config is working:
 
 ```bash
-# Check the instructions and generated workflow guidance
-xirang config project --select proseLanguage --artifact proposal --select rules --json
+# Check the effective language for artifact prose
+xirang config project --select proseLanguage --json
 
-# Agents should consume the compiled config projection and apply docLanguage only to artifact prose
+# Read the guidance for writing a proposal
+xirang hooks --read proposal.before
 ```
 
 ## Related Documentation

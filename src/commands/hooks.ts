@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import { describeHooks, loadHooks, renderHook } from '../core/hooks/load.js';
 export function registerHooksCommand(program: Command) {
   program.command('extensions').description('Inspect extensions').command('check [extension]')
-    .description('Validate an extension by name or directory, or all enabled extensions')
+    .description('Check a built-in extension by name, a project extension by directory, or all enabled extensions')
     .option('--json', 'Use JSON diagnostics')
     .action(async (extension?: string) => {
       await loadHooks(process.cwd(), undefined, extension === undefined ? undefined : { extensions: [extension] });

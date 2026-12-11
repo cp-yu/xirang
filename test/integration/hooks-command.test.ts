@@ -173,3 +173,19 @@ it('rejects a third-party reserved prefix without changing core selections in mi
   await cliRun('extensions', 'check', 'git');
   await cliRun('extensions', 'check', './.xirang/extensions/git');
 });
+
+it('checks project extensions by directory and reports the manifest name after loading it', async () => {
+  const cmd = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
+  const dir = path.join(root, 'vendor', 'checks');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, 'extension.yaml'), stringify({ name: 'Audit', hooks: { 'apply.before': 'policy.md' } }));
+  await fs.writeFile(path.join(dir, 'policy.md'), 'policy');
+  await cmd('extensions', 'check', './vendor/checks');
+  await fs.writeFile(path.join(root, '.xirang/config.yaml'), stringify({ configVersion: 3, extensions: ['./vendor/checks'] }));
+  await cmd('extensions', 'check', './vendor/checks');
+  await expect(cmd('extensions', 'check', 'Audit')).rejects.toMatchObject({ stdout: '' });
+  await fs.unlink(path.join(dir, 'policy.md'));
+  for (const args of [['hooks', '--read', 'apply.before'], ['extensions', 'check', './vendor/checks'], ['config', 'check', '--json']]) {
+    await expect(cmd(...args)).rejects.toMatchObject({ stderr: expect.stringMatching(/Audit.*apply\.before.*vendor.*checks.*policy\.md/) });
+  }
+});

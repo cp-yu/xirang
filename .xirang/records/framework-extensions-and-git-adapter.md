@@ -604,7 +604,7 @@ entries:
   - identity: standalone-extension-validation
     nature: normative
     decision: accepted
-    content: 保留可独立运行的扩展验证指令；用户可主动验证扩展是否可加载。它不是读取 hook 或运行 update 的前置操作，update 不调用它。
+    content: 保留独立验证指令，读取 hook 和 update 无需先执行它，update 不调用它。用户选择 A：extensions check 的参数沿用配置的引用方式，内置扩展用名称（git），项目扩展一律用目录，启用前后相同。项目目录 ./vendor/checks 声明 Audit 时通过 ./vendor/checks 检查；Audit 不作为该目录的查询别名。
   - identity: migration-comment-lines
     nature: normative
     decision: accepted

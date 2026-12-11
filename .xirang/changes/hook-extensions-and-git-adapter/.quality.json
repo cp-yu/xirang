@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 7,
+  "revision": 8,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -100,6 +100,23 @@
         "QUESTION [config-command / Business Logic: “可重复 --select 按点路径选择并保留原嵌套结构”] 两个合法扩展名可以互为前缀。实测同时启用 `acme` 和 `acme.quality`，只给 `acme` 配置嵌套的 `quality.mode: strict` 时，`--select acme` 可读到该值，`--select acme.quality` 返回 `{}`；停用较长名称的扩展后，后一个查询返回较短扩展的嵌套值。当前实现优先匹配最长的已启用扩展名，再解释剩余字段路径。按此读法，较长名称已声明但未赋值，空结果符合裁决，本项不阻断通过。尚待明确的是，两个第三方名称重叠时，是否将这一优先级定为查询契约。见 src/commands/config.ts:149–165、src/core/project-config.ts:452–458。"
       ],
       "recordedRevision": 7
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ff2a681dd24ba7ca9c9f4383bda1c65361a61130",
+      "result": "FAIL",
+      "summary": "首尾 review-check 返回相同 HEAD。40 项定向测试通过，包括扩展名精确匹配、保留根键、基线检出资格、完成回执和归档事务。仍有两个影响正常工作流的问题：旧版 setup 提供的配置示例启用后无法自动迁移，生成的 Optimizer 工作面也缺少独立核对通过的基线 Review 的门禁。另复现了基线写入归档容器、扩展诊断遗漏声明名及一处退役配置提示不完整。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移旧配置并按明确清单维护受管说明] — 用旧版 setup --tools none 创建配置，仅取消其自带 stageRules 示例的注释，再运行当前 update --force。迁移因键前自带的说明而跳过，保留 v2，项目规则无法通过新 hook 读取。对自带 rules 示例结果相同。完全不启用示例时可以升到 v3，但文件仍把版本默认值写成 2，推荐 stageRules、rules 和三种 git.commitMessage 模板，也没有新 hook 示例。src/core/config-migration.ts:82–84 对任何键前说明一律拒绝，143–151 要求所有旧注释原样保留。test/core/config-v3-migration.test.ts:16–58 覆盖手写字段和行尾注释，未经过旧版 setup 的真实入口。这里的范围限于框架自己发布的固定示例，无须推断用户注释归属。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。新安装的说明位置已修正，已有安装的迁移路径仍遗漏。",
+        "CRITICAL [optimizer-protocol / Optimizer 输入合约：缺少通过的基线 Review 时停止] — 生成制品的 description 要求委派方提供通过的 commit，正文只检查 mode，随后指向 changed-files；没有要求 Optimizer 独立核对该 Review。以本次 Change 为例，quality status 返回最新 full-change 为 FAIL，changed-files 仍成功返回 177 条路径，这正是导航命令应有的行为。按当前工作面执行的 Optimizer 因而可以凭委派中声称的 PASS 继续。inspection 与 implementation 共用该入口。见 .pi/agents/xirang-optimizer.md:3、12–20、65–75，src/commands/workspace.ts:8–15、36–39。检索生成制品中的 `quality status|baseline Review|validate.*(Review|commit)|xirang expected|Change Plan` 无匹配。此结论来自生成工作面和真实命令输出，未重复进行 Agent 采样。",
+        "CRITICAL [quality-cli-gate / Business Logic：只为本 Change 记录基线] — 在没有活动 Change、只有标准归档容器的临时 Git 仓库中，quality baseline archive --json 退出 0 并创建 .xirang/changes/archive/.quality.json。紧接着 workspace changed-files archive 正确拒绝同一名称。baseline 复用了允许显式查询归档容器的旧 Quality 解析路径，见 src/commands/quality.ts:28–36、104–110，src/commands/workflow/shared.ts:90–99。正常活动 Change 的首次记录与重跑通过；test/commands/quality.test.ts:413–418 所保护的是旧 status 查询，这项兼容行为无需改变。",
+        "CRITICAL [extension-mechanism / Edge Cases and Exception Handling：知识文件不可读时报告扩展名和文件路径] — 启用目录 ./vendor/checks，声明 name: Audit，移除其 apply.before 文件后，hooks --read、extensions check 和 config check 均正确失败，只报告 ./vendor/checks 和文件路径，诊断均未出现 Audit。恢复文件后，读取标题正确显示 Audit。src/core/hooks/load.ts:16–36 在解析声明之后仍用配置中的目录引用构造错误。test/integration/hooks-command.test.ts:13–25、61–77 让目录名与声明名相同，无法区分两个来源。",
+        "CRITICAL [project-config-loading / Edge Cases and Exception Handling：退役 Git 配置提示改用 git.commitGuide] — 独立读取 git.autoCommit: false 时，值被正确忽略，唯一警告只说明交接由 Agent 执行，缺少契约规定的 git.commitGuide 提示。同样核对了 git.archive.commitMessage.convention、git.merge.commitMessage.convention 及 git.commitMessage 的三个旧键，它们均给出替代字段。见 src/core/project-config.ts:385–399、419–423。test/core/project-config.test.ts:525–539 仍将缺少替代字段的旧警告作为预期。",
+        "WARNING [quality-cli-gate / Scope and Non-goals：Quality 子命令工作面一致] — quality --help 已列出 baseline，生成的 .xirang/references/quality/cli.md:4–7 仍只列四个旧子命令，并笼统说明 Quality 不比较 HEAD 或工作区。命令列表来自 src/core/quality/protocol.ts:14、29–34。Apply 入口给出的 baseline 命令有效。test/core/quality/protocol.test.ts:66–78 核对了 CLI help，未比较生成 reference 的命令集合。",
+        "WARNING [config-command / Business Logic：移除 --artifact 后的用户入口] — README.md:120–124 链接的 docs/cli.md:48、479 和 docs/customization.md:30–50 仍指导用户使用已退役的 rules 和 --artifact，docs/multi-language.md:83–92 也以此验证配置。实际执行文档示例退出 1，返回 INVALID_ARGUMENT 和 unknown option '--artifact'。当前 CLI 拒绝该选项符合契约，需要更新的是公开示例。",
+        "QUESTION [extension-mechanism / Business Logic: “xirang extensions check [扩展名或目录]”] — 已启用 ./vendor/checks 且其合法声明名为 Audit 时，extensions check Audit 会查找项目根下的 Audit/extension.yaml 而失败；指定 ./vendor/checks 成功。见 src/commands/hooks.ts:4–9、src/core/hooks/manifest.ts:11–13。按同节明确的“内置扩展按名称引用，项目扩展按目录路径引用”判定，当前实现满足该有界读法。若验证入口也应接受已启用项目扩展的声明名，这个已有声明可以定位，当前命令尚未支持。"
+      ],
+      "recordedRevision": 8
     }
   ],
   "opt": null,

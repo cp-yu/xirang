@@ -30,7 +30,106 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [{
   },
 }, { fromVersion: 2, toVersion: 3, migrate: migrateHookConfig }];
 
-function migrateHookConfig(content: string) {
+// Literal headers and examples shipped by v2 setup. Match only whole YAML
+// comment tokens at column zero, never text inside user values.
+const v2SetupComments = [
+  {
+    field: 'configVersion',
+    header: `# configVersion: Configuration migration version, managed by setup/update; independent of CLI and workflow schema versions.
+# Scope: setup/update. Default: 2.`,
+    example: '',
+    replacement: `# configVersion: Configuration migration version, managed by setup/update; independent of CLI and workflow schema versions.
+# Scope: setup/update. Default: 3.`,
+  },
+  {
+    field: 'apply.defaultIsolation',
+    header: `# apply.defaultIsolation: Implementation isolation. Allowed: ask, branch, worktree, none.
+# Scope: Apply. Default: "ask".`,
+    example: '',
+    replacement: `# git.isolation: Implementation checkout selection. Allowed: ask, branch, worktree, none.`,
+  },
+  {
+    field: 'git.commitMessage.boundary',
+    header: `# git.commitMessage.boundary: Project-root relative POSIX path to a boundary commit template.
+# Scope: Git boundary commit. Optional; no additional requirement when absent.`,
+    example: `# git:
+#   commitMessage:
+#     boundary: docs/commit-boundary.md`,
+    replacement: `# git.commitGuide: Optional path to the project commit guidance file.`,
+  },
+  {
+    field: 'git.commitMessage.archive',
+    header: `# git.commitMessage.archive: Project-root relative POSIX path to an archive commit template.
+# Scope: Archive. Optional; no additional requirement when absent.`,
+    example: `# git:
+#   commitMessage:
+#     archive: docs/archive-commit.md`,
+    replacement: ``,
+  },
+  {
+    field: 'git.commitMessage.merge',
+    header: `# git.commitMessage.merge: Project-root relative POSIX path to a merge commit template.
+# Scope: Archive merge. Optional; no additional requirement when absent.`,
+    example: `# git:
+#   commitMessage:
+#     merge: docs/merge-summary.md`,
+    replacement: ``,
+  },
+  {
+    field: 'stageRules',
+    header: `# stageRules: Additive rules for the selected stage or internal role; absent or empty adds no obligation. Internal roles read their own keys and do not inherit Apply rules. Allowed: propose, explore, apply, archive, build, snack, reviewer, optimizer, experimenter.
+# Scope: matching stage or internal role only. Optional; no additional requirement when absent.`,
+    example: `# stageRules:
+#   explore:
+#     - Discuss one question at a time`,
+    replacement: `# hooks: Project guidance at registered hook points.
+# hooks:
+#   explore.before:
+#     - Discuss one question at a time`,
+  },
+  {
+    field: 'rules',
+    header: `# rules: Additive per-artifact string arrays, keyed by current schema artifact IDs; semantic-delta covers all four partitions. Allowed: proposal, semantic-delta, design, tasks.
+# Scope: matching artifact only. Optional; no additional requirement when absent.`,
+    example: `# rules:
+#   semantic-delta:
+#     - Preserve complete target content
+#   tasks:
+#     - Include observable verification outcomes`,
+    replacement: ``,
+  },
+];
+
+function refreshV2SetupComments(source: string) {
+  const tokens = new Map(yamlCommentTokens(source).map(token => [token.offset, token.source]));
+  const lines = source.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    offsets.push(offset);
+    offset += line.length;
+  }
+  const activeExamples = new Set<string>();
+  const result: string[] = [];
+  const matches = (start: number, block: string[]) => block.every((line, i) => tokens.get(offsets[start + i]) === line);
+  for (let i = 0; i < lines.length; i++) {
+    const entry = v2SetupComments.find(item => matches(i, item.header.split('\n')));
+    if (!entry) {
+      result.push(lines[i]);
+      continue;
+    }
+    const newline = lines[i].endsWith('\r\n') ? '\r\n' : '\n';
+    i += entry.header.split('\n').length - 1;
+    const example = entry.example.split('\n');
+    if (entry.example && matches(i + 1, example)) i += example.length;
+    else if (lines[i + 1]?.trimEnd() === entry.field + ':') activeExamples.add(entry.field);
+    if (entry.replacement) result.push(entry.replacement.replaceAll('\n', newline) + newline);
+  }
+  return { content: result.join(''), activeExamples };
+}
+
+function migrateHookConfig(originalContent: string) {
+  const { content, activeExamples } = refreshV2SetupComments(originalContent);
   const doc = versionDocument(content);
   const root = doc.contents;
   if (!isMap(root) || !root.range) throw new Error('Expected configuration mapping');
@@ -79,7 +178,7 @@ function migrateHookConfig(content: string) {
       }
       continue;
     }
-    if (root.flow || from.anchor || field.key.commentBefore || field.key.range[0] !== content.lastIndexOf('\n', field.key.range[0] - 1) + 1) {
+    if (root.flow || from.anchor || (field.key.commentBefore && !activeExamples.has(source)) || field.key.range[0] !== content.lastIndexOf('\n', field.key.range[0] - 1) + 1) {
       throw new Error(source + ': cannot safely move mapping with surrounding layout');
     }
     // Leave the file untouched when only part of a source mapping would move.
@@ -152,10 +251,10 @@ function migrateHookConfig(content: string) {
   return { content: result, changes };
 }
 
-function yamlComments(source: string): string[] {
-  const comments: string[] = [];
+function yamlCommentTokens(source: string) {
+  const comments: { offset: number; source: string }[] = [];
   function collect(token: CST.Token) {
-    if (token.type === 'comment') comments.push(token.source);
+    if (token.type === 'comment') comments.push(token);
     if ('items' in token) for (const item of token.items) {
       item.start.forEach(collect);
       if (item.key) collect(item.key);
@@ -170,7 +269,11 @@ function yamlComments(source: string): string[] {
     }
   }
   for (const token of new Parser().parse(source)) collect(token);
-  return comments.sort();
+  return comments;
+}
+
+function yamlComments(source: string): string[] {
+  return yamlCommentTokens(source).map(token => token.source).sort();
 }
 
 export function minimumSupportedConfigVersion(

@@ -4,9 +4,11 @@
 # Quality CLI
 
 Quality stores commit-bound Review opinions and wording clarification records by reviewKind, an explicit Opt disposition and a main-agent Seal in one .quality.json record (schemaVersion 5).
-The CLI assigns each opinion recordedRevision from its atomic CAS write revision. Multiple Opt opinions in one transaction share that revision and retain array order. It validates structure, write ordering, Git commits and post-Opt Review ancestry. Callers do not supply opinion revisions. It does not run tests, compare HEAD/workspace freshness, edit tasks.md or choose whether Opt is needed.
+`xirang quality baseline <change-name>` records or verifies the active Change’s Git checkout and base commit. Use `--include-dirty` to authorize existing unrelated edits at first entry.
+
+The CLI assigns each opinion recordedRevision from its atomic CAS write revision. Multiple Opt opinions in one transaction share that revision and retain array order. It validates structure, write ordering, Git commits and post-Opt Review ancestry. Callers do not supply opinion revisions. Opinion writes leave tests, workspace freshness checks, tasks.md and the Opt decision to the caller.
 {{quality-commands}}
-Exit 0: the opinion was recorded or status was read successfully
+Exit 0: the baseline was recorded or verified, an opinion was recorded, or status was read successfully
 Exit 1: a workflow prerequisite or referenced Git commit is missing
 Exit 2: the payload, revision, path or stored format was rejected
 
