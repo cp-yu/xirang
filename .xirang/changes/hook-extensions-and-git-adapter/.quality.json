@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 2,
+  "revision": 3,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -23,6 +23,28 @@
         "QUESTION [workspace-update / Business Logic: ‘保留仍适用值、context、hooks、decomposition、自定义文件、注释和排版’]：YAML 样式、锚点和注释位置可继续组合。本次按有限边界判断：普通块映射的父键行尾注释、子项注释，以及未修改字段的既有布局应保留；不要求从无法解析的 YAML 恢复用户意图。上述三组注释丢失都发生在这个边界内。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "85a663ee5578b19456e5c5d8d93f66526cf88fbc",
+      "result": "FAIL",
+      "summary": "首尾两次 review-check 返回同一 HEAD。D6 的文件封存与独立 Git 提交符合本轮裁决。实测 Seal、Candidate 提升和归档成功时均交付了对应 hook，既有归档查询只返回位置。仓库外 Git 记录也支持 branch、worktree、当前分支和 abandon 的已测结果。阻塞项包括迁移丢失用户内容、第三方扩展配置不可用、Apply 恢复绕过基线核对，以及 hook 工作面与登记表脱节。局部持久测试共 75 项通过。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留注释和无关字段排版] — 实际运行 update 时，`stageRules: {apply: [one]} # project instructions` 升至 v3，注释消失。同样复现于 `rules` 和 `apply`。块序列子键的行尾注释会移到新键下方；已有 `git.merge` 的缩进及注释前空格会改变；根为流式映射时，无关 `context` 的排版也会改变。普通标量 `defaultIsolation` 的注释能移到键上方，目标键冲突也能保留原文件。src/core/config-migration.ts:55–70、88–121 重新序列化映射，最终只比较解析值；test/core/config-v3-migration.test.ts:16–46 的样本不能发现这些变化。Recurs: 91e9e469111f394d5bb84d342f4c3cf74ef622ea。先前修正覆盖了块映射标题，尚未覆盖同一保证的上述输入。",
+        "QUESTION [workspace-update / Business Logic: “不能安全迁移时保留原文件和版本”] YAML 样式、缩进和注释位置可继续组合。本次按用户已裁定的可检边界判断：成功写回须保留受影响说明的文字与位置要求、无关字段的原布局；无法确认时允许拒绝并保留原字节及版本。上一项在常见合法输入上已经越过这条边界，无须扩大 YAML 支持范围才能纠正。",
+        "CRITICAL [design D7: 退役提交说明键由 check 建议删除，不自动迁移] — v2 配置中 `git.commitMessage.archive: archive-policy.md` 经实际 update 变为 `git: {}`，用户保存的路径从磁盘消失。src/core/config-migration.ts:74–78 删除整个 `commitMessage` 子树，覆盖 boundary、archive、merge 及其注释。普通读取按设计告警、省略有效值，见 src/core/project-config.ts:367–380。读取测试无法发现 update 主动删除原数据。",
+        "CRITICAL [extension-mechanism / Business Logic：项目扩展可声明自己的配置命名空间] — 临时项目启用声明 `configNamespace: demo` 的扩展后，`extensions check` 通过，知识文件也能读取；添加 `demo: {mode: quick}` 后，`config check` 将 `demo` 报为未知字段，`config project --select demo` 也拒绝。内置 `git` 的同类配置可用。src/core/hooks/load.ts:8–34 解析命名空间后不使用它，src/core/config-check.ts:31–45 和 src/commands/config.ts:32–42 仅识别核心 schema。`git grep -n configNamespace HEAD -- src` 仅命中声明解析这一处。现有测试使用无配置的项目扩展，不能证明两类扩展具备相同能力。",
+        "CRITICAL [apply-workflow / 记录 Change 基线：恢复时重新核对 checkout，自查时使用 changed-files] — 首次进入会运行 baseline，但生成的 Resume 指令要求跳过已完成步骤，并允许直接进入 Review、Opt、Seal 或 Output。恢复阶段在错误分支时可以据此跳过唯一的分支及根目录核对。另一个明确要求的入口也缺失：`git grep -n 'workspace changed-files' HEAD -- .pi/skills .xirang/references` 无结果，只有 Optimizer 获得该导航指令。见 .pi/skills/xirang-apply-change/SKILL.md:25–32、44–48。test/core/quality/engine.test.ts:56–71 证明调用 baseline 会拒绝错误分支，不能证明恢复工作面会调用它。",
+        "CRITICAL [design D2: 新增 hook 点只改中心表一行] — 登记一个显式点只会创建占位符解析函数；其 `location` 不参与生成，仍须另改对应 Markdown 才会产生读取指令。反过来，移动 Markdown 中的占位符会改变送达位置，而 CLI 与文档仍报告旧位置。见 src/core/templates/guidance-templates.ts:40–44、86–109，src/core/templates/guidance-source.ts:29–38，以及 guidance/references/propose/closing.md:6、21。当前已登记指令可在生成面找到。test/core/templates/guidance-source.test.ts:49–56 证明每个占位符至少使用一次，将两个 reference 的位置互换仍可通过。",
+        "CRITICAL [extension-mechanism / Business Logic：hooks.md 给出真实的先后关系] — `.xirang/hooks.md:18–31` 将 `optimizer.before` 排在 `opt.before` 前，还把 Snack、Apply、Archive、Build 连成必经链。实际 Opt 工作面先读取 `opt.before`，之后才委派 Optimizer，见 .xirang/references/quality/optimization.md:2–12。src/core/hooks/workspace.ts:34–37 直接按数组顺序连接所有点，无法表达独立阶段或可选角色。test/integration/hooks-command.test.ts:34–46 只比较文档在配置变化前后是否相同，错误顺序也保持相同。",
+        "CRITICAL [workspace-init / Business Logic：非 Git 项目的安装提示] — 在非 Git 临时目录运行 `setup --tools none --json` 成功，只收到旧的 CONFIG_GUIDANCE。用户没有收到 Apply、Quality 和交付归档需要 Git 的提示，完成提示也没有指向 `.xirang/hooks.md` 或介绍启用的扩展与 commitGuide。src/core/setup.ts:498–512 对各种目标输出同一段落。配置路径和三个配置命令已正确给出；只检查生成文件和默认值无法发现缺少这条诊断。",
+        "CRITICAL [workspace-update / Business Logic：生成的 YAML 说明位于对应键上方] — 新安装配置把 `git.isolation`、`git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `architecture.outline.definitionDepth` 的说明集中输出，随后越过 `extensions` 和 `hooks` 的示例，才输出实际嵌套键。src/core/config-prompts.ts:7–27 按字段先写注释，最后统一追加 architecture 与 git 映射。顶层 extensions 与可选 commitGuide 示例有对应说明；test/core/setup.test.ts:103–125 检查默认值，无法发现嵌套键的说明与位置分离。",
+        "CRITICAL [change-archive / Edge Cases and Exception Handling：非 Git 交付在任何写入前拒绝] — 对一份只有 proposal 的有效 Change，实测非 Git `--quick --yes` 在报告 Git 错误前已经创建 `.archive-lock-*` 与 `.record-write-lock`。正常返回时两者被清理，模型及活动 Change 保持原样。src/core/archive.ts:258–266、358–371 将 Git 预检放在两次创建目录之后。此为单次调用，不涉及并发归档。默认模式缺 Seal 可更早拒绝，abandon 按裁决无需 Git。仅比较调用前后文件树会漏掉这次写入。",
+        "WARNING [extension-mechanism / Key Acceptance Cases：非空完成 hook 随成功回执送达] — 在临时仓库实际观察到 Seal、Candidate 提升、默认归档都返回各自的非空 hook，Seal 与提升被拒时 stdout 为空，历史归档查询无 hook。持久测试仍缺少这组结果断言：`git grep -nE '(apply|build|archive)\\.after' HEAD -- test` 无匹配，test/commands/quality.test.ts:18–23、130–155 使用空扩展，test/commands/candidate-promote.test.ts:50–73 从核心函数验证提升。删掉成功回执中的 hooks 仍能通过这些检查。",
+        "QUESTION [extension-mechanism / Business Logic: “随 CLI 输出携带的点只在对应命令成功时”] 三个正常工作流入口均符合成功送达要求。另有主动查询入口：在未 Seal、未提升或未归档时，`hooks --read apply.after|build.after|archive.after` 也会返回完整指导，见 src/commands/hooks.ts:10–17、src/core/hooks/load.ts:12–16。若“送达”限定为工作流自动注入，此查询属于检查工具；若也约束主动读取，则三个点都绕过完成条件。本次仅按自动注入判定成功路径。",
+        "WARNING [cli / 输出协议：只读验证成功的输出格式] — `extensions check git --json` 实测退出 0，但 stdout 为纯文本 `Validated extensions: git`。src/commands/hooks.ts:4–9 不区分文本与 JSON，并在只有成功确认时固定打印一行。test/integration/hooks-command.test.ts:65–75 核对退出结果和配置字节，未核对成功输出。"
+      ],
+      "recordedRevision": 3
     }
   ],
   "opt": null,

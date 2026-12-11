@@ -14,8 +14,6 @@ writePolicy: agent-authored
 validation:
   - xirang validate --change <name> --json
 ---
-{{hook-tasks-before}}
-
 Create a goal-level task list for Apply. Each goal identifies an intended outcome and references the Contract Sections it delivers. Do not prescribe files, tests, test actions, commands, implementation steps, or ordinary technical ordering; Apply derives these from current repository evidence.
 
 **Required structure:**
@@ -42,7 +40,6 @@ Example:
   - Contract: `cli` / Section "保持非交互输出简洁"
   - Verify: Covers bulk validation only; validation results and exit codes stay unchanged in both modes.
 ```
-
 
 ## Template
 

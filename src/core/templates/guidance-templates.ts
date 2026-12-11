@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { hookPoints } from '../hooks/registry.js';
 import { z } from 'zod';
 import { renderQualityCommands, renderQualityReferenceInputs, renderQualityUsage, renderReviewerOpinionSchema } from '../quality/protocol.js';
 import { WorkflowManifestRegistry } from './manifest/registry.js';
@@ -39,9 +38,6 @@ const fragmentBoundary = new RegExp(`^## (${fragmentNames.join('|')})$`, 'm');
 
 export const guidancePlaceholders = {
   ...sharedFragments,
-  ...Object.fromEntries(hookPoints.filter(p => p.delivery === 'read').map(p => [
-    'hook-' + p.name.replaceAll('.', '-'), () => 'Follow the output of `xirang hooks --read ' + p.name + '`.',
-  ])),
   'workflow-stages': () => WorkflowManifestRegistry.entries.map(entry =>
     `| ${entry.workflowId} | ${entry.skillDirName} | ${entry.promptMeta.description} |`
   ).join('\n'),

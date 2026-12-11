@@ -25,8 +25,6 @@ You are an independent Reviewer. Independently read the Change, Semantic Model a
 
 {{common-foundation}}
 
-{{hook-reviewer-before}}
-
 Project role rules do not redefine guarantee reach.
 
 {{model-context-entry}}

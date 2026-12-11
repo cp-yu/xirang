@@ -55,7 +55,6 @@ For business-specification Kinds and Contracts, follow project-root file `.xiran
 
 Route motivation to `proposal.md`, decisions to `design.md`, and implementation work to `tasks.md`. Validate with the commands from `definition.validation`, and do not add placeholders, empty Delta sections, or process notes to authored units.
 
-
 ## Template
 
 <!-- elements/<identity>.md -->

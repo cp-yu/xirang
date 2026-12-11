@@ -29,7 +29,9 @@ it('installs the default Git extension and keeps core guidance independent of ex
   const config = path.join(root, '.xirang', 'config.yaml');
   await fs.unlink(config);
   const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
-  await cliRun('setup', '--tools', 'pi');
+  const setup = await cliRun('setup', '--tools', 'pi', '--json');
+  expect(setup.stderr).toContain('GIT_CHECKOUT_REQUIRED');
+  expect(setup.stderr).toContain('.xirang/hooks.md');
   expect((await run('--read', 'apply.before')).stdout).toContain('isolation-worktree.md');
   const doc = () => fs.readFile(path.join(root, '.xirang', 'hooks.md'), 'utf8');
   const original = await doc();
@@ -67,9 +69,21 @@ it('checks a disabled extension independently and checks all files only for the 
   const config = path.join(root, '.xirang', 'config.yaml');
   const bytes = stringify({ extensions: ['./first'] });
   await fs.writeFile(config, bytes);
-  await check('./second');
+  expect(JSON.parse((await check('./second', '--json')).stdout)).toEqual({ extensions: ['./second'] });
   await fs.unlink(path.join(root, 'second', 'entry.md'));
   await check();
   await expect(check('./second')).rejects.toMatchObject({ stdout: '', stderr: expect.stringContaining('entry.md') });
   expect(await fs.readFile(config, 'utf8')).toBe(bytes);
+});
+
+it('projects the enabled project extension namespace and validates its configuration', async () => {
+  const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
+  await cliRun('setup', '--tools', 'none');
+  await fs.writeFile(path.join(root, 'first', 'extension.yaml'), stringify({ name: 'first', configNamespace: 'demo', hooks: {} }));
+  const config = path.join(root, '.xirang', 'config.yaml');
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first'], demo: { mode: 'quick', limit: 2 } }));
+  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout)).toMatchObject({ valid: true, effective: { demo: { mode: 'quick', limit: 2 } } });
+  expect(JSON.parse((await cliRun('config', 'project', '--select', 'demo.mode', '--json')).stdout)).toEqual({ demo: { mode: 'quick' } });
+  await fs.writeFile(config, stringify({ configVersion: 3, extensions: [], demo: { mode: 'quick' } }));
+  await expect(cliRun('config', 'check', '--json')).rejects.toMatchObject({ stderr: expect.stringContaining('Unknown field demo') });
 });

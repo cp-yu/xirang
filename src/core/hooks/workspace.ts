@@ -34,7 +34,12 @@ export async function installGitExtension(root: string) {
 export async function syncHookDocumentation(root: string) {
   const rows = hookPoints.map(p => [p.name, p.guarantee, p.location].join(' | '));
   const body = ['# Project hooks', '', 'Point | Guarantee | Delivery', '--- | --- | ---', ...rows, '',
-    'Workflow: ' + hookPoints.map(p => p.name).join(' → '), '',
+    'Workflow delivery (points can be previewed at any time):',
+    '- Intent-first: explore.before → explore.self-review.before → explore.after; propose.before → artifact hooks as needed → propose.self-review.before → propose.after.',
+    '- Implementation-first: snack.before → snack.after.',
+    '- Apply: apply.before → apply.self-review.before before each Review → reviewer.before. Optional optimization: opt.before → optimizer.before when delegated. Closure: seal.before → apply.after on successful Seal.',
+    '- Archive: archive.before → archive.after on new archive. Build: build.before → build.after on promotion.',
+    '- experimenter.before applies whenever an Experimenter accepts an assignment.', '',
     'Run `xirang hooks` for current sources and `xirang extensions check` to validate enabled extensions.', '',
     'Project configuration:', '```yaml', 'extensions: [git, ./my-extension]', 'hooks:', '  explore.before: ["Read the project brief."]', '```', '',
     'Extension manifest (extension.yaml):', '```yaml', 'name: my-extension', 'hooks:', '  explore.before: brief.md', '```', '',

@@ -16,7 +16,7 @@ import { validateChangeName } from '../utils/change-utils.js';
 import { assertRegularDirectories } from './record/paths.js';
 import { listBoundRecords, withRecordWriteLock } from './record/workspace.js';
 import { isInteractive } from '../utils/interactive.js';
-import { checkArchivePaths } from './archive-git.js';
+import { archiveCheckout, checkArchivePaths } from './archive-git.js';
 import { hookOutputText, readOutputHook } from './hooks/load.js';
 
 export interface ArchiveMoveFileSystem {
@@ -356,6 +356,7 @@ export class ArchiveCommand {
     };
     let movedRecords: string[] = [];
     const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {
+      const checkout = prepared ? await archiveCheckout(projectRoot) : undefined;
       await withArchiveLock(changesDir, () => withRecordWriteLock(projectRoot, async () => {
         const current = await fs.lstat(changeDir).catch((error: NodeJS.ErrnoException) => {
           if (error.code !== 'ENOENT') throw error;
@@ -368,7 +369,7 @@ export class ArchiveCommand {
         const records = await listBoundRecords(projectRoot, changeName!, message => diagnostic(message, 'INVALID_RECORD_ROUTING', options.json));
         const boundRecords = records.map(record => record.absolutePath);
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
-        if (prepared) await checkArchivePaths(projectRoot, changeDir, boundRecords);
+        if (checkout) await checkArchivePaths(checkout, changeDir, boundRecords);
         const created: string[] = [];
         try {
           for (const directory of historyParents) {

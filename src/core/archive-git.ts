@@ -1,8 +1,11 @@
 import path from 'node:path';
 import { dirtyPaths, gitOutput } from './quality/baseline.js';
 
-export async function checkArchivePaths(root: string, change: string, records: string[]) {
-  const checkout = (await gitOutput(root, ['rev-parse', '--show-toplevel'])).trimEnd();
+export async function archiveCheckout(root: string) {
+  return (await gitOutput(root, ['rev-parse', '--show-toplevel'])).trimEnd();
+}
+
+export async function checkArchivePaths(checkout: string, change: string, records: string[]) {
   const relative = (base: string, file: string) => path.relative(base, file).split(path.sep).join('/');
   const allowed = new Set(records.map(file => relative(checkout, file)));
   const prefix = relative(checkout, change) + '/';

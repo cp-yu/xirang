@@ -1852,7 +1852,10 @@ it('returns the matching history after a same-day reuse of the exact Change name
     return JSON.parse(result.stdout);
   };
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'First delivered version.' });
+  await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {archive.after: [archived]}\n');
+  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Configure completion hook', '--', '.xirang/config.yaml'], { cwd: root });
   const delivery = await archive('--quick');
+  expect(delivery.hooks).toEqual({ 'archive.after': expect.stringContaining('archived') });
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'Second abandoned version.' });
   const abandonment = await archive('--abandon');
   expect(await archive('--abandon')).toEqual({ archive: abandonment.archive, alreadyArchived: true });

@@ -1,3 +1,4 @@
+import { extensionNamespaces } from './hooks/manifest.js';
 import { diagnostic } from '../utils/output.js';
 import { readFileSync } from 'fs';
 import path from 'path';
@@ -133,7 +134,8 @@ export const ProjectConfigSchema = z.object({
 
 });
 
-export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
+export const extensionConfigValues = Symbol('extensionConfigValues');
+export type ProjectConfig = z.infer<typeof ProjectConfigSchema> & { [extensionConfigValues]?: Record<string, unknown> };
 
 const emittedRuleWarnings = new Set<string>();
 
@@ -210,7 +212,7 @@ export function readProjectConfig(projectRoot: string, warn: (message: string) =
   try {
     const { raw, warnings } = parseProjectConfigYaml(readFileSync(configPath, 'utf-8'));
     for (const warning of warnings) warn(warning.message);
-    return interpretProjectConfig(raw, warn);
+    return interpretProjectConfig(raw, warn, projectRoot);
   } catch (error) {
     warn(`Failed to parse .xirang/config.yaml: ${error instanceof Error ? error.message : String(error)}`);
     return null;
@@ -227,7 +229,7 @@ export function parseProjectConfigYaml(content: string) {
 }
 
 /** Validate independent fields from an already-read configuration snapshot. */
-export function interpretProjectConfig(raw: unknown, warn: (message: string) => void): ProjectConfig | null {
+export function interpretProjectConfig(raw: unknown, warn: (message: string) => void, projectRoot?: string): ProjectConfig | null {
   if (!isPlainRecord(raw)) {
     warn(`.xirang/config.yaml is not a valid YAML object`);
     return null;
@@ -428,6 +430,13 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
     }
   }
 
+  if (projectRoot) {
+    for (const key of extensionNamespaces(projectRoot, config.extensions ?? ['git'])) {
+      if (Object.hasOwn(raw, key) && !Object.hasOwn(ProjectConfigSchema.shape, key) && !(key in Object.prototype)) {
+        (config[extensionConfigValues] ??= Object.create(null))[key] = raw[key];
+      }
+    }
+  }
   // Return partial config even if some fields failed
-  return Object.keys(config).length > 0 ? (config as ProjectConfig) : null;
+  return Reflect.ownKeys(config).length > 0 ? (config as ProjectConfig) : null;
 }

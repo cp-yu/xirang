@@ -109,3 +109,9 @@
   - Verify: `AGENTS.md` 的 Definition Hierarchy 与 Realization 段落含 Extensions；本仓库 `.xirang/config.yaml` 为 configVersion 3，反思规则位于 `hooks["apply.after"]` 并采用 design D10 措辞，`git.commitGuide` 指向 `~/.codex/skills/git-commit-reasons/SKILL.md`；`xirang update --force` 后所有登记的显式读取入口都有指令。
 
 ## Required Corrections
+
+- [x] [artifact_fix] 明确所有登记点可随时预览，自动交付仍遵循各点约定。
+- [x] [code_fix] 迁移保留说明、无关字段布局及退役提交配置；无法安全迁移时保留原文件。
+- [x] [code_fix] 使启用扩展的配置命名空间可检查、可投影，安装回执和生成配置准确说明配置入口。
+- [x] [code_fix] 由登记位置生成读取指令并说明阶段与可选委派的先后关系，在恢复和自查入口核对基线与改动范围。
+- [x] [code_fix] 在非 Git 交付创建锁前拒绝，扩展检查和成功状态转换按约定输出。

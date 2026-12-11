@@ -617,6 +617,10 @@ entries:
     nature: informative
     decision: accepted
     content: 本次不处理并发问题及 Windows 专项修改或专项验证；保留旧审查意见。
+  - identity: hook-preview
+    nature: normative
+    decision: accepted
+    content: 允许用户和 Agent 随时用 hooks --read 预览已登记点的指导，包括 Seal、Candidate 提升、归档之前读取 apply.after、build.after、archive.after。主动读取只显示指导。工作流在约定时机自动交付；用户与 Agent 按约定使用内容，预览不执行操作或证明操作已完成。
 structure:
   elements:
     - identity: extensions

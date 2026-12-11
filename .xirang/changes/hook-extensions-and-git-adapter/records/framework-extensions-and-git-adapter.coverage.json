@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "framework-extensions-and-git-adapter.md",
-  "sourceVersion": "eca7f7e58892e00864c3e09a6f8f347c39db45120c77426b516f8de5285d7254",
-  "targetFingerprint": "591faf209269b550aa20f1895a8a069edf2ebc96510e351b981d52dc2614151f",
-  "recordedAt": "2026-12-11T02:47:48.175Z",
+  "sourceVersion": "8d2837d0af93b58aaaf55f2c8dc31deb9cb2af0e0a522e6e08a10baddfc016cf",
+  "targetFingerprint": "aa7bea78903087e52a6f705c3d811a17ca911c164d2acea133de5fa264abff67",
+  "recordedAt": "2026-12-11T03:49:06.380Z",
   "entries": [
     {
       "identity": "change-goal",
@@ -7962,6 +7962,28 @@
           }
         }
       ]
+    },
+    {
+      "identity": "hook-preview",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "所有登记点可提前主动读取，包括三个完成点",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "用户和 Agent SHALL 可随时通过 `hooks --read` 主动预览所有登记点，包括在 Seal、Candidate 提升、归档前分别读取 `apply.after`、`build.after`、`archive.after`。"
+        },
+        {
+          "detail": "只显示指导；按约定使用，自动交付保留时机",
+          "location": {
+            "element": "extension-mechanism",
+            "section": "Business Logic"
+          },
+          "quote": "预览只显示指导，不执行操作或证明操作已完成；用户和 Agent 按约定使用内容，自动交付仍遵循登记时机。"
+        }
+      ]
     }
   ],
   "baseline": [
@@ -9493,5 +9515,5 @@
       "value": null
     }
   ],
-  "checksum": "57fad4baea86ad2c839f83ba2c1995983c1a62bc019910f30b04000692382a39"
+  "checksum": "aeb50539a5851b645137003e0cb23daafa08ad37d86e5324fef070a7cca67941"
 }

@@ -1,33 +1,67 @@
-export interface HookPoint {
+interface Placement {
+  file: string;
+  position: 'start' | 'end' | 'before' | 'after';
+  anchor?: string;
+}
+
+interface HookPoint {
   name: string;
   guarantee: string;
   location: string;
   delivery: 'read' | 'output';
+  placements: Placement[];
 }
 
-function read(name: string, guarantee: string, location: string): HookPoint {
-  return { name, guarantee, location, delivery: 'read' };
+function read(name: string, guarantee: string, ...placements: Placement[]): HookPoint {
+  const location = placements.map(p => `${p.file} (${p.position}${p.anchor ? ' ' + p.anchor : ''})`).join(', ');
+  return { name, guarantee, location, delivery: 'read', placements };
 }
-function stage(name: string) { return read(name + '.before', 'Stage selected, before work begins', name + ' skill entry'); }
+function stage(name: string, skill = name, ...extra: Placement[]) {
+  return read(name + '.before', 'Stage selected, before work begins',
+    { file: `skills/${skill}.md`, position: 'after', anchor: '{{common-prerequisite}}' }, ...extra);
+}
 function done(name: string, location: string, guarantee: string): HookPoint {
-  return { name: name + '.after', guarantee, location, delivery: 'output' };
+  return { name: name + '.after', guarantee, location, delivery: 'output', placements: [] };
 }
+const reference = (file: string, position: Placement['position'], anchor?: string): Placement => ({ file: `references/${file}.md`, position, anchor });
 export const hookPoints = [
-  stage('explore'), read('explore.self-review.before', 'Before Design Summary checks', 'explore/summary.md: Before a ready Summary'),
-  read('explore.after', 'Design Summary is ready for handoff', 'explore/summary.md: handoff'),
-  stage('propose'), ...['proposal','design','semantic-delta','tasks'].map(id => read(id + '.before', 'Before writing this artifact', 'artifacts/' + id + '.md')),
-  read('propose.self-review.before', 'Before closing consistency checks', 'propose/closing.md: step 10'),
-  read('propose.after', 'Closing status reported', 'propose/closing.md: after step 12'),
-  stage('snack'), read('snack.after', 'Before the closing summary', 'snack skill: closing'),
-  stage('apply'), read('apply.self-review.before', 'Before checks for any Review assignment', 'apply/implementation.md: pre-delegation checks'),
-  ...['reviewer','optimizer','experimenter'].map(id => read(id + '.before', 'Internal role assignment accepted', id + ' role entry')),
-  read('opt.before','Optimization prerequisites met','quality/optimization.md: after title'),
-  read('seal.before','Seal prerequisites met','quality/seal.md: after title'),
-  done('apply','xirang quality seal','Seal written successfully'), stage('archive'),
-  done('archive','xirang archive','Archive completed; output includes mode'), stage('build'),
-  done('build','xirang candidate promote','Candidate promoted successfully'),
+  stage('explore'),
+  read('explore.self-review.before', 'Before Design Summary checks', reference('explore/summary', 'before', 'Before a ready Summary:')),
+  read('explore.after', 'Design Summary ready for handoff', reference('explore/summary', 'end')),
+  stage('propose', 'propose', reference('apply/design-revision', 'before', 'Before updating the Record')),
+  ...['proposal', 'design', 'semantic-delta', 'tasks'].map(id => read(id + '.before', 'Before writing this artifact', reference('artifacts/' + id, 'start'))),
+  read('propose.self-review.before', 'Before closing consistency checks', reference('propose/closing', 'before', '10. Run the closing')),
+  read('propose.after', 'Closing status reported', reference('propose/closing', 'end')),
+  stage('snack'), read('snack.after', 'Before the closing summary', reference('snack/reconcile', 'before', '14. Finish')),
+  stage('apply', 'apply-change'),
+  read('apply.self-review.before', 'Before checks for any Review assignment', reference('apply/implementation', 'before', '- Use `xirang workspace changed-files')),
+  read('reviewer.before', 'Reviewer assignment accepted', { file: 'agents/reviewer.md', position: 'after', anchor: '{{common-foundation}}' }),
+  read('opt.before', 'Optimization prerequisites met', reference('quality/optimization', 'after', '# Apply Step 4:')),
+  read('optimizer.before', 'Optimizer assignment accepted', { file: 'agents/optimizer.md', position: 'after', anchor: '{{common-foundation}}' }),
+  read('seal.before', 'Seal prerequisites met', reference('quality/seal', 'after', '# Apply Step 5:')),
+  done('apply', 'xirang quality seal', 'Seal written successfully'),
+  stage('archive', 'archive-change'), done('archive', 'xirang archive', 'Archive completed; output includes mode'),
+  stage('build'), done('build', 'xirang candidate promote', 'Candidate promoted successfully'),
+  read('experimenter.before', 'Experimenter assignment accepted', { file: 'agents/experimenter.md', position: 'after', anchor: '## Inputs and authority' }),
 ];
 export const hookNames = hookPoints.map(point => point.name);
 export function assertHookName(name: string) {
   if (!hookNames.includes(name)) throw new Error('Unknown hook ' + name + '. Valid points: ' + hookNames.join(', '));
+}
+
+export function insertHookInstructions(file: string, body: string): string {
+  const lines = body.split(/\r?\n/);
+  for (const { name, placements } of hookPoints) {
+    for (const placement of placements.filter(p => p.file === file)) {
+      let index = placement.position === 'start' ? 0 : lines.length;
+      if (placement.anchor) {
+        const matches = lines.flatMap((line, i) => line.startsWith(placement.anchor!) ? [i] : []);
+        if (matches.length !== 1) throw new Error(`Expected one hook anchor for ${name} in ${file}: ${placement.anchor}`);
+        index = matches[0] + (placement.position === 'after' ? 1 : 0);
+      }
+      const instruction = 'Follow the output of `xirang hooks --read ' + name + '`.';
+      lines.splice(index, 0, ...(index && lines[index - 1] ? [''] : []), instruction, ...(lines[index] ? [''] : []));
+    }
+  }
+  return lines.join(body.includes('\r\n') ? '\r\n' : '\n');
 }

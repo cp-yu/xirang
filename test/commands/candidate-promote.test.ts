@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runCLI } from '../helpers/run-cli.js';
 import { recordCoverage } from '../../src/core/record/coverage.js';
 import { createRecord, updateRecord } from '../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
@@ -97,7 +98,10 @@ describe('Candidate promotion', () => {
 
     expect(validation.diff!.summary.ADDED).toBeGreaterThan(0);
 
-    await promoteCandidate(root, validation.reviewDigest!);
+    await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {build.after: [promoted]}\n');
+    const result = await runCLI(['candidate', 'promote', '--digest', validation.reviewDigest!, '--json'], { cwd: root });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).hooks).toEqual({ 'build.after': expect.stringContaining('promoted') });
 
     expect(await exists(candidate)).toBe(false);
     for (const partition of SEMANTIC_PARTITIONS) {

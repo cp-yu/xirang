@@ -51,6 +51,7 @@ describe('ArchiveCommand', () => {
     
     archiveCommand = new ArchiveCommand();
     // Filesystem fault-injection tests exercise the move transaction independently of Git.
+    vi.spyOn(archiveGit, 'archiveCheckout').mockResolvedValue(tempDir);
     vi.spyOn(archiveGit, 'checkArchivePaths').mockResolvedValue(undefined);
   });
 
@@ -126,8 +127,21 @@ describe('ArchiveCommand', () => {
     if (mode === 'abandon') expect(await readSyncModelTree(tempDir)).toEqual(before);
   });
 
+  it('rejects a non-Git delivery before creating archive or record locks', async () => {
+    vi.mocked(archiveGit.archiveCheckout).mockRestore();
+    const dir = path.join(tempDir, '.xirang', 'changes', 'demo');
+    await fs.mkdir(dir);
+    await fs.writeFile(path.join(dir, 'proposal.md'), 'Example');
+    const claim = vi.spyOn(fs, 'mkdtemp');
+    const mkdir = vi.spyOn(fs, 'mkdir');
+    await expect(archiveCommand.execute('demo', { yes: true, quick: true })).rejects.toThrow(/Git checkout query failed/);
+    expect(claim).not.toHaveBeenCalled();
+    expect(mkdir).not.toHaveBeenCalled();
+  });
+
   it('rejects unrelated staged paths, preserves HEAD and index on delivery even if a later Git commit fails', async () => {
     const name = 'git-archive-rollback';
+    vi.mocked(archiveGit.archiveCheckout).mockRestore();
     vi.mocked(archiveGit.checkArchivePaths).mockRestore();
     const dir = await writeSemanticArchiveFixture(name);
     const record = await confirmedArchiveRecord('bound.md', name);
@@ -1577,6 +1591,7 @@ git:
 
     it('rejects a completely empty Change before writing, but can abandon it', async () => {
       const name = 'empty-tree';
+      vi.mocked(archiveGit.archiveCheckout).mockRestore();
       vi.mocked(archiveGit.checkArchivePaths).mockRestore();
       const dir = path.join(tempDir, '.xirang', 'changes', name);
       await fs.mkdir(path.join(dir, 'nested', 'empty'), { recursive: true });
@@ -1601,6 +1616,7 @@ git:
 
     it.each(['proposal', 'record'])('delivers a Change containing only a %s without tasks or Delta', async artifact => {
       const name = 'minimal-change';
+      vi.mocked(archiveGit.archiveCheckout).mockRestore();
       vi.mocked(archiveGit.checkArchivePaths).mockRestore();
       const dir = path.join(tempDir, '.xirang', 'changes', name);
       await fs.mkdir(dir);

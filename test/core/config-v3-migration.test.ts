@@ -45,3 +45,22 @@ it('preserves comments on migrated map headers as standalone lines and leaves si
   expect(migrated.split('\n')).toContain(merge);
   expect(parse(migrated).git).toEqual({ merge: { strategy: 'squash' }, isolation: 'worktree' });
 });
+
+it('moves flow and block header comments above migrated keys and preserves untouched siblings byte for byte', () => {
+  const sibling = '    merge: {strategy: squash}    # local layout';
+  const retired = '    commitMessage: {archive: archive-policy.md}  # manual review';
+  fs.writeFileSync(file, ['configVersion: 2', 'stageRules: {apply: [one]} # stage policy', 'rules:', '  tasks: # task policy', '    - two', 'apply: {defaultIsolation: none} # isolation', 'git:', sibling, retired, ''].join('\n'));
+  expect(migrateProjectConfigDefaults(root).status).toBe('updated');
+  const result = fs.readFileSync(file, 'utf8');
+  expect(result).toContain(sibling + '\n' + retired + '\n');
+  for (const [comment, key] of [['stage policy', 'apply.before'], ['task policy', 'tasks.before'], ['isolation', 'isolation']]) {
+    expect(result).toMatch(new RegExp('# ' + comment + '\\n +'+ key + ':'));
+  }
+});
+
+it('preserves a flow root verbatim when relocating its rules would require reformatting', () => {
+  const source = '{ configVersion: 2, context:   "user text", stageRules: {apply: [one]} } # keep\n';
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root).status).toBe('skipped');
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
+});

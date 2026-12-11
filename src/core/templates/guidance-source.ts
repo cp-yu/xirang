@@ -1,3 +1,4 @@
+import { insertHookInstructions } from '../hooks/registry.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,5 +38,6 @@ export function assembleGuidance(source: GuidanceBody, manifest: PlaceholderMani
       return whole.slice(0, whole.indexOf('{{')) + content;
     });
   }
-  return expand(source, []);
+  const file = path.relative(GUIDANCE_DIR, source.sourcePath).split(path.sep).join('/');
+  return expand({ ...source, body: insertHookInstructions(file, source.body) }, []);
 }

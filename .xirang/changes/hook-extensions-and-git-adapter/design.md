@@ -36,7 +36,7 @@
 
 - **形式**：只追加，词汇只有 `before` / `after`。点覆盖阶段（explore、propose、build、snack、apply、archive，含 Quality 子阶段 opt、seal）、阶段内收尾自查（`explore|propose|apply.self-review.before`）、内部角色（reviewer、optimizer、experimenter）与制品（proposal、design、tasks、semantic-delta）。阶段 `.after` 只设在有可靠完成触发点的阶段；不设 `review.before`（被 `apply.self-review.before` 覆盖）。替换语义不进入 hook：替换在 `before`/`after` 点上没有对象，且以后若需要再统一纳入扩展。
 - **hook 表**：代码中的一张表登记每个点的名称、框架此时保证、送达方式与位置；生成、读取、文档与测试共用。新增点只改一行。
-- **送达**：每个显式读取点都在登记位置生成读取指令，与扩展是否启用、该点是否有内容无关。读取时先验证启用扩展的声明及本点引用；失败非零退出，不输出部分指导，诊断指出 hook 点、扩展、相关路径与原因，并提示 Agent 告知用户。验证通过后按合并顺序输出，合法空点成功返回空。包括从空变为非空在内，任何内容变化都无需 update。`apply.after`、`build.after`、`archive.after` 随 `quality seal`、`candidate promote`、`archive` 的成功输出携带，使完成后内容只在 CLI 确认成功后出现。
+- **送达**：每个显式读取点都在登记位置生成读取指令，与扩展是否启用、该点是否有内容无关。读取时先验证启用扩展的声明及本点引用；失败非零退出，不输出部分指导，诊断指出 hook 点、扩展、相关路径与原因，并提示 Agent 告知用户。验证通过后按合并顺序输出，合法空点成功返回空。包括从空变为非空在内，任何内容变化都无需 update。`apply.after`、`build.after`、`archive.after` 随 `quality seal`、`candidate promote`、`archive` 的成功输出携带，使工作流只在 CLI 确认成功后自动交付。用户与 Agent 可随时主动预览任何点，按约定使用指导。
 - **顺序**：同一点先按 `extensions:` 顺序拼接，再追加项目 `hooks:`；每段带来源标题 `**Additional guidance from \`<source>\`:**`。注入只增加指导，不能放宽 Philosophy 第 5 条列出的不可偏离项。
 - **时机**：`.before` 内容从该点起适用；需要先完成的前置动作由注入内容自行写明，不设统一的「先完成」规则（`.before` 同时承载全程指导，统一规则会误读后者）。
 - **更正**：取证发现 CLI 不注册 `instructions` 命令，制品 `.before` 改为与其他点相同，在 `.xirang/references/artifacts/<id>.md` 生成读取指令；`config project --artifact` 只为过滤 rules 存在，随 rules 迁出而移除。

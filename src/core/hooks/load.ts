@@ -1,11 +1,9 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { parse } from 'yaml';
-import { z } from 'zod';
+import { readExtensionManifest, extensionDirectory } from './manifest.js';
 import { assertHookName, hookPoints } from './registry.js';
 import { readProjectConfig, type ProjectConfig } from '../project-config.js';
 
-const manifest = z.object({ name: z.string().trim().min(1), hooks: z.record(z.string(), z.string().trim().min(1)), configNamespace: z.string().trim().min(1).optional() }).strict();
 export interface HookSection { source: string; content: string }
 type HookConfig = Pick<ProjectConfig, 'extensions' | 'hooks'> | null;
 
@@ -15,12 +13,12 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   const sections = new Map(points.map(p => [p.name, [] as HookSection[]]));
   const extensions = config?.extensions ?? ['git'];
   for (const ref of extensions) {
-    const directory = ref === 'git' ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
+    const directory = extensionDirectory(root, ref);
     const filename = path.join(directory, 'extension.yaml');
     const report = (error: unknown, point?: string) => onError(new Error('Cannot read extension ' + ref + (point ? ' for hook ' + point : '') + ' (' + filename + '): ' + (error as Error).message + '. Inform the user.', { cause: error }));
-    let ext: z.infer<typeof manifest>;
+    let ext: ReturnType<typeof readExtensionManifest>;
     try {
-      ext = manifest.parse(parse(await readFile(filename, 'utf8')));
+      ext = readExtensionManifest(directory);
     } catch (error) {
       report(error, only);
       continue;
@@ -64,5 +62,5 @@ export function hookOutputText(hooks: Record<string, string> | undefined) {
   return hooks && ['hooks:', ...Object.entries(hooks).map(([name, body]) => name + ':\n' + body)].join('\n');
 }
 export function describeHooks({ extensions, sections }: Awaited<ReturnType<typeof loadHooks>>) {
-  return { extensions, points: hookPoints.map(point => ({ ...point, sources: (sections.get(point.name) ?? []).map(s => s.source) })) };
+  return { extensions, points: hookPoints.map(({ name, guarantee, delivery, location }) => ({ name, guarantee, delivery, location, sources: (sections.get(name) ?? []).map(s => s.source) })) };
 }

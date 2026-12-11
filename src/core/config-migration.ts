@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { isAlias, isMap, isScalar, parseDocument, Scalar, visit, Document, YAMLMap } from 'yaml';
+import { type CST, Parser, isCollection, isNode, isAlias, isMap, isScalar, parseDocument, Scalar, visit, Document, YAMLMap } from 'yaml';
 import { CURRENT_CONFIG_VERSION, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from './project-config.js';
 import { inspectConfigValues } from './config-check.js';
 import { projectConfigPath } from './project-config-path.js';
@@ -33,93 +33,109 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [{
 function migrateHookConfig(content: string) {
   const doc = versionDocument(content);
   const root = doc.contents;
-  if (!isMap(root)) throw new Error('Expected configuration mapping');
+  if (!isMap(root) || !root.range) throw new Error('Expected configuration mapping');
   const changes: string[] = [];
-  const touched = new Set<string>();
-  const original = new Map(root.items.map(pair => [String(pair.key), pair]));
-  const existingChildren = new Map(root.items.flatMap(pair => isMap(pair.value) ? [[String(pair.key), new Set(pair.value.items)] as const] : []));
   const newline = content.includes('\r\n') ? '\r\n' : '\n';
-  function move(source: string, target: string, name: (key: string) => string | undefined) {
-    if (!doc.has(source)) return;
-    const from = doc.get(source, true);
-    if (!isMap(from)) throw new Error(source + ': expected mapping');
-    for (const pair of [...from.items]) {
-      if (!isScalar(pair.key) || typeof pair.key.value !== 'string') throw new Error(source + ': expected field name');
+  const edits: { start: number; end: number; text: string }[] = [];
+  const additions = new Map<string, YAMLMap>();
+  const expected = doc.toJS();
+  for (const [source, target] of [['stageRules', 'hooks'], ['rules', 'hooks'], ['apply', 'git']]) {
+    const field = root.items.find(pair => String(pair.key) === source);
+    if (!field) continue;
+    const from = field.value;
+    if (!isMap(from) || !from.range || !isScalar(field.key) || !field.key.range) throw new Error(source + ': expected explicit mapping');
+    if (source === 'apply' && !from.has('defaultIsolation')) continue;
+    if (root.flow || from.anchor || field.key.commentBefore || field.key.range[0] !== content.lastIndexOf('\n', field.key.range[0] - 1) + 1) {
+      throw new Error(source + ': cannot safely move mapping with surrounding layout');
+    }
+    // Leave the file untouched when only part of a source mapping would move.
+    if (source === 'apply' && from.items.length !== 1) throw new Error('apply: cannot preserve sibling layout');
+    const added = additions.get(target) ?? new YAMLMap();
+    additions.set(target, added);
+    expected[target] ??= {};
+    for (const [index, original] of from.items.entries()) {
+      const pair = original.clone();
+      if (!isScalar(pair.key) || typeof pair.key.value !== 'string' || !isNode(pair.value)) throw new Error(source + ': expected named field with value');
       const key = pair.key.value;
-      const next = name(key);
-      if (!next) continue;
-      if (!doc.has(target)) doc.set(target, new YAMLMap());
-      const dest = doc.get(target, true);
-      if (!isMap(dest)) throw new Error(target + ': expected mapping');
-      if (dest.has(next)) throw new Error(target + '.' + next + ': destination already exists');
-      // A map header's inline comment belongs to the value node, not its key.
-      if (from.items.every(item => isScalar(item.key) && name(String(item.key.value))) && from.commentBefore) {
-        pair.key.commentBefore = [from.commentBefore, pair.key.commentBefore].filter(Boolean).join('\n');
-        from.commentBefore = undefined;
-      }
-      if (pair.value && typeof pair.value === 'object' && 'comment' in pair.value && typeof pair.value.comment === 'string') {
-        pair.key.commentBefore = [pair.key.commentBefore, pair.value.comment].filter(Boolean).join('\n');
+      const next = source === 'apply' ? 'isolation' : key + '.before';
+      if (Object.hasOwn(expected[target], next)) throw new Error(`${target}.${next}: destination already exists`);
+      const comments = [index === 0 && from.commentBefore, index === 0 && from.flow && from.comment, pair.key.commentBefore, pair.value.commentBefore];
+      pair.value.commentBefore = undefined;
+      if (isScalar(pair.value) || (isCollection(pair.value) && pair.value.flow)) {
+        comments.push(pair.value.comment);
         pair.value.comment = undefined;
       }
-      from.delete(key);
+      pair.key.commentBefore = comments.filter(Boolean).join('\n') || undefined;
       pair.key.value = next;
-      dest.add(pair);
-      touched.add(source); touched.add(target);
-      changes.push(source + '.' + key + ' → ' + target + '.' + next);
+      added.add(pair);
+      expected[target][next] = expected[source][key];
+      changes.push(`${source}.${key} → ${target}.${next}`);
     }
-    if (!from.items.length) { doc.delete(source); touched.add(source); }
+    delete expected[source];
+    edits.push({ start: field.key.range[0], end: from.range[2], text: '' });
   }
-  move('stageRules', 'hooks', key => key + '.before');
-  move('rules', 'hooks', key => key + '.before');
-  move('apply', 'git', key => key === 'defaultIsolation' ? 'isolation' : undefined);
-  if (!doc.has('extensions')) { doc.set('extensions', ['git']); touched.add('extensions'); changes.push('extensions: [git]'); }
-  if (doc.hasIn(['git', 'commitMessage'])) {
-    doc.deleteIn(['git', 'commitMessage']); touched.add('git'); changes.push('git.commitMessage retired; use git.commitGuide');
+  let append = '';
+  for (const [target, added] of additions) {
+    const original = doc.get(target, true);
+    const part = new Document();
+    part.contents = added;
+    if (original === undefined) {
+      part.contents = new YAMLMap();
+      part.set(target, added);
+      append += part.toString({ lineWidth: 0 }).replaceAll('\n', newline);
+    } else if (isMap(original) && original.range && original.srcToken?.type === 'block-map') {
+      const offset = original.range[1];
+      const indent = ' '.repeat(original.srcToken.indent);
+      const text = part.toString({ lineWidth: 0 }).trimEnd().split('\n').map(line => indent + line).join(newline);
+      edits.push({ start: offset, end: offset, text: (content[offset - 1] === '\n' ? '' : newline) + text + newline });
+    } else if (isMap(original) && original.flow && original.range && !added.items.some(p => isNode(p.key) && p.key.commentBefore)) {
+      added.flow = true;
+      const rendered = part.toString({ lineWidth: 0 }).trim();
+      const offset = original.range[1] - 1;
+      if (content[offset] !== '}' || !rendered.startsWith('{') || !rendered.endsWith('}')) throw new Error(target + ': cannot safely append flow fields');
+      edits.push({ start: offset, end: offset, text: (original.items.length ? ', ' : '') + rendered.slice(1, -1).trim() });
+    } else throw new Error(target + ': cannot append fields without changing existing layout');
   }
-  if (!touched.size) return { content, changes };
-  // Render only the replaced top-level pairs. Keep unrelated YAML source verbatim.
-  const edits: { start: number; end: number; text: string }[] = [];
-  const mapEnd = root.range![1];
-  let added = '';
-  for (const field of touched) {
-    const before = original.get(field);
-    const after = root.items.find(pair => String(pair.key) === field);
-    let rendered = '';
-    if (after) {
-      const part = new Document();
-      const map = new YAMLMap(); map.items.push(after.clone()); part.contents = map;
-      rendered = part.toString({ lineWidth: 0 }).replaceAll('\n', newline);
-      // Restore the exact spelling of surviving children, even inside an edited map.
-      const prior = existingChildren.get(field);
-      if (prior && isMap(after.value)) {
-        const rebuilt = versionDocument(rendered).get(field, true);
-        if (!isMap(rebuilt)) throw new Error(field + ': cannot locate migrated mapping');
-        for (let i = after.value.items.length - 1; i >= 0; i--) {
-          const child = after.value.items[i];
-          if (!prior.has(child)) continue;
-          const next = rebuilt.items[i];
-          if (!isScalar(child.key) || !child.key.range || !isScalar(next.key) || !next.key.range ||
-              !child.value || typeof child.value !== 'object' || !('range' in child.value) || !Array.isArray(child.value.range) ||
-              !next.value || typeof next.value !== 'object' || !('range' in next.value) || !Array.isArray(next.value.range)) throw new Error(field + ': cannot preserve existing layout');
-          rendered = rendered.slice(0, next.key.range[0]) + content.slice(child.key.range[0], child.value.range[1]) + rendered.slice(next.value.range[1]);
-        }
-      }
-    }
-    if (!before) { added += rendered; continue; }
-    if (!isScalar(before.key) || !before.key.range || !before.value || typeof before.value !== 'object' || !('range' in before.value) || !Array.isArray(before.value.range)) throw new Error(field + ': cannot locate field in YAML');
-    edits.push({ start: before.key.range[0], end: before.value.range[2], text: rendered });
+  if (!doc.has('extensions')) {
+    expected.extensions = ['git'];
+    changes.push('extensions: [git]');
+    if (root.flow) {
+      const offset = root.range[1] - 1;
+      edits.push({ start: offset, end: offset, text: ', extensions: [git]' });
+    } else append += 'extensions:' + newline + '  - git' + newline;
   }
-  let result: string;
-  if (root.flow) {
-    // Flow maps have no standalone pair lines. Preserve the surrounding document.
-    const rebuilt = doc.toString({ lineWidth: 0 });
-    result = rebuilt.replaceAll('\n', newline);
-  } else {
-    if (added) edits.push({ start: mapEnd, end: mapEnd, text: (mapEnd && content[mapEnd - 1] !== '\n' ? newline : '') + added });
-    result = edits.sort((a,b) => b.start-a.start).reduce((s,e) => s.slice(0,e.start)+e.text+s.slice(e.end), content);
+  if (doc.hasIn(['git', 'commitMessage'])) changes.push('git.commitMessage is retired; review it and use git.commitGuide');
+  if (append) {
+    const end = root.range[1];
+    edits.push({ start: end, end, text: (content[end - 1] === '\n' ? '' : newline) + append });
   }
-  if (!isDeepStrictEqual(versionDocument(result).toJS(), doc.toJS())) throw new Error('Cannot migrate without changing unrelated YAML values');
+  const result = edits.reverse().sort((a, b) => b.start - a.start || b.end - a.end).reduce((s, e) => s.slice(0, e.start) + e.text + s.slice(e.end), content);
+  // The source edits preserve unrelated bytes. Independently verify all values and comment tokens before writeback.
+  if (!isDeepStrictEqual(versionDocument(result).toJS(), expected) || !isDeepStrictEqual(yamlComments(content), yamlComments(result))) {
+    throw new Error('Cannot migrate without changing YAML values or comments');
+  }
   return { content: result, changes };
+}
+
+function yamlComments(source: string): string[] {
+  const comments: string[] = [];
+  function collect(token: CST.Token) {
+    if (token.type === 'comment') comments.push(token.source);
+    if ('items' in token) for (const item of token.items) {
+      item.start.forEach(collect);
+      if (item.key) collect(item.key);
+      item.sep?.forEach(collect);
+      if (item.value) collect(item.value);
+    }
+    if ('end' in token) token.end?.forEach(collect);
+    if ('props' in token) token.props.forEach(collect);
+    if (token.type === 'document') {
+      token.start.forEach(collect);
+      if (token.value) collect(token.value);
+    }
+  }
+  for (const token of new Parser().parse(source)) collect(token);
+  return comments.sort();
 }
 
 export function minimumSupportedConfigVersion(
@@ -299,7 +315,7 @@ export function migrateProjectConfigDefaults(projectRoot: string, options: {
       changes.push(`configVersion ${step.fromVersion} → ${step.toVersion}`, ...(migrated.changes ?? []));
     }
     const final = versionDocument(content).toJS();
-    const errors = inspectConfigValues(final, target).filter(issue => issue.severity === 'error');
+    const errors = inspectConfigValues(final, target, projectRoot).filter(issue => issue.severity === 'error');
     if (errors.length) throw new Error(`invalid-result: ${errors.map(issue => `${issue.field}: ${issue.message}`).join('; ')}`);
     (options.write ?? atomicWriteConfig)(file, content);
     return { status: 'updated', path: file, changes };

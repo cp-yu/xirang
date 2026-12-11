@@ -3,32 +3,37 @@
 
 Point | Guarantee | Delivery
 --- | --- | ---
-explore.before | Stage selected, before work begins | explore skill entry
-explore.self-review.before | Before Design Summary checks | explore/summary.md: Before a ready Summary
-explore.after | Design Summary is ready for handoff | explore/summary.md: handoff
-propose.before | Stage selected, before work begins | propose skill entry
-proposal.before | Before writing this artifact | artifacts/proposal.md
-design.before | Before writing this artifact | artifacts/design.md
-semantic-delta.before | Before writing this artifact | artifacts/semantic-delta.md
-tasks.before | Before writing this artifact | artifacts/tasks.md
-propose.self-review.before | Before closing consistency checks | propose/closing.md: step 10
-propose.after | Closing status reported | propose/closing.md: after step 12
-snack.before | Stage selected, before work begins | snack skill entry
-snack.after | Before the closing summary | snack skill: closing
-apply.before | Stage selected, before work begins | apply skill entry
-apply.self-review.before | Before checks for any Review assignment | apply/implementation.md: pre-delegation checks
-reviewer.before | Internal role assignment accepted | reviewer role entry
-optimizer.before | Internal role assignment accepted | optimizer role entry
-experimenter.before | Internal role assignment accepted | experimenter role entry
-opt.before | Optimization prerequisites met | quality/optimization.md: after title
-seal.before | Seal prerequisites met | quality/seal.md: after title
+explore.before | Stage selected, before work begins | skills/explore.md (after {{common-prerequisite}})
+explore.self-review.before | Before Design Summary checks | references/explore/summary.md (before Before a ready Summary:)
+explore.after | Design Summary ready for handoff | references/explore/summary.md (end)
+propose.before | Stage selected, before work begins | skills/propose.md (after {{common-prerequisite}}), references/apply/design-revision.md (before Before updating the Record)
+proposal.before | Before writing this artifact | references/artifacts/proposal.md (start)
+design.before | Before writing this artifact | references/artifacts/design.md (start)
+semantic-delta.before | Before writing this artifact | references/artifacts/semantic-delta.md (start)
+tasks.before | Before writing this artifact | references/artifacts/tasks.md (start)
+propose.self-review.before | Before closing consistency checks | references/propose/closing.md (before 10. Run the closing)
+propose.after | Closing status reported | references/propose/closing.md (end)
+snack.before | Stage selected, before work begins | skills/snack.md (after {{common-prerequisite}})
+snack.after | Before the closing summary | references/snack/reconcile.md (before 14. Finish)
+apply.before | Stage selected, before work begins | skills/apply-change.md (after {{common-prerequisite}})
+apply.self-review.before | Before checks for any Review assignment | references/apply/implementation.md (before - Use `xirang workspace changed-files)
+reviewer.before | Reviewer assignment accepted | agents/reviewer.md (after {{common-foundation}})
+opt.before | Optimization prerequisites met | references/quality/optimization.md (after # Apply Step 4:)
+optimizer.before | Optimizer assignment accepted | agents/optimizer.md (after {{common-foundation}})
+seal.before | Seal prerequisites met | references/quality/seal.md (after # Apply Step 5:)
 apply.after | Seal written successfully | xirang quality seal
-archive.before | Stage selected, before work begins | archive skill entry
+archive.before | Stage selected, before work begins | skills/archive-change.md (after {{common-prerequisite}})
 archive.after | Archive completed; output includes mode | xirang archive
-build.before | Stage selected, before work begins | build skill entry
+build.before | Stage selected, before work begins | skills/build.md (after {{common-prerequisite}})
 build.after | Candidate promoted successfully | xirang candidate promote
+experimenter.before | Experimenter assignment accepted | agents/experimenter.md (after ## Inputs and authority)
 
-Workflow: explore.before → explore.self-review.before → explore.after → propose.before → proposal.before → design.before → semantic-delta.before → tasks.before → propose.self-review.before → propose.after → snack.before → snack.after → apply.before → apply.self-review.before → reviewer.before → optimizer.before → experimenter.before → opt.before → seal.before → apply.after → archive.before → archive.after → build.before → build.after
+Workflow delivery (points can be previewed at any time):
+- Intent-first: explore.before → explore.self-review.before → explore.after; propose.before → artifact hooks as needed → propose.self-review.before → propose.after.
+- Implementation-first: snack.before → snack.after.
+- Apply: apply.before → apply.self-review.before before each Review → reviewer.before. Optional optimization: opt.before → optimizer.before when delegated. Closure: seal.before → apply.after on successful Seal.
+- Archive: archive.before → archive.after on new archive. Build: build.before → build.after on promotion.
+- experimenter.before applies whenever an Experimenter accepts an assignment.
 
 Run `xirang hooks` for current sources and `xirang extensions check` to validate enabled extensions.
 

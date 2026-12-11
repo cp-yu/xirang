@@ -43,7 +43,6 @@ Reference the proposal for motivation and semantic-delta for requirements.
 
 Good design docs explain the "why" behind technical decisions.
 
-
 ## Template
 
 ## Context

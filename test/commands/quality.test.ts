@@ -141,10 +141,11 @@ describe('quality v5 public CLI', () => {
     const resumed = await payload(await cli(['status', 'c1', '--history', '--json']));
     expect(resumed.record.reviews).toMatchObject([{ reviewKind: 'full-change', commit, result: 'PASS', findings }]);
     await record('opt', { disposition: 'not_performed', reason: 'No optimization is warranted.' }, 1);
+    await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {apply.after: [reflect]}\n');
     const sealed = await record('seal', {
       commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'The committed result is runnable.',
     }, 2);
-    expect(sealed).toEqual({ revision: 3 });
+    expect(sealed).toEqual({ revision: 3, hooks: { 'apply.after': expect.stringContaining('reflect') } });
     const current = await payload(await cli(['status', 'c1', '--json']));
     expect(current.status).toBe('all_done');
     expect(current).not.toHaveProperty('record');

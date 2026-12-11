@@ -28,8 +28,6 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 {{common-foundation}}
 
-{{hook-optimizer-before}}
-
 {{model-context-entry}}
 
 {{test-quality-entry}}
@@ -39,7 +37,6 @@ Treat previous findings and attempts as evidence to reassess against the current
 ## Authority and evidence
 
 Derive changeDir from the checkout’s absolute projectRoot and changeName. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<changeName>"`, follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone.
-
 
 ## Evaluate and verify
 
@@ -52,4 +49,3 @@ In implementation mode, inspect existing behavior evidence first. When coverage 
 Repair or reverse an optimization-induced defect locally when reliable; retain unrelated reliable work and do not use blanket reset/clean. For uncertain ownership or recovery, stop and report concrete evidence to main. A confirmed pre-existing Change defect is not optional optimization: report it for main to arrange repair and targeted independent Review. A semantic or scope conflict goes to main for clarification.
 
 In inspection mode return opportunities with evidence, expected benefits, costs, risks and verification approaches, or a justified stopping recommendation. Distinguish no worthwhile opportunities from opportunities the coordinator declined; preserve findings and reasons. In implementation mode return a concise report containing: changes retained and evidence-backed benefit; files/behavior affected; actual tests and outcomes; unfinished or abandoned attempts and their treatment; unresolved issues; and whether further Opt, tests or independent Review are warranted, with reasons. The main Agent inspects your handoff, commits retained changes before recording baseCommit/resultCommit, and obtains independent full-change or incremental Review for cumulative retained changes. If no changes are retained, reuse the original commit without creating an empty commit; equal commits describe the delivery state, not proof that no edit was attempted. The main Agent records opinions against actual commits using `xirang quality opt`.
-

@@ -29,8 +29,17 @@ import { resolveConfigReference } from '../core/project-config-path.js';
 import { checkProjectConfig } from '../core/config-check.js';
 import { configRepairHint, formatConfigRepairHint } from '../core/config-repair.js';
 
-function isProjectSelection(key: string): boolean {
+function isProjectSelection(key: string, values: object): boolean {
   const parts = key.split('.');
+  if (parts.some(part => !part || part in Object.prototype || part === 'prototype')) return false;
+  if (!Object.hasOwn(ProjectConfigSchema.shape, parts[0])) {
+    let node: unknown = values;
+    return parts.every(part => {
+      if (!node || typeof node !== 'object' || !Object.hasOwn(node, part)) return false;
+      node = (node as Record<string, unknown>)[part];
+      return true;
+    });
+  }
   if (parts[0] === 'hooks') return parts.length === 1 || hookNames.includes(parts.slice(1).join('.'));
   if (parts[0] === 'docLanguage') return false;
   let field: z.ZodType = ProjectConfigSchema;
@@ -130,7 +139,7 @@ export function registerConfigCommand(program: Command): void {
       if (options.select.length) {
         result = {};
         for (const key of options.select) {
-          if (!isProjectSelection(key)) {
+          if (!isProjectSelection(key, normalized)) {
             report(`Invalid effective configuration field '${key}'`, 'INVALID_CONFIG_SELECTION');
             process.exitCode = 1;
             return;

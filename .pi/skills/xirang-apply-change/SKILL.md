@@ -43,7 +43,7 @@ Before navigating or interpreting the Semantic Model, read project-root file `.x
 
 ### Resume
 
-Reassess the current state and evidence, including after code changes; a prior Review or Seal is not proof that a changed implementation was verified. Before resuming corrections, Opt or Seal, follow the QUESTION gate in `.xirang/references/quality/review-findings.md` when formal Review findings or rulings are not established, and use that reference to handle FAIL findings.
+Run the Step 2 baseline check in the active checkout before routing any resumed work. Reassess the current state and evidence, including after code changes; a prior Review or Seal is not proof that a changed implementation was verified. Before resuming corrections, Opt or Seal, follow the QUESTION gate in `.xirang/references/quality/review-findings.md` when formal Review findings or rulings are not established, and use that reference to handle FAIL findings.
 
 Follow the Flow Outline for the next applicable step, not for steps already complete: return to implementation for pending goals or corrections, or to Step 3 when full-change Review or a repair Review is required. If Opt disposition or cumulative verification remains pending after the baseline gates, enter Step 4. If Opt and required Reviews are complete, the evidence still applies and only Seal remains, enter Step 5 directly without reading the implementation, Review or Opt references. With a current Seal, proceed to Step 6.
 

@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "filename": "archive-token-efficiency.md",
   "sourceVersion": "2d688e870166bfa62aa9fd57355360a9e1f16572ff7aa8af85bcc2a4bfa43429",
-  "targetFingerprint": "591faf209269b550aa20f1895a8a069edf2ebc96510e351b981d52dc2614151f",
-  "recordedAt": "2026-12-11T02:47:46.958Z",
+  "targetFingerprint": "aa7bea78903087e52a6f705c3d811a17ca911c164d2acea133de5fa264abff67",
+  "recordedAt": "2026-12-11T03:49:05.172Z",
   "entries": [
     {
       "identity": "archive-flow-target",
@@ -1855,5 +1855,5 @@
       "value": null
     }
   ],
-  "checksum": "2b24536560f414f5eec4d22f3f85af75d9f3522472dced2e71e43e0af07602e9"
+  "checksum": "39c1107a6cb355bea435c3337160a5656630a794e7a7ee7b7afe5178240c4e4f"
 }

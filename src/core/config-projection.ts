@@ -1,5 +1,5 @@
 import {
-  PROJECT_CONFIG_FUNCTIONAL_DEFAULTS,
+  PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, extensionConfigValues,
   type ProjectConfig,
 } from './project-config.js';
 
@@ -59,6 +59,7 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
 
 
   return {
+    ...config[extensionConfigValues],
     configVersion: config.configVersion,
     schema: normalizeString(config.schema) ?? 'semantic-model',
     proseLanguage: normalizeString(config.proseLanguage),

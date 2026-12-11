@@ -1,3 +1,4 @@
+import { extensionNamespaces } from './hooks/manifest.js';
 import fs from 'node:fs';
 import { checkHookErrors } from './hooks/load.js';
 import { z } from 'zod';
@@ -15,9 +16,11 @@ const legacyContainers: Record<string, z.ZodType> = {
   'git.merge.commitMessage': z.object({ convention: z.unknown() }),
 };
 
-export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG_VERSION): ConfigIssue[] {
+export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG_VERSION, projectRoot?: string): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const issue = (field: string, message: string, warning = false) => issues.push({ severity: warning ? 'warning' : 'error', code: warning ? 'IGNORED_CONFIG' : 'INVALID_CONFIG', field, message, suggestion: warning ? `Remove ${field}; it is ignored.` : `Check the spelling and supported value of ${field}; run xirang config.` });
+  const refs = configValue(raw, 'extensions');
+  const namespaces = projectRoot ? extensionNamespaces(projectRoot, Array.isArray(refs) ? refs.filter((ref): ref is string => typeof ref === 'string') : ['git']) : new Set<string>();
   const ignoredAncestors = new WeakSet<object>();
   function ignored(value: unknown, field: string) {
     issue(field, `${field} is retired and ignored`, true);
@@ -38,6 +41,7 @@ export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG
           continue;
         }
         if (Object.hasOwn(legacyContainers, name)) { visit(child, legacyContainers[name], name); continue; }
+        if (!prefix && namespaces.has(key) && !Object.hasOwn(schema.shape, key) && !(key in Object.prototype)) continue;
         if (!Object.hasOwn(schema.shape, key)) { issue(name, `Unknown field ${name}; possible spelling mistake`); continue; }
         visit(child, schema.shape[key], name);
       }
@@ -72,10 +76,10 @@ export async function checkProjectConfig(projectRoot: string) {
   } catch (error) {
     issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', message: `${configPath}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Use setup for a new workspace; otherwise restore or repair the config yourself or ask an Agent. check does not write files.' });
   }
-  if (readable) issues.push(...inspectConfigValues(raw));
+  if (readable) issues.push(...inspectConfigValues(raw, CURRENT_CONFIG_VERSION, projectRoot));
   const parsed = readable && !!raw && typeof raw === 'object' && !Array.isArray(raw);
   const runtimeWarnings: string[] = [];
-  const effective = parsed ? normalizeProjectConfig(interpretProjectConfig(raw, message => runtimeWarnings.push(message))) : undefined;
+  const effective = parsed ? normalizeProjectConfig(interpretProjectConfig(raw, message => runtimeWarnings.push(message), projectRoot)) : undefined;
   const fields = PROJECT_CONFIG_FIELDS.filter(field => field.path !== 'docLanguage').map(field => {
     const value = configValue(effective, field.path);
     let source = configValue(raw, field.path) !== undefined ? 'explicit' : value !== undefined && fieldDefault(field.path) !== undefined ? 'default' : 'absent';
