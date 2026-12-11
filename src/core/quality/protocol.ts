@@ -11,7 +11,7 @@ function renderExamples(label: string, ...examples: Array<ReviewPayload | OptPay
   ].join('\n\n');
 }
 
-export const QUALITY_SUBCOMMANDS = ['review', 'opt', 'seal', 'status'] as const;
+export const QUALITY_SUBCOMMANDS = ['baseline', 'review', 'opt', 'seal', 'status'] as const;
 type SchemaName = keyof typeof commandSchemas;
 type OptionName = keyof typeof qualityOptionMetadata;
 

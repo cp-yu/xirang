@@ -4,6 +4,7 @@ import os from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { loadChangeArtifactsDefinition } from '../../../src/core/artifact-graph/definition.js';
+import { hookPoints } from '../../../src/core/hooks/registry.js';
 import { artifactReferences, loadArtifactReference } from '../../../src/core/templates/fragments/artifact-references.js';
 import { assembleGuidance, GUIDANCE_DIR, readGuidanceSource } from '../../../src/core/templates/guidance-source.js';
 import * as sourceFiles from '../../../src/core/templates/guidance-source.js';
@@ -54,6 +55,26 @@ describe('packaged guidance', () => {
       }
     }
     expect([...used].sort()).toEqual(Object.keys(guidancePlaceholders).sort());
+  });
+
+  it('delivers each registered read instruction once at each of its registered locations', () => {
+    for (const { name, placements } of hookPoints) {
+      const instruction = 'Follow the output of `xirang hooks --read ' + name + '`.';
+      for (const placement of placements) {
+        const source = readGuidanceSource(placement.file);
+        const lines = assembleGuidance(source, guidancePlaceholders).trim().split(/\r?\n/);
+        const index = lines.indexOf(instruction);
+        expect(lines.filter(line => line === instruction), placement.file).toHaveLength(1);
+        if (placement.position === 'start') expect(index).toBe(0);
+        else if (placement.position === 'end') expect(index).toBe(lines.length - 1);
+        else {
+          const anchorLine = source.body.split(/\r?\n/).find(line => line.startsWith(placement.anchor!))!;
+          const expanded = assembleGuidance({ sourcePath: 'anchor.md', body: anchorLine }, guidancePlaceholders).trim().split(/\r?\n/);
+          const adjacent = placement.position === 'after' ? lines.slice(0, index).filter(Boolean).at(-1) : lines.slice(index + 1).find(Boolean);
+          expect(adjacent, placement.file).toBe(placement.position === 'after' ? expanded.at(-1) : expanded[0]);
+        }
+      }
+    }
   });
 
   it('delivers each artifact’s FileDefinition, Guidance and Template from its corresponding source', () => {

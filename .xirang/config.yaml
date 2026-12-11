@@ -1,4 +1,4 @@
-configVersion: 2
+configVersion: 3
 schema: semantic-model
 
 decomposition: .pi/skills/xirang-project-decomposition/SKILL.md
@@ -19,61 +19,46 @@ context: |
 
   编写或修改 Xirang 生成提示词中面向用户呈现的内容（提问、报告、总结、审阅说明）时，要求替用户节省注意力：只呈现用户做当前判断所需、且用户尚未得知或已经变化的信息；已告知且未变化的内容不再重复，除非用户要求。
 
-rules:
-  proposal:
-    - 在 Propose 检查本次涉及的 Elements 时，若发现应采用业务规格格式的具体能力
-      仍使用非 4+N 的陈旧 Contract，或所涉及的 Contract 仍按单条承诺平铺 SHALL 清单，
-      应向用户说明涉及范围，并询问是否在本次 Change
-      中进行局部重构；用户确认后再按需调整 Kind、Declaration、Contract 与相关引用。
-      通用概念、组织性 Element 和规范指导不因未采用 4+N 而被判为陈旧格式。
-    - 在 Propose 自查本次涉及的 Element Contracts 时，主动判断是否存在值得随本次 Change 整理的重复：
-      同一抽象层级重复规定同一义务，或活动、角色、协议分别复制同一套操作步骤。
-      若有，优先在本次已涉及的范围内去重：活动说明过程与结果，角色说明责任与权限，协议说明具体机制；
-      保留各层在自身抽象层级的完整承诺，不因跨层语义覆盖而删除必要内容。
-      若整理需要改变已确认的承诺、扩大范围、调整 Kind、合并或重挂 Element，先说明依据并请用户确认；
-      其余局部去重可直接整理，并在 Propose 审阅时说明。不因相邻内容相似就发起无关重构。
-  semantic-delta:
+proseLanguage: 中文
+git:
+  commitGuide: ~/.codex/skills/git-commit-reasons/SKILL.md
+  merge:
+    strategy: no-ff
+  branch:
+    deleteAfterArchive: false
+  isolation: ask
+architecture:
+  outline:
+    definitionDepth: 2
+hooks:
+  explore.before:
+    - >-
+      变更涉及 Agent 提示词时，在 Explore 逐处与用户讨论主要修改，每次只确认一处。 拟写提示词时，规则本身能说清就不举例；只有省略例子会让规则容易被误解时，才保留必要的例子。 指出源码位置，只贴相关片段，按「原文 / 改后 / 修改理由」呈现； 改后只加粗新增或替换的内容，纯删除时则在原文中加粗被删内容。 将确认的主体措辞和行为意图记入设计记录，由 Propose 带入 design.md，供 Apply 复用。 Apply 可按实现调整措辞、补齐新发现的关联位置；改变已确认的行为或扩大变更目标时，才需再次确认。
+  propose.before:
+    - tasks 的验证安排不得包含 Windows CI 或其他 CI 操作（运行、触发、推送以触发 CI、等待 CI 结果作为证据）；认为需要 CI 验证时，先说明理由询问用户，经确认后才能写入。
+  apply.before:
+    - 当本次改动需要验证 Agent 的实际行为时，读取并使用项目的 `.pi/skills/harness-optimization-methodology/SKILL.md`。
+    - Agent 提示词的含义与措辞不写持久测试，由你与 Reviewer 读生成后的工作面，一次性评估其合理性及与 Contract 的一致性。持久测试只覆盖生成器的确定性行为：生成哪些文件、片段拼装、reference 可达性、各工具的命令名渲染、本身即协议的字面量。改动涉及的测试里已有的提示词措辞断言，顺手删除。
+  reviewer.before:
+    - Agent 提示词的含义与措辞由你读生成后的工作面，一次性评估其合理性及与 Contract 的一致性；不要求、不试探针对措辞的持久测试。
+  apply.after:
+    - 回顾本次 Change，将值得 Xirang 自优化的点连同证据记入 `docs/reflection/` 并单独提交；没有则说明。
+  proposal.before:
+    - 在 Propose 检查本次涉及的 Elements 时，若发现应采用业务规格格式的具体能力 仍使用非 4+N 的陈旧 Contract，或所涉及的 Contract 仍按单条承诺平铺 SHALL 清单， 应向用户说明涉及范围，并询问是否在本次 Change 中进行局部重构；用户确认后再按需调整 Kind、Declaration、Contract 与相关引用。 通用概念、组织性 Element 和规范指导不因未采用 4+N 而被判为陈旧格式。
+    - 在 Propose 自查本次涉及的 Element Contracts 时，主动判断是否存在值得随本次 Change 整理的重复： 同一抽象层级重复规定同一义务，或活动、角色、协议分别复制同一套操作步骤。 若有，优先在本次已涉及的范围内去重：活动说明过程与结果，角色说明责任与权限，协议说明具体机制； 保留各层在自身抽象层级的完整承诺，不因跨层语义覆盖而删除必要内容。 若整理需要改变已确认的承诺、扩大范围、调整 Kind、合并或重挂 Element，先说明依据并请用户确认； 其余局部去重可直接整理，并在 Propose 审阅时说明。不因相邻内容相似就发起无关重构。
+  semantic-delta.before:
     - Include scenarios for Windows path handling when dealing with file paths
     - Requirements involving paths must specify cross-platform behavior
     - Be explicit about mechanisms, not just outcomes (say HOW, not just WHAT)
-    - If we generate artifacts, specify deletion/modification by explicit list
-      lookup, not pattern matching
-  tasks:
-    - For generated workflow prompts, preserve exact-text tests only for
-      protocol tokens, fail-closed gates, prohibited operations, and explicitly
-      retired tokens
-    - Do not add persistent tests for explanatory prose, Markdown heading order,
-      or example wording
-  design:
+    - If we generate artifacts, specify deletion/modification by explicit list lookup, not pattern matching
+  tasks.before:
+    - For generated workflow prompts, preserve exact-text tests only for protocol tokens, fail-closed gates, prohibited operations, and explicitly retired tokens
+    - Do not add persistent tests for explanatory prose, Markdown heading order, or example wording
+  design.before:
     - Document any platform-specific behavior or limitations
     - Prefer Node.js path module over string manipulation for paths
     - Use existing constants and lists - don't invent detection mechanisms
     - Prefer explicit lookups over pattern matching or regex
     - If we generate it, we track it by name in a constant
-stageRules:
-  explore:
-    - >-
-      变更涉及 Agent 提示词时，在 Explore 逐处与用户讨论主要修改，每次只确认一处。
-      拟写提示词时，规则本身能说清就不举例；只有省略例子会让规则容易被误解时，才保留必要的例子。
-      指出源码位置，只贴相关片段，按「原文 / 改后 / 修改理由」呈现；
-      改后只加粗新增或替换的内容，纯删除时则在原文中加粗被删内容。
-      将确认的主体措辞和行为意图记入设计记录，由 Propose 带入 design.md，供 Apply 复用。
-      Apply 可按实现调整措辞、补齐新发现的关联位置；改变已确认的行为或扩大变更目标时，才需再次确认。
-  propose:
-    - tasks 的验证安排不得包含 Windows CI 或其他 CI 操作（运行、触发、推送以触发 CI、等待 CI 结果作为证据）；认为需要 CI 验证时，先说明理由询问用户，经确认后才能写入。
-  apply:
-    - 当本次改动需要验证 Agent 的实际行为时，读取并使用项目的 `.pi/skills/harness-optimization-methodology/SKILL.md`。
-    - Agent 提示词的含义与措辞不写持久测试，由你与 Reviewer 读生成后的工作面，一次性评估其合理性及与 Contract 的一致性。持久测试只覆盖生成器的确定性行为：生成哪些文件、片段拼装、reference 可达性、各工具的命令名渲染、本身即协议的字面量。改动涉及的测试里已有的提示词措辞断言，顺手删除。
-  reviewer:
-    - Agent 提示词的含义与措辞由你读生成后的工作面，一次性评估其合理性及与 Contract 的一致性；不要求、不试探针对措辞的持久测试。
-proseLanguage: 中文
-git:
-  merge:
-    strategy: no-ff
-  branch:
-    deleteAfterArchive: false
-apply:
-  defaultIsolation: ask
-architecture:
-  outline:
-    definitionDepth: 2
+extensions:
+  - git

@@ -65,6 +65,10 @@ Realization（落实过程）
     │           ├── 5. Reviewer
     │           ├── 5. Optimizer
     │           └── 5. Experimenter
+    ├── 2. Extensions
+    │   ├── 3. Extension Mechanism
+    │   └── 3. Git Adapter
+    │       └── 4. Branch Isolation
     └── 2. Interaction Surfaces
         ├── 3. CLI
         │   ├── 4. Project and Tooling Configuration
@@ -73,7 +77,8 @@ Realization（落实过程）
         │   │   ├── 5. Agent 工具集成选择与维护
         │   │   └── 5. Agent 工作面投影与同步
         │   └── 4. Deterministic Operations
-        │       └── 5. Design Record Operations
+        │       ├── 5. Design Record Operations
+        │       └── 5. Workspace Commands
         └── 3. Semantic Browser
 ```
 
@@ -226,7 +231,7 @@ Change Plan 是 Change 的辅助性组成。它通过 `proposal.md`、`design.md
 
 ## 1. Realization
 
-Realization 是息壤的落实过程维。在推进过程上，它通过 Semantic Model Build 构建或重建 Semantic Model，通过 Change Realization 将已授权 Change 落实为项目新状态并收束；在协作结构上，由 Participants 承担授权、判断与编排，由 Interaction Surfaces 提供配置、呈现与确定性操作。
+Realization 是息壤的落实过程维。在推进过程上，它通过 Semantic Model Build 构建或重建 Semantic Model，通过 Change Realization 将已授权 Change 落实为项目新状态并收束；在协作结构上，由 Participants 承担授权、判断与编排，由 Interaction Surfaces 提供配置、呈现与确定性操作，由 Extensions 在框架登记的 hook 点追加知识。扩展不执行程序，不改变用户授权、门禁或协议。关闭 Git 扩展仍可在当前分支 Apply；归档后的合并与清理由启用的 Git 扩展指导。
 
 推进过程与协作结构是两个相互关联的描述维度。推进过程中的 Activity 或 Stage 在自身层级完整描述工作的入口、推进、约束与结果；协作结构中的 Participant 或 Agent 工作身份在自身层级完整描述其授权、责任、判断、操作、协调与交付。Agent 工作身份可以描述其所承担 Activity 的相关语义；这种跨维度语义覆盖是允许的，两个维度都不作为另一个维度的差量表达。
 

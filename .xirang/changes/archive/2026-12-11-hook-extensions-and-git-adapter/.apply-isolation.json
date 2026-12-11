@@ -1,0 +1,6 @@
+{
+  "method": "branch",
+  "branchName": "hook-extensions-and-git-adapter",
+  "originalBranch": "main",
+  "baseCommit": "4cf4a6f7cd81163fa400b167f205321ccd7d4ddf"
+}

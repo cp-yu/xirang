@@ -15,7 +15,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 ### Section: Business Logic
 
-`config project --artifact semantic-delta --select rules` SHALL 返回项目 `rules.semantic-delta` 的有效原文，保持制品匹配与选择语义；config check SHALL 将 semantic-delta 识别为合法规则名。
+`config project --select hooks.semantic-delta.before` SHALL 返回项目该 hook 点的有效原文；config check SHALL 将 `semantic-delta.before` 识别为合法 hook 点。
 
 命令族 SHALL 按项目读取与全局管理的作用域交付数据、诊断和操作结果。
 
@@ -23,17 +23,23 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 无子命令的 `xirang config` SHALL 展示配置路径、全部受支持字段、用途、默认值、合法值或示例及作用范围；未初始化也可查看，不创建文件。说明与 YAML 来自同一字段定义，可使用英文。顶层 help 与 config --help SHALL 区分 config、config project、config check 和全局管理命令。
 
-`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 configVersion、proseLanguage、context、decomposition、reach、architecture、apply、git、rules、stageRules。可重复 --select 按点路径选择并保留原嵌套结构；--artifact 先限定 rules，再投影选择字段，其他选中有效字段不因制品过滤而丢失。合法未配置可选字段省略，无字段时返回 {}。匹配规则为空时返回空 rules。
+`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 configVersion、proseLanguage、context、decomposition、reach、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
 
-文本以紧凑 YAML-like 表达，JSON 只返回所请求数据；context/rules 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 commitMessage、merge.strategy、branch.deleteAfterArchive 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
+扩展配置选择 SHALL 将点路径首段与已启用扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
 
-`config project --read <字段>` SHALL 只支持 decomposition 与 reach，单独使用：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
+文本以紧凑 YAML-like 表达，JSON 只返回所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
+
+`config project --read <字段>` SHALL 只支持 decomposition、reach 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition 与 reach：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
 
 reach 的配置说明 SHALL 写明：取绝对路径或项目根相对路径；自定义时复制默认 `.xirang/references/quality/reach.md` 并写明保证覆盖哪些情况；审查协议本身不可配置。
 
-`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、当前 schema 的 rules 制品名、版本元数据，以及有效 decomposition、reach 和选用模板引用的存在性/可读性。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
+`config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。
+
+`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名、版本元数据，有效 decomposition 与 reach 的存在性/可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
 文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。请求数据写 stdout，警告/错误写 stderr，JSON 模式诊断结构化；跨平台定位和判断一致。
+
+检查配置失败时，CLI SHALL 保留原文件，先报告实际文件、可定位的字段与具体原因，再提示可请 Agent 修复或迁移，并附可直接使用的提示词。提示词要求 Agent 读取生效配置，以 `xirang config` 核对当前版本格式，保留项目规则、注释与无关设置，仅修复报错部分；意图冲突先询问用户，完成后运行 `xirang config check` 并说明改动与结果。
 
 #### 全局入口
 
@@ -51,7 +57,7 @@ reach 的配置说明 SHALL 写明：取绝对路径或项目根相对路径；�
 
 无返回数据且无警告的成功写操作 SHALL 使 stdout/stderr 均为空，以退出 0 表示完成。set 默认拒绝未知键，--allow-unknown 只允许普通未知键，不能绕过字段值校验或已知禁止路径。
 
-stageRules SHALL 可通过既有 --select 点路径查询，例如 config project --select stageRules.explore --json 保留 stageRules.explore 嵌套结构并只交付该阶段规则。--artifact 只过滤 rules，不将制品名解释为阶段名；--select stageRules 返回有效映射。config 说明、注释示例与 check 使用同一组阶段与内部角色键定义，说明其作用域、空值以及内部角色只读取自身键；不增加专用查询命令。
+hooks SHALL 可通过既有 --select 点路径查询，例如 config project --select hooks.explore.before --json 保留嵌套结构并只交付该点内容；--select hooks 返回有效映射。config 说明、注释示例与 check 使用 hook 表的同一组点定义，说明各点时机、空值以及内部角色只取得自身点；Agent 读取某点合并后的内容使用 `xirang hooks --read <point>`。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -59,12 +65,12 @@ stageRules SHALL 可通过既有 --select 点路径查询，例如 config projec
 
 | 条件 | 结果 |
 |---|---|
-| check 未初始化、配置缺失/不可读、YAML 失败、未知嵌套字段/规则名、非法值、引用缺失/不可读 | 报检查位置、原因和修正建议，退出 1；存在回退时说明真实回退，未知名提示可能拼写错误，其余独立检查继续 |
+| check 未初始化、配置缺失/不可读、YAML 失败、未知嵌套字段/hook 点名、非法值、引用缺失/不可读、已启用扩展无效 | 报检查位置、原因和修正建议，退出 1；存在回退时说明真实回退，未知名提示可能拼写错误，其余独立检查继续 |
 | check configVersion 缺失、非整数、小于 1 或高于 CLI 支持版本 | 错误退出 1，不修复版本 |
 | check 仅有明确忽略名单中的输入 | 逐项警告并建议删除，退出 0，不作为有效值 |
 | 可选字段未填写 | 正常默认或无附加要求，无错误时退出 0 |
-| project 的 --select 路径或 --artifact 非法 | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
-| project 的 --read 字段不是 decomposition 或 reach | 非零退出并列出支持的字段 |
+| project 的 --select 路径非法，或使用已移除的 --artifact | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
+| project 的 --read 字段不是 decomposition、reach 或 git.commitGuide | 非零退出并列出支持的字段 |
 | --read 所指文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
 | get 请求不存在的键 | stdout 为空，stderr 定位键，退出 1 |
 | set 未允许的未知键或非法值 | 错误退出 1，不写文件；featureFlags 的值须为布尔 |
@@ -85,19 +91,23 @@ stageRules SHALL 可通过既有 --select 点路径查询，例如 config projec
 
 #### Acceptance Case: 项目组合查询
 
---select proseLanguage --select rules --artifact proposal 只返回有效语言和 proposal 规则，不返回 semantic-delta 规则。修改语言后再次查询，返回新值。
+--select proseLanguage --select hooks.proposal.before 只返回有效语言和 proposal 点内容，不返回 semantic-delta 点内容。修改语言后再次查询，返回新值。
 
-#### Acceptance Case: Semantic Delta 规则贯通
+#### Acceptance Case: Semantic Delta 点贯通
 
-rules.semantic-delta 为 ["保持完整目标内容"] 且 rules.proposal 为 ["说明动机"] 时，`config project --artifact semantic-delta --select rules --json` 只返回 ["保持完整目标内容"] 对应的规则，proposal 查询只返回自己的规则；check 不把 semantic-delta 判为未知制品。
+hooks["semantic-delta.before"] 为 ["保持完整目标内容"] 且 hooks["proposal.before"] 为 ["说明动机"] 时，`config project --select hooks.semantic-delta.before --json` 只返回 ["保持完整目标内容"]；check 不把 semantic-delta.before 判为未知点；`--artifact semantic-delta` 非零退出。
 
 #### Acceptance Case: 有效空查询与拼写错误
 
 合法可选字段未配置时返回 {} 且退出 0；拼错选择路径时 stdout 不冒充空结果，stderr 诊断且非零退出。
 
+#### Acceptance Case: 配置错误交给 Agent 修复
+
+配置含非法值时，check 退出 1，错误仍指出实际文件、字段和原因，随后提供 Agent 修复提示与提示词，文件字节不变。
+
 #### Acceptance Case: 独立问题聚合
 
-apply.defaultIsolaton 与 rules.unknown 同时存在：两项均被定位，check 退出 1，原文件不变。
+git.isolaton 与 hooks["unknown.before"] 同时存在：两项均被定位，check 退出 1，原文件不变。
 
 #### Acceptance Case: 警告与可选缺失
 
@@ -115,10 +125,22 @@ set featureFlags.newFlag true 保存布尔并保持成功静默；set someFuture
 
 get 不存在键时退出 1 且 stdout 空；unset 不存在键退出 0 且文件不变。配置 EDITOR 且全局文件缺失时 edit 可创建全局默认文件，不创建项目配置。
 
-#### Acceptance Case: 阶段点路径与制品命名空间
+#### Acceptance Case: hook 点路径
 
-配置 stageRules.explore、stageRules.apply 与 rules.design：--select stageRules.explore 只返回 Explore 规则；--artifact design --select stageRules.apply --select rules 同时保留 Apply 阶段规则与 design 制品规则，不交付 Explore 规则。合法未配置 stageRules.snack 是空查询，stageRules.planner 为非法选择路径而报错，stageRules.reviewer 为合法选择路径，check 对非法配置键也报告错误。
+配置 hooks 的 explore.before、apply.before 与 design.before：--select hooks.explore.before 只返回 Explore 内容；--select hooks.apply.before --select hooks.design.before 同时保留两点，不交付 Explore 内容。合法未配置的 hooks.snack.before 是空查询，hooks.planner.before 为非法选择路径而报错，hooks.reviewer.before 为合法选择路径，check 对非法配置键也报告错误。
+
+#### Acceptance Case: 读取提交说明指导
+
+git.commitGuide 为 `~/.codex/skills/git-commit-reasons/SKILL.md` 且文件存在：`config project --read git.commitGuide` 首行输出 `# git.commitGuide: ~/.codex/skills/git-commit-reasons/SKILL.md`，随后输出全文，退出 0。文件被删除后：stderr 告警，stdout 为空，退出 0；未配置时 stdout 为空，退出 0。
 
 #### Acceptance Case: 读取指导文件全文
 
 reach 未配置且默认文件存在：`config project --read reach` 首行输出 `# reach: .xirang/references/quality/reach.md`，随后输出该文件全文，退出 0。decomposition 为 docs/method.md 而文件不存在：非零退出，诊断含 docs/method.md、来源字段 decomposition，以及告知用户、停止依赖它的工作、不改用其他指导的要求。decomposition 为 c4 且项目根下没有 c4：诊断另提示该字段不再接受裸名称、需改用路径。删除默认 reach 文件后 `--read reach` 非零退出并提示运行 `xirang update`。
+
+#### Acceptance Case: 扩展名限定同名字段
+
+扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。
+
+#### Acceptance Case: 完整扩展名与嵌套字段
+
+声明扩展名 `acme.quality` 时校验失败。启用扩展 `acme` 并配置 `quality.mode: strict` 后，`--select acme.quality.mode` 返回 `{"acme":{"quality":{"mode":"strict"}}}`。

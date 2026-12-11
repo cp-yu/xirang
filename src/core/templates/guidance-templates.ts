@@ -1,8 +1,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { renderQualityCommands, renderQualityReferenceInputs, renderQualityUsage, renderReviewerOpinionSchema } from '../quality/protocol.js';
-import { reviewKindSchema } from '../quality/command-schema.js';
-import { INTERNAL_ROLE_KEYS, WorkflowManifestRegistry } from './manifest/registry.js';
+import { WorkflowManifestRegistry } from './manifest/registry.js';
 import { assembleGuidance, readGuidanceSource } from './guidance-source.js';
 import type { SkillTemplate, SkillReferenceFile } from './types.js';
 import type { SubagentTemplate } from '../shared/subagent-generation.js';
@@ -34,18 +33,10 @@ const sharedFragments = {
   'coding-entry': fragment('coding-entry'),
   'artifact-doc-language-contract': fragment('artifact-doc-language-contract'),
 };
-const fragmentNames = [...Object.keys(sharedFragments), 'stage-rules', 'role-rules'];
+const fragmentNames = Object.keys(sharedFragments);
 const fragmentBoundary = new RegExp(`^## (${fragmentNames.join('|')})$`, 'm');
 
 export const guidancePlaceholders = {
-  'stage-rule-entry': (sourcePath: string) => {
-    const name = path.basename(sourcePath, '.md');
-    const role = path.basename(path.dirname(sourcePath)) === 'agents';
-    const key = role ? INTERNAL_ROLE_KEYS.find(id => id === name)
-      : WorkflowManifestRegistry.entries.find(entry => entry.skillDirName === `xirang-${name}`)?.workflowId;
-    if (!key) throw new Error(`Unregistered stageRules consumer: ${sourcePath}`);
-    return fragment(role ? 'role-rules' : 'stage-rules')().body.replace('<key>', key);
-  },
   ...sharedFragments,
   'workflow-stages': () => WorkflowManifestRegistry.entries.map(entry =>
     `| ${entry.workflowId} | ${entry.skillDirName} | ${entry.promptMeta.description} |`
@@ -58,7 +49,6 @@ export const guidancePlaceholders = {
   'quality-seal-usage': () => renderQualityUsage('seal'),
   'quality-seal-inputs': () => renderQualityReferenceInputs('seal'),
   'reviewer-opinion-schema': renderReviewerOpinionSchema,
-  'reviewer-kind-check': () => `  if (!${JSON.stringify(reviewKindSchema.options)}.includes(reviewKind)) return false;`,
 };
 
 const metadata = {
@@ -87,6 +77,7 @@ function readMetadata<T>(source: ReturnType<typeof readGuidanceSource>, schema: 
   if (!parsed.success) throw new Error(`Invalid frontmatter in '${source.sourcePath}': ${parsed.error.message}`);
   return parsed.data;
 }
+
 
 export function loadSkillGuidance(name: string): SkillTemplate {
   const source = readGuidanceSource(path.join('skills', `${name}.md`));

@@ -115,12 +115,12 @@ describe('SetupCommand', () => {
       expect(content).toContain('schema: semantic-model');
       expect(content).toContain('decomposition: .xirang/references/model/decomposition.md');
       expect(content).not.toContain('optimization:');
-      expect(parsed.configVersion).toBe(2);
+      expect(parsed.configVersion).toBe(3);
       expect(content).not.toContain('directionLimit:');
       expect(content).not.toContain('directionRetries:');
       expect(parsed).not.toHaveProperty('optimization');
-      expect(content).toContain('apply:');
-      expect(parsed.apply.defaultIsolation).toBe('ask');
+      expect(parsed.extensions).toEqual(['git']);
+      expect(parsed.git.isolation).toBe('ask');
       expect(content).toContain('git:');
       expect(content).toContain('  merge:');
       expect(content).toContain('    strategy: no-ff');
@@ -137,9 +137,7 @@ describe('SetupCommand', () => {
       expect(parsed.git.branch.deleteAfterArchive).toBe(false);
       expect(parsed.decomposition).toBe('.xirang/references/model/decomposition.md');
       expect(parsed).not.toHaveProperty('propose');
-      expect(parsed.apply).toEqual({
-        defaultIsolation: 'ask',
-      });
+      expect(parsed).not.toHaveProperty('apply');
       expect(parsed).not.toHaveProperty('rules');
       expect(parsed).not.toHaveProperty('context');
       expect(parsed).not.toHaveProperty('docLanguage');

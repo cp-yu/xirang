@@ -1,0 +1,9 @@
+relationships:
+  - operation: ADDED
+    source: git-adapter
+    kind: extends
+    target: apply
+  - operation: ADDED
+    source: git-adapter
+    kind: extends
+    target: change-closure

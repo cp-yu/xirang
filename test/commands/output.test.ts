@@ -10,8 +10,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pendingArchivePath } from '../../src/core/archive-paths.js';
 import { readModelTree } from '../../src/core/model/parser.js';
 import * as interactive from '../../src/utils/interactive.js';
-import { createCompleteQualityFixture } from '../helpers/quality-fixture.js';
-import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { createCompleteQualityFixture as createQuality } from '../helpers/quality-fixture.js';
+import { elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 vi.mock('@inquirer/prompts', async importOriginal => {
@@ -30,12 +30,37 @@ vi.mock('@inquirer/prompts', async importOriginal => {
   };
 });
 
+async function writeProjectModel(...args: Parameters<typeof writeModel>) {
+  await writeModel(...args);
+  const cwd = args[0];
+  await fs.writeFile(path.join(cwd, '.xirang/config.yaml'), 'configVersion: 3\nextensions: []\n');
+  execFileSync('git', ['init', '-q'], { cwd });
+  execFileSync('git', ['add', '--', '.xirang/config.yaml', '.xirang/model'], { cwd });
+  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Model baseline'], { cwd });
+}
+
+async function writeChangeDelta(...args: Parameters<typeof writeDelta>) {
+  const dir = await writeDelta(...args);
+  await fs.writeFile(path.join(args[0], '.xirang/config.yaml'), 'extensions: []\n', { flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EEXIST') throw error;
+  });
+  return dir;
+}
+
+async function createCompleteQualityFixture(...args: Parameters<typeof createQuality>) {
+  await createQuality(...args);
+  const cwd = args[0];
+  if (spawnSync('git', ['diff', '--cached', '--quiet'], { cwd }).status === 1) {
+    execFileSync('git', ['commit', '-qm', 'Prepare implementation fixture'], { cwd });
+  }
+}
+
 let root: string;
 beforeEach(async () => { root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-output-'))); });
 afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 it('creates changes without success receipts in either mode', async () => {
   await fs.mkdir(path.join(root, '.xirang'));
-  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
   for (const json of [[], ['--json']]) {
     const name = json.length ? 'json-change' : 'text-change';
     expect(await runCLI(['new', 'change', name, ...json], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
@@ -1144,7 +1169,7 @@ it('names both Delta source units when relationship operations conflict', async 
 it('retains YAML parse and reference diagnostics without forwarding collection-key conversion notices', async () => {
   const dir = path.join(root, '.xirang');
   const file = path.join(dir, 'config.yaml');
-  const source = 'configVersion: 2\ncontext: !note retained\ndecomposition: missing.md\noptimization:\n  ? [a, b]\n  : enabled\n';
+  const source = 'extensions: []\nconfigVersion: 2\ncontext: !note retained\ndecomposition: missing.md\noptimization:\n  ? [a, b]\n  : enabled\n';
   await fs.mkdir(dir);
   await fs.writeFile(file, source);
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
@@ -1293,7 +1318,7 @@ it('reports only Goals progress on abandonment even when task layout is invalid'
 it('rejects invalid final archive validation without moving the active Change', async () => {
   const active = path.join(root, '.xirang', 'changes', 'invalid');
   await fs.mkdir(active, { recursive: true });
-  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
   const metamodel = path.join(active, 'metamodel');
   await fs.mkdir(metamodel);
   await fs.writeFile(path.join(metamodel, 'project.md'), '---\noperation: ADDED\nentity: element-kind\nidentity: project\nroot: true\ncontract: optional\n---\n');
@@ -1328,7 +1353,7 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
     };
     const archived = await runCLI(['archive', 'sample', '--yes', ...flags], { cwd: project });
     expect(archived.exitCode).toBe(0);
-    const location = json ? JSON.parse(archived.stdout).archive : archived.stdout.trim();
+    const location = json ? JSON.parse(archived.stdout).archive : archived.stdout.split('\n')[0];
     expect(location).toContain('sample');
     expect((await fs.stat(path.join(project, location))).isDirectory()).toBe(true);
     await expect(fs.access(change)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -1827,7 +1852,10 @@ it('returns the matching history after a same-day reuse of the exact Change name
     return JSON.parse(result.stdout);
   };
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'First delivered version.' });
+  await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {archive.after: [archived]}\n');
+  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Configure completion hook', '--', '.xirang/config.yaml'], { cwd: root });
   const delivery = await archive('--quick');
+  expect(delivery.hooks).toEqual({ 'archive.after': expect.stringContaining('archived') });
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'Second abandoned version.' });
   const abandonment = await archive('--abandon');
   expect(await archive('--abandon')).toEqual({ archive: abandonment.archive, alreadyArchived: true });

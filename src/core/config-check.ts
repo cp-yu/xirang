@@ -1,23 +1,27 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import { checkHookWorkspace } from './hooks/load.js';
 import { z } from 'zod';
 import { minimumSupportedConfigVersion } from './config-migration.js';
-import { loadChangeArtifactsDefinition } from './artifact-graph/definition.js';
-import { CURRENT_CONFIG_VERSION, ProjectConfigSchema, interpretProjectConfig, parseProjectConfigYaml } from './project-config.js';
+import { CURRENT_CONFIG_VERSION, ProjectConfigSchema, addExtensionConfigValues, interpretProjectConfig, isExtensionConfigKey, parseProjectConfigYaml } from './project-config.js';
 import { normalizeProjectConfig } from './config-projection.js';
 import { configValue, fieldDefault, allowedConfigValues, PROJECT_CONFIG_FIELDS, IGNORED_PROJECT_CONFIG_PATHS } from './config-fields.js';
-import { projectConfigPath } from './project-config-path.js';
+import { projectConfigPath, resolveConfigReference } from './project-config-path.js';
 
 export interface ConfigIssue { severity: 'error' | 'warning'; code: string; field: string; message: string; suggestion: string }
 
 const legacyContainers: Record<string, z.ZodType> = {
+  apply: z.object({ defaultIsolation: z.unknown() }),
   'git.archive': z.object({ commitMessage: z.object({ convention: z.unknown() }) }),
   'git.merge.commitMessage': z.object({ convention: z.unknown() }),
 };
 
-export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG_VERSION): ConfigIssue[] {
+export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG_VERSION, namespaces?: ReadonlySet<string>): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const issue = (field: string, message: string, warning = false) => issues.push({ severity: warning ? 'warning' : 'error', code: warning ? 'IGNORED_CONFIG' : 'INVALID_CONFIG', field, message, suggestion: warning ? `Remove ${field}; it is ignored.` : `Check the spelling and supported value of ${field}; run xirang config.` });
+  // Migration has no manifest snapshot. Keep potential project-extension fields opaque
+  // until config check validates their ownership. Core field validation still applies.
+  const refs = configValue(raw, 'extensions');
+  const deferExtensionFields = namespaces === undefined && Array.isArray(refs) && refs.some(ref => typeof ref === 'string' && ref.trim() && ref !== 'git');
   const ignoredAncestors = new WeakSet<object>();
   function ignored(value: unknown, field: string) {
     issue(field, `${field} is retired and ignored`, true);
@@ -38,6 +42,7 @@ export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG
           continue;
         }
         if (Object.hasOwn(legacyContainers, name)) { visit(child, legacyContainers[name], name); continue; }
+        if (!prefix && isExtensionConfigKey(key) && (deferExtensionFields || namespaces?.has(key))) continue;
         if (!Object.hasOwn(schema.shape, key)) { issue(name, `Unknown field ${name}; possible spelling mistake`); continue; }
         visit(child, schema.shape[key], name);
       }
@@ -53,16 +58,10 @@ export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG
   else if (typeof version === 'number' && version > targetVersion) issue('configVersion', `Version ${version} requires a newer CLI (supported target ${targetVersion}); no downgrade is performed`);
   const context = configValue(raw, 'context');
   if (typeof context === 'string' && Buffer.byteLength(context, 'utf8') > 50 * 1024) issue('context', 'Context exceeds the 50KB limit; runtime ignores this field');
-  const ids = loadChangeArtifactsDefinition().artifacts.map(item => item.id);
-  const rules = configValue(raw, 'rules');
-  if (rules && typeof rules === 'object' && !Array.isArray(rules)) for (const [id, values] of Object.entries(rules)) {
-    if (!ids.includes(id)) issue(`rules.${id}`, `Unknown artifact rule; possible spelling mistake. Available: ${ids.join(', ')}`);
-    if (Array.isArray(values)) values.forEach((value, index) => { if (typeof value === 'string' && !value.trim()) issue(`rules.${id}.${index}`, 'Rule must be a nonempty string; runtime ignores this item'); });
-  }
   return issues;
 }
 
-export function checkProjectConfig(projectRoot: string) {
+export async function checkProjectConfig(projectRoot: string) {
   const { path: configPath, ignoredPaths } = projectConfigPath(projectRoot);
   const issues: ConfigIssue[] = [];
   let raw: unknown;
@@ -78,10 +77,13 @@ export function checkProjectConfig(projectRoot: string) {
   } catch (error) {
     issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', message: `${configPath}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Use setup for a new workspace; otherwise restore or repair the config yourself or ask an Agent. check does not write files.' });
   }
-  if (readable) issues.push(...inspectConfigValues(raw));
   const parsed = readable && !!raw && typeof raw === 'object' && !Array.isArray(raw);
   const runtimeWarnings: string[] = [];
-  const effective = parsed ? normalizeProjectConfig(interpretProjectConfig(raw, message => runtimeWarnings.push(message))) : undefined;
+  const core = parsed ? interpretProjectConfig(raw, message => runtimeWarnings.push(message)) : null;
+  const workspace = parsed ? await checkHookWorkspace(projectRoot, core) : undefined;
+  if (core && workspace) addExtensionConfigValues(core, raw, workspace.namespaces);
+  if (readable) issues.push(...inspectConfigValues(raw, CURRENT_CONFIG_VERSION, workspace?.namespaces));
+  const effective = parsed ? normalizeProjectConfig(core) : undefined;
   const fields = PROJECT_CONFIG_FIELDS.filter(field => field.path !== 'docLanguage').map(field => {
     const value = configValue(effective, field.path);
     let source = configValue(raw, field.path) !== undefined ? 'explicit' : value !== undefined && fieldDefault(field.path) !== undefined ? 'default' : 'absent';
@@ -89,19 +91,31 @@ export function checkProjectConfig(projectRoot: string) {
     if (issues.some(issue => issue.severity === 'error' && (issue.field === field.path || issue.field.startsWith(`${field.path}.`) || field.path.startsWith(`${issue.field}.`)))) source = value === undefined ? 'ignored' : 'fallback';
     return { ...field, allowedValues: allowedConfigValues(field.path), value, source, checkable: parsed };
   });
+  if (effective && workspace) {
+    for (const key of workspace.namespaces) {
+      if (!isExtensionConfigKey(key) || !Object.hasOwn(effective, key)) continue;
+      fields.push({ path: key, description: `Configuration declared by ${key}`, scope: `extension ${key}`,
+        value: (effective as unknown as Record<string, unknown>)[key], source: 'explicit', allowedValues: undefined, checkable: true });
+    }
+  }
   for (const field of PROJECT_CONFIG_FIELDS.filter(field => field.reference)) {
     const value = configValue(effective, field.path);
     if (typeof value !== 'string') continue;
-    const target = path.resolve(projectRoot, value);
+    const target = resolveConfigReference(projectRoot, field.path, value);
     try {
       fs.accessSync(target, fs.constants.R_OK);
       if (!fs.statSync(target).isFile()) throw new Error('not a readable file');
     } catch (error) {
-      issues.push({ severity: 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `${target}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Correct the reference or provide the readable guidance/template file.' });
+      issues.push({ severity: field.path === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `${target}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Correct the reference or provide a readable guidance file.' });
     }
   }
   const version = configValue(raw, 'configVersion');
   // Keep scalar metadata, never echo an unvalidated object graph into the report.
+  if (workspace) {
+    for (const error of workspace.errors) {
+      issues.push({ severity: 'error', code: 'HOOK_WORKSPACE_UNREADABLE', field: 'extensions', message: error.message, suggestion: 'Check the extension manifest and knowledge file paths.' });
+    }
+  }
   const current = version === null || typeof version === 'number' || typeof version === 'string' || typeof version === 'boolean' ? version : undefined;
   return { path: configPath, ignoredPaths, version: { current, target: CURRENT_CONFIG_VERSION, retainedOperations: 10, minimumSupportedStart: minimumSupportedConfigVersion() }, effective, fields, runtimeWarnings, checkable: parsed, valid: !issues.some(issue => issue.severity === 'error'), issues };
 }

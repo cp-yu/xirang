@@ -15,8 +15,6 @@ Build the project Xirang Semantic Model from user-authorized intent and evidence
 
 {{common-prerequisite}}
 
-{{stage-rule-entry}}
-
 {{business-specification-standard-root}}
 
 {{model-context-entry}}

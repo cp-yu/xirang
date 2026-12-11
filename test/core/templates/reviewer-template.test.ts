@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markdownCodeBlocks, markdownDecision } from '../../helpers/markdown-script.js';
+import { markdownCodeBlocks } from '../../helpers/markdown-script.js';
 
 import { generateSubagentContent } from '../../../src/core/shared/subagent-generation.js';
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
@@ -23,26 +23,10 @@ describe('reviewer subagent template', () => {
 
   it('excludes main-Agent clarification from Reviewer delegation and output', () => {
     const prompt = getReviewerSubagentTemplate().prompt;
-    const eligible = markdownDecision(prompt, 'reviewer-checkout-eligibility').runInNewContext();
-    expect(eligible('clarification', 'change', 'change', 'none')).toBe(false);
-    expect(eligible('full-change', 'change', 'change', 'none')).toBe(true);
     const [schema] = markdownCodeBlocks(prompt, 'json').map(block => JSON.parse(block));
     expect(schema.properties.reviewKind.enum).toEqual(['full-change', 'incremental']);
     expect(schema.additionalProperties).toBe(false);
     expect(schema.properties).not.toHaveProperty('basedOn');
-  });
-
-  it('uses checkout-derived review kind and rejects stale delegation metadata', () => {
-    const prompt = getReviewerSubagentTemplate().prompt;
-
-    expect(prompt).toContain('The main Agent supplies changeName, absolute projectRoot and reviewKind');
-    expect(prompt).toContain('Derive changeDir from projectRoot and changeName');
-    expect(prompt).toContain('does not match projectRoot, report a delegation error and return no Review opinion');
-    expect(prompt).toContain('Derive the target commit from checkout HEAD');
-    expect(prompt).toContain('Capture HEAD before assessment and verify it is unchanged');
-    expect(prompt).not.toContain('reviewId');
-    expect(prompt).toContain('do not accept or infer a caller-supplied target commit');
-    expect(prompt).not.toContain('defect-repair');
   });
 
   it('provides read-only responsibility without tool-level denial', () => {
@@ -58,12 +42,4 @@ describe('reviewer subagent template', () => {
     expect(generateSubagentContent(template, 'codex', 'TEST')).toContain('sandbox_mode = "workspace-write"');
   });
 
-  it('uses the immutable apply baseline and committed HEAD as evidence', () => {
-    const prompt = getReviewerSubagentTemplate().prompt;
-
-    expect(prompt).toContain('baseCommit');
-    expect(prompt).toContain('git diff <baseCommit> HEAD --name-only');
-    expect(prompt).toContain('git status --short');
-    expect(prompt).not.toContain('git diff <originalBranch>...HEAD');
-  });
 });

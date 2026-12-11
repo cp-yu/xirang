@@ -1,0 +1,80 @@
+# configVersion: Configuration migration version, managed by setup/update; independent of CLI and workflow schema versions.
+# Scope: setup/update. Default: 2.
+configVersion: 2
+
+# schema: Built-in workflow schema. Allowed: semantic-model.
+# Scope: artifact workflow. Default: "semantic-model".
+schema: semantic-model
+
+# proseLanguage: Language of authored prose; preserve canonical headings, IDs, keys, paths and code tokens.
+# Scope: all applicable artifacts. Optional; no additional requirement when absent.
+# proseLanguage: zh-CN
+
+# decomposition: Absolute or project-root relative path to the decomposition guidance file.
+# Scope: structural work. Default: ".xirang/references/model/decomposition.md".
+decomposition: .xirang/references/model/decomposition.md
+
+# reach: Absolute or project-root relative guidance path. To customize, copy .xirang/references/quality/reach.md and state which cases a guarantee covers; the review protocol itself is not configurable.
+# Scope: guarantee reach. Default: ".xirang/references/quality/reach.md".
+# reach: docs/guarantee-reach.md
+
+# context: Project background, preserved verbatim; maximum 50KB.
+# Scope: all applicable artifacts. Optional; no additional requirement when absent.
+# context: "Tech stack: TypeScript, Node.js"
+
+# architecture.outline.definitionDepth: Non-negative Definition loading depth; does not crop the tree or control browser expansion. --definition-depth overrides one query.
+# Scope: arch outline. Default: 2.
+
+# apply.defaultIsolation: Implementation isolation. Allowed: ask, branch, worktree, none.
+# Scope: Apply. Default: "ask".
+
+# git.merge.strategy: Merge strategy. Allowed: no-ff, ff-only, squash.
+# Scope: Archive. Default: "no-ff".
+
+# git.branch.deleteAfterArchive: Whether to delete the completed change branch. Allowed: true, false.
+# Scope: Archive. Default: false.
+
+# git.commitMessage.boundary: Project-root relative POSIX path to a boundary commit template.
+# Scope: Git boundary commit. Optional; no additional requirement when absent.
+# git:
+#   commitMessage:
+#     boundary: docs/commit-boundary.md
+
+# git.commitMessage.archive: Project-root relative POSIX path to an archive commit template.
+# Scope: Archive. Optional; no additional requirement when absent.
+# git:
+#   commitMessage:
+#     archive: docs/archive-commit.md
+
+# git.commitMessage.merge: Project-root relative POSIX path to a merge commit template.
+# Scope: Archive merge. Optional; no additional requirement when absent.
+# git:
+#   commitMessage:
+#     merge: docs/merge-summary.md
+
+# stageRules: Additive rules for the selected stage or internal role; absent or empty adds no obligation. Internal roles read their own keys and do not inherit Apply rules. Allowed: propose, explore, apply, archive, build, snack, reviewer, optimizer, experimenter.
+# Scope: matching stage or internal role only. Optional; no additional requirement when absent.
+# stageRules:
+#   explore:
+#     - Discuss one question at a time
+
+# rules: Additive per-artifact string arrays, keyed by current schema artifact IDs; semantic-delta covers all four partitions. Allowed: proposal, semantic-delta, design, tasks.
+# Scope: matching artifact only. Optional; no additional requirement when absent.
+# rules:
+#   semantic-delta:
+#     - Preserve complete target content
+#   tasks:
+#     - Include observable verification outcomes
+architecture:
+  outline:
+    definitionDepth: 2
+
+apply:
+  defaultIsolation: ask
+
+git:
+  merge:
+    strategy: no-ff
+  branch:
+    deleteAfterArchive: false
+

@@ -48,7 +48,7 @@ describe('apply change workflow template', () => {
 
   it('keeps the generated apply reference set complete', () => {
     const references = getApplyChangeSkillTemplate().referenceFiles ?? [];
-    expect(references).toHaveLength(21);
+    expect(references).toHaveLength(18);
     for (const reference of references) {
       expect(reference.content.length).toBeGreaterThan(0);
     }
@@ -56,14 +56,6 @@ describe('apply change workflow template', () => {
 
   it('links Apply preparation to the managed design revision reference', () => {
     expect(projectReferenceRoutes(getApplyChangeSkillTemplate().instructions)).toContain('.xirang/references/apply/design-revision.md');
-  });
-
-  it('renders the Git commands used in Worktree Record transfer', () => {
-    const handoff = applyReference('references/apply/isolation-worktree.md');
-    expect(handoff).toContain('git show :<path>');
-    expect(handoff).toContain('git restore --source=<baseCommit> --staged --worktree -- <path>');
-    expect(handoff).toContain('git write-tree');
-    expect(handoff).toContain('git checkout-index -- <Record-paths>');
   });
 
   it('routes recovery through impact discovery before batch semantic reads', () => {
@@ -86,13 +78,10 @@ describe('apply change workflow template', () => {
     expect(preparation).not.toContain('project.xirang.code-map.yaml');
   });
 
-  it('keeps one reference file per apply workflow step and one per isolation method', () => {
+  it('keeps one reference file per apply workflow step', () => {
     const template = getApplyChangeSkillTemplate();
 
     expect(template.referenceFiles?.map((file) => file.path)).toEqual([
-      'references/apply/isolation-branch.md',
-      'references/apply/isolation-worktree.md',
-      'references/apply/isolation-current-branch.md',
       'references/apply/design-revision.md',
       'references/apply/partial-review.md',
       'references/implementation/coding.md',
@@ -160,26 +149,6 @@ describe('apply change workflow template', () => {
       expect(route(stage, false, false, true, stage === 'seal')).toBe('verify(B)');
       expect(route(stage, true, true, true, stage === 'seal')).toBe('full-change-review(B)');
       expect(route(stage, false, true, false, true)).toBe('full-change-review(B)');
-    }
-  });
-
-  it('routes isolation without loading mutually exclusive method references', () => {
-    const apply = getApplyChangeSkillTemplate();
-    const instructions = apply.instructions;
-
-    const routes = instructions.split('\n').flatMap(line => {
-      const paths = projectReferenceRoutes(line).filter(path => path.startsWith('.xirang/references/apply/isolation-'));
-      return paths.map(path => [line.match(/^\s*-\s*([^:]+):/)?.[1], path]);
-    });
-    expect(routes).toEqual([
-      ['branch', '.xirang/references/apply/isolation-branch.md'],
-      ['worktree', '.xirang/references/apply/isolation-worktree.md'],
-      ['none/current branch', '.xirang/references/apply/isolation-current-branch.md'],
-    ]);
-    for (const method of ['branch', 'worktree', 'current-branch']) {
-      expect(phaseReferenceMentions(apply, `apply/isolation-${method}`)).toEqual([{
-        source: 'stage skill', clause: expect.any(String),
-      }]);
     }
   });
 

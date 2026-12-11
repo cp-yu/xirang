@@ -246,6 +246,13 @@ const BASELINE_FLAT_REFERENCE_HASHES: Readonly<Record<string, string>> = {
 };
 
 const RETIRED_MANAGED_REFERENCE_HASHES: Readonly<Record<string, string>> = {
+  'apply/isolation-branch.md': '5f8912cc551b3abe491740084ec61c011e4457df34acea4fad45f8a68a79310f',
+  'apply/isolation-worktree.md': 'e83446221e14feb0124a1b8279c82db6b6a4118dc08093c654a6ae899af20bf6',
+  'apply/isolation-current-branch.md': '9272eebd9cb8a3f7d182b2d84aa7120922f956ca3b4a5a3fd733130e32718c68',
+  'archive/git-handoff.md': '19416d3e05c0425da86e028d714a82612ca7b43196afc03551b8122737a7d143',
+  'archive/commit-boundary.md': 'a437266611cd5e2b53776ba0c68738780e3e4985951debaab9092f4d2080f201',
+  'archive/commit-archive.md': '9775b5fcf25824bc3a7163c155c35c2dd6f2d7b7587fb61436bd057c05aee995',
+  'archive/commit-merge-summary.md': 'b378b82e7bdd0c11275c4358ac17a7cf8a0296644da9c650d62be9d1b28f8f02',
   'xirang-configuration-use.md': '290c84f4fa3296985ec0d462ea9d8c15356dfc3028b75dea3630fb0d2720f802',
   'xirang-artifact-specs.md': '67ce28b1dec2286b9961e7912e59762f5bc73f18c3dec7db2ea441d2a8e854fd',
   'xirang-self-read-protocol.md': '60441cc8f4477c03c9eb89fbd3c18aeb5959d7cf5a25ddf8264cff77eaced901',

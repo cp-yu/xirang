@@ -31,7 +31,6 @@ The proposal declares source impact; it does not define target content:
 
 Every declared durable semantic impact must be reconciled through the appropriate Delta partition. Keep the proposal concise and do not repeat requirements, target entries, design rationale, or task steps.
 
-
 ## Template
 
 ## Why

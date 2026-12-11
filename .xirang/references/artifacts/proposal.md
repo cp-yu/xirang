@@ -20,6 +20,8 @@ validation:
 
 ## Guidance
 
+Follow the output of `xirang hooks --read proposal.before`.
+
 Create `proposal.md` to explain why the change is needed and bound its semantic source impact.
 
 Use the template sections:
@@ -38,7 +40,6 @@ The proposal declares source impact; it does not define target content:
 - Implementation work and verification belong in `tasks.md`.
 
 Every declared durable semantic impact must be reconciled through the appropriate Delta partition. Keep the proposal concise and do not repeat requirements, target entries, design rationale, or task steps.
-
 
 ## Template
 

@@ -44,7 +44,9 @@ async function expectGitCheckoutWithoutEmptyPartitions(root: string) {
   };
   git(['init']);
   git(['add', '--', path.join('.xirang', 'model'), path.join('.xirang', 'config.yaml')]);
-  git(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'First Formal model']);
+  if (spawnSync('git', ['diff', '--cached', '--quiet'], { cwd: root }).status === 1) {
+    git(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'First Formal model']);
+  }
   const checkout = path.join(await workspace(), 'clone');
   git(['clone', root, checkout]);
   run(checkout, ['arch', 'validate', '--json']);
@@ -428,15 +430,29 @@ describe('built Record CLI workflow', () => {
     expect(rejected.status).toBe(1);
     await fs.rm(competingRoot);
     await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
-    const archived = spawnSync(process.execPath, [cli, 'archive', name, '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    const git = (...args: string[]) => {
+      const proc = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+      expect(proc.status, proc.stderr).toBe(0);
+      return proc.stdout.trim();
+    };
+    git('init');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.com');
+    git('add', '.');
+    git('commit', '-m', 'Prepare first delivery');
+    const deliver = (change: string) => spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    const archived = deliver(name);
     expect(archived.status, archived.stderr).toBe(0);
-    expect(JSON.parse(archived.stdout).movedRecords).toEqual([filename]);
+    expect(JSON.parse(archived.stdout)).toMatchObject({ movedRecords: [filename] });
+    expect(JSON.parse(archived.stdout)).not.toHaveProperty('archiveCommit');
+    git('add', '-A', '--', '.xirang');
+    git('commit', '-m', 'Deliver first model');
     const snapshot = run(root, ['arch', 'outline', '--json']);
     expect(JSON.stringify(snapshot)).toContain(`"identity":"${id}"`);
     await writeChangeDelta(root, 'retire-overview', {
       'views/overview.md': '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\n---\n',
     });
-    const retired = spawnSync(process.execPath, [cli, 'archive', 'retire-overview', '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    const retired = deliver('retire-overview');
     expect(retired.status, retired.stderr).toBe(0);
     expect(await fs.readdir(path.join(formal, 'views'))).toEqual([]);
     expect(run(root, ['arch', 'search', 'unmatched', '--json'])).toMatchObject({ matches: [] });
@@ -529,6 +545,7 @@ describe('built Record CLI workflow', () => {
       return result.stdout;
     };
     await writeProjectModel(root, minimalModel());
+    await fs.appendFile(path.join(root, '.xirang', 'config.yaml'), '\nextensions: []\n');
     git('init');
     for (const directory of ['relationships', 'views']) await fs.writeFile(path.join(root, '.xirang', 'model', directory, '.gitkeep'), '');
     await fs.writeFile(path.join(root, '.gitattributes'), '* text=auto eol=lf\n');
@@ -655,21 +672,12 @@ describe('built Record CLI workflow', () => {
       bytes.set(renamedName, Buffer.from(crlf));
       run(destination, ['record', 'coverage', renamedName, '--change', change, '--from', coverage, '--json']);
       expect(status(destination)).toContainEqual({ filename: renamedName, coverage: 'current' });
-      // A deleted tracked Record without this binding must not hitchhike in the archive commit.
-      await fs.unlink(path.join(destination, relative(keep)));
+      git('-C', destination, 'add', '-A', '--', relative(originalName), relative(renamedName));
+      git('-C', destination, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'Rename bound Record');
     }
-    if (mode === 'renamed-after') git('-C', destination, 'add', '-u', '--', relative(originalName));
-    const earlier = new Set([
-      ...git('-C', destination, 'diff', 'HEAD', '--no-renames', '--diff-filter=D', '--name-only', '--', '.xirang/records/').trim().split('\n'),
-      ...git('-C', destination, 'ls-files', '--deleted', '--', '.xirang/records/').trim().split('\n'),
-    ].filter(Boolean));
-    const earlierBound = [...earlier].filter(file => {
-      const staged = spawnSync('git', ['-C', destination, 'show', `:${file}`], { cwd: root, encoding: 'utf8' });
-      const tracked = staged.status === 0 ? staged.stdout : git('-C', destination, 'show', `HEAD:${file}`);
-      return routesTo(tracked);
-    });
-    expect(earlierBound).toEqual(mode === 'renamed-after' ? [relative(originalName).split(path.sep).join('/')] : []);
-
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.com');
+    const beforeDelivery = git('-C', destination, 'rev-parse', 'HEAD').trim();
     const archive = spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json'], { cwd: destination, encoding: 'utf8' });
     expect(archive.status, archive.stderr).toBe(0);
     expect(JSON.parse(archive.stderr)).toMatchObject({ code: 'QUALITY_SKIPPED' });
@@ -682,27 +690,14 @@ describe('built Record CLI workflow', () => {
       expect(normalizeText(text)).toBe(normalizeText(content.toString('utf8')));
       archivedBaseline.set(file, normalizeText(text));
     }
-    git('-C', destination, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--only', '--allow-empty', '-m', 'Semantic boundary');
-    expect(git('-C', destination, 'diff', '--name-only', 'HEAD^', 'HEAD')).toBe('');
-    if (mode === 'renamed-after') {
-      expect(git('-C', destination, 'diff', '--cached', '--name-only').trim()).toBe(relative(originalName).split(path.sep).join('/'));
-    }
-    const tracked = spawnSync('git', ['ls-files', '-z', '--', ...result.movedRecords.map(relative)], { cwd: destination, encoding: 'utf8' });
-    expect(tracked.status, tracked.stderr).toBe(0);
-    const recordDeletions = tracked.stdout.split('\0').filter(Boolean);
-    expect(recordDeletions).toEqual(mode === 'renamed-after' ? [] : [relative(filename).split(path.sep).join('/')]);
-    const alreadyStaged = new Set(git('-C', destination, 'diff', '--cached', '--no-renames', '--diff-filter=D', '--name-only').trim().split('\n').filter(Boolean));
-    const unstagedDeletions = [...new Set([...recordDeletions, ...earlierBound])].filter(file => !alreadyStaged.has(file));
-    git('-C', destination, 'add', '-A', '--', result.archive, '.xirang/model', targetChange, ...unstagedDeletions);
-    if (mode === 'renamed-after') {
-      expect(git('-C', destination, 'diff', '--cached', '--name-only', '--', relative(keep))).toBe('');
-      git('-C', destination, 'restore', '--', relative(keep));
-    }
-    git('-C', destination, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'Archive with Record deletion');
-    const deletions = git('-C', destination, 'diff', 'HEAD^', 'HEAD', '--no-renames', '--diff-filter=D', '--name-only', '--', '.xirang/records/').trim().split('\n').filter(Boolean);
-    expect(deletions).toEqual([...new Set([...recordDeletions, ...earlierBound])]);
-
+    expect(result).not.toHaveProperty('archiveCommit');
+    expect(git('-C', destination, 'rev-parse', 'HEAD').trim()).toBe(beforeDelivery);
+    git('-C', destination, 'add', '-u', '--', '.xirang');
+    git('-C', destination, 'add', '-f', '--', result.archive);
+    git('-C', destination, 'commit', '-m', 'Archive with Record deletion');
     const archiveCommit = git('-C', destination, 'rev-parse', 'HEAD').trim();
+    expect(git('-C', destination, 'rev-parse', 'HEAD^').trim()).toBe(beforeDelivery);
+    expect(git('-C', destination, 'diff', 'HEAD^', 'HEAD', '--no-renames', '--diff-filter=D', '--name-only', '--', '.xirang/records/').trim()).toBe(relative(mode === 'renamed-after' ? renamedName : filename).split(path.sep).join('/'));
     const verification = await workspace();
     const config = path.join(verification, 'gitconfig');
     const template = path.join(verification, 'template');

@@ -1,0 +1,235 @@
+{
+  "baseline": {
+    "baseCommit": "7d71dce3d35ad9a82f152d6655554f4d93cef3f3",
+    "branchName": "hook-extensions-and-git-adapter",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 5,
+  "changeId": "hook-extensions-and-git-adapter",
+  "revision": 19,
+  "reviews": [
+    {
+      "reviewKind": "incremental",
+      "commit": "91e9e469111f394d5bb84d342f4c3cf74ef622ea",
+      "result": "FAIL",
+      "summary": "G1–G5 提前部分 Review 不通过。最严重的问题是归档可以成功返回提交哈希，但该提交仍保留活动 Change。开始与返回前的 workspace review-check 均通过，均返回基线 7d71dce3d35ad9a82f152d6655554f4d93cef3f3 和同一 HEAD。未评判 G6–G8，未修改受审 checkout。",
+      "findings": [
+        "CRITICAL [change-archive / Business Logic：一个提交同时保存归档副本与活动路径删除]：在临时 Git 仓库实测 quick 交付。原已跟踪的 Change 从 index 移除、工作副本仍在时，CLI 返回成功和 archiveCommit，但 git ls-tree 在该提交中仍列出活动路径 .xirang/changes/demo/proposal.md。反过来，全新 Change 已暂存但从未提交时，归档被 Git 以路径未匹配拒绝。纯未跟踪和普通已跟踪两组对照均成功。原因是 src/core/archive-git.ts:20–35 从调用前的 index 决定哪些源路径需要删除，而最终提交需要相对于 HEAD 表达删除。默认与 quick、Change 与绑定 Record 共用此逻辑；实测对象为 quick 下的 Change。只测普通跟踪状态无法发现这两种相反结果。",
+        "CRITICAL [change-archive / Edge Cases and Exception Handling：归档提交成功之前不得把本次交付视为既有归档]：src/core/archive.ts:140–165 在复制完成时就移除 pending 标记；同文件 383–389 随后才调用 Git 提交。此时活动目录已移走，并发查询会走 332–344；src/core/archive-paths.ts:139–150 将无标记且稳定的目录判为完成。如果 pre-commit 随后拒绝提交，第一次调用会撤回一个第二次调用已经报告为已归档的位置。此结论来自控制流检查，未动态复现。test/integration/archive-workflow.test.ts:110–140 查的是另一个预置 pending 目录，并未在实际提交期间查询正在交付的 Change。默认和 quick 均有此窗口；abandon 无 Git 提交步骤。",
+        "CRITICAL [change-archive / Business Logic：默认与 quick 从 Archive 工作面可完成单次提交]：实际生成的 Archive skill 仍要求读取 .apply-isolation.json、识别已删除 Record，并对默认和 quick 都调用不带 --message-file 的命令；而新 CLI 会拒绝这种交付。即使手工补入参数，工作面仍指示读取旧 Git handoff 并再做 semantic boundary commit。来源为 guidance/skills/archive-change.md:35–48、guidance/references/archive/git-handoff.md:8；CLI 拒绝点在 src/core/archive-git.ts:9–12。直接向 CLI 提供消息文件的测试绕过了用户入口。此项只针对 G5 明列的旧行为退役与交付结果，不要求提前完成 G6/G7 的全部指导改写。",
+        "CRITICAL [workspace-update / Business Logic：2 → 3 迁移保留用户注释与排版]：分别用带行尾注释的 stageRules:、rules:、apply: 映射调用已提交的迁移逻辑；三次均迁移了值，也都删除了该映射标题后的用户注释。另一个含 git.merge 的输入保留了值，却改变了未修改子项的流式排版。src/core/config-migration.ts:41–67、74–96 搬运子项后删除原父映射，并重新序列化整个目标字段；最终比较仅比较解码值。test/core/config-v3-migration.test.ts:16–26 检查了子项注释和未触及的 context 行，因此这些失败不会使它报错。",
+        "CRITICAL [config-command / Business Logic：config check 汇总所有可独立检查的问题]：src/core/config-check.ts:97–105 对所有扩展只调用一次 loadHooks、只收集一次异常；src/core/hooks/load.ts:15–30 在首个坏声明、非法点名或不可读文件处抛出。两个独立扩展都缺声明时，第二个路径不会被报告；同一有效声明内两个知识文件都缺失时，第二个也不会被检查。普通 hooks --read 遇错不输出部分指导是正确行为，但详细 config check 的契约不同。单个坏文件的测试不能区分这两种要求。",
+        "CRITICAL [workspace-commands / Key Acceptance Cases：Windows 原生 checkout 路径规范化]：这是证据缺口，不是已观察到的 Windows 故障。test/integration/workspace-baseline.test.ts:16–60 有可移植的真实 Git 用例，本次 Linux detached checkout 的首尾检查也确实通过；两者不能证明 Windows 原生路径在 Git 输出与 Node 路径比较之间一致。G4 明确要求真实 Windows Git 证据，本次委派未提供可核对的运行回执；检索区间提交说明中的 Windows/WSL 也未找到对应结果。",
+        "QUESTION [workspace-update / Business Logic: ‘保留仍适用值、context、hooks、decomposition、自定义文件、注释和排版’]：YAML 样式、锚点和注释位置可继续组合。本次按有限边界判断：普通块映射的父键行尾注释、子项注释，以及未修改字段的既有布局应保留；不要求从无法解析的 YAML 恢复用户意图。上述三组注释丢失都发生在这个边界内。"
+      ],
+      "recordedRevision": 2
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "85a663ee5578b19456e5c5d8d93f66526cf88fbc",
+      "result": "FAIL",
+      "summary": "首尾两次 review-check 返回同一 HEAD。D6 的文件封存与独立 Git 提交符合本轮裁决。实测 Seal、Candidate 提升和归档成功时均交付了对应 hook，既有归档查询只返回位置。仓库外 Git 记录也支持 branch、worktree、当前分支和 abandon 的已测结果。阻塞项包括迁移丢失用户内容、第三方扩展配置不可用、Apply 恢复绕过基线核对，以及 hook 工作面与登记表脱节。局部持久测试共 75 项通过。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留注释和无关字段排版] — 实际运行 update 时，`stageRules: {apply: [one]} # project instructions` 升至 v3，注释消失。同样复现于 `rules` 和 `apply`。块序列子键的行尾注释会移到新键下方；已有 `git.merge` 的缩进及注释前空格会改变；根为流式映射时，无关 `context` 的排版也会改变。普通标量 `defaultIsolation` 的注释能移到键上方，目标键冲突也能保留原文件。src/core/config-migration.ts:55–70、88–121 重新序列化映射，最终只比较解析值；test/core/config-v3-migration.test.ts:16–46 的样本不能发现这些变化。Recurs: 91e9e469111f394d5bb84d342f4c3cf74ef622ea。先前修正覆盖了块映射标题，尚未覆盖同一保证的上述输入。",
+        "QUESTION [workspace-update / Business Logic: “不能安全迁移时保留原文件和版本”] YAML 样式、缩进和注释位置可继续组合。本次按用户已裁定的可检边界判断：成功写回须保留受影响说明的文字与位置要求、无关字段的原布局；无法确认时允许拒绝并保留原字节及版本。上一项在常见合法输入上已经越过这条边界，无须扩大 YAML 支持范围才能纠正。",
+        "CRITICAL [design D7: 退役提交说明键由 check 建议删除，不自动迁移] — v2 配置中 `git.commitMessage.archive: archive-policy.md` 经实际 update 变为 `git: {}`，用户保存的路径从磁盘消失。src/core/config-migration.ts:74–78 删除整个 `commitMessage` 子树，覆盖 boundary、archive、merge 及其注释。普通读取按设计告警、省略有效值，见 src/core/project-config.ts:367–380。读取测试无法发现 update 主动删除原数据。",
+        "CRITICAL [extension-mechanism / Business Logic：项目扩展可声明自己的配置命名空间] — 临时项目启用声明 `configNamespace: demo` 的扩展后，`extensions check` 通过，知识文件也能读取；添加 `demo: {mode: quick}` 后，`config check` 将 `demo` 报为未知字段，`config project --select demo` 也拒绝。内置 `git` 的同类配置可用。src/core/hooks/load.ts:8–34 解析命名空间后不使用它，src/core/config-check.ts:31–45 和 src/commands/config.ts:32–42 仅识别核心 schema。`git grep -n configNamespace HEAD -- src` 仅命中声明解析这一处。现有测试使用无配置的项目扩展，不能证明两类扩展具备相同能力。",
+        "CRITICAL [apply-workflow / 记录 Change 基线：恢复时重新核对 checkout，自查时使用 changed-files] — 首次进入会运行 baseline，但生成的 Resume 指令要求跳过已完成步骤，并允许直接进入 Review、Opt、Seal 或 Output。恢复阶段在错误分支时可以据此跳过唯一的分支及根目录核对。另一个明确要求的入口也缺失：`git grep -n 'workspace changed-files' HEAD -- .pi/skills .xirang/references` 无结果，只有 Optimizer 获得该导航指令。见 .pi/skills/xirang-apply-change/SKILL.md:25–32、44–48。test/core/quality/engine.test.ts:56–71 证明调用 baseline 会拒绝错误分支，不能证明恢复工作面会调用它。",
+        "CRITICAL [design D2: 新增 hook 点只改中心表一行] — 登记一个显式点只会创建占位符解析函数；其 `location` 不参与生成，仍须另改对应 Markdown 才会产生读取指令。反过来，移动 Markdown 中的占位符会改变送达位置，而 CLI 与文档仍报告旧位置。见 src/core/templates/guidance-templates.ts:40–44、86–109，src/core/templates/guidance-source.ts:29–38，以及 guidance/references/propose/closing.md:6、21。当前已登记指令可在生成面找到。test/core/templates/guidance-source.test.ts:49–56 证明每个占位符至少使用一次，将两个 reference 的位置互换仍可通过。",
+        "CRITICAL [extension-mechanism / Business Logic：hooks.md 给出真实的先后关系] — `.xirang/hooks.md:18–31` 将 `optimizer.before` 排在 `opt.before` 前，还把 Snack、Apply、Archive、Build 连成必经链。实际 Opt 工作面先读取 `opt.before`，之后才委派 Optimizer，见 .xirang/references/quality/optimization.md:2–12。src/core/hooks/workspace.ts:34–37 直接按数组顺序连接所有点，无法表达独立阶段或可选角色。test/integration/hooks-command.test.ts:34–46 只比较文档在配置变化前后是否相同，错误顺序也保持相同。",
+        "CRITICAL [workspace-init / Business Logic：非 Git 项目的安装提示] — 在非 Git 临时目录运行 `setup --tools none --json` 成功，只收到旧的 CONFIG_GUIDANCE。用户没有收到 Apply、Quality 和交付归档需要 Git 的提示，完成提示也没有指向 `.xirang/hooks.md` 或介绍启用的扩展与 commitGuide。src/core/setup.ts:498–512 对各种目标输出同一段落。配置路径和三个配置命令已正确给出；只检查生成文件和默认值无法发现缺少这条诊断。",
+        "CRITICAL [workspace-update / Business Logic：生成的 YAML 说明位于对应键上方] — 新安装配置把 `git.isolation`、`git.merge.strategy`、`git.branch.deleteAfterArchive` 与 `architecture.outline.definitionDepth` 的说明集中输出，随后越过 `extensions` 和 `hooks` 的示例，才输出实际嵌套键。src/core/config-prompts.ts:7–27 按字段先写注释，最后统一追加 architecture 与 git 映射。顶层 extensions 与可选 commitGuide 示例有对应说明；test/core/setup.test.ts:103–125 检查默认值，无法发现嵌套键的说明与位置分离。",
+        "CRITICAL [change-archive / Edge Cases and Exception Handling：非 Git 交付在任何写入前拒绝] — 对一份只有 proposal 的有效 Change，实测非 Git `--quick --yes` 在报告 Git 错误前已经创建 `.archive-lock-*` 与 `.record-write-lock`。正常返回时两者被清理，模型及活动 Change 保持原样。src/core/archive.ts:258–266、358–371 将 Git 预检放在两次创建目录之后。此为单次调用，不涉及并发归档。默认模式缺 Seal 可更早拒绝，abandon 按裁决无需 Git。仅比较调用前后文件树会漏掉这次写入。",
+        "WARNING [extension-mechanism / Key Acceptance Cases：非空完成 hook 随成功回执送达] — 在临时仓库实际观察到 Seal、Candidate 提升、默认归档都返回各自的非空 hook，Seal 与提升被拒时 stdout 为空，历史归档查询无 hook。持久测试仍缺少这组结果断言：`git grep -nE '(apply|build|archive)\\.after' HEAD -- test` 无匹配，test/commands/quality.test.ts:18–23、130–155 使用空扩展，test/commands/candidate-promote.test.ts:50–73 从核心函数验证提升。删掉成功回执中的 hooks 仍能通过这些检查。",
+        "QUESTION [extension-mechanism / Business Logic: “随 CLI 输出携带的点只在对应命令成功时”] 三个正常工作流入口均符合成功送达要求。另有主动查询入口：在未 Seal、未提升或未归档时，`hooks --read apply.after|build.after|archive.after` 也会返回完整指导，见 src/commands/hooks.ts:10–17、src/core/hooks/load.ts:12–16。若“送达”限定为工作流自动注入，此查询属于检查工具；若也约束主动读取，则三个点都绕过完成条件。本次仅按自动注入判定成功路径。",
+        "WARNING [cli / 输出协议：只读验证成功的输出格式] — `extensions check git --json` 实测退出 0，但 stdout 为纯文本 `Validated extensions: git`。src/commands/hooks.ts:4–9 不区分文本与 JSON，并在只有成功确认时固定打印一行。test/integration/hooks-command.test.ts:65–75 核对退出结果和配置字节，未核对成功输出。"
+      ],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f2321392f2b6005fd22ce0c9563011b3035d9d6a",
+      "result": "FAIL",
+      "summary": "增量复审发现 5 项阻断问题。影响最大的是 update 可以成功升到 v3，却丢失原先生效的 hook 与隔离策略，或重新启用用户已关闭的 Git 扩展。已确认修复的部分包括普通显式映射的迁移、setup 配置说明、Apply 恢复后的基线核对、全部 22 个登记读取位置、完成点的手动预览，以及完成回执的触发条件。84 项定向测试通过。复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic: 旧键迁移、已有 extensions 值不改，无法安全迁移则保留原文件和版本] — 在真实 CLI 上，YAML 1.1 的根合并键提供 stageRules、rules 和 apply.defaultIsolation 时，update 将版本升为 3，却留下全部旧键。随后 config project 返回空 hooks 和 git.isolation=ask，原有两条规则和 worktree 策略均失效。若合并键提供 extensions: []，update 会另外写入显式的 [git]，重新启用扩展。使用别名作为 stageRules 键也能复现漏迁。原因是迁移根据物理键决定改写和补默认值，而校验期望值也由同一次遍历生成。显式块映射迁移和不安全根流映射拒写均已验证，现有测试未覆盖有效值来自合并键的情形。见 src/core/config-migration.ts:41–49、99–116、309–321，test/core/config-v3-migration.test.ts:16–66。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。此前报告的普通显式键已修复，此次确认了同一保证遗漏的输入。",
+        "CRITICAL [workspace-update / Business Logic: 受影响键的行尾注释移到对应键上方] — 输入 `configVersion: 2 # kept migration history`，成功更新后得到 `configVersion: 3 # kept migration history`。从 v1 改写精确旧 decomposition 默认值时，该键的行尾注释也留在原位。stageRules、rules、apply 中被搬移字段的常见注释已正确上移，无关 git.merge 布局也得到保留；但标量替换仅编辑值的字符区间，跳过了同样受迁移影响的版本和路径键。见 src/core/config-migration.ts:23–29、62–69、239–249、312–315。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。前次修正只覆盖了映射搬移。",
+        "CRITICAL [project-config-loading / Business Logic: 加载不读取扩展目录内容] — 对本地扩展的文件读取进行观察后，确认仅执行 `config project --select context` 就会打开 extension.yaml。v2 配置含 `extensions: [./x]` 和 `demo: {mode: quick}` 时，有清单可完成迁移；移走清单后，同一份配置被 update 以 `invalid-result: demo: Unknown field demo` 跳过。普通配置加载和迁移结果校验都通过读取并解析清单来识别命名空间，因而取核心字段及更新配置都依赖扩展目录状态。现有集成测试验证了有效清单的投影和禁用扩展后的诊断，不能发现额外的文件读取。见 src/core/project-config.ts:212–217、433–440，src/core/hooks/manifest.ts:14–25，src/core/config-check.ts:19–24，src/core/config-migration.ts:317–321，test/integration/hooks-command.test.ts:79–89。这是命名空间修正引入的回归。",
+        "CRITICAL [project-config-loading / Edge Cases and Exception Handling: 明确退役的配置不得进入有效值] — 扩展声明 `configNamespace: apply` 后，`config project --select apply.defaultIsolation` 实际返回旧值 worktree，同时 CLI 又告警该键已忽略。逐项验证 profile、workflows、delivery、propose、optimization、stageRules、rules 也可通过声明同名命名空间重新进入有效配置。普通 demo 命名空间可以投影，git 和 context 等当前核心字段保持自身解释。原因是扩展投影只排除了当前 schema 中的顶层键，随后把扩展值合入结果，未执行退役字段约束。见 src/core/project-config.ts:342–353、433–440，src/core/config-projection.ts:61–73，src/core/config-fields.ts:30–34，src/core/config-check.ts:37–46。现有普通 demo 用例无法发现这种回归。",
+        "CRITICAL [config-command / Business Logic: config check 报告有效值、来源和作用范围] — 对有效扩展配置 `demo: {mode: quick}`，真实 `config check --json` 退出 0 并返回 effective.demo，但 fields 中既没有 demo，也没有其子项，因而没有该配置的显式来源或所属扩展范围。核心字段有这些信息。报告依据静态核心字段表生成；现有命名空间测试仅断言 valid 和 effective，因此当前缺口也能通过。见 src/core/config-check.ts:79–89、102–109，test/integration/hooks-command.test.ts:79–89。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。命名空间有效值现已可见，详细检查仍不完整。",
+        "WARNING [cli / 统一结果与诊断通道: 没有请求数据的成功检查应静默] — `extensions check git` 成功后仍输出 `Validated extensions: git`，加 --json 则回显调用方已指定的扩展。JSON 编码已修正，但单独验证一个明确指定的扩展时，输出仍只确认成功。见 src/commands/hooks.ts:4–10，test/integration/hooks-command.test.ts:67–77。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。前次输出问题仅部分修正。",
+        "WARNING [extension-mechanism / Acceptance Cases: 每个登记的显式读取位置都有对应指令] — 已逐个核对本提交的 22 个登记位置，每处恰有一条对应指令。缺少覆盖整张登记表的持久验证，尤其是同一点有两个送达位置时，后续漏掉其中一个可能仍通过现有样例。`rg -n 'hookPoints|hookNames|insertHookInstructions|\\.placements' test` 无匹配。实现见 src/core/hooks/registry.ts:15–45、52–66，src/core/templates/guidance-source.ts:38–42。此项是回归风险，当前送达行为已验证。"
+      ],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f32d492a1652723256ed1449014f7a1ce1916bb1",
+      "result": "FAIL",
+      "summary": "上次报告的七项发现均已复查，原始反例已修复。实测核心字段查询和 update 均未打开扩展清单，显式扩展字段查询、完整投影和 config check 各读取一次；八类退役字段均未重新进入投影。扩展检查成功时已静默，登记读取位置已有逐项测试。199 项定向测试通过。仍有五项阻断问题，其中影响最大的是迁移可以成功升到 v3，同时改变原本无关的扩展配置。复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic: 成功写回须保留原有效意图] — v2 项目用 `git: &defaults` 保存合并策略，扩展以 `demo: *defaults` 复用它，同时配置 `apply.defaultIsolation: worktree`。迁移前后实测 `config project --select demo`，扩展配置从仅含合并策略变为额外含有 `isolation: worktree`。以锚点共享 hooks 映射时也复现：扩展的 instructions 凭空多出 `apply.before`。迁移在解码后的共享对象上直接写目标字段，比较用的期望值也随之改变，最终校验因此放行。普通独立映射能正确迁移；目标本身是别名时能原样拒写。现有测试覆盖了间接来源，未覆盖目标被其他配置引用。见 src/core/config-migration.ts:41–61、94–113、127–131，test/core/config-v3-migration.test.ts:68–80。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。继承来源已修复，共享目标仍可改变无关有效值。",
+        "CRITICAL [workspace-update / Business Logic: 受影响键的行尾说明移到键上方] — 对 `configVersion: # version history`、下一行缩进写 `2` 的配置，update 成功把值改为 3，说明仍留在键的行尾。v1 的 `decomposition: # decomposition policy`、下一行写旧默认路径时得到相同结果。值和注释同行的原始反例已修复。当前代码只从值节点查找注释，未检查键与另起一行的值之间的注释；现有标量测试可在两种键都出现此问题时通过。见 src/core/config-migration.ts:260–282，test/core/update.test.ts:97–105，test/core/config-v3-migration.test.ts:76–80。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。",
+        "CRITICAL [workspace-update / Business Logic: 无法安全迁移时报告可定位的字段与原因] — 分别通过 YAML 合并键提供 stageRules、rules、apply.defaultIsolation 时，三次 update 都正确保留了原字节和 v2 版本，也给出了文件路径和修复提示。但三次诊断完全相同，只有 `Cannot migrate without changing YAML values or comments`，未指出哪个已识别的旧字段无法搬移。显式目标冲突能报告具体字段。新测试只断言拒写和字节相等，遗漏了拒写后的诊断。见 src/core/config-migration.ts:45–69、127–131，src/core/update.ts:89–98，test/core/config-v3-migration.test.ts:29–33、68–74。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。上次的错误写回已修正，拒写分支尚未完整交付。",
+        "CRITICAL [workspace-update / Business Logic: 保留 git.commitMessage 并报告退役及替代字段] — 显式写入 `git.commitMessage.archive` 时，update 保留原值并提示改用 git.commitGuide。相同有效值来自根合并、git 内部合并或 `git: *alias` 时，三个配置都成功升到 v3 且保留原值，但只报告版本变化，遗漏了退役提示。此处仍按物理 YAML 路径检查，未使用本次修正已取得的有效配置。显式键测试不能发现该问题。见 src/core/config-migration.ts:41–45、122–132，test/core/config-v3-migration.test.ts:49–58。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。原报告的数据删除已修复，此次确认同一退役契约的提示遗漏。",
+        "CRITICAL [project-config-loading / Business Logic: 显式扩展字段查询与完整投影按同一声明确认归属] — 扩展声明 `configNamespace: acme.quality`，配置中同名顶层键的值为 `{value: 2}`。`config check --json` 退出 0，完整投影返回该值，但 `config project --select acme.quality.value --json` 退出 1，详细检查的字段记录也缺少 value。相同操作使用 `demo` 或 `demo-tools` 时均正常。清单接受带点名称，完整投影按字面键读取，选择器和详细字段报告却按点拆分。现有测试只验证简单名称。无论最终支持哪些命名空间名称，同一个声明在校验、投影和查询中的解释都须一致。见 src/core/hooks/manifest.ts:6–15，src/core/project-config.ts:451–457，src/commands/config.ts:32–42，src/core/config-check.ts:94–99，src/core/config-fields.ts:32–37。Recurs: f2321392f2b6005fd22ce0c9563011b3035d9d6a。普通命名空间的来源与范围已补齐，带点声明的查询和报告仍不一致。",
+        "QUESTION [project-config-loading / Business Logic: “按已启用扩展声明确认命名空间归属”] 两个已启用扩展 alpha、beta 均声明 demo 时，config check 退出 0，只报告 `scope: extension beta`。实现以命名空间为 Map 键，后登记者覆盖前者。契约明确规定了 hook 内容的拼接顺序，但没有规定命名空间可共享、必须唯一或由后者接管。本次按单个声明者判定，未将重复声明另计为阻断。若允许共享，详细报告需体现实际声明者；若要求唯一，检查需指出冲突。见 src/core/hooks/load.ts:14–24，src/core/config-check.ts:94–99。"
+      ],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "77431c5af6e2d884a2cd6addfb56ad7ecf84fd50",
+      "result": "FAIL",
+      "summary": "上次五项阻断的原始反例均已修复，命名空间问题也已按用户裁决解决。A.Demo 和 B.Demo 在两种启用顺序下保持独立，旧 configNamespace 声明被拒绝；共享 YAML 目标可能改变无关配置时，update 现在保留原字节和版本。282 项定向测试通过。复审仍发现五项可复现的问题，其中影响最大的是，同一次查询仅多选一个扩展字段，就能改变 git.isolation 返回的值和结构。复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [project-config-loading / Business Logic: 扩展字段按启用声明确认归属，内置 git.isolation 沿用] — 启用名为 `git.review` 的扩展后，check 和完整投影均承认其 `Demo: quick`。单选 `git.review.Demo` 却退出 1，同时选择 `B.Demo` 又能读到原值。`hooks.review` 和 `configVersion.scoring` 同样复现。若扩展名恰为 `git.isolation`，单选该路径返回内置 `worktree`，加选 `B.Demo` 后同一路径返回扩展对象，内置值消失。原因是是否读取清单取决于所有选择项的首段，而读取后又优先匹配最长扩展名。普通 A、B 和 `acme.quality` 的选择均正确；现有测试只覆盖这些无核心前缀的名称。见 src/commands/config.ts:103–107、131–165，src/core/project-config.ts:143–145，test/integration/hooks-command.test.ts:113–133。Recurs: f32d492a1652723256ed1449014f7a1ce1916bb1。带点名称的修正遗漏了核心前缀和混合查询。",
+        "CRITICAL [config-command / Edge Cases and Exception Handling: 合法但未配置的可选字段是有效空查询] — 项目启用了声明 `name: A` 的扩展，未写顶层 A 配置。`config check` 确认配置有效，但 `config project --select A --json` 退出 1；同时选择已有 context，也得不到 context。换成 `acme.quality` 结果相同。显式写入 `A: {}` 后查询正常。清单已足以确认顶层键的身份，但实现只从已有有效值中寻找扩展键，丢失了“已声明、未赋值”的状态。此结论只涉及清单明确声明的顶层键。见 src/core/hooks/manifest.ts:16–24，src/core/project-config.ts:451–456，src/commands/config.ts:131–157。现有集成测试覆盖已赋值和清单损坏，未区分合法缺省与非法路径。见 test/integration/hooks-command.test.ts:79–105。",
+        "CRITICAL [config-command / Business Logic: 可重复 --select 保留原嵌套结构] — 当 `A.Demo` 是含两条记录的数组时，完整选择得到数组。分别选择 `A.Demo.0.mode`、`A.Demo.1.mode` 均被 CLI 接受，但一起选择后得到 `{\"A\":{\"Demo\":{\"0\":{\"mode\":\"quick\"},\"1\":{\"mode\":\"strict\"}}}}`，数组变成了对象。单选第一个元素也产生同样的类型变化。选择器允许遍历数组下标，构造返回值时却把所有中间容器初始化为普通对象。现有测试中的扩展子字段均为标量，无法发现这个结果差异。见 src/commands/config.ts:138–150，src/core/config-schema.ts:94–107，test/integration/hooks-command.test.ts:118–131。",
+        "CRITICAL [workspace-update / Business Logic: 迁移受影响键的说明时保留文字与原有效意图] — 在 `configVersion:` 后写 `# first check the installed version`，在下一行的值 `2` 后写 `# then select the upgrade`，update 成功升到 v3，却把 `then` 一行放在 `first` 之前。v1 的 decomposition 迁移也复现。单条说明已能正确移到键上方。多条说明按源顺序读取，却逐条插入相同偏移，后插入的排在前面；写回校验仅比较解码值。现有测试每个键只有一条说明。见 src/core/config-migration.ts:279–295、324–332，test/core/config-v3-migration.test.ts:92–96。Recurs: f32d492a1652723256ed1449014f7a1ce1916bb1。上次遗漏的注释位置已覆盖，但此次修正颠倒了同一键的说明顺序。",
+        "CRITICAL [workspace-update / Business Logic: 无法安全迁移时报告可定位的字段与原因] — 在 YAML 1.1 的 `apply` 映射内通过合并键提供 `defaultIsolation: worktree`，update 正确保留原字节和 v2 版本，诊断却指向原文件中不存在的 `git`，也未说明旧字段来自合并。以别名提供内层 `defaultIsolation` 键时结果相同。根层继承的 stageRules、rules、apply.defaultIsolation 现在均能准确定位。内层情况因实现只检查显式 `defaultIsolation` 而跳过，直到比较预期目标时才以 `git` 报错。新测试仅断言根层继承的诊断。见 src/core/config-migration.ts:47–76、138–142，test/core/config-v3-migration.test.ts:98–103。Recurs: f32d492a1652723256ed1449014f7a1ce1916bb1。拒写保护有效，字段定位仍有遗漏。"
+      ],
+      "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "b95b63100afea2989f672ab899b80c652f943482",
+      "result": "PASS",
+      "summary": "上次增量复审的五项阻断均已修复。第三方扩展占用当前或退役配置根键时，声明检查指出扩展名和冲突前缀；单选或混合选择 git.isolation 均返回内置值。已声明但未赋值的扩展顶层键返回有效空结果，数组选择保留容器类型和下标。YAML 迁移按原顺序移动同一键的多条说明；无法安全迁移内层合并键或别名时，诊断定位到 apply.defaultIsolation，原文件字节和版本均保留。269 项定向测试通过，复审前后 HEAD 一致。",
+      "findings": [
+        "QUESTION [config-command / Business Logic: “可重复 --select 按点路径选择并保留原嵌套结构”] 两个合法扩展名可以互为前缀。实测同时启用 `acme` 和 `acme.quality`，只给 `acme` 配置嵌套的 `quality.mode: strict` 时，`--select acme` 可读到该值，`--select acme.quality` 返回 `{}`；停用较长名称的扩展后，后一个查询返回较短扩展的嵌套值。当前实现优先匹配最长的已启用扩展名，再解释剩余字段路径。按此读法，较长名称已声明但未赋值，空结果符合裁决，本项不阻断通过。尚待明确的是，两个第三方名称重叠时，是否将这一优先级定为查询契约。见 src/commands/config.ts:149–165、src/core/project-config.ts:452–458。"
+      ],
+      "recordedRevision": 7
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ff2a681dd24ba7ca9c9f4383bda1c65361a61130",
+      "result": "FAIL",
+      "summary": "首尾 review-check 返回相同 HEAD。40 项定向测试通过，包括扩展名精确匹配、保留根键、基线检出资格、完成回执和归档事务。仍有两个影响正常工作流的问题：旧版 setup 提供的配置示例启用后无法自动迁移，生成的 Optimizer 工作面也缺少独立核对通过的基线 Review 的门禁。另复现了基线写入归档容器、扩展诊断遗漏声明名及一处退役配置提示不完整。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移旧配置并按明确清单维护受管说明] — 用旧版 setup --tools none 创建配置，仅取消其自带 stageRules 示例的注释，再运行当前 update --force。迁移因键前自带的说明而跳过，保留 v2，项目规则无法通过新 hook 读取。对自带 rules 示例结果相同。完全不启用示例时可以升到 v3，但文件仍把版本默认值写成 2，推荐 stageRules、rules 和三种 git.commitMessage 模板，也没有新 hook 示例。src/core/config-migration.ts:82–84 对任何键前说明一律拒绝，143–151 要求所有旧注释原样保留。test/core/config-v3-migration.test.ts:16–58 覆盖手写字段和行尾注释，未经过旧版 setup 的真实入口。这里的范围限于框架自己发布的固定示例，无须推断用户注释归属。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。新安装的说明位置已修正，已有安装的迁移路径仍遗漏。",
+        "CRITICAL [optimizer-protocol / Optimizer 输入合约：缺少通过的基线 Review 时停止] — 生成制品的 description 要求委派方提供通过的 commit，正文只检查 mode，随后指向 changed-files；没有要求 Optimizer 独立核对该 Review。以本次 Change 为例，quality status 返回最新 full-change 为 FAIL，changed-files 仍成功返回 177 条路径，这正是导航命令应有的行为。按当前工作面执行的 Optimizer 因而可以凭委派中声称的 PASS 继续。inspection 与 implementation 共用该入口。见 .pi/agents/xirang-optimizer.md:3、12–20、65–75，src/commands/workspace.ts:8–15、36–39。检索生成制品中的 `quality status|baseline Review|validate.*(Review|commit)|xirang expected|Change Plan` 无匹配。此结论来自生成工作面和真实命令输出，未重复进行 Agent 采样。",
+        "CRITICAL [quality-cli-gate / Business Logic：只为本 Change 记录基线] — 在没有活动 Change、只有标准归档容器的临时 Git 仓库中，quality baseline archive --json 退出 0 并创建 .xirang/changes/archive/.quality.json。紧接着 workspace changed-files archive 正确拒绝同一名称。baseline 复用了允许显式查询归档容器的旧 Quality 解析路径，见 src/commands/quality.ts:28–36、104–110，src/commands/workflow/shared.ts:90–99。正常活动 Change 的首次记录与重跑通过；test/commands/quality.test.ts:413–418 所保护的是旧 status 查询，这项兼容行为无需改变。",
+        "CRITICAL [extension-mechanism / Edge Cases and Exception Handling：知识文件不可读时报告扩展名和文件路径] — 启用目录 ./vendor/checks，声明 name: Audit，移除其 apply.before 文件后，hooks --read、extensions check 和 config check 均正确失败，只报告 ./vendor/checks 和文件路径，诊断均未出现 Audit。恢复文件后，读取标题正确显示 Audit。src/core/hooks/load.ts:16–36 在解析声明之后仍用配置中的目录引用构造错误。test/integration/hooks-command.test.ts:13–25、61–77 让目录名与声明名相同，无法区分两个来源。",
+        "CRITICAL [project-config-loading / Edge Cases and Exception Handling：退役 Git 配置提示改用 git.commitGuide] — 独立读取 git.autoCommit: false 时，值被正确忽略，唯一警告只说明交接由 Agent 执行，缺少契约规定的 git.commitGuide 提示。同样核对了 git.archive.commitMessage.convention、git.merge.commitMessage.convention 及 git.commitMessage 的三个旧键，它们均给出替代字段。见 src/core/project-config.ts:385–399、419–423。test/core/project-config.test.ts:525–539 仍将缺少替代字段的旧警告作为预期。",
+        "WARNING [quality-cli-gate / Scope and Non-goals：Quality 子命令工作面一致] — quality --help 已列出 baseline，生成的 .xirang/references/quality/cli.md:4–7 仍只列四个旧子命令，并笼统说明 Quality 不比较 HEAD 或工作区。命令列表来自 src/core/quality/protocol.ts:14、29–34。Apply 入口给出的 baseline 命令有效。test/core/quality/protocol.test.ts:66–78 核对了 CLI help，未比较生成 reference 的命令集合。",
+        "WARNING [config-command / Business Logic：移除 --artifact 后的用户入口] — README.md:120–124 链接的 docs/cli.md:48、479 和 docs/customization.md:30–50 仍指导用户使用已退役的 rules 和 --artifact，docs/multi-language.md:83–92 也以此验证配置。实际执行文档示例退出 1，返回 INVALID_ARGUMENT 和 unknown option '--artifact'。当前 CLI 拒绝该选项符合契约，需要更新的是公开示例。",
+        "QUESTION [extension-mechanism / Business Logic: “xirang extensions check [扩展名或目录]”] — 已启用 ./vendor/checks 且其合法声明名为 Audit 时，extensions check Audit 会查找项目根下的 Audit/extension.yaml 而失败；指定 ./vendor/checks 成功。见 src/commands/hooks.ts:4–9、src/core/hooks/manifest.ts:11–13。按同节明确的“内置扩展按名称引用，项目扩展按目录路径引用”判定，当前实现满足该有界读法。若验证入口也应接受已启用项目扩展的声明名，这个已有声明可以定位，当前命令尚未支持。"
+      ],
+      "recordedRevision": 8
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c33ea0197cfb24f57d339906b488b885a443eefe",
+      "result": "FAIL",
+      "summary": "上轮五项阻断中，Optimizer 基线核对、Quality 拒绝向归档容器写基线、扩展诊断显示声明名、git.autoCommit 提示替代字段这四项已修复。Quality 工作面已列出 baseline，扩展检查也符合用户对名称与目录的裁决。旧版 setup 的四种规则启用组合均可升级并保留有效值，但迁移仍会错放框架说明和用户备注。公开配置指南的手建路径也仍有一处可复现的失败。129 项相关测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：框架生成的 YAML 说明放在对应键上方] — 在旧版 setup 文件中只启用 rules 示例再升级，git.isolation 说明出现在结果第 28 行，实际字段在第 55 行。第 41 行给出可取消注释的顶层 hooks 示例，第 56 行已有承载迁移规则的 hooks。按示例启用 explore.before，config check 即因两个 hooks 根键报 CONFIG_UNREADABLE。stageRules 单独启用或与 rules 同时启用也会生成两处入口；两者都未启用时没有重复根键。src/core/config-migration.ts:103–128 在旧说明的位置写替换文本，207–219 另行写入实际字段。test/core/config-v3-migration.test.ts:118–140 检查示例存在和迁移后的有效值，无法发现示例与现有字段冲突。Recurs: ff2a681dd24ba7ca9c9f4383bda1c65361a61130。旧模板现在能升级，受管说明的迁移仍不完整。",
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户注释及其对应配置] — 在已启用的旧版 rules 示例说明上方加一行团队备注，升级成功，文字保留，但备注紧贴下一项 architecture。用 YAML 解析器核对，迁移前该备注属于 rules 键，迁移后属于 architecture 键；对 stageRules 独立复现了同一变化。实际规则值均正确进入 hooks，文件末尾的独立备注也能保留。src/core/config-migration.ts:121–126、181–182 为模板示例放行带前置注释的键，188–204 只搬运其子项，248–250 的注释比较不能区分归属。现有模板测试只在文件末尾追加用户备注。Recurs: ff2a681dd24ba7ca9c9f4383bda1c65361a61130。此次修正放行了旧示例，也放行了此前受保护的用户键前注释。",
+        "WARNING [config-command / Business Logic：公开配置示例能够取得制品指导] — 文档中的退役参数已删除。在已 setup 的项目里，新命令能读到 proposal.before 的两条规则。按 docs/customization.md:13–36 给出的另一条路径手动创建示例配置，再执行第 50–51 行的命令，语言查询成功，hook 读取却因默认启用的 git 扩展尚未安装而退出 1；即使先运行 setup，再用示例覆盖配置，config check 也会报告缺少 configVersion。默认扩展的读取见 src/core/hooks/load.ts:14–23。将示例明确为合入 setup 所建配置的片段，即可保留版本和安装前提。Recurs: ff2a681dd24ba7ca9c9f4383bda1c65361a61130。命令本身已修复，手建入口仍无法走通。"
+      ],
+      "recordedRevision": 9
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "3e460a85d73d63ad36b1b80e7c440a5629c24aa2",
+      "result": "FAIL",
+      "summary": "公开配置指南的警告已解决。旧版 setup 的四种规则启用组合均能升级，生成的示例可启用，重复 update 保持幂等。两个迁移阻断均已修复上轮的原始样例，但在已有 hooks 来自 YAML 合并、用户备注位于受管说明前且带缩进或空行时，仍能复现规则失效或备注归属改变。129 项相关测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移示例可启用并保留已有项目规则] — 在真实旧版 setup 配置中，通过 YAML 1.1 的 `<<: {hooks: {proposal.before: [team rule]}}` 提供已有规则。update 成功后，查询仍返回 proposal.before，但文件新增了完整的顶层 `# hooks:` 示例。仅取消该示例的注释，再查询就只剩 explore.before，原 proposal.before 无告警地失效。若继承的是 explore.before，原项目内容会被示例文字替换。原因是 src/core/config-migration.ts:169–192 只在显式键中定位 hooks，找不到就按未配置生成顶层示例。显式块映射和确实没有 hooks 的对照均正常。test/core/config-v3-migration.test.ts:118–170 覆盖这些对照，没有覆盖启用示例会遮蔽已有有效值的情况。可按用户裁决，在有有效值却无法安全定位时保留原文件和版本，并指出 hooks。Recurs: c33ea0197cfb24f57d339906b488b885a443eefe。此前显式映射的重复键问题已修复，间接来源仍受影响。",
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应字段] — 在旧版 setup 已启用的 rules 说明上方添加带两个空格缩进的团队备注，或在备注与说明之间留一个空行。两种输入迁移前的 YAML 解析结果都将备注归于 rules；update 均写成 v3，解析后备注改属 architecture。对 stageRules 分别复现了相同结果。紧邻说明的顶格备注能正确迁移；把缩进或空行放在说明之后，则能按约拒绝并保留原字节。src/core/config-migration.ts:133–147 的向前扫描漏掉备注后仍登记 activeNotes，253–254 因而放行仍有前置备注的源键；320–323 只比较注释文字。test/core/config-v3-migration.test.ts:118–149、160–170 的样例未区分这两个位置。Recurs: c33ea0197cfb24f57d339906b488b885a443eefe。原始紧邻备注已修复，未能完整搬移的备注仍应触发保留原文件的路径。"
+      ],
+      "recordedRevision": 10
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "dbc51eef1678d9a9ee870b603c42c2531da0d5ae",
+      "result": "FAIL",
+      "summary": "上轮两项阻断中，间接继承的 hooks 已修复。用户备注在旧版模板的默认字段位置也能得到保护，但把已启用的 rules 或 stageRules 移到文件首项后，升级仍会把团队备注改归 configVersion。134 项定向测试通过，复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应字段] — 在旧版 setup 生成的配置中，把已启用的 rules 连同受管说明移到第一个映射键，在说明上方添加一条缩进两格的团队备注，或在备注与说明之间留一个空行。两种情况下，YAML 解析器在迁移前都将备注归于 rules；运行 update --force 后，规则值正确迁入 hooks，版本升至 3，但备注改归 configVersion。换用 stageRules，两种布局也都复现。按已确认的要求，无法确定备注去向时应指出源字段和原因，并保留文件原字节及版本。首键的前置备注可见于 key.commentBefore，但其 srcToken.start 为空；实现仅检查后者，便登记该字段的备注已处理，随后跳过前置备注保护。写回检查只比较备注文字，无法发现归属改变。见 src/core/config-migration.ts:181–186、298–300、365–370。对照验证中，字段位于模板原位置时，两种布局均按约拒写；紧邻说明的顶格备注可正确迁移。test/core/config-v3-migration.test.ts:173–181 固定使用模板原位置，因此此次失败仍能通过测试。Recurs: 3e460a85d73d63ad36b1b80e7c440a5629c24aa2。上轮对备注归属的修正尚未覆盖首键。"
+      ],
+      "recordedRevision": 11
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "12145597eacb724fdbbf63ee19a50a534d344605",
+      "result": "PASS",
+      "summary": "首键备注改归 configVersion 的缺陷已修复。用旧版 setup 配置复核 rules 和 stageRules，覆盖文件首项、带 YAML 文档标记的首项、模板原位和末项。16 个缩进或空行导致归属不明的案例均报告了配置路径、源字段和原因，保留了原文件字节及 v2 版本。8 个备注紧邻受管说明的案例均升至 v3，两行团队备注按原顺序移到对应 hook 上方，规则值保持一致。134 项定向测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [],
+      "recordedRevision": 12
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "12145597eacb724fdbbf63ee19a50a534d344605",
+      "result": "FAIL",
+      "summary": "发现两项阻断问题。v2 配置迁移会在成功升至 v3 时改变用户备注的归属。仅按名称启用内置 git 时，改名的声明仍能通过验证并暴露另一配置命名空间。248 项定向测试通过。首尾 review-check 返回同一 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应配置] — 在已发布的 v2 setup 配置中，给尚未启用的 rules 示例上方加一行仅针对该示例的团队备注。运行 update --force 后，版本升至 3，备注紧贴 architecture，新的 hooks 说明在其后 17 行。stageRules 的未启用示例也复现。另在以 `---` 开头的自定义配置中，将带专属备注的 rules、stageRules 或 apply 放在第一个键，三者的值均迁到正确目标，备注却留在 configVersion 上方。应当让备注随对应字段迁移，无法确定归属时报告源字段和原因并保留原字节及版本。src/core/config-migration.ts:155–195 只为特定的已启用模板示例收集备注，304–327、364–375 的通用迁移检查只比较注释文本集合。test/core/config-v3-migration.test.ts:118–149 仅给已启用示例添加团队备注，173–188 的首键用例均带受管说明。这些已覆盖的迁移或安全拒写路径通过。Recurs: dbc51eef1678d9a9ee870b603c42c2531da0d5ae。上一轮修复覆盖了已启用模板首键，未覆盖未启用示例和自定义配置。",
+        "CRITICAL [extension-mechanism / Business Logic：内置扩展按名称引用，内置 git 使用 git.*] — 在 setup 生成的临时项目中，仅启用 `[git]`，将已安装的 `.xirang/extensions/git/extension.yaml` 的 name 改为 Audit。`extensions check git`、无参数的 `extensions check` 和 `config check --json` 均成功；`config project --select Audit.mode --json` 返回配置值，`hooks --read apply.before` 把 Git 指导的来源标为 Audit。按名称检查 git 应报告目录内声明与请求名称不符。src/core/hooks/manifest.ts:11–29 只在目录与名称同时匹配时豁免保留键检查，名称不匹配时仍可被接受为普通项目扩展。正确安装的 git 和目录名不同于声明名的项目扩展均可正常检查。test/integration/hooks-command.test.ts:154–189 覆盖这两种合法情况和第三方占用 git 的情况，未覆盖内置目录声明另一个名字。Recurs: 77431c5af6e2d884a2cd6addfb56ad7ecf84fd50。此前已修复第三方占用框架前缀，本次发现的是同一归属保证遗漏的反向情况。",
+        "WARNING [extension-mechanism / Business Logic：用户能从 hooks 文档定位送达位置] — 生成的 `.xirang/hooks.md:6–23` 将 `{{common-prerequisite}}`、`{{common-foundation}}` 和未闭合的 Markdown 片段 `before - Use `xirang workspace changed-files` 展示为定位依据。这些模板锚点在安装后的 skill 和角色正文中已展开。src/core/hooks/registry.ts:15–21、36–42 直接用模板插入锚点生成公开位置说明。实际读取指令的位置正确，三个完成点也分别列出了对应命令。",
+        "QUESTION [workspace-update / Business Logic: “不能安全迁移时保留原文件和版本并报告原因”] YAML 文档标记、缩进、空行和用户注释可形成更多组合。本次按已裁决的边界判断：对受影响字段和已发布示例，能确定备注归属时保留，不能确定时指出字段和原因并保留原字节。上述迁移反例均在此边界内，无须推断任意自然语言备注的含义。"
+      ],
+      "recordedRevision": 13
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "8e6b79e7418e48f08951024aa48ab7142f43e355",
+      "result": "FAIL",
+      "summary": "三项修正中，内置 git 名称归属和 hook 文档定位已通过复核。备注迁移修复了上次报告的原始输入，但已发布示例仍有一条路径会成功升至 v3，并留下启用后无效的旧规则。157 项定向测试通过。首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留已发布示例及用户备注，无法安全迁移时指出字段和原因并保留原字节及版本] — 在原版 v2 setup 配置中，仅在 rules 的两行受管说明与未启用的 `# rules:` 示例之间插入一行团队备注。`update --force` 报告升至 v3，却把备注和旧示例留在原处。按该示例取消注释后，`hooks --read tasks.before` 退出 0、stdout 为空，stderr 提示 rules 已退役并要求再次 update；文件已是 v3，重复 update 不会再迁移。将 stageRules 示例放在末尾也复现，`explore.before` 同样为空。三个退役的 git.commitMessage 示例放在末尾时也会留下旧配置示例。在模板原位置，stageRules 与这三个 Git 示例保留了原字节，但诊断指向下一个字段。原因是 src/core/config-migration.ts:177–208 只在受管说明与示例紧邻时识别完整示例；插入备注后，仍将该说明登记为已处理。375–389 的值和注释检查无法发现示例启用后无效。test/core/config-v3-migration.test.ts:207–222 覆盖了备注位于说明之前及自定义首键的情形，这些原始反例均已修复。Recurs: 12145597eacb724fdbbf63ee19a50a534d344605。上轮对已发布示例备注归属的修正尚不完整。"
+      ],
+      "recordedRevision": 14
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "e494b42de50af5530bd975d3a9db340998cf971f",
+      "result": "FAIL",
+      "summary": "上次报告的直接反例已修复：在受管说明与示例之间插入备注时，五个字段在模板原位和文件末尾均能报告原字段及原因，并保留 v2 原始字节。仍有两种普通编辑会使升级后的示例失效：在两行受管说明之间插入备注，以及只启用 rules 示例中的一条规则。148 项定向测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：已发布示例无法安全迁移时，指出原字段和原因并保留原字节及版本] — 在已发布 v2 配置的 `# rules: Additive ...` 与下一行 `# Scope: ...` 之间插入一行备注，保留完整的注释示例。`update --force` 报告升至 v3，却留下原 `# rules:` 示例。取消该示例的注释后，`hooks --read tasks.before` 输出为空，并警告 rules 已退役。五个受影响示例移到文件末尾时都能复现旧示例残留；在模板原位，stageRules 和三个 git.commitMessage 示例虽保留原字节，诊断却指向下一个字段。src/core/config-migration.ts:144–145、165–184 只有在两行说明连续匹配后才检查示例；test/core/config-v3-migration.test.ts:225–236 从两行说明之后才开始插入备注。Recurs: 8e6b79e7418e48f08951024aa48ab7142f43e355。此前修正覆盖了说明与示例之间及示例内部的备注，遗漏了说明本身被打断的情况。",
+        "CRITICAL [workspace-update / Business Logic：迁移保留已启用的规则及同一已发布示例中仍可启用的规则] — v2 的 rules 示例同时提供 tasks 和 semantic-delta。只启用 tasks 时，升级后 `tasks.before` 正常；保留的 semantic-delta 示例位于 hooks 下，仍使用旧键且缩进过深，原地取消注释会使配置无法解析。反过来只启用 semantic-delta 时，其 hook 正常，但 tasks 示例留在 architecture 上方；原地取消注释同样使配置无法解析。两条均启用时，两项 hook 都返回预期内容。src/core/config-migration.ts:187–210 确认顶层 rules 已启用后便接受整个块，331–343 仅迁移实际存在的子项，391–396 的检查无法发现剩余注释示例已失效。test/core/config-v3-migration.test.ts:118–139 只按整个 rules 块启用或禁用。Recurs: 8e6b79e7418e48f08951024aa48ab7142f43e355。上轮对示例可用性的修正遗漏了同一块内部分启用的情况。"
+      ],
+      "recordedRevision": 15
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ec83773421ad105a469116d800c08a8ea75d642c",
+      "result": "PASS",
+      "summary": "e494b42de 的两项阻断均已修复。五个受影响字段的两行受管说明被备注打断时，update 均指出原字段及原因，并逐字节保留 v2 配置。只启用 tasks 或 semantic-delta 时，已启用规则在升级后立即生效；另一条示例可在原地取消注释，随后两条 hook 均返回预期内容。默认配置及常见启用组合共六种均通过 config check，重复 update 后文件字节一致。150 项定向测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [],
+      "recordedRevision": 16
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ec83773421ad105a469116d800c08a8ea75d642c",
+      "result": "PASS",
+      "summary": "按用户裁决审查了完整累计 Change。已安装内置 Git 扩展的工作区中，发布版 v2 默认配置和四种常见启用方式均通过实际 update、config check、hook 读取及重复 update。只启用 tasks 或 semantic-delta 时，已启用规则迁移后生效，另一条示例也能在原地启用并读回。已核对 24 个 hook 的登记位置、三个完成点的成功回执、扩展名称与配置归属、Git 基线和 Reviewer 检出资格。归档 CLI 保留 HEAD 和 index，已有对照样本确认候选工作面使用一次独立 Git 提交完成归档交付。50 项定向测试通过，两次 review-check 返回同一 HEAD。审查范围内未发现阻断问题或用户数据丢失。",
+      "findings": [],
+      "recordedRevision": 17
+    }
+  ],
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "common-workflows-inspection",
+        "baseCommit": "ec83773421ad105a469116d800c08a8ea75d642c",
+        "resultCommit": "ec83773421ad105a469116d800c08a8ea75d642c",
+        "summary": "只读检查完成，未修改代码。常见 hook 读取与配置检查没有需要消除的重复读取。",
+        "findings": [
+          "基线和归档筛选范围外改动的规则可抽取共用，但目前行为一致，已共用 Git 查询，进一步抽取不减少调用；按用户的常用流程范围不投入。"
+        ],
+        "recordedRevision": 18
+      }
+    ]
+  },
+  "seal": {
+    "commit": "ec83773421ad105a469116d800c08a8ea75d642c",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "构建、类型、架构、Change 校验及 157 个文件全量 2865 项通过、2 项跳过；常见 v2 升级及实际 hooks、扩展验证、工作面、Quality 和归档交付经独立审查。",
+    "assessment": "完整和针对性审查均 PASS，无未决项。只读 Opt 未改动实现。验证适用于受审提交。按用户裁决覆盖常见配置和工作流，未执行 CI、原生 Windows 或并发归档专项验证。"
+  }
+}

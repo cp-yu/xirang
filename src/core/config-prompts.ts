@@ -3,26 +3,27 @@ import { materializeProjectConfigDefaults, type ProjectConfig } from './project-
 import { PROJECT_CONFIG_FIELDS, configValue, fieldDefault, allowedConfigValues } from './config-fields.js';
 
 export function serializeConfig(config: Partial<ProjectConfig>): string {
-  const materialized = config.schema ? { ...materializeProjectConfigDefaults(config as ProjectConfig), ...config } : config;
-  return PROJECT_CONFIG_FIELDS.flatMap(field => {
-    const value = configValue(materialized, field.path);
-    const defaultValue = fieldDefault(field.path);
-    const allowed = allowedConfigValues(field.path);
-    const lines = [`# ${field.path}: ${field.description}${allowed ? ` Allowed: ${allowed.join(", ")}.` : ""}`, `# Scope: ${field.scope}. ${defaultValue === undefined ? 'Optional; no additional requirement when absent.' : `Default: ${JSON.stringify(defaultValue)}.`}`];
-    if (field.path === 'docLanguage') return [];
-    const object: Record<string, unknown> = {};
-    let node = object;
+  const values = config.schema ? { ...materializeProjectConfigDefaults(config as ProjectConfig), ...config } : config;
+  const lines: string[] = [];
+  let previous: string[] = [];
+  for (const field of PROJECT_CONFIG_FIELDS) {
+    if (field.path === 'docLanguage') continue;
     const parts = field.path.split('.');
-    for (const part of parts.slice(0, -1)) { const child = {}; node[part] = child; node = child; }
-    node[parts.at(-1)!] = value ?? field.example;
-    // Nested fields are emitted together below to avoid duplicate YAML keys.
-    if (parts.length === 1 || value === undefined) {
-      const yaml = stringify(object).trimEnd();
-      lines.push(value === undefined ? yaml.split('\n').map(line => `# ${line}`).join('\n') : yaml);
+    const key = parts.pop()!;
+    for (let depth = 0; depth < parts.length; depth++) {
+      if (parts.slice(0, depth + 1).some((name, index) => name !== previous[index])) {
+        lines.push('  '.repeat(depth) + parts[depth] + ':');
+      }
     }
-    return [...lines, ''];
-  }).join('\n') + ['architecture', 'apply', 'git'].flatMap(key => {
-    const value = configValue(materialized, key);
-    return value === undefined ? [] : [stringify({ [key]: value }).trimEnd(), ''];
-  }).join('\n') + '\n';
+    previous = parts;
+    const indent = '  '.repeat(parts.length);
+    const value = configValue(values, field.path);
+    const fallback = fieldDefault(field.path);
+    const allowed = allowedConfigValues(field.path);
+    lines.push(`${indent}# ${field.path}: ${field.description}${allowed ? ` Allowed: ${allowed.join(', ')}.` : ''}`,
+      `${indent}# Scope: ${field.scope}. ${fallback === undefined ? 'Optional; no additional requirement when absent.' : `Default: ${JSON.stringify(fallback)}.`}`);
+    const yaml = stringify({ [key]: value ?? field.example }).trimEnd();
+    lines.push(...yaml.split('\n').map(line => indent + (value === undefined ? '# ' : '') + line), '');
+  }
+  return lines.join('\n') + '\n';
 }

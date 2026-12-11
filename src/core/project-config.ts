@@ -1,17 +1,16 @@
+import { extensionNamespaces } from './hooks/manifest.js';
 import { diagnostic } from '../utils/output.js';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { parseDocument } from 'yaml';
 import { z } from 'zod';
-import { loadChangeArtifactsDefinition } from './artifact-graph/definition.js';
-import { INTERNAL_ROLE_KEYS, WorkflowManifestRegistry } from './templates/manifest/registry.js';
 import { projectConfigPath } from './project-config-path.js';
+import { hookNames } from './hooks/registry.js';
 
 const BuiltInSchemaIdSchema = z.enum(['semantic-model']);
 
-export const CURRENT_CONFIG_VERSION = 2;
+export const CURRENT_CONFIG_VERSION = 3;
 
-export const PROJECT_CONFIG_STAGES = [...WorkflowManifestRegistry.getAllWorkflowIds(), ...INTERNAL_ROLE_KEYS];
 export const GUIDANCE_FIELDS = ['decomposition', 'reach'] as const;
 
 export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
@@ -23,10 +22,9 @@ export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
       definitionDepth: 2,
     },
   },
-  apply: {
-    defaultIsolation: 'ask' as const,
-  },
+  extensions: ['git'],
   git: {
+    isolation: 'ask' as const,
     merge: {
       strategy: 'no-ff' as const,
     },
@@ -51,9 +49,6 @@ const guidancePath = z.string().refine(value => {
 
 const gitMergeStrategyField = z.enum(['no-ff', 'ff-only', 'squash']);
 const gitDeleteAfterArchiveField = z.boolean();
-const gitCommitMessagePathField = z.string().min(1).refine(value =>
-  isProjectRootRelativePath(value) && !value.includes('\0') && !value.split('/').includes('..'),
-);
 
 /**
  * Zod schema for project configuration.
@@ -69,6 +64,8 @@ const gitCommitMessagePathField = z.string().min(1).refine(value =>
  * - Consistent with other Xirang schemas
  */
 export const ProjectConfigSchema = z.object({
+  extensions: z.array(z.string().trim().min(1)).optional(),
+  hooks: z.record(z.string().refine(name => hookNames.includes(name), 'Unknown hook point'), z.array(z.string().refine(value => !!value.trim(), 'Hook must be a nonempty string'))).optional(),
   configVersion: z.number().int().min(1).optional(),
   // Required: which built-in workflow schema to use
   schema: BuiltInSchemaIdSchema.describe('The built-in workflow schema to use'),
@@ -110,26 +107,11 @@ export const ProjectConfigSchema = z.object({
     .optional()
     .describe('Agent semantic-model outline projection settings'),
 
-  // Optional: apply-stage implementation policy
-  apply: z
-    .object({
-      defaultIsolation: z.enum(['ask', 'branch', 'worktree', 'none']).optional().default(
-        PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.apply.defaultIsolation
-      ),
-    })
-    .optional()
-    .describe('Apply-stage branch/worktree isolation policy'),
-
   // Optional: git archive/merge policy
   git: z
     .object({
-      commitMessage: z
-        .object({
-          boundary: gitCommitMessagePathField.optional(),
-          archive: gitCommitMessagePathField.optional(),
-          merge: gitCommitMessagePathField.optional(),
-        })
-        .optional(),
+      isolation: z.enum(['ask', 'branch', 'worktree', 'none']).optional(),
+      commitGuide: guidancePath.optional(),
       merge: z
         .object({
           strategy: z.enum(['no-ff', 'ff-only', 'squash']).optional().default(
@@ -150,21 +132,22 @@ export const ProjectConfigSchema = z.object({
     .optional()
     .describe('Git archive and merge policy'),
 
-  stageRules: z.object(Object.fromEntries(PROJECT_CONFIG_STAGES.map(stage =>
-    [stage, z.array(z.string().refine(value => value.trim().length > 0, 'Rule must be a nonempty string')).optional()]
-  ))).strict().optional(),
-
-  // Optional: per-artifact rules (additive to schema's built-in guidance)
-  rules: z
-    .record(
-      z.string(), // artifact ID
-      z.array(z.string()) // list of rules
-    )
-    .optional()
-    .describe('Per-artifact rules, keyed by artifact ID'),
 });
 
-export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
+export const IGNORED_PROJECT_CONFIG_PATHS = [
+  'profile', 'workflows', 'delivery', 'propose', 'optimization',
+  'stageRules', 'rules', 'apply.defaultIsolation', 'git.commitMessage',
+  'git.autoCommit', 'git.archive.commitMessage.convention', 'git.merge.messageFrom', 'git.merge.commitMessage.convention',
+] as const;
+
+export function isExtensionConfigKey(key: string) {
+  const [prefix] = key.split('.');
+  return !Object.hasOwn(ProjectConfigSchema.shape, prefix) && !(prefix in Object.prototype) &&
+    !IGNORED_PROJECT_CONFIG_PATHS.some(path => path.split('.')[0] === prefix);
+}
+
+export const extensionConfigValues = Symbol('extensionConfigValues');
+export type ProjectConfig = z.infer<typeof ProjectConfigSchema> & { [extensionConfigValues]?: Record<string, unknown> };
 
 const emittedRuleWarnings = new Set<string>();
 
@@ -174,7 +157,7 @@ type MaterializedProjectConfigDefaults = Pick<ProjectConfig, 'schema'> & { confi
   Partial<Pick<ProjectConfig, 'proseLanguage'>> & {
     decomposition: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.decomposition;
     architecture: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture;
-    apply: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.apply;
+    extensions: string[];
     git: typeof PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.git;
   };
 
@@ -187,10 +170,9 @@ function cloneFunctionalDefaults() {
         ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.architecture.outline,
       },
     },
-    apply: {
-      ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.apply,
-    },
+    extensions: [...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions],
     git: {
+      isolation: PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.git.isolation,
       merge: {
         ...PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.git.merge,
       },
@@ -235,14 +217,18 @@ export { migrateProjectConfigDefaults } from './config-migration.js';
  * @param projectRoot - The root directory of the project (where `.xirang/` lives)
  * @returns Parsed config or null if file doesn't exist
  */
-export function readProjectConfig(projectRoot: string, warn: (message: string) => void = (message) => diagnostic(message, 'CONFIG_WARNING')): ProjectConfig | null {
+export function readProjectConfig(projectRoot: string, warn: (message: string) => void = (message) => diagnostic(message, 'CONFIG_WARNING'), includeExtensionValues = false): ProjectConfig | null {
   const { path: configPath, present } = projectConfigPath(projectRoot);
   if (!present) return null;
 
   try {
     const { raw, warnings } = parseProjectConfigYaml(readFileSync(configPath, 'utf-8'));
     for (const warning of warnings) warn(warning.message);
-    return interpretProjectConfig(raw, warn);
+    const config = interpretProjectConfig(raw, warn);
+    if (includeExtensionValues && config) {
+      addExtensionConfigValues(config, raw, extensionNamespaces(projectRoot, config.extensions ?? ['git']));
+    }
+    return config;
   } catch (error) {
     warn(`Failed to parse .xirang/config.yaml: ${error instanceof Error ? error.message : String(error)}`);
     return null;
@@ -266,6 +252,24 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
   }
 
   const config: Partial<ProjectConfig> = {};
+  if (Array.isArray(raw.extensions)) {
+    config.extensions = raw.extensions.filter((v): v is string => typeof v === 'string' && !!v.trim());
+    if (config.extensions.length !== raw.extensions.length) warn('extensions contains invalid entries; expected nonempty strings');
+  } else if (raw.extensions !== undefined) warn('extensions must be a list');
+  if (isPlainRecord(raw.hooks)) {
+    config.hooks = {};
+    for (const [name, values] of Object.entries(raw.hooks)) {
+      if (!hookNames.includes(name)) {
+        const message = 'Unknown hook ' + name + '. Valid points: ' + hookNames.join(', ');
+        if (!emittedRuleWarnings.has(message)) { emittedRuleWarnings.add(message); warn(message); }
+      } else if (!Array.isArray(values)) warn('hooks.' + name + ' must be an array of strings');
+      else {
+        const items = values.filter((v): v is string => typeof v === 'string' && !!v.trim());
+        if (items.length !== values.length) warn('hooks.' + name + ' contains invalid or empty strings');
+        config.hooks[name] = items;
+      }
+    }
+  } else if (raw.hooks !== undefined) warn('hooks must be a mapping');
   const version = ProjectConfigSchema.shape.configVersion.safeParse(raw.configVersion);
   if (version.success && version.data !== undefined) config.configVersion = version.data;
   else if (raw.configVersion !== undefined) warn('Invalid configVersion: expected an integer >= 1');
@@ -357,21 +361,10 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
     if (raw[key] !== undefined) warn(`${key} is retired and ignored; remove it from project configuration`);
   }
 
-  // Parse apply field using Zod
-  if (raw.apply !== undefined) {
-    const applyField = z.object({
-      defaultIsolation: z.enum(['ask', 'branch', 'worktree', 'none']).optional().default(
-        PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.apply.defaultIsolation
-      ),
-    });
-    const applyResult = applyField.safeParse(raw.apply);
-
-    if (applyResult.success) {
-      config.apply = applyResult.data;
-    } else {
-      warn(`Invalid 'apply' field in config (must be an object with defaultIsolation: ask | branch | worktree | none)`);
-    }
+  for (const key of ['stageRules', 'rules']) {
+    if (raw[key] !== undefined) warn(key + ' is retired; run xirang update to migrate');
   }
+  if (isPlainRecord(raw.apply) && raw.apply.defaultIsolation !== undefined) warn('apply.defaultIsolation is retired; run xirang update to migrate');
 
   config.git = cloneFunctionalDefaults().git;
   const gitConfig = config.git!;
@@ -380,45 +373,29 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
       warn(`Invalid 'git' field in config (must be an object)`);
     } else {
       const rawGit = raw.git;
+      if (rawGit.commitGuide !== undefined) {
+        const guide = guidancePath.safeParse(rawGit.commitGuide);
+        if (guide.success) gitConfig.commitGuide = guide.data;
+        else warn('git.commitGuide must be a nonempty file path');
+      }
+      const isolation = ProjectConfigSchema.shape.git.unwrap().shape.isolation.safeParse(rawGit.isolation);
+      if (isolation.success) gitConfig.isolation = isolation.data ?? 'ask';
+      else warn('git.isolation must be ask, branch, worktree or none');
 
       if (rawGit.autoCommit !== undefined) {
         warn(
-          'git.autoCommit is deprecated and ignored; archive handoff is always handled by the agent'
+          'git.autoCommit is deprecated and ignored; archive handoff is handled by the agent; use git.commitGuide for commit guidance'
         );
       }
 
-      if (rawGit.commitMessage !== undefined) {
-        if (isPlainRecord(rawGit.commitMessage)) {
-          const commitMessage: NonNullable<ProjectConfig['git']>['commitMessage'] = {};
-          for (const key of ['boundary', 'archive', 'merge'] as const) {
-            const value = rawGit.commitMessage[key];
-            if (value === undefined) {
-              continue;
-            }
-
-            const result = gitCommitMessagePathField.safeParse(value);
-            if (result.success) {
-              commitMessage[key] = result.data;
-            } else {
-              warn(`git.commitMessage.${key} must be a POSIX relative path without ..`);
-            }
-          }
-
-          if (Object.keys(commitMessage).length > 0) {
-            gitConfig.commitMessage = commitMessage;
-          }
-        } else {
-          warn(`Invalid 'git.commitMessage' field in config (must be an object)`);
-        }
-      }
-
+      if (rawGit.commitMessage !== undefined) warn('git.commitMessage is retired; use git.commitGuide');
       if (rawGit.archive !== undefined) {
         if (isPlainRecord(rawGit.archive)) {
           const rawArchive = rawGit.archive;
           const rawCommitMessage = rawArchive.commitMessage;
           if (isPlainRecord(rawCommitMessage) && rawCommitMessage.convention !== undefined) {
             warn(
-              'git.archive.commitMessage.convention is deprecated and ignored; use git.commitMessage.archive for path overrides'
+              'git.archive.commitMessage.convention is deprecated and ignored; use git.commitGuide'
             );
           }
         } else {
@@ -442,7 +419,7 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
           const rawCommitMessage = rawMerge.commitMessage;
           if (isPlainRecord(rawCommitMessage) && rawCommitMessage.convention !== undefined) {
             warn(
-              'git.merge.commitMessage.convention is deprecated and ignored; use git.commitMessage.merge for path overrides'
+              'git.merge.commitMessage.convention is deprecated and ignored; use git.commitGuide'
             );
           }
         } else {
@@ -469,86 +446,14 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
     }
   }
 
-  if (raw.stageRules !== undefined) {
-    if (isPlainRecord(raw.stageRules)) {
-      const stageRules: Record<string, string[]> = {};
-      for (const [stage, values] of Object.entries(raw.stageRules)) {
-        if (!PROJECT_CONFIG_STAGES.includes(stage)) {
-          warn(`Unknown stageRules stage '${stage}'. Available: ${PROJECT_CONFIG_STAGES.join(', ')}`);
-        } else if (!Array.isArray(values)) {
-          warn(`stageRules.${stage} must be an array of strings`);
-        } else {
-          stageRules[stage] = values.filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
-          if (stageRules[stage].length !== values.length) warn(`stageRules.${stage} contains invalid or empty strings, ignoring those entries`);
-        }
-      }
-      config.stageRules = stageRules;
-    } else {
-      warn(`Invalid 'stageRules' field in config (must be object)`);
-    }
-  }
-
-  // Parse rules field using Zod
-  if (raw.rules !== undefined) {
-    // First check if it's an object structure (guard against null since typeof null === 'object')
-    if (isPlainRecord(raw.rules)) {
-      const parsedRules: Record<string, string[]> = {};
-      let hasValidRules = false;
-
-      for (const [artifactId, rules] of Object.entries(raw.rules)) {
-        if (Array.isArray(rules)) {
-          const validRules = rules.filter((rule): rule is string => typeof rule === 'string' && rule.trim().length > 0);
-          if (validRules.length) { parsedRules[artifactId] = validRules; hasValidRules = true; }
-          if (validRules.length !== rules.length) warn(`Rules for '${artifactId}' contain invalid or empty strings, ignoring those entries`);
-        } else {
-          warn(`Rules for '${artifactId}' must be an array of strings, ignoring this artifact's rules`);
-        }
-      }
-
-      if (hasValidRules) {
-        config.rules = parsedRules;
-      }
-    } else {
-      warn(`Invalid 'rules' field in config (must be object)`);
-    }
-  }
-
-  if (config.rules) {
-    const ids = new Set(loadChangeArtifactsDefinition().artifacts.map(artifact => artifact.id));
-    for (const warning of validateConfigRules(config.rules, ids, config.schema ?? 'semantic-model')) {
-      if (!emittedRuleWarnings.has(warning)) { emittedRuleWarnings.add(warning); warn(warning); }
-    }
-  }
-
-  // Return partial config even if some fields failed
-  return Object.keys(config).length > 0 ? (config as ProjectConfig) : null;
+  return Object.keys(config).length ? config as ProjectConfig : null;
 }
 
-/**
- * Validate artifact IDs in rules against the built-in Change artifact definition.
- * Returns warnings for unknown artifact IDs.
- *
- * @param rules - The rules object from config
- * @param validArtifactIds - Set of valid artifact IDs from the schema
- * @param schemaName - Name of the schema for error messages
- * @returns Array of warning messages for unknown artifact IDs
- */
-export function validateConfigRules(
-  rules: Record<string, string[]>,
-  validArtifactIds: Set<string>,
-  schemaName: string
-): string[] {
-  const warnings: string[] = [];
-
-  for (const artifactId of Object.keys(rules)) {
-    if (!validArtifactIds.has(artifactId)) {
-      const validIds = Array.from(validArtifactIds).sort().join(', ');
-      warnings.push(
-        `Unknown artifact ID in rules: "${artifactId}". ` +
-          `Valid IDs for schema "${schemaName}": ${validIds}`
-      );
+export function addExtensionConfigValues(config: ProjectConfig, raw: unknown, namespaces: ReadonlySet<string>) {
+  if (!isPlainRecord(raw)) return;
+  for (const key of namespaces) {
+    if (isExtensionConfigKey(key)) {
+      (config[extensionConfigValues] ??= Object.create(null))[key] = Object.hasOwn(raw, key) ? raw[key] : undefined;
     }
   }
-
-  return warnings;
 }

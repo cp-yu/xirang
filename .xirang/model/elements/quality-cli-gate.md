@@ -31,13 +31,15 @@ Archive 工作面 SHALL NOT 投影 Apply 专属的 Quality 执行或恢复 refer
 
 ### Section: Scope and Non-goals
 
-`xirang quality` 的 review、opt、seal、status 子命令 SHALL 以每个 Change 唯一的 v5 Quality JSON 记录 Review 意见、措辞澄清关联（clarification）、Opt 处置与 Seal，并对 commit identity、写入顺序、Git 祖先关联、路径边界和失败状态执行确定性门禁。
+`xirang quality` 的 baseline、review、opt、seal、status 子命令 SHALL 以每个 Change 唯一的 v5 Quality JSON 记录 Change 基线、Review 意见、措辞澄清关联（clarification）、Opt 处置与 Seal，并对 commit identity、写入顺序、Git 祖先关联、路径边界和失败状态执行确定性门禁。
 
-CLI 不执行测试、不比较 HEAD 或工作区、不修改 tasks、不保存进度、恢复位置或原始测试输出，不评价 findings 充分性、跳过理由或优化价值，不替代协调者合并质量维度，也不选择 Review 范围。CLI 不判断 Change 制品的改动是否只是措辞、是否改变承诺；这项判断由主 Agent 负责。
+CLI 不执行测试；除 baseline 外不比较 HEAD 或工作区；不修改 tasks、不保存进度、恢复位置或原始测试输出，不评价 findings 充分性、跳过理由或优化价值，不替代协调者合并质量维度，也不选择 Review 范围。CLI 不判断 Change 制品的改动是否只是措辞、是否改变承诺；这项判断由主 Agent 负责。
 
 ### Section: Business Logic
 
 **写入事务。** 每次写入 SHALL 以调用方提供的 CAS revision 比对当前记录；成功时 revision 加一，并把新 revision 写入本次每条意见的 `recordedRevision`，调用方不提供 recordedRevision。同一次提交的多条 Opt 意见共享 revision 并保持数组顺序；Review 与 Opt 不共享 revision，不另设计数器或时间戳。写入 Review（含 clarification）或 Opt 处置时清除现有 Seal。字段非法、CAS 冲突或门禁失败时不推进 revision，原 JSON 保持不变，不写入部分意见。
+
+**基线。** `xirang quality baseline "<change>"` SHALL 在当前 checkout 记录本 Change 的基线：`baseCommit`（当前 HEAD）、`branchName`（当前分支）与 `checkoutRoot`（checkout 根目录的绝对路径），作为 Quality JSON 的 `baseline` 对象写入；该写入沿用 CAS revision 与原子写入，不清除 Seal。首次运行时检查当前 checkout 的未提交改动：本 Change 目录 `.xirang/changes/<name>/` 与绑定到本 Change 的 Record 视为 Change 本身，不计入；存在其他未提交改动时拒绝记录并列出这些路径，带 `--include-dirty` 时照常记录。基线已存在时再次运行 SHALL 只核对当前分支与 checkout 根目录是否与记录一致：一致则原样返回已记录基线；不一致则失败并给出记录值与当前值，不检查未提交改动，不覆盖基线。HEAD 为 detached 时拒绝记录。
 
 **Review 意见。** `xirang quality review` SHALL 接受 reviewKind 为 `full-change` 或 `incremental` 的 Reviewer 意见：真实 Git commit、PASS/FAIL、非空 summary 与 findings。`incremental` 覆盖 Opt 后的累计改动、基线漏检缺陷的修复、失败 Review 后的修正与 Apply 中途提前部分审查的目标等委托指定的对象，CLI 不区分也不核对审查的实际对象。结果只适用于实际受审 commit 及范围，不保存 reviewId/scope，不自动修改 tasks。同类 FAIL 之后的同类 PASS 必须绑定不同 commit；FAIL 是否仍阻塞 Seal 按下述 Seal 规则以写入顺序判定；无效委派和 HEAD 变化不记录为 FAIL。
 
@@ -71,7 +73,7 @@ baseCommit SHALL 按以下规则承接：
 
 没有变更 Opt 时不新增后审义务，之后的无变更意见不改变 O；此时 CLI 不限制 Seal 绑定哪个存在的 commit，由主 Agent 判断。后续变更交付使旧 PASS 不再满足顺序条件；较早的 incremental FAIL 由其后通过的 full-change 覆盖，full-change PASS 之后的 incremental FAIL 在出现新的 PASS 前阻塞 Seal。CLI 记录主 Agent 对最终验证范围的声明及其与实际必需 Review 的 reviewKind 和 commit 关联，不决定风险范围，不存储或评分测试输出与自然语言依据。主 Agent 可认为未受后续改动影响的原测试证据仍适用，但不能把它冒充新测试或 Reviewer PASS；失败、缺失或已确认受影响却未验证的证据不能支撑正向 Seal 声明。CLI 不要求 Quality JSON 单独提交。
 
-**Status。** `xirang quality status` SHALL 只读解析 v5 Quality JSON，按 reviewKind 报告当前结论与 commit 关联（仅展示当前有效的 clarification，同时报告 basedOn）、未解决 FAIL、Opt 处置、累计审查缺口与 Seal。最新 full-change 缺失或不是 PASS、写入顺序中最新一条非 clarification Review 不是 PASS，或最后一次变更 Opt 缺少满足写入顺序及祖先关联的 full-change/incremental PASS 时为 needs_review；Review 门禁满足但缺少 Opt 处置或 Seal 时为 needs_optimize；所有门禁满足且 Seal 的提交关联及 commit 对象有效时为 all_done。只读 Opt 不单独造成 needs_review；clarification 不改变状态判定。默认输出当前 revision、门禁与具体缺口，不展开历史正文；`--history` 返回完整记录，包括意见 recordedRevision。缺少记录时报告缺失与 revision 0。
+**Status。** `xirang quality status` SHALL 只读解析 v5 Quality JSON，报告已记录的基线，按 reviewKind 报告当前结论与 commit 关联（仅展示当前有效的 clarification，同时报告 basedOn）、未解决 FAIL、Opt 处置、累计审查缺口与 Seal。最新 full-change 缺失或不是 PASS、写入顺序中最新一条非 clarification Review 不是 PASS，或最后一次变更 Opt 缺少满足写入顺序及祖先关联的 full-change/incremental PASS 时为 needs_review；Review 门禁满足但缺少 Opt 处置或 Seal 时为 needs_optimize；所有门禁满足且 Seal 的提交关联及 commit 对象有效时为 all_done。只读 Opt 不单独造成 needs_review；clarification 不改变状态判定。默认输出当前 revision、门禁与具体缺口，不展开历史正文；`--history` 返回完整记录，包括意见 recordedRevision。缺少记录时报告缺失与 revision 0。
 
 含 `supplemental` 的 v5 记录不符合当前格式；CLI 拒绝读取，不改写文件。新写入的 Reviewer 意见只接受 `full-change` 与 `incremental`。
 
@@ -95,6 +97,10 @@ baseCommit SHALL 按以下规则承接：
 | 已按旧纯措辞例外记录 not_performed 并 Seal 的 v5 记录 | 保持有效，不迁移，不要求补写 clarification |
 | 记录不可解析、序号非法 | status 非零退出并诊断，原记录保持不变 |
 | v4 及更早的 Quality JSON | 返回 UNSUPPORTED_QUALITY_VERSION 并保留原文件；不迁移、不补造意见顺序、不重写或删除；历史 snapshot、event log、evidence 不解释为新协议结果，不提供活动旧 Change 的升级路径或历史顺序恢复，既有忽略规则和归档保持原样 |
+| baseline 首次运行时存在本 Change 与绑定 Record 之外的未提交改动且未带 `--include-dirty` | 拒绝记录，列出这些路径，记录不变 |
+| 已有基线时在其他分支或其他 checkout 运行 baseline | 失败并给出记录值与当前值，基线不变 |
+| baseline 在 detached HEAD 或非 Git 仓库运行 | 拒绝记录 |
+| 进行中的旧 Change 只有 `.apply-isolation.json`、Quality JSON 没有基线 | 不读取旧文件推断基线；需要基线的命令提示先运行 baseline |
 
 ### Section: Key Acceptance Cases
 
@@ -163,3 +169,11 @@ Change 名为 `demo`。在 Windows 上 Change 目录为 `.xirang\changes\demo`�
 #### Acceptance Case: 旧版本记录保持原样
 
 Change 目录中存在 schemaVersion 为 4 的 Quality JSON：任一 quality 子命令返回 UNSUPPORTED_QUALITY_VERSION，文件内容逐字节不变。
+
+#### Acceptance Case: 基线首次记录与恢复核对
+
+在分支 `feat-x` 的 checkout `/repo` 中，工作区只有 `.xirang/changes/feat-x/` 与其绑定 Record 未提交：baseline 记录当前 HEAD、`feat-x` 与 `/repo`。随后切到 `main` 再运行：失败并给出 `feat-x` 与 `main`，基线不变；回到 `feat-x` 再运行：原样返回同一基线。
+
+#### Acceptance Case: 其他未提交改动需要确认
+
+首次运行 baseline 时另有未提交的 `src/a.ts`：拒绝并列出 `src/a.ts`；带 `--include-dirty` 重跑后记录基线，`src/a.ts` 内容不变。

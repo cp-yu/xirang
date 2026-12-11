@@ -9,6 +9,15 @@ import { pendingArchivePath } from '../../src/core/archive-paths.js';
 import { moveDirectory } from '../../src/core/archive.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
+async function prepareDelivery(root: string) {
+  const git = (...args: string[]) => promisify(execFile)('git', args, { cwd: root });
+  await git('init', '-q');
+  await git('config', 'user.email', 'archive@example.test');
+  await git('config', 'user.name', 'Archive Test');
+  await git('add', '.');
+  await git('commit', '-qm', 'Fixture baseline');
+}
+
 function archiveProcess(cwd: string, name: string, phase: 'claim' | 'write') {
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const preload = new URL('../fixtures/archive-commit-barrier.fixture.mjs', import.meta.url).href;
@@ -45,6 +54,7 @@ describe('architecture archive workflow', () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-architecture-archive-'));
     changeDir = path.join(root, '.xirang', 'changes', 'done');
     await fs.mkdir(changeDir, { recursive: true });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
   });
   afterEach(async () => fs.rm(root, { recursive: true, force: true }));
 
@@ -65,6 +75,7 @@ describe('architecture archive workflow', () => {
     const change = (definition: string) => '---\noperation: MODIFIED\n' + elementUnit({ identity: 'existing.id', definition }).slice(4);
     const winningSource = await writeChangeDelta(root, 'first-process', { [unit]: change('Winner') });
     const contenderSource = await writeChangeDelta(root, 'contending-process', { [unit]: change('Contender') });
+    await prepareDelivery(root);
     const contender = archiveProcess(root, 'contending-process', 'claim');
     let winner: ReturnType<typeof archiveProcess> | undefined;
     try {
@@ -110,6 +121,7 @@ describe('architecture archive workflow', () => {
     const lookup = (name: string, ...flags: string[]) => promisify(execFile)(process.execPath,
       [cli, 'archive', name, '--json', ...flags], { cwd: root });
 
+    await prepareDelivery(root);
     const running = archiveProcess(root, 'in-flight', 'write');
     try {
       expect(await running.paused).toBe('write');

@@ -41,7 +41,6 @@ Example:
   - Verify: Covers bulk validation only; validation results and exit codes stay unchanged in both modes.
 ```
 
-
 ## Template
 
 ## Goals

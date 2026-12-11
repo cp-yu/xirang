@@ -172,11 +172,17 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
   }
 }
 
-export async function recoverPendingCandidatePromotions(projectRootInput: string): Promise<void> {
+export async function requirePromotionWorkspace(projectRootInput: string) {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   await assertRegularDirectories([projectRoot, xirangRoot], 'INVALID_CANDIDATE_PATH', 'Candidate', true);
   await requireWorkspaceSetup(projectRoot);
+  return xirangRoot;
+}
+
+export async function recoverPendingCandidatePromotions(projectRootInput: string): Promise<void> {
+  const projectRoot = path.resolve(projectRootInput);
+  const xirangRoot = await requirePromotionWorkspace(projectRoot);
   const entries = await fs.readdir(xirangRoot, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;

@@ -23,6 +23,8 @@ validation:
 
 ## Guidance
 
+Follow the output of `xirang hooks --read design.before`.
+
 Create the design document that explains HOW to implement the change, documenting confirmed design decisions. Reuse Explore conclusions and the current Design Record. Reasonable inferred details, including supporting guarantees, may be authored within the agreed scope and approach without separate confirmation; explain their basis and locations in draft review. Check authored branch outcomes, defaults, error results and restrictions against confirmed commitments. Use common’s decision tiers for business and architecture choices. When confirmed constraints and project evidence determine the strategy, document the choice and its basis. For a design gap in Propose, follow `xirang-propose#stage-handoff`.
 Use design.md for technical decisions, refactor rationale, rejected approaches, exploration decisions, implementation strategy, and why an old path should not be used. These belong here instead of semantic-delta unless they change externally observable behavior. Reconcile confirmed observable behavior and inferred guarantees with the Semantic Delta and tasks rather than defining it only in design.md.
 
@@ -40,7 +42,6 @@ Focus on architecture and approach, not line-by-line implementation.
 Reference the proposal for motivation and semantic-delta for requirements.
 
 Good design docs explain the "why" behind technical decisions.
-
 
 ## Template
 

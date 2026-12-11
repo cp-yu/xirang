@@ -16,6 +16,8 @@ import { validateChangeName } from '../utils/change-utils.js';
 import { assertRegularDirectories } from './record/paths.js';
 import { listBoundRecords, withRecordWriteLock } from './record/workspace.js';
 import { isInteractive } from '../utils/interactive.js';
+import { archiveCheckout, checkArchivePaths } from './archive-git.js';
+import { hookOutputText, readOutputHook } from './hooks/load.js';
 
 export interface ArchiveMoveFileSystem {
   rename: typeof fs.rename;
@@ -61,6 +63,14 @@ function childPath(directory: ArchivePath, name: ArchivePath): ArchivePath {
     if (name.equals(Buffer.from(decoded))) return path.join(directory, decoded);
   }
   return Buffer.concat([Buffer.from(directory), posixPathSeparator, Buffer.from(name)]);
+}
+
+async function hasArchiveEntry(directory: ArchivePath): Promise<boolean> {
+  const entries = await fs.readdir(directory, { withFileTypes: true, encoding: 'buffer' });
+  for (const entry of entries) {
+    if (!entry.isDirectory() || await hasArchiveEntry(childPath(directory, entry.name))) return true;
+  }
+  return false;
 }
 
 async function assertRecordDestinations(changeDir: string, files: string[]): Promise<boolean> {
@@ -116,6 +126,7 @@ export async function moveDirectory(
     throw error;
   });
   let reserved = false;
+  let pendingRemoved = false;
   let sourceRoot: string | undefined;
   let captured: string | undefined;
   let createdRecords: string | undefined;
@@ -148,6 +159,7 @@ export async function moveDirectory(
       }
       await copyContents(captured, dest, (await fs.lstat(captured)).mode);
       await filesystem.rmdir(pending);
+      pendingRemoved = true;
     };
     if (options.apply) await options.apply(install);
     else await install();
@@ -176,7 +188,7 @@ export async function moveDirectory(
         for (const directory of finalizedDirectories.reverse()) await filesystem.chmod(directory, 0o700);
         await remove(dest);
       }
-      if (!captured) await filesystem.rmdir(pending);
+      if (!captured && !pendingRemoved) await filesystem.rmdir(pending);
     } catch (rollbackError) { failures.push(rollbackError); }
     if (sourceRoot && !captured) await filesystem.rmdir(sourceRoot).catch(rollbackError => failures.push(rollbackError));
     if (failures.length) throw new AggregateError([error, ...failures], 'Archive installation failed and rollback was incomplete');
@@ -309,10 +321,11 @@ export class ArchiveCommand {
     if (!name.valid || changeName === CHANGE_ARCHIVE_DIR_NAME) throw new Error(name.error ?? 'Invalid archive Change name.');
     const changeDir = path.join(changesDir, changeName);
     const active = await statIfPresent(changeDir);
-    const report = (location: string, alreadyArchived = false, movedRecords: string[] = []) => {
+    const mode = options.abandon ? 'abandon' : options.quick ? 'quick' : 'default';
+    const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], hooks?: Record<string, string>) => {
       const archive = path.relative(projectRoot, location);
       if (alreadyArchived && !options.json) diagnostic('Already archived.', 'ARCHIVE_ALREADY_ARCHIVED', false);
-      console.log(options.json ? JSON.stringify({ archive, ...(alreadyArchived ? { alreadyArchived } : {}), ...(movedRecords.length ? { movedRecords } : {}) }) : archive);
+      console.log(options.json ? JSON.stringify({ archive, hooks, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) }) : [archive, !alreadyArchived && 'Mode: ' + mode, hookOutputText(hooks)].filter(Boolean).join('\n'));
     };
     const historyChanged = () => new Error(`Archive state for '${changeName}' changed during lookup; verify and retry.`);
     const requireCompleteHistory = async (name: string) => {
@@ -331,6 +344,7 @@ export class ArchiveCommand {
     }
 
     await requireNoCompetingArchive(changesDir);
+    const hooks = await readOutputHook(projectRoot, 'archive.after');
     const parent = options.abandon ? path.join(archiveDir, 'abandoned') : archiveDir;
     const archiveName = `${new Date().toISOString().split('T')[0]}-${changeName}`;
     const archivePath = path.join(parent, archiveName);
@@ -341,7 +355,8 @@ export class ArchiveCommand {
       if (existing) throw new Error(`Archive '${archiveName}' already exists.`);
     };
     let movedRecords: string[] = [];
-    const move = async (installOptions?: Parameters<typeof moveDirectory>[3]) => {
+    const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {
+      const checkout = prepared ? await archiveCheckout(projectRoot) : undefined;
       await withArchiveLock(changesDir, () => withRecordWriteLock(projectRoot, async () => {
         const current = await fs.lstat(changeDir).catch((error: NodeJS.ErrnoException) => {
           if (error.code !== 'ENOENT') throw error;
@@ -351,9 +366,10 @@ export class ArchiveCommand {
           throw new Error(`Active Change '${changeName}' changed before archiving; verify and retry.`);
         }
         await ensureUnoccupied();
-        const records = await listBoundRecords(projectRoot, changeName!);
+        const records = await listBoundRecords(projectRoot, changeName!, message => diagnostic(message, 'INVALID_RECORD_ROUTING', options.json));
         const boundRecords = records.map(record => record.absolutePath);
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
+        if (checkout) await checkArchivePaths(checkout, changeDir, boundRecords);
         const created: string[] = [];
         try {
           for (const directory of historyParents) {
@@ -361,7 +377,15 @@ export class ArchiveCommand {
             await fs.mkdir(directory);
             created.push(directory);
           }
-          await moveDirectory(changeDir, archivePath, this.filesystem, { ...installOptions, json: options.json, boundRecords });
+          await moveDirectory(changeDir, archivePath, this.filesystem, {
+            json: options.json, boundRecords,
+            apply: prepared ? async install => {
+              if (!options.quick) await requireSeal(changeDir, projectRoot, changeName!);
+              await assertPreparedDelta(changeDir, prepared);
+              const result = await applyPreparedChangeSync(projectRoot, prepared, { postWrite: install });
+              for (const warning of result.cleanupWarnings) diagnostic(warning, 'FORMAL_STAGING_CLEANUP', options.json);
+            } : undefined,
+          });
           movedRecords = records.map(record => record.filename);
         } catch (error) {
           const failures: unknown[] = [];
@@ -390,6 +414,10 @@ export class ArchiveCommand {
       if (!options.yes && !(await ask(`Abandon '${changeName}' and archive it without applying its Semantic Delta?`))) return;
       await move();
     } else {
+      // A tree containing only directories has no Delta files and therefore no model writes.
+      if (!await hasArchiveEntry(changeDir) && !(await listBoundRecords(projectRoot, changeName, () => {})).length) {
+        throw new Error('Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
+      }
       if (options.quick) {
         diagnostic('Quality Seal check skipped (--quick).', 'QUALITY_SKIPPED', options.json);
       } else {
@@ -404,16 +432,8 @@ export class ArchiveCommand {
         if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, 'INCOMPLETE_GOALS', options.json);
         else if (!(await ask(`${message} Continue?`))) return;
       }
-      let cleanupWarnings: string[] = [];
-      await move({
-        apply: async install => {
-          if (!options.quick) await requireSeal(changeDir, projectRoot, changeName);
-          await assertPreparedDelta(changeDir, prepared);
-          ({ cleanupWarnings } = await applyPreparedChangeSync(projectRoot, prepared, { postWrite: install }));
-        },
-      });
-      for (const warning of cleanupWarnings) diagnostic(warning, 'FORMAL_STAGING_CLEANUP', options.json);
+      await move(prepared);
     }
-    report(archivePath, false, movedRecords);
+    report(archivePath, false, movedRecords, hooks);
   }
 }

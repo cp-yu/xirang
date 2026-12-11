@@ -19,6 +19,7 @@ describe('quality v5 public CLI', () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-quality-cli-v4-'));
     changeDir = path.join(root, '.xirang', 'changes', 'c1');
     await fs.mkdir(changeDir, { recursive: true });
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
     await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] unchanged task\n');
     await fs.writeFile(path.join(root, 'src.ts'), 'export const value = 1;\n');
     await execFileAsync('git', ['init', '-q'], { cwd: root });
@@ -140,10 +141,11 @@ describe('quality v5 public CLI', () => {
     const resumed = await payload(await cli(['status', 'c1', '--history', '--json']));
     expect(resumed.record.reviews).toMatchObject([{ reviewKind: 'full-change', commit, result: 'PASS', findings }]);
     await record('opt', { disposition: 'not_performed', reason: 'No optimization is warranted.' }, 1);
+    await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {apply.after: [reflect]}\n');
     const sealed = await record('seal', {
       commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'The committed result is runnable.',
     }, 2);
-    expect(sealed).toEqual({ revision: 3 });
+    expect(sealed).toEqual({ revision: 3, hooks: { 'apply.after': expect.stringContaining('reflect') } });
     const current = await payload(await cli(['status', 'c1', '--json']));
     expect(current.status).toBe('all_done');
     expect(current).not.toHaveProperty('record');
@@ -410,6 +412,9 @@ describe('quality v5 public CLI', () => {
 
   it('preserves explicit lookup of the archive directory through Quality', async () => {
     await fs.mkdir(path.join(root, '.xirang', 'changes', 'archive'));
+    const rejected = await cli(['baseline', 'archive', '--json']);
+    expect(rejected.exitCode).not.toBe(0);
+    expect(await fs.readdir(path.join(root, '.xirang', 'changes', 'archive'))).toEqual([]);
     const result = await cli(['status', 'archive', '--json']);
     expect(result.exitCode, result.stderr).toBe(0);
     expect(await payload(result)).toMatchObject({ qualityStatus: 'missing', revision: 0 });

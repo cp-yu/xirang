@@ -1,5 +1,5 @@
 import {
-  PROJECT_CONFIG_FUNCTIONAL_DEFAULTS,
+  PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, extensionConfigValues,
   type ProjectConfig,
 } from './project-config.js';
 
@@ -15,15 +15,11 @@ export interface NormalizedProjectConfig {
       definitionDepth: number;
     };
   };
-  apply?: {
-    defaultIsolation: 'ask' | 'branch' | 'worktree' | 'none';
-  };
+  extensions: string[];
+  hooks: Record<string, string[]>;
   git: {
-    commitMessage?: {
-      boundary?: string;
-      archive?: string;
-      merge?: string;
-    };
+    isolation: 'ask' | 'branch' | 'worktree' | 'none';
+    commitGuide?: string;
     merge: {
       strategy: 'no-ff' | 'ff-only' | 'squash';
     };
@@ -31,8 +27,6 @@ export interface NormalizedProjectConfig {
       deleteAfterArchive: boolean;
     };
   };
-  stageRules?: ProjectConfig['stageRules'];
-  rules: Record<string, string[]>;
 }
 
 function normalizeString(value: string | undefined): string | undefined {
@@ -49,32 +43,23 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     },
   };
 
-  const apply = {
-    defaultIsolation: config?.apply?.defaultIsolation ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.apply.defaultIsolation,
-  };
-
+  const extensions = config?.extensions ?? ['git'];
+  const hooks = config?.hooks ?? {};
   const defaults = PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.git;
   const git = {
-    ...(config?.git?.commitMessage ? { commitMessage: config.git.commitMessage } : {}),
+    isolation: config?.git?.isolation ?? 'ask' as const,
+    ...(config?.git?.commitGuide ? { commitGuide: config.git.commitGuide } : {}),
     merge: { strategy: config?.git?.merge?.strategy ?? defaults.merge.strategy },
     branch: { deleteAfterArchive: config?.git?.branch?.deleteAfterArchive ?? defaults.branch.deleteAfterArchive },
   };
 
   if (!config) {
-    return { schema: 'semantic-model', architecture, apply, git, rules: {} };
+    return { schema: 'semantic-model', architecture, extensions, hooks, git };
   }
 
-  const rules = Object.fromEntries(
-    Object.entries(config.rules ?? {})
-      .map(([artifactId, items]) => {
-        const normalizedItems = items
-          .filter((item) => item.trim().length > 0);
-        return [artifactId.trim(), normalizedItems] as const;
-      })
-      .filter(([artifactId, items]) => artifactId.length > 0 && items.length > 0)
-  );
 
   return {
+    ...Object.fromEntries(Object.entries(config[extensionConfigValues] ?? {}).filter(([, value]) => value !== undefined)),
     configVersion: config.configVersion,
     schema: normalizeString(config.schema) ?? 'semantic-model',
     proseLanguage: normalizeString(config.proseLanguage),
@@ -82,9 +67,8 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     decomposition: config.decomposition,
     reach: config.reach,
     architecture,
-    apply,
+    extensions,
+    hooks,
     git,
-    ...(config.stageRules !== undefined ? { stageRules: config.stageRules } : {}),
-    rules,
   };
 }
