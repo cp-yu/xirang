@@ -12,6 +12,7 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   const points = hookPoints.filter(p => only === undefined || p.name === only);
   const sections = new Map(points.map(p => [p.name, [] as HookSection[]]));
   const extensions = config?.extensions ?? ['git'];
+  const namespaces = new Map<string, string>();
   for (const ref of extensions) {
     const directory = extensionDirectory(root, ref);
     const filename = path.join(directory, 'extension.yaml');
@@ -19,6 +20,7 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
     let ext: ReturnType<typeof readExtensionManifest>;
     try {
       ext = readExtensionManifest(directory);
+      if (ext.configNamespace) namespaces.set(ext.configNamespace, ext.name);
     } catch (error) {
       report(error, only);
       continue;
@@ -39,16 +41,16 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
     const items = config?.hooks?.[name];
     if (items?.length) dest.push({ source: 'project hooks', content: items.join('\n\n') });
   }
-  return { extensions, sections };
+  return { extensions, sections, namespaces };
 }
 export function loadHooks(root: string, only?: string, config: HookConfig = readProjectConfig(root)) {
   return scanHooks(root, only, config, error => { throw error; });
 }
 
-export async function checkHookErrors(root: string, config: HookConfig) {
+export async function checkHookWorkspace(root: string, config: HookConfig) {
   const errors: Error[] = [];
-  await scanHooks(root, undefined, config, error => errors.push(error));
-  return errors;
+  const { namespaces } = await scanHooks(root, undefined, config, error => errors.push(error));
+  return { errors, namespaces };
 }
 export function renderHook(sections: HookSection[]) {
   return sections.map(s => '**Additional guidance from `' + s.source + '`:**\n\n' + s.content).join('\n\n');

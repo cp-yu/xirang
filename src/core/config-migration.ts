@@ -39,6 +39,26 @@ function migrateHookConfig(content: string) {
   const edits: { start: number; end: number; text: string }[] = [];
   const additions = new Map<string, YAMLMap>();
   const expected = doc.toJS();
+  const hasExtensions = Object.hasOwn(expected, 'extensions');
+  // Derive the target from decoded effective values, including merged and aliased keys.
+  // The independent source edit below may succeed only if it achieves this target.
+  for (const source of ['stageRules', 'rules', 'apply']) {
+    if (!Object.hasOwn(expected, source)) continue;
+    const values = expected[source];
+    if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error(source + ': expected mapping');
+    const isolation = source === 'apply';
+    if (isolation && !Object.hasOwn(values, 'defaultIsolation')) continue;
+    const target = isolation ? 'git' : 'hooks';
+    expected[target] ??= {};
+    for (const [key, value] of Object.entries(values)) {
+      if (isolation && key !== 'defaultIsolation') throw new Error('apply: cannot preserve sibling layout');
+      const name = isolation ? 'isolation' : key + '.before';
+      if (Object.hasOwn(expected[target], name)) throw new Error(`${target}.${name}: destination already exists`);
+      expected[target][name] = value;
+    }
+    delete expected[source];
+  }
+  if (!hasExtensions) expected.extensions = ['git'];
   for (const [source, target] of [['stageRules', 'hooks'], ['rules', 'hooks'], ['apply', 'git']]) {
     const field = root.items.find(pair => String(pair.key) === source);
     if (!field) continue;
@@ -52,13 +72,11 @@ function migrateHookConfig(content: string) {
     if (source === 'apply' && from.items.length !== 1) throw new Error('apply: cannot preserve sibling layout');
     const added = additions.get(target) ?? new YAMLMap();
     additions.set(target, added);
-    expected[target] ??= {};
     for (const [index, original] of from.items.entries()) {
       const pair = original.clone();
       if (!isScalar(pair.key) || typeof pair.key.value !== 'string' || !isNode(pair.value)) throw new Error(source + ': expected named field with value');
       const key = pair.key.value;
       const next = source === 'apply' ? 'isolation' : key + '.before';
-      if (Object.hasOwn(expected[target], next)) throw new Error(`${target}.${next}: destination already exists`);
       const comments = [index === 0 && from.commentBefore, index === 0 && from.flow && from.comment, pair.key.commentBefore, pair.value.commentBefore];
       pair.value.commentBefore = undefined;
       if (isScalar(pair.value) || (isCollection(pair.value) && pair.value.flow)) {
@@ -68,10 +86,8 @@ function migrateHookConfig(content: string) {
       pair.key.commentBefore = comments.filter(Boolean).join('\n') || undefined;
       pair.key.value = next;
       added.add(pair);
-      expected[target][next] = expected[source][key];
       changes.push(`${source}.${key} → ${target}.${next}`);
     }
-    delete expected[source];
     edits.push({ start: field.key.range[0], end: from.range[2], text: '' });
   }
   let append = '';
@@ -96,8 +112,7 @@ function migrateHookConfig(content: string) {
       edits.push({ start: offset, end: offset, text: (original.items.length ? ', ' : '') + rendered.slice(1, -1).trim() });
     } else throw new Error(target + ': cannot append fields without changing existing layout');
   }
-  if (!doc.has('extensions')) {
-    expected.extensions = ['git'];
+  if (!hasExtensions) {
     changes.push('extensions: [git]');
     if (root.flow) {
       const offset = root.range[1] - 1;
@@ -245,7 +260,25 @@ function replaceEffectiveScalar(content: string, field: string, value: string | 
   const edits: { start: number; end: number; text: string }[] = [];
   if ((isScalar(node) || isAlias(node)) && node.range) {
     const [start, end] = node.range;
-    const text = isScalar(node) ? renderScalarReplacement(node, content.slice(start, end), value) : String(value);
+    let spelling = content.slice(start, end);
+    const token = node.srcToken;
+    const suffix = token?.type === 'block-scalar' ? token.props : token && 'end' in token ? token.end : [];
+    const comment = suffix?.find(t => t.type === 'comment');
+    if (comment && 'source' in comment) {
+      const pair = pairs.at(-1)?.srcToken;
+      const keyStart = pair?.start.find(t => ['explicit-key-ind', 'tag', 'anchor'].includes(t.type))?.offset ?? pair?.key?.offset;
+      if (keyStart === undefined || !isMap(document.contents) || document.contents.flow) throw new Error(field + ': cannot safely move comment');
+      const line = content.lastIndexOf('\n', keyStart - 1) + 1;
+      const indent = content.slice(line, keyStart);
+      if (!/^ *$/.test(indent)) throw new Error(field + ': cannot safely locate key line');
+      const newline = content.includes('\r\n') ? '\r\n' : '\n';
+      edits.push({ start: line, end: line, text: indent + comment.source + newline });
+      const until = comment.offset + comment.source.length;
+      const spaceStart = comment.offset - (content.slice(0, comment.offset).match(/[ \t]*$/)?.[0].length ?? 0);
+      if (comment.offset < end) spelling = content.slice(start, spaceStart) + content.slice(until, end);
+      else edits.push({ start: spaceStart, end: until, text: '' });
+    }
+    const text = isScalar(node) ? renderScalarReplacement(node, spelling, value) : String(value);
     edits.push({ start, end, text });
     if (isScalar(node) && node.anchor) visit(document, {
       Alias(_key, alias) {
@@ -315,7 +348,7 @@ export function migrateProjectConfigDefaults(projectRoot: string, options: {
       changes.push(`configVersion ${step.fromVersion} → ${step.toVersion}`, ...(migrated.changes ?? []));
     }
     const final = versionDocument(content).toJS();
-    const errors = inspectConfigValues(final, target, projectRoot).filter(issue => issue.severity === 'error');
+    const errors = inspectConfigValues(final, target).filter(issue => issue.severity === 'error');
     if (errors.length) throw new Error(`invalid-result: ${errors.map(issue => `${issue.field}: ${issue.message}`).join('; ')}`);
     (options.write ?? atomicWriteConfig)(file, content);
     return { status: 'updated', path: file, changes };

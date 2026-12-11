@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 3,
+  "revision": 4,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -45,6 +45,22 @@
         "WARNING [cli / 输出协议：只读验证成功的输出格式] — `extensions check git --json` 实测退出 0，但 stdout 为纯文本 `Validated extensions: git`。src/commands/hooks.ts:4–9 不区分文本与 JSON，并在只有成功确认时固定打印一行。test/integration/hooks-command.test.ts:65–75 核对退出结果和配置字节，未核对成功输出。"
       ],
       "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f2321392f2b6005fd22ce0c9563011b3035d9d6a",
+      "result": "FAIL",
+      "summary": "增量复审发现 5 项阻断问题。影响最大的是 update 可以成功升到 v3，却丢失原先生效的 hook 与隔离策略，或重新启用用户已关闭的 Git 扩展。已确认修复的部分包括普通显式映射的迁移、setup 配置说明、Apply 恢复后的基线核对、全部 22 个登记读取位置、完成点的手动预览，以及完成回执的触发条件。84 项定向测试通过。复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic: 旧键迁移、已有 extensions 值不改，无法安全迁移则保留原文件和版本] — 在真实 CLI 上，YAML 1.1 的根合并键提供 stageRules、rules 和 apply.defaultIsolation 时，update 将版本升为 3，却留下全部旧键。随后 config project 返回空 hooks 和 git.isolation=ask，原有两条规则和 worktree 策略均失效。若合并键提供 extensions: []，update 会另外写入显式的 [git]，重新启用扩展。使用别名作为 stageRules 键也能复现漏迁。原因是迁移根据物理键决定改写和补默认值，而校验期望值也由同一次遍历生成。显式块映射迁移和不安全根流映射拒写均已验证，现有测试未覆盖有效值来自合并键的情形。见 src/core/config-migration.ts:41–49、99–116、309–321，test/core/config-v3-migration.test.ts:16–66。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。此前报告的普通显式键已修复，此次确认了同一保证遗漏的输入。",
+        "CRITICAL [workspace-update / Business Logic: 受影响键的行尾注释移到对应键上方] — 输入 `configVersion: 2 # kept migration history`，成功更新后得到 `configVersion: 3 # kept migration history`。从 v1 改写精确旧 decomposition 默认值时，该键的行尾注释也留在原位。stageRules、rules、apply 中被搬移字段的常见注释已正确上移，无关 git.merge 布局也得到保留；但标量替换仅编辑值的字符区间，跳过了同样受迁移影响的版本和路径键。见 src/core/config-migration.ts:23–29、62–69、239–249、312–315。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。前次修正只覆盖了映射搬移。",
+        "CRITICAL [project-config-loading / Business Logic: 加载不读取扩展目录内容] — 对本地扩展的文件读取进行观察后，确认仅执行 `config project --select context` 就会打开 extension.yaml。v2 配置含 `extensions: [./x]` 和 `demo: {mode: quick}` 时，有清单可完成迁移；移走清单后，同一份配置被 update 以 `invalid-result: demo: Unknown field demo` 跳过。普通配置加载和迁移结果校验都通过读取并解析清单来识别命名空间，因而取核心字段及更新配置都依赖扩展目录状态。现有集成测试验证了有效清单的投影和禁用扩展后的诊断，不能发现额外的文件读取。见 src/core/project-config.ts:212–217、433–440，src/core/hooks/manifest.ts:14–25，src/core/config-check.ts:19–24，src/core/config-migration.ts:317–321，test/integration/hooks-command.test.ts:79–89。这是命名空间修正引入的回归。",
+        "CRITICAL [project-config-loading / Edge Cases and Exception Handling: 明确退役的配置不得进入有效值] — 扩展声明 `configNamespace: apply` 后，`config project --select apply.defaultIsolation` 实际返回旧值 worktree，同时 CLI 又告警该键已忽略。逐项验证 profile、workflows、delivery、propose、optimization、stageRules、rules 也可通过声明同名命名空间重新进入有效配置。普通 demo 命名空间可以投影，git 和 context 等当前核心字段保持自身解释。原因是扩展投影只排除了当前 schema 中的顶层键，随后把扩展值合入结果，未执行退役字段约束。见 src/core/project-config.ts:342–353、433–440，src/core/config-projection.ts:61–73，src/core/config-fields.ts:30–34，src/core/config-check.ts:37–46。现有普通 demo 用例无法发现这种回归。",
+        "CRITICAL [config-command / Business Logic: config check 报告有效值、来源和作用范围] — 对有效扩展配置 `demo: {mode: quick}`，真实 `config check --json` 退出 0 并返回 effective.demo，但 fields 中既没有 demo，也没有其子项，因而没有该配置的显式来源或所属扩展范围。核心字段有这些信息。报告依据静态核心字段表生成；现有命名空间测试仅断言 valid 和 effective，因此当前缺口也能通过。见 src/core/config-check.ts:79–89、102–109，test/integration/hooks-command.test.ts:79–89。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。命名空间有效值现已可见，详细检查仍不完整。",
+        "WARNING [cli / 统一结果与诊断通道: 没有请求数据的成功检查应静默] — `extensions check git` 成功后仍输出 `Validated extensions: git`，加 --json 则回显调用方已指定的扩展。JSON 编码已修正，但单独验证一个明确指定的扩展时，输出仍只确认成功。见 src/commands/hooks.ts:4–10，test/integration/hooks-command.test.ts:67–77。Recurs: 85a663ee5578b19456e5c5d8d93f66526cf88fbc。前次输出问题仅部分修正。",
+        "WARNING [extension-mechanism / Acceptance Cases: 每个登记的显式读取位置都有对应指令] — 已逐个核对本提交的 22 个登记位置，每处恰有一条对应指令。缺少覆盖整张登记表的持久验证，尤其是同一点有两个送达位置时，后续漏掉其中一个可能仍通过现有样例。`rg -n 'hookPoints|hookNames|insertHookInstructions|\\.placements' test` 无匹配。实现见 src/core/hooks/registry.ts:15–45、52–66，src/core/templates/guidance-source.ts:38–42。此项是回归风险，当前送达行为已验证。"
+      ],
+      "recordedRevision": 4
     }
   ],
   "opt": null,

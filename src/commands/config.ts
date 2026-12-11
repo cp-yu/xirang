@@ -20,7 +20,7 @@ import {
   validateConfig,
   DEFAULT_CONFIG,
 } from '../core/config-schema.js';
-import { readProjectConfig, ProjectConfigSchema, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
+import { readProjectConfig, isExtensionConfigKey, ProjectConfigSchema, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
 import { hookNames } from '../core/hooks/registry.js';
 import { normalizeProjectConfig } from '../core/config-projection.js';
 
@@ -111,7 +111,8 @@ export function registerConfigCommand(program: Command): void {
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const report = (message: string, code: string) => console.error(options.json
         ? JSON.stringify({ code, message }) : message);
-      const normalized = normalizeProjectConfig(readProjectConfig(process.cwd(), (message) => report(message, 'CONFIG_WARNING')));
+      const includeExtensions = !options.read && (!options.select.length || options.select.some(key => isExtensionConfigKey(key.split('.')[0])));
+      const normalized = normalizeProjectConfig(readProjectConfig(process.cwd(), message => report(message, 'CONFIG_WARNING'), includeExtensions));
       if (options.read) {
         const key = options.read;
         const file = key === 'git.commitGuide' ? normalized.git.commitGuide : normalized[key];

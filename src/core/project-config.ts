@@ -134,6 +134,17 @@ export const ProjectConfigSchema = z.object({
 
 });
 
+export const IGNORED_PROJECT_CONFIG_PATHS = [
+  'profile', 'workflows', 'delivery', 'propose', 'optimization',
+  'stageRules', 'rules', 'apply.defaultIsolation', 'git.commitMessage',
+  'git.autoCommit', 'git.archive.commitMessage.convention', 'git.merge.messageFrom', 'git.merge.commitMessage.convention',
+] as const;
+
+export function isExtensionConfigKey(key: string) {
+  return !Object.hasOwn(ProjectConfigSchema.shape, key) && !(key in Object.prototype) &&
+    !IGNORED_PROJECT_CONFIG_PATHS.some(path => path.split('.')[0] === key);
+}
+
 export const extensionConfigValues = Symbol('extensionConfigValues');
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema> & { [extensionConfigValues]?: Record<string, unknown> };
 
@@ -205,14 +216,18 @@ export { migrateProjectConfigDefaults } from './config-migration.js';
  * @param projectRoot - The root directory of the project (where `.xirang/` lives)
  * @returns Parsed config or null if file doesn't exist
  */
-export function readProjectConfig(projectRoot: string, warn: (message: string) => void = (message) => diagnostic(message, 'CONFIG_WARNING')): ProjectConfig | null {
+export function readProjectConfig(projectRoot: string, warn: (message: string) => void = (message) => diagnostic(message, 'CONFIG_WARNING'), includeExtensionValues = false): ProjectConfig | null {
   const { path: configPath, present } = projectConfigPath(projectRoot);
   if (!present) return null;
 
   try {
     const { raw, warnings } = parseProjectConfigYaml(readFileSync(configPath, 'utf-8'));
     for (const warning of warnings) warn(warning.message);
-    return interpretProjectConfig(raw, warn, projectRoot);
+    const config = interpretProjectConfig(raw, warn);
+    if (includeExtensionValues && config) {
+      addExtensionConfigValues(config, raw, extensionNamespaces(projectRoot, config.extensions ?? ['git']));
+    }
+    return config;
   } catch (error) {
     warn(`Failed to parse .xirang/config.yaml: ${error instanceof Error ? error.message : String(error)}`);
     return null;
@@ -229,7 +244,7 @@ export function parseProjectConfigYaml(content: string) {
 }
 
 /** Validate independent fields from an already-read configuration snapshot. */
-export function interpretProjectConfig(raw: unknown, warn: (message: string) => void, projectRoot?: string): ProjectConfig | null {
+export function interpretProjectConfig(raw: unknown, warn: (message: string) => void): ProjectConfig | null {
   if (!isPlainRecord(raw)) {
     warn(`.xirang/config.yaml is not a valid YAML object`);
     return null;
@@ -430,13 +445,14 @@ export function interpretProjectConfig(raw: unknown, warn: (message: string) => 
     }
   }
 
-  if (projectRoot) {
-    for (const key of extensionNamespaces(projectRoot, config.extensions ?? ['git'])) {
-      if (Object.hasOwn(raw, key) && !Object.hasOwn(ProjectConfigSchema.shape, key) && !(key in Object.prototype)) {
-        (config[extensionConfigValues] ??= Object.create(null))[key] = raw[key];
-      }
+  return Object.keys(config).length ? config as ProjectConfig : null;
+}
+
+export function addExtensionConfigValues(config: ProjectConfig, raw: unknown, namespaces: ReadonlyMap<string, string>) {
+  if (!isPlainRecord(raw)) return;
+  for (const key of namespaces.keys()) {
+    if (Object.hasOwn(raw, key) && isExtensionConfigKey(key)) {
+      (config[extensionConfigValues] ??= Object.create(null))[key] = raw[key];
     }
   }
-  // Return partial config even if some fields failed
-  return Reflect.ownKeys(config).length > 0 ? (config as ProjectConfig) : null;
 }

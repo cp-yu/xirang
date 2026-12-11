@@ -64,3 +64,17 @@ it('preserves a flow root verbatim when relocating its rules would require refor
   expect(migrateProjectConfigDefaults(root).status).toBe('skipped');
   expect(fs.readFileSync(file, 'utf8')).toBe(source);
 });
+
+it.each(['<<: {stageRules: {explore: [discuss]}, apply: {defaultIsolation: worktree}}',
+  'context: &key rules\n? *key\n: {tasks: [verify]}', 'stageRules: {<<: {apply: [run]}}'])('leaves indirect rule sources intact when they cannot be relocated (%s)', fields => {
+  const source = '%YAML 1.1\n---\nconfigVersion: 2\n' + fields + '\n';
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root).status).toBe('skipped');
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
+});
+
+it('retains an inherited empty extension list and moves the version comment on upgrade', () => {
+  fs.writeFileSync(file, '%YAML 1.1\n---\nconfigVersion: 2 # history\n<<: {extensions: []}\n');
+  expect(migrateProjectConfigDefaults(root).status).toBe('updated');
+  expect(fs.readFileSync(file, 'utf8')).toBe('%YAML 1.1\n---\n# history\nconfigVersion: 3\n<<: {extensions: []}\n');
+});

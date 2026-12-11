@@ -45,7 +45,7 @@
 
 ### D3 扩展的声明与启用
 
-`.xirang/config.yaml` 的 `extensions:` 列出启用的扩展：内置扩展按名称（`git`），项目扩展按目录路径。扩展目录含 `extension.yaml`，声明 `name`、`hooks`（点 → 知识文件）与配置命名空间。内置 Git 扩展随 CLI 包发布，由 setup 安装到 `.xirang/extensions/git/`。启用的扩展目录缺失或声明无效时，`config check` 报错，读取失败而不静默跳过。`setup` 新配置默认 `extensions: [git]`。
+`.xirang/config.yaml` 的 `extensions:` 列出启用的扩展：内置扩展按名称（`git`），项目扩展按目录路径。扩展目录含 `extension.yaml`，声明 `name`、`hooks`（点 → 知识文件）与配置命名空间。内置 Git 扩展随 CLI 包发布，由 setup 安装到 `.xirang/extensions/git/`。启用的扩展目录缺失或声明无效时，`config check` 报错，读取失败而不静默跳过。`setup` 新配置默认 `extensions: [git]`。普通加载、核心字段选择和 update 迁移只读取项目配置；扩展损坏不阻断核心查询或配置迁移。显式查询扩展字段、请求完整配置投影或运行 config check 时，按已启用扩展声明确认命名空间归属；未声明或已退役的字段不作为扩展配置返回。
 
 `xirang extensions check [扩展名或目录]` SHALL 只读验证扩展：指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容。通过退出 0；失败非零退出并指出扩展、相关路径和原因。 update 不调用该命令，也不检查或刷新扩展。
 

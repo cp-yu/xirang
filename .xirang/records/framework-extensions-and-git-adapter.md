@@ -621,6 +621,10 @@ entries:
     nature: normative
     decision: accepted
     content: 允许用户和 Agent 随时用 hooks --read 预览已登记点的指导，包括 Seal、Candidate 提升、归档之前读取 apply.after、build.after、archive.after。主动读取只显示指导。工作流在约定时机自动交付；用户与 Agent 按约定使用内容，预览不执行操作或证明操作已完成。
+  - identity: extension-namespace-projection
+    nature: normative
+    decision: accepted
+    content: 用户选择 A。普通配置加载、选取核心字段和 update 迁移不打开扩展目录。config project 显式选取扩展字段或请求完整投影时，以及 config check 时，读取已启用扩展的声明确认字段归属。扩展损坏不阻断核心字段查询或配置迁移。未声明的字段不能以扩展值返回；退役配置不能因此恢复。
 structure:
   elements:
     - identity: extensions

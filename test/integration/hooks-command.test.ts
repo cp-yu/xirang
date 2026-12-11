@@ -69,7 +69,7 @@ it('checks a disabled extension independently and checks all files only for the 
   const config = path.join(root, '.xirang', 'config.yaml');
   const bytes = stringify({ extensions: ['./first'] });
   await fs.writeFile(config, bytes);
-  expect(JSON.parse((await check('./second', '--json')).stdout)).toEqual({ extensions: ['./second'] });
+  expect(await check('./second', '--json')).toMatchObject({ stdout: '', stderr: '' });
   await fs.unlink(path.join(root, 'second', 'entry.md'));
   await check();
   await expect(check('./second')).rejects.toMatchObject({ stdout: '', stderr: expect.stringContaining('entry.md') });
@@ -82,8 +82,30 @@ it('projects the enabled project extension namespace and validates its configura
   await fs.writeFile(path.join(root, 'first', 'extension.yaml'), stringify({ name: 'first', configNamespace: 'demo', hooks: {} }));
   const config = path.join(root, '.xirang', 'config.yaml');
   await fs.writeFile(config, stringify({ configVersion: 3, extensions: ['./first'], demo: { mode: 'quick', limit: 2 } }));
-  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout)).toMatchObject({ valid: true, effective: { demo: { mode: 'quick', limit: 2 } } });
+  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout)).toMatchObject({ valid: true, effective: { demo: { mode: 'quick', limit: 2 } }, fields: expect.arrayContaining([expect.objectContaining({ path: 'demo', source: 'explicit', scope: 'extension first' })]) });
   expect(JSON.parse((await cliRun('config', 'project', '--select', 'demo.mode', '--json')).stdout)).toEqual({ demo: { mode: 'quick' } });
   await fs.writeFile(config, stringify({ configVersion: 3, extensions: [], demo: { mode: 'quick' } }));
   await expect(cliRun('config', 'check', '--json')).rejects.toMatchObject({ stderr: expect.stringContaining('Unknown field demo') });
+});
+
+it('keeps core queries and migration available when an enabled declaration disappears', async () => {
+  const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
+  await cliRun('setup', '--tools', 'none');
+  const file = path.join(root, '.xirang', 'config.yaml');
+  await fs.writeFile(file, stringify({ configVersion: 2, context: 'Shared', extensions: ['./first'], demo: { mode: 'quick' } }));
+  const manifest = path.join(root, 'first', 'extension.yaml');
+  await fs.unlink(manifest);
+  expect(JSON.parse((await cliRun('config', 'project', '--select', 'context', '--json')).stdout)).toEqual({ context: 'Shared' });
+  await cliRun('update', '--force');
+  expect(await fs.readFile(file, 'utf8')).toContain('configVersion: 3');
+  expect(JSON.parse((await cliRun('config', 'project', '--json')).stdout)).not.toHaveProperty('demo');
+  await expect(cliRun('config', 'project', '--select', 'demo', '--json')).rejects.toMatchObject({ stdout: '' });
+  await expect(cliRun('config', 'check', '--json')).rejects.toMatchObject({ stderr: expect.stringContaining('extension.yaml') });
+  await fs.writeFile(manifest, stringify({ name: 'first', configNamespace: 'demo', hooks: {} }));
+  expect(JSON.parse((await cliRun('config', 'project', '--json')).stdout).demo).toEqual({ mode: 'quick' });
+  await fs.appendFile(file, 'apply: {defaultIsolation: worktree}\n');
+  await fs.writeFile(manifest, stringify({ name: 'first', configNamespace: 'apply', hooks: {} }));
+  const result = JSON.parse((await cliRun('config', 'project', '--json')).stdout);
+  expect(result).not.toHaveProperty('apply');
+  expect(result).not.toHaveProperty('demo');
 });

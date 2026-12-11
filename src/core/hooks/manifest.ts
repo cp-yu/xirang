@@ -14,12 +14,12 @@ export function extensionDirectory(root: string, ref: string) {
 export function readExtensionManifest(directory: string) {
   return schema.parse(parse(readFileSync(path.join(directory, 'extension.yaml'), 'utf8')));
 }
-export function extensionNamespaces(root: string, refs: readonly string[]): Set<string> {
-  const result = new Set<string>();
+export function extensionNamespaces(root: string, refs: readonly string[]): Map<string, string> {
+  const result = new Map<string, string>();
   for (const ref of refs) {
     try {
-      const { configNamespace } = readExtensionManifest(extensionDirectory(root, ref));
-      if (configNamespace) result.add(configNamespace);
+      const { name, configNamespace } = readExtensionManifest(extensionDirectory(root, ref));
+      if (configNamespace) result.set(configNamespace, name);
     } catch { /* Extension validation reports unreadable manifests independently. */ }
   }
   return result;

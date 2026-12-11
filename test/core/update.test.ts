@@ -97,7 +97,7 @@ describe('UpdateCommand', () => {
   it('migrates the default decomposition in place while retiring only owned flat references', async () => {
     const configPath = path.join(testDir, '.xirang', 'config.yml');
     const source = '# keep this comment\r\nconfigVersion: 1 # version\r\ndecomposition: "xirang-semantic-refinement.md" # keep\r\n';
-    const expected = '# keep this comment\r\nconfigVersion: 3 # version\r\ndecomposition: ".xirang/references/model/decomposition.md" # keep\r\nextensions:\r\n  - git\r\n';
+    const expected = '# keep this comment\r\n# version\r\nconfigVersion: 3\r\n# keep\r\ndecomposition: ".xirang/references/model/decomposition.md"\r\nextensions:\r\n  - git\r\n';
     await fs.writeFile(configPath, source);
     const references = path.join(testDir, '.xirang', 'references');
     await fs.mkdir(references);
@@ -157,7 +157,7 @@ describe('UpdateCommand', () => {
     expect((await checkProjectConfig(testDir)).version.current).toBe(1);
     expect(migrateProjectConfigDefaults(testDir, { targetVersion: 2 }).status).not.toBe('skipped');
     await expect(fs.readFile(config, 'utf8')).resolves.toBe(
-      `configVersion: ${after}${newline}decomposition: .xirang/references/model/decomposition.md${newline}context: custom # keep${newline}`,
+      `# keep${newline}configVersion: ${after.replace(' # keep', '')}${newline}decomposition: .xirang/references/model/decomposition.md${newline}context: custom # keep${newline}`,
     );
   });
 
@@ -171,7 +171,7 @@ describe('UpdateCommand', () => {
     await fs.writeFile(config, `%YAML 1.1\n---\nconfigVersion: ${before} # keep\ncontext: stable\n`);
     expect((await checkProjectConfig(testDir)).version.current).toBe(1);
     expect(migrateProjectConfigDefaults(testDir, { targetVersion: 2 }).status).not.toBe('skipped');
-    await expect(fs.readFile(config, 'utf8')).resolves.toBe(`%YAML 1.1\n---\nconfigVersion: ${after} # keep\ncontext: stable\n`);
+    await expect(fs.readFile(config, 'utf8')).resolves.toBe(`%YAML 1.1\n---\n# keep\nconfigVersion: ${after}\ncontext: stable\n`);
   });
 
   it.each([
@@ -181,7 +181,7 @@ describe('UpdateCommand', () => {
   ])('migrates only the effective value with %s', async (_case, version, prefix, key) => {
     const config = path.join(testDir, '.xirang', 'config.yaml');
     const original = `%YAML 1.1\n---\n${version}\n${prefix}${key}${key === 'decomposition' ? '' : '\n'}: xirang-semantic-refinement.md # keep\n`;
-    const expected = original.replace('1 # version', '2 # version').replace(
+    const expected = original.replace(version, '# version\n' + version.replace('1 # version', '2')).replace(key + (key === 'decomposition' ? '' : '\n') + ': xirang-semantic-refinement.md # keep', '# keep\n' + key + (key === 'decomposition' ? '' : '\n') + ': xirang-semantic-refinement.md').replace(
       'xirang-semantic-refinement.md', '.xirang/references/model/decomposition.md',
     );
     expect(parseYaml(original, { logLevel: 'silent' })).toMatchObject({ configVersion: 1, decomposition: 'xirang-semantic-refinement.md' });
@@ -221,9 +221,9 @@ describe('UpdateCommand', () => {
 
   it.each([
     ['explicit decomposition and version', '--- &root\nconfigVersion: 1 # version\ndecomposition: xirang-semantic-refinement.md # method\ncontext: retained\noptimization: *root\n',
-      '--- &root\nconfigVersion: 2 # version\ndecomposition: .xirang/references/model/decomposition.md # method\ncontext: retained\noptimization: *root\n'],
+      '--- &root\n# version\nconfigVersion: 2\n# method\ndecomposition: .xirang/references/model/decomposition.md\ncontext: retained\noptimization: *root\n'],
     ['custom decomposition and explicit version', '--- &root\nconfigVersion: 1 # version\ndecomposition: c4\noptimization: *root\n',
-      '--- &root\nconfigVersion: 2 # version\ndecomposition: c4\noptimization: *root\n'],
+      '--- &root\n# version\nconfigVersion: 2\ndecomposition: c4\noptimization: *root\n'],
   ])('migrates a valid config with a root back-reference (%s)', async (_name, source, expected) => {
     const config = path.join(testDir, '.xirang', 'config.yaml');
     await fs.writeFile(config, source);

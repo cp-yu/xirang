@@ -111,7 +111,7 @@ describe('project-config', () => {
       const result = migrateProjectConfigDefaults(tempDir, { targetVersion: 15, migrations: steps });
       expect(result).toMatchObject({ status: 'updated', path: file });
       expect(result.changes?.filter(change => change === 'Refresh managed description')).toHaveLength(1);
-      const expected = source.replace('configVersion: 5', 'configVersion: 15').replace('# managed old', '# managed current');
+      const expected = source.replace('configVersion: 5 # version', '# version\r\nconfigVersion: 15').replace('# managed old', '# managed current');
       expect(fs.readFileSync(file, 'utf8')).toBe(expected);
       expect(fs.existsSync(path.join(tempDir, '.xirang', 'config.yaml'))).toBe(false);
       expect(migrateProjectConfigDefaults(tempDir, { targetVersion: 15, migrations: steps }).status).toBe('unchanged');
