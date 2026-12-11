@@ -126,3 +126,4 @@
 - [x] [code_fix] Optimizer 两种模式独立核对通过的基线 Review；Quality baseline 仅接受活动 Change。
 - [x] [code_fix] 更新扩展检查参数说明、声明名诊断、退役 Git 配置提示和公开 CLI 用例。
 - [x] [code_fix] 在目标字段处生成迁移说明；用四种 v2 示例状态验证用户备注归属、示例实际启用与 hooks 读取；从 setup 验证公开配置指南。
+- [x] [code_fix] 核对已解析的有效字段与源键全部前置注释，验证隐式目标和备注未能完整定位时不写回；显式 hooks 内已生效的规则不会生成同名示例。

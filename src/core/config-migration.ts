@@ -104,6 +104,30 @@ const v2SetupComments = [
   },
 ];
 
+// The v2 serializer grouped these unrelated descriptions before the next active
+// key. They can stay at their original positions only when the whole block matches.
+const retainedV2SetupComments = [
+  `# schema: Built-in workflow schema. Allowed: semantic-model.
+# Scope: artifact workflow. Default: "semantic-model".`,
+  `# proseLanguage: Language of authored prose; preserve canonical headings, IDs, keys, paths and code tokens.
+# Scope: all applicable artifacts. Optional; no additional requirement when absent.
+# proseLanguage: zh-CN`,
+  `# decomposition: Absolute or project-root relative path to the decomposition guidance file.
+# Scope: structural work. Default: ".xirang/references/model/decomposition.md".`,
+  `# reach: Absolute or project-root relative guidance path. To customize, copy .xirang/references/quality/reach.md and state which cases a guarantee covers; the review protocol itself is not configurable.
+# Scope: guarantee reach. Default: ".xirang/references/quality/reach.md".
+# reach: docs/guarantee-reach.md`,
+  `# context: Project background, preserved verbatim; maximum 50KB.
+# Scope: all applicable artifacts. Optional; no additional requirement when absent.
+# context: "Tech stack: TypeScript, Node.js"`,
+  `# architecture.outline.definitionDepth: Non-negative Definition loading depth; does not crop the tree or control browser expansion. --definition-depth overrides one query.
+# Scope: arch outline. Default: 2.`,
+  `# git.merge.strategy: Merge strategy. Allowed: no-ff, ff-only, squash.
+# Scope: Archive. Default: "no-ff".`,
+  `# git.branch.deleteAfterArchive: Whether to delete the completed change branch. Allowed: true, false.
+# Scope: Archive. Default: false.`,
+];
+
 function refreshV2SetupComments(source: string) {
   const tokens = new Map(yamlCommentTokens(source).map(token => [token.offset, token.source]));
   const lines = source.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -114,20 +138,29 @@ function refreshV2SetupComments(source: string) {
     offset += line.length;
   }
   const entries = new Set<string>();
+  const accounted = new Set<number>();
+  const original = versionDocument(source);
   const activeNotes = new Map<string, string[]>();
   const result: string[] = [];
   const matches = (start: number, block: string[]) => block.every((line, i) => tokens.get(offsets[start + i]) === line);
   for (let i = 0; i < lines.length; i++) {
     const entry = v2SetupComments.find(item => matches(i, item.header.split('\n')));
     if (!entry) {
+      if (tokens.has(offsets[i])) {
+        const retained = retainedV2SetupComments.find(block => matches(i, block.split('\n')));
+        if (retained) retained.split('\n').forEach((_, n) => accounted.add(offsets[i + n]));
+      }
       result.push(lines[i]);
       continue;
     }
     const start = i;
     i += entry.header.split('\n').length - 1;
+    for (let n = start; n <= i; n++) accounted.add(offsets[n]);
     const example = entry.example.split('\n');
-    if (entry.example && matches(i + 1, example)) i += example.length;
-    else if (['rules', 'stageRules'].includes(entry.field)) {
+    if (entry.example && matches(i + 1, example)) {
+      for (let n = 1; n <= example.length; n++) accounted.add(offsets[i + n]);
+      i += example.length;
+    } else if (['rules', 'stageRules'].includes(entry.field)) {
       // Keep user notes on either side of the shipped header with the first
       // migrated rule. Detached or indented notes have no safe destination.
       let next = i + 1;
@@ -136,12 +169,19 @@ function refreshV2SetupComments(source: string) {
         const notes: string[] = [];
         for (let n = start - 1; n >= 0 && tokens.has(offsets[n]) && result.at(-1) === lines[n]; n--) {
           notes.unshift(tokens.get(offsets[n])!.slice(1));
+          accounted.add(offsets[n]);
           result.pop();
         }
         for (let n = i + 1; n < next; n++) {
           const note = tokens.get(offsets[n]);
           if (!note) throw new Error(`${entry.field}: cannot safely relocate surrounding comments`);
           notes.push(note.slice(1));
+          accounted.add(offsets[n]);
+        }
+        const pair = explicitConfigPairs(original, entry.field).at(-1);
+        const leading = pair?.srcToken?.start;
+        if (!leading || leading.some(token => token.type === 'comment' && !accounted.has(token.offset))) {
+          throw new Error(`${entry.field}: cannot determine the destination of all leading comments`);
         }
         activeNotes.set(entry.field, notes);
         i = next - 1;
@@ -156,6 +196,7 @@ function refreshV2SetupComments(source: string) {
 function placeSetupComments(content: string, entries: Set<string>, newline: string) {
   if (!entries.size) return content;
   const doc = versionDocument(content);
+  const effective = doc.toJS();
   const insertions = new Map<number, string[]>();
   function insert(offset: number, indent: string, lines: string[]) {
     const text = lines.map(line => indent + line + newline).join('');
@@ -169,14 +210,18 @@ function placeSetupComments(content: string, entries: Set<string>, newline: stri
     const keys = entry.target.split('.');
     const key = keys.at(-1)!;
     const parent = keys.length === 1 ? doc.contents : doc.getIn(keys.slice(0, -1), true);
+    const effectiveParent = keys.length === 1 ? effective : effective[keys[0]];
     const target = isMap(parent) && parent.items.find(p => isScalar(p.key) && p.key.value === key);
+    if (!target && effectiveParent && Object.hasOwn(effectiveParent, key)) {
+      throw new Error(`${entry.target}: cannot place setup comments for an inherited or indirect field`);
+    }
     if (target && isScalar(target.key) && target.key.range) {
       const at = target.key.range[0];
       const start = content.lastIndexOf('\n', at - 1) + 1;
       const indent = content.slice(start, at);
       if (!/^ *$/.test(indent)) throw new Error(`${keys.join('.')}: cannot place setup comments in this layout`);
       insert(start, indent, key === 'configVersion' ? [field, ...lines] : [field]);
-      if (key === 'hooks' && isMap(target.value) && !target.value.has('explore.before')) {
+      if (key === 'hooks' && isMap(target.value) && !Object.hasOwn(effective.hooks, 'explore.before')) {
         const first = target.value.items[0]?.key;
         if (!isScalar(first) || !first.range || !target.value.range || target.value.flow) continue;
         const firstStart = content.lastIndexOf('\n', first.range[0] - 1) + 1;

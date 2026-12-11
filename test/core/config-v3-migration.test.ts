@@ -169,3 +169,31 @@ it('keeps notes between the shipped header and rules with the migrated group in 
   expect(parse(result).hooks['proposal.before']).toEqual(['existing']);
   expect(result).not.toMatch(/^# hooks:$/m);
 });
+
+it.each(['rules', 'stageRules'])('preserves the source bytes when the %s template has unresolved leading comments', field => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  const active = fixture.replace(new RegExp(`^# ${field}:\\n(?:#   [^\\n]+\\n)+`, 'm'), block => block.replace(/^# /gm, ''));
+  for (const note of ['  # Team policy\n', '# Team policy\n\n']) {
+    const source = active.replace(`# ${field}: Additive`, note + `# ${field}: Additive`);
+    fs.writeFileSync(file, source);
+    expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining(field) });
+    expect(fs.readFileSync(file, 'utf8')).toBe(source);
+  }
+});
+
+it.each(['proposal.before', 'explore.before'])('keeps inherited hooks with %s intact when the template cannot locate their root', point => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  const source = `%YAML 1.1\n---\n${fixture}\n<<: {hooks: {${point}: [team rule]}}\n`;
+  fs.writeFileSync(file, source);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining('hooks') });
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
+});
+
+it('omits the example for an effective hook inherited inside an explicit hooks mapping', () => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  fs.writeFileSync(file, `%YAML 1.1\n---\n${fixture}hooks:\n  <<: {explore.before: [team rule]}\n`);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'updated' });
+  const result = fs.readFileSync(file, 'utf8');
+  expect(parse(result).hooks['explore.before']).toEqual(['team rule']);
+  expect(result).not.toMatch(/^\s*#\s+explore\.before:/m);
+});

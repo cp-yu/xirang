@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 9,
+  "revision": 10,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -129,6 +129,17 @@
         "WARNING [config-command / Business Logic：公开配置示例能够取得制品指导] — 文档中的退役参数已删除。在已 setup 的项目里，新命令能读到 proposal.before 的两条规则。按 docs/customization.md:13–36 给出的另一条路径手动创建示例配置，再执行第 50–51 行的命令，语言查询成功，hook 读取却因默认启用的 git 扩展尚未安装而退出 1；即使先运行 setup，再用示例覆盖配置，config check 也会报告缺少 configVersion。默认扩展的读取见 src/core/hooks/load.ts:14–23。将示例明确为合入 setup 所建配置的片段，即可保留版本和安装前提。Recurs: ff2a681dd24ba7ca9c9f4383bda1c65361a61130。命令本身已修复，手建入口仍无法走通。"
       ],
       "recordedRevision": 9
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "3e460a85d73d63ad36b1b80e7c440a5629c24aa2",
+      "result": "FAIL",
+      "summary": "公开配置指南的警告已解决。旧版 setup 的四种规则启用组合均能升级，生成的示例可启用，重复 update 保持幂等。两个迁移阻断均已修复上轮的原始样例，但在已有 hooks 来自 YAML 合并、用户备注位于受管说明前且带缩进或空行时，仍能复现规则失效或备注归属改变。129 项相关测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移示例可启用并保留已有项目规则] — 在真实旧版 setup 配置中，通过 YAML 1.1 的 `<<: {hooks: {proposal.before: [team rule]}}` 提供已有规则。update 成功后，查询仍返回 proposal.before，但文件新增了完整的顶层 `# hooks:` 示例。仅取消该示例的注释，再查询就只剩 explore.before，原 proposal.before 无告警地失效。若继承的是 explore.before，原项目内容会被示例文字替换。原因是 src/core/config-migration.ts:169–192 只在显式键中定位 hooks，找不到就按未配置生成顶层示例。显式块映射和确实没有 hooks 的对照均正常。test/core/config-v3-migration.test.ts:118–170 覆盖这些对照，没有覆盖启用示例会遮蔽已有有效值的情况。可按用户裁决，在有有效值却无法安全定位时保留原文件和版本，并指出 hooks。Recurs: c33ea0197cfb24f57d339906b488b885a443eefe。此前显式映射的重复键问题已修复，间接来源仍受影响。",
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应字段] — 在旧版 setup 已启用的 rules 说明上方添加带两个空格缩进的团队备注，或在备注与说明之间留一个空行。两种输入迁移前的 YAML 解析结果都将备注归于 rules；update 均写成 v3，解析后备注改属 architecture。对 stageRules 分别复现了相同结果。紧邻说明的顶格备注能正确迁移；把缩进或空行放在说明之后，则能按约拒绝并保留原字节。src/core/config-migration.ts:133–147 的向前扫描漏掉备注后仍登记 activeNotes，253–254 因而放行仍有前置备注的源键；320–323 只比较注释文字。test/core/config-v3-migration.test.ts:118–149、160–170 的样例未区分这两个位置。Recurs: c33ea0197cfb24f57d339906b488b885a443eefe。原始紧邻备注已修复，未能完整搬移的备注仍应触发保留原文件的路径。"
+      ],
+      "recordedRevision": 10
     }
   ],
   "opt": null,
