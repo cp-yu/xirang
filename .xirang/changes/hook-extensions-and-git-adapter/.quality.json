@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 8,
+  "revision": 9,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -117,6 +117,18 @@
         "QUESTION [extension-mechanism / Business Logic: “xirang extensions check [扩展名或目录]”] — 已启用 ./vendor/checks 且其合法声明名为 Audit 时，extensions check Audit 会查找项目根下的 Audit/extension.yaml 而失败；指定 ./vendor/checks 成功。见 src/commands/hooks.ts:4–9、src/core/hooks/manifest.ts:11–13。按同节明确的“内置扩展按名称引用，项目扩展按目录路径引用”判定，当前实现满足该有界读法。若验证入口也应接受已启用项目扩展的声明名，这个已有声明可以定位，当前命令尚未支持。"
       ],
       "recordedRevision": 8
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c33ea0197cfb24f57d339906b488b885a443eefe",
+      "result": "FAIL",
+      "summary": "上轮五项阻断中，Optimizer 基线核对、Quality 拒绝向归档容器写基线、扩展诊断显示声明名、git.autoCommit 提示替代字段这四项已修复。Quality 工作面已列出 baseline，扩展检查也符合用户对名称与目录的裁决。旧版 setup 的四种规则启用组合均可升级并保留有效值，但迁移仍会错放框架说明和用户备注。公开配置指南的手建路径也仍有一处可复现的失败。129 项相关测试通过，首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：框架生成的 YAML 说明放在对应键上方] — 在旧版 setup 文件中只启用 rules 示例再升级，git.isolation 说明出现在结果第 28 行，实际字段在第 55 行。第 41 行给出可取消注释的顶层 hooks 示例，第 56 行已有承载迁移规则的 hooks。按示例启用 explore.before，config check 即因两个 hooks 根键报 CONFIG_UNREADABLE。stageRules 单独启用或与 rules 同时启用也会生成两处入口；两者都未启用时没有重复根键。src/core/config-migration.ts:103–128 在旧说明的位置写替换文本，207–219 另行写入实际字段。test/core/config-v3-migration.test.ts:118–140 检查示例存在和迁移后的有效值，无法发现示例与现有字段冲突。Recurs: ff2a681dd24ba7ca9c9f4383bda1c65361a61130。旧模板现在能升级，受管说明的迁移仍不完整。",
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户注释及其对应配置] — 在已启用的旧版 rules 示例说明上方加一行团队备注，升级成功，文字保留，但备注紧贴下一项 architecture。用 YAML 解析器核对，迁移前该备注属于 rules 键，迁移后属于 architecture 键；对 stageRules 独立复现了同一变化。实际规则值均正确进入 hooks，文件末尾的独立备注也能保留。src/core/config-migration.ts:121–126、181–182 为模板示例放行带前置注释的键，188–204 只搬运其子项，248–250 的注释比较不能区分归属。现有模板测试只在文件末尾追加用户备注。Recurs: ff2a681dd24ba7ca9c9f4383bda1c65361a61130。此次修正放行了旧示例，也放行了此前受保护的用户键前注释。",
+        "WARNING [config-command / Business Logic：公开配置示例能够取得制品指导] — 文档中的退役参数已删除。在已 setup 的项目里，新命令能读到 proposal.before 的两条规则。按 docs/customization.md:13–36 给出的另一条路径手动创建示例配置，再执行第 50–51 行的命令，语言查询成功，hook 读取却因默认启用的 git 扩展尚未安装而退出 1；即使先运行 setup，再用示例覆盖配置，config check 也会报告缺少 configVersion。默认扩展的读取见 src/core/hooks/load.ts:14–23。将示例明确为合入 setup 所建配置的片段，即可保留版本和安装前提。Recurs: ff2a681dd24ba7ca9c9f4383bda1c65361a61130。命令本身已修复，手建入口仍无法走通。"
+      ],
+      "recordedRevision": 9
     }
   ],
   "opt": null,

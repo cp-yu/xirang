@@ -14,11 +14,10 @@ The `.xirang/config.yaml` file is the easiest way to customize Xirang for your t
 xirang setup
 ```
 
-This walks you through creating a config interactively. Or create one manually:
+Setup creates `.xirang/config.yaml` and installs the built-in Git extension. Merge the following fields into that file. If `hooks` already exists, add the listed points under the existing key.
 
 ```yaml
-# .xirang/config.yaml
-schema: semantic-model
+# Fields to merge into .xirang/config.yaml
 proseLanguage: zh-CN
 
 context: |

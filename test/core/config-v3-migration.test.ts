@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parse } from 'yaml';
+import { parse, parseDocument } from 'yaml';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { migrateProjectConfigDefaults } from '../../src/core/config-migration.js';
 
@@ -117,7 +117,8 @@ it.each(['apply: {<<: {defaultIsolation: worktree}}', 'context: &key defaultIsol
 
 it.each(['none', 'stageRules', 'rules', 'both'])('refreshes the published v2 setup config with %s examples enabled', enabled => {
   const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
-  const source = fixture.replace(/^# (stageRules|rules):\n(?:#   [^\n]+\n)+/gm, (block, key) =>
+  const source = fixture.replace(/^# (stageRules|rules): Additive/gm, (header, key) =>
+    enabled === key || enabled === 'both' ? `# Team policy for ${key}\n${header}` : header).replace(/^# (stageRules|rules):\n(?:#   [^\n]+\n)+/gm, (block, key) =>
     enabled === key || enabled === 'both' ? block.replace(/^# /gm, '') : block);
   const custom = '# Keep my own instructions about git.commitMessage and stageRules';
   fs.writeFileSync(file, source + custom + '\n');
@@ -136,5 +137,35 @@ it.each(['none', 'stageRules', 'rules', 'both'])('refreshes the published v2 set
     expected['tasks.before'] = ['Include observable verification outcomes'];
   }
   expect(hooks).toEqual(expected);
+  expect(result).toMatch(/^  # git\.isolation: [^\n]+\n  isolation: ask$/m);
+  expect(result).toMatch(/^  # git\.commitGuide: [^\n]+\n  # commitGuide: docs\/commit-guide.md$/m);
+  if (enabled !== 'none') {
+    expect(result).not.toMatch(/^# hooks:$/m);
+    expect(result).toMatch(/^# hooks: Project guidance[^\n]+\nhooks:$/m);
+    for (const [key, point] of [['stageRules', 'explore.before'], ['rules', 'semantic-delta.before']]) {
+      if (enabled === key || enabled === 'both') {
+        expect(result).toContain(`  # Team policy for ${key}\n  ${point}:`);
+        const architecture = parseDocument(result).contents as import('yaml').YAMLMap;
+        expect(architecture.items.find(pair => String(pair.key) === 'architecture')?.key).not.toMatchObject({ commentBefore: expect.stringContaining(`Team policy for ${key}`) });
+      }
+    }
+  }
+  // Enable the example from its actual location, including its parent only if absent.
+  const editable = result.replace(/^# hooks:$/m, 'hooks:').replace(/^# (  (?:explore\.before:|  - Discuss one question at a time))$/gm, '$1')
+    .replace(/^  # (explore\.before:|  - Discuss one question at a time)$/gm, '  $1');
+  expect(parse(editable).hooks).toEqual({ ...expected, 'explore.before': ['Discuss one question at a time'] });
   expect(migrateProjectConfigDefaults(root).status).toBe('unchanged');
+});
+
+it('keeps notes between the shipped header and rules with the migrated group in an existing hooks map', () => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  const source = fixture.replace('# rules:\n#   semantic-delta:', '# Team verification policy\nrules:\n  semantic-delta:')
+    .replace('#     - Preserve complete target content', '    - Preserve complete target content')
+    .replace('#   tasks:\n#     - Include observable verification outcomes', '  tasks:\n    - Include observable verification outcomes');
+  fs.writeFileSync(file, source + 'hooks:\n  proposal.before: [existing]\n');
+  expect(migrateProjectConfigDefaults(root).status).toBe('updated');
+  const result = fs.readFileSync(file, 'utf8');
+  expect(result).toContain('  # Team verification policy\n  semantic-delta.before:');
+  expect(parse(result).hooks['proposal.before']).toEqual(['existing']);
+  expect(result).not.toMatch(/^# hooks:$/m);
 });

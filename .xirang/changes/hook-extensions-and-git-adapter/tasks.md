@@ -125,3 +125,4 @@
 - [x] [code_fix] 用已发布 v2 setup 文件验证规则示例迁移与受管说明更新，用户内容保持原样。
 - [x] [code_fix] Optimizer 两种模式独立核对通过的基线 Review；Quality baseline 仅接受活动 Change。
 - [x] [code_fix] 更新扩展检查参数说明、声明名诊断、退役 Git 配置提示和公开 CLI 用例。
+- [x] [code_fix] 在目标字段处生成迁移说明；用四种 v2 示例状态验证用户备注归属、示例实际启用与 hooks 读取；从 setup 验证公开配置指南。
