@@ -1,5 +1,14 @@
 # xirang
 
+## 0.3.0
+
+### Minor Changes
+
+- 新增 Hook 扩展机制。项目可在登记位置注入工作流指导，`xirang hooks --read <point>` 可预览指定位置，`xirang extensions check` 可在启用前检查内置或项目扩展。扩展名称用于配置路径首段，须精确匹配且不能含点号。
+- **BREAKING**：项目配置升级到 v3。对已有工作区执行 `xirang update --force`，将旧的 `stageRules` 和 `rules` 迁移到 `hooks`，将 Git 隔离策略迁移到 `git`。自定义提交指引改用 `git.commitGuide`，原 `git.commitMessage` 路径退役。无法安全迁移时保留原配置并报告出错字段。
+- **BREAKING**：`xirang archive` 应用 Semantic Delta、封存 Change 及其绑定记录。Git 提交由 Agent 按提交指引单独完成，后续合并与清理由内置 Git 扩展指导。成功回执可交付阶段完成后的 hook 指导。
+- `xirang quality baseline` 记录实现与审查的 Git 基线。Reviewer 用 `xirang workspace review-check` 核对检出资格，Reviewer 和 Optimizer 用 `xirang workspace changed-files` 定位本次变更。
+
 ## 0.2.13
 
 ### Patch Changes
