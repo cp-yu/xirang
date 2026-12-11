@@ -139,7 +139,6 @@ function refreshV2SetupComments(source: string) {
   }
   const entries = new Set<string>();
   const accounted = new Set<number>();
-  const original = versionDocument(source);
   const activeNotes = new Map<string, string[]>();
   const result: string[] = [];
   const matches = (start: number, block: string[]) => block.every((line, i) => tokens.get(offsets[start + i]) === line);
@@ -167,7 +166,7 @@ function refreshV2SetupComments(source: string) {
       while (next < lines.length && /^\s*(?:#|$)/.test(lines[next])) next++;
       if (lines[next]?.trimEnd() === entry.field + ':') {
         const notes: string[] = [];
-        for (let n = start - 1; n >= 0 && tokens.has(offsets[n]) && result.at(-1) === lines[n]; n--) {
+        for (let n = start - 1; n >= 0 && tokens.has(offsets[n]) && !accounted.has(offsets[n]) && result.at(-1) === lines[n]; n--) {
           notes.unshift(tokens.get(offsets[n])!.slice(1));
           accounted.add(offsets[n]);
           result.pop();
@@ -178,10 +177,17 @@ function refreshV2SetupComments(source: string) {
           notes.push(note.slice(1));
           accounted.add(offsets[n]);
         }
-        const pair = explicitConfigPairs(original, entry.field).at(-1);
-        const leading = pair?.srcToken?.start;
-        if (!leading || leading.some(token => token.type === 'comment' && !accounted.has(token.offset))) {
-          throw new Error(`${entry.field}: cannot determine the destination of all leading comments`);
+        // Read the source lines directly. The YAML parser attaches the first
+        // pair's leading tokens to the document, unlike later mapping pairs.
+        for (let n = next - 1; n >= 0; n--) {
+          const trimmed = lines[n].trimStart();
+          if (!trimmed) continue;
+          if (!trimmed.startsWith('#')) break;
+          const offset = offsets[n] + lines[n].length - trimmed.length;
+          if (!tokens.has(offset)) break; // e.g. a line inside a preceding block scalar
+          if (!accounted.has(offset)) {
+            throw new Error(`${entry.field}: cannot determine the destination of all leading comments`);
+          }
         }
         activeNotes.set(entry.field, notes);
         i = next - 1;

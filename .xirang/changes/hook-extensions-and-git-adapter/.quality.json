@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 10,
+  "revision": 11,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -140,6 +140,16 @@
         "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应字段] — 在旧版 setup 已启用的 rules 说明上方添加带两个空格缩进的团队备注，或在备注与说明之间留一个空行。两种输入迁移前的 YAML 解析结果都将备注归于 rules；update 均写成 v3，解析后备注改属 architecture。对 stageRules 分别复现了相同结果。紧邻说明的顶格备注能正确迁移；把缩进或空行放在说明之后，则能按约拒绝并保留原字节。src/core/config-migration.ts:133–147 的向前扫描漏掉备注后仍登记 activeNotes，253–254 因而放行仍有前置备注的源键；320–323 只比较注释文字。test/core/config-v3-migration.test.ts:118–149、160–170 的样例未区分这两个位置。Recurs: c33ea0197cfb24f57d339906b488b885a443eefe。原始紧邻备注已修复，未能完整搬移的备注仍应触发保留原文件的路径。"
       ],
       "recordedRevision": 10
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "dbc51eef1678d9a9ee870b603c42c2531da0d5ae",
+      "result": "FAIL",
+      "summary": "上轮两项阻断中，间接继承的 hooks 已修复。用户备注在旧版模板的默认字段位置也能得到保护，但把已启用的 rules 或 stageRules 移到文件首项后，升级仍会把团队备注改归 configVersion。134 项定向测试通过，复审前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留用户备注及其对应字段] — 在旧版 setup 生成的配置中，把已启用的 rules 连同受管说明移到第一个映射键，在说明上方添加一条缩进两格的团队备注，或在备注与说明之间留一个空行。两种情况下，YAML 解析器在迁移前都将备注归于 rules；运行 update --force 后，规则值正确迁入 hooks，版本升至 3，但备注改归 configVersion。换用 stageRules，两种布局也都复现。按已确认的要求，无法确定备注去向时应指出源字段和原因，并保留文件原字节及版本。首键的前置备注可见于 key.commentBefore，但其 srcToken.start 为空；实现仅检查后者，便登记该字段的备注已处理，随后跳过前置备注保护。写回检查只比较备注文字，无法发现归属改变。见 src/core/config-migration.ts:181–186、298–300、365–370。对照验证中，字段位于模板原位置时，两种布局均按约拒写；紧邻说明的顶格备注可正确迁移。test/core/config-v3-migration.test.ts:173–181 固定使用模板原位置，因此此次失败仍能通过测试。Recurs: 3e460a85d73d63ad36b1b80e7c440a5629c24aa2。上轮对备注归属的修正尚未覆盖首键。"
+      ],
+      "recordedRevision": 11
     }
   ],
   "opt": null,

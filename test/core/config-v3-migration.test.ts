@@ -173,11 +173,17 @@ it('keeps notes between the shipped header and rules with the migrated group in 
 it.each(['rules', 'stageRules'])('preserves the source bytes when the %s template has unresolved leading comments', field => {
   const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
   const active = fixture.replace(new RegExp(`^# ${field}:\\n(?:#   [^\\n]+\\n)+`, 'm'), block => block.replace(/^# /gm, ''));
-  for (const note of ['  # Team policy\n', '# Team policy\n\n']) {
-    const source = active.replace(`# ${field}: Additive`, note + `# ${field}: Additive`);
-    fs.writeFileSync(file, source);
-    expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining(field) });
-    expect(fs.readFileSync(file, 'utf8')).toBe(source);
+  const start = active.indexOf(`# ${field}: Additive`);
+  const end = active.indexOf('\n', active.indexOf(field === 'rules' ? '- Include observable verification outcomes' : '- Discuss one question at a time', start)) + 1;
+  const block = active.slice(start, end);
+  const rest = active.slice(0, start) + active.slice(end);
+  for (const layout of [active, block + rest, '%YAML 1.1\n---\n' + block + rest, rest + block]) {
+    for (const note of ['  # Team policy\n', '# Team policy\n\n']) {
+      const source = layout.replace(`# ${field}: Additive`, note + `# ${field}: Additive`);
+      fs.writeFileSync(file, source);
+      expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining(field) });
+      expect(fs.readFileSync(file, 'utf8')).toBe(source);
+    }
   }
 });
 
