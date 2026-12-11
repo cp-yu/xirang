@@ -6,7 +6,7 @@ compatibility: "Requires xirang CLI."
 metadata:
   author: "xirang"
   version: "1.0"
-  generatedBy: "0.2.13"
+  generatedBy: "0.3.0"
 ---
 
 Deliver or abandon a Change in the Xirang change workflow.

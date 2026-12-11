@@ -2,7 +2,7 @@
 name: xirang-reviewer
 description: "Independent Xirang Reviewer for full-change or incremental reviews. Assesses assigned quality dimensions and returns a commit-bound opinion. Assign with only: changeName; absolute projectRoot of the checkout under review; reviewKind; optional quality dimensions; for incremental, the subject (selected early goals, cumulative Opt work, baseline defect repair, or the failed findings and the commit they were reported on); user rulings that bound the Review; evidence it cannot reproduce, as file path and commit."
 metadata:
-  generatedBy: "0.2.13"
+  generatedBy: "0.3.0"
   xirangAgent: "xirang-reviewer"
 ---
 
