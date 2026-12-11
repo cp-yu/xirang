@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "hook-extensions-and-git-adapter",
-  "revision": 13,
+  "revision": 14,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -171,6 +171,16 @@
         "QUESTION [workspace-update / Business Logic: “不能安全迁移时保留原文件和版本并报告原因”] YAML 文档标记、缩进、空行和用户注释可形成更多组合。本次按已裁决的边界判断：对受影响字段和已发布示例，能确定备注归属时保留，不能确定时指出字段和原因并保留原字节。上述迁移反例均在此边界内，无须推断任意自然语言备注的含义。"
       ],
       "recordedRevision": 13
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "8e6b79e7418e48f08951024aa48ab7142f43e355",
+      "result": "FAIL",
+      "summary": "三项修正中，内置 git 名称归属和 hook 文档定位已通过复核。备注迁移修复了上次报告的原始输入，但已发布示例仍有一条路径会成功升至 v3，并留下启用后无效的旧规则。157 项定向测试通过。首尾 review-check 返回相同 HEAD。",
+      "findings": [
+        "CRITICAL [workspace-update / Business Logic：迁移保留已发布示例及用户备注，无法安全迁移时指出字段和原因并保留原字节及版本] — 在原版 v2 setup 配置中，仅在 rules 的两行受管说明与未启用的 `# rules:` 示例之间插入一行团队备注。`update --force` 报告升至 v3，却把备注和旧示例留在原处。按该示例取消注释后，`hooks --read tasks.before` 退出 0、stdout 为空，stderr 提示 rules 已退役并要求再次 update；文件已是 v3，重复 update 不会再迁移。将 stageRules 示例放在末尾也复现，`explore.before` 同样为空。三个退役的 git.commitMessage 示例放在末尾时也会留下旧配置示例。在模板原位置，stageRules 与这三个 Git 示例保留了原字节，但诊断指向下一个字段。原因是 src/core/config-migration.ts:177–208 只在受管说明与示例紧邻时识别完整示例；插入备注后，仍将该说明登记为已处理。375–389 的值和注释检查无法发现示例启用后无效。test/core/config-v3-migration.test.ts:207–222 覆盖了备注位于说明之前及自定义首键的情形，这些原始反例均已修复。Recurs: 12145597eacb724fdbbf63ee19a50a534d344605。上轮对已发布示例备注归属的修正尚不完整。"
+      ],
+      "recordedRevision": 14
     }
   ],
   "opt": null,

@@ -181,12 +181,18 @@ function refreshV2SetupComments(source: string) {
     if (entry.example && matches(i + 1, example)) {
       for (let n = 1; n <= example.length; n++) accounted.add(offsets[i + n]);
       i += example.length;
-    } else if (['rules', 'stageRules'].includes(entry.field)) {
-      // Keep user notes on either side of the shipped header with the first
-      // migrated rule. Detached or indented notes have no safe destination.
+    } else if (entry.example) {
+      // A shipped header and its example are one unit. Consume it only when
+      // the commented example is intact or the corresponding live key follows.
       let next = i + 1;
       while (next < lines.length && /^\s*(?:#|$)/.test(lines[next])) next++;
-      if (lines[next]?.trimEnd() === entry.field + ':') {
+      const path = entry.field.split('.');
+      const root = path[0];
+      const livePair = explicitConfigPairs(original, root).find(pair => isScalar(pair.key) && pair.key.range?.[0] === offsets[next]);
+      let value = livePair?.value;
+      for (const key of path.slice(1)) value = isMap(value) ? value.get(key, true) : undefined;
+      if (!livePair || value === undefined) throw new Error(`${entry.field}: cannot identify the complete setup example or its active configuration`);
+      if (path.length === 1) {
         const notes: string[] = [];
         for (let n = start - 1; n >= 0 && tokens.has(offsets[n]) && !accounted.has(offsets[n]) && result.at(-1) === lines[n]; n--) {
           notes.unshift(tokens.get(offsets[n])!.slice(1));
@@ -195,13 +201,15 @@ function refreshV2SetupComments(source: string) {
         }
         for (let n = i + 1; n < next; n++) {
           const note = tokens.get(offsets[n]);
-          if (!note) throw new Error(`${entry.field}: cannot safely relocate surrounding comments`);
+          if (!note || example.includes(note)) throw new Error(`${entry.field}: cannot safely relocate surrounding comments`);
           notes.push(note.slice(1));
           accounted.add(offsets[n]);
         }
         checkLeadingComments(next, entry.field);
         activeNotes.set(entry.field, notes);
         i = next - 1;
+      } else if (next !== i + 1) {
+        throw new Error(`${entry.field}: cannot safely associate the setup example with the active configuration`);
       }
     }
     if (!activeNotes.has(entry.field)) checkLeadingComments(start, entry.field);

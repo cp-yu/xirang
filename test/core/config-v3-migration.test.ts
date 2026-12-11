@@ -220,3 +220,30 @@ it.each([['rules', 'tasks: [verify]'], ['stageRules', 'explore: [ask]'], ['apply
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   }
 });
+
+it.each(['stageRules', 'rules', 'git.commitMessage.boundary', 'git.commitMessage.archive', 'git.commitMessage.merge'])(
+  'preserves the file and identifies %s if a team note interrupts a shipped example', field => {
+    const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+    const start = fixture.indexOf(`# ${field}: `);
+    const block = fixture.slice(start).match(/^(?:#[^\n]*\n)+/)![0];
+    const lines = block.trimEnd().split('\n');
+    for (let position = 2; position < lines.length; position++) {
+      const annotated = [...lines.slice(0, position), '# Team policy', ...lines.slice(position)].join('\n') + '\n';
+      for (const source of [fixture.replace(block, annotated), fixture.replace(block, '') + annotated]) {
+        fs.writeFileSync(file, source);
+        expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'skipped', reason: expect.stringContaining(field + ':') });
+        expect(fs.readFileSync(file, 'utf8')).toBe(source);
+      }
+    }
+  },
+);
+
+it.each(['boundary', 'archive', 'merge'])('keeps an explicitly enabled legacy Git %s setting while refreshing its setup header', key => {
+  const fixture = fs.readFileSync(new URL('../fixtures/setup-config-v2.yaml', import.meta.url), 'utf8');
+  const start = fixture.indexOf(`# git.commitMessage.${key}: `);
+  const block = fixture.slice(start).match(/^(?:#[^\n]*\n)+/)![0];
+  const active = block.replace(/^# (git:|  .+)$/gm, '$1');
+  fs.writeFileSync(file, 'configVersion: 2\n' + active);
+  expect(migrateProjectConfigDefaults(root)).toMatchObject({ status: 'updated' });
+  expect(parse(fs.readFileSync(file, 'utf8')).git.commitMessage[key]).toBe(parse(active).git.commitMessage[key]);
+});
