@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../config.js';
+import { checkedHistoryDirectory, pathExists } from '../promotion-paths.js';
 import { describeError } from '../../utils/output.js';
 import { inspectFormalLocation } from './formal-state.js';
 import { MODEL_DIR_NAME, modelRoot } from './paths.js';
@@ -73,10 +74,6 @@ async function writeSemanticDirectoryJournal(
   await fs.rename(temporary, target);
 }
 
-async function pathExists(target: string): Promise<boolean> {
-  return fs.lstat(target).then(() => true, () => false);
-}
-
 async function semanticSubtreeFingerprint(semanticRoot: string, name: string): Promise<string> {
   const prefix = `${MODEL_PATH_PREFIX}/${name}/`;
   const tree = await readSemanticDirectoryTree(semanticRoot);
@@ -90,13 +87,7 @@ async function preserveConcurrentFormalDirectory(
 ): Promise<void> {
   const source = path.join(modelRoot(projectRoot), name);
   if (!await pathExists(source)) return;
-  const recoveryRoot = path.join(
-    projectRoot,
-    XIRANG_DIR_NAME,
-    'history',
-    'recovery',
-    path.basename(stagingRoot),
-  );
+  const recoveryRoot = await checkedHistoryDirectory(projectRoot, 'recovery', path.basename(stagingRoot));
   await fs.mkdir(recoveryRoot, { recursive: true });
   await fs.rename(source, path.join(recoveryRoot, name));
 }

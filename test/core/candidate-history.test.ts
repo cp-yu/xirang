@@ -24,6 +24,14 @@ describe('Candidate build history', () => {
     await fs.rm(root, { recursive: true, force: true });
   });
 
+  it('does not publish a Candidate when initialization cannot read history', async () => {
+    const history = path.join(root, '.xirang', 'history');
+    await fs.writeFile(history, 'not a directory');
+    await expect(initializeCandidate(root, { kind: 'clean' })).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await fs.unlink(history);
+    await expect(initializeCandidate(root, { kind: 'clean' })).resolves.toMatchObject({ active: true });
+  });
+
   it.each(['history', 'history/builds'])('refuses a linked %s before reading or writing history', async name => {
     await initializeCandidate(root, { kind: 'current' });
     const { reviewDigest } = await validateCandidate(root);

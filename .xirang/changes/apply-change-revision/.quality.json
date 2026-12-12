@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 2,
+  "revision": 3,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -22,6 +22,18 @@
         "CRITICAL [semantic-model-build / 复制记录来源后确认精确 Candidate: 提升后核实 history 与来源清理结果] — .xirang/references/build/promotion.md:9–14 要求检查 Candidate、正式分区、模型合法性和活动来源清理结果，没有要求核实本次 history 中原名快照及其字节。git grep -n 'history' HEAD -- .xirang/references/build/promotion.md 无匹配。.pi/skills/xirang-build/SKILL.md:46–51 和 .xirang/references/build/review.md:53 只描述历史保留结果。src/commands/candidate.ts:122–124 已提供 historyPath，src/core/candidate/promotion.ts:273–278 的回读仅验证 previous model。即使历史快照缺失或内容不一致，按现有生成工作面完成所有列明检查后仍可报告 Build 完成。test/integration/record-workflow.test.ts:240–279 已证明正常 LF、CRLF 历史字节保留，但不能建立运行时提升后的核实义务。确认前与确认后的活动来源比对均已在生成工作面核对。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c8428c57afb4d71b1c9a3cfac41ff156b862ab2a",
+      "result": "FAIL",
+      "summary": "六项原始问题的直接复现路径均已修正。返回探索的实验路由、普通修订校验与复检、无改动裁决、候选摘要及提升后核实符合目标。历史目录检查已阻止原先的越界写入，但其恢复分支仍可能删除唯一的冻结 Candidate，另有初始化失败后遗留活动 Candidate 的回归。复审前后 HEAD 一致，工作区干净；未要求三个指定契约进行 4+N 格式重构。",
+      "findings": [
+        "CRITICAL [candidate-commands / Candidate promotion SHALL 保留 history 并原子替换 formal source: 失败恢复必须保留 Candidate] — src/core/candidate/promotion.ts:97–126、150–167 在已有另一份活动 Candidate 时将冻结副本转存到 history/recovery，但目录检查、创建或重命名失败后，finally 仍递归删除包含冻结副本的 stagingRoot。使用提交中的 TypeScript 和内存文件系统复现：history/recovery 或其恢复条目为链接时返回路径错误，随后删除冻结副本；创建恢复目录遭拒及直接恢复重命名返回 EBUSY 时也发生同样删除。相同清理模式还见 promotion.ts:303–315。预期应在恢复或安全转存完成前保留可重试的原始副本。本次确认 history、history/builds 链接会在进入清理之前被拒绝，正常恢复目录和没有活动 Candidate 的普通恢复均能保留副本。test/commands/candidate-promote.test.ts:311–335 只证明转存成功，test/core/candidate-history.test.ts:27–39 只覆盖普通提升与状态查询，均捕获不到转存失败后的数据丢失。Recurs: 23c4aed1e10638d3b8bafcadc549f4c98a075cab。历史路径隔离的直接问题已修复，但新的拒绝分支暴露了清理逻辑未保护恢复失败的遗漏。",
+        "WARNING [candidate-commands / Candidate initialization SHALL 创建一个隔离 workspace: 初始化失败后的活动状态] — src/core/candidate/workspace.ts:130–157 在发布 Candidate 后才调用 getCandidateStatus；新增的 historyStatus 检查（184–190、205–210）会在已存在 history 或 builds 链接时失败。内存模拟确认，首次 clean 初始化报告历史路径错误但活动 Candidate 已存在，重试则报告已有 Candidate，状态查询仍被历史错误阻断。current 与 path 起点在发布后使用相同路径。test/core/candidate-history.test.ts:27–39 在初始化之后才创建链接，不能发现这一回归。建议在发布前核对会阻塞初始化的历史状态，或避免初始化依赖不需要的历史统计。",
+        "WARNING [candidate-commands / Candidate promotion SHALL 保留 history 并原子替换 formal source: 回滚历史路径检查不一致] — src/core/candidate/history.ts:34–48 的目录检查已经用于冻结 Candidate 转存，但 src/core/model/transaction.ts:86–102、124–152、249–273 保存回滚时发现的正式分区改动仍直接创建并重命名到 history/recovery。使用提交中的 TypeScript 和内存目录模拟，无论 recovery 是真实目录还是链接，该分支均发出相同的分区重命名操作。正常目录的保留行为由 test/commands/candidate-promote.test.ts:264–287、337–380 覆盖。此路径保存的是并发正式模型改动而非 Build Record 快照，故未将其判为原快照隔离保证的再次违反，但建议统一受管恢复目录检查。"
+      ],
+      "recordedRevision": 3
     }
   ],
   "opt": null,

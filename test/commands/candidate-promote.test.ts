@@ -308,6 +308,30 @@ describe('Candidate promotion', () => {
     expect(await fs.readdir(path.join(root, '.xirang', 'history', 'builds')).catch(() => [])).toEqual([]);
   });
 
+  it('retries a blocked Candidate restore after rollback and interrupted recovery', async () => {
+    const record = await writeProvenance(root, candidate);
+    const { reviewDigest } = await validateCandidate(root);
+    const before = await readFormalTree(root);
+    const rename = fs.rename;
+    const busy = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (to === candidate) throw Object.assign(new Error('restore busy'), { code: 'EBUSY' });
+      return rename(from, to);
+    });
+    try {
+      await expect(promoteCandidate(root, reviewDigest!, {
+        transactionFilesystem: { rename: async () => { throw new Error('stop installation'); } },
+      })).rejects.toMatchObject({ code: 'EBUSY' });
+      await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'EBUSY' });
+    } finally {
+      busy.mockRestore();
+    }
+    await recoverPendingCandidatePromotions(root);
+    expect((await validateCandidate(root)).reviewDigest).toBe(reviewDigest);
+    expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
+    expect(await readFormalTree(root)).toEqual(before);
+    expect(await fs.readdir(path.join(root, '.xirang', 'history', 'builds'))).toEqual([]);
+  });
+
   it('preserves recovered Candidate when an active Candidate already exists', async () => {
     const staging = path.join(root, '.xirang', '.candidate-promotion-active-exists');
     const frozen = path.join(staging, 'candidate');
@@ -319,6 +343,15 @@ describe('Candidate promotion', () => {
       reviewDigest: 'b'.repeat(64),
     }, null, 2)}\n`);
 
+    const outside = path.join(root, 'outside');
+    const recovery = path.join(root, '.xirang', 'history', 'recovery');
+    await fs.mkdir(outside);
+    await fs.mkdir(path.dirname(recovery), { recursive: true });
+    await fs.symlink(outside, recovery, process.platform === 'win32' ? 'junction' : 'dir');
+    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    expect(await fs.readdir(outside)).toEqual([]);
+    expect(await fs.readFile(path.join(frozen, 'build.md'), 'utf8')).toBe('recovered candidate\n');
+    await fs.unlink(recovery);
     await recoverPendingCandidatePromotions(root);
 
     expect(await exists(candidate)).toBe(true);
@@ -361,7 +394,14 @@ describe('Candidate promotion', () => {
     await fs.mkdir(path.join(root, '.xirang', 'model', 'elements'), { recursive: true });
     await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'partial.md'), 'partial\n');
     await fs.mkdir(path.join(root, ...historyPath.split('/')), { recursive: true });
-
+    const outside = path.join(root, 'outside');
+    const recovery = path.join(root, '.xirang', 'history', 'recovery', path.basename(staging));
+    await fs.mkdir(outside);
+    await fs.mkdir(path.dirname(recovery));
+    await fs.symlink(outside, recovery, process.platform === 'win32' ? 'junction' : 'dir');
+    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    expect(await fs.readdir(outside)).toEqual([]);
+    await fs.unlink(recovery);
     await recoverPendingCandidatePromotions(root);
 
     expect(await readFormalTree(root)).toEqual(before);

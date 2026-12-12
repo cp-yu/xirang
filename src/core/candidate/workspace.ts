@@ -5,7 +5,7 @@ import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
-import { checkedHistoryDirectory } from './history.js';
+import { checkedHistoryDirectory, pathExists as exists } from '../promotion-paths.js';
 import { compareUtf8Bytes } from './canonical.js';
 
 export type CandidateBaselineInput =
@@ -39,13 +39,6 @@ export type CandidateStatus = CandidateStatusBase & (
       guidance: { resume: string; restart: string };
     }
 );
-
-async function exists(target: string): Promise<boolean> {
-  return fs.lstat(target).then(() => true, (error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  });
-}
 
 async function assertDirectory(target: string, label: string): Promise<void> {
   const stat = await fs.lstat(target).catch(() => null);
@@ -148,13 +141,13 @@ export async function initializeCandidate(
       baseline,
     };
     await fs.writeFile(path.join(staging, 'candidate.yaml'), stringifyYaml(metadata), 'utf8');
+    const status = await activeCandidateStatus(staging, await historyStatus(projectRoot));
     await fs.rename(staging, candidate);
+    return status;
   } catch (error) {
     await fs.rm(staging, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
-
-  return getCandidateStatus(projectRoot);
 }
 
 async function listRegularFiles(root: string, prefix: string): Promise<{ files: string[]; bytes: number }> {
@@ -226,6 +219,10 @@ export async function getCandidateStatus(projectRootInput: string): Promise<Cand
     };
   }
 
+  return activeCandidateStatus(candidate, history);
+}
+
+async function activeCandidateStatus(candidate: string, history: CandidateStatus['history']): Promise<CandidateStatus> {
   const metadataPath = path.join(candidate, 'candidate.yaml');
   let baseline: CandidateBaseline | null = null;
   if (await exists(metadataPath)) {

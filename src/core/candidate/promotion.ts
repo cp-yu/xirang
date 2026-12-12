@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { removeRecordIfIdentical } from '../record/workspace.js';
+import { checkedHistoryDirectory, pathExists as exists } from '../promotion-paths.js';
 import { assertRegularDirectories } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { compareUtf8Bytes } from './canonical.js';
@@ -22,7 +23,6 @@ import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
 import { validateSemanticModel } from '../model/validator.js';
 import {
-  checkedHistoryDirectory,
   createCandidateHistoryRelativePath,
   reserveCandidateHistory,
   type CandidateHistoryReservation,
@@ -72,10 +72,6 @@ async function stageCandidateTarget(stagingRoot: string, targetTree: ReadonlyMap
   }
 }
 
-async function exists(target: string): Promise<boolean> {
-  return fs.lstat(target).then(() => true, () => false);
-}
-
 async function setCandidateWritable(root: string): Promise<void> {
   if (!await exists(root)) return;
   const stat = await fs.lstat(root);
@@ -103,7 +99,7 @@ async function preserveRecoveredCandidate(
   await fs.mkdir(recoveryRoot, { recursive: true });
   const target = path.join(recoveryRoot, 'candidate');
   if (await exists(target)) {
-    await fs.rm(target, { recursive: true, force: true });
+    throw new Error(`Candidate recovery destination already exists: ${target}`);
   }
   await setCandidateWritable(source);
   await fs.rename(source, target);
@@ -152,19 +148,17 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
   const semanticState = await exists(semanticJournal)
     ? await recoverSemanticDirectoryTransaction(projectRoot, stagingRoot)
     : 'rolled-back';
-  try {
-    if (semanticState === 'rolled-back') {
-      await restoreFrozenCandidate(
-        projectRoot,
-        stagingRoot,
-        path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'),
-        path.join(stagingRoot, 'candidate'),
-      );
-      await fs.rm(historyDirectory, { recursive: true, force: true });
-    }
-  } finally {
-    await fs.rm(stagingRoot, { recursive: true, force: true });
+  if (semanticState === 'rolled-back') {
+    await restoreFrozenCandidate(
+      projectRoot,
+      stagingRoot,
+      path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'),
+      path.join(stagingRoot, 'candidate'),
+    );
+    await fs.rm(historyDirectory, { recursive: true, force: true });
   }
+  // The staging directory owns the only frozen copy until restoration succeeds.
+  await fs.rm(stagingRoot, { recursive: true, force: true });
 }
 
 export async function requirePromotionWorkspace(projectRootInput: string) {
@@ -301,18 +295,10 @@ export async function promoteCandidate(
       ...(record ? { record } : {}),
     };
   } catch (error) {
-    try {
-      await restoreFrozenCandidate(
-        projectRoot,
-        stagingRoot,
-        activeCandidate,
-        frozenCandidate,
-      );
-    } finally {
-      if (!(error instanceof AggregateError)) {
-        await history?.discard().catch(() => undefined);
-        await fs.rm(stagingRoot, { recursive: true, force: true }).catch(() => undefined);
-      }
+    await restoreFrozenCandidate(projectRoot, stagingRoot, activeCandidate, frozenCandidate);
+    if (!(error instanceof AggregateError)) {
+      await history?.discard().catch(() => undefined);
+      await fs.rm(stagingRoot, { recursive: true, force: true }).catch(() => undefined);
     }
     throw error;
   } finally {
