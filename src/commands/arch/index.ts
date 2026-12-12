@@ -1,5 +1,4 @@
-import { repairSuffix } from '../../core/artifact-repair.js';
-import { diagnostic } from '../../utils/output.js';
+import { diagnostic, reportIssue } from '../../utils/output.js';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { formatArchitectureQueryText, queryArchitecture } from './query.js';
@@ -139,7 +138,7 @@ export function registerArchCommand(program: Command): void {
         const result = await validateArchitectureCommand(process.cwd(), { change: options.change });
         if (result.errors.length || result.warnings.length) {
           if (options.json) console.error(JSON.stringify({ issues: [...result.errors, ...result.warnings] }));
-          else for (const error of [...result.errors, ...result.warnings]) diagnostic(`${error.code}: ${error.message}${repairSuffix(error)}`);
+          else for (const issue of [...result.errors, ...result.warnings]) reportIssue({ path: '', ...issue }, false);
         }
         if (!result.success) process.exitCode = 1;
       } catch (error) {

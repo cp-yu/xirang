@@ -1,6 +1,6 @@
 import type { ModelDiagnostic } from '../core/model/types.js';
 
-export interface ArchitectureIssue { repair?: ModelDiagnostic['repair']; code: string; message: string; element?: string }
+export type ArchitectureIssue = Pick<ModelDiagnostic, 'line' | 'repair' | 'code' | 'message'> & { path?: string; element?: string };
 export interface ArchitectureValidationResult {
   success: boolean;
   errors: ArchitectureIssue[];
@@ -11,7 +11,7 @@ function toIssue(diagnostic: ModelDiagnostic): ArchitectureIssue {
   return {
     code: diagnostic.code,
     message: diagnostic.message,
-    ...(diagnostic.repair && { repair: diagnostic.repair }),
+    ...(diagnostic.repair && { path: diagnostic.path, line: diagnostic.line, repair: diagnostic.repair }),
     ...(diagnostic.identity ? { element: diagnostic.identity } : {}),
   };
 }

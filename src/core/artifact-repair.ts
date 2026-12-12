@@ -21,8 +21,10 @@ export function formatArtifactRepair({ fragment, agentPrompt, template, scope }:
   return [...(fragment ? [label, fragment] : []), 'Agent prompt: ' + agentPrompt, 'Current template:', template].join('\n');
 }
 
+export type LocatedIssue = { path: string; line?: number; code: string; message: string; repair?: ArtifactRepair };
+
 export class ArtifactError extends Error {
-  constructor(message: string, readonly issues: readonly { path: string; repair?: ArtifactRepair }[]) {
+  constructor(message: string, readonly issues: readonly LocatedIssue[]) {
     super(message);
   }
 }

@@ -51,6 +51,23 @@ describe('top-level show command', () => {
     }
   });
 
+  it.each([
+    ['arch', 'plan-remove', 'root', '--change', 'demo'], ['arch', 'validate', '--change', 'demo'],
+    ['list', '--long'], ['expected', 'demo'], ['validate', '--change', 'demo'],
+  ])('preserves damaged proposal diagnostics through %s %s in both formats', async (...args) => {
+    await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.stderr).toContain('proposal.md:3');
+    expect(text.stderr).toContain('Source (base64):\n/w==');
+    expect(text.stderr).toContain('Current template:');
+    const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
+    const output = JSON.parse(json.stderr);
+    const issue = output.issues?.[0] ?? output;
+    expect(issue).toMatchObject({ path: 'proposal.md', line: 3, repair: {
+      scope: 'base64', fragment: '/w==', agentPrompt: expect.any(String), template: expect.any(String),
+    } });
+  });
+
   it('projects complete source-file model text and existing plan files for review', async () => {
     await writeProjectModel(testDir, minimalModel({
       relationshipKinds: [{ identity: 'invokes' }],

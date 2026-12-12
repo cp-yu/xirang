@@ -106,7 +106,8 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
     if (options.record && range.uncertain && isMap(root) && range.start === root.range?.[0]) {
       const first = root.items[0];
       const value = first?.value;
-      let end = range.end;
+      // A bare flow key has no value node. Never fall back to the whole mapping.
+      let end = first ? yamlValueEnd(first.key) ?? range.start : range.end;
       if (isNode(value) && value.range) {
         end = value.range[1];
         if (isCollection(value) && value.items.length) {

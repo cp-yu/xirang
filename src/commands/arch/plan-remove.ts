@@ -1,5 +1,5 @@
-import { repairSuffix } from '../../core/artifact-repair.js';
-import { diagnostic } from '../../utils/output.js';
+import { ArtifactError } from '../../core/artifact-repair.js';
+import { diagnostic, issueMessage, reportIssue } from '../../utils/output.js';
 import type { Command } from 'commander';
 import { compileChange } from '../../core/change-compiler.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
@@ -71,11 +71,11 @@ export async function planRemove(
   const baseline = await readFormalBaseline(projectRoot);
   const diagnostics = formalBaselineDiagnostics(baseline);
   const errors = diagnostics.filter(item => item.level === 'ERROR');
-  if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}${repairSuffix(item)}`).join('\n'));
+  if (errors.length) throw new ArtifactError(errors.map(issueMessage).join('\n'), errors);
   const formal = baseline.parsed.model;
   const compiled = change ? await compileChange(projectRoot, change, { base: baseline.parsed }) : null;
   if (compiled && compiled.target === null) {
-    throw new Error(compiled.diagnostics.map(item => `${item.code}: ${item.message}${repairSuffix(item)}`).join('\n'));
+    throw new ArtifactError(compiled.diagnostics.map(issueMessage).join('\n'), compiled.diagnostics);
   }
   const target = compiled?.target ?? formal;
   const subject = findDeclaration([target, formal], identity);
@@ -124,13 +124,15 @@ export function registerPlanRemoveCommand(arch: Command): void {
       try {
         const { diagnostics, ...result } = await planRemove(process.cwd(), identity, options.change);
         for (const issue of diagnostics) {
-          diagnostic(`${options.change ?? 'model'}: ${issue.path}: ${issue.code}: ${issue.message}`, issue.code, options.json);
+          reportIssue(issue, options.json, options.change ?? 'model');
         }
         if (options.json) console.log(JSON.stringify(result));
         else console.log(renderRemovalPlan(result).trimEnd());
         process.exitCode = diagnostics.some(issue => issue.level === 'ERROR') ? 1 : 0;
       } catch (error) {
-        diagnostic((error as Error).message);
+        if (error instanceof ArtifactError) {
+          for (const issue of error.issues) reportIssue(issue, options.json, options.change ?? 'model');
+        } else diagnostic((error as Error).message);
         process.exitCode = 1;
       }
     });

@@ -83,6 +83,28 @@ describe('Record results and diagnostics', () => {
     expect(await fs.readFile(file, 'utf8')).toBe(missing);
   });
 
+  it.each([
+    ['{}', '{}'],
+    ['{context, entries: [{content: private}]}', '{context'],
+    ['{relatedIdentities, schemaVersion: 4, entries: [{content: private}]}', '{relatedIdentities'],
+    ['{context: , entries: [{content: private}]}', '{context:'],
+  ])('limits the root excerpt when the first pair has no value in %s', async (source, fragment) => {
+    await create();
+    const file = path.join(root, 'bad.yaml');
+    await fs.writeFile(file, source);
+    const record = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(record, 'utf8');
+    const start = original.indexOf('schemaVersion:');
+    const end = original.indexOf('<!--', start);
+    expect(end).toBeGreaterThan(start);
+    await fs.writeFile(record, original.slice(0, start) + source + '\n\n' + original.slice(end));
+    for (const args of [['create', 'other.md', '--from', file], ['show', 'design.md']]) {
+      const result = await runCLI(['record', ...args, '--json'], { cwd: root });
+      expect(JSON.parse(result.stderr).repair).toMatchObject({ scope: 'uncertain', fragment });
+      expect(result.stderr).not.toContain('private');
+    }
+  });
+
   it('reports actual create and patch source lines without treating missing patch targets as syntax', async () => {
     await create();
     const file = path.join(root, 'input.yaml');

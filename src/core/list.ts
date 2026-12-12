@@ -5,7 +5,7 @@ import { compileChange, readFormalSemanticModel } from './change-compiler.js';
 import { XIRANG_DIR_NAME } from './config.js';
 import { readListQuality } from './quality/engine.js';
 import { formatTaskStatus, getTaskProgressForChange, type TaskProgress } from '../utils/task-progress.js';
-import { diagnostic } from '../utils/output.js';
+import { reportIssue } from '../utils/output.js';
 
 interface ChangeInfo {
   name: string;
@@ -109,7 +109,7 @@ export class ListCommand {
             title = compiled.title;
             deltaCount = compiled.diff.summary.total;
             for (const warning of compiled.diagnostics.filter(issue => issue.level === 'WARNING' || issue.repair)) {
-              diagnostic(`${changeDir}: ${warning.path}: ${warning.code}: ${warning.message}`, warning.code, json, warning.repair);
+              reportIssue(warning, json, changeDir);
             }
           }
         } catch {

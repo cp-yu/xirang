@@ -57,6 +57,18 @@ describe('arch plan-remove command', () => {
     expect(result.stderr).toContain('Element not found: ghost.id');
   });
 
+  it('keeps location and repair even when the target cannot be constructed', async () => {
+    const directory = await writeChangeDelta(root, 'invalid-unit', { 'elements/new.id.md': '' });
+    await fs.writeFile(path.join(directory, 'elements/new.id.md'), Buffer.from('---\ntitle: \xff\n---', 'latin1'));
+    const args = ['arch', 'plan-remove', 'old.id', '--change', 'invalid-unit'];
+    const text = await runCLI(args, { cwd: root });
+    expect(text.stderr).toContain('elements/new.id.md:2');
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    expect(json.exitCode).toBe(1);
+    expect(JSON.parse(json.stderr)).toMatchObject({ path: 'elements/new.id.md', line: 2,
+      repair: { scope: 'base64', fragment: Buffer.from('title: \xff', 'latin1').toString('base64') } });
+  });
+
   it('reports compilation errors on stderr with a failing exit status in either encoding', async () => {
     await writeChangeDelta(root, 'invalid-parent', {
       'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: ghost.id\ntitle: New\ndefinition: New summary\n---\n',
