@@ -1240,12 +1240,12 @@ describe('top-level validate command', () => {
     }
     const trackedReal = new Set([...trackedRoots].map(root => root.toLowerCase()));
     const lstat = fs.lstat;
-    let jobs = 0;
+    const jobs = new Set<string>();
     let active = 0;
     let peak = 0;
     const inspect = vi.spyOn(fs, 'lstat').mockImplementation(async (location, options) => {
       if (typeof location !== 'string' || (!trackedRoots.has(location) && !trackedReal.has(location.toLowerCase()))) return lstat(location, options);
-      jobs++;
+      jobs.add(location.toLowerCase());
       peak = Math.max(peak, ++active);
       try {
         await new Promise<void>(resolve => setImmediate(resolve));
@@ -1259,7 +1259,7 @@ describe('top-level validate command', () => {
         cwd: testDir, env: { XIRANG_CONCURRENCY: '2' },
       });
       expect(result).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-      expect(jobs).toBe(2);
+      expect(jobs.size).toBe(2);
       expect(peak).toBe(limit);
     } finally {
       inspect.mockRestore();

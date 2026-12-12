@@ -133,6 +133,32 @@ describe('reviewTaskIssues', () => {
     expect(result[0]).toMatch(/tasks\.md:\d+/);
   });
 
+  it.each(['G01', 'R01', 'G00', 'R00'])('rejects %s even alone and outside the selected scope', id => {
+    const invalid = tasks.replace(id[0] + '1:', id + ':');
+    expect(validateTaskStructure(invalid).valid).toBe(false);
+    expect(reviewTaskIssues(invalid, ['G2'])).not.toEqual([]);
+  });
+
+  it.each([
+    '      - Contract: `e` / Section "Missing"',
+    '  - Verify: checked\n        - Verify: duplicate',
+    '- [-] R2: cancel\n  - Skip:\n        - Verify: no reason',
+    '  - [-] cancelled\n    - Skip:\n          - Contract: `e` / Section "Missing"',
+    '  - [x] subtask\n        - Skip: not a sibling',
+  ])('rejects structural markers swallowed into a continuation: %s', suffix => {
+    expect(reviewTaskIssues(tasks + suffix, ['G2'])).not.toEqual([]);
+  });
+
+  it.each([
+    '`example\n        - [ ] in code` plus text',
+    '<!-- example\n        - [ ] commented --> plus text',
+    '`example\n        - Verify: in code` plus text',
+  ])('locates the marker rather than unrelated text on its line: %s', example => {
+    const content = tasks + '  - [x] Explain ' + example;
+    expect(reviewTaskIssues(content, ['G2'])).toEqual([]);
+    expect(reviewTaskIssues(content + '\n        - [ ] hidden work', ['G2'])).not.toEqual([]);
+  });
+
   it('does not treat a wrapped code span as a pending task', () => {
     const example = tasks + '  - [x] Explain `a checkbox\n        - [ ] in code`';
     expect(reviewTaskIssues(example, ['G2'])).toEqual([]);

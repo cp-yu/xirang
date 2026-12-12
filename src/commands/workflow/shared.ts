@@ -15,7 +15,7 @@ import { validateChangeName } from '../../utils/change-utils.js';
  * Checks if color output is disabled via NO_COLOR env or --no-color flag.
  */
 export function isColorDisabled(): boolean {
-  return process.env.NO_COLOR === '1' || process.env.NO_COLOR === 'true';
+  return !process.stdout.isTTY || process.env.NO_COLOR !== undefined;
 }
 
 /**

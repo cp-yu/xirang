@@ -29,7 +29,7 @@ During Propose, draft only goals for Apply. Each goal identifies an intended out
 
 **During implementation:**
 
-Add corrections under one optional `## Required Corrections` heading as `- [ ] R<n>: <correction>`. Use a unique number within each group. A correction can address both code and artifacts without changing who may edit them. Contract references and a single Verify are independently optional for corrections; use the goal field format when present. Verify the applicable behavior even when these fields are absent.
+Add corrections under one optional `## Required Corrections` heading as `- [ ] R<n>: <correction>`. Use a unique decimal number without leading zeros within each group. Keep task and field markers in real Markdown list items, not paragraph continuations. Markers inside code and comments are examples, not tasks. A correction can address both code and artifacts without changing who may edit them. Contract references and a single Verify are independently optional for corrections; use the goal field format when present. Verify the applicable behavior even when these fields are absent.
 
 During Apply, refine goals and Required Corrections into subtasks as needed to track work, not to log execution. Split a subtask into siblings rather than nesting further.
 Subtasks need not cover the entire parent task, so completing them all does not establish parent completion.

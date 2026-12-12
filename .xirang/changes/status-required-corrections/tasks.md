@@ -53,7 +53,7 @@
   - Contract: `list-command` / Section "Key Acceptance Cases"
   - Verify: 旧的单组完成推断和子项重复计数不再发生；分组进度、活动列表、归档提示和质量概况不互相冒充。重组后保留空查询、制品依赖、创建及排序行为。
 
-- [ ] G3: 将每次 Review 委派和独立核查固定到实际受审快照
+- [x] G3: 将每次 Review 委派和独立核查固定到实际受审快照
   - Contract: `apply` / Section "送审前按保证自查"
   - Contract: `workspace-commands` / Section "Scope and Non-goals"
   - Contract: `workspace-commands` / Section "Business Logic"
@@ -67,7 +67,7 @@
   - Contract: `reviewer-protocol` / Section "结构化输出合约"
   - Verify: 跨工作树的范围、任务与提交保持一致；合入前可独立审查，常规送审条件不放宽。
 
-- [ ] G4: 保留每条独立意见并按真实范围处置审查发现
+- [x] G4: 保留每条独立意见并按真实范围处置审查发现
   - Contract: `apply-workflow` / Section "Apply 模板 SHALL 处理中间验证状态"
   - Contract: `apply-workflow` / Section "Apply 完成全部 Tasks 后统一进入 Change 级 Review"
   - Contract: `review` / Section "修改后重新 Review"
@@ -105,7 +105,7 @@
   - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
   - Verify: 不再按整轮合并、版本冲突或晚到截止丢弃独立意见；累计复审和恢复不以写入顺序代替证据。按设计 D6 一次性核实并行实施、提前部分审查与集成结果，报告冲突、返工、证据和限制，不形成通用编排。
 
-- [ ] G5: 让优化从选定审查依据启动并在全部审查收束后交付
+- [x] G5: 让优化从选定审查依据启动并在全部审查收束后交付
   - Contract: `apply-workflow` / Section "Apply 完成时输出 archive 指引"
   - Contract: `workspace-commands` / Section "Business Logic"
   - Contract: `workspace-commands` / Section "Edge Cases and Exception Handling"
@@ -126,13 +126,13 @@
   - Contract: `apply-quality-integration` / Section "Business Logic"
   - Verify: 实施前基线、澄清、后续交付与实际优化起点不混用；独立检查、真实结果和收齐意见的判断在恢复后仍成立。
 
-- [ ] G6: 让实际解析失败携带可用的修复依据
+- [x] G6: 让实际解析失败携带可用的修复依据
   - Contract: `agent` / Section "按授权修复表达"
   - Contract: `cli` / Section "统一结果与诊断通道"
   - Contract: `cli` / Section "按现行格式诊断制品"
   - Verify: 覆盖受支持源制品及其跨入口投影，正常查询和非格式缺口不出现修复材料，不迁移旧内容；输出渠道和权限保持。
 
-- [ ] G7: 允许在原意与历史可核实的前提下受控修复 Record
+- [x] G7: 允许在原意与历史可核实的前提下受控修复 Record
   - Contract: `cli` / Section "按现行格式诊断制品"
   - Contract: `deterministic-operations` / Section "管理统一确认记录生命周期"
   - Contract: `confirmed-design-record` / Section "保持稳定身份与最新状态"
@@ -150,7 +150,7 @@
   - Contract: `design-record-operations` / Section "Key Acceptance Cases"
   - Verify: 损坏记录不再只能停留在报错；原件变化或校验失败不被覆盖，修复不产生重新确认。局部更新、绑定、漂移与平台路径隔离保持。
 
-- [ ] G8: 让项目配置按当前格式工作而不被更新操作改写
+- [x] G8: 让项目配置按当前格式工作而不被更新操作改写
   - Contract: `agent` / Section "按用户意图修改项目配置"
   - Contract: `cli` / Section "配置发现与只读检查"
   - Contract: `cli` / Section "按现行格式诊断制品"
@@ -180,9 +180,9 @@
 
 ## Required Corrections
 
-- [ ] [code_fix] 按 Markdown 结构和标记位置区分失效字段、任务、代码示例与注释，防止跳过原因和验证字段漏检。
-- [ ] [code_fix] 即使已有完整目标和有效 Seal，缺任一必需前置制品也应阻断推进并指出缺口。
-- [ ] [code_fix] Seal 提交不可解析时列表只将相应 Change 标为 dirty，保留其他条目。
-- [ ] [code_fix] 所有任务读取与进度投影拒绝跟随受管链接，不回显外部内容。
-- [ ] [code_fix] 核对制品工作流命令的组织边界和帮助标识与目标约定一致。
-- [ ] [code_fix] 非交互、关闭颜色或设置 NO_COLOR 时状态标识保持无 ANSI。
+- [x] [code_fix] 按 Markdown 结构和标记位置区分失效字段、任务、代码示例与注释，防止跳过原因和验证字段漏检。
+- [x] [code_fix] 即使已有完整目标和有效 Seal，缺任一必需前置制品也应阻断推进并指出缺口。
+- [x] [code_fix] Seal 提交不可解析时列表只将相应 Change 标为 dirty，保留其他条目。
+- [x] [code_fix] 所有任务读取与进度投影拒绝跟随受管链接，不回显外部内容。
+- [x] [code_fix] 核对制品工作流命令的组织边界和帮助标识与目标约定一致。
+- [x] [code_fix] 非交互、关闭颜色或设置 NO_COLOR 时状态标识保持无 ANSI。

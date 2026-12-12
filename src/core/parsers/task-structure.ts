@@ -38,7 +38,7 @@ export interface TaskStructureValidation {
 
 const GOAL_SECTION = /^##\s+Goals\s*$/;
 const CORRECTIONS_SECTION = /^##\s+Required Corrections\s*$/;
-const TASK_ITEM = /^\s*-\s+\[([ xX-])\]\s+([GR]\d+):\s*([\s\S]*)$/;
+const TASK_ITEM = /^\s*-\s+\[([ xX-])\]\s+([GR](?:0|[1-9]\d*)):\s*([\s\S]*)$/;
 const RETIRED_CLASSIFICATION = /^\[(?:code_fix|artifact_fix)\]/;
 const SUBTASK_ITEM = /^\s+-\s+\[([ xX-])\]\s+([\s\S]*)$/;
 const CONTRACT_FIELD = /^\s+-\s+Contract:\s*`([^`]+)`\s*\/\s*Section\s+"([^\r\n]+)"\s*$/;
@@ -62,10 +62,16 @@ function checkbox(mark: string, line: number): Checkbox {
 }
 
 export async function readChangeTasks(changeDir: string): Promise<string | undefined> {
-  return fs.readFile(path.join(changeDir, 'tasks.md'), 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return undefined;
+  const file = path.join(changeDir, 'tasks.md');
+  try {
+    if (!(await fs.lstat(changeDir)).isDirectory() || !(await fs.lstat(file)).isFile()) {
+      throw new Error('Expected a regular file inside a real Change directory, not a symbolic link.');
+    }
+    return await fs.readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
-  });
+  }
 }
 
 /** Undefined means an omitted source may own this Section. */
@@ -96,12 +102,19 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     if (first?.type !== 'paragraph') return '';
     const start = item.position!.start.line;
     const end = first.position!.end.line;
-    // Markdown treats an over-indented checkbox as a lazy continuation. Reject
-    // it in prose instead of losing work; code spans and HTML aren't tasks.
+    // A lazy continuation can hide a field. Check the dash itself, not other
+    // text sharing its line with a multiline code span or HTML comment.
     for (let line = start + 1; line <= end; line++) {
-      if (/^\s*-\s+\[[ xX-]\]/.test(lines[line - 1]) && first.children.some(node =>
-        node.type === 'text' && node.position!.start.line <= line && node.position!.end.line >= line)) {
-        invalid(line, `${parentId ?? `Task on line ${start}`}: Misindented checkbox in a paragraph.`);
+      const marker = /^(\s*)-\s+(?:\[[ xX-]\]|(?:Contract|Verify|Skip):)/.exec(lines[line - 1]);
+      if (!marker) continue;
+      const column = marker[1].length + 1;
+      if (first.children.some(node => {
+        if (node.type !== 'text') return false;
+        const { start, end } = node.position!;
+        return (start.line < line || (start.line === line && start.column <= column))
+          && (end.line > line || (end.line === line && end.column > column));
+      })) {
+        invalid(line, `${parentId ?? `Task on line ${start}`}: Misindented task or field in a paragraph.`);
       }
     }
     return lines.slice(start - 1, end).map((line, index) => index === 0 ? line : line.trimStart()).join('\n');
@@ -153,7 +166,7 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     const match = paragraph(item).match(TASK_ITEM);
     const prefix = goal ? 'G' : 'R';
     if (!match || !match[2].startsWith(prefix) || !hasMarkdownContent(match[3])) {
-      invalid(line, `Use a checkbox with ${prefix}<n>: and a non-empty description.`, goal ? 'malformed-goal' : 'malformed-correction');
+      invalid(line, `Use a checkbox with ${prefix}<n>: (decimal number without leading zeros) and a non-empty description.`, goal ? 'malformed-goal' : 'malformed-correction');
       return;
     }
     const [, mark, id] = match;

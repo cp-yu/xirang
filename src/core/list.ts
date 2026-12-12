@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { compileChange, readFormalSemanticModel } from './change-compiler.js';
 import { XIRANG_DIR_NAME } from './config.js';
-import { latestEffectiveClarification, readQualityRecordStatus } from './quality/engine.js';
+import { readListQuality } from './quality/engine.js';
 import { formatTaskStatus, getTaskProgressForChange, type TaskProgress } from '../utils/task-progress.js';
 import { diagnostic } from '../utils/output.js';
 
@@ -26,10 +26,9 @@ async function readQualityStatus(
   changeDir: string,
   projectRoot: string
 ): Promise<Pick<ChangeInfo, 'qualityStatus' | 'qualityClarification'>> {
-  const status = await readQualityRecordStatus(changeDir, projectRoot);
-  const clarification = await latestEffectiveClarification(status.record.reviews, projectRoot, status.record.opt);
+  const { qualityStatus, clarification } = await readListQuality(changeDir, projectRoot);
   return {
-    qualityStatus: status.qualityStatus === 'missing' ? 'MISSING' : status.status === 'all_done' ? 'clean' : 'dirty',
+    qualityStatus,
     ...(clarification ? { qualityClarification: { commit: clarification.commit, basedOn: clarification.basedOn } } : {}),
   };
 }
@@ -44,7 +43,7 @@ async function getLastModified(dirPath: string): Promise<Date> {
       if (entry.isDirectory()) {
         await walk(fullPath);
       } else {
-        const stat = await fs.stat(fullPath);
+        const stat = await fs.lstat(fullPath);
         if (latest === null || stat.mtime > latest) latest = stat.mtime;
       }
     }
@@ -107,8 +106,8 @@ export class ListCommand {
             const compiled = await compileChange(targetPath, changeDir, { base });
             title = compiled.title;
             deltaCount = compiled.diff.summary.total;
-            for (const warning of compiled.diagnostics.filter(issue => issue.level === 'WARNING')) {
-              diagnostic(`${changeDir}: ${warning.path}: ${warning.code}: ${warning.message}`, warning.code, json);
+            for (const warning of compiled.diagnostics.filter(issue => issue.level === 'WARNING' || issue.repair)) {
+              diagnostic(`${changeDir}: ${warning.path}: ${warning.code}: ${warning.message}`, warning.code, json, warning.repair);
             }
           }
         } catch {

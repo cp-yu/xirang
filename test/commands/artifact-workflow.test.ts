@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { runCLI } from '../helpers/run-cli.js';
-import { loadWorkflowStatus } from '../../src/commands/workflow/status.js';
+import { loadWorkflowStatus } from '../../src/commands/artifact-workflow.js';
 import { createBaselineOnlyQualityFixture, createCompleteQualityFixture } from '../helpers/quality-fixture.js';
 
 describe('artifact-workflow CLI commands', () => {
@@ -201,6 +201,20 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       await fs.writeFile(path.join(dir, 'tasks.md'), '## Goals\n\n- [x] G1: Wrapped goal\n  - Contract: `item` / Section "Rule"\n  - Verify: The rule holds.\n\n```md\n- [ ] G2: Literal example\n```\n\n## Notes\n- [ ] G3: Not in Goals\n');
       const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
       expect(JSON.parse(result.stdout)).toMatchObject({ state: 'blocked', goals: { total: 1, completed: 1, remaining: 0 } });
+    });
+    it.each(['proposal', 'design', 'semantic-delta'])('blocks a sealed Change missing %s with or without Quality', async id => {
+      const name = 'missing-input';
+      const dir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
+      const tracking = path.join(dir, 'tasks.md');
+      await fs.writeFile(tracking, (await fs.readFile(tracking, 'utf8')).replace('[ ]', '[x]'));
+      await createCompleteQualityFixture(tempDir, dir);
+      expect((await loadWorkflowStatus(tempDir, name)).state).toBe('all_done');
+      await fs.rm(path.join(dir, id === 'semantic-delta' ? 'elements' : id + '.md'), { recursive: true });
+      for (const quality of [true, false]) {
+        expect(await loadWorkflowStatus(tempDir, name, quality)).toMatchObject({
+          isComplete: false, state: 'blocked', gaps: [{ message: expect.stringContaining(id) }],
+        });
+      }
     });
     it('skips Quality with --no-quality even when all goals are complete', async () => {
       const name = 'artifact-only';
@@ -444,7 +458,7 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
     });
 
     // Creating file symlinks on Windows may require privileges not available to the runner.
-    it.skipIf(process.platform === 'win32')('reports an unresolvable tasks symlink without breaking status', async () => {
+    it.skipIf(process.platform === 'win32')('rejects both resolvable and cyclic tasks links without reading or projecting their targets', async () => {
       const name = 'linked-tasks';
       const changeDir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
       const tracking = path.join(changeDir, 'tasks.md');
@@ -455,13 +469,15 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         expect(response.exitCode, response.stderr).toBe(0);
         return JSON.parse(response.stdout);
       };
-      expect(await status()).toMatchObject({ state: 'ready', goals: { total: 1, remaining: 1 } });
+      expect(await status()).toMatchObject({ state: 'blocked', goals: { total: 0 },
+        artifacts: expect.arrayContaining([expect.objectContaining({ id: 'tasks', outputs: [] })]),
+      });
       await fs.unlink(tracking);
       await fs.symlink('tasks.md', tracking, 'file');
       expect(await status()).toMatchObject({
         state: 'blocked', goals: { total: 0, completed: 0, remaining: 0 },
         artifacts: expect.arrayContaining([expect.objectContaining({ id: 'tasks', status: 'ready', outputs: [] })]),
-        gaps: expect.arrayContaining([{ path: 'tasks.md', message: expect.stringContaining('ELOOP') }]),
+        gaps: expect.arrayContaining([{ path: 'tasks.md', message: expect.stringContaining('symbolic link') }]),
       });
     });
 
@@ -568,6 +584,10 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
   });
 
   describe('help text', () => {
+    it.each([['status'], ['new'], ['new change']])('marks %s experimental without a separate namespace', async name => {
+      const result = await runCLI([...name.split(' '), '--help']);
+      expect(result.stdout).toContain('experimental');
+    });
     it('status command help shows description', async () => {
       const result = await runCLI(['status', '--help']);
       expect(result.exitCode).toBe(0);

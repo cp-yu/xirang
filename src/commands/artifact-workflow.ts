@@ -1,15 +1,18 @@
+import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { readFile, lstat, stat } from 'node:fs/promises';
+import type { Command } from 'commander';
+import { createChange } from '../utils/change-utils.js';
+import { XIRANG_DIR_NAME } from '../core/config.js';
 import {
   loadChangeContext, formatChangeStatus, resolveArtifactOutputs,
   type ChangeStatus,
-} from '../../core/artifact-graph/index.js';
-import { FileSystemUtils } from '../../utils/file-system.js';
-import { reportTaskIssue, taskProgress, type TaskProgress } from '../../utils/task-progress.js';
-import { validateTaskStructure, type TaskStructureIssue } from '../../core/parsers/task-structure.js';
-import { listBoundRecords } from '../../core/record/workspace.js';
-import { readQualityCompletion } from '../../core/quality/state.js';
-import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './shared.js';
+} from '../core/artifact-graph/index.js';
+import { FileSystemUtils } from '../utils/file-system.js';
+import { reportTaskIssue, taskProgress, type TaskProgress } from '../utils/task-progress.js';
+import { readChangeTasks, validateTaskStructure, type TaskStructureIssue } from '../core/parsers/task-structure.js';
+import { listBoundRecords } from '../core/record/workspace.js';
+import { readQualityCompletion } from '../core/quality/state.js';
+import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './workflow/shared.js';
 
 export interface StatusOptions { change?: string; json?: boolean; quality?: boolean; records?: boolean }
 export interface WorkflowStatus extends ChangeStatus {
@@ -47,18 +50,17 @@ export async function loadWorkflowStatus(
       const stat = await lstat(marker).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
       Object.assign(artifact, { completionMarker: { path: path.relative(outputRoot, marker).split(path.sep).join('/'), present: !!stat?.isFile() } });
     }
-    if (result.applyRequires.includes(artifact.id) && artifact.status !== 'done') {
+    // Every built-in artifact is tasks or a prerequisite, even when tasks.md already exists.
+    if (artifact.status !== 'done') {
       result.gaps.push({ path: artifact.outputPath, message: `Missing required artifact: ${artifact.id}` });
     }
   }
-  const trackingPath = path.join(context.changeDir, GOAL_TRACKING_FILE);
   let tracking: string | undefined;
   try {
-    if ((await stat(trackingPath)).isFile()) tracking = await readFile(trackingPath, 'utf8');
-    else result.gaps.push({ path: GOAL_TRACKING_FILE, message: 'Tracking path must be a regular file' });
+    tracking = await readChangeTasks(context.changeDir);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    const message = code === 'ENOENT' ? 'Tracking file is missing' : `Cannot read tracking file (${code ?? String(error)})`;
+    const message = `Cannot read tracking file (${code ?? String(error)})`;
     result.gaps.push({ path: GOAL_TRACKING_FILE, message });
   }
   if (tracking !== undefined) {
@@ -111,4 +113,39 @@ export function printStatusText(status: WorkflowStatus): void {
   }
   for (const record of status.records ?? []) console.log(`Record ${record.filename}`);
   for (const gap of status.gaps) console.log(`${gap.path}: ${gap.message}`);
+}
+
+export interface NewChangeOptions {
+  description?: string;
+}
+
+export async function newChangeCommand(name: string | undefined, options: NewChangeOptions): Promise<void> {
+  if (!name) {
+    throw new Error('Missing required argument <name>');
+  }
+
+  const projectRoot = process.cwd();
+  await createChange(projectRoot, name);
+  if (options.description) {
+    await writeFile(path.join(projectRoot, XIRANG_DIR_NAME, 'changes', name, 'README.md'), `# ${name}\n\n${options.description}\n`, 'utf-8');
+  }
+}
+
+export function registerArtifactWorkflowCommands(program: Command) {
+  program
+    .command('status')
+    .description('Display artifact completion status for a change (experimental)')
+    .option('--change <id>', 'Change name to show status for')
+    .option('--no-quality', 'Report artifacts and goals without evaluating Quality')
+    .option('--no-records', 'Skip the bound Record list')
+    .option('--json', 'Output as JSON')
+    .action(statusCommand);
+
+  const newCmd = program.command('new').description('Create new items (experimental)');
+
+  newCmd
+    .command('change <name>')
+    .description('Create a new change directory (experimental)')
+    .option('--description <text>', 'Description to add to README.md')
+    .action(newChangeCommand);
 }

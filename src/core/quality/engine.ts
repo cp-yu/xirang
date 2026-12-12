@@ -450,6 +450,29 @@ export async function readQualityRecordStatus(changeDir: string, projectRoot: st
   return { status, qualityStatus: 'valid', record, gaps };
 }
 
+/** List reports Seal availability only, not the current Review or Opt gates. */
+export async function readListQuality(changeDir: string, projectRoot: string): Promise<{
+  qualityStatus: 'MISSING' | 'clean' | 'dirty'; clarification?: Clarification;
+}> {
+  const record = await loadQualityRecord(changeDir);
+  if (!record) return { qualityStatus: 'MISSING' };
+  let qualityStatus: 'clean' | 'dirty' = 'dirty';
+  if (record.seal) {
+    try {
+      await requireExistingCommit(projectRoot, record.seal.commit);
+      qualityStatus = 'clean';
+    } catch (cause) {
+      if (!(cause instanceof QualityEngineError) || cause.code !== qualityGitDiagnostics.missing.code) throw cause;
+    }
+  }
+  try {
+    return { qualityStatus, clarification: await latestEffectiveClarification(record.reviews, projectRoot, record.opt) };
+  } catch (cause) {
+    if (!(cause instanceof QualityEngineError)) throw cause;
+    return { qualityStatus }; // History may be incomplete in a shallow clone.
+  }
+}
+
 export async function readQualitySeal(changeDir: string, projectRoot: string): Promise<{ valid: boolean }> {
   const { seal } = await readQualityRecord(changeDir);
   if (!seal) return { valid: false };

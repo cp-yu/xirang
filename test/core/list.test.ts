@@ -264,6 +264,16 @@ Regular text that should be ignored
       expect(changes['stale-change'].qualityStatus).toBe('clean');
       expect(changes['missing-change'].qualityStatus).toBe('MISSING');
       expect(changes['fresh-change'].status).toBe('complete');
+
+      const file = path.join(staleDir, '.quality.json');
+      const record = JSON.parse(await fs.readFile(file, 'utf8'));
+      record.seal.commit = '0'.repeat(40);
+      await fs.writeFile(file, JSON.stringify(record));
+      await listCommand.execute(tempDir, { json: true });
+      expect(JSON.parse(logOutput.at(-1)!).changes).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: 'fresh-change', qualityStatus: 'clean' }),
+        expect.objectContaining({ name: 'stale-change', qualityStatus: 'dirty' }),
+      ]));
       expect(changes['missing-change'].status).toBe('in-progress');
     });
 
