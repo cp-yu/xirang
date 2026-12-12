@@ -154,9 +154,8 @@ async function createCandidate(projectRoot: string, input: CandidateBaselineInpu
   }
 }
 
-async function statusInventory(root: string) {
+async function statusInventory(root: string, onFile?: (target: string) => void) {
   const directories = new Set<string>();
-  const files: string[] = [];
   let bytes = 0;
 
   async function walk(directory: string): Promise<void> {
@@ -167,7 +166,7 @@ async function statusInventory(root: string) {
         if (directory === root) directories.add(name);
         await walk(target);
       } else if (stat.isFile()) {
-        files.push(path.relative(root, target).split(path.sep).join('/'));
+        onFile?.(target);
         bytes += stat.size;
       } else {
         throw Object.assign(new Error(`Invalid Candidate status path: ${target}`), {
@@ -179,7 +178,7 @@ async function statusInventory(root: string) {
 
   if (!await assertRegularDirectories([root], 'INVALID_CANDIDATE_PATH', 'Candidate', true)) return undefined;
   await walk(root);
-  return { directories, files: files.sort(compareUtf8Bytes), bytes };
+  return { directories, bytes };
 }
 
 async function historyStatus(projectRoot: string): Promise<{ count: number; bytes: number }> {
@@ -205,7 +204,10 @@ export async function getCandidateStatus(projectRootInput: string): Promise<Cand
 }
 
 async function candidateStatus(candidate: string, history: CandidateStatus['history']): Promise<CandidateStatus> {
-  const inventory = await statusInventory(candidate);
+  const files: string[] = [];
+  const inventory = await statusInventory(candidate, target => {
+    files.push(path.relative(candidate, target).split(path.sep).join('/'));
+  });
   if (!inventory) {
     return {
       active: false,
@@ -223,7 +225,8 @@ async function candidateStatus(candidate: string, history: CandidateStatus['hist
     };
   }
 
-  const metadata = inventory.files.includes('candidate.yaml');
+  files.sort(compareUtf8Bytes);
+  const metadata = files.includes('candidate.yaml');
   let baseline: CandidateBaseline | null = null;
   if (metadata) {
     const metadataPath = path.join(candidate, 'candidate.yaml');
@@ -233,7 +236,7 @@ async function candidateStatus(candidate: string, history: CandidateStatus['hist
   const partitions: Record<Partition, string[]> = emptyPartitionInventory();
   const readiness = emptyPartitionReadiness();
   for (const partition of PARTITIONS) {
-    partitions[partition] = inventory.files.filter(file => file.startsWith(`${partition}/`));
+    partitions[partition] = files.filter(file => file.startsWith(`${partition}/`));
     readiness[partition] = inventory.directories.has(partition);
   }
 
@@ -244,7 +247,7 @@ async function candidateStatus(candidate: string, history: CandidateStatus['hist
     history,
     readiness: {
       metadata,
-      build: inventory.files.includes('build.md'),
+      build: files.includes('build.md'),
       ...readiness,
     },
     guidance: {

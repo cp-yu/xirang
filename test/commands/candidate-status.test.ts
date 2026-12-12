@@ -66,8 +66,14 @@ describe('Candidate status', () => {
     await initializeCandidate(root, { kind: 'clean' });
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'z.md'), 'z\n');
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'a.md'), 'a\n');
-    await fs.mkdir(path.join(root, '.xirang', 'history', 'builds', 'one'), { recursive: true });
-    await fs.writeFile(path.join(root, '.xirang', 'history', 'builds', 'one', 'promotion.yaml'), 'x\n');
+    const builds = path.join(root, '.xirang', 'history', 'builds');
+    const snapshot = '设计\r\n';
+    const previous = 'root\n';
+    await fs.mkdir(path.join(builds, 'one', 'records'), { recursive: true });
+    await fs.writeFile(path.join(builds, 'one', 'promotion.yaml'), 'x\n');
+    await fs.writeFile(path.join(builds, 'one', 'records', 'Design.md'), snapshot);
+    await fs.mkdir(path.join(builds, 'two', 'previous', 'elements'), { recursive: true });
+    await fs.writeFile(path.join(builds, 'two', 'previous', 'elements', 'root.md'), previous);
 
     const status = await getCandidateStatus(root);
 
@@ -83,8 +89,7 @@ describe('Candidate status', () => {
       relationships: true,
       views: true,
     });
-    expect(status.history.count).toBe(1);
-    expect(status.history.bytes).toBeGreaterThan(0);
+    expect(status.history).toEqual({ count: 2, bytes: Buffer.byteLength('x\n' + snapshot + previous) });
     expect(status.guidance).toEqual({
       resume: 'Continue editing the active .xirang/candidate workspace.',
       restart: 'Explicitly remove or archive .xirang/candidate, then run "xirang candidate init" again.',
