@@ -71,6 +71,23 @@ describe('Record results and diagnostics', () => {
     expect(result.stderr).not.toContain('personal-note');
   });
 
+  it.each(['|-', '>-'])('excludes the %s header comment when the baseline opener is missing', async style => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(file, 'utf8');
+    const field = 'modelState: ' + style;
+    const valid = original.replace('modelState: absent', field + ' # personal-note\n  absent');
+    expect(parseDesignRecord(valid)).toEqual(parseDesignRecord(original));
+    for (const eol of ['\n', '\r\n', '\r']) {
+      const source = valid.replace('<!-- XIRANG:SEMANTIC_MODEL_BASELINE\n', '').replaceAll('\n', eol);
+      await fs.writeFile(file, source);
+      const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      expect.soft(JSON.parse(result.stderr).repair).toMatchObject({ fragment: field, scope: 'uncertain' });
+      expect.soft(result.stderr).not.toContain('personal-note');
+    }
+  });
+
   it('distinguishes missing baseline blocks from missing closing markers across readers', async () => {
     await create();
     const file = path.join(root, '.xirang/records/design.md');

@@ -327,6 +327,14 @@ describe('config command integration', () => {
     }
   });
 
+  it.each(['|- # personal-note\n  private', '>2- # personal-note\n  private'])('bounds project diagnostics at the YAML comment in %s', async value => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, 'unknown: ' + value + '\n');
+    const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
+    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment: 'unknown: ' + value.split(' ')[0], scope: 'uncertain' });
+  });
+
   it('keeps distinct collection keys from successive YAML merge sources', async () => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));

@@ -4,7 +4,7 @@ import { diagnostic } from '../utils/output.js';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { parseDocument, type Document } from 'yaml';
-import { projectRepair, fieldFragment, yamlErrorFragment } from './config-repair.js';
+import { projectRepair, fieldRepair, yamlErrorFragment } from './config-repair.js';
 import type { ArtifactRepair } from './artifact-repair.js';
 import { z } from 'zod';
 import { projectConfigPath } from './project-config-path.js';
@@ -312,7 +312,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     const field = parts.join('.');
     issues.push({ field, message, severity: 'error', code,
       suggestion: 'Check the spelling and supported values with xirang config.',
-      repair: projectRepair(fieldFragment(source, document, parts)) });
+      repair: fieldRepair(source, document, parts) });
   };
   function visit(value: unknown, schema: z.ZodType, parts: PropertyKey[]) {
     while (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) schema = schema.unwrap() as z.ZodType;

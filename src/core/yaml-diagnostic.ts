@@ -1,10 +1,12 @@
 import { CST, isAlias, isCollection, isMap, isNode, isPair, isSeq, parseDocument, visit, type Document } from 'yaml';
 
 /** Comments may belong to the item prefix, separator, key or value, including nested collections. */
-function beforeComment(token: CST.FlowCollection, end: number): number {
+export function beforeComment(token: CST.Token | undefined, end: number, from = 0): number {
+  if (!token) return end;
   CST.visit({ start: [], value: token }, ({ start, key, sep, value }) => {
-    for (const parts of [start, sep, key && 'end' in key && key.end, value && 'end' in value && value.end]) {
-      const comment = parts && parts.find(part => part.type === 'comment');
+    for (const parts of [start, sep, key && 'end' in key && key.end, value && 'end' in value && value.end,
+      key?.type === 'block-scalar' && key.props, value?.type === 'block-scalar' && value.props]) {
+      const comment = parts && parts.find(part => part.type === 'comment' && part.offset >= from);
       if (comment) end = Math.min(end, comment.offset);
     }
   });
@@ -78,10 +80,13 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
   const yaml = raw.replace(/\r\n?/g, '\n');
   const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true, prettyErrors: false });
   const lineAt = (start: number) => yaml.slice(0, start).split('\n').length;
-  const slice = (start: number, end: number, uncertain = false) => ({
-    fragment: raw.slice(normalizedOffset(raw, yaml, start), normalizedOffset(raw, yaml, end)).trimEnd(),
-    line: lineAt(start), uncertain,
-  });
+  const slice = (start: number, end: number, uncertain = false) => {
+    const limit = beforeComment(document.contents?.srcToken, end, start);
+    return {
+      fragment: raw.slice(normalizedOffset(raw, yaml, start), normalizedOffset(raw, yaml, limit)).trimEnd(),
+      line: lineAt(start), uncertain: uncertain || limit < end,
+    };
+  };
   const syntax = document.errors[0];
   if (syntax) {
     const [start, end] = syntax.pos;

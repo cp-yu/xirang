@@ -95,6 +95,27 @@ it.each([
   }
 });
 
+it.each(['|- # personal-note\n    invalid', '>2- # personal-note\n    invalid'])('excludes header comments from model diagnostics for %s', value => {
+  const source = header.replace('parent: root', 'title:\n  - ' + value);
+  for (const issue of issuesFor(file, source, 'INVALID_ELEMENT_TITLE')) {
+    expect(issue?.repair).toMatchObject({ fragment: 'title:\n  - ' + value.split(' ')[0], scope: 'uncertain' });
+  }
+});
+
+it.each(['\n', '\r\n', '\r'])('preserves hashes in block content and limits removed-field excerpts across %j endings', eol => {
+  const field = 'title:\n  - |-\n    text # literal';
+  const input = header.replace('parent: root', field).replaceAll('\n', eol);
+  for (const issue of issuesFor(file, input, 'INVALID_ELEMENT_TITLE')) {
+    expect(issue?.repair?.fragment).toBe(field.replaceAll('\n', eol));
+    expect(issue?.repair).not.toHaveProperty('scope');
+  }
+  const removed = ['---', 'operation: REMOVED', 'entity: element-declaration', 'identity: x',
+    'definition: >- # personal-note', '  extra', '---', ''].join(eol);
+  const issues = parseSemanticDeltaFiles(new Map([[file, removed]])).diagnostics;
+  expect(issues.find(item => item.code === 'UNEXPECTED_REMOVED_CONTENT')?.repair)
+    .toMatchObject({ fragment: 'definition: >-', scope: 'uncertain' });
+});
+
 it.each(['', '\n', ' # private-note\n', '\n# private-note\n', '\n  - source: y\n    kind: reads\n    target: z\n'])(
   'excludes trailing context from relationship messages and fragments %j', tail => {
     for (const eol of ['\n', '\r\n', '\r']) {

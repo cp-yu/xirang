@@ -1,4 +1,4 @@
-import { unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
+import { beforeComment, unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq, Pair, Scalar, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
@@ -92,14 +92,14 @@ function sourcePair(document: Document, node: YAMLMap, key: PropertyKey): Pair |
 }
 
 /** Slice the original pair or sequence item. Hook names and extension keys may contain dots. */
-export function fieldFragment(source: string, document: Document, parts: readonly PropertyKey[]): string | undefined {
+export function fieldRepair(source: string, document: Document, parts: readonly PropertyKey[]) {
   let node = document.contents;
   let start = node?.range?.[0] ?? 0;
   for (const key of parts) {
     if (isAlias(node)) node = node.resolve(document) ?? null;
     if (isMap(node)) {
       const pair = sourcePair(document, node, key);
-      if (!pair || !isNode(pair.key)) return;
+      if (!pair || !isNode(pair.key)) return projectRepair();
       start = pair.key.range?.[0] ?? start;
       node = isNode(pair.value) ? pair.value : null;
     } else if (isSeq(node)) {
@@ -108,6 +108,8 @@ export function fieldFragment(source: string, document: Document, parts: readonl
       start = node?.range?.[0] ?? start;
     } else break;
   }
-  if (!node?.range) return failureFragment(source, document, start);
-  return source.slice(start, yamlValueEnd(node) ?? node.range[1]).trimEnd();
+  if (!node?.range) return projectRepair(failureFragment(source, document, start));
+  const end = yamlValueEnd(node) ?? node.range[1];
+  const limit = beforeComment(document.contents?.srcToken, end, start);
+  return projectRepair(source.slice(start, limit).trimEnd(), limit < end ? 'uncertain' : undefined);
 }

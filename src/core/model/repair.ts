@@ -1,4 +1,4 @@
-import { normalizedOffset, yamlEvidence, yamlValueEnd } from '../yaml-diagnostic.js';
+import { beforeComment, normalizedOffset, yamlEvidence, yamlValueEnd } from '../yaml-diagnostic.js';
 import { isMap, isNode, parseDocument } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
 import { normalizeLineEndings, renderFrontmatter, splitFrontmatter } from './frontmatter.js';
@@ -115,14 +115,16 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
     if (issue.code === 'UNEXPECTED_REMOVED_CONTENT') {
       const rawYaml = slice(1, closing);
       const yaml = normalizeLineEndings(rawYaml);
-      const extra = parseDocument(yaml, { logLevel: 'silent' }).contents;
+      const extra = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true }).contents;
       if (isMap(extra)) {
         const fields = extra.items.filter(pair => !['operation', 'entity', 'identity'].includes(String(pair.key)));
         const key = fields[0]?.key;
         const value = fields.at(-1)?.value ?? fields.at(-1)?.key;
         if (isNode(key) && key.range && isNode(value) && value.range) {
-          fragment = rawYaml.slice(normalizedOffset(rawYaml, yaml, key.range[0]), normalizedOffset(rawYaml, yaml, yamlValueEnd(value) ?? value.range[1]));
-          uncertain = fields.length > 1;
+          const end = yamlValueEnd(value) ?? value.range[1];
+          const limit = beforeComment(extra.srcToken, end, key.range[0]);
+          fragment = rawYaml.slice(normalizedOffset(rawYaml, yaml, key.range[0]), normalizedOffset(rawYaml, yaml, limit)).trimEnd();
+          uncertain = fields.length > 1 || limit < end;
         }
       }
     }
