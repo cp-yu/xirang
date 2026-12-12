@@ -1,6 +1,6 @@
 ---
-change: status-required-corrections
 entity: confirmed-design-record
+change: status-required-corrections
 semanticModelFingerprint: 737de90c05b82ca781c294780c86d0e8fd82c6feb0de4f0c0a3e51af627e7bc2
 ---
 schemaVersion: 4
@@ -321,6 +321,11 @@ entries:
     nature: normative
     decision: accepted
     content: 用户同意在本次 Change 内将 status-command、artifact-workflow-commands、quality-aware-instructions、list-command、quality-writeback、design-record-operations 这六个 Contract 整理为 4+N 业务规格，按机制组织、去除同层重复、补齐关键验收案例。保持 identity 和层级关系以及未受本次设计影响的原有承诺，不扩至无关旧版 Contract。
+  - identity: task-identity-and-markup
+    nature: normative
+    decision: accepted
+    content: |
+      用户裁定「是的，1B2A」。G、R 各组内按数字编号去重，禁止前导零；G1 与 G01 不得同时存在，R 编号同理。按 Markdown 解析器识别的节点及源码区间区分结构和示例：只在实际列表项和普通正文区域检查任务标记，不从代码、注释内部恢复任务含义。跨行代码或注释尾部再接说明文字也不改变其内部示例的性质。真实正文中错误缩进的复选框和结构字段不得被吞作普通续行、跳过原因或验证内容。
 structure:
   elements:
     - identity: status-command
