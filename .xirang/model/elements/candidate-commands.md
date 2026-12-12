@@ -48,12 +48,9 @@ candidate status SHALL 只读报告 active workspace 是否存在及存在时的
 
 ### Section: Candidate validation SHALL 确定性且只读
 
-`xirang candidate validate` SHALL 在不写入任何 workspace file 的情况下，对 `build.md`、覆盖结果 `record-coverage.json` 与四个 Candidate 分区执行 canonical representation 校验，对 Candidate 模型执行与 Semantic Model 一致的 Semantic Closure validation。`record-source.md` SHALL 按原始 UTF-8 Record 格式校验并保留精确字节，允许 Record 接受的换行。Candidate 与其受管理祖先（含 `.xirang`）须为真实目录。校验在读取这些路径下的内容前拒绝符号链接；提升在进入恢复或写入前同样拒绝链接形式的 `.xirang`。来源快照路径不允许符号链接或非普通文件；在写入 Candidate 覆盖结果与复制快照前即拒绝这种路径，以免之后校验才发现。`record-source.md` 和 `record-coverage.json` 均须为普通文件，必须成对存在或都不存在。覆盖记录成功后、复制来源前的中间状态可以存在，但没有来源快照就不返回 review digest，也不能提升。两份制品俱全时 SHALL 校验覆盖结果对应该快照的精确字节与当前 Candidate 四分区单元的精确路径及字节，并将快照的已确认结构逐字段与 Candidate 比对；结构对象缺失、已确认字段不一致或 `removed: true` 对象仍存在时报告差异。valid result SHALL 包含绑定精确 reviewed bytes 的 SHA-256 `reviewDigest`。其输入涵盖 `candidate.yaml`、`build.md`、四分区的 Candidate 单元及存在的来源和覆盖文件，绑定文件路径及原始字节；Formal 对比与差异输出不参与。
+`xirang candidate validate` SHALL 只读校验 `candidate.yaml`、`build.md`、四分区的规范表示与完整语义闭包。Candidate 可没有来源快照，或仅有一份 `records/<原始文件名>`。来源身份只由快照原名表达，`candidate.yaml` 不含来源字段。按 Record 的文件名规则和精确大小写识别，按 UTF-8 原始字节解析，允许来源格式接受的换行。必须是合法 Build 上下文。将每个已确认结构对象和明确字段与 Candidate 比对，`removed: true` 必须不存在。对象缺失、字段不符、删除未落实均报告具体差异。
 
-- **覆盖凭据没有来源快照**
-
-  - Candidate 只有覆盖凭据，来源尚未复制或后来被移除
-  - 校验报告缺少来源，不交付 digest。提升保留当前 Candidate、活动来源与正式模型，不创建 Build history。
+在 Windows、macOS、Linux 上 SHALL 通过 Node.js 路径组件定位，校验受管根、祖先与包含关系，读取前拒绝符号链接（含悬空符号链接）、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件。提升在恢复或写入前也须拒绝符号链接形式的 `.xirang`。此处的 no-symlink 规则不承诺拒绝具有多个硬链接的普通文件。有效结果的 SHA-256 `reviewDigest` 绑定 Candidate 内所有文件的相对路径与原始字节，包括元数据、`build.md`、四分区和存在的快照，不含 Formal 比较或差异输出。无效输入不交付可提升的 digest。
 
 - **Valid Candidate 生成 review digest**
 
@@ -74,14 +71,9 @@ candidate status SHALL 只读报告 active workspace 是否存在及存在时的
   - Candidate、formal model 与 history 下的 bytes SHALL 保持不变
 
 - **来源绑定 review digest**
-
-  - Candidate 包含由 Build 复制的确认记录快照与覆盖结果
-  - 按各自格式校验并将二者精确字节纳入 reviewDigest；任一字节改变使 digest 改变，校验不写文件。
-
-- **覆盖结果与快照或 Candidate 不对应**
-
-  - 覆盖记录后 Candidate 单元或来源快照字节发生变化
-  - validation 报告覆盖过期并失败，不交付 digest。
+  - Windows 项目中，来源 `Design.md` 使用 CRLF，快照在 `records` 的直接子文件中保留同一名称和字节。改名或将 CRLF 改为 LF 后，即使内容仍有效也得到不同 digest。macOS 和 Linux 遵循相同规则。
+- **拒绝多份或不安全的快照**
+  - `records` 下同时出现 `a.md` 与 `b.md`，或 `a.md` 是指向外部的符号链接，校验失败，不读取链接目标，不允许提升。
 
 - **快照结构与 Candidate 不一致**
 
@@ -112,7 +104,7 @@ candidate status SHALL 只读报告 active workspace 是否存在及存在时的
 
 ### Section: Candidate promotion SHALL 保留 history 并原子替换 formal source
 
-Promotion 在替换 formal source 前 SHALL 创建包含 `build.md`、存在时的已确认设计来源快照与覆盖结果、promotion metadata 与完整 previous model 的 immutable `.xirang/history/builds/<build-id>/` entry，然后以一个可恢复 transaction 替换完整 formal 分区。promotion 全部成功后，若覆盖结果所指的活动 Build Record 字节与已提升的来源快照完全一致，SHALL 删除该活动 Record；不一致、缺失或 promotion 失败时 SHALL 保留活动 Record 并报告其状态。字节核对与删除须保护其他 Xirang CLI 写操作，不处理非 CLI 进程的并发写入。Candidate 提升中断后的自动恢复以事务受管目录未被人为替换为符号链接为前提；已有的受管路径安全检查仍适用。
+Promotion 在替换正式模型前 SHALL 创建不可变 `.xirang/history/builds/<build-id>/` 条目，包含 `build.md`、存在时的原名快照 `records/<原始文件名>`、提升元数据和完整 previous model。以可恢复事务仅替换正式四分区。成功后，按快照的精确名称在互斥保护内比对并仅清理与已提升快照逐字节一致的活动 Build Record。缺失、不同或无法安全清理时报告实际状态，不删除其他版本。提升失败不清理来源。并发保护限 Xirang CLI 写操作，自动恢复要求事务受管目录未被外部替换为符号链接。
 
 - **Promotion 成功**
 
@@ -144,7 +136,7 @@ Promotion 在替换 formal source 前 SHALL 创建包含 `build.md`、存在时�
 - **来源只进入 history**
 
   - 带确认记录来源的 Candidate 成功 promotion
-  - history 保留该精确来源与覆盖结果，formal target 仍仅由四个规范分区组成，不把二者作为运行时语义。
+  - history 下的 records 保留原名和精确字节，正式模型只有四个规范分区。
 
 - **提升后清理一致的活动记录**
 

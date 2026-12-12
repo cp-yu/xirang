@@ -23,12 +23,12 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 |---|---|
 | `artifacts/` | proposal、semantic-delta、design、tasks |
 | `model/` | context、authoring、business-specification、decomposition、decomposition-authoring |
-| `records/` | use、write、compile、coverage |
-| `explore/` | summary |
-| `propose/` | drafting、closing |
+| `records/` | use、write、compile |
+| `explore/` | summary、return |
+| `propose/` | drafting、closing、revision |
 | `build/` | authoring、review、promotion |
 | `snack/` | reconcile |
-| `apply/` | design-revision、partial-review、implementation、repeated-failure、output |
+| `apply/` | partial-review、implementation、repeated-failure、output |
 | `quality/` | review、review-findings、correction-review、reach、open-ended-reach、optimization、optimization-failure、wording-clarification、seal、cli、recovery |
 | `testing/` | test-quality |
 | `debugging/` | diagnosis |
@@ -43,7 +43,7 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 
 此前平铺交付的 31 个 `.xirang/references/xirang-*.md` 文件名 SHALL 作为显式清理清单登记在同步器中。update 时，清单内文件仅在带有 Xirang 托管标记或内容与已登记的已知版本一致时删除；清单外文件、不满足受管依据的同名文件以及 `.xirang/references/` 顶层的用户文件一律保留。
 
-完整专项指导 SHALL 覆盖模型导航、语义写作及业务规格、结构分解及方法编写、证据与测试质量、外部系统、配置修改、Design Record、Quality 与恢复。Design Record 指导 SHALL 按动作分为四份：`records/use.md` 承载使用记录（读取、面向用户呈现、记录决定与 Summary 门禁），开始使用记录时以及 Propose、Build 进入时读取；`records/write.md` 承载写入记录（确认即记录、条目写入标准、写入协议），需要写入或修订记录时读取；`records/compile.md` 承载编译记录（Change 记录选择与绑定、写作规则），选择、绑定记录或把记录编入 Change 或 Candidate 时读取；`records/coverage.md` 承载覆盖门禁，在收尾的覆盖检查时读取。Explore 不读取编译与覆盖指导。把记录复制为 Candidate `record-source.md` 的规则仅 Build 使用，由 `build/review.md` 承载。共享语义写作指导规定当前状态、Declaration/Contract 边界、Section/Acceptance Case 与源意图忠实性；质量协作指导引用证据与测试质量指导，规定 Review 证据判定、角色委派、意见、Seal 与恢复。common 承载配置使用核心（context 读取与 hook 作用范围）；写制品才需要的配置规则由 `configuration/use.md` 承载，主 Agent 编写或修订受工作流管理的文档前读取；用户修改请求按需读取 `configuration/edit.md`。
+完整专项指导 SHALL 覆盖模型导航、语义写作及业务规格、结构分解及方法编写、证据与测试质量、外部系统、配置修改、Design Record、Quality 与恢复。Design Record 指导 SHALL 按动作分为三份：`records/use.md` 承载使用记录（读取、面向用户呈现、记录决定与 Summary 门禁），开始使用记录时以及 Propose、Build 进入时读取；`records/write.md` 承载写入记录（确认即记录、条目写入标准、写入协议），需要写入或修订记录时读取；`records/compile.md` 承载编译记录（Change 记录选择与绑定、写作规则），选择、绑定记录或把记录编入 Change 或 Candidate 时读取。Explore 不读取编译指导。把记录原名复制到 Candidate 的 `records/` 的规则仅 Build 使用，由 `build/review.md` 承载。共享语义写作指导规定当前状态、Declaration/Contract 边界、Section/Acceptance Case 与源意图忠实性；质量协作指导引用证据与测试质量指导，规定 Review 证据判定、角色委派、意见、Seal 与恢复。common 承载配置使用核心（context 读取与 hook 作用范围）；写制品才需要的配置规则由 `configuration/use.md` 承载，主 Agent 编写或修订受工作流管理的文档前读取；用户修改请求按需读取 `configuration/edit.md`。
 
 `testing/test-quality.md` SHALL 以 Evidence and Test Quality Guidance 为标题，作为证据与测试质量的唯一出处：承载什么算可信证据（对情况结果的观察，该情况失守时会显示出来）、默认以一次性检查验证而只在回归保护值得持续维护时新增持久测试，以及新增或修改持久测试时的品质原则与维护规则。其他 skill、内部 Agent 制品、reference 与共享片段引用它，不重复描述；路径不变，现有入口无需改动。
 
@@ -78,6 +78,8 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 `implementation/code-retirement.md` SHALL 以 Expected Semantic Model 为依据按职责而非整个文件判断去留。目标明确移除的承诺，其专用实现、入口和 fallback 随本次 Change 移除；不以迁移未完、未来退出条件或假想消费者保留旧行为。仍承担其他有效承诺的部分保留。内部旧路径无剩余职责且调用证据支持时可在范围内移除。已发布接口在仓库中无调用方，不证明外部无人依赖；当前 Change 已明确授权相应的不兼容变更则按授权执行，无须重复询问，否则先说明影响，由用户决定。读取条件为现有职责全部或部分不再属于其当前实现位置、需要判断旧位置还剩什么。旧要求可能仍在 diff 未显示的位置被陈述：选择新旧要求会导致不同动作的场景，对按旧要求行事或按新要求行事的每个角色或组件，沿其实际入口追踪到它最终加载或运行的全部内容，对齐仍给出旧指令的位置，并验证该场景，而不只验证新路径。核查结论须以决定该场景结果的实际加载或运行内容为依据，未查到的部分作为证据缺口报告。
 
 移除功能承诺不授权迁移、覆盖或删除已有用户数据。Change 已明确约定数据处置的对象、范围与结果时按约定实现，无须重复询问；未约定就保持数据不动，只有因此无法实现目标时才提出缺口请用户裁决。
+
+`explore/return.md` SHALL 只由 Propose 或 Apply 需要设计探索的触发处直接加载。`propose/revision.md` 定义已有 Change 的修订策略。新装和更新都须从实际入口可达，按显式文件清单同步和清理受管指导，保护非受管文件。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -119,13 +121,13 @@ Windows/POSIX 均能按项目根定位同一 reference。
 
 #### Acceptance Case: Design Record 指导按用途载入
 
-Explore 讨论设计时读取 `records/use.md`，记录用户确认时另读 `records/write.md`，不取得写作规则、覆盖门禁或绑定规则。Propose 进入时只读 `records/use.md`；发现 Change-context 记录需要选择、绑定或编译时读 `records/compile.md`；收尾覆盖检查时读 `records/coverage.md`。Build 进入时读 `records/use.md`，编译记录前读 `records/compile.md`，校验与审阅阶段读 `records/coverage.md`，复制 `record-source.md` 的规则只出现在 `build/review.md`。
+Explore 按需读取使用和写入指导。Propose、Build 在需要选择或编译来源时读 `records/compile.md`。复制原名快照的规则只在 `build/review.md` 维护。
 
 #### Acceptance Case: 按组子目录交付
 
-至少配置一种 Agent 工具时，setup 或 update 交付全部 52 份分组 reference（含 `.xirang/references/debugging/diagnosis.md`、`.xirang/references/implementation/code-retirement.md`、`.xirang/references/implementation/external-systems.md`、`.xirang/references/quality/correction-review.md`、`.xirang/references/apply/implementation.md`、`.xirang/references/apply/repeated-failure.md`、`.xirang/references/implementation/coding.md`、`.xirang/references/quality/open-ended-reach.md`、`.xirang/references/experiments/routing.md` 与 `.xirang/references/configuration/use.md`）。Propose 起草阶段的指导位于 `.xirang/references/propose/drafting.md`，四分区差量写作指导位于 `.xirang/references/artifacts/semantic-delta.md`；`.xirang/references/` 顶层不再生成 `xirang-*.md` 受管文件。Windows 与 POSIX 上得到相同的组目录与文件名，生成正文中的引用均为 POSIX 记法。
+至少配置一种 Agent 工具时，setup 或 update 交付全部 45 份分组 reference（含 `.xirang/references/debugging/diagnosis.md`、`.xirang/references/implementation/code-retirement.md`、`.xirang/references/implementation/external-systems.md`、`.xirang/references/quality/correction-review.md`、`.xirang/references/apply/implementation.md`、`.xirang/references/apply/repeated-failure.md`、`.xirang/references/implementation/coding.md`、`.xirang/references/quality/open-ended-reach.md`、`.xirang/references/experiments/routing.md` 与 `.xirang/references/configuration/use.md`）。Propose 起草阶段的指导位于 `.xirang/references/propose/drafting.md`，四分区差量写作指导位于 `.xirang/references/artifacts/semantic-delta.md`；`.xirang/references/` 顶层不再生成 `xirang-*.md` 受管文件。Windows 与 POSIX 上得到相同的组目录与文件名，生成正文中的引用均为 POSIX 记法。
 
-`xirang setup --tools none` 只交付 18 份公共参考（含默认结构分解指导、默认保证边界指导 `.xirang/references/quality/reach.md`、`.xirang/references/implementation/external-systems.md` 与 `.xirang/references/configuration/use.md`），不交付 Propose 等阶段专属参考（如 `quality/correction-review.md`），不安装任何工具 skill。无工具工作区的 update 不扩展交付范围。
+`xirang setup --tools none` 只交付 17 份公共参考（含默认结构分解指导、默认保证边界指导 `.xirang/references/quality/reach.md`、`.xirang/references/implementation/external-systems.md` 与 `.xirang/references/configuration/use.md`），不交付 Propose 等阶段专属参考（如 `quality/correction-review.md`），不安装任何工具 skill。无工具工作区的 update 不扩展交付范围。
 
 #### Acceptance Case: 旧平铺文件清理
 
@@ -164,3 +166,7 @@ Explore 讨论设计时读取 `records/use.md`，记录用户确认时另读 `re
 #### Acceptance Case: 收归后起草入口仍加载旧指导
 
 决策分级收归 common 后，Propose 入口已引用共享分级，但起草 `design.md` 时经 `propose/drafting.md` 加载的 `artifacts/design.md` 仍要求“重大架构权衡先询问用户”。Apply 从 Propose 的实际入口追到该制品指导，在首次送审前发现并对齐。对齐后，用户已确认“持久化后才回报成功”、项目证据表明异步确认不满足该约束时，Propose 直接记录同步确认的选择及依据；真正未决的取舍才交给用户。
+
+#### Acceptance Case: 返回探索按需加载
+
+独立进入 Explore 只使用完整入口。Propose 成文中与 Apply 实施中遇到待探索问题时，都从发起处读取同一份 `explore/return.md`。选项和影响已清楚时直接请用户裁决，不加载返回指导。

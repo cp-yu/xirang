@@ -11,7 +11,7 @@ definition: Change Closure 是结束活动 Change 的阶段：默认验证或显
 
 ### Section: 原样归档 Change 制品
 
-Archive SHALL 在适用门禁通过后原样移动 active Change directory，SHALL NOT 创建、重算、校验或覆盖任何 View presentation artifact。绑定到该 Change 的 Record SHALL 在默认交付、`--quick` 与 `--abandon` 中随 Change 一起原样封存并离开活动记录；Archive SHALL NOT 检查这些 Record 的覆盖或落实情况，Record 落实由 Formation 与 Apply 入口保证。
+Archive SHALL 在适用门禁通过后原样移动 active Change directory，SHALL NOT 创建、重算、校验或覆盖任何 View presentation artifact。绑定到该 Change 的 Record SHALL 在默认交付、`--quick` 与 `--abandon` 中随 Change 一起原样封存并离开活动记录；归档只核对移动所需的绑定和路径，不复核 Record 的落实情况。
 
 - **Change 不含持久化呈现结果**
 
@@ -25,8 +25,8 @@ Archive SHALL 在适用门禁通过后原样移动 active Change directory，SHA
 
 - **绑定 Record 随 Change 封存**
 
-  - Change 绑定 r1，r1 的覆盖结果已过期
-  - 任一归档模式都将 r1 随 Change 原样封存，不因覆盖过期而拒绝或提示
+  - Change 绑定 r1，另有未绑定的 r2
+  - 任一归档模式都将 r1 随 Change 原样封存，r2 保持活动。
 
 ### Section: 收束模式与授权
 

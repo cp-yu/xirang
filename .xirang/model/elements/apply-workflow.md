@@ -65,30 +65,6 @@ Apply 在所有目标及 Required Corrections 完成、Seal 有效且仅获 Appl
   - recovery 完成
   - 修改后的 Change 状态 SHALL 重新接受 Change-level Review
 
-### Section: Apply 准备阶段按覆盖状态分流
-
-`xirang-apply-change` 的准备步骤 SHALL 在每次进入时（含恢复）从 `xirang status --change "<name>" --json` 读取每份绑定记录的覆盖状态，并在任何实现编辑前分流：覆盖为 missing 或 stale 时停止实现，告知用户需返回 Propose，经同意后转入；报告相关 drift 时停止并先与用户解决设计；全部为 current 且无相关 drift 时继续。用户在 Apply 中要求或裁定设计修改时，模板 SHALL 指示先呈现简短设计变更摘要，说明改了什么、影响哪些 Section 或决策，并等待用户确认后才更新记录、修改 Change 制品或继续实现；对已呈现读法（如 Review QUESTION）的裁定本身即构成授权，不再询问。随后先更新记录；改动局限于其点名的 Section 时，按 `.xirang/references/apply/design-revision.md` reference 完成定点修订后继续 Apply，否则经用户同意转入 Propose 更新 Change 与覆盖，然后重新进入 Apply。模板 SHALL NOT 在入口核对中自行重做覆盖检查，也 SHALL NOT 在交给 Review 前追加该核对；定点修订按 Propose 职责重新保存覆盖，不属于入口核对。
-
-- **恢复时覆盖过期**
-
-  - 恢复 Apply，status 报告某绑定记录为 stale
-  - 模板停止在实现前，指示告知用户需回到 Propose，经同意后转入
-
-- **覆盖均为当前**
-
-  - status 报告全部绑定记录为 current 且无相关 drift
-  - 模板继续既有准备与实现流程
-
-- **局部裁定走定点修订**
-
-  - Apply 中用户对一个 QUESTION 裁定采用较窄读法，修改只涉及一个 Section
-  - 模板记录裁定，不再另行请求确认，按定点修订 reference 改写该 Section 并重新保存覆盖，随后继续 Apply，不进入 Propose 整份流程
-
-- **用户提出的设计修改先确认摘要**
-
-  - Apply 中用户要求改用一种未作为读法呈现过的方案，修改只涉及一个 Section
-  - 模板先呈现设计变更摘要并等待确认；确认后记录并按定点修订 reference 改写该 Section，随后继续 Apply
-
 ### Section: 记录 Change 基线
 
 Apply SHALL 在准备阶段之后、实施循环之前运行 `xirang quality baseline "<name>" --json`；基线取自实际工作的 checkout；已在该 checkout 记录时只核对，不因 HEAD 推进而覆盖。CLI 列出未提交路径时，Agent 询问用户把它们纳入基线或停止 Apply，只在用户选择纳入后以 `--include-dirty` 重新运行，且不改动这些文件。恢复时再次运行同一命令：返回已记录基线则继续；报告当前分支或 checkout 与基线不符时停止，在基线记录的 checkout 中恢复，不重新记录或改写基线。自查与送审前需要本 Change 的改动范围时，以 `xirang workspace changed-files "<name>"` 取得基线到 HEAD 的已提交改动与未提交改动。
@@ -111,3 +87,7 @@ Apply SHALL 在准备阶段之后、实施循环之前运行 `xirang quality bas
 Apply 期间主 Agent 的每次提交（目标组保存、Required Corrections 修正、Opt 结果、完成后反思等）SHALL 按 `xirang config project --read git.commitGuide` 输出的指导编写提交说明；该配置未设置或文件不可读时按常规约定撰写简洁说明。框架不规定提交说明的格式。
 
 Apply skill 正文在 workflow-managed writes 指导后包含：Write every commit message in Apply by the guide from `xirang config project --read git.commitGuide`. Seal 不另行要求将 Quality JSON 交 Git handoff；Apply 输出仍禁止切换分支或删除 worktree，不分派 Archive 的 Git 职责。
+
+### Section: 按问题性质转入探索或修订
+
+`xirang-apply-change` SHALL 在全局工作规则中区分直接裁决、需要设计探索和 Change 修订。需要探索时直接加载 `.xirang/references/explore/return.md`，无需探索时不触发。取得用户设计裁决或需修订时转 Propose。适用范围包括实验、Review、恢复和修正。返回时检查整个 Change 就绪性、当前 checkout、基线和证据，按修订后的目标重评实施进度。只有获准且仍适用的工作可以继续。

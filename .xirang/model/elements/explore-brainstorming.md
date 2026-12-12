@@ -4,14 +4,14 @@ identity: explore-brainstorming
 kind: element
 parent: design-exploration
 title: Explore Brainstorming
-definition: Explore Brainstorming 定义 Explore 的设计澄清流程：通过项目证据、一次一问、方案比较和分段确认完善中间设计，委托必要的可行性实验并维护设计记录，交付 Design Summary。它不承担完整 Change 成文或正式项目实现。
+definition: Explore Brainstorming 通过项目证据、一次一问、方案比较和分段确认完善中间设计，按需委托可行性实验并维护设计记录。独立入口包含完整流程和 Design Summary，返回入口聚焦当前问题。
 ---
 
 ## Specification
 
 ### Section: Explore 必须执行 brainstorming checklist
 
-Explore 阶段 SHALL 按当前问题和有效上下文组织 brainstorming checklist，覆盖适用的设计职责：探索项目上下文（evidence-first）、提供 visual companion（如果需要）、一次一问澄清需求、提出 2-3 个方案并对比权衡、分段呈现设计并逐段确认、生成 Design Summary。
+独立进入 Explore 时 SHALL 按当前问题和有效上下文组织 brainstorming checklist，覆盖适用的设计职责：探索项目上下文（evidence-first）、提供 visual companion（如果需要）、一次一问澄清需求、提出 2-3 个方案并对比权衡、分段呈现设计并逐段确认、生成 Design Summary。
 
 - **完整 brainstorming 流程**
 
@@ -158,7 +158,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 ### Section: Design Summary 生成
 
-Explore SHALL 在设计确认和机制自查后生成 conversation-only Design Summary。自查 SHALL 用适用的边界或竞争事件序列检验不变量、时序与失败行为；能依据已确认设计修正的表达或推导错误由 Agent 修正，需要新决策时按共享决策分级处理，属于用户裁决的询问用户。Summary SHALL 保留决策的条件、数值、例外、时序与关键验收结果，区分确认、推荐、未决与用户明确排除的范围；当前目标依赖的未决决策不得以 Agent 自行延期方式放行。复杂语义模型变更 SHALL 明确记录适用的 decisions；窄修改 SHALL 至少汇总 problem、impact scope、approach 与 verification method；natural-language prose SHALL 跟随用户语言，canonical tokens、paths 与 commands SHALL 保持 canonical。 存在已确认设计记录时，输出前 SHALL 完整重载并完成冲突裁决、受影响结论重查；未决冲突与过期检查不能放行 Summary。
+独立 Explore SHALL 在设计确认和机制自查后生成 conversation-only Design Summary。自查 SHALL 用适用的边界或竞争事件序列检验不变量、时序与失败行为；能依据已确认设计修正的表达或推导错误由 Agent 修正，需要新决策时按共享决策分级处理，属于用户裁决的询问用户。Summary SHALL 保留决策的条件、数值、例外、时序与关键验收结果，区分确认、推荐、未决与用户明确排除的范围；当前目标依赖的未决决策不得以 Agent 自行延期方式放行。复杂语义模型变更 SHALL 明确记录适用的 decisions；窄修改 SHALL 至少汇总 problem、impact scope、approach 与 verification method；natural-language prose SHALL 跟随用户语言，canonical tokens、paths 与 commands SHALL 保持 canonical。 存在已确认设计记录时，输出前 SHALL 完整重载并完成冲突裁决、受影响结论重查；未决冲突与过期检查不能放行 Summary。
 
 - **Semantic Model Design Summary**
 
@@ -171,8 +171,8 @@ Explore SHALL 在设计确认和机制自查后生成 conversation-only Design S
 
   - summary 完成
   - SHALL 保留在 conversation
-  - 用户未同意越过 Explore 的阶段计划时，呈现后停止，SHALL 由用户显式触发 propose
-  - 用户已同意越过 Explore 的阶段计划时，告知阶段转变并按计划继续进入 Propose
+  - 仅授权 Explore 时，呈现后停止，SHALL 由用户显式触发 propose
+  - 授权范围已越过 Explore 时，告知阶段转变并按计划继续进入 Propose
 
 - **复杂变更的 Design Summary 格式**
 
@@ -211,7 +211,7 @@ Explore SHALL 在设计确认和机制自查后生成 conversation-only Design S
 
 ### Section: Explore 捕获边界保持 Contract 为可观察行为
 
-Explore 在已有 change 上发现 insight 时 SHALL 以 Semantic Model 分类 future capture target：Element Contract 变化进入宿主 Element 的 Contract，graph facts 进入 Semantic Delta，implementation decisions 进入 scaffolding；Explore 不直接编写这些最终制品。当前设计经 CLI 进入中间设计记录，显式区分 pending、accepted、excluded；这只是中间依据，不改变最终 capture target，也不授权直接写 Contract 或 Change。
+独立 Explore 在已有 change 上发现 insight 时 SHALL 以 Semantic Model 分类 future capture target：Element Contract 变化进入宿主 Element 的 Contract，graph facts 进入 Semantic Delta，implementation decisions 进入 scaffolding；Explore 不直接编写这些最终制品。当前设计经 CLI 进入中间设计记录，显式区分 pending、accepted、excluded；这只是中间依据，不改变最终 capture target，也不授权直接写 Contract 或 Change。
 
 - **Contract decision 进入宿主 Contract**
 
@@ -269,7 +269,7 @@ Explore 在已有 change 上发现 insight 时 SHALL 以 Semantic Model 分类 f
 
 ### Section: Explore 使用 todo 跟踪流程
 
-`xirang-explore` 的 skill 正文 SHALL 在 todo 工具可用时要求：读取项目 context 前创建唯一的 brainstorming checklist，覆盖 context、适用的 visual decision、一次一问、方案比较、分段确认、自查、Summary 审查与交接，并在每个适用阶段完成时更新。该 checklist 只表示对话流程进度，不授权 main explore agent 创建、编辑或删除项目文件。
+`xirang-explore` 的 skill 正文 SHALL 在独立进入且 todo 工具可用时要求：读取项目 context 前创建唯一的 brainstorming checklist，覆盖 context、适用的 visual decision、一次一问、方案比较、分段确认、自查、Summary 审查与交接，并在每个适用阶段完成时更新。该 checklist 只表示对话流程进度，不授权 main explore agent 创建、编辑或删除项目文件。
 
 ### Section: 仅在结构设计中应用项目拆分指导
 
@@ -320,3 +320,5 @@ Explore 指导 SHALL NOT 暗示 Explore 可直接编写完整 Change 或落实�
   - Agent 读取 `explore/summary.md` 并按其总结关口检查后再呈现 Summary
 
 提示词 SHALL 在组合后的上下文中保持精简；在适用位置表达关键判断与边界，复用已有规则，不将同一原则在各阶段重复展开，也不把每个例子或推论都变成独立指令。
+
+Propose 和 Apply 返回探索时 SHALL 从发起位置直接使用 `explore/return.md`。仅针对待解问题履行适用的判断、确认、记录和证据要求，无需独立入口的清单、全套制品重读和总结流程。独立 Explore 不加载返回指导。

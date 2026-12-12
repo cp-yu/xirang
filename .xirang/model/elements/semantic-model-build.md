@@ -336,33 +336,22 @@ Semantic Model Build SHALL 在 Modeling Decision Gate 与首次 Candidate hierar
 
 ### Section: 复用确认记录形成 Candidate
 
-Semantic Model Build SHALL 使用统一中间设计记录格式及共享写作、确认权和覆盖规则，实例与 Change 记录隔离。用户确认即授权记录，只报告局部变更；记录容纳当前设计及显式决策状态，不将旧格式或 pending 当作确认。
-
-存在记录时重载、调和冲突，仅将已采纳且适用的规范内容编写为 Candidate；拆出条件、数值、例外、时序与原样正反例的原子细节，给出 Candidate 中的位置与摘录，经 xirang record coverage --candidate 记录。影响目标的 pending 问题先解决，不适用项说明理由；excluded 与 informative 保留必要依据，不强造义务。结构部分与 Candidate 逐字段比对。用户例子写为具体验收内容，不能泛化。
-
-无记录时 build.md 的授权范围须声明用户豁免或本次无 normative 内容，未声明阻塞 promotion readiness，不创建空记录。沿用 Candidate review、digest、promotion 与 history，不增加 Design Summary 门禁；覆盖记录后才复制记录来源。
+Build SHALL 使用独立的 Build Record，按共享的写作与确认规则维护设计。对照完整最新 Record 直接核对适用的已确认承诺，保留条件、数值、时序、例外和正反例的具体验收结果。先解决影响目标的 pending 决策、遗漏和矛盾，不适用或无影响项说明理由。excluded 和 informative 只保留必要依据。CLI 比对已确认结构，Agent 判断语义忠实性。不存在来源时须在 `build.md` 写明用户豁免或无规范性确认，不创建空记录。
 
 ### Section: 复制记录来源后确认精确 Candidate
 
-Build SHALL 在覆盖结果经 CLI 记录后，将活动记录的精确字节复制为 active Candidate 的 `record-source.md`，不通过专门的 CLI 交接命令。无论首次复制或恢复已有 Candidate，复制前 SHALL 验证 Candidate 路径经过的目录真实存在且不是链接，目的文件缺失或为非链接的普通文件；不符即停止，既不改路径，也不写入链接目标。复制不直接写入已有目标文件；合法的 UTF-8 来源使用 CRLF 时也原样复制；再以 `xirang candidate validate` 校验覆盖结果与该快照及 Candidate 对应、结构逐字段一致，并对带来源的最终 Candidate 执行既有独立审查与用户 digest 确认。请求最终确认前及确认后、调用提升前，Build SHALL 以覆盖中的文件名将当前活动 Record 与来源快照逐字节比较；缺失、不可读或不一致 SHALL 阻止提升，按当前来源重新取得适用覆盖、复制、确定性校验、独立审查与确认。复制后活动记录再变化时 SHALL 重新检查覆盖并重新复制。用户或 Agent 对 Candidate 的修订均使之前的独立审查和摘要确认失效；无 Record 时也适用，用户编辑不替代确认。源或目标变化使受影响覆盖与确认失效。活动记录在复制时保留；仅当 Candidate 成功提升且活动记录与已提升快照字节一致时清理，否则保留，Build 在提升后报告实际结果。豁免或无记录时 SHALL 跳过覆盖与复制并在 promotion readiness 前核对已声明的记录决策，SHALL NOT 跳过确定性校验或独立语义审查本身。来源快照与覆盖结果 SHALL 进入 history 而不进入正式模型。
+有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝符号链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。
 
-- **确认最终带来源版本**
+Build SHALL 对最终 Candidate 执行只读校验、独立审查和用户 digest 确认。有记录时在请求确认前和确认后调用提升前，以快照的精确文件名核对活动来源字节。缺失、不可读或不一致时停止，调和来源并按需重新复制、校验、审查和确认。用户或 Agent 修改了 Candidate、或 digest 改变时，原审阅和确认失效。无来源时核实记录决策，仍须校验、审查和确认。提升后核实 history 与来源清理结果，快照仅留在历史中。
 
-  - 覆盖已记录，活动记录被复制为来源快照
-  - candidate validate 通过后以带来源的最终 Candidate digest 完成审查与确认
+### Section: Key Acceptance Cases
 
-- **复制后记录又被修订**
+Build SHALL 以最终审阅版本和实际来源控制交接。
 
-  - 用户在复制后修订活动记录
-  - 重新检查覆盖并重新复制，旧 digest 与审查不再有效
+#### Acceptance Case: 审批期间活动记录变化
 
-- **来源校验失败**
+独立审查通过后用户修改了活动来源。即使 Candidate 未变，Build 也须暂停确认或提升，调和新版本并重新审查和确认。
 
-  - candidate validate 报告覆盖过期或结构不一致
-  - 阻塞 promotion readiness，活动记录保持不变
+#### Acceptance Case: 未完成快照
 
-- **豁免时跳过复制但不跳过校验**
-
-  - 来源已声明豁免或无记录
-  - 跳过覆盖与复制并在 promotion readiness 前核对 `build.md` 上的记录决策
-  - 确定性校验与独立语义审查仍照常执行
+已选定 Build Record，复制前中断。恢复时核对原始来源并完成安全复制，未带快照的预检 digest 不得用于此次交付。

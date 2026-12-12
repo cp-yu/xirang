@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 13,
+  "revision": 18,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -131,8 +131,57 @@
         "QUESTION [candidate-commands / Candidate validation SHALL 确定性且只读: «读取前拒绝链接、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件»] — “链接”可理解为既有 no-symlink 规则所指的符号链接，也可扩大到具有多个目录项的普通文件（硬链接）。按前者判断通过：src/core/candidate/validator.ts:173–225 在读取前拒绝符号链接，src/core/record/workspace.ts:156–166 对活动记录也检查普通文件。一次性只读虚拟文件系统检查中，符号链接未被读取且无摘要，普通文件和 nlink=2 的文件均被读取并得到相同摘要。若用户以硬链接复制快照，则 src/core/candidate/promotion.ts:76–92、250–253 对冻结文件的 chmod 也会影响同一 inode 的其他名称。建议明确本次只承诺拒绝符号链接，继续要求 Build 按 .xirang/references/build/review.md:51–53 独占创建临时文件并重命名发布；若要同时禁止硬链接，需另行明确多链接普通文件的拒绝条件。未在真实文件上执行权限修改。"
       ],
       "recordedRevision": 13
+    },
+    {
+      "reviewKind": "clarification",
+      "commit": "2d0f3b95c76c919c73bba68492ad717a2265c69b",
+      "basedOn": "957fd34c93be2d7fcc701e8ca6c51c6316fc9555",
+      "result": "PASS",
+      "summary": "用户选择 A，确认完整审查采用的 no-symlink 读法。仅明确 Candidate 及 Build 快照拒绝符号链接，不承诺拒绝多硬链接普通文件；独占临时文件复制与重命名发布不变。已核对绑定记录及 Change 措辞、CLI 校验和差异，无实现、测试、验收结果或验证方向变化。",
+      "findings": [],
+      "recordedRevision": 14
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "a53f791df36ec18fc59109ad8e304190b88e1d80",
+      "result": "PASS",
+      "summary": "累计 Opt 仅改变 Candidate 状态统计的内部实现及其测试。src/core/candidate/workspace.ts:157–188 对历史目录保留逐项 lstat、顶层目录计数与递归字节统计，不再生成和排序历史文件清单；206–258 保留 Candidate 分区清单、UTF-8 排序、基线和就绪状态。初始化发布前检查及符号链接拒绝行为保持有效。test/commands/candidate-status.test.ts:65–97 验证两份历史、嵌套快照和 previous 分区的精确字节数。四个相关测试文件共 23 项通过；真实工作区只读查询的两份历史、166939 字节与独立统计一致。未发现回归或未授权行为变化。复核前后 HEAD 一致；工作区已有未暂存的 Quality 文件变化，未纳入实现判断。",
+      "findings": [],
+      "recordedRevision": 17
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "inspection-1",
+        "baseCommit": "2d0f3b95c76c919c73bba68492ad717a2265c69b",
+        "resultCommit": "2d0f3b95c76c919c73bba68492ad717a2265c69b",
+        "summary": "完成 G1–G6 只读评估，无写入。保留符号链接边界，未发现需先修正的缺陷。",
+        "findings": [
+          "采纳历史统计不收集排序文件路径的建议：历史只用版本数和字节数，现有两个版本即产生 85 条未消费路径，可局部消除并保持逐项路径检查。",
+          "暂不分离提升时的可选展示计算：可减少指纹与 Diff 开销，但仅有局部计时，未证实端到端收益，改变三次校验共用的结果与错误路径风险不相称。",
+          "不缓存 G4 跨 Change 路由读取：未证实收益足以抵偿并发观察时点和错误归属变化风险。G1–G3、G6 未找到继续调整的具体收益。"
+        ],
+        "recordedRevision": 15
+      },
+      {
+        "opinionId": "history-statistics",
+        "baseCommit": "2d0f3b95c76c919c73bba68492ad717a2265c69b",
+        "resultCommit": "a53f791df36ec18fc59109ad8e304190b88e1d80",
+        "summary": "只在活动 Candidate 需要清单时收集和排序相对路径，历史用量统计沿用逐项类型检查和累加。补强嵌套目录及字节计数回归。",
+        "findings": [
+          "优化验证中历史文件相对路径生成由 4 次降为 0，活动候选保持 3 次。重新编译后对照实际 CLI 和磁盘，两个版本共 166939 字节。Linux 全量 2815 通过，2 跳过；无其他保留或撤销尝试。"
+        ],
+        "recordedRevision": 16
+      }
+    ]
+  },
+  "seal": {
+    "commit": "a53f791df36ec18fc59109ad8e304190b88e1d80",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "Linux 重新编译 CLI 后运行全量 Vitest（157 文件，2815 通过，2 跳过），改动源码 ESLint、Change 校验、真实 Candidate 历史统计与磁盘对照。未运行跨平台 CI 或模型行为对跑。",
+    "assessment": "G1–G6 已完成。完整审查通过；用户确认符号链接范围，澄清未改变承诺。只读评估后保留历史统计优化；累计改动已获绑定当前提交的独立增量 PASS，历史字节数、分区清单及路径拒绝行为证据仍适用。未决裁决与阻塞问题均已解决。"
+  }
 }
