@@ -63,6 +63,12 @@ function findDeclaration(models: SemanticModel[], identity: string): ElementDecl
   return undefined;
 }
 
+class RemovalQueryError extends Error {
+  constructor(message: string, readonly issues: ChangeDiagnostic[]) {
+    super(message);
+  }
+}
+
 export async function planRemove(
   projectRoot: string,
   identity: string,
@@ -78,8 +84,9 @@ export async function planRemove(
     throw new ArtifactError(compiled.diagnostics.map(issueMessage).join('\n'), compiled.diagnostics);
   }
   const target = compiled?.target ?? formal;
+  const issues = compiled?.diagnostics ?? diagnostics;
   const subject = findDeclaration([target, formal], identity);
-  if (!subject) throw new Error(`Element not found: ${identity}`);
+  if (!subject) throw new RemovalQueryError(`Element not found: ${identity}`, issues);
 
   const formalDependencies = dependencies(formal, subject.identity);
   const unresolved = dependencies(target, subject.identity);
@@ -95,7 +102,7 @@ export async function planRemove(
     handled,
     unresolved,
     requiredCount: unresolved.length,
-    diagnostics: compiled?.diagnostics ?? diagnostics,
+    diagnostics: issues,
   };
 }
 
@@ -130,9 +137,14 @@ export function registerPlanRemoveCommand(arch: Command): void {
         else console.log(renderRemovalPlan(result).trimEnd());
         process.exitCode = diagnostics.some(issue => issue.level === 'ERROR') ? 1 : 0;
       } catch (error) {
-        if (error instanceof ArtifactError) {
-          for (const issue of error.issues) reportIssue(issue, options.json, options.change ?? 'model');
-        } else diagnostic((error as Error).message);
+        if (error instanceof RemovalQueryError && error.issues.length && options.json) {
+          console.error(JSON.stringify({ code: 'COMMAND_ERROR', message: error.message, issues: error.issues }));
+        } else {
+          if (error instanceof ArtifactError || error instanceof RemovalQueryError) {
+            for (const issue of error.issues) reportIssue(issue, options.json, options.change ?? 'model');
+          }
+          if (!(error instanceof ArtifactError)) diagnostic((error as Error).message);
+        }
         process.exitCode = 1;
       }
     });

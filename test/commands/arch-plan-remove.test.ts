@@ -57,6 +57,35 @@ describe('arch plan-remove command', () => {
     expect(result.stderr).toContain('Element not found: ghost.id');
   });
 
+  it.each(['encoding', 'warning'])('keeps %s diagnostics when the subject is unknown', async kind => {
+    const args = ['arch', 'plan-remove', 'ghost.id'];
+    if (kind === 'encoding') {
+      const directory = await writeChangeDelta(root, 'damaged', {
+        'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ndefinition: New summary\n---\n',
+      });
+      await fs.writeFile(path.join(directory, 'proposal.md'), Buffer.from('one\ntwo\n\xff', 'latin1'));
+      args.push('--change', 'damaged');
+    } else {
+      await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'views/project.md'));
+    }
+    const code = kind === 'encoding' ? 'INVALID_PLAN_ENCODING' : 'ENTITY_PARTITION_MISMATCH';
+    const text = await runCLI(args, { cwd: root });
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    for (const result of [text, json]) {
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(result.stderr).toContain('Element not found: ghost.id');
+      expect(result.stderr).toContain(code);
+    }
+    const output = JSON.parse(json.stderr);
+    expect(output).toMatchObject({ code: 'COMMAND_ERROR', message: 'Element not found: ghost.id', issues: [{ code }] });
+    if (kind === 'encoding') {
+      expect(text.stderr).toContain('proposal.md:3');
+      expect(text.stderr).toContain('Source (base64):\n/w==');
+      expect(output.issues[0]).toMatchObject({ path: 'proposal.md', line: 3,
+        repair: { scope: 'base64', fragment: '/w==', agentPrompt: expect.any(String), template: expect.any(String) } });
+    } else expect(output.issues[0]).not.toHaveProperty('repair');
+  });
+
   it('keeps location and repair even when the target cannot be constructed', async () => {
     const directory = await writeChangeDelta(root, 'invalid-unit', { 'elements/new.id.md': '' });
     await fs.writeFile(path.join(directory, 'elements/new.id.md'), Buffer.from('---\ntitle: \xff\n---', 'latin1'));
