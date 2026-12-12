@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "filename": "apply-change-revision.md",
-  "sourceVersion": "6995128cdc5e68040a86ceb798d91352d6e091880ad10cce9e3b8b7d2a3c20db",
-  "targetFingerprint": "8ccb4e7f235fe6fa60583bf9d69e01ffee3bd1627e88eefca88f92bf0df4db8d",
-  "recordedAt": "2026-12-12T07:42:21.497Z",
+  "sourceVersion": "60728196b0116e93be3cf161ee4e2e22cfc32828aec46a66b4724dbb98dc5b62",
+  "targetFingerprint": "21b7c4a20fc06f73a452882029abb3d37b08ff02890dc0a0b0f31d3d899aaf5f",
+  "recordedAt": "2026-12-12T09:02:27.061Z",
   "entries": [
     {
       "identity": "continuous-apply-experience",
@@ -1288,7 +1288,7 @@
             "element": "candidate-commands",
             "section": "Candidate validation SHALL 确定性且只读"
           },
-          "quote": "在 Windows、macOS、Linux 上 SHALL 通过 Node.js 路径组件定位，校验受管根、祖先与包含关系，读取前拒绝链接、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件。提升在恢复或写入前也须拒绝链接形式的 `.xirang`。有效结果的 SHA-256 `reviewDigest` 绑定 Candidate 内所有文件的相对路径与原始字节，包括元数据、`build.md`、四分区和存在的快照，不含 Formal 比较或差异输出。无效输入不交付可提升的 digest。"
+          "quote": "在 Windows、macOS、Linux 上 SHALL 通过 Node.js 路径组件定位，校验受管根、祖先与包含关系，读取前拒绝符号链接（含悬空符号链接）、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件。提升在恢复或写入前也须拒绝符号链接形式的 `.xirang`。此处的 no-symlink 规则不承诺拒绝具有多个硬链接的普通文件。有效结果的 SHA-256 `reviewDigest` 绑定 Candidate 内所有文件的相对路径与原始字节，包括元数据、`build.md`、四分区和存在的快照，不含 Formal 比较或差异输出。无效输入不交付可提升的 digest。"
         },
         {
           "detail": "保留来源身份、快照和 Build history",
@@ -1350,7 +1350,7 @@
             "element": "semantic-model-build",
             "section": "复制记录来源后确认精确 Candidate"
           },
-          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
+          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝符号链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
         },
         {
           "detail": "reviewDigest 绑定快照路径与原始字节",
@@ -1358,7 +1358,7 @@
             "element": "candidate-commands",
             "section": "Candidate validation SHALL 确定性且只读"
           },
-          "quote": "在 Windows、macOS、Linux 上 SHALL 通过 Node.js 路径组件定位，校验受管根、祖先与包含关系，读取前拒绝链接、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件。提升在恢复或写入前也须拒绝链接形式的 `.xirang`。有效结果的 SHA-256 `reviewDigest` 绑定 Candidate 内所有文件的相对路径与原始字节，包括元数据、`build.md`、四分区和存在的快照，不含 Formal 比较或差异输出。无效输入不交付可提升的 digest。"
+          "quote": "在 Windows、macOS、Linux 上 SHALL 通过 Node.js 路径组件定位，校验受管根、祖先与包含关系，读取前拒绝符号链接（含悬空符号链接）、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件。提升在恢复或写入前也须拒绝符号链接形式的 `.xirang`。此处的 no-symlink 规则不承诺拒绝具有多个硬链接的普通文件。有效结果的 SHA-256 `reviewDigest` 绑定 Candidate 内所有文件的相对路径与原始字节，包括元数据、`build.md`、四分区和存在的快照，不含 Formal 比较或差异输出。无效输入不交付可提升的 digest。"
         },
         {
           "detail": "history/builds/<build-id>/ 下同名快照",
@@ -1460,7 +1460,7 @@
             "element": "semantic-model-build",
             "section": "复制记录来源后确认精确 Candidate"
           },
-          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
+          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝符号链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
         },
         {
           "detail": "恢复复制前核对路径",
@@ -1468,7 +1468,7 @@
             "element": "semantic-model-build",
             "section": "复制记录来源后确认精确 Candidate"
           },
-          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
+          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝符号链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
         },
         {
           "detail": "复制活动来源原始字节到 records/<原始文件名>",
@@ -1476,7 +1476,7 @@
             "element": "semantic-model-build",
             "section": "复制记录来源后确认精确 Candidate"
           },
-          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
+          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝符号链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
         },
         {
           "detail": "复制失败阻塞交付",
@@ -1484,7 +1484,7 @@
             "element": "semantic-model-build",
             "section": "复制记录来源后确认精确 Candidate"
           },
-          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
+          "quote": "有来源时，Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`，保留文件名大小写和换行。首次和恢复复制都先核对来源、祖先目录、受控目录与目的文件。目录必须真实，目标仅可缺失或为同名普通文件，拒绝符号链接、路径逃逸与额外来源。若已有来源与选定身份不同，先调和，不能擅自替换。只在已核实目录中独占创建临时文件后重命名发布，不通过目的文件写入，不从命令输出复写。失败或中断保留活动来源，未取得所需快照时不得将预检结果交付审阅。"
         },
         {
           "detail": "完整 Candidate 只读校验和独立审查",
@@ -1739,6 +1739,52 @@
             "acceptanceCase": "裁决已经满足"
           },
           "quote": "用户裁决与现有 Contract 和计划一致，但需要保留该裁决。Propose 更新 Record，核实已有承诺后交回，不制造语义差量。"
+        }
+      ]
+    },
+    {
+      "identity": "build-snapshot-link-scope",
+      "result": "covered",
+      "details": [
+        {
+          "detail": "读取前拒绝符号链接（含悬空符号链接）",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate validation SHALL 确定性且只读"
+          },
+          "quote": "读取前拒绝符号链接（含悬空符号链接）"
+        },
+        {
+          "detail": "此处的 no-symlink 规则不承诺拒绝具有多个硬链接的普通文件。",
+          "location": {
+            "element": "candidate-commands",
+            "section": "Candidate validation SHALL 确定性且只读"
+          },
+          "quote": "此处的 no-symlink 规则不承诺拒绝具有多个硬链接的普通文件。"
+        },
+        {
+          "detail": "拒绝符号链接、路径逃逸与额外来源",
+          "location": {
+            "element": "semantic-model-build",
+            "section": "复制记录来源后确认精确 Candidate"
+          },
+          "quote": "拒绝符号链接、路径逃逸与额外来源"
+        },
+        {
+          "detail": "Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`",
+          "location": {
+            "element": "semantic-model-build",
+            "section": "复制记录来源后确认精确 Candidate"
+          },
+          "quote": "Build SHALL 将唯一适用活动记录的精确原始字节复制到 Candidate 的 `records/<原始文件名>`"
+        },
+        {
+          "detail": "只在已核实目录中独占创建临时文件后重命名发布",
+          "location": {
+            "element": "semantic-model-build",
+            "section": "复制记录来源后确认精确 Candidate"
+          },
+          "quote": "只在已核实目录中独占创建临时文件后重命名发布"
         }
       ]
     }
@@ -2387,5 +2433,5 @@
       "value": null
     }
   ],
-  "checksum": "fd8e77c8f37fcdc067248aef6acca81fe17750d40f40e5b62140e8245f50b556"
+  "checksum": "9fc9269d005efa430859add8ce92766a739f3afa61cf54c590e6b014ec84a641"
 }

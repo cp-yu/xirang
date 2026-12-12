@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 11,
+  "revision": 13,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -113,6 +113,24 @@
         "CRITICAL [design D6: 完整指导保留在一个来源] — guidance/references/propose/revision.md:14–16 与 guidance/references/propose/closing.md:13–14 分别完整维护了校验失败阻塞、最多一轮修复和一次复检、不得借格式修复新增承诺、修复后复核语义，以及任务覆盖警告的处置规则。两条生成路径目前给出了相同的主要结果，但不是共享来源或触发提醒，违反 references-home / Business Logic 对同一完整规则唯一维护位置的要求。检查了生成的 .xirang/references/propose/revision.md:12–14 和 .xirang/references/propose/closing.md:13–14，确认重复进入实际工作面。普通校验与完整预览各有独立命令及审阅范围，应保留；共同的失败修复和警告处理规则可采用已有 guidance/fragments.md:63–64 的共享投影方式维护一次。此前 23c4aed1e10638d3b8bafcadc549f4c98a075cab 报告的普通修订缺少复检上限已修复；本项是修复时引入的重复维护问题，并非复检上限仍然缺失。"
       ],
       "recordedRevision": 11
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "957fd34c93be2d7fcc701e8ca6c51c6316fc9555",
+      "result": "PASS",
+      "summary": "复审确认 fb8c8e0155c1dc877d0570cbb52d579a996ce2a6 的两项 CRITICAL 均已解决。普通修订现在即使原本不打算编辑 design.md，也必须检查并补齐受影响的关键路径保证及验证方式；检查范围仍限于实际影响。完整收尾保留整单复核与预览。两条路径的计划一致性检查和校验处置均由 guidance/fragments.md:66–70 唯一维护，经 src/core/templates/guidance-templates.ts:34–36 投影至 .xirang/references/propose/revision.md:6–18 和 closing.md:6–18。已核对错误阻塞、复检上限、格式修复、任务覆盖警告、用户裁决及阶段 hook，未发现修正导致的回归。相关 4 个测试文件共 203 项通过；复审前后 HEAD 一致，工作区干净。",
+      "findings": [],
+      "recordedRevision": 12
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "957fd34c93be2d7fcc701e8ca6c51c6316fc9555",
+      "result": "PASS",
+      "summary": "已独立审查 G1–G6 的累计变更、目标 Contract、生成后的工作面及相关实现和测试。授权范围内的阶段往返、Propose 修订和 Apply 恢复、结构核对、Record Coverage 退役、Build 来源快照及历史保护均有可信证据支持。此前 Quality 记录中的阻塞问题在当前提交已解决。按既有 no-symlink 规则判断，未发现阻塞缺陷；硬链接的范围建议明确。首尾检查 HEAD 一致，工作区仅有未提交的 Quality 记录变化。",
+      "findings": [
+        "QUESTION [candidate-commands / Candidate validation SHALL 确定性且只读: «读取前拒绝链接、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件»] — “链接”可理解为既有 no-symlink 规则所指的符号链接，也可扩大到具有多个目录项的普通文件（硬链接）。按前者判断通过：src/core/candidate/validator.ts:173–225 在读取前拒绝符号链接，src/core/record/workspace.ts:156–166 对活动记录也检查普通文件。一次性只读虚拟文件系统检查中，符号链接未被读取且无摘要，普通文件和 nlink=2 的文件均被读取并得到相同摘要。若用户以硬链接复制快照，则 src/core/candidate/promotion.ts:76–92、250–253 对冻结文件的 chmod 也会影响同一 inode 的其他名称。建议明确本次只承诺拒绝符号链接，继续要求 Build 按 .xirang/references/build/review.md:51–53 独占创建临时文件并重命名发布；若要同时禁止硬链接，需另行明确多链接普通文件的拒绝条件。未在真实文件上执行权限修改。"
+      ],
+      "recordedRevision": 13
     }
   ],
   "opt": null,

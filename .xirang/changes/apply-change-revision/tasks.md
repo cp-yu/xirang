@@ -90,7 +90,7 @@
   - Contract: `semantic-model-build` / Section "Key Acceptance Cases"
   - Contract: `candidate-commands` / Section "Candidate validation SHALL 确定性且只读"
   - Contract: `candidate-commands` / Section "Candidate promotion SHALL 保留 history 并原子替换 formal source"
-  - Verify: 候选无记录或带一份合法记录均可审阅。嵌套路径、链接、多来源和结构冲突均不能提升。路径或字节变化使旧确认失效，成功后保留历史且只清理同名同字节来源，无需覆盖凭证。
+  - Verify: 候选无记录或带一份合法记录均可审阅。嵌套路径、符号链接、多来源和结构冲突均不能提升。路径或字节变化使旧确认失效，成功后保留历史且只清理同名同字节来源，无需覆盖凭证。
 
 - [x] G6: 统一交付阶段规则、按需 Reference 与扩展提示
   - Contract: `skill-generation` / Section "Business Logic"

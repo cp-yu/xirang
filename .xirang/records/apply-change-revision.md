@@ -1,6 +1,6 @@
 ---
-change: apply-change-revision
 entity: confirmed-design-record
+change: apply-change-revision
 semanticModelFingerprint: b48fadf3d951c965d1369e8c75332c555cc1c9e6eb231e6b1276c3a347fd3d91
 ---
 schemaVersion: 4
@@ -94,6 +94,10 @@ entries:
     nature: normative
     decision: accepted
     content: Apply 直接取得用户设计裁决后交 Propose 记录，按需修订 Change。Review 保留同轮 QUESTION 的集中呈现、背景、读法、后果、建议和批量裁决。guidance/references/quality/review-findings.md:14 用户确认主体措辞为 ‘Switch to Propose to record the round's confirmed rulings and revise the Change as needed.’ 删除定点修订资格判断，由 Propose 决定修订深度。裁决仅确认了已有 Change 的语义时无需强行修改 Change。此交接同样适用于 Apply 其他直接取得用户设计裁决的场景。经过 Explore 的设计决定由 Explore 随确认记录，Propose 直接取得的裁决由 Propose 记录。
+  - identity: build-snapshot-link-scope
+    nature: normative
+    decision: accepted
+    content: 用户裁定采用完整 Review 已据以通过的读法 A：Candidate 与 Build Record 快照的拒绝链接规则指符号链接（含悬空符号链接），不承诺拒绝有多个硬链接的普通文件。Build 仍须在核实的目标目录内独占创建临时文件、复制原始字节并重命名发布，不用硬链接代替复制。
 structure:
   elements: []
   relationships: []
