@@ -13,7 +13,7 @@ import path from 'path';
 import os from 'os';
 import { promisify } from 'util';
 import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
-import { createCompleteQualityFixture, createBaselineOnlyQualityFixture } from '../helpers/quality-fixture.js';
+import { createCompleteQualityFixture, createBaselineOnlyQualityFixture, fixtureReview } from '../helpers/quality-fixture.js';
 import { readQualityRecord, readQualityRecordStatus, recordQualityOpt, recordQualityReview, recordQualitySeal } from '../../src/core/quality/engine.js';
 
 const execFileAsync = promisify(execFile);
@@ -78,8 +78,7 @@ describe('ArchiveCommand', () => {
   async function revokeSeal(changeDir: string): Promise<void> {
     const quality = await readQualityRecord(changeDir);
     await recordQualityReview({
-      changeDir, projectRoot: tempDir, expectedRevision: quality.revision,
-      reviewKind: 'full-change', commit: quality.seal!.commit, result: 'FAIL',
+      ...fixtureReview(tempDir, changeDir, quality.baseline!.baseCommit, quality.seal!.commit), result: 'FAIL',
       summary: 'Independent review revoked the Seal.', findings: ['New evidence invalidates the Seal.'],
     });
   }
@@ -456,18 +455,20 @@ git:
       await fs.writeFile(path.join(tempDir, 'src', 'quality-fixture.ts'), 'export const optimized = true;\n');
       await git('commit', '-am', 'Opt result');
       const resultCommit = await git('rev-parse', 'HEAD');
-      const opt = await recordQualityOpt({
-        changeDir: source, projectRoot: tempDir, expectedRevision: baseline.revision, disposition: 'delivered',
-        opinions: [{ opinionId: 'opt-1', baseCommit: baseline.reviews[0].commit, resultCommit, summary: 'Optimization delivered.', findings: [] }],
+      const reviewedCommit = baseline.baseline!.baseCommit;
+      await recordQualityOpt({
+        changeDir: source, projectRoot: tempDir, reviewedCommit, disposition: 'delivered',
+        opinions: [{ opinionId: 'opt-1', baseCommit: reviewedCommit, resultCommit, summary: 'Optimization delivered.', findings: [] }],
       });
       await git('commit', '--allow-empty', '-m', 'Review checkpoint');
       const commit = await git('rev-parse', 'HEAD');
-      const review = await recordQualityReview({
-        changeDir: source, projectRoot: tempDir, expectedRevision: opt.revision, reviewKind: 'incremental',
-        commit, result: 'PASS', summary: 'Optimization verified.', findings: [],
+      const review = fixtureReview(tempDir, source, reviewedCommit, commit);
+      await recordQualityReview({
+        ...review, reviewContext: { ...review.reviewContext, reviewKind: 'incremental' },
+        summary: 'Optimization verified.',
       });
       await recordQualitySeal({
-        changeDir: source, projectRoot: tempDir, expectedRevision: review.revision,
+        changeDir: source, projectRoot: tempDir,
         seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'fixture', assessment: 'Reviewed checkpoint.' },
       });
       await expect(readQualityRecordStatus(source, tempDir)).resolves.toMatchObject({ status: 'all_done' });

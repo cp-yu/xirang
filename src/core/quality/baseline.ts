@@ -34,10 +34,10 @@ export async function checkoutIdentity(cwd: string) {
   return { checkoutRoot: await canonicalPath(root.trimEnd()), branchName: branch.trimEnd() };
 }
 
-export async function dirtyPaths(cwd: string): Promise<string[]> {
+export async function dirtyPaths(cwd: string, ownLock?: string): Promise<string[]> {
   // Without rename detection, both sides of a move are checked independently.
   const output = await gitOutput(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
-  return output.split('\0').filter(Boolean).map(item => item.slice(3));
+  return output.split('\0').filter(item => item && (!ownLock || item !== '?? ' + ownLock)).map(item => item.slice(3));
 }
 
 async function dirtyAbsolutePaths(root: string): Promise<Array<{ name: string; absolute: string }>> {

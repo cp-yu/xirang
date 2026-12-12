@@ -16,7 +16,7 @@ import { commandSchemas, qualityOptionMetadata, clarificationSchema, reviewerOpi
 import { renderQualityCommandHelp, renderQualityStatusHelp } from '../core/quality/protocol.js';
 import { validateChangeExists } from './workflow/shared.js';
 import { recordBaseline } from '../core/quality/baseline.js';
-import { reviewCheck } from './workspace.js';
+import { checkReviewWrite } from './workspace.js';
 import { readOutputHook } from '../core/hooks/load.js';
 
 type QualityOptions = { input?: string; from?: string; json?: boolean };
@@ -67,10 +67,8 @@ async function review(name: string, options: QualityOptions): Promise<number> {
   await recordQualityReview({
     ...context, ...payload,
     async checkReview(reviewContext, record) {
-      const { projectRoot, reviewKind, earlyPartial, commit, baseCommit } = reviewContext;
       try {
-        const actual = await reviewCheck(projectRoot, record.changeId, reviewKind, projectRoot, earlyPartial);
-        if (actual.head !== commit || actual.baseCommit !== baseCommit) throw new Error(reviewContextMismatch.message);
+        await checkReviewWrite(context.projectRoot, record, reviewContext);
       } catch (cause) {
         throw new QualityEngineError(reviewContextMismatch.code, cause instanceof Error ? cause.message : String(cause));
       }

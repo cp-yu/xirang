@@ -20,7 +20,6 @@ describe('quality public CLI', () => {
     changeDir = path.join(root, '.xirang', 'changes', 'c1');
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
-    await fs.writeFile(path.join(root, '.gitignore'), '.quality.json.lock\n');
     await fs.writeFile(path.join(changeDir, 'tasks.md'), '## Goals\n\n- [x] G1: Verify inputs\n  - Contract: `inputs` / Section "Business Logic"\n  - Verify: Inputs accepted.\n');
     await fs.writeFile(path.join(root, 'src.ts'), 'export const value = 1;\n');
     await execFileAsync('git', ['init', '-q'], { cwd: root });

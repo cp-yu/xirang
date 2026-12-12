@@ -27,7 +27,7 @@ async function readQualityStatus(
   projectRoot: string
 ): Promise<Pick<ChangeInfo, 'qualityStatus' | 'qualityClarification'>> {
   const status = await readQualityRecordStatus(changeDir, projectRoot);
-  const clarification = latestEffectiveClarification(status.record.reviews);
+  const clarification = await latestEffectiveClarification(status.record.reviews, projectRoot, status.record.opt);
   return {
     qualityStatus: status.qualityStatus === 'missing' ? 'MISSING' : status.status === 'all_done' ? 'clean' : 'dirty',
     ...(clarification ? { qualityClarification: { commit: clarification.commit, basedOn: clarification.basedOn } } : {}),
