@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 9,
+  "revision": 11,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -94,6 +94,25 @@
         "CRITICAL [deterministic-operations / 隔离受控文件路径: Build 快照路径不得通过符号链接离开受管根] — `candidate status` 的普通和 `--details` 入口均先调用 getCandidateStatus（src/commands/candidate.ts:87–95）。src/core/candidate/workspace.ts:201–241 只判断 Candidate 根是否存在，未要求其为真实目录；随后读取其下的元数据并调用 listRegularFiles。该遍历器在 156–175 行直接 readdir 根目录，只检查下级目录项。因此 `.xirang/candidate` 本身是指向另一目录的链接时，状态查询会沿链接进入该目录，统计其中 `records/Design.md` 的字节，返回活动 Candidate，而非稳定路径错误。已核对运行代码与 HEAD TypeScript 转译结果一致，并用只读内存文件系统模拟复现：链接根返回 active=true、inventory.bytes=42，且实际枚举其下 records 目录。相比之下，Candidate 校验拒绝该根，提升依赖这一校验；状态查询也正确拒绝链接形式的 history、history/builds。records 目录、快照文件及历史条目内部的链接在状态统计中被跳过，未观察到读取其目标。现有 test/core/candidate-history.test.ts:35–47 只验证历史根和 builds 两级，test/commands/candidate-status.test.ts:24–64 只覆盖缺失及正常 Candidate，不能检出上述越界读取。Recurs: 23c4aed1e10638d3b8bafcadc549f4c98a075cab。此前对受管目录隔离的修正已覆盖历史路径，但遗漏了状态查询的 Candidate 根入口；并非原历史写入缺陷复发。"
       ],
       "recordedRevision": 9
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "fb8c8e0155c1dc877d0570cbb52d579a996ce2a6",
+      "result": "PASS",
+      "summary": "已复审 ebb6972940abeb9aa8ba685daf64edf7c77a7c4a 所报 Candidate 状态查询路径隔离问题及修正影响。src/core/candidate/workspace.ts:157–188、199–248 在枚举前检查受管根，并逐项通过 lstat 拒绝链接及非常规文件；src/commands/candidate.ts:87–104 为普通与详细查询返回稳定路径错误。已核对新增回归测试，并以与 HEAD 转译结果一致的运行模块进行只读内存模拟：72 组链接查询均未访问链接目标，12 组正常、缺失及不完整 Candidate 查询结果符合预期。初始化仍在发布前完成状态检查。未发现本次修正引入新的阻塞问题。复审前后 HEAD 一致，工作区干净。",
+      "findings": [],
+      "recordedRevision": 10
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "fb8c8e0155c1dc877d0570cbb52d579a996ce2a6",
+      "result": "FAIL",
+      "summary": "独立检查了累计 Change 的 G1–G6、生成工作面、CLI 实现及相关测试。Linux 上重跑 32 个测试文件，820 项全部通过，当前 Change 的 validate 和只含文件名的 status 输出也通过。此前记录的实验路由、修订错误处理、无改动裁决、来源校验及提升恢复问题已有对应修正。但普通修订仍缺少一项明确要求的计划一致性检查，且普通与完整收尾重复维护了同一套校验失败处理规则。复核前后 HEAD 一致；仅观察到已有的本 Change Quality JSON 工作区变化。",
+      "findings": [
+        "CRITICAL [post-propose-validation / 计划一致性复核: 普通修订须核实受影响的关键路径保证及其验证方式] — 目标要求在适用范围内核实 design.md 载明关键路径保证及各自的验证方式，缺失时补写。直接修订与从 Apply 返回均经 .pi/skills/xirang-propose/SKILL.md:63–87 进入 .xirang/references/propose/revision.md:4–14；后者要求协调受影响的决定、目标和 Verify，但只在准备写入某制品时读取相应制品指导，并明确跳过未改制品。已有 Change 的关键路径超时承诺发生简单数值调整时，即使 design.md 遗漏了这个保证的验证方式，仍可只同步 Delta 和 tasks、通过结构校验并交回实施。完整收尾 .xirang/references/propose/closing.md:7–13 有这项检查，实际编写 design.md 时 .xirang/references/artifacts/design.md:36 也有要求；普通修订不进入这两处时没有相应检查。git grep -inE 'key[- ]path|how each is verified' HEAD -- .pi/skills/xirang-propose/SKILL.md .xirang/references/propose/revision.md '.xirang/references/records/*.md' .xirang/references/artifacts/{proposal,semantic-delta,tasks}.md 无匹配。src/commands/validate.ts:256–315 的目标、记录结构和任务校验也不检查 design.md 的语义。应在普通修订对受影响计划内容的检查中保留该要求，而不是要求整单重审。",
+        "CRITICAL [design D6: 完整指导保留在一个来源] — guidance/references/propose/revision.md:14–16 与 guidance/references/propose/closing.md:13–14 分别完整维护了校验失败阻塞、最多一轮修复和一次复检、不得借格式修复新增承诺、修复后复核语义，以及任务覆盖警告的处置规则。两条生成路径目前给出了相同的主要结果，但不是共享来源或触发提醒，违反 references-home / Business Logic 对同一完整规则唯一维护位置的要求。检查了生成的 .xirang/references/propose/revision.md:12–14 和 .xirang/references/propose/closing.md:13–14，确认重复进入实际工作面。普通校验与完整预览各有独立命令及审阅范围，应保留；共同的失败修复和警告处理规则可采用已有 guidance/fragments.md:63–64 的共享投影方式维护一次。此前 23c4aed1e10638d3b8bafcadc549f4c98a075cab 报告的普通修订缺少复检上限已修复；本项是修复时引入的重复维护问题，并非复检上限仍然缺失。"
+      ],
+      "recordedRevision": 11
     }
   ],
   "opt": null,

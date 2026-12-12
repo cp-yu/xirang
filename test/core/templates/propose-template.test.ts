@@ -1,3 +1,4 @@
+import { guidancePlaceholders } from '../../../src/core/templates/guidance-templates.js';
 import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/common.js';
 import { phaseReferenceMentions, withCommonGuidance, withPhaseGuidance, workflowReference } from '../../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
@@ -233,6 +234,16 @@ describe('propose template post-validation flow', () => {
     expect(instructions).toContain('Architecture Source is `None`');
     expect(instructions).toContain('do not invoke decomposition guidance');
   });
+
+  it.each(['propose/revision', 'propose/closing'] as const)(
+    'projects the same plan checks and validation policy in %s', phase => {
+      const body = workflowReference(getXirangProposeSkillTemplate(), phase);
+      for (const name of ['propose-plan-check', 'propose-validation-outcome'] as const) {
+        const rule = guidancePlaceholders[name]().body;
+        expect(body.split(rule)).toHaveLength(2);
+      }
+    },
+  );
 
   it('projects validation commands for both revision paths', () => {
     const skill = getXirangProposeSkillTemplate();
