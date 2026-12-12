@@ -4,7 +4,7 @@ import { artifactRepair } from '../artifact-repair.js';
 import { normalizeLineEndings, renderFrontmatter, splitFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
 import { BUSINESS_CONTRACT_TEMPLATE } from './business-specification.js';
-import { extractSpecificationSection, parseDeltaSpec } from '../parsers/section-blocks.js';
+import { extractSpecificationSection, isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
 import { DIAGNOSTIC_CONTRACT, DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, type ModelDiagnostic } from './types.js';
 
 export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
@@ -29,8 +29,11 @@ export function undecodableModelRepair(issue: ModelDiagnostic, base64: string, d
   return artifactRepair(base64, modelRepairTemplate(issue, '', delta), undefined, 'base64');
 }
 
+type RepairIssue = Pick<ModelDiagnostic, 'path' | 'line' | 'repair' | 'entity' | 'omittedOwner'
+  | typeof DIAGNOSTIC_SOURCE_PATH | typeof DIAGNOSTIC_SOURCE_OFFSET | typeof DIAGNOSTIC_CONTRACT> & { code?: string };
+
 /** Resolve validation errors only after the caller has selected the responsible source unit. */
-export function attachValidationRepair(issue: ModelDiagnostic, path: string, content: string | undefined, delta: boolean): void {
+export function attachValidationRepair(issue: RepairIssue, path: string, content: string | undefined, delta: boolean): void {
   const field = issue[DIAGNOSTIC_SOURCE_PATH];
   const contract = issue[DIAGNOSTIC_CONTRACT];
   if (!field && !contract) return;
@@ -63,7 +66,15 @@ export function attachValidationRepair(issue: ModelDiagnostic, path: string, con
       const marker = line ?? enclosing;
       if (marker) {
         issue.line = header.bodyStartLine + marker - 1;
-        fragment = lines[issue.line - 1].replace(/(?:\r\n?|\n)$/, '');
+        let end = issue.line;
+        if (block && contract.prose) {
+          // The prose check ends at the first real Acceptance Case, even when examples contain headings.
+          const body = block.body;
+          let count = body.acceptanceCases.keys().next().value ?? body.lines.length;
+          while (count && !body.ownedWhitespace[count - 1] && isMarkdownBlank(body.lines[count - 1])) count--;
+          end += count;
+        }
+        fragment = lines.slice(issue.line - 1, end).join('').replace(/(?:\r\n?|\n)$/, '');
         uncertain = !removal && caseOffset === undefined;
       }
     }
@@ -79,12 +90,11 @@ export function attachValidationRepair(issue: ModelDiagnostic, path: string, con
 }
 
 /** Retain source offsets even for mixed line endings and only include reliable ranges. */
-export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identity' | 'line' | 'repair' | 'entity' | 'omittedOwner' | typeof DIAGNOSTIC_SOURCE_PATH | typeof DIAGNOSTIC_SOURCE_OFFSET> & { level: string; code?: string }, content: string, delta: boolean): void {
+export function attachModelRepair(issue: RepairIssue & { level: string }, content: string, delta: boolean): void {
   if (issue.level !== 'ERROR' || issue.code === 'DUPLICATE_FORMAL_IDENTITY' || issue.repair) return;
   const lines = content.split(/(?<=\n)|(?<=\r)(?!\n)/);
   const slice = (start: number, end: number) => lines.slice(start, end).join('').replace(/(?:\r\n?|\n)$/, '');
   const closing = slice(0, 1) === '---' ? lines.findIndex((_, i) => i > 0 && /^---[ \t]*$/.test(slice(i, i + 1))) : -1;
-  const section = issue.identity?.split('#').slice(1).join('#');
   let fragment: string | undefined;
   let uncertain = false;
   const sourceOffset = issue[DIAGNOSTIC_SOURCE_OFFSET];
@@ -101,14 +111,6 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
     }
   } else if (issue.line) {
     fragment = slice(issue.line - 1, issue.line);
-  } else if (section) {
-    const start = lines.findIndex(line => line.trim() === '### Section: ' + section);
-    if (start >= 0) {
-      let end = start + 1;
-      while (end < lines.length && !/^#{2,4} /.test(lines[end] ?? '')) end++;
-      fragment = slice(start, end);
-      uncertain = true;
-    }
   } else if (closing > 0) {
     if (issue.code === 'UNEXPECTED_REMOVED_CONTENT') {
       const rawYaml = slice(1, closing);

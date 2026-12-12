@@ -839,7 +839,7 @@ git:
       });
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const before = await fs.readFile(model);
-      await expect(archiveCommand.execute('misplaced-section', { yes: true, quick: true })).rejects.toThrow(/delta:views\/section\.md \[existing\.id#No text\]: .*missing Section text/);
+      await expect(archiveCommand.execute('misplaced-section', { yes: true, quick: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*missing Section text/);
       await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });

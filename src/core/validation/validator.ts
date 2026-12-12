@@ -18,7 +18,7 @@ import { DELTA_NOOP_MARKER } from '../model/paths.js';
 import { splitFrontmatter } from '../model/frontmatter.js';
 import { readEntity, readDeltaFiles } from '../model/parser.js';
 import type { ChangeDiagnostic } from '../semantic-diff.js';
-import type { ModelElement } from '../model/types.js';
+import { DIAGNOSTIC_CONTRACT, type ModelElement } from '../model/types.js';
 import { serializeContract } from '../model/serializer.js';
 import { containsShallOrMust } from '../parsers/section-text.js';
 
@@ -62,10 +62,10 @@ export class Validator {
   }
 
   /** Element Contract validation over the IR; the Contract is the `## Specification` section alone. */
-  validateElementContract(element: ModelElement, unitPath: string): ValidationReport {
+  validateElementContract(element: ModelElement, unitPath: string, business = false): ValidationReport {
     const issues: ValidationIssue[] = [];
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', path: unitPath, identity: element.declaration.identity,
+      issues.push({ level: 'ERROR', path: unitPath, identity: element.declaration.identity, [DIAGNOSTIC_CONTRACT]: { business },
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
     const prose = extractContractProse(serializeContract(element));
@@ -74,7 +74,10 @@ export class Validator {
       const text = prose[index] ?? '';
       if (!containsShallOrMust(text)) {
         const requirement = text ? VALIDATION_MESSAGES.SECTION_NO_SHALL : VALIDATION_MESSAGES.SECTION_EMPTY;
-        issues.push({ level: 'ERROR', path: unitPath, identity, message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
+        const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
+        issues.push({ level: 'ERROR', path: unitPath, identity,
+          [DIAGNOSTIC_CONTRACT]: { business, section: section.name, occurrence, prose: true },
+          message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
       }
       if (section.body.length > MAX_SECTION_TEXT_LENGTH) {
         issues.push({ level: 'INFO', path: unitPath, identity, message: `Section "${section.name}": ${VALIDATION_MESSAGES.SECTION_TOO_LONG}` });

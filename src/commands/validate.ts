@@ -1,5 +1,5 @@
 import { readChangeTasks } from '../core/change-plan.js';
-import { attachModelRepair } from '../core/model/repair.js';
+import { attachValidationRepair } from '../core/model/repair.js';
 import { repairSuffix, type ArtifactRepair } from '../core/artifact-repair.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import ora from 'ora';
@@ -492,12 +492,11 @@ function validateElementContract(validator: Validator, identity: string, parsed:
     return { valid: false, issues: [{ level: 'ERROR', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
-  const report = validator.validateElementContract(element, unitPath);
-  const source = parsed.sources?.get(unitPath);
-  if (source) for (const issue of report.issues) {
-    attachModelRepair(issue, source, false);
-  }
   const kind = element.declaration.kind;
+  const business = parsed.model.elementKinds.find(item => item.identity === kind)?.contractFormat === 'business-specification';
+  const report = validator.validateElementContract(element, unitPath, business);
+  const source = parsed.sources?.get(unitPath);
+  for (const issue of report.issues) attachValidationRepair(issue, unitPath, source, false);
   const unresolvedKind = !parsed.index.moduleOf('element-kind', kind);
   const diagnostics = (modelDiagnostics ?? formalBaselineDiagnostics({ parsed })).filter(item => {
     const owner = item.omittedOwner ?? item;

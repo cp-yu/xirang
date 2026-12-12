@@ -174,7 +174,7 @@ export interface ModelDiagnostic {
   declarationContextOnly?: true;
   /** A source was omitted. Only independently established address fields may be present. */
   omittedOwner?: OmittedOwner;
-  [DIAGNOSTIC_CONTRACT]?: { business: boolean; section?: string; occurrence?: number; caseIndex?: number };
+  [DIAGNOSTIC_CONTRACT]?: { business: boolean; section?: string; occurrence?: number; caseIndex?: number; prose?: boolean };
   [DIAGNOSTIC_SOURCE_OFFSET]?: number;
   [DIAGNOSTIC_SOURCE_PATH]?: readonly (string | number)[];
   /** More precise unit for storage lookup when the diagnostic is grouped under an Element. */

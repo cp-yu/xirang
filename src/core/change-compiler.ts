@@ -1,4 +1,4 @@
-import { attachModelRepair, attachValidationRepair } from './model/repair.js';
+import { attachValidationRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
 import { projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
@@ -7,6 +7,7 @@ import { formalModuleOf, type ModelIndex } from './model/index-map.js';
 import { changeRoot } from './model/paths.js';
 import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.js';
 import {
+  DIAGNOSTIC_CONTRACT,
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
   relationshipIdentity,
@@ -204,6 +205,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
   for (const [host, entries] of entriesByHost) {
     const element = after.get(host);
     if (!element) continue;
+    const business = target.elementKinds.find(item => item.identity === element.declaration.kind)?.contractFormat === 'business-specification';
     const rendered = `${serializeContract(element)}\n`;
     if (!equalSemanticEntity('element-declaration', before.get(host), element)) {
       const readBack = parseContract(rendered);
@@ -225,6 +227,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         }
         diagnostics.push({
           level: 'ERROR', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
+          [DIAGNOSTIC_CONTRACT]: { business, section: source?.identity.slice(host.length + 1), prose: true },
           entity: source ? 'section' : 'element-declaration', identity: source?.identity ?? host, path: '',
           message: `Writing the Contract for "${host}" would change its Section or Acceptance Case boundaries. Close any open Markdown block before the next structure marker.`,
         });
@@ -247,6 +250,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
       diagnostics.push({
         level: 'ERROR', entity: 'section', identity: entry.identity, path: '',
         code: text ? 'SECTION_NO_NORMATIVE_KEYWORD' : 'SECTION_NO_PROSE',
+        [DIAGNOSTIC_CONTRACT]: { business, section: name, prose: true },
         message: `${entry.operation} "${name}" ${text ? 'must contain SHALL or MUST' : 'is missing Section text'}. ${SECTION_PROSE_EXAMPLE}`,
       });
     }
@@ -431,12 +435,7 @@ export async function compileChangeDelta(
     ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
     ...targetIssues.map(({ issue, cause, formalPath }) => validationIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
-    ...[...unwritableIssues, ...contractIssues].map(item => {
-      const location = sourceOf(item);
-      const source = location.source === 'delta' && deltaFiles.get(location.path);
-      if (source) attachModelRepair(item, source, true);
-      return toChangeDiagnostic(item, location);
-    }),
+    ...[...unwritableIssues, ...contractIssues].map(item => validationIssue(item, sourceOf(item))),
   ];
   const valid = diagnostics.every(item => item.level !== 'ERROR');
   const formalFingerprint = semanticModelFingerprint(base.model);
