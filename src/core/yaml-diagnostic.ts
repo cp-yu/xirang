@@ -1,4 +1,15 @@
-import { isCollection, isNode, isPair, visit, type Document } from 'yaml';
+import { CST, isCollection, isNode, isPair, visit, type Document } from 'yaml';
+
+/** Comments may belong to the item prefix, separator, key or value, including nested collections. */
+function beforeComment(token: CST.FlowCollection, end: number): number {
+  CST.visit({ start: [], value: token }, ({ start, key, sep, value }) => {
+    for (const parts of [start, sep, key && 'end' in key && key.end, value && 'end' in value && value.end]) {
+      const comment = parts && parts.find(part => part.type === 'comment');
+      if (comment) end = Math.min(end, comment.offset);
+    }
+  });
+  return end;
+}
 
 /** YAML reports a missing flow delimiter at the next block or EOF, even
  * after unrelated comments. Use the unclosed collection's actual opener. */
@@ -13,9 +24,7 @@ export function unclosedFlow(source: string, document: Document, offset: number)
     const pair = path.at(-1);
     const key = isPair(pair) && pair.value === node && isNode(pair.key) ? pair.key.range?.[0] : undefined;
     const from = key !== undefined && !/[\r\n]/.test(source.slice(key, open)) ? key : open;
-    const inlineComment = token.items.flatMap(item => [...item.start, ...(item.value && 'end' in item.value ? item.value.end ?? [] : [])]).find(part => part.type === 'comment');
-    const contentEnd = inlineComment?.offset ?? end;
-    const line = source.slice(from, contentEnd).split(/\r\n?|\n/, 1)[0];
+    const line = source.slice(from, beforeComment(token, end)).split(/\r\n?|\n/, 1)[0];
     result = { fragment: line.trimEnd(), start: from };
   });
   return result;

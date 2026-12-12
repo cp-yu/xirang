@@ -46,7 +46,10 @@ function sourceRange(document: Document, path: readonly (string | number)[]) {
         if (node.range) return { start: node.range[0], end: node.range[1], uncertain: true };
         return;
       }
-      start = isNode(pair.key) ? pair.key.range?.[0] : undefined;
+      if (!isNode(pair.key) || !pair.key.range) return;
+      start = pair.key.range[0];
+      // A flow mapping can contain a bare key without any value node.
+      if (pair.value == null) return { start, end: pair.key.range[1], uncertain: false };
       node = pair.value;
     } else if (isSeq(node) && typeof key === 'number') {
       node = node.items[key];

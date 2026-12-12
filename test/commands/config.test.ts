@@ -255,6 +255,9 @@ describe('config command integration', () => {
   );
 
   it.each([
+    ['hooks: {one: # personal-note\n', 'hooks: {one:'],
+    ['hooks: {one # personal-note\n', 'hooks: {one'],
+    ['hooks: {one: "# literal" # personal-note\n', 'hooks: {one: "# literal"'],
     ['context: private\nhooks: [bad\n# personal-note\n', 'hooks: [bad'],
     ['context: private\nhooks: [one,\n', 'hooks: [one,'],
     ['context: private\nproseLanguage: [a,b\n', 'proseLanguage: [a,b'],

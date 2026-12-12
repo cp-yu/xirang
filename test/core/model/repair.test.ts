@@ -36,7 +36,8 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
 });
 
 function issuesFor(path: string, formal: string, code: string) {
-  const delta = formal.replace(/^---(\r\n?|\n)/, '---$1operation: ADDED$1');
+  const delta = formal.replace(/^---(\r\n?|\n)(\{)?/, (_, eol, flow) =>
+    '---' + eol + (flow ? '{operation: ADDED, ' : 'operation: ADDED' + eol));
   return [
     parseSemanticModelFiles(new Map([[path, formal]])).diagnostics,
     validateCandidateSemanticModel([{ path, bytes: Buffer.from(formal) }]),
@@ -45,6 +46,9 @@ function issuesFor(path: string, formal: string, code: string) {
 }
 
 it.each([
+  [file, '---\n{entity: element-declaration, identity: x, kind: k, definition: data, title}\n---', 'INVALID_ELEMENT_TITLE', 'title'],
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nnodePresentation: {shape: rectangle, "color"}\n---', 'INVALID_NODE_PRESENTATION', '"color"'],
+  ['relationships/unit.yaml', 'relationships: [{source: a, kind: uses, target}]', 'MALFORMED_UNIT', 'target'],
   [file, header.replace('parent: root', 'parent: 42'), 'INVALID_ELEMENT_PARENT', 'parent: 42'],
   [file, header.replace('parent: root', 'title: 42'), 'INVALID_ELEMENT_TITLE', 'title: 42'],
   [file, header.replace('element-declaration', 'not-an-entity'), 'UNKNOWN_ENTITY', 'entity: not-an-entity'],
@@ -90,6 +94,17 @@ it.each(['', '\n', ' # private-note\n', '\n# private-note\n', '\n  - source: y\n
     }
   },
 );
+
+it.each(['{one:', '{one', '{one: "# literal"', '{one: [two]', '[one,'])('excludes comment tokens from unclosed %s', value => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    const source = ['relationships:', '  - source: x', '    kind: uses', '    target: ' + value + ' # private-note',
+      '  - source: y', '    kind: uses', '    target: z'].join(eol);
+    for (const issue of issuesFor('relationships/unit.yaml', source, 'MALFORMED_UNIT')) {
+      expect(issue?.repair).toMatchObject({ fragment: 'target: ' + value, scope: 'uncertain' });
+      expect(JSON.stringify(issue)).not.toMatch(/private-note|source: y/);
+    }
+  }
+});
 
 it('keeps the template without inventing a source for empty files', () => {
   for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {

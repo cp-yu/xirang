@@ -94,6 +94,10 @@ describe('Record results and diagnostics', () => {
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nentries: [\n');
     const createError = JSON.parse((await invoke('create')).stderr);
     expect(createError.repair.fragment).toBe('entries: [');
+    await fs.writeFile(file, 'entries: {one: # private-note\n');
+    const brokenMap = await invoke('create');
+    expect(JSON.parse(brokenMap.stderr).repair).toMatchObject({ fragment: 'entries: {one:', scope: 'uncertain' });
+    expect(brokenMap.stderr).not.toContain('private-note');
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nstructure:\n  elements: [{identity: foo, kind: unknown}]\n');
     const missingKind = JSON.parse((await invoke('create')).stderr);
     expect(missingKind.code).toBe('INVALID_STRUCTURE');
