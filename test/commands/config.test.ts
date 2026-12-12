@@ -296,6 +296,17 @@ describe('config command integration', () => {
     expect(text.stderr).not.toContain('personal-note');
   });
 
+  it.each(['*missing', 'extensions: [private, *missing]', 'extensions:\n  - *missing', 'context:\n  *missing', 'hooks:\n  apply.before:\n    - *missing'])(
+    'isolates an unresolved alias outside a single-line pair in %s', async source => {
+      const file = path.join(tempDir, '.xirang', 'config.yaml');
+      fs.mkdirSync(path.dirname(file));
+      fs.writeFileSync(file, source + ' # private\n');
+      const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+      expect(JSON.parse(result.stderr).repair.fragment).toBe('*missing');
+      expect(result.stderr).not.toContain('private');
+    },
+  );
+
   it.each([
     ['bad key at the start of a line', 'context: private\ninvalid key\n'],
     ['syntax error beside an explicit old reference', 'decomposition: xirang-semantic-refinement.md\ncontext: [\n'],
@@ -580,6 +591,11 @@ describe('config command integration', () => {
   });
 
   it.each([
+    ['{"other":"private", "featureFlags":\n invalid\n}', 'invalid', {}],
+    ['{"featureFlags":{"bad":true,"bad":2}}', '"bad":2', {}],
+    ['{"featureFlags":{"private":true,}}', ',', {}],
+    ['{"featureFlags":["private", invalid]}', 'invalid', {}],
+    ['{"featureFlags":{"bad":true,"b\\u0061d":2}}', '"b\\u0061d":2', {}],
     ['null', 'null', {}], ['[]', '[]', {}], ['false', 'false', {}],
     ['{"other":"private", "featureFlags":', undefined, {}],
     ['{\n  "other": "private",\n  "featureFlags": invalid\n}', '"featureFlags": invalid', {}],

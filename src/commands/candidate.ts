@@ -1,7 +1,7 @@
 import { repairSuffix } from '../core/artifact-repair.js';
 import type { Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
-import { describeError, diagnostic } from '../utils/output.js';
+import { describeError, diagnostic, formatLocatedIssue } from '../utils/output.js';
 import { PARTITIONS } from '../core/model/types.js';
 import { hookOutputText, readOutputHook } from '../core/hooks/load.js';
 import {
@@ -111,7 +111,7 @@ export function registerCandidateCommand(program: Command): void {
     .option('--details', 'Include comparison and inventory')
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const result = await validateCandidate(process.cwd());
-      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => `${d.level} ${d.code} ${d.path}: ${d.message}${repairSuffix(d)}`).join('\n'));
+      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => d.level + ' ' + formatLocatedIssue(d)).join('\n'));
       if (result.valid) console.log(options.json ? JSON.stringify(options.details ? { ...result, diagnostics: undefined } : { reviewDigest: result.reviewDigest }) : options.details ? formatCandidateValidation({ ...result, diagnostics: [] }) : result.reviewDigest);
       if (!result.valid) process.exitCode = 1;
     });

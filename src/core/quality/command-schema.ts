@@ -34,7 +34,15 @@ export const reviewerOpinionSchema = z.object({
   result: z.enum(['PASS', 'FAIL']),
   summary: text,
   findings,
-}).strict();
+}).strict().superRefine(({ reviewContext, scope }, ctx) => {
+  if (reviewContext.reviewKind === 'incremental' && !reviewContext.earlyPartial && scope.subject === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['scope', 'subject'], message: 'Specify the subject of the incremental Review.' });
+  }
+}).meta({
+  // JSON Schema cannot infer the cross-field condition from superRefine.
+  if: { properties: { reviewContext: { properties: { reviewKind: { const: 'incremental' }, earlyPartial: { const: false } } } } },
+  then: { properties: { scope: { required: ['subject'] } } },
+});
 
 export const clarificationSchema = z.object({
   reviewKind: z.literal('clarification'),

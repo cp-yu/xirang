@@ -1,4 +1,4 @@
-import { repairSuffix } from '../artifact-repair.js';
+import { formatLocatedIssue } from '../../utils/output.js';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -109,7 +109,7 @@ async function resolveBaseline(
   if (input.kind === 'current') {
     const baseline = await readFormalBaseline(projectRoot);
     const errors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
-    if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}${repairSuffix(item)}`).join('\n'));
+    if (errors.length) throw new Error(errors.map(formatLocatedIssue).join('\n'));
     for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
     for (const [file, bytes] of baseline.files) {
       const output = path.join(staging, ...file.split('/'));

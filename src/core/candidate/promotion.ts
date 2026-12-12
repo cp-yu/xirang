@@ -1,4 +1,4 @@
-import { repairSuffix } from '../artifact-repair.js';
+import { formatLocatedIssue } from '../../utils/output.js';
 import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -207,12 +207,12 @@ function requireReviewedCandidate(
   digestContext = '',
 ): void {
   const { result, snapshot } = validation;
-  const detail = result.diagnostics.find(issue => issue.level === 'ERROR');
+  const errors = result.diagnostics.filter(issue => issue.level === 'ERROR');
   const messages: string[] = [];
   if (snapshot.reviewDigest !== suppliedDigest) {
     messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${snapshot.reviewDigest}.`);
   }
-  if (!result.valid) messages.push(`${validationPrefix}${detail ? `: ${detail.code}: ${detail.message}${repairSuffix(detail)}` : '.'}`);
+  if (!result.valid) messages.push(validationPrefix + (errors.length ? ': ' + errors.map(formatLocatedIssue).join('\n') : '.'));
   if (messages.length) throw new Error(messages.join('\n'));
 }
 

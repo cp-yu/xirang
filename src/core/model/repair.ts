@@ -5,7 +5,7 @@ import { normalizeLineEndings, renderFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
 import { DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, type ModelDiagnostic } from './types.js';
 
-function template(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
+export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
   const declaration = /^entity:\s*['"]?([\w-]+)/m.exec(content)?.[1];
   const partition = issue.path.split('/')[0];
   const entity = issue.entity ?? issue.omittedOwner?.entity ?? declaration;
@@ -19,11 +19,11 @@ function template(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner
   if (entity === 'element-kind' || (!entity && partition === 'metamodel')) return renderFrontmatter('element-kind', { ...fields, contract: 'required' });
   const header = renderFrontmatter('element-declaration', { ...fields, kind: 'element', parent: 'project', definition: 'Retain records.' });
   const section = serializeSection({ name: 'Record retention', body: 'The system SHALL retain the record.', acceptanceCases: [] });
-  return header + (delta ? '\n## ADDED Sections' : '\n## Specification') + '\n\n' + section;
+  return header + (delta ? '\n## ADDED Sections' : '\n## Specification') + '\n\n' + section.trimEnd() + '\n';
 }
 
 export function undecodableModelRepair(issue: ModelDiagnostic, base64: string, delta: boolean) {
-  return artifactRepair(base64, template(issue, '', delta), undefined, 'base64');
+  return artifactRepair(base64, modelRepairTemplate(issue, '', delta), undefined, 'base64');
 }
 
 /** Retain source offsets even for mixed line endings and only include reliable ranges. */
@@ -84,5 +84,5 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
     const malformed = lines.findIndex((line, i) => i > 0 && line.startsWith('---'));
     if (malformed > 0) fragment = slice(malformed, malformed + 1);
   }
-  issue.repair = artifactRepair(fragment, template(issue, content, delta), undefined, uncertain ? 'uncertain' : undefined);
+  issue.repair = artifactRepair(fragment, modelRepairTemplate(issue, content, delta), undefined, uncertain ? 'uncertain' : undefined);
 }

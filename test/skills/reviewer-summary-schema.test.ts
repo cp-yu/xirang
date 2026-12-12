@@ -19,6 +19,17 @@ describe('reviewer output schema binding', () => {
     expect(commandSchemas.review.safeParse({ ...review, reviewContext: { ...review.reviewContext, reviewKind: 'partial' } }).success).toBe(false);
   });
 
+  it('requires a subject for incremental reviews without early goals', () => {
+    const reviewContext = { ...review.reviewContext, reviewKind: 'incremental' };
+    for (const schema of [commandSchemas.review, reviewerOpinionSchema]) {
+      const input = { ...review, reviewContext };
+      expect(schema.safeParse(input).success).toBe(false);
+      expect(schema.safeParse({ ...input, scope: { ...review.scope, subject: ' ' } }).success).toBe(false);
+      expect(schema.safeParse({ ...input, scope: { ...review.scope, subject: 'Corrections on abc' } }).success).toBe(true);
+      expect(schema.safeParse({ ...review, reviewContext: { ...reviewContext, earlyPartial: true, goals: ['G1'] } }).success).toBe(true);
+    }
+  });
+
   it('accepts strict Reviewer opinions and reserves clarification for the CLI', () => {
     expect(reviewerOpinionSchema.parse(review)).toEqual(review);
     expect(commandSchemas.review.parse(review)).toEqual(review);

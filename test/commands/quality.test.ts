@@ -124,6 +124,7 @@ describe('quality public CLI', () => {
       [{ ...clarification, basedOn: commit, result: 'FAIL' }, 'result'],
       [{ ...review, basedOn: commit }, 'basedOn'],
       [{ ...review, scope: { dimensions: [] } }, 'scope.dimensions'],
+      [{ ...review, reviewContext: { ...review.reviewContext, reviewKind: 'incremental' } }, 'scope.subject'],
       [{ ...review, reviewContext: { ...review.reviewContext, reviewKind: 'supplemental' } }, 'reviewContext.reviewKind'],
       [{ ...review, reviewContext: { ...review.reviewContext, goals: ['G1'] } }, 'reviewContext.goals'],
       [{ ...review, reviewContext: { ...review.reviewContext, revision: 0 } }, 'reviewContext.revision'],

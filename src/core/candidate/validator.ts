@@ -1,3 +1,5 @@
+import { artifactRepair } from '../artifact-repair.js';
+import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
@@ -128,7 +130,23 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
     'trailing-whitespace': ['TRAILING_WHITESPACE', 'Expected no trailing spaces or tabs.'],
   };
   const [code, message] = details[issue];
-  return diagnostic(code, file, message, canonicalIssueLocation(bytes, issue));
+  const position = canonicalIssueLocation(bytes, issue);
+  const result = diagnostic(code, file, message, position);
+  if (isPartitionFile(file)) {
+    const text = bytes.toString('utf8');
+    const tail = bytes.subarray(position.offset).toString('utf8');
+    let fragment: string | undefined;
+    switch (issue) {
+      case 'utf8-bom': fragment = text[0]; break;
+      case 'line-ending-lf': fragment = tail.startsWith('\r\n') ? '\r\n' : '\r'; break;
+      case 'trailing-whitespace': fragment = tail.match(/^[ \t]+/)?.[0]; break;
+      case 'unicode-nfc': fragment = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+        .segment(text).containing(text.length - tail.length)?.segment; break;
+      case 'final-newline': fragment = text.match(/(?:\r?\n)+$|[^\r\n]+$/)?.[0]; break;
+    }
+    result.repair = artifactRepair(fragment, modelRepairTemplate(result, text, false));
+  }
+  return result;
 }
 
 function normalizeDiagnostic(item: ChangeDiagnostic): ChangeDiagnostic {

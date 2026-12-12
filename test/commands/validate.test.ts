@@ -1,3 +1,4 @@
+import { recordTemplate } from '../../src/core/record/document.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import os from 'node:os';
@@ -202,6 +203,23 @@ describe('top-level validate command', () => {
     expect(reviewTaskIssues(closed)).toEqual([]);
     expect(reviewTaskIssues(closed, ['G2'])).toEqual([expect.stringContaining('G2')]);
     await expect(fs.readFile(file, 'utf8')).resolves.toBe(closed);
+  });
+
+  it('preserves a bound Record body decoding failure in single and batch results', async () => {
+    const folder = path.join(testDir, '.xirang/records');
+    await fs.mkdir(folder, { recursive: true });
+    const source = recordTemplate('document').replace('entity: confirmed-design-record', 'entity: confirmed-design-record\nchange: c1')
+      .replace('Design question', '\xff');
+    await fs.writeFile(path.join(folder, 'bound.md'), Buffer.from(source, 'latin1'));
+    const line = source.split('\n').findIndex(value => value.includes('\xff')) + 1;
+    for (const args of [['--change', 'c1'], ['--changes']]) {
+      const result = await runCLI(['validate', ...args, '--json'], { cwd: testDir });
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({
+        path: '.xirang/records/bound.md', message: expect.stringContaining('bound.md:' + line),
+        repair: expect.objectContaining({ scope: 'base64', agentPrompt: expect.stringContaining('xirang record repair') }),
+      }));
+    }
   });
 
   it.each([Buffer.alloc(0), Buffer.from('## Goals\r\n- [x] G1: \xff\r\n', 'latin1')])(

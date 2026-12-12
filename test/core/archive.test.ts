@@ -465,7 +465,7 @@ git:
       const review = fixtureReview(tempDir, source, reviewedCommit, commit);
       await recordQualityReview({
         ...review, reviewContext: { ...review.reviewContext, reviewKind: 'incremental' },
-        summary: 'Optimization verified.',
+        scope: { ...review.scope, subject: 'Cumulative Opt changes' }, summary: 'Optimization verified.',
       });
       await recordQualitySeal({
         changeDir: source, projectRoot: tempDir,

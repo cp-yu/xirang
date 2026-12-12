@@ -1,10 +1,9 @@
-import { repairSuffix } from '../artifact-repair.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { checkedHistoryDirectory, pathExists } from '../promotion-paths.js';
-import { describeError } from '../../utils/output.js';
+import { describeError, formatLocatedIssue } from '../../utils/output.js';
 import { inspectFormalLocation } from './formal-state.js';
 import { MODEL_DIR_NAME, modelRoot } from './paths.js';
 import { readModelTree } from './parser.js';
@@ -364,7 +363,7 @@ export async function readSemanticTree(projectRoot: string): Promise<Map<string,
 export async function readSyncModelTree(projectRoot: string): Promise<Map<string, Buffer>> {
   const state = await inspectFormalLocation(projectRoot);
   if (state.diagnostics.length) {
-    throw new Error(state.diagnostics.map(issue => `${issue.code}: ${issue.message}${repairSuffix(issue)}`).join('\n'));
+    throw new Error(state.diagnostics.map(formatLocatedIssue).join('\n'));
   }
   const units = await readModelTree(modelRoot(projectRoot));
   return new Map([...units].map(([file, bytes]) => [`${MODEL_PATH_PREFIX}/${file}`, bytes]));

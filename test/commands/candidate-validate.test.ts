@@ -1,3 +1,4 @@
+import { inspectCanonicalText } from '../../src/core/candidate/canonical.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -408,6 +409,33 @@ describe('Candidate validation', () => {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
       code: 'CANDIDATE_METADATA', path: 'candidate.yaml',
     }));
+  });
+
+  it('retains file and line for model failures in Record and Candidate operations', async () => {
+    const digest = (await validateCandidate(root)).reviewDigest!;
+    const unit = 'elements/project.root.md';
+    const damaged = Buffer.from('---\n\xff\n---\n', 'latin1');
+    await fs.writeFile(path.join(candidate, unit), damaged);
+    await expect(promoteCandidate(root, digest)).rejects.toThrow('elements/project.root.md:2');
+    await fs.rm(candidate, { recursive: true });
+    await fs.writeFile(path.join(root, '.xirang/model', unit), damaged);
+    await expect(readRecordSemanticContext(root)).rejects.toThrow('elements/project.root.md:2');
+    await expect(initializeCandidate(root, { kind: 'current' })).rejects.toThrow('elements/project.root.md:2');
+  });
+
+  it.each([
+    ['LINE_ENDING_LF', '\r\n'], ['TRAILING_WHITESPACE', '  \n'], ['FINAL_NEWLINE', ''],
+    ['UTF8_BOM', '\uFEFF'], ['UNICODE_NFC', 'e\u0301'],
+  ])('repairs canonical model error %s with a canonical template', async (code, value) => {
+    const file = path.join(candidate, 'elements/project.root.md');
+    const source = await fs.readFile(file, 'utf8');
+    const input = code === 'UTF8_BOM' ? value + source : code === 'UNICODE_NFC' ? source.replace('validation', value) : source.trimEnd() + value;
+    await fs.writeFile(file, input);
+    const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
+    expect(issue?.repair).toMatchObject({ fragment: expect.any(String), agentPrompt: expect.any(String), template: expect.any(String) });
+    expect(input).toContain(issue!.repair!.fragment);
+    expect(inspectCanonicalText(Buffer.from(issue!.repair!.template))).toEqual([]);
+    expect(await fs.readFile(file, 'utf8')).toBe(input);
   });
 
   it('reports canonical text failures without modifying any observed bytes', async () => {

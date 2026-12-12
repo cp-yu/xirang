@@ -13,7 +13,7 @@ Exit 2: the payload, path or stored format was rejected
 
 {{quality-review-usage}}
 
-A Reviewer opinion carries the Review Context and scope. Quality rechecks the actual review checkout on write. A main-Agent clarification must reference a selected full-change PASS with a QUESTION, bind its distinct Git descendant, and precede any Opt disposition. The commit diff may only touch this Change directory or add or update Design Records bound to it in the commits. Clarification is not an independent Review.
+A Reviewer opinion carries the Review Context and scope. For incremental Review without early goals, scope.subject must identify the assigned work. Quality rechecks the actual review checkout on write. A main-Agent clarification must reference a selected full-change PASS with a QUESTION, bind its distinct Git descendant, and precede any Opt disposition. The commit diff may only touch this Change directory or add or update Design Records bound to it in the commits. Clarification is not an independent Review.
 
 {{quality-review-inputs}}
 

@@ -94,8 +94,13 @@ function jsonFailure(source: string, message: string) {
     ? excerpt + (token[1] ? 10 : 0) : undefined;
   const reason = token ? 'Unexpected JSON token' : message.split(', "')[0];
   if (offset === undefined || offset >= source.length) return { reason };
-  const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false });
-  return { reason, fragment: failureFragment(source, document, offset) };
+  const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false, uniqueKeys: false });
+  // Structural errors point at delimiters. An enclosing mapping can contain unrelated settings.
+  const tokenAt = source[offset];
+  if ('}]'.includes(tokenAt) && source.slice(0, offset).trimEnd().endsWith(',')) return { reason, fragment: ',' };
+  if ('{}[],:'.includes(tokenAt)) return { reason, fragment: tokenAt };
+  const word = source.slice(offset).match(/^[^\s"{}[\],:]+/)?.[0];
+  return { reason, fragment: failureFragment(source, document, offset) ?? word };
 }
 
 interface GlobalConfigFile {
@@ -137,7 +142,7 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
   const result = GlobalConfigSchema.safeParse(raw);
   if (!result.success) {
     // JSON is already parsed. Use YAML node ranges solely for the original failing field.
-    const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false });
+    const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false, uniqueKeys: false });
     for (const issue of result.error.issues) {
       invalid(`${issue.path.join('.')}: ${issue.message}`, fieldFragment(source, document, issue.path));
     }

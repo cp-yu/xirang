@@ -19,7 +19,8 @@ export function failureFragment(source: string, document: Document, offset: numb
   let fragment: string | undefined;
   visit(document, {
     Pair(_, pair) {
-      if (!isNode(pair.key) || !pair.key.range) return;
+      // A parent collection may contain unrelated siblings. Only quote a leaf pair.
+      if (isCollection(pair.value) || !isNode(pair.key) || !pair.key.range) return;
       const [from, keyEnd] = pair.key.range;
       const to = yamlValueEnd(pair.value) ?? keyEnd;
       if (from === keyEnd || from > offset || !to || to < offset) return;
@@ -45,15 +46,18 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
     const token = source.slice(offset, end);
     return token.trim() ? { fragment: token } : {};
   }
-  let offset: number | undefined;
+  let fragment: string | undefined;
   visit(document, (_, node) => {
     const alias = isAlias(node) && error instanceof ReferenceError && !node.resolve(document);
     const merge = isScalar(node) && node.source === '<<' && !(error instanceof ReferenceError);
     if (!alias && !merge) return;
-    offset = node.range?.[0];
+    if (node.range) {
+      const [start, end] = node.range;
+      fragment = failureFragment(source, document, start) ?? source.slice(start, end);
+    }
     return visit.BREAK;
   });
-  return { fragment: offset === undefined ? undefined : failureFragment(source, document, offset) };
+  return { fragment };
 }
 
 /** Find the source of a converted field, including values inherited from YAML merge maps. */
@@ -61,7 +65,9 @@ function sourcePair(document: Document, node: unknown, key: PropertyKey, seen = 
   if (isAlias(node)) node = node.resolve(document);
   if (!isMap(node) || seen.has(node)) return;
   seen.add(node);
-  for (const pair of node.items) {
+  // JSON.parse keeps the last duplicate. YAML documents with duplicates fail during parsing.
+  for (let index = node.items.length - 1; index >= 0; index--) {
+    const pair = node.items[index];
     const name = isAlias(pair.key) ? pair.key.resolve(document) : pair.key;
     if (isScalar(name) && String(name.value ?? '') === String(key)) return pair;
   }

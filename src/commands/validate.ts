@@ -1,7 +1,6 @@
 import { readChangeTasks } from '../core/change-plan.js';
 import { attachModelRepair } from '../core/model/repair.js';
 import { repairSuffix, type ArtifactRepair } from '../core/artifact-repair.js';
-import { isUtf8 } from 'node:buffer';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import ora from 'ora';
 import { diagnostic } from '../utils/output.js';
@@ -292,8 +291,7 @@ export class ValidateCommand {
         for (const { filename, bytes } of bindings) {
           const source = `${records}/${filename}`;
           try {
-            if (!isUtf8(bytes)) throw new Error('Record must be valid UTF-8');
-            const { payload } = parseDesignRecord(bytes.toString('utf8'));
+            const { payload } = parseDesignRecord(bytes, source);
             for (const message of recordTargetIssues(payload.structure, compiled.target)) {
               compilerIssues.push({ level: 'ERROR', path: source, message: `STRUCTURE_MISMATCH: ${message}` });
             }

@@ -58,6 +58,8 @@ After the independent assessment, compare your findings only with prior Quality-
 
 ## Output
 
+For incremental Review without early goals, identify the assigned work in scope.subject.
+
 Return one JSON object matching the generated Review opinion schema below. Bind the opinion to the commit actually inspected and report any changes observed during assessment.
 
 {{reviewer-opinion-schema}}
