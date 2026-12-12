@@ -1,0 +1,69 @@
+---
+entity: element-declaration
+identity: apply-workflow
+operation: MODIFIED
+kind: element
+parent: apply
+title: "Apply Workflow"
+definition: "Apply Workflow 定义 `xirang-apply-change` 如何处理 Apply 的任务执行状态、任务级行为证据与 Quality 阶段门禁。它包含 目标与修正 的证据处理、`needs_review` 与 `needs_optimize` 状态分支，以及全部任务处置后的独立 Review 入口；它不定义 Phase 0 的执行主体、任务编排方式或临时实现材料。"
+---
+
+## MODIFIED Sections
+
+### Section: Apply Phase 0 SHALL 执行 pending Checks
+
+每个目标或 Required Correction 均 SHALL 先对照适用 Contract 检查当前行为和已有证据，再依据目标级验证方向、代码和现有证据选择具体动作。行为或代码改变时，可以在修改前进行行为检查；采用改前检查时，实施后重跑同一检查。改前检查不是必需步骤。实施后 SHALL 回到同一用户入口取得各情况的可信证据。修正缺陷时，除重跑触发检查，还须按契约验证受影响行为。只通过原检查不能作为完成依据。
+
+工作流按行为风险选择复用、修改、增加、删除或一次性验证，证据是否可信与是否新增持久测试按证据与测试质量指导（`.xirang/references/testing/test-quality.md`）判定。配置、schema、模板与指令改动从其运行时或生成面消费者取得证据。适用验证通过后才更新目标或 Required Correction 的 checkbox，任务细化用于跟踪工作而非记录执行日志。任务规则集中于 artifacts/tasks.md，implementation.md 的维护指令仅要求持续维护并按需细化。
+
+### Section: Apply 完成时输出 archive 指引
+
+Apply 在所有目标及 Required Corrections 已完成或经用户明确跳过、所有委派收束且有效意见均已记录并处置、Seal 有效且仅获 Apply 授权时，SHALL 在回复末句提示调用 `xirang-archive-change` skill 并标出实际 Change 名，两者顺序不限。指引以句子形式由 `.xirang/references/apply/output.md` 交付，不使用交接决策表，不列工具专属快捷命令，不自行启动 Archive。用户已授权归档时按 Archive 的门禁进入，不重复询问；没有有效 Seal 时不宣布默认归档就绪，也不进入默认 Archive。
+
+### Section: Apply 模板 SHALL 处理中间验证状态
+
+`xirang-apply-change` 技能模板 SHALL 对 `needs_review` 和 `needs_optimize` 状态提供正确分支，无缝引导核实相应 Quality 条件。恢复时 SHALL 对照已有意见、范围、提交和实际证据核实必要审查及发现处置；不足则补审，不从状态或单条 PASS 推断完整通过。
+
+- **needs_review 状态进入 Review**
+
+  - `status --change <name>` 返回 `state: 'needs_review'`
+  - 模板 SHALL 指示 Agent 按 Review 指导委托 Reviewer 并保存 commit-bound opinion：full-change Review 由新的 Reviewer 执行，full-change Review 失败后的修正按 `.xirang/references/quality/correction-review.md` 送审
+  - SHALL NOT 中断流程或要求用户手动触发
+
+- **needs_optimize 状态进入 Opt 处置与 Seal**
+
+  - `status --change <name>` 返回 `state: 'needs_optimize'`
+  - 核实完整审查已通过后，协调者 SHALL 默认委托独立只读 Opt 发现机会，再决定授权实施或停止，记录真实交付并在满足累计独立 Review 后完成 Seal
+  - SHALL NOT 强制 Opt 产生改动，也 SHALL NOT 中断流程或要求用户手动触发
+
+- **Dashboard 分类标签不声称完成**
+
+  - Dashboard 展示 task 全部完成的 change
+  - 分类标签 SHALL 显示为 "Tasks Done" 而非 "Completed Changes"
+
+### Section: Apply 完成全部 Tasks 后统一进入 Change 级 Review
+
+`xirang-apply-change` workflow SHALL 将每个目标作为实施与验证闭环；单个目标完成 SHALL NOT 触发 Change-level Review、Optimization 或 workflow handoff。一组已完成目标满足提前部分审查条件时，主 Agent 可发起可选的提前部分审查，其意见以 `incremental` 写入 Quality；它不是 Change-level Review，不切换阶段，也不替代全部完成后的 Change-level Review。两组任务均已完成或经用户明确跳过、且关键路径保证已在用户实际入口取得证据后 SHALL 进入 Change-level Review。普通实现在该闭环后接受 Change-level Review；full-change Review 失败后的修正 SHALL 按 `.xirang/references/quality/correction-review.md` 先接受针对修正的 incremental Review，通过后再由新的 Reviewer 接受 full-change Review，Seal 仍要求修正后的完整审查通过；其他修正在 recovery 完成后重新接受 Change-level Review。Optimization 的累计保留改动 SHALL 在 Seal 前独立 Review，按影响选择全量或增量，允许累计多批后审查；Seal 证据缺口须补齐，基线缺陷修复必须经针对性的独立 incremental Review，不强制每项优化重做整 Change Review。
+
+提前部分审查 MAY 在合入前对独立提交进行；后续完整审查的启动不取消已发委派或阻止晚到意见记录。整合结果仍须累计验证和独立完整审查。
+
+- **普通目标完成不提前切换阶段**
+  - 一个目标的实际验证已通过并勾选
+  - Apply SHALL 保持 Phase 0，直到两组任务均已完成或经用户明确跳过
+
+- **提前部分审查不改变阶段**
+  - 一组建立关键路径保证的目标完成并提交，主 Agent 在独立检出上发起提前部分审查
+  - Apply SHALL 继续其余目标并保持 Phase 0；意见以 incremental 写入 Quality，不满足 Change-level Review
+
+- **全部完成后统一 Review**
+  - 两组任务均已完成或经用户明确跳过，关键路径保证已在用户实际入口取得证据
+  - Apply SHALL 进入一次 Change-level Review
+
+- **full-change Review 失败后的修正**
+  - 普通实现的 full-change Review 失败产生 Required Corrections，修正已提交并运行所需测试
+  - 修正 SHALL 先接受针对修正的 incremental Review；通过后修改后的 Change 状态再由新的 Reviewer 接受 full-change Review
+
+- **Seal 失败后的修正**
+  - Seal 失败产生 Required Corrections
+  - recovery 完成
+  - 修改后的 Change 状态 SHALL 重新接受 Change-level Review

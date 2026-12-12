@@ -1,0 +1,13 @@
+{
+  "baseline": {
+    "baseCommit": "a7d8457d00598825afc395b41b83510d83bc9371",
+    "branchName": "status-required-corrections",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/worktrees/status-required-corrections"
+  },
+  "schemaVersion": 5,
+  "changeId": "status-required-corrections",
+  "revision": 1,
+  "reviews": [],
+  "opt": null,
+  "seal": null
+}
