@@ -177,3 +177,12 @@
   - Contract: `config-command` / Section "Business Logic"
   - Contract: `config-command` / Section "Edge Cases and Exception Handling"
   - Verify: 版本要求和自动迁移不再出现；配置读取、初始化、受管刷新与错误修复提示在双扩展名和不同平台下保持一致，不擅改用户数据。
+
+## Required Corrections
+
+- [ ] [code_fix] 按 Markdown 结构和标记位置区分失效字段、任务、代码示例与注释，防止跳过原因和验证字段漏检。
+- [ ] [code_fix] 即使已有完整目标和有效 Seal，缺任一必需前置制品也应阻断推进并指出缺口。
+- [ ] [code_fix] Seal 提交不可解析时列表只将相应 Change 标为 dirty，保留其他条目。
+- [ ] [code_fix] 所有任务读取与进度投影拒绝跟随受管链接，不回显外部内容。
+- [ ] [code_fix] 核对制品工作流命令的组织边界和帮助标识与目标约定一致。
+- [ ] [code_fix] 非交互、关闭颜色或设置 NO_COLOR 时状态标识保持无 ANSI。

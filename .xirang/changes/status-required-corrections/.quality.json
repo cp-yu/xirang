@@ -6,8 +6,27 @@
   },
   "schemaVersion": 5,
   "changeId": "status-required-corrections",
-  "revision": 1,
-  "reviews": [],
+  "revision": 2,
+  "reviews": [
+    {
+      "reviewKind": "incremental",
+      "commit": "315844b620d202d61a9e8402c4c03f86278b349f",
+      "result": "FAIL",
+      "summary": "提前部分审查仅覆盖 G1、G2 及其影响。366 项相关测试通过，生成的任务工作面符合 D5 主体措辞，正常双组计数、取消继承、修正优先、旧分类拒绝、归档提示及不读取 Quality 的路径有证据支持。但独立样本复现了任务字段漏校验、代码示例误报、缺失前置制品仍显示 all_done、无效 Seal 导致列表中断等问题。首尾 review-check 的 HEAD 一致，工作区干净；本 Change 的 v5 Quality 尚无历史审查意见。未审查 G3–G8 的独立交付。",
+      "findings": [
+        "CRITICAL [validation-commands / 任务目标校验：整份任务文件的字段、层级和引用必须受校验] — src/core/parsers/task-structure.ts:94–114、151–197 只对 Markdown 段落续行中的复选框做错误检测，其他过度缩进的结构字段被拼入上一段。独立样本中，R1 描述后缩进六空格的 `- Contract: `a` / Section \"Bad\"` 即使 lookup 明确返回不存在也通过；G1 Verify 后缩进八空格的同类引用及第二条 Verify 也通过。更严重的是，空 `- Skip:` 后缩进八空格的 `- Verify: b` 被记录为跳过原因，父修正和独立子项均可通过普通及选集检查。相同字段正确缩进时，未知引用、重复 Verify、空 Skip 均被拒绝；真正过度缩进的复选框也会被拒绝。该机制同时影响 validate、status 和共用任务检查，不能仅在某个入口补救。",
+        "CRITICAL [design D1：字段解析不能把代码示例当任务] — src/core/parsers/task-structure.ts:94–107 按整行判断有没有 text 节点，未核对复选框字符所在的节点。复核 test/core/parsers/task-structure.test.ts:136–139 的跨行代码示例，在结束反引号后加普通说明文字，原本合法的示例就被报告为 Misindented checkbox，导致 validate 和 reviewTaskIssues 拒绝。目标描述、修正描述、Verify、子项描述及 Skip 均可复现，跨行 HTML 注释后接文字也同样误报。单行代码、没有尾随文字的跨行代码正常，真正的错误缩进仍能被检出。现有测试只覆盖代码结束即行尾，不能检出这项回归。",
+        "CRITICAL [quality-aware-instructions / Business Logic：必需制品缺失优先 blocked] — src/commands/workflow/status.ts:41–53、73–79 只把 tasks 本身未完成加入 gaps；src/core/artifact-graph/change-context.ts:78–105 将已存在的 tasks 直接标成 done，忽略 src/core/artifact-graph/definition.ts:46–51 的依赖链。独立内存样本中，合法且已处置的任务和有效 Seal 保持不变，分别移除 proposal.md、design.md 或唯一差量标记，三个结果均为 isComplete=false、state=all_done、gaps=[]；--no-quality 均为 ready。移除 tasks.md 则正确 blocked，四项齐全时正确 all_done。缺失形成制品时应指出实际 prerequisite 并停止质量判定，不能把不完整 Change 输出为已结束。",
+        "CRITICAL [list-command / Business Logic：Seal 提交不可解析时 qualityStatus 为 dirty] — src/core/list.ts:25–34、96–100 无条件调用完整质量门禁，src/core/quality/engine.ts:207–214、415–429 在 Seal 提交不存在时抛错，src/cli/index.ts:123–131 将整个 list 命令终止。使用独立 v5 样本分别核对，缺记录返回 MISSING，已有 PASS 无 Seal 返回 dirty，有效 Seal 返回 clean；只把 Seal 改为完整但不存在的 Git 对象 ID 即抛出 Git commit does not exist，没有该 Change 的 dirty 行，其他活动 Change 也无法获得列表。该问题属于 G2 的列表投影，不要求提前实施 G3–G5 的新协议。",
+        "CRITICAL [design D5：路径核对不能跟随受管链接] — src/core/parsers/task-structure.ts:64–68 直接 readFile，src/commands/workflow/status.ts:54–62 及 src/core/artifact-graph/outputs.ts:19–28 使用跟随链接的 stat；src/utils/task-progress.ts:28–39 随后把读取到的原文作为修复诊断。以隔离的只读链接样本模拟 tasks.md 指向 Change 之外的普通测试文件，status 把该外部文件列为已完成输出，并向诊断回调交付其首行，列表进度路径同样输出外部原文。validate 和 Expected 写回在 src/commands/validate.ts:320–335、src/core/expected-model-writeback.ts:149–152 也复用该读取器；归档进度复用同一入口。已验证链接形式的 Change 目录和循环 tasks 链接会被挡住，但可解析的文件链接没有相同保护，现有 test/commands/artifact-workflow.test.ts:446–465 甚至保留了允许跟随链接的断言。此处尤其需要避免 --no-quality 经任务链接间接读到 Quality 原文。",
+        "CRITICAL [artifact-workflow-commands / Business Logic：命令集中在 src/commands/artifact-workflow.ts 并在 help 标明 experimental] — `git ls-tree -r HEAD -- src/commands/artifact-workflow.ts` 无结果；实际入口为 src/cli/index.ts:25–30、278–313 和 src/commands/workflow/index.ts:1–2，status 与 new change 分别实现于 src/commands/workflow/status.ts:87–98、src/commands/workflow/new-change.ts:23–34。运行 status --help、new --help、new change --help 均没有 experimental 标识；`git grep -n -i experimental HEAD -- src/commands/workflow src/cli/index.ts` 仅找到 formerly experimental 注释。创建和状态的基本调用正常，现有 test/commands/artifact-workflow.test.ts:570–589 只检查普通描述及不存在 experimental 子命令，不能证明目标要求的标识与组织方式。",
+        "CRITICAL [artifact-workflow-commands / Business Logic：非交互调用和 NO_COLOR 不输出 ANSI] — src/commands/workflow/shared.ts:17–35、41–50 只识别 NO_COLOR=1 或 true，且未判定 stdout 是否为交互终端。以 FORCE_COLOR=1 在非交互管道调用实际 printStatusText，所有制品标识均含 ANSI；同时设置 NO_COLOR=yes 仍输出颜色。NO_COLOR=1、true 和 --no-color 的现有路径能关闭颜色，JSON 不经过标识渲染。应在状态渲染边界保证非交互和已设置的 NO_COLOR 优先，不依赖 Chalk 的强制颜色环境行为。",
+        "QUESTION [tasks-document / 任务与处置：“组内唯一编号……n 为数字编号”] — 编号可按完整字符串身份或数字值判断。src/core/parsers/task-structure.ts:41、159–165 目前按字符串去重，G1 与 G01、R1 与 R01 可同时出现且普通任务检查通过，完全相同的编号则拒绝；选集查找也按字符串匹配。按明确的 G<n>/R<n> 字面身份读取，现有行为成立；若要求数字值唯一，应明确禁止前导零或规定规范化方式，避免不同入口对同一编号产生不同理解。",
+        "QUESTION [design D1：“字段解析不能把代码示例当任务”] — Markdown 的代码跨度、注释和普通文字可以任意组合，无法逐个穷举。建议以 Markdown 解析器给出的节点及源码区间作为有限边界：只在实际列表项或普通文字区域检查任务标记，不从代码、注释内部恢复任务含义。上述跨行代码加尾随说明的误报在这一边界内仍属于已确认缺陷。"
+      ],
+      "recordedRevision": 2
+    }
+  ],
   "opt": null,
   "seal": null
 }
