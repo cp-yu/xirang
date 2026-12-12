@@ -90,7 +90,15 @@ export function registerCandidateCommand(program: Command): void {
     .option('--json', 'Output structured JSON')
     .option('--details', 'Include inventory and history statistics')
     .action(async (options: { json?: boolean; details?: boolean }) => {
-      const status = await getCandidateStatus(process.cwd());
+      let status: CandidateStatus;
+      try {
+        status = await getCandidateStatus(process.cwd());
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'INVALID_CANDIDATE_PATH') throw error;
+        diagnostic(describeError(error), 'INVALID_CANDIDATE_PATH', options.json);
+        process.exitCode = 1;
+        return;
+      }
       if (options.details) { if (options.json) console.log(JSON.stringify(status)); else printStatus(status); }
       else console.log(options.json ? JSON.stringify({ active: status.active, ...(status.active ? { baseline: status.baseline } : {}) }) : status.active ? `Candidate: active (${status.baseline?.kind ?? 'unknown'})` : 'No active Candidate.');
     });

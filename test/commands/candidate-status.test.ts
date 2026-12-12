@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
+import { runCLI } from '../helpers/run-cli.js';
 import path from 'node:path';
 import {
   getCandidateStatus,
@@ -32,6 +33,34 @@ describe('Candidate status', () => {
     });
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(before);
   });
+
+  it.each(['candidate', 'candidate/views', 'candidate/records', 'history/builds/one/records'])(
+    'rejects linked status directories before reading their contents (%s)', async relative => {
+      const directory = path.join(root, '.xirang', relative);
+      const outside = path.join(root, 'outside');
+      await fs.mkdir(path.dirname(directory), { recursive: true });
+      await fs.mkdir(outside);
+      await fs.writeFile(path.join(outside, 'candidate.yaml'), 'invalid: [');
+      await fs.symlink(outside, directory, process.platform === 'win32' ? 'junction' : 'dir');
+      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH', path: directory });
+      for (const flags of [[], ['--details', '--json']]) {
+        const result = await runCLI(['candidate', 'status', ...flags], { cwd: root });
+        expect(result.exitCode).toBe(1);
+        expect(result.stdout).toBe('');
+        expect(result.stderr).toContain('Candidate');
+        if (flags.includes('--json')) expect(JSON.parse(result.stderr).code).toBe('INVALID_CANDIDATE_PATH');
+      }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32').each(['candidate.yaml', 'records/Design.md'])(
+    'does not read or count a linked Candidate file (%s)', async relative => {
+      const file = path.join(root, '.xirang', 'candidate', relative);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.symlink(path.join(root, '.xirang', 'config.yaml'), file);
+      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH', path: file });
+    },
+  );
 
   it('reports baseline, deterministic inventory, readiness, and history usage', async () => {
     await initializeCandidate(root, { kind: 'clean' });

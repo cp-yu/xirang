@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 7,
+  "revision": 9,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -76,6 +76,24 @@
         "CRITICAL [explore-brainstorming / 仅在结构设计中应用项目拆分指导: 从 Apply 返回探索时仍须按需取得结构设计规则] — .pi/skills/xirang-apply-change/SKILL.md:24–28 直接加载 .xirang/references/explore/return.md:6–11。该入口提供模型导航、实验、裁决和 Record 指导，却没有在问题涉及新增 Element、改变 parent 或重组 sibling set 时加载配置的 decomposition 方法及模型写作指导。对 Apply、common、return 及其相关依赖执行 rg -n 'model/authoring\\.md|model/business-specification.md|--read decomposition'，无匹配。因此在新会话中从 Apply 的准备、实验或 Review 返回探索结构选项时，可能在缺少项目拆分方法及 .xirang/references/model/authoring.md:4–8 的层级约束下取得确认。独立 Explore 的 .pi/skills/xirang-explore/SKILL.md:28–36 和 Propose 的 .pi/skills/xirang-propose/SKILL.md:22–30 均有相应触发；纯行为问题不应加载拆分方法，现有返回路径的实验路由也已正确。test/core/workflow-installation.test.ts:1050–1059 只确认共享返回文件和 hook 可达，不能发现该条件依赖缺失。Recurs: 23c4aed1e10638d3b8bafcadc549f4c98a075cab。此前返回探索缺少实验路由已修复，本次是同一按需指导保证下另一项遗漏。"
       ],
       "recordedRevision": 7
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ebb6972940abeb9aa8ba685daf64edf7c77a7c4a",
+      "result": "PASS",
+      "summary": "已独立复核 9206613e274e4b2199c4ed08a55070bbcf6720f1 所报三项阻断及修复影响范围，均已解决。Candidate 写入声明覆盖恢复、提升、回滚及清理（src/core/write-claim.ts:64–85，src/core/candidate/promotion.ts:169–200、301–330，src/core/candidate/workspace.ts:124–153）；内存交错验证中，首次及已有 Formal 两种情形下的六次竞争操作均被拒绝，成功提升的 Formal、history 和 Record 清理结果保持正确。普通 Propose 修订入口现明确按需读取受影响制品定义与 hook（.xirang/references/propose/revision.md:4–14）；Apply 返回探索入口也已恢复语义编写、业务规格和仅在结构设计时读取拆分指导的规则（.xirang/references/explore/return.md:2–17）。未发现上述修复引入的行为回归。复核前后 HEAD 一致。",
+      "findings": [],
+      "recordedRevision": 8
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ebb6972940abeb9aa8ba685daf64edf7c77a7c4a",
+      "result": "FAIL",
+      "summary": "已独立审查 G1–G6、六项设计决定及相关生成工作面。阶段授权、按影响修订、Review 裁决交接、Record Coverage 退役、绑定结构比对及正常快照提升路径符合目标。上轮三项修正仍有效。发现 Candidate 状态查询仍可通过链接形式的 Candidate 根目录访问受管范围外的快照。审查前后 HEAD 一致，仅观察到允许的 Quality 工作区更新。遵循用户裁定，未要求三个指定 Contract 进行 4+N 格式重构。",
+      "findings": [
+        "CRITICAL [deterministic-operations / 隔离受控文件路径: Build 快照路径不得通过符号链接离开受管根] — `candidate status` 的普通和 `--details` 入口均先调用 getCandidateStatus（src/commands/candidate.ts:87–95）。src/core/candidate/workspace.ts:201–241 只判断 Candidate 根是否存在，未要求其为真实目录；随后读取其下的元数据并调用 listRegularFiles。该遍历器在 156–175 行直接 readdir 根目录，只检查下级目录项。因此 `.xirang/candidate` 本身是指向另一目录的链接时，状态查询会沿链接进入该目录，统计其中 `records/Design.md` 的字节，返回活动 Candidate，而非稳定路径错误。已核对运行代码与 HEAD TypeScript 转译结果一致，并用只读内存文件系统模拟复现：链接根返回 active=true、inventory.bytes=42，且实际枚举其下 records 目录。相比之下，Candidate 校验拒绝该根，提升依赖这一校验；状态查询也正确拒绝链接形式的 history、history/builds。records 目录、快照文件及历史条目内部的链接在状态统计中被跳过，未观察到读取其目标。现有 test/core/candidate-history.test.ts:35–47 只验证历史根和 builds 两级，test/commands/candidate-status.test.ts:24–64 只覆盖缺失及正常 Candidate，不能检出上述越界读取。Recurs: 23c4aed1e10638d3b8bafcadc549f4c98a075cab。此前对受管目录隔离的修正已覆盖历史路径，但遗漏了状态查询的 Candidate 根入口；并非原历史写入缺陷复发。"
+      ],
+      "recordedRevision": 9
     }
   ],
   "opt": null,
