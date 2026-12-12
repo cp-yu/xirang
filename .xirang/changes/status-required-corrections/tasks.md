@@ -186,3 +186,10 @@
 - [x] [code_fix] 所有任务读取与进度投影拒绝跟随受管链接，不回显外部内容。
 - [x] [code_fix] 核对制品工作流命令的组织边界和帮助标识与目标约定一致。
 - [x] [code_fix] 非交互、关闭颜色或设置 NO_COLOR 时状态标识保持无 ANSI。
+- [ ] [code_fix] CLI 为每条 Opt 交付生成身份，输入和示例不再要求手填。
+- [ ] [code_fix] 修正审查委派明确失败 findings 和原提交。
+- [ ] [code_fix] Optimizer 两种模式均独立读取所选基线 Review。
+- [ ] [code_fix] 模型与 Delta 按实际错误定位正文、字段和不同换行的原文。
+- [ ] [code_fix] 区分空文件、无法可靠定位与坏字节，候选、正式及 Delta 共用可核实表示。
+- [ ] [code_fix] 配置错误按可证结构定位，避免回显无关注释和逗号切片。
+- [ ] [code_fix] Quality 基线和澄清读取损坏 Record 时保留格式诊断与受控修复用法。

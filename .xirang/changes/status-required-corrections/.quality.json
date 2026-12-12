@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "status-required-corrections",
-  "revision": 4,
+  "revision": 6,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -50,6 +50,31 @@
         "CRITICAL [tasks-document / 任务与处置：正文中错误缩进的复选框及结构字段不得被吞掉] — src/core/parsers/task-structure.ts:82–99 已递归检查普通 text 节点，但第 92 行只识别连字符列表标记。隔离样本中，空 `- Skip:` 后缩进八空格的 `* [ ] pending` 或 `+ Verify: test` 被 Markdown 作为普通正文续行，解析器将其当作有效跳过原因；status --no-quality 返回 ready，普通及选集 reviewTaskIssues 均通过。对 G/R 描述、两类 Verify、子项及父子 Skip，使用 `*` 或 `+` 的错误缩进复选框、Contract、Verify、Skip 均可复现；显式否定 Contract 的 lookup 也未触发。正确缩进的同类非规范列表项已被拒绝，错误缩进的连字符标记会被检出，代码及注释内部的三种标记均未误报。test/core/parsers/task-structure.test.ts:142–184 只保护连字符续行，未覆盖其他 Markdown 无序列表标记。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f、0ce231f89ece596e38a646afdd9c551be1faf4f2；两个旧提交的相同样本也通过，属于原有结构判定保证漏检，现有修正仍不完整。"
       ],
       "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "dcce1a660429e403ad5c806f91267f2edb7f85dc",
+      "result": "PASS",
+      "summary": "e8514666 的两项失败及 0ce231f8、315844b6 的对应原始发现均已修正。src/core/parsers/task-structure.ts:82–119 按原始 Markdown 节点的解码内容判定非空，按普通文本源码区间识别错误缩进的无序及有序列表标记，保留代码和注释示例。编号、父子处置及全量和选集送审检查符合用户裁决。test/core/parsers/task-structure.test.ts:136–213 的回归保护有效。7 个测试文件共 247 项通过，另有 2,403 个隔离样本符合预期。首尾 review-check 返回相同 HEAD，工作区保持干净。",
+      "findings": [],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "dcce1a660429e403ad5c806f91267f2edb7f85dc",
+      "result": "FAIL",
+      "summary": "完成 G1–G8 的累计审查。Linux 全套测试 157 个文件通过，2752 项通过、2 项跳过。用户裁决的编号及 Markdown 边界、六组既往修正、双组进度、独立检出及提交关联、Record 原件保护和配置迁移退役已有支持证据。仍发现 Opt 身份生成、委派指导和格式诊断的缺口。首尾 review-check 返回相同 HEAD，只有启动版 v5 Quality 文件存在审查开始前已有的未提交更新。未修改项目文件、活动 Quality 或配置。未在原生 Windows、macOS 上运行验证。",
+      "findings": [
+        "CRITICAL [optimizer-findings / 证据分工与机械关联：CLI 生成 opinion identity] — src/core/quality/command-schema.ts:50–58 强制调用者提供 opinionId，src/core/quality/engine.ts:354–379 仅检查唯一性并原样保存，src/core/quality/protocol.ts:61–65 的生成示例也要求手填。独立输入样本中，完整的无改动 delivered 意见仅省略 opinionId 即得到 invalid_type，提供 custom 则原值通过。单条、批量和后续交付均走同一逻辑，not_performed 不受影响。test/core/quality/engine.test.ts:146–147 和 test/commands/quality.test.ts:176–191 始终提供手填身份，无法证明 CLI 生成身份。git grep -n -E 'opinionId.*(UUID|random|generate)|generate.*OpinionId' HEAD -- src 无结果。",
+        "CRITICAL [agent-prompt-guidance / 修正审查 reference：以失败 findings 及所在 commit 标识修正对象] — 生成的 .xirang/references/quality/correction-review.md:4–7 只要求续用失败 Reviewer、按 description 委派及通过后换新 Reviewer。description 在 .pi/agents/xirang-reviewer.md:3 只列一般性的审查对象，.xirang/references/quality/review.md:14–18 也没有规定修正对象应包含失败 findings 和原提交。git grep -n -E 'findings|commit' HEAD -- guidance/references/quality/correction-review.md .xirang/references/quality/correction-review.md 无结果。多轮失败或多个维度时，仅传当前提交和笼统的修正主题不能唯一定位复审依据。Reviewer 侧第 19 行要求重读原提交差异，这一侧成立，但不足以保证主 Agent 交付所需输入。",
+        "CRITICAL [optimizer-protocol / Optimizer 输入合约：独立读取已通过的基线 Review] — guidance/agents/optimizer.md:37–41 和生成的 .pi/agents/xirang-optimizer.md:67–71 删除了基线 Review 历史读取要求，只要求 opt-check、Change Plan 及相关既有 Opt 意见。src/commands/workspace.ts:117–129 只返回 Opt Context，src/core/quality/engine.ts:334–351 仅机械检查指定提交存在完整 PASS 及其起点关系，不返回该意见的范围、摘要或 findings。git grep -n -E 'quality status|baseline Review|passing full-change Review|full-change PASS' HEAD -- guidance/agents/optimizer.md .pi/agents/xirang-optimizer.md 无结果。首次 inspection 没有既往 Opt 意见时尤其明显，受托方可完成全部入口指令却未取得基线 Review 内容。两种 mode 均受影响，错误起点的确定性阻断已有证据。",
+        "CRITICAL [cli / 按现行格式诊断制品：模型和 Delta 提供实际失败的最小原文片段] — src/core/model/repair.ts:24–48 通过重新扫描行及按错误类别截取正文推测错误位置。独立样本中，REMOVED Element 的非法 kind、parent、definition 位于 frontmatter，另有合法的 REMOVED Sections 正文时，UNEXPECTED_REMOVED_CONTENT 返回的是合法 Section，遗漏真正失败的字段。正式模型仅在 Specification 前有一行非法正文时，返回包含所有合法 Section 的整段正文。CR 单独换行的正式模型 MALFORMED_SECTION_HEADER 与 Delta UNSUPPORTED_OPERATION 虽有正确行号，仍会回显整个文件，LF、CRLF 的相同样本能正确定位。原因分别可追至 src/core/model/delta.ts:84–107、src/core/model/parser.ts:234–238 和修复器仅按 /\\r?\\n/ 分行。正式、候选模型和 Delta 共享该机制。test/core/model/repair.test.ts:4–17 验证了损坏 frontmatter 与关系容器模板，但不能检出这些内容和位置错配。",
+        "CRITICAL [cli / 按现行格式诊断制品：无原始字节只报实际问题，有字节的解码失败提供修复依据] — src/core/model/repair.ts:24–28、48 对空字符串仍生成 repair。独立调用正式及 Delta 解析器读取空文件均得到 MALFORMED_UNIT 和 fragment 为空的完整修复材料。反方向上，src/core/model/parser.ts:593–609 对非 UTF-8 字节在生成 repair 前直接抛出或追加 NON_UTF8_UNIT_CONTENT，独立字节样本 0xff 没有原文、提示或模板。候选模型 src/core/candidate/validator.ts:241–249、321–324 另以替换字符解码，无法作为原件。Record 在 src/core/record/document.ts:197–203 已能用 base64 保留坏行，普通有效模型和纯引用错误无需此材料。",
+        "CRITICAL [config-command / Business Logic：配置格式错误只给出实际失败原文] — src/core/config-repair.ts:14–47 以解析器报错偏移和行内逗号推断原文。独立 YAML 样本 `context: private\\nhooks: [bad\\n# personal-note\\n` 得到 BAD_INDENT，但 repair.fragment 只有 `# personal-note`，遗漏未闭合的 hooks，泄露了无关注释。`hooks: [one,\\n` 只返回逗号，`proseLanguage: [a,b\\n` 只返回 `,b`。无尾随注释的 `hooks: [\\n` 及无法解析的别名则能定位原行。src/core/project-config.ts:254–277 的共享读取让 project、check、setup 和 update 都消费这一错误片段。test/commands/config.test.ts:237–268 只验证了错误所在末行能够直接取用的样本。解析失败后不推断引用及原件不改写仍成立。",
+        "CRITICAL [cli / 按现行格式诊断制品：写操作前置读取与单项查询同等交付 Record 格式诊断] — src/core/record/workspace.ts:230–236 已将损坏的路由元数据及 repair 封装为 RecordWorkspaceError，src/core/quality/baseline.ts:59–64 首次记录基线时实际读取这些数据，但 src/commands/quality.ts:162–168 将非 QualityEngineError 重新包装为只有 message 的错误，丢失原文、模板和受控修复用法。clarification 的提交树 Record 检查在 src/core/quality/engine.ts:284–298 也将解析异常统一吞为 false，最终只报告路径门禁失败。直接 Record 查询、validate 和 Archive 的显式 repair 投影存在，不能覆盖上述两个实际读取入口。合法但未绑定、其他 Change 的 Record 等纯业务拒绝仍应保持不附格式材料。",
+        "QUESTION [cli / 按现行格式诊断制品：“原文取实际失败的行或最小可定位单元”] — 损坏 YAML、JSON、Markdown 可能组合任意注释、嵌套、分隔符及多处错误，无法保证从每份被拒绝的文本恢复唯一原意。建议以解析器保留的节点、源码区间、字段地址及可核实的原始行作为边界。无法精确归属时给出最小可证明相关的结构范围和明确的不确定性，不从相邻内容猜测字段。上述模型和配置样本均有独立可定位的错误结构，在此边界内仍属已确认缺陷。"
+      ],
+      "recordedRevision": 6
     }
   ],
   "opt": null,
