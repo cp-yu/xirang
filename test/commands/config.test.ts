@@ -307,6 +307,26 @@ describe('config command integration', () => {
     expect(issues.flatMap(issue => issue.repair ? [issue.repair.fragment] : [])).toEqual(fields);
   });
 
+  it.each([
+    ['<<: {? [context]: 123, context: private}', '[context]: 123'],
+    ['<<: {context: 123, ? [context]: private}', 'context: 123'],
+    ['<<: {? {one: two}: FIRST}', '{one: two}: FIRST'],
+    ['context: 456\n<<: {? [context]: 123}', 'context: 456'],
+    ['<<: [{? [context]: 123}, {context: private}]', '[context]: 123'],
+    ['base: &base {? [context]: 123, context: private}\n<<: *base', '[context]: 123'],
+  ])('identifies the effective field after YAML merge conversion in %s', async (body, fragment) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, '%YAML 1.1\n---\n' + body + '\n');
+    for (const command of ['project', 'check']) {
+      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+      const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+      const field = body.includes('context') ? 'context' : '[object Object]';
+      const issue = issues.find(item => item.field === field || item.message.includes(': ' + field + ':'));
+      expect.soft(issue?.repair?.fragment, command).toBe(fragment);
+    }
+  });
+
   it('keeps distinct collection keys from successive YAML merge sources', async () => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));

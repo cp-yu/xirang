@@ -1,5 +1,5 @@
 import { unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
-import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, Pair, type Document } from 'yaml';
+import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq, Pair, Scalar, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
 
@@ -60,33 +60,34 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
   return { fragment };
 }
 
-/** Find the source of a converted field, including values inherited from YAML merge maps. */
-function sourcePair(document: Document, node: unknown, key: PropertyKey, seen = new Set<unknown>(), merged = false): Pair | undefined {
-  if (isAlias(node)) node = node.resolve(document);
-  if (!isMap(node) || seen.has(node)) return;
-  seen.add(node);
-  // Direct YAML maps stringify collection keys in flow style. Merge sources first become JS Maps.
-  for (let i = node.items.length - 1; i >= 0; i--) {
-    const pair = node.items[i];
-    if (!isNode(pair.key)) continue;
-    if (isScalar(pair.key)) {
-      if (String(pair.key.value ?? '') === String(key)) return pair;
-      continue;
-    }
-    const probe = new YAMLMap();
-    probe.items = [new Pair(pair.key)];
+/** Replay YAML's own key conversion and merge precedence with the source pairs as values. */
+function sourcePair(document: Document, node: YAMLMap, key: PropertyKey): Pair | undefined {
+  const active = new Set<unknown>();
+  function sources(input: unknown): YAMLMap | YAMLSeq {
+    const value = isAlias(input) ? input.resolve(document) : input;
+    if (active.has(value)) throw new Error('Cyclic YAML merge');
+    active.add(value);
     try {
-      const converted = probe.toJS(document, { mapAsMap: merged });
-      const name = merged ? String(converted.keys().next().value) : Object.keys(converted)[0];
-      if (name === String(key)) return pair;
-    } catch { return; }
-  }
-  for (const pair of node.items) {
-    if (!isScalar(pair.key) || pair.key.source !== '<<') continue;
-    for (const map of isSeq(pair.value) ? pair.value.items : [pair.value]) {
-      const match = sourcePair(document, map, key, seen, true);
-      if (match) return match;
+      if (isSeq(value)) {
+        const sequence = new YAMLSeq();
+        sequence.items = value.items.map(sources);
+        return sequence;
+      }
+      if (!isMap(value)) throw new Error('Unknown YAML merge source');
+      const map = new YAMLMap();
+      map.items = value.items.map(pair => new Pair(pair.key,
+        isNode(pair.key) && pair.key.addToJSMap ? sources(pair.value) : new Scalar(pair)));
+      return map;
+    } finally {
+      active.delete(value);
     }
+  }
+  try {
+    const converted = sources(node).toJS(document);
+    return Object.hasOwn(converted, key) ? converted[key] : undefined;
+  } catch {
+    // A failed conversion gives no reliable address for the diagnostic.
+    return;
   }
 }
 

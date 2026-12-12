@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
+import { yamlEvidence } from '../yaml-diagnostic.js';
 import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
@@ -235,7 +236,10 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
     const index = markerIndex >= 0 && closing >= 0 ? closing : opening;
     const at = index < 0 ? location : location + ':' + (bodyStartLine + index);
     const error = new RecordDocumentError('MALFORMED_DOCUMENT', at + ': Missing Semantic Model baseline block');
-    error.repair = artifactRepair(lines[index], recordTemplate('document'), REPAIR_USAGE, index < 0 ? undefined : 'uncertain');
+    const line = lines[index];
+    const fragment = line?.startsWith('modelState:') ? yamlEvidence(line, ['modelState']).fragment
+      : line?.startsWith(BASELINE_OPEN) ? BASELINE_OPEN : line?.trimEnd();
+    error.repair = artifactRepair(fragment, recordTemplate('document'), REPAIR_USAGE, fragment ? 'uncertain' : undefined);
     throw error;
   }
   const payloadYaml = body.slice(0, markerIndex);
