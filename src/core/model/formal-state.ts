@@ -1,7 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { projectConfigPath } from '../project-config-path.js';
-import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree } from './parser.js';
+import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree, type ParsedModel } from './parser.js';
+import { formalModuleOf } from './index-map.js';
+import { attachValidationRepair } from './repair.js';
 import { validateSemanticModel } from './validator.js';
 import type { YamlWarningSink } from './frontmatter.js';
 import { modelRoot } from './paths.js';
@@ -71,5 +73,15 @@ export async function readFormalBaseline(projectRoot: string, onWarning?: YamlWa
 
 /** Directory absence carries no semantic meaning in an initialized workspace. */
 export function formalBaselineDiagnostics({ parsed }: Pick<Awaited<ReturnType<typeof readFormalBaseline>>, 'parsed'>): ModelDiagnostic[] {
-  return [...parsed.diagnostics, ...validateSemanticModel(parsed.model, parsed.diagnostics)];
+  return parsedModelDiagnostics(parsed, parsed.diagnostics);
+}
+
+export function parsedModelDiagnostics(parsed: ParsedModel, sourceIssues: readonly ModelDiagnostic[] = []): ModelDiagnostic[] {
+  const issues = validateSemanticModel(parsed.model, sourceIssues);
+  for (const issue of issues) {
+    if (!issue.entity || !issue.identity) continue;
+    const path = formalModuleOf(parsed.index, issue.entity, issue.identity)?.path;
+    if (path) attachValidationRepair(issue, path, parsed.sources?.get(path), false);
+  }
+  return [...parsed.diagnostics, ...issues];
 }

@@ -20,10 +20,9 @@ import {
   SEMANTIC_PARTITIONS,
   type SemanticDirectoryTransactionFileSystem,
 } from '../model/transaction.js';
-import { requireWorkspaceSetup } from '../model/formal-state.js';
+import { parsedModelDiagnostics, requireWorkspaceSetup } from '../model/formal-state.js';
 import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
-import { validateSemanticModel } from '../model/validator.js';
 import {
   createCandidateHistoryRelativePath,
   reserveCandidateHistory,
@@ -292,9 +291,9 @@ async function promoteReviewedCandidate(
       },
       postWrite: async () => {
         const promoted = await parseSemanticModel(modelRoot(projectRoot));
-        const issue = [...promoted.diagnostics, ...validateSemanticModel(promoted.model)]
+        const issue = parsedModelDiagnostics(promoted)
           .find(item => item.level === 'ERROR');
-        if (issue) throw new Error(`Post-write validation failed: ${issue.code}: ${issue.message}`);
+        if (issue) throw new Error(`Post-write validation failed: ${formatLocatedIssue(issue)}`);
 
         const current = await validateCandidateDirectory(projectRoot, frozenCandidate);
         requireReviewedCandidate(current, suppliedDigest, 'Candidate changed during promotion', ' during promotion');

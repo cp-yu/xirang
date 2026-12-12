@@ -3,7 +3,9 @@ import { isMap, isNode, parseDocument } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
 import { normalizeLineEndings, renderFrontmatter, splitFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
-import { DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, type ModelDiagnostic } from './types.js';
+import { BUSINESS_CONTRACT_TEMPLATE } from './business-specification.js';
+import { extractSpecificationSection, parseDeltaSpec } from '../parsers/section-blocks.js';
+import { DIAGNOSTIC_CONTRACT, DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, type ModelDiagnostic } from './types.js';
 
 export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
   const headerData = splitFrontmatter(content.replace(/^\uFEFF/, ''), issue.path, null);
@@ -25,6 +27,55 @@ export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'path' | 'entit
 
 export function undecodableModelRepair(issue: ModelDiagnostic, base64: string, delta: boolean) {
   return artifactRepair(base64, modelRepairTemplate(issue, '', delta), undefined, 'base64');
+}
+
+/** Resolve validation errors only after the caller has selected the responsible source unit. */
+export function attachValidationRepair(issue: ModelDiagnostic, path: string, content: string | undefined, delta: boolean): void {
+  const field = issue[DIAGNOSTIC_SOURCE_PATH];
+  const contract = issue[DIAGNOSTIC_CONTRACT];
+  if (!field && !contract) return;
+  issue.path = path;
+  const header = splitFrontmatter(content ?? '', path, null);
+  const kind = header.ok && header.data.entity === 'element-kind';
+  let template = modelRepairTemplate(kind ? { path, entity: 'element-kind' } : issue, content ?? '', delta);
+  if (kind && (contract?.business || issue.code === 'INVALID_BUSINESS_CONTRACT_POLICY')) {
+    template = renderFrontmatter('element-kind', {
+      ...(delta && { operation: 'ADDED' }), identity: 'business', contract: 'required', contractFormat: 'business-specification',
+    });
+  } else if (contract?.business) {
+    template = renderFrontmatter('element-declaration', {
+      ...(delta && { operation: 'ADDED' }), identity: 'example', kind: 'business', parent: 'project', definition: 'Retain records.',
+    }) + '\n' + (delta ? BUSINESS_CONTRACT_TEMPLATE.replace('## Specification', '## ADDED Sections') : BUSINESS_CONTRACT_TEMPLATE) + '\n';
+  }
+  let fragment: string | undefined;
+  let uncertain = false;
+  if (content && header.ok) {
+    const lines = content.split(/(?<=\n)|(?<=\r)(?!\n)/);
+    if (contract && !kind) {
+      const plan = delta ? parseDeltaSpec(header.body) : undefined;
+      const spec = delta ? undefined : extractSpecificationSection(header.body);
+      const blocks = plan ? [...plan.added, ...plan.modified] : spec?.bodyBlocks ?? [];
+      const block = blocks.filter(item => item.name === contract.section)[contract.occurrence ?? 0];
+      const removal = plan?.removedMarkers.find(item => !contract.section || item.name === contract.section);
+      const caseOffset = block && contract.caseIndex !== undefined ? [...block.body.acceptanceCases.keys()][contract.caseIndex] : undefined;
+      const line = block ? block.line + (caseOffset === undefined ? 0 : caseOffset + 1) : removal?.line;
+      const enclosing = spec ? spec.headerIndex + 1 : plan?.operationLines.added;
+      const marker = line ?? enclosing;
+      if (marker) {
+        issue.line = header.bodyStartLine + marker - 1;
+        fragment = lines[issue.line - 1].replace(/(?:\r\n?|\n)$/, '');
+        uncertain = !removal && caseOffset === undefined;
+      }
+    }
+    if (!fragment) {
+      const raw = lines.slice(1, header.bodyStartLine - 2).join('');
+      const evidence = yamlEvidence(raw, field ?? [kind ? 'contractFormat' : header.data.kind ? 'kind' : 'identity']);
+      issue.line = evidence.line + 1;
+      fragment = evidence.fragment;
+      uncertain = !field || !!evidence.uncertain;
+    }
+  }
+  issue.repair = artifactRepair(fragment, template, undefined, uncertain ? 'uncertain' : undefined);
 }
 
 /** Retain source offsets even for mixed line endings and only include reliable ranges. */

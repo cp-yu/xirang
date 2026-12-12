@@ -1,3 +1,5 @@
+import { validateCandidateSemanticModel } from '../../../src/core/candidate/validator.js';
+import { formalBaselineDiagnostics } from '../../../src/core/model/formal-state.js';
 import { describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -65,6 +67,62 @@ function diagnostics(body = contract, kindText = kind) {
 }
 
 describe('business specification 4+N', () => {
+  it.each([
+    [contract.replace('### Section: Business Logic', '### Section: Other'), 'MISSING_BUSINESS_SECTION', '## Specification'],
+    [contract.replace('库存 SHALL 拒绝空商品 ID。', ''), 'EMPTY_BUSINESS_SECTION', '### Section: Edge Cases and Exception Handling'],
+    [contract.slice(0, contract.indexOf('#### Acceptance Case:')), 'MISSING_KEY_ACCEPTANCE_CASE', '### Section: Key Acceptance Cases'],
+    [contract + '\n#### Acceptance Case: 第二项\n', 'EMPTY_KEY_ACCEPTANCE_CASE', '#### Acceptance Case: 第二项'],
+    [contract.replace('#### 扣减与返还', '#### Acceptance Case: misplaced'), 'MISPLACED_ACCEPTANCE_CASE', '#### Acceptance Case: misplaced'],
+  ])('locates $1 format errors in Formal and Candidate sources', (body, code, marker) => {
+    const units = files(body).map(([file, text]) => [file, text.replaceAll('\n', '\r\n')] as [string, string]);
+    const source = units[3][1];
+    for (const issues of [formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
+      validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))]) {
+      const issue = issues.find(item => item.code === code);
+      expect(issue).toMatchObject({ path: 'elements/inventory.md', line: source.split('\n').findIndex(line => line.trim() === marker) + 1,
+        repair: { fragment: marker, agentPrompt: expect.any(String), template: expect.stringContaining('#### Acceptance Case:') } });
+      expect(diagnostics(issue!.repair!.template.slice(issue!.repair!.template.indexOf('## Specification')))).toEqual([]);
+    }
+  });
+
+  it('uses the actual Markdown markers, including repeated names, and ignores examples in fenced code', () => {
+    const body = contract.replace('stateDiagram-v2', '### Section: Key Acceptance Cases\n#### Acceptance Case: 库存不足')
+      + '\n#### Acceptance Case: 库存不足\n\n### Section: Business Logic\n';
+    const units = files(body);
+    const issues = formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) });
+    const lines = units[3][1].split('\n');
+    for (const [code, marker] of [['DUPLICATE_SECTION_NAME', '### Section: Business Logic'],
+      ['EMPTY_BUSINESS_SECTION', '### Section: Business Logic'], ['DUPLICATE_ACCEPTANCE_CASE_NAME', '#### Acceptance Case: 库存不足']]) {
+      expect(issues.find(issue => issue.code === code)).toMatchObject({ line: lines.lastIndexOf(marker) + 1, repair: { fragment: marker } });
+    }
+  });
+
+  it('preserves the identity field from a noncanonical path without attaching repairs to missing references', () => {
+    const units = files();
+    units[3] = ['elements/any.md', units[3][1].replace('identity: inventory', 'identity: bad name # private').replace('parent: root', 'parent: absent')];
+    for (const issues of [formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
+      validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))]) {
+      expect(issues.find(item => item.code === 'INVALID_IDENTITY')).toMatchObject({ path: 'elements/any.md', line: 3,
+        repair: { fragment: 'identity: bad name', template: expect.any(String) } });
+      expect(issues.some(item => item.message.includes('absent') && !item.repair)).toBe(true);
+    }
+  });
+
+  it('keeps the decoded line at each architecture reader', async () => {
+    const project = await createProject();
+    await fs.writeFile(path.join(project, '.xirang/model/elements/inventory.md'), Buffer.from('---\n\xff\n---\n', 'latin1'));
+    const rejected = await runCLI(['new', 'change', 'invalid-baseline'], { cwd: project });
+    expect(rejected.exitCode).toBe(1);
+    expect(rejected.stderr).toContain('elements/inventory.md:2');
+    await expect(fs.stat(path.join(project, '.xirang/changes/invalid-baseline'))).rejects.toMatchObject({ code: 'ENOENT' });
+    for (const args of [['query', 'root'], ['search', 'root'], ['impact', 'root'], ['outline'], ['snapshot'], ['export']]) {
+      const result = await runCLI(['arch', ...args], { cwd: project });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr, args[0]).toContain('elements/inventory.md:2');
+      expect(result.stderr).toContain('/w==');
+    }
+  });
+
   it('accepts English headings with localized prose, diagrams and arbitrary additional Sections', () => {
     expect(diagnostics(contract + '\n### Section: 独立保留策略\nSHALL 保留必要记录。\n')).toEqual([]);
   });
@@ -128,6 +186,7 @@ describe('business specification 4+N', () => {
     expect(invalid.valid).toBe(false);
     expect(invalid.diagnostics).toContainEqual(expect.objectContaining({
       code: 'MISSING_BUSINESS_SECTION', identity: 'inventory#Key Acceptance Cases', path: 'elements/cases/inventory.md',
+      repair: expect.objectContaining({ fragment: '### Section: Key Acceptance Cases' }),
     }));
   });
 
@@ -173,6 +232,8 @@ describe('business specification 4+N', () => {
         expect(result.exitCode).toBe(1);
         expect(result.stdout).toBe('');
         expect(result.stderr).toContain('MISSING_BUSINESS_SECTION');
+        expect(result.stderr).toContain('"agentPrompt"');
+        expect(result.stderr).toContain('"fragment"');
       }
     }
   });
@@ -183,6 +244,7 @@ describe('business specification 4+N', () => {
     expect(result.exitCode).toBe(1);
     const issue = JSON.parse(result.stderr).issues.find((item: { identity?: string }) => item.identity === 'inventory#Business Logic');
     expect(issue.path).toBe('elements/inventory.md');
+    expect(issue.repair).toMatchObject({ fragment: '## Specification', scope: 'uncertain' });
     expect(issue.message).toContain('model/business-specification.md');
     expect(issue.message).toContain('## Specification');
     expect(issue.message).toContain('### Section: Business Logic');

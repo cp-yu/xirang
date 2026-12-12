@@ -1,6 +1,8 @@
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { validateBusinessSpecification } from './business-specification.js';
 import {
+  atSource,
+  DIAGNOSTIC_CONTRACT,
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
   isEmptySemanticModel,
@@ -34,18 +36,18 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
   ];
   for (const [label, entity, identity] of identities) {
     if (!IDENTITY_PATTERN.test(identity)) {
-      diagnostics.push(error('INVALID_IDENTITY', `Invalid ${label} identity: ${identity}`, identity, entity));
+      diagnostics.push(atSource(error('INVALID_IDENTITY', `Invalid ${label} identity: ${identity}`, identity, entity), 'identity'));
     }
   }
 
   for (const view of model.views) {
     if (view.identity === RESERVED_AUTHORED_VIEW_IDENTITY) {
-      diagnostics.push(error(
+      diagnostics.push(atSource(error(
         'RESERVED_VIEW_IDENTITY',
         'Authored View identity full-model is reserved for the default Full Model',
         view.identity,
         'authored-view',
-      ));
+      ), 'identity'));
     }
   }
 
@@ -219,33 +221,40 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
   }
 }
 
-function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[]): void {
+function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[], kinds: Map<string, ElementKind>): void {
   for (const element of model.elements) {
     const elementIdentity = element.declaration.identity;
-    const sectionNames = new Set<string>();
+    const sectionNames = new Map<string, number>();
+    const business = kinds.get(element.declaration.kind)?.contractFormat === 'business-specification';
     for (const section of element.sections) {
       const unit = { entity: 'section', identity: `${elementIdentity}#${section.name}` } as const;
-      if (sectionNames.has(section.name)) {
-        diagnostics.push(error(
+      const occurrence = sectionNames.get(section.name) ?? 0;
+      const source = { business, section: section.name, occurrence };
+      if (occurrence) {
+        const issue = error(
           'DUPLICATE_SECTION_NAME',
           `Element ${elementIdentity} has duplicate Section name ${section.name}`,
           elementIdentity,
           'element-declaration',
           unit,
-        ));
+        );
+        issue[DIAGNOSTIC_CONTRACT] = source;
+        diagnostics.push(issue);
       }
-      sectionNames.add(section.name);
+      sectionNames.set(section.name, occurrence + 1);
 
       const acceptanceCaseNames = new Set<string>();
-      for (const acceptanceCase of section.acceptanceCases) {
+      for (const [caseIndex, acceptanceCase] of section.acceptanceCases.entries()) {
         if (acceptanceCaseNames.has(acceptanceCase.name)) {
-          diagnostics.push(error(
+          const issue = error(
             'DUPLICATE_ACCEPTANCE_CASE_NAME',
             `Section ${elementIdentity}#${section.name} has duplicate Acceptance Case name ${acceptanceCase.name}`,
             elementIdentity,
             'element-declaration',
             unit,
-          ));
+          );
+          issue[DIAGNOSTIC_CONTRACT] = { ...source, caseIndex };
+          diagnostics.push(issue);
         }
         acceptanceCaseNames.add(acceptanceCase.name);
       }
@@ -290,30 +299,33 @@ export function validateSemanticModel(
   checkKindReferences(model, kinds, diagnostics, omitted);
   checkHierarchy(model, kinds, diagnostics, omitted, matches(owners.filter(owner => owner.operation === 'MODIFIED')));
   checkRelationships(model, diagnostics, omitted);
-  checkContracts(model, diagnostics);
+  checkContracts(model, diagnostics, kinds);
   checkViews(model, diagnostics, omitted);
 
   for (const kind of model.elementKinds) {
     if (kind.contractFormat === 'business-specification' && kind.contract !== 'required') {
-      diagnostics.push(error(
+      diagnostics.push(atSource(error(
         'INVALID_BUSINESS_CONTRACT_POLICY',
         `Business Element Kind ${kind.identity} must declare contract: required`,
         kind.identity,
         'element-kind',
-      ));
+      ), 'contract'));
     }
   }
   for (const element of model.elements) {
-    if (kinds.get(element.declaration.kind)?.contractFormat === 'business-specification') {
+    const business = kinds.get(element.declaration.kind)?.contractFormat === 'business-specification';
+    if (business) {
       diagnostics.push(...validateBusinessSpecification(element, name => mayOmitSection(element.declaration.identity, name)));
     }
     if (kinds.get(element.declaration.kind)?.contract === 'required' && element.sections.length === 0 && !mayOmitSection(element.declaration.identity)) {
-      diagnostics.push(error(
+      const issue = error(
         'MISSING_REQUIRED_CONTRACT',
         `Element ${element.declaration.identity} (${element.declaration.kind}) requires at least one Section. ${CONTRACT_STRUCTURE_GUIDANCE}`,
         element.declaration.identity,
         'element-declaration',
-      ));
+      );
+      issue[DIAGNOSTIC_CONTRACT] = { business };
+      diagnostics.push(issue);
     }
   }
   return diagnostics;

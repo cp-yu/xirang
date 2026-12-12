@@ -1,5 +1,4 @@
-import { repairSuffix } from '../../core/artifact-repair.js';
-import { diagnostic } from '../../utils/output.js';
+import { diagnostic, formatLocatedIssue } from '../../utils/output.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import type { SemanticModel } from '../../core/model/types.js';
 
@@ -11,9 +10,7 @@ export async function readValidArchitecture(projectRoot: string): Promise<Semant
   for (const warning of diagnostics.filter(item => item.level === 'WARNING')) diagnostic(`${warning.path}: ${warning.message}`, warning.code);
   const errors = diagnostics.filter(item => item.level === 'ERROR');
   if (errors.length > 0) {
-    throw new Error(errors
-      .map(diagnostic => `${diagnostic.code} ${diagnostic.path}: ${diagnostic.message}${repairSuffix(diagnostic)}`)
-      .join('\n'));
+    throw new Error(errors.map(formatLocatedIssue).join('\n'));
   }
   return baseline.parsed.model;
 }

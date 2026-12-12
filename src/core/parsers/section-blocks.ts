@@ -134,6 +134,7 @@ export interface DeltaPlan {
   added: SectionBlock[];
   modified: SectionBlock[];
   removed: string[]; // Section titles
+  removedMarkers: NamedMarker[];
   unsupportedSections: NamedMarker[];
   duplicateSections: NamedMarker[];
   unscopedSections: NamedMarker[];
@@ -166,7 +167,8 @@ export function parseDeltaSpec(content: string): DeltaPlan {
   return {
     added: sections.flatMap(({ name, blocks }) => name.toLowerCase() === 'added sections' ? blocks : []),
     modified: sections.flatMap(({ name, blocks }) => name.toLowerCase() === 'modified sections' ? blocks : []),
-    removed,
+    removed: removed.map(marker => marker.name),
+    removedMarkers: removed,
     unsupportedSections,
     duplicateSections,
     unscopedSections,
@@ -184,7 +186,7 @@ interface OperationBlock extends NamedMarker {
 
 function splitTopLevelSections(content: string): {
   sections: OperationBlock[];
-  removed: string[];
+  removed: NamedMarker[];
   unscopedSections: NamedMarker[];
   malformedOperationLines: number[];
   malformedSectionLines: number[];
@@ -193,7 +195,7 @@ function splitTopLevelSections(content: string): {
 } {
   const lines = content.split('\n');
   const sections: OperationBlock[] = [];
-  const removed: string[] = [];
+  const removed: NamedMarker[] = [];
   const unscopedSections: NamedMarker[] = [];
   const malformedOperationLines: number[] = [];
   const malformedSectionLines: number[] = [];
@@ -203,7 +205,7 @@ function splitTopLevelSections(content: string): {
   const { headings, removalItems } = markdown;
   let block: OperationBlock | undefined;
   let section: { start: number; name: string } | undefined;
-  let removalHeading: string | undefined;
+  let removalHeading: NamedMarker | undefined;
   const finishSection = (end: number) => {
     if (section && block) block.blocks.push(makeSectionBlock(lines, markdown, section.start, end, section.name));
     if (removalHeading !== undefined) removed.push(removalHeading);
@@ -241,7 +243,7 @@ function splitTopLevelSections(content: string): {
       finishSection(i);
       if (!name) malformedSectionLines.push(i + 1);
       else if (!block) unscopedSections.push({ name, line: i + 1 });
-      else if (operation === 'removed sections') removalHeading = name;
+      else if (operation === 'removed sections') removalHeading = { name, line: i + 1 };
       else if (operation === 'added sections' || operation === 'modified sections') section = { start: i, name };
     } else if (operation === 'removed sections') {
       const prefix = line.match(REMOVED_BULLET_PREFIX)?.[0];
@@ -251,7 +253,7 @@ function splitTopLevelSections(content: string): {
       } else {
         finishSection(i);
         const name = removedBulletName(line, prefix);
-        if (name) removed.push(name);
+        if (name) removed.push({ name, line: i + 1 });
         else malformedSectionLines.push(i + 1);
       }
     } else if (!block || (!section && (operation === 'added sections' || operation === 'modified sections'))) {

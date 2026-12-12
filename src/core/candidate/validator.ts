@@ -16,8 +16,7 @@ import {
   type ChangeDiff,
 } from '../semantic-diff.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
-import { formalBaselineDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
-import { validateSemanticModel } from '../model/validator.js';
+import { formalBaselineDiagnostics, parsedModelDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
 import { compareUtf8Bytes, inspectCanonicalText, type CanonicalTextIssue } from './canonical.js';
@@ -353,7 +352,7 @@ function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
 /** Validates the Candidate partitions as an in-memory Semantic Model; no staging to disk. */
 export function validateCandidateSemanticModel(files: CandidateSnapshotFile[]): ChangeDiagnostic[] {
   const parsed = parseCandidateSemanticModel(files);
-  return [...parsed.diagnostics, ...validateSemanticModel(parsed.model)].map(normalizeDiagnostic);
+  return parsedModelDiagnostics(parsed).map(normalizeDiagnostic);
 }
 
 export async function validateCandidateDirectory(
@@ -413,10 +412,7 @@ export async function validateCandidateDirectory(
   const record = validateRecordProvenance(files, candidateModel.model, diagnostics);
   if (rootStat?.isDirectory()) {
     try {
-      diagnostics.push(...[
-        ...candidateModel.diagnostics,
-        ...validateSemanticModel(candidateModel.model),
-      ].map(normalizeDiagnostic));
+      diagnostics.push(...parsedModelDiagnostics(candidateModel).map(normalizeDiagnostic));
     } catch (error) {
       diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
     }

@@ -132,6 +132,7 @@ export interface SemanticModel {
   views: AuthoredView[];
 }
 
+export const DIAGNOSTIC_CONTRACT = Symbol('diagnostic-contract');
 export const DIAGNOSTIC_UNIT = Symbol('diagnostic-unit');
 export const DIAGNOSTIC_SOURCE_OFFSET = Symbol('diagnostic-source-offset');
 export const DIAGNOSTIC_SOURCE_PATH = Symbol('diagnostic-source-path');
@@ -173,6 +174,7 @@ export interface ModelDiagnostic {
   declarationContextOnly?: true;
   /** A source was omitted. Only independently established address fields may be present. */
   omittedOwner?: OmittedOwner;
+  [DIAGNOSTIC_CONTRACT]?: { business: boolean; section?: string; occurrence?: number; caseIndex?: number };
   [DIAGNOSTIC_SOURCE_OFFSET]?: number;
   [DIAGNOSTIC_SOURCE_PATH]?: readonly (string | number)[];
   /** More precise unit for storage lookup when the diagnostic is grouped under an Element. */

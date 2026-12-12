@@ -9,14 +9,13 @@ import { listBoundRecords } from '../core/record/workspace.js';
 import { parseDesignRecord } from '../core/record/document.js';
 import { recordTargetIssues } from '../core/record/structure.js';
 import { Validator } from '../core/validation/validator.js';
-import { validateSemanticModel } from '../core/model/validator.js';
 import { isInteractive } from '../utils/interactive.js';
 import { validationContractElementIds, getActiveChangeIds } from '../utils/item-discovery.js';
 import { nearestMatches } from '../utils/match.js';
 import type { ValidationIssue, ValidationReport } from '../core/validation/types.js';
 import { readFormalSemanticModel, compileChangeDelta, type CompiledChange, type CompiledDelta } from '../core/change-compiler.js';
 import { isUnreadableUnit, readDeltaFiles, type ParsedModel } from '../core/model/parser.js';
-import { isFormalLocationIssue } from '../core/model/formal-state.js';
+import { formalBaselineDiagnostics, isFormalLocationIssue } from '../core/model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from '../core/model/index-map.js';
 import { DIAGNOSTIC_UNIT, type ModelDiagnostic } from '../core/model/types.js';
 import { conciseDiffEntries, renderChangeDiff } from '../core/change-diff-renderer.js';
@@ -364,7 +363,7 @@ export class ValidateCommand {
     }
     const base = await readFormalSemanticModel(process.cwd());
     const contractIds = scope.contracts ? validationContractElementIds(base) : [];
-    const contractDiagnostics = contractIds.length ? [...base.diagnostics, ...validateSemanticModel(base.model, base.diagnostics)] : [];
+    const contractDiagnostics = contractIds.length ? formalBaselineDiagnostics({ parsed: base }) : [];
     const unowned = scope.contracts && !changeIds.length ? contractDiscoveryIssues(base) : [];
     for (const item of unowned) {
       this.printReport('contract', item.path, { valid: false, issues: [modelIssue(item)] }, 0, opts.json);
@@ -500,7 +499,7 @@ function validateElementContract(validator: Validator, identity: string, parsed:
   }
   const kind = element.declaration.kind;
   const unresolvedKind = !parsed.index.moduleOf('element-kind', kind);
-  const diagnostics = (modelDiagnostics ?? [...parsed.diagnostics, ...validateSemanticModel(parsed.model, parsed.diagnostics)]).filter(item => {
+  const diagnostics = (modelDiagnostics ?? formalBaselineDiagnostics({ parsed })).filter(item => {
     const owner = item.omittedOwner ?? item;
     return owner.entity === 'element-declaration' && owner.identity === identity
       || owner.entity === 'element-kind' && owner.identity === kind

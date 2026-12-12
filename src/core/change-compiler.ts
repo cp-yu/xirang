@@ -1,4 +1,4 @@
-import { attachModelRepair } from './model/repair.js';
+import { attachModelRepair, attachValidationRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
 import { projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
@@ -416,14 +416,20 @@ export async function compileChangeDelta(
     ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
       target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
     : [];
+  const validationIssue = (item: ModelDiagnostic, location: Pick<ChangeDiagnostic, 'path' | 'source'>) => {
+    const delta = location.source === 'delta';
+    const content = (delta ? deltaFiles : base.sources)?.get(location.path);
+    attachValidationRepair(item, location.path, content, delta);
+    return toChangeDiagnostic(item, location);
+  };
   const plan = options.plan ?? await projectChangePlan(changeRoot(projectRoot, changeName), ['proposal.md']);
   const diagnostics = [
     ...plan.diagnostics,
-    ...formalIssues.map(item => toChangeDiagnostic(item, locate(base.index, [], item))),
+    ...formalIssues.map(item => validationIssue(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' })),
     ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
-    ...targetIssues.map(({ issue, cause, formalPath }) => toChangeDiagnostic(issue, formalPath ? { path: formalPath, source: 'formal' }
+    ...targetIssues.map(({ issue, cause, formalPath }) => validationIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
     ...[...unwritableIssues, ...contractIssues].map(item => {
       const location = sourceOf(item);
