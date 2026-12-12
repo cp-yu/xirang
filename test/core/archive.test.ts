@@ -458,7 +458,7 @@ git:
       const reviewedCommit = baseline.baseline!.baseCommit;
       await recordQualityOpt({
         changeDir: source, projectRoot: tempDir, reviewedCommit, disposition: 'delivered',
-        opinions: [{ opinionId: 'opt-1', baseCommit: reviewedCommit, resultCommit, summary: 'Optimization delivered.', findings: [] }],
+        opinions: [{ baseCommit: reviewedCommit, resultCommit, summary: 'Optimization delivered.', findings: [] }],
       });
       await git('commit', '--allow-empty', '-m', 'Review checkpoint');
       const commit = await git('rev-parse', 'HEAD');

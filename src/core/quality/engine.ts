@@ -14,7 +14,7 @@ import {
   reviewContextMismatch, duplicateOptId, sealReviewRequired, sealOptRequired, sealReviewDiagnostics,
   qualityStorageDiagnostics, qualityGitDiagnostics, type qualityStatusDescriptions, type qualityStatusGapDescriptions,
 } from './diagnostics.js';
-import { parseDesignRecord } from '../record/document.js';
+import { parseDesignRecord, RecordDocumentError } from '../record/document.js';
 import { validateRecordFilename, projectRelativePosix } from '../record/paths.js';
 
 const execFileAsync = promisify(execFile);
@@ -45,7 +45,7 @@ export interface QualityRecordWriteOptions {
 }
 
 const commitId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
-const storedOptOpinion = optOpinionSchema.extend({ reviewedCommit: commitId, baseCommit: commitId, resultCommit: commitId });
+const storedOptOpinion = optOpinionSchema.extend({ opinionId: z.string().trim().min(1), reviewedCommit: commitId, baseCommit: commitId, resultCommit: commitId });
 const qualityRecordSchema = z.object({
   baseline: z.object({
     baseCommit: commitId,
@@ -290,10 +290,11 @@ async function isBoundRecordDiff(projectRoot: string, changeId: string, filename
     validateRecordFilename(filename);
     for (const oid of status === 'A' ? [newBlob] : [oldBlob, newBlob]) {
       const { stdout } = await execFileAsync('git', ['cat-file', 'blob', oid], { cwd: projectRoot, encoding: 'buffer', maxBuffer: Infinity });
-      if (!isUtf8(stdout) || parseDesignRecord(stdout.toString('utf8')).metadata.change !== changeId) return false;
+      if (parseDesignRecord(stdout, filename).metadata.change !== changeId) return false;
     }
     return true;
-  } catch {
+  } catch (cause) {
+    if (cause instanceof RecordDocumentError) throw cause;
     return false;
   }
 }
@@ -364,16 +365,13 @@ export async function recordQualityOpt(input: QualityLocation & OptPayload): Pro
       return { ...current, opt: { ...opt, reviewedCommit }, seal: null };
     }
     const prior = current.opt?.disposition === 'delivered' ? current.opt.opinions : [];
-    const ids = new Set(prior.map(item => item.opinionId));
     const opinions = [...prior];
     let expectedBase = opt.opinions[0].baseCommit.toLowerCase();
     await assertOptStart(current, projectRoot, reviewedCommit, expectedBase);
     for (const opinion of opt.opinions) {
-      if (ids.has(opinion.opinionId)) fail(duplicateOptId.code, duplicateOptId.message);
-      ids.add(opinion.opinionId);
       if (opinion.baseCommit.toLowerCase() !== expectedBase) fail(optSequenceDiagnostic.code, optSequenceDiagnostic.message);
       const resultCommit = await requireExistingCommit(projectRoot, opinion.resultCommit);
-      opinions.push({ ...opinion, reviewedCommit, baseCommit: expectedBase, resultCommit });
+      opinions.push({ ...opinion, opinionId: randomUUID(), reviewedCommit, baseCommit: expectedBase, resultCommit });
       expectedBase = resultCommit;
     }
     return { ...current, opt: { disposition: 'delivered', opinions }, seal: null };

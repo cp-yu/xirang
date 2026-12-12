@@ -59,6 +59,30 @@ describe('quality public CLI', () => {
   const file = () => path.join(changeDir, '.quality.json');
   const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: root })).stdout.trim();
 
+  it('preserves controlled Record repair guidance at baseline and committed clarification reads', async () => {
+    const folder = path.join(root, '.xirang', 'records');
+    await fs.mkdir(folder);
+    const src = path.join(folder, 'bad.md');
+    const broken = 'Not a Design Record';
+    await fs.writeFile(src, broken);
+    const first = await payload(await cli(['baseline', 'c1', '--json']));
+    await fs.unlink(src);
+    await baseline();
+    await record('review', { ...opinion(), findings: ['QUESTION [D1] Which inputs?'] });
+    await fs.writeFile(src, broken);
+    await git('add', src);
+    await git('commit', '-qm', 'invalid record');
+    const at = await git('rev-parse', 'HEAD');
+    const before = await fs.readFile(file());
+    const second = await payload(await cli(['review', 'c1', '--json', '--input', JSON.stringify({
+      reviewKind: 'clarification', commit: at, basedOn: commit, result: 'PASS', summary: 'Clarified.', findings: [],
+    })]));
+    expect(await fs.readFile(file())).toEqual(before);
+    for (const result of [first, second]) {
+      expect(result.repair, result.message).toMatchObject({ fragment: broken, agentPrompt: expect.stringContaining('xirang record repair'), template: expect.stringContaining('confirmed-design-record') });
+    }
+  });
+
   it('reports missing status read-only and does not inspect legacy protocol files', async () => {
     const legacy = Buffer.from('{ old snapshot bytes }');
     await fs.writeFile(path.join(changeDir, '.quality-state.json'), legacy);
@@ -179,8 +203,8 @@ describe('quality public CLI', () => {
     await git('commit', '--allow-empty', '-qm', 'Opt result');
     const resultCommit = await git('rev-parse', 'HEAD');
     await record('opt', { disposition: 'delivered', reviewedCommit: commit, opinions: [
-      { opinionId: 'inspection', baseCommit: commit, resultCommit: commit, summary: 'Inspected.', findings: [] },
-      { opinionId: 'change', baseCommit: commit, resultCommit, summary: 'Optimized.', findings: [] },
+      { baseCommit: commit, resultCommit: commit, summary: 'Inspected.', findings: [] },
+      { baseCommit: commit, resultCommit, summary: 'Optimized.', findings: [] },
     ] });
     expect(await status()).toMatchObject({ status: 'needs_review', gaps: ['POST_OPT_REVIEW_REQUIRED', 'SEAL_REQUIRED'],
       opt: { disposition: 'delivered', reviewedCommit: commit, baseCommit: commit, resultCommit } });
@@ -189,6 +213,8 @@ describe('quality public CLI', () => {
     await record('seal', seal(resultCommit));
     const stored = (await status(true)).record;
     expect(stored.opt.opinions).toHaveLength(2);
+    for (const item of stored.opt.opinions) expect(item.opinionId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(stored.opt.opinions[0].opinionId).not.toBe(stored.opt.opinions[1].opinionId);
     stored.seal.commit = commit;
     await fs.writeFile(file(), JSON.stringify(stored));
     expect(await status()).toMatchObject({ status: 'needs_review', gaps: ['SEAL_REVIEW_COMMIT_MISMATCH'] });
@@ -203,7 +229,7 @@ describe('quality public CLI', () => {
 
   it('documents effective write gates and exit codes', async () => {
     const delivered = { disposition: 'delivered', reviewedCommit: commit, opinions: [
-      { opinionId: 'inspection', baseCommit: commit, resultCommit: commit, summary: 'No changes.', findings: [] },
+      { baseCommit: commit, resultCommit: commit, summary: 'No changes.', findings: [] },
     ] };
     const reject = async (command: string, input: unknown, code: string) => {
       const result = await cli([command, 'c1', '--json', '--input', JSON.stringify(input)]);
@@ -221,7 +247,7 @@ describe('quality public CLI', () => {
     await record('review', opinion());
     await record('opt', delivered);
     await reject('opt', notRun(), 'OPT_ALREADY_DELIVERED');
-    await reject('opt', delivered, 'DUPLICATE_OPT_ID');
+    await reject('opt', { ...delivered, opinions: [{ ...delivered.opinions[0], opinionId: 'custom' }] }, 'INVALID_INPUT');
     for (const key of ['canRun', 'testsExpectedToPass']) await reject('seal', { ...seal(), [key]: false }, 'SEAL_ASSERTION_REQUIRED');
   });
 

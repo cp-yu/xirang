@@ -1,20 +1,21 @@
+import { unclosedFlow } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, type Document, type Pair } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
 
 let projectTemplate: string | undefined;
 
-export function projectRepair(fragment: string) {
+export function projectRepair(fragment?: string, scope?: 'uncertain' | 'base64') {
   projectTemplate ??= serializeConfig({ schema: 'semantic-model' });
   return artifactRepair(fragment, projectTemplate,
-    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.');
+    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.', scope);
 }
 
 /** Prefer a single failed pair when a flow-style line also contains unrelated settings. */
 export function failureFragment(source: string, document: Document, offset: number): string {
   if (offset >= source.length) offset = source.trimEnd().length;
-  const start = source.lastIndexOf('\n', offset - 1) + 1;
-  const line = source.slice(start).split(/\r?\n/, 1)[0];
+  const start = Math.max(source.lastIndexOf('\n', offset - 1), source.lastIndexOf('\r', offset - 1)) + 1;
+  const line = source.slice(start).split(/\r\n?|\n/, 1)[0];
   let fragment: string | undefined;
   visit(document, {
     Pair(_, pair) {
@@ -28,33 +29,28 @@ export function failureFragment(source: string, document: Document, offset: numb
     },
   });
   if (fragment) return fragment;
-  // A stray token or trailing comma can fall outside every parsed pair.
-  if (line.includes(',') && line.includes(':')) {
-    const from = line.lastIndexOf(',', offset - start - 1);
-    const to = line.indexOf(',', offset - start);
-    if (from !== -1 || to !== -1) return line.slice(Math.max(0, from), to < 0 ? undefined : to + 1);
-  }
   return line;
 }
 
 /** Conversion errors have no offset. Locate the failing alias or merge in the parsed source. */
-export function yamlErrorFragment(source: string, document: Document, error: unknown): string {
+export function yamlErrorFragment(source: string, document: Document, error: unknown) {
   const syntax = document.errors[0];
   if (syntax) {
-    let offset = syntax.pos[0];
-    // A missing flow delimiter is reported at the next block's start.
-    if (syntax.code === 'BAD_INDENT' && source[offset - 1] === '\n') offset--;
-    return failureFragment(source, document, offset);
+    const offset = syntax.pos[0];
+    const flow = unclosedFlow(source, document, offset);
+    if (flow) return { fragment: flow.fragment, scope: 'uncertain' as const };
+    if (offset >= source.length) return {};
+    return { fragment: failureFragment(source, document, offset) };
   }
-  let offset = 0;
+  let offset: number | undefined;
   visit(document, (_, node) => {
-    const alias = isAlias(node) && error instanceof ReferenceError;
+    const alias = isAlias(node) && error instanceof ReferenceError && !node.resolve(document);
     const merge = isScalar(node) && node.source === '<<' && !(error instanceof ReferenceError);
     if (!alias && !merge) return;
-    offset = node.range?.[0] ?? 0;
-    if (!isAlias(node) || !node.resolve(document)) return visit.BREAK;
+    offset = node.range?.[0];
+    return visit.BREAK;
   });
-  return failureFragment(source, document, offset);
+  return { fragment: offset === undefined ? undefined : failureFragment(source, document, offset) };
 }
 
 /** Find the source of a converted field, including values inherited from YAML merge maps. */

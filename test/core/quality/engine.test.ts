@@ -143,10 +143,10 @@ describe('quality single-file protocol', () => {
     changeDir, projectRoot, checkReview: fixtureReview(root, changeDir, commit).checkReview, reviewKind: 'clarification',
     commit: at, basedOn, result: 'PASS', summary: 'Clarified the reviewed reading.', findings: [],
   });
-  const opinion = (opinionId: string, baseCommit: string, resultCommit = baseCommit) =>
-    ({ opinionId, baseCommit, resultCommit, summary: 'Actual delivery.', findings: [] });
-  const deliver = (base: string, result = base, id = 'inspection', reviewedCommit = commit) => recordQualityOpt({
-    ...location(), reviewedCommit, disposition: 'delivered', opinions: [opinion(id, base, result)],
+  const opinion = (summary: string, baseCommit: string, resultCommit = baseCommit) =>
+    ({ baseCommit, resultCommit, summary, findings: [] });
+  const deliver = (base: string, result = base, summary = 'inspection', reviewedCommit = commit) => recordQualityOpt({
+    ...location(), reviewedCommit, disposition: 'delivered', opinions: [opinion(summary, base, result)],
   });
   const skip = () => recordQualityOpt({ ...location(), reviewedCommit: commit, disposition: 'not_performed', reason: 'No Opt.' });
   const seal = (at: string) => recordQualitySeal({ ...location(), seal: sealAt(at) });
@@ -329,7 +329,7 @@ describe('quality single-file protocol', () => {
         expect((await clarify(a, b)).reviews.at(-1)).toMatchObject({ commit: b, basedOn: a });
       } else {
         await fs.writeFile(recordPath, boundRecord('c1', 'Correct only in working copy.'));
-        await rejectUnchanged(() => clarify(a, b), 'CLARIFICATION_PATH_SCOPE_INVALID');
+        await rejectUnchanged(() => clarify(a, b), scenario === 'invalid Record' ? 'MALFORMED_DOCUMENT' : 'CLARIFICATION_PATH_SCOPE_INVALID');
       }
     },
   );
@@ -387,8 +387,9 @@ describe('quality single-file protocol', () => {
     await batch(opinion('change', commit, b), opinion('inspection', b));
     expect((await readQualityRecordStatus(changeDir, root)).gaps).toContain('POST_OPT_REVIEW_REQUIRED');
     await rejectUnchanged(() => batch(opinion('valid', b), opinion('invalid', commit)), 'OPT_COMMIT_SEQUENCE_INVALID');
-    await rejectUnchanged(() => batch(opinion('valid', b), opinion('valid', b)), 'DUPLICATE_OPT_ID');
-    await rejectUnchanged(() => batch(opinion('change', b)), 'DUPLICATE_OPT_ID');
+    const appended = await batch(opinion('inspection', b), opinion('inspection', b));
+    if (appended.opt?.disposition !== 'delivered') throw new Error('expected delivered Opt');
+    expect(new Set(appended.opt.opinions.map(item => item.opinionId)).size).toBe(4);
     const unrelated = await git('commit-tree', `${b}^{tree}`, '-m', 'rewritten root');
     await incremental(unrelated);
     await rejectUnchanged(() => seal(unrelated), 'POST_OPT_REVIEW_REQUIRED');

@@ -131,7 +131,6 @@ export const qualityInputDiagnostics = {
     ...gitChecks('The selected reviewedCommit and each submitted baseCommit and resultCommit must exist. Commits used for clarification or delivery ancestry checks must also exist.'),
     { code: optReviewRequired.code, message: optReviewRequired.condition },
     optAlreadyDelivered,
-    duplicateOptId,
     { code: optSequenceDiagnostic.code, message: optSequenceDiagnostic.condition },
   ],
   seal: [

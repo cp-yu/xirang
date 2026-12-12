@@ -236,6 +236,38 @@ describe('config command integration', () => {
     }
   });
 
+  it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
+    'locates the unclosed YAML structure without unrelated comments in %s', async field => {
+      const file = path.join(tempDir, '.xirang', 'config.yaml');
+      fs.mkdirSync(path.dirname(file));
+      const input = 'context: private\n' + field + '\n# personal-note\n';
+      fs.writeFileSync(file, input);
+      const args = ['config', 'project', '--select', 'context'];
+      const json = await runCLI([...args, '--json'], { cwd: tempDir });
+      expect(json.exitCode).toBe(1);
+      const { repair } = JSON.parse(json.stderr);
+      expect(repair).toMatchObject({ fragment: field.includes('nested') ? 'nested: [bad' : field, scope: 'uncertain' });
+      const text = await runCLI(args, { cwd: tempDir });
+      expect(text.stderr).toContain('uncertain range');
+      expect(text.stderr + json.stderr).not.toMatch(/personal-note|private/);
+      expect(fs.readFileSync(file, 'utf8')).toBe(input);
+    },
+  );
+
+  it.each([
+    ['context: private\nhooks: [bad\n# personal-note\n', 'hooks: [bad'],
+    ['context: private\nhooks: [one,\n', 'hooks: [one,'],
+    ['context: private\nproseLanguage: [a,b\n', 'proseLanguage: [a,b'],
+  ])('uses the actual incomplete field, not the parser error line', async (source, fragment) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file)); fs.writeFileSync(file, source);
+    const result = await runCLI(['config', 'project', '--select', 'hooks.semantic-delta.before', '--json'], { cwd: tempDir });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment, scope: 'uncertain' });
+    expect(result.stderr).not.toContain('personal-note');
+    expect(fs.readFileSync(file, 'utf8')).toBe(source);
+  });
+
   it.each([
     ['bad key at the start of a line', 'context: private\ninvalid key\n'],
     ['syntax error beside an explicit old reference', 'decomposition: xirang-semantic-refinement.md\ncontext: [\n'],
@@ -520,6 +552,7 @@ describe('config command integration', () => {
   });
 
   it.each([
+    ['{"other":"private", "featureFlags":', undefined, {}],
     ['{\n  "other": "private",\n  "featureFlags": invalid\n}', '  "featureFlags": invalid', {}],
     ['{"other":"private", invalid}', 'invalid', {}],
     ['{"other":"private", "featureFlags":invalid}', '"featureFlags":invalid', {}],

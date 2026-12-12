@@ -363,10 +363,11 @@ export async function compileChangeDelta(
   const sink = (source: 'formal' | 'delta') => onYamlWarning && ((issue: ModelDiagnostic) => onYamlWarning({ ...issue, source }));
   const base = options.base ?? (await readFormalBaseline(projectRoot, sink('formal'))).parsed;
   const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
-  const deltaFiles = options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName));
+  const readIssues: ModelDiagnostic[] = [];
+  const deltaFiles = options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName), readIssues);
   const parsed = parseSemanticDeltaFiles(deltaFiles, navigationBaseline, sink('delta'));
   const uncertain = uncertainFormalIdentities(base, parsed.delta);
-  const inputIssues = [...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
+  const inputIssues = [...readIssues, ...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
   const determinateDelta = determinateOperations(parsed.delta, inputIssues, uncertain);
   const applied = applySemanticDelta(base.model, determinateDelta);
   const applicationIssues = options.allowAlreadyApplied

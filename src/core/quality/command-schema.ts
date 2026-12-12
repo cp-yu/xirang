@@ -47,7 +47,7 @@ export const clarificationSchema = z.object({
 
 export const reviewSchema = z.union([reviewerOpinionSchema, clarificationSchema]);
 
-export const optOpinionSchema = z.object({ opinionId: z.string().trim().min(1), baseCommit: text, resultCommit: text, summary: text, findings }).strict();
+export const optOpinionSchema = z.object({ baseCommit: text, resultCommit: text, summary: text, findings }).strict();
 export const optSchema = z.discriminatedUnion('disposition', [
   z.object({ disposition: z.literal('not_performed'), reviewedCommit: text, reason: text }).strict(),
   z.object({

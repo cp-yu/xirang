@@ -1,3 +1,4 @@
+import { invalidUtf8Line } from './artifact-repair.js';
 import { extensionNamespaces } from './hooks/manifest.js';
 import { diagnostic } from '../utils/output.js';
 import { readFileSync } from 'fs';
@@ -258,9 +259,16 @@ export function readProjectConfigFile(projectRoot: string) {
   let document: Document | undefined;
   let raw: unknown;
   try {
-    source = readFileSync(file.path, 'utf8');
+    const bytes = readFileSync(file.path);
+    const invalid = invalidUtf8Line(bytes);
+    if (invalid) {
+      issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', message: 'Expected UTF-8 at line ' + invalid.line,
+        suggestion: 'Check the active configuration file.', repair: projectRepair(invalid.base64, 'base64') });
+      return { ...file, config: null, raw, document, source, issues };
+    }
+    source = bytes.toString('utf8');
     // The library's pretty errors include adjacent, potentially unrelated settings.
-    document = parseDocument(source, { logLevel: 'error', prettyErrors: false });
+    document = parseDocument(source, { logLevel: 'error', prettyErrors: false, keepSourceTokens: true });
     if (document.errors.length) throw document.errors[0];
     raw = document.toJS();
     for (const warning of document.warnings) issues.push({
@@ -268,10 +276,11 @@ export function readProjectConfigFile(projectRoot: string) {
       suggestion: 'Check the YAML syntax and tags in the project configuration.',
     });
   } catch (error) {
+    const failed = source !== undefined && document ? yamlErrorFragment(source, document, error) : undefined;
     issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '',
       message: error instanceof Error ? error.message : String(error),
       suggestion: file.present ? 'Check the active configuration file.' : 'Use xirang setup to create the project configuration.',
-      repair: source && document ? projectRepair(yamlErrorFragment(source, document, error)) : undefined });
+      repair: failed ? projectRepair(failed.fragment, failed.scope) : undefined });
   }
   const config = isPlainRecord(raw) ? interpretProjectConfig(raw) : null;
   return { ...file, config, raw, document, source, issues };
@@ -303,7 +312,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     const field = parts.join('.');
     issues.push({ field, message, severity: 'error', code,
       suggestion: 'Check the spelling and supported values with xirang config.',
-      repair: source ? projectRepair(fieldFragment(source, document, parts)) : undefined });
+      repair: projectRepair(fieldFragment(source, document, parts)) });
   };
   function visit(value: unknown, schema: z.ZodType, parts: PropertyKey[]) {
     while (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) schema = schema.unwrap() as z.ZodType;

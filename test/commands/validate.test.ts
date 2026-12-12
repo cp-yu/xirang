@@ -558,7 +558,7 @@ describe('top-level validate command', () => {
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stderr).issues).toEqual(['formal', 'delta'].map(source => expect.objectContaining({
       path: file, source, message: expect.stringContaining('MALFORMED_FRONTMATTER'),
-      repair: { fragment: '---\nentity: authored-view\nidentity: [broken\n---', agentPrompt: expect.any(String),
+      repair: { fragment: 'identity: [broken', scope: 'uncertain', agentPrompt: expect.any(String),
         template: source === 'formal' ? expect.not.stringContaining('operation:') : expect.stringContaining('operation: ADDED') },
     })));
   });

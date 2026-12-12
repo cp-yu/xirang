@@ -1,6 +1,6 @@
 import { diagnostic } from '../utils/output.js';
 import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './config-schema.js';
-import { artifactRepair } from './artifact-repair.js';
+import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
 import { failureFragment, fieldFragment } from './config-repair.js';
 import { parseDocument } from 'yaml';
 import * as fs from 'node:fs';
@@ -89,10 +89,11 @@ export function getGlobalConfigPath(): string {
 function jsonFailure(source: string, message: string) {
   const position = message.match(/ at position (\d+)/);
   const token = message.match(/^Unexpected token '[\s\S]', (\.\.\.)?"([\s\S]+)"(?:\.\.\.)? is not valid JSON$/);
-  const offset = position ? Number(position[1]) : token
-    ? source.indexOf(token[2]) + (token[1] ? 10 : 0)
-    : source.length;
+  const excerpt = token ? source.indexOf(token[2]) : -1;
+  const offset = position ? Number(position[1]) : token && excerpt >= 0 && excerpt === source.lastIndexOf(token[2])
+    ? excerpt + (token[1] ? 10 : 0) : undefined;
   const reason = token ? 'Unexpected JSON token' : message.split(', "')[0];
+  if (offset === undefined || offset >= source.length) return { reason };
   const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false });
   return { reason, fragment: failureFragment(source, document, offset) };
 }
@@ -107,9 +108,17 @@ interface GlobalConfigFile {
 export function readGlobalConfigFile({ required = false, cleanup = false } = {}): GlobalConfigFile {
   const file = getGlobalConfigPath();
   const defaults = structuredClone(DEFAULT_CONFIG);
+  const invalid = (reason: string, fragment?: string, scope?: 'base64' | 'uncertain') => diagnostic(`${file}: ${reason}`, 'GLOBAL_CONFIG_WARNING', undefined,
+    artifactRepair(fragment, JSON.stringify(DEFAULT_CONFIG, null, 2), 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', scope));
   let source: string;
   try {
-    source = fs.readFileSync(file, 'utf8');
+    const bytes = fs.readFileSync(file);
+    const bad = invalidUtf8Line(bytes);
+    if (bad) {
+      invalid('Expected UTF-8 at line ' + bad.line, bad.base64, 'base64');
+      return { valid: false, config: defaults };
+    }
+    source = bytes.toString('utf8');
   } catch (error) {
     if (!required && (error as NodeJS.ErrnoException).code === 'ENOENT' && !fs.lstatSync(file, { throwIfNoEntry: false })) {
       return { valid: true, config: defaults };
@@ -117,14 +126,12 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
     diagnostic(`${file}: ${(error as Error).message}`, 'GLOBAL_CONFIG_WARNING');
     return { valid: false, config: defaults };
   }
-  const invalid = (reason: string, fragment: string) => diagnostic(`${file}: ${reason}`, 'GLOBAL_CONFIG_WARNING', undefined,
-    source ? artifactRepair(fragment, JSON.stringify(DEFAULT_CONFIG, null, 2), 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.') : undefined);
   let raw: unknown;
   try {
     raw = JSON.parse(source);
   } catch (error) {
     const { reason, fragment } = jsonFailure(source, (error as Error).message);
-    invalid(`Invalid JSON: ${reason}`, fragment);
+    invalid('Invalid JSON: ' + reason, fragment);
     return { valid: false, config: defaults };
   }
   const result = GlobalConfigSchema.safeParse(raw);

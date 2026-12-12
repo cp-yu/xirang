@@ -12,7 +12,7 @@ import {
   type ChangeDiagnostic,
   type ChangeDiff,
 } from '../semantic-diff.js';
-import { parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
+import { decodeSemanticFiles, parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
 import { formalBaselineDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
 import { validateSemanticModel } from '../model/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
@@ -244,6 +244,7 @@ function validateText(files: CandidateSnapshotFile[], diagnostics: ChangeDiagnos
     for (const issue of inspectCanonicalText(file.bytes)) {
       // The source is the exact Record snapshot, not a Candidate unit to normalize.
       if (isRecordSource(file.path) && issue !== 'utf8') continue;
+      if (issue === 'utf8' && (isPartitionFile(file.path) || isRecordSource(file.path))) continue;
       diagnostics.push(canonicalDiagnostic(issue, file.path, file.bytes));
     }
   }
@@ -306,7 +307,7 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
   const source = files.find(file => isRecordSource(file.path));
   if (!source) return;
   try {
-    const { payload } = parseDesignRecord(source.bytes.toString('utf8'));
+    const { payload } = parseDesignRecord(source.bytes, source.path);
     if (payload.context !== 'build') throw new Error('Candidate provenance requires a Build record.');
     for (const issue of recordTargetIssues(payload.structure, model)) {
       diagnostics.push(diagnostic('CANDIDATE_RECORD_STRUCTURE', source.path, issue));
@@ -319,9 +320,11 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
 }
 
 function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
-  return parseSemanticModelFiles(
-    files.filter(file => isPartitionFile(file.path) && !isPlaceholder(file.path)).map(file => [file.path, file.bytes.toString('utf8')] as const),
-  );
+  const units = files.filter(file => isPartitionFile(file.path) && !isPlaceholder(file.path));
+  const issues: ParsedModel['diagnostics'] = [];
+  const parsed = parseSemanticModelFiles(decodeSemanticFiles(new Map(units.map(file => [file.path, file.bytes])), issues));
+  parsed.diagnostics.unshift(...issues);
+  return parsed;
 }
 
 /** Validates the Candidate partitions as an in-memory Semantic Model; no staging to disk. */

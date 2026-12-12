@@ -1,8 +1,7 @@
-import { isUtf8 } from 'node:buffer';
 import { isDeepStrictEqual } from 'node:util';
 import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
-import { artifactRepair } from '../artifact-repair.js';
+import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
 import { validateExplorationId, validateRecordSlug } from './paths.js';
@@ -195,11 +194,10 @@ export function recordTemplate(kind: 'create' | 'update' | 'document'): string {
 }
 
 export function decodeRecord(bytes: Buffer, location: string, kind: 'create' | 'update' | 'document' = 'document'): string {
-  if (isUtf8(bytes)) return bytes.toString('utf8');
-  const lines = bytes.toString('latin1').split(/\r\n?|\n/);
-  const invalid = lines.findIndex(line => !isUtf8(Buffer.from(line, 'latin1')));
-  const error = new RecordDocumentError('INVALID_RECORD_ROUTING', `${location}:${invalid + 1}: Record must be valid UTF-8 (source line in base64)`);
-  error.repair = artifactRepair(Buffer.from(lines[invalid], 'latin1').toString('base64'), recordTemplate(kind), kind === 'document' ? REPAIR_USAGE : `Use xirang record ${kind} <filename> --from <path>.`);
+  const invalid = invalidUtf8Line(bytes);
+  if (!invalid) return bytes.toString('utf8');
+  const error = new RecordDocumentError('INVALID_RECORD_ROUTING', `${location}:${invalid.line}: Record must be valid UTF-8 (source line in base64)`);
+  error.repair = artifactRepair(invalid.base64, recordTemplate(kind), kind === 'document' ? REPAIR_USAGE : `Use xirang record ${kind} <filename> --from <path>.`, 'base64');
   throw error;
 }
 

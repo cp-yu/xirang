@@ -88,7 +88,7 @@ xirang workspace opt-check demo --context '{"change":"demo","projectRoot":"/repo
 
 xirang workspace opt-check demo --context -
 
-Example no-change inspection and not-run payloads (replace sample Git IDs with real full commit IDs):
+Example no-change inspection and not-run payloads (the CLI generates opinion IDs) (replace sample Git IDs with real full commit IDs):
 
 ```json
 {
@@ -96,7 +96,6 @@ Example no-change inspection and not-run payloads (replace sample Git IDs with r
   "reviewedCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "opinions": [
     {
-      "opinionId": "inspection-1",
       "baseCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "resultCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "summary": "No changes retained.",
@@ -119,7 +118,7 @@ OPT_COMMIT_SEQUENCE_INVALID: Each Opt baseCommit must match the reviewed, clarif
 **opt**
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","anyOf":[{"type":"object","properties":{"disposition":{"type":"string","const":"not_performed"},"reviewedCommit":{"type":"string","minLength":1,"pattern":"\\S"},"reason":{"type":"string","minLength":1,"pattern":"\\S"}},"required":["disposition","reviewedCommit","reason"],"additionalProperties":false},{"type":"object","properties":{"disposition":{"type":"string","const":"delivered"},"reviewedCommit":{"type":"string","minLength":1,"pattern":"\\S"},"opinions":{"minItems":1,"type":"array","items":{"type":"object","properties":{"opinionId":{"type":"string","minLength":1},"baseCommit":{"type":"string","minLength":1,"pattern":"\\S"},"resultCommit":{"type":"string","minLength":1,"pattern":"\\S"},"summary":{"type":"string","minLength":1,"pattern":"\\S"},"findings":{"type":"array","items":{"type":"string","minLength":1,"pattern":"\\S"}}},"required":["opinionId","baseCommit","resultCommit","summary","findings"],"additionalProperties":false}}},"required":["disposition","reviewedCommit","opinions"],"additionalProperties":false}]}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","anyOf":[{"type":"object","properties":{"disposition":{"type":"string","const":"not_performed"},"reviewedCommit":{"type":"string","minLength":1,"pattern":"\\S"},"reason":{"type":"string","minLength":1,"pattern":"\\S"}},"required":["disposition","reviewedCommit","reason"],"additionalProperties":false},{"type":"object","properties":{"disposition":{"type":"string","const":"delivered"},"reviewedCommit":{"type":"string","minLength":1,"pattern":"\\S"},"opinions":{"minItems":1,"type":"array","items":{"type":"object","properties":{"baseCommit":{"type":"string","minLength":1,"pattern":"\\S"},"resultCommit":{"type":"string","minLength":1,"pattern":"\\S"},"summary":{"type":"string","minLength":1,"pattern":"\\S"},"findings":{"type":"array","items":{"type":"string","minLength":1,"pattern":"\\S"}}},"required":["baseCommit","resultCommit","summary","findings"],"additionalProperties":false}}},"required":["disposition","reviewedCommit","opinions"],"additionalProperties":false}]}
 ```
 
 xirang quality seal <change-name> [--input <json> | --from <file>]

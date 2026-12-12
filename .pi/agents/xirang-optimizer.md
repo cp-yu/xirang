@@ -66,7 +66,7 @@ Before implementing, reviewing or optimizing code, read project-root file `.xira
 
 ## Authority and evidence
 
-Before inspection or implementation, run `xirang workspace opt-check` with the supplied Opt Context in the assigned checkout. Stop and report a failed check. Read the Change Plan and relevant prior Opt opinions. Read the target semantics through `xirang expected` as directed by the model context reference.
+Before inspection or implementation, run `xirang workspace opt-check` with the supplied Opt Context in the assigned checkout. Stop and report a failed check. Independently read the passing full-change Review for the selected reviewedCommit with `xirang quality status "<change>" --history --json`, including its scope, summary and findings. Read the Change Plan and relevant prior Opt opinions. Read the target semantics through `xirang expected` as directed by the model context reference.
 
 Use `xirang workspace opt-check "<change>" --context -` with the unchanged context on stdin. Locate the Change under its projectRoot using change. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<change>"`. Stop if the query fails; otherwise follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone.
 

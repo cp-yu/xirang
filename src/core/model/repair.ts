@@ -1,3 +1,5 @@
+import { unclosedFlow } from '../yaml-diagnostic.js';
+import { isMap, isNode, parseDocument } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
 import { renderFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
@@ -20,30 +22,86 @@ function template(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner
   return header + (delta ? '\n## ADDED Sections' : '\n## Specification') + '\n\n' + section;
 }
 
-/** Use source bytes, not the normalized or partially recovered model. */
+export function undecodableModelRepair(issue: ModelDiagnostic, base64: string, delta: boolean) {
+  return artifactRepair(base64, template(issue, '', delta), undefined, 'base64');
+}
+
+/** Retain the source offsets even for mixed line endings. */
 export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identity' | 'line' | 'repair' | 'entity' | 'omittedOwner'> & { level: string; code?: string }, content: string, delta: boolean): void {
-  if (issue.level !== 'ERROR' || issue.code === 'DUPLICATE_FORMAL_IDENTITY') return;
-  const header = /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/.exec(content)?.[0];
-  const lines = content.split(/\r?\n/);
-  let fragment = header ?? content;
+  if (issue.level !== 'ERROR' || issue.code === 'DUPLICATE_FORMAL_IDENTITY' || issue.repair) return;
+  const lines = content.split(/(?<=\n)|(?<=\r)(?!\n)/);
+  const slice = (start: number, end: number) => lines.slice(start, end).join('').replace(/(?:\r\n?|\n)$/, '');
+  const closing = slice(0, 1) === '---' ? lines.findIndex((_, i) => i > 0 && /^---[ \t]*$/.test(slice(i, i + 1))) : -1;
   const section = issue.identity?.split('#').slice(1).join('#');
-  if (section && !issue.line) {
+  let fragment: string | undefined;
+  let uncertain = false;
+  if (issue.line) {
+    const start = issue.line - 1;
+    let end = start + 1;
+    if (/^\s*- /.test(lines[start]) && /^relationships:/m.test(content)) {
+      while (end < lines.length && /^\s+[^\s-]/.test(lines[end])) end++;
+    }
+    fragment = slice(start, end);
+  } else if (section) {
     const start = lines.findIndex(line => line.trim() === '### Section: ' + section);
     if (start >= 0) {
       let end = start + 1;
       while (end < lines.length && !/^#{2,4} /.test(lines[end])) end++;
-      fragment = lines.slice(start, end).join(content.includes('\r\n') ? '\r\n' : '\n').trimEnd();
+      fragment = slice(start, end);
+      uncertain = true;
     }
-  } else if (issue.line) {
-    const start = issue.line - 1;
-    fragment = lines[start] ?? fragment;
-    if (/^\s*- /.test(fragment) && /^relationships:/m.test(content)) {
-      let end = start + 1;
-      while (end < lines.length && /^\s+[^\s-]/.test(lines[end])) end++;
-      fragment = lines.slice(start, end).join(content.includes('\r\n') ? '\r\n' : '\n');
+  } else if (closing > 0) {
+    if (issue.code === 'MALFORMED_FRONTMATTER') {
+      const yaml = slice(1, closing);
+      const doc = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true });
+      const syntax = doc.errors[0];
+      if (syntax) {
+        const flow = unclosedFlow(yaml, doc, syntax.pos[0]);
+        fragment = flow?.fragment;
+        uncertain = !!flow;
+        if (!flow && syntax.pos[0] < yaml.length) {
+          const at = yaml.slice(0, syntax.pos[0]).split(/\r\n?|\n/).length;
+          fragment = slice(at, at + 1);
+        }
+      }
     }
-  } else if (header && ['UNSUPPORTED_CONTRACT_CONTENT', 'VIEW_BODY_UNSUPPORTED', 'UNEXPECTED_REMOVED_CONTENT'].includes(issue.code ?? '')) {
-    fragment = content.slice(header.length).trim() || header;
+    if (issue.code === 'UNEXPECTED_REMOVED_CONTENT') {
+      const rawYaml = slice(1, closing);
+      const yaml = rawYaml.replace(/\r\n?/g, '\n');
+      const sourceOffset = (offset: number) => {
+        const prefix = yaml.slice(0, offset);
+        const line = prefix.split('\n').length - 1;
+        const column = offset - (prefix.lastIndexOf('\n') + 1);
+        const rawLines = rawYaml.split(/(?<=\n)|(?<=\r)(?!\n)/);
+        return rawLines.slice(0, line).join('').length + column;
+      };
+      const { contents } = parseDocument(yaml, { logLevel: 'silent' });
+      if (isMap(contents)) {
+        const extra = contents.items.filter(pair => !['operation', 'entity', 'identity'].includes(String(pair.key)));
+        const key = extra[0]?.key;
+        const last = extra.at(-1);
+        const value = last?.value ?? last?.key;
+        if (isNode(key) && key.range && isNode(value) && value.range) {
+          fragment = rawYaml.slice(sourceOffset(key.range[0]), sourceOffset(value.range[1]));
+          uncertain = extra.length > 1;
+        }
+      }
+    }
+    if (!fragment && (issue.code === 'VIEW_BODY_UNSUPPORTED' || issue.code === 'UNEXPECTED_REMOVED_CONTENT')) {
+      const first = lines.findIndex((line, i) => i > closing && /[^ \t\r\n]/.test(line));
+      if (first >= 0) fragment = slice(first, first + 1);
+    }
+    if (!fragment) {
+      fragment = slice(0, closing + 1);
+      uncertain = true;
+    }
+  } else if (lines.length === 1 || (lines.length === 2 && !lines[1])) {
+    fragment = slice(0, 1);
+  } else if (issue.code === 'MALFORMED_FRONTMATTER' && slice(0, 1) !== '---') {
+    fragment = slice(0, 1);
+  } else if (content.startsWith('---')) {
+    const malformed = lines.findIndex((line, i) => i > 0 && line.startsWith('---'));
+    if (malformed > 0) fragment = slice(malformed, malformed + 1);
   }
-  issue.repair = artifactRepair(fragment, template(issue, content, delta));
+  issue.repair = artifactRepair(fragment, template(issue, content, delta), undefined, uncertain ? 'uncertain' : undefined);
 }

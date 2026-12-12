@@ -1,3 +1,5 @@
+import { RecordDocumentError } from '../core/record/document.js';
+import { RecordWorkspaceError } from '../core/record/workspace.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -162,9 +164,10 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
 async function run(handler: () => Promise<number>): Promise<void> {
   try { const code = await handler(); if (code !== 0) process.exitCode = code; }
   catch (cause) {
+    const repair = cause instanceof RecordWorkspaceError || cause instanceof RecordDocumentError ? cause.repair : undefined;
     const error = cause instanceof QualityEngineError ? cause : new QualityEngineError(qualityOperationFailed.code, cause instanceof Error ? cause.message : String(cause));
     const code = qualityDiagnosticExitCode(error.code);
     process.exitCode = code;
-    console.error(JSON.stringify({ code: error.code, message: error.message, diagnostics: error.diagnostics }));
+    console.error(JSON.stringify({ code: error.code, message: error.message, diagnostics: error.diagnostics, repair }));
   }
 }

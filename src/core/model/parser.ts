@@ -1,5 +1,5 @@
-import { attachModelRepair } from './repair.js';
-import { isUtf8 } from 'node:buffer';
+import { attachModelRepair, undecodableModelRepair } from './repair.js';
+import { ArtifactError, invalidUtf8Line } from '../artifact-repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { isNode, isSeq, LineCounter } from 'yaml';
@@ -165,6 +165,17 @@ export interface ParsedContract {
 export function parseContract(body: string, source?: ContractSource): ParsedContract {
   const section = extractSpecificationSection(body);
   if (source) {
+    const offset = [
+      [section.before, 0], [section.preamble, section.headerIndex + 1], [section.after, section.endIndex],
+    ] as const;
+    for (const [part, start] of offset) {
+      const at = part.split('\n').findIndex(line => !isMarkdownBlank(line));
+      if (at < 0) continue;
+      source.diagnostics.push({ ...error('UNSUPPORTED_CONTRACT_CONTENT', source.file,
+        'Place Contract content inside a ### Section: block under ## Specification.', source.identity),
+        line: source.bodyStartLine + start + at });
+      break;
+    }
     for (const line of section.malformedSectionLines) {
       source.diagnostics.push(malformedSectionHeader(source.file, source.identity, source.bodyStartLine + line - 1));
     }
@@ -232,10 +243,6 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     }
     for (const issue of diagnostics) issue[DIAGNOSTIC_UNIT] = { entity, identity };
     const contract = parseContract(body, { file, identity, bodyStartLine, diagnostics });
-    if (contract.hasUnscopedContent) {
-      diagnostics.push(error('UNSUPPORTED_CONTRACT_CONTENT', file,
-        'Place Contract content inside a ### Section: block under ## Specification.', identity));
-    }
     return {
       entity,
       identity,
@@ -593,9 +600,10 @@ export function omittedUnitOwner(data: Record<string, unknown>, origin: 'formal'
 export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'formal' | 'delta' = 'formal', onWarning?: YamlWarningSink): Map<string, string> {
   const decoded = new Map<string, string>();
   for (const [file, bytes] of files) {
-    if (!isUtf8(bytes)) {
+    const invalid = invalidUtf8Line(bytes);
+    if (invalid) {
       const issue = error('NON_UTF8_UNIT_CONTENT', file, 'Semantic unit is not valid UTF-8; save it as UTF-8 before retrying.');
-      if (!diagnostics) throw new Error(`${file}: ${issue.code}: ${issue.message}`);
+      issue.line = invalid.line;
       issue.omittedOwner = {};
       const content = normalizeLineEndings(bytes.toString('utf8'));
       const split = splitFrontmatter(content, file, onWarning);
@@ -605,6 +613,8 @@ export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnost
         if (origin === 'delta' && issue.omittedOwner.entity === 'element-declaration' && split.data.operation === undefined) issue.declarationContextOnly = true;
       }
       if (hasContractNotation(split, content)) issue.entity = 'element-declaration';
+      issue.repair = undecodableModelRepair(issue, invalid.base64, origin === 'delta');
+      if (!diagnostics) throw new ArtifactError(`${file}: ${issue.code}: ${issue.message}`, [issue]);
       diagnostics.push(issue);
       continue;
     }

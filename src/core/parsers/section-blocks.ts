@@ -9,6 +9,8 @@ export interface SectionBlock {
 }
 
 export interface SpecificationSectionParts {
+  headerIndex: number;
+  endIndex: number;
   before: string;
   headerLine: string; // empty when the Specification is absent
   preamble: string; // content between headerLine and the first Section block
@@ -100,8 +102,9 @@ function specificationLayout(content: string) {
 
 export function extractSpecificationSection(content: string): SpecificationSectionParts {
   const { lines, markdown, header, sections, end, malformedSectionLines } = specificationLayout(content);
-  if (header === undefined) return { before: content, headerLine: '', preamble: '', bodyBlocks: [], after: '', malformedSectionLines };
+  if (header === undefined) return { headerIndex: -1, endIndex: lines.length, before: content, headerLine: '', preamble: '', bodyBlocks: [], after: '', malformedSectionLines };
   return {
+    headerIndex: header, endIndex: end,
     before: lines.slice(0, header).join('\n'),
     headerLine: lines[header],
     preamble: lines.slice(header + 1, Math.min(sections[0]?.start ?? end, (malformedSectionLines[0] ?? end + 1) - 1)).join('\n'),
