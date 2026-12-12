@@ -14,6 +14,7 @@ import {
   DEFAULT_PARTITION,
   readDeltaOperation,
   DIAGNOSTIC_UNIT,
+  DIAGNOSTIC_SOURCE_OFFSET,
   ENTITY_TYPES,
   IDENTITY_PATTERN,
   PARTITIONS,
@@ -376,6 +377,7 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
     const line = position === undefined ? undefined : counter.linePos(position).line;
     return { recognized: false, entries: [], diagnostics: [{
       ...error('MALFORMED_UNIT', file, (cause as Error).message), ...(line ? { line } : {}),
+      ...(position === undefined ? {} : { [DIAGNOSTIC_SOURCE_OFFSET]: position }),
     }] };
   }
   if (document === null || typeof document !== 'object' || Array.isArray(document)) {

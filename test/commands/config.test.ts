@@ -268,13 +268,13 @@ describe('config command integration', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
-  it.each(['hooks: [x, y] ] # personal-note\n', 'hooks: ] # personal-note\n'])(
+  it.each(['hooks: [x, y] ] # personal-note\n', 'hooks: ] # personal-note\n', 'hooks: [x, y] , # personal-note\n'])(
     'isolates unexpected YAML tokens from adjacent comments', async source => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file)); fs.writeFileSync(file, source);
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment: ']' });
+    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment: source.includes(' ,') ? ',' : ']' });
     expect(result.stderr).not.toContain('personal-note');
   });
   it.each([
@@ -562,7 +562,7 @@ describe('config command integration', () => {
 
   it.each([
     ['{"other":"private", "featureFlags":', undefined, {}],
-    ['{\n  "other": "private",\n  "featureFlags": invalid\n}', '  "featureFlags": invalid', {}],
+    ['{\n  "other": "private",\n  "featureFlags": invalid\n}', '"featureFlags": invalid', {}],
     ['{"other":"private", invalid}', 'invalid', {}],
     ['{"other":"private", "featureFlags":invalid}', '"featureFlags":invalid', {}],
     ['{"other":"private", "featureFlags":{"ok":true, "bad":"yes"}}', '"bad":"yes"', { ok: true }],

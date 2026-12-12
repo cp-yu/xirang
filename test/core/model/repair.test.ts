@@ -53,6 +53,29 @@ it.each(['\n', '\r\n', '\r'])('retains relationship parser line with %j endings'
   }
 });
 
+it.each([
+  ['elements/example.md', '---\nentity: element-declaration\nidentity: x\nkind: k\nparent: root\ntitle: 42 # private-note\ndefinition: d\n---', 'INVALID_ELEMENT_TITLE', 'title: 42'],
+  ['metamodel/kind.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nroot: wrong # private-note\n---', 'INVALID_KIND_ROOT', 'root: wrong'],
+])('locates semantic field $2', (path, formal, code, fragment) => {
+  const delta = formal.replace('entity:', 'operation: ADDED\nentity:');
+  for (const [parse, source] of [[parseSemanticModelFiles, formal], [parseSemanticDeltaFiles, delta]] as const) {
+    const issue = parse(new Map([[path, source]])).diagnostics.find(item => item.code === code);
+    expect(issue?.repair?.fragment).toBe(fragment);
+    expect(issue?.repair?.fragment).not.toContain('private-note');
+  }
+  const candidate = validateCandidateSemanticModel([{ path, bytes: Buffer.from(formal) }]);
+  expect(candidate.find(item => item.code === code)?.repair?.fragment).toBe(fragment);
+});
+
+it.each(['\n', '\r\n', '\r'])('retains relationship source range with %j endings and trailing entries', eol => {
+    const source = `relationships:\n  - source: x\n    kind: reads\n    target: [oops\n  - source: y\n    kind: reads\n    target: z\n`.replaceAll('\n', eol);
+    for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
+      const issue = parse(new Map([['relationships/unit.yaml', source]])).diagnostics[0];
+      expect(issue.repair?.fragment).toContain('target: [oops');
+      expect(issue.repair?.fragment).not.toContain('source: y');
+    }
+  });
+
 it('keeps the template without inventing a source for empty files', () => {
   for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
     const { repair } = parse(new Map([[file, '']])).diagnostics[0];

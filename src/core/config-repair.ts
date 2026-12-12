@@ -12,13 +12,14 @@ export function projectRepair(fragment?: string, scope?: 'uncertain' | 'base64')
 }
 
 /** Prefer a single failed pair when a flow-style line also contains unrelated settings. */
-export function failureFragment(source: string, document: Document, offset: number): string {
-  if (offset >= source.length) offset = source.trimEnd().length;
+export function failureFragment(source: string, document: Document, offset: number): string | undefined {
   const syntax = document.errors[0];
   if (syntax) {
     const [from, to] = syntax.pos;
-    if (from < to && /^[\]}]$/.test(source.slice(from, to))) return source.slice(from, to);
+    const token = source.slice(from, to).trim();
+    if (from < to && token && !/[\s#]/.test(token)) return token;
   }
+  if (offset >= source.length) offset = source.trimEnd().length;
   const start = Math.max(source.lastIndexOf('\n', offset - 1), source.lastIndexOf('\r', offset - 1)) + 1;
   const line = source.slice(start).split(/\r\n?|\n/, 1)[0];
   let fragment: string | undefined;
@@ -28,13 +29,13 @@ export function failureFragment(source: string, document: Document, offset: numb
       const [from, keyEnd] = pair.key.range;
       const to = isNode(pair.value) ? pair.value.range?.[1] : keyEnd;
       if (from === keyEnd || from > offset || !to || to < offset) return;
-      if (from >= start && to <= start + line.length && (source.slice(start, from).trim() || source.slice(to, start + line.length).trim())) {
+      if (from >= start && to <= start + line.length) {
         fragment = source.slice(from, to);
       }
     },
   });
   if (fragment) return fragment;
-  return line;
+  return undefined;
 }
 
 /** Conversion errors have no offset. Locate the failing alias or merge in the parsed source. */
@@ -79,7 +80,7 @@ function sourcePair(document: Document, node: unknown, key: PropertyKey, seen = 
 }
 
 /** Slice the original pair or sequence item. Hook names and extension keys may contain dots. */
-export function fieldFragment(source: string, document: Document, parts: readonly PropertyKey[]): string {
+export function fieldFragment(source: string, document: Document, parts: readonly PropertyKey[]): string | undefined {
   let node = document.contents;
   let start = node?.range?.[0] ?? 0;
   for (const key of parts) {

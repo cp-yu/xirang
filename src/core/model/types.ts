@@ -133,6 +133,7 @@ export interface SemanticModel {
 }
 
 export const DIAGNOSTIC_UNIT = Symbol('diagnostic-unit');
+export const DIAGNOSTIC_SOURCE_OFFSET = Symbol('diagnostic-source-offset');
 
 export type DeltaOperation = 'ADDED' | 'MODIFIED' | 'REMOVED';
 
@@ -165,6 +166,7 @@ export interface ModelDiagnostic {
   declarationContextOnly?: true;
   /** A source was omitted. Only independently established address fields may be present. */
   omittedOwner?: OmittedOwner;
+  [DIAGNOSTIC_SOURCE_OFFSET]?: number;
   /** More precise unit for storage lookup when the diagnostic is grouped under an Element. */
   [DIAGNOSTIC_UNIT]?: { entity: DiagnosticEntity; identity: string };
 }
