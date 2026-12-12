@@ -1312,7 +1312,10 @@ it('reports only Goals progress on abandonment even when task layout is invalid'
   expect(JSON.parse(status.stdout)).toMatchObject({ state: 'blocked', goals: { total: 1, completed: 1, remaining: 0 } });
   const abandon = await runCLI(['archive', 'abandon-progress', '--abandon', '--yes', '--json'], { cwd: root });
   expect(abandon.exitCode).toBe(0);
-  expect(JSON.parse(abandon.stderr)).toMatchObject({ code: 'ARCHIVE_PROGRESS', message: expect.stringContaining('1/1 goals checked') });
+  expect(abandon.stderr.trim().split('\n').map(line => JSON.parse(line))).toMatchObject([
+    { repair: { fragment: '## Notes' } },
+    { code: 'ARCHIVE_PROGRESS', message: expect.stringContaining('1/1 goals checked') },
+  ]);
 });
 
 it('rejects invalid final archive validation without moving the active Change', async () => {

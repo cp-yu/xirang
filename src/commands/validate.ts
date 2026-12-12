@@ -338,6 +338,7 @@ export class ValidateCommand {
       path: 'tasks.md',
       ...(issue.line ? { line: issue.line } : {}),
       ...(issue.identity ? { identity: issue.identity } : {}),
+      ...(issue.repair ? { repair: issue.repair } : {}),
       message: `${issue.code}: ${issue.message}`,
     }));
 

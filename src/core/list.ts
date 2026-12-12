@@ -3,15 +3,14 @@ import path from 'path';
 import { compileChange, readFormalSemanticModel } from './change-compiler.js';
 import { XIRANG_DIR_NAME } from './config.js';
 import { latestEffectiveClarification, readQualityRecordStatus } from './quality/engine.js';
-import { formatTaskStatus, getTaskProgressForChange } from '../utils/task-progress.js';
+import { formatTaskStatus, getTaskProgressForChange, type TaskProgress } from '../utils/task-progress.js';
 import { diagnostic } from '../utils/output.js';
 
 interface ChangeInfo {
   name: string;
   title: string;
   deltaCount: number;
-  completedTasks: number;
-  totalTasks: number;
+  progress: TaskProgress & { valid: boolean };
   lastModified: Date;
   qualityStatus?: 'clean' | 'dirty' | 'MISSING';
   qualityClarification?: { commit: string; basedOn: string };
@@ -95,7 +94,7 @@ export class ListCommand {
     const changes: ChangeInfo[] = [];
 
     for (const changeDir of changeDirs) {
-      const progress = await getTaskProgressForChange(changesDir, changeDir);
+      const progress = await getTaskProgressForChange(changesDir, changeDir, json);
       const changePath = path.join(changesDir, changeDir);
       const lastModified = await getLastModified(changePath);
       const quality = json ? await readQualityStatus(changePath, targetPath) : undefined;
@@ -121,15 +120,14 @@ export class ListCommand {
         name: changeDir,
         title,
         deltaCount,
-        completedTasks: progress.completed,
-        totalTasks: progress.total,
+        progress,
         lastModified,
         ...quality,
       });
     }
 
     if (sort === 'recent') {
-      changes.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+      changes.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime() || a.name.localeCompare(b.name));
     } else {
       changes.sort((a, b) => a.name.localeCompare(b.name));
     }
@@ -139,12 +137,14 @@ export class ListCommand {
         name: change.name,
         title: change.title,
         deltaCount: change.deltaCount,
-        completedTasks: change.completedTasks,
-        totalTasks: change.totalTasks,
+        completedTasks: change.progress.completed,
+        skippedTasks: change.progress.skipped,
+        totalTasks: change.progress.total,
         lastModified: change.lastModified.toISOString(),
-        status: change.totalTasks === 0
-          ? 'no-goals'
-          : change.completedTasks === change.totalTasks ? 'complete' : 'in-progress',
+        status: !change.progress.valid ? 'invalid-tasks'
+          : !change.progress.total ? 'no-goals'
+          : change.progress.remaining ? 'in-progress'
+          : change.progress.skipped ? 'resolved' : 'complete',
         qualityStatus: change.qualityStatus ?? 'MISSING',
         ...(change.qualityClarification ? { qualityClarification: change.qualityClarification } : {}),
       }));
@@ -154,7 +154,10 @@ export class ListCommand {
 
     if (long) {
       for (const change of changes) {
-        console.log(`${change.name}: ${change.title} [deltas ${change.deltaCount}] [goals ${change.completedTasks}/${change.totalTasks}]`);
+        const { progress } = change;
+        const tasks = progress.valid && progress.total && !progress.skipped
+          ? `goals ${progress.completed}/${progress.total}` : formatTaskStatus(progress);
+        console.log(`${change.name}: ${change.title} [deltas ${change.deltaCount}] [${tasks}]`);
       }
       return;
     }
@@ -162,7 +165,7 @@ export class ListCommand {
     console.log('Changes:');
     const nameWidth = Math.max(...changes.map(change => change.name.length));
     for (const change of changes) {
-      const status = formatTaskStatus({ total: change.totalTasks, completed: change.completedTasks });
+      const status = formatTaskStatus(change.progress);
       console.log(`  ${change.name.padEnd(nameWidth)}     ${status.padEnd(12)}  ${formatRelativeTime(change.lastModified)}`);
     }
   }

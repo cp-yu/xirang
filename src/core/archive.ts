@@ -231,7 +231,7 @@ export class ArchiveCommand {
     const promptContext = options.json ? { output: promptOutput } : undefined;
     if (!changeName) {
       if (!isInteractive(undefined, promptOutput)) throw new Error('A Change name is required for non-interactive archive.');
-      changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', ...promptContext }) ?? undefined;
+      changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', json: options.json, ...promptContext }) ?? undefined;
       if (!changeName) {
         diagnostic('No change selected. Aborting.', 'ARCHIVE_CANCELLED', options.json);
         return;
@@ -329,7 +329,7 @@ export class ArchiveCommand {
     };
     await ensureUnoccupied();
     if (options.abandon) {
-      const { total, completed } = await getTaskProgressForChange(changesDir, changeName);
+      const { total, completed } = await getTaskProgressForChange(changesDir, changeName, options.json);
       if (completed > 0) diagnostic(`tasks.md: ${completed}/${total} goals checked.`, 'ARCHIVE_PROGRESS', options.json);
       if (!options.yes && !(await ask(`Abandon '${changeName}' and archive it without applying its Semantic Delta?`))) return;
       await move();
@@ -345,8 +345,7 @@ export class ArchiveCommand {
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);
       for (const warning of prepared.warnings) diagnostic(formatSyncDiagnostic(warning), warning.code, options.json);
-      const { total, completed } = await getTaskProgressForChange(changesDir, changeName);
-      const incomplete = total - completed;
+      const { remaining: incomplete } = await getTaskProgressForChange(changesDir, changeName, options.json);
       if (incomplete > 0) {
         const message = `Warning: ${incomplete} incomplete goal(s) found.`;
         if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, 'INCOMPLETE_GOALS', options.json);

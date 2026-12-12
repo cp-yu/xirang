@@ -63,9 +63,11 @@ describe('ArchiveCommand', () => {
   const MODIFY_EXISTING = '---\noperation: MODIFIED\nentity: element-declaration\nidentity: existing.id\n'
     + 'kind: capability\nparent: root\ntitle: Existing\ndefinition: Changed summary\n---\n';
 
+  const COMPLETED_TASKS = '## Goals\n- [x] G1: Update the summary\n  - Contract: `existing.id` / Section "Summary"\n  - Verify: The new summary is visible.\n';
+
   async function writeSemanticArchiveFixture(changeName: string): Promise<string> {
     const changeDir = await writeChangeDelta(tempDir, changeName, { 'elements/existing.id.md': MODIFY_EXISTING });
-    await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] complete\n');
+    await fs.writeFile(path.join(changeDir, 'tasks.md'), COMPLETED_TASKS);
     return changeDir;
   }
 
@@ -92,7 +94,7 @@ describe('ArchiveCommand', () => {
 
   it.each(['default', 'quick', 'abandon'])('moves only bound Record bytes without checking payloads (%s)', async mode => {
     const name = 'archive-with-records';
-    const changeDir = await writeSemanticArchiveFixture(name);
+    const changeDir = await writeChangeDelta(tempDir, name, { 'elements/existing.id.md': MODIFY_EXISTING });
     const first = await confirmedArchiveRecord('first.md', name);
     const second = await confirmedArchiveRecord('second.md', name);
     const invalid = await confirmedArchiveRecord('invalid.md', name);
@@ -1150,6 +1152,23 @@ git:
       });
     });
 
+    it('does not prompt for a skipped goal or a pending correction on quick delivery', async () => {
+      const name = 'skipped-goal';
+      const dir = await writeSemanticArchiveFixture(name);
+      await fs.writeFile(path.join(dir, 'tasks.md'), [
+        '## Goals',
+        '- [-] G1: Run the Windows check',
+        '  - Contract: `feature` / Section "Core behavior"',
+        '  - Verify: The same behavior holds on Windows.',
+        '  - Skip: The user excluded this check.',
+        '## Required Corrections',
+        '- [ ] R1: Fix the report',
+      ].join('\n'));
+      await archiveCommand.execute(name, { quick: true });
+      expect((await import('@inquirer/prompts')).confirm).not.toHaveBeenCalled();
+      await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
     it('should warn about incomplete tasks', async () => {
       const changeName = 'incomplete-feature';
       const changeDir = path.join(tempDir, '.xirang', 'changes', changeName);
@@ -1317,7 +1336,7 @@ git:
       });
       await expect(fs.readFile(formal)).resolves.toEqual(before);
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
-      await expect(fs.readFile(path.join(dest, 'tasks.md'), 'utf8')).resolves.toBe('- [x] complete\n');
+      await expect(fs.readFile(path.join(dest, 'tasks.md'), 'utf8')).resolves.toBe(COMPLETED_TASKS);
       await expect(archiveCommand.execute(name, { quick: true, yes: true })).rejects.toThrow(/Archive is incomplete/);
       expect(console.log).not.toHaveBeenCalled();
     });

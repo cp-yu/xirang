@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import os from 'node:os';
 import path from 'path';
 import { select } from '@inquirer/prompts';
+import { reviewTaskIssues, validateTaskStructure } from '../../src/core/parsers/task-structure.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
@@ -157,6 +158,72 @@ describe('top-level validate command', () => {
     expect(json.issues.some((issue: { message: string }) => issue.message.includes('unsupported-task-format'))).toBe(true);
   });
 
+  it('keeps a correction pending across validation, status, list and review after its last subtask closes', async () => {
+    const dir = path.join(changesDir, 'c1');
+    const file = path.join(dir, 'tasks.md');
+    const query = (...args: string[]) => runCLI(args, { cwd: testDir });
+    const tasks = [
+      '## Goals',
+      ...[1, 2, 3].flatMap(n => [
+        `- [x] G${n}: Deliver alpha outcome ${n}`,
+        '  - Contract: `alpha.id` / Section "Validator SHALL support alpha change deltas"',
+        '  - Verify: Validation accepts the change.',
+      ]),
+      '  - [-] Test another environment',
+      '    - Skip: User limited the verification scope.',
+      '## Required Corrections',
+      '- [ ] R1: Fix the import',
+      '  - [x] Check the reader',
+      '- [-] R2: Fix the export',
+      '  - Skip: User dropped export.',
+      '  - [-] Check the writer',
+    ].join('\r\n');
+    await fs.writeFile(path.join(dir, 'design.md'), '# Design');
+    await fs.writeFile(file, tasks);
+    expect(await query('validate', '--change', 'c1', '--json')).toMatchObject({ exitCode: 0, stderr: '' });
+    const status = async () => JSON.parse((await query('status', '--change', 'c1', '--json')).stdout);
+    expect(await status()).toMatchObject({
+      state: 'ready', gaps: [], goals: { total: 3, completed: 3, skipped: 0, remaining: 0 },
+      requiredCorrections: { total: 2, completed: 0, skipped: 1, remaining: 1 },
+    });
+    const text = await query('status', '--change', 'c1');
+    expect(text.stdout).toContain('Required Corrections');
+    expect(text.stdout).not.toMatch(/Deliver alpha|Fix the import/);
+    expect(reviewTaskIssues(tasks, ['G1'])).toEqual([expect.stringContaining('R1')]);
+    expect(reviewTaskIssues(tasks)).toEqual([expect.stringContaining('R1')]);
+    const skipped = tasks.replace('[x] G2: Deliver alpha outcome 2', '[-] G2: Deliver alpha outcome 2\r\n  - Skip: User dropped the second outcome.');
+    await fs.writeFile(file, skipped);
+    expect(JSON.parse((await query('list', '--json')).stdout).changes).toContainEqual(expect.objectContaining({
+      name: 'c1', totalTasks: 3, completedTasks: 2, skippedTasks: 1, status: 'resolved', qualityStatus: 'MISSING',
+    }));
+    const closed = skipped.replace('[ ] R1:', '[x] R1:');
+    await fs.writeFile(file, closed);
+    expect(await status()).toMatchObject({ state: 'needs_review', goals: { skipped: 1 }, requiredCorrections: { completed: 1 } });
+    expect(reviewTaskIssues(closed)).toEqual([]);
+    expect(reviewTaskIssues(closed, ['G2'])).toEqual([expect.stringContaining('G2')]);
+    await expect(fs.readFile(file, 'utf8')).resolves.toBe(closed);
+  });
+
+  it('reports the same legacy correction source and usable template without echoing task text in status', async () => {
+    const file = path.join(changesDir, 'c1', 'tasks.md');
+    const fragment = '- [ ] [artifact_fix] Correct the draft';
+    const tasks = ['## Goals', '- [x] G1: Deliver alpha',
+      '  - Contract: `alpha.id` / Section "Validator SHALL support alpha change deltas"',
+      '  - Verify: Validation accepts the change.', '## Required Corrections', fragment].join('\n');
+    await fs.writeFile(file, tasks);
+    const validation = await runCLI(['validate', '--changes', '--json'], { cwd: testDir });
+    expect(validation.exitCode).toBe(1);
+    const [issue] = JSON.parse(validation.stderr).issues;
+    expect(issue).toMatchObject({ line: 6, repair: { fragment, agentPrompt: expect.any(String) } });
+    expect(validateTaskStructure(issue.repair.template).valid).toBe(true);
+    for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
+      const result = await runCLI([...args, '--json'], { cwd: testDir });
+      expect(result.stdout).not.toContain('Correct the draft');
+      expect(JSON.parse(result.stderr)).toMatchObject({ repair: issue.repair });
+    }
+    await expect(fs.readFile(file, 'utf8')).resolves.toBe(tasks);
+  });
+
   it('resolves goal references against Expected and Formal Sections', async () => {
     const split = 'Validator SHALL support alpha change deltas';
     const formal = 'Alpha module SHALL produce deterministic output';
@@ -210,6 +277,7 @@ describe('top-level validate command', () => {
     ])].join('\n'));
     const validate = (...flags: string[]) => runCLI(['validate', '--change', 'c1', '--json', ...flags], { cwd: testDir });
     await write(['Unchanged']);
+    await fs.appendFile(tasks, `\n## Required Corrections\n- [ ] R1: Fix the validator\n  - Contract: \`alpha.id\` / Section "${added}"\n`);
     const regular = await validate();
     expect(regular.exitCode).toBe(0);
     expect(regular.stderr).not.toBe('');

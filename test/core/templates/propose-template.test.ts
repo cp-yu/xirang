@@ -26,7 +26,6 @@ describe('propose template post-validation flow', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
 
     expect(instructions).not.toContain('equivalent to `validateTaskStructure`');
-    expect(instructions).toContain('Validate that tasks use only the goal-level format');
   });
 
   it('authors and validates four-partition Semantic Delta units', () => {

@@ -133,7 +133,20 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         'semantic-delta',
         'tasks',
       ]);
-      await fs.writeFile(path.join(changeDir, 'tasks.md'), '## Goals\n\n- [x] G1: First completed goal\n  - Contract: `test-element` / Section "First goal"\n  - Verify: Behavior is complete.\n- [x] G2: Second completed goal\n  - Contract: `test-element` / Section "Second goal"\n  - Verify: Behavior is complete.');
+      await fs.writeFile(path.join(changeDir, 'tasks.md'), [
+        '## Goals',
+        '- [x] G1: First completed goal',
+        '  - Contract: `test-element` / Section "First goal"',
+        '  - Verify: Behavior is complete.',
+        '- [-] G2: Second goal',
+        '  - Contract: `test-element` / Section "Second goal"',
+        '  - Verify: Behavior is complete.',
+        '  - Skip: User dropped this goal.',
+        '## Required Corrections',
+        '- [x] R1: Fix first goal',
+        '- [-] R2: Fix second goal',
+        '  - Skip: User cancelled this correction.',
+      ].join('\n'));
       await createCompleteQualityFixture(tempDir, changeDir);
 
       const result = await runCLI(
@@ -143,7 +156,11 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       expect(result.exitCode).toBe(0);
 
       const json = JSON.parse(result.stdout);
-      expect(json.state).toBe('all_done');
+      expect(json).toMatchObject({
+        state: 'all_done',
+        goals: { completed: 1, skipped: 1, remaining: 0 },
+        requiredCorrections: { completed: 1, skipped: 1, remaining: 0 },
+      });
     });
     it('reports goal counts and Quality state without echoing goals', async () => {
       const dir = await createTestChange('goal-state', ['proposal', 'design', 'semantic-delta', 'tasks']);
@@ -210,6 +227,11 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         const result = JSON.parse(skipped.stdout);
         expect(result).toMatchObject({ schemaName: 'semantic-model', state: 'ready', gaps: [], goals: { completed: 1 } });
         expect(result.artifacts).toEqual(JSON.parse(normal.stdout).artifacts);
+        expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(false);
+
+        await fs.appendFile(tasks, '\n## Required Corrections\n- [ ] R1: Correct a defect');
+        const pending = await runCLI(args, { cwd: tempDir });
+        expect(JSON.parse(pending.stdout)).toMatchObject({ state: 'ready', gaps: [], requiredCorrections: { remaining: 1 } });
         expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(false);
       } finally {
         reads.mockRestore();

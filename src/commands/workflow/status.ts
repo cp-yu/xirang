@@ -5,7 +5,8 @@ import {
   type ChangeStatus,
 } from '../../core/artifact-graph/index.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
-import { validateTaskStructure } from '../../core/parsers/task-structure.js';
+import { reportTaskIssue, taskProgress, type TaskProgress } from '../../utils/task-progress.js';
+import { validateTaskStructure, type TaskStructureIssue } from '../../core/parsers/task-structure.js';
 import { listBoundRecords } from '../../core/record/workspace.js';
 import { readQualityCompletion } from '../../core/quality/state.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './shared.js';
@@ -18,7 +19,8 @@ export interface WorkflowStatus extends ChangeStatus {
     completionMarker?: { path: string; present: boolean };
   }>;
   state: 'blocked' | 'ready' | 'needs_review' | 'needs_optimize' | 'all_done';
-  goals: { total: number; completed: number; remaining: number };
+  goals: TaskProgress;
+  requiredCorrections: TaskProgress;
   records?: { filename: string }[];
   gaps: Array<{ path: string; message: string }>;
 }
@@ -26,10 +28,16 @@ export interface WorkflowStatus extends ChangeStatus {
 const APPLY_REQUIRED_ARTIFACT = 'tasks';
 const GOAL_TRACKING_FILE = 'tasks.md';
 
-export async function loadWorkflowStatus(projectRoot: string, changeName: string, includeQuality = true, includeRecords = true): Promise<WorkflowStatus> {
+export async function loadWorkflowStatus(
+  projectRoot: string, changeName: string, includeQuality = true, includeRecords = true,
+  onTaskIssue?: (issue: TaskStructureIssue) => void,
+): Promise<WorkflowStatus> {
   const context = loadChangeContext(projectRoot, changeName);
   const { artifacts, ...status } = formatChangeStatus(context);
-  const result: WorkflowStatus = { ...status, applyRequires: [APPLY_REQUIRED_ARTIFACT], artifacts, state: 'ready', goals: { total: 0, completed: 0, remaining: 0 }, gaps: [] };
+  const result: WorkflowStatus = {
+    ...status, applyRequires: [APPLY_REQUIRED_ARTIFACT], artifacts, state: 'ready',
+    goals: taskProgress([]), requiredCorrections: taskProgress([]), gaps: [],
+  };
   const outputRoot = FileSystemUtils.canonicalizeExistingPath(projectRoot);
   for (const artifact of result.artifacts) {
     const definition = context.graph.getArtifact(artifact.id)!;
@@ -55,12 +63,15 @@ export async function loadWorkflowStatus(projectRoot: string, changeName: string
   }
   if (tracking !== undefined) {
     const validation = validateTaskStructure(tracking);
-    result.gaps.push(...validation.issues.filter(i => i.severity === 'error').map(i => ({ path: GOAL_TRACKING_FILE, message: i.message })));
-    const { total, completed } = validation.progress;
-    result.goals = { total, completed, remaining: total - completed };
+    for (const issue of validation.issues) {
+      result.gaps.push({ path: GOAL_TRACKING_FILE, message: `Line ${issue.line}: ${issue.message}` });
+      onTaskIssue?.(issue);
+    }
+    result.goals = taskProgress(validation.goals);
+    result.requiredCorrections = taskProgress(validation.requiredCorrections);
   }
   if (result.gaps.length) result.state = 'blocked';
-  else if (includeQuality && result.goals.total > 0 && result.goals.remaining === 0) {
+  else if (includeQuality && !result.goals.remaining && !result.requiredCorrections.remaining) {
     const quality = await readQualityCompletion(context.changeDir, projectRoot);
     result.state = quality.status;
     result.gaps.push(...quality.gaps.map(message => ({ path: '.quality.json', message })));
@@ -80,7 +91,8 @@ export async function statusCommand(options: StatusOptions): Promise<void> {
     return;
   }
   const name = await validateChangeExists(options.change, projectRoot, { activeOnly: true });
-  const status = await loadWorkflowStatus(projectRoot, name, options.quality, options.records);
+  const status = await loadWorkflowStatus(projectRoot, name, options.quality, options.records,
+    issue => reportTaskIssue(name, issue, !!options.json));
   if (options.json) console.log(JSON.stringify(status));
   else printStatusText(status);
 }
@@ -88,7 +100,10 @@ export async function statusCommand(options: StatusOptions): Promise<void> {
 export function printStatusText(status: WorkflowStatus): void {
   const complete = status.artifacts.filter(a => a.status === 'done').length;
   console.log(`${status.changeName} (${status.schemaName}): ${status.state}`);
-  console.log(`${complete}/${status.artifacts.length} artifacts complete; ${status.goals.completed}/${status.goals.total} goals complete`);
+  console.log(`${complete}/${status.artifacts.length} artifacts complete`);
+  for (const [name, group] of [['Goals', status.goals], ['Required Corrections', status.requiredCorrections]] as const) {
+    console.log(`${name}: ${group.total} total, ${group.completed} completed, ${group.skipped} skipped, ${group.remaining} remaining`);
+  }
   for (const artifact of status.artifacts) {
     console.log(`${getStatusIndicator(artifact.status)} ${artifact.id}: ${artifact.outputPath}${artifact.missingDeps?.length ? ` (requires: ${artifact.missingDeps.join(', ')})` : ''}`);
     for (const output of artifact.outputs ?? []) console.log(`  ${output}`);
