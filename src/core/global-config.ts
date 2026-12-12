@@ -1,8 +1,7 @@
 import { diagnostic } from '../utils/output.js';
 import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './config-schema.js';
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
-import { failureFragment, fieldFragment } from './config-repair.js';
-import { parseDocument } from 'yaml';
+import { findNodeAtOffset, parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -85,22 +84,48 @@ export function getGlobalConfigPath(): string {
   return path.join(getGlobalConfigDir(), GLOBAL_CONFIG_FILE_NAME);
 }
 
-/** V8 may quote adjacent settings instead of reporting a position. Never relay that excerpt. */
-function jsonFailure(source: string, message: string) {
-  const position = message.match(/ at position (\d+)/);
-  const token = message.match(/^Unexpected token '[\s\S]', (\.\.\.)?"([\s\S]+)"(?:\.\.\.)? is not valid JSON$/);
-  const excerpt = token ? source.indexOf(token[2]) : -1;
-  const offset = position ? Number(position[1]) : token && excerpt >= 0 && excerpt === source.lastIndexOf(token[2])
-    ? excerpt + (token[1] ? 10 : 0) : undefined;
-  const reason = token ? 'Unexpected JSON token' : message.split(', "')[0];
-  if (offset === undefined || offset >= source.length) return { reason };
-  const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false, uniqueKeys: false });
-  // Structural errors point at delimiters. An enclosing mapping can contain unrelated settings.
-  const tokenAt = source[offset];
-  if ('}]'.includes(tokenAt) && source.slice(0, offset).trimEnd().endsWith(',')) return { reason, fragment: ',' };
-  if ('{}[],:'.includes(tokenAt)) return { reason, fragment: tokenAt };
-  const word = source.slice(offset).match(/^[^\s"{}[\],:]+/)?.[0];
-  return { reason, fragment: failureFragment(source, document, offset) ?? word };
+/** JSON.parse decides validity. Use only the first strict syntax error for evidence. */
+function jsonFailure(source: string, errorMessage: string): { reason: string; fragment?: string; scope?: 'uncertain' } {
+  const errors: ParseError[] = [];
+  const root = parseTree(source, errors, { disallowComments: true, allowTrailingComma: false });
+  if (!errors.length) return { reason: 'Malformed JSON' };
+  const { error, offset, length } = errors[0];
+  const code = printParseErrorCode(error);
+  const reason = code + ' at offset ' + offset;
+  if (!length || offset >= source.length) return { reason };
+  const token = source[offset];
+  if (['InvalidEscapeCharacter', 'InvalidUnicode', 'InvalidCharacter', 'UnexpectedEndOfString'].includes(code)) {
+    // JSON.parse can identify the bad character within the scanner's string token.
+    const position = errorMessage.match(/ at position (\d+)(?: \(line \d+ column \d+\))?$/);
+    const index = position ? Number(position[1]) : undefined;
+    if (index !== undefined && index > offset && index < source.length && index <= offset + length) {
+      return { reason: code + ' at offset ' + index, fragment: String.fromCodePoint(source.codePointAt(index)!) };
+    }
+    return { reason, fragment: source.slice(offset, offset + length), scope: 'uncertain' };
+  }
+  if (code === 'InvalidNumberFormat' || code === 'UnexpectedEndOfNumber') {
+    return { reason, fragment: source.slice(offset, offset + length) };
+  }
+  if ('}]'.includes(token) && source.slice(0, offset).trimEnd().endsWith(',')) return { reason, fragment: ',' };
+  // Missing separators point into the next field. Do not quote its key or value.
+  if (code !== 'InvalidSymbol') return { reason, fragment: token };
+  const node = root && findNodeAtOffset(root, offset, true);
+  const start = node?.type === 'property' && node.colonOffset !== undefined
+    && /^[ \t]*$/.test(source.slice(node.colonOffset + 1, offset)) && node.colonOffset < offset
+    ? node.offset : offset;
+  return { reason, fragment: source.slice(start, offset + length) };
+}
+
+/** Duplicate keys (including escaped spellings) resolve to the final JSON property. */
+function jsonField(source: string, root: Node | undefined, path: readonly PropertyKey[]) {
+  let node = root;
+  for (const key of path) {
+    if (node?.type !== 'object') return;
+    const property: Node | undefined = node.children?.slice().reverse().find(child => child.children?.[0].value === key);
+    node = property?.children?.[1];
+  }
+  if (node?.parent?.type === 'property') node = node.parent;
+  if (node) return source.slice(node.offset, node.offset + node.length);
 }
 
 interface GlobalConfigFile {
@@ -135,16 +160,15 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
   try {
     raw = JSON.parse(source);
   } catch (error) {
-    const { reason, fragment } = jsonFailure(source, (error as Error).message);
-    invalid('Invalid JSON: ' + reason, fragment);
+    const { reason, fragment, scope } = jsonFailure(source, (error as Error).message);
+    invalid('Invalid JSON: ' + reason, fragment, scope);
     return { valid: false, config: defaults };
   }
   const result = GlobalConfigSchema.safeParse(raw);
   if (!result.success) {
-    // JSON is already parsed. Use YAML node ranges solely for the original failing field.
-    const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false, uniqueKeys: false });
+    const document = parseTree(source);
     for (const issue of result.error.issues) {
-      invalid(`${issue.path.join('.')}: ${issue.message}`, fieldFragment(source, document, issue.path));
+      invalid(`${issue.path.join('.')}: ${issue.message}`, jsonField(source, document, issue.path));
     }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { valid: false, config: defaults };
     const flags = (raw as GlobalConfig).featureFlags;

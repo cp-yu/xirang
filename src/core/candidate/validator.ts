@@ -9,6 +9,7 @@ import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, valid
 import { XIRANG_DIR_NAME } from '../config.js';
 import { MODEL_DIR_NAME, PARTITION_KEEP_FILE } from '../model/paths.js';
 import {
+  canonicalJson,
   createSemanticDiff,
   semanticModelFingerprint,
   type ChangeDiagnostic,
@@ -156,10 +157,14 @@ function normalizeDiagnostic(item: ChangeDiagnostic): ChangeDiagnostic {
   return { ...item, path: normalizedPath };
 }
 
+export function candidateIssuePath(item: ChangeDiagnostic): string {
+  return (item.source ?? 'candidate') + ':' + item.path;
+}
+
 function dedupeDiagnostics(items: ChangeDiagnostic[]): ChangeDiagnostic[] {
   const seen = new Set<string>();
   return items.filter((item) => {
-    const key = `${item.level}\0${item.code}\0${item.path}\0${item.message}`;
+    const key = canonicalJson(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

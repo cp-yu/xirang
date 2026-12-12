@@ -30,6 +30,7 @@ import {
   type CandidateHistoryReservation,
 } from './history.js';
 import {
+  candidateIssuePath,
   validateCandidateDirectory,
   validateCandidateSnapshot,
   type CandidateSnapshot,
@@ -212,7 +213,7 @@ function requireReviewedCandidate(
   if (snapshot.reviewDigest !== suppliedDigest) {
     messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${snapshot.reviewDigest}.`);
   }
-  if (!result.valid) messages.push(validationPrefix + (errors.length ? ': ' + errors.map(formatLocatedIssue).join('\n') : '.'));
+  if (!result.valid) messages.push(validationPrefix + (errors.length ? ': ' + errors.map(item => formatLocatedIssue({ ...item, path: candidateIssuePath(item) })).join('\n') : '.'));
   if (messages.length) throw new Error(messages.join('\n'));
 }
 

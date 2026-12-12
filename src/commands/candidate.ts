@@ -11,6 +11,7 @@ import {
   type CandidateStatus,
 } from '../core/candidate/workspace.js';
 import {
+  candidateIssuePath,
   validateCandidate,
   type CandidateValidationResult,
 } from '../core/candidate/validator.js';
@@ -65,8 +66,8 @@ export function formatCandidateValidation(result: CandidateValidationResult): st
   ];
   if (result.reviewDigest) lines.push(`Review digest: ${result.reviewDigest}`);
   for (const item of result.diagnostics) {
-    const location = item.location ? `:${item.location.line}:${item.location.column}` : '';
-    lines.push(`${item.level} ${item.code} ${item.path}${location} ${item.message}${repairSuffix(item)}`);
+    const location = item.location ? `:${item.location.line}:${item.location.column}` : item.line ? ':' + item.line : '';
+    lines.push(`${item.level} ${item.code} ${candidateIssuePath(item)}${location} ${item.message}${repairSuffix(item)}`);
   }
   return lines.join('\n');
 }
@@ -111,7 +112,7 @@ export function registerCandidateCommand(program: Command): void {
     .option('--details', 'Include comparison and inventory')
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const result = await validateCandidate(process.cwd());
-      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => d.level + ' ' + formatLocatedIssue(d)).join('\n'));
+      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => d.level + ' ' + formatLocatedIssue({ ...d, path: candidateIssuePath(d) })).join('\n'));
       if (result.valid) console.log(options.json ? JSON.stringify(options.details ? { ...result, diagnostics: undefined } : { reviewDigest: result.reviewDigest }) : options.details ? formatCandidateValidation({ ...result, diagnostics: [] }) : result.reviewDigest);
       if (!result.valid) process.exitCode = 1;
     });

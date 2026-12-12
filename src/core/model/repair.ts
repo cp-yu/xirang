@@ -1,12 +1,13 @@
 import { normalizedOffset, yamlEvidence, yamlValueEnd } from '../yaml-diagnostic.js';
 import { isMap, isNode, parseDocument } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
-import { normalizeLineEndings, renderFrontmatter } from './frontmatter.js';
+import { normalizeLineEndings, renderFrontmatter, splitFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
 import { DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, type ModelDiagnostic } from './types.js';
 
 export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
-  const declaration = /^entity:\s*['"]?([\w-]+)/m.exec(content)?.[1];
+  const headerData = splitFrontmatter(content.replace(/^\uFEFF/, ''), issue.path, null);
+  const declaration = headerData.ok ? headerData.data.entity : /^entity:\s*['"]?([\w-]+)/m.exec(content)?.[1];
   const partition = issue.path.split('/')[0];
   const entity = issue.entity ?? issue.omittedOwner?.entity ?? declaration;
   const fields = { ...(delta && { operation: 'ADDED' }), identity: 'example' };

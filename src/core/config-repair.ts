@@ -12,7 +12,7 @@ export function projectRepair(fragment?: string, scope?: 'uncertain' | 'base64')
 }
 
 /** Prefer a single failed pair when a flow-style line also contains unrelated settings. */
-export function failureFragment(source: string, document: Document, offset: number): string | undefined {
+function failureFragment(source: string, document: Document, offset: number): string | undefined {
   if (offset >= source.length) offset = source.trimEnd().length;
   const start = Math.max(source.lastIndexOf('\n', offset - 1), source.lastIndexOf('\r', offset - 1)) + 1;
   const line = source.slice(start).split(/\r\n?|\n/, 1)[0];
@@ -65,9 +65,7 @@ function sourcePair(document: Document, node: unknown, key: PropertyKey, seen = 
   if (isAlias(node)) node = node.resolve(document);
   if (!isMap(node) || seen.has(node)) return;
   seen.add(node);
-  // JSON.parse keeps the last duplicate. YAML documents with duplicates fail during parsing.
-  for (let index = node.items.length - 1; index >= 0; index--) {
-    const pair = node.items[index];
+  for (const pair of node.items) {
     const name = isAlias(pair.key) ? pair.key.resolve(document) : pair.key;
     if (isScalar(name) && String(name.value ?? '') === String(key)) return pair;
   }

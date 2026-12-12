@@ -591,6 +591,14 @@ describe('config command integration', () => {
   });
 
   it.each([
+    ['{"x":3.,"other":"private"}', '3.', {}],
+    ['{"x":"bad\\z","other":"private"}', 'z', {}],
+    ['{"x":bad"other":"private"}', '"x":bad', {}],
+    ['{"test":bad}', '"test":bad', {}],
+    ['{"git":oops,"other":"private"}', '"git":oops', {}],
+    ['{"x":}', '}', {}], ['[bad]', 'bad', {}],
+    ['{"featureFlags":{"bad": true "private":"unrelated-value"}}', '"', {}],
+    ['{"featureFlags": {}\n "other":"private"}', '"', {}],
     ['{"other":"private", "featureFlags":\n invalid\n}', 'invalid', {}],
     ['{"featureFlags":{"bad":true,"bad":2}}', '"bad":2', {}],
     ['{"featureFlags":{"private":true,}}', ',', {}],

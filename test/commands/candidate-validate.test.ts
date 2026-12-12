@@ -411,6 +411,40 @@ describe('Candidate validation', () => {
     }));
   });
 
+  it('reports both sources when Candidate and Formal fail at the same path', async () => {
+    const digest = (await validateCandidate(root)).reviewDigest!;
+    const file = 'elements/project.root.md';
+    await fs.writeFile(path.join(candidate, file), Buffer.from('---\n\xff\n---\n', 'latin1'));
+    await fs.writeFile(path.join(root, '.xirang/model', file), Buffer.from('---\n# x\n\xfe\n---\n', 'latin1'));
+    const result = await validateCandidate(root);
+    const errors = result.diagnostics.filter(item => item.code === 'NON_UTF8_UNIT_CONTENT');
+    expect(errors).toMatchObject([
+      { path: file, line: 2, repair: { fragment: '/w==' } },
+      { path: file, source: 'formal', line: 3, repair: { fragment: '/g==' } },
+    ]);
+    const text = await runCLI(['candidate', 'validate'], { cwd: root });
+    const promotion = await promoteCandidate(root, digest).catch((error: Error) => error.message);
+    for (const message of ['candidate:elements/project.root.md:2', 'formal:elements/project.root.md:3', '/w==', '/g==']) {
+      expect(text.stderr).toContain(message);
+      expect(formatCandidateValidation(result)).toContain(message);
+      expect(promotion).toContain(message);
+    }
+    await fs.copyFile(path.join(candidate, file), path.join(root, '.xirang/model', file));
+    const same = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const duplicates = JSON.parse(same.stderr).diagnostics.filter((item: { code: string }) => item.code === 'NON_UTF8_UNIT_CONTENT');
+    expect(duplicates).toMatchObject([{ line: 2 }, { line: 2, source: 'formal' }]);
+  });
+
+  it.each(['{entity: relationship-kind, identity: uses}', '"entity": relationship-kind\nidentity: uses'])(
+    'selects the declared relationship kind template from %s', async header => {
+      const unit = 'metamodel/uses.md';
+      await fs.writeFile(path.join(candidate, unit), '---\n' + header + '\r\n---');
+      const issues = (await validateCandidate(root)).diagnostics.filter(issue => issue.path === unit);
+      expect(issues.map(issue => issue.code)).toEqual(['FINAL_NEWLINE', 'LINE_ENDING_LF']);
+      for (const issue of issues) expect(issue.repair?.template).toContain('entity: relationship-kind');
+    },
+  );
+
   it('retains file and line for model failures in Record and Candidate operations', async () => {
     const digest = (await validateCandidate(root)).reviewDigest!;
     const unit = 'elements/project.root.md';
