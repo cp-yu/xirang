@@ -7,8 +7,8 @@ import * as fs from 'node:fs';
 import {
   getGlobalConfigPath,
   getGlobalConfig,
+  readGlobalConfigFile,
   saveGlobalConfig,
-  GlobalConfig,
 } from '../core/global-config.js';
 import {
   getNestedValue,
@@ -20,14 +20,13 @@ import {
   validateConfig,
   DEFAULT_CONFIG,
 } from '../core/config-schema.js';
-import { readProjectConfig, extensionConfigValues, isExtensionConfigKey, ProjectConfigSchema, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
+import { loadProjectConfig, extensionConfigValues, isExtensionConfigKey, ProjectConfigSchema, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
 import { hookNames } from '../core/hooks/registry.js';
 import { normalizeProjectConfig } from '../core/config-projection.js';
 
 import { describeProjectConfig } from '../core/config-fields.js';
 import { resolveConfigReference } from '../core/project-config-path.js';
 import { checkProjectConfig } from '../core/config-check.js';
-import { configRepairHint, formatConfigRepairHint } from '../core/config-repair.js';
 
 function isProjectSelection(key: string): boolean {
   const parts = key.split('.');
@@ -120,7 +119,12 @@ export function registerConfigCommand(program: Command): void {
       const report = (message: string, code: string) => console.error(options.json
         ? JSON.stringify({ code, message }) : message);
       const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
-      const config = readProjectConfig(process.cwd(), message => report(message, 'CONFIG_WARNING'), includeExtensions);
+      const { config, present, incompatible } = loadProjectConfig(process.cwd(), { includeExtensionValues: includeExtensions, json: options.json });
+      if (present && !config) {
+        process.exitCode = 1;
+        return;
+      }
+      if (incompatible) process.exitCode = 1;
       const normalized = normalizeProjectConfig(config);
       const extensionFields = config?.[extensionConfigValues] ?? {};
       if (options.read) {
@@ -182,11 +186,12 @@ export function registerConfigCommand(program: Command): void {
     .action(async (options: { json?: boolean }) => {
       const { issues, ...report } = await checkProjectConfig(process.cwd());
       console.log(options.json ? JSON.stringify(report) : formatValueYaml(report));
-      for (const [index, issue] of issues.entries()) {
-        const hint = !report.valid && index === issues.length - 1 ? configRepairHint(report.path) : undefined;
-        console.error(options.json ? JSON.stringify({ ...issue, path: report.path, ...hint }) :
-          [report.path + ': ' + issue.severity + ': ' + [issue.field, issue.message].filter(Boolean).join(': ') + '. ' + issue.suggestion,
-            ...(hint ? [formatConfigRepairHint(hint)] : [])].join('\n'));
+      for (const issue of issues) {
+        if (options.json) console.error(JSON.stringify({ ...issue, path: report.path }));
+        else {
+          const message = [report.path, issue.severity, issue.field, issue.message].filter(Boolean).join(': ');
+          diagnostic(`${message}. ${issue.suggestion}`, issue.code, false, issue.repair);
+        }
       }
       if (!report.valid) process.exitCode = 1;
     });
@@ -233,26 +238,22 @@ export function registerConfigCommand(program: Command): void {
         return;
       }
 
-      const config = getGlobalConfig() as Record<string, unknown>;
+      const { config, valid } = readGlobalConfigFile();
+      if (!valid) {
+        process.exitCode = 1;
+        return;
+      }
       const coercedValue = coerceValue(value, options.string || false);
 
-      // Create a copy to validate before saving
-      const newConfig = JSON.parse(JSON.stringify(config));
-      setNestedValue(newConfig, key, coercedValue);
-
-      // Validate the new config
-      const validation = validateConfig(newConfig);
+      setNestedValue(config, key, coercedValue);
+      const validation = validateConfig(config);
       if (!validation.success) {
         diagnostic(`Error: Invalid configuration - ${validation.error}`);
         process.exitCode = 1;
         return;
       }
 
-      // Apply changes and save
-      setNestedValue(config, key, coercedValue);
-      saveGlobalConfig(config as GlobalConfig);
-
-
+      saveGlobalConfig(config);
     });
 
   // config unset
@@ -260,13 +261,12 @@ export function registerConfigCommand(program: Command): void {
     .command('unset <key>')
     .description('Remove a key (revert to default)')
     .action((key: string) => {
-      const config = getGlobalConfig() as Record<string, unknown>;
-      const existed = deleteNestedValue(config, key);
-
-      if (existed) {
-        saveGlobalConfig(config as GlobalConfig);
-
+      const { config, valid } = readGlobalConfigFile();
+      if (!valid) {
+        process.exitCode = 1;
+        return;
       }
+      if (deleteNestedValue(config, key)) saveGlobalConfig(config);
     });
 
   // config reset
@@ -351,25 +351,6 @@ export function registerConfigCommand(program: Command): void {
         child.on('error', reject);
       });
 
-      try {
-        const rawConfig = fs.readFileSync(configPath, 'utf-8');
-        const parsedConfig = JSON.parse(rawConfig);
-        const validation = validateConfig(parsedConfig);
-
-        if (!validation.success) {
-          diagnostic(`Error: Invalid configuration - ${validation.error}`);
-          process.exitCode = 1;
-        }
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          diagnostic(`Error: Config file not found at ${configPath}`);
-        } else if (error instanceof SyntaxError) {
-          diagnostic(`Error: Invalid JSON in ${configPath}`);
-          diagnostic(error.message);
-        } else {
-          diagnostic(`Error: Unable to validate configuration - ${error instanceof Error ? error.message : String(error)}`);
-        }
-        process.exitCode = 1;
-      }
+      if (!readGlobalConfigFile({ required: true }).valid) process.exitCode = 1;
     });
 }

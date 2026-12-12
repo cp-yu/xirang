@@ -1,88 +1,20 @@
 import fs from 'node:fs';
 import { checkHookWorkspace } from './hooks/load.js';
-import { z } from 'zod';
-import { minimumSupportedConfigVersion } from './config-migration.js';
-import { CURRENT_CONFIG_VERSION, ProjectConfigSchema, addExtensionConfigValues, interpretProjectConfig, isExtensionConfigKey, parseProjectConfigYaml } from './project-config.js';
+import { addExtensionConfigValues, inspectConfigValues, isExtensionConfigKey, readProjectConfigFile } from './project-config.js';
 import { normalizeProjectConfig } from './config-projection.js';
-import { configValue, fieldDefault, allowedConfigValues, PROJECT_CONFIG_FIELDS, IGNORED_PROJECT_CONFIG_PATHS } from './config-fields.js';
-import { projectConfigPath, resolveConfigReference } from './project-config-path.js';
-
-export interface ConfigIssue { severity: 'error' | 'warning'; code: string; field: string; message: string; suggestion: string }
-
-const legacyContainers: Record<string, z.ZodType> = {
-  apply: z.object({ defaultIsolation: z.unknown() }),
-  'git.archive': z.object({ commitMessage: z.object({ convention: z.unknown() }) }),
-  'git.merge.commitMessage': z.object({ convention: z.unknown() }),
-};
-
-export function inspectConfigValues(raw: unknown, targetVersion = CURRENT_CONFIG_VERSION, namespaces?: ReadonlySet<string>): ConfigIssue[] {
-  const issues: ConfigIssue[] = [];
-  const issue = (field: string, message: string, warning = false) => issues.push({ severity: warning ? 'warning' : 'error', code: warning ? 'IGNORED_CONFIG' : 'INVALID_CONFIG', field, message, suggestion: warning ? `Remove ${field}; it is ignored.` : `Check the spelling and supported value of ${field}; run xirang config.` });
-  // Migration has no manifest snapshot. Keep potential project-extension fields opaque
-  // until config check validates their ownership. Core field validation still applies.
-  const refs = configValue(raw, 'extensions');
-  const deferExtensionFields = namespaces === undefined && Array.isArray(refs) && refs.some(ref => typeof ref === 'string' && ref.trim() && ref !== 'git');
-  const ignoredAncestors = new WeakSet<object>();
-  function ignored(value: unknown, field: string) {
-    issue(field, `${field} is retired and ignored`, true);
-    if (value === null || typeof value !== 'object' || ignoredAncestors.has(value)) return;
-    // Repeated aliases on separate paths are reportable, but an alias back
-    // to an ancestor must not cause unbounded traversal.
-    ignoredAncestors.add(value);
-    for (const [key, child] of Object.entries(value)) ignored(child, `${field}.${key}`);
-    ignoredAncestors.delete(value);
-  }
-  function visit(value: unknown, schema: z.ZodType, prefix: string) {
-    while (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) schema = schema.unwrap() as z.ZodType;
-    if (schema instanceof z.ZodObject && value && typeof value === 'object' && !Array.isArray(value)) {
-      for (const [key, child] of Object.entries(value)) {
-        const name = prefix ? `${prefix}.${key}` : key;
-        if (IGNORED_PROJECT_CONFIG_PATHS.includes(name as typeof IGNORED_PROJECT_CONFIG_PATHS[number])) {
-          ignored(child, name);
-          continue;
-        }
-        if (Object.hasOwn(legacyContainers, name)) { visit(child, legacyContainers[name], name); continue; }
-        if (!prefix && isExtensionConfigKey(key) && (deferExtensionFields || namespaces?.has(key))) continue;
-        if (!Object.hasOwn(schema.shape, key)) { issue(name, `Unknown field ${name}; possible spelling mistake`); continue; }
-        visit(child, schema.shape[key], name);
-      }
-    } else {
-      const result = schema.safeParse(value);
-      if (!result.success) for (const error of result.error.issues) issue([prefix, ...error.path].filter(String).join('.'), error.message);
-    }
-  }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { issue('', 'Configuration must be a YAML object'); return issues; }
-  visit(raw, ProjectConfigSchema, '');
-  const version = configValue(raw, 'configVersion');
-  if (version === undefined) issue('configVersion', 'Missing migration version; do not guess or fill a version to bypass adaptation');
-  else if (typeof version === 'number' && version > targetVersion) issue('configVersion', `Version ${version} requires a newer CLI (supported target ${targetVersion}); no downgrade is performed`);
-  const context = configValue(raw, 'context');
-  if (typeof context === 'string' && Buffer.byteLength(context, 'utf8') > 50 * 1024) issue('context', 'Context exceeds the 50KB limit; runtime ignores this field');
-  return issues;
-}
+import { configValue, fieldDefault, allowedConfigValues, PROJECT_CONFIG_FIELDS } from './config-fields.js';
+import { resolveConfigReference } from './project-config-path.js';
 
 export async function checkProjectConfig(projectRoot: string) {
-  const { path: configPath, ignoredPaths } = projectConfigPath(projectRoot);
-  const issues: ConfigIssue[] = [];
-  let raw: unknown;
-  let readable = false;
-  try {
-    const snapshot = parseProjectConfigYaml(fs.readFileSync(configPath, 'utf8'));
-    raw = snapshot.raw;
-    readable = true;
-    for (const warning of snapshot.warnings) issues.push({
-      severity: 'warning', code: 'CONFIG_WARNING', field: '', message: warning.message,
-      suggestion: 'Check the YAML syntax and tags in the project configuration.',
-    });
-  } catch (error) {
-    issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', message: `${configPath}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Use setup for a new workspace; otherwise restore or repair the config yourself or ask an Agent. check does not write files.' });
-  }
-  const parsed = readable && !!raw && typeof raw === 'object' && !Array.isArray(raw);
-  const runtimeWarnings: string[] = [];
-  const core = parsed ? interpretProjectConfig(raw, message => runtimeWarnings.push(message)) : null;
+  const snapshot = readProjectConfigFile(projectRoot);
+  const { path: configPath, ignoredPaths, raw, issues, config: core } = snapshot;
+  const parsed = core !== null;
   const workspace = parsed ? await checkHookWorkspace(projectRoot, core) : undefined;
   if (core && workspace) addExtensionConfigValues(core, raw, workspace.namespaces);
-  if (readable) issues.push(...inspectConfigValues(raw, CURRENT_CONFIG_VERSION, workspace?.namespaces));
+  inspectConfigValues(snapshot, workspace?.namespaces, true);
+  const runtimeWarnings = issues
+    .filter(issue => issue.code === 'INVALID_CONFIG' || (issue.code === 'IGNORED_CONFIG' && issue.field.split('.')[0] !== 'propose'))
+    .map(issue => [issue.field, issue.message].filter(Boolean).join(': '));
   const effective = parsed ? normalizeProjectConfig(core) : undefined;
   const fields = PROJECT_CONFIG_FIELDS.filter(field => field.path !== 'docLanguage').map(field => {
     const value = configValue(effective, field.path);
@@ -109,13 +41,10 @@ export async function checkProjectConfig(projectRoot: string) {
       issues.push({ severity: field.path === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `${target}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Correct the reference or provide a readable guidance file.' });
     }
   }
-  const version = configValue(raw, 'configVersion');
-  // Keep scalar metadata, never echo an unvalidated object graph into the report.
   if (workspace) {
     for (const error of workspace.errors) {
       issues.push({ severity: 'error', code: 'HOOK_WORKSPACE_UNREADABLE', field: 'extensions', message: error.message, suggestion: 'Check the extension manifest and knowledge file paths.' });
     }
   }
-  const current = version === null || typeof version === 'number' || typeof version === 'string' || typeof version === 'boolean' ? version : undefined;
-  return { path: configPath, ignoredPaths, version: { current, target: CURRENT_CONFIG_VERSION, retainedOperations: 10, minimumSupportedStart: minimumSupportedConfigVersion() }, effective, fields, runtimeWarnings, checkable: parsed, valid: !issues.some(issue => issue.severity === 'error'), issues };
+  return { path: configPath, ignoredPaths, effective, fields, runtimeWarnings, checkable: parsed, valid: !issues.some(issue => issue.severity === 'error'), issues };
 }

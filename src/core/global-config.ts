@@ -1,4 +1,8 @@
 import { diagnostic } from '../utils/output.js';
+import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './config-schema.js';
+import { artifactRepair } from './artifact-repair.js';
+import { failureFragment, fieldFragment } from './config-repair.js';
+import { parseDocument } from 'yaml';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -12,10 +16,6 @@ export const GLOBAL_DATA_DIR_NAME = 'xirang';
 export interface GlobalConfig {
   featureFlags?: Record<string, boolean>;
 }
-
-const DEFAULT_CONFIG: GlobalConfig = {
-  featureFlags: {},
-};
 
 /**
  * Gets the global configuration directory path following XDG Base Directory Specification.
@@ -85,55 +85,73 @@ export function getGlobalConfigPath(): string {
   return path.join(getGlobalConfigDir(), GLOBAL_CONFIG_FILE_NAME);
 }
 
-/**
- * Loads the global configuration from disk.
- * Returns default configuration if file doesn't exist or is invalid.
- * Merges loaded config with defaults to ensure new fields are available.
- */
-export function getGlobalConfig(): GlobalConfig {
-  const configPath = getGlobalConfigPath();
+/** V8 may quote adjacent settings instead of reporting a position. Never relay that excerpt. */
+function jsonFailure(source: string, message: string) {
+  const position = message.match(/ at position (\d+)/);
+  const token = message.match(/^Unexpected token '[\s\S]', (\.\.\.)?"([\s\S]+)"(?:\.\.\.)? is not valid JSON$/);
+  const offset = position ? Number(position[1]) : token
+    ? source.indexOf(token[2]) + (token[1] ? 10 : 0)
+    : source.length;
+  const reason = token ? 'Unexpected JSON token' : message.split(', "')[0];
+  const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false });
+  return { reason, fragment: failureFragment(source, document, offset) };
+}
 
+interface GlobalConfigFile {
+  valid: boolean;
+  config: GlobalConfigType;
+  raw?: Record<string, unknown>;
+}
+
+/** Writers must check valid before using the effective values. */
+export function readGlobalConfigFile({ required = false, cleanup = false } = {}): GlobalConfigFile {
+  const file = getGlobalConfigPath();
+  const defaults = structuredClone(DEFAULT_CONFIG);
+  let source: string;
   try {
-    if (!fs.existsSync(configPath)) {
-      return { ...DEFAULT_CONFIG };
+    source = fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    if (!required && (error as NodeJS.ErrnoException).code === 'ENOENT' && !fs.lstatSync(file, { throwIfNoEntry: false })) {
+      return { valid: true, config: defaults };
     }
-
-    const content = fs.readFileSync(configPath, 'utf-8');
-    const parsed = JSON.parse(content);
-    if (parsed.optimization !== undefined) diagnostic(`Warning: ${configPath}: optimization is retired and ignored.`, 'GLOBAL_CONFIG_WARNING');
-    const {
-      optimization: _retiredOptimization,
-      propose: _retiredPropose,
-      profile: _retiredProfile,
-      workflows: _retiredWorkflows,
-      delivery: _retiredDelivery,
-      ...activeConfig
-    } = parsed;
-
-    // Warn about deprecated fields
-    if ('profile' in parsed || 'workflows' in parsed || 'delivery' in parsed) {
+    diagnostic(`${file}: ${(error as Error).message}`, 'GLOBAL_CONFIG_WARNING');
+    return { valid: false, config: defaults };
+  }
+  const invalid = (reason: string, fragment: string) => diagnostic(`${file}: ${reason}`, 'GLOBAL_CONFIG_WARNING', undefined,
+    source ? artifactRepair(fragment, JSON.stringify(DEFAULT_CONFIG, null, 2), 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.') : undefined);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(source);
+  } catch (error) {
+    const { reason, fragment } = jsonFailure(source, (error as Error).message);
+    invalid(`Invalid JSON: ${reason}`, fragment);
+    return { valid: false, config: defaults };
+  }
+  const result = GlobalConfigSchema.safeParse(raw);
+  if (!result.success) {
+    // JSON is already parsed. Use YAML node ranges solely for the original failing field.
+    const document = parseDocument(source, { logLevel: 'silent', prettyErrors: false });
+    for (const issue of result.error.issues) {
+      invalid(`${issue.path.join('.')}: ${issue.message}`, fieldFragment(source, document, issue.path));
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { valid: false, config: defaults };
+    const flags = (raw as GlobalConfig).featureFlags;
+    const featureFlags = flags && typeof flags === 'object' && !Array.isArray(flags)
+      ? Object.fromEntries(Object.entries(flags).filter(([, value]) => typeof value === 'boolean')) : {};
+    return { valid: false, config: GlobalConfigSchema.parse({ ...raw, featureFlags }) };
+  }
+  const fields = raw as Record<string, unknown>;
+  if (!cleanup) {
+    if ('optimization' in fields) diagnostic(`Warning: ${file}: optimization is retired and ignored.`, 'GLOBAL_CONFIG_WARNING');
+    if ('profile' in fields || 'workflows' in fields || 'delivery' in fields) {
       diagnostic('Warning: obsolete config fields detected (profile/workflows/delivery). Run "xirang update" to clean up these fields.', 'GLOBAL_CONFIG_WARNING');
     }
-
-    // Merge with defaults (loaded values take precedence)
-    const merged: GlobalConfig = {
-      ...DEFAULT_CONFIG,
-      ...activeConfig,
-      // Deep merge featureFlags
-      featureFlags: {
-        ...DEFAULT_CONFIG.featureFlags,
-        ...(parsed.featureFlags || {})
-      },
-    };
-
-    return merged;
-  } catch (error) {
-    // Log warning for parse errors, but not for missing files
-    if (error instanceof SyntaxError) {
-      diagnostic(`Warning: Invalid JSON in ${configPath}, using defaults`, 'GLOBAL_CONFIG_WARNING');
-    }
-    return { ...DEFAULT_CONFIG };
   }
+  return { valid: true, config: result.data, raw: fields };
+}
+
+export function getGlobalConfig(): GlobalConfig {
+  return readGlobalConfigFile().config;
 }
 
 /**

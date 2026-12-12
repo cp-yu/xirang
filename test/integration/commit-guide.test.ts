@@ -21,7 +21,7 @@ it('reads commit guidance from the project, an absolute path or the user home wi
     const guide = path.join(home, 'guide.md');
     await fs.writeFile(guide, '# How to commit\n');
     for (const ref of ['~/guide.md', guide, path.relative(root, guide).split(path.sep).join('/')]) {
-      await fs.writeFile(config, stringify({ configVersion: 3, schema: 'semantic-model', git: { commitGuide: ref } }));
+      await fs.writeFile(config, stringify({ schema: 'semantic-model', git: { commitGuide: ref } }));
       expect(await read()).toMatchObject({ stdout: '# git.commitGuide: ' + ref + '\n# How to commit\n', stderr: '' });
     }
     await fs.unlink(guide);

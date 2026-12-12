@@ -40,14 +40,13 @@ describe('config command integration', () => {
   });
 
   it.each([
-    ['retired optimization', JSON.stringify({ optimization: { enabled: false, directionLimit: 4 } }), 'optimization is retired'],
-    ['obsolete fields', JSON.stringify({ profile: 'expanded', workflows: [], delivery: 'skills' }), 'obsolete config fields'],
-    ['malformed JSON', '{ invalid }', 'Invalid JSON'],
+    ['retired optimization', JSON.stringify({ optimization: { enabled: false, directionLimit: 4 } }), 'optimization'],
+    ['obsolete fields', JSON.stringify({ profile: 'expanded', workflows: [], delivery: 'skills' }), 'profile'],
   ])('keeps requested config data separate from JSON diagnostics for %s', async (_name, source, warning) => {
     fs.mkdirSync(path.join(tempDir, 'xirang'), { recursive: true });
     const file = path.join(tempDir, 'xirang', 'config.json');
     fs.writeFileSync(file, source);
-    const result = await runCLI(['config', 'list', '--json']);
+    const result = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toHaveProperty('featureFlags');
     const diagnostics = result.stderr.trim().split('\n').map(line => JSON.parse(line));
@@ -58,7 +57,7 @@ describe('config command integration', () => {
   it('documents project configuration without creating a workspace', async () => {
     const result = await runCLI(['config'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain('configVersion');
+    expect(result.stdout).not.toContain('configVersion');
     expect(result.stdout).toContain('architecture.outline.definitionDepth');
     expect(result.stdout).toContain('config check');
     expect(fs.existsSync(path.join(tempDir, '.xirang'))).toBe(false);
@@ -73,7 +72,7 @@ describe('config command integration', () => {
   it('prints the selected guidance verbatim with its source and never falls back after a read failure', async () => {
     installDefaultReach();
     const file = path.join(tempDir, '.xirang', 'config.yaml');
-    const writeConfig = (fields = {}) => fs.writeFileSync(file, stringify({ schema: 'semantic-model', configVersion: 2, ...fields }));
+    const writeConfig = (fields = {}) => fs.writeFileSync(file, stringify({ schema: 'semantic-model', ...fields }));
     const read = (field: string) => runCLI(['config', 'project', '--read', field], { cwd: tempDir });
     writeConfig();
     expect(await read('reach')).toMatchObject({ exitCode: 0, stdout: '# reach: .xirang/references/quality/reach.md\nDefault reach' });
@@ -112,7 +111,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', hooks: {
+    const source = stringify({ schema: 'semantic-model', hooks: {
       'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope', 123, ''], 'snack.before': [], 'planner.before': ['Unsupported'], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'],
       'design.before': ['Artifact rule'],
     } });
@@ -121,7 +120,7 @@ describe('config command integration', () => {
     expect(selected.exitCode).toBe(0);
     expect(JSON.parse(selected.stdout)).toEqual({ hooks: { 'explore.before': ['One question\nKeep <content>'] } });
     const warnings = selected.stderr.trim().split('\n').map(line => JSON.parse(line));
-    for (const field of ["Unknown hook planner.before", 'hooks.apply.before']) {
+    for (const field of ['hooks.planner.before', 'hooks.apply.before']) {
       expect(warnings).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field) }));
     }
 
@@ -150,7 +149,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
     const file = path.join(dir, 'config.yaml');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', context: 'Shared context', hooks });
+    const source = stringify({ schema: 'semantic-model', context: 'Shared context', hooks });
     fs.writeFileSync(file, source);
     const result = await runCLI(['config', 'project', '--select', 'hooks', '--select', 'context', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
@@ -164,7 +163,7 @@ describe('config command integration', () => {
     // macOS getcwd resolves /var → /private/var; compare against the real path the CLI reports.
     const dir = path.join(fs.realpathSync(tempDir), '.xirang');
     fs.mkdirSync(dir);
-    const source = 'configVersion: 1\nschema: semantic-model\napply:\n  defaultIsolaton: branch\nhooks:\n  unknown: [Rule]\n';
+    const source = 'schema: semantic-model\napply:\n  defaultIsolaton: branch\nhooks:\n  unknown: [Rule]\n';
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
     fs.writeFileSync(path.join(dir, 'config.yml'), 'ignored: true\n');
     installDefaultReach();
@@ -186,7 +185,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
-    const source = stringify({ configVersion: 1, extensions: [], schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, hooks: { 'semantic-delta.before': ['A < B\nsecond line'], 'proposal.before': ['Other'] } });
+    const source = stringify({ extensions: [], schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, hooks: { 'semantic-delta.before': ['A < B\nsecond line'], 'proposal.before': ['Other'] } });
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, source);
     installDefaultReach();
@@ -207,11 +206,10 @@ describe('config command integration', () => {
 
   it.each([
     ['missing', undefined, 'CONFIG_UNREADABLE'],
-    ['malformed', 'configVersion: [', 'CONFIG_UNREADABLE'],
+    ['malformed', 'hooks: [', 'CONFIG_UNREADABLE'],
     ['non-object', '[]', 'INVALID_CONFIG'],
-    ['missing version', 'schema: semantic-model\n', 'INVALID_CONFIG'],
-    ['newer version', 'configVersion: 4\n', 'INVALID_CONFIG'],
-    ['bad values and reference', 'configVersion: 1\narchitecture: { outline: { definitionDepth: -1 } }\ndecomposition: missing.md\n', 'INVALID_CONFIG'],
+    ['unknown key', 'configVersion: 3\n', 'INVALID_CONFIG'],
+    ['bad values and reference', 'architecture: { outline: { definitionDepth: -1 } }\ndecomposition: missing.md\n', 'INVALID_CONFIG'],
   ])('reports %s configuration without creating or repairing files', async (_name, source, code) => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
@@ -224,9 +222,12 @@ describe('config command integration', () => {
     expect(report.valid).toBe(false);
     const errors = result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line));
     expect(errors).toContainEqual(expect.objectContaining({ code, severity: 'error' }));
-    expect(errors.filter(issue => issue.agentPrompt)).toHaveLength(1);
+    expect(errors.filter(issue => issue.repair)).toHaveLength(source === undefined ? 0 : 1);
     const reportedPath = path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
-    expect(errors.at(-1)).toMatchObject({ path: reportedPath, tip: expect.any(String), agentPrompt: expect.stringContaining('xirang config check') });
+    for (const issue of errors) {
+      expect(issue.path).toBe(reportedPath);
+      if (issue.code !== code) expect(issue).not.toHaveProperty('repair');
+    }
     if (source === undefined) expect(fs.existsSync(file)).toBe(false);
     else expect(fs.readFileSync(file, 'utf8')).toBe(source);
     if (_name === 'bad values and reference') {
@@ -236,9 +237,10 @@ describe('config command integration', () => {
   });
 
   it.each([
-    ['syntax error beside an explicit old reference', 'configVersion: 1\ndecomposition: xirang-semantic-refinement.md\ncontext: [\n'],
-    ['conversion error beside an aliased old reference', 'configVersion: 1\nold: &old xirang-semantic-refinement.md\ndecomposition: *old\ncontext: *missing\n'],
-    ['conversion error beside a merged old reference', '%YAML 1.1\n---\nconfigVersion: 1\n<<: {decomposition: xirang-semantic-refinement.md}\ncontext: *missing\n'],
+    ['bad key at the start of a line', 'context: private\ninvalid key\n'],
+    ['syntax error beside an explicit old reference', 'decomposition: xirang-semantic-refinement.md\ncontext: [\n'],
+    ['conversion error beside an aliased old reference', 'old: &old xirang-semantic-refinement.md\ndecomposition: *old\ncontext: *missing\n'],
+    ['conversion error beside a merged old reference', '%YAML 1.1\n---\n<<: {decomposition: xirang-semantic-refinement.md}\ncontext: *missing\n'],
   ])('does not infer effective fields from damaged project YAML: %s', async (_name, source) => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));
@@ -252,12 +254,21 @@ describe('config command integration', () => {
     expect(report.fields.find((field: { path: string }) => field.path === 'decomposition')).not.toHaveProperty('value');
     const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues.map(issue => issue.code)).toEqual(['CONFIG_UNREADABLE']);
+    const { repair } = issues[0];
+    expect(repair.fragment).toBe(source.trim().split('\n').at(-1));
+    expect(repair.agentPrompt).toContain('xirang config check');
+    expect(parse(repair.template)).toMatchObject({ schema: 'semantic-model', extensions: ['git'] });
+    expect(result.stderr).not.toContain('xirang-semantic-refinement.md');
+    expect(result.stderr).not.toContain('private');
+    const query = await runCLI(['config', 'project', '--select', 'context', '--json'], { cwd: tempDir });
+    expect(query).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(JSON.parse(query.stderr).repair).toEqual(repair);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
-  it('checks actual references in readable configuration even when its version is invalid', async () => {
+  it('checks independent references and reports incompatible fields without rewriting valid values', async () => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
-    const source = 'extensions: []\nconfigVersion: "1"\ndecomposition: xirang-semantic-refinement.md\n';
+    const source = '%YAML 1.1\n---\nextensions: []\ncontext: retained\n<<: {stageRules: {explore: [one]}}\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source);
     installDefaultReach();
@@ -266,15 +277,21 @@ describe('config command integration', () => {
     expect(JSON.parse(result.stdout)).toMatchObject({ checkable: true, valid: false });
     const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues).toEqual([
-      expect.objectContaining({ field: 'configVersion', code: 'INVALID_CONFIG' }),
+      expect.objectContaining({ field: 'stageRules', code: 'INVALID_CONFIG' }),
       expect.objectContaining({ field: 'decomposition', code: 'CONFIG_REFERENCE_UNREADABLE' }),
     ]);
+    expect(issues[0].repair.fragment).toBe('stageRules: {explore: [one]}');
+    expect(issues[1]).not.toHaveProperty('repair');
+    const project = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
+    expect(project.exitCode).toBe(1);
+    expect(JSON.parse(project.stdout)).toMatchObject({ context: 'retained', hooks: {} });
+    expect(JSON.parse(project.stderr).repair).toEqual(issues[0].repair);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
   it('keeps independent values and reference diagnostics when schema is an invalid mapping', async () => {
     const dir = path.join(tempDir, '.xirang');
-    const source = 'extensions: []\nconfigVersion: "1"\nschema: {toString: 3}\ncontext: retained\ndecomposition: xirang-semantic-refinement.md\n';
+    const source = 'extensions: []\nschema: {toString: 3}\ncontext: retained\ndecomposition: xirang-semantic-refinement.md\n';
     const file = path.join(dir, 'config.yaml');
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
@@ -289,7 +306,7 @@ describe('config command integration', () => {
     } });
     const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues.map(issue => [issue.field, issue.code])).toEqual([
-      ['configVersion', 'INVALID_CONFIG'], ['schema', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
+      ['schema', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
     ]);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
@@ -298,7 +315,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     const references = path.join(dir, 'references');
     const file = path.join(dir, 'config.yaml');
-    const source = 'extensions: []\nconfigVersion: 2\noptimization: &opt {loop: *opt, enabled: true}\ncontext: retained\ndecomposition: present.md\n';
+    const source = 'extensions: []\noptimization: &opt {loop: *opt, enabled: true}\ncontext: retained\ndecomposition: present.md\n';
     fs.mkdirSync(references, { recursive: true });
     fs.writeFileSync(path.join(tempDir, 'present.md'), 'Guidance');
     fs.writeFileSync(file, source);
@@ -315,7 +332,7 @@ describe('config command integration', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
-  it('reports invalid cyclic version and an unreadable reference as structured diagnostics', async () => {
+  it('handles an unknown cyclic configVersion without exposing obsolete metadata', async () => {
     const dir = path.join(tempDir, '.xirang');
     const file = path.join(dir, 'config.yaml');
     const source = 'extensions: []\nconfigVersion: &v [*v]\ndecomposition: xirang-semantic-refinement.md\n';
@@ -325,8 +342,8 @@ describe('config command integration', () => {
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     const report = JSON.parse(checked.stdout);
-    expect(report).toMatchObject({ checkable: true, valid: false, version: { target: 3 } });
-    expect(report.version).not.toHaveProperty('current');
+    expect(report).not.toHaveProperty('version');
+    expect(report.effective).not.toHaveProperty('configVersion');
     const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues.map(issue => [issue.field, issue.code])).toEqual([
       ['configVersion', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
@@ -337,7 +354,7 @@ describe('config command integration', () => {
   it('reports YAML tag warnings as structured diagnostics without losing field errors', async () => {
     const dir = path.join(tempDir, '.xirang');
     const file = path.join(dir, 'config.yaml');
-    const source = 'configVersion: !wrong 1\ndecomposition: xirang-semantic-refinement.md\n';
+    const source = 'context: !wrong [one]\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
     installDefaultReach();
@@ -347,7 +364,7 @@ describe('config command integration', () => {
     const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues).toEqual(expect.arrayContaining([
       expect.objectContaining({ severity: 'warning', message: expect.stringContaining('!wrong') }),
-      expect.objectContaining({ field: 'configVersion', code: 'INVALID_CONFIG' }),
+      expect.objectContaining({ field: 'context', code: 'INVALID_CONFIG' }),
       expect.objectContaining({ field: 'decomposition', code: 'CONFIG_REFERENCE_UNREADABLE' }),
     ]));
     const projected = await runCLI(['config', 'project', '--select', 'decomposition', '--json'], { cwd: tempDir });
@@ -362,7 +379,7 @@ describe('config command integration', () => {
   it('rejects retired template selections and does not read their files', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nconfigVersion: 3\nextensions: []\ndecomposition: method.md\ngit: {commitMessage: {archive: missing.md}}\n');
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nextensions: []\ndecomposition: method.md\ngit: {commitMessage: {archive: missing.md}}\n');
     fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
     installDefaultReach();
     const selected = await runCLI(['config', 'project', '--select', 'git.commitMessage', '--json'], { cwd: tempDir });
@@ -376,12 +393,12 @@ describe('config command integration', () => {
   it('preserves independent valid fields when the schema is invalid', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
-    const source = 'configVersion: 1\nschema: invalid\ncontext: Keep my background\ngit: { isolation: worktree }\n';
+    const source = 'schema: invalid\ncontext: Keep my background\ngit: { isolation: worktree }\n';
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, source);
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ configVersion: 1, context: 'Keep my background', git: { isolation: 'worktree' } });
+    expect(JSON.parse(result.stdout)).toMatchObject({ context: 'Keep my background', git: { isolation: 'worktree' } });
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
@@ -400,7 +417,7 @@ describe('config command integration', () => {
     fs.mkdirSync(path.join(dir, 'references', 'model'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'references', 'model', 'decomposition.md'), 'Guidance');
     const file = path.join(dir, 'config.yaml');
-    const source = stringify({ configVersion: 1, schema: 'semantic-model', git });
+    const source = stringify({ schema: 'semantic-model', git });
     fs.writeFileSync(file, source);
     const queried = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     const effective = JSON.parse(queried.stdout);
@@ -423,7 +440,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
     const file = path.join(dir, 'config.yaml');
-    const source = stringify({ configVersion: 1, schema, hooks: { unknown: ['Rule'], 'proposal.before': ['', 123, 'Valid'] } });
+    const source = stringify({ schema, hooks: { unknown: ['Rule'], 'proposal.before': ['', 123, 'Valid'] } });
     fs.writeFileSync(file, source);
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
@@ -439,7 +456,7 @@ describe('config command integration', () => {
   it.each(['git.archive.typo', 'git.merge.commitMessage.typo'])('rejects unknown nested Git field %s', async key => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
-    const value: Record<string, unknown> = { configVersion: 1 };
+    const value: Record<string, unknown> = {};
     const { setNestedValue } = await import('../../src/core/config-schema.js');
     setNestedValue(value, key, true);
     fs.writeFileSync(path.join(dir, 'config.yaml'), stringify(value));
@@ -457,7 +474,7 @@ describe('config command integration', () => {
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ featureFlags: {} });
     const existing = { custom: 'keep', apply: { defaultIsolation: 'worktree' }, git: { custom: true } };
     fs.writeFileSync(file, JSON.stringify(existing));
-    const result = await runCLI(['config', 'list', '--json']);
+    const result = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
     expect(JSON.parse(result.stdout)).toEqual({ featureFlags: {}, ...existing });
   });
 
@@ -502,17 +519,31 @@ describe('config command integration', () => {
     expect((config as Record<string, unknown>).customField).toBe('preserved');
   });
 
-  it('should handle invalid JSON gracefully', async () => {
-    const { getGlobalConfig, getGlobalConfigDir } = await import('../../src/core/global-config.js');
-
-    const configDir = getGlobalConfigDir();
-    fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(path.join(configDir, 'config.json'), '{ invalid json }');
-
-    const config = getGlobalConfig();
-    // Should return defaults
-    expect(config.featureFlags).toEqual({});
-    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid JSON'));
+  it.each([
+    ['{\n  "other": "private",\n  "featureFlags": invalid\n}', '  "featureFlags": invalid', {}],
+    ['{"other":"private", invalid}', 'invalid', {}],
+    ['{"other":"private", "featureFlags":invalid}', '"featureFlags":invalid', {}],
+    ['{"other":"private", "featureFlags":{"ok":true, "bad":"yes"}}', '"bad":"yes"', { ok: true }],
+  ])('protects malformed global settings during queries and read-modify-write operations: %s', async (source, fragment, flags) => {
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    fs.mkdirSync(path.dirname(file));
+    fs.mkdirSync(path.join(tempDir, '.xirang'));
+    fs.writeFileSync(file, source);
+    const query = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
+    expect(query.exitCode).toBe(0);
+    expect(JSON.parse(query.stdout).featureFlags).toEqual(flags);
+    const { repair } = JSON.parse(query.stderr);
+    expect(repair.fragment).toBe(fragment);
+    expect(JSON.parse(repair.template)).toEqual({ featureFlags: {} });
+    expect(repair.agentPrompt).toContain('xirang config edit');
+    for (const args of [['config', 'set', 'featureFlags.new', 'true'], ['config', 'unset', 'other'], ['update']]) {
+      const result = await runCLI([...args, '--json'], { cwd: tempDir });
+      expect(result).toMatchObject({ exitCode: args[0] === 'update' ? 0 : 1, stdout: '' });
+      expect(result.stderr).not.toContain('private');
+      const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+      expect(issues).toContainEqual(expect.objectContaining({ repair }));
+      expect(fs.readFileSync(file, 'utf8')).toBe(source);
+    }
   });
 
   it('should reject retired propose paths even with --allow-unknown', async () => {

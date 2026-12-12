@@ -15,7 +15,7 @@ describe('Candidate status', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-status-'));
     await fs.mkdir(path.join(root, '.xirang'), { recursive: true });
-    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'configVersion: 2\n');
+    await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
   });
 
   afterEach(async () => {

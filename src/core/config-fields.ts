@@ -11,7 +11,6 @@ export interface ProjectConfigField {
 }
 
 export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
-  { path: 'configVersion', description: 'Configuration migration version, managed by setup/update; independent of CLI and workflow schema versions.', scope: 'setup/update' },
   { path: 'schema', description: 'Built-in workflow schema.', scope: 'artifact workflow', example: 'semantic-model' },
   { path: 'proseLanguage', description: 'Language of authored prose; preserve canonical headings, IDs, keys, paths and code tokens.', scope: 'all applicable artifacts', example: 'zh-CN' },
   { path: 'docLanguage', description: 'Read alias used only when proseLanguage is absent.', scope: 'all applicable artifacts', example: 'zh-CN' },
@@ -26,8 +25,6 @@ export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
   { path: 'extensions', description: 'Ordered extension names or directories; see .xirang/hooks.md.', scope: 'hook delivery' },
   { path: 'hooks', description: 'Project guidance appended after enabled extensions. Each point applies only to its own consumer; an empty list adds no guidance.', scope: 'matching hook point only', example: { 'proposal.before': ['State the verification method'] } },
 ];
-
-export { IGNORED_PROJECT_CONFIG_PATHS } from './project-config.js';
 
 export function configValue(value: unknown, key: string): unknown {
   for (const part of key.split('.')) {

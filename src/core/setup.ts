@@ -9,7 +9,6 @@ import { diagnostic } from '../utils/output.js';
 import path from 'path';
 import ora from 'ora';
 import { gitOutput } from './quality/baseline.js';
-import * as fs from 'fs';
 import { createRequire } from 'module';
 import { FileSystemUtils } from '../utils/file-system.js';
 import {
@@ -21,7 +20,7 @@ import { PALETTE } from './styles/palette.js';
 import { isInteractive } from '../utils/interactive.js';
 import { serializeConfig } from './config-prompts.js';
 import { projectConfigPath } from './project-config-path.js';
-import { readProjectConfig } from './project-config.js';
+import { loadProjectConfig, readProjectConfigFile, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from './project-config.js';
 import {
   getToolsWithSkillsDir,
   getToolStates,
@@ -32,7 +31,6 @@ import { getAvailableTools } from './available-tools.js';
 import {
   createWorkflowArtifactPlan,
 } from './workflow-installation.js';
-import { isMap, parseDocument } from 'yaml';
 import { installGitExtension, syncHookDocumentation } from './hooks/workspace.js';
 import { ArtifactSyncEngine } from './templates/sync-engine.js';
 const require = createRequire(import.meta.url);
@@ -91,8 +89,6 @@ export class SetupCommand {
       await showWelcomeScreen();
     }
 
-    // Validate profile override early so invalid values fail before tool setup.
-    // The resolved value is consumed later when generation reads effective config.
     const proseLanguage = await this.promptForProseLanguage(projectPath);
 
     // Get tool states before processing
@@ -126,9 +122,9 @@ export class SetupCommand {
     const results = await this.syncToolArtifacts(projectPath, validatedTools);
 
     // Create config.yaml if needed
-    await this.createConfig(projectPath, proseLanguage);
+    const extensions = await this.createConfig(projectPath, proseLanguage);
 
-    await this.displaySuccessMessage(results, projectPath);
+    await this.displaySuccessMessage(results, projectPath, extensions);
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -443,7 +439,7 @@ export class SetupCommand {
       return undefined;
     }
 
-    const currentProseLanguage = readProjectConfig(projectPath)?.proseLanguage;
+    const currentProseLanguage = readProjectConfigFile(projectPath).config?.proseLanguage;
     const { input } = await import('@inquirer/prompts');
     const response = await input({
       message: 'Xirang document language (optional, e.g. en, zh-CN, pt-BR)',
@@ -457,39 +453,21 @@ export class SetupCommand {
     });
 
     const normalized = response.trim();
-    return normalized.length > 0 ? normalized : undefined;
+    return normalized && normalized !== currentProseLanguage?.trim() ? normalized : undefined;
   }
 
-  private async writeProseLanguage(
-    configPath: string,
-    proseLanguage: string
-  ): Promise<void> {
-    let document;
-    try {
-      const content = await fs.promises.readFile(configPath, 'utf-8');
-      document = parseDocument(content, { logLevel: 'silent' });
-      if (document.errors.length > 0) throw document.errors[0];
-      if (!isMap(document.contents)) throw new Error('Expected a YAML mapping');
-      document.toJS();
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      diagnostic(`Kept existing ${configPath} unchanged; document language was not saved: ${reason}`, 'CONFIG_UNREADABLE');
-      return;
+  private async createConfig(projectPath: string, proseLanguage?: string): Promise<string[] | undefined> {
+    const { path, present, document, issues, config } = loadProjectConfig(projectPath);
+    if (!present) {
+      await FileSystemUtils.writeFile(path, serializeConfig({ schema: DEFAULT_SCHEMA, proseLanguage }));
+      return PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
     }
-
-    document.set('proseLanguage', proseLanguage);
-    await FileSystemUtils.writeFile(configPath, String(document));
-  }
-
-  private async createConfig(projectPath: string, proseLanguage?: string): Promise<void> {
-    const { path: configPath, present } = projectConfigPath(projectPath);
-    if (present) {
-      if (proseLanguage) await this.writeProseLanguage(configPath, proseLanguage);
-      return;
+    if (!config) return undefined;
+    if (document && proseLanguage && proseLanguage !== config.proseLanguage && !issues.some(issue => issue.severity === 'error')) {
+      document.set('proseLanguage', proseLanguage);
+      await FileSystemUtils.writeFile(path, String(document));
     }
-
-    const yamlContent = serializeConfig({ schema: DEFAULT_SCHEMA, proseLanguage });
-    await FileSystemUtils.writeFile(configPath, yamlContent);
+    return config.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -502,12 +480,13 @@ export class SetupCommand {
       refreshedTools: readonly unknown[];
       failedTools: Array<{ name: string; error: Error }>;
     },
-    projectPath: string
+    projectPath: string,
+    extensions: string[] | undefined
   ): Promise<void> {
     if (results.failedTools.length) {
       throw new Error(`Failed: ${results.failedTools.map(f => `${f.name} (${f.error.message})`).join(', ')}`);
     }
-    diagnostic(`Project configuration: ${projectConfigPath(projectPath).path}. Enabled extensions: ${(readProjectConfig(projectPath, () => {})?.extensions ?? ['git']).join(', ') || '(none)'}. See .xirang/hooks.md for hooks. Configure prose language, project context, decomposition, implementation isolation, Git merge strategy, branch retention and git.commitGuide. Run xirang config for documentation, xirang config project for effective values, and xirang config check for read-only validation.`, 'CONFIG_GUIDANCE');
+    diagnostic(`Project configuration: ${projectConfigPath(projectPath).path}. Enabled extensions: ${extensions ? extensions.join(', ') || '(none)' : '(unknown)'}. See .xirang/hooks.md for hooks. Configure prose language, project context, decomposition, implementation isolation, Git merge strategy, branch retention and git.commitGuide. Run xirang config for documentation, xirang config project for effective values, and xirang config check for read-only validation.`, 'CONFIG_GUIDANCE');
     if (!(await gitOutput(projectPath, ['rev-parse', '--show-toplevel']).catch(() => ''))) {
       diagnostic('Apply, Quality and delivery archive require a Git checkout.', 'GIT_CHECKOUT_REQUIRED');
     }

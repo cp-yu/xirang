@@ -1,3 +1,5 @@
+import { formatArtifactRepair, type ArtifactRepair } from '../core/artifact-repair.js';
+
 let jsonOutput = false;
 
 export function setJsonOutput(enabled: boolean): void {
@@ -9,6 +11,7 @@ export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function diagnostic(message: string, code = 'COMMAND_ERROR', json = jsonOutput): void {
-  console.error(json ? JSON.stringify({ code, message }) : message);
+export function diagnostic(message: string, code = 'COMMAND_ERROR', json = jsonOutput, repair?: ArtifactRepair): void {
+  if (json) console.error(JSON.stringify({ code, message, repair }));
+  else console.error(repair ? `${message}\n${formatArtifactRepair(repair)}` : message);
 }

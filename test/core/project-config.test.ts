@@ -2,11 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { parseDocument } from 'yaml';
-import { atomicWriteConfig } from '../../src/core/config-migration.js';
 import {
   materializeProjectConfigDefaults,
-  migrateProjectConfigDefaults,
   readProjectConfig,
   type ProjectConfig,
 } from '../../src/core/project-config.js';
@@ -56,7 +53,6 @@ describe('project-config', () => {
       const defaults = materializeProjectConfigDefaults({ schema: 'semantic-model' });
 
       expect(defaults).toEqual({
-        configVersion: 3,
         schema: 'semantic-model',
         decomposition: '.xirang/references/model/decomposition.md',
         architecture: {
@@ -84,84 +80,6 @@ describe('project-config', () => {
       expect(defaults).not.toHaveProperty('hooks');
       expect(defaults).not.toHaveProperty('propose');
       expect(defaults.git.isolation).toBe('ask');
-    });
-  });
-
-  describe('migrateProjectConfigDefaults', () => {
-    const steps = Array.from({ length: 10 }, (_, index) => ({
-      fromVersion: index + 5, toVersion: index + 6,
-      migrate: (content: string) => content.includes('# managed old')
-        ? { content: content.replace('# managed old', '# managed current'), changes: ['Refresh managed description'] }
-        : { content },
-    }));
-    function write(source: string, name = 'config.yaml') {
-      fs.mkdirSync(path.join(tempDir, '.xirang'), { recursive: true });
-      const file = path.join(tempDir, '.xirang', name);
-      fs.writeFileSync(file, source);
-      return file;
-    }
-    it('does not restore missing project configuration', () => {
-      fs.mkdirSync(path.join(tempDir, '.xirang'));
-      expect(migrateProjectConfigDefaults(tempDir).status).toBe('skipped');
-      expect(fs.existsSync(path.join(tempDir, '.xirang', 'config.yaml'))).toBe(false);
-    });
-    it('executes ten migrations atomically in the selected yml while preserving user bytes', () => {
-      const source = '# my comment\r\nconfigVersion: 5 # version\r\nschema: semantic-model\r\ncontext: |\r\n  Keep this background\r\napply: { defaultIsolation: worktree }\r\n# managed old\r\n';
-      const file = write(source, 'config.yml');
-      const result = migrateProjectConfigDefaults(tempDir, { targetVersion: 15, migrations: steps });
-      expect(result).toMatchObject({ status: 'updated', path: file });
-      expect(result.changes?.filter(change => change === 'Refresh managed description')).toHaveLength(1);
-      const expected = source.replace('configVersion: 5 # version', '# version\r\nconfigVersion: 15').replace('# managed old', '# managed current');
-      expect(fs.readFileSync(file, 'utf8')).toBe(expected);
-      expect(fs.existsSync(path.join(tempDir, '.xirang', 'config.yaml'))).toBe(false);
-      expect(migrateProjectConfigDefaults(tempDir, { targetVersion: 15, migrations: steps }).status).toBe('unchanged');
-      expect(fs.readFileSync(file, 'utf8')).toBe(expected);
-    });
-    it('cleans the exclusive temporary file when an atomic rename fails', () => {
-      const destination = path.join(tempDir, 'destination');
-      fs.mkdirSync(destination);
-      fs.writeFileSync(path.join(destination, 'user.txt'), 'keep');
-      expect(() => atomicWriteConfig(destination, 'new content')).toThrow();
-      expect(fs.readdirSync(tempDir)).toEqual(['destination']);
-      expect(fs.readFileSync(path.join(destination, 'user.txt'), 'utf8')).toBe('keep');
-    });
-    it('rejects a semantically invalid final result after every migration completes without writing', () => {
-      const source = '# Keep my comment\nconfigVersion: 5 # original version\nschema: semantic-model\n';
-      const file = write(source);
-      const outputs: string[] = [];
-      const migrations = steps.map(step => ({
-        ...step,
-        migrate: (text: string) => {
-          const next = step.fromVersion === 6 ? text + 'architecture: { outline: { definitionDepth: -1 } }\n' : text;
-          outputs.push(next);
-          return { content: next };
-        },
-      }));
-      const writeBoundary = vi.fn();
-      const result = migrateProjectConfigDefaults(tempDir, { targetVersion: 15, migrations, write: writeBoundary });
-      expect(outputs).toHaveLength(10);
-      for (const output of outputs) expect(parseDocument(output).errors).toEqual([]);
-      expect(result).toMatchObject({ status: 'skipped', reason: expect.stringMatching(/^invalid-result: architecture\.outline\.definitionDepth:/) });
-      expect(writeBoundary).not.toHaveBeenCalled();
-      expect(fs.readFileSync(file, 'utf8')).toBe(source);
-      expect(parseDocument(fs.readFileSync(file, 'utf8')).get('configVersion')).toBe(5);
-    });
-
-    it.each([
-      ['outside window', 'configVersion: 3\nschema: semantic-model\n', steps, undefined, /current 3, target 15, minimum supported start 5/],
-      ['missing step', 'configVersion: 5\nschema: semantic-model\n', steps.filter(step => step.fromVersion !== 7), undefined, /unsupported-chain/],
-      ['missing version', 'schema: semantic-model\n', steps, undefined, /invalid-version/],
-      ['string version', 'configVersion: "5"\n', steps, undefined, /invalid-version/],
-      ['zero version', 'configVersion: 0\n', steps, undefined, /invalid-version/],
-      ['newer version', 'configVersion: 16\n', steps, undefined, /newer-version/],
-      ['invalid yaml', 'configVersion: [', steps, undefined, /invalid-yaml/],
-      ['second step failure', 'configVersion: 5\n', steps.map(step => step.fromVersion === 6 ? { ...step, migrate: () => { throw new Error('step failure'); } } : step), undefined, /step failure/],
-      ['write failure', 'configVersion: 5\n', steps, () => { throw new Error('write failure'); }, /write failure/],
-    ])('keeps original bytes on %s', (_name, source, migrations, writeBoundary, reason) => {
-      const file = write(source as string);
-      const result = migrateProjectConfigDefaults(tempDir, { targetVersion: 15, migrations: migrations as typeof steps, write: writeBoundary as undefined });
-      expect(result).toMatchObject({ status: 'skipped', reason: expect.stringMatching(reason as RegExp) });
-      expect(fs.readFileSync(file, 'utf8')).toBe(source);
     });
   });
 
@@ -216,7 +134,7 @@ describe('project-config', () => {
 
         expect(config?.decomposition).toBeUndefined();
         expect(config?.context).toBe('keep me');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining("Invalid 'decomposition' field"));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('decomposition'));
       });
     });
 
@@ -245,9 +163,7 @@ ${architectureValue}
           },
         });
         expect(config?.context).toBe('keep me');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("Invalid 'architecture.outline.definitionDepth'")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('architecture.outline'));
       });
 
       it('should preserve a legal architecture outline depth from config.yml', () => {
@@ -393,8 +309,7 @@ optimization:
         const config = readProjectConfig(tempDir);
 
         expect(config).not.toHaveProperty('optimization');
-        expect(consoleWarnSpy.mock.calls.flat().join('\\n')).toContain('optimization is retired and ignored');
-        expect(consoleWarnSpy.mock.calls.flat().join('\\n')).toContain('optimization is retired and ignored');
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('optimization'));
         expect(fs.readFileSync(configPath, 'utf-8')).toBe(source);
       });
 
@@ -495,7 +410,7 @@ git:
           '    archive: ./D:templates/archive.md', '    merge: configs/merge.md', '',
         ].join('\n'));
         expect(readProjectConfig(tempDir)?.git).not.toHaveProperty('commitMessage');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('use git.commitGuide'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('git.commitGuide'));
       });
 
       it('should warn per invalid git field and keep valid siblings', () => {
@@ -525,24 +440,9 @@ git:
         const config = readProjectConfig(tempDir);
 
         expect(config?.git).toEqual(gitConfig());
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.autoCommit is deprecated and ignored; archive handoff is handled by the agent; use git.commitGuide for commit guidance'
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.archive.commitMessage.convention is deprecated and ignored; use git.commitGuide'
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.merge.commitMessage.convention is deprecated and ignored; use git.commitGuide'
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.commitMessage is retired; use git.commitGuide'
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.merge.strategy must be one of: no-ff, ff-only, squash'
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          'git.branch.deleteAfterArchive must be boolean'
-        );
+        for (const field of ['git.autoCommit', 'git.archive.commitMessage.convention', 'git.merge.commitMessage.convention', 'git.commitMessage', 'git.merge.strategy', 'git.branch.deleteAfterArchive']) {
+          expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining(field));
+        }
       });
 
       it('rejects an invalid schema independently of valid context', () => {
@@ -557,9 +457,7 @@ context: Valid context here
 
         expect(readProjectConfig(tempDir)).toMatchObject({ context: 'Valid context here' });
         expect(readProjectConfig(tempDir)).not.toHaveProperty('schema');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          "Unsupported schema 'custom-schema' in .xirang/config.yaml. Available: semantic-model"
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('custom-schema'));
       });
 
       it('should return partial config when context is invalid', () => {
@@ -586,9 +484,7 @@ hooks:
             'proposal.before': ['Valid rule'],
           },
         });
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("Invalid 'context' field")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('context'));
       });
 
       it('should return partial config when proseLanguage is invalid', () => {
@@ -611,9 +507,7 @@ context: Valid context
           context: 'Valid context',
           git: gitConfig(),
         });
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("Invalid 'proseLanguage' field")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('proseLanguage'));
       });
 
       it('should return partial config when rules is not an object', () => {
@@ -636,9 +530,7 @@ hooks: ["not", "an", "object"]
           context: 'Valid context',
           git: gitConfig(),
         });
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("hooks must be a mapping")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('hooks'));
       });
 
       it('should return partial config when optimization is invalid', () => {
@@ -661,9 +553,7 @@ context: Valid context
           context: 'Valid context',
           git: gitConfig(),
         });
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("optimization is retired and ignored")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('optimization'));
       });
 
       it('should handle rules: null without aborting config parsing', () => {
@@ -688,9 +578,7 @@ hooks:
           context: 'Valid context',
           git: gitConfig(),
         });
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("hooks must be a mapping")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('hooks'));
       });
 
       it('should filter out invalid rules for specific artifact', () => {
@@ -720,9 +608,7 @@ hooks:
             'design.before': ['Another valid rule'],
           },
         });
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("hooks.tasks.before must be an array of strings")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('hooks.tasks.before'));
       });
 
       it('should filter out empty string rules', () => {
@@ -751,9 +637,7 @@ hooks:
             'proposal.before': ['Valid rule', 'Another valid rule'],
           },
         });
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining("hooks.proposal.before contains invalid or empty strings")
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('hooks.proposal.before'));
       });
 
       it('should skip artifact if all rules are empty strings', () => {
@@ -785,40 +669,13 @@ hooks:
         });
       });
 
-      it('should handle completely invalid YAML gracefully', () => {
+      it.each(['schema: [unclosed', '"just a string"', ''])('never substitutes defaults for broken YAML: %j', source => {
         const configDir = path.join(tempDir, '.xirang');
         fs.mkdirSync(configDir, { recursive: true });
-        fs.writeFileSync(path.join(configDir, 'config.yaml'), 'schema: [unclosed');
-
-        const config = readProjectConfig(tempDir);
-
-        expect(config).toBeNull();
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining('Failed to parse .xirang/config.yaml')
-        );
-      });
-
-      it('should warn when config is not a YAML object', () => {
-        const configDir = path.join(tempDir, '.xirang');
-        fs.mkdirSync(configDir, { recursive: true });
-        fs.writeFileSync(path.join(configDir, 'config.yaml'), '"just a string"');
-
-        const config = readProjectConfig(tempDir);
-
-        expect(config).toBeNull();
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining('not a valid YAML object')
-        );
-      });
-
-      it('should handle empty config file', () => {
-        const configDir = path.join(tempDir, '.xirang');
-        fs.mkdirSync(configDir, { recursive: true });
-        fs.writeFileSync(path.join(configDir, 'config.yaml'), '');
-
-        const config = readProjectConfig(tempDir);
-
-        expect(config).toBeNull();
+        const file = path.join(configDir, 'config.yaml');
+        fs.writeFileSync(file, source);
+        expect(() => readProjectConfig(tempDir)).toThrow(file);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining(file));
       });
     });
 
@@ -835,9 +692,7 @@ hooks:
         const config = readProjectConfig(tempDir);
 
         expect(config?.context).toBe(smallContext);
-        expect(consoleWarnSpy).not.toHaveBeenCalledWith(
-          expect.stringContaining('Context too large')
-        );
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
       });
 
       it('should reject context over 50KB limit', () => {
@@ -858,12 +713,7 @@ hooks:
           git: gitConfig(),
         });
         expect(config?.context).toBeUndefined();
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining('Context too large (51.0KB, limit: 50KB)')
-        );
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining('Ignoring context field')
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining(String(51 * 1024)));
       });
 
       it('should handle context exactly at 50KB limit', () => {
@@ -878,9 +728,7 @@ hooks:
         const config = readProjectConfig(tempDir);
 
         expect(config?.context).toBe(exactContext);
-        expect(consoleWarnSpy).not.toHaveBeenCalledWith(
-          expect.stringContaining('Context too large')
-        );
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
       });
 
       it('should handle multi-byte UTF-8 characters in size calculation', () => {
@@ -899,9 +747,7 @@ context: |
         const config = readProjectConfig(tempDir);
 
         expect(config?.context).toBeUndefined();
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining('Context too large')
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('context'));
       });
     });
 
@@ -934,9 +780,7 @@ context: |
 
         expect(readProjectConfig(tempDir)).toMatchObject({ context: 'from yml' });
         expect(readProjectConfig(tempDir)).not.toHaveProperty('schema');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          "Unsupported schema 'bootstrap' in .xirang/config.yaml. Available: semantic-model"
-        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('bootstrap'));
       });
 
       it('should return null when neither .yaml nor .yml exist', () => {

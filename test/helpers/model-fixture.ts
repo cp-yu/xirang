@@ -114,7 +114,7 @@ export function minimalModel(overrides: ModelFixture = {}): ModelFixture {
 export async function writeProjectModel(projectRoot: string, fixture: ModelFixture): Promise<void> {
   await writeModel(path.join(projectRoot, '.xirang', 'model'), fixture);
   const config = projectConfigPath(projectRoot);
-  if (!config.present) await fs.writeFile(config.path, 'configVersion: 2\n', { flag: 'wx' });
+  if (!config.present) await fs.writeFile(config.path, 'schema: semantic-model\n', { flag: 'wx' });
 }
 
 export async function writeChangeDelta(

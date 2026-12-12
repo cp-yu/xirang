@@ -33,7 +33,7 @@ vi.mock('@inquirer/prompts', async importOriginal => {
 async function writeProjectModel(...args: Parameters<typeof writeModel>) {
   await writeModel(...args);
   const cwd = args[0];
-  await fs.writeFile(path.join(cwd, '.xirang/config.yaml'), 'configVersion: 3\nextensions: []\n');
+  await fs.writeFile(path.join(cwd, '.xirang/config.yaml'), 'extensions: []\n');
   execFileSync('git', ['init', '-q'], { cwd });
   execFileSync('git', ['add', '--', '.xirang/config.yaml', '.xirang/model'], { cwd });
   execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Model baseline'], { cwd });
@@ -1169,7 +1169,7 @@ it('names both Delta source units when relationship operations conflict', async 
 it('retains YAML parse and reference diagnostics without forwarding collection-key conversion notices', async () => {
   const dir = path.join(root, '.xirang');
   const file = path.join(dir, 'config.yaml');
-  const source = 'extensions: []\nconfigVersion: 2\ncontext: !note retained\ndecomposition: missing.md\noptimization:\n  ? [a, b]\n  : enabled\n';
+  const source = 'extensions: []\ncontext: !note retained\ndecomposition: missing.md\noptimization:\n  ? [a, b]\n  : enabled\n';
   await fs.mkdir(dir);
   await fs.writeFile(file, source);
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
