@@ -1,11 +1,11 @@
-import { isUtf8 } from 'node:buffer';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { describeError, diagnostic } from '../../utils/output.js';
+import type { ArtifactRepair } from '../artifact-repair.js';
 import { canonicalJson } from '../semantic-diff.js';
 import { captureRelevantBaseline } from './baseline.js';
-import { insertRecordBinding, normalizeRecordPayload, parseDesignRecord, parseRecordRouting, renderDesignRecord } from './document.js';
+import { assertRecordPreserved, decodeRecord, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDesignRecord, parseRecordRouting, renderDesignRecord } from './document.js';
 import {
   assertChangeDirectory,
   assertContainedPath,
@@ -14,11 +14,14 @@ import {
   validateRecordFilename,
 } from './paths.js';
 import { applyRecordPatch, assertRecordStructure, compareStructure, diffStructure, summarizeRecord } from './structure.js';
+import { readRecordSemanticContext } from './validator.js';
 import type { DerivedStructureObject, DesignRecordDocument, DesignRecordInput, DesignRecordPayload, RecordPayloadDiff, RecordSummary } from './types.js';
 import type { SemanticModel } from '../model/types.js';
 
 export type RecordWorkspaceErrorCode =
   | 'RECORD_WRITE_BUSY'
+  | 'RECORD_NOT_DAMAGED'
+  | 'RECORD_SOURCE_CHANGED'
   | 'RECORD_NOT_FOUND'
   | 'INVALID_RECORD_ROUTING'
   | 'RECORD_ALREADY_BOUND'
@@ -30,7 +33,7 @@ export type RecordWorkspaceErrorCode =
   ;
 
 export class RecordWorkspaceError extends Error {
-  constructor(public readonly code: RecordWorkspaceErrorCode, message: string, public readonly details?: Record<string, unknown>) {
+  constructor(public readonly code: RecordWorkspaceErrorCode, message: string, public readonly details?: Record<string, unknown>, public readonly repair?: ArtifactRepair) {
     super(message);
     this.name = 'RecordWorkspaceError';
   }
@@ -168,16 +171,16 @@ async function readRecordFile(root: string, filename: string) {
 
 async function readRecord(projectRoot: string, changesRoot: string, filename: string): Promise<RecordWorkspaceRecord> {
   const { absolutePath, bytes } = await readRecordFile(changesRoot, filename);
-  if (!isUtf8(bytes)) workspaceError('INVALID_RECORD_ROUTING', `${filename}: Record must be valid UTF-8`);
-  const document = parseDesignRecord(bytes.toString('utf8'));
+  const document = parseDesignRecord(bytes, filename);
   return { path: projectRelativePosix(projectRoot, absolutePath), absolutePath, bytes, document };
 }
 
-async function atomicWrite(target: string, content: string): Promise<void> {
+async function atomicWrite(target: string, content: string, beforeReplace?: () => Promise<void>): Promise<void> {
   const temporary = path.join(path.dirname(target), `.record-${process.pid}-${randomBytes(4).toString('hex')}.tmp`);
   assertContainedPath(path.dirname(target), temporary);
   try {
     await fs.writeFile(temporary, content, { encoding: 'utf8', flag: 'wx' });
+    if (beforeReplace) await beforeReplace();
     await fs.rename(temporary, target);
   } finally {
     await fs.rm(temporary, { force: true });
@@ -209,7 +212,7 @@ async function activeRecordNames(projectRoot: string) {
 export async function listBoundRecords(
   projectRoot: string,
   change: string,
-  onInvalidRouting?: (message: string, filename: string) => void,
+  onInvalidRouting?: (message: string, filename: string, repair?: ArtifactRepair) => void,
   onUnreadable?: (message: string, filename: string) => void,
 ) {
   const records = await activeRecordNames(projectRoot);
@@ -225,21 +228,62 @@ export async function listBoundRecords(
       continue;
     }
     try {
-      if (parseRecordRouting(record.bytes).change === change) bound.push(record);
+      if (parseRecordRouting(record.bytes, filename).change === change) bound.push(record);
     } catch (error) {
-      const message = `${filename}: ${(error as Error).message}`;
-      if (!onInvalidRouting) workspaceError('INVALID_RECORD_ROUTING', message);
-      onInvalidRouting(message, filename);
+      const message = describeError(error);
+      const repair = error instanceof RecordDocumentError ? error.repair : undefined;
+      if (!onInvalidRouting) throw new RecordWorkspaceError('INVALID_RECORD_ROUTING', message, undefined, repair);
+      onInvalidRouting(message, filename, repair);
     }
   }
   return bound;
 }
 
-export async function showRecord(projectRoot: string, filename: string): Promise<RecordWorkspaceRecord> {
+async function exactRecordRoot(projectRoot: string, filename: string) {
   validateRecordFilename(filename);
   const root = await inspectRecordRoot(projectRoot);
   if (!root || !(await fs.readdir(root)).includes(filename)) workspaceError('RECORD_NOT_FOUND', `Record not found: ${filename} (use its exact filename)`);
-  return readRecord(path.resolve(projectRoot), root, filename);
+  return root;
+}
+
+export async function showRecord(projectRoot: string, filename: string): Promise<RecordWorkspaceRecord> {
+  return readRecord(path.resolve(projectRoot), await exactRecordRoot(projectRoot, filename), filename);
+}
+
+async function repairSource(projectRoot: string, filename: string, expectedDigest?: string) {
+  const root = await exactRecordRoot(projectRoot, filename);
+  const { bytes, absolutePath } = await readRecordFile(root, filename);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  if (expectedDigest !== undefined && digest !== expectedDigest) {
+    workspaceError('RECORD_SOURCE_CHANGED', `${filename} changed; read it again before repairing`);
+  }
+  const source = decodeRecord(bytes, filename);
+  try { parseDesignRecord(source, filename); }
+  catch (error) {
+    if (!(error instanceof RecordDocumentError)) throw error;
+    return { absolutePath, source, digest, bytes };
+  }
+  workspaceError('RECORD_NOT_DAMAGED', `${filename} is readable; design changes require record update`);
+}
+
+export async function readRecordForRepair(projectRoot: string, filename: string) {
+  const { source, digest } = await repairSource(projectRoot, filename);
+  return { filename, source, digest };
+}
+
+export async function repairRecord(projectRoot: string, filename: string, digest: string, candidate: string): Promise<void> {
+  return withRecordWriteLock(projectRoot, async () => {
+    const original = await repairSource(projectRoot, filename, digest);
+    const document = parseDesignRecord(candidate, `${filename} candidate`);
+    const context = await readRecordSemanticContext(projectRoot);
+    assertRecordStructure(document.payload.structure, context.model);
+    assertRecordPreserved(original.source, document);
+    await atomicWrite(original.absolutePath, candidate, async () => {
+      const root = await exactRecordRoot(projectRoot, filename);
+      const { bytes } = await readRecordFile(root, filename);
+      if (!bytes.equals(original.bytes)) workspaceError('RECORD_SOURCE_CHANGED', `${filename} changed during repair`);
+    });
+  });
 }
 
 export async function createRecord(

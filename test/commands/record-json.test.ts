@@ -2,6 +2,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parseDesignRecord } from '../../src/core/record/document.js';
+import { elementUnit, minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 describe('Record results and diagnostics', () => {
@@ -52,5 +54,98 @@ describe('Record results and diagnostics', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe('');
     expect(JSON.parse(result.stderr).message).toContain('filename');
+  });
+
+  it('limits the source excerpt to the broken field or its containing entry across readers', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    const line = '    decision: obsolete # keep this comment';
+    const source = valid.replace('    decision: accepted', line).replaceAll('\n', '\r\n');
+    await fs.writeFile(file, source);
+    for (const args of [['show', 'design.md'], ['list'], ['validate', 'design.md'], ['update', 'design.md']]) {
+      const result = await runCLI(['record', ...args, '--json'], { cwd: root });
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      const { message, repair } = JSON.parse(result.stderr);
+      expect(message).toContain('design.md:');
+      expect(repair.fragment).toBe(line);
+      expect(() => parseDesignRecord(repair.template)).not.toThrow();
+    }
+    const missing = source.replace(line + '\r\n', '');
+    await fs.writeFile(file, missing);
+    const { stderr } = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    const { fragment } = JSON.parse(stderr).repair;
+    expect(missing).toContain(fragment);
+    expect(fragment).toContain('identity: A');
+    expect(fragment).not.toContain('identity: B');
+    expect(await fs.readFile(file, 'utf8')).toBe(missing);
+  });
+
+  it('reports actual create and patch source lines without treating missing patch targets as syntax', async () => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    const line = '      decision: invalid';
+    await fs.writeFile(file, `entries:\n  upsert:\n    - identity: B\n      nature: normative\n${line}\n      content: new\n`);
+    const invoke = (op: string) => runCLI(['record', op, 'design.md', '--from', file, '--json'], { cwd: root });
+    const update = JSON.parse((await invoke('update')).stderr);
+    expect(update.repair.fragment).toBe(line);
+    await fs.writeFile(file, 'entries:\n  remove: [unknown]\n');
+    expect(JSON.parse((await invoke('update')).stderr)).not.toHaveProperty('repair');
+    await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nentries: [\n');
+    const createError = JSON.parse((await invoke('create')).stderr);
+    expect(createError.repair.fragment).toBe('entries: [');
+    await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nstructure:\n  elements: [{identity: foo, kind: unknown}]\n');
+    const missingKind = JSON.parse((await invoke('create')).stderr);
+    expect(missingKind.code).toBe('INVALID_STRUCTURE');
+    expect(missingKind).not.toHaveProperty('repair');
+  });
+
+  it('repairs complete bound Markdown without refreshing drift or accepting changes to the design', async () => {
+    await writeProjectModel(root, minimalModel());
+    await fs.mkdir(path.join(root, '.xirang/changes/example'), { recursive: true });
+    const payload = await input('design.yaml', {
+      schemaVersion: 4, context: 'change', relatedIdentities: ['root'],
+      entries: ['accepted', 'pending', 'excluded'].map(decision => ({ identity: decision, decision, nature: 'normative', content: 'keep' })),
+      structure: { elements: [{ identity: 'root', kind: 'project', title: 'Project' }] },
+    });
+    const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
+    const name = 'design.md';
+    const file = path.join(root, '.xirang/records', name);
+    expect((await run('create', name, '--from', payload)).exitCode).toBe(0);
+    expect((await run('bind', name, '--change', 'example')).exitCode).toBe(0);
+    const valid = await fs.readFile(file, 'utf8');
+    const oldModel = await run('status', name);
+    expect(JSON.parse(oldModel.stdout).drift).toBe('fresh');
+    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated' }));
+    const drift = await run('status', name);
+    expect(JSON.parse(drift.stdout).drift).toBe('relevant-drift');
+    const broken = valid.replace('schemaVersion: 4', 'schemaVersion: old').replaceAll('\n', '\r\n');
+    await fs.writeFile(file, broken);
+    const { source, digest } = JSON.parse((await run('repair', name)).stdout);
+    expect(source).toBe(broken);
+    const submit = async (candidate: string) => {
+      const candidateFile = path.join(root, 'candidate.md');
+      await fs.writeFile(candidateFile, candidate);
+      return run('repair', name, '--digest', digest, '--from', candidateFile);
+    };
+    expect(JSON.parse((await submit('entries: []')).stderr).repair.fragment).toBe('entries: []');
+    expect(JSON.parse((await submit(valid.replace('kind: project', 'kind: missing'))).stderr).code).toBe('INVALID_STRUCTURE');
+    for (const [field, replacement] of [
+      ['change: example\n', ''], ['decision: pending', 'decision: accepted'], ['decision: excluded', 'decision: pending'],
+      ['content: keep', 'content: lost'], ['title: Project', 'title: Different'],
+      [parseDesignRecord(valid).metadata.semanticModelFingerprint, 'f'.repeat(64)], ['Project root definition.', 'Altered history.'],
+    ]) {
+      const candidate = valid.replace(field, replacement);
+      expect(candidate).not.toBe(valid);
+      const rejected = await submit(candidate);
+      expect(rejected).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(JSON.parse(rejected.stderr).code).toBe('RECORD_REPAIR_CONFLICT');
+      expect(await fs.readFile(file, 'utf8')).toBe(broken);
+    }
+    expect(await submit(valid)).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await fs.readFile(file, 'utf8')).toBe(valid);
+    expect((await run('status', name)).stdout).toBe(drift.stdout);
+    expect(JSON.parse((await run('list')).stdout).records).toEqual([{ filename: name, context: 'change', change: 'example' }]);
+    expect(await run('repair', name)).toMatchObject({ exitCode: 1, stdout: '' });
   });
 });

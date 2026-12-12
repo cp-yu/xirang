@@ -1,7 +1,8 @@
 import { canonicalJson } from '../semantic-diff.js';
 import type { SemanticModel } from '../model/types.js';
+import { atRecordField } from './diagnostics.js';
 import {
-  exactKeys, fail, identity, normalizeRecordPayload, normalizeStructureItem, record, RecordDocumentError,
+  exactKeys, fail, identity, normalizeRecordEntry, normalizeRecordPayload, normalizeStructureItem, record, RecordDocumentError,
   STRUCTURE_FIELDS, STRUCTURE_KEY_FIELDS, STRUCTURE_KEYS, structureKey,
 } from './document.js';
 import type {
@@ -36,15 +37,15 @@ export function refLabel(type: StructureKey, item: Item): string {
 
 function list(value: unknown, label: string): unknown[] {
   if (value === undefined) return [];
-  if (!Array.isArray(value)) fail('INVALID_PATCH', `${label} must be an array`);
+  if (!Array.isArray(value)) fail('INVALID_PATCH', `${label} must be an array`, label.split('.').at(-1)!);
   return value;
 }
 
 function applyEntries(entries: RecordEntry[], raw: unknown): RecordEntry[] {
   const patch = record(raw, 'entries');
   exactKeys(patch, ['upsert', 'remove'], 'entries');
-  const upserts = list(patch.upsert, 'entries.upsert').map(item => record(item, 'entry') as unknown as RecordEntry);
-  const removals = list(patch.remove, 'entries.remove').map(item => identity(item, 'entries.remove'));
+  const upserts = list(patch.upsert, 'entries.upsert').map((item, i) => atRecordField(['upsert', i], () => normalizeRecordEntry(item)));
+  const removals = list(patch.remove, 'entries.remove').map((item, i) => atRecordField(['remove', i], () => identity(item, 'entries.remove')));
   const touched = upserts.map(item => item.identity);
   if (removals.some(item => touched.includes(item))) fail('PATCH_CONFLICT', 'An entry cannot be upserted and removed in one patch');
   const next = [...entries];
@@ -66,8 +67,8 @@ function mergeItem(type: StructureKey, existing: Item | undefined, raw: unknown)
   const clear = list(incoming.clear, `${type}.clear`);
   delete incoming.clear;
   const allowed = [...STRUCTURE_FIELDS[type].filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field)), 'removed'];
-  for (const field of clear) {
-    if (typeof field !== 'string' || !allowed.includes(field)) fail('INVALID_PATCH', `${type}.clear contains an undeclared field: ${String(field)}`);
+  for (const [i, field] of clear.entries()) {
+    if (typeof field !== 'string' || !allowed.includes(field)) fail('INVALID_PATCH', `${type}.clear contains an undeclared field: ${String(field)}`, 'clear', i);
     if (field in incoming) fail('PATCH_CONFLICT', `${type}.${field} cannot be set and cleared in one patch`);
   }
   if (type === 'relationships') return incoming;
@@ -79,23 +80,28 @@ function mergeItem(type: StructureKey, existing: Item | undefined, raw: unknown)
 function applyStructure(structure: RecordStructure, raw: unknown): RecordStructure {
   const patch = record(raw, 'structure');
   exactKeys(patch, ['upsert', 'withdraw'], 'structure');
-  const upsert = patch.upsert === undefined ? {} : record(patch.upsert, 'structure.upsert');
-  const withdraw = patch.withdraw === undefined ? {} : record(patch.withdraw, 'structure.withdraw');
-  exactKeys(upsert, STRUCTURE_KEYS, 'structure.upsert');
-  exactKeys(withdraw, STRUCTURE_KEYS, 'structure.withdraw');
+  const group = (key: 'upsert' | 'withdraw') => atRecordField([key], () => {
+    const value = patch[key] === undefined ? {} : record(patch[key], `structure.${key}`);
+    exactKeys(value, STRUCTURE_KEYS, `structure.${key}`);
+    return value;
+  });
+  const upsert = group('upsert');
+  const withdraw = group('withdraw');
   const next = {} as Record<StructureKey, Item[]>;
   for (const type of STRUCTURE_KEYS) {
     const items = [...structure[type]] as unknown as Item[];
     const upserted = new Set<string>();
-    for (const raw of list(upsert[type], `structure.upsert.${type}`)) {
+    const incoming = atRecordField(['upsert'], () => list(upsert[type], `structure.upsert.${type}`));
+    incoming.forEach((raw, i) => atRecordField(['upsert', type, i], () => {
       const key = structureKey(type, record(raw, type));
       if (upserted.has(key)) fail('PATCH_CONFLICT', `Duplicate ${type} upsert: ${key}`);
       upserted.add(key);
       const index = items.findIndex(item => structureKey(type, item) === key);
       const merged = mergeItem(type, index >= 0 ? items[index] : undefined, raw);
       if (index >= 0) items[index] = merged; else items.push(merged);
-    }
-    for (const raw of list(withdraw[type], `structure.withdraw.${type}`)) {
+    }));
+    const withdrawn = atRecordField(['withdraw'], () => list(withdraw[type], `structure.withdraw.${type}`));
+    withdrawn.forEach((raw, i) => atRecordField(['withdraw', type, i], () => {
       const target = type === 'relationships'
         ? normalizeStructureItem(type, raw)
         : { identity: identity(raw, `structure.withdraw.${type}`) };
@@ -104,7 +110,7 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
       const index = items.findIndex(item => structureKey(type, item) === key);
       if (index < 0) fail('PATCH_TARGET_NOT_FOUND', `${type} is not recorded: ${key}`);
       items.splice(index, 1);
-    }
+    }));
     next[type] = items;
   }
   return next as unknown as RecordStructure;
@@ -114,12 +120,12 @@ function applyRelated(related: string[], raw: unknown): string[] {
   const patch = record(raw, 'relatedIdentities');
   exactKeys(patch, ['add', 'remove'], 'relatedIdentities');
   const next = [...related];
-  for (const item of list(patch.add, 'relatedIdentities.add')) {
-    const value = identity(item, 'relatedIdentities.add');
+  for (const [i, item] of list(patch.add, 'relatedIdentities.add').entries()) {
+    const value = atRecordField(['add', i], () => identity(item, 'relatedIdentities.add'));
     if (!next.includes(value)) next.push(value);
   }
-  for (const item of list(patch.remove, 'relatedIdentities.remove')) {
-    const index = next.indexOf(identity(item, 'relatedIdentities.remove'));
+  for (const [i, item] of list(patch.remove, 'relatedIdentities.remove').entries()) {
+    const index = next.indexOf(atRecordField(['remove', i], () => identity(item, 'relatedIdentities.remove')));
     if (index < 0) fail('PATCH_TARGET_NOT_FOUND', `Related identity is not recorded: ${String(item)}`);
     next.splice(index, 1);
   }
@@ -132,21 +138,21 @@ export function applyRecordPatch(payload: DesignRecordPayload, raw: unknown): De
   try {
     exactKeys(patch, ['entries', 'structure', 'relatedIdentities'], 'patch');
   } catch (error) {
-    if (error instanceof RecordDocumentError) fail('INVALID_PATCH', error.message);
+    if (error instanceof RecordDocumentError) fail('INVALID_PATCH', error.message, ...error.field);
     throw error;
   }
   if (!Object.keys(patch).length) fail('EMPTY_PATCH', 'Patch must contain entries, structure, or relatedIdentities changes');
-  const guard = <T>(action: () => T): T => {
-    try { return action(); } catch (error) {
-      if (error instanceof RecordDocumentError && error.code === 'INVALID_PAYLOAD') fail('INVALID_PATCH', error.message);
+  const guard = <T>(key: string, action: () => T): T => {
+    try { return atRecordField([key], action); } catch (error) {
+      if (error instanceof RecordDocumentError && error.code === 'INVALID_PAYLOAD') fail('INVALID_PATCH', error.message, ...error.field);
       throw error;
     }
   };
   return normalizeRecordPayload({
     ...payload,
-    entries: patch.entries === undefined ? payload.entries : guard(() => applyEntries(payload.entries, patch.entries)),
-    structure: patch.structure === undefined ? payload.structure : guard(() => applyStructure(payload.structure, patch.structure)),
-    relatedIdentities: patch.relatedIdentities === undefined ? payload.relatedIdentities : guard(() => applyRelated(payload.relatedIdentities, patch.relatedIdentities)),
+    entries: patch.entries === undefined ? payload.entries : guard('entries', () => applyEntries(payload.entries, patch.entries)),
+    structure: patch.structure === undefined ? payload.structure : guard('structure', () => applyStructure(payload.structure, patch.structure)),
+    relatedIdentities: patch.relatedIdentities === undefined ? payload.relatedIdentities : guard('relatedIdentities', () => applyRelated(payload.relatedIdentities, patch.relatedIdentities)),
   });
 }
 
