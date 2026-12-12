@@ -1,4 +1,4 @@
-import { normalizedOffset, yamlEvidence } from '../yaml-diagnostic.js';
+import { normalizedOffset, yamlEvidence, yamlValueEnd } from '../yaml-diagnostic.js';
 import { isMap, isNode, parseDocument } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
 import { normalizeLineEndings, renderFrontmatter } from './frontmatter.js';
@@ -40,7 +40,7 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
   const path = issue[DIAGNOSTIC_SOURCE_PATH];
   if (path || issue.code === 'MALFORMED_UNIT' || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
     const raw = closing > 0 ? lines.slice(1, closing).join('') : content;
-    const evidence = yamlEvidence(raw, path, sourceOffset);
+    const evidence = yamlEvidence(raw, path, { sourceOffset });
     fragment = evidence.fragment;
     uncertain = evidence.uncertain ?? false;
     if (evidence.empty && closing > 0) {
@@ -67,7 +67,7 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
         const key = fields[0]?.key;
         const value = fields.at(-1)?.value ?? fields.at(-1)?.key;
         if (isNode(key) && key.range && isNode(value) && value.range) {
-          fragment = rawYaml.slice(normalizedOffset(rawYaml, yaml, key.range[0]), normalizedOffset(rawYaml, yaml, value.range[1]));
+          fragment = rawYaml.slice(normalizedOffset(rawYaml, yaml, key.range[0]), normalizedOffset(rawYaml, yaml, yamlValueEnd(value) ?? value.range[1]));
           uncertain = fields.length > 1;
         }
       }

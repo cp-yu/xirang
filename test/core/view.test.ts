@@ -214,6 +214,17 @@ describe('ViewCommand', () => {
     expect(semanticModel.partitionFingerprints).toBeDefined();
   });
 
+  it('retains each unreadable plan diagnostic alongside readable files', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const directory = await writeChangeDelta(tempDir, 'broken', { 'elements/unit.md':
+      '---\nentity: element-declaration\noperation: ADDED\nidentity: item\nkind: capability\nparent: root\ndefinition: Example\n---\n' });
+    for (const file of ['proposal.md', 'tasks.md']) await fs.writeFile(path.join(directory, file), Buffer.from([255]));
+    await fs.writeFile(path.join(directory, 'design.md'), 'readable');
+    const { changes } = await buildViewRuntimeSnapshot(tempDir);
+    expect(changes.broken).toMatchObject({ valid: false, changePlan: { 'design.md': 'readable' },
+      diagnostics: ['proposal.md', 'tasks.md'].map(file => ({ path: file, repair: { scope: 'base64', fragment: '/w==' } })) });
+  });
+
   it('resolves each Authored View selection into the manifest', async () => {
     await writeProjectModel(tempDir, minimalModel({
       elements: [

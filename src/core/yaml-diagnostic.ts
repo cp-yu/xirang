@@ -38,6 +38,16 @@ export function normalizedOffset(raw: string, normalized: string, offset: number
   return rawLines.slice(0, line).join('').length + column;
 }
 
+/** Block collection ranges include trailing trivia. Follow only the last value,
+ * leaving flow delimiters, quoted text and block scalar content intact. */
+export function yamlValueEnd(node: unknown): number | undefined {
+  while (isCollection(node) && !node.flow && node.items.length) {
+    const last = node.items.at(-1);
+    node = isPair(last) ? last.value ?? last.key : last;
+  }
+  return isNode(node) ? node.range?.[1] : undefined;
+}
+
 /** The failing pair starts at its own key. Missing keys belong to the nearest mapping. */
 function sourceRange(document: Document, path: readonly (string | number)[]) {
   let node: unknown = document.contents;
@@ -47,7 +57,7 @@ function sourceRange(document: Document, path: readonly (string | number)[]) {
     if (isMap(node)) {
       const pair = node.items.find(item => String(item.key) === key);
       if (!pair) {
-        if (node.range) return { start: node.range[0], end: node.range[1], uncertain: true };
+        if (node.range) return { start: node.range[0], end: yamlValueEnd(node) ?? node.range[1], uncertain: true };
         return;
       }
       if (!isNode(pair.key) || !pair.key.range) return;
@@ -60,11 +70,11 @@ function sourceRange(document: Document, path: readonly (string | number)[]) {
       start = isNode(node) ? node.range?.[0] : undefined;
     } else return;
   }
-  if (start !== undefined && isNode(node) && node.range) return { start, end: node.range[1], uncertain: !path.length };
+  if (start !== undefined && isNode(node) && node.range) return { start, end: yamlValueEnd(node) ?? node.range[1], uncertain: !path.length };
 }
 
 /** Revisit only failed documents. Parser offsets refer to normalized text. */
-export function yamlEvidence(raw: string, path: readonly (string | number)[] = [], sourceOffset?: number) {
+export function yamlEvidence(raw: string, path: readonly (string | number)[] = [], options: { sourceOffset?: number; record?: boolean } = {}) {
   const yaml = raw.replace(/\r\n?/g, '\n');
   const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true, prettyErrors: false });
   const lineAt = (start: number) => yaml.slice(0, start).split('\n').length;
@@ -75,7 +85,7 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
   const syntax = document.errors[0];
   if (syntax) {
     const [start, end] = syntax.pos;
-    const flow = unclosedFlow(yaml, document, sourceOffset ?? start);
+    const flow = unclosedFlow(yaml, document, options.sourceOffset ?? start);
     if (flow) return { fragment: flow.fragment, line: lineAt(flow.start), uncertain: true };
     if (start < end && end <= yaml.length) return slice(start, end);
     return { line: lineAt(start) };
@@ -91,10 +101,22 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
   if (alias) return alias;
   const range = sourceRange(document, path);
   if (range) {
-    // A missing top-level field can otherwise expose all entries or a baseline snapshot.
-    if (range.uncertain && isMap(document.contents) && range.start === document.contents.range?.[0]) {
-      const nested = document.contents.items.find(({ value }) => isCollection(value) && value.items.length);
-      if (isNode(nested?.key) && nested.key.range) return slice(nested.key.range[0], nested.key.range[1], true);
+    // Identify the Record root by its opening metadata, stopping before entry data.
+    const root = document.contents;
+    if (options.record && range.uncertain && isMap(root) && range.start === root.range?.[0]) {
+      const first = root.items[0];
+      const value = first?.value;
+      let end = range.end;
+      if (isNode(value) && value.range) {
+        end = value.range[1];
+        if (isCollection(value) && value.items.length) {
+          const separator = first.srcToken?.sep?.find(token => token.type === 'map-value-ind');
+          const afterColon = separator && separator.offset + separator.source.length;
+          end = afterColon ?? value.range[0];
+          if (value.flow && !yaml.slice(end, value.range[0]).trim()) end = value.range[0] + 1;
+        }
+      }
+      return { ...slice(range.start, end, true), rootEndLine: lineAt(Math.max(range.start, range.end - 1)) };
     }
     return slice(range.start, range.end, range.uncertain);
   }

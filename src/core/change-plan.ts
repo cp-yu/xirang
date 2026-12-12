@@ -1,5 +1,9 @@
 import { lstatSync, promises as fs } from 'node:fs';
 import path from 'node:path';
+import { loadChangeArtifactsDefinition } from './artifact-graph/definition.js';
+import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
+import type { ChangeDiagnostic } from './semantic-diff.js';
+import { loadArtifactReference } from './templates/fragments/artifact-references.js';
 
 const PLAN_FILES = ['proposal.md', 'design.md', 'tasks.md'] as const;
 
@@ -31,8 +35,19 @@ async function readPlanBytes(changeDir: string, name: typeof PLAN_FILES[number])
   return fs.readFile(file);
 }
 
-export async function readPlanFile(changeDir: string, name: typeof PLAN_FILES[number]): Promise<string> {
-  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readPlanBytes(changeDir, name));
+export async function readPlanFile(changeDir: string, name: typeof PLAN_FILES[number]) {
+  return decodePlan(name, await readPlanBytes(changeDir, name));
+}
+
+function decodePlan(name: typeof PLAN_FILES[number], bytes: Buffer) {
+  const invalid = invalidUtf8Line(bytes);
+  if (!invalid) return { path: name, content: bytes.toString('utf8') };
+  const artifact = loadChangeArtifactsDefinition().artifacts.find(item => item.generates === name)!;
+  const issue: ChangeDiagnostic = {
+    level: 'ERROR', code: 'INVALID_PLAN_ENCODING', path: name, line: invalid.line, message: 'Expected valid UTF-8.',
+    repair: artifactRepair(invalid.base64, loadArtifactReference(artifact).template, undefined, 'base64'),
+  };
+  return { issue };
 }
 
 export async function readChangeTasks(changeDir: string): Promise<Buffer | undefined> {
@@ -44,10 +59,16 @@ export async function readChangeTasks(changeDir: string): Promise<Buffer | undef
   }
 }
 
-/** Presentation omits unavailable files; gates must use the strict readers above. */
-export async function projectChangePlan(changeDir: string): Promise<{ path: string; content: string }[]> {
-  const files = await Promise.allSettled(PLAN_FILES.map(async name => ({
-    path: name, content: await readPlanFile(changeDir, name),
-  })));
-  return files.flatMap(file => file.status === 'fulfilled' ? [file.value] : []);
+/** Only unavailable files are omitted. Decode failures belong to the projection. */
+export async function projectChangePlan(changeDir: string, names: readonly (typeof PLAN_FILES[number])[] = PLAN_FILES) {
+  const files = await Promise.allSettled(names.map(name => readPlanBytes(changeDir, name)));
+  const plans: { path: string; content: string }[] = [];
+  const diagnostics: ChangeDiagnostic[] = [];
+  for (const [index, file] of files.entries()) {
+    if (file.status === 'rejected') continue;
+    const result = decodePlan(names[index], file.value);
+    if (result.issue) diagnostics.push(result.issue);
+    else plans.push(result);
+  }
+  return { plans, diagnostics };
 }

@@ -48,7 +48,8 @@ export class ShowCommand {
 
     const changeDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', itemName);
     if (options.review && options.json) {
-      const result = await compileChangeDelta(process.cwd(), itemName);
+      const plan = await projectChangePlan(changeDir);
+      const result = await compileChangeDelta(process.cwd(), itemName, { plan });
       const compiled = result.compiled;
       const common = { id: itemName, title: compiled.title, valid: compiled.valid };
       if (compiled.diagnostics.length) console.error(JSON.stringify({ issues: compiled.diagnostics }));
@@ -75,13 +76,17 @@ export class ShowCommand {
           after: [...paths].map(file => after.get(file)?.toString('utf8') ?? '').join('\n\n'),
         };
       });
-      const plans = await projectChangePlan(changeDir);
-      console.log(JSON.stringify({ ...common, sources, plans }));
+      console.log(JSON.stringify({ ...common, sources, plans: plan.plans }));
       return;
     }
 
     if (!options.json) {
-      const content = await readPlanFile(changeDir, 'proposal.md');
+      const { content, issue } = await readPlanFile(changeDir, 'proposal.md');
+      if (issue) {
+        diagnostic(issue.path + ':' + issue.line + ': ' + issue.message, issue.code, false, issue.repair);
+        process.exitCode = 1;
+        return;
+      }
       console.log(content);
       return;
     }

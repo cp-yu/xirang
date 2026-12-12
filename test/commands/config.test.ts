@@ -236,7 +236,7 @@ describe('config command integration', () => {
     }
   });
 
-  it.each(['broken', '[1, 2]', 'false'])('shows the project root node %s without its comment', async fragment => {
+  it.each(['broken', '[1, 2]', 'false', '- x\n- y', '- x\r\n- y', '- x\r- y'])('shows the project root node %s without its comment', async fragment => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, fragment + ' # private\n');

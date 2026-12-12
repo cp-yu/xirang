@@ -73,6 +73,7 @@ it.each([
 });
 
 it.each([
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\nparents: [a]\n---', 'MISSING_CONTRACT', 'identity: k'],
   [file, header.replace('identity: x\n', ''), 'MISSING_IDENTITY', 'entity: element-declaration'],
   ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\n---', 'MISSING_CONTRACT', 'identity: k'],
   ['relationships/unit.yaml', 'relationships:\n  - source: x\n    kind: uses\n  - source: y\n    kind: uses\n    target: z\n', 'MALFORMED_UNIT', 'source: x'],
@@ -80,6 +81,17 @@ it.each([
   for (const issue of issuesFor(path, input, code)) {
     expect(issue?.repair).toMatchObject({ scope: 'uncertain', fragment: expect.stringContaining(marker) });
     expect(issue?.repair?.fragment).not.toContain('source: y');
+  }
+});
+
+it.each([
+  [file, header.replace('parent: root', 'title:\n  - "# literal" # private'), 'INVALID_ELEMENT_TITLE', 'title:\n  - "# literal"'],
+  ['relationships/unit.yaml', '- source: a\n  target: b # private', 'MALFORMED_UNIT', '- source: a\n  target: b'],
+])('excludes the final block comment in %s', (path, input, code, expected) => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    for (const issue of issuesFor(path, input.replaceAll('\n', eol), code)) {
+      expect(issue?.repair?.fragment).toBe(expected.replaceAll('\n', eol));
+    }
   }
 });
 

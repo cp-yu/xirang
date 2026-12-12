@@ -355,7 +355,8 @@ async function buildChangeDerivedView(
 ): Promise<ViewRuntimeChangeDerivedView> {
   const comparisonUnavailable = formalDiagnostics.some(issue => issue.level === 'ERROR');
   try {
-    const compiledDelta = await compileChangeDelta(projectRoot, change, { base: formal });
+    const plan = await projectChangePlan(path.join(projectRoot, XIRANG_DIR_NAME, 'changes', change));
+    const compiledDelta = await compileChangeDelta(projectRoot, change, { base: formal, plan });
     const compiled = compiledDelta.compiled;
     const formalUnits = sourceUnits(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model'));
     const basePaths = new Map([...formalUnits].map(([file, identity]) => [identity, file]));
@@ -377,9 +378,7 @@ async function buildChangeDerivedView(
       (identity, section) => sectionPaths.get(`${identity}#${section}`) ?? basePaths.get(identity), units);
     const runtime = runtimeProjectionFor(comparisonUnavailable ? undefined : compiledDelta.base.model,
       target, compiled.valid || comparisonUnavailable, projection);
-    const changeRoot = path.join(projectRoot, XIRANG_DIR_NAME, 'changes', change);
-    const plans = await projectChangePlan(changeRoot);
-    const changePlan = Object.fromEntries(plans.map(file => [file.path, file.content]));
+    const changePlan = Object.fromEntries(plan.plans.map(file => [file.path, file.content]));
     return {
       change,
       label: change,

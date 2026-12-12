@@ -1,6 +1,6 @@
 import { attachModelRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
-import { readPlanFile } from './change-plan.js';
+import { projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
 import { readFormalBaseline } from './model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from './model/index-map.js';
@@ -32,6 +32,7 @@ import {
 export interface CompileChangeOptions {
   /** Pre-parsed Semantic Model; avoids re-reading the four partitions. */
   base?: ParsedModel;
+  plan?: Awaited<ReturnType<typeof projectChangePlan>>;
   allowAlreadyApplied?: boolean;
   onYamlWarning?: (issue: ChangeDiagnostic) => void;
   deltaFiles?: ReadonlyMap<string, string>;
@@ -52,8 +53,7 @@ function fingerprint(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
 }
 
-async function readChangeTitle(projectRoot: string, changeName: string): Promise<string> {
-  const proposal = await readPlanFile(changeRoot(projectRoot, changeName), 'proposal.md').catch(() => '');
+function changeTitle(proposal: string, changeName: string): string {
   const heading = proposal.match(/^#\s+(?:Change:\s+)?(.+)$/im);
   return heading?.[1].trim() || changeName;
 }
@@ -416,7 +416,9 @@ export async function compileChangeDelta(
     ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
       target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
     : [];
+  const plan = options.plan ?? await projectChangePlan(changeRoot(projectRoot, changeName), ['proposal.md']);
   const diagnostics = [
+    ...plan.diagnostics,
     ...formalIssues.map(item => toChangeDiagnostic(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' })),
@@ -480,7 +482,7 @@ export async function compileChangeDelta(
       return (host, title) => sections.get(host)?.has(title) || (mayOmitSection(host, title) ? undefined : false);
     },
     compiled: {
-      title: await readChangeTitle(projectRoot, changeName),
+      title: changeTitle(plan.plans.find(file => file.path === 'proposal.md')?.content ?? '', changeName),
       formalFingerprint,
       changeFingerprint,
       target: formalIssues.some(item => item.level === 'ERROR') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,

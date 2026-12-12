@@ -93,12 +93,24 @@ describe('Record results and diagnostics', () => {
     expect(update.repair.fragment).toBe('decision: invalid');
     await fs.writeFile(file, 'entries:\n  remove: [unknown]\n');
     expect(JSON.parse((await invoke('update')).stderr)).not.toHaveProperty('repair');
-    for (const prefix of ['context: build\n', '']) {
-      await fs.writeFile(file, prefix + 'entries: [{identity: A, content: private}]');
+    for (const [source, fragment] of [
+      ['context: build\nentries: [{content: private}]', 'context: build'],
+      ['entries: [{content: private}]', 'entries: ['],
+      ['entries: # private\n  - content: secret', 'entries:'],
+      ['schemaVersion: 4\nrelatedIdentities: [a]\nentries: [{content: private}]', 'schemaVersion: 4'],
+    ]) {
+      await fs.writeFile(file, source);
       const missing = await invoke('create');
-      expect(JSON.parse(missing.stderr).repair).toMatchObject({ scope: 'uncertain', fragment: expect.any(String) });
-      expect(missing.stderr).not.toContain('private');
+      expect(JSON.parse(missing.stderr)).toMatchObject({
+        message: expect.stringContaining('root mapping, lines 1–' + source.split('\n').length),
+        repair: { scope: 'uncertain', fragment },
+      });
+      expect(missing.stderr).not.toMatch(/private|secret/);
     }
+    await fs.writeFile(file, 'schemaVersion: 4\ncontext: build\nentries:\n  - identity: A\n    nature: normative\n    content: keep # private');
+    const missingDecision = await invoke('create');
+    expect(JSON.parse(missingDecision.stderr).repair).toMatchObject({ scope: 'uncertain', fragment: expect.stringContaining('content: keep') });
+    expect(missingDecision.stderr).not.toContain('private');
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nentries: [\n');
     const createError = JSON.parse((await invoke('create')).stderr);
     expect(createError.repair.fragment).toBe('entries: [');
@@ -120,6 +132,14 @@ describe('Record results and diagnostics', () => {
       await fs.writeFile(file, valid.replace(original, field + ' # private').replaceAll('\n', eol));
       const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
       expect(JSON.parse(result.stderr).repair.fragment).toBe(field);
+      expect(result.stderr).not.toContain('private');
+    }
+    for (const decision of ['decision:\n      - bad # private', '']) {
+      const damaged = valid.replace('decision: accepted', decision);
+      await fs.writeFile(file, damaged.replaceAll('\n', eol));
+      const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+      const { repair } = JSON.parse(result.stderr);
+      expect(repair.fragment).toContain(decision ? 'decision:' : 'identity: A');
       expect(result.stderr).not.toContain('private');
     }
     const source = 'entries: {upsert: [{identity: A, nature: normative, decision: invalid, content: original}, {identity: B, content: private}]}';

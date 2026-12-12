@@ -1,4 +1,4 @@
-import { unclosedFlow } from './yaml-diagnostic.js';
+import { unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, type Document, type Pair } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
@@ -21,7 +21,7 @@ export function failureFragment(source: string, document: Document, offset: numb
     Pair(_, pair) {
       if (!isNode(pair.key) || !pair.key.range) return;
       const [from, keyEnd] = pair.key.range;
-      const to = isNode(pair.value) ? pair.value.range?.[1] : keyEnd;
+      const to = yamlValueEnd(pair.value) ?? keyEnd;
       if (from === keyEnd || from > offset || !to || to < offset) return;
       if (from >= start && to <= start + line.length) {
         fragment = source.slice(from, to);
@@ -94,5 +94,5 @@ export function fieldFragment(source: string, document: Document, parts: readonl
     } else break;
   }
   if (!node?.range) return failureFragment(source, document, start);
-  return source.slice(start, node.range[1]).trimEnd();
+  return source.slice(start, yamlValueEnd(node) ?? node.range[1]).trimEnd();
 }

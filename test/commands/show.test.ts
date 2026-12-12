@@ -35,6 +35,22 @@ describe('top-level show command', () => {
     expect(result.stderr).not.toContain('xirang change show');
   });
 
+  it.each(['proposal.md', 'design.md', 'tasks.md'])('reports damaged %s instead of a partial review', async file => {
+    await fs.writeFile(path.join(changesDir, 'demo', file), Buffer.from('first\r\nbad\xff\nprivate', 'latin1'));
+    const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
+    expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+    const repair = { scope: 'base64', fragment: Buffer.from('bad\xff', 'latin1').toString('base64'),
+      agentPrompt: expect.any(String), template: expect.any(String) };
+    expect(JSON.parse(result.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
+    if (file === 'proposal.md') {
+      const plain = await runCLI(['show', 'demo'], { cwd: testDir });
+      expect(plain).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(plain.stderr).toContain(repair.fragment);
+      const summary = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
+      expect(JSON.parse(summary.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
+    }
+  });
+
   it('projects complete source-file model text and existing plan files for review', async () => {
     await writeProjectModel(testDir, minimalModel({
       relationshipKinds: [{ identity: 'invokes' }],
