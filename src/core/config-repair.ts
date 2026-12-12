@@ -1,5 +1,5 @@
 import { unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
-import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, type Document, type Pair } from 'yaml';
+import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, Pair, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
 
@@ -61,23 +61,33 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
 }
 
 /** Find the source of a converted field, including values inherited from YAML merge maps. */
-function sourcePair(document: Document, node: unknown, key: PropertyKey, seen = new Set<unknown>()): Pair | undefined {
+function sourcePair(document: Document, node: unknown, key: PropertyKey, seen = new Set<unknown>(), merged = false): Pair | undefined {
   if (isAlias(node)) node = node.resolve(document);
   if (!isMap(node) || seen.has(node)) return;
   seen.add(node);
-  for (const pair of node.items) {
-    const name = isAlias(pair.key) ? pair.key.resolve(document) : pair.key;
-    if (isScalar(name) && String(name.value ?? '') === String(key)) return pair;
+  // Direct YAML maps stringify collection keys in flow style. Merge sources first become JS Maps.
+  for (let i = node.items.length - 1; i >= 0; i--) {
+    const pair = node.items[i];
+    if (!isNode(pair.key)) continue;
+    if (isScalar(pair.key)) {
+      if (String(pair.key.value ?? '') === String(key)) return pair;
+      continue;
+    }
+    const probe = new YAMLMap();
+    probe.items = [new Pair(pair.key)];
+    try {
+      const converted = probe.toJS(document, { mapAsMap: merged });
+      const name = merged ? String(converted.keys().next().value) : Object.keys(converted)[0];
+      if (name === String(key)) return pair;
+    } catch { return; }
   }
   for (const pair of node.items) {
     if (!isScalar(pair.key) || pair.key.source !== '<<') continue;
     for (const map of isSeq(pair.value) ? pair.value.items : [pair.value]) {
-      const match = sourcePair(document, map, key, seen);
+      const match = sourcePair(document, map, key, seen, true);
       if (match) return match;
     }
   }
-  // A complex key has been converted to a string by YAML; do not quote a sibling instead.
-  return node.items.find(pair => isCollection(pair.key));
 }
 
 /** Slice the original pair or sequence item. Hook names and extension keys may contain dots. */
@@ -88,7 +98,7 @@ export function fieldFragment(source: string, document: Document, parts: readonl
     if (isAlias(node)) node = node.resolve(document) ?? null;
     if (isMap(node)) {
       const pair = sourcePair(document, node, key);
-      if (!pair || !isNode(pair.key)) return failureFragment(source, document, start);
+      if (!pair || !isNode(pair.key)) return;
       start = pair.key.range?.[0] ?? start;
       node = isNode(pair.value) ? pair.value : null;
     } else if (isSeq(node)) {

@@ -296,6 +296,26 @@ describe('config command integration', () => {
     expect(text.stderr).not.toContain('personal-note');
   });
 
+  it.each(['project', 'check'])('config %s matches each converted YAML key to its own source', async command => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    const fields = ['[a, b]\n: FIRST', '[c, d]\n: SECOND', '{one: two}\n: THIRD'];
+    fs.writeFileSync(file, fields.map(field => '? ' + field + ' # private\n').join(''));
+    const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+    expect(result.exitCode).toBe(command === 'project' ? 0 : 1);
+    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(issues.flatMap(issue => issue.repair ? [issue.repair.fragment] : [])).toEqual(fields);
+  });
+
+  it('keeps distinct collection keys from successive YAML merge sources', async () => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, '%YAML 1.1\n---\n<<: [{? [a, b]: FIRST}, {? [c,d]: SECOND}]\n');
+    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(issues.flatMap(issue => issue.repair ? [issue.repair.fragment] : [])).toEqual(['[a, b]: FIRST', '[c,d]: SECOND']);
+  });
+
   it.each(['*missing', 'extensions: [private, *missing]', 'extensions:\n  - *missing', 'context:\n  *missing', 'hooks:\n  apply.before:\n    - *missing'])(
     'isolates an unresolved alias outside a single-line pair in %s', async source => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

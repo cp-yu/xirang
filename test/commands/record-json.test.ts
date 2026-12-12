@@ -57,6 +57,26 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse(result.stderr).message).toContain('filename');
   });
 
+  it('distinguishes missing baseline blocks from missing closing markers across readers', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    const marker = '<!-- XIRANG:SEMANTIC_MODEL_BASELINE';
+    for (const [source, fragment] of [[valid.split(marker)[0], undefined], [valid.split('-->')[0], marker]] as const) {
+      await fs.writeFile(file, source);
+      for (const action of ['show', 'validate']) {
+        const result = await runCLI(['record', action, 'design.md', '--json'], { cwd: root });
+        expect(result.exitCode).toBe(1);
+        const { message, repair } = JSON.parse(result.stderr);
+        expect(message).toContain('Missing Semantic Model baseline block');
+        expect(repair.fragment).toBe(fragment);
+        expect(repair.agentPrompt).toContain('xirang record repair');
+        expect(() => parseDesignRecord(repair.template)).not.toThrow();
+      }
+      expect(await fs.readFile(file, 'utf8')).toBe(source);
+    }
+  });
+
   it('limits the source excerpt to the broken field or its containing entry across readers', async () => {
     await create();
     const file = path.join(root, '.xirang/records/design.md');

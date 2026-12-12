@@ -44,6 +44,26 @@ describe('quality single-file protocol', () => {
 
   afterEach(async () => removeTempDir(root));
 
+  it.runIf(process.platform !== 'win32')('classifies uncommitted links by their own Git path', async () => {
+    const proposal = path.join(changeDir, 'proposal.md');
+    const records = path.join(root, '.xirang', 'records');
+    await fs.mkdir(records);
+    const record = path.join(records, 'ours.md');
+    await fs.writeFile(record, boundRecord('c1', 'ours'));
+    await fs.writeFile(proposal, 'proposal');
+    await fs.symlink(proposal, path.join(root, 'external'));
+    await git('add', 'external');
+    await fs.symlink(record, path.join(root, 'external-record'));
+    await fs.symlink(path.join(root, 'source.ts'), path.join(changeDir, 'internal'));
+    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({
+      code: 'DIRTY_BASELINE', diagnostics: [{ path: 'external' }, { path: 'external-record' }],
+    });
+    await git('restore', '--staged', '--', 'external');
+    await fs.unlink(path.join(root, 'external'));
+    await fs.unlink(path.join(root, 'external-record'));
+    expect((await recordBaseline(root, changeDir)).baseCommit).toBe(commit);
+  });
+
   it('excludes only Records routed to this Change', async () => {
     const records = path.join(root, '.xirang', 'records');
     await fs.mkdir(records);

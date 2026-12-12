@@ -44,11 +44,6 @@ export async function dirtyPaths(cwd: string, ownLock?: string): Promise<string[
   return output.split('\0').filter(item => item && (!ownLock || item !== '?? ' + ownLock)).map(item => item.slice(3));
 }
 
-async function dirtyAbsolutePaths(root: string): Promise<Array<{ name: string; absolute: string }>> {
-  const checkoutRoot = await canonicalPath(root);
-  return Promise.all((await dirtyPaths(root)).map(async name => ({ name, absolute: await canonicalPath(path.resolve(checkoutRoot, name)) })));
-}
-
 export async function recordBaseline(projectRoot: string, changeDir: string, includeDirty = false) {
   const record = await transactQualityRecord(changeDir, async current => {
     const checkout = await checkoutIdentity(projectRoot);
@@ -64,8 +59,12 @@ export async function recordBaseline(projectRoot: string, changeDir: string, inc
       const records = await listBoundRecords(projectRoot, path.basename(changeDir));
       const canonicalChange = await canonicalPath(changeDir);
       const allow = new Set(await Promise.all(records.map(r => canonicalPath(r.absolutePath))));
-      const other = (await dirtyAbsolutePaths(checkout.checkoutRoot)).filter(({ absolute }) => !pathIsWithin(canonicalChange, absolute) && !allow.has(absolute));
-      if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other.map(({ name }) => name)), other.map(({ name }) => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
+      // Git reports the link itself as the uncommitted entry. Keep its checkout-relative identity.
+      const other = (await dirtyPaths(checkout.checkoutRoot)).filter(name => {
+        const absolute = path.resolve(checkout.checkoutRoot, name);
+        return !pathIsWithin(canonicalChange, absolute) && !allow.has(absolute);
+      });
+      if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other), other.map(name => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
     }
     const baseline = { ...checkout, baseCommit: (await gitOutput(projectRoot, ['rev-parse', '--verify', 'HEAD^{commit}'])).trim() };
     return { ...current, baseline };

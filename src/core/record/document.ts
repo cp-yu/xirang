@@ -229,10 +229,14 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
   const markerIndex = body.indexOf(marker);
   const close = `\n${BASELINE_CLOSE}\n`;
   if (markerIndex < 0 || !body.endsWith(close)) {
-    const lines = body.trimEnd().split('\n');
-    const opening = lines.findIndex(line => line.startsWith('<!--') || line.startsWith('modelState:'));
-    const line = bodyStartLine + (markerIndex < 0 && opening >= 0 ? opening : lines.length - 1);
-    throw recordFormatError(new RecordDocumentError('MALFORMED_DOCUMENT', 'Missing Semantic Model baseline block'), content, location, recordTemplate('document'), REPAIR_USAGE, line, line);
+    const lines = body.split('\n');
+    const opening = lines.findIndex(line => line.startsWith(BASELINE_OPEN) || line.startsWith('modelState:'));
+    const closing = lines.findIndex((line, index) => index > opening && line.trimEnd() === BASELINE_CLOSE);
+    const index = markerIndex >= 0 && closing >= 0 ? closing : opening;
+    const at = index < 0 ? location : location + ':' + (bodyStartLine + index);
+    const error = new RecordDocumentError('MALFORMED_DOCUMENT', at + ': Missing Semantic Model baseline block');
+    error.repair = artifactRepair(lines[index], recordTemplate('document'), REPAIR_USAGE, index < 0 ? undefined : 'uncertain');
+    throw error;
   }
   const payloadYaml = body.slice(0, markerIndex);
   const markerLine = bodyStartLine + payloadYaml.split('\n').length;

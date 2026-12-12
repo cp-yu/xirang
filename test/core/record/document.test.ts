@@ -29,6 +29,17 @@ const document: DesignRecordDocument = {
 };
 
 describe('已确认设计记录', () => {
+  it.each([true, false])('omits unrelated payload when the baseline block is missing (structure %s)', structure => {
+    const source = renderDesignRecord(document).split(structure ? '<!-- XIRANG:' : 'structure:')[0];
+    let failure;
+    try { parseDesignRecord(source, 'design.md'); } catch (error) { failure = error; }
+    expect(failure).toMatchObject({
+      message: 'design.md: Missing Semantic Model baseline block',
+      repair: { agentPrompt: expect.stringContaining('xirang record repair'), template: expect.stringContaining('SEMANTIC_MODEL_BASELINE') },
+    });
+    expect(failure).not.toHaveProperty('repair.fragment');
+  });
+
   it('以条目与结构两部分往返，保留顺序、多行内容与部分字段声明', () => {
     expect(normalizeRecordPayload(payload)).toEqual(payload);
     expect(parseDesignRecord(renderDesignRecord(document))).toEqual(document);
