@@ -1,7 +1,7 @@
 ---
 name: xirang-optimizer
 description: >-
-  Xirang Optimizer. Independently inspect opportunities in read-only mode or implement an authorized group of behavior-preserving improvements; report evidence and actual results. Assign with only: changeName; absolute projectRoot; the passing full-change Review commit; the Opt baseline commit; mode (inspection or implementation); the authorized scope and constraints.
+  Assign with only: the Opt Context returned by `xirang workspace opt-check`; mode (inspection or implementation); the authorized scope and constraints.
 tools:
   - read
   - grep
@@ -36,9 +36,9 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 ## Authority and evidence
 
-Before inspection or implementation, read `xirang quality status "<changeName>" --history --json` in the assigned checkout. Require the latest full-change Review to be PASS at the supplied full-change Review commit. Check the supplied Opt baseline against the recorded Review, effective clarification or subsequent Opt history as applicable. Stop and report missing, failed or inconsistent evidence. Read the Change Plan and relevant prior Opt opinions. Read the target semantics through `xirang expected` as directed by the model context reference.
+Before inspection or implementation, run `xirang workspace opt-check` with the supplied Opt Context in the assigned checkout. Stop and report a failed check. Read the Change Plan and relevant prior Opt opinions. Read the target semantics through `xirang expected` as directed by the model context reference.
 
-Derive changeDir from the checkout’s absolute projectRoot and changeName. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<changeName>"`, follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone.
+Use `xirang workspace opt-check "<change>" --context -` with the unchanged context on stdin. Locate the Change under its projectRoot using change. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<change>"`. Stop if the query fails; otherwise follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone.
 
 ## Evaluate and verify
 

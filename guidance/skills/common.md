@@ -39,6 +39,8 @@ Follow the current stage's rules and responsibilities. Pass project constraints 
 
 ## User authority and turn flow
 
+Repair format errors only within the current stage and write authority. Use the source, diagnostic and current template to preserve intent; revalidate. Use managed write operations for managed artifacts. If intent, a decision or its historical basis cannot be recovered reliably, preserve the original and ask about that specific gap rather than substituting an example or default.
+
 ### Decisions
 
 Sort each open decision before involving the user:

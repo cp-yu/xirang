@@ -1,4 +1,4 @@
-import { ArtifactError, repairSuffix } from '../core/artifact-repair.js';
+import { ArtifactError, repairSuffix, type ArtifactRepair } from '../core/artifact-repair.js';
 import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
@@ -291,8 +291,8 @@ program
     try {
       await statusCommand(options);
     } catch (error) {
-      diagnostic((error as Error).message);
-      process.exit(1);
+      diagnostic((error as Error).message, 'COMMAND_ERROR', options.json, (error as { repair?: ArtifactRepair }).repair);
+      process.exitCode = 1;
     }
   });
 

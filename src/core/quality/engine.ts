@@ -312,15 +312,12 @@ async function isChainEnd(projectRoot: string, choices: Clarification[], commit:
 }
 
 /** List can only project a single unambiguous basis and clarification chain. */
-export function latestEffectiveClarification(reviews: readonly ReviewPayload[]): Clarification | undefined;
-export function latestEffectiveClarification(reviews: readonly ReviewPayload[], projectRoot: string, opt?: QualityRecord['opt']): Promise<Clarification | undefined>;
-export function latestEffectiveClarification(reviews: readonly ReviewPayload[], projectRoot?: string, opt?: QualityRecord['opt']) {
+export async function latestEffectiveClarification(reviews: readonly ReviewPayload[], projectRoot: string, opt?: QualityRecord['opt']): Promise<Clarification | undefined> {
   const first = opt?.disposition === 'delivered' ? opt.opinions[0] : undefined;
   const selected = opt?.disposition === 'not_performed' ? opt.reviewedCommit : first?.reviewedCommit;
   const bases = new Set(reviews.filter((r): r is ReviewerOpinion => fullChangePass(r, selected)).map(r => r.reviewContext.commit));
   const choices = bases.size === 1 ? clarifications(reviews, [...bases][0]) : [];
-  if (first) return Promise.resolve(choices.find(item => item.commit === first.baseCommit));
-  if (!projectRoot) return choices.length === 1 ? choices[0] : undefined;
+  if (first) return choices.find(item => item.commit === first.baseCommit);
   return uniqueChainEnd(projectRoot, choices);
 }
 

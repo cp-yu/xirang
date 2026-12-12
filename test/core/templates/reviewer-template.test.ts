@@ -24,7 +24,7 @@ describe('reviewer subagent template', () => {
   it('excludes main-Agent clarification from Reviewer delegation and output', () => {
     const prompt = getReviewerSubagentTemplate().prompt;
     const [schema] = markdownCodeBlocks(prompt, 'json').map(block => JSON.parse(block));
-    expect(schema.properties.reviewKind.enum).toEqual(['full-change', 'incremental']);
+    expect(schema.properties.reviewContext.properties.reviewKind.enum).toEqual(['full-change', 'incremental']);
     expect(schema.additionalProperties).toBe(false);
     expect(schema.properties).not.toHaveProperty('basedOn');
   });

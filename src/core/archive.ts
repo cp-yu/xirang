@@ -286,7 +286,7 @@ export class ArchiveCommand {
           throw new Error(`Active Change '${changeName}' changed before archiving; verify and retry.`);
         }
         await ensureUnoccupied();
-        const records = await listBoundRecords(projectRoot, changeName!, message => diagnostic(message, 'INVALID_RECORD_ROUTING', options.json));
+        const records = await listBoundRecords(projectRoot, changeName!, (message, _filename, repair) => diagnostic(message, 'INVALID_RECORD_ROUTING', options.json, repair));
         const boundRecords = records.map(record => record.absolutePath);
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
         if (checkout) await checkArchivePaths(checkout, changeDir, boundRecords);
