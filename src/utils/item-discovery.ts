@@ -1,3 +1,4 @@
+import { assertChangesRoot } from '../core/change-plan.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { XIRANG_DIR_NAME } from '../core/config.js';
@@ -7,6 +8,7 @@ import { isUnreadableUnit, type ParsedModel } from '../core/model/parser.js';
 
 export async function getActiveChangeIds(root: string = process.cwd()): Promise<string[]> {
   const changesPath = path.join(root, XIRANG_DIR_NAME, 'changes');
+  assertChangesRoot(changesPath);
   try {
     const entries = await fs.readdir(changesPath, { withFileTypes: true });
     const result: string[] = [];
@@ -14,8 +16,7 @@ export async function getActiveChangeIds(root: string = process.cwd()): Promise<
       if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'archive') continue;
       const proposalPath = path.join(changesPath, entry.name, 'proposal.md');
       try {
-        await fs.access(proposalPath);
-        result.push(entry.name);
+        if ((await fs.lstat(proposalPath)).isFile()) result.push(entry.name);
       } catch {
         // skip directories without proposal.md
       }

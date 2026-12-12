@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "status-required-corrections",
-  "revision": 2,
+  "revision": 3,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -25,6 +25,20 @@
         "QUESTION [design D1：“字段解析不能把代码示例当任务”] — Markdown 的代码跨度、注释和普通文字可以任意组合，无法逐个穷举。建议以 Markdown 解析器给出的节点及源码区间作为有限边界：只在实际列表项或普通文字区域检查任务标记，不从代码、注释内部恢复任务含义。上述跨行代码加尾随说明的误报在这一边界内仍属于已确认缺陷。"
       ],
       "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "0ce231f89ece596e38a646afdd9c551be1faf4f2",
+      "result": "FAIL",
+      "summary": "复核了 315844b620d202d61a9e8402c4c03f86278b349f 的全部七项 CRITICAL 和两项已裁决 QUESTION。编号规范、缺失前置制品阻断、Seal 不可解析时的列表隔离、命令集中与 experimental 帮助标识已成立。Markdown 正文识别、注释后正文、受管链接和非交互颜色仍存在可复现缺口。首尾 review-check 返回相同 HEAD，工作树未改变；新实现仅在隔离样本上检查，未改动活动 Quality 或配置。",
+      "findings": [
+        "CRITICAL [tasks-document / 任务与处置：普通正文中的错误缩进标记不得被吞掉] — src/core/parsers/task-structure.ts:100–120 只检查 paragraph 的直接 text 子节点，遗漏 strong、emphasis 内实际属于普通正文的 text 节点。隔离样本中，已完成任务的 Verify 内容为 `**Check all\\n          - [ ] pending**` 时，Markdown 明确将复选框所在源码区间解析为 strong 下的 text，但 validateTaskStructure、普通及选集 reviewTaskIssues 均通过。错误缩进的 Contract、Verify、Skip 同样漏检；即使提供明确否定该 Contract 的 lookup 也通过。对 G/R 描述、Verify、子项、父子 Skip、LF/CRLF/CR 均复现。去掉强调格式后四类错误均正确拒绝，代码和有前置正文的注释示例正常。test/core/parsers/task-structure.test.ts:142–160 只覆盖直接文本和代码、注释，没有保护嵌套普通文本。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；属于同一保证的修正不完整，旧提交亦可复现。",
+        "CRITICAL [tasks-document / Key Acceptance Cases：跨行 HTML 注释后接普通说明仍合法] — src/core/parsers/task-structure.ts:51–57、120、142–145、164–169、182–200 把截取后的字段内容重新作为独立 Markdown 文档解析，改变了原段落的节点语境。例如 `- [x] R1: <!-- note\\n        - [ ] ignored --> Preserve the existing rule` 在原列表项内确有注释后的 text 节点，但被判为描述为空，普通和选集送审均拒绝。G/R 描述、Verify、子项及父子 Skip 均复现；仅有注释仍正确拒绝，在注释前加普通文字或改用跨行代码则正常。test/core/parsers/task-structure.test.ts:152–160 固定在示例前加 Explain，无法检出这种误拒。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；原误报机制已部分修正，但原保证仍有遗漏。",
+        "CRITICAL [design D5：任务读取和进度投影不得经过受管链接] — src/core/parsers/task-structure.ts:64–74 只检查 Change 目录与任务文件本身；src/core/artifact-graph/change-context.ts:56–69 在仅核对末级目录后即规范化路径，src/core/artifact-graph/outputs.ts:19–28 也只检查输出文件。以只读内存文件系统样本分别模拟 .xirang、changes 为链接，status --no-quality、列表进度、单项和批量 validate 均读取任务样本并回显其首行；list --json 即使稍后由 Quality 路径检查拒绝，也已输出任务诊断。直接 tasks.md 链接和 Change 目录链接则已正确挡住。归档 src/core/archive.ts:229、Expected 写回 src/core/expected-model-writeback.ts:27–38、84–90 另有祖先检查；受审提交读取 src/commands/workspace.ts:46–55 也检查 Git 文件模式。test/commands/artifact-workflow.test.ts:460–482 仅覆盖末级文件链接，不能保护受管祖先。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；路径保证修正不完整。",
+        "CRITICAL [design D5：所有任务读取不得跟随受管文件链接或投影外部内容] — src/commands/show.ts:77–83 和 src/core/view.ts:378–389、418 仍绕开共享任务读取器，直接 readFile 后加入 plans 或 changePlan。对同一组隔离样本模拟 tasks.md 为链接时，show --review --json 和 buildViewRuntimeSnapshot 均取到并返回样本原文；status、列表、validate 对同一末级链接均未读取。上述两个入口在 changes 祖先为链接时也读到了样本。src/core/change-compiler.ts:358–368 与 src/core/model/parser.ts:513–574 的差量读取仅检查语义分区，不负责这些计划文件，因此不会替上述入口挡住任务链接。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；属于先前检查范围遗漏的同一受管读取保证。",
+        "CRITICAL [artifact-workflow-commands / Business Logic：非交互调用不得输出 ANSI 颜色] — src/commands/workflow/shared.ts:17–35、41–50 仅用 stdout.isTTY 与 NO_COLOR 判断，未覆盖 src/utils/interactive.ts:22–27 定义的 XIRANG_INTERACTIVE=0、CI 和 stdin 非 TTY。用实际 status --change c1 --no-quality --no-records 在隔离 fixture 的伪终端运行，这三种非交互情形均仍输出 ANSI，CI 样本使用 FORCE_COLOR=1；普通管道即使 FORCE_COLOR=1、NO_COLOR=yes 或空值、--no-color 和 JSON 路径已正确无颜色。src/cli/index.ts:37–44 对 --no-color 的处理正常。仅验证 stdout 管道会放过现存回归。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；原管道和 NO_COLOR 问题已修正，非交互保证仍未完整落实。"
+      ],
+      "recordedRevision": 3
     }
   ],
   "opt": null,

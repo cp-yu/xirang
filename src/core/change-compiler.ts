@@ -1,7 +1,6 @@
 import { attachModelRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
+import { readPlanFile } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
 import { readFormalBaseline } from './model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from './model/index-map.js';
@@ -54,7 +53,7 @@ function fingerprint(value: unknown): string {
 }
 
 async function readChangeTitle(projectRoot: string, changeName: string): Promise<string> {
-  const proposal = await fs.readFile(path.join(changeRoot(projectRoot, changeName), 'proposal.md'), 'utf8').catch(() => '');
+  const proposal = await readPlanFile(changeRoot(projectRoot, changeName), 'proposal.md').catch(() => '');
   const heading = proposal.match(/^#\s+(?:Change:\s+)?(.+)$/im);
   return heading?.[1].trim() || changeName;
 }

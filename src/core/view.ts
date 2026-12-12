@@ -1,3 +1,4 @@
+import { assertChangesRoot, projectChangePlan } from './change-plan.js';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -190,6 +191,7 @@ function runtimeFingerprint(value: unknown): string {
 
 export async function listActiveChanges(projectRoot: string): Promise<string[]> {
   const changesDir = path.join(projectRoot, XIRANG_DIR_NAME, 'changes');
+  assertChangesRoot(changesDir);
   const entries = await fs.readdir(changesDir, { withFileTypes: true }).catch(() => []);
   return entries
     .filter(entry => entry.isDirectory() && entry.name !== 'archive' && !entry.name.startsWith('.'))
@@ -376,17 +378,8 @@ async function buildChangeDerivedView(
     const runtime = runtimeProjectionFor(comparisonUnavailable ? undefined : compiledDelta.base.model,
       target, compiled.valid || comparisonUnavailable, projection);
     const changeRoot = path.join(projectRoot, XIRANG_DIR_NAME, 'changes', change);
-    const planFiles = ['design.md', 'proposal.md', 'tasks.md'] as const;
-    const planResults = await Promise.allSettled(
-      planFiles.map(file =>
-        fs.readFile(path.join(changeRoot, file), 'utf8')
-          .then(content => [file, content] as const),
-      ),
-    );
-    const changePlan: Record<string, string> = {};
-    for (const result of planResults) {
-      if (result.status === 'fulfilled') changePlan[result.value[0]] = result.value[1];
-    }
+    const plans = await projectChangePlan(changeRoot);
+    const changePlan = Object.fromEntries(plans.map(file => [file.path, file.content]));
     return {
       change,
       label: change,

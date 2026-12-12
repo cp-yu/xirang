@@ -1,5 +1,5 @@
 import { diagnostic } from '../utils/output.js';
-import { promises as fs } from 'fs';
+import { projectChangePlan, readPlanFile } from '../core/change-plan.js';
 import path from 'path';
 import { compileChange, compileChangeDelta } from '../core/change-compiler.js';
 import { serializeSemanticModel } from '../core/model/serializer.js';
@@ -46,6 +46,7 @@ export class ShowCommand {
       return;
     }
 
+    const changeDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', itemName);
     if (options.review && options.json) {
       const result = await compileChangeDelta(process.cwd(), itemName);
       const compiled = result.compiled;
@@ -74,19 +75,13 @@ export class ShowCommand {
           after: [...paths].map(file => after.get(file)?.toString('utf8') ?? '').join('\n\n'),
         };
       });
-      const changeDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', itemName);
-      const plans = [];
-      for (const file of ['proposal.md', 'design.md', 'tasks.md']) {
-        const content = await fs.readFile(path.join(changeDir, file), 'utf8').catch(() => undefined);
-        if (content !== undefined) plans.push({ path: file, content });
-      }
+      const plans = await projectChangePlan(changeDir);
       console.log(JSON.stringify({ ...common, sources, plans }));
       return;
     }
 
     if (!options.json) {
-      const proposalPath = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', itemName, 'proposal.md');
-      const content = await fs.readFile(proposalPath, 'utf-8');
+      const content = await readPlanFile(changeDir, 'proposal.md');
       console.log(content);
       return;
     }

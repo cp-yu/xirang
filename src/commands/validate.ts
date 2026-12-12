@@ -1,3 +1,4 @@
+import { readChangeTasks } from '../core/change-plan.js';
 import { attachModelRepair } from '../core/model/repair.js';
 import { repairSuffix, type ArtifactRepair } from '../core/artifact-repair.js';
 import { isUtf8 } from 'node:buffer';
@@ -20,7 +21,7 @@ import { isFormalLocationIssue } from '../core/model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from '../core/model/index-map.js';
 import { DIAGNOSTIC_UNIT, type ModelDiagnostic } from '../core/model/types.js';
 import { conciseDiffEntries, renderChangeDiff } from '../core/change-diff-renderer.js';
-import { readChangeTasks, validateTaskStructure } from '../core/parsers/task-structure.js';
+import { validateTaskStructure } from '../core/parsers/task-structure.js';
 
 function taskCoverageWarnings({ base, delta }: CompiledDelta, references: ReadonlySet<string>): ValidationIssue[] {
   const removedElements = new Set(delta.entries

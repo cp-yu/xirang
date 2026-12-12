@@ -1,3 +1,4 @@
+import { assertChangesRoot } from './change-plan.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { compileChange, readFormalSemanticModel } from './change-compiler.js';
@@ -71,6 +72,7 @@ export class ListCommand {
     const { sort = 'recent', json = false, long = false } = options;
     const changesDir = path.join(targetPath, XIRANG_DIR_NAME, 'changes');
 
+    assertChangesRoot(changesDir);
     try {
       await fs.access(changesDir);
     } catch {

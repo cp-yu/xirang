@@ -1,3 +1,4 @@
+import { readChangeTasks } from '../core/change-plan.js';
 import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -9,7 +10,7 @@ import {
 } from '../core/artifact-graph/index.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import { reportTaskIssue, taskProgress, type TaskProgress } from '../utils/task-progress.js';
-import { readChangeTasks, validateTaskStructure, type TaskStructureIssue } from '../core/parsers/task-structure.js';
+import { validateTaskStructure, type TaskStructureIssue } from '../core/parsers/task-structure.js';
 import { listBoundRecords } from '../core/record/workspace.js';
 import { readQualityCompletion } from '../core/quality/state.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './workflow/shared.js';

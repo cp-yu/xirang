@@ -1,6 +1,7 @@
+import { readChangeTasks } from '../core/change-plan.js';
 import path from 'node:path';
 import {
-  formatTaskIssue, readChangeTasks, validateTaskStructure,
+  formatTaskIssue, validateTaskStructure,
   type TaskStructureIssue, type TaskStructureValidation,
 } from '../core/parsers/task-structure.js';
 import { diagnostic } from './output.js';

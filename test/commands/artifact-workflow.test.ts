@@ -1,3 +1,5 @@
+import { buildViewRuntimeSnapshot } from '../../src/core/view.js';
+import { isColorDisabled } from '../../src/commands/workflow/shared.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -455,6 +457,46 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       expect(JSON.parse(result.stdout)).toMatchObject({ state: 'blocked', gaps: expect.arrayContaining([
         { path: 'tasks.md', message: expect.stringMatching(/regular file/i) },
       ]) });
+    });
+
+    it('uses the full interactive policy for status colors even with terminal output', () => {
+      try {
+        vi.stubGlobal('process', { env: {}, stdin: { isTTY: true }, stdout: { isTTY: true } });
+        expect(isColorDisabled()).toBe(false);
+        process.env.CI = '1';
+        expect(isColorDisabled()).toBe(true);
+        delete process.env.CI;
+        process.env.XIRANG_INTERACTIVE = '0';
+        expect(isColorDisabled()).toBe(true);
+        delete process.env.XIRANG_INTERACTIVE;
+        process.stdin.isTTY = false;
+        expect(isColorDisabled()).toBe(true);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it.each(['.xirang', '.xirang/changes', '.xirang/changes/linked'])('rejects %s links before canonicalizing the Change', async relative => {
+      await createTestChange('linked', ['proposal', 'design', 'semantic-delta', 'tasks']);
+      const managed = path.join(tempDir, relative);
+      const target = path.join(tempDir, 'external');
+      await fs.rename(managed, target);
+      await fs.symlink(target, managed, process.platform === 'win32' ? 'junction' : 'dir');
+      await expect(loadWorkflowStatus(tempDir, 'linked', false, false)).rejects.toThrow('INVALID_CHANGE_DIRECTORY');
+    });
+
+    it.skipIf(process.platform === 'win32')('projects regular plans and omits linked content from both review and browser', async () => {
+      await fs.cp(path.resolve('test/fixtures/tmp-init'), tempDir, { recursive: true });
+      const changeDir = path.join(changesDir, 'c1');
+      await fs.writeFile(path.join(changeDir, 'design.md'), 'local design');
+      const outside = path.join(tempDir, 'external.md');
+      await fs.writeFile(outside, 'external tasks');
+      await fs.symlink(outside, path.join(changeDir, 'tasks.md'));
+      const review = await runCLI(['show', 'c1', '--review', '--json'], { cwd: tempDir });
+      expect(review.exitCode, review.stderr).toBe(0);
+      expect(JSON.parse(review.stdout).plans.map((file: { path: string }) => file.path)).toEqual(['proposal.md', 'design.md']);
+      const plan = (await buildViewRuntimeSnapshot(tempDir)).changes.c1.changePlan;
+      expect(plan).toEqual({ 'proposal.md': expect.any(String), 'design.md': 'local design' });
     });
 
     // Creating file symlinks on Windows may require privileges not available to the runner.

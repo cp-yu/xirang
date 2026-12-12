@@ -1,4 +1,4 @@
-import * as fs from 'node:fs';
+import { assertChangeDirectory } from '../change-plan.js';
 import * as path from 'node:path';
 import { loadChangeArtifactsDefinition } from './definition.js';
 import { ArtifactGraph } from './graph.js';
@@ -55,11 +55,7 @@ export interface ChangeStatus {
 /** Loads the fixed artifact graph and completion state for a Change. */
 export function loadChangeContext(projectRoot: string, changeName: string): ChangeContext {
   const changePath = path.join(projectRoot, XIRANG_DIR_NAME, 'changes', changeName);
-  const stat = fs.lstatSync(changePath, { throwIfNoEntry: false });
-  if (stat && !stat.isDirectory()) {
-    throw new Error(`INVALID_CHANGE_DIRECTORY: ${changePath} must be a directory, not a file or symbolic link.`);
-  }
-
+  assertChangeDirectory(changePath);
   const changeDir = FileSystemUtils.canonicalizeExistingPath(changePath);
   const graph = new ArtifactGraph(loadChangeArtifactsDefinition());
   const completed = detectCompleted(graph, changeDir);

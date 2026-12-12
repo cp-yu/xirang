@@ -1,3 +1,4 @@
+import { readChangeTasks } from './change-plan.js';
 import { attachModelRepair } from './model/repair.js';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -8,7 +9,7 @@ import { renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
 import { parseUnit, readDeltaFiles } from './model/parser.js';
 import { serializeContract, serializeSemanticModel } from './model/serializer.js';
 import type { ModelElement, Section } from './model/types.js';
-import { readChangeTasks, validateTaskStructure } from './parsers/task-structure.js';
+import { validateTaskStructure } from './parsers/task-structure.js';
 import { canonicalJson } from './semantic-diff.js';
 import { Validator } from './validation/validator.js';
 import { validateChangeName } from '../utils/change-utils.js';

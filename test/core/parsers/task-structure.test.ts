@@ -159,6 +159,30 @@ describe('reviewTaskIssues', () => {
     expect(reviewTaskIssues(content + '\n        - [ ] hidden work', ['G2'])).not.toEqual([]);
   });
 
+  it.each([
+    '**Check all\n          - [ ] pending**',
+    '***Check all\r\n          - Contract: `x` / Section "Missing"***',
+    '*Check all\r          - Verify: duplicate*',
+    '[Check all\n          - Skip: hidden](https://example.org)',
+  ])('rejects misindented markers in formatted text: %s', body => {
+    const content = tasks + '  - Verify: ' + body;
+    expect(reviewTaskIssues(content, ['G2'])).toEqual([expect.stringContaining('Misindented')]);
+  });
+
+  it.each(['\n', '\r\n', '\r'])('keeps text following inline comments in every field with %j', eol => {
+    const content = [
+      '## Goals', '- [-] G1: BODY', '  - Contract: `x` / Section "S"',
+      '  - Verify: BODY', '  - Skip: BODY', '  - [-] BODY', '    - Skip: BODY',
+      '- [x] G2: BODY', '  - Contract: `x` / Section "S"', '  - Verify: BODY',
+      '## Required Corrections', '- [x] R1: BODY',
+    ].join(eol);
+    const comment = '<!-- example' + eol + '          - [ ] ignored -->';
+    const valid = content.replaceAll('BODY', comment + ' Preserve rule');
+    expect(reviewTaskIssues(valid)).toEqual([]);
+    expect(reviewTaskIssues(valid, ['G2'])).toEqual([]);
+    expect(validateTaskStructure(content.replaceAll('BODY', comment)).valid).toBe(false);
+  });
+
   it('does not treat a wrapped code span as a pending task', () => {
     const example = tasks + '  - [x] Explain `a checkbox\n        - [ ] in code`';
     expect(reviewTaskIssues(example, ['G2'])).toEqual([]);

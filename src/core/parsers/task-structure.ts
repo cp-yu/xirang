@@ -1,5 +1,3 @@
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { loadChangeArtifactsDefinition } from '../artifact-graph/definition.js';
@@ -48,30 +46,14 @@ const markdown = unified().use(remarkParse);
 type MarkdownNode = ReturnType<typeof markdown.parse>['children'][number];
 type ListItem = Extract<MarkdownNode, { type: 'list' }>['children'][number];
 
-function hasMarkdownContent(content: string): boolean {
-  const visible = (node: MarkdownNode): boolean => {
-    if (node.type === 'text' || node.type === 'inlineCode' || node.type === 'code') return node.value.trim() !== '';
-    if (node.type === 'image' || node.type === 'imageReference') return !!node.alt?.trim();
-    return 'children' in node && node.children.some(visible);
-  };
-  return markdown.parse(content).children.some(visible);
+function* leaves(node: MarkdownNode): Iterable<MarkdownNode> {
+  if ('children' in node) {
+    for (const child of node.children) yield* leaves(child);
+  } else yield node;
 }
 
 function checkbox(mark: string, line: number): Checkbox {
   return { line, state: mark === ' ' ? 'pending' : mark === '-' ? 'skipped' : 'completed' };
-}
-
-export async function readChangeTasks(changeDir: string): Promise<string | undefined> {
-  const file = path.join(changeDir, 'tasks.md');
-  try {
-    if (!(await fs.lstat(changeDir)).isDirectory() || !(await fs.lstat(file)).isFile()) {
-      throw new Error('Expected a regular file inside a real Change directory, not a symbolic link.');
-    }
-    return await fs.readFile(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  }
 }
 
 /** Undefined means an omitted source may own this Section. */
@@ -100,24 +82,36 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
   function paragraph(item: ListItem, parentId?: string): string {
     const first = item.children[0];
     if (first?.type !== 'paragraph') return '';
-    const start = item.position!.start.line;
-    const end = first.position!.end.line;
-    // A lazy continuation can hide a field. Check the dash itself, not other
-    // text sharing its line with a multiline code span or HTML comment.
-    for (let line = start + 1; line <= end; line++) {
-      const marker = /^(\s*)-\s+(?:\[[ xX-]\]|(?:Contract|Verify|Skip):)/.exec(lines[line - 1]);
-      if (!marker) continue;
-      const column = marker[1].length + 1;
-      if (first.children.some(node => {
-        if (node.type !== 'text') return false;
-        const { start, end } = node.position!;
-        return (start.line < line || (start.line === line && start.column <= column))
-          && (end.line > line || (end.line === line && end.column > column));
-      })) {
-        invalid(line, `${parentId ?? `Task on line ${start}`}: Misindented task or field in a paragraph.`);
+    const start = item.position!.start;
+    // A lazy continuation can hide a field even inside formatting. Check the
+    // dash's source range, not other text sharing a line with code or HTML.
+    for (const node of leaves(first)) {
+      if (node.type !== 'text') continue;
+      const { start: from, end } = node.position!;
+      for (let line = Math.max(start.line + 1, from.line); line <= end.line; line++) {
+        const marker = /^(\s*)-\s+(?:\[[ xX-]\]|(?:Contract|Verify|Skip):)/.exec(lines[line - 1]);
+        if (!marker) continue;
+        const column = marker[1].length + 1;
+        if ((line === from.line && column < from.column) || (line === end.line && column >= end.column)) continue;
+        invalid(line, `${parentId ?? `Task on line ${start.line}`}: Misindented task or field in a paragraph.`);
       }
     }
-    return lines.slice(start - 1, end).map((line, index) => index === 0 ? line : line.trimStart()).join('\n');
+    return content.slice(start.offset! - start.column + 1, first.position!.end.offset);
+  }
+
+  // Each body is a suffix of the original paragraph. Re-parsing that suffix
+  // alone can turn an inline HTML comment and the text after it into a block.
+  function hasMarkdownContent(item: ListItem, body: string): boolean {
+    const first = item.children[0];
+    const from = first.position!.end.offset! - body.length;
+    for (const node of leaves(first)) {
+      const { start, end } = node.position!;
+      if (end.offset! <= from) continue;
+      if (node.type === 'text' && (start.offset! < from ? content.slice(from, end.offset) : node.value).trim()) return true;
+      if (node.type === 'inlineCode' && node.value.trim()) return true;
+      if ((node.type === 'image' || node.type === 'imageReference') && node.alt?.trim()) return true;
+    }
+    return false;
   }
 
   function* children(item: ListItem, id: string) {
@@ -139,9 +133,9 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     } else if (id.startsWith('G')) references.add(identity);
   }
 
-  function readSkip(owner: Checkbox, reason: string, line: number, id: string) {
-    if (owner.state !== 'skipped' || owner.skip || !hasMarkdownContent(reason)) {
-      invalid(line, `${id}: Skip requires a skipped checkbox and a single non-empty reason.`, 'invalid-disposition');
+  function readSkip(owner: Checkbox, reason: string, item: ListItem, id: string) {
+    if (owner.state !== 'skipped' || owner.skip || !hasMarkdownContent(item, reason)) {
+      invalid(item.position!.start.line, `${id}: Skip requires a skipped checkbox and a single non-empty reason.`, 'invalid-disposition');
     } else owner.skip = reason;
   }
 
@@ -155,7 +149,7 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     for (const nested of children(item, id)) {
       const reason = paragraph(nested, id).match(SKIP_FIELD);
       const line = nested.position!.start.line;
-      if (reason) readSkip(child, reason[1], line, id);
+      if (reason) readSkip(child, reason[1], nested, id);
       else invalid(line, `${id}: Only Skip may be nested under a subtask.`);
       if (nested.children.length > 1) invalid(nested.children[1].position!.start.line, `${id}: Unexpected nesting under a subtask field.`);
     }
@@ -165,7 +159,7 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     const line = item.position!.start.line;
     const match = paragraph(item).match(TASK_ITEM);
     const prefix = goal ? 'G' : 'R';
-    if (!match || !match[2].startsWith(prefix) || !hasMarkdownContent(match[3])) {
+    if (!match || !match[2].startsWith(prefix) || !hasMarkdownContent(item, match[3])) {
       invalid(line, `Use a checkbox with ${prefix}<n>: (decimal number without leading zeros) and a non-empty description.`, goal ? 'malformed-goal' : 'malformed-correction');
       return;
     }
@@ -186,17 +180,17 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
       const contract = text.match(CONTRACT_FIELD);
       const verify = text.match(VERIFY_FIELD);
       const skip = text.match(SKIP_FIELD);
-      if (subtask && hasMarkdownContent(subtask[2]) && !RETIRED_CLASSIFICATION.test(subtask[2])) {
+      if (subtask && hasMarkdownContent(field, subtask[2]) && !RETIRED_CLASSIFICATION.test(subtask[2])) {
         parseSubtask(field, task, subtask[1]);
         continue;
       }
       if (contract) {
         hasContract = true;
         checkReference(id, at, contract[1], contract[2].trim());
-      } else if (verify && !hasVerify && hasMarkdownContent(verify[1])) {
+      } else if (verify && !hasVerify && hasMarkdownContent(field, verify[1])) {
         hasVerify = true;
       } else if (skip) {
-        readSkip(task, skip[1], at, id);
+        readSkip(task, skip[1], field, id);
       } else invalid(at, `${id}: Invalid or duplicate field or empty subtask.`);
       if (field.children.length > 1) invalid(field.children[1].position!.start.line, `${id}: Unexpected nesting under a field.`);
     }
