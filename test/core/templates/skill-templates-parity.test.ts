@@ -27,19 +27,13 @@ describe('skill templates split parity', () => {
     const rendered = generateSkillContent(template, 'PARITY-BASELINE');
 
     expect(rendered).toContain('name: "xirang-apply-change"');
-    expect(rendered).toContain('## Flow Outline');
     expect(rendered).toContain('.xirang/references/apply/implementation.md');
-    expect(rendered).toContain('Implementation loop');
-    expect(rendered).toContain('Step 3: Review');
-    expect(rendered).toContain('Step 4: Optimization');
-    expect(rendered).toContain('Step 5: Seal');
-    expect(rendered).toContain('## Apply Step 1: Preparation');
+    expect(rendered).toContain('.xirang/references/explore/return.md');
     expect(rendered).toContain('.xirang/references/quality/review.md');
-    expect(template.referenceFiles).toHaveLength(18);
+    expect(template.referenceFiles).toHaveLength(17);
     expect(template.referenceFiles?.map((file) => file.path)).toEqual(expect.arrayContaining([
       'references/debugging/diagnosis.md',
       'references/implementation/code-retirement.md',
-      'references/apply/design-revision.md',
       'references/quality/recovery.md',
       'references/quality/cli.md',
       'references/quality/optimization-failure.md',

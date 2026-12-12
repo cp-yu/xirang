@@ -281,7 +281,7 @@ program
   .description('Display artifact completion status for a change')
   .option('--change <id>', 'Change name to show status for')
   .option('--no-quality', 'Report artifacts and goals without evaluating Quality')
-  .option('--no-records', 'Skip bound Record coverage and drift checks')
+  .option('--no-records', 'Skip the bound Record list')
   .option('--json', 'Output as JSON')
   .action(async (options: StatusOptions) => {
     try {

@@ -246,6 +246,8 @@ const BASELINE_FLAT_REFERENCE_HASHES: Readonly<Record<string, string>> = {
 };
 
 const RETIRED_MANAGED_REFERENCE_HASHES: Readonly<Record<string, string>> = {
+  'apply/design-revision.md': '1979cc029a8a289b1e8d3962f38cc04265281bcb868a602467ff0518fb033f21',
+  'records/coverage.md': '415d0bcfa3f0611bf5ac28d315f2f6e23fd41d5ff68eda45935f666c8a06844d',
   'apply/isolation-branch.md': '5f8912cc551b3abe491740084ec61c011e4457df34acea4fad45f8a68a79310f',
   'apply/isolation-worktree.md': 'e83446221e14feb0124a1b8279c82db6b6a4118dc08093c654a6ae899af20bf6',
   'apply/isolation-current-branch.md': '9272eebd9cb8a3f7d182b2d84aa7120922f956ca3b4a5a3fd733130e32718c68',

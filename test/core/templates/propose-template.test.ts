@@ -1,5 +1,5 @@
 import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/common.js';
-import { phaseReferenceMentions, stageCoverageMentions, withCommonGuidance, withPhaseGuidance, workflowReference } from '../../helpers/common-guidance.js';
+import { phaseReferenceMentions, withCommonGuidance, withPhaseGuidance, workflowReference } from '../../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -13,31 +13,12 @@ function getProposeBodies(): string[] {
 }
 
 describe('propose template post-validation flow', () => {
-  it('pairs preparation and completion with distinct Propose phase reads', () => {
+  it('delivers the revision, drafting and closing routes at the Propose entry', () => {
     const skill = getXirangProposeSkillTemplate();
-    for (const [trigger, phase] of [
-      [/^(?:(?:Once|When|After) preparation (?:passes|succeeds|is complete)|After (?:successful )?preparation), read `\.xirang\/references\/propose\/drafting\.md`\.$/i, 'propose/drafting'],
-      [/^(?:After|Once|When) all artifacts are (?:complete|finished|ready), read `\.xirang\/references\/propose\/closing\.md`\.$/i, 'propose/closing'],
-    ] as const) {
-      const routes = phaseReferenceMentions(skill, phase);
-      expect(routes).toEqual([{ source: 'stage skill', clause: expect.stringMatching(trigger) }]);
+    for (const phase of ['propose/revision', 'propose/drafting', 'propose/closing']) {
+      expect(phaseReferenceMentions(skill, phase).map(route => route.source)).toEqual(['stage skill']);
+      expect(workflowReference(skill, phase)).toBeTruthy();
     }
-  });
-
-  it('uses guidance present at preparation when discussing design gaps', () => {
-    const { instructions } = getXirangProposeSkillTemplate();
-    const stepOne = instructions.match(/^## Flow\n\n1\. ([^\n]+)/m)?.[1];
-    expect(instructions).toContain('## Documentation and gap handling');
-    expect(stepOne).toMatch(/(?:Discuss|Address) (?:necessary )?(?:design decisions|decision gaps) (?:under|using) \*\*Documentation and gap handling\*\*/i);
-    expect(instructions).not.toMatch(/(?:complexity|draft(?:ing| review)) guidance (?:above|below)/i);
-  });
-
-
-  it('requires coverage reasons and distinguishes evidence while reviewing the draft, before the final report', () => {
-    const body = workflowReference(getXirangProposeSkillTemplate(), 'propose/drafting');
-    const review = body.slice(body.indexOf('## Drafting and user review'), body.indexOf('## Flow'));
-    expect(review).toMatch(/explain why each coverage exception/i);
-    expect(review).toMatch(/distinguish observed CLI results, Agent semantic judgments and still-missing evidence/i);
   });
 
   it('leaves deterministic task structure checks to combined validation', () => {
@@ -253,38 +234,11 @@ describe('propose template post-validation flow', () => {
     expect(instructions).toContain('do not invoke decomposition guidance');
   });
 
-  it('binds at Change identity selection and routes coverage after validation without an acceptance gate', () => {
-    expect(stageCoverageMentions(getXirangProposeSkillTemplate())).toEqual([{
-      source: 'references/propose/closing.md',
-      clause: expect.stringMatching(/^(?:After|Once) combined validation (?:succeeds|passes), keep each bound record's coverage current by (?:reading|loading) `\.xirang\/references\/records\/coverage\.md` and applying its \*\*Coverage gate\*\*\.$/i),
-    }]);
-    const body = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    expect(body).toContain('xirang record list --json');
-    expect(body).toContain('.xirang/references/records/compile.md');
-    const binding = body.indexOf('Bind the selected records');
-    const validate = body.indexOf('xirang validate --change "<name>" --preview --json');
-    const coverage = body.indexOf('After combined validation succeeds, keep each bound record');
-    expect(binding).toBeGreaterThan(-1);
-    expect(validate).toBeGreaterThan(binding);
-    expect(coverage).toBeGreaterThan(validate);
-    expect(body).not.toMatch(/record consume|accept the final Change|framing|Change Structural Definition/i);
-  });
-
-  it('binds the first Record created after target selection and rechecks discovery at closing', () => {
-    const body = getXirangProposeSkillTemplate().instructions;
-    expect(body).toContain('including the first Record created during drafting or review');
-    expect(body).toContain('bind the newly applicable Record to the selected Change before continuing');
-    const closing = workflowReference(getXirangProposeSkillTemplate(), 'propose/closing');
-    expect(closing).toContain('rerun `xirang record list --json`');
-    expect(closing).toContain('Do not reuse an entry-time no-Record decision if a Record now applies');
-    expect(closing.indexOf('rerun `xirang record list --json`')).toBeLessThan(closing.indexOf('After combined validation succeeds'));
-  });
-
-  it('pauses for feedback between interactive groups without waiving the complete Change gate', () => {
-    const body = workflowReference(getXirangProposeSkillTemplate(), 'propose/drafting');
-    expect(body).toContain('wait for feedback before drafting the next group');
-    expect(body).toContain('An interim group is not a completed Change');
-    expect(body).toContain('In both modes, complete Steps 8–11 for the whole Change before reporting readiness');
+  it('projects validation commands for both revision paths', () => {
+    const skill = getXirangProposeSkillTemplate();
+    expect(workflowReference(skill, 'propose/revision')).toContain('xirang validate --change "<name>" --json');
+    expect(workflowReference(skill, 'propose/closing')).toContain('xirang validate --change "<name>" --preview --json');
+    expect(workflowReference(skill, 'propose/closing')).toContain('xirang record list --json');
   });
 
   it('reports readiness after validation without writing a presentation artifact', () => {

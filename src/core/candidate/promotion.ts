@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { removeRecordIfIdentical } from '../record/workspace.js';
-import { assertRegularDirectories, RECORD_COVERAGE_FILE, RECORD_SOURCE_FILE } from '../record/paths.js';
+import { assertRegularDirectories } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { compareUtf8Bytes } from './canonical.js';
 import {
@@ -247,8 +247,8 @@ export async function promoteCandidate(
       if (isPartitionFile(file.path)) targetTree.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
     }
     const manifest = buildManifest(previousTree, targetTree);
-    const recordSource = frozen.snapshot.files.find(file => file.path === RECORD_SOURCE_FILE)?.bytes;
-    const recordCoverage = frozen.snapshot.files.find(file => file.path === RECORD_COVERAGE_FILE)?.bytes;
+    const recordSource = frozen.snapshot.record;
+
     await stageCandidateTarget(stagingRoot, targetTree);
     history = await reserveCandidateHistory(
       projectRoot,
@@ -257,7 +257,6 @@ export async function promoteCandidate(
       promotedAt,
       plannedHistoryPath,
       recordSource,
-      recordCoverage,
     );
     await history.finalize({
       schemaVersion: 1,
@@ -291,11 +290,10 @@ export async function promoteCandidate(
     promotionSucceeded = true;
 
     let record: CandidatePromotionResult['record'];
-    if (recordSource && recordCoverage) {
-      // Frozen Candidate validation already checked the coverage filename and source bytes.
-      const { filename } = JSON.parse(recordCoverage.toString('utf8')) as { filename: string };
+    if (recordSource) {
+      const { filename, bytes } = recordSource;
       try {
-        record = { filename, status: await removeRecordIfIdentical(projectRoot, filename, recordSource) };
+        record = { filename, status: await removeRecordIfIdentical(projectRoot, filename, bytes) };
       } catch (error) {
         record = { filename, status: 'retained', reason: (error as Error).message };
       }

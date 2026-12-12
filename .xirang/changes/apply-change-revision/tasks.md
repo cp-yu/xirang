@@ -1,0 +1,102 @@
+## Goals
+
+- [x] G1: 在同一 Change 的授权范围内推进，区分用户裁决和需要回到 Explore 的问题
+  - Contract: `agent` / Section "不替代用户授权"
+  - Contract: `agent` / Section "按阶段计划推进并告知阶段转变"
+  - Contract: `agent` / Section "Key Acceptance Cases"
+  - Contract: `intent-first-path` / Section "先由 Explore 形成 Change 雏形"
+  - Contract: `intent-first-path` / Section "再由 Propose 形成完整 Change"
+  - Contract: `explore` / Section "确认窄变更最低设计集"
+  - Contract: `explore` / Section "形成不持久化的 Design Summary"
+  - Contract: `explore` / Section "解决已有设计问题"
+  - Contract: `design-exploration` / Section "形成不持久化的 Design Summary"
+  - Contract: `explore-role` / Section "交付 Design Summary"
+  - Contract: `explore-brainstorming` / Section "Explore 必须执行 brainstorming checklist"
+  - Contract: `explore-brainstorming` / Section "Explore 使用 todo 跟踪流程"
+  - Contract: `explore-brainstorming` / Section "Design Summary 生成"
+  - Contract: `explore-brainstorming` / Section "Explore 捕获边界保持 Contract 为可观察行为"
+  - Contract: `explore-brainstorming` / Section "Explore 设计循环与总结关口的指导分配"
+  - Verify: 已授权实施时往返不重复索权，跨 Change、只读限制和归档边界仍有效。独立探索保持完整，返回探索只处理必要问题及其影响。
+
+- [x] G2: 由 Propose 统一承接设计裁决并按语义复杂程度修订 Change
+  - Contract: `propose` / Section "查缺补漏与决策确认"
+  - Contract: `propose` / Section "完成 Formation 审查与确认"
+  - Contract: `propose` / Section "处理已确认设计记录"
+  - Contract: `propose` / Section "验证确认内容到目标语义的覆盖"
+  - Contract: `propose` / Section "审阅时披露自行补充与影响判断的信息"
+  - Contract: `propose` / Section "保持绑定记录覆盖为当前版本"
+  - Contract: `propose` / Section "标识跨机制的高风险保证"
+  - Contract: `propose` / Section "Apply 中的定点修订"
+  - Contract: `propose` / Section "按影响修订已有 Change"
+  - Contract: `propose` / Section "Key Acceptance Cases"
+  - Contract: `propose-role` / Section "写入 Change 制品"
+  - Contract: `propose-role` / Section "复用有效上下文并按需补读"
+  - Contract: `propose-role` / Section "编排记录绑定与覆盖"
+  - Contract: `propose-role` / Section "维护裁决与确认依据"
+  - Contract: `propose-workflow` / Section "Propose 创建完整 change 制品"
+  - Contract: `propose-workflow` / Section "Propose smart routing"
+  - Contract: `propose-workflow` / Section "Propose 状态输出保持收敛"
+  - Contract: `propose-workflow` / Section "按复杂度组织交互审阅"
+  - Contract: `post-propose-validation` / Section "计划一致性复核"
+  - Contract: `post-propose-validation` / Section "收尾确定性校验门禁"
+  - Contract: `design-record` / Section "确认即记录"
+  - Contract: `design-record` / Section "保持依赖设计一致"
+  - Contract: `design-record` / Section "按原子细节检查覆盖"
+  - Contract: `design-record` / Section "载入记录时同步当前设计依据"
+  - Contract: `design-record` / Section "按写作规则编译细节"
+  - Verify: 同一修改从用户直接进入与 Apply 返回时得到一致处理。普通修订只复核受影响内容，复杂修订完整复核。遗漏已确认例外或校验失败时不能交接，定点修订和逐条覆盖回执均不再要求。
+
+- [x] G3: 让实施、恢复和 Review 共用同一裁决交接方式，按修订后目标核实完成状态
+  - Contract: `apply` / Section "处理 Required Corrections"
+  - Contract: `apply` / Section "进入前确认绑定记录已落实"
+  - Contract: `apply` / Section "实施中的设计反馈与恢复"
+  - Contract: `apply` / Section "Key Acceptance Cases"
+  - Contract: `apply-role` / Section "写入项目实现"
+  - Contract: `apply-workflow` / Section "Apply 准备阶段按覆盖状态分流"
+  - Contract: `apply-workflow` / Section "按问题性质转入探索或修订"
+  - Contract: `apply-quality-integration` / Section "Business Logic"
+  - Contract: `apply-quality-integration` / Section "Edge Cases and Exception Handling"
+  - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
+  - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
+  - Verify: 同轮问题集中处理，确认过的内容不重复询问。回到 Apply 后失效证据不能支持完成声明，未受影响的工作保持有效。定点修订和入口覆盖分流均不再发生。
+
+- [x] G4: 让绑定记录的已确认结构参与 Change 校验，保留记录生命周期、工作区转移和归档
+  - Contract: `design-record-operations` / Section "隔离受控文件路径"
+  - Contract: `design-record-operations` / Section "提供稳定 Record JSON Contract"
+  - Contract: `design-record-operations` / Section "管理统一确认记录生命周期"
+  - Contract: `design-record-operations` / Section "记录覆盖检查结果"
+  - Contract: `design-record-operations` / Section "判定覆盖结果是否仍对应当前状态"
+  - Contract: `confirmed-design-record` / Section "保持稳定身份与最新状态"
+  - Contract: `confirmed-design-record` / Section "仅作为形成来源与历史记录"
+  - Contract: `confirmed-design-record` / Section "按 Change 绑定并随归档封存"
+  - Contract: `deterministic-operations` / Section "隔离受控文件路径"
+  - Contract: `deterministic-operations` / Section "确定性记录覆盖与状态核对"
+  - Contract: `deterministic-operations` / Section "核对记录的已确认结构"
+  - Contract: `status-command` / Section "报告绑定 Record 的覆盖状态"
+  - Contract: `status-command` / Section "报告绑定 Record 清单"
+  - Contract: `validation-commands` / Section "Business Logic"
+  - Contract: `validation-commands` / Section "Edge Cases and Exception Handling"
+  - Contract: `validation-commands` / Section "Key Acceptance Cases"
+  - Contract: `change-closure` / Section "原样归档 Change 制品"
+  - Contract: `change-archive` / Section "Business Logic"
+  - Contract: `change-archive` / Section "Edge Cases and Exception Handling"
+  - Contract: `change-archive` / Section "Key Acceptance Cases"
+  - Verify: 单项与批量均能定位部分字段和删除冲突，未声明内容自由。Record Coverage 命令、结果和状态不再出现，记录自身 drift、绑定清单、任务覆盖警告和原样归档仍可用。
+
+- [x] G5: 让 Build 的审查、确认、提升和历史使用原名快照
+  - Contract: `semantic-model-build` / Section "复用确认记录形成 Candidate"
+  - Contract: `semantic-model-build` / Section "复制记录来源后确认精确 Candidate"
+  - Contract: `semantic-model-build` / Section "Key Acceptance Cases"
+  - Contract: `candidate-commands` / Section "Candidate validation SHALL 确定性且只读"
+  - Contract: `candidate-commands` / Section "Candidate promotion SHALL 保留 history 并原子替换 formal source"
+  - Verify: 候选无记录或带一份合法记录均可审阅。嵌套路径、链接、多来源和结构冲突均不能提升。路径或字节变化使旧确认失效，成功后保留历史且只清理同名同字节来源，无需覆盖凭证。
+
+- [x] G6: 统一交付阶段规则、按需 Reference 与扩展提示
+  - Contract: `skill-generation` / Section "Business Logic"
+  - Contract: `skill-generation` / Section "Key Acceptance Cases"
+  - Contract: `skill-generation` / Section "阶段指导渐进开放"
+  - Contract: `references-home` / Section "Business Logic"
+  - Contract: `references-home` / Section "Key Acceptance Cases"
+  - Contract: `extension-mechanism` / Section "Business Logic"
+  - Contract: `extension-mechanism` / Section "Key Acceptance Cases"
+  - Verify: 各工具的正常和返回入口都能获取当前所需规则。新装与更新后均无悬空引用，定点修订、覆盖指导和旧 hook 位置不再出现，用户自有文件保持不变。

@@ -251,23 +251,23 @@ Change Formation 是 Change Realization 中形成完整 Change 的阶段。它�
 
 ### 4. Intent-first Path
 
-Intent-first Path 是 Change Formation 的路径之一：从用户意图出发，先形成 Change，再进入实现。Explore 澄清需要讨论的意图、范围和设计；Propose 在依据充分时形成完整 Change。用户可随时切换阶段，既不需上一阶段宣布完成，也不需另行接受整份 Change。各阶段动作保留自身授权与门禁；Apply 只在用户明确授权且整个 Change 就绪时开工。
+Intent-first Path 是 Change Formation 的路径之一：从用户意图出发，先形成 Change，再进入实现。Explore 澄清需要讨论的意图、范围和设计；Propose 在依据充分时形成完整 Change。用户可随时切换阶段，既不需上一阶段宣布完成，也不需另行接受整份 Change。同一 Change 按 Explore → Propose → Apply → Archive 授权至用户指定阶段，范围内按需往返，超出范围须显式授权。各阶段动作保留自身授权与门禁；Apply 只在用户明确授权且整个 Change 就绪时开工。
 
 #### 5. Explore
 
-Explore 是 Intent-first Path 的起始阶段。它通过 Design Exploration，基于 Semantic Model 与项目证据澄清用户意图、范围、影响和设计；在探索过程中通过 Design Record 随用户确认记录关键设计，用户的设计确认即授权记录该部分内容。适用设计已确认且记录冲突已解决后，Explore 形成不持久化的 Design Summary。
+Explore 是 Intent-first Path 的起始阶段。它通过 Design Exploration，基于 Semantic Model 与项目证据澄清用户意图、范围、影响和设计；在探索过程中通过 Design Record 随用户确认记录关键设计，用户的设计确认即授权记录该部分内容。独立探索在适用设计确认并解决记录冲突后交付会话内 Design Summary。从 Propose 或 Apply 返回时解决当前问题及其影响，随确认记录后继续已授权的工作。
 
-已确认设计记录存在时，Design Exploration 以其中已确认的内容为依据推进设计；记录内容发生变化时，依赖它的设计重新进入确认。完成 Design Exploration 后，已确认设计记录与 Design Summary 共同构成 Change 雏形；记录不存在时，Design Summary 独立构成 Change 雏形。Change 雏形交由 Propose 收成完整 Change；Explore 不实现项目，也不形成完整 Change。
+已确认设计记录存在时，Design Exploration 以其中已确认的内容为依据推进设计；记录内容发生变化时，依赖它的设计重新进入确认。完成独立探索后，已确认设计记录与 Design Summary 共同构成 Change 雏形；记录不存在时，Design Summary 独立构成 Change 雏形。Change 雏形交由 Propose 收成完整 Change；Explore 不实现项目，也不形成完整 Change。
 
 ##### 6. Design Record
 
-Design Record 是项目意图形成过程中随设计确认记录用户已确认意图的方法，为 Semantic Model Build 与 Explore 提供共同的记录方式，并为 Propose 与 Build 的编译提供确认依据。用户的设计确认即构成记录授权：Agent 在确认后立即记录，只报告本次变更与记录概况，修改已确认内容时单独标出，冲突先由用户裁决。每条记录须让下游不看会话即可写出 Contract 与 Acceptance Case，保留条件、数值、例外、时序与原样的正反例；已确认的组件结构写入记录的结构部分。交接前落定记录、豁免或无 normative 内容三者之一。消费方按写作规则编译记录，并把每条 normative 条目拆成原子细节逐项给出目标位置，经 CLI 门禁记录后才能交接。结构形成由可配置的分解指导负责，不属于 Design Record。
+Design Record 是项目意图形成过程中随设计确认记录用户已确认意图的方法，为 Semantic Model Build 与 Explore 提供共同的记录方式，并为 Propose 与 Build 的编译提供确认依据。用户的设计确认即构成记录授权：Agent 在确认后立即记录，只报告本次变更与记录概况，修改已确认内容时单独标出，冲突先由用户裁决。每条记录须让下游不看会话即可写出 Contract 与 Acceptance Case，保留条件、数值、例外、时序与原样的正反例；已确认的组件结构写入记录的结构部分。交接前落定记录、豁免或无 normative 内容三者之一。消费方按写作规则编译记录并直接核对目标承诺和验收结果。结构形成由可配置的分解指导负责，不属于 Design Record。
 
 ###### 7. 已确认设计记录
 
 已确认设计记录由 Design Record 形成，是独立承载下游须遵循的用户确认内容的精简中间制品。它由两部分组成：以自由文本记录细节的条目，以及与 Semantic Model 同形、按语义 identity 定位、表达目标状态的结构部分（`removed: true` 表示确认删除，未提及即未确认）；并保存用于识别 Semantic Model 相关变化的基准快照。它不独立确定 Expected Semantic Model，也不是 Semantic Delta。
 
-形成期间，记录以受 CLI 管理的文件持久化于 `.xirang/records/`，按部分更新并只保留最新确认状态。Change Record 在 Propose 中绑定到活动 Change，仍可修订，至归档时原样封存。每份覆盖结果独立保存，供 Apply 入口核对，不参与目标语义解析。Build 复制原始 Record 字节为 Candidate 的 `record-source.md`；Candidate 校验其覆盖新鲜度与结构，提升成功后只清理与快照逐字节一致的活动 Record。Build 快照与覆盖留在 history，不进入正式模型。
+形成期间，记录以受 CLI 管理的文件持久化于 `.xirang/records/`，按部分更新并只保留最新确认状态。Change Record 在 Propose 中绑定到活动 Change，仍可修订，至归档时原样封存。`validate --change` 只读核对每份绑定记录的已确认结构。Build 将活动记录的原始字节复制到 Candidate 的 `records/<原始文件名>`。校验核对格式、Build 上下文和已确认结构，审阅摘要绑定快照路径与内容。提升成功后只清理精确同名且字节一致的活动记录。快照留在 Build history，不进入正式模型。
 
 ##### 6. Design Exploration
 
@@ -275,15 +275,15 @@ Design Exploration 是 Explore 中澄清和确认设计的阶段。它基于 Sem
 
 Explore 在发现相关记录、产生未豁免的规范性确认、用户要求记录或修订、或 Summary 前发现记录决策缺口时加载 Design Record 协议；普通讨论不预加载。用户确认设计内容后立即记录，不另行请求写入授权，除明确豁免外不等待用户要求记录。交接前对照完整确认内容检查记录覆盖，已有部分记录不代表后续确认已保存。Explore 主动发现行为、异常、竞争与时序等决策点。事实先查证；可推导默认值自行决定，在下一次回复中附依据呈现，不重复询问已有偏好；只有需要用户裁决的事项才说明选项、后果与推荐理由并等待确认。关键条件与可观察验收结果随设计确认，不仅确认技术方案或测试工具。交接前通过适用的边界或竞争序列自查设计；Design Summary 保留已确认决策的条件、数值、例外、时序与验收结果，区分推荐、未决与用户明确排除的范围。影响当前目标的未决决策阻塞交接，不由 Agent 自行延期；完整 Contract、Acceptance Cases 与 tasks 留给 Propose。
 
-已确认设计记录存在时，Design Exploration 将其中已确认的内容作为设计依据；记录不存在时，Design Exploration 直接基于 Semantic Model 与项目证据完成设计。Design Record 随设计进行，不是设计的先行阶段。适用设计内容全部确认后，Design Exploration 形成不持久化的 Design Summary，交由 Propose 使用。
+已确认设计记录存在时，Design Exploration 将其中已确认的内容作为设计依据；记录不存在时，Design Exploration 直接基于 Semantic Model 与项目证据完成设计。Design Record 随设计进行，不是设计的先行阶段。独立探索完成后，Design Exploration 形成不持久化的 Design Summary，交由 Propose 使用。
 
 #### 5. Propose
 
-Propose 是 Intent-first Path 的收成阶段。它承接 Explore 形成的 Design Summary，以及存在时的已确认设计记录；缺少 Design Summary 时，Propose 先确认 problem、impact scope、approach 与 verification method 已足够清晰。
+Propose 形成或修订 Change。依据语义复杂度、不确定性和影响确定修订深度。普通修订直接处理受影响的制品并核对一致性，复杂修订走完整流程，每次修订均校验。它承接 Explore 形成的 Design Summary，以及存在时的已确认设计记录；缺少 Design Summary 时，Propose 先确认 problem、impact scope、approach 与 verification method 已足够清晰。
 
-Propose 以忠实文档化已确认设计为主，允许展开补齐及表达、推导修正。既定范围与方案内合理推导的细节和配套保证，不改变已确认承诺且不实质改变业务结果、用户义务或架构权衡时，无需逐项确认，也不要求唯一推导；下一次回复即告知该批默认值及依据，审阅时说明其位置。用户回复未反对的默认值可按 Agent 推导记录，不视为用户亲自确认；改变已确认承诺、扩大范围或重大业务及架构决策先询问用户。孤立缺口可在 Propose 内确认，也可按确认权限维护已持久化记录；需重新探索可行性、方向或大幅重做设计时返回 Explore。自查联合对照确认来源、Delta 与 Plan，推演适用事件序列的初始状态、顺序和结果，并从每个 Check 实际需要的实现反推任务依赖；每项 Check 应仅依赖已有实现、此前已完成任务及当前任务。格式修复不新增语义。审阅时主动说明 Propose 补充及其依据和位置，以及影响用户判断的警告、证据缺口与覆盖例外；复审按上次审阅版本说明实质变化与影响。结束总结区分实际 CLI 结果、语义检查发现和证据缺口，不复述已审内容。重大决策的披露不替代事先确认，合理推导细节不因缺少单独确认而阻塞；制品齐全或 CLI 通过不等于语义就绪。
+Propose 以忠实文档化已确认设计为主，允许展开补齐及表达、推导修正。既定范围与方案内合理推导的细节和配套保证，不改变已确认承诺且不实质改变业务结果、用户义务或架构权衡时，无需逐项确认，也不要求唯一推导；下一次回复即告知该批默认值及依据，审阅时说明其位置。用户回复未反对的默认值可按 Agent 推导记录，不视为用户亲自确认；改变已确认承诺、扩大范围或重大业务及架构决策先询问用户。读法及后果明确时直接请用户裁决。需探索方案、可行性或影响时返回 Explore。自查联合对照确认来源、Delta 与 Plan，推演适用事件序列的初始状态、顺序和结果，并从每个 Check 实际需要的实现反推任务依赖；每项 Check 应仅依赖已有实现、此前已完成任务及当前任务。格式修复不新增语义。审阅时主动说明 Propose 补充及其依据和位置，以及影响用户判断的警告、证据缺口与适用性判断；复审按上次审阅版本说明实质变化与影响。结束总结区分实际 CLI 结果、语义检查发现和证据缺口，不复述已审内容。重大决策的披露不替代事先确认，合理推导细节不因缺少单独确认而阻塞；制品齐全或 CLI 通过不等于语义就绪。
 
-已确认设计记录存在时，Propose 在目标 Change 确定后绑定每份适用记录，将条目和结构编译为 Semantic Delta，并根据已确认设计形成其余目标语义；在提交当前版本审阅前核对原子细节覆盖，经 `xirang record coverage` 为各记录保存结果，不移走来源。记录不存在时，Propose 根据 Semantic Model 与已确认设计直接形成完整 Semantic Delta。两条路径均由 Propose 写出完整 Change Plan，并在 Formation 内完成必要审查与确认，使 Change 可进入 Change Implementation。Propose 不实现项目，也不将 Semantic Delta 更新到 Semantic Model。
+已确认设计记录存在时，Propose 在目标 Change 确定后绑定每份适用记录，将条目和结构编译为 Semantic Delta，并根据已确认设计形成其余目标语义；直接核对确认来源与目标语义，保持记录活动。记录不存在时，Propose 根据 Semantic Model 与已确认设计直接形成完整 Semantic Delta。两条路径均由 Propose 写出完整 Change Plan，并在 Formation 内完成必要审查与确认，使 Change 可进入 Change Implementation。Propose 不实现项目，也不将 Semantic Delta 更新到 Semantic Model。
 
 ### 4. Implementation-first Path
 
@@ -323,7 +323,7 @@ Optimizer 的核心原则是优先删除不需要存在的复杂度，并优化�
 
 ## 3. Change Closure
 
-Change Closure 是 Change Realization 中结束活动 Change 的阶段。默认交付以有效 Quality Seal 为入口，显式 `--quick` 只豁免 Seal；两者都由 `xirang archive` 在同一次调用内校验并应用 Semantic Delta、原样封存 Change。所有归档模式均原样封存绑定 Record，不核对覆盖。可捕获的移动失败撤回本次模型写入，不承诺跨进程恢复。用户可选择 `--abandon`，只封存 Change，不应用 Delta，不触发交付后的 Git 合并或清理。归档不创建、重算或覆盖 View presentation artifact。成功后的业务修改通过新 Change。
+Change Closure 是 Change Realization 中结束活动 Change 的阶段。默认交付以有效 Quality Seal 为入口，显式 `--quick` 只豁免 Seal；两者都由 `xirang archive` 在同一次调用内校验并应用 Semantic Delta、原样封存 Change。所有归档模式均原样封存绑定 Record。可捕获的移动失败撤回本次模型写入，不承诺跨进程恢复。用户可选择 `--abandon`，只封存 Change，不应用 Delta，不触发交付后的 Git 合并或清理。归档不创建、重算或覆盖 View presentation artifact。成功后的业务修改通过新 Change。
 
 ## 2. Interaction Surfaces
 
@@ -345,7 +345,7 @@ Deterministic Operations 在 Realization 中提供结构化查询、状态管理
 
 对 Change 的 CLI 文本差异呈现通过 `xirang validate --change` 提供只读预览与 JSON summary，不注册独立 Diff command，也不将该差异持久化为 Change artifact。
 
-Design Record Operations（`xirang record`）管理已确认设计记录的生命周期、按部分更新、字段级差异、结构校验、Change 绑定与逐 Record 覆盖状态，并根据相关基准识别模型上下文变化。
+Design Record Operations（`xirang record`）管理已确认设计记录的生命周期、按部分更新、字段级差异、结构校验、Change 绑定，并根据相关基准识别模型上下文变化。
 
 ### 3. Semantic Browser
 
@@ -373,13 +373,13 @@ Project Build 是 Agent 构建或重建 Semantic Model 的工作身份。它在�
 
 ##### 5. Explore
 
-Explore 是 Agent 在 Intent-first Path 中澄清用户意图、范围、影响和设计的工作身份。它结合 Semantic Model、CLI 查询与项目证据推进 Design Exploration，形成不持久化的 Design Summary。
+Explore 是 Agent 在 Intent-first Path 中澄清用户意图、范围、影响和设计的工作身份。它结合 Semantic Model、CLI 查询与项目证据推进 Design Exploration，独立探索形成不持久化的 Design Summary，返回探索则交付已解决问题的结论。
 
 用户确认设计后，Explore 通过 `xirang record` 立即记录该部分已确认内容，不直接管理记录文件。除已确认设计记录外，Explore 不写入 Change 制品；它不形成完整 Change，也不实现项目。
 
 ##### 5. Propose
 
-Propose 是 Agent 将 Change 雏形收成完整 Change 的工作身份。它以已确认设计为依据形成 Change，并复用 Explore 已形成的 Design Summary。存在已确认设计记录时，Propose 按写作规则把记录编译为 Semantic Delta，经 CLI 绑定记录并保持原子细节覆盖结果为当前版本，记录仍在活动目录；不存在记录时，Propose 直接依据 Semantic Model 与已确认设计形成 Semantic Delta。
+Propose 是 Agent 将 Change 雏形收成完整 Change 的工作身份。它以已确认设计为依据形成 Change，并复用 Explore 已形成的 Design Summary。存在已确认设计记录时，Propose 按写作规则把记录编译为 Semantic Delta，经 CLI 绑定记录并核对目标语义，记录仍在活动目录；不存在记录时，Propose 直接依据 Semantic Model 与已确认设计形成 Semantic Delta。
 
 Propose 写出完整 Semantic Delta 与 Change Plan，并在 Change Formation 内完成必要审查与确认，使 Change 可进入实现。它不实现项目，也不以 Semantic Delta 更新 Semantic Model。
 
@@ -389,7 +389,7 @@ Snack 是 Agent 在 Implementation-first Path 中、从已发生实现出发形�
 
 ##### 5. Apply
 
-Apply 是 Agent 落实 Change 所描述项目改动的工作身份。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态修改项目；每次进场（含恢复）由 CLI 指纹核对绑定记录的覆盖与相关 drift：缺失或过期回 Propose，相关 drift 先解决设计；在存在执行安排时按安排推进，并处理 Quality 返回的 Required Corrections 与基线缺陷证据。产出是已提交且附可复现证据的项目状态，供 Quality 独立评估。
+Apply 是 Agent 落实 Change 所描述项目改动的工作身份。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态修改项目；每次进场（含恢复）核对整个 Change 的语义就绪状态。需要探索时返回 Explore，直接取得的设计裁决交 Propose 记录。Propose 统一负责设计修订，恢复后按实际影响复核目标、实现和验证证据。在存在执行安排时按安排推进，并处理 Quality 返回的 Required Corrections 与基线缺陷证据。产出是已提交且附可复现证据的项目状态，供 Quality 独立评估。
 
 ##### 5. Archive
 

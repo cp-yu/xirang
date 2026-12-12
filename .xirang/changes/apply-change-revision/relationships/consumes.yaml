@@ -1,0 +1,5 @@
+relationships:
+  - operation: ADDED
+    source: validation-commands
+    kind: consumes
+    target: confirmed-design-record

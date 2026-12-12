@@ -1,0 +1,13 @@
+{
+  "baseline": {
+    "baseCommit": "821e25a6301586a40e403d05ec9af7c72b7e5f78",
+    "branchName": "apply-change-revision",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 5,
+  "changeId": "apply-change-revision",
+  "revision": 1,
+  "reviews": [],
+  "opt": null,
+  "seal": null
+}

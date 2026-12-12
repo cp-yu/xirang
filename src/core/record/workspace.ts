@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { describeError, diagnostic } from '../../utils/output.js';
@@ -9,8 +9,8 @@ import { insertRecordBinding, normalizeRecordPayload, parseDesignRecord, parseRe
 import {
   assertChangeDirectory,
   assertContainedPath,
-  changeCoveragePath,
   projectRelativePosix,
+  RECORDS_DIRECTORY,
   validateRecordFilename,
 } from './paths.js';
 import { applyRecordPatch, assertRecordStructure, compareStructure, diffStructure, summarizeRecord } from './structure.js';
@@ -44,7 +44,6 @@ export interface RecordSemanticContext {
 export interface RecordWorkspaceRecord {
   path: string;
   absolutePath: string;
-  sourceVersion: string;
   bytes: Buffer;
   document: DesignRecordDocument;
 }
@@ -102,14 +101,14 @@ async function inspectRecordRoot(projectRoot: string): Promise<string | undefine
   const root = await assertProjectRoot(projectRoot);
   const xirang = await inspectDirectory(path.join(root, '.xirang'));
   if (!xirang) return undefined;
-  return inspectDirectory(path.join(xirang, 'records'));
+  return inspectDirectory(path.join(xirang, RECORDS_DIRECTORY));
 }
 
 async function ensureRecordRoot(projectRoot: string): Promise<string> {
   const root = await assertProjectRoot(projectRoot);
   const xirang = path.join(root, '.xirang');
   await ensureDirectory(xirang);
-  const changes = path.join(xirang, 'records');
+  const changes = path.join(xirang, RECORDS_DIRECTORY);
   await ensureDirectory(changes);
   return changes;
 }
@@ -171,7 +170,7 @@ async function readRecord(projectRoot: string, changesRoot: string, filename: st
   const { absolutePath, bytes } = await readRecordFile(changesRoot, filename);
   if (!isUtf8(bytes)) workspaceError('INVALID_RECORD_ROUTING', `${filename}: Record must be valid UTF-8`);
   const document = parseDesignRecord(bytes.toString('utf8'));
-  return { path: projectRelativePosix(projectRoot, absolutePath), absolutePath, bytes, document, sourceVersion: createHash('sha256').update(bytes).digest('hex') };
+  return { path: projectRelativePosix(projectRoot, absolutePath), absolutePath, bytes, document };
 }
 
 async function atomicWrite(target: string, content: string): Promise<void> {
@@ -282,51 +281,6 @@ export async function updateRecord(
   });
 }
 
-/** Invalidate any old destination receipt before publication, but keep the source receipt visible until publication. */
-async function maintainCoverage(
-  projectRoot: string, change: string | undefined, filename: string, destination: string | undefined,
-  publish: () => Promise<void>, rollback: () => Promise<void>,
-): Promise<void> {
-  const directory = change && await assertChangeDirectory(projectRoot, change, true);
-  if (!directory) return publish();
-  const receiptDirectory = path.join(directory, 'records');
-  if (!await inspectDirectory(receiptDirectory)) return publish();
-  const exactNames = new Set(await fs.readdir(receiptDirectory));
-  const find = (name: string | undefined) => {
-    if (!name) return;
-    const receipt = changeCoveragePath(directory, name);
-    if (exactNames.has(path.basename(receipt))) return receipt;
-  };
-  const targetReceipt = find(destination);
-  const sourceReceipt = find(filename);
-  if (!targetReceipt && !sourceReceipt) return publish();
-  if (targetReceipt) await assertRegularFile(targetReceipt);
-  if (sourceReceipt) await assertRegularFile(sourceReceipt);
-
-  const temporary = await fs.mkdtemp(path.join(receiptDirectory, '.record-coverage-'));
-  let published = false;
-  let replacement: string | undefined;
-  try {
-    if (targetReceipt) {
-      const backup = path.join(temporary, path.basename(targetReceipt));
-      await fs.rename(targetReceipt, backup);
-      replacement = backup;
-    }
-    await publish();
-    published = true;
-    if (sourceReceipt) await fs.rename(sourceReceipt, path.join(temporary, path.basename(sourceReceipt)));
-  } catch (error) {
-    const failures: unknown[] = [];
-    if (published) await rollback().catch(cause => failures.push(cause));
-    if (targetReceipt && replacement && !failures.length) await fs.rename(replacement, targetReceipt).catch(cause => failures.push(cause));
-    if (failures.length) throw new AggregateError([error, ...failures], `Could not restore Record or coverage; backups retained at ${temporary}`);
-    await fs.rmdir(temporary).catch(() => undefined);
-    throw error;
-  }
-  // Hidden backups are not active evidence after publication, even if private cleanup fails.
-  await fs.rm(temporary, { recursive: true }).catch(() => undefined);
-}
-
 export async function renameRecord(
   projectRoot: string,
   explorationId: string,
@@ -342,8 +296,7 @@ export async function renameRecord(
     if (aliased && (filename.toLowerCase() !== explorationId.toLowerCase() || (await fs.readdir(root)).includes(filename))) {
       workspaceError('MANAGED_PATH_CONFLICT', `Record already exists: ${filename}`);
     }
-    await maintainCoverage(projectRoot, current.document.metadata.change, explorationId, filename,
-      () => fs.rename(current.absolutePath, target), () => fs.rename(target, current.absolutePath));
+    await fs.rename(current.absolutePath, target);
     return showRecord(projectRoot, filename);
   });
 }
@@ -351,17 +304,7 @@ export async function renameRecord(
 export async function discardRecord(projectRoot: string, explorationId: string): Promise<void> {
   await withRecordWriteLock(projectRoot, async () => {
     const current = await showRecord(projectRoot, explorationId);
-    const privateDirectory = await fs.mkdtemp(path.join(path.dirname(current.absolutePath), '.record-discard-'));
-    const saved = path.join(privateDirectory, explorationId);
-    try {
-      await maintainCoverage(projectRoot, current.document.metadata.change, explorationId, undefined,
-        () => fs.rename(current.absolutePath, saved), () => fs.rename(saved, current.absolutePath));
-    } catch (error) {
-      // Preserve the staged Record if its rollback failed.
-      await fs.rmdir(privateDirectory).catch(() => undefined);
-      throw error;
-    }
-    await fs.rm(privateDirectory, { recursive: true }).catch(() => undefined);
+    await fs.unlink(current.absolutePath);
   });
 }
 

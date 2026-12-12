@@ -48,14 +48,14 @@ describe('apply change workflow template', () => {
 
   it('keeps the generated apply reference set complete', () => {
     const references = getApplyChangeSkillTemplate().referenceFiles ?? [];
-    expect(references).toHaveLength(18);
+    expect(references).toHaveLength(17);
     for (const reference of references) {
       expect(reference.content.length).toBeGreaterThan(0);
     }
   });
 
-  it('links Apply preparation to the managed design revision reference', () => {
-    expect(projectReferenceRoutes(getApplyChangeSkillTemplate().instructions)).toContain('.xirang/references/apply/design-revision.md');
+  it('routes design exploration to the shared return reference', () => {
+    expect(projectReferenceRoutes(getApplyChangeSkillTemplate().instructions)).toContain('.xirang/references/explore/return.md');
   });
 
   it('routes recovery through impact discovery before batch semantic reads', () => {
@@ -82,7 +82,6 @@ describe('apply change workflow template', () => {
     const template = getApplyChangeSkillTemplate();
 
     expect(template.referenceFiles?.map((file) => file.path)).toEqual([
-      'references/apply/design-revision.md',
       'references/apply/partial-review.md',
       'references/implementation/coding.md',
       'references/experiments/routing.md',

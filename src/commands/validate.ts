@@ -1,7 +1,11 @@
+import { isUtf8 } from 'node:buffer';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import ora from 'ora';
 import { diagnostic } from '../utils/output.js';
 import path from 'path';
+import { listBoundRecords } from '../core/record/workspace.js';
+import { parseDesignRecord } from '../core/record/document.js';
+import { recordTargetIssues } from '../core/record/structure.js';
 import { Validator } from '../core/validation/validator.js';
 import { validateSemanticModel } from '../core/model/validator.js';
 import { isInteractive } from '../utils/interactive.js';
@@ -273,8 +277,27 @@ export class ValidateCommand {
       ...(item.identity ? { identity: item.identity } : {}),
       message: `${item.code}: ${item.message}`,
     }));
+    if (compiled.valid && compiled.target) {
+      let source = `${XIRANG_DIR_NAME}/records`;
+      try {
+        for (const { filename, bytes } of await listBoundRecords(process.cwd(), id)) {
+          source = `${XIRANG_DIR_NAME}/records/${filename}`;
+          try {
+            if (!isUtf8(bytes)) throw new Error('Record must be valid UTF-8');
+            const { payload } = parseDesignRecord(bytes.toString('utf8'));
+            for (const message of recordTargetIssues(payload.structure, compiled.target)) {
+              compilerIssues.push({ level: 'ERROR', path: source, message: `STRUCTURE_MISMATCH: ${message}` });
+            }
+          } catch (error) {
+            compilerIssues.push({ level: 'ERROR', path: source, message: `INVALID_RECORD: ${(error as Error).message}` });
+          }
+        }
+      } catch (error) {
+        compilerIssues.push({ level: 'ERROR', path: source, message: `UNREADABLE_RECORD: ${(error as Error).message}` });
+      }
+    }
     const compilerReport: ValidationReport = {
-      valid: compiled.valid,
+      valid: compiled.valid && !compilerIssues.some(item => item.level === 'ERROR'),
       issues: compilerIssues,
       summary: {
         errors: compilerIssues.filter(item => item.level === 'ERROR').length,

@@ -34,8 +34,8 @@ Before forming or reorganizing a hierarchy, follow the output of `xirang config 
 | Aspect | Value |
 |--------|-------|
 | **Stage** | `PROPOSE` - Artifact generation (no implementation) |
-| **Allowed** | Generate proposal, design, tasks, and four-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared design record through `xirang record` under its confirmation rules; bind applicable records to the selected Change and record their coverage |
-| **Forbidden** | Implement code, modify the formal model, or write project files outside the selected Change except CLI-managed Design Record maintenance, binding and coverage |
+| **Allowed** | Generate proposal, design, tasks, and four-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared design record through `xirang record` under its confirmation rules; bind applicable records to the selected Change |
+| **Forbidden** | Implement code, modify the formal model, or write project files outside the selected Change except CLI-managed Design Record maintenance and binding |
 
 ## Confirmed design inputs
 
@@ -51,14 +51,16 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
   To identify open-ended reach, read `.xirang/references/quality/open-ended-reach.md`.
 
   Bound it in the Contract or design decision yourself; when bounding would change a confirmed commitment or the user's intent is unclear, treat it as a Decision gap.
-- **Decision gap**: for a user ruling found while drafting, discuss and confirm small content or approach adjustments within Propose and update the shared record under its permission rules; a design discussion or record revision alone does not require changing workflow. For a gap needing a stage decision, use **Stage handoff** below.
+- **Decision gap**: when the options and consequences are clear, ask the user to decide directly. For exploration, use **Stage handoff**.
 - **Propagation and disclosure**: after confirmation, record the decision through the shared protocol. Once the target Change is selected, load the compilation reference if not available and bind the newly applicable Record to the selected Change before continuing, including the first Record created during drafting or review. Then reconcile the affected Delta and Plan together. Do not hide new observable behavior solely in design or tasks. Reconcile permitted minor observable details into the Contract and Plan and disclose their basis and locations; if retained for later discussion, they remain pending. Track Propose’s own additions as it drafts or revises the Change, for review disclosure; do not create a supplement ledger or add authorship/confirmation status to normative Contract text.
 
 ## Stage handoff
 
-While a material decision is unresolved, do not write dependent content. Resolve an isolated gap within Propose. For a gap needing a feasibility experiment, reconsidered direction or substantial redesign, recommend `/skill:xirang-explore`.
+While a material decision is unresolved, do not write dependent content. If the question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`. Resume Propose once the question is resolved.
 
 ## Flow
+
+When revising an existing Change, follow `.xirang/references/propose/revision.md`.
 
 1. Resolve a provisional kebab-case change ID. Ask one focused question when the requested change itself is unclear. Report status only at readiness, blocker, and final-summary points; do not emit per-artifact progress updates. Discuss decision gaps under **Documentation and gap handling**.
 2. Gather read-only evidence before any write.
@@ -82,7 +84,7 @@ While a material decision is unresolved, do not write dependent content. Resolve
    - Run `xirang status --change "<name>" --json` for `applyRequires`, artifact order, dependencies, and schema.
    - Bind the selected records under the compilation reference.
 
-Once preparation passes, read `.xirang/references/propose/drafting.md`. When all artifacts are complete, read `.xirang/references/propose/closing.md`.
+For a new Change or a complex revision, once preparation passes, read `.xirang/references/propose/drafting.md`. When all artifacts are complete, read `.xirang/references/propose/closing.md`.
 
 ## Artifact Contract
 

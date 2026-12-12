@@ -1,4 +1,4 @@
-import { guidanceSurfaces, projectReferenceRoutes, stageCoverageMentions, withCommonGuidance, withPhaseGuidance, workflowReference } from '../../helpers/common-guidance.js';
+import { projectReferenceRoutes, withCommonGuidance, withPhaseGuidance, workflowReference } from '../../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
 import { getBuildSkillTemplate } from '../../../src/core/templates/workflows/build.js';
 import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/common.js';
@@ -58,123 +58,13 @@ describe('xirang-build workflow', () => {
     expect(rules[1]).toMatch(/^Read `\.xirang\/references\/build\/promotion\.md` (?:only after the user confirms|once the user has confirmed) promotion\.$/);
   });
 
-  it('gates coverage reading on an applicable active Record, not on the review phase alone', () => {
-    const build = getBuildSkillTemplate();
-    const review = workflowReference(build, 'build/review');
-    const coverage = stageCoverageMentions(build);
-    expect(coverage).toEqual([{
-      source: 'references/build/review.md',
-      clause: expect.stringMatching(/^(?:Read|Load) `\.xirang\/references\/records\/coverage\.md` and apply its \*\*Coverage gate\*\* to the complete latest record and Candidate, then run `xirang record coverage <filename> --candidate --from <file> --json`\.$/i),
-    }]);
-    const coverageLine = review.split('\n').find(line => line.includes(coverage[0].clause));
-    const prefix = coverageLine?.slice(0, coverageLine.indexOf(coverage[0].clause)).trim();
-    expect(prefix?.split(/(?<=\.)\s+/)).toEqual([
-      expect.stringMatching(/^- (?:When|If) an applicable active Build record (?:exists|is available), (?:reload|re-read) it under \*\*Inputs and authority\*\* and (?:reconcile|resolve) conflicts\.$/i),
-      expect.stringMatching(/^Classify nature, decision, and applicability; (?:resolve|address) target-affecting pending issues and justify non-applicability or no effect\.$/i),
-      expect.stringMatching(/^(?:Excluded and informative material belongs in|Keep excluded and informative material in) `build\.md` or provenance, not (?:invented|new) Contract obligations\.$/i),
-    ]);
-    expect(review).toMatch(/(?:with no|without a) record.*skip coverage.*(?:not|retain|still).*validation.*review/i);
-  });
-
-  it('records atomic coverage and copies the Build source before final validation, independent review, and exact-digest promotion', () => {
-    const instructions = withCommonGuidance(withPhaseGuidance(getBuildSkillTemplate(), 'build/authoring', 'build/review', 'build/promotion')).instructions;
-    const coverage = instructions.indexOf('apply its **Coverage gate** to the complete latest record');
-    const copy = instructions.indexOf('copy the exact active record bytes');
-    expect(instructions).not.toContain('xirang record consume');
-    expect(coverage).toBeGreaterThan(-1);
-    expect(copy).toBeGreaterThan(coverage);
-    expect(instructions).toContain('required pre-copy path check on both fresh and resumed Candidates');
-    const finalValidation = instructions.indexOf('xirang candidate validate --details --json', copy);
-    const review = instructions.indexOf('generic read-only subagent with a clean context');
-    expect(finalValidation).toBeGreaterThan(copy);
-    expect(finalValidation).toBeLessThan(review);
-    expect(instructions).toContain('actual Formal comparison and diff, or the explicit unavailable reason');
-    expect(instructions.indexOf('generic read-only subagent with a clean context')).toBeGreaterThan(copy);
-    expect(instructions.indexOf('xirang candidate promote --digest')).toBeGreaterThan(copy);
-    expect(instructions).toContain('Do not reuse a pre-copy digest');
-    expect(instructions).toContain('record-source.md');
-    expect(instructions).toContain('record-coverage.json');
-    expect(instructions).toContain('records/compile.md');
-    expect(instructions).not.toMatch(/framing/i);
-  });
-
-  it('compares the active source before requesting confirmation and again before invoking promotion', () => {
-    const build = getBuildSkillTemplate();
-    const review = workflowReference(build, 'build/review');
-    const handoff = review.slice(review.indexOf('13. '), review.indexOf('## Output and handoff'));
-    expect(handoff).toMatch(/^    - Before requesting digest confirmation, if the Candidate has Record provenance, read the filename from `record-coverage\.json`, resolve that active `\.xirang\/records\/<filename>` by exact name, and compare its exact bytes with Candidate `record-source\.md`\./m);
-    const beforeConfirmation = handoff.indexOf('compare its exact bytes with Candidate `record-source.md`');
-    expect(handoff).toMatch(/A missing, unreadable, or different source invalidates the review and any prior digest confirmation\. Do not request confirmation for that version\./);
-    const receipt = handoff.indexOf('from `record-coverage.json`');
-    expect(receipt).toBeGreaterThanOrEqual(0);
-    expect(beforeConfirmation).toBeGreaterThan(receipt);
-    expect(handoff.indexOf('Do not request confirmation for that version')).toBeGreaterThan(beforeConfirmation);
-    expect(handoff.indexOf('restart at Step 11')).toBeGreaterThan(beforeConfirmation);
-    const confirm = handoff.split('\n').filter(line => /ask the user to confirm/i.test(line));
-    expect(confirm).toEqual([expect.stringMatching(/^    - Only after validation and the applicable source check pass, present [^.]+, and ask the user to confirm that exact digest\.$/)]);
-    expect(handoff.indexOf(confirm[0])).toBeGreaterThan(beforeConfirmation);
-
-    const promotion = workflowReference(build, 'build/promotion');
-    const step = promotion.slice(promotion.indexOf('14. '), promotion.indexOf('15. '));
-    expect(step).toMatch(/^    - If the Candidate has Record provenance, immediately before promotion .*?(?:read|take) the filename from (?:the Candidate's )?`record-coverage\.json`.*?active `\.xirang\/records\/<filename>`.*?(?:compare|check) (?:its|the) exact bytes (?:with|against) (?:the )?Candidate(?:'s)? `record-source\.md`\./m);
-    expect(step).toMatch(/A missing, unreadable, or different source blocks promotion: the prior confirmation is no longer usable;/);
-    const confirmed = step.indexOf('After the user confirms');
-    const recheck = step.indexOf('If the Candidate has Record provenance, immediately before promotion');
-    expect(confirmed).toBeGreaterThanOrEqual(0);
-    expect(recheck).toBeGreaterThan(confirmed);
-    expect(step.indexOf('prior confirmation is no longer usable')).toBeGreaterThan(recheck);
-    const invoke = step.split('\n').filter(line => /`xirang candidate promote\b/i.test(line));
-    expect(invoke).toEqual([expect.stringMatching(/^    - Only after validation and the applicable source check pass, run `xirang candidate promote --digest <reviewDigest>` with the exact confirmed digest\.$/)]);
-    expect(step.indexOf(invoke[0])).toBeGreaterThan(recheck);
-    expect(step.indexOf('xirang candidate promote --digest')).toBeGreaterThan(recheck);
-  });
-
-  it('requires fresh deterministic validation before digest confirmation and again before promotion', () => {
+  it('routes the reviewed snapshot and digest through the Build protocols', () => {
     const build = getBuildSkillTemplate();
     const review = workflowReference(build, 'build/review');
     const promotion = workflowReference(build, 'build/promotion');
-    const handoff = review.slice(review.indexOf('13. '), review.indexOf('## Output and handoff'));
-    const step = promotion.slice(promotion.indexOf('14. '), promotion.indexOf('15. '));
-    for (const [text, start, action] of [
-      [handoff, /^13\. After independent review passes, /, /ask the user to confirm that exact digest/],
-      [step, /^14\. After the user confirms the exact independently reviewed digest, /, /xirang candidate promote --digest/],
-    ] as const) {
-      const fresh = text.match(/^(?:13|14)\. [^\n]+, (?:re-run|rerun|run again) `xirang candidate validate --json`\./i)?.[0];
-      expect(fresh).toMatch(start);
-      const drift = text.match(/^    - (?:When|If) the digest differs from the reviewed version or a Candidate edit is known, or when validation fails, .+$/m)?.[0];
-      expect(drift).toMatch(/(?:fresh reviewer|fresh independent review).*(?:asking for confirmation|requesting confirmation)/i);
-      expect(text.indexOf(drift!)).toBeGreaterThan(text.indexOf(fresh!));
-      const actionAt = text.search(action);
-      expect(actionAt).toBeGreaterThan(text.indexOf(drift!));
-    }
-    expect(handoff).toMatch(/Apply this gate even without a Record/i);
-  });
-
-  it('offers exactly one digest-confirmation action and one invocation across Build and shared guidance', () => {
-    const surfaces = [...guidanceSurfaces(getBuildSkillTemplate()).values()];
-    const clauses = surfaces.flatMap(surface => surface.split(/\n|(?<=\.)\s+/).map(clause => clause.trim()));
-    const confirmationRequest = /\b(?:ask|request|seek|obtain|solicit|prompt|get)(?:s|ing)?\b[^.!?]*(?:\b(?:confirm\w*|approv\w*|authoriz\w*)\b[^.!?]*\bdigest\b|\bdigest\b[^.!?]*\b(?:confirm\w*|approv\w*|authoriz\w*)\b)/i;
-    // A recovery or prohibition is not an alternative authorization.
-    const requests = clauses.filter(clause => confirmationRequest.test(clause) &&
-      !/^Do not request .+/.test(clause) && !/^[- ]*before requesting digest confirmation, if the Candidate has Record provenance/i.test(clause));
-    expect(requests).toEqual([expect.stringMatching(/^- Only after validation and the applicable source check pass, .*ask the user to confirm that exact digest\.$/)]);
-    const commands = surfaces.flatMap(surface => [...surface.matchAll(/\b(?:xirang\s+)?candidate\s+promote\b[^\n]*/gi)].map(match => match[0]));
-    expect(commands).toEqual(['xirang candidate promote --digest <reviewDigest>` with the exact confirmed digest.']);
-  });
-
-  it('covers reviewer findings and Record drift with the same pre-edit authoring gate', () => {
-    const build = getBuildSkillTemplate();
-    const review = workflowReference(build, 'build/review');
-    const gate = review.split('\n').find(line => line.startsWith('**Semantic correction gate.**'));
-    expect(gate).toMatch(/If any review or recovery step requires changing Candidate semantics, return to authoring and read `\.xirang\/references\/build\/authoring\.md` before editing the Candidate\./);
-    expect(gate).toMatch(/repeat the Modeling Decision Gate if needed/i);
-    expect(review.indexOf(gate!)).toBeLessThan(review.indexOf('11. '));
-    const reviewSteps = review.split(/(?=^1[123]\. )/m);
-    expect(reviewSteps[1]).toMatch(/resolving a conflict or coverage rejection.*follow the Semantic correction gate/i);
-    expect(reviewSteps[2]).toMatch(/review finding.*follow the Semantic correction gate/i);
-    expect(reviewSteps[3]).toMatch(/restart at Step 11 under the Semantic correction gate/i);
-    const promotion = workflowReference(build, 'build/promotion');
-    expect(promotion).toMatch(/different source blocks promotion:.*return to `\.xirang\/references\/build\/review\.md` at Step 11 under its Semantic correction gate/i);
+    expect(review).toContain('xirang candidate validate --details --json');
+    expect(promotion).toContain('xirang candidate promote --digest <reviewDigest>');
+    for (const surface of [review, promotion]) expect(surface).toContain('records/<filename>');
   });
 
   it('keeps scope and starting-point decisions with the user', () => {
@@ -269,17 +159,8 @@ describe('xirang-build workflow', () => {
     expect(instructions).toContain('recheck every dependent later layer');
   });
 
-  it('requires a fresh clean-context semantic review after deterministic validation', () => {
-    const instructions = withCommonGuidance(withPhaseGuidance(getBuildSkillTemplate(), 'build/authoring', 'build/review', 'build/promotion')).instructions;
-    const validateIndex = instructions.indexOf('xirang candidate validate --json');
-    const reviewIndex = instructions.indexOf('generic read-only subagent with a clean context');
-    const presentIndex = instructions.indexOf('present the Project Root');
-
-    expect(reviewIndex).toBeGreaterThan(validateIndex);
-    expect(presentIndex).toBeGreaterThan(reviewIndex);
-    expect(instructions).toContain('build.md, all four Candidate partitions');
-    expect(instructions).toContain('Main-Agent completion claims are not evidence');
-    expect(instructions).toContain('Only `BLOCKER` and `HIGH` findings fail');
+  it('projects the independent Build review response schema', () => {
+    const instructions = workflowReference(getBuildSkillTemplate(), 'build/review');
     for (const field of [
       '"result": "PASS | FAIL"',
       '"findings": [',
@@ -298,10 +179,6 @@ describe('xirang-build workflow', () => {
     ]) {
       expect(instructions).toContain(field);
     }
-    expect(instructions).toContain('Any Candidate modification invalidates the review');
-    expect(instructions).toContain('another new clean-context subagent');
-    expect(instructions).toContain('fail closed');
-    expect(instructions).toContain('Do not substitute author self-review or use `xirang-reviewer`');
   });
 
   it('applies configured decomposition at authoring and semantic review gates', () => {

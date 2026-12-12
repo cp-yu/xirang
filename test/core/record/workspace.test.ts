@@ -39,7 +39,7 @@ describe('record workspace', () => {
     const root = await workspace();
     const created = await createRecord(root, 'first.md', payload(), context);
     expect(path.basename(created.path)).toBe(identity);
-    expect(created.sourceVersion).toMatch(/^[a-f0-9]{64}$/);
+
     expect(created.path).toBe('.xirang/records/first.md');
     expect((await listRecords(root)).map(item => path.basename(item.path))).toEqual(['first.md']);
 
@@ -55,7 +55,7 @@ describe('record workspace', () => {
 
     const renamed = await renameRecord(root, identity, 'renamed.md');
     expect(path.basename(renamed.path)).toBe('renamed.md');
-    expect(renamed.sourceVersion).toBe(updated.record.sourceVersion);
+    expect(renamed.bytes).toEqual(updated.record.bytes);
     expect(renamed.document.payload).toEqual(updated.record.document.payload);
     expect(renamed.document.metadata).not.toHaveProperty('slug');
     expect(renamed.path).toContain('renamed.md');

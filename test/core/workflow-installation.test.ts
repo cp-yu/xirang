@@ -157,7 +157,7 @@ describe('workflow installation planning', () => {
       path.join(testDir, '.xirang', 'references', 'quality/review-findings.md')
     );
     expect(artifacts.skillFiles).toContain(
-      path.join(testDir, '.xirang', 'references', 'apply/design-revision.md')
+      path.join(testDir, '.xirang', 'references', 'explore/return.md')
     );
     expect(artifacts.skillFiles).toContain(
       path.join(testDir, '.xirang', 'references', 'quality/optimization.md')
@@ -173,9 +173,9 @@ describe('workflow installation planning', () => {
     );
   });
 
-  it.each(['claude', 'pi', 'opencode', 'codex'])('materializes the Apply design revision reference for %s', async toolId => {
+  it.each(['claude', 'pi', 'opencode', 'codex'])('materializes the shared return-to-Explore reference for %s', async toolId => {
     const plan = createWorkflowArtifactPlan(['apply'], testDir);
-    const artifactPath = path.join(testDir, '.xirang', 'references', 'apply/design-revision.md');
+    const artifactPath = path.join(testDir, '.xirang', 'references', 'explore/return.md');
     const artifacts = getPlannedToolArtifacts(testDir, toolId, plan);
     expect(artifacts.skillFiles).toContain(artifactPath);
 
@@ -634,7 +634,7 @@ describe('workflow installation planning', () => {
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(18);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(17);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);
@@ -741,7 +741,7 @@ describe('workflow installation planning', () => {
     expect(setup.exitCode, setup.stderr).toBe(0);
 
     const referencesDir = path.join(workspace, '.xirang', 'references');
-    const missing = ['apply/design-revision.md', 'debugging/diagnosis.md'];
+    const missing = ['explore/return.md', 'debugging/diagnosis.md'];
     const edited = 'implementation/code-retirement.md';
     const expected = new Map<string, string>();
     for (const relativePath of [...missing, edited]) {
@@ -1016,7 +1016,7 @@ describe('workflow installation planning', () => {
     ['cursor', '.cursor', null],
   ])('%s workflow invocation in installed guidance', (toolId, toolDir, prefix) => {
     async function installSkill(workflowId: string, directory: string) {
-      const result = await ArtifactSyncEngine.syncOne({ toolId, projectPath: testDir, workflows: [workflowId, 'archive', 'explore'], version: '0.0.0-test' });
+      const result = await ArtifactSyncEngine.syncOne({ toolId, projectPath: testDir, workflows: [...new Set([workflowId, 'propose', 'archive', 'explore'])], version: '0.0.0-test' });
       expect(result.error).toBeUndefined();
       return fs.readFile(path.join(testDir, toolDir, 'skills', directory, 'SKILL.md'), 'utf8');
     }
@@ -1032,7 +1032,7 @@ describe('workflow installation planning', () => {
     it('names the installed Archive skill with a visible Change argument in tool-neutral Apply output', async () => {
       const instructions = await installSkill('apply', 'xirang-apply-change');
       const name = 'xirang-archive-change';
-      expect((await installedReference(instructions, name)).references).toEqual([]);
+      expect((await installedReference(instructions, 'xirang-propose')).references).toEqual([(prefix ?? '') + 'xirang-propose']);
       expect(instructions).not.toContain('[[invoke:archive');
 
       const output = await fs.readFile(path.join(testDir, '.xirang', 'references', 'apply', 'output.md'), 'utf8');
@@ -1047,12 +1047,30 @@ describe('workflow installation planning', () => {
       expect(visible).not.toMatch(/(?:\$|\/(?:skill:)?)xirang[-:]/);
     });
 
-    it('renders the installed Explore target rather than an obsolete command', async () => {
-      const instructions = await installSkill('propose', 'xirang-propose');
-      const name = 'xirang-explore';
-      const { references } = await installedReference(instructions, name);
-      expect(references).toEqual([(prefix ?? '') + name]);
+    it('routes both stages to the same tool-neutral Explore reference', async () => {
+      for (const [id, skill] of [['propose', 'xirang-propose'], ['apply', 'xirang-apply-change']]) {
+        const instructions = await installSkill(id, skill);
+        expect(instructions).toContain('.xirang/references/explore/return.md');
+      }
+      const entry = await fs.readFile(path.join(testDir, toolDir, 'skills', 'xirang-explore', 'SKILL.md'), 'utf8');
+      expect(entry).not.toContain('explore/return.md');
+      const reference = await fs.readFile(path.join(testDir, '.xirang/references/explore/return.md'), 'utf8');
+      expect(reference).toContain('xirang hooks --read explore.before');
     });
+  });
+
+  it('retires only managed revision and coverage guidance', async () => {
+    const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
+    expect((await runCLI(['setup', '--tools', 'pi'], options)).exitCode).toBe(0);
+    const retired = ['apply/design-revision.md', 'records/coverage.md'].map(file => path.join(testDir, '.xirang/references', file));
+    for (const file of retired) await fs.writeFile(file, '<!-- Generated by Xirang -->\nold');
+    expect((await runCLI(['update'], options)).exitCode).toBe(0);
+    for (const file of retired) {
+      await expect(fs.stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
+      await fs.writeFile(file, 'user content');
+    }
+    expect((await runCLI(['update', '--force'], options)).exitCode).toBe(0);
+    for (const file of retired) expect(await fs.readFile(file, 'utf8')).toBe('user content');
   });
 
   describe('installed stage handoff protocol', () => {

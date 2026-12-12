@@ -3,7 +3,6 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runCLI } from '../helpers/run-cli.js';
-import { recordCoverage } from '../../src/core/record/coverage.js';
 import { createRecord, updateRecord } from '../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
 import { writeModel } from '../helpers/model-fixture.js';
@@ -37,10 +36,8 @@ async function writeProvenance(root: string, candidate: string) {
     schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
     entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
   }, await readRecordSemanticContext(root));
-  await recordCoverage(root, path.basename(record.path), { candidate: true }, { entries: [
-    { identity: 'intent', result: 'not-applicable', reason: 'Provenance fixture' },
-  ] });
-  await fs.writeFile(path.join(candidate, 'record-source.md'), record.bytes);
+  await fs.mkdir(path.join(candidate, 'records'));
+  await fs.writeFile(path.join(candidate, 'records/promotion-source.md'), record.bytes);
   return record;
 }
 
@@ -133,8 +130,8 @@ describe('Candidate promotion', () => {
     await expect(promoteCandidate(root, reviewDigest!)).resolves.toMatchObject({ reviewDigest });
   });
 
-  it.each(['build.md', 'candidate.yaml', 'record-source.md'])('rejects stale %s bytes without changing formal source or history', async (file) => {
-    const record = file === 'record-source.md' ? await writeProvenance(root, candidate) : undefined;
+  it.each(['build.md', 'candidate.yaml', 'records/promotion-source.md'])('rejects stale %s bytes without changing formal source or history', async (file) => {
+    const record = file === 'records/promotion-source.md' ? await writeProvenance(root, candidate) : undefined;
     const validation = await validateCandidate(root);
     const before = await readFormalTree(root);
     const original = await fs.readFile(path.join(candidate, file), 'utf8');
@@ -143,7 +140,7 @@ describe('Candidate promotion', () => {
       : original.replace('Preserve', 'Retain');
     await fs.writeFile(path.join(candidate, file), edited);
 
-    await expect(promoteCandidate(root, validation.reviewDigest!)).rejects.toThrow(record ? /digest mismatch[\s\S]*CANDIDATE_RECORD_COVERAGE/i : /digest mismatch/i);
+    await expect(promoteCandidate(root, validation.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
     if (record) expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
 
     expect(await readFormalTree(root)).toEqual(before);
@@ -173,7 +170,7 @@ describe('Candidate promotion', () => {
     else await fs.writeFile(record.absolutePath, current);
     const promoted = await promoteCandidate(root, reviewed.reviewDigest!);
     expect(promoted.record).toEqual({ filename: path.basename(record.path), status });
-    expect(await fs.readFile(path.join(root, promoted.historyPath, 'record-source.md'))).toEqual(record.bytes);
+    expect(await fs.readFile(path.join(root, promoted.historyPath, 'records/promotion-source.md'))).toEqual(record.bytes);
     if (status === 'missing') expect(await exists(record.absolutePath)).toBe(false);
     else expect(await fs.readFile(record.absolutePath, 'utf8')).toBe(current);
   });
@@ -216,7 +213,7 @@ describe('Candidate promotion', () => {
       expect(rival).toMatchObject({ code: 'RECORD_WRITE_BUSY' });
       expect(promoted.record).toEqual({ filename, status: 'removed' });
       expect(await exists(record.absolutePath)).toBe(false);
-      expect(await fs.readFile(path.join(root, promoted.historyPath, 'record-source.md'))).toEqual(record.bytes);
+      expect(await fs.readFile(path.join(root, promoted.historyPath, 'records/promotion-source.md'))).toEqual(record.bytes);
     } finally {
       boundary.mockRestore();
     }
@@ -233,8 +230,8 @@ describe('Candidate promotion', () => {
     expect(await exists(candidate)).toBe(true);
   });
 
-  it.each(['build.md', 'candidate.yaml', 'record-source.md'])('rolls back after post-write digest revalidation detects concurrent %s changes', async (file) => {
-    const record = file === 'record-source.md' ? await writeProvenance(root, candidate) : undefined;
+  it.each(['build.md', 'candidate.yaml', 'records/promotion-source.md'])('rolls back after post-write digest revalidation detects concurrent %s changes', async (file) => {
+    const record = file === 'records/promotion-source.md' ? await writeProvenance(root, candidate) : undefined;
     const original = await fs.readFile(path.join(candidate, file), 'utf8');
     const modified = file === 'build.md' ? 'concurrent change\n'
       : file === 'candidate.yaml' ? original.replace(/createdAt: .+/, 'createdAt: 2030-01-01T00:00:00.000Z')
@@ -255,7 +252,7 @@ describe('Candidate promotion', () => {
           }
         },
       },
-    })).rejects.toThrow(record ? /digest mismatch during promotion[\s\S]*CANDIDATE_RECORD_COVERAGE/i : /digest mismatch during promotion/i);
+    })).rejects.toThrow(/digest mismatch during promotion/i);
     if (record) expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
 
     expect(await readFormalTree(root)).toEqual(before);
