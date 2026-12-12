@@ -64,6 +64,7 @@
   - Contract: `design-record-operations` / Section "隔离受控文件路径"
   - Contract: `design-record-operations` / Section "提供稳定 Record JSON Contract"
   - Contract: `design-record-operations` / Section "管理统一确认记录生命周期"
+  - Contract: `design-record-operations` / Section "校验记录结构与上下文"
   - Contract: `design-record-operations` / Section "记录覆盖检查结果"
   - Contract: `design-record-operations` / Section "判定覆盖结果是否仍对应当前状态"
   - Contract: `confirmed-design-record` / Section "保持稳定身份与最新状态"

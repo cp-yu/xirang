@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "filename": "apply-change-revision.md",
   "sourceVersion": "6995128cdc5e68040a86ceb798d91352d6e091880ad10cce9e3b8b7d2a3c20db",
-  "targetFingerprint": "d4d067b37866d50cea7563375bbbfd1cb98ba46a689a9ca60eff7033d8e8d4f9",
-  "recordedAt": "2026-12-12T06:53:21.540Z",
+  "targetFingerprint": "8ccb4e7f235fe6fa60583bf9d69e01ffee3bd1627e88eefca88f92bf0df4db8d",
+  "recordedAt": "2026-12-12T07:42:21.497Z",
   "entries": [
     {
       "identity": "continuous-apply-experience",
@@ -2387,5 +2387,5 @@
       "value": null
     }
   ],
-  "checksum": "94396cdb76b0c61cd8b506b64febc99f807d571f39163acfd1b9dbb0612b81db"
+  "checksum": "fd8e77c8f37fcdc067248aef6acca81fe17750d40f40e5b62140e8245f50b556"
 }

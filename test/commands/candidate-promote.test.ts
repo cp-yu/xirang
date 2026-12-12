@@ -308,6 +308,41 @@ describe('Candidate promotion', () => {
     expect(await fs.readdir(path.join(root, '.xirang', 'history', 'builds')).catch(() => [])).toEqual([]);
   });
 
+  it.each(['committed', 'marker-only', 'marker-removed'])('keeps promoted history across interrupted cleanup (%s)', async state => {
+    const record = await writeProvenance(root, candidate);
+    const { reviewDigest } = await validateCandidate(root);
+    const rm = fs.rm;
+    let staging = '';
+    const interrupt = vi.spyOn(fs, 'rm').mockImplementation(async (target, options) => {
+      if (typeof target === 'string' && path.basename(target).startsWith('.candidate-promotion-')) {
+        staging = target;
+        throw new Error('interrupted cleanup');
+      }
+      return rm(target, options);
+    });
+    const result = await promoteCandidate(root, reviewDigest!).finally(() => interrupt.mockRestore());
+    expect(staging).not.toBe('');
+    const marker = path.join(staging, 'candidate-promotion.json');
+    const frozen = path.join(staging, 'candidate');
+    if (state === 'marker-removed') {
+      expect(await exists(marker)).toBe(false);
+      await fs.unlink(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL));
+    } else {
+      await fs.writeFile(marker, JSON.stringify({ schemaVersion: 1, historyPath: result.historyPath, reviewDigest }));
+      if (state === 'marker-only') {
+        await fs.unlink(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL));
+        await fs.rm(frozen, { recursive: true });
+      } else {
+        await fs.chmod(frozen, 0o555);
+      }
+    }
+    await recoverPendingCandidatePromotions(root);
+    expect(await exists(staging)).toBe(false);
+    expect(await exists(candidate)).toBe(false);
+    expect(await fs.readFile(path.join(root, result.historyPath, 'records', 'promotion-source.md'))).toEqual(record.bytes);
+    expect(await exists(path.join(root, result.historyPath, 'previous', 'elements'))).toBe(true);
+  });
+
   it('retries a blocked Candidate restore after rollback and interrupted recovery', async () => {
     const record = await writeProvenance(root, candidate);
     const { reviewDigest } = await validateCandidate(root);

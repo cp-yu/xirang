@@ -50,6 +50,22 @@ describe('bound Record structure at Change validation', () => {
     expect(await validate('--change', 'checkout')).toMatchObject({ exitCode: 0, stderr: '' });
   });
 
+  it('keeps structure diagnostics on both sides of unreadable files and broken routing', async () => {
+    await bind('a.md', [{ identity: 'payment', parent: 'order' }]);
+    const bad = await bind('b.md', [{ identity: 'root' }]);
+    await bind('z.md', [{ identity: 'account', removed: true }]);
+    await fs.writeFile(bad, 'not a routing header');
+    await fs.mkdir(path.join(path.dirname(bad), 'c.md'));
+    for (const args of [['--change', 'checkout'], ['--change', 'checkout', '--preview'], ['--changes']]) {
+      const result = await validate(...args);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('b.md');
+      expect(result.stderr).toContain('c.md');
+      expect(result.stderr).toContain('payment.parent');
+      expect(result.stderr).toContain('account.removed');
+    }
+  });
+
   it('reports presence and removal independently, preserving the binding on rename', async () => {
     await bind('Case.md', [{ identity: 'order', removed: true }, { identity: 'unknown' }]);
     await renameRecord(root, 'Case.md', 'case.md');

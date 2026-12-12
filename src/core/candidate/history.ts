@@ -17,9 +17,7 @@ export interface CandidatePromotionMetadata {
 }
 
 export interface CandidateHistoryReservation {
-  id: string;
   directory: string;
-  relativePath: string;
   finalize(metadata: CandidatePromotionMetadata): Promise<void>;
   discard(): Promise<void>;
 }
@@ -34,10 +32,8 @@ export function createCandidateHistoryRelativePath(now: Date, reviewDigest: stri
 
 export async function reserveCandidateHistory(
   projectRoot: string,
-  reviewDigest: string,
+  relativePath: string,
   buildBytes: Uint8Array,
-  now: Date,
-  relativePath = createCandidateHistoryRelativePath(now, reviewDigest),
   recordSource?: { filename: string; bytes: Uint8Array },
 ): Promise<CandidateHistoryReservation> {
   if (!/^\.xirang\/history\/builds\/[^/]+$/.test(relativePath)) {
@@ -70,9 +66,7 @@ export async function reserveCandidateHistory(
   }
 
   return {
-    id,
     directory,
-    relativePath,
     async finalize(metadata): Promise<void> {
       await fs.writeFile(path.join(directory, 'promotion.yaml'), stringifyYaml(metadata), 'utf8');
     },

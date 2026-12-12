@@ -50,6 +50,25 @@ CLI 对活动 Record 的写操作（包含归档移动与 Candidate 成功后的
 - Agent skill/reference 及相关操作提示词 SHALL 要求经 CLI 完成 Record 操作，SHALL NOT 宣告可绕过 CLI 或允许 Agent 直接编辑。
 - 不发现 .xirang/framing/ 为有效记录，不提供 framing 兼容别名。
 
+### Section: 校验记录结构与上下文
+
+create、update 与 validate SHALL 对结构部分做确定性校验：Element Kind 与 Relationship Kind SHALL 存在于当前 Metamodel 或记录中未删除的 Kind；Element parent SHALL 解析到当前模型或记录中未删除的 Element，或按 Kind 规则为 Project Root；Relationship 两端 SHALL 解析到当前模型或记录中未删除的 Element；字段 SHALL 限于对应实体已声明的字段。已初始化工作区没有语义内容时，首次 Explore 可为首个 Change 创建、读取和更新确认记录，无须先 Build；与初始 Build 一样，结构引用只从记录自身解析。空基准可用于绑定；出现语义内容时须重判相关 drift，不能沿用旧依据。Validation SHALL 同时报告格式、文件身份、显式上下文关联与模型变化，不推断自然语言冲突或完备性；相关上下文变化 SHALL 阻止复用旧检查结论。存在而损坏的模型 SHALL 报错。
+
+- **结构引用无法解析**
+
+  - 结构对象使用不存在的 kind，或 parent、Relationship 端点既不在当前模型也不在记录中
+  - 返回带对象 identity、字段与原因的稳定诊断，拒绝写入。
+
+- **合法缺失与损坏分离**
+
+  - 首次 Explore 在没有正式模型的工作区为 Change 记录已确认设计，或初始 Build 保存记录；另一情形为模型已有内容但缺根或无法解析
+  - 前者可按记录自身解析并保存，后者失败并保持记录不变；不能将无法读取的模型当作有效空模型。
+
+- **格式合法不等于意图完整**
+
+  - 记录通过格式与结构校验但仍可能遗漏某个行为例外
+  - CLI 只报告确定性有效性，不输出已完成语义覆盖的结论。
+
 ## REMOVED Sections
 
 ### Section: 记录覆盖检查结果

@@ -206,18 +206,30 @@ async function activeRecordNames(projectRoot: string) {
 }
 
 /** Binding is routing metadata. Status and Archive do not validate the Record payload. */
-export async function listBoundRecords(projectRoot: string, change: string, onInvalidRouting?: (message: string) => void) {
+export async function listBoundRecords(
+  projectRoot: string,
+  change: string,
+  onInvalidRouting?: (message: string, filename: string) => void,
+  onUnreadable?: (message: string, filename: string) => void,
+) {
   const records = await activeRecordNames(projectRoot);
   if (!records) return [];
   const bound: Array<Awaited<ReturnType<typeof readRecordFile>>> = [];
   for (const filename of records.names) {
-    const record = await readRecordFile(records.root, filename);
+    let record;
+    try {
+      record = await readRecordFile(records.root, filename);
+    } catch (error) {
+      if (!onUnreadable) throw error;
+      onUnreadable(describeError(error), filename);
+      continue;
+    }
     try {
       if (parseRecordRouting(record.bytes).change === change) bound.push(record);
     } catch (error) {
       const message = `${filename}: ${(error as Error).message}`;
       if (!onInvalidRouting) workspaceError('INVALID_RECORD_ROUTING', message);
-      onInvalidRouting(message);
+      onInvalidRouting(message, filename);
     }
   }
   return bound;

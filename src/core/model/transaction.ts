@@ -47,6 +47,7 @@ export type SemanticDirectoryTransactionFileSystem = Pick<
 export interface SemanticDirectoryTransactionOptions {
   filesystem?: Partial<SemanticDirectoryTransactionFileSystem>;
   cleanup?: boolean;
+  beforeReplacement?: () => Promise<void>;
   verifyPrevious?: (previousRoot: string) => Promise<void>;
   postWrite?: () => Promise<void>;
 }
@@ -200,6 +201,7 @@ export async function applySemanticDirectoryTransaction(
     formalRootAbsent,
   };
   await writeSemanticDirectoryJournal(stagingRoot, journal);
+  await options.beforeReplacement?.();
 
   let createdFormalRoot = false;
   try {

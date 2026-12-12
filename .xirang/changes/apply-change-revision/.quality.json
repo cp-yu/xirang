@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 3,
+  "revision": 5,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -34,6 +34,28 @@
         "WARNING [candidate-commands / Candidate promotion SHALL 保留 history 并原子替换 formal source: 回滚历史路径检查不一致] — src/core/candidate/history.ts:34–48 的目录检查已经用于冻结 Candidate 转存，但 src/core/model/transaction.ts:86–102、124–152、249–273 保存回滚时发现的正式分区改动仍直接创建并重命名到 history/recovery。使用提交中的 TypeScript 和内存目录模拟，无论 recovery 是真实目录还是链接，该分支均发出相同的分区重命名操作。正常目录的保留行为由 test/commands/candidate-promote.test.ts:264–287、337–380 覆盖。此路径保存的是并发正式模型改动而非 Build Record 快照，故未将其判为原快照隔离保证的再次违反，但建议统一受管恢复目录检查。"
       ],
       "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "51fab2d51b663cac7e5f43793ac14924028fc484",
+      "result": "PASS",
+      "summary": "上轮三项意见均已解决。src/core/candidate/promotion.ts:93–121、146–161、297–303 在恢复或转存成功后才清理暂存目录，受阻时保留冻结副本和重试依据；src/core/candidate/workspace.ts:123–150 在发布前完成历史和状态读取；src/core/model/transaction.ts:83–93、119–144、239–265 与 Candidate 恢复共用 src/core/promotion-paths.ts:6–27 的目录检查。已核对新增回归测试，并用提交中的 TypeScript 进行 17 组内存文件系统检查，覆盖目录链接、目标冲突、读写及重命名失败、故障解除后的重试、正式分区改动保留，以及三种初始化起点的失败与恢复。未发现修正引入新的阻塞问题。复审前后 HEAD 一致，工作区干净。",
+      "findings": [],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "51fab2d51b663cac7e5f43793ac14924028fc484",
+      "result": "FAIL",
+      "summary": "六项目标均已审查。阶段授权、修订职责、无改动裁决、覆盖机制退役、原名快照及指导投影的主路径符合目标，上轮修正仍有效。发现成功提升后的中断恢复可能删除已提交历史、普通修订遗漏适用性例外披露与完整记录交接检查，以及单份记录读取失败导致其他可读记录的结构诊断丢失。已遵循用户关于不对三个指定 Contract 做 4+N 重构的裁决。审查前后 HEAD 一致，仅观察到允许的 Quality 工作区更新。",
+      "findings": [
+        "CRITICAL [candidate-commands / Candidate promotion SHALL 保留 history 并原子替换 formal source: 已提交的历史不可因清理中断而删除] — src/core/candidate/promotion.ts:131–161、279–308 在成功提升并可能已清理活动来源后，递归删除同时存放 promotion marker 和 committed journal 的暂存目录。该删除不是原子的；若 journal 已删、marker 尚存时进程中断或清理失败，下次 candidate init 或 promote 会把缺失 journal 判为 rolled-back，递归删除 marker 指向的成功历史。使用 HEAD TypeScript 和只读内存文件系统模拟确认：完整 committed journal 时只请求清理暂存目录，只有 marker 时却请求删除 .xirang/history/builds/demo，再删除暂存目录。此时可能连已获批的唯一来源快照及 previous model 一并丢失。另在 committed 后、恢复可写权限前中断时，恢复分支不调用 setCandidateWritable，模拟普通 POSIX 只读目录得到 EACCES；正常成功路径则会恢复写权限。已核对 marker 先删除、正常 rollback 与冻结副本恢复路径。test/commands/candidate-promote.test.ts:311–420 覆盖恢复受阻和 prepared journal，却未区分成功提交后部分清理的状态；test/core/candidate-history.test.ts:49–82 只验证正常连续提升。Recurs: c8428c57afb4d71b1c9a3cfac41ff156b862ab2a。此前冻结副本恢复失败的修正有效，此处是同一历史与恢复保证下此前遗漏的成功提交清理分支。",
+        "CRITICAL [propose / 审阅时披露自行补充与影响判断的信息: 普通修订也须披露适用性例外及理由] — .pi/skills/xirang-propose/SKILL.md:61–87 将普通修订导向 .xirang/references/propose/revision.md:4–12。该路径要求解决影响目标的 pending、报告风险和证据缺口，却未要求说明已确认内容为何不适用或某个 pending 为何不影响目标。直接要求修改和 Apply 转交均可在省略此说明时走完普通修订。新建和复杂修订在 .xirang/references/propose/drafting.md:8–10、closing.md:7–9 明确规定了这项义务，Build 在 .xirang/references/build/review.md:6–10 也有相应核对。git grep -n 'non-applicab\\|no effect\\|applicability decisions' HEAD -- .xirang/references/propose/revision.md .xirang/references/records/use.md .xirang/references/records/compile.md .pi/skills/xirang-propose/SKILL.md 无匹配。普通修订无需整单重审，但对本轮新增或改变、影响用户判断的例外仍须说明理由。",
+        "CRITICAL [design-record / 载入记录时同步当前设计依据: 非 Summary 交接也必须以完整当前记录为依据] — .xirang/references/records/use.md:8–13、26–34 仅明确首次接手、上下文丢失和 Summary 前的完整读取；.xirang/references/explore/return.md:6–11 明确无需 Summary，.xirang/references/propose/revision.md:4–12 的普通修订也不经过完整 closing。因而这两条新增交接路径在本轮更新记录后，可以仅按 .xirang/references/records/write.md:53–59 的局部更新与已知关联条目检查交回，未要求确认完整最新记录及本轮所有规范性确认均已记录或豁免。入口读取和 CLI 结构校验不能代替更新后的语义交接检查。完整 Propose 收尾、独立 Explore 和 Build 分别有 closing.md:7–9、explore/summary.md:6–11、build/review.md:6–10 的明确要求。按完整内容仍有效时可复用的规则处理即可，不要求新增指纹、修改探测或固定三连命令。",
+        "CRITICAL [validation-commands / Business Logic、Edge Cases and Exception Handling: 单份来源失败时仍须核对其余可解析绑定记录] — src/commands/validate.ts:280–298 先等待 listBoundRecords 完整返回，src/core/record/workspace.ts:209–223 则在任何文件不可读或路由头无效时直接抛错，导致此前已找到及随后仍可读取的绑定记录全部跳过结构比较。使用 HEAD TypeScript 对实际 Change 做内存输入替换：a.md 明确将 apply.parent 记录为 agent，目标为 change-implementation；b.md 仅正文非法时同时报告 a.md 的 STRUCTURE_MISMATCH 和 b.md 的 INVALID_RECORD，但 b.md 路由头损坏或读取返回 EACCES 时只报告 b.md，a.md 的确定性冲突消失。三种情况均正确退出 1。单项、预览及批量共用此路径（validate.ts:211–220、370–377），正式 Contract 单独校验不受影响。test/core/record/target.test.ts:35–75 已覆盖多份合法可读来源及单份坏正文，不能发现单份不可读来源吞掉其他诊断。应保留读取失败的阻塞结果，并继续比较能够安全读取且明确绑定的记录，不需推断损坏路由头的归属。",
+        "WARNING [design-record-operations / 校验记录结构与上下文: 遗留的覆盖与 Apply 入口表述] — xirang expected apply-change-revision design-record-operations 投影中的该未修改 Section 仍称“空基准可用于绑定、覆盖和 Apply 入口核对”，与同一 Element 的“管理统一确认记录生命周期”及 apply / 实施中的设计反馈与恢复所明确退役的机制存在文字冲突。实际实现已正确移除该入口；git grep -n 'sourceVersion\\|readChangeRecordStatus\\|recordCoverage\\|record coverage\\|RECORD_COVERAGE_FILE' HEAD -- src 无匹配。建议仅修正这句遗留表述，不需要调整 Contract 格式或恢复覆盖机制。"
+      ],
+      "recordedRevision": 5
     }
   ],
   "opt": null,

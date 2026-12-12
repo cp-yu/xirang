@@ -278,10 +278,15 @@ export class ValidateCommand {
       message: `${item.code}: ${item.message}`,
     }));
     if (compiled.valid && compiled.target) {
-      let source = `${XIRANG_DIR_NAME}/records`;
+      const records = `${XIRANG_DIR_NAME}/records`;
+      const reportUnreadable = (message: string, filename?: string) => {
+        const path = filename ? `${records}/${filename}` : records;
+        compilerIssues.push({ level: 'ERROR', path, message: `UNREADABLE_RECORD: ${message}` });
+      };
       try {
-        for (const { filename, bytes } of await listBoundRecords(process.cwd(), id)) {
-          source = `${XIRANG_DIR_NAME}/records/${filename}`;
+        const bindings = await listBoundRecords(process.cwd(), id, reportUnreadable, reportUnreadable);
+        for (const { filename, bytes } of bindings) {
+          const source = `${records}/${filename}`;
           try {
             if (!isUtf8(bytes)) throw new Error('Record must be valid UTF-8');
             const { payload } = parseDesignRecord(bytes.toString('utf8'));
@@ -293,7 +298,7 @@ export class ValidateCommand {
           }
         }
       } catch (error) {
-        compilerIssues.push({ level: 'ERROR', path: source, message: `UNREADABLE_RECORD: ${(error as Error).message}` });
+        reportUnreadable((error as Error).message);
       }
     }
     const compilerReport: ValidationReport = {
