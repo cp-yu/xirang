@@ -35,46 +35,61 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
   expect(issue?.repair?.fragment).toBe(['kind: k', 'parent: root', 'definition: d'].join(eol));
 });
 
-it.each(['\n', '\r\n', '\r'])('locates semantic field repairs with %j line endings', eol => {
-  const source = header.replaceAll('\n', eol).replace(`parent: root`, `parent: 42`);
-  for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
-    const issue = parse(new Map([[file, source]])).diagnostics.find(item => item.code === 'INVALID_ELEMENT_PARENT');
-    expect(issue?.repair?.fragment).toBe('parent: 42');
-  }
-  const candidate = validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(source) }]);
-  expect(candidate.find(item => item.code === 'INVALID_ELEMENT_PARENT')?.repair?.fragment).toBe('parent: 42');
-});
+function issuesFor(path: string, formal: string, code: string) {
+  const delta = formal.replace(/^---(\r\n?|\n)/, '---$1operation: ADDED$1');
+  return [
+    parseSemanticModelFiles(new Map([[path, formal]])).diagnostics,
+    validateCandidateSemanticModel([{ path, bytes: Buffer.from(formal) }]),
+    parseSemanticDeltaFiles(new Map([[path, delta]])).diagnostics,
+  ].map(issues => issues.find(issue => issue.code === code));
+}
 
-it.each(['\n', '\r\n', '\r'])('retains relationship parser line with %j endings', eol => {
-  const source = `relationships:\n  - source: a\n    kind: uses\n    target: [oops`.replaceAll('\n', eol);
-  for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
-    const issue = parse(new Map([['relationships/unit.yaml', source]])).diagnostics[0];
-    expect(issue.repair?.fragment).toContain('target: [oops');
+it.each([
+  [file, header.replace('parent: root', 'parent: 42'), 'INVALID_ELEMENT_PARENT', 'parent: 42'],
+  [file, header.replace('parent: root', 'title: 42'), 'INVALID_ELEMENT_TITLE', 'title: 42'],
+  [file, header.replace('element-declaration', 'not-an-entity'), 'UNKNOWN_ENTITY', 'entity: not-an-entity'],
+  [file, header.replace('identity: x', 'identity: ""'), 'MISSING_IDENTITY', 'identity: ""'],
+  [file, header.replace('definition: d', 'definition: ""'), 'MISSING_ELEMENT_DEFINITION', 'definition: ""'],
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: bogus\n---', 'MISSING_CONTRACT', 'contract: bogus'],
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nroot: wrong\n---', 'INVALID_KIND_ROOT', 'root: wrong'],
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nnodePresentation:\n  shape: rectangle # private-note\n  color: invalid\n---', 'INVALID_NODE_PRESENTATION', 'color: invalid'],
+  ['metamodel/r.md', '---\nentity: relationship-kind\nidentity: r\npresentation: {color: blue, line: wrong}\n---', 'INVALID_RELATIONSHIP_PRESENTATION', 'line: wrong'],
+  ['metamodel/r.md', '---\nentity: relationship-kind\nidentity: r\npresentation:\n  odd.key: yes\n---', 'INVALID_RELATIONSHIP_PRESENTATION', 'odd.key: yes'],
+  ['views/v.md', '---\nentity: authored-view\nidentity: v\ninclude: 42\n---', 'INVALID_VIEW_INCLUDE', 'include: 42'],
+  ['relationships/unit.yaml', 'relationships:\n  - source: x # private-note\n    kind: uses\n\n    target: 42\n', 'MALFORMED_UNIT', 'target: 42'],
+])('locates %s field %s without siblings or comments', (path, input, code, fragment) => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    const source = input.replace(fragment + '\n', fragment + ' # private-note\n').replaceAll('\n', eol);
+    for (const issue of issuesFor(path, source, code)) {
+      expect(issue?.repair?.fragment).toBe(fragment);
+      expect(issue?.repair).not.toHaveProperty('scope');
+      expect(JSON.stringify(issue)).not.toContain('private-note');
+    }
   }
 });
 
 it.each([
-  ['elements/example.md', '---\nentity: element-declaration\nidentity: x\nkind: k\nparent: root\ntitle: 42 # private-note\ndefinition: d\n---', 'INVALID_ELEMENT_TITLE', 'title: 42'],
-  ['metamodel/kind.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nroot: wrong # private-note\n---', 'INVALID_KIND_ROOT', 'root: wrong'],
-])('locates semantic field $2', (path, formal, code, fragment) => {
-  const delta = formal.replace('entity:', 'operation: ADDED\nentity:');
-  for (const [parse, source] of [[parseSemanticModelFiles, formal], [parseSemanticDeltaFiles, delta]] as const) {
-    const issue = parse(new Map([[path, source]])).diagnostics.find(item => item.code === code);
-    expect(issue?.repair?.fragment).toBe(fragment);
-    expect(issue?.repair?.fragment).not.toContain('private-note');
+  [file, header.replace('identity: x\n', ''), 'MISSING_IDENTITY', 'entity: element-declaration'],
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\n---', 'MISSING_CONTRACT', 'identity: k'],
+  ['relationships/unit.yaml', 'relationships:\n  - source: x\n    kind: uses\n  - source: y\n    kind: uses\n    target: z\n', 'MALFORMED_UNIT', 'source: x'],
+])('identifies the containing mapping for absent fields in %s', (path, input, code, marker) => {
+  for (const issue of issuesFor(path, input, code)) {
+    expect(issue?.repair).toMatchObject({ scope: 'uncertain', fragment: expect.stringContaining(marker) });
+    expect(issue?.repair?.fragment).not.toContain('source: y');
   }
-  const candidate = validateCandidateSemanticModel([{ path, bytes: Buffer.from(formal) }]);
-  expect(candidate.find(item => item.code === code)?.repair?.fragment).toBe(fragment);
 });
 
-it.each(['\n', '\r\n', '\r'])('retains relationship source range with %j endings and trailing entries', eol => {
-    const source = `relationships:\n  - source: x\n    kind: reads\n    target: [oops\n  - source: y\n    kind: reads\n    target: z\n`.replaceAll('\n', eol);
-    for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
-      const issue = parse(new Map([['relationships/unit.yaml', source]])).diagnostics[0];
-      expect(issue.repair?.fragment).toContain('target: [oops');
-      expect(issue.repair?.fragment).not.toContain('source: y');
+it.each(['', '\n', ' # private-note\n', '\n# private-note\n', '\n  - source: y\n    kind: reads\n    target: z\n'])(
+  'excludes trailing context from relationship messages and fragments %j', tail => {
+    for (const eol of ['\n', '\r\n', '\r']) {
+      const source = ('relationships:\n  - source: x\n    kind: reads\n    target: [oops' + tail).replaceAll('\n', eol);
+      for (const issue of issuesFor('relationships/unit.yaml', source, 'MALFORMED_UNIT')) {
+        expect(issue?.repair).toMatchObject({ fragment: 'target: [oops', scope: 'uncertain' });
+        expect(JSON.stringify(issue)).not.toMatch(/private-note|source: y/);
+      }
     }
-  });
+  },
+);
 
 it('keeps the template without inventing a source for empty files', () => {
   for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {

@@ -268,15 +268,22 @@ describe('config command integration', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
-  it.each(['hooks: [x, y] ] # personal-note\n', 'hooks: ] # personal-note\n', 'hooks: [x, y] , # personal-note\n'])(
-    'isolates unexpected YAML tokens from adjacent comments', async source => {
+  it.each([
+    ['hooks: [x, y] ', ']'], ['hooks: ', ']'], ['hooks: [x, y] ', ','],
+    ['hooks: [x, y] ', 'extra text'], ['hooks: [x, y] ', '"extra text"'], ['hooks: [x, y] ', '"extra # text"'],
+  ])('isolates unexpected YAML token in %s%s', async (prefix, fragment) => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file)); fs.writeFileSync(file, source);
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, prefix + fragment + ' # personal-note\n');
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment: source.includes(' ,') ? ',' : ']' });
+    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment });
     expect(result.stderr).not.toContain('personal-note');
+    const text = await runCLI(['config', 'check'], { cwd: tempDir });
+    expect(text.stderr).toContain(fragment);
+    expect(text.stderr).not.toContain('personal-note');
   });
+
   it.each([
     ['bad key at the start of a line', 'context: private\ninvalid key\n'],
     ['syntax error beside an explicit old reference', 'decomposition: xirang-semantic-refinement.md\ncontext: [\n'],

@@ -14,6 +14,7 @@ import {
   DEFAULT_PARTITION,
   readDeltaOperation,
   DIAGNOSTIC_UNIT,
+  atSource,
   DIAGNOSTIC_SOURCE_OFFSET,
   ENTITY_TYPES,
   IDENTITY_PATTERN,
@@ -66,14 +67,14 @@ function parseNodePresentation(
   const validation = validateNodePresentation(raw);
   if (validation.absent) return undefined;
   if (validation.notMapping) {
-    diagnostics.push(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation must be a mapping`, identity));
+    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation must be a mapping`, identity), 'nodePresentation'));
     return undefined;
   }
   if (validation.unknownFields.length > 0) {
-    diagnostics.push(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity));
+    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity), 'nodePresentation', validation.unknownFields[0]));
   }
   for (const invalid of validation.invalidValues) {
-    diagnostics.push(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation.${invalid.field} has invalid value: ${String(invalid.value)}`, identity));
+    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation.${invalid.field} has invalid value: ${String(invalid.value)}`, identity), 'nodePresentation', invalid.field));
   }
   return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
 }
@@ -87,14 +88,14 @@ function parseRelationshipPresentation(
   const validation = validateRelationshipPresentation(raw);
   if (validation.absent) return undefined;
   if (validation.notMapping) {
-    diagnostics.push(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation must be a mapping`, identity));
+    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation must be a mapping`, identity), 'presentation'));
     return undefined;
   }
   if (validation.unknownFields.length > 0) {
-    diagnostics.push(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity));
+    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity), 'presentation', validation.unknownFields[0]));
   }
   for (const invalid of validation.invalidValues) {
-    diagnostics.push(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation.${invalid.field} has invalid value: ${String(invalid.value)}`, identity));
+    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation.${invalid.field} has invalid value: ${String(invalid.value)}`, identity), 'presentation', invalid.field));
   }
   return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
 }
@@ -110,7 +111,7 @@ function list(value: unknown): string[] | undefined {
 function kindConstraint(value: unknown, field: string, file: string, identity: string, diagnostics: ModelDiagnostic[]): string[] | undefined {
   const kinds = list(value);
   if (value !== undefined && kinds === undefined) {
-    diagnostics.push(error('INVALID_KIND_CONSTRAINT', file, `Kind ${identity} ${field} must be a list of identities`, identity));
+    diagnostics.push(atSource(error('INVALID_KIND_CONSTRAINT', file, `Kind ${identity} ${field} must be a list of identities`, identity), field));
   }
   return kinds;
 }
@@ -208,11 +209,11 @@ export interface UnitParseOutcome {
 export function parseUnit(file: string, data: Record<string, unknown>, body: string, bodyStartLine = 1): UnitParseOutcome | ModelDiagnostic[] {
   const entity = readEntity(data);
   if (!entity) {
-    return [error('UNKNOWN_ENTITY', file, `Unit does not declare a known entity type: ${String(data.entity ?? '')}`)];
+    return [atSource(error('UNKNOWN_ENTITY', file, `Unit does not declare a known entity type: ${String(data.entity ?? '')}`), 'entity')];
   }
   const identity = text(data.identity);
   if (identity === undefined || identity === '') {
-    return [error('MISSING_IDENTITY', file, `${entity} unit has no identity`)];
+    return [atSource(error('MISSING_IDENTITY', file, `${entity} unit has no identity`), 'identity')];
   }
   const diagnostics: ModelDiagnostic[] = [];
 
@@ -221,26 +222,26 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     const parent = text(data.parent);
     const title = text(data.title);
     if (data.parent !== undefined && data.parent !== null && parent === undefined) {
-      diagnostics.push(error('INVALID_ELEMENT_PARENT', file, `Element ${identity} parent must be an identity or null`, identity));
+      diagnostics.push(atSource(error('INVALID_ELEMENT_PARENT', file, `Element ${identity} parent must be an identity or null`, identity), 'parent'));
     }
     if (data.title !== undefined && title === undefined) {
-      diagnostics.push(error('INVALID_ELEMENT_TITLE', file, `Element ${identity} title must be a string`, identity));
+      diagnostics.push(atSource(error('INVALID_ELEMENT_TITLE', file, `Element ${identity} title must be a string`, identity), 'title'));
     }
     if (Object.hasOwn(data, 'summary')) {
-      diagnostics.push(error(
+      diagnostics.push(atSource(error(
         'LEGACY_ELEMENT_SUMMARY',
         file,
         'Legacy Element Declaration field "summary" is not supported; migrate it to "definition".',
         identity,
-      ));
+      ), 'summary'));
     }
     if (definition === undefined || definition.trim() === '') {
-      diagnostics.push(error(
+      diagnostics.push(atSource(error(
         'MISSING_ELEMENT_DEFINITION',
         file,
         `Element ${identity} must declare a non-empty definition`,
         identity,
-      ));
+      ), 'definition'));
     }
     for (const issue of diagnostics) issue[DIAGNOSTIC_UNIT] = { entity, identity };
     const contract = parseContract(body, { file, identity, bodyStartLine, diagnostics });
@@ -265,14 +266,14 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
   if (entity === 'element-kind') {
     const contract = text(data.contract);
     if (contract !== 'required' && contract !== 'optional') {
-      diagnostics.push(error('MISSING_CONTRACT', file, `Element kind ${identity} has no explicit contract`, identity));
+      diagnostics.push(atSource(error('MISSING_CONTRACT', file, `Element kind ${identity} has no explicit contract`, identity), 'contract'));
     }
     if (data.contractFormat !== undefined && data.contractFormat !== 'business-specification') {
-      diagnostics.push(error('INVALID_CONTRACT_FORMAT', file,
-        `Element kind ${identity} contractFormat must be business-specification when present`, identity));
+      diagnostics.push(atSource(error('INVALID_CONTRACT_FORMAT', file,
+        `Element kind ${identity} contractFormat must be business-specification when present`, identity), 'contractFormat'));
     }
     if (data.root !== undefined && typeof data.root !== 'boolean') {
-      diagnostics.push(error('INVALID_KIND_ROOT', file, `Element kind ${identity} root must be a boolean`, identity));
+      diagnostics.push(atSource(error('INVALID_KIND_ROOT', file, `Element kind ${identity} root must be a boolean`, identity), 'root'));
     }
     const parents = kindConstraint(data.parents, 'parents', file, identity, diagnostics);
     const children = kindConstraint(data.children, 'children', file, identity, diagnostics);
@@ -317,23 +318,23 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
   }
   const include = data.include === '*' ? '*' : list(data.include);
   if (include === undefined) {
-    diagnostics.push(error('INVALID_VIEW_INCLUDE', file, `Authored view ${identity} has no valid include`, identity));
+    diagnostics.push(atSource(error('INVALID_VIEW_INCLUDE', file, `Authored view ${identity} has no valid include`, identity), 'include'));
   }
   const exclude = list(data.exclude);
   if (data.exclude !== undefined && exclude === undefined) {
-    diagnostics.push(error('INVALID_VIEW_EXCLUDE', file, `Authored view ${identity} exclude must be a list of identities`, identity));
+    diagnostics.push(atSource(error('INVALID_VIEW_EXCLUDE', file, `Authored view ${identity} exclude must be a list of identities`, identity), 'exclude'));
   }
   const of = text(data.of);
   const title = text(data.title);
   const autoLayout = text(data.autoLayout);
   if (data.of !== undefined && of === undefined) {
-    diagnostics.push(error('INVALID_VIEW_OF', file, `Authored view ${identity} of must be one Element identity`, identity));
+    diagnostics.push(atSource(error('INVALID_VIEW_OF', file, `Authored view ${identity} of must be one Element identity`, identity), 'of'));
   }
   if (data.title !== undefined && title === undefined) {
-    diagnostics.push(error('INVALID_VIEW_TITLE', file, `Authored view ${identity} title must be a string`, identity));
+    diagnostics.push(atSource(error('INVALID_VIEW_TITLE', file, `Authored view ${identity} title must be a string`, identity), 'title'));
   }
   if (data.autoLayout !== undefined && autoLayout === undefined) {
-    diagnostics.push(error('INVALID_VIEW_AUTO_LAYOUT', file, `Authored view ${identity} autoLayout must be a string`, identity));
+    diagnostics.push(atSource(error('INVALID_VIEW_AUTO_LAYOUT', file, `Authored view ${identity} autoLayout must be a string`, identity), 'autoLayout'));
   }
   return {
     entity,
@@ -385,18 +386,18 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
   }
   const items = (document as Record<string, unknown>).relationships;
   if (!Array.isArray(items)) {
-    return { recognized: Object.hasOwn(document, 'relationships'), entries: [], diagnostics: [error('MALFORMED_UNIT', file, 'Container has no relationships list')] };
+    return { recognized: Object.hasOwn(document, 'relationships'), entries: [], diagnostics: [atSource(error('MALFORMED_UNIT', file, 'Container has no relationships list'), 'relationships')] };
   }
   const entries: RelationshipItem[] = [];
   const diagnostics: ModelDiagnostic[] = [];
   for (const field of Object.keys(document)) {
-    if (field !== 'relationships') diagnostics.push(error('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD', file,
-      `Relationship container does not support top-level field ${JSON.stringify(field)}`));
+    if (field !== 'relationships') diagnostics.push(atSource(error('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD', file,
+      `Relationship container does not support top-level field ${JSON.stringify(field)}`), field));
   }
   for (const [index, item] of items.entries()) {
     const line = lines[index];
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      diagnostics.push({ ...error('MALFORMED_UNIT', file, `relationships[${index}] must be a mapping`), line });
+      diagnostics.push(atSource({ ...error('MALFORMED_UNIT', file, `relationships[${index}] must be a mapping`), line }, 'relationships', index));
       continue;
     }
     entries.push({ entry: item as Record<string, unknown>, index, line });
@@ -411,13 +412,16 @@ export function readRelationship(file: string, { entry, index, line }: Relations
   const kind = text(entry.kind);
   const target = text(entry.target);
   if (!source || !kind || !target) {
-    const missing = ['source', 'kind', 'target'].filter(field => !text(entry[field])).map(field => `relationships[${index}].${field}`);
-    return { ...error('MALFORMED_UNIT', file, `Expected a non-empty identity at ${missing.join(', ')}`), line };
+    const missing = ['source', 'kind', 'target'].filter(field => !text(entry[field]));
+    const names = missing.map(field => `relationships[${index}].${field}`);
+    return atSource({ ...error('MALFORMED_UNIT', file, `Expected a non-empty identity at ${names.join(', ')}`), line },
+      'relationships', index, missing.find(field => Object.hasOwn(entry, field)) ?? missing[0]);
   }
   const unsupported = Object.keys(entry).filter(key => !RELATIONSHIP_FIELDS.has(key));
   if (unsupported.length > 0) {
-    return { ...error('UNSUPPORTED_RELATIONSHIP_FIELD', file,
-      `A relationship identity is its entire content; unsupported fields in relationships[${index}]: ${unsupported.sort().join(', ')}`), line };
+    return atSource({ ...error('UNSUPPORTED_RELATIONSHIP_FIELD', file,
+      `A relationship identity is its entire content; unsupported fields in relationships[${index}]: ${unsupported.sort().join(', ')}`), line },
+      'relationships', index, unsupported[0]);
   }
   return { source, kind, target };
 }

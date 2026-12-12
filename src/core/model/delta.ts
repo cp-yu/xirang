@@ -14,6 +14,7 @@ import {
   readRelationship,
 } from './parser.js';
 import {
+  atSource,
   IDENTITY_PATTERN,
   RESERVED_AUTHORED_VIEW_IDENTITY,
   relationshipIdentity,
@@ -99,7 +100,7 @@ function parseElementDeclaration(file: string, { data, body }: Extract<ReturnTyp
     operation !== 'REMOVED' || diagnostic.code !== 'MISSING_ELEMENT_DEFINITION'
   ).map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
   if (data.operation !== undefined && operation === undefined) {
-    diagnostics.push(error('INVALID_OPERATION', file, `Unknown operation: ${String(data.operation)}`, identity));
+    diagnostics.push(atSource(error('INVALID_OPERATION', file, `Unknown operation: ${String(data.operation)}`, identity), 'operation'));
   }
   if (operation) {
     // An Element unit may also hold independent Section operations in its body.
@@ -114,7 +115,7 @@ function parseElementDeclaration(file: string, { data, body }: Extract<ReturnTyp
 
   if (data.operation === undefined && navigationBaseline && isMarkdownBlank(body)
     && !isDeepStrictEqual(outcome.element?.declaration, navigationBaseline.get(identity))) {
-    diagnostics.push(error('MISSING_OPERATION', file, 'An Element Delta without Section operations must declare an operation unless its declaration matches Formal', identity));
+    diagnostics.push(atSource(error('MISSING_OPERATION', file, 'An Element Delta without Section operations must declare an operation unless its declaration matches Formal', identity), 'operation'));
   }
 }
 
@@ -181,11 +182,11 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
   const identity = split.data.identity;
   // A removal may not have an entity in the target model to validate.
   if (entity && typeof identity === 'string' && identity !== '' && !IDENTITY_PATTERN.test(identity)) {
-    diagnostics.push(error('INVALID_IDENTITY', file, `Invalid ${entity} identity: ${JSON.stringify(identity)}`, identity, entity));
+    diagnostics.push(atSource(error('INVALID_IDENTITY', file, `Invalid ${entity} identity: ${JSON.stringify(identity)}`, identity, entity), 'identity'));
     return;
   }
   if (entity === 'authored-view' && identity === RESERVED_AUTHORED_VIEW_IDENTITY) {
-    diagnostics.push(error('RESERVED_VIEW_IDENTITY', file, 'Authored View identity full-model is reserved for the default Full Model', identity, entity));
+    diagnostics.push(atSource(error('RESERVED_VIEW_IDENTITY', file, 'Authored View identity full-model is reserved for the default Full Model', identity, entity), 'identity'));
     return;
   }
   const start = diagnostics.length;
@@ -210,23 +211,23 @@ function parseFrontmatterEntry(file: string, split: Extract<ReturnType<typeof sp
     const fields = frontmatterKeys(entity);
     const unknown = Object.keys(split.data).filter(key => key !== 'entity' && key !== 'operation' && !fields.includes(key));
     if (unknown.length) {
-      diagnostics.push(error('UNSUPPORTED_DELTA_FIELD', file,
+      diagnostics.push(atSource(error('UNSUPPORTED_DELTA_FIELD', file,
         `${entity} Delta has unsupported frontmatter fields: ${unknown.sort(compareUtf8Bytes).map(key => JSON.stringify(key)).join(', ')}`,
-        typeof identity === 'string' ? identity : undefined, entity));
+        typeof identity === 'string' ? identity : undefined, entity), unknown[0]));
       return;
     }
   }
   if (entity === 'element-declaration') {
     const kind = split.data.kind;
     if (kind !== undefined && (typeof kind !== 'string' || !IDENTITY_PATTERN.test(kind))) {
-      diagnostics.push(error('INVALID_ELEMENT_KIND', file, 'Element kind must be one Element Kind identity',
-        typeof identity === 'string' ? identity : undefined, entity));
+      diagnostics.push(atSource(error('INVALID_ELEMENT_KIND', file, 'Element kind must be one Element Kind identity',
+        typeof identity === 'string' ? identity : undefined, entity), 'kind'));
       return;
     }
     const parent = split.data.parent;
     if (typeof parent === 'string' && !IDENTITY_PATTERN.test(parent)) {
-      diagnostics.push(error('INVALID_ELEMENT_PARENT', file, 'Element parent must be one Element identity or null',
-        typeof identity === 'string' ? identity : undefined, entity));
+      diagnostics.push(atSource(error('INVALID_ELEMENT_PARENT', file, 'Element parent must be one Element identity or null',
+        typeof identity === 'string' ? identity : undefined, entity), 'parent'));
       return;
     }
     parseElementDeclaration(file, split, entries, diagnostics, navigationBaseline);
@@ -240,12 +241,12 @@ function parseFrontmatterEntry(file: string, split: Extract<ReturnType<typeof sp
   }
   const operation = readDeltaOperation(split.data.operation);
   if (!operation) {
-    diagnostics.push(error(
+    diagnostics.push(atSource(error(
       split.data.operation === undefined ? 'MISSING_OPERATION' : 'INVALID_OPERATION',
       file,
       `${outcome.entity} delta unit requires an operation`,
       outcome.identity,
-    ));
+    ), 'operation'));
     return;
   }
   if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, outcome.identity, split.data, split.body, diagnostics);
@@ -263,7 +264,7 @@ function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[
   const container = parseRelationshipContainer(file, content, onWarning);
   diagnostics.push(...container.diagnostics.map(issue => container.recognized ? issue : { ...issue, omittedOwner: {} }));
   if (!container.entries.length && !container.diagnostics.length) {
-    diagnostics.push(error('EMPTY_OPERATION_BLOCK', file, 'Relationship Delta contains no relationship entries'));
+    diagnostics.push(atSource(error('EMPTY_OPERATION_BLOCK', file, 'Relationship Delta contains no relationship entries'), 'relationships'));
   }
   for (const item of container.entries) {
     const { entry, line } = item;
@@ -275,22 +276,22 @@ function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[
     const invalid = Object.entries(relationship).find(([, identity]) => !IDENTITY_PATTERN.test(identity));
     if (invalid) {
       const [field, identity] = invalid;
-      diagnostics.push({ ...error('INVALID_IDENTITY', file, `Invalid relationships[${item.index}].${field} identity: ${JSON.stringify(identity)}`, identity, 'relationship'), line });
+      diagnostics.push(atSource({ ...error('INVALID_IDENTITY', file, `Invalid relationships[${item.index}].${field} identity: ${JSON.stringify(identity)}`, identity, 'relationship'), line }, 'relationships', item.index, field));
       continue;
     }
     const label = `${relationship.source} -[${relationship.kind}]-> ${relationship.target}`;
     if (entry.operation === 'MODIFIED') {
-      diagnostics.push({ ...error('RELATIONSHIP_MODIFIED_UNSUPPORTED', file,
-        `Relationship MODIFIED is not supported; its identity is its entire content: ${label}`), line });
+      diagnostics.push(atSource({ ...error('RELATIONSHIP_MODIFIED_UNSUPPORTED', file,
+        `Relationship MODIFIED is not supported; its identity is its entire content: ${label}`), line }, 'relationships', item.index, 'operation'));
       continue;
     }
     const operation = readDeltaOperation(entry.operation);
     if (!operation) {
-      diagnostics.push({ ...error(
+      diagnostics.push(atSource({ ...error(
         entry.operation === undefined ? 'MISSING_OPERATION' : 'INVALID_OPERATION',
         file,
         `Relationship entry requires an operation: ${label}`,
-      ), line });
+      ), line }, 'relationships', item.index, 'operation'));
       continue;
     }
     entries.push({

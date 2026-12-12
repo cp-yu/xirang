@@ -38,7 +38,7 @@ export type YamlWarningSink = (issue: ModelDiagnostic) => void;
 // already inspected bytes should explicitly skip reporting them (sink = null).
 export function readYamlDocument(content: string, path = '', sink: YamlWarningSink | null = issue =>
   diagnostic(path ? `${path}: ${issue.message}` : issue.message, issue.code), lineCounter?: LineCounter) {
-  const doc = parseDocument(content, { logLevel: 'error', lineCounter });
+  const doc = parseDocument(content, { logLevel: 'error', lineCounter, prettyErrors: false });
   for (const { code, message } of doc.warnings) sink?.({ level: 'WARNING', code, path, message });
   if (doc.errors.length) throw doc.errors[0];
   return doc;

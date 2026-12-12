@@ -13,12 +13,6 @@ export function projectRepair(fragment?: string, scope?: 'uncertain' | 'base64')
 
 /** Prefer a single failed pair when a flow-style line also contains unrelated settings. */
 export function failureFragment(source: string, document: Document, offset: number): string | undefined {
-  const syntax = document.errors[0];
-  if (syntax) {
-    const [from, to] = syntax.pos;
-    const token = source.slice(from, to).trim();
-    if (from < to && token && !/[\s#]/.test(token)) return token;
-  }
   if (offset >= source.length) offset = source.trimEnd().length;
   const start = Math.max(source.lastIndexOf('\n', offset - 1), source.lastIndexOf('\r', offset - 1)) + 1;
   const line = source.slice(start).split(/\r\n?|\n/, 1)[0];
@@ -45,8 +39,11 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
     const offset = syntax.pos[0];
     const flow = unclosedFlow(source, document, offset);
     if (flow) return { fragment: flow.fragment, scope: 'uncertain' as const };
-    if (offset >= source.length) return {};
-    return { fragment: failureFragment(source, document, offset) };
+    const end = syntax.pos[1];
+    if (offset >= end || end > source.length) return {};
+    // The parser range excludes following comments, even for quoted or multi-word tokens.
+    const token = source.slice(offset, end);
+    return token.trim() ? { fragment: token } : {};
   }
   let offset: number | undefined;
   visit(document, (_, node) => {

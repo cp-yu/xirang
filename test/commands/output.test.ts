@@ -1224,7 +1224,7 @@ it('writes a complete large archive error to piped JSON stderr in the built CLI'
   expect(report.message).toContain(`delta:${file} [invalid]: UNSUPPORTED_DELTA_FIELD:`);
   expect(report.message.match(/unknown-x/g)).toHaveLength(fields.length);
   expect(report.message.endsWith(JSON.stringify(fields.at(-1)))).toBe(true);
-  expect(report.issues[0].repair.fragment).toBe(unit.trimEnd());
+  expect(report.issues[0].repair.fragment).toBe(`${fields[0]}: true`);
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });

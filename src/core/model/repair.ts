@@ -1,9 +1,9 @@
 import { unclosedFlow } from '../yaml-diagnostic.js';
-import { isMap, isNode, parseDocument, type Document } from 'yaml';
+import { isAlias, isMap, isNode, isSeq, parseDocument, type Document } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
-import { renderFrontmatter } from './frontmatter.js';
+import { normalizeLineEndings, renderFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
-import { DIAGNOSTIC_SOURCE_OFFSET, type ModelDiagnostic } from './types.js';
+import { DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, type ModelDiagnostic } from './types.js';
 
 function template(issue: Pick<ModelDiagnostic, 'path' | 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
   const declaration = /^entity:\s*['"]?([\w-]+)/m.exec(content)?.[1];
@@ -34,50 +34,30 @@ function normalizedOffset(raw: string, normalized: string, offset: number): numb
   return rawLines.slice(0, line).join('').length + column;
 }
 
-function sourceRange(document: Document, path: string): [number, number] | undefined {
+/** The failing pair starts at its own key. Missing keys belong to the nearest mapping. */
+function sourceRange(document: Document, path: readonly (string | number)[]) {
   let node: unknown = document.contents;
   let start: number | undefined;
-  let end: number | undefined;
-  for (const part of path.split('.')) {
-    if (!isMap(node)) return;
-    const pair = node.items.find(item => String(item.key) === part);
-    if (!pair || !isNode(pair.key) || !pair.key.range || !isNode(pair.value) || !pair.value.range) return;
-    start ??= pair.key.range[0];
-    node = pair.value;
-    end = pair.value.range[1];
+  for (const key of path) {
+    if (isAlias(node)) node = node.resolve(document);
+    if (isMap(node)) {
+      const pair = node.items.find(item => String(item.key) === key);
+      if (!pair) {
+        if (node.range) return { start: node.range[0], end: node.range[1], uncertain: true };
+        return;
+      }
+      start = isNode(pair.key) ? pair.key.range?.[0] : undefined;
+      node = pair.value;
+    } else if (isSeq(node) && typeof key === 'number') {
+      node = node.items[key];
+      start = isNode(node) ? node.range?.[0] : undefined;
+    } else return;
   }
-  return start === undefined || end === undefined ? undefined : [start, end];
-}
-
-function sourceField(issue: { code?: string; message: string }): string | undefined {
-  const fixed: Record<string, string> = {
-    INVALID_IDENTITY: 'identity', INVALID_OPERATION: 'operation', RESERVED_VIEW_IDENTITY: 'identity',
-    INVALID_ELEMENT_KIND: 'kind', INVALID_ELEMENT_PARENT: 'parent', INVALID_ELEMENT_TITLE: 'title',
-    INVALID_CONTRACT_FORMAT: 'contractFormat', INVALID_KIND_ROOT: 'root',
-    INVALID_VIEW_INCLUDE: 'include', INVALID_VIEW_EXCLUDE: 'exclude', INVALID_VIEW_OF: 'of',
-    INVALID_VIEW_TITLE: 'title', INVALID_VIEW_AUTO_LAYOUT: 'autoLayout', LEGACY_ELEMENT_SUMMARY: 'summary',
-  };
-  if (issue.code && fixed[issue.code]) return fixed[issue.code];
-  if (issue.code === 'INVALID_KIND_CONSTRAINT') return /\b(parents|children|sourceKinds|targetKinds)\b/.exec(issue.message)?.[1];
-  if (issue.code === 'INVALID_NODE_PRESENTATION') {
-    const nested = /nodePresentation\.([A-Za-z][\w-]*)/.exec(issue.message)?.[1];
-    const unknown = /contains unknown fields:\s*([A-Za-z][\w-]*)/.exec(issue.message)?.[1];
-    return nested ? `nodePresentation.${nested}` : unknown ? `nodePresentation.${unknown}` : 'nodePresentation';
-  }
-  if (issue.code === 'INVALID_RELATIONSHIP_PRESENTATION') {
-    const nested = /presentation\.([A-Za-z][\w-]*)/.exec(issue.message)?.[1];
-    const unknown = /contains unknown fields:\s*([A-Za-z][\w-]*)/.exec(issue.message)?.[1];
-    return nested ? `presentation.${nested}` : unknown ? `presentation.${unknown}` : 'presentation';
-  }
-  if (issue.code === 'UNSUPPORTED_DELTA_FIELD') {
-    const match = /unsupported frontmatter fields:\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z][\w-]*))/.exec(issue.message);
-    return match?.[1] ?? match?.[2] ?? match?.[3];
-  }
-  return undefined;
+  if (start !== undefined && isNode(node) && node.range) return { start, end: node.range[1], uncertain: false };
 }
 
 /** Retain source offsets even for mixed line endings and only include reliable ranges. */
-export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identity' | 'line' | 'repair' | 'entity' | 'omittedOwner' | 'message'> & { level: string; code?: string; [DIAGNOSTIC_SOURCE_OFFSET]?: number }, content: string, delta: boolean): void {
+export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identity' | 'line' | 'repair' | 'entity' | 'omittedOwner' | typeof DIAGNOSTIC_SOURCE_PATH | typeof DIAGNOSTIC_SOURCE_OFFSET> & { level: string; code?: string }, content: string, delta: boolean): void {
   if (issue.level !== 'ERROR' || issue.code === 'DUPLICATE_FORMAL_IDENTITY' || issue.repair) return;
   const lines = content.split(/(?<=\n)|(?<=\r)(?!\n)/);
   const slice = (start: number, end: number) => lines.slice(start, end).join('').replace(/(?:\r\n?|\n)$/, '');
@@ -87,27 +67,39 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
   let uncertain = false;
   const sourceOffset = issue[DIAGNOSTIC_SOURCE_OFFSET];
 
-  if (sourceOffset !== undefined) {
-    const yaml = content.replace(/\r\n?/g, '\n');
-    const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true });
-    const flow = unclosedFlow(yaml, document, sourceOffset);
-    if (flow) {
-      fragment = flow.fragment;
-      uncertain = true;
-    } else {
-      const syntax = document.errors[0];
-      if (syntax && syntax.pos[0] < yaml.length && syntax.pos[0] < syntax.pos[1]) {
-        const token = yaml.slice(syntax.pos[0], syntax.pos[1]).trim();
-        if (token && !/[\r\n]/.test(token)) fragment = token;
+  const path = issue[DIAGNOSTIC_SOURCE_PATH];
+  if (path || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
+    const raw = closing > 0 ? lines.slice(1, closing).join('') : content;
+    const yaml = normalizeLineEndings(raw);
+    const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true, prettyErrors: false });
+    const syntax = document.errors[0];
+    if (syntax) {
+      const flow = unclosedFlow(yaml, document, sourceOffset ?? syntax.pos[0]);
+      if (flow) {
+        fragment = flow.fragment;
+        uncertain = true;
+      } else {
+        const [from, to] = syntax.pos;
+        if (from < raw.length && to <= yaml.length) {
+          fragment = raw.slice(normalizedOffset(raw, yaml, from), normalizedOffset(raw, yaml, to)).trim();
+        }
       }
+    } else if (path) {
+      const range = sourceRange(document, path);
+      if (range) {
+        fragment = raw.slice(normalizedOffset(raw, yaml, range.start), normalizedOffset(raw, yaml, range.end)).trimEnd();
+        uncertain = range.uncertain;
+      } else if (!document.contents && closing > 0) {
+        fragment = slice(0, closing + 1);
+        uncertain = true;
+      }
+    } else if (document.contents?.range) {
+      const [from, to] = document.contents.range;
+      fragment = raw.slice(normalizedOffset(raw, yaml, from), normalizedOffset(raw, yaml, to)).trimEnd();
+      uncertain = true;
     }
   } else if (issue.line) {
-    const start = issue.line - 1;
-    let end = start + 1;
-    if (/^\s*- /.test(lines[start] ?? '') && /^relationships:/m.test(content)) {
-      while (end < lines.length && /^\s+[^\s-]/.test(lines[end] ?? '')) end++;
-    }
-    fragment = slice(start, end);
+    fragment = slice(issue.line - 1, issue.line);
   } else if (section) {
     const start = lines.findIndex(line => line.trim() === '### Section: ' + section);
     if (start >= 0) {
@@ -117,28 +109,9 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
       uncertain = true;
     }
   } else if (closing > 0) {
-    const rawYaml = slice(1, closing);
-    const yaml = rawYaml.replace(/\r\n?/g, '\n');
-    const field = sourceField(issue);
-    if (field) {
-      const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true });
-      const range = sourceRange(document, field);
-      if (range) fragment = rawYaml.slice(normalizedOffset(rawYaml, yaml, range[0]), normalizedOffset(rawYaml, yaml, range[1]));
-    }
-    if (issue.code === 'MALFORMED_FRONTMATTER') {
-      const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true });
-      const syntax = document.errors[0];
-      if (syntax) {
-        const flow = unclosedFlow(yaml, document, syntax.pos[0]);
-        fragment = flow?.fragment;
-        uncertain = !!flow;
-        if (!flow && syntax.pos[0] < yaml.length) {
-          const at = yaml.slice(0, syntax.pos[0]).split('\n').length;
-          fragment = slice(at, at + 1);
-        }
-      }
-    }
     if (issue.code === 'UNEXPECTED_REMOVED_CONTENT') {
+      const rawYaml = slice(1, closing);
+      const yaml = normalizeLineEndings(rawYaml);
       const extra = parseDocument(yaml, { logLevel: 'silent' }).contents;
       if (isMap(extra)) {
         const fields = extra.items.filter(pair => !['operation', 'entity', 'identity'].includes(String(pair.key)));
