@@ -372,7 +372,11 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
     const list = yaml.get('relationships', true);
     if (isSeq(list)) lines = list.items.map(node => isNode(node) && node.range ? counter.linePos(node.range[0]).line : undefined);
   } catch (cause) {
-    return { recognized: false, entries: [], diagnostics: [error('MALFORMED_UNIT', file, (cause as Error).message)] };
+    const position = (cause as { pos?: [number, number] }).pos?.[0];
+    const line = position === undefined ? undefined : counter.linePos(position).line;
+    return { recognized: false, entries: [], diagnostics: [{
+      ...error('MALFORMED_UNIT', file, (cause as Error).message), ...(line ? { line } : {}),
+    }] };
   }
   if (document === null || typeof document !== 'object' || Array.isArray(document)) {
     return { recognized: false, entries: [], diagnostics: [error('MALFORMED_UNIT', file, 'Relationship container must be a mapping')] };

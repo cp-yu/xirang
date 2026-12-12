@@ -51,8 +51,24 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
       uncertain = true;
     }
   } else if (closing > 0) {
+    const rawYaml = slice(1, closing);
+    const yaml = rawYaml.replace(/\r\n?/g, '\n');
+    if (issue.code === 'INVALID_ELEMENT_PARENT') {
+      const doc = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true });
+      if (isMap(doc.contents)) {
+        const pair = doc.contents.items.find(item => String(item.key) === 'parent');
+        if (isNode(pair?.key) && pair.key.range && isNode(pair.value) && pair.value.range) {
+          const start = pair.key.range[0], end = pair.value.range[1];
+          const rawOffset = (offset: number) => {
+            const line = yaml.slice(0, offset).split('\n').length - 1;
+            const column = offset - yaml.lastIndexOf('\n', offset - 1) - 1;
+            return rawYaml.split(/(?<=\n)|(?<=\r)(?!\n)/).slice(0, line).join('').length + column;
+          };
+          fragment = rawYaml.slice(rawOffset(start), rawOffset(end));
+        }
+      }
+    }
     if (issue.code === 'MALFORMED_FRONTMATTER') {
-      const yaml = slice(1, closing);
       const doc = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true });
       const syntax = doc.errors[0];
       if (syntax) {
@@ -60,14 +76,12 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
         fragment = flow?.fragment;
         uncertain = !!flow;
         if (!flow && syntax.pos[0] < yaml.length) {
-          const at = yaml.slice(0, syntax.pos[0]).split(/\r\n?|\n/).length;
+          const at = yaml.slice(0, syntax.pos[0]).split('\n').length;
           fragment = slice(at, at + 1);
         }
       }
     }
     if (issue.code === 'UNEXPECTED_REMOVED_CONTENT') {
-      const rawYaml = slice(1, closing);
-      const yaml = rawYaml.replace(/\r\n?/g, '\n');
       const sourceOffset = (offset: number) => {
         const prefix = yaml.slice(0, offset);
         const line = prefix.split('\n').length - 1;

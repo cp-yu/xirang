@@ -35,6 +35,24 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
   expect(issue?.repair?.fragment).toBe(['kind: k', 'parent: root', 'definition: d'].join(eol));
 });
 
+it.each(['\n', '\r\n', '\r'])('locates semantic field repairs with %j line endings', eol => {
+  const source = header.replaceAll('\n', eol).replace(`parent: root`, `parent: 42`);
+  for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
+    const issue = parse(new Map([[file, source]])).diagnostics.find(item => item.code === 'INVALID_ELEMENT_PARENT');
+    expect(issue?.repair?.fragment).toBe('parent: 42');
+  }
+  const candidate = validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(source) }]);
+  expect(candidate.find(item => item.code === 'INVALID_ELEMENT_PARENT')?.repair?.fragment).toBe('parent: 42');
+});
+
+it.each(['\n', '\r\n', '\r'])('retains relationship parser line with %j endings', eol => {
+  const source = `relationships:\n  - source: a\n    kind: uses\n    target: [oops`.replaceAll('\n', eol);
+  for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
+    const issue = parse(new Map([['relationships/unit.yaml', source]])).diagnostics[0];
+    expect(issue.repair?.fragment).toContain('target: [oops');
+  }
+});
+
 it('keeps the template without inventing a source for empty files', () => {
   for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
     const { repair } = parse(new Map([[file, '']])).diagnostics[0];
