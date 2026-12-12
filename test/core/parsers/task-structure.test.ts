@@ -183,6 +183,30 @@ describe('reviewTaskIssues', () => {
     expect(validateTaskStructure(content.replaceAll('BODY', comment)).valid).toBe(false);
   });
 
+  it.each(['G1', 'goal Verify', 'R1', 'correction Verify', 'parent Skip', 'child', 'child Skip'].map((name, index) => [name, index] as const))(
+    'checks decoded content and continuation markers in %s', (_, index) => {
+      const template = [
+        '## Goals', '- [x] G1: BODY', '  - Contract: `x` / Section "S"', '  - Verify: BODY',
+        '## Required Corrections', '- [-] R1: BODY', '  - Verify: BODY', '  - Skip: BODY',
+        '  - [-] BODY', '    - Skip: BODY',
+      ].join('\n');
+      const check = (body: string, valid: boolean) => {
+        let position = 0;
+        const content = template.replaceAll('BODY', () => position++ === index ? body : 'done');
+        expect(validateTaskStructure(content).valid, content).toBe(valid);
+        expect(reviewTaskIssues(content, ['G1']).length === 0, content).toBe(valid);
+      };
+      for (const empty of ['&nbsp;', '&#32;', '\n          &#x09;', '**&nbsp;**']) check(empty, false);
+      for (const text of ['&#x41;', '\n          x', '&nbsp; a', 'Verify: reason']) check(text, true);
+      for (const marker of ['-', '*', '+', '1.', '9)']) {
+        const hidden = '\n          ' + marker + ' ';
+        for (const field of ['[ ] pending', 'Verify: no', 'Skip: no', 'Contract: bad']) check(hidden + field, false);
+        check('<!-- example' + hidden + '[ ] ignored --> reason', true);
+        check('`example' + hidden + 'Skip: sample`', true);
+      }
+    },
+  );
+
   it('does not treat a wrapped code span as a pending task', () => {
     const example = tasks + '  - [x] Explain `a checkbox\n        - [ ] in code`';
     expect(reviewTaskIssues(example, ['G2'])).toEqual([]);

@@ -180,7 +180,7 @@
 
 ## Required Corrections
 
-- [x] [code_fix] 按 Markdown 结构和标记位置区分失效字段、任务、代码示例与注释，防止跳过原因和验证字段漏检。
+- [ ] [code_fix] 按 Markdown 结构和标记位置区分失效字段、任务、代码示例与注释，防止跳过原因和验证字段漏检。
 - [x] [code_fix] 即使已有完整目标和有效 Seal，缺任一必需前置制品也应阻断推进并指出缺口。
 - [x] [code_fix] Seal 提交不可解析时列表只将相应 Change 标为 dirty，保留其他条目。
 - [x] [code_fix] 所有任务读取与进度投影拒绝跟随受管链接，不回显外部内容。

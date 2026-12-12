@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "status-required-corrections",
-  "revision": 3,
+  "revision": 4,
   "reviews": [
     {
       "reviewKind": "incremental",
@@ -39,6 +39,17 @@
         "CRITICAL [artifact-workflow-commands / Business Logic：非交互调用不得输出 ANSI 颜色] — src/commands/workflow/shared.ts:17–35、41–50 仅用 stdout.isTTY 与 NO_COLOR 判断，未覆盖 src/utils/interactive.ts:22–27 定义的 XIRANG_INTERACTIVE=0、CI 和 stdin 非 TTY。用实际 status --change c1 --no-quality --no-records 在隔离 fixture 的伪终端运行，这三种非交互情形均仍输出 ANSI，CI 样本使用 FORCE_COLOR=1；普通管道即使 FORCE_COLOR=1、NO_COLOR=yes 或空值、--no-color 和 JSON 路径已正确无颜色。src/cli/index.ts:37–44 对 --no-color 的处理正常。仅验证 stdout 管道会放过现存回归。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；原管道和 NO_COLOR 问题已修正，非交互保证仍未完整落实。"
       ],
       "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "e8514666f212b28df8ae313a87e008b9f2ad1668",
+      "result": "FAIL",
+      "summary": "复核了两次失败意见及其影响。269 项相关测试通过；编号规则、嵌套正文与注释示例、缺失前置制品、Seal 列表隔离、受管链接、命令集中与帮助标识、非交互颜色均有通过证据。但独立样本发现字段非空判定出现回归，且 Markdown 其他列表标记仍能使待办或字段被吞入普通正文。两项均可绕过普通和提前部分送审检查。首尾 review-check 返回相同 HEAD，工作区干净；未改动活动 Quality 或配置。",
+      "findings": [
+        "CRITICAL [tasks-document / 任务与处置：描述、Verify 和独立 Skip 必须具有非空内容] — src/core/parsers/task-structure.ts:104–114 在字段前缀和正文属于同一 text 节点时，用原始源码切片代替 Markdown 已解码的节点内容。隔离样本中，`- Skip: &nbsp;` 或 `- Skip: &#32;` 的 Markdown 正文只有空白，却被接受为有效原因；普通及选集 reviewTaskIssues 均返回空数组，status --no-quality 返回 ready 并把 R1 计为 skipped。G/R 描述、两类 Verify、子项描述及父子 Skip 共七处均复现。实际空白、纯注释、注释后接空白实体均被正确拒绝，注释后有实质文字仍通过。test/core/parsers/task-structure.test.ts:172–184 保护了注释及尾随正文，但不能检出同一 text 节点内源码与解码文字不等价的回归。Recurs: 0ce231f89ece596e38a646afdd9c551be1faf4f2；同一非空保证的新回归，315844b620d202d61a9e8402c4c03f86278b349f 与 0ce231f89ece596e38a646afdd9c551be1faf4f2 对相同空白实体样本均正确拒绝。",
+        "CRITICAL [tasks-document / 任务与处置：正文中错误缩进的复选框及结构字段不得被吞掉] — src/core/parsers/task-structure.ts:82–99 已递归检查普通 text 节点，但第 92 行只识别连字符列表标记。隔离样本中，空 `- Skip:` 后缩进八空格的 `* [ ] pending` 或 `+ Verify: test` 被 Markdown 作为普通正文续行，解析器将其当作有效跳过原因；status --no-quality 返回 ready，普通及选集 reviewTaskIssues 均通过。对 G/R 描述、两类 Verify、子项及父子 Skip，使用 `*` 或 `+` 的错误缩进复选框、Contract、Verify、Skip 均可复现；显式否定 Contract 的 lookup 也未触发。正确缩进的同类非规范列表项已被拒绝，错误缩进的连字符标记会被检出，代码及注释内部的三种标记均未误报。test/core/parsers/task-structure.test.ts:142–184 只保护连字符续行，未覆盖其他 Markdown 无序列表标记。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f、0ce231f89ece596e38a646afdd9c551be1faf4f2；两个旧提交的相同样本也通过，属于原有结构判定保证漏检，现有修正仍不完整。"
+      ],
+      "recordedRevision": 4
     }
   ],
   "opt": null,

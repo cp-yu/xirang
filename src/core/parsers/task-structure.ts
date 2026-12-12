@@ -84,12 +84,12 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     if (first?.type !== 'paragraph') return '';
     const start = item.position!.start;
     // A lazy continuation can hide a field even inside formatting. Check the
-    // dash's source range, not other text sharing a line with code or HTML.
+    // marker’s source range, not other text sharing a line with code or HTML.
     for (const node of leaves(first)) {
       if (node.type !== 'text') continue;
       const { start: from, end } = node.position!;
       for (let line = Math.max(start.line + 1, from.line); line <= end.line; line++) {
-        const marker = /^(\s*)-\s+(?:\[[ xX-]\]|(?:Contract|Verify|Skip):)/.exec(lines[line - 1]);
+        const marker = /^(\s*)(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX-]\]|(?:Contract|Verify|Skip):)/.exec(lines[line - 1]);
         if (!marker) continue;
         const column = marker[1].length + 1;
         if ((line === from.line && column < from.column) || (line === end.line && column >= end.column)) continue;
@@ -99,15 +99,19 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     return content.slice(start.offset! - start.column + 1, first.position!.end.offset);
   }
 
-  // Each body is a suffix of the original paragraph. Re-parsing that suffix
-  // alone can turn an inline HTML comment and the text after it into a block.
-  function hasMarkdownContent(item: ListItem, body: string): boolean {
+  // Syntax was checked against the source. Strip its literal prefix only
+  // from the first leaf, then judge decoded values in the original paragraph:
+  // entities and wrapped indentation change lengths, and parsing a standalone
+  // suffix can turn an inline comment plus the following text into one block.
+  function hasMarkdownContent(item: ListItem, kind: 'task' | 'subtask' | 'field'): boolean {
     const first = item.children[0];
-    const from = first.position!.end.offset! - body.length;
+    const prefix = kind === 'subtask' ? /^\[[ xX-]\]/ : /^[^:]*:/;
     for (const node of leaves(first)) {
-      const { start, end } = node.position!;
-      if (end.offset! <= from) continue;
-      if (node.type === 'text' && (start.offset! < from ? content.slice(from, end.offset) : node.value).trim()) return true;
+      if (node.type === 'text') {
+        const body = node.position!.start.offset === first.position!.start.offset
+          ? node.value.replace(prefix, '') : node.value;
+        if (body.trim()) return true;
+      }
       if (node.type === 'inlineCode' && node.value.trim()) return true;
       if ((node.type === 'image' || node.type === 'imageReference') && node.alt?.trim()) return true;
     }
@@ -134,7 +138,7 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
   }
 
   function readSkip(owner: Checkbox, reason: string, item: ListItem, id: string) {
-    if (owner.state !== 'skipped' || owner.skip || !hasMarkdownContent(item, reason)) {
+    if (owner.state !== 'skipped' || owner.skip || !hasMarkdownContent(item, 'field')) {
       invalid(item.position!.start.line, `${id}: Skip requires a skipped checkbox and a single non-empty reason.`, 'invalid-disposition');
     } else owner.skip = reason;
   }
@@ -159,7 +163,7 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
     const line = item.position!.start.line;
     const match = paragraph(item).match(TASK_ITEM);
     const prefix = goal ? 'G' : 'R';
-    if (!match || !match[2].startsWith(prefix) || !hasMarkdownContent(item, match[3])) {
+    if (!match || !match[2].startsWith(prefix) || !hasMarkdownContent(item, 'task')) {
       invalid(line, `Use a checkbox with ${prefix}<n>: (decimal number without leading zeros) and a non-empty description.`, goal ? 'malformed-goal' : 'malformed-correction');
       return;
     }
@@ -180,14 +184,14 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
       const contract = text.match(CONTRACT_FIELD);
       const verify = text.match(VERIFY_FIELD);
       const skip = text.match(SKIP_FIELD);
-      if (subtask && hasMarkdownContent(field, subtask[2]) && !RETIRED_CLASSIFICATION.test(subtask[2])) {
+      if (subtask && hasMarkdownContent(field, 'subtask') && !RETIRED_CLASSIFICATION.test(subtask[2])) {
         parseSubtask(field, task, subtask[1]);
         continue;
       }
       if (contract) {
         hasContract = true;
         checkReference(id, at, contract[1], contract[2].trim());
-      } else if (verify && !hasVerify && hasMarkdownContent(field, verify[1])) {
+      } else if (verify && !hasVerify && hasMarkdownContent(field, 'field')) {
         hasVerify = true;
       } else if (skip) {
         readSkip(task, skip[1], field, id);
