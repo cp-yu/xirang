@@ -1,3 +1,4 @@
+import { repairSuffix } from './artifact-repair.js';
 import { compileChangeDelta } from './change-compiler.js';
 import { readFormalBaseline } from './model/formal-state.js';
 import { changeRoot, modelRoot } from './model/paths.js';
@@ -45,7 +46,7 @@ export function formatSyncDiagnostic(item: ChangeDiagnostic): string {
   const source = item.source ? `${item.source}:` : '';
   const line = item.line === undefined ? '' : `:${item.line}`;
   const identity = item.identity ? ` [${item.identity.replaceAll('\0', ' / ')}]` : '';
-  return `${source}${item.path}${line}${identity}: ${item.code}: ${item.message}`;
+  return `${source}${item.path}${line}${identity}: ${item.code}: ${item.message}${repairSuffix(item)}`;
 }
 
 function parseModelTree(files: ReadonlyMap<string, Buffer>) {

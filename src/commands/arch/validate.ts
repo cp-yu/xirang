@@ -14,11 +14,7 @@ export async function validateArchitectureCommand(
 ): Promise<ArchitectureValidationResult> {
   if (options.change) {
     const compiled = await compileChange(projectRoot, options.change);
-    return {
-      success: compiled.valid,
-      errors: compiled.diagnostics.filter(item => item.level === 'ERROR').map(item => ({ code: item.code, message: item.message, element: item.identity })),
-      warnings: compiled.diagnostics.filter(item => item.level === 'WARNING').map(item => ({ code: item.code, message: item.message, element: item.identity })),
-    };
+    return validateArchitecture(compiled.diagnostics);
   }
 
   return validateArchitecture(formalBaselineDiagnostics(await readFormalBaseline(projectRoot)));

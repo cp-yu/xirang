@@ -1,3 +1,5 @@
+import { attachModelRepair } from '../core/model/repair.js';
+import { repairSuffix, type ArtifactRepair } from '../core/artifact-repair.js';
 import { isUtf8 } from 'node:buffer';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import ora from 'ora';
@@ -245,7 +247,7 @@ export class ValidateCommand {
       if (json) console.error(JSON.stringify({ id, type, issues: report.issues }));
       else for (const issue of report.issues) {
         const location = issue.line !== undefined ? `:${issue.line}` : issue.identity ? ` [${issue.identity.replaceAll('\0', ' / ')}]` : '';
-        diagnostic(`${issue.level} ${id} ${issue.source ? `${issue.source}:` : ''}${issue.path}${location}: ${issue.message}`);
+        diagnostic(`${issue.level} ${id} ${issue.source ? `${issue.source}:` : ''}${issue.path}${location}: ${issue.message}${repairSuffix(issue)}`);
       }
     }
     if (compiled) console.log(json
@@ -269,19 +271,20 @@ export class ValidateCommand {
       reportedDiagnostics: compiled.diagnostics,
     });
     const notationReport = { ...notation, issues: notation.issues.map(item => ({ ...item, source: 'delta' as const })) };
-    const compilerIssues = compiled.diagnostics.map(item => ({
+    const compilerIssues: ValidationIssue[] = compiled.diagnostics.map(item => ({
       level: item.level,
       path: item.path,
       ...(item.source ? { source: item.source } : {}),
       ...(item.line !== undefined ? { line: item.line } : {}),
       ...(item.identity ? { identity: item.identity } : {}),
+      repair: item.repair,
       message: `${item.code}: ${item.message}`,
     }));
     if (compiled.valid && compiled.target) {
       const records = `${XIRANG_DIR_NAME}/records`;
-      const reportUnreadable = (message: string, filename?: string) => {
+      const reportUnreadable = (message: string, filename?: string, repair?: ArtifactRepair) => {
         const path = filename ? `${records}/${filename}` : records;
-        compilerIssues.push({ level: 'ERROR', path, message: `UNREADABLE_RECORD: ${message}` });
+        compilerIssues.push({ level: 'ERROR', path, repair, message: `UNREADABLE_RECORD: ${message}` });
       };
       try {
         const bindings = await listBoundRecords(process.cwd(), id, reportUnreadable, reportUnreadable);
@@ -294,7 +297,7 @@ export class ValidateCommand {
               compilerIssues.push({ level: 'ERROR', path: source, message: `STRUCTURE_MISMATCH: ${message}` });
             }
           } catch (error) {
-            compilerIssues.push({ level: 'ERROR', path: source, message: `INVALID_RECORD: ${(error as Error).message}` });
+            compilerIssues.push({ level: 'ERROR', path: source, repair: (error as { repair?: ArtifactRepair }).repair, message: `INVALID_RECORD: ${(error as Error).message}` });
           }
         }
       } catch (error) {
@@ -469,6 +472,7 @@ function modelIssue(item: ModelDiagnostic, index?: ModelIndex): ValidationIssue 
     level: item.level, path: unitPath ?? '',
     ...(identity ? { identity } : {}),
     ...(item.line !== undefined ? { line: item.line } : {}),
+    repair: item.repair,
     message: `${item.code}: ${item.message}`,
   };
 }
@@ -490,6 +494,10 @@ function validateElementContract(validator: Validator, identity: string, parsed:
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
   const report = validator.validateElementContract(element, unitPath);
+  const source = parsed.sources?.get(unitPath);
+  if (source) for (const issue of report.issues) {
+    attachModelRepair(issue, source, false);
+  }
   const kind = element.declaration.kind;
   const unresolvedKind = !parsed.index.moduleOf('element-kind', kind);
   const diagnostics = (modelDiagnostics ?? [...parsed.diagnostics, ...validateSemanticModel(parsed.model, parsed.diagnostics)]).filter(item => {

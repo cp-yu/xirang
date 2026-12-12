@@ -1,3 +1,4 @@
+import { attachModelRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -86,6 +87,7 @@ function toChangeDiagnostic(diagnostic: ModelDiagnostic, location: Pick<ChangeDi
     code: diagnostic.code,
     ...location,
     message: diagnostic.message,
+    ...(diagnostic.repair && { repair: diagnostic.repair }),
     ...(diagnostic.line !== undefined ? { line: diagnostic.line } : {}),
     ...(identity ? { identity } : {}),
   };
@@ -362,9 +364,8 @@ export async function compileChangeDelta(
   const sink = (source: 'formal' | 'delta') => onYamlWarning && ((issue: ModelDiagnostic) => onYamlWarning({ ...issue, source }));
   const base = options.base ?? (await readFormalBaseline(projectRoot, sink('formal'))).parsed;
   const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
-  const parsed = parseSemanticDeltaFiles(
-    options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName)), navigationBaseline, sink('delta'),
-  );
+  const deltaFiles = options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName));
+  const parsed = parseSemanticDeltaFiles(deltaFiles, navigationBaseline, sink('delta'));
   const uncertain = uncertainFormalIdentities(base, parsed.delta);
   const inputIssues = [...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
   const determinateDelta = determinateOperations(parsed.delta, inputIssues, uncertain);
@@ -422,7 +423,12 @@ export async function compileChangeDelta(
     ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
     ...targetIssues.map(({ issue, cause, formalPath }) => toChangeDiagnostic(issue, formalPath ? { path: formalPath, source: 'formal' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
-    ...[...unwritableIssues, ...contractIssues].map(item => toChangeDiagnostic(item, sourceOf(item))),
+    ...[...unwritableIssues, ...contractIssues].map(item => {
+      const location = sourceOf(item);
+      const source = location.source === 'delta' && deltaFiles.get(location.path);
+      if (source) attachModelRepair(item, source, true);
+      return toChangeDiagnostic(item, location);
+    }),
   ];
   const valid = diagnostics.every(item => item.level !== 'ERROR');
   const formalFingerprint = semanticModelFingerprint(base.model);

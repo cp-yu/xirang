@@ -1,3 +1,4 @@
+import { attachModelRepair } from './model/repair.js';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -110,13 +111,19 @@ export async function writebackExpectedModel(
   const expected = current.compiled.target.elements.find(element => element.declaration.identity === identity);
   if (!expected) return { changed: false, ignoredChanges: text.trim() ? ['content'] : [] };
   const input = splitFrontmatter(text, 'stdin');
-  if (!input.ok) fail('INVALID_INPUT', input.message);
+  if (!input.ok) {
+    const issue = { level: 'ERROR' as const, code: input.code, message: input.message, path: 'stdin' };
+    attachModelRepair(issue, text, false);
+    fail('INVALID_INPUT', input.message, [issue]);
+  }
   const existingFields = { entity: 'element-declaration', ...expected.declaration };
   const ignoredChanges = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]
     .filter(key => key !== 'definition' && !same(input.data[key], existingFields[key as keyof typeof existingFields]));
   const parsed = parseUnit(sourcePath, { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
   if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'ERROR')) {
-    fail('INVALID_INPUT', '目标文本无法解析。', Array.isArray(parsed) ? parsed : parsed.diagnostics);
+    const issues = Array.isArray(parsed) ? parsed : parsed.diagnostics;
+    for (const issue of issues) attachModelRepair(issue, text, false);
+    fail('INVALID_INPUT', '目标文本无法解析。', issues);
   }
   const edited = parsed.element;
   const base = current.base.model.elements.find(element => element.declaration.identity === identity);

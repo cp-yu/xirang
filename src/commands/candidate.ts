@@ -1,3 +1,4 @@
+import { repairSuffix } from '../core/artifact-repair.js';
 import type { Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
 import { describeError, diagnostic } from '../utils/output.js';
@@ -65,7 +66,7 @@ export function formatCandidateValidation(result: CandidateValidationResult): st
   if (result.reviewDigest) lines.push(`Review digest: ${result.reviewDigest}`);
   for (const item of result.diagnostics) {
     const location = item.location ? `:${item.location.line}:${item.location.column}` : '';
-    lines.push(`${item.level} ${item.code} ${item.path}${location} ${item.message}`);
+    lines.push(`${item.level} ${item.code} ${item.path}${location} ${item.message}${repairSuffix(item)}`);
   }
   return lines.join('\n');
 }
@@ -110,7 +111,7 @@ export function registerCandidateCommand(program: Command): void {
     .option('--details', 'Include comparison and inventory')
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const result = await validateCandidate(process.cwd());
-      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => `${d.level} ${d.code} ${d.path}: ${d.message}`).join('\n'));
+      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => `${d.level} ${d.code} ${d.path}: ${d.message}${repairSuffix(d)}`).join('\n'));
       if (result.valid) console.log(options.json ? JSON.stringify(options.details ? { ...result, diagnostics: undefined } : { reviewDigest: result.reviewDigest }) : options.details ? formatCandidateValidation({ ...result, diagnostics: [] }) : result.reviewDigest);
       if (!result.valid) process.exitCode = 1;
     });

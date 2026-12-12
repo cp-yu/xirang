@@ -490,6 +490,8 @@ describe('top-level validate command', () => {
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stderr).issues).toEqual(['formal', 'delta'].map(source => expect.objectContaining({
       path: file, source, message: expect.stringContaining('MALFORMED_FRONTMATTER'),
+      repair: { fragment: '---\nentity: authored-view\nidentity: [broken\n---', agentPrompt: expect.any(String),
+        template: source === 'formal' ? expect.not.stringContaining('operation:') : expect.stringContaining('operation: ADDED') },
     })));
   });
 
@@ -1078,7 +1080,7 @@ describe('top-level validate command', () => {
     const formal = await runCLI(['validate', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(formal.exitCode).toBe(1);
     expect(JSON.parse(formal.stderr).issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code) }),
+      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code), repair: expect.objectContaining({ fragment: marker }) }),
       expect.objectContaining({ identity: 'alpha.id#Earlier', message: expect.stringContaining('must contain SHALL or MUST') }),
     ]));
 
@@ -1090,7 +1092,7 @@ describe('top-level validate command', () => {
     const delta = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(delta.exitCode).toBe(1);
     expect(JSON.parse(delta.stderr).issues).toContainEqual(
-      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code) }),
+      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code), repair: expect.objectContaining({ fragment: marker }) }),
     );
     if (code === 'MALFORMED_ACCEPTANCE_CASE_HEADER') {
       expect(JSON.parse(delta.stdout).entries).toEqual([]);

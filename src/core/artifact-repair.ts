@@ -9,3 +9,7 @@ export type ArtifactRepair = ReturnType<typeof artifactRepair>;
 export function formatArtifactRepair({ fragment, agentPrompt, template }: ArtifactRepair): string {
   return ['Source:', fragment, 'Agent prompt: ' + agentPrompt, 'Current template:', template].join('\n');
 }
+
+export function repairSuffix({ repair }: { repair?: ArtifactRepair }): string {
+  return repair ? '\n' + formatArtifactRepair(repair) : '';
+}

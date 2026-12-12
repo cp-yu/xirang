@@ -1,3 +1,4 @@
+import { repairSuffix } from '../../core/artifact-repair.js';
 import { diagnostic } from '../../utils/output.js';
 import type { Command } from 'commander';
 import { compileChange } from '../../core/change-compiler.js';
@@ -70,11 +71,11 @@ export async function planRemove(
   const baseline = await readFormalBaseline(projectRoot);
   const diagnostics = formalBaselineDiagnostics(baseline);
   const errors = diagnostics.filter(item => item.level === 'ERROR');
-  if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}`).join('\n'));
+  if (errors.length) throw new Error(errors.map(item => `${item.code}: ${item.message}${repairSuffix(item)}`).join('\n'));
   const formal = baseline.parsed.model;
   const compiled = change ? await compileChange(projectRoot, change, { base: baseline.parsed }) : null;
   if (compiled && compiled.target === null) {
-    throw new Error(compiled.diagnostics.map(item => `${item.code}: ${item.message}`).join('\n'));
+    throw new Error(compiled.diagnostics.map(item => `${item.code}: ${item.message}${repairSuffix(item)}`).join('\n'));
   }
   const target = compiled?.target ?? formal;
   const subject = findDeclaration([target, formal], identity);

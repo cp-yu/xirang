@@ -313,7 +313,8 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
     }
     return { filename: path.posix.basename(source.path), bytes: source.bytes };
   } catch (error) {
-    diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', source.path, (error as Error).message));
+    diagnostics.push({ ...diagnostic('CANDIDATE_RECORD_SOURCE', source.path, (error as Error).message),
+      repair: (error as Pick<ChangeDiagnostic, 'repair'>).repair });
   }
 }
 

@@ -1,3 +1,4 @@
+import { repairSuffix } from '../artifact-repair.js';
 import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -211,7 +212,7 @@ function requireReviewedCandidate(
   if (snapshot.reviewDigest !== suppliedDigest) {
     messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${snapshot.reviewDigest}.`);
   }
-  if (!result.valid) messages.push(`${validationPrefix}${detail ? `: ${detail.code}: ${detail.message}` : '.'}`);
+  if (!result.valid) messages.push(`${validationPrefix}${detail ? `: ${detail.code}: ${detail.message}${repairSuffix(detail)}` : '.'}`);
   if (messages.length) throw new Error(messages.join('\n'));
 }
 

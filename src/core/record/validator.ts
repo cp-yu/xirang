@@ -1,3 +1,4 @@
+import { repairSuffix } from '../artifact-repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../model/formal-state.js';
@@ -16,7 +17,7 @@ export async function readRecordSemanticContext(projectRoot: string): Promise<Re
     const code = errors.some(item => ['INVALID_SEMANTIC_DIRECTORY', 'UNSAFE_SEMANTIC_UNIT'].includes(item.code))
       ? 'UNSAFE_MANAGED_PATH' : errors.some(item => item.code === 'MISSING_WORKSPACE')
         ? 'SEMANTIC_MODEL_MISSING' : 'SEMANTIC_MODEL_INVALID';
-    throw Object.assign(new Error(errors.map(item => `${item.code}: ${item.message}`).join('; ')), { code });
+    throw Object.assign(new Error(errors.map(item => `${item.code}: ${item.message}${repairSuffix(item)}`).join('; ')), { code });
   }
   return {
     model: isEmptySemanticModel(baseline.parsed.model) ? null : baseline.parsed.model,

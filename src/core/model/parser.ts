@@ -1,3 +1,4 @@
+import { attachModelRepair } from './repair.js';
 import { isUtf8 } from 'node:buffer';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -34,6 +35,7 @@ import {
 } from './types.js';
 
 export interface ParsedModel {
+  sources?: ReadonlyMap<string, string>;
   model: SemanticModel;
   index: ModelIndex;
   contractElementIds: ReadonlySet<string>;
@@ -494,13 +496,18 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
     }
   }
 
+  const sources = new Map(ordered);
+  if (diagnostics.length) {
+    for (const issue of diagnostics) attachModelRepair(issue, sources.get(issue.path)!, false);
+  }
+
   const index = createModelIndex(entities, relationships);
   diagnostics.push(...index.organizationWarnings().map(item => ({
     level: 'WARNING' as const, code: 'ENTITY_PARTITION_MISMATCH', path: item.path,
     message: `${item.declared} ${item.identity} is stored in ${item.partition} instead of ${DEFAULT_PARTITION[item.declared]}`,
     entity: item.declared, identity: item.identity,
   })));
-  return { model, index, contractElementIds, diagnostics };
+  return { model, index, contractElementIds, diagnostics, sources };
 }
 
 /** Reads the four partitions below `root` into a path → bytes map. */

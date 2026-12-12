@@ -1,6 +1,7 @@
 export type ValidationLevel = 'ERROR' | 'WARNING' | 'INFO';
 
 export interface ValidationIssue {
+  repair?: import('../artifact-repair.js').ArtifactRepair;
   level: ValidationLevel;
   path: string;
   source?: 'formal' | 'delta';

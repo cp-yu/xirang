@@ -1,3 +1,4 @@
+import { attachModelRepair } from './repair.js';
 import { isDeepStrictEqual } from 'node:util';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { DELTA_SECTION_GUIDANCE } from '../validation/constants.js';
@@ -349,6 +350,7 @@ export function parseSemanticDeltaFiles(files: ReadonlyMap<string, string>, navi
   }
   // Preserve the author's order within each unit, but derive cross-unit order from identity, not path.
   units.sort((left, right) => compareUtf8Bytes(left.key, right.key));
+  for (const issue of diagnostics) attachModelRepair(issue, files.get(issue.path)!, true);
   detectConflicts(units, diagnostics);
   return { delta: { entries: units.flatMap(unit => unit.entries) }, sources, diagnostics };
 }
