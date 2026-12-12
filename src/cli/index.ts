@@ -1,3 +1,4 @@
+import { ArtifactError, repairSuffix } from '../core/artifact-repair.js';
 import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
@@ -157,7 +158,10 @@ program
       const archiveCommand = new ArchiveCommand();
       await archiveCommand.execute(changeName, options);
     } catch (error) {
-      diagnostic(describeError(error));
+      if (error instanceof ArtifactError && error.issues.some(issue => issue.repair)) {
+        if (options?.json) console.error(JSON.stringify({ code: 'COMMAND_ERROR', message: error.message, issues: error.issues }));
+        else diagnostic(error.message + error.issues.map(repairSuffix).join(''));
+      } else diagnostic(describeError(error));
       process.exitCode = 1;
     }
   });

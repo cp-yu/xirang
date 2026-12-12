@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 让目标与修正可独立验证、按需细化并保留用户跳过决定
+- [x] G1: 让目标与修正可独立验证、按需细化并保留用户跳过决定
   - Contract: `tasks-document` / Section "Checks 按可观察行为组织"
   - Contract: `tasks-document` / Section "任务与处置"
   - Contract: `tasks-document` / Section "Key Acceptance Cases"
@@ -12,7 +12,7 @@
   - Contract: `apply-workflow` / Section "Apply Phase 0 SHALL 执行 pending Checks"
   - Verify: 形成与实施工作面共用任务语法，旧分类不再被接受；修正可不写验证字段而不减免实际取证。
 
-- [ ] G2: 使推进状态如实区分待办、完成与跳过
+- [x] G2: 使推进状态如实区分待办、完成与跳过
   - Contract: `change-archive` / Section "Business Logic"
   - Contract: `status-command` / Section "Status command exits gracefully when no changes exist"
   - Contract: `status-command` / Section "Existing status validation behavior is preserved"

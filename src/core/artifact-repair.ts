@@ -10,6 +10,12 @@ export function formatArtifactRepair({ fragment, agentPrompt, template }: Artifa
   return ['Source:', fragment, 'Agent prompt: ' + agentPrompt, 'Current template:', template].join('\n');
 }
 
+export class ArtifactError extends Error {
+  constructor(message: string, readonly issues: readonly { path: string; repair?: ArtifactRepair }[]) {
+    super(message);
+  }
+}
+
 export function repairSuffix({ repair }: { repair?: ArtifactRepair }): string {
   return repair ? '\n' + formatArtifactRepair(repair) : '';
 }
