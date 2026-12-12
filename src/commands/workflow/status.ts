@@ -6,7 +6,7 @@ import {
 } from '../../core/artifact-graph/index.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { validateTaskStructure } from '../../core/parsers/task-structure.js';
-import { readChangeRecordStatus, type ChangeRecordStatus } from '../../core/record/coverage.js';
+import { listBoundRecords } from '../../core/record/workspace.js';
 import { readQualityCompletion } from '../../core/quality/state.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './shared.js';
 
@@ -19,7 +19,7 @@ export interface WorkflowStatus extends ChangeStatus {
   }>;
   state: 'blocked' | 'ready' | 'needs_review' | 'needs_optimize' | 'all_done';
   goals: { total: number; completed: number; remaining: number };
-  records?: ChangeRecordStatus[];
+  records?: { filename: string }[];
   gaps: Array<{ path: string; message: string }>;
 }
 
@@ -67,7 +67,7 @@ export async function loadWorkflowStatus(projectRoot: string, changeName: string
     if (quality.diagnostic) result.gaps.push({ path: '.quality.json', message: quality.diagnostic });
   }
   if (includeRecords) {
-    const records = await readChangeRecordStatus(outputRoot, changeName);
+    const records = (await listBoundRecords(outputRoot, changeName)).map(({ filename }) => ({ filename }));
     if (records.length) result.records = records;
   }
   return result;
@@ -94,6 +94,6 @@ export function printStatusText(status: WorkflowStatus): void {
     for (const output of artifact.outputs ?? []) console.log(`  ${output}`);
     if (artifact.completionMarker) console.log(`  ${artifact.completionMarker.path}: ${artifact.completionMarker.present ? 'present' : 'missing'}`);
   }
-  for (const record of status.records ?? []) console.log(`Record ${record.filename}: ${record.coverage}${record.drift ? ` (relevant drift: ${record.drift.join(', ')})` : ''}`);
+  for (const record of status.records ?? []) console.log(`Record ${record.filename}`);
   for (const gap of status.gaps) console.log(`${gap.path}: ${gap.message}`);
 }

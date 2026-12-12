@@ -8,7 +8,6 @@ metadata:
   author: xirang
   version: "1.0"
 references:
-  - references/apply/design-revision.md
   - references/apply/partial-review.md
   - references/implementation/coding.md
   - references/experiments/routing.md
@@ -27,6 +26,7 @@ references:
   - references/debugging/diagnosis.md
   - references/implementation/code-retirement.md
 referenceDependencies:
+  - references/explore/return.md
   - references/quality/open-ended-reach.md
 ---
 Implement tasks from an Xirang change.
@@ -38,6 +38,12 @@ Implement tasks from an Xirang change.
 For workflow-managed artifact writes, load the matching `.xirang/references/artifacts/<id>.md` only when needed, reading Definition before Guidance and Template. Do not copy guidance, configuration or reasoning into artifacts.
 
 Write every commit message in Apply by the guide from `xirang config project --read git.commitGuide`.
+
+## Design questions throughout Apply
+
+During preparation, implementation, experiments, Review or corrections, ask the user directly to decide between clear readings and consequences. If a question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`. For design rulings obtained directly, switch to [[skill:propose]] to record them. Leave revision depth and design edits to Propose.
+
+When the Change needs revision, switch to Propose. Resume Apply once the Change is ready for implementation. Reassess affected goals, implementation and verification evidence against the revised Change. Recheck affected Review conclusions and reopen work whose evidence no longer applies. Keep valid progress and stay within the original authorization.
 
 ## Flow Outline
 
@@ -53,11 +59,10 @@ Write every commit message in Apply by the guide from `xirang config project --r
 
 1. Select the change. If no clear name is provided, infer only from explicit context; otherwise run `xirang list --json` and ask. Always announce "Using change: <name>".
 2. Run `xirang status --change "<name>" --json`, `xirang config project --select proseLanguage`. Read the effective `proseLanguage`. Query `xirang quality status "<name>" --json` when current conclusions or missing Quality gates are needed. Use this read-only snapshot to plan the resume route, not to load implementation, Review, Opt, Seal or output guidance yet. Do not infer freshness or execution evidence from the CLI.
-3. On every entry, including resumption, read each bound record's coverage state from that status output. Missing or stale coverage: stop before implementation, explain why Propose is needed, and wait for the user to agree before switching. Relevant model drift: stop and resolve the design with the user first. When the user requests or rules on a design change during Apply, read `.xirang/references/records/use.md` and `.xirang/references/records/write.md`, then present a brief summary of the change and affected Sections or decisions. Wait for confirmation before writing even the Record, revising Change artifacts or continuing implementation. A ruling on readings already presented supplies that confirmation. Once authorized, update the Record first. If it stays within the Section or Sections the user names in one Element, follow `.xirang/references/apply/design-revision.md` to check eligibility and make the targeted revision; otherwise obtain user agreement to return to Propose before implementation continues.
-4. Load the shared Xirang Semantic Model context before reading change artifacts.
+3. Load the shared Xirang Semantic Model context before reading change artifacts.
 {{model-context-entry}}
-5. Stop when the status is `blocked` or required artifacts are missing. Read the Plan files among the Change artifact paths returned by status; do not read unrelated files or full Quality history without a concrete need. Inspect Quality status as a read-only projection of commit-bound reviews, Opt disposition and Seal; it does not contain test evidence or completion history. `## Required Corrections`; unresolved CRITICAL/code_fix/artifact_fix items take priority under their ordinary implementation or optimization scope. Read related history when needed, without treating historical PASS as current proof.
-6. After reading the Plan, use `xirang expected` from its index to select the target semantics the work needs. Check semantic readiness of the whole Change against the confirmed design, not just the CLI readiness label. If a decision affecting the target remains unresolved, stop before implementation. Do not start or resume only the ready part of the Change.
+4. Stop when the status is `blocked` or required artifacts are missing. Read the Plan files among the Change artifact paths returned by status; do not read unrelated files or full Quality history without a concrete need. Inspect Quality status as a read-only projection of commit-bound reviews, Opt disposition and Seal; it does not contain test evidence or completion history. `## Required Corrections`; unresolved CRITICAL/code_fix/artifact_fix items take priority under their ordinary implementation or optimization scope. Read related history when needed, without treating historical PASS as current proof.
+5. After reading the Plan, use `xirang expected` from its index to select the target semantics the work needs. Check semantic readiness of the whole Change against the confirmed design, not just the CLI readiness label. If a model conflict or decision affecting the target remains unresolved, stop before implementation. Do not start or resume only the ready part of the Change.
 
 ### Resume
 

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { validateChangeName } from '../../utils/change-utils.js';
 import path from 'node:path';
@@ -45,8 +44,7 @@ export function projectRelativePosix(
   return pathApi.relative(pathApi.resolve(projectRoot), pathApi.resolve(target)).split(pathApi.sep).join('/');
 }
 
-export const RECORD_SOURCE_FILE = 'record-source.md';
-export const RECORD_COVERAGE_FILE = 'record-coverage.json';
+export const RECORDS_DIRECTORY = 'records';
 
 export async function assertRegularDirectories(directories: string[], code: string, label: string, allowMissing = false): Promise<boolean> {
   for (const directory of directories) {
@@ -60,9 +58,7 @@ export async function assertRegularDirectories(directories: string[], code: stri
   return true;
 }
 
-export function assertChangeDirectory(projectRoot: string, changeName: string): Promise<string>;
-export function assertChangeDirectory(projectRoot: string, changeName: string, allowMissing: true): Promise<string | undefined>;
-export async function assertChangeDirectory(projectRoot: string, changeName: string, allowMissing = false): Promise<string | undefined> {
+export async function assertChangeDirectory(projectRoot: string, changeName: string): Promise<void> {
   const validation = validateChangeName(changeName);
   if (!validation.valid || changeName === 'archive') throw Object.assign(new Error(validation.error ?? 'The archive is not an active Change'), { code: 'INVALID_CHANGE_NAME' });
   const root = path.resolve(projectRoot);
@@ -70,13 +66,5 @@ export async function assertChangeDirectory(projectRoot: string, changeName: str
   const changeDir = path.resolve(changesRoot, changeName);
   const relative = path.relative(changesRoot, changeDir);
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw Object.assign(new Error(`Invalid Change path: ${changeName}`), { code: 'INVALID_CHANGE_PATH' });
-  if (await assertRegularDirectories([root, path.join(root, '.xirang'), changesRoot, changeDir], 'INVALID_CHANGE_PATH', 'Managed Change', allowMissing)) return changeDir;
-}
-
-
-export function changeCoveragePath(directory: string, filename: string): string {
-  const readable = `${validateRecordFilename(filename).slice(0, -3)}.coverage.json`;
-  // '@' separates encoded names; encoding case variants avoids aliases on case-insensitive filesystems.
-  const name = filename === filename.toLowerCase() && readable.length <= MAX_FILENAME_LENGTH ? readable : `@${createHash('sha256').update(filename).digest('hex')}.coverage.json`;
-  return path.join(directory, 'records', name);
+  await assertRegularDirectories([root, path.join(root, '.xirang'), changesRoot, changeDir], 'INVALID_CHANGE_PATH', 'Managed Change');
 }

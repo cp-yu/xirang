@@ -216,17 +216,17 @@ Deterministic Operations SHALL 对当前 Semantic Model、Candidate 或活动 Ch
 
 ### Section: 隔离受控文件路径
 
-Record lifecycle SHALL 仅操作 canonical `.xirang/records/` 下按合法文件名称寻址的 managed regular files，使用 Node.js path APIs、containment、lstat、symlink 拒绝。覆盖结果 SHALL 仅写入显式 named Change 或 active Candidate 的受控位置；Archive 随 Change 移动绑定 Record 时 SHALL 遵循同一 containment 与 symlink 规则。Windows、macOS 与 Linux SHALL 采用同一隔离语义。
+Record lifecycle SHALL 仅操作 canonical `.xirang/records/` 下按合法文件名称寻址的 managed regular files，使用 Node.js path APIs、containment、lstat、symlink 拒绝。Archive 随 Change 移动绑定 Record 时 SHALL 遵循同一 containment 与 symlink 规则。Windows、macOS 与 Linux SHALL 采用同一隔离语义。
 
 - **Managed path 是 symlink**
 
-  - 任一记录或覆盖结果路径是 symlink 或逃逸受控根目录
+  - 任一记录或 Build 快照路径是 symlink 或逃逸受控根目录
   - CLI 返回稳定路径错误，不跟随链接也不写入目标
 
 - **Windows 路径分隔符不同**
 
   - record 命令在 Windows project root 下构造 managed path
-  - CLI 使用 Node.js path API 保持 `.xirang/records/` 与明确目标的 containment，并仅在 JSON presentation 中转换为 project-relative POSIX path
+  - CLI 使用 Node.js path API 保持 `.xirang/records/` 与 Build 快照路径的 containment，并仅在 JSON presentation 中转换为 project-relative POSIX path
 
 ### Section: 通过 Show 与 List 呈现 Change 编译结果
 
@@ -320,8 +320,6 @@ Record validation SHALL 分别报告格式、文件身份、结构部分的 Kind
 
 Record JSON SHALL 只编码请求的数据或必要交付结果，不输出通用成功/失败 envelope；无结果成功保持 stdout 为空。警告与错误 SHALL 写入 stderr，--json 时为结构化 JSON，失败退出码非零。必要的创建文件名正常返回，普通回执不暴露内部来源/目标指纹；选择读取与完整读取保留各自请求范围的完整内容。
 
-### Section: 确定性记录覆盖与状态核对
+### Section: 核对记录的已确认结构
 
-record coverage SHALL 按性质、决策与适用性记录覆盖检查；需落实的 accepted normative 内容须有原子细节、真实目标位置及适用原文摘录。影响目标的 pending 问题阻塞；不适用或不影响的声明须有理由；excluded/informative 不强制生成目标承诺。CLI 校验结果、位置、摘录及结构，不判断自然语言覆盖或用户授权。
-
-named Change 的覆盖结果 SHALL 按绑定 Record 分别保存，内部绑定 Record 内容 hash、本 Change Semantic Delta 指纹及相关范围（Record 关联对象与覆盖位置）在正式模型中的内容；active Candidate 的覆盖结果绑定 Record 内容 hash 与 Candidate 四分区单元精确路径及字节的指纹。coverage 保留活动 Record，不要求调用方提供 hash 或修订号。CLI SHALL 只读判定每份绑定 Record 的覆盖为 current、stale 或 missing，并单独报告相关范围的 drift；相关范围外的正式模型变化不影响判定。Candidate 来源快照的覆盖新鲜度与结构一致性由 candidate validate 检查。覆盖结果与来源快照仅为形成历史，不进入后续规范语义计算。
+CLI SHALL 在顶层 Change 校验中将每份绑定 Record 的已确认结构与完整 Expected Semantic Model 比对，在 Candidate 校验中将 Build 来源快照的已确认结构与 Candidate 比对。只核对已声明对象及字段，确认删除要求目标不存在。冲突须指出来源、对象和字段，阻止对应校验通过。无记录时跳过该项。自然语言的落实由 Agent 判断。核对为只读操作，不写证明文件或维护覆盖状态。绑定清单与 `record status` 的上下文变化判断独立可用。

@@ -3,7 +3,6 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runCLI } from '../helpers/run-cli.js';
-import { recordCoverage } from '../../src/core/record/coverage.js';
 import { createRecord, updateRecord } from '../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
 import { writeModel } from '../helpers/model-fixture.js';
@@ -37,10 +36,8 @@ async function writeProvenance(root: string, candidate: string) {
     schemaVersion: 4, context: 'build', relatedIdentities: ['project.root'],
     entries: [{ identity: 'intent', nature: 'normative', decision: 'accepted', content: 'Preserve the confirmed exception.' }],
   }, await readRecordSemanticContext(root));
-  await recordCoverage(root, path.basename(record.path), { candidate: true }, { entries: [
-    { identity: 'intent', result: 'not-applicable', reason: 'Provenance fixture' },
-  ] });
-  await fs.writeFile(path.join(candidate, 'record-source.md'), record.bytes);
+  await fs.mkdir(path.join(candidate, 'records'));
+  await fs.writeFile(path.join(candidate, 'records/promotion-source.md'), record.bytes);
   return record;
 }
 
@@ -133,8 +130,8 @@ describe('Candidate promotion', () => {
     await expect(promoteCandidate(root, reviewDigest!)).resolves.toMatchObject({ reviewDigest });
   });
 
-  it.each(['build.md', 'candidate.yaml', 'record-source.md'])('rejects stale %s bytes without changing formal source or history', async (file) => {
-    const record = file === 'record-source.md' ? await writeProvenance(root, candidate) : undefined;
+  it.each(['build.md', 'candidate.yaml', 'records/promotion-source.md'])('rejects stale %s bytes without changing formal source or history', async (file) => {
+    const record = file === 'records/promotion-source.md' ? await writeProvenance(root, candidate) : undefined;
     const validation = await validateCandidate(root);
     const before = await readFormalTree(root);
     const original = await fs.readFile(path.join(candidate, file), 'utf8');
@@ -143,7 +140,7 @@ describe('Candidate promotion', () => {
       : original.replace('Preserve', 'Retain');
     await fs.writeFile(path.join(candidate, file), edited);
 
-    await expect(promoteCandidate(root, validation.reviewDigest!)).rejects.toThrow(record ? /digest mismatch[\s\S]*CANDIDATE_RECORD_COVERAGE/i : /digest mismatch/i);
+    await expect(promoteCandidate(root, validation.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
     if (record) expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
 
     expect(await readFormalTree(root)).toEqual(before);
@@ -173,7 +170,7 @@ describe('Candidate promotion', () => {
     else await fs.writeFile(record.absolutePath, current);
     const promoted = await promoteCandidate(root, reviewed.reviewDigest!);
     expect(promoted.record).toEqual({ filename: path.basename(record.path), status });
-    expect(await fs.readFile(path.join(root, promoted.historyPath, 'record-source.md'))).toEqual(record.bytes);
+    expect(await fs.readFile(path.join(root, promoted.historyPath, 'records/promotion-source.md'))).toEqual(record.bytes);
     if (status === 'missing') expect(await exists(record.absolutePath)).toBe(false);
     else expect(await fs.readFile(record.absolutePath, 'utf8')).toBe(current);
   });
@@ -216,7 +213,7 @@ describe('Candidate promotion', () => {
       expect(rival).toMatchObject({ code: 'RECORD_WRITE_BUSY' });
       expect(promoted.record).toEqual({ filename, status: 'removed' });
       expect(await exists(record.absolutePath)).toBe(false);
-      expect(await fs.readFile(path.join(root, promoted.historyPath, 'record-source.md'))).toEqual(record.bytes);
+      expect(await fs.readFile(path.join(root, promoted.historyPath, 'records/promotion-source.md'))).toEqual(record.bytes);
     } finally {
       boundary.mockRestore();
     }
@@ -233,8 +230,8 @@ describe('Candidate promotion', () => {
     expect(await exists(candidate)).toBe(true);
   });
 
-  it.each(['build.md', 'candidate.yaml', 'record-source.md'])('rolls back after post-write digest revalidation detects concurrent %s changes', async (file) => {
-    const record = file === 'record-source.md' ? await writeProvenance(root, candidate) : undefined;
+  it.each(['build.md', 'candidate.yaml', 'records/promotion-source.md'])('rolls back after post-write digest revalidation detects concurrent %s changes', async (file) => {
+    const record = file === 'records/promotion-source.md' ? await writeProvenance(root, candidate) : undefined;
     const original = await fs.readFile(path.join(candidate, file), 'utf8');
     const modified = file === 'build.md' ? 'concurrent change\n'
       : file === 'candidate.yaml' ? original.replace(/createdAt: .+/, 'createdAt: 2030-01-01T00:00:00.000Z')
@@ -255,7 +252,7 @@ describe('Candidate promotion', () => {
           }
         },
       },
-    })).rejects.toThrow(record ? /digest mismatch during promotion[\s\S]*CANDIDATE_RECORD_COVERAGE/i : /digest mismatch during promotion/i);
+    })).rejects.toThrow(/digest mismatch during promotion/i);
     if (record) expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
 
     expect(await readFormalTree(root)).toEqual(before);
@@ -311,6 +308,95 @@ describe('Candidate promotion', () => {
     expect(await fs.readdir(path.join(root, '.xirang', 'history', 'builds')).catch(() => [])).toEqual([]);
   });
 
+  it.each([false, true])('excludes init and promote during a live promotion (first build: %s)', async first => {
+    const record = await writeProvenance(root, candidate);
+    const model = path.join(root, '.xirang', 'model');
+    if (first) await fs.rm(model, { recursive: true });
+    const { reviewDigest } = await validateCandidate(root);
+    const attempts: { exitCode: number | null; stderr: string }[] = [];
+    const result = await promoteCandidate(root, reviewDigest!, {
+      transactionFilesystem: {
+        rename: async (from, to) => {
+          await fs.rename(from, to);
+          if (to === path.join(model, 'views') && attempts.length === 0) {
+            for (const args of [['init', '--from', 'clean'], ['promote', '--digest', reviewDigest!]]) {
+              attempts.push(await runCLI(['candidate', ...args], { cwd: root }));
+            }
+          }
+        },
+      },
+    });
+    expect(attempts).toHaveLength(2);
+    for (const attempt of attempts) {
+      expect(attempt.exitCode).toBe(1);
+      expect(attempt.stderr).toMatch(/Candidate write is in progress/);
+    }
+    expect(await exists(candidate)).toBe(false);
+    expect(await exists(path.join(model, 'elements', 'project.root.md'))).toBe(true);
+    expect(await fs.readFile(path.join(root, result.historyPath, 'records', 'promotion-source.md'))).toEqual(record.bytes);
+    expect(await exists(record.absolutePath)).toBe(false);
+    await expect(initializeCandidate(root, { kind: 'current' })).resolves.toMatchObject({ active: true });
+  });
+
+  it.each(['committed', 'marker-only', 'marker-removed'])('keeps promoted history across interrupted cleanup (%s)', async state => {
+    const record = await writeProvenance(root, candidate);
+    const { reviewDigest } = await validateCandidate(root);
+    const rm = fs.rm;
+    let staging = '';
+    const interrupt = vi.spyOn(fs, 'rm').mockImplementation(async (target, options) => {
+      if (typeof target === 'string' && path.basename(target).startsWith('.candidate-promotion-')) {
+        staging = target;
+        throw new Error('interrupted cleanup');
+      }
+      return rm(target, options);
+    });
+    const result = await promoteCandidate(root, reviewDigest!).finally(() => interrupt.mockRestore());
+    expect(staging).not.toBe('');
+    const marker = path.join(staging, 'candidate-promotion.json');
+    const frozen = path.join(staging, 'candidate');
+    if (state === 'marker-removed') {
+      expect(await exists(marker)).toBe(false);
+      await fs.unlink(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL));
+    } else {
+      await fs.writeFile(marker, JSON.stringify({ schemaVersion: 1, historyPath: result.historyPath, reviewDigest }));
+      if (state === 'marker-only') {
+        await fs.unlink(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL));
+        await fs.rm(frozen, { recursive: true });
+      } else {
+        await fs.chmod(frozen, 0o555);
+      }
+    }
+    await recoverPendingCandidatePromotions(root);
+    expect(await exists(staging)).toBe(false);
+    expect(await exists(candidate)).toBe(false);
+    expect(await fs.readFile(path.join(root, result.historyPath, 'records', 'promotion-source.md'))).toEqual(record.bytes);
+    expect(await exists(path.join(root, result.historyPath, 'previous', 'elements'))).toBe(true);
+  });
+
+  it('retries a blocked Candidate restore after rollback and interrupted recovery', async () => {
+    const record = await writeProvenance(root, candidate);
+    const { reviewDigest } = await validateCandidate(root);
+    const before = await readFormalTree(root);
+    const rename = fs.rename;
+    const busy = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (to === candidate) throw Object.assign(new Error('restore busy'), { code: 'EBUSY' });
+      return rename(from, to);
+    });
+    try {
+      await expect(promoteCandidate(root, reviewDigest!, {
+        transactionFilesystem: { rename: async () => { throw new Error('stop installation'); } },
+      })).rejects.toMatchObject({ code: 'EBUSY' });
+      await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'EBUSY' });
+    } finally {
+      busy.mockRestore();
+    }
+    await recoverPendingCandidatePromotions(root);
+    expect((await validateCandidate(root)).reviewDigest).toBe(reviewDigest);
+    expect(await fs.readFile(record.absolutePath)).toEqual(record.bytes);
+    expect(await readFormalTree(root)).toEqual(before);
+    expect(await fs.readdir(path.join(root, '.xirang', 'history', 'builds'))).toEqual([]);
+  });
+
   it('preserves recovered Candidate when an active Candidate already exists', async () => {
     const staging = path.join(root, '.xirang', '.candidate-promotion-active-exists');
     const frozen = path.join(staging, 'candidate');
@@ -322,6 +408,15 @@ describe('Candidate promotion', () => {
       reviewDigest: 'b'.repeat(64),
     }, null, 2)}\n`);
 
+    const outside = path.join(root, 'outside');
+    const recovery = path.join(root, '.xirang', 'history', 'recovery');
+    await fs.mkdir(outside);
+    await fs.mkdir(path.dirname(recovery), { recursive: true });
+    await fs.symlink(outside, recovery, process.platform === 'win32' ? 'junction' : 'dir');
+    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    expect(await fs.readdir(outside)).toEqual([]);
+    expect(await fs.readFile(path.join(frozen, 'build.md'), 'utf8')).toBe('recovered candidate\n');
+    await fs.unlink(recovery);
     await recoverPendingCandidatePromotions(root);
 
     expect(await exists(candidate)).toBe(true);
@@ -364,7 +459,14 @@ describe('Candidate promotion', () => {
     await fs.mkdir(path.join(root, '.xirang', 'model', 'elements'), { recursive: true });
     await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'partial.md'), 'partial\n');
     await fs.mkdir(path.join(root, ...historyPath.split('/')), { recursive: true });
-
+    const outside = path.join(root, 'outside');
+    const recovery = path.join(root, '.xirang', 'history', 'recovery', path.basename(staging));
+    await fs.mkdir(outside);
+    await fs.mkdir(path.dirname(recovery));
+    await fs.symlink(outside, recovery, process.platform === 'win32' ? 'junction' : 'dir');
+    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    expect(await fs.readdir(outside)).toEqual([]);
+    await fs.unlink(recovery);
     await recoverPendingCandidatePromotions(root);
 
     expect(await readFormalTree(root)).toEqual(before);

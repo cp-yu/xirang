@@ -33,7 +33,7 @@ At entry, read `.xirang/references/records/use.md`. Before writing or revising a
 
 ## Workflow
 
-1. Run `xirang record list --json`. For an applicable Build record, follow the shared **Inputs and authority** protocol. If the active Candidate already holds `record-source.md` and `record-coverage.json`, read them as provenance only after confirming real Candidate directories and regular non-symlink files; stop on an unsafe path. A later change to the active record requires renewed coverage and a fresh copy. Confirm that the project has been prepared with `xirang setup`, then run `xirang candidate status --json`.
+1. Run `xirang record list --json`. For an applicable Build record, follow the shared **Inputs and authority** protocol. If the active Candidate has a `records/<filename>` snapshot, verify real ancestor directories and a single regular, non-symlink file before reading it. Stop on unsafe paths or unresolved source identity. A later source change requires reconciliation and a fresh copy. Confirm that the project has been prepared with `xirang setup`, then run `xirang candidate status --json`.
 2. If a Candidate is active, use `xirang candidate status --details --json` when inventory is needed and present its current baseline and status. Ask the user to choose either to continue the active Candidate or explicitly authorize discarding it and initialize a replacement. If the user chooses to continue, preserve the active Candidate and skip Candidate initialization. Build MUST NOT silently continue, discard, or replace an active Candidate.
 3. Ask the user to choose the exploration scope: whole project, code and tests, documentation and current Xirang, or custom paths and rules.
 4. Detect whether subagents are available in the current environment. If they are, ask the user which model the subagent should use for the work ahead; content placement and rewriting are semantic choices that need agent support, not mechanical copying.
@@ -48,7 +48,7 @@ On resume, determine the current phase first. Continue preparation here if neede
 ## Guardrails
 
 - The Candidate is one complete Semantic Model, authored and reviewed as a whole.
-- `build.md` is temporary compilation scaffolding, not durable semantic source. The exact `record-source.md` and `record-coverage.json` are retained in Build history, never promoted into formal partitions.
+- `build.md` is temporary compilation scaffolding, not durable semantic source. The exact `records/<filename>` snapshot is retained in Build history, never promoted into formal partitions.
 - The breadth-first authoring order does not impose a fixed evidence scan order.
 - Do not infer hierarchy, behavior, or relationships from paths, imports, calls, passing tests, or implementation existence alone.
 - Do not modify formal `.xirang/model/` before digest-confirmed promotion.

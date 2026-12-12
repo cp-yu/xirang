@@ -3,10 +3,10 @@
 
 Point | Guarantee | Delivery
 --- | --- | ---
-explore.before | Stage selected, before work begins | xirang-explore skill
+explore.before | Stage selected, before work begins | xirang-explore skill, .xirang/references/explore/return.md
 explore.self-review.before | Before Design Summary checks | .xirang/references/explore/summary.md
 explore.after | Design Summary ready for handoff | .xirang/references/explore/summary.md
-propose.before | Stage selected, before work begins | xirang-propose skill, .xirang/references/apply/design-revision.md
+propose.before | Stage selected, before work begins | xirang-propose skill
 proposal.before | Before writing this artifact | .xirang/references/artifacts/proposal.md
 design.before | Before writing this artifact | .xirang/references/artifacts/design.md
 semantic-delta.before | Before writing this artifact | .xirang/references/artifacts/semantic-delta.md

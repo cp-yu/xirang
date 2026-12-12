@@ -41,3 +41,6 @@ relationships:
   - source: semantic-model-build
     kind: consumes
     target: confirmed-design-record
+  - source: validation-commands
+    kind: consumes
+    target: confirmed-design-record

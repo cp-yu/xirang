@@ -3,13 +3,12 @@ import path from 'node:path';
 import type { Command } from 'commander';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { classifyBaselineDrift } from '../core/record/baseline.js';
-import { recordCoverage, RecordGateError, type RecordTarget } from '../core/record/coverage.js';
 import { normalizeRecordPayload } from '../core/record/document.js';
 import { compareStructure, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
 import { readRecordSemanticContext } from '../core/record/validator.js';
 import { bindRecord, createRecord, discardRecord, listRecords, renameRecord, showRecord, updateRecord } from '../core/record/workspace.js';
 
-type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; details?: boolean; change?: string; candidate?: boolean };
+type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; details?: boolean; change?: string };
 
 async function readInput(from?: string): Promise<unknown> {
   if (from) {
@@ -36,7 +35,7 @@ async function execute(options: Options, action: () => Promise<unknown>): Promis
   } catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'RECORD_COMMAND_FAILED';
     const message = error instanceof Error ? error.message : String(error);
-    const diagnostics = error instanceof RecordGateError || error instanceof RecordStructureError ? error.diagnostics : undefined;
+    const diagnostics = error instanceof RecordStructureError ? error.diagnostics : undefined;
     console.error(options.json ? JSON.stringify({ code, message, ...(diagnostics?.length ? { diagnostics } : {}) }) : `${code}: ${message}${diagnostics?.length ? '\n' + diagnostics.map(d => d.message).join('\n') : ''}`);
     process.exitCode = 1;
   }
@@ -73,7 +72,7 @@ export function registerRecordCommand(program: Command): void {
       const { record: r, context, drift } = await currentState(process.cwd(), filename);
       const diagnostics = validateRecordStructure(r.document.payload.structure, context.model);
       if (drift.status === 'relevant-drift') diagnostics.push({ severity: 'ERROR', code: 'RELEVANT_DRIFT', message: 'Relevant Semantic Model context changed', identity: filename, field: 'baseline' });
-      if (diagnostics.length) throw new RecordGateError('INVALID_RECORD', 'Record validation failed', diagnostics);
+      if (diagnostics.length) throw new RecordStructureError(diagnostics, 'INVALID_RECORD');
       if (options.details) return { filename, derived: compareStructure(r.document.payload.structure, context.model) };
     }));
   record.command('update <filename>').option('--from <path>', 'Read patch; defaults to stdin').option('--diff', 'Return this update’s differences').option('--json', 'Output as JSON')
@@ -88,10 +87,6 @@ export function registerRecordCommand(program: Command): void {
     .action((filename: string, next: string, options: Options) => execute(options, async () => { await renameRecord(process.cwd(), filename, next); }));
   record.command('discard <filename>').option('--json', 'Output as JSON')
     .action((filename: string, options: Options) => execute(options, () => discardRecord(process.cwd(), filename)));
-  record.command('coverage <filename>').option('--change <name>', 'Explicit target Change').option('--candidate', 'Active Candidate').option('--from <path>', 'Coverage input; defaults to stdin').option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, async () => {
-      await recordCoverage(process.cwd(), filename, { change: options.change, candidate: options.candidate } as RecordTarget, await readInput(options.from));
-    }));
   record.command('bind <filename>').requiredOption('--change <name>', 'Explicit active Change').option('--json', 'Output as JSON')
     .action((filename: string, options: Options) => execute(options, () => bindRecord(process.cwd(), filename, options.change!)));
 }

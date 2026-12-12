@@ -2,10 +2,10 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { parseDesignRecord } from '../record/document.js';
-import { validateCandidateRecordCoverage } from '../record/coverage.js';
-import { assertContainedPath, assertRegularDirectories, RECORD_COVERAGE_FILE, RECORD_SOURCE_FILE } from '../record/paths.js';
+import { recordTargetIssues } from '../record/structure.js';
+import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { MODEL_DIR_NAME } from '../model/paths.js';
+import { MODEL_DIR_NAME, PARTITION_KEEP_FILE } from '../model/paths.js';
 import {
   createSemanticDiff,
   semanticModelFingerprint,
@@ -20,7 +20,9 @@ import { computeCandidateDigest } from './digest.js';
 import { compareUtf8Bytes, inspectCanonicalText, type CanonicalTextIssue } from './canonical.js';
 
 const ROOT_FILES = new Set(['candidate.yaml', 'build.md']);
-const RECORD_FILES = new Set([RECORD_SOURCE_FILE, RECORD_COVERAGE_FILE]);
+function isRecordSource(relative: string): boolean {
+  return path.posix.dirname(relative) === RECORDS_DIRECTORY;
+}
 
 function isPartitionFile(relativePath: string): boolean {
   return PARTITIONS.some(partition => relativePath.startsWith(`${partition}/`));
@@ -61,6 +63,7 @@ export interface CandidateSnapshotFile {
 export interface CandidateSnapshot {
   root: string;
   files: CandidateSnapshotFile[];
+  record?: { filename: string; bytes: Buffer };
   reviewDigest: string;
 }
 
@@ -160,6 +163,10 @@ async function validateRequiredDirectories(candidateRoot: string, diagnostics: C
   }
 }
 
+function isPlaceholder(relative: string): boolean {
+  return isPartitionFile(relative) && path.posix.basename(relative) === PARTITION_KEEP_FILE;
+}
+
 async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic[]): Promise<CandidateSnapshotFile[]> {
   const files: CandidateSnapshotFile[] = [];
 
@@ -173,20 +180,36 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
       diagnostics.push(diagnostic('CANDIDATE_SYMLINK', relative || '.', 'Candidate source SHALL NOT contain symlinks.'));
       return;
     }
+    // Formal readers ignore hidden paths. Only inert placeholders may be reviewed there.
+    if (path.posix.basename(relative).startsWith('.') && !(stat.isFile() && isPlaceholder(relative))) {
+      diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Hidden Candidate entries cannot represent semantic units.'));
+      return;
+    }
     if (stat.isDirectory()) {
-      if (RECORD_FILES.has(relative)) {
+      if (isRecordSource(relative)) {
         diagnostics.push(diagnostic('CANDIDATE_FILE_TYPE', relative, 'Candidate Record provenance must be a regular file.'));
         return;
       }
       const entries = process.platform === 'win32'
         ? await fs.readdir(absolute)
         : await fs.readdir(absolute, { encoding: 'buffer' });
+      if (relative === RECORDS_DIRECTORY && entries.length > 1) {
+        diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', relative, 'Expected at most one Build Record snapshot.'));
+        return;
+      }
       for (const raw of entries) {
         const name = raw.toString();
-        if (name.startsWith('.')) continue;
         if (Buffer.isBuffer(raw) && !raw.equals(Buffer.from(name))) {
           diagnostics.push(diagnostic('NON_UTF8_UNIT_PATH', relative || '.', `Invalid UTF-8 filename (bytes: ${raw.toString('hex')}).`));
           continue;
+        }
+        if (relative === RECORDS_DIRECTORY) {
+          try {
+            validateRecordFilename(name);
+          } catch (error) {
+            diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', relative, (error as Error).message));
+            continue;
+          }
         }
         await visit(path.join(absolute, name), relative ? `${relative}/${name}` : name);
       }
@@ -194,6 +217,10 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
     }
     if (!stat.isFile()) {
       diagnostics.push(diagnostic('CANDIDATE_FILE_TYPE', relative, 'Candidate source entries must be regular files or directories.'));
+      return;
+    }
+    if (!ROOT_FILES.has(relative) && !isPartitionFile(relative) && !isRecordSource(relative)) {
+      diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Expected candidate.yaml, build.md, a Build Record under records/, or a semantic partition file.'));
       return;
     }
     files.push({ path: relative, bytes: await fs.readFile(absolute) });
@@ -209,26 +236,14 @@ function validateLayout(files: CandidateSnapshotFile[], diagnostics: ChangeDiagn
   for (const required of ROOT_FILES) {
     if (!paths.has(required)) diagnostics.push(diagnostic('CANDIDATE_FILE_MISSING', required, `Expected canonical Candidate file ${required}.`));
   }
-
-  for (const file of files) {
-    if (!file.path.includes('/')) {
-      if (!ROOT_FILES.has(file.path) && !RECORD_FILES.has(file.path)) diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', file.path, 'Only candidate.yaml, build.md, and optional record-source.md and record-coverage.json are allowed at Candidate root.'));
-      continue;
-    }
-    if (isPartitionFile(file.path)) continue;
-    diagnostics.push(diagnostic(
-      'CANDIDATE_FILE_UNEXPECTED',
-      file.path,
-      `Candidate source paths must be candidate.yaml, build.md, record-source.md, record-coverage.json, or one of: ${PARTITIONS.join('/, ')}/.`,
-    ));
-  }
 }
 
 function validateText(files: CandidateSnapshotFile[], diagnostics: ChangeDiagnostic[]): void {
   for (const file of files) {
+    if (isPlaceholder(file.path)) continue;
     for (const issue of inspectCanonicalText(file.bytes)) {
       // The source is the exact Record snapshot, not a Candidate unit to normalize.
-      if (file.path === RECORD_SOURCE_FILE && issue !== 'utf8') continue;
+      if (isRecordSource(file.path) && issue !== 'utf8') continue;
       diagnostics.push(canonicalDiagnostic(issue, file.path, file.bytes));
     }
   }
@@ -287,36 +302,24 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
   }
 }
 
-function validateRecordProvenance(files: CandidateSnapshotFile[], model: SemanticModel, diagnostics: ChangeDiagnostic[]): void {
-  const source = files.find(file => file.path === RECORD_SOURCE_FILE);
-  let document: ReturnType<typeof parseDesignRecord> | undefined;
-  if (source) {
-    try {
-      document = parseDesignRecord(source.bytes.toString('utf8'));
-      if (document.payload.context !== 'build') throw new Error('Candidate provenance requires a Build record.');
-    } catch (error) {
-      diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', RECORD_SOURCE_FILE, (error as Error).message));
+function validateRecordProvenance(files: CandidateSnapshotFile[], model: SemanticModel, diagnostics: ChangeDiagnostic[]): CandidateSnapshot['record'] {
+  const source = files.find(file => isRecordSource(file.path));
+  if (!source) return;
+  try {
+    const { payload } = parseDesignRecord(source.bytes.toString('utf8'));
+    if (payload.context !== 'build') throw new Error('Candidate provenance requires a Build record.');
+    for (const issue of recordTargetIssues(payload.structure, model)) {
+      diagnostics.push(diagnostic('CANDIDATE_RECORD_STRUCTURE', source.path, issue));
     }
-  }
-  const coverage = files.find(file => file.path === RECORD_COVERAGE_FILE);
-  if (source && !coverage) diagnostics.push(diagnostic('CANDIDATE_RECORD_COVERAGE', RECORD_COVERAGE_FILE, 'Coverage is required for record-source.md.'));
-  if (coverage && !source) diagnostics.push(diagnostic('CANDIDATE_RECORD_COVERAGE', RECORD_SOURCE_FILE, 'record-source.md is required for record-coverage.json.'));
-  if (coverage && source && document) {
-    try {
-      const input: unknown = JSON.parse(coverage.bytes.toString('utf8'));
-      const issues = validateCandidateRecordCoverage(input, { bytes: source.bytes, document }, model,
-        files.filter(file => isPartitionFile(file.path)));
-      for (const issue of issues) diagnostics.push(diagnostic('CANDIDATE_RECORD_COVERAGE', RECORD_COVERAGE_FILE,
-        issue.field ? `${issue.identity}.${issue.field}: ${issue.message}` : issue.message));
-    } catch (error) {
-      diagnostics.push(diagnostic('CANDIDATE_RECORD_COVERAGE', RECORD_COVERAGE_FILE, (error as Error).message));
-    }
+    return { filename: path.posix.basename(source.path), bytes: source.bytes };
+  } catch (error) {
+    diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', source.path, (error as Error).message));
   }
 }
 
 function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
   return parseSemanticModelFiles(
-    files.filter(file => isPartitionFile(file.path)).map(file => [file.path, file.bytes.toString('utf8')] as const),
+    files.filter(file => isPartitionFile(file.path) && !isPlaceholder(file.path)).map(file => [file.path, file.bytes.toString('utf8')] as const),
   );
 }
 
@@ -377,12 +380,10 @@ export async function validateCandidateDirectory(
   validateLayout(files, diagnostics);
   validateText(files, diagnostics);
   validateMetadata(files, diagnostics);
-  const reviewDigest = computeCandidateDigest(files.filter(file =>
-    ROOT_FILES.has(file.path) || RECORD_FILES.has(file.path) || isPartitionFile(file.path),
-  ));
+  const reviewDigest = computeCandidateDigest(files);
 
   const candidateModel = parseCandidateSemanticModel(files);
-  validateRecordProvenance(files, candidateModel.model, diagnostics);
+  const record = validateRecordProvenance(files, candidateModel.model, diagnostics);
   if (rootStat?.isDirectory()) {
     try {
       diagnostics.push(...[
@@ -424,7 +425,7 @@ export async function validateCandidateDirectory(
     ])) as Record<Partition, string[]>,
     bytes: files.reduce((total, file) => total + file.bytes.length, 0),
   };
-  const snapshot: CandidateSnapshot = { root: candidateRoot, files, reviewDigest };
+  const snapshot: CandidateSnapshot = { root: candidateRoot, files, reviewDigest, record };
   return {
     result: {
       valid,

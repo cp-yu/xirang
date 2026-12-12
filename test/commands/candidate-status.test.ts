@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
+import { runCLI } from '../helpers/run-cli.js';
 import path from 'node:path';
 import {
   getCandidateStatus,
@@ -33,12 +34,46 @@ describe('Candidate status', () => {
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(before);
   });
 
+  it.each(['candidate', 'candidate/views', 'candidate/records', 'history/builds/one/records'])(
+    'rejects linked status directories before reading their contents (%s)', async relative => {
+      const directory = path.join(root, '.xirang', relative);
+      const outside = path.join(root, 'outside');
+      await fs.mkdir(path.dirname(directory), { recursive: true });
+      await fs.mkdir(outside);
+      await fs.writeFile(path.join(outside, 'candidate.yaml'), 'invalid: [');
+      await fs.symlink(outside, directory, process.platform === 'win32' ? 'junction' : 'dir');
+      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH', path: directory });
+      for (const flags of [[], ['--details', '--json']]) {
+        const result = await runCLI(['candidate', 'status', ...flags], { cwd: root });
+        expect(result.exitCode).toBe(1);
+        expect(result.stdout).toBe('');
+        expect(result.stderr).toContain('Candidate');
+        if (flags.includes('--json')) expect(JSON.parse(result.stderr).code).toBe('INVALID_CANDIDATE_PATH');
+      }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32').each(['candidate.yaml', 'records/Design.md'])(
+    'does not read or count a linked Candidate file (%s)', async relative => {
+      const file = path.join(root, '.xirang', 'candidate', relative);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.symlink(path.join(root, '.xirang', 'config.yaml'), file);
+      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH', path: file });
+    },
+  );
+
   it('reports baseline, deterministic inventory, readiness, and history usage', async () => {
     await initializeCandidate(root, { kind: 'clean' });
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'z.md'), 'z\n');
     await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'a.md'), 'a\n');
-    await fs.mkdir(path.join(root, '.xirang', 'history', 'builds', 'one'), { recursive: true });
-    await fs.writeFile(path.join(root, '.xirang', 'history', 'builds', 'one', 'promotion.yaml'), 'x\n');
+    const builds = path.join(root, '.xirang', 'history', 'builds');
+    const snapshot = '设计\r\n';
+    const previous = 'root\n';
+    await fs.mkdir(path.join(builds, 'one', 'records'), { recursive: true });
+    await fs.writeFile(path.join(builds, 'one', 'promotion.yaml'), 'x\n');
+    await fs.writeFile(path.join(builds, 'one', 'records', 'Design.md'), snapshot);
+    await fs.mkdir(path.join(builds, 'two', 'previous', 'elements'), { recursive: true });
+    await fs.writeFile(path.join(builds, 'two', 'previous', 'elements', 'root.md'), previous);
 
     const status = await getCandidateStatus(root);
 
@@ -54,8 +89,7 @@ describe('Candidate status', () => {
       relationships: true,
       views: true,
     });
-    expect(status.history.count).toBe(1);
-    expect(status.history.bytes).toBeGreaterThan(0);
+    expect(status.history).toEqual({ count: 2, bytes: Buffer.byteLength('x\n' + snapshot + previous) });
     expect(status.guidance).toEqual({
       resume: 'Continue editing the active .xirang/candidate workspace.',
       restart: 'Explicitly remove or archive .xirang/candidate, then run "xirang candidate init" again.',

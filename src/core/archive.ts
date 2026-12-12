@@ -1,10 +1,7 @@
 import { describeError, diagnostic } from '../utils/output.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from './config.js';
 import { constants, promises as fs } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { hostname } from 'node:os';
+import { requireNoCompetingWrite, runWindowsPowerShell, withWriteClaim } from './write-claim.js';
 import path from 'path';
 import { getTaskProgressForChange } from '../utils/task-progress.js';
 import { applyPreparedChangeSync, assertPreparedDelta, formatSyncDiagnostic, prepareChangeSync } from './change-sync.js';
@@ -32,13 +29,6 @@ export interface ArchiveMoveFileSystem {
 
 function incompleteArchive(location: string): Error {
   return new Error(`Archive is incomplete at ${location}; inspect the workspace before retrying.`);
-}
-
-const execFileAsync = promisify(execFile);
-
-function runWindowsPowerShell(script: string, env: NodeJS.ProcessEnv = process.env) {
-  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  return execFileAsync(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], { env, windowsHide: true });
 }
 
 async function readWindowsLinkType(location: string): Promise<'dir' | 'file' | 'junction'> {
@@ -200,76 +190,6 @@ export async function moveDirectory(
   });
 }
 
-const CLAIM_PREFIX = '.archive-lock-';
-const CLAIM_HOST = createHash('sha256').update(hostname()).digest('hex').slice(0, 16);
-
-async function readArchiveProcessIdentity(pid: number): Promise<string | undefined> {
-  const identity = await (async () => {
-    if (process.platform === 'linux') {
-      const stat = await fs.readFile(`/proc/${pid}/stat`, 'utf8');
-      // The command name can itself contain spaces and parentheses; starttime is field 22.
-      const start = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/)[19];
-      return start && await fs.readFile('/proc/sys/kernel/random/boot_id', 'utf8') + start;
-    }
-    if (process.platform === 'win32') {
-      const { stdout } = await runWindowsPowerShell(`(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().Ticks`);
-      return stdout.trim();
-    }
-    const { stdout } = await execFileAsync('/bin/ps', ['-p', String(pid), '-o', 'lstart=', '-o', 'comm='], {
-      env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-    });
-    return stdout.trim();
-  })().catch(() => undefined);
-  return identity ? createHash('sha256').update(identity).digest('hex').slice(0, 16) : undefined;
-}
-
-let ownArchiveProcessIdentity: Promise<string | undefined> | undefined;
-
-function archiveProcessIdentity(pid: number): Promise<string | undefined> {
-  return pid === process.pid ? ownArchiveProcessIdentity ??= readArchiveProcessIdentity(pid) : readArchiveProcessIdentity(pid);
-}
-
-async function claimIsLive(name: string): Promise<boolean> {
-  const owner = /^\.archive-lock-([\da-f]{16})-([1-9]\d*)-(?:([\da-f]{16})-)?/.exec(name);
-  if (!owner) return false;
-  if (owner[1] !== CLAIM_HOST) return true;
-  const pid = Number(owner[2]);
-  if (!Number.isSafeInteger(pid) || pid > 0x7fff_ffff) return true;
-  try { process.kill(pid, 0); }
-  catch (error) {
-    const { code } = error as NodeJS.ErrnoException;
-    if (code === 'ESRCH') return false;
-    if (code !== 'EPERM') return true;
-    // Permission to signal the PID is separate from permission to read its start identity.
-  }
-  if (!owner[3]) return true;
-  const current = await archiveProcessIdentity(pid);
-  return current === undefined || current === owner[3];
-}
-
-async function requireNoCompetingArchive(changesDir: string, ownClaim?: string): Promise<void> {
-  for (const name of await fs.readdir(changesDir)) {
-    if (name !== ownClaim && await claimIsLive(name)) {
-      throw new Error(`An archive is in progress (${path.join(changesDir, name)}). Retry once it finishes. If this marker is stale, confirm no archive is running and inspect the workspace before removing it.`);
-    }
-  }
-}
-
-async function withArchiveLock(changesDir: string, commit: () => Promise<void>, json?: boolean): Promise<void> {
-  const identity = await archiveProcessIdentity(process.pid);
-  // Publish a unique claim before checking for competitors. Overlapping claims cannot both commit.
-  const claim = await fs.mkdtemp(path.join(changesDir, `${CLAIM_PREFIX}${CLAIM_HOST}-${process.pid}-${identity ? `${identity}-` : ''}`));
-  try {
-    await requireNoCompetingArchive(changesDir, path.basename(claim));
-    await commit();
-  } finally {
-    try { await fs.rmdir(claim); }
-    catch (error) {
-      diagnostic(`Could not release archive lock ${claim}: ${describeError(error)}`, 'ARCHIVE_LOCK_CLEANUP', json);
-    }
-  }
-}
-
 function sealGateError(changeName: string, problem: string): Error {
   return new Error(formatQualityGateFailure({ changedFiles: [], details: [problem] }, undefined, { changeName }));
 }
@@ -343,7 +263,7 @@ export class ArchiveCommand {
       return;
     }
 
-    await requireNoCompetingArchive(changesDir);
+    await requireNoCompetingWrite(changesDir, 'archive');
     const hooks = await readOutputHook(projectRoot, 'archive.after');
     const parent = options.abandon ? path.join(archiveDir, 'abandoned') : archiveDir;
     const archiveName = `${new Date().toISOString().split('T')[0]}-${changeName}`;
@@ -357,7 +277,7 @@ export class ArchiveCommand {
     let movedRecords: string[] = [];
     const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {
       const checkout = prepared ? await archiveCheckout(projectRoot) : undefined;
-      await withArchiveLock(changesDir, () => withRecordWriteLock(projectRoot, async () => {
+      await withWriteClaim(changesDir, 'archive', () => withRecordWriteLock(projectRoot, async () => {
         const current = await fs.lstat(changeDir).catch((error: NodeJS.ErrnoException) => {
           if (error.code !== 'ENOENT') throw error;
           return undefined;

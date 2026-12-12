@@ -2,8 +2,10 @@ import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { removeRecordIfIdentical } from '../record/workspace.js';
-import { assertRegularDirectories, RECORD_COVERAGE_FILE, RECORD_SOURCE_FILE } from '../record/paths.js';
+import { checkedHistoryDirectory, pathExists as exists } from '../promotion-paths.js';
+import { assertRegularDirectories } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
+import { withWriteClaim } from '../write-claim.js';
 import { compareUtf8Bytes } from './canonical.js';
 import {
   applySemanticDirectoryTransaction,
@@ -71,10 +73,6 @@ async function stageCandidateTarget(stagingRoot: string, targetTree: ReadonlyMap
   }
 }
 
-async function exists(target: string): Promise<boolean> {
-  return fs.lstat(target).then(() => true, () => false);
-}
-
 async function setCandidateWritable(root: string): Promise<void> {
   if (!await exists(root)) return;
   const stat = await fs.lstat(root);
@@ -98,17 +96,11 @@ async function preserveRecoveredCandidate(
   stagingRoot: string,
   source: string,
 ): Promise<void> {
-  const recoveryRoot = path.join(
-    projectRoot,
-    XIRANG_DIR_NAME,
-    'history',
-    'recovery',
-    path.basename(stagingRoot),
-  );
+  const recoveryRoot = await checkedHistoryDirectory(projectRoot, 'recovery', path.basename(stagingRoot));
   await fs.mkdir(recoveryRoot, { recursive: true });
   const target = path.join(recoveryRoot, 'candidate');
   if (await exists(target)) {
-    await fs.rm(target, { recursive: true, force: true });
+    throw new Error(`Candidate recovery destination already exists: ${target}`);
   }
   await setCandidateWritable(source);
   await fs.rename(source, target);
@@ -137,39 +129,41 @@ async function writePromotionMarker(stagingRoot: string, marker: CandidatePromot
   await fs.rename(temporary, target);
 }
 
+async function cleanupPromotion(stagingRoot: string): Promise<void> {
+  await setCandidateWritable(path.join(stagingRoot, 'candidate'));
+  // Retire recovery before recursive deletion can remove the committed journal.
+  await fs.rm(path.join(stagingRoot, CANDIDATE_PROMOTION_MARKER), { force: true });
+  await fs.rm(stagingRoot, { recursive: true, force: true });
+}
+
 async function recoverCandidatePromotion(projectRoot: string, stagingRoot: string): Promise<void> {
   const markerSource = await fs.readFile(path.join(stagingRoot, CANDIDATE_PROMOTION_MARKER), 'utf8')
     .catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return null;
       throw error;
     });
-  if (markerSource === null) {
-    await fs.rm(stagingRoot, { recursive: true, force: true });
-    return;
-  }
+  if (markerSource === null) return cleanupPromotion(stagingRoot);
   const marker = JSON.parse(markerSource) as CandidatePromotionMarker;
   if (marker.schemaVersion !== 1 || !/^\.xirang\/history\/builds\/[^/]+$/.test(marker.historyPath)) {
     throw new Error(`Invalid Candidate promotion recovery marker: ${stagingRoot}`);
   }
 
+  const historyDirectory = await checkedHistoryDirectory(projectRoot, 'builds', path.posix.basename(marker.historyPath));
   const semanticJournal = path.join(stagingRoot, SEMANTIC_DIRECTORY_JOURNAL);
   const semanticState = await exists(semanticJournal)
     ? await recoverSemanticDirectoryTransaction(projectRoot, stagingRoot)
-    : 'rolled-back';
-  const historyDirectory = path.join(projectRoot, ...marker.historyPath.split('/'));
-  try {
-    if (semanticState === 'rolled-back') {
-      await restoreFrozenCandidate(
-        projectRoot,
-        stagingRoot,
-        path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'),
-        path.join(stagingRoot, 'candidate'),
-      );
-      await fs.rm(historyDirectory, { recursive: true, force: true });
-    }
-  } finally {
-    await fs.rm(stagingRoot, { recursive: true, force: true });
+    : 'no-journal';
+  if (semanticState !== 'committed') {
+    await restoreFrozenCandidate(
+      projectRoot,
+      stagingRoot,
+      path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'),
+      path.join(stagingRoot, 'candidate'),
+    );
+    // Only a prepared journal proves that this history was never committed.
+    if (semanticState === 'rolled-back') await fs.rm(historyDirectory, { recursive: true, force: true });
   }
+  await cleanupPromotion(stagingRoot);
 }
 
 export async function requirePromotionWorkspace(projectRootInput: string) {
@@ -181,8 +175,20 @@ export async function requirePromotionWorkspace(projectRootInput: string) {
 }
 
 export async function recoverPendingCandidatePromotions(projectRootInput: string): Promise<void> {
+  return withCandidateWrite(projectRootInput, async () => {});
+}
+
+/** Recovery and the subsequent write must own the same claim, including cleanup. */
+export async function withCandidateWrite<T>(projectRootInput: string, write: (root: string) => Promise<T>): Promise<T> {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = await requirePromotionWorkspace(projectRoot);
+  return withWriteClaim(xirangRoot, 'candidate', async () => {
+    await recoverPending(projectRoot, xirangRoot);
+    return write(projectRoot);
+  });
+}
+
+async function recoverPending(projectRoot: string, xirangRoot: string): Promise<void> {
   const entries = await fs.readdir(xirangRoot, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -214,8 +220,14 @@ export async function promoteCandidate(
   suppliedDigest: string,
   options: CandidatePromotionOptions = {},
 ): Promise<CandidatePromotionResult> {
-  const projectRoot = path.resolve(projectRootInput);
-  await recoverPendingCandidatePromotions(projectRoot);
+  return withCandidateWrite(projectRootInput, root => promoteReviewedCandidate(root, suppliedDigest, options));
+}
+
+async function promoteReviewedCandidate(
+  projectRoot: string,
+  suppliedDigest: string,
+  options: CandidatePromotionOptions,
+): Promise<CandidatePromotionResult> {
   const initial = await validateCandidateSnapshot(projectRoot);
   requireReviewedCandidate(initial, suppliedDigest, 'Candidate validation failed');
 
@@ -247,29 +259,27 @@ export async function promoteCandidate(
       if (isPartitionFile(file.path)) targetTree.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
     }
     const manifest = buildManifest(previousTree, targetTree);
-    const recordSource = frozen.snapshot.files.find(file => file.path === RECORD_SOURCE_FILE)?.bytes;
-    const recordCoverage = frozen.snapshot.files.find(file => file.path === RECORD_COVERAGE_FILE)?.bytes;
-    await stageCandidateTarget(stagingRoot, targetTree);
-    history = await reserveCandidateHistory(
-      projectRoot,
-      suppliedDigest,
-      buildBytes(frozen.snapshot),
-      promotedAt,
-      plannedHistoryPath,
-      recordSource,
-      recordCoverage,
-    );
-    await history.finalize({
-      schemaVersion: 1,
-      reviewDigest: suppliedDigest,
-      promotedAt: promotedAt.toISOString(),
-      previousFormalFingerprint,
-      previous: Object.fromEntries(SEMANTIC_PARTITIONS.map(partition => [partition, `previous/${partition}`])),
-    });
+    const recordSource = frozen.snapshot.record;
 
+    await stageCandidateTarget(stagingRoot, targetTree);
     await applySemanticDirectoryTransaction(projectRoot, previousFormalFingerprint, stagingRoot, {
       cleanup: false,
       filesystem: options.transactionFilesystem,
+      beforeReplacement: async () => {
+        history = await reserveCandidateHistory(
+          projectRoot,
+          plannedHistoryPath,
+          buildBytes(frozen.snapshot),
+          recordSource,
+        );
+        await history.finalize({
+          schemaVersion: 1,
+          reviewDigest: suppliedDigest,
+          promotedAt: promotedAt.toISOString(),
+          previousFormalFingerprint,
+          previous: Object.fromEntries(SEMANTIC_PARTITIONS.map(partition => [partition, `previous/${partition}`])),
+        });
+      },
       verifyPrevious: async () => {
         const historyFingerprint = semanticTreeFingerprint(
           await readSemanticDirectoryTree(path.join(history!.directory, 'previous')),
@@ -291,11 +301,10 @@ export async function promoteCandidate(
     promotionSucceeded = true;
 
     let record: CandidatePromotionResult['record'];
-    if (recordSource && recordCoverage) {
-      // Frozen Candidate validation already checked the coverage filename and source bytes.
-      const { filename } = JSON.parse(recordCoverage.toString('utf8')) as { filename: string };
+    if (recordSource) {
+      const { filename, bytes } = recordSource;
       try {
-        record = { filename, status: await removeRecordIfIdentical(projectRoot, filename, recordSource) };
+        record = { filename, status: await removeRecordIfIdentical(projectRoot, filename, bytes) };
       } catch (error) {
         record = { filename, status: 'retained', reason: (error as Error).message };
       }
@@ -303,29 +312,20 @@ export async function promoteCandidate(
 
     return {
       reviewDigest: suppliedDigest,
-      historyPath: history.relativePath,
+      historyPath: plannedHistoryPath,
       files: manifest.map(entry => entry.path),
       ...(record ? { record } : {}),
     };
   } catch (error) {
-    try {
-      await restoreFrozenCandidate(
-        projectRoot,
-        stagingRoot,
-        activeCandidate,
-        frozenCandidate,
-      );
-    } finally {
-      if (!(error instanceof AggregateError)) {
-        await history?.discard().catch(() => undefined);
-        await fs.rm(stagingRoot, { recursive: true, force: true }).catch(() => undefined);
-      }
+    await restoreFrozenCandidate(projectRoot, stagingRoot, activeCandidate, frozenCandidate);
+    if (!(error instanceof AggregateError)) {
+      await history?.discard();
+      await cleanupPromotion(stagingRoot).catch(() => undefined);
     }
     throw error;
   } finally {
     if (promotionSucceeded) {
-      await setCandidateWritable(frozenCandidate).catch(() => undefined);
-      await fs.rm(stagingRoot, { recursive: true, force: true }).catch(() => undefined);
+      await cleanupPromotion(stagingRoot).catch(() => undefined);
     }
   }
 }

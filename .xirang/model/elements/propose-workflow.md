@@ -4,7 +4,7 @@ identity: propose-workflow
 kind: element
 parent: propose
 title: Propose Workflow
-definition: Propose Workflow 定义 propose workflow 创建 change、分离 behavior/architecture source impact、生成完整制品并执行轻量验证的行为：semantic readiness 门禁、Design Summary 复用、制品定义先行写作、架构范围 reconcile、post-propose validation 一致性验证门禁与状态输出收敛。
+definition: Propose Workflow 定义创建与修订 Change 的指导入口、语义准备、影响分析、制品编写与收尾。它依据决策和实际影响选择相应的探索、修订与审阅方式。
 ---
 
 ## Specification
@@ -37,7 +37,7 @@ definition: Propose Workflow 定义 propose workflow 创建 change、分离 beha
 
   - 生成 propose skill
   - 声明 PROPOSE 只写目标 Change 制品，禁止修改 implementation 或正式模型
-  - 允许通过 CLI 维护共享设计记录，pending 可主动维护，accepted、excluded 及确认内容的实质修改须用户允许；允许将适用记录绑定到所选 Change 并经 record coverage 记录覆盖结果。除此之外不得任意写入 Change 目录外文件，不将记录权限视为正式实现权限
+  - 允许通过 CLI 维护共享设计记录，pending 可主动维护，accepted、excluded 及确认内容的实质修改须用户允许；允许将适用记录绑定到所选 Change 。除此之外不得任意写入 Change 目录外文件，不将记录权限视为正式实现权限
 
 - **New change ID 冲突**
 
@@ -59,7 +59,7 @@ definition: Propose Workflow 定义 propose workflow 创建 change、分离 beha
 
 ### Section: Propose smart routing
 
-Propose SHALL 优先复用 conversation 中已确认的 `Design Summary`，忠实文档化已确认设计。它 MAY 依据已确认意图和建模规则完成局部模型组织，并在既定范围内自主处理细枝末节、组织案例和目标及修正表达或推导错误，不得自主大量扩写实质设计；新发现的待决事项 SHALL 按共享决策分级处理，属于用户裁决的重大决策点先说明选项与推荐，再一次一问等待用户确认。小范围内容与方案调整可在 Propose 内交互确认并维护记录；需要重新设计实验判断可行性或大幅重做设计时，告知用户并经同意后返回 Explore；完成披露不能代替决策前确认。没有有效 Summary 时 SHALL 通过项目证据与针对性提问建立对问题、期望结果、约束、影响范围、方案和验证方式的理解，不把用户给出的路线视为完整意图；解决影响目标且需要用户裁决的缺口及未决 Source decisions 后判断 semantic readiness，不得使用输入长度或技术关键词评分。Readiness 与 override 结果 SHALL 只存在于对话状态，不得写入 artifacts。
+Propose SHALL 优先复用 conversation 中已确认的 `Design Summary`，忠实文档化已确认设计。它 MAY 依据已确认意图和建模规则完成局部模型组织，并在既定范围内自主处理细枝末节、组织案例和目标及修正表达或推导错误，不得自主大量扩写实质设计；新发现的待决事项 SHALL 按共享决策分级处理，属于用户裁决的重大决策点先说明选项与推荐，再一次一问等待用户确认。读法和后果明确时就地请用户裁决。若需要设计探索，发起处读取 `.xirang/references/explore/return.md`，问题解决后恢复 Propose。披露不能代替确认。没有有效 Summary 时 SHALL 通过项目证据与针对性提问建立对问题、期望结果、约束、影响范围、方案和验证方式的理解，不把用户给出的路线视为完整意图；解决影响目标且需要用户裁决的缺口及未决 Source decisions 后判断 semantic readiness，不得使用输入长度或技术关键词评分。Readiness 与 override 结果 SHALL 只存在于对话状态，不得写入 artifacts。
 
 Propose SHALL 复用已确认决定及仍适用的证据，在推荐方案或认定方案就绪前，独立判断方案是否可行、能否在约束下达成预期结果。SHALL 主动获取缺失证据并检查其可靠性与适用性，不限定证据来源，并向用户表达自己的判断和关键理由。
 
@@ -70,7 +70,7 @@ Propose SHALL 复用已确认决定及仍适用的证据，在推荐方案或认
 
 - **Semantic readiness 不完整**
   - 必要设计依据缺失或影响目标的实质 Source decision 未决
-  - Propose 在对话中列出具体缺口；孤立决策可就地询问，大幅设计工作建议 Explore
+  - Propose 列出具体缺口，可直接裁决的选项就地询问，需要设计探索时返回 Explore。
   - readiness 通过或被明确 override 前 SHALL NOT 创建 change 或写入制品
   - 新决策确认前 SHALL NOT 将依赖它的内容写成确定方案
 
@@ -179,7 +179,7 @@ Propose SHALL 默认只在 readiness、blocker、草稿审阅与 final summary �
 
 - **草稿审阅**
   - Propose 展示完整草稿或修订版本
-  - SHALL 披露自行补充及其依据和位置，修订时只说明相对上次审阅的实质变化，并指出影响判断的警告、证据缺口与覆盖例外
+  - SHALL 披露自行补充及其依据和位置，修订时只说明相对上次审阅的实质变化，并指出影响判断的警告、证据缺口与适用性例外
 
 - **最终总结**
   - Propose 完成 artifacts、validation 与 report generation
@@ -247,6 +247,6 @@ Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代�
 
 ### Section: 按复杂度组织交互审阅
 
-Workflow SHALL 默认引导 Propose 在材料决策齐备时连续编写完整 Change 后集中审阅；只有用户明确要求交互推进时 SHALL 按一项机制或一组相关 Elements 的实际草稿及其目标、验证方向分段审阅，取得该组反馈后才继续下一组；分组讨论不代替整单收尾校验与覆盖。简单变更可只有一组，不按 Element 数量或 artifact 写作顺序机械停顿。两种模式下，新发现的重大缺口都 SHALL 及时提出并等待裁决，批量模式不授予 Agent 猜测未确认决策的权力。用户已点名或已同意包含 Apply 的阶段计划时，完整 Change 完成收尾校验与覆盖后呈现 Change 摘要即进入 Apply，不再等待集中审阅，用户可随时叫停；摘要仍说明 Propose 自行补充的内容及其依据和位置，以及影响用户判断的警告、证据缺口与覆盖例外，这些说明不阻塞进入 Apply。
+创建或复杂修订时，工作流 SHALL 在影响目标的决定已明确后完成适用的完整起草、一致性检查和校验，再集中审阅。用户要求交互时按机制或相关组呈现实际草稿、目标及验证方向，收取反馈后继续，分段讨论仍须完成整单收尾。需要裁决时不猜测。已授权继续实施时披露补充、依据、警告与影响后即交回 Apply，不要求另行接受整单。记录在此期间保持活动。
 
-Workflow SHALL 在最终校验后为每份绑定记录运行 `record coverage`，并在绑定记录或 Delta 变化后、展示修订后的完整版本前重新记录受影响记录的覆盖；记录在审阅与修订期间保持活动。Workflow SHALL NOT 请求用户接受整份 Change，也 SHALL NOT 冻结或移走记录；CLI 通过不视为用户确认。
+已有 Change 从 Flow 入口读取 `.xirang/references/propose/revision.md`。目标及后果明确时直接修订，并复核受影响的 Contract、验收、决定、目标与验证方向。普通修订执行 `xirang validate --change "<name>" --json`。发现关联影响或未解依赖时扩大复核。复杂修订走完整适用流程，不按文件、Element 或 Section 数量分流。

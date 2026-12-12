@@ -25,7 +25,7 @@ describe('Record command registration', () => {
     registerRecordCommand(program);
     const record = program.commands.find(command => command.name() === 'record');
     expect(record?.commands.map(command => command.name())).toEqual([
-      'create', 'list', 'show', 'status', 'validate', 'update', 'rename', 'discard', 'coverage', 'bind',
+      'create', 'list', 'show', 'status', 'validate', 'update', 'rename', 'discard', 'bind',
     ]);
     for (const command of record?.commands ?? []) {
       expect(command.options.map(option => option.long)).toContain('--json');
@@ -34,8 +34,6 @@ describe('Record command registration', () => {
       .toEqual(['--from', '--json']);
     expect(record?.commands.find(command => command.name() === 'update')?.options.map(option => option.long))
       .toEqual(['--from', '--diff', '--json']);
-    expect(record?.commands.find(command => command.name() === 'coverage')?.options.map(option => option.long))
-      .toEqual(['--change', '--candidate', '--from', '--json']);
     expect(record?.commands.find(command => command.name() === 'bind')?.options.map(option => option.long))
       .toEqual(['--change', '--json']);
   });

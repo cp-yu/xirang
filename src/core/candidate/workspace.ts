@@ -5,6 +5,9 @@ import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
+import { assertRegularDirectories } from '../record/paths.js';
+import { checkedHistoryDirectory, pathExists as exists } from '../promotion-paths.js';
+import { withCandidateWrite } from './promotion.js';
 import { compareUtf8Bytes } from './canonical.js';
 
 export type CandidateBaselineInput =
@@ -38,13 +41,6 @@ export type CandidateStatus = CandidateStatusBase & (
       guidance: { resume: string; restart: string };
     }
 );
-
-async function exists(target: string): Promise<boolean> {
-  return fs.lstat(target).then(() => true, (error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  });
-}
 
 async function assertDirectory(target: string, label: string): Promise<void> {
   const stat = await fs.lstat(target).catch(() => null);
@@ -130,10 +126,12 @@ export async function initializeCandidate(
   projectRootInput: string,
   input: CandidateBaselineInput,
 ): Promise<CandidateStatus> {
-  const projectRoot = path.resolve(projectRootInput);
+  return withCandidateWrite(projectRootInput, root => createCandidate(root, input));
+}
+
+async function createCandidate(projectRoot: string, input: CandidateBaselineInput): Promise<CandidateStatus> {
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  await requireWorkspaceSetup(projectRoot);
   if (await exists(candidate)) throw new Error('An active .xirang/candidate workspace already exists.');
 
   const staging = path.join(xirangRoot, `.candidate-${randomUUID()}`);
@@ -147,46 +145,46 @@ export async function initializeCandidate(
       baseline,
     };
     await fs.writeFile(path.join(staging, 'candidate.yaml'), stringifyYaml(metadata), 'utf8');
+    const status = await candidateStatus(staging, await historyStatus(projectRoot));
     await fs.rename(staging, candidate);
+    return status;
   } catch (error) {
     await fs.rm(staging, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
-
-  return getCandidateStatus(projectRoot);
 }
 
-async function listRegularFiles(root: string, prefix: string): Promise<{ files: string[]; bytes: number }> {
-  if (!await exists(root)) return { files: [], bytes: 0 };
-  const files: string[] = [];
+async function statusInventory(root: string, onFile?: (target: string) => void) {
+  const directories = new Set<string>();
   let bytes = 0;
 
   async function walk(directory: string): Promise<void> {
-    const entries = await fs.readdir(directory, { withFileTypes: true });
-    for (const entry of entries) {
-      const target = path.join(directory, entry.name);
+    for (const name of await fs.readdir(directory)) {
+      const target = path.join(directory, name);
       const stat = await fs.lstat(target);
-      if (stat.isSymbolicLink()) continue;
-      if (stat.isDirectory()) await walk(target);
-      else if (stat.isFile()) {
-        files.push(`${prefix}/${path.relative(root, target).split(path.sep).join('/')}`);
+      if (stat.isDirectory()) {
+        if (directory === root) directories.add(name);
+        await walk(target);
+      } else if (stat.isFile()) {
+        onFile?.(target);
         bytes += stat.size;
+      } else {
+        throw Object.assign(new Error(`Invalid Candidate status path: ${target}`), {
+          code: 'INVALID_CANDIDATE_PATH', path: target,
+        });
       }
     }
   }
 
+  if (!await assertRegularDirectories([root], 'INVALID_CANDIDATE_PATH', 'Candidate', true)) return undefined;
   await walk(root);
-  files.sort(compareUtf8Bytes);
-  return { files, bytes };
+  return { directories, bytes };
 }
 
-async function historyStatus(xirangRoot: string): Promise<{ count: number; bytes: number }> {
-  const builds = path.join(xirangRoot, 'history', 'builds');
-  if (!await exists(builds)) return { count: 0, bytes: 0 };
-  const entries = await fs.readdir(builds, { withFileTypes: true });
-  const count = entries.filter((entry) => entry.isDirectory()).length;
-  const inventory = await listRegularFiles(builds, 'history/builds');
-  return { count, bytes: inventory.bytes };
+async function historyStatus(projectRoot: string): Promise<{ count: number; bytes: number }> {
+  const builds = await checkedHistoryDirectory(projectRoot, 'builds');
+  const inventory = await statusInventory(builds);
+  return { count: inventory?.directories.size ?? 0, bytes: inventory?.bytes ?? 0 };
 }
 
 function emptyPartitionInventory(): Record<Partition, string[]> {
@@ -197,18 +195,20 @@ function emptyPartitionReadiness(): Record<Partition, boolean> {
   return Object.fromEntries(PARTITIONS.map(partition => [partition, false])) as Record<Partition, boolean>;
 }
 
-async function isDirectory(target: string): Promise<boolean> {
-  return fs.stat(target).then((stat) => stat.isDirectory(), () => false);
-}
-
 export async function getCandidateStatus(projectRootInput: string): Promise<CandidateStatus> {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
   await requireWorkspaceSetup(projectRoot);
-  const history = await historyStatus(xirangRoot);
+  return candidateStatus(candidate, await historyStatus(projectRoot));
+}
 
-  if (!await exists(candidate)) {
+async function candidateStatus(candidate: string, history: CandidateStatus['history']): Promise<CandidateStatus> {
+  const files: string[] = [];
+  const inventory = await statusInventory(candidate, target => {
+    files.push(path.relative(candidate, target).split(path.sep).join('/'));
+  });
+  if (!inventory) {
     return {
       active: false,
       baseline: null,
@@ -225,28 +225,29 @@ export async function getCandidateStatus(projectRootInput: string): Promise<Cand
     };
   }
 
-  const metadataPath = path.join(candidate, 'candidate.yaml');
+  files.sort(compareUtf8Bytes);
+  const metadata = files.includes('candidate.yaml');
   let baseline: CandidateBaseline | null = null;
-  if (await exists(metadataPath)) {
+  if (metadata) {
+    const metadataPath = path.join(candidate, 'candidate.yaml');
     const parsed = parseYaml(await fs.readFile(metadataPath, 'utf8')) as { baseline?: CandidateBaseline };
     baseline = parsed?.baseline ?? null;
   }
   const partitions: Record<Partition, string[]> = emptyPartitionInventory();
   const readiness = emptyPartitionReadiness();
   for (const partition of PARTITIONS) {
-    partitions[partition] = (await listRegularFiles(path.join(candidate, partition), partition)).files;
-    readiness[partition] = await isDirectory(path.join(candidate, partition));
+    partitions[partition] = files.filter(file => file.startsWith(`${partition}/`));
+    readiness[partition] = inventory.directories.has(partition);
   }
-  const ownFiles = await listRegularFiles(candidate, 'candidate');
 
   return {
     active: true,
     baseline,
-    inventory: { partitions, bytes: ownFiles.bytes },
+    inventory: { partitions, bytes: inventory.bytes },
     history,
     readiness: {
-      metadata: await exists(metadataPath),
-      build: await exists(path.join(candidate, 'build.md')),
+      metadata,
+      build: files.includes('build.md'),
       ...readiness,
     },
     guidance: {

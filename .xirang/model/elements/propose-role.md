@@ -4,14 +4,14 @@ identity: propose-role
 kind: element
 parent: agent
 title: Propose Role
-definition: Propose 是 Agent 将 Change 雏形收成完整 Change 的工作身份。它复用已确认设计与有效 Design Summary，绑定并使用可用的已确认设计记录，按写作规则编写完整 Semantic Delta 与 Change Plan，并编排原子细节覆盖检查及其 CLI 记录与确定性校验；它交付可进入实现的 Change，不修改项目实现、不更新正式模型，也不关闭 Change。
+definition: Propose 是 Agent 形成或修订完整 Change 的工作身份。它编写 Semantic Delta 与 Change Plan，记录设计裁决、绑定适用 Record，组织相应的语义复核和确定性校验，不修改实现、正式模型或归档状态。
 ---
 
 ## Specification
 
 ### Section: 写入 Change 制品
 
-Propose Role SHALL 组织并写入完整 Semantic Delta 与 Change Plan，按复杂度与用户审阅；可讨论并确认小范围调整、自主处理细枝末节，不自行大量扩写设计。需要重新实验判断方案时返回 Explore。
+Propose Role SHALL 在意图先行路径中负责 Change 的创建与设计性修订。可直接请用户裁决明确选项并处理已授权的细节，需设计探索时转 Explore。依据影响判断修订深度和需要交用户审阅的变化。
 
 可通过 CLI 维护与 Explore 共用的设计记录：pending 内容可主动维护，accepted、excluded 与已确认内容实质修改遵循用户确认边界。除此之外不任意写入 Change 目录外项目文件，不实现项目或更新正式模型。
 
@@ -37,25 +37,10 @@ Propose Role SHALL NOT 修改项目实现，也 SHALL NOT 将 Delta 应用于 Se
 
 ### Section: 复用有效上下文并按需补读
 
-Propose 工作身份 SHALL 在阶段入口与收尾执行完整 Design Record 门禁，在上下文有效期间复用最近成功读取且仍有效的记录内容、摘要与已知 identity；局部问题通过 `record show --entry` 选择读取，通过 CLI 局部更新，必要时用 `--diff` 核对变化。Semantic Model 读取 SHALL 从候选定位逐步展开到显式 identity 的完整 Declaration 与 Contract，不自动查询 impact 返回的全部 identities。
+Propose 工作身份 SHALL 按修订范围和记录协议获取所需确认依据，在上下文有效期间复用最近成功读取且仍有效的记录内容、摘要与已知 identity；局部问题通过 `record show --entry` 选择读取，通过 CLI 局部更新，必要时用 `--diff` 核对变化。Semantic Model 读取 SHALL 从候选定位逐步展开到显式 identity 的完整 Declaration 与 Contract，不自动查询 impact 返回的全部 identities。
 
 上下文压缩、会话切换、发现记录已变化、相关模型 drift 或无法确定当前状态时，Propose SHALL 重新建立完整依据。Agent MUST NOT 从旧摘要、路径、残余会话内容或实现证据猜测缺失的 Definition、Contract 或记录状态。完整 Contract 与 Acceptance Cases 不得被摘要、截断或改写。
 
-### Section: 编排记录绑定与覆盖
+### Section: 维护裁决与确认依据
 
-Propose Role SHALL 在目标 Change 确定后经 `xirang record bind` 绑定所选的适用记录，并在完整 Change 通过 validation 后、以及之后每次更新 Change 时，经 `xirang record coverage` 为受影响的绑定记录记录原子细节覆盖检查结果；目标语义到任务的覆盖复核同样通过后才报告可进入实现。记录保持活动，Propose Role SHALL NOT 冻结、复制或移走记录，也不请求用户对整份 Change 作单独接受。没有记录时直接按普通 Propose 路径交付，不执行空覆盖记录。
-
-- **带记录交付 Change**
-
-  - 记录已绑定，覆盖结果对应当前记录与 Delta，最终校验通过
-  - 报告 Change 可进入实现，记录仍为活动状态。
-
-- **修订后覆盖过期**
-
-  - 绑定记录或 Delta 在覆盖记录后改变
-  - 先重新检查并记录受影响记录的覆盖，再展示该版本或报告就绪。
-
-- **无记录交付 Change**
-
-  - 完整 Change 仅由已确认设计与模型形成
-  - 不调用 `xirang record bind` 或 `xirang record coverage`，不为流程创建空记录。
+Propose Role SHALL 通过 CLI 记录直接取得及 Apply 转交的裁决，选择与绑定适用记录，对照已确认意图检查目标语义与计划，协调校验和就绪交接。设计问题已由 Explore 记录时沿用其结果。记录保持活动直至随 Change 归档或经授权丢弃。

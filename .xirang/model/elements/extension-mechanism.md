@@ -33,7 +33,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 | `build.after` | Candidate 已提升为正式模型 | 随 `xirang candidate promote` 成功输出携带 |
 | `archive.after` | 归档已成功，输出注明归档模式 | 随 `xirang archive` 成功输出携带 |
 
-读取指令按表中的入口交付：`explore/summary.md` 在 “Before a ready Summary:” 前及交接末尾；`propose/closing.md` 在第 10 步开头及第 12 步后；Snack 在结束总结前；`apply/implementation.md` 在委派前保证检查开头；`quality/optimization.md` 与 `quality/seal.md` 在标题后。定点修订另在 `apply/design-revision.md` 读取 `propose.before`。不在 `.xirang/hooks/` 写内容副本；config 与 setup 的引导指向 `.xirang/hooks.md`。
+读取指令按表中的入口交付：`explore/summary.md` 在 “Before a ready Summary:” 前及交接末尾；`propose/closing.md` 在完整收尾检查前及交接后；Snack 在结束总结前；`apply/implementation.md` 在委派前保证检查开头；`quality/optimization.md` 与 `quality/seal.md` 在标题后。修订由 Propose 入口读取 `propose.before`。返回探索入口读取 `explore.before`，不触发独立 Summary 的专用点。不在 `.xirang/hooks/` 写内容副本；config 与 setup 的引导指向 `.xirang/hooks.md`。
 
 **扩展声明与启用。** 项目配置的 `extensions` SHALL 按顺序列出启用的扩展：内置扩展按名称引用，项目扩展按目录路径引用。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。扩展名 SHALL 不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo` 可按各自扩展名查询。内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。项目配置的 `hooks` 是项目自身的内联内容：hook 点 → 字符串数组。
 
@@ -65,7 +65,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 #### Acceptance Case: 固定生成读取指令
 
-项目 `hooks` 只有 `explore.before`、`propose.before`、`apply.before`、`reviewer.before` 与 `apply.after`，`extensions` 为空：update 后 Explore、Propose、Apply 入口与 Reviewer 角色说明各出现一行读取指令，定点修订入口也生成 propose.before 的读取指令；`apply.after` 不生成读取指令；其余显式读取位置同样有各自的指令，读取未配置的点返回空。
+项目 `hooks` 只有 `explore.before`、`propose.before`、`apply.before`、`reviewer.before` 与 `apply.after`，`extensions` 为空：update 后 Explore、Propose、Apply 入口与 Reviewer 角色说明各出现一行读取指令，返回探索入口也生成 explore.before 的读取指令，修订使用 Propose 入口；`apply.after` 不生成读取指令；其余显式读取位置同样有各自的指令，读取未配置的点返回空。
 
 #### Acceptance Case: 扩展先于项目内容
 

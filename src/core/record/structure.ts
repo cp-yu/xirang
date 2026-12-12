@@ -18,9 +18,8 @@ const REF_NAME: Record<StructureKey, 'element' | 'relationship' | 'elementKind' 
 const ORDER_INSENSITIVE = new Set(['parents', 'children', 'sourceKinds', 'targetKinds']);
 
 export class RecordStructureError extends Error {
-  readonly code = 'INVALID_STRUCTURE';
-  constructor(public readonly diagnostics: RecordStructureDiagnostic[]) {
-    super(diagnostics.map(item => `${item.identity} ${item.field}: ${item.message}`).join('; '));
+  constructor(public readonly diagnostics: RecordStructureDiagnostic[], public readonly code = 'INVALID_STRUCTURE') {
+    super(code === 'INVALID_RECORD' ? 'Record validation failed' : diagnostics.map(item => `${item.identity} ${item.field}: ${item.message}`).join('; '));
     this.name = 'RecordStructureError';
   }
 }
@@ -211,6 +210,21 @@ export function compareStructure(structure: RecordStructure, model: SemanticMode
     }
   }
   return result;
+}
+
+/** Compare confirmed fields with a complete target, without applying them to it. */
+export function recordTargetIssues(structure: RecordStructure, model: SemanticModel): string[] {
+  const issues: string[] = [];
+  for (const { ref, status, fields } of compareStructure(structure, model)) {
+    if (status === 'unchanged') continue;
+    const identity = 'relationship' in ref ? refLabel('relationships', ref.relationship) : Object.values(ref)[0];
+    if (status === 'added') issues.push(`${identity}.identity: recorded object is absent from the target`);
+    if (status === 'removed') issues.push(`${identity}.removed: recorded removal still exists in the target`);
+    for (const field of fields ?? []) {
+      issues.push(`${identity}.${field.field}: recorded ${canonicalJson(field.record)} but target has ${canonicalJson(field.model)}`);
+    }
+  }
+  return issues;
 }
 
 function available(type: StructureKey, structure: RecordStructure, objects = new Map<string, Item>()): Map<string, Item> {

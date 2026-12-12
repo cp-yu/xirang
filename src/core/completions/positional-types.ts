@@ -35,7 +35,6 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'record.validate': 'text',
   'record.update': 'text',
   'record.rename': 'text',
-  'record.coverage': 'text',
   'record.bind': 'text',
   'record.discard': 'text',
 
