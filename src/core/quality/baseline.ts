@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { listBoundRecords } from '../record/workspace.js';
-import { QualityEngineError, readQualityRecord, transactQualityRecord } from './engine.js';
+import { QualityEngineError, transactQualityRecord } from './engine.js';
 
 const exec = promisify(execFile);
 
@@ -46,24 +46,25 @@ async function dirtyAbsolutePaths(root: string): Promise<Array<{ name: string; a
 }
 
 export async function recordBaseline(projectRoot: string, changeDir: string, includeDirty = false) {
-  const current = await readQualityRecord(changeDir);
-  const checkout = await checkoutIdentity(projectRoot);
-  if (current.baseline) {
-    const saved = current.baseline;
-    if (saved.branchName !== checkout.branchName || path.relative(saved.checkoutRoot, checkout.checkoutRoot) !== '') {
-      throw new QualityEngineError('BASELINE_CHECKOUT_MISMATCH', 'Expected checkout ' + JSON.stringify(saved) + '; actual ' + JSON.stringify(checkout));
+  const record = await transactQualityRecord(changeDir, async current => {
+    const checkout = await checkoutIdentity(projectRoot);
+    if (current.baseline) {
+      const saved = current.baseline;
+      if (saved.branchName !== checkout.branchName || path.relative(saved.checkoutRoot, checkout.checkoutRoot) !== '') {
+        throw new QualityEngineError('BASELINE_CHECKOUT_MISMATCH', 'Expected checkout ' + JSON.stringify(saved) + '; actual ' + JSON.stringify(checkout));
+      }
+      return current;
     }
-    return saved;
-  }
-  if (!checkout.branchName) throw new QualityEngineError('DETACHED_BASELINE', 'Recording a baseline requires a named Git branch.');
-  if (!includeDirty) {
-    const records = await listBoundRecords(projectRoot, path.basename(changeDir));
-    const canonicalChange = await canonicalPath(changeDir);
-    const allow = new Set(await Promise.all(records.map(r => canonicalPath(r.absolutePath))));
-    const other = (await dirtyAbsolutePaths(checkout.checkoutRoot)).filter(({ absolute }) => !pathIsWithin(canonicalChange, absolute) && !allow.has(absolute));
-    if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other.map(({ name }) => name)), other.map(({ name }) => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
-  }
-  const baseline = { ...checkout, baseCommit: (await gitOutput(projectRoot, ['rev-parse', '--verify', 'HEAD^{commit}'])).trim() };
-  await transactQualityRecord(changeDir, current.revision, record => ({ ...record, baseline }));
-  return baseline;
+    if (!checkout.branchName) throw new QualityEngineError('DETACHED_BASELINE', 'Recording a baseline requires a named Git branch.');
+    if (!includeDirty) {
+      const records = await listBoundRecords(projectRoot, path.basename(changeDir));
+      const canonicalChange = await canonicalPath(changeDir);
+      const allow = new Set(await Promise.all(records.map(r => canonicalPath(r.absolutePath))));
+      const other = (await dirtyAbsolutePaths(checkout.checkoutRoot)).filter(({ absolute }) => !pathIsWithin(canonicalChange, absolute) && !allow.has(absolute));
+      if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other.map(({ name }) => name)), other.map(({ name }) => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
+    }
+    const baseline = { ...checkout, baseCommit: (await gitOutput(projectRoot, ['rev-parse', '--verify', 'HEAD^{commit}'])).trim() };
+    return { ...current, baseline };
+  });
+  return record.baseline!;
 }

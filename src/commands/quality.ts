@@ -6,20 +6,20 @@ import { XIRANG_DIR_NAME } from '../core/config.js';
 import {
   QualityEngineError,
   type QualityDiagnostic,
-  latestEffectiveClarification,
   readQualityRecordStatus,
   recordQualityOpt,
   recordQualityReview,
   recordQualitySeal,
 } from '../core/quality/engine.js';
-import { conflictingInputSources, invalidQualityChange, invalidRevision, missingQualityPayload, qualityDiagnosticExitCode, qualityOperationFailed } from '../core/quality/diagnostics.js';
-import { commandSchemas, qualityOptionMetadata, reviewKindSchema } from '../core/quality/command-schema.js';
+import { conflictingInputSources, invalidQualityChange, reviewContextMismatch, missingQualityPayload, qualityDiagnosticExitCode, qualityOperationFailed } from '../core/quality/diagnostics.js';
+import { commandSchemas, qualityOptionMetadata, clarificationSchema, reviewerOpinionSchema } from '../core/quality/command-schema.js';
 import { renderQualityCommandHelp, renderQualityStatusHelp } from '../core/quality/protocol.js';
 import { validateChangeExists } from './workflow/shared.js';
 import { recordBaseline } from '../core/quality/baseline.js';
+import { reviewCheck } from './workspace.js';
 import { readOutputHook } from '../core/hooks/load.js';
 
-type QualityOptions = { input?: string; from?: string; json?: boolean; version?: string };
+type QualityOptions = { input?: string; from?: string; json?: boolean };
 
 export function registerQualityCommand(program: Command): void {
   const quality = program.command('quality').description('Record commit-bound Review, Opt disposition and Seal opinions')
@@ -35,21 +35,18 @@ export function registerQualityCommand(program: Command): void {
     }));
 
   quality.command('review <change-name>').addHelpText('after', () => `\n${renderQualityCommandHelp('review')}`)
-    .option(qualityOptionMetadata.version.flags, qualityOptionMetadata.version.label)
     .option(qualityOptionMetadata.input.flags, qualityOptionMetadata.input.label)
     .option(qualityOptionMetadata.from.flags, qualityOptionMetadata.from.label)
     .option(qualityOptionMetadata.json.flags, qualityOptionMetadata.json.label)
     .action(async (name: string, options: QualityOptions) => run(() => review(name, options)));
 
   quality.command('opt <change-name>').addHelpText('after', () => `\n${renderQualityCommandHelp('opt')}`)
-    .option(qualityOptionMetadata.version.flags, qualityOptionMetadata.version.label)
     .option(qualityOptionMetadata.input.flags, qualityOptionMetadata.input.label)
     .option(qualityOptionMetadata.from.flags, qualityOptionMetadata.from.label)
     .option(qualityOptionMetadata.json.flags, qualityOptionMetadata.json.label)
     .action(async (name: string, options: QualityOptions) => run(() => opt(name, options)));
 
   quality.command('seal <change-name>').addHelpText('after', () => `\n${renderQualityCommandHelp('seal')}`)
-    .option(qualityOptionMetadata.version.flags, qualityOptionMetadata.version.label)
     .option(qualityOptionMetadata.input.flags, qualityOptionMetadata.input.label)
     .option(qualityOptionMetadata.from.flags, qualityOptionMetadata.from.label)
     .option(qualityOptionMetadata.json.flags, qualityOptionMetadata.json.label)
@@ -64,24 +61,37 @@ export function registerQualityCommand(program: Command): void {
 
 async function review(name: string, options: QualityOptions): Promise<number> {
   const context = await resolveContext(name);
-  const payload = parse(commandSchemas.review, await readPayload(options));
-  const record = await recordQualityReview({ ...context, expectedRevision: requiredRevision(options.version), ...payload });
-  return success(record.revision);
+  const raw = await readPayload(options);
+  const payload = raw && typeof raw === 'object' && 'reviewKind' in raw && raw.reviewKind === 'clarification'
+    ? parse(clarificationSchema, raw) : parse(reviewerOpinionSchema, raw);
+  await recordQualityReview({
+    ...context, ...payload,
+    async checkReview(reviewContext, record) {
+      const { projectRoot, reviewKind, earlyPartial, commit, baseCommit } = reviewContext;
+      try {
+        const actual = await reviewCheck(projectRoot, record.changeId, reviewKind, projectRoot, earlyPartial);
+        if (actual.head !== commit || actual.baseCommit !== baseCommit) throw new Error(reviewContextMismatch.message);
+      } catch (cause) {
+        throw new QualityEngineError(reviewContextMismatch.code, cause instanceof Error ? cause.message : String(cause));
+      }
+    },
+  });
+  return 0;
 }
 
 async function opt(name: string, options: QualityOptions): Promise<number> {
   const context = await resolveContext(name);
   const payload = parse(commandSchemas.opt, await readPayload(options));
-  const record = await recordQualityOpt({ ...context, expectedRevision: requiredRevision(options.version), ...payload });
-  return success(record.revision);
+  await recordQualityOpt({ ...context, ...payload });
+  return 0;
 }
 
 async function seal(name: string, options: QualityOptions): Promise<number> {
   const context = await resolveContext(name);
   const payload = parse(commandSchemas.seal, await readPayload(options));
   const hooks = await readOutputHook(context.projectRoot, 'apply.after');
-  const record = await recordQualitySeal({ ...context, expectedRevision: requiredRevision(options.version), seal: payload });
-  console.log(JSON.stringify({ revision: record.revision, hooks }));
+  await recordQualitySeal({ ...context, seal: payload });
+  if (hooks) console.log(JSON.stringify({ hooks }));
   return 0;
 }
 
@@ -89,15 +99,14 @@ async function status(name: string, options: { history?: boolean }): Promise<num
   const context = await resolveContext(name);
   const result = await readQualityRecordStatus(context.changeDir, context.projectRoot);
   const { record, ...summary } = result;
-  const baseline = record.baseline;
-  const reviews: Record<string, { result: 'PASS' | 'FAIL'; commit: string; basedOn?: string }> = Object.fromEntries(reviewKindSchema.options.flatMap(kind => {
-    const last = record.reviews.filter(r => r.reviewKind === kind).at(-1);
-    return last ? [[kind, { result: last.result, commit: last.commit }]] : [];
+  const reviews = record.reviews.map(({ summary: _summary, findings: _findings, ...opinion }) => opinion);
+  const last = record.opt?.disposition === 'delivered' ? record.opt.opinions.at(-1) : undefined;
+  const opt = last ? { disposition: 'delivered', reviewedCommit: last.reviewedCommit, baseCommit: last.baseCommit, resultCommit: last.resultCommit }
+    : record.opt;
+  console.log(JSON.stringify({
+    ...summary, baseline: record.baseline, reviews, opt, seal: record.seal ? { commit: record.seal.commit } : null,
+    ...(options.history && result.qualityStatus === 'valid' ? { record } : {}),
   }));
-  const clarification = latestEffectiveClarification(record.reviews);
-  if (clarification) reviews.clarification = { result: clarification.result, commit: clarification.commit, basedOn: clarification.basedOn };
-  const latestOpt = record.opt?.disposition === 'delivered' ? record.opt.opinions.at(-1) : undefined;
-  console.log(JSON.stringify({ ...summary, baseline, reviews, opt: record.opt ? { disposition: record.opt.disposition, ...(latestOpt ? { baseCommit: latestOpt.baseCommit, resultCommit: latestOpt.resultCommit } : {}) } : null, seal: record.seal ? { commit: record.seal.commit } : null, ...(options.history ? { record } : {}) }));
   return 0;
 }
 
@@ -152,15 +161,6 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   return [{ ...details, expected, actual, fix: `Provide ${expected} for ${target}.` }];
 }
 
-function requiredRevision(value: string | undefined): number {
-  if (value === undefined || !/^\d+$/.test(value)) throw new QualityEngineError(invalidRevision.code, invalidRevision.message);
-  return Number(value);
-}
-
-function success(revision: number): number {
-  console.log(JSON.stringify({ revision }));
-  return 0;
-}
 async function run(handler: () => Promise<number>): Promise<void> {
   try { const code = await handler(); if (code !== 0) process.exitCode = code; }
   catch (cause) {

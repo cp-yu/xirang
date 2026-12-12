@@ -6,6 +6,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import {
   QUALITY_FILE,
+  assertOptStart,
+  latestEffectiveClarification,
   QualityEngineError,
   readQualityRecord,
   readQualityRecordStatus,
@@ -15,20 +17,20 @@ import {
   recordQualitySeal,
   transactQualityRecord,
 } from '../../../src/core/quality/engine.js';
-import { removeTempDir } from '../../helpers/quality-fixture.js';
+import { fixtureReview, removeTempDir } from '../../helpers/quality-fixture.js';
 import { recordBaseline } from '../../../src/core/quality/baseline.js';
 
 import { renderDesignRecord } from '../../../src/core/record/document.js';
 
 const execFileAsync = promisify(execFile);
 
-describe('quality v5 single-file protocol', () => {
+describe('quality single-file protocol', () => {
   let root: string;
   let changeDir: string;
   let commit: string;
 
   beforeEach(async () => {
-    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-quality-v3-'));
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-quality-'));
     changeDir = path.join(root, '.xirang', 'changes', 'c1');
     await fs.mkdir(path.join(changeDir, 'elements'), { recursive: true });
     await fs.writeFile(path.join(root, 'source.ts'), 'export const value = 1;\n');
@@ -57,7 +59,7 @@ describe('quality v5 single-file protocol', () => {
     const file = path.join(root, 'outside work');
     await fs.writeFile(file, 'user edits');
     await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'DIRTY_BASELINE', diagnostics: [{ path: 'outside work' }] });
-    expect((await readQualityRecord(changeDir)).revision).toBe(0);
+    expect((await readQualityRecordStatus(changeDir, root)).qualityStatus).toBe('missing');
     const saved = await recordBaseline(root, changeDir, true);
     expect(saved.baseCommit).toBe(commit);
     expect(await fs.readFile(file, 'utf8')).toBe('user edits');
@@ -65,28 +67,26 @@ describe('quality v5 single-file protocol', () => {
     expect(await recordBaseline(root, changeDir)).toEqual(saved);
     await execFileAsync('git', ['switch', '-qc', 'different-checkout-branch'], { cwd: root });
     await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'BASELINE_CHECKOUT_MISMATCH' });
-    expect(await readQualityRecord(changeDir)).toMatchObject({ revision: 1, baseline: saved });
+    expect(await readQualityRecord(changeDir)).toMatchObject({ baseline: saved });
   });
 
-  it('uses one record with revision CAS, serialized writers and atomic replacement', async () => {
+  it('locks before rechecking, preserves concurrent opinions on retry and rolls back interrupted replacement', async () => {
     const legacySnapshot = Buffer.from('legacy snapshot bytes\n');
     await fs.writeFile(path.join(changeDir, '.quality-state.json'), legacySnapshot);
-    const initial = await readQualityRecord(changeDir);
-    expect(initial).toMatchObject({ schemaVersion: 5, changeId: 'c1', revision: 0, reviews: [], opt: null, seal: null });
-
-    const first = await transactQualityRecord(changeDir, 0, current => ({ ...current, revision: 1 }));
-    expect(first.revision).toBe(1);
-    expect(JSON.parse(await fs.readFile(path.join(changeDir, QUALITY_FILE), 'utf8'))).toEqual(first);
-    const race = await Promise.allSettled([
-      transactQualityRecord(changeDir, 1, current => ({ ...current, revision: 2 })),
-      transactQualityRecord(changeDir, 1, current => ({ ...current, revision: 2 })),
-    ]);
-    expect(race.filter(result => result.status === 'fulfilled')).toHaveLength(1);
-    expect(race.filter(result => result.status === 'rejected')).toHaveLength(1);
-    expect((await readQualityRecord(changeDir)).revision).toBe(2);
-
+    await recordBaseline(root, changeDir);
+    const first = fixtureReview(root, changeDir, commit);
+    const other = { ...first, scope: { dimensions: ['completeness'] } };
+    await recordQualityReview({ ...first, async checkReview(context, record) {
+      await first.checkReview(context, record);
+      await expect(recordQualityReview(other)).rejects.toMatchObject({ code: 'QUALITY_RECORD_LOCKED' });
+    } });
+    await recordQualityReview(other);
+    expect((await readQualityRecord(changeDir)).reviews.map(r => 'scope' in r && r.scope)).toEqual([first.scope, other.scope]);
+    await rejectUnchanged(() => recordQualityReview({ ...first, async checkReview() {
+      throw new QualityEngineError('REVIEW_CONTEXT_MISMATCH', 'HEAD changed.');
+    } }), 'REVIEW_CONTEXT_MISMATCH');
     const before = await fs.readFile(path.join(changeDir, QUALITY_FILE));
-    await expect(transactQualityRecord(changeDir, 2, current => ({ ...current, revision: 3 }), {
+    await expect(transactQualityRecord(changeDir, current => ({ ...current, reviews: [] }), {
       beforeReplace: async () => { throw new Error('simulated interruption'); },
     })).rejects.toThrow('simulated interruption');
     expect(await fs.readFile(path.join(changeDir, QUALITY_FILE))).toEqual(before);
@@ -94,70 +94,34 @@ describe('quality v5 single-file protocol', () => {
     expect(await fs.readFile(path.join(changeDir, '.quality-state.json'))).toEqual(legacySnapshot);
   });
 
-  it('records commit-bound Review by kind and requires a different commit after a same-kind failure', async () => {
-    const failed = await recordQualityReview({
-      changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'FAIL', summary: 'A correction is required.', findings: ['Missing behavior'],
-    });
-    await expect(recordQualityReview({
-      changeDir, projectRoot: root, expectedRevision: failed.revision, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Cannot reuse failed commit.', findings: [],
-    })).rejects.toMatchObject({ code: 'REVIEW_COMMIT_NOT_ADVANCED' });
-
-    await fs.writeFile(path.join(root, 'source.ts'), 'export const value = 2;\n');
-    await execFileAsync('git', ['add', 'source.ts'], { cwd: root });
-    await execFileAsync('git', ['commit', '-qm', 'fix review finding'], { cwd: root });
-    const nextCommit = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    const passed = await recordQualityReview({
-      changeDir, projectRoot: root, expectedRevision: failed.revision, reviewKind: 'full-change', commit: nextCommit,
-      result: 'PASS', summary: 'The correction is present.', findings: [],
-    });
-    expect(passed.reviews).toHaveLength(2);
-    expect(passed.reviews.map(item => item.commit)).toEqual([commit, nextCommit]);
-  });
-
-  it('requires explicit Opt disposition and seals only with a valid full commit object', async () => {
-    await expect(recordQualitySeal({
-      changeDir, projectRoot: root, expectedRevision: 0,
-      seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },
-    })).rejects.toMatchObject({ code: 'FULL_CHANGE_REVIEW_REQUIRED' });
-    const review = await recordQualityReview({
-      changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Baseline passes.', findings: [],
-    });
-    await expect(recordQualitySeal({
-      changeDir, projectRoot: root, expectedRevision: review.revision,
-      seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },
-    })).rejects.toMatchObject({ code: 'OPT_DISPOSITION_REQUIRED' });
-    const opt = await recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: review.revision, disposition: 'not_performed', reason: 'No optimization is warranted.' });
-    const sealed = await recordQualitySeal({
-      changeDir, projectRoot: root, expectedRevision: opt.revision,
-      seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },
-    });
-    expect(sealed.seal?.commit).toBe(commit);
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('all_done');
-  });
-
-  it('validates Opt commit sequence and leaves a failed CAS unchanged', async () => {
-    const review = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Baseline passes.', findings: [] });
-    const before = await fs.readFile(path.join(changeDir, QUALITY_FILE));
-    await expect(recordQualityOpt({
-      changeDir, projectRoot: root, expectedRevision: review.revision, disposition: 'delivered',
-      opinions: [{ opinionId: 'OPT-1', baseCommit: 'f'.repeat(40), resultCommit: commit, summary: 'Optimized.', findings: [] }],
-    })).rejects.toMatchObject({ code: 'OPT_COMMIT_SEQUENCE_INVALID' });
-    expect(await fs.readFile(path.join(changeDir, QUALITY_FILE))).toEqual(before);
-    await expect(recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: 0, disposition: 'not_performed', reason: 'stale' }))
-      .rejects.toMatchObject({ code: 'STALE_QUALITY_REVISION' });
+  it('retains interleaved partial results and conflicting judgments on one commit without deducing resolution', async () => {
+    await recordBaseline(root, changeDir);
+    const branch = (parent: string, name: string) => git('commit-tree', `${commit}^{tree}`, '-p', parent, '-m', name);
+    const b1 = await branch(commit, 'one');
+    const b2 = await branch(commit, 'two');
+    const b3 = await branch(commit, 'three');
+    const c = await branch(b2, 'four');
+    await incremental(b2, 'PASS', true);
+    await incremental(c, 'PASS', true);
+    await incremental(b1, 'FAIL', true);
+    await incremental(b3, 'PASS', true);
+    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_review');
+    await review(commit, ['CRITICAL [input] Incorrect.'], 'FAIL');
+    const next = await recordQualityReview({ ...fixtureReview(root, changeDir, commit), scope: { dimensions: ['completeness'] } });
+    expect(next.reviews.map(r => 'reviewContext' in r && [r.reviewContext.commit, r.result])).toEqual([
+      [b2, 'PASS'], [c, 'PASS'], [b1, 'FAIL'], [b3, 'PASS'], [commit, 'FAIL'], [commit, 'PASS'],
+    ]);
+    expect(next.reviews[4]).toMatchObject({ scope: { dimensions: ['correctness'] }, findings: ['CRITICAL [input] Incorrect.'] });
+    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_optimize');
   });
 
   const question = 'QUESTION [design D1: Check supported inputs.] Include optional inputs?';
   const sealAt = (commit: string) => ({ commit, canRun: true, testsExpectedToPass: true, testScope: 'supported inputs', assessment: 'Verified.' });
-  const context = (expectedRevision: number) => ({ changeDir, projectRoot: root, expectedRevision });
+  const location = () => ({ changeDir, projectRoot: root });
   const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: root })).stdout.trim();
   const commitPaths = async (...paths: string[]) => {
     await git('add', '-A', '--', ...paths);
-    await git('commit', '-qm', 'test revision');
+    await git('commit', '-qm', 'test edit');
     return git('rev-parse', 'HEAD');
   };
   const revise = async (content: string, file = path.join(changeDir, 'design.md')) => {
@@ -165,14 +129,27 @@ describe('quality v5 single-file protocol', () => {
     await fs.writeFile(file, content);
     return commitPaths(file);
   };
-  const review = (revision: number, at: string, findings = [question], result: 'PASS' | 'FAIL' = 'PASS') =>
-    recordQualityReview({ ...context(revision), reviewKind: 'full-change', commit: at, result, summary: 'Review.', findings });
-  const clarify = (revision: number, basedOn: string, at: string) => recordQualityReview({
-    ...context(revision), reviewKind: 'clarification', commit: at, basedOn, result: 'PASS', summary: 'Clarified the reviewed reading.', findings: [],
+  const review = async (at: string, findings = [question], result: 'PASS' | 'FAIL' = 'PASS') => {
+    const baseline = await recordBaseline(root, changeDir, true);
+    return recordQualityReview({ ...fixtureReview(root, changeDir, baseline.baseCommit, at), result, findings });
+  };
+  const incremental = (at: string, result: 'PASS' | 'FAIL' = 'PASS', earlyPartial = false) => {
+    const fixture = fixtureReview(root, changeDir, commit, at);
+    return recordQualityReview({ ...fixture, result, scope: { dimensions: ['correctness'], subject: 'Selected behavior' },
+      reviewContext: { ...fixture.reviewContext, reviewKind: 'incremental', earlyPartial, ...(earlyPartial ? { goals: ['G1'] } : {}) },
+    });
+  };
+  const clarify = (basedOn: string, at: string, projectRoot = root) => recordQualityReview({
+    changeDir, projectRoot, checkReview: fixtureReview(root, changeDir, commit).checkReview, reviewKind: 'clarification',
+    commit: at, basedOn, result: 'PASS', summary: 'Clarified the reviewed reading.', findings: [],
   });
-  const deliver = (revision: number, base: string, result = base) => recordQualityOpt({
-    ...context(revision), disposition: 'delivered', opinions: [{ opinionId: 'inspection', baseCommit: base, resultCommit: result, summary: 'Optimizer delivered.', findings: [] }],
+  const opinion = (opinionId: string, baseCommit: string, resultCommit = baseCommit) =>
+    ({ opinionId, baseCommit, resultCommit, summary: 'Actual delivery.', findings: [] });
+  const deliver = (base: string, result = base, id = 'inspection', reviewedCommit = commit) => recordQualityOpt({
+    ...location(), reviewedCommit, disposition: 'delivered', opinions: [opinion(id, base, result)],
   });
+  const skip = () => recordQualityOpt({ ...location(), reviewedCommit: commit, disposition: 'not_performed', reason: 'No Opt.' });
+  const seal = (at: string) => recordQualitySeal({ ...location(), seal: sealAt(at) });
   const rejectUnchanged = async (action: () => Promise<unknown>, code: string, message?: string) => {
     const file = path.join(changeDir, QUALITY_FILE);
     const before = await fs.readFile(file);
@@ -180,122 +157,84 @@ describe('quality v5 single-file protocol', () => {
     expect(await fs.readFile(file)).toEqual(before);
   };
 
-  it('starts a no-change first Opt at the latest clarification and preserves the actual reviewed commit', async () => {
-    await review(0, commit);
+  it('selects the terminal clarification by ancestry, not opinion order or a different full-change PASS', async () => {
+    await review(commit);
     const b = await revise('Supported required inputs.');
     const c = await revise('Required inputs, excluding optional ones.');
-    expect((await clarify(1, commit.toUpperCase(), b.toUpperCase())).reviews.at(-1)).toMatchObject({ basedOn: commit, commit: b });
-    const recorded = await clarify(2, commit, c);
-    expect(recorded.reviews).toMatchObject([
-      { reviewKind: 'full-change', commit, result: 'PASS' },
-      { reviewKind: 'clarification', commit: b, basedOn: commit, recordedRevision: 2 },
-      { reviewKind: 'clarification', commit: c, basedOn: commit, recordedRevision: 3 },
-    ]);
-    for (const staleBase of [commit, b]) await rejectUnchanged(() => deliver(3, staleBase), 'OPT_COMMIT_SEQUENCE_INVALID');
-    await deliver(3, c);
-    await recordQualitySeal({ ...context(4), seal: sealAt(c) });
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('all_done');
+    await clarify(commit, c);
+    const recorded = await clarify(commit.toUpperCase(), b.toUpperCase());
+    expect(recorded.reviews.at(-1)).toMatchObject({ basedOn: commit, commit: b });
+    expect(await latestEffectiveClarification(recorded.reviews, root)).toMatchObject({ basedOn: commit, commit: c });
+    const d = await revise('Another review.');
+    const after = await review(d);
+    expect(await latestEffectiveClarification(after.reviews, root)).toBeUndefined();
+    await expect(assertOptStart(after, root, d, d)).resolves.toBeUndefined();
+    for (const stale of [commit, b, d]) await rejectUnchanged(() => deliver(stale), 'OPT_COMMIT_SEQUENCE_INVALID');
+    const selected = await deliver(c);
+    expect(await latestEffectiveClarification(selected.reviews, root, selected.opt)).toMatchObject({ basedOn: commit, commit: c });
+    expect((await seal(c)).seal?.commit).toBe(c);
   });
 
-  it('supersedes a clarification with a new full-change opinion, even on the same reviewed commit', async () => {
-    await review(0, commit);
-    const b = await revise('Required inputs.');
-    await clarify(1, commit, b);
-    await review(2, commit);
-    await rejectUnchanged(() => deliver(3, b), 'OPT_COMMIT_SEQUENCE_INVALID');
-    await deliver(3, commit);
+  it('checks the caller-selected full-change PASS and permits only its own clarification chain', async () => {
+    await review(commit);
+    const b = await revise('Supported inputs.');
+    await incremental(b);
+    await rejectUnchanged(() => deliver(b, b, 'inspection', b), 'FULL_CHANGE_REVIEW_REQUIRED');
+    const d = await revise('Another review.');
+    await review(d);
+    await clarify(commit, b);
+    await rejectUnchanged(() => deliver(b, b, 'inspection', d), 'OPT_COMMIT_SEQUENCE_INVALID');
+    expect((await deliver(d, d, 'inspection', d)).opt).toMatchObject({ opinions: [{ reviewedCommit: d }] });
   });
 
-  it('requires post-Opt independent Review when the clarified Opt base is changed', async () => {
-    await review(0, commit);
+  it('requires independent non-early Review of a changed delivery after clarification', async () => {
+    await review(commit);
     const b = await revise('Required inputs.');
-    await clarify(1, commit, b);
+    await clarify(commit, b);
     const c = await revise('export const value = 2;', path.join(root, 'source.ts'));
-    await deliver(2, b, c);
-    await rejectUnchanged(() => recordQualitySeal({ ...context(3), seal: sealAt(c) }), 'POST_OPT_REVIEW_REQUIRED',
-      'A later full-change or incremental PASS on the delivered result or its Git descendant is required.');
-    // A persisted later clarification must not count, even with qualifying ancestry and revision.
-    await transactQualityRecord(changeDir, 3, current => ({ ...current, reviews: [
-      ...current.reviews, { reviewKind: 'clarification', commit: c, basedOn: commit, result: 'PASS', summary: 'Not a Review.', findings: [], recordedRevision: 4 },
-    ] }));
-    await rejectUnchanged(() => recordQualitySeal({ ...context(4), seal: sealAt(c) }), 'POST_OPT_REVIEW_REQUIRED');
-    await recordQualityReview({ ...context(4), reviewKind: 'incremental', commit: c, result: 'PASS', summary: 'Reviewed Opt.', findings: [] });
-    expect((await recordQualitySeal({ ...context(5), seal: sealAt(c) })).seal?.commit).toBe(c);
-  });
-
-  it('preserves a non-full-change failure across clarification and leaves no-change Seal commit selection to the caller', async () => {
-    await review(0, commit);
-    const b = await revise('Required inputs.');
-    const independent = { reviewKind: 'incremental' as const, summary: 'Reviewed.', findings: [] };
-    await recordQualityReview({ ...context(1), ...independent, commit, result: 'FAIL' });
-    await clarify(2, commit, b);
-    await deliver(3, b);
-    await rejectUnchanged(() => recordQualitySeal({ ...context(4), seal: sealAt(b) }), 'FULL_CHANGE_REVIEW_REQUIRED');
-    await recordQualityReview({ ...context(4), ...independent, commit: b, result: 'PASS' });
-    const c = await revise('Different existing commit.');
-    expect((await recordQualitySeal({ ...context(5), seal: sealAt(c) })).seal?.commit).toBe(c);
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('all_done');
-  });
-
-  it('reads a legacy version 5 record with only Review A, not_performed and Seal B', async () => {
-    const b = await revise('Required inputs.');
-    const legacy = { schemaVersion: 5, revision: 3, changeId: 'c1', reviews: [
-      { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed A.', findings: [question], recordedRevision: 1 },
-    ], opt: { disposition: 'not_performed', reason: 'Wording revision.' }, seal: sealAt(b) };
-    const file = path.join(changeDir, QUALITY_FILE);
-    const bytes = JSON.stringify(legacy);
-    await fs.writeFile(file, bytes);
-    expect(await readQualityRecordStatus(changeDir, root)).toMatchObject({ status: 'all_done', record: legacy });
-    expect(await fs.readFile(file, 'utf8')).toBe(bytes);
+    await deliver(b, c);
+    await incremental(c, 'PASS', true);
+    await rejectUnchanged(() => seal(c), 'POST_OPT_REVIEW_REQUIRED');
+    await incremental(c);
+    expect((await seal(c)).seal?.commit).toBe(c);
   });
 
   it('checks clarification ancestry and paths before an existing Opt disposition', async () => {
-    await review(0, commit);
-    await deliver(1, commit);
-    await rejectUnchanged(() => clarify(2, commit, commit), 'CLARIFICATION_COMMIT_SEQUENCE_INVALID');
+    await review(commit);
+    await deliver(commit);
+    await rejectUnchanged(() => clarify(commit, commit), 'CLARIFICATION_COMMIT_SEQUENCE_INVALID');
     const outside = await revise('Changed source.', path.join(root, 'source.ts'));
-    await rejectUnchanged(() => clarify(2, commit, outside), 'CLARIFICATION_PATH_SCOPE_INVALID');
+    await rejectUnchanged(() => clarify(commit, outside), 'CLARIFICATION_PATH_SCOPE_INVALID');
   });
 
-  it.each(['no question', 'failed full-change', 'stale base', 'same commit', 'unrelated commit', 'outside code', 'sibling directory', 'not performed', 'delivered'] as const)(
-    'rejects clarification without advancing the revision: %s', async scenario => {
-      await review(0, commit, scenario === 'no question' ? [] : [question], scenario === 'failed full-change' ? 'FAIL' : 'PASS');
+  it.each(['no question', 'failed full-change', 'same commit', 'unrelated commit', 'outside code', 'sibling directory', 'not performed', 'delivered'] as const)(
+    'rejects clarification without changing the record: %s', async scenario => {
+      await review(commit, scenario === 'no question' ? [] : [question], scenario === 'failed full-change' ? 'FAIL' : 'PASS');
       let b: string;
       let base = commit;
-      let revision = 1;
       let code = 'CLARIFICATION_PATH_SCOPE_INVALID';
       if (scenario === 'same commit' || scenario === 'unrelated commit') {
         b = commit;
         if (scenario === 'unrelated commit') {
           base = await revise('Reviewed descendant.');
-          await review(revision++, base);
+          await review(base);
         }
         code = 'CLARIFICATION_COMMIT_SEQUENCE_INVALID';
       } else {
         b = await revise('Clarified wording.', scenario === 'outside code' ? path.join(root, 'source.ts') :
           scenario === 'sibling directory' ? path.join(path.dirname(changeDir), 'c1-old', 'design.md') : undefined);
       }
-      if (scenario === 'stale base') await review(revision++, b);
-      if (['no question', 'failed full-change', 'stale base'].includes(scenario)) code = 'CLARIFICATION_FULL_CHANGE_REQUIRED';
+      if (['no question', 'failed full-change'].includes(scenario)) code = 'CLARIFICATION_FULL_CHANGE_REQUIRED';
       if (scenario === 'not performed' || scenario === 'delivered') {
-        if (scenario === 'delivered') await deliver(revision++, commit);
-        else await recordQualityOpt({ ...context(revision++), disposition: 'not_performed', reason: 'No Opt.' });
+        if (scenario === 'delivered') await deliver(commit);
+        else await skip();
         code = 'CLARIFICATION_OPT_ALREADY_RECORDED';
       }
-      await rejectUnchanged(() => clarify(revision, base, b), code, code === 'CLARIFICATION_OPT_ALREADY_RECORDED'
+      await rejectUnchanged(() => clarify(base, b), code, code === 'CLARIFICATION_OPT_ALREADY_RECORDED'
         ? 'Clarification cannot be recorded after an Opt disposition. Do not reset Opt history; return to the applicable Review path.'
         : undefined);
     },
   );
-
-  it.each(['PASS', 'FAIL'] as const)('does not fall back to an older full-change PASS with a QUESTION (latest: %s)', async result => {
-    await review(0, commit, [question]);
-    const newest = await revise('Newest review.');
-    await review(1, newest, [], result);
-    const wording = await revise('Clarified wording.');
-    await rejectUnchanged(() => clarify(2, commit, wording), 'CLARIFICATION_FULL_CHANGE_REQUIRED',
-      'Clarification must reference the latest passing full-change Review with a QUESTION finding.');
-  });
 
   function boundRecord(change: string | undefined, content: string) {
     return renderDesignRecord({
@@ -313,40 +252,37 @@ describe('quality v5 single-file protocol', () => {
     const from = direction === 'into' ? outside : inside;
     const to = direction === 'into' ? inside : direction === 'out of' ? outside : path.join(changeDir, '新设计.md');
     const a = direction === 'into' ? commit : await revise('Same content to rename.', inside);
-    await review(0, a);
+    await review(a);
     await fs.rename(from, to);
     const b = await commitPaths(from, to);
-    if (direction === 'within') expect((await clarify(1, a, b)).reviews.at(-1)?.commit).toBe(b);
-    else await rejectUnchanged(() => clarify(1, a, b), 'CLARIFICATION_PATH_SCOPE_INVALID');
+    if (direction === 'within') expect((await clarify(a, b)).reviews.at(-1)).toMatchObject({ commit: b });
+    else await rejectUnchanged(() => clarify(a, b), 'CLARIFICATION_PATH_SCOPE_INVALID');
   });
 
   it('accepts nested project paths but does not let diff.relative hide changes at the Git root', async () => {
     await git('config', 'diff.relative', 'true');
     const nested = path.join(root, 'project');
     changeDir = path.join(nested, '.xirang', 'changes', 'c1');
-    const nestedContext = (r: number) => ({ ...context(r), projectRoot: nested });
-    const nestedClarify = (r: number, b: string) => recordQualityReview({ ...nestedContext(r), reviewKind: 'clarification',
-      commit: b, basedOn: commit, result: 'PASS', summary: 'Clarified.', findings: [] });
     await fs.mkdir(changeDir, { recursive: true });
-    await recordQualityReview({ ...nestedContext(0), reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [question] });
+    await review(commit);
     const b = await revise('Clarified inside the nested project.');
-    expect((await nestedClarify(1, b)).reviews.at(-1)?.commit).toBe(b);
+    expect((await clarify(commit, b, nested)).reviews.at(-1)).toMatchObject({ commit: b });
     const lookalike = path.join(root, '.xirang', 'changes', 'c1', 'design.md');
     const c = await revise('Outside the nested project.', lookalike);
-    await rejectUnchanged(() => nestedClarify(2, c), 'CLARIFICATION_PATH_SCOPE_INVALID');
+    await rejectUnchanged(() => clarify(commit, c, nested), 'CLARIFICATION_PATH_SCOPE_INVALID');
   });
 
   it('does not let Git config ignore an outside gitlink', async () => {
     await git('config', 'diff.ignoreSubmodules', 'all');
-    await review(0, commit);
+    await review(commit);
     await git('update-index', '--add', '--cacheinfo', `160000,${commit},external`);
     await git('commit', '-qm', 'add outside gitlink');
     const b = await git('rev-parse', 'HEAD');
-    await rejectUnchanged(() => clarify(1, commit, b), 'CLARIFICATION_PATH_SCOPE_INVALID');
+    await rejectUnchanged(() => clarify(commit, b), 'CLARIFICATION_PATH_SCOPE_INVALID');
   });
 
   it('reads a committed diff larger than the default Git child-process buffer', async () => {
-    await review(0, commit);
+    await review(commit);
     const blob = await git('rev-parse', 'HEAD:source.ts');
     const update = execFileAsync('git', ['update-index', '--index-info'], { cwd: root });
     update.child.stdin!.end(Array.from({ length: 4500 }, (_, idx) =>
@@ -354,15 +290,15 @@ describe('quality v5 single-file protocol', () => {
     await update;
     await git('commit', '-qm', 'commit large allowed path list');
     const b = await git('rev-parse', 'HEAD');
-    expect((await clarify(1, commit, b)).reviews.at(-1)?.commit).toBe(b);
+    expect((await clarify(commit, b)).reviews.at(-1)).toMatchObject({ commit: b });
   });
 
   it('reads committed bound Records larger than the default Git child-process buffer', async () => {
     const recordPath = path.join(root, '.xirang', 'records', 'ruling.md');
     const a = await revise(boundRecord('c1', 'a'.repeat(1024 * 1024)), recordPath);
-    await review(0, a);
+    await review(a);
     const b = await revise(boundRecord('c1', 'b'.repeat(1024 * 1024)), recordPath);
-    expect((await clarify(1, a, b)).reviews.at(-1)).toMatchObject({ commit: b, basedOn: a });
+    expect((await clarify(a, b)).reviews.at(-1)).toMatchObject({ commit: b, basedOn: a });
   });
 
   it.each(['add', 'update', 'delete', 'other owner', 'unbound', 'rebind', 'invalid Record', 'invalid filename', 'nonregular addition', 'nonregular replacement'] as const)(
@@ -372,7 +308,7 @@ describe('quality v5 single-file protocol', () => {
       if (['update', 'delete', 'rebind', 'nonregular replacement'].includes(scenario)) {
         a = await revise(boundRecord(scenario === 'rebind' ? 'other' : 'c1', 'Original.'), recordPath);
       }
-      await review(0, a);
+      await review(a);
       const wording = path.join(changeDir, 'design.md');
       await fs.writeFile(wording, 'Reviewed reading only.');
       await fs.mkdir(path.dirname(recordPath), { recursive: true });
@@ -390,191 +326,79 @@ describe('quality v5 single-file protocol', () => {
       } else b = await commitPaths(wording, recordPath);
       if (scenario === 'add' || scenario === 'update') {
         await fs.unlink(recordPath); // A missing working file cannot invalidate committed ownership.
-        expect((await clarify(1, a, b)).reviews.at(-1)).toMatchObject({ commit: b, basedOn: a });
+        expect((await clarify(a, b)).reviews.at(-1)).toMatchObject({ commit: b, basedOn: a });
       } else {
         await fs.writeFile(recordPath, boundRecord('c1', 'Correct only in working copy.'));
-        await rejectUnchanged(() => clarify(1, a, b), 'CLARIFICATION_PATH_SCOPE_INVALID');
+        await rejectUnchanged(() => clarify(a, b), 'CLARIFICATION_PATH_SCOPE_INVALID');
       }
     },
   );
 
-  it('requires a full-change PASS at the revised first Opt base, not incremental PASS', async () => {
-    const review = (revision: number, reviewKind: 'full-change' | 'incremental', at: string) =>
-      recordQualityReview({ changeDir, projectRoot: root, expectedRevision: revision, reviewKind, commit: at,
-        result: 'PASS', summary: 'Verification passed.', findings: [] });
-    const a = await review(0, 'full-change', commit);
-    const tasks = path.join(changeDir, 'tasks.md');
-    await fs.writeFile(tasks, 'Verify the real CLI outcome and exit status.\n');
-    await execFileAsync('git', ['add', '--', tasks], { cwd: root });
-    await execFileAsync('git', ['commit', '-qm', 'change verification directions'], { cwd: root });
-    const b = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    const deliver = (revision: number) => recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: revision,
-      disposition: 'delivered', opinions: [{ opinionId: 'first-inspection', baseCommit: b, resultCommit: b,
-        summary: 'No retained changes.', findings: [] }] });
-    const incremental = await review(a.revision, 'incremental', b);
-    await expect(deliver(incremental.revision)).rejects.toMatchObject({ code: 'OPT_COMMIT_SEQUENCE_INVALID' });
-    const full = await review(incremental.revision, 'full-change', b);
-    expect((await deliver(full.revision)).opt).toMatchObject({ disposition: 'delivered', opinions: [{ baseCommit: b, resultCommit: b }] });
+  it('requires an explicit Opt disposition and a valid full commit object, not a tag or abbreviation', async () => {
+    await expect(seal(commit)).rejects.toMatchObject({ code: 'FULL_CHANGE_REVIEW_REQUIRED' });
+    await review(commit);
+    await rejectUnchanged(() => seal(commit), 'OPT_DISPOSITION_REQUIRED');
+    await skip();
+    await git('tag', '-a', 'release', '-m', 'release');
+    const tag = await git('rev-parse', 'release');
+    for (const invalid of [commit.slice(0, 8), tag]) await rejectUnchanged(() => seal(invalid), 'INVALID_GIT_COMMIT');
+    await rejectUnchanged(() => seal('f'.repeat(commit.length)), 'GIT_COMMIT_NOT_FOUND');
+    expect((await seal(commit)).seal?.commit).toBe(commit);
   });
 
-  it('requires cumulative post-Opt Review and binds Seal to the reviewed descendant', async () => {
-    const review = (revision: number, at: string, result: 'PASS' | 'FAIL' = 'PASS', reviewKind: 'full-change' | 'incremental' = 'incremental') =>
-      recordQualityReview({ changeDir, projectRoot: root, expectedRevision: revision, reviewKind, commit: at, result, summary: 'Independent assessment.', findings: [] });
-    const deliver = (revision: number, base: string, result: string, id: string) => recordQualityOpt({
-      changeDir, projectRoot: root, expectedRevision: revision, disposition: 'delivered',
-      opinions: [{ opinionId: id, baseCommit: base, resultCommit: result, summary: 'Actual delivery.', findings: [] }],
-    });
-    const save = async (value: number) => {
-      await fs.writeFile(path.join(root, 'source.ts'), `export const value = ${value};\n`);
-      await execFileAsync('git', ['add', 'source.ts'], { cwd: root });
-      await execFileAsync('git', ['commit', '-qm', `value ${value}`], { cwd: root });
-      return (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    };
-    const seal = (revision: number, at: string) => recordQualitySeal({ changeDir, projectRoot: root, expectedRevision: revision,
-      seal: { commit: at, canRun: true, testsExpectedToPass: true, testScope: 'affected behavior', assessment: 'Verified.' } });
-    const baseline = await review(0, commit, 'PASS', 'full-change');
-    const inspection = await deliver(baseline.revision, commit, commit, 'inspection');
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_optimize');
-    expect(inspection.opt).toMatchObject({ opinions: [{ recordedRevision: 2 }] });
-    const b = await save(2);
-    const changed = await deliver(inspection.revision, commit, b, 'implementation');
-    await expect(seal(changed.revision, b)).rejects.toMatchObject({ code: 'POST_OPT_REVIEW_REQUIRED' });
-    const unchanged = await deliver(changed.revision, b, b, 'inspection-2');
+  it('binds Seal to a reviewed descendant and preserves the last changed delivery across no-change work', async () => {
+    await review(commit);
+    const b = await revise('change');
+    await deliver(commit, b, 'change');
+    await deliver(b);
+    await incremental(commit);
+    await incremental(b, 'FAIL');
     expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_review');
-    const oldReview = await review(unchanged.revision, commit);
-    await expect(seal(oldReview.revision, b)).rejects.toMatchObject({ code: 'POST_OPT_REVIEW_REQUIRED' });
-    const failed = await review(oldReview.revision, b, 'FAIL');
-    const c = await save(3);
-    const corrected = await review(failed.revision, c);
-    await expect(seal(corrected.revision, b)).rejects.toMatchObject({ code: 'SEAL_REVIEW_COMMIT_MISMATCH' });
-    const sealed = await seal(corrected.revision, c);
+    await rejectUnchanged(() => seal(b), 'POST_OPT_REVIEW_REQUIRED');
+    const c = await revise('correction');
+    await rejectUnchanged(() => deliver(c, c, 'unchecked'), 'OPT_COMMIT_SEQUENCE_INVALID');
+    await incremental(c);
+    await incremental(commit);
+    await rejectUnchanged(() => seal(b), 'SEAL_REVIEW_COMMIT_MISMATCH');
+    await seal(c);
     expect((await readQualityRecordStatus(changeDir, root)).status).toBe('all_done');
-    expect(sealed.reviews.at(-1)).toMatchObject({ recordedRevision: corrected.revision, commit: c });
-    const next = await deliver(sealed.revision, c, c, 'inspection-after-correction');
-    await expect(recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: next.revision,
-      disposition: 'not_performed', reason: 'Cannot erase delivery history.' })).rejects.toMatchObject({ code: 'OPT_ALREADY_DELIVERED' });
-    const d = await save(4);
-    const further = await deliver(next.revision, c, d, 'implementation-2');
-    await expect(seal(further.revision, d)).rejects.toMatchObject({ code: 'POST_OPT_REVIEW_REQUIRED' });
+    await rejectUnchanged(skip, 'OPT_ALREADY_DELIVERED');
+    expect((await deliver(c, c, 'after-correction')).seal).toBeNull();
+    await seal(c);
+    const d = await revise('further implementation');
+    await deliver(c, d, 'implementation');
+    await rejectUnchanged(() => seal(d), 'POST_OPT_REVIEW_REQUIRED');
   });
 
-  it('requires Review to be recorded after delivery even when it already assessed the exact result commit', async () => {
-    const baseline = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Baseline.', findings: [] });
-    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'Opt result'], { cwd: root });
-    const resultCommit = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    const premature = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: baseline.revision, reviewKind: 'incremental', commit: resultCommit,
-      result: 'PASS', summary: 'Recorded before delivery.', findings: [] });
-    const delivered = await recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: premature.revision, disposition: 'delivered',
-      opinions: [{ opinionId: 'late-delivery', baseCommit: commit, resultCommit, summary: 'Delivery recorded after the earlier Review.', findings: [] }],
-    });
-    const file = path.join(changeDir, QUALITY_FILE);
-    const before = await fs.readFile(file);
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_review');
-    await expect(recordQualitySeal({ changeDir, projectRoot: root, expectedRevision: delivered.revision,
-      seal: { commit: resultCommit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Needs later Review.' },
-    })).rejects.toMatchObject({ code: 'POST_OPT_REVIEW_REQUIRED' });
-    expect(await fs.readFile(file)).toEqual(before);
-    const reviewed = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: delivered.revision, reviewKind: 'incremental', commit: resultCommit,
-      result: 'PASS', summary: 'Recorded after delivery.', findings: [] });
-    await recordQualitySeal({ changeDir, projectRoot: root, expectedRevision: reviewed.revision,
-      seal: { commit: resultCommit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Later Review covers delivery.' },
-    });
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('all_done');
+  it('accepts an applicable PASS even when recorded before its matching Opt delivery', async () => {
+    await review(commit);
+    const result = await revise('delivery');
+    await incremental(result);
+    await deliver(commit, result);
+    expect((await seal(result)).seal?.commit).toBe(result);
   });
 
-  it('assigns one write revision to a batch and preserves the last changed obligation across no-change deliveries', async () => {
-    const baseline = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Baseline.', findings: [] });
-    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'new delivery state'], { cwd: root });
-    const b = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    const batch = await recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: baseline.revision, disposition: 'delivered',
-      opinions: [
-        { opinionId: 'change', baseCommit: commit, resultCommit: b, summary: 'Changed delivery.', findings: [] },
-        { opinionId: 'inspection', baseCommit: b, resultCommit: b, summary: 'Inspection only.', findings: [] },
-      ],
+  it('checks every opinion in a batch and rejects unrelated post-Opt commits', async () => {
+    await review(commit);
+    const b = await revise('delivery');
+    const batch = (...opinions: ReturnType<typeof opinion>[]) => recordQualityOpt({
+      ...location(), disposition: 'delivered', reviewedCommit: commit, opinions,
     });
-    expect(batch.opt).toMatchObject({ opinions: [{ recordedRevision: 2 }, { recordedRevision: 2 }] });
+    await batch(opinion('change', commit, b), opinion('inspection', b));
     expect((await readQualityRecordStatus(changeDir, root)).gaps).toContain('POST_OPT_REVIEW_REQUIRED');
-    const file = path.join(changeDir, QUALITY_FILE);
-    const before = await fs.readFile(file);
-    await expect(recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: batch.revision, disposition: 'delivered',
-      opinions: [
-        { opinionId: 'valid', baseCommit: b, resultCommit: b, summary: 'Valid first item.', findings: [] },
-        { opinionId: 'invalid', baseCommit: commit, resultCommit: b, summary: 'Broken chain.', findings: [] },
-      ],
-    })).rejects.toMatchObject({ code: 'OPT_COMMIT_SEQUENCE_INVALID' });
-    expect(await fs.readFile(file)).toEqual(before);
-    // Independent root commit cannot cover the delivered result merely by being written later.
-    const tree = (await execFileAsync('git', ['rev-parse', `${b}^{tree}`], { cwd: root })).stdout.trim();
-    const unrelated = (await execFileAsync('git', ['commit-tree', tree, '-m', 'rewritten root'], { cwd: root })).stdout.trim();
-    const review = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: batch.revision, reviewKind: 'incremental', commit: unrelated,
-      result: 'PASS', summary: 'Rewritten history.', findings: [] });
-    await expect(recordQualitySeal({ changeDir, projectRoot: root, expectedRevision: review.revision,
-      seal: { commit: unrelated, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Not a descendant.' },
-    })).rejects.toMatchObject({ code: 'POST_OPT_REVIEW_REQUIRED' });
+    await rejectUnchanged(() => batch(opinion('valid', b), opinion('invalid', commit)), 'OPT_COMMIT_SEQUENCE_INVALID');
+    await rejectUnchanged(() => batch(opinion('valid', b), opinion('valid', b)), 'DUPLICATE_OPT_ID');
+    await rejectUnchanged(() => batch(opinion('change', b)), 'DUPLICATE_OPT_ID');
+    const unrelated = await git('commit-tree', `${b}^{tree}`, '-m', 'rewritten root');
+    await incremental(unrelated);
+    await rejectUnchanged(() => seal(unrelated), 'POST_OPT_REVIEW_REQUIRED');
+    await rejectUnchanged(() => deliver(unrelated, unrelated, 'replacement'), 'OPT_COMMIT_SEQUENCE_INVALID');
   });
-
-  it('rejects missing and impossible persisted opinion revisions without rewriting the record', async () => {
-    const result = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Baseline.', findings: [] });
-    const file = path.join(changeDir, QUALITY_FILE);
-    for (const sequence of [undefined, 0, result.revision + 1]) {
-      const invalid = structuredClone(result);
-      Object.assign(invalid.reviews[0], { recordedRevision: sequence });
-      const bytes = JSON.stringify(invalid);
-      await fs.writeFile(file, bytes);
-      await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'INVALID_QUALITY_RECORD' });
-      expect(await fs.readFile(file, 'utf8')).toBe(bytes);
-    }
-  });
-
-  it.each(['decreasing Review', 'duplicate Review', 'decreasing Opt', 'shared Review/Opt'])
-    ('rejects %s revisions in persisted history without rewriting bytes', async malformed => {
-      const first = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-        result: 'PASS', summary: 'Baseline.', findings: [] });
-      const reviewed = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: first.revision, reviewKind: 'incremental', commit,
-        result: 'PASS', summary: 'Independent assessment.', findings: [] });
-      const opinion = { baseCommit: commit, resultCommit: commit, summary: 'Read-only inspection.', findings: [] };
-      const batch = await recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: reviewed.revision, disposition: 'delivered',
-        opinions: [{ ...opinion, opinionId: 'inspection-1' }, { ...opinion, opinionId: 'inspection-2' }] });
-      const valid = await recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: batch.revision, disposition: 'delivered',
-        opinions: [{ ...opinion, opinionId: 'inspection-3' }] });
-      expect(await readQualityRecord(changeDir)).toEqual(valid);
-      if (valid.opt?.disposition !== 'delivered') throw new Error('Expected delivered fixture');
-      expect(valid.opt.opinions.map(item => item.recordedRevision)).toEqual([3, 3, 4]);
-      const invalid = structuredClone(valid);
-      if (invalid.opt?.disposition !== 'delivered') throw new Error('Expected delivered fixture');
-      if (malformed === 'decreasing Review') {
-        invalid.reviews[0].recordedRevision = 2;
-        invalid.reviews[1].recordedRevision = 1;
-      } else if (malformed === 'duplicate Review') {
-        invalid.reviews[0].recordedRevision = 2;
-      } else if (malformed === 'decreasing Opt') {
-        invalid.opt.opinions[0].recordedRevision = 4;
-      } else {
-        invalid.opt.opinions[0].recordedRevision = 2;
-      }
-      const file = path.join(changeDir, QUALITY_FILE);
-      const bytes = JSON.stringify(invalid);
-      await fs.writeFile(file, bytes);
-      await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'INVALID_QUALITY_RECORD' });
-      expect(await fs.readFile(file, 'utf8')).toBe(bytes);
-    });
 
   it.each(['canRun', 'testsExpectedToPass'] as const)('rejects a stored Seal with %s=false', async field => {
-    const review = await recordQualityReview({
-      changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Baseline passes.', findings: [],
-    });
-    const opt = await recordQualityOpt({
-      changeDir, projectRoot: root, expectedRevision: review.revision,
-      disposition: 'not_performed', reason: 'No optimization is warranted.',
-    });
-    await recordQualitySeal({
-      changeDir, projectRoot: root, expectedRevision: opt.revision,
-      seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },
-    });
+    await review(commit);
+    await skip();
+    await seal(commit);
     const file = path.join(changeDir, QUALITY_FILE);
     const record = JSON.parse(await fs.readFile(file, 'utf8'));
     record.seal[field] = false;
@@ -591,59 +415,28 @@ describe('quality v5 single-file protocol', () => {
     await fs.mkdir(outsideDir);
     await fs.symlink(outsideDir, changesDir, 'junction');
 
-    await expect(transactQualityRecord(changeDir, 0, current => current))
+    await expect(transactQualityRecord(changeDir, current => current))
       .rejects.toMatchObject({ code: 'UNSAFE_SYMLINK' });
     await expect(fs.access(path.join(outsideDir, 'c1'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('requires a passing full-change Review and a passing latest independent Review before sealing', async () => {
-    await expect(recordQualitySeal({
-      changeDir, projectRoot: root, expectedRevision: 0,
-      seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },
-    })).rejects.toMatchObject({ code: 'FULL_CHANGE_REVIEW_REQUIRED' });
-    const fullChange = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Whole Change passes.', findings: [] });
-    const incrementalFailure = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: fullChange.revision, reviewKind: 'incremental', commit,
-      result: 'FAIL', summary: 'Opt update needs correction.', findings: ['Affected path is incorrect'] });
-    await expect(recordQualitySeal({ changeDir, projectRoot: root, expectedRevision: incrementalFailure.revision,
-      seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },
-    })).rejects.toMatchObject({ code: 'FULL_CHANGE_REVIEW_REQUIRED' });
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_review');
-
-    await fs.writeFile(path.join(root, 'source.ts'), 'export const value = 2;\n');
-    await execFileAsync('git', ['add', 'source.ts'], { cwd: root });
-    await execFileAsync('git', ['commit', '-qm', 'fix incremental finding'], { cwd: root });
-    const nextCommit = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    const incrementalPass = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: incrementalFailure.revision, reviewKind: 'incremental', commit: nextCommit,
-      result: 'PASS', summary: 'Opt update is correct.', findings: [] });
-    expect(incrementalPass.reviews.map(item => item.reviewKind)).toEqual(['full-change', 'incremental', 'incremental']);
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('needs_optimize');
-    const opt = await recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: incrementalPass.revision, disposition: 'not_performed', reason: 'No further optimization.' });
-    const sealed = await recordQualitySeal({ changeDir, projectRoot: root, expectedRevision: opt.revision,
-      seal: { commit: nextCommit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' },
-    });
-    expect(sealed.schemaVersion).toBe(5);
-    expect((await readQualityRecordStatus(changeDir, root)).status).toBe('all_done');
-  });
-
-  it.each([3, 4])('rejects v%s .quality.json explicitly without changing its bytes', async version => {
+  it.each([3, 4, 5])('rejects v%s .quality.json explicitly without changing its bytes', async version => {
     const file = path.join(changeDir, QUALITY_FILE);
     const v3Bytes = Buffer.from(JSON.stringify({ schemaVersion: version, changeId: 'c1', revision: 0, reviews: [], opt: null, seal: null }, null, 2));
     await fs.writeFile(file, v3Bytes);
     await expect(readQualityRecordStatus(changeDir, root)).rejects.toMatchObject({ code: 'UNSUPPORTED_QUALITY_VERSION' });
-    await expect(recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Must not migrate.', findings: [] })).rejects.toMatchObject({ code: 'UNSUPPORTED_QUALITY_VERSION' });
+    await expect(recordQualityReview(fixtureReview(root, changeDir, commit))).rejects.toMatchObject({ code: 'UNSUPPORTED_QUALITY_VERSION' });
     expect(await fs.readFile(file)).toEqual(v3Bytes);
   });
 
-  it('does not read legacy files and fails closed for malformed or mismatched v5 JSON', async () => {
+  it('does not read legacy files and fails closed for malformed or mismatched JSON', async () => {
     const legacyLog = Buffer.from('legacy log bytes\n');
     await fs.writeFile(path.join(changeDir, '.quality-log.jsonl'), legacyLog);
     expect((await readQualityRecordStatus(changeDir, root)).qualityStatus).toBe('missing');
     expect(await fs.readFile(path.join(changeDir, '.quality-log.jsonl'))).toEqual(legacyLog);
     await fs.writeFile(path.join(changeDir, QUALITY_FILE), '{broken');
     await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'MALFORMED_QUALITY_RECORD' });
-    await fs.writeFile(path.join(changeDir, QUALITY_FILE), JSON.stringify({ schemaVersion: 5, changeId: 'other', revision: 0, reviews: [], opt: null, seal: null }));
+    await fs.writeFile(path.join(changeDir, QUALITY_FILE), JSON.stringify({ schemaVersion: 6, changeId: 'other', reviews: [], opt: null, seal: null }));
     await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'QUALITY_CHANGE_MISMATCH' });
     await expect(readQualityRecord(path.join(root, 'outside'))).rejects.toBeInstanceOf(QualityEngineError);
   });

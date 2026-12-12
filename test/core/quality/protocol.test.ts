@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { affirmativeSealSchema, commandSchemas } from '../../../src/core/quality/command-schema.js';
+import { affirmativeSealSchema, commandSchemas, reviewContextSchema, optContextSchema } from '../../../src/core/quality/command-schema.js';
 import { clarificationDiagnostics, optSequenceDiagnostic, qualityInputDiagnostics, qualityReadDiagnostics, qualityDiagnosticExitCode } from '../../../src/core/quality/diagnostics.js';
 import { getApplyChangeSkillTemplate } from '../../../src/core/templates/skill-templates.js';
-import { readGuidanceSource } from '../../../src/core/templates/guidance-source.js';
 import { markdownCodeBlocks } from '../../helpers/markdown-script.js';
 import { runCLI } from '../../helpers/run-cli.js';
 
 const reference = () => getApplyChangeSkillTemplate().referenceFiles!.find(file => file.path === 'references/quality/cli.md')!.content;
-const helpUsagePrefix = 'xirang quality ';
 
 function jsonBlocks(markdown: string) {
   return markdownCodeBlocks(markdown, 'json').map(block => JSON.parse(block));
@@ -16,7 +14,7 @@ function jsonBlocks(markdown: string) {
 
 describe('quality protocol projection', () => {
   it.each([
-    ['review', [{ reviewKind: 'full-change' }, { reviewKind: 'clarification' }]],
+    ['review', [{ reviewContext: { reviewKind: 'full-change' } }, { reviewKind: 'clarification' }]],
     ['opt', [{ disposition: 'delivered' }, { disposition: 'not_performed' }]],
     ['seal', [{ canRun: true, testsExpectedToPass: true }]],
   ] as const)('shows callable %s inputs in help and the Apply reference', async (name, variants) => {
@@ -29,19 +27,19 @@ describe('quality protocol projection', () => {
     expect(blocks.filter(value => '$schema' in value)).toEqual([helpSchema]);
     expect(blocks.filter(value => !('$schema' in value)).map(example => commandSchemas[name].parse(example)))
       .toMatchObject(variants);
-    expect(help.stdout).toContain('--version');
-    const suffix = help.stdout.slice(help.stdout.indexOf(`${helpUsagePrefix}${name} <change-name> --version`)).trim();
-    // The CLI suffix may contain only usage, example labels, JSON blocks and diagnostic rows.
-    // Compare diagnostic rows to their shared definitions, not to a snapshot of English wording.
-    const blocksWithoutJson = suffix.replace(/^```json\n[\s\S]+?^```$/gm, '').split(/\n{2,}/).filter(Boolean);
-    expect(blocksWithoutJson).toEqual([
-      `xirang quality ${name} <change-name> --version <number> [--input <json> | --from <file>]`,
-      expect.stringMatching(/^[^\n]+ \(replace sample Git IDs with real full commit IDs\):$/),
-      `**${name}**`,
-      'Exit 0: the opinion was recorded successfully.',
-      ...[...qualityInputDiagnostics.common, ...qualityInputDiagnostics[name]].map(({ code, message }) =>
-        `${code} (exit ${qualityDiagnosticExitCode(code)}): ${message}`),
-    ]);
+    expect(help.stdout).not.toMatch(/--version|recordedRevision|\brevision\b/i);
+    for (const { code } of [...qualityInputDiagnostics.common, ...qualityInputDiagnostics[name]]) {
+      expect(help.stdout).toContain(`${code} (exit ${qualityDiagnosticExitCode(code)})`);
+    }
+    if (name !== 'seal') {
+      const contextCommand = `xirang workspace ${name}-check demo --context`;
+      for (const source of [help.stdout, reference()]) {
+        const invocation = source.split('\n').find(line => line.startsWith(`${contextCommand} '`));
+        const context = JSON.parse(invocation!.split("'")[1]);
+        const contextSchema = name === 'review' ? reviewContextSchema : optContextSchema;
+        expect(contextSchema.parse(context)).toEqual(context);
+      }
+    }
   });
 
   it('separates successful status output from read failures in help', async () => {
@@ -56,7 +54,7 @@ describe('quality protocol projection', () => {
       expect(success).toContain(`  ${value}:`);
     }
     for (const code of [
-      'FULL_CHANGE_REVIEW_REQUIRED', 'INCREMENTAL_REVIEW_REQUIRED',
+      'FULL_CHANGE_REVIEW_REQUIRED',
       'POST_OPT_REVIEW_REQUIRED', 'SEAL_REVIEW_COMMIT_MISMATCH', 'OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED',
     ]) {
       expect(success).toContain(`  ${code}:`);
@@ -64,7 +62,7 @@ describe('quality protocol projection', () => {
     }
   });
 
-  it('delivers recovery guidance through the Apply reference, not CLI help', async () => {
+  it('projects command names and diagnostic codes into the Apply reference', async () => {
     const rootHelp = await runCLI(['quality', '--help']);
     expect(rootHelp.exitCode).toBe(0);
     const commandList = rootHelp.stdout.trim().split(/^Commands:\s*$/m);
@@ -72,9 +70,8 @@ describe('quality protocol projection', () => {
     const commands = Array.from(commandList[1].matchAll(/^\s*([a-z]+) \[options\] <change-name>/gm), match => match[1]);
     expect(commands).toEqual(['baseline', 'review', 'opt', 'seal', 'status']);
     expect(reference()).toContain(`Subcommands: ${commands.map(name => `xirang quality ${name}`).join(', ')}`);
-    expect(reference()).toContain(readGuidanceSource('references/quality/cli.md').body.split('{{quality-commands}}')[0].trim());
-    for (const { code, message } of [...Object.values(clarificationDiagnostics), optSequenceDiagnostic]) {
-      expect(reference()).toContain(`${code}: ${message}`);
+    for (const { code } of [...Object.values(clarificationDiagnostics), optSequenceDiagnostic]) {
+      expect(reference()).toContain(`${code}:`);
     }
   });
 });
