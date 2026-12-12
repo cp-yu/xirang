@@ -319,7 +319,7 @@ export class ValidateCommand {
   }
 
   private async validateTasksStructure(changeDir: string, change: CompiledDelta): Promise<ValidationReport> {
-    let content: string | undefined;
+    let content: Buffer | undefined;
     try {
       content = await readChangeTasks(changeDir);
     } catch (cause) {

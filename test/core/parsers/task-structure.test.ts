@@ -183,6 +183,25 @@ describe('reviewTaskIssues', () => {
     expect(validateTaskStructure(content.replaceAll('BODY', comment)).valid).toBe(false);
   });
 
+  it.each(['G1', 'goal', 'verify', 'correction', 'reason', 'child', 'skipped'])(
+    'rejects corrupt bytes in %s before interpreting progress', field => {
+      const lines = [
+        '## Goals', '- [x] G1: goal', '  - Contract: `x` / Section "S"', '  - Verify: verify',
+        '## Required Corrections', '- [-] R1: correction', '  - Skip: reason', '  - [-] child', '    - Skip: skipped',
+      ];
+      const index = lines.findIndex(line => line.includes(field));
+      const source = lines.join('\r\n');
+      expect(reviewTaskIssues(Buffer.from(source))).toEqual([]);
+      if (field !== 'G1') expect(reviewTaskIssues(Buffer.from(source.replace(field, '\ufffd')))).toEqual([]);
+      const bytes = Buffer.from(source.replace(field, '\xff'), 'latin1');
+      const fragment = Buffer.from(lines[index].replace(field, '\xff'), 'latin1').toString('base64');
+      expect(validateTaskStructure(bytes)).toMatchObject({
+        valid: false, goals: [], requiredCorrections: [], issues: [{ line: index + 1, repair: { scope: 'base64', fragment } }],
+      });
+      for (const goals of [undefined, ['G1']]) expect(reviewTaskIssues(bytes, goals)).toEqual([expect.stringContaining(fragment)]);
+    },
+  );
+
   it.each(['G1', 'goal Verify', 'R1', 'correction Verify', 'parent Skip', 'child', 'child Skip'].map((name, index) => [name, index] as const))(
     'checks decoded content and continuation markers in %s', (_, index) => {
       const template = [

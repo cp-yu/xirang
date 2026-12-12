@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import { describeError, diagnostic } from '../../utils/output.js';
 import type { ArtifactRepair } from '../artifact-repair.js';
 import { canonicalJson } from '../semantic-diff.js';
 import { captureRelevantBaseline } from './baseline.js';
-import { assertRecordPreserved, decodeRecord, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDesignRecord, parseRecordRouting, renderDesignRecord } from './document.js';
+import { assertRecordPreserved, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDesignRecord, parseRecordRouting, renderDesignRecord } from './document.js';
 import {
   assertChangeDirectory,
   assertContainedPath,
@@ -257,7 +258,8 @@ async function repairSource(projectRoot: string, filename: string, expectedDiges
   if (expectedDigest !== undefined && digest !== expectedDigest) {
     workspaceError('RECORD_SOURCE_CHANGED', `${filename} changed; read it again before repairing`);
   }
-  const source = decodeRecord(bytes, filename);
+  if (!isUtf8(bytes)) return { absolutePath, source: undefined, digest, bytes };
+  const source = bytes.toString('utf8');
   try { parseDesignRecord(source, filename); }
   catch (error) {
     if (!(error instanceof RecordDocumentError)) throw error;
@@ -267,13 +269,17 @@ async function repairSource(projectRoot: string, filename: string, expectedDiges
 }
 
 export async function readRecordForRepair(projectRoot: string, filename: string) {
-  const { source, digest } = await repairSource(projectRoot, filename);
+  const { source, digest, bytes } = await repairSource(projectRoot, filename);
+  if (source === undefined) return { filename, source: bytes.toString('base64'), encoding: 'base64', digest };
   return { filename, source, digest };
 }
 
 export async function repairRecord(projectRoot: string, filename: string, digest: string, candidate: string): Promise<void> {
   return withRecordWriteLock(projectRoot, async () => {
     const original = await repairSource(projectRoot, filename, digest);
+    if (original.source === undefined) {
+      throw new RecordDocumentError('UNVERIFIABLE_RECORD', 'Cannot verify the design and history of a non-UTF-8 Record. Preserve the original and ask the user.');
+    }
     const document = parseDesignRecord(candidate, `${filename} candidate`);
     const context = await readRecordSemanticContext(projectRoot);
     assertRecordStructure(document.payload.structure, context.model);

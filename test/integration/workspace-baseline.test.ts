@@ -65,7 +65,7 @@ it('keeps the transfer commit visible and enforces checkout eligibility at both 
 
 const review = ['workspace', 'review-check', 'demo'];
 const full = () => [...review, '--kind', 'full-change', '--project-root', root];
-async function commitTasks(content: string, cwd = root) {
+async function commitTasks(content: string | Buffer, cwd = root) {
   await fs.writeFile(path.join(cwd, tasks), content);
   await git(['add', '.'], cwd);
   await git(['commit', '-qm', 'task snapshot'], cwd);
@@ -75,6 +75,26 @@ function submit(reviewContext: unknown) {
     reviewContext, scope: { dimensions: ['correctness'], subject: 'G1' }, result: 'PASS', summary: 'Verified.', findings: [],
   })]);
 }
+
+it('rejects undecodable tasks before assigning or recording regular and early Review', async () => {
+  await run(['quality', 'baseline', 'demo']);
+  await commitTasks(goal);
+  const { reviewContext } = JSON.parse((await run(full())).stdout);
+  const damaged = Buffer.from(goal.replace('Check test.', '\xff'), 'latin1');
+  await commitTasks(damaged);
+  const commit = (await git(['rev-parse', 'HEAD'])).stdout.trim();
+  const detached = path.join(temporary, 'early');
+  await git(['worktree', 'add', '-q', '--detach', detached]);
+  const fragment = Buffer.from('  - Verify: \xff', 'latin1').toString('base64');
+  const expected = expect.objectContaining({ stderr: expect.stringContaining(fragment) });
+  await expect(run(full())).rejects.toEqual(expected);
+  await expect(run([...review, '--kind', 'incremental', '--project-root', detached, '--early-partial', '--goals', 'G1'], detached)).rejects.toEqual(expected);
+  const before = await fs.readFile(path.join(root, quality));
+  await expect(submit({ ...reviewContext, commit })).rejects.toEqual(expected);
+  expect(await fs.readFile(path.join(root, quality))).toEqual(before);
+  await commitTasks('');
+  await expect(run(full())).rejects.toThrow(/Current template/);
+}, 30000);
 
 it('uses the detached commit for selection and writeback even after integration has its own open correction', async () => {
   await run(['quality', 'baseline', 'demo']);

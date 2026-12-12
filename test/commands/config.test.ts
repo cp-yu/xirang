@@ -236,6 +236,15 @@ describe('config command integration', () => {
     }
   });
 
+  it.each(['broken', '[1, 2]', 'false'])('shows the project root node %s without its comment', async fragment => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, fragment + ' # private\n');
+    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(JSON.parse(result.stderr).repair.fragment).toBe(fragment);
+    expect(result.stderr).not.toContain('private');
+  });
+
   it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
     'locates the unclosed YAML structure without unrelated comments in %s', async field => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');
@@ -571,6 +580,7 @@ describe('config command integration', () => {
   });
 
   it.each([
+    ['null', 'null', {}], ['[]', '[]', {}], ['false', 'false', {}],
     ['{"other":"private", "featureFlags":', undefined, {}],
     ['{\n  "other": "private",\n  "featureFlags": invalid\n}', '"featureFlags": invalid', {}],
     ['{"other":"private", invalid}', 'invalid', {}],

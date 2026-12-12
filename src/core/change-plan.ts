@@ -22,18 +22,22 @@ export function assertChangeDirectory(changeDir: string): void {
   assertDirectory(changeDir);
 }
 
-export async function readPlanFile(changeDir: string, name: typeof PLAN_FILES[number]): Promise<string> {
+async function readPlanBytes(changeDir: string, name: typeof PLAN_FILES[number]): Promise<Buffer> {
   assertChangeDirectory(changeDir);
   const file = path.join(changeDir, name);
   if (!(await fs.lstat(file)).isFile()) {
     throw new Error('Expected a regular file inside a real Change directory, not a symbolic link.');
   }
-  return fs.readFile(file, 'utf8');
+  return fs.readFile(file);
 }
 
-export async function readChangeTasks(changeDir: string): Promise<string | undefined> {
+export async function readPlanFile(changeDir: string, name: typeof PLAN_FILES[number]): Promise<string> {
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readPlanBytes(changeDir, name));
+}
+
+export async function readChangeTasks(changeDir: string): Promise<Buffer | undefined> {
   try {
-    return await readPlanFile(changeDir, 'tasks.md');
+    return await readPlanBytes(changeDir, 'tasks.md');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;

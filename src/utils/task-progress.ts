@@ -27,7 +27,7 @@ export function reportTaskIssue(change: string, issue: TaskStructureIssue, json:
 }
 
 export async function getTaskProgressForChange(changesDir: string, changeName: string, json = false) {
-  let content: string | undefined;
+  let content: Buffer | undefined;
   try {
     content = await readChangeTasks(path.join(changesDir, changeName));
   } catch (error) {

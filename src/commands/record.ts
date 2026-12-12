@@ -1,8 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { stringify as stringifyYaml } from 'yaml';
 import { formatArtifactRepair, type ArtifactRepair } from '../core/artifact-repair.js';
+import { normalizeLineEndings, readYamlDocument } from '../core/model/frontmatter.js';
 import { recordFormatError } from '../core/record/diagnostics.js';
 import { classifyBaselineDrift } from '../core/record/baseline.js';
 import { decodeRecord, normalizeRecordPayload, RecordDocumentError, recordTemplate } from '../core/record/document.js';
@@ -28,7 +29,7 @@ async function withInput<T>(kind: 'create' | 'update', from: string | undefined,
   const source = decodeRecord(await readInput(from), location, kind);
   const malformed = (error: unknown) => recordFormatError(error, source, location, recordTemplate(kind), `Use xirang record ${kind} <filename> --from <path>.`);
   let input: unknown;
-  try { input = parseYaml(source); }
+  try { input = readYamlDocument(normalizeLineEndings(source), location).toJS(); }
   catch (error) { throw malformed(error); }
   try { return await action(input); }
   catch (error) {

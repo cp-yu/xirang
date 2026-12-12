@@ -93,6 +93,6 @@ export function fieldFragment(source: string, document: Document, parts: readonl
       start = node?.range?.[0] ?? start;
     } else break;
   }
-  if (!parts.length || !node?.range) return failureFragment(source, document, start);
+  if (!node?.range) return failureFragment(source, document, start);
   return source.slice(start, node.range[1]).trimEnd();
 }

@@ -204,6 +204,25 @@ describe('top-level validate command', () => {
     await expect(fs.readFile(file, 'utf8')).resolves.toBe(closed);
   });
 
+  it.each([Buffer.alloc(0), Buffer.from('## Goals\r\n- [x] G1: \xff\r\n', 'latin1')])(
+    'keeps task repair guidance across working-tree readers for %j', async bytes => {
+      const file = path.join(changesDir, 'c1', 'tasks.md');
+      await fs.writeFile(file, bytes);
+      const validation = await runCLI(['validate', '--changes', '--json'], { cwd: testDir });
+      expect(validation.exitCode).toBe(1);
+      const [issue] = JSON.parse(validation.stderr).issues;
+      expect(issue.repair).toMatchObject({ agentPrompt: expect.any(String), template: expect.any(String) });
+      if (bytes.length) {
+        expect(issue.line).toBe(2);
+        expect(issue.repair).toMatchObject({ scope: 'base64', fragment: bytes.subarray(10, -2).toString('base64') });
+      } else expect(issue.repair).not.toHaveProperty('fragment');
+      for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
+        const result = await runCLI([...args, '--json'], { cwd: testDir });
+        expect(JSON.parse(result.stderr)).toMatchObject({ repair: issue.repair });
+      }
+    },
+  );
+
   it('reports the same legacy correction source and usable template without echoing task text in status', async () => {
     const file = path.join(changesDir, 'c1', 'tasks.md');
     const fragment = '- [ ] [artifact_fix] Correct the draft';

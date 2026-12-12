@@ -56,7 +56,7 @@ export async function loadWorkflowStatus(
       result.gaps.push({ path: artifact.outputPath, message: `Missing required artifact: ${artifact.id}` });
     }
   }
-  let tracking: string | undefined;
+  let tracking: Buffer | undefined;
   try {
     tracking = await readChangeTasks(context.changeDir);
   } catch (error) {

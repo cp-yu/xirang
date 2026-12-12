@@ -1,7 +1,7 @@
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { loadChangeArtifactsDefinition } from '../artifact-graph/definition.js';
-import { artifactRepair, formatArtifactRepair, type ArtifactRepair } from '../artifact-repair.js';
+import { artifactRepair, formatArtifactRepair, invalidUtf8Line, type ArtifactRepair } from '../artifact-repair.js';
 import { IDENTITY_PATTERN } from '../model/types.js';
 import { loadArtifactReference } from '../templates/fragments/artifact-references.js';
 
@@ -59,8 +59,7 @@ function checkbox(mark: string, line: number): Checkbox {
 /** Undefined means an omitted source may own this Section. */
 export type TaskSectionLookup = (element: string, section: string) => boolean | undefined;
 
-export function validateTaskStructure(content: string, hasSection?: TaskSectionLookup): TaskStructureValidation {
-  const lines = content.split(/\r\n?|\n/);
+export function validateTaskStructure(input: string | Buffer, hasSection?: TaskSectionLookup): TaskStructureValidation {
   const issues: TaskStructureIssue[] = [];
   const references = new Set<string>();
   const goals: Task[] = [];
@@ -68,13 +67,19 @@ export function validateTaskStructure(content: string, hasSection?: TaskSectionL
   const ids = new Set<string>();
   let template: string | undefined;
 
+  const damaged = Buffer.isBuffer(input) ? invalidUtf8Line(input) : undefined;
+  const content = damaged ? '' : input.toString('utf8');
+  const lines = content.split(/\r\n?|\n/);
+
   function invalid(line: number, message: string, code: TaskStructureIssue['code'] = 'unsupported-task-format') {
-    const issue: TaskStructureIssue = { severity: 'error', code, message, line };
-    if (content.length) {
-      template ??= loadArtifactReference(loadChangeArtifactsDefinition().artifacts.find(a => a.id === 'tasks')!).template;
-      issue.repair = artifactRepair(lines[line - 1], template);
-    }
-    issues.push(issue);
+    template ??= loadArtifactReference(loadChangeArtifactsDefinition().artifacts.find(a => a.id === 'tasks')!).template;
+    const repair = artifactRepair(damaged?.base64 ?? lines[line - 1], template, undefined, damaged ? 'base64' : undefined);
+    issues.push({ severity: 'error', code, message, line, repair });
+  }
+
+  if (damaged) {
+    invalid(damaged.line, 'Expected valid UTF-8.');
+    return { valid: false, issues, goals, requiredCorrections, references };
   }
 
   // Only a real list item can introduce a task or field. Preserve wrapped paragraphs,
@@ -237,7 +242,7 @@ export function formatTaskIssue(issue: TaskStructureIssue): string {
   return issue.repair ? `${message}\n${formatArtifactRepair(issue.repair)}` : message;
 }
 
-export function reviewTaskIssues(content: string, goals?: readonly string[]): string[] {
+export function reviewTaskIssues(content: string | Buffer, goals?: readonly string[]): string[] {
   const tasks = validateTaskStructure(content);
   if (!tasks.valid) return tasks.issues.map(formatTaskIssue);
   const issues: string[] = [];

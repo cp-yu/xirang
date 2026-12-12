@@ -106,6 +106,19 @@ it.each(['{one:', '{one', '{one: "# literal"', '{one: [two]', '[one,'])('exclude
   }
 });
 
+it.each([
+  [file, header.replace('parent: root', 'title: *missing # private-note'), 'MALFORMED_FRONTMATTER', '*missing'],
+  ['relationships/unit.yaml', 'relationships: [{source: x, kind: uses, target: *missing}] # private-note', 'MALFORMED_UNIT', '*missing'],
+  ['relationships/unit.yaml', '- one\n- two\n', 'MALFORMED_UNIT', '- one\n- two'],
+])('preserves conversion or root evidence in %s', (path, input, code, fragment) => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    for (const issue of issuesFor(path, input.replaceAll('\n', eol), code)) {
+      expect(issue?.repair?.fragment).toBe(fragment.replaceAll('\n', eol));
+      expect(JSON.stringify(issue)).not.toMatch(/private-note|definition: d/);
+    }
+  }
+});
+
 it('keeps the template without inventing a source for empty files', () => {
   for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
     const { repair } = parse(new Map([[file, '']])).diagnostics[0];

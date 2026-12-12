@@ -20,12 +20,16 @@ export function pathIsWithin(root: string, target: string): boolean {
   return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
 }
 
-export async function gitOutput(cwd: string, args: string[]): Promise<string> {
+export async function gitBytes(cwd: string, args: string[]): Promise<Buffer> {
   try {
-    return (await exec('git', ['--no-optional-locks', ...args], { cwd, maxBuffer: 32 * 1024 * 1024 })).stdout;
+    return (await exec('git', ['--no-optional-locks', ...args], { cwd, encoding: 'buffer', maxBuffer: 32 * 1024 * 1024 })).stdout;
   } catch (cause) {
     throw new QualityEngineError('GIT_QUERY_FAILED', 'Git checkout query failed: ' + (cause as Error).message);
   }
+}
+
+export async function gitOutput(cwd: string, args: string[]): Promise<string> {
+  return (await gitBytes(cwd, args)).toString('utf8');
 }
 
 export async function checkoutIdentity(cwd: string) {

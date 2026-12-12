@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -68,7 +69,8 @@ describe('Record results and diagnostics', () => {
       expect(result).toMatchObject({ exitCode: 1, stdout: '' });
       const { message, repair } = JSON.parse(result.stderr);
       expect(message).toContain('design.md:');
-      expect(repair.fragment).toBe(line);
+      expect(repair.fragment).toBe('decision: obsolete');
+      expect(result.stderr).not.toContain('keep this comment');
       expect(() => parseDesignRecord(repair.template)).not.toThrow();
     }
     const missing = source.replace(line + '\r\n', '');
@@ -88,9 +90,15 @@ describe('Record results and diagnostics', () => {
     await fs.writeFile(file, `entries:\n  upsert:\n    - identity: B\n      nature: normative\n${line}\n      content: new\n`);
     const invoke = (op: string) => runCLI(['record', op, 'design.md', '--from', file, '--json'], { cwd: root });
     const update = JSON.parse((await invoke('update')).stderr);
-    expect(update.repair.fragment).toBe(line);
+    expect(update.repair.fragment).toBe('decision: invalid');
     await fs.writeFile(file, 'entries:\n  remove: [unknown]\n');
     expect(JSON.parse((await invoke('update')).stderr)).not.toHaveProperty('repair');
+    for (const prefix of ['context: build\n', '']) {
+      await fs.writeFile(file, prefix + 'entries: [{identity: A, content: private}]');
+      const missing = await invoke('create');
+      expect(JSON.parse(missing.stderr).repair).toMatchObject({ scope: 'uncertain', fragment: expect.any(String) });
+      expect(missing.stderr).not.toContain('private');
+    }
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nentries: [\n');
     const createError = JSON.parse((await invoke('create')).stderr);
     expect(createError.repair.fragment).toBe('entries: [');
@@ -102,6 +110,44 @@ describe('Record results and diagnostics', () => {
     const missingKind = JSON.parse((await invoke('create')).stderr);
     expect(missingKind.code).toBe('INVALID_STRUCTURE');
     expect(missingKind).not.toHaveProperty('repair');
+  });
+
+  it.each(['\n', '\r\n', '\r'])('isolates Record fields in inline mappings and metadata with %j', async eol => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    for (const [original, field] of [['entity: confirmed-design-record', 'entity: invalid'], ['objects: {}', 'objects: []']]) {
+      await fs.writeFile(file, valid.replace(original, field + ' # private').replaceAll('\n', eol));
+      const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+      expect(JSON.parse(result.stderr).repair.fragment).toBe(field);
+      expect(result.stderr).not.toContain('private');
+    }
+    const source = 'entries: {upsert: [{identity: A, nature: normative, decision: invalid, content: original}, {identity: B, content: private}]}';
+    await fs.writeFile(file, valid);
+    const patch = path.join(root, 'patch.yaml');
+    await fs.writeFile(patch, source + eol);
+    const result = await runCLI(['record', 'update', 'design.md', '--from', patch, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr).repair.fragment).toBe('decision: invalid');
+    expect(result.stderr).not.toContain('private');
+  });
+
+  it('exposes exact bytes and digest for damaged UTF-8 but refuses unverifiable repair', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const candidate = path.join(root, 'candidate.md');
+    await fs.copyFile(file, candidate);
+    await fs.appendFile(file, Buffer.from([255]));
+    const bytes = await fs.readFile(file);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const repair = (...args: string[]) => runCLI(['record', 'repair', 'design.md', '--json', ...args], { cwd: root });
+    const read = await repair();
+    expect(read.exitCode).toBe(0);
+    expect(JSON.parse(read.stdout)).toEqual({ filename: 'design.md', source: bytes.toString('base64'), encoding: 'base64', digest });
+    const submit = () => repair('--from', candidate, '--digest', digest);
+    expect(JSON.parse((await submit()).stderr).code).toBe('UNVERIFIABLE_RECORD');
+    expect(await fs.readFile(file)).toEqual(bytes);
+    await fs.appendFile(file, 'changed');
+    expect(JSON.parse((await submit()).stderr).code).toBe('RECORD_SOURCE_CHANGED');
   });
 
   it('repairs complete bound Markdown without refreshing drift or accepting changes to the design', async () => {

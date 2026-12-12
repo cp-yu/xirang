@@ -3,7 +3,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Command, Option } from 'commander';
 import { reviewTaskIssues } from '../core/parsers/task-structure.js';
-import { checkoutIdentity, dirtyPaths, gitOutput } from '../core/quality/baseline.js';
+import { checkoutIdentity, dirtyPaths, gitBytes, gitOutput } from '../core/quality/baseline.js';
 import { optContextSchema, reviewContextSchema, type ReviewContext } from '../core/quality/command-schema.js';
 import { assertOptStart, QUALITY_FILE, readQualityRecord, type QualityRecord } from '../core/quality/engine.js';
 import { validateChangeExists } from './workflow/shared.js';
@@ -51,7 +51,7 @@ async function checkTasks(context: ReviewContext, directory: string) {
   if (!entry && implementationFirst) return;
   if (implementationFirst) throw new Error('--implementation-first requires a Change without tasks.md.');
   if (!/^100(?:644|755) blob /.test(entry)) throw new Error('Expected a committed regular tasks.md; only implementation-first Changes may omit it.');
-  const issues = reviewTaskIssues(await gitOutput(projectRoot, ['show', commit + ':' + file]), goals);
+  const issues = reviewTaskIssues(await gitBytes(projectRoot, ['show', commit + ':' + file]), goals);
   if (issues.length) throw new Error(issues.join('\n'));
 }
 

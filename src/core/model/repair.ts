@@ -1,5 +1,5 @@
-import { unclosedFlow } from '../yaml-diagnostic.js';
-import { isAlias, isMap, isNode, isSeq, parseDocument, type Document } from 'yaml';
+import { normalizedOffset, yamlEvidence } from '../yaml-diagnostic.js';
+import { isMap, isNode, parseDocument } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
 import { normalizeLineEndings, renderFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
@@ -26,39 +26,6 @@ export function undecodableModelRepair(issue: ModelDiagnostic, base64: string, d
   return artifactRepair(base64, template(issue, '', delta), undefined, 'base64');
 }
 
-function normalizedOffset(raw: string, normalized: string, offset: number): number {
-  const prefix = normalized.slice(0, offset);
-  const line = prefix.split('\n').length - 1;
-  const column = offset - (prefix.lastIndexOf('\n') + 1);
-  const rawLines = raw.split(/(?<=\n)|(?<=\r)(?!\n)/);
-  return rawLines.slice(0, line).join('').length + column;
-}
-
-/** The failing pair starts at its own key. Missing keys belong to the nearest mapping. */
-function sourceRange(document: Document, path: readonly (string | number)[]) {
-  let node: unknown = document.contents;
-  let start: number | undefined;
-  for (const key of path) {
-    if (isAlias(node)) node = node.resolve(document);
-    if (isMap(node)) {
-      const pair = node.items.find(item => String(item.key) === key);
-      if (!pair) {
-        if (node.range) return { start: node.range[0], end: node.range[1], uncertain: true };
-        return;
-      }
-      if (!isNode(pair.key) || !pair.key.range) return;
-      start = pair.key.range[0];
-      // A flow mapping can contain a bare key without any value node.
-      if (pair.value == null) return { start, end: pair.key.range[1], uncertain: false };
-      node = pair.value;
-    } else if (isSeq(node) && typeof key === 'number') {
-      node = node.items[key];
-      start = isNode(node) ? node.range?.[0] : undefined;
-    } else return;
-  }
-  if (start !== undefined && isNode(node) && node.range) return { start, end: node.range[1], uncertain: false };
-}
-
 /** Retain source offsets even for mixed line endings and only include reliable ranges. */
 export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identity' | 'line' | 'repair' | 'entity' | 'omittedOwner' | typeof DIAGNOSTIC_SOURCE_PATH | typeof DIAGNOSTIC_SOURCE_OFFSET> & { level: string; code?: string }, content: string, delta: boolean): void {
   if (issue.level !== 'ERROR' || issue.code === 'DUPLICATE_FORMAL_IDENTITY' || issue.repair) return;
@@ -71,34 +38,13 @@ export function attachModelRepair(issue: Pick<ModelDiagnostic, 'path' | 'identit
   const sourceOffset = issue[DIAGNOSTIC_SOURCE_OFFSET];
 
   const path = issue[DIAGNOSTIC_SOURCE_PATH];
-  if (path || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
+  if (path || issue.code === 'MALFORMED_UNIT' || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
     const raw = closing > 0 ? lines.slice(1, closing).join('') : content;
-    const yaml = normalizeLineEndings(raw);
-    const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true, prettyErrors: false });
-    const syntax = document.errors[0];
-    if (syntax) {
-      const flow = unclosedFlow(yaml, document, sourceOffset ?? syntax.pos[0]);
-      if (flow) {
-        fragment = flow.fragment;
-        uncertain = true;
-      } else {
-        const [from, to] = syntax.pos;
-        if (from < raw.length && to <= yaml.length) {
-          fragment = raw.slice(normalizedOffset(raw, yaml, from), normalizedOffset(raw, yaml, to)).trim();
-        }
-      }
-    } else if (path) {
-      const range = sourceRange(document, path);
-      if (range) {
-        fragment = raw.slice(normalizedOffset(raw, yaml, range.start), normalizedOffset(raw, yaml, range.end)).trimEnd();
-        uncertain = range.uncertain;
-      } else if (!document.contents && closing > 0) {
-        fragment = slice(0, closing + 1);
-        uncertain = true;
-      }
-    } else if (document.contents?.range) {
-      const [from, to] = document.contents.range;
-      fragment = raw.slice(normalizedOffset(raw, yaml, from), normalizedOffset(raw, yaml, to)).trimEnd();
+    const evidence = yamlEvidence(raw, path, sourceOffset);
+    fragment = evidence.fragment;
+    uncertain = evidence.uncertain ?? false;
+    if (evidence.empty && closing > 0) {
+      fragment = slice(0, closing + 1);
       uncertain = true;
     }
   } else if (issue.line) {
