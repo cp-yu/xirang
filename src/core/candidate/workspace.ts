@@ -6,6 +6,7 @@ import { XIRANG_DIR_NAME } from '../config.js';
 import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
 import { checkedHistoryDirectory, pathExists as exists } from '../promotion-paths.js';
+import { withCandidateWrite } from './promotion.js';
 import { compareUtf8Bytes } from './canonical.js';
 
 export type CandidateBaselineInput =
@@ -124,10 +125,12 @@ export async function initializeCandidate(
   projectRootInput: string,
   input: CandidateBaselineInput,
 ): Promise<CandidateStatus> {
-  const projectRoot = path.resolve(projectRootInput);
+  return withCandidateWrite(projectRootInput, root => createCandidate(root, input));
+}
+
+async function createCandidate(projectRoot: string, input: CandidateBaselineInput): Promise<CandidateStatus> {
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  await requireWorkspaceSetup(projectRoot);
   if (await exists(candidate)) throw new Error('An active .xirang/candidate workspace already exists.');
 
   const staging = path.join(xirangRoot, `.candidate-${randomUUID()}`);

@@ -308,6 +308,36 @@ describe('Candidate promotion', () => {
     expect(await fs.readdir(path.join(root, '.xirang', 'history', 'builds')).catch(() => [])).toEqual([]);
   });
 
+  it.each([false, true])('excludes init and promote during a live promotion (first build: %s)', async first => {
+    const record = await writeProvenance(root, candidate);
+    const model = path.join(root, '.xirang', 'model');
+    if (first) await fs.rm(model, { recursive: true });
+    const { reviewDigest } = await validateCandidate(root);
+    const attempts: { exitCode: number | null; stderr: string }[] = [];
+    const result = await promoteCandidate(root, reviewDigest!, {
+      transactionFilesystem: {
+        rename: async (from, to) => {
+          await fs.rename(from, to);
+          if (to === path.join(model, 'views') && attempts.length === 0) {
+            for (const args of [['init', '--from', 'clean'], ['promote', '--digest', reviewDigest!]]) {
+              attempts.push(await runCLI(['candidate', ...args], { cwd: root }));
+            }
+          }
+        },
+      },
+    });
+    expect(attempts).toHaveLength(2);
+    for (const attempt of attempts) {
+      expect(attempt.exitCode).toBe(1);
+      expect(attempt.stderr).toMatch(/Candidate write is in progress/);
+    }
+    expect(await exists(candidate)).toBe(false);
+    expect(await exists(path.join(model, 'elements', 'project.root.md'))).toBe(true);
+    expect(await fs.readFile(path.join(root, result.historyPath, 'records', 'promotion-source.md'))).toEqual(record.bytes);
+    expect(await exists(record.absolutePath)).toBe(false);
+    await expect(initializeCandidate(root, { kind: 'current' })).resolves.toMatchObject({ active: true });
+  });
+
   it.each(['committed', 'marker-only', 'marker-removed'])('keeps promoted history across interrupted cleanup (%s)', async state => {
     const record = await writeProvenance(root, candidate);
     const { reviewDigest } = await validateCandidate(root);

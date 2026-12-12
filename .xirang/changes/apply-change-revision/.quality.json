@@ -6,7 +6,7 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 5,
+  "revision": 7,
   "reviews": [
     {
       "reviewKind": "full-change",
@@ -56,6 +56,26 @@
         "WARNING [design-record-operations / 校验记录结构与上下文: 遗留的覆盖与 Apply 入口表述] — xirang expected apply-change-revision design-record-operations 投影中的该未修改 Section 仍称“空基准可用于绑定、覆盖和 Apply 入口核对”，与同一 Element 的“管理统一确认记录生命周期”及 apply / 实施中的设计反馈与恢复所明确退役的机制存在文字冲突。实际实现已正确移除该入口；git grep -n 'sourceVersion\\|readChangeRecordStatus\\|recordCoverage\\|record coverage\\|RECORD_COVERAGE_FILE' HEAD -- src 无匹配。建议仅修正这句遗留表述，不需要调整 Contract 格式或恢复覆盖机制。"
       ],
       "recordedRevision": 5
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "9206613e274e4b2199c4ed08a55070bbcf6720f1",
+      "result": "PASS",
+      "summary": "增量复审通过。51fab2d51b663cac7e5f43793ac14924028fc484 上的四项 CRITICAL 和一项 WARNING 均已解决。提升恢复保留已提交历史并恢复清理权限（src/core/candidate/promotion.ts:131–165、245–310）。普通修订明确披露适用性例外及理由，无 Summary 的交接也要求核对完整当前记录（.xirang/references/propose/revision.md:4–12、records/use.md:26–34、explore/return.md:6–11）。混合来源校验保留读取失败及其他可解析记录的结构冲突诊断（src/core/record/workspace.ts:209–236、src/commands/validate.ts:280–313）。design-record-operations / 校验记录结构与上下文 已消除空基准的遗留表述。只读内存模拟验证了五种恢复状态及单项、预览、批量校验。复审前后 HEAD 一致，未发现受影响行为的新缺陷。",
+      "findings": [],
+      "recordedRevision": 6
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "9206613e274e4b2199c4ed08a55070bbcf6720f1",
+      "result": "FAIL",
+      "summary": "已独立审查 G1–G6 的累计修改及生成工作面。阶段授权、按影响修订、Record Coverage 退役、绑定结构比对和正常快照提升路径已有实现依据。仍发现三个阻塞问题：并发恢复可撤销已经成功的提升并删除历史；普通修订缺少制品指导入口；从 Apply 返回 Explore 时缺少结构设计指导入口。审查前后 HEAD 一致，未修改项目文件。",
+      "findings": [
+        "CRITICAL [candidate-commands / Candidate promotion SHALL 保留 history 并原子替换 formal source: 已成功提升的模型和历史不得被竞争恢复撤销] — src/commands/candidate.ts:84–86、117–123 的 init 和 promote 都能启动恢复。src/core/candidate/promotion.ts:138–165、176–186、205–234 没有区分正在运行和已经中断的提升；src/core/model/transaction.ts:102–148 根据一次读取的 prepared journal 执行回滚，而另一个调用仍可在 235–239 行提交。用 HEAD 的 TypeScript 实现和纯内存文件系统控制交错：第二个调用读到 prepared 后暂停，第一个调用发布 committed，再让第二个调用完成恢复。第一个调用最终仍返回成功并在 promotion.ts:282–299 删除同名同字节活动来源，但 Formal 和本次 history 都不存在，Candidate 又成为活动状态。无竞争对照中 Formal、history 存在且 Candidate 已移除。此机制同时影响 init 与 promote 触发的恢复；首次提升已复现，已有 Formal 时同样进入恢复旧分区的路径。test/commands/candidate-promote.test.ts:197–219、311–368 分别覆盖活动 Record 写锁和已中断后的串行恢复，均不能判出正在提交的提升被另一 CLI 调用恢复。Recurs: 51fab2d51b663cac7e5f43793ac14924028fc484。此前修复解决了清理中断导致的历史误删，竞争恢复是同一保留保证下此前遗漏的机制。",
+        "CRITICAL [skill-generation / 阶段指导渐进开放: 普通 Propose 修订也须能从实际入口读取相应制品定义及 hook] — .pi/skills/xirang-propose/SKILL.md:61–93 将已有 Change 导向 .xirang/references/propose/revision.md:4–12；普通修订仅要求使用泛称的 artifact guidance，没有给出相应 reference 的读取入口及 Definition 先行要求。唯一明确的制品路径和读取顺序在 .xirang/references/propose/drafting.md:27–30、41，而该文件只在新建和复杂修订时加载。对普通修订可达的 common、Propose、revision、configuration/use、records、model 和 testing 指导执行 rg -n 'references/artifacts|Definition (first|before)'，无匹配。直接要求修改两个 Element 的超时、或 Apply 转交同一修改时，均可能跳过受影响的 semantic-delta、design、tasks、proposal 制品定义和相应 .before hook；新建、复杂修订路径正确，纯 Record 更新无需读取未写入的制品。test/core/templates/propose-template.test.ts:9–21、122–132、237–241 将完整起草路径用于制品检查，仅核对普通修订的校验命令，不能证明普通修订入口可达。",
+        "CRITICAL [explore-brainstorming / 仅在结构设计中应用项目拆分指导: 从 Apply 返回探索时仍须按需取得结构设计规则] — .pi/skills/xirang-apply-change/SKILL.md:24–28 直接加载 .xirang/references/explore/return.md:6–11。该入口提供模型导航、实验、裁决和 Record 指导，却没有在问题涉及新增 Element、改变 parent 或重组 sibling set 时加载配置的 decomposition 方法及模型写作指导。对 Apply、common、return 及其相关依赖执行 rg -n 'model/authoring\\.md|model/business-specification.md|--read decomposition'，无匹配。因此在新会话中从 Apply 的准备、实验或 Review 返回探索结构选项时，可能在缺少项目拆分方法及 .xirang/references/model/authoring.md:4–8 的层级约束下取得确认。独立 Explore 的 .pi/skills/xirang-explore/SKILL.md:28–36 和 Propose 的 .pi/skills/xirang-propose/SKILL.md:22–30 均有相应触发；纯行为问题不应加载拆分方法，现有返回路径的实验路由也已正确。test/core/workflow-installation.test.ts:1050–1059 只确认共享返回文件和 hook 可达，不能发现该条件依赖缺失。Recurs: 23c4aed1e10638d3b8bafcadc549f4c98a075cab。此前返回探索缺少实验路由已修复，本次是同一按需指导保证下另一项遗漏。"
+      ],
+      "recordedRevision": 7
     }
   ],
   "opt": null,

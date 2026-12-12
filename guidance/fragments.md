@@ -60,5 +60,8 @@ A business-specification Contract defines the target project's functional behavi
 ## coding-entry
 Before implementing, reviewing or optimizing code, read project-root file `.xirang/references/implementation/coding.md`.
 
+## artifact-write-entry
+Before writing each affected artifact, read its `.xirang/references/artifacts/<artifact-id>.md` (proposal, semantic-delta, design or tasks): Definition first, then Guidance and Template. Follow its before hook. Reuse current static guidance; skip untouched artifacts.
+
 ## artifact-doc-language-contract
 Before authoring, read `.xirang/references/configuration/use.md`.

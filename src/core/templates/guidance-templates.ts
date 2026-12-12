@@ -31,6 +31,7 @@ const sharedFragments = {
   'test-quality-entry': fragment('test-quality-entry'),
   'business-specification-standard-root': fragment('business-specification-standard-root'),
   'coding-entry': fragment('coding-entry'),
+  'artifact-write-entry': fragment('artifact-write-entry'),
   'artifact-doc-language-contract': fragment('artifact-doc-language-contract'),
 };
 const fragmentNames = Object.keys(sharedFragments);

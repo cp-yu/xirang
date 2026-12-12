@@ -16,7 +16,6 @@ import {
 import {
   promoteCandidate,
   requirePromotionWorkspace,
-  recoverPendingCandidatePromotions,
 } from '../core/candidate/promotion.js';
 
 function baselineFromOptions(options: { from?: string; fromPath?: string }): CandidateBaselineInput {
@@ -82,7 +81,6 @@ export function registerCandidateCommand(program: Command): void {
     .option('--from <kind>', 'Starting point: current or clean')
     .option('--from-path <path>', 'Use an explicit source directory carrying the four Semantic Model partitions')
     .action(async (options: { from?: string; fromPath?: string }) => {
-      await recoverPendingCandidatePromotions(process.cwd());
       await initializeCandidate(process.cwd(), baselineFromOptions(options));
     });
 

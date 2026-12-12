@@ -5,6 +5,7 @@ import { removeRecordIfIdentical } from '../record/workspace.js';
 import { checkedHistoryDirectory, pathExists as exists } from '../promotion-paths.js';
 import { assertRegularDirectories } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
+import { withWriteClaim } from '../write-claim.js';
 import { compareUtf8Bytes } from './canonical.js';
 import {
   applySemanticDirectoryTransaction,
@@ -174,8 +175,20 @@ export async function requirePromotionWorkspace(projectRootInput: string) {
 }
 
 export async function recoverPendingCandidatePromotions(projectRootInput: string): Promise<void> {
+  return withCandidateWrite(projectRootInput, async () => {});
+}
+
+/** Recovery and the subsequent write must own the same claim, including cleanup. */
+export async function withCandidateWrite<T>(projectRootInput: string, write: (root: string) => Promise<T>): Promise<T> {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = await requirePromotionWorkspace(projectRoot);
+  return withWriteClaim(xirangRoot, 'candidate', async () => {
+    await recoverPending(projectRoot, xirangRoot);
+    return write(projectRoot);
+  });
+}
+
+async function recoverPending(projectRoot: string, xirangRoot: string): Promise<void> {
   const entries = await fs.readdir(xirangRoot, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -207,8 +220,14 @@ export async function promoteCandidate(
   suppliedDigest: string,
   options: CandidatePromotionOptions = {},
 ): Promise<CandidatePromotionResult> {
-  const projectRoot = path.resolve(projectRootInput);
-  await recoverPendingCandidatePromotions(projectRoot);
+  return withCandidateWrite(projectRootInput, root => promoteReviewedCandidate(root, suppliedDigest, options));
+}
+
+async function promoteReviewedCandidate(
+  projectRoot: string,
+  suppliedDigest: string,
+  options: CandidatePromotionOptions,
+): Promise<CandidatePromotionResult> {
   const initial = await validateCandidateSnapshot(projectRoot);
   requireReviewedCandidate(initial, suppliedDigest, 'Candidate validation failed');
 

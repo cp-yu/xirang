@@ -1056,6 +1056,14 @@ describe('workflow installation planning', () => {
       expect(entry).not.toContain('explore/return.md');
       const reference = await fs.readFile(path.join(testDir, '.xirang/references/explore/return.md'), 'utf8');
       expect(reference).toContain('xirang hooks --read explore.before');
+      expect(reference).toContain('xirang config project --read decomposition');
+      for (const file of ['authoring', 'business-specification']) {
+        expect(reference).toContain(`.xirang/references/model/${file}.md`);
+      }
+      for (const file of ['drafting.md', 'revision.md']) {
+        const route = await fs.readFile(path.join(testDir, '.xirang', 'references', 'propose', file), 'utf8');
+        expect(route).toContain('.xirang/references/artifacts/<artifact-id>.md');
+      }
     });
   });
 
