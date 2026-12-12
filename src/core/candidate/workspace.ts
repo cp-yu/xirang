@@ -5,6 +5,7 @@ import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
+import { checkedHistoryDirectory } from './history.js';
 import { compareUtf8Bytes } from './canonical.js';
 
 export type CandidateBaselineInput =
@@ -180,8 +181,8 @@ async function listRegularFiles(root: string, prefix: string): Promise<{ files: 
   return { files, bytes };
 }
 
-async function historyStatus(xirangRoot: string): Promise<{ count: number; bytes: number }> {
-  const builds = path.join(xirangRoot, 'history', 'builds');
+async function historyStatus(projectRoot: string): Promise<{ count: number; bytes: number }> {
+  const builds = await checkedHistoryDirectory(projectRoot, 'builds');
   if (!await exists(builds)) return { count: 0, bytes: 0 };
   const entries = await fs.readdir(builds, { withFileTypes: true });
   const count = entries.filter((entry) => entry.isDirectory()).length;
@@ -206,7 +207,7 @@ export async function getCandidateStatus(projectRootInput: string): Promise<Cand
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
   await requireWorkspaceSetup(projectRoot);
-  const history = await historyStatus(xirangRoot);
+  const history = await historyStatus(projectRoot);
 
   if (!await exists(candidate)) {
     return {

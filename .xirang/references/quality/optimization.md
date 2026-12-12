@@ -5,11 +5,11 @@ Follow the output of `xirang hooks --read opt.before`.
 
 Complete the QUESTION gate in `.xirang/references/quality/review-findings.md` before choosing an Opt path, including on resumed or direct entry.
 
-If there is a wording ruling, read `.xirang/references/quality/wording-clarification.md`.
+For a ruling with actual wording or bound Record edits, read `.xirang/references/quality/wording-clarification.md`.
 
 ## Ordinary Opt
 
-Apply the first-baseline route before starting Ordinary Opt. Without a wording ruling, the baseline is the latest full-change PASS commit. If the intended baseline has neither basis, run the applicable checks and obtain full-change Review through Step 3. Incremental Review cannot establish the first Opt base. Then delegate a read-only inspection to a clean-context Optimizer. Assess its findings against the project goals, constraints, expected benefits, costs and risks. Authorize a group of worthwhile improvements or stop with reasons; you need not identify specific edits before requesting inspection.
+Apply the first-baseline route before starting Ordinary Opt. Use the latest full-change PASS commit when there are no revisions, including when a ruling confirms the reviewed reading without requiring edits. Verify that the intended state still matches that commit, ignoring Quality JSON bookkeeping. If the intended baseline has neither basis, run the applicable checks and obtain full-change Review through Step 3. Incremental Review cannot establish the first Opt base. Then delegate a read-only inspection to a clean-context Optimizer. Assess its findings against the project goals, constraints, expected benefits, costs and risks. Authorize a group of worthwhile improvements or stop with reasons; you need not identify specific edits before requesting inspection.
 
 After each implementation delivery, inspect the actual changes and verification evidence. Decide whether to continue with the current Optimizer, request a fresh-context inspection to reconsider potential opportunities, or stop. Keep further work within an explicit scope and use actual progress and expected value to guide continuation.
 

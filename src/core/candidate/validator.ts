@@ -5,7 +5,7 @@ import { parseDesignRecord } from '../record/document.js';
 import { recordTargetIssues } from '../record/structure.js';
 import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { MODEL_DIR_NAME } from '../model/paths.js';
+import { MODEL_DIR_NAME, PARTITION_KEEP_FILE } from '../model/paths.js';
 import {
   createSemanticDiff,
   semanticModelFingerprint,
@@ -163,6 +163,10 @@ async function validateRequiredDirectories(candidateRoot: string, diagnostics: C
   }
 }
 
+function isPlaceholder(relative: string): boolean {
+  return isPartitionFile(relative) && path.posix.basename(relative) === PARTITION_KEEP_FILE;
+}
+
 async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic[]): Promise<CandidateSnapshotFile[]> {
   const files: CandidateSnapshotFile[] = [];
 
@@ -174,6 +178,11 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
     if (!stat) return;
     if (stat.isSymbolicLink()) {
       diagnostics.push(diagnostic('CANDIDATE_SYMLINK', relative || '.', 'Candidate source SHALL NOT contain symlinks.'));
+      return;
+    }
+    // Formal readers ignore hidden paths. Only inert placeholders may be reviewed there.
+    if (path.posix.basename(relative).startsWith('.') && !(stat.isFile() && isPlaceholder(relative))) {
+      diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Hidden Candidate entries cannot represent semantic units.'));
       return;
     }
     if (stat.isDirectory()) {
@@ -190,7 +199,6 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
       }
       for (const raw of entries) {
         const name = raw.toString();
-        if (name.startsWith('.') && relative !== RECORDS_DIRECTORY) continue;
         if (Buffer.isBuffer(raw) && !raw.equals(Buffer.from(name))) {
           diagnostics.push(diagnostic('NON_UTF8_UNIT_PATH', relative || '.', `Invalid UTF-8 filename (bytes: ${raw.toString('hex')}).`));
           continue;
@@ -232,6 +240,7 @@ function validateLayout(files: CandidateSnapshotFile[], diagnostics: ChangeDiagn
 
 function validateText(files: CandidateSnapshotFile[], diagnostics: ChangeDiagnostic[]): void {
   for (const file of files) {
+    if (isPlaceholder(file.path)) continue;
     for (const issue of inspectCanonicalText(file.bytes)) {
       // The source is the exact Record snapshot, not a Candidate unit to normalize.
       if (isRecordSource(file.path) && issue !== 'utf8') continue;
@@ -310,7 +319,7 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
 
 function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
   return parseSemanticModelFiles(
-    files.filter(file => isPartitionFile(file.path)).map(file => [file.path, file.bytes.toString('utf8')] as const),
+    files.filter(file => isPartitionFile(file.path) && !isPlaceholder(file.path)).map(file => [file.path, file.bytes.toString('utf8')] as const),
   );
 }
 

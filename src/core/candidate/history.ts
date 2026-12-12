@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
-import { RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
+import { assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { modelRoot } from '../model/paths.js';
 import { SEMANTIC_PARTITIONS } from '../model/transaction.js';
@@ -31,6 +31,22 @@ export function createCandidateHistoryRelativePath(now: Date, reviewDigest: stri
   return `${XIRANG_DIR_NAME}/history/builds/${buildId(now, reviewDigest)}`;
 }
 
+export async function checkedHistoryDirectory(
+  projectRoot: string,
+  area: 'builds' | 'recovery',
+  id?: string,
+): Promise<string> {
+  const workspace = path.join(projectRoot, XIRANG_DIR_NAME);
+  const history = path.join(workspace, 'history');
+  const directories = [projectRoot, workspace, history, path.join(history, area)];
+  if (id !== undefined) {
+    if (!/^[a-zA-Z0-9._-]+$/.test(id) || id === '.' || id === '..') throw new Error('Invalid Candidate history ID.');
+    directories.push(path.join(history, area, id));
+  }
+  await assertRegularDirectories(directories, 'INVALID_CANDIDATE_PATH', 'Candidate history', true);
+  return directories.at(-1)!;
+}
+
 export async function reserveCandidateHistory(
   projectRoot: string,
   reviewDigest: string,
@@ -43,9 +59,8 @@ export async function reserveCandidateHistory(
     throw new Error(`Invalid Candidate history path: ${relativePath}`);
   }
   const id = path.posix.basename(relativePath);
-  const buildsRoot = path.join(projectRoot, XIRANG_DIR_NAME, 'history', 'builds');
-  const directory = path.join(projectRoot, ...relativePath.split('/'));
-  await fs.mkdir(buildsRoot, { recursive: true });
+  const directory = await checkedHistoryDirectory(projectRoot, 'builds', id);
+  await fs.mkdir(path.dirname(directory), { recursive: true });
   await fs.mkdir(directory, { recursive: false });
 
   try {

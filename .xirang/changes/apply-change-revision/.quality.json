@@ -6,8 +6,24 @@
   },
   "schemaVersion": 5,
   "changeId": "apply-change-revision",
-  "revision": 1,
-  "reviews": [],
+  "revision": 2,
+  "reviews": [
+    {
+      "reviewKind": "full-change",
+      "commit": "23c4aed1e10638d3b8bafcadc549f4c98a075cab",
+      "result": "FAIL",
+      "summary": "已审查 G1–G6 和六项设计决定。阶段授权、结构比对、Record Coverage 退役及原名快照的基本路径符合目标。发现六项阻塞问题，涉及返回探索、普通修订、无改动裁决、Candidate 摘要、历史路径和提升后核实。审查期间 HEAD 未变，工作区干净。按用户裁定，未要求三个指定契约进行 4+N 格式重构。",
+      "findings": [
+        "CRITICAL [skill-generation / 阶段指导渐进开放: 返回 Explore 时执行实验前加载实验路由] — 从 Propose 或 Apply 返回探索时，.xirang/references/explore/return.md:6–11 直接安排实验，却没有要求加载 experiments/routing.md。独立 Explore 的 .pi/skills/xirang-explore/SKILL.md:61 正确要求加载，Apply 实施循环也在 .xirang/references/apply/implementation.md:13–15 保留该要求。返回入口可在尚未加载实施指导时触发，因而遗漏实时参与实验的输出落盘及摘要读取规则。git grep -n 'experiments/routing.md' HEAD -- .xirang/references/explore/return.md .pi/skills/xirang-{propose,apply-change,common}/SKILL.md 无匹配。明确选项直接裁决、无需实验的返回路径及独立探索入口均已核对。",
+        "CRITICAL [post-propose-validation / 收尾确定性校验门禁: 普通修订的错误处理及复检上限] — .pi/skills/xirang-propose/SKILL.md:63–87 将普通修订导向 revision.md，完整 closing.md 只供新建或复杂修订读取。.xirang/references/propose/revision.md:6–8 正确要求普通校验并阻止带错误交接，却没有规定最多修复一轮、复检一次、残留错误报告及修复后重查受影响语义。任务覆盖警告的补齐或说明责任也只在 .xirang/references/propose/closing.md:13–14 明确。git grep -inE 'fix at most|recheck once|coverage warning|unreferenced Delta' HEAD -- .pi/skills/xirang-propose/SKILL.md .xirang/references/propose/revision.md '.xirang/references/records/*.md' 无匹配。普通修订可能反复修复或只披露任务缺口而不处理。新建及复杂修订的完整收尾具备这些规则。",
+        "CRITICAL [apply-quality-integration / Edge Cases and Exception Handling: 无实际修改时不制造澄清提交] — 当 full-change PASS 的 QUESTION 已有明确裁决，且现有 Contract、Plan 和 Record 已完整表达该裁决时，.xirang/references/quality/review-findings.md:12 正确要求保持制品不变，却仍将已审读法导向措辞路径。.xirang/references/quality/optimization.md:8–12 和 wording-clarification.md:4–12、18–27 对有措辞裁决的情况要求存在已验证的后代提交 B，无此提交时没有以 A 继续普通 Opt 的分支，并明确禁止回到 A。src/core/quality/engine.ts:246–249 也拒绝 A 等于 B 的 clarification。因此这一合法无改动情况会停滞或诱使制造提交。实际更新绑定 Record 或措辞后采用 B、扩大承诺后重新 Review、完全没有措辞裁决时采用 A 的路径均已核对。",
+        "CRITICAL [candidate-commands / Candidate validation SHALL 确定性且只读: 拒绝未允许的根文件并绑定所有 Candidate 文件] — src/core/candidate/validator.ts:184–218 在 records 以外跳过全部点号开头的目录项，导致这些文件既未接受布局检查，也未进入 src/core/candidate/digest.ts:18–35 的摘要输入。使用提交中的 TypeScript 和已有合法 Candidate fixture 做只读内存目录模拟，加入根目录 .draft.md 或 elements/.draft.md 均得到 valid=true，摘要与原版完全相同。普通根文件 notes.md 被正确拒绝，records/.draft.md 也被正确拒绝。相同遍历逻辑还会漏掉其他分区的隐藏项。现有 test/commands/candidate-validate.test.ts:91–106、134–158 仅覆盖 records 内隐藏项、旧根文件及合法快照变化，无法发现上述回归。提升的重复校验复用同一遍历结果，不能弥补此遗漏。",
+        "CRITICAL [deterministic-operations / 隔离受控文件路径: Build 历史快照不得通过链接离开受管根] — src/core/candidate/history.ts:42–56 仅检查历史路径字符串并递归创建 buildsRoot，未核实既有 history 和 builds 祖先是否为真实目录。src/core/candidate/promotion.ts:175–180、250–260 的上游检查只覆盖项目根和 .xirang。若项目已有指向其他目录的 history 或 builds 链接，普通目录创建和后续写入会沿该目录解析，无法保证原名快照留在受管根内。Candidate 读取祖先检查、records 内链接拒绝和活动来源清理检查均已核对，分别见 validator.ts:169–181、323–366 及 record/workspace.ts:325–334。未执行真实写入复现。现有历史测试 test/core/candidate-history.test.ts:27–56 验证正常历史内容，未覆盖该路径条件。",
+        "CRITICAL [semantic-model-build / 复制记录来源后确认精确 Candidate: 提升后核实 history 与来源清理结果] — .xirang/references/build/promotion.md:9–14 要求检查 Candidate、正式分区、模型合法性和活动来源清理结果，没有要求核实本次 history 中原名快照及其字节。git grep -n 'history' HEAD -- .xirang/references/build/promotion.md 无匹配。.pi/skills/xirang-build/SKILL.md:46–51 和 .xirang/references/build/review.md:53 只描述历史保留结果。src/commands/candidate.ts:122–124 已提供 historyPath，src/core/candidate/promotion.ts:273–278 的回读仅验证 previous model。即使历史快照缺失或内容不一致，按现有生成工作面完成所有列明检查后仍可报告 Build 完成。test/integration/record-workflow.test.ts:240–279 已证明正常 LF、CRLF 历史字节保留，但不能建立运行时提升后的核实义务。确认前与确认后的活动来源比对均已在生成工作面核对。"
+      ],
+      "recordedRevision": 2
+    }
+  ],
   "opt": null,
   "seal": null
 }

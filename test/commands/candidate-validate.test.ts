@@ -100,6 +100,28 @@ describe('Candidate validation', () => {
     await expect(promoteCandidate(root, before.reviewDigest!)).rejects.toThrow();
   });
 
+  it.each(['.draft.md', 'elements/.draft.md', 'views/.draft/unit.md'])('rejects unreviewed hidden entries at %s', async name => {
+    const before = await validateCandidate(root);
+    const file = path.join(candidate, name);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, 'draft\n');
+    const result = await validateCandidate(root);
+    expect(result.valid).toBe(false);
+    expect(result.reviewDigest).toBeUndefined();
+    await expect(promoteCandidate(root, before.reviewDigest!)).rejects.toThrow(/validation failed/);
+  });
+
+  it('includes existing partition placeholders in the digest without parsing them as units', async () => {
+    const before = await validateCandidate(root);
+    const placeholder = path.join(candidate, 'views', '.gitkeep');
+    await fs.writeFile(placeholder, '');
+    const after = await validateCandidate(root);
+    expect(after.valid).toBe(true);
+    expect(after.reviewDigest).not.toBe(before.reviewDigest);
+    await fs.writeFile(placeholder, 'keep\n');
+    await expect(promoteCandidate(root, after.reviewDigest!)).rejects.toThrow(/digest mismatch/);
+  });
+
   it.each(['record-source.md', 'record-coverage.json'])('rejects retired root file %s', async name => {
     await fs.writeFile(path.join(candidate, name), 'legacy\n');
     expect((await validateCandidate(root)).diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_FILE_UNEXPECTED', path: name }));

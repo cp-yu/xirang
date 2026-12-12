@@ -22,6 +22,7 @@ import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
 import { validateSemanticModel } from '../model/validator.js';
 import {
+  checkedHistoryDirectory,
   createCandidateHistoryRelativePath,
   reserveCandidateHistory,
   type CandidateHistoryReservation,
@@ -98,13 +99,7 @@ async function preserveRecoveredCandidate(
   stagingRoot: string,
   source: string,
 ): Promise<void> {
-  const recoveryRoot = path.join(
-    projectRoot,
-    XIRANG_DIR_NAME,
-    'history',
-    'recovery',
-    path.basename(stagingRoot),
-  );
+  const recoveryRoot = await checkedHistoryDirectory(projectRoot, 'recovery', path.basename(stagingRoot));
   await fs.mkdir(recoveryRoot, { recursive: true });
   const target = path.join(recoveryRoot, 'candidate');
   if (await exists(target)) {
@@ -152,11 +147,11 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
     throw new Error(`Invalid Candidate promotion recovery marker: ${stagingRoot}`);
   }
 
+  const historyDirectory = await checkedHistoryDirectory(projectRoot, 'builds', path.posix.basename(marker.historyPath));
   const semanticJournal = path.join(stagingRoot, SEMANTIC_DIRECTORY_JOURNAL);
   const semanticState = await exists(semanticJournal)
     ? await recoverSemanticDirectoryTransaction(projectRoot, stagingRoot)
     : 'rolled-back';
-  const historyDirectory = path.join(projectRoot, ...marker.historyPath.split('/'));
   try {
     if (semanticState === 'rolled-back') {
       await restoreFrozenCandidate(

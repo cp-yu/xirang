@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { writeProjectModel } from '../helpers/model-fixture.js';
-import { initializeCandidate } from '../../src/core/candidate/workspace.js';
+import { getCandidateStatus, initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import { createRecord } from '../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
@@ -22,6 +22,20 @@ describe('Candidate build history', () => {
 
   afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it.each(['history', 'history/builds'])('refuses a linked %s before reading or writing history', async name => {
+    await initializeCandidate(root, { kind: 'current' });
+    const { reviewDigest } = await validateCandidate(root);
+    const external = path.join(root, 'outside');
+    const link = path.join(root, '.xirang', name);
+    await fs.mkdir(external);
+    await fs.mkdir(path.dirname(link), { recursive: true });
+    await fs.symlink(external, link, process.platform === 'win32' ? 'junction' : 'dir');
+    await expect(promoteCandidate(root, reviewDigest!)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    expect(await fs.readdir(external)).toEqual([]);
+    expect((await validateCandidate(root)).reviewDigest).toBe(reviewDigest);
+    await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
   });
 
   it('retains every successful build history entry', async () => {
