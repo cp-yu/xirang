@@ -150,7 +150,7 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
       case 'trailing-whitespace': fragment = tail.match(/^[ \t]+/)?.[0]; break;
       case 'unicode-nfc': fragment = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
         .segment(text).containing(text.length - tail.length)?.segment; break;
-      case 'final-newline': fragment = text.match(/(?:\r?\n)+$|[^\r\n]+$/)?.[0]; break;
+      case 'final-newline': fragment = text.match(/[\r\n]+$|[^\r\n]+$/)?.[0]; break;
     }
     result.repair = artifactRepair(fragment, file === 'build.md' ? BUILD_TEMPLATE : modelRepairTemplate(result, text, false));
   }

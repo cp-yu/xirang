@@ -500,6 +500,21 @@ describe('Candidate validation', () => {
     expect(issue).toMatchObject({ location: { line, column, offset }, repair: { fragment } });
   });
 
+  it.each([
+    ['scope\r\nnext\r', '\r'], ['scope\r', '\r'], ['scope\n\r\n\r', '\n\r\n\r'],
+    ['scope\n\n', '\n\n'], ['\r\r', '\r\r'], ['scope\rnext', 'next'], ['', undefined],
+  ])('retains final newline evidence across Candidate files for %j', async (source, fragment) => {
+    const files = ['build.md', 'elements/project.root.md', 'metamodel/k.md', 'relationships/r.yaml', 'views/v.md'];
+    for (const file of files) await fs.writeFile(path.join(candidate, file), source);
+    const { diagnostics } = await validateCandidate(root);
+    for (const file of files) {
+      const issue = diagnostics.find(item => item.path === file && item.code === 'FINAL_NEWLINE');
+      expect(issue?.repair, file).toMatchObject({ agentPrompt: expect.any(String), template: expect.any(String) });
+      expect.soft(issue?.repair?.fragment, file).toBe(fragment);
+      if (source === 'scope\r\nnext\r') expect(issue?.location).toEqual({ line: 3, column: 1, offset: 12 });
+    }
+  });
+
   it('reports canonical text failures without modifying any observed bytes', async () => {
     await fs.writeFile(path.join(candidate, 'build.md'), Buffer.from('scope  \r\n'));
     const before = await readTree(candidate);

@@ -239,3 +239,4 @@
 - [x] [code_fix] 模型格式错误统一传递片段起始行，覆盖 REMOVED 额外字段和非法正文等分支。
 - [x] [code_fix] 空或仅含注释的声明只引用可核实的起始分隔符并标注不确定范围。
 - [x] [code_fix] Candidate 规范文本诊断在裸 CR 及混合换行下保持行列与原始字节偏移一致。
+- [x] [code_fix] Candidate 的 FINAL_NEWLINE 按实际末尾换行序列提供原文，验证裸 CR、混合换行、普通文本和空文件。
