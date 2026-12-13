@@ -17,11 +17,7 @@ export function registerDeltaCommand(program: Command): void {
         const diagnostics: ModelDiagnostic[] = [];
         // The submitted text is a complete model unit. Keep any decode error in one writeback response.
         const text = decodeSemanticFiles(new Map([['stdin', Buffer.concat(chunks)]]), diagnostics, 'formal', () => undefined).get('stdin');
-        if (text === undefined) {
-          const issue = diagnostics[0];
-          if (issue.repair) issue.repair.agentPrompt += ' Submit the complete UTF-8 text via xirang delta writeback <change> --source <path> --json on stdin.';
-          throw new WritebackError('INVALID_INPUT', issue.message, diagnostics);
-        }
+        if (text === undefined) throw WritebackError.invalidInput(diagnostics[0].message, diagnostics);
         const result = await writebackExpectedModel(process.cwd(), change, options.source, text);
         if (result.ignoredChanges.length) console.log(JSON.stringify({ ignoredChanges: result.ignoredChanges }));
       } catch (error) {

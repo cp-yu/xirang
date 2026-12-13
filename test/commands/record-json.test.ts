@@ -235,6 +235,25 @@ describe('Record results and diagnostics', () => {
     expect(read.stderr + result.stderr).not.toContain('private');
   });
 
+  it.each(['\n', '\r\n', '\r'])('reports a missing Record closing delimiter without guessing the payload boundary (%j)', eol => {
+    const header = recordTemplate('document').split('\n').slice(0, 3);
+    const body = ['context: change', 'entries:', '  - identity: sample', '    content: private'];
+    for (const parse of [parseDesignRecord, parseRecordRouting]) {
+      for (const ending of ['', eol]) {
+        const bytes = Buffer.from([...header, ...body].join(eol) + ending);
+        let failure;
+        try { parse(bytes, 'sample.md'); } catch (error) { failure = error; }
+        expect(failure).toMatchObject({ message: 'sample.md: Frontmatter is missing its closing delimiter',
+          repair: { agentPrompt: expect.stringContaining('xirang record repair'), template: recordTemplate('document') } });
+        expect(failure).not.toHaveProperty('repair.fragment');
+      }
+      const known = Buffer.from([...header, 'schemaVersion: 4 # private', ...body].join(eol));
+      expect(() => parse(known, 'sample.md')).toThrow(expect.objectContaining({
+        message: expect.stringContaining('sample.md:4'), repair: expect.objectContaining({ fragment: 'schemaVersion: 4' }),
+      }));
+    }
+  });
+
   it.each([[0, '--- '], [0, '--- # private'], [3, '--- # private'], [3, '---oops # private']] as const)(
     'retains only the damaged Record delimiter at index %i for %j', (index, marker) => {
       const lines = recordTemplate('document').split('\n');

@@ -86,6 +86,23 @@ describe('Expected Model text writeback', () => {
     }] });
   });
 
+  it.each([
+    ['definition: [bad', 4], ['definition: 21', 4], ['### Section:', 7],
+  ] as const)('identifies stdin and the retry command for %s', async (fragment, line) => {
+    const text = ['---', 'entity: element-declaration', 'identity: item', line === 4 ? fragment : 'definition: valid',
+      '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
+      { cwd: root, input: text, encoding: 'utf8', timeout: 10_000 });
+    expect(result).toMatchObject({ status: 1, stdout: '' });
+    expect(await fs.readFile(source, 'utf8')).toBe(original);
+    const { code, diagnostics } = JSON.parse(result.stderr);
+    expect(code).toBe('INVALID_INPUT');
+    expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
+      fragment, template: expect.stringContaining('## Specification'), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
+    }) }));
+  });
+
   it('accepts an explicitly encoded replacement character in a definition', async () => {
     const target = await expected();
     target.declaration.definition = 'Literal \uFFFD character.';

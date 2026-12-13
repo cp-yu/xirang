@@ -8,7 +8,7 @@ import type { DeltaEntry, Operation } from './model/delta.js';
 import { renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
 import { parseUnit, readDeltaFiles } from './model/parser.js';
 import { serializeContract, serializeSemanticModel } from './model/serializer.js';
-import type { ModelElement, Section } from './model/types.js';
+import type { ModelDiagnostic, ModelElement, Section } from './model/types.js';
 import { validateTaskStructure } from './parsers/task-structure.js';
 import { canonicalJson } from './semantic-diff.js';
 import { Validator } from './validation/validator.js';
@@ -16,6 +16,13 @@ import { validateChangeName } from '../utils/change-utils.js';
 import { getActiveChangeIds } from '../utils/item-discovery.js';
 
 export class WritebackError extends Error {
+  static invalidInput(message: string, diagnostics: ModelDiagnostic[]) {
+    for (const issue of diagnostics) {
+      if (issue.repair) issue.repair.agentPrompt += ' Submit the complete UTF-8 text via xirang delta writeback <change> --source <path> --json on stdin.';
+    }
+    return new WritebackError('INVALID_INPUT', message, diagnostics);
+  }
+
   constructor(readonly code: string, message: string, readonly diagnostics: unknown[] = []) {
     super(message);
   }
@@ -115,16 +122,16 @@ export async function writebackExpectedModel(
   if (!input.ok) {
     const issue = { level: 'ERROR' as const, code: input.code, message: input.message, path: 'stdin' };
     attachModelRepair(issue, text, false);
-    fail('INVALID_INPUT', input.message, [issue]);
+    throw WritebackError.invalidInput(input.message, [issue]);
   }
   const existingFields = { entity: 'element-declaration', ...expected.declaration };
   const ignoredChanges = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]
     .filter(key => key !== 'definition' && !same(input.data[key], existingFields[key as keyof typeof existingFields]));
-  const parsed = parseUnit(sourcePath, { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
+  const parsed = parseUnit('stdin', { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
   if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'ERROR')) {
     const issues = Array.isArray(parsed) ? parsed : parsed.diagnostics;
     for (const issue of issues) attachModelRepair(issue, text, false);
-    fail('INVALID_INPUT', '目标文本无法解析。', issues);
+    throw WritebackError.invalidInput('目标文本无法解析。', issues);
   }
   const edited = parsed.element;
   const base = current.base.model.elements.find(element => element.declaration.identity === identity);

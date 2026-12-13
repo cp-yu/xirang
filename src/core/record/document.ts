@@ -217,10 +217,13 @@ function readHeader(content: string, location: string) {
       failure.repair = artifactRepair(marker.fragment, template, REPAIR_USAGE, 'uncertain');
       throw failure;
     }
-    if (lines[0] !== '---' || delimiter < 0) {
+    if (lines[0] !== '---') throw recordFormatError(error, content, location, template, REPAIR_USAGE, 1, 1);
+    if (delimiter < 0) {
       const body = lines.findIndex(line => /^schemaVersion:/.test(line));
-      const line = lines[0] !== '---' ? 1 : body > 0 ? body + 1 : lines.length;
-      throw recordFormatError(error, content, location, template, REPAIR_USAGE, line, line);
+      if (body > 0) throw recordFormatError(error, content, location, template, REPAIR_USAGE, body + 1, body + 1);
+      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', location + ': ' + (error as Error).message);
+      failure.repair = artifactRepair(undefined, template, REPAIR_USAGE);
+      throw failure;
     }
     throw recordFormatError(error, content, location, template, REPAIR_USAGE, 2, delimiter);
   }
@@ -306,7 +309,9 @@ export function parseRecordRouting(bytes: Buffer, location = 'Record'): DesignRe
   // With a missing closing delimiter, stop at the payload boundary for diagnostics.
   const rest = raw.slice(opening?.[0].length);
   const boundary = opening && (closingDelimiter.exec(rest) ?? /^(?:---|schemaVersion:)[^\r\n]*/m.exec(rest));
-  const end = opening && boundary ? opening[0].length + boundary.index + boundary[0].length : raw.split(/\r|\n/, 1)[0].length;
+  // Keep the opening newline even if there is no reliable end to the header.
+  const end = opening ? opening[0].length + (boundary ? boundary.index + boundary[0].length : 0)
+    : raw.split(/\r|\n/, 1)[0].length;
   return readHeader(decodeRecord(bytes.subarray(0, end), location), location).metadata;
 }
 
