@@ -1,38 +1,36 @@
 ---
 entity: element-declaration
 identity: quality-writeback
-kind: element
+kind: capability-specification
 parent: quality
 title: Quality Writeback
-definition: Quality Writeback 是 Quality opinion 与 Seal 声明的唯一持久化能力，负责单一 Git-tracked JSON record 的原子更新、CAS revision 与 Review/Opt 历史保留。它不修改 `tasks.md`、不保存代码快照或测试输出、不维护额外 log/evidence 文件；修正与任务状态由主 Agent 处理。
+definition: Quality Writeback 以每个 Change 的单一受管 JSON 原子保存基线、独立意见、澄清、优化处置及 Seal，保留基于提交与范围的评估历史，不管理任务进度。
 ---
 
 ## Specification
 
-### Section: CRITICAL 不一致触发回写
+### Section: Scope and Non-goals
 
-当 Review 发现 CRITICAL 级 spec-code 不一致时，Reviewer SHALL 在 Review opinion 中报告证据与 Required Corrections。Quality/CLI SHALL NOT 自动取消 `tasks.md` 中的 `[x]` 或写入修正清单；主 Agent 判断问题后自行处理代码、任务状态及所需制品更新，并为修正提交新 Git commit 后重新 Review。
+Quality SHALL 仅通过 CLI 原子维护每个 Change 的单一 Git 跟踪文件 .xirang/changes/<change>/.quality.json。实现历史与恢复由 Git 承担，不保存代码快照、manifest、执行进度、原始测试输出或平行日志。
 
-### Section: Required Corrections 清单生成
+### Section: Business Logic
 
-Review opinion SHALL 保留结构化 findings 与 Required Corrections，供主 Agent 判断和处理。主 Agent SHALL 决定是否将修正加入或更新 `tasks.md`，并负责修复及其提交；Quality/CLI 不根据 severity 推断任务是否完成，不自动追加 task checkbox，也不替代主 Agent 判断 `artifact_fix` 或 `code_fix` 的实际处理。
+记录 SHALL 保留 schemaVersion 作为格式标识、Change 身份、实施基线、逐条独立 Review 与澄清历史、Opt 意见历史或未执行理由及单一当前 Seal。每条 Review 保留上下文、维度与对象、提交、结果、摘要及结构化 findings；CRITICAL 不一致由 Reviewer 报告证据和所需修正，主 Agent 判断并维护任务、提交修正并安排复审，CLI 不变更复选框或代判任务完成。Opt 以实际起止提交关联，空交付不覆盖既往义务。Seal 记录提交、可运行和预期通过声明、验证范围与评估。
 
-### Section: 状态快照持久化
+写入按 Change 互斥，在锁内重读、复核适用前提、合并追加，以同目录临时文件及原子 rename 替换。不同范围或提交的有效意见不相互覆盖，不因另一意见先写入而失效。没有业务修订号、意见序号、替代计数器、委派清单或轮次回执；历史依据 Git 与原始意见，不按完成或写入先后判断覆盖。Node.js path API 定位，Windows、macOS、Linux 同等保护。
 
-每个 Change SHALL 仅以 .xirang/changes/<change>/.quality.json 持久化 Quality。记录包含 schemaVersion: 5、Change identity、单调递增 revision、Review opinions、Opt 处置/意见及当前 Seal；每条 Review/Opt opinion 有正整数 recordedRevision，等于写入它的成功事务 revision，不大于记录 revision。每次成功写入全局 revision 增加一，失败不增加；CLI 在同一锁、CAS、原子事务内分配并保存序号，调用方不传意见序号。多条 Opt 在同事务共享 recordedRevision，按数组保留顺序；跨事务先后用 revision，不新增时间戳或独立计数器。
+### Section: Edge Cases and Exception Handling
 
-CLI SHALL 校验意见序号与记录 revision 的一致性及各历史数组的顺序，不接受缺失、非法或越界序号。使用 Node.js path API 定位、同目录临时文件与原子 rename 写入；CAS 冲突保留原文件。Windows、macOS、Linux 同样保留历史和事务原子性。v4 及更早格式保持原字节并明确拒绝，不转换为 v5。
+锁冲突、重查不符或提交写入失败 SHALL 保留原记录，不落部分意见；重试须从现有文件重核。已有交付不得用 not_performed 清除。不支持的格式拒绝并保留字节；缺 .quality.json 即无记录。不读取、迁移、轮换、改写或清除 .quality-state.json、.quality-log.jsonl、.quality-lock、.quality-evidence/ 或历史归档，保留既有忽略规则。
 
-### Section: append-only 历史日志
+### Section: Key Acceptance Cases
 
-Review opinion 与已记录的 Opt opinions SHALL 按追加历史保留在同一 JSON 中，不另建 append-only event log 或重复全量 snapshot。新 opinion 不得覆盖既有 opinion；当前 Seal 是单一声明字段。提交旧 revision 时 SHALL 拒绝更新，不得静默覆盖并发写入。
+以下场景 SHALL 以Quality Writeback 的实际输入与结果判定。
 
-已交付 Opt 历史 SHALL NOT 通过改写 not_performed 清除；无变更交付追加真实意见，也保留此前累计审查义务。
+#### Acceptance Case: 交错提交
 
-### Section: 质量记录的受控轮换
+A 派生 B1、B2、B3，在 B2 完成时从 B2 派生 C。按 B2、C、B1、B3 或其他顺序返回，四条有效意见都能追加。B3 PASS 不冲掉 B1 FAIL，B1 晚到也不能单凭顺序否定 C。
 
-新协议 SHALL NOT 提供旧记录迁移或轮换：不读取、不转换、不重写、不删除 `.quality-state.json`、`.quality-log.jsonl`、`.quality-lock`、`.quality-evidence/` 或历史归档。既有 `.gitignore` 规则与旧文件保持原样。没有 `.quality.json` 时按新协议记录缺失处理，不把旧 Review、Opt、测试或 Checkpoint 记录解释为新协议证据。
+#### Acceptance Case: 互斥保护
 
-### Section: 必要持久化边界
-
-Quality JSON SHALL 仅持久化 Review opinions 历史、Opt opinions 或明确不做 Opt 的理由，以及当前 Seal 声明和 CAS revision。Review 与 Opt opinions 按其确认的 Git commit 关联；Seal 记录主 Agent 声明的 commit、`canRun`、`testsExpectedToPass`、测试范围和 assessment。CLI 不持久化委托进度、代码 manifest、恢复位置、测试输出、重复状态快照或泛化操作日志；代码修改、失败尝试和恢复由 Git 承载。
+Windows 和 POSIX 两个写入者竞争，成功操作不丢失；冲突方重读后仍可追加独立有效意见，原子替换失败不留下半条意见。

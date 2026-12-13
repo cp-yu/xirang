@@ -176,13 +176,4 @@ describe('apply change workflow template', () => {
     expect(preparation).toContain('--contract');
     expect(preparation).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });
-
-  it('renders both Required Correction type tokens in implementation guidance', () => {
-    const apply = getApplyChangeSkillTemplate();
-    const discipline = workflowReference(apply, 'apply/implementation');
-
-    for (const correctionType of ['`[code_fix]`', '`[artifact_fix]`']) {
-      expect(discipline).toContain(correctionType);
-    }
-  });
 });

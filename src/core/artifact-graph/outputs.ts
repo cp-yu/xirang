@@ -20,7 +20,7 @@ export function resolveArtifactOutputs(changeDir: string, generates: string): st
   if (!isGlobPattern(generates)) {
     const fullPath = path.join(changeDir, generates);
     try {
-      return fs.statSync(fullPath).isFile()
+      return fs.lstatSync(fullPath).isFile()
         ? [FileSystemUtils.canonicalizeExistingPath(fullPath)]
         : [];
     } catch {

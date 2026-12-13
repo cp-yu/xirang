@@ -1,22 +1,23 @@
+import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
+import { isDeepStrictEqual } from 'node:util';
 import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
-import { readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
+import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
+import { frontmatterDelimiters, normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
+import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
 import { validateExplorationId, validateRecordSlug } from './paths.js';
-import type { DesignRecordDocument, DesignRecordMetadata, DesignRecordPayload, RecordEntry, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
+import type { DesignRecordDocument, DesignRecordMetadata, DesignRecordPayload, RecordEntry, RecordPatch, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
 
+const RECORD_SCHEMA_VERSION = 4;
+const RECORD_ENTITY = 'confirmed-design-record';
 const BASELINE_OPEN = '<!-- XIRANG:SEMANTIC_MODEL_BASELINE';
 const BASELINE_CLOSE = '-->';
 const IDENTITY = /^[A-Za-z0-9._-]+$/;
 
-export class RecordDocumentError extends Error {
-  constructor(public readonly code: string, message: string) {
-    super(message);
-    this.name = 'RecordDocumentError';
-  }
-}
+export { RecordDocumentError };
 
-export function fail(code: string, message: string): never {
-  throw new RecordDocumentError(code, message);
+export function fail(code: string, message: string, ...field: (string | number)[]): never {
+  throw new RecordDocumentError(code, message, field);
 }
 
 export function record(value: unknown, label: string): Record<string, unknown> {
@@ -25,8 +26,8 @@ export function record(value: unknown, label: string): Record<string, unknown> {
 }
 
 export function exactKeys(value: Record<string, unknown>, allowed: readonly string[], label: string): void {
-  const extras = Object.keys(value).filter(key => !allowed.includes(key));
-  if (extras.length) fail('INVALID_PAYLOAD', `${label} contains unknown fields: ${extras.join(', ')}`);
+  const extras = Object.keys(value).filter(key => !allowed.includes(key)).map(key => diagnosticKey(value, key));
+  if (extras.length) fail('INVALID_PAYLOAD', `${label} contains unknown fields: ${extras.join(', ')}`, extras[0]);
 }
 
 function text(value: unknown, label: string): string {
@@ -40,8 +41,12 @@ export function identity(value: unknown, label: string): string {
   return result;
 }
 
-function unique(values: string[], label: string): void {
-  if (new Set(values).size !== values.length) fail('DUPLICATE_IDENTITY', `${label} contains duplicate identities`);
+function unique(values: string[], label: string, ...field: string[]): void {
+  const seen = new Set<string>();
+  for (const [i, value] of values.entries()) {
+    if (seen.has(value)) fail('DUPLICATE_IDENTITY', `${label} contains duplicate identities`, i, ...field);
+    seen.add(value);
+  }
 }
 
 type StructureKey = keyof RecordStructure;
@@ -62,7 +67,7 @@ export const STRUCTURE_KEY_FIELDS: Record<StructureKey, readonly string[]> = {
 
 function identityList(value: unknown, label: string): string[] {
   if (!Array.isArray(value)) fail('INVALID_PAYLOAD', `${label} must be an array`);
-  const result = value.map(item => identity(item, label));
+  const result = value.map((item, i) => atRecordField([i], () => identity(item, label)));
   unique(result, label);
   return result;
 }
@@ -92,15 +97,15 @@ export function structureKey(type: StructureKey, item: Record<string, unknown>):
 export function normalizeStructureItem(type: StructureKey, raw: unknown, extraKeys: readonly string[] = []): Record<string, unknown> {
   const item = record(raw, type);
   exactKeys(item, [...STRUCTURE_FIELDS[type], 'removed', ...extraKeys], type);
-  if ('removed' in item && item.removed !== true) fail('INVALID_PAYLOAD', `${type}.removed must be true when present`);
+  if ('removed' in item && item.removed !== true) fail('INVALID_PAYLOAD', `${type}.removed must be true when present`, 'removed');
   const result: Record<string, unknown> = {};
   for (const field of STRUCTURE_FIELDS[type]) {
     const required = STRUCTURE_KEY_FIELDS[type].includes(field);
     if (!(field in item)) {
-      if (required) fail('INVALID_PAYLOAD', `${type}.${field} is required`);
+      if (required) fail('INVALID_PAYLOAD', `${type}.${field} is required`, field);
       continue;
     }
-    result[field] = structureField(type, field, item[field], `${type}.${field}`);
+    result[field] = atRecordField([field], () => structureField(type, field, item[field], `${type}.${field}`));
   }
   if (item.removed === true) {
     const extra = Object.keys(result).filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field));
@@ -117,75 +122,173 @@ export function normalizeRecordStructure(value: unknown): RecordStructure {
   const result = {} as Record<StructureKey, Record<string, unknown>[]>;
   for (const type of STRUCTURE_KEYS) {
     const items = data[type] === undefined ? [] : data[type];
-    if (!Array.isArray(items)) fail('INVALID_PAYLOAD', `structure.${type} must be an array`);
-    result[type] = items.map(item => normalizeStructureItem(type, item));
-    unique(result[type].map(item => structureKey(type, item)), `structure.${type}`);
+    if (!Array.isArray(items)) fail('INVALID_PAYLOAD', `structure.${type} must be an array`, type);
+    result[type] = items.map((item, i) => atRecordField([type, i], () => normalizeStructureItem(type, item)));
+    atRecordField([type], () => unique(result[type].map(item => structureKey(type, item)), `structure.${type}`,
+      ...(STRUCTURE_KEY_FIELDS[type].length === 1 ? STRUCTURE_KEY_FIELDS[type] : [])));
   }
   return result as unknown as RecordStructure;
 }
 
+export function normalizeRecordEntry(raw: unknown): RecordEntry {
+  const entry = record(raw, 'entry');
+  exactKeys(entry, ['identity', 'nature', 'decision', 'content'], 'entry');
+  if (entry.nature !== 'normative' && entry.nature !== 'informative') fail('INVALID_PAYLOAD', 'nature must be normative or informative', 'nature');
+  if (entry.decision !== 'pending' && entry.decision !== 'accepted' && entry.decision !== 'excluded') fail('INVALID_PAYLOAD', 'decision must be pending, accepted or excluded', 'decision');
+  return {
+    identity: atRecordField(['identity'], () => identity(entry.identity, 'entry.identity')),
+    nature: entry.nature, decision: entry.decision,
+    content: atRecordField(['content'], () => text(entry.content, 'entry.content')),
+  };
+}
+
 export function normalizeRecordPayload(value: unknown): DesignRecordPayload {
   const data = record(value, 'payload');
-  if (data.schemaVersion !== 4) fail('UNSUPPORTED_RECORD_VERSION', 'Unsupported record format; only schemaVersion 4 design records are supported and older records are not migrated');
+  if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('UNSUPPORTED_RECORD_VERSION', `Unsupported record format; only schemaVersion ${RECORD_SCHEMA_VERSION} design records are supported and older records are not migrated`, 'schemaVersion');
   exactKeys(data, ['schemaVersion', 'context', 'relatedIdentities', 'entries', 'structure'], 'payload');
-  if (data.context !== 'build' && data.context !== 'change') fail('INVALID_PAYLOAD', 'context must be build or change');
-  const relatedIdentities = data.relatedIdentities === undefined ? [] : identityList(data.relatedIdentities, 'relatedIdentities');
+  if (data.context !== 'build' && data.context !== 'change') fail('INVALID_PAYLOAD', 'context must be build or change', 'context');
+  const relatedIdentities = data.relatedIdentities === undefined ? [] : atRecordField(['relatedIdentities'], () => identityList(data.relatedIdentities, 'relatedIdentities'));
   const rawEntries = data.entries === undefined ? [] : data.entries;
-  if (!Array.isArray(rawEntries)) fail('INVALID_PAYLOAD', 'entries must be an array');
-  const entries = rawEntries.map<RecordEntry>(raw => {
-    const entry = record(raw, 'entry');
-    exactKeys(entry, ['identity', 'nature', 'decision', 'content'], 'entry');
-    if (entry.nature !== 'normative' && entry.nature !== 'informative') fail('INVALID_PAYLOAD', 'nature must be normative or informative');
-    if (entry.decision !== 'pending' && entry.decision !== 'accepted' && entry.decision !== 'excluded') fail('INVALID_PAYLOAD', 'decision must be pending, accepted or excluded');
-    return { identity: identity(entry.identity, 'entry.identity'), nature: entry.nature, decision: entry.decision, content: text(entry.content, 'entry.content') };
-  });
-  unique(entries.map(item => item.identity), 'entries');
-  const structure = normalizeRecordStructure(data.structure);
+  if (!Array.isArray(rawEntries)) fail('INVALID_PAYLOAD', 'entries must be an array', 'entries');
+  const entries = rawEntries.map((raw, i) => atRecordField(['entries', i], () => normalizeRecordEntry(raw)));
+  atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries', 'identity'));
+  const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure));
   if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('EMPTY_PAYLOAD', 'A design record must contain at least one entry or structure object');
-  return { schemaVersion: 4, context: data.context, relatedIdentities, entries, structure };
+  return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, relatedIdentities, entries, structure };
 }
 
 export function parseRecordMetadata(data: Record<string, unknown>): DesignRecordMetadata {
-  if (data.entity === 'change-structural-definition') fail('UNSUPPORTED_RECORD_VERSION', 'Legacy structural records are unsupported; explicit user handling is required');
+  if (data.entity === 'change-structural-definition') fail('UNSUPPORTED_RECORD_VERSION', 'Legacy structural records are unsupported; explicit user handling is required', 'entity');
   exactKeys(data, ['entity', 'explorationId', 'slug', 'change', 'semanticModelFingerprint'], 'metadata');
-  if (data.entity !== 'confirmed-design-record') fail('INVALID_METADATA', 'entity must be confirmed-design-record');
-  if (data.explorationId !== undefined) validateExplorationId(String(data.explorationId));
-  if (data.slug !== undefined) validateRecordSlug(String(data.slug));
-  if (typeof data.semanticModelFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.semanticModelFingerprint)) fail('INVALID_METADATA', 'semanticModelFingerprint must be a SHA-256 digest');
-  if (data.change !== undefined && (typeof data.change !== 'string' || data.change === 'archive' || !validateChangeName(data.change).valid)) fail('INVALID_METADATA', 'change must name an active Change');
-  return { entity: 'confirmed-design-record', ...(data.change !== undefined ? { change: data.change } : {}), ...(data.explorationId ? { explorationId: String(data.explorationId) } : {}), ...(data.slug ? { slug: String(data.slug) } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
+  if (data.entity !== RECORD_ENTITY) fail('INVALID_METADATA', `entity must be ${RECORD_ENTITY}`, 'entity');
+  for (const [key, validate] of [['explorationId', validateExplorationId], ['slug', validateRecordSlug]] as const) {
+    if (data[key] === undefined) continue;
+    try { validate(String(data[key])); }
+    catch (error) { fail('INVALID_METADATA', (error as Error).message, key); }
+  }
+  if (typeof data.semanticModelFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.semanticModelFingerprint)) fail('INVALID_METADATA', 'semanticModelFingerprint must be a SHA-256 digest', 'semanticModelFingerprint');
+  if (data.change !== undefined && (typeof data.change !== 'string' || data.change === 'archive' || !validateChangeName(data.change).valid)) fail('INVALID_METADATA', 'change must name an active Change', 'change');
+  return { entity: RECORD_ENTITY, ...(data.change !== undefined ? { change: data.change } : {}), ...(data.explorationId ? { explorationId: String(data.explorationId) } : {}), ...(data.slug ? { slug: String(data.slug) } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
 }
 
 function parseBaseline(value: unknown): RelevantSemanticModelBaseline {
   const data = record(value, 'baseline');
   exactKeys(data, ['modelState', 'objects'], 'baseline');
-  if (data.modelState !== 'absent' && data.modelState !== 'present') fail('INVALID_BASELINE', 'modelState must be absent or present');
-  const objects = record(data.objects, 'baseline.objects');
-  if (data.modelState === 'absent' && Object.keys(objects).length) fail('INVALID_BASELINE', 'Absent model cannot contain baseline objects');
+  if (data.modelState !== 'absent' && data.modelState !== 'present') fail('INVALID_BASELINE', 'modelState must be absent or present', 'modelState');
+  const objects = atRecordField(['objects'], () => record(data.objects, 'baseline.objects'));
+  if (data.modelState === 'absent' && Object.keys(objects).length) fail('INVALID_BASELINE', 'Absent model cannot contain baseline objects', 'objects');
   return { modelState: data.modelState, objects };
 }
 
-export function parseDesignRecord(content: string): DesignRecordDocument {
-  const frontmatter = splitFrontmatter(content);
-  if (!frontmatter.ok) fail('MALFORMED_DOCUMENT', frontmatter.message);
-  const metadata = parseRecordMetadata(frontmatter.data);
-  const marker = `
-${BASELINE_OPEN}
-`;
-  const markerIndex = frontmatter.body.indexOf(marker);
-  if (markerIndex < 0 || !frontmatter.body.endsWith(`
-${BASELINE_CLOSE}
-`)) fail('MALFORMED_DOCUMENT', 'Missing Semantic Model baseline block');
+const REPAIR_USAGE = 'For an active Record, read `xirang record repair <filename> --json` and submit complete Markdown with '
+  + '`xirang record repair <filename> --digest <digest> --from <candidate>`. Preserve binding, decisions, confirmed content and historical baseline. '
+  + 'Never substitute template values or edit managed files directly.';
+
+export function recordTemplate(kind: 'create' | 'update' | 'document'): string {
+  const entry: RecordEntry = { identity: 'example', nature: 'normative', decision: 'pending', content: 'Design question' };
+  if (kind === 'update') return stringifyYaml({ entries: { upsert: [entry] } } satisfies RecordPatch);
+  const payload = normalizeRecordPayload({ schemaVersion: RECORD_SCHEMA_VERSION, context: 'change', entries: [entry] });
+  if (kind === 'create') return stringifyYaml(payload);
+  return renderDesignRecord({
+    metadata: { entity: RECORD_ENTITY, semanticModelFingerprint: '0'.repeat(64) },
+    payload, baseline: { modelState: 'absent', objects: {} },
+  });
+}
+
+export function decodeRecord(bytes: Buffer, location: string, kind: 'create' | 'update' | 'document' = 'document'): string {
+  const invalid = invalidUtf8Line(bytes);
+  if (!invalid) return bytes.toString('utf8');
+  const error = new RecordDocumentError('INVALID_RECORD_ROUTING', 'Record must be valid UTF-8').at(location, invalid.line);
+  error.repair = kind === 'document' ? artifactRepair('record.md', REPAIR_USAGE)
+    : artifactRepair('record-' + kind + '.yaml', 'Use xirang record ' + kind + ' <filename> --from <path>.');
+  throw error;
+}
+
+function readHeader(content: string, location: string) {
+  const header = splitFrontmatter(content);
   try {
-    const payload = normalizeRecordPayload(readYamlDocument(frontmatter.body.slice(0, markerIndex)).toJS());
-    const baseline = parseBaseline(readYamlDocument(frontmatter.body.slice(markerIndex + marker.length, -(`
-${BASELINE_CLOSE}
-`.length))).toJS());
-    if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound');
+    if (!header.ok) fail('MALFORMED_DOCUMENT', header.message);
+    return { ...header, metadata: parseRecordMetadata(header.data) };
+  } catch (error) {
+    const lines = normalizeLineEndings(content).split('\n');
+    const { closing: delimiter, damaged: marker } = frontmatterDelimiters(lines);
+    const template = 'record.md';
+    if (delimiter < 0) {
+      const body = lines[0] === '---' ? lines.findIndex(line => /^schemaVersion:/.test(line)) : -1;
+      const line = marker?.line ?? (body > 0 ? body + 1 : undefined);
+      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', (error as Error).message).at(location, line);
+      failure.repair = artifactRepair(template, REPAIR_USAGE);
+      throw failure;
+    }
+    throw recordFormatError(error, content, location, template, REPAIR_USAGE, 2, lines.slice(1, delimiter).join('\n') + '\n');
+  }
+}
+
+export function parseDesignRecord(source: string | Buffer, location = 'Record'): DesignRecordDocument {
+  const content = typeof source === 'string' ? source : decodeRecord(source, location);
+  const { metadata, body, bodyStartLine } = readHeader(content, location);
+  const marker = `\n${BASELINE_OPEN}\n`;
+  const markerIndex = body.indexOf(marker);
+  const close = `\n${BASELINE_CLOSE}\n`;
+  if (markerIndex < 0 || !body.endsWith(close)) {
+    const lines = body.split('\n');
+    const opening = lines.findIndex(line => line.startsWith(BASELINE_OPEN) || line.startsWith('modelState:'));
+    const closing = lines.findIndex((line, index) => index > opening && line.trimEnd() === BASELINE_CLOSE);
+    const index = markerIndex >= 0 && closing >= 0 ? closing : opening;
+    const error = new RecordDocumentError('MALFORMED_DOCUMENT', 'Missing Semantic Model baseline block')
+      .at(location, index < 0 ? undefined : bodyStartLine + index);
+    error.repair = artifactRepair('record.md', REPAIR_USAGE);
+    throw error;
+  }
+  const payloadYaml = body.slice(0, markerIndex);
+  const markerLine = bodyStartLine + payloadYaml.split('\n').length;
+  let payload: DesignRecordPayload;
+  try {
+    payload = normalizeRecordPayload(yamlValue(readYamlDocument(payloadYaml)));
+    if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound', 'context');
+  } catch (error) {
+    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, payloadYaml);
+  }
+  const baselineYaml = body.slice(markerIndex + marker.length, -close.length);
+  try {
+    const baseline = parseBaseline(yamlValue(readYamlDocument(baselineYaml)));
     return { metadata, payload, baseline };
   } catch (error) {
-    if (error instanceof RecordDocumentError) throw error;
-    fail('MALFORMED_DOCUMENT', error instanceof Error ? error.message : 'Invalid YAML');
+    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, markerLine + 1, baselineYaml);
+  }
+}
+
+/** Only framing and the schema discriminator may differ. Never infer missing design or history from a candidate. */
+export function assertRecordPreserved(source: string, candidate: DesignRecordDocument): void {
+  let part = 'metadata and binding';
+  let original: DesignRecordDocument;
+  try {
+    let text = normalizeLineEndings(source).replace(/^\uFEFF?---[ \t]*\n/, '---\n');
+    if (!text.startsWith('---\n')) text = `---\n${text}`;
+    if (!text.includes('\n---')) text = text.replace(/^schemaVersion:/m, '---\nschemaVersion:');
+    const header = splitFrontmatter(text, '', null);
+    if (!header.ok) fail('MALFORMED_DOCUMENT', header.message);
+    if (typeof header.data.entity === 'object' || header.data.entity === 'change-structural-definition') {
+      fail('INVALID_METADATA', 'Unknown Record entity');
+    }
+    header.data.entity = RECORD_ENTITY;
+    const metadata = parseRecordMetadata(header.data);
+    part = 'historical baseline';
+    const marker = new RegExp(`^${BASELINE_OPEN}[ \t]*\n`, 'm').exec(header.body);
+    if (!marker) fail('MALFORMED_DOCUMENT', 'Cannot locate original baseline');
+    const baselineYaml = header.body.slice(marker.index + marker[0].length).replace(/\n-->\s*$/, '');
+    const baseline = parseBaseline(yamlValue(readYamlDocument(baselineYaml, '', null)));
+    part = 'payload and decisions';
+    const data = record(yamlValue(readYamlDocument(header.body.slice(0, marker.index).replace(/\n$/, ''), '', null)), 'payload');
+    if (typeof data.schemaVersion === 'object' && data.schemaVersion !== null) fail('INVALID_PAYLOAD', 'Unknown schemaVersion structure');
+    data.schemaVersion = RECORD_SCHEMA_VERSION;
+    const payload = normalizeRecordPayload(data);
+    original = { metadata, payload, baseline };
+  } catch (error) {
+    fail('UNVERIFIABLE_RECORD', `Cannot verify original ${part}: ${(error as Error).message}. Keep the original and ask the user to resolve this gap.`);
+  }
+  for (const key of ['metadata', 'payload', 'baseline'] as const) {
+    if (!isDeepStrictEqual(original[key], candidate[key])) fail('RECORD_REPAIR_CONFLICT', `Repair must preserve original ${key}`);
   }
 }
 
@@ -193,20 +296,17 @@ const openingDelimiter = /^---(\r\n|\n|\r)/;
 const closingDelimiter = /(?:\r\n|\n|\r)---[ \t]*(?=\r\n|\n|\r|$)/;
 
 /** Read only routing frontmatter, without decoding or validating the Record body. */
-export function parseRecordRouting(bytes: Buffer): DesignRecordMetadata {
+export function parseRecordRouting(bytes: Buffer, location = 'Record'): DesignRecordMetadata {
   // latin1 keeps byte offsets, including around a damaged UTF-8 code unit.
   const raw = bytes.toString('latin1');
   const opening = openingDelimiter.exec(raw);
-  if (!opening) fail('MALFORMED_DOCUMENT', 'Missing opening delimiter');
-  const closing = closingDelimiter.exec(raw.slice(opening[0].length));
-  if (!closing) fail('MALFORMED_DOCUMENT', 'Missing closing delimiter');
-  const headerBytes = bytes.subarray(0, opening[0].length + closing.index + closing[0].length);
-  let text: string;
-  try { text = new TextDecoder('utf-8', { fatal: true }).decode(headerBytes); }
-  catch { return fail('MALFORMED_DOCUMENT', 'Record header must be valid UTF-8'); }
-  const header = splitFrontmatter(text);
-  if (!header.ok) fail('MALFORMED_DOCUMENT', header.message);
-  return parseRecordMetadata(header.data);
+  // With a missing closing delimiter, stop at the payload boundary for diagnostics.
+  const rest = raw.slice(opening?.[0].length);
+  const boundary = opening && (closingDelimiter.exec(rest) ?? /^(?:---|schemaVersion:)[^\r\n]*/m.exec(rest));
+  // Keep the opening newline even if there is no reliable end to the header.
+  const end = opening ? opening[0].length + (boundary ? boundary.index + boundary[0].length : 0)
+    : raw.split(/\r|\n/, 1)[0].length;
+  return readHeader(decodeRecord(bytes.subarray(0, end), location), location).metadata;
 }
 
 /** Add routing metadata without rewriting any other bytes in a validated Record. */

@@ -26,7 +26,6 @@ describe('propose template post-validation flow', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
 
     expect(instructions).not.toContain('equivalent to `validateTaskStructure`');
-    expect(instructions).toContain('Validate that tasks use only the goal-level format');
   });
 
   it('authors and validates four-partition Semantic Delta units', () => {
@@ -274,24 +273,12 @@ describe('propose template post-validation flow', () => {
     expect(body).not.toContain('announce each artifact');
   });
 
-  it.each([
-    ['role permissions', /read-only role[^.]*read-only/i],
-    ['lasting authorization', /explicit lasting preference[^.]*authorizes persistence[^.]*without another save confirmation/i],
-    ['temporary scope', /temporary request[^.]*only[^.]*current operation/i],
-    ['ambiguous scope', /clarify[^.]*ambiguous scope[^.]*never[^.]*permanent/i],
-    ['Agent recommendation confirmation', /Agent.s own recommendation[^.]*user confirmation[^.]*before persistence/i],
-    ['effective lookup', /xirang config project/],
-    ['supported-field lookup', /`xirang config`[^.]*supported fields/i],
-    ['unsupported-key stop', /no supported field[^.]*do not add[^.]*ineffective key/i],
-    ['version protection', /preference edits do not increment `configVersion`/i],
-    ['post-edit reload', /reload[^.]*effective values after editing[^.]*validate/i],
-    ['cache invalidation', /read the new values[^.]*cached/i],
-  ])('preserves the configuration edit gate: %s', (_gate, pattern) => {
+  it('routes configuration edits to the dedicated current reference', () => {
     const common = getCommonSkillTemplate();
     const edit = common.referenceFiles?.find(file => file.path === 'references/configuration/edit.md');
     expect(edit).toBeDefined();
-    expect(edit!.content).toMatch(pattern);
-    expect(common.instructions).toMatch(/User requests a project configuration edit[^\n]*configuration\/edit\.md/);
+    expect(edit!.content).not.toContain('configVersion');
+    expect(common.instructions).toContain('references/configuration/edit.md');
     expect(common.instructions).not.toContain(edit!.content);
   });
 

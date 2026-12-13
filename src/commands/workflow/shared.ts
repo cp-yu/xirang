@@ -1,3 +1,5 @@
+import { assertChangesRoot, assertChangeDirectory } from '../../core/change-plan.js';
+import { isInteractive } from '../../utils/interactive.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from '../../core/config.js';
 /**
  * Shared Types and Utilities for Artifact Workflow Commands
@@ -15,7 +17,7 @@ import { validateChangeName } from '../../utils/change-utils.js';
  * Checks if color output is disabled via NO_COLOR env or --no-color flag.
  */
 export function isColorDisabled(): boolean {
-  return process.env.NO_COLOR === '1' || process.env.NO_COLOR === 'true';
+  return !isInteractive(undefined, process.stdout) || process.env.NO_COLOR !== undefined;
 }
 
 /**
@@ -56,6 +58,7 @@ export function getStatusIndicator(status: 'done' | 'ready' | 'blocked'): string
  */
 export async function getAvailableChanges(projectRoot: string): Promise<string[]> {
   const changesPath = path.join(projectRoot, XIRANG_DIR_NAME, 'changes');
+  assertChangesRoot(changesPath);
   try {
     const entries = await fs.promises.readdir(changesPath, { withFileTypes: true });
     return entries
@@ -95,6 +98,7 @@ export async function validateChangeExists(
 
   // Check directory existence directly
   const changePath = path.join(projectRoot, XIRANG_DIR_NAME, 'changes', changeName);
+  if (activeOnly) assertChangeDirectory(changePath);
   const exists = !(activeOnly && changeName === CHANGE_ARCHIVE_DIR_NAME) && fs.existsSync(changePath) && fs.statSync(changePath).isDirectory();
 
   if (!exists) {

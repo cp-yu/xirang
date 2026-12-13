@@ -7,12 +7,12 @@ const MAX_FILENAME_LENGTH = 255;
 const EXPLORATION_ID = /^\d{8}T\d{6}Z-[a-f0-9]{8}$/;
 
 export function validateRecordSlug(slug: string): string {
-  if (!SLUG.test(slug)) throw new Error(`Invalid record slug: ${slug}`);
+  if (!SLUG.test(slug)) throw new Error('Invalid record slug');
   return slug;
 }
 
 export function validateExplorationId(identity: string): string {
-  if (!EXPLORATION_ID.test(identity)) throw new Error(`Invalid exploration identity: ${identity}`);
+  if (!EXPLORATION_ID.test(identity)) throw new Error('Invalid exploration identity');
   return identity;
 }
 

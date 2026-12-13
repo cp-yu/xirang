@@ -1,4 +1,7 @@
 import { diagnostic } from '../utils/output.js';
+import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './config-schema.js';
+import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
+import { parseTree, printParseErrorCode, type ParseError } from 'jsonc-parser';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -12,10 +15,6 @@ export const GLOBAL_DATA_DIR_NAME = 'xirang';
 export interface GlobalConfig {
   featureFlags?: Record<string, boolean>;
 }
-
-const DEFAULT_CONFIG: GlobalConfig = {
-  featureFlags: {},
-};
 
 /**
  * Gets the global configuration directory path following XDG Base Directory Specification.
@@ -85,55 +84,67 @@ export function getGlobalConfigPath(): string {
   return path.join(getGlobalConfigDir(), GLOBAL_CONFIG_FILE_NAME);
 }
 
-/**
- * Loads the global configuration from disk.
- * Returns default configuration if file doesn't exist or is invalid.
- * Merges loaded config with defaults to ensure new fields are available.
- */
-export function getGlobalConfig(): GlobalConfig {
-  const configPath = getGlobalConfigPath();
+interface GlobalConfigFile {
+  valid: boolean;
+  config: GlobalConfigType;
+  raw?: Record<string, unknown>;
+}
 
+/** Writers must check valid before using the effective values. */
+export function readGlobalConfigFile({ required = false, cleanup = false } = {}): GlobalConfigFile {
+  const file = getGlobalConfigPath();
+  const defaults = structuredClone(DEFAULT_CONFIG);
+  const invalid = (reason: string, field?: PropertyKey[]) => diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
+    artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', field));
+  let source: string;
   try {
-    if (!fs.existsSync(configPath)) {
-      return { ...DEFAULT_CONFIG };
+    const bytes = fs.readFileSync(file);
+    const bad = invalidUtf8Line(bytes);
+    if (bad) {
+      invalid('Expected UTF-8 at line ' + bad.line);
+      return { valid: false, config: defaults };
     }
-
-    const content = fs.readFileSync(configPath, 'utf-8');
-    const parsed = JSON.parse(content);
-    if (parsed.optimization !== undefined) diagnostic(`Warning: ${configPath}: optimization is retired and ignored.`, 'GLOBAL_CONFIG_WARNING');
-    const {
-      optimization: _retiredOptimization,
-      propose: _retiredPropose,
-      profile: _retiredProfile,
-      workflows: _retiredWorkflows,
-      delivery: _retiredDelivery,
-      ...activeConfig
-    } = parsed;
-
-    // Warn about deprecated fields
-    if ('profile' in parsed || 'workflows' in parsed || 'delivery' in parsed) {
+    source = bytes.toString('utf8');
+  } catch (error) {
+    if (!required && (error as NodeJS.ErrnoException).code === 'ENOENT' && !fs.lstatSync(file, { throwIfNoEntry: false })) {
+      return { valid: true, config: defaults };
+    }
+    diagnostic(`${file}: ${(error as Error).message}`, 'GLOBAL_CONFIG_WARNING');
+    return { valid: false, config: defaults };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(source);
+  } catch {
+    const errors: ParseError[] = [];
+    parseTree(source, errors, { disallowComments: true, allowTrailingComma: false });
+    const first = errors[0];
+    invalid(first ? 'Invalid JSON: ' + printParseErrorCode(first.error) + ' at offset ' + first.offset : 'Invalid JSON');
+    return { valid: false, config: defaults };
+  }
+  const result = GlobalConfigSchema.safeParse(raw);
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      invalid(`${issue.path.join('.')}: ${issue.message}`, issue.path);
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { valid: false, config: defaults };
+    const flags = (raw as GlobalConfig).featureFlags;
+    const featureFlags = flags && typeof flags === 'object' && !Array.isArray(flags)
+      ? Object.fromEntries(Object.entries(flags).filter(([, value]) => typeof value === 'boolean')) : {};
+    return { valid: false, config: GlobalConfigSchema.parse({ ...raw, featureFlags }) };
+  }
+  const fields = raw as Record<string, unknown>;
+  if (!cleanup) {
+    if ('optimization' in fields) diagnostic(`Warning: ${file}: optimization is retired and ignored.`, 'GLOBAL_CONFIG_WARNING');
+    if ('profile' in fields || 'workflows' in fields || 'delivery' in fields) {
       diagnostic('Warning: obsolete config fields detected (profile/workflows/delivery). Run "xirang update" to clean up these fields.', 'GLOBAL_CONFIG_WARNING');
     }
-
-    // Merge with defaults (loaded values take precedence)
-    const merged: GlobalConfig = {
-      ...DEFAULT_CONFIG,
-      ...activeConfig,
-      // Deep merge featureFlags
-      featureFlags: {
-        ...DEFAULT_CONFIG.featureFlags,
-        ...(parsed.featureFlags || {})
-      },
-    };
-
-    return merged;
-  } catch (error) {
-    // Log warning for parse errors, but not for missing files
-    if (error instanceof SyntaxError) {
-      diagnostic(`Warning: Invalid JSON in ${configPath}, using defaults`, 'GLOBAL_CONFIG_WARNING');
-    }
-    return { ...DEFAULT_CONFIG };
   }
+  return { valid: true, config: result.data, raw: fields };
+}
+
+export function getGlobalConfig(): GlobalConfig {
+  return readGlobalConfigFile().config;
 }
 
 /**

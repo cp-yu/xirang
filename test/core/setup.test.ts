@@ -115,7 +115,7 @@ describe('SetupCommand', () => {
       expect(content).toContain('schema: semantic-model');
       expect(content).toContain('decomposition: .xirang/references/model/decomposition.md');
       expect(content).not.toContain('optimization:');
-      expect(parsed.configVersion).toBe(3);
+      expect(content).not.toContain('configVersion');
       expect(content).not.toContain('directionLimit:');
       expect(content).not.toContain('directionRetries:');
       expect(parsed).not.toHaveProperty('optimization');
@@ -450,8 +450,8 @@ context: |
     });
 
     it.each([
-      ['config.yaml', 'configVersion: 2\ngit: [\n'],
-      ['config.yml', '%YAML 1.1\n---\nconfigVersion: 2\n<<: 7\n'],
+      ['config.yaml', 'git: [\n'],
+      ['config.yml', '%YAML 1.1\n---\n<<: 7\n'],
     ])('keeps unreadable %s when an interactive language is requested', async (name, source) => {
       const xirangDir = path.join(testDir, '.xirang');
       const config = path.join(xirangDir, name);
@@ -467,6 +467,23 @@ context: |
       await expect(fs.readFile(config, 'utf8')).resolves.toBe(source);
       expect(await fileExists(path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md'))).toBe(true);
       if (name === 'config.yml') expect(await fileExists(path.join(xirangDir, 'config.yaml'))).toBe(false);
+    });
+
+    it.skipIf(process.platform === 'win32').each(['config.yaml', 'config.yml'])('keeps interactive setup from editing a linked %s', async name => {
+      const target = path.join(testDir, 'team.yaml');
+      const config = path.join(testDir, '.xirang', name);
+      const original = 'proseLanguage: en\n';
+      await fs.mkdir(path.dirname(config), { recursive: true });
+      await fs.writeFile(target, original);
+      await fs.symlink(target, config);
+      const command = createSetupCommand({ force: true });
+      vi.spyOn(command as any, 'canPromptInteractively').mockReturnValue(true);
+      vi.spyOn(command as any, 'getSelectedTools').mockResolvedValue(['claude']);
+      inputMock.mockResolvedValue('ja');
+      await command.execute(testDir);
+      expect(await fs.readFile(target, 'utf8')).toBe(original);
+      expect(await fs.readlink(config)).toBe(target);
+      if (name === 'config.yml') expect(await fileExists(path.join(testDir, '.xirang', 'config.yaml'))).toBe(false);
     });
 
     it('should refresh skills on re-run for the same tool', async () => {

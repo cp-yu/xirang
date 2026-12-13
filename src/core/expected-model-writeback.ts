@@ -1,19 +1,35 @@
+import { readChangeTasks } from './change-plan.js';
+import { invalidUtf8Line } from './artifact-repair.js';
+import { attachModelRepair, undecodableModelRepair } from './model/repair.js';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { compileChangeDelta } from './change-compiler.js';
-import type { DeltaEntry, Operation } from './model/delta.js';
+import type { DeltaEntityType, DeltaEntry, Operation } from './model/delta.js';
 import { renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
-import { parseUnit, readDeltaFiles } from './model/parser.js';
+import { parseUnit, readDeltaFiles, undecodableUnit } from './model/parser.js';
 import { serializeContract, serializeSemanticModel } from './model/serializer.js';
-import type { ModelElement, Section } from './model/types.js';
-import { readChangeTasks, validateTaskStructure } from './parsers/task-structure.js';
+import type { ModelDiagnostic, ModelElement, Section } from './model/types.js';
+import { validateTaskStructure } from './parsers/task-structure.js';
 import { canonicalJson } from './semantic-diff.js';
 import { Validator } from './validation/validator.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { getActiveChangeIds } from '../utils/item-discovery.js';
 
+function addWritebackUsage(diagnostics: readonly Pick<ModelDiagnostic, 'path' | 'repair'>[]) {
+  for (const issue of diagnostics) {
+    if (issue.path === 'stdin' && issue.repair) {
+      issue.repair.agentPrompt += ' Submit the complete UTF-8 text via xirang delta writeback <change> --source <path> --json on stdin.';
+    }
+  }
+}
+
 export class WritebackError extends Error {
+  static invalidInput(message: string, diagnostics: ModelDiagnostic[]) {
+    addWritebackUsage(diagnostics);
+    return new WritebackError('INVALID_INPUT', message, diagnostics);
+  }
+
   constructor(readonly code: string, message: string, readonly diagnostics: unknown[] = []) {
     super(message);
   }
@@ -75,8 +91,19 @@ function serializeDelta(element: ModelElement, entries: DeltaEntry[]): string {
   return `${parts.join('\n\n')}\n`;
 }
 
+// The submitted header is editable. Only the selected Delta source determines the unit type.
+function decodeInput(input: string | Buffer, entity: DeltaEntityType): string {
+  if (typeof input === 'string') return input;
+  const invalid = invalidUtf8Line(input);
+  if (!invalid) return input.toString('utf8');
+  const issue = undecodableUnit('stdin', invalid.line);
+  issue.entity = entity;
+  issue.repair = undecodableModelRepair(issue, false);
+  throw WritebackError.invalidInput(issue.message, [issue]);
+}
+
 export async function writebackExpectedModel(
-  projectRoot: string, change: string, source: string, text: string,
+  projectRoot: string, change: string, source: string, submitted: string | Buffer,
   replace: typeof fs.rename = fs.rename,
 ): Promise<{ changed: boolean; ignoredChanges: string[] }> {
   if (!validateChangeName(change).valid || change === 'archive') fail('INVALID_CHANGE', '需要有效的活动 Change 名称。');
@@ -94,9 +121,11 @@ export async function writebackExpectedModel(
   const original = files.get(sourcePath);
   if (original === undefined) fail('INVALID_SOURCE', '请选择审阅投影中的 Delta 源文件。');
   const unit = splitFrontmatter(original, sourcePath, null);
+  const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
+  const entity = entities[0]?.entity;
+  const text = decodeInput(submitted, entity === 'section' || !entity ? 'element-declaration' : entity);
   if (!unit.ok || unit.data.entity !== 'element-declaration') {
     const projection = serializeSemanticModel(current.compiled.target);
-    const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
     const paths = new Set(entities.map(item => {
       if (item.entity === 'relationship') return `relationships/${item.identity.split('\0')[1]}.yaml`;
       if (item.entity === 'element-kind' || item.entity === 'relationship-kind') return `metamodel/${item.identity}.md`;
@@ -110,13 +139,22 @@ export async function writebackExpectedModel(
   const expected = current.compiled.target.elements.find(element => element.declaration.identity === identity);
   if (!expected) return { changed: false, ignoredChanges: text.trim() ? ['content'] : [] };
   const input = splitFrontmatter(text, 'stdin');
-  if (!input.ok) fail('INVALID_INPUT', input.message);
+  if (!input.ok) {
+    const issue: ModelDiagnostic = { level: 'ERROR', code: input.code, message: input.message, path: 'stdin', entity: 'element-declaration' };
+    attachModelRepair(issue, text, false);
+    throw WritebackError.invalidInput(input.message, [issue]);
+  }
   const existingFields = { entity: 'element-declaration', ...expected.declaration };
   const ignoredChanges = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]
     .filter(key => key !== 'definition' && !same(input.data[key], existingFields[key as keyof typeof existingFields]));
-  const parsed = parseUnit(sourcePath, { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
+  const parsed = parseUnit('stdin', { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
   if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'ERROR')) {
-    fail('INVALID_INPUT', '目标文本无法解析。', Array.isArray(parsed) ? parsed : parsed.diagnostics);
+    const issues = Array.isArray(parsed) ? parsed : parsed.diagnostics;
+    for (const issue of issues) {
+      issue.entity = 'element-declaration';
+      attachModelRepair(issue, text, false);
+    }
+    throw WritebackError.invalidInput('目标文本无法解析。', issues);
   }
   const edited = parsed.element;
   const base = current.base.model.elements.find(element => element.declaration.identity === identity);
@@ -137,11 +175,14 @@ export async function writebackExpectedModel(
   if (same(edited, expected)) return { changed: false, ignoredChanges };
   const content = serializeDelta(localEntries.length === 0 && base ? base : edited, localEntries);
   files.set(sourcePath, content);
-  const candidate = await compileChangeDelta(root, change, { base: current.base, deltaFiles: files });
-  const notation = await new Validator().validateChangeDeltaSpecs(directory, { files, reportedDiagnostics: candidate.compiled.diagnostics });
+  const { change: candidate, notation } = await new Validator().compileAndValidateDelta(root, change, {
+    base: current.base, deltaFiles: files, contractInput: { identity, path: 'stdin', content: text },
+  });
   const tasks = await readChangeTasks(directory);
-  const taskErrors = tasks !== undefined ? validateTaskStructure(tasks, candidate.taskSectionLookup()).issues.filter(issue => issue.severity === 'error') : [];
+  const taskErrors = tasks === undefined ? [] : validateTaskStructure(tasks, candidate.taskSectionLookup()).issues
+    .filter(issue => issue.severity === 'error').map(issue => ({ ...issue, path: 'tasks.md' }));
   if (!candidate.compiled.valid || !notation.valid || taskErrors.length) {
+    addWritebackUsage(candidate.compiled.diagnostics);
     fail('INVALID_TARGET', '微调后的完整 Change 校验失败。', [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);

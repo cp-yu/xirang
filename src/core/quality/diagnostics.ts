@@ -1,8 +1,10 @@
+import { QUALITY_SCHEMA_VERSION } from './command-schema.js';
+
 export const clarificationDiagnostics = {
   review: {
     code: 'CLARIFICATION_FULL_CHANGE_REQUIRED',
-    message: 'Clarification must reference the latest passing full-change Review with a QUESTION finding.',
-    condition: 'basedOn must equal the commit of the latest full-change Review. That Review itself must be PASS and contain a finding starting with QUESTION [; an older PASS does not qualify.',
+    message: 'Clarification must reference a passing full-change Review with a QUESTION finding.',
+    condition: 'basedOn must equal a full-change PASS commit with a finding starting with QUESTION [ in that opinion.',
   },
   sequence: { code: 'CLARIFICATION_COMMIT_SEQUENCE_INVALID', message: 'Use a distinct committed descendant of basedOn.' },
   diff: { code: 'CLARIFICATION_PATH_CHECK_FAILED', message: 'Unable to read the committed clarification diff. Check repository access and both Git objects before retrying.' },
@@ -17,13 +19,13 @@ export const clarificationDiagnostics = {
 export const optSequenceDiagnostic = {
   code: 'OPT_COMMIT_SEQUENCE_INVALID',
   message: 'Each Opt baseCommit must match the reviewed, clarified or delivered baseline commit.',
-  condition: 'Within a batch, baseCommit must equal the preceding opinion’s resultCommit. For the first opinion, use the last delivery’s resultCommit, superseded by the latest non-clarification PASS recorded after that delivery on its result or a Git descendant. Before any delivery, use the effective clarification if present, otherwise the passing full-change Review commit.',
+  condition: 'Before any delivery, baseCommit must equal reviewedCommit or, if clarified, the final commit of its clarification chain. Subsequent batches start at the last resultCommit or a descendant with a non-early Review PASS. Within a batch, each baseCommit must equal the preceding resultCommit.',
 } as const;
 
 export const optReviewRequired = {
   code: 'FULL_CHANGE_REVIEW_REQUIRED',
   message: 'A passing full-change Review is required before recording Opt disposition.',
-  condition: 'The latest full-change Review must be PASS before recording either Opt disposition; an older PASS does not qualify.',
+  condition: 'Both Opt dispositions require a full-change PASS on the selected reviewedCommit.',
 } as const;
 
 export const optAlreadyDelivered = {
@@ -32,22 +34,19 @@ export const optAlreadyDelivered = {
 } as const;
 
 export const sealAssertionRequired = 'SEAL_ASSERTION_REQUIRED';
-export const staleQualityRevision = 'STALE_QUALITY_REVISION';
-
-export const reviewCommitNotAdvanced = {
-  code: 'REVIEW_COMMIT_NOT_ADVANCED',
-  message: 'A passing re-review after failure must bind a different Git commit.',
-  condition: 'For the same non-clarification Review kind, a PASS after a FAIL must use a different Git commit.',
+export const reviewContextMismatch = {
+  code: 'REVIEW_CONTEXT_MISMATCH',
+  message: 'Review Context must match this Change, its implementation baseline and the actual review checkout at the same HEAD.',
 } as const;
 
 export const duplicateOptId = { code: 'DUPLICATE_OPT_ID', message: 'Opt opinion identity already exists.' } as const;
 export const sealReviewRequired = {
   code: 'FULL_CHANGE_REVIEW_REQUIRED',
-  message: 'A passing latest full-change Review and a passing latest non-clarification Review are required before Seal.',
+  message: 'A full-change PASS is required before Seal.',
 } as const;
 export const sealOptRequired = { code: 'OPT_DISPOSITION_REQUIRED', message: 'Record delivered Opt or not_performed before Seal.' } as const;
 export const sealReviewDiagnostics = {
-  POST_OPT_REVIEW_REQUIRED: 'A later full-change or incremental PASS on the delivered result or its Git descendant is required.',
+  POST_OPT_REVIEW_REQUIRED: 'A non-early full-change or incremental PASS on the delivered result or its Git descendant is required.',
   SEAL_REVIEW_COMMIT_MISMATCH: 'Seal must bind the post-Opt reviewed commit.',
 } as const;
 export const conflictingInputSources = {
@@ -58,11 +57,6 @@ export const conflictingInputSources = {
 export const invalidQualityChange = {
   code: 'INVALID_CHANGE',
   message: '<change-name> must be a valid kebab-case directory name under .xirang/changes in the current project.',
-} as const;
-export const invalidRevision = {
-  code: 'INVALID_QUALITY_REVISION',
-  message: 'A non-negative --version revision is required.',
-  condition: '--version requires a non-negative integer written with decimal digits only (for example, 0).',
 } as const;
 export const missingQualityPayload = {
   code: 'INVALID_INPUT',
@@ -75,8 +69,8 @@ export const qualityStorageDiagnostics = {
   symlink: { code: 'UNSAFE_SYMLINK', message: 'Quality storage paths must not traverse symlinks.' },
   unsafeRecord: { code: 'UNSAFE_PATH', message: 'Quality record must be a regular file.' },
   malformed: { code: 'MALFORMED_QUALITY_RECORD', message: 'An existing .quality.json must contain valid JSON.' },
-  version: { code: 'UNSUPPORTED_QUALITY_VERSION', message: 'An existing Quality record must use schemaVersion 5.' },
-  invalid: { code: 'INVALID_QUALITY_RECORD', message: 'A Quality record must conform to the v5 record schema.' },
+  version: { code: 'UNSUPPORTED_QUALITY_VERSION', message: `An existing Quality record must use schemaVersion ${QUALITY_SCHEMA_VERSION}.` },
+  invalid: { code: 'INVALID_QUALITY_RECORD', message: `A Quality record must conform to the v${QUALITY_SCHEMA_VERSION} record schema.` },
   mismatch: { code: 'QUALITY_CHANGE_MISMATCH', message: 'Quality record Change identity does not match its directory.' },
   locked: { code: 'QUALITY_RECORD_LOCKED', message: 'A Quality record write is already in progress.' },
 } as const;
@@ -96,7 +90,7 @@ function gitChecks(requiredCommits: string) {
   return [qualityGitDiagnostics.invalid, { code: qualityGitDiagnostics.missing.code, message: requiredCommits }, qualityGitDiagnostics.ancestry];
 }
 
-const postOptAncestry = 'If Opt changed the commit, candidates are the latest opinion of each of the full-change and incremental kinds, provided it is PASS and was recorded after the latest commit-changing delivery. Ancestry checks stop at the first candidate on the delivery result or its descendant that also matches the Seal commit, if one is supplied or recorded. Only the commits actually compared must exist.';
+const postOptAncestry = 'After a commit-changing Opt, the last changed result and a qualifying non-early Review commit must exist for Git ancestry checks.';
 
 export const qualityReadDiagnostics = [
   ...qualityRecordDiagnostics,
@@ -104,14 +98,13 @@ export const qualityReadDiagnostics = [
 ];
 
 export const qualityStatusDescriptions = {
-  needs_review: 'No passing latest full-change Review, the latest non-clarification Review is FAIL, or a required post-Opt Review or Seal association is missing.',
+  needs_review: 'A full-change PASS or required post-Opt Review association is missing.',
   needs_optimize: 'Review gates are satisfied but the Opt disposition or Seal is missing.',
   all_done: 'Review gates are satisfied, Opt and Seal are present, and the Seal commit and any required post-Opt association are valid.',
 } as const;
 
 export const qualityStatusGapDescriptions = {
-  FULL_CHANGE_REVIEW_REQUIRED: 'No full-change Review is recorded, or its latest opinion is FAIL.',
-  INCREMENTAL_REVIEW_REQUIRED: 'The latest non-clarification Review is an incremental FAIL.',
+  FULL_CHANGE_REVIEW_REQUIRED: 'No full-change PASS is recorded.',
   POST_OPT_REVIEW_REQUIRED: sealReviewDiagnostics.POST_OPT_REVIEW_REQUIRED,
   SEAL_REVIEW_COMMIT_MISMATCH: sealReviewDiagnostics.SEAL_REVIEW_COMMIT_MISMATCH,
   [sealOptRequired.code]: 'No Opt disposition is recorded.',
@@ -123,13 +116,11 @@ export const qualityInputDiagnostics = {
     ...qualityRecordDiagnostics,
     locked,
     { code: conflictingInputSources.code, message: conflictingInputSources.condition },
-    { code: invalidRevision.code, message: invalidRevision.condition },
-    { code: staleQualityRevision, message: '--version must match the current record revision.' },
     { code: missingQualityPayload.code, message: missingQualityPayload.condition },
   ],
   review: [
     ...gitChecks('The submitted Review commit must exist. A clarification also checks its basedOn commit when validating ancestry.'),
-    { code: reviewCommitNotAdvanced.code, message: reviewCommitNotAdvanced.condition },
+    { code: reviewContextMismatch.code, message: `${reviewContextMismatch.message} Write original opinions from the recorded implementation branch and checkout. An ordinary review requires the implementation checkout; early partial requires a clean detached checkout, incremental and a non-empty goals selection. Only early partial accepts goals.` },
     { code: clarificationDiagnostics.review.code, message: clarificationDiagnostics.review.condition },
     clarificationDiagnostics.sequence,
     { code: clarificationDiagnostics.paths.code, message: clarificationDiagnostics.paths.condition },
@@ -137,16 +128,15 @@ export const qualityInputDiagnostics = {
     { code: clarificationDiagnostics.diff.code, message: 'Both Git objects and the committed clarification diff must be readable.' },
   ],
   opt: [
-    ...gitChecks('For delivered Opt, each submitted baseCommit and resultCommit must exist. When resolving a later reviewed baseline, ancestry checks also validate the prior resultCommit and the candidate PASS commits they compare. not_performed performs no Git commit check.'),
+    ...gitChecks('The selected reviewedCommit and each submitted baseCommit and resultCommit must exist. Commits used for clarification or delivery ancestry checks must also exist.'),
     { code: optReviewRequired.code, message: optReviewRequired.condition },
     optAlreadyDelivered,
-    duplicateOptId,
     { code: optSequenceDiagnostic.code, message: optSequenceDiagnostic.condition },
   ],
   seal: [
     ...gitChecks(`The submitted Seal commit must exist. ${postOptAncestry}`),
     sealReviewRequired, sealOptRequired, { code: sealAssertionRequired, message: 'canRun and testsExpectedToPass must both be true.' },
-    { code: 'POST_OPT_REVIEW_REQUIRED' satisfies keyof typeof sealReviewDiagnostics, message: 'After the latest delivery that changed the commit, the latest full-change or latest incremental Review must be a PASS recorded after that delivery and bound to its result or a Git descendant.' },
+    { code: 'POST_OPT_REVIEW_REQUIRED' satisfies keyof typeof sealReviewDiagnostics, message: sealReviewDiagnostics.POST_OPT_REVIEW_REQUIRED },
     { code: 'SEAL_REVIEW_COMMIT_MISMATCH' satisfies keyof typeof sealReviewDiagnostics, message: 'If Opt changed the commit, Seal.commit must match a qualifying post-Opt Review commit. Otherwise it may be any existing commit; it need not equal the Review commit.' }],
 } as const;
 

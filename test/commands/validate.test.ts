@@ -1,8 +1,10 @@
+import { recordTemplate } from '../../src/core/record/document.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import os from 'node:os';
 import path from 'path';
 import { select } from '@inquirer/prompts';
+import { reviewTaskIssues, validateTaskStructure } from '../../src/core/parsers/task-structure.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
@@ -157,6 +159,125 @@ describe('top-level validate command', () => {
     expect(json.issues.some((issue: { message: string }) => issue.message.includes('unsupported-task-format'))).toBe(true);
   });
 
+  it('keeps a correction pending across validation, status, list and review after its last subtask closes', async () => {
+    const dir = path.join(changesDir, 'c1');
+    const file = path.join(dir, 'tasks.md');
+    const query = (...args: string[]) => runCLI(args, { cwd: testDir });
+    const tasks = [
+      '## Goals',
+      ...[1, 2, 3].flatMap(n => [
+        `- [x] G${n}: Deliver alpha outcome ${n}`,
+        '  - Contract: `alpha.id` / Section "Validator SHALL support alpha change deltas"',
+        '  - Verify: Validation accepts the change.',
+      ]),
+      '  - [-] Test another environment',
+      '    - Skip: User limited the verification scope.',
+      '## Required Corrections',
+      '- [ ] R1: Fix the import',
+      '  - [x] Check the reader',
+      '- [-] R2: Fix the export',
+      '  - Skip: User dropped export.',
+      '  - [-] Check the writer',
+    ].join('\r\n');
+    await fs.writeFile(path.join(dir, 'design.md'), '# Design');
+    await fs.writeFile(file, tasks);
+    expect(await query('validate', '--change', 'c1', '--json')).toMatchObject({ exitCode: 0, stderr: '' });
+    const status = async () => JSON.parse((await query('status', '--change', 'c1', '--json')).stdout);
+    expect(await status()).toMatchObject({
+      state: 'ready', gaps: [], goals: { total: 3, completed: 3, skipped: 0, remaining: 0 },
+      requiredCorrections: { total: 2, completed: 0, skipped: 1, remaining: 1 },
+    });
+    const text = await query('status', '--change', 'c1');
+    expect(text.stdout).toContain('Required Corrections');
+    expect(text.stdout).not.toMatch(/Deliver alpha|Fix the import/);
+    expect(reviewTaskIssues(tasks, ['G1'])).toEqual([expect.stringContaining('R1')]);
+    expect(reviewTaskIssues(tasks)).toEqual([expect.stringContaining('R1')]);
+    const skipped = tasks.replace('[x] G2: Deliver alpha outcome 2', '[-] G2: Deliver alpha outcome 2\r\n  - Skip: User dropped the second outcome.');
+    await fs.writeFile(file, skipped);
+    expect(JSON.parse((await query('list', '--json')).stdout).changes).toContainEqual(expect.objectContaining({
+      name: 'c1', totalTasks: 3, completedTasks: 2, skippedTasks: 1, status: 'resolved', qualityStatus: 'MISSING',
+    }));
+    const closed = skipped.replace('[ ] R1:', '[x] R1:');
+    await fs.writeFile(file, closed);
+    expect(await status()).toMatchObject({ state: 'needs_review', goals: { skipped: 1 }, requiredCorrections: { completed: 1 } });
+    expect(reviewTaskIssues(closed)).toEqual([]);
+    expect(reviewTaskIssues(closed, ['G2'])).toEqual([expect.stringContaining('G2')]);
+    await expect(fs.readFile(file, 'utf8')).resolves.toBe(closed);
+  });
+
+  it.each(['identity: bad name', 'identity: 123', '', 'identity: alpha.id'])(
+    'retains Section notation repairs alongside %j in single and batch validation', async identity => {
+      const file = 'elements/alpha.id.md';
+      const lines = ['---', 'entity: element-declaration', identity, 'kind: capability', 'definition: Alpha', '---',
+        '## ADDED Sections', '###Section: broken', 'unowned'];
+      await writeChangeDelta(testDir, 'c1', { [file]: lines.join('\r\n') });
+      for (const args of [['--change', 'c1'], ['--changes']]) {
+        const result = await runCLI(['validate', ...args, '--json'], { cwd: testDir });
+        const { issues } = JSON.parse(result.stderr);
+        const body = issues.filter((issue: { path: string; line: number }) => issue.path === file && issue.line > 6);
+        expect(body.length).toBeGreaterThanOrEqual(3);
+        for (const issue of body) {
+          expect(issue.repair).toMatchObject({ agentPrompt: expect.any(String),
+            templatePath: expect.stringContaining('delta-element-declaration.md') });
+        }
+      }
+    },
+  );
+
+  it('preserves a bound Record body decoding failure in single and batch results', async () => {
+    const folder = path.join(testDir, '.xirang/records');
+    await fs.mkdir(folder, { recursive: true });
+    const source = recordTemplate('document').replace('entity: confirmed-design-record', 'entity: confirmed-design-record\nchange: c1')
+      .replace('Design question', '\xff');
+    await fs.writeFile(path.join(folder, 'bound.md'), Buffer.from(source, 'latin1'));
+    const line = source.split('\n').findIndex(value => value.includes('\xff')) + 1;
+    for (const args of [['--change', 'c1'], ['--changes']]) {
+      const result = await runCLI(['validate', ...args, '--json'], { cwd: testDir });
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({
+        path: '.xirang/records/bound.md', message: expect.stringContaining('bound.md:' + line),
+        repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') }),
+      }));
+    }
+  });
+
+  it.each([Buffer.alloc(0), Buffer.from('## Goals\r\n- [x] G1: \xff\r\n', 'latin1')])(
+    'keeps task repair guidance across working-tree readers for %j', async bytes => {
+      const file = path.join(changesDir, 'c1', 'tasks.md');
+      await fs.writeFile(file, bytes);
+      const validation = await runCLI(['validate', '--changes', '--json'], { cwd: testDir });
+      expect(validation.exitCode).toBe(1);
+      const [issue] = JSON.parse(validation.stderr).issues;
+      expect(issue.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
+      if (bytes.length) expect(issue.line).toBe(2);
+      expect(issue.repair).not.toHaveProperty('fragment');
+      for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
+        const result = await runCLI([...args, '--json'], { cwd: testDir });
+        expect(JSON.parse(result.stderr)).toMatchObject({ repair: issue.repair });
+      }
+    },
+  );
+
+  it('reports the same legacy correction source and usable template without echoing task text in status', async () => {
+    const file = path.join(changesDir, 'c1', 'tasks.md');
+    const fragment = '- [ ] [artifact_fix] Correct the draft';
+    const tasks = ['## Goals', '- [x] G1: Deliver alpha',
+      '  - Contract: `alpha.id` / Section "Validator SHALL support alpha change deltas"',
+      '  - Verify: Validation accepts the change.', '## Required Corrections', fragment].join('\n');
+    await fs.writeFile(file, tasks);
+    const validation = await runCLI(['validate', '--changes', '--json'], { cwd: testDir });
+    expect(validation.exitCode).toBe(1);
+    const [issue] = JSON.parse(validation.stderr).issues;
+    expect(issue).toMatchObject({ line: 6, repair: { templatePath: expect.stringContaining('tasks.md'), agentPrompt: expect.any(String) } });
+    expect(validateTaskStructure(await fs.readFile(issue.repair.templatePath, 'utf8')).valid).toBe(true);
+    for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
+      const result = await runCLI([...args, '--json'], { cwd: testDir });
+      expect(result.stdout).not.toContain('Correct the draft');
+      expect(JSON.parse(result.stderr)).toMatchObject({ repair: issue.repair });
+    }
+    await expect(fs.readFile(file, 'utf8')).resolves.toBe(tasks);
+  });
+
   it('resolves goal references against Expected and Formal Sections', async () => {
     const split = 'Validator SHALL support alpha change deltas';
     const formal = 'Alpha module SHALL produce deterministic output';
@@ -210,6 +331,7 @@ describe('top-level validate command', () => {
     ])].join('\n'));
     const validate = (...flags: string[]) => runCLI(['validate', '--change', 'c1', '--json', ...flags], { cwd: testDir });
     await write(['Unchanged']);
+    await fs.appendFile(tasks, `\n## Required Corrections\n- [ ] R1: Fix the validator\n  - Contract: \`alpha.id\` / Section "${added}"\n`);
     const regular = await validate();
     expect(regular.exitCode).toBe(0);
     expect(regular.stderr).not.toBe('');
@@ -490,6 +612,8 @@ describe('top-level validate command', () => {
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stderr).issues).toEqual(['formal', 'delta'].map(source => expect.objectContaining({
       path: file, source, message: expect.stringContaining('MALFORMED_FRONTMATTER'),
+      repair: expect.objectContaining({ agentPrompt: expect.any(String), templatePath: expect.stringContaining(source === 'formal' ? 'model.md' : 'delta.md'),
+        location: { line: 4, column: 1, offset: 44 } }),
     })));
   });
 
@@ -637,6 +761,130 @@ describe('top-level validate command', () => {
     expect(result.stderr.includes('MISSING_PROJECT_ROOT')).toBe(operation === 'REMOVED');
   });
 
+  it.each(['formal', 'delta'])('retains original byte and column for %s YAML syntax errors', async origin => {
+    const file = 'relationships/links.yaml';
+    const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
+    await fs.mkdir(path.join(dir, 'relationships'), { recursive: true });
+    const prefix = '  - {source: 甲, kind: uses, ';
+    const source = 'relationships:\r\n' + prefix + 'source: b, target: root}\r\n';
+    await fs.writeFile(path.join(dir, file), source);
+    const offset = Buffer.byteLength('relationships:\r\n' + prefix);
+    const args = ['validate', '--change', 'c1'];
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
+    expect(JSON.parse(json.stderr).issues).toMatchObject([
+      { path: file, source: origin, line: 2, repair: { location: { line: 2, column: prefix.length + 1, offset } } },
+    ]);
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.stderr).toContain('2:' + (prefix.length + 1) + ' (byte offset ' + offset + ')');
+  });
+
+  const invalidContract = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: capability\nparent: root\n---\n## Specification\n### Section: Rule\n';
+
+  it.each(['System SHALL work.', ''])('keeps Contract errors private and attributable with body %j', async body => {
+    await fs.writeFile(path.join(elementsDir, 'other.md'), invalidContract + body + '\n');
+    const id = 'PRIVATE second line';
+    for (const selection of [['--contracts'], ['--all'], [id], [id, '--type', 'contract']]) {
+      const args = ['validate', ...selection];
+      const text = await runCLI(args, { cwd: testDir });
+      const json = await runCLI([...args, '--json'], { cwd: testDir });
+      expect.soft([text.exitCode, json.exitCode], selection.join(' ')).toEqual([1, 1]);
+      expect.soft(text.stderr + json.stderr).not.toMatch(/PRIVATE|second line/);
+      expect.soft(text.stderr).toContain('elements/other.md:6: INVALID_IDENTITY');
+      const reports = json.stderr.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+      const report = reports.find(item => item.type === 'contract');
+      expect.soft(report?.id).toBe('elements/other.md');
+      expect.soft(report?.issues).toContainEqual(expect.objectContaining({
+        path: 'elements/other.md', line: 6, message: expect.stringContaining('INVALID_IDENTITY'),
+        repair: expect.objectContaining({ field: ['identity'], templatePath: expect.any(String) }),
+      }));
+      if (!body) expect.soft(report?.issues).toContainEqual(expect.objectContaining({
+        path: 'elements/other.md', line: 11, message: expect.stringContaining('Section "Rule"'),
+      }));
+    }
+    expect(await runCLI(['validate', 'alpha.id', '--type', 'contract'], { cwd: testDir })).toMatchObject({ exitCode: 0, stderr: '' });
+  });
+
+  it('routes an invalid Kind to its Contract without exposing the matching key', async () => {
+    const kind = 'PRIVATE kind';
+    const file = 'metamodel/broken.md';
+    await fs.writeFile(path.join(testDir, '.xirang/model', file), '---\nentity: element-kind\nidentity: ' + kind + '\ncontract: required\n---\n');
+    await fs.writeFile(path.join(elementsDir, 'other.md'), elementUnit({ identity: 'other', kind, sections: ALPHA_CONTRACT }));
+    for (const selection of [['--contracts'], ['other']]) {
+      const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).not.toContain(kind);
+      const report = JSON.parse(result.stderr);
+      expect(report.id).toBe('other');
+      expect(report.issues).toContainEqual(expect.objectContaining({ path: file, line: 3, message: expect.stringContaining('INVALID_IDENTITY') }));
+      expect(report.issues).toContainEqual(expect.objectContaining({ path: 'elements/other.md', line: 4, message: expect.stringContaining('INVALID_ELEMENT_KIND') }));
+    }
+  });
+
+  it('labels a damaged Contract by its source in the picker and validates the selected item', async () => {
+    await fs.writeFile(path.join(elementsDir, 'other.md'), invalidContract + 'System SHALL work.\n');
+    const stdin = process.stdin;
+    const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');
+    Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
+    const prompt = vi.mocked(select).mockResolvedValueOnce('one').mockResolvedValueOnce({ type: 'contract', id: 'PRIVATE second line' });
+    try {
+      const result = await runCLI(['validate', '--json'], { cwd: testDir, env: { CI: undefined, XIRANG_INTERACTIVE: undefined } });
+      const names = prompt.mock.calls.at(-1)![0].choices.map(choice => typeof choice === 'object' && 'name' in choice ? choice.name : choice);
+      expect(names).toContain('contract/elements/other.md');
+      expect(JSON.stringify(names) + result.stderr).not.toMatch(/PRIVATE|second line/);
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stderr).id).toBe('elements/other.md');
+    } finally {
+      prompt.mockReset();
+      if (original) Object.defineProperty(stdin, 'isTTY', original);
+      else Reflect.deleteProperty(stdin, 'isTTY');
+    }
+  });
+
+  it('only suggests and completes usable Contract identities', async () => {
+    await fs.rm(changesDir, { recursive: true });
+    await fs.writeFile(path.join(elementsDir, 'other.md'), invalidContract + 'System SHALL work.\n');
+    for (const flags of [[], ['--json'], ['--type', 'contract'], ['--type', 'contract', '--json']]) {
+      const result = await runCLI(['validate', 'nonesuch', ...flags], { cwd: testDir });
+      expect(result.exitCode).toBe(1);
+      expect.soft(result.stderr).toContain('Did you mean: alpha.id?');
+      expect.soft(result.stderr).not.toMatch(/PRIVATE|second line/);
+    }
+    const completion = await runCLI(['__complete', 'contracts'], { cwd: testDir });
+    expect(completion.stdout.trim()).toBe('alpha.id\tElement Contract');
+  });
+
+  it.each(['formal', 'delta'])('keeps the %s address without publishing a folded alias as identity', async origin => {
+    const file = 'elements/rejected.md';
+    const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
+    await fs.mkdir(path.join(dir, 'elements'), { recursive: true });
+    const source = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: thing\nparent: absent\n---\n';
+    await fs.writeFile(path.join(dir, file), source);
+    const args = ['validate', '--change', 'c1'];
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|second line/);
+    expect(text.stderr).toContain(file + ':6:');
+    expect(JSON.parse(json.stderr).issues).toContainEqual(expect.objectContaining({
+      path: file, source: origin, line: 6, repair: expect.objectContaining({ field: ['identity'] }),
+    }));
+  });
+
+  it.each(['formal', 'delta'])('reports the actual %s relationship field line in JSON and text', async origin => {
+    const file = 'relationships/links.yaml';
+    const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
+    await fs.mkdir(path.join(dir, 'relationships'), { recursive: true });
+    await fs.writeFile(path.join(dir, file), 'relationships:\n  - source: root\n    kind: uses\n    target: bad name # private\n');
+    const args = ['validate', '--change', 'c1'];
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
+    expect(JSON.parse(json.stderr).issues).toMatchObject([
+      { path: file, source: origin, line: 4, repair: { field: ['relationships', 0, 'target'], location: { line: 4, column: 5 } } },
+    ]);
+    const result = await runCLI(args, { cwd: testDir });
+    expect(result.stderr).toContain(file + ':4:');
+    expect(result.stderr).toContain('Field: ["relationships",0,"target"]');
+    expect(result.stderr).not.toContain('private');
+  });
+
   it.each(['formal', 'delta'])('locates each malformed %s Relationship before its identity is complete', async origin => {
     const file = 'relationships/links.yaml';
     const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
@@ -769,7 +1017,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({ path: file, source: 'delta',
-      message: expect.stringMatching(/model\/authoring\.md[\s\S]*## ADDED Sections\s+### Section: [^\n]+\s+[^\n]*SHALL/),
+      message: expect.stringContaining('model/authoring.md'),
     }));
   });
 
@@ -1078,7 +1326,7 @@ describe('top-level validate command', () => {
     const formal = await runCLI(['validate', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(formal.exitCode).toBe(1);
     expect(JSON.parse(formal.stderr).issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code) }),
+      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code), repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
       expect.objectContaining({ identity: 'alpha.id#Earlier', message: expect.stringContaining('must contain SHALL or MUST') }),
     ]));
 
@@ -1090,7 +1338,7 @@ describe('top-level validate command', () => {
     const delta = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(delta.exitCode).toBe(1);
     expect(JSON.parse(delta.stderr).issues).toContainEqual(
-      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code) }),
+      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code), repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
     );
     if (code === 'MALFORMED_ACCEPTANCE_CASE_HEADER') {
       expect(JSON.parse(delta.stdout).entries).toEqual([]);
@@ -1170,12 +1418,12 @@ describe('top-level validate command', () => {
     }
     const trackedReal = new Set([...trackedRoots].map(root => root.toLowerCase()));
     const lstat = fs.lstat;
-    let jobs = 0;
+    const jobs = new Set<string>();
     let active = 0;
     let peak = 0;
     const inspect = vi.spyOn(fs, 'lstat').mockImplementation(async (location, options) => {
       if (typeof location !== 'string' || (!trackedRoots.has(location) && !trackedReal.has(location.toLowerCase()))) return lstat(location, options);
-      jobs++;
+      jobs.add(location.toLowerCase());
       peak = Math.max(peak, ++active);
       try {
         await new Promise<void>(resolve => setImmediate(resolve));
@@ -1189,7 +1437,7 @@ describe('top-level validate command', () => {
         cwd: testDir, env: { XIRANG_CONCURRENCY: '2' },
       });
       expect(result).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-      expect(jobs).toBe(2);
+      expect(jobs.size).toBe(2);
       expect(peak).toBe(limit);
     } finally {
       inspect.mockRestore();
@@ -1284,8 +1532,8 @@ describe('top-level validate command', () => {
     for (const issue of JSON.parse(result.stderr).issues) {
       expect(issue).toMatchObject({ identity: 'alpha.id', path: 'elements/alpha.id.md' });
       expect(issue.message).toContain('.xirang/references/model/authoring.md');
-      expect(issue.message).toContain('## Specification\n\n### Section: ');
-      expect(issue.message).toContain('SHALL');
+      expect(issue.message).not.toContain('## Specification');
+      expect(await fs.readFile(issue.repair.templatePath, 'utf8')).toContain('## Specification');
     }
     expect(JSON.parse(result.stderr).issues.some((issue: { message: string }) => issue.message.includes('MISSING_REQUIRED_CONTRACT'))).toBe(true);
   });

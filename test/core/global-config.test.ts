@@ -168,7 +168,7 @@ describe('global-config', () => {
       getGlobalConfig();
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Invalid JSON')
+        expect.stringContaining(configPath)
       );
     });
 
@@ -202,8 +202,7 @@ describe('global-config', () => {
       const warnings = consoleErrorSpy.mock.calls.flat().join('\\n');
 
       expect(config).not.toHaveProperty('optimization');
-      expect(warnings).toContain('optimization is retired and ignored');
-      expect(warnings).toContain('optimization is retired and ignored');
+      expect(warnings).toContain('optimization');
       expect(fs.readFileSync(configPath, 'utf-8')).toBe(source);
     });
 
@@ -300,7 +299,7 @@ describe('global-config', () => {
         getGlobalConfig();
 
         expect(consoleErrorSpy).toHaveBeenCalledWith(
-          expect.stringContaining('obsolete config fields')
+          expect.stringContaining('xirang update')
         );
       });
 
@@ -318,7 +317,7 @@ describe('global-config', () => {
         getGlobalConfig();
 
         expect(consoleErrorSpy).toHaveBeenCalledWith(
-          expect.stringContaining('obsolete config fields')
+          expect.stringContaining('xirang update')
         );
       });
 

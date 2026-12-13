@@ -1,3 +1,4 @@
+import { yamlValue } from '../yaml-diagnostic.js';
 import { parse as parseYaml, parseDocument, type LineCounter } from 'yaml';
 import { diagnostic } from '../../utils/output.js';
 import type { EntityType, ModelDiagnostic } from './types.js';
@@ -38,10 +39,21 @@ export type YamlWarningSink = (issue: ModelDiagnostic) => void;
 // already inspected bytes should explicitly skip reporting them (sink = null).
 export function readYamlDocument(content: string, path = '', sink: YamlWarningSink | null = issue =>
   diagnostic(path ? `${path}: ${issue.message}` : issue.message, issue.code), lineCounter?: LineCounter) {
-  const doc = parseDocument(content, { logLevel: 'error', lineCounter });
+  const doc = parseDocument(content, { logLevel: 'error', lineCounter, prettyErrors: false });
   for (const { code, message } of doc.warnings) sink?.({ level: 'WARNING', code, path, message });
   if (doc.errors.length) throw doc.errors[0];
   return doc;
+}
+
+/** Follow splitFrontmatter: the first line starting with --- ends the search, even if malformed. */
+export function frontmatterDelimiters(lines: readonly string[]) {
+  const opening = lines[0]?.replace(/[\r\n]+$/, '');
+  const closing = opening === '---' ? lines.findIndex((line, i) => i > 0 && line.startsWith('---')) : -1;
+  const index = opening === '---' ? closing : 0;
+  const marker = lines[index]?.replace(/[\r\n]+$/, '');
+  if (!marker?.startsWith('---') || (index > 0 && /^---[ \t]*$/.test(marker))) return { closing };
+  const damaged = { line: index + 1 };
+  return { closing: -1, damaged };
 }
 
 export function splitFrontmatter(content: string, path?: string, sink?: YamlWarningSink | null): FrontmatterResult {
@@ -56,7 +68,7 @@ export function splitFrontmatter(content: string, path?: string, sink?: YamlWarn
   const body = closingLineEnd === -1 ? '' : normalized.slice(closingLineEnd + 1);
   let data: unknown;
   try {
-    data = readYamlDocument(normalized.slice(4, end + 1), path, sink).toJS();
+    data = yamlValue(readYamlDocument(normalized.slice(4, end + 1), path, sink));
   } catch (error) {
     return malformed(error instanceof Error ? error.message : 'Invalid YAML frontmatter', body);
   }

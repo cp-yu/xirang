@@ -10,17 +10,17 @@ import { removeTempDir } from '../helpers/quality-fixture.js';
 
 const execFileAsync = promisify(execFile);
 
-describe('quality v5 public CLI', () => {
+describe('quality public CLI', () => {
   let root: string;
   let changeDir: string;
   let commit: string;
 
   beforeEach(async () => {
-    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-quality-cli-v4-'));
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-quality-cli-'));
     changeDir = path.join(root, '.xirang', 'changes', 'c1');
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
-    await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] unchanged task\n');
+    await fs.writeFile(path.join(changeDir, 'tasks.md'), '## Goals\n\n- [x] G1: Verify inputs\n  - Contract: `inputs` / Section "Business Logic"\n  - Verify: Inputs accepted.\n');
     await fs.writeFile(path.join(root, 'src.ts'), 'export const value = 1;\n');
     await execFileAsync('git', ['init', '-q'], { cwd: root });
     await execFileAsync('git', ['config', 'user.name', 'Quality Test'], { cwd: root });
@@ -39,11 +39,51 @@ describe('quality v5 public CLI', () => {
     if (result.exitCode !== 0) expect(result.stdout).toBe('');
     return JSON.parse((result.exitCode === 0 ? result.stdout : result.stderr).trim());
   }
-  async function record(command: string, input: unknown, revision: number) {
-    const result = await cli([command, 'c1', '--version', String(revision), '--json', '--input', JSON.stringify(input)]);
-    expect(result.exitCode, result.stdout).toBe(0);
-    return payload(result);
+  async function record(command: string, input: unknown) {
+    const result = await cli([command, 'c1', '--json', '--input', JSON.stringify(input)]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    return result.stdout;
   }
+  async function baseline() {
+    const result = await cli(['baseline', 'c1', '--json']);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(await payload(result)).toMatchObject({ baseCommit: commit });
+  }
+  const opinion = (at = commit) => ({
+    reviewContext: { change: 'c1', projectRoot: root, baseCommit: commit, commit: at, reviewKind: 'full-change', earlyPartial: false },
+    scope: { dimensions: ['correctness'] }, result: 'PASS', summary: 'Reviewed.', findings: [] as string[],
+  });
+  const notRun = () => ({ disposition: 'not_performed', reviewedCommit: commit, reason: 'No Opt.' });
+  const seal = (at = commit) => ({ commit: at, canRun: true, testsExpectedToPass: true, testScope: 'Tests', assessment: 'Verified.' });
+  const status = async (history = false) => payload(await cli(['status', 'c1', '--json', ...(history ? ['--history'] : [])]));
+  const file = () => path.join(changeDir, '.quality.json');
+  const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: root })).stdout.trim();
+
+  it('preserves controlled Record repair guidance at baseline and committed clarification reads', async () => {
+    const folder = path.join(root, '.xirang', 'records');
+    await fs.mkdir(folder);
+    const src = path.join(folder, 'bad.md');
+    const broken = 'Not a Design Record';
+    await fs.writeFile(src, broken);
+    const first = await payload(await cli(['baseline', 'c1', '--json']));
+    await fs.unlink(src);
+    await baseline();
+    await record('review', { ...opinion(), findings: ['QUESTION [D1] Which inputs?'] });
+    await fs.writeFile(src, broken);
+    await git('add', src);
+    await git('commit', '-qm', 'invalid record');
+    const at = await git('rev-parse', 'HEAD');
+    const before = await fs.readFile(file());
+    const second = await payload(await cli(['review', 'c1', '--json', '--input', JSON.stringify({
+      reviewKind: 'clarification', commit: at, basedOn: commit, result: 'PASS', summary: 'Clarified.', findings: [],
+    })]));
+    expect(await fs.readFile(file())).toEqual(before);
+    expect(second.message).toContain(at + ':.xirang/records/bad.md:');
+    expect(first.message).not.toContain(at);
+    for (const result of [first, second]) {
+      expect(result.repair, result.message).toMatchObject({ agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md') });
+    }
+  });
 
   it('reports missing status read-only and does not inspect legacy protocol files', async () => {
     const legacy = Buffer.from('{ old snapshot bytes }');
@@ -52,228 +92,178 @@ describe('quality v5 public CLI', () => {
     const result = await cli(['status', 'c1', '--json']);
     expect(result.exitCode, result.stdout).toBe(0);
     expect(await payload(result)).toMatchObject({
-      status: 'needs_review', qualityStatus: 'missing', revision: 0, gaps: ['FULL_CHANGE_REVIEW_REQUIRED'],
+      status: 'needs_review', qualityStatus: 'missing', gaps: ['FULL_CHANGE_REVIEW_REQUIRED'],
     });
     expect(await fs.readFile(path.join(changeDir, '.quality-state.json'))).toEqual(legacy);
     expect(await fs.readdir(changeDir)).toEqual(before);
   });
 
-  it('lets a later full-change PASS supersede an early incremental FAIL, but not the reverse', async () => {
-    const opinion = { commit, summary: 'Reviewed.', findings: [] };
-    const failed = { ...opinion, reviewKind: 'incremental', result: 'FAIL' };
-    const status = async () => payload(await cli(['status', 'c1', '--json']));
-    await record('review', failed, 0);
-    expect((await status()).gaps).toEqual(['FULL_CHANGE_REVIEW_REQUIRED', 'INCREMENTAL_REVIEW_REQUIRED', 'OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED']);
-    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'completed goals'], { cwd: root });
-    const completed = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    await record('review', { ...opinion, reviewKind: 'full-change', commit: completed, result: 'PASS' }, 1);
-    expect(await status()).toMatchObject({ status: 'needs_optimize', gaps: ['OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED'] });
-    await record('opt', { disposition: 'not_performed', reason: 'No Opt.' }, 2);
-    const seal = { commit: completed, canRun: true, testsExpectedToPass: true, testScope: 'Tests', assessment: 'Verified.' };
-    await record('seal', seal, 3);
+  it('keeps individual scopes and results in status, with raw evidence only in history', async () => {
+    await baseline();
+    const pass = opinion();
+    const failed = { ...pass, scope: { dimensions: ['completeness'] }, result: 'FAIL', findings: ['Missing behavior'] };
+    expect(await record('review', pass)).toBe('');
+    expect(await record('opt', notRun())).toBe('');
+    expect(await record('seal', seal())).toBe('');
     expect(await status()).toMatchObject({ status: 'all_done', gaps: [] });
-    await record('review', { ...failed, commit: completed }, 4);
-    expect(await status()).toMatchObject({ status: 'needs_review', gaps: ['INCREMENTAL_REVIEW_REQUIRED', 'SEAL_REQUIRED'] });
-    expect((await cli(['seal', 'c1', '--version', '5', '--input', JSON.stringify(seal)])).exitCode).not.toBe(0);
+    expect(await record('review', failed)).toBe('');
+    const current = await status();
+    expect(current).toMatchObject({ status: 'needs_optimize', gaps: ['SEAL_REQUIRED'], seal: null });
+    expect(current.reviews).toEqual([pass, failed].map(({ reviewContext, scope, result }) => ({ reviewContext, scope, result })));
+    expect(current).not.toHaveProperty('record');
+    expect(current).not.toHaveProperty('revision');
+    const history = await status(true);
+    expect(history.record.reviews).toEqual([pass, failed]);
+    expect(history.record).not.toHaveProperty('revision');
+    expect(history.record).toMatchObject({ schemaVersion: 6, baseline: { baseCommit: commit }, opt: notRun() });
   });
 
-  it('rejects the retired review kind in both new opinions and persisted records without rewriting them', async () => {
-    const opinion = { reviewKind: 'supplemental', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    const invalid = await cli(['review', 'c1', '--version', '0', '--json', '--input', JSON.stringify(opinion)]);
-    expect(invalid.exitCode).toBe(2);
-    expect(await payload(invalid)).toMatchObject({ code: 'INVALID_INPUT' });
-    const file = path.join(changeDir, '.quality.json');
-    await expect(fs.stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
-    const bytes = JSON.stringify({ schemaVersion: 5, changeId: 'c1', revision: 1,
-      reviews: [{ ...opinion, recordedRevision: 1 }], opt: null, seal: null });
-    await fs.writeFile(file, bytes);
-    const status = await cli(['status', 'c1', '--history', '--json']);
-    expect(await payload(status)).toMatchObject({ code: 'INVALID_QUALITY_RECORD' });
-    expect(await fs.readFile(file, 'utf8')).toBe(bytes);
-  });
-
-  it('projects the effective clarification without replacing the independent review or losing history', async () => {
-    await record('review', { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: ['QUESTION [design D1: Input scope] Which inputs?'] }, 0);
-    await fs.writeFile(path.join(changeDir, 'design.md'), 'Required inputs only.');
-    await execFileAsync('git', ['add', '--', path.join(changeDir, 'design.md')], { cwd: root });
-    await execFileAsync('git', ['commit', '-qm', 'clarify wording'], { cwd: root });
-    const b = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    const clarification = { reviewKind: 'clarification', commit: b, basedOn: commit, result: 'PASS', summary: 'Clarified.', findings: [] };
-    const { basedOn: _omitted, ...withoutBase } = clarification;
-    for (const [invalid, diagnostic] of [
-      [withoutBase, { path: 'basedOn', expected: 'string', actual: 'missing' }],
-      [{ ...clarification, result: 'FAIL' }, { path: 'result', expected: '"PASS"', actual: '"FAIL"' }],
-      [{ ...withoutBase, reviewKind: 'full-change', summary: 1 }, { path: 'summary', expected: 'string', actual: 'number' }],
-      [{ ...clarification, reviewKind: 'full-change' }, { path: 'basedOn', expected: 'no unknown field' }],
+  it('rejects invalid opinion shapes with field diagnostics without writing', async () => {
+    const review = opinion();
+    const clarification = { reviewKind: 'clarification', commit, result: 'PASS', summary: 'Clarified.', findings: [] };
+    for (const [invalid, field] of [
+      [clarification, 'basedOn'],
+      [{ ...clarification, basedOn: commit, result: 'FAIL' }, 'result'],
+      [{ ...review, basedOn: commit }, 'basedOn'],
+      [{ ...review, scope: { dimensions: [] } }, 'scope.dimensions'],
+      [{ ...review, reviewContext: { ...review.reviewContext, reviewKind: 'incremental' } }, 'scope.subject'],
+      [{ ...review, reviewContext: { ...review.reviewContext, reviewKind: 'supplemental' } }, 'reviewContext.reviewKind'],
+      [{ ...review, reviewContext: { ...review.reviewContext, goals: ['G1'] } }, 'reviewContext.goals'],
+      [{ ...review, reviewContext: { ...review.reviewContext, revision: 0 } }, 'reviewContext.revision'],
+      [{ ...review, recordedRevision: 1 }, 'recordedRevision'],
+      [{ ...review, commit }, 'commit'],
+      [{ ...review, summary: ' ' }, 'summary'],
     ] as const) {
-      const result = await cli(['review', 'c1', '--version', '1', '--json', '--input', JSON.stringify(invalid)]);
+      const result = await cli(['review', 'c1', '--json', '--input', JSON.stringify(invalid)]);
       expect(result.exitCode).toBe(2);
-      expect(await payload(result)).toMatchObject({ code: 'INVALID_INPUT', diagnostics: [{ ...diagnostic, fix: expect.stringMatching(/\S/) }] });
+      expect(await payload(result)).toMatchObject({ code: 'INVALID_INPUT', diagnostics: [
+        { path: field, expected: expect.any(String), actual: expect.any(String), fix: expect.stringMatching(/\S/) },
+      ] });
     }
-    expect(await record('review', clarification, 1)).toEqual({ revision: 2 });
-    expect(await payload(await cli(['status', 'c1', '--json']))).toMatchObject({ status: 'needs_optimize', reviews: {
-      'full-change': { commit, result: 'PASS' }, clarification: { commit: b, basedOn: commit, result: 'PASS' },
-    } });
-    const list = async () => {
-      const result = await runCLI(['list', '--json'], { cwd: root });
-      expect(result.exitCode, result.stderr).toBe(0);
-      return JSON.parse(result.stdout).changes[0];
-    };
-    expect(await list()).toMatchObject({ qualityStatus: 'dirty', qualityClarification: { commit: b, basedOn: commit } });
-    await record('review', { reviewKind: 'full-change', commit: b, result: 'PASS', summary: 'Re-reviewed.', findings: [] }, 2);
-    const resumed = await payload(await cli(['status', 'c1', '--history', '--json']));
-    expect(resumed.reviews).not.toHaveProperty('clarification');
-    expect(resumed.record.reviews[1]).toMatchObject(clarification);
-    expect(await list()).not.toHaveProperty('qualityClarification');
+    await expect(fs.stat(file())).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('records commit-bound Review by kind, explicit Opt disposition and Seal with CAS revisions', async () => {
-    const tasksBefore = await fs.readFile(path.join(changeDir, 'tasks.md'));
-    const findings = ['QUESTION [design D1: Supported inputs] Does this also include optional inputs?'];
-    const review = await record('review', {
-      reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed whole Change.', findings,
-    }, 0);
-    expect(review).toEqual({ revision: 1 });
+  it('rejects retired parameters, stored sequences and legacy review kinds', async () => {
+    const oldArgs = await cli(['review', 'c1', '--version', '0', '--json', '--input', JSON.stringify(opinion())]);
+    expect(oldArgs.exitCode).not.toBe(0);
+    await baseline();
+    await record('review', opinion());
+    const { record: current } = await status(true);
+    for (const invalid of [
+      { ...current, revision: 1 },
+      { ...current, reviews: [{ ...opinion(), recordedRevision: 1 }] },
+      { ...current, reviews: [{ ...opinion(), reviewContext: { ...opinion().reviewContext, reviewKind: 'supplemental' } }] },
+    ]) {
+      const bytes = JSON.stringify(invalid);
+      await fs.writeFile(file(), bytes);
+      expect(await status(true)).toMatchObject({ code: 'INVALID_QUALITY_RECORD' });
+      expect(await fs.readFile(file(), 'utf8')).toBe(bytes);
+    }
+  });
 
-    const status = await payload(await cli(['status', 'c1', '--json']));
-    expect(status).toMatchObject({ status: 'needs_optimize', revision: 1 });
-    expect(status.reviews['full-change']).toEqual({ commit, result: 'PASS' });
-    const resumed = await payload(await cli(['status', 'c1', '--history', '--json']));
-    expect(resumed.record.reviews).toMatchObject([{ reviewKind: 'full-change', commit, result: 'PASS', findings }]);
-    await record('opt', { disposition: 'not_performed', reason: 'No optimization is warranted.' }, 1);
+  it('checks the actual checkout again before appending, retaining bytes on mismatch', async () => {
+    await baseline();
+    const before = await fs.readFile(file());
+    const mismatch = { ...opinion(), reviewContext: { ...opinion().reviewContext, change: 'wrong' } };
+    const failed = await cli(['review', 'c1', '--json', '--input', JSON.stringify(mismatch)]);
+    expect(await payload(failed)).toMatchObject({ code: 'REVIEW_CONTEXT_MISMATCH', diagnostics: [
+      { path: 'reviewContext.change', expected: 'c1', actual: 'wrong', fix: expect.any(String) },
+    ] });
+    await git('commit', '--allow-empty', '-qm', 'advance');
+    const result = await cli(['review', 'c1', '--json', '--input', JSON.stringify(opinion())]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(await fs.readFile(file())).toEqual(before);
+  });
+
+  it('preserves the explicit clarification association and does not change tasks', async () => {
+    await baseline();
+    const tasks = await fs.readFile(path.join(changeDir, 'tasks.md'));
+    const review = { ...opinion(), findings: ['QUESTION [design D1: Inputs] Which inputs?'] };
+    await record('review', review);
+    await fs.writeFile(path.join(changeDir, 'design.md'), 'Required inputs only.');
+    await git('add', '--', path.join(changeDir, 'design.md'));
+    await git('commit', '-qm', 'clarify wording');
+    const b = await git('rev-parse', 'HEAD');
+    const clarification = { reviewKind: 'clarification', commit: b, basedOn: commit, result: 'PASS', summary: 'Clarified.', findings: [] };
+    expect(await record('review', clarification)).toBe('');
+    const history = await status(true);
+    expect(history.reviews).toEqual([
+      { reviewContext: review.reviewContext, scope: review.scope, result: 'PASS' },
+      { reviewKind: 'clarification', commit: b, basedOn: commit, result: 'PASS' },
+    ]);
+    expect(history.record.reviews).toEqual([review, clarification]);
+    await record('opt', notRun());
     await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {apply.after: [reflect]}\n');
-    const sealed = await record('seal', {
-      commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'The committed result is runnable.',
-    }, 2);
-    expect(sealed).toEqual({ revision: 3, hooks: { 'apply.after': expect.stringContaining('reflect') } });
-    const current = await payload(await cli(['status', 'c1', '--json']));
-    expect(current.status).toBe('all_done');
-    expect(current).not.toHaveProperty('record');
-    const history = await payload(await cli(['status', 'c1', '--history', '--json']));
-    expect(history.record.reviews).toHaveLength(1);
-    expect(await fs.readFile(path.join(changeDir, 'tasks.md'))).toEqual(tasksBefore);
-    const quality = JSON.parse(await fs.readFile(path.join(changeDir, '.quality.json'), 'utf8'));
-    expect(quality).toMatchObject({ schemaVersion: 5, changeId: 'c1', revision: 3, opt: { disposition: 'not_performed' }, seal: { commit } });
-    expect(quality.reviews).toEqual([{ reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed whole Change.', findings, recordedRevision: 1 }]);
-    expect(await fs.readdir(changeDir)).toEqual(['.quality.json', 'tasks.md']);
+    expect(JSON.parse(await record('seal', seal(b)))).toEqual({ hooks: { 'apply.after': expect.stringContaining('reflect') } });
+    expect(await fs.readFile(path.join(changeDir, 'tasks.md'))).toEqual(tasks);
+    expect((await fs.readdir(changeDir)).sort()).toEqual(['.quality.json', 'design.md', 'tasks.md']);
   });
 
-  it('seals a different existing commit without changed Opt and checks only the applicable Git objects in status', async () => {
-    await record('review', { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] }, 0);
-    await record('opt', { disposition: 'not_performed', reason: 'No Opt.' }, 1);
-    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'delivery'], { cwd: root });
-    const delivery = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    expect(delivery).not.toBe(commit);
-    await record('seal', { commit: delivery, canRun: true, testsExpectedToPass: true, testScope: 'Tests', assessment: 'Reviewed.' }, 2);
-
-    const file = path.join(changeDir, '.quality.json');
-    const stored = JSON.parse(await fs.readFile(file, 'utf8'));
-    const missing = '0'.repeat(commit.length);
-    stored.reviews[0].commit = missing;
-    const bytes = JSON.stringify(stored);
-    await fs.writeFile(file, bytes);
-    const status = await cli(['status', 'c1', '--json']);
-    expect(status.exitCode, status.stderr).toBe(0);
-    expect(await payload(status)).toMatchObject({
-      status: 'all_done', revision: 3, reviews: { 'full-change': { commit: missing } }, seal: { commit: delivery },
-    });
-    expect(await fs.readFile(file, 'utf8')).toBe(bytes);
-
-    stored.seal.commit = missing;
-    await fs.writeFile(file, JSON.stringify(stored));
-    const invalid = await cli(['status', 'c1', '--json']);
-    expect(invalid.exitCode).toBe(1);
-    expect(await payload(invalid)).toMatchObject({ code: 'GIT_COMMIT_NOT_FOUND' });
-  });
-
-  it('returns post-Opt gaps on successful reads and stops Git checks at a matching Review', async () => {
-    const review = { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    const status = async () => {
-      const result = await cli(['status', 'c1', '--json']);
-      expect(result.exitCode, result.stderr).toBe(0);
-      return payload(result);
-    };
-    await record('review', review, 0);
-    expect(await status()).toMatchObject({ status: 'needs_optimize', gaps: ['OPT_DISPOSITION_REQUIRED', 'SEAL_REQUIRED'] });
-    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'Opt result'], { cwd: root });
-    const delivery = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    await record('opt', { disposition: 'delivered', opinions: [
-      { opinionId: 'opt', baseCommit: commit, resultCommit: delivery, summary: 'Optimized.', findings: [] },
-    ] }, 1);
-    expect(await status()).toMatchObject({ status: 'needs_review', gaps: ['POST_OPT_REVIEW_REQUIRED', 'SEAL_REQUIRED'] });
-    await record('review', { ...review, commit: delivery }, 2);
-    await record('review', { ...review, reviewKind: 'incremental', commit: delivery }, 3);
-    await record('seal', { commit: delivery, canRun: true, testsExpectedToPass: true, testScope: 'Tests', assessment: 'Verified.' }, 4);
-    const file = path.join(changeDir, '.quality.json');
-    const stored = JSON.parse(await fs.readFile(file, 'utf8'));
+  it('returns post-Opt gaps on successful reads and checks the applicable Seal association', async () => {
+    await baseline();
+    await record('review', opinion());
+    await git('commit', '--allow-empty', '-qm', 'Opt result');
+    const resultCommit = await git('rev-parse', 'HEAD');
+    await record('opt', { disposition: 'delivered', reviewedCommit: commit, opinions: [
+      { baseCommit: commit, resultCommit: commit, summary: 'Inspected.', findings: [] },
+      { baseCommit: commit, resultCommit, summary: 'Optimized.', findings: [] },
+    ] });
+    expect(await status()).toMatchObject({ status: 'needs_review', gaps: ['POST_OPT_REVIEW_REQUIRED', 'SEAL_REQUIRED'],
+      opt: { disposition: 'delivered', reviewedCommit: commit, baseCommit: commit, resultCommit } });
+    await record('review', opinion(resultCommit));
+    expect(await status()).toMatchObject({ status: 'needs_optimize', gaps: ['SEAL_REQUIRED'] });
+    await record('seal', seal(resultCommit));
+    const stored = (await status(true)).record;
+    expect(stored.opt.opinions).toHaveLength(2);
+    for (const item of stored.opt.opinions) expect(item.opinionId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(stored.opt.opinions[0].opinionId).not.toBe(stored.opt.opinions[1].opinionId);
     stored.seal.commit = commit;
-    await fs.writeFile(file, JSON.stringify(stored));
+    await fs.writeFile(file(), JSON.stringify(stored));
     expect(await status()).toMatchObject({ status: 'needs_review', gaps: ['SEAL_REVIEW_COMMIT_MISMATCH'] });
-
-    stored.seal.commit = delivery;
-    stored.reviews[2].commit = '0'.repeat(commit.length);
-    const bytes = JSON.stringify(stored);
-    await fs.writeFile(file, bytes);
+    stored.seal.commit = resultCommit;
+    stored.reviews[0].reviewContext.commit = '0'.repeat(commit.length);
+    await fs.writeFile(file(), JSON.stringify(stored));
     expect(await status()).toMatchObject({ status: 'all_done', gaps: [] });
-    expect(await fs.readFile(file, 'utf8')).toBe(bytes);
-
-    stored.reviews.splice(1, 1); // The remaining full-change PASS predates Opt.
-    await fs.writeFile(file, JSON.stringify(stored));
-    const invalid = await cli(['status', 'c1', '--json']);
-    expect(invalid.exitCode).toBe(1);
-    expect(await payload(invalid)).toMatchObject({ code: 'GIT_COMMIT_NOT_FOUND' });
+    stored.seal.commit = '0'.repeat(commit.length);
+    await fs.writeFile(file(), JSON.stringify(stored));
+    expect(await status()).toMatchObject({ code: 'GIT_COMMIT_NOT_FOUND' });
   });
 
-  it('returns the latest delivered Opt commit association without loading opinion history', async () => {
-    await record('review', { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] }, 0);
-    await execFileAsync('git', ['commit', '--allow-empty', '-qm', 'optimized'], { cwd: root });
-    const resultCommit = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    await record('opt', { disposition: 'delivered', opinions: [
-      { opinionId: 'OPT-1', baseCommit: commit, resultCommit: commit, summary: 'First assessment.', findings: [] },
-      { opinionId: 'OPT-2', baseCommit: commit, resultCommit, summary: 'Latest assessment.', findings: [] },
-    ] }, 1);
-    const current = await payload(await cli(['status', 'c1', '--json']));
-    expect(current.opt).toEqual({ disposition: 'delivered', baseCommit: commit, resultCommit });
-    expect(current).not.toHaveProperty('record');
-    expect(JSON.stringify(current)).not.toContain('assessment');
-    const history = await payload(await cli(['status', 'c1', '--history', '--json']));
-    expect(history.record.opt.opinions).toHaveLength(2);
-  });
-
-  it('documents the effective gates and exit codes of Quality writes', async () => {
-    const review = { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    const notRun = { disposition: 'not_performed', reason: 'No Opt.' };
-    const delivered = { disposition: 'delivered', opinions: [
-      { opinionId: 'inspection', baseCommit: commit, resultCommit: commit, summary: 'No changes.', findings: [] },
+  it('documents effective write gates and exit codes', async () => {
+    const delivered = { disposition: 'delivered', reviewedCommit: commit, opinions: [
+      { baseCommit: commit, resultCommit: commit, summary: 'No changes.', findings: [] },
     ] };
-    const assertDocumentedRejection = async (command: string, input: unknown, revision: number, code: string) => {
-      const result = await cli([command, 'c1', '--version', String(revision), '--json', '--input', JSON.stringify(input)]);
+    const reject = async (command: string, input: unknown, code: string) => {
+      const result = await cli([command, 'c1', '--json', '--input', JSON.stringify(input)]);
       expect(result.exitCode).not.toBe(0);
       expect((await payload(result)).code).toBe(code);
-      const help = await cli([command, '--help']);
-      expect(help.stdout).toContain(`${code} (exit ${result.exitCode})`);
+      expect((await cli([command, '--help'])).stdout).toContain(`${code} (exit ${result.exitCode})`);
     };
-    await assertDocumentedRejection('review', review, 1, 'STALE_QUALITY_REVISION');
-    for (const opt of [notRun, delivered]) await assertDocumentedRejection('opt', opt, 0, 'FULL_CHANGE_REVIEW_REQUIRED');
-    await record('review', review, 0);
-    await record('opt', delivered, 1);
-    await assertDocumentedRejection('opt', notRun, 2, 'OPT_ALREADY_DELIVERED');
-    for (const key of ['canRun', 'testsExpectedToPass'] as const) {
-      const seal = { commit, canRun: true, testsExpectedToPass: true, testScope: 'Tests', assessment: 'Reviewed.', [key]: false };
-      await assertDocumentedRejection('seal', seal, 2, 'SEAL_ASSERTION_REQUIRED');
+    for (const opt of [notRun(), delivered]) {
+      await reject('opt', opt, 'FULL_CHANGE_REVIEW_REQUIRED');
+      await reject('opt', { ...opt, reviewedCommit: undefined }, 'INVALID_INPUT');
+      await reject('opt', { ...opt, revision: 1 }, 'INVALID_INPUT');
     }
-    expect((await payload(await cli(['status', 'c1', '--json']))).revision).toBe(2);
+    await baseline();
+    await reject('review', { ...opinion(), reviewContext: { ...opinion().reviewContext, commit: 'f'.repeat(commit.length) } }, 'GIT_COMMIT_NOT_FOUND');
+    await record('review', opinion());
+    await record('opt', delivered);
+    await reject('opt', notRun(), 'OPT_ALREADY_DELIVERED');
+    await reject('opt', { ...delivered, opinions: [{ ...delivered.opinions[0], opinionId: 'custom' }] }, 'INVALID_INPUT');
+    for (const key of ['canRun', 'testsExpectedToPass']) await reject('seal', { ...seal(), [key]: false }, 'SEAL_ASSERTION_REQUIRED');
   });
 
-  it('accepts a piped payload without either input flag', () => {
+  it('accepts a piped payload without either input flag', async () => {
+    await baseline();
     const executable = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const input = { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    const result = spawnSync(process.execPath, [executable, 'quality', 'review', 'c1', '--version', '0', '--json'], {
-      cwd: root, encoding: 'utf8', input: JSON.stringify(input), timeout: 10_000,
+    const result = spawnSync(process.execPath, [executable, 'quality', 'review', 'c1', '--json'], {
+      cwd: root, encoding: 'utf8', input: JSON.stringify(opinion()), timeout: 10_000,
     });
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ revision: 1 });
+    expect(result.stdout).toBe('');
+    expect((await status(true)).record.reviews).toEqual([opinion()]);
   });
 
   it('requires an explicit JSON input source when stdin is a terminal', async () => {
@@ -282,68 +272,89 @@ describe('quality v5 public CLI', () => {
     const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');
     Object.defineProperty(stdin, 'isTTY', { value: true, configurable: true });
     try {
-      const result = await cli(['review', 'c1', '--version', '0', '--json']);
+      const result = await cli(['review', 'c1', '--json']);
       expect(result.exitCode).toBe(2);
       expect(await payload(result)).toMatchObject({ code: 'INVALID_INPUT', message: 'A JSON payload is required.' });
     } finally {
       if (original) Object.defineProperty(stdin, 'isTTY', original);
       else Reflect.deleteProperty(stdin, 'isTTY');
     }
-    expect((await payload(await cli(['status', 'c1', '--json']))).revision).toBe(0);
+    expect((await status()).qualityStatus).toBe('missing');
   });
 
-  it('accepts a decimal revision and rejects non-digit representations without writing', async () => {
-    const review = { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    const args = ['review', 'c1', '--json', '--input', JSON.stringify(review)];
-    for (const flags of [[], ['--version='], ['--version=0.0'], ['--version=-1'], ['--version=0x0'], ['--version=0e0']]) {
-      const result = await cli([...args, ...flags]);
-      expect(result.exitCode).toBe(2);
-      expect(await payload(result)).toMatchObject({ code: 'INVALID_QUALITY_REVISION', message: 'A non-negative --version revision is required.' });
+  it('rejects invalid UTF-8 before recording Quality input from files and stdin', async () => {
+    await baseline();
+    await record('review', opinion());
+    const executable = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const source = path.join(root, '.git', 'input.json');
+    const before = await fs.readFile(file());
+    for (const [command, input] of [
+      ['review', { ...opinion(), findings: ['bad-byte'] }],
+      ['opt', { ...notRun(), reason: 'bad-byte' }],
+      ['seal', { ...seal(), assessment: 'bad-byte' }],
+    ] as const) {
+      const bytes = Buffer.from(JSON.stringify(input));
+      bytes[bytes.indexOf('bad-byte')] = 0xff;
+      await fs.writeFile(source, bytes);
+      for (const flags of [[], ['--from', source]]) {
+        const result = spawnSync(process.execPath, [executable, 'quality', command, 'c1', '--json', ...flags], {
+          cwd: root, encoding: 'utf8', input: flags.length ? Buffer.alloc(0) : bytes, timeout: 10_000,
+        });
+        expect(result.status, result.stderr).toBe(2);
+        expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('UTF-8') });
+        expect(await fs.readFile(file())).toEqual(before);
+      }
     }
-    expect((await payload(await cli(['status', 'c1', '--json']))).revision).toBe(0);
-    const accepted = await cli([...args, '--version', '00']);
-    expect(accepted.exitCode).toBe(0);
-    expect(await payload(accepted)).toEqual({ revision: 1 });
+    for (const flags of [[], ['--from', source]]) {
+      const reason = flags.length ? '文件\uFFFD' : '管道\uFFFD';
+      const input = JSON.stringify({ ...notRun(), reason });
+      if (flags.length) await fs.writeFile(source, input);
+      const result = spawnSync(process.execPath, [executable, 'quality', 'opt', 'c1', '--json', ...flags], {
+        cwd: root, encoding: 'utf8', input: flags.length ? '' : input, timeout: 10_000,
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(await fs.readFile(file(), 'utf8')).toContain(reason);
+    }
   });
 
   it('preserves empty-value behavior for inline, file and piped input', async () => {
+    await baseline();
+    await record('review', opinion());
     const source = path.join(root, 'opinion.json');
-    const review = { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    const json = JSON.stringify(review);
+    const json = JSON.stringify(notRun());
     await fs.writeFile(source, json);
-    const args = ['review', 'c1', '--json'];
-    const conflict = await cli([...args, '--version', '0', '--input', json, '--from', source]);
+    const args = ['opt', 'c1', '--json'];
+    const conflict = await cli([...args, '--input', json, '--from', source]);
     expect(conflict.exitCode).toBe(2);
     expect(await payload(conflict)).toMatchObject({ code: 'INVALID_INPUT_SOURCE', message: '--input and --from are mutually exclusive.' });
-    const empty = await cli([...args, '--version', '0', '--input=', '--from=']);
+    const empty = await cli([...args, '--input=', '--from=']);
     expect(empty.exitCode).toBe(2);
     expect(await payload(empty)).toMatchObject({ code: 'INVALID_INPUT', message: 'A JSON payload is required.' });
-    for (const [revision, flags] of [['0', ['--input=', '--from', source]], ['1', ['--input', json, '--from=']]] as const) {
-      const result = await cli([...args, '--version', revision, ...flags]);
+    for (const flags of [['--input=', '--from', source], ['--input', json, '--from=']]) {
+      const result = await cli([...args, ...flags]);
       expect(result.exitCode, result.stderr).toBe(0);
-      expect(await payload(result)).toEqual({ revision: Number(revision) + 1 });
+      expect(result.stdout).toBe('');
     }
     const executable = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const piped = spawnSync(process.execPath, [executable, 'quality', ...args, '--version', '2', '--from='], {
+    const piped = spawnSync(process.execPath, [executable, 'quality', ...args, '--from='], {
       cwd: root, encoding: 'utf8', input: json, timeout: 10_000,
     });
     expect(piped.error).toBeUndefined();
     expect(piped.status, piped.stderr).toBe(0);
-    expect(JSON.parse(piped.stdout)).toEqual({ revision: 3 });
+    expect(piped.stdout).toBe('');
   });
 
   it('does not fall back to piped stdin when inline input is explicitly empty', () => {
     const executable = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const input = JSON.stringify({ reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] });
-    const args = [executable, 'quality', 'review', 'c1', '--version', '1', '--json'];
+    const input = JSON.stringify(notRun());
+    const args = [executable, 'quality', 'opt', 'c1', '--json'];
     const call = (flags: string[]) => spawnSync(process.execPath, [...args, ...flags], {
       cwd: root, encoding: 'utf8', input, timeout: 10_000,
     });
-    // A stale revision ensures neither the control nor the regression case writes.
     const piped = call([]);
     expect(piped.error).toBeUndefined();
     expect(piped.status).toBe(1);
-    expect(JSON.parse(piped.stderr)).toMatchObject({ code: 'STALE_QUALITY_REVISION' });
+    expect(JSON.parse(piped.stderr)).toMatchObject({ code: 'FULL_CHANGE_REVIEW_REQUIRED' });
     const emptyInline = call(['--input=']);
     expect(emptyInline.error).toBeUndefined();
     expect(emptyInline.status).toBe(2);
@@ -352,10 +363,10 @@ describe('quality v5 public CLI', () => {
 
   it('reports invalid Changes and payloads with the documented diagnostic codes', async () => {
     const inputs = [
-      [['review', 'missing', '--version', '0'], 'INVALID_CHANGE'],
-      [['review', 'c1', '--version', '0', '--from', 'missing.json'], 'INVALID_INPUT_SOURCE'],
-      [['review', 'c1', '--version', '0', '--input', '{'], 'INVALID_INPUT'],
-      [['review', 'c1', '--version', '0', '--input', JSON.stringify({ reviewKind: 'full-change', commit, result: 'PASS', summary: ' ', findings: [] })], 'INVALID_INPUT'],
+      [['review', 'missing'], 'INVALID_CHANGE'],
+      [['review', 'c1', '--from', 'missing.json'], 'INVALID_INPUT_SOURCE'],
+      [['review', 'c1', '--input', '{'], 'INVALID_INPUT'],
+      [['review', 'c1', '--input', JSON.stringify({ reviewKind: 'full-change', commit, result: 'PASS', summary: ' ', findings: [] })], 'INVALID_INPUT'],
     ] as const;
     const help = await cli(['review', '--help']);
     for (const [args, code] of inputs) {
@@ -364,50 +375,7 @@ describe('quality v5 public CLI', () => {
       expect(await payload(result)).toMatchObject({ code });
       expect(help.stdout).toContain(`${code} (exit 2)`);
     }
-    expect((await payload(await cli(['status', 'c1', '--json']))).revision).toBe(0);
-  });
-
-  it('rejects both Opt dispositions when a newer full-change FAIL supersedes PASS', async () => {
-    const review = { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    await record('review', review, 0);
-    await record('review', { ...review, result: 'FAIL', findings: ['CRITICAL [design D1: Scope] Broken.'] }, 1);
-    for (const input of [
-      { disposition: 'not_performed', reason: 'No Opt.' },
-      { disposition: 'delivered', opinions: [{ opinionId: 'one', baseCommit: commit, resultCommit: commit, summary: 'Unchanged.', findings: [] }] },
-    ]) {
-      const result = await cli(['opt', 'c1', '--version', '2', '--json', '--input', JSON.stringify(input)]);
-      expect(result.exitCode).toBe(1);
-      expect(await payload(result)).toMatchObject({ code: 'FULL_CHANGE_REVIEW_REQUIRED' });
-    }
-    expect((await payload(await cli(['status', 'c1', '--json']))).revision).toBe(2);
-  });
-
-  it('documents repeat Review and Opt baseline supersession', async () => {
-    const review = { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] };
-    const reject = async (command: string, input: unknown, revision: number, code: string) => {
-      const result = await cli([command, 'c1', '--version', String(revision), '--json', '--input', JSON.stringify(input)]);
-      expect((await payload(result)).code).toBe(code);
-      expect((await cli([command, '--help'])).stdout).toContain(`${code} (exit ${result.exitCode})`);
-    };
-    await record('review', { ...review, result: 'FAIL', findings: ['CRITICAL [design D1: Scope] Broken.'] }, 0);
-    await reject('review', review, 1, 'REVIEW_COMMIT_NOT_ADVANCED');
-
-    async function advance(description: string) {
-      await execFileAsync('git', ['commit', '--allow-empty', '-qm', description], { cwd: root });
-      return (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    }
-    const baseline = await advance('corrected');
-    await record('review', { ...review, commit: baseline }, 1);
-    const delivery = (opinionId: string, baseCommit: string, resultCommit = baseCommit) => ({ disposition: 'delivered', opinions: [
-      { opinionId, baseCommit, resultCommit, summary: 'Delivered.', findings: [] },
-    ] });
-    const result = await advance('optimized');
-    await record('opt', delivery('first', baseline, result), 2);
-    const updated = await advance('review fixes');
-    await record('review', { ...review, reviewKind: 'incremental', commit: updated }, 3);
-    await reject('opt', delivery('first', updated), 4, 'DUPLICATE_OPT_ID');
-    await reject('opt', delivery('next', result), 4, 'OPT_COMMIT_SEQUENCE_INVALID');
-    await record('opt', delivery('next', updated), 4);
+    expect((await status()).qualityStatus).toBe('missing');
   });
 
   it('preserves explicit lookup of the archive directory through Quality', async () => {
@@ -417,15 +385,15 @@ describe('quality v5 public CLI', () => {
     expect(await fs.readdir(path.join(root, '.xirang', 'changes', 'archive'))).toEqual([]);
     const result = await cli(['status', 'archive', '--json']);
     expect(result.exitCode, result.stderr).toBe(0);
-    expect(await payload(result)).toMatchObject({ qualityStatus: 'missing', revision: 0 });
+    expect(await payload(result)).toMatchObject({ qualityStatus: 'missing' });
   });
 
   it('documents stable record diagnostics for readers and writers without changing stored bytes', async () => {
     const file = path.join(changeDir, '.quality.json');
     const requests = {
       status: null,
-      review: { reviewKind: 'full-change', commit, result: 'PASS', summary: 'Reviewed.', findings: [] },
-      opt: { disposition: 'not_performed', reason: 'No Opt.' },
+      review: opinion(),
+      opt: notRun(),
       seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'Tests', assessment: 'Reviewed.' },
     };
     for (const [command, input] of Object.entries(requests)) {
@@ -433,10 +401,11 @@ describe('quality v5 public CLI', () => {
       for (const [bytes, code, exit] of [
         ['{', 'MALFORMED_QUALITY_RECORD', 2],
         ['{"schemaVersion":4}', 'UNSUPPORTED_QUALITY_VERSION', 1],
-        ['{"schemaVersion":5}', 'INVALID_QUALITY_RECORD', 2],
+        ['{"schemaVersion":5}', 'UNSUPPORTED_QUALITY_VERSION', 1],
+        ['{"schemaVersion":6}', 'INVALID_QUALITY_RECORD', 2],
       ] as const) {
         await fs.writeFile(file, bytes);
-        const flags = input ? ['--version', '0', '--input', JSON.stringify(input)] : [];
+        const flags = input ? ['--input', JSON.stringify(input)] : [];
         const result = await cli([command, 'c1', '--json', ...flags]);
         expect(result.exitCode, result.stderr).toBe(exit);
         expect(await payload(result)).toMatchObject({ code });
@@ -446,29 +415,4 @@ describe('quality v5 public CLI', () => {
     }
   });
 
-  it('requires full-change before Opt, rejects legacy opinion fields and preserves v3 records', async () => {
-    const noReview = await cli(['opt', 'c1', '--version', '0', '--json', '--input', JSON.stringify({ disposition: 'not_performed', reason: 'No Opt.' })]);
-    expect(noReview.exitCode).not.toBe(0);
-    expect((await payload(noReview)).code).toBe('FULL_CHANGE_REVIEW_REQUIRED');
-
-    const oldPayload = await cli(['review', 'c1', '--version', '0', '--json', '--input', JSON.stringify({
-      reviewId: 'REV-1', scope: 'baseline', commit, result: 'PASS', summary: 'obsolete', findings: [],
-    })]);
-    expect(oldPayload.exitCode).toBe(2);
-    expect((await payload(oldPayload)).code).toBe('INVALID_INPUT');
-
-    const missingCommit = await cli(['review', 'c1', '--version', '0', '--json', '--input', JSON.stringify({
-      reviewKind: 'full-change', commit: 'f'.repeat(40), result: 'PASS', summary: 'not real', findings: [],
-    })]);
-    expect(missingCommit.exitCode).not.toBe(0);
-    expect((await payload(missingCommit)).code).toBe('GIT_COMMIT_NOT_FOUND');
-
-    const file = path.join(changeDir, '.quality.json');
-    const v3 = Buffer.from(JSON.stringify({ schemaVersion: 3, changeId: 'c1', revision: 0, reviews: [], opt: null, seal: null }));
-    await fs.writeFile(file, v3);
-    const status = await cli(['status', 'c1', '--json']);
-    expect(status.exitCode).not.toBe(0);
-    expect((await payload(status)).code).toBe('UNSUPPORTED_QUALITY_VERSION');
-    expect(await fs.readFile(file)).toEqual(v3);
-  });
 });

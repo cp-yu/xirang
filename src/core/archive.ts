@@ -231,7 +231,7 @@ export class ArchiveCommand {
     const promptContext = options.json ? { output: promptOutput } : undefined;
     if (!changeName) {
       if (!isInteractive(undefined, promptOutput)) throw new Error('A Change name is required for non-interactive archive.');
-      changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', ...promptContext }) ?? undefined;
+      changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', json: options.json, ...promptContext }) ?? undefined;
       if (!changeName) {
         diagnostic('No change selected. Aborting.', 'ARCHIVE_CANCELLED', options.json);
         return;
@@ -274,6 +274,14 @@ export class ArchiveCommand {
       const existing = await statIfPresent(archivePath);
       if (existing) throw new Error(`Archive '${archiveName}' already exists.`);
     };
+    // Preflight and the locked read can encounter the same damaged header.
+    const reportedRouting = new Set<string>();
+    const readBoundRecords = () => listBoundRecords(projectRoot, changeName!, (message, filename, repair) => {
+      const key = JSON.stringify([filename, message, repair]);
+      if (reportedRouting.has(key)) return;
+      reportedRouting.add(key);
+      diagnostic(message, 'INVALID_RECORD_ROUTING', options.json, repair);
+    });
     let movedRecords: string[] = [];
     const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {
       const checkout = prepared ? await archiveCheckout(projectRoot) : undefined;
@@ -286,7 +294,7 @@ export class ArchiveCommand {
           throw new Error(`Active Change '${changeName}' changed before archiving; verify and retry.`);
         }
         await ensureUnoccupied();
-        const records = await listBoundRecords(projectRoot, changeName!, message => diagnostic(message, 'INVALID_RECORD_ROUTING', options.json));
+        const records = await readBoundRecords();
         const boundRecords = records.map(record => record.absolutePath);
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
         if (checkout) await checkArchivePaths(checkout, changeDir, boundRecords);
@@ -329,13 +337,13 @@ export class ArchiveCommand {
     };
     await ensureUnoccupied();
     if (options.abandon) {
-      const { total, completed } = await getTaskProgressForChange(changesDir, changeName);
+      const { total, completed } = await getTaskProgressForChange(changesDir, changeName, options.json);
       if (completed > 0) diagnostic(`tasks.md: ${completed}/${total} goals checked.`, 'ARCHIVE_PROGRESS', options.json);
       if (!options.yes && !(await ask(`Abandon '${changeName}' and archive it without applying its Semantic Delta?`))) return;
       await move();
     } else {
       // A tree containing only directories has no Delta files and therefore no model writes.
-      if (!await hasArchiveEntry(changeDir) && !(await listBoundRecords(projectRoot, changeName, () => {})).length) {
+      if (!await hasArchiveEntry(changeDir) && !(await readBoundRecords()).length) {
         throw new Error('Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
       }
       if (options.quick) {
@@ -345,11 +353,11 @@ export class ArchiveCommand {
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);
       for (const warning of prepared.warnings) diagnostic(formatSyncDiagnostic(warning), warning.code, options.json);
-      const { total, completed } = await getTaskProgressForChange(changesDir, changeName);
-      const incomplete = total - completed;
-      if (incomplete > 0) {
-        const message = `Warning: ${incomplete} incomplete goal(s) found.`;
-        if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, 'INCOMPLETE_GOALS', options.json);
+      const { valid, remaining } = await getTaskProgressForChange(changesDir, changeName, options.json);
+      if (!valid || remaining > 0) {
+        const message = valid ? `Warning: ${remaining} incomplete goal(s) found.`
+          : 'Warning: Invalid or unreadable tasks.md. Goal completion cannot be determined.';
+        if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, valid ? 'INCOMPLETE_GOALS' : 'INVALID_TASKS', options.json);
         else if (!(await ask(`${message} Continue?`))) return;
       }
       await move(prepared);

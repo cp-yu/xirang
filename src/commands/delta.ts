@@ -12,7 +12,7 @@ export function registerDeltaCommand(program: Command): void {
         if (process.stdin.isTTY) throw new WritebackError('INVALID_INPUT', '请从 stdin 提交完整目标模型文本。');
         const chunks: Buffer[] = [];
         for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-        const result = await writebackExpectedModel(process.cwd(), change, options.source, Buffer.concat(chunks).toString('utf8'));
+        const result = await writebackExpectedModel(process.cwd(), change, options.source, Buffer.concat(chunks));
         if (result.ignoredChanges.length) console.log(JSON.stringify({ ignoredChanges: result.ignoredChanges }));
       } catch (error) {
         process.exitCode = 1;

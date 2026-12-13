@@ -6,6 +6,14 @@ import { ListCommand } from '../../src/core/list.js';
 import { createCompleteQualityFixture } from '../helpers/quality-fixture.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
+function goals(...marks: string[]): string {
+  return ['## Goals', ...marks.flatMap((mark, i) => [
+    `- [${mark}] G${i + 1}: Deliver behavior ${i + 1}`,
+    '  - Contract: `feature` / Section "Behavior"',
+    '  - Verify: Behavior is observable.',
+  ])].join('\n');
+}
+
 describe('ListCommand', () => {
   let tempDir: string;
   let originalLog: typeof console.log;
@@ -64,7 +72,7 @@ describe('ListCommand', () => {
       // Create tasks.md with some tasks
       await fs.writeFile(
         path.join(changesDir, 'my-change', 'tasks.md'),
-        '- [x] Task 1\n- [ ] Task 2\n'
+        goals('x', ' ')
       );
 
       const listCommand = new ListCommand();
@@ -130,7 +138,7 @@ Regular text that should be ignored
       const listCommand = new ListCommand();
       await listCommand.execute(tempDir);
 
-      expect(logOutput.some(line => line.includes('no-tasks') && line.includes('No goals'))).toBe(true);
+      expect(logOutput.some(line => line.includes('no-tasks') && line.includes('No tasks'))).toBe(true);
     });
 
     it('should sort changes alphabetically when sort=name', async () => {
@@ -157,13 +165,13 @@ Regular text that should be ignored
       await fs.mkdir(path.join(changesDir, 'completed'), { recursive: true });
       await fs.writeFile(
         path.join(changesDir, 'completed', 'tasks.md'),
-        '## Goals\n\n- [x] G1: Completed first goal\n- [x] G2: Completed second goal\n'
+        goals('x', 'x')
       );
 
       await fs.mkdir(path.join(changesDir, 'partial'), { recursive: true });
       await fs.writeFile(
         path.join(changesDir, 'partial', 'tasks.md'),
-        '## Goals\n\n- [x] G1: Completed goal\n- [ ] G2: Pending first goal\n- [ ] G3: Pending second goal\n'
+        goals('x', ' ', ' ')
       );
 
       await fs.mkdir(path.join(changesDir, 'no-tasks'), { recursive: true });
@@ -174,14 +182,15 @@ Regular text that should be ignored
       expect(logOutput).toContain('Changes:');
       expect(logOutput.some(line => line.includes('completed') && line.includes('✓ Complete'))).toBe(true);
       expect(logOutput.some(line => line.includes('partial') && line.includes('1/3 goals'))).toBe(true);
-      expect(logOutput.some(line => line.includes('no-tasks') && line.includes('No goals'))).toBe(true);
+      expect(logOutput.some(line => line.includes('no-tasks') && line.includes('No tasks'))).toBe(true);
     });
 
-    it.each([false, true])('should include compiler-derived details and preserve warnings (warning=%s)', async warning => {
+    it.each([false, true])('reads only active change details and reports Delta diagnostics (warning=%s)', async warning => {
       await writeProjectModel(tempDir, minimalModel());
-      if (warning) await fs.rename(path.join(tempDir, '.xirang/model/metamodel/project.md'), path.join(tempDir, '.xirang/model/views/project.md'));
+      const reads = vi.spyOn(fs, 'readFile');
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
       const changeDir = await writeChangeDelta(tempDir, 'demo', {
+        ...(warning ? { 'elements/broken.md': '---\nidentity: [bad\n---\n' } : {}),
         'elements/auth.md': [
           '---',
           'operation: ADDED',
@@ -195,8 +204,8 @@ Regular text that should be ignored
           '',
         ].join('\n'),
       });
-      await fs.writeFile(path.join(changeDir, 'proposal.md'), '## Why\nTest.\n\n## What Changes\nAdd auth.\n');
-      await fs.writeFile(path.join(changeDir, 'tasks.md'), '## Goals\n\n- [x] G1: Completed goal\n- [ ] G2: Pending goal\n');
+      await fs.writeFile(path.join(changeDir, 'proposal.md'), '# Change: Add Auth\n\n## Why\nTest.\n\n## What Changes\nAdd auth.\n');
+      await fs.writeFile(path.join(changeDir, 'tasks.md'), goals('x', ' '));
 
       const listCommand = new ListCommand();
       await listCommand.execute(tempDir, { json: true });
@@ -205,7 +214,7 @@ Regular text that should be ignored
       expect(output).toMatchObject({
         changes: [{
           name: 'demo',
-          title: 'demo',
+          title: 'Add Auth',
           deltaCount: 1,
           completedTasks: 1,
           totalTasks: 2,
@@ -213,15 +222,16 @@ Regular text that should be ignored
       });
 
       const jsonDiagnostics = errors.mock.calls.map(call => JSON.parse(call[0]));
-      if (warning) expect(jsonDiagnostics).toContainEqual({ code: 'ENTITY_PARTITION_MISMATCH', message: expect.stringMatching(/demo.*views\/project\.md/) });
+      if (warning) expect(jsonDiagnostics).toMatchObject([{ source: 'delta', code: 'MALFORMED_FRONTMATTER', repair: { templatePath: expect.any(String) } }]);
       else expect(jsonDiagnostics).toEqual([]);
       errors.mockClear();
       logOutput = [];
       await listCommand.execute(tempDir, { long: true });
-      expect(logOutput.some(line => line.includes('demo: demo'))).toBe(true);
+      expect(logOutput.some(line => line.includes('demo: Add Auth'))).toBe(true);
       expect(logOutput.some(line => line.includes('[deltas 1]'))).toBe(true);
       expect(logOutput.some(line => line.includes('[goals 1/2]'))).toBe(true);
-      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*views\/project\.md.*ENTITY_PARTITION_MISMATCH/);
+      expect(reads.mock.calls.filter(([name]) => String(name).includes(path.join('.xirang', 'model')))).toEqual([]);
+      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*delta:elements\/broken\.md.*MALFORMED_FRONTMATTER/);
       else expect(errors).not.toHaveBeenCalled();
       errors.mockRestore();
     });
@@ -232,19 +242,19 @@ Regular text that should be ignored
       const staleDir = path.join(changesDir, 'stale-change');
       await fs.mkdir(staleDir, { recursive: true });
       await fs.writeFile(path.join(staleDir, 'proposal.md'), '## Why\nstale\n\n## What Changes\n- ok');
-      await fs.writeFile(path.join(staleDir, 'tasks.md'), '## Goals\n\n- [x] G1: Completed goal\n');
+      await fs.writeFile(path.join(staleDir, 'tasks.md'), goals('x'));
       await writeFreshQualityRecord(staleDir);
       await fs.writeFile(path.join(staleDir, 'proposal.md'), '## Why\nstale modified\n\n## What Changes\n- ok');
 
       const missingDir = path.join(changesDir, 'missing-change');
       await fs.mkdir(missingDir, { recursive: true });
       await fs.writeFile(path.join(missingDir, 'proposal.md'), '## Why\nmissing\n\n## What Changes\n- ok');
-      await fs.writeFile(path.join(missingDir, 'tasks.md'), '## Goals\n\n- [ ] G1: Pending goal\n');
+      await fs.writeFile(path.join(missingDir, 'tasks.md'), goals(' '));
 
       const freshDir = path.join(changesDir, 'fresh-change');
       await fs.mkdir(freshDir, { recursive: true });
       await fs.writeFile(path.join(freshDir, 'proposal.md'), '## Why\nfresh\n\n## What Changes\n- ok');
-      await fs.writeFile(path.join(freshDir, 'tasks.md'), '## Goals\n\n- [x] G1: Completed goal\n');
+      await fs.writeFile(path.join(freshDir, 'tasks.md'), goals('x'));
       await writeFreshQualityRecord(freshDir);
 
       const listCommand = new ListCommand();
@@ -256,6 +266,16 @@ Regular text that should be ignored
       expect(changes['stale-change'].qualityStatus).toBe('clean');
       expect(changes['missing-change'].qualityStatus).toBe('MISSING');
       expect(changes['fresh-change'].status).toBe('complete');
+
+      const file = path.join(staleDir, '.quality.json');
+      const record = JSON.parse(await fs.readFile(file, 'utf8'));
+      record.seal.commit = '0'.repeat(40);
+      await fs.writeFile(file, JSON.stringify(record));
+      await listCommand.execute(tempDir, { json: true });
+      expect(JSON.parse(logOutput.at(-1)!).changes).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: 'fresh-change', qualityStatus: 'clean' }),
+        expect.objectContaining({ name: 'stale-change', qualityStatus: 'dirty' }),
+      ]));
       expect(changes['missing-change'].status).toBe('in-progress');
     });
 

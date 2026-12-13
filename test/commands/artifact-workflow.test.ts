@@ -1,9 +1,11 @@
+import { buildViewRuntimeSnapshot } from '../../src/core/view.js';
+import { isColorDisabled } from '../../src/commands/workflow/shared.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { runCLI } from '../helpers/run-cli.js';
-import { loadWorkflowStatus } from '../../src/commands/workflow/status.js';
+import { loadWorkflowStatus } from '../../src/commands/artifact-workflow.js';
 import { createBaselineOnlyQualityFixture, createCompleteQualityFixture } from '../helpers/quality-fixture.js';
 
 describe('artifact-workflow CLI commands', () => {
@@ -133,7 +135,20 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         'semantic-delta',
         'tasks',
       ]);
-      await fs.writeFile(path.join(changeDir, 'tasks.md'), '## Goals\n\n- [x] G1: First completed goal\n  - Contract: `test-element` / Section "First goal"\n  - Verify: Behavior is complete.\n- [x] G2: Second completed goal\n  - Contract: `test-element` / Section "Second goal"\n  - Verify: Behavior is complete.');
+      await fs.writeFile(path.join(changeDir, 'tasks.md'), [
+        '## Goals',
+        '- [x] G1: First completed goal',
+        '  - Contract: `test-element` / Section "First goal"',
+        '  - Verify: Behavior is complete.',
+        '- [-] G2: Second goal',
+        '  - Contract: `test-element` / Section "Second goal"',
+        '  - Verify: Behavior is complete.',
+        '  - Skip: User dropped this goal.',
+        '## Required Corrections',
+        '- [x] R1: Fix first goal',
+        '- [-] R2: Fix second goal',
+        '  - Skip: User cancelled this correction.',
+      ].join('\n'));
       await createCompleteQualityFixture(tempDir, changeDir);
 
       const result = await runCLI(
@@ -143,7 +158,11 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       expect(result.exitCode).toBe(0);
 
       const json = JSON.parse(result.stdout);
-      expect(json.state).toBe('all_done');
+      expect(json).toMatchObject({
+        state: 'all_done',
+        goals: { completed: 1, skipped: 1, remaining: 0 },
+        requiredCorrections: { completed: 1, skipped: 1, remaining: 0 },
+      });
     });
     it('reports goal counts and Quality state without echoing goals', async () => {
       const dir = await createTestChange('goal-state', ['proposal', 'design', 'semantic-delta', 'tasks']);
@@ -185,6 +204,20 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
       expect(JSON.parse(result.stdout)).toMatchObject({ state: 'blocked', goals: { total: 1, completed: 1, remaining: 0 } });
     });
+    it.each(['proposal', 'design', 'semantic-delta'])('blocks a sealed Change missing %s with or without Quality', async id => {
+      const name = 'missing-input';
+      const dir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
+      const tracking = path.join(dir, 'tasks.md');
+      await fs.writeFile(tracking, (await fs.readFile(tracking, 'utf8')).replace('[ ]', '[x]'));
+      await createCompleteQualityFixture(tempDir, dir);
+      expect((await loadWorkflowStatus(tempDir, name)).state).toBe('all_done');
+      await fs.rm(path.join(dir, id === 'semantic-delta' ? 'elements' : id + '.md'), { recursive: true });
+      for (const quality of [true, false]) {
+        expect(await loadWorkflowStatus(tempDir, name, quality)).toMatchObject({
+          isComplete: false, state: 'blocked', gaps: [{ message: expect.stringContaining(id) }],
+        });
+      }
+    });
     it('skips Quality with --no-quality even when all goals are complete', async () => {
       const name = 'artifact-only';
       const change = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
@@ -210,6 +243,11 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         const result = JSON.parse(skipped.stdout);
         expect(result).toMatchObject({ schemaName: 'semantic-model', state: 'ready', gaps: [], goals: { completed: 1 } });
         expect(result.artifacts).toEqual(JSON.parse(normal.stdout).artifacts);
+        expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(false);
+
+        await fs.appendFile(tasks, '\n## Required Corrections\n- [ ] R1: Correct a defect');
+        const pending = await runCLI(args, { cwd: tempDir });
+        expect(JSON.parse(pending.stdout)).toMatchObject({ state: 'ready', gaps: [], requiredCorrections: { remaining: 1 } });
         expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(false);
       } finally {
         reads.mockRestore();
@@ -408,7 +446,10 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       const result = await runCLI(['status', '--change', 'project-warning', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({ state: 'ready', schemaName: 'semantic-model' });
-      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_WARNING', message: expect.stringContaining('bootstrap') });
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        code: 'CONFIG_WARNING', message: expect.stringContaining('Unsupported schema. Available: semantic-model'),
+      });
+      expect(result.stderr).not.toContain('bootstrap');
     });
 
     it('reports a non-file tasks prerequisite as blocked with a path-specific gap', async () => {
@@ -421,8 +462,48 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       ]) });
     });
 
+    it('uses the full interactive policy for status colors even with terminal output', () => {
+      try {
+        vi.stubGlobal('process', { env: {}, stdin: { isTTY: true }, stdout: { isTTY: true } });
+        expect(isColorDisabled()).toBe(false);
+        process.env.CI = '1';
+        expect(isColorDisabled()).toBe(true);
+        delete process.env.CI;
+        process.env.XIRANG_INTERACTIVE = '0';
+        expect(isColorDisabled()).toBe(true);
+        delete process.env.XIRANG_INTERACTIVE;
+        process.stdin.isTTY = false;
+        expect(isColorDisabled()).toBe(true);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it.each(['.xirang', '.xirang/changes', '.xirang/changes/linked'])('rejects %s links before canonicalizing the Change', async relative => {
+      await createTestChange('linked', ['proposal', 'design', 'semantic-delta', 'tasks']);
+      const managed = path.join(tempDir, relative);
+      const target = path.join(tempDir, 'external');
+      await fs.rename(managed, target);
+      await fs.symlink(target, managed, process.platform === 'win32' ? 'junction' : 'dir');
+      await expect(loadWorkflowStatus(tempDir, 'linked', false, false)).rejects.toThrow('INVALID_CHANGE_DIRECTORY');
+    });
+
+    it.skipIf(process.platform === 'win32')('projects regular plans and omits linked content from both review and browser', async () => {
+      await fs.cp(path.resolve('test/fixtures/tmp-init'), tempDir, { recursive: true });
+      const changeDir = path.join(changesDir, 'c1');
+      await fs.writeFile(path.join(changeDir, 'design.md'), 'local design');
+      const outside = path.join(tempDir, 'external.md');
+      await fs.writeFile(outside, 'external tasks');
+      await fs.symlink(outside, path.join(changeDir, 'tasks.md'));
+      const review = await runCLI(['show', 'c1', '--review', '--json'], { cwd: tempDir });
+      expect(review.exitCode, review.stderr).toBe(0);
+      expect(JSON.parse(review.stdout).plans.map((file: { path: string }) => file.path)).toEqual(['proposal.md', 'design.md']);
+      const plan = (await buildViewRuntimeSnapshot(tempDir)).changes.c1.changePlan;
+      expect(plan).toEqual({ 'proposal.md': expect.any(String), 'design.md': 'local design' });
+    });
+
     // Creating file symlinks on Windows may require privileges not available to the runner.
-    it.skipIf(process.platform === 'win32')('reports an unresolvable tasks symlink without breaking status', async () => {
+    it.skipIf(process.platform === 'win32')('rejects both resolvable and cyclic tasks links without reading or projecting their targets', async () => {
       const name = 'linked-tasks';
       const changeDir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
       const tracking = path.join(changeDir, 'tasks.md');
@@ -433,13 +514,15 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         expect(response.exitCode, response.stderr).toBe(0);
         return JSON.parse(response.stdout);
       };
-      expect(await status()).toMatchObject({ state: 'ready', goals: { total: 1, remaining: 1 } });
+      expect(await status()).toMatchObject({ state: 'blocked', goals: { total: 0 },
+        artifacts: expect.arrayContaining([expect.objectContaining({ id: 'tasks', outputs: [] })]),
+      });
       await fs.unlink(tracking);
       await fs.symlink('tasks.md', tracking, 'file');
       expect(await status()).toMatchObject({
         state: 'blocked', goals: { total: 0, completed: 0, remaining: 0 },
         artifacts: expect.arrayContaining([expect.objectContaining({ id: 'tasks', status: 'ready', outputs: [] })]),
-        gaps: expect.arrayContaining([{ path: 'tasks.md', message: expect.stringContaining('ELOOP') }]),
+        gaps: expect.arrayContaining([{ path: 'tasks.md', message: expect.stringContaining('symbolic link') }]),
       });
     });
 
@@ -546,6 +629,10 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
   });
 
   describe('help text', () => {
+    it.each([['status'], ['new'], ['new change']])('marks %s experimental without a separate namespace', async name => {
+      const result = await runCLI([...name.split(' '), '--help']);
+      expect(result.stdout).toContain('experimental');
+    });
     it('status command help shows description', async () => {
       const result = await runCLI(['status', '--help']);
       expect(result.exitCode).toBe(0);

@@ -1,10 +1,13 @@
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { validateBusinessSpecification } from './business-specification.js';
 import {
+  atSource,
+  DIAGNOSTIC_CONTRACT,
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
   isEmptySemanticModel,
   IDENTITY_PATTERN,
+  identityLabel,
   RESERVED_AUTHORED_VIEW_IDENTITY,
   relationshipIdentity,
   type DiagnosticEntity,
@@ -34,18 +37,18 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
   ];
   for (const [label, entity, identity] of identities) {
     if (!IDENTITY_PATTERN.test(identity)) {
-      diagnostics.push(error('INVALID_IDENTITY', `Invalid ${label} identity: ${identity}`, identity, entity));
+      diagnostics.push(atSource(error('INVALID_IDENTITY', `Invalid ${label} identity`, identity, entity), 'identity'));
     }
   }
 
   for (const view of model.views) {
     if (view.identity === RESERVED_AUTHORED_VIEW_IDENTITY) {
-      diagnostics.push(error(
+      diagnostics.push(atSource(error(
         'RESERVED_VIEW_IDENTITY',
         'Authored View identity full-model is reserved for the default Full Model',
         view.identity,
         'authored-view',
-      ));
+      ), 'identity'));
     }
   }
 
@@ -55,7 +58,7 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
   ] as const) {
     const seen = new Set<string>();
     for (const identity of items) {
-      if (seen.has(identity)) diagnostics.push(error('DUPLICATE_IDENTITY', `Duplicate ${label} identity: ${identity}`, identity, entity));
+      if (seen.has(identity)) diagnostics.push(error('DUPLICATE_IDENTITY', `Duplicate ${label} identity: ${identityLabel(identity)}`, identity, entity));
       seen.add(identity);
     }
   }
@@ -68,7 +71,7 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
     for (const item of items) {
       const previous = kindScopes.get(item.identity);
       if (previous !== undefined) {
-        diagnostics.push(error('DUPLICATE_KIND_IDENTITY', `Duplicate kind identity in Metamodel: ${item.identity}`, item.identity, previous));
+        diagnostics.push(error('DUPLICATE_KIND_IDENTITY', `Duplicate kind identity in Metamodel: ${identityLabel(item.identity)}`, item.identity, previous));
       } else {
         kindScopes.set(item.identity, entity);
       }
@@ -101,7 +104,7 @@ function checkKindReferences(model: SemanticModel, kinds: Map<string, ElementKin
   for (const element of model.elements) {
     const { identity, kind } = element.declaration;
     if (!kinds.has(kind) && !omitted('element-kind', kind)) {
-      diagnostics.push(error('UNDECLARED_ELEMENT_KIND', `Element ${identity} references undeclared Element Kind ${kind}`, identity, 'element-declaration'));
+      diagnostics.push(error('UNDECLARED_ELEMENT_KIND', `Element ${identityLabel(identity)} references undeclared Element Kind ${identityLabel(kind)}`, identity, 'element-declaration'));
     }
   }
 
@@ -120,7 +123,7 @@ function checkKindReferences(model: SemanticModel, kinds: Map<string, ElementKin
       if (!kinds.has(reference) && !omitted('element-kind', reference)) {
         diagnostics.push(error(
           'UNRESOLVED_KIND_REFERENCE',
-          `Kind ${owner} ${field} references undeclared Element Kind ${reference}`,
+          `Kind ${identityLabel(owner)} ${field} references undeclared Element Kind ${identityLabel(reference)}`,
           owner,
           entity,
         ));
@@ -144,27 +147,27 @@ function checkHierarchy(model: SemanticModel, kinds: Map<string, ElementKind>, d
     const isRootKind = kinds.get(declaration.kind)?.root === true;
     if (isRootKind && declaration.parent === null) roots.push(declaration.identity);
     if (isRootKind && declaration.parent !== null) {
-      diagnostics.push(error('INVALID_PROJECT_ROOT', `Project Root ${declaration.identity} must not have a parent`, declaration.identity, 'element-declaration'));
+      diagnostics.push(error('INVALID_PROJECT_ROOT', `Project Root ${identityLabel(declaration.identity)} must not have a parent`, declaration.identity, 'element-declaration'));
     }
     if (!isRootKind && declaration.parent === null) {
-      diagnostics.push(error('MISSING_PARENT', `Non-root element ${declaration.identity} has no parent`, declaration.identity, 'element-declaration'));
+      diagnostics.push(error('MISSING_PARENT', `Non-root element ${identityLabel(declaration.identity)} has no parent`, declaration.identity, 'element-declaration'));
     }
   }
 
   if (roots.length === 0 && !possibleRoot && !isEmptySemanticModel(model)) diagnostics.push(error('MISSING_PROJECT_ROOT', 'Semantic Model has no Project Root'));
   else if (roots.length > 1) {
-    diagnostics.push(error('MULTIPLE_PROJECT_ROOTS', `Semantic Model has multiple Project Roots: ${roots.join(', ')}`));
+    diagnostics.push(error('MULTIPLE_PROJECT_ROOTS', `Semantic Model has multiple Project Roots: ${roots.map(identityLabel).join(', ')}`));
   }
 
   const cycle = containmentCycle(new Map(declarations.map(item => [item.identity, item.parent])));
-  if (cycle) diagnostics.push(error('CONTAINMENT_CYCLE', `Containment cycle detected: ${cycle.join(' → ')}`, cycle[0], 'element-declaration'));
+  if (cycle) diagnostics.push(error('CONTAINMENT_CYCLE', `Containment cycle detected: ${cycle.map(identityLabel).join(' → ')}`, cycle[0], 'element-declaration'));
 
   for (const declaration of declarations) {
     if (declaration.parent === null) continue;
     const parent = byIdentity.get(declaration.parent);
     if (!parent) {
       if (omitted('element-declaration', declaration.parent)) continue;
-      diagnostics.push(error('MISSING_PARENT', `Element ${declaration.identity} references missing parent ${declaration.parent}`, declaration.identity, 'element-declaration'));
+      diagnostics.push(error('MISSING_PARENT', `Element ${identityLabel(declaration.identity)} references missing parent ${identityLabel(declaration.parent)}`, declaration.identity, 'element-declaration'));
       continue;
     }
     const parentKind = kinds.get(parent.kind);
@@ -173,7 +176,7 @@ function checkHierarchy(model: SemanticModel, kinds: Map<string, ElementKind>, d
       || childKind?.parents && !childKind.parents.includes(parent.kind)) {
       diagnostics.push(error(
         'INVALID_CONTAINMENT',
-        `Invalid containment: ${parent.identity} (${parent.kind}) → ${declaration.identity} (${declaration.kind})`,
+        `Invalid containment: ${identityLabel(parent.identity)} (${identityLabel(parent.kind)}) → ${identityLabel(declaration.identity)} (${identityLabel(declaration.kind)})`,
         declaration.identity,
         'element-declaration',
       ));
@@ -214,38 +217,45 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
     }
     if (definition?.sourceKinds && !definition.sourceKinds.includes(source)
       || definition?.targetKinds && !definition.targetKinds.includes(target)) {
-      diagnostics.push(error('INVALID_RELATION_ENDPOINT', `Invalid ${relationship.kind} endpoints: ${relationship.source} (${source}) → ${relationship.target} (${target})`, relationship.source, 'element-declaration', unit));
+      diagnostics.push(error('INVALID_RELATION_ENDPOINT', `Invalid ${relationship.kind} endpoints: ${relationship.source} (${identityLabel(source)}) → ${relationship.target} (${identityLabel(target)})`, relationship.source, 'element-declaration', unit));
     }
   }
 }
 
-function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[]): void {
+function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[], kinds: Map<string, ElementKind>): void {
   for (const element of model.elements) {
     const elementIdentity = element.declaration.identity;
-    const sectionNames = new Set<string>();
+    const sectionNames = new Map<string, number>();
+    const business = kinds.get(element.declaration.kind)?.contractFormat === 'business-specification';
     for (const section of element.sections) {
       const unit = { entity: 'section', identity: `${elementIdentity}#${section.name}` } as const;
-      if (sectionNames.has(section.name)) {
-        diagnostics.push(error(
+      const occurrence = sectionNames.get(section.name) ?? 0;
+      const source = { business, section: section.name, occurrence };
+      if (occurrence) {
+        const issue = error(
           'DUPLICATE_SECTION_NAME',
-          `Element ${elementIdentity} has duplicate Section name ${section.name}`,
+          `Element ${identityLabel(elementIdentity)} has duplicate Section name ${section.name}`,
           elementIdentity,
           'element-declaration',
           unit,
-        ));
+        );
+        issue[DIAGNOSTIC_CONTRACT] = source;
+        diagnostics.push(issue);
       }
-      sectionNames.add(section.name);
+      sectionNames.set(section.name, occurrence + 1);
 
       const acceptanceCaseNames = new Set<string>();
-      for (const acceptanceCase of section.acceptanceCases) {
+      for (const [caseIndex, acceptanceCase] of section.acceptanceCases.entries()) {
         if (acceptanceCaseNames.has(acceptanceCase.name)) {
-          diagnostics.push(error(
+          const issue = error(
             'DUPLICATE_ACCEPTANCE_CASE_NAME',
-            `Section ${elementIdentity}#${section.name} has duplicate Acceptance Case name ${acceptanceCase.name}`,
+            `Section ${identityLabel(elementIdentity)}#${section.name} has duplicate Acceptance Case name ${acceptanceCase.name}`,
             elementIdentity,
             'element-declaration',
             unit,
-          ));
+          );
+          issue[DIAGNOSTIC_CONTRACT] = { ...source, caseIndex };
+          diagnostics.push(issue);
         }
         acceptanceCaseNames.add(acceptanceCase.name);
       }
@@ -265,7 +275,7 @@ function checkViews(model: SemanticModel, diagnostics: ModelDiagnostic[], omitte
       if (!elements.has(reference) && !omitted('element-declaration', reference)) {
         diagnostics.push(error(
           'UNRESOLVED_VIEW_REFERENCE',
-          `Authored View ${view.identity} references undeclared Element ${reference}`,
+          `Authored View ${identityLabel(view.identity)} references undeclared Element ${identityLabel(reference)}`,
           view.identity,
           'authored-view',
         ));
@@ -290,30 +300,33 @@ export function validateSemanticModel(
   checkKindReferences(model, kinds, diagnostics, omitted);
   checkHierarchy(model, kinds, diagnostics, omitted, matches(owners.filter(owner => owner.operation === 'MODIFIED')));
   checkRelationships(model, diagnostics, omitted);
-  checkContracts(model, diagnostics);
+  checkContracts(model, diagnostics, kinds);
   checkViews(model, diagnostics, omitted);
 
   for (const kind of model.elementKinds) {
     if (kind.contractFormat === 'business-specification' && kind.contract !== 'required') {
-      diagnostics.push(error(
+      diagnostics.push(atSource(error(
         'INVALID_BUSINESS_CONTRACT_POLICY',
-        `Business Element Kind ${kind.identity} must declare contract: required`,
+        `Business Element Kind ${identityLabel(kind.identity)} must declare contract: required`,
         kind.identity,
         'element-kind',
-      ));
+      ), 'contract'));
     }
   }
   for (const element of model.elements) {
-    if (kinds.get(element.declaration.kind)?.contractFormat === 'business-specification') {
+    const business = kinds.get(element.declaration.kind)?.contractFormat === 'business-specification';
+    if (business) {
       diagnostics.push(...validateBusinessSpecification(element, name => mayOmitSection(element.declaration.identity, name)));
     }
     if (kinds.get(element.declaration.kind)?.contract === 'required' && element.sections.length === 0 && !mayOmitSection(element.declaration.identity)) {
-      diagnostics.push(error(
+      const issue = error(
         'MISSING_REQUIRED_CONTRACT',
-        `Element ${element.declaration.identity} (${element.declaration.kind}) requires at least one Section. ${CONTRACT_STRUCTURE_GUIDANCE}`,
+        `Element ${identityLabel(element.declaration.identity)} (${identityLabel(element.declaration.kind)}) requires at least one Section. ${CONTRACT_STRUCTURE_GUIDANCE}`,
         element.declaration.identity,
         'element-declaration',
-      ));
+      );
+      issue[DIAGNOSTIC_CONTRACT] = { business };
+      diagnostics.push(issue);
     }
   }
   return diagnostics;

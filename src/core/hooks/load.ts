@@ -45,7 +45,7 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   }
   return { extensions, sections, namespaces };
 }
-export function loadHooks(root: string, only?: string, config: HookConfig = readProjectConfig(root)) {
+export function loadHooks(root: string, only?: string, config: HookConfig = readProjectConfig(root, { requireCompatibleRules: true })) {
   return scanHooks(root, only, config, error => { throw error; });
 }
 

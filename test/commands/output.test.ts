@@ -33,7 +33,7 @@ vi.mock('@inquirer/prompts', async importOriginal => {
 async function writeProjectModel(...args: Parameters<typeof writeModel>) {
   await writeModel(...args);
   const cwd = args[0];
-  await fs.writeFile(path.join(cwd, '.xirang/config.yaml'), 'configVersion: 3\nextensions: []\n');
+  await fs.writeFile(path.join(cwd, '.xirang/config.yaml'), 'extensions: []\n');
   execFileSync('git', ['init', '-q'], { cwd });
   execFileSync('git', ['add', '--', '.xirang/config.yaml', '.xirang/model'], { cwd });
   execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Model baseline'], { cwd });
@@ -852,14 +852,23 @@ it('excludes entity removals with forbidden payload while keeping an independent
   await writeChangeDelta(root, 'bad-entity-removals', {
     'proposal.md': '# Bad removals\n',
     'elements/item.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: item\ntitle: Forbidden\n---\n',
-    'views/overview.md': '---\nentity: authored-view\noperation: REMOVED\nidentity: overview\ninclude: "*"\n---\n',
+    'views/overview.md': '---\nentity: authored-view\noperation: REMOVED\nidentity: overview\ninclude: "*"\ntitle: PRIVATE\n---\n\nPRIVATE\n',
     'elements/independent.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'independent' }).slice(4),
   });
   const result = await runCLI(['validate', '--change', 'bad-entity-removals', '--preview', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stderr).issues).toEqual(['elements/item.md', 'views/overview.md'].map(file => expect.objectContaining({
-    source: 'delta', path: file, message: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT'),
-  })));
+  const issues = JSON.parse(result.stderr).issues;
+  expect(issues).toMatchObject([
+    { path: 'elements/item.md', line: 5, repair: { field: ['title'] } },
+    { path: 'views/overview.md', line: 5, repair: { field: ['include'] } },
+    { path: 'views/overview.md', line: 6, repair: { field: ['title'] } },
+    { path: 'views/overview.md', line: 9 },
+  ]);
+  for (const issue of issues) expect(issue).toMatchObject({ source: 'delta', message: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT') });
+  const text = await runCLI(['validate', '--change', 'bad-entity-removals'], { cwd: root });
+  expect(text.stderr).toContain('views/overview.md:9:');
+  expect(text.stderr).toContain('Field: ["include"]');
+  expect(text.stderr + result.stderr).not.toContain('PRIVATE');
   expect(JSON.parse(result.stdout)).toMatchObject({ summary: { total: 1, REMOVED: 0 }, entries: [
     { kind: 'element-declaration', identity: 'independent', operation: 'ADDED' },
   ] });
@@ -1169,7 +1178,7 @@ it('names both Delta source units when relationship operations conflict', async 
 it('retains YAML parse and reference diagnostics without forwarding collection-key conversion notices', async () => {
   const dir = path.join(root, '.xirang');
   const file = path.join(dir, 'config.yaml');
-  const source = 'extensions: []\nconfigVersion: 2\ncontext: !note retained\ndecomposition: missing.md\noptimization:\n  ? [a, b]\n  : enabled\n';
+  const source = 'extensions: []\ncontext: !note retained\ndecomposition: missing.md\noptimization:\n  ? [a, b]\n  : enabled\n';
   await fs.mkdir(dir);
   await fs.writeFile(file, source);
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
@@ -1221,9 +1230,10 @@ it('writes a complete large archive error to piped JSON stderr in the built CLI'
   expect(result.stderr.endsWith('\n')).toBe(true);
   const report = JSON.parse(result.stderr);
   expect(report.code).toBe('COMMAND_ERROR');
-  expect(report.message).toContain(`delta:${file} [invalid]: UNSUPPORTED_DELTA_FIELD:`);
+  expect(report.message).toContain(`delta:${file}:6 [invalid]: UNSUPPORTED_DELTA_FIELD:`);
   expect(report.message.match(/unknown-x/g)).toHaveLength(fields.length);
   expect(report.message.endsWith(JSON.stringify(fields.at(-1)))).toBe(true);
+  expect(report.issues[0].repair.field).toEqual([fields[0]]);
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -1253,8 +1263,8 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
     { args: ['--abandon'], message: /Change name.*non-interactive/i },
     { args: ['--abandon', '--yes'], message: /Change name.*non-interactive/i },
     { args: ['needs-confirmation', '--abandon'], message: /Abandon.*--yes/i },
-    { args: ['needs-confirmation'], message: /1 incomplete goal.*--yes/i },
-    { args: ['needs-confirmation', '--quick'], message: /1 incomplete goal.*--yes/i },
+    { args: ['needs-confirmation'], message: /Invalid or unreadable tasks.md.*--yes/i },
+    { args: ['needs-confirmation', '--quick'], message: /Invalid or unreadable tasks.md.*--yes/i },
   ];
   await createCompleteQualityFixture(root, source);
   for (const { args, message } of cases) {
@@ -1312,7 +1322,10 @@ it('reports only Goals progress on abandonment even when task layout is invalid'
   expect(JSON.parse(status.stdout)).toMatchObject({ state: 'blocked', goals: { total: 1, completed: 1, remaining: 0 } });
   const abandon = await runCLI(['archive', 'abandon-progress', '--abandon', '--yes', '--json'], { cwd: root });
   expect(abandon.exitCode).toBe(0);
-  expect(JSON.parse(abandon.stderr)).toMatchObject({ code: 'ARCHIVE_PROGRESS', message: expect.stringContaining('1/1 goals checked') });
+  expect(abandon.stderr.trim().split('\n').map(line => JSON.parse(line))).toMatchObject([
+    { repair: { templatePath: expect.stringContaining('tasks.md') } },
+    { code: 'ARCHIVE_PROGRESS', message: expect.stringContaining('1/1 goals checked') },
+  ]);
 });
 
 it('rejects invalid final archive validation without moving the active Change', async () => {

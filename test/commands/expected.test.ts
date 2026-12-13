@@ -17,6 +17,31 @@ beforeEach(async () => {
 });
 afterEach(() => fs.rm(root, { recursive: true, force: true }));
 
+it.each([['expected', 'demo'], ['arch', 'validate', '--change', 'demo']])('%s identifies colliding Formal and Delta diagnostics alongside a Plan error', async (...args) => {
+  const file = 'elements/broken.md';
+  const change = path.join(root, '.xirang/changes/demo');
+  const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+  for (const dir of [path.join(root, '.xirang/model'), change]) await fs.writeFile(path.join(dir, file), source);
+  await fs.writeFile(path.join(change, 'proposal.md'), Buffer.from([0xff]));
+  const text = await runCLI(args, { cwd: root });
+  const json = await runCLI([...args, '--json'], { cwd: root });
+  expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
+  for (const [source, path, line] of [['formal', file, 4], ['delta', file, 4], ['plan', 'proposal.md', 1]]) {
+    expect.soft(text.stderr).toContain(source + ':' + path + ':' + line);
+    expect.soft(JSON.parse(json.stderr).issues).toContainEqual(expect.objectContaining({ source, path, line }));
+  }
+});
+
+it('reports an invalid operation without echoing the aliased definition', async () => {
+  const file = 'elements/changed.md';
+  await writeChangeDelta(root, 'demo', { [file]: '---\nentity: element-declaration\nidentity: item\nkind: capability\ndefinition: &body |\n  PRIVATE\n  other detail\noperation: *body\n---\n' });
+  const text = await run();
+  const json = await run('--json');
+  expect(text.stderr).toContain('delta:' + file + ':8: INVALID_OPERATION');
+  expect(JSON.parse(json.stderr).issues[0].repair.field).toEqual(['operation']);
+  expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|other detail/);
+});
+
 it('indexes a section-only change without prose; selected content retains context exactly once', async () => {
   const index = await run();
   expect(index.exitCode, index.stderr).toBe(0);

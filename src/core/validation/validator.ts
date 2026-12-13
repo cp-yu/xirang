@@ -13,12 +13,14 @@ import {
   parseDeltaSpec,
   extractContractProse,
 } from '../parsers/section-blocks.js';
+import { attachModelRepair } from '../model/repair.js';
 import { sectionNotationIssues } from '../model/delta.js';
-import { DELTA_NOOP_MARKER } from '../model/paths.js';
+import { compileChangeDelta, type CompileChangeOptions } from '../change-compiler.js';
+import { changeRoot, DELTA_NOOP_MARKER } from '../model/paths.js';
 import { splitFrontmatter } from '../model/frontmatter.js';
 import { readEntity, readDeltaFiles } from '../model/parser.js';
 import type { ChangeDiagnostic } from '../semantic-diff.js';
-import type { ModelElement } from '../model/types.js';
+import { DIAGNOSTIC_CONTRACT, IDENTITY_PATTERN, type ModelElement } from '../model/types.js';
 import { serializeContract } from '../model/serializer.js';
 import { containsShallOrMust } from '../parsers/section-text.js';
 
@@ -37,6 +39,28 @@ export class Validator {
     this.strictMode = strictMode;
   }
 
+  /** Only a full compilation of this snapshot can establish which units need no second pass. */
+  async compileAndValidateDelta(
+    projectRoot: string, changeName: string, options: CompileChangeOptions & { deltaFiles: ReadonlyMap<string, string> },
+  ) {
+    const files = new Map(options.deltaFiles.entries());
+    const change = await compileChangeDelta(projectRoot, changeName, { ...options, deltaFiles: files });
+    const { diagnostics } = change.compiled;
+    // A rejected identity can stop parsing before Section notation is checked. Revisit
+    // errored units in input order, without relying on a list of specific error codes.
+    const errorPaths = new Set(diagnostics.filter(d => d.source === 'delta' && d.level === 'ERROR').map(d => d.path));
+    const remaining = new Map([...files].filter(([file]) => errorPaths.has(file)));
+    // Only an originally empty snapshot needs the .delta-noop check.
+    if (files.size > 0 && remaining.size === 0) return { change, notation: this.createReport([]) };
+    const notation = await this.validateChangeDeltaSpecs(changeRoot(projectRoot, changeName), {
+      files: remaining,
+      reportedDiagnostics: diagnostics,
+      hasUnreadableUnits: !!options.deltaReadDiagnostics?.length,
+      allowAlreadyApplied: options.allowAlreadyApplied,
+    });
+    return { change, notation };
+  }
+
   /**
    * Notation-level validation of the Section deltas carried by the change's Element units.
    * Identity resolution against the Formal model belongs to `applySemanticDelta`, not here.
@@ -47,9 +71,11 @@ export class Validator {
 
     for (const [entryPath, unit, bodyStartLine] of elementDeltaUnits(files, context?.reportedDiagnostics !== undefined)) {
       const plan = parseDeltaSpec(unit);
-      for (const { path, line, code, message } of sectionNotationIssues(plan, entryPath, bodyStartLine)) {
+      for (const notation of sectionNotationIssues(plan, entryPath, bodyStartLine)) {
+        const { path, line, code, message } = notation;
         if (!context?.reportedDiagnostics?.some(issue => issue.source === 'delta' && issue.path === path && issue.line === line && issue.code === code)) {
-          issues.push({ level: 'ERROR', path, line, message });
+          attachModelRepair(notation, files.get(entryPath)!, true);
+          issues.push({ level: 'ERROR', path, line, message, repair: notation.repair });
         }
       }
     }
@@ -62,19 +88,23 @@ export class Validator {
   }
 
   /** Element Contract validation over the IR; the Contract is the `## Specification` section alone. */
-  validateElementContract(element: ModelElement, unitPath: string): ValidationReport {
+  validateElementContract(element: ModelElement, unitPath: string, business = false): ValidationReport {
     const issues: ValidationIssue[] = [];
+    const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', path: unitPath, identity: element.declaration.identity,
+      issues.push({ level: 'ERROR', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: { business },
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
     const prose = extractContractProse(serializeContract(element));
     for (const [index, section] of element.sections.entries()) {
-      const identity = `${element.declaration.identity}#${section.name}`;
+      const identity = owner && owner + '#' + section.name;
       const text = prose[index] ?? '';
       if (!containsShallOrMust(text)) {
         const requirement = text ? VALIDATION_MESSAGES.SECTION_NO_SHALL : VALIDATION_MESSAGES.SECTION_EMPTY;
-        issues.push({ level: 'ERROR', path: unitPath, identity, message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
+        const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
+        issues.push({ level: 'ERROR', path: unitPath, identity,
+          [DIAGNOSTIC_CONTRACT]: { business, section: section.name, occurrence },
+          message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
       }
       if (section.body.length > MAX_SECTION_TEXT_LENGTH) {
         issues.push({ level: 'INFO', path: unitPath, identity, message: `Section "${section.name}": ${VALIDATION_MESSAGES.SECTION_TOO_LONG}` });

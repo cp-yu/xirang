@@ -28,7 +28,7 @@ async function writeDeepModel(root) {
   const modelRoot = path.join(root, '.xirang', 'model');
   await Promise.all(['metamodel', 'elements', 'relationships', 'views'].map(partition =>
     fs.mkdir(path.join(modelRoot, partition), { recursive: true })));
-  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'configVersion: 2\n');
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
   await fs.writeFile(path.join(modelRoot, 'metamodel', 'project.md'),
     `---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n${list('children', ['capability'])}---\n`, 'utf8');
   await fs.writeFile(path.join(modelRoot, 'metamodel', 'capability.md'),
@@ -53,7 +53,7 @@ async function writeLeafModel(root) {
   const modelRoot = path.join(root, '.xirang', 'model');
   await Promise.all(['metamodel', 'elements', 'relationships', 'views'].map(partition =>
     fs.mkdir(path.join(modelRoot, partition), { recursive: true })));
-  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'configVersion: 2\n');
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
   await fs.writeFile(path.join(modelRoot, 'metamodel', 'project.md'),
     `---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n${list('children', ['capability'])}---\n`, 'utf8');
   await fs.writeFile(path.join(modelRoot, 'metamodel', 'capability.md'),

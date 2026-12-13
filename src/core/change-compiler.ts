@@ -1,14 +1,16 @@
+import { attachValidationRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
+import { changeTitle, projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
 import { readFormalBaseline } from './model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from './model/index-map.js';
 import { changeRoot } from './model/paths.js';
 import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.js';
 import {
+  DIAGNOSTIC_CONTRACT,
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
+  publicModelDiagnostic,
   relationshipIdentity,
   type ModelDiagnostic,
   type SemanticModel,
@@ -32,9 +34,12 @@ import {
 export interface CompileChangeOptions {
   /** Pre-parsed Semantic Model; avoids re-reading the four partitions. */
   base?: ParsedModel;
+  plan?: Awaited<ReturnType<typeof projectChangePlan>>;
   allowAlreadyApplied?: boolean;
   onYamlWarning?: (issue: ChangeDiagnostic) => void;
   deltaFiles?: ReadonlyMap<string, string>;
+  /** A complete edited unit before its Sections were regrouped into Delta operations. */
+  contractInput?: { identity: string; path: string; content: string };
   deltaReadDiagnostics?: readonly ModelDiagnostic[];
 }
 
@@ -50,12 +55,6 @@ export interface CompiledChange {
 
 function fingerprint(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
-}
-
-async function readChangeTitle(projectRoot: string, changeName: string): Promise<string> {
-  const proposal = await fs.readFile(path.join(changeRoot(projectRoot, changeName), 'proposal.md'), 'utf8').catch(() => '');
-  const heading = proposal.match(/^#\s+(?:Change:\s+)?(.+)$/im);
-  return heading?.[1].trim() || changeName;
 }
 
 export async function readFormalSemanticModel(projectRoot: string): Promise<ParsedModel> {
@@ -80,12 +79,14 @@ function locate(
 }
 
 function toChangeDiagnostic(diagnostic: ModelDiagnostic, location: Pick<ChangeDiagnostic, 'path' | 'source'>): ChangeDiagnostic {
-  const identity = diagnostic[DIAGNOSTIC_UNIT]?.identity ?? diagnostic.identity;
+  const output = publicModelDiagnostic(diagnostic);
+  const identity = output[DIAGNOSTIC_UNIT]?.identity ?? output.identity;
   return {
     level: diagnostic.level,
     code: diagnostic.code,
     ...location,
     message: diagnostic.message,
+    ...(diagnostic.repair && { repair: diagnostic.repair }),
     ...(diagnostic.line !== undefined ? { line: diagnostic.line } : {}),
     ...(identity ? { identity } : {}),
   };
@@ -203,6 +204,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
   for (const [host, entries] of entriesByHost) {
     const element = after.get(host);
     if (!element) continue;
+    const business = target.elementKinds.find(item => item.identity === element.declaration.kind)?.contractFormat === 'business-specification';
     const rendered = `${serializeContract(element)}\n`;
     if (!equalSemanticEntity('element-declaration', before.get(host), element)) {
       const readBack = parseContract(rendered);
@@ -224,6 +226,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         }
         diagnostics.push({
           level: 'ERROR', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
+          [DIAGNOSTIC_CONTRACT]: { business, section: source?.identity.slice(host.length + 1) },
           entity: source ? 'section' : 'element-declaration', identity: source?.identity ?? host, path: '',
           message: `Writing the Contract for "${host}" would change its Section or Acceptance Case boundaries. Close any open Markdown block before the next structure marker.`,
         });
@@ -246,6 +249,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
       diagnostics.push({
         level: 'ERROR', entity: 'section', identity: entry.identity, path: '',
         code: text ? 'SECTION_NO_NORMATIVE_KEYWORD' : 'SECTION_NO_PROSE',
+        [DIAGNOSTIC_CONTRACT]: { business, section: name },
         message: `${entry.operation} "${name}" ${text ? 'must contain SHALL or MUST' : 'is missing Section text'}. ${SECTION_PROSE_EXAMPLE}`,
       });
     }
@@ -362,11 +366,11 @@ export async function compileChangeDelta(
   const sink = (source: 'formal' | 'delta') => onYamlWarning && ((issue: ModelDiagnostic) => onYamlWarning({ ...issue, source }));
   const base = options.base ?? (await readFormalBaseline(projectRoot, sink('formal'))).parsed;
   const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
-  const parsed = parseSemanticDeltaFiles(
-    options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName)), navigationBaseline, sink('delta'),
-  );
+  const readIssues: ModelDiagnostic[] = [];
+  const deltaFiles = options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName), readIssues);
+  const parsed = parseSemanticDeltaFiles(deltaFiles, navigationBaseline, sink('delta'));
   const uncertain = uncertainFormalIdentities(base, parsed.delta);
-  const inputIssues = [...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
+  const inputIssues = [...readIssues, ...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
   const determinateDelta = determinateOperations(parsed.delta, inputIssues, uncertain);
   const applied = applySemanticDelta(base.model, determinateDelta);
   const applicationIssues = options.allowAlreadyApplied
@@ -415,14 +419,31 @@ export async function compileChangeDelta(
     ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
       target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
     : [];
+  const validationIssue = (item: ModelDiagnostic, location: Pick<ChangeDiagnostic, 'path' | 'source'>) => {
+    const delta = location.source === 'delta';
+    const content = (delta ? deltaFiles : base.sources)?.get(location.path);
+    attachValidationRepair(item, location.path, content, delta);
+    return toChangeDiagnostic(item, location);
+  };
+  const targetIssue = (item: ModelDiagnostic, location = sourceOf(item)) => {
+    const input = options.contractInput;
+    const host = item.entity === 'section' ? item.identity?.split('#', 1)[0] : item.identity;
+    if (input && item[DIAGNOSTIC_CONTRACT] && host === input.identity) {
+      attachValidationRepair(item, input.path, input.content, false, 'element-declaration');
+      return toChangeDiagnostic(item, { path: input.path });
+    }
+    return validationIssue(item, location);
+  };
+  const plan = options.plan ?? await projectChangePlan(changeRoot(projectRoot, changeName), ['proposal.md']);
   const diagnostics = [
-    ...formalIssues.map(item => toChangeDiagnostic(item, locate(base.index, [], item))),
+    ...plan.diagnostics,
+    ...formalIssues.map(item => validationIssue(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' })),
     ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
-    ...targetIssues.map(({ issue, cause, formalPath }) => toChangeDiagnostic(issue, formalPath ? { path: formalPath, source: 'formal' }
+    ...targetIssues.map(({ issue, cause, formalPath }) => targetIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
-    ...[...unwritableIssues, ...contractIssues].map(item => toChangeDiagnostic(item, sourceOf(item))),
+    ...[...unwritableIssues, ...contractIssues].map(item => targetIssue(item)),
   ];
   const valid = diagnostics.every(item => item.level !== 'ERROR');
   const formalFingerprint = semanticModelFingerprint(base.model);
@@ -474,7 +495,7 @@ export async function compileChangeDelta(
       return (host, title) => sections.get(host)?.has(title) || (mayOmitSection(host, title) ? undefined : false);
     },
     compiled: {
-      title: await readChangeTitle(projectRoot, changeName),
+      title: changeTitle(plan.plans.find(file => file.path === 'proposal.md')?.content ?? '', changeName),
       formalFingerprint,
       changeFingerprint,
       target: formalIssues.some(item => item.level === 'ERROR') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,

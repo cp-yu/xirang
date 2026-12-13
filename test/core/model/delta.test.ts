@@ -120,6 +120,28 @@ describe('parseSemanticDeltaFiles', () => {
     expect(delta.entries.map(entry => entry.entity)).toEqual(['section']);
   });
 
+  it.each(['\n', '\r\n', '\r'])('locates REMOVED fields and forbidden bodies across %j line endings', eol => {
+    for (const [entity, field] of [
+      ['element-declaration', 'kind'], ['element-kind', 'contract'], ['relationship-kind', 'targetKinds'], ['authored-view', 'include'],
+    ]) {
+      const header = ['---', 'operation: REMOVED', 'entity: ' + entity, 'identity: example'];
+      const parse = (...lines: string[]) => parseSemanticDeltaFiles(new Map([
+        ['elements/example.md', [...header, ...lines, ''].join(eol)],
+      ])).diagnostics;
+      expect(parse('---', ' \t')).toEqual([]);
+      const offset = Buffer.byteLength([...header, ''].join(eol));
+      const extra = parse(field + ': PRIVATE', '---');
+      expect.soft(extra, entity).toMatchObject([{ code: 'UNEXPECTED_REMOVED_CONTENT', line: 5,
+        repair: { field: [field], location: { line: 5, column: 1, offset } } }]);
+      expect(JSON.stringify(extra)).not.toContain('PRIVATE');
+      if (entity === 'element-declaration') {
+        expect(parse('---', '## REMOVED Sections', '### Section: Existing')).toEqual([]);
+      } else {
+        expect.soft(parse('---', ' \t', '\u00a0'), entity).toMatchObject([{ code: 'UNEXPECTED_REMOVED_CONTENT', line: 7 }]);
+      }
+    }
+  });
+
   it('accepts an identity-only REMOVED Element Declaration', () => {
     const files = new Map(Object.entries({
       'elements/cap.a.md': [

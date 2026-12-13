@@ -10,9 +10,8 @@ import path from 'path';
 import chalk from 'chalk';
 import fs from 'node:fs';
 import { createRequire } from 'module';
-import { FileSystemUtils } from '../utils/file-system.js';
 import { AI_TOOLS, XIRANG_DIR_NAME } from './config.js';
-import { getGlobalConfig, getGlobalConfigPath, saveGlobalConfig } from './global-config.js';
+import { readGlobalConfigFile, saveGlobalConfig } from './global-config.js';
 import { getAvailableTools } from './available-tools.js';
 import {
   getConfiguredToolsForProfileSync,
@@ -22,8 +21,8 @@ import {
   createWorkflowArtifactPlan,
 } from './workflow-installation.js';
 import { ALL_WORKFLOWS, WORKFLOW_TO_SKILL_DIR } from './workflow-surface.js';
-import { migrateProjectConfigDefaults } from './project-config.js';
-import { configRepairHint, formatConfigRepairHint } from './config-repair.js';
+import { workspaceDirectoryExists } from './project-config-path.js';
+import { loadProjectConfig } from './project-config.js';
 import { syncHookDocumentation } from './hooks/workspace.js';
 import { ArtifactSyncEngine } from './templates/sync-engine.js';
 import { hasRetiredArtifactOwnership, hasRealArtifactParents } from './shared/artifact-ownership.js';
@@ -71,7 +70,7 @@ export class UpdateCommand {
     const xirangPath = path.join(resolvedProjectPath, XIRANG_DIR_NAME);
 
     // 1. Check xirang directory exists
-    if (!await FileSystemUtils.directoryExists(xirangPath)) {
+    if (!workspaceDirectoryExists(xirangPath)) {
       throw new Error("未找到 Xirang 项目。运行 'xirang setup' 进行设置。");
     }
 
@@ -85,18 +84,7 @@ export class UpdateCommand {
     const referencesWritten = await ArtifactSyncEngine.syncProjectReferences(resolvedProjectPath, references);
     if (referencesWritten) diagnostic(`Updated ${referencesWritten} shared reference file(s).`, 'REFERENCES_UPDATED');
     await syncHookDocumentation(resolvedProjectPath);
-    const configMigration = migrateProjectConfigDefaults(resolvedProjectPath);
-    if (configMigration.status === 'skipped') {
-      diagnostic(
-        chalk.yellow(
-          `Project config migration skipped for ${path.relative(resolvedProjectPath, configMigration.path)} (${configMigration.reason})\n${formatConfigRepairHint(configRepairHint(configMigration.path))}`
-        )
-      );
-    }
-
-    if (configMigration.status === 'updated') {
-      diagnostic(`Project config updated: ${(configMigration.changes ?? []).join(', ')}`, 'CONFIG_MIGRATED');
-    }
+    loadProjectConfig(resolvedProjectPath, { reportMissing: true });
 
     // Clean obsolete settings independently of tool discovery.
     this.cleanupObsoleteConfigFields();
@@ -134,7 +122,6 @@ export class UpdateCommand {
       diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
     }
   }
-
 
   /**
    * Detects new tool directories that aren't currently configured and displays a hint.
@@ -175,23 +162,14 @@ export class UpdateCommand {
     }
   }
 
-  /**
-   * Clean up obsolete profile/workflows/delivery fields from global config.
-   * Re-saves the config without those fields (getGlobalConfig already strips them).
-   */
   private cleanupObsoleteConfigFields(): void {
-    const configPath = getGlobalConfigPath();
-    try {
-      if (!fs.existsSync(configPath)) return;
-      const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-      if (raw.profile === undefined && raw.workflows === undefined && raw.delivery === undefined && raw.optimization === undefined) return;
-      diagnostic(chalk.yellow(`Obsolete config fields detected (${['profile', 'workflows', 'delivery', 'optimization'].filter(key => raw[key] !== undefined).join('/')}); cleaning ignored settings...`));
-      const config = getGlobalConfig();
-      saveGlobalConfig(config);
-
-    } catch {
-      // Silently ignore config cleanup failures
-    }
+    const { raw, valid } = readGlobalConfigFile({ cleanup: true });
+    if (!valid || !raw) return;
+    const obsolete = ['profile', 'workflows', 'delivery'].filter(key => Object.hasOwn(raw, key));
+    if (!obsolete.length) return;
+    for (const key of obsolete) delete raw[key];
+    saveGlobalConfig(raw);
+    diagnostic(`Removed obsolete global config fields: ${obsolete.join(', ')}`, 'GLOBAL_CONFIG_WARNING');
   }
 
   /**

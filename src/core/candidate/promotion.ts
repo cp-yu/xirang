@@ -1,3 +1,5 @@
+import { ArtifactError } from '../artifact-repair.js';
+import { formatLocatedIssue } from '../../utils/output.js';
 import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -19,10 +21,9 @@ import {
   SEMANTIC_PARTITIONS,
   type SemanticDirectoryTransactionFileSystem,
 } from '../model/transaction.js';
-import { requireWorkspaceSetup } from '../model/formal-state.js';
+import { parsedModelDiagnostics, requireWorkspaceSetup } from '../model/formal-state.js';
 import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
-import { validateSemanticModel } from '../model/validator.js';
 import {
   createCandidateHistoryRelativePath,
   reserveCandidateHistory,
@@ -206,12 +207,13 @@ function requireReviewedCandidate(
   digestContext = '',
 ): void {
   const { result, snapshot } = validation;
-  const detail = result.diagnostics.find(issue => issue.level === 'ERROR');
+  const errors = result.diagnostics.filter(issue => issue.level === 'ERROR');
   const messages: string[] = [];
   if (snapshot.reviewDigest !== suppliedDigest) {
     messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${snapshot.reviewDigest}.`);
   }
-  if (!result.valid) messages.push(`${validationPrefix}${detail ? `: ${detail.code}: ${detail.message}` : '.'}`);
+  if (!result.valid) messages.push(validationPrefix + (errors.length ? ': ' + errors.map(item => formatLocatedIssue({ ...item, source: item.source ?? 'candidate' })).join('\n') : '.'));
+  if (errors.length) throw new ArtifactError(messages.join('\n'), errors);
   if (messages.length) throw new Error(messages.join('\n'));
 }
 
@@ -290,9 +292,9 @@ async function promoteReviewedCandidate(
       },
       postWrite: async () => {
         const promoted = await parseSemanticModel(modelRoot(projectRoot));
-        const issue = [...promoted.diagnostics, ...validateSemanticModel(promoted.model)]
+        const issue = parsedModelDiagnostics(promoted)
           .find(item => item.level === 'ERROR');
-        if (issue) throw new Error(`Post-write validation failed: ${issue.code}: ${issue.message}`);
+        if (issue) throw new ArtifactError(`Post-write validation failed: ${formatLocatedIssue(issue)}`, [issue]);
 
         const current = await validateCandidateDirectory(projectRoot, frozenCandidate);
         requireReviewedCandidate(current, suppliedDigest, 'Candidate changed during promotion', ' during promotion');

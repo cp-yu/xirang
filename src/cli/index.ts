@@ -1,3 +1,4 @@
+import { ArtifactError, repairSuffix, type ArtifactRepair } from '../core/artifact-repair.js';
 import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
@@ -21,12 +22,7 @@ import { registerArchCommand } from '../commands/arch/index.js';
 import { registerCandidateCommand } from '../commands/candidate.js';
 import { registerRecordCommand } from '../commands/record.js';
 import { registerDeltaCommand } from '../commands/delta.js';
-import {
-  statusCommand,
-  newChangeCommand,
-  type StatusOptions,
-  type NewChangeOptions,
-} from '../commands/workflow/index.js';
+import { registerArtifactWorkflowCommands } from '../commands/artifact-workflow.js';
 
 export const program = new Command();
 const require = createRequire(import.meta.url);
@@ -157,7 +153,10 @@ program
       const archiveCommand = new ArchiveCommand();
       await archiveCommand.execute(changeName, options);
     } catch (error) {
-      diagnostic(describeError(error));
+      if (error instanceof ArtifactError && error.issues.some(issue => issue.repair)) {
+        if (options?.json) console.error(JSON.stringify({ code: 'COMMAND_ERROR', message: error.message, issues: error.issues }));
+        else diagnostic(error.message + error.issues.map(repairSuffix).join(''));
+      } else diagnostic(describeError(error));
       process.exitCode = 1;
     }
   });
@@ -271,42 +270,7 @@ program
     }
   });
 
-// ═══════════════════════════════════════════════════════════
-// Workflow Commands (formerly experimental)
-// ═══════════════════════════════════════════════════════════
-
-// Status command
-program
-  .command('status')
-  .description('Display artifact completion status for a change')
-  .option('--change <id>', 'Change name to show status for')
-  .option('--no-quality', 'Report artifacts and goals without evaluating Quality')
-  .option('--no-records', 'Skip the bound Record list')
-  .option('--json', 'Output as JSON')
-  .action(async (options: StatusOptions) => {
-    try {
-      await statusCommand(options);
-    } catch (error) {
-      diagnostic((error as Error).message);
-      process.exit(1);
-    }
-  });
-
-// New command group with change subcommand
-const newCmd = program.command('new').description('Create new items');
-
-newCmd
-  .command('change <name>')
-  .description('Create a new change directory')
-  .option('--description <text>', 'Description to add to README.md')
-  .action(async (name: string, options: NewChangeOptions) => {
-    try {
-      await newChangeCommand(name, options);
-    } catch (error) {
-      diagnostic((error as Error).message);
-      process.exit(1);
-    }
-  });
+registerArtifactWorkflowCommands(program);
 
 export async function runCli(argv: string[] = process.argv): Promise<void> {
   const args = argv.slice(2);
@@ -330,7 +294,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
       return;
     }
     if (!(error instanceof Error)) throw error;
-    diagnostic(error.message);
+    diagnostic(error.message, 'COMMAND_ERROR', json, (error as { repair?: ArtifactRepair }).repair);
     process.exitCode = 1;
   } finally {
     setJsonOutput(false);

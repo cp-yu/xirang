@@ -1,0 +1,285 @@
+## Goals
+
+- [x] G1: 让目标与修正可独立验证、按需细化并保留用户跳过决定
+  - Contract: `tasks-document` / Section "Checks 按可观察行为组织"
+  - Contract: `tasks-document` / Section "任务与处置"
+  - Contract: `tasks-document` / Section "Key Acceptance Cases"
+  - Contract: `change-plan` / Section "Tasks 安排待执行工作"
+  - Contract: `validation-commands` / Section "任务目标校验"
+  - Contract: `validation-commands` / Section "Key Acceptance Cases"
+  - Contract: `task-decomposition` / Section "Checks 是任务进度源"
+  - Contract: `apply` / Section "遵循现有 Tasks 安排"
+  - Contract: `apply-workflow` / Section "Apply Phase 0 SHALL 执行 pending Checks"
+  - Verify: 形成与实施工作面共用任务语法，旧分类被拒绝并给出可靠位置和模板获取方式；修正可不写验证字段而不减免实际取证。
+
+- [x] G2: 使推进状态如实区分待办、完成与跳过
+  - Contract: `change-closure` / Section "收束模式与授权"
+  - Contract: `change-archive` / Section "Business Logic"
+  - Contract: `change-archive` / Section "Key Acceptance Cases"
+  - Contract: `status-command` / Section "Status command exits gracefully when no changes exist"
+  - Contract: `status-command` / Section "Existing status validation behavior is preserved"
+  - Contract: `status-command` / Section "不读取 Quality 的制品状态"
+  - Contract: `status-command` / Section "报告绑定 Record 清单"
+  - Contract: `status-command` / Section "Scope and Non-goals"
+  - Contract: `status-command` / Section "Business Logic"
+  - Contract: `status-command` / Section "Edge Cases and Exception Handling"
+  - Contract: `status-command` / Section "Key Acceptance Cases"
+  - Contract: `artifact-workflow-commands` / Section "Status Command"
+  - Contract: `artifact-workflow-commands` / Section "New Change Command"
+  - Contract: `artifact-workflow-commands` / Section "Next Artifact Discovery"
+  - Contract: `artifact-workflow-commands` / Section "Output Formatting"
+  - Contract: `artifact-workflow-commands` / Section "Experimental Isolation"
+  - Contract: `artifact-workflow-commands` / Section "以文件指导与查询协同推进"
+  - Contract: `artifact-workflow-commands` / Section "Semantic Delta 制品查询"
+  - Contract: `artifact-workflow-commands` / Section "单一内置 Change 制品定义"
+  - Contract: `artifact-workflow-commands` / Section "Apply 门槛与目标进度"
+  - Contract: `artifact-workflow-commands` / Section "Scope and Non-goals"
+  - Contract: `artifact-workflow-commands` / Section "Business Logic"
+  - Contract: `artifact-workflow-commands` / Section "Edge Cases and Exception Handling"
+  - Contract: `artifact-workflow-commands` / Section "Key Acceptance Cases"
+  - Contract: `quality-aware-instructions` / Section "联合目标与 Quality 判定推进状态"
+  - Contract: `quality-aware-instructions` / Section "Scope and Non-goals"
+  - Contract: `quality-aware-instructions` / Section "Business Logic"
+  - Contract: `quality-aware-instructions` / Section "Edge Cases and Exception Handling"
+  - Contract: `quality-aware-instructions` / Section "Key Acceptance Cases"
+  - Contract: `list-command` / Section "Command Execution"
+  - Contract: `list-command` / Section "Task Counting"
+  - Contract: `list-command` / Section "Output Format"
+  - Contract: `list-command` / Section "Empty State"
+  - Contract: `list-command` / Section "Error Handling"
+  - Contract: `list-command` / Section "排序保持确定性"
+  - Contract: `list-command` / Section "list --json 输出包含 quality 状态"
+  - Contract: `list-command` / Section "Scope and Non-goals"
+  - Contract: `list-command` / Section "Business Logic"
+  - Contract: `list-command` / Section "Edge Cases and Exception Handling"
+  - Contract: `list-command` / Section "Key Acceptance Cases"
+  - Verify: 旧的单组完成推断和子项重复计数不再发生；分组进度、活动列表、归档提示和质量概况不互相冒充。重组后保留空查询、制品依赖、创建及排序行为。清单无效不能因零待办免除交付确认，显式确认不豁免其他条件，放弃仍只确认一次。
+
+- [x] G3: 将每次 Review 委派和独立核查固定到实际受审快照
+  - Contract: `apply` / Section "送审前按保证自查"
+  - Contract: `workspace-commands` / Section "Scope and Non-goals"
+  - Contract: `workspace-commands` / Section "Business Logic"
+  - Contract: `workspace-commands` / Section "Edge Cases and Exception Handling"
+  - Contract: `workspace-commands` / Section "Key Acceptance Cases"
+  - Contract: `review` / Section "结论绑定被评估状态"
+  - Contract: `review` / Section "在每次 Apply 修改后执行"
+  - Contract: `reviewer` / Section "独立取得 Review 证据"
+  - Contract: `reviewer` / Section "交付结构化 Review 结论"
+  - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"
+  - Contract: `reviewer-protocol` / Section "结构化输出合约"
+  - Verify: 跨工作树的范围、任务与提交保持一致；合入前可独立审查，常规送审条件不放宽。原始意见仅可从基线实施根与分支写入，错工作树或分支时原件不变。
+
+- [x] G4: 保留每条独立意见并按真实范围处置审查发现
+  - Contract: `apply-workflow` / Section "Apply 模板 SHALL 处理中间验证状态"
+  - Contract: `apply-workflow` / Section "Apply 完成全部 Tasks 后统一进入 Change 级 Review"
+  - Contract: `review` / Section "修改后重新 Review"
+  - Contract: `review` / Section "评估目标实现质量"
+  - Contract: `quality-writeback` / Section "CRITICAL 不一致触发回写"
+  - Contract: `quality-writeback` / Section "Required Corrections 清单生成"
+  - Contract: `quality-writeback` / Section "状态快照持久化"
+  - Contract: `quality-writeback` / Section "append-only 历史日志"
+  - Contract: `quality-writeback` / Section "质量记录的受控轮换"
+  - Contract: `quality-writeback` / Section "必要持久化边界"
+  - Contract: `quality-writeback` / Section "Scope and Non-goals"
+  - Contract: `quality-writeback` / Section "Business Logic"
+  - Contract: `quality-writeback` / Section "Edge Cases and Exception Handling"
+  - Contract: `quality-writeback` / Section "Key Acceptance Cases"
+  - Contract: `quality-cli-gate` / Section "统一输出与诊断结构"
+  - Contract: `quality-cli-gate` / Section "协议说明的单一来源与投影"
+  - Contract: `quality-cli-gate` / Section "Scope and Non-goals"
+  - Contract: `quality-cli-gate` / Section "Business Logic"
+  - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
+  - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
+  - Contract: `change-implementation` / Section "实现并独立验证目标状态"
+  - Contract: `quality` / Section "Review 通过后建立 Baseline"
+  - Contract: `quality` / Section "收口后确认可进入 Change Closure"
+  - Contract: `quality` / Section "单一 Quality Record 承载意见与 Seal"
+  - Contract: `quality-orchestration` / Section "Coordinator 角色声明"
+  - Contract: `quality-orchestration` / Section "显式 subagent delegation 指令"
+  - Contract: `quality-orchestration` / Section "Subagent 超时和等待规则"
+  - Contract: `quality-orchestration` / Section "失败 full-change Review 后的修正审查"
+  - Contract: `agent-prompt-guidance` / Section "修正审查 reference"
+  - Contract: `agent-prompt-guidance` / Section "Quality 模板 CLI 错误恢复指南"
+  - Contract: `apply-role` / Section "交付状态与证据"
+  - Contract: `agent` / Section "负责优化范围与最终验证"
+  - Contract: `apply-quality-integration` / Section "Business Logic"
+  - Contract: `apply-quality-integration` / Section "Edge Cases and Exception Handling"
+  - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
+  - Verify: 不再按整轮合并、版本冲突或晚到截止丢弃独立意见；累计复审和恢复不以写入顺序代替证据。按设计 D6 一次性核实并行实施、提前部分审查与集成结果，报告冲突、返工、证据和限制，不形成通用编排。
+
+- [x] G5: 让优化从选定审查依据启动并在全部审查收束后交付
+  - Contract: `apply-workflow` / Section "Apply 完成时输出 archive 指引"
+  - Contract: `workspace-commands` / Section "Business Logic"
+  - Contract: `workspace-commands` / Section "Edge Cases and Exception Handling"
+  - Contract: `workspace-commands` / Section "Key Acceptance Cases"
+  - Contract: `optimizer-protocol` / Section "Optimizer 输入合约"
+  - Contract: `optimizer-protocol` / Section "执行并交付实际结果"
+  - Contract: `optimizer` / Section "独立取得 Optimization 依据"
+  - Contract: `optimizer` / Section "交付结构化 Optimization 结论"
+  - Contract: `optimizer-findings` / Section "证据分工与机械关联"
+  - Contract: `optimization` / Section "在独立审查基线后开始"
+  - Contract: `quality-cli-gate` / Section "统一输出与诊断结构"
+  - Contract: `quality-cli-gate` / Section "协议说明的单一来源与投影"
+  - Contract: `quality-cli-gate` / Section "Scope and Non-goals"
+  - Contract: `quality-cli-gate` / Section "Business Logic"
+  - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
+  - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
+  - Contract: `quality-orchestration` / Section "Git recovery 与 Seal 顺序"
+  - Contract: `apply-quality-integration` / Section "Business Logic"
+  - Verify: 实施前基线、澄清、后续交付与实际优化起点不混用；独立检查、真实结果和收齐意见的判断在恢复后仍成立。
+
+- [x] G6: 让 Agent 依据可靠诊断按需取得原文和模板并验证修复结果
+  - Contract: `project.root` / Section "CLI 与运行时 Agent 的分工"
+  - Contract: `cli` / Section "Key Acceptance Cases"
+  - Contract: `agent` / Section "按授权修复表达"
+  - Contract: `cli` / Section "统一结果与诊断通道"
+  - Contract: `cli` / Section "按现行格式诊断制品"
+  - Verify: 各入口保留可信位置，不泄露无关内容或内联完整模板。对照 YAML 直接键与别名键，验证文本与 JSON 保留可核实的键段且不展开所引正文。跨平台可取得同源模板，调用者保留 stdin。正常查询和非格式缺口不附修复材料。一次性比较 Agent 实际修复、保留原意、无法判断时询问及交互和返工成本。
+
+- [x] G7: 允许在原意与历史可核实的前提下受控修复 Record
+  - Contract: `cli` / Section "按现行格式诊断制品"
+  - Contract: `deterministic-operations` / Section "管理统一确认记录生命周期"
+  - Contract: `confirmed-design-record` / Section "保持稳定身份与最新状态"
+  - Contract: `design-record-operations` / Section "隔离受控文件路径"
+  - Contract: `design-record-operations` / Section "提供稳定 Record JSON Contract"
+  - Contract: `design-record-operations` / Section "管理统一确认记录生命周期"
+  - Contract: `design-record-operations` / Section "按部分更新记录"
+  - Contract: `design-record-operations` / Section "返回确认内容的相对变化"
+  - Contract: `design-record-operations` / Section "校验记录结构与上下文"
+  - Contract: `design-record-operations` / Section "按条目选择读取"
+  - Contract: `design-record-operations` / Section "绑定记录到 Change"
+  - Contract: `design-record-operations` / Section "Scope and Non-goals"
+  - Contract: `design-record-operations` / Section "Business Logic"
+  - Contract: `design-record-operations` / Section "Edge Cases and Exception Handling"
+  - Contract: `design-record-operations` / Section "Key Acceptance Cases"
+  - Verify: 可受控读取损坏原件并按需获取对应模板；原件变化或校验失败不被覆盖，修复不产生重新确认。局部更新、绑定、漂移与平台路径隔离保持。
+
+- [x] G8: 让项目配置按当前格式工作而不被更新操作改写
+  - Contract: `agent` / Section "按用户意图修改项目配置"
+  - Contract: `cli` / Section "配置发现与只读检查"
+  - Contract: `cli` / Section "按现行格式诊断制品"
+  - Contract: `project-tooling-configuration` / Section "Business Logic"
+  - Contract: `project-tooling-configuration` / Section "Edge Cases and Exception Handling"
+  - Contract: `project-tooling-configuration` / Section "Key Acceptance Cases"
+  - Contract: `workspace-init-update` / Section "Business Logic"
+  - Contract: `workspace-init-update` / Section "Edge Cases and Exception Handling"
+  - Contract: `workspace-init-update` / Section "Key Acceptance Cases"
+  - Contract: `workspace-init` / Section "Business Logic"
+  - Contract: `workspace-init` / Section "Key Acceptance Cases"
+  - Contract: `workspace-update` / Section "Scope and Non-goals"
+  - Contract: `workspace-update` / Section "Business Logic"
+  - Contract: `workspace-update` / Section "Edge Cases and Exception Handling"
+  - Contract: `workspace-update` / Section "Key Acceptance Cases"
+  - Contract: `project-config-management` / Section "Scope and Non-goals"
+  - Contract: `project-config-management` / Section "Business Logic"
+  - Contract: `project-config-management` / Section "Edge Cases and Exception Handling"
+  - Contract: `project-config-management` / Section "Key Acceptance Cases"
+  - Contract: `project-config-loading` / Section "Scope and Non-goals"
+  - Contract: `project-config-loading` / Section "Business Logic"
+  - Contract: `project-config-loading` / Section "Edge Cases and Exception Handling"
+  - Contract: `project-config-loading` / Section "Key Acceptance Cases"
+  - Contract: `config-command` / Section "Business Logic"
+  - Contract: `config-command` / Section "Edge Cases and Exception Handling"
+  - Verify: 版本要求和自动迁移不再出现；配置读取、初始化、受管刷新与错误修复提示在双扩展名和不同平台下保持一致，配置损坏时仍可取得模板，不擅改用户数据。
+
+## Required Corrections
+
+- [x] [code_fix] 按 Markdown 结构和标记位置区分失效字段、任务、代码示例与注释，防止跳过原因和验证字段漏检。
+- [x] [code_fix] 即使已有完整目标和有效 Seal，缺任一必需前置制品也应阻断推进并指出缺口。
+- [x] [code_fix] Seal 提交不可解析时列表只将相应 Change 标为 dirty，保留其他条目。
+- [x] [code_fix] 所有任务读取与进度投影拒绝跟随受管链接，不回显外部内容。
+- [x] [code_fix] 核对制品工作流命令的组织边界和帮助标识与目标约定一致。
+- [x] [code_fix] 非交互、关闭颜色或设置 NO_COLOR 时状态标识保持无 ANSI。
+- [x] [code_fix] CLI 为每条 Opt 交付生成身份，输入和示例不再要求手填。
+- [x] [code_fix] 修正审查委派明确失败 findings 和原提交。
+- [x] [code_fix] Optimizer 两种模式均独立读取所选基线 Review。
+- [x] [code_fix] 模型与 Delta 按实际错误定位正文、字段和不同换行的原文。
+- [x] [code_fix] 区分空文件、无法可靠定位与坏字节，候选、正式及 Delta 共用可核实表示。
+- [x] [code_fix] 配置错误按可证结构定位，避免回显无关注释和逗号切片。
+- [x] [code_fix] Quality 基线和澄清读取损坏 Record 时保留格式诊断与受控修复用法。
+- [x] [code_fix] 工作区和 Git 提交树的任务读取均拒绝坏字节，保留可核实的原始行。
+- [x] [code_fix] 空任务文件保留格式错误、提示和模板，省略不存在的原文。
+- [x] [code_fix] Record 诊断按字段截取原文，避免带出同一行的其他条目或注释。
+- [x] [code_fix] 受控读取可取得坏字节 Record 的完整原件和摘要，无法核实时拒绝替换。
+- [x] [code_fix] 模型和 Delta 定位 YAML 未解析别名及非映射关系根节点。
+- [x] [code_fix] 项目与全局配置在根类型错误时提供解析器可定位的原文。
+- [x] [code_fix] 审阅投影与标题读取保留 Plan 解码诊断，区分缺文件与坏字节。
+- [x] [code_fix] 缺失字段按所属映射定位，避免错指无关集合或带出 Record 条目正文。
+- [x] [code_fix] YAML 块式集合按末项值结束位置截取，排除无关尾注释。
+- [x] [code_fix] 编译诊断在命令行出口保留已知文件、行号和修复材料。
+- [x] [code_fix] Record 根映射缺字段时以首项为片段上界，首项无值也不回显其他条目。
+- [x] [code_fix] 删除计划查询找不到元素时同时交付已获得的模型或变更诊断。
+- [x] [code_fix] 普通增量审查意见须保存非空受审对象，生成协议与实际输入一致。
+- [x] [code_fix] 单项及批量校验保留绑定 Record 正文的坏字节诊断。
+- [x] [code_fix] Record 与 Candidate 消费模型诊断时保留文件和行号。
+- [x] [code_fix] Candidate 模型文本规范错误提供可验证的原文和符合规范的模板。
+- [x] [code_fix] 配置转换错误保留独立别名的可核实原文。
+- [x] [code_fix] 全局 JSON 按实际生效字段与错误位置报告原文，不回显无关设置。
+- [x] [code_fix] Candidate 合并诊断时保留不同来源、位置及失败原文，在校验与提升时区分来源。
+- [x] [code_fix] 候选模型文本格式的修复模板按可解析声明确定实体类型。
+- [x] [code_fix] 全局配置解析错误采用可核实的 JSON 位置，短输入也能定位失败内容。
+- [x] [code_fix] 全局配置语法错误按失败标记截取，避免回显相邻字段。
+- [x] [code_fix] 正式模型、候选模型及 Change 编译在解析后校验时，按身份字段和 Contract 结构定位格式错误并提供修复材料。
+- [x] [code_fix] 架构查询、搜索、影响分析、大纲、快照、导出及新建 Change 入口保留模型诊断的已知行号及修复材料。
+- [x] [code_fix] 单项、批量与 Change 校验的 Section 正文诊断共用 Markdown 节点定位，排除同名示例与无关验收案例。
+- [x] [code_fix] 首次记录基线时按 Git 未提交路径本身判断归属，覆盖内外双向链接及绑定 Record。
+- [x] [code_fix] 缺失 Record 基准块时仅引用可核实的标记，无可靠位置时保留修复指引并省略原文。
+- [x] [code_fix] 普通与严格配置诊断按 YAML 实际转换键定位，防止多个集合键互相错引。
+- [x] [code_fix] 基准起始标记缺失时按 YAML 字段范围提取 Record 原文，排除行尾注释。
+- [x] [code_fix] 按 YAML 实际合并和覆盖结果定位生效的配置字段，避免错引转换后同名的其他键。
+- [x] [code_fix] YAML 诊断依据解析器注释位置限制原文范围，覆盖 Record 缺失基准起始标记、模型和项目配置的块标量。
+- [x] [code_fix] 按裁决 B 在写入原始意见时核对实施检出根与分支，拒绝时保留原件，允许独立提交提前受审。
+- [x] [code_fix] 配置转换失败时只定位真实失败的 YAML 合并来源，排除合法合并与同形标量。
+- [x] [code_fix] 正式模型、候选和 Delta 共用引用字段格式校验，区分格式非法与合法但未声明的引用。
+- [x] [code_fix] 配置读取、初始化和更新核对受管目录及选定文件，拒绝沿链接读取或改写，保留首选文件优先级。
+- [x] [code_fix] 引用列表按失败项下标定位原文，覆盖六个字段的行内与块序列、前置注释和三类模型输入。
+- [x] [code_fix] 空块序列项按对应 YAML 标记定位最小原文和行号，覆盖六种引用列表及首、中、末与单独空项。
+- [x] [code_fix] 配置与模型、Record 共用序列空项的 YAML 标记定位，验证普通读取和严格检查的文本及 JSON。
+- [x] [code_fix] 模型 YAML 诊断以已核实原文起始行校准位置，覆盖关系字段、别名、未闭合结构及缺字段对照。
+- [x] [code_fix] 重复 Record 对象身份只引用重复项的身份字段，保护同项无关内容。
+- [x] [code_fix] 模型、配置与 Record 共用未闭合引号节点起始范围，排除后续内容并标注范围不确定。
+- [x] [code_fix] 模型 frontmatter 按已核实的原文保留诊断行号，核对下游输出。
+- [x] [code_fix] Candidate build.md 规范文本错误给出原文、提示和模板，非法 UTF-8 保留实际失败行字节。
+- [x] [code_fix] 模型格式错误统一传递片段起始行，覆盖 REMOVED 额外字段和非法正文等分支。
+- [x] [code_fix] 空或仅含注释的声明只引用可核实的起始分隔符并标注不确定范围。
+- [x] [code_fix] Candidate 规范文本诊断在裸 CR 及混合换行下保持行列与原始字节偏移一致。
+- [x] [code_fix] Candidate 的 FINAL_NEWLINE 按实际末尾换行序列提供原文，验证裸 CR、混合换行、普通文本和空文件。
+- [x] [code_fix] YAML 重复键按解析器给出的重复键节点定位，配置、模型和 Record 保留完整键名与位置并排除无关值。
+- [x] [code_fix] Quality 文件和标准输入均在解析前严格验证 UTF-8，拒绝坏字节且保留原件，区分合法替换字符。
+- [x] [code_fix] 非法模型字段为复杂值时，诊断不依赖对象的字符串转换，保留错误原文和修复材料。
+- [x] [code_fix] Delta 补充校验在声明身份非法或缺失时仍为实际报告的 Section 记法错误提供原文、提示和模板。
+- [x] [code_fix] Record 完整与路由读取直接保留损坏的首尾分隔符标记和行号，排除相邻注释。
+- [x] [code_fix] Record 结构补丁在生成身份键前校验对象，非法身份与 clear 项均返回字段级修复材料并保留原件。
+- [x] [code_fix] YAML 流式集合按起始符匹配结束符，错配时配置、模型和 Record 只提供最内层相关原文。
+- [x] [code_fix] 项目配置读取和检查统一报告可核实的语法、别名和合并错误行号，无法定位时不猜测。
+- [x] [code_fix] 模型与 Record 共用分隔符诊断规则，损坏标记保留行号与不确定性并排除尾注。
+- [x] [code_fix] git.commitMessage 仅忽略明确退役的三个子项，检查同层未知字段时报告错误及修复材料。
+- [x] [code_fix] 列表从活动 Change 读取标题与差量条目，长表与 JSON 均不扫描正式模型。
+- [x] [code_fix] 按 YAML 实际键段识别配置规则，含点单键不能冒充退役字段或历史容器，也不改变合法同名嵌套字段的来源。
+- [x] [code_fix] Delta 写回在解码 stdin 前拒绝非法 UTF-8，附失败行字节与目标模板，保护原文件。
+- [x] [code_fix] Plan 投影省略缺失文件和符号链接，其他读取失败报告文件名和原因，保留可读文件并标记投影无效。
+- [x] [code_fix] 配置、模型和 Record 统一按错误起点限制 YAML 语法片段，跨行与同一行的多文档及非法块不带出无关字段和注释。
+- [x] [code_fix] YAML 诊断复用实际读取的错误级别，多文档错误定位到第二份文档，验证正式模型、Candidate、Delta 和 Record。
+- [x] [code_fix] YAML 语法错误保留解析器定位的空白标记和行号，覆盖配置、Record、模型声明与关系容器。
+- [x] [code_fix] Record 完整读取和路由读取在缺失结束分隔符及正文边界时保留真实错误和修复用法，省略无关原文。
+- [x] [code_fix] Delta 写回输入的解码、声明和正文格式错误均定位到 stdin 并提供受控写回用法。
+- [x] [code_fix] 候选编译发现写回目标的 Contract 格式错误时，按 stdin 原文定位 Section 或验收案例，给出完整目标模板和受控写回用法。
+- [x] [code_fix] 写回校验为任务清单错误保留 tasks.md 路径，混合错误仍各自指向真实来源。
+- [x] [code_fix] 写回按实际目标选择诊断类型，忽略的声明编辑不改变解码、解析或候选校验的模板和原文定位。
+- [x] [code_fix] 无效任务清单必须经明确确认才能交付，--yes 保留警告且不豁免其他门禁。
+- [x] [code_fix] 格式错误按已有证据报告位置并提供模板获取方式，避免回显无关 YAML 合并字段和输入正文。
+- [x] [code_fix] YAML 转换错误没有可靠偏移或字段时省略行号，保留语法错误、字段和明确文档边界的位置。
+- [x] [code_fix] Candidate 传递随附 Record 的可靠行号，缺少位置时不填默认坐标，校验与提升前置检查保持一致。
+- [x] [code_fix] Candidate 对 UTF-8 解码失败只报告可核实的损坏行，避免把行首冒充错误字节。
+- [x] [code_fix] 从解析到文本和 JSON 保留精确坐标，覆盖 Candidate 校验、提升和 YAML 输入。
+- [x] [code_fix] Record 修复候选解码与格式校验均使用提交者实际提供的文件路径或 stdin。
+- [x] [code_fix] REMOVED 单元逐项保留非法字段路径和已知位置，非 Element 正文定位到首个非空行，Element 的 Section 独立校验。
+- [x] [code_fix] Expected、删除计划和共享输出保留已知的 Formal、Delta、Plan 来源，不混淆同路径同原因的错误。
+- [x] [code_fix] 配置格式诊断保留校验器已有的键段，区分含点的单个键与嵌套路径。
+- [x] [code_fix] 配置与模型格式诊断保留原因与字段位置，避免把无效输入值或别名指向的正文带入错误消息。
+- [x] [code_fix] Quality 澄清读取提交树中的 Record 时指明失败版本的完整提交号和仓库相对路径。
+- [x] [code_fix] Contract 单项和批量校验按内部标识分派诊断，非法身份仍报告实际来源、字段位置并以失败退出。
+- [x] [code_fix] Contract 报告、Section 地址、交互选择、近似提示和补全均不展示非法身份引用的正文。
+- [x] [code_fix] 归档空目录预检保留 Record 路由格式诊断和空 Change 拒绝条件，锁内复查不重复报告相同问题。
+- [x] [code_fix] Record 更新拒绝未声明的 clear 字段时保留列表项位置与修复指引，避免回显别名指向的条目正文。
+- [x] [code_fix] 配置、Record 和模型的 YAML 诊断保留直接书写的键段，别名键只显示可核实的来源信息，不展开所引正文。

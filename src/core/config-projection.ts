@@ -4,7 +4,6 @@ import {
 } from './project-config.js';
 
 export interface NormalizedProjectConfig {
-  configVersion?: number;
   schema?: string;
   proseLanguage?: string;
   context?: string;
@@ -60,7 +59,6 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
 
   return {
     ...Object.fromEntries(Object.entries(config[extensionConfigValues] ?? {}).filter(([, value]) => value !== undefined)),
-    configVersion: config.configVersion,
     schema: normalizeString(config.schema) ?? 'semantic-model',
     proseLanguage: normalizeString(config.proseLanguage),
     context: config.context,

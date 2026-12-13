@@ -1,14 +1,19 @@
+import { readChangeTasks } from '../core/change-plan.js';
+import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { readFile, lstat, stat } from 'node:fs/promises';
+import type { Command } from 'commander';
+import { createChange } from '../utils/change-utils.js';
+import { XIRANG_DIR_NAME } from '../core/config.js';
 import {
   loadChangeContext, formatChangeStatus, resolveArtifactOutputs,
   type ChangeStatus,
-} from '../../core/artifact-graph/index.js';
-import { FileSystemUtils } from '../../utils/file-system.js';
-import { validateTaskStructure } from '../../core/parsers/task-structure.js';
-import { listBoundRecords } from '../../core/record/workspace.js';
-import { readQualityCompletion } from '../../core/quality/state.js';
-import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './shared.js';
+} from '../core/artifact-graph/index.js';
+import { FileSystemUtils } from '../utils/file-system.js';
+import { reportTaskIssue, taskProgress, type TaskProgress } from '../utils/task-progress.js';
+import { validateTaskStructure, type TaskStructureIssue } from '../core/parsers/task-structure.js';
+import { listBoundRecords } from '../core/record/workspace.js';
+import { readQualityCompletion } from '../core/quality/state.js';
+import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './workflow/shared.js';
 
 export interface StatusOptions { change?: string; json?: boolean; quality?: boolean; records?: boolean }
 export interface WorkflowStatus extends ChangeStatus {
@@ -18,7 +23,8 @@ export interface WorkflowStatus extends ChangeStatus {
     completionMarker?: { path: string; present: boolean };
   }>;
   state: 'blocked' | 'ready' | 'needs_review' | 'needs_optimize' | 'all_done';
-  goals: { total: number; completed: number; remaining: number };
+  goals: TaskProgress;
+  requiredCorrections: TaskProgress;
   records?: { filename: string }[];
   gaps: Array<{ path: string; message: string }>;
 }
@@ -26,10 +32,16 @@ export interface WorkflowStatus extends ChangeStatus {
 const APPLY_REQUIRED_ARTIFACT = 'tasks';
 const GOAL_TRACKING_FILE = 'tasks.md';
 
-export async function loadWorkflowStatus(projectRoot: string, changeName: string, includeQuality = true, includeRecords = true): Promise<WorkflowStatus> {
+export async function loadWorkflowStatus(
+  projectRoot: string, changeName: string, includeQuality = true, includeRecords = true,
+  onTaskIssue?: (issue: TaskStructureIssue) => void,
+): Promise<WorkflowStatus> {
   const context = loadChangeContext(projectRoot, changeName);
   const { artifacts, ...status } = formatChangeStatus(context);
-  const result: WorkflowStatus = { ...status, applyRequires: [APPLY_REQUIRED_ARTIFACT], artifacts, state: 'ready', goals: { total: 0, completed: 0, remaining: 0 }, gaps: [] };
+  const result: WorkflowStatus = {
+    ...status, applyRequires: [APPLY_REQUIRED_ARTIFACT], artifacts, state: 'ready',
+    goals: taskProgress([]), requiredCorrections: taskProgress([]), gaps: [],
+  };
   const outputRoot = FileSystemUtils.canonicalizeExistingPath(projectRoot);
   for (const artifact of result.artifacts) {
     const definition = context.graph.getArtifact(artifact.id)!;
@@ -39,28 +51,30 @@ export async function loadWorkflowStatus(projectRoot: string, changeName: string
       const stat = await lstat(marker).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
       Object.assign(artifact, { completionMarker: { path: path.relative(outputRoot, marker).split(path.sep).join('/'), present: !!stat?.isFile() } });
     }
-    if (result.applyRequires.includes(artifact.id) && artifact.status !== 'done') {
+    // Every built-in artifact is tasks or a prerequisite, even when tasks.md already exists.
+    if (artifact.status !== 'done') {
       result.gaps.push({ path: artifact.outputPath, message: `Missing required artifact: ${artifact.id}` });
     }
   }
-  const trackingPath = path.join(context.changeDir, GOAL_TRACKING_FILE);
-  let tracking: string | undefined;
+  let tracking: Buffer | undefined;
   try {
-    if ((await stat(trackingPath)).isFile()) tracking = await readFile(trackingPath, 'utf8');
-    else result.gaps.push({ path: GOAL_TRACKING_FILE, message: 'Tracking path must be a regular file' });
+    tracking = await readChangeTasks(context.changeDir);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    const message = code === 'ENOENT' ? 'Tracking file is missing' : `Cannot read tracking file (${code ?? String(error)})`;
+    const message = `Cannot read tracking file (${code ?? String(error)})`;
     result.gaps.push({ path: GOAL_TRACKING_FILE, message });
   }
   if (tracking !== undefined) {
     const validation = validateTaskStructure(tracking);
-    result.gaps.push(...validation.issues.filter(i => i.severity === 'error').map(i => ({ path: GOAL_TRACKING_FILE, message: i.message })));
-    const { total, completed } = validation.progress;
-    result.goals = { total, completed, remaining: total - completed };
+    for (const issue of validation.issues) {
+      result.gaps.push({ path: GOAL_TRACKING_FILE, message: `Line ${issue.line}: ${issue.message}` });
+      onTaskIssue?.(issue);
+    }
+    result.goals = taskProgress(validation.goals);
+    result.requiredCorrections = taskProgress(validation.requiredCorrections);
   }
   if (result.gaps.length) result.state = 'blocked';
-  else if (includeQuality && result.goals.total > 0 && result.goals.remaining === 0) {
+  else if (includeQuality && !result.goals.remaining && !result.requiredCorrections.remaining) {
     const quality = await readQualityCompletion(context.changeDir, projectRoot);
     result.state = quality.status;
     result.gaps.push(...quality.gaps.map(message => ({ path: '.quality.json', message })));
@@ -80,7 +94,8 @@ export async function statusCommand(options: StatusOptions): Promise<void> {
     return;
   }
   const name = await validateChangeExists(options.change, projectRoot, { activeOnly: true });
-  const status = await loadWorkflowStatus(projectRoot, name, options.quality, options.records);
+  const status = await loadWorkflowStatus(projectRoot, name, options.quality, options.records,
+    issue => reportTaskIssue(name, issue, !!options.json));
   if (options.json) console.log(JSON.stringify(status));
   else printStatusText(status);
 }
@@ -88,7 +103,10 @@ export async function statusCommand(options: StatusOptions): Promise<void> {
 export function printStatusText(status: WorkflowStatus): void {
   const complete = status.artifacts.filter(a => a.status === 'done').length;
   console.log(`${status.changeName} (${status.schemaName}): ${status.state}`);
-  console.log(`${complete}/${status.artifacts.length} artifacts complete; ${status.goals.completed}/${status.goals.total} goals complete`);
+  console.log(`${complete}/${status.artifacts.length} artifacts complete`);
+  for (const [name, group] of [['Goals', status.goals], ['Required Corrections', status.requiredCorrections]] as const) {
+    console.log(`${name}: ${group.total} total, ${group.completed} completed, ${group.skipped} skipped, ${group.remaining} remaining`);
+  }
   for (const artifact of status.artifacts) {
     console.log(`${getStatusIndicator(artifact.status)} ${artifact.id}: ${artifact.outputPath}${artifact.missingDeps?.length ? ` (requires: ${artifact.missingDeps.join(', ')})` : ''}`);
     for (const output of artifact.outputs ?? []) console.log(`  ${output}`);
@@ -96,4 +114,39 @@ export function printStatusText(status: WorkflowStatus): void {
   }
   for (const record of status.records ?? []) console.log(`Record ${record.filename}`);
   for (const gap of status.gaps) console.log(`${gap.path}: ${gap.message}`);
+}
+
+export interface NewChangeOptions {
+  description?: string;
+}
+
+export async function newChangeCommand(name: string | undefined, options: NewChangeOptions): Promise<void> {
+  if (!name) {
+    throw new Error('Missing required argument <name>');
+  }
+
+  const projectRoot = process.cwd();
+  await createChange(projectRoot, name);
+  if (options.description) {
+    await writeFile(path.join(projectRoot, XIRANG_DIR_NAME, 'changes', name, 'README.md'), `# ${name}\n\n${options.description}\n`, 'utf-8');
+  }
+}
+
+export function registerArtifactWorkflowCommands(program: Command) {
+  program
+    .command('status')
+    .description('Display artifact completion status for a change (experimental)')
+    .option('--change <id>', 'Change name to show status for')
+    .option('--no-quality', 'Report artifacts and goals without evaluating Quality')
+    .option('--no-records', 'Skip the bound Record list')
+    .option('--json', 'Output as JSON')
+    .action(statusCommand);
+
+  const newCmd = program.command('new').description('Create new items (experimental)');
+
+  newCmd
+    .command('change <name>')
+    .description('Create a new change directory (experimental)')
+    .option('--description <text>', 'Description to add to README.md')
+    .action(newChangeCommand);
 }

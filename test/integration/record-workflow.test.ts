@@ -57,6 +57,36 @@ async function expectGitCheckoutWithoutEmptyPartitions(root: string) {
 }
 
 describe('built Record CLI workflow', () => {
+  it('identifies the actual repair candidate source for files and stdin', async () => {
+    const root = await workspace();
+    setupFresh(root);
+    const name = 'design.md';
+    const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build',
+      entries: [{ identity: 'a', nature: 'normative', decision: 'accepted', content: 'Keep' }] });
+    run(root, ['record', 'create', name, '--from', payload]);
+    const file = path.join(root, '.xirang/records', name);
+    const valid = await fs.readFile(file, 'utf8');
+    const broken = valid.replace('schemaVersion: 4', 'schemaVersion: old');
+    await fs.writeFile(file, broken);
+    const { digest } = run(root, ['record', 'repair', name, '--json']);
+    const candidate = valid.replace('decision: accepted', 'decision: invalid');
+    const line = candidate.split('decision: invalid')[0].split('\n').length;
+    for (const origin of ['replacement file.md', 'stdin']) {
+      const args = [cli, 'record', 'repair', name, '--digest', digest];
+      if (origin !== 'stdin') {
+        await fs.writeFile(path.join(root, origin), candidate);
+        args.push('--from', origin);
+      }
+      for (const json of [false, true]) {
+        const result = spawnSync(process.execPath, json ? [...args, '--json'] : args,
+          { cwd: root, input: candidate, encoding: 'utf8' });
+        expect(result.status).toBe(1);
+        expect(await fs.readFile(file, 'utf8')).toBe(broken);
+        expect(json ? JSON.parse(result.stderr).message : result.stderr).toContain(origin + ':' + line + ':');
+      }
+    }
+  }, 30000);
+
   it('requires setup before initial Change, Candidate and Record operations without leaving writes', async () => {
     const root = await workspace();
     const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [

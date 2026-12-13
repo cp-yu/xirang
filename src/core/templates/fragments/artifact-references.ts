@@ -15,12 +15,14 @@ export function loadArtifactReference(artifact: ArtifactDefinition, root?: strin
     const body = assembleGuidance(source, guidancePlaceholders);
     const marker = /^## Template[\t ]*\r?$/gm;
     const headings = [...body.matchAll(marker)];
-    if (headings.length !== 1 || !body.slice(headings[0].index + headings[0][0].length).trim()) {
+    const template = headings.length === 1 ? body.slice(headings[0].index + headings[0][0].length).trim() : '';
+    if (!template) {
       throw new Error(`Expected one non-empty Template section in '${source.sourcePath}'`);
     }
     if (!body.slice(0, headings[0].index).trim()) throw new Error(`Missing Guidance in '${source.sourcePath}'`);
     return {
       path: artifact.guidance,
+      template,
       content: `# ${artifact.id}\n\n## Definition\n\n\`\`\`yaml\n${YAML.stringify(definition.data)}\`\`\`\n\n## Guidance\n\n${body}`,
     };
   } catch (error) {
@@ -29,5 +31,8 @@ export function loadArtifactReference(artifact: ArtifactDefinition, root?: strin
 }
 
 export function artifactReferences() {
-  return loadChangeArtifactsDefinition().artifacts.map(artifact => loadArtifactReference(artifact));
+  return loadChangeArtifactsDefinition().artifacts.map(artifact => {
+    const { path, content } = loadArtifactReference(artifact);
+    return { path, content };
+  });
 }

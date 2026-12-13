@@ -39,8 +39,24 @@ describe('complete target delta Specs', () => {
     const report = await new Validator().validateChangeDeltaSpecs(changeDir);
 
     expect(report.issues).toContainEqual(
-      { level: 'ERROR', path: 'elements/auth.id.md', line: 11, message: expect.stringContaining('RENAMED Sections is unsupported') },
+      { level: 'ERROR', path: 'elements/auth.id.md', line: 11, message: expect.stringContaining('RENAMED Sections is unsupported'),
+        repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration.md') }) },
     );
+  });
+
+  it('does not skip independent notation checks when supplied partial diagnostics', async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-delta-validation-'));
+    const unit = (id: string) => `---\nentity: element-declaration\nidentity: ${id}\n---\n## RENAMED Sections\n`;
+    const units = { 'elements/a.md': unit('a'), 'elements/b.md': unit('b') };
+    const changeDir = await writeChangeDelta(tempDir, 'change', units);
+    const validator = new Validator();
+    const reportedDiagnostics = [{
+      level: 'ERROR', code: 'UNSUPPORTED_OPERATION', path: 'elements/a.md', line: 5, source: 'delta', message: 'Reported',
+    }] as const;
+    for (const files of [undefined, new Map(Object.entries(units))]) {
+      const report = await validator.validateChangeDeltaSpecs(changeDir, { files, reportedDiagnostics });
+      expect(report.issues).toEqual([expect.objectContaining({ path: 'elements/b.md', line: 5 })]);
+    }
   });
 
   it('derives AcceptanceCase add, modify, and remove operations from Formal versus Expected', () => {

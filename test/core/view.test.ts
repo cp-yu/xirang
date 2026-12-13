@@ -214,6 +214,29 @@ describe('ViewCommand', () => {
     expect(semanticModel.partitionFingerprints).toBeDefined();
   });
 
+  it('keeps readable Plan files when another path is a directory', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const directory = await writeChangeDelta(tempDir, 'broken', { 'elements/unit.md':
+      '---\nentity: element-declaration\noperation: ADDED\nidentity: item\nkind: capability\nparent: root\ndefinition: Example\n---\n' });
+    for (const file of ['proposal.md', 'tasks.md']) await fs.mkdir(path.join(directory, file));
+    await fs.writeFile(path.join(directory, 'design.md'), 'readable');
+    const { changes } = await buildViewRuntimeSnapshot(tempDir);
+    expect(changes.broken).toMatchObject({ valid: false, changePlan: { 'design.md': 'readable' },
+      diagnostics: ['proposal.md', 'tasks.md'].map(file => ({ level: 'ERROR', path: file, message: expect.stringContaining('regular file') })) });
+    for (const issue of changes.broken.diagnostics) expect(issue).not.toHaveProperty('repair');
+  });
+
+  it('retains each unreadable plan diagnostic alongside readable files', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const directory = await writeChangeDelta(tempDir, 'broken', { 'elements/unit.md':
+      '---\nentity: element-declaration\noperation: ADDED\nidentity: item\nkind: capability\nparent: root\ndefinition: Example\n---\n' });
+    for (const file of ['proposal.md', 'tasks.md']) await fs.writeFile(path.join(directory, file), Buffer.from([255]));
+    await fs.writeFile(path.join(directory, 'design.md'), 'readable');
+    const { changes } = await buildViewRuntimeSnapshot(tempDir);
+    expect(changes.broken).toMatchObject({ valid: false, changePlan: { 'design.md': 'readable' },
+      diagnostics: ['proposal.md', 'tasks.md'].map(file => ({ path: file, repair: { templatePath: expect.stringContaining(file) } })) });
+  });
+
   it('resolves each Authored View selection into the manifest', async () => {
     await writeProjectModel(tempDir, minimalModel({
       elements: [
@@ -355,6 +378,17 @@ describe('ViewCommand', () => {
     await expect(new ViewCommand(launch).execute(tempDir)).rejects.toThrow('MISSING_WORKSPACE');
     expect(launch).not.toHaveBeenCalled();
     await expect(fs.lstat(likec4CacheDir(tempDir))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('retains colliding diagnoses from Formal and Delta in one snapshot', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const file = 'elements/broken.md';
+    const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+    await fs.writeFile(path.join(tempDir, '.xirang/model', file), source);
+    await writeChangeDelta(tempDir, 'broken', { [file]: source });
+    const snapshot = await buildViewRuntimeSnapshot(tempDir);
+    const issues = snapshot.changes.broken!.diagnostics.filter(item => item.path === file);
+    expect(issues.map(item => item.source)).toEqual(['formal', 'delta']);
   });
 
   it('browses a complete Change target without deriving a comparison from damaged Formal', async () => {

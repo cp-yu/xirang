@@ -1,20 +1,22 @@
+import { artifactRepair, invalidUtf8Line, sourceLocation } from '../artifact-repair.js';
+import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { parseDesignRecord } from '../record/document.js';
+import { parseDesignRecord, RecordDocumentError } from '../record/document.js';
 import { recordTargetIssues } from '../record/structure.js';
 import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { MODEL_DIR_NAME, PARTITION_KEEP_FILE } from '../model/paths.js';
 import {
+  canonicalJson,
   createSemanticDiff,
   semanticModelFingerprint,
   type ChangeDiagnostic,
   type ChangeDiff,
 } from '../semantic-diff.js';
-import { parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
-import { formalBaselineDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
-import { validateSemanticModel } from '../model/validator.js';
+import { decodeSemanticFiles, parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
+import { formalBaselineDiagnostics, parsedModelDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
 import { compareUtf8Bytes, inspectCanonicalText, type CanonicalTextIssue } from './canonical.js';
@@ -74,32 +76,13 @@ export interface CandidateSnapshotValidation {
   candidateValid: boolean;
 }
 
-function location(): { line: number; column: number; offset: number } {
-  return { line: 1, column: 1, offset: 0 };
+function diagnostic(code: string, file: string, message: string, location?: ChangeDiagnostic['location']): ChangeDiagnostic {
+  return { level: 'ERROR', code, path: file, message, ...(location && { location }) };
 }
 
-function diagnostic(
-  code: string,
-  file: string,
-  message: string,
-  sourceLocation = location(),
-): ChangeDiagnostic {
-  return { level: 'ERROR', code, path: file, message, location: sourceLocation };
-}
-
-function sourceLocation(text: string, characterOffset: number): { line: number; column: number; offset: number } {
-  const prefix = text.slice(0, characterOffset);
-  const lines = prefix.split('\n');
-  return {
-    line: lines.length,
-    column: (lines.at(-1)?.length ?? 0) + 1,
-    offset: Buffer.byteLength(prefix, 'utf8'),
-  };
-}
-
-function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): { line: number; column: number; offset: number } {
+function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): ChangeDiagnostic['location'] {
   const text = bytes.toString('utf8');
-  if (issue === 'utf8-bom' || issue === 'utf8') return location();
+  if (issue === 'utf8-bom') return sourceLocation(text, 0);
   if (issue === 'line-ending-lf') {
     const offset = text.indexOf('\r');
     if (offset >= 0) return sourceLocation(text, offset);
@@ -115,7 +98,6 @@ function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): { lin
     return sourceLocation(text, offset);
   }
   if (issue === 'final-newline') return sourceLocation(text, text.length);
-  return location();
 }
 
 function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buffer): ChangeDiagnostic {
@@ -128,7 +110,19 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
     'trailing-whitespace': ['TRAILING_WHITESPACE', 'Expected no trailing spaces or tabs.'],
   };
   const [code, message] = details[issue];
-  return diagnostic(code, file, message, canonicalIssueLocation(bytes, issue));
+  if (issue === 'utf8') {
+    const invalid = invalidUtf8Line(bytes)!;
+    return {
+      ...diagnostic(code, file, message), line: invalid.line,
+      ...(file === 'build.md' && { repair: artifactRepair(file) }),
+    };
+  }
+  const position = canonicalIssueLocation(bytes, issue);
+  const result = diagnostic(code, file, message, position);
+  if (file === 'build.md' || isPartitionFile(file)) {
+    result.repair = artifactRepair(file === 'build.md' ? file : modelRepairTemplate({}, bytes.toString('utf8'), false));
+  }
+  return result;
 }
 
 function normalizeDiagnostic(item: ChangeDiagnostic): ChangeDiagnostic {
@@ -138,10 +132,14 @@ function normalizeDiagnostic(item: ChangeDiagnostic): ChangeDiagnostic {
   return { ...item, path: normalizedPath };
 }
 
+export function candidateIssuePath(item: ChangeDiagnostic): string {
+  return (item.source ?? 'candidate') + ':' + item.path;
+}
+
 function dedupeDiagnostics(items: ChangeDiagnostic[]): ChangeDiagnostic[] {
   const seen = new Set<string>();
   return items.filter((item) => {
-    const key = `${item.level}\0${item.code}\0${item.path}\0${item.message}`;
+    const key = canonicalJson(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -244,6 +242,7 @@ function validateText(files: CandidateSnapshotFile[], diagnostics: ChangeDiagnos
     for (const issue of inspectCanonicalText(file.bytes)) {
       // The source is the exact Record snapshot, not a Candidate unit to normalize.
       if (isRecordSource(file.path) && issue !== 'utf8') continue;
+      if (issue === 'utf8' && (isPartitionFile(file.path) || isRecordSource(file.path))) continue;
       diagnostics.push(canonicalDiagnostic(issue, file.path, file.bytes));
     }
   }
@@ -265,9 +264,10 @@ function isCanonicalBaselineReference(value: string): boolean {
 
 function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDiagnostic[]): void {
   const metadata = files.find(file => file.path === 'candidate.yaml');
-  if (!metadata) return;
+  if (!metadata || invalidUtf8Line(metadata.bytes)) return;
+  const source = metadata.bytes.toString('utf8');
   try {
-    const parsed = parseYaml(metadata.bytes.toString('utf8')) as unknown;
+    const parsed = parseYaml(source, { prettyErrors: false, logLevel: 'error' }) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', 'Expected Candidate metadata mapping.'));
       return;
@@ -298,7 +298,9 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
       ));
     }
   } catch (error) {
-    diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', `Invalid Candidate metadata: ${(error as Error).message}`));
+    const offset = (error as { pos?: number[] }).pos?.[0];
+    diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', `Invalid Candidate metadata: ${(error as Error).message}`,
+      offset === undefined ? undefined : sourceLocation(source, offset)));
   }
 }
 
@@ -306,27 +308,33 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
   const source = files.find(file => isRecordSource(file.path));
   if (!source) return;
   try {
-    const { payload } = parseDesignRecord(source.bytes.toString('utf8'));
+    const { payload } = parseDesignRecord(source.bytes, source.path);
     if (payload.context !== 'build') throw new Error('Candidate provenance requires a Build record.');
     for (const issue of recordTargetIssues(payload.structure, model)) {
       diagnostics.push(diagnostic('CANDIDATE_RECORD_STRUCTURE', source.path, issue));
     }
     return { filename: path.posix.basename(source.path), bytes: source.bytes };
   } catch (error) {
-    diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', source.path, (error as Error).message));
+    const recordError = error instanceof RecordDocumentError ? error : undefined;
+    const issue = diagnostic('CANDIDATE_RECORD_SOURCE', source.path, recordError?.reason ?? (error as Error).message);
+    if (recordError?.line !== undefined) issue.line = recordError.line;
+    if (recordError?.repair) issue.repair = recordError.repair;
+    diagnostics.push(issue);
   }
 }
 
 function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
-  return parseSemanticModelFiles(
-    files.filter(file => isPartitionFile(file.path) && !isPlaceholder(file.path)).map(file => [file.path, file.bytes.toString('utf8')] as const),
-  );
+  const units = files.filter(file => isPartitionFile(file.path) && !isPlaceholder(file.path));
+  const issues: ParsedModel['diagnostics'] = [];
+  const parsed = parseSemanticModelFiles(decodeSemanticFiles(new Map(units.map(file => [file.path, file.bytes])), issues));
+  parsed.diagnostics.unshift(...issues);
+  return parsed;
 }
 
 /** Validates the Candidate partitions as an in-memory Semantic Model; no staging to disk. */
 export function validateCandidateSemanticModel(files: CandidateSnapshotFile[]): ChangeDiagnostic[] {
   const parsed = parseCandidateSemanticModel(files);
-  return [...parsed.diagnostics, ...validateSemanticModel(parsed.model)].map(normalizeDiagnostic);
+  return parsedModelDiagnostics(parsed).map(normalizeDiagnostic);
 }
 
 export async function validateCandidateDirectory(
@@ -386,10 +394,7 @@ export async function validateCandidateDirectory(
   const record = validateRecordProvenance(files, candidateModel.model, diagnostics);
   if (rootStat?.isDirectory()) {
     try {
-      diagnostics.push(...[
-        ...candidateModel.diagnostics,
-        ...validateSemanticModel(candidateModel.model),
-      ].map(normalizeDiagnostic));
+      diagnostics.push(...parsedModelDiagnostics(candidateModel).map(normalizeDiagnostic));
     } catch (error) {
       diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
     }

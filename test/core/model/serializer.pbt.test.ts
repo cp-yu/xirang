@@ -14,7 +14,7 @@ import type {
   SemanticModel,
 } from '../../../src/core/model/types.js';
 
-const identity = fc.stringMatching(/^[A-Za-z0-9._-]{1,12}$/);
+const identity = fc.oneof(fc.stringMatching(/^[A-Za-z0-9._-]{1,12}$/), fc.constantFrom('true', 'null', '42', '1.5'));
 
 /** Scalars exercised by the frontmatter renderer: quotes, escapes, YAML indicators, multi-line. */
 const scalarText = fc.oneof(
@@ -62,8 +62,8 @@ const definitionText = scalarText.filter(value => value.trim().length > 0);
 const element: fc.Arbitrary<ModelElement> = fc.record({
   declaration: fc.record({
     identity,
-    kind: scalarText,
-    parent: fc.option(scalarText, { nil: null }),
+    kind: identity,
+    parent: fc.option(identity, { nil: null }),
     title: scalarText,
     definition: definitionText,
   }),
@@ -74,32 +74,30 @@ const elementKind: fc.Arbitrary<ElementKind> = fc.record({
   identity,
   contract: fc.constantFrom<'required' | 'optional'>('required', 'optional'),
   root: optional(fc.boolean()),
-  parents: optional(fc.array(scalarText, { maxLength: 3 })),
-  children: optional(fc.array(scalarText, { maxLength: 3 })),
+  parents: optional(fc.array(identity, { maxLength: 3 })),
+  children: optional(fc.array(identity, { maxLength: 3 })),
   body: prose,
 }).map(withDefined);
 
 const relationshipKind: fc.Arbitrary<RelationshipKind> = fc.record({
   identity,
-  sourceKinds: optional(fc.array(scalarText, { maxLength: 3 })),
-  targetKinds: optional(fc.array(scalarText, { maxLength: 3 })),
+  sourceKinds: optional(fc.array(identity, { maxLength: 3 })),
+  targetKinds: optional(fc.array(identity, { maxLength: 3 })),
   body: prose,
 }).map(withDefined);
 
 const view: fc.Arbitrary<AuthoredView> = fc.record({
   identity,
-  include: fc.oneof(fc.constant<'*'>('*'), fc.array(scalarText, { maxLength: 3 })),
-  of: optional(scalarText),
+  include: fc.oneof(fc.constant<'*'>('*'), fc.array(identity, { maxLength: 3 })),
+  of: optional(identity),
   title: optional(scalarText),
   autoLayout: optional(scalarText),
 }).map(withDefined);
 
-const endpoint = scalarText.filter(value => value !== '');
-
 const relationship: fc.Arbitrary<Relationship> = fc.record({
-  source: endpoint,
+  source: identity,
   kind: identity,
-  target: endpoint,
+  target: identity,
 });
 
 const semanticModel: fc.Arbitrary<SemanticModel> = fc.record({

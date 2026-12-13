@@ -1,3 +1,4 @@
+import { assertChangesRoot, projectChangePlan } from './change-plan.js';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -190,6 +191,7 @@ function runtimeFingerprint(value: unknown): string {
 
 export async function listActiveChanges(projectRoot: string): Promise<string[]> {
   const changesDir = path.join(projectRoot, XIRANG_DIR_NAME, 'changes');
+  assertChangesRoot(changesDir);
   const entries = await fs.readdir(changesDir, { withFileTypes: true }).catch(() => []);
   return entries
     .filter(entry => entry.isDirectory() && entry.name !== 'archive' && !entry.name.startsWith('.'))
@@ -353,7 +355,8 @@ async function buildChangeDerivedView(
 ): Promise<ViewRuntimeChangeDerivedView> {
   const comparisonUnavailable = formalDiagnostics.some(issue => issue.level === 'ERROR');
   try {
-    const compiledDelta = await compileChangeDelta(projectRoot, change, { base: formal });
+    const plan = await projectChangePlan(path.join(projectRoot, XIRANG_DIR_NAME, 'changes', change));
+    const compiledDelta = await compileChangeDelta(projectRoot, change, { base: formal, plan });
     const compiled = compiledDelta.compiled;
     const formalUnits = sourceUnits(formal, path.join(projectRoot, XIRANG_DIR_NAME, 'model'));
     const basePaths = new Map([...formalUnits].map(([file, identity]) => [identity, file]));
@@ -375,18 +378,7 @@ async function buildChangeDerivedView(
       (identity, section) => sectionPaths.get(`${identity}#${section}`) ?? basePaths.get(identity), units);
     const runtime = runtimeProjectionFor(comparisonUnavailable ? undefined : compiledDelta.base.model,
       target, compiled.valid || comparisonUnavailable, projection);
-    const changeRoot = path.join(projectRoot, XIRANG_DIR_NAME, 'changes', change);
-    const planFiles = ['design.md', 'proposal.md', 'tasks.md'] as const;
-    const planResults = await Promise.allSettled(
-      planFiles.map(file =>
-        fs.readFile(path.join(changeRoot, file), 'utf8')
-          .then(content => [file, content] as const),
-      ),
-    );
-    const changePlan: Record<string, string> = {};
-    for (const result of planResults) {
-      if (result.status === 'fulfilled') changePlan[result.value[0]] = result.value[1];
-    }
+    const changePlan = Object.fromEntries(plan.plans.map(file => [file.path, file.content]));
     return {
       change,
       label: change,
@@ -412,7 +404,7 @@ async function buildChangeDerivedView(
       ...(runtime.authoredViews ? { authoredViews: runtime.authoredViews } : {}),
       diagnostics: comparisonUnavailable
         ? [...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })),
-          ...compiled.diagnostics.filter(issue => !formalDiagnostics.some(formalIssue =>
+          ...compiled.diagnostics.filter(issue => issue.source !== 'formal' || !formalDiagnostics.some(formalIssue =>
             formalIssue.code === issue.code && formalIssue.message === issue.message && formalIssue.path === issue.path))]
         : compiled.diagnostics,
       ...(Object.keys(changePlan).length > 0 ? { changePlan } : {}),

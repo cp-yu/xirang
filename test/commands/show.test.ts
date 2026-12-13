@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { runCLI } from '../helpers/run-cli.js';
@@ -33,6 +33,58 @@ describe('top-level show command', () => {
     expect(result.stderr).toContain('Nothing to show.');
     expect(result.stderr).toContain('xirang show <change>');
     expect(result.stderr).not.toContain('xirang change show');
+  });
+
+  it.each(['proposal.md', 'design.md', 'tasks.md'])('rejects a partial review when reading %s fails', async file => {
+    const target = path.join(changesDir, 'demo', file);
+    await fs.writeFile(target, 'existing');
+    const read = fs.readFile;
+    const spy = vi.spyOn(fs, 'readFile').mockImplementation(async (name, options) => {
+      if (String(name) === target) throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+      return read(name, options);
+    });
+    try {
+      const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      const { issues } = JSON.parse(result.stderr);
+      expect(issues).toMatchObject([{ level: 'ERROR', path: file, message: expect.stringContaining('permission denied') }]);
+      expect(issues[0]).not.toHaveProperty('repair');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it.each(['proposal.md', 'design.md', 'tasks.md'])('reports damaged %s instead of a partial review', async file => {
+    await fs.writeFile(path.join(changesDir, 'demo', file), Buffer.from('first\r\nbad\xff\nprivate', 'latin1'));
+    const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
+    expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+    const repair = { agentPrompt: expect.any(String), templatePath: expect.stringContaining(file) };
+    expect(JSON.parse(result.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
+    if (file === 'proposal.md') {
+      const plain = await runCLI(['show', 'demo'], { cwd: testDir });
+      expect(plain).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(plain.stderr).toContain('plan:proposal.md:2');
+      expect(plain.stderr).toContain(JSON.parse(result.stderr).issues[0].repair.templatePath);
+      const summary = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
+      expect(JSON.parse(summary.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
+    }
+  });
+
+  it.each([
+    ['arch', 'plan-remove', 'root', '--change', 'demo'], ['arch', 'validate', '--change', 'demo'],
+    ['list', '--long'], ['expected', 'demo'], ['validate', '--change', 'demo'],
+  ])('preserves damaged proposal diagnostics through %s %s in both formats', async (...args) => {
+    await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.stderr).toContain('plan:proposal.md:3');
+    expect(text.stderr).not.toContain('/w==');
+    expect(text.stderr).toContain('Template:');
+    const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
+    const output = JSON.parse(json.stderr);
+    const issue = output.issues?.[0] ?? output;
+    expect(issue).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3, repair: {
+      agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md'),
+    } });
   });
 
   it('projects complete source-file model text and existing plan files for review', async () => {

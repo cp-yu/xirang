@@ -1,24 +1,43 @@
+import { yamlValue } from '../core/yaml-diagnostic.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { stringify as stringifyYaml } from 'yaml';
+import { formatArtifactRepair, type ArtifactRepair } from '../core/artifact-repair.js';
+import { normalizeLineEndings, readYamlDocument } from '../core/model/frontmatter.js';
+import { recordFormatError } from '../core/record/diagnostics.js';
 import { classifyBaselineDrift } from '../core/record/baseline.js';
-import { normalizeRecordPayload } from '../core/record/document.js';
+import { decodeRecord, normalizeRecordPayload, RecordDocumentError } from '../core/record/document.js';
 import { compareStructure, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
 import { readRecordSemanticContext } from '../core/record/validator.js';
-import { bindRecord, createRecord, discardRecord, listRecords, renameRecord, showRecord, updateRecord } from '../core/record/workspace.js';
+import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord } from '../core/record/workspace.js';
 
-type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; details?: boolean; change?: string };
+type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; details?: boolean; change?: string; digest?: string };
 
-async function readInput(from?: string): Promise<unknown> {
-  if (from) {
+async function readInput(from?: string): Promise<Buffer> {
+  if (from !== undefined) {
     const stat = await fs.lstat(path.resolve(from));
     if (!stat.isFile() || stat.isSymbolicLink()) throw Object.assign(new Error('Input must be a non-symlink regular file'), { code: 'INVALID_INPUT_PATH' });
-    return parseYaml(await fs.readFile(from, 'utf8'));
+    return fs.readFile(from);
   }
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
-  return parseYaml(Buffer.concat(chunks).toString('utf8'));
+  return Buffer.concat(chunks);
+}
+
+async function withInput<T>(kind: 'create' | 'update', from: string | undefined, action: (value: unknown) => Promise<T>) {
+  const location = from ?? 'stdin';
+  const source = decodeRecord(await readInput(from), location, kind);
+  const malformed = (error: unknown) => recordFormatError(error, source, location, 'record-' + kind + '.yaml', `Use xirang record ${kind} <filename> --from <path>.`);
+  let input: unknown;
+  try { input = yamlValue(readYamlDocument(normalizeLineEndings(source), location)); }
+  catch (error) { throw malformed(error); }
+  try { return await action(input); }
+  catch (error) {
+    if (!(error instanceof RecordDocumentError) || error.repair) throw error;
+    if (kind === 'update' && ['PATCH_TARGET_NOT_FOUND', 'PATCH_CONFLICT', 'EMPTY_PAYLOAD'].includes(error.code)) throw error;
+    throw malformed(error);
+  }
 }
 
 async function currentState(root: string, filename: string) {
@@ -36,7 +55,10 @@ async function execute(options: Options, action: () => Promise<unknown>): Promis
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'RECORD_COMMAND_FAILED';
     const message = error instanceof Error ? error.message : String(error);
     const diagnostics = error instanceof RecordStructureError ? error.diagnostics : undefined;
-    console.error(options.json ? JSON.stringify({ code, message, ...(diagnostics?.length ? { diagnostics } : {}) }) : `${code}: ${message}${diagnostics?.length ? '\n' + diagnostics.map(d => d.message).join('\n') : ''}`);
+    const repair = (error as { repair?: ArtifactRepair })?.repair;
+    console.error(options.json
+      ? JSON.stringify({ code, message, diagnostics, repair })
+      : [`${code}: ${message}`, ...(diagnostics ?? []).map(d => d.message), ...(repair ? [formatArtifactRepair(repair)] : [])].join('\n'));
     process.exitCode = 1;
   }
 }
@@ -45,9 +67,11 @@ export function registerRecordCommand(program: Command): void {
   const record = program.command('record').description('Manage confirmed design records by filename');
   record.command('create <filename>').option('--from <path>', 'Read complete payload; defaults to stdin').option('--json', 'Output as JSON')
     .action((filename: string, options: Options) => execute(options, async () => {
-      const payload = normalizeRecordPayload(await readInput(options.from));
-      const context = await readRecordSemanticContext(process.cwd());
-      await createRecord(process.cwd(), filename, payload, context);
+      await withInput('create', options.from, async input => {
+        const payload = normalizeRecordPayload(input);
+        const context = await readRecordSemanticContext(process.cwd());
+        await createRecord(process.cwd(), filename, payload, context);
+      });
     }));
   record.command('list').option('--json', 'Output as JSON')
     .action((options: Options) => execute(options, async () => ({ records: (await listRecords(process.cwd())).map(r => ({ filename: path.basename(r.path), context: r.document.payload.context, ...(r.document.metadata.change ? { change: r.document.metadata.change } : {}) })) })));
@@ -78,10 +102,25 @@ export function registerRecordCommand(program: Command): void {
   record.command('update <filename>').option('--from <path>', 'Read patch; defaults to stdin').option('--diff', 'Return this update’s differences').option('--json', 'Output as JSON')
     .action((filename: string, options: Options) => execute(options, async () => {
       const root = process.cwd();
-      const current = await showRecord(root, filename);
+      await showRecord(root, filename);
       const context = await readRecordSemanticContext(root);
-      const updated = await updateRecord(root, filename, await readInput(options.from), context);
+      const updated = await withInput('update', options.from, patch => updateRecord(root, filename, patch, context));
       if (options.diff) return { diff: updated.diff, derived: updated.derived };
+    }));
+  record.command('repair <filename>')
+    .description('Read an unreadable Record and its digest, or replace it with a complete format-only repair')
+    .option('--digest <sha256>', 'Replace only if the original bytes still match this digest')
+    .option('--from <path>', 'Read complete Markdown with --digest, otherwise stdin is used for replacement')
+    .option('--json', 'Output as JSON')
+    .action((filename: string, options: Options) => execute(options, async () => {
+      if (options.digest === undefined) {
+        if (options.from !== undefined) throw new Error('--from requires --digest');
+        return readRecordForRepair(process.cwd(), filename);
+      }
+      if (!/^[a-f0-9]{64}$/.test(options.digest)) throw new Error('--digest must be a SHA-256 digest');
+      const origin = options.from ?? 'stdin';
+      const candidate = decodeRecord(await readInput(options.from), origin);
+      await repairRecord(process.cwd(), filename, options.digest, candidate, origin);
     }));
   record.command('rename <filename> <new-filename>').option('--json', 'Output as JSON')
     .action((filename: string, next: string, options: Options) => execute(options, async () => { await renameRecord(process.cwd(), filename, next); }));

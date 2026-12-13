@@ -35,10 +35,11 @@ export const DIFF_ENTITY_KINDS: readonly DiffKind[] = [
 ];
 
 export interface ChangeDiagnostic {
+  repair?: import('./artifact-repair.js').ArtifactRepair;
   level: 'ERROR' | 'WARNING';
   code: string;
   path: string;
-  source?: 'formal' | 'delta';
+  source?: 'formal' | 'delta' | 'plan';
   message: string;
   location?: SourceLocation;
   line?: number;

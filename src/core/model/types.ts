@@ -132,7 +132,16 @@ export interface SemanticModel {
   views: AuthoredView[];
 }
 
+export const DIAGNOSTIC_CONTRACT = Symbol('diagnostic-contract');
 export const DIAGNOSTIC_UNIT = Symbol('diagnostic-unit');
+export const DIAGNOSTIC_SOURCE_OFFSET = Symbol('diagnostic-source-offset');
+export const DIAGNOSTIC_SOURCE_PATH = Symbol('diagnostic-source-path');
+
+/** Preserve YAML keys verbatim, including dots, through diagnostic copies. */
+export function atSource(issue: ModelDiagnostic, ...path: (string | number)[]): ModelDiagnostic {
+  issue[DIAGNOSTIC_SOURCE_PATH] = path;
+  return issue;
+}
 
 export type DeltaOperation = 'ADDED' | 'MODIFIED' | 'REMOVED';
 
@@ -152,6 +161,7 @@ export function mayIntroduceIdentity(owner: OmittedOwner): boolean {
 }
 
 export interface ModelDiagnostic {
+  repair?: import('../artifact-repair.js').ArtifactRepair;
   level: 'ERROR' | 'WARNING';
   code: string;
   path: string;
@@ -164,8 +174,24 @@ export interface ModelDiagnostic {
   declarationContextOnly?: true;
   /** A source was omitted. Only independently established address fields may be present. */
   omittedOwner?: OmittedOwner;
+  [DIAGNOSTIC_CONTRACT]?: { business: boolean; section?: string; occurrence?: number; caseIndex?: number };
+  [DIAGNOSTIC_SOURCE_OFFSET]?: number;
+  [DIAGNOSTIC_SOURCE_PATH]?: readonly (string | number)[];
   /** More precise unit for storage lookup when the diagnostic is grouped under an Element. */
   [DIAGNOSTIC_UNIT]?: { entity: DiagnosticEntity; identity: string };
+}
+
+export function identityLabel(value: string): string {
+  return IDENTITY_PATTERN.test(value) ? value : '<invalid identity>';
+}
+
+/** Keep the original key for source resolution, then omit invalid owner addresses from output. */
+export function publicModelDiagnostic(issue: ModelDiagnostic): ModelDiagnostic {
+  if (!issue.identity || issue.entity === 'relationship' || issue.entity === 'section' || IDENTITY_PATTERN.test(issue.identity)) return issue;
+  const output = { ...issue };
+  delete output.identity;
+  delete output[DIAGNOSTIC_UNIT];
+  return output;
 }
 
 /** Diagnostic identities resolve within their entity type; section entries resolve to their host Element. */

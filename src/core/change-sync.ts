@@ -1,3 +1,4 @@
+import { ArtifactError } from './artifact-repair.js';
 import { compileChangeDelta } from './change-compiler.js';
 import { readFormalBaseline } from './model/formal-state.js';
 import { changeRoot, modelRoot } from './model/paths.js';
@@ -74,9 +75,9 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
   const { compiled } = await compileChangeDelta(projectRoot, changeName, {
     base, deltaFiles: files, deltaReadDiagnostics, allowAlreadyApplied: true,
   });
-  const errors = compiled.diagnostics.filter(item => item.level === 'ERROR').map(formatSyncDiagnostic);
+  const errors = compiled.diagnostics.filter(item => item.level === 'ERROR');
   if (errors.length || !compiled.target) {
-    throw new Error(errors.join('\n'));
+    throw new ArtifactError(errors.map(formatSyncDiagnostic).join('\n'), errors);
   }
 
   const notation = await new Validator().validateChangeDeltaSpecs(changeDir, { files, allowAlreadyApplied: true });

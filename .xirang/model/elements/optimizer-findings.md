@@ -17,7 +17,7 @@ inspection opinion SHALL 报告具体证据、机会、预期收益、成本风�
 
 ### Section: 证据分工与机械关联
 
-基线独立 Review、Opt opinion 与主 Agent Seal SHALL 可区分，不要求分别三个文件，也不维护重复机器台账和人类报告。CLI 生成 opinion identity 与 revision，并校验 Git commit identity；Opt 不手工维护哈希。测试结果与证据位置可以写入 opinion 的说明，但原始测试输出不存入 Quality JSON。Seal 是主 Agent 判断，不伪装成 Review 或实际测试记录。
+基线独立 Review、Opt opinion 与主 Agent Seal SHALL 可区分，不要求分别三个文件，也不维护重复机器台账和人类报告。CLI 生成 opinion identity，并校验 Git commit identity；Opt 不手工维护哈希。测试结果与证据位置可以写入 opinion 的说明，但原始测试输出不存入 Quality JSON。Seal 是主 Agent 判断，不伪装成 Review 或实际测试记录。
 
 ### Section: 保留未完成事项与历史
 

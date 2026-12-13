@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parseDesignRecord, parseRecordRouting, recordTemplate } from '../../src/core/record/document.js';
+import { elementUnit, minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 describe('Record results and diagnostics', () => {
@@ -52,5 +55,413 @@ describe('Record results and diagnostics', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe('');
     expect(JSON.parse(result.stderr).message).toContain('filename');
+  });
+
+  it.each(['create', 'update'])('omits unverified lines on YAML conversion failure during %s', async kind => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, '%YAML 1.1\n---\nentries:\n  - identity: A\n    <<: 22\n');
+    const result = await runCLI(['record', kind, 'design.md', '--from', file, '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { message, repair } = JSON.parse(result.stderr);
+    expect(message).toContain(file + ': Merge sources');
+    expect(repair.templatePath).toContain('record-' + kind + '.yaml');
+  });
+
+  it.each(['semanticModelFingerprint', 'decision', 'objects'])('does not blame the start of the Record block for an unresolved alias in %s', async key => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const damaged = (await fs.readFile(file, 'utf8')).replace(new RegExp(key + ': .*'), key + ': *unknown');
+    await fs.writeFile(file, damaged);
+    const result = await runCLI(['record', 'show', 'design.md'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('design.md: Unresolved alias');
+    expect(result.stderr).toContain('record.md');
+    expect(await fs.readFile(file, 'utf8')).toBe(damaged);
+  });
+
+  it.each(['create', 'update'])('retains the %s field path without exposing merged input', async kind => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    const entry = '{identity: A, nature: normative, <<: {decision: invalid}, content: PRIVATE}';
+    const data = kind === 'create' ? 'schemaVersion: 4\ncontext: build\nentries: [' + entry + ']'
+      : 'entries: {upsert: [' + entry + ']}';
+    await fs.writeFile(file, '%YAML 1.1\n---\n' + data);
+    for (const json of [true, false]) {
+      const result = await runCLI(['record', kind, kind === 'create' ? 'new.md' : 'design.md', '--from', file, ...(json ? ['--json'] : [])], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).not.toContain('PRIVATE');
+      expect(result.stderr).toContain(file);
+      expect(result.stderr).toContain('decision');
+      expect(result.stderr).toContain('record-' + kind + '.yaml');
+      if (json) expect(Object.keys(JSON.parse(result.stderr).repair).sort()).toEqual(['agentPrompt', 'field', 'templatePath']);
+    }
+  });
+
+  it('distinguishes missing baseline blocks from missing closing markers across readers', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    const marker = '<!-- XIRANG:SEMANTIC_MODEL_BASELINE';
+    for (const source of [valid.split(marker)[0], valid.split('-->')[0]]) {
+      await fs.writeFile(file, source);
+      for (const action of ['show', 'validate']) {
+        const result = await runCLI(['record', action, 'design.md', '--json'], { cwd: root });
+        expect(result.exitCode).toBe(1);
+        const { message, repair } = JSON.parse(result.stderr);
+        expect(message).toContain('Missing Semantic Model baseline block');
+        expect(repair).not.toHaveProperty('fragment');
+        expect(repair.agentPrompt).toContain('xirang record repair');
+        expect(parseDesignRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
+      }
+      expect(await fs.readFile(file, 'utf8')).toBe(source);
+    }
+  });
+
+  it('locates the broken field across readers', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    const line = '    decision: obsolete # keep this comment';
+    const source = valid.replace('    decision: accepted', line).replaceAll('\n', '\r\n');
+    await fs.writeFile(file, source);
+    for (const args of [['show', 'design.md'], ['list'], ['validate', 'design.md'], ['update', 'design.md']]) {
+      const result = await runCLI(['record', ...args, '--json'], { cwd: root });
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      const { message, repair } = JSON.parse(result.stderr);
+      expect(message).toContain('design.md:');
+      expect(repair.field).toEqual(['entries', 0, 'decision']);
+      expect(result.stderr).not.toContain('keep this comment');
+      expect(parseDesignRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
+    }
+    const missing = source.replace(line + '\r\n', '');
+    await fs.writeFile(file, missing);
+    const { stderr } = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(stderr).repair.field).toEqual(['entries', 0, 'decision']);
+    expect(stderr).not.toContain('identity: B');
+    expect(await fs.readFile(file, 'utf8')).toBe(missing);
+  });
+
+  it.each([
+    ['entries', 'nature: normative, decision: accepted, content: private'],
+    ['elements', 'definition: private'],
+    ['elementKinds', 'parents: [private]'],
+    ['relationshipKinds', 'sourceKinds: [private]'],
+  ])('locates the duplicate identity in %s', async (field, extra) => {
+    await create();
+    const item = '{identity: same, ' + extra + '}';
+    const source = 'schemaVersion: 4\ncontext: build\n' + (field === 'entries' ? '' : 'structure:\n  ')
+      + field + ': [' + item + ', ' + item + ']\n';
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, source);
+    const record = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(record, 'utf8');
+    const start = original.indexOf('schemaVersion:');
+    await fs.writeFile(record, original.slice(0, start) + source + '\n' + original.slice(original.indexOf('<!--', start)));
+    for (const args of [['create', 'other.md', '--from', file], ['show', 'design.md']]) {
+      const result = await runCLI(['record', ...args, '--json'], { cwd: root });
+      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'DUPLICATE_IDENTITY', repair: { field: expect.arrayContaining([1, 'identity']) } });
+      expect(result.stderr).not.toContain('private');
+    }
+  });
+
+  it.each(['"bad', "'bad"])('locates an unclosed Record quote %s', async value => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, 'entries:\n  - content: ' + value + '\n# private\n');
+    const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(file),
+      repair: { templatePath: expect.stringContaining('record-create.yaml') } });
+    expect(result.stderr).not.toContain('private');
+  });
+
+  it('isolates a mismatched collection inside a Record entry', async () => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, 'entries:\n  - {identity: example, nature: normative, content: private, decision: [pending}\n');
+    const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':2'),
+      repair: { templatePath: expect.stringContaining('record-create.yaml') } });
+    expect(result.stderr).not.toContain('private');
+  });
+
+  it('points to the second YAML document inside the Record payload', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(file, 'utf8');
+    const offset = original.indexOf('<!--', original.indexOf('schemaVersion:'));
+    const prefix = original.slice(0, offset);
+    const line = prefix.split('\n').length;
+    await fs.writeFile(file, prefix + '---\n# personal\ncontext: private\n' + original.slice(offset));
+    const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { templatePath: expect.any(String) } });
+    expect(result.stderr).not.toMatch(/private|personal/);
+  });
+
+  it.each(['entity:', 'schemaVersion:', 'modelState:'])('retains invalid indentation before %s in a Record', async field => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(file, 'utf8');
+    const line = original.slice(0, original.indexOf(field)).split('\n').length;
+    const prefix = original.slice(0, original.indexOf(field)).replaceAll('\n', '\r\n');
+    await fs.writeFile(file, prefix + '\t' + original.slice(original.indexOf(field)));
+    const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { location: { line, column: 1, offset: Buffer.byteLength(prefix) } } });
+  });
+
+  it.each(['slug', 'explorationId'])('does not echo invalid Record metadata in %s', async field => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    await fs.writeFile(file, valid.replace('entity:', field + ': |\n  PRIVATE\n  other detail\nentity:'));
+    const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_METADATA', repair: { field: [field] } });
+    expect(result.stderr).not.toMatch(/PRIVATE|other detail/);
+  });
+
+  it('locates the repeated YAML key in Record input and metadata', async () => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, 'entries:\n  - decision: accepted\n    decision: private\n');
+    const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':3'), repair: { templatePath: expect.any(String) } });
+    const record = path.join(root, '.xirang/records/design.md');
+    await fs.writeFile(record, (await fs.readFile(record, 'utf8')).replace('entity:', 'entity: private\nentity:'));
+    const read = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(read.stderr).repair.templatePath).toContain('record.md');
+    expect(read.stderr + result.stderr).not.toContain('private');
+  });
+
+  it.each(['\n', '\r\n', '\r'])('reports a missing Record closing delimiter without guessing the payload boundary (%j)', eol => {
+    const header = recordTemplate('document').split('\n').slice(0, 3);
+    const body = ['context: change', 'entries:', '  - identity: sample', '    content: private'];
+    for (const parse of [parseDesignRecord, parseRecordRouting]) {
+      for (const ending of ['', eol]) {
+        const bytes = Buffer.from([...header, ...body].join(eol) + ending);
+        let failure;
+        try { parse(bytes, 'sample.md'); } catch (error) { failure = error; }
+        expect(failure).toMatchObject({ message: 'sample.md: Frontmatter is missing its closing delimiter',
+          repair: { agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md') } });
+        expect(failure).not.toHaveProperty('repair.fragment');
+      }
+      const known = Buffer.from([...header, 'schemaVersion: 4 # private', ...body].join(eol));
+      expect(() => parse(known, 'sample.md')).toThrow(expect.objectContaining({
+        message: expect.stringContaining('sample.md:4'), repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md') }),
+      }));
+    }
+  });
+
+  it.each([[0, '--- '], [0, '--- # private'], [3, '--- # private'], [3, '---oops # private']] as const)(
+    'retains only the damaged Record delimiter at index %i for %j', (index, marker) => {
+      const lines = recordTemplate('document').split('\n');
+      expect(lines[index]).toBe('---');
+      lines[index] = marker;
+      const bytes = Buffer.from(lines.join('\r\n'));
+      for (const parse of [parseDesignRecord, parseRecordRouting]) {
+        expect(() => parse(bytes, 'sample.md')).toThrow(expect.objectContaining({
+          message: expect.stringContaining('sample.md:' + (index + 1) + ':'),
+          repair: expect.objectContaining({ agentPrompt: expect.stringContaining('record repair') }),
+        }));
+      }
+    },
+  );
+
+  it.each(['elements', 'elementKinds', 'relationshipKinds', 'relationships'])(
+    'rejects complex Record patch values with field evidence in %s', async type => {
+      await create();
+      const record = path.join(root, '.xirang/records/design.md');
+      const before = await fs.readFile(record);
+      const file = path.join(root, 'patch.yaml');
+      const fields = type === 'relationships' ? ['source', 'kind', 'target'] : ['identity', 'clear'];
+      for (const field of fields) {
+        const fragment = field === 'clear' ? '{toString: false}' : field + ': {toString: false}';
+        const item = type === 'relationships' ? ['source', 'kind', 'target'].map(key => key === field ? fragment : key + ': x').join(', ')
+          : field === 'clear' ? 'identity: x, clear: [' + fragment + ']' : fragment;
+        await fs.writeFile(file, 'structure:\n  upsert:\n    ' + type + ': [{' + item + '}]\n');
+        const result = await runCLI(['record', 'update', 'design.md', '--from', file, '--json'], { cwd: root });
+        expect.soft(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_PATCH', repair: { field: expect.arrayContaining([field]) } });
+        expect(await fs.readFile(record)).toEqual(before);
+      }
+    },
+  );
+
+  it.each(['create', 'update', 'show'])('reports the alias key instead of the entry body on Record %s', async op => {
+    await create();
+    const record = path.join(root, '.xirang/records/design.md');
+    const file = op === 'show' ? record : path.join(root, 'input.yaml');
+    const item = '{identity: A, nature: normative, decision: accepted, content: &prior "PRIVATE note", *prior : 1}';
+    const yaml = op === 'update' ? 'entries:\n  upsert:\n    - ' + item : 'schemaVersion: 4\ncontext: build\nentries:\n  - ' + item;
+    const source = op === 'show' ? recordTemplate('document').replace(/schemaVersion:[\s\S]*?(?=<!-- XIRANG:)/, yaml + '\n') : yaml;
+    await fs.writeFile(file, source);
+    const before = await fs.readFile(record);
+    const args = ['record', op, op === 'create' ? 'new.md' : 'design.md', ...(op === 'show' ? [] : ['--from', file])];
+    const text = await runCLI(args, { cwd: root });
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
+    expect.soft(text.stderr + json.stderr).not.toContain('PRIVATE');
+    const field = op === 'update' ? ['entries', 'upsert', 0, '*prior'] : ['entries', 0, '*prior'];
+    expect(text.stderr).toContain(JSON.stringify(field));
+    expect(JSON.parse(json.stderr).repair).toMatchObject({ field, templatePath: expect.any(String),
+      location: { offset: Buffer.byteLength(source.slice(0, source.indexOf('*prior'))) } });
+    expect(await fs.readFile(record)).toEqual(before);
+    await expect(fs.stat(path.join(root, '.xirang/records/new.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.each(['elements', 'elementKinds', 'relationshipKinds'])('keeps aliased entry content out of %s clear diagnostics', async type => {
+    await create();
+    const record = path.join(root, '.xirang/records/design.md');
+    const before = await fs.readFile(record);
+    const file = path.join(root, 'patch.yaml');
+    const patch = [
+      'entries:', '  upsert:', '    - identity: B', '      nature: normative', '      decision: accepted',
+      '      content: &prior |', '        PRIVATE', '        second line',
+      'structure:', '  upsert:', '    ' + type + ':', '      - identity: x', '        clear: [removed, *prior]', '',
+    ].join('\n');
+    await fs.writeFile(file, patch);
+    const args = ['record', 'update', 'design.md', '--from', file];
+    const text = await runCLI(args, { cwd: root });
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    const field = ['structure', 'upsert', type, 0, 'clear', 1];
+    for (const result of [text, json]) {
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      expect.soft(result.stderr).not.toMatch(/PRIVATE|second line/);
+      expect(result.stderr).toContain('undeclared field');
+      expect(result.stderr).toContain('record-update.yaml');
+      expect(result.stderr).toContain('xirang record update');
+    }
+    expect(text.stderr).toContain(file + ':13:');
+    expect(text.stderr).toContain(JSON.stringify(field));
+    expect(JSON.parse(json.stderr)).toMatchObject({ code: 'INVALID_PATCH', message: expect.stringContaining(file + ':13:'),
+      repair: { field, location: { line: 13, column: 26 } } });
+    expect(await fs.readFile(record)).toEqual(before);
+  });
+
+  it('reports actual create and patch source lines without treating missing patch targets as syntax', async () => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    const line = '      decision: invalid';
+    await fs.writeFile(file, `entries:\n  upsert:\n    - identity: B\n      nature: normative\n${line}\n      content: new\n`);
+    const invoke = (op: string) => runCLI(['record', op, 'design.md', '--from', file, '--json'], { cwd: root });
+    const update = JSON.parse((await invoke('update')).stderr);
+    expect(update.repair.field).toEqual(['entries', 'upsert', 0, 'decision']);
+    expect(update.message).toContain(file + ':5');
+    await fs.writeFile(file, 'entries:\n  remove: [unknown]\n');
+    expect(JSON.parse((await invoke('update')).stderr)).not.toHaveProperty('repair');
+    for (const source of ['context: build\nentries: [{content: private}]', 'entries: # private\n  - content: secret']) {
+      await fs.writeFile(file, source);
+      const missing = await invoke('create');
+      expect(JSON.parse(missing.stderr).repair.templatePath).toContain('record-create.yaml');
+      expect(missing.stderr).not.toMatch(/private|secret/);
+    }
+    await fs.writeFile(file, 'schemaVersion: 4\ncontext: build\nentries:\n  - identity: A\n    nature: normative\n    content: keep # private');
+    const missingDecision = await invoke('create');
+    expect(JSON.parse(missingDecision.stderr).repair).toMatchObject({ field: ['entries', 0, 'decision'] });
+    expect(missingDecision.stderr).not.toContain('private');
+    await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nentries: [\n');
+    const createError = JSON.parse((await invoke('create')).stderr);
+    expect(createError.repair.templatePath).toContain('record-create.yaml');
+    await fs.writeFile(file, 'entries: {one: # private-note\n');
+    const brokenMap = await invoke('create');
+    expect(JSON.parse(brokenMap.stderr).repair).toMatchObject({ templatePath: expect.stringContaining('record-create.yaml') });
+    expect(brokenMap.stderr).not.toContain('private-note');
+    await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nstructure:\n  elements: [{identity: foo, kind: unknown}]\n');
+    const missingKind = JSON.parse((await invoke('create')).stderr);
+    expect(missingKind.code).toBe('INVALID_STRUCTURE');
+    expect(missingKind).not.toHaveProperty('repair');
+  });
+
+  it.each(['\n', '\r\n', '\r'])('isolates Record fields in inline mappings and metadata with %j', async eol => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    for (const [original, field] of [['entity: confirmed-design-record', 'entity: invalid'], ['objects: {}', 'objects: []']]) {
+      await fs.writeFile(file, valid.replace(original, field + ' # private').replaceAll('\n', eol));
+      const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+      expect(JSON.parse(result.stderr).repair.field).toContain(field.split(':')[0]);
+      expect(result.stderr).not.toContain('private');
+    }
+    for (const decision of ['decision:\n      - bad # private', '']) {
+      const damaged = valid.replace('decision: accepted', decision);
+      await fs.writeFile(file, damaged.replaceAll('\n', eol));
+      const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+      const { repair } = JSON.parse(result.stderr);
+      expect(repair.field).toEqual(['entries', 0, 'decision']);
+      expect(result.stderr).not.toContain('private');
+    }
+    const source = 'entries: {upsert: [{identity: A, nature: normative, decision: invalid, content: original}, {identity: B, content: private}]}';
+    await fs.writeFile(file, valid);
+    const patch = path.join(root, 'patch.yaml');
+    await fs.writeFile(patch, source + eol);
+    const result = await runCLI(['record', 'update', 'design.md', '--from', patch, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr).repair.field).toEqual(['entries', 'upsert', 0, 'decision']);
+    expect(result.stderr).not.toContain('private');
+  });
+
+  it('exposes exact bytes and digest for damaged UTF-8 but refuses unverifiable repair', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const candidate = path.join(root, 'candidate.md');
+    await fs.copyFile(file, candidate);
+    await fs.appendFile(file, Buffer.from([255]));
+    const bytes = await fs.readFile(file);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const repair = (...args: string[]) => runCLI(['record', 'repair', 'design.md', '--json', ...args], { cwd: root });
+    const read = await repair();
+    expect(read.exitCode).toBe(0);
+    expect(JSON.parse(read.stdout)).toEqual({ filename: 'design.md', source: bytes.toString('base64'), encoding: 'base64', digest });
+    const submit = () => repair('--from', candidate, '--digest', digest);
+    expect(JSON.parse((await submit()).stderr).code).toBe('UNVERIFIABLE_RECORD');
+    expect(await fs.readFile(file)).toEqual(bytes);
+    await fs.appendFile(file, 'changed');
+    expect(JSON.parse((await submit()).stderr).code).toBe('RECORD_SOURCE_CHANGED');
+  });
+
+  it('repairs complete bound Markdown without refreshing drift or accepting changes to the design', async () => {
+    await writeProjectModel(root, minimalModel());
+    await fs.mkdir(path.join(root, '.xirang/changes/example'), { recursive: true });
+    const payload = await input('design.yaml', {
+      schemaVersion: 4, context: 'change', relatedIdentities: ['root'],
+      entries: ['accepted', 'pending', 'excluded'].map(decision => ({ identity: decision, decision, nature: 'normative', content: 'keep' })),
+      structure: { elements: [{ identity: 'root', kind: 'project', title: 'Project' }] },
+    });
+    const run = (...args: string[]) => runCLI(['record', ...args, '--json'], { cwd: root });
+    const name = 'design.md';
+    const file = path.join(root, '.xirang/records', name);
+    expect((await run('create', name, '--from', payload)).exitCode).toBe(0);
+    expect((await run('bind', name, '--change', 'example')).exitCode).toBe(0);
+    const valid = await fs.readFile(file, 'utf8');
+    const oldModel = await run('status', name);
+    expect(JSON.parse(oldModel.stdout).drift).toBe('fresh');
+    await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated' }));
+    const drift = await run('status', name);
+    expect(JSON.parse(drift.stdout).drift).toBe('relevant-drift');
+    const broken = valid.replace('schemaVersion: 4', 'schemaVersion: old').replaceAll('\n', '\r\n');
+    await fs.writeFile(file, broken);
+    const { source, digest } = JSON.parse((await run('repair', name)).stdout);
+    expect(source).toBe(broken);
+    const submit = async (candidate: string) => {
+      const candidateFile = path.join(root, 'candidate.md');
+      await fs.writeFile(candidateFile, candidate);
+      return run('repair', name, '--digest', digest, '--from', candidateFile);
+    };
+    expect(JSON.parse((await submit('entries: []')).stderr).repair.templatePath).toContain('record.md');
+    expect(JSON.parse((await submit(valid.replace('kind: project', 'kind: missing'))).stderr).code).toBe('INVALID_STRUCTURE');
+    for (const [field, replacement] of [
+      ['change: example\n', ''], ['decision: pending', 'decision: accepted'], ['decision: excluded', 'decision: pending'],
+      ['content: keep', 'content: lost'], ['title: Project', 'title: Different'],
+      [parseDesignRecord(valid).metadata.semanticModelFingerprint, 'f'.repeat(64)], ['Project root definition.', 'Altered history.'],
+    ]) {
+      const candidate = valid.replace(field, replacement);
+      expect(candidate).not.toBe(valid);
+      const rejected = await submit(candidate);
+      expect(rejected).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(JSON.parse(rejected.stderr).code).toBe('RECORD_REPAIR_CONFLICT');
+      expect(await fs.readFile(file, 'utf8')).toBe(broken);
+    }
+    expect(await submit(valid)).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await fs.readFile(file, 'utf8')).toBe(valid);
+    expect((await run('status', name)).stdout).toBe(drift.stdout);
+    expect(JSON.parse((await run('list')).stdout).records).toEqual([{ filename: name, context: 'change', change: 'example' }]);
+    expect(await run('repair', name)).toMatchObject({ exitCode: 1, stdout: '' });
   });
 });

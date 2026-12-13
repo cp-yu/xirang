@@ -80,3 +80,9 @@ Candidate 模型与本次用户要求 SHALL 在 `.xirang/candidate/` 中保持�
   - confirmed digest 仍新鲜且原子转换完成
   - formal `.xirang/model/` SHALL 被完整替换
   - previous formal source SHALL 保存在 `.xirang/history/`
+
+### Section: CLI 与运行时 Agent 的分工
+
+息壤 SHALL 在设计和实现 CLI 能力时，先判断运行时 Agent 能否利用已有信息与工具完成任务，再根据可核实的可靠性或效率收益判断程序化实现是否值得维护。CLI 提供可复现的事实、权威信息的获取途径和必要操作，负责适用的身份、权限、有效性、并发与原子写入保障。运行时 Agent 在授权范围内取得上下文、判断意图、选择方法并验证结果。原意或历史依据无法可靠确定时，保留原件并请用户裁决。
+
+验证 SHALL 区分程序保证与协作结果。程序保证以实际入口的可观察行为为准。交给 Agent 的判断以实际任务中能否取得所需信息、保留原意、完成任务或在依据不足时停下询问为准。评估效率时须计入工具调用、交互和返工。

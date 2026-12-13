@@ -6,7 +6,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { readQualityCompletion } from '../../../src/core/quality/state.js';
 import { readQualityRecord, recordQualityOpt, recordQualityReview, recordQualitySeal } from '../../../src/core/quality/engine.js';
-import { removeTempDir } from '../../helpers/quality-fixture.js';
+import { recordBaseline } from '../../../src/core/quality/baseline.js';
+import { fixtureReview, removeTempDir } from '../../helpers/quality-fixture.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -31,12 +32,12 @@ describe('quality status projection', () => {
 
   it('projects Review, Opt and Seal gaps without manifest freshness comparison', async () => {
     expect((await readQualityCompletion(changeDir, root)).status).toBe('needs_review');
-    const review = await recordQualityReview({ changeDir, projectRoot: root, expectedRevision: 0, reviewKind: 'full-change', commit,
-      result: 'PASS', summary: 'Baseline passes.', findings: [] });
+    await recordBaseline(root, changeDir);
+    await recordQualityReview(fixtureReview(root, changeDir, commit));
     expect((await readQualityCompletion(changeDir, root)).status).toBe('needs_optimize');
-    const opt = await recordQualityOpt({ changeDir, projectRoot: root, expectedRevision: review.revision, disposition: 'not_performed', reason: 'No Opt is needed.' });
+    await recordQualityOpt({ changeDir, projectRoot: root, reviewedCommit: commit, disposition: 'not_performed', reason: 'No Opt is needed.' });
     expect((await readQualityCompletion(changeDir, root)).status).toBe('needs_optimize');
-    await recordQualitySeal({ changeDir, projectRoot: root, expectedRevision: opt.revision,
+    await recordQualitySeal({ changeDir, projectRoot: root,
       seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'unit tests', assessment: 'Ready.' } });
     await fs.writeFile(path.join(root, 'src.ts'), 'export const value = 2;\n');
     expect((await readQualityCompletion(changeDir, root)).status).toBe('all_done');

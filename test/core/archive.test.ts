@@ -1,3 +1,4 @@
+import { runCLI } from '../helpers/run-cli.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { bindRecord, createRecord, listBoundRecords, listRecords, showRecord } from '../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
@@ -13,7 +14,7 @@ import path from 'path';
 import os from 'os';
 import { promisify } from 'util';
 import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
-import { createCompleteQualityFixture, createBaselineOnlyQualityFixture } from '../helpers/quality-fixture.js';
+import { createCompleteQualityFixture, createBaselineOnlyQualityFixture, fixtureReview } from '../helpers/quality-fixture.js';
 import { readQualityRecord, readQualityRecordStatus, recordQualityOpt, recordQualityReview, recordQualitySeal } from '../../src/core/quality/engine.js';
 
 const execFileAsync = promisify(execFile);
@@ -63,9 +64,11 @@ describe('ArchiveCommand', () => {
   const MODIFY_EXISTING = '---\noperation: MODIFIED\nentity: element-declaration\nidentity: existing.id\n'
     + 'kind: capability\nparent: root\ntitle: Existing\ndefinition: Changed summary\n---\n';
 
+  const COMPLETED_TASKS = '## Goals\n- [x] G1: Update the summary\n  - Contract: `existing.id` / Section "Summary"\n  - Verify: The new summary is visible.\n';
+
   async function writeSemanticArchiveFixture(changeName: string): Promise<string> {
     const changeDir = await writeChangeDelta(tempDir, changeName, { 'elements/existing.id.md': MODIFY_EXISTING });
-    await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] complete\n');
+    await fs.writeFile(path.join(changeDir, 'tasks.md'), COMPLETED_TASKS);
     return changeDir;
   }
 
@@ -76,8 +79,7 @@ describe('ArchiveCommand', () => {
   async function revokeSeal(changeDir: string): Promise<void> {
     const quality = await readQualityRecord(changeDir);
     await recordQualityReview({
-      changeDir, projectRoot: tempDir, expectedRevision: quality.revision,
-      reviewKind: 'full-change', commit: quality.seal!.commit, result: 'FAIL',
+      ...fixtureReview(tempDir, changeDir, quality.baseline!.baseCommit, quality.seal!.commit), result: 'FAIL',
       summary: 'Independent review revoked the Seal.', findings: ['New evidence invalidates the Seal.'],
     });
   }
@@ -92,7 +94,7 @@ describe('ArchiveCommand', () => {
 
   it.each(['default', 'quick', 'abandon'])('moves only bound Record bytes without checking payloads (%s)', async mode => {
     const name = 'archive-with-records';
-    const changeDir = await writeSemanticArchiveFixture(name);
+    const changeDir = await writeChangeDelta(tempDir, name, { 'elements/existing.id.md': MODIFY_EXISTING });
     const first = await confirmedArchiveRecord('first.md', name);
     const second = await confirmedArchiveRecord('second.md', name);
     const invalid = await confirmedArchiveRecord('invalid.md', name);
@@ -233,6 +235,49 @@ describe('ArchiveCommand', () => {
     expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message: expect.stringContaining('damaged.md') }));
     expect(await fs.readFile(source.absolutePath)).toEqual(edited);
     await expect(fs.stat(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.each(['yaml', 'utf8'])('reports the %s routing error before refusing an empty Change', async encoding => {
+    const name = 'empty-routing';
+    const dir = path.join(tempDir, '.xirang/changes', name);
+    await fs.mkdir(dir);
+    const source = await confirmedArchiveRecord('ledger.md', name);
+    const bytes = encoding === 'yaml' ? Buffer.from('---\nchange: [\n---\n') : Buffer.from([45, 45, 45, 10, 255, 10, 45, 45, 45, 10]);
+    await fs.writeFile(source.absolutePath, bytes);
+    const direct = await runCLI(['record', 'show', 'ledger.md', '--json'], { cwd: tempDir });
+    const { message, repair } = JSON.parse(direct.stderr);
+    expect(message).toMatch(/ledger\.md:\d+/);
+    expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') });
+    for (const flags of [[], ['--quick']]) {
+      const args = ['archive', name, '--yes', ...flags];
+      const json = await runCLI([...args, '--json'], { cwd: tempDir });
+      const text = await runCLI(args, { cwd: tempDir });
+      for (const result of [json, text]) {
+        expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+        expect(result.stderr).toContain('completely empty Change');
+      }
+      expect.soft(json.stderr.trim().split('\n').map(line => JSON.parse(line))).toContainEqual({ code: 'INVALID_RECORD_ROUTING', message, repair });
+      expect.soft(text.stderr).toContain(message);
+      expect.soft(text.stderr).toContain('xirang record repair');
+      expect.soft(text.stderr).toContain('record.md');
+      expect(await fs.readFile(source.absolutePath)).toEqual(bytes);
+      expect(await fs.readdir(dir)).toEqual([]);
+      expect(await fs.readdir(path.join(tempDir, '.xirang/changes/archive'))).toEqual([]);
+    }
+  });
+
+  it('reports damaged routing once when an empty directory also has a bound Record', async () => {
+    const name = 'only-records';
+    await fs.mkdir(path.join(tempDir, '.xirang/changes', name));
+    await confirmedArchiveRecord('bound.md', name);
+    const damaged = await confirmedArchiveRecord('damaged.md', name);
+    const bytes = Buffer.from('---\nchange: [\n---\n');
+    await fs.writeFile(damaged.absolutePath, bytes);
+    await archiveCommand.execute(name, { yes: true, quick: true, json: true });
+    const warnings = vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line));
+    expect(warnings.filter(item => item.code === 'INVALID_RECORD_ROUTING')).toHaveLength(1);
+    expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0]).movedRecords).toEqual(['bound.md']);
+    expect(await fs.readFile(damaged.absolutePath)).toEqual(bytes);
   });
 
   it('rejects a symlinked Changes root before moving bound Records', async () => {
@@ -454,18 +499,20 @@ git:
       await fs.writeFile(path.join(tempDir, 'src', 'quality-fixture.ts'), 'export const optimized = true;\n');
       await git('commit', '-am', 'Opt result');
       const resultCommit = await git('rev-parse', 'HEAD');
-      const opt = await recordQualityOpt({
-        changeDir: source, projectRoot: tempDir, expectedRevision: baseline.revision, disposition: 'delivered',
-        opinions: [{ opinionId: 'opt-1', baseCommit: baseline.reviews[0].commit, resultCommit, summary: 'Optimization delivered.', findings: [] }],
+      const reviewedCommit = baseline.baseline!.baseCommit;
+      await recordQualityOpt({
+        changeDir: source, projectRoot: tempDir, reviewedCommit, disposition: 'delivered',
+        opinions: [{ baseCommit: reviewedCommit, resultCommit, summary: 'Optimization delivered.', findings: [] }],
       });
       await git('commit', '--allow-empty', '-m', 'Review checkpoint');
       const commit = await git('rev-parse', 'HEAD');
-      const review = await recordQualityReview({
-        changeDir: source, projectRoot: tempDir, expectedRevision: opt.revision, reviewKind: 'incremental',
-        commit, result: 'PASS', summary: 'Optimization verified.', findings: [],
+      const review = fixtureReview(tempDir, source, reviewedCommit, commit);
+      await recordQualityReview({
+        ...review, reviewContext: { ...review.reviewContext, reviewKind: 'incremental' },
+        scope: { ...review.scope, subject: 'Cumulative Opt changes' }, summary: 'Optimization verified.',
       });
       await recordQualitySeal({
-        changeDir: source, projectRoot: tempDir, expectedRevision: review.revision,
+        changeDir: source, projectRoot: tempDir,
         seal: { commit, canRun: true, testsExpectedToPass: true, testScope: 'fixture', assessment: 'Reviewed checkpoint.' },
       });
       await expect(readQualityRecordStatus(source, tempDir)).resolves.toMatchObject({ status: 'all_done' });
@@ -836,7 +883,7 @@ git:
       });
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const before = await fs.readFile(model);
-      await expect(archiveCommand.execute('misplaced-section', { yes: true, quick: true })).rejects.toThrow(/delta:views\/section\.md \[existing\.id#No text\]: .*missing Section text/);
+      await expect(archiveCommand.execute('misplaced-section', { yes: true, quick: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*missing Section text/);
       await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -1120,9 +1167,10 @@ git:
         if (!quick) await writeFreshQualityRecord(source);
         const before = await readSyncModelTree(tempDir);
 
-        const line = unit.endsWith('.yaml') ? ':2' : '';
         const identity = code === 'RESERVED_VIEW_IDENTITY' ? 'full-model' : 'bad identity';
-        await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow(`delta:${unit}${line} [${identity}]: ${code}`);
+        const line = delta.split('\n').findIndex(row => row.includes(identity)) + 1;
+        const address = code === 'RESERVED_VIEW_IDENTITY' ? ' [full-model]' : '';
+        await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow('delta:' + unit + ':' + line + address + ': ' + code);
         await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
         await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
         await expect(fs.readFile(path.join(source, 'elements/existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
@@ -1148,6 +1196,48 @@ git:
         await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
         expect(await fs.readdir(path.join(path.dirname(source), 'archive'))).toEqual([expect.stringMatching(/-already-removed$/)]);
       });
+    });
+
+    it('does not prompt for a skipped goal or a pending correction on quick delivery', async () => {
+      const name = 'skipped-goal';
+      const dir = await writeSemanticArchiveFixture(name);
+      await fs.writeFile(path.join(dir, 'tasks.md'), [
+        '## Goals',
+        '- [-] G1: Run the Windows check',
+        '  - Contract: `feature` / Section "Core behavior"',
+        '  - Verify: The same behavior holds on Windows.',
+        '  - Skip: The user excluded this check.',
+        '## Required Corrections',
+        '- [ ] R1: Fix the report',
+      ].join('\n'));
+      await archiveCommand.execute(name, { quick: true });
+      expect((await import('@inquirer/prompts')).confirm).not.toHaveBeenCalled();
+      await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it.each([true, false])('requires confirmation for invalid goals even with zero pending (quick=%s)', async quick => {
+      const name = 'invalid-goals';
+      const dir = await writeSemanticArchiveFixture(name);
+      if (!quick) await writeFreshQualityRecord(dir);
+      const before = await readSyncModelTree(tempDir);
+      const terminal = vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
+      try {
+        for (const tasks of [
+          COMPLETED_TASKS.replace('[x]', '[-]'),
+          COMPLETED_TASKS + '  - [ ] Still pending\n',
+          COMPLETED_TASKS + '- [ ] G02: Pending\n',
+        ]) {
+          await fs.writeFile(path.join(dir, 'tasks.md'), tasks);
+          await expect(archiveCommand.execute(name, { quick })).rejects.toThrow(/invalid.*--yes/i);
+          await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
+          await expect(fs.readFile(path.join(dir, 'tasks.md'), 'utf8')).resolves.toBe(tasks);
+        }
+        await archiveCommand.execute(name, { quick, yes: true });
+        expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/invalid.*completion.*--yes/i));
+        await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+      } finally {
+        terminal.mockRestore();
+      }
     });
 
     it('should warn about incomplete tasks', async () => {
@@ -1317,7 +1407,7 @@ git:
       });
       await expect(fs.readFile(formal)).resolves.toEqual(before);
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
-      await expect(fs.readFile(path.join(dest, 'tasks.md'), 'utf8')).resolves.toBe('- [x] complete\n');
+      await expect(fs.readFile(path.join(dest, 'tasks.md'), 'utf8')).resolves.toBe(COMPLETED_TASKS);
       await expect(archiveCommand.execute(name, { quick: true, yes: true })).rejects.toThrow(/Archive is incomplete/);
       expect(console.log).not.toHaveBeenCalled();
     });
@@ -1672,6 +1762,18 @@ git:
       const archiveDir = path.join(tempDir, '.xirang', 'changes', 'archive');
       const archives = await fs.readdir(archiveDir);
       expect(archives[0]).toContain(change1);
+    });
+
+    it('keeps the model and active Change when the invalid skip is not confirmed', async () => {
+      const { confirm } = await import('@inquirer/prompts');
+      const dir = await writeSemanticArchiveFixture('invalid-skip');
+      await fs.writeFile(path.join(dir, 'tasks.md'), COMPLETED_TASKS.replace('[x]', '[-]'));
+      const before = await readSyncModelTree(tempDir);
+      vi.mocked(confirm).mockResolvedValueOnce(false);
+      await archiveCommand.execute('invalid-skip', { quick: true });
+      expect(confirm).toHaveBeenCalledWith({ message: expect.stringMatching(/invalid.*completion/i), default: false });
+      await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
+      await fs.access(dir);
     });
 
     it('should use confirm prompt for task warnings', async () => {

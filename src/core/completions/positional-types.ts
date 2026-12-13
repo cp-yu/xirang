@@ -31,6 +31,7 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   // record subcommands
   'record.create': 'text',
   'record.show': 'text',
+  'record.repair': 'text',
   'record.status': 'text',
   'record.validate': 'text',
   'record.update': 'text',
@@ -51,6 +52,7 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
 
   'extensions.check': 'path',
   'workspace.review-check': 'change-id',
+  'workspace.opt-check': 'change-id',
   'workspace.changed-files': 'change-id',
 
   // quality subcommands

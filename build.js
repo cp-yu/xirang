@@ -30,6 +30,8 @@ try {
   process.exit(1);
 }
 
+await import('./scripts/build-repair-templates.js');
+
 // Rebuild LikeC4 packages (diagram, react, likec4-spa, likec4 CLI, __app__)
 // Skip when the vendored likec4 workspace is not installed yet (e.g. root-only
 // `pnpm install` in CI or fresh clones); `pnpm likec4:install && pnpm likec4:build`

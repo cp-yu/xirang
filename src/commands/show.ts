@@ -1,5 +1,5 @@
-import { diagnostic } from '../utils/output.js';
-import { promises as fs } from 'fs';
+import { diagnostic, reportIssue } from '../utils/output.js';
+import { projectChangePlan, readPlanFile } from '../core/change-plan.js';
 import path from 'path';
 import { compileChange, compileChangeDelta } from '../core/change-compiler.js';
 import { serializeSemanticModel } from '../core/model/serializer.js';
@@ -46,8 +46,10 @@ export class ShowCommand {
       return;
     }
 
+    const changeDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', itemName);
     if (options.review && options.json) {
-      const result = await compileChangeDelta(process.cwd(), itemName);
+      const plan = await projectChangePlan(changeDir);
+      const result = await compileChangeDelta(process.cwd(), itemName, { plan });
       const compiled = result.compiled;
       const common = { id: itemName, title: compiled.title, valid: compiled.valid };
       if (compiled.diagnostics.length) console.error(JSON.stringify({ issues: compiled.diagnostics }));
@@ -74,19 +76,17 @@ export class ShowCommand {
           after: [...paths].map(file => after.get(file)?.toString('utf8') ?? '').join('\n\n'),
         };
       });
-      const changeDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', itemName);
-      const plans = [];
-      for (const file of ['proposal.md', 'design.md', 'tasks.md']) {
-        const content = await fs.readFile(path.join(changeDir, file), 'utf8').catch(() => undefined);
-        if (content !== undefined) plans.push({ path: file, content });
-      }
-      console.log(JSON.stringify({ ...common, sources, plans }));
+      console.log(JSON.stringify({ ...common, sources, plans: plan.plans }));
       return;
     }
 
     if (!options.json) {
-      const proposalPath = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', itemName, 'proposal.md');
-      const content = await fs.readFile(proposalPath, 'utf-8');
+      const { content, issue } = await readPlanFile(changeDir, 'proposal.md');
+      if (issue) {
+        reportIssue(issue, false);
+        process.exitCode = 1;
+        return;
+      }
       console.log(content);
       return;
     }

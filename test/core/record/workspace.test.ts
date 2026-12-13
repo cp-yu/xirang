@@ -6,6 +6,10 @@ import {
   createRecord,
   discardRecord,
   listRecords,
+  listBoundRecords,
+  readRecordForRepair,
+  repairRecord,
+  withRecordWriteLock,
   renameRecord,
   showRecord,
   updateRecord,
@@ -103,5 +107,61 @@ describe('record workspace', () => {
     await expect(createRecord(root2, 'first.md', payload(), context)).rejects.toMatchObject({
       code: 'UNSAFE_MANAGED_PATH',
     });
+  });
+
+  it('carries routing source diagnostics through throws and callbacks without parsing the body', async () => {
+    const root = await workspace();
+    const created = await createRecord(root, identity, { ...payload(), context: 'change' }, context);
+    const raw = created.bytes.toString('utf8').replace('entity:', 'change: [\nentity:');
+    await fs.writeFile(created.absolutePath, raw);
+    const expected = { repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md') }) };
+    await expect(listBoundRecords(root, 'example')).rejects.toMatchObject(expected);
+    await expect(showRecord(root, identity)).rejects.toMatchObject(expected);
+    const templates: string[] = [];
+    await listBoundRecords(root, 'example', (_, filename, repair) => {
+      templates.push(`${filename}:${path.basename(repair!.templatePath)}`);
+    });
+    expect(templates).toEqual([`${identity}:record.md`]);
+    await fs.writeFile(created.absolutePath, raw.replace('change: [', 'change: example').replace('decision: accepted', 'decision: ['));
+    expect(await listBoundRecords(root, 'example')).toHaveLength(1);
+  });
+
+  it('requires fresh bytes and the common lock for repairs and preserves a competing write', async () => {
+    const root = await workspace();
+    const created = await createRecord(root, identity, payload(), context);
+    await fs.writeFile(path.join(root, '.xirang/config.yaml'), '{}');
+    const original = created.bytes.toString('utf8');
+    const broken = original.trimEnd();
+    await fs.writeFile(created.absolutePath, broken);
+    await expect(readRecordForRepair(root, 'FIRST.md')).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+    const { digest } = await readRecordForRepair(root, identity);
+    const repair = () => repairRecord(root, identity, digest, original, 'replacement.md');
+    await withRecordWriteLock(root, async () => {
+      await expect(repair()).rejects.toMatchObject({ code: 'RECORD_WRITE_BUSY' });
+    });
+    const competing = broken.replace('确认内容', '新内容');
+    await fs.writeFile(created.absolutePath, competing);
+    await expect(repair()).rejects.toMatchObject({ code: 'RECORD_SOURCE_CHANGED' });
+    expect(await fs.readFile(created.absolutePath, 'utf8')).toBe(competing);
+    await fs.writeFile(created.absolutePath, broken);
+    await repair();
+    expect(await fs.readFile(created.absolutePath, 'utf8')).toBe(original);
+  });
+
+  it('does not fill in missing evidence from an otherwise valid candidate', async () => {
+    const root = await workspace();
+    const created = await createRecord(root, identity, payload(), context);
+    await fs.writeFile(path.join(root, '.xirang/config.yaml'), '{}');
+    const valid = created.bytes.toString('utf8');
+    for (const broken of [
+      valid.replace('    decision: accepted\n', ''), valid.replace('decision: accepted', 'decision: unknown'),
+      valid.replace('entity:', 'change: [\nentity:'), valid.replace('entity:', 'changed: example\nentity:'),
+      valid.replace('objects: {}', ''), valid.replace(context.semanticModelFingerprint, 'unknown'),
+    ]) {
+      await fs.writeFile(created.absolutePath, broken);
+      const { digest } = await readRecordForRepair(root, identity);
+      await expect(repairRecord(root, identity, digest, valid, 'replacement.md')).rejects.toMatchObject({ code: 'UNVERIFIABLE_RECORD' });
+      expect(await fs.readFile(created.absolutePath, 'utf8')).toBe(broken);
+    }
   });
 });

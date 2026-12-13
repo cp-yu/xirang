@@ -1,0 +1,831 @@
+{
+  "baseline": {
+    "baseCommit": "a7d8457d00598825afc395b41b83510d83bc9371",
+    "branchName": "status-required-corrections",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/worktrees/status-required-corrections"
+  },
+  "schemaVersion": 5,
+  "changeId": "status-required-corrections",
+  "revision": 80,
+  "reviews": [
+    {
+      "reviewKind": "incremental",
+      "commit": "315844b620d202d61a9e8402c4c03f86278b349f",
+      "result": "FAIL",
+      "summary": "提前部分审查仅覆盖 G1、G2 及其影响。366 项相关测试通过，生成的任务工作面符合 D5 主体措辞，正常双组计数、取消继承、修正优先、旧分类拒绝、归档提示及不读取 Quality 的路径有证据支持。但独立样本复现了任务字段漏校验、代码示例误报、缺失前置制品仍显示 all_done、无效 Seal 导致列表中断等问题。首尾 review-check 的 HEAD 一致，工作区干净；本 Change 的 v5 Quality 尚无历史审查意见。未审查 G3–G8 的独立交付。",
+      "findings": [
+        "CRITICAL [validation-commands / 任务目标校验：整份任务文件的字段、层级和引用必须受校验] — src/core/parsers/task-structure.ts:94–114、151–197 只对 Markdown 段落续行中的复选框做错误检测，其他过度缩进的结构字段被拼入上一段。独立样本中，R1 描述后缩进六空格的 `- Contract: `a` / Section \"Bad\"` 即使 lookup 明确返回不存在也通过；G1 Verify 后缩进八空格的同类引用及第二条 Verify 也通过。更严重的是，空 `- Skip:` 后缩进八空格的 `- Verify: b` 被记录为跳过原因，父修正和独立子项均可通过普通及选集检查。相同字段正确缩进时，未知引用、重复 Verify、空 Skip 均被拒绝；真正过度缩进的复选框也会被拒绝。该机制同时影响 validate、status 和共用任务检查，不能仅在某个入口补救。",
+        "CRITICAL [design D1：字段解析不能把代码示例当任务] — src/core/parsers/task-structure.ts:94–107 按整行判断有没有 text 节点，未核对复选框字符所在的节点。复核 test/core/parsers/task-structure.test.ts:136–139 的跨行代码示例，在结束反引号后加普通说明文字，原本合法的示例就被报告为 Misindented checkbox，导致 validate 和 reviewTaskIssues 拒绝。目标描述、修正描述、Verify、子项描述及 Skip 均可复现，跨行 HTML 注释后接文字也同样误报。单行代码、没有尾随文字的跨行代码正常，真正的错误缩进仍能被检出。现有测试只覆盖代码结束即行尾，不能检出这项回归。",
+        "CRITICAL [quality-aware-instructions / Business Logic：必需制品缺失优先 blocked] — src/commands/workflow/status.ts:41–53、73–79 只把 tasks 本身未完成加入 gaps；src/core/artifact-graph/change-context.ts:78–105 将已存在的 tasks 直接标成 done，忽略 src/core/artifact-graph/definition.ts:46–51 的依赖链。独立内存样本中，合法且已处置的任务和有效 Seal 保持不变，分别移除 proposal.md、design.md 或唯一差量标记，三个结果均为 isComplete=false、state=all_done、gaps=[]；--no-quality 均为 ready。移除 tasks.md 则正确 blocked，四项齐全时正确 all_done。缺失形成制品时应指出实际 prerequisite 并停止质量判定，不能把不完整 Change 输出为已结束。",
+        "CRITICAL [list-command / Business Logic：Seal 提交不可解析时 qualityStatus 为 dirty] — src/core/list.ts:25–34、96–100 无条件调用完整质量门禁，src/core/quality/engine.ts:207–214、415–429 在 Seal 提交不存在时抛错，src/cli/index.ts:123–131 将整个 list 命令终止。使用独立 v5 样本分别核对，缺记录返回 MISSING，已有 PASS 无 Seal 返回 dirty，有效 Seal 返回 clean；只把 Seal 改为完整但不存在的 Git 对象 ID 即抛出 Git commit does not exist，没有该 Change 的 dirty 行，其他活动 Change 也无法获得列表。该问题属于 G2 的列表投影，不要求提前实施 G3–G5 的新协议。",
+        "CRITICAL [design D5：路径核对不能跟随受管链接] — src/core/parsers/task-structure.ts:64–68 直接 readFile，src/commands/workflow/status.ts:54–62 及 src/core/artifact-graph/outputs.ts:19–28 使用跟随链接的 stat；src/utils/task-progress.ts:28–39 随后把读取到的原文作为修复诊断。以隔离的只读链接样本模拟 tasks.md 指向 Change 之外的普通测试文件，status 把该外部文件列为已完成输出，并向诊断回调交付其首行，列表进度路径同样输出外部原文。validate 和 Expected 写回在 src/commands/validate.ts:320–335、src/core/expected-model-writeback.ts:149–152 也复用该读取器；归档进度复用同一入口。已验证链接形式的 Change 目录和循环 tasks 链接会被挡住，但可解析的文件链接没有相同保护，现有 test/commands/artifact-workflow.test.ts:446–465 甚至保留了允许跟随链接的断言。此处尤其需要避免 --no-quality 经任务链接间接读到 Quality 原文。",
+        "CRITICAL [artifact-workflow-commands / Business Logic：命令集中在 src/commands/artifact-workflow.ts 并在 help 标明 experimental] — `git ls-tree -r HEAD -- src/commands/artifact-workflow.ts` 无结果；实际入口为 src/cli/index.ts:25–30、278–313 和 src/commands/workflow/index.ts:1–2，status 与 new change 分别实现于 src/commands/workflow/status.ts:87–98、src/commands/workflow/new-change.ts:23–34。运行 status --help、new --help、new change --help 均没有 experimental 标识；`git grep -n -i experimental HEAD -- src/commands/workflow src/cli/index.ts` 仅找到 formerly experimental 注释。创建和状态的基本调用正常，现有 test/commands/artifact-workflow.test.ts:570–589 只检查普通描述及不存在 experimental 子命令，不能证明目标要求的标识与组织方式。",
+        "CRITICAL [artifact-workflow-commands / Business Logic：非交互调用和 NO_COLOR 不输出 ANSI] — src/commands/workflow/shared.ts:17–35、41–50 只识别 NO_COLOR=1 或 true，且未判定 stdout 是否为交互终端。以 FORCE_COLOR=1 在非交互管道调用实际 printStatusText，所有制品标识均含 ANSI；同时设置 NO_COLOR=yes 仍输出颜色。NO_COLOR=1、true 和 --no-color 的现有路径能关闭颜色，JSON 不经过标识渲染。应在状态渲染边界保证非交互和已设置的 NO_COLOR 优先，不依赖 Chalk 的强制颜色环境行为。",
+        "QUESTION [tasks-document / 任务与处置：“组内唯一编号……n 为数字编号”] — 编号可按完整字符串身份或数字值判断。src/core/parsers/task-structure.ts:41、159–165 目前按字符串去重，G1 与 G01、R1 与 R01 可同时出现且普通任务检查通过，完全相同的编号则拒绝；选集查找也按字符串匹配。按明确的 G<n>/R<n> 字面身份读取，现有行为成立；若要求数字值唯一，应明确禁止前导零或规定规范化方式，避免不同入口对同一编号产生不同理解。",
+        "QUESTION [design D1：“字段解析不能把代码示例当任务”] — Markdown 的代码跨度、注释和普通文字可以任意组合，无法逐个穷举。建议以 Markdown 解析器给出的节点及源码区间作为有限边界：只在实际列表项或普通文字区域检查任务标记，不从代码、注释内部恢复任务含义。上述跨行代码加尾随说明的误报在这一边界内仍属于已确认缺陷。"
+      ],
+      "recordedRevision": 2
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "0ce231f89ece596e38a646afdd9c551be1faf4f2",
+      "result": "FAIL",
+      "summary": "复核了 315844b620d202d61a9e8402c4c03f86278b349f 的全部七项 CRITICAL 和两项已裁决 QUESTION。编号规范、缺失前置制品阻断、Seal 不可解析时的列表隔离、命令集中与 experimental 帮助标识已成立。Markdown 正文识别、注释后正文、受管链接和非交互颜色仍存在可复现缺口。首尾 review-check 返回相同 HEAD，工作树未改变；新实现仅在隔离样本上检查，未改动活动 Quality 或配置。",
+      "findings": [
+        "CRITICAL [tasks-document / 任务与处置：普通正文中的错误缩进标记不得被吞掉] — src/core/parsers/task-structure.ts:100–120 只检查 paragraph 的直接 text 子节点，遗漏 strong、emphasis 内实际属于普通正文的 text 节点。隔离样本中，已完成任务的 Verify 内容为 `**Check all\\n          - [ ] pending**` 时，Markdown 明确将复选框所在源码区间解析为 strong 下的 text，但 validateTaskStructure、普通及选集 reviewTaskIssues 均通过。错误缩进的 Contract、Verify、Skip 同样漏检；即使提供明确否定该 Contract 的 lookup 也通过。对 G/R 描述、Verify、子项、父子 Skip、LF/CRLF/CR 均复现。去掉强调格式后四类错误均正确拒绝，代码和有前置正文的注释示例正常。test/core/parsers/task-structure.test.ts:142–160 只覆盖直接文本和代码、注释，没有保护嵌套普通文本。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；属于同一保证的修正不完整，旧提交亦可复现。",
+        "CRITICAL [tasks-document / Key Acceptance Cases：跨行 HTML 注释后接普通说明仍合法] — src/core/parsers/task-structure.ts:51–57、120、142–145、164–169、182–200 把截取后的字段内容重新作为独立 Markdown 文档解析，改变了原段落的节点语境。例如 `- [x] R1: <!-- note\\n        - [ ] ignored --> Preserve the existing rule` 在原列表项内确有注释后的 text 节点，但被判为描述为空，普通和选集送审均拒绝。G/R 描述、Verify、子项及父子 Skip 均复现；仅有注释仍正确拒绝，在注释前加普通文字或改用跨行代码则正常。test/core/parsers/task-structure.test.ts:152–160 固定在示例前加 Explain，无法检出这种误拒。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；原误报机制已部分修正，但原保证仍有遗漏。",
+        "CRITICAL [design D5：任务读取和进度投影不得经过受管链接] — src/core/parsers/task-structure.ts:64–74 只检查 Change 目录与任务文件本身；src/core/artifact-graph/change-context.ts:56–69 在仅核对末级目录后即规范化路径，src/core/artifact-graph/outputs.ts:19–28 也只检查输出文件。以只读内存文件系统样本分别模拟 .xirang、changes 为链接，status --no-quality、列表进度、单项和批量 validate 均读取任务样本并回显其首行；list --json 即使稍后由 Quality 路径检查拒绝，也已输出任务诊断。直接 tasks.md 链接和 Change 目录链接则已正确挡住。归档 src/core/archive.ts:229、Expected 写回 src/core/expected-model-writeback.ts:27–38、84–90 另有祖先检查；受审提交读取 src/commands/workspace.ts:46–55 也检查 Git 文件模式。test/commands/artifact-workflow.test.ts:460–482 仅覆盖末级文件链接，不能保护受管祖先。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；路径保证修正不完整。",
+        "CRITICAL [design D5：所有任务读取不得跟随受管文件链接或投影外部内容] — src/commands/show.ts:77–83 和 src/core/view.ts:378–389、418 仍绕开共享任务读取器，直接 readFile 后加入 plans 或 changePlan。对同一组隔离样本模拟 tasks.md 为链接时，show --review --json 和 buildViewRuntimeSnapshot 均取到并返回样本原文；status、列表、validate 对同一末级链接均未读取。上述两个入口在 changes 祖先为链接时也读到了样本。src/core/change-compiler.ts:358–368 与 src/core/model/parser.ts:513–574 的差量读取仅检查语义分区，不负责这些计划文件，因此不会替上述入口挡住任务链接。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；属于先前检查范围遗漏的同一受管读取保证。",
+        "CRITICAL [artifact-workflow-commands / Business Logic：非交互调用不得输出 ANSI 颜色] — src/commands/workflow/shared.ts:17–35、41–50 仅用 stdout.isTTY 与 NO_COLOR 判断，未覆盖 src/utils/interactive.ts:22–27 定义的 XIRANG_INTERACTIVE=0、CI 和 stdin 非 TTY。用实际 status --change c1 --no-quality --no-records 在隔离 fixture 的伪终端运行，这三种非交互情形均仍输出 ANSI，CI 样本使用 FORCE_COLOR=1；普通管道即使 FORCE_COLOR=1、NO_COLOR=yes 或空值、--no-color 和 JSON 路径已正确无颜色。src/cli/index.ts:37–44 对 --no-color 的处理正常。仅验证 stdout 管道会放过现存回归。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f；原管道和 NO_COLOR 问题已修正，非交互保证仍未完整落实。"
+      ],
+      "recordedRevision": 3
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "e8514666f212b28df8ae313a87e008b9f2ad1668",
+      "result": "FAIL",
+      "summary": "复核了两次失败意见及其影响。269 项相关测试通过；编号规则、嵌套正文与注释示例、缺失前置制品、Seal 列表隔离、受管链接、命令集中与帮助标识、非交互颜色均有通过证据。但独立样本发现字段非空判定出现回归，且 Markdown 其他列表标记仍能使待办或字段被吞入普通正文。两项均可绕过普通和提前部分送审检查。首尾 review-check 返回相同 HEAD，工作区干净；未改动活动 Quality 或配置。",
+      "findings": [
+        "CRITICAL [tasks-document / 任务与处置：描述、Verify 和独立 Skip 必须具有非空内容] — src/core/parsers/task-structure.ts:104–114 在字段前缀和正文属于同一 text 节点时，用原始源码切片代替 Markdown 已解码的节点内容。隔离样本中，`- Skip: &nbsp;` 或 `- Skip: &#32;` 的 Markdown 正文只有空白，却被接受为有效原因；普通及选集 reviewTaskIssues 均返回空数组，status --no-quality 返回 ready 并把 R1 计为 skipped。G/R 描述、两类 Verify、子项描述及父子 Skip 共七处均复现。实际空白、纯注释、注释后接空白实体均被正确拒绝，注释后有实质文字仍通过。test/core/parsers/task-structure.test.ts:172–184 保护了注释及尾随正文，但不能检出同一 text 节点内源码与解码文字不等价的回归。Recurs: 0ce231f89ece596e38a646afdd9c551be1faf4f2；同一非空保证的新回归，315844b620d202d61a9e8402c4c03f86278b349f 与 0ce231f89ece596e38a646afdd9c551be1faf4f2 对相同空白实体样本均正确拒绝。",
+        "CRITICAL [tasks-document / 任务与处置：正文中错误缩进的复选框及结构字段不得被吞掉] — src/core/parsers/task-structure.ts:82–99 已递归检查普通 text 节点，但第 92 行只识别连字符列表标记。隔离样本中，空 `- Skip:` 后缩进八空格的 `* [ ] pending` 或 `+ Verify: test` 被 Markdown 作为普通正文续行，解析器将其当作有效跳过原因；status --no-quality 返回 ready，普通及选集 reviewTaskIssues 均通过。对 G/R 描述、两类 Verify、子项及父子 Skip，使用 `*` 或 `+` 的错误缩进复选框、Contract、Verify、Skip 均可复现；显式否定 Contract 的 lookup 也未触发。正确缩进的同类非规范列表项已被拒绝，错误缩进的连字符标记会被检出，代码及注释内部的三种标记均未误报。test/core/parsers/task-structure.test.ts:142–184 只保护连字符续行，未覆盖其他 Markdown 无序列表标记。Recurs: 315844b620d202d61a9e8402c4c03f86278b349f、0ce231f89ece596e38a646afdd9c551be1faf4f2；两个旧提交的相同样本也通过，属于原有结构判定保证漏检，现有修正仍不完整。"
+      ],
+      "recordedRevision": 4
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "dcce1a660429e403ad5c806f91267f2edb7f85dc",
+      "result": "PASS",
+      "summary": "e8514666 的两项失败及 0ce231f8、315844b6 的对应原始发现均已修正。src/core/parsers/task-structure.ts:82–119 按原始 Markdown 节点的解码内容判定非空，按普通文本源码区间识别错误缩进的无序及有序列表标记，保留代码和注释示例。编号、父子处置及全量和选集送审检查符合用户裁决。test/core/parsers/task-structure.test.ts:136–213 的回归保护有效。7 个测试文件共 247 项通过，另有 2,403 个隔离样本符合预期。首尾 review-check 返回相同 HEAD，工作区保持干净。",
+      "findings": [],
+      "recordedRevision": 5
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "dcce1a660429e403ad5c806f91267f2edb7f85dc",
+      "result": "FAIL",
+      "summary": "完成 G1–G8 的累计审查。Linux 全套测试 157 个文件通过，2752 项通过、2 项跳过。用户裁决的编号及 Markdown 边界、六组既往修正、双组进度、独立检出及提交关联、Record 原件保护和配置迁移退役已有支持证据。仍发现 Opt 身份生成、委派指导和格式诊断的缺口。首尾 review-check 返回相同 HEAD，只有启动版 v5 Quality 文件存在审查开始前已有的未提交更新。未修改项目文件、活动 Quality 或配置。未在原生 Windows、macOS 上运行验证。",
+      "findings": [
+        "CRITICAL [optimizer-findings / 证据分工与机械关联：CLI 生成 opinion identity] — src/core/quality/command-schema.ts:50–58 强制调用者提供 opinionId，src/core/quality/engine.ts:354–379 仅检查唯一性并原样保存，src/core/quality/protocol.ts:61–65 的生成示例也要求手填。独立输入样本中，完整的无改动 delivered 意见仅省略 opinionId 即得到 invalid_type，提供 custom 则原值通过。单条、批量和后续交付均走同一逻辑，not_performed 不受影响。test/core/quality/engine.test.ts:146–147 和 test/commands/quality.test.ts:176–191 始终提供手填身份，无法证明 CLI 生成身份。git grep -n -E 'opinionId.*(UUID|random|generate)|generate.*OpinionId' HEAD -- src 无结果。",
+        "CRITICAL [agent-prompt-guidance / 修正审查 reference：以失败 findings 及所在 commit 标识修正对象] — 生成的 .xirang/references/quality/correction-review.md:4–7 只要求续用失败 Reviewer、按 description 委派及通过后换新 Reviewer。description 在 .pi/agents/xirang-reviewer.md:3 只列一般性的审查对象，.xirang/references/quality/review.md:14–18 也没有规定修正对象应包含失败 findings 和原提交。git grep -n -E 'findings|commit' HEAD -- guidance/references/quality/correction-review.md .xirang/references/quality/correction-review.md 无结果。多轮失败或多个维度时，仅传当前提交和笼统的修正主题不能唯一定位复审依据。Reviewer 侧第 19 行要求重读原提交差异，这一侧成立，但不足以保证主 Agent 交付所需输入。",
+        "CRITICAL [optimizer-protocol / Optimizer 输入合约：独立读取已通过的基线 Review] — guidance/agents/optimizer.md:37–41 和生成的 .pi/agents/xirang-optimizer.md:67–71 删除了基线 Review 历史读取要求，只要求 opt-check、Change Plan 及相关既有 Opt 意见。src/commands/workspace.ts:117–129 只返回 Opt Context，src/core/quality/engine.ts:334–351 仅机械检查指定提交存在完整 PASS 及其起点关系，不返回该意见的范围、摘要或 findings。git grep -n -E 'quality status|baseline Review|passing full-change Review|full-change PASS' HEAD -- guidance/agents/optimizer.md .pi/agents/xirang-optimizer.md 无结果。首次 inspection 没有既往 Opt 意见时尤其明显，受托方可完成全部入口指令却未取得基线 Review 内容。两种 mode 均受影响，错误起点的确定性阻断已有证据。",
+        "CRITICAL [cli / 按现行格式诊断制品：模型和 Delta 提供实际失败的最小原文片段] — src/core/model/repair.ts:24–48 通过重新扫描行及按错误类别截取正文推测错误位置。独立样本中，REMOVED Element 的非法 kind、parent、definition 位于 frontmatter，另有合法的 REMOVED Sections 正文时，UNEXPECTED_REMOVED_CONTENT 返回的是合法 Section，遗漏真正失败的字段。正式模型仅在 Specification 前有一行非法正文时，返回包含所有合法 Section 的整段正文。CR 单独换行的正式模型 MALFORMED_SECTION_HEADER 与 Delta UNSUPPORTED_OPERATION 虽有正确行号，仍会回显整个文件，LF、CRLF 的相同样本能正确定位。原因分别可追至 src/core/model/delta.ts:84–107、src/core/model/parser.ts:234–238 和修复器仅按 /\\r?\\n/ 分行。正式、候选模型和 Delta 共享该机制。test/core/model/repair.test.ts:4–17 验证了损坏 frontmatter 与关系容器模板，但不能检出这些内容和位置错配。",
+        "CRITICAL [cli / 按现行格式诊断制品：无原始字节只报实际问题，有字节的解码失败提供修复依据] — src/core/model/repair.ts:24–28、48 对空字符串仍生成 repair。独立调用正式及 Delta 解析器读取空文件均得到 MALFORMED_UNIT 和 fragment 为空的完整修复材料。反方向上，src/core/model/parser.ts:593–609 对非 UTF-8 字节在生成 repair 前直接抛出或追加 NON_UTF8_UNIT_CONTENT，独立字节样本 0xff 没有原文、提示或模板。候选模型 src/core/candidate/validator.ts:241–249、321–324 另以替换字符解码，无法作为原件。Record 在 src/core/record/document.ts:197–203 已能用 base64 保留坏行，普通有效模型和纯引用错误无需此材料。",
+        "CRITICAL [config-command / Business Logic：配置格式错误只给出实际失败原文] — src/core/config-repair.ts:14–47 以解析器报错偏移和行内逗号推断原文。独立 YAML 样本 `context: private\\nhooks: [bad\\n# personal-note\\n` 得到 BAD_INDENT，但 repair.fragment 只有 `# personal-note`，遗漏未闭合的 hooks，泄露了无关注释。`hooks: [one,\\n` 只返回逗号，`proseLanguage: [a,b\\n` 只返回 `,b`。无尾随注释的 `hooks: [\\n` 及无法解析的别名则能定位原行。src/core/project-config.ts:254–277 的共享读取让 project、check、setup 和 update 都消费这一错误片段。test/commands/config.test.ts:237–268 只验证了错误所在末行能够直接取用的样本。解析失败后不推断引用及原件不改写仍成立。",
+        "CRITICAL [cli / 按现行格式诊断制品：写操作前置读取与单项查询同等交付 Record 格式诊断] — src/core/record/workspace.ts:230–236 已将损坏的路由元数据及 repair 封装为 RecordWorkspaceError，src/core/quality/baseline.ts:59–64 首次记录基线时实际读取这些数据，但 src/commands/quality.ts:162–168 将非 QualityEngineError 重新包装为只有 message 的错误，丢失原文、模板和受控修复用法。clarification 的提交树 Record 检查在 src/core/quality/engine.ts:284–298 也将解析异常统一吞为 false，最终只报告路径门禁失败。直接 Record 查询、validate 和 Archive 的显式 repair 投影存在，不能覆盖上述两个实际读取入口。合法但未绑定、其他 Change 的 Record 等纯业务拒绝仍应保持不附格式材料。",
+        "QUESTION [cli / 按现行格式诊断制品：“原文取实际失败的行或最小可定位单元”] — 损坏 YAML、JSON、Markdown 可能组合任意注释、嵌套、分隔符及多处错误，无法保证从每份被拒绝的文本恢复唯一原意。建议以解析器保留的节点、源码区间、字段地址及可核实的原始行作为边界。无法精确归属时给出最小可证明相关的结构范围和明确的不确定性，不从相邻内容猜测字段。上述模型和配置样本均有独立可定位的错误结构，在此边界内仍属已确认缺陷。"
+      ],
+      "recordedRevision": 6
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad",
+      "result": "FAIL",
+      "summary": "仅审查本轮 Required Corrections：此前七项 CRITICAL 中，Opt opinionId 由 CLI 生成、修正审查委派要求包含原失败 findings 与提交、Optimizer 两种模式读取所选基线 Review，以及 Quality 基线和澄清读取损坏 Record 时保留受控修复诊断，均有 HEAD 实现及测试支持。用户对原 QUESTION 选择的 A 已反映在 D4；但模型/Delta 与配置错误原文定位仍有可复现缺陷，未满足该裁决。17 个相关测试文件的 703 项测试通过；定向检查仍复现缺陷。首尾 review-check 的 baseCommit 与 HEAD 一致，工作树无未提交改动。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：模型与 Delta 错误定位到实际原文] — 仍未满足 D4 及用户对原 QUESTION 选择的 A：有可靠格式位置时应提供最小可证明原文，无法可靠定位时不伪造片段。`src/core/model/repair.ts:53–66,94–106` 对已解析但字段无效的模型错误没有保留字段节点位置；例如 `parent: 42` 产生的 Formal、Candidate 与 Delta 诊断均将完整 frontmatter（包括其他字段）作为 `scope: uncertain` 原文，而不是定位非法字段。`src/core/model/repair.ts:54–65` 还对未规范化的原始 YAML 调用解析器；同一个非法 frontmatter 用 CR 换行时，片段变成正常的 `entity: element-declaration`，LF 和 CRLF 则定位到 `identity: [oops`。此外，`src/core/model/parser.ts:369–375` 在关系容器 YAML 解析失败时丢弃解析器保留的源码位置，随后 `src/core/model/repair.ts:90–106` 无法补回原文；如 `relationships:` 列表项中 `target: [oops`，Formal、Candidate、Delta 诊断均没有原文片段。上述实例分别检查了 LF、CRLF、CR，以及 Formal、Candidate、Delta 的相同输入；空文件不伪造 Source、非法 UTF-8 行使用 base64 的检查通过。原因是模型诊断生成处没有向修复器传递可靠的字段/语法位置，修复器随后以整个头部兜底或遗漏关系容器错误位置。每类缺陷都能触及同一共享解析或修复路径的其他格式错误；本次定向检查未穷尽所有语义字段和关系容器错误。相关测试文件 `test/core/model/repair.test.ts` 有助于保护空文件、坏字节和代表性换行，但未覆盖这些字段定位、CR frontmatter 和关系容器解析失败。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc；原 finding 的修复覆盖空文件、坏字节及部分按行定位场景，但这些结构定位缺陷仍未解决。",
+        "CRITICAL [config-command / Business Logic：格式错误原文不泄漏无关注释] — D4 和用户选择的 A 要求无法精确归属时采用最小可证明范围，并明确不确定性，不把相邻内容猜成原文。`src/core/config-repair.ts:14–32` 在解析器找不到包含错误位置的 YAML 节点时回退到整行，且没有标注不确定范围。可复现输入 `hooks: [x, y] ] # personal-note` 会把整行（包括无关注释）作为 Source 返回；`hooks: ] # personal-note` 则返回 `hooks: `，没有展示造成错误的 `]`。相同回退用于配置解析诊断，可能漏掉真正出错的字节或字段，并暴露同一行其他内容。所检查的未闭合 flow 序列样本能正确定位并标为 `uncertain`，别名样本也未泄露注释；但这些通过项不能证明无可匹配节点时的回退安全。`test/commands/config.test.ts` 的新增测试覆盖未闭合集合及注释隔离，未覆盖无匹配节点的意外结束符。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc；针对未闭合 flow YAML 的修正解决了原始复现，但无节点匹配的语法错误仍触发整行回退。"
+      ],
+      "recordedRevision": 7
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "879ead2263fa1a9dc97e46505c9d74c3c4b69800",
+      "result": "FAIL",
+      "summary": "只审查本轮指定的模型/关系容器和配置语法修复。新增测试覆盖的 parent 字段、关系容器基本错误、LF/CRLF/CR 与意外闭合括号案例通过；但独立检查发现其他合法模型字段仍回显整个 frontmatter，关系容器语法错误在常见行尾情况下会丢失原文，配置对非闭合括号类的意外 token 仍可能泄漏行内注释。相关 9 个测试文件的 415 项测试通过，但这些通过项未覆盖上述缺陷。首尾 review-check 均返回同一 baseCommit 和 HEAD。工作树存在审查开始前已出现的未提交 `.quality.json` 改动，本次未修改文件。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：模型字段错误定位到最小可靠 YAML 字段] — D4 和用户对原 QUESTION 的裁决 A 要求优先使用可靠源码定位依据，并避免回显无关内容。当前 `src/core/model/repair.ts:56–70` 只为 `INVALID_ELEMENT_PARENT` 提取 YAML 字段；其它已解析字段错误仍落入 `src/core/model/repair.ts:108–110`，将完整 frontmatter 标为 `scope: uncertain`。独立检查例如 Element `title: 42 # private-note` 的 `INVALID_ELEMENT_TITLE` 和 Element Kind `root: wrong` 的 `INVALID_KIND_ROOT`，都回显整个 frontmatter；错误字段节点本身可由 YAML 解析得到。Formal、Candidate、Delta 对这些输入均经过相同修复路径。现有新增测试 `test/core/model/repair.test.ts:38–45` 仅验证 `parent`，虽覆盖三种换行，并不能证明其它字段的定位。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc；本轮补上了 parent 字段定位，但未覆盖共享修复路径中的其它可定位字段。",
+        "CRITICAL [cli / 按现行格式诊断制品：关系容器语法错误保留原始源码位置] — 关系容器解析器把解析器偏移缩减成行号：`src/core/model/parser.ts:374–379`；随后 `src/core/model/repair.ts:38–44` 只按该行取原文，没有原始偏移可用于识别错误结构。独立检查 `relationships:\\n  - source: x\\n    kind: reads\\n    target: [oops\\n`，以及同一输入末尾带注释、或其后还有合法关系项时，Formal、Candidate、Delta 仍可能不给原文，或错误回显后续合法关系项。没有尾随换行的基础样本则能取得目标行片段；这解释了 `test/core/model/repair.test.ts:48–53` 的通过，但未覆盖 EOF 后常见换行和后续内容。期望行为是在 LF、CRLF、CR 下保留解析器实际定位的错误片段，或在无可靠定位时省略 Source，而不是回显错误行。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc；增加了错误偏移到行号的转换，但行号不足以可靠区分 EOF/后续行错误与实际错误源。",
+        "CRITICAL [config-command / Business Logic：配置语法错误不泄漏行内注释并定位意外 token] — 本轮修复只在解析器报告单字符 `]` 或 `}` 时使用 token 片段：`src/core/config-repair.ts:17–20`。无 YAML 节点覆盖错误位置时，代码仍回退到完整行：`src/core/config-repair.ts:22–37`。独立检查 `hooks: [x, y] , # personal-note` 得到包含 `# personal-note` 的整行片段；真正引起语法错误的逗号虽有解析器位置，却没有被截取。配置文本可包含用户的私有说明，故这一回退仍违背最小原文和避免无关注释泄漏的承诺。新增测试 `test/commands/config.test.ts:271–279` 验证两个 `]` 案例，不覆盖逗号等无节点匹配的意外 token。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc；本轮隔离了 `]` 和 `}`，但未消除其它意外 token 触发的整行回退。"
+      ],
+      "recordedRevision": 8
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "dd0dfbbd69918af277ec67aeb4be3800a1d3c414",
+      "result": "FAIL",
+      "summary": "仅复审指定的三项修正。原有 parent、title、root 字段样本、关系容器未闭合集合的修复片段、配置意外括号及逗号样本均已通过。独立检查仍发现可定位模型字段缺失原文、嵌套字段夹带无关内容、关系诊断消息泄漏相邻内容，以及配置解析器丢弃可靠 token 的问题。相关 8 个测试文件的 409 项测试通过。首尾 review-check 均确认相同基线及 HEAD。工作树已有未提交的 .quality.json 更新，本次未修改任何文件。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：可定位模型字段必须提供实际原文] — src/core/model/repair.ts:52–77,119–127,153–165 依赖有限的错误代码与字段映射。src/core/model/parser.ts:208–216,237–244,265–269 对已存在但内容无效的字段也产生 UNKNOWN_ENTITY、MISSING_IDENTITY、MISSING_ELEMENT_DEFINITION 或 MISSING_CONTRACT，这些代码没有对应的源码提取路径。独立检查 entity: not-an-entity、identity: \"\"、definition: \"\"、contract: bogus，在 Formal、Candidate、Delta 均得到错误及模板，但 repair.fragment 缺失。真正缺少 identity 或 contract 时也没有给出可定位的所在结构。title、parent、root 和已映射的视图字段能够正确定位。test/core/model/repair.test.ts:38–45,56–68 无法检出上述遗漏。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，属于共享字段定位机制的修正不完整。",
+        "CRITICAL [cli / 按现行格式诊断制品：嵌套 YAML 字段只交付最小可靠范围] — src/core/model/repair.ts:37–49 在遍历字段路径时保留最外层键的起点，终点却取目标子字段的末尾。独立检查 nodePresentation 下合法的 shape: rectangle # private-note 后接非法 color: invalid，Formal、Candidate、Delta 均返回包含合法 shape 及其注释的片段，且没有 scope: uncertain。Relationship Kind 的 presentation.line 同样带出前面的合法 color 及注释。LF、CRLF、CR 均复现。已解析的子字段有独立节点范围，可以直接定位。结构展开还出现在 src/core/model/parser.ts:386–395,409–420 与 src/core/model/repair.ts:104–110 的关系字段路径。非法关系字段回显整个关系项，target: 42 前存在空行时甚至遗漏真正错误的 target。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，属于字段范围修正仍未覆盖嵌套及关系字段。",
+        "CRITICAL [cli / 按现行格式诊断制品：关系容器错误诊断排除相邻注释和后续关系] — src/core/model/parser.ts:370–381 已保留语法位置，src/core/model/repair.ts:90–103 能准确返回未闭合的 target: [oops，并标注范围不确定。该片段在 LF、CRLF、CR 下均通过。然而 src/core/model/frontmatter.ts:39–44 保留 YAML 库自动生成的上下文，关系解析器又直接复制 cause.message。独立检查未闭合 target 后接 # private-note 或下一条合法关系时，Formal、Candidate、Delta 的 message 仍分别包含该注释或下一条 source: y。test/core/model/repair.test.ts:70–77 只检查 repair.fragment，无法发现完整诊断中的泄漏。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，原始位置修正已生效，但遗漏了同一次诊断的消息通道。",
+        "CRITICAL [config-command / Business Logic：保留解析器可可靠定位的语法 token] — src/core/config-repair.ts:15–38,42–49 仅接受不含空白或 # 的语法 token。独立检查 hooks: [x, y] extra text # private-note，YAML 解析器给出的 UNEXPECTED_TOKEN 位置精确覆盖 extra text，修复器却返回空对象。带引号的 \"extra text\" 同样丢失。已有的 ]、}、逗号、单词及未闭合集合样本能正确定位且不泄漏行内注释。test/commands/config.test.ts:271–279 未覆盖具有可靠范围且包含空格的 token。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，原整行回退泄漏已修正，新的过滤条件仍会丢弃可证明相关的原文。"
+      ],
+      "recordedRevision": 9
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "dd0dfbbd69918af277ec67aeb4be3800a1d3c414",
+      "result": "FAIL",
+      "summary": "仅复审指定的三项修正。原有 parent、title、root 字段样本、关系容器未闭合集合的修复片段、配置意外括号及逗号样本均已通过。独立检查仍发现可定位模型字段缺失原文、嵌套字段夹带无关内容、关系诊断消息泄漏相邻内容，以及配置解析器丢弃可靠 token 的问题。相关 8 个测试文件的 409 项测试通过。首尾 review-check 均确认相同基线及 HEAD。工作树已有未提交的 .quality.json 更新，本次未修改任何文件。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：可定位模型字段必须提供实际原文] — src/core/model/repair.ts:52–77,119–127,153–165 依赖有限的错误代码与字段映射。src/core/model/parser.ts:208–216,237–244,265–269 对已存在但内容无效的字段也产生 UNKNOWN_ENTITY、MISSING_IDENTITY、MISSING_ELEMENT_DEFINITION 或 MISSING_CONTRACT，这些代码没有对应的源码提取路径。独立检查 entity: not-an-entity、identity: \"\"、definition: \"\"、contract: bogus，在 Formal、Candidate、Delta 均得到错误及模板，但 repair.fragment 缺失。真正缺少 identity 或 contract 时也没有给出可定位的所在结构。title、parent、root 和已映射的视图字段能够正确定位。test/core/model/repair.test.ts:38–45,56–68 无法检出上述遗漏。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，属于共享字段定位机制的修正不完整。",
+        "CRITICAL [cli / 按现行格式诊断制品：嵌套 YAML 字段只交付最小可靠范围] — src/core/model/repair.ts:37–49 在遍历字段路径时保留最外层键的起点，终点却取目标子字段的末尾。独立检查 nodePresentation 下合法的 shape: rectangle # private-note 后接非法 color: invalid，Formal、Candidate、Delta 均返回包含合法 shape 及其注释的片段，且没有 scope: uncertain。Relationship Kind 的 presentation.line 同样带出前面的合法 color 及注释。LF、CRLF、CR 均复现。已解析的子字段有独立节点范围，可以直接定位。结构展开还出现在 src/core/model/parser.ts:386–395,409–420 与 src/core/model/repair.ts:104–110 的关系字段路径。非法关系字段回显整个关系项，target: 42 前存在空行时甚至遗漏真正错误的 target。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，属于字段范围修正仍未覆盖嵌套及关系字段。",
+        "CRITICAL [cli / 按现行格式诊断制品：关系容器错误诊断排除相邻注释和后续关系] — src/core/model/parser.ts:370–381 已保留语法位置，src/core/model/repair.ts:90–103 能准确返回未闭合的 target: [oops，并标注范围不确定。该片段在 LF、CRLF、CR 下均通过。然而 src/core/model/frontmatter.ts:39–44 保留 YAML 库自动生成的上下文，关系解析器又直接复制 cause.message。独立检查未闭合 target 后接 # private-note 或下一条合法关系时，Formal、Candidate、Delta 的 message 仍分别包含该注释或下一条 source: y。test/core/model/repair.test.ts:70–77 只检查 repair.fragment，无法发现完整诊断中的泄漏。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，原始位置修正已生效，但遗漏了同一次诊断的消息通道。",
+        "CRITICAL [config-command / Business Logic：保留解析器可可靠定位的语法 token] — src/core/config-repair.ts:15–38,42–49 仅接受不含空白或 # 的语法 token。独立检查 hooks: [x, y] extra text # private-note，YAML 解析器给出的 UNEXPECTED_TOKEN 位置精确覆盖 extra text，修复器却返回空对象。带引号的 \"extra text\" 同样丢失。已有的 ]、}、逗号、单词及未闭合集合样本能正确定位且不泄漏行内注释。test/commands/config.test.ts:271–279 未覆盖具有可靠范围且包含空格的 token。Recurs: 3bfdf11b6a275e6ad9dbe0d1acb63e5b959c64ad，原整行回退泄漏已修正，新的过滤条件仍会丢弃可证明相关的原文。"
+      ],
+      "recordedRevision": 10
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "670b25058f62b0d31bbf425c10037ebd4b706a76",
+      "result": "FAIL",
+      "summary": "仅复审 dd0dfbbd 的四项修正，Quality revision 9、10 按同一次意见处理。此前报告的具体样本均已修复，配置多词及引号 token 的定位通过独立检查。仍发现两个可复现的共享机制缺陷：YAML 行内映射中只有键名的无效字段丢失原文，未闭合映射的注释仍可能进入修复片段。9 个相关测试文件的 433 项测试通过。指定 v5 CLI 的首尾 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 和同一受审 HEAD。既有 .quality.json 的内容哈希保持不变。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：现有无效字段及嵌套关系字段保留最小可靠原文] — src/core/model/repair.ts:37–56 取得字段键的起点后，要求值节点存在才能返回范围。YAML 行内映射允许只有键名的条目，此时解析器保留键的完整源码区间，但 pair.value 为空。独立检查 `{entity: element-declaration, identity: x, kind: k, definition: data, title}`、`nodePresentation: {shape: rectangle, color}` 和 `relationships: [{source: a, kind: uses, target}]`，三个错误分别能定位到 title、color、target 的键节点，Formal、Candidate、Delta 及 Delta 编译诊断却均无 repair.fragment。LF、CRLF、CR 均复现。显式 null、空冒号值、非法非空字段及真正缺失字段的所属映射均能正确定位。test/core/model/repair.test.ts:47–80 覆盖了这些通过项，遗漏有键节点但无值节点的分支。Recurs: dd0dfbbd69918af277ec67aeb4be3800a1d3c414。字段地址传递已修复，源码范围提取仍未完整覆盖可定位节点。",
+        "CRITICAL [cli / 按现行格式诊断制品：关系语法错误的完整诊断排除无关注释] — src/core/model/frontmatter.ts:39–44 已关闭 YAML 自动上下文，原先 message 泄漏后续关系的问题已解决。但 src/core/yaml-diagnostic.ts:16–19 的 unclosedFlow 只检查 item.start 和 item.value.end，遗漏了解析器在 item.sep 中明确保留的 comment token。独立检查关系字段 `target: {one: # private-note` 和 `target: {one # private-note` 后接合法关系时，Formal、Candidate、Delta 及 Delta 编译均把 `# private-note` 放入 repair.fragment，LF、CRLF、CR 均复现。相同机制经 src/core/config-repair.ts:36–46 也会将 `hooks: {one: # private-note` 的注释带入配置修复片段。`target: [oops` 和 `target: {one: value` 的尾随注释能够正确排除，后续合法关系未进入本次检查的 message 或 fragment。test/core/model/repair.test.ts:82–92 只覆盖了未闭合序列，未覆盖注释位于映射分隔符的场景。Recurs: dd0dfbbd69918af277ec67aeb4be3800a1d3c414。完整诊断的注释隔离仍有遗漏。"
+      ],
+      "recordedRevision": 11
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "6de5cb4027e10b99ea9edf39a14480699fdf3ef0",
+      "result": "PASS",
+      "summary": "仅复审 670b25058f62b0d31bbf425c10037ebd4b706a76 的两项失败意见及修正影响，均已解决。src/core/model/repair.ts:38–59 在无值节点时保留实际键的源码范围，Formal、Candidate、Delta 及编译诊断均能正确交付普通键、带引号键、嵌套键和关系字段原文。src/core/yaml-diagnostic.ts:4–30 通过 CST 遍历识别未闭合集合中的注释，独立检查确认关系、配置及 Record 创建、更新、路由和文档读取入口均能排除无关注释，并保留字符串内的 # 和必要的不确定范围标记。11 个相关测试文件的 457 项测试通过，独立定向检查通过。指定 v5 CLI 的首尾 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 和同一受审 HEAD。既有 .quality.json 内容哈希保持不变。本意见仅覆盖指定的增量修正范围。",
+      "findings": [],
+      "recordedRevision": 12
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "6de5cb4027e10b99ea9edf39a14480699fdf3ef0",
+      "result": "FAIL",
+      "summary": "完整累计审查发现六项阻塞问题。任务读取会将损坏字节误认作有效内容，空任务文件缺少修复指导，Record 诊断会回显无关条目，坏字节 Record 无法通过受控入口取得原件核对依据，模型与配置仍有可定位原文遗漏或范围过大的情况。已核查分组进度、送审上下文、独立意见、优化与 Seal 关联、配置保护、Record 事务及生成工作面。首尾使用指定 v5 CLI 的 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 和同一受审 HEAD。工作树已有本 Change 的 .quality.json 未提交改动，审查期间未修改文件。独立复现使用 Linux、Node.js 22.23.1 和内存输入，未执行完整测试套件或原生 Windows、macOS 验证。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 任务解码失败保留原始字节并阻止错误送审] — src/core/change-plan.ts:25–40 直接以 utf8 读取文件，src/core/quality/baseline.ts:23–28 与 src/commands/workspace.ts:46–55 读取 Git 中的任务时也直接取得解码字符串。损坏字节已变成替换字符，src/core/parsers/task-structure.ts:106–119 将其当作非空内容。独立检查把单个 0xff 分别放在目标描述、Verify、修正描述、子项描述及唯一 Skip 理由中，五种输入均通过结构校验，常规及指定 G1 的提前送审检查均返回零问题。把字节放在编号中虽遭拒绝，repair.fragment 却包含替换字符。正常内容、空 Skip、错误缩进字段仍按预期处理。共享文件读取影响 status、list、validate、归档进度和目标写回，提交树读取影响委派、复核及意见记录。应在解码前识别损坏字节并交付可核实表示，不能据其认定任务已具备描述或取消理由。test/core/parsers/task-structure.test.ts:187–208 覆盖了 Markdown 解码后的空白内容，但不能检出文件解码阶段的信息损失。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前坏字节修正覆盖了语义模型，遗漏了任务读取路径。",
+        "CRITICAL [cli / 按现行格式诊断制品: 空文件保留实际错误、修复提示和当前模板] — src/core/parsers/task-structure.ts:71–77 以 content.length 决定是否生成整份 repair。独立调用 validateTaskStructure('') 得到第 1 行格式错误，但没有 repair、agentPrompt 或 template，reviewTaskIssues 同样只返回错误文字。status 的 src/commands/artifact-workflow.ts:67–75、validate 的 src/commands/validate.ts:336–346 和任务进度诊断共用该结果。非空非法任务可以取得模板与原行，缺文件则走独立路径。用户裁决 A 已明确空文件仅省略无法提供的原文，仍须提供提示和模板。test/commands/validate.test.ts:207–224 的非空旧格式案例不能保护此分支。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。空文件的目标语义经裁决明确后，任务路径仍保留旧判断。",
+        "CRITICAL [cli / 按现行格式诊断制品: Record 字段诊断限制在最小可核实范围] — src/core/record/diagnostics.ts:25–53 已经取得 YAML 字段的源码偏移，随后在 60–70 行将它扩展成完整物理行。独立检查包含两条行内映射的 entries，第一条 decision: invalid 会回显第二条有效记录及其 content: private，且没有不确定范围标记。普通 decision: bad # personal-note、路由头 entity: invalid # personal-note、基准 objects: [] # personal-note 也会带出注释。LF、CRLF、CR 均复现。src/core/record/document.ts:204–252、291–299 以及 src/commands/record.ts:26–39 共用该诊断，影响文档、路由、创建和更新，Candidate 与 Quality 的转发也保留该片段。未闭合集合的注释隔离已通过，普通独占一行的字段能定位该行。test/commands/record-json.test.ts:59–82 甚至明确要求返回含注释的整行，无法检出裁决 A 所禁止的无关内容回显。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前补齐了 Record 诊断的传递，遗漏了源片段自身的范围。",
+        "CRITICAL [design-record-operations / Business Logic: 损坏 Record 的受控入口能够取得原始内容和核对依据] — src/core/record/workspace.ts:253–271 在计算原件 digest 后、进入可修复错误捕获之前执行 decodeRecord。原件含坏字节时，src/core/record/document.ts:196–201 直接抛错，导致 src/commands/record.ts:108–120 提供的 repair 读取入口无法返回原始内容与 digest。独立检查以当前合法模板末尾追加 0xff，readRecordForRepair 返回 INVALID_RECORD_ROUTING，只有坏行 /w==，提示却要求再次运行同一 repair 命令。可解码但缺少末尾换行的损坏记录能够取得 filename、source、digest，原件变化、绑定及历史保护也有对应验证。这里要求受控读取以可核实字节形式交付原件与比较依据，无法核实设计或历史时仍应拒绝替换。test/core/record/workspace.test.ts:129–166 覆盖的损坏输入均可正常解码，不能发现该入口对坏字节无法取得核对依据的问题。",
+        "CRITICAL [cli / 按现行格式诊断制品: 模型 YAML 转换失败和非映射容器使用解析器可定位的最小原文] — src/core/model/frontmatter.ts:53–65 将 YAML 转换失败缩减成消息，src/core/model/repair.ts:74–103 在没有语法错误及字段地址时退回整个 frontmatter。独立检查 title: *missing # private 时，Formal、Candidate、Delta 均回显全部声明和无关 definition。解析器保有唯一未解析 alias 的源码区间，可直接定位 *missing。相同错误位于关系 target 时，src/core/model/parser.ts:372–385 仅尝试取异常 pos，三条路径的 repair.fragment 均缺失。多行根序列形式的关系文件也丢失可定位的根节点范围。普通非法字段、行内裸键以及未闭合关系集合的片段已通过独立检查。test/core/model/repair.test.ts:47–105 覆盖字段校验和未闭合语法，但遗漏已成功解析节点、随后转换失败或根类型错误的分支。Recurs: 670b25058f62b0d31bbf425c10037ebd4b706a76。此前定位机制修正仍未贯通所有可核实节点。",
+        "CRITICAL [config-command / Business Logic: 配置根节点格式错误提供可定位的原文] — src/core/project-config.ts:311–315、342 对非映射根传递空字段路径，src/core/global-config.ts:137–144 对全局根类型错误也传递空路径。src/core/config-repair.ts:80–97 将空路径交给只查找键值对的 failureFragment，根标量和简单序列没有对应 Pair，因此漏掉原文。独立检查项目 YAML `broken`、`[1, 2] # private` 以及全局 JSON `null`、`[]`、`false`，均得到错误和模板但没有 fragment。解析器已保有根节点的明确范围，例如序列的区间为 [0,5)，可排除后面的注释。普通 hooks 类型错误、行内映射的独立非法字段及全局 featureFlags 子字段能正确定位。项目读取、check、setup、update 共用此机制，现有 test/commands/config.test.ts:207–225、575–596 的非法字段及 JSON 语法样本无法检出根节点遗漏。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前配置片段修正遗漏了无字段路径但存在可靠根节点的输入。"
+      ],
+      "recordedRevision": 13
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "d17f16268780d21b8c2e7a6a2bdd2c8449947af1",
+      "result": "FAIL",
+      "summary": "仅续审 6de5cb4027e10b99ea9edf39a14480699fdf3ef0 的六项失败意见及修正影响。六项原始复现样本均已通过，任务坏字节门禁、空任务修复提示、Record 原始字节与摘要读取及拒绝不可核实替换均已生效。进一步检查发现三项仍违反 D4 和用户裁决 A 的问题，涉及审阅投影静默遗漏损坏文件、缺失字段错误指向无关键，以及块式 YAML 诊断带出无关注释。独立核查使用提交源码与内存样本，未运行构建、nvim-writeback 或完整测试套件。指定 v5 CLI 首尾 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 和同一受审 HEAD。工作树仅有既存的本 Change .quality.json 改动，其 SHA-256 保持不变。",
+      "findings": [
+        "CRITICAL [cli / 提供 Neovim Change 审阅投影: 实际存在的 Plan 文件不能因解码失败静默消失] — src/core/change-plan.ts:25–52 新增严格 UTF-8 解码，但 projectChangePlan 通过 Promise.allSettled 丢弃所有失败结果。src/commands/show.ts:49–80 随后仍交付 valid: true 的审阅投影。独立调用 ShowCommand.execute，以内存替换实际文件读取结果，分别让 tasks.md、proposal.md、design.md 含 0xff，三次均退出 0、stderr 为空且 plans 缺少对应文件。src/core/view.ts:380–411 使用相同投影函数，也无法保留该解码诊断。应区分不存在的文件与实际读取时发现的坏字节，按 cli 的“按现行格式诊断制品”交付可核实原始字节、提示和模板。普通工作区任务校验及 Git 送审路径已经正确拒绝坏字节，24 个跨换行和字段位置的内存样本均通过。test/commands/validate.test.ts:207–225 覆盖 validate、status 和 list，test/commands/show.test.ts:38–74 只验证正常存在及缺失的文件，无法发现这一投影遗漏。Recurs: 6de5cb4027e10b99ea9edf39a14480699fdf3ef0。任务门禁修正有效，严格解码引入了下游审阅投影的静默遗漏。",
+        "CRITICAL [cli / 按现行格式诊断制品: 缺失字段应给出可定位的所属结构] — src/core/yaml-diagnostic.ts:42–51 已取得缺失字段所属映射，但 92–99 行在根映射含非空集合时改为返回遇到的第一个集合键。独立检查缺 contract 的 Element Kind 且存在 parents: [a]，Formal、Candidate、Delta 均只返回 parents。缺 identity 且存在 nodePresentation 时只返回 nodePresentation。Record 缺 schemaVersion 时只返回 entries，缺 context 且存在 relatedIdentities 时只返回 relatedIdentities。上述无关键即使标为 uncertain，仍不能代表缺失字段所属结构。src/core/model/repair.ts:40–49 和 src/core/record/diagnostics.ts:23–35 共用此逻辑。没有集合的根映射、缺失条目 decision 的内层映射及存在但非法的普通字段均可正确定位。test/commands/record-json.test.ts:96–101 仅要求任意非空片段且不含私有内容，test/core/model/repair.test.ts:75–84 的根映射样本未含非空集合，因而均不能检出错误归属。Recurs: 6de5cb4027e10b99ea9edf39a14480699fdf3ef0。共享修复器新增的隐私保护回退造成了这一范围定位回归。",
+        "CRITICAL [design D4: 可核实的 YAML 原文范围排除无关尾注释] — src/core/yaml-diagnostic.ts:63–74、92–99 与 src/core/config-repair.ts:80–97 直接采用集合节点 range[1] 作为片段终点。块式集合的该偏移可以包含最后一个子项的尾注释，解析器同时保留了更精确的末尾值区间。独立检查项目配置根序列 `- x\\n- y # private`、关系根序列末项 `target: b # private`、Element 的非法块式 title 值和 Record 的非法块式 decision 值，均将 # private 带入 repair.fragment。缺失 Record decision 时，所属条目最后一个 content 的尾注释也被带出。LF、CRLF、CR 均复现，影响正式模型、Candidate、Delta、Record 文档、创建、更新及项目配置诊断。普通标量字段、行内映射、未闭合 flow 集合、未解析别名及全局 JSON 根类型样本已通过。test/commands/config.test.ts:239–246、test/commands/record-json.test.ts:115–134 和 test/core/model/repair.test.ts:109–121 未覆盖块式集合末项带注释时的范围。Recurs: 6de5cb4027e10b99ea9edf39a14480699fdf3ef0。原有整行回显已修正，集合节点的边界仍未排除解析器可区分的无关尾注释。"
+      ],
+      "recordedRevision": 14
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "5c74d3894b25fdc53827ea7a5033a7a2724f1632",
+      "result": "FAIL",
+      "summary": "上轮三个问题的原始样本均已修复。独立验证确认三种 Plan 文件的坏字节会阻止成功审阅投影，浏览器保留诊断，模型缺字段和 YAML 块集合尾注释样本也已通过。此前任务门禁、空任务模板、Record 原件与摘要、模型别名及配置根节点的修正保持有效。但新接入的 Plan 解码诊断在部分 CLI 出口仍丢失必要信息，Record 根映射的隐私保护也存在遗漏。审查前后 HEAD 一致，既有未提交的 Quality 文件内容未变化。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 实际解析同一 Plan 格式错误的命令应同等交付诊断] — src/core/change-plan.ts:42–50 已生成文件名、行号、原始字节、提示和模板，src/core/change-compiler.ts:419–435、484–492 将其加入编译结果。独立检查以第三行含 0xff 的 proposal.md 执行各命令。arch plan-remove cli --change 的文本和 JSON 均退出 1，但仅输出文件名、错误码和原因，缺失行号和全部修复材料。原因是 src/commands/arch/plan-remove.ts:76–80、91–99、125–131 在目标仍可构造时重新拼接消息，未传递 repair。arch validate --change 的两种输出均保留修复材料却丢失文件名及行号，原因是 src/utils/architecture-validator.ts:10–16 投影时删除位置，src/commands/arch/index.ts:139–144 直接输出该投影。list --long、list --json 和 expected 文本也省略已知行号，见 src/core/list.ts:108–113、src/commands/expected.ts:121–125。validate 的两种输出、expected JSON、show 审阅投影及浏览器均保留完整诊断。list JSON 检查在内存中模拟无 Quality 文件，避免本 Change 使用的旧版 Quality 协议干扰。test/commands/show.test.ts:38–52 与 test/core/view.test.ts:217–228 能保护两个投影入口，但无法发现下游命令重新格式化时遗漏字段。Recurs: d17f16268780d21b8c2e7a6a2bdd2c8449947af1。此前静默遗漏已修复，本次将解码诊断接入共享编译路径后，下游输出仍未完整交付。",
+        "CRITICAL [design D4: Record 缺失字段诊断不得回显无关记录全文] — src/core/yaml-diagnostic.ts:103–119 在根映射首项有值节点时缩小片段，但首项为 YAML 行内映射允许的裸键时，value 为空，end 保持整个根映射的末尾。独立执行 record create --from 的 JSON 入口并调用 parseDesignRecord，输入 `{context, entries: [{content: private}]}` 缺少 schemaVersion，两者均将完整映射及 private 放入 repair.fragment。输入 `{relatedIdentities, schemaVersion: 4, entries: [{content: private}]}` 缺少 context 时也回显全部内容。解析器已有首键的源码区间，可以在保留根映射范围说明的同时限制片段。src/core/record/diagnostics.ts:23–36 和 src/commands/record.ts:27–39、49–60 将该片段直接交付。对照检查首项为普通标量、带冒号的空值、非空集合及缺少条目 decision 的内层映射均未出现该泄漏。test/commands/record-json.test.ts:96–113 未覆盖首项没有值节点的情况。Recurs: d17f16268780d21b8c2e7a6a2bdd2c8449947af1。缺字段所属范围的修正对这种解析器明确支持的首项形态仍不完整。"
+      ],
+      "recordedRevision": 15
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "3cd0adc3ac23fe504d7dba996c3a197363384963",
+      "result": "FAIL",
+      "summary": "上轮两个失败样本均已修复。Record 根映射首项无值时不再回显其他条目。正常目标下的各 CLI 编译诊断出口均保留文件、行号、原始字节、提示和模板，目标模型无法构造时的 arch plan-remove 也已通过。此前任务门禁、审阅投影、Record 原件核对、模型及配置诊断的回归检查通过。仍有一个 arch plan-remove 失败分支会丢失已产生的格式诊断。首尾审查检查返回相同基线与 HEAD，工作区仅有既存的 .quality.json 改动且摘要未变。验证采用内存替换输入，未重建 dist。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 实际解析同一 Plan 格式错误的命令应同等交付诊断] — 当调用方使用已失效或拼写错误的 Element identity 时，arch plan-remove --change 仍会丢失已经产生的 Plan 格式诊断。独立检查将 proposal.md 第三行替换为 0xff，执行 arch plan-remove ghost.id --change status-required-corrections，文本和 JSON 两种模式均实际读取该文件一次，退出 1，stderr 仅报告 Element not found: ghost.id，缺失 INVALID_PLAN_ENCODING、位置、原始字节、提示和模板。src/core/change-compiler.ts:419–425、484–492 已保留完整诊断，且单独的 Plan 解码失败仍允许构造目标模型。src/commands/arch/plan-remove.ts:76–82 在找到目标模型但找不到指定元素时抛出普通 Error，导致 124–135 行的 ArtifactError 处理和正常返回后的诊断输出均被绕过。应保留已经发现的格式诊断，同时报告目标不存在。对照检查确认元素存在时、Formal 或 Delta 损坏导致无法构造目标时，两种输出均能交付完整修复材料。仅有未知元素且制品正常时也能正确报告查询错误。test/commands/show.test.ts:54–69 使用存在的 root，test/commands/arch-plan-remove.test.ts:53–71 分别覆盖未知元素和无法构造目标，均不能发现查询失败覆盖已产生格式诊断的情况。Recurs: 5c74d3894b25fdc53827ea7a5033a7a2724f1632。上轮修正覆盖了正常返回和编译失败出口，遗漏了编译完成后的元素查询失败出口。"
+      ],
+      "recordedRevision": 16
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "da35da32949a1bd429b031e9687872a82ab5dd4c",
+      "result": "PASS",
+      "summary": "上轮 FAIL 已修复。src/commands/arch/plan-remove.ts:66–89、130–148 在未知元素查询失败时保留已取得的诊断。独立验证 28 个场景均通过，包括损坏的 proposal.md、模型分区警告和未知元素同时出现的情况。文本与 JSON 均完整交付格式错误的位置、原始字节、提示和模板，同时保留普通警告及查询错误，退出码为 1，stdout 为空。正常查询、单独警告和无法构造目标模型的路径也符合预期。此前任务门禁、审阅投影、Record 片段范围与原件核对、模型及配置诊断的回归检查通过。首尾审查检查返回相同基线与 HEAD，工作区仅有既存的 .quality.json 改动且摘要未变。验证使用已提交源码和内存样本，未重建 dist。",
+      "findings": [],
+      "recordedRevision": 17
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "da35da32949a1bd429b031e9687872a82ab5dd4c",
+      "result": "FAIL",
+      "summary": "首尾 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 与受审 HEAD 一致。已独立审查 G1–G8、Required Corrections、D1–D6、目标语义、生成工作面及相关验证证据。任务分组、送审快照、独立意见追加、Opt 和 Seal 的主要路径有实现及测试支持，仍有审查对象留存缺口，以及裁决 A 范围内可复现的格式诊断缺陷。使用内存样本核对现有 dist 与 66 个变更源文件的一致性，未重建 dist、修改项目或执行有写入副作用的测试。未在 Windows、macOS 实机复验。",
+      "findings": [
+        "CRITICAL [quality-cli-gate / Business Logic: scope 保留分配维度及适用审查对象] — src/core/quality/command-schema.ts:31–37 将 subject 对所有 Review 类型设为可选。独立调用 reviewerOpinionSchema.safeParse，普通 incremental、earlyPartial=false、scope 只有 dimensions 且 summary 为 Verified 的意见通过。src/core/quality/engine.ts:203–230、394–402 可追加此类意见并将其用于变更 Opt 后的审查关联。普通 incremental 没有 goals，缺失 subject 后无法从结构化记录识别累计 Opt、缺陷修复或失败 findings 对应的修正。完整 Review 省略 subject 合理，提前审查另有明确 goals。test/core/quality/engine.test.ts:136–140 的增量样本均提供 subject，不能发现该缺口。应按适用范围要求普通 incremental 保留非空受审对象，并同步输入和生成协议。",
+        "CRITICAL [cli / 按现行格式诊断制品: 单项与批量校验同等交付绑定 Record 的解码诊断] — src/commands/validate.ts:285–302 在调用共享 Record 解析器前自行检查 isUtf8，失败时直接抛出没有 repair 的普通 Error。独立只读样本中，绑定 demo 的 Record 元数据正常，正文第 13 行 content 含 0xff。直接 parseDesignRecord 返回行号、原始行的 base64、模板及受控修复用法，validateChangeWithPreview 仅返回 INVALID_RECORD: Record must be valid UTF-8，repair 为 undefined。单项和批量分别由 src/commands/validate.ts:214–220、378–386 调用该路径。已核实路由头损坏、直接 Record 读取及 Candidate 来源读取能使用共享诊断。应将原始 Buffer 交给 parseDesignRecord 并保留文件位置。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前修正覆盖 Quality 入口，遗漏 Change 校验入口。",
+        "CRITICAL [cli / 按现行格式诊断制品: 模型读取失败保留可核实的文件位置] — src/core/model/parser.ts:611–627 已取得 NON_UTF8_UNIT_CONTENT 的文件、行号和原始字节。src/core/record/validator.ts:14–20、src/core/candidate/workspace.ts:109–112、src/core/candidate/promotion.ts:209–216 将错误拼成 code、message 和修复材料，丢弃 path 与 line。独立注入 elements/cli.md 的坏字节后，readRecordSemanticContext 的错误含 /w== 和模板，却不含 cli.md 或实际行号。影响 Record create、status、validate、update、repair 的正式模型前置读取，以及 Candidate 从当前模型初始化和提升失败。直接模型解析及 Change 校验保留了位置。应让下游使用带位置的统一诊断投影。Recurs: 6de5cb4027e10b99ea9edf39a14480699fdf3ef0。此前补齐模型原文依据后仍遗漏部分消费端的位置投影。",
+        "CRITICAL [cli / 按现行格式诊断制品: Candidate 模型源的格式校验提供修复材料和正确模板] — src/core/candidate/validator.ts:97–131、241–249 对 CRLF、尾空格、非 NFC、末尾换行和 BOM 已计算精确位置，但 canonicalDiagnostic 未附 repair。独立通过 validateCandidate 读取语义合法的 elements/test.md，分别得到 LINE_ENDING_LF、TRAILING_WHITESPACE、UNICODE_NFC、FINAL_NEWLINE，均无片段、提示或模板。相邻的非法 definition 已能获得 repair。另将 src/core/model/repair.ts:20–22 返回的 Element 模板原样交给 src/core/candidate/canonical.ts:13–31，仍得到 final-newline 错误，Kind、View、Relationship 模板则通过。test/core/model/repair.test.ts:7–20 仅检查模板能否通过模型解析器，test/commands/candidate-validate.test.ts:413–430 仅检查规范文本诊断位置，两者均不能发现该组合缺陷。应覆盖实际 Candidate 模型文本格式检查及模板消费边界。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前模型修复材料的覆盖遗漏了候选模型的独立格式检查。",
+        "CRITICAL [config-command / Business Logic: YAML 转换错误提供解析器可定位的失败原文] — src/core/config-repair.ts:15–33、36–56 找到了未解析 alias 节点的起点，随后仅尝试寻找同一物理行内完整的键值对，丢弃了 alias 自身的可靠源码区间。独立检查 hooks 下 apply.before 的块式列表项 - *missing，解析器保留 [29,37) 区间，checkProjectConfig 却返回 CONFIG_UNREADABLE、空 field、无 fragment。同样影响 extensions 的块式列表、换行后的映射值及根 alias。行内 context: *missing 可以定位。src/core/project-config.ts:278–283、350–371 与 src/core/config-check.ts:8–15 共用该路径，影响查询、检查和刷新。现有 test/commands/config.test.ts:300–325 只覆盖同一行的未解析映射值。应直接保留可核实的失败节点范围，继续禁止从坏配置推断引用。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。已有修正未覆盖块式转换错误。",
+        "CRITICAL [design D4: 配置原文不得错指无关值或遗漏可定位的失败位置] — src/core/global-config.ts:89–99、129–143 将 JSON.parse 的错误偏移或字段路径交给 YAML 键值对查找，src/core/config-repair.ts:15–33、60–76、80–97 只返回同一行完整的键值对或第一个同名键。独立读取 {\"other\":\"private\", \"featureFlags\":\\n invalid\\n} 时没有原文，读取 {\"featureFlags\":{\"bad\":true,\"bad\":2}} 时实际参与校验的是数字 2，却回显合法的 \"bad\":true。嵌套对象末尾多逗号时还会回显整个 featureFlags 映射中的其他值且未标注范围不确定。普通行内非法值和唯一字段的类型错误能准确定位，损坏文件的默认值及写入保护仍成立。test/commands/config.test.ts:582–607 的样本不能发现上述错误。应按实际 JSON 解析结果及可核实位置选择片段，无法精确归属时执行裁决 A 的不确定范围规则。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。配置定位修正尚不完整。"
+      ],
+      "recordedRevision": 18
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "4b88f9c074efc6fd7575e69d3803df1447048505",
+      "result": "FAIL",
+      "summary": "首尾 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 与指定 HEAD，工作区仅有本 Change 的 Quality 文件变动。已复审原六项及其影响。普通 incremental 的受审对象、绑定 Record 正文解码和项目 YAML 别名修正通过。模型位置投影、Candidate 模板及全局 JSON 原文定位仍有可复现缺陷。已通过内存样本验证，并核对现有 dist 与 66 个变更源文件一致。未修改项目、Quality 或 Git，未重建 dist，未实际执行写入或提升操作。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 正式与候选模型的格式错误均保留可核实的位置和原文] — src/core/candidate/validator.ts:159–166、420–425 合并两种来源的诊断时，去重键仅含 level、code、path、message，忽略来源、行号和原文。独立样本中，正式模型 elements/test.md 第 3 行含 0xfe，Candidate 同路径第 2 行含 0xff。分别读取均能定位，但联合校验只返回 Candidate 的第 2 行和 /w==，正式模型第 3 行和 /g== 消失。src/core/candidate/promotion.ts:209–216 虽已遍历全部错误，仍无法交付此前被去重的诊断。单一来源损坏时 Record 和 Candidate 的文件、行号投影已通过。test/commands/candidate-validate.test.ts:414–425 分开制造两种损坏，不能发现同时存在时的遗漏。应保留来源不同或位置不同的实际诊断，并在消费端区分来源。Recurs: da35da32949a1bd429b031e9687872a82ab5dd4c。此前位置投影修正尚未覆盖合并诊断路径。",
+        "CRITICAL [design D4: 按已有制品身份显式选择正确模板] — src/core/candidate/validator.ts:133–148 将没有实体信息的规范文本诊断交给 modelRepairTemplate，src/core/model/repair.ts:8–19 通过行首正则识别 entity，失败后将 metamodel 分区推定为 element-kind。独立样本中，合法的行内 YAML 映射 {entity: relationship-kind, identity: uses} 和带引号的 \"entity\": relationship-kind 均被模型解析器识别为 relationship-kind，但加入 CRLF、尾空格或去掉末尾换行后，修复模板均错误地声明 entity: element-kind。普通块式 entity 写法、Element、View 和关系容器模板及其规范换行已通过。test/commands/candidate-validate.test.ts:426–443 只验证 Element 模板的文本规范，无法发现实体类型错配。应复用可解析的声明身份，避免按分区猜测类型。Recurs: da35da32949a1bd429b031e9687872a82ab5dd4c。新增 Candidate 文本修复路径遗漏了已有解析器支持的声明形式。",
+        "CRITICAL [design D4: 全局 JSON 诊断不得错指无关原文] — src/core/global-config.ts:89–103 从 V8 的 Unexpected token 摘录推算位置时，无前置省略号便直接采用摘录起点。独立读取 {\"test\":bad}、{\"git\":oops,\"other\":\"unrelated-value\"}、{\"x\":} 和 [bad]，实际错误分别涉及 b、o、} 和 b，诊断却分别给出 {、{、{ 和 [。这些开头字符本身合法。原跨行非法值、重复键、转义重复键、数组非法值和尾逗号样本已通过。test/commands/config.test.ts:593–619 未覆盖错误位于短摘录内部的情形。应核实实际失败 token 的位置，无法可靠归属时按裁决 A 省略原文或明确标注可证明的结构范围。Recurs: da35da32949a1bd429b031e9687872a82ab5dd4c。原有偏移推算缺口仍在，新增分隔符分支进一步把错误位置表现为确定的原文。",
+        "CRITICAL [design D4: JSON 格式诊断不得回显无关设置] — src/core/global-config.ts:97–103 在已有 JSON 错误偏移时仍依赖 YAML 对损坏 JSON 的重新解释，src/core/config-repair.ts:15–33 只排除集合值，无法防止相邻字段被解析为同一叶节点。独立读取 {\"featureFlags\":{\"bad\": true \"private\":\"unrelated-value\"}} 时，JSON 已明确报告缺少分隔符的位置，fragment 却包含完整的 \"private\":\"unrelated-value\"。读取 {\"featureFlags\": {}\\n \"other\":\"unrelated-value\"} 时也回显下一项完整值，且均未标注范围不确定。正常字段类型错误、单独非法值及尾逗号的修复片段已核实。现有配置测试不能发现缺少分隔符时的越界回显。应依据 JSON 可核实的错误位置限制片段，避免把相邻设置的值当作失败原文。Recurs: da35da32949a1bd429b031e9687872a82ab5dd4c。此次修正限制了父集合回显，遗漏了损坏输入被重新解释为单个叶节点的路径。"
+      ],
+      "recordedRevision": 19
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "1ce3c12ba5322921b5b2904df3859bde58758b1d",
+      "result": "PASS",
+      "summary": "已复核 4b88f9c 的四项失败及 da35da3 的六项原始修复。正式与候选模型的同路径诊断分别保留来源、位置和原文，可解析声明获得正确且符合规范的模板，全局 JSON 短输入及缺失分隔符的错误定位准确，未回显相邻设置。审查对象约束、Record 解码诊断、模型下游定位及 YAML 别名修复均未发现回归。审查前后 HEAD 一致。本次采用只读源码审查及独立进程内样例，未重跑完整测试套件或跨平台验证。",
+      "findings": [],
+      "recordedRevision": 20
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "1ce3c12ba5322921b5b2904df3859bde58758b1d",
+      "result": "FAIL",
+      "summary": "已独立审查 G1–G8 的累计实现、目标语义、生成工作面及相关测试，首尾 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 和受审 HEAD 一致。任务与修正进度、审查上下文、独立意见、Opt 与 Seal、Record 修复和配置保护的既有修正已纳入核查。G6 仍有两处可复现的格式诊断缺陷。验证采用已提交源码和只读内存样本，未重建 dist，未实际运行 Windows、macOS 环境。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：正式及候选模型的格式校验须提供原文、共同修复提示与正确模板] — Recurs: dd0dfbbd69918af277ec67aeb4be3800a1d3c414。此前修正覆盖了解析阶段的字段错误，遗漏了模型校验阶段产生的格式错误。独立内存样本以合法的 Project Kind 和 Root Element 为基准，将 identity 改为 `bad name`，Formal 架构校验仅返回 INVALID_IDENTITY，Candidate 同样没有路径或 repair，而 Delta 的相同字段错误能返回 `identity: bad name` 和模板。另以合法 business-specification 为基准，缺少固定 Section、缺少验收案例、验收案例正文为空、验收案例放错 Section，Formal 与 Candidate 均缺少 repair。src/core/model/validator.ts:28–38、289–318 和 src/core/model/business-specification.ts:13–48 在解析完成后创建这些诊断，src/core/model/formal-state.ts:72–75、src/core/candidate/validator.ts:353–357、415–429 直接合并，绕过 src/core/model/parser.ts:516–519 的修复材料生成。src/core/change-compiler.ts:420–434 同样仅对部分 Contract 诊断补充材料。合法样本无错误，非法 title、未闭合 YAML、未解析别名和越界正文已有修复材料，单纯引用缺失也正确地没有附加材料。test/core/model/validator.test.ts:48–52、test/core/model/business-specification.test.ts:80–93、164–190 只验证相应错误代码或既有结构说明，现有断言无法检出上述交付缺口。应对能够从源节点、字段地址及 Section 结构确定的格式错误保留相应源码依据，并按裁决 A 处理缺失字段和不确定范围。",
+        "CRITICAL [cli / 按现行格式诊断制品：实际读取同一模型格式错误的入口须同等保留可核实位置] — Recurs: da35da32949a1bd429b031e9687872a82ab5dd4c。此前对 Record 和 Candidate 消费端的修正遗漏了共享架构读取器。独立只读样本向内存中的 elements/cli.md 第 11 行注入 0xff，validateArchitectureCommand 返回文件、行号 11 和原始字节 `/w==`，readRecordSemanticContext 也保留 `elements/cli.md:11`。readValidArchitecture 却只给出 `NON_UTF8_UNIT_CONTENT elements/cli.md`、原因和修复材料，丢失已知行号。src/core/model/parser.ts:610–628 原本保存了该位置，src/commands/arch/reader.ts:8–18 重新拼接错误时遗漏 line。该共享路径影响 src/commands/arch/query.ts:35–37、search.ts:72–74、impact.ts:106–108、outline.ts:107–109、snapshot.ts:196–198 和 export.ts:12–14。相邻的 Record 读取已通过 src/core/record/validator.ts:14–20 保留定位。解析器或单独架构校验的测试无法发现其他架构查询出口丢失行号的问题。应使这些读取路径保留已取得的位置及修复材料。"
+      ],
+      "recordedRevision": 21
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "3303490e1bee1f42706a922543633c867572dfbb",
+      "result": "FAIL",
+      "summary": "首尾 review-check 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 和指定 HEAD 一致，工作区仅有本 Change 的 .quality.json 已有改动。上次 FAIL 的非法 identity、业务规格结构错误及共享架构读取器丢失行号样本均已修复，新建 Change 也保留了文件、行号、原始字节和修复材料。但同一格式诊断保证在 Formal Contract 正文校验和 Change 编译中仍有一处可复现的原文错位。验证采用提交源码及只读内存样本，未修改项目或重建 dist。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：解析后格式错误必须定位到实际失败的源码结构] — Recurs: 1ce3c12ba5322921b5b2904df3859bde58758b1d。此次修正对模型校验产生的业务规格错误已使用 Markdown 结构定位，但遗漏了相同 Section 的正文格式校验。独立样本在前一 Section 的 Markdown 围栏中放置 `### Section: Business Logic` 示例，第 17 行出现真正的同名空 Section。Formal、Candidate 和 Change 编译的 EMPTY_BUSINESS_SECTION 均正确返回第 17 行，然而同一次 Change 编译的 SECTION_NO_PROSE 和 Formal Contract 校验的正文错误均返回第 13 行示例及其 `Example only` 正文和围栏结束符。将围栏换成 HTML 注释，或将真实空正文换成缺少 SHALL/MUST 的正文，仍然错引示例。没有同名示例时原文正确。src/core/model/repair.ts:54–68 已按解析后的 Section 和 Acceptance Case 定位，另一条路径在 src/core/model/repair.ts:104–110 仍以 findIndex 搜索首个同名物理行。src/commands/validate.ts:494–499 和 src/core/change-compiler.ts:434–438 将正文校验错误交给后一条路径，影响单项及批量校验。src/core/parsers/section-blocks.ts:55–71、103–114 已提供可核实的真实结构和行号，故该问题处于 D4 裁决 A 的明确范围内，标注 uncertain 不能使无关示例成为相关原文。test/core/model/business-specification.test.ts:88–98 检查了重复名称与围栏示例下的模型校验结果，但没有核查同一输入的正文校验诊断，当前缺陷可以通过这些断言。"
+      ],
+      "recordedRevision": 22
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ef378c105a3312d4e2a96cf35f036bf3c0ab716d",
+      "result": "PASS",
+      "summary": "已独立复核 3303490e1 的失败项及其对 1ce3c12ba 两项原始缺陷的影响。src/core/model/repair.ts:35–89 依据 Markdown 解析节点定位实际 Section 和正文边界。通过只读内存验证，27 组换行符、同名示例和正文错误组合在单项、批量及 Change 校验中均返回正确位置与原文，重复 Section 和无关验收案例也得到正确区分。正式模型、候选模型及 Change 编译的格式修复材料，以及共享架构读取入口的已知行号和原始字节均通过回归验证。评审前后 HEAD 一致，git diff --check 通过。本次结论限于指定增量及其受影响行为，未执行全量或跨平台测试。",
+      "findings": [],
+      "recordedRevision": 23
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ef378c105a3312d4e2a96cf35f036bf3c0ab716d",
+      "result": "FAIL",
+      "summary": "首尾 v5 review-check 均通过，基线与受审 HEAD 保持一致。累计审查覆盖 G1–G8、已登记修正、生成工作面及相关验证证据。发现三项阻塞问题，涉及基线未提交路径归属、Record 缺失基准块时的原文定位、项目配置集合键的原文定位。另有一项非活动工作区范围问题。仅进行只读核查和内存验证，未重建 dist，未在 Windows 或 macOS 实机复跑。",
+      "findings": [
+        "CRITICAL [quality-cli-gate / Business Logic: 首次基线须拒绝本 Change 及绑定 Record 以外的未提交路径] — src/core/quality/baseline.ts:10–20、47–49、63–69 对 Git 报告的每个路径调用 realpath 后才判断归属。若工作区新增一个位于 Change 目录外、指向本 Change 内现有文件或已绑定 Record 的符号链接，链接本身是独立的未提交路径，却会因目标位于允许范围而被排除，首次 baseline 无须 --include-dirty 即可通过。反向情形也会把本 Change 内指向外部的链接误报为外部修改。普通外部文件、真正的绑定 Record 及已建立基线后的核对路径保持正确，见 test/core/quality/engine.test.ts:47–71。应保留 Git 路径本身的归属，用规范化目录和完整路径段比较，避免以链接目标取代未提交对象。生成 Review Context 的洁净检查已使用 Git 路径直接比较，见 src/commands/workspace.ts:38–42。",
+        "CRITICAL [cli / 按现行格式诊断制品: 无可靠错误位置时不得从相邻内容猜测 Record 原文] — Recurs: 5c74d3894b25fdc53827ea7a5033a7a2724f1632。此前修正覆盖了缺失 YAML 字段的范围，遗漏了独立的 Record 基准块缺失路径。src/core/record/document.ts:228–235 在整个基准块缺失且没有可识别标记时，直接选择正文最后一行，src/core/record/diagnostics.ts:27–35 再把该行作为 YAML 结构交付。用 HEAD 的 recordTemplate('document') 保留合法条目、移除可选 structure 和全部基准块，独立调用 parseDesignRecord 得到 Missing Semantic Model baseline block，同时错误引用第 12 行 content: Design question。保留 structure 时则误引 relationshipKinds: []。标记 uncertain 仍不能证明这些字段与缺失的基准块相关。完整 Record 读取、绑定记录校验及 Candidate 来源校验均消费该解析结果，见 src/core/record/workspace.ts:173–176、src/commands/validate.ts:289–299、src/core/candidate/validator.ts:328–340。仅解析路由时不受影响，已核实有效文件、明确损坏的 metadata、decision 和 content 字段仍能精确定位。找不到基准块位置时应省略原文，保留实际错误、模板、提示和 repair 用法。",
+        "CRITICAL [config-command / Business Logic: 配置格式错误只交付可核实属于失败字段的原文] — Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前修正覆盖语法错误、合并字段和单个集合键，遗漏了多个集合键的归属判断。src/core/config-repair.ts:64–80 在无法通过标量键匹配转换后的字段名时，无条件选择首个集合键，src/core/config-repair.ts:84–101 与 src/core/project-config.ts:311–328 随后将其作为精确原文交付。内存验证 YAML `? [a, b]\\n: FIRST\\n? [c, d]\\n: SECOND\\n`，普通检查与严格检查均产生两个不同字段诊断，但两个 repair.fragment 都是 `[a, b]\\n: FIRST`，第二条既错误引用其他字段的值，也未标注不确定。单集合键、普通嵌套字段以及可解析的 YAML 合并字段对照均正确。该共享路径影响 config project、config check 以及 setup/update 的现有配置诊断，见 src/commands/config.ts:120–128、184–196、src/core/setup.ts:459–470、src/core/update.ts:82–90。应使用能够证明归属的键节点或源码范围，无法确定时遵守 D4 已裁决的无可靠位置边界。",
+        "QUESTION [workspace-update / Business Logic: “对明确支持迁移的非活动 workspace，setup/update SHALL 在用户确认后完整移动到 .xirang/history/legacy-<timestamp>/”] — 可读作只约束另有明确支持声明的 workspace，也可读作当前就须提供可执行的迁移入口。project.root / 独立产品与持久工作区提到 retired bootstrap/migration workspaces，但没有给出此次允许移动的精确对象名单。按前一种有界读法，不能仅凭目录名称推断并迁移，当前实现未擅自移动这些数据。src/core/setup.ts:75–125、src/core/update.ts:68–124 未出现此确认与留档分支，`rg -n 'history/legacy|legacy-\\$|retired workspace|inactive workspace|[Mm]igrat.*[Ww]orkspace' src bin test/core/setup.test.ts test/core/update.test.ts` 无匹配。test/core/workflow-installation.test.ts:66–75 仅验证旧 bootstrap 目录不改变工作流选择。建议明确本次是否存在已授权且须支持的非活动对象清单，若有则需补齐确认、拒绝及 manifest 留档的实现证据。此问题本身未计为失败。"
+      ],
+      "recordedRevision": 24
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f95f3a2e09e1e61d4de42266d53825321560b73a",
+      "result": "FAIL",
+      "summary": "首尾 v5 review-check 均通过，基线和 HEAD 与委派一致。首次基线的 Git 链接路径归属已修复。Record 整段基准缺失、直接集合键和不同合并源的原始样本均已通过，但相邻场景仍有两项诊断失守。结合历史提交 295f2dbbb、既有配置设计第 106 行及当前 Contract 的明确支持条件，上轮非活动 workspace QUESTION 已有范围依据，无须新增迁移或再次裁决。仅进行只读源码、测试证据及内存验证，未重建 dist，未在 Windows 或 macOS 实机复跑。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: Record 基准块缺失时只引用最小可核实原文] — Recurs: ef378c105a3312d4e2a96cf35f036bf3c0ab716d。修正尚不完整。src/core/record/document.ts:231–239 现在能在整个基准块缺失时省略原文，但缺少起始标记且保留 modelState 字段时，仍将整行直接交给 artifactRepair。独立验证删除模板中的基准起始标记并使用 `modelState: absent # personal-note`，所得 fragment 包含无关的 `# personal-note`，即使标为 uncertain 也超出 D4 裁决 A 的范围。共享 yamlEvidence 对同一输入可定位到 `modelState: absent`，带引号的值也可精确定位。整段缺失、有无 structure、缺结束标记、无关 HTML 注释以及正常字段诊断的对照均符合预期。完整 Record 读取、绑定记录校验和 Candidate 来源校验均使用该解析器。test/commands/record-json.test.ts:60–78 目前未覆盖缺少起始标记时的行尾注释。",
+        "CRITICAL [config-command / Business Logic: YAML 集合键诊断必须对应实际生效的错误字段] — Recurs: ef378c105a3312d4e2a96cf35f036bf3c0ab716d。修正尚不完整。src/core/config-repair.ts:64–90 对直接映射和合并源均逆序寻找匹配键，并使用 mapAsMap 探测合并键。独立验证 `%YAML 1.1\\n---\\n<<: {? [context]: 123, context: private}\\n`，实际 document.toJS() 产生 context 为数字 123，但普通及严格检查均将 `context: private` 当作失败原文。交换集合键与标量键的顺序以及使用别名合并时同样错引未生效值。另一个可核实案例 `<<: {? {one: two}: FIRST}` 实际产生键 `[object Object]`，诊断却遗漏唯一可定位的源字段，因为探测转换与真实转换对内层映射的处理不同。直接集合键、不同合并源的独立键、直接字段覆盖合并值及普通嵌套字段均已核实正确。src/core/project-config.ts:311–338、350–370 和 src/core/config-check.ts:8–14 共用此诊断路径。test/commands/config.test.ts:299–317 只覆盖直接集合键及不同合并源的不同键，仍会放过上述错配。应依据实际 YAML 转换和合并优先级定位原文，无法证明归属时遵守已裁决的 D4 边界。"
+      ],
+      "recordedRevision": 25
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f41a74408a1f6a69152e7cdc9f67cee851cefd2f",
+      "result": "FAIL",
+      "summary": "YAML 集合键的合并优先级、别名及显式覆盖定位已通过复核。Record 普通及带引号的 modelState 字段已排除行尾注释，但块标量仍会回显无关注释。首尾送审检查的 HEAD 一致，未修改文件。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: Record 基准块缺失时只引用最小可核实原文] — Recurs: f95f3a2e09e1e61d4de42266d53825321560b73a。修正尚不完整。独立验证将模板中的字段写成 `modelState: |- # personal-note\\n  absent` 或 `modelState: >- # personal-note\\n  absent`，两者均能正常解析，并通过 assertRecordPreserved 的原意保留检查。仅删除基准起始标记后，LF、CRLF 和 CR 三种换行均使 repair.fragment 包含 `# personal-note`。src/core/record/document.ts:232–242 只将块标量首行交给 yamlEvidence，src/core/yaml-diagnostic.ts:41–49、73–84、102–123 使用标量范围末端截取原文，因而保留了头部注释。解析器已将该注释明确标记为独立的 comment token，可在其偏移处截断并保留 uncertain 标记，符合 D4 已裁决的原文边界。普通标量、单双引号、引号内的 #、整段缺失及缺结束标记的对照均正确。test/commands/record-json.test.ts:60–92 的现有断言会放过块标量头部注释。该解析结果由完整 Record 读取、绑定记录校验和 Candidate 来源校验共享，见 src/core/record/workspace.ts:173–176、src/commands/validate.ts:289–299、src/core/candidate/validator.ts:328–340。"
+      ],
+      "recordedRevision": 26
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c39b7485ebffab4eab6eda0343809a535c256ea9",
+      "result": "PASS",
+      "summary": "f41a74408 的失败项已修复。src/core/yaml-diagnostic.ts:4–13、79–88 依据解析器提供的注释位置限制原文范围。独立内存复验确认，Record 缺少基准起始标记时，块标量头部注释在 LF、CRLF、CR 下均被排除，片段保留 uncertain 标记。正式模型、候选模型、Delta 和项目配置的共享诊断均保留正文中的 # 和原始内部换行。此前基准块缺失、受控修复及 YAML 合并键归属用例未发现回归。首尾送审检查的 HEAD 和基线一致，工作区仅有允许的 .quality.json 既有改动。遵守只读约束，未重跑需要写入文件的 CLI 集成套件。",
+      "findings": [],
+      "recordedRevision": 27
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "c39b7485ebffab4eab6eda0343809a535c256ea9",
+      "result": "FAIL",
+      "summary": "首尾 v5 review-check 返回相同基线与 HEAD，工作区仅有允许的 Quality 改动。累计审查覆盖 G1–G8、已登记修正及 D1–D6。任务分组、受审提交检查、独立意见与优化关联的主要路径有实现及测试依据。仍发现配置诊断错引合法字段、模型格式错误丢失修复材料、配置写入跟随链接三个阻塞机制，另有一项写入边界需明确。独立验证采用提交源码的内存样例、Git 证据及既有测试审阅，未重建 dist、未重跑有写入副作用的测试，未实测 Windows 和 macOS。",
+      "findings": [
+        "CRITICAL [config-command / Business Logic: 配置格式错误只交付可核实属于失败字段的原文] — Recurs: f95f3a2e09e1e61d4de42266d53825321560b73a。此前修正处理了转换成功后的合并优先级，遗漏了转换失败的独立路径。src/core/config-repair.ts:36–60 对非 ReferenceError 选择遍历中首个 source 为 << 的标量，既未确认它是合并键，也未确认该合并失败。独立内存样例 `%YAML 1.1\\n---\\noptimization: &defaults {context: keep}\\n<<: *defaults\\ngit: {<<: 123}\\n` 的实际错误为 Merge sources must be maps or map aliases，返回的原文却为合法的 `<<: *defaults`。将前一项换成 `context: \"<<\"` 还会回显无关的 context，均未标注范围不确定。src/core/project-config.ts:268–286、350–372 与 src/core/config-check.ts:8–15 将该结果交给普通读取和检查，setup/update 也复用同一读取器。单独的非法合并、未定义别名及未闭合集合后的注释对照样例正确。按裁决 A，不能证实失败位置时应省略原文或仅标注可证相关的有限结构，不能将首个同形标量认作故障。该问题无需恢复损坏 YAML 的原意即可复现。",
+        "CRITICAL [cli / 按现行格式诊断制品: 正式及候选模型的格式错误须与 Delta 一致交付修复依据] — Recurs: 1ce3c12ba5322921b5b2904df3859bde58758b1d。此前修正覆盖了声明自身 identity 和 Contract 结构，遗漏了引用字段本身格式非法的情况。独立内存样例中，合法根声明改为 `kind: 123`、`kind: [k]` 或 `kind: \"bad kind\"`，正式和候选模型仅产生 UNDECLARED_ELEMENT_KIND 等语义错误，路径为空且不含 repair。`parent: \"bad parent\"` 及关系 source、kind、target 分别改成 `bad name` 时同样只报引用错误。相同字段用于 Delta 则获得对应原文、提示和模板。src/core/model/parser.ts:209–255、410–426 将非字符串 kind 降为空串，或保留语法非法的引用字符串，src/core/model/validator.ts:102–108、187–215 只检查声明及端点存在性，src/core/model/repair.ts:35–40 因缺少格式定位信息跳过修复材料。候选模型在 src/core/candidate/validator.ts:344–355 复用该路径。对照 src/core/model/delta.ts:220–231、276–280 已按 identity 语法区分格式和引用错误。数值 parent、数值关系字段能正确定位，合法但未声明的 `missing` 仍应只报引用错误。现有字段提取测试无法检出格式错误在解析阶段被降格为引用缺口的回归。",
+        "CRITICAL [design D5: 路径核对不得跟随受管链接] — Recurs: 315844b620d202d61a9e8402c4c03f86278b349f。此前修正覆盖任务文件及其受管祖先，遗漏了本次改动的项目配置入口。src/core/project-config-path.ts:11–31 对配置路径只判断目录项存在，src/core/project-config.ts:255–269 随即以 readFileSync 跟随链接。已有项目的 config.yaml 或作为回退项的 config.yml 指向项目外合法 YAML 时，交互 setup 选择不同文档语言后，src/core/setup.ts:437–469 将经由链接读取的文档交给 src/utils/file-system.ts:206–209 的普通 writeFile，因而可改写项目外文件。update 在 src/core/update.ts:82–90 已无项目配置写入，但仍沿同一路径读取并可能输出外部文件诊断。普通文件、缺失配置与不可解析配置的写入分支已分别检查，后两者不会走现有文档的改写分支。该结论来自实际调用链，未对真实文件执行改写。应在受管配置路径读取和写入前落实实体目录及普通文件检查，保留用户原件。",
+        "QUESTION [quality-cli-gate / Business Logic: “主 Agent 从实施检出提交每条原始 Opinion”] — 一种读法将写入位置作为主 Agent 的操作责任，CLI 仅核对受审检出、仓库、Change 身份和基线。另一种读法还要求 CLI 拒绝同仓库其他工作树发起的写入。src/commands/quality.ts:64–79、113–119 从写入者 cwd 定位文件，src/commands/workspace.ts:75–82 校验共同 Git 目录并在受审根复核上下文，没有核对写入者自身的根和分支是否等于实施基线。按第一种读法，已实现明确列出的 CLI 复核条件。按第二种读法，同仓库且持有相同基线副本的其他工作树可以把有效意见追加到自身副本，实施检出没有收到该意见。建议明确写入者边界，避免误从独立工作树记录后清理该检出。此范围问题不单独导致 FAIL。"
+      ],
+      "recordedRevision": 28
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "d566ede63fa9c598cfc938ed923917a02f1c4f3d",
+      "result": "FAIL",
+      "summary": "已复核四项修正。YAML 合并错误归属、项目配置链接隔离及裁决 B 的实施检出写入限制均有相应实现和验证依据。引用身份的标量格式错误已正确区分，但身份列表的修复诊断仍可能遗漏实际失败原文。独立内存样例在正式模型、候选模型及 Delta 三条路径均复现该问题。复核前后 HEAD 一致，未修改项目文件。未在 Windows 或 macOS 实机复跑文件系统测试。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 可定位的格式错误须提供最小可证明相关的失败原文] — Recurs: c39b7485ebffab4eab6eda0343809a535c256ea9。此次修正补齐了引用身份的格式校验，但列表项的定位仍不完整。独立内存样例 `parents:\\n  - first # my-note\\n  - bad name` 在正式模型、候选模型及 Delta 中均返回 `parents:\\n  - first`，标记 uncertain，实际非法项 `bad name` 完全缺失。无注释的 `[first, bad name, last]` 则回显整个列表。children、sourceKinds、targetKinds、include、exclude 均复现相同行为。src/core/model/parser.ts:107–120、285–286、306–307、326–332 使用 every 检查列表后只保存字段地址，丢失可确定的失败下标。src/core/model/repair.ts:102–107 和 src/core/yaml-diagnostic.ts:54–75、83–88、107–127 因此选取整个列表并在首条注释处截断，尽管解析器已支持按序列下标定位。标量 kind、parent、of 及关系 source、kind、target 的非法身份均能正确定位，合法但未声明的引用也未误附格式修复材料。test/core/model/repair.test.ts:57–89 的身份列表仅覆盖单项输入，无法发现此次多项定位遗漏。应在列表校验时保留失败项下标，并验证带前置合法项和行内注释的三条消费路径。"
+      ],
+      "recordedRevision": 29
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "6d46ac4665e9aeb449dfaf44b62f9ac5cce0c072",
+      "result": "FAIL",
+      "summary": "上次报告的行内列表和带注释块列表已能准确定位非法身份。独立内存验证覆盖六个字段及正式模型、候选模型、ADDED 和 MODIFIED Delta，384 项非空失败及相邻对照检查通过。另有 144 项空列表项检查均遗漏可以核实的原文。首尾 review-check 的基线和 HEAD 一致，工作树仅有获准保留的 .quality.json 改动。未修改文件或重建 dist。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 可定位的格式错误须提供最小可证明相关的失败原文] — Recurs: d566ede63fa9c598cfc938ed923917a02f1c4f3d。此次修正仍遗漏块序列中的空列表项。独立样例 `parents:\\n  - first # note\\n  - # todo\\n  - last` 返回 INVALID_KIND_CONSTRAINT，保留提示和模板，却没有原文片段或失败行号。解析器实际保留了第二项的下标及源码标记 `-`，可以引用该标记并排除注释和相邻合法项。src/core/model/parser.ts:111–125、290–291、311–312、331–334 已正确传递失败下标，但 src/core/yaml-diagnostic.ts:70–87、127 对空标量采用零长度值区间，未使用该序列项保留的 seq-item-ind 标记。src/core/model/repair.ts:102–107、143 和 src/core/artifact-repair.ts:12–21 随后省略空片段，文本和 JSON 均失去原文依据。parents、children、sourceKinds、targetKinds、include、exclude 在正式模型、候选及两类 Delta 中，首项、中间项、末项、单独空项和带注释空项均复现。显式 null、空引号、非法字符串、数字、嵌套集合、合法列表及通配符对照均符合预期。test/core/model/repair.test.ts:57–79 新增测试覆盖有值的非法项，尚不能发现空项的定位遗漏。应在零长度序列值具有可核实标记时保留该标记，并验证不回显相邻内容。"
+      ],
+      "recordedRevision": 30
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "1fa5a730817dbceaf98409bb72dfd0f984e09bdf",
+      "result": "PASS",
+      "summary": "已确认 6d46ac4665e9aeb449dfaf44b62f9ac5cce0c072 的空块序列项诊断缺陷得到修正。src/core/yaml-diagnostic.ts:70–79 按失败项下标提取对应的 YAML 标记，src/core/model/repair.ts:102–108 保留准确行号。独立内存验证覆盖六个引用列表字段、正式模型、候选模型及 ADDED 和 MODIFIED Delta。960 项空项检查及 672 项相邻对照全部通过，涵盖首项、中间项、末项、单独空项、注释、锚点和不同换行形式。关系容器及 Record 共享诊断路径的抽查也符合预期。首尾 review-check 的基线和 HEAD 一致，工作树仅有获准保留的 .quality.json 改动。未修改文件、重建 dist 或运行完整测试套件。本次增量复审范围内未发现遗留问题。",
+      "findings": [],
+      "recordedRevision": 31
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "1fa5a730817dbceaf98409bb72dfd0f984e09bdf",
+      "result": "FAIL",
+      "summary": "独立审查了基线 a7d8457d00598825afc395b41b83510d83bc9371 至受审 HEAD 的完整累计 Change，覆盖完整性、正确性、一致性和整洁性。任务处置、独立审查与意见写入、Opt 和 Seal 关联、Record 受控修复及配置保护均有相应实现与验证依据。按 D4 已确认的原文证据边界，仍独立复现两项阻塞缺陷。首尾 v5 review-check 均通过且 HEAD 一致，工作树仅本 Change 的 .quality.json 有未暂存改动。TypeScript 无输出检查和 Git 差异检查通过。审查期间未写入项目、Quality、Git 或 dist。实际复现环境为 Linux，未实测 Windows、macOS，未重跑涉及文件写入的完整测试套件。",
+      "findings": [
+        "CRITICAL [config-command / Business Logic: 配置格式错误须提供可核实的失败原文] — Recurs: 6d46ac4665e9aeb449dfaf44b62f9ac5cce0c072。此前修正覆盖了模型引用列表的空项，遗漏项目配置中独立的 YAML 序列定位实现。独立以内存输入 `extensions:\\n  - git\\n  - # todo` 和 `hooks:\\n  reviewer.before:\\n    - # todo` 运行 HEAD 的 config project 和 config check，文本及 JSON 均能报告错误字段下标、提示和模板，却没有原文片段。单独空项、首项、中间项、末项及带注释空项均复现。src/core/config-repair.ts:121–140 对空标量截取零长度值区间，src/core/artifact-repair.ts:12–21 随后省略空片段。解析器保留了对应的 seq-item-ind 标记，可准确提供 `-` 并排除注释及相邻值。src/core/project-config.ts:312–316、332–339、351–373 和 src/core/config-check.ts:8–15 使普通读取和严格检查同时受影响，setup/update 也复用该读取器。对照显式 null、数字值以及正式模型、候选模型、Delta 和 Record 的空序列项，均能取得相应原文。应让配置序列定位同样保留空项标记。现有配置字段及合并来源测试、模型空项测试均无法检出这一遗漏。",
+        "CRITICAL [cli / 按现行格式诊断制品: 可核实的错误位置须与实际失败原文一致] — Recurs: 1ce3c12ba5322921b5b2904df3859bde58758b1d。此前的位置修正仍遗漏关系容器的字段级定位。独立检查 `relationships:\\n  - source: from\\n    kind: uses\\n    target: bad name\\n`，正式模型、候选模型和 Delta 均交付正确的 `target: bad name` 片段，却将 line 标为 2，实际错误位于第 4 行。显式错误类型、未知字段以及 Delta 的非法 operation 同样指向关系起始行。无法解析的别名 `*bad` 已获得第 4 行的准确原文，却遗漏行号。未闭合的 `target: [oops` 后跟注释时则报告第 6 行 EOF，实际相关结构位于第 4 行。src/core/model/parser.ts:377–390、405–439 和 src/core/model/delta.ts:260–281 保存关系起始行或解析器报错行，src/core/yaml-diagnostic.ts:86–114 已能取得字段、别名或未闭合结构的实际位置，但 src/core/model/repair.ts:102–108 只对路径末项为数字且原行号为空的情况采用该位置。src/core/change-compiler.ts:85–92 和 src/commands/validate.ts:248–249、273–279 继续投影原行号。缺失 target 的对照样本正确标注所属关系范围及不确定性，应保留这一行为。现有 test/commands/validate.test.ts:748–758 只检查缺字段时的关系起始行，test/core/model/repair.test.ts:116–145、172–203 主要核对片段，无法识别已有字段的精确原文与行号错配。应按实际可核实的字段或结构位置统一诊断。"
+      ],
+      "recordedRevision": 32
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "be18797a77b1061ae52fde1db7bc83d1bb611caa",
+      "result": "PASS",
+      "summary": "独立复核了 1fa5a730817dbceaf98409bb72dfd0f984e09bdf 的两项阻塞发现及其影响，均已解决。src/core/yaml-diagnostic.ts:53–63 与 src/core/config-repair.ts:65–87、122–149 共用序列项定位，配置空项准确保留自身的 YAML 标记，排除相邻注释。src/core/model/repair.ts:102–111 根据已核实的原文起始位置校准关系诊断行号，显式非法字段、未知字段、别名、未闭合结构及非法操作均指向对应原文，缺字段仍保留所属结构的不确定范围。通过 HEAD 源码的只读内存验证，覆盖 144 次配置命令调用、120 次 Change 校验调用的文本与 JSON 输出，以及 27 个候选模型样本、18 个引用列表和 3 个 Record 对照样本。类型检查和 Git 差异检查通过。首尾 v5 review-check 均确认指定基线与 HEAD，工作树仅本 Change 的 .quality.json 有已有改动。未修改项目或重建 dist。本次实际验证环境为 Linux，未重跑涉及写入的完整集成测试。",
+      "findings": [],
+      "recordedRevision": 33
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "be18797a77b1061ae52fde1db7bc83d1bb611caa",
+      "result": "FAIL",
+      "summary": "独立审查了基线 a7d8457d00598825afc395b41b83510d83bc9371 至受审 HEAD 的完整累计 Change，覆盖完整性、正确性、一致性和整洁性。任务分组与处置、独立检出审查、实施根与分支核对、意见追加、Opt 和 Seal 关联、Record 受控替换及配置保护均有相应实现和验证依据。按 D4 已确认的原文证据边界，仍复现四项阻塞问题。首尾固定 v5 review-check 均通过且 HEAD 一致，工作树仅本 Change 的 .quality.json 存在允许的改动。本次采用只读代码审查和内存样本验证，未执行写入型测试或 Windows、macOS 实测。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：Record 字段错误只提供最小可证明相关的原文] — Recurs: 6de5cb4027e10b99ea9edf39a14480699fdf3ef0。此前修正解决了普通字段定位，仍遗漏重复身份校验。src/core/record/document.ts:44–49、120–127、150–154 向诊断仅传递重复项下标，src/core/yaml-diagnostic.ts:82–87 因此返回整项。独立调用 record create --json，两个 entries 使用相同 identity 时，第二项的 nature、decision 和 content: unrelated-prose 全部进入 repair.fragment。structure.elements、elementKinds、relationshipKinds 同样回显非身份字段。解析器可以精确定位这些对象的 identity。对照检查中，非法 decision 仅返回该字段，重复 relatedIdentities 仅返回重复标量，关系对象的三元身份可完整定位。完整 Record 解析和创建入口共用该机制，test/commands/record-json.test.ts:109–130、171–185 的普通字段及缺失字段测试无法检出重复身份场景。应保留重复身份的精确字段地址，避免诊断暴露无关设计内容。",
+        "CRITICAL [cli / 按现行格式诊断制品：YAML 未闭合引号须使用解析器保留的可靠源码范围] — Recurs: 879ead2263fa1a9dc97e46505c9d74c3c4b69800。此前修正处理了未闭合流式集合，遗漏未闭合引号标量。src/core/yaml-diagnostic.ts:18–32、105–111 和 src/core/config-repair.ts:37–47 只为集合恢复起始范围，其他语法错误的结束偏移超过输入长度时直接省略原文。独立验证 context: \"bad 和 context: 'bad，YAML 解析器仍保留引号标量节点、起始偏移和源码区间，普通配置读取及严格检查均返回 CONFIG_UNREADABLE 和模板，却没有 fragment。正式模型、候选模型及 Delta 的 definition、关系 target 和 Record 的 content 使用这两类未闭合引号时同样缺失原文，关系和 Record 还将错误定位到后续 EOF。对照的未闭合方括号及未解析别名已有可核实片段。应利用已保留的引号标量节点提供最小相关原文，范围无法精确确定时明确标注，不带出后续无关内容。test/core/model/repair.test.ts:171–205 与 test/commands/config.test.ts:270–316 现有覆盖无法检出这一缺口。",
+        "CRITICAL [cli / 按现行格式诊断制品：模型格式错误保留已核实的源码位置] — Recurs: 1fa5a730817dbceaf98409bb72dfd0f984e09bdf。此次修正已使关系字段、别名及未闭合集合的行号与片段一致，但 src/core/model/repair.ts:102–111 显式排除了此前没有行号且路径末项不是数字的 frontmatter 诊断。独立内存样本中，第 4 行 kind: *missing 在 LF、CRLF、CR 下，正式模型、候选模型及 Delta 均返回正确的 *missing 片段，却没有 line。kind: invalid kind、kind: [invalid]、parent: [invalid] 及未闭合字段亦可复现。src/core/yaml-diagnostic.ts:94–103、113–122 已计算可靠起始行，后续投影无法恢复被丢弃的位置。test/core/model/repair.test.ts:194–205 仅检验此类 frontmatter 的片段和内容隔离，207–226 的行号断言只覆盖关系容器。应将可核实的起始行一致传递给所有模型来源和下游诊断。",
+        "CRITICAL [cli / 按现行格式诊断制品：实际校验的 Agent 编写制品须交付修复材料] — Recurs: da35da32949a1bd429b031e9687872a82ab5dd4c。此前补齐了 Candidate 四分区的规范文本诊断，遗漏 Agent 按 .pi/skills/xirang-build/SKILL.md:44 编写的 build.md。src/core/candidate/validator.ts:102–112、123–149、263–272、403–408 对该文件执行规范文本校验，但仅对分区文件附加 repair。独立以只读内存文件样本调用 validateCandidateDirectory，build.md 的 CRLF、尾空格、缺末尾换行、非 NFC、BOM 和非法 UTF-8 均产生错误，全部缺少原文、共同提示和模板。第二行含 0xff 时还被固定标为第一行。src/commands/candidate.ts:112–117 和 src/core/candidate/promotion.ts:207–216 只能转发这些不完整诊断。对照的候选模型分区已有修复材料，受管 Record 快照另有共享解析路径。test/commands/candidate-validate.test.ts:475–492 只验证 build.md 的错误位置及原件不变，不能发现修复材料缺失。应覆盖该 Agent 编写制品的实际文本格式错误，坏字节采用可核实表示，保留当前写入权限边界。"
+      ],
+      "recordedRevision": 34
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "d9fa062a37eba47a7cfbeef8997c665a6fa80642",
+      "result": "FAIL",
+      "summary": "原四项发现的直接复现样例均已通过。独立检查发现，模型诊断仍有两类遗漏，分别涉及已核实的源码行号和无关注释的隔离。Candidate 规范文本诊断另有裸 CR 后的位置偏差。审查期间 HEAD 未变化，仅观察到既有的 .quality.json 工作区修改。未修改项目文件，验证采用只读源码检查及内存样本。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：模型格式错误保留已核实的源码位置] — Recurs: be18797a77b1061ae52fde1db7bc83d1bb611caa。此前修正不完整。src/core/model/repair.ts:102–112 已为普通字段传递行号，但 115–134 的专用分支取得了额外字段的源码范围或正文首行后仍只保存片段。独立验证 REMOVED Delta 在第 5 行额外声明 kind: k 时，LF、CRLF、CR 下均得到正确片段和缺失的 line。element-kind、relationship-kind 和 authored-view 的额外字段同样复现。正式模型及候选视图第 6 行的非法正文也返回 body 而无行号。src/core/model/delta.ts:83–88、108–110、243–244 进入上述专用分支，src/core/change-compiler.ts:83–94、429–435 和 src/core/change-sync.ts:45–49 无法恢复遗漏的位置，实际编译及同步输出仅显示文件路径。对照的普通非法字段、未解析别名、未闭合引号及 ADDED 未知字段已有正确行号。test/core/model/repair.test.ts:25–35、157–168 仅检查 REMOVED 片段，230–244 的行号检查未覆盖这些分支。应将已核实的原文起始行一并传递给下游。",
+        "CRITICAL [design D4: 只给出可证明相关的最小结构范围，不从相邻注释或内容猜测] — Recurs: be18797a77b1061ae52fde1db7bc83d1bb611caa。此次修正仍遗漏空 YAML 内容的 frontmatter 回退路径。src/core/yaml-diagnostic.ts:125–147 对仅含注释的 YAML 返回 empty，src/core/model/repair.ts:105–112 随后直接截取整个 frontmatter，且在生成该片段之前已结束行号赋值。独立输入 ---\\n# private\\n---\\n 时，正式模型、候选模型和 Delta 的 UNKNOWN_ENTITY 均回显完整注释及分隔符，标注 uncertain 且没有行号。编译后的 Delta 诊断保留了该无关注释。仅有分隔符时也缺少已知的起始行。对照的空文件及仅含注释的关系容器没有伪造片段，未闭合引号已能排除后续注释。test/core/model/repair.test.ts:230–253 未覆盖仅含注释的 frontmatter。应保留最小可核实的结构标记及位置，避免把无关注释带入修复材料。",
+        "WARNING [cli / 按现行格式诊断制品：Candidate 诊断位置与原文一致] — src/core/candidate/validator.ts:93–120 仅按 LF 计算行列，143–155 提取修复片段时却将裸 CR 视作行边界。内存样本 build.md 为 scope\\rnext 时，FINAL_NEWLINE 正确返回 next，但位置为第 1 行第 11 列，实际末尾位于第 2 行第 5 列。裸 CR 后的尾空格及非 NFC 文本同样偏移。字节偏移仍准确，LF、CRLF 和非法 UTF-8 的对照位置正确。test/commands/candidate-validate.test.ts:475–509 已覆盖六种修复材料及常规位置，尚不能发现混合错误下的裸 CR 偏差。建议统一原文行边界与行列计算。"
+      ],
+      "recordedRevision": 35
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "45748f5dd7d1231217427fe4e576bb4f57a5e79c",
+      "result": "FAIL",
+      "summary": "上次两项阻塞和一项警告的直接复现均已通过。独立验证了 116 个模型诊断样本、92 次下游诊断投影和 22 个 Candidate 定位样本。扩展检查发现，文件以裸 CR 结束时，Candidate 的 FINAL_NEWLINE 诊断仍遗漏可核实的原文。首尾工作区检查均通过，HEAD 未变化，仅存在本 Change 既有的 .quality.json 修改。全程只读，未重建 dist。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：Candidate 规范文本错误须提供可核实的原文片段] — Recurs: be18797a77b1061ae52fde1db7bc83d1bb611caa。此前修正遗漏了文件以裸 CR 结束的情况。src/core/candidate/canonical.ts:28–31 对此产生 FINAL_NEWLINE，src/core/candidate/validator.ts:93–100、120 已正确计算文件末尾的行列及字节偏移，但 147–155 提取原文的正则仅匹配以 LF 结束的换行序列或非换行字符，因此丢失了可直接核实的末尾 CR。独立调用 validateCandidateDirectory，build.md 内容为 scope\\r\\nnext\\r 时，FINAL_NEWLINE 返回第 3 行第 1 列、字节偏移 12、提示和模板，却没有 fragment。另一条 LINE_ENDING_LF 仅引用第一行的 CRLF，无法补足末尾的错误原文。四个候选模型分区均复现。对照的普通缺末尾换行、多余 LF、裸 CR 后的尾空格及非 NFC 文本均保留正确片段，空文件也未伪造原文。test/commands/candidate-validate.test.ts:460–501 未覆盖末尾裸 CR。应保留实际末尾换行序列的最小相关原文，并核对混合换行及空文件对照。"
+      ],
+      "recordedRevision": 36
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "a20c5fcfbdd7bc7f777a8f8e46bbe61372331366",
+      "result": "PASS",
+      "summary": "上次 FINAL_NEWLINE 遗漏末尾裸 CR 原文的阻塞已解决。独立验证 build.md 和四个候选模型分区的 110 个错误样本、20 个对照样本及 6 次文本和 JSON 命令输出，确认裸 CR、混合换行、普通文本及空文件的原文片段、位置、提示和模板符合要求。未发现本次修正引入的回归。首尾工作区检查通过，HEAD 未变化，仅存在本 Change 既有的 .quality.json 修改。全程采用只读源码检查及内存验证，未修改项目或重建 dist。",
+      "findings": [],
+      "recordedRevision": 37
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "a20c5fcfbdd7bc7f777a8f8e46bbe61372331366",
+      "result": "FAIL",
+      "summary": "首尾固定 v5 CLI 均确认基线 a7d8457d00598825afc395b41b83510d83bc9371 和受审 HEAD 一致，工作树仅有本 Change 的 .quality.json 已有改动。累计审查确认分组任务、实施检出写入限制、独立意见与 Opt 关联的主要路径已有实现和回归证据。仍有两项阻断问题，分别涉及 YAML 重复键的可定位诊断和 Quality 输入的无损处理。另发现模型格式诊断的低频异常。TypeScript 无输出检查及 git diff --check 通过。只读审查未重跑会写入工作区的测试，未实测 Windows 或 macOS。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：可可靠定位的格式错误须提供最小可证明相关的原文] — Recurs: dd0dfbbd69918af277ec67aeb4be3800a1d3c414。此前对 YAML 语法 token 和字段范围的修正遗漏了重复映射键。src/core/config-repair.ts:37–47 与 src/core/yaml-diagnostic.ts:108–114 直接截取 DUPLICATE_KEY 的单字符错误偏移，忽略解析器保留的完整重复键节点。独立内存检查确认 config project 与 config check 对重复 context、hooks.apply.before、git.isolation 分别只给出 c、a、i，且 CONFIG_UNREADABLE 的 field 为空、无行号，无法据此定位重复字段。正式模型及 Delta 的重复 identity、关系 target 只给出 i、t，Record 的 decision、entity、objects 只给出 d、e、o。模型与 Record 虽保留行号，片段仍丢失可确证键名。解析器实际保留了重复 context 的 [14,21]、isolation 的 [25,34] 等完整范围。普通类型错误和未闭合 hooks 集合的对照可以正确定位。应共享重复键定位逻辑，引用重复键自身及可证位置，避免包含相邻值；现有 test/commands/config.test.ts:298–334 的意外 token 案例和 test/commands/record-json.test.ts:164–177 的重复对象身份案例不能检出此错误。",
+        "CRITICAL [quality-writeback / Business Logic：逐条保存原始独立意见及实际交付内容] — src/commands/quality.ts:121–134 的 --from 与 stdin 读取均使用允许替换坏字节的 UTF-8 解码。独立以内存字节输入调用当前 readPayload 和命令 schema，Reviewer findings、clarification summary、Opt 未运行理由、交付 summary 及 Seal assessment 内的单个 0xff 均变成 U+FFFD 并通过校验，与合法输入 U+FFFD 无法区分。src/core/quality/engine.ts:211–230、355–377、420–429 后续直接保存这些文本，Git 和上下文检查无法恢复原文。已有 Quality 文件读取在该文件 126–135 行会拒绝坏字节，合法中文及显式 U+FFFD 的输入对照也正常。应在两种字节输入进入 JSON.parse 前严格校验 UTF-8，非法输入按 INVALID_INPUT 拒绝且保持原记录。test/commands/quality.test.ts:282–315 的输入来源测试使用可正常解码的 JSON，不能检出此次静默内容损失。未执行实际写入。",
+        "WARNING [cli / 按现行格式诊断制品：字段值非法时保留格式诊断和修复材料] — Recurs: 1ce3c12ba5322921b5b2904df3859bde58758b1d。此前修正遗漏了格式错误值本身无法安全转成字符串的情况。src/core/model/parser.ts:76–77、97–98、218–221 以及 src/core/model/delta.ts:105–106 在形成诊断时对任意 YAML 值调用 String。内存检查 entity、nodePresentation.shape、presentation.color 为 {toString: bad} 时，Formal、Candidate 和 Delta 均抛出 Cannot convert object to primitive value，未交付字段原文、提示或模板；Delta 的 operation 同样受影响。一般映射值 {value: bad} 正常返回 INVALID_OPERATION 和字段原文。该输入形态低频，按非阻断问题报告，建议让格式错误消息不依赖任意对象的字符串转换。"
+      ],
+      "recordedRevision": 38
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "0acf699453f2a37474dce27d72f24ca9ad405bf0",
+      "result": "PASS",
+      "summary": "已独立复核 a20c5fcfbdd7bc7f777a8f8e46bbe61372331366 的两项阻塞和一项警告，三项均已解决。重复 YAML 键按解析器节点保留完整键名及位置，排除相邻值。Quality 文件与标准输入的 30 个非法 UTF-8 样例全部在写入前以 INVALID_INPUT 拒绝，10 个合法中文及替换字符样例通过。复杂模型值的 40 个诊断样例均保留错误原文、提示与模板。TypeScript 检查及增量 diff 检查通过。首尾固定 v5 CLI 确认基线及受审 HEAD 一致，工作树仅有本 Change 的 .quality.json 已有改动。仅使用裸 CR 的项目配置存在既有 YAML 解析限制，此次修正未改变该路径。本结论仅覆盖上述修正及其影响。",
+      "findings": [],
+      "recordedRevision": 39
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "0acf699453f2a37474dce27d72f24ca9ad405bf0",
+      "result": "FAIL",
+      "summary": "已审查 G1–G8 的累计变更、目标语义、实现及生成工作面。首尾 v5 review-check 均返回指定基线与同一 HEAD，工作树仅本 Change 的 .quality.json 有已有改动。任务分组、快照复核、独立意见写入及配置保护的主要实现符合已确认方向，但 G6/G7 仍有两处可复现的格式诊断缺口。另有一处低频 Record 补丁错误处理问题。本次在 Linux 进行只读源码检查和内存验证，未实测 Windows、macOS，也未独立复原已清理的并行实施工作树。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：实际报告的 Delta 格式错误须同等提供修复材料] — Recurs: 1ce3c12ba5322921b5b2904df3859bde58758b1d。此前修正覆盖了编译器和模型校验产生的诊断，遗漏独立的 Section notation 补充校验。src/core/model/delta.ts:185–208 在身份非法或缺失时提前返回，src/core/validation/validator.ts:44–53 随后仍识别正文错误，却只保存 path、line 和 message。独立内存验证中，Element Delta 同时包含 identity: bad name 和 ###Section: broken 时，身份诊断具有正确原文，正文的 malformed Section、未归属正文和空操作块三条诊断均没有 repair，因此缺少可直接定位的原文、共同提示和模板。identity 为数字或缺失时结果相同，合法身份对照则三条正文诊断均有修复材料。src/commands/validate.ts:265–272、314–315、377–383 将该结果用于单项及批量校验。test/commands/validate.test.ts:1194–1216 的正常身份样例无法检出这一组合缺口。应让补充校验路径也使用现有源码定位和修复材料生成机制。",
+        "CRITICAL [design D4: 优先给出最小可证明相关的原文] — Recurs: d9fa062a37eba47a7cfbeef8997c665a6fa80642。此前修正补齐了模型空 frontmatter 的结构标记，遗漏 Record 分隔符自身损坏的路径。src/core/record/document.ts:206–223 已确定错误分隔符的实际行，却经 src/core/record/diagnostics.ts:23–35 把该行重新作为 YAML 内容解析。对现行 Record 模板将首行改为带尾随空格的 `--- `，或将首行、结束行改为 `--- # note`，parseDesignRecord 与 parseRecordRouting 均准确报出第 1 或第 4 行，却只返回 scope=uncertain、提示和模板，丢失了明确可核实的 `---` 标记。`---oops` 对照保留原文，合法分隔符正常读取，正式模型、候选模型及 Delta 对同样的结束行错误也能定位原始行。src/core/record/workspace.ts:173–176、213–240、277–286 使完整读取、绑定清单和修复候选读取共用这一缺口。应在已确认的分隔符错误处直接保留可核实标记和位置，排除无关注释，真正没有可靠位置时才省略原文。",
+        "WARNING [cli / 按现行格式诊断制品：非法字段值仍须保留格式诊断和修复材料] — Recurs: a20c5fcfbdd7bc7f777a8f8e46bbe61372331366。模型字段的字符串转换问题已修复，Record 更新仍存在同类遗漏。src/core/record/structure.ts:64–72、94–101 在校验前拼接原始身份值或使用 String(field)，src/core/record/document.ts:93–95 的 join 会触发对象转换。独立内存验证中，structure.upsert 的 elements、elementKinds、relationshipKinds 的 identity，以及 relationships 的 source、kind、target 为 `{toString: false}` 时均抛出 TypeError，三个支持 clear 的对象在 clear 数组含该映射时也相同。src/commands/record.ts:33–38 仅为 RecordDocumentError 补充修复材料，因此这些输入只有普通异常。相同非法身份经完整 Record 读取能正常获得字段原文，普通数组型非法身份也能得到结构化错误。该输入形态低频，作为非阻断问题报告。"
+      ],
+      "recordedRevision": 40
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "d3092e6a52f172efb9f8309a59da8f59d655be4a",
+      "result": "PASS",
+      "summary": "独立复核 0acf699453f2a37474dce27d72f24ca9ad405bf0 的两项阻塞与一项警告，三项均已解决。src/core/validation/validator.ts:45–56 为补充 Section 记法诊断复用修复材料生成机制。src/core/record/document.ts:206–227 保留损坏分隔符的可核实标记、行号及不确定性说明。src/core/record/structure.ts:64–76、92–101 在生成身份键前校验结构对象，非法复杂值返回字段级诊断，失败发生于 src/core/record/workspace.ts:327–336 的原件替换之前。独立内存验证通过 90 组 Delta 输入、24 组分隔符输入、81 组非法补丁输入及合法局部更新、冲突拒绝和撤回对照。已核对提交中的 CLI 原件保护测试，受只读约束未执行落盘测试。首尾 v5 review-check 均返回指定基线及同一 HEAD，工作树仅本 Change 的 .quality.json 有已有改动。本意见仅覆盖上述修正及其影响。",
+      "findings": [],
+      "recordedRevision": 41
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "d3092e6a52f172efb9f8309a59da8f59d655be4a",
+      "result": "FAIL",
+      "summary": "累计审查发现两项阻断问题，均涉及 G6、G8 的格式诊断，其中原文范围问题还影响 G7 的 Record。首尾固定 v5 review-check 返回相同基线与 HEAD，工作树仅有允许的 .quality.json 改动。通过只读源码检查、生成工作面检查及内存样本独立复现，未修改项目、Quality、Git 或 dist，未重新运行产生文件的完整测试套件，也未实测 Windows 和 macOS。",
+      "findings": [
+        "CRITICAL [design D4: 优先给出最小可证明相关的原文] — Recurs: be18797a77b1061ae52fde1db7bc83d1bb611caa。此前对未闭合 YAML 集合及引号的修正仍遗漏嵌套集合结束符不匹配的情况。src/core/yaml-diagnostic.ts:32–50 将任意 flow-map-end 或 flow-seq-end 都视为当前集合已闭合。实际输入 `{context: private, extensions: [git}` 中，解析器仍保留 extensions 的序列节点及起始偏移，但该节点因遇到外层 `}` 被排除，随后选中整个外层映射。普通项目配置读取和 config check 的 repair.fragment 均包含无关的 `context: private`。`hooks: {apply.after: [ok], tasks.before: [check}` 也带出前一条 hook。通过 src/core/config-repair.ts:37–56、src/core/yaml-diagnostic.ts:125–133、src/core/model/repair.ts:93–111、src/core/record/diagnostics.ts:23–36 的共享路径，独立内存检查还确认正式模型、Candidate、Delta 的 Element、Kind、View 和关系容器均可带出前置字段，Record 的路由头、完整条目和历史基准也会回显无关值。例如 `{identity: example, nature: normative, content: private, decision: [pending}` 会完整带出 content。仅缺少结束符且没有错误类型的闭合符时，能够正确选择最内层字段。test/commands/config.test.ts:300–316 和 test/core/model/repair.test.ts:171–194 保护了普通未闭合结构及注释隔离，未覆盖这类不匹配结束符。应按当前集合类型核对闭合符，并以解析器保留的最内层相关范围交付诊断。",
+        "CRITICAL [cli / 按现行格式诊断制品: 格式诊断携带可核实的位置] — Recurs: a20c5fcfbdd7bc7f777a8f8e46bbe61372331366。上次修正为重复 YAML 键补充了行号，但其他配置语法及转换失败仍丢弃已经取得的位置。src/core/config-repair.ts:42–70、74–96 仅在重复键分支返回 line，未闭合集合和引号的 start、意外 token 的 syntax.pos、未解析别名的 range 及唯一失败合并源的 start 均未传递。src/core/project-config.ts:279–285 随后输出空 field 和无行号的 CONFIG_UNREADABLE。独立内存检查普通读取及严格检查均复现，第三行 `hooks: [bad`、`hooks: \"bad`、`hooks: *missing` 均只提供片段和文件路径。尤其两条合法 hook 后多出一个 `]` 时，解析器明确给出 [64,65]，诊断却只有 `]`，无法区分文中多个相同字符。对照重复 hooks 键可正确报告第 4 行。test/commands/config.test.ts:269–316、335–347、403–419 主要检查原文与注释隔离，无法发现这些分支的位置丢失。应将已核实的源码起点统一转换为行号并传递给普通读取、检查及其共享消费者，无法定位时继续遵循 D4 的保守边界。"
+      ],
+      "recordedRevision": 42
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "04ac6408daf84b992e345658f3f1928b45c22776",
+      "result": "PASS",
+      "summary": "d3092e6a52f172efb9f8309a59da8f59d655be4a 的两项阻断问题均已解决。src/core/yaml-diagnostic.ts:32–51 按集合类型匹配结束符，嵌套错配时保留最内层相关原文及不确定范围标记。src/core/config-repair.ts:37–97 统一传递可核实的语法、别名和合并错误起始行，无法唯一定位时不猜测。独立执行的 90 项模型与 Record 内存检查及 152 项配置命令文本和 JSON 检查全部通过，覆盖原始复现与相邻行为。首尾固定 v5 review-check 返回相同基线和 HEAD，工作树仅有允许的 .quality.json 改动。未修改项目、Quality、Git 或 dist，未重新运行完整测试套件，未实测 Windows 和 macOS。本结论限于两项修正及其影响，仍需按流程执行新的完整审查。",
+      "findings": [],
+      "recordedRevision": 43
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "04ac6408daf84b992e345658f3f1928b45c22776",
+      "result": "FAIL",
+      "summary": "累计审查发现三项阻塞问题，涉及模型格式诊断的原文边界、配置未知字段校验和活动列表的读取范围。首尾固定 v5 review-check 均通过，HEAD 与基线未变，工作树仅有本 Change 既有的 .quality.json 改动。独立执行了只读源码检查与内存样例验证，未重跑完整测试套件或实测 Windows、macOS。",
+      "findings": [
+        "CRITICAL [design D4: 优先给出最小可证明相关的原文] — Recurs: 0acf699453f2a37474dce27d72f24ca9ad405bf0。此前修正已处理 Record 分隔符，遗漏正式模型、候选模型和 Delta 共用的分隔符诊断。src/core/model/repair.ts:93–103、137–146 在 frontmatter 分隔符损坏时直接截取整行。独立调用 parseSemanticModelFiles、validateCandidateSemanticModel、parseSemanticDeltaFiles，在首尾分隔符中将结束行写为 `--- # private` 或 `---- # private`，三条路径均将无关尾注完整放进 repair.fragment，且没有标注范围不确定。LF、CRLF、裸 CR 均复现。正式模型的损坏起始分隔符也会带出尾注。正常分隔符对照通过，Record 同类样例只返回分隔符。应保留可核实的分隔标记，排除无关尾注，并按裁决 A 标注不确定范围。共享调用见 src/core/model/parser.ts:484–490、536–538，src/core/candidate/validator.ts:353–363，src/core/model/delta.ts:318–340。",
+        "CRITICAL [config-command / Edge Cases and Exception Handling: 未知嵌套字段必须报告错误并退出 1] — src/core/project-config.ts:132–136、303–311、319–330 将整个 git.commitMessage 子树列入忽略名单，超出了 project-config-loading / Edge Cases and Exception Handling 明确列出的 boundary、archive、merge。以有效的其余配置和 `git: {commitMessage: {typo: old.md}}` 在内存中运行当前 config check --json 命令，实际得到 valid=true、退出 0，typo 仅有 IGNORED_CONFIG 警告，缺少该未知字段应有的错误与修复材料。对照 git.commitMessage.archive 正确警告，git.archive.commitMessage.typo 和 git.merge.commitMessage.typo 均正确报 INVALID_CONFIG、退出 1。src/core/config-check.ts:44–49 与 src/commands/config.ts:187–196 依赖上述错误等级，因此不能发现该遗漏。应限定明确退役的子项，继续校验同一容器内的其他字段。",
+        "CRITICAL [list-command / Scope and Non-goals: 仅扫描活动 Change 目录，不扫描 Contract] — src/core/list.ts:92–114 在 --long 或 --json 请求下调用 readFormalSemanticModel，再逐项 compileChange。src/core/change-compiler.ts:62–63 和 src/core/model/formal-state.ts:65–72 实际遍历并解析正式模型。独立只读跟踪 fs.promises.readFile，默认列表及 --changes 均读取 0 个正式 Element 文件，--long 和 --json 各读取了 151 个 .xirang/model/elements/ 文件。JSON 随后因本次自举使用旧 Quality 格式而按预期拒绝，但越界读取在此之前已发生。该路径从早期实现沿用，当前目标明确收窄了读取范围。应从活动 Change 自身取得标题和差量统计，避免列表查询扫描正式 Contract。现有任务统计和 Seal 状态测试无法检出该越界读取。"
+      ],
+      "recordedRevision": 44
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "8608040ebdf069e6098f0b1152a391a0ce9c93b1",
+      "result": "FAIL",
+      "summary": "上次三项发现的原始样例均已通过。模型和 Record 分隔符诊断已排除尾注，活动列表不再读取正式模型。配置修正引入了新的未知字段误判，仍需修正。首尾 v5 review-check 均通过，HEAD 和基线未变，工作树仅有允许的 .quality.json 改动。验证使用只读源码检查和内存样例，未重跑完整测试套件。",
+      "findings": [
+        "CRITICAL [config-command / Edge Cases and Exception Handling: 未知嵌套字段必须报告错误并退出 1] — Recurs: 04ac6408daf84b992e345658f3f1928b45c22776。原始 git.commitMessage.typo 已正确拒绝，但修正引入了新的回归。src/core/project-config.ts:132–136、291–296、320–331 将 YAML 键路径用点拼接后匹配退役名单，致使单个含点键与真实嵌套字段混同。独立运行 config check --json，`git: {commitMessage.archive: old.md}`、`git: {commitMessage.merge: old.md}`、`git: {commitMessage.boundary: old.md}` 均返回 valid=true、退出 0，仅有 IGNORED_CONFIG。相同输入在 04ac6408 的校验器均返回 INVALID_CONFIG 并附对应原文。对照真实嵌套的三个退役字段仍正确告警，真实嵌套的 typo 和 git 下的单键 merge.strategy 均正确报错。相同拼接机制也会把含点键误认成 git.archive.commitMessage.convention、git.merge.commitMessage.convention 和 git.merge.messageFrom。应按 YAML 实际键段匹配退役名单和历史容器，保留字段显示路径与源码定位。test/commands/config.test.ts:601–613 仅覆盖真实嵌套的退役字段与未知同级字段，无法检出该回归。"
+      ],
+      "recordedRevision": 45
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "05f46063f84c82e3c0a8005da2b0ca9985846e4a",
+      "result": "PASS",
+      "summary": "8608040ebdf069e6098f0b1152a391a0ce9c93b1 的配置字段误判已修复。src/core/project-config.ts:317–339、375–386 按 YAML 实际键段匹配退役字段、历史容器和不兼容字段，src/core/config-check.ts:14–28 按实际键段判定有效值来源。独立执行 72 项 config check/project 组合验证及混合字段验证，确认含点未知键正确报错并保留对应原文，真实嵌套退役字段仍按规定告警，同名合法字段的显式值、默认值和回退来源均正确。test/commands/config.test.ts:601–634 已覆盖本次回归。复审前后 HEAD 一致，未发现受影响行为的新缺陷。",
+      "findings": [],
+      "recordedRevision": 46
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "05f46063f84c82e3c0a8005da2b0ca9985846e4a",
+      "result": "FAIL",
+      "summary": "累计 Change 审查发现两处阻塞问题。Delta 写回允许坏字节转成替换字符后进入持久化路径，审阅投影会静默遗漏读取失败的已有 Plan 文件。固定 v5 CLI 首尾检查均通过，HEAD 未变化，工作树仅有本 Change 已允许的 Quality 文件改动。TypeScript 类型检查通过。独立行为验证在 Linux 的禁止磁盘写入环境中完成，未实测 Windows、macOS 或运行需要创建临时项目的全套测试。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：解码失败保留可核实原始字节并保护写回原件] — src/commands/delta.ts:12–16 将 stdin 字节直接用非严格 UTF-8 解码，src/core/expected-model-writeback.ts:114–130、145–170 随后把替换字符当成合法目标内容编译并请求原子替换。独立运行 HEAD 的注册命令，以当前 status-command 的完整目标文本和内存中的合法任务清单为输入，分别在 definition 和 Section 正文插入 0xff，两次均退出 0，拦截到向原 Delta 路径写入含 U+FFFD 内容的替换请求。相同坏字节置于不支持修改的 identity 时仅返回 ignoredChanges，未请求替换。已禁用磁盘写入，未实际改动文件。正式及 Delta 文件读取已在 src/core/model/parser.ts:630–651 严格核实字节，Quality 输入也已在 src/commands/quality.ts:121–139 拒绝坏字节。写回入口应在解码前拒绝非法 UTF-8，按 D4 提供失败原始字节、提示和当前模板，保留原 Delta。test/core/expected-model-writeback.test.ts:44–82、169–178 覆盖合法文本和解析失败，不能识别解码时已丢失的字节。Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前修正覆盖模型文件解码，遗漏同一保证下的目标文本写回入口。",
+        "CRITICAL [cli / 提供 Neovim Change 审阅投影：实际存在的 Plan 文件必须完整交付] — src/core/change-plan.ts:34–40、67–78 对所有被拒绝的读取结果直接 continue，连权限错误也与文件不存在一起省略。src/core/change-compiler.ts:424–435 因此没有收到错误，src/commands/show.ts:49–59、79 继续交付 valid: true 的不完整投影。独立调用 HEAD 的 ShowCommand.execute，分别对实际存在的 proposal.md、design.md、tasks.md 模拟 EACCES，三次均退出 0、stderr 为空、plans 缺少对应文件。对照任务文件确实不存在时正常省略，坏字节时已正确退出 1 并交付 base64 修复材料。src/core/view.ts:353–359、381–385 共用同一读取机制，也无法保留该读取失败。应只对真正缺失的文件执行省略，其他读取失败保留文件名与原因，避免报告完整有效的投影。权限问题不应附格式修复模板。test/commands/show.test.ts:38–71 的坏字节及正常投影检查无法检出读取操作本身失败的情况。Recurs: d17f16268780d21b8c2e7a6a2bdd2c8449947af1。此前修正处理了解码失败，但原先吞掉读取异常的机制仍在。"
+      ],
+      "recordedRevision": 47
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "ac0bc6ebcc8e7a75cbc33dd91ce4fe98ea2baf6f",
+      "result": "PASS",
+      "summary": "05f46063 的两项 CRITICAL 均已解决。src/commands/delta.ts:15–32 在写回前严格校验 UTF-8。独立探针确认 definition、Section 正文和 identity 中的非法字节均返回 INVALID_INPUT、准确的原始行 base64 及修复材料，且未请求写入或替换原件。合法编码的 U+FFFD 可正常写回。src/core/change-plan.ts:36–42、69–88 区分缺失、链接、读取失败和解码失败。对三个 Plan 文件分别模拟 EACCES、EIO、目录、非法编码、缺失及链接，确认读取失败阻止有效审阅输出，可读文件保留，权限错误不附格式修复材料，链接目标未被读取。活动 Change 发现仍要求 proposal.md 为普通文件。列表两种输出均报告读取失败。类型检查通过，首尾快照一致，仅有本 Change 的 .quality.json 原有改动。沿用 D4 A、D2 B 和 D6 自举边界。只读探针在 Linux 执行，未实测 Windows 或 macOS。",
+      "findings": [],
+      "recordedRevision": 48
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "ac0bc6ebcc8e7a75cbc33dd91ce4fe98ea2baf6f",
+      "result": "FAIL",
+      "summary": "完整累计审查发现两处阻塞性 YAML 诊断缺陷，均在已确认的 D4 选择 A 范围内。项目配置可能回显无关内容，Record 及模型多文档错误可能错指正常文档。任务进度、受审快照、意见写入、Opt 与 Seal 的主要路径未发现新增阻塞问题。首尾 v5 检查均通过，HEAD 未变，工作树仅有本 Change 原已修改的 .quality.json。TypeScript 无输出类型检查通过。本次未重跑需要写入的集成测试，未在 Windows、macOS 实机验证。",
+      "findings": [
+        "CRITICAL [design D4: 优先给出最小可证明相关的原文，错误输出不得附无关配置] — Recurs: d3092e6a52f172efb9f8309a59da8f59d655be4a。此前修正覆盖未闭合集合、引号及重复键，仍遗漏解析器返回跨行范围的语法错误。src/core/config-repair.ts:48–57 对其他语法错误直接截取 syntax.pos 的整个区间。独立在 HEAD 源码上以 `hooks: {}\\n---\\n# personal\\ncontext: private\\n` 调用 loadProjectConfig 和 checkProjectConfig，两者的 CONFIG_UNREADABLE 均将第二份文档连同注释及 context 原样放入 repair.fragment，未标注不确定范围。CRLF 同样复现。`hooks: [\\n - foo # personal\\n - bar # personal2\\n ]` 的 BLOCK_IN_FLOW 错误也带出两条注释。解析器已提供第二份文档的起始偏移或非法块的起始标记，应只保留可核实的相关标记或最小范围。对照普通未闭合 `hooks: [bad` 能排除后续注释并标注 uncertain，非法 hook 数组成员也能单独定位。共享入口见 src/core/project-config.ts:255–288、365–386，src/core/config-check.ts:8–15，src/commands/config.ts:118–127、182–196，src/core/setup.ts:460–471，src/core/update.ts:82–90。现有 test/commands/config.test.ts:239–410 对已列出的错误形态有保护，但无法检出该跨行回显。",
+        "CRITICAL [cli / 按现行格式诊断制品: 诊断位置和原文必须可核实地对应实际格式错误] — Recurs: d3092e6a52f172efb9f8309a59da8f59d655be4a。此前定位修正遗漏 YAML 多文档情形。src/core/yaml-diagnostic.ts:113–146 用 logLevel: 'silent' 重新解析证据，实际读取使用 src/core/model/frontmatter.ts:39–46 的 logLevel: 'error'。独立对比相同输入 `relationships: []\\n---\\n# personal\\nrelationships: []\\n`，前者没有 errors，后者明确返回 MULTIPLE_DOCS、起始偏移 18。结果 parseSemanticModelFiles、parseSemanticDeltaFiles 和 validateCandidateSemanticModel 都将诊断定位为第 1 行 `relationships: []`，而实际不支持的第二份文档从第 2 行开始。Record 正文同样把多文档错误指向第一份映射，见 src/core/record/diagnostics.ts:23–36、src/core/record/document.ts:248–262。标注 uncertain 不能使第一份正常文档成为第二份文档错误的可靠原文。应保留首次解析可核实的错误起点，只引用相应分隔标记或有依据的最小范围。正式及候选模型和 Delta 的共享路径见 src/core/model/parser.ts:380–397、536–538，src/core/model/delta.ts:336–340，src/core/model/repair.ts:93–112，src/core/candidate/validator.ts:352–363。对照 BLOCK_IN_FLOW、未闭合集合和重复键能够定位相关节点，未观察到相同错指。"
+      ],
+      "recordedRevision": 49
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "513bcddd69cafb1beabb33843d0c76087387f743",
+      "result": "FAIL",
+      "summary": "原有两项失败用例均已修复。配置诊断不再带出无关文档和注释，Record、正式模型、Candidate 和 Delta 能正确定位第二份 YAML 文档。相邻语法错误检查发现，共用诊断逻辑仍会丢弃解析器精确定位的缩进制表符，模型 frontmatter 还会丢失行号。类型检查通过，复核前后 HEAD 一致。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：优先给出最小可证明相关的原文] — TAB_AS_INDENT 已有精确源码区间，诊断仍丢失原文。以 `hooks:\\n\\tapply.before: [hello]` 为例，解析器明确定位到 [7,8) 的制表符。src/core/yaml-diagnostic.ts:76–82 对该片段执行 trimEnd()，将区间收缩为空，src/core/config-repair.ts:40–49 和 src/core/yaml-diagnostic.ts:155–165 也会裁掉纯空白片段。LF 和 CRLF 下均复现，config project、config check、Record 头部及正文、正式模型、Candidate 和 Delta 的关系文件都缺少错误原文。后三种模型入口的 frontmatter 还会丢失可核实的文件行号，因为 src/core/model/repair.ts:103–112、142–143 仅在 fragment 非空时传递行号。应保留解析器明确指向的制表符及其文件行号。原有 MULTIPLE_DOCS、BLOCK_IN_FLOW、未闭合结构、重复键和相邻注释用例均通过，当前新增测试未覆盖纯空白错误标记，搜索 `rg -n 'TAB_AS_INDENT|tab.indent|tab as indent|制表符' test/commands/{record-json,config}.test.ts test/core/model/repair.test.ts` 无结果。Recurs: ac0bc6ebcc8e7a75cbc33dd91ce4fe98ea2baf6f。该提交已有裁掉纯空白错误原文的逻辑，属于前次审查遗漏的同一保证缺陷。"
+      ],
+      "recordedRevision": 50
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "30e877eaf5f934b0690ee929bf0f9e320ebbe1d9",
+      "result": "PASS",
+      "summary": "513bcddd 的 TAB_AS_INDENT 原文及行号丢失问题已修复。src/core/yaml-diagnostic.ts:76–101 统一保留解析器定位的空白标记，src/core/model/repair.ts:105–112、142–143 正确传递文件行号。只读运行验证覆盖配置读取与检查、Record 头部及正文、正式模型、Candidate 和 Delta，确认连续制表符、混合空白及不同换行下的诊断符合 D4 A，原有多文档、非法块、未闭合结构和注释隔离行为保持。类型检查通过。首尾核查的基线与 HEAD 均一致，仅本 Change 的 .quality.json 存在已有改动。验证使用 Linux 下的内存样本，未运行完整 CLI 测试套件或其他操作系统。",
+      "findings": [],
+      "recordedRevision": 51
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "30e877eaf5f934b0690ee929bf0f9e320ebbe1d9",
+      "result": "FAIL",
+      "summary": "已按固定 v5 CLI 核对完整累计 Change，首尾基线与 HEAD 一致，工作树仅有本 Change 的 .quality.json 既存变动。任务进度、受审快照、实施检出写入核对、独立意见与 Opt/Seal 关联的主要路径已有实现及回归证据。仍独立复现两项 D4 格式诊断缺陷，涉及 Record 分隔符缺失时的原文保护和 Delta 写回失败时的来源定位及受控修复用法。本次只读复现运行于 Linux，未实测 Windows、macOS 或重跑全套测试。",
+      "findings": [
+        "CRITICAL [design D4: 无可靠位置时不从相邻内容猜测 Record 原文] — Recurs: ef378c105a3312d4e2a96cf35f036bf3c0ab716d。此前修正处理了基准块缺失时误引末行的问题，遗漏了 frontmatter 结束分隔符缺失的同类回退。src/core/record/document.ts:220–223 在找不到结束分隔符且没有可识别的 schemaVersion 行时直接选择文件末行，src/core/record/diagnostics.ts:23–35 将该行重新解释为 YAML 修复材料。使用现行模板的前三行，随后接 context: change、entries、identity 和末行 content: private，省略结束分隔符及 schemaVersion，独立调用 parseDesignRecord 得到缺少结束分隔符的错误，却引用 content: private。该字段与分隔符缺失没有可核实关联，uncertain 标记不能使其成为相关原文。同一输入经 src/core/record/document.ts:302–310 的 parseRecordRouting 只截取不含换行的首行，反而报告缺少实际存在的起始分隔符。LF、CRLF、裸 CR 均复现。末尾增加换行时完整读取不再带出正文，但路由诊断仍错误。正常分隔符及存在可识别 schemaVersion 的对照正确。完整读取、绑定清单及修复候选分别经 src/core/record/workspace.ts:173–176、213–240、277–286 使用这些路径。test/commands/record-json.test.ts:238–251 仅覆盖仍以 --- 开头的损坏标记，无法检出整个结束标记和可靠正文边界均缺失的情况。应保留真实错误、提示、模板和受控用法，无法定位时省略无关原文。",
+        "CRITICAL [cli / 按现行格式诊断制品: 受控写入的格式错误须标明实际失败来源并附合法入口用法] — Recurs: 05f46063f84c82e3c0a8005da2b0ca9985846e4a。此前修正补齐了 Delta 写回 stdin 解码错误，遗漏了同一入口解码成功后的格式错误。独立在禁止文件写入的 Node 进程中加载 HEAD 的注册命令，调用 delta writeback status-required-corrections --source elements/apply.md --json。stdin 含 definition: 21 或空标题 ### Section: 时均退出 1 并返回正确片段，却将第 4 行或第 7 行定位到 elements/apply.md，实际失败内容仅存在于 stdin。未闭合的 definition: [bad 正确标为 stdin，但这三种格式错误均没有合法写回用法。对照的非法 UTF-8 输入正确标为 stdin，提供原始字节、当前模板和 delta writeback 用法。src/core/expected-model-writeback.ts:114–127 在解析字段及正文时把磁盘 sourcePath 传给 parseUnit，src/commands/delta.ts:17–32 仅在解码失败分支追加受控用法，后续直接转发诊断。test/core/expected-model-writeback.test.ts:71–87 对坏字节检查了来源及用法，198–207 对合法 UTF-8 的错误只检查拒绝和原件保持，因而允许错误定位及缺失用法通过。应区分提交的目标文本与磁盘上的 Delta 源文件，并使受控写回输入的所有格式失败路径具备对应修复用法。"
+      ],
+      "recordedRevision": 52
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "e406b8a3aed942a5282d5f199b9e860f0c873c10",
+      "result": "PASS",
+      "summary": "已重读 30e877eaf5f934b0690ee929bf0f9e320ebbe1d9 至受审 HEAD 的完整差异，两项原始 FAIL 均已修复。Record 完整与路由读取在缺少结束分隔符及可靠正文边界时均保留真实错误和修复用法，省略无关原文，60 项检查通过，覆盖 LF、CRLF、裸 CR 及相邻正常和损坏标记。Delta 写回的解码、声明、正文及多项格式错误均准确定位到 stdin，提供受控写回用法，原件字节保持不变，合法无变更输入仍静默成功。首尾 v5 检查的基线和 HEAD 一致，工作树仅有本 Change 的 .quality.json 既存变动。此次仅在 Linux 执行只读增量复测，未发现受影响行为回归。",
+      "findings": [],
+      "recordedRevision": 53
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "e406b8a3aed942a5282d5f199b9e860f0c873c10",
+      "result": "FAIL",
+      "summary": "已独立审查 G1–G8 的累计变更及已登记修正。固定 v5 CLI 首尾检查均通过，基线与 HEAD 一致，工作树仅有获准的 Quality 文件改动。TypeScript 内存编译无错误，185 个 JavaScript 输出与现有 dist 一致。确认 Delta 写回在候选编译阶段仍丢失输入来源和受控修复用法，阻断通过。未执行落盘操作或跨平台实测。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 受控写入的格式错误须标明实际失败来源并附合法入口用法] — Recurs: 30e877eaf5f934b0690ee929bf0f9e320ebbe1d9。此前修正覆盖了 stdin 解码及直接解析失败，遗漏了解析成功后由候选编译发现的格式错误。src/core/expected-model-writeback.ts:18–23、121–135 仅为 INVALID_INPUT 补充写回用法，153–160 将提交文本转换为候选 Delta 后直接返回编译诊断。独立在禁止文件写入的 Node 进程中调用实际 delta writeback 命令，将 tasks-document 完整目标文本第 78 行开始的 Key Acceptance Cases 正文改为缺少规范关键词的内容，实际返回 SECTION_NO_NORMATIVE_KEYWORD，路径为 elements/tasks-document.md、第 20 行，模板含 ## ADDED Sections，且没有写回用法。status-command 同样将输入第 26 行错报为 Delta 第 27 行。换用内存中的合法任务清单后，缺规范关键词、空正文及重复 Acceptance Case 均复现，排除了本 Change 自举任务格式的影响。直接非法 definition、空 Section 标题均正确定位 stdin 并附写回用法，未改动的目标正常返回。test/core/expected-model-writeback.test.ts:71–105、215–224 已保护直接解析失败及无效目标拒写，但后者只检查错误码和原件，无法检出错误来源、行号及模板。应将由本次输入引起的候选格式错误关联回 stdin 的实际源码结构，交付完整目标模板和受控写回用法，保留其他真实制品各自的来源。",
+        "CRITICAL [cli / 按现行格式诊断制品: 写操作前置读取遇同一格式错误时同等交付位置] — src/core/expected-model-writeback.ts:157–160 直接拼接 TaskStructureIssue，而 src/core/parsers/task-structure.ts:74–78 的原始 issue 只有 line，没有 path，通常由消费端补充 tasks.md。独立使用合法目标微调和仅含一条旧修正行的内存任务清单，写回返回 INVALID_TARGET，唯一诊断为 malformed-correction、line 6，保留原文和模板却没有文件路径。实际 CLI 读取受审 Change 的旧修正行时亦如此。普通送审经 src/core/parsers/task-structure.ts:240–247 明确标出 tasks.md，状态查询经 src/commands/artifact-workflow.ts:67–74 同样保留路径。写回需为任务诊断补齐真实来源，避免调用者将第 6 行误认作 stdin 或目标 Delta 的位置。"
+      ],
+      "recordedRevision": 54
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "33dc8658f27f311180f13ec598ed116d76e83c1b",
+      "result": "FAIL",
+      "summary": "两项原始复现均已通过。候选 Contract 格式错误现在可以定位到 stdin 原文，任务错误也保留了 tasks.md 路径。但混合编辑时，被忽略的 entity 字段仍能导致错误的原文定位和修复模板。只读复测覆盖了实际 CLI、合法任务清单及混合错误，前后 Review 检查确认 HEAD 未变。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：候选 Contract 格式错误须定位到实际错误原文并提供正确模板] — Recurs: e406b8a3aed942a5282d5f199b9e860f0c873c10。此前修正尚未完整覆盖混合编辑。按 cli / 写回 Neovim 的目标模型微调，同次提交中不支持的声明字段应被忽略。实际使用 delta writeback 提交完整 tasks-document 文本，将 entity 改为 element-kind，同时将第 78 行 Key Acceptance Cases 正文改为缺少规范关键词的内容，返回的 SECTION_NO_NORMATIVE_KEYWORD 却指向 stdin 第 2 行，片段为声明字段，模板为 element-kind，缺少完整目标的 ## Specification。status-command 第 26 行同样错报为第 2 行。两种目标的空正文和重复 Acceptance Case 也复现；仅修改 entity 时 CLI 明确返回 ignoredChanges 中的 entity。保留原 entity 或同时修改 identity、kind、parent 时定位正确，写回用法及独立的 tasks.md 路径也正确。src/core/expected-model-writeback.ts:133–136 使用既有声明解析受支持内容，src/core/change-compiler.ts:426–432 随后将未经处理的 stdin 交给修复定位器，src/core/model/repair.ts:40–57、81–89 再根据被忽略的 entity 选择元模型模板并跳过 Contract 定位。test/core/expected-model-writeback.test.ts:144–174 只使用原始声明，无法检出这项回归。应依据已确认的目标 Element 身份选择修复类型，同时保留 stdin 原始文本用于源码定位。"
+      ],
+      "recordedRevision": 55
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "f2ac3a28757ccfd9eebed7d37a05b4b0626982b2",
+      "result": "PASS",
+      "summary": "33dc8658 所报混合编辑缺陷已修复。写回按实际目标选择诊断类型，被忽略的 entity 不再影响解码、直接解析或候选编译的原文定位和模板。20 个只读 CLI 用例均通过，覆盖非法字节、声明及正文错误、重复验收案例、CRLF 和声明行数变化。原失败用例准确定位至 stdin 第 78 行和第 26 行。内存复测确认有效微调保留受支持内容，受控写回用法及独立的 tasks.md 第 6 行诊断均正确。首尾检查确认 HEAD 一致，工作区仅有允许的既有 .quality.json 改动。",
+      "findings": [],
+      "recordedRevision": 56
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "f2ac3a28757ccfd9eebed7d37a05b4b0626982b2",
+      "result": "FAIL",
+      "summary": "已按该提交的 Expected Semantic Model 独立审查累计变更，首尾 workspace review-check 均确认同一 HEAD。发现两项阻断问题，分别涉及 YAML 合并字段的诊断原文范围和非法跳过目标的归档确认。TypeScript 内存编译无诊断，185 个 JavaScript 输出与现有 dist 一致。已在 Linux 上进行只读复现，未执行实际归档移动、写入型测试或 Windows/macOS 验证。审查期间仅观察到既有的 .quality.json 工作区修改，未修改任何文件。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 以解析器可核实的最小字段范围交付原文] — YAML 1.1 合并字段已经成功解析且具有可核实的原文节点，诊断仍回退到整个父映射，披露无关内容。只读复现中，带有 %YAML 1.1 和文档起始标记的 Record 使用 entries: [{identity: a, nature: normative, <<: {decision: wrong}, content: PRIVATE}]，读取、创建输入规范化及 entries.upsert 更新均返回包含 content: PRIVATE 的整条映射并标记 uncertain，预期仅交付 decision: wrong。正式模型、Candidate 和 Delta 的 relationships 项使用 {source: a, kind: uses, <<: {target: [wrong]}} 时也返回整条映射，预期仅交付 target: [wrong]。src/core/yaml-diagnostic.ts:135–159、163–187 按直接键查找字段，未追踪合并来源，因而将有效的合并字段视为缺失。相关调用见 src/core/record/document.ts:133–154、251–258，src/core/record/diagnostics.ts:23–36，src/core/model/parser.ts:423–432，src/core/model/repair.ts:105–115。对照检查确认直接非法字段和显式覆盖产生的非法字段能够精确定位，合法覆盖不报错，项目配置中的同类合并字段也能通过 src/core/config-repair.ts:90–132 精确定位。现有验证无法排除共享诊断路径遗漏合并来源的回归。Recurs: be18797a77b1061ae52fde1db7bc83d1bb611caa。先前修正覆盖了直接字段及配置路径，共享诊断路径仍遗漏此类可解析输入。",
+        "CRITICAL [change-archive / Business Logic: 普通目标只有完成或合法跳过才免除未完成确认] — 普通目标写作 - [-] G1: windows，具备 Contract 和 Verify 但缺少 Skip 理由时，任务解析器明确报告 invalid-disposition，进度结果却仍为 valid: false、skipped: 1、remaining: 0。src/core/parsers/task-structure.ts:175–182、206–213 在跳过理由不合法时仍保留该复选框，src/utils/task-progress.ts:16–20、29–41 继续将其计为已跳过。src/core/archive.ts:331–355 的默认归档和 --quick 路径仅检查 remaining，忽略 valid，因此在其他归档条件满足且未指定 --yes 时均可绕过未完成确认，继续进入 move(prepared)。同一机制也影响带有未完成子项的已完成目标，以及合法 G1 旁存在无法纳入统计的待办 G02 的情形。只读对照确认合法跳过目标无需确认，普通 [ ] G1 正确产生 remaining: 1，缺失 tasks 和 abandon 的既有处理未受此机制影响。test/core/archive.test.ts:1156–1199 覆盖合法跳过与普通待办，无法发现非法跳过被当作完成的回归。该结论由实际进度结果及归档调用路径共同支持，未执行有移动副作用的归档操作。"
+      ],
+      "recordedRevision": 57
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "cedb16910e4e2d593a44d13b0fc149a123e9d4f8",
+      "result": "FAIL",
+      "summary": "两项原始失败均已修正。Record 和模型关系的合并字段诊断不再泄露同级内容，默认和 quick 归档均要求对无效清单明确确认，--yes 保留警告。按重新裁定的 D4 复审发现一项阻断回归，YAML 转换失败时仍可能虚报错误行号。一次性 Agent 实验证实可按需取得模板、修复配置和创建记录，并在历史基线缺失时保留原件、询问用户。首尾 review-check 确认同一 HEAD。TypeScript 内存编译无诊断，184 个 JavaScript 输出与 dist 一致。未执行实际归档移动或 Windows、macOS 实机验证，审查未修改文件。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 没有可靠位置时报告实际错误，不猜测字段或伪造位置] — Recurs: be18797a77b1061ae52fde1db7bc83d1bb611caa。D4 已取消最小片段及回显要求，仍明确禁止虚报位置。本次替换共享 YAML 诊断逻辑后出现位置回归。实际使用当前 checkout 的 record create，输入前三行为 schemaVersion、context、entries，第 4 行条目含 decision: *unknown，文本与 JSON 均报告 stdin:1。读取持久化 Record 时，实际第 11 行的同类错误被标为第 5 行，元数据和历史基线也分别错指所在映射首行。更新输入的第 5 行非法别名或 YAML 1.1 非法合并源 <<: 22 均被标为第 3 行。正式模型、Candidate 和 Delta 的关系容器及声明同样复现，例如第 4 行 target: *unknown 被标为第 1 行。src/core/yaml-diagnostic.ts:4–12 在转换异常没有 pos、没有语法错误且字段路径为空时执行 document.getIn([], true)，取得根映射并将其起始行当作错误行。src/core/record/diagnostics.ts:23–34、src/core/record/document.ts:206–228、248–263、src/core/model/repair.ts:64–81 和 src/core/model/parser.ts:380–395 共同传递该错误位置。直接非法字段、具有明确偏移的缩进语法错误及原始合并字段泄露样例均通过对照检查。现有合并字段回归测试 test/core/model/repair.test.ts:9–16、test/commands/record-json.test.ts:60–75 能检出同级内容泄露，无法检出无定位信息的转换异常被错误标到根节点。应仅传递可核实的位置，无法取得时省略行号，保留来源、实际错误、提示和模板获取方式。"
+      ],
+      "recordedRevision": 58
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c9f36761b919f08d743de94a6a12d8d3a44495a5",
+      "result": "FAIL",
+      "summary": "共享 YAML 定位函数已修正根节点误报。Record 创建、更新、完整读取、路由读取及正式模型、Candidate 模型分区、Delta 的直接检查共 126 项通过，涵盖无偏移转换错误、可靠字段与语法位置、相邻文档边界和三种换行。但 Candidate 随附 Build Record 的诊断仍虚报第 1 行。首尾 review-check 确认同一 HEAD。TypeScript 内存编译无诊断，184 个 JavaScript 输出与 dist 一致。验证使用 Linux 和内存文件样本，未执行实际提升或写入，未修改项目文件。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 没有可靠位置时报告实际错误，不猜测字段或伪造位置] — Recurs: cedb16910e4e2d593a44d13b0fc149a123e9d4f8。此前修正解决了共享解析器的根节点回退，遗漏了 Candidate 随附 Build Record 的诊断包装。独立通过当前 checkout 的 runCli 执行 candidate validate 及其 --json 模式，使用其余制品均合法的内存样本。合法 Record 对照退出 0。将 records/source.md 第 11 行 decision 改为 *unknown 后，直接解析正确省略行号，Candidate 文本诊断却显示 candidate:records/source.md:1，JSON 同时给出 location={line:1,column:1,offset:0}。非法 YAML 合并源、元数据与历史基线中的未解析别名、缺失且无法确定边界的结束分隔符均复现。存在可靠位置时也发生冲突，第 11 行非法字段、缩进错误、坏字节及第 18 行第二份 YAML 文档均在消息中保留正确行号，外层仍标第 1 行。src/core/candidate/validator.ts:79–90、324–337、404–408 为 CANDIDATE_RECORD_SOURCE 无条件添加默认文件起始位置，src/commands/candidate.ts:114–116 和 src/utils/output.ts:19–26 将该位置交付给调用方，提升前置检查也通过 src/core/candidate/promotion.ts:203–216 使用相同格式化路径。test/commands/candidate-validate.test.ts:157–181、212–223 验证了有效快照、拒绝无效输入与原件保护，未检验包装后的错误位置。应避免为 Record 解析异常添加默认起始位置，保留实际可核实的定位信息，无可靠位置时仅报告来源、原因和适用修复指引。"
+      ],
+      "recordedRevision": 59
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "a040ae30871500366b6657aecaffbc08dd89f14e",
+      "result": "PASS",
+      "summary": "已确认 c9f36761b 报告的 Candidate 随附 Build Record 默认起始坐标问题得到修正。src/core/record/diagnostics.ts:6–18、30–39 独立保存错误原因和可核实行号，src/core/candidate/validator.ts:79–81、314–330 仅传递实际取得的位置。校验与提升前置检查的文本及 JSON 输出均通过验证，未解析别名、非法合并源和缺失边界不再虚报坐标，字段、语法、坏字节及多文档错误保留可靠位置。合法 Candidate 正常返回 digest，无效输入在写入前被拒绝。226 项只读检查全部通过，TypeScript 内存编译无诊断，184 个 JavaScript 输出与 dist 一致。首尾 review-check 确认同一 HEAD。验证使用 Linux 和内存文件及写锁样本，未执行真实提升事务或跨平台实机验证。审查未修改项目文件。",
+      "findings": [],
+      "recordedRevision": 60
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "a040ae30871500366b6657aecaffbc08dd89f14e",
+      "result": "FAIL",
+      "summary": "首尾 review-check 均确认 HEAD 为 a040ae30871500366b6657aecaffbc08dd89f14e。累计审查覆盖 G1–G8、修正清单、生成工作面和 D1–D6。任务与送审门禁、独立意见写入、配置保护及 Record 原件保护已有相应实现与回归证据。仍复现三项 D4 诊断缺陷，涉及坏字节位置、已有精确位置的传递和 Record 修复候选的实际来源。Linux 日志合计 2954 项通过、2 项跳过。未实测 Windows、macOS，未执行真实归档、提升或写入。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 没有可靠位置时报告实际错误，不猜测字段或伪造位置] — Recurs: c9f36761b919f08d743de94a6a12d8d3a44495a5。此前修正消除了随附 Record 的默认坐标，遗漏了 Candidate 规范文本的 UTF-8 分支。src/core/artifact-repair.ts:5–14 只能确定损坏行及行首偏移，src/core/candidate/validator.ts:123–128 却将其作为错误所在的 column:1 和 offset。只读内存样本通过实际 runCli 执行 candidate validate --json，build.md 字节为 scope\\nABC\\xff\\n 时，非法字节在偏移 9，诊断返回 line:2、column:1、offset:6，指向合法的 A。坏字节恰在行首时结果正确。分区模型和随附 Record 在 src/core/candidate/validator.ts:249–256 分流，未经过这一伪造坐标的分支。test/commands/candidate-validate.test.ts:512–526 只覆盖坏字节在行首的情况。应只给出已证实的行号，或取得真实的失败列和字节偏移。",
+        "CRITICAL [cli / 按现行格式诊断制品: 文本和结构化诊断保留解析器已有的可靠位置] — Recurs: 1ce3c12ba5322921b5b2904df3859bde58758b1d。此前补齐了若干下游入口的行号，仍有精确位置在输出时丢失。src/core/candidate/validator.ts:83–110、130–135 已算出规范文本错误的行列和字节偏移，src/utils/output.ts:19–27 的共享格式化却只保留行号。实际 runCli 的只读内存样本 build.md 为 scope 后两个空格和换行时，candidate validate --json 正确返回 line:1、column:6、offset:5，文本仅显示 candidate:build.md:1。src/commands/candidate.ts:113–116 以及 src/core/candidate/promotion.ts:209–215、src/commands/candidate.ts:125–135 表明普通校验文本和提升前置失败的文本、JSON 都经过这一降级，后者仅把消息再编码为 JSON。类似地，src/core/model/parser.ts:380–395 已取得关系 YAML 语法错误的确定偏移，src/core/yaml-diagnostic.ts:4–8 和 src/core/model/repair.ts:66–79 只投影行号。内存中同一行重复 source 键的正式模型和 Delta 均丢失解析器给出的偏移 40。普通错误行号、Candidate 校验 JSON 的规范文本坐标以及无可靠位置时省略坐标的对照成立。test/commands/candidate-validate.test.ts:529–566 检查内部诊断或 JSON，无法检出文本及提升出口丢失精度。未执行真实提升。",
+        "CRITICAL [cli / 按现行格式诊断制品: 受控写入的格式错误须标明实际失败来源] — Recurs: e406b8a3aed942a5282d5f199b9e860f0c873c10。此前修正覆盖 Delta 写回，遗漏了 Record 完整修复候选。src/commands/record.ts:109–122 在解码时知道 --from 路径或 stdin，但传给 repairRecord 的只有文本。src/core/record/workspace.ts:277–286 解析候选时统一改用 `${filename} candidate`，输出无法辨认实际来源。通过禁止磁盘写入的内存文件和锁替身调用实际 runCli，向 r.md 分别从 replacement.md 和 stdin 提交 decision 非法的完整候选，两者均返回 r.md candidate:11，未标明 replacement.md 或 stdin。行号、错误字段、修复提示和模板可用，原件未改。解码错误以及 create/update 的输入来源由 src/commands/record.ts:27–38、120 正确保留。test/commands/record-json.test.ts:380–399 检查候选模板和拒绝写入，未断言候选来源，因此两种输入被混同仍可通过。"
+      ],
+      "recordedRevision": 61
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "af8db4efa969dfa86559c8206f92ad37b14521df",
+      "result": "PASS",
+      "summary": "已独立复查 a040ae30871500366b6657aecaffbc08dd89f14e 的三项 FAIL 及受影响路径，全部解决。Candidate UTF-8 解码失败只报告可靠行号。规范文本及 YAML 诊断保留已有行列和原文件字节偏移，覆盖文本、JSON、Candidate 提升前置检查及正式模型、Delta、Record 的相关读取路径。Record 修复候选在解码和格式校验失败时均正确标明文件路径或 stdin。原失败样本和相邻对照均通过，未发现本批修正引入的阻塞问题。首尾 review-check 确认 HEAD 不变。Linux 验证日志合计 2960 项通过、2 项跳过。本次未实测 Windows、macOS 或执行真实提升与写入。",
+      "findings": [],
+      "recordedRevision": 62
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "af8db4efa969dfa86559c8206f92ad37b14521df",
+      "result": "FAIL",
+      "summary": "完整审查发现一项阻断问题。REMOVED 单元的格式校验丢失了可确定的错误字段位置。任务进度、受审检出、独立意见、Opt 与 Seal、Record 修复和配置保护未发现其他阻断问题。首尾 review-check 返回相同 HEAD。核对了 Linux 验证日志和一次性 Agent 对照证据，未在 Windows 或 macOS 实机复验。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：保留解析器已有的可靠位置] — Recurs: d9fa062a37eba47a7cfbeef8997c665a6fa80642。此前修正的位置保证在移除片段回显时发生回归。src/core/model/delta.ts:84–89、111、244 的 checkRemovedContent 逐项识别不允许的字段，却用 some 将结果缩减为布尔值，未传递已识别的字段路径。src/core/model/repair.ts:67–86 因此无法使用现有 YAML 定位机制。独立验证 element-declaration、element-kind、relationship-kind、authored-view 的 REMOVED 单元在第 5 行分别多出 kind、contract、targetKinds、include 时，LF、CRLF、CR 共 12 个样本均返回 UNEXPECTED_REMOVED_CONTENT 和模板，但没有字段路径、行号或坐标。已有 yamlPosition 对上述 12 个明确字段均能定位到第 5 行，compileChangeDelta 也确认下游诊断缺失位置。三个非 Element 类型单独携带非法正文时同样缺少位置。对照正常身份删除均通过，普通 MODIFIED 未知字段、REMOVED Section 非法正文以及正式和候选视图非法正文均保留位置。test/commands/output.test.ts:847–865 和 test/core/archive.test.ts:820–834 仍能检出错误和错误写入，却不能检出位置丢失。应在校验处保留已识别的错误字段及可确定的正文位置，继续遵守 D4，不恢复原文片段、不猜测未知位置。"
+      ],
+      "recordedRevision": 63
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "6afc5e16b9defdebb76df5200f686a5ea2e651a8",
+      "result": "PASS",
+      "summary": "af8db4efa 报告的 REMOVED 单元定位缺陷已解决。src/core/model/delta.ts:88–97、118、213–215、251 逐项保留非法字段路径，定位非 Element 正文首个非空行，并独立校验 Element Section。只读复验覆盖四类单元、LF、CRLF、CR 和混合换行，32 个字段位置、12 个正文位置、16 个合法删除及 4 个独立 Section 样例均通过。预览保留可独立计算的 Section 差异，归档和写回前置校验均拒绝非法输入并保留诊断来源、位置和模板，未回显原文。test/core/model/delta.test.ts:123–144 与 test/commands/output.test.ts:847–877 提供回归保护。首尾 review-check 的 HEAD 一致。",
+      "findings": [],
+      "recordedRevision": 64
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "6afc5e16b9defdebb76df5200f686a5ea2e651a8",
+      "result": "FAIL",
+      "summary": "完整审查发现两处 D4 诊断信息丢失，均已通过只读内存样本复现。任务进度、受审快照、独立意见、优化交付、Record 原件保护和配置停止迁移的主要路径有相应实现与验证证据。两次 review-check 返回相同 HEAD。已核对 Linux 验证日志及一次性 Agent 对照材料，未在 Windows 或 macOS 实机复验。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：混合格式错误须保留各自实际来源] — Recurs: 4b88f9c074efc6fd7575e69d3803df1447048505。此前修正覆盖了 Candidate 与 Formal 合并诊断，遗漏了 Expected 和删除计划查询的来源投影。独立只读样本让 Formal 与 Delta 的 elements/status-command.md 同时发生相同行号的 MALFORMED_FRONTMATTER。expected --json 正确返回 source 为 formal 和 delta 的两项诊断，但文本输出两次相同的 elements/status-command.md:4，未说明各自来源。arch plan-remove status-command --change status-required-corrections 在 Formal 预检失败时，文本还将该错误冠以 Change 名，JSON 也没有来源。src/core/change-compiler.ts:64–90、435–440 已区分来源，src/utils/output.ts:19–35 的共享格式化和 JSON 投影舍弃了来源，src/commands/expected.ts:122–125 与 src/commands/arch/plan-remove.ts:77–84、130–145 沿用该投影。模板文件名不能代替实际输入来源。对照检查中 validate 的文本与 JSON、Candidate 校验及提升前置检查保留了来源区别。test/commands/arch-plan-remove.test.ts:60–114 覆盖位置和修复材料，仍允许来源丢失。应在文本及结构化输出中保留已知的 Formal、Delta 或 Plan 来源，并校正删除计划的 Formal 预检标识。",
+        "CRITICAL [config-command / Business Logic：配置格式诊断须保留实际失败字段的可靠路径] — Recurs: 8608040ebdf069e6098f0b1152a391a0ce9c93b1。此前修正使含点单键与真正的嵌套键按不同规则校验，但输出仍丢失已知键段。通过内存文件替身运行实际 runCli，输入 git: {merge.strategy: bad, merge: {strategy: rebase}} 时，config project 和 config check 的文本及 JSON 均将两个不同错误标为 git.merge.strategy，且没有其他可区分的字段路径或位置。将嵌套值改为合法 ff-only 后，未知单键错误仍指向合法字段的显示路径。git.commitMessage.archive 的含点单键与真正退役字段并存时也出现同一问题。src/core/project-config.ts:322–345 已持有准确的 parts 数组供规则匹配，构造诊断时却仅保存 parts.join('.')，projectRepair 未携带字段数组。src/core/project-config.ts:380–390 和 src/commands/config.ts:185–196 直接输出该结果。合法嵌套字段的有效值与来源仍正确，未知字段也确实被拒绝。test/commands/config.test.ts:430–463 只验证分类、拼接字符串和合法值来源，无法检出诊断错误合并。应传递校验器已有的键段数组或等价无歧义路径，无须恢复原文片段推断。"
+      ],
+      "recordedRevision": 65
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "3bcf00a892b6b6ae3a90d61181634236ad3ce12c",
+      "result": "PASS",
+      "summary": "6afc5e16b 的两项 FAIL 均已修复。独立重放同路径、同行号的 Formal 与 Delta 错误及 Plan 解码错误，确认 Expected、架构校验、删除计划和 Change 校验保留实际来源。配置查询与检查的文本和 JSON 均保留完整键段，能够区分含点单键、嵌套字段和数组下标，合法相邻值保持有效。核对了 Candidate、列表、Show、View 和全局配置等受影响入口及回归证据，未发现新增阻塞问题。首尾 review-check 均确认同一 HEAD。",
+      "findings": [],
+      "recordedRevision": 66
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "3bcf00a892b6b6ae3a90d61181634236ad3ce12c",
+      "result": "FAIL",
+      "summary": "已按 G1–G8、现行 D1–D6 和用户裁决审查累计变更。任务进度、受审快照、独立意见、Opt 与 Seal 的主要路径有实现和验证依据。独立只读复核发现两项 D4 缺陷，分别涉及诊断回显多行正文和澄清校验丢失实际提交来源。首尾 v5 review-check 返回同一 HEAD，只有本 Change 的 Quality 文件存在允许的未提交变化。核阅了 Linux 验证日志和一次性 Agent 对照证据，未在 Windows 或 macOS 上实测。",
+      "findings": [
+        "CRITICAL [design D4: 诊断不回显原文片段，不泄露无关内容] — Recurs: f2ac3a28757ccfd9eebed7d37a05b4b0626982b2。现行裁决已取消最小原文片段要求，先前修正仍遗漏直接把解析后的字符串插入错误消息的路径。src/core/project-config.ts:347–354 将 schema 的完整值写入错误消息。独立以内存文件替身运行实际 runCli，配置使用多行 context 锚点并令 schema 引用该锚点时，config project --select git.isolation 和 config check 的文本及 JSON stderr 均包含完整背景正文。src/core/model/parser.ts:74–105、223–226 和 src/core/model/delta.ts:111–116 存在相同机制，独立样本确认 Formal、Candidate 的非法 nodePresentation.color 与 Delta 的非法 operation 均回显多行值。相邻注释及非法 git.isolation 的对照样本未泄露正文。test/commands/config.test.ts:239–253 和 test/core/model/repair.test.ts:9–15 保护了相邻内容与合并字段，但直接插值仍可通过这些检查。应保留来源、字段、原因与模板获取方式，避免把任意长度的用户字符串拼入格式诊断。",
+        "CRITICAL [cli / 按现行格式诊断制品: 写操作前置读取须标明实际失败来源] — Recurs: 6afc5e16b9defdebb76df5200f686a5ea2e651a8。此前修正覆盖 Formal、Delta 和 Plan 的来源区分，遗漏了 Quality 澄清校验读取两个提交中同名 Record 的路径。src/core/quality/engine.ts:267–279、284–298 已持有 oldBlob、newBlob 以及对应提交，却在解析时仅传 filename，src/commands/quality.ts:169–177 随后直接交付该消息。独立只读调用受审实现的 isBoundRecordDiff，以内存 Git blob 替身分别让 A 的 ruling.md 损坏、B 有效，以及 A 有效、B 损坏，两者均返回完全相同的 ruling.md:12、字段与偏移，无法判断应取得哪份原件。新增损坏 Record 也未标明提交，两个版本均合法时正常通过。test/commands/quality.test.ts:62–84 仅验证修复提示和模板，test/core/quality/engine.test.ts:323–354 验证提交树归属与拒绝写入，均未区分失败输入所属的提交。应在保留现有位置与受控修复指导的同时，指明实际失败的提交和仓库相对路径，避免 Agent 将工作区同名文件误作失败原件。"
+      ],
+      "recordedRevision": 67
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "8ae30cbd40b4b314e51b3ae678825efe2e81352a",
+      "result": "FAIL",
+      "summary": "复核了 3bcf00a892b6b6ae3a90d61181634236ad3ce12c 的两项失败。配置及模型原始回显示例已修复，Quality 澄清校验已能区分两个提交中的同名 Record，拒绝写入的证据充分。Contract 校验仍会披露非法身份引用的内容，并且此次身份脱敏引入了漏报错误的回归。首尾工作区检查确认 HEAD 一致。",
+      "findings": [
+        "CRITICAL [design D4: 诊断不回显原文片段，不泄露无关内容] — Recurs: 3bcf00a892b6b6ae3a90d61181634236ad3ce12c。此前修正遗漏了 Contract 的标识和候选提示。只读替换 Formal Element 输入，令 definition 为包含 PRIVATE 和 second line 的折叠多行文本，identity 为引用该文本的 YAML 别名，Contract 的 Rule Section 为空。实际运行 validate --contracts 和 validate --all，文本均输出 ERROR PRIVATE second line，JSON 同时输出原始 id 和 identity 为 PRIVATE second line#Rule。仅保留这个 Element 的输入时，validate nonesuch 及带 --type contract 的调用也在文本和 JSON 的候选提示中披露该内容。src/utils/item-discovery.ts:38–46 直接返回未校验的声明身份，src/commands/validate.ts:182–184、244–250、386–391、490–492 直接使用这些身份，src/core/validation/validator.ts:68–86 又将其拼入 Section 诊断。相同输入经 validate --change、validate --changes、expected、arch validate 时未发现回显，合法身份引用非法 kind 时的单项和批量诊断也正常。test/commands/validate.test.ts:781–795 只覆盖不带 Contract 的 validate --change，无法发现上述泄露。",
+        "CRITICAL [cli / 按现行格式诊断制品: 单项与批量校验须报告格式错误并保留可靠位置] — Recurs: 3bcf00a892b6b6ae3a90d61181634236ad3ce12c。此次修正引入新的校验回归。将上述 Rule Section 改成合法的 System SHALL work. 后，validate --contracts 以及以原始身份为参数的 validate --type contract 均在文本和 JSON 模式退出 0，完全漏报第 6 行 identity 的 INVALID_IDENTITY。相同输入经 arch validate、validate --change 和 expected 都能正确报告该字段及位置。src/core/model/formal-state.ts:79–86 新增的公开诊断转换在内部归属匹配前调用 src/core/model/types.ts:188–194，删除了非法 identity 和 DIAGNOSTIC_UNIT，导致 src/commands/validate.ts:365–367、501–512 按身份筛选时丢弃错误。应保留内部归属依据直至完成诊断分派，再对外部输出脱敏。现有 test/commands/validate.test.ts:781–795 不经过该分派路径，无法发现错误退出码和位置丢失。"
+      ],
+      "recordedRevision": 68
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "c827f43b8346eba4159265b66a9c4d23a8baf5e9",
+      "result": "PASS",
+      "summary": "独立复核 8ae30cbd40b4b314e51b3ae678825efe2e81352a 的两项 FAIL，均已解决。src/core/model/formal-state.ts:79–91 和 src/commands/validate.ts:474–522 保留内部归属键至诊断分派完成。实际运行单项、显式类型、--contracts 和 --all 校验，非法身份均退出 1，保留实际文件、第 6 行 identity 字段及修复入口。正文为空或 Section 重复时也保留各自位置。src/commands/validate.ts:135–152、182–184、439–450、src/core/validation/validator.ts:68–90 和 src/utils/item-discovery.ts:31–51 正确处理公开标签、Section 地址、交互选择、近似提示及补全，未回显非法身份引用的正文。合法身份及其 Section 地址保持正常。核对了新增回归测试和 Linux 全量验证证据，首尾工作区检查确认 HEAD 一致。",
+      "findings": [],
+      "recordedRevision": 69
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "c827f43b8346eba4159265b66a9c4d23a8baf5e9",
+      "result": "FAIL",
+      "summary": "已按 D6 使用 v5 协议独立审查 G1–G8、Required Corrections、现行设计与确认裁决。首尾检查的基线和 HEAD 一致。发现一处可复现的 G6 阻塞问题，空 Change 的归档预检会丢弃损坏 Record 的格式诊断。复核了已有 Linux 验证记录和 Agent 对照实验，未重跑完整验证。Windows、macOS 未独立实测。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品: 写操作前置读取与单项查询同等交付 Record 格式诊断] — Recurs: dcce1a660429e403ad5c806f91267f2edb7f85dc。此前修正覆盖了 Quality 基线与澄清读取，遗漏了归档的空目录预检。src/core/archive.ts:337–340 在 Change 目录没有文件时调用 listBoundRecords，却以空回调丢弃全部路由错误。src/core/record/workspace.ts:213–240 已提供文件名、原因与 repair。使用禁止文件写入的 Node 进程和内存文件系统样本独立复核，空活动目录仅有可能绑定该 Change 的损坏 Record 时，分别测试非法 YAML 路由头和非法 UTF-8，直接读取均取得 ledger.md、对应行号与 record.md 模板。默认交付和 --quick 均丢失这些信息，仅报 Cannot deliver a completely empty Change。实际 --quick --yes --json 入口退出 1，stderr 只有 COMMAND_ERROR，缺少来源、位置、修复提示、模板及 record repair 用法。应在保留空 Change 拒绝条件的同时交付已取得的格式诊断。已核对非空 Change 和放弃路径，src/core/archive.ts:278–290、331–335 会传递路由诊断。test/core/archive.test.ts:224–240 覆盖非空目录的损坏路由，1653–1672 覆盖仅有合法绑定 Record 的目录，二者均不能检出空目录与损坏路由组合的遗漏。"
+      ],
+      "recordedRevision": 70
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "a7c85e68e5aa7af9cfdd0994a6e85afc179d0435",
+      "result": "PASS",
+      "summary": "已确认 c827f43b8346eba4159265b66a9c4d23a8baf5e9 的归档预检诊断遗漏得到修复。独立只读验证默认与 quick 的文本、JSON 四种组合，非法 YAML 和 UTF-8 路由均保留来源、可靠位置、模板及受控修复指引，完全空的 Change 仍以退出码 1 拒绝交付。src/core/archive.ts:277–318、339–353 保留锁内重新读取，仅对相同诊断去重。结合 test/core/archive.test.ts:225–281、1672–1715，确认合法绑定与损坏记录并存时只移动合法记录，放弃路径仍可封存空目录。审查前后 HEAD 一致，指定增量范围内未发现遗留问题。",
+      "findings": [],
+      "recordedRevision": 71
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "a7c85e68e5aa7af9cfdd0994a6e85afc179d0435",
+      "result": "FAIL",
+      "summary": "按 G1–G8、Required Corrections、现行 D1–D6 与确认裁决审查累计变更。首尾 v5 review-check 均确认指定基线和受审 HEAD。任务处置、审查快照、独立意见、Opt、Seal、配置保护及 Record 受控修复的主要路径有实现和验证依据。独立只读复核发现 Record 更新仍会在格式诊断中泄露 YAML 别名指向的条目正文，违反 D4。复用现有 Linux 验证日志和 G6 Agent 对照证据，未执行 Windows 或 macOS 实测，未修改工作树、Quality 或 Git。",
+      "findings": [
+        "CRITICAL [cli / 按现行格式诊断制品：格式诊断不得泄露无关内容] — Recurs: 8ae30cbd40b4b314e51b3ae678825efe2e81352a。此前修正覆盖了模型、配置和 Contract 输出，遗漏了 Record 结构补丁中的字符串插值。src/core/record/structure.ts:64–71 在 clear 项为未声明的字符串时将解析后的完整值拼入错误消息。src/commands/record.ts:27–39、49–61 将该消息交付至文本和 JSON stderr。独立使用内存文件替身运行受审 record update 命令，在 entries.upsert 的多行 content 上声明 YAML 锚点 prior，并在 structure.upsert 的 clear 中引用 *prior。elements、elementKinds、relationshipKinds 三种对象均以 INVALID_PATCH 拒绝，但两种输出都披露了完整的两行条目正文。relationships 不支持 clear，其未知字段诊断未披露正文。复杂对象形式的 clear 项、非法 identity 均未回显正文，合法 clear: [title] 正常通过。test/commands/record-json.test.ts:269–286 保护了复杂值的字段定位和原件不变，却允许这里的字符串别名回显通过。应保留实际来源、clear 项字段路径、位置、原因和修复材料，移除对未受约束的解析后字符串的直接插值，并覆盖三个受影响对象的诊断输出。"
+      ],
+      "recordedRevision": 72
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "aeeb2c9d80add88bf2e729ca54186e036763cd81",
+      "result": "PASS",
+      "summary": "已确认 a7c85e68e5aa7af9cfdd0994a6e85afc179d0435 的 Record 更新诊断泄露问题得到修复。src/core/record/structure.ts:64–76 移除了非法 clear 字符串的直接插值，保留字段白名单校验、错误下标、冲突判断与合法字段清除。独立使用只读内存替身复核 elements、elementKinds、relationshipKinds 的文件和 stdin 输入、文本和 JSON 输出共 12 组组合，均以 INVALID_PATCH 拒绝，stdout 为空，诊断保留实际来源、字段路径、行列、字节偏移、原因、可读模板和受控更新用法，未披露别名引用的正文，未尝试写入。三类对象的合法 clear 均仅移除指定字段，同字段设置与清除仍拒绝。test/commands/record-json.test.ts:288–315 新增回归保护，修正前日志显示三例失败，修正后相关 63 项测试通过。首尾 v5 review-check 的基线与 HEAD 一致。本次仅评估该修正及其影响。",
+      "findings": [],
+      "recordedRevision": 73
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "aeeb2c9d80add88bf2e729ca54186e036763cd81",
+      "result": "FAIL",
+      "summary": "按 D6 使用 v5 工作流完成 G1–G8、Required Corrections 和 D1–D6 的累计审查，首尾 review-check 均返回指定基线和同一 HEAD。已有 Linux 验证日志合计 2998 项通过、2 项跳过，Record 补充验证 63 项通过。独立只读复核发现 G6 仍有一条跨配置、Record 与模型的诊断泄露路径。未修改工作树、Quality 或 Git，未重跑完整验证，未实测 Windows 和 macOS。",
+      "findings": [
+        "QUESTION [cli / 按现行格式诊断制品: 「诊断不得泄露无关内容」] — YAML 别名可在映射键位置引用其他字段的任意正文。将转换出的键视为可直接展示的字段名，会使诊断展开整段正文。建议以解析器可识别的输入结构为界，保留直接书写的字段名及点号等原始键段，别名键保留其可核实的来源位置、别名或所属字段，不展开被引用的正文。此边界无需恢复损坏输入的意图。按此读法，以下情形违反保证。",
+        "CRITICAL [cli / 按现行格式诊断制品: 格式诊断不得泄露无关内容] — Recurs: a7c85e68e5aa7af9cfdd0994a6e85afc179d0435。此前修正遗漏了将 YAML 转换后的未知键直接写入消息和 repair.field 的路径。通过内存输入替身运行实际 runCli，令 context 为带 &policy 的两行折叠正文 PRIVATE 和 second line，hooks 下误用 *policy : [one]。config project --select git.isolation 与 config check 的文本及 JSON stderr 均披露完整背景正文，包括 Unknown hook PRIVATE second line 和字段路径 [\"hooks\",\"PRIVATE second line\"]。换成 git 下的别名键也复现。src/core/project-config.ts:322–354 将转换后的键直接插入字段和消息，src/core/artifact-repair.ts:32–45 又照原值输出字段路径。独立内存复核还确认 Record create、update、完整记录读取的未知条目键，以及 Formal、Candidate、Delta 的 nodePresentation、presentation、关系容器和关系项未知键、Delta 声明未知键均会展开正文，见 src/core/record/document.ts:27–29、132–140，src/commands/record.ts:29–38、55–60，src/core/model/parser.ts:74–78、95–99、402–404、429–433 和 src/core/model/delta.ts:218–227。相邻对照中 schema 引用同一正文、模型 identity/kind/parent 引用同一正文时已不披露，普通拼错的 hook 点仍能定位。test/commands/config.test.ts:498–515、test/core/model/repair.test.ts:152–180、test/commands/record-json.test.ts:288–315 保护了别名值和 clear 项，却允许别名键展开通过。须同时保护消息、字段路径和各输出投影，保留真实来源、可靠位置、修复提示与模板获取方式。未穷举任意 YAML 特性组合。"
+      ],
+      "recordedRevision": 74
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "b6f0a89fbf3cbc3983a983f706450980adafc14a",
+      "result": "PASS",
+      "summary": "aeeb2c9d 的 D4 诊断泄露问题已按用户确认的 B 方案修复。src/core/yaml-diagnostic.ts:4–64 按所属映射保留别名键来源。独立复核配置、Record、Formal、Candidate 和 Delta 的原失败输入，确认消息及字段路径不再展开别名引用的正文，直接书写的同名键及含点键仍完整保留。test/commands/config.test.ts:498–531、test/commands/record-json.test.ts:288–309 和 test/core/model/repair.test.ts:152–182 覆盖相关回归及错误写入保护。现有 Linux 验证日志共 3010 项通过、2 项跳过，真实 CLI 日志验证了文本及 JSON 输出。首尾 HEAD 一致。本次仅复查该修正及受影响的实际关键路径，未穷举罕见 YAML 组合。",
+      "findings": [],
+      "recordedRevision": 75
+    },
+    {
+      "reviewKind": "full-change",
+      "commit": "b6f0a89fbf3cbc3983a983f706450980adafc14a",
+      "result": "PASS",
+      "summary": "独立核对 G1–G8 的累计实现、目标 Contract、生成工作面及验证证据，未发现影响实际关键路径的阻塞问题。任务处置与跳过、受审快照和独立意见、修正后复审、Opt 与 Seal 关联、交付确认、格式诊断、Record 原件保护及配置兼容均有相应证据。YAML 别名键按用户确认的 D4 方案 B 评估。已有 Linux 验证日志共 157 个测试文件，3010 项通过、2 项跳过，未重复运行全量验证。G6 早期对照实验支持按需取证及历史不足时保留原件，不据此推断效率。未在 Windows、macOS 原生环境实测。首尾 v5 review-check 返回相同 HEAD，仅见审查前已有的 Quality 文件未提交变动，审查期间未修改项目。",
+      "findings": [],
+      "recordedRevision": 76
+    },
+    {
+      "reviewKind": "incremental",
+      "commit": "bc368ce60ae9c139668fdca46217b411539330eb",
+      "result": "PASS",
+      "summary": "审查了 b6f0a89f..bc368ce6 的全部保留 Opt 改动。src/core/validation/validator.ts:42–88 仅对同一快照完整编译后出现 Delta 错误的文件补检，保留身份错误时的 Section 诊断、空快照与不可读输入的区别，以及独立校验语义。src/commands/validate.ts:257–313 和 src/core/expected-model-writeback.ts:175–203 保持诊断来源与写入门禁；同步调用方未改变。前后对照输出一致，41 文件样本的补检耗时由约 41 ms 降至零。复用 283 项通过的验证记录；因本地 dist 仍为 Opt 前版本，另在禁止文件写入的进程中直接加载 HEAD 源码，确认写回混合错误分别定位 stdin:211 和 tasks.md:187，拒绝写入且原件不变。首尾 v5 review-check 提交一致，仅见既有 Quality 文件变动。未发现本次优化引入的关键路径回归。",
+      "findings": [],
+      "recordedRevision": 79
+    }
+  ],
+  "opt": {
+    "disposition": "delivered",
+    "opinions": [
+      {
+        "opinionId": "inspection-1",
+        "baseCommit": "b6f0a89fbf3cbc3983a983f706450980adafc14a",
+        "resultCommit": "b6f0a89fbf3cbc3983a983f706450980adafc14a",
+        "summary": "独立只读检查累计 G1–G8，未改动。推荐让 validate 与 Expected 写回按同快照编译结果减少 Delta 复读，保留身份错误时的正文补充诊断。",
+        "findings": [
+          "41 个文件第二遍解析五次测得 41–55 ms，未增诊断；三个身份异常样本各补出 3 条。限同一快照且已完整检查记法时复用，核对混合文件、单项和批量、写回保护。",
+          "归档未提供同等诊断上下文，保留完整检查以免改变 YAML 警告。",
+          "postOptReviewGap 在无匹配历史 PASS 时重复验证提交，直接命中仅需一次查询。低频收益有限且需保护缺失提交诊断优先级，此轮暂缓。保留锁内复读、替换前核对与独立检出复核。"
+        ],
+        "recordedRevision": 77
+      },
+      {
+        "opinionId": "delta-validation-1",
+        "baseCommit": "b6f0a89fbf3cbc3983a983f706450980adafc14a",
+        "resultCommit": "bc368ce60ae9c139668fdca46217b411539330eb",
+        "summary": "保留 validate 单项/批量与 Expected 写回的同快照联合编译和补检。41 文件样本五轮交替测量，编译及补检合计中位数 256 ms 降至 218 ms，非整个 CLI 指标。九组 CLI/写回结果对照一致。Optimizer 运行 243 项；主 Agent 验证 10 文件 283 项通过，lint、tsc、diff 检查通过。",
+        "findings": [
+          "错误文件按原序补检，独立调用与部分诊断不走捷径，空 Delta、不可读、写入保护等行为有对照证据。无未恢复的实施尝试。",
+          "不扩大到归档或 Git 查询，理由见 inspection-1。对实际改动及共享调用方做增量复审。"
+        ],
+        "recordedRevision": 78
+      }
+    ]
+  },
+  "seal": {
+    "commit": "bc368ce60ae9c139668fdca46217b411539330eb",
+    "canRun": true,
+    "testsExpectedToPass": true,
+    "testScope": "Linux：b6f0a89fb 全量 157 文件、3010 项通过、2 项跳过。其后仅 Delta 编译补检优化；bc368ce60 覆盖校验、编译、写回及同步调用方的 10 文件 283 项通过，9 组前后对照一致，项目 tsc、lint、Change 校验通过。未在 Windows/macOS 原生实测。",
+    "assessment": "G1–G8 和 Required Corrections 已完成，历次 QUESTION 已裁决并落实；b6f0a89fb 完整独立审查通过，Opt 交付后 bc368ce60 独立增量复审通过，实际检出与受审实现一致。关键路径证据支持运行并预期所需测试通过。未将旧 dist 当作优化后证据，独立严格检查测试文件另有 config.test.ts 5 处既有类型问题。"
+  }
+}

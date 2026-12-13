@@ -1,3 +1,5 @@
+import { issueMessage } from '../utils/output.js';
+import { repairSuffix } from '../core/artifact-repair.js';
 import { createTwoFilesPatch, OMIT_HEADERS } from 'diff';
 import { stringify } from 'yaml';
 import { compileChangeDelta } from '../core/change-compiler.js';
@@ -120,7 +122,7 @@ export async function expectedCommand(change: string, identities: string[], opti
   if (issues.length || failure !== undefined) {
     console.error(options.json ? JSON.stringify({
       ...(failure !== undefined && { code: 'COMMAND_ERROR', message: failure }), ...(issues.length && { issues }),
-    }) : [...issues.map(i => `${i.path}: ${i.code}: ${i.message}`), ...(failure !== undefined ? [failure] : [])].join('\n'));
+    }) : [...issues.map(i => issueMessage(i) + repairSuffix(i)), ...(failure !== undefined ? [failure] : [])].join('\n'));
   }
   if (result) console.log(options.json ? JSON.stringify(result) : markdown(result));
   else process.exitCode = 1;
