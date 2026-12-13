@@ -3,7 +3,7 @@ import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { parseDesignRecord } from '../record/document.js';
+import { parseDesignRecord, RecordDocumentError } from '../record/document.js';
 import { recordTargetIssues } from '../record/structure.js';
 import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
@@ -76,17 +76,8 @@ export interface CandidateSnapshotValidation {
   candidateValid: boolean;
 }
 
-function location(): { line: number; column: number; offset: number } {
-  return { line: 1, column: 1, offset: 0 };
-}
-
-function diagnostic(
-  code: string,
-  file: string,
-  message: string,
-  sourceLocation = location(),
-): ChangeDiagnostic {
-  return { level: 'ERROR', code, path: file, message, location: sourceLocation };
+function diagnostic(code: string, file: string, message: string, location?: ChangeDiagnostic['location']): ChangeDiagnostic {
+  return { level: 'ERROR', code, path: file, message, ...(location && { location }) };
 }
 
 function sourceLocation(text: string, characterOffset: number): { line: number; column: number; offset: number } {
@@ -99,9 +90,9 @@ function sourceLocation(text: string, characterOffset: number): { line: number; 
   };
 }
 
-function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): { line: number; column: number; offset: number } {
+function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): ChangeDiagnostic['location'] {
   const text = bytes.toString('utf8');
-  if (issue === 'utf8-bom' || issue === 'utf8') return location();
+  if (issue === 'utf8-bom') return sourceLocation(text, 0);
   if (issue === 'line-ending-lf') {
     const offset = text.indexOf('\r');
     if (offset >= 0) return sourceLocation(text, offset);
@@ -117,7 +108,6 @@ function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): { lin
     return sourceLocation(text, offset);
   }
   if (issue === 'final-newline') return sourceLocation(text, text.length);
-  return location();
 }
 
 function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buffer): ChangeDiagnostic {
@@ -130,11 +120,11 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
     'trailing-whitespace': ['TRAILING_WHITESPACE', 'Expected no trailing spaces or tabs.'],
   };
   const [code, message] = details[issue];
-  if (file === 'build.md' && issue === 'utf8') {
+  if (issue === 'utf8') {
     const invalid = invalidUtf8Line(bytes)!;
     return {
       ...diagnostic(code, file, message, { line: invalid.line, column: 1, offset: invalid.offset }),
-      repair: artifactRepair('build.md'),
+      ...(file === 'build.md' && { repair: artifactRepair(file) }),
     };
   }
   const position = canonicalIssueLocation(bytes, issue);
@@ -332,8 +322,11 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
     }
     return { filename: path.posix.basename(source.path), bytes: source.bytes };
   } catch (error) {
-    diagnostics.push({ ...diagnostic('CANDIDATE_RECORD_SOURCE', source.path, (error as Error).message),
-      repair: (error as Pick<ChangeDiagnostic, 'repair'>).repair });
+    const recordError = error instanceof RecordDocumentError ? error : undefined;
+    const issue = diagnostic('CANDIDATE_RECORD_SOURCE', source.path, recordError?.reason ?? (error as Error).message);
+    if (recordError?.line !== undefined) issue.line = recordError.line;
+    if (recordError?.repair) issue.repair = recordError.repair;
+    diagnostics.push(issue);
   }
 }
 

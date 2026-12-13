@@ -154,6 +154,43 @@ describe('Candidate validation', () => {
     }
   });
 
+  it.each(['alias', 'field', 'syntax', 'encoding', 'delimiter', 'baseline'])('preserves only verified Record positions through Candidate validation and promotion (%s)', async fault => {
+    const { record, sourcePath } = await provenance();
+    await fs.writeFile(sourcePath, record.bytes);
+    const digest = (await validateCandidate(root)).reviewDigest!;
+    const lines = record.bytes.toString('utf8').split('\n');
+    const index = lines.findIndex(line => line.includes('decision: accepted'));
+    expect(index).toBeGreaterThan(0);
+    let line: number | undefined = index + 1;
+    if (fault === 'alias') {
+      lines[index] = '    decision: *unknown';
+      line = undefined;
+    } else if (fault === 'delimiter') {
+      lines[3] = '---oops';
+      line = 4;
+    } else if (fault === 'baseline') {
+      lines.splice(lines.findIndex(row => row.startsWith('<!-- XIRANG:')));
+      line = undefined;
+    } else if (fault === 'syntax') lines[index] = '\tdecision: accepted';
+    else lines[index] = '    decision: invalid';
+    const bytes = Buffer.from(lines.join('\r\n'));
+    if (fault === 'encoding') bytes[bytes.indexOf('decision: invalid')] = 0xff;
+    await fs.writeFile(sourcePath, bytes);
+    const before = await readTree(root);
+    const json = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    expect(json).toMatchObject({ exitCode: 1, stdout: '' });
+    const [issue] = JSON.parse(json.stderr).diagnostics;
+    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE', path: 'records/Source.md',
+      repair: { templatePath: expect.stringContaining('record.md') } });
+    expect(issue.location).toBeUndefined();
+    expect(issue.line).toBe(line);
+    const prefix = 'candidate:records/Source.md' + (line === undefined ? '' : ':' + line) + ': CANDIDATE_RECORD_SOURCE:';
+    const text = await runCLI(['candidate', 'validate'], { cwd: root });
+    expect(text.stderr).toContain(prefix);
+    await expect(promoteCandidate(root, digest)).rejects.toThrow(prefix);
+    expect(await readTree(root)).toEqual(before);
+  });
+
   it('validates optional Build provenance read-only and binds exact source bytes to digest', async () => {
     const { record, sourcePath } = await provenance();
     await fs.writeFile(sourcePath, record.bytes);

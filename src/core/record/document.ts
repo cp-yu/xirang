@@ -197,7 +197,7 @@ export function recordTemplate(kind: 'create' | 'update' | 'document'): string {
 export function decodeRecord(bytes: Buffer, location: string, kind: 'create' | 'update' | 'document' = 'document'): string {
   const invalid = invalidUtf8Line(bytes);
   if (!invalid) return bytes.toString('utf8');
-  const error = new RecordDocumentError('INVALID_RECORD_ROUTING', `${location}:${invalid.line}: Record must be valid UTF-8`);
+  const error = new RecordDocumentError('INVALID_RECORD_ROUTING', 'Record must be valid UTF-8').at(location, invalid.line);
   error.repair = kind === 'document' ? artifactRepair('record.md', REPAIR_USAGE)
     : artifactRepair('record-' + kind + '.yaml', 'Use xirang record ' + kind + ' <filename> --from <path>.');
   throw error;
@@ -215,8 +215,7 @@ function readHeader(content: string, location: string) {
     if (delimiter < 0) {
       const body = lines[0] === '---' ? lines.findIndex(line => /^schemaVersion:/.test(line)) : -1;
       const line = marker?.line ?? (body > 0 ? body + 1 : undefined);
-      const at = line ? location + ':' + line : location;
-      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', at + ': ' + (error as Error).message);
+      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', (error as Error).message).at(location, line);
       failure.repair = artifactRepair(template, REPAIR_USAGE);
       throw failure;
     }
@@ -235,8 +234,8 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
     const opening = lines.findIndex(line => line.startsWith(BASELINE_OPEN) || line.startsWith('modelState:'));
     const closing = lines.findIndex((line, index) => index > opening && line.trimEnd() === BASELINE_CLOSE);
     const index = markerIndex >= 0 && closing >= 0 ? closing : opening;
-    const at = index < 0 ? location : location + ':' + (bodyStartLine + index);
-    const error = new RecordDocumentError('MALFORMED_DOCUMENT', at + ': Missing Semantic Model baseline block');
+    const error = new RecordDocumentError('MALFORMED_DOCUMENT', 'Missing Semantic Model baseline block')
+      .at(location, index < 0 ? undefined : bodyStartLine + index);
     error.repair = artifactRepair('record.md', REPAIR_USAGE);
     throw error;
   }

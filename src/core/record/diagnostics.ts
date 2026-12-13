@@ -5,9 +5,16 @@ type RecordPath = (string | number)[];
 
 export class RecordDocumentError extends Error {
   repair?: ArtifactRepair;
-  constructor(public readonly code: string, message: string, readonly field: RecordPath = []) {
-    super(message);
+  line?: number;
+  constructor(public readonly code: string, readonly reason: string, readonly field: RecordPath = []) {
+    super(reason);
     this.name = 'RecordDocumentError';
+  }
+
+  at(location: string, line?: number) {
+    this.line = line;
+    this.message = (line === undefined ? location : location + ':' + line) + ': ' + this.reason;
+    return this;
   }
 }
 
@@ -28,8 +35,6 @@ export function recordFormatError(
   const section = raw.replace(/\r\n?/g, '\n').split('\n').slice(startLine - 1, endLine).join('\n');
   const offset = (cause as { pos?: number[] })?.pos?.[0];
   const line = yamlLine(section, error.field, offset);
-  const at = line ? location + ':' + (startLine + line - 1) : location;
-  error.message = at + ': ' + error.message;
   error.repair = artifactRepair(template, usage, error.field);
-  return error;
+  return error.at(location, line === undefined ? undefined : startLine + line - 1);
 }
