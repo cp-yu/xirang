@@ -214,6 +214,18 @@ describe('ViewCommand', () => {
     expect(semanticModel.partitionFingerprints).toBeDefined();
   });
 
+  it('keeps readable Plan files when another path is a directory', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const directory = await writeChangeDelta(tempDir, 'broken', { 'elements/unit.md':
+      '---\nentity: element-declaration\noperation: ADDED\nidentity: item\nkind: capability\nparent: root\ndefinition: Example\n---\n' });
+    for (const file of ['proposal.md', 'tasks.md']) await fs.mkdir(path.join(directory, file));
+    await fs.writeFile(path.join(directory, 'design.md'), 'readable');
+    const { changes } = await buildViewRuntimeSnapshot(tempDir);
+    expect(changes.broken).toMatchObject({ valid: false, changePlan: { 'design.md': 'readable' },
+      diagnostics: ['proposal.md', 'tasks.md'].map(file => ({ level: 'ERROR', path: file, message: expect.stringContaining('regular file') })) });
+    for (const issue of changes.broken.diagnostics) expect(issue).not.toHaveProperty('repair');
+  });
+
   it('retains each unreadable plan diagnostic alongside readable files', async () => {
     await writeProjectModel(tempDir, minimalModel());
     const directory = await writeChangeDelta(tempDir, 'broken', { 'elements/unit.md':

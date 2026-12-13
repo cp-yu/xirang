@@ -31,12 +31,14 @@ export function assertChangeDirectory(changeDir: string): void {
   assertDirectory(changeDir);
 }
 
+class LinkedPlanError extends Error {}
+
 async function readPlanBytes(changeDir: string, name: typeof PLAN_FILES[number]): Promise<Buffer> {
   assertChangeDirectory(changeDir);
   const file = path.join(changeDir, name);
-  if (!(await fs.lstat(file)).isFile()) {
-    throw new Error('Expected a regular file inside a real Change directory, not a symbolic link.');
-  }
+  const stat = await fs.lstat(file);
+  if (stat.isSymbolicLink()) throw new LinkedPlanError('Expected a regular file inside a real Change directory, not a symbolic link.');
+  if (!stat.isFile()) throw new Error('Expected a regular file inside a real Change directory.');
   return fs.readFile(file);
 }
 
@@ -64,13 +66,20 @@ export async function readChangeTasks(changeDir: string): Promise<Buffer | undef
   }
 }
 
-/** Only unavailable files are omitted. Decode failures belong to the projection. */
+/** Links are outside the projection. Report read and decode failures for local Plan files. */
 export async function projectChangePlan(changeDir: string, names: readonly (typeof PLAN_FILES[number])[] = PLAN_FILES) {
   const files = await Promise.allSettled(names.map(name => readPlanBytes(changeDir, name)));
   const plans: { path: string; content: string }[] = [];
   const diagnostics: ChangeDiagnostic[] = [];
   for (const [index, file] of files.entries()) {
-    if (file.status === 'rejected') continue;
+    if (file.status === 'rejected') {
+      if (file.reason?.code === 'ENOENT' || file.reason instanceof LinkedPlanError) continue;
+      diagnostics.push({
+        level: 'ERROR', code: 'UNREADABLE_PLAN', path: names[index],
+        message: file.reason instanceof Error ? file.reason.message : String(file.reason),
+      });
+      continue;
+    }
     const result = decodePlan(names[index], file.value);
     if (result.issue) diagnostics.push(result.issue);
     else plans.push(result);

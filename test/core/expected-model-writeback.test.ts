@@ -68,6 +68,34 @@ describe('Expected Model text writeback', () => {
     expect(await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8')).toBe(formal);
   });
 
+  it.each(['definition: ', 'Item SHALL ', 'identity: '])('rejects malformed stdin bytes after %s before writing', async prefix => {
+    const text = serializeElementUnit(await expected());
+    const offset = text.indexOf(prefix) + prefix.length;
+    expect(offset).toBeGreaterThan(prefix.length);
+    const input = Buffer.concat([Buffer.from(text.slice(0, offset)), Buffer.from([255]), Buffer.from(text.slice(offset))]);
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
+      { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
+    expect(await fs.readFile(source)).toEqual(Buffer.from(original));
+    expect(result).toMatchObject({ status: 1, stdout: '' });
+    const lines = input.toString('latin1').split('\n');
+    const index = lines.findIndex(line => line.includes('\xff'));
+    expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_INPUT', diagnostics: [{
+      path: 'stdin', line: index + 1, repair: { scope: 'base64', fragment: Buffer.from(lines[index], 'latin1').toString('base64'),
+        agentPrompt: expect.stringContaining('delta writeback'), template: expect.stringContaining('## Specification') },
+    }] });
+  });
+
+  it('accepts an explicitly encoded replacement character in a definition', async () => {
+    const target = await expected();
+    target.declaration.definition = 'Literal \uFFFD character.';
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
+      { cwd: root, input: serializeElementUnit(target), encoding: 'utf8', timeout: 10_000 });
+    expect(result).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    expect((await expected()).declaration.definition).toBe(target.declaration.definition);
+  });
+
   it('reports an unrecognized input tag without rewriting unchanged semantics', async () => {
     const text = serializeElementUnit(await expected()).replace('definition: ', 'definition: !vendor ');
     const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { runCLI } from '../helpers/run-cli.js';
@@ -33,6 +33,25 @@ describe('top-level show command', () => {
     expect(result.stderr).toContain('Nothing to show.');
     expect(result.stderr).toContain('xirang show <change>');
     expect(result.stderr).not.toContain('xirang change show');
+  });
+
+  it.each(['proposal.md', 'design.md', 'tasks.md'])('rejects a partial review when reading %s fails', async file => {
+    const target = path.join(changesDir, 'demo', file);
+    await fs.writeFile(target, 'existing');
+    const read = fs.readFile;
+    const spy = vi.spyOn(fs, 'readFile').mockImplementation(async (name, options) => {
+      if (String(name) === target) throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+      return read(name, options);
+    });
+    try {
+      const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      const { issues } = JSON.parse(result.stderr);
+      expect(issues).toMatchObject([{ level: 'ERROR', path: file, message: expect.stringContaining('permission denied') }]);
+      expect(issues[0]).not.toHaveProperty('repair');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it.each(['proposal.md', 'design.md', 'tasks.md'])('reports damaged %s instead of a partial review', async file => {
