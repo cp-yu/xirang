@@ -141,13 +141,42 @@ describe('Expected Model text writeback', () => {
     expect((await expected()).sections[0].body).toBe('Item SHALL use revised text.');
   });
 
+  it.each([
+    ['SECTION_NO_NORMATIVE_KEYWORD', 'Missing keyword.', '### Section: Context\r\nMissing keyword.'],
+    ['SECTION_NO_PROSE', '', '### Section: Context'],
+    ['DUPLICATE_ACCEPTANCE_CASE_NAME', 'Item SHALL work.\n#### Acceptance Case: Twice\nOne\n#### Acceptance Case: Twice\nTwo', '#### Acceptance Case: Twice'],
+  ])('locates %s in the submitted unit alongside a separate tasks.md error', async (code, body, fragment) => {
+    const target = await expected();
+    const marker = '### Section: Context';
+    const input = (serializeElementUnit(target).split(marker)[0] + marker + '\n' + body + '\n').replaceAll('\n', '\r\n');
+    const line = input.slice(0, input.lastIndexOf(fragment)).split('\n').length;
+    const legacy = '- [ ] [code_fix] Fix this';
+    const tasks = ['## Goals', '- [x] G1: Existing', '  - Contract: `item` / Section "Existing"',
+      '  - Verify: Keep it.', '## Required Corrections', legacy].join('\n');
+    await fs.writeFile(path.join(path.dirname(path.dirname(source)), 'tasks.md'), tasks);
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
+      { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
+    expect(result).toMatchObject({ status: 1, stdout: '' });
+    expect(await fs.readFile(source, 'utf8')).toBe(original);
+    const response = JSON.parse(result.stderr);
+    expect(response.code).toBe('INVALID_TARGET');
+    const issue = response.diagnostics.find((item: { code: string }) => item.code === code);
+    expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: { fragment,
+      template: expect.stringContaining('## Specification'), agentPrompt: expect.stringContaining('xirang delta writeback') } });
+    expect.soft(issue).not.toHaveProperty('source', 'delta');
+    const task = response.diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
+    expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { fragment: legacy, template: expect.stringContaining('## Goals') } });
+    expect(task.repair.agentPrompt).not.toContain('delta writeback');
+  });
+
   it('rejects a present empty task plan without writing the Delta', async () => {
     await fs.writeFile(path.join(path.dirname(path.dirname(source)), 'tasks.md'), '');
     const target = await expected();
     target.declaration.definition = 'Adjusted definition.';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target)))
       .rejects.toMatchObject({ code: 'INVALID_TARGET', diagnostics: expect.arrayContaining([
-        expect.objectContaining({ code: 'unsupported-task-format' }),
+        expect.objectContaining({ code: 'unsupported-task-format', path: 'tasks.md' }),
       ]) });
     await expect(fs.readFile(source, 'utf8')).resolves.toBe(original);
   });

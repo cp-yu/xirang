@@ -15,11 +15,17 @@ import { Validator } from './validation/validator.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { getActiveChangeIds } from '../utils/item-discovery.js';
 
+function addWritebackUsage(diagnostics: readonly Pick<ModelDiagnostic, 'path' | 'repair'>[]) {
+  for (const issue of diagnostics) {
+    if (issue.path === 'stdin' && issue.repair) {
+      issue.repair.agentPrompt += ' Submit the complete UTF-8 text via xirang delta writeback <change> --source <path> --json on stdin.';
+    }
+  }
+}
+
 export class WritebackError extends Error {
   static invalidInput(message: string, diagnostics: ModelDiagnostic[]) {
-    for (const issue of diagnostics) {
-      if (issue.repair) issue.repair.agentPrompt += ' Submit the complete UTF-8 text via xirang delta writeback <change> --source <path> --json on stdin.';
-    }
+    addWritebackUsage(diagnostics);
     return new WritebackError('INVALID_INPUT', message, diagnostics);
   }
 
@@ -152,11 +158,15 @@ export async function writebackExpectedModel(
   if (same(edited, expected)) return { changed: false, ignoredChanges };
   const content = serializeDelta(localEntries.length === 0 && base ? base : edited, localEntries);
   files.set(sourcePath, content);
-  const candidate = await compileChangeDelta(root, change, { base: current.base, deltaFiles: files });
+  const candidate = await compileChangeDelta(root, change, {
+    base: current.base, deltaFiles: files, contractInput: { identity, path: 'stdin', content: text },
+  });
   const notation = await new Validator().validateChangeDeltaSpecs(directory, { files, reportedDiagnostics: candidate.compiled.diagnostics });
   const tasks = await readChangeTasks(directory);
-  const taskErrors = tasks !== undefined ? validateTaskStructure(tasks, candidate.taskSectionLookup()).issues.filter(issue => issue.severity === 'error') : [];
+  const taskErrors = tasks === undefined ? [] : validateTaskStructure(tasks, candidate.taskSectionLookup()).issues
+    .filter(issue => issue.severity === 'error').map(issue => ({ ...issue, path: 'tasks.md' }));
   if (!candidate.compiled.valid || !notation.valid || taskErrors.length) {
+    addWritebackUsage(candidate.compiled.diagnostics);
     fail('INVALID_TARGET', '微调后的完整 Change 校验失败。', [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);

@@ -37,6 +37,8 @@ export interface CompileChangeOptions {
   allowAlreadyApplied?: boolean;
   onYamlWarning?: (issue: ChangeDiagnostic) => void;
   deltaFiles?: ReadonlyMap<string, string>;
+  /** A complete edited unit before its Sections were regrouped into Delta operations. */
+  contractInput?: { identity: string; path: string; content: string };
   deltaReadDiagnostics?: readonly ModelDiagnostic[];
 }
 
@@ -421,6 +423,15 @@ export async function compileChangeDelta(
     attachValidationRepair(item, location.path, content, delta);
     return toChangeDiagnostic(item, location);
   };
+  const targetIssue = (item: ModelDiagnostic, location = sourceOf(item)) => {
+    const input = options.contractInput;
+    const host = item.entity === 'section' ? item.identity?.split('#', 1)[0] : item.identity;
+    if (input && item[DIAGNOSTIC_CONTRACT] && host === input.identity) {
+      attachValidationRepair(item, input.path, input.content, false);
+      return toChangeDiagnostic(item, { path: input.path });
+    }
+    return validationIssue(item, location);
+  };
   const plan = options.plan ?? await projectChangePlan(changeRoot(projectRoot, changeName), ['proposal.md']);
   const diagnostics = [
     ...plan.diagnostics,
@@ -428,9 +439,9 @@ export async function compileChangeDelta(
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' })),
     ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
-    ...targetIssues.map(({ issue, cause, formalPath }) => validationIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
+    ...targetIssues.map(({ issue, cause, formalPath }) => targetIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
-    ...[...unwritableIssues, ...contractIssues].map(item => validationIssue(item, sourceOf(item))),
+    ...[...unwritableIssues, ...contractIssues].map(item => targetIssue(item)),
   ];
   const valid = diagnostics.every(item => item.level !== 'ERROR');
   const formalFingerprint = semanticModelFingerprint(base.model);
