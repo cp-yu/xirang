@@ -266,6 +266,20 @@ describe('config command integration', () => {
     }
   });
 
+  it.each(['"bad', "'bad"])('bounds an unclosed quoted value %s to its opening line', async value => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    const field = 'context: ' + value;
+    for (const ending of ['', '\n# private\nother: private\n']) {
+      fs.writeFileSync(file, field + ending);
+      for (const command of ['project', 'check']) {
+        const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+        expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment: field, scope: 'uncertain' });
+        expect(result.stderr).not.toContain('private');
+      }
+    }
+  });
+
   it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
     'locates the unclosed YAML structure without unrelated comments in %s', async field => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

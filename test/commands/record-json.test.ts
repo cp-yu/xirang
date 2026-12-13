@@ -156,6 +156,39 @@ describe('Record results and diagnostics', () => {
     }
   });
 
+  it.each([
+    ['entries', 'nature: normative, decision: accepted, content: private'],
+    ['elements', 'definition: private'],
+    ['elementKinds', 'parents: [private]'],
+    ['relationshipKinds', 'sourceKinds: [private]'],
+  ])('quotes only the duplicate identity in %s', async (field, extra) => {
+    await create();
+    const item = '{identity: same, ' + extra + '}';
+    const source = 'schemaVersion: 4\ncontext: build\n' + (field === 'entries' ? '' : 'structure:\n  ')
+      + field + ': [' + item + ', ' + item + ']\n';
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, source);
+    const record = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(record, 'utf8');
+    const start = original.indexOf('schemaVersion:');
+    await fs.writeFile(record, original.slice(0, start) + source + '\n' + original.slice(original.indexOf('<!--', start)));
+    for (const args of [['create', 'other.md', '--from', file], ['show', 'design.md']]) {
+      const result = await runCLI(['record', ...args, '--json'], { cwd: root });
+      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'DUPLICATE_IDENTITY', repair: { fragment: 'identity: same' } });
+      expect(result.stderr).not.toContain('private');
+    }
+  });
+
+  it.each(['"bad', "'bad"])('locates an unclosed Record quote %s', async value => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, 'entries:\n  - content: ' + value + '\n# private\n');
+    const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':2'),
+      repair: { fragment: 'content: ' + value, scope: 'uncertain' } });
+    expect(result.stderr).not.toContain('private');
+  });
+
   it('reports actual create and patch source lines without treating missing patch targets as syntax', async () => {
     await create();
     const file = path.join(root, 'input.yaml');

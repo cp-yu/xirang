@@ -654,7 +654,7 @@ git:
       const formal = path.join(tempDir, '.xirang', 'model', unit);
       const before = await fs.readFile(formal);
 
-      await expect(archiveCommand.execute(name, { quick: true, yes: true })).rejects.toThrow(`delta:${unit} [existing.id]: MISSING_OPERATION`);
+      await expect(archiveCommand.execute(name, { quick: true, yes: true })).rejects.toThrow(`delta:${unit}:2 [existing.id]: MISSING_OPERATION`);
       await expect(fs.readFile(formal)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
@@ -1123,9 +1123,9 @@ git:
         if (!quick) await writeFreshQualityRecord(source);
         const before = await readSyncModelTree(tempDir);
 
-        const line = unit.endsWith('.yaml') ? ':' + (delta.split('\n').findIndex(row => row.includes('bad identity')) + 1) : '';
         const identity = code === 'RESERVED_VIEW_IDENTITY' ? 'full-model' : 'bad identity';
-        await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow(`delta:${unit}${line} [${identity}]: ${code}`);
+        const line = delta.split('\n').findIndex(row => row.includes(identity)) + 1;
+        await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow(`delta:${unit}:${line} [${identity}]: ${code}`);
         await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
         await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
         await expect(fs.readFile(path.join(source, 'elements/existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);

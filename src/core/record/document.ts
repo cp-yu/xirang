@@ -41,10 +41,10 @@ export function identity(value: unknown, label: string): string {
   return result;
 }
 
-function unique(values: string[], label: string): void {
+function unique(values: string[], label: string, ...field: string[]): void {
   const seen = new Set<string>();
   for (const [i, value] of values.entries()) {
-    if (seen.has(value)) fail('DUPLICATE_IDENTITY', `${label} contains duplicate identities`, i);
+    if (seen.has(value)) fail('DUPLICATE_IDENTITY', `${label} contains duplicate identities`, i, ...field);
     seen.add(value);
   }
 }
@@ -124,7 +124,8 @@ export function normalizeRecordStructure(value: unknown): RecordStructure {
     const items = data[type] === undefined ? [] : data[type];
     if (!Array.isArray(items)) fail('INVALID_PAYLOAD', `structure.${type} must be an array`, type);
     result[type] = items.map((item, i) => atRecordField([type, i], () => normalizeStructureItem(type, item)));
-    atRecordField([type], () => unique(result[type].map(item => structureKey(type, item)), `structure.${type}`));
+    atRecordField([type], () => unique(result[type].map(item => structureKey(type, item)), `structure.${type}`,
+      ...(STRUCTURE_KEY_FIELDS[type].length === 1 ? STRUCTURE_KEY_FIELDS[type] : [])));
   }
   return result as unknown as RecordStructure;
 }
@@ -150,7 +151,7 @@ export function normalizeRecordPayload(value: unknown): DesignRecordPayload {
   const rawEntries = data.entries === undefined ? [] : data.entries;
   if (!Array.isArray(rawEntries)) fail('INVALID_PAYLOAD', 'entries must be an array', 'entries');
   const entries = rawEntries.map((raw, i) => atRecordField(['entries', i], () => normalizeRecordEntry(raw)));
-  atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries'));
+  atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries', 'identity'));
   const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure));
   if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('EMPTY_PAYLOAD', 'A design record must contain at least one entry or structure object');
   return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, relatedIdentities, entries, structure };

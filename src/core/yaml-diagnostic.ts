@@ -13,14 +13,17 @@ export function beforeComment(token: CST.Token | undefined, end: number, from = 
   return end;
 }
 
-/** YAML reports a missing flow delimiter at the next block or EOF, even
- * after unrelated comments. Use the unclosed collection's actual opener. */
-export function unclosedFlow(source: string, document: Document, offset: number) {
+/** A missing delimiter may be reported at EOF. Limit evidence to the opener's line. */
+export function unclosedYaml(source: string, document: Document, offset: number) {
   let result: { fragment: string; start: number } | undefined;
   visit(document, (_, node, path) => {
-    if (!isCollection(node) || !node.range || !node.flow) return;
+    if (!isNode(node) || !node.range) return;
     const token = node.srcToken;
-    if (token?.type !== 'flow-collection' || token.end.some(t => t.type === 'flow-map-end' || t.type === 'flow-seq-end')) return;
+    if (token?.type === 'flow-collection') {
+      if (token.end.some(t => t.type === 'flow-map-end' || t.type === 'flow-seq-end')) return;
+    } else if (token?.type === 'single-quoted-scalar' || token?.type === 'double-quoted-scalar') {
+      if (document.errors[0]?.code !== 'MISSING_CHAR' || token.offset + token.source.length !== offset) return;
+    } else return;
     const [open, end] = node.range;
     if (open > offset || end < offset) return;
     const pair = path.at(-1);
@@ -105,8 +108,8 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
   const syntax = document.errors[0];
   if (syntax) {
     const [start, end] = syntax.pos;
-    const flow = unclosedFlow(yaml, document, options.sourceOffset ?? start);
-    if (flow) return { fragment: flow.fragment, line: lineAt(flow.start), uncertain: true };
+    const unclosed = unclosedYaml(yaml, document, options.sourceOffset ?? start);
+    if (unclosed) return { fragment: unclosed.fragment, line: lineAt(unclosed.start), uncertain: true };
     if (start < end && end <= yaml.length) return slice(start, end);
     return { line: lineAt(start) };
   }

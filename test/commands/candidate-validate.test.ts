@@ -472,6 +472,24 @@ describe('Candidate validation', () => {
     expect(await fs.readFile(file, 'utf8')).toBe(input);
   });
 
+  it.each([
+    ['LINE_ENDING_LF', 'scope\r\n', '\r\n'], ['TRAILING_WHITESPACE', 'scope  \n', '  '],
+    ['FINAL_NEWLINE', 'scope', 'scope'], ['UTF8_BOM', '\uFEFFscope\n', '\uFEFF'],
+    ['UNICODE_NFC', 'e\u0301\n', 'e\u0301'], ['UTF8_REQUIRED', 'scope\n\xff\n', '/w=='],
+  ])('retains build.md repair evidence for %s', async (code, source, fragment) => {
+    const file = path.join(candidate, 'build.md');
+    const bytes = Buffer.from(source, code === 'UTF8_REQUIRED' ? 'latin1' : 'utf8');
+    await fs.writeFile(file, bytes);
+    const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
+    expect(issue?.repair).toMatchObject({ fragment, agentPrompt: expect.any(String), template: expect.stringMatching(/scope/i) });
+    expect(inspectCanonicalText(Buffer.from(issue!.repair!.template))).toEqual([]);
+    if (code === 'UTF8_REQUIRED') {
+      expect(issue?.location).toEqual({ line: 2, column: 1, offset: 6 });
+      expect(issue?.repair?.scope).toBe('base64');
+    }
+    expect(await fs.readFile(file)).toEqual(bytes);
+  });
+
   it('reports canonical text failures without modifying any observed bytes', async () => {
     await fs.writeFile(path.join(candidate, 'build.md'), Buffer.from('scope  \r\n'));
     const before = await readTree(candidate);

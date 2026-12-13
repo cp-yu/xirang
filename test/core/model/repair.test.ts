@@ -208,6 +208,8 @@ it.each([
   ['target: bad name', 'INVALID_IDENTITY', 'target: bad name'],
   ['target: 123', 'MALFORMED_UNIT', 'target: 123'],
   ['target: *bad', 'MALFORMED_UNIT', '*bad'],
+  ['target: "bad', 'MALFORMED_UNIT', 'target: "bad'],
+  ["target: 'bad", 'MALFORMED_UNIT', "target: 'bad"],
   ['target: [oops', 'MALFORMED_UNIT', 'target: [oops'],
   ['odd: value\n    target: y', 'UNSUPPORTED_RELATIONSHIP_FIELD', 'odd: value'],
 ])('aligns the relationship line with %s', (field, code, fragment) => {
@@ -223,6 +225,22 @@ it.each(['INVALID', 'MODIFIED'])('locates the invalid relationship operation %s'
   const raw = 'relationships:\n  - source: x\n    kind: uses\n    target: y\n    operation: ' + operation;
   const { diagnostics } = parseSemanticDeltaFiles(new Map([['relationships/unit.yaml', raw]]));
   expect(diagnostics[0]).toMatchObject({ line: 5, repair: { fragment: 'operation: ' + operation } });
+});
+
+it.each([
+  ['kind: *missing', 'MALFORMED_FRONTMATTER', '*missing'],
+  ['kind: bad name', 'INVALID_ELEMENT_KIND', 'kind: bad name'],
+  ['kind: [bad]', 'INVALID_ELEMENT_KIND', 'kind: [bad]'],
+  ['kind: "bad', 'MALFORMED_FRONTMATTER', 'kind: "bad'],
+  ["kind: 'bad", 'MALFORMED_FRONTMATTER', "kind: 'bad"],
+])('keeps the frontmatter line and source together for %s', (field, code, fragment) => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    const source = header.replace('kind: k', field + '\n# private').replaceAll('\n', eol);
+    for (const [index, issue] of issuesFor(file, source, code).entries()) {
+      expect(issue).toMatchObject({ line: index === 2 ? 5 : 4, repair: { fragment } });
+      if (field.endsWith('bad')) expect(issue?.repair?.scope).toBe('uncertain');
+    }
+  }
 });
 
 it('keeps the template without inventing a source for empty files', () => {

@@ -1221,7 +1221,7 @@ it('writes a complete large archive error to piped JSON stderr in the built CLI'
   expect(result.stderr.endsWith('\n')).toBe(true);
   const report = JSON.parse(result.stderr);
   expect(report.code).toBe('COMMAND_ERROR');
-  expect(report.message).toContain(`delta:${file} [invalid]: UNSUPPORTED_DELTA_FIELD:`);
+  expect(report.message).toContain(`delta:${file}:6 [invalid]: UNSUPPORTED_DELTA_FIELD:`);
   expect(report.message.match(/unknown-x/g)).toHaveLength(fields.length);
   expect(report.message.endsWith(JSON.stringify(fields.at(-1)))).toBe(true);
   expect(report.issues[0].repair.fragment).toBe(`${fields[0]}: true`);

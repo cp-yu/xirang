@@ -3,9 +3,13 @@ import { isUtf8 } from 'node:buffer';
 /** Preserve the first undecodable line, never a lossy replacement string. */
 export function invalidUtf8Line(bytes: Buffer) {
   if (isUtf8(bytes)) return;
-  const lines = bytes.toString('latin1').split(/\r\n?|\n/);
-  const index = lines.findIndex(line => !isUtf8(Buffer.from(line, 'latin1')));
-  return { line: index + 1, base64: Buffer.from(lines[index], 'latin1').toString('base64') };
+  const lines = bytes.toString('latin1').split(/(?<=\n)|(?<=\r)(?!\n)/);
+  let offset = 0;
+  for (const [index, line] of lines.entries()) {
+    const raw = bytes.subarray(offset, offset + line.replace(/[\r\n]+$/, '').length);
+    if (!isUtf8(raw)) return { line: index + 1, offset, base64: raw.toString('base64') };
+    offset += line.length;
+  }
 }
 
 /** Attach only to format errors; never fill in missing intent from the example. */

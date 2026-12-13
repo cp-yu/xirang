@@ -1,4 +1,4 @@
-import { artifactRepair } from '../artifact-repair.js';
+import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -21,6 +21,7 @@ import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.j
 import { computeCandidateDigest } from './digest.js';
 import { compareUtf8Bytes, inspectCanonicalText, type CanonicalTextIssue } from './canonical.js';
 
+const BUILD_TEMPLATE = '# Build\n\n## Authorized scope\n\n## Authority order\n\n## Current requirements\n\n## Explicit exclusions\n\n## Record decision\n';
 const ROOT_FILES = new Set(['candidate.yaml', 'build.md']);
 function isRecordSource(relative: string): boolean {
   return path.posix.dirname(relative) === RECORDS_DIRECTORY;
@@ -130,9 +131,16 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
     'trailing-whitespace': ['TRAILING_WHITESPACE', 'Expected no trailing spaces or tabs.'],
   };
   const [code, message] = details[issue];
+  if (file === 'build.md' && issue === 'utf8') {
+    const invalid = invalidUtf8Line(bytes)!;
+    return {
+      ...diagnostic(code, file, message, { line: invalid.line, column: 1, offset: invalid.offset }),
+      repair: artifactRepair(invalid.base64, BUILD_TEMPLATE, undefined, 'base64'),
+    };
+  }
   const position = canonicalIssueLocation(bytes, issue);
   const result = diagnostic(code, file, message, position);
-  if (isPartitionFile(file)) {
+  if (file === 'build.md' || isPartitionFile(file)) {
     const text = bytes.toString('utf8');
     const tail = bytes.subarray(position.offset).toString('utf8');
     let fragment: string | undefined;
@@ -144,7 +152,7 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
         .segment(text).containing(text.length - tail.length)?.segment; break;
       case 'final-newline': fragment = text.match(/(?:\r?\n)+$|[^\r\n]+$/)?.[0]; break;
     }
-    result.repair = artifactRepair(fragment, modelRepairTemplate(result, text, false));
+    result.repair = artifactRepair(fragment, file === 'build.md' ? BUILD_TEMPLATE : modelRepairTemplate(result, text, false));
   }
   return result;
 }

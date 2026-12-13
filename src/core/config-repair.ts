@@ -1,4 +1,4 @@
-import { beforeComment, sequenceItemRange, unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
+import { beforeComment, sequenceItemRange, unclosedYaml, yamlValueEnd } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq, Pair, Scalar, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
@@ -38,8 +38,8 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
   const syntax = document.errors[0];
   if (syntax) {
     const offset = syntax.pos[0];
-    const flow = unclosedFlow(source, document, offset);
-    if (flow) return { fragment: flow.fragment, scope: 'uncertain' as const };
+    const unclosed = unclosedYaml(source, document, offset);
+    if (unclosed) return { fragment: unclosed.fragment, scope: 'uncertain' as const };
     const end = syntax.pos[1];
     if (offset >= end || end > source.length) return {};
     // The parser range excludes following comments, even for quoted or multi-word tokens.

@@ -104,10 +104,7 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
     const raw = closing > 0 ? lines.slice(1, closing).join('') : content;
     const evidence = yamlEvidence(raw, path, { sourceOffset });
     fragment = evidence.fragment;
-    // Keep unnumbered frontmatter diagnostics stable outside indexed items.
-    if (fragment && (closing < 0 || issue.line !== undefined || typeof path?.at(-1) === 'number')) {
-      issue.line = evidence.line + (closing > 0 ? 1 : 0);
-    }
+    if (fragment) issue.line = evidence.line + (closing > 0 ? 1 : 0);
     uncertain = evidence.uncertain ?? false;
     if (evidence.empty && closing > 0) {
       fragment = slice(0, closing + 1);
