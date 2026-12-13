@@ -627,13 +627,16 @@ export function omittedUnitOwner(data: Record<string, unknown>, origin: 'formal'
   };
 }
 
+export function undecodableUnit(file: string, line: number): ModelDiagnostic {
+  return { ...error('NON_UTF8_UNIT_CONTENT', file, 'Semantic unit is not valid UTF-8; save it as UTF-8 before retrying.'), line };
+}
+
 export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'formal' | 'delta' = 'formal', onWarning?: YamlWarningSink): Map<string, string> {
   const decoded = new Map<string, string>();
   for (const [file, bytes] of files) {
     const invalid = invalidUtf8Line(bytes);
     if (invalid) {
-      const issue = error('NON_UTF8_UNIT_CONTENT', file, 'Semantic unit is not valid UTF-8; save it as UTF-8 before retrying.');
-      issue.line = invalid.line;
+      const issue = undecodableUnit(file, invalid.line);
       issue.omittedOwner = {};
       const content = normalizeLineEndings(bytes.toString('utf8'));
       const split = splitFrontmatter(content, file, onWarning);

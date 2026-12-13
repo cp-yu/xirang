@@ -1,12 +1,13 @@
 import { readChangeTasks } from './change-plan.js';
-import { attachModelRepair } from './model/repair.js';
+import { invalidUtf8Line } from './artifact-repair.js';
+import { attachModelRepair, undecodableModelRepair } from './model/repair.js';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { compileChangeDelta } from './change-compiler.js';
-import type { DeltaEntry, Operation } from './model/delta.js';
+import type { DeltaEntityType, DeltaEntry, Operation } from './model/delta.js';
 import { renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
-import { parseUnit, readDeltaFiles } from './model/parser.js';
+import { parseUnit, readDeltaFiles, undecodableUnit } from './model/parser.js';
 import { serializeContract, serializeSemanticModel } from './model/serializer.js';
 import type { ModelDiagnostic, ModelElement, Section } from './model/types.js';
 import { validateTaskStructure } from './parsers/task-structure.js';
@@ -90,8 +91,19 @@ function serializeDelta(element: ModelElement, entries: DeltaEntry[]): string {
   return `${parts.join('\n\n')}\n`;
 }
 
+// The submitted header is editable. Only the selected Delta source determines the unit type.
+function decodeInput(input: string | Buffer, entity: DeltaEntityType): string {
+  if (typeof input === 'string') return input;
+  const invalid = invalidUtf8Line(input);
+  if (!invalid) return input.toString('utf8');
+  const issue = undecodableUnit('stdin', invalid.line);
+  issue.entity = entity;
+  issue.repair = undecodableModelRepair(issue, invalid.base64, false);
+  throw WritebackError.invalidInput(issue.message, [issue]);
+}
+
 export async function writebackExpectedModel(
-  projectRoot: string, change: string, source: string, text: string,
+  projectRoot: string, change: string, source: string, submitted: string | Buffer,
   replace: typeof fs.rename = fs.rename,
 ): Promise<{ changed: boolean; ignoredChanges: string[] }> {
   if (!validateChangeName(change).valid || change === 'archive') fail('INVALID_CHANGE', '需要有效的活动 Change 名称。');
@@ -109,9 +121,11 @@ export async function writebackExpectedModel(
   const original = files.get(sourcePath);
   if (original === undefined) fail('INVALID_SOURCE', '请选择审阅投影中的 Delta 源文件。');
   const unit = splitFrontmatter(original, sourcePath, null);
+  const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
+  const entity = entities[0]?.entity;
+  const text = decodeInput(submitted, entity === 'section' || !entity ? 'element-declaration' : entity);
   if (!unit.ok || unit.data.entity !== 'element-declaration') {
     const projection = serializeSemanticModel(current.compiled.target);
-    const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
     const paths = new Set(entities.map(item => {
       if (item.entity === 'relationship') return `relationships/${item.identity.split('\0')[1]}.yaml`;
       if (item.entity === 'element-kind' || item.entity === 'relationship-kind') return `metamodel/${item.identity}.md`;
@@ -126,7 +140,7 @@ export async function writebackExpectedModel(
   if (!expected) return { changed: false, ignoredChanges: text.trim() ? ['content'] : [] };
   const input = splitFrontmatter(text, 'stdin');
   if (!input.ok) {
-    const issue = { level: 'ERROR' as const, code: input.code, message: input.message, path: 'stdin' };
+    const issue: ModelDiagnostic = { level: 'ERROR', code: input.code, message: input.message, path: 'stdin', entity: 'element-declaration' };
     attachModelRepair(issue, text, false);
     throw WritebackError.invalidInput(input.message, [issue]);
   }
@@ -136,7 +150,10 @@ export async function writebackExpectedModel(
   const parsed = parseUnit('stdin', { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
   if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'ERROR')) {
     const issues = Array.isArray(parsed) ? parsed : parsed.diagnostics;
-    for (const issue of issues) attachModelRepair(issue, text, false);
+    for (const issue of issues) {
+      issue.entity = 'element-declaration';
+      attachModelRepair(issue, text, false);
+    }
     throw WritebackError.invalidInput('目标文本无法解析。', issues);
   }
   const edited = parsed.element;

@@ -33,14 +33,17 @@ type RepairIssue = Pick<ModelDiagnostic, 'path' | 'line' | 'repair' | 'entity' |
   | typeof DIAGNOSTIC_SOURCE_PATH | typeof DIAGNOSTIC_SOURCE_OFFSET | typeof DIAGNOSTIC_CONTRACT> & { code?: string };
 
 /** Resolve validation errors only after the caller has selected the responsible source unit. */
-export function attachValidationRepair(issue: RepairIssue, path: string, content: string | undefined, delta: boolean): void {
+export function attachValidationRepair(
+  issue: RepairIssue, path: string, content: string | undefined, delta: boolean, sourceEntity?: ModelDiagnostic['entity'],
+): void {
   const field = issue[DIAGNOSTIC_SOURCE_PATH];
   const contract = issue[DIAGNOSTIC_CONTRACT];
   if (!field && !contract) return;
   issue.path = path;
   const header = splitFrontmatter(content ?? '', path, null);
-  const kind = header.ok && header.data.entity === 'element-kind';
-  let template = modelRepairTemplate(kind ? { path, entity: 'element-kind' } : issue, content ?? '', delta);
+  const entity = sourceEntity ?? (header.ok && header.data.entity === 'element-kind' ? 'element-kind' : undefined);
+  const kind = entity === 'element-kind';
+  let template = modelRepairTemplate(entity ? { path, entity } : issue, content ?? '', delta);
   if (kind && (contract?.business || issue.code === 'INVALID_BUSINESS_CONTRACT_POLICY')) {
     template = renderFrontmatter('element-kind', {
       ...(delta && { operation: 'ADDED' }), identity: 'business', contract: 'required', contractFormat: 'business-specification',

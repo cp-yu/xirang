@@ -427,7 +427,7 @@ export async function compileChangeDelta(
     const input = options.contractInput;
     const host = item.entity === 'section' ? item.identity?.split('#', 1)[0] : item.identity;
     if (input && item[DIAGNOSTIC_CONTRACT] && host === input.identity) {
-      attachValidationRepair(item, input.path, input.content, false);
+      attachValidationRepair(item, input.path, input.content, false, 'element-declaration');
       return toChangeDiagnostic(item, { path: input.path });
     }
     return validationIssue(item, location);
