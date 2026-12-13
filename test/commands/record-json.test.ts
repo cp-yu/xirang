@@ -199,6 +199,19 @@ describe('Record results and diagnostics', () => {
     expect(result.stderr).not.toContain('private');
   });
 
+  it('points to the second YAML document inside the Record payload', async () => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(file, 'utf8');
+    const offset = original.indexOf('<!--', original.indexOf('schemaVersion:'));
+    const prefix = original.slice(0, offset);
+    const line = prefix.split('\n').length;
+    await fs.writeFile(file, prefix + '---\n# personal\ncontext: private\n' + original.slice(offset));
+    const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { fragment: '---' } });
+    expect(result.stderr).not.toMatch(/private|personal/);
+  });
+
   it('locates the repeated YAML key in Record input and metadata', async () => {
     await create();
     const file = path.join(root, 'input.yaml');

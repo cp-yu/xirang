@@ -1,4 +1,4 @@
-import { beforeComment, duplicateKeyRange, sequenceItemRange, unclosedYaml, yamlValueEnd } from './yaml-diagnostic.js';
+import { beforeComment, sequenceItemRange, yamlSyntaxRange, yamlValueEnd } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq, Pair, Scalar, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
@@ -41,21 +41,12 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
     line: source.slice(0, start).split(/\r\n?|\n/).length, fragment,
     ...(uncertain && { scope: 'uncertain' as const }),
   });
-  const excerpt = ({ start, end }: { start: number; end: number }) => {
+  const excerpt = ({ start, end, uncertain }: { start: number; end: number; uncertain?: boolean }) => {
     const limit = beforeComment(document.contents?.srcToken, end, start);
-    return located(start, source.slice(start, limit).trimEnd(), limit < end);
+    return located(start, source.slice(start, limit).trimEnd(), uncertain || limit < end);
   };
-  const syntax = document.errors[0];
-  if (syntax) {
-    const repeated = duplicateKeyRange(document);
-    if (repeated) return excerpt(repeated);
-    const [start, end] = syntax.pos;
-    const unclosed = unclosedYaml(source, document, start);
-    if (unclosed) return located(unclosed.start, unclosed.fragment, true);
-    if (start < 0 || start > source.length) return {};
-    const token = start < end && end <= source.length ? source.slice(start, end) : undefined;
-    return located(start, token?.trim() ? token : undefined);
-  }
+  const syntax = yamlSyntaxRange(source, document);
+  if (syntax) return excerpt(syntax);
   if (error instanceof Error && error.message === 'Merge sources must be maps or map aliases') {
     const range = mergeFailure(document);
     return range ? excerpt(range) : {};

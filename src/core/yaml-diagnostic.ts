@@ -1,4 +1,4 @@
-import { CST, isAlias, isCollection, isMap, isNode, isPair, isSeq, parseDocument, visit, type Document, type YAMLSeq } from 'yaml';
+import { CST, Lexer, isAlias, isCollection, isMap, isNode, isPair, isSeq, parseDocument, visit, type Document, type YAMLSeq } from 'yaml';
 
 /** Comments may belong to the item prefix, separator, key or value, including nested collections. */
 export function beforeComment(token: CST.Token | undefined, end: number, from = 0): number {
@@ -14,7 +14,7 @@ export function beforeComment(token: CST.Token | undefined, end: number, from = 
 }
 
 /** DUPLICATE_KEY points to the first character of the repeated key. */
-export function duplicateKeyRange(document: Document) {
+function duplicateKeyRange(document: Document) {
   const error = document.errors[0];
   if (error?.code !== 'DUPLICATE_KEY') return;
   let range: { start: number; end: number } | undefined;
@@ -29,8 +29,8 @@ export function duplicateKeyRange(document: Document) {
 }
 
 /** A missing delimiter may be reported at EOF. Limit evidence to the opener's line. */
-export function unclosedYaml(source: string, document: Document, offset: number) {
-  let result: { fragment: string; start: number } | undefined;
+function unclosedYaml(source: string, document: Document, offset: number) {
+  let result: { start: number; end: number } | undefined;
   visit(document, (_, node, path) => {
     if (!isNode(node) || !node.range) return;
     const token = node.srcToken;
@@ -41,14 +41,50 @@ export function unclosedYaml(source: string, document: Document, offset: number)
       if (document.errors[0]?.code !== 'MISSING_CHAR' || token.offset + token.source.length !== offset) return;
     } else return;
     const [open, end] = node.range;
-    if (open > offset || end < offset) return;
+    // Earlier errors inside the collection (such as a missing comma) have their own location.
+    if (end !== offset) return;
     const pair = path.at(-1);
     const key = isPair(pair) && pair.value === node && isNode(pair.key) ? pair.key.range?.[0] : undefined;
     const from = key !== undefined && !/[\r\n]/.test(source.slice(key, open)) ? key : open;
     const line = source.slice(from, beforeComment(token, end)).split(/\r\n?|\n/, 1)[0];
-    result = { fragment: line.trimEnd(), start: from };
+    result = { start: from, end: from + line.trimEnd().length };
   });
   return result;
+}
+
+/** A parser span may cover a whole block or document. Keep only the token at its start. */
+export function yamlSyntaxRange(source: string, document: Document, sourceOffset?: number): {
+  start: number; end: number; uncertain?: boolean;
+} | undefined {
+  const syntax = document.errors[0];
+  if (!syntax) return;
+  const repeated = duplicateKeyRange(document);
+  if (repeated) return repeated;
+  const [start, end] = syntax.pos;
+  if (syntax.code === 'MISSING_CHAR' || syntax.code === 'BAD_INDENT') {
+    const unclosed = unclosedYaml(source, document, sourceOffset ?? start);
+    if (unclosed) return { ...unclosed, uncertain: true };
+  }
+  let offset = 0;
+  let scalar = false;
+  for (const token of new Lexer().lex(source)) {
+    // Lexer control tokens consume no source. The token after SCALAR is literal text.
+    if (!scalar && (token === CST.DOCUMENT || token === CST.FLOW_END || token === CST.SCALAR)) {
+      scalar = token === CST.SCALAR;
+      continue;
+    }
+    const next = offset + token.length;
+    if (start < next) {
+      if (!scalar && CST.tokenType(token) === 'comment') break;
+      const limit = Math.min(end, next);
+      const firstLine = source.slice(start, limit).split(/\r\n?|\n/, 1)[0].trimEnd();
+      const stop = start + firstLine.length;
+      return { start, end: stop, uncertain: start !== offset || stop < end || stop < next };
+    }
+    scalar = false;
+    offset = next;
+  }
+  return { start, end: start };
 }
 
 export function normalizedOffset(raw: string, normalized: string, offset: number): number {
@@ -114,7 +150,7 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
   line: number; fragment?: string; uncertain?: boolean; empty?: boolean; rootEndLine?: number;
 } {
   const yaml = raw.replace(/\r\n?/g, '\n');
-  const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true, prettyErrors: false });
+  const document = parseDocument(yaml, { logLevel: 'error', keepSourceTokens: true, prettyErrors: false });
   const lineAt = (start: number) => yaml.slice(0, start).split('\n').length;
   const slice = (start: number, end: number, uncertain = false) => {
     const limit = beforeComment(document.contents?.srcToken, end, start);
@@ -123,16 +159,10 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
       line: lineAt(start), uncertain: uncertain || limit < end,
     };
   };
-  const syntax = document.errors[0];
-  if (syntax) {
-    const repeated = duplicateKeyRange(document);
-    if (repeated) return slice(repeated.start, repeated.end);
-    const [start, end] = syntax.pos;
-    const unclosed = unclosedYaml(yaml, document, options.sourceOffset ?? start);
-    if (unclosed) return { fragment: unclosed.fragment, line: lineAt(unclosed.start), uncertain: true };
-    if (start < end && end <= yaml.length) return slice(start, end);
-    return { line: lineAt(start) };
-  }
+  const syntax = yamlSyntaxRange(yaml, document, options.sourceOffset);
+  if (syntax) return syntax.start < syntax.end
+    ? slice(syntax.start, syntax.end, syntax.uncertain)
+    : { line: lineAt(syntax.start) };
   // Conversion can fail after a successful parse, without an error offset.
   let alias: ReturnType<typeof slice> | undefined;
   visit(document, (_, node) => {

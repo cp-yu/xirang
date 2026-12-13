@@ -320,6 +320,27 @@ describe('config command integration', () => {
     }
   });
 
+  it.each([
+    ['hooks: {}\n---\n# personal\ncontext: private', '---', 2],
+    ['hooks: {}\n--- {context: private}', '---', 2],
+    ['hooks: {}\n...\ncontext: private', 'context', 3],
+    ['hooks: [\n - foo # personal\n - bar # private\n ]', '-', 2],
+    ['hooks: [\n - foo # personal\n', '-', 2],
+    ['hooks: [private, "a" "b"', '"', 1],
+  ] as const)('bounds a YAML syntax range to its first token in %s', async (source, fragment, line) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    for (const eol of ['\n', '\r\n']) {
+      fs.writeFileSync(file, source.replaceAll('\n', eol));
+      for (const command of ['project', 'check']) {
+        const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+        expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
+          message: expect.stringContaining('line ' + line), repair: { fragment } });
+        expect(result.stderr).not.toMatch(/private|personal/);
+      }
+    }
+  });
+
   it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
     'locates the unclosed YAML structure without unrelated comments in %s', async field => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

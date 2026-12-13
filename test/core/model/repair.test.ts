@@ -62,6 +62,19 @@ it.each(['--- # private', '---- # private', '---oops\t# private'])('isolates an 
   }
 });
 
+it.each([
+  ['relationships: []\n---\n# personal\nrelationships: private', '---'],
+  ['relationships: []\n--- {relationships: private}', '---'],
+  ['relationships: [\n - foo # personal\n - bar # private\n ]', '-'],
+])('locates the first failing token in a relationship container %s', (source, fragment) => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    for (const issue of issuesFor('relationships/unit.yaml', source.replaceAll('\n', eol), 'MALFORMED_UNIT')) {
+      expect(issue).toMatchObject({ line: 2, repair: { fragment } });
+      expect(JSON.stringify(issue)).not.toMatch(/private|personal/);
+    }
+  }
+});
+
 function issuesFor(path: string, formal: string, code: string) {
   const delta = formal.replace(/^---(\r\n?|\n)(\{)?/, (_, eol, flow) =>
     '---' + eol + (flow ? '{operation: ADDED, ' : 'operation: ADDED' + eol));
