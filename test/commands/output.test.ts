@@ -852,14 +852,23 @@ it('excludes entity removals with forbidden payload while keeping an independent
   await writeChangeDelta(root, 'bad-entity-removals', {
     'proposal.md': '# Bad removals\n',
     'elements/item.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: item\ntitle: Forbidden\n---\n',
-    'views/overview.md': '---\nentity: authored-view\noperation: REMOVED\nidentity: overview\ninclude: "*"\n---\n',
+    'views/overview.md': '---\nentity: authored-view\noperation: REMOVED\nidentity: overview\ninclude: "*"\ntitle: PRIVATE\n---\n\nPRIVATE\n',
     'elements/independent.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'independent' }).slice(4),
   });
   const result = await runCLI(['validate', '--change', 'bad-entity-removals', '--preview', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stderr).issues).toEqual(['elements/item.md', 'views/overview.md'].map(file => expect.objectContaining({
-    source: 'delta', path: file, message: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT'),
-  })));
+  const issues = JSON.parse(result.stderr).issues;
+  expect(issues).toMatchObject([
+    { path: 'elements/item.md', line: 5, repair: { field: ['title'] } },
+    { path: 'views/overview.md', line: 5, repair: { field: ['include'] } },
+    { path: 'views/overview.md', line: 6, repair: { field: ['title'] } },
+    { path: 'views/overview.md', line: 9 },
+  ]);
+  for (const issue of issues) expect(issue).toMatchObject({ source: 'delta', message: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT') });
+  const text = await runCLI(['validate', '--change', 'bad-entity-removals'], { cwd: root });
+  expect(text.stderr).toContain('views/overview.md:9:');
+  expect(text.stderr).toContain('Field: ["include"]');
+  expect(text.stderr + result.stderr).not.toContain('PRIVATE');
   expect(JSON.parse(result.stdout)).toMatchObject({ summary: { total: 1, REMOVED: 0 }, entries: [
     { kind: 'element-declaration', identity: 'independent', operation: 'ADDED' },
   ] });

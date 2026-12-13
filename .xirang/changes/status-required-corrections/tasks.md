@@ -273,3 +273,4 @@
 - [x] [code_fix] Candidate 对 UTF-8 解码失败只报告可核实的损坏行，避免把行首冒充错误字节。
 - [x] [code_fix] 从解析到文本和 JSON 保留精确坐标，覆盖 Candidate 校验、提升和 YAML 输入。
 - [x] [code_fix] Record 修复候选解码与格式校验均使用提交者实际提供的文件路径或 stdin。
+- [x] [code_fix] REMOVED 单元逐项保留非法字段路径和已知位置，非 Element 正文定位到首个非空行，Element 的 Section 独立校验。

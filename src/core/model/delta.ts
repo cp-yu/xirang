@@ -83,13 +83,21 @@ type NavigationBaseline = ReadonlyMap<string, ElementDeclaration>;
 
 const REMOVED_FIELDS = new Set(['operation', 'entity', 'identity']);
 
-function checkRemovedContent(file: string, entity: EntityType, identity: string, data: Record<string, unknown>, body: string, diagnostics: ModelDiagnostic[]): void {
-  if (Object.keys(data).some(key => !REMOVED_FIELDS.has(key)) || !isMarkdownBlank(body)) {
-    diagnostics.push(error('UNEXPECTED_REMOVED_CONTENT', file, 'A REMOVED entry may only declare its identity', identity, entity));
+type DeltaHeader = Extract<ReturnType<typeof splitFrontmatter>, { ok: true }>;
+
+function checkRemovedContent(file: string, entity: EntityType, identity: string, split: DeltaHeader, diagnostics: ModelDiagnostic[]): void {
+  const issue = () => error('UNEXPECTED_REMOVED_CONTENT', file, 'A REMOVED entry may only declare its identity', identity, entity);
+  for (const key of Object.keys(split.data)) {
+    if (!REMOVED_FIELDS.has(key)) diagnostics.push(atSource(issue(), key));
   }
+  // An Element unit may also hold independent Section operations in its body.
+  if (entity === 'element-declaration') return;
+  const first = split.body.split('\n').findIndex(line => !isMarkdownBlank(line));
+  if (first >= 0) diagnostics.push({ ...issue(), line: split.bodyStartLine + first });
 }
 
-function parseElementDeclaration(file: string, { data, body }: Extract<ReturnType<typeof splitFrontmatter>, { ok: true }>, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
+function parseElementDeclaration(file: string, split: DeltaHeader, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
+  const { data, body } = split;
   const outcome = parseUnit(file, data, '');
   if (Array.isArray(outcome)) {
     diagnostics.push(...outcome);
@@ -107,8 +115,7 @@ function parseElementDeclaration(file: string, { data, body }: Extract<ReturnTyp
     diagnostics.push(atSource(error('INVALID_OPERATION', file, `Unknown operation: ${diagnosticValue(data.operation)}`, identity), 'operation'));
   }
   if (operation) {
-    // An Element unit may also hold independent Section operations in its body.
-    if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, identity, data, '', diagnostics);
+    if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, identity, split, diagnostics);
     entries.push({
       operation,
       entity: 'element-declaration',
@@ -209,7 +216,7 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
   }
 }
 
-function parseFrontmatterEntry(file: string, split: Extract<ReturnType<typeof splitFrontmatter>, { ok: true }>, entity: EntityType | undefined, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
+function parseFrontmatterEntry(file: string, split: DeltaHeader, entity: EntityType | undefined, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
   const identity = split.data.identity;
   if (entity && split.data.operation !== 'REMOVED') {
     const fields = frontmatterKeys(entity);
@@ -241,7 +248,7 @@ function parseFrontmatterEntry(file: string, split: Extract<ReturnType<typeof sp
     ), 'operation'));
     return;
   }
-  if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, outcome.identity, split.data, split.body, diagnostics);
+  if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, outcome.identity, split, diagnostics);
   else diagnostics.push(...outcome.diagnostics.map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
   const target = outcome.elementKind ?? outcome.relationshipKind ?? outcome.view;
   entries.push({
