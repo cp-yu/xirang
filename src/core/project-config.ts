@@ -1,3 +1,4 @@
+import { diagnosticKey, yamlValue, yamlPosition } from './yaml-diagnostic.js';
 import { artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
 import { extensionNamespaces } from './hooks/manifest.js';
 import { diagnostic } from '../utils/output.js';
@@ -275,7 +276,7 @@ export function readProjectConfigFile(projectRoot: string) {
     // The library's pretty errors include adjacent, potentially unrelated settings.
     document = parseDocument(source, { logLevel: 'error', prettyErrors: false, keepSourceTokens: true });
     if (document.errors.length) throw document.errors[0];
-    raw = document.toJS();
+    raw = yamlValue(document);
     for (const warning of document.warnings) issues.push({
       severity: 'warning', code: 'CONFIG_WARNING', field: '', message: warning.message,
       suggestion: 'Check the YAML syntax and tags in the project configuration.',
@@ -316,14 +317,22 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     issues.push({ field, severity: 'warning', code: 'IGNORED_CONFIG', message: 'Retired field, ignored', suggestion: `Remove ${field}.${replacement}` });
     if (!check || !value || typeof value !== 'object' || ignoredAncestors.has(value)) return;
     ignoredAncestors.add(value);
-    for (const [key, child] of Object.entries(value)) ignored(child, `${field}.${key}`);
+    for (const [key, child] of Object.entries(value)) ignored(child, `${field}.${diagnosticKey(value, key)}`);
     ignoredAncestors.delete(value);
   }
-  const invalid = (parts: PropertyKey[], message: string, code = 'INVALID_CONFIG') => {
-    const field = parts.join('.');
+  const invalid = (parts: PropertyKey[], reason: string | ((path: PropertyKey[]) => string), code = 'INVALID_CONFIG') => {
+    let owner: unknown = raw;
+    const path = parts.map(key => {
+      const label = typeof key === 'string' ? diagnosticKey(owner, key) : key;
+      owner = owner && typeof owner === 'object' ? (owner as Record<PropertyKey, unknown>)[key] : undefined;
+      return label;
+    });
+    const field = path.join('.');
+    const message = typeof reason === 'string' ? reason : reason(path);
+    const location = path.some((key, i) => key !== parts[i]) ? yamlPosition(source, path.map(String)).location : undefined;
     const issue: ConfigIssue = { field, message, severity: 'error', code,
       suggestion: 'Check the spelling and supported values with xirang config.',
-      repair: projectRepair(undefined, parts) };
+      repair: projectRepair(location, path) };
     invalidPaths.push(parts);
     issues.push(issue);
     return issue;
@@ -340,14 +349,14 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
         else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, field);
         else if (registered && Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
         else if (!parts.length && isExtensionConfigKey(key) && (deferExtensionFields || namespaces?.has(key))) continue;
-        else if (!Object.hasOwn(schema.shape, key)) invalid(path, `Unknown field ${field}, possible spelling mistake`);
+        else if (!Object.hasOwn(schema.shape, key)) invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`);
         else visit(child, schema.shape[key], path);
       }
     } else {
       const result = schema.safeParse(value);
       if (!result.success) for (const error of result.error.issues) {
         if (parts[0] === 'hooks' && error.code === 'invalid_key') {
-          const message = `Unknown hook ${String(error.path[0])}. Valid points: ${hookNames.join(', ')}`;
+          const message = (keys: PropertyKey[]) => `Unknown hook ${String(keys[parts.length])}. Valid points: ${hookNames.join(', ')}`;
           invalid([...parts, ...error.path], message, check ? 'INVALID_CONFIG' : 'UNKNOWN_HOOK');
         } else if (parts[0] === 'schema' && typeof value === 'string') {
           invalid(parts, 'Unsupported schema. Available: semantic-model');

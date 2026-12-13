@@ -1,3 +1,4 @@
+import { yamlValue } from '../yaml-diagnostic.js';
 import { parse as parseYaml, parseDocument, type LineCounter } from 'yaml';
 import { diagnostic } from '../../utils/output.js';
 import type { EntityType, ModelDiagnostic } from './types.js';
@@ -67,7 +68,7 @@ export function splitFrontmatter(content: string, path?: string, sink?: YamlWarn
   const body = closingLineEnd === -1 ? '' : normalized.slice(closingLineEnd + 1);
   let data: unknown;
   try {
-    data = readYamlDocument(normalized.slice(4, end + 1), path, sink).toJS();
+    data = yamlValue(readYamlDocument(normalized.slice(4, end + 1), path, sink));
   } catch (error) {
     return malformed(error instanceof Error ? error.message : 'Invalid YAML frontmatter', body);
   }

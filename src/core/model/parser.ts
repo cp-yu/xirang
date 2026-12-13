@@ -1,3 +1,4 @@
+import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
 import { attachModelRepair, undecodableModelRepair } from './repair.js';
 import { ArtifactError, invalidUtf8Line } from '../artifact-repair.js';
 import { promises as fs } from 'node:fs';
@@ -72,7 +73,8 @@ function parseNodePresentation(
     return undefined;
   }
   if (validation.unknownFields.length > 0) {
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity), 'nodePresentation', validation.unknownFields[0]));
+    const fields = validation.unknownFields.map(key => diagnosticKey(raw, key));
+    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation contains unknown fields: ${[...fields].sort().join(', ')}`, identity), 'nodePresentation', fields[0]));
   }
   for (const invalid of validation.invalidValues) {
     diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation.${invalid.field} has an invalid value`, identity), 'nodePresentation', invalid.field));
@@ -93,7 +95,8 @@ function parseRelationshipPresentation(
     return undefined;
   }
   if (validation.unknownFields.length > 0) {
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity), 'presentation', validation.unknownFields[0]));
+    const fields = validation.unknownFields.map(key => diagnosticKey(raw, key));
+    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation contains unknown fields: ${[...fields].sort().join(', ')}`, identity), 'presentation', fields[0]));
   }
   for (const invalid of validation.invalidValues) {
     diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation.${invalid.field} has an invalid value`, identity), 'presentation', invalid.field));
@@ -379,7 +382,7 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
   let lines: (number | undefined)[] = [];
   try {
     const yaml = readYamlDocument(normalizeLineEndings(content), file, onWarning, counter);
-    document = yaml.toJS();
+    document = yamlValue(yaml);
     const list = yaml.get('relationships', true);
     if (isSeq(list)) lines = list.items.map(node => isNode(node) && node.range ? counter.linePos(node.range[0]).line : undefined);
   } catch (cause) {
@@ -399,8 +402,10 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
   }
   const entries: RelationshipItem[] = [];
   const diagnostics: ModelDiagnostic[] = [];
-  for (const field of Object.keys(document)) {
-    if (field !== 'relationships') diagnostics.push(atSource(error('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD', file,
+  for (const key of Object.keys(document)) {
+    if (key === 'relationships') continue;
+    const field = diagnosticKey(document, key);
+    diagnostics.push(atSource(error('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD', file,
       `Relationship container does not support top-level field ${JSON.stringify(field)}`), field));
   }
   for (const [index, item] of items.entries()) {
@@ -426,7 +431,7 @@ export function readRelationship(file: string, { entry, index, line }: Relations
     return atSource({ ...error('MALFORMED_UNIT', file, `Expected a non-empty identity at ${names.join(', ')}`), line },
       'relationships', index, missing.find(field => Object.hasOwn(entry, field)) ?? missing[0]);
   }
-  const unsupported = Object.keys(entry).filter(key => !RELATIONSHIP_FIELDS.has(key));
+  const unsupported = Object.keys(entry).filter(key => !RELATIONSHIP_FIELDS.has(key)).map(key => diagnosticKey(entry, key));
   if (unsupported.length > 0) {
     return atSource({ ...error('UNSUPPORTED_RELATIONSHIP_FIELD', file,
       `A relationship identity is its entire content; unsupported fields in relationships[${index}]: ${unsupported.sort().join(', ')}`), line },

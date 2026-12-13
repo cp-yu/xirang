@@ -1,3 +1,4 @@
+import { yamlValue } from '../core/yaml-diagnostic.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -29,7 +30,7 @@ async function withInput<T>(kind: 'create' | 'update', from: string | undefined,
   const source = decodeRecord(await readInput(from), location, kind);
   const malformed = (error: unknown) => recordFormatError(error, source, location, 'record-' + kind + '.yaml', `Use xirang record ${kind} <filename> --from <path>.`);
   let input: unknown;
-  try { input = readYamlDocument(normalizeLineEndings(source), location).toJS(); }
+  try { input = yamlValue(readYamlDocument(normalizeLineEndings(source), location)); }
   catch (error) { throw malformed(error); }
   try { return await action(input); }
   catch (error) {

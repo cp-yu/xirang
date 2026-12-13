@@ -495,6 +495,41 @@ describe('config command integration', () => {
       severity: 'error', repair: expect.objectContaining({ templatePath: expect.stringContaining('project.yaml') }) }));
   });
 
+  it.each(['hooks', 'git'])('distinguishes direct and alias keys in %s diagnostics', async group => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    const file = path.join(dir, 'config.yaml');
+    installDefaultReach();
+    for (const key of ['*policy', 'PRIVATE second line', 'bad.hook']) {
+      const source = 'extensions: []\ncontext: &policy >-\n  PRIVATE\n  second line\n' + group + ':\n  ' + key + ' : [one]\n';
+      fs.writeFileSync(file, source);
+      const field = [group, key];
+      const checkText = await runCLI(['config', 'check'], { cwd: tempDir });
+      const checkJson = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+      expect(checkText.stderr).toContain('Field: ' + JSON.stringify(field));
+      const checkIssue = JSON.parse(checkJson.stderr.split('\n')[0]);
+      expect(checkIssue.repair.field).toEqual(field);
+      if (key === '*policy') {
+        expect.soft(checkText.stderr + checkJson.stderr).not.toMatch(/PRIVATE|second line/);
+        expect(JSON.stringify(JSON.parse(checkJson.stdout).runtimeWarnings)).not.toContain('PRIVATE');
+      }
+      const project = await runCLI(['config', 'project', '--select', 'git.isolation', '--json'], { cwd: tempDir });
+      if (key === '*policy') expect(project.stderr).not.toContain('PRIVATE');
+      expect(JSON.parse(project.stderr.split('\n')[0]).repair.field).toEqual(field);
+      expect(fs.readFileSync(file, 'utf8')).toBe(source);
+    }
+  });
+
+  it('keeps merged alias keys out of hook diagnostics', async () => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    installDefaultReach();
+    fs.writeFileSync(path.join(dir, 'config.yaml'), '%YAML 1.1\n---\nextensions: []\ncontext: &policy PRIVATE\nhooks:\n  <<: [{ *policy : [one] }]\n');
+    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(result.stderr).toContain('*policy');
+    expect(result.stderr).not.toContain('PRIVATE');
+  });
+
   it('does not echo a schema alias to project context in text or JSON', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);

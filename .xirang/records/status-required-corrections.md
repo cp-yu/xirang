@@ -349,6 +349,10 @@ entries:
     content: |-
       用户选择 B。默认交付和 --quick 下，tasks.md 存在但无效时，CLI 须报告任务清单无效、无法可靠判断完成度，并在写入模型和移动 Change 前取得继续交付的明确确认。即使统计的待办数为零也须确认。交互时默认不继续，拒绝或回车不写入、不移动。非交互未提供 --yes 时停止。--yes 可明确继续，仍须报告问题，其他交付条件继续生效。--quick 仅豁免 Seal。
       例如普通目标「- [-] G1: Windows CI」具备 Contract 和 Verify 但缺少 Skip 理由时，不能据此免除确认。没有 tasks.md 或清单有效且普通目标全部完成或合法跳过时，不触发未完成任务询问。有效清单有普通目标待办时沿用已有提示和确认。--abandon 保留原有放弃确认，不额外要求确认任务清单。
+  - identity: yaml-diagnostic-key-origin
+    nature: normative
+    decision: accepted
+    content: "用户选择 B。配置、Record 和模型的 YAML 格式诊断以解析器能确认的原始输入结构为界。直接书写的字段名保留原始键段，含点的单键仍是一段。用别名作键时，文本与 JSON 的消息、字段路径等只展示可核实的来源位置、别名或所属字段，不展开所引正文。无法确认时不猜测。例：context 中 &policy 锚定 PRIVATE 和 second line，hooks 下写 *policy : [one]，未知 hook 的消息和 repair.field 都不得出现这段正文。直接写 bad.hook 时仍可报告该完整键段。"
 structure:
   elements:
     - identity: status-command

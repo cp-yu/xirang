@@ -285,6 +285,28 @@ describe('Record results and diagnostics', () => {
     },
   );
 
+  it.each(['create', 'update', 'show'])('reports the alias key instead of the entry body on Record %s', async op => {
+    await create();
+    const record = path.join(root, '.xirang/records/design.md');
+    const file = op === 'show' ? record : path.join(root, 'input.yaml');
+    const item = '{identity: A, nature: normative, decision: accepted, content: &prior "PRIVATE note", *prior : 1}';
+    const yaml = op === 'update' ? 'entries:\n  upsert:\n    - ' + item : 'schemaVersion: 4\ncontext: build\nentries:\n  - ' + item;
+    const source = op === 'show' ? recordTemplate('document').replace(/schemaVersion:[\s\S]*?(?=<!-- XIRANG:)/, yaml + '\n') : yaml;
+    await fs.writeFile(file, source);
+    const before = await fs.readFile(record);
+    const args = ['record', op, op === 'create' ? 'new.md' : 'design.md', ...(op === 'show' ? [] : ['--from', file])];
+    const text = await runCLI(args, { cwd: root });
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
+    expect.soft(text.stderr + json.stderr).not.toContain('PRIVATE');
+    const field = op === 'update' ? ['entries', 'upsert', 0, '*prior'] : ['entries', 0, '*prior'];
+    expect(text.stderr).toContain(JSON.stringify(field));
+    expect(JSON.parse(json.stderr).repair).toMatchObject({ field, templatePath: expect.any(String),
+      location: { offset: Buffer.byteLength(source.slice(0, source.indexOf('*prior'))) } });
+    expect(await fs.readFile(record)).toEqual(before);
+    await expect(fs.stat(path.join(root, '.xirang/records/new.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it.each(['elements', 'elementKinds', 'relationshipKinds'])('keeps aliased entry content out of %s clear diagnostics', async type => {
     await create();
     const record = path.join(root, '.xirang/records/design.md');

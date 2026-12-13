@@ -1,3 +1,4 @@
+import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
 import { isDeepStrictEqual } from 'node:util';
 import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
@@ -25,7 +26,7 @@ export function record(value: unknown, label: string): Record<string, unknown> {
 }
 
 export function exactKeys(value: Record<string, unknown>, allowed: readonly string[], label: string): void {
-  const extras = Object.keys(value).filter(key => !allowed.includes(key));
+  const extras = Object.keys(value).filter(key => !allowed.includes(key)).map(key => diagnosticKey(value, key));
   if (extras.length) fail('INVALID_PAYLOAD', `${label} contains unknown fields: ${extras.join(', ')}`, extras[0]);
 }
 
@@ -243,14 +244,14 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
   const markerLine = bodyStartLine + payloadYaml.split('\n').length;
   let payload: DesignRecordPayload;
   try {
-    payload = normalizeRecordPayload(readYamlDocument(payloadYaml).toJS());
+    payload = normalizeRecordPayload(yamlValue(readYamlDocument(payloadYaml)));
     if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound', 'context');
   } catch (error) {
     throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, payloadYaml);
   }
   const baselineYaml = body.slice(markerIndex + marker.length, -close.length);
   try {
-    const baseline = parseBaseline(readYamlDocument(baselineYaml).toJS());
+    const baseline = parseBaseline(yamlValue(readYamlDocument(baselineYaml)));
     return { metadata, payload, baseline };
   } catch (error) {
     throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, markerLine + 1, baselineYaml);
@@ -270,16 +271,18 @@ export function assertRecordPreserved(source: string, candidate: DesignRecordDoc
     if (typeof header.data.entity === 'object' || header.data.entity === 'change-structural-definition') {
       fail('INVALID_METADATA', 'Unknown Record entity');
     }
-    const metadata = parseRecordMetadata({ ...header.data, entity: RECORD_ENTITY });
+    header.data.entity = RECORD_ENTITY;
+    const metadata = parseRecordMetadata(header.data);
     part = 'historical baseline';
     const marker = new RegExp(`^${BASELINE_OPEN}[ \t]*\n`, 'm').exec(header.body);
     if (!marker) fail('MALFORMED_DOCUMENT', 'Cannot locate original baseline');
     const baselineYaml = header.body.slice(marker.index + marker[0].length).replace(/\n-->\s*$/, '');
-    const baseline = parseBaseline(readYamlDocument(baselineYaml, '', null).toJS());
+    const baseline = parseBaseline(yamlValue(readYamlDocument(baselineYaml, '', null)));
     part = 'payload and decisions';
-    const data = record(readYamlDocument(header.body.slice(0, marker.index).replace(/\n$/, ''), '', null).toJS(), 'payload');
+    const data = record(yamlValue(readYamlDocument(header.body.slice(0, marker.index).replace(/\n$/, ''), '', null)), 'payload');
     if (typeof data.schemaVersion === 'object' && data.schemaVersion !== null) fail('INVALID_PAYLOAD', 'Unknown schemaVersion structure');
-    const payload = normalizeRecordPayload({ ...data, schemaVersion: RECORD_SCHEMA_VERSION });
+    data.schemaVersion = RECORD_SCHEMA_VERSION;
+    const payload = normalizeRecordPayload(data);
     original = { metadata, payload, baseline };
   } catch (error) {
     fail('UNVERIFIABLE_RECORD', `Cannot verify original ${part}: ${(error as Error).message}. Keep the original and ask the user to resolve this gap.`);

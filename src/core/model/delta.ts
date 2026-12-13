@@ -1,3 +1,4 @@
+import { diagnosticKey } from '../yaml-diagnostic.js';
 import { attachModelRepair } from './repair.js';
 import { isDeepStrictEqual } from 'node:util';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
@@ -87,7 +88,7 @@ type DeltaHeader = Extract<ReturnType<typeof splitFrontmatter>, { ok: true }>;
 function checkRemovedContent(file: string, entity: EntityType, identity: string, split: DeltaHeader, diagnostics: ModelDiagnostic[]): void {
   const issue = () => error('UNEXPECTED_REMOVED_CONTENT', file, 'A REMOVED entry may only declare its identity', identity, entity);
   for (const key of Object.keys(split.data)) {
-    if (!REMOVED_FIELDS.has(key)) diagnostics.push(atSource(issue(), key));
+    if (!REMOVED_FIELDS.has(key)) diagnostics.push(atSource(issue(), diagnosticKey(split.data, key)));
   }
   // An Element unit may also hold independent Section operations in its body.
   if (entity === 'element-declaration') return;
@@ -219,7 +220,8 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entity: EntityT
   const identity = split.data.identity;
   if (entity && split.data.operation !== 'REMOVED') {
     const fields = frontmatterKeys(entity);
-    const unknown = Object.keys(split.data).filter(key => key !== 'entity' && key !== 'operation' && !fields.includes(key));
+    const unknown = Object.keys(split.data).filter(key => key !== 'entity' && key !== 'operation' && !fields.includes(key))
+      .map(key => diagnosticKey(split.data, key));
     if (unknown.length) {
       diagnostics.push(atSource(error('UNSUPPORTED_DELTA_FIELD', file,
         `${entity} Delta has unsupported frontmatter fields: ${unknown.sort(compareUtf8Bytes).map(key => JSON.stringify(key)).join(', ')}`,

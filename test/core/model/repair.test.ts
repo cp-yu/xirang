@@ -149,6 +149,37 @@ it.each([
   }
 });
 
+it.each([
+  ['element-kind', 'nodePresentation', 'INVALID_NODE_PRESENTATION'],
+  ['relationship-kind', 'presentation', 'INVALID_RELATIONSHIP_PRESENTATION'],
+])('keeps alias keys private in %s field lists', (entity, presentation, code) => {
+  const source = '---\nentity: ' + entity + '\nidentity: x\n' + (entity === 'element-kind' ? 'contract: optional\n' : '')
+    + presentation + ':\n  color: &policy PRIVATE\n  *policy : bad\n  bad.key: bad\n---\n';
+  for (const issue of issuesFor('metamodel/x.md', source, code)) {
+    expect.soft(JSON.stringify(issue)).not.toContain('PRIVATE');
+    expect(issue?.message).toContain('bad.key');
+    expect(issue?.repair).toMatchObject({ field: [presentation, '*policy'], location: { column: 3 } });
+  }
+});
+
+it.each([true, false])('locates alias keys in a relationship mapping (container %s)', container => {
+  const source = 'relationships:\n  - source: root\n    kind: uses\n    target: child\n    operation: &key "PRIVATE note"\n'
+    + (container ? '' : '    ') + '*key : bad\n';
+  const code = container ? 'UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD' : 'UNSUPPORTED_RELATIONSHIP_FIELD';
+  for (const issue of issuesFor('relationships/r.yaml', source, code)) {
+    expect.soft(JSON.stringify(issue)).not.toContain('PRIVATE');
+    expect(issue?.message).toContain('*key');
+  }
+});
+
+it.each(['ADDED', 'REMOVED'])('protects alias keys on %s Delta declarations', operation => {
+  const source = '---\nentity: element-declaration\noperation: ' + operation + '\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\nbad.key: 2\n---\n';
+  const issues = parseSemanticDeltaFiles(new Map([[file, source]])).diagnostics;
+  expect.soft(JSON.stringify(issues)).not.toContain('PRIVATE');
+  expect(issues).toContainEqual(expect.objectContaining({ line: 6, repair: expect.objectContaining({ field: ['*key'] }) }));
+  expect(JSON.stringify(issues)).toContain('bad.key');
+});
+
 it('keeps source lookup and independent errors for a folded alias used as identity', () => {
   const source = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: thing\nparent: absent\n---\n';
   const candidate = validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(source) }]);
