@@ -128,7 +128,7 @@
   - Contract: `apply-quality-integration` / Section "Business Logic"
   - Verify: 实施前基线、澄清、后续交付与实际优化起点不混用；独立检查、真实结果和收齐意见的判断在恢复后仍成立。
 
-- [ ] G6: 让 Agent 依据可靠诊断按需取得原文和模板并验证修复结果
+- [x] G6: 让 Agent 依据可靠诊断按需取得原文和模板并验证修复结果
   - Contract: `project.root` / Section "CLI 与运行时 Agent 的分工"
   - Contract: `cli` / Section "Key Acceptance Cases"
   - Contract: `agent` / Section "按授权修复表达"
