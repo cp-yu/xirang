@@ -68,8 +68,15 @@ function sourceRange(document: Document, path: readonly (string | number)[]) {
       if (pair.value == null) return { start, end: pair.key.range[1], uncertain: false };
       node = pair.value;
     } else if (isSeq(node) && typeof key === 'number') {
-      node = node.items[key];
-      start = isNode(node) ? node.range?.[0] : undefined;
+      const item = node.items[key];
+      if (!isNode(item) || !item.range) return;
+      // An implicit empty item has no value text. Its own dash identifies the failure.
+      if (item.range[0] === item.range[1] && node.srcToken?.type === 'block-seq') {
+        const marker = node.srcToken.items[key]?.start.find(token => token.type === 'seq-item-ind');
+        if (marker) return { start: marker.offset, end: marker.offset + marker.source.length, uncertain: false };
+      }
+      node = item;
+      start = item.range[0];
     } else return;
   }
   if (start !== undefined && isNode(node) && node.range) return { start, end: yamlValueEnd(node) ?? node.range[1], uncertain: !path.length };

@@ -64,6 +64,13 @@ it.each([
 ])('isolates the invalid identity in %s %s %s', (path, entity, field, code) => {
   const extra = entity === 'element-kind' ? 'contract: required\n' : field === 'exclude' ? 'include: "*"\n' : '';
   for (const [list, fragment] of [
+    ['\n  -', '-'],
+    ['\n  - # todo\n  - last', '-'],
+    ['\n  - first # note\n  - # todo\n  - last', '-'],
+    ['\r\n  - first\r\n  - # todo', '-'],
+    ['\n  - first\n  - null # explicit', 'null'],
+    ['\n  - ""', '""'],
+    ['\n  - first\n  - &empty # private\n  - last', '-'],
     [' [bad name]', 'bad name'],
     [' [first, bad name, last]', 'bad name'],
     ['\n  - first # my-note\n  - bad name # private\n  - last', 'bad name'],
@@ -71,7 +78,14 @@ it.each([
     ['\r\n  - valid # note\r\n  - "bad name"\r\n  - next', '"bad name"'],
   ]) {
     const source = '---\nentity: ' + entity + '\nidentity: x\n' + extra + field + ':' + list + '\n---';
-    for (const issue of issuesFor(path, source, code)) {
+    const issues = issuesFor(path, source, code);
+    const modified = source.replace('---\n', '---\noperation: MODIFIED\n');
+    issues.push(parseSemanticDeltaFiles(new Map([[path, modified]])).diagnostics.find(issue => issue.code === code));
+    for (const [index, issue] of issues.entries()) {
+      if (fragment === '-') {
+        const line = source.split(/\r?\n/).findIndex(row => /^  -(?: &empty)?(?: #.*)?$/.test(row)) + 1;
+        expect.soft(issue?.line).toBe(line + (index >= 2 ? 1 : 0));
+      }
       expect.soft(issue?.repair?.fragment, list).toBe(fragment);
       expect.soft(issue?.repair).not.toHaveProperty('scope');
     }
