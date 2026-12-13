@@ -95,23 +95,21 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
   const lines = content.split(/(?<=\n)|(?<=\r)(?!\n)/);
   const slice = (start: number, end: number) => lines.slice(start, end).join('').replace(/(?:\r\n?|\n)$/, '');
   const closing = slice(0, 1) === '---' ? lines.findIndex((_, i) => i > 0 && /^---[ \t]*$/.test(slice(i, i + 1))) : -1;
-  let fragment: string | undefined;
-  let uncertain = false;
+  let excerpt: { fragment: string; line: number; uncertain?: boolean } | undefined;
+  const lineExcerpt = (index: number, uncertain = false) => ({ fragment: slice(index, index + 1), line: index + 1, uncertain });
   const sourceOffset = issue[DIAGNOSTIC_SOURCE_OFFSET];
 
   const path = issue[DIAGNOSTIC_SOURCE_PATH];
   if (path || issue.code === 'MALFORMED_UNIT' || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
     const raw = closing > 0 ? lines.slice(1, closing).join('') : content;
     const evidence = yamlEvidence(raw, path, { sourceOffset });
-    fragment = evidence.fragment;
-    if (fragment) issue.line = evidence.line + (closing > 0 ? 1 : 0);
-    uncertain = evidence.uncertain ?? false;
-    if (evidence.empty && closing > 0) {
-      fragment = slice(0, closing + 1);
-      uncertain = true;
+    if (evidence.fragment) {
+      excerpt = { fragment: evidence.fragment, line: evidence.line + (closing > 0 ? 1 : 0), uncertain: evidence.uncertain };
+    } else if (evidence.empty && closing > 0) {
+      excerpt = lineExcerpt(0, true);
     }
   } else if (issue.line) {
-    fragment = slice(issue.line - 1, issue.line);
+    excerpt = lineExcerpt(issue.line - 1);
   } else if (closing > 0) {
     if (issue.code === 'UNEXPECTED_REMOVED_CONTENT') {
       const rawYaml = slice(1, closing);
@@ -124,22 +122,26 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
         if (isNode(key) && key.range && isNode(value) && value.range) {
           const end = yamlValueEnd(value) ?? value.range[1];
           const limit = beforeComment(extra.srcToken, end, key.range[0]);
-          fragment = rawYaml.slice(normalizedOffset(rawYaml, yaml, key.range[0]), normalizedOffset(rawYaml, yaml, limit)).trimEnd();
-          uncertain = fields.length > 1 || limit < end;
+          excerpt = {
+            fragment: rawYaml.slice(normalizedOffset(rawYaml, yaml, key.range[0]), normalizedOffset(rawYaml, yaml, limit)).trimEnd(),
+            line: yaml.slice(0, key.range[0]).split('\n').length + 1,
+            uncertain: fields.length > 1 || limit < end,
+          };
         }
       }
     }
-    if (!fragment && (issue.code === 'VIEW_BODY_UNSUPPORTED' || issue.code === 'UNEXPECTED_REMOVED_CONTENT')) {
+    if (!excerpt?.fragment && (issue.code === 'VIEW_BODY_UNSUPPORTED' || issue.code === 'UNEXPECTED_REMOVED_CONTENT')) {
       const first = lines.findIndex((line, i) => i > closing && /[^ \t\r\n]/.test(line));
-      if (first >= 0) fragment = slice(first, first + 1);
+      if (first >= 0) excerpt = lineExcerpt(first);
     }
   } else if (lines.length === 1 || (lines.length === 2 && !lines[1])) {
-    fragment = slice(0, 1);
+    excerpt = lineExcerpt(0);
   } else if (issue.code === 'MALFORMED_FRONTMATTER' && slice(0, 1) !== '---') {
-    fragment = slice(0, 1);
+    excerpt = lineExcerpt(0);
   } else if (content.startsWith('---')) {
     const malformed = lines.findIndex((line, i) => i > 0 && line.startsWith('---'));
-    if (malformed > 0) fragment = slice(malformed, malformed + 1);
+    if (malformed > 0) excerpt = lineExcerpt(malformed);
   }
-  issue.repair = artifactRepair(fragment, modelRepairTemplate(issue, content, delta), undefined, uncertain ? 'uncertain' : undefined);
+  if (excerpt?.fragment) issue.line = excerpt.line;
+  issue.repair = artifactRepair(excerpt?.fragment, modelRepairTemplate(issue, content, delta), undefined, excerpt?.uncertain ? 'uncertain' : undefined);
 }

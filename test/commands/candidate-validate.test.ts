@@ -490,6 +490,16 @@ describe('Candidate validation', () => {
     expect(await fs.readFile(file)).toEqual(bytes);
   });
 
+  it.each([
+    ['scope\rnext', 'FINAL_NEWLINE', 2, 5, 10, 'next'],
+    ['scope\rnext  \n', 'TRAILING_WHITESPACE', 2, 5, 10, '  '],
+    ['甲\r\nnext\re\u0301\n', 'UNICODE_NFC', 3, 1, 10, 'e\u0301'],
+  ] as const)('locates canonical failures after bare CR in %j', async (source, code, line, column, offset, fragment) => {
+    await fs.writeFile(path.join(candidate, 'build.md'), source);
+    const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
+    expect(issue).toMatchObject({ location: { line, column, offset }, repair: { fragment } });
+  });
+
   it('reports canonical text failures without modifying any observed bytes', async () => {
     await fs.writeFile(path.join(candidate, 'build.md'), Buffer.from('scope  \r\n'));
     const before = await readTree(candidate);

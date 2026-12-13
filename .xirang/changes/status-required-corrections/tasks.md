@@ -236,3 +236,6 @@
 - [x] [code_fix] 模型、配置与 Record 共用未闭合引号节点起始范围，排除后续内容并标注范围不确定。
 - [x] [code_fix] 模型 frontmatter 按已核实的原文保留诊断行号，核对下游输出。
 - [x] [code_fix] Candidate build.md 规范文本错误给出原文、提示和模板，非法 UTF-8 保留实际失败行字节。
+- [x] [code_fix] 模型格式错误统一传递片段起始行，覆盖 REMOVED 额外字段和非法正文等分支。
+- [x] [code_fix] 空或仅含注释的声明只引用可核实的起始分隔符并标注不确定范围。
+- [x] [code_fix] Candidate 规范文本诊断在裸 CR 及混合换行下保持行列与原始字节偏移一致。

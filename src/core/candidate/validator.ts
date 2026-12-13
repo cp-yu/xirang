@@ -92,7 +92,7 @@ function diagnostic(
 
 function sourceLocation(text: string, characterOffset: number): { line: number; column: number; offset: number } {
   const prefix = text.slice(0, characterOffset);
-  const lines = prefix.split('\n');
+  const lines = prefix.split(/\r\n?|\n/);
   return {
     line: lines.length,
     column: (lines.at(-1)?.length ?? 0) + 1,

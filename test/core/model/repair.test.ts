@@ -32,6 +32,7 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
   expect(delta.diagnostics.find(issue => issue.code === 'UNSUPPORTED_OPERATION')?.repair?.fragment).toBe('## INVALID Sections');
   const removed = header.replace('entity:', 'operation: REMOVED\nentity:') + '## REMOVED Sections\n### Section: OK\n';
   const issue = parseSemanticDeltaFiles(files(removed)).diagnostics.find(item => item.code === 'UNEXPECTED_REMOVED_CONTENT');
+  expect(issue?.line).toBe(5);
   expect(issue?.repair?.fragment).toBe(['kind: k', 'parent: root', 'definition: d'].join(eol));
 });
 
@@ -241,6 +242,36 @@ it.each([
       if (field.endsWith('bad')) expect(issue?.repair?.scope).toBe('uncertain');
     }
   }
+});
+
+it.each(['\n', '\r\n', '\r'])('keeps special-case excerpts paired with their source line for %j', eol => {
+  for (const entity of ['element-kind', 'relationship-kind', 'authored-view']) {
+    const unit = entity === 'authored-view' ? 'views/v.md' : 'metamodel/k.md';
+    for (const [extra, body, line, fragment] of [['extra: value', '', 5, 'extra: value'], ['', 'body', 7, 'body']] as const) {
+      const raw = ['---', 'operation: REMOVED', 'entity: ' + entity, 'identity: x', extra, '---', body].join(eol);
+      const issues = parseSemanticDeltaFiles(new Map([[unit, raw]])).diagnostics;
+      expect.soft(issues.find(i => i.code === 'UNEXPECTED_REMOVED_CONTENT')).toMatchObject({ line, repair: { fragment } });
+    }
+  }
+  const view = ['---', 'entity: authored-view', 'identity: v', 'include: "*"', '---', '', 'body'].join(eol);
+  for (const [index, issue] of issuesFor('views/v.md', view, 'VIEW_BODY_UNSUPPORTED').entries()) {
+    expect.soft(issue).toMatchObject({ line: index === 2 ? 8 : 7, repair: { fragment: 'body' } });
+  }
+});
+
+it.each(['', '# private\n', '\n# private\r\n\n'])('isolates the opening marker of empty frontmatter %j', gap => {
+  const raw = '---\n' + gap + '---\n';
+  const files = new Map([[file, raw]]);
+  for (const issues of [parseSemanticModelFiles(files).diagnostics, parseSemanticDeltaFiles(files).diagnostics,
+    validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(raw) }])]) {
+    expect.soft(issues.find(i => i.code === 'UNKNOWN_ENTITY')).toMatchObject({ line: 1, repair: { fragment: '---', scope: 'uncertain' } });
+  }
+});
+
+it('locates a removed field after mixed line endings without exposing comments', () => {
+  const source = '---\r\noperation: REMOVED\rentity: element-declaration\nidentity: x\r# private\r\nkind: k # note\n---\n';
+  const issues = parseSemanticDeltaFiles(new Map([[file, source]])).diagnostics;
+  expect(issues.find(i => i.code === 'UNEXPECTED_REMOVED_CONTENT')).toMatchObject({ line: 6, repair: { fragment: 'kind: k' } });
 });
 
 it('keeps the template without inventing a source for empty files', () => {
