@@ -274,6 +274,14 @@ export class ArchiveCommand {
       const existing = await statIfPresent(archivePath);
       if (existing) throw new Error(`Archive '${archiveName}' already exists.`);
     };
+    // Preflight and the locked read can encounter the same damaged header.
+    const reportedRouting = new Set<string>();
+    const readBoundRecords = () => listBoundRecords(projectRoot, changeName!, (message, filename, repair) => {
+      const key = JSON.stringify([filename, message, repair]);
+      if (reportedRouting.has(key)) return;
+      reportedRouting.add(key);
+      diagnostic(message, 'INVALID_RECORD_ROUTING', options.json, repair);
+    });
     let movedRecords: string[] = [];
     const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {
       const checkout = prepared ? await archiveCheckout(projectRoot) : undefined;
@@ -286,7 +294,7 @@ export class ArchiveCommand {
           throw new Error(`Active Change '${changeName}' changed before archiving; verify and retry.`);
         }
         await ensureUnoccupied();
-        const records = await listBoundRecords(projectRoot, changeName!, (message, _filename, repair) => diagnostic(message, 'INVALID_RECORD_ROUTING', options.json, repair));
+        const records = await readBoundRecords();
         const boundRecords = records.map(record => record.absolutePath);
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
         if (checkout) await checkArchivePaths(checkout, changeDir, boundRecords);
@@ -335,7 +343,7 @@ export class ArchiveCommand {
       await move();
     } else {
       // A tree containing only directories has no Delta files and therefore no model writes.
-      if (!await hasArchiveEntry(changeDir) && !(await listBoundRecords(projectRoot, changeName, () => {})).length) {
+      if (!await hasArchiveEntry(changeDir) && !(await readBoundRecords()).length) {
         throw new Error('Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
       }
       if (options.quick) {

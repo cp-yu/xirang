@@ -280,3 +280,4 @@
 - [x] [code_fix] Quality 澄清读取提交树中的 Record 时指明失败版本的完整提交号和仓库相对路径。
 - [x] [code_fix] Contract 单项和批量校验按内部标识分派诊断，非法身份仍报告实际来源、字段位置并以失败退出。
 - [x] [code_fix] Contract 报告、Section 地址、交互选择、近似提示和补全均不展示非法身份引用的正文。
+- [x] [code_fix] 归档空目录预检保留 Record 路由格式诊断和空 Change 拒绝条件，锁内复查不重复报告相同问题。

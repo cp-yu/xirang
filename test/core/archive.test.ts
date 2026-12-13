@@ -1,3 +1,4 @@
+import { runCLI } from '../helpers/run-cli.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { bindRecord, createRecord, listBoundRecords, listRecords, showRecord } from '../../src/core/record/workspace.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
@@ -234,6 +235,49 @@ describe('ArchiveCommand', () => {
     expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message: expect.stringContaining('damaged.md') }));
     expect(await fs.readFile(source.absolutePath)).toEqual(edited);
     await expect(fs.stat(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.each(['yaml', 'utf8'])('reports the %s routing error before refusing an empty Change', async encoding => {
+    const name = 'empty-routing';
+    const dir = path.join(tempDir, '.xirang/changes', name);
+    await fs.mkdir(dir);
+    const source = await confirmedArchiveRecord('ledger.md', name);
+    const bytes = encoding === 'yaml' ? Buffer.from('---\nchange: [\n---\n') : Buffer.from([45, 45, 45, 10, 255, 10, 45, 45, 45, 10]);
+    await fs.writeFile(source.absolutePath, bytes);
+    const direct = await runCLI(['record', 'show', 'ledger.md', '--json'], { cwd: tempDir });
+    const { message, repair } = JSON.parse(direct.stderr);
+    expect(message).toMatch(/ledger\.md:\d+/);
+    expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') });
+    for (const flags of [[], ['--quick']]) {
+      const args = ['archive', name, '--yes', ...flags];
+      const json = await runCLI([...args, '--json'], { cwd: tempDir });
+      const text = await runCLI(args, { cwd: tempDir });
+      for (const result of [json, text]) {
+        expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+        expect(result.stderr).toContain('completely empty Change');
+      }
+      expect.soft(json.stderr.trim().split('\n').map(line => JSON.parse(line))).toContainEqual({ code: 'INVALID_RECORD_ROUTING', message, repair });
+      expect.soft(text.stderr).toContain(message);
+      expect.soft(text.stderr).toContain('xirang record repair');
+      expect.soft(text.stderr).toContain('record.md');
+      expect(await fs.readFile(source.absolutePath)).toEqual(bytes);
+      expect(await fs.readdir(dir)).toEqual([]);
+      expect(await fs.readdir(path.join(tempDir, '.xirang/changes/archive'))).toEqual([]);
+    }
+  });
+
+  it('reports damaged routing once when an empty directory also has a bound Record', async () => {
+    const name = 'only-records';
+    await fs.mkdir(path.join(tempDir, '.xirang/changes', name));
+    await confirmedArchiveRecord('bound.md', name);
+    const damaged = await confirmedArchiveRecord('damaged.md', name);
+    const bytes = Buffer.from('---\nchange: [\n---\n');
+    await fs.writeFile(damaged.absolutePath, bytes);
+    await archiveCommand.execute(name, { yes: true, quick: true, json: true });
+    const warnings = vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line));
+    expect(warnings.filter(item => item.code === 'INVALID_RECORD_ROUTING')).toHaveLength(1);
+    expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0]).movedRecords).toEqual(['bound.md']);
+    expect(await fs.readFile(damaged.absolutePath)).toEqual(bytes);
   });
 
   it('rejects a symlinked Changes root before moving bound Records', async () => {
