@@ -744,6 +744,22 @@ describe('top-level validate command', () => {
     expect(result.stderr.includes('MISSING_PROJECT_ROOT')).toBe(operation === 'REMOVED');
   });
 
+  it.each(['formal', 'delta'])('reports the actual %s relationship field line in JSON and text', async origin => {
+    const file = 'relationships/links.yaml';
+    const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
+    await fs.mkdir(path.join(dir, 'relationships'), { recursive: true });
+    await fs.writeFile(path.join(dir, file), 'relationships:\n  - source: root\n    kind: uses\n    target: bad name # private\n');
+    const args = ['validate', '--change', 'c1'];
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
+    expect(JSON.parse(json.stderr).issues).toMatchObject([
+      { path: file, source: origin, line: 4, repair: { fragment: 'target: bad name' } },
+    ]);
+    const result = await runCLI(args, { cwd: testDir });
+    expect(result.stderr).toContain(file + ':4:');
+    expect(result.stderr).toContain('Source:\ntarget: bad name\n');
+    expect(result.stderr).not.toContain('private');
+  });
+
   it.each(['formal', 'delta'])('locates each malformed %s Relationship before its identity is complete', async origin => {
     const file = 'relationships/links.yaml';
     const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');

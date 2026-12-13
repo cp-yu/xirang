@@ -1,4 +1,4 @@
-import { CST, isAlias, isCollection, isMap, isNode, isPair, isSeq, parseDocument, visit, type Document } from 'yaml';
+import { CST, isAlias, isCollection, isMap, isNode, isPair, isSeq, parseDocument, visit, type Document, type YAMLSeq } from 'yaml';
 
 /** Comments may belong to the item prefix, separator, key or value, including nested collections. */
 export function beforeComment(token: CST.Token | undefined, end: number, from = 0): number {
@@ -50,11 +50,23 @@ export function yamlValueEnd(node: unknown): number | undefined {
   return isNode(node) ? node.range?.[1] : undefined;
 }
 
+/** An implicit empty item has no value text. Its own dash identifies the failure. */
+export function sequenceItemRange(sequence: YAMLSeq, index: number) {
+  const item = sequence.items[index];
+  if (!isNode(item) || !item.range) return;
+  const [start, end] = item.range;
+  if (start === end && sequence.srcToken?.type === 'block-seq') {
+    const marker = sequence.srcToken.items[index]?.start.find(token => token.type === 'seq-item-ind');
+    if (marker) return { start: marker.offset, end: marker.offset + marker.source.length };
+  }
+  return { start, end: yamlValueEnd(item) ?? end };
+}
+
 /** The failing pair starts at its own key. Missing keys belong to the nearest mapping. */
 function sourceRange(document: Document, path: readonly (string | number)[]) {
   let node: unknown = document.contents;
   let start = document.contents?.range?.[0];
-  for (const key of path) {
+  for (const [index, key] of path.entries()) {
     if (isAlias(node)) node = node.resolve(document);
     if (isMap(node)) {
       const pair = node.items.find(item => String(item.key) === key);
@@ -68,15 +80,11 @@ function sourceRange(document: Document, path: readonly (string | number)[]) {
       if (pair.value == null) return { start, end: pair.key.range[1], uncertain: false };
       node = pair.value;
     } else if (isSeq(node) && typeof key === 'number') {
-      const item = node.items[key];
-      if (!isNode(item) || !item.range) return;
-      // An implicit empty item has no value text. Its own dash identifies the failure.
-      if (item.range[0] === item.range[1] && node.srcToken?.type === 'block-seq') {
-        const marker = node.srcToken.items[key]?.start.find(token => token.type === 'seq-item-ind');
-        if (marker) return { start: marker.offset, end: marker.offset + marker.source.length, uncertain: false };
-      }
-      node = item;
-      start = item.range[0];
+      const range = sequenceItemRange(node, key);
+      if (!range) return;
+      if (index === path.length - 1) return { ...range, uncertain: false };
+      node = node.items[key];
+      start = range.start;
     } else return;
   }
   if (start !== undefined && isNode(node) && node.range) return { start, end: yamlValueEnd(node) ?? node.range[1], uncertain: !path.length };

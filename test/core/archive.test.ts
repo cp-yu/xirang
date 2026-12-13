@@ -1123,7 +1123,7 @@ git:
         if (!quick) await writeFreshQualityRecord(source);
         const before = await readSyncModelTree(tempDir);
 
-        const line = unit.endsWith('.yaml') ? ':2' : '';
+        const line = unit.endsWith('.yaml') ? ':' + (delta.split('\n').findIndex(row => row.includes('bad identity')) + 1) : '';
         const identity = code === 'RESERVED_VIEW_IDENTITY' ? 'full-model' : 'bad identity';
         await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow(`delta:${unit}${line} [${identity}]: ${code}`);
         await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);

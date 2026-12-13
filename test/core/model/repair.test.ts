@@ -204,6 +204,27 @@ it.each([
   }
 });
 
+it.each([
+  ['target: bad name', 'INVALID_IDENTITY', 'target: bad name'],
+  ['target: 123', 'MALFORMED_UNIT', 'target: 123'],
+  ['target: *bad', 'MALFORMED_UNIT', '*bad'],
+  ['target: [oops', 'MALFORMED_UNIT', 'target: [oops'],
+  ['odd: value\n    target: y', 'UNSUPPORTED_RELATIONSHIP_FIELD', 'odd: value'],
+])('aligns the relationship line with %s', (field, code, fragment) => {
+  const raw = 'relationships:\n  - source: x\n    kind: uses\n    ' + field + '\n# private\n';
+  for (const eol of ['\n', '\r\n', '\r']) {
+    for (const issue of issuesFor('relationships/unit.yaml', raw.replaceAll('\n', eol), code)) {
+      expect(issue).toMatchObject({ line: 4, repair: { fragment } });
+    }
+  }
+});
+
+it.each(['INVALID', 'MODIFIED'])('locates the invalid relationship operation %s', operation => {
+  const raw = 'relationships:\n  - source: x\n    kind: uses\n    target: y\n    operation: ' + operation;
+  const { diagnostics } = parseSemanticDeltaFiles(new Map([['relationships/unit.yaml', raw]]));
+  expect(diagnostics[0]).toMatchObject({ line: 5, repair: { fragment: 'operation: ' + operation } });
+});
+
 it('keeps the template without inventing a source for empty files', () => {
   for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
     const { repair } = parse(new Map([[file, '']])).diagnostics[0];

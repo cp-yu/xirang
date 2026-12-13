@@ -245,6 +245,27 @@ describe('config command integration', () => {
     expect(result.stderr).not.toContain('private');
   });
 
+  it.each([
+    ['extensions:\n  - # private', '-'],
+    ['extensions:\n  - git\n  - # private', '-'],
+    ['hooks:\n  reviewer.before:\n    - # private\n    - keep', '-'],
+    ['hooks:\n  reviewer.before:\n    - keep\n    - # private\n    - last', '-'],
+    ['extensions:\n  - null # private', 'null'],
+    ['%YAML 1.1\n---\n<<:\n  - {context: keep}\n  - # private', '-'],
+  ])('quotes only the invalid sequence item in %s', async (source, fragment) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, source + '\n');
+    for (const command of ['project', 'check']) {
+      const json = await runCLI(['config', command, '--json'], { cwd: tempDir });
+      const repairs = json.stderr.trim().split('\n').flatMap(line => JSON.parse(line).repair ?? []);
+      expect.soft(repairs.map(item => item.fragment), command).toEqual([fragment]);
+      const result = await runCLI(['config', command], { cwd: tempDir });
+      expect.soft(result.stderr).toContain('Source:\n' + fragment + '\nAgent prompt:');
+      expect.soft(result.stderr + json.stderr).not.toContain('private');
+    }
+  });
+
   it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
     'locates the unclosed YAML structure without unrelated comments in %s', async field => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

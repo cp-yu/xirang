@@ -1,4 +1,4 @@
-import { beforeComment, unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
+import { beforeComment, sequenceItemRange, unclosedFlow, yamlValueEnd } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq, Pair, Scalar, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
@@ -70,9 +70,10 @@ function mergeFailure(source: string, document: Document) {
       if (!isScalar(key) || !key.addToJSMap || !key.range) return;
       const merged = resolve(value);
       if (isSeq(merged)) {
-        for (const item of merged.items) {
+        for (const [index, item] of merged.items.entries()) {
           if (isMap(resolve(item))) continue;
-          if (isNode(item) && item.range) failures.set(item.range[0], yamlValueEnd(item) ?? item.range[1]);
+          const range = sequenceItemRange(merged, index);
+          if (range) failures.set(range.start, range.end);
           break;
         }
       } else if (!isMap(merged)) {
@@ -121,7 +122,8 @@ function sourcePair(document: Document, node: YAMLMap, key: PropertyKey): Pair |
 export function fieldRepair(source: string, document: Document, parts: readonly PropertyKey[]) {
   let node = document.contents;
   let start = node?.range?.[0] ?? 0;
-  for (const key of parts) {
+  let itemEnd: number | undefined;
+  for (const [index, key] of parts.entries()) {
     if (isAlias(node)) node = node.resolve(document) ?? null;
     if (isMap(node)) {
       const pair = sourcePair(document, node, key);
@@ -129,13 +131,20 @@ export function fieldRepair(source: string, document: Document, parts: readonly 
       start = pair.key.range?.[0] ?? start;
       node = isNode(pair.value) ? pair.value : null;
     } else if (isSeq(node)) {
+      if (index === parts.length - 1) {
+        const range = sequenceItemRange(node, Number(key));
+        if (!range) return projectRepair();
+        start = range.start;
+        itemEnd = range.end;
+        break;
+      }
       const item = node.items[Number(key)];
       node = isNode(item) ? item : null;
       start = node?.range?.[0] ?? start;
     } else break;
   }
   if (!node?.range) return projectRepair(failureFragment(source, document, start));
-  const end = yamlValueEnd(node) ?? node.range[1];
+  const end = itemEnd ?? yamlValueEnd(node) ?? node.range[1];
   const limit = beforeComment(document.contents?.srcToken, end, start);
   return projectRepair(source.slice(start, limit).trimEnd(), limit < end ? 'uncertain' : undefined);
 }
