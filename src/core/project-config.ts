@@ -297,7 +297,10 @@ const legacyContainers: Record<string, z.ZodType> = {
 
 export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfigFile>, namespaces?: ReadonlySet<string>, check = false) {
   const { raw, document, source, issues } = snapshot;
-  if (!document || source === undefined || raw === undefined) return;
+  const invalidPaths: PropertyKey[][] = [];
+  const incompatible = new Set<ConfigIssue>();
+  const result = { invalidPaths, incompatible };
+  if (!document || source === undefined || raw === undefined) return result;
   const refs = snapshot.config?.extensions;
   // Core queries and managed refreshes do not open extension manifests.
   const deferExtensionFields = !namespaces && refs?.some(ref => ref !== 'git');
@@ -313,9 +316,12 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
   }
   const invalid = (parts: PropertyKey[], message: string, code = 'INVALID_CONFIG') => {
     const field = parts.join('.');
-    issues.push({ field, message, severity: 'error', code,
+    const issue: ConfigIssue = { field, message, severity: 'error', code,
       suggestion: 'Check the spelling and supported values with xirang config.',
-      repair: fieldRepair(source, document, parts) });
+      repair: fieldRepair(source, document, parts) };
+    invalidPaths.push(parts);
+    issues.push(issue);
+    return issue;
   };
   function visit(value: unknown, schema: z.ZodType, parts: PropertyKey[]) {
     while (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) schema = schema.unwrap() as z.ZodType;
@@ -323,9 +329,11 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
       for (const [key, child] of Object.entries(value)) {
         const path = [...parts, key];
         const field = path.join('.');
-        if (incompatibleFields.includes(field)) invalid(path, 'Incompatible configuration field');
-        else if (IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, field);
-        else if (Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
+        // Registered paths use dots only between keys. Literal dots belong to the YAML key.
+        const registered = path.every(part => !String(part).includes('.'));
+        if (registered && incompatibleFields.includes(field)) incompatible.add(invalid(path, 'Incompatible configuration field'));
+        else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, field);
+        else if (registered && Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
         else if (!parts.length && isExtensionConfigKey(key) && (deferExtensionFields || namespaces?.has(key))) continue;
         else if (!Object.hasOwn(schema.shape, key)) invalid(path, `Unknown field ${field}, possible spelling mistake`);
         else visit(child, schema.shape[key], path);
@@ -342,11 +350,15 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
       }
     }
   }
-  if (!isPlainRecord(raw)) return invalid([], 'Configuration must be a YAML object');
+  if (!isPlainRecord(raw)) {
+    invalid([], 'Configuration must be a YAML object');
+    return result;
+  }
   visit(raw, ProjectConfigSchema, []);
   if (typeof raw.context === 'string' && Buffer.byteLength(raw.context) > MAX_CONTEXT_SIZE) {
     invalid(['context'], `Ignoring context (${Buffer.byteLength(raw.context)} bytes, limit: ${MAX_CONTEXT_SIZE} bytes)`);
   }
+  return result;
 }
 
 /** Missing files alone permit callers to select defaults. */
@@ -360,19 +372,18 @@ export function loadProjectConfig(projectRoot: string, options: {
   const { config, raw, issues } = snapshot;
   const namespaces = includeExtensionValues && config ? extensionNamespaces(projectRoot, config.extensions ?? ['git']) : undefined;
   if (namespaces && config) addExtensionConfigValues(config, raw, namespaces);
-  inspectConfigValues(snapshot, namespaces);
-  const incompatible = issues.some(issue => incompatibleFields.includes(issue.field));
+  const { incompatible } = inspectConfigValues(snapshot, namespaces);
   for (const issue of issues) {
     if (!snapshot.present && !reportMissing) continue;
     if (issue.code === 'UNKNOWN_HOOK') {
       if (emittedRuleWarnings.has(issue.message)) continue;
       emittedRuleWarnings.add(issue.message);
     }
-    const code = issue.code === 'CONFIG_UNREADABLE' || incompatibleFields.includes(issue.field) ? issue.code : 'CONFIG_WARNING';
+    const code = issue.code === 'CONFIG_UNREADABLE' || incompatible.has(issue) ? issue.code : 'CONFIG_WARNING';
     const message = [snapshot.path, issue.field, issue.message].filter(Boolean).join(': ');
     diagnostic(`${message}. ${issue.suggestion}`, code, json, issue.repair);
   }
-  return { ...snapshot, incompatible };
+  return { ...snapshot, incompatible: incompatible.size > 0 };
 }
 
 export function readProjectConfig(projectRoot: string, options: { requireCompatibleRules?: boolean } = {}): ProjectConfig | null {

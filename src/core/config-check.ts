@@ -11,7 +11,7 @@ export async function checkProjectConfig(projectRoot: string) {
   const parsed = core !== null;
   const workspace = parsed ? await checkHookWorkspace(projectRoot, core) : undefined;
   if (core && workspace) addExtensionConfigValues(core, raw, workspace.namespaces);
-  inspectConfigValues(snapshot, workspace?.namespaces, true);
+  const { invalidPaths } = inspectConfigValues(snapshot, workspace?.namespaces, true);
   const runtimeWarnings = issues
     .filter(issue => issue.code === 'INVALID_CONFIG' || (issue.code === 'IGNORED_CONFIG' && issue.field.split('.')[0] !== 'propose'))
     .map(issue => [issue.field, issue.message].filter(Boolean).join(': '));
@@ -20,7 +20,10 @@ export async function checkProjectConfig(projectRoot: string) {
     const value = configValue(effective, field.path);
     let source = configValue(raw, field.path) !== undefined ? 'explicit' : value !== undefined && fieldDefault(field.path) !== undefined ? 'default' : 'absent';
     if (field.path === 'proseLanguage' && configValue(raw, 'proseLanguage') === undefined && configValue(raw, 'docLanguage') !== undefined) source = 'docLanguage';
-    if (issues.some(issue => issue.severity === 'error' && (issue.field === field.path || issue.field.startsWith(`${field.path}.`) || field.path.startsWith(`${issue.field}.`)))) source = value === undefined ? 'ignored' : 'fallback';
+    const parts = field.path.split('.');
+    if (invalidPaths.some(path => path.length && parts.every((key, i) => i >= path.length || path[i] === key))) {
+      source = value === undefined ? 'ignored' : 'fallback';
+    }
     return { ...field, allowedValues: allowedConfigValues(field.path), value, source, checkable: parsed };
   });
   if (effective && workspace) {

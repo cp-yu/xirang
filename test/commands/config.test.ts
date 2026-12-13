@@ -598,6 +598,40 @@ describe('config command integration', () => {
     expect(checked.stderr).toContain('IGNORED_CONFIG');
   });
 
+  it.each([
+    ['git', 'commitMessage.archive'], ['git', 'commitMessage.merge'], ['git', 'commitMessage.boundary'],
+    ['git', 'merge.messageFrom'], ['git', 'archive.commitMessage.convention'],
+    ['git.merge', 'commitMessage.convention'], ['git.archive', 'commitMessage.convention'],
+    ['git', 'merge.commitMessage'], ['', 'git.commitMessage'], ['', 'apply.defaultIsolation'],
+  ])('rejects a literal dotted key under %s even when it spells a legacy path: %s', async (parent, key) => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    const fragment = key + ': {}';
+    const source = parent.split('.').filter(Boolean).reduceRight((child, part) => part + ': {' + child + '}', fragment);
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'extensions: []\ndecomposition: method.md\n' + source + '\n');
+    fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
+    installDefaultReach();
+    const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(checked.exitCode).toBe(1);
+    expect(JSON.parse(checked.stderr)).toMatchObject({ code: 'INVALID_CONFIG', field: [parent, key].filter(Boolean).join('.'),
+      message: expect.stringContaining('Unknown field'), repair: { fragment } });
+    const read = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
+    expect(read.exitCode).toBe(0);
+    expect(JSON.parse(read.stderr)).toMatchObject({ code: 'CONFIG_WARNING', repair: { fragment } });
+  });
+
+  it('keeps the source of a valid nested field when a literal dotted sibling is invalid', async () => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'extensions: []\ndecomposition: method.md\ngit: {merge.strategy: bad, merge: {strategy: ff-only}}\n');
+    fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
+    installDefaultReach();
+    const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(checked.exitCode).toBe(1);
+    expect(JSON.parse(checked.stderr).repair.fragment).toBe('merge.strategy: bad');
+    expect(JSON.parse(checked.stdout).fields).toContainEqual(expect.objectContaining({ path: 'git.merge.strategy', value: 'ff-only', source: 'explicit' }));
+  });
+
   it('distinguishes retired commit templates from unknown siblings', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
