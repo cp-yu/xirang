@@ -1,4 +1,4 @@
-import { beforeComment, sequenceItemRange, yamlSyntaxRange, yamlValueEnd } from './yaml-diagnostic.js';
+import { beforeComment, sequenceItemRange, yamlSyntaxEvidence, yamlValueEnd } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq, Pair, Scalar, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
@@ -41,15 +41,14 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
     line: source.slice(0, start).split(/\r\n?|\n/).length, fragment,
     ...(uncertain && { scope: 'uncertain' as const }),
   });
-  const excerpt = ({ start, end, uncertain }: { start: number; end: number; uncertain?: boolean }) => {
-    const limit = beforeComment(document.contents?.srcToken, end, start);
-    return located(start, source.slice(start, limit).trimEnd(), uncertain || limit < end);
-  };
-  const syntax = yamlSyntaxRange(source, document);
-  if (syntax) return excerpt(syntax);
+  const syntax = yamlSyntaxEvidence(source, document);
+  if (syntax) return { line: syntax.line, fragment: syntax.fragment, ...(syntax.uncertain && { scope: 'uncertain' }) };
   if (error instanceof Error && error.message === 'Merge sources must be maps or map aliases') {
     const range = mergeFailure(document);
-    return range ? excerpt(range) : {};
+    if (!range) return {};
+    const { start, end } = range;
+    const limit = beforeComment(document.contents?.srcToken, end, start);
+    return located(start, source.slice(start, limit).trimEnd(), limit < end);
   }
   let alias: ReturnType<typeof located> | undefined;
   if (error instanceof ReferenceError) visit(document, (_, node) => {

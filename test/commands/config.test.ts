@@ -341,6 +341,24 @@ describe('config command integration', () => {
     }
   });
 
+  it.each([
+    ['hooks:\n\tapply.before: [private]', '\t'],
+    ['hooks:\n \t  apply.before: [private]', '\t  '],
+    ['context: "value"\n  private: value', ' '],
+  ])('preserves invalid YAML whitespace in %j', async (source, fragment) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    for (const eol of ['\n', '\r\n']) {
+      fs.writeFileSync(file, source.replaceAll('\n', eol));
+      for (const command of ['project', 'check']) {
+        const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+        expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
+          message: expect.stringContaining('line 2'), repair: { fragment } });
+        expect(result.stderr).not.toContain('private');
+      }
+    }
+  });
+
   it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
     'locates the unclosed YAML structure without unrelated comments in %s', async field => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

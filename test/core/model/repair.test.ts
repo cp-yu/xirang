@@ -75,6 +75,19 @@ it.each([
   }
 });
 
+it.each(['\t', '\t\t', '\t  '])('preserves the YAML indentation token %j and its file line', fragment => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    const unit = header.replace('kind: k', fragment + 'kind: k').replaceAll('\n', eol);
+    for (const [index, issue] of issuesFor(file, unit, 'MALFORMED_FRONTMATTER').entries()) {
+      expect(issue).toMatchObject({ line: index === 2 ? 5 : 4, repair: { fragment } });
+    }
+    const container = 'relationships:' + eol + fragment + '- source: x';
+    for (const issue of issuesFor('relationships/unit.yaml', container, 'MALFORMED_UNIT')) {
+      expect(issue).toMatchObject({ line: 2, repair: { fragment } });
+    }
+  }
+});
+
 function issuesFor(path: string, formal: string, code: string) {
   const delta = formal.replace(/^---(\r\n?|\n)(\{)?/, (_, eol, flow) =>
     '---' + eol + (flow ? '{operation: ADDED, ' : 'operation: ADDED' + eol));

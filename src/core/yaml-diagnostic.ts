@@ -53,7 +53,7 @@ function unclosedYaml(source: string, document: Document, offset: number) {
 }
 
 /** A parser span may cover a whole block or document. Keep only the token at its start. */
-export function yamlSyntaxRange(source: string, document: Document, sourceOffset?: number): {
+function yamlSyntaxRange(source: string, document: Document, sourceOffset?: number): {
   start: number; end: number; uncertain?: boolean;
 } | undefined {
   const syntax = document.errors[0];
@@ -77,14 +77,28 @@ export function yamlSyntaxRange(source: string, document: Document, sourceOffset
     if (start < next) {
       if (!scalar && CST.tokenType(token) === 'comment') break;
       const limit = Math.min(end, next);
-      const firstLine = source.slice(start, limit).split(/\r\n?|\n/, 1)[0].trimEnd();
-      const stop = start + firstLine.length;
+      const span = source.slice(start, limit);
+      const stop = /^\s+$/.test(span) ? limit : start + span.split(/\r\n?|\n/, 1)[0].length;
       return { start, end: stop, uncertain: start !== offset || stop < end || stop < next };
     }
     scalar = false;
     offset = next;
   }
   return { start, end: start };
+}
+
+/** Syntax tokens may consist entirely of whitespace. Preserve the selected bytes. */
+export function yamlSyntaxEvidence(source: string, document: Document, raw = source, sourceOffset?: number) {
+  const range = yamlSyntaxRange(source, document, sourceOffset);
+  if (!range) return;
+  const { start, end } = range;
+  const limit = beforeComment(document.contents?.srcToken, end, start);
+  const original = (offset: number) => raw === source ? offset : normalizedOffset(raw, source, offset);
+  return {
+    line: source.slice(0, start).split(/\r\n?|\n/).length,
+    fragment: raw.slice(original(start), original(limit)),
+    uncertain: !!range.uncertain || limit < end,
+  };
 }
 
 export function normalizedOffset(raw: string, normalized: string, offset: number): number {
@@ -159,10 +173,8 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
       line: lineAt(start), uncertain: uncertain || limit < end,
     };
   };
-  const syntax = yamlSyntaxRange(yaml, document, options.sourceOffset);
-  if (syntax) return syntax.start < syntax.end
-    ? slice(syntax.start, syntax.end, syntax.uncertain)
-    : { line: lineAt(syntax.start) };
+  const syntax = yamlSyntaxEvidence(yaml, document, raw, options.sourceOffset);
+  if (syntax) return syntax;
   // Conversion can fail after a successful parse, without an error offset.
   let alias: ReturnType<typeof slice> | undefined;
   visit(document, (_, node) => {

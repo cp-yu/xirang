@@ -105,7 +105,7 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
   } else if (path || issue.code === 'MALFORMED_UNIT' || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
     const raw = closing > 0 ? lines.slice(1, closing).join('') : content;
     const evidence = yamlEvidence(raw, path, { sourceOffset });
-    if (evidence.fragment) {
+    if (evidence.fragment !== undefined) {
       excerpt = { fragment: evidence.fragment, line: evidence.line + (closing > 0 ? 1 : 0), uncertain: evidence.uncertain };
     } else if (evidence.empty && closing > 0) {
       excerpt = lineExcerpt(0, true);
@@ -139,6 +139,6 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
   } else if (lines.length === 1 || (lines.length === 2 && !lines[1])) {
     excerpt = lineExcerpt(0);
   }
-  if (excerpt?.fragment) issue.line = excerpt.line;
+  if (excerpt) issue.line = excerpt.line;
   issue.repair = artifactRepair(excerpt?.fragment, modelRepairTemplate(issue, content, delta), undefined, excerpt?.uncertain ? 'uncertain' : undefined);
 }

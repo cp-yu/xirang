@@ -212,6 +212,16 @@ describe('Record results and diagnostics', () => {
     expect(result.stderr).not.toMatch(/private|personal/);
   });
 
+  it.each(['entity:', 'schemaVersion:', 'modelState:'])('retains invalid indentation before %s in a Record', async field => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const original = await fs.readFile(file, 'utf8');
+    const line = original.slice(0, original.indexOf(field)).split('\n').length;
+    await fs.writeFile(file, original.replace(field, '\t' + field));
+    const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { fragment: '\t' } });
+  });
+
   it('locates the repeated YAML key in Record input and metadata', async () => {
     await create();
     const file = path.join(root, 'input.yaml');
