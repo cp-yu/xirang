@@ -13,7 +13,7 @@ import { isInteractive } from '../utils/interactive.js';
 import { isContractId, validationContractElementIds, getActiveChangeIds } from '../utils/item-discovery.js';
 import { nearestMatches } from '../utils/match.js';
 import type { ValidationIssue, ValidationReport } from '../core/validation/types.js';
-import { readFormalSemanticModel, compileChangeDelta, type CompiledChange, type CompiledDelta } from '../core/change-compiler.js';
+import { readFormalSemanticModel, type CompiledChange, type CompiledDelta } from '../core/change-compiler.js';
 import { isUnreadableUnit, readDeltaFiles, type ParsedModel } from '../core/model/parser.js';
 import { modelDiagnosticsByOwner, isFormalLocationIssue } from '../core/model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from '../core/model/index-map.js';
@@ -263,12 +263,10 @@ export class ValidateCommand {
     const deltaReadDiagnostics: ModelDiagnostic[] = [];
     const files = await readDeltaFiles(changeDir, deltaReadDiagnostics);
     const formal = base ?? await readFormalSemanticModel(process.cwd());
-    const change = await compileChangeDelta(process.cwd(), id, { base: formal, deltaFiles: files, deltaReadDiagnostics });
-    const { compiled } = change;
-    const notation = await validator.validateChangeDeltaSpecs(changeDir, {
-      files, hasUnreadableUnits: deltaReadDiagnostics.length > 0,
-      reportedDiagnostics: compiled.diagnostics,
+    const { change, notation } = await validator.compileAndValidateDelta(process.cwd(), id, {
+      base: formal, deltaFiles: files, deltaReadDiagnostics,
     });
+    const { compiled } = change;
     const notationReport = { ...notation, issues: notation.issues.map(item => ({ ...item, source: 'delta' as const })) };
     const compilerIssues: ValidationIssue[] = compiled.diagnostics.map(item => ({
       level: item.level,

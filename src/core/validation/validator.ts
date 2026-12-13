@@ -15,7 +15,8 @@ import {
 } from '../parsers/section-blocks.js';
 import { attachModelRepair } from '../model/repair.js';
 import { sectionNotationIssues } from '../model/delta.js';
-import { DELTA_NOOP_MARKER } from '../model/paths.js';
+import { compileChangeDelta, type CompileChangeOptions } from '../change-compiler.js';
+import { changeRoot, DELTA_NOOP_MARKER } from '../model/paths.js';
 import { splitFrontmatter } from '../model/frontmatter.js';
 import { readEntity, readDeltaFiles } from '../model/parser.js';
 import type { ChangeDiagnostic } from '../semantic-diff.js';
@@ -36,6 +37,28 @@ export class Validator {
 
   constructor(strictMode: boolean = false) {
     this.strictMode = strictMode;
+  }
+
+  /** Only a full compilation of this snapshot can establish which units need no second pass. */
+  async compileAndValidateDelta(
+    projectRoot: string, changeName: string, options: CompileChangeOptions & { deltaFiles: ReadonlyMap<string, string> },
+  ) {
+    const files = new Map(options.deltaFiles.entries());
+    const change = await compileChangeDelta(projectRoot, changeName, { ...options, deltaFiles: files });
+    const { diagnostics } = change.compiled;
+    // A rejected identity can stop parsing before Section notation is checked. Revisit
+    // errored units in input order, without relying on a list of specific error codes.
+    const errorPaths = new Set(diagnostics.filter(d => d.source === 'delta' && d.level === 'ERROR').map(d => d.path));
+    const remaining = new Map([...files].filter(([file]) => errorPaths.has(file)));
+    // Only an originally empty snapshot needs the .delta-noop check.
+    if (files.size > 0 && remaining.size === 0) return { change, notation: this.createReport([]) };
+    const notation = await this.validateChangeDeltaSpecs(changeRoot(projectRoot, changeName), {
+      files: remaining,
+      reportedDiagnostics: diagnostics,
+      hasUnreadableUnits: !!options.deltaReadDiagnostics?.length,
+      allowAlreadyApplied: options.allowAlreadyApplied,
+    });
+    return { change, notation };
   }
 
   /**
