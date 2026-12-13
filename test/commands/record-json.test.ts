@@ -189,6 +189,19 @@ describe('Record results and diagnostics', () => {
     expect(result.stderr).not.toContain('private');
   });
 
+  it('locates the repeated YAML key in Record input and metadata', async () => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, 'entries:\n  - decision: accepted\n    decision: private\n');
+    const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':3'), repair: { fragment: 'decision' } });
+    const record = path.join(root, '.xirang/records/design.md');
+    await fs.writeFile(record, (await fs.readFile(record, 'utf8')).replace('entity:', 'entity: private\nentity:'));
+    const read = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(read.stderr).repair.fragment).toBe('entity');
+    expect(read.stderr + result.stderr).not.toContain('private');
+  });
+
   it('reports actual create and patch source lines without treating missing patch targets as syntax', async () => {
     await create();
     const file = path.join(root, 'input.yaml');

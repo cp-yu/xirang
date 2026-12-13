@@ -280,6 +280,23 @@ describe('config command integration', () => {
     }
   });
 
+  it.each([
+    ['context: first\ncontext: private', 'context', 2],
+    ['context: first\n&key context: private', 'context', 2],
+    ['hooks:\n  apply.before: []\n  apply.before: private', 'apply.before', 3],
+    ['git:\r\n  isolation: ask\r\n  "isolation": private', '"isolation"', 3],
+  ] as const)('locates the repeated YAML key in %s', async (source, fragment, line) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, source + '\n');
+    for (const command of ['project', 'check']) {
+      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
+        message: expect.stringContaining('line ' + line), repair: { fragment } });
+      expect(result.stderr).not.toContain('private');
+    }
+  });
+
   it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
     'locates the unclosed YAML structure without unrelated comments in %s', async field => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

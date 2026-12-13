@@ -30,7 +30,7 @@ export function recordFormatError(
   const evidence = yamlEvidence(section, error.field, { record: true });
   const line = Math.min(startLine + evidence.line - 1, lines.length);
   const message = error.message.replace(/ at line \d+, column \d+:[\s\S]*$/, '');
-  const mapping = 'rootEndLine' in evidence ? ' (root mapping, lines ' + line + '–' + (startLine + evidence.rootEndLine - 1) + ')' : '';
+  const mapping = evidence.rootEndLine !== undefined ? ' (root mapping, lines ' + line + '–' + (startLine + evidence.rootEndLine - 1) + ')' : '';
   error.message = `${location}:${line}${mapping}: ${message}`;
   error.repair = artifactRepair(evidence.fragment, template, usage, evidence.uncertain ? 'uncertain' : undefined);
   return error;

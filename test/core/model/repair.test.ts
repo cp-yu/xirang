@@ -274,6 +274,30 @@ it('locates a removed field after mixed line endings without exposing comments',
   expect(issues.find(i => i.code === 'UNEXPECTED_REMOVED_CONTENT')).toMatchObject({ line: 6, repair: { fragment: 'kind: k' } });
 });
 
+it.each([
+  [file, header.replace('identity: x', 'identity: x\nidentity: private'), 'MALFORMED_FRONTMATTER', 'identity'],
+  ['relationships/r.yaml', 'relationships:\n  - source: x\n    target: x\n    target: private', 'MALFORMED_UNIT', 'target'],
+])('locates the repeated YAML key in %s', (path, source, code, fragment) => {
+  for (const [index, issue] of issuesFor(path, source, code).entries()) {
+    expect(issue).toMatchObject({ line: index === 2 && path === file ? 5 : 4, repair: { fragment } });
+    expect(JSON.stringify(issue)).not.toContain('private');
+  }
+});
+
+it.each([
+  [file, header.replace('entity: element-declaration', 'entity: {toString: bad}'), 'UNKNOWN_ENTITY', 'entity'],
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nnodePresentation: {shape: {toString: bad}}\n---', 'INVALID_NODE_PRESENTATION', 'shape'],
+  ['metamodel/r.md', '---\nentity: relationship-kind\nidentity: r\npresentation: {color: {toString: bad}}\n---', 'INVALID_RELATIONSHIP_PRESENTATION', 'color'],
+])('diagnoses a mapping with a toString key in %s %s', (path, input, code, key) => {
+  for (const issue of issuesFor(path, input, code)) expect(issue?.repair?.fragment).toBe(key + ': {toString: bad}');
+});
+
+it('diagnoses a mapping with a toString key in a Delta operation', () => {
+  const source = header.replace('entity:', 'operation: {toString: bad}\nentity:');
+  const issues = parseSemanticDeltaFiles(new Map([[file, source]])).diagnostics;
+  expect(issues.find(i => i.code === 'INVALID_OPERATION')?.repair?.fragment).toBe('operation: {toString: bad}');
+});
+
 it('keeps the template without inventing a source for empty files', () => {
   for (const parse of [parseSemanticModelFiles, parseSemanticDeltaFiles]) {
     const { repair } = parse(new Map([[file, '']])).diagnostics[0];

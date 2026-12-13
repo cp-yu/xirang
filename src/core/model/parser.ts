@@ -74,7 +74,7 @@ function parseNodePresentation(
     diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity), 'nodePresentation', validation.unknownFields[0]));
   }
   for (const invalid of validation.invalidValues) {
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation.${invalid.field} has invalid value: ${String(invalid.value)}`, identity), 'nodePresentation', invalid.field));
+    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identity} nodePresentation.${invalid.field} has invalid value: ${diagnosticValue(invalid.value)}`, identity), 'nodePresentation', invalid.field));
   }
   return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
 }
@@ -95,9 +95,14 @@ function parseRelationshipPresentation(
     diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation contains unknown fields: ${[...validation.unknownFields].sort().join(', ')}`, identity), 'presentation', validation.unknownFields[0]));
   }
   for (const invalid of validation.invalidValues) {
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation.${invalid.field} has invalid value: ${String(invalid.value)}`, identity), 'presentation', invalid.field));
+    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identity} presentation.${invalid.field} has invalid value: ${diagnosticValue(invalid.value)}`, identity), 'presentation', invalid.field));
   }
   return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
+}
+
+export function diagnosticValue(value: unknown): string {
+  if (value !== null && typeof value === 'object') return Array.isArray(value) ? 'sequence' : 'mapping';
+  return String(value);
 }
 
 function text(value: unknown): string | undefined {
@@ -218,7 +223,7 @@ export interface UnitParseOutcome {
 export function parseUnit(file: string, data: Record<string, unknown>, body: string, bodyStartLine = 1): UnitParseOutcome | ModelDiagnostic[] {
   const entity = readEntity(data);
   if (!entity) {
-    return [atSource(error('UNKNOWN_ENTITY', file, `Unit does not declare a known entity type: ${String(data.entity ?? '')}`), 'entity')];
+    return [atSource(error('UNKNOWN_ENTITY', file, `Unit does not declare a known entity type: ${diagnosticValue(data.entity ?? '')}`), 'entity')];
   }
   const identity = text(data.identity);
   if (identity === undefined || identity === '') {

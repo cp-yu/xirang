@@ -1,4 +1,4 @@
-import { beforeComment, sequenceItemRange, unclosedYaml, yamlValueEnd } from './yaml-diagnostic.js';
+import { beforeComment, duplicateKeyRange, sequenceItemRange, unclosedYaml, yamlValueEnd } from './yaml-diagnostic.js';
 import { isAlias, isCollection, isMap, isNode, isScalar, isSeq, visit, YAMLMap, YAMLSeq, Pair, Scalar, type Document } from 'yaml';
 import { artifactRepair } from './artifact-repair.js';
 import { serializeConfig } from './config-prompts.js';
@@ -34,9 +34,18 @@ function failureFragment(source: string, document: Document, offset: number): st
 }
 
 /** Conversion errors have no offset. Locate the failing alias or merge in the parsed source. */
-export function yamlErrorFragment(source: string, document: Document, error: unknown) {
+export function yamlErrorFragment(source: string, document: Document, error: unknown): {
+  fragment?: string; scope?: 'uncertain'; line?: number;
+} {
   const syntax = document.errors[0];
   if (syntax) {
+    const repeated = duplicateKeyRange(document);
+    if (repeated) {
+      const { start, end } = repeated;
+      const limit = beforeComment(document.contents?.srcToken, end, start);
+      return { fragment: source.slice(start, limit).trimEnd(), line: source.slice(0, start).split(/\r\n?|\n/).length,
+        ...(limit < end && { scope: 'uncertain' }) };
+    }
     const offset = syntax.pos[0];
     const unclosed = unclosedYaml(source, document, offset);
     if (unclosed) return { fragment: unclosed.fragment, scope: 'uncertain' as const };

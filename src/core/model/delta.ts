@@ -5,6 +5,7 @@ import { DELTA_SECTION_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
 import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
+  diagnosticValue,
   malformedSectionHeader,
   omittedUnitOwner,
   parseRelationshipContainer,
@@ -103,7 +104,7 @@ function parseElementDeclaration(file: string, { data, body }: Extract<ReturnTyp
     return true;
   }).map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
   if (data.operation !== undefined && operation === undefined) {
-    diagnostics.push(atSource(error('INVALID_OPERATION', file, `Unknown operation: ${String(data.operation)}`, identity), 'operation'));
+    diagnostics.push(atSource(error('INVALID_OPERATION', file, `Unknown operation: ${diagnosticValue(data.operation)}`, identity), 'operation'));
   }
   if (operation) {
     // An Element unit may also hold independent Section operations in its body.

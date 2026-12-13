@@ -280,6 +280,41 @@ describe('quality public CLI', () => {
     expect((await status()).qualityStatus).toBe('missing');
   });
 
+  it('rejects invalid UTF-8 before recording Quality input from files and stdin', async () => {
+    await baseline();
+    await record('review', opinion());
+    const executable = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const source = path.join(root, '.git', 'input.json');
+    const before = await fs.readFile(file());
+    for (const [command, input] of [
+      ['review', { ...opinion(), findings: ['bad-byte'] }],
+      ['opt', { ...notRun(), reason: 'bad-byte' }],
+      ['seal', { ...seal(), assessment: 'bad-byte' }],
+    ] as const) {
+      const bytes = Buffer.from(JSON.stringify(input));
+      bytes[bytes.indexOf('bad-byte')] = 0xff;
+      await fs.writeFile(source, bytes);
+      for (const flags of [[], ['--from', source]]) {
+        const result = spawnSync(process.execPath, [executable, 'quality', command, 'c1', '--json', ...flags], {
+          cwd: root, encoding: 'utf8', input: flags.length ? Buffer.alloc(0) : bytes, timeout: 10_000,
+        });
+        expect(result.status, result.stderr).toBe(2);
+        expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('UTF-8') });
+        expect(await fs.readFile(file())).toEqual(before);
+      }
+    }
+    for (const flags of [[], ['--from', source]]) {
+      const reason = flags.length ? '文件\uFFFD' : '管道\uFFFD';
+      const input = JSON.stringify({ ...notRun(), reason });
+      if (flags.length) await fs.writeFile(source, input);
+      const result = spawnSync(process.execPath, [executable, 'quality', 'opt', 'c1', '--json', ...flags], {
+        cwd: root, encoding: 'utf8', input: flags.length ? '' : input, timeout: 10_000,
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(await fs.readFile(file(), 'utf8')).toContain(reason);
+    }
+  });
+
   it('preserves empty-value behavior for inline, file and piped input', async () => {
     await baseline();
     await record('review', opinion());

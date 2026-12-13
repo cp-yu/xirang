@@ -13,6 +13,21 @@ export function beforeComment(token: CST.Token | undefined, end: number, from = 
   return end;
 }
 
+/** DUPLICATE_KEY points to the first character of the repeated key. */
+export function duplicateKeyRange(document: Document) {
+  const error = document.errors[0];
+  if (error?.code !== 'DUPLICATE_KEY') return;
+  let range: { start: number; end: number } | undefined;
+  visit(document, {
+    Pair(_, { key }) {
+      if (!isNode(key) || !key.range || key.range[0] !== error.pos[0]) return;
+      range = { start: key.range[0], end: key.range[1] };
+      return visit.BREAK;
+    },
+  });
+  return range;
+}
+
 /** A missing delimiter may be reported at EOF. Limit evidence to the opener's line. */
 export function unclosedYaml(source: string, document: Document, offset: number) {
   let result: { fragment: string; start: number } | undefined;
@@ -94,7 +109,9 @@ function sourceRange(document: Document, path: readonly (string | number)[]) {
 }
 
 /** Revisit only failed documents. Parser offsets refer to normalized text. */
-export function yamlEvidence(raw: string, path: readonly (string | number)[] = [], options: { sourceOffset?: number; record?: boolean } = {}) {
+export function yamlEvidence(raw: string, path: readonly (string | number)[] = [], options: { sourceOffset?: number; record?: boolean } = {}): {
+  line: number; fragment?: string; uncertain?: boolean; empty?: boolean; rootEndLine?: number;
+} {
   const yaml = raw.replace(/\r\n?/g, '\n');
   const document = parseDocument(yaml, { logLevel: 'silent', keepSourceTokens: true, prettyErrors: false });
   const lineAt = (start: number) => yaml.slice(0, start).split('\n').length;
@@ -107,6 +124,8 @@ export function yamlEvidence(raw: string, path: readonly (string | number)[] = [
   };
   const syntax = document.errors[0];
   if (syntax) {
+    const repeated = duplicateKeyRange(document);
+    if (repeated) return slice(repeated.start, repeated.end);
     const [start, end] = syntax.pos;
     const unclosed = unclosedYaml(yaml, document, options.sourceOffset ?? start);
     if (unclosed) return { fragment: unclosed.fragment, line: lineAt(unclosed.start), uncertain: true };

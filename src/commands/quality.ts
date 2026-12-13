@@ -1,5 +1,6 @@
 import { RecordDocumentError } from '../core/record/document.js';
 import { RecordWorkspaceError } from '../core/record/workspace.js';
+import { isUtf8 } from 'node:buffer';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -121,14 +122,18 @@ async function resolveContext(name: string, options?: { activeOnly: boolean }): 
 async function readPayload(options: QualityOptions): Promise<unknown> {
   if (options.input && options.from) throw new QualityEngineError(conflictingInputSources.code, conflictingInputSources.message);
   let raw = options.input;
+  let bytes: Buffer | undefined;
   if (options.from) {
-    try { raw = await fs.readFile(path.resolve(process.cwd(), options.from), 'utf8'); }
+    try { bytes = await fs.readFile(path.resolve(process.cwd(), options.from)); }
     catch (cause) { throw new QualityEngineError(conflictingInputSources.code, cause instanceof Error ? cause.message : String(cause)); }
-  }
-  if (raw === undefined && !process.stdin.isTTY) {
+  } else if (raw === undefined && !process.stdin.isTTY) {
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-    raw = Buffer.concat(chunks).toString('utf8');
+    bytes = Buffer.concat(chunks);
+  }
+  if (bytes) {
+    if (!isUtf8(bytes)) throw new QualityEngineError('INVALID_INPUT', 'Quality input must be valid UTF-8.');
+    raw = bytes.toString('utf8');
   }
   if (!raw?.trim()) throw new QualityEngineError(missingQualityPayload.code, missingQualityPayload.message);
   try { return JSON.parse(raw); } catch { throw new QualityEngineError('INVALID_INPUT', 'Input is not valid JSON.'); }

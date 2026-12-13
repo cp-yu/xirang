@@ -278,8 +278,9 @@ export function readProjectConfigFile(projectRoot: string) {
     });
   } catch (error) {
     const failed = source !== undefined && document ? yamlErrorFragment(source, document, error) : undefined;
+    const reason = error instanceof Error ? error.message : String(error);
     issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '',
-      message: error instanceof Error ? error.message : String(error),
+      message: failed?.line ? reason + ' at line ' + failed.line : reason,
       suggestion: file.present ? 'Check the active configuration file.' : 'Use xirang setup to create the project configuration.',
       repair: failed ? projectRepair(failed.fragment, failed.scope) : undefined });
   }
