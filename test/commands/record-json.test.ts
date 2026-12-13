@@ -285,6 +285,35 @@ describe('Record results and diagnostics', () => {
     },
   );
 
+  it.each(['elements', 'elementKinds', 'relationshipKinds'])('keeps aliased entry content out of %s clear diagnostics', async type => {
+    await create();
+    const record = path.join(root, '.xirang/records/design.md');
+    const before = await fs.readFile(record);
+    const file = path.join(root, 'patch.yaml');
+    const patch = [
+      'entries:', '  upsert:', '    - identity: B', '      nature: normative', '      decision: accepted',
+      '      content: &prior |', '        PRIVATE', '        second line',
+      'structure:', '  upsert:', '    ' + type + ':', '      - identity: x', '        clear: [removed, *prior]', '',
+    ].join('\n');
+    await fs.writeFile(file, patch);
+    const args = ['record', 'update', 'design.md', '--from', file];
+    const text = await runCLI(args, { cwd: root });
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    const field = ['structure', 'upsert', type, 0, 'clear', 1];
+    for (const result of [text, json]) {
+      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+      expect.soft(result.stderr).not.toMatch(/PRIVATE|second line/);
+      expect(result.stderr).toContain('undeclared field');
+      expect(result.stderr).toContain('record-update.yaml');
+      expect(result.stderr).toContain('xirang record update');
+    }
+    expect(text.stderr).toContain(file + ':13:');
+    expect(text.stderr).toContain(JSON.stringify(field));
+    expect(JSON.parse(json.stderr)).toMatchObject({ code: 'INVALID_PATCH', message: expect.stringContaining(file + ':13:'),
+      repair: { field, location: { line: 13, column: 26 } } });
+    expect(await fs.readFile(record)).toEqual(before);
+  });
+
   it('reports actual create and patch source lines without treating missing patch targets as syntax', async () => {
     await create();
     const file = path.join(root, 'input.yaml');

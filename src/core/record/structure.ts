@@ -67,7 +67,7 @@ function mergeItem(type: StructureKey, existing: Item | undefined, incoming: Ite
   const allowed = [...STRUCTURE_FIELDS[type].filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field)), 'removed'];
   for (const [i, field] of clear.entries()) {
     if (typeof field !== 'string') fail('INVALID_PATCH', `${type}.clear expects field names`, 'clear', i);
-    if (!allowed.includes(field)) fail('INVALID_PATCH', `${type}.clear contains an undeclared field: ${field}`, 'clear', i);
+    if (!allowed.includes(field)) fail('INVALID_PATCH', `${type}.clear contains an undeclared field`, 'clear', i);
     if (field in incoming) fail('PATCH_CONFLICT', `${type}.${field} cannot be set and cleared in one patch`);
   }
   if (type === 'relationships') return incoming;
