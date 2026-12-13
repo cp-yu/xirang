@@ -205,6 +205,25 @@ describe('top-level validate command', () => {
     await expect(fs.readFile(file, 'utf8')).resolves.toBe(closed);
   });
 
+  it.each(['identity: bad name', 'identity: 123', '', 'identity: alpha.id'])(
+    'retains Section notation repairs alongside %j in single and batch validation', async identity => {
+      const file = 'elements/alpha.id.md';
+      const lines = ['---', 'entity: element-declaration', identity, 'kind: capability', 'definition: Alpha', '---',
+        '## ADDED Sections', '###Section: broken', 'unowned'];
+      await writeChangeDelta(testDir, 'c1', { [file]: lines.join('\r\n') });
+      for (const args of [['--change', 'c1'], ['--changes']]) {
+        const result = await runCLI(['validate', ...args, '--json'], { cwd: testDir });
+        const { issues } = JSON.parse(result.stderr);
+        const body = issues.filter((issue: { path: string; line: number }) => issue.path === file && issue.line > 6);
+        expect(body.length).toBeGreaterThanOrEqual(3);
+        for (const issue of body) {
+          expect(issue.repair).toMatchObject({ fragment: lines[issue.line - 1], agentPrompt: expect.any(String),
+            template: expect.stringContaining('## ADDED Sections') });
+        }
+      }
+    },
+  );
+
   it('preserves a bound Record body decoding failure in single and batch results', async () => {
     const folder = path.join(testDir, '.xirang/records');
     await fs.mkdir(folder, { recursive: true });

@@ -61,14 +61,13 @@ function applyEntries(entries: RecordEntry[], raw: unknown): RecordEntry[] {
   return next;
 }
 
-function mergeItem(type: StructureKey, existing: Item | undefined, raw: unknown): Item {
-  const extra = type === 'relationships' ? [] : ['clear'];
-  const incoming = normalizeStructureItem(type, raw, extra);
+function mergeItem(type: StructureKey, existing: Item | undefined, incoming: Item): Item {
   const clear = list(incoming.clear, `${type}.clear`);
   delete incoming.clear;
   const allowed = [...STRUCTURE_FIELDS[type].filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field)), 'removed'];
   for (const [i, field] of clear.entries()) {
-    if (typeof field !== 'string' || !allowed.includes(field)) fail('INVALID_PATCH', `${type}.clear contains an undeclared field: ${String(field)}`, 'clear', i);
+    if (typeof field !== 'string') fail('INVALID_PATCH', `${type}.clear expects field names`, 'clear', i);
+    if (!allowed.includes(field)) fail('INVALID_PATCH', `${type}.clear contains an undeclared field: ${field}`, 'clear', i);
     if (field in incoming) fail('PATCH_CONFLICT', `${type}.${field} cannot be set and cleared in one patch`);
   }
   if (type === 'relationships') return incoming;
@@ -93,11 +92,12 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
     const upserted = new Set<string>();
     const incoming = atRecordField(['upsert'], () => list(upsert[type], `structure.upsert.${type}`));
     incoming.forEach((raw, i) => atRecordField(['upsert', type, i], () => {
-      const key = structureKey(type, record(raw, type));
+      const item = normalizeStructureItem(type, raw, type === 'relationships' ? [] : ['clear']);
+      const key = structureKey(type, item);
       if (upserted.has(key)) fail('PATCH_CONFLICT', `Duplicate ${type} upsert: ${key}`);
       upserted.add(key);
       const index = items.findIndex(item => structureKey(type, item) === key);
-      const merged = mergeItem(type, index >= 0 ? items[index] : undefined, raw);
+      const merged = mergeItem(type, index >= 0 ? items[index] : undefined, item);
       if (index >= 0) items[index] = merged; else items.push(merged);
     }));
     const withdrawn = atRecordField(['withdraw'], () => list(withdraw[type], `structure.withdraw.${type}`));

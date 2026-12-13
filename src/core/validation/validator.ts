@@ -13,6 +13,7 @@ import {
   parseDeltaSpec,
   extractContractProse,
 } from '../parsers/section-blocks.js';
+import { attachModelRepair } from '../model/repair.js';
 import { sectionNotationIssues } from '../model/delta.js';
 import { DELTA_NOOP_MARKER } from '../model/paths.js';
 import { splitFrontmatter } from '../model/frontmatter.js';
@@ -47,9 +48,11 @@ export class Validator {
 
     for (const [entryPath, unit, bodyStartLine] of elementDeltaUnits(files, context?.reportedDiagnostics !== undefined)) {
       const plan = parseDeltaSpec(unit);
-      for (const { path, line, code, message } of sectionNotationIssues(plan, entryPath, bodyStartLine)) {
+      for (const notation of sectionNotationIssues(plan, entryPath, bodyStartLine)) {
+        const { path, line, code, message } = notation;
         if (!context?.reportedDiagnostics?.some(issue => issue.source === 'delta' && issue.path === path && issue.line === line && issue.code === code)) {
-          issues.push({ level: 'ERROR', path, line, message });
+          attachModelRepair(notation, files.get(entryPath)!, true);
+          issues.push({ level: 'ERROR', path, line, message, repair: notation.repair });
         }
       }
     }

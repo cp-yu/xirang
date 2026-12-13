@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseDesignRecord } from '../../src/core/record/document.js';
+import { parseDesignRecord, parseRecordRouting, recordTemplate } from '../../src/core/record/document.js';
 import { elementUnit, minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
@@ -201,6 +201,40 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse(read.stderr).repair.fragment).toBe('entity');
     expect(read.stderr + result.stderr).not.toContain('private');
   });
+
+  it.each([[0, '--- '], [0, '--- # private'], [3, '--- # private'], [3, '---oops # private']] as const)(
+    'retains only the damaged Record delimiter at index %i for %j', (index, marker) => {
+      const lines = recordTemplate('document').split('\n');
+      expect(lines[index]).toBe('---');
+      lines[index] = marker;
+      const bytes = Buffer.from(lines.join('\r\n'));
+      for (const parse of [parseDesignRecord, parseRecordRouting]) {
+        expect(() => parse(bytes, 'sample.md')).toThrow(expect.objectContaining({
+          message: expect.stringContaining('sample.md:' + (index + 1) + ':'),
+          repair: expect.objectContaining({ fragment: marker.split(' ')[0], agentPrompt: expect.stringContaining('record repair') }),
+        }));
+      }
+    },
+  );
+
+  it.each(['elements', 'elementKinds', 'relationshipKinds', 'relationships'])(
+    'rejects complex Record patch values with field evidence in %s', async type => {
+      await create();
+      const record = path.join(root, '.xirang/records/design.md');
+      const before = await fs.readFile(record);
+      const file = path.join(root, 'patch.yaml');
+      const fields = type === 'relationships' ? ['source', 'kind', 'target'] : ['identity', 'clear'];
+      for (const field of fields) {
+        const fragment = field === 'clear' ? '{toString: false}' : field + ': {toString: false}';
+        const item = type === 'relationships' ? ['source', 'kind', 'target'].map(key => key === field ? fragment : key + ': x').join(', ')
+          : field === 'clear' ? 'identity: x, clear: [' + fragment + ']' : fragment;
+        await fs.writeFile(file, 'structure:\n  upsert:\n    ' + type + ': [{' + item + '}]\n');
+        const result = await runCLI(['record', 'update', 'design.md', '--from', file, '--json'], { cwd: root });
+        expect.soft(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_PATCH', repair: { fragment } });
+        expect(await fs.readFile(record)).toEqual(before);
+      }
+    },
+  );
 
   it('reports actual create and patch source lines without treating missing patch targets as syntax', async () => {
     await create();
