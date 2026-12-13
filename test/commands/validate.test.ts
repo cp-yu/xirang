@@ -778,6 +778,81 @@ describe('top-level validate command', () => {
     expect(text.stderr).toContain('2:' + (prefix.length + 1) + ' (byte offset ' + offset + ')');
   });
 
+  const invalidContract = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: capability\nparent: root\n---\n## Specification\n### Section: Rule\n';
+
+  it.each(['System SHALL work.', ''])('keeps Contract errors private and attributable with body %j', async body => {
+    await fs.writeFile(path.join(elementsDir, 'other.md'), invalidContract + body + '\n');
+    const id = 'PRIVATE second line';
+    for (const selection of [['--contracts'], ['--all'], [id], [id, '--type', 'contract']]) {
+      const args = ['validate', ...selection];
+      const text = await runCLI(args, { cwd: testDir });
+      const json = await runCLI([...args, '--json'], { cwd: testDir });
+      expect.soft([text.exitCode, json.exitCode], selection.join(' ')).toEqual([1, 1]);
+      expect.soft(text.stderr + json.stderr).not.toMatch(/PRIVATE|second line/);
+      expect.soft(text.stderr).toContain('elements/other.md:6: INVALID_IDENTITY');
+      const reports = json.stderr.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+      const report = reports.find(item => item.type === 'contract');
+      expect.soft(report?.id).toBe('elements/other.md');
+      expect.soft(report?.issues).toContainEqual(expect.objectContaining({
+        path: 'elements/other.md', line: 6, message: expect.stringContaining('INVALID_IDENTITY'),
+        repair: expect.objectContaining({ field: ['identity'], templatePath: expect.any(String) }),
+      }));
+      if (!body) expect.soft(report?.issues).toContainEqual(expect.objectContaining({
+        path: 'elements/other.md', line: 11, message: expect.stringContaining('Section "Rule"'),
+      }));
+    }
+    expect(await runCLI(['validate', 'alpha.id', '--type', 'contract'], { cwd: testDir })).toMatchObject({ exitCode: 0, stderr: '' });
+  });
+
+  it('routes an invalid Kind to its Contract without exposing the matching key', async () => {
+    const kind = 'PRIVATE kind';
+    const file = 'metamodel/broken.md';
+    await fs.writeFile(path.join(testDir, '.xirang/model', file), '---\nentity: element-kind\nidentity: ' + kind + '\ncontract: required\n---\n');
+    await fs.writeFile(path.join(elementsDir, 'other.md'), elementUnit({ identity: 'other', kind, sections: ALPHA_CONTRACT }));
+    for (const selection of [['--contracts'], ['other']]) {
+      const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).not.toContain(kind);
+      const report = JSON.parse(result.stderr);
+      expect(report.id).toBe('other');
+      expect(report.issues).toContainEqual(expect.objectContaining({ path: file, line: 3, message: expect.stringContaining('INVALID_IDENTITY') }));
+      expect(report.issues).toContainEqual(expect.objectContaining({ path: 'elements/other.md', line: 4, message: expect.stringContaining('INVALID_ELEMENT_KIND') }));
+    }
+  });
+
+  it('labels a damaged Contract by its source in the picker and validates the selected item', async () => {
+    await fs.writeFile(path.join(elementsDir, 'other.md'), invalidContract + 'System SHALL work.\n');
+    const stdin = process.stdin;
+    const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');
+    Object.defineProperty(stdin, 'isTTY', { configurable: true, value: true });
+    const prompt = vi.mocked(select).mockResolvedValueOnce('one').mockResolvedValueOnce({ type: 'contract', id: 'PRIVATE second line' });
+    try {
+      const result = await runCLI(['validate', '--json'], { cwd: testDir, env: { CI: undefined, XIRANG_INTERACTIVE: undefined } });
+      const names = prompt.mock.calls.at(-1)![0].choices.map(choice => typeof choice === 'object' && 'name' in choice ? choice.name : choice);
+      expect(names).toContain('contract/elements/other.md');
+      expect(JSON.stringify(names) + result.stderr).not.toMatch(/PRIVATE|second line/);
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stderr).id).toBe('elements/other.md');
+    } finally {
+      prompt.mockReset();
+      if (original) Object.defineProperty(stdin, 'isTTY', original);
+      else Reflect.deleteProperty(stdin, 'isTTY');
+    }
+  });
+
+  it('only suggests and completes usable Contract identities', async () => {
+    await fs.rm(changesDir, { recursive: true });
+    await fs.writeFile(path.join(elementsDir, 'other.md'), invalidContract + 'System SHALL work.\n');
+    for (const flags of [[], ['--json'], ['--type', 'contract'], ['--type', 'contract', '--json']]) {
+      const result = await runCLI(['validate', 'nonesuch', ...flags], { cwd: testDir });
+      expect(result.exitCode).toBe(1);
+      expect.soft(result.stderr).toContain('Did you mean: alpha.id?');
+      expect.soft(result.stderr).not.toMatch(/PRIVATE|second line/);
+    }
+    const completion = await runCLI(['__complete', 'contracts'], { cwd: testDir });
+    expect(completion.stdout.trim()).toBe('alpha.id\tElement Contract');
+  });
+
   it.each(['formal', 'delta'])('keeps the %s address without publishing a folded alias as identity', async origin => {
     const file = 'elements/rejected.md';
     const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');

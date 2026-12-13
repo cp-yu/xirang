@@ -77,11 +77,16 @@ export function formalBaselineDiagnostics({ parsed }: Pick<Awaited<ReturnType<ty
 }
 
 export function parsedModelDiagnostics(parsed: ParsedModel, sourceIssues: readonly ModelDiagnostic[] = []): ModelDiagnostic[] {
+  return modelDiagnosticsByOwner(parsed, sourceIssues).map(publicModelDiagnostic);
+}
+
+/** Internal ownership keys are needed for Contract selection. Project only after dispatch. */
+export function modelDiagnosticsByOwner(parsed: ParsedModel, sourceIssues: readonly ModelDiagnostic[] = parsed.diagnostics): ModelDiagnostic[] {
   const issues = validateSemanticModel(parsed.model, sourceIssues);
   for (const issue of issues) {
     if (!issue.entity || !issue.identity) continue;
     const path = formalModuleOf(parsed.index, issue.entity, issue.identity)?.path;
     if (path) attachValidationRepair(issue, path, parsed.sources?.get(path), false);
   }
-  return [...parsed.diagnostics, ...issues].map(publicModelDiagnostic);
+  return [...parsed.diagnostics, ...issues];
 }

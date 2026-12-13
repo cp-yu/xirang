@@ -10,14 +10,14 @@ import { parseDesignRecord } from '../core/record/document.js';
 import { recordTargetIssues } from '../core/record/structure.js';
 import { Validator } from '../core/validation/validator.js';
 import { isInteractive } from '../utils/interactive.js';
-import { validationContractElementIds, getActiveChangeIds } from '../utils/item-discovery.js';
+import { isContractId, validationContractElementIds, getActiveChangeIds } from '../utils/item-discovery.js';
 import { nearestMatches } from '../utils/match.js';
 import type { ValidationIssue, ValidationReport } from '../core/validation/types.js';
 import { readFormalSemanticModel, compileChangeDelta, type CompiledChange, type CompiledDelta } from '../core/change-compiler.js';
 import { isUnreadableUnit, readDeltaFiles, type ParsedModel } from '../core/model/parser.js';
-import { formalBaselineDiagnostics, isFormalLocationIssue } from '../core/model/formal-state.js';
+import { modelDiagnosticsByOwner, isFormalLocationIssue } from '../core/model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from '../core/model/index-map.js';
-import { DIAGNOSTIC_UNIT, type ModelDiagnostic } from '../core/model/types.js';
+import { DIAGNOSTIC_UNIT, publicModelDiagnostic, type ModelDiagnostic } from '../core/model/types.js';
 import { conciseDiffEntries, renderChangeDiff } from '../core/change-diff-renderer.js';
 import { validateTaskStructure } from '../core/parsers/task-structure.js';
 
@@ -136,7 +136,7 @@ export class ValidateCommand {
     const contracts = validationContractElementIds(base);
     const items: { name: string; value: { type: ItemType; id: string } }[] = [];
     items.push(...changes.map(id => ({ name: `change/${id}`, value: { type: 'change' as const, id } })));
-    items.push(...contracts.map(id => ({ name: `contract/${id}`, value: { type: 'contract' as const, id } })));
+    items.push(...contracts.map(id => ({ name: 'contract/' + contractLabel(base, id), value: { type: 'contract' as const, id } })));
     const discoveryIssues = contractDiscoveryIssues(base);
     // Discovering some selectable items does not make the collection complete.
     if (discoveryIssues.length) {
@@ -175,19 +175,19 @@ export class ValidateCommand {
     const type = isChange ? 'change' : isContract ? 'contract' : undefined;
 
     if (!type) {
-      if (this.reportContractDiscoveryIssues(contractDiscoveryIssues(base, itemName), opts.json, itemName)) {
+      if (this.reportContractDiscoveryIssues(contractDiscoveryIssues(base, itemName), opts.json, contractLabel(base, itemName))) {
         process.exitCode = 1;
         return;
       }
       diagnostic(`Unknown item '${itemName}'`);
-      const suggestions = nearestMatches(itemName, [...changes, ...contracts]);
+      const suggestions = nearestMatches(itemName, [...changes, ...contracts.filter(isContractId)]);
       if (suggestions.length) diagnostic(`Did you mean: ${suggestions.join(', ')}?`);
       process.exitCode = 1;
       return;
     }
 
     if (isChange && isContract) {
-      diagnostic(`Ambiguous item '${itemName}' matches both a change and an Element Contract.`);
+      diagnostic(`Ambiguous item '${contractLabel(base, itemName)}' matches both a change and an Element Contract.`);
       diagnostic('Pass --type change|contract.');
       process.exitCode = 1;
       return;
@@ -223,7 +223,7 @@ export class ValidateCommand {
     }
     const formal = base ?? await readFormalSemanticModel(process.cwd());
     const locationIssues = formal.diagnostics.filter(isFormalLocationIssue);
-    if (this.reportContractDiscoveryIssues(locationIssues, opts.json, id)) {
+    if (this.reportContractDiscoveryIssues(locationIssues, opts.json, contractLabel(formal, id))) {
       process.exitCode = 1;
       return;
     }
@@ -231,7 +231,7 @@ export class ValidateCommand {
     const report = validateElementContract(validator, id, formal);
     const durationMs = Date.now() - start;
     if (opts.strict && report.summary.warnings) report.valid = false;
-    this.printReport('contract', id, report, durationMs, opts.json);
+    this.printReport('contract', contractLabel(formal, id), report, durationMs, opts.json);
     process.exitCode = report.valid ? 0 : 1;
   }
 
@@ -363,7 +363,7 @@ export class ValidateCommand {
     }
     const base = await readFormalSemanticModel(process.cwd());
     const contractIds = scope.contracts ? validationContractElementIds(base) : [];
-    const contractDiagnostics = contractIds.length ? formalBaselineDiagnostics({ parsed: base }) : [];
+    const contractDiagnostics = contractIds.length ? modelDiagnosticsByOwner(base) : [];
     const unowned = scope.contracts && !changeIds.length ? contractDiscoveryIssues(base) : [];
     for (const item of unowned) {
       this.printReport('contract', item.path, { valid: false, issues: [modelIssue(item)] }, 0, opts.json);
@@ -436,11 +436,18 @@ export class ValidateCommand {
 
     results.sort((a, b) => a.id.localeCompare(b.id));
 
-    for (const result of results) this.printReport(result.type, result.id, result, result.durationMs, opts.json);
+    for (const result of results) {
+      const label = result.type === 'contract' ? contractLabel(base, result.id) : result.id;
+      this.printReport(result.type, label, result, result.durationMs, opts.json);
+    }
 
     process.exitCode = failed > 0 || unowned.length ? 1 : 0;
   }
 
+}
+
+function contractLabel(parsed: ParsedModel, id: string): string {
+  return isContractId(id) ? id : parsed.index.moduleOf('element-declaration', id)?.path ?? '<invalid identity>';
 }
 
 function couldSupplyKind(item: ModelDiagnostic, kind: string): boolean {
@@ -466,10 +473,12 @@ function contractDiscoveryIssues(base: ParsedModel, identity?: string): ModelDia
 
 function modelIssue(item: ModelDiagnostic, index?: ModelIndex): ValidationIssue {
   const { entity, identity } = item[DIAGNOSTIC_UNIT] ?? item;
+  const output = publicModelDiagnostic(item);
+  const address = output[DIAGNOSTIC_UNIT]?.identity ?? output.identity;
   const unitPath = item.path || (index && entity && identity ? formalModuleOf(index, entity, identity)?.path : undefined);
   return {
     level: item.level, path: unitPath ?? '',
-    ...(identity ? { identity } : {}),
+    ...(address ? { identity: address } : {}),
     ...(item.line !== undefined ? { line: item.line } : {}),
     repair: item.repair,
     message: `${item.code}: ${item.message}`,
@@ -487,8 +496,8 @@ function validateElementContract(validator: Validator, identity: string, parsed:
     const issues = contractDiscoveryIssues(parsed, identity);
     if (issues.length) return { valid: false, issues: issues.map(item => modelIssue({ ...item, identity: item.omittedOwner?.identity })),
       summary: { errors: issues.length, warnings: 0, info: 0 } };
-    const suggestions = nearestMatches(identity, validationContractElementIds(parsed));
-    const message = `Element not found: ${identity}${suggestions.length ? `. Did you mean: ${suggestions.join(', ')}?` : ''}`;
+    const suggestions = nearestMatches(identity, validationContractElementIds(parsed).filter(isContractId));
+    const message = `Element not found: ${contractLabel(parsed, identity)}${suggestions.length ? `. Did you mean: ${suggestions.join(', ')}?` : ''}`;
     return { valid: false, issues: [{ level: 'ERROR', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
@@ -498,7 +507,7 @@ function validateElementContract(validator: Validator, identity: string, parsed:
   const source = parsed.sources?.get(unitPath);
   for (const issue of report.issues) attachValidationRepair(issue, unitPath, source, false);
   const unresolvedKind = !parsed.index.moduleOf('element-kind', kind);
-  const diagnostics = (modelDiagnostics ?? formalBaselineDiagnostics({ parsed })).filter(item => {
+  const diagnostics = (modelDiagnostics ?? modelDiagnosticsByOwner(parsed)).filter(item => {
     const owner = item.omittedOwner ?? item;
     return owner.entity === 'element-declaration' && owner.identity === identity
       || owner.entity === 'element-kind' && owner.identity === kind

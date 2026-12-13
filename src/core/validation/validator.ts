@@ -19,7 +19,7 @@ import { DELTA_NOOP_MARKER } from '../model/paths.js';
 import { splitFrontmatter } from '../model/frontmatter.js';
 import { readEntity, readDeltaFiles } from '../model/parser.js';
 import type { ChangeDiagnostic } from '../semantic-diff.js';
-import { DIAGNOSTIC_CONTRACT, type ModelElement } from '../model/types.js';
+import { DIAGNOSTIC_CONTRACT, IDENTITY_PATTERN, type ModelElement } from '../model/types.js';
 import { serializeContract } from '../model/serializer.js';
 import { containsShallOrMust } from '../parsers/section-text.js';
 
@@ -67,13 +67,14 @@ export class Validator {
   /** Element Contract validation over the IR; the Contract is the `## Specification` section alone. */
   validateElementContract(element: ModelElement, unitPath: string, business = false): ValidationReport {
     const issues: ValidationIssue[] = [];
+    const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', path: unitPath, identity: element.declaration.identity, [DIAGNOSTIC_CONTRACT]: { business },
+      issues.push({ level: 'ERROR', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: { business },
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
     const prose = extractContractProse(serializeContract(element));
     for (const [index, section] of element.sections.entries()) {
-      const identity = `${element.declaration.identity}#${section.name}`;
+      const identity = owner && owner + '#' + section.name;
       const text = prose[index] ?? '';
       if (!containsShallOrMust(text)) {
         const requirement = text ? VALIDATION_MESSAGES.SECTION_NO_SHALL : VALIDATION_MESSAGES.SECTION_EMPTY;
