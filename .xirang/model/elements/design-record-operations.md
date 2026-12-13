@@ -1,29 +1,27 @@
 ---
 entity: element-declaration
 identity: design-record-operations
-kind: element
+kind: capability-specification
 parent: deterministic-operations
 title: Design Record Operations
-definition: Design Record Operations 是管理中间设计记录的 CLI 确定性操作集合。它按文件名管理记录，支持完整与选择读取、局部更新、结构与上下文校验以及 Change 绑定，不负责用户意图裁决、语义判断、归档移动或模型提升。
+definition: Design Record Operations 是管理中间设计记录的 CLI 确定性操作集合。它按文件名管理记录，支持完整与选择读取、局部更新、受控修复、结构与上下文校验以及 Change 绑定，不负责用户意图裁决、语义判断、归档移动或模型提升。
 ---
 
 ## Specification
 
-### Section: 隔离受控文件路径
+### Section: Scope and Non-goals
+
+Record 操作 SHALL 以受管文件名管理 Change 和 Build 的独立非空记录，提供局部更新、确定性校验、绑定及受控格式修复，不作用户意图判断、语义覆盖、归档或提升。
+
+### Section: Business Logic
 
 Record lifecycle SHALL 仅操作 canonical `.xirang/records/` 下按合法且与目录中的名称完全一致（包括大小写）的文件名称寻址的 managed regular files，使用 Node.js path APIs、containment、lstat、symlink 拒绝。Windows、macOS 与 Linux SHALL 采用同一隔离语义。
 
-- **Managed path 是 symlink**
+xirang record 的 create、list、show、status、validate、update、rename、bind、repair 与 discard SHALL 使用 .xirang/records/ 内的文件名称作为记录唯一标识符，不再维护 explorationId 与 slug 的双重身份，也不引入记录修订号。CLI SHALL 保留格式化和结构化编辑能力；合法文件可由用户直接编写或编辑，读取时按当前内容校验，不依赖只有 CLI 才能更新的记录版本字段。CLI SHALL NOT 提供 consume、`record coverage` 或其兼容入口。Change 和 Build 均无需逐条提交原子细节的位置与摘录，不生成或核验 Record 覆盖文件、覆盖指纹或覆盖状态。
 
-  - 任一记录路径是 symlink 或逃逸受控根目录
-  - 返回稳定路径错误，不跟随链接也不写入目标。
+Build 与 Change SHALL 使用独立的非空记录实例。条目 SHALL 显式包含 identity、nature、decision、content，结构只承载已确认目标；缺失状态不得默认 accepted，无法解析的格式须报错并保留文件，不自动迁移、删除或创建兼容副本。CLI SHALL 保留内部模型基准供 drift 检查，不将其作为普通命令回执。
 
-- **Windows 路径隔离**
-
-  - 命令在 Windows 上创建、读取、更新或绑定
-  - 使用平台 path API 和同一 containment 规则，JSON 中的路径保持 project-relative POSIX 表示。
-
-### Section: 提供稳定 Record JSON Contract
+CLI 对活动 Record 的写操作（包含归档移动与 Candidate 成功后的条件清理）SHALL 共用互斥保护，竞争操作不得覆盖已成功的绑定或修订；竞争无法取得写权限时报告冲突、保持现有记录。操作结束后释放锁失败 SHALL 单独报告清理警告，不替换成功结果或原操作失败诊断；未能清理的锁继续阻止新的 CLI 写操作，直到确认没有写入者后清理。并发保证只适用于 Xirang CLI 操作，不处理外部编辑器或其他非 CLI 进程并发原地写入。
 
 Record 命令 SHALL 遵循 CLI 的结果与诊断通道：查询返回所请求的数据，无必要结果的成功操作静默，--json 不生成通用 envelope。普通输出 SHALL 不暴露内部内容指纹、重复摘要或完整 baseline。
 
@@ -33,86 +31,44 @@ Record 命令 SHALL 遵循 CLI 的结果与诊断通道：查询返回所请求�
 - update 默认成功静默；显式 --diff 返回本次差异。bind 与 discard 成功且无必要结果时静默。
 - 相关 drift SHALL 作为具体诊断报告，validate 的相关门禁失败时非零退出；JSON 诊断在 stderr，不回显整个记录。
 
-### Section: 管理统一确认记录生命周期
-
-xirang record 的 create、list、show、status、validate、update、rename、bind 与 discard SHALL 使用 .xirang/records/ 内的文件名称作为记录唯一标识符，不再维护 explorationId 与 slug 的双重身份，也不引入记录修订号。CLI SHALL 保留格式化和结构化编辑能力；合法文件可由用户直接编写或编辑，读取时按当前内容校验，不依赖只有 CLI 才能更新的记录版本字段。CLI SHALL NOT 提供 consume、`record coverage` 或其兼容入口。Change 和 Build 均无需逐条提交原子细节的位置与摘录，不生成或核验 Record 覆盖文件、覆盖指纹或覆盖状态。
-
-Build 与 Change SHALL 使用独立的非空记录实例。条目 SHALL 显式包含 identity、nature、decision、content，结构只承载已确认目标；缺失状态不得默认 accepted，无法解析的格式须报错并保留文件，不自动迁移、删除或创建兼容副本。CLI SHALL 保留内部模型基准供 drift 检查，不将其作为普通命令回执。
-
-CLI 对活动 Record 的写操作（包含归档移动与 Candidate 成功后的条件清理）SHALL 共用互斥保护，竞争操作不得覆盖已成功的绑定或修订；竞争无法取得写权限时报告冲突、保持现有记录。操作结束后释放锁失败 SHALL 单独报告清理警告，不替换成功结果或原操作失败诊断；未能清理的锁继续阻止新的 CLI 写操作，直到确认没有写入者后清理。并发保证只适用于 Xirang CLI 操作，不处理外部编辑器或其他非 CLI 进程并发原地写入。
-
-- 非空 pending 条目可创建记录；条目和结构均为空时拒绝。
-- 文件重命名后以新名称寻址，条目与结构对象的语义 identity 及已有绑定保持不变。
-- 用户直接编辑合法条目后，show 和后续校验读取新内容。
-- 已绑定 Record 仍可 update，discard 后不再属于任何 Change。绑定目标不存在不阻止 rename 或 discard。
-- `xirang record` 仅接受所列子命令，未知操作报错且不写入。
-- Agent skill/reference 及相关操作提示词 SHALL 要求经 CLI 完成 Record 操作，SHALL NOT 宣告可绕过 CLI 或允许 Agent 直接编辑。
-- 不发现 .xirang/framing/ 为有效记录，不提供 framing 兼容别名。
-
-### Section: 按部分更新记录
-
 record update SHALL 接收本次变化：entries.upsert 的完整条目目标、entries.remove 的条目 identity、结构对象按语义 identity 的 upsert/withdraw 及 relatedIdentities 变化。未提及内容 SHALL 保持不变。结构 upsert SHALL 按字段合并：提供值替换，clear 中字段移除，未提供字段保留；parent: null 表示 Project Root。withdraw 表示撤回确认，removed: true 表示确认目标删除，两者不得混同。
 
 更新 SHALL 不要求 --source-version 或调用方记录修订号；CLI 校验当前输入、结构和上下文，用户确认授权由 Agent 协议承担。成功且没有显式请求结果时 SHALL 静默；--diff SHALL 返回本次条目和结构差异，不附整份记录或 baseline。
-
-- 已有 18 条，新增 1 条并修改 1 条：其余 17 条逐字不变；默认不输出“共 19 条”或新 hash，--diff 只返回本次差异。
-- Element D 已有 parent 与 kind，只 upsert definition：保留 parent 与 kind，补入 definition。
-- 无效字段或结构引用导致更新拒绝：原文件保持不变，stderr 给出定位诊断。
-
-### Section: 返回确认内容的相对变化
 
 record update --diff SHALL 返回确定性差异：条目按 identity 分为 added、modified（完整 before/after）、removed（完整旧内容）；nature 与 decision 的变化包含于相应内容。结构按语义 identity 分为 added、modified、withdrawn；modified 按字段区分已确认字段修改、新字段补充与字段清除，保留适用 before/after。
 
 --diff SHALL 同时提供相对当前模型的结构推导结果：新增、修改、删除或一致。record validate --details SHALL 按需提供这些结构比较；未请求详情时只报告问题。差异不代表自然语言冲突判断。
 
-- Element D 的 parent 从 X 改为 Y 并补充 definition：parent 标为已确认字段修改（X → Y），definition 标为补充。
-- 当前模型已存在且全部已确认字段一致：推导为一致，不错误报告新增。
-
-### Section: 校验记录结构与上下文
-
 create、update 与 validate SHALL 对结构部分做确定性校验：Element Kind 与 Relationship Kind SHALL 存在于当前 Metamodel 或记录中未删除的 Kind；Element parent SHALL 解析到当前模型或记录中未删除的 Element，或按 Kind 规则为 Project Root；Relationship 两端 SHALL 解析到当前模型或记录中未删除的 Element；字段 SHALL 限于对应实体已声明的字段。已初始化工作区没有语义内容时，首次 Explore 可为首个 Change 创建、读取和更新确认记录，无须先 Build；与初始 Build 一样，结构引用只从记录自身解析。空基准可用于绑定；出现语义内容时须重判相关 drift，不能沿用旧依据。Validation SHALL 同时报告格式、文件身份、显式上下文关联与模型变化，不推断自然语言冲突或完备性；相关上下文变化 SHALL 阻止复用旧检查结论。存在而损坏的模型 SHALL 报错。
-
-- **结构引用无法解析**
-
-  - 结构对象使用不存在的 kind，或 parent、Relationship 端点既不在当前模型也不在记录中
-  - 返回带对象 identity、字段与原因的稳定诊断，拒绝写入。
-
-- **合法缺失与损坏分离**
-
-  - 首次 Explore 在没有正式模型的工作区为 Change 记录已确认设计，或初始 Build 保存记录；另一情形为模型已有内容但缺根或无法解析
-  - 前者可按记录自身解析并保存，后者失败并保持记录不变；不能将无法读取的模型当作有效空模型。
-
-- **格式合法不等于意图完整**
-
-  - 记录通过格式与结构校验但仍可能遗漏某个行为例外
-  - CLI 只报告确定性有效性，不输出已完成语义覆盖的结论。
-
-### Section: 按条目选择读取
 
 record show <filename> --entry <identity> SHALL 支持重复 --entry，返回文件名与每个所选条目的完整 identity、nature、decision、content，不附无关条目、完整 baseline 或内部指纹。未知条目 SHALL 报错，不静默省略；不提供 --entry 时 SHALL 返回完整当前设计条目、structure、context 与相关元信息，读取不修改文件。
 
-选择 A 与 C 时只返回 A、C 的完整条目和文件名，不包含 B。条目内容修改后，完整读取与选择读取 SHALL 反映相同当前内容，不维护独立条目版本。
-
-### Section: 绑定记录到 Change
-
 `xirang record bind <filename> --change "<name>"` SHALL 将一份 Change-context Record 绑定到显式指定的活动 Change，不从 cwd 猜测目标，也不读取或修改该 Change 的制品。一份 Record SHALL 至多绑定一个 Change；一个 Change MAY 绑定多份 Record。绑定 SHALL 只记录归属，保留其余文件字节（包含注释与换行），不复制、移动或封存 Record，不检查覆盖，Record 保持活动并可继续 update。成功且无必要结果时静默。
 
-- **首次绑定**
+**格式修复。** 只对不能按当前格式读取的原记录提供 record repair <filename>。格式失败时交付来源、原因、已有可靠位置、模板获取方式、简短修复提示及命令用法。此入口允许取得原件及其摘要，无法解码时可取得原始字节。通过 stdin 提交的候选由调用者保留。正常回执不附修复材料。Agent 按权限提交完整候选而非增量补丁。CLI SHALL 在共同写锁内核对自取得原文以来文件未变，验证文件身份、上下文、格式、非空、结构引用及可核实的绑定、原确认内容、决策和历史基准一致，校验通过才在同目录原子替换。修复不自动刷新基准或接受 drift，不绕过普通更新的确认授权。无法机械判定的原意由 Agent 对照原文与用户裁定核实。普通设计变动仍走 update。
 
-  - r1 未绑定，Change C 活动
-  - 绑定成功，list 报告 r1 属于 C。
+非空 pending 条目足以建档；条目与结构均空则拒绝。不以 .xirang/framing/ 发现记录或提供兼容别名。
 
-- **重复绑定同一 Change**
+### Section: Edge Cases and Exception Handling
 
-  - r1 已绑定 C，再次绑定 C
-  - 成功且不改变任何内容。
+路径越界、名称不完全匹配、符号链接、未知操作、未知条目、无效结构、竞争或写入失败 SHALL 报错，不写目标或覆盖新内容。文件变化时据新内容重判；无法确定确认状态、绑定或历史基准时保留原件，交用户补足，不能以当前模型重建历史。未绑定可绑定，重复绑定同一 Change 幂等；另绑、非活动目标或 Build 绑定失败。合法记录仍可由用户编辑，Agent 仅用 CLI。改名保留内容身份与绑定，discard 后解除归属；绑定目标已失不阻止改名或丢弃。合法无模型可作空基准，损坏模型不可；锁清理失败的警告不取代操作结果。
 
-- **绑定到另一个 Change**
+### Section: Key Acceptance Cases
 
-  - r1 已绑定 C，请求绑定 D
-  - 拒绝并报告当前归属，r1 保持绑定 C。
+以下场景 SHALL 以Design Record Operations 的实际输入与结果判定。
 
-- **目标或上下文不合法**
+#### Acceptance Case: 保留绑定与历史
 
-  - Change 不存在或已归档，或 Record 的 context 为 build
-  - 拒绝并给出诊断，不写入。
+绑定 C 的 r.md 中有 accepted 与 pending，基准为 M0，现模型 M1。格式损坏后完整候选恢复表达，仍绑定 C、状态不变且仍按 M0 判断变化；候选引用不存在的 Kind 时拒绝，文件不变。
+
+#### Acceptance Case: 陈旧候选
+
+读取坏文件后另一人改写同名记录，旧候选被拒绝；无法辨认原决定时不写 accepted，等待用户裁定。
+
+#### Acceptance Case: 跨平台隔离
+
+Windows、macOS、Linux 上同名大小写不符、受管祖先或文件为链接均不得跟随写入；合法 Windows 路径输出项目相对 POSIX 表示。
+
+#### Acceptance Case: 局部更新与绑定
+
+18 条中改一条再增一条，其他 17 条保持；D 仅补 definition 保留 parent、kind，--diff 表达补充。选择 A、C 只返回二者。首次绑定 C 成功，再绑定 C 不改内容，改绑 D 失败。

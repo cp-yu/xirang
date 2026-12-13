@@ -1,28 +1,40 @@
 ---
 entity: element-declaration
 identity: status-command
-kind: element
+kind: capability-specification
 parent: deterministic-operations
 title: Status Command
-definition: Status Command 定义 xirang status 对 Change 制品、任务目标、绑定记录清单与默认 Quality 状态的查询，以及空查询和错误的结果。
+definition: Status Command 是活动 Change 的只读查询，展示制品状态、Goals 与 Required Corrections 分组进度、绑定记录和适用的质量概况，区分空结果、缺口和调用错误。
 ---
 
 ## Specification
 
-### Section: Status command exits gracefully when no changes exist
+### Section: Scope and Non-goals
 
-未提供 --change 且不存在任何活动 Change 时，status SHALL 返回有效的空查询结果并以 exit code 0 退出。JSON SHALL 返回 {"changes":[]}；文本 SHALL 明确表示没有活动 Change，不附创建指令或通用成功回执。该结果 SHALL 与无返回数据操作成功时的空 stdout 区分。
+status SHALL 只读展示活动 Change 的制品、两组顶层任务、绑定记录与适用的质量概况，不修改任务或审查历史。
 
-### Section: Existing status validation behavior is preserved
+### Section: Business Logic
 
-存在活动 Change 但用户未提供 --change 时，status SHALL 非零退出，并在 stderr 给出 Missing required option --change 及可用 Change。显式指定不存在的 Change 时 SHALL 非零退出，并报告 Change '<name>' not found。--json 时诊断 SHALL 为结构化 JSON。
+文本和 JSON SHALL 分别给出 Goals（goals）、Required Corrections（requiredCorrections）的 total、completed [x]、skipped [-]、remaining [ ]，不重复任务正文；子项不独立计数，无修正时四项为零。结构非法时报告缺口，不将部分解析当成成功。文本逐项列出精确绑定文件名，JSON records 每项仅 filename，无绑定省略；--no-records 只跳过清单，清单不参与推进判定，隔离前后可据此核对。
 
-无活动 Change 的优雅退出只适用于未选择目标的 status 查询；显式指定不存在的目标不得变成成功空结果。
+--no-quality 独立保留制品、两组进度、非质量诊断及适用记录清单，不读取或评估 Quality、不输出其诊断，只返回 blocked 或 ready。默认按推进判定给出概况，历史用 quality status 查询。
 
-### Section: 不读取 Quality 的制品状态
+### Section: Edge Cases and Exception Handling
 
-`xirang status --no-quality` SHALL 保持制品状态、目标计数和非 Quality 诊断，不读取 Quality 记录、不评估 Review、Opt 或 Seal，也不输出 Quality 诊断。其 `ready` 与 `blocked` 只描述制品与目标，不表示该 Change 的 Quality 门禁已通过。未指定该选项时，状态查询保留既有的 Quality 评估行为。
+未选目标且无活动 Change 时 SHALL 以 0 返回有效空查询，文本明确无活动 Change，不带创建指令或成功回执，JSON 为 {"changes":[]}。已有活动 Change 但未选时非零退出，stderr 报 Missing required option --change 及可选项；显式不存在时报 Change '<name>' not found 并非零退出；--json 诊断结构化。
 
-### Section: 报告绑定 Record 清单
+### Section: Key Acceptance Cases
 
-`xirang status --change "<name>"` SHALL 只读列出当前绑定记录的精确文件名。JSON `records` 每项仅含 `filename`，无绑定时省略。文本模式逐项给出名称。该清单独立于 `--no-quality`，不影响制品、任务和 Quality 的状态。`--no-records` 只跳过清单，可用于 Archive 制品预检。Git worktree 隔离转移前后可据此核对同一组绑定文件。
+以下场景 SHALL 以Status Command 的实际输入与结果判定。
+
+#### Acceptance Case: 双组分开
+
+G1 完成且子项已跳过，G2 待办；R1 完成，R2 整项合法跳过。文本和 JSON 两组按总、完成、跳过、待办分别为 2/1/0/1、2/1/1/0，不列正文。
+
+#### Acceptance Case: 空与错误
+
+无活动 Change 的空查询不是空 stdout；显式 --change missing 仍失败。
+
+#### Acceptance Case: 独立选项
+
+Quality 损坏，绑定 r.md。--no-quality 仍显示 r.md 和两组进度，无质量诊断；再加 --no-records 才省略清单。

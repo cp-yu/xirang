@@ -11,7 +11,7 @@ definition: Quality Orchestration 是 Quality 的 Review、Opt 检查与授权�
 
 ### Section: Coordinator 角色声明
 
-Quality 提示词 SHALL 区分主 Agent、Optimizer、Reviewer 与 CLI：主 Agent 在委派前确保待审实现已提交且受托工作所需测试已运行通过，选择 `reviewKind` 与非冲突质量维度、处理输入错误和修正、等待并合并 Reviewer 结论、决定 Opt 和最终 Seal；Reviewer 与 Optimizer 是携带完整息壤协议的 Xirang 子代理，自行取得所需的 Change、目标语义、证据与规则，其行为由各自协议规定，主 Agent 只按其制品 description 所列字段委派；CLI 只负责 v5 opinion、Opt disposition、Seal 的确定性记录和门禁。主 Agent 和 Opt 的判断不能代替必需独立 Review。每次 Review 前所需测试指覆盖被审改动及其可能影响范围的测试；无法界定该影响时运行全量测试。
+Quality 提示词 SHALL 区分主 Agent、Optimizer、Reviewer 与 CLI：主 Agent 在委派前确保待审实现已提交且受托工作所需测试已运行通过，选择 `reviewKind` 与非冲突质量维度、处理输入错误和修正、核实委派对应、逐条记录并综合独立结论、决定 Opt 和最终 Seal；Reviewer 与 Optimizer 是携带完整息壤协议的 Xirang 子代理，自行取得所需的 Change、目标语义、证据与规则，其行为由各自协议规定，主 Agent 只按其制品 description 所列字段委派；CLI 只负责 上下文、opinion、Opt disposition、Seal 的确定性记录和门禁。主 Agent 和 Opt 的判断不能代替必需独立 Review。每次 Review 前所需测试指覆盖被审改动及其可能影响范围的测试；无法界定该影响时运行全量测试。
 
 面向当前执行者的提示词 SHALL 使用直接祈使或 you，不用 The main Agent 含混自指；内部角色指向另一协调角色时保留明确角色区别，不机械全局替换。
 
@@ -33,11 +33,11 @@ quality 工作流提示词 SHALL 使用 mode label 标记主要阶段切换，�
 
 ### Section: 显式 subagent delegation 指令
 
-主 Agent SHALL 只按 Reviewer、Optimizer 制品 description 所列字段委派，字段即委派的全部内容；保证清单、字段之外的审查或优化指示，以及主 Agent 对证据的结论不进入委派。`incremental` 委派的审查对象为 Opt 后的累计工作、基线缺陷的修复、失败 Review 后的修正，或 Apply 中途提前部分审查所选的已完成目标。可并行委派多个维度，但同轮委派 SHALL 分工不冲突、每个 `full-change` 维度覆盖整个累计 Change；收齐有效结果后由主 Agent 合并为一条 Review opinion，保留重要结论与修正，任一必需维度失败或未解决时不能 PASS。错误委派或 HEAD 变化交回重新委派，不写 FAIL opinion。
+主 Agent SHALL 只按 Reviewer、Optimizer 制品 description 所列字段委派，字段即委派的全部内容；保证清单、字段之外的审查或优化指示，以及主 Agent 对证据的结论不进入委派。`incremental` 委派的审查对象为 Opt 后的累计工作、基线缺陷的修复、失败 Review 后的修正，或 Apply 中途提前部分审查所选的已完成目标。可并行委派多个维度，但同轮委派 SHALL 分工不冲突、每个 `full-change` 维度覆盖整个累计 Change；委派前先通过实际受审检出的 review-check，委派持其上下文。主 Agent 将逐条记录指导集中在 Review reference；收到后核对原委派并原样独立写入，不合并或另传初始上下文。任何必需维度失败、缺失或未解决时不得据其他 PASS 进入 Opt。错误委派或 HEAD 变化交回重新委派，不写 FAIL opinion。
 
 ### Section: Subagent 超时和等待规则
 
-受托子代理的等待 SHALL 由 common 的回合与授权规则承担，quality 提示词不另行重复：等待会唤醒本会话的受托子代理时结束回合，终止受托子代理须先取得用户同意；Review 一轮在收齐各必需维度的有效意见前不记录，缺失或无效意见既不算 PASS 也不算 FAIL。息壤不设子代理默认等待预算；一次工具等待超时或仅经过一段时间，不构成失败，也不触发询问。有用户明确约定的提醒则遵守该约定。
+受托子代理的等待 SHALL 由 common 的回合与授权规则承担，quality 提示词不另行重复：等待会唤醒本会话的受托子代理时结束回合，终止受托子代理须先取得用户同意；记录有效意见不等同于整轮完成，缺失或无效意见既不算 PASS 也不算 FAIL。息壤不设子代理默认等待预算；一次工具等待超时或仅经过一段时间，不构成失败，也不触发询问。有用户明确约定的提醒则遵守该约定。
 
 - **Subagent 未及时返回**
 
@@ -73,13 +73,13 @@ quality 工作流中新增或修改的 prompt text SHALL 使用与现有模板�
 
 Seal 前，所有保留且尚未独立审查的累计优化改动 SHALL 通过 full-change 或 incremental Review；协调者按累计影响选择范围，风险决定审查范围而非是否审查。允许多批后累计审查或提前审查；通过后继续修改，新增改动及其影响须再次独立审查。无变更交付不新增义务，也不取消先前未完成的审查或已确认缺陷修复义务。
 
-失败 Review 的修正 SHALL 形成新 Git commit，并按修正审查流程复审；基线缺陷修复必须经针对修复及影响的 incremental Review。通常 Seal 绑定符合意见顺序及提交关联的受审 commit。纯措辞裁定满足 `apply-quality-integration` 定义的条件时，协调 Agent 提交 B 并写入 `basedOn` 为 A 的 clarification，再以 B 为首次 Opt 基线默认 inspection；原 full-change PASS 仍绑定 A，clarification 不计作独立审查。恢复或直接进入 Opt、Seal 时，以已记录的 clarification 与 Git 中的 B 及当前证据为据，不以理由文字或受审 A 替代；无法确定 B 或证据不适用时返回核验或审查，不写 Seal。CLI 不比较 HEAD/工作区或执行测试，Archive 只检查有效记录的 Seal commit 存在。
+失败 Review 的修正 SHALL 形成新 Git commit，并按修正审查流程复审；基线缺陷修复必须经针对修复及影响的 incremental Review。每次 Opt 委派用 opt-check 产生上下文，不按写入次序选基线。Seal 前收齐所有仍有效的委派，记录全部有效意见并确认发现处理、修正、验证和复审完成。仅 Quality 记录提交推进 HEAD 不改变受评实现。通常 Seal 绑定满足验证与提交关联的受审 commit。纯措辞裁定满足 `apply-quality-integration` 定义的条件时，协调 Agent 提交 B 并写入 `basedOn` 为 A 的 clarification，再以 B 为首次 Opt 基线默认 inspection；原 full-change PASS 仍绑定 A，clarification 不计作独立审查。恢复或直接进入 Opt、Seal 时，以已记录的 clarification 与 Git 中的 B 及当前证据为据，不以理由文字或受审 A 替代；无法确定 B 或证据不适用时返回核验或审查，不写 Seal。Seal 不比较 HEAD/工作区或执行测试，Archive 只检查有效记录的 Seal commit 存在。
 
 ### Section: 失败 full-change Review 后的修正审查
 
 full-change Review 失败、修正已提交且所需测试已运行后，主 Agent SHALL 先取得针对修正的 incremental Review，再取得 full-change Review：
 
 1. 续用给出失败意见的 Reviewer（每个失败维度各一）做 incremental Review，不新建 Reviewer，按其制品 description 所列字段委派，审查对象为所处理的 findings 及其所在 commit。Reviewer 按自身协议重读该 commit 到 HEAD 的差异，确认每条 finding 已解决且修正未破坏受影响行为；同一机制可达的其他情况按共享保证检查判断。
-2. 合并后的意见以 `incremental` 记录在实际受审 commit 上。意见为 FAIL 时，修正后再次续用同一 Reviewer。
-3. incremental Review 通过后，委派新的 Reviewer 做 full-change Review，SHALL NOT 续用此前的 Reviewer。Seal 仍要求最新 full-change Review 通过。
+2. 各独立意见以 `incremental` 记录在实际受审 commit 上。意见为 FAIL 时，修正后再次续用同一 Reviewer。
+3. incremental Review 通过后，委派新的 Reviewer 做 full-change Review，SHALL NOT 续用此前的 Reviewer。Seal 仍要求修正后新的 full-change Review 通过。
 4. 该 full-change Review 失败时，从第 1 步重复。

@@ -4,14 +4,14 @@ identity: project-config-loading
 kind: capability-specification
 parent: project-config-management
 title: 项目配置
-definition: 项目配置是单个息壤项目的配置读取与使用契约。它独立承载项目配置文件选择、字段校验、安全回退、有效值与默认值、语言和规则作用域、引用解析及版本元数据，为 CLI、运行时和 Agent 提供一致的项目配置；用户意图授权与实际规则执行由对应 Agent 和操作承担。
+definition: 项目配置是单个息壤项目的配置读取与使用契约。它独立承载项目配置文件选择、字段校验、安全回退、有效值与默认值、语言和规则作用域、引用解析与格式诊断，为 CLI、运行时和 Agent 提供一致的项目配置；用户意图授权与实际规则执行由对应 Agent 和操作承担。
 ---
 
 ## Specification
 
 ### Section: Scope and Non-goals
 
-项目配置 SHALL 承担单个项目配置的文件选择、字段校验、归一化、默认值、引用解析和消费作用域，为 CLI、运行时与 Agent 提供一致数据。普通读取不修改文件；配置整体诊断、版本迁移、用户授权和实际执行由对应能力承担。
+项目配置 SHALL 承担单个项目配置的文件选择、字段校验、归一化、默认值、引用解析和消费作用域，为 CLI、运行时与 Agent 提供一致数据。普通读取不修改文件；配置整体诊断、用户授权和实际执行由对应能力承担。
 
 ### Section: Business Logic
 
@@ -23,13 +23,11 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 读取 SHALL 优先 `.xirang/config.yaml`，缺失时选用 `.xirang/config.yml`，不合并；Windows、macOS、Linux 通过平台路径解析定位。每次 CLI 查询读取当前磁盘内容。字段独立校验，合法值经共享管线归一化，消费者不重解 raw YAML。解析层 schema 可省略；有效值为非空合法字符串。
 
-新配置功能性默认值 SHALL 为 configVersion: 3、schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、reach、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值；适用版本迁移只补缺失的必要字段，并按精确旧值改写已失效的旧默认值，保留仍适用值、嵌套内容、注释和排版。
-
-configVersion SHALL 是不小于 1 的整数，由 setup/update 管理，与 CLI 软件版本和工作流 schema 区分；普通解析保留真实合法值，不为无效或缺失值制造 1。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
+新配置功能性默认值 SHALL 为 schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、reach、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值。不按版本转换或改写配置。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
 
 #### 只读配置校验
 
-`xirang config check` SHALL 对可正常解析和转换的项目配置继续按现有规则校验字段、版本与引用，配置不能升级不取消校验。YAML 解析或转换失败时报告 `CONFIG_UNREADABLE`，不从损坏内容恢复有效字段或推断引用，不追加基于推断的 `CONFIG_REFERENCE_UNREADABLE`。校验不修改配置，也不生成修复方案。
+`xirang config check` SHALL 对可正常解析和转换的项目配置继续按现有规则校验字段与引用。YAML 解析或转换失败时报告 `CONFIG_UNREADABLE`，不从损坏内容恢复有效字段或推断引用，不追加基于推断的 `CONFIG_REFERENCE_UNREADABLE`。校验不修改配置，格式错误随附简短修复提示和当前模板获取方式。
 
 项目配置读取与校验 SHALL 保留解析告警及各自适用的字段和引用诊断，JSON 模式下诊断经结构化 stderr 输出。YAML 转换成功时，不转发 YAML 库关于集合键转为字符串的提示，不为该提示拦截 Node 进程全局告警通道。
 
@@ -39,7 +37,7 @@ configVersion SHALL 是不小于 1 的整数，由 setup/update 管理，与 CLI
 
 context SHALL 为不超过 50KB 的字符串，原样保留换行、Markdown、URL、<、>、& 和引号；JSON 转义不改变解码内容。Agent 加载 common（或内部角色读取其内联的公共基础）后通过 `xirang config project --select context` 获取并读取背景。同 Agent、同项目、内容仍可用且未变时复用；切换项目、上下文丢失或自行修改相关配置后重读。用户外部编辑不触发文件监听或 session 自动刷新。缺失 context 不生成背景义务，重新读取核对不证明自然语言规则已执行。
 
-extensions SHALL 为有序列表，每项是内置扩展名或指向扩展目录的绝对路径或项目根相对路径；顺序决定同一 hook 点的拼接顺序。加载不读取扩展目录内容；扩展名、目录与 `extension.yaml` 的有效性由 check 与 hook 读取检查。普通加载、核心字段选择和 update 迁移 SHALL 只读取项目配置；扩展损坏不阻断核心查询或配置迁移。显式查询扩展字段、请求完整配置投影或运行 config check 时，SHALL 按已启用扩展声明确认命名空间归属；未声明或已退役的字段不作为扩展配置返回。以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。
+extensions SHALL 为有序列表，每项是内置扩展名或指向扩展目录的绝对路径或项目根相对路径；顺序决定同一 hook 点的拼接顺序。加载不读取扩展目录内容；扩展名、目录与 `extension.yaml` 的有效性由 check 与 hook 读取检查。普通加载、核心字段选择和 update 的项目配置检查 SHALL 只读取项目配置；扩展损坏不阻断核心查询。显式查询扩展字段、请求完整配置投影或运行 config check 时，SHALL 按已启用扩展声明确认命名空间归属；未声明或已退役的字段不作为扩展配置返回。以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。
 
 hooks SHALL 为 hook 点名到非空字符串数组的映射，内容、Markdown 与换行原样保留，多行内容不拆分。合法键来自 hook 表，不按路径或名称模式推断；每个未知键单独告警并列出合法点，同一进程同一警告只交付一次。hooks 内容是内置指导之外的附加要求，不替代它们，排在已启用扩展的内容之后。
 
@@ -62,7 +60,7 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 | 条件 | 普通读取结果 |
 |---|---|
 | 文件不存在 | 空读取/安全默认，不创建 |
-| YAML 无法解析 | 警告并安全回退，不修复 |
+| YAML 无法解析 | 报告解析失败，不伪造有效配置或推断引用，不修复 |
 | schema 为数字或空串，context/语言为错误类型 | 警告并省略对应字段；schema 缺失在解析层不告警 |
 | context 大于 50KB | 报实际大小与限值并省略；恰好 50KB 接受 |
 | hooks 不是映射，或某点的值不是数组 | 告警并省略该字段或该点，保留其他合法点 |
@@ -74,10 +72,10 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 | git.isolation 非法 | 告警并回退 ask |
 | merge.strategy 非法或 branch.deleteAfterArchive 非布尔 | 分别告警并回退 no-ff 或 false |
 | definitionDepth 负数或非整数 | 告警并回退 2；其他合法字段可用 |
-| configVersion 缺失或非法 | 不伪造版本，不阻断其他合法字段；迁移另行拒绝 |
+| 不兼容的历史字段 | 格式错误，报告可定位的字段、原因和修复材料，不当作缺省；其他可独立检查字段仍校验 |
 | context 查询失败 | 报告失败，不声称已加载，也不阻断获取诊断或编辑指导 |
 
-加载 SHALL 忽略 profile、workflows、delivery、propose、optimization 及其子项；前三者给出可操作警告，propose 静默忽略。git.autoCommit、git.archive.commitMessage.convention、git.merge.commitMessage.convention、git.commitMessage.boundary、git.commitMessage.archive、git.commitMessage.merge 告警并省略，提示改用 git.commitGuide；stageRules、rules 与 apply.defaultIsolation 不进入有效值，告警并提示运行 `xirang update` 迁移；git.merge.messageFrom 不进入有效值。普通读取不改写磁盘，check 对明确忽略名单逐项警告并建议删除，仅有此类问题且其他配置合法时退出 0。
+加载 SHALL 忽略 profile、workflows、delivery、propose、optimization 及其子项；前三者给出可操作警告，propose 静默忽略。git.autoCommit、git.archive.commitMessage.convention、git.merge.commitMessage.convention、git.commitMessage.boundary、git.commitMessage.archive、git.commitMessage.merge 告警并省略，提示改用 git.commitGuide；stageRules、rules 与 apply.defaultIsolation 不作为忽略项或别名，按不兼容输入报错；configVersion 不是配置字段，按未知字段规则诊断，不解释其值；git.merge.messageFrom 不进入有效值。普通读取不改写磁盘，check 对明确忽略名单逐项警告并建议删除，仅有此类问题且其他配置合法时退出 0。
 
 hooks SHALL 沿用字段独立校验：空数组合法且无附加义务。config check 将未知 hook 点或非法值按既有错误规则退出 1；不修改配置。
 
@@ -107,7 +105,7 @@ hooks["proposal.before"] 有 Rule 1、Rule 2 时，proposal 点完整保留两�
 
 #### Acceptance Case: 默认值与用户值
 
-新配置含 configVersion 3、decomposition .xirang/references/model/decomposition.md、definitionDepth 2、extensions [git]、git.isolation ask 和 Git 默认值。已有隔离值 worktree、自定义 decomposition 及注释时，适用迁移保留它们，不恢复缺失配置文件。
+新配置不含版本字段，默认分解、深度 2、Git 扩展及隔离 ask 有效；已有 worktree、自定义路径和注释保持。
 
 #### Acceptance Case: 分解路径解析
 
@@ -121,17 +119,17 @@ decomposition 为含 .. 穿越的项目根相对路径时告警并省略，不�
 
 只配置 merge.strategy: ff-only 时保留 ff-only，分支保留值为 false，isolation 为 ask，commitGuide 未配置。rebase 或字符串 "true" 分别回退 no-ff、false；git.commitMessage.archive 被告警并省略，提示改用 git.commitGuide。git.commitGuide 为 `~/.codex/skills/git-commit-reasons/SKILL.md` 时按当前平台的用户主目录定位；所指文件不存在时 `--read` 告警并按未配置处理。
 
-#### Acceptance Case: 可读与损坏配置的校验边界
+#### Acceptance Case: 损坏与独立诊断
 
-配置可读、`configVersion: "1"` 且 decomposition 指向不存在的 `xirang-semantic-refinement.md` 时，config check 报告版本无效和 `CONFIG_REFERENCE_UNREADABLE`。相同旧值出现在无法解析或转换的 YAML 中时（包括根层显式值、别名和合并源），config check 只报告 `CONFIG_UNREADABLE`，不返回有效配置，不改动原始字节。
+可读的旧 stageRules 与不可读 decomposition 引用分别报错。YAML 解析或转换失败时只诊断 CONFIG_UNREADABLE 并附修复材料，不据显式值、别名或合并源推断引用，不改原件。
 
 #### Acceptance Case: 集合键转换提示与有效诊断
 
 `optimization` 下的复合键 `? [a, b]` 可成功转换，独立的 decomposition 引用缺失时，`config project` 保留有效字段，`config check` 报告退役字段和 `CONFIG_REFERENCE_UNREADABLE`；两者均不发出集合键转换提示。
 
-#### Acceptance Case: 版本与忽略输入
+#### Acceptance Case: 忽略项边界
 
-configVersion: 1 保留真实整数；字符串 "1"、0 或缺失不变成 1。optimization 输入不进入有效值，仅有此问题时 check 警告并退出 0，文件不变。
+无版本号合法，仅 optimization 问题时 check 警告并退出 0，配置不变。
 
 #### Acceptance Case: 阶段 hook 隔离与交接
 
@@ -141,6 +139,6 @@ hooks["explore.before"] 为 ["每次只讨论一个问题"]，hooks["apply.befor
 
 hooks["explore.before"] 为 [] 时沿用内置指导；hooks["planner.before"] 为 ["自动规划"] 是未知点，普通读取告警并省略、check 退出 1；合法 apply 点仍保留；hooks["optimizer.before"] 为 ["保留回归测试"] 合法，只由 Optimizer 取得。数组 ["保留原文",123,""] 仅保留第一项并报告无效成员。
 
-#### Acceptance Case: 未迁移的旧键
+#### Acceptance Case: 不兼容旧键
 
-configVersion 2 的配置仍含 stageRules.apply 与 apply.defaultIsolation：普通读取不把它们作为有效值，告警并提示运行 `xirang update`；运行后它们分别成为 hooks["apply.before"] 与 git.isolation。
+stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作无配置，也不由 update 改写；Agent 按原意和权限修正后重新校验。

@@ -23,7 +23,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 无子命令的 `xirang config` SHALL 展示配置路径、全部受支持字段、用途、默认值、合法值或示例及作用范围；未初始化也可查看，不创建文件。说明与 YAML 来自同一字段定义，可使用英文。顶层 help 与 config --help SHALL 区分 config、config project、config check 和全局管理命令。
 
-`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 configVersion、proseLanguage、context、decomposition、reach、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
+`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 proseLanguage、context、decomposition、reach、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
 
 扩展配置选择 SHALL 将点路径首段与已启用扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
 
@@ -35,11 +35,11 @@ reach 的配置说明 SHALL 写明：取绝对路径或项目根相对路径；�
 
 `config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。
 
-`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名、版本元数据，有效 decomposition 与 reach 的存在性/可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
+`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition 与 reach 的存在性/可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
 文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。请求数据写 stdout，警告/错误写 stderr，JSON 模式诊断结构化；跨平台定位和判断一致。
 
-检查配置失败时，CLI SHALL 保留原文件，先报告实际文件、可定位的字段与具体原因，再提示可请 Agent 修复或迁移，并附可直接使用的提示词。提示词要求 Agent 读取生效配置，以 `xirang config` 核对当前版本格式，保留项目规则、注释与无关设置，仅修复报错部分；意图冲突先询问用户，完成后运行 `xirang config check` 并说明改动与结果。
+配置格式错误时，CLI SHALL 报告生效文件、原因、已有的可靠字段或位置、简短修复提示及当前模板获取方式。提醒 Agent 先核实用户授权，保护原意、注释、无关值和排版，不能确定时请用户裁定，修复后运行 `xirang config check` 并说明改动与结果。项目配置损坏时也能在当前工作区取得模板。普通成功或非格式问题不附带修复材料。
 
 #### 全局入口
 
@@ -66,7 +66,7 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 | 条件 | 结果 |
 |---|---|
 | check 未初始化、配置缺失/不可读、YAML 失败、未知嵌套字段/hook 点名、非法值、引用缺失/不可读、已启用扩展无效 | 报检查位置、原因和修正建议，退出 1；存在回退时说明真实回退，未知名提示可能拼写错误，其余独立检查继续 |
-| check configVersion 缺失、非整数、小于 1 或高于 CLI 支持版本 | 错误退出 1，不修复版本 |
+| check 发现不兼容历史键 | 退出 1，不自动改写；不要求配置版本 |
 | check 仅有明确忽略名单中的输入 | 逐项警告并建议删除，退出 0，不作为有效值 |
 | 可选字段未填写 | 正常默认或无附加要求，无错误时退出 0 |
 | project 的 --select 路径非法，或使用已移除的 --artifact | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |

@@ -31,19 +31,7 @@ Apply Phase 0 SHALL 读取 `tasks.md` 中的未完成目标及验证方向，以
 
 ### Section: Checks 是任务进度源
 
-系统 SHALL 使用 `tasks.md` 的目标级 checkbox 和 Required Corrections 记录 Apply Phase 0 进度与恢复工作。目标的实现与适用验证证据均成立时 SHALL 勾选目标；证据不足时 SHALL 保持未完成，不把具体文件、命令、测试结果或执行日志回填 tasks。现有 `.quality.json` SHALL 仅用于保存 commit-bound Review 意见、Opt 处置和 Seal 的验证范围/判断摘要，不作为测试输出日志；本流程 SHALL NOT 新增持久化的逐项目标测试日志。Reviewer SHALL 从当前项目与可复现证据独立判断，而不是信任 checkbox 或摘要。
-
-- **完成目标后勾选**
-  - 实施已完成且适用验证实际通过
-  - 系统 SHALL 勾选该目标；无证据时不得勾选
-
-- **Required Corrections 优先**
-  - tasks 包含未完成的 `## Required Corrections` 项
-  - 系统优先处理相关 `[code_fix]` 或 `[artifact_fix]`，证据通过后勾选
-
-- **跨平台命令兼容**
-  - 系统执行或生成涉及路径的命令
-  - SHALL 使用 Node.js path 模块，不硬编码平台路径分隔符
+Apply SHALL 优先处理待办 Required Corrections，再继续普通目标；两组均按适用 Contract、实际行为与证据独立判断，修正缺少书面验证方向不免除验证。按需细化和维护任务，尊重用户明确的跳过决定，不以日志替代进度。证据不足保持待办；Reviewer 独立取证，Quality 只保存判断与验证范围摘要，不存执行日志。路径处理使用 Node.js path API，不硬编码平台分隔符。
 
 ### Section: 任务执行失败处理
 
