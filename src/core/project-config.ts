@@ -350,7 +350,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
           const message = `Unknown hook ${String(error.path[0])}. Valid points: ${hookNames.join(', ')}`;
           invalid([...parts, ...error.path], message, check ? 'INVALID_CONFIG' : 'UNKNOWN_HOOK');
         } else if (parts[0] === 'schema' && typeof value === 'string') {
-          invalid(parts, `Unsupported schema '${value}'. Available: semantic-model`);
+          invalid(parts, 'Unsupported schema. Available: semantic-model');
         } else invalid([...parts, ...error.path], error.message);
       }
     }

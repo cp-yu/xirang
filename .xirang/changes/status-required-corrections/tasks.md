@@ -276,3 +276,5 @@
 - [x] [code_fix] REMOVED 单元逐项保留非法字段路径和已知位置，非 Element 正文定位到首个非空行，Element 的 Section 独立校验。
 - [x] [code_fix] Expected、删除计划和共享输出保留已知的 Formal、Delta、Plan 来源，不混淆同路径同原因的错误。
 - [x] [code_fix] 配置格式诊断保留校验器已有的键段，区分含点的单个键与嵌套路径。
+- [x] [code_fix] 配置与模型格式诊断保留原因与字段位置，避免把无效输入值或别名指向的正文带入错误消息。
+- [x] [code_fix] Quality 澄清读取提交树中的 Record 时指明失败版本的完整提交号和仓库相对路径。

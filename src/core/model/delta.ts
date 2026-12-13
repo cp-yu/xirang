@@ -5,7 +5,6 @@ import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
 import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
-  diagnosticValue,
   malformedSectionHeader,
   omittedUnitOwner,
   parseRelationshipContainer,
@@ -112,7 +111,7 @@ function parseElementDeclaration(file: string, split: DeltaHeader, entries: Delt
     return true;
   }).map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
   if (data.operation !== undefined && operation === undefined) {
-    diagnostics.push(atSource(error('INVALID_OPERATION', file, `Unknown operation: ${diagnosticValue(data.operation)}`, identity), 'operation'));
+    diagnostics.push(atSource(error('INVALID_OPERATION', file, 'Unknown operation. Expected ADDED, MODIFIED or REMOVED.', identity), 'operation'));
   }
   if (operation) {
     if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, identity, split, diagnostics);
@@ -193,7 +192,7 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
   const identity = split.data.identity;
   // A removal may not have an entity in the target model to validate.
   if (entity && typeof identity === 'string' && identity !== '' && !IDENTITY_PATTERN.test(identity)) {
-    diagnostics.push(atSource(error('INVALID_IDENTITY', file, `Invalid ${entity} identity: ${JSON.stringify(identity)}`, identity, entity), 'identity'));
+    diagnostics.push(atSource(error('INVALID_IDENTITY', file, `Invalid ${entity} identity`, undefined, entity), 'identity'));
     return;
   }
   if (entity === 'authored-view' && identity === RESERVED_AUTHORED_VIEW_IDENTITY) {

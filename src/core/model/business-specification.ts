@@ -1,4 +1,4 @@
-import { DIAGNOSTIC_CONTRACT, DIAGNOSTIC_UNIT, type ModelDiagnostic, type ModelElement, type Section } from './types.js';
+import { identityLabel, DIAGNOSTIC_CONTRACT, DIAGNOSTIC_UNIT, type ModelDiagnostic, type ModelElement, type Section } from './types.js';
 
 export const BUSINESS_SPECIFICATION_SECTIONS = [
   'Scope and Non-goals',
@@ -30,7 +30,7 @@ export function validateBusinessSpecification(element: ModelElement, mayOmitSect
     const section = sections.get(name);
     if (!section) {
       if (mayOmitSection(name)) continue;
-      add('MISSING_BUSINESS_SECTION', `Business Contract ${element.declaration.identity} requires Section "${name}". ${STRUCTURE_GUIDANCE}`, name);
+      add('MISSING_BUSINESS_SECTION', `Business Contract ${identityLabel(element.declaration.identity)} requires Section "${name}". ${STRUCTURE_GUIDANCE}`, name);
     } else if (!section.body.trim()) {
       add('EMPTY_BUSINESS_SECTION', `Business Section "${name}" must have a non-empty body`, section);
     }

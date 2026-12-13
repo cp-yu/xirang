@@ -10,6 +10,7 @@ import {
   DIAGNOSTIC_CONTRACT,
   DIAGNOSTIC_UNIT,
   mayIntroduceIdentity,
+  publicModelDiagnostic,
   relationshipIdentity,
   type ModelDiagnostic,
   type SemanticModel,
@@ -78,7 +79,8 @@ function locate(
 }
 
 function toChangeDiagnostic(diagnostic: ModelDiagnostic, location: Pick<ChangeDiagnostic, 'path' | 'source'>): ChangeDiagnostic {
-  const identity = diagnostic[DIAGNOSTIC_UNIT]?.identity ?? diagnostic.identity;
+  const output = publicModelDiagnostic(diagnostic);
+  const identity = output[DIAGNOSTIC_UNIT]?.identity ?? output.identity;
   return {
     level: diagnostic.level,
     code: diagnostic.code,

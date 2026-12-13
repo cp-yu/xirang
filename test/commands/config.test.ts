@@ -495,6 +495,21 @@ describe('config command integration', () => {
       severity: 'error', repair: expect.objectContaining({ templatePath: expect.stringContaining('project.yaml') }) }));
   });
 
+  it('does not echo a schema alias to project context in text or JSON', async () => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    const source = 'extensions: []\ncontext: &notes |\n  PRIVATE\n  second line\nschema: *notes\n';
+    fs.writeFileSync(path.join(dir, 'config.yaml'), source);
+    installDefaultReach();
+    for (const args of [['project', '--select', 'git.isolation'], ['check']]) {
+      const text = await runCLI(['config', ...args], { cwd: tempDir });
+      const json = await runCLI(['config', ...args, '--json'], { cwd: tempDir });
+      expect.soft(text.stderr + json.stderr).not.toMatch(/PRIVATE|second line/);
+      expect(text.stderr).toContain('Unsupported schema');
+      expect(JSON.parse(json.stderr.split('\n')[0]).repair).toMatchObject({ field: ['schema'], templatePath: expect.stringContaining('project.yaml') });
+    }
+  });
+
   it('preserves independent valid fields when the schema is invalid', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);

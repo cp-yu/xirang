@@ -209,6 +209,16 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { location: { line, column: 1, offset: Buffer.byteLength(prefix) } } });
   });
 
+  it.each(['slug', 'explorationId'])('does not echo invalid Record metadata in %s', async field => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const valid = await fs.readFile(file, 'utf8');
+    await fs.writeFile(file, valid.replace('entity:', field + ': |\n  PRIVATE\n  other detail\nentity:'));
+    const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_METADATA', repair: { field: [field] } });
+    expect(result.stderr).not.toMatch(/PRIVATE|other detail/);
+  });
+
   it('locates the repeated YAML key in Record input and metadata', async () => {
     await create();
     const file = path.join(root, 'input.yaml');

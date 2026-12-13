@@ -446,7 +446,10 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       const result = await runCLI(['status', '--change', 'project-warning', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({ state: 'ready', schemaName: 'semantic-model' });
-      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_WARNING', message: expect.stringContaining('bootstrap') });
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        code: 'CONFIG_WARNING', message: expect.stringContaining('Unsupported schema. Available: semantic-model'),
+      });
+      expect(result.stderr).not.toContain('bootstrap');
     });
 
     it('reports a non-file tasks prerequisite as blocked with a path-specific gap', async () => {

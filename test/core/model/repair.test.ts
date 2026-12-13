@@ -136,6 +136,49 @@ it.each([
   }
 });
 
+it.each([
+  ['element-kind', 'contract: optional\nnodePresentation:\n  color', 'INVALID_NODE_PRESENTATION', ['nodePresentation', 'color']],
+  ['relationship-kind', 'presentation:\n  line', 'INVALID_RELATIONSHIP_PRESENTATION', ['presentation', 'line']],
+  ['element-declaration', 'entity', 'UNKNOWN_ENTITY', ['entity']],
+] as const)('does not echo invalid values for %s in Formal, Candidate or Delta', (entity, key, code, field) => {
+  const declaration = key === 'entity' ? '' : 'entity: ' + entity + '\n';
+  const source = '---\n' + declaration + 'identity: x\n' + key + ': |\n    PRIVATE\n    other detail\n---\n';
+  for (const issue of issuesFor('metamodel/x.md', source, code)) {
+    expect(issue).toMatchObject({ code, line: expect.any(Number), repair: { field, templatePath: expect.any(String) } });
+    expect.soft(JSON.stringify(issue)).not.toMatch(/PRIVATE|other detail/);
+  }
+});
+
+it('keeps source lookup and independent errors for a folded alias used as identity', () => {
+  const source = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: thing\nparent: absent\n---\n';
+  const candidate = validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(source) }]);
+  const delta = parseSemanticDeltaFiles(new Map([[file, source.replace('---\n', '---\noperation: ADDED\n')]]));
+  expect(candidate.some(item => item.code === 'MISSING_PARENT' && item.message.includes('absent'))).toBe(true);
+  for (const issues of [candidate, delta.diagnostics]) {
+    expect(issues.find(item => item.code === 'INVALID_IDENTITY')).toMatchObject({
+      path: file, line: issues === candidate ? 6 : 7, repair: { field: ['identity'] },
+    });
+    expect.soft(JSON.stringify(issues)).not.toMatch(/PRIVATE|second line/);
+  }
+});
+
+it.each(['identity', 'parent', 'kind', 'of', 'target'])('does not echo invalid %s in secondary diagnostics', field => {
+  const block = '|\n      PRIVATE\n      other detail\n';
+  const source = field === 'target' ? 'relationships:\n  - source: root\n    kind: uses\n    target: ' + block
+    : (field === 'of' ? '---\nentity: authored-view\nidentity: x\ninclude: "*"\nof: root\n---\n' : header)
+      .replace(new RegExp('^' + field + ': .*\\n', 'm'), field + ': ' + block);
+  const path = field === 'target' ? 'relationships/links.yaml' : file;
+  const candidate = validateCandidateSemanticModel([{ path, bytes: Buffer.from(source) }]);
+  if (field === 'parent') expect(candidate.some(item => item.code === 'MISSING_PARENT')).toBe(true);
+  if (field === 'kind') expect(candidate.some(item => item.code === 'UNDECLARED_ELEMENT_KIND')).toBe(true);
+  if (field === 'of') expect(candidate.some(item => item.code === 'UNRESOLVED_VIEW_REFERENCE')).toBe(true);
+  const delta = parseSemanticDeltaFiles(new Map([[path, source.replace('---\n', '---\noperation: MODIFIED\n')]]));
+  for (const issues of [candidate, delta.diagnostics]) {
+    expect(issues.some(item => item.repair?.field?.at(-1) === field)).toBe(true);
+    expect.soft(JSON.stringify(issues)).not.toMatch(/PRIVATE|other detail/);
+  }
+});
+
 it('locates undecodable bytes without echoing them in Formal, Candidate and Delta diagnostics', () => {
   const bytes = Buffer.concat([Buffer.from(header), Buffer.from([255]), Buffer.from('\nprivate')]);
   const issues = validateCandidateSemanticModel([{ path: file, bytes }]);

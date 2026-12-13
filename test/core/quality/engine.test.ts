@@ -313,6 +313,29 @@ describe('quality single-file protocol', () => {
     expect((await clarify(commit, b)).reviews.at(-1)).toMatchObject({ commit: b });
   });
 
+  it.each(['base', 'new', 'added'])('identifies the damaged revision in a nested Record diff (%s)', async side => {
+    const nested = path.join(root, 'nested project');
+    changeDir = path.join(nested, '.xirang', 'changes', 'c1');
+    await fs.mkdir(changeDir, { recursive: true });
+    const name = 'nested project/.xirang/records/ruling.md';
+    const recordPath = path.join(root, name);
+    const valid = boundRecord('c1', 'Keep');
+    const broken = valid.replace('decision: accepted', 'decision: invalid');
+    const line = broken.split('decision: invalid')[0].split('\n').length;
+    const a = side === 'added' ? commit : await revise(side === 'base' ? broken : valid, recordPath);
+    await review(a);
+    const b = await revise(side === 'base' ? valid : broken, recordPath);
+    await fs.writeFile(recordPath, valid);
+    const file = path.join(changeDir, QUALITY_FILE);
+    const before = await fs.readFile(file);
+    await expect(clarify(a, b, nested)).rejects.toMatchObject({
+      message: expect.stringContaining((side === 'base' ? a : b) + ':' + name + ':' + line + ':'),
+      repair: { field: ['entries', 0, 'decision'], agentPrompt: expect.stringContaining('xirang record repair') },
+    });
+    expect(await fs.readFile(file)).toEqual(before);
+    expect(await fs.readFile(recordPath, 'utf8')).toBe(valid);
+  });
+
   it('reads committed bound Records larger than the default Git child-process buffer', async () => {
     const recordPath = path.join(root, '.xirang', 'records', 'ruling.md');
     const a = await revise(boundRecord('c1', 'a'.repeat(1024 * 1024)), recordPath);

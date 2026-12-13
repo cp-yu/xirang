@@ -7,7 +7,7 @@ import { attachValidationRepair } from './repair.js';
 import { validateSemanticModel } from './validator.js';
 import type { YamlWarningSink } from './frontmatter.js';
 import { modelRoot } from './paths.js';
-import type { ModelDiagnostic } from './types.js';
+import { publicModelDiagnostic, type ModelDiagnostic } from './types.js';
 
 async function directoryExists(directory: string): Promise<boolean> {
   const stat = await fs.lstat(directory).catch((error: NodeJS.ErrnoException) => {
@@ -83,5 +83,5 @@ export function parsedModelDiagnostics(parsed: ParsedModel, sourceIssues: readon
     const path = formalModuleOf(parsed.index, issue.entity, issue.identity)?.path;
     if (path) attachValidationRepair(issue, path, parsed.sources?.get(path), false);
   }
-  return [...parsed.diagnostics, ...issues];
+  return [...parsed.diagnostics, ...issues].map(publicModelDiagnostic);
 }

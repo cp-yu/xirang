@@ -778,6 +778,22 @@ describe('top-level validate command', () => {
     expect(text.stderr).toContain('2:' + (prefix.length + 1) + ' (byte offset ' + offset + ')');
   });
 
+  it.each(['formal', 'delta'])('keeps the %s address without publishing a folded alias as identity', async origin => {
+    const file = 'elements/rejected.md';
+    const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
+    await fs.mkdir(path.join(dir, 'elements'), { recursive: true });
+    const source = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: thing\nparent: absent\n---\n';
+    await fs.writeFile(path.join(dir, file), source);
+    const args = ['validate', '--change', 'c1'];
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|second line/);
+    expect(text.stderr).toContain(file + ':6:');
+    expect(JSON.parse(json.stderr).issues).toContainEqual(expect.objectContaining({
+      path: file, source: origin, line: 6, repair: expect.objectContaining({ field: ['identity'] }),
+    }));
+  });
+
   it.each(['formal', 'delta'])('reports the actual %s relationship field line in JSON and text', async origin => {
     const file = 'relationships/links.yaml';
     const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');

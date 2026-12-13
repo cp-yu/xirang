@@ -32,6 +32,16 @@ it.each([['expected', 'demo'], ['arch', 'validate', '--change', 'demo']])('%s id
   }
 });
 
+it('reports an invalid operation without echoing the aliased definition', async () => {
+  const file = 'elements/changed.md';
+  await writeChangeDelta(root, 'demo', { [file]: '---\nentity: element-declaration\nidentity: item\nkind: capability\ndefinition: &body |\n  PRIVATE\n  other detail\noperation: *body\n---\n' });
+  const text = await run();
+  const json = await run('--json');
+  expect(text.stderr).toContain('delta:' + file + ':8: INVALID_OPERATION');
+  expect(JSON.parse(json.stderr).issues[0].repair.field).toEqual(['operation']);
+  expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|other detail/);
+});
+
 it('indexes a section-only change without prose; selected content retains context exactly once', async () => {
   const index = await run();
   expect(index.exitCode, index.stderr).toBe(0);

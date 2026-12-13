@@ -181,6 +181,19 @@ export interface ModelDiagnostic {
   [DIAGNOSTIC_UNIT]?: { entity: DiagnosticEntity; identity: string };
 }
 
+export function identityLabel(value: string): string {
+  return IDENTITY_PATTERN.test(value) ? value : '<invalid identity>';
+}
+
+/** Keep the original key for source resolution, then omit invalid owner addresses from output. */
+export function publicModelDiagnostic(issue: ModelDiagnostic): ModelDiagnostic {
+  if (!issue.identity || issue.entity === 'relationship' || issue.entity === 'section' || IDENTITY_PATTERN.test(issue.identity)) return issue;
+  const output = { ...issue };
+  delete output.identity;
+  delete output[DIAGNOSTIC_UNIT];
+  return output;
+}
+
 /** Diagnostic identities resolve within their entity type; section entries resolve to their host Element. */
 export type DiagnosticEntity = EntityType | 'section' | 'relationship';
 

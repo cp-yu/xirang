@@ -274,23 +274,25 @@ async function validateClarification(input: QualityLocation, current: QualityRec
     const changedPath = diff.subarray(headerEnd + 1, pathEnd);
     start = pathEnd + 1;
     if (changedPath.subarray(0, changePrefix.length).equals(changePrefix)) continue;
-    if (changedPath.subarray(0, recordsPrefix.length).equals(recordsPrefix) && (status === 'A' || status === 'M') &&
-      await isBoundRecordDiff(projectRoot, current.changeId, changedPath.toString('utf8', recordsPrefix.length), oldMode, newMode, oldBlob, newBlob, status)) continue;
+    if (changedPath.subarray(0, recordsPrefix.length).equals(recordsPrefix) && (status === 'A' || status === 'M')) {
+      const revisions = [{ mode: newMode, blob: newBlob, commit: clarification.commit }];
+      if (status === 'M') revisions.unshift({ mode: oldMode, blob: oldBlob, commit: base });
+      if (await isBoundRecordDiff(projectRoot, current.changeId, changedPath, recordsPrefix.length, revisions)) continue;
+    }
     fail(paths.code, paths.message, changedPath.toString('utf8'));
   }
   if (current.opt !== null) fail(opt.code, opt.message);
 }
 
-async function isBoundRecordDiff(projectRoot: string, changeId: string, filename: string,
-  oldMode: string, newMode: string, oldBlob: string, newBlob: string, status: 'A' | 'M',
+async function isBoundRecordDiff(projectRoot: string, changeId: string, recordPath: Buffer, prefixLength: number,
+  revisions: { mode: string; blob: string; commit: string }[],
 ): Promise<boolean> {
-  const regular = (mode: string) => mode === '100644' || mode === '100755';
-  if (!regular(newMode) || (status === 'M' && !regular(oldMode))) return false;
+  if (revisions.some(({ mode }) => mode !== '100644' && mode !== '100755')) return false;
   try {
-    validateRecordFilename(filename);
-    for (const oid of status === 'A' ? [newBlob] : [oldBlob, newBlob]) {
-      const { stdout } = await execFileAsync('git', ['cat-file', 'blob', oid], { cwd: projectRoot, encoding: 'buffer', maxBuffer: Infinity });
-      if (parseDesignRecord(stdout, filename).metadata.change !== changeId) return false;
+    validateRecordFilename(recordPath.toString('utf8', prefixLength));
+    for (const { blob, commit } of revisions) {
+      const { stdout } = await execFileAsync('git', ['cat-file', 'blob', blob], { cwd: projectRoot, encoding: 'buffer', maxBuffer: Infinity });
+      if (parseDesignRecord(stdout, commit + ':' + recordPath.toString('utf8')).metadata.change !== changeId) return false;
     }
     return true;
   } catch (cause) {

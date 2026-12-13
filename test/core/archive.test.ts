@@ -1125,7 +1125,8 @@ git:
 
         const identity = code === 'RESERVED_VIEW_IDENTITY' ? 'full-model' : 'bad identity';
         const line = delta.split('\n').findIndex(row => row.includes(identity)) + 1;
-        await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow(`delta:${unit}:${line} [${identity}]: ${code}`);
+        const address = code === 'RESERVED_VIEW_IDENTITY' ? ' [full-model]' : '';
+        await expect(archiveCommand.execute(name, { yes: true, quick })).rejects.toThrow('delta:' + unit + ':' + line + address + ': ' + code);
         await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
         await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
         await expect(fs.readFile(path.join(source, 'elements/existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);

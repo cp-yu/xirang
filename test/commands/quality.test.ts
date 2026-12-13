@@ -78,6 +78,8 @@ describe('quality public CLI', () => {
       reviewKind: 'clarification', commit: at, basedOn: commit, result: 'PASS', summary: 'Clarified.', findings: [],
     })]));
     expect(await fs.readFile(file())).toEqual(before);
+    expect(second.message).toContain(at + ':.xirang/records/bad.md:');
+    expect(first.message).not.toContain(at);
     for (const result of [first, second]) {
       expect(result.repair, result.message).toMatchObject({ agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md') });
     }
