@@ -74,9 +74,15 @@ async function reviewCheck(cwd: string, change: string, assignment: ReviewAssign
 
 /** Called under the write lock. A detached snapshot can have a shorter opinion history. */
 export async function checkReviewWrite(root: string, record: QualityRecord, expected: ReviewContext) {
+  const writer = await checkoutIdentity(root);
+  const lockRoot = await realpath(root);
+  if (!record.baseline || !sameRoot(lockRoot, writer.checkoutRoot) || !sameRoot(writer.checkoutRoot, record.baseline.checkoutRoot)
+    || writer.branchName !== record.baseline.branchName) {
+    throw new Error('Write Review opinions from the recorded implementation branch and checkout.');
+  }
   const commonDir = async (cwd: string) => realpath((await gitOutput(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trimEnd());
   if (!sameRoot(await commonDir(root), await commonDir(expected.projectRoot))) throw new Error('Review repository differs from the write target.');
-  const { baseline, reviewContext } = await reviewCheck(expected.projectRoot, record.changeId, expected, await realpath(root));
+  const { baseline, reviewContext } = await reviewCheck(expected.projectRoot, record.changeId, expected, lockRoot);
   requireMatch(expected, reviewContext);
   if (!isDeepStrictEqual(baseline, record.baseline)) throw new Error('Review baseline differs from the write target.');
 }

@@ -104,8 +104,12 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+function isIdentity(value: unknown): value is string {
+  return typeof value === 'string' && IDENTITY_PATTERN.test(value);
+}
+
 function list(value: unknown): string[] | undefined {
-  return Array.isArray(value) && value.every(item => typeof item === 'string') ? (value as string[]) : undefined;
+  return Array.isArray(value) && value.every(isIdentity) ? value : undefined;
 }
 
 function kindConstraint(value: unknown, field: string, file: string, identity: string, diagnostics: ModelDiagnostic[]): string[] | undefined {
@@ -221,7 +225,10 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     const definition = text(data.definition);
     const parent = text(data.parent);
     const title = text(data.title);
-    if (data.parent !== undefined && data.parent !== null && parent === undefined) {
+    if (!isIdentity(data.kind)) {
+      diagnostics.push(atSource(error('INVALID_ELEMENT_KIND', file, 'Element kind must be one Element Kind identity', identity), 'kind'));
+    }
+    if (data.parent !== undefined && data.parent !== null && !isIdentity(parent)) {
       diagnostics.push(atSource(error('INVALID_ELEMENT_PARENT', file, `Element ${identity} parent must be an identity or null`, identity), 'parent'));
     }
     if (data.title !== undefined && title === undefined) {
@@ -327,7 +334,7 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
   const of = text(data.of);
   const title = text(data.title);
   const autoLayout = text(data.autoLayout);
-  if (data.of !== undefined && of === undefined) {
+  if (data.of !== undefined && !isIdentity(of)) {
     diagnostics.push(atSource(error('INVALID_VIEW_OF', file, `Authored view ${identity} of must be one Element identity`, identity), 'of'));
   }
   if (data.title !== undefined && title === undefined) {
@@ -423,7 +430,14 @@ export function readRelationship(file: string, { entry, index, line }: Relations
       `A relationship identity is its entire content; unsupported fields in relationships[${index}]: ${unsupported.sort().join(', ')}`), line },
       'relationships', index, unsupported[0]);
   }
-  return { source, kind, target };
+  const relationship = { source, kind, target };
+  for (const [field, identity] of Object.entries(relationship)) {
+    if (!isIdentity(identity)) {
+      return atSource({ ...error('INVALID_IDENTITY', file, `Invalid relationships[${index}].${field} identity: ${JSON.stringify(identity)}`, identity), entity: 'relationship', line },
+        'relationships', index, field);
+    }
+  }
+  return relationship;
 }
 
 function partitionOf(relativePath: string): Partition | undefined {

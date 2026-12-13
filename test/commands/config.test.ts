@@ -344,6 +344,20 @@ describe('config command integration', () => {
     expect(issues.flatMap(issue => issue.repair ? [issue.repair.fragment] : [])).toEqual(['[a, b]: FIRST', '[c,d]: SECOND']);
   });
 
+  it.each([
+    ['optimization: &defaults {context: keep}\n<<: *defaults\ngit: {<<: 123}', '<<: 123'],
+    ['context: "<<"\ngit: {<<: 123}', '<<: 123'],
+    ['context: "<<"\n<<: [{context: private}, 123]', '123'],
+  ])('isolates the failed merge source in %s', async (source, fragment) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, '%YAML 1.1\n---\n' + source + ' # private\n');
+    for (const command of ['project', 'check']) {
+      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+      expect.soft(JSON.parse(result.stderr).repair.fragment, command).toBe(fragment);
+    }
+  });
+
   it.each(['*missing', 'extensions: [private, *missing]', 'extensions:\n  - *missing', 'context:\n  *missing', 'hooks:\n  apply.before:\n    - *missing'])(
     'isolates an unresolved alias outside a single-line pair in %s', async source => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

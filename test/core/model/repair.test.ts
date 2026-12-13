@@ -35,6 +35,15 @@ it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => 
   expect(issue?.repair?.fragment).toBe(['kind: k', 'parent: root', 'definition: d'].join(eol));
 });
 
+it('leaves a well-formed missing kind to semantic validation', () => {
+  const source = header.replace('kind: k', 'kind: missing');
+  expect(parseSemanticModelFiles(new Map([[file, source]])).diagnostics).toEqual([]);
+  const issues = validateCandidateSemanticModel([{ path: file, bytes: Buffer.from(source) }]);
+  const issue = issues.find(item => item.code === 'UNDECLARED_ELEMENT_KIND');
+  expect(issue).toBeDefined();
+  expect(issue?.repair).toBeUndefined();
+});
+
 function issuesFor(path: string, formal: string, code: string) {
   const delta = formal.replace(/^---(\r\n?|\n)(\{)?/, (_, eol, flow) =>
     '---' + eol + (flow ? '{operation: ADDED, ' : 'operation: ADDED' + eol));
@@ -49,6 +58,13 @@ it.each([
   [file, '---\n{entity: element-declaration, identity: x, kind: k, definition: data, title}\n---', 'INVALID_ELEMENT_TITLE', 'title'],
   ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nnodePresentation: {shape: rectangle, "color"}\n---', 'INVALID_NODE_PRESENTATION', '"color"'],
   ['relationships/unit.yaml', 'relationships: [{source: a, kind: uses, target}]', 'MALFORMED_UNIT', 'target'],
+  ...['123', '[k]', '"bad kind"'].map(value => [file, header.replace('kind: k', 'kind: ' + value), 'INVALID_ELEMENT_KIND', 'kind: ' + value]),
+  [file, header.replace('parent: root', 'parent: bad parent'), 'INVALID_ELEMENT_PARENT', 'parent: bad parent'],
+  ...['source', 'kind', 'target'].map(field => ['relationships/unit.yaml',
+    'relationships: [{source: x, kind: x, target: x}]'.replace(field + ': x', field + ': bad name'), 'INVALID_IDENTITY', field + ': bad name']),
+  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nparents: [bad name]\n---', 'INVALID_KIND_CONSTRAINT', 'parents: [bad name]'],
+  ['views/v.md', '---\nentity: authored-view\nidentity: v\ninclude: [bad name]\n---', 'INVALID_VIEW_INCLUDE', 'include: [bad name]'],
+  ['views/v.md', '---\nentity: authored-view\nidentity: v\ninclude: "*"\nof: bad name\n---', 'INVALID_VIEW_OF', 'of: bad name'],
   [file, header.replace('parent: root', 'parent: 42'), 'INVALID_ELEMENT_PARENT', 'parent: 42'],
   [file, header.replace('parent: root', 'title: 42'), 'INVALID_ELEMENT_TITLE', 'title: 42'],
   [file, header.replace('element-declaration', 'not-an-entity'), 'UNKNOWN_ENTITY', 'entity: not-an-entity'],

@@ -20,7 +20,7 @@ workspace SHALL 以本 Change 的 Quality 基线提供只读的 review-check、o
 
 任务以受审 HEAD 的 tasks.md 为准，校验整个文件的结构、父子状态和 Skip 自有或继承原因。全部修正及子项均须处置，不按目标关联过滤、不跨分支汇总。完整、常规修正增量和优化后审查要求全部普通目标均 [x] 或合法 [-]；提前部分仅要求选中目标存在且均 [x]，其余可待办。按形成协议无需任务文件的 implementation-first Change 不虚构任务，不能凭空选择目标；需要清单却缺失时失败。不勾选、不代替授权判断。
 
-成功返回 baseCommit、head 和唯一可传递的 Review Context（change、baseCommit、commit 即 head、实际绝对 projectRoot、reviewKind、earlyPartial 与适用 goals）。不接受调用方指定首次目标提交，不使用 token。凭上下文复查时重新求取并逐项核对，含同一 HEAD。quality review 在指定受审根内部复用该检查，并与写入目标的 Change、仓库和实施基线相核，不要求不同检出具备逐字相同的意见历史。
+成功返回 baseCommit、head 和唯一可传递的 Review Context（change、baseCommit、commit 即 head、实际绝对 projectRoot、reviewKind、earlyPartial 与适用 goals）。不接受调用方指定首次目标提交，不使用 token。凭上下文复查时重新求取并逐项核对，含同一 HEAD。quality review 在指定受审根内部复用该检查，并与写入目标的 Change、仓库和实施基线相核。追加原始意见还要求写入工作树的实际根目录与当前分支匹配基线记录的实施根目录与分支，不要求不同检出具备逐字相同的意见历史。
 
 **优化。** workspace opt-check 接受主 Agent 选择的 reviewedCommit，在基线实施 checkout 校验活动 Change、绝对根、分支、基线、同样的干净要求、指定提交的完整审查 PASS 及 HEAD 的优化起点关联；返回 Opt Context（change、projectRoot、baseCommit 为实施前基线、reviewedCommit 为所选完整审查提交、commit 为实际起点）。受托方在该检出持此上下文独立复核同一组条件。首次为所选通过提交或其有效措辞澄清，后续按已交付状态承接；不预填 resultCommit。
 

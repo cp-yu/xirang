@@ -245,6 +245,20 @@ describe('workflow installation planning', () => {
     }
   });
 
+  it.skipIf(process.platform === 'win32')('does not read or synchronize through a linked .xirang directory', async () => {
+    const target = path.join(testDir, 'external');
+    await fs.mkdir(target);
+    await fs.writeFile(path.join(target, 'config.yaml'), 'context: private-value\n');
+    await fs.rmdir(path.join(testDir, '.xirang'));
+    await fs.symlink(target, path.join(testDir, '.xirang'));
+    for (const args of [['config', 'project'], ['config', 'check'], ['setup', '--tools', 'pi'], ['update']]) {
+      const result = await runCLI([...args, '--json'], { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } });
+      expect.soft(result.exitCode, args.join(' ')).not.toBe(0);
+      expect.soft(result.stdout + result.stderr).not.toContain('private-value');
+    }
+    expect(await fs.readdir(target)).toEqual(['config.yaml']);
+  });
+
   it.skipIf(process.platform === 'win32')('does not replace a relative config symlink or edit its target', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
     const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
@@ -266,15 +280,12 @@ describe('workflow installation planning', () => {
     await expect(fs.access(retired)).rejects.toMatchObject({ code: 'ENOENT' });
     const check = await runCLI(['config', 'check', '--json'], options);
     expect(check.exitCode).not.toBe(0);
-    expect(check.stderr).toContain('CONFIG_REFERENCE_UNREADABLE');
-
-    await fs.writeFile(target, original.replace(
-      'xirang-semantic-refinement.md', '.xirang/references/model/decomposition.md',
-    ));
-    expect(await runCLI(['update', '--json'], options)).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-    await expect(fs.readlink(config)).resolves.toBe(link);
-    const repaired = await runCLI(['config', 'check', '--json'], options);
-    expect(repaired.exitCode, repaired.stderr).toBe(0);
+    expect(check.stderr).toContain('CONFIG_UNREADABLE');
+    expect(update.stderr).toContain('CONFIG_UNREADABLE');
+    const project = await runCLI(['config', 'project', '--json'], options);
+    expect(project.exitCode).toBe(1);
+    expect(project.stderr).toContain('CONFIG_UNREADABLE');
+    expect(project.stdout + project.stderr).not.toContain('xirang-semantic-refinement.md');
   });
 
   it.skipIf(process.platform === 'win32')('keeps a dangling preferred config active instead of reading the fallback', async () => {

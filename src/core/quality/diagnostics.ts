@@ -120,7 +120,7 @@ export const qualityInputDiagnostics = {
   ],
   review: [
     ...gitChecks('The submitted Review commit must exist. A clarification also checks its basedOn commit when validating ancestry.'),
-    { code: reviewContextMismatch.code, message: `${reviewContextMismatch.message} An ordinary review requires the implementation checkout; early partial requires a clean detached checkout, incremental and a non-empty goals selection. Only early partial accepts goals.` },
+    { code: reviewContextMismatch.code, message: `${reviewContextMismatch.message} Write original opinions from the recorded implementation branch and checkout. An ordinary review requires the implementation checkout; early partial requires a clean detached checkout, incremental and a non-empty goals selection. Only early partial accepts goals.` },
     { code: clarificationDiagnostics.review.code, message: clarificationDiagnostics.review.condition },
     clarificationDiagnostics.sequence,
     { code: clarificationDiagnostics.paths.code, message: clarificationDiagnostics.paths.condition },

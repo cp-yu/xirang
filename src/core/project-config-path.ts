@@ -8,25 +8,40 @@ export function resolveConfigReference(root: string, field: string, value: strin
   return path.resolve(root, value);
 }
 
-function presentOrInaccessible(file: string): boolean {
+export function workspaceDirectoryExists(directory: string): boolean {
+  const entry = lstatSync(directory, { throwIfNoEntry: false });
+  if (!entry) return false;
+  if (!entry.isDirectory()) throw new Error(`Expected a real directory at ${directory}.`);
+  return true;
+}
+
+function configEntry(file: string) {
   try {
-    lstatSync(file);
-    return true;
+    const entry = lstatSync(file, { throwIfNoEntry: false });
+    if (!entry) return undefined;
+    return entry.isFile() ? true : new Error(`Expected a regular file at ${file}.`);
   } catch (error) {
-    // Only a missing entry permits fallback. Report access errors from the
-    // selected file's read; a dangling link is present even if its read fails.
-    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+    // An inaccessible preferred file must still prevent fallback.
+    return error as Error;
   }
 }
 
 export function projectConfigPath(projectRoot: string) {
-  const yaml = path.join(projectRoot, XIRANG_DIR_NAME, 'config.yaml');
-  const yml = path.join(projectRoot, XIRANG_DIR_NAME, 'config.yml');
-  const yamlPresent = presentOrInaccessible(yaml);
-  const ymlPresent = presentOrInaccessible(yml);
+  const directory = path.join(projectRoot, XIRANG_DIR_NAME);
+  const yaml = path.join(directory, 'config.yaml');
+  const yml = path.join(directory, 'config.yml');
+  try {
+    workspaceDirectoryExists(directory);
+  } catch (error) {
+    return { path: yaml, present: true, ignoredPaths: [], pathError: error as Error };
+  }
+  const preferred = configEntry(yaml);
+  const fallback = configEntry(yml);
+  const selected = preferred ?? fallback;
   return {
-    path: yamlPresent || !ymlPresent ? yaml : yml,
-    present: yamlPresent || ymlPresent,
-    ignoredPaths: yamlPresent && ymlPresent ? [yml] : [],
+    path: preferred || !fallback ? yaml : yml,
+    present: !!selected,
+    ignoredPaths: preferred && fallback ? [yml] : [],
+    pathError: selected instanceof Error ? selected : undefined,
   };
 }

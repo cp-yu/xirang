@@ -19,7 +19,8 @@ import {
 import { PALETTE } from './styles/palette.js';
 import { isInteractive } from '../utils/interactive.js';
 import { serializeConfig } from './config-prompts.js';
-import { projectConfigPath } from './project-config-path.js';
+import { promises as fs } from 'node:fs';
+import { projectConfigPath, workspaceDirectoryExists } from './project-config-path.js';
 import { loadProjectConfig, readProjectConfigFile, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from './project-config.js';
 import {
   getToolsWithSkillsDir,
@@ -77,7 +78,7 @@ export class SetupCommand {
     const xirangDir = XIRANG_DIR_NAME;
     const xirangPath = path.join(projectPath, xirangDir);
 
-    const extendMode = await FileSystemUtils.directoryExists(xirangPath);
+    const extendMode = workspaceDirectoryExists(xirangPath);
 
     // Detect available tools in the project (task 7.1)
     const detectedTools = getAvailableTools(projectPath);
@@ -459,13 +460,13 @@ export class SetupCommand {
   private async createConfig(projectPath: string, proseLanguage?: string): Promise<string[] | undefined> {
     const { path, present, document, issues, config } = loadProjectConfig(projectPath);
     if (!present) {
-      await FileSystemUtils.writeFile(path, serializeConfig({ schema: DEFAULT_SCHEMA, proseLanguage }));
+      await fs.writeFile(path, serializeConfig({ schema: DEFAULT_SCHEMA, proseLanguage }), { flag: 'wx' });
       return PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
     }
     if (!config) return undefined;
     if (document && proseLanguage && proseLanguage !== config.proseLanguage && !issues.some(issue => issue.severity === 'error')) {
       document.set('proseLanguage', proseLanguage);
-      await FileSystemUtils.writeFile(path, String(document));
+      await FileSystemUtils.writeFileAtomically(path, String(document));
     }
     return config.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
   }

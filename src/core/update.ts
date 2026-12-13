@@ -10,7 +10,6 @@ import path from 'path';
 import chalk from 'chalk';
 import fs from 'node:fs';
 import { createRequire } from 'module';
-import { FileSystemUtils } from '../utils/file-system.js';
 import { AI_TOOLS, XIRANG_DIR_NAME } from './config.js';
 import { readGlobalConfigFile, saveGlobalConfig } from './global-config.js';
 import { getAvailableTools } from './available-tools.js';
@@ -22,6 +21,7 @@ import {
   createWorkflowArtifactPlan,
 } from './workflow-installation.js';
 import { ALL_WORKFLOWS, WORKFLOW_TO_SKILL_DIR } from './workflow-surface.js';
+import { workspaceDirectoryExists } from './project-config-path.js';
 import { loadProjectConfig } from './project-config.js';
 import { syncHookDocumentation } from './hooks/workspace.js';
 import { ArtifactSyncEngine } from './templates/sync-engine.js';
@@ -70,7 +70,7 @@ export class UpdateCommand {
     const xirangPath = path.join(resolvedProjectPath, XIRANG_DIR_NAME);
 
     // 1. Check xirang directory exists
-    if (!await FileSystemUtils.directoryExists(xirangPath)) {
+    if (!workspaceDirectoryExists(xirangPath)) {
       throw new Error("未找到 Xirang 项目。运行 'xirang setup' 进行设置。");
     }
 

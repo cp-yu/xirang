@@ -46,11 +46,12 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
     const token = source.slice(offset, end);
     return token.trim() ? { fragment: token } : {};
   }
+  if (error instanceof Error && error.message === 'Merge sources must be maps or map aliases') {
+    return mergeFailure(source, document);
+  }
   let fragment: string | undefined;
-  visit(document, (_, node) => {
-    const alias = isAlias(node) && error instanceof ReferenceError && !node.resolve(document);
-    const merge = isScalar(node) && node.source === '<<' && !(error instanceof ReferenceError);
-    if (!alias && !merge) return;
+  if (error instanceof ReferenceError) visit(document, (_, node) => {
+    if (!isAlias(node) || node.resolve(document)) return;
     if (node.range) {
       const [start, end] = node.range;
       fragment = failureFragment(source, document, start) ?? source.slice(start, end);
@@ -58,6 +59,31 @@ export function yamlErrorFragment(source: string, document: Document, error: unk
     return visit.BREAK;
   });
   return { fragment };
+}
+
+/** Only a resolved merge key can fail this conversion. Avoid guessing between invalid sources. */
+function mergeFailure(source: string, document: Document) {
+  const resolve = (value: unknown) => isAlias(value) ? value.resolve(document) : value;
+  const failures = new Map<number, number>();
+  visit(document, {
+    Pair(_, { key, value }) {
+      if (!isScalar(key) || !key.addToJSMap || !key.range) return;
+      const merged = resolve(value);
+      if (isSeq(merged)) {
+        for (const item of merged.items) {
+          if (isMap(resolve(item))) continue;
+          if (isNode(item) && item.range) failures.set(item.range[0], yamlValueEnd(item) ?? item.range[1]);
+          break;
+        }
+      } else if (!isMap(merged)) {
+        failures.set(key.range[0], yamlValueEnd(value) ?? key.range[1]);
+      }
+    },
+  });
+  if (failures.size !== 1) return {};
+  const [[start, end]] = failures;
+  const limit = beforeComment(document.contents?.srcToken, end, start);
+  return { fragment: source.slice(start, limit).trimEnd(), ...(limit < end && { scope: 'uncertain' as const }) };
 }
 
 /** Replay YAML's own key conversion and merge precedence with the source pairs as values. */

@@ -96,9 +96,12 @@ function parseElementDeclaration(file: string, { data, body }: Extract<ReturnTyp
   }
   const identity = outcome.identity;
   const operation = readDeltaOperation(data.operation);
-  diagnostics.push(...outcome.diagnostics.filter(diagnostic =>
-    operation !== 'REMOVED' || diagnostic.code !== 'MISSING_ELEMENT_DEFINITION'
-  ).map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
+  diagnostics.push(...outcome.diagnostics.filter(diagnostic => {
+    if (diagnostic.code === 'MISSING_ELEMENT_DEFINITION') return operation !== 'REMOVED';
+    // A Section host or identity-only removal can omit kind. Validate every supplied reference.
+    if (diagnostic.code === 'INVALID_ELEMENT_KIND' && data.kind === undefined) return operation === 'ADDED' || operation === 'MODIFIED';
+    return true;
+  }).map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
   if (data.operation !== undefined && operation === undefined) {
     diagnostics.push(atSource(error('INVALID_OPERATION', file, `Unknown operation: ${String(data.operation)}`, identity), 'operation'));
   }
@@ -218,18 +221,6 @@ function parseFrontmatterEntry(file: string, split: Extract<ReturnType<typeof sp
     }
   }
   if (entity === 'element-declaration') {
-    const kind = split.data.kind;
-    if (kind !== undefined && (typeof kind !== 'string' || !IDENTITY_PATTERN.test(kind))) {
-      diagnostics.push(atSource(error('INVALID_ELEMENT_KIND', file, 'Element kind must be one Element Kind identity',
-        typeof identity === 'string' ? identity : undefined, entity), 'kind'));
-      return;
-    }
-    const parent = split.data.parent;
-    if (typeof parent === 'string' && !IDENTITY_PATTERN.test(parent)) {
-      diagnostics.push(atSource(error('INVALID_ELEMENT_PARENT', file, 'Element parent must be one Element identity or null',
-        typeof identity === 'string' ? identity : undefined, entity), 'parent'));
-      return;
-    }
     parseElementDeclaration(file, split, entries, diagnostics, navigationBaseline);
     return;
   }
@@ -271,12 +262,6 @@ function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[
     const relationship = readRelationship(file, item);
     if ('level' in relationship) {
       diagnostics.push(relationship);
-      continue;
-    }
-    const invalid = Object.entries(relationship).find(([, identity]) => !IDENTITY_PATTERN.test(identity));
-    if (invalid) {
-      const [field, identity] = invalid;
-      diagnostics.push(atSource({ ...error('INVALID_IDENTITY', file, `Invalid relationships[${item.index}].${field} identity: ${JSON.stringify(identity)}`, identity, 'relationship'), line }, 'relationships', item.index, field));
       continue;
     }
     const label = `${relationship.source} -[${relationship.kind}]-> ${relationship.target}`;

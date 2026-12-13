@@ -259,6 +259,7 @@ export function readProjectConfigFile(projectRoot: string) {
   let document: Document | undefined;
   let raw: unknown;
   try {
+    if (file.pathError) throw file.pathError;
     const bytes = readFileSync(file.path);
     const invalid = invalidUtf8Line(bytes);
     if (invalid) {

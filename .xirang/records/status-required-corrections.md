@@ -330,6 +330,10 @@ entries:
     nature: normative
     decision: accepted
     content: "用户选择 A。YAML、JSON、Markdown 格式诊断：以解析器保留的节点、源码区间、字节偏移、字段地址及可核实的原始行为定位依据。优先给出最小可证明相关的原文；无法精确归属时只给出可证明相关的最小结构范围并明确标注范围不确定，不从相邻注释或内容猜测。空文件或没有可靠位置时不伪造原文，保留实际错误、修复提示、当前模板及适用的受控修复用法；解码失败用可核实的原始字节表示，不用替换字符冒充原文。例如未闭合 hooks: [bad 后的无关注释不能代替错误结构，只有空白或空文件不虚构缺失内容。"
+  - identity: review-opinion-writer-checkout
+    nature: normative
+    decision: accepted
+    content: 用户选择 B。主 Agent 提交每条原始 Review Opinion 时，xirang quality review 必须核对写入工作树的实际 Git 根目录和当前分支与本 Change 实施基线的 checkoutRoot 和 branchName 一致。不一致时拒绝写入，原记录不变。实施工作树 M 可以提交独立审查工作树 B1 的有效意见，即使 B1 尚未合入。误从 B1 或持有相同基线副本的其他工作树发起写入时必须拒绝。提前部分审查仍可在独立干净的 detached 工作树进行，实施分支可继续推进。
 structure:
   elements:
     - identity: status-command

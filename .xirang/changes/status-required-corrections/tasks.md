@@ -65,7 +65,7 @@
   - Contract: `reviewer` / Section "交付结构化 Review 结论"
   - Contract: `reviewer-protocol` / Section "Reviewer 输入合约"
   - Contract: `reviewer-protocol` / Section "结构化输出合约"
-  - Verify: 跨工作树的范围、任务与提交保持一致；合入前可独立审查，常规送审条件不放宽。
+  - Verify: 跨工作树的范围、任务与提交保持一致；合入前可独立审查，常规送审条件不放宽。原始意见仅可从基线实施根与分支写入，错工作树或分支时原件不变。
 
 - [x] G4: 保留每条独立意见并按真实范围处置审查发现
   - Contract: `apply-workflow` / Section "Apply 模板 SHALL 处理中间验证状态"
@@ -224,3 +224,7 @@
 - [x] [code_fix] 基准起始标记缺失时按 YAML 字段范围提取 Record 原文，排除行尾注释。
 - [x] [code_fix] 按 YAML 实际合并和覆盖结果定位生效的配置字段，避免错引转换后同名的其他键。
 - [x] [code_fix] YAML 诊断依据解析器注释位置限制原文范围，覆盖 Record 缺失基准起始标记、模型和项目配置的块标量。
+- [x] [code_fix] 按裁决 B 在写入原始意见时核对实施检出根与分支，拒绝时保留原件，允许独立提交提前受审。
+- [x] [code_fix] 配置转换失败时只定位真实失败的 YAML 合并来源，排除合法合并与同形标量。
+- [x] [code_fix] 正式模型、候选和 Delta 共用引用字段格式校验，区分格式非法与合法但未声明的引用。
+- [x] [code_fix] 配置读取、初始化和更新核对受管目录及选定文件，拒绝沿链接读取或改写，保留首选文件优先级。

@@ -42,7 +42,7 @@ quality 的 baseline、review、opt、seal、status SHALL 共用每个 Change �
 
 **基线。** `xirang quality baseline "<change>"` SHALL 在当前 checkout 记录本 Change 的基线：`baseCommit`（当前 HEAD）、`branchName`（当前分支）与 `checkoutRoot`（checkout 根目录的绝对路径），作为 Quality JSON 的 `baseline` 对象写入；该写入沿用互斥原子写入，不清除 Seal。首次运行时检查当前 checkout 的未提交改动：本 Change 目录 `.xirang/changes/<name>/` 与绑定到本 Change 的 Record 视为 Change 本身，不计入；存在其他未提交改动时拒绝记录并列出这些路径，带 `--include-dirty` 时照常记录。基线已存在时再次运行 SHALL 只核对当前分支与 checkout 根目录是否与记录一致：一致则原样返回已记录基线；不一致则失败并给出记录值与当前值，不检查未提交改动，不覆盖基线。HEAD 为 detached 时拒绝记录。
 
-**Review。** 主 Agent 从实施检出提交每条原始 Opinion。输入只有一个 reviewContext（Change、根、实施基线、审查提交、类型和适用目标范围），scope 保留分配维度及适用审查对象，另有 PASS/FAIL、非空 summary、findings 字符串数组。CLI 对 full-change 或 incremental 内部复用 workspace review-check，在上下文指向的实际检出重核目标、基线、同一 HEAD、分支或 detached 资格、洁净及任务状态。只以受审提交为准，提前审查不要求已合入；不另传原始委派，不跟踪令牌。意见自身合法不能证明对应某次委派；同一提交的不同范围可分别 PASS、FAIL。无效委派不记为 FAIL。不按历史 FAIL、出现顺序、完整审查是否发起或别的分支进度拒收有效意见。
+**Review。** 主 Agent 从实施检出提交每条原始 Opinion。CLI SHALL 在写入锁内核对写入者的实际 Git 工作树根及当前分支与本 Change 基线的 checkoutRoot 和 branchName 一致，任一不符则拒绝追加，原记录不变。输入只有一个 reviewContext（Change、根、实施基线、审查提交、类型和适用目标范围），scope 保留分配维度及适用审查对象，另有 PASS/FAIL、非空 summary、findings 字符串数组。CLI 对 full-change 或 incremental 内部复用 workspace review-check，在上下文指向的实际检出重核目标、基线、同一 HEAD、分支或 detached 资格、洁净及任务状态。只以受审提交为准，提前审查不要求已合入；不另传原始委派，不跟踪令牌。意见自身合法不能证明对应某次委派；同一提交的不同范围可分别 PASS、FAIL。无效委派不记为 FAIL。不按历史 FAIL、出现顺序、完整审查是否发起或别的分支进度拒收有效意见。
 
 **措辞澄清关联。** 同一命令 SHALL 接受主 Agent 写入的 `{reviewKind: "clarification", commit: B, basedOn: A, result: "PASS", summary, findings}`，表示 B 只是对已通过审查的 A 做措辞澄清。`basedOn` 只允许出现在 clarification 中且必须提供；clarification 的 result 只能为 PASS。写入时 CLI SHALL 逐条检查，任一条件不满足即拒绝写入：
 
@@ -131,6 +131,10 @@ A 完整通过，变更 Opt 交付 B。仅有旧 A 的 PASS 时 needs_review；B
 #### Acceptance Case: 记录前复查
 
 受审快照 A 在返回后已移动到 B 或出现未提交 Delta，意见仍指 A，追加失败且历史不变。仅实施检出推进而独立 A 仍有效则可追加。
+
+#### Acceptance Case: 原始意见只写入实施工作树
+
+M 为实施工作树。尚未合入的 B1 在独立 detached 工作树完成提前审查。从 M 的基线分支可追加 B1 的有效意见。从 B1、持有同一基线副本的其他工作树或 M 切换到的其他分支提交时，CLI 拒绝写入，原记录不变。
 
 #### Acceptance Case: 旧版本记录保持原样
 

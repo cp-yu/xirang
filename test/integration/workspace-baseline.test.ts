@@ -70,11 +70,31 @@ async function commitTasks(content: string | Buffer, cwd = root) {
   await git(['add', '.'], cwd);
   await git(['commit', '-qm', 'task snapshot'], cwd);
 }
-function submit(reviewContext: unknown) {
+function submit(reviewContext: unknown, cwd = root) {
   return run(['quality', 'review', 'demo', '--input', JSON.stringify({
     reviewContext, scope: { dimensions: ['correctness'], subject: 'G1' }, result: 'PASS', summary: 'Verified.', findings: [],
-  })]);
+  })], cwd);
 }
+
+it('only records early opinions from the baseline checkout on its original branch', async () => {
+  await run(['quality', 'baseline', 'demo']);
+  await commitTasks(goal);
+  const detached = path.join(temporary, 'early');
+  await git(['worktree', 'add', '-q', '--detach', detached]);
+  const { reviewContext } = JSON.parse((await run([...review, '--project-root', detached,
+    '--kind', 'incremental', '--early-partial', '--goals', 'G1'], detached)).stdout);
+  const before = await fs.readFile(path.join(root, quality));
+  await git(['switch', '-qc', 'other']);
+  const other = path.join(temporary, 'other');
+  await git(['worktree', 'add', '-q', other, 'demo']);
+  for (const cwd of [root, other, detached]) {
+    await expect.soft(submit(reviewContext, cwd)).rejects.toThrow(/implementation branch and checkout/);
+    expect.soft(await fs.readFile(path.join(cwd, quality))).toEqual(before);
+  }
+  await git(['worktree', 'remove', other]);
+  await git(['switch', '-q', 'demo']);
+  await submit(reviewContext);
+}, 30000);
 
 it('rejects undecodable tasks before assigning or recording regular and early Review', async () => {
   await run(['quality', 'baseline', 'demo']);
