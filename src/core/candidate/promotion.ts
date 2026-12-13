@@ -1,3 +1,4 @@
+import { ArtifactError } from '../artifact-repair.js';
 import { formatLocatedIssue } from '../../utils/output.js';
 import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -213,6 +214,7 @@ function requireReviewedCandidate(
     messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${snapshot.reviewDigest}.`);
   }
   if (!result.valid) messages.push(validationPrefix + (errors.length ? ': ' + errors.map(item => formatLocatedIssue({ ...item, path: candidateIssuePath(item) })).join('\n') : '.'));
+  if (errors.length) throw new ArtifactError(messages.join('\n'), errors);
   if (messages.length) throw new Error(messages.join('\n'));
 }
 
@@ -293,7 +295,7 @@ async function promoteReviewedCandidate(
         const promoted = await parseSemanticModel(modelRoot(projectRoot));
         const issue = parsedModelDiagnostics(promoted)
           .find(item => item.level === 'ERROR');
-        if (issue) throw new Error(`Post-write validation failed: ${formatLocatedIssue(issue)}`);
+        if (issue) throw new ArtifactError(`Post-write validation failed: ${formatLocatedIssue(issue)}`, [issue]);
 
         const current = await validateCandidateDirectory(projectRoot, frozenCandidate);
         requireReviewedCandidate(current, suppliedDigest, 'Candidate changed during promotion', ' during promotion');

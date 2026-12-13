@@ -1,4 +1,4 @@
-import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
+import { artifactRepair, invalidUtf8Line, sourceLocation } from '../artifact-repair.js';
 import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -80,16 +80,6 @@ function diagnostic(code: string, file: string, message: string, location?: Chan
   return { level: 'ERROR', code, path: file, message, ...(location && { location }) };
 }
 
-function sourceLocation(text: string, characterOffset: number): { line: number; column: number; offset: number } {
-  const prefix = text.slice(0, characterOffset);
-  const lines = prefix.split(/\r\n?|\n/);
-  return {
-    line: lines.length,
-    column: (lines.at(-1)?.length ?? 0) + 1,
-    offset: Buffer.byteLength(prefix, 'utf8'),
-  };
-}
-
 function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): ChangeDiagnostic['location'] {
   const text = bytes.toString('utf8');
   if (issue === 'utf8-bom') return sourceLocation(text, 0);
@@ -123,7 +113,7 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
   if (issue === 'utf8') {
     const invalid = invalidUtf8Line(bytes)!;
     return {
-      ...diagnostic(code, file, message, { line: invalid.line, column: 1, offset: invalid.offset }),
+      ...diagnostic(code, file, message), line: invalid.line,
       ...(file === 'build.md' && { repair: artifactRepair(file) }),
     };
   }
@@ -274,9 +264,10 @@ function isCanonicalBaselineReference(value: string): boolean {
 
 function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDiagnostic[]): void {
   const metadata = files.find(file => file.path === 'candidate.yaml');
-  if (!metadata) return;
+  if (!metadata || invalidUtf8Line(metadata.bytes)) return;
+  const source = metadata.bytes.toString('utf8');
   try {
-    const parsed = parseYaml(metadata.bytes.toString('utf8')) as unknown;
+    const parsed = parseYaml(source, { prettyErrors: false, logLevel: 'error' }) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', 'Expected Candidate metadata mapping.'));
       return;
@@ -307,7 +298,9 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
       ));
     }
   } catch (error) {
-    diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', `Invalid Candidate metadata: ${(error as Error).message}`));
+    const offset = (error as { pos?: number[] }).pos?.[0];
+    diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', `Invalid Candidate metadata: ${(error as Error).message}`,
+      offset === undefined ? undefined : sourceLocation(source, offset)));
   }
 }
 

@@ -117,8 +117,9 @@ export function registerRecordCommand(program: Command): void {
         return readRecordForRepair(process.cwd(), filename);
       }
       if (!/^[a-f0-9]{64}$/.test(options.digest)) throw new Error('--digest must be a SHA-256 digest');
-      const candidate = decodeRecord(await readInput(options.from), options.from ?? 'stdin');
-      await repairRecord(process.cwd(), filename, options.digest, candidate);
+      const origin = options.from ?? 'stdin';
+      const candidate = decodeRecord(await readInput(options.from), origin);
+      await repairRecord(process.cwd(), filename, options.digest, candidate, origin);
     }));
   record.command('rename <filename> <new-filename>').option('--json', 'Output as JSON')
     .action((filename: string, next: string, options: Options) => execute(options, async () => { await renameRecord(process.cwd(), filename, next); }));

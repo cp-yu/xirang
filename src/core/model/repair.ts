@@ -1,4 +1,4 @@
-import { yamlLine } from '../yaml-diagnostic.js';
+import { yamlPosition } from '../yaml-diagnostic.js';
 import { ENTITY_TYPES, type EntityType } from './types.js';
 import { artifactRepair } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, splitFrontmatter } from './frontmatter.js';
@@ -29,6 +29,7 @@ export function attachValidationRepair(
   issue: RepairIssue, path: string, content: string | undefined, delta: boolean, sourceEntity?: ModelDiagnostic['entity'],
 ): void {
   const field = issue[DIAGNOSTIC_SOURCE_PATH];
+  let location;
   const contract = issue[DIAGNOSTIC_CONTRACT];
   if (!field && !contract) return;
   issue.path = path;
@@ -54,16 +55,19 @@ export function attachValidationRepair(
       if (marker) issue.line = header.bodyStartLine + marker - 1;
     }
     if (field) {
-      const line = yamlLine(normalizeLineEndings(content).split('\n').slice(1, header.bodyStartLine - 2).join('\n'), field);
-      if (line) issue.line = line + 1;
+      const yaml = normalizeLineEndings(content).split('\n').slice(1, header.bodyStartLine - 2).join('\n');
+      const position = yamlPosition(yaml, field, undefined, content, 2);
+      if (position.line) issue.line = position.line;
+      location = position.location;
     }
   }
-  issue.repair = artifactRepair(template, undefined, field);
+  issue.repair = artifactRepair(template, undefined, field, location);
 }
 
 export function attachModelRepair(issue: RepairIssue & { level: string }, content: string, delta: boolean): void {
   if (issue.level !== 'ERROR' || issue.code === 'DUPLICATE_FORMAL_IDENTITY' || issue.repair) return;
   const field = issue[DIAGNOSTIC_SOURCE_PATH];
+  let location;
   const source = normalizeLineEndings(content);
   const lines = source.split('\n');
   const { closing, damaged } = frontmatterDelimiters(lines);
@@ -71,12 +75,13 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
     if (damaged) issue.line = damaged.line;
   } else if (field || issue.code === 'MALFORMED_UNIT' || issue.code === 'MALFORMED_FRONTMATTER') {
     const yaml = closing > 0 ? lines.slice(1, closing).join('\n') + '\n' : source;
-    const line = yamlLine(yaml, field, issue[DIAGNOSTIC_SOURCE_OFFSET]);
-    if (line) issue.line = line + (closing > 0 ? 1 : 0);
+    const position = yamlPosition(yaml, field, issue[DIAGNOSTIC_SOURCE_OFFSET], content, closing > 0 ? 2 : 1);
+    if (position.line) issue.line = position.line;
+    location = position.location;
   } else if (!issue.line && closing > 0 && issue.code === 'VIEW_BODY_UNSUPPORTED') {
     const first = lines.findIndex((line, index) => index > closing && line.trim());
     if (first >= 0) issue.line = first + 1;
   }
   const entity = field?.[0] === 'relationships' && closing < 0 ? 'relationship' : issue.entity;
-  issue.repair = artifactRepair(modelRepairTemplate({ entity, omittedOwner: issue.omittedOwner }, content, delta), undefined, field);
+  issue.repair = artifactRepair(modelRepairTemplate({ entity, omittedOwner: issue.omittedOwner }, content, delta), undefined, field, location);
 }

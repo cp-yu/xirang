@@ -270,3 +270,6 @@
 - [x] [code_fix] 格式错误按已有证据报告位置并提供模板获取方式，避免回显无关 YAML 合并字段和输入正文。
 - [x] [code_fix] YAML 转换错误没有可靠偏移或字段时省略行号，保留语法错误、字段和明确文档边界的位置。
 - [x] [code_fix] Candidate 传递随附 Record 的可靠行号，缺少位置时不填默认坐标，校验与提升前置检查保持一致。
+- [x] [code_fix] Candidate 对 UTF-8 解码失败只报告可核实的损坏行，避免把行首冒充错误字节。
+- [x] [code_fix] 从解析到文本和 JSON 保留精确坐标，覆盖 Candidate 校验、提升和 YAML 输入。
+- [x] [code_fix] Record 修复候选解码与格式校验均使用提交者实际提供的文件路径或 stdin。

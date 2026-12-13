@@ -1,4 +1,4 @@
-import { yamlLine } from '../yaml-diagnostic.js';
+import { yamlPosition } from '../yaml-diagnostic.js';
 import { artifactRepair, type ArtifactRepair } from '../artifact-repair.js';
 
 type RecordPath = (string | number)[];
@@ -29,12 +29,11 @@ export function atRecordField<T>(field: RecordPath, validate: () => T): T {
 
 export function recordFormatError(
   cause: unknown, raw: string, location: string, template: string, usage: string,
-  startLine = 1, endLine?: number,
+  startLine = 1, section = raw.replace(/\r\n?/g, '\n'),
 ): RecordDocumentError {
   const error = cause instanceof RecordDocumentError ? cause : new RecordDocumentError('MALFORMED_DOCUMENT', (cause as Error).message);
-  const section = raw.replace(/\r\n?/g, '\n').split('\n').slice(startLine - 1, endLine).join('\n');
   const offset = (cause as { pos?: number[] })?.pos?.[0];
-  const line = yamlLine(section, error.field, offset);
-  error.repair = artifactRepair(template, usage, error.field);
-  return error.at(location, line === undefined ? undefined : startLine + line - 1);
+  const position = yamlPosition(section, error.field, offset, raw, startLine);
+  error.repair = artifactRepair(template, usage, error.field, position.location);
+  return error.at(location, position.line);
 }

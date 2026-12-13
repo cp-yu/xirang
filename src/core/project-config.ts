@@ -1,4 +1,4 @@
-import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
+import { artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
 import { extensionNamespaces } from './hooks/manifest.js';
 import { diagnostic } from '../utils/output.js';
 import { readFileSync } from 'fs';
@@ -251,9 +251,9 @@ function interpretProjectConfig(raw: Record<string, unknown>): ProjectConfig {
   return config;
 }
 
-function projectRepair() {
+function projectRepair(location?: ArtifactRepair['location']) {
   return artifactRepair('project.yaml',
-    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.');
+    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.', undefined, location);
 }
 
 export function readProjectConfigFile(projectRoot: string) {
@@ -282,12 +282,12 @@ export function readProjectConfigFile(projectRoot: string) {
     });
   } catch (error) {
     const offset = document?.errors[0]?.pos[0];
-    const line = source !== undefined && offset !== undefined ? source.slice(0, offset).split(/\r\n?|\n/).length : undefined;
+    const location = source !== undefined && offset !== undefined ? sourceLocation(source, offset) : undefined;
     const reason = error instanceof Error ? error.message : String(error);
     issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '',
-      message: line ? reason + ' at line ' + line : reason,
+      message: location ? reason + ' at line ' + location.line : reason,
       suggestion: file.present ? 'Check the active configuration file.' : 'Use xirang setup to create the project configuration.',
-      repair: source !== undefined ? projectRepair() : undefined });
+      repair: source !== undefined ? projectRepair(location) : undefined });
   }
   const config = isPlainRecord(raw) ? interpretProjectConfig(raw) : null;
   return { ...file, config, raw, document, source, issues };

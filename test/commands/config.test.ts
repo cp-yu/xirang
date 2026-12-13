@@ -247,7 +247,7 @@ describe('config command integration', () => {
       const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
       const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
       const issue = issues.find(item => item.repair);
-      expect(issue?.repair).toEqual({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('project.yaml') });
+      expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('project.yaml') });
       const text = await runCLI(['config', command], { cwd: tempDir });
       expect(text.stderr).toContain(issue.repair.templatePath);
       expect(text.stderr + result.stderr).not.toContain('PRIVATE');
@@ -260,14 +260,16 @@ describe('config command integration', () => {
     ['context: first\n&key context: private', 'context', 2],
     ['hooks:\n  apply.before: []\n  apply.before: private', 'apply.before', 3],
     ['git:\r\n  isolation: ask\r\n  "isolation": private', '"isolation"', 3],
-  ] as const)('locates the repeated YAML key in %s', async (source, _key, line) => {
+  ] as const)('locates the repeated YAML key in %s', async (source, key, line) => {
+    const prefix = source.slice(0, source.lastIndexOf(key));
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source + '\n');
     for (const command of ['project', 'check']) {
       const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
       expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
-        message: expect.stringContaining('line ' + line), repair: { templatePath: expect.stringContaining('project.yaml') } });
+        message: expect.stringContaining('line ' + line), repair: { templatePath: expect.stringContaining('project.yaml'),
+          location: { line, column: prefix.split('\n').at(-1)!.length + 1, offset: Buffer.byteLength(prefix) } } });
       expect(result.stderr).not.toContain('private');
     }
   });

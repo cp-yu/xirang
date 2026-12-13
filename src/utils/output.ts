@@ -1,4 +1,4 @@
-import { formatArtifactRepair, repairSuffix, type ArtifactRepair, type LocatedIssue } from '../core/artifact-repair.js';
+import { formatArtifactRepair, formatSourceLocation, repairSuffix, type ArtifactRepair, type LocatedIssue } from '../core/artifact-repair.js';
 
 let jsonOutput = false;
 
@@ -17,19 +17,19 @@ export function diagnostic(message: string, code = 'COMMAND_ERROR', json = jsonO
 }
 
 export function issueMessage(issue: LocatedIssue): string {
-  const line = issue.line === undefined ? '' : ':' + issue.line;
+  const line = issue.location ? ':' + formatSourceLocation(issue.location) : issue.line === undefined ? '' : ':' + issue.line;
   const location = issue.path ? issue.path + line + ': ' : '';
   return location + issue.code + ': ' + issue.message;
 }
 
-export function formatLocatedIssue(issue: LocatedIssue & { location?: { line: number } }): string {
-  return issueMessage({ ...issue, line: issue.line ?? issue.location?.line }) + repairSuffix(issue);
+export function formatLocatedIssue(issue: LocatedIssue): string {
+  return issueMessage(issue) + repairSuffix(issue);
 }
 
 export function reportIssue(issue: LocatedIssue, json = jsonOutput, context?: string): void {
   const message = (context ? context + ': ' : '') + issueMessage(issue);
-  if (json && issue.repair) {
-    const { code, path, line, repair } = issue;
-    console.error(JSON.stringify({ code, message, path, line, repair }));
+  if (json && (issue.repair || issue.location)) {
+    const { code, path, line, location, repair } = issue;
+    console.error(JSON.stringify({ code, message, path, line, location, repair }));
   } else diagnostic(message, issue.code, json, issue.repair);
 }

@@ -429,6 +429,21 @@ describe('Candidate validation', () => {
     expect(after.reviewDigest).not.toBe(before.reviewDigest);
   });
 
+  it('reports metadata YAML positions without quoting input or parsing replacement bytes', async () => {
+    const file = path.join(candidate, 'candidate.yaml');
+    const prefix = 'key: 甲\n';
+    await fs.writeFile(file, prefix + 'key: PRIVATE\n');
+    const yaml = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    expect(JSON.parse(yaml.stderr).diagnostics).toMatchObject([{ path: 'candidate.yaml', code: 'CANDIDATE_METADATA',
+      location: { line: 2, column: 1, offset: Buffer.byteLength(prefix) } }]);
+    expect(yaml.stderr).not.toContain('PRIVATE');
+    await fs.appendFile(file, Buffer.from([65, 0xff]));
+    const invalid = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const { diagnostics } = JSON.parse(invalid.stderr);
+    expect(diagnostics).toMatchObject([{ path: 'candidate.yaml', code: 'UTF8_REQUIRED', line: 3 }]);
+    expect(diagnostics[0]).not.toHaveProperty('location');
+  });
+
   it('rejects malformed or non-canonical lifecycle metadata', async () => {
     await fs.writeFile(path.join(candidate, 'candidate.yaml'), [
       'schemaVersion: 1',
@@ -520,10 +535,36 @@ describe('Candidate validation', () => {
     expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('build.md') });
     expect(inspectCanonicalText(await fs.readFile(issue!.repair!.templatePath))).toEqual([]);
     if (code === 'UTF8_REQUIRED') {
-      expect(issue?.location).toEqual({ line: 2, column: 1, offset: 6 });
+      expect(issue?.line).toBe(2);
+      expect(issue?.location).toBeUndefined();
       expect(issue?.repair).not.toHaveProperty('fragment');
     }
     expect(await fs.readFile(file)).toEqual(bytes);
+  });
+
+  it.each(['validate', 'promote'])('preserves only reliable coordinates in Candidate %s text and JSON', async command => {
+    await fs.writeFile(path.join(root, '.xirang/config.yaml'), 'extensions: []\n');
+    const digest = (await validateCandidate(root)).reviewDigest!;
+    const args = ['candidate', command, ...(command === 'promote' ? ['--digest', digest] : [])];
+    for (const bytes of [Buffer.concat([Buffer.from('scope\n甲ABC'), Buffer.from([0xff, 10])]), Buffer.from('甲  \n')]) {
+      await fs.writeFile(path.join(candidate, 'build.md'), bytes);
+      const before = await readTree(root);
+      const text = await runCLI(args, { cwd: root });
+      const json = await runCLI([...args, '--json'], { cwd: root });
+      expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
+      expect(await readTree(root)).toEqual(before);
+      const { diagnostics } = JSON.parse(json.stderr);
+      expect(diagnostics, json.stderr).toHaveLength(1);
+      const [issue] = diagnostics;
+      if (bytes.includes(0xff)) {
+        expect(issue).toMatchObject({ code: 'UTF8_REQUIRED', line: 2 });
+        expect(issue).not.toHaveProperty('location');
+        expect(text.stderr).toContain('candidate:build.md:2: UTF8_REQUIRED');
+      } else {
+        expect(issue.location).toEqual({ line: 1, column: 2, offset: 3 });
+        expect(text.stderr).toContain('candidate:build.md:1:2 (byte offset 3)');
+      }
+    }
   });
 
   it.each([

@@ -274,13 +274,13 @@ export async function readRecordForRepair(projectRoot: string, filename: string)
   return { filename, source, digest };
 }
 
-export async function repairRecord(projectRoot: string, filename: string, digest: string, candidate: string): Promise<void> {
+export async function repairRecord(projectRoot: string, filename: string, digest: string, candidate: string, origin: string): Promise<void> {
   return withRecordWriteLock(projectRoot, async () => {
     const original = await repairSource(projectRoot, filename, digest);
     if (original.source === undefined) {
       throw new RecordDocumentError('UNVERIFIABLE_RECORD', 'Cannot verify the design and history of a non-UTF-8 Record. Preserve the original and ask the user.');
     }
-    const document = parseDesignRecord(candidate, `${filename} candidate`);
+    const document = parseDesignRecord(candidate, origin);
     const context = await readRecordSemanticContext(projectRoot);
     assertRecordStructure(document.payload.structure, context.model);
     assertRecordPreserved(original.source, document);

@@ -612,7 +612,8 @@ describe('top-level validate command', () => {
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stderr).issues).toEqual(['formal', 'delta'].map(source => expect.objectContaining({
       path: file, source, message: expect.stringContaining('MALFORMED_FRONTMATTER'),
-      repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining(source === 'formal' ? 'model.md' : 'delta.md') },
+      repair: expect.objectContaining({ agentPrompt: expect.any(String), templatePath: expect.stringContaining(source === 'formal' ? 'model.md' : 'delta.md'),
+        location: { line: 4, column: 1, offset: 44 } }),
     })));
   });
 
@@ -760,6 +761,23 @@ describe('top-level validate command', () => {
     expect(result.stderr.includes('MISSING_PROJECT_ROOT')).toBe(operation === 'REMOVED');
   });
 
+  it.each(['formal', 'delta'])('retains original byte and column for %s YAML syntax errors', async origin => {
+    const file = 'relationships/links.yaml';
+    const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
+    await fs.mkdir(path.join(dir, 'relationships'), { recursive: true });
+    const prefix = '  - {source: 甲, kind: uses, ';
+    const source = 'relationships:\r\n' + prefix + 'source: b, target: root}\r\n';
+    await fs.writeFile(path.join(dir, file), source);
+    const offset = Buffer.byteLength('relationships:\r\n' + prefix);
+    const args = ['validate', '--change', 'c1'];
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
+    expect(JSON.parse(json.stderr).issues).toMatchObject([
+      { path: file, source: origin, line: 2, repair: { location: { line: 2, column: prefix.length + 1, offset } } },
+    ]);
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.stderr).toContain('2:' + (prefix.length + 1) + ' (byte offset ' + offset + ')');
+  });
+
   it.each(['formal', 'delta'])('reports the actual %s relationship field line in JSON and text', async origin => {
     const file = 'relationships/links.yaml';
     const dir = origin === 'formal' ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1');
@@ -768,7 +786,7 @@ describe('top-level validate command', () => {
     const args = ['validate', '--change', 'c1'];
     const json = await runCLI([...args, '--json'], { cwd: testDir });
     expect(JSON.parse(json.stderr).issues).toMatchObject([
-      { path: file, source: origin, line: 4, repair: { field: ['relationships', 0, 'target'] } },
+      { path: file, source: origin, line: 4, repair: { field: ['relationships', 0, 'target'], location: { line: 4, column: 5 } } },
     ]);
     const result = await runCLI(args, { cwd: testDir });
     expect(result.stderr).toContain(file + ':4:');

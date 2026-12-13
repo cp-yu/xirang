@@ -1,4 +1,4 @@
-import { repairSuffix } from '../core/artifact-repair.js';
+import { ArtifactError, formatSourceLocation, repairSuffix } from '../core/artifact-repair.js';
 import type { Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
 import { describeError, diagnostic, formatLocatedIssue } from '../utils/output.js';
@@ -66,7 +66,7 @@ export function formatCandidateValidation(result: CandidateValidationResult): st
   ];
   if (result.reviewDigest) lines.push(`Review digest: ${result.reviewDigest}`);
   for (const item of result.diagnostics) {
-    const location = item.location ? `:${item.location.line}:${item.location.column}` : item.line ? ':' + item.line : '';
+    const location = item.location ? ':' + formatSourceLocation(item.location) : item.line ? ':' + item.line : '';
     lines.push(`${item.level} ${item.code} ${candidateIssuePath(item)}${location} ${item.message}${repairSuffix(item)}`);
   }
   return lines.join('\n');
@@ -131,7 +131,10 @@ export function registerCandidateCommand(program: Command): void {
         console.log(options.json ? JSON.stringify({ historyPath: result.historyPath, hooks, ...(result.record ? { record: result.record } : {}) }) : [result.historyPath, hookOutputText(hooks)].filter(Boolean).join('\n'));
         if (!options.json && result.record) console.log(`Record ${result.record.filename}: ${result.record.status}${result.record.reason ? ` (${result.record.reason})` : ''}`);
       } catch (error) {
-        diagnostic(`${describeError(error)}\nCandidate promotion failed; no active Build Record was removed.`, 'COMMAND_ERROR', options.json);
+        const message = `${describeError(error)}\nCandidate promotion failed; no active Build Record was removed.`;
+        if (options.json && error instanceof ArtifactError) {
+          console.error(JSON.stringify({ code: 'COMMAND_ERROR', message, diagnostics: error.issues }));
+        } else diagnostic(message, 'COMMAND_ERROR', options.json);
         process.exitCode = 1;
       }
     });

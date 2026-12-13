@@ -1,3 +1,4 @@
+import type { SourceLocation } from './semantic-diff.js';
 import { fileURLToPath } from 'node:url';
 import { isUtf8 } from 'node:buffer';
 
@@ -8,25 +9,43 @@ export function invalidUtf8Line(bytes: Buffer) {
   let offset = 0;
   for (const [index, line] of lines.entries()) {
     const raw = bytes.subarray(offset, offset + line.replace(/[\r\n]+$/, '').length);
-    if (!isUtf8(raw)) return { line: index + 1, offset };
+    if (!isUtf8(raw)) return { line: index + 1 };
     offset += line.length;
   }
 }
 
+export function sourceLocation(text: string, characterOffset: number): SourceLocation {
+  const prefix = text.slice(0, characterOffset);
+  const lines = prefix.split(/\r\n?|\n/);
+  return {
+    line: lines.length,
+    column: (lines.at(-1)?.length ?? 0) + 1,
+    offset: Buffer.byteLength(prefix, 'utf8'),
+  };
+}
+
+export function formatSourceLocation({ line, column, offset }: SourceLocation): string {
+  return line + ':' + column + ' (byte offset ' + offset + ')';
+}
+
 /** Attach only to format errors; never fill in missing intent from the example. */
-export function artifactRepair(name: string, instructions?: string, field?: readonly (string | number)[]) {
+export function artifactRepair(name: string, instructions?: string, field?: readonly (string | number)[], location?: SourceLocation) {
   const templatePath = fileURLToPath(new URL('../../dist/repair-templates/' + name, import.meta.url));
   const prompt = 'Repair the artifact using the current template, preserving the original intent. Ask the user only when the intended content cannot be reliably determined.';
-  return { templatePath, agentPrompt: instructions ? prompt + ' ' + instructions : prompt, ...(field?.length ? { field } : {}) };
+  return { templatePath, agentPrompt: instructions ? prompt + ' ' + instructions : prompt, ...(field?.length && { field }), ...(location && { location }) };
 }
 
 export type ArtifactRepair = ReturnType<typeof artifactRepair>;
 
-export function formatArtifactRepair({ agentPrompt, templatePath, field }: ArtifactRepair): string {
-  return [...(field ? ['Field: ' + JSON.stringify(field)] : []), 'Agent prompt: ' + agentPrompt, 'Template: ' + templatePath].join('\n');
+export function formatArtifactRepair({ agentPrompt, templatePath, field, location }: ArtifactRepair): string {
+  return [
+    ...(field ? ['Field: ' + JSON.stringify(field)] : []),
+    ...(location ? ['Position: ' + formatSourceLocation(location)] : []),
+    'Agent prompt: ' + agentPrompt, 'Template: ' + templatePath,
+  ].join('\n');
 }
 
-export type LocatedIssue = { path: string; line?: number; code: string; message: string; repair?: ArtifactRepair };
+export type LocatedIssue = { path: string; line?: number; location?: SourceLocation; code: string; message: string; repair?: ArtifactRepair };
 
 export class ArtifactError extends Error {
   constructor(message: string, readonly issues: readonly LocatedIssue[]) {

@@ -135,7 +135,7 @@ describe('record workspace', () => {
     await fs.writeFile(created.absolutePath, broken);
     await expect(readRecordForRepair(root, 'FIRST.md')).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
     const { digest } = await readRecordForRepair(root, identity);
-    const repair = () => repairRecord(root, identity, digest, original);
+    const repair = () => repairRecord(root, identity, digest, original, 'replacement.md');
     await withRecordWriteLock(root, async () => {
       await expect(repair()).rejects.toMatchObject({ code: 'RECORD_WRITE_BUSY' });
     });
@@ -160,7 +160,7 @@ describe('record workspace', () => {
     ]) {
       await fs.writeFile(created.absolutePath, broken);
       const { digest } = await readRecordForRepair(root, identity);
-      await expect(repairRecord(root, identity, digest, valid)).rejects.toMatchObject({ code: 'UNVERIFIABLE_RECORD' });
+      await expect(repairRecord(root, identity, digest, valid, 'replacement.md')).rejects.toMatchObject({ code: 'UNVERIFIABLE_RECORD' });
       expect(await fs.readFile(created.absolutePath, 'utf8')).toBe(broken);
     }
   });

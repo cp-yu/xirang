@@ -219,7 +219,7 @@ function readHeader(content: string, location: string) {
       failure.repair = artifactRepair(template, REPAIR_USAGE);
       throw failure;
     }
-    throw recordFormatError(error, content, location, template, REPAIR_USAGE, 2, delimiter);
+    throw recordFormatError(error, content, location, template, REPAIR_USAGE, 2, lines.slice(1, delimiter).join('\n') + '\n');
   }
 }
 
@@ -246,14 +246,14 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
     payload = normalizeRecordPayload(readYamlDocument(payloadYaml).toJS());
     if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound', 'context');
   } catch (error) {
-    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, markerLine - 1);
+    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, payloadYaml);
   }
   const baselineYaml = body.slice(markerIndex + marker.length, -close.length);
   try {
     const baseline = parseBaseline(readYamlDocument(baselineYaml).toJS());
     return { metadata, payload, baseline };
   } catch (error) {
-    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, markerLine + 1, markerLine + baselineYaml.split('\n').length);
+    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, markerLine + 1, baselineYaml);
   }
 }
 
