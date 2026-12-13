@@ -598,6 +598,20 @@ describe('config command integration', () => {
     expect(checked.stderr).toContain('IGNORED_CONFIG');
   });
 
+  it('distinguishes retired commit templates from unknown siblings', async () => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nextensions: []\ndecomposition: method.md\ngit: {commitMessage: {archive: old.md, typo: bad.md}}\n');
+    fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
+    installDefaultReach();
+    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(result.exitCode).toBe(1);
+    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.archive', code: 'IGNORED_CONFIG' }));
+    expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.typo', code: 'INVALID_CONFIG',
+      severity: 'error', repair: expect.objectContaining({ fragment: 'typo: bad.md' }) }));
+  });
+
   it('preserves independent valid fields when the schema is invalid', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);

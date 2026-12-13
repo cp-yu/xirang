@@ -7,6 +7,11 @@ import { loadArtifactReference } from './templates/fragments/artifact-references
 
 const PLAN_FILES = ['proposal.md', 'design.md', 'tasks.md'] as const;
 
+export function changeTitle(proposal: string, changeName: string): string {
+  const heading = proposal.match(/^#\s+(?:Change:\s+)?(.+)$/im);
+  return heading?.[1].trim() || changeName;
+}
+
 function assertDirectory(directory: string): void {
   const stat = lstatSync(directory, { throwIfNoEntry: false });
   if (stat && !stat.isDirectory()) {

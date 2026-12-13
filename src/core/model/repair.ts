@@ -1,7 +1,7 @@
 import { beforeComment, normalizedOffset, yamlEvidence, yamlValueEnd } from '../yaml-diagnostic.js';
 import { isMap, isNode, parseDocument } from 'yaml';
 import { artifactRepair } from '../artifact-repair.js';
-import { normalizeLineEndings, renderFrontmatter, splitFrontmatter } from './frontmatter.js';
+import { frontmatterDelimiters, normalizeLineEndings, renderFrontmatter, splitFrontmatter } from './frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from './serializer.js';
 import { BUSINESS_CONTRACT_TEMPLATE } from './business-specification.js';
 import { extractSpecificationSection, isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
@@ -94,13 +94,15 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
   if (issue.level !== 'ERROR' || issue.code === 'DUPLICATE_FORMAL_IDENTITY' || issue.repair) return;
   const lines = content.split(/(?<=\n)|(?<=\r)(?!\n)/);
   const slice = (start: number, end: number) => lines.slice(start, end).join('').replace(/(?:\r\n?|\n)$/, '');
-  const closing = slice(0, 1) === '---' ? lines.findIndex((_, i) => i > 0 && /^---[ \t]*$/.test(slice(i, i + 1))) : -1;
+  const { closing, damaged } = frontmatterDelimiters(lines);
   let excerpt: { fragment: string; line: number; uncertain?: boolean } | undefined;
   const lineExcerpt = (index: number, uncertain = false) => ({ fragment: slice(index, index + 1), line: index + 1, uncertain });
   const sourceOffset = issue[DIAGNOSTIC_SOURCE_OFFSET];
 
   const path = issue[DIAGNOSTIC_SOURCE_PATH];
-  if (path || issue.code === 'MALFORMED_UNIT' || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
+  if (issue.code === 'MALFORMED_FRONTMATTER' && closing < 0) {
+    excerpt = damaged;
+  } else if (path || issue.code === 'MALFORMED_UNIT' || sourceOffset !== undefined || (closing > 0 && issue.code === 'MALFORMED_FRONTMATTER')) {
     const raw = closing > 0 ? lines.slice(1, closing).join('') : content;
     const evidence = yamlEvidence(raw, path, { sourceOffset });
     if (evidence.fragment) {
@@ -136,11 +138,6 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
     }
   } else if (lines.length === 1 || (lines.length === 2 && !lines[1])) {
     excerpt = lineExcerpt(0);
-  } else if (issue.code === 'MALFORMED_FRONTMATTER' && slice(0, 1) !== '---') {
-    excerpt = lineExcerpt(0);
-  } else if (content.startsWith('---')) {
-    const malformed = lines.findIndex((line, i) => i > 0 && line.startsWith('---'));
-    if (malformed > 0) excerpt = lineExcerpt(malformed);
   }
   if (excerpt?.fragment) issue.line = excerpt.line;
   issue.repair = artifactRepair(excerpt?.fragment, modelRepairTemplate(issue, content, delta), undefined, excerpt?.uncertain ? 'uncertain' : undefined);

@@ -1,7 +1,9 @@
-import { assertChangesRoot } from './change-plan.js';
+import { assertChangesRoot, changeTitle, projectChangePlan } from './change-plan.js';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { compileChange, readFormalSemanticModel } from './change-compiler.js';
+import { parseSemanticDeltaFiles } from './model/delta.js';
+import { readDeltaFiles } from './model/parser.js';
+import type { ModelDiagnostic } from './model/types.js';
 import { XIRANG_DIR_NAME } from './config.js';
 import { readListQuality } from './quality/engine.js';
 import { formatTaskStatus, getTaskProgressForChange, type TaskProgress } from '../utils/task-progress.js';
@@ -89,9 +91,6 @@ export class ListCommand {
       return;
     }
 
-    const base = json || long
-      ? await readFormalSemanticModel(targetPath).catch(() => undefined)
-      : undefined;
     const changes: ChangeInfo[] = [];
 
     for (const changeDir of changeDirs) {
@@ -103,17 +102,14 @@ export class ListCommand {
       let deltaCount = 0;
 
       if (json || long) {
-        try {
-          if (base) {
-            const compiled = await compileChange(targetPath, changeDir, { base });
-            title = compiled.title;
-            deltaCount = compiled.diff.summary.total;
-            for (const warning of compiled.diagnostics.filter(issue => issue.level === 'WARNING' || issue.repair)) {
-              reportIssue(warning, json, changeDir);
-            }
-          }
-        } catch {
-          // Keep deterministic fallback values for incomplete change directories.
+        const plan = await projectChangePlan(changePath, ['proposal.md']);
+        title = changeTitle(plan.plans[0]?.content ?? '', changeDir);
+        const diagnostics: ModelDiagnostic[] = [];
+        const files = await readDeltaFiles(changePath, diagnostics);
+        const parsed = parseSemanticDeltaFiles(files, undefined, issue => diagnostics.push(issue));
+        deltaCount = parsed.delta.entries.length;
+        for (const issue of [...plan.diagnostics, ...diagnostics, ...parsed.diagnostics]) {
+          if (issue.level === 'WARNING' || issue.repair) reportIssue(issue, json, changeDir);
         }
       }
 

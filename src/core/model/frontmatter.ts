@@ -44,6 +44,17 @@ export function readYamlDocument(content: string, path = '', sink: YamlWarningSi
   return doc;
 }
 
+/** Follow splitFrontmatter: the first line starting with --- ends the search, even if malformed. */
+export function frontmatterDelimiters(lines: readonly string[]) {
+  const opening = lines[0]?.replace(/[\r\n]+$/, '');
+  const closing = opening === '---' ? lines.findIndex((line, i) => i > 0 && line.startsWith('---')) : -1;
+  const index = opening === '---' ? closing : 0;
+  const marker = lines[index]?.replace(/[\r\n]+$/, '');
+  if (!marker?.startsWith('---') || (index > 0 && /^---[ \t]*$/.test(marker))) return { closing };
+  const damaged = { line: index + 1, fragment: marker.split(/[ \t]/, 1)[0], uncertain: true };
+  return { closing: -1, damaged };
+}
+
 export function splitFrontmatter(content: string, path?: string, sink?: YamlWarningSink | null): FrontmatterResult {
   const normalized = normalizeLineEndings(content);
   if (!normalized.startsWith('---\n')) return malformed('Unit is missing its frontmatter opening delimiter');

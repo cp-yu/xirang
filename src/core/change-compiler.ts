@@ -1,6 +1,6 @@
 import { attachValidationRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
-import { projectChangePlan } from './change-plan.js';
+import { changeTitle, projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
 import { readFormalBaseline } from './model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from './model/index-map.js';
@@ -52,11 +52,6 @@ export interface CompiledChange {
 
 function fingerprint(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
-}
-
-function changeTitle(proposal: string, changeName: string): string {
-  const heading = proposal.match(/^#\s+(?:Change:\s+)?(.+)$/im);
-  return heading?.[1].trim() || changeName;
 }
 
 export async function readFormalSemanticModel(projectRoot: string): Promise<ParsedModel> {

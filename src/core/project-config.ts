@@ -131,7 +131,7 @@ export const ProjectConfigSchema = z.object({
 
 const IGNORED_PROJECT_CONFIG_PATHS = [
   'profile', 'workflows', 'delivery', 'propose', 'optimization',
-  'git.commitMessage',
+  'git.commitMessage.boundary', 'git.commitMessage.archive', 'git.commitMessage.merge',
   'git.autoCommit', 'git.archive.commitMessage.convention', 'git.merge.messageFrom', 'git.merge.commitMessage.convention',
 ] as const;
 
@@ -290,6 +290,7 @@ export function readProjectConfigFile(projectRoot: string) {
 
 const legacyContainers: Record<string, z.ZodType> = {
   apply: z.object({}),
+  'git.commitMessage': z.object({}),
   'git.archive': z.object({ commitMessage: z.object({ convention: z.unknown() }) }),
   'git.merge.commitMessage': z.object({ convention: z.unknown() }),
 };

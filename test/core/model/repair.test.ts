@@ -45,6 +45,23 @@ it('leaves a well-formed missing kind to semantic validation', () => {
   expect(issue?.repair).toBeUndefined();
 });
 
+it.each(['--- # private', '---- # private', '---oops\t# private'])('isolates an invalid frontmatter marker %s', marker => {
+  for (const eol of ['\n', '\r\n', '\r']) {
+    for (const index of [0, 6]) {
+      const lines = (header + '## Specification\n---\n').split('\n');
+      lines[index] = marker;
+      const issues = issuesFor(file, lines.join(eol), 'MALFORMED_FRONTMATTER');
+      // Without the opening marker a Delta is parsed as a YAML container.
+      if (!index) issues.pop();
+      for (const [i, issue] of issues.entries()) {
+        expect(issue).toMatchObject({ line: index + (i === 2 ? 2 : 1),
+          repair: { fragment: marker.split(/\s/)[0], scope: 'uncertain' } });
+        expect(JSON.stringify(issue)).not.toContain('private');
+      }
+    }
+  }
+});
+
 function issuesFor(path: string, formal: string, code: string) {
   const delta = formal.replace(/^---(\r\n?|\n)(\{)?/, (_, eol, flow) =>
     '---' + eol + (flow ? '{operation: ADDED, ' : 'operation: ADDED' + eol));

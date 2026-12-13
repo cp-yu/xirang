@@ -185,11 +185,12 @@ Regular text that should be ignored
       expect(logOutput.some(line => line.includes('no-tasks') && line.includes('No tasks'))).toBe(true);
     });
 
-    it.each([false, true])('should include compiler-derived details and preserve warnings (warning=%s)', async warning => {
+    it.each([false, true])('reads only active change details and reports Delta diagnostics (warning=%s)', async warning => {
       await writeProjectModel(tempDir, minimalModel());
-      if (warning) await fs.rename(path.join(tempDir, '.xirang/model/metamodel/project.md'), path.join(tempDir, '.xirang/model/views/project.md'));
+      const reads = vi.spyOn(fs, 'readFile');
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
       const changeDir = await writeChangeDelta(tempDir, 'demo', {
+        ...(warning ? { 'elements/broken.md': '---\nidentity: [bad\n---\n' } : {}),
         'elements/auth.md': [
           '---',
           'operation: ADDED',
@@ -203,7 +204,7 @@ Regular text that should be ignored
           '',
         ].join('\n'),
       });
-      await fs.writeFile(path.join(changeDir, 'proposal.md'), '## Why\nTest.\n\n## What Changes\nAdd auth.\n');
+      await fs.writeFile(path.join(changeDir, 'proposal.md'), '# Change: Add Auth\n\n## Why\nTest.\n\n## What Changes\nAdd auth.\n');
       await fs.writeFile(path.join(changeDir, 'tasks.md'), goals('x', ' '));
 
       const listCommand = new ListCommand();
@@ -213,7 +214,7 @@ Regular text that should be ignored
       expect(output).toMatchObject({
         changes: [{
           name: 'demo',
-          title: 'demo',
+          title: 'Add Auth',
           deltaCount: 1,
           completedTasks: 1,
           totalTasks: 2,
@@ -221,15 +222,16 @@ Regular text that should be ignored
       });
 
       const jsonDiagnostics = errors.mock.calls.map(call => JSON.parse(call[0]));
-      if (warning) expect(jsonDiagnostics).toContainEqual({ code: 'ENTITY_PARTITION_MISMATCH', message: expect.stringMatching(/demo.*views\/project\.md/) });
+      if (warning) expect(jsonDiagnostics).toMatchObject([{ code: 'MALFORMED_FRONTMATTER', repair: { fragment: 'identity: [bad' } }]);
       else expect(jsonDiagnostics).toEqual([]);
       errors.mockClear();
       logOutput = [];
       await listCommand.execute(tempDir, { long: true });
-      expect(logOutput.some(line => line.includes('demo: demo'))).toBe(true);
+      expect(logOutput.some(line => line.includes('demo: Add Auth'))).toBe(true);
       expect(logOutput.some(line => line.includes('[deltas 1]'))).toBe(true);
       expect(logOutput.some(line => line.includes('[goals 1/2]'))).toBe(true);
-      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*views\/project\.md.*ENTITY_PARTITION_MISMATCH/);
+      expect(reads.mock.calls.filter(([name]) => String(name).includes(path.join('.xirang', 'model')))).toEqual([]);
+      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*elements\/broken\.md.*MALFORMED_FRONTMATTER/);
       else expect(errors).not.toHaveBeenCalled();
       errors.mockRestore();
     });

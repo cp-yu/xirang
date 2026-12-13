@@ -3,7 +3,7 @@ import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
 import { yamlEvidence } from '../yaml-diagnostic.js';
 import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
-import { normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
+import { frontmatterDelimiters, normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
 import { validateExplorationId, validateRecordSlug } from './paths.js';
 import type { DesignRecordDocument, DesignRecordMetadata, DesignRecordPayload, RecordEntry, RecordPatch, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
@@ -210,13 +210,11 @@ function readHeader(content: string, location: string) {
     return { ...header, metadata: parseRecordMetadata(header.data) };
   } catch (error) {
     const lines = normalizeLineEndings(content).split('\n');
-    const delimiter = lines.findIndex((line, i) => i > 0 && line.startsWith('---'));
+    const { closing: delimiter, damaged: marker } = frontmatterDelimiters(lines);
     const template = recordTemplate('document');
-    const marker = lines[0] !== '---' ? 0 : delimiter;
-    if (marker >= 0 && lines[marker].startsWith('---') && (marker === 0 || !/^---[ \t]*$/.test(lines[marker]))) {
-      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', location + ':' + (marker + 1) + ': ' + (error as Error).message);
-      const fragment = lines[marker].split(/[ \t]/, 1)[0];
-      failure.repair = artifactRepair(fragment, template, REPAIR_USAGE, 'uncertain');
+    if (marker) {
+      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', location + ':' + marker.line + ': ' + (error as Error).message);
+      failure.repair = artifactRepair(marker.fragment, template, REPAIR_USAGE, 'uncertain');
       throw failure;
     }
     if (lines[0] !== '---' || delimiter < 0) {
