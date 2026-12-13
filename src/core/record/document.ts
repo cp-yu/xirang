@@ -212,16 +212,11 @@ function readHeader(content: string, location: string) {
     const lines = normalizeLineEndings(content).split('\n');
     const { closing: delimiter, damaged: marker } = frontmatterDelimiters(lines);
     const template = 'record.md';
-    if (marker) {
-      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', location + ':' + marker.line + ': ' + (error as Error).message);
-      failure.repair = artifactRepair(template, REPAIR_USAGE);
-      throw failure;
-    }
-    if (lines[0] !== '---') throw recordFormatError(error, content, location, template, REPAIR_USAGE, 1, 1);
     if (delimiter < 0) {
-      const body = lines.findIndex(line => /^schemaVersion:/.test(line));
-      if (body > 0) throw recordFormatError(error, content, location, template, REPAIR_USAGE, body + 1, body + 1);
-      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', location + ': ' + (error as Error).message);
+      const body = lines[0] === '---' ? lines.findIndex(line => /^schemaVersion:/.test(line)) : -1;
+      const line = marker?.line ?? (body > 0 ? body + 1 : undefined);
+      const at = line ? location + ':' + line : location;
+      const failure = new RecordDocumentError('MALFORMED_DOCUMENT', at + ': ' + (error as Error).message);
       failure.repair = artifactRepair(template, REPAIR_USAGE);
       throw failure;
     }

@@ -57,6 +57,29 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse(result.stderr).message).toContain('filename');
   });
 
+  it.each(['create', 'update'])('omits unverified lines on YAML conversion failure during %s', async kind => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, '%YAML 1.1\n---\nentries:\n  - identity: A\n    <<: 22\n');
+    const result = await runCLI(['record', kind, 'design.md', '--from', file, '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { message, repair } = JSON.parse(result.stderr);
+    expect(message).toContain(file + ': Merge sources');
+    expect(repair.templatePath).toContain('record-' + kind + '.yaml');
+  });
+
+  it.each(['semanticModelFingerprint', 'decision', 'objects'])('does not blame the start of the Record block for an unresolved alias in %s', async key => {
+    await create();
+    const file = path.join(root, '.xirang/records/design.md');
+    const damaged = (await fs.readFile(file, 'utf8')).replace(new RegExp(key + ': .*'), key + ': *unknown');
+    await fs.writeFile(file, damaged);
+    const result = await runCLI(['record', 'show', 'design.md'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('design.md: Unresolved alias');
+    expect(result.stderr).toContain('record.md');
+    expect(await fs.readFile(file, 'utf8')).toBe(damaged);
+  });
+
   it.each(['create', 'update'])('retains the %s field path without exposing merged input', async kind => {
     await create();
     const file = path.join(root, 'input.yaml');

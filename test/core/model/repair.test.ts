@@ -15,6 +15,16 @@ it('reports the relationship address without disclosing siblings from a YAML mer
   expect(issue.repair?.templatePath).toContain('relationship.yaml');
 });
 
+it.each([
+  ['relationships/r.yaml', 'relationships:\n  - source: a\n    kind: uses\n    target: *unknown\n', 'MALFORMED_UNIT'],
+  ['elements/x.md', '---\nentity: element-declaration\nidentity: x\nkind: *unknown\n---\n', 'MALFORMED_FRONTMATTER'],
+])('omits the root line for conversion errors in %s', (path, source, code) => {
+  for (const issue of issuesFor(path, source, code)) {
+    expect(issue).toMatchObject({ path, message: expect.stringContaining('Unresolved alias'), repair: { templatePath: expect.any(String) } });
+    expect(issue?.line).toBeUndefined();
+  }
+});
+
 it.each(['model', 'delta'])('offers parseable %s choices when the type is unknown', group => {
   const parse = group === 'model' ? parseSemanticModelFiles : parseSemanticDeltaFiles;
   for (const source of ['', '---\nentity: relationship-kind\nidentity: [oops\n---\nprivate']) {
