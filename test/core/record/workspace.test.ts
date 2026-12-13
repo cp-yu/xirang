@@ -114,14 +114,14 @@ describe('record workspace', () => {
     const created = await createRecord(root, identity, { ...payload(), context: 'change' }, context);
     const raw = created.bytes.toString('utf8').replace('entity:', 'change: [\nentity:');
     await fs.writeFile(created.absolutePath, raw);
-    const expected = { repair: expect.objectContaining({ fragment: 'change: [' }) };
+    const expected = { repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md') }) };
     await expect(listBoundRecords(root, 'example')).rejects.toMatchObject(expected);
     await expect(showRecord(root, identity)).rejects.toMatchObject(expected);
-    const fragments: string[] = [];
+    const templates: string[] = [];
     await listBoundRecords(root, 'example', (_, filename, repair) => {
-      fragments.push(`${filename}:${repair?.fragment}`);
+      templates.push(`${filename}:${path.basename(repair!.templatePath)}`);
     });
-    expect(fragments).toEqual([`${identity}:change: [`]);
+    expect(templates).toEqual([`${identity}:record.md`]);
     await fs.writeFile(created.absolutePath, raw.replace('change: [', 'change: example').replace('decision: accepted', 'decision: ['));
     expect(await listBoundRecords(root, 'example')).toHaveLength(1);
   });

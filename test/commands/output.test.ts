@@ -1224,7 +1224,7 @@ it('writes a complete large archive error to piped JSON stderr in the built CLI'
   expect(report.message).toContain(`delta:${file}:6 [invalid]: UNSUPPORTED_DELTA_FIELD:`);
   expect(report.message.match(/unknown-x/g)).toHaveLength(fields.length);
   expect(report.message.endsWith(JSON.stringify(fields.at(-1)))).toBe(true);
-  expect(report.issues[0].repair.fragment).toBe(`${fields[0]}: true`);
+  expect(report.issues[0].repair.field).toEqual([fields[0]]);
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -1254,8 +1254,8 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
     { args: ['--abandon'], message: /Change name.*non-interactive/i },
     { args: ['--abandon', '--yes'], message: /Change name.*non-interactive/i },
     { args: ['needs-confirmation', '--abandon'], message: /Abandon.*--yes/i },
-    { args: ['needs-confirmation'], message: /1 incomplete goal.*--yes/i },
-    { args: ['needs-confirmation', '--quick'], message: /1 incomplete goal.*--yes/i },
+    { args: ['needs-confirmation'], message: /Invalid or unreadable tasks.md.*--yes/i },
+    { args: ['needs-confirmation', '--quick'], message: /Invalid or unreadable tasks.md.*--yes/i },
   ];
   await createCompleteQualityFixture(root, source);
   for (const { args, message } of cases) {
@@ -1314,7 +1314,7 @@ it('reports only Goals progress on abandonment even when task layout is invalid'
   const abandon = await runCLI(['archive', 'abandon-progress', '--abandon', '--yes', '--json'], { cwd: root });
   expect(abandon.exitCode).toBe(0);
   expect(abandon.stderr.trim().split('\n').map(line => JSON.parse(line))).toMatchObject([
-    { repair: { fragment: '## Notes' } },
+    { repair: { templatePath: expect.stringContaining('tasks.md') } },
     { code: 'ARCHIVE_PROGRESS', message: expect.stringContaining('1/1 goals checked') },
   ]);
 });

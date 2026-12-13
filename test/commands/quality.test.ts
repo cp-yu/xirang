@@ -79,7 +79,7 @@ describe('quality public CLI', () => {
     })]));
     expect(await fs.readFile(file())).toEqual(before);
     for (const result of [first, second]) {
-      expect(result.repair, result.message).toMatchObject({ fragment: broken, agentPrompt: expect.stringContaining('xirang record repair'), template: expect.stringContaining('confirmed-design-record') });
+      expect(result.repair, result.message).toMatchObject({ agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md') });
     }
   });
 

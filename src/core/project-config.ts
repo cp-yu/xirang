@@ -1,10 +1,9 @@
-import { invalidUtf8Line } from './artifact-repair.js';
+import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
 import { extensionNamespaces } from './hooks/manifest.js';
 import { diagnostic } from '../utils/output.js';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { parseDocument, type Document } from 'yaml';
-import { projectRepair, fieldRepair, yamlErrorFragment } from './config-repair.js';
 import type { ArtifactRepair } from './artifact-repair.js';
 import { z } from 'zod';
 import { projectConfigPath } from './project-config-path.js';
@@ -252,6 +251,11 @@ function interpretProjectConfig(raw: Record<string, unknown>): ProjectConfig {
   return config;
 }
 
+function projectRepair() {
+  return artifactRepair('project.yaml',
+    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.');
+}
+
 export function readProjectConfigFile(projectRoot: string) {
   const file = projectConfigPath(projectRoot);
   const issues: ConfigIssue[] = [];
@@ -264,7 +268,7 @@ export function readProjectConfigFile(projectRoot: string) {
     const invalid = invalidUtf8Line(bytes);
     if (invalid) {
       issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', message: 'Expected UTF-8 at line ' + invalid.line,
-        suggestion: 'Check the active configuration file.', repair: projectRepair(invalid.base64, 'base64') });
+        suggestion: 'Check the active configuration file.', repair: projectRepair() });
       return { ...file, config: null, raw, document, source, issues };
     }
     source = bytes.toString('utf8');
@@ -277,12 +281,13 @@ export function readProjectConfigFile(projectRoot: string) {
       suggestion: 'Check the YAML syntax and tags in the project configuration.',
     });
   } catch (error) {
-    const failed = source !== undefined && document ? yamlErrorFragment(source, document, error) : undefined;
+    const offset = document?.errors[0]?.pos[0];
+    const line = source !== undefined && offset !== undefined ? source.slice(0, offset).split(/\r\n?|\n/).length : undefined;
     const reason = error instanceof Error ? error.message : String(error);
     issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '',
-      message: failed?.line ? reason + ' at line ' + failed.line : reason,
+      message: line ? reason + ' at line ' + line : reason,
       suggestion: file.present ? 'Check the active configuration file.' : 'Use xirang setup to create the project configuration.',
-      repair: failed ? projectRepair(failed.fragment, failed.scope) : undefined });
+      repair: source !== undefined ? projectRepair() : undefined });
   }
   const config = isPlainRecord(raw) ? interpretProjectConfig(raw) : null;
   return { ...file, config, raw, document, source, issues };
@@ -318,7 +323,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     const field = parts.join('.');
     const issue: ConfigIssue = { field, message, severity: 'error', code,
       suggestion: 'Check the spelling and supported values with xirang config.',
-      repair: fieldRepair(source, document, parts) };
+      repair: projectRepair() };
     invalidPaths.push(parts);
     issues.push(issue);
     return issue;

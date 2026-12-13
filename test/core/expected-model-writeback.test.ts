@@ -85,16 +85,16 @@ describe('Expected Model text writeback', () => {
     const lines = input.toString('latin1').split('\n');
     const index = lines.findIndex(line => line.includes('\xff'));
     expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_INPUT', diagnostics: [{
-      path: 'stdin', line: index + 1, repair: { scope: 'base64', fragment: Buffer.from(lines[index], 'latin1').toString('base64'),
-        agentPrompt: expect.stringContaining('delta writeback'), template: expect.stringContaining('## Specification') },
+      path: 'stdin', line: index + 1, repair: {
+        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/) },
     }] });
   });
 
   it.each([
-    ['definition: [bad', 4, 'element-declaration'], ['definition: 21', 4, 'element-declaration'], ['### Section:', 7, 'element-declaration'],
-    ['definition: [bad', 4, 'relationship-kind'], ['definition: 21', 4, 'relationship-kind'], ['### Section:', 7, 'relationship-kind'],
+    ['definition: [bad', 5, 'element-declaration'], ['definition: 21', 4, 'element-declaration'], ['### Section:', 7, 'element-declaration'],
+    ['definition: [bad', 5, 'relationship-kind'], ['definition: 21', 4, 'relationship-kind'], ['### Section:', 7, 'relationship-kind'],
   ] as const)('identifies stdin and the retry command for %s at line %i with %s', async (fragment, line, entity) => {
-    const text = ['---', 'entity: ' + entity, 'identity: item', line === 4 ? fragment : 'definition: valid',
+    const text = ['---', 'entity: ' + entity, 'identity: item', line <= 5 ? fragment : 'definition: valid',
       '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
     const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
     const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
@@ -104,7 +104,7 @@ describe('Expected Model text writeback', () => {
     const { code, diagnostics } = JSON.parse(result.stderr);
     expect(code).toBe('INVALID_INPUT');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
-      fragment, template: expect.stringContaining('## Specification'), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
+      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
     }) }));
   });
 
@@ -173,11 +173,11 @@ describe('Expected Model text writeback', () => {
     const response = JSON.parse(result.stderr);
     expect(response.code).toBe('INVALID_TARGET');
     const issue = response.diagnostics.find((item: { code: string }) => item.code === code);
-    expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: { fragment,
-      template: expect.stringContaining('## Specification'), agentPrompt: expect.stringContaining('xirang delta writeback') } });
+    expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: {
+      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
     expect.soft(issue).not.toHaveProperty('source', 'delta');
     const task = response.diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
-    expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { fragment: legacy, template: expect.stringContaining('## Goals') } });
+    expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { templatePath: expect.stringContaining('tasks.md') } });
     expect(task.repair.agentPrompt).not.toContain('delta writeback');
   });
 
@@ -413,7 +413,7 @@ describe('Expected Model text writeback', () => {
       const invalid = Buffer.concat([Buffer.from('---\nentity: element-declaration\n---\n'), Buffer.from([255])]);
       await expect(writebackExpectedModel(root, 'demo', relativePath, invalid)).rejects.toMatchObject({
         code: 'INVALID_INPUT', diagnostics: [{ path: 'stdin', line: 4, repair: {
-          fragment: '/w==', template: expect.stringContaining(marker),
+          templatePath: expect.stringContaining(marker === 'relationships:' ? 'relationship.yaml' : marker.slice(8) + '.md'),
         } }],
       });
       expect(await fs.readFile(path.join(directory, relativePath), 'utf8')).toBe(files[relativePath as keyof typeof files]);

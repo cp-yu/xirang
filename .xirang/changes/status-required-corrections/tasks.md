@@ -10,10 +10,12 @@
   - Contract: `task-decomposition` / Section "Checks 是任务进度源"
   - Contract: `apply` / Section "遵循现有 Tasks 安排"
   - Contract: `apply-workflow` / Section "Apply Phase 0 SHALL 执行 pending Checks"
-  - Verify: 形成与实施工作面共用任务语法，旧分类不再被接受；修正可不写验证字段而不减免实际取证。
+  - Verify: 形成与实施工作面共用任务语法，旧分类被拒绝并给出可靠位置和模板获取方式；修正可不写验证字段而不减免实际取证。
 
 - [x] G2: 使推进状态如实区分待办、完成与跳过
+  - Contract: `change-closure` / Section "收束模式与授权"
   - Contract: `change-archive` / Section "Business Logic"
+  - Contract: `change-archive` / Section "Key Acceptance Cases"
   - Contract: `status-command` / Section "Status command exits gracefully when no changes exist"
   - Contract: `status-command` / Section "Existing status validation behavior is preserved"
   - Contract: `status-command` / Section "不读取 Quality 的制品状态"
@@ -51,7 +53,7 @@
   - Contract: `list-command` / Section "Business Logic"
   - Contract: `list-command` / Section "Edge Cases and Exception Handling"
   - Contract: `list-command` / Section "Key Acceptance Cases"
-  - Verify: 旧的单组完成推断和子项重复计数不再发生；分组进度、活动列表、归档提示和质量概况不互相冒充。重组后保留空查询、制品依赖、创建及排序行为。
+  - Verify: 旧的单组完成推断和子项重复计数不再发生；分组进度、活动列表、归档提示和质量概况不互相冒充。重组后保留空查询、制品依赖、创建及排序行为。清单无效不能因零待办免除交付确认，显式确认不豁免其他条件，放弃仍只确认一次。
 
 - [x] G3: 将每次 Review 委派和独立核查固定到实际受审快照
   - Contract: `apply` / Section "送审前按保证自查"
@@ -126,11 +128,13 @@
   - Contract: `apply-quality-integration` / Section "Business Logic"
   - Verify: 实施前基线、澄清、后续交付与实际优化起点不混用；独立检查、真实结果和收齐意见的判断在恢复后仍成立。
 
-- [x] G6: 让实际解析失败携带可用的修复依据
+- [ ] G6: 让 Agent 依据可靠诊断按需取得原文和模板并验证修复结果
+  - Contract: `project.root` / Section "CLI 与运行时 Agent 的分工"
+  - Contract: `cli` / Section "Key Acceptance Cases"
   - Contract: `agent` / Section "按授权修复表达"
   - Contract: `cli` / Section "统一结果与诊断通道"
   - Contract: `cli` / Section "按现行格式诊断制品"
-  - Verify: 覆盖受支持源制品及其跨入口投影，正常查询和非格式缺口不出现修复材料，不迁移旧内容；输出渠道和权限保持。
+  - Verify: 各入口保留可信位置，不泄露无关内容或内联完整模板。跨平台可取得同源模板，调用者保留 stdin。正常查询和非格式缺口不附修复材料。一次性比较 Agent 实际修复、保留原意、无法判断时询问及交互和返工成本。
 
 - [x] G7: 允许在原意与历史可核实的前提下受控修复 Record
   - Contract: `cli` / Section "按现行格式诊断制品"
@@ -148,7 +152,7 @@
   - Contract: `design-record-operations` / Section "Business Logic"
   - Contract: `design-record-operations` / Section "Edge Cases and Exception Handling"
   - Contract: `design-record-operations` / Section "Key Acceptance Cases"
-  - Verify: 损坏记录不再只能停留在报错；原件变化或校验失败不被覆盖，修复不产生重新确认。局部更新、绑定、漂移与平台路径隔离保持。
+  - Verify: 可受控读取损坏原件并按需获取对应模板；原件变化或校验失败不被覆盖，修复不产生重新确认。局部更新、绑定、漂移与平台路径隔离保持。
 
 - [x] G8: 让项目配置按当前格式工作而不被更新操作改写
   - Contract: `agent` / Section "按用户意图修改项目配置"
@@ -176,7 +180,7 @@
   - Contract: `project-config-loading` / Section "Key Acceptance Cases"
   - Contract: `config-command` / Section "Business Logic"
   - Contract: `config-command` / Section "Edge Cases and Exception Handling"
-  - Verify: 版本要求和自动迁移不再出现；配置读取、初始化、受管刷新与错误修复提示在双扩展名和不同平台下保持一致，不擅改用户数据。
+  - Verify: 版本要求和自动迁移不再出现；配置读取、初始化、受管刷新与错误修复提示在双扩展名和不同平台下保持一致，配置损坏时仍可取得模板，不擅改用户数据。
 
 ## Required Corrections
 
@@ -262,3 +266,5 @@
 - [x] [code_fix] 候选编译发现写回目标的 Contract 格式错误时，按 stdin 原文定位 Section 或验收案例，给出完整目标模板和受控写回用法。
 - [x] [code_fix] 写回校验为任务清单错误保留 tasks.md 路径，混合错误仍各自指向真实来源。
 - [x] [code_fix] 写回按实际目标选择诊断类型，忽略的声明编辑不改变解码、解析或候选校验的模板和原文定位。
+- [x] [code_fix] 无效任务清单必须经明确确认才能交付，--yes 保留警告且不豁免其他门禁。
+- [x] [code_fix] 格式错误按已有证据报告位置并提供模板获取方式，避免回显无关 YAML 合并字段和输入正文。

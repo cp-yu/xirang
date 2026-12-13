@@ -1,7 +1,7 @@
 import { validateCandidateSemanticModel } from '../../../src/core/candidate/validator.js';
 import { formalBaselineDiagnostics } from '../../../src/core/model/formal-state.js';
 import { describe, expect, it } from 'vitest';
-import { promises as fs } from 'node:fs';
+import { promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseSemanticModel, parseSemanticModelFiles } from '../../../src/core/model/parser.js';
 import { serializeSemanticModel } from '../../../src/core/model/serializer.js';
@@ -80,8 +80,9 @@ describe('business specification 4+N', () => {
       validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))]) {
       const issue = issues.find(item => item.code === code);
       expect(issue).toMatchObject({ path: 'elements/inventory.md', line: source.split('\n').findIndex(line => line.trim() === marker) + 1,
-        repair: { fragment: marker, agentPrompt: expect.any(String), template: expect.stringContaining('#### Acceptance Case:') } });
-      expect(diagnostics(issue!.repair!.template.slice(issue!.repair!.template.indexOf('## Specification')))).toEqual([]);
+        repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining('model-business-element.md') } });
+      const template = readFileSync(issue!.repair!.templatePath, 'utf8');
+      expect(diagnostics(template.slice(template.indexOf('## Specification')))).toEqual([]);
     }
   });
 
@@ -93,7 +94,7 @@ describe('business specification 4+N', () => {
     const lines = units[3][1].split('\n');
     for (const [code, marker] of [['DUPLICATE_SECTION_NAME', '### Section: Business Logic'],
       ['EMPTY_BUSINESS_SECTION', '### Section: Business Logic'], ['DUPLICATE_ACCEPTANCE_CASE_NAME', '#### Acceptance Case: 库存不足']]) {
-      expect(issues.find(issue => issue.code === code)).toMatchObject({ line: lines.lastIndexOf(marker) + 1, repair: { fragment: marker } });
+      expect(issues.find(issue => issue.code === code)).toMatchObject({ line: lines.lastIndexOf(marker) + 1, repair: { templatePath: expect.any(String) } });
     }
   });
 
@@ -103,7 +104,6 @@ describe('business specification 4+N', () => {
   ])('locates prose failures after a %s example in single, bulk and Change validation', async (start, end, rule, code) => {
     const marker = '### Section: Business Logic';
     const example = [start, marker, 'Example only', end].join('\n');
-    const excerpt = [marker, rule].filter(Boolean).join('\r\n');
     const body = [contract.slice(0, contract.indexOf(marker)), example, '', marker, rule,
       contract.slice(contract.indexOf('### Section: Edge'))].join('\n').replaceAll('\n', '\r\n');
     const project = await createProject(body);
@@ -121,10 +121,10 @@ describe('business specification 4+N', () => {
       checks.push(issues.find((item: { message: string }) => item.message.startsWith('Section "Business Logic":')));
     }
     for (const [index, issue] of checks.entries()) {
-      expect.soft(issue).toMatchObject({ line: lineOf(index ? source : delta), repair: { fragment: excerpt, scope: 'uncertain' } });
+      expect.soft(issue).toMatchObject({ line: lineOf(index ? source : delta), repair: { templatePath: expect.any(String) } });
     }
     if (!rule) expect(compiled.diagnostics.find(issue => issue.code === 'EMPTY_BUSINESS_SECTION')).toMatchObject({
-      line: lineOf(delta), repair: { fragment: marker },
+      line: lineOf(delta), repair: { templatePath: expect.any(String) },
     });
   });
 
@@ -136,7 +136,7 @@ describe('business specification 4+N', () => {
     const line = files(body)[3][1].split('\n').findIndex(line => line.startsWith('  ### Section:')) + 1;
     expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({
       line, message: expect.stringContaining('Section must contain SHALL'),
-      repair: expect.objectContaining({ fragment: excerpt, scope: 'uncertain' }),
+      repair: expect.objectContaining({ templatePath: expect.any(String) }),
     }));
   });
 
@@ -146,7 +146,7 @@ describe('business specification 4+N', () => {
     for (const issues of [formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
       validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))]) {
       expect(issues.find(item => item.code === 'INVALID_IDENTITY')).toMatchObject({ path: 'elements/any.md', line: 3,
-        repair: { fragment: 'identity: bad name', template: expect.any(String) } });
+        repair: { field: ['identity'], templatePath: expect.any(String) } });
       expect(issues.some(item => item.message.includes('absent') && !item.repair)).toBe(true);
     }
   });
@@ -162,7 +162,7 @@ describe('business specification 4+N', () => {
       const result = await runCLI(['arch', ...args], { cwd: project });
       expect(result.exitCode).toBe(1);
       expect(result.stderr, args[0]).toContain('elements/inventory.md:2');
-      expect(result.stderr).toContain('/w==');
+      expect(result.stderr).not.toContain('/w==');
     }
   });
 
@@ -229,7 +229,7 @@ describe('business specification 4+N', () => {
     expect(invalid.valid).toBe(false);
     expect(invalid.diagnostics).toContainEqual(expect.objectContaining({
       code: 'MISSING_BUSINESS_SECTION', identity: 'inventory#Key Acceptance Cases', path: 'elements/cases/inventory.md',
-      repair: expect.objectContaining({ fragment: '### Section: Key Acceptance Cases' }),
+      repair: expect.objectContaining({ templatePath: expect.any(String) }),
     }));
   });
 
@@ -276,7 +276,7 @@ describe('business specification 4+N', () => {
         expect(result.stdout).toBe('');
         expect(result.stderr).toContain('MISSING_BUSINESS_SECTION');
         expect(result.stderr).toContain('"agentPrompt"');
-        expect(result.stderr).toContain('"fragment"');
+        expect(result.stderr).toContain('"templatePath"');
       }
     }
   });
@@ -287,11 +287,10 @@ describe('business specification 4+N', () => {
     expect(result.exitCode).toBe(1);
     const issue = JSON.parse(result.stderr).issues.find((item: { identity?: string }) => item.identity === 'inventory#Business Logic');
     expect(issue.path).toBe('elements/inventory.md');
-    expect(issue.repair).toMatchObject({ fragment: '## Specification', scope: 'uncertain' });
+    expect(issue.repair).toMatchObject({ templatePath: expect.any(String) });
     expect(issue.message).toContain('model/business-specification.md');
-    expect(issue.message).toContain('## Specification');
-    expect(issue.message).toContain('### Section: Business Logic');
-    expect(issue.message).toContain('#### Acceptance Case:');
+    expect(issue.message).not.toContain('## Specification');
+    expect(await fs.readFile(issue.repair.templatePath, 'utf8')).toContain('#### Acceptance Case:');
   });
 
   it('exposes the format to Agents through outline and query', async () => {

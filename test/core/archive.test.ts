@@ -654,7 +654,7 @@ git:
       const formal = path.join(tempDir, '.xirang', 'model', unit);
       const before = await fs.readFile(formal);
 
-      await expect(archiveCommand.execute(name, { quick: true, yes: true })).rejects.toThrow(`delta:${unit}:2 [existing.id]: MISSING_OPERATION`);
+      await expect(archiveCommand.execute(name, { quick: true, yes: true })).rejects.toThrow(`delta:${unit} [existing.id]: MISSING_OPERATION`);
       await expect(fs.readFile(formal)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
@@ -1168,6 +1168,31 @@ git:
       await archiveCommand.execute(name, { quick: true });
       expect((await import('@inquirer/prompts')).confirm).not.toHaveBeenCalled();
       await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it.each([true, false])('requires confirmation for invalid goals even with zero pending (quick=%s)', async quick => {
+      const name = 'invalid-goals';
+      const dir = await writeSemanticArchiveFixture(name);
+      if (!quick) await writeFreshQualityRecord(dir);
+      const before = await readSyncModelTree(tempDir);
+      const terminal = vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
+      try {
+        for (const tasks of [
+          COMPLETED_TASKS.replace('[x]', '[-]'),
+          COMPLETED_TASKS + '  - [ ] Still pending\n',
+          COMPLETED_TASKS + '- [ ] G02: Pending\n',
+        ]) {
+          await fs.writeFile(path.join(dir, 'tasks.md'), tasks);
+          await expect(archiveCommand.execute(name, { quick })).rejects.toThrow(/invalid.*--yes/i);
+          await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
+          await expect(fs.readFile(path.join(dir, 'tasks.md'), 'utf8')).resolves.toBe(tasks);
+        }
+        await archiveCommand.execute(name, { quick, yes: true });
+        expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/invalid.*completion.*--yes/i));
+        await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+      } finally {
+        terminal.mockRestore();
+      }
     });
 
     it('should warn about incomplete tasks', async () => {
@@ -1692,6 +1717,18 @@ git:
       const archiveDir = path.join(tempDir, '.xirang', 'changes', 'archive');
       const archives = await fs.readdir(archiveDir);
       expect(archives[0]).toContain(change1);
+    });
+
+    it('keeps the model and active Change when the invalid skip is not confirmed', async () => {
+      const { confirm } = await import('@inquirer/prompts');
+      const dir = await writeSemanticArchiveFixture('invalid-skip');
+      await fs.writeFile(path.join(dir, 'tasks.md'), COMPLETED_TASKS.replace('[x]', '[-]'));
+      const before = await readSyncModelTree(tempDir);
+      vi.mocked(confirm).mockResolvedValueOnce(false);
+      await archiveCommand.execute('invalid-skip', { quick: true });
+      expect(confirm).toHaveBeenCalledWith({ message: expect.stringMatching(/invalid.*completion/i), default: false });
+      await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
+      await fs.access(dir);
     });
 
     it('should use confirm prompt for task warnings', async () => {

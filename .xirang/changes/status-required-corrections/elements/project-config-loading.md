@@ -28,7 +28,7 @@ definition: "项目配置是单个息壤项目的配置读取与使用契约。�
 
 #### 只读配置校验
 
-`xirang config check` SHALL 对可正常解析和转换的项目配置继续按现有规则校验字段与引用。YAML 解析或转换失败时报告 `CONFIG_UNREADABLE`，不从损坏内容恢复有效字段或推断引用，不追加基于推断的 `CONFIG_REFERENCE_UNREADABLE`。校验不修改配置，格式错误随附共同修复提示和当前模板。
+`xirang config check` SHALL 对可正常解析和转换的项目配置继续按现有规则校验字段与引用。YAML 解析或转换失败时报告 `CONFIG_UNREADABLE`，不从损坏内容恢复有效字段或推断引用，不追加基于推断的 `CONFIG_REFERENCE_UNREADABLE`。校验不修改配置，格式错误随附简短修复提示和当前模板获取方式。
 
 项目配置读取与校验 SHALL 保留解析告警及各自适用的字段和引用诊断，JSON 模式下诊断经结构化 stderr 输出。YAML 转换成功时，不转发 YAML 库关于集合键转为字符串的提示，不为该提示拦截 Node 进程全局告警通道。
 
@@ -73,7 +73,7 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 | git.isolation 非法 | 告警并回退 ask |
 | merge.strategy 非法或 branch.deleteAfterArchive 非布尔 | 分别告警并回退 no-ff 或 false |
 | definitionDepth 负数或非整数 | 告警并回退 2；其他合法字段可用 |
-| 不兼容的历史字段 | 格式错误，报告原文和修复材料，不当作缺省；其他可独立检查字段仍校验 |
+| 不兼容的历史字段 | 格式错误，报告可定位的字段、原因和修复材料，不当作缺省；其他可独立检查字段仍校验 |
 | context 查询失败 | 报告失败，不声称已加载，也不阻断获取诊断或编辑指导 |
 
 加载 SHALL 忽略 profile、workflows、delivery、propose、optimization 及其子项；前三者给出可操作警告，propose 静默忽略。git.autoCommit、git.archive.commitMessage.convention、git.merge.commitMessage.convention、git.commitMessage.boundary、git.commitMessage.archive、git.commitMessage.merge 告警并省略，提示改用 git.commitGuide；stageRules、rules 与 apply.defaultIsolation 不作为忽略项或别名，按不兼容输入报错；configVersion 不是配置字段，按未知字段规则诊断，不解释其值；git.merge.messageFrom 不进入有效值。普通读取不改写磁盘，check 对明确忽略名单逐项警告并建议删除，仅有此类问题且其他配置合法时退出 0。

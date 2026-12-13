@@ -646,7 +646,7 @@ export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnost
         if (origin === 'delta' && issue.omittedOwner.entity === 'element-declaration' && split.data.operation === undefined) issue.declarationContextOnly = true;
       }
       if (hasContractNotation(split, content)) issue.entity = 'element-declaration';
-      issue.repair = undecodableModelRepair(issue, invalid.base64, origin === 'delta');
+      issue.repair = undecodableModelRepair(issue, origin === 'delta');
       if (!diagnostics) throw new ArtifactError(`${file}: ${issue.code}: ${issue.message}`, [issue]);
       diagnostics.push(issue);
       continue;

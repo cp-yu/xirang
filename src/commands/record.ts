@@ -6,7 +6,7 @@ import { formatArtifactRepair, type ArtifactRepair } from '../core/artifact-repa
 import { normalizeLineEndings, readYamlDocument } from '../core/model/frontmatter.js';
 import { recordFormatError } from '../core/record/diagnostics.js';
 import { classifyBaselineDrift } from '../core/record/baseline.js';
-import { decodeRecord, normalizeRecordPayload, RecordDocumentError, recordTemplate } from '../core/record/document.js';
+import { decodeRecord, normalizeRecordPayload, RecordDocumentError } from '../core/record/document.js';
 import { compareStructure, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
 import { readRecordSemanticContext } from '../core/record/validator.js';
 import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord } from '../core/record/workspace.js';
@@ -27,7 +27,7 @@ async function readInput(from?: string): Promise<Buffer> {
 async function withInput<T>(kind: 'create' | 'update', from: string | undefined, action: (value: unknown) => Promise<T>) {
   const location = from ?? 'stdin';
   const source = decodeRecord(await readInput(from), location, kind);
-  const malformed = (error: unknown) => recordFormatError(error, source, location, recordTemplate(kind), `Use xirang record ${kind} <filename> --from <path>.`);
+  const malformed = (error: unknown) => recordFormatError(error, source, location, 'record-' + kind + '.yaml', `Use xirang record ${kind} <filename> --from <path>.`);
   let input: unknown;
   try { input = readYamlDocument(normalizeLineEndings(source), location).toJS(); }
   catch (error) { throw malformed(error); }

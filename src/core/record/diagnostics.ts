@@ -1,4 +1,4 @@
-import { yamlEvidence } from '../yaml-diagnostic.js';
+import { yamlLine } from '../yaml-diagnostic.js';
 import { artifactRepair, type ArtifactRepair } from '../artifact-repair.js';
 
 type RecordPath = (string | number)[];
@@ -25,13 +25,11 @@ export function recordFormatError(
   startLine = 1, endLine?: number,
 ): RecordDocumentError {
   const error = cause instanceof RecordDocumentError ? cause : new RecordDocumentError('MALFORMED_DOCUMENT', (cause as Error).message);
-  const lines = raw.split(/(?<=\n)|(?<=\r)(?!\n)/);
-  const section = lines.slice(startLine - 1, endLine).join('');
-  const evidence = yamlEvidence(section, error.field, { record: true });
-  const line = Math.min(startLine + evidence.line - 1, lines.length);
-  const message = error.message.replace(/ at line \d+, column \d+:[\s\S]*$/, '');
-  const mapping = evidence.rootEndLine !== undefined ? ' (root mapping, lines ' + line + '–' + (startLine + evidence.rootEndLine - 1) + ')' : '';
-  error.message = `${location}:${line}${mapping}: ${message}`;
-  error.repair = artifactRepair(evidence.fragment, template, usage, evidence.uncertain ? 'uncertain' : undefined);
+  const section = raw.replace(/\r\n?/g, '\n').split('\n').slice(startLine - 1, endLine).join('\n');
+  const offset = (cause as { pos?: number[] })?.pos?.[0];
+  const line = yamlLine(section, error.field, offset);
+  const at = line ? location + ':' + (startLine + line - 1) : location;
+  error.message = at + ': ' + error.message;
+  error.repair = artifactRepair(template, usage, error.field);
   return error;
 }

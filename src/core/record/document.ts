@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
 import { validateChangeName } from '../../utils/change-utils.js';
-import { yamlEvidence } from '../yaml-diagnostic.js';
 import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
@@ -198,8 +197,9 @@ export function recordTemplate(kind: 'create' | 'update' | 'document'): string {
 export function decodeRecord(bytes: Buffer, location: string, kind: 'create' | 'update' | 'document' = 'document'): string {
   const invalid = invalidUtf8Line(bytes);
   if (!invalid) return bytes.toString('utf8');
-  const error = new RecordDocumentError('INVALID_RECORD_ROUTING', `${location}:${invalid.line}: Record must be valid UTF-8 (source line in base64)`);
-  error.repair = artifactRepair(invalid.base64, recordTemplate(kind), kind === 'document' ? REPAIR_USAGE : `Use xirang record ${kind} <filename> --from <path>.`, 'base64');
+  const error = new RecordDocumentError('INVALID_RECORD_ROUTING', `${location}:${invalid.line}: Record must be valid UTF-8`);
+  error.repair = kind === 'document' ? artifactRepair('record.md', REPAIR_USAGE)
+    : artifactRepair('record-' + kind + '.yaml', 'Use xirang record ' + kind + ' <filename> --from <path>.');
   throw error;
 }
 
@@ -211,10 +211,10 @@ function readHeader(content: string, location: string) {
   } catch (error) {
     const lines = normalizeLineEndings(content).split('\n');
     const { closing: delimiter, damaged: marker } = frontmatterDelimiters(lines);
-    const template = recordTemplate('document');
+    const template = 'record.md';
     if (marker) {
       const failure = new RecordDocumentError('MALFORMED_DOCUMENT', location + ':' + marker.line + ': ' + (error as Error).message);
-      failure.repair = artifactRepair(marker.fragment, template, REPAIR_USAGE, 'uncertain');
+      failure.repair = artifactRepair(template, REPAIR_USAGE);
       throw failure;
     }
     if (lines[0] !== '---') throw recordFormatError(error, content, location, template, REPAIR_USAGE, 1, 1);
@@ -222,7 +222,7 @@ function readHeader(content: string, location: string) {
       const body = lines.findIndex(line => /^schemaVersion:/.test(line));
       if (body > 0) throw recordFormatError(error, content, location, template, REPAIR_USAGE, body + 1, body + 1);
       const failure = new RecordDocumentError('MALFORMED_DOCUMENT', location + ': ' + (error as Error).message);
-      failure.repair = artifactRepair(undefined, template, REPAIR_USAGE);
+      failure.repair = artifactRepair(template, REPAIR_USAGE);
       throw failure;
     }
     throw recordFormatError(error, content, location, template, REPAIR_USAGE, 2, delimiter);
@@ -242,10 +242,7 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
     const index = markerIndex >= 0 && closing >= 0 ? closing : opening;
     const at = index < 0 ? location : location + ':' + (bodyStartLine + index);
     const error = new RecordDocumentError('MALFORMED_DOCUMENT', at + ': Missing Semantic Model baseline block');
-    const line = lines[index];
-    const fragment = line?.startsWith('modelState:') ? yamlEvidence(line, ['modelState']).fragment
-      : line?.startsWith(BASELINE_OPEN) ? BASELINE_OPEN : line?.trimEnd();
-    error.repair = artifactRepair(fragment, recordTemplate('document'), REPAIR_USAGE, fragment ? 'uncertain' : undefined);
+    error.repair = artifactRepair('record.md', REPAIR_USAGE);
     throw error;
   }
   const payloadYaml = body.slice(0, markerIndex);
@@ -255,14 +252,14 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
     payload = normalizeRecordPayload(readYamlDocument(payloadYaml).toJS());
     if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound', 'context');
   } catch (error) {
-    throw recordFormatError(error, content, location, recordTemplate('document'), REPAIR_USAGE, bodyStartLine, markerLine - 1);
+    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, markerLine - 1);
   }
   const baselineYaml = body.slice(markerIndex + marker.length, -close.length);
   try {
     const baseline = parseBaseline(readYamlDocument(baselineYaml).toJS());
     return { metadata, payload, baseline };
   } catch (error) {
-    throw recordFormatError(error, content, location, recordTemplate('document'), REPAIR_USAGE, markerLine + 1, markerLine + baselineYaml.split('\n').length);
+    throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, markerLine + 1, markerLine + baselineYaml.split('\n').length);
   }
 }
 

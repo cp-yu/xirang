@@ -419,12 +419,12 @@ describe('Candidate validation', () => {
     const result = await validateCandidate(root);
     const errors = result.diagnostics.filter(item => item.code === 'NON_UTF8_UNIT_CONTENT');
     expect(errors).toMatchObject([
-      { path: file, line: 2, repair: { fragment: '/w==' } },
-      { path: file, source: 'formal', line: 3, repair: { fragment: '/g==' } },
+      { path: file, line: 2, repair: { templatePath: expect.stringContaining('model.md') } },
+      { path: file, source: 'formal', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
     ]);
     const text = await runCLI(['candidate', 'validate'], { cwd: root });
     const promotion = await promoteCandidate(root, digest).catch((error: Error) => error.message);
-    for (const message of ['candidate:elements/project.root.md:2', 'formal:elements/project.root.md:3', '/w==', '/g==']) {
+    for (const message of ['candidate:elements/project.root.md:2', 'formal:elements/project.root.md:3', 'model.md']) {
       expect(text.stderr).toContain(message);
       expect(formatCandidateValidation(result)).toContain(message);
       expect(promotion).toContain(message);
@@ -441,7 +441,7 @@ describe('Candidate validation', () => {
       await fs.writeFile(path.join(candidate, unit), '---\n' + header + '\r\n---');
       const issues = (await validateCandidate(root)).diagnostics.filter(issue => issue.path === unit);
       expect(issues.map(issue => issue.code)).toEqual(['FINAL_NEWLINE', 'LINE_ENDING_LF']);
-      for (const issue of issues) expect(issue.repair?.template).toContain('entity: relationship-kind');
+      for (const issue of issues) expect(issue.repair?.templatePath).toContain('model-relationship-kind.md');
     },
   );
 
@@ -466,51 +466,48 @@ describe('Candidate validation', () => {
     const input = code === 'UTF8_BOM' ? value + source : code === 'UNICODE_NFC' ? source.replace('validation', value) : source.trimEnd() + value;
     await fs.writeFile(file, input);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
-    expect(issue?.repair).toMatchObject({ fragment: expect.any(String), agentPrompt: expect.any(String), template: expect.any(String) });
-    expect(input).toContain(issue!.repair!.fragment);
-    expect(inspectCanonicalText(Buffer.from(issue!.repair!.template))).toEqual([]);
+    expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
+    expect(inspectCanonicalText(await fs.readFile(issue!.repair!.templatePath))).toEqual([]);
     expect(await fs.readFile(file, 'utf8')).toBe(input);
   });
 
   it.each([
-    ['LINE_ENDING_LF', 'scope\r\n', '\r\n'], ['TRAILING_WHITESPACE', 'scope  \n', '  '],
-    ['FINAL_NEWLINE', 'scope', 'scope'], ['UTF8_BOM', '\uFEFFscope\n', '\uFEFF'],
-    ['UNICODE_NFC', 'e\u0301\n', 'e\u0301'], ['UTF8_REQUIRED', 'scope\n\xff\n', '/w=='],
-  ])('retains build.md repair evidence for %s', async (code, source, fragment) => {
+    ['LINE_ENDING_LF', 'scope\r\n'], ['TRAILING_WHITESPACE', 'scope  \n'],
+    ['FINAL_NEWLINE', 'scope'], ['UTF8_BOM', '\uFEFFscope\n'],
+    ['UNICODE_NFC', 'e\u0301\n'], ['UTF8_REQUIRED', 'scope\n\xff\n'],
+  ])('retains build.md repair evidence for %s', async (code, source) => {
     const file = path.join(candidate, 'build.md');
     const bytes = Buffer.from(source, code === 'UTF8_REQUIRED' ? 'latin1' : 'utf8');
     await fs.writeFile(file, bytes);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
-    expect(issue?.repair).toMatchObject({ fragment, agentPrompt: expect.any(String), template: expect.stringMatching(/scope/i) });
-    expect(inspectCanonicalText(Buffer.from(issue!.repair!.template))).toEqual([]);
+    expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('build.md') });
+    expect(inspectCanonicalText(await fs.readFile(issue!.repair!.templatePath))).toEqual([]);
     if (code === 'UTF8_REQUIRED') {
       expect(issue?.location).toEqual({ line: 2, column: 1, offset: 6 });
-      expect(issue?.repair?.scope).toBe('base64');
+      expect(issue?.repair).not.toHaveProperty('fragment');
     }
     expect(await fs.readFile(file)).toEqual(bytes);
   });
 
   it.each([
-    ['scope\rnext', 'FINAL_NEWLINE', 2, 5, 10, 'next'],
-    ['scope\rnext  \n', 'TRAILING_WHITESPACE', 2, 5, 10, '  '],
-    ['甲\r\nnext\re\u0301\n', 'UNICODE_NFC', 3, 1, 10, 'e\u0301'],
-  ] as const)('locates canonical failures after bare CR in %j', async (source, code, line, column, offset, fragment) => {
+    ['scope\rnext', 'FINAL_NEWLINE', 2, 5, 10],
+    ['scope\rnext  \n', 'TRAILING_WHITESPACE', 2, 5, 10],
+    ['甲\r\nnext\re\u0301\n', 'UNICODE_NFC', 3, 1, 10],
+  ] as const)('locates canonical failures after bare CR in %j', async (source, code, line, column, offset) => {
     await fs.writeFile(path.join(candidate, 'build.md'), source);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
-    expect(issue).toMatchObject({ location: { line, column, offset }, repair: { fragment } });
+    expect(issue).toMatchObject({ location: { line, column, offset }, repair: { templatePath: expect.stringContaining('build.md') } });
   });
 
   it.each([
-    ['scope\r\nnext\r', '\r'], ['scope\r', '\r'], ['scope\n\r\n\r', '\n\r\n\r'],
-    ['scope\n\n', '\n\n'], ['\r\r', '\r\r'], ['scope\rnext', 'next'], ['', undefined],
-  ])('retains final newline evidence across Candidate files for %j', async (source, fragment) => {
+    'scope\r\nnext\r', 'scope\r', 'scope\n\r\n\r', 'scope\n\n', '\r\r', 'scope\rnext', '',
+  ])('retains final newline evidence across Candidate files for %j', async (source) => {
     const files = ['build.md', 'elements/project.root.md', 'metamodel/k.md', 'relationships/r.yaml', 'views/v.md'];
     for (const file of files) await fs.writeFile(path.join(candidate, file), source);
     const { diagnostics } = await validateCandidate(root);
     for (const file of files) {
       const issue = diagnostics.find(item => item.path === file && item.code === 'FINAL_NEWLINE');
-      expect(issue?.repair, file).toMatchObject({ agentPrompt: expect.any(String), template: expect.any(String) });
-      expect.soft(issue?.repair?.fragment, file).toBe(fragment);
+      expect(issue?.repair, file).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
       if (source === 'scope\r\nnext\r') expect(issue?.location).toEqual({ line: 3, column: 1, offset: 12 });
     }
   });

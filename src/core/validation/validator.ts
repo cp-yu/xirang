@@ -79,7 +79,7 @@ export class Validator {
         const requirement = text ? VALIDATION_MESSAGES.SECTION_NO_SHALL : VALIDATION_MESSAGES.SECTION_EMPTY;
         const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
         issues.push({ level: 'ERROR', path: unitPath, identity,
-          [DIAGNOSTIC_CONTRACT]: { business, section: section.name, occurrence, prose: true },
+          [DIAGNOSTIC_CONTRACT]: { business, section: section.name, occurrence },
           message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
       }
       if (section.body.length > MAX_SECTION_TEXT_LENGTH) {

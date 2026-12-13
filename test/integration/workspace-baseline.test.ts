@@ -105,15 +105,14 @@ it('rejects undecodable tasks before assigning or recording regular and early Re
   const commit = (await git(['rev-parse', 'HEAD'])).stdout.trim();
   const detached = path.join(temporary, 'early');
   await git(['worktree', 'add', '-q', '--detach', detached]);
-  const fragment = Buffer.from('  - Verify: \xff', 'latin1').toString('base64');
-  const expected = expect.objectContaining({ stderr: expect.stringContaining(fragment) });
+  const expected = expect.objectContaining({ stderr: expect.stringMatching(/repair-templates.*tasks.md/) });
   await expect(run(full())).rejects.toEqual(expected);
   await expect(run([...review, '--kind', 'incremental', '--project-root', detached, '--early-partial', '--goals', 'G1'], detached)).rejects.toEqual(expected);
   const before = await fs.readFile(path.join(root, quality));
   await expect(submit({ ...reviewContext, commit })).rejects.toEqual(expected);
   expect(await fs.readFile(path.join(root, quality))).toEqual(before);
   await commitTasks('');
-  await expect(run(full())).rejects.toThrow(/Current template/);
+  await expect(run(full())).rejects.toThrow(/Template:/);
 }, 30000);
 
 it('uses the detached commit for selection and writeback even after integration has its own open correction', async () => {

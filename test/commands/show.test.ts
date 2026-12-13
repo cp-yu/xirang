@@ -58,13 +58,12 @@ describe('top-level show command', () => {
     await fs.writeFile(path.join(changesDir, 'demo', file), Buffer.from('first\r\nbad\xff\nprivate', 'latin1'));
     const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-    const repair = { scope: 'base64', fragment: Buffer.from('bad\xff', 'latin1').toString('base64'),
-      agentPrompt: expect.any(String), template: expect.any(String) };
+    const repair = { agentPrompt: expect.any(String), templatePath: expect.stringContaining(file) };
     expect(JSON.parse(result.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
     if (file === 'proposal.md') {
       const plain = await runCLI(['show', 'demo'], { cwd: testDir });
       expect(plain).toMatchObject({ exitCode: 1, stdout: '' });
-      expect(plain.stderr).toContain(repair.fragment);
+      expect(plain.stderr).toContain(JSON.parse(result.stderr).issues[0].repair.templatePath);
       const summary = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
       expect(JSON.parse(summary.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
     }
@@ -77,13 +76,13 @@ describe('top-level show command', () => {
     await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
     const text = await runCLI(args, { cwd: testDir });
     expect(text.stderr).toContain('proposal.md:3');
-    expect(text.stderr).toContain('Source (base64):\n/w==');
-    expect(text.stderr).toContain('Current template:');
+    expect(text.stderr).not.toContain('/w==');
+    expect(text.stderr).toContain('Template:');
     const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
     const output = JSON.parse(json.stderr);
     const issue = output.issues?.[0] ?? output;
     expect(issue).toMatchObject({ path: 'proposal.md', line: 3, repair: {
-      scope: 'base64', fragment: '/w==', agentPrompt: expect.any(String), template: expect.any(String),
+      agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md'),
     } });
   });
 

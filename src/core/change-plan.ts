@@ -1,9 +1,7 @@
 import { lstatSync, promises as fs } from 'node:fs';
 import path from 'node:path';
-import { loadChangeArtifactsDefinition } from './artifact-graph/definition.js';
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
 import type { ChangeDiagnostic } from './semantic-diff.js';
-import { loadArtifactReference } from './templates/fragments/artifact-references.js';
 
 const PLAN_FILES = ['proposal.md', 'design.md', 'tasks.md'] as const;
 
@@ -49,10 +47,9 @@ export async function readPlanFile(changeDir: string, name: typeof PLAN_FILES[nu
 function decodePlan(name: typeof PLAN_FILES[number], bytes: Buffer) {
   const invalid = invalidUtf8Line(bytes);
   if (!invalid) return { path: name, content: bytes.toString('utf8') };
-  const artifact = loadChangeArtifactsDefinition().artifacts.find(item => item.generates === name)!;
   const issue: ChangeDiagnostic = {
     level: 'ERROR', code: 'INVALID_PLAN_ENCODING', path: name, line: invalid.line, message: 'Expected valid UTF-8.',
-    repair: artifactRepair(invalid.base64, loadArtifactReference(artifact).template, undefined, 'base64'),
+    repair: artifactRepair(name),
   };
   return { issue };
 }

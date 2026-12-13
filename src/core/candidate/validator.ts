@@ -21,7 +21,6 @@ import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.j
 import { computeCandidateDigest } from './digest.js';
 import { compareUtf8Bytes, inspectCanonicalText, type CanonicalTextIssue } from './canonical.js';
 
-const BUILD_TEMPLATE = '# Build\n\n## Authorized scope\n\n## Authority order\n\n## Current requirements\n\n## Explicit exclusions\n\n## Record decision\n';
 const ROOT_FILES = new Set(['candidate.yaml', 'build.md']);
 function isRecordSource(relative: string): boolean {
   return path.posix.dirname(relative) === RECORDS_DIRECTORY;
@@ -135,24 +134,13 @@ function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buf
     const invalid = invalidUtf8Line(bytes)!;
     return {
       ...diagnostic(code, file, message, { line: invalid.line, column: 1, offset: invalid.offset }),
-      repair: artifactRepair(invalid.base64, BUILD_TEMPLATE, undefined, 'base64'),
+      repair: artifactRepair('build.md'),
     };
   }
   const position = canonicalIssueLocation(bytes, issue);
   const result = diagnostic(code, file, message, position);
   if (file === 'build.md' || isPartitionFile(file)) {
-    const text = bytes.toString('utf8');
-    const tail = bytes.subarray(position.offset).toString('utf8');
-    let fragment: string | undefined;
-    switch (issue) {
-      case 'utf8-bom': fragment = text[0]; break;
-      case 'line-ending-lf': fragment = tail.startsWith('\r\n') ? '\r\n' : '\r'; break;
-      case 'trailing-whitespace': fragment = tail.match(/^[ \t]+/)?.[0]; break;
-      case 'unicode-nfc': fragment = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-        .segment(text).containing(text.length - tail.length)?.segment; break;
-      case 'final-newline': fragment = text.match(/[\r\n]+$|[^\r\n]+$/)?.[0]; break;
-    }
-    result.repair = artifactRepair(fragment, file === 'build.md' ? BUILD_TEMPLATE : modelRepairTemplate(result, text, false));
+    result.repair = artifactRepair(file === 'build.md' ? file : modelRepairTemplate({}, bytes.toString('utf8'), false));
   }
   return result;
 }

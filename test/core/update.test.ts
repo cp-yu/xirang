@@ -135,7 +135,8 @@ describe('UpdateCommand', () => {
     await updateCommand.execute(testDir);
     await expect(fs.readFile(config, 'utf8')).resolves.toBe(source);
     await expect(fs.access(reference)).rejects.toMatchObject({ code: 'ENOENT' });
-    expect(stderr).toHaveBeenCalledWith(expect.stringContaining(source.trim().split('\n').at(-1)!));
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining(config));
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('project.yaml'));
   });
 
   it.each([
@@ -308,7 +309,8 @@ git:
       await updateCommand.execute(testDir);
 
       expect(await fs.readFile(configPath, 'utf-8')).toBe(originalConfig);
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(originalConfig));
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(configPath));
+      expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining(originalConfig));
       expect(await fs.readFile(path.join(skillsDir, 'SKILL.md'), 'utf8')).not.toBe(managedOldSkill);
       expect(consoleSpy).not.toHaveBeenCalled();
 

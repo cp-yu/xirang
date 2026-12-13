@@ -224,7 +224,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         }
         diagnostics.push({
           level: 'ERROR', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
-          [DIAGNOSTIC_CONTRACT]: { business, section: source?.identity.slice(host.length + 1), prose: true },
+          [DIAGNOSTIC_CONTRACT]: { business, section: source?.identity.slice(host.length + 1) },
           entity: source ? 'section' : 'element-declaration', identity: source?.identity ?? host, path: '',
           message: `Writing the Contract for "${host}" would change its Section or Acceptance Case boundaries. Close any open Markdown block before the next structure marker.`,
         });
@@ -247,7 +247,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
       diagnostics.push({
         level: 'ERROR', entity: 'section', identity: entry.identity, path: '',
         code: text ? 'SECTION_NO_NORMATIVE_KEYWORD' : 'SECTION_NO_PROSE',
-        [DIAGNOSTIC_CONTRACT]: { business, section: name, prose: true },
+        [DIAGNOSTIC_CONTRACT]: { business, section: name },
         message: `${entry.operation} "${name}" ${text ? 'must contain SHALL or MUST' : 'is missing Section text'}. ${SECTION_PROSE_EXAMPLE}`,
       });
     }

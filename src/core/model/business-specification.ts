@@ -10,7 +10,7 @@ export const BUSINESS_SPECIFICATION_SECTIONS = [
 export const BUSINESS_CONTRACT_TEMPLATE = `## Specification\n\n${BUSINESS_SPECIFICATION_SECTIONS
   .map(name => `### Section: ${name}\nThe system SHALL describe the applicable behavior.`).join('\n\n')}\n\n#### Acceptance Case: Observable result\nThe documented result is observed.`;
 
-const STRUCTURE_GUIDANCE = `Use the minimal Contract structure in .xirang/references/model/business-specification.md:\n${BUSINESS_CONTRACT_TEMPLATE}`;
+const STRUCTURE_GUIDANCE = 'Use .xirang/references/model/business-specification.md.';
 
 export function validateBusinessSpecification(element: ModelElement, mayOmitSection: (title: string) => boolean = () => false): ModelDiagnostic[] {
   const diagnostics: ModelDiagnostic[] = [];

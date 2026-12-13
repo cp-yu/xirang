@@ -1,9 +1,7 @@
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import { loadChangeArtifactsDefinition } from '../artifact-graph/definition.js';
 import { artifactRepair, formatArtifactRepair, invalidUtf8Line, type ArtifactRepair } from '../artifact-repair.js';
 import { IDENTITY_PATTERN } from '../model/types.js';
-import { loadArtifactReference } from '../templates/fragments/artifact-references.js';
 
 export interface TaskStructureIssue {
   code: 'unsupported-task-format' | 'missing-goals' | 'malformed-goal' | 'malformed-correction'
@@ -65,15 +63,13 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   const goals: Task[] = [];
   const requiredCorrections: Task[] = [];
   const ids = new Set<string>();
-  let template: string | undefined;
 
   const damaged = Buffer.isBuffer(input) ? invalidUtf8Line(input) : undefined;
   const content = damaged ? '' : input.toString('utf8');
   const lines = content.split(/\r\n?|\n/);
 
   function invalid(line: number, message: string, code: TaskStructureIssue['code'] = 'unsupported-task-format') {
-    template ??= loadArtifactReference(loadChangeArtifactsDefinition().artifacts.find(a => a.id === 'tasks')!).template;
-    const repair = artifactRepair(damaged?.base64 ?? lines[line - 1], template, undefined, damaged ? 'base64' : undefined);
+    const repair = artifactRepair('tasks.md');
     issues.push({ severity: 'error', code, message, line, repair });
   }
 

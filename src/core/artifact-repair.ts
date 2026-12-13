@@ -1,28 +1,29 @@
+import { fileURLToPath } from 'node:url';
 import { isUtf8 } from 'node:buffer';
 
-/** Preserve the first undecodable line, never a lossy replacement string. */
+/** Locate the first undecodable line without decoding its bytes as UTF-8. */
 export function invalidUtf8Line(bytes: Buffer) {
   if (isUtf8(bytes)) return;
   const lines = bytes.toString('latin1').split(/(?<=\n)|(?<=\r)(?!\n)/);
   let offset = 0;
   for (const [index, line] of lines.entries()) {
     const raw = bytes.subarray(offset, offset + line.replace(/[\r\n]+$/, '').length);
-    if (!isUtf8(raw)) return { line: index + 1, offset, base64: raw.toString('base64') };
+    if (!isUtf8(raw)) return { line: index + 1, offset };
     offset += line.length;
   }
 }
 
 /** Attach only to format errors; never fill in missing intent from the example. */
-export function artifactRepair(fragment: string | undefined, template: string, instructions?: string, scope?: 'uncertain' | 'base64') {
+export function artifactRepair(name: string, instructions?: string, field?: readonly (string | number)[]) {
+  const templatePath = fileURLToPath(new URL('../../dist/repair-templates/' + name, import.meta.url));
   const prompt = 'Repair the artifact using the current template, preserving the original intent. Ask the user only when the intended content cannot be reliably determined.';
-  return { ...(fragment ? { fragment } : {}), ...(scope ? { scope } : {}), agentPrompt: instructions ? prompt + ' ' + instructions : prompt, template };
+  return { templatePath, agentPrompt: instructions ? prompt + ' ' + instructions : prompt, ...(field?.length ? { field } : {}) };
 }
 
 export type ArtifactRepair = ReturnType<typeof artifactRepair>;
 
-export function formatArtifactRepair({ fragment, agentPrompt, template, scope }: ArtifactRepair): string {
-  const label = scope === 'uncertain' ? 'Source (uncertain range):' : scope === 'base64' ? 'Source (base64):' : 'Source:';
-  return [...(fragment ? [label, fragment] : []), 'Agent prompt: ' + agentPrompt, 'Current template:', template].join('\n');
+export function formatArtifactRepair({ agentPrompt, templatePath, field }: ArtifactRepair): string {
+  return [...(field ? ['Field: ' + JSON.stringify(field)] : []), 'Agent prompt: ' + agentPrompt, 'Template: ' + templatePath].join('\n');
 }
 
 export type LocatedIssue = { path: string; line?: number; code: string; message: string; repair?: ArtifactRepair };

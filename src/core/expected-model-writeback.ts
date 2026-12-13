@@ -98,7 +98,7 @@ function decodeInput(input: string | Buffer, entity: DeltaEntityType): string {
   if (!invalid) return input.toString('utf8');
   const issue = undecodableUnit('stdin', invalid.line);
   issue.entity = entity;
-  issue.repair = undecodableModelRepair(issue, invalid.base64, false);
+  issue.repair = undecodableModelRepair(issue, false);
   throw WritebackError.invalidInput(issue.message, [issue]);
 }
 

@@ -1,7 +1,7 @@
 import { attachModelRepair } from './repair.js';
 import { isDeepStrictEqual } from 'node:util';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
-import { DELTA_SECTION_GUIDANCE } from '../validation/constants.js';
+import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
 import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
@@ -143,7 +143,7 @@ export function sectionNotationIssues(plan: ReturnType<typeof parseDeltaSpec>, f
     diagnostics.push({ ...error('UNEXPECTED_REMOVED_CONTENT', file, `REMOVED Sections may only name a Section (line ${line})`, identity), line });
   }
   for (const { name, line } of plan.unscopedSections) {
-    diagnostics.push({ ...error('MISSING_OPERATION', file, `Section "${name}" is outside an ADDED, MODIFIED or REMOVED Sections block. ${DELTA_SECTION_GUIDANCE}`, identity), line: fileLine(line) });
+    diagnostics.push({ ...error('MISSING_OPERATION', file, `Section "${name}" is outside an ADDED, MODIFIED or REMOVED Sections block. ${CONTRACT_STRUCTURE_GUIDANCE}`, identity), line: fileLine(line) });
   }
   for (const { name, line } of plan.duplicateSections) {
     diagnostics.push({ ...error('DUPLICATE_OPERATION_BLOCK', file, `Repeated operation block: ## ${name}`, identity), line: fileLine(line) });
@@ -156,12 +156,12 @@ export function sectionNotationIssues(plan: ReturnType<typeof parseDeltaSpec>, f
     const line = plan.operationLines[operation];
     if (line && plan[operation].length === 0) {
       diagnostics.push({ ...error('EMPTY_OPERATION_BLOCK', file,
-        `## ${operation.toUpperCase()} Sections contains no Section entries. ${DELTA_SECTION_GUIDANCE}`, identity), line: fileLine(line) });
+        `## ${operation.toUpperCase()} Sections contains no Section entries. ${CONTRACT_STRUCTURE_GUIDANCE}`, identity), line: fileLine(line) });
     }
   }
   if (!Object.keys(plan.operationLines).length && !plan.unscopedSections.length && !plan.unsupportedSections.length) {
     diagnostics.push({ ...error('MISSING_OPERATION', file,
-      `Section entries must appear under ## ADDED/MODIFIED/REMOVED Sections. ${DELTA_SECTION_GUIDANCE}`, identity), line: bodyStartLine });
+      `Section entries must appear under ## ADDED/MODIFIED/REMOVED Sections. ${CONTRACT_STRUCTURE_GUIDANCE}`, identity), line: bodyStartLine });
   }
   return diagnostics;
 }

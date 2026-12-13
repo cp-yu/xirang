@@ -35,7 +35,7 @@ describe('已确认设计记录', () => {
     try { parseDesignRecord(source, 'design.md'); } catch (error) { failure = error; }
     expect(failure).toMatchObject({
       message: 'design.md: Missing Semantic Model baseline block',
-      repair: { agentPrompt: expect.stringContaining('xirang record repair'), template: expect.stringContaining('SEMANTIC_MODEL_BASELINE') },
+      repair: { agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md') },
     });
     expect(failure).not.toHaveProperty('repair.fragment');
   });

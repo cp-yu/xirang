@@ -40,7 +40,7 @@ describe('complete target delta Specs', () => {
 
     expect(report.issues).toContainEqual(
       { level: 'ERROR', path: 'elements/auth.id.md', line: 11, message: expect.stringContaining('RENAMED Sections is unsupported'),
-        repair: expect.objectContaining({ fragment: '## RENAMED Sections' }) },
+        repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration.md') }) },
     );
   });
 

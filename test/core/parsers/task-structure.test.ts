@@ -129,7 +129,7 @@ describe('reviewTaskIssues', () => {
     '## Required Corrections',
   ])('rejects structural errors even on partial review: %s', invalid => {
     const result = reviewTaskIssues(tasks + invalid, ['G2']);
-    expect(result.join('\n')).toContain(invalid.split('\n').at(-1));
+    expect(result[0]).toContain('tasks.md:' + (tasks + invalid).split('\n').length);
     expect(result[0]).toMatch(/tasks\.md:\d+/);
   });
 
@@ -194,11 +194,10 @@ describe('reviewTaskIssues', () => {
       expect(reviewTaskIssues(Buffer.from(source))).toEqual([]);
       if (field !== 'G1') expect(reviewTaskIssues(Buffer.from(source.replace(field, '\ufffd')))).toEqual([]);
       const bytes = Buffer.from(source.replace(field, '\xff'), 'latin1');
-      const fragment = Buffer.from(lines[index].replace(field, '\xff'), 'latin1').toString('base64');
       expect(validateTaskStructure(bytes)).toMatchObject({
-        valid: false, goals: [], requiredCorrections: [], issues: [{ line: index + 1, repair: { scope: 'base64', fragment } }],
+        valid: false, goals: [], requiredCorrections: [], issues: [{ line: index + 1, repair: { templatePath: expect.stringContaining('tasks.md') } }],
       });
-      for (const goals of [undefined, ['G1']]) expect(reviewTaskIssues(bytes, goals)).toEqual([expect.stringContaining(fragment)]);
+      for (const goals of [undefined, ['G1']]) expect(reviewTaskIssues(bytes, goals)).toEqual([expect.stringContaining('tasks.md')]);
     },
   );
 

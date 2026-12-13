@@ -51,7 +51,7 @@ export function frontmatterDelimiters(lines: readonly string[]) {
   const index = opening === '---' ? closing : 0;
   const marker = lines[index]?.replace(/[\r\n]+$/, '');
   if (!marker?.startsWith('---') || (index > 0 && /^---[ \t]*$/.test(marker))) return { closing };
-  const damaged = { line: index + 1, fragment: marker.split(/[ \t]/, 1)[0], uncertain: true };
+  const damaged = { line: index + 1 };
   return { closing: -1, damaged };
 }
 

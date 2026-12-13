@@ -238,7 +238,7 @@ describe('workflow installation planning', () => {
       const result = await runCLI([...command, '--json'], options);
       expect(result).toMatchObject({ exitCode: 0, stdout: '' });
       const repairs = result.stderr.trim().split('\n').map(line => JSON.parse(line).repair).filter(Boolean);
-      expect(repairs.map(item => item.fragment)).toEqual(['stageRules: {apply: [one]}', 'rules: {design: [two]}', 'defaultIsolation: worktree']);
+      expect(repairs.map(item => path.basename(item.templatePath))).toEqual(['project.yaml', 'project.yaml', 'project.yaml']);
       expect(result.stderr).not.toContain('private context');
       expect(await fs.readFile(config, 'utf8')).toBe(original);
       await expect(fs.access(path.join(root, 'config.yaml'))).rejects.toMatchObject({ code: 'ENOENT' });

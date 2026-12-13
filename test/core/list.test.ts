@@ -222,7 +222,7 @@ Regular text that should be ignored
       });
 
       const jsonDiagnostics = errors.mock.calls.map(call => JSON.parse(call[0]));
-      if (warning) expect(jsonDiagnostics).toMatchObject([{ code: 'MALFORMED_FRONTMATTER', repair: { fragment: 'identity: [bad' } }]);
+      if (warning) expect(jsonDiagnostics).toMatchObject([{ code: 'MALFORMED_FRONTMATTER', repair: { templatePath: expect.any(String) } }]);
       else expect(jsonDiagnostics).toEqual([]);
       errors.mockClear();
       logOutput = [];

@@ -80,9 +80,9 @@ describe('arch plan-remove command', () => {
     expect(output).toMatchObject({ code: 'COMMAND_ERROR', message: 'Element not found: ghost.id', issues: [{ code }] });
     if (kind === 'encoding') {
       expect(text.stderr).toContain('proposal.md:3');
-      expect(text.stderr).toContain('Source (base64):\n/w==');
+      expect(text.stderr).not.toContain('/w==');
       expect(output.issues[0]).toMatchObject({ path: 'proposal.md', line: 3,
-        repair: { scope: 'base64', fragment: '/w==', agentPrompt: expect.any(String), template: expect.any(String) } });
+        repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md') } });
     } else expect(output.issues[0]).not.toHaveProperty('repair');
   });
 
@@ -95,7 +95,7 @@ describe('arch plan-remove command', () => {
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(json.exitCode).toBe(1);
     expect(JSON.parse(json.stderr)).toMatchObject({ path: 'elements/new.id.md', line: 2,
-      repair: { scope: 'base64', fragment: Buffer.from('title: \xff', 'latin1').toString('base64') } });
+      repair: { templatePath: expect.stringContaining('delta.md') } });
   });
 
   it('reports compilation errors on stderr with a failing exit status in either encoding', async () => {

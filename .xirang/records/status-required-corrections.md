@@ -118,13 +118,13 @@ entries:
     decision: accepted
     content: |
       用户明确「这些制品相关的问题并不需要做迁移，只需要在 cli 的报错中提供无法被解析的内容，同时提供一个提示词，要求 agent 本身完成修改。另外，提供一个当前版本正确的模板即可。甚至都不用写 expected 是什么样的内容。仅仅是在报错的时候提供。」
-      对 Agent 编写的制品，框架不负责历史格式迁移。仅在 CLI 发现无法解析的制品内容并报错时，提供无法解析的原文、要求 Agent 按当前模板修正的提示和当前版本的正确模板，不另写一套 Expected 格式说明。CLI 不代改制品，成功时不附加修复提示与模板。以 tasks.md 为例，遇到旧修正行应能看到该行原文及现行模板；合法的未勾选任务仅是待办，不是解析错误。
+      用户随后确认原文及完整模板均按需获取。对 Agent 编写的制品，框架不负责历史格式迁移。仅在 CLI 发现无法解析的制品内容并报错时，提供错误来源、原因、解析器已有的可靠位置、简短修复提示和获取对应现行模板的方式，不另写一套 Expected 格式说明。原文按 diagnostic-source-boundary 取得。CLI 不代改制品，成功时不附加修复提示或模板获取指引。以 tasks.md 为例，遇到旧修正行时，Agent 可据诊断查看该行原文并使用现行模板。合法的未勾选任务仅是待办，不是解析错误。
   - identity: artifact-diagnostics-scope
     nature: normative
     decision: accepted
     content: |
       用户确认将制品格式演进与解析失败处理提升为息壤框架设计原则，本次与任务管理、送审检查放在同一个 Change 中落实，不限于 tasks.md，也覆盖其他 Agent 编写的制品、Record 和配置。用户原话「另外的话，就其实对 record 、配置类的完全可以以一样的形式完成。是的，晋升为一个框架设计原则是 OK 的。然后直接和本次劝解一起完成吧。虽然说本次劝解会有一点职责模糊，但是刚好可以测试一下key path 。以及 partial review。」
-      框架按当前格式校验而不为旧格式编写迁移；解析失败时提供无法解析的内容、要求 Agent 修正的提示和当前版本的正确模板，不重复给出 Expected 写法，成功时不增加这些输出。该原则不授权直接改动本次工作区的既有用户数据。
+      框架按当前格式校验而不为旧格式编写迁移。解析失败时提供错误来源、原因、已有的可靠位置、简短修复提示和获取对应现行模板的方式，不重复给出 Expected 写法，成功时不增加这些输出。持久化原件按权限读取，stdin 原文由调用者保留。该原则不授权直接改动本次工作区的既有用户数据。
   - identity: combined-change-review
     nature: informative
     decision: accepted
@@ -134,7 +134,7 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      用户选择 A。本次移除已有的项目配置自动迁移机制，包括 configVersion 1→2、2→3 及 xirang update 对历史配置内容的自动改写。配置不兼容时保留原文件，不丢弃用户设置、不静默回退为默认值；按已确认的框架原则，给出无法解析的内容、Agent 修复提示及当前配置模板，由 Agent 依据用户意图修复并校验。例如旧版 stageRules、rules、apply.defaultIsolation 不由 update 自动迁移或当作无配置忽略。
+      用户选择 A。本次移除已有的项目配置自动迁移机制，包括 configVersion 1→2、2→3 及 xirang update 对历史配置内容的自动改写。配置不兼容时保留原文件，不丢弃用户设置、不静默回退为默认值。按已确认的框架原则，给出错误来源、原因、已有的可靠位置、简短修复提示及获取当前配置模板的方式，由 Agent 按需读取配置原文，依据用户意图修复并校验。例如旧版 stageRules、rules、apply.defaultIsolation 不由 update 自动迁移或当作无配置忽略。
   - identity: record-repair-path
     nature: normative
     decision: accepted
@@ -255,7 +255,7 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      用户确认删除 guidance/references/records/use.md 中从「Records require `schemaVersion: 4`」至「report the diagnostic for user handling.」的旧格式处理段落，不在该处补充修复流程。正常指导不重复当前格式要求或预加载修复提示。仅在发现无法解析的内容时，CLI 随诊断和当前模板向 Agent 提供适用制品共用的提示：
+      用户确认删除 guidance/references/records/use.md 中从「Records require `schemaVersion: 4`」至「report the diagnostic for user handling.」的旧格式处理段落，不在该处补充修复流程。正常指导不重复当前格式要求或预加载修复提示。用户选择 B。CLI 统一维护权威的现行模板。仅在发生格式错误时，CLI 随诊断给出获取对应模板的方式和简短修复提示，不内联完整模板。运行时 Agent 自行判断是否需要取得模板，按需获取。以下为适用制品共用的提示。
       Repair the artifact using the current template, preserving the original intent. Ask the user only when the intended content cannot be reliably determined.
       对 Record 等受控写入制品，CLI 还提供相应修复命令的使用说明，不授权直接编辑受管文件。
   - identity: config-edit-guidance
@@ -264,7 +264,7 @@ entries:
     content: |
       用户确认 guidance/references/configuration/edit.md 第 3 条精简为：
       Locate the active project file (.yaml takes precedence over .yml). Preserve unrelated user values, comments and layout while editing the corresponding field. Only setup creates new project configuration; the CLI does not repair existing files.
-      配置修复提示只在 CLI 实际报错时提供，包含必要的用户授权提醒、当前模板及修复后运行 xirang config check 的要求，无需 Agent 先另建工作区获取模板。保留编辑时对原用户值、注释和排版的保护。
+      配置修复提示只在 CLI 实际报错时提供，包含必要的用户授权提醒、获取当前配置模板的方式及修复后运行 xirang config check 的要求，无需 Agent 先另建工作区获取模板。保留编辑时对原用户值、注释和排版的保护。
   - identity: config-version-removal
     nature: normative
     decision: accepted
@@ -329,11 +329,26 @@ entries:
   - identity: diagnostic-source-boundary
     nature: normative
     decision: accepted
-    content: "用户选择 A。YAML、JSON、Markdown 格式诊断：以解析器保留的节点、源码区间、字节偏移、字段地址及可核实的原始行为定位依据。优先给出最小可证明相关的原文；无法精确归属时只给出可证明相关的最小结构范围并明确标注范围不确定，不从相邻注释或内容猜测。空文件或没有可靠位置时不伪造原文，保留实际错误、修复提示、当前模板及适用的受控修复用法；解码失败用可核实的原始字节表示，不用替换字符冒充原文。例如未闭合 hooks: [bad 后的无关注释不能代替错误结构，只有空白或空文件不虚构缺失内容。"
+    content: |-
+      用户选择 B。YAML、JSON、Markdown 等制品发生格式错误时，CLI 报告实际来源、原因和解析器已提供的可靠定位信息，如行号、列号、字段路径或字节偏移。没有可靠位置时保留实际错误，不猜测位置或虚构内容。CLI 无须另行推导或随错误回显最小相关原文。运行时 Agent 根据诊断按需读取原文及上下文，判断失败原因并在权限内修复。可直接读取的文件由 Agent 自行查看。受管 Record 的持久化原件可通过受控入口读取，解码失败时可取得可核实的原始字节。用户选择 B，stdin 输入的原文由调用者负责保留。CLI 对失败的 stdin 报告来源、原因及已有的可靠定位信息，无须回显、暂存或提供重取输入的能力。解码失败不得用替换字符冒充原文，写入失败时已有持久化数据保持不变。Agent 提交的文本或 Neovim 写回草稿由调用方保留。一次性管道未保留副本时，调用者需自行重新生成输入。获取原文不扩大写入权限，诊断不得泄露无关内容。格式错误时提供简短修复提示、获取对应现行模板的方式和适用的受控写入用法。
+      例如解析器只能定位到第 15 行附近时，CLI 如实提供已有位置，Agent 可根据需要查看第 10～20 行或完整文件。未闭合的 hooks: [bad 后的无关注释不能当作错误来源。空文件或只有空白时不虚构缺失内容。
   - identity: review-opinion-writer-checkout
     nature: normative
     decision: accepted
     content: 用户选择 B。主 Agent 提交每条原始 Review Opinion 时，xirang quality review 必须核对写入工作树的实际 Git 根目录和当前分支与本 Change 实施基线的 checkoutRoot 和 branchName 一致。不一致时拒绝写入，原记录不变。实施工作树 M 可以提交独立审查工作树 B1 的有效意见，即使 B1 尚未合入。误从 B1 或持有相同基线副本的其他工作树发起写入时必须拒绝。提前部分审查仍可在独立干净的 detached 工作树进行，实施分支可继续推进。
+  - identity: cli-runtime-agent-responsibility
+    nature: normative
+    decision: accepted
+    content: |-
+      用户选择 B，将 CLI 与运行时 Agent 的职责划分作为息壤框架设计、实现和验证的共同原则。设计每项 CLI 能力时先判断运行时 Agent 能否基于已有信息与工具完成任务，再判断程序化实现能否带来值得维护的可靠性或效率收益。
+      CLI 提供可核实的事实、必要的确定性操作和权威信息获取能力，包括实际错误及可靠位置、按权限取得持久化原件与当前格式或模板的途径。调用者负责保留自己经 stdin 提交的原文。程序负责确定性校验、身份和写入边界、原件保护、并发冲突检测和原子状态转换等适用保证，防止无效数据进入正式状态。运行时 Agent 在授权范围内按需读取上下文，理解错误、自主选择修复方法、保留原意、重新校验，并根据实际结果判断证据是否充分。无法可靠还原的意图、决定或历史保留原件请用户裁决，不能用模板默认值代替。
+      验证区分程序保证和 Agent 协作结果。CLI 的确定性约束看实际入口行为，交给 Agent 的判断看它能否取得所需信息、完成任务、保留原意并在无法判断时停下询问。衡量效率时同时考察工具调用、交互和返工，不能只看单个程序输出或测试通过数。
+  - identity: archive-invalid-task-confirmation
+    nature: normative
+    decision: accepted
+    content: |-
+      用户选择 B。默认交付和 --quick 下，tasks.md 存在但无效时，CLI 须报告任务清单无效、无法可靠判断完成度，并在写入模型和移动 Change 前取得继续交付的明确确认。即使统计的待办数为零也须确认。交互时默认不继续，拒绝或回车不写入、不移动。非交互未提供 --yes 时停止。--yes 可明确继续，仍须报告问题，其他交付条件继续生效。--quick 仅豁免 Seal。
+      例如普通目标「- [-] G1: Windows CI」具备 Contract 和 Verify 但缺少 Skip 理由时，不能据此免除确认。没有 tasks.md 或清单有效且普通目标全部完成或合法跳过时，不触发未完成任务询问。有效清单有普通目标待办时沿用已有提示和确认。--abandon 保留原有放弃确认，不额外要求确认任务清单。
 structure:
   elements:
     - identity: status-command

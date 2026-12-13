@@ -345,10 +345,11 @@ export class ArchiveCommand {
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);
       for (const warning of prepared.warnings) diagnostic(formatSyncDiagnostic(warning), warning.code, options.json);
-      const { remaining: incomplete } = await getTaskProgressForChange(changesDir, changeName, options.json);
-      if (incomplete > 0) {
-        const message = `Warning: ${incomplete} incomplete goal(s) found.`;
-        if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, 'INCOMPLETE_GOALS', options.json);
+      const { valid, remaining } = await getTaskProgressForChange(changesDir, changeName, options.json);
+      if (!valid || remaining > 0) {
+        const message = valid ? `Warning: ${remaining} incomplete goal(s) found.`
+          : 'Warning: Invalid or unreadable tasks.md. Goal completion cannot be determined.';
+        if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, valid ? 'INCOMPLETE_GOALS' : 'INVALID_TASKS', options.json);
         else if (!(await ask(`${message} Continue?`))) return;
       }
       await move(prepared);

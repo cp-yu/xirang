@@ -128,4 +128,4 @@ Snack 形成的 Change 没有 `tasks.md`，Delta 修改了 `A` 的 S1：校验�
 
 #### Acceptance Case: 不识别旧式修正
 
-`- [ ] [code_fix] 描述` 和 `- [ ] [artifact_fix] 描述` 各自触发原行、Agent 提示及当前模板；合法 R1 无 Contract 或 Verify 仍通过格式检查。
+`- [ ] [code_fix] 描述` 和 `- [ ] [artifact_fix] 描述` 各自触发指向 tasks.md 对应行的格式诊断，附简短提示和当前模板的获取方式。Agent 可据此读取原行。合法 R1 无 Contract 或 Verify 仍通过格式检查。

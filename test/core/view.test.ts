@@ -234,7 +234,7 @@ describe('ViewCommand', () => {
     await fs.writeFile(path.join(directory, 'design.md'), 'readable');
     const { changes } = await buildViewRuntimeSnapshot(tempDir);
     expect(changes.broken).toMatchObject({ valid: false, changePlan: { 'design.md': 'readable' },
-      diagnostics: ['proposal.md', 'tasks.md'].map(file => ({ path: file, repair: { scope: 'base64', fragment: '/w==' } })) });
+      diagnostics: ['proposal.md', 'tasks.md'].map(file => ({ path: file, repair: { templatePath: expect.stringContaining(file) } })) });
   });
 
   it('resolves each Authored View selection into the manifest', async () => {

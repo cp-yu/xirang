@@ -236,48 +236,23 @@ describe('config command integration', () => {
     }
   });
 
-  it.each(['broken', '[1, 2]', 'false', '- x\n- y', '- x\r\n- y', '- x\r- y'])('shows the project root node %s without its comment', async fragment => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    fs.writeFileSync(file, fragment + ' # private\n');
-    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    expect(JSON.parse(result.stderr).repair.fragment).toBe(fragment);
-    expect(result.stderr).not.toContain('private');
-  });
-
-  it.each([
-    ['extensions:\n  - # private', '-'],
-    ['extensions:\n  - git\n  - # private', '-'],
-    ['hooks:\n  reviewer.before:\n    - # private\n    - keep', '-'],
-    ['hooks:\n  reviewer.before:\n    - keep\n    - # private\n    - last', '-'],
-    ['extensions:\n  - null # private', 'null'],
-    ['%YAML 1.1\n---\n<<:\n  - {context: keep}\n  - # private', '-'],
-  ])('quotes only the invalid sequence item in %s', async (source, fragment) => {
+  it.each(['hooks: [bad\n# PRIVATE', 'context: "bad\n# PRIVATE', 'hooks: *missing\n# PRIVATE',
+    'broken # PRIVATE', 'extensions: [true] # PRIVATE', '%YAML 1.1\n---\n<<: {context: 123, hooks: {}} # PRIVATE',
+    '%YAML 1.1\n---\ncontext: 456\n<<: {context: PRIVATE}', 'git: {isolation: []} # PRIVATE',
+  ])('offers the installed template without exposing other settings in %j', async source => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source + '\n');
     for (const command of ['project', 'check']) {
-      const json = await runCLI(['config', command, '--json'], { cwd: tempDir });
-      const repairs = json.stderr.trim().split('\n').flatMap(line => JSON.parse(line).repair ?? []);
-      expect.soft(repairs.map(item => item.fragment), command).toEqual([fragment]);
-      const result = await runCLI(['config', command], { cwd: tempDir });
-      expect.soft(result.stderr).toContain('Source:\n' + fragment + '\nAgent prompt:');
-      expect.soft(result.stderr + json.stderr).not.toContain('private');
+      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+      const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+      const issue = issues.find(item => item.repair);
+      expect(issue?.repair).toEqual({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('project.yaml') });
+      const text = await runCLI(['config', command], { cwd: tempDir });
+      expect(text.stderr).toContain(issue.repair.templatePath);
+      expect(text.stderr + result.stderr).not.toContain('PRIVATE');
     }
-  });
-
-  it.each(['"bad', "'bad"])('bounds an unclosed quoted value %s to its opening line', async value => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    const field = 'context: ' + value;
-    for (const ending of ['', '\n# private\nother: private\n']) {
-      fs.writeFileSync(file, field + ending);
-      for (const command of ['project', 'check']) {
-        const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-        expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment: field, scope: 'uncertain' });
-        expect(result.stderr).not.toContain('private');
-      }
-    }
+    expect(fs.readFileSync(file, 'utf8')).toBe(source + '\n');
   });
 
   it.each([
@@ -285,203 +260,17 @@ describe('config command integration', () => {
     ['context: first\n&key context: private', 'context', 2],
     ['hooks:\n  apply.before: []\n  apply.before: private', 'apply.before', 3],
     ['git:\r\n  isolation: ask\r\n  "isolation": private', '"isolation"', 3],
-  ] as const)('locates the repeated YAML key in %s', async (source, fragment, line) => {
+  ] as const)('locates the repeated YAML key in %s', async (source, _key, line) => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source + '\n');
     for (const command of ['project', 'check']) {
       const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
       expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
-        message: expect.stringContaining('line ' + line), repair: { fragment } });
+        message: expect.stringContaining('line ' + line), repair: { templatePath: expect.stringContaining('project.yaml') } });
       expect(result.stderr).not.toContain('private');
     }
   });
-
-  it.each([
-    ['{context: private, extensions: [git}', 'extensions: [git'],
-    ['hooks: [private, {nested: bad]', '{nested: bad'],
-    ['hooks: {apply.after: [private], tasks.before: [check}', 'tasks.before: [check'],
-    ['hooks: [bad', 'hooks: [bad'],
-    ['hooks: "bad', 'hooks: "bad'],
-    ['hooks: [ok, *missing]', '*missing'],
-    ['hooks: *missing', 'hooks: *missing'],
-    ['hooks: [ok]]', ']'],
-    ['<<: bad', '<<: bad'],
-    ['<<: [{context: private}, bad]', 'bad'],
-  ])('pairs the failing YAML fragment with its source line in %s', async (source, fragment) => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    fs.writeFileSync(file, '%YAML 1.1\r\n---\r\n' + source + '\r\n# private\r\n');
-    for (const command of ['project', 'check']) {
-      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
-        message: expect.stringContaining('line 3'), repair: { fragment } });
-      expect(result.stderr).not.toContain('private');
-    }
-  });
-
-  it.each([
-    ['hooks: {}\n---\n# personal\ncontext: private', '---', 2],
-    ['hooks: {}\n--- {context: private}', '---', 2],
-    ['hooks: {}\n...\ncontext: private', 'context', 3],
-    ['hooks: [\n - foo # personal\n - bar # private\n ]', '-', 2],
-    ['hooks: [\n - foo # personal\n', '-', 2],
-    ['hooks: [private, "a" "b"', '"', 1],
-  ] as const)('bounds a YAML syntax range to its first token in %s', async (source, fragment, line) => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    for (const eol of ['\n', '\r\n']) {
-      fs.writeFileSync(file, source.replaceAll('\n', eol));
-      for (const command of ['project', 'check']) {
-        const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-        expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
-          message: expect.stringContaining('line ' + line), repair: { fragment } });
-        expect(result.stderr).not.toMatch(/private|personal/);
-      }
-    }
-  });
-
-  it.each([
-    ['hooks:\n\tapply.before: [private]', '\t'],
-    ['hooks:\n \t  apply.before: [private]', '\t  '],
-    ['context: "value"\n  private: value', ' '],
-  ])('preserves invalid YAML whitespace in %j', async (source, fragment) => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    for (const eol of ['\n', '\r\n']) {
-      fs.writeFileSync(file, source.replaceAll('\n', eol));
-      for (const command of ['project', 'check']) {
-        const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-        expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
-          message: expect.stringContaining('line 2'), repair: { fragment } });
-        expect(result.stderr).not.toContain('private');
-      }
-    }
-  });
-
-  it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
-    'locates the unclosed YAML structure without unrelated comments in %s', async field => {
-      const file = path.join(tempDir, '.xirang', 'config.yaml');
-      fs.mkdirSync(path.dirname(file));
-      const input = 'context: private\n' + field + '\n# personal-note\n';
-      fs.writeFileSync(file, input);
-      const args = ['config', 'project', '--select', 'context'];
-      const json = await runCLI([...args, '--json'], { cwd: tempDir });
-      expect(json.exitCode).toBe(1);
-      const { repair } = JSON.parse(json.stderr);
-      expect(repair).toMatchObject({ fragment: field.includes('nested') ? 'nested: [bad' : field, scope: 'uncertain' });
-      const text = await runCLI(args, { cwd: tempDir });
-      expect(text.stderr).toContain('uncertain range');
-      expect(text.stderr + json.stderr).not.toMatch(/personal-note|private/);
-      expect(fs.readFileSync(file, 'utf8')).toBe(input);
-    },
-  );
-
-  it.each([
-    ['hooks: {one: # personal-note\n', 'hooks: {one:'],
-    ['hooks: {one # personal-note\n', 'hooks: {one'],
-    ['hooks: {one: "# literal" # personal-note\n', 'hooks: {one: "# literal"'],
-    ['context: private\nhooks: [bad\n# personal-note\n', 'hooks: [bad'],
-    ['context: private\nhooks: [one,\n', 'hooks: [one,'],
-    ['context: private\nproseLanguage: [a,b\n', 'proseLanguage: [a,b'],
-  ])('uses the actual incomplete field, not the parser error line', async (source, fragment) => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file)); fs.writeFileSync(file, source);
-    const result = await runCLI(['config', 'project', '--select', 'hooks.semantic-delta.before', '--json'], { cwd: tempDir });
-    expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment, scope: 'uncertain' });
-    expect(result.stderr).not.toContain('personal-note');
-    expect(fs.readFileSync(file, 'utf8')).toBe(source);
-  });
-
-  it.each([
-    ['hooks: [x, y] ', ']'], ['hooks: ', ']'], ['hooks: [x, y] ', ','],
-    ['hooks: [x, y] ', 'extra text'], ['hooks: [x, y] ', '"extra text"'], ['hooks: [x, y] ', '"extra # text"'],
-  ])('isolates unexpected YAML token in %s%s', async (prefix, fragment) => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    fs.writeFileSync(file, prefix + fragment + ' # personal-note\n');
-    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment });
-    expect(result.stderr).not.toContain('personal-note');
-    const text = await runCLI(['config', 'check'], { cwd: tempDir });
-    expect(text.stderr).toContain(fragment);
-    expect(text.stderr).not.toContain('personal-note');
-  });
-
-  it.each(['project', 'check'])('config %s matches each converted YAML key to its own source', async command => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    const fields = ['[a, b]\n: FIRST', '[c, d]\n: SECOND', '{one: two}\n: THIRD'];
-    fs.writeFileSync(file, fields.map(field => '? ' + field + ' # private\n').join(''));
-    const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-    expect(result.exitCode).toBe(command === 'project' ? 0 : 1);
-    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
-    expect(issues.flatMap(issue => issue.repair ? [issue.repair.fragment] : [])).toEqual(fields);
-  });
-
-  it.each([
-    ['<<: {? [context]: 123, context: private}', '[context]: 123'],
-    ['<<: {context: 123, ? [context]: private}', 'context: 123'],
-    ['<<: {? {one: two}: FIRST}', '{one: two}: FIRST'],
-    ['context: 456\n<<: {? [context]: 123}', 'context: 456'],
-    ['<<: [{? [context]: 123}, {context: private}]', '[context]: 123'],
-    ['base: &base {? [context]: 123, context: private}\n<<: *base', '[context]: 123'],
-  ])('identifies the effective field after YAML merge conversion in %s', async (body, fragment) => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    fs.writeFileSync(file, '%YAML 1.1\n---\n' + body + '\n');
-    for (const command of ['project', 'check']) {
-      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-      const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
-      const field = body.includes('context') ? 'context' : '[object Object]';
-      const issue = issues.find(item => item.field === field || item.message.includes(': ' + field + ':'));
-      expect.soft(issue?.repair?.fragment, command).toBe(fragment);
-    }
-  });
-
-  it.each(['|- # personal-note\n  private', '>2- # personal-note\n  private'])('bounds project diagnostics at the YAML comment in %s', async value => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    fs.writeFileSync(file, 'unknown: ' + value + '\n');
-    const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
-    expect(JSON.parse(result.stderr).repair).toMatchObject({ fragment: 'unknown: ' + value.split(' ')[0], scope: 'uncertain' });
-  });
-
-  it('keeps distinct collection keys from successive YAML merge sources', async () => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    fs.writeFileSync(file, '%YAML 1.1\n---\n<<: [{? [a, b]: FIRST}, {? [c,d]: SECOND}]\n');
-    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
-    expect(issues.flatMap(issue => issue.repair ? [issue.repair.fragment] : [])).toEqual(['[a, b]: FIRST', '[c,d]: SECOND']);
-  });
-
-  it.each([
-    ['optimization: &defaults {context: keep}\n<<: *defaults\ngit: {<<: 123}', '<<: 123'],
-    ['context: "<<"\ngit: {<<: 123}', '<<: 123'],
-    ['context: "<<"\n<<: [{context: private}, 123]', '123'],
-  ])('isolates the failed merge source in %s', async (source, fragment) => {
-    const file = path.join(tempDir, '.xirang', 'config.yaml');
-    fs.mkdirSync(path.dirname(file));
-    fs.writeFileSync(file, '%YAML 1.1\n---\n' + source + ' # private\n');
-    for (const command of ['project', 'check']) {
-      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-      expect.soft(JSON.parse(result.stderr).repair.fragment, command).toBe(fragment);
-    }
-  });
-
-  it.each(['*missing', 'extensions: [private, *missing]', 'extensions:\n  - *missing', 'context:\n  *missing', 'hooks:\n  apply.before:\n    - *missing'])(
-    'isolates an unresolved alias outside a single-line pair in %s', async source => {
-      const file = path.join(tempDir, '.xirang', 'config.yaml');
-      fs.mkdirSync(path.dirname(file));
-      fs.writeFileSync(file, source + ' # private\n');
-      const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-      expect(JSON.parse(result.stderr).repair.fragment).toBe('*missing');
-      expect(result.stderr).not.toContain('private');
-    },
-  );
 
   it.each([
     ['bad key at the start of a line', 'context: private\ninvalid key\n'],
@@ -502,9 +291,9 @@ describe('config command integration', () => {
     const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues.map(issue => issue.code)).toEqual(['CONFIG_UNREADABLE']);
     const { repair } = issues[0];
-    expect(repair.fragment).toBe(source.trim().split('\n').at(-1));
+    expect(repair.templatePath).toContain('project.yaml');
     expect(repair.agentPrompt).toContain('xirang config check');
-    expect(parse(repair.template)).toMatchObject({ schema: 'semantic-model', extensions: ['git'] });
+    expect(parse(fs.readFileSync(repair.templatePath, 'utf8'))).toMatchObject({ schema: 'semantic-model', extensions: ['git'] });
     expect(result.stderr).not.toContain('xirang-semantic-refinement.md');
     expect(result.stderr).not.toContain('private');
     const query = await runCLI(['config', 'project', '--select', 'context', '--json'], { cwd: tempDir });
@@ -527,7 +316,7 @@ describe('config command integration', () => {
       expect.objectContaining({ field: 'stageRules', code: 'INVALID_CONFIG' }),
       expect.objectContaining({ field: 'decomposition', code: 'CONFIG_REFERENCE_UNREADABLE' }),
     ]);
-    expect(issues[0].repair.fragment).toBe('stageRules: {explore: [one]}');
+    expect(issues[0].repair.templatePath).toContain('project.yaml');
     expect(issues[1]).not.toHaveProperty('repair');
     const project = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(project.exitCode).toBe(1);
@@ -653,10 +442,10 @@ describe('config command integration', () => {
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stderr)).toMatchObject({ code: 'INVALID_CONFIG', field: [parent, key].filter(Boolean).join('.'),
-      message: expect.stringContaining('Unknown field'), repair: { fragment } });
+      message: expect.stringContaining('Unknown field'), repair: { templatePath: expect.stringContaining('project.yaml') } });
     const read = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(read.exitCode).toBe(0);
-    expect(JSON.parse(read.stderr)).toMatchObject({ code: 'CONFIG_WARNING', repair: { fragment } });
+    expect(JSON.parse(read.stderr)).toMatchObject({ code: 'CONFIG_WARNING', repair: { templatePath: expect.stringContaining('project.yaml') } });
   });
 
   it('keeps the source of a valid nested field when a literal dotted sibling is invalid', async () => {
@@ -667,7 +456,7 @@ describe('config command integration', () => {
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stderr).repair.fragment).toBe('merge.strategy: bad');
+    expect(JSON.parse(checked.stderr).repair.templatePath).toContain('project.yaml');
     expect(JSON.parse(checked.stdout).fields).toContainEqual(expect.objectContaining({ path: 'git.merge.strategy', value: 'ff-only', source: 'explicit' }));
   });
 
@@ -682,7 +471,7 @@ describe('config command integration', () => {
     const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.archive', code: 'IGNORED_CONFIG' }));
     expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.typo', code: 'INVALID_CONFIG',
-      severity: 'error', repair: expect.objectContaining({ fragment: 'typo: bad.md' }) }));
+      severity: 'error', repair: expect.objectContaining({ templatePath: expect.stringContaining('project.yaml') }) }));
   });
 
   it('preserves independent valid fields when the schema is invalid', async () => {
@@ -834,7 +623,7 @@ describe('config command integration', () => {
     ['{"other":"private", invalid}', 'invalid', {}],
     ['{"other":"private", "featureFlags":invalid}', '"featureFlags":invalid', {}],
     ['{"other":"private", "featureFlags":{"ok":true, "bad":"yes"}}', '"bad":"yes"', { ok: true }],
-  ])('protects malformed global settings during queries and read-modify-write operations: %s', async (source, fragment, flags) => {
+  ])('protects malformed global settings during queries and read-modify-write operations: %s', async (source, _token, flags) => {
     const file = path.join(tempDir, 'xirang', 'config.json');
     fs.mkdirSync(path.dirname(file));
     fs.mkdirSync(path.join(tempDir, '.xirang'));
@@ -843,8 +632,8 @@ describe('config command integration', () => {
     expect(query.exitCode).toBe(0);
     expect(JSON.parse(query.stdout).featureFlags).toEqual(flags);
     const { repair } = JSON.parse(query.stderr);
-    expect(repair.fragment).toBe(fragment);
-    expect(JSON.parse(repair.template)).toEqual({ featureFlags: {} });
+    expect(query.stderr).not.toContain('private');
+    expect(JSON.parse(fs.readFileSync(repair.templatePath, 'utf8'))).toEqual({ featureFlags: {} });
     expect(repair.agentPrompt).toContain('xirang config edit');
     for (const args of [['config', 'set', 'featureFlags.new', 'true'], ['config', 'unset', 'other'], ['update']]) {
       const result = await runCLI([...args, '--json'], { cwd: tempDir });

@@ -1,7 +1,7 @@
 import { diagnostic } from '../utils/output.js';
 import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './config-schema.js';
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
-import { findNodeAtOffset, parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser';
+import { parseTree, printParseErrorCode, type ParseError } from 'jsonc-parser';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -84,50 +84,6 @@ export function getGlobalConfigPath(): string {
   return path.join(getGlobalConfigDir(), GLOBAL_CONFIG_FILE_NAME);
 }
 
-/** JSON.parse decides validity. Use only the first strict syntax error for evidence. */
-function jsonFailure(source: string, errorMessage: string): { reason: string; fragment?: string; scope?: 'uncertain' } {
-  const errors: ParseError[] = [];
-  const root = parseTree(source, errors, { disallowComments: true, allowTrailingComma: false });
-  if (!errors.length) return { reason: 'Malformed JSON' };
-  const { error, offset, length } = errors[0];
-  const code = printParseErrorCode(error);
-  const reason = code + ' at offset ' + offset;
-  if (!length || offset >= source.length) return { reason };
-  const token = source[offset];
-  if (['InvalidEscapeCharacter', 'InvalidUnicode', 'InvalidCharacter', 'UnexpectedEndOfString'].includes(code)) {
-    // JSON.parse can identify the bad character within the scanner's string token.
-    const position = errorMessage.match(/ at position (\d+)(?: \(line \d+ column \d+\))?$/);
-    const index = position ? Number(position[1]) : undefined;
-    if (index !== undefined && index > offset && index < source.length && index <= offset + length) {
-      return { reason: code + ' at offset ' + index, fragment: String.fromCodePoint(source.codePointAt(index)!) };
-    }
-    return { reason, fragment: source.slice(offset, offset + length), scope: 'uncertain' };
-  }
-  if (code === 'InvalidNumberFormat' || code === 'UnexpectedEndOfNumber') {
-    return { reason, fragment: source.slice(offset, offset + length) };
-  }
-  if ('}]'.includes(token) && source.slice(0, offset).trimEnd().endsWith(',')) return { reason, fragment: ',' };
-  // Missing separators point into the next field. Do not quote its key or value.
-  if (code !== 'InvalidSymbol') return { reason, fragment: token };
-  const node = root && findNodeAtOffset(root, offset, true);
-  const start = node?.type === 'property' && node.colonOffset !== undefined
-    && /^[ \t]*$/.test(source.slice(node.colonOffset + 1, offset)) && node.colonOffset < offset
-    ? node.offset : offset;
-  return { reason, fragment: source.slice(start, offset + length) };
-}
-
-/** Duplicate keys (including escaped spellings) resolve to the final JSON property. */
-function jsonField(source: string, root: Node | undefined, path: readonly PropertyKey[]) {
-  let node = root;
-  for (const key of path) {
-    if (node?.type !== 'object') return;
-    const property: Node | undefined = node.children?.slice().reverse().find(child => child.children?.[0].value === key);
-    node = property?.children?.[1];
-  }
-  if (node?.parent?.type === 'property') node = node.parent;
-  if (node) return source.slice(node.offset, node.offset + node.length);
-}
-
 interface GlobalConfigFile {
   valid: boolean;
   config: GlobalConfigType;
@@ -138,14 +94,14 @@ interface GlobalConfigFile {
 export function readGlobalConfigFile({ required = false, cleanup = false } = {}): GlobalConfigFile {
   const file = getGlobalConfigPath();
   const defaults = structuredClone(DEFAULT_CONFIG);
-  const invalid = (reason: string, fragment?: string, scope?: 'base64' | 'uncertain') => diagnostic(`${file}: ${reason}`, 'GLOBAL_CONFIG_WARNING', undefined,
-    artifactRepair(fragment, JSON.stringify(DEFAULT_CONFIG, null, 2), 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', scope));
+  const invalid = (reason: string) => diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
+    artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.'));
   let source: string;
   try {
     const bytes = fs.readFileSync(file);
     const bad = invalidUtf8Line(bytes);
     if (bad) {
-      invalid('Expected UTF-8 at line ' + bad.line, bad.base64, 'base64');
+      invalid('Expected UTF-8 at line ' + bad.line);
       return { valid: false, config: defaults };
     }
     source = bytes.toString('utf8');
@@ -159,16 +115,17 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
   let raw: unknown;
   try {
     raw = JSON.parse(source);
-  } catch (error) {
-    const { reason, fragment, scope } = jsonFailure(source, (error as Error).message);
-    invalid('Invalid JSON: ' + reason, fragment, scope);
+  } catch {
+    const errors: ParseError[] = [];
+    parseTree(source, errors, { disallowComments: true, allowTrailingComma: false });
+    const first = errors[0];
+    invalid(first ? 'Invalid JSON: ' + printParseErrorCode(first.error) + ' at offset ' + first.offset : 'Invalid JSON');
     return { valid: false, config: defaults };
   }
   const result = GlobalConfigSchema.safeParse(raw);
   if (!result.success) {
-    const document = parseTree(source);
     for (const issue of result.error.issues) {
-      invalid(`${issue.path.join('.')}: ${issue.message}`, jsonField(source, document, issue.path));
+      invalid(`${issue.path.join('.')}: ${issue.message}`);
     }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { valid: false, config: defaults };
     const flags = (raw as GlobalConfig).featureFlags;

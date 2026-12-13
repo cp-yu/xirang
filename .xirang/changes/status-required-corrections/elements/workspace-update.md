@@ -30,7 +30,7 @@ update SHALL 要求 .xirang workspace，根据全局工具设置、显式元数�
 
 #### 项目配置保护
 
-只有 setup SHALL 创建项目配置，采用无 configVersion 的当前模板。update 保留已有项目文件、值、注释和排版，不自动迁移、补键或改写。不可解析或存在不兼容旧键时报告具体内容、Agent 修复提示与当前模板，不静默采用默认值。 选择 .yaml 优先，缺失时用 .yml，不新建第二份。旧分解路径不作兼容别名，不为用户合并新旧键。不转换 Change、.apply-isolation.json 或原 Record。Windows、macOS、Linux 语义一致。
+只有 setup SHALL 创建项目配置，采用无 configVersion 的当前模板。update 保留已有项目文件、值、注释和排版，不自动迁移、补键或改写。不可解析或存在不兼容旧键时报告来源、原因、已有可靠位置、简短修复提示与模板获取方式，不静默采用默认值。 选择 .yaml 优先，缺失时用 .yml，不新建第二份。旧分解路径不作兼容别名，不为用户合并新旧键。不转换 Change、.apply-isolation.json 或原 Record。Windows、macOS、Linux 语义一致。
 
 #### 非活动工作区
 
@@ -72,7 +72,7 @@ update SHALL 按以下情况保护原状态并给出具体诊断。
 
 #### Acceptance Case: 修复提示
 
-格式错误报告实际文件、失败内容、原因、提示及当前模板，文件字节不变。
+格式错误报告实际文件、原因、已有可靠位置、简短提示和当前模板获取方式。文件字节不变。
 
 #### Acceptance Case: Yml 内容保护
 
