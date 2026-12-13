@@ -55,6 +55,30 @@ function issuesFor(path: string, formal: string, code: string) {
 }
 
 it.each([
+  ['metamodel/k.md', 'element-kind', 'parents', 'INVALID_KIND_CONSTRAINT'],
+  ['metamodel/k.md', 'element-kind', 'children', 'INVALID_KIND_CONSTRAINT'],
+  ['metamodel/k.md', 'relationship-kind', 'sourceKinds', 'INVALID_KIND_CONSTRAINT'],
+  ['metamodel/k.md', 'relationship-kind', 'targetKinds', 'INVALID_KIND_CONSTRAINT'],
+  ['views/v.md', 'authored-view', 'include', 'INVALID_VIEW_INCLUDE'],
+  ['views/v.md', 'authored-view', 'exclude', 'INVALID_VIEW_EXCLUDE'],
+])('isolates the invalid identity in %s %s %s', (path, entity, field, code) => {
+  const extra = entity === 'element-kind' ? 'contract: required\n' : field === 'exclude' ? 'include: "*"\n' : '';
+  for (const [list, fragment] of [
+    [' [bad name]', 'bad name'],
+    [' [first, bad name, last]', 'bad name'],
+    ['\n  - first # my-note\n  - bad name # private\n  - last', 'bad name'],
+    [' [first, last, 123]', '123'],
+    ['\r\n  - valid # note\r\n  - "bad name"\r\n  - next', '"bad name"'],
+  ]) {
+    const source = '---\nentity: ' + entity + '\nidentity: x\n' + extra + field + ':' + list + '\n---';
+    for (const issue of issuesFor(path, source, code)) {
+      expect.soft(issue?.repair?.fragment, list).toBe(fragment);
+      expect.soft(issue?.repair).not.toHaveProperty('scope');
+    }
+  }
+});
+
+it.each([
   [file, '---\n{entity: element-declaration, identity: x, kind: k, definition: data, title}\n---', 'INVALID_ELEMENT_TITLE', 'title'],
   ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nnodePresentation: {shape: rectangle, "color"}\n---', 'INVALID_NODE_PRESENTATION', '"color"'],
   ['relationships/unit.yaml', 'relationships: [{source: a, kind: uses, target}]', 'MALFORMED_UNIT', 'target'],
@@ -62,8 +86,6 @@ it.each([
   [file, header.replace('parent: root', 'parent: bad parent'), 'INVALID_ELEMENT_PARENT', 'parent: bad parent'],
   ...['source', 'kind', 'target'].map(field => ['relationships/unit.yaml',
     'relationships: [{source: x, kind: x, target: x}]'.replace(field + ': x', field + ': bad name'), 'INVALID_IDENTITY', field + ': bad name']),
-  ['metamodel/k.md', '---\nentity: element-kind\nidentity: k\ncontract: required\nparents: [bad name]\n---', 'INVALID_KIND_CONSTRAINT', 'parents: [bad name]'],
-  ['views/v.md', '---\nentity: authored-view\nidentity: v\ninclude: [bad name]\n---', 'INVALID_VIEW_INCLUDE', 'include: [bad name]'],
   ['views/v.md', '---\nentity: authored-view\nidentity: v\ninclude: "*"\nof: bad name\n---', 'INVALID_VIEW_OF', 'of: bad name'],
   [file, header.replace('parent: root', 'parent: 42'), 'INVALID_ELEMENT_PARENT', 'parent: 42'],
   [file, header.replace('parent: root', 'title: 42'), 'INVALID_ELEMENT_TITLE', 'title: 42'],

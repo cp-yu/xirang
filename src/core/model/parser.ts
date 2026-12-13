@@ -108,16 +108,21 @@ function isIdentity(value: unknown): value is string {
   return typeof value === 'string' && IDENTITY_PATTERN.test(value);
 }
 
-function list(value: unknown): string[] | undefined {
-  return Array.isArray(value) && value.every(isIdentity) ? value : undefined;
+function identityList(value: unknown, field: string, diagnostics: ModelDiagnostic[], issue: ModelDiagnostic): string[] | undefined {
+  if (!Array.isArray(value)) {
+    diagnostics.push(atSource(issue, field));
+    return undefined;
+  }
+  const invalid = value.findIndex(item => !isIdentity(item));
+  if (invalid < 0) return value;
+  diagnostics.push(atSource(issue, field, invalid));
+  return undefined;
 }
 
 function kindConstraint(value: unknown, field: string, file: string, identity: string, diagnostics: ModelDiagnostic[]): string[] | undefined {
-  const kinds = list(value);
-  if (value !== undefined && kinds === undefined) {
-    diagnostics.push(atSource(error('INVALID_KIND_CONSTRAINT', file, `Kind ${identity} ${field} must be a list of identities`, identity), field));
-  }
-  return kinds;
+  if (value === undefined) return undefined;
+  return identityList(value, field, diagnostics,
+    error('INVALID_KIND_CONSTRAINT', file, `Kind ${identity} ${field} must be a list of identities`, identity));
 }
 
 export function malformedSectionHeader(file: string, identity: string, line: number): ModelDiagnostic {
@@ -323,14 +328,10 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
   if (normalizeProse(body) !== '') {
     diagnostics.push(error('VIEW_BODY_UNSUPPORTED', file, `Authored view ${identity} must not carry a body`, identity));
   }
-  const include = data.include === '*' ? '*' : list(data.include);
-  if (include === undefined) {
-    diagnostics.push(atSource(error('INVALID_VIEW_INCLUDE', file, `Authored view ${identity} has no valid include`, identity), 'include'));
-  }
-  const exclude = list(data.exclude);
-  if (data.exclude !== undefined && exclude === undefined) {
-    diagnostics.push(atSource(error('INVALID_VIEW_EXCLUDE', file, `Authored view ${identity} exclude must be a list of identities`, identity), 'exclude'));
-  }
+  const include = data.include === '*' ? '*' : identityList(data.include, 'include', diagnostics,
+    error('INVALID_VIEW_INCLUDE', file, `Authored view ${identity} has no valid include`, identity));
+  const exclude = data.exclude === undefined ? undefined : identityList(data.exclude, 'exclude', diagnostics,
+    error('INVALID_VIEW_EXCLUDE', file, `Authored view ${identity} exclude must be a list of identities`, identity));
   const of = text(data.of);
   const title = text(data.title);
   const autoLayout = text(data.autoLayout);
