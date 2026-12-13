@@ -35,7 +35,8 @@ export function unclosedYaml(source: string, document: Document, offset: number)
     if (!isNode(node) || !node.range) return;
     const token = node.srcToken;
     if (token?.type === 'flow-collection') {
-      if (token.end.some(t => t.type === 'flow-map-end' || t.type === 'flow-seq-end')) return;
+      // Like the parser, check the first closing token against this collection's opener.
+      if (token.end[0]?.source === (isMap(node) ? '}' : ']')) return;
     } else if (token?.type === 'single-quoted-scalar' || token?.type === 'double-quoted-scalar') {
       if (document.errors[0]?.code !== 'MISSING_CHAR' || token.offset + token.source.length !== offset) return;
     } else return;

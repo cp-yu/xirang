@@ -181,6 +181,16 @@ it.each(['', '\n', ' # private-note\n', '\n# private-note\n', '\n  - source: y\n
   },
 );
 
+it.each([
+  [file, '---\n{entity: element-declaration, parent: private, kind: [bad}\n---', 'MALFORMED_FRONTMATTER', 'kind: [bad'],
+  ['relationships/unit.yaml', 'relationships: [private, {source: bad]', 'MALFORMED_UNIT', '{source: bad'],
+])('isolates mismatched flow delimiters in %s', (path, source, code, fragment) => {
+  for (const issue of issuesFor(path, source, code)) {
+    expect(issue?.repair).toMatchObject({ fragment, scope: 'uncertain' });
+    expect(JSON.stringify(issue)).not.toContain('private');
+  }
+});
+
 it.each(['{one:', '{one', '{one: "# literal"', '{one: [two]', '[one,'])('excludes comment tokens from unclosed %s', value => {
   for (const eol of ['\n', '\r\n', '\r']) {
     const source = ['relationships:', '  - source: x', '    kind: uses', '    target: ' + value + ' # private-note',

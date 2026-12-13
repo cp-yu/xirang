@@ -297,6 +297,29 @@ describe('config command integration', () => {
     }
   });
 
+  it.each([
+    ['{context: private, extensions: [git}', 'extensions: [git'],
+    ['hooks: [private, {nested: bad]', '{nested: bad'],
+    ['hooks: {apply.after: [private], tasks.before: [check}', 'tasks.before: [check'],
+    ['hooks: [bad', 'hooks: [bad'],
+    ['hooks: "bad', 'hooks: "bad'],
+    ['hooks: [ok, *missing]', '*missing'],
+    ['hooks: *missing', 'hooks: *missing'],
+    ['hooks: [ok]]', ']'],
+    ['<<: bad', '<<: bad'],
+    ['<<: [{context: private}, bad]', 'bad'],
+  ])('pairs the failing YAML fragment with its source line in %s', async (source, fragment) => {
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, '%YAML 1.1\r\n---\r\n' + source + '\r\n# private\r\n');
+    for (const command of ['project', 'check']) {
+      const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
+      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
+        message: expect.stringContaining('line 3'), repair: { fragment } });
+      expect(result.stderr).not.toContain('private');
+    }
+  });
+
   it.each(['hooks: [bad', 'hooks: [one,', 'proseLanguage: [a,b', 'hooks: {nested: [bad'])(
     'locates the unclosed YAML structure without unrelated comments in %s', async field => {
       const file = path.join(tempDir, '.xirang', 'config.yaml');

@@ -189,6 +189,16 @@ describe('Record results and diagnostics', () => {
     expect(result.stderr).not.toContain('private');
   });
 
+  it('isolates a mismatched collection inside a Record entry', async () => {
+    await create();
+    const file = path.join(root, 'input.yaml');
+    await fs.writeFile(file, 'entries:\n  - {identity: example, nature: normative, content: private, decision: [pending}\n');
+    const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
+    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':2'),
+      repair: { fragment: 'decision: [pending', scope: 'uncertain' } });
+    expect(result.stderr).not.toContain('private');
+  });
+
   it('locates the repeated YAML key in Record input and metadata', async () => {
     await create();
     const file = path.join(root, 'input.yaml');

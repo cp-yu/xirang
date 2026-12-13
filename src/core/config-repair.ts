@@ -37,41 +37,43 @@ function failureFragment(source: string, document: Document, offset: number): st
 export function yamlErrorFragment(source: string, document: Document, error: unknown): {
   fragment?: string; scope?: 'uncertain'; line?: number;
 } {
+  const located = (start: number, fragment?: string, uncertain = false) => ({
+    line: source.slice(0, start).split(/\r\n?|\n/).length, fragment,
+    ...(uncertain && { scope: 'uncertain' as const }),
+  });
+  const excerpt = ({ start, end }: { start: number; end: number }) => {
+    const limit = beforeComment(document.contents?.srcToken, end, start);
+    return located(start, source.slice(start, limit).trimEnd(), limit < end);
+  };
   const syntax = document.errors[0];
   if (syntax) {
     const repeated = duplicateKeyRange(document);
-    if (repeated) {
-      const { start, end } = repeated;
-      const limit = beforeComment(document.contents?.srcToken, end, start);
-      return { fragment: source.slice(start, limit).trimEnd(), line: source.slice(0, start).split(/\r\n?|\n/).length,
-        ...(limit < end && { scope: 'uncertain' }) };
-    }
-    const offset = syntax.pos[0];
-    const unclosed = unclosedYaml(source, document, offset);
-    if (unclosed) return { fragment: unclosed.fragment, scope: 'uncertain' as const };
-    const end = syntax.pos[1];
-    if (offset >= end || end > source.length) return {};
-    // The parser range excludes following comments, even for quoted or multi-word tokens.
-    const token = source.slice(offset, end);
-    return token.trim() ? { fragment: token } : {};
+    if (repeated) return excerpt(repeated);
+    const [start, end] = syntax.pos;
+    const unclosed = unclosedYaml(source, document, start);
+    if (unclosed) return located(unclosed.start, unclosed.fragment, true);
+    if (start < 0 || start > source.length) return {};
+    const token = start < end && end <= source.length ? source.slice(start, end) : undefined;
+    return located(start, token?.trim() ? token : undefined);
   }
   if (error instanceof Error && error.message === 'Merge sources must be maps or map aliases') {
-    return mergeFailure(source, document);
+    const range = mergeFailure(document);
+    return range ? excerpt(range) : {};
   }
-  let fragment: string | undefined;
+  let alias: ReturnType<typeof located> | undefined;
   if (error instanceof ReferenceError) visit(document, (_, node) => {
     if (!isAlias(node) || node.resolve(document)) return;
     if (node.range) {
       const [start, end] = node.range;
-      fragment = failureFragment(source, document, start) ?? source.slice(start, end);
+      alias = located(start, failureFragment(source, document, start) ?? source.slice(start, end));
     }
     return visit.BREAK;
   });
-  return { fragment };
+  return alias ?? {};
 }
 
 /** Only a resolved merge key can fail this conversion. Avoid guessing between invalid sources. */
-function mergeFailure(source: string, document: Document) {
+function mergeFailure(document: Document) {
   const resolve = (value: unknown) => isAlias(value) ? value.resolve(document) : value;
   const failures = new Map<number, number>();
   visit(document, {
@@ -90,10 +92,9 @@ function mergeFailure(source: string, document: Document) {
       }
     },
   });
-  if (failures.size !== 1) return {};
+  if (failures.size !== 1) return;
   const [[start, end]] = failures;
-  const limit = beforeComment(document.contents?.srcToken, end, start);
-  return { fragment: source.slice(start, limit).trimEnd(), ...(limit < end && { scope: 'uncertain' as const }) };
+  return { start, end };
 }
 
 /** Replay YAML's own key conversion and merge precedence with the source pairs as values. */
