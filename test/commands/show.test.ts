@@ -63,6 +63,7 @@ describe('top-level show command', () => {
     if (file === 'proposal.md') {
       const plain = await runCLI(['show', 'demo'], { cwd: testDir });
       expect(plain).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(plain.stderr).toContain('plan:proposal.md:2');
       expect(plain.stderr).toContain(JSON.parse(result.stderr).issues[0].repair.templatePath);
       const summary = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
       expect(JSON.parse(summary.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
@@ -75,13 +76,13 @@ describe('top-level show command', () => {
   ])('preserves damaged proposal diagnostics through %s %s in both formats', async (...args) => {
     await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
     const text = await runCLI(args, { cwd: testDir });
-    expect(text.stderr).toContain('proposal.md:3');
+    expect(text.stderr).toContain('plan:proposal.md:3');
     expect(text.stderr).not.toContain('/w==');
     expect(text.stderr).toContain('Template:');
     const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
     const output = JSON.parse(json.stderr);
     const issue = output.issues?.[0] ?? output;
-    expect(issue).toMatchObject({ path: 'proposal.md', line: 3, repair: {
+    expect(issue).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3, repair: {
       agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md'),
     } });
   });

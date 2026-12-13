@@ -75,7 +75,7 @@ export async function planRemove(
   change?: string,
 ): Promise<RemovalPlan> {
   const baseline = await readFormalBaseline(projectRoot);
-  const diagnostics = formalBaselineDiagnostics(baseline);
+  const diagnostics = formalBaselineDiagnostics(baseline).map(issue => ({ ...issue, source: 'formal' as const }));
   const errors = diagnostics.filter(item => item.level === 'ERROR');
   if (errors.length) throw new ArtifactError(errors.map(issueMessage).join('\n'), errors);
   const formal = baseline.parsed.model;
@@ -141,7 +141,7 @@ export function registerPlanRemoveCommand(arch: Command): void {
           console.error(JSON.stringify({ code: 'COMMAND_ERROR', message: error.message, issues: error.issues }));
         } else {
           if (error instanceof ArtifactError || error instanceof RemovalQueryError) {
-            for (const issue of error.issues) reportIssue(issue, options.json, options.change ?? 'model');
+            for (const issue of error.issues) reportIssue(issue, options.json, issue.source === 'formal' ? undefined : options.change);
           }
           if (!(error instanceof ArtifactError)) diagnostic((error as Error).message);
         }

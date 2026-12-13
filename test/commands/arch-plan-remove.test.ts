@@ -81,9 +81,23 @@ describe('arch plan-remove command', () => {
     if (kind === 'encoding') {
       expect(text.stderr).toContain('proposal.md:3');
       expect(text.stderr).not.toContain('/w==');
-      expect(output.issues[0]).toMatchObject({ path: 'proposal.md', line: 3,
+      expect(output.issues[0]).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3,
         repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md') } });
     } else expect(output.issues[0]).not.toHaveProperty('repair');
+  });
+
+  it('labels Formal preflight failures even with a colliding Change path', async () => {
+    const file = 'elements/invalid.md';
+    const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+    await writeChangeDelta(root, 'selected-change', { [file]: source });
+    await fs.writeFile(path.join(modelRoot, file), source);
+    const args = ['arch', 'plan-remove', 'old.id', '--change', 'selected-change'];
+    const text = await runCLI(args, { cwd: root });
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
+    expect(text.stderr).toContain('formal:' + file + ':4');
+    expect(text.stderr).not.toContain('selected-change');
+    expect(JSON.parse(json.stderr)).toMatchObject({ source: 'formal', path: file, line: 4 });
   });
 
   it('keeps location and repair even when the target cannot be constructed', async () => {
@@ -91,10 +105,10 @@ describe('arch plan-remove command', () => {
     await fs.writeFile(path.join(directory, 'elements/new.id.md'), Buffer.from('---\ntitle: \xff\n---', 'latin1'));
     const args = ['arch', 'plan-remove', 'old.id', '--change', 'invalid-unit'];
     const text = await runCLI(args, { cwd: root });
-    expect(text.stderr).toContain('elements/new.id.md:2');
+    expect(text.stderr).toContain('delta:elements/new.id.md:2');
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(json.exitCode).toBe(1);
-    expect(JSON.parse(json.stderr)).toMatchObject({ path: 'elements/new.id.md', line: 2,
+    expect(JSON.parse(json.stderr)).toMatchObject({ source: 'delta', path: 'elements/new.id.md', line: 2,
       repair: { templatePath: expect.stringContaining('delta.md') } });
   });
 

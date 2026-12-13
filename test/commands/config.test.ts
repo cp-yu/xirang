@@ -450,6 +450,25 @@ describe('config command integration', () => {
     expect(JSON.parse(read.stderr)).toMatchObject({ code: 'CONFIG_WARNING', repair: { templatePath: expect.stringContaining('project.yaml') } });
   });
 
+  it('preserves colliding configuration key segments in both commands and encodings', async () => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'extensions: []\ndecomposition: method.md\n' +
+      'git: {merge.strategy: bad, merge: {strategy: rebase}, commitMessage.archive: bad, commitMessage: {archive: retired}}\n');
+    fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
+    installDefaultReach();
+    for (const command of ['project', 'check']) {
+      const text = await runCLI(['config', command], { cwd: tempDir });
+      const json = await runCLI(['config', command, '--json'], { cwd: tempDir });
+      const issues = json.stderr.trim().split('\n').map(line => JSON.parse(line));
+      for (const field of [['git', 'merge.strategy'], ['git', 'merge', 'strategy'], ['git', 'commitMessage.archive']]) {
+        expect(text.stderr).toContain('Field: ' + JSON.stringify(field));
+        expect(issues.map(issue => issue.repair?.field)).toContainEqual(field);
+      }
+      expect(issues.filter(issue => issue.repair)).toHaveLength(3);
+    }
+  });
+
   it('keeps the source of a valid nested field when a literal dotted sibling is invalid', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
@@ -458,7 +477,7 @@ describe('config command integration', () => {
     installDefaultReach();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stderr).repair.templatePath).toContain('project.yaml');
+    expect(JSON.parse(checked.stderr).repair).toMatchObject({ templatePath: expect.stringContaining('project.yaml'), field: ['git', 'merge.strategy'] });
     expect(JSON.parse(checked.stdout).fields).toContainEqual(expect.objectContaining({ path: 'git.merge.strategy', value: 'ff-only', source: 'explicit' }));
   });
 
@@ -645,6 +664,14 @@ describe('config command integration', () => {
       expect(issues).toContainEqual(expect.objectContaining({ repair }));
       expect(fs.readFileSync(file, 'utf8')).toBe(source);
     }
+  });
+
+  it('preserves literal dotted feature flag keys in tool configuration diagnostics', async () => {
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, '{"featureFlags":{"broken.flag":2}}');
+    const query = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
+    expect(JSON.parse(query.stderr).repair.field).toEqual(['featureFlags', 'broken.flag']);
   });
 
   it('should reject retired propose paths even with --allow-unknown', async () => {

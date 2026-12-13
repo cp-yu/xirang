@@ -6,7 +6,7 @@ export interface ValidationIssue extends Pick<ModelDiagnostic, typeof DIAGNOSTIC
   repair?: import('../artifact-repair.js').ArtifactRepair;
   level: ValidationLevel;
   path: string;
-  source?: 'formal' | 'delta';
+  source?: import('../semantic-diff.js').ChangeDiagnostic['source'];
   message: string;
   identity?: string;
   line?: number;

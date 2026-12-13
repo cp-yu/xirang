@@ -48,7 +48,7 @@ function decodePlan(name: typeof PLAN_FILES[number], bytes: Buffer) {
   const invalid = invalidUtf8Line(bytes);
   if (!invalid) return { path: name, content: bytes.toString('utf8') };
   const issue: ChangeDiagnostic = {
-    level: 'ERROR', code: 'INVALID_PLAN_ENCODING', path: name, line: invalid.line, message: 'Expected valid UTF-8.',
+    level: 'ERROR', source: 'plan', code: 'INVALID_PLAN_ENCODING', path: name, line: invalid.line, message: 'Expected valid UTF-8.',
     repair: artifactRepair(name),
   };
   return { issue };
@@ -72,7 +72,7 @@ export async function projectChangePlan(changeDir: string, names: readonly (type
     if (file.status === 'rejected') {
       if (file.reason?.code === 'ENOENT' || file.reason instanceof LinkedPlanError) continue;
       diagnostics.push({
-        level: 'ERROR', code: 'UNREADABLE_PLAN', path: names[index],
+        level: 'ERROR', source: 'plan', code: 'UNREADABLE_PLAN', path: names[index],
         message: file.reason instanceof Error ? file.reason.message : String(file.reason),
       });
       continue;

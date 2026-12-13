@@ -112,7 +112,7 @@ export function registerCandidateCommand(program: Command): void {
     .option('--details', 'Include comparison and inventory')
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const result = await validateCandidate(process.cwd());
-      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => d.level + ' ' + formatLocatedIssue({ ...d, path: candidateIssuePath(d) })).join('\n'));
+      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => d.level + ' ' + formatLocatedIssue({ ...d, source: d.source ?? 'candidate' })).join('\n'));
       if (result.valid) console.log(options.json ? JSON.stringify(options.details ? { ...result, diagnostics: undefined } : { reviewDigest: result.reviewDigest }) : options.details ? formatCandidateValidation({ ...result, diagnostics: [] }) : result.reviewDigest);
       if (!result.valid) process.exitCode = 1;
     });

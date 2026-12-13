@@ -1,4 +1,4 @@
-import { diagnostic } from '../utils/output.js';
+import { diagnostic, reportIssue } from '../utils/output.js';
 import { projectChangePlan, readPlanFile } from '../core/change-plan.js';
 import path from 'path';
 import { compileChange, compileChangeDelta } from '../core/change-compiler.js';
@@ -83,7 +83,7 @@ export class ShowCommand {
     if (!options.json) {
       const { content, issue } = await readPlanFile(changeDir, 'proposal.md');
       if (issue) {
-        diagnostic(issue.path + ':' + issue.line + ': ' + issue.message, issue.code, false, issue.repair);
+        reportIssue(issue, false);
         process.exitCode = 1;
         return;
       }

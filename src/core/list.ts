@@ -108,8 +108,9 @@ export class ListCommand {
         const files = await readDeltaFiles(changePath, diagnostics);
         const parsed = parseSemanticDeltaFiles(files, undefined, issue => diagnostics.push(issue));
         deltaCount = parsed.delta.entries.length;
-        for (const issue of [...plan.diagnostics, ...diagnostics, ...parsed.diagnostics]) {
-          if (issue.level === 'WARNING' || issue.repair || issue.code === 'UNREADABLE_PLAN') reportIssue(issue, json, changeDir);
+        for (const issue of plan.diagnostics) reportIssue(issue, json, changeDir);
+        for (const issue of [...diagnostics, ...parsed.diagnostics]) {
+          if (issue.level === 'WARNING' || issue.repair) reportIssue({ ...issue, source: 'delta' }, json, changeDir);
         }
       }
 

@@ -1,4 +1,4 @@
-import type { SourceLocation } from './semantic-diff.js';
+import type { ChangeDiagnostic, SourceLocation } from './semantic-diff.js';
 import { fileURLToPath } from 'node:url';
 import { isUtf8 } from 'node:buffer';
 
@@ -29,7 +29,8 @@ export function formatSourceLocation({ line, column, offset }: SourceLocation): 
 }
 
 /** Attach only to format errors; never fill in missing intent from the example. */
-export function artifactRepair(name: string, instructions?: string, field?: readonly (string | number)[], location?: SourceLocation) {
+export function artifactRepair(name: string, instructions?: string, path?: readonly PropertyKey[], location?: SourceLocation) {
+  const field = path?.map(key => typeof key === 'number' ? key : String(key));
   const templatePath = fileURLToPath(new URL('../../dist/repair-templates/' + name, import.meta.url));
   const prompt = 'Repair the artifact using the current template, preserving the original intent. Ask the user only when the intended content cannot be reliably determined.';
   return { templatePath, agentPrompt: instructions ? prompt + ' ' + instructions : prompt, ...(field?.length && { field }), ...(location && { location }) };
@@ -45,7 +46,7 @@ export function formatArtifactRepair({ agentPrompt, templatePath, field, locatio
   ].join('\n');
 }
 
-export type LocatedIssue = { path: string; line?: number; location?: SourceLocation; code: string; message: string; repair?: ArtifactRepair };
+export type LocatedIssue = { source?: ChangeDiagnostic['source'] | 'candidate'; path: string; line?: number; location?: SourceLocation; code: string; message: string; repair?: ArtifactRepair };
 
 export class ArtifactError extends Error {
   constructor(message: string, readonly issues: readonly LocatedIssue[]) {

@@ -380,6 +380,17 @@ describe('ViewCommand', () => {
     await expect(fs.lstat(likec4CacheDir(tempDir))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('retains colliding diagnoses from Formal and Delta in one snapshot', async () => {
+    await writeProjectModel(tempDir, minimalModel());
+    const file = 'elements/broken.md';
+    const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+    await fs.writeFile(path.join(tempDir, '.xirang/model', file), source);
+    await writeChangeDelta(tempDir, 'broken', { [file]: source });
+    const snapshot = await buildViewRuntimeSnapshot(tempDir);
+    const issues = snapshot.changes.broken!.diagnostics.filter(item => item.path === file);
+    expect(issues.map(item => item.source)).toEqual(['formal', 'delta']);
+  });
+
   it('browses a complete Change target without deriving a comparison from damaged Formal', async () => {
     const fixture = minimalModel({ elements: [{ identity: 'child', kind: 'capability' }] });
     await writeProjectModel(tempDir, fixture);

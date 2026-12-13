@@ -94,8 +94,8 @@ interface GlobalConfigFile {
 export function readGlobalConfigFile({ required = false, cleanup = false } = {}): GlobalConfigFile {
   const file = getGlobalConfigPath();
   const defaults = structuredClone(DEFAULT_CONFIG);
-  const invalid = (reason: string) => diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
-    artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.'));
+  const invalid = (reason: string, field?: PropertyKey[]) => diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
+    artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', field));
   let source: string;
   try {
     const bytes = fs.readFileSync(file);
@@ -125,7 +125,7 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
   const result = GlobalConfigSchema.safeParse(raw);
   if (!result.success) {
     for (const issue of result.error.issues) {
-      invalid(`${issue.path.join('.')}: ${issue.message}`);
+      invalid(`${issue.path.join('.')}: ${issue.message}`, issue.path);
     }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { valid: false, config: defaults };
     const flags = (raw as GlobalConfig).featureFlags;

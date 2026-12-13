@@ -481,6 +481,7 @@ describe('Candidate validation', () => {
       expect(formatCandidateValidation(result)).toContain(message);
       expect(promotion).toContain(message);
     }
+    expect(text.stderr + promotion).not.toContain('formal:formal:');
     await fs.copyFile(path.join(candidate, file), path.join(root, '.xirang/model', file));
     const same = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
     const duplicates = JSON.parse(same.stderr).diagnostics.filter((item: { code: string }) => item.code === 'NON_UTF8_UNIT_CONTENT');

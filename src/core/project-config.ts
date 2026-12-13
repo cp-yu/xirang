@@ -251,9 +251,9 @@ function interpretProjectConfig(raw: Record<string, unknown>): ProjectConfig {
   return config;
 }
 
-function projectRepair(location?: ArtifactRepair['location']) {
+function projectRepair(location?: ArtifactRepair['location'], field?: PropertyKey[]) {
   return artifactRepair('project.yaml',
-    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.', undefined, location);
+    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.', field, location);
 }
 
 export function readProjectConfigFile(projectRoot: string) {
@@ -323,7 +323,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     const field = parts.join('.');
     const issue: ConfigIssue = { field, message, severity: 'error', code,
       suggestion: 'Check the spelling and supported values with xirang config.',
-      repair: projectRepair() };
+      repair: projectRepair(undefined, parts) };
     invalidPaths.push(parts);
     issues.push(issue);
     return issue;

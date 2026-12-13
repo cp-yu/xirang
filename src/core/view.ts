@@ -404,7 +404,7 @@ async function buildChangeDerivedView(
       ...(runtime.authoredViews ? { authoredViews: runtime.authoredViews } : {}),
       diagnostics: comparisonUnavailable
         ? [...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })),
-          ...compiled.diagnostics.filter(issue => !formalDiagnostics.some(formalIssue =>
+          ...compiled.diagnostics.filter(issue => issue.source !== 'formal' || !formalDiagnostics.some(formalIssue =>
             formalIssue.code === issue.code && formalIssue.message === issue.message && formalIssue.path === issue.path))]
         : compiled.diagnostics,
       ...(Object.keys(changePlan).length > 0 ? { changePlan } : {}),

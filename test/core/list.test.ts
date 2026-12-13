@@ -222,7 +222,7 @@ Regular text that should be ignored
       });
 
       const jsonDiagnostics = errors.mock.calls.map(call => JSON.parse(call[0]));
-      if (warning) expect(jsonDiagnostics).toMatchObject([{ code: 'MALFORMED_FRONTMATTER', repair: { templatePath: expect.any(String) } }]);
+      if (warning) expect(jsonDiagnostics).toMatchObject([{ source: 'delta', code: 'MALFORMED_FRONTMATTER', repair: { templatePath: expect.any(String) } }]);
       else expect(jsonDiagnostics).toEqual([]);
       errors.mockClear();
       logOutput = [];
@@ -231,7 +231,7 @@ Regular text that should be ignored
       expect(logOutput.some(line => line.includes('[deltas 1]'))).toBe(true);
       expect(logOutput.some(line => line.includes('[goals 1/2]'))).toBe(true);
       expect(reads.mock.calls.filter(([name]) => String(name).includes(path.join('.xirang', 'model')))).toEqual([]);
-      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*elements\/broken\.md.*MALFORMED_FRONTMATTER/);
+      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*delta:elements\/broken\.md.*MALFORMED_FRONTMATTER/);
       else expect(errors).not.toHaveBeenCalled();
       errors.mockRestore();
     });

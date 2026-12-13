@@ -274,3 +274,5 @@
 - [x] [code_fix] 从解析到文本和 JSON 保留精确坐标，覆盖 Candidate 校验、提升和 YAML 输入。
 - [x] [code_fix] Record 修复候选解码与格式校验均使用提交者实际提供的文件路径或 stdin。
 - [x] [code_fix] REMOVED 单元逐项保留非法字段路径和已知位置，非 Element 正文定位到首个非空行，Element 的 Section 独立校验。
+- [x] [code_fix] Expected、删除计划和共享输出保留已知的 Formal、Delta、Plan 来源，不混淆同路径同原因的错误。
+- [x] [code_fix] 配置格式诊断保留校验器已有的键段，区分含点的单个键与嵌套路径。
