@@ -30,10 +30,20 @@ export async function assignmentIds(directory: string) {
   return entries.filter(e => e.isDirectory() && /^[1-9]\d*$/.test(e.name)).map(e => Number(e.name));
 }
 
-export async function readContext(projectRoot: string, change: string, assignmentId: number, role?: Role) {
+export async function readContext(projectRoot: string, change: string, assignmentId: number, role: Role, checkout?: string) {
   const root = await exchangeRoot(projectRoot);
-  const directory = root && await exchangeDirectory(root, change);
+  const directory = root && await exchangeDirectory(root, change, { checkout });
   if (!directory) throw new Error(`No Exchange for ${change} at ${projectRoot}.`);
+  const entry = await readContextAt(directory, projectRoot, change, assignmentId, role);
+  // On a by-id lookup only the context identifies the implementation checkout.
+  const impl = entry.context.baseline.checkoutRoot;
+  if (!checkout && path.relative(projectRoot, impl)) {
+    await exchangeDirectory(root!, change, { checkout: impl });
+  }
+  return entry;
+}
+
+export async function readContextAt(directory: string, projectRoot: string, change: string, assignmentId: number, role?: Role) {
   const paths = assignmentPaths(directory, assignmentId);
   if (!(await statIfPresent(paths.location))?.isDirectory()) throw new Error(`Missing assignment directory: ${paths.location}`);
   const context = contextSchema.parse(await readJson(paths.contextPath));
@@ -67,7 +77,7 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
   }
   if (assignment.evidence?.length) {
     const root = await exchangeRoot(projectRoot);
-    const directory = root && await exchangeDirectory(root, change);
+    const directory = root && await exchangeDirectory(root, change, { checkout: context.baseline.checkoutRoot });
     if (!directory) throw new Error(`Missing Exchange for evidence: ${change}.`);
     for (const item of assignment.evidence) {
       const file = path.resolve(directory, item.path);
@@ -123,7 +133,7 @@ export async function assign(cwd: string, projectRoot: string, change: string, r
   const { record } = await activeRecord(baseline.checkoutRoot, change);
   const candidate = { ...request, projectRoot, change, baseline, checkoutRoot, commit };
   await verify(candidate, record, 'start');
-  const directory = (await exchangeDirectory(await ensureExchange(projectRoot), change, true))!;
+  const directory = (await exchangeDirectory(await ensureExchange(projectRoot), change, { create: true, checkout: baseline.checkoutRoot }))!;
   for (;;) {
     const current = await activeRecord(baseline.checkoutRoot, change);
     if (!isDeepStrictEqual(current.baseline, baseline)) throw new Error('Implementation baseline changed.');

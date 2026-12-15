@@ -12,7 +12,7 @@ export async function importOpinion(root: string, dir: string, role: Role, id: n
     if (!record.baseline) throw new Error('Missing Change baseline. Run xirang quality baseline first.');
     await checkImplementation(root, record.baseline);
     const projectRoot = await originalProjectRoot(root, dir);
-    const { context, deliveryPath } = await readContext(projectRoot, path.basename(dir), id, role);
+    const { context, deliveryPath } = await readContext(projectRoot, path.basename(dir), id, role, root);
     const raw = await readJson(deliveryPath);
     const previous = deliveries(record).find(item => item.context.assignmentId === id);
     if (previous) {

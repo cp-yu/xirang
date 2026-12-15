@@ -114,6 +114,32 @@ it('preserves both sides of a collision and never archives a leftover as a new C
   await expect(fs.stat(destination)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
+it('protects a previous Exchange when the archive could not locate its original root', async () => {
+  const name = 'demo';
+  const data = path.join(exchange, name, '1', 'data');
+  await fs.mkdir(path.dirname(data), { recursive: true });
+  await fs.writeFile(data, 'first');
+  await fs.mkdir(change(root, name));
+  await fs.writeFile(path.join(change(root, name), '.git-isolation.json'), '{');
+  const prior = await abandon(name);
+  expect(prior.exitCode, prior.stderr).toBe(0);
+  expect(prior.stderr).toContain('EXCHANGE_ROOT');
+  expect(await fs.readFile(data, 'utf8')).toBe('first');
+
+  const created = await run(root, 'new', 'change', name, '--json');
+  expect(created.exitCode, created.stderr).toBe(0);
+  await fs.writeFile(path.join(change(root, name), 'proposal.md'), '# Second');
+  await git(root, 'add', '.');
+  await git(root, 'commit', '-qm', 'new change');
+  const status = await run(root, 'quality', 'status', name, '--json');
+  expect(status.exitCode, status.stderr).toBe(0);
+  expect(JSON.parse(status.stdout)).toMatchObject({ assignments: [], gaps: [expect.stringContaining('Exchange')] });
+  const next = await run(root, 'archive', name, '--yes', '--json');
+  expect(next.exitCode, next.stderr).toBe(0);
+  expect(next.stderr).toContain('EXCHANGE_ARCHIVE_FAILED');
+  expect(await fs.readFile(data, 'utf8')).toBe('first');
+});
+
 it('reports independent strict byte limits without following links or replaying notices', async () => {
   const total = 2 * 1024 ** 3;
   const single = 50 * 1024 ** 2;

@@ -297,7 +297,7 @@ export class ArchiveCommand {
           throw error;
         }
         if (typeof source === 'string') {
-          await archiveExchange(source, changeName!, archiveName, options.json);
+          await archiveExchange(source, projectRoot, changeName!, archivePath, options.json);
         } else {
           diagnostic('Could not locate Exchange: ' + describeError(source.error), 'EXCHANGE_ROOT', options.json);
         }

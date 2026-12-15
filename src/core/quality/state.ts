@@ -2,7 +2,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { statIfPresent } from '../archive-paths.js';
 import { exchangeDirectory, exchangeRoot, originalProjectRoot } from '../exchange.js';
-import { assignmentIds, readContext } from './assignments.js';
+import { assignmentIds, readContextAt } from './assignments.js';
 import { type Context, optDelivery, reviewDelivery } from './command-schema.js';
 import { deliveries, loadQualityRecord, type QualityRecord } from './engine.js';
 import { readJson } from './input.js';
@@ -39,12 +39,12 @@ export async function qualityStatus(projectRoot: string, dir: string, history: b
   try {
     const original = await originalProjectRoot(projectRoot, dir);
     const exchange = await exchangeRoot(original);
-    const directory = exchange && await exchangeDirectory(exchange, change);
+    const directory = exchange && await exchangeDirectory(exchange, change, { checkout: projectRoot });
     const ids = new Set(directory ? await assignmentIds(directory) : []);
     for (const id of imported.keys()) if (!ids.has(id)) gaps.push(`Assignment ${id}: local directory missing.`);
     for (const id of ids) {
       try {
-        const { context, deliveryPath } = await readContext(original, change, id);
+        const { context, deliveryPath } = await readContextAt(directory!, original, change, id);
         const prior = imported.get(id);
         if (!isDeepStrictEqual(context.baseline, record?.baseline) || (prior && !isDeepStrictEqual(prior.context, context))) {
           throw new Error('Local assignment does not match the recorded baseline or context.');

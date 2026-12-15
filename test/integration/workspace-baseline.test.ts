@@ -155,6 +155,28 @@ it('imports groups out of order and preserves their associations on cross-commit
   await query(submit(4));
 }, 30000);
 
+it('assigns from one again when the previous Change closed and its Exchange moved', async () => {
+  await start();
+  await fs.writeFile(path.join(impl, '.xirang', 'config.yaml'), 'extensions: []\n');
+  await commit('no extensions');
+  await assign(full);
+  const first = await query(['archive', 'demo', '--abandon', '--yes']);
+  const previous = path.join(path.dirname(exchange), 'archive', path.basename(first.archive), '1', 'context.json');
+  const saved = await fs.readFile(previous);
+  await commit('close first change');
+  await fs.mkdir(path.join(impl, dir));
+  await start();
+  const fresh = await assign(full);
+  expect(fresh.assignmentId).toBe(1);
+  expect((await query(open(1))).context).toEqual(fresh.context);
+  expect((await status()).gaps).toEqual([]);
+  await opinion(1, { targets, overall });
+  await query(submit(1));
+  expect((await status()).reviews).toMatchObject([{ assignmentId: 1, commit: fresh.context.commit }]);
+  expect(await fs.readFile(previous)).toEqual(saved);
+  expect(saved).not.toEqual(await fs.readFile(fresh.contextPath));
+}, 20000);
+
 it('reserves one namespace for concurrent Review and Opt and leaves interrupted numbers unused', async () => {
   await start();
   const both = await Promise.all([assign(full), assign({ readOnly: false })]);

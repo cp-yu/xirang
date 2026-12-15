@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { describeError, diagnostic } from '../utils/output.js';
-import { type ArchivePath, childPath, statIfPresent } from './archive-paths.js';
+import { type ArchivePath, childPath, readArchiveHistory, resolveArchiveHistory, statIfPresent } from './archive-paths.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from './config.js';
 import { gitOutput } from './quality/baseline.js';
 import { assertRegularDirectories } from './record/paths.js';
@@ -70,11 +70,46 @@ export async function ensureExchange(projectRoot: string) {
 // outside it so a later Change cannot claim or archive the previous contents.
 const closedPath = (root: string, change: string) => path.join(root, `.${change}.closed`);
 
-export async function exchangeDirectory(root: string, change: string, create = false) {
+// Losing access to the original checkout can prevent even the local closed
+// marker from being written. A reused name must also account for its formal
+// receipts. Only an empty Exchange can be claimed after an earlier archive.
+async function priorReceipts(project: string, change: string, exclude?: string) {
+  const xirang = path.join(project, XIRANG_DIR_NAME);
+  const changes = path.join(xirang, 'changes');
+  if (!await assertRegularDirectories([xirang, changes], 'INVALID_CHANGE_PATH', 'Change', true)) return [];
+  const history = await readArchiveHistory(path.join(changes, CHANGE_ARCHIVE_DIR_NAME));
+  const result = await resolveArchiveHistory(history, change);
+  if (!result.receipts) throw new Error(`Uncertain archive history for ${change} at ${project}.`);
+  return result.receipts.filter(receipt => !exclude || path.relative(receipt, exclude)).map(receipt => {
+    const mode = path.basename(path.dirname(receipt)) === 'abandoned' ? 'abandoned' : 'delivered';
+    return `.after-${mode}-${path.basename(receipt).slice(0, 10)}`;
+  });
+}
+
+export async function exchangeDirectory(root: string, change: string, options: {
+  create?: boolean; checkout?: string; exclude?: string;
+} = {}) {
   const active = path.join(root, change);
   const closed = closedPath(root, change);
   if (await statIfPresent(closed)) throw new Error(`Previous Exchange remains at ${active}; inspect it and ${closed} before reuse.`);
-  return await directory(active, create) ? active : undefined;
+  if (!await directory(active, !!options.create)) return undefined;
+  const original = path.dirname(path.dirname(root));
+  const receipts = new Set(await priorReceipts(original, change, options.exclude));
+  if (options.checkout && path.relative(original, options.checkout)) {
+    for (const receipt of await priorReceipts(options.checkout, change, options.exclude)) receipts.add(receipt);
+  }
+  if (receipts.size) {
+    const names = await fs.readdir(active);
+    const claim = options.create && names.every(name => receipts.has(name));
+    for (const name of receipts) {
+      const marker = path.join(active, name);
+      if (claim) await directory(marker, true);
+      else if (!(await statIfPresent(marker))?.isDirectory()) {
+        throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+      }
+    }
+  }
+  return active;
 }
 
 async function bytes(directory: ArchivePath): Promise<number> {
@@ -100,14 +135,15 @@ async function reportSize(location: string, limit: number, code: string, json?: 
 }
 
 /** Called once, only after the formal archive is durable. */
-export async function archiveExchange(projectRoot: string, change: string, archiveName: string, json?: boolean) {
+export async function archiveExchange(projectRoot: string, checkout: string, change: string, archivePath: string, json?: boolean) {
+  const archiveName = path.basename(archivePath);
   let history: string | undefined;
   let current: string | undefined;
   try {
     const root = await exchangeRoot(projectRoot);
     if (!root) return;
     history = path.join(root, CHANGE_ARCHIVE_DIR_NAME);
-    current = await exchangeDirectory(root, change);
+    current = await exchangeDirectory(root, change, { checkout, exclude: archivePath });
     if (current) {
       const target = path.join(history, archiveName);
       try {
