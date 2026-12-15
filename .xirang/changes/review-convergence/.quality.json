@@ -4,164 +4,281 @@
     "branchName": "review-convergence",
     "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
   },
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "changeId": "review-convergence",
   "reviews": [
     {
-      "reviewContext": {
+      "context": {
+        "assignmentId": 1,
         "change": "review-convergence",
+        "changeInstanceId": "7b3db30b-7109-4c42-ae78-4f495b6d723a",
         "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
-        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
-        "commit": "bf804b5d635143d0e8964a7862c0dd21a5ec2cd6",
-        "reviewKind": "full-change",
-        "earlyPartial": false
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+          "branchName": "review-convergence",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "evidence/focused.log",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "Linux 受审提交定向测试结果，未包括超时的全量 Vitest。"
+            },
+            {
+              "path": "evidence/strict-issues.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "当前构建的 validate --strict 诊断，普通校验也给出相同警告。"
+            },
+            {
+              "path": "evidence/catalog-3.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "目录打印合成实验 #3 的独立委派、交付及当时的代码。生成的 Reviewer 与受审提交字节一致。独立实验的提交见文件内 context，未计入本项目正式委派。"
+            },
+            {
+              "path": "evidence/catalog-4.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "目录打印合成实验 #4 的独立委派、交付及当时的代码。生成的 Reviewer 与受审提交字节一致。独立实验的提交见文件内 context，未计入本项目正式委派。"
+            },
+            {
+              "path": "evidence/role-lab-outcomes.md",
+              "commit": "0c1e73a6eaecffc0645f19063860e0a97b5312f8",
+              "description": "先前实验摘要 role-lab/outcomes.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "evidence/role-lab-decisions-result.md",
+              "commit": "5f16b0b288c8d038d3a210430b0eee17b14fd343",
+              "description": "先前实验摘要 role-lab/decisions-result.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "evidence/trials-1-assessment.md",
+              "commit": "0c1e73a6eaecffc0645f19063860e0a97b5312f8",
+              "description": "先前实验摘要 trials-1/assessment.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "evidence/trials-2-assessment.md",
+              "commit": "0c1e73a6eaecffc0645f19063860e0a97b5312f8",
+              "description": "先前实验摘要 trials-2/assessment.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "history/quality-v6.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "切换 v7 前的完整 v6 原件，截至当前提交的 7 条历史意见，各自适用提交见 reviewContext。请在独立判断后对照。"
+            }
+          ],
+          "gaps": [
+            "用户授权跳过 G1、G20，缺 Windows/macOS 原生验证。普通校验退出 0，严格校验因仅由已跳过目标引用的 19 项覆盖警告退出 1。",
+            "全量 Vitest 曾超时，不计通过。",
+            "用户已接受现有角色行为观察，免去额外行为实验及历史样本重演。现有证据不支持总体漏检率、返工或成本趋势。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
       },
-      "scope": {
-        "dimensions": [
-          "completeness",
-          "correctness",
-          "coherence"
-        ]
-      },
-      "result": "FAIL",
-      "summary": "Linux 证据覆盖了独立检出的早审、逆序导入、OPT 原委派接续、任务布局与正式归档回滚。累计 Change 仍有一个跨入口的阻塞缺陷：同名 Change 的 Exchange 归属判定既可能把上一 Change 的原件归入本次归档，也会拒绝按现行指导先保存的新证据。关键问题漏检与返工的对照验证在本次获准审阅的证据中仍有缺口。建议先修正资料归属，再补验受影响的委派、导入和归档路径。G1、G20 按用户授权保留为 skipped，其 Contract 与 Verify 仍在，Windows 和 macOS 原生结论仍未核实。冻结 CLI 首尾均确认受审提交与 Context 一致，正式 Quality 历史中没有可供对照的既往意见。",
-      "findings": [
-        "CRITICAL [agent-exchange / Edge Cases and Exception Handling: 保留的旧资料不得被同名新 Change 读取为本次委派或随其归档] — 影响 G1、G2、G3、G17。同一归属机制在两类普通交接中得到相反的错误结果。第一，旧 Change 在 worktree A 正式放弃，但此时无法解析原始根，原始 Exchange 保留，正式回执只在 A。后来从同一原始根在 worktree B 交付同名 Change，旧资料被接受并移至 B 的本地归档。`src/core/archive.ts:273` 捕获定位错误，`src/core/archive.ts:299` 只告警。下一次 `src/core/exchange.ts:76` 和 `src/core/exchange.ts:89` 只检查原始根与当前实施检出的正式回执，`src/core/exchange.ts:137` 随后移动了旧目录。第二，旧资料已经正常封存时，主 Agent 按 `.xirang/references/quality/review.md:14` 为新 Change 先保存证据再创建首次委派，仍会被拒绝。`src/core/quality/assignments.ts:78` 在 `src/core/quality/assignments.ts:135` 登记归属前读取 Exchange，而 `src/core/exchange.ts:101` 只允许空目录或仅含归属标记的目录获得初始归属。对已编译模块的只读内存文件系统检查分别观察到旧文件进入第二次归档和新日志导致拒绝，也观察到先认领空目录后再放日志可以读取。`test/integration/exchange.test.ts:93`、`:117` 覆盖了有关闭标记或能看到旧正式回执的保护情形。`test/integration/workspace-baseline.test.ts:158`、`:191` 分别覆盖空目录同名重用与首次保存证据，未组合这两个条件。未独立实跑跨 worktree 的故障注入。",
-        "QUESTION [agent-exchange / Edge Cases and Exception Handling: “保留的旧资料不得被同名新 Change 读取为本次委派或随其归档”] — 本 Review 采用有界读法，只要求普通 CLI 收束、原始根定位失败、同名重用和更换实施 worktree 后，在原始 Exchange 仍在的情况下保护其归属。更宽的读法还可能要求恢复经用户任意搬迁、还原、删改或复制工作区后的资料身份。Git 引用和本地资料可以独立变化，持续产生无法单凭目录名区分的组合。上述阻塞缺陷位于有界读法以内。建议明确写出哪些持久身份依据仍在时可判定归属，以及其余情况如何保留原件并报告不确定性。",
-        "QUESTION [design OPT 委派和接续: “整体评价处理完再优化”] — `AGENTS.md:321` 与 `xirang-definition.md:311` 采用已处置整体评价的条件，同一节 `AGENTS.md:323` 与 `xirang-definition.md:313` 又要求“当前代码已经通过 Review”。若“通过”指主 Agent 已处置整体评价并确认现有证据仍适用，则与 `optimization / 读取完整优化依据` 和 `.xirang/references/quality/optimization.md:6` 一致。若要求当前提交重新获得独立通过，修正低风险诊断字段并充分验证后，项目入口会要求额外复审，恢复本次要去掉的固定投入。建议统一项目入口和阶段工作面的措辞。",
-        "CRITICAL [design 关键路径与验证依据: 关键问题仍能被发现] — G5、G6、G7、G10 所依赖的关键行为仍缺本次可独立核对的对照证据。当前实现会生成要求追查同机制故障和核实组合效果的指导，也能导入预先构造的独立意见。`git grep -n -E 'r47|r68|gpt-6\\.3-astra' HEAD -- test` 为空。`test/core/templates/reviewer-template.test.ts:15` 检查生成的调用提示及权限投影，`test/integration/workspace-baseline.test.ts:114` 检查构造的分组及整体意见的导入和提交关联。Reviewer 即使漏查原件损坏、漏查修正回归，或在整体评价中复述分组结论而漏掉组合故障，仍能通过这些检查。设计要求的同输入对照见 `.xirang/changes/review-convergence/design.md:393`。两份提供的日志建立了 Linux 自动化结果。本次依授权未取用合成角色试验答案，因此无法从获准证据核实漏检或返工是否减少。这是证据缺口。",
-        "WARNING [agent-exchange / Key Acceptance Cases: 原始工作区与两个检出，以及 project-config-loading / Key Acceptance Cases: 两类复审路径跨平台] — `.xirang/changes/review-convergence/tasks.md:3` 和 `:402` 保留 G1、G20 的 Contract、Verify 与授权跳过原因。`/tmp/xirang-review-explore.SAXLngmd/final-linux-test.log` 记录代码相同的 `c48444eef` 上 2,893 通过、2 跳过。`/tmp/xirang-review-explore.SAXLngmd/review-task-tests.log` 记录受审 HEAD 上 216 通过。Windows 原生盘符与 junction、macOS 文件系统大小写行为、两平台的 Git worktree 定位与移除后的原件归档、配置绝对及相对路径的原生读取、受管参考的升级与保留均缺实际运行证据。当前证据支持 Linux 路径。跨平台结论仍待补证。"
-      ]
-    },
-    {
-      "reviewContext": {
-        "change": "review-convergence",
-        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
-        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
-        "commit": "c21e7b0853c0dbe543dc3859a5ac6b2850cd509d",
-        "reviewKind": "incremental",
-        "earlyPartial": false
-      },
-      "scope": {
-        "dimensions": [
-          "completeness",
-          "correctness",
-          "coherence"
+      "opinion": {
+        "targets": [
+          {
+            "target": "G1",
+            "completeness": "用户已授权跳过。实际仍检查了 G2、G3、G15、G17 共用的 Exchange 归属、容量与封存逻辑，未作三平台验收。",
+            "correctness": "agent-exchange 的 Business Logic 下，R1、R5 让匹配 owner 的读取及移动独立于后出现的回执和旧 pending。R3、R4、R7、R8 在无 owner 时核实两根历史、空标记与显式原始根。正式封存仍受自身 pending 检查约束。",
+            "coherence": "按设计「共享资料的位置与身份」以 CLI 可定位的检出、identity、Context 与 owner 判断。任意独立备份、编辑和恢复会持续生成无法归属的组合，已按确认边界排除。",
+            "risk": "本地移动失败会留下源目录并限制同名重用。定位不明时不应移动原件。Windows 路径、macOS 大小写与本地文件系统行为未原生验证。",
+            "evidence": "src/core/exchange.ts:29–65、145–241、244–300，test/integration/exchange.test.ts:36–114、129–278，test/integration/workspace-baseline.test.ts:80–268。focused.log 的 Linux 运行涵盖这些文件。bf804b5d6 的旧件误收和新证据被拒，c21e7b085 仍漏掉的后来回执与升级初始化，ccd89d52c 的根定位和 pending，8bcdce788 的实施根历史与非空 marker 均有对应保护。后两轮属于原修正范围遗漏，1b3f796e0 的复核结论在 HEAD 仍适用。",
+            "recommendation": "保留跳过及平台限制，复用已核实的共享路径证据。"
+          },
+          {
+            "target": "G2",
+            "completeness": "覆盖整项、分组、独立综合、提前局部、复审及 OPT 委派，证据和缺口分列。",
+            "correctness": "workspace-commands 的 Business Logic 下，R6 把实施与受审 Change 的 UUID 都纳入发布、打开、首次导入复核。早审可留在原提交，实施可前进。任务和形成标记取同一 Git 树，编号以本地目录和正式历史的最大值递增。",
+            "coherence": "保留主 Agent 选择范围的权力。changed-files 仅提供路径导航，委派检出和分支由 review-check、opt-check 核实，符合绑定记录关于保持该查询的决定。",
+            "risk": "独立检出、证据文件和对应提交在首次导入前仍须可用。任何一项丢失都可能需要恢复或重新委派。",
+            "evidence": "src/core/quality/assignments.ts:34–95、99–181，src/core/quality/review-tasks.ts:14–72，test/integration/workspace-baseline.test.ts:269–353、421–469。8bcdce788 的提前审查实施身份遗漏已修正，缺失、冲突及恢复均有测试。本次两次真实读取也定位到相同提交和交付路径。",
+            "recommendation": "接受当前委派与复核路径。"
+          },
+          {
+            "target": "G3",
+            "completeness": "v7 保留基线、原始意见、关联上下文和 OPT 结果，支持重试及本地资料缺失后的历史读取。",
+            "correctness": "quality-writeback 的 Business Logic 下，写锁内重读、校验后同目录原子替换。已导入重试先比较原 Context 和解析后的意见，后续 HEAD 不会重绑。未执行声明不能覆盖已有 OPT。",
+            "coherence": "质量记录仅存事实。提交中的本 Change 记录仍是 v6，活动工作区按授权换用 v7。旧记录的保留与新协议的首次导入是两件独立的事。",
+            "risk": "版本切换不能自动还原旧委派。丢失 Exchange 后仍可取已导入原件，未导入工作存在丢失风险。",
+            "evidence": "src/core/quality/engine.ts:38–55、104–168，src/core/quality/import.ts:10–52，src/core/quality/state.ts:31–71。test/integration/workspace-baseline.test.ts:354–396 覆盖逆序、跨提交引用、键序变化、冲突和历史恢复。test/core/quality/engine.test.ts:81–100 有锁及替换中断断言，其执行不计入本次 focused.log。",
+            "recommendation": "按原委派导入，保留独立的 v6 原件。"
+          },
+          {
+            "target": "G4",
+            "completeness": "形成就绪、两组进度、正式评价和委派状态可以分别取得，帮助和角色交付投影共用协议。",
+            "correctness": "status-command 的 Business Logic 下，任务待办未屏蔽 Quality。当前实查 ready，Goals 19 完成、2 跳过，修正 9 完成，正式评价为空，quality status 显示委派 1 已创建，事实一致。",
+            "coherence": "list 以普通目标为分母，只有修正时显示 no-goals。质量记录可读性不替代实施完成判断。",
+            "risk": "旧脚本若消费原状态枚举、Seal 或旧选项需要同步切换。查询另有项目 configVersion 未知字段警告，本次所需投影均已返回。",
+            "evidence": "src/commands/artifact-workflow.ts:39–99、113–128，src/core/list.ts:129–145，src/core/quality/state.ts:15–29，src/core/quality/protocol.ts:26–67。test/integration/workspace-baseline.test.ts:354–379 断言目标评价与待办修正并存，test/core/quality/protocol.test.ts:12–20 比较实际帮助与 schema。",
+            "recommendation": "接受，提示使用方同步升级。"
+          },
+          {
+            "target": "G5",
+            "completeness": "主 Agent 可按任务、意见处置和有效证据判断完成，并将独立评价与用户授权分别处理。",
+            "correctness": "quality 的「实施完成的判断」在完成工作面要求核实真实改进、补齐延期关键证据、收回全部已请求意见。零待办或仅有分组评价都不足以完成。",
+            "coherence": "固定全审与 Seal 已退出决策路径。明确跳过、暂时缺证和已证实偏差各有处置。",
+            "risk": "减少机械门禁后，主 Agent 对累计影响和证据适用性的判断更重要，错误复用可能漏掉回归。",
+            "evidence": ".pi/skills/xirang-apply-change/SKILL.md:32–52，.xirang/references/apply/output.md:4–12，.xirang/references/quality/review-findings.md:4–18。role-lab-decisions-result.md 的完成与未完成场景支持该区分，限于观察到的情形。",
+            "recommendation": "认可本次完成判断机制，勿据此估算返工下降。"
+          },
+          {
+            "target": "G6",
+            "completeness": "Reviewer 取得受审提交、模型、设计和适用证据，覆盖同因排查、设计偏差、退役与数据处置，保留范围问题及优化分流。",
+            "correctness": "reviewer-protocol 的「证据复用与发现归因」可在目录打印样本中核实。首次意见定位错误字段并指出隔离测试盲点，复审区分已解决的打印问题与新增组合回归。",
+            "coherence": "按已确认的 verification-approach 评价实际观察。外部格式、自由文本和模型行为可持续产生新变体，按已测输入、明确案例和角色行动边界评价。",
+            "risk": "未重演历史样本，不能推断 r47 等案例的检出结果或总体漏检率。",
+            "evidence": ".pi/agents/xirang-reviewer.md:11–21、70–95，.xirang/references/implementation/coding.md:2–9。catalog-3.json 与 catalog-4.json 的 reviewerSHA256 均与 HEAD 生成文件的 0ada946bda7292536348bc416895f3c888f71032f6b3cbf139935efd443f61d4 相同。两份所附代码与意见中的字段读取、Set 去重及测试输入相符。",
+            "recommendation": "按用户接受的行为证据范围认可。"
+          },
+          {
+            "target": "G7",
+            "completeness": "交付区分目标加整体、仅目标、仅整体及针对性复审，支持无正式目标的 Snack。",
+            "correctness": "review 的「整体与提前局部审查」及「针对性复审」通过各自提交与引用保持范围。目录实验 #3 在 d54697220 识别组合空白输出，#4 在 e3e091607 查明直接打印修好而 guide 丢重复项。",
+            "coherence": "分组原件可早于综合提交，整体判断仍需核实当前组合结果。无 Goal 时从实际改进组织评价。",
+            "risk": "CLI 校验交付形状，文字是否覆盖全部委派内容仍须主 Agent 查证。",
+            "evidence": "src/core/quality/command-schema.ts:15–30、43–68，src/core/quality/assignments.ts:68–81，.pi/agents/xirang-reviewer.md:15–21、76–119。核对 catalog 两份原文，role-lab-outcomes.md 的仅 R1 样本提供补充观察。",
+            "recommendation": "接受，保留综合意见与各组原件的独立关联。"
+          },
+          {
+            "target": "G8",
+            "completeness": "形成标记控制仅修正布局。跳过引用保留结构与历史，现行覆盖只来自未跳过的普通目标。",
+            "correctness": "validation-commands 的「任务目标校验」与 tasks-document 的「任务与处置」一致。修正可没有 Contract 或 Verify，子项处置不自动关闭父项。",
+            "coherence": "状态、校验、写回和提交快照共用任务解析，保留不同入口原来的检查深度。",
+            "risk": "跳过整项目标后仍可能留下待实现语义，必须结合实际实现和用户决定判断。严格校验仍会提示覆盖缺口。",
+            "evidence": "src/core/parsers/task-structure.ts:129–161、190–259，src/commands/validate.ts:316–346，src/core/expected-model-writeback.ts:179–185，test/commands/validate.test.ts:162–251。逐项比对 strict-issues.json 的 19 条 WARNING，普通目标引用仅来自 G1 或 G20。部分另有修正引用，依法不补覆盖。",
+            "recommendation": "保留这 19 条可见警告及跳过原因，勿补造覆盖。"
+          },
+          {
+            "target": "G9",
+            "completeness": "实施指导从实际入口和关键路径组织验证，允许独立早审并行与延期补证。",
+            "correctness": "apply 的「关键路径证据先行」在送审前要求自查和适用测试，实施时优先修正并保留用户顺序。早审与正式受审检出分开。",
+            "coherence": "保留测试质量、外部证据和诊断入口，缺口登记与证据引用分开。",
+            "risk": "外部验证暂不可得时存在过早勾选风险，需要结合完成工作面复核。",
+            "evidence": ".xirang/references/apply/implementation.md:8–24，.xirang/references/quality/review.md:4–20，.xirang/references/implementation/external-systems.md:9–15，test/integration/workspace-baseline.test.ts:269–307。角色摘要中有早审晚到及真实证据未齐的决定。",
+            "recommendation": "接受，继续保留未取得证据的状态。"
+          },
+          {
+            "target": "G10",
+            "completeness": "串联整轮调查、同因修正、误判反证、用户取舍、复发判断和按影响复审。",
+            "correctness": "apply-quality-integration 的 Business Logic 在分组收齐前保护受审状态，之后先修正再决定重评范围，最后单独综合。等待用户不妨碍独立修正。",
+            "coherence": "默认复审依据实际风险，换人和追加提交本身不会触发固定全审。",
+            "risk": "判断原结论失效范围需要掌握共享依赖。一次明确答复不能保证以后每种复杂改动都能正确归组。",
+            "evidence": ".xirang/references/quality/review.md:12–20、review-findings.md:4–18、reassessment.md:2–4。trials-1-assessment.md 对组失效重评表述尚不充分，trials-2-assessment.md 补充了单组、双组及仅标点的决定，属决策样本，未执行八次正式委派。",
+            "recommendation": "接受当前策略，按实际失效范围选择复审。"
+          },
+          {
+            "target": "G11",
+            "completeness": "支持恢复未交付、已交付待导入、已导入待处置及显式重新验证，完成后单独读取 apply.after。",
+            "correctness": "apply-workflow 的「准备与恢复」结合基线、Git、任务、历史和本地材料，完成入口还核对延期证据。归档由用户决定。",
+            "coherence": "已完成的部分按当前依据复用，缺失的独立判断需要重新取得。",
+            "risk": "未交付且本地原件丢失时无法凭编号恢复执行内容，需保护现场并重新委派。",
+            "evidence": ".pi/skills/xirang-apply-change/SKILL.md:39–56，.xirang/references/apply/output.md:4–12，src/core/hooks/registry.ts:41–49。role-lab-decisions-result.md 的 closing 观察只在完成场景取得完成指导，未自动归档。",
+            "recommendation": "接受，继续按任务和实际提交核对恢复点。"
+          },
+          {
+            "target": "G12",
+            "completeness": "自主选择、行为取证、只读建议、分项提交、实际交付和 R9 的历史隔离均已具备。取得 Change Plan 的指导有一处可消除的歧义。",
+            "correctness": "optimization 的「读取完整优化依据」与 optimizer-protocol 的「Optimizer 输入合约」要求从实施检出读取 Change Plan，只从 related 取得既有优化交付。实际 Opt Context 首次 related 为空，后续只含 OPT，符合历史隔离要求。",
+            "coherence": "guidance/agents/optimizer.md:29–31 与 .pi/agents/xirang-optimizer.md:22–24 写着 “Read the Change Plan and relevant prior Opt deliveries only through the `related` array returned by Opt Context.” 若 only through 限定整个并列宾语，首次和后续都不可能从该数组取得 Plan。若只限定既有交付，符合契约。结合下一段明确指向 prior optimization evidence，本次按后一读法判断。",
+            "risk": "读成前者的执行者可能因缺少 Plan 停下，或遗漏设计约束。该风险影响只读、实施和恢复，共用同一段指导。没有观察到实际误读或越权读取。",
+            "evidence": "src/core/quality/assignments.ts:130–132、172–180，test/integration/workspace-baseline.test.ts:470–486。8bcdce788 对混合历史的警告已由 1b3f796e0 处理，该提交加入了上述限定语。测试证明 related 只含 OPT，即使把 Plan 来源也限定为该数组仍会通过。较早的 Optimizer 行为观察不能证明新句的解读。",
+            "recommendation": "建议把读取检出中的 Change Plan 和仅从 related 读取优化历史拆成两句，核对生成面即可。无需为措辞增加持久测试。"
+          },
+          {
+            "target": "G13",
+            "completeness": "普通启动、显式接续、交付和导入使用原编号与起点，保留脏路径与分项提交线索。",
+            "correctness": "workspace-commands 的 Business Logic 只允许未交付改进委派在原提交或后代带现场改动恢复。只读仍要求原状态，已交付或已导入拒绝接续。提交区间和唯一性在首次导入核对。",
+            "coherence": "CLI 交付可确定的事实，接替者仍须确认哪些修改属于授权工作。",
+            "risk": "祖先关系不能证明各项提交的作者和归属。并发写入者或无关改动仍须人工判别。",
+            "evidence": "src/core/quality/assignments.ts:121–132、172–180，src/core/quality/import.ts:27–41，test/integration/workspace-baseline.test.ts:488–556。role-lab-outcomes.md 的 #7–#9 补充了换人、只读和累计复审的观察。",
+            "recommendation": "接受接续与结果绑定，保留恢复前核实原写入者已停止的要求。"
+          },
+          {
+            "target": "G14",
+            "completeness": "区分原有缺陷、优化所致回归和未采纳改进，允许局部撤销及按累计保留改动判断复审。",
+            "correctness": "optimization-execution 的「失败尝试与正确性缺陷分流」与「主 Agent 决定最终验证」在 OPT 结束时作用于全部保留成果。后续只读不会清除早先结果。",
+            "coherence": "bf804b5d6 对当前代码必须重新通过 Review 的疑问已经澄清。AGENTS.md:321–323 与实际指导均允许依据处置后仍适用的独立证据决定后续工作。",
+            "risk": "只看最后一次交付会漏掉早先修改的共享调用方。需要保存历史并执行累计判断。",
+            "evidence": ".xirang/references/quality/optimization.md:4–12、opt-reassessment.md:2–4，.pi/agents/xirang-optimizer.md:73–81。两次独立 config project --read 查询分别返回修正及优化策略。role-lab-decisions-result.md 有保留 A、撤销 B 和已有缺陷另行处理的观察。",
+            "recommendation": "接受按受影响机制与累计结果复审。"
+          },
+          {
+            "target": "G15",
+            "completeness": "Snack 维护形成标记、保留原形成方式和已有任务处置，交接直接归档、先审查或继续开发三种选择。",
+            "correctness": "snack-workflow 的「已有实现的交接」要求以实现前提交为起点，实际检出转移提交前记录基线，混合工作保留 --base。R4 覆盖隔离记录写入前的显式原始根。",
+            "coherence": "绑定记录的 propose-snack-baseline-checkout 与 propose-snack-existing-change-and-transfer 均落实到交接指导。CLI 无法自动推断实际实现起点。",
+            "risk": "选错合法祖先可能排除已提交实现，故提交范围需结合用户决定和 Git 证据复核。",
+            "evidence": ".xirang/references/snack/reconcile.md:19–34，.xirang/extensions/git/isolation-worktree.md:3–7，src/core/quality/baseline.ts:58–87，test/integration/workspace-baseline.test.ts:122–180、269–287、432–469。早期摘要的笼统工作树选择不足以证明该路径，另有明确 worktree 交接观察和 Linux 实际 Git 测试。",
+            "recommendation": "接受，在转移前核实范围并保留基线。"
+          },
+          {
+            "target": "G16",
+            "completeness": "交付前分开核实缺失制品、两组待办、跳过原因、无效清单和独立整体评价。",
+            "correctness": "archive-role 的「交付前的知情确认」由 Agent 解释和请批。change-archive 的 Business Logic 在零普通目标或父项仍待办时继续检查修正，非交互无确认会停止，带 --yes 保留警告。",
+            "coherence": "已获批准的同一缺口可复用批准。合法跳过不再引发重复询问，无法核实质量时明确报告。",
+            "risk": "直接运行 CLI 不核实用户是否知晓缺少整体评价。该责任位于 Archive 工作面，使用自动化时仍需遵循。",
+            "evidence": ".pi/skills/xirang-archive-change/SKILL.md:24–40，src/utils/task-progress.ts:29–42，src/core/archive.ts:311–341，test/core/archive.test.ts:1063–1111、1523–1537、1634–1676。角色摘要补充分组、无效清单和未知 Quality 的告知场景。",
+            "recommendation": "接受，实际交付时一并说明尚存的验证限制。"
+          },
+          {
+            "target": "G17",
+            "completeness": "正式事务、Exchange 移动、回执查询与后续 Git 操作分离。R2 恢复空 Change 交付保护，R1、R5 保留匹配归属资料的封存能力。",
+            "correctness": "change-archive 的 Edge Cases and Exception Handling 下，只有三种根层控制文件且没有绑定 Record 的空目录拒绝交付，放弃仍可封存。正式移动发生异常有补偿，本地失败不撤销正式结果。已有回执查询提前返回。",
+            "coherence": "保留原始记录，交付与放弃分开。c21e7b085 引入的空壳交付回归已修正。旧 Seal 和 quick 入口已退役。",
+            "risk": "进程强杀与回滚本身失败仍需对照现场处理。后续 Git 拒绝提交时应保留已封存的事实。",
+            "evidence": "src/core/archive.ts:46–55、113–178、219–241、260–343，src/core/exchange.ts:267–300，test/core/archive.test.ts:1538–1561，test/integration/exchange.test.ts:157–241。退役检查 rg -n 'seal\\.before|quality seal|--quick|quality clarification|quality/recovery|optimization-failure|wording-clarification|quality/correction-review|quality/seal\\.md' .pi .xirang/references guidance AGENTS.md src 无匹配。",
+            "recommendation": "接受已检查的事务与原件保护，按回执分开报告后续结果。"
+          },
+          {
+            "target": "G18",
+            "completeness": "Propose 将既有语义的目的及现今后果纳入起草和修订，支持直接处理、裁决与返回探索。",
+            "correctness": "propose 的「查缺补漏与决策确认」和「标识跨机制的高风险保证」要求解释保留或修改历史约束对用户的影响，并在需要时先取得裁决。",
+            "coherence": "符合绑定记录 prompt-propose-existing-semantics。common 的阶段边界保留设计修改和实际实施的授权要求。",
+            "risk": "历史动机证据不足时仍可能将推断误当既有意图，需明确未查明的事实。",
+            "evidence": ".pi/skills/xirang-propose/SKILL.md:46–56、74–88，.xirang/references/propose/drafting.md:8–23，.pi/skills/xirang-common/SKILL.md:72–85。role-lab-decisions-result.md 的离线约束和外部可行性场景支持分流。",
+            "recommendation": "接受，限定于已查证决策场景。"
+          },
+          {
+            "target": "G19",
+            "completeness": "主 Agent 和三个受托角色具备整体目标、调查权限、反馈和恢复交接指导，角色行动受各自协议限制。",
+            "correctness": "agents 的「分工与反馈」与 internal-agents 的「按角色限定操作能力」在共享片段、角色入口及工具投影中一致。恢复原委派时主 Agent 交代进展和下一步。",
+            "coherence": "工具可写权限使 Reviewer 可以交付 Exchange 原件，项目本身仍受只读约束。Optimizer 自行提交保留改进。",
+            "risk": "权限部分靠角色遵循，不能据工具标志推断真实执行一定守界。G12 的 Plan 来源歧义也适用于接替者。",
+            "evidence": ".pi/skills/xirang-common/SKILL.md:64–93，.pi/agents/xirang-reviewer.md:11–21，.pi/agents/xirang-optimizer.md:12–24，src/core/templates/guidance-templates.ts:25–33，src/core/shared/subagent-generation.ts:81–142。角色观察涉及只读检查、独立提交及职责外反馈，未外推到每个宿主。",
+            "recommendation": "接受角色分工，连同 G12 清晰表达输入来源。"
+          },
+          {
+            "target": "G20",
+            "completeness": "用户授权跳过。另核对了 G9、G10、G14、G21 所依赖的三份默认指导和项目读取入口。",
+            "correctness": "本项目实际查询 reach、reassessment、optReassessment 分别取得不同指导文件，修正与优化后的决策点对应正确。",
+            "coherence": "project-config-loading 的 Business Logic 在 schema、缺省、说明与投影中分开登记字段，符合两份策略独立适用的目标。",
+            "risk": "Windows、macOS 原生路径与配置异常组合仍未验证。项目查询提示已有 configVersion 未知字段，没有改动该文件。",
+            "evidence": "src/core/project-config.ts:15–21、84–85、238–246，src/core/config-fields.ts:19–20，src/core/config-projection.ts:69–70，.xirang/references/quality/review-findings.md:16–18、optimization.md:8–12。跨平台缺口从 bf804b5d6 到当前仍保留。",
+            "recommendation": "维持跳过，勿据 Linux 默认读取结果宣称三平台已验收。"
+          },
+          {
+            "target": "G21",
+            "completeness": "安装、升级、无工具共用参考、角色 schema、工具调用和 Hook 时点形成一致工作面。",
+            "correctness": "extension-mechanism 的 Business Logic 在委派自查、进入 OPT、实施完成和正式归档各保留独立时点。旧受管参考按登记及所有权清理，未知标记保留。",
+            "coherence": "主入口和受托角色消费实际协议定义。apply.after 在完成判断之后、总结前读取，生成面未依赖已退役的 Seal。",
+            "risk": "同名自有文件和工具自定义模型需要继续保护。四工具渲染逻辑可检查，本次运行日志未覆盖全部安装升级矩阵。",
+            "evidence": "src/core/hooks/registry.ts:38–49，src/core/templates/guidance-templates.ts:25–53、transforms/builtin-transforms.ts:6–34、sync-engine.ts:248–255、310–324、659–677，src/core/update.ts:93–118。focused.log 覆盖生成协议、角色模板及 Snack 安装更新。test/core/workflow-installation.test.ts:430–479 和 test/core/templates/sync-engine.test.ts:478–557 为相关保护用例，未计入此次运行。",
+            "recommendation": "认可当前生成与触发逻辑，保留实际运行范围说明。"
+          }
         ],
-        "subject": "复审 bf804b5d635143d0e8964a7862c0dd21a5ec2cd6 的五项发现及修正影响：同名 Exchange 和首次委派证据、移动和复制的身份边界、OPT 的 Review 前置条件、关键问题漏检和返工的证据、G1/G20 平台缺口。"
-      },
-      "result": "FAIL",
-      "summary": "原发现 1 的两个直接反例已有针对性回归覆盖。仍有相邻路径会因旧回执拒绝已确认归属的 Exchange，新增身份文件也改变了空制品交付行为。原发现 2 的范围已明确，判断以 Change、原始 Exchange 和适用的委派 Context 身份一致为依据。现行设计将缺失或冲突的身份资料留给人工核实。原发现 3 已解决：逐项核对 .xirang/references/quality/optimization.md 第 6 行、AGENTS.md 第 323 行、xirang-definition.md 第 313 行、optimization / 读取完整优化依据和 design.md 第 200 行，前置条件一致，均要求处置整体 Review 的发现、完成必要的独立复审并确认复用证据仍适用。按默认指导，证据充分的低风险字段修正可以进入 OPT，关键路径修正仍须按影响复审。原发现 4 仍缺历史对照证据；原发现 5 仍是用户授权跳过后的平台证据缺口。采用交接提供的 Exchange/委派 15 通过、归档 147 通过且 2 跳过、Quality 20 通过及 lint、tsc 和 build 结果。全量 Vitest 超时，未计作已完成。冻结 v6 首尾确认同一 Context 与 HEAD，严格校验退出 0，累计 git diff --check 无输出。建议修正身份判断及空制品交付，并保留独立证据缺口。",
-      "findings": [
-        "CRITICAL [design 共享资料的位置与身份: 持久归属由 Change 和原始 Exchange 的一致 UUID 证明] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。原归属问题未完全修正。`test/integration/exchange.test.ts:35-68` 验证旧回执仅在另一个 worktree 时，新 Change 不会搬走旧 UUID 的原件。`test/integration/workspace-baseline.test.ts:77-103` 验证通过 new change 创建的同名 Exchange 可先保存文件，再创建首次委派。该用例未传 evidence 引用，引用的常规核验另见同文件 `:240-250`。仍有一条受设计约束的相邻路径：匹配 UUID 的新 Exchange 建立后，原始根或实施检出才取得较早的同名归档回执，例如合入上一条分支已经封存的归档。`src/core/exchange.ts:145-163` 仍在匹配 UUID 后要求该旧回执对应的 `.after-*` 目录，缺目录时读操作拒绝。使用提交实现的构建产物和独立 Linux 临时目录补测，同一 UUID 与证据在旧回执出现前可读，出现后拒绝；正式 Change 已移入归档后，本地处理发出 `EXCHANGE_ARCHIVE_FAILED`，本次证据仍留在活动 Exchange。`src/core/quality/assignments.ts:34-44`、`:82-94` 和 `src/core/quality/state.ts:40-48` 共用此入口，故可能阻塞按编号复核、带已有证据的委派及 Quality 的本地资料查询。`src/core/exchange.ts:214-237` 也用同一判定，因此正式封存成功后资料缺少正确归档。常规编号竞争与身份不一致保护仍有测试。此补测直接执行本地资料逻辑，未重跑真实 Git 合并的完整流程。",
-        "CRITICAL [artifact-workflow-commands / Business Logic: 新建空壳及 change-archive / Edge Cases and Exception Handling: 交付前需要实际制品] — c21 引入的归档回归。在独立 Linux Git 项目里，运行 `new change empty --json` 后仅有 `.change-instance-id`。随后运行 `archive empty --json` 可直接成功并结束活动状态，而手工创建的物理空目录仍拒绝默认交付且允许明确放弃。目标投影规定 `new change` 仅创建活动目录并可写可选 README，并要求空 Change 补充实际制品后再交付。新增的身份材料由 `src/commands/artifact-workflow.ts:136-150` 和 `src/utils/change-utils.ts:100-102` 自动写入。`src/core/archive.ts:44-49` 与 `:320-325` 把该内部文件当成实际内容，绕过原有空壳保护。`test/commands/artifact-workflow.test.ts:540-547` 只检查空壳的新文件和 blocked 状态，`test/core/archive.test.ts:1538-1559` 只以手工建目录验证拒绝，两个测试都能在正常入口失守时通过。",
-        "CRITICAL [workspace-commands / Business Logic: 从适用检出为合法的活动 Change 建立委派] — c21 引入的已有 Change 兼容缺口。以前版本中已形成且尚未开始 Quality 的活动 Change 没有 `.change-instance-id`，即使它从未有过任何本地 Exchange，也无法建立 Review 或 OPT 委派。`src/core/quality/assignments.ts:135-149` 在复核和初始化 Exchange 前拒绝缺失 ID。`git grep -n -E 'writeChangeInstanceId|initializeChangeExchange|Missing Change instance identity' HEAD -- src guidance docs` 显示写入入口只有 `new change`，同名活动 Change 又被 `src/utils/change-utils.ts:87-90` 拒绝。`test/integration/workspace-baseline.test.ts:55-73` 为复用的测试工作区预置了 UUID，因此仍能通过。保留身份不明的既有本地资料与用户选择如何处理旧质量历史，符合设计。当前缺口是无历史资料可误认的已形成 Change 也没有获支持的初次登记路径。此项来自入口追踪，未运行项目内的迁移或写入测试。",
-        "CRITICAL [design 关键路径与验证依据: 关键问题仍能被发现] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。要求和证据缺口均未改变。`.xirang/changes/review-convergence/design.md:395` 仍要求同模型、同输入、同工具和同起点对照。现有可审阅证据覆盖生成的角色指导、CLI 取证及导入，以及本次可确定的两条 Exchange 反例。例如 `test/core/templates/reviewer-template.test.ts:15-25` 和 `test/integration/workspace-baseline.test.ts:145` 的测试在角色漏查原件损坏、修正回归或组合问题时仍可通过。没有适用的对照结果可建立历史关键问题的发现率或返工变化。历史样本受 cyber_policy 限制且用户禁止重试与绕过，本复审未运行这些实验。此项为证据缺口。",
-        "WARNING [agent-exchange / Key Acceptance Cases: 原始工作区与两个检出，以及 project-config-loading / Key Acceptance Cases: 两类复审路径跨平台] — 原发现 5 延续。G1、G20 的 Contract、Verify、Skip 理由仍在 `.xirang/changes/review-convergence/tasks.md:3-15` 和 `:402-424`。Linux 测试与临时检查覆盖本次可复核的 POSIX 结果。Windows 盘符与 junction、macOS 文件系统大小写行为、两平台上的 worktree 路由、移除后的原件留档、配置路径读取和安装升级结果仍缺原生证据。按授权保留跳过。本复审未触发 CI。"
-      ]
-    },
-    {
-      "reviewContext": {
-        "change": "review-convergence",
-        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
-        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
-        "commit": "ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d",
-        "reviewKind": "full-change",
-        "earlyPartial": false
-      },
-      "scope": {
-        "dimensions": [
-          "completeness",
-          "correctness",
-          "coherence"
-        ]
-      },
-      "result": "FAIL",
-      "summary": "The cumulative Change gives Review, Opt, Apply and Archive clearer responsibilities and preserves original assessments with their actual commits. Two reproduced Exchange failures still compromise the handoff. The documented first-baseline sequence initializes a legacy Change in the implementation worktree and can block its first Review after evidence has been saved in the original Exchange. An interrupted older same-name formal archive still blocks access to an Exchange whose UUID matches. Resolve both before accepting the Change, and carry forward the unresolved evidence gaps.\n\nG1/G2/G3/G17: The Linux checks establish normal original-root archival, same-name protection, review numbering, detached review, reverse-order import, retries and the separation of formal outcome from local warnings. Both original counterexamples in bf804b5d635143d0e8964a7862c0dd21a5ec2cd6 have protections at HEAD. The completed later-receipt counterexample from c21e7b0853c0dbe543dc3859a5ac6b2850cd509d now works for both assignment lookup and archival. Interrupted prior history and the guided legacy transfer sequence remain unsafe to rely on. Retain the UUID and commit association design and correct the two lookup and initialization paths.\n\nG4/G8/G15/G16: Focused tests and caller inspection support separate formation and Quality facts, corrections-only task layout, skipped-reference handling, and task warnings in the delivery entry. The empty Change regression from c21e7b0853c0dbe543dc3859a5ac6b2850cd509d is resolved for the normal new-change and archive path and for the declared metadata-only tree. Proposal-only and bound-Record-only delivery, as well as abandonment, still work in the committed tests. The Snack handoff preserves an explicit implementation base, but its worktree route shares the legacy initialization failure. Preserve the current formation and delivery rules when correcting the handoff.\n\nG5/G6/G7/G9/G10/G11: The generated guidance and CLI support self-review before delegation, scoped independent opinions, historical references, impact-based reassessment, and completion guidance after checks and resolved findings. The focused tests exercise protocol and state, including a detached early Review while implementation advances and an overall assessment referring to earlier groups. The actual role behavior and the historical detection and rework comparison are insufficiently evidenced. Preserve that gap when judging convergence and readiness.\n\nG12/G13/G14: Committed guidance, import code and focused tests support separate Opt dispositions, explicit resume, commit intervals and independent decisions about the accumulated effect. The OPT precondition ambiguity from bf804b5d635143d0e8964a7862c0dd21a5ec2cd6 is resolved in the target Contract and current guidance. AGENTS.md:319-323, xirang-definition.md:309-313 and .xirang/references/quality/optimization.md:4-12 agree that the full Review must be handled and necessary reassessment and evidence carry the decision. A new low-risk correction does not itself require another full Review. Real model behavior under overlapping Opt, Review and recovery decisions remains bounded by the available evidence.\n\nG18/G19/G20/G21: The current Propose and role guidance reflects the intended authority and decision model. Focused Linux checks cover managed installation and update, separate config fields, generated role and command surfaces, repair templates and hook loading. No active legacy Seal, clarification, recovery command or quick archive instructions were found by git grep -n -E 'quality (seal|clarify|recovery)|archive[^\\r\\n]*--quick|seal\\.before' HEAD -- src/cli src/commands guidance .pi .xirang/references. Live role judgment and native platform behavior have the limits below. G1 and G20 remain explicitly skipped with their Contract and Verify retained.\n\nEvidence is bound to the specified base and HEAD. The frozen v6 expected index returned 78 entries and strict Change validation exited 0. The frozen CLI emitted a configVersion compatibility diagnostic while returning the project background and Reviewer hook guidance. It confirmed the same context at entry and delivery. The two focused Linux runs on exported HEAD sources independently passed 681 tests with 2 skipped and 477 tests with 0 skipped. TypeScript compilation and cumulative git diff --check also passed. The test run over the full suite exceeded its 60-second limit and carries no passing result. No CI or historical sample experiments were run. The actual checkout stayed clean at the assigned HEAD.",
-      "findings": [
-        "CRITICAL [correctness and coherence, R3, G2/G11/G15 and skipped G1 | agent-exchange / Business Logic and Key Acceptance Cases: 升级前的活动 Change, branch-isolation / Worktree 方法] — The legacy repair remains incomplete after c21e7b0853c0dbe543dc3859a5ac6b2850cd509d. The documented worktree transition requires the first baseline before committing transferred paths and persists sourceRoot afterwards (.xirang/extensions/git/isolation-worktree.md:3-7, .xirang/changes/review-convergence/design.md:263-268). src/commands/quality.ts:40-43 initializes ownership during that first baseline, while src/core/exchange.ts:24-39 and :118-135 fall back to the current checkout when there is no isolation file yet. In disposable Linux Git worktrees following that sequence, the command exited 0 and wrote identity plus a worktree-local owner despite the absence of an owner in the original root. The first Review then refused evidence saved in the original Exchange. The same initial success occurred with ambiguous evidence already present in the original Exchange, whereas the target requires baseline to reject the ambiguity. The bytes were preserved. src/core/quality/assignments.ts:82-94, :100-107 and :143-149 combine original-root evidence lookup with owner initialization only after evidence verification, so the later failure is the expected effect of the misplaced owner. A newly created Change whose original owner already existed passed the same evidence handoff. Direct legacy initialization and initialization with sourceRoot already present passed in test/integration/workspace-baseline.test.ts:105-153, and the older Quality format was independently rejected before identity or owner writes. The worktree test installs sourceRoot before baseline, so it would still pass if the actual guided sequence regressed. Make the original root available and verified at the first identity write while retaining the implementation checkout as the baseline, and verify that documented sequence with preexisting ambiguous and newly staged evidence.",
-        "CRITICAL [correctness, R1, G2/G3/G17 and skipped G1 | agent-exchange / Business Logic and Edge Cases and Exception Handling, design decision 共享资料的位置与身份] — The completed prior-receipt failure from c21e7b0853c0dbe543dc3859a5ac6b2850cd509d is resolved, with no evidence of file loss or cross-instance attribution. The same mechanism still blocks a matching owner when an older same-name attempt left a normal pending marker. src/core/exchange.ts:156-165 and :175-192 scan formal history and throw before reading the UUID, while src/core/archive-paths.ts:91-102 and :152-163 treat the pending marker as uncertainty. In disposable Linux CLI fixtures, assignment lookup and Quality status were healthy with a completed prior receipt. Adding an earlier pending marker made lookup fail and status report an Exchange gap. Removing the marker restored lookup. With the marker only in the original root and valid ownership there, formal abandonment from the implementation worktree succeeded, but EXCHANGE_ARCHIVE_FAILED left the current Exchange in place. The applicable callers are src/core/quality/assignments.ts:34-44 and :82-94, src/core/quality/state.ts:40-48 and src/core/exchange.ts:232-263. Direct Review import and Opt checks share lookup, but were not individually exercised against the marker. test/integration/exchange.test.ts:69-84 only puts a completed receipt in history and would still pass with this gap. This is an adjacent case omitted from the earlier opinion and left by the correction. Keep the formal archive transaction's own pending guard and the conservative checks for unowned or conflicting material. Determine matching Exchange ownership without requiring unrelated prior history to be settled.",
-        "CRITICAL [completeness of evidence, G5/G6/G7/G9/G10/G11 and related G18/G19 | design decision 关键路径与验证依据: 关键问题仍能被发现] — The role-behavior evidence gap reported at bf804b5d635143d0e8964a7862c0dd21a5ec2cd6 and c21e7b0853c0dbe543dc3859a5ac6b2850cd509d remains. The current implementation generates instructions for independent comparison, same-mechanism diagnosis and integrated assessment, and successfully imports structurally valid opinions. test/core/templates/reviewer-template.test.ts:15-25 and test/integration/workspace-baseline.test.ts:194-236 can still pass if a role misses original-file damage, a fix-induced regression, or a persisted cross-goal conflict and simply returns well-shaped text. git grep -n -E 'r47|r68|gpt-6\\.3-astra' HEAD -- test returned no matches. The tests and fixtures establish deterministic mechanics, while .xirang/changes/review-convergence/design.md:393-395 also calls for matched observations of actual agent behavior and investigation cost. The historical samples remain blocked by cyber_policy and were not retried. Record detection, rework and cost as unverified. The current evidence establishes neither a behavioral failure of the evaluated model nor an improvement relative to the historical process.",
-        "WARNING [evidence, skipped G1/G20 | agent-exchange / Key Acceptance Cases: 原始工作区与两个检出, project-config-loading / Key Acceptance Cases] — .xirang/changes/review-convergence/tasks.md:3-15 and :402-424 retain the Contract, Verify and user-authorized skip reasons. Linux results cover the observed Git worktree, setup/update and config paths. Native Windows drive and junction handling, native macOS filesystem case behavior, and both platforms' Git worktree handoff and removal, reference paths and upgrade preservation remain unverified. The focused Linux results and two explicit skips do not close that evidence gap.",
-        "QUESTION [coherence and reach | agent-exchange / Edge Cases and Exception Handling: “保留的旧资料不得被同名新 Change 读取为本次委派或随其归档”] — The durable UUID design at .xirang/changes/review-convergence/design.md:23-27 settles the earlier scope question for ordinary creation, branch/worktree transfer, later receipt appearance and reuse with matching or conflicting durable identity. The review uses those cases and preservation with a diagnostic when identity is absent or ambiguous. A wider reading could require recovery after users independently restore, duplicate or edit Change metadata, local Exchange and Git history, combinations that can keep producing additional ambiguous states. Treat those cases as an unresolved scope question. The reported failures sit within the ordinary workflow and require no ruling on wider recovery."
-      ]
-    },
-    {
-      "reviewContext": {
-        "change": "review-convergence",
-        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
-        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
-        "commit": "8bcdce7885c2777d42e67871682a5333d3b3da9d",
-        "reviewKind": "full-change",
-        "earlyPartial": false
-      },
-      "scope": {
-        "dimensions": [
-          "completeness",
-          "correctness",
-          "coherence",
-          "cleanliness"
-        ]
-      },
-      "result": "FAIL",
-      "summary": "建议修正三处归属判断，再按实际影响复审委派、首次导入、升级初始化和本地归档。R1 至 R5 报告的直接反例均有对应修正。仍能把另一实例的提前审查写入当前正式历史，或为有歧义的旧 Exchange 建立新 owner。角色行为的对照证据也仍然不足。未观察到实际用户文件丢失。\n\n独立检查覆盖 6d25ffbad 至 8bcdce788 的 224 个变动文件所涉及的工作流程，依据 expected 索引的 72 个元素、6 个关系及适用的目标契约，追查实现、生成入口和调用方。最后对照 .xirang/changes/review-convergence/.quality.json:10-89 的三次正式意见。HEAD 的 TypeScript 无输出编译、累计 diff 空白检查及 checkCommittedTasks 全范围核对通过。冻结 v6 严格验证退出码为 0，未返回 JSON 内容。v6 对 configVersion 给出兼容性诊断。此前 681 项通过、2 项跳过及补充 477 项通过的日志对应 ccd89d52c，之后 src/commands/quality.ts、src/core/exchange.ts 和 src/core/quality/protocol.ts 仍有修改。全量 Vitest 曾超时，本次未在只读项目重跑，未执行实际归档或 CI。下列运行观察使用 HEAD 函数、内存文件替身和只读 Git 查询，证据范围限于所述调用。\n\nG1 至 G3、G11、G15 和 G17 的跨检出交接已有明确的源根、实施基线和委派编号。最早 bf804b5d 的同名遗留和首次交接问题有 test/integration/exchange.test.ts:36-68、test/integration/workspace-baseline.test.ts:80-106 覆盖。c21e7b08 所见 R1 已由 src/core/exchange.ts:194-217 的匹配 owner 优先判定解决，R2 在 src/core/archive.ts:46-55,320-330 只忽略根部控制元数据，保留真实制品与放弃路径，见 test/core/archive.test.ts:1538-1559。R3 在 src/commands/quality.ts:37-44 先检查已有 Quality，再为可归属的升级 Change 建立身份，见 test/integration/workspace-baseline.test.ts:108-120,205-219。建议保留这些检查，并让跨检出各入口核对相同身份依据。\n\n对 ccd89d52c 的 R4，.xirang/extensions/git/isolation-worktree.md:3-7 和 .xirang/references/snack/reconcile.md:30-34 在登记隔离前显式提供源根。src/core/exchange.ts:15-65,145-176 核对同仓实际根及已有隔离记录，身份留在实施检出，owner 写到源根。src/core/quality/baseline.ts:58-86 保留实施根和分支。test/integration/workspace-baseline.test.ts:122-180 证明该布局与首次委派前的资料保留，证据参数另见 :338-367。对 R5，已有匹配 owner 时读、查询和本地移动不再依赖旧 pending，见 src/core/exchange.ts:194-217,258-290、test/integration/exchange.test.ts:87-113 和 test/integration/workspace-baseline.test.ts:182-203。src/core/archive.ts:225-249,260-277,285-309,319-343 在正式提交前仍检查归档历史，正式成功后才处理本地移动。正式门禁另见 test/core/archive.test.ts:1282-1314。R4 与 R5 组合后无 owner 的情形仍有遗漏。\n\nG4、G8 的制品就绪、目标与修正进度、已得评价有独立依据。src/commands/artifact-workflow.ts:38-99、src/core/parsers/task-structure.ts:129-141,203-238 及 src/commands/validate.ts:316-345 支持追查已取消项和当前覆盖。设计第 264 行“只创建目录和可选的说明”宜注明仅指形成制品，避免读者把控制元数据误算为交付物。G15 至 G17 的 Snack 选择、交付前披露、正式结果和本地清理分开处理，见 .pi/skills/xirang-archive-change/SKILL.md:31-46 及上述归档路径。建议保留知情选择，同时防止本地归属错误沿归档传递。\n\nG5 至 G7、G9 至 G11 明确了主 Agent 裁决、独立取证、分组后整体判断、修正范围和恢复职责。见 .xirang/references/quality/review.md:4-20、review-findings.md:4-18、.xirang/references/apply/output.md:4-12 和 .pi/skills/xirang-apply-change/SKILL.md:30-52。流程可表达这些选择。实际关键缺陷检出率、重复工作与恢复效果仍需行为证据。G12 至 G14 的 OPT 前提已按处置结果和实际影响统一，bf804b5d 所问每次修正都要全审的歧义已消除，见 AGENTS.md:319-323、xirang-definition.md:309-313 和 .xirang/references/quality/optimization.md:4-12。src/core/quality/import.ts:27-51 和 test/integration/workspace-baseline.test.ts:401-440 支持原委派接续与分项提交核对。建议收紧 Optimizer 对历史意见的取证边界。\n\nG18、G19、G21 把制约调查、越界发现上报与入口投影放到实际工作面，见 .pi/skills/xirang-propose/SKILL.md:49、.pi/skills/xirang-common/SKILL.md:64-92、src/core/hooks/registry.ts:40-49 和 src/core/templates/sync-engine.ts:248-256,659-680。G20 的配置分离见 src/core/project-config.ts:14-24,81-86，原生平台验证仍跳过。退役检查 git grep -nE 'quality seal|seal.before|--quick|--implementation-first|--kind full-change|--kind incremental|--reviewed-commit' HEAD -- .pi/agents .pi/skills guidance .xirang/references .xirang/extensions src AGENTS.md xirang-definition.md docs/cli.md docs/concepts.md docs/getting-started.md docs/workflows.md docs/xirang.md 无匹配。建议保留升级时的原件保护和授权跳过记录。",
-      "findings": [
-        "CRITICAL [workspace-commands / Business Logic、quality-cli-gate / Business Logic: 提前局部审查的委派和导入必须属于当前实施 Change] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。G2、G3、G11 的持久归属修正仍不完整。c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 引入 UUID 后遗漏了分离检出的这一分支，ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 的直接修正没有覆盖它。设计“共享资料的位置与身份”第 23-27 行允许实施提交前进，要求核对所有可用身份。src/core/quality/assignments.ts:99-117 在 102 和 112 行两次读取受审 checkoutRoot 的 UUID，实施根只经过 checkout 与基线核对。:135-149,170-178 及 src/core/quality/import.ts:10-25 共用该判定。内存模拟保留相同基线、原始 owner A、Context A、受审身份 A，用同仓两个真实检出的 Git 信息和祖先关系，模拟受审检出为 detached。分别删去实施身份和改成 B，两次 qualityStatus 都报告一个缺口，openAssignment 仍成功，首次 importOpinion 都向模拟的实施 Quality 增加一条正式评价。身份读取追踪只到受审检出。全部为 A 时通过，单独改变受审身份、owner 或 Context 时都拒绝。普通 Review 和 OPT 的两个根重合，没有这个错位。test/integration/workspace-baseline.test.ts:221-258 覆盖实施前进、分支、脏路径、HEAD 和重试，遗漏实施 UUID 分歧。建议发布、打开和首次导入时独立核对实施身份与受审身份，缺失或冲突时保留原件且不写正式评价，继续允许同一实例前进。未在真实磁盘改写委派或 Quality。",
-        "CRITICAL [agent-exchange / Business Logic: 无 owner 的旧 Exchange 在历史不确定时保留资料并报错] — Recurs: ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d。R4 改为正确的原始根后，R5 的无 owner 保护漏掉了实施侧历史。G2、G3、G15、G17 和已跳过的 G1 均会用到这次初始化。原始根有空的旧 Exchange，无 owner，原始历史正常，只有实施 worktree 有同名 pending。以真实同仓 worktree 查询和内存目录调用 HEAD 的 ensureChangeExchangeIdentity，已确认 resolveArchiveHistory 判为未决。无论隔离登记前显式给源根，还是登记后解析源根，均成功留下新 UUID 和原始 owner。src/core/exchange.ts:140-146,159-161 只把源根交给初始化，:181-190,203-217 的第二次历史检查要求传入 checkout。写入 owner 后，:207-211 的快速返回使后续委派即使在 src/core/quality/assignments.ts:147-149 传入实施根也无法补查。反向仅原始根 pending 时能拒绝并撤回新身份。匹配 owner 时两边 pending 仍可读，错误 owner、未归属散落资料和缺少必需源根均能拒绝。正式归档门禁另行生效，未观察到正式归档绕过。若历史仅指原始根则此例可通过。按 src/core/quality/state.ts:40-46、src/core/exchange.ts:267-278 和委派创建路径已知的两个根判断，当前实现过早认领。建议初始化也传入实施 checkout，仅在尚无 owner 时核查两处历史，并覆盖两种隔离时序。",
-        "CRITICAL [agent-exchange / Business Logic、Edge Cases and Exception Handling: 已有未归属本地资料不得因回执标记而被认领] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。早先遗漏了可识别标记内部仍有旧资料的情形，涉及 G2、G3、G17 和 R3。内存目录含有效的 2000-01-01-demo 正式回执，旧 Exchange 无 owner，唯一顶层目录 .after-delivered-2000-01-01/ 内有 old-evidence.md。ensureChangeExchangeIdentity 成功生成 UUID 并写入 owner。字节仍在，归属已改变。src/core/exchange.ts:181-191,218-231 只比较顶层名称及是否为目录，未区分空标记和装有本地资料的同名目录。空的已识别标记能合法初始化，独立放在顶层的旧资料能正确阻止认领。src/commands/artifact-workflow.ts:141-147 及 src/core/quality/assignments.ts:147-149 共用创建判断，后续 src/core/exchange.ts:204-211,267-278 会按匹配 owner 将整个目录视为本次资料。放弃标记走相同代码，本次直接模拟了交付标记，未执行移动。若整棵同名目录皆算标记则会把任意嵌套资料一并归属。结合“已有未归属本地资料”与框架创建的空标记，建议只认领可确认的空标记，发现其他内容应原地保留并报告。",
-        "WARNING [optimizer-protocol / Optimizer 输入合约、optimization / 读取完整优化依据: 不读取 Review 评价] — G12、G19 的 Opt Context 在 src/core/quality/assignments.ts:128-130 只给既有优化结果。实际入口 .pi/agents/xirang-optimizer.md:12-24 和来源 guidance/agents/optimizer.md:19-31 也要求从 changed-files 开始核对最终文件，并把以往发现作为证据。src/commands/workspace.ts:24-29 返回累计变动和脏路径，本次累计 Git 文件清单包含 .xirang/changes/review-convergence/.quality.json，其中同时保存 Review 与 OPT，见 src/core/quality/engine.ts:36-45。git grep -niE 'read.*review( |er )?(opinion|assessment|finding)|avoid.*review( |er )?(opinion|assessment|finding)|不读取 Review' HEAD -- .pi/agents/xirang-optimizer.md guidance/agents/optimizer.md src/core/shared/subagent-generation.ts src/core/templates/workflows/optimizer.ts AGENTS.md 无匹配。只核对 Context 的验证会放过受托者直接通读混合文件并受评价影响的情形。没有观察到实际 Optimizer 已读取评价。建议在实际工作入口说明如何跳过混合记录中的 Review 内容，并从 Opt Context 取得适用历史。",
-        "CRITICAL [design 关键路径与验证依据: 关键问题仍能被发现] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 和 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 延续的证据缺口仍在。G5、G6、G7、G9、G10、G11 依赖实际角色行为，兼及 G18、G19。.xirang/changes/review-convergence/design.md:397 要求同模型 llmgw/gpt-6.3-astra、输入、工具和起点的行为对照。现有 .pi/agents/xirang-reviewer.md:68-90、test/core/templates/reviewer-template.test.ts:15-25 和 test/integration/workspace-baseline.test.ts:260-302 支持指导生成、权限及预制意见导入。即使实际角色漏掉原件损坏、修正回归、同机制其他入口或组合影响，这些核对也可通过。git grep -n -E 'r47|r68|gpt-6\\.3-astra' HEAD -- test 无匹配。r47、r68、r67 至 r72/r74 的历史对照受 cyber_policy 阻止，未重试或绕过。现有证据无法确定漏检、过度阻塞、返工或成本变化，亦不能据此断定角色已经漏检。建议保留该限制，只有在获得允许且可信的行为证据或明确调整验收范围后再判断此项。",
-        "WARNING [agent-exchange / Key Acceptance Cases、project-config-loading / Key Acceptance Cases: 跨平台交接与独立复审配置] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 和 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 记录的授权跳过仍有效。.xirang/changes/review-convergence/tasks.md:3-15,402-424 保留 G1、G20 的契约、验证与跳过理由。Linux 下的双根定位、读取和路径检查不能证明 Windows 盘符与目录联接、macOS 文件系统大小写差异下的工作树移除、升级和配置引用均保留原件。平台特有的根误判或错误选取复审指导仍可通过现有核对。保留原生 Windows、macOS 未验证的披露，不把授权跳过计作验证成功。",
-        "QUESTION [agent-exchange / Edge Cases and Exception Handling: “保留的旧资料不得被同名新 Change 读取为本次委派或随其归档”] — .xirang/changes/review-convergence/design.md:23-27 已明确普通创建、升级、切换 worktree 和同名重用以持久 UUID 为准。建议范围包括 CLI 已知的原始根和实施根、受审检出、适用 Context 与 owner、无 owner 时可识别的空回执标记。已匹配 owner 后不因旧历史失效，直接可见的缺失、冲突或未归属资料应保留并报错。按此范围前三项仍成立。更宽的读法可能要求从用户独立还原、删改或搬迁任意组合的 Git、Change、身份和 Exchange 备份中推断真实归属。还原顺序、快照和根数不断产生新组合，现有依据不能唯一恢复这些历史。此类额外恢复能力仅作范围问题。"
-      ]
-    },
-    {
-      "reviewContext": {
-        "change": "review-convergence",
-        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
-        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
-        "commit": "1b3f796e0abd87648bd76a7c894c40fe38f0941a",
-        "reviewKind": "incremental",
-        "earlyPartial": false
-      },
-      "scope": {
-        "dimensions": [
-          "completeness",
-          "correctness",
-          "coherence",
-          "cleanliness"
-        ],
-        "subject": "复审 8bcdce7885c2777d42e67871682a5333d3b3da9d full-change FAIL 中的三项 Exchange/提前 Review 归属发现及 Optimizer 混合 Quality 历史指导警告，并核对其对既有 R1–R5 的影响。受审修正提交为 1b3f796e0abd87648bd76a7c894c40fe38f0941a。保留已确认的普通 CLI 管理恢复边界、G1/G20 授权跳过及 Windows/macOS 证据缺口；角色行为比较受 cyber_policy 阻断的证据缺口不在本次实现修正范围。"
-      },
-      "result": "PASS",
-      "summary": "复审 8bcdce7885c2777d42e67871682a5333d3b3da9d 所报的三项归属缺陷与 Optimizer 历史输入警告。当前提交已补齐提前 Review 的实施身份核对、legacy Exchange 初始化时原始根与实施根的历史检查，以及仅认领空的正式回执标记；Optimizer 的生成指导也要求从 Opt Context.related 读取仅含 OPT 的历史，并跳过 changed-files 中混合 Review/OPT 的原始 .quality.json。检视新增集成用例和调用链，未发现这些修正导致 R1 至 R5 直接保证回退。建议保留当前修正。\n\n提前 Review 的发布、打开、首次导入共用 assignments.verify。src/core/quality/assignments.ts:99-119 依次核对 Context 中 UUID 与受审 Change、实施 Change；早审再核 detached Change，并要求同仓 detached checkout 与相同 baseline。assign 在写 Context 前调用 verify，之后由 :149-151 核对 Exchange owner；openAssignment 经 readContextAt 核 Context/owner，再调用 verify；importOpinion 经 readContext 和首次 verify 后才将原始意见写进记录，见 src/core/quality/assignments.ts:47-55,172-180、src/core/quality/import.ts:10-25。新增 test/integration/workspace-baseline.test.ts:308-352 检查实施 identity 缺失和冲突时发布、打开、导入均失败，Quality 中不增加评价；恢复身份后可正常导入。此改动完成了 8b 所报“早审可跨实例导入”的遗漏，未发现新回归。相关前序意见 bf804b5d635143d0e8964a7862c0dd21a5ec2cd6、c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 与 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 中的 R3 及早审委派身份保护仍适用。\n\nLegacy 初始化通过 initializeChangeExchange 将实施 checkout 传入 exchangeDirectory，见 src/core/exchange.ts:140-160。无 owner 时 :213-216 同时解析 Exchange 所属原始根与独立实施根的归档历史；任一处历史不确定即在认领前失败。两种隔离记录时序的测试见 test/integration/workspace-baseline.test.ts:205-232。保留既有的失败回滚，仅删除本次刚写入且仍匹配的新 identity，见 src/core/exchange.ts:161-174。该修正完成 8b 的实施根历史遗漏，也保留 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 所报 R4 的显式源根、登记前后定位行为。R3 的 Quality 先校验与身份只在 Exchange 根验证后建立仍在 src/commands/quality.ts:41-44。当前没有证据表明基线失败会留下 owner、Quality baseline 或既有 identity。\n\n无 owner 的 Exchange 仍需验证所有顶层项均为 owner 控制目录或可识别回执。对每个已有回执 marker，代码核实它是实际目录且目录项为空后才继续；非空或非目录会拒绝并保留内容，见 src/core/exchange.ts:218-240。新增测试分别覆盖 delivered 和 abandoned 标记内有旧文件时拒绝且 identity、owner、Quality 均不建立，见 test/integration/workspace-baseline.test.ts:234-251。完成了 8b 报告的嵌套遗留资料遗漏。空 marker 按代码路径保持可认领；本次未运行测试。\n\nOptimizer 的实际源 guidance/agents/optimizer.md:29-31 与生成制品 .pi/agents/xirang-optimizer.md:29-31 一致：相关历史只通过 Context 的 related 数组取得，遇到 changed-files 中的 .quality.json 时跳过该文件；src/core/quality/assignments.ts:130-131 对 OPT 返回 OPT 交付，不返回 Review 评价。新增测试确认 changed-files 仍含混合记录、首次 Opt related 为空、后续只含之前的 OPT 结果，见 test/integration/workspace-baseline.test.ts:470-486。此前 8b 的 Optimizer 混合记录指导风险已由本次指导修正；未发现实现层把 Review 意见投影到 OPT Context 的回归。\n\n相邻行为检查显示 R1 仍成立：匹配 owner 在读取旧归档历史前直接返回，正式归档事务另在 src/core/archive.ts 检查 pending history；见 src/core/exchange.ts:203-216,272-281 与此前 test/integration/exchange.test.ts:70-113。R2 的默认交付控制元数据保护没有被本提交改动，原用例 test/core/archive.test.ts:1538-1559 仍覆盖根控制元数据与真实资料的区别。R3 失败时保留原件且不写 baseline。R4 在隔离记录登记前后都把 owner 建在原始根，并核对实施根历史。R5 的有 owner 普通读取与正式归档分离，既有保护未见回归。相关原先失败分别见 c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 的 R1-R3 与 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 的 R4-R5；本次依据代码及已提交用例认定修正完成，不支持仍有不完整修正、新回归或需求变化的判断。\n\nG1 与 G20 仍按授权跳过，Windows 与 macOS 原生证据仍缺。设计中的角色行为对照仍受 cyber_policy 限制，明确不属于本次实现修正范围，也未尝试实验。检视了当前提交的新回归用例但未运行测试或 CI；全量 Vitest 按要求未运行。冻结 v6 的 strict validate 命令无输出且返回成功，累计差异 git diff --check 通过。",
-      "findings": []
-    },
-    {
-      "reviewContext": {
-        "change": "review-convergence",
-        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
-        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
-        "commit": "1b3f796e0abd87648bd76a7c894c40fe38f0941a",
-        "reviewKind": "full-change",
-        "earlyPartial": false
-      },
-      "scope": {
-        "dimensions": [
-          "completeness",
-          "correctness",
-          "coherence"
-        ]
-      },
-      "result": "FAIL",
-      "summary": "总体：累计改动已形成连贯的新工作流，确定性 CLI、身份校验、导入门禁、任务解析、归档保护与生成指引有相互对应的实现和自动化证据；本次提交也修复了前一轮报告的 Exchange 归属问题。但 Change 的设计决策《关键问题仍能被发现》（design.md:397）明确把同模型、同输入、同工具和起始提交的角色行为对照作为关键路径证据。当前可核对材料证明了生成指引及确定性流程，没有证明 Reviewer 在实际评审中仍发现关键缺陷且减少返工；这是核心目标的证据缺口，按保证检查不能据提示词测试推断通过。逐目标判断：G1、G20 按用户授权跳过，相关跨平台目标不作通过判断；G2-G4 的委派定位、质量导入与状态/命令投影，在 assignments、import、state、CLI 和集成测试中有较完整的确定性路径证据，建议保留这些回归检查。G5-G7、G10 的推进、独立评价、组合审查和修正处置，其协议与状态逻辑连贯，Review 模板和导入测试覆盖机械行为；真实角色漏检与返工结果仍待对照证据。G8-G9、G11 的任务修订、Apply 与中断恢复通过任务解析、工作流指引和相关检查支撑，未发现本次审查范围内的语义冲突。G12-G14 的优化选择、接续及后续投入由 Opt Context、Git 状态约束、Opt-only related 投影和优化指引支持；混合 Quality 历史被跳过。G15-G16 的 Snack 形成、范围交接、用户知情确认与任务/评价状态分离，和目标模型及归档前提示一致。G17 的交付/放弃与 Exchange 原件保护、正式事务及本地归档失败边界有实现和测试证据。G18 的提案调查与裁决责任、G19 的角色边界及 G21 的指导生成和 Hook 时机，在语义与生成源中连贯；本次未执行完整端到端角色行为验证。此前意见 bf804b5d635143d0e8964a7862c0dd21a5ec2cd6、c21e7b0853c0dbe543dc3859a5ac6b2850cd509a、ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 中报告的 Exchange/归档问题，以及 8bcdce7885c2777d42e67871682a5333d3b3da9d 中的早审实现身份、旧 Exchange 初始化、非空回执标记和 OPT 混合历史问题，在当前 HEAD 有相应修正及邻近回归覆盖；未见这些机制在本次修正中复发。现有测试证据（由委派上下文提供且指向受审 HEAD）：workspace-baseline 与模板定向测试 21 项通过，Exchange/archive 定向测试 5 项通过（另 139 项跳过），lint、tsc、build、冻结 v6 严格验证和 diff-check 通过；完整 Vitest 超时，不能算作通过。建议补齐受控的角色行为对照后再判定核心 Review 改进目标完成；保留 G1/G20 的跳过和未做原生 Windows/macOS 验证这一限制。",
-      "findings": [
-        "EVIDENCE GAP — design decision《关键问题仍能被发现》（.xirang/changes/review-convergence/design.md:397），影响 G5、G6、G7、G10，并关系到 G19 的 Reviewer 行为边界。设计要求在同一模型 llmgw/gpt-6.3-astra、同一输入/工具/起始提交下对照，并用 r47、r68、r67、r72、r74 检查漏检、过度阻塞、越权、重复审查和返工。最终实现提供了要求独立取证、核实同机制影响与整体效果的 Reviewer 指引（guidance/agents/reviewer.md:14-18, 34-56），测试验证模板投影与协议文本（test/core/templates/reviewer-template.test.ts:6-25），集成测试验证构造意见的导入及提交关联（test/integration/workspace-baseline.test.ts:308-352）；这些证据不能证明实际 Reviewer 能发现缺陷。`git grep -n -E 'r47|r68|gpt-6\\.3-astra' HEAD -- test` 无匹配，受审提交没有该行为对照测试；已有模板/导入检查会在 Reviewer 漏查原件损坏、修正回归或组间组合问题时仍然通过。未观察到当前模型行为失败，因此这是未证实关键保证，而不是已确认的代码缺陷。按同一任务规定未执行角色比较实验，故漏检/返工结果仍未知。建议在许可的环境按设计决策复现样本并完成配对对照，再评价这一关键路径；提示词或构造交付测试不能替代该证据。",
-        "LIMITATION — G1（realization / Section“共享本地交接资料”及 agent-exchange / Section“Business Logic”）和 G20（project-config-loading / Section“Key Acceptance Cases”及 agent-prompt-guidance / Section“可信证据与持久测试取舍”）。tasks.md:3-15、402-424 明确记载用户授权跳过，并说明 Windows/macOS 原生验证未进行。现有执行证据仅支持 Linux；Windows 路径/junction 与 macOS 文件系统及 worktree 行为未被验证，不能由 Linux 结果推断通过。此项是已授权的证据边界，不是观察到的行为违约。建议保持跳过状态和跨平台限制可见，若后续要宣称跨平台目标完成，再补原生验证。",
-        "TOOLING LIMITATION — 本次重复检查用已安装 CLI 的 `xirang workspace review-check review-convergence --project-root <root> --kind full-change --json` 因它只支持 Quality schemaVersion 5 而记录为 v6 失败；未改动 Quality 记录。随后按监督者指示，以冻结 v6 CLI 对同一项目根执行相同 full-change 检查，成功返回 base 6d25ffbad73160b099b5fc5d8bbfa9466be99d6b、HEAD/commit 1b3f796e0abd87648bd76a7c894c40fe38f0941a 及对应 Review Context。当前 HEAD 未变，故委派与快照有效；v5/v6 运行时不匹配只限制本机 CLI 重复校验，不构成 Change 缺陷。"
-      ]
+        "overall": {
+          "assessment": "独立审查 6d25ffbad73160b099b5fc5d8bbfa9466be99d6b 到 d2d2399f748297eafb1aa6524c9ba187630385c4 的累计变更。在已确认范围内未发现阻断交付的实际故障。现在能够把受审提交、独立原件和任务处置对应起来，按整轮影响安排修正和复审，分组后另评当前集成结果。提前意见、待办修正和后续只读 OPT 都有独立的追溯依据。交付仍需用户知情授权。主要余险是 G12 的输入来源可能被误读，已与 R9 原问题分开说明。\n\n独立判断后对照 history/quality-v6.json 七条历史。bf804b5d6、c21e7b085、ccd89d52c、8bcdce788 的归属遗漏与空壳回归见 G1、G2、G15、G17，1b3f796e0 的专项复核仍适用。对前四次意见及 1b3f796e0 全审所指的 Reviewer 行为证据问题，核实最后一次提交仅改变质量历史及验收决定。设计「关键路径与验证依据」第 397 行与 .xirang/records/review-convergence.md:391–396 明确变更了本次要求。与 d2d2399f7 的第七条意见一致，现有两模型观察与生成工作面可支持这次有界验收，历史样本没有新增运行结果。发现跨组错配与修正回归的能力有具体样本支持，尚无依据量化总体成本、返工或漏检变化。\n\n委派提供的 Linux focused.log 记录 12 个文件、401 项通过，已比对相关测试与实现。全量 Vitest 超时不计通过。普通校验有警告，严格校验因 19 项覆盖警告退出 1，涉及已授权跳过的 G1、G20。缺少 Windows 和 macOS 原生验证。工作区只有预期的本 Change Quality 切换，首尾委派复核均指向同一 HEAD。",
+          "recommendation": "建议主 Agent 原样导入并按现有授权继续。优先消除 G12 的一句歧义，独立核对生成结果即可。若仅澄清输入来源且协议和行为不变，无需据此重复全量审查。继续保留 v6 原件、平台与测试限制，不把本意见视为归档授权。"
+        }
+      }
     }
   ],
-  "opt": null,
-  "seal": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本轮只需澄清 Optimizer 的两个读取来源，已核对四种生成结果和定向回归。为保持已审查的运行行为，本次不追加可选优化。"
+  }
 }
