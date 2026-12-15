@@ -114,6 +114,52 @@
         "WARNING [agent-exchange / Key Acceptance Cases、project-config-loading / Key Acceptance Cases: 跨平台交接与独立复审配置] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 和 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 记录的授权跳过仍有效。.xirang/changes/review-convergence/tasks.md:3-15,402-424 保留 G1、G20 的契约、验证与跳过理由。Linux 下的双根定位、读取和路径检查不能证明 Windows 盘符与目录联接、macOS 文件系统大小写差异下的工作树移除、升级和配置引用均保留原件。平台特有的根误判或错误选取复审指导仍可通过现有核对。保留原生 Windows、macOS 未验证的披露，不把授权跳过计作验证成功。",
         "QUESTION [agent-exchange / Edge Cases and Exception Handling: “保留的旧资料不得被同名新 Change 读取为本次委派或随其归档”] — .xirang/changes/review-convergence/design.md:23-27 已明确普通创建、升级、切换 worktree 和同名重用以持久 UUID 为准。建议范围包括 CLI 已知的原始根和实施根、受审检出、适用 Context 与 owner、无 owner 时可识别的空回执标记。已匹配 owner 后不因旧历史失效，直接可见的缺失、冲突或未归属资料应保留并报错。按此范围前三项仍成立。更宽的读法可能要求从用户独立还原、删改或搬迁任意组合的 Git、Change、身份和 Exchange 备份中推断真实归属。还原顺序、快照和根数不断产生新组合，现有依据不能唯一恢复这些历史。此类额外恢复能力仅作范围问题。"
       ]
+    },
+    {
+      "reviewContext": {
+        "change": "review-convergence",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+        "commit": "1b3f796e0abd87648bd76a7c894c40fe38f0941a",
+        "reviewKind": "incremental",
+        "earlyPartial": false
+      },
+      "scope": {
+        "dimensions": [
+          "completeness",
+          "correctness",
+          "coherence",
+          "cleanliness"
+        ],
+        "subject": "复审 8bcdce7885c2777d42e67871682a5333d3b3da9d full-change FAIL 中的三项 Exchange/提前 Review 归属发现及 Optimizer 混合 Quality 历史指导警告，并核对其对既有 R1–R5 的影响。受审修正提交为 1b3f796e0abd87648bd76a7c894c40fe38f0941a。保留已确认的普通 CLI 管理恢复边界、G1/G20 授权跳过及 Windows/macOS 证据缺口；角色行为比较受 cyber_policy 阻断的证据缺口不在本次实现修正范围。"
+      },
+      "result": "PASS",
+      "summary": "复审 8bcdce7885c2777d42e67871682a5333d3b3da9d 所报的三项归属缺陷与 Optimizer 历史输入警告。当前提交已补齐提前 Review 的实施身份核对、legacy Exchange 初始化时原始根与实施根的历史检查，以及仅认领空的正式回执标记；Optimizer 的生成指导也要求从 Opt Context.related 读取仅含 OPT 的历史，并跳过 changed-files 中混合 Review/OPT 的原始 .quality.json。检视新增集成用例和调用链，未发现这些修正导致 R1 至 R5 直接保证回退。建议保留当前修正。\n\n提前 Review 的发布、打开、首次导入共用 assignments.verify。src/core/quality/assignments.ts:99-119 依次核对 Context 中 UUID 与受审 Change、实施 Change；早审再核 detached Change，并要求同仓 detached checkout 与相同 baseline。assign 在写 Context 前调用 verify，之后由 :149-151 核对 Exchange owner；openAssignment 经 readContextAt 核 Context/owner，再调用 verify；importOpinion 经 readContext 和首次 verify 后才将原始意见写进记录，见 src/core/quality/assignments.ts:47-55,172-180、src/core/quality/import.ts:10-25。新增 test/integration/workspace-baseline.test.ts:308-352 检查实施 identity 缺失和冲突时发布、打开、导入均失败，Quality 中不增加评价；恢复身份后可正常导入。此改动完成了 8b 所报“早审可跨实例导入”的遗漏，未发现新回归。相关前序意见 bf804b5d635143d0e8964a7862c0dd21a5ec2cd6、c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 与 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 中的 R3 及早审委派身份保护仍适用。\n\nLegacy 初始化通过 initializeChangeExchange 将实施 checkout 传入 exchangeDirectory，见 src/core/exchange.ts:140-160。无 owner 时 :213-216 同时解析 Exchange 所属原始根与独立实施根的归档历史；任一处历史不确定即在认领前失败。两种隔离记录时序的测试见 test/integration/workspace-baseline.test.ts:205-232。保留既有的失败回滚，仅删除本次刚写入且仍匹配的新 identity，见 src/core/exchange.ts:161-174。该修正完成 8b 的实施根历史遗漏，也保留 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 所报 R4 的显式源根、登记前后定位行为。R3 的 Quality 先校验与身份只在 Exchange 根验证后建立仍在 src/commands/quality.ts:41-44。当前没有证据表明基线失败会留下 owner、Quality baseline 或既有 identity。\n\n无 owner 的 Exchange 仍需验证所有顶层项均为 owner 控制目录或可识别回执。对每个已有回执 marker，代码核实它是实际目录且目录项为空后才继续；非空或非目录会拒绝并保留内容，见 src/core/exchange.ts:218-240。新增测试分别覆盖 delivered 和 abandoned 标记内有旧文件时拒绝且 identity、owner、Quality 均不建立，见 test/integration/workspace-baseline.test.ts:234-251。完成了 8b 报告的嵌套遗留资料遗漏。空 marker 按代码路径保持可认领；本次未运行测试。\n\nOptimizer 的实际源 guidance/agents/optimizer.md:29-31 与生成制品 .pi/agents/xirang-optimizer.md:29-31 一致：相关历史只通过 Context 的 related 数组取得，遇到 changed-files 中的 .quality.json 时跳过该文件；src/core/quality/assignments.ts:130-131 对 OPT 返回 OPT 交付，不返回 Review 评价。新增测试确认 changed-files 仍含混合记录、首次 Opt related 为空、后续只含之前的 OPT 结果，见 test/integration/workspace-baseline.test.ts:470-486。此前 8b 的 Optimizer 混合记录指导风险已由本次指导修正；未发现实现层把 Review 意见投影到 OPT Context 的回归。\n\n相邻行为检查显示 R1 仍成立：匹配 owner 在读取旧归档历史前直接返回，正式归档事务另在 src/core/archive.ts 检查 pending history；见 src/core/exchange.ts:203-216,272-281 与此前 test/integration/exchange.test.ts:70-113。R2 的默认交付控制元数据保护没有被本提交改动，原用例 test/core/archive.test.ts:1538-1559 仍覆盖根控制元数据与真实资料的区别。R3 失败时保留原件且不写 baseline。R4 在隔离记录登记前后都把 owner 建在原始根，并核对实施根历史。R5 的有 owner 普通读取与正式归档分离，既有保护未见回归。相关原先失败分别见 c21e7b0853c0dbe543dc3859a5ac6b2850cd509d 的 R1-R3 与 ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 的 R4-R5；本次依据代码及已提交用例认定修正完成，不支持仍有不完整修正、新回归或需求变化的判断。\n\nG1 与 G20 仍按授权跳过，Windows 与 macOS 原生证据仍缺。设计中的角色行为对照仍受 cyber_policy 限制，明确不属于本次实现修正范围，也未尝试实验。检视了当前提交的新回归用例但未运行测试或 CI；全量 Vitest 按要求未运行。冻结 v6 的 strict validate 命令无输出且返回成功，累计差异 git diff --check 通过。",
+      "findings": []
+    },
+    {
+      "reviewContext": {
+        "change": "review-convergence",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+        "commit": "1b3f796e0abd87648bd76a7c894c40fe38f0941a",
+        "reviewKind": "full-change",
+        "earlyPartial": false
+      },
+      "scope": {
+        "dimensions": [
+          "completeness",
+          "correctness",
+          "coherence"
+        ]
+      },
+      "result": "FAIL",
+      "summary": "总体：累计改动已形成连贯的新工作流，确定性 CLI、身份校验、导入门禁、任务解析、归档保护与生成指引有相互对应的实现和自动化证据；本次提交也修复了前一轮报告的 Exchange 归属问题。但 Change 的设计决策《关键问题仍能被发现》（design.md:397）明确把同模型、同输入、同工具和起始提交的角色行为对照作为关键路径证据。当前可核对材料证明了生成指引及确定性流程，没有证明 Reviewer 在实际评审中仍发现关键缺陷且减少返工；这是核心目标的证据缺口，按保证检查不能据提示词测试推断通过。逐目标判断：G1、G20 按用户授权跳过，相关跨平台目标不作通过判断；G2-G4 的委派定位、质量导入与状态/命令投影，在 assignments、import、state、CLI 和集成测试中有较完整的确定性路径证据，建议保留这些回归检查。G5-G7、G10 的推进、独立评价、组合审查和修正处置，其协议与状态逻辑连贯，Review 模板和导入测试覆盖机械行为；真实角色漏检与返工结果仍待对照证据。G8-G9、G11 的任务修订、Apply 与中断恢复通过任务解析、工作流指引和相关检查支撑，未发现本次审查范围内的语义冲突。G12-G14 的优化选择、接续及后续投入由 Opt Context、Git 状态约束、Opt-only related 投影和优化指引支持；混合 Quality 历史被跳过。G15-G16 的 Snack 形成、范围交接、用户知情确认与任务/评价状态分离，和目标模型及归档前提示一致。G17 的交付/放弃与 Exchange 原件保护、正式事务及本地归档失败边界有实现和测试证据。G18 的提案调查与裁决责任、G19 的角色边界及 G21 的指导生成和 Hook 时机，在语义与生成源中连贯；本次未执行完整端到端角色行为验证。此前意见 bf804b5d635143d0e8964a7862c0dd21a5ec2cd6、c21e7b0853c0dbe543dc3859a5ac6b2850cd509a、ccd89d52c8c51b412156baeb2a6bf9d7f141ae8d 中报告的 Exchange/归档问题，以及 8bcdce7885c2777d42e67871682a5333d3b3da9d 中的早审实现身份、旧 Exchange 初始化、非空回执标记和 OPT 混合历史问题，在当前 HEAD 有相应修正及邻近回归覆盖；未见这些机制在本次修正中复发。现有测试证据（由委派上下文提供且指向受审 HEAD）：workspace-baseline 与模板定向测试 21 项通过，Exchange/archive 定向测试 5 项通过（另 139 项跳过），lint、tsc、build、冻结 v6 严格验证和 diff-check 通过；完整 Vitest 超时，不能算作通过。建议补齐受控的角色行为对照后再判定核心 Review 改进目标完成；保留 G1/G20 的跳过和未做原生 Windows/macOS 验证这一限制。",
+      "findings": [
+        "EVIDENCE GAP — design decision《关键问题仍能被发现》（.xirang/changes/review-convergence/design.md:397），影响 G5、G6、G7、G10，并关系到 G19 的 Reviewer 行为边界。设计要求在同一模型 llmgw/gpt-6.3-astra、同一输入/工具/起始提交下对照，并用 r47、r68、r67、r72、r74 检查漏检、过度阻塞、越权、重复审查和返工。最终实现提供了要求独立取证、核实同机制影响与整体效果的 Reviewer 指引（guidance/agents/reviewer.md:14-18, 34-56），测试验证模板投影与协议文本（test/core/templates/reviewer-template.test.ts:6-25），集成测试验证构造意见的导入及提交关联（test/integration/workspace-baseline.test.ts:308-352）；这些证据不能证明实际 Reviewer 能发现缺陷。`git grep -n -E 'r47|r68|gpt-6\\.3-astra' HEAD -- test` 无匹配，受审提交没有该行为对照测试；已有模板/导入检查会在 Reviewer 漏查原件损坏、修正回归或组间组合问题时仍然通过。未观察到当前模型行为失败，因此这是未证实关键保证，而不是已确认的代码缺陷。按同一任务规定未执行角色比较实验，故漏检/返工结果仍未知。建议在许可的环境按设计决策复现样本并完成配对对照，再评价这一关键路径；提示词或构造交付测试不能替代该证据。",
+        "LIMITATION — G1（realization / Section“共享本地交接资料”及 agent-exchange / Section“Business Logic”）和 G20（project-config-loading / Section“Key Acceptance Cases”及 agent-prompt-guidance / Section“可信证据与持久测试取舍”）。tasks.md:3-15、402-424 明确记载用户授权跳过，并说明 Windows/macOS 原生验证未进行。现有执行证据仅支持 Linux；Windows 路径/junction 与 macOS 文件系统及 worktree 行为未被验证，不能由 Linux 结果推断通过。此项是已授权的证据边界，不是观察到的行为违约。建议保持跳过状态和跨平台限制可见，若后续要宣称跨平台目标完成，再补原生验证。",
+        "TOOLING LIMITATION — 本次重复检查用已安装 CLI 的 `xirang workspace review-check review-convergence --project-root <root> --kind full-change --json` 因它只支持 Quality schemaVersion 5 而记录为 v6 失败；未改动 Quality 记录。随后按监督者指示，以冻结 v6 CLI 对同一项目根执行相同 full-change 检查，成功返回 base 6d25ffbad73160b099b5fc5d8bbfa9466be99d6b、HEAD/commit 1b3f796e0abd87648bd76a7c894c40fe38f0941a 及对应 Review Context。当前 HEAD 未变，故委派与快照有效；v5/v6 运行时不匹配只限制本机 CLI 重复校验，不构成 Change 缺陷。"
+      ]
     }
   ],
   "opt": null,

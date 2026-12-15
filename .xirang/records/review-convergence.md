@@ -392,8 +392,8 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      用户认可两层验证方案。用自动化测试和实际 CLI 操作验证 Quality、Exchange、委派、意见导入、状态查询、归档、并发与异常恢复等确定性机制。对 Agent 行为使用上次 Change 的真实历史场景，选能区分新旧方案的代表性案例进行对照，无需重演全部 76 条 Review 历史。仅验证提示词生成不证明 Agent 行为。
-      用户指定新旧方案均使用 llmgw/gpt-6.3-astra，保持模型和运行条件一致。观察关键缺陷和重大风险的发现、首次发现后的同类入口排查、不必要的全量复审和重复返工、用户询问是否必要、职责是否越界、遗漏或重复，比较总 Token 消耗、工具调用次数、耗时及返工次数。不能以遗漏关键问题为代价换取效率提升。
+      用户认可两层验证方案。用自动化测试和实际 CLI 操作验证 Quality、Exchange、委派、意见导入、状态查询、归档、并发与异常恢复等确定性机制。仅验证提示词生成不证明 Agent 行为。不能以遗漏关键问题为代价换取效率提升。
+      用户在审阅新旧提示词差异和已有角色实验后，确认本 Change 的 Reviewer 行为验收通过，无需补做历史样本对照。r47 原件保护、r68 修正回归及从 r67 主动排查 r72、r74 同类入口均无需重演。本次验收允许合并考虑 llmgw/gpt-6.3-astra 与 llmgw/gpt-6.2-sol 的已有观察。保留审查关键问题和同因排查的行为要求。未运行的样本不计为检出，不从当前材料推断漏检率、返工次数、总 Token、工具调用或耗时的总体变化。
   - identity: prompt-responsibility-boundaries
     nature: normative
     decision: accepted
