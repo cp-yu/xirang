@@ -24,4 +24,4 @@ definition: "从 Project Root 开始、按项目需要逐层精化的项目抽�
 
 #### Acceptance Case: 多层精化合法
 
-模型使用多层 single-parent nesting 且满足全部可选 Metamodel constraints，containment validation SHALL 通过，query SHALL 返回 parent、children 与 depth。
+模型使用正常多层 single-parent nesting 且满足全部可选 Metamodel constraints，containment validation SHALL 通过。`xirang arch outline --format json` SHALL 对层级投影中的各 Element 返回 parent、children 与 depth；`xirang arch snapshot` SHALL 以嵌套树完整呈现模型中的各层 Element。
