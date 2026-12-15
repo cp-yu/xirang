@@ -22,7 +22,7 @@ definition: Command Reference Consistency 定义活动命令引用与当前 CLI 
 - **Formal validation references**
 
   - active surface 描述 Candidate promotion 后的 formal validation
-  - SHALL 使用 `xirang validate --all --strict`
+  - SHALL 使用 `xirang arch validate` 核对提升后的正式模型；警告须报告，不因警告单独判定后置条件失败
   - SHALL 区分独立实现评价与 Project Build promotion gate
 
 - **Quality command references**

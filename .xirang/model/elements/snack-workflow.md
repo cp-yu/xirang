@@ -17,7 +17,7 @@ Snack SHALL 默认创建新的 Change，并 SHALL 仅在用户明确要求修改
 
   - 用户调用 Snack 且未明确要求修改当前或已有 Change
   - Snack SHALL 从 implementation evidence 拟定新的 kebab-case Change ID
-  - SHALL 使用 `xirang list --json` 确认该 ID 未被占用
+  - SHALL 使用 `xirang list` 确认该 ID 未被占用
   - SHALL 执行 `xirang new change "<name>"`
   - SHALL 只创建 evidence 需要的 artifacts
 
@@ -37,7 +37,7 @@ Snack SHALL 默认创建新的 Change，并 SHALL 仅在用户明确要求修改
 - **明确更新当前 Change 但未命名**
 
   - 用户明确要求修改当前 Change 但未提供 Change ID
-  - Snack SHALL 使用 `xirang list --json` 解析唯一 active Change
+  - Snack SHALL 使用 `xirang list` 解析唯一 active Change
   - active Change 为多个或不存在时 SHALL 询问目标 Change
 
 - **新建 Change ID 已存在**
@@ -155,9 +155,9 @@ Snack SHALL 始终报告一个 Semantic Model reconciliation result：有 graph 
 
 ### Section: Snack 执行一次自检
 
-Snack SHALL 运行 `xirang validate --change "<name>" --preview --json` 校验整个 Change。出现 ERROR 或 WARNING 时按制品指导修复一轮，复检一次。无 ERROR 时对照实现证据和已授权意图审阅实际语义差异。若出现依据不支持的操作，修正相应的提案、设计或差量来源，不编辑只读预览。
+Snack SHALL 运行 `xirang validate --change "<name>" --preview` 校验整个 Change。依据实现证据与用户决定判断警告的实际影响。确需修正且属于本职责的问题按制品指导修复一轮、复检一次。保留已有任务及处置；超出职责的问题报告给责任方，不为消除警告生成或修改任务。
 
-汇总实际 Contract 与结构操作，说明校验结果、代码推导和仍需确认的内容。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。
+无 ERROR 时对照实现证据和已授权意图审阅最终生效差异。若出现依据不支持的操作，修正相应的提案、设计或差量来源，不编辑只读预览。汇总实际 Contract 与结构操作，说明最终校验结果、代码推导和未解决问题。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。
 
 ### Section: 仅对已授权结构 reconciliation 应用拆分指导
 
@@ -224,3 +224,7 @@ A → B → C，B 和 C 已包含实现，另有用户确认纳入的未提交�
 #### Acceptance Case: 实现尚未提交
 
 当前分支的 HEAD 为 A，全部实现尚未提交。用户选择先审查并同意纳入这些改动，基线记录 A。提交实现与带标记的 Change 后，Review 可覆盖这些改进，无须补写 Goals。用户选择停止时保留现场，不委派。
+
+#### Acceptance Case: 调和已有的跳过目标
+
+已有意图先行 Change 的某 Section 只被已跳过的 G1 引用。Snack 核对实现证据与用户决定，保留 G1 的处置，不为消除警告改写 tasks。若另有职责内的差量格式错误，修复一轮并复检，说明实际预览和剩余问题；目标仍未确定时不宣称完成。

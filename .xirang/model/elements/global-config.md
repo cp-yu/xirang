@@ -25,7 +25,7 @@ CLI 不生成或使用遥测标识，不为遥测写入 `anonymousId` 或 `notic
 
 ### Section: Edge Cases and Exception Handling
 
-全局读取 SHALL 在文件缺失时返回默认值且不创建文件；JSON 无法解析时向 stderr 报告原因并返回默认值。普通未知字段不构成读取错误，但明确忽略的输入不作为未知字段保留。创建全局文件的保存或 editor 操作不授予创建项目配置的权限。
+全局读取 SHALL 在文件缺失时返回默认值且不创建文件；JSON 无法解析时按调用模式报告原因与处置建议并返回默认值。普通未知字段不构成读取错误，但明确忽略的输入不作为未知字段保留。创建全局文件的保存或 editor 操作不授予创建项目配置的权限。
 
 ### Section: Key Acceptance Cases
 
@@ -37,7 +37,7 @@ Unix/macOS 未设 XDG_CONFIG_HOME 时读取 ~/.config/xirang/config.json；设�
 
 #### Acceptance Case: 缺失与损坏
 
-全局配置不存在时读取返回 featureFlags: {}，文件仍不存在；非法 JSON 时返回默认值并在 stderr 交付警告。
+全局配置不存在时读取返回 featureFlags: {}，文件仍不存在；非法 JSON 时返回默认值并交付警告，JSON 以 data 和 diagnostics 分列。
 
 #### Acceptance Case: 合并与未知字段
 

@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: arch-plan-remove
-kind: element
+kind: capability-specification
 parent: deterministic-operations
 title: Arch Plan Remove
 definition: Arch Plan Remove 定义 `xirang arch plan-remove` 的删除影响规划行为：分析严格非级联删除一个 Element 所需显式处理的 containment、semantic relationships 与其他语义引用（Element 的 Contract 随宿主单元一并删除），并在选中 change 时按已处理/未处理分类。
@@ -9,66 +9,86 @@ definition: Arch Plan Remove 定义 `xirang arch plan-remove` 的删除影响规
 
 ## Specification
 
-### Section: Architecture removal impact planning
+### Section: Scope and Non-goals
 
-系统 SHALL 提供只读命令 `xirang arch plan-remove <element-id-or-fqn>`，分析严格非级联删除一个 element 所需显式处理的 containment、semantic relationships 与其他语义引用。Element 的 Contract 随宿主单元一并删除，不构成需要显式处理的独立 binding。
+系统 SHALL 提供只读命令 `xirang arch plan-remove <element-id>`，分析严格非级联删除一个 element 所需显式处理的 containment、semantic relationships 与其他语义引用。Element 的 Contract 随宿主单元一并删除，不构成需要显式处理的独立 binding。
 
-- **分析 formal element**
-  - 用户对 Formal Semantic Model 中存在的 element 运行 `xirang arch plan-remove`
-  - 命令 SHALL 以稳定 identity 输出 descendants、incident relationships、parent context 与其他显式引用
-  - SHALL NOT 修改模型或 change artifacts
+### Section: Business Logic
 
-- **通过当前 FQN 定位**
-  - 用户传入 element 当前 FQN
-  - 命令 SHALL 定位同一稳定 element
-  - output SHALL 使用稳定 identity 作为 canonical subject
-
-- **Element 不存在**
-  - 用户传入不存在的 element identity 或 FQN
-  - 命令 SHALL 输出明确 not-found error
-  - exit code SHALL 非零
-
-### Section: Change-aware removal planning
+按稳定 identity 定位主体，读取其后代、关联关系、父级上下文与其他显式引用。
 
 `--change <active-change>` SHALL 基于该 change materialized target 分析删除影响，并将依赖按 change 已显式处理与仍未处理进行分类。
 
-- **区分 Handled 与 Unresolved**
-  - selected change 已移除一条 incident relationship，但仍保留一个 child
-  - output SHALL 在 `Handled` 中列出已移除 relationship
-  - SHALL 在 `Unresolved` 中列出 child
-  - SHALL 输出 `Required before target can validate` 数量
+目标中仍存在的依赖列为 Unresolved，Formal 中已显式解决的列为 Handled。依赖保留类型和规范身份，requiredCount 等于未解决数量。默认按组呈现，JSON 在 `data` 中提供 subject、change、context、handled、unresolved、requiredCount。发现依赖本身是成功结果，警告不吞掉可用计划。Windows、macOS 与 Linux 使用 Node.js 路径 API 解析工作区和 Change，按规定输出规范项目相对路径。
 
-- **Replacement hint 不自动处理引用**
-  - selected change 声明 REMOVED Element 但旧 element 的 relationship 或 descendants 未被显式 reconcile
-  - 这些依赖 SHALL 保持 `Unresolved`
-  - REMOVED Entry 的完整 target payload MUST NOT 被解释为自动迁移引用
+### Section: Edge Cases and Exception Handling
 
-- **Contract-only change**
-  - selected active change 没有结构单元 delta
-  - command SHALL 基于 Formal model 与 change target 的 Element 单元分析
-  - SHALL NOT 要求存在结构单元 delta
+未知 identity（包括只匹配 FQN 的输入）、读取或编译错误 SHALL 非零退出，保留可核实的归属、路径、代码及原因。若不能形成计划则不给出虚构依赖；已有可计算的计划不证明模型有效。不得将移除声明解释为自动处理引用。
 
-### Section: Removal planning output contract
+### Section: Key Acceptance Cases
 
-命令 SHALL 提供 deterministic human-readable 与 `--json` outputs。stdout SHALL 仅承载删除计划数据；实际警告与错误 SHALL 写入 stderr，`--json` 同时决定计划及诊断的结构化编码。诊断 SHALL 保留可用的 Change 或模型归属、路径、代码与原因。发现依赖是成功的分析结果；只有命令或 compilation error 才 SHALL 返回非零。
+以下场景 SHALL 按实际输入、操作与可观察结果验收。
 
-- **Human-readable dependencies**
-  - element 有 unresolved dependencies
-  - text output SHALL 分组显示 `Handled`、`Unresolved` 与 required reconciliation count
-  - exit code SHALL 为 0
+#### Acceptance Case: 分析 formal element
 
-- **JSON dependencies**
-  - 用户运行带 `--change` 的 `xirang arch plan-remove`
-  - JSON SHALL 包含 subject、change、context、handled、unresolved 与 requiredCount
-  - 每个 dependency SHALL 包含 type 与 canonical identity
-  - 编译诊断 SHALL 通过 stderr 交付，不作为 stdout 中的 diagnostics 字段重复返回
+- 用户对 Formal Semantic Model 中存在的 element 运行 `xirang arch plan-remove`
+- 命令 SHALL 以稳定 identity 输出 descendants、incident relationships、parent context 与其他显式引用
+- SHALL NOT 修改模型或 change artifacts
 
-- **警告与计划同时交付**
-  - 读取模型或编译 Change 得到警告且删除计划可用
-  - stdout SHALL 保留计划数据，stderr SHALL 返回实际警告，exit code SHALL 为 0
-  - 无问题时 stderr SHALL 为空
+#### Acceptance Case: 仅匹配派生 FQN
 
-- **跨平台 change path**
-  - command 在 Windows、macOS 或 Linux 定位 change 与 Formal source
-  - SHALL 使用 Node.js path API 与 normalized project-relative paths
-  - SHALL NOT 假设路径分隔符
+输入是当前 FQN 但不是任何稳定 identity。命令非零退出并要求使用稳定 identity，不选择同名派生节点。
+
+#### Acceptance Case: Element 不存在
+
+- 用户传入不存在的 element identity
+- 命令 SHALL 输出明确 not-found error
+- exit code SHALL 非零
+
+#### Acceptance Case: 区分 Handled 与 Unresolved
+
+- selected change 已移除一条 incident relationship，但仍保留一个 child
+- output SHALL 在 `Handled` 中列出已移除 relationship
+- SHALL 在 `Unresolved` 中列出 child
+- SHALL 输出 `Required before target can validate` 数量
+
+#### Acceptance Case: Replacement hint 不自动处理引用
+
+- selected change 声明 REMOVED Element 但旧 element 的 relationship 或 descendants 未被显式 reconcile
+- 这些依赖 SHALL 保持 `Unresolved`
+- REMOVED 仅声明 identity，不替用户迁移引用
+
+#### Acceptance Case: Contract-only change
+
+- selected active change 没有结构单元 delta
+- command SHALL 基于 Formal model 与 change target 的 Element 单元分析
+- SHALL NOT 要求存在结构单元 delta
+
+#### Acceptance Case: Human-readable dependencies
+
+- element 有 unresolved dependencies
+- text output SHALL 分组显示 `Handled`、`Unresolved` 与 required reconciliation count
+- exit code SHALL 为 0
+
+#### Acceptance Case: JSON dependencies
+
+- 用户运行带 `--change` 的 `xirang arch plan-remove`
+- JSON 的 `data` SHALL 包含 subject、change、context、handled、unresolved 与 requiredCount
+- 每个 dependency SHALL 包含 type 与 canonical identity
+- 编译诊断进入同一对象的 `diagnostics`，不在计划内重复
+
+#### Acceptance Case: 警告与计划同时交付
+
+- 读取模型或编译 Change 得到警告且删除计划可用
+- 默认输出保留计划，stderr 提供警告；JSON 以 data 和 diagnostics 同时交付，退出码均为 0
+- 无问题时 stderr SHALL 为空
+
+#### Acceptance Case: 跨平台 change path
+
+- command 在 Windows、macOS 或 Linux 定位 change 与 Formal source
+- SHALL 使用 Node.js path API 与 normalized project-relative paths
+- SHALL NOT 假设路径分隔符
+
+#### Acceptance Case: 定位失败仍能看到来源问题
+
+目标 identity 不存在且 Formal 有分区警告时非零退出。JSON 包含来源警告和未找到错误，不返回虚构计划。

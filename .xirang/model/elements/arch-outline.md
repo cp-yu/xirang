@@ -17,9 +17,9 @@ Arch Outline SHALL 只读投影当前 Formal Semantic Model 的完整层级及�
 
 默认输出 SHALL 包含全部 Elements 的 identity、kind、title、parent、children、depth 与规模统计，不返回 Relationships、Metamodel 或 Definitions。显式选择关系或元模型时返回全部持久 Relationships 及完整 Element/Relationship Kind 声明；关系保持 canonical source、kind、target。任何 projection 选择都不裁剪 hierarchy，展开的规范内容不摘要或截断。
 
-Definition projection SHALL 使用有效 architecture.outline.definitionDepth，默认 2；Project Root depth 为 0。显式 --definition-depth 为当前调用选择并覆盖深度，不改项目配置。深度内返回完整 definition 和 definitionState: loaded，深处返回 unloaded 并省略 definition。未选择 Definitions 时省略 Definition 内容及顶层深度字段；选择时 canonical result 与 JSON 用 definitionDepth 表达实际深度。该配置不控制浏览器展开。
+Definition projection SHALL 使用有效 architecture.outline.definitionDepth，默认 2；Project Root depth 为 0。显式 --definition-depth 为当前调用选择并覆盖深度，不改项目配置。深度内返回完整 definition 和 definitionState: loaded，深处返回 unloaded 并省略 definition。未选择 Definitions 时省略 Definition 内容及顶层深度字段；选择时 canonical result 与 JSON 的 data 用 definitionDepth 表达实际深度。该配置不控制浏览器展开。
 
---format SHALL 支持 text、markdown、json，默认为 text；三者从同一 canonical result 生成，呈现完整层级、选定展开及统计，明确区分未加载 Definition。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的身份及排序语义一致。
+--format SHALL 支持 text、markdown、json，默认为 text；三者从同一 canonical result 生成；`--format json`、`--format=json` 与 `--json` 在 `data` 提供相同投影，呈现完整层级、选定展开及统计，明确区分未加载 Definition。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的身份及排序语义一致。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -31,7 +31,7 @@ Definition projection SHALL 使用有效 architecture.outline.definitionDepth，
 
 #### Acceptance Case: 默认完整导航
 
-运行 outline --format json，返回全部层级字段及统计，无 Definitions、Relationships 或 Metamodel，Contracts 和 Views 不出现。
+运行 outline --format json，与 --format=json、--json 相同，在同一个成功结果的 data 中返回全部层级字段及统计，无 Definitions、Relationships 或 Metamodel，Contracts 和 Views 不出现。
 
 #### Acceptance Case: 默认与显式深度
 
