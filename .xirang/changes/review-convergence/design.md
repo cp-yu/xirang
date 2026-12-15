@@ -265,12 +265,14 @@ Write your delivery, matching the generated Opt delivery schema below, to the de
 
 **基线有两个依据。** Snack 从用户指定的范围和 Git 证据确定实现开始前的提交，Apply 在实际实施检出记录它。`src/core/quality/baseline.ts` 中的 `recordBaseline` 将分支、检出根和起点一起固定，重跑只核对位置。在源工作区先写会让隔离后的检出不匹配；改用转移后的 HEAD 又会漏掉已带入的实现。沿用 `hook-extensions-and-git-adapter` 的结论：在实际分支或 worktree 中、转移提交前首次记录，已有实现提交用 `--base`，只有未提交实现则沿用 HEAD；有待纳入的未提交改动时保留原参数，经用户同意加 `--include-dirty`。后续只核实这份基线。无法从项目证据确定起点时澄清实际范围，不用最近一次提交代替整个实现的起点。
 
-交接的 `--base` 用在首次执行共用 Baseline 步骤时，不能先按默认值写入再尝试覆盖。`guidance/extensions/git/isolation-worktree.md` 的转移前步骤保留交接的起点；Exchange 留在 `sourceRoot`。隔离记录仍按原时序在核实转移、处理源路径后写入。送审前将仍未提交的实施内容、Change 制品和隔离记录纳入实际受审提交。否则即使没有待实现的 Goal，`workspace review-check` 的检出核对也不能通过。保持仅允许本 Change 的 `.quality.json` 尚未提交的例外。当前分支与 branch 隔离同样在实际检出核对，不另建 Snack 的 Apply 流程。
+- `guidance/extensions/git/isolation-worktree.md` 的转移前步骤保留交接的起点；Exchange 留在 `sourceRoot`。因基线必须早于转移提交、隔离记录又保持原时序在源路径处理后写入，worktree 首次 baseline SHALL 显式传入 `--exchange-root <sourceRoot>`。CLI 验证该绝对路径是同仓库 checkout；隔离记录存在时，显式路径还须与其一致。身份只在定位并核验目标根后初始化。送审前将仍未提交的实施内容、Change 制品和隔离记录纳入实际受审提交。
+
+否则，即使没有待实现的 Goal，`workspace review-check` 也无法核验 checkout。仅允许本 Change 的 `.quality.json` 尚未提交。当前分支与 branch 隔离同样核验实际 checkout，不另建 Snack Apply 流程。
 
 **Snack 工作面。** `guidance/skills/snack.md` 保留分析入口，`guidance/references/snack/reconcile.md` 的 Output Hints 维护选择与实现起点的交接，主体如下：
 
 1. **Archive without Review:** ask the user whether to skip the independent Review and archive directly with the `xirang-archive-change` skill.
-2. **Review first:** when the implementation is already committed, identify the commit before it. Hand that commit to `xirang-apply-change` for the first baseline in the selected implementation checkout, before any transfer commit: `xirang quality baseline "<change-name>" --base <commit>`. Obtain a full Review through that skill.
+2. **Review first:** when the implementation is already committed, identify the commit before it. Hand that commit to `xirang-apply-change` for the first baseline in the selected implementation checkout, before any transfer commit: `xirang quality baseline "<change-name>" --base <commit>`; when that checkout is a linked worktree without its isolation record yet, also pass `--exchange-root <sourceRoot>`. Obtain a full Review through that skill.
 3. **Continue development:** review change → modify code → invoke the `xirang-snack` skill again through your Agent tool → continue iterating.
 
 ### 交付确认与正式封存

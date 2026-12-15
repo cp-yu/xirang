@@ -29,7 +29,8 @@ export function registerQualityCommand(program: Command): void {
     const command = quality.command(`${name} <change-name>`).description(qualityCommands[name])
       .option('--no-color', 'Disable color output').option('--json', 'Output JSON')
       .addHelpText('after', () => '\n' + qualityHelp(name));
-    if (name === 'baseline') command.option(flags.base, 'Implementation starting revision').option(flags.dirty, 'Include existing uncommitted paths');
+    if (name === 'baseline') command.option(flags.base, 'Implementation starting revision').option(flags.dirty, 'Include existing uncommitted paths')
+      .option(flags.exchangeRoot, 'Project root that owns the Exchange when no isolation record exists yet');
     if (name === 'status') command.option(flags.history, 'Include the complete formal record');
     if (name === 'review' || name === 'opt') command.option(flags.assignment, 'Positive assignment number to import');
     if (name === 'opt') command.option(flags.skip, 'Record that Opt did not run').option(flags.reason, 'Required with --not-performed');
@@ -39,7 +40,7 @@ export function registerQualityCommand(program: Command): void {
       const dir = changeRoot(root, change);
       if (name === 'baseline') {
         await readQualityRecord(dir);
-        await ensureChangeExchangeIdentity(root, change, dir);
+        await ensureChangeExchangeIdentity(root, change, dir, options.exchangeRoot);
         console.log(JSON.stringify(await recordBaseline(root, dir, options.includeDirty, options.base)));
       }
       else if (name === 'status') console.log(JSON.stringify(await qualityStatus(root, dir, !!options.history)));

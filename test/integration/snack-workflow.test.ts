@@ -74,6 +74,7 @@ describe('snack workflow integration', () => {
     expect(reconcile).not.toContain('--quick');
     expect(reconcile).toContain('formation: implementation-first');
     expect(reconcile).toContain('xirang quality baseline "<change-name>" --base <commit>');
+    expect(reconcile).toContain('--exchange-root <sourceRoot>');
     expect(characterCount(snackSkill)).toBeLessThanOrEqual(MAX_SKILL_CHARACTERS);
     expect(snackSkill).toContain('git diff --cached');
     expect(snackSkill).toContain('git diff HEAD');

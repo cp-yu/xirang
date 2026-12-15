@@ -69,6 +69,27 @@ describe('quality public CLI', () => {
     expect(await fs.readFile(path.join(root, 'dirty'), 'utf8')).toBe('preserve');
   });
 
+  it('uses an explicit absolute Exchange project root before a worktree isolation record exists', async () => {
+    const relative = await cli('baseline', 'c1', '--exchange-root', 'source');
+    expect(relative.exitCode).toBe(1);
+    expect(JSON.parse(relative.stderr).message).toContain('absolute path');
+    await expect(fs.stat(path.join(dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
+
+    const foreign = path.join(root, 'foreign-checkout');
+    await fs.mkdir(foreign);
+    await exec('git', ['init', '-qb', 'foreign'], { cwd: foreign });
+    const otherRepository = await cli('baseline', 'c1', '--exchange-root', foreign);
+    expect(otherRepository.exitCode).toBe(1);
+    expect(JSON.parse(otherRepository.stderr).message).toContain('another repository');
+    await expect(fs.stat(path.join(dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await fs.rm(foreign, { recursive: true, force: true });
+
+    const saved = await cli('baseline', 'c1', '--exchange-root', root);
+    expect(saved.exitCode, saved.stderr).toBe(0);
+    const instanceId = (await fs.readFile(path.join(dir, '.change-instance-id'), 'utf8')).trim();
+    await expect(fs.stat(path.join(root, '.xirang', 'exchange', 'c1', '.owner', instanceId))).resolves.toBeDefined();
+  });
+
   it('rejects retired commands and invalid options without mutating the baseline', async () => {
     await cli('baseline', 'c1');
     const before = await fs.readFile(file());

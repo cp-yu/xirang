@@ -28,7 +28,7 @@
 ⚠️ Generated specs are based on code inference. Review items marked [REVIEW NEEDED]
 
 1. **Archive without Review:** ask the user whether to skip the independent Review and archive directly with the `xirang-archive-change` skill.
-2. **Review first:** when the implementation is already committed, identify the commit before it. Hand that commit to `xirang-apply-change` for the first baseline in the selected implementation checkout, before any transfer commit: `xirang quality baseline "<change-name>" --base <commit>`. Obtain a full Review through that skill.
+2. **Review first:** when the implementation is already committed, identify the commit before it. Hand that commit to `xirang-apply-change` for the first baseline in the selected implementation checkout, before any transfer commit: `xirang quality baseline "<change-name>" --base <commit>`; when the checkout is a linked worktree without its isolation record, also pass `--exchange-root <sourceRoot>`. Obtain a full Review through that skill.
 3. **Continue development:** review change → modify code → invoke the `xirang-snack` skill again through your Agent tool → continue iterating.
 
 For Review, establish the true implementation range from the user's scope and Git. Clarify any uncertainty about its start. For uncommitted implementation only, use the original HEAD. With both committed and pending work, keep the original `--base` when adding `--include-dirty` on user approval. Pass the starting point into the first baseline command, whichever isolation method is used. Verify an existing baseline in place.

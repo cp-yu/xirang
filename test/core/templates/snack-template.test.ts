@@ -10,7 +10,7 @@ describe('snack template', () => {
 
   it('links to reconciliation and projects the baseline handoff protocol', () => {
     expect(phaseReferenceMentions(skill, 'snack/reconcile').map(route => route.source)).toEqual(['stage skill']);
-    for (const token of ['.xirang.yaml', 'formation: implementation-first', '`xirang quality baseline "<change-name>" --base <commit>`', '--include-dirty', '`xirang-archive-change`', '`xirang-apply-change`', '`xirang-snack`']) {
+    for (const token of ['.xirang.yaml', 'formation: implementation-first', '`xirang quality baseline "<change-name>" --base <commit>`', '--exchange-root <sourceRoot>', '--include-dirty', '`xirang-archive-change`', '`xirang-apply-change`', '`xirang-snack`']) {
       expect(reconcile).toContain(token);
     }
     for (const token of ['--quick', '`xirang sync', '--no-verify']) expect(reconcile).not.toContain(token);

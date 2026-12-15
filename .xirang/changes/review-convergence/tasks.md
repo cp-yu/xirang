@@ -467,3 +467,16 @@
 - [x] R3: 升级前且 Exchange 无歧义资料的活动 Change 可通过 baseline 初始化身份；有旧资料时保留并报错。
   - Contract: `agent-exchange` / Section "Business Logic"
   - Verify: `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "legacy Change"` 初始化后能委派，歧义资料字节保持不变。
+
+- [x] R4: worktree 在隔离记录写入前执行首次 baseline 时，将 Exchange owner 写入显式指定且经验证的原始项目根，identity 保留在实施 checkout 的 Change 目录；原始 Exchange 有歧义资料时拒绝初始化。
+  - Contract: `agent-exchange` / Section "Business Logic"
+  - Contract: `agent-exchange` / Section "Key Acceptance Cases"
+  - Contract: `quality-cli-gate` / Section "Business Logic"
+  - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
+  - Contract: `branch-isolation` / Section "Worktree 方法"
+  - Verify: `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "worktree"` 覆盖无隔离记录时的成功交接与原始根歧义保护。
+
+- [x] R5: 匹配 UUID owner 的 Exchange 读取与本地归档不被旧 pending history 阻断；无 owner 时保留原有历史与歧义保护，正式归档门禁不变。
+  - Contract: `agent-exchange` / Section "Business Logic"
+  - Contract: `agent-exchange` / Section "Key Acceptance Cases"
+  - Verify: `pnpm exec vitest run test/integration/exchange.test.ts -t "pending archive"` 与 `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "pending archive"`。

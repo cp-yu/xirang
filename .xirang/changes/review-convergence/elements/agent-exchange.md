@@ -22,7 +22,9 @@ setup 在发起 Change 的原始项目根建立 `.xirang/exchange/`，其内容�
 
 **身份与升级**
 
-每个新 Change SHALL 有稳定 UUID，保存在 Change 根的 `.change-instance-id`；其 Exchange 在 `.owner/<UUID>` 建立对应 owner。identity 文件随 Change 正常提交，不属于形成制品。对于升级前已经存在且缺少 identity 的活动 Change，`quality baseline` SHALL 先校验现存 Quality 记录，再通过隔离记录定位原始工作区；仅当 Exchange 不存在、为空或只含可识别的正式归档回执标记时，才能生成 UUID 并建立 owner。随后应随 Change 提交 identity 文件，再创建委派。已有未归属本地资料、owner 冲突或身份格式异常时，操作 SHALL 报错并保留原件，不自动认领、移动或删除旧资料。
+每个新 Change SHALL 有稳定 UUID，保存在 Change 根的 `.change-instance-id`；其 Exchange 在 `.owner/<UUID>` 建立对应 owner。identity 文件随 Change 正常提交，不属于形成制品。对于升级前已经存在且缺少 identity 的活动 Change，`quality baseline` SHALL 先校验现存 Quality 记录，再定位并验证 Exchange 所属项目根；若当前 checkout 是尚未写入 Change 隔离记录的 linked worktree，调用者 SHALL 传入绝对 `--exchange-root <project-root>`。该路径必须是同一 Git repository 的 checkout 根；隔离记录已存在时，显式路径还必须与记录一致。仅当 Exchange 不存在、为空或只含可识别的正式归档回执标记时，才能生成 UUID 并建立 owner。随后应随 Change 提交 identity 文件，再创建委派。已有未归属本地资料、owner 冲突或身份格式异常时，操作 SHALL 报错并保留原件，不自动认领、移动或删除旧资料。
+
+已由匹配 UUID owner 识别的 Exchange 不依赖之后出现的旧同名归档历史来读取、委派或执行本地归档。正式归档操作仍 SHALL 检查本次归档所适用的 pending history；无 owner 的旧 Exchange 仍须以正式回执安全识别，历史不确定时保留资料并报错。
 
 **委派与恢复**
 
@@ -54,7 +56,15 @@ Windows 项目根为 `C:\repo`，实施检出为 `C:\work\impl`，提前审查�
 
 #### Acceptance Case: 升级前的活动 Change
 
-已有活动 Change `demo` 没有 `.change-instance-id` 且尚无 Exchange 资料。执行 `quality baseline` 后，CLI 为 Change 创建 UUID 与对应 Exchange owner；worktree 中执行时 owner 落在隔离记录指定的原始根。提交 identity 文件后可正常创建委派。若该 Exchange 已有未归属的 `evidence.md`，同一命令失败，identity 不保留，原文件字节不变。若现存 `.quality.json` 格式不受支持，命令在身份初始化前失败且不改动相关文件。
+已有活动 Change `demo` 没有 `.change-instance-id` 且尚无 Exchange 资料。执行 `quality baseline` 后，CLI 为 Change 创建 UUID：identity 文件写在当前 Change 目录，对应 Exchange owner 写在所属项目根；若在未写入隔离记录的 linked worktree 中执行，调用者传入 `--exchange-root /repo`，owner 建在经验证的 `/repo` checkout。隔离记录存在时，CLI 从记录定位原始根，并拒绝与其不一致的显式路径。提交 identity 文件后可正常创建委派。若该 Exchange 已有未归属的 `evidence.md`，同一命令失败，identity 不保留，原文件字节不变。若现存 `.quality.json` 格式不受支持，命令在身份初始化前失败且不改动相关文件。
+
+#### Acceptance Case: Worktree 中升级 legacy Change
+
+原始工作区为 `/repo`，实施 worktree 为 `/work/impl`。尚无 `.git-isolation.json` 的 legacy Change 在实施检出首次运行 `quality baseline --exchange-root /repo`：identity 写入 `/work/impl` 中的 Change 目录，owner 建在 `/repo`；Exchange 含未归属 `evidence.md` 时失败，identity 不保留且原字节不变。完成文件转移、基线提交与源路径处理后写入指向 `/repo` 的隔离记录，再委派读取该 Exchange。
+
+#### Acceptance Case: 匹配 owner 与待处理旧历史
+
+`demo` 的活动 Exchange 具有匹配的 `.owner/<UUID>`。即使原始工作区存在更早的同名 pending archive marker，Quality status 和 assignment lookup 仍可读取该 Exchange；实施 worktree 的正式放弃成功后，本地资料仍移到该次归档目录。无 owner 的 Exchange 仍拒绝依据不确定历史自动认领；正式归档自身的 pending guard 不变。
 
 #### Acceptance Case: 竞争与空号
 

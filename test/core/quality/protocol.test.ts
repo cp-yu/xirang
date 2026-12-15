@@ -22,10 +22,13 @@ describe('quality protocol projection', () => {
 
   it('offers the same public subcommands in help and in the reference', async () => {
     const help = await runCLI(['quality', '--help']);
+    const baselineHelp = await runCLI(['quality', 'baseline', '--help']);
     for (const name of Object.keys(qualityCommands)) {
       expect(help.stdout).toContain(name + ' ');
       expect(reference()).toContain('xirang quality ' + name);
     }
+    expect(baselineHelp.stdout).toContain('--exchange-root <root>');
+    expect(reference()).toContain('--exchange-root <root>');
     expect(reference()).not.toContain('quality seal');
   });
 });

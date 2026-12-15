@@ -20,6 +20,11 @@ export async function repositoryDirectory(root: string) {
   return fs.realpath((await gitOutput(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trimEnd());
 }
 
+async function linkedWorktree(root: string) {
+  const gitDir = (await gitOutput(root, ['rev-parse', '--path-format=absolute', '--git-dir'])).trimEnd();
+  return await fs.realpath(gitDir) !== await repositoryDirectory(root);
+}
+
 /** Resolve from the implementation checkout, never from a detached review tree. */
 export async function originalProjectRoot(projectRoot: string, changeDir: string): Promise<string> {
   const file = path.join(changeDir, '.git-isolation.json');
@@ -35,6 +40,27 @@ export async function originalProjectRoot(projectRoot: string, changeDir: string
   const root = await fs.realpath(source);
   if (path.relative(await repositoryDirectory(projectRoot), await repositoryDirectory(root))) {
     throw new Error(`Original checkout belongs to another repository: ${root}`);
+  }
+  return root;
+}
+
+async function resolveExchangeProjectRoot(projectRoot: string, changeDir: string, requestedRoot?: string) {
+  const isolationFile = path.join(changeDir, '.git-isolation.json');
+  const isolation = await statIfPresent(isolationFile);
+  const recordedRoot = await originalProjectRoot(projectRoot, changeDir);
+  if (requestedRoot === undefined) {
+    if (!isolation && await linkedWorktree(projectRoot)) {
+      throw new Error('Cannot determine the original Exchange project root in this worktree; pass --exchange-root <absolute-path>.');
+    }
+    return recordedRoot;
+  }
+  if (!path.isAbsolute(requestedRoot)) throw new Error('Exchange project root must be an absolute path.');
+  const root = await fs.realpath(requestedRoot);
+  if (await repositoryDirectory(projectRoot) !== await repositoryDirectory(root)) {
+    throw new Error(`Exchange project root belongs to another repository: ${root}`);
+  }
+  if (isolation && await fs.realpath(recordedRoot) !== root) {
+    throw new Error(`Exchange project root does not match the Change isolation record: ${root}`);
   }
   return root;
 }
@@ -116,8 +142,8 @@ export async function initializeChangeExchange(projectRoot: string, change: stri
 }
 
 /** Establish an upgraded Change's identity only when its existing Exchange can be safely claimed. */
-export async function ensureChangeExchangeIdentity(projectRoot: string, change: string, changeDir: string) {
-  const exchangeProjectRoot = await originalProjectRoot(projectRoot, changeDir);
+export async function ensureChangeExchangeIdentity(projectRoot: string, change: string, changeDir: string, requestedExchangeRoot?: string) {
+  const exchangeProjectRoot = await resolveExchangeProjectRoot(projectRoot, changeDir, requestedExchangeRoot);
   let changeInstanceId = await readChangeInstanceId(changeDir);
   let createdIdentity = false;
   if (!changeInstanceId) {
@@ -150,9 +176,8 @@ export async function ensureChangeExchangeIdentity(projectRoot: string, change: 
   return changeInstanceId;
 }
 
-// Losing access to the original checkout can prevent even the local closed
-// marker from being written. A reused name must also account for its formal
-// receipts. Only an empty Exchange or known receipt markers can be assigned an owner.
+// Formal receipts can identify unowned legacy markers. A validated UUID owner
+// identifies its Exchange independently of later or incomplete archive history.
 async function priorReceipts(project: string, change: string, exclude?: string) {
   const xirang = path.join(project, XIRANG_DIR_NAME);
   const changes = path.join(xirang, 'changes');
@@ -176,12 +201,6 @@ export async function exchangeDirectory(root: string, change: string, options: {
   const closed = closedPath(root, change);
   if (await statIfPresent(closed)) throw new Error(`Previous Exchange remains at ${active}; inspect it and ${closed} before reuse.`);
   if (!await directory(active, !!options.create)) return undefined;
-  const original = path.dirname(path.dirname(root));
-  const receipts = new Set(await priorReceipts(original, change, options.exclude));
-  if (options.checkout && path.relative(original, options.checkout)) {
-    for (const receipt of await priorReceipts(options.checkout, change, options.exclude)) receipts.add(receipt);
-  }
-  const names = await fs.readdir(active);
   const owner = await readOwner(active);
   const expectsOwner = Object.hasOwn(options, 'changeInstanceId');
   const expectedId = options.changeInstanceId;
@@ -191,6 +210,12 @@ export async function exchangeDirectory(root: string, change: string, options: {
     }
     return active;
   }
+  const original = path.dirname(path.dirname(root));
+  const receipts = new Set(await priorReceipts(original, change, options.exclude));
+  if (options.checkout && path.relative(original, options.checkout)) {
+    for (const receipt of await priorReceipts(options.checkout, change, options.exclude)) receipts.add(receipt);
+  }
+  const names = await fs.readdir(active);
   const unrecognized = names.filter(name => name !== OWNER_DIRECTORY && !receipts.has(name));
   if (unrecognized.length) {
     throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);

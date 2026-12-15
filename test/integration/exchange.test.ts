@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { ensureExchange, exchangeDirectory, exchangeOwnerId } from '../../src/core/exchange.js';
+import { pendingArchivePath } from '../../src/core/archive-paths.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 const exec = promisify(execFile);
@@ -80,6 +81,34 @@ it('archives an owned Exchange after a later same-name formal receipt appears', 
   expect(archived.stderr).not.toContain('EXCHANGE_ARCHIVE_FAILED');
   const exchangeArchive = path.join(exchange, 'archive', path.basename(JSON.parse(archived.stdout).archive));
   expect(await fs.readFile(path.join(exchangeArchive, 'before-first-assignment.md'), 'utf8')).toBe('current evidence');
+  await expect(fs.stat(path.join(exchange, name))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('archives an owned Exchange despite pending archive history in the original root', async () => {
+  const name = 'demo';
+  const created = await newChange(root, name);
+  expect(created.exitCode, created.stderr).toBe(0);
+  await fs.writeFile(path.join(change(root, name), 'proposal.md'), '# Current Change');
+  await git(root, 'add', '.');
+  await git(root, 'commit', '-qm', 'current Change');
+
+  const implementation = path.join(temp, 'implementation worktree');
+  await git(root, 'worktree', 'add', '-qb', 'implementation', implementation);
+  await fs.writeFile(path.join(change(implementation, name), '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  await git(implementation, 'add', '.xirang/changes/demo/.git-isolation.json');
+  await git(implementation, 'commit', '-qm', 'record worktree isolation');
+
+  const pending = pendingArchivePath(path.join(root, '.xirang', 'changes', 'archive', '2000-01-01-demo'));
+  await fs.mkdir(path.dirname(pending), { recursive: true });
+  await fs.writeFile(pending, '');
+  const evidence = path.join(exchange, name, 'evidence.md');
+  await fs.writeFile(evidence, 'owned Exchange evidence');
+
+  const archived = await abandon(name, implementation);
+  expect(archived.exitCode, archived.stderr).toBe(0);
+  expect(archived.stderr).not.toContain('EXCHANGE_ARCHIVE_FAILED');
+  const exchangeArchive = path.join(exchange, 'archive', path.basename(JSON.parse(archived.stdout).archive));
+  expect(await fs.readFile(path.join(exchangeArchive, 'evidence.md'), 'utf8')).toBe('owned Exchange evidence');
   await expect(fs.stat(path.join(exchange, name))).rejects.toMatchObject({ code: 'ENOENT' });
 });
 

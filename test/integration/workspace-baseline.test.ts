@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { pendingArchivePath } from '../../src/core/archive-paths.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 
@@ -45,8 +46,10 @@ async function commit(message: string) {
   await git(['commit', '-qm', message]);
   return git(['rev-parse', 'HEAD']);
 }
-async function start(content: string | Buffer = goal) {
-  const saved = await query(['quality', 'baseline', 'demo', '--base', base]);
+async function start(content: string | Buffer = goal, exchangeRoot?: string) {
+  const args = ['quality', 'baseline', 'demo', '--base', base];
+  if (exchangeRoot) args.push('--exchange-root', exchangeRoot);
+  const saved = await query(args);
   expect(saved).toMatchObject({ baseCommit: base, checkoutRoot: impl });
   await fs.writeFile(path.join(impl, tasks), content);
   return commit('transfer');
@@ -116,24 +119,87 @@ it('initializes a legacy Change identity before creating its first assignment', 
   expect(assignment.context.changeInstanceId).toBe(instanceId);
 });
 
-it('initializes a legacy Change in its original Exchange root from a worktree', async () => {
+it('initializes a legacy Change in its original Exchange root before the worktree isolation record exists', async () => {
   const worktree = path.join(temp, 'legacy implementation');
   await git(['worktree', 'add', '-qb', 'legacy-implementation', worktree]);
   await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
   await fs.rename(path.join(root, dir), path.join(worktree, dir));
   impl = worktree;
-  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
   await fs.unlink(path.join(impl, dir, '.change-instance-id'));
 
-  const baseline = await query(['quality', 'baseline', 'demo', '--base', base]);
+  const implicit = await run(['quality', 'baseline', 'demo', '--base', base]);
+  expect(implicit.exitCode).toBe(1);
+  expect(implicit.stderr).toContain('--exchange-root');
+  await expect(fs.stat(path.join(impl, dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+
+  const baseline = await query(['quality', 'baseline', 'demo', '--base', base, '--exchange-root', root]);
   expect(baseline.checkoutRoot).toBe(impl);
   const instanceId = (await fs.readFile(path.join(impl, dir, '.change-instance-id'), 'utf8')).trim();
   await expect(fs.stat(path.join(root, '.xirang', 'exchange', 'demo', '.owner', instanceId))).resolves.toBeDefined();
   await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
 
-  await start(goal);
+  const evidence = path.join(exchange, 'pre-review-evidence.md');
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(evidence, 'saved in the original Exchange after baseline');
+  await start(goal, root);
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  await commit('persist worktree isolation');
   const assignment = await assign(full);
   expect(assignment.context).toMatchObject({ checkoutRoot: impl, changeInstanceId: instanceId });
+  expect(assignment.location).toBe(path.join(exchange, '1'));
+  expect(await fs.readFile(evidence, 'utf8')).toBe('saved in the original Exchange after baseline');
+
+  const mismatch = await run(['quality', 'baseline', 'demo', '--base', base, '--exchange-root', impl]);
+  expect(mismatch.exitCode).toBe(1);
+  expect(mismatch.stderr).toContain('does not match the Change isolation record');
+  expect((await fs.readFile(path.join(impl, dir, '.change-instance-id'), 'utf8')).trim()).toBe(instanceId);
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('rejects ambiguous legacy Exchange material in the original root before worktree baseline writes identity', async () => {
+  const worktree = path.join(temp, 'ambiguous implementation');
+  await git(['worktree', 'add', '-qb', 'ambiguous-implementation', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  await fs.unlink(identityFile);
+  const evidence = path.join(exchange, 'legacy-evidence.md');
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(path.join(path.dirname(exchange), '.gitignore'), '/*\n');
+  await fs.writeFile(evidence, 'unowned legacy evidence');
+
+  const result = await run(['quality', 'baseline', 'demo', '--base', base, '--exchange-root', root]);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Cannot attribute existing Exchange');
+  await expect(fs.stat(identityFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await fs.readFile(evidence, 'utf8')).toBe('unowned legacy evidence');
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('keeps an owned Exchange readable with a pending archive marker', async () => {
+  const worktree = path.join(temp, 'pending-history implementation');
+  await git(['worktree', 'add', '-qb', 'pending-history', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  await commit('persist worktree isolation');
+  await query(['quality', 'baseline', 'demo', '--base', base]);
+  await start(goal);
+  const assignment = await assign(full);
+  const instanceId = assignment.context.changeInstanceId;
+  const pending = pendingArchivePath(path.join(root, '.xirang', 'changes', 'archive', '2000-01-01-demo'));
+  await fs.mkdir(path.dirname(pending), { recursive: true });
+  await fs.writeFile(pending, '');
+
+  const current = await status();
+  expect(current.assignments).toMatchObject([{ assignmentId: assignment.assignmentId, status: 'created' }]);
+  expect(current.gaps.some((gap: string) => gap.includes('Exchange'))).toBe(false);
+  const opened = await query(open(assignment.assignmentId), root);
+  expect(opened.context).toMatchObject({ changeInstanceId: instanceId, assignmentId: assignment.assignmentId });
 });
 
 it('preserves ambiguous Exchange material when a legacy Change cannot be attributed', async () => {
