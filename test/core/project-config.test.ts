@@ -210,6 +210,8 @@ hooks:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           proseLanguage: 'zh-CN',
           context: 'Tech stack: TypeScript, React\nAPI style: RESTful\n',
           git: gitConfig(),
@@ -267,6 +269,8 @@ docLanguage: zh-CN
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -289,6 +293,8 @@ optimization:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
         });
       });
@@ -332,6 +338,8 @@ git:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig({ isolation: 'worktree' }),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -359,6 +367,8 @@ git:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig({
             strategy: 'squash',
             deleteAfterArchive: true,
@@ -379,6 +389,8 @@ git:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -480,6 +492,8 @@ hooks:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': ['Valid rule'],
@@ -505,6 +519,8 @@ context: Valid context
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -528,6 +544,8 @@ hooks: ["not", "an", "object"]
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -551,6 +569,8 @@ context: Valid context
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -576,6 +596,8 @@ hooks:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -603,6 +625,8 @@ hooks:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': ['Valid rule'],
@@ -633,6 +657,8 @@ hooks:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': ['Valid rule', 'Another valid rule'],
@@ -662,6 +688,8 @@ hooks:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': [],
@@ -711,6 +739,8 @@ hooks:
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
           reach: '.xirang/references/quality/reach.md',
+          reassessment: '.xirang/references/quality/reassessment.md',
+          optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
         });
         expect(config?.context).toBeUndefined();

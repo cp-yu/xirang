@@ -110,11 +110,13 @@ describe('validateTaskStructure', () => {
 describe('reviewTaskIssues', () => {
   const tasks = targetTasks.replace('[ ] R1:', '[x] R1:');
 
-  it('restricts only the goal gate to a nonempty explicit selection', () => {
+  it('requires completion only for early Review selections', () => {
     expect(reviewTaskIssues(tasks, ['G2'])).toEqual([]);
     expect(reviewTaskIssues(tasks, [])).not.toEqual([]);
     expect(reviewTaskIssues(tasks, ['G2', 'G9'])).toEqual([expect.stringContaining('G9')]);
-    expect(reviewTaskIssues(tasks)).toEqual([expect.stringContaining('G1')]);
+    expect(reviewTaskIssues(tasks)).toEqual([]);
+    expect(reviewTaskIssues(tasks, ['G1'])).toEqual([]);
+    expect(reviewTaskIssues(tasks, ['G1'], { early: true })).toEqual([expect.stringContaining('G1')]);
   });
 
   it.each([

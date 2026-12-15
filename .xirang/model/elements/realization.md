@@ -4,7 +4,7 @@ identity: realization
 kind: perspective
 parent: project.root
 title: Realization
-definition: Realization 是将项目意图落实为项目状态的 Perspective，独立建模以从推进过程与协作结构两个互补角度组织 Semantic Model 构建和 Change 演进。在推进过程上，它通过 Semantic Model Build 构建或重建 Semantic Model，通过 Change Realization 将已授权 Change 落实为项目新状态并收束；在协作结构上，由 Participants 承担授权、判断与编排，由 Interaction Surfaces 提供配置、呈现与确定性操作，由 Extensions 在框架声明的 hook 点注入阶段知识。
+definition: Realization 是将项目意图落实为项目状态的 Perspective。推进过程说明如何构建或重建 Semantic Model、形成、实施和收束 Change。协作结构说明参与者的职责、交互界面、扩展知识与本地交接空间。两个角度共同解释如何落实用户授权的工作，目标语义由 Semantic Model 与 Change 表达。
 ---
 
 ## Specification
@@ -71,3 +71,11 @@ Realization SHALL 允许 Extensions 在框架声明的 hook 点为阶段、内�
 
   - 项目的 `extensions` 不含 `git`
   - Apply 在当前分支工作，归档后不合并、不清理，其余门禁不变
+
+### Section: 在授权范围内协作
+
+Realization 中的 Agent SHALL 依据整体目标调查履职所需的上下文，在各自职责和授权内行动。有价值的职责外发现连同依据、影响和建议交给责任方，主 Agent 判断后续安排。只有受正确性、可行性或授权问题影响的工作暂停。
+
+### Section: 共享本地交接资料
+
+同一 Change 的 Agents SHALL 经原始工作区的 Exchange 跨检出、跨会话交接委派与工作资料。它只在本地留存，随交付或放弃独立归档。已导入的独立意见由 Change 的正式 Quality 记录保留。

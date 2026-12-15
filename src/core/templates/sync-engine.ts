@@ -246,6 +246,13 @@ const BASELINE_FLAT_REFERENCE_HASHES: Readonly<Record<string, string>> = {
 };
 
 const RETIRED_MANAGED_REFERENCE_HASHES: Readonly<Record<string, string>> = {
+  'apply/partial-review.md': 'ff72e02b6aefea8b8adfd30c38834610ed3407724232a2bbed78113c3f08a566',
+  'apply/repeated-failure.md': 'fa0381afc77d6769f83fbb2c9ef21f35dbe7aa311187789998abaccd3fc5fcd2',
+  'quality/correction-review.md': '5b7e3c5a40821195eed0ac7d351727650260e2470d6032d1313f1ef6e3f5ea2f',
+  'quality/optimization-failure.md': '7e411cea5b6a9ca57f721ab44de1477b6ff30496eb086e0891afdf3e3bc1d1b8',
+  'quality/recovery.md': '2745b2539b1287622f8c67ea25f00b4f0fc745e4edb384529444975d6359d423',
+  'quality/seal.md': '62da8a57631e19cf96a9773a261122d8bbc9f21b2dc1351d14f55ba6fe20c8fb',
+  'quality/wording-clarification.md': '4bd7d989de648e096d10ca383a1650ead85608aadae095b4c92e0f33a65589e4',
   'apply/design-revision.md': '1979cc029a8a289b1e8d3962f38cc04265281bcb868a602467ff0518fb033f21',
   'records/coverage.md': '415d0bcfa3f0611bf5ac28d315f2f6e23fd41d5ff68eda45935f666c8a06844d',
   'apply/isolation-branch.md': '5f8912cc551b3abe491740084ec61c011e4457df34acea4fad45f8a68a79310f',

@@ -7,9 +7,18 @@ import type { ArtifactTransform, GenerationContext } from '../../../src/core/tem
 
 describe('Transform Pipeline', () => {
   it('leaves unknown stage references and ordinary text untouched', () => {
-    const content = 'Suggest [[skill:explore]]; leave [[skill:explore-extra]], [[invoke:archive-preview <change-name>]], and /xirang:archive unchanged.';
+    const content = 'Suggest [[skill:explore]]; leave [[skill:explore-extra]], [[skill:explore demo]], [[invoke:archive-preview <change-name>]], and /xirang:archive unchanged.';
     expect(runTransforms(content, { toolId: 'pi', workflowId: 'propose', artifactType: 'skill' }))
-      .toBe('Suggest `/skill:xirang-explore`; leave [[skill:explore-extra]], [[invoke:archive-preview <change-name>]], and /xirang:archive unchanged.');
+      .toBe('Suggest `/skill:xirang-explore`; leave [[skill:explore-extra]], [[skill:explore demo]], [[invoke:archive-preview <change-name>]], and /xirang:archive unchanged.');
+  });
+
+  it.each([
+    ['codex', 'run `$xirang-archive-change <change-name>`'],
+    ['claude', 'run `/xirang-archive-change <change-name>`'],
+    ['pi', 'run `/skill:xirang-archive-change <change-name>`'],
+    ['opencode', 'invoke the `xirang-archive-change` skill with `<change-name>`'],
+  ])('renders the registered skill and its arguments for %s', (toolId, invocation) => {
+    expect(runTransforms('[[invoke:archive <change-name>]]', { toolId, workflowId: 'apply', artifactType: 'skill' })).toBe(invocation);
   });
 
   describe('ordering', () => {

@@ -114,7 +114,7 @@ definition: Delivered root.
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true });
 
     const currentBranch = await git(projectRoot, ['branch', '--show-current']);
     expect(currentBranch).toBe('feature-archive');
@@ -165,7 +165,7 @@ definition: Delivered root.
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await expect(new ArchiveCommand().execute('feature-archive', { yes: true, quick: true })).rejects.toThrow('scratch.txt');
+    await expect(new ArchiveCommand().execute('feature-archive', { yes: true })).rejects.toThrow('scratch.txt');
 
     expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
     expect(await git(projectRoot, ['diff', '--cached', '--name-only'])).toBe('');
@@ -187,7 +187,7 @@ definition: Delivered root.
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true });
 
     expect(await git(projectRoot, ['branch', '--show-current'])).toBe('feature-archive');
     expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
@@ -201,8 +201,8 @@ definition: Delivered root.
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true });
 
     const currentBranch = await git(projectRoot, ['branch', '--show-current']);
     expect(currentBranch).toBe('feature-archive');
@@ -227,7 +227,7 @@ git:
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true });
 
     expect(await git(projectRoot, ['rev-parse', 'HEAD'])).toBe(beforeHead);
     const featureBranch = await git(projectRoot, ['branch', '--list', 'feature-archive']);
@@ -250,7 +250,7 @@ git:
     const beforeHead = await git(projectRoot, ['rev-parse', 'HEAD']);
     process.chdir(projectRoot);
 
-    await new ArchiveCommand().execute('feature-archive', { yes: true, quick: true });
+    await new ArchiveCommand().execute('feature-archive', { yes: true });
 
     expect(mockInput).not.toHaveBeenCalled();
     const currentBranch = await git(projectRoot, ['branch', '--show-current']);

@@ -1,4 +1,4 @@
-import { readChangeTasks } from './change-plan.js';
+import { isImplementationFirst, readChangeTasks } from './change-plan.js';
 import { invalidUtf8Line } from './artifact-repair.js';
 import { attachModelRepair, undecodableModelRepair } from './model/repair.js';
 import { randomUUID } from 'node:crypto';
@@ -179,7 +179,7 @@ export async function writebackExpectedModel(
     base: current.base, deltaFiles: files, contractInput: { identity, path: 'stdin', content: text },
   });
   const tasks = await readChangeTasks(directory);
-  const taskErrors = tasks === undefined ? [] : validateTaskStructure(tasks, candidate.taskSectionLookup()).issues
+  const taskErrors = tasks === undefined ? [] : validateTaskStructure(tasks, candidate.taskSectionLookup(), await isImplementationFirst(directory)).issues
     .filter(issue => issue.severity === 'error').map(issue => ({ ...issue, path: 'tasks.md' }));
   if (!candidate.compiled.valid || !notation.valid || taskErrors.length) {
     addWritebackUsage(candidate.compiled.diagnostics);

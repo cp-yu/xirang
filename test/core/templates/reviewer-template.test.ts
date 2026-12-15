@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { markdownCodeBlocks } from '../../helpers/markdown-script.js';
 
 import { generateSubagentContent } from '../../../src/core/shared/subagent-generation.js';
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
@@ -11,22 +10,6 @@ describe('reviewer subagent template', () => {
     expect(prompt).toContain('model/context.md');
     expect(prompt).toContain('testing/test-quality.md');
     expect(prompt).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
-    expect(prompt).toContain('semantic relationships');
-  });
-
-  it.each(['claude', 'pi', 'opencode', 'codex'] as const)('preserves both QUESTION finding formats for %s', tool => {
-    const prompt = generateSubagentContent(getReviewerSubagentTemplate(), tool, 'TEST');
-
-    expect(prompt).toContain('QUESTION [<Element> / <Section>: <quoted wording>]');
-    expect(prompt).toContain('QUESTION [design D<n>: <quoted wording>]');
-  });
-
-  it('excludes main-Agent clarification from Reviewer delegation and output', () => {
-    const prompt = getReviewerSubagentTemplate().prompt;
-    const [schema] = markdownCodeBlocks(prompt, 'json').map(block => JSON.parse(block));
-    expect(schema.properties.reviewContext.properties.reviewKind.enum).toEqual(['full-change', 'incremental']);
-    expect(schema.additionalProperties).toBe(false);
-    expect(schema.properties).not.toHaveProperty('basedOn');
   });
 
   it('provides read-only responsibility without tool-level denial', () => {
@@ -35,7 +18,7 @@ describe('reviewer subagent template', () => {
     expect(template.tools).toBeUndefined();
     expect(template.disallowedTools).toBeUndefined();
     expect(template.mode).toBe('workspace-write');
-    expect(template.prompt).toContain('Do not modify project files');
+    expect(template.prompt).toContain('xirang workspace review-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>');
     expect(generateSubagentContent(template, 'claude', 'TEST')).not.toContain('tools:');
     expect(generateSubagentContent(template, 'pi', 'TEST')).not.toContain('tools:');
     expect(generateSubagentContent(template, 'opencode', 'TEST')).toContain('edit: allow');

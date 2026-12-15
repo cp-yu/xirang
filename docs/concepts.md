@@ -443,7 +443,7 @@ After archive:
 
 ### The Archive Process
 
-**Deliver.** `xirang archive <name>` checks the Quality Seal, validates and applies the Semantic Delta, then moves the Change directory to dated archive history. `--quick` skips only the Seal check. A recoverable move failure rolls back the current call's model writes; forced process termination has no automatic recovery.
+**Deliver.** `xirang archive <name>` validates and applies the Semantic Delta, then moves the Change directory to dated archive history. A recoverable move failure rolls back the current call's model writes; forced process termination has no automatic recovery.
 
 **Abandon.** `xirang archive <name> --abandon` preserves the active Change in `changes/archive/abandoned/` without applying the Delta or changing the implementation. The archive keeps original artifacts in either case. Use a new Change for later revisions, including to restore earlier behavior.
 
@@ -483,7 +483,7 @@ After archive:
 │           ▼                                                                  │
 │   ┌────────────────┐                                                         │
 │   │  4. VERIFY     │  embedded in xirang-apply-change                         │
-│   │     WORK       │  Review implementation and record the Quality Seal        │
+│   │     WORK       │  Review implementation and resolve findings               │
 │   └───────┬────────┘                                                         │
 │           │                                                                  │
 │           ▼                                                                  │
@@ -510,7 +510,7 @@ After archive:
 | Term | Definition |
 |------|------------|
 | **Artifact** | A document within a change (proposal, design, tasks, or Semantic Delta units) |
-| **Archive** | Closes a Change: default delivery or `--quick` applies its Delta and preserves the Change in history; `--abandon` preserves it without changing the Formal Semantic Model. |
+| **Archive** | Closes a Change: delivery applies its Delta and preserves the Change in history; `--abandon` preserves it without changing the Formal Semantic Model. |
 | **Change** | A proposed modification to the system, packaged as a folder with artifacts |
 | **Delta unit** | A Semantic Delta entry carrying ADDED/MODIFIED/REMOVED relative to the current Semantic Model |
 | **Element** | A stable Semantic Model node with an `identity`, `kind`, `definition`, and refinement `parent` |

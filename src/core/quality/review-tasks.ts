@@ -1,0 +1,72 @@
+import path from 'node:path';
+import { CHANGE_METADATA, implementationFirst } from '../change-plan.js';
+import { compileChangeDelta } from '../change-compiler.js';
+import { XIRANG_DIR_NAME } from '../config.js';
+import { decodeSemanticFiles, parseSemanticModelFiles } from '../model/parser.js';
+import { isIgnoredDeltaFile, MODEL_DIR_NAME } from '../model/paths.js';
+import { PARTITIONS } from '../model/types.js';
+import { reviewTaskIssues } from '../parsers/task-structure.js';
+import { gitBytes, gitOutput } from './baseline.js';
+import type { ReviewContext } from './command-schema.js';
+
+// Read the same object tree for the marker, tasks and both sources of Section
+// identities. Neither ignored local files nor a different checkout are inputs.
+async function snapshot(root: string, commit: string, change: string) {
+  const formal = path.posix.join(XIRANG_DIR_NAME, MODEL_DIR_NAME);
+  const delta = path.posix.join(XIRANG_DIR_NAME, 'changes', change);
+  const units = [formal, delta].flatMap(dir => PARTITIONS.map(part => path.posix.join(dir, part)));
+  const paths = [...units, path.posix.join(delta, CHANGE_METADATA), path.posix.join(delta, 'tasks.md')];
+  const tree = await gitOutput(root, ['ls-tree', '-rz', commit, '--', ...paths]);
+  const entries = new Map<string, string>();
+  for (const row of tree.split('\0')) {
+    if (!row) continue;
+    const tab = row.indexOf('\t');
+    const file = row.slice(tab + 1);
+    if (!/^100(?:644|755) blob /.test(row)) throw new Error(`Expected a committed regular file: ${file}`);
+    const parts = file.split('/');
+    if (file.startsWith(formal + '/') ? parts.slice(2).some(p => p.startsWith('.')) : isIgnoredDeltaFile(parts.at(-1)!)) continue;
+    entries.set(file, row.slice(0, tab).split(' ')[2]);
+  }
+  const files = new Map<string, Buffer>();
+  if (entries.size) {
+    const bytes = await gitBytes(root, ['cat-file', '--batch'], [...entries.values()].join('\n') + '\n');
+    let offset = 0;
+    for (const [file, oid] of entries) {
+      const end = bytes.indexOf(10, offset);
+      const [id, type, length] = bytes.toString('ascii', offset, end).split(' ');
+      const next = end + 1 + Number(length);
+      if (id !== oid || type !== 'blob' || bytes[next] !== 10) throw new Error(`Cannot read ${file} at ${commit}.`);
+      files.set(file, bytes.subarray(end + 1, next));
+      offset = next + 1;
+    }
+  }
+  const partitionFiles = (prefix: string) => new Map([...files].flatMap(([file, data]) => {
+    const relative = file.slice(prefix.length + 1);
+    return file.startsWith(prefix + '/') && relative.includes('/') ? [[relative, data] as const] : [];
+  }));
+  return {
+    tasks: files.get(delta + '/tasks.md'),
+    snack: implementationFirst(files.get(delta + '/' + CHANGE_METADATA)),
+    async lookup() {
+      const base = parseSemanticModelFiles(decodeSemanticFiles(partitionFiles(formal)));
+      const deltaFiles = decodeSemanticFiles(partitionFiles(delta), undefined, 'delta');
+      const compiled = await compileChangeDelta(root, change, { base, deltaFiles, plan: { plans: [], diagnostics: [] } });
+      const lookup = compiled.taskSectionLookup();
+      return (host: string, title: string) => lookup(host, title) === true;
+    },
+  };
+}
+
+export async function checkCommittedTasks({ checkoutRoot, commit, change, assignment }: Omit<ReviewContext, 'assignmentId'>) {
+  const tree = await snapshot(checkoutRoot, commit, change);
+  const goals = 'goals' in assignment ? assignment.goals : undefined;
+  if (!tree.tasks) {
+    if (!tree.snack) throw new Error('Expected committed tasks.md; only implementation-first Changes may omit it.');
+    if (goals) throw new Error(`No committed goals: ${goals.join(', ')}.`);
+    return;
+  }
+  const issues = reviewTaskIssues(tree.tasks, goals, {
+    implementationFirst: tree.snack, early: assignment.reviewKind === 'early-partial', hasSection: await tree.lookup(),
+  });
+  if (issues.length) throw new Error(issues.join('\n'));
+}

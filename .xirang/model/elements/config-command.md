@@ -23,19 +23,19 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 无子命令的 `xirang config` SHALL 展示配置路径、全部受支持字段、用途、默认值、合法值或示例及作用范围；未初始化也可查看，不创建文件。说明与 YAML 来自同一字段定义，可使用英文。顶层 help 与 config --help SHALL 区分 config、config project、config check 和全局管理命令。
 
-`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 proseLanguage、context、decomposition、reach、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
+`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 proseLanguage、context、decomposition、reach、reassessment、optReassessment、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
 
 扩展配置选择 SHALL 将点路径首段与已启用扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
 
 文本以紧凑 YAML-like 表达，JSON 只返回所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
 
-`config project --read <字段>` SHALL 只支持 decomposition、reach 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition 与 reach：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
+`config project --read <字段>` SHALL 只支持 decomposition、reach、reassessment、optReassessment 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition、reach、reassessment 与 optReassessment：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
 
-reach 的配置说明 SHALL 写明：取绝对路径或项目根相对路径；自定义时复制默认 `.xirang/references/quality/reach.md` 并写明保证覆盖哪些情况；审查协议本身不可配置。
+配置说明与模板 SHALL 给出 `reach`、`reassessment`、`optReassessment` 的各自作用范围和默认路径，说明可复制相应默认文件、修改后以绝对路径或项目根相对路径选用。`reach` 决定未明确范围的适用情况与主动检查严格程度；后两者分别决定何时需要独立复审，可要求所有修正或所有保留的优化接受复审。三者均不配置协议格式。
 
 `config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。
 
-`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition 与 reach 的存在性/可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
+`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、reach、reassessment 与 optReassessment 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
 文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。请求数据写 stdout，警告/错误写 stderr，JSON 模式诊断结构化；跨平台定位和判断一致。
 
@@ -70,8 +70,8 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 | check 仅有明确忽略名单中的输入 | 逐项警告并建议删除，退出 0，不作为有效值 |
 | 可选字段未填写 | 正常默认或无附加要求，无错误时退出 0 |
 | project 的 --select 路径非法，或使用已移除的 --artifact | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
-| project 的 --read 字段不是 decomposition、reach 或 git.commitGuide | 非零退出并列出支持的字段 |
-| --read 所指文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
+| project 的 --read 字段不是 decomposition、reach、reassessment、optReassessment 或 git.commitGuide | 非零退出并列出支持的字段 |
+| --read 所指分解、范围或复审文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
 | get 请求不存在的键 | stdout 为空，stderr 定位键，退出 1 |
 | set 未允许的未知键或非法值 | 错误退出 1，不写文件；featureFlags 的值须为布尔 |
 | set propose、propose.smartRouting、propose.requireExplore、optimization 及其子键 | 即使 --allow-unknown 也拒绝并不写入 |
@@ -144,3 +144,15 @@ reach 未配置且默认文件存在：`config project --read reach` 首行输�
 #### Acceptance Case: 完整扩展名与嵌套字段
 
 声明扩展名 `acme.quality` 时校验失败。启用扩展 `acme` 并配置 `quality.mode: strict` 后，`--select acme.quality.mode` 返回 `{"acme":{"quality":{"mode":"strict"}}}`。
+
+#### Acceptance Case: 分别读取复审指导
+
+未配置两项覆盖时，`config project --read reassessment` 首行为 `# reassessment: .xirang/references/quality/reassessment.md`，随后为该文件全文。`--read optReassessment` 单独返回 `# optReassessment: .xirang/references/quality/opt-reassessment.md` 及对应全文。两项分别与 `--select` 或 `--json` 混用均拒绝。
+
+#### Acceptance Case: 不可读不代用
+
+普通修正指导指定 `docs/review.md` 但不存在，优化后复审默认文件也被删除。`config check` 分别报告两项 `CONFIG_REFERENCE_UNREADABLE` 和路径，退出 1。读取各自指导均非零退出，要求告知用户并停止依赖该项的工作，不代用其他策略；默认文件缺失另提示 `xirang update`。`--select reach` 仍返回可用路径。
+
+#### Acceptance Case: 配置仍使用已撤销的点
+
+项目 `hooks` 同时含 `seal.before` 与 `apply.after`。`config check` 报告前者为未知点并退出 1，保留配置原件；后者仍可按合法点单独读取。

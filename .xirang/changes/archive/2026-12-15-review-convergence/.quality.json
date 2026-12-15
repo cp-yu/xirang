@@ -1,0 +1,284 @@
+{
+  "baseline": {
+    "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+    "branchName": "review-convergence",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "review-convergence",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "review-convergence",
+        "changeInstanceId": "7b3db30b-7109-4c42-ae78-4f495b6d723a",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+          "branchName": "review-convergence",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "evidence/focused.log",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "Linux 受审提交定向测试结果，未包括超时的全量 Vitest。"
+            },
+            {
+              "path": "evidence/strict-issues.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "当前构建的 validate --strict 诊断，普通校验也给出相同警告。"
+            },
+            {
+              "path": "evidence/catalog-3.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "目录打印合成实验 #3 的独立委派、交付及当时的代码。生成的 Reviewer 与受审提交字节一致。独立实验的提交见文件内 context，未计入本项目正式委派。"
+            },
+            {
+              "path": "evidence/catalog-4.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "目录打印合成实验 #4 的独立委派、交付及当时的代码。生成的 Reviewer 与受审提交字节一致。独立实验的提交见文件内 context，未计入本项目正式委派。"
+            },
+            {
+              "path": "evidence/role-lab-outcomes.md",
+              "commit": "0c1e73a6eaecffc0645f19063860e0a97b5312f8",
+              "description": "先前实验摘要 role-lab/outcomes.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "evidence/role-lab-decisions-result.md",
+              "commit": "5f16b0b288c8d038d3a210430b0eee17b14fd343",
+              "description": "先前实验摘要 role-lab/decisions-result.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "evidence/trials-1-assessment.md",
+              "commit": "0c1e73a6eaecffc0645f19063860e0a97b5312f8",
+              "description": "先前实验摘要 trials-1/assessment.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "evidence/trials-2-assessment.md",
+              "commit": "0c1e73a6eaecffc0645f19063860e0a97b5312f8",
+              "description": "先前实验摘要 trials-2/assessment.md。具体观察和适用性以原实验为限。"
+            },
+            {
+              "path": "history/quality-v6.json",
+              "commit": "d2d2399f748297eafb1aa6524c9ba187630385c4",
+              "description": "切换 v7 前的完整 v6 原件，截至当前提交的 7 条历史意见，各自适用提交见 reviewContext。请在独立判断后对照。"
+            }
+          ],
+          "gaps": [
+            "用户授权跳过 G1、G20，缺 Windows/macOS 原生验证。普通校验退出 0，严格校验因仅由已跳过目标引用的 19 项覆盖警告退出 1。",
+            "全量 Vitest 曾超时，不计通过。",
+            "用户已接受现有角色行为观察，免去额外行为实验及历史样本重演。现有证据不支持总体漏检率、返工或成本趋势。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "G1",
+            "completeness": "用户已授权跳过。实际仍检查了 G2、G3、G15、G17 共用的 Exchange 归属、容量与封存逻辑，未作三平台验收。",
+            "correctness": "agent-exchange 的 Business Logic 下，R1、R5 让匹配 owner 的读取及移动独立于后出现的回执和旧 pending。R3、R4、R7、R8 在无 owner 时核实两根历史、空标记与显式原始根。正式封存仍受自身 pending 检查约束。",
+            "coherence": "按设计「共享资料的位置与身份」以 CLI 可定位的检出、identity、Context 与 owner 判断。任意独立备份、编辑和恢复会持续生成无法归属的组合，已按确认边界排除。",
+            "risk": "本地移动失败会留下源目录并限制同名重用。定位不明时不应移动原件。Windows 路径、macOS 大小写与本地文件系统行为未原生验证。",
+            "evidence": "src/core/exchange.ts:29–65、145–241、244–300，test/integration/exchange.test.ts:36–114、129–278，test/integration/workspace-baseline.test.ts:80–268。focused.log 的 Linux 运行涵盖这些文件。bf804b5d6 的旧件误收和新证据被拒，c21e7b085 仍漏掉的后来回执与升级初始化，ccd89d52c 的根定位和 pending，8bcdce788 的实施根历史与非空 marker 均有对应保护。后两轮属于原修正范围遗漏，1b3f796e0 的复核结论在 HEAD 仍适用。",
+            "recommendation": "保留跳过及平台限制，复用已核实的共享路径证据。"
+          },
+          {
+            "target": "G2",
+            "completeness": "覆盖整项、分组、独立综合、提前局部、复审及 OPT 委派，证据和缺口分列。",
+            "correctness": "workspace-commands 的 Business Logic 下，R6 把实施与受审 Change 的 UUID 都纳入发布、打开、首次导入复核。早审可留在原提交，实施可前进。任务和形成标记取同一 Git 树，编号以本地目录和正式历史的最大值递增。",
+            "coherence": "保留主 Agent 选择范围的权力。changed-files 仅提供路径导航，委派检出和分支由 review-check、opt-check 核实，符合绑定记录关于保持该查询的决定。",
+            "risk": "独立检出、证据文件和对应提交在首次导入前仍须可用。任何一项丢失都可能需要恢复或重新委派。",
+            "evidence": "src/core/quality/assignments.ts:34–95、99–181，src/core/quality/review-tasks.ts:14–72，test/integration/workspace-baseline.test.ts:269–353、421–469。8bcdce788 的提前审查实施身份遗漏已修正，缺失、冲突及恢复均有测试。本次两次真实读取也定位到相同提交和交付路径。",
+            "recommendation": "接受当前委派与复核路径。"
+          },
+          {
+            "target": "G3",
+            "completeness": "v7 保留基线、原始意见、关联上下文和 OPT 结果，支持重试及本地资料缺失后的历史读取。",
+            "correctness": "quality-writeback 的 Business Logic 下，写锁内重读、校验后同目录原子替换。已导入重试先比较原 Context 和解析后的意见，后续 HEAD 不会重绑。未执行声明不能覆盖已有 OPT。",
+            "coherence": "质量记录仅存事实。提交中的本 Change 记录仍是 v6，活动工作区按授权换用 v7。旧记录的保留与新协议的首次导入是两件独立的事。",
+            "risk": "版本切换不能自动还原旧委派。丢失 Exchange 后仍可取已导入原件，未导入工作存在丢失风险。",
+            "evidence": "src/core/quality/engine.ts:38–55、104–168，src/core/quality/import.ts:10–52，src/core/quality/state.ts:31–71。test/integration/workspace-baseline.test.ts:354–396 覆盖逆序、跨提交引用、键序变化、冲突和历史恢复。test/core/quality/engine.test.ts:81–100 有锁及替换中断断言，其执行不计入本次 focused.log。",
+            "recommendation": "按原委派导入，保留独立的 v6 原件。"
+          },
+          {
+            "target": "G4",
+            "completeness": "形成就绪、两组进度、正式评价和委派状态可以分别取得，帮助和角色交付投影共用协议。",
+            "correctness": "status-command 的 Business Logic 下，任务待办未屏蔽 Quality。当前实查 ready，Goals 19 完成、2 跳过，修正 9 完成，正式评价为空，quality status 显示委派 1 已创建，事实一致。",
+            "coherence": "list 以普通目标为分母，只有修正时显示 no-goals。质量记录可读性不替代实施完成判断。",
+            "risk": "旧脚本若消费原状态枚举、Seal 或旧选项需要同步切换。查询另有项目 configVersion 未知字段警告，本次所需投影均已返回。",
+            "evidence": "src/commands/artifact-workflow.ts:39–99、113–128，src/core/list.ts:129–145，src/core/quality/state.ts:15–29，src/core/quality/protocol.ts:26–67。test/integration/workspace-baseline.test.ts:354–379 断言目标评价与待办修正并存，test/core/quality/protocol.test.ts:12–20 比较实际帮助与 schema。",
+            "recommendation": "接受，提示使用方同步升级。"
+          },
+          {
+            "target": "G5",
+            "completeness": "主 Agent 可按任务、意见处置和有效证据判断完成，并将独立评价与用户授权分别处理。",
+            "correctness": "quality 的「实施完成的判断」在完成工作面要求核实真实改进、补齐延期关键证据、收回全部已请求意见。零待办或仅有分组评价都不足以完成。",
+            "coherence": "固定全审与 Seal 已退出决策路径。明确跳过、暂时缺证和已证实偏差各有处置。",
+            "risk": "减少机械门禁后，主 Agent 对累计影响和证据适用性的判断更重要，错误复用可能漏掉回归。",
+            "evidence": ".pi/skills/xirang-apply-change/SKILL.md:32–52，.xirang/references/apply/output.md:4–12，.xirang/references/quality/review-findings.md:4–18。role-lab-decisions-result.md 的完成与未完成场景支持该区分，限于观察到的情形。",
+            "recommendation": "认可本次完成判断机制，勿据此估算返工下降。"
+          },
+          {
+            "target": "G6",
+            "completeness": "Reviewer 取得受审提交、模型、设计和适用证据，覆盖同因排查、设计偏差、退役与数据处置，保留范围问题及优化分流。",
+            "correctness": "reviewer-protocol 的「证据复用与发现归因」可在目录打印样本中核实。首次意见定位错误字段并指出隔离测试盲点，复审区分已解决的打印问题与新增组合回归。",
+            "coherence": "按已确认的 verification-approach 评价实际观察。外部格式、自由文本和模型行为可持续产生新变体，按已测输入、明确案例和角色行动边界评价。",
+            "risk": "未重演历史样本，不能推断 r47 等案例的检出结果或总体漏检率。",
+            "evidence": ".pi/agents/xirang-reviewer.md:11–21、70–95，.xirang/references/implementation/coding.md:2–9。catalog-3.json 与 catalog-4.json 的 reviewerSHA256 均与 HEAD 生成文件的 0ada946bda7292536348bc416895f3c888f71032f6b3cbf139935efd443f61d4 相同。两份所附代码与意见中的字段读取、Set 去重及测试输入相符。",
+            "recommendation": "按用户接受的行为证据范围认可。"
+          },
+          {
+            "target": "G7",
+            "completeness": "交付区分目标加整体、仅目标、仅整体及针对性复审，支持无正式目标的 Snack。",
+            "correctness": "review 的「整体与提前局部审查」及「针对性复审」通过各自提交与引用保持范围。目录实验 #3 在 d54697220 识别组合空白输出，#4 在 e3e091607 查明直接打印修好而 guide 丢重复项。",
+            "coherence": "分组原件可早于综合提交，整体判断仍需核实当前组合结果。无 Goal 时从实际改进组织评价。",
+            "risk": "CLI 校验交付形状，文字是否覆盖全部委派内容仍须主 Agent 查证。",
+            "evidence": "src/core/quality/command-schema.ts:15–30、43–68，src/core/quality/assignments.ts:68–81，.pi/agents/xirang-reviewer.md:15–21、76–119。核对 catalog 两份原文，role-lab-outcomes.md 的仅 R1 样本提供补充观察。",
+            "recommendation": "接受，保留综合意见与各组原件的独立关联。"
+          },
+          {
+            "target": "G8",
+            "completeness": "形成标记控制仅修正布局。跳过引用保留结构与历史，现行覆盖只来自未跳过的普通目标。",
+            "correctness": "validation-commands 的「任务目标校验」与 tasks-document 的「任务与处置」一致。修正可没有 Contract 或 Verify，子项处置不自动关闭父项。",
+            "coherence": "状态、校验、写回和提交快照共用任务解析，保留不同入口原来的检查深度。",
+            "risk": "跳过整项目标后仍可能留下待实现语义，必须结合实际实现和用户决定判断。严格校验仍会提示覆盖缺口。",
+            "evidence": "src/core/parsers/task-structure.ts:129–161、190–259，src/commands/validate.ts:316–346，src/core/expected-model-writeback.ts:179–185，test/commands/validate.test.ts:162–251。逐项比对 strict-issues.json 的 19 条 WARNING，普通目标引用仅来自 G1 或 G20。部分另有修正引用，依法不补覆盖。",
+            "recommendation": "保留这 19 条可见警告及跳过原因，勿补造覆盖。"
+          },
+          {
+            "target": "G9",
+            "completeness": "实施指导从实际入口和关键路径组织验证，允许独立早审并行与延期补证。",
+            "correctness": "apply 的「关键路径证据先行」在送审前要求自查和适用测试，实施时优先修正并保留用户顺序。早审与正式受审检出分开。",
+            "coherence": "保留测试质量、外部证据和诊断入口，缺口登记与证据引用分开。",
+            "risk": "外部验证暂不可得时存在过早勾选风险，需要结合完成工作面复核。",
+            "evidence": ".xirang/references/apply/implementation.md:8–24，.xirang/references/quality/review.md:4–20，.xirang/references/implementation/external-systems.md:9–15，test/integration/workspace-baseline.test.ts:269–307。角色摘要中有早审晚到及真实证据未齐的决定。",
+            "recommendation": "接受，继续保留未取得证据的状态。"
+          },
+          {
+            "target": "G10",
+            "completeness": "串联整轮调查、同因修正、误判反证、用户取舍、复发判断和按影响复审。",
+            "correctness": "apply-quality-integration 的 Business Logic 在分组收齐前保护受审状态，之后先修正再决定重评范围，最后单独综合。等待用户不妨碍独立修正。",
+            "coherence": "默认复审依据实际风险，换人和追加提交本身不会触发固定全审。",
+            "risk": "判断原结论失效范围需要掌握共享依赖。一次明确答复不能保证以后每种复杂改动都能正确归组。",
+            "evidence": ".xirang/references/quality/review.md:12–20、review-findings.md:4–18、reassessment.md:2–4。trials-1-assessment.md 对组失效重评表述尚不充分，trials-2-assessment.md 补充了单组、双组及仅标点的决定，属决策样本，未执行八次正式委派。",
+            "recommendation": "接受当前策略，按实际失效范围选择复审。"
+          },
+          {
+            "target": "G11",
+            "completeness": "支持恢复未交付、已交付待导入、已导入待处置及显式重新验证，完成后单独读取 apply.after。",
+            "correctness": "apply-workflow 的「准备与恢复」结合基线、Git、任务、历史和本地材料，完成入口还核对延期证据。归档由用户决定。",
+            "coherence": "已完成的部分按当前依据复用，缺失的独立判断需要重新取得。",
+            "risk": "未交付且本地原件丢失时无法凭编号恢复执行内容，需保护现场并重新委派。",
+            "evidence": ".pi/skills/xirang-apply-change/SKILL.md:39–56，.xirang/references/apply/output.md:4–12，src/core/hooks/registry.ts:41–49。role-lab-decisions-result.md 的 closing 观察只在完成场景取得完成指导，未自动归档。",
+            "recommendation": "接受，继续按任务和实际提交核对恢复点。"
+          },
+          {
+            "target": "G12",
+            "completeness": "自主选择、行为取证、只读建议、分项提交、实际交付和 R9 的历史隔离均已具备。取得 Change Plan 的指导有一处可消除的歧义。",
+            "correctness": "optimization 的「读取完整优化依据」与 optimizer-protocol 的「Optimizer 输入合约」要求从实施检出读取 Change Plan，只从 related 取得既有优化交付。实际 Opt Context 首次 related 为空，后续只含 OPT，符合历史隔离要求。",
+            "coherence": "guidance/agents/optimizer.md:29–31 与 .pi/agents/xirang-optimizer.md:22–24 写着 “Read the Change Plan and relevant prior Opt deliveries only through the `related` array returned by Opt Context.” 若 only through 限定整个并列宾语，首次和后续都不可能从该数组取得 Plan。若只限定既有交付，符合契约。结合下一段明确指向 prior optimization evidence，本次按后一读法判断。",
+            "risk": "读成前者的执行者可能因缺少 Plan 停下，或遗漏设计约束。该风险影响只读、实施和恢复，共用同一段指导。没有观察到实际误读或越权读取。",
+            "evidence": "src/core/quality/assignments.ts:130–132、172–180，test/integration/workspace-baseline.test.ts:470–486。8bcdce788 对混合历史的警告已由 1b3f796e0 处理，该提交加入了上述限定语。测试证明 related 只含 OPT，即使把 Plan 来源也限定为该数组仍会通过。较早的 Optimizer 行为观察不能证明新句的解读。",
+            "recommendation": "建议把读取检出中的 Change Plan 和仅从 related 读取优化历史拆成两句，核对生成面即可。无需为措辞增加持久测试。"
+          },
+          {
+            "target": "G13",
+            "completeness": "普通启动、显式接续、交付和导入使用原编号与起点，保留脏路径与分项提交线索。",
+            "correctness": "workspace-commands 的 Business Logic 只允许未交付改进委派在原提交或后代带现场改动恢复。只读仍要求原状态，已交付或已导入拒绝接续。提交区间和唯一性在首次导入核对。",
+            "coherence": "CLI 交付可确定的事实，接替者仍须确认哪些修改属于授权工作。",
+            "risk": "祖先关系不能证明各项提交的作者和归属。并发写入者或无关改动仍须人工判别。",
+            "evidence": "src/core/quality/assignments.ts:121–132、172–180，src/core/quality/import.ts:27–41，test/integration/workspace-baseline.test.ts:488–556。role-lab-outcomes.md 的 #7–#9 补充了换人、只读和累计复审的观察。",
+            "recommendation": "接受接续与结果绑定，保留恢复前核实原写入者已停止的要求。"
+          },
+          {
+            "target": "G14",
+            "completeness": "区分原有缺陷、优化所致回归和未采纳改进，允许局部撤销及按累计保留改动判断复审。",
+            "correctness": "optimization-execution 的「失败尝试与正确性缺陷分流」与「主 Agent 决定最终验证」在 OPT 结束时作用于全部保留成果。后续只读不会清除早先结果。",
+            "coherence": "bf804b5d6 对当前代码必须重新通过 Review 的疑问已经澄清。AGENTS.md:321–323 与实际指导均允许依据处置后仍适用的独立证据决定后续工作。",
+            "risk": "只看最后一次交付会漏掉早先修改的共享调用方。需要保存历史并执行累计判断。",
+            "evidence": ".xirang/references/quality/optimization.md:4–12、opt-reassessment.md:2–4，.pi/agents/xirang-optimizer.md:73–81。两次独立 config project --read 查询分别返回修正及优化策略。role-lab-decisions-result.md 有保留 A、撤销 B 和已有缺陷另行处理的观察。",
+            "recommendation": "接受按受影响机制与累计结果复审。"
+          },
+          {
+            "target": "G15",
+            "completeness": "Snack 维护形成标记、保留原形成方式和已有任务处置，交接直接归档、先审查或继续开发三种选择。",
+            "correctness": "snack-workflow 的「已有实现的交接」要求以实现前提交为起点，实际检出转移提交前记录基线，混合工作保留 --base。R4 覆盖隔离记录写入前的显式原始根。",
+            "coherence": "绑定记录的 propose-snack-baseline-checkout 与 propose-snack-existing-change-and-transfer 均落实到交接指导。CLI 无法自动推断实际实现起点。",
+            "risk": "选错合法祖先可能排除已提交实现，故提交范围需结合用户决定和 Git 证据复核。",
+            "evidence": ".xirang/references/snack/reconcile.md:19–34，.xirang/extensions/git/isolation-worktree.md:3–7，src/core/quality/baseline.ts:58–87，test/integration/workspace-baseline.test.ts:122–180、269–287、432–469。早期摘要的笼统工作树选择不足以证明该路径，另有明确 worktree 交接观察和 Linux 实际 Git 测试。",
+            "recommendation": "接受，在转移前核实范围并保留基线。"
+          },
+          {
+            "target": "G16",
+            "completeness": "交付前分开核实缺失制品、两组待办、跳过原因、无效清单和独立整体评价。",
+            "correctness": "archive-role 的「交付前的知情确认」由 Agent 解释和请批。change-archive 的 Business Logic 在零普通目标或父项仍待办时继续检查修正，非交互无确认会停止，带 --yes 保留警告。",
+            "coherence": "已获批准的同一缺口可复用批准。合法跳过不再引发重复询问，无法核实质量时明确报告。",
+            "risk": "直接运行 CLI 不核实用户是否知晓缺少整体评价。该责任位于 Archive 工作面，使用自动化时仍需遵循。",
+            "evidence": ".pi/skills/xirang-archive-change/SKILL.md:24–40，src/utils/task-progress.ts:29–42，src/core/archive.ts:311–341，test/core/archive.test.ts:1063–1111、1523–1537、1634–1676。角色摘要补充分组、无效清单和未知 Quality 的告知场景。",
+            "recommendation": "接受，实际交付时一并说明尚存的验证限制。"
+          },
+          {
+            "target": "G17",
+            "completeness": "正式事务、Exchange 移动、回执查询与后续 Git 操作分离。R2 恢复空 Change 交付保护，R1、R5 保留匹配归属资料的封存能力。",
+            "correctness": "change-archive 的 Edge Cases and Exception Handling 下，只有三种根层控制文件且没有绑定 Record 的空目录拒绝交付，放弃仍可封存。正式移动发生异常有补偿，本地失败不撤销正式结果。已有回执查询提前返回。",
+            "coherence": "保留原始记录，交付与放弃分开。c21e7b085 引入的空壳交付回归已修正。旧 Seal 和 quick 入口已退役。",
+            "risk": "进程强杀与回滚本身失败仍需对照现场处理。后续 Git 拒绝提交时应保留已封存的事实。",
+            "evidence": "src/core/archive.ts:46–55、113–178、219–241、260–343，src/core/exchange.ts:267–300，test/core/archive.test.ts:1538–1561，test/integration/exchange.test.ts:157–241。退役检查 rg -n 'seal\\.before|quality seal|--quick|quality clarification|quality/recovery|optimization-failure|wording-clarification|quality/correction-review|quality/seal\\.md' .pi .xirang/references guidance AGENTS.md src 无匹配。",
+            "recommendation": "接受已检查的事务与原件保护，按回执分开报告后续结果。"
+          },
+          {
+            "target": "G18",
+            "completeness": "Propose 将既有语义的目的及现今后果纳入起草和修订，支持直接处理、裁决与返回探索。",
+            "correctness": "propose 的「查缺补漏与决策确认」和「标识跨机制的高风险保证」要求解释保留或修改历史约束对用户的影响，并在需要时先取得裁决。",
+            "coherence": "符合绑定记录 prompt-propose-existing-semantics。common 的阶段边界保留设计修改和实际实施的授权要求。",
+            "risk": "历史动机证据不足时仍可能将推断误当既有意图，需明确未查明的事实。",
+            "evidence": ".pi/skills/xirang-propose/SKILL.md:46–56、74–88，.xirang/references/propose/drafting.md:8–23，.pi/skills/xirang-common/SKILL.md:72–85。role-lab-decisions-result.md 的离线约束和外部可行性场景支持分流。",
+            "recommendation": "接受，限定于已查证决策场景。"
+          },
+          {
+            "target": "G19",
+            "completeness": "主 Agent 和三个受托角色具备整体目标、调查权限、反馈和恢复交接指导，角色行动受各自协议限制。",
+            "correctness": "agents 的「分工与反馈」与 internal-agents 的「按角色限定操作能力」在共享片段、角色入口及工具投影中一致。恢复原委派时主 Agent 交代进展和下一步。",
+            "coherence": "工具可写权限使 Reviewer 可以交付 Exchange 原件，项目本身仍受只读约束。Optimizer 自行提交保留改进。",
+            "risk": "权限部分靠角色遵循，不能据工具标志推断真实执行一定守界。G12 的 Plan 来源歧义也适用于接替者。",
+            "evidence": ".pi/skills/xirang-common/SKILL.md:64–93，.pi/agents/xirang-reviewer.md:11–21，.pi/agents/xirang-optimizer.md:12–24，src/core/templates/guidance-templates.ts:25–33，src/core/shared/subagent-generation.ts:81–142。角色观察涉及只读检查、独立提交及职责外反馈，未外推到每个宿主。",
+            "recommendation": "接受角色分工，连同 G12 清晰表达输入来源。"
+          },
+          {
+            "target": "G20",
+            "completeness": "用户授权跳过。另核对了 G9、G10、G14、G21 所依赖的三份默认指导和项目读取入口。",
+            "correctness": "本项目实际查询 reach、reassessment、optReassessment 分别取得不同指导文件，修正与优化后的决策点对应正确。",
+            "coherence": "project-config-loading 的 Business Logic 在 schema、缺省、说明与投影中分开登记字段，符合两份策略独立适用的目标。",
+            "risk": "Windows、macOS 原生路径与配置异常组合仍未验证。项目查询提示已有 configVersion 未知字段，没有改动该文件。",
+            "evidence": "src/core/project-config.ts:15–21、84–85、238–246，src/core/config-fields.ts:19–20，src/core/config-projection.ts:69–70，.xirang/references/quality/review-findings.md:16–18、optimization.md:8–12。跨平台缺口从 bf804b5d6 到当前仍保留。",
+            "recommendation": "维持跳过，勿据 Linux 默认读取结果宣称三平台已验收。"
+          },
+          {
+            "target": "G21",
+            "completeness": "安装、升级、无工具共用参考、角色 schema、工具调用和 Hook 时点形成一致工作面。",
+            "correctness": "extension-mechanism 的 Business Logic 在委派自查、进入 OPT、实施完成和正式归档各保留独立时点。旧受管参考按登记及所有权清理，未知标记保留。",
+            "coherence": "主入口和受托角色消费实际协议定义。apply.after 在完成判断之后、总结前读取，生成面未依赖已退役的 Seal。",
+            "risk": "同名自有文件和工具自定义模型需要继续保护。四工具渲染逻辑可检查，本次运行日志未覆盖全部安装升级矩阵。",
+            "evidence": "src/core/hooks/registry.ts:38–49，src/core/templates/guidance-templates.ts:25–53、transforms/builtin-transforms.ts:6–34、sync-engine.ts:248–255、310–324、659–677，src/core/update.ts:93–118。focused.log 覆盖生成协议、角色模板及 Snack 安装更新。test/core/workflow-installation.test.ts:430–479 和 test/core/templates/sync-engine.test.ts:478–557 为相关保护用例，未计入此次运行。",
+            "recommendation": "认可当前生成与触发逻辑，保留实际运行范围说明。"
+          }
+        ],
+        "overall": {
+          "assessment": "独立审查 6d25ffbad73160b099b5fc5d8bbfa9466be99d6b 到 d2d2399f748297eafb1aa6524c9ba187630385c4 的累计变更。在已确认范围内未发现阻断交付的实际故障。现在能够把受审提交、独立原件和任务处置对应起来，按整轮影响安排修正和复审，分组后另评当前集成结果。提前意见、待办修正和后续只读 OPT 都有独立的追溯依据。交付仍需用户知情授权。主要余险是 G12 的输入来源可能被误读，已与 R9 原问题分开说明。\n\n独立判断后对照 history/quality-v6.json 七条历史。bf804b5d6、c21e7b085、ccd89d52c、8bcdce788 的归属遗漏与空壳回归见 G1、G2、G15、G17，1b3f796e0 的专项复核仍适用。对前四次意见及 1b3f796e0 全审所指的 Reviewer 行为证据问题，核实最后一次提交仅改变质量历史及验收决定。设计「关键路径与验证依据」第 397 行与 .xirang/records/review-convergence.md:391–396 明确变更了本次要求。与 d2d2399f7 的第七条意见一致，现有两模型观察与生成工作面可支持这次有界验收，历史样本没有新增运行结果。发现跨组错配与修正回归的能力有具体样本支持，尚无依据量化总体成本、返工或漏检变化。\n\n委派提供的 Linux focused.log 记录 12 个文件、401 项通过，已比对相关测试与实现。全量 Vitest 超时不计通过。普通校验有警告，严格校验因 19 项覆盖警告退出 1，涉及已授权跳过的 G1、G20。缺少 Windows 和 macOS 原生验证。工作区只有预期的本 Change Quality 切换，首尾委派复核均指向同一 HEAD。",
+          "recommendation": "建议主 Agent 原样导入并按现有授权继续。优先消除 G12 的一句歧义，独立核对生成结果即可。若仅澄清输入来源且协议和行为不变，无需据此重复全量审查。继续保留 v6 原件、平台与测试限制，不把本意见视为归档授权。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本轮只需澄清 Optimizer 的两个读取来源，已核对四种生成结果和定向回归。为保持已审查的运行行为，本次不追加可选优化。"
+  }
+}

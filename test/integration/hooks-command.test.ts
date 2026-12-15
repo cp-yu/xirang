@@ -36,6 +36,10 @@ it('installs the default Git extension and keeps core guidance independent of ex
   const doc = () => fs.readFile(path.join(root, '.xirang', 'hooks.md'), 'utf8');
   const original = await doc();
   const listing = JSON.parse((await run('--json')).stdout);
+  expect(listing.points.filter((point: { delivery: string }) => point.delivery === 'output').map((point: { name: string }) => point.name).sort())
+    .toEqual(['archive.after', 'build.after']);
+  expect(listing.points).toContainEqual(expect.objectContaining({ name: 'apply.after', delivery: 'read', location: '.xirang/references/apply/output.md' }));
+  expect(listing.points).not.toContainEqual(expect.objectContaining({ name: 'seal.before' }));
   for (const { name, delivery, location } of listing.points) {
     expect(original).toContain(`| ${location}\n`);
     if (delivery !== 'read') continue;
@@ -171,7 +175,7 @@ it('rejects a third-party reserved prefix without changing core selections in mi
   const git = { isolation: 'worktree' };
   const B = { Demo: 'quick' };
   await fs.writeFile(path.join(root, '.xirang/config.yaml'), stringify({ extensions: ['./first', './second'], git, B, 'git.isolation': { Demo: 'other' } }));
-  for (const name of ['git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review']) {
+  for (const name of ['reassessment', 'optReassessment', 'git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review']) {
     await fs.writeFile(manifest, stringify({ name, hooks: {} }));
     await expect(cliRun('extensions', 'check', './first')).rejects.toMatchObject({ stderr: expect.stringContaining(`reserved configuration prefix '${name.split('.')[0]}'`) });
   }

@@ -11,7 +11,7 @@ definition: Propose Workflow 定义创建与修订 Change 的指导入口、语�
 
 ### Section: Propose 创建完整 change 制品
 
-系统 SHALL 提供 propose workflow，在不实施代码的前提下创建或更新 change，并生成 `proposal.md`、delta Contracts、`design.md`、`tasks.md` 与架构变化所需的结构目标制品。Workflow SHALL 在 semantic readiness 通过或用户明确 override 后才创建新 change，并 SHALL 将 graph 与 contract impacts 解释为同一 Semantic Model 的 module scopes。
+系统 SHALL 提供 propose workflow，在不实施代码的前提下创建或更新 change，并生成 `proposal.md`、delta Contracts、`design.md`、适用的 `tasks.md` 与架构变化所需的结构目标制品。Workflow SHALL 在 semantic readiness 通过或用户明确 override 后才创建新 change，并 SHALL 将 graph 与 contract impacts 解释为同一 Semantic Model 的 module scopes。
 
 - **创建新 change**
 
@@ -30,7 +30,7 @@ definition: Propose Workflow 定义创建与修订 Change 的指导入口、语�
 - **更新 existing change**
 
   - 用户明确要求更新 existing change
-  - SHALL 原地更新
+  - SHALL 原地更新，保持其形成路径与任务制品的适用性
   - SHALL 合并现有 artifacts、当前输入、Design Summary、formal model 与 implementation evidence 判断 readiness
 
 - **Workflow stage 边界**
@@ -55,7 +55,7 @@ definition: Propose Workflow 定义创建与修订 Change 的指导入口、语�
 - **等价 artifact 结果**
 
   - 用户调用 propose
-  - change directory 与 planning artifact set SHALL 完整创建
+  - change directory 与适用的 planning artifact set SHALL 完整创建
 
 ### Section: Propose smart routing
 
@@ -63,9 +63,11 @@ Propose SHALL 优先复用 conversation 中已确认的 `Design Summary`，忠�
 
 Propose SHALL 复用已确认决定及仍适用的证据，在推荐方案或认定方案就绪前，独立判断方案是否可行、能否在约束下达成预期结果。SHALL 主动获取缺失证据并检查其可靠性与适用性，不限定证据来源，并向用户表达自己的判断和关键理由。
 
+在 Documentation and gap handling 的证据判断之后、决定影响面与编写目标前，Propose SHALL 对照当前意图检查受影响的旧语义和实现。对可能妨碍目标的既有约束，即使没有字面冲突也调查引入目的、现有必要性及保留或调整的后果。依 common 的 Decisions 分流，直接修订确认依据已决定的偏差并披露；原承诺与当前方向之间尚有实质选择时交用户裁决。
+
 - **复用 Design Summary**
   - conversation 包含已确认的 Design Summary
-  - Propose 说明正在复用，向 proposal、Delta、design 与 tasks 分发适用的确认内容
+  - Propose 说明正在复用，向 proposal、Delta、design 与适用的 tasks 分发确认内容
   - SHALL NOT 重新执行字符数或 detail score 判断
 
 - **Semantic readiness 不完整**
@@ -203,7 +205,9 @@ Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized deco
 
 ### Section: Propose 按 TDD 闭环划分 Tasks
 
-Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代码文件、组件或规范条目数量组织任务。编写目标前，Propose SHALL 从本 Change Semantic Delta 确定每个需要实现的 Section 由哪个目标交付；每个目标 SHALL 引用它交付的 Contract Section（可为多条），并按 Tasks Document 的定位写一条 Verify，而不复制完整规范或提前选择测试边界、动作、文件与命令。相关提示词、受管生成面及实现由 Apply 在同一目标下形成可验证闭环。Propose SHALL 对照已确认来源和目标 Contract 检查 Section 归属与 Verify 的一致性，不能仅核对引用存在；缺少目标行为时先修正 Contract。只有用户指定的实施次序 SHALL 排列为任务先后并在 design 或 proposal 至少一处说明；普通技术依赖由 Apply 在现场判断。
+Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代码文件、组件或规范条目数量组织任务。编写目标前，Propose SHALL 从本 Change Semantic Delta 确定每个需要实现的 Section 由哪个目标交付；每个未跳过目标 SHALL 引用它交付的 Contract Section（可为多条），并按 Tasks Document 的定位写一条 Verify，而不复制完整规范或提前选择测试边界、动作、文件与命令。相关提示词、受管生成面及实现由 Apply 在同一目标下形成可验证闭环。Propose SHALL 对照已确认来源和目标 Contract 检查当前交付目标的 Section 归属与 Verify 的一致性，不能仅核对引用存在；缺少目标行为时先修正 Contract。只有用户指定的实施次序 SHALL 排列为任务先后并在 design 或 proposal 至少一处说明；普通技术依赖由 Apply 在现场判断。
+
+修订时按 Tasks Document 核对任务布局、细化和取消决定。跳过项保留历史依据，复核其对当前承诺的实际影响。`implementation-first` 没有 Goals 时，直接核对实际改进及已有修正，不起草普通目标。
 
 - **跨组件目标**
   - 多个实现面交付同一行为
@@ -214,7 +218,7 @@ Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代�
   - tasks SHALL 把 A 放在 B 前，design 或 proposal 至少一处说明依据；业务时序或数据状态约束 SHALL 由 Delta Contract 表达
 
 - **就绪复核**
-  - 目标语义已确定，Propose 准备声明可实施
+  - 目标语义已确定，Propose 准备交付包含 Goals 的 Change
   - SHALL 检查每个待实现目标有可理解的任务与验证方向，未规定普通任务必须预先达成独立 GREEN 或列出全部实际依赖
 
 ### Section: Propose 使用制品定义先行写作
@@ -250,3 +254,5 @@ Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代�
 创建或复杂修订时，工作流 SHALL 在影响目标的决定已明确后完成适用的完整起草、一致性检查和校验，再集中审阅。用户要求交互时按机制或相关组呈现实际草稿、目标及验证方向，收取反馈后继续，分段讨论仍须完成整单收尾。需要裁决时不猜测。已授权继续实施时披露补充、依据、警告与影响后即交回 Apply，不要求另行接受整单。记录在此期间保持活动。
 
 已有 Change 从 Flow 入口读取 `.xirang/references/propose/revision.md`。目标及后果明确时直接修订，并复核受影响的 Contract、验收、决定、目标与验证方向。普通修订执行 `xirang validate --change "<name>" --json`。发现关联影响或未解依赖时扩大复核。复杂修订走完整适用流程，不按文件、Element 或 Section 数量分流。
+
+起草指导 SHALL 在征求反馈前检查跨机制风险。审阅中指出保证失守对用户的实际后果，包括已知各组的交互；新发现或实质变化的风险在后续反馈或就绪前提出。设计保留关键路径及验证、实际风险及其应对。多步骤的允许状态、可观察结果和必须拒绝的状态写入 Contract，不另建保证清单。

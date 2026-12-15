@@ -9,6 +9,8 @@ export interface NormalizedProjectConfig {
   context?: string;
   decomposition?: string;
   reach?: string;
+  reassessment?: string;
+  optReassessment?: string;
   architecture: {
     outline: {
       definitionDepth: number;
@@ -64,6 +66,8 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     context: config.context,
     decomposition: config.decomposition,
     reach: config.reach,
+    reassessment: config.reassessment,
+    optReassessment: config.optReassessment,
     architecture,
     extensions,
     hooks,

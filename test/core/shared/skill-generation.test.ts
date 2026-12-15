@@ -83,9 +83,10 @@ describe('skill-generation', () => {
       expect(filtered[0].dirName).toBe('xirang-propose');
     });
 
-    it('keeps the archive Quality gate commit-bound and avoids a current-agent reread fallback', () => {
+    it('projects the Archive evidence query without retired command paths', () => {
       const { template } = getSkillTemplates(['archive'])[0];
-      expect(template.instructions).toContain('Seal commit must exist in Git');
+      expect(template.instructions).toContain('xirang status --change "<name>" --no-records --json');
+      expect(template.instructions).not.toContain('quality seal');
       expect(template.instructions).not.toContain('current-agent-reread');
     });
   });

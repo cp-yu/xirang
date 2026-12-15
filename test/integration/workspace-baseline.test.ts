@@ -4,165 +4,549 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { pendingArchivePath } from '../../src/core/archive-paths.js';
+import { runCLI } from '../helpers/run-cli.js';
+import { minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 const exec = promisify(execFile);
 const cli = path.resolve('bin', 'xirang.js');
-let temporary: string;
+const dir = path.join('.xirang', 'changes', 'demo');
+const quality = path.join(dir, '.quality.json');
+const tasks = path.join(dir, 'tasks.md');
+const goal = '## Goals\n- [x] G1: Test\n  - Contract: \`cli\` / Section "Business Logic"\n  - Verify: Check test.\n';
+const pending = '## Required Corrections\n- [ ] R1: Check a live account\n';
+const full = { reviewKind: 'full', scope: 'change' };
+const early = { reviewKind: 'early-partial', goals: ['G1'] };
+const targets = [{ target: 'G1', completeness: 'Complete', correctness: 'Valid', coherence: 'Consistent', risk: 'Low', evidence: 'CLI', recommendation: 'Keep' }];
+const overall = { assessment: 'Evidence checked', recommendation: 'Retain' };
+let temp: string;
 let root: string;
-const git = (args: string[], cwd = root) => exec('git', args, { cwd });
-const run = (args: string[], cwd = root) => exec(process.execPath, [cli, ...args], { cwd });
-const tasks = path.join('.xirang', 'changes', 'demo', 'tasks.md');
-const goal = '## Goals\n\n- [x] G1: Test\n  - Contract: `cli` / Section "Business Logic"\n  - Verify: Check test.\n';
-const quality = path.join('.xirang', 'changes', 'demo', '.quality.json');
+let impl: string;
+let exchange: string;
+let base: string;
+const git = async (args: string[], cwd = impl) => (await exec('git', args, { cwd })).stdout.trim();
+const run = (args: string[], cwd = impl) => runCLI([...args, '--json'], { cwd });
+async function query(args: string[], cwd = impl) {
+  const result = await run(args, cwd);
+  expect(result.exitCode, result.stderr).toBe(0);
+  return result.stdout && JSON.parse(result.stdout);
+}
+const check = (role: string) => ['workspace', role + '-check', 'demo', '--project-root', root];
+const open = (id: number, role = 'review') => [...check(role), '--assignment', String(id)];
+const submit = (id: number, role = 'review') => ['quality', role, 'demo', '--assignment', String(id)];
+const status = () => query(['quality', 'status', 'demo', '--history']);
+const opinion = (id: number, value: unknown) => fs.writeFile(path.join(exchange, String(id), 'opinion.json'), JSON.stringify(value));
+async function assign(body: object, cwd = impl) {
+  const job = exec(process.execPath, [cli, ...check('readOnly' in body ? 'opt' : 'review'), '--assign', '-', '--json'], { cwd });
+  job.child.stdin!.end(JSON.stringify(body));
+  return JSON.parse((await job).stdout);
+}
+async function commit(message: string) {
+  await git(['add', '.']);
+  await git(['commit', '-qm', message]);
+  return git(['rev-parse', 'HEAD']);
+}
+async function start(content: string | Buffer = goal, exchangeRoot?: string) {
+  const args = ['quality', 'baseline', 'demo', '--base', base];
+  if (exchangeRoot) args.push('--exchange-root', exchangeRoot);
+  const saved = await query(args);
+  expect(saved).toMatchObject({ baseCommit: base, checkoutRoot: impl });
+  await fs.writeFile(path.join(impl, tasks), content);
+  return commit('transfer');
+}
 
 beforeEach(async () => {
-  temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-workspace-'));
-  root = path.join(temporary, 'checkout with spaces');
-  await fs.mkdir(path.join(root, path.dirname(quality)), { recursive: true });
+  temp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-workspace-')));
+  root = impl = path.join(temp, 'checkout with spaces');
+  exchange = path.join(root, '.xirang', 'exchange', 'demo');
+  await fs.mkdir(root);
   await git(['init', '-qb', 'demo']);
   await git(['config', 'user.email', 'fixture@example.invalid']);
   await git(['config', 'user.name', 'Fixture']);
   await git(['commit', '--allow-empty', '-qm', 'base']);
-  await fs.writeFile(path.join(root, path.dirname(quality), 'proposal.md'), 'demo');
-});
-afterEach(async () => fs.rm(temporary, { recursive: true, force: true, maxRetries: 3 }));
-
-it('keeps the transfer commit visible and enforces checkout eligibility at both review boundaries', async () => {
-  const base = (await git(['rev-parse', 'HEAD'])).stdout.trim();
-  const baseline = ['quality', 'baseline', 'demo', '--json'];
-  const saved = JSON.parse((await run(baseline)).stdout);
-  expect(saved).toMatchObject({ baseCommit: base, branchName: 'demo' });
-  expect(path.relative(await fs.realpath(root), saved.checkoutRoot)).toBe('');
-  await fs.writeFile(path.join(root, tasks), goal);
+  base = await git(['rev-parse', 'HEAD']);
+  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'cli', sections: '## Specification\n\n### Section: Business Logic\nCLI SHALL work.' }] }));
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\nextensions: []\n');
   await fs.writeFile(path.join(root, 'carried.ts'), 'transferred');
-  await git(['add', '.']);
-  await git(['commit', '-qm', 'transfer']);
-  const partial = (await git(['rev-parse', 'HEAD'])).stdout.trim();
-  await fs.writeFile(path.join(root, 'later.ts'), 'implementation');
-  await git(['add', '.']);
-  await git(['commit', '-qm', 'implement']);
-  const check = (cwd: string, early = false) => run(['workspace', 'review-check', 'demo', '--project-root', cwd,
-    '--kind', early ? 'incremental' : 'full-change', ...(early ? ['--early-partial', '--goals', 'G1'] : []), '--json'], cwd);
-  expect(JSON.parse((await run(baseline)).stdout)).toEqual(saved);
-  expect(JSON.parse((await run(['quality', 'status', 'demo', '--json'])).stdout).baseline).toEqual(saved);
-  const head = (await git(['rev-parse', 'HEAD'])).stdout.trim();
-  expect(JSON.parse((await check(root)).stdout)).toMatchObject({ baseCommit: base, head });
-  await fs.appendFile(path.join(root, quality), '\n');
-  expect(JSON.parse((await check(root)).stdout).head).toBe(head);
-  await fs.writeFile(path.join(root, 'outside file'), 'work');
-  const files = JSON.parse((await run(['workspace', 'changed-files', 'demo', '--json'])).stdout);
-  expect(files).toEqual(expect.arrayContaining(['carried.ts', 'later.ts', 'outside file']));
-  expect(files.filter((p: string) => p === quality.split(path.sep).join('/'))).toHaveLength(1);
-  await expect(check(root)).rejects.toThrow(/outside file/);
-  const detached = path.join(temporary, 'review');
-  await git(['worktree', 'add', '-q', '--detach', detached, partial]);
-  expect(JSON.parse((await check(detached, true)).stdout)).toMatchObject({ baseCommit: base, head: partial });
-  await expect(check(detached)).rejects.toThrow();
-  await expect(run(['workspace', 'review-check', 'demo', '--kind', 'full-change', '--project-root', detached])).rejects.toThrow();
-  await fs.appendFile(path.join(detached, quality), '\n');
-  await expect(check(detached, true)).rejects.toThrow(/quality.json/);
-}, 60000);
+  await commit('existing implementation');
+  await fs.mkdir(path.join(root, dir), { recursive: true });
+  await fs.writeFile(path.join(root, dir, '.change-instance-id'), '22222222-2222-4222-8222-222222222222\n');
+  await fs.writeFile(path.join(root, dir, 'proposal.md'), '# Demo');
+  await fs.writeFile(path.join(root, dir, 'design.md'), '# Design');
+  await fs.writeFile(path.join(root, dir, '.delta-noop'), '');
+});
+afterEach(() => fs.rm(temp, { recursive: true, force: true, maxRetries: 3 }));
 
-const review = ['workspace', 'review-check', 'demo'];
-const full = () => [...review, '--kind', 'full-change', '--project-root', root];
-async function commitTasks(content: string | Buffer, cwd = root) {
-  await fs.writeFile(path.join(cwd, tasks), content);
-  await git(['add', '.'], cwd);
-  await git(['commit', '-qm', 'task snapshot'], cwd);
-}
-function submit(reviewContext: unknown, cwd = root) {
-  return run(['quality', 'review', 'demo', '--input', JSON.stringify({
-    reviewContext, scope: { dimensions: ['correctness'], subject: 'G1' }, result: 'PASS', summary: 'Verified.', findings: [],
-  })], cwd);
-}
+it('allows evidence saved into a new same-name Exchange before its first assignment', async () => {
+  await fs.rm(path.join(impl, dir), { recursive: true });
+  const first = await runCLI(['new', 'change', 'demo'], { cwd: impl, env: { XDG_CONFIG_HOME: temp } });
+  expect(first.exitCode, first.stderr).toBe(0);
+  await commit('initial Change');
+  const previousData = path.join(exchange, '1', 'context.json');
+  await fs.mkdir(path.dirname(previousData), { recursive: true });
+  await fs.writeFile(previousData, 'previous delivery');
+  const previous = await query(['archive', 'demo', '--yes', '--abandon']);
+  expect(previous).toMatchObject({ mode: 'abandon' });
+  await commit('archive previous Change');
 
-it('only records early opinions from the baseline checkout on its original branch', async () => {
-  await run(['quality', 'baseline', 'demo']);
-  await commitTasks(goal);
-  const detached = path.join(temporary, 'early');
-  await git(['worktree', 'add', '-q', '--detach', detached]);
-  const { reviewContext } = JSON.parse((await run([...review, '--project-root', detached,
-    '--kind', 'incremental', '--early-partial', '--goals', 'G1'], detached)).stdout);
-  const before = await fs.readFile(path.join(root, quality));
-  await git(['switch', '-qc', 'other']);
-  const other = path.join(temporary, 'other');
-  await git(['worktree', 'add', '-q', other, 'demo']);
-  for (const cwd of [root, other, detached]) {
-    await expect.soft(submit(reviewContext, cwd)).rejects.toThrow(/implementation branch and checkout/);
-    expect.soft(await fs.readFile(path.join(cwd, quality))).toEqual(before);
+  const created = await runCLI(['new', 'change', 'demo'], { cwd: impl, env: { XDG_CONFIG_HOME: temp } });
+  expect(created.exitCode, created.stderr).toBe(0);
+  const baseline = await query(['quality', 'baseline', 'demo', '--base', base]);
+  expect(baseline).toMatchObject({ baseCommit: base, checkoutRoot: impl });
+  await fs.writeFile(path.join(impl, tasks), goal);
+  await commit('prepare new Change');
+
+  const evidence = path.join(exchange, 'early-evidence.md');
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(evidence, 'evidence saved before any assignment');
+  const assignment = await assign(full);
+  expect(assignment.assignmentId).toBe(1);
+  expect(assignment.location).toBe(path.join(exchange, '1'));
+  expect(await fs.readFile(evidence, 'utf8')).toBe('evidence saved before any assignment');
+});
+
+it('initializes a legacy Change identity before creating its first assignment', async () => {
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  await fs.unlink(identityFile);
+
+  await query(['quality', 'baseline', 'demo', '--base', base]);
+  const instanceId = (await fs.readFile(identityFile, 'utf8')).trim();
+  expect(instanceId).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(fs.stat(path.join(exchange, '.owner', instanceId))).resolves.toMatchObject({ isDirectory: expect.any(Function) });
+
+  await start(goal);
+  const assignment = await assign(full);
+  expect(assignment.context.changeInstanceId).toBe(instanceId);
+});
+
+it('initializes a legacy Change in its original Exchange root before the worktree isolation record exists', async () => {
+  const worktree = path.join(temp, 'legacy implementation');
+  await git(['worktree', 'add', '-qb', 'legacy-implementation', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  await fs.unlink(path.join(impl, dir, '.change-instance-id'));
+
+  const implicit = await run(['quality', 'baseline', 'demo', '--base', base]);
+  expect(implicit.exitCode).toBe(1);
+  expect(implicit.stderr).toContain('--exchange-root');
+  await expect(fs.stat(path.join(impl, dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+
+  const baseline = await query(['quality', 'baseline', 'demo', '--base', base, '--exchange-root', root]);
+  expect(baseline.checkoutRoot).toBe(impl);
+  const instanceId = (await fs.readFile(path.join(impl, dir, '.change-instance-id'), 'utf8')).trim();
+  await expect(fs.stat(path.join(root, '.xirang', 'exchange', 'demo', '.owner', instanceId))).resolves.toBeDefined();
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+
+  const evidence = path.join(exchange, 'pre-review-evidence.md');
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(evidence, 'saved in the original Exchange after baseline');
+  await start(goal, root);
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  await commit('persist worktree isolation');
+  const assignment = await assign(full);
+  expect(assignment.context).toMatchObject({ checkoutRoot: impl, changeInstanceId: instanceId });
+  expect(assignment.location).toBe(path.join(exchange, '1'));
+  expect(await fs.readFile(evidence, 'utf8')).toBe('saved in the original Exchange after baseline');
+
+  const mismatch = await run(['quality', 'baseline', 'demo', '--base', base, '--exchange-root', impl]);
+  expect(mismatch.exitCode).toBe(1);
+  expect(mismatch.stderr).toContain('does not match the Change isolation record');
+  expect((await fs.readFile(path.join(impl, dir, '.change-instance-id'), 'utf8')).trim()).toBe(instanceId);
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('rejects ambiguous legacy Exchange material in the original root before worktree baseline writes identity', async () => {
+  const worktree = path.join(temp, 'ambiguous implementation');
+  await git(['worktree', 'add', '-qb', 'ambiguous-implementation', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  await fs.unlink(identityFile);
+  const evidence = path.join(exchange, 'legacy-evidence.md');
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(path.join(path.dirname(exchange), '.gitignore'), '/*\n');
+  await fs.writeFile(evidence, 'unowned legacy evidence');
+
+  const result = await run(['quality', 'baseline', 'demo', '--base', base, '--exchange-root', root]);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Cannot attribute existing Exchange');
+  await expect(fs.stat(identityFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await fs.readFile(evidence, 'utf8')).toBe('unowned legacy evidence');
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('keeps an owned Exchange readable with a pending archive marker', async () => {
+  const worktree = path.join(temp, 'pending-history implementation');
+  await git(['worktree', 'add', '-qb', 'pending-history', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  await commit('persist worktree isolation');
+  await query(['quality', 'baseline', 'demo', '--base', base]);
+  await start(goal);
+  const assignment = await assign(full);
+  const instanceId = assignment.context.changeInstanceId;
+  const pending = pendingArchivePath(path.join(root, '.xirang', 'changes', 'archive', '2000-01-01-demo'));
+  await fs.mkdir(path.dirname(pending), { recursive: true });
+  await fs.writeFile(pending, '');
+
+  const current = await status();
+  expect(current.assignments).toMatchObject([{ assignmentId: assignment.assignmentId, status: 'created' }]);
+  expect(current.gaps.some((gap: string) => gap.includes('Exchange'))).toBe(false);
+  const opened = await query(open(assignment.assignmentId), root);
+  expect(opened.context).toMatchObject({ changeInstanceId: instanceId, assignmentId: assignment.assignmentId });
+});
+
+it.each([
+  { isolation: false, label: 'before the isolation record is written' },
+  { isolation: true, label: 'after the isolation record is written' },
+])('rejects legacy Exchange initialization when only implementation history is pending ($label)', async ({ isolation }) => {
+  const worktree = path.join(temp, 'pending implementation history');
+  await git(['worktree', 'add', '-qb', `pending-${isolation}`, worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  await fs.unlink(identityFile);
+  if (isolation) {
+    await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
   }
-  await git(['worktree', 'remove', other]);
+
+  const pending = pendingArchivePath(path.join(impl, '.xirang', 'changes', 'archive', '2000-01-01-demo'));
+  await fs.mkdir(path.dirname(pending), { recursive: true });
+  await fs.writeFile(pending, '');
+  const args = ['quality', 'baseline', 'demo', '--base', base, '--include-dirty'];
+  if (!isolation) args.push('--exchange-root', root);
+  const result = await run(args);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Uncertain archive history');
+  await expect(fs.stat(identityFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(root, '.xirang', 'exchange', 'demo', '.owner'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+}, 30000);
+
+it.each(['delivered', 'abandoned'] as const)('rejects old local data inside an unowned %s receipt marker', async mode => {
+  await fs.unlink(path.join(impl, dir, '.change-instance-id'));
+  const receipt = path.join(root, '.xirang', 'changes', 'archive', ...(mode === 'abandoned' ? ['abandoned'] : []), '2000-01-01-demo');
+  await fs.mkdir(receipt, { recursive: true });
+  const marker = path.join(exchange, `.after-${mode}-2000-01-01`);
+  const evidence = path.join(marker, 'old-evidence.md');
+  await fs.mkdir(marker, { recursive: true });
+  await fs.writeFile(evidence, 'unowned receipt data');
+
+  const result = await run(['quality', 'baseline', 'demo', '--base', base, '--include-dirty']);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Cannot attribute existing Exchange');
+  await expect(fs.stat(path.join(impl, dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(exchange, '.owner'))).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await fs.readFile(evidence, 'utf8')).toBe('unowned receipt data');
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('preserves ambiguous Exchange material when a legacy Change cannot be attributed', async () => {
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  const evidence = path.join(exchange, 'legacy-evidence.md');
+  await fs.unlink(identityFile);
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(path.join(path.dirname(exchange), '.gitignore'), '/*\n');
+  await fs.writeFile(evidence, 'unowned legacy evidence');
+
+  const result = await run(['quality', 'baseline', 'demo', '--base', base]);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Cannot attribute existing Exchange');
+  await expect(fs.stat(identityFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await fs.readFile(evidence, 'utf8')).toBe('unowned legacy evidence');
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('keeps a detached opinion at its own commit and imports it only from the implementation worktree', async () => {
+  const worktree = path.join(temp, '实施');
+  await git(['worktree', 'add', '-qb', 'implementation', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  const partial = await start(goal + goal.slice(9).replace('G1', 'G2').replace('[x]', '[ ]') + pending);
+  const detached = path.join(temp, 'review');
+  await git(['worktree', 'add', '-q', '--detach', detached, partial]);
+  await fs.writeFile(path.join(impl, 'later.ts'), 'implementation');
+  const head = await commit('implement');
+  await fs.writeFile(path.join(impl, 'outside file'), 'work');
+  expect(await query(['workspace', 'changed-files', 'demo'])).toEqual(expect.arrayContaining(['carried.ts', 'later.ts', 'outside file']));
+  await expect(assign(full)).rejects.toThrow(/outside file/);
+  await expect(assign({ ...early, goals: ['G2'] }, detached)).rejects.toThrow(/G2/);
+  const result = await assign(early, detached);
+  expect(result.location).toBe(path.join(exchange, '1'));
+  expect((await query(open(1), root)).context).toMatchObject({ checkoutRoot: detached, commit: partial, baseline: { checkoutRoot: impl } });
+  await opinion(1, { targets });
+  await fs.unlink(path.join(impl, 'outside file'));
+  const before = await fs.readFile(path.join(impl, quality));
+  await git(['switch', '-qc', 'other']);
+  for (const cwd of [impl, detached]) expect((await run(submit(1), cwd)).exitCode).toBe(1);
+  await git(['switch', '-q', 'implementation']);
+  await fs.appendFile(path.join(detached, quality), '\n');
+  expect((await run(submit(1))).stderr).toContain('.quality.json');
+  await git(['restore', quality], detached);
+  await git(['switch', '--detach', head], detached);
+  expect((await run(submit(1))).stderr).toContain('HEAD changed');
+  expect(await fs.readFile(path.join(impl, quality))).toEqual(before);
+  await git(['switch', '--detach', partial], detached);
+  await query(submit(1));
+  await git(['worktree', 'remove', detached]);
+  await query(submit(1));
+  expect((await status()).reviews).toMatchObject([{ commit: partial, reviewKind: 'early-partial' }]);
+  expect((await assign({ ...full, gaps: ['Account unavailable'] })).context.commit).toBe(head);
+}, 30000);
+
+it('rejects early Review open and import when implementation identity is missing or conflicts', async () => {
+  const worktree = path.join(temp, 'identity implementation');
+  await git(['worktree', 'add', '-qb', 'identity-implementation', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  const partial = await start();
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  const originalIdentity = await fs.readFile(identityFile, 'utf8');
+  const detached = path.join(temp, 'identity review');
+  await git(['worktree', 'add', '-q', '--detach', detached, partial]);
+  for (const identity of [undefined, '33333333-3333-4333-8333-333333333333']) {
+    if (identity === undefined) await fs.unlink(identityFile);
+    else await fs.writeFile(identityFile, `${identity}\n`);
+    await expect(assign(early, detached)).rejects.toThrow(/Implementation Change identity mismatch/);
+    await fs.writeFile(identityFile, originalIdentity);
+  }
+  await expect(fs.stat(path.join(exchange, '1'))).rejects.toMatchObject({ code: 'ENOENT' });
+  const assignment = await assign(early, detached);
+  await opinion(assignment.assignmentId, { targets });
+
+  const qualityFile = path.join(impl, quality);
+  const originalQuality = await fs.readFile(qualityFile);
+  const outcomes: Array<{ openRejected: boolean; importRejected: boolean; importedReviews: number }> = [];
+  for (const identity of [undefined, '33333333-3333-4333-8333-333333333333']) {
+    if (identity === undefined) await fs.unlink(identityFile);
+    else await fs.writeFile(identityFile, `${identity}\n`);
+
+    const opened = await run(open(assignment.assignmentId), root);
+    const imported = await run(submit(assignment.assignmentId));
+    const record = JSON.parse(await fs.readFile(qualityFile, 'utf8'));
+    outcomes.push({ openRejected: opened.exitCode !== 0, importRejected: imported.exitCode !== 0, importedReviews: record.reviews.length });
+    await fs.writeFile(qualityFile, originalQuality);
+  }
+  await fs.writeFile(identityFile, originalIdentity);
+
+  expect(outcomes).toEqual([
+    { openRejected: true, importRejected: true, importedReviews: 0 },
+    { openRejected: true, importRejected: true, importedReviews: 0 },
+  ]);
+  expect((await query(open(assignment.assignmentId), root)).context).toMatchObject({ changeInstanceId: originalIdentity.trim() });
+  await query(submit(assignment.assignmentId));
+  expect((await status()).reviews).toMatchObject([{ assignmentId: assignment.assignmentId, reviewKind: 'early-partial' }]);
+}, 30000);
+
+it('imports groups out of order and preserves their associations on cross-commit assessment and retry', async () => {
+  const first = await start(goal + goal.slice(9).replace('G1', 'G2') + pending);
+  const group = { reviewKind: 'full', scope: 'group' };
+  await assign({ ...group, goals: ['G1'] });
+  await assign({ ...group, goals: ['G2'] });
+  expect((await status()).assignments.map((a: { status: string }) => a.status)).toEqual(['created', 'created']);
+  const secondTargets = [{ ...targets[0], target: 'G2' }];
+  await opinion(2, { targets: secondTargets });
+  await opinion(1, { targets: [{ ...targets[0], risk: ' ' }] });
+  expect((await status()).assignments[0].status).toBe('delivered');
+  await query(submit(2));
+  const rejected = await run(submit(1));
+  expect(rejected.exitCode).toBe(2);
+  expect(JSON.parse(rejected.stderr)).toMatchObject({ code: 'INVALID_INPUT', diagnostics: [{ path: 'targets.0.risk', fix: expect.any(String) }] });
+  await opinion(1, { targets });
+  await query(submit(1));
+  const working = await query(['status', '--change', 'demo']);
+  expect(working).toMatchObject({ state: 'ready', requiredCorrections: { remaining: 1 }, quality: { reviews: [
+    { assignmentId: 2, overall: false, commit: first }, { assignmentId: 1, overall: false, commit: first },
+  ] } });
+  await fs.writeFile(path.join(impl, 'fix.ts'), 'fixed');
+  const fixed = await commit('correct');
+  const assessment = { reviewKind: 'full', scope: 'overall', references: [1, 2] };
+  await assign(assessment);
+  expect((await query(open(3))).related).toMatchObject([{ context: { commit: first } }, { context: { commit: first } }]);
+  await opinion(3, { overall });
+  await query(submit(3));
+  await git(['commit', '-qam', 'advance']);
+  await opinion(1, { targets: [Object.fromEntries(Object.entries(targets[0]).reverse())] });
+  const file = path.join(impl, quality);
+  const original = await fs.readFile(file);
+  await query(submit(1));
+  await opinion(1, { targets: [{ ...targets[0], evidence: 'different' }] });
+  expect((await run(submit(1))).stderr).toContain('ASSIGNMENT_CONFLICT');
+  expect(await fs.readFile(file)).toEqual(original);
+  await fs.rm(exchange, { recursive: true });
+  const history = await status();
+  expect(history.record.reviews).toMatchObject([{ opinion: { targets: secondTargets } }, { opinion: { targets } }, { context: { commit: fixed }, opinion: { overall } }]);
+  expect(history.gaps).toHaveLength(3);
+  expect((await assign({ reviewKind: 'reassessment', subject: 'retry', basis: 'Changed code' })).assignmentId).toBe(4);
+  await opinion(4, { reassessment: { subject: 'retry', ...overall } });
+  await query(submit(4));
+}, 30000);
+
+it('assigns from one again when the previous Change closed and its Exchange moved', async () => {
+  await start();
+  await fs.writeFile(path.join(impl, '.xirang', 'config.yaml'), 'extensions: []\n');
+  await commit('no extensions');
+  await assign(full);
+  const first = await query(['archive', 'demo', '--abandon', '--yes']);
+  const previous = path.join(path.dirname(exchange), 'archive', path.basename(first.archive), '1', 'context.json');
+  const saved = await fs.readFile(previous);
+  await commit('close first change');
+  const created = await runCLI(['new', 'change', 'demo'], { cwd: impl, env: { XDG_CONFIG_HOME: temp } });
+  expect(created.exitCode, created.stderr).toBe(0);
+  await start();
+  const fresh = await assign(full);
+  expect(fresh.assignmentId).toBe(1);
+  expect((await query(open(1))).context).toEqual(fresh.context);
+  expect((await status()).gaps).toEqual([]);
+  await opinion(1, { targets, overall });
+  await query(submit(1));
+  expect((await status()).reviews).toMatchObject([{ assignmentId: 1, commit: fresh.context.commit }]);
+  expect(await fs.readFile(previous)).toEqual(saved);
+  expect(saved).not.toEqual(await fs.readFile(fresh.contextPath));
+}, 20000);
+
+it('reserves one namespace for concurrent Review and Opt and leaves interrupted numbers unused', async () => {
+  await start();
+  const both = await Promise.all([assign(full), assign({ readOnly: false })]);
+  expect(both.map(a => a.assignmentId).sort()).toEqual([1, 2]);
+  await fs.mkdir(path.join(exchange, '3'));
+  expect((await assign(full)).assignmentId).toBe(4);
+  expect((await status()).assignments).toHaveLength(3);
+  expect((await run(open(3))).exitCode).toBe(1);
+  expect((await run(open(both[0].assignmentId, 'opt'))).exitCode).toBe(1);
+}, 20000);
+
+it('uses the submitted formation and checks the entire task file and the evidence at creation', async () => {
+  await start(Buffer.concat([Buffer.from(goal + pending), Buffer.from([255])]));
+  await expect(assign(full)).rejects.toThrow(/UTF-8/);
+  await fs.writeFile(path.join(impl, tasks), goal.replace('Business Logic', 'Missing'));
+  await commit('unknown reference');
+  await expect(assign(full)).rejects.toThrow(/Missing/);
+  await fs.writeFile(path.join(impl, tasks), goal + '  - [ ] hidden pending\n');
+  await commit('pending child');
+  await expect(assign(full)).rejects.toThrow(/pending subtask/);
+  await fs.writeFile(path.join(impl, tasks), goal.replace('[x]', '[-]').replace('Business Logic', 'Withdrawn') + '  - Skip: Cancelled.\n');
+  await commit('historical reference');
+  await assign(full);
+  await fs.rm(path.join(exchange, '1'), { recursive: true });
+  await fs.writeFile(path.join(impl, tasks), pending);
+  await commit('only corrections');
+  await expect(assign(full)).rejects.toThrow(/Goals/);
+  await fs.writeFile(path.join(impl, dir, '.xirang.yaml'), 'formation: implementation-first\n');
+  await expect(assign(full)).rejects.toThrow(/uncommitted/);
+  const commitId = await commit('mark Snack');
+  const evidence = { path: 'actual.log', commit: commitId, description: 'Test output' };
+  await expect(assign({ ...full, evidence: [evidence] })).rejects.toThrow(/evidence/);
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(path.join(exchange, 'actual.log'), 'real output');
+  await expect(assign({ ...full, evidence: [{ ...evidence, commit: '0'.repeat(40) }] })).rejects.toThrow();
+  await expect(assign({ ...full, evidence: [{ ...evidence, path: '../.gitignore' }] })).rejects.toThrow();
+  const assigned = await assign({ ...full, evidence: [evidence], gaps: ['Hardware check'] });
+  expect(assigned.context.assignment).toMatchObject({ evidence: [evidence], gaps: ['Hardware check'] });
+  await opinion(1, { targets, overall });
+  await query(submit(1));
+  await fs.rm(path.join(impl, tasks));
+  await commit('no tasks');
+  await expect(assign({ reviewKind: 'full', scope: 'group', goals: ['G1'] })).rejects.toThrow(/G1/);
+  await assign(full);
+  await git(['commit', '--allow-empty', '-qm', 'later']);
+  await opinion(2, { targets, overall });
+  expect((await run(submit(2))).stderr).toContain('HEAD changed');
+}, 30000);
+
+it('keeps Review history out of the Optimizer related-delivery context', async () => {
+  await start();
+  const review = await assign(full);
+  await opinion(review.assignmentId, { targets, overall });
+  await query(submit(review.assignmentId));
+  expect(await query(['workspace', 'changed-files', 'demo'])).toContain('.xirang/changes/demo/.quality.json');
+
+  const firstOpt = await assign({ readOnly: false });
+  expect((await query(open(firstOpt.assignmentId, 'opt'))).related).toEqual([]);
+  await opinion(firstOpt.assignmentId, { changes: [], verification: 'Inspected the current behavior', recommendation: 'Stop' });
+  await query(submit(firstOpt.assignmentId, 'opt'));
+
+  const secondOpt = await assign({ readOnly: true });
+  const context = await query(open(secondOpt.assignmentId, 'opt'));
+  expect(context.related).toHaveLength(1);
+  expect(context.related[0].context).toMatchObject({ assignmentId: firstOpt.assignmentId, role: 'opt' });
+}, 30000);
+
+it('keeps unrelated branches and dirty work outside Opt imports, and records an empty improvement delivery', async () => {
+  const startCommit = await start();
+  const { assignmentId } = await assign({ readOnly: false });
+  const read = open(assignmentId, 'opt');
+  await git(['switch', '-qc', 'wrong']);
+  expect((await run([...read, '--resume'])).exitCode).toBe(1);
   await git(['switch', '-q', 'demo']);
-  await submit(reviewContext);
+  const other = await git(['commit-tree', 'HEAD^{tree}', '-p', base, '-m', 'unrelated']);
+  await git(['update-ref', 'HEAD', other]);
+  expect((await run([...read, '--resume'])).stderr).toContain('GIT_ANCESTRY_CHECK_FAILED');
+  await git(['update-ref', 'HEAD', startCommit]);
+  const file = path.join(impl, 'unrelated');
+  await fs.writeFile(file, 'keep');
+  expect((await run(read)).exitCode).toBe(1);
+  expect((await query([...read, '--resume'])).dirty).toContain('unrelated');
+  await opinion(assignmentId, { changes: [], attempts: ['Reverted'], verification: 'Compared output', recommendation: 'Stop' });
+  expect((await run(submit(assignmentId, 'opt'))).stderr).toContain('unrelated');
+  expect(await fs.readFile(file, 'utf8')).toBe('keep');
+  await fs.rm(file);
+  await query(submit(assignmentId, 'opt'));
+  expect((await status()).record.opt).toMatchObject({ disposition: 'delivered', opinions: [{
+    context: { commit: startCommit, assignment: { readOnly: false } }, resultCommit: startCommit, opinion: { changes: [], attempts: ['Reverted'] },
+  }] });
+}, 15000);
+
+it('resumes a single Opt across commits and dirty paths and binds each improvement to the original interval', async () => {
+  const startCommit = await start();
+  const opt = await assign({ readOnly: false, scope: 'helpers' });
+  const original = await fs.readFile(opt.contextPath);
+  const read = open(1, 'opt');
+  const resume = [...read, '--resume'];
+  await fs.writeFile(path.join(impl, 'A'), 'improve');
+  const first = await commit('A');
+  await fs.writeFile(path.join(impl, 'B'), 'staged');
+  await git(['add', 'B']);
+  await fs.appendFile(path.join(impl, 'carried.ts'), 'unstaged');
+  await fs.writeFile(path.join(impl, 'D'), 'untracked');
+  expect((await run(read)).exitCode).toBe(1);
+  expect(await query(resume)).toMatchObject({ context: { assignmentId: 1, commit: startCommit }, head: first,
+    dirty: expect.arrayContaining(['B', 'carried.ts', 'D']) });
+  expect(await fs.readFile(opt.contextPath)).toEqual(original);
+  const last = await commit('B');
+  const change = { commit: first, improvement: 'reuse', files: ['A'], benefit: 'less work', impact: 'same output' };
+  const result = { verification: 'Checked CLI', recommendation: 'retain' };
+  for (const commits of [[first, first], [startCommit], [base]]) {
+    await opinion(1, { ...result, changes: commits.map(commit => ({ ...change, commit })) });
+    expect((await run(submit(1, 'opt'))).exitCode).toBe(1);
+  }
+  await opinion(1, { ...result, changes: [change, { ...change, commit: last, files: ['B'] }] });
+  expect((await run(resume)).exitCode).toBe(1);
+  await query(submit(1, 'opt'));
+  await fs.rm(opt.deliveryPath);
+  expect((await run(resume)).exitCode).toBe(1);
+  await assign({ readOnly: true });
+  expect((await query(open(2, 'opt'))).related).toHaveLength(1);
+  await opinion(2, { opportunities: [], recommendation: 'Done' });
+  await query(submit(2, 'opt'));
+  expect((await run(['quality', 'opt', 'demo', '--not-performed', '--reason', 'None'])).exitCode).toBe(1);
+  expect((await status()).opt.opinions).toMatchObject([{ baseCommit: startCommit, resultCommit: last }, { baseCommit: last, resultCommit: last }]);
+  await assign({ readOnly: true });
+  await git(['commit', '--allow-empty', '-qm', 'advance']);
+  expect((await run([...open(3, 'opt'), '--resume'])).exitCode).toBe(1);
+  await query(submit(2, 'opt'));
+  expect((await status()).opt.opinions[1].resultCommit).toBe(last);
 }, 30000);
-
-it('rejects undecodable tasks before assigning or recording regular and early Review', async () => {
-  await run(['quality', 'baseline', 'demo']);
-  await commitTasks(goal);
-  const { reviewContext } = JSON.parse((await run(full())).stdout);
-  const damaged = Buffer.from(goal.replace('Check test.', '\xff'), 'latin1');
-  await commitTasks(damaged);
-  const commit = (await git(['rev-parse', 'HEAD'])).stdout.trim();
-  const detached = path.join(temporary, 'early');
-  await git(['worktree', 'add', '-q', '--detach', detached]);
-  const expected = expect.objectContaining({ stderr: expect.stringMatching(/repair-templates.*tasks.md/) });
-  await expect(run(full())).rejects.toEqual(expected);
-  await expect(run([...review, '--kind', 'incremental', '--project-root', detached, '--early-partial', '--goals', 'G1'], detached)).rejects.toEqual(expected);
-  const before = await fs.readFile(path.join(root, quality));
-  await expect(submit({ ...reviewContext, commit })).rejects.toEqual(expected);
-  expect(await fs.readFile(path.join(root, quality))).toEqual(before);
-  await commitTasks('');
-  await expect(run(full())).rejects.toThrow(/Template:/);
-}, 30000);
-
-it('uses the detached commit for selection and writeback even after integration has its own open correction', async () => {
-  await run(['quality', 'baseline', 'demo']);
-  const pending = goal + goal.slice(goal.indexOf('- [x]')).replace('[x] G1', '[ ] G2');
-  const correction = '\n## Required Corrections\n\n- [ ] R1: Check inputs\n';
-  await commitTasks(pending);
-  await expect(run(full())).rejects.toThrow(/G2/);
-  const detached = path.join(temporary, 'independent');
-  await git(['worktree', 'add', '-q', '--detach', detached]);
-  await commitTasks(pending + correction.replace('[ ] R1', '[x] R1'), detached);
-  const early = [...review, '--project-root', detached, '--kind', 'incremental', '--early-partial'];
-  await expect(run(early, detached)).rejects.toThrow(/goals/);
-  await expect(run([...early, '--goals', 'G2'], detached)).rejects.toThrow(/G2/);
-  const selected = [...early, '--goals', 'G1'];
-  const { reviewContext } = JSON.parse((await run(selected, detached)).stdout);
-  expect(reviewContext).toMatchObject({ earlyPartial: true, goals: ['G1'], projectRoot: await fs.realpath(detached) });
-  await commitTasks(goal + correction);
-  await expect(run(full())).rejects.toThrow(/R1/);
-  const recheck = [...review, '--context', JSON.stringify(reviewContext)];
-  await run(recheck, detached);
-  await expect(run(recheck, root)).rejects.toThrow(/checkout/);
-  await submit(reviewContext);
-  const stored = await fs.readFile(path.join(root, quality), 'utf8');
-  expect(JSON.parse(stored).reviews).toMatchObject([{ reviewContext }]);
-  await git(['commit', '--allow-empty', '-qm', 'moved'], detached);
-  await expect(run(recheck, detached)).rejects.toThrow(/commit/);
-  await expect(submit(reviewContext)).rejects.toThrow(/commit/);
-  await commitTasks(goal + correction, detached);
-  await expect(run(selected, detached)).rejects.toThrow(/R1/);
-  expect(await fs.readFile(path.join(root, quality), 'utf8')).toBe(stored);
-}, 60000);
-
-it('distinguishes missing tasks from an explicit implementation-first assignment and rechecks Opt start', async () => {
-  const { baseCommit } = JSON.parse((await run(['quality', 'baseline', 'demo'])).stdout);
-  await git(['add', '.']);
-  await git(['commit', '-qm', 'snack']);
-  await expect(run(full())).rejects.toThrow(/tasks.md/);
-  const { reviewContext } = JSON.parse((await run([...full(), '--implementation-first'])).stdout);
-  await expect(run([...full(), '--context', JSON.stringify(reviewContext)])).rejects.toThrow();
-  const opt = ['workspace', 'opt-check', 'demo'];
-  const assign = [...opt, '--project-root', root, '--reviewed-commit', reviewContext.commit];
-  await expect(run(assign)).rejects.toThrow();
-  await submit(reviewContext);
-  const context = JSON.parse((await run(assign)).stdout);
-  expect(context).toEqual({ change: 'demo', baseCommit, projectRoot: await fs.realpath(root),
-    reviewedCommit: reviewContext.commit, commit: reviewContext.commit });
-  const repeat = [...opt, '--context', JSON.stringify(context)];
-  await run(repeat);
-  await commitTasks(goal);
-  await expect(run(repeat)).rejects.toThrow(/commit/);
-  await expect(run([...full(), '--implementation-first'])).rejects.toThrow(/tasks.md/);
-}, 60000);

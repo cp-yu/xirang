@@ -70,16 +70,11 @@ Delta sync SHALL 只重写 Semantic Delta 实际影响的存储单元。
 
 ### Section: Sync 失败完整回滚
 
-CLI SHALL 在默认或 quick 交付的同次调用中对模型写入与归档移动共同处理失败。移动失败时撤回本次模型写入并保留活动 Change。此保证不包括进程终止后的恢复；放弃只移动 Change，不应用或回退模型。
+CLI SHALL 在交付的同次调用中对模型写入与正式归档移动共同处理失败。正式移动失败时撤回本次模型写入并保留活动 Change。此保证不包括进程终止后的恢复。放弃只封存 Change 和绑定 Record，保持正式模型。正式归档成功后，原始工作区本次 Exchange 的独立移动或容量统计失败只产生警告。
 
 ### Section: 持久化验证证据
 
-Deterministic Operations SHALL 持久化 Verify 与 Change Closure 使用的可复现验证证据。
-
-- **Closure 检查验证入口**
-
-  - Change 请求进入 Closure
-  - CLI 提供已持久化证据供入口判断
+Deterministic Operations SHALL 为委派建立本地上下文，核对工作区、实际提交与引用，按 Change 互斥、原子地保留实施基线与逐次委派的正式交付事实。查询区分形成缺口、任务进度、已交付文件和已导入记录。CLI 为 Agent 提供证据，不从评价或提交关系判定能否推进。
 
 ### Section: 序列化是 IR 的确定性函数
 
@@ -240,7 +235,7 @@ Deterministic Operations SHALL 从当前 Semantic Model 与 Change 的四分区 
 - **获取稳定 Change 列表 JSON**
 
   - 用户或 Agent 运行 `xirang list --json`
-  - CLI 返回 `{ changes: [...] }` envelope，每项保留 `name`、task、last-modified、status 与 freshness information，并增加 compiler-derived `title` 和 `deltaCount`
+  - CLI 返回 `{ changes: [...] }` envelope，每项保留 `name`、task、last-modified、status 与 Quality 记录可用性，并增加 compiler-derived `title` 和 `deltaCount`
 
 - **获取详细 Change 文本列表**
 

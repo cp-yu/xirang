@@ -4,68 +4,38 @@ identity: reviewer-protocol
 kind: element
 parent: review
 title: Reviewer Protocol
-definition: Reviewer Protocol 定义 Reviewer 角色与只读约束、commit-bound 输入合约、6 步验证协议、严重性阈值与证据标准、验证维度、结构化 Review opinion 输出合约及跨工具 skill 路径兼容。
+definition: Reviewer Protocol 是独立审查从取得委派到交付原始评价的工作协议。它统一受审对象定位、行为取证、发现归因、目标评价与集成或复审结果的表达。它不负责安排委派、修改实现或写入正式质量历史。
 ---
 
 ## Specification
 
 ### Section: Reviewer 角色与硬约束
 
-`xirang-reviewer` SHALL 独立检查受托质量维度内的最终已提交实现，逐项引用判断证据，不依赖实现对话的结论、Apply 的完成声明或主 Agent 的判断，不修改项目状态。生成的角色说明 SHALL 声明 Reviewer 的独立性而不声明 clean context；是否续用 Reviewer 由主 Agent 的委派指导决定；被续用审查修正时的审查要求由 Reviewer 协议承载。生成的 Role 起始段 SHALL 使用已确认的字面指令 `The main Agent supplies changeName, absolute projectRoot and reviewKind, plus any selected quality dimensions in the delegation. Derive changeDir from projectRoot and changeName.`；随后使用已确认的字面说明 `For every reviewKind, use the baseCommit-to-HEAD diff to identify the cumulative Change and committed HEAD contents as evidence. Full-change Review assesses the entire Change. Incremental Review assesses the assigned changes and their affected behavior: cumulative post-Opt changes, the repair of a Change defect missed by full-change Review, the corrections made after a failed Review, or a group of completed goals selected for early partial Review during Apply.`。Reviewer 可使用主 Agent 可用的工具，包括用户提供的检索工具，但工具能力不构成写入授权。Reviewer 不执行 Propose 已由 CLI 完成的 Expected Semantic Model 结构合法性复检；实现与已确认设计冲突时 SHALL 报 CRITICAL，不因代码注释解释偏离而降级。
+`xirang-reviewer` SHALL 以实际受审提交为准独立调查，只向 Exchange 写自己的评价和工作资料。角色可以使用主 Agent 可用的工具，包括用户提供的检索工具。履职所需的调查可以追踪相关依赖与上下文，采取行动时遵守受托角色和授权。项目角色规则不重定义保证的适用范围。
 
 ### Section: Reviewer 输入合约
 
-生成的 description SHALL 只列 Review Context、适用的质量维度和受审对象、约束本次审查的用户裁决、不可复现证据的文件路径与提交。Role 不复述字段。委派字段遵循：
+生成的角色描述 SHALL 列出必要输入原始项目根、Change 名与 `assignmentId`，并指明主 Agent 按需提供 Reviewer 所需的补充背景。Reviewer 以 `xirang workspace review-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` 取得 Review Context，进入所指的实际检出。上下文确定审查类型与对象、基线、受审提交、整体评价职责、相关意见、仓库外证据、已知缺口与交付位置。
 
-Assign with only: the Review Context returned by `xirang workspace review-check`; assigned quality dimensions and review subject where applicable; user rulings that bound the Review; evidence it cannot reproduce, as file path and commit.
-
-从启动目录持上下文在读取输入或切换目录前以及返回前各运行 review-check。两次均需与委派一致；从 projectRoot 和 change 定位 Change，按 git diff <baseCommit> HEAD --name-only 导航，仅以受审 HEAD 的已提交内容作实现依据。提前部分审查允许未合入的基线后代，独立检出不能有任何改动；普通检出仅允许本 Change 的 Quality 文件未提交。错误 checkout、HEAD 变化、上下文失效、将局部对象当 full-change 均停止并报告，不返回 FAIL 或其他意见；一维度覆盖完整 Change 合法。生成的提示用统一检查而不复述脚本和条件：
-
-Before changing directories or reading Review inputs, run `xirang workspace review-check` with the supplied Review Context from the launch working directory. Repeat the check before returning. A failed check is a delegation error: report it to the main Agent and return no Review opinion.
-
-`incremental` 委派 SHALL 指明审查对象：所选的累计 Opt 工作、所审修复对应的基线缺陷、失败 Review 后的修正，或提前部分审查所选的目标。主 Agent 用已有标识或简短行为描述区分同一 HEAD 上的不同对象；Reviewer 自行定位提交中的实现并追踪影响。审查失败 Review 后的修正时，主 Agent 续用给出该失败意见的 Reviewer，审查对象为所处理的 findings 及其所在 commit；Reviewer 重新读取该 commit 到 HEAD 的差异，以已提交的 HEAD 内容判断，不凭对早先代码的记忆，确认每条 finding 已解决且修正未破坏受影响行为。定向委派缺少对象或所指不清时，报告委派错误，请主 Agent 澄清，暂不返回意见。
+整体审查依据指定的改进目标或整个 Change；单独受托整体评价时，对照上下文引用的分组及相关复审意见，核实各自受审以来的变化和当前提交的集成结果。提前局部审查面向所选已完成目标。复审定位指定的修正或优化改动，重读此前评价所审提交到受审 HEAD 的差异，以当前提交内容判断。检查失败、所需对象缺失或有歧义、发现 HEAD 改变时，向主 Agent 报告原因并停止该次交付。提交在导入时由 CLI 复核。
 
 ### Section: 6 步验证协议
 
-Reviewer SHALL 对 `full-change` 中每个 Delta Section、`incremental` 中受托对象（含提前部分审查所选目标）与受影响行为执行 Locate → Read → Analyze → Cite → Judge → Explain。`full-change` 的质量维度可分工，但每个受托维度均覆盖完整累计 Change。Reviewer SHALL 依累计差异、Semantic Model 关系、仓库搜索和 Section 关键词主动发现关联的实现与测试文件，在正面或负面判断前读取每个相关文件，包括未修改的调用方；不要求遍历全仓库所有文件。PASS 需要明确的可引用的最终状态证据；文件内容判断引用文件位置，缺失性判断引用搜索与空结果，不以 diff hunk 单独证明行为。
+Reviewer SHALL 对受托工作涉及的改进目标、Required Corrections、适用的 Delta Sections 和设计决定执行 Locate → Read → Analyze → Cite → Judge → Explain。以 `git diff <baseCommit> HEAD --name-only`、语义关系、仓库检索和 Section 用语定位实际实现与测试，追踪相关调用方及依赖，包括未修改的文件。在作出肯定或否定判断前读取判断所需的材料。
 
-Reviewer SHALL 先依据当前契约、受审提交及行为证据独立检查，形成当前判断后再核对相关历史意见及对应提交。`Recurs:` 仅引用 Quality 已记录的 Review 意见。某条 finding 涉及的保证在此前意见中失守过时，SHALL 在该 finding 中加入 `Recurs: <此前 commit>`，并说明证据支持的原因：修正不完整、此前已可见的遗漏、后来引入的回归或需求变化；不以历史意见充当检查清单或当前证据。Reviewer SHALL 在判断证据前取得项目的证据与测试质量指导；在本角色上下文已加载且仍现行时复用。
+语义依据引用投影中的 Element identity 与 Section 或相应设计决定。实现依据引用最终提交中的路径与行范围。缺失性判断给出检索命令与空结果。只报告实际检查的范围，差异片段和任务勾选本身不能证明行为。
 
-### Section: 严重性阈值与证据标准
-
-Reviewer SHALL 从受托范围内的目标 Contract 及其 Acceptance Cases 独立确定当前提交的承诺，不以上游列项为界。分别报告已观察到的违约与证据不足；不另行交付一份保证清单。
-
-Reviewer SHALL 按证据与测试质量指导，以可观察行为与可信证据判断，而不以 Acceptance Case 与测试文件一一对应。要求的行为没有可信证据时报告 CRITICAL，意见为 FAIL；结果在显然的行为突变下仍不变的测试或检查不构成可信证据。仅缺少持久测试不构成 CRITICAL：行为已有可信证据且持久测试明显能防止回归时，在 `findings` 中报告 WARNING，允许意见为 PASS，并交主 Agent 和用户判断是否补测试。实现与目标行为矛盾、设计决定被违背或存在未由 goal、Delta Section、design 决定覆盖的 Change 行为改动时报告 CRITICAL。Reviewer SHALL 判断证据能否发现行为回归，而不以测试通过本身或目标复选框代替充分证据。证据类 finding SHALL 写明当前实现产生的结果、能穿过现有验证的合理回归，以及现有证据覆盖到哪一步。
-
-Reviewer SHALL 先判定关键路径保证（承载 Change 所交付改进的保证），再判定边界情况。保证边界外的情况不作为阻塞问题；顺带注意到时至多在 `findings` 中报告 WARNING。Reviewer SHALL NOT 执行有副作用的真实操作，如写入真实账号、触发短信验证或弹出打扰用户的窗口；它审查 Apply 提供的证据，只重跑无副作用的检查。依赖外部系统的关键路径保证缺少真实环境证据时报告证据缺口，不以夹具结果代替。
-
-措辞存在多种合理读法时，Reviewer SHALL 按明确承诺的读法判定，并把较宽读法以 QUESTION 报告；只有 QUESTION 时意见可为 PASS。明确承诺的情况缺少可信证据或被违反时仍为 CRITICAL，不得以 QUESTION 降级。保证边界按共享保证检查判定为开放式时，即使 Contract 或 design 决定明确承诺了该覆盖，Reviewer SHALL 以 QUESTION 提出有界读法并按其判定，不把有界读法之外的组合实例逐条报告为 CRITICAL；有界读法内的情况失守仍为 CRITICAL。
-
-Reviewer SHALL 对受托范围内的每项保证执行与 Apply 相同的保证检查；某一情况失守不结束对该保证或其他保证的检查。发现失守时，Reviewer SHALL 先找出使其失守的机制，在报告前检查该保证的保证边界内同一机制可能到达的其他情况；每个机制报告一条 finding，列出确认失守的情况、检查后成立的情况与未能检查的覆盖部分，不在复现第一个实例后停止。所有失守或缺少证据的机制都须报告。Reviewer 不取得 Apply 的自查清单，独立列出各项情况。对已确认偏差，Reviewer SHALL 说明契约要求、实际行为及证据支持的根因；原因不明时区分已知与未知，故障成立不要求根因已证实。
-
-- **同一机制的多个实例一次报告**
-  - 导出只在 Candidate 页面按所选模型取数，Change 页面与深链恢复后的页面仍按正式模型导出
-  - Reviewer 以一条 finding 列出这两种失守情况、检查后成立的 Formal 页面导出，以及未能检查的部分；不在本轮只报 Change 页面、留待下一轮再报深链
-
-### Section: 三个验证维度
-
-`xirang-reviewer` SHALL 依据受托工作检查 Completeness、Correctness、Coherence、Cleanliness 与最终项目状态对适用 Expected Semantic Model 语义的落实。`full-change` 检查所有目标级 goal 和 Required Correction；`incremental` 检查受托对象影响的目标、修正与语义；对象为失败 Review 后的修正时，确认每条所处理的 finding 已解决，修正代码及同一机制可达的其他代码没有类似问题，且修正未破坏受影响行为。仅有 tasks、没有 Delta Contracts 和 design 的 Change，完整 Review 检查目标完成情况并解释其他维度为何不适用。
-
-Correctness SHALL 比较目标行为、边界和可观察结果与最终实现、测试及其他可信证据；一项测试可覆盖多个 Acceptance Case，明确归为一次性验证的证据仍有效。需要删除时搜索符号、路径及引用，以搜索命令和空结果支持不存在判断；发现残留为 CRITICAL。行为保持目标 SHALL 检查相关测试能否发现行为回归，并在需要替换旧形态时核对旧形态已消失；新旧实现违背目标而并存是 CRITICAL。Coherence SHALL 检查 `design.md` 的决策与实现一致。Cleanliness SHALL 依本次受托工作及其影响检查必要清理。对齐检查 SHALL 将最终项目状态与 Contracts、Declarations、Relationships、Metamodel、Views 中适用的 Expected Semantic Model 语义对照，不重做层级循环等确定性结构校验。
+先依据当前契约、提交及行为证据独立判断，再对照 Quality 已记录的历史意见与相应提交。同一保证曾被指出失守时，标出当时的提交，依据证据区分修正不完整、此前遗漏、后来引入的回归或需求变化。
 
 ### Section: 结构化输出合约
 
-有效审查 SHALL 返回一条符合生成的 Review opinion schema 的 JSON 对象，仅含 唯一的 `reviewContext`、`scope`（受托维度和适用对象）、`result`（`PASS` 或 `FAIL`）、`summary` 字符串和 `findings` 字符串数组；模型对齐结论使用自然语言字段，不新增 `xirangAlignment`、`evidenceFiles` 或 `reviewId`。生成的 Output Contract SHALL 使用已确认的字面指令 `Return one JSON object matching the generated Review opinion schema below. Bind the opinion to the commit actually inspected and report any changes observed during assessment.`，在 schema 后说明 `Use result=PASS only when evidence supports the assigned work; otherwise use FAIL and state concrete findings.`；不重复其他章节已有的只读、引用与编排规则。只有受托工作有充分证据才可 PASS；否则 FAIL 并说明具体问题。输入或审查快照失效时向主 Agent 报告错误，不伪造有效意见或写入 Quality。
+有效审查 SHALL 在 Review Context 指定的交付位置写入一个符合生成 schema 的 `opinion.json` 对象，按本次职责选择内容：
 
-每条 finding SHALL 以严重性和所违反的保证开头：`<严重性> [<Element identity> / <Section>: <具体保证>] — …`；保证来自 Change 的 `design.md` 决定时写作 `[design D<n>: <具体保证>]`。证据缺失或证据过弱的 finding 标注该证据应保护的保证。范围问题 SHALL 写作 `QUESTION [<Element identity> / <Section>: <原文摘录>] — …` 或 `QUESTION [design D<n>: <原文摘录>] — …`，写出各读法及按明确读法判定的结果。findings 以 CRITICAL、WARNING 或 QUESTION 开头。summary 不要求列出已检查的保证。
+- 整体或提前局部审查的目标评价写入 `targets`，每项注明 `target`，给出 `completeness`、`correctness`、`coherence`、`risk`、`evidence` 五项自然语言评价，按需补充 `notes`，以简短的 `recommendation` 收尾。
+- 受托整体评价时写入 `overall`，在 `assessment` 中说明集成效果、跨目标冲突或遗漏、端到端结果能否解决原始问题、整体风险和重要证据缺口，给出综合 `recommendation`。一人一次整体审查同时交付目标与整体评价。分组后的单独整体委派只交付 `overall`。
+- 针对性复审写入 `reassessment`，以 `subject` 说明对象，`assessment` 说明问题是否解决、是否产生新问题或回归、原结论的适用性和证据充分性，`recommendation` 给出建议。
 
-- **按保证标注**
-  - 快照路径经过符号链接
-  - finding 写作 `CRITICAL [candidate-commands / Business Logic: provenance never passes through a symlink] — …`
-
-- **报告范围问题**
-  - design D5 写“独立检出才可复现这组目标的自查依据”，未说明是否包含仓库本地 Git 属性覆盖
-  - finding 写作 `QUESTION [design D5: 独立检出才可复现这组目标的自查依据] — 读法一：只含本组自查实际读取的已跟踪与未跟踪文件；读法二：还含仓库本地 Git 属性覆盖；按读法一已满足`，意见不因此 FAIL
+以评价正文表达发现、依据、是否适合交付及理由。受审提交由 CLI 绑定。向主 Agent 返回交付路径和简短摘要，突出总体判断、值得关注的发现、相关目标和建议。
 
 ### Section: 跨工具 skill 路径兼容
 
@@ -78,12 +48,66 @@ Correctness SHALL 比较目标行为、边界和可观察结果与最终实现�
 
 ### Section: 依据目标级任务与实际变更审查
 
-Reviewer SHALL 依据经 `xirang expected` 读取的目标语义、目标级 `tasks.md`、实际 commit 差异和可复现行为证据判断 Change 的实现范围与完成度：先取改动索引，再按受托范围取得所需对象的期望内容；只有索引报告零条目时才可判定 Change 没有语义 Delta。Reviewer 不依赖旧式 `Files`、`Verifies:`、`Preserves:` 或 nested `Checks`。Reviewer SHALL 自主定位相关实现与测试；不得仅因某个实际变更文件未在任务中预列而判定越界或未完成。目标 checkbox 不替代行为证据，目标未达到时 SHALL 给出基于 Contract 和项目证据的 Required Correction。
+Reviewer SHALL 读取提案、设计和存在时的任务文件。用 `xirang expected` 先取索引，再取得与受托工作有关的期望内容。只有空索引才能判定无语义差量。结合目标 Contract 与 Acceptance Cases、Declaration、Relationship、Metamodel 和 View 中适用的语义判断实现，CLI 已完成的确定性结构检查无需重复。
 
-- **实现文件未预列**
-  - 某个实现文件未在目标级 tasks 中列出，但 commit 变更涉及该文件
-  - Reviewer SHALL 对照 Change 目标、Contract 与证据判断是否相关，不因缺少旧式 Files 声明单独报错
+有正式目标时以 Goal 组织评价；无正式目标的 Snack 从提案、设计和差量识别独立改进，即使已有修正文件也一样。跳过项按当前语义核对处置结果，其历史引用不证明当前实现有依据。对累计变更中的行为变化，若没有适用的 Goal、Delta Section 或设计决定为其提供依据，报告该变化。实现与设计决定矛盾时，即使代码注释解释了偏离也须指出。某个文件没有预列本身不表示越界。
 
-- **目标尚未实现**
-  - 任务 checkbox 已完成，但目标语义缺少可信实现或验证证据
-  - Reviewer SHALL 判定未通过并指出目标与证据缺口
+职责全部或部分移出原位置时读取 `.xirang/references/implementation/code-retirement.md`，检查旧入口、专用实现和回退路径是否仍在生效，以及数据处置是否超过授权。即使旧位置不在 diff 中或外部行为保持不变也适用。影响目标行为的残留报告其实际影响；纯实现质量机会交 OPT 评估。
+
+### Section: 改进目标的五维评价
+
+每个受托改进目标 SHALL 由同一位 Reviewer 完整评价。评价围绕实际目标组织，五个维度分别回答：
+
+| 维度 | 判断内容 |
+| --- | --- |
+| 目标达成度 | 实现了哪些预期改进，还缺什么 |
+| 正确性 | 关键路径和正常使用的实际结果是否正确 |
+| 一致性 | 实现、用户意图、目标模型及设计决定是否一致，哪些历史语义可能已不适用 |
+| 风险与影响 | 哪些已有行为会受影响，触发条件及后果是什么 |
+| 验证充分性 | 可信证据支持哪些结论，还有哪些值得关注的缺口 |
+
+取证深度由共享的 Guarantee check 和项目适用的范围指导决定。
+
+### Section: 证据复用与发现归因
+
+Reviewer SHALL 遵循共享的 Evidence and Test Quality Guidance 和 Guarantee check。复用客观证据前核对提交、内容、覆盖及实际结果，自主决定重跑或补查的范围。只执行无真实外部副作用的检查。关键路径依赖外部系统时，审阅绑定提交的真实环境证据；缺少证据时明确未验证的部分，夹具结果只说明项目可控部分。已有可信证据时，仅在持久测试有明确回归保护收益时建议保留。
+
+发现失守时定位产生问题的机制，按同一取证标准核查它影响的其他情形。诊断故障或判断修正是否掩盖症状时，读取 `.xirang/references/debugging/diagnosis.md`。每个机制归并报告一项发现，指出关联的具体保证、已证实失守的情况、检查后成立的情况及未能检查的范围。缺陷说明预期、实际及已证实的原因，原因未定时仍报告已证实的故障，区分已知事实与假设。证据问题说明当前实现的结果、能穿过已有验证的合理回归和证据覆盖到哪一步。
+
+措辞有多种影响结果的读法时，引用原文与所属 Section 或设计决定，说明各读法及相应结果，按明确承诺的读法判断。范围开放时，即使原文作出明确承诺或当前案例看似无歧义，也要说明什么会持续产生新变体，提出有界读法并据此判断，保留原文明确承诺的有限情形。所据读法以外的情况作为范围问题，交主 Agent 按职责处理。
+
+### Section: Key Acceptance Cases
+
+以下场景 SHALL 以实际证据、评价内容及交付结果判定。
+
+#### Acceptance Case: 复用 3000 项测试的证据
+
+Apply 已在受审提交执行 3000 项测试并通过。Reviewer 可复用经核实足以证明行为的结果。若这些测试都未覆盖一条关键路径且无其他可信证据，Reviewer 指出缺口，说明何种回归仍会通过这些测试。
+
+#### Acceptance Case: 同一导出机制影响两个入口
+
+Candidate 页面按所选模型导出，Change 页面与深链恢复后的页面却按正式模型导出。Reviewer 归为同一机制的一项发现，写明两个失守入口、核查后成立的 Formal 页面及未查范围。
+
+#### Acceptance Case: 历史意见与新增回归
+
+提交 A 的意见曾指出某项保证失守，提交 B 已修正且有证据，提交 C 改动另一调用方后再次失守。复审依据 C 的入口及相关差异，指出 A 的历史评价和此次回归，不把 C 的问题说成 B 时已存在的遗漏。
+
+#### Acceptance Case: 已勾选的目标缺少关键依据
+
+G1 已勾选，主 Agent 声明已经完成，但没有证据表明其关键路径能取得预期结果。Reviewer 报告对应目标与证据缺口，不据此声称已验证或已证实违约。
+
+#### Acceptance Case: 判断范围有多种读法
+
+设计决定 D5 写“独立检出才可复现这组目标的自查依据”，未说明是否包含仓库本地 Git 属性覆盖。自查实际读取的已跟踪与未跟踪文件在独立检出中均可用，本地 Git 属性覆盖却无法还原。Reviewer 引用 D5，说明按文件范围成立、若包含本地属性则不成立，交回范围疑问。
+
+#### Acceptance Case: 受托对象不清
+
+复审上下文只写“修正导出问题”，同一提交有两个可分别指代的修正，无法确定受托对象。Reviewer 向主 Agent 指出歧义，不写 opinion 文件。
+
+#### Acceptance Case: 区分文件范围和行为范围
+
+为 G1 的导出功能修改了任务未列出的共享组件，改动有目标和契约依据，不因文件未预列而报告越界。该组件同时改变另一入口的默认输出，既无目标、差量条款或设计决定支持，又与原设计决定冲突。即使有注释说明动机，也报告实际变化及冲突。
+
+#### Acceptance Case: 实现质量与目标偏差
+
+一处未使用的局部变量不影响目标行为，可反馈给 OPT。另一入口仍按已退役的规则改写用户数据，Reviewer 核对授权和实际结果后报告偏差，即使该入口不在本次 diff 中。

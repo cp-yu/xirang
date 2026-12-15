@@ -3,11 +3,11 @@
 ---
 ## Guarantee check
 
-Judge each Contract guarantee by its observable outcome from the user's starting point, including where the Contract requires different outcomes. Use the reach stated by the Contract and design decisions; for conditions they leave unstated, follow `xirang config project --read reach`. A general outcome does not by itself establish every combination of preconditions. When bounding an open-ended guarantee, retain the finite cases it expressly promises. Within that reach, enumerate how the implementation can satisfy or break it. Treat a case beyond the main use as within reach only when you can name the user action or supported environment that realistically produces it; do not search for other cases, and report one you notice anyway as at most a non-blocking WARNING.
+Judge each Contract guarantee by its observable outcome from the user's starting point, including where the Contract requires different outcomes. Use the reach stated by the Contract and design decisions; for conditions they leave unstated, follow `xirang config project --read reach`. For each key-path guarantee, check from its real entry that representative uses get the intended outcome, and probe deeper where a realistic risk has a serious consequence or important existing behavior could regress, even if unlikely. Gather evidence for the other guarantees in proportion to their risk. When bounding an open-ended guarantee, retain the finite cases it expressly promises.
 
 To identify open-ended reach, read `.xirang/references/quality/open-ended-reach.md`.
 
-Raise open-ended reach as a scope question for the user with a bounded reading, and judge by that bounded reading until the user rules. When the wording admits several reasonable readings, judge by the one it clearly commits to and raise the wider reading as a scope question for the user. Every included case needs credible evidence as defined in the Evidence and Test Quality Guidance.
+Raise open-ended reach as a scope question with a bounded reading, and judge by that bounded reading until it is settled. When the wording admits several reasonable readings, judge by the one it clearly commits to and raise the wider reading as a scope question.
 
 ## Code design
 

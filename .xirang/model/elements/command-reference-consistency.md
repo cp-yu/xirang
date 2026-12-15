@@ -23,12 +23,12 @@ definition: Command Reference Consistency 定义活动命令引用与当前 CLI 
 
   - active surface 描述 Candidate promotion 后的 formal validation
   - SHALL 使用 `xirang validate --all --strict`
-  - SHALL NOT 将 change quality gate 描述为 Project Build promotion gate
+  - SHALL 区分独立实现评价与 Project Build promotion gate
 
 - **Quality command references**
 
   - active surface 描述代码质量验证与优化
-  - SHALL 使用 `xirang quality review|optimize|status|seal`
+  - SHALL 使用 `xirang quality baseline|review|opt|status`，委派使用 `xirang workspace review-check|opt-check`
   - SHALL NOT 引用 `xirang verify`、`--type` 或相位编号
 
 - **Historical references**

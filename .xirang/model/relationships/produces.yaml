@@ -14,3 +14,6 @@ relationships:
   - source: semantic-model-build
     kind: produces
     target: semantic-model
+  - source: workspace-init
+    kind: produces
+    target: agent-exchange

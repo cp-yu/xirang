@@ -5,7 +5,7 @@ import { parseSemanticDeltaFiles } from './model/delta.js';
 import { readDeltaFiles } from './model/parser.js';
 import type { ModelDiagnostic } from './model/types.js';
 import { XIRANG_DIR_NAME } from './config.js';
-import { readListQuality } from './quality/engine.js';
+import { loadQualityRecord, QualityEngineError } from './quality/engine.js';
 import { formatTaskStatus, getTaskProgressForChange, type TaskProgress } from '../utils/task-progress.js';
 import { reportIssue } from '../utils/output.js';
 
@@ -15,8 +15,7 @@ interface ChangeInfo {
   deltaCount: number;
   progress: TaskProgress & { valid: boolean };
   lastModified: Date;
-  qualityStatus?: 'clean' | 'dirty' | 'MISSING';
-  qualityClarification?: { commit: string; basedOn: string };
+  qualityStatus?: 'MISSING' | 'PRESENT';
 }
 
 interface ListOptions {
@@ -25,15 +24,12 @@ interface ListOptions {
   long?: boolean;
 }
 
-async function readQualityStatus(
-  changeDir: string,
-  projectRoot: string
-): Promise<Pick<ChangeInfo, 'qualityStatus' | 'qualityClarification'>> {
-  const { qualityStatus, clarification } = await readListQuality(changeDir, projectRoot);
-  return {
-    qualityStatus,
-    ...(clarification ? { qualityClarification: { commit: clarification.commit, basedOn: clarification.basedOn } } : {}),
-  };
+async function readQualityStatus(changeDir: string): Promise<Pick<ChangeInfo, 'qualityStatus'>> {
+  try { return { qualityStatus: await loadQualityRecord(changeDir) ? 'PRESENT' : 'MISSING' }; }
+  catch (cause) {
+    if (cause instanceof QualityEngineError) throw new Error(`${path.basename(changeDir)}: ${cause.code}: ${cause.message}`);
+    throw cause;
+  }
 }
 
 async function getLastModified(dirPath: string): Promise<Date> {
@@ -97,7 +93,7 @@ export class ListCommand {
       const progress = await getTaskProgressForChange(changesDir, changeDir, json);
       const changePath = path.join(changesDir, changeDir);
       const lastModified = await getLastModified(changePath);
-      const quality = json ? await readQualityStatus(changePath, targetPath) : undefined;
+      const quality = json ? await readQualityStatus(changePath) : undefined;
       let title = changeDir;
       let deltaCount = 0;
 
@@ -144,7 +140,6 @@ export class ListCommand {
           : change.progress.remaining ? 'in-progress'
           : change.progress.skipped ? 'resolved' : 'complete',
         qualityStatus: change.qualityStatus ?? 'MISSING',
-        ...(change.qualityClarification ? { qualityClarification: change.qualityClarification } : {}),
       }));
       console.log(JSON.stringify({ changes: jsonOutput }));
       return;

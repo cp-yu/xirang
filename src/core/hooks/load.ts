@@ -57,7 +57,7 @@ export async function checkHookWorkspace(root: string, config: HookConfig) {
 export function renderHook(sections: HookSection[]) {
   return sections.map(s => '**Additional guidance from `' + s.source + '`:**\n\n' + s.content).join('\n\n');
 }
-export async function readOutputHook(root: string, point: 'archive.after' | 'apply.after' | 'build.after') {
+export async function readOutputHook(root: string, point: 'archive.after' | 'build.after') {
   const sections = (await loadHooks(root, point)).sections.get(point) ?? [];
   return sections.length ? { [point]: renderHook(sections) } : undefined;
 }

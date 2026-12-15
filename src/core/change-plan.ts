@@ -1,5 +1,6 @@
 import { lstatSync, promises as fs } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'yaml';
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
 import type { ChangeDiagnostic } from './semantic-diff.js';
 
@@ -31,7 +32,15 @@ export function assertChangeDirectory(changeDir: string): void {
 
 class LinkedPlanError extends Error {}
 
-async function readPlanBytes(changeDir: string, name: typeof PLAN_FILES[number]): Promise<Buffer> {
+export const CHANGE_METADATA = '.xirang.yaml';
+
+export function implementationFirst(bytes: Buffer | undefined): boolean {
+  if (!bytes) return false;
+  if (invalidUtf8Line(bytes)) throw new Error(`Invalid UTF-8 in ${CHANGE_METADATA}.`);
+  return parse(bytes.toString('utf8'))?.formation === 'implementation-first';
+}
+
+async function readPlanBytes(changeDir: string, name: typeof PLAN_FILES[number] | typeof CHANGE_METADATA): Promise<Buffer> {
   assertChangeDirectory(changeDir);
   const file = path.join(changeDir, name);
   const stat = await fs.lstat(file);
@@ -54,9 +63,17 @@ function decodePlan(name: typeof PLAN_FILES[number], bytes: Buffer) {
   return { issue };
 }
 
-export async function readChangeTasks(changeDir: string): Promise<Buffer | undefined> {
+export async function isImplementationFirst(changeDir: string) {
+  return implementationFirst(await optionalFile(changeDir, CHANGE_METADATA));
+}
+
+export async function readChangeTasks(changeDir: string) {
+  return optionalFile(changeDir, 'tasks.md');
+}
+
+async function optionalFile(changeDir: string, name: 'tasks.md' | typeof CHANGE_METADATA): Promise<Buffer | undefined> {
   try {
-    return await readPlanBytes(changeDir, 'tasks.md');
+    return await readPlanBytes(changeDir, name);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;

@@ -4,92 +4,61 @@ identity: apply-workflow
 kind: element
 parent: apply
 title: Apply Workflow
-definition: Apply Workflow 定义 `xirang-apply-change` 如何处理 Apply 的任务执行状态、任务级行为证据与 Quality 阶段门禁。它包含 目标与修正 的证据处理、`needs_review` 与 `needs_optimize` 状态分支，以及全部任务处置后的独立 Review 入口；它不定义 Phase 0 的执行主体、任务编排方式或临时实现材料。
+definition: Apply Workflow 是主 Agent 进入或恢复 Apply 时的工作流程。它依据用户授权、制品、实际提交、进度和证据衔接实施、独立审查、可选优化与完成交接。具体修法、任务细化及受托者的工作协议各由相应指导承担。
 ---
 
 ## Specification
 
-### Section: Apply 模板 SHALL 处理中间验证状态
-
-`xirang-apply-change` 技能模板 SHALL 对 `needs_review` 和 `needs_optimize` 状态提供正确分支，无缝引导核实相应 Quality 条件。恢复时 SHALL 对照已有意见、范围、提交和实际证据核实必要审查及发现处置；不足则补审，不从状态或单条 PASS 推断完整通过。
-
-- **needs_review 状态进入 Review**
-
-  - `status --change <name>` 返回 `state: 'needs_review'`
-  - 模板 SHALL 指示 Agent 按 Review 指导委托 Reviewer 并保存 commit-bound opinion：full-change Review 由新的 Reviewer 执行，full-change Review 失败后的修正按 `.xirang/references/quality/correction-review.md` 送审
-  - SHALL NOT 中断流程或要求用户手动触发
-
-- **needs_optimize 状态进入 Opt 处置与 Seal**
-
-  - `status --change <name>` 返回 `state: 'needs_optimize'`
-  - 核实完整审查已通过后，协调者 SHALL 默认委托独立只读 Opt 发现机会，再决定授权实施或停止，记录真实交付并在满足累计独立 Review 后完成 Seal
-  - SHALL NOT 强制 Opt 产生改动，也 SHALL NOT 中断流程或要求用户手动触发
-
-- **Dashboard 分类标签不声称完成**
-
-  - Dashboard 展示 task 全部完成的 change
-  - 分类标签 SHALL 显示为 "Tasks Done" 而非 "Completed Changes"
-
-### Section: Apply Phase 0 SHALL 执行 pending Checks
-
-每个目标或 Required Correction 均 SHALL 先对照适用 Contract 检查当前行为和已有证据，再依据目标级验证方向、代码和现有证据选择具体动作。行为或代码改变时，可以在修改前进行行为检查；采用改前检查时，实施后重跑同一检查。改前检查不是必需步骤。实施后 SHALL 回到同一用户入口取得各情况的可信证据。修正缺陷时，除重跑触发检查，还须按契约验证受影响行为。只通过原检查不能作为完成依据。
-
-工作流按行为风险选择复用、修改、增加、删除或一次性验证，证据是否可信与是否新增持久测试按证据与测试质量指导（`.xirang/references/testing/test-quality.md`）判定。配置、schema、模板与指令改动从其运行时或生成面消费者取得证据。适用验证通过后才更新目标或 Required Correction 的 checkbox，任务细化用于跟踪工作而非记录执行日志。任务规则集中于 artifacts/tasks.md，implementation.md 的维护指令仅要求持续维护并按需细化。
-
 ### Section: Apply 完成时输出 archive 指引
 
-Apply 在所有目标及 Required Corrections 已完成或经用户明确跳过、所有委派收束且有效意见均已记录并处置、Seal 有效且仅获 Apply 授权时，SHALL 在回复末句提示调用 `xirang-archive-change` skill 并标出实际 Change 名，两者顺序不限。指引以句子形式由 `.xirang/references/apply/output.md` 交付，不使用交接决策表，不列工具专属快捷命令，不自行启动 Archive。用户已授权归档时按 Archive 的门禁进入，不重复询问；没有有效 Seal 时不宣布默认归档就绪，也不进入默认 Archive。
+主 Agent SHALL 在全部适用目标与 Required Corrections 完成或经用户明确跳过、已取得独立整体 Review 或用户明确要求跳过、已请求的 Review 均已返回且发现已解决、必要验证通过且证据仍适用时判断实施完成。随后在总结前主动读取并遵循 `xirang hooks --read apply.after`。
 
-### Section: Apply 完成全部 Tasks 后统一进入 Change 级 Review
-
-`xirang-apply-change` workflow SHALL 将每个目标作为实施与验证闭环；单个目标完成 SHALL NOT 触发 Change-level Review、Optimization 或 workflow handoff。一组已完成目标满足提前部分审查条件时，主 Agent 可发起可选的提前部分审查，其意见以 `incremental` 写入 Quality；它不是 Change-level Review，不切换阶段，也不替代全部完成后的 Change-level Review。两组任务均已完成或经用户明确跳过、且关键路径保证已在用户实际入口取得证据后 SHALL 进入 Change-level Review。普通实现在该闭环后接受 Change-level Review；full-change Review 失败后的修正 SHALL 按 `.xirang/references/quality/correction-review.md` 先接受针对修正的 incremental Review，通过后再由新的 Reviewer 接受 full-change Review，Seal 仍要求修正后的完整审查通过；其他修正在 recovery 完成后重新接受 Change-level Review。Optimization 的累计保留改动 SHALL 在 Seal 前独立 Review，按影响选择全量或增量，允许累计多批后审查；Seal 证据缺口须补齐，基线缺陷修复必须经针对性的独立 incremental Review，不强制每项优化重做整 Change Review。
-
-提前部分审查 MAY 在合入前对独立提交进行；后续完整审查的启动不取消已发委派或阻止晚到意见记录。整合结果仍须累计验证和独立完整审查。
-
-- **普通目标完成不提前切换阶段**
-  - 一个目标的实际验证已通过并勾选
-  - Apply SHALL 保持 Phase 0，直到两组任务均已完成或经用户明确跳过
-
-- **提前部分审查不改变阶段**
-  - 一组建立关键路径保证的目标完成并提交，主 Agent 在独立检出上发起提前部分审查
-  - Apply SHALL 继续其余目标并保持 Phase 0；意见以 incremental 写入 Quality，不满足 Change-level Review
-
-- **全部完成后统一 Review**
-  - 两组任务均已完成或经用户明确跳过，关键路径保证已在用户实际入口取得证据
-  - Apply SHALL 进入一次 Change-level Review
-
-- **full-change Review 失败后的修正**
-  - 普通实现的 full-change Review 失败产生 Required Corrections，修正已提交并运行所需测试
-  - 修正 SHALL 先接受针对修正的 incremental Review；通过后修改后的 Change 状态再由新的 Reviewer 接受 full-change Review
-
-- **Seal 失败后的修正**
-  - Seal 失败产生 Required Corrections
-  - recovery 完成
-  - 修改后的 Change 状态 SHALL 重新接受 Change-level Review
+总结只提供用户尚未获知或发生变化的信息：两组进度、实际审查与跳过情况、发现如何解决、优化结果或未执行原因、仍有的问题和证据缺口、最终验证依据。继续使用同一实施工作区和分支，工作树由后续授权的 Git 操作处理。已获归档授权时进入 Archive，否则在末句用实际 Change 名提示 `xirang-archive-change`，由 Archive 负责后续交付检查。
 
 ### Section: 记录 Change 基线
 
-Apply SHALL 在准备阶段之后、实施循环之前运行 `xirang quality baseline "<name>" --json`；基线取自实际工作的 checkout；已在该 checkout 记录时只核对，不因 HEAD 推进而覆盖。CLI 列出未提交路径时，Agent 询问用户把它们纳入基线或停止 Apply，只在用户选择纳入后以 `--include-dirty` 重新运行，且不改动这些文件。恢复时再次运行同一命令：返回已记录基线则继续；报告当前分支或 checkout 与基线不符时停止，在基线记录的 checkout 中恢复，不重新记录或改写基线。自查与送审前需要本 Change 的改动范围时，以 `xirang workspace changed-files "<name>"` 取得基线到 HEAD 的已提交改动与未提交改动。
-
-- **首次进入且只有 Change 文件未提交**
-  - 工作区只有 `.xirang/changes/<name>/` 与本 Change 的绑定 Record 未提交
-  - 基线直接记录，不询问用户
-- **恢复时位于错误目录**
-  - worktree 隔离的 Change 在源目录恢复
-  - 基线命令报错并指出记录的 checkout，Apply 不进入实施循环
-
-核心准备保留 status、proseLanguage 与按需 Quality 查询，不查询隔离配置；`### Resume` 不重复准备或隔离门禁，头部不列隔离 reference。基线步骤的工作面表述为：
-
-2. Step 2: Baseline — run `xirang quality baseline "<name>" --json`. If it lists uncommitted paths, ask the user whether to include them in the baseline or stop; rerun with `--include-dirty` only on the user's choice. Never alter those files.
-
-准备阶段配置读取的指令为：2. Run `xirang status --change "<name>" --json`, `xirang config project --select proseLanguage`. Read the effective `proseLanguage`. Query `xirang quality status "<name>" --json` when current conclusions or missing Quality gates are needed.
+Apply SHALL 在准备后、实施前于选定的实际实施检出运行 `xirang quality baseline "<name>" --json`，在任何转移提交前记录基线。首次记录默认取 HEAD；交接已指定实现起点时以 `--base` 保留该起点。在没有 Change 隔离记录的 linked worktree 中，须同时以 `--exchange-root <sourceRoot>` 指定经核验的 Exchange 所属 checkout 根。若未提交的修改仅涉及本 Change 目录和绑定 Record，可直接记录。若列出其他未提交路径，询问用户纳入或停止，只有用户选择纳入时才保留原起点并带 `--include-dirty` 重试。建立基线时保持原件。已有基线时只核对实际检出与分支，不因 HEAD 推进而改写。恢复时在当前检出核对；位置不符则暂停，在记录的实施检出与分支恢复。
 
 ### Section: 提交说明按用户指导
 
-Apply 期间主 Agent 的每次提交（目标组保存、Required Corrections 修正、Opt 结果、完成后反思等）SHALL 按 `xirang config project --read git.commitGuide` 输出的指导编写提交说明；该配置未设置或文件不可读时按常规约定撰写简洁说明。框架不规定提交说明的格式。
-
-Apply skill 正文在 workflow-managed writes 指导后包含：Write every commit message in Apply by the guide from `xirang config project --read git.commitGuide`. Seal 不另行要求将 Quality JSON 交 Git handoff；Apply 输出仍禁止切换分支或删除 worktree，不分派 Archive 的 Git 职责。
+Apply 期间主 Agent 的每次提交 SHALL 按 `xirang config project --read git.commitGuide` 输出的指导编写提交说明；该配置未设置或文件不可读时按常规约定撰写简洁说明。框架不规定提交说明的格式。Optimizer 按同一项目指导为自己保留的改进分项提交。
 
 ### Section: 按问题性质转入探索或修订
 
-`xirang-apply-change` SHALL 在全局工作规则中区分直接裁决、需要设计探索和 Change 修订。需要探索时直接加载 `.xirang/references/explore/return.md`，无需探索时不触发。取得用户设计裁决或需修订时转 Propose。适用范围包括实验、Review、恢复和修正。返回时检查整个 Change 就绪性、当前 checkout、基线和证据，按修订后的目标重评实施进度。只有获准且仍适用的工作可以继续。
+`xirang-apply-change` SHALL 按 common 的 Decisions 区分证据可查明的事实、可独立推导的处理和需要用户裁决的设计问题。需要探索时读取 `.xirang/references/explore/return.md`；直接获得设计裁决或需修订 Change 时转 Propose。该规则适用于准备、实施、实验、审查、修正与恢复。返回实施前核实整个 Change 就绪、实际检出和基线，依据修订后的目标重评实现与验证。仅继续已获授权且仍适用的工作。
+
+### Section: 准备与恢复
+
+`xirang-apply-change` SHALL 先确定并告知实际 Change，通过 `xirang status --change "<name>" --json` 取得制品路径和进度。`blocked` 或缺少必要制品时，指出形成制品或清单的具体缺口并交 Propose。加载共享模型上下文，读取适用的 Plan 文件，再从 `xirang expected` 索引选择需要的目标语义。核对全 Change 与已确认设计，不能把 `ready` 直接当作语义就绪。任务进度只描述任务本身，Dashboard 以 “Tasks Done” 标示任务全部完成的分类。
+
+恢复时以实施基线、适用的任务文件、Git、Quality 与本次 Exchange 判断已完成的工作。缺少判断所需的评价细节时读取正式历史，对照已确认决定及其实际落实情况。从第一个尚未完成的适用步骤继续。接续中断且未交付的 OPT 时，向原执行者或接手者明示恢复原委派，交代进展与下一步；已有交付文件时先核实并处理原件。用户明确要求从头验证时保留已有历史，针对当前已提交状态重新取得独立整体评价。
+
+### Section: 实施与证据
+
+Apply SHALL 在首次编辑或修正前读取 `.xirang/references/apply/implementation.md`，处理任务文件时读取 `.xirang/references/artifacts/tasks.md`，按实际需要加载适用的诊断、退役或实验指导。每个目标或修正均以实际行为和适用承诺为准，修改后回到用户入口核实结果；采用改前检查时重跑同一检查。核实原故障及必须保持的相邻行为，按共用 Guarantee check 的深度核查其他调用方。只复用覆盖相同路径和结果且仍适用的证据，区分已发现的问题与已验证的修复。配置、schema、模板和指令的证据来自运行时或生成面消费者。
+
+### Section: 审查与优化的进入时机
+
+Apply SHALL 在相应决策点提供指导。实施中可为能独立验证、已提交且建立或影响关键路径的已完成目标提前审查，前提是剩余工作能从提前发现问题中获益。其余实施可继续。适用目标和修正均已完成、经用户跳过或仅等待暂不可得的证据时，请求整体 Review 并记录缺口；用户明确要求跳过时尊重该决定。单个目标完成不自动推进整个 Change。
+
+实际委派时使用 `quality/review.md`；处理意见或自查发现同一保证再次失守时使用 `quality/review-findings.md`。处理整轮发现后按 `reassessment` 判断是否需要复审。并行各组为一轮，修正及必要复审后另行委派当前提交的整体评价。整体审查处理后可通过 `quality/optimization.md` 委派 OPT，结束时按 `optReassessment` 判断累计保留改动是否需要复审。完成判断与交接由 `apply/output.md` 承担。
+
+### Section: Key Acceptance Cases
+
+以下场景 SHALL 核对实际恢复位置与后续动作。
+
+#### Acceptance Case: 初次进入与恢复位置
+
+仅 Change 自身制品与绑定 Record 未提交时，记录基线不询问用户。另有无关文件时，用户选择停止则不纳入。已在工作树记录基线却从原始目录恢复时，核对失败，不能用原始目录重记基线。
+
+#### Acceptance Case: 继续已提交的审查工作
+
+G1 已完成、G2 仍需实现，G1 早审正在进行，继续 G2。之后整体评价已导入、修正 R1 待办时中断。恢复后先从原始意见和实现核对 R1，继续未完成的修正，不因已经有整体评价而直接完成。
+
+#### Acceptance Case: 完成判断与交接
+
+用户只授权 Apply。目标完成、必要证据充分、各项审查及处理完成，主 Agent 未运行 OPT 并记录原因。此时先读取完成 Hook 再总结，末句提示实际 Change 的归档方式，工作区与分支保持不变。用户已授权 Archive 时从同一位置进入归档。
+
+#### Acceptance Case: 任务进度不等于实施完成
+
+所有任务已完成，整体评价尚未返回。只报告任务已完成，不触发完成 Hook。Dashboard 按任务分类时使用 “Tasks Done”，不把它标成 “Completed Changes”。

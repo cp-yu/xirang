@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pendingArchivePath } from '../../src/core/archive-paths.js';
+import { runCLI } from '../helpers/run-cli.js';
 import { moveDirectory } from '../../src/core/archive.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
@@ -21,7 +22,7 @@ async function prepareDelivery(root: string) {
 function archiveProcess(cwd: string, name: string, phase: 'claim' | 'write') {
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const preload = new URL('../fixtures/archive-commit-barrier.fixture.mjs', import.meta.url).href;
-  const child = fork(cli, ['archive', name, '--quick', '--yes', '--json'], {
+  const child = fork(cli, ['archive', name, '--yes', '--json'], {
     cwd, execArgv: ['--import', preload], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     env: { ...process.env, XIRANG_TEST_ARCHIVE_PAUSE: phase },
   });
@@ -57,6 +58,19 @@ describe('architecture archive workflow', () => {
     await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'extensions: []\n');
   });
   afterEach(async () => fs.rm(root, { recursive: true, force: true }));
+
+  it('rejects default delivery of a Change created with only internal identity metadata', async () => {
+    const name = 'empty-shell';
+    await prepareDelivery(root);
+    const created = await runCLI(['new', 'change', name], { cwd: root });
+    expect(created.exitCode, created.stderr).toBe(0);
+    await expect(fs.readdir(path.join(root, '.xirang', 'changes', name))).resolves.toEqual(['.change-instance-id']);
+
+    const delivered = await runCLI(['archive', name, '--yes', '--json'], { cwd: root });
+    expect(delivered.exitCode).toBe(1);
+    expect(delivered.stderr).toContain('Cannot deliver a completely empty Change');
+    await expect(fs.access(path.join(root, '.xirang', 'changes', name))).resolves.toBeUndefined();
+  });
 
   it('preserves architecture-delta.c4 as archived history', async () => {
     const delta = path.join(changeDir, 'architecture-delta.c4');

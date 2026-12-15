@@ -1,4 +1,4 @@
-import { readChangeTasks } from '../core/change-plan.js';
+import { isImplementationFirst, readChangeTasks } from '../core/change-plan.js';
 import { attachValidationRepair } from '../core/model/repair.js';
 import { repairSuffix, type ArtifactRepair } from '../core/artifact-repair.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
@@ -315,8 +315,10 @@ export class ValidateCommand {
 
   private async validateTasksStructure(changeDir: string, change: CompiledDelta): Promise<ValidationReport> {
     let content: Buffer | undefined;
+    let snack: boolean;
     try {
       content = await readChangeTasks(changeDir);
+      snack = content !== undefined && await isImplementationFirst(changeDir);
     } catch (cause) {
       return {
         valid: false,
@@ -328,7 +330,7 @@ export class ValidateCommand {
       return { valid: true, issues: [], summary: { errors: 0, warnings: 0, info: 0 } };
     }
 
-    const result = validateTaskStructure(content, change.taskSectionLookup());
+    const result = validateTaskStructure(content, change.taskSectionLookup(), snack);
     const issues: ValidationIssue[] = result.issues.map((issue) => ({
       level: issue.severity === 'error' ? 'ERROR' as const : 'WARNING' as const,
       path: 'tasks.md',
@@ -338,7 +340,7 @@ export class ValidateCommand {
       message: `${issue.code}: ${issue.message}`,
     }));
 
-    issues.push(...taskCoverageWarnings(change, result.references));
+    if (result.goals.length) issues.push(...taskCoverageWarnings(change, result.references));
 
     return {
       valid: result.valid,

@@ -181,6 +181,24 @@ describe('Expected Model text writeback', () => {
     expect(task.repair.agentPrompt).not.toContain('delta writeback');
   });
 
+  it('allows removal of a planned Section only after its last live reference becomes historical', async () => {
+    const dir = path.dirname(path.dirname(source));
+    const target = await expected();
+    target.sections.push(section('Withdrawn', 'Item SHALL export the data.'));
+    await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
+    const before = await fs.readFile(source);
+    target.sections.pop();
+    const write = () => writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
+    await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
+    const task = '## Required Corrections\n- [ ] R1: Export\n  - Contract: `item` / Section "Withdrawn"\n';
+    await fs.writeFile(path.join(dir, 'tasks.md'), task);
+    await expect(write()).rejects.toMatchObject({ code: 'INVALID_TARGET' });
+    expect(await fs.readFile(source)).toEqual(before);
+    await fs.writeFile(path.join(dir, 'tasks.md'), task.replace('[ ]', '[-]') + '  - Skip: Withdrawn.\n');
+    await expect(write()).resolves.toMatchObject({ changed: true });
+    expect((await expected()).sections).toEqual(target.sections);
+  });
+
   it('rejects a present empty task plan without writing the Delta', async () => {
     await fs.writeFile(path.join(path.dirname(path.dirname(source)), 'tasks.md'), '');
     const target = await expected();

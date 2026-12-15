@@ -59,6 +59,5 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'quality.baseline': 'change-id',
   'quality.review': 'change-id',
   'quality.opt': 'change-id',
-  'quality.seal': 'change-id',
   'quality.status': 'change-id',
 } as const;

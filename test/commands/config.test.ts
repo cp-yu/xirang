@@ -63,14 +63,16 @@ describe('config command integration', () => {
     expect(fs.existsSync(path.join(tempDir, '.xirang'))).toBe(false);
   });
 
-  function installDefaultReach() {
+  function installDefaultPolicies() {
     const dir = path.join(tempDir, '.xirang', 'references', 'quality');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'reach.md'), 'Default reach');
+    fs.writeFileSync(path.join(dir, 'reassessment.md'), 'Corrections');
+    fs.writeFileSync(path.join(dir, 'opt-reassessment.md'), 'Retained improvements');
   }
 
   it('prints the selected guidance verbatim with its source and never falls back after a read failure', async () => {
-    installDefaultReach();
+    installDefaultPolicies();
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     const writeConfig = (fields = {}) => fs.writeFileSync(file, stringify({ schema: 'semantic-model', ...fields }));
     const read = (field: string) => runCLI(['config', 'project', '--read', field], { cwd: tempDir });
@@ -88,8 +90,50 @@ describe('config command integration', () => {
     expect(await read('reach')).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
   });
 
-  it.each(['reach', 'decomposition'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
-    installDefaultReach();
+  it('reads each policy independently and reports missing defaults separately', async () => {
+    installDefaultPolicies();
+    const dir = path.join(tempDir, '.xirang');
+    const config = path.join(dir, 'config.yaml');
+    const read = (key: string) => runCLI(['config', 'project', '--read', key], { cwd: tempDir });
+    const custom = 'rules/复审 a.md';
+    fs.mkdirSync(path.join(tempDir, 'rules'));
+    fs.writeFileSync(path.join(tempDir, custom), 'Custom\n');
+    for (const key of ['reassessment', 'optReassessment']) {
+      const file = key === 'reassessment' ? custom : path.join(tempDir, custom);
+      fs.writeFileSync(config, stringify({ [key]: file }));
+      expect(await read(key)).toMatchObject({ stdout: '# ' + key + ': ' + file + '\nCustom\n', exitCode: 0 });
+      const other = key === 'reassessment' ? 'optReassessment' : 'reassessment';
+      expect((await read(other)).stdout).toContain(other === 'reassessment' ? 'Corrections' : 'Retained improvements');
+    }
+    fs.writeFileSync(config, stringify({ extensions: [] }));
+    for (const name of ['reassessment.md', 'opt-reassessment.md']) fs.unlinkSync(path.join(dir, 'references', 'quality', name));
+    const report = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(report.exitCode).toBe(1);
+    const missing = report.stderr.trim().split('\n').map(line => JSON.parse(line)).filter(issue => issue.code === 'CONFIG_REFERENCE_UNREADABLE');
+    for (const field of ['reassessment', 'optReassessment']) {
+      expect(missing).toContainEqual(expect.objectContaining({ field }));
+      expect(await read(field)).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
+    }
+  });
+
+  it('preserves valid fields without substituting a policy for an invalid choice', async () => {
+    installDefaultPolicies();
+    const config = path.join(tempDir, '.xirang', 'config.yaml');
+    const source = stringify({ reassessment: '../invalid', optReassessment: 'rules\\invalid.md', hooks: { 'seal.before': ['Old'], 'apply.after': ['New'] } });
+    fs.writeFileSync(config, source);
+    const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
+    const values = JSON.parse(result.stdout);
+    expect(values.hooks).toEqual({ 'apply.after': ['New'] });
+    expect(result.stderr).toContain('seal.before');
+    for (const field of ['reassessment', 'optReassessment']) {
+      expect(values).not.toHaveProperty(field);
+      expect(await runCLI(['config', 'project', '--read', field], { cwd: tempDir })).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('stop-dependent-work') });
+    }
+    expect(fs.readFileSync(config, 'utf8')).toBe(source);
+  });
+
+  it.each(['reach', 'decomposition', 'reassessment', 'optReassessment'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
+    installDefaultPolicies();
     const config = path.join(tempDir, '.xirang', 'config.yaml');
     for (const [file, migrateBareName] of [
       ['method', true], ['method.md', true], ['docs/method.md', false],
@@ -130,7 +174,7 @@ describe('config command integration', () => {
     expect(JSON.parse(empty.stdout)).toEqual({ hooks: { 'snack.before': [] } });
     const bad = await runCLI(['config', 'project', '--select', 'hooks.planner.before', '--json'], { cwd: tempDir });
     expect(bad.exitCode).not.toBe(0);
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout).effective.hooks).toEqual({ 'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'snack.before': [], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'], 'design.before': ['Artifact rule'] });
@@ -166,7 +210,7 @@ describe('config command integration', () => {
     const source = 'schema: semantic-model\napply:\n  defaultIsolaton: branch\nhooks:\n  unknown: [Rule]\n';
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
     fs.writeFileSync(path.join(dir, 'config.yml'), 'ignored: true\n');
-    installDefaultReach();
+    installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -188,7 +232,7 @@ describe('config command integration', () => {
     const source = stringify({ extensions: [], schema: 'semantic-model', context: 'URL <x> & "quoted"\nline', optimization: { enabled: false }, hooks: { 'semantic-delta.before': ['A < B\nsecond line'], 'proposal.before': ['Other'] } });
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
     const report = JSON.parse(result.stdout);
@@ -215,7 +259,7 @@ describe('config command integration', () => {
     fs.mkdirSync(dir);
     const file = path.join(dir, 'config.yaml');
     if (source !== undefined) fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -283,7 +327,7 @@ describe('config command integration', () => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -309,7 +353,7 @@ describe('config command integration', () => {
     const source = '%YAML 1.1\n---\nextensions: []\ncontext: retained\n<<: {stageRules: {explore: [one]}}\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ checkable: true, valid: false });
@@ -336,7 +380,7 @@ describe('config command integration', () => {
     const project = await runCLI(['config', 'project', '--select', 'context', '--json'], { cwd: tempDir });
     expect(project.exitCode).toBe(0);
     expect(JSON.parse(project.stdout)).toEqual({ context: 'retained' });
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout)).toMatchObject({ checkable: true, effective: {
@@ -357,7 +401,7 @@ describe('config command integration', () => {
     fs.mkdirSync(references, { recursive: true });
     fs.writeFileSync(path.join(tempDir, 'present.md'), 'Guidance');
     fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode, checked.stderr).toBe(0);
     const report = JSON.parse(checked.stdout);
@@ -376,7 +420,7 @@ describe('config command integration', () => {
     const source = 'extensions: []\nconfigVersion: &v [*v]\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     const report = JSON.parse(checked.stdout);
@@ -395,7 +439,7 @@ describe('config command integration', () => {
     const source = 'context: !wrong [one]\ndecomposition: xirang-semantic-refinement.md\n';
     fs.mkdirSync(dir);
     fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout)).toMatchObject({ checkable: true, valid: false });
@@ -419,7 +463,7 @@ describe('config command integration', () => {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nextensions: []\ndecomposition: method.md\ngit: {commitMessage: {archive: missing.md}}\n');
     fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
-    installDefaultReach();
+    installDefaultPolicies();
     const selected = await runCLI(['config', 'project', '--select', 'git.commitMessage', '--json'], { cwd: tempDir });
     expect(selected.exitCode).toBe(1);
     const checked = await runCLI(['config','check','--json'], { cwd: tempDir });
@@ -440,7 +484,7 @@ describe('config command integration', () => {
     const source = parent.split('.').filter(Boolean).reduceRight((child, part) => part + ': {' + child + '}', fragment);
     fs.writeFileSync(path.join(dir, 'config.yaml'), 'extensions: []\ndecomposition: method.md\n' + source + '\n');
     fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stderr)).toMatchObject({ code: 'INVALID_CONFIG', field: [parent, key].filter(Boolean).join('.'),
@@ -456,7 +500,7 @@ describe('config command integration', () => {
     fs.writeFileSync(path.join(dir, 'config.yaml'), 'extensions: []\ndecomposition: method.md\n' +
       'git: {merge.strategy: bad, merge: {strategy: rebase}, commitMessage.archive: bad, commitMessage: {archive: retired}}\n');
     fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
-    installDefaultReach();
+    installDefaultPolicies();
     for (const command of ['project', 'check']) {
       const text = await runCLI(['config', command], { cwd: tempDir });
       const json = await runCLI(['config', command, '--json'], { cwd: tempDir });
@@ -474,7 +518,7 @@ describe('config command integration', () => {
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'config.yaml'), 'extensions: []\ndecomposition: method.md\ngit: {merge.strategy: bad, merge: {strategy: ff-only}}\n');
     fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stderr).repair).toMatchObject({ templatePath: expect.stringContaining('project.yaml'), field: ['git', 'merge.strategy'] });
@@ -486,7 +530,7 @@ describe('config command integration', () => {
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'config.yaml'), 'schema: semantic-model\nextensions: []\ndecomposition: method.md\ngit: {commitMessage: {archive: old.md, typo: bad.md}}\n');
     fs.writeFileSync(path.join(tempDir, 'method.md'), 'Method');
-    installDefaultReach();
+    installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
@@ -499,7 +543,7 @@ describe('config command integration', () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
     const file = path.join(dir, 'config.yaml');
-    installDefaultReach();
+    installDefaultPolicies();
     for (const key of ['*policy', 'PRIVATE second line', 'bad.hook']) {
       const source = 'extensions: []\ncontext: &policy >-\n  PRIVATE\n  second line\n' + group + ':\n  ' + key + ' : [one]\n';
       fs.writeFileSync(file, source);
@@ -523,7 +567,7 @@ describe('config command integration', () => {
   it('keeps merged alias keys out of hook diagnostics', async () => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
-    installDefaultReach();
+    installDefaultPolicies();
     fs.writeFileSync(path.join(dir, 'config.yaml'), '%YAML 1.1\n---\nextensions: []\ncontext: &policy PRIVATE\nhooks:\n  <<: [{ *policy : [one] }]\n');
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.stderr).toContain('*policy');
@@ -535,7 +579,7 @@ describe('config command integration', () => {
     fs.mkdirSync(dir);
     const source = 'extensions: []\ncontext: &notes |\n  PRIVATE\n  second line\nschema: *notes\n';
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
-    installDefaultReach();
+    installDefaultPolicies();
     for (const args of [['project', '--select', 'git.isolation'], ['check']]) {
       const text = await runCLI(['config', ...args], { cwd: tempDir });
       const json = await runCLI(['config', ...args, '--json'], { cwd: tempDir });
@@ -554,7 +598,7 @@ describe('config command integration', () => {
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ context: 'Keep my background', git: { isolation: 'worktree' } });
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout).fields).toContainEqual(expect.objectContaining({ path: 'context', value: 'Keep my background', source: 'explicit' }));
@@ -576,7 +620,7 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source);
     const queried = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     const effective = JSON.parse(queried.stdout);
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     const report = JSON.parse(checked.stdout);
     expect(effective.git.isolation).toBe(expected);
@@ -597,7 +641,7 @@ describe('config command integration', () => {
     const file = path.join(dir, 'config.yaml');
     const source = stringify({ schema, hooks: { unknown: ['Rule'], 'proposal.before': ['', 123, 'Valid'] } });
     fs.writeFileSync(file, source);
-    installDefaultReach();
+    installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     const fields = checked.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(issue => issue.severity === 'error').map(issue => issue.field);
@@ -615,7 +659,7 @@ describe('config command integration', () => {
     const { setNestedValue } = await import('../../src/core/config-schema.js');
     setNestedValue(value, key, true);
     fs.writeFileSync(path.join(dir, 'config.yaml'), stringify(value));
-    installDefaultReach();
+    installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line))).toContainEqual(expect.objectContaining({ field: key, severity: 'error' }));
   });
@@ -881,6 +925,8 @@ hooks:
       proseLanguage: '中文',
       context: 'Project context',
       reach: '.xirang/references/quality/reach.md',
+      reassessment: '.xirang/references/quality/reassessment.md',
+      optReassessment: '.xirang/references/quality/opt-reassessment.md',
       decomposition: 'xirang-project-decomposition',
       architecture: {
         outline: {
@@ -918,6 +964,8 @@ hooks:
       ...(configured ? {
         decomposition: '.xirang/references/model/decomposition.md',
         reach: '.xirang/references/quality/reach.md',
+        reassessment: '.xirang/references/quality/reassessment.md',
+        optReassessment: '.xirang/references/quality/opt-reassessment.md',
       } : {}),
       git: { isolation: 'ask', merge: { strategy: 'no-ff' }, branch: { deleteAfterArchive: false } },
       architecture: { outline: { definitionDepth: 2 } },

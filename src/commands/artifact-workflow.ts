@@ -1,8 +1,9 @@
-import { readChangeTasks } from '../core/change-plan.js';
+import { CHANGE_METADATA, isImplementationFirst, readChangeTasks } from '../core/change-plan.js';
 import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { createChange } from '../utils/change-utils.js';
+import { initializeChangeExchange } from '../core/exchange.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import {
   loadChangeContext, formatChangeStatus, resolveArtifactOutputs,
@@ -12,7 +13,9 @@ import { FileSystemUtils } from '../utils/file-system.js';
 import { reportTaskIssue, taskProgress, type TaskProgress } from '../utils/task-progress.js';
 import { validateTaskStructure, type TaskStructureIssue } from '../core/parsers/task-structure.js';
 import { listBoundRecords } from '../core/record/workspace.js';
-import { readQualityCompletion } from '../core/quality/state.js';
+import { qualityFacts } from '../core/quality/state.js';
+import { loadQualityRecord, QualityEngineError } from '../core/quality/engine.js';
+import { diagnostic } from '../utils/output.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './workflow/shared.js';
 
 export interface StatusOptions { change?: string; json?: boolean; quality?: boolean; records?: boolean }
@@ -22,14 +25,14 @@ export interface WorkflowStatus extends ChangeStatus {
     outputs?: string[];
     completionMarker?: { path: string; present: boolean };
   }>;
-  state: 'blocked' | 'ready' | 'needs_review' | 'needs_optimize' | 'all_done';
+  state: 'blocked' | 'ready';
+  quality?: ReturnType<typeof qualityFacts>;
   goals: TaskProgress;
   requiredCorrections: TaskProgress;
   records?: { filename: string }[];
   gaps: Array<{ path: string; message: string }>;
 }
 
-const APPLY_REQUIRED_ARTIFACT = 'tasks';
 const GOAL_TRACKING_FILE = 'tasks.md';
 
 export async function loadWorkflowStatus(
@@ -37,10 +40,17 @@ export async function loadWorkflowStatus(
   onTaskIssue?: (issue: TaskStructureIssue) => void,
 ): Promise<WorkflowStatus> {
   const context = loadChangeContext(projectRoot, changeName);
-  const { artifacts, ...status } = formatChangeStatus(context);
+  const gaps: WorkflowStatus['gaps'] = [];
+  const snack = await isImplementationFirst(context.changeDir).catch(error => {
+    gaps.push({ path: CHANGE_METADATA, message: String(error) });
+    return false;
+  });
+  const status = formatChangeStatus(context);
+  const artifacts = status.artifacts.filter(a => !snack || a.id !== 'tasks');
   const result: WorkflowStatus = {
-    ...status, applyRequires: [APPLY_REQUIRED_ARTIFACT], artifacts, state: 'ready',
-    goals: taskProgress([]), requiredCorrections: taskProgress([]), gaps: [],
+    ...status, applyRequires: snack ? ['design', 'semantic-delta'] : ['tasks'], artifacts,
+    isComplete: artifacts.every(a => a.status === 'done'), state: 'ready',
+    goals: taskProgress([]), requiredCorrections: taskProgress([]), gaps,
   };
   const outputRoot = FileSystemUtils.canonicalizeExistingPath(projectRoot);
   for (const artifact of result.artifacts) {
@@ -51,7 +61,6 @@ export async function loadWorkflowStatus(
       const stat = await lstat(marker).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
       Object.assign(artifact, { completionMarker: { path: path.relative(outputRoot, marker).split(path.sep).join('/'), present: !!stat?.isFile() } });
     }
-    // Every built-in artifact is tasks or a prerequisite, even when tasks.md already exists.
     if (artifact.status !== 'done') {
       result.gaps.push({ path: artifact.outputPath, message: `Missing required artifact: ${artifact.id}` });
     }
@@ -65,7 +74,7 @@ export async function loadWorkflowStatus(
     result.gaps.push({ path: GOAL_TRACKING_FILE, message });
   }
   if (tracking !== undefined) {
-    const validation = validateTaskStructure(tracking);
+    const validation = validateTaskStructure(tracking, undefined, snack);
     for (const issue of validation.issues) {
       result.gaps.push({ path: GOAL_TRACKING_FILE, message: `Line ${issue.line}: ${issue.message}` });
       onTaskIssue?.(issue);
@@ -74,11 +83,14 @@ export async function loadWorkflowStatus(
     result.requiredCorrections = taskProgress(validation.requiredCorrections);
   }
   if (result.gaps.length) result.state = 'blocked';
-  else if (includeQuality && !result.goals.remaining && !result.requiredCorrections.remaining) {
-    const quality = await readQualityCompletion(context.changeDir, projectRoot);
-    result.state = quality.status;
-    result.gaps.push(...quality.gaps.map(message => ({ path: '.quality.json', message })));
-    if (quality.diagnostic) result.gaps.push({ path: '.quality.json', message: quality.diagnostic });
+  if (includeQuality) {
+    try {
+      const record = await loadQualityRecord(context.changeDir);
+      if (record) result.quality = qualityFacts(record);
+    } catch (cause) {
+      const code = cause instanceof QualityEngineError ? cause.code : 'QUALITY_READ_FAILED';
+      diagnostic((cause as Error).message, code);
+    }
   }
   if (includeRecords) {
     const records = (await listBoundRecords(outputRoot, changeName)).map(({ filename }) => ({ filename }));
@@ -112,6 +124,7 @@ export function printStatusText(status: WorkflowStatus): void {
     for (const output of artifact.outputs ?? []) console.log(`  ${output}`);
     if (artifact.completionMarker) console.log(`  ${artifact.completionMarker.path}: ${artifact.completionMarker.present ? 'present' : 'missing'}`);
   }
+  if (status.quality) console.log('Quality: ' + JSON.stringify(status.quality));
   for (const record of status.records ?? []) console.log(`Record ${record.filename}`);
   for (const gap of status.gaps) console.log(`${gap.path}: ${gap.message}`);
 }
@@ -126,7 +139,12 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
   }
 
   const projectRoot = process.cwd();
-  await createChange(projectRoot, name);
+  const changeInstanceId = await createChange(projectRoot, name);
+  try { await initializeChangeExchange(projectRoot, name, changeInstanceId); }
+  catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    diagnostic(`Change created; Exchange ownership could not be established: ${message}`, 'EXCHANGE_OWNER_UNCERTAIN');
+  }
   if (options.description) {
     await writeFile(path.join(projectRoot, XIRANG_DIR_NAME, 'changes', name, 'README.md'), `# ${name}\n\n${options.description}\n`, 'utf-8');
   }
@@ -137,7 +155,7 @@ export function registerArtifactWorkflowCommands(program: Command) {
     .command('status')
     .description('Display artifact completion status for a change (experimental)')
     .option('--change <id>', 'Change name to show status for')
-    .option('--no-quality', 'Report artifacts and goals without evaluating Quality')
+    .option('--no-quality', 'Report artifacts and goals without reading Quality')
     .option('--no-records', 'Skip the bound Record list')
     .option('--json', 'Output as JSON')
     .action(statusCommand);

@@ -33,7 +33,7 @@ definition: 配置管理是息壤对项目配置和全局工具配置的统一�
 
 只有 setup SHALL 创建项目配置，采用无 configVersion 的当前模板。update 保留已有项目文件、值、注释和排版，不自动迁移、补键或改写。不可解析或存在不兼容旧键时报告来源、原因、已有可靠位置、简短修复提示与模板获取方式，不静默采用默认值。
 
-项目 SHALL 以 context 表达共同背景，以 hooks 在 hook 表登记的点（阶段与其自查、Quality 子阶段、内部角色、制品编写及阶段完成后）追加指导，以 extensions 启用注入知识的扩展。每个点的内容只在该点生效，阶段离开后不继续作为后续阶段规则；没有内容无附加要求，内部角色不继承阶段内容。项目可通过 reach 选择保证边界指导文件，整份替换默认文件；审查协议不可配置。说明、有效查询与检查保持同一字段和作用域定义，用户确认的设计决定可正常交接。
+项目 SHALL 以 context 表达共同背景，以 hooks 在 hook 表登记的点（阶段与其自查、Quality 子阶段、内部角色、制品编写及阶段完成后）追加指导，以 extensions 启用注入知识的扩展。每个点的内容只在该点生效，阶段离开后不继续作为后续阶段规则；没有内容无附加要求，内部角色不继承阶段内容。项目 SHALL 通过 `reach` 定制保证范围与主动检查严格程度，通过 `reassessment` 定制整轮修正后何时独立复审，通过 `optReassessment` 定制优化后何时独立复审。三者分别指定独立指导，各自整份替换对应默认内容，可单独选择严格策略。Agent 在对应决策点读取并执行；这些选择不改变委派、交付或导入协议，也不使 CLI 成为流程裁决者。说明、有效查询与检查保持同一字段和作用域定义，用户确认的设计决定可正常交接。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -70,3 +70,7 @@ setup 后，提示含配置路径及 config、config project、config check 三�
 #### Acceptance Case: 阶段与制品要求分离
 
 只为 hooks["explore.before"] 配置讨论方法时，Explore 使用它，Propose/Apply 不作为自己的阶段规则执行；hooks["design.before"] 继续仅约束 design 制品，check 说明两个点的作用范围。
+
+#### Acceptance Case: 作用域独立
+
+仅配置 `reassessment` 要求每次修正均复审，`reach` 与 `optReassessment` 仍采用各自默认值。说明、有效查询和检查都能区分三者的作用范围；项目设置不改变另一项目。

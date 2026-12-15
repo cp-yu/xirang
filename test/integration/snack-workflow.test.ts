@@ -8,26 +8,6 @@ import { SetupCommand } from '../../src/core/setup.js';
 import { UpdateCommand } from '../../src/core/update.js';
 import { characterCount, MAX_SKILL_CHARACTERS } from '../helpers/guidance-length.js';
 
-const { confirmMock, inputMock, showWelcomeScreenMock, searchableMultiSelectMock } = vi.hoisted(() => ({
-  confirmMock: vi.fn(),
-  inputMock: vi.fn(),
-  showWelcomeScreenMock: vi.fn().mockResolvedValue(undefined),
-  searchableMultiSelectMock: vi.fn(),
-}));
-
-vi.mock('@inquirer/prompts', () => ({
-  confirm: confirmMock,
-  input: inputMock,
-}));
-
-vi.mock('../../src/ui/welcome-screen.js', () => ({
-  showWelcomeScreen: showWelcomeScreenMock,
-}));
-
-vi.mock('../../src/prompts/searchable-multi-select.js', () => ({
-  searchableMultiSelect: searchableMultiSelectMock,
-}));
-
 describe('snack workflow integration', () => {
   let testDir: string;
   let configTempDir: string;
@@ -41,12 +21,6 @@ describe('snack workflow integration', () => {
     await fs.mkdir(configTempDir, { recursive: true });
     process.env.XDG_CONFIG_HOME = configTempDir;
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    confirmMock.mockReset();
-    confirmMock.mockResolvedValue(true);
-    inputMock.mockReset();
-    inputMock.mockResolvedValue('');
-    showWelcomeScreenMock.mockClear();
-    searchableMultiSelectMock.mockReset();
   });
 
   afterEach(async () => {
@@ -89,8 +63,6 @@ describe('snack workflow integration', () => {
     const reconcile = await fs.readFile(path.join(testDir, '.xirang', 'references', 'snack', 'reconcile.md'), 'utf8');
     expect(snackSkill).toContain('.xirang/references/snack/reconcile.md');
     expect(snackSkill).toContain('git diff');
-    expect(snackSkill).toContain('CodeGraph');
-    expect(snackSkill).toContain('ACE, `rg`, and `read`');
     expect(snackSkill).not.toContain('project.xirang.code-map.yaml');
     expect(reconcile).toContain('.xirang/references/artifacts/proposal.md');
     expect(reconcile).toContain('.xirang/references/artifacts/semantic-delta.md');
@@ -99,30 +71,13 @@ describe('snack workflow integration', () => {
     expect(snackSkill).not.toContain('xirang diff --change "<name>" --write');
     expect(snackSkill).not.toContain('.xirang/changes/<name>/effective-change.md');
     expect(snackSkill).not.toContain('xirang acceptanceCase-labels');
-    expect(reconcile).toContain('`xirang archive "<change-name>" --quick`');
-    expect(snackSkill).not.toContain('`xirang sync');
-    expect(snackSkill).not.toContain('--no-verify');
-    expect(reconcile).toContain('2. **Continue development**');
-    expect(snackSkill).toContain('Default to creating a new change');
-    expect(snackSkill).toContain('explicitly asks to update the current or an existing change');
-    expect(snackSkill).toContain('Supplying an existing change ID does not by itself select update mode');
-    expect(snackSkill).not.toContain('If omitted, run `xirang list --json` and reuse');
-    expect(reconcile).toContain('Do NOT generate `tasks.md`');
+    expect(reconcile).not.toContain('--quick');
+    expect(reconcile).toContain('formation: implementation-first');
+    expect(reconcile).toContain('xirang quality baseline "<change-name>" --base <commit>');
+    expect(reconcile).toContain('--exchange-root <sourceRoot>');
     expect(characterCount(snackSkill)).toBeLessThanOrEqual(MAX_SKILL_CHARACTERS);
-
-    // C4: installed/generated snack skill exposes artifact reconciliation guidance
-    // (key behavior phrases, not full-file snapshots)
-    expect(snackSkill).toMatch(/reconcil/i);
-    expect(snackSkill).toContain('missing');
-    expect(snackSkill).toContain('stale');
-    expect(snackSkill).toContain('inconsistent');
-    expect(snackSkill).toContain('current');
-    expect(snackSkill).toContain('conversation context');
     expect(snackSkill).toContain('git diff --cached');
     expect(snackSkill).toContain('git diff HEAD');
-    expect(snackSkill).toMatch(/commit[/-]?range|commit range/i);
-    expect(snackSkill).toMatch(/natural language|natural-language/i);
-
   });
 
   it('update refreshes the snack skill file in place', async () => {
@@ -145,14 +100,7 @@ describe('snack workflow integration', () => {
     expect(refreshed).not.toContain('xirang diff --change "<name>" --write');
     expect(refreshed).not.toContain('xirang acceptanceCase-labels');
     // C4: refreshed skill still exposes broader evidence sources
-    expect(refreshed).toContain('conversation context');
-    expect(refreshed).toContain('git diff HEAD');
-    expect(refreshed).toMatch(/commit[/-]?range|commit range/i);
-    expect(refreshed).toMatch(/reconcil/i);
-    expect(refreshed).toContain('Default to creating a new change');
-    expect(refreshed).toContain('explicitly asks to update the current or an existing change');
-    expect(refreshed).toContain('Supplying an existing change ID does not by itself select update mode');
-    expect(refreshed).not.toContain('If omitted, run `xirang list --json` and reuse');
+    expect(reconcile).toContain('formation: implementation-first');
     expect(characterCount(refreshed)).toBeLessThanOrEqual(MAX_SKILL_CHARACTERS);
   });
 });

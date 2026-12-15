@@ -19,7 +19,7 @@ Xirang exposes six managed workflows over one Semantic Model: the four partition
 xirang-propose ──► xirang-apply-change ──► xirang-archive-change
 ```
 
-Propose authors the Semantic Delta. Apply implements the Change, runs the checks, and completes independent Review and the Quality Seal. Default Archive requires the Seal and applies the Delta while sealing the Change in history. If the Seal is missing or invalid, return to Apply.
+Propose authors the Semantic Delta. Apply implements and verifies the Change, obtains an independent full Review unless you explicitly skip it, and resolves findings. With your authorization, Archive applies the validated Delta and preserves the Change in history.
 
 ### Explore First
 
@@ -40,8 +40,9 @@ Project Build asks for exploration scope and a starting point, then authors Arch
 ### Code-First Reconciliation
 
 ```text
-xirang-snack ─┬─► xirang-apply-change (record Seal) ─► xirang-archive-change
-              └─► xirang archive <change> --quick (only when you choose to skip the Seal)
+xirang-snack ─┬─► xirang-apply-change (review first) ─► xirang-archive-change
+              ├─► xirang-archive-change (when you explicitly skip Review and authorize delivery)
+              └─► continue development, then reconcile again
 ```
 
 Use this when code already exists and Xirang artifacts must be reconciled afterward.

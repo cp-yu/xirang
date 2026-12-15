@@ -2,6 +2,7 @@ import { formatLocatedIssue } from './output.js';
 import path from 'path';
 import { FileSystemUtils } from './file-system.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../core/model/formal-state.js';
+import { writeChangeInstanceId } from '../core/change-instance.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from '../core/config.js';
 /**
  * Result of validating a change name.
@@ -70,7 +71,7 @@ export function validateChangeName(name: string): ValidationResult {
 }
 
 /** Creates a new Change directory after validating its name. */
-export async function createChange(projectRoot: string, name: string): Promise<void> {
+export async function createChange(projectRoot: string, name: string): Promise<string> {
   const validation = validateChangeName(name);
   if (!validation.valid) {
     throw new Error(validation.error);
@@ -98,4 +99,5 @@ export async function createChange(projectRoot: string, name: string): Promise<v
 
   // Create the directory (including parent directories if needed)
   await FileSystemUtils.createDirectory(changeDir);
+  return writeChangeInstanceId(changeDir);
 }
