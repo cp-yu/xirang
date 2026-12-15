@@ -66,6 +66,23 @@ it('does not move an Exchange whose only formal receipt is in another worktree',
     .rejects.toMatchObject({ code: 'ENOENT' });
 });
 
+it('archives an owned Exchange after a later same-name formal receipt appears', async () => {
+  const name = 'demo';
+  const created = await newChange(root, name);
+  expect(created.exitCode, created.stderr).toBe(0);
+  const evidence = path.join(exchange, name, 'before-first-assignment.md');
+  await fs.writeFile(evidence, 'current evidence');
+  const priorReceipt = path.join(root, '.xirang', 'changes', 'archive', 'abandoned', '2000-01-01-demo');
+  await fs.mkdir(priorReceipt, { recursive: true });
+
+  const archived = await abandon(name);
+  expect(archived.exitCode, archived.stderr).toBe(0);
+  expect(archived.stderr).not.toContain('EXCHANGE_ARCHIVE_FAILED');
+  const exchangeArchive = path.join(exchange, 'archive', path.basename(JSON.parse(archived.stdout).archive));
+  expect(await fs.readFile(path.join(exchangeArchive, 'before-first-assignment.md'), 'utf8')).toBe('current evidence');
+  await expect(fs.stat(path.join(exchange, name))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
 it('assigns a first-use Exchange to exactly one concurrent Change identity', async () => {
   const rootPath = await ensureExchange(root);
   const ids = [

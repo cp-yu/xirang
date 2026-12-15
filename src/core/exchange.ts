@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { readChangeInstanceId, validChangeInstanceId } from './change-instance.js';
+import { CHANGE_INSTANCE_ID_FILE, readChangeInstanceId, validChangeInstanceId, writeChangeInstanceId } from './change-instance.js';
 import { describeError, diagnostic } from '../utils/output.js';
 import { type ArchivePath, childPath, readArchiveHistory, resolveArchiveHistory, statIfPresent } from './archive-paths.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from './config.js';
@@ -115,6 +115,41 @@ export async function initializeChangeExchange(projectRoot: string, change: stri
   return exchangeDirectory(await ensureExchange(projectRoot), change, { create: true, changeInstanceId });
 }
 
+/** Establish an upgraded Change's identity only when its existing Exchange can be safely claimed. */
+export async function ensureChangeExchangeIdentity(projectRoot: string, change: string, changeDir: string) {
+  const exchangeProjectRoot = await originalProjectRoot(projectRoot, changeDir);
+  let changeInstanceId = await readChangeInstanceId(changeDir);
+  let createdIdentity = false;
+  if (!changeInstanceId) {
+    try {
+      changeInstanceId = await writeChangeInstanceId(changeDir);
+      createdIdentity = true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      changeInstanceId = await readChangeInstanceId(changeDir);
+      if (!changeInstanceId) throw error;
+    }
+  }
+  try {
+    await initializeChangeExchange(exchangeProjectRoot, change, changeInstanceId);
+  } catch (error) {
+    if (createdIdentity) {
+      const active = path.join(exchangeProjectRoot, XIRANG_DIR_NAME, EXCHANGE, change);
+      let owner: string | undefined;
+      try { owner = await readOwner(active); } catch { /* Invalid or incomplete ownership remains untouched. */ }
+      if (owner !== changeInstanceId) {
+        const file = path.join(changeDir, CHANGE_INSTANCE_ID_FILE);
+        const current = await readChangeInstanceId(changeDir).catch(() => undefined);
+        if (current === changeInstanceId) await fs.unlink(file).catch(cause => {
+          if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause;
+        });
+      }
+    }
+    throw error;
+  }
+  return changeInstanceId;
+}
+
 // Losing access to the original checkout can prevent even the local closed
 // marker from being written. A reused name must also account for its formal
 // receipts. Only an empty Exchange or known receipt markers can be assigned an owner.
@@ -153,13 +188,6 @@ export async function exchangeDirectory(root: string, change: string, options: {
   if (owner) {
     if (expectsOwner && owner !== expectedId) {
       throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
-    }
-    for (const receipt of receipts) {
-      const marker = path.join(active, receipt);
-      if (await statIfPresent(marker)) {
-        if (!(await fs.lstat(marker)).isDirectory()) throw new Error(`Invalid Exchange receipt marker: ${marker}`);
-      } else if (options.create) await directory(marker, true);
-      else throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
     }
     return active;
   }

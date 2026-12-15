@@ -453,3 +453,17 @@
   - Contract: `agent-prompt-guidance` / Section "Archive 模板未收口恢复路径"
   - Contract: `agent-prompt-guidance` / Section "Key Acceptance Cases"
   - Verify: 全新、无工具与已有定制的工作区分别交付适用内容，用户文件和模型选择保留。旧指导及其强制复审、Seal、澄清和旧归档门禁不再生效；调用仍定位真实入口并保留参数与授权。自查、优化、实施完成与归档的 Hook 不串用，未完成不触发完成指导，完成时不漏读或重复。
+
+## Required Corrections
+
+- [x] R1: 已归属 Exchange 不因后来出现的同名归档回执失去读取或归档能力。
+  - Contract: `agent-exchange` / Section "Business Logic"
+  - Verify: `pnpm exec vitest run test/integration/exchange.test.ts -t "later same-name formal receipt"` 保留证据并完成本地归档。
+
+- [x] R2: 仅有框架控制元数据的空 Change 不能通过默认交付。
+  - Contract: `change-archive` / Section "Edge Cases and Exception Handling"
+  - Verify: `pnpm exec vitest run test/core/archive.test.ts -t "framework metadata"` 拒绝交付，放弃仍可封存。
+
+- [x] R3: 升级前且 Exchange 无歧义资料的活动 Change 可通过 baseline 初始化身份；有旧资料时保留并报错。
+  - Contract: `agent-exchange` / Section "Business Logic"
+  - Verify: `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "legacy Change"` 初始化后能委派，歧义资料字节保持不变。

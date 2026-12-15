@@ -1535,12 +1535,15 @@ git:
       expect(await fs.readdir(archiveDir)).toHaveLength(1);
     });
 
-    it('rejects a completely empty Change before writing, but can abandon it', async () => {
+    it('rejects a completely empty Change with only framework metadata before writing, but can abandon it', async () => {
       const name = 'empty-tree';
       vi.mocked(archiveGit.archiveCheckout).mockRestore();
       vi.mocked(archiveGit.checkArchivePaths).mockRestore();
       const dir = path.join(tempDir, '.xirang', 'changes', name);
       await fs.mkdir(path.join(dir, 'nested', 'empty'), { recursive: true });
+      await fs.writeFile(path.join(dir, '.change-instance-id'), '22222222-2222-4222-8222-222222222222\n');
+      await fs.writeFile(path.join(dir, '.git-isolation.json'), '{}\n');
+      await fs.writeFile(path.join(dir, '.quality.json'), '{}\n');
       const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: tempDir })).stdout.trimEnd();
       await git('init');
       await git('add', '.');
@@ -1549,7 +1552,7 @@ git:
       const before = await readSyncModelTree(tempDir);
       await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/completely empty Change.*actual artifact/);
       expect(await fs.readdir(path.join(path.dirname(dir), 'archive'))).toEqual([]);
-      expect(await fs.readdir(dir)).toEqual(['nested']);
+      expect(await fs.readdir(dir)).toEqual(['.change-instance-id', '.git-isolation.json', '.quality.json', 'nested']);
       expect(await readSyncModelTree(tempDir)).toEqual(before);
       expect(await git('rev-parse', 'HEAD')).toBe(head);
       await archiveCommand.execute(name, { yes: true, abandon: true, json: true });

@@ -32,6 +32,33 @@
         "CRITICAL [design 关键路径与验证依据: 关键问题仍能被发现] — G5、G6、G7、G10 所依赖的关键行为仍缺本次可独立核对的对照证据。当前实现会生成要求追查同机制故障和核实组合效果的指导，也能导入预先构造的独立意见。`git grep -n -E 'r47|r68|gpt-6\\.3-astra' HEAD -- test` 为空。`test/core/templates/reviewer-template.test.ts:15` 检查生成的调用提示及权限投影，`test/integration/workspace-baseline.test.ts:114` 检查构造的分组及整体意见的导入和提交关联。Reviewer 即使漏查原件损坏、漏查修正回归，或在整体评价中复述分组结论而漏掉组合故障，仍能通过这些检查。设计要求的同输入对照见 `.xirang/changes/review-convergence/design.md:393`。两份提供的日志建立了 Linux 自动化结果。本次依授权未取用合成角色试验答案，因此无法从获准证据核实漏检或返工是否减少。这是证据缺口。",
         "WARNING [agent-exchange / Key Acceptance Cases: 原始工作区与两个检出，以及 project-config-loading / Key Acceptance Cases: 两类复审路径跨平台] — `.xirang/changes/review-convergence/tasks.md:3` 和 `:402` 保留 G1、G20 的 Contract、Verify 与授权跳过原因。`/tmp/xirang-review-explore.SAXLngmd/final-linux-test.log` 记录代码相同的 `c48444eef` 上 2,893 通过、2 跳过。`/tmp/xirang-review-explore.SAXLngmd/review-task-tests.log` 记录受审 HEAD 上 216 通过。Windows 原生盘符与 junction、macOS 文件系统大小写行为、两平台的 Git worktree 定位与移除后的原件归档、配置绝对及相对路径的原生读取、受管参考的升级与保留均缺实际运行证据。当前证据支持 Linux 路径。跨平台结论仍待补证。"
       ]
+    },
+    {
+      "reviewContext": {
+        "change": "review-convergence",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+        "commit": "c21e7b0853c0dbe543dc3859a5ac6b2850cd509d",
+        "reviewKind": "incremental",
+        "earlyPartial": false
+      },
+      "scope": {
+        "dimensions": [
+          "completeness",
+          "correctness",
+          "coherence"
+        ],
+        "subject": "复审 bf804b5d635143d0e8964a7862c0dd21a5ec2cd6 的五项发现及修正影响：同名 Exchange 和首次委派证据、移动和复制的身份边界、OPT 的 Review 前置条件、关键问题漏检和返工的证据、G1/G20 平台缺口。"
+      },
+      "result": "FAIL",
+      "summary": "原发现 1 的两个直接反例已有针对性回归覆盖。仍有相邻路径会因旧回执拒绝已确认归属的 Exchange，新增身份文件也改变了空制品交付行为。原发现 2 的范围已明确，判断以 Change、原始 Exchange 和适用的委派 Context 身份一致为依据。现行设计将缺失或冲突的身份资料留给人工核实。原发现 3 已解决：逐项核对 .xirang/references/quality/optimization.md 第 6 行、AGENTS.md 第 323 行、xirang-definition.md 第 313 行、optimization / 读取完整优化依据和 design.md 第 200 行，前置条件一致，均要求处置整体 Review 的发现、完成必要的独立复审并确认复用证据仍适用。按默认指导，证据充分的低风险字段修正可以进入 OPT，关键路径修正仍须按影响复审。原发现 4 仍缺历史对照证据；原发现 5 仍是用户授权跳过后的平台证据缺口。采用交接提供的 Exchange/委派 15 通过、归档 147 通过且 2 跳过、Quality 20 通过及 lint、tsc 和 build 结果。全量 Vitest 超时，未计作已完成。冻结 v6 首尾确认同一 Context 与 HEAD，严格校验退出 0，累计 git diff --check 无输出。建议修正身份判断及空制品交付，并保留独立证据缺口。",
+      "findings": [
+        "CRITICAL [design 共享资料的位置与身份: 持久归属由 Change 和原始 Exchange 的一致 UUID 证明] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。原归属问题未完全修正。`test/integration/exchange.test.ts:35-68` 验证旧回执仅在另一个 worktree 时，新 Change 不会搬走旧 UUID 的原件。`test/integration/workspace-baseline.test.ts:77-103` 验证通过 new change 创建的同名 Exchange 可先保存文件，再创建首次委派。该用例未传 evidence 引用，引用的常规核验另见同文件 `:240-250`。仍有一条受设计约束的相邻路径：匹配 UUID 的新 Exchange 建立后，原始根或实施检出才取得较早的同名归档回执，例如合入上一条分支已经封存的归档。`src/core/exchange.ts:145-163` 仍在匹配 UUID 后要求该旧回执对应的 `.after-*` 目录，缺目录时读操作拒绝。使用提交实现的构建产物和独立 Linux 临时目录补测，同一 UUID 与证据在旧回执出现前可读，出现后拒绝；正式 Change 已移入归档后，本地处理发出 `EXCHANGE_ARCHIVE_FAILED`，本次证据仍留在活动 Exchange。`src/core/quality/assignments.ts:34-44`、`:82-94` 和 `src/core/quality/state.ts:40-48` 共用此入口，故可能阻塞按编号复核、带已有证据的委派及 Quality 的本地资料查询。`src/core/exchange.ts:214-237` 也用同一判定，因此正式封存成功后资料缺少正确归档。常规编号竞争与身份不一致保护仍有测试。此补测直接执行本地资料逻辑，未重跑真实 Git 合并的完整流程。",
+        "CRITICAL [artifact-workflow-commands / Business Logic: 新建空壳及 change-archive / Edge Cases and Exception Handling: 交付前需要实际制品] — c21 引入的归档回归。在独立 Linux Git 项目里，运行 `new change empty --json` 后仅有 `.change-instance-id`。随后运行 `archive empty --json` 可直接成功并结束活动状态，而手工创建的物理空目录仍拒绝默认交付且允许明确放弃。目标投影规定 `new change` 仅创建活动目录并可写可选 README，并要求空 Change 补充实际制品后再交付。新增的身份材料由 `src/commands/artifact-workflow.ts:136-150` 和 `src/utils/change-utils.ts:100-102` 自动写入。`src/core/archive.ts:44-49` 与 `:320-325` 把该内部文件当成实际内容，绕过原有空壳保护。`test/commands/artifact-workflow.test.ts:540-547` 只检查空壳的新文件和 blocked 状态，`test/core/archive.test.ts:1538-1559` 只以手工建目录验证拒绝，两个测试都能在正常入口失守时通过。",
+        "CRITICAL [workspace-commands / Business Logic: 从适用检出为合法的活动 Change 建立委派] — c21 引入的已有 Change 兼容缺口。以前版本中已形成且尚未开始 Quality 的活动 Change 没有 `.change-instance-id`，即使它从未有过任何本地 Exchange，也无法建立 Review 或 OPT 委派。`src/core/quality/assignments.ts:135-149` 在复核和初始化 Exchange 前拒绝缺失 ID。`git grep -n -E 'writeChangeInstanceId|initializeChangeExchange|Missing Change instance identity' HEAD -- src guidance docs` 显示写入入口只有 `new change`，同名活动 Change 又被 `src/utils/change-utils.ts:87-90` 拒绝。`test/integration/workspace-baseline.test.ts:55-73` 为复用的测试工作区预置了 UUID，因此仍能通过。保留身份不明的既有本地资料与用户选择如何处理旧质量历史，符合设计。当前缺口是无历史资料可误认的已形成 Change 也没有获支持的初次登记路径。此项来自入口追踪，未运行项目内的迁移或写入测试。",
+        "CRITICAL [design 关键路径与验证依据: 关键问题仍能被发现] — Recurs: bf804b5d635143d0e8964a7862c0dd21a5ec2cd6。要求和证据缺口均未改变。`.xirang/changes/review-convergence/design.md:395` 仍要求同模型、同输入、同工具和同起点对照。现有可审阅证据覆盖生成的角色指导、CLI 取证及导入，以及本次可确定的两条 Exchange 反例。例如 `test/core/templates/reviewer-template.test.ts:15-25` 和 `test/integration/workspace-baseline.test.ts:145` 的测试在角色漏查原件损坏、修正回归或组合问题时仍可通过。没有适用的对照结果可建立历史关键问题的发现率或返工变化。历史样本受 cyber_policy 限制且用户禁止重试与绕过，本复审未运行这些实验。此项为证据缺口。",
+        "WARNING [agent-exchange / Key Acceptance Cases: 原始工作区与两个检出，以及 project-config-loading / Key Acceptance Cases: 两类复审路径跨平台] — 原发现 5 延续。G1、G20 的 Contract、Verify、Skip 理由仍在 `.xirang/changes/review-convergence/tasks.md:3-15` 和 `:402-424`。Linux 测试与临时检查覆盖本次可复核的 POSIX 结果。Windows 盘符与 junction、macOS 文件系统大小写行为、两平台上的 worktree 路由、移除后的原件留档、配置路径读取和安装升级结果仍缺原生证据。按授权保留跳过。本复审未触发 CI。"
+      ]
     }
   ],
   "opt": null,

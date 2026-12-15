@@ -3,12 +3,13 @@ import { RecordDocumentError } from '../core/record/document.js';
 import { RecordWorkspaceError } from '../core/record/workspace.js';
 import { changeRoot } from '../core/model/paths.js';
 import { recordBaseline } from '../core/quality/baseline.js';
-import { QualityEngineError } from '../core/quality/engine.js';
+import { QualityEngineError, readQualityRecord } from '../core/quality/engine.js';
 import { importOpinion, skipOpt } from '../core/quality/import.js';
 import { invalid, parse, parseId } from '../core/quality/input.js';
 import { text } from '../core/quality/command-schema.js';
 import { flags, qualityCommands, qualityHelp } from '../core/quality/protocol.js';
 import { qualityStatus } from '../core/quality/state.js';
+import { ensureChangeExchangeIdentity } from '../core/exchange.js';
 import { validateChangeExists } from './workflow/shared.js';
 
 export async function runOperation(handler: () => Promise<void>): Promise<void> {
@@ -36,7 +37,11 @@ export function registerQualityCommand(program: Command): void {
       const root = process.cwd();
       await validateChangeExists(change, root, { activeOnly: true });
       const dir = changeRoot(root, change);
-      if (name === 'baseline') console.log(JSON.stringify(await recordBaseline(root, dir, options.includeDirty, options.base)));
+      if (name === 'baseline') {
+        await readQualityRecord(dir);
+        await ensureChangeExchangeIdentity(root, change, dir);
+        console.log(JSON.stringify(await recordBaseline(root, dir, options.includeDirty, options.base)));
+      }
       else if (name === 'status') console.log(JSON.stringify(await qualityStatus(root, dir, !!options.history)));
       else if (name === 'opt' && options.notPerformed) {
         if (options.assignment !== undefined) invalid('Choose --assignment or --not-performed, not both.');

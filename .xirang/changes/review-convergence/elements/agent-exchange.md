@@ -20,6 +20,10 @@ Agent Exchange SHALL 保存同一 Change 的本地资料，提供可定位的委
 
 setup 在发起 Change 的原始项目根建立 `.xirang/exchange/`，其内容包括本地历史均排除在 Git 跟踪之外。源工作区、实施检出与独立审查检出 SHALL 访问同一份 `<change>/` 资料。移除工作树后资料仍留在原始工作区。Agent 可按需组织实验材料、验证证据、日志与大型输出，供其他 Agent 或后续会话取用。
 
+**身份与升级**
+
+每个新 Change SHALL 有稳定 UUID，保存在 Change 根的 `.change-instance-id`；其 Exchange 在 `.owner/<UUID>` 建立对应 owner。identity 文件随 Change 正常提交，不属于形成制品。对于升级前已经存在且缺少 identity 的活动 Change，`quality baseline` SHALL 先校验现存 Quality 记录，再通过隔离记录定位原始工作区；仅当 Exchange 不存在、为空或只含可识别的正式归档回执标记时，才能生成 UUID 并建立 owner。随后应随 Change 提交 identity 文件，再创建委派。已有未归属本地资料、owner 冲突或身份格式异常时，操作 SHALL 报错并保留原件，不自动认领、移动或删除旧资料。
+
 **委派与恢复**
 
 Review 与 OPT 在每个 Change 共用正整数 `assignmentId`。CLI 在 `<change>/<assignmentId>/` 发布 `context.json`，受托者在同目录交付 `opinion.json`。一次委派占一个编号。同一 Reviewer 续审新的提交或多位 Reviewer 审查同一提交，各用独立编号。编号只关联委派、交付和正式意见，不能推出轮次、先后或覆盖。Experimenter 可存放工作资料，自主组织目录。
@@ -47,6 +51,10 @@ Review 与 OPT 在每个 Change 共用正整数 `assignmentId`。CLI 在 `<chang
 #### Acceptance Case: 原始工作区与两个检出
 
 Windows 项目根为 `C:\repo`，实施检出为 `C:\work\impl`，提前审查检出为 `C:\work\review`。同一 Change `demo` 的 1 号委派在 `C:\repo\.xirang\exchange\demo\1` 交接，移除审查检出仍能读到交付。实施检出交付成功时，原始工作区尚无对应正式归档，本地资料仍按该次日期归档。POSIX 上用 `/repo`、`/work/impl` 和 `/work/review` 得到相同结果。
+
+#### Acceptance Case: 升级前的活动 Change
+
+已有活动 Change `demo` 没有 `.change-instance-id` 且尚无 Exchange 资料。执行 `quality baseline` 后，CLI 为 Change 创建 UUID 与对应 Exchange owner；worktree 中执行时 owner 落在隔离记录指定的原始根。提交 identity 文件后可正常创建委派。若该 Exchange 已有未归属的 `evidence.md`，同一命令失败，identity 不保留，原文件字节不变。若现存 `.quality.json` 格式不受支持，命令在身份初始化前失败且不改动相关文件。
 
 #### Acceptance Case: 竞争与空号
 

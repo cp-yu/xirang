@@ -12,7 +12,7 @@ definition: "Artifact Workflow Commands 是创建和查询活动 Change 的 CLI 
 
 ### Section: Business Logic
 
-`new change` SHALL 校验名称与唯一性，仅创建活动目录并可按 `--description` 写 README.md。创建不加载制品定义。`status` 只读校验唯一内置定义，适用于空壳和已有 Change。普通 Change 使用 proposal、design、semantic-delta 和 tasks，`applyRequires` 为 `["tasks"]`。只有 Change 目录内 `.xirang.yaml` 明确声明 `formation: implementation-first` 时，使用前三项，`applyRequires` 为 `["design", "semantic-delta"]`，二者仍依赖 proposal。形成标记只决定任务制品和任务布局的适用性，内置定义和 schema 来源保持统一。
+`new change` SHALL 校验名称与唯一性，创建活动目录、稳定 Change UUID 和对应 Exchange owner，并可按 `--description` 写 README.md；UUID 与 owner 属于框架元数据，不计作 Change 形成制品。创建不加载制品定义。`status` 只读校验唯一内置定义，适用于空壳和已有 Change。普通 Change 使用 proposal、design、semantic-delta 和 tasks，`applyRequires` 为 `["tasks"]`。只有 Change 目录内 `.xirang.yaml` 明确声明 `formation: implementation-first` 时，使用前三项，`applyRequires` 为 `["design", "semantic-delta"]`，二者仍依赖 proposal。形成标记只决定任务制品和任务布局的适用性，内置定义和 schema 来源保持统一。
 
 JSON SHALL 返回 changeName、schemaName（有效项目 schema，默认 semantic-model）、isComplete（仅适用制品是否齐全）、artifacts、applyRequires、state、goals、requiredCorrections、gaps 及适用的 Quality 概况。进度来自实际任务文件，无任务文件的 Snack 两组均计零。Apply 后续仅跟踪修正时，目标数为零，修正按实际状态统计；不把任务文件变为形成所需制品。每个适用制品给出 done、ready 或 blocked、缺失依赖、outputPath 与实际存在路径。semantic-delta 表达四分区范围及实际路径，可由任一差量或 `.delta-noop` 满足。缺口指出缺少的前提，避免嵌入正文。目标语义由 `xirang expected` 投影。
 
@@ -22,7 +22,7 @@ JSON SHALL 返回 changeName、schemaName（有效项目 schema，默认 semanti
 
 ### Section: Edge Cases and Exception Handling
 
-非法名称、重复创建、定义损坏、无法读取或解析的形成标记 SHALL 定位报错。创建不受损坏定义影响。无标记时按普通 Change 处理，不能凭缺少任务文件推定 Snack。两命令拒绝 `--schema`。`new change` 不创建 `.xirang.yaml`。Change 元数据中的 schema 不参与定义选择，CLI 不提供 schema、schemas 或 templates 命令。
+非法名称、重复创建、定义损坏、无法读取或解析的形成标记 SHALL 定位报错。创建不受损坏定义影响。无标记时按普通 Change 处理，不能凭缺少任务文件推定 Snack。两命令拒绝 `--schema`。`new change` 不创建 `.xirang.yaml`；自动生成的身份元数据不影响空壳 Change 的制品状态。Change 元数据中的 schema 不参与定义选择，CLI 不提供 schema、schemas 或 templates 命令。
 
 ### Section: Key Acceptance Cases
 
@@ -30,7 +30,7 @@ JSON SHALL 返回 changeName、schemaName（有效项目 schema，默认 semanti
 
 #### Acceptance Case: 依赖发现
 
-new change add-feature 只创建目录；重名或 Add Feature 失败。空壳 proposal ready，其余缺依赖，整体 blocked。已有 proposal 和 design，无差量或标记时 tasks 缺 semantic-delta；仅有关系差量即可满足此依赖并列路径，缺 tasks 仍 blocked。
+new change add-feature 创建活动目录、UUID 与对应 Exchange owner，但不创建形成制品；重名或 Add Feature 失败。空壳 proposal ready，其余缺依赖，整体 blocked。已有 proposal 和 design，无差量或标记时 tasks 缺 semantic-delta；仅有关系差量即可满足此依赖并列路径，缺 tasks 仍 blocked。
 
 #### Acceptance Case: 单一定义
 

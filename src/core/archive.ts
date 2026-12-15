@@ -10,6 +10,8 @@ import { type ArchivePath, childPath, hasArchiveHistoryDirectory, pendingArchive
 import { selectActiveChange } from './change-utils.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { assertRegularDirectories } from './record/paths.js';
+import { CHANGE_INSTANCE_ID_FILE } from './change-instance.js';
+import { QUALITY_FILE } from './quality/engine.js';
 import { listBoundRecords, withRecordWriteLock } from './record/workspace.js';
 import { isInteractive } from '../utils/interactive.js';
 import { archiveCheckout, checkArchivePaths } from './archive-git.js';
@@ -41,9 +43,12 @@ async function readWindowsLinkType(location: string): Promise<'dir' | 'file' | '
   throw new Error(`Cannot determine Windows link type: ${location}`);
 }
 
-async function hasArchiveEntry(directory: ArchivePath): Promise<boolean> {
+const ARCHIVE_CONTROL_FILES = new Set([CHANGE_INSTANCE_ID_FILE, '.git-isolation.json', QUALITY_FILE]);
+
+async function hasArchiveEntry(directory: ArchivePath, changeRoot = false): Promise<boolean> {
   const entries = await fs.readdir(directory, { withFileTypes: true, encoding: 'buffer' });
   for (const entry of entries) {
+    if (changeRoot && entry.isFile() && ARCHIVE_CONTROL_FILES.has(entry.name.toString())) continue;
     if (!entry.isDirectory() || await hasArchiveEntry(childPath(directory, entry.name))) return true;
   }
   return false;
@@ -319,7 +324,7 @@ export class ArchiveCommand {
       await move();
     } else {
       // A tree containing only directories has no Delta files and therefore no model writes.
-      if (!await hasArchiveEntry(changeDir) && !(await readBoundRecords()).length) {
+      if (!await hasArchiveEntry(changeDir, true) && !(await readBoundRecords()).length) {
         throw new Error('Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);

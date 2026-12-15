@@ -102,6 +102,56 @@ it('allows evidence saved into a new same-name Exchange before its first assignm
   expect(await fs.readFile(evidence, 'utf8')).toBe('evidence saved before any assignment');
 });
 
+it('initializes a legacy Change identity before creating its first assignment', async () => {
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  await fs.unlink(identityFile);
+
+  await query(['quality', 'baseline', 'demo', '--base', base]);
+  const instanceId = (await fs.readFile(identityFile, 'utf8')).trim();
+  expect(instanceId).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(fs.stat(path.join(exchange, '.owner', instanceId))).resolves.toMatchObject({ isDirectory: expect.any(Function) });
+
+  await start(goal);
+  const assignment = await assign(full);
+  expect(assignment.context.changeInstanceId).toBe(instanceId);
+});
+
+it('initializes a legacy Change in its original Exchange root from a worktree', async () => {
+  const worktree = path.join(temp, 'legacy implementation');
+  await git(['worktree', 'add', '-qb', 'legacy-implementation', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  await fs.unlink(path.join(impl, dir, '.change-instance-id'));
+
+  const baseline = await query(['quality', 'baseline', 'demo', '--base', base]);
+  expect(baseline.checkoutRoot).toBe(impl);
+  const instanceId = (await fs.readFile(path.join(impl, dir, '.change-instance-id'), 'utf8')).trim();
+  await expect(fs.stat(path.join(root, '.xirang', 'exchange', 'demo', '.owner', instanceId))).resolves.toBeDefined();
+  await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
+
+  await start(goal);
+  const assignment = await assign(full);
+  expect(assignment.context).toMatchObject({ checkoutRoot: impl, changeInstanceId: instanceId });
+});
+
+it('preserves ambiguous Exchange material when a legacy Change cannot be attributed', async () => {
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  const evidence = path.join(exchange, 'legacy-evidence.md');
+  await fs.unlink(identityFile);
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(path.join(path.dirname(exchange), '.gitignore'), '/*\n');
+  await fs.writeFile(evidence, 'unowned legacy evidence');
+
+  const result = await run(['quality', 'baseline', 'demo', '--base', base]);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Cannot attribute existing Exchange');
+  await expect(fs.stat(identityFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await fs.readFile(evidence, 'utf8')).toBe('unowned legacy evidence');
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
 it('keeps a detached opinion at its own commit and imports it only from the implementation worktree', async () => {
   const worktree = path.join(temp, '实施');
   await git(['worktree', 'add', '-qb', 'implementation', worktree]);

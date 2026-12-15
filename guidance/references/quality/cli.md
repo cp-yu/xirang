@@ -3,7 +3,7 @@
 ---
 # Quality CLI
 
-`.quality.json` keeps this Change's baseline, the imported Reviewer opinions and Opt deliveries, and the reason when Opt did not run. Each Review or Opt assignment has its own directory under `.xirang/exchange/<change>/<assignmentId>/` holding its context and delivery.
+`.quality.json` keeps this Change's baseline, the imported Reviewer opinions and Opt deliveries, and the reason when Opt did not run. Each Review or Opt assignment has its own directory under `.xirang/exchange/<change>/<assignmentId>/` holding its context and delivery. On a legacy active Change without `.change-instance-id`, `quality baseline` validates the current Quality record first and initializes identity only when the original Exchange has no unowned local material. Commit the generated identity file before creating a delegation; ambiguous Exchange files are preserved and reported.
 
 {{quality-commands}}
 

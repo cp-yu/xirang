@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { assignments, optOpinions, reviewOpinions, type Role } from './command-schema.js';
 
 export const qualityCommands = {
-  baseline: 'Record or verify the implementation baseline. --base must be an ancestor of HEAD.',
+  baseline: 'Record or verify the implementation baseline. A legacy Change without identity can initialize only when its Exchange has no unowned local material. --base must be an ancestor of HEAD.',
   review: 'Import opinion.json by assignment ID from the implementation checkout. The reviewed checkout must still be at the assigned commit.',
   opt: 'Import the Opt delivery from its assigned start through implementation HEAD, or record why Opt did not run.',
   status: 'Show the baseline and created, delivered and imported assignments. Local delivery does not imply import.',
@@ -52,6 +52,7 @@ export function workspaceHelp(role: Role) {
 export function qualityHelp(command: keyof typeof qualityCommands) {
   const args = command === 'baseline' ? '' : command === 'status' ? ' --history' : ' --assignment 1';
   const examples = [`Example: xirang quality ${command} demo${args}`];
+  if (command === 'baseline') examples.push('A legacy Change may initialize Exchange identity only when no unowned local material exists. Commit the generated identity file before delegation.');
   if (command === 'opt') examples.push('Or: xirang quality opt demo --not-performed --reason "No applicable improvement"');
   if (command === 'review') examples.push('Requires --assignment <id>. Early-partial assignments require the original clean detached checkout.');
   if (command === 'opt') examples.push('Use --assignment <id> or --not-performed with --reason. HEAD must descend from the assigned commit or equal it; inspection requires equality.');
