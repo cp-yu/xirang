@@ -12,7 +12,7 @@
 |---|---|---|
 | **1. 职责错位：把可确定性检查的约束留在提示词，把该人决策的边界留给门禁** | `12-11` `changed-files` 未拦 FAIL 靠 Optimizer 指导兜底；`12-12` `candidate status` 绕过 symlink 校验；`12-15` 协议版本错配直到子 Agent 启动才撞车，而 `design.md:397` 不可达实验与有界归属范围却靠 5–6 轮全审 FAIL 才逼出用户裁决 | 廉价的静态错误拖成昂贵的子 Agent 空跑；人类一句话能定死的边界拖成多轮返工 |
 | **2. 点修补惯性：按 Reviewer 单个反例打补丁，未对状态空间建模** | `12-09` 漏掉“已提交直接送审”入口；`12-12` 轻量修订漏查未改文件缺口；`12-14` 连续 7 轮 FAIL（r61–r74）全在格式诊断跨入口泄露；`12-15` R1–R8 连续 4 轮集中在 Exchange 归属判定，修一处破一处 | 每轮局部 PASS、换人全审继续 FAIL，形成“打地鼠式收敛” |
-| **3. CLI 机器契约滞后于 Agent 消费习惯** | `12-09` `status` 漏报 Required Corrections；`12-15` `validate --change --json` 无预览通过时 stdout 0 字节、`--strict` 把已授权跳过视同失败、`configVersion` 每次注入整段修复指导、154 个测试文件在 `maxWorkers<=2` 下全量超时且无分层脚本 | Agent 不断编写一次性胶水脚本绕坑，或长期背负无效告警噪音与“全量未通过”免责声明 |
+| **3. CLI 机器契约滞后于 Agent 消费习惯** | `12-09` `status` 漏报 Required Corrections；`12-15` `validate --change --json` 无预览通过时 stdout 0 字节、`--strict` 把已授权跳过视同失败、`configVersion` 每次注入整段修复指导、154 个测试文件在 `maxWorkers<=2` 下全量超时且无分层脚本；同日本机更新再撞上 npm folder 安装无条件执行 `prepare` 且 `--ignore-scripts` 无效，npm 生命周期环境下 pnpm 依赖检查因无 TTY 拒绝清除 likec4 modules（`ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`） | Agent 不断编写一次性胶水脚本绕坑，或长期背负无效告警噪音与“全量未通过”免责声明；每次本机更新都要重新摸索安装路径 |
 | **4. 行为验证资产缺少按能力索引的可复用层** | `12-09` 改结论条件需重建配对检出；`12-14` 设计的 r67/r47 对照实验在 `12-15` 撞上环境与策略限制；有效样本（catalog #3/#4）按轮次存放而非按能力索引，险些被遗漏 | 行为回归验证成本极高，容易陷入“要么测不动、要么靠主观放行”的二选一 |
 
 **核心结论**：Xirang 的下一阶段自优化，最高杠杆不在继续加长提示词，而在**把确定性边界前移到 CLI、把状态空间建模前移到修补前、把可验证性前移到 Propose**。
@@ -61,6 +61,15 @@
     - `test:full`：完整套件（显式放宽超时或在 CI/释放前运行，并统计最慢前 10 个测试文件用于后续削峰）。
 - **验收标准**：`test:fast` 与 `test:workflow` 在本机默认配置下稳定在各自时限内全绿完成，Reviewer 与主 Agent 不再手工拼凑易遗漏的测试文件列表。
 
+### 手术 5：固化“打包 → tarball 安装 → likec4 运行时部署”的本地更新路径
+- **现状定位**：
+  - 2026-12-15 本机更新实测：`npm install -g .` 与 `npm install -g --ignore-scripts .` 都会无条件执行 `prepare`（`node build.js`）；在 npm 生命周期环境下，pnpm 的依赖状态检查要清除 `likec4/node_modules` 时因无 TTY 直接中止（`ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`），两条路径都倒在 likec4 重建。
+  - 仓库已有正确流程（`scripts/test-packed-install.mjs`）：`pnpm build` → `pnpm pack` → 从 tarball `npm install`（tarball 安装不触发 `prepare`）→ `pnpm --dir likec4 --filter xirang-likec4 deploy --legacy --prod` 替换运行时。12月12日 的旧全局副本缺 likec4 运行时（`arch` 命令一直不可用），说明上次本机安装同样没走完这套流程。
+- **最小目标契约**：
+  1. 把打包安装流程固化为一等命令（如 `pnpm run pack:local-install` 或独立脚本），封装 pack → tarball → 全局安装 → likec4 deploy → 验证（schema 版本、命令面、likec4 `mode=dist`）。
+  2. 在 `xirang-release` 指导的“本机更新”小节写明：npm folder 安装连 `--ignore-scripts` 也会执行 `prepare`，必须走 tarball；likec4 运行时部署不可省略，否则 `arch` 命令静默不可用。
+- **验收标准**：新流程可在无 TTY 的自动化环境中一次成功更新本机 CLI，并输出与 2026-12-15 手工验证等价的检查结果（v6 记录被拒、v7 命令面、setup 产出角色文件、likec4 `mode=dist`）。
+
 ---
 
 ## 三、三个可直接启动 `xirang-explore` 的高 ROI 候选 Change
@@ -68,7 +77,7 @@
 按 **ROI / 实施风险 / 依赖顺序** 排序，建议分批推进，不要揉成一个巨型 Change（避免重演单一 Change 含 21 个目标、跨 372 条 Delta 的验证负担）：
 
 ### 候选 1：`cli-agent-contract-hygiene`（优先度 P0，纯确定性、低风险、高立竿见影收益）
-- **范围**：手术 1（`validate --json` 与授权跳过分层）+ 手术 2（`configVersion` 退役字段降噪）+ 手术 4（分层测试脚本与慢测清单）。
+- **范围**：手术 1（`validate --json` 与授权跳过分层）+ 手术 2（`configVersion` 退役字段降噪）+ 手术 4（分层测试脚本与慢测清单）+ 手术 5（本地更新路径固化，含 release 指导补丁）。
 - **为何最先做**：零角色行为实验依赖，全部可由确定性自动化测试闭环，且完成后立即降低后续所有 Change 的上下文噪音与验证成本。
 - **预计体量**：小到中型 Change（4–6 个目标）。
 
@@ -119,4 +128,5 @@
 - `docs/reflection/2026-12-14-status-required-corrections.md`：连续全审 FAIL 统计（75 条去重意见、r61–r74 同机制复发）、修代码 vs 重定目标分流。
 - `docs/reflection/2026-12-15-review-convergence.md`：协议版本混用、本地 Exchange 历史保存边界、目录打印实验 #3/#4。
 - `docs/reflection/2026-12-15-review-convergence-self-optimization.md`：`review-convergence` 六项细化自优化点。
+- 2026-12-15 本机更新：npm folder 安装 `prepare` 无视 `--ignore-scripts`，pnpm 无 TTY 清除 likec4 modules 中止；有效路径为 tarball 安装 + likec4 deploy（`scripts/test-packed-install.mjs`），旧全局副本曾缺运行时。
 - 代码与状态锚点：`src/commands/validate.ts:219-255`、`src/core/project-config.ts:144,259-261,356,400-402`、`src/core/quality/engine.ts:118`、`src/core/quality/assignments.ts:47-54`、`src/core/shared/subagent-generation.ts`、`vitest.config.ts`、`package.json`。
