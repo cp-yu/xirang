@@ -1,7 +1,7 @@
 import { ArtifactError, formatSourceLocation, repairSuffix } from '../core/artifact-repair.js';
 import type { Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
-import { describeError, diagnostic, formatLocatedIssue } from '../utils/output.js';
+import { describeError, diagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
 import { PARTITIONS } from '../core/model/types.js';
 import { hookOutputText, readOutputHook } from '../core/hooks/load.js';
 import {
@@ -30,6 +30,12 @@ function baselineFromOptions(options: { from?: string; fromPath?: string }): Can
   throw new Error('Candidate init requires --from <current|clean> or --from-path <path>.');
 }
 
+function baselineLabel(status: CandidateStatus): string {
+  const baseline = status.active && status.baseline;
+  if (!baseline) return 'unknown';
+  return baseline.kind === 'path' ? 'path: ' + baseline.reference : baseline.kind;
+}
+
 export function formatCandidateStatus(status: CandidateStatus): string {
   if (!status.active) {
     return [
@@ -40,8 +46,9 @@ export function formatCandidateStatus(status: CandidateStatus): string {
   }
   const ready = Object.values(status.readiness).every(Boolean);
   return [
-    `Candidate: active (${status.baseline?.kind ?? 'unknown'} baseline)`,
+    `Candidate: active (${baselineLabel(status)} baseline)`,
     ...PARTITIONS.map(partition => `${partition}: ${status.inventory.partitions[partition].length} file(s)`),
+    ...PARTITIONS.flatMap(partition => status.inventory.partitions[partition]),
     `Candidate bytes: ${status.inventory.bytes}`,
     `History: ${status.history.count} build(s), ${status.history.bytes} byte(s)`,
     `Validation readiness: ${ready ? 'ready' : 'incomplete'}`,
@@ -58,6 +65,7 @@ export function formatCandidateValidation(result: CandidateValidationResult): st
   const lines = [
     `Candidate validation: ${result.valid ? 'valid' : 'invalid'}`,
     ...PARTITIONS.map(partition => `${partition}: ${result.inventory.partitions[partition].length} file(s)`),
+    ...result.inventory.files,
     `Candidate bytes: ${result.inventory.bytes}`,
     `Formal comparison baseline: ${result.comparison.baseline === 'formal' ? 'available' : result.comparison.baseline}`,
     ...(result.comparison.diff === 'available'
@@ -98,11 +106,12 @@ export function registerCandidateCommand(program: Command): void {
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'INVALID_CANDIDATE_PATH') throw error;
         diagnostic(describeError(error), 'INVALID_CANDIDATE_PATH', options.json);
-        process.exitCode = 1;
+        setExitCode(1);
         return;
       }
-      if (options.details) { if (options.json) console.log(JSON.stringify(status)); else printStatus(status); }
-      else console.log(options.json ? JSON.stringify({ active: status.active, ...(status.active ? { baseline: status.baseline } : {}) }) : status.active ? `Candidate: active (${status.baseline?.kind ?? 'unknown'})` : 'No active Candidate.');
+      if (options.details) { if (options.json) resultData(status); else printStatus(status); }
+      else if (options.json) resultData({ active: status.active, ...(status.active ? { baseline: status.baseline } : {}) });
+      else console.log(status.active ? `Candidate: active (${baselineLabel(status)})` : 'No active Candidate.');
     });
 
   candidate
@@ -112,9 +121,12 @@ export function registerCandidateCommand(program: Command): void {
     .option('--details', 'Include comparison and inventory')
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const result = await validateCandidate(process.cwd());
-      if (result.diagnostics.length) console.error(options.json ? JSON.stringify({ diagnostics: result.diagnostics }) : result.diagnostics.map(d => d.level + ' ' + formatLocatedIssue({ ...d, source: d.source ?? 'candidate' })).join('\n'));
-      if (result.valid) console.log(options.json ? JSON.stringify(options.details ? { ...result, diagnostics: undefined } : { reviewDigest: result.reviewDigest }) : options.details ? formatCandidateValidation({ ...result, diagnostics: [] }) : result.reviewDigest);
-      if (!result.valid) process.exitCode = 1;
+      for (const issue of result.diagnostics) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
+      if (result.valid) {
+        if (options.json) resultData(options.details ? { ...result, diagnostics: undefined } : { reviewDigest: result.reviewDigest });
+        else console.log(options.details ? formatCandidateValidation({ ...result, diagnostics: [] }) : result.reviewDigest);
+      }
+      if (!result.valid) setExitCode(1);
     });
 
   candidate
@@ -128,14 +140,17 @@ export function registerCandidateCommand(program: Command): void {
         await requirePromotionWorkspace(process.cwd());
         const hooks = await readOutputHook(process.cwd(), 'build.after');
         const result = await promoteCandidate(process.cwd(), options.digest);
-        console.log(options.json ? JSON.stringify({ historyPath: result.historyPath, hooks, ...(result.record ? { record: result.record } : {}) }) : [result.historyPath, hookOutputText(hooks)].filter(Boolean).join('\n'));
+        if (options.json) resultData({ historyPath: result.historyPath, hooks, ...(result.record ? { record: result.record } : {}) });
+        else console.log([result.historyPath, hookOutputText(hooks)].filter(Boolean).join('\n'));
         if (!options.json && result.record) console.log(`Record ${result.record.filename}: ${result.record.status}${result.record.reason ? ` (${result.record.reason})` : ''}`);
       } catch (error) {
-        const message = `${describeError(error)}\nCandidate promotion failed; no active Build Record was removed.`;
-        if (options.json && error instanceof ArtifactError) {
-          console.error(JSON.stringify({ code: 'COMMAND_ERROR', message, diagnostics: error.issues }));
-        } else diagnostic(message, 'COMMAND_ERROR', options.json);
-        process.exitCode = 1;
+        const reason = error instanceof ArtifactError ? error.summary : describeError(error);
+        const message = `${reason}\nCandidate promotion failed; no active Build Record was removed.`;
+        if (error instanceof ArtifactError && error.issues.length) {
+          for (const issue of error.issues) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
+          diagnostic(message, 'PROMOTION_FAILED');
+        } else diagnostic(message, (error as NodeJS.ErrnoException).code ?? 'PROMOTION_FAILED');
+        setExitCode(1);
       }
     });
 }

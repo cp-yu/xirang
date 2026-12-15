@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../core/config.js';
-import { diagnostic } from '../utils/output.js';
+import { diagnostic, reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
 import type { Command } from 'commander';
 import { CompletionFactory } from '../core/completions/factory.js';
 import { introspectCommands } from '../core/completions/introspect.js';
@@ -59,21 +59,20 @@ export class CompletionCommand {
       // Shell was detected but not supported
       if (detectionResult.detected && !detectionResult.shell) {
         diagnostic(`Error: Shell '${detectionResult.detected}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`);
-        process.exitCode = 1;
+        setExitCode(1);
         return null;
       }
 
       // No shell specified and cannot auto-detect
-      diagnostic('Error: Could not auto-detect shell. Please specify shell explicitly.');
-      diagnostic(`Usage: xirang completion ${operationName} [shell]`);
-      diagnostic(`Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`);
-      process.exitCode = 1;
+      reportDiagnostic({ code: 'SHELL_REQUIRED', message: 'Could not auto-detect shell. Please specify shell explicitly.',
+        suggestion: 'Run xirang completion ' + operationName + ' with one of: ' + CompletionFactory.getSupportedShells().join(', ') });
+      setExitCode(1);
       return null;
     }
 
     if (!CompletionFactory.isSupported(normalizedShell)) {
       diagnostic(`Error: Shell '${normalizedShell}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`);
-      process.exitCode = 1;
+      setExitCode(1);
       return null;
     }
 
@@ -123,7 +122,8 @@ export class CompletionCommand {
     const generator = CompletionFactory.createGenerator(shell);
     const commands = introspectCommands(this.program);
     const script = generator.generate(commands);
-    console.log(json ? JSON.stringify({ script }) : script);
+    if (json) resultData({ script });
+    else console.log(script);
   }
 
   /**
@@ -142,14 +142,13 @@ export class CompletionCommand {
       // Install it
       const result = await installer.install(script);
 
-
       if (result.success) {
         if (json) {
           for (const warning of result.warnings ?? []) diagnostic(warning, 'COMPLETION_WARNING', true);
           const instructions = result.instructions?.length ? result.instructions :
             result.zshrcConfigured || result.bashrcConfigured || result.profileConfigured ? [`Restart your ${shell} shell to activate completions.`] : [];
           const data = { ...(verbose ? { installedPath: result.installedPath, backupPath: result.backupPath } : {}), ...(instructions.length ? { instructions } : {}) };
-          if (Object.keys(data).length) console.log(JSON.stringify(data));
+          if (Object.keys(data).length) resultData(data);
           return;
         }
 
@@ -206,11 +205,11 @@ export class CompletionCommand {
         }
       } else {
         diagnostic(`✗ ${result.message}`);
-        process.exitCode = 1;
+        setExitCode(1);
       }
     } catch (error) {
       diagnostic(`✗ Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`);
-      process.exitCode = 1;
+      setExitCode(1);
     }
   }
 
@@ -221,6 +220,11 @@ export class CompletionCommand {
     const installer = CompletionFactory.createInstaller(shell);
 
     // Prompt for confirmation unless --yes flag is provided
+    if (!skipConfirmation && isJsonOutput()) {
+      diagnostic('Uninstalling shell completion requires confirmation.', 'CONFIRMATION_REQUIRED');
+      setExitCode(1);
+      return;
+    }
     if (!skipConfirmation) {
       const { confirm } = await import('@inquirer/prompts');
 
@@ -253,11 +257,11 @@ export class CompletionCommand {
 
       } else {
         diagnostic(`✗ ${result.message}`);
-        process.exitCode = 1;
+        setExitCode(1);
       }
     } catch (error) {
       diagnostic(`✗ Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`);
-      process.exitCode = 1;
+      setExitCode(1);
     }
   }
 
@@ -269,45 +273,48 @@ export class CompletionCommand {
    */
   async complete(options: CompleteOptions): Promise<void> {
     const type = options.type.toLowerCase();
+    const suggestions: string[] = [];
+    const add = (value: string) => isJsonOutput() ? suggestions.push(value) : console.log(value);
 
     try {
       switch (type) {
         case 'changes': {
           const changeIds = await this.completionProvider.getChangeIds();
           for (const id of changeIds) {
-            console.log(`${id}\tactive change`);
+            add(`${id}\tactive change`);
           }
           break;
         }
         case 'contracts': {
           const contractElementIds = await this.completionProvider.getContractElementIds();
           for (const id of contractElementIds) {
-            console.log(`${id}\tElement Contract`);
+            add(`${id}\tElement Contract`);
           }
           break;
         }
         case 'archive-changes': {
           const changesDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes');
           for (const [id, state] of await listArchiveChoices(changesDir)) {
-            if (id !== 'archive') console.log(`${id}\t${state} change`);
+            if (id !== 'archive') add(`${id}\t${state} change`);
           }
           break;
         }
         case 'archived-changes': {
           const archivedIds = await listDatedArchiveChoices(path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', 'archive'));
           for (const id of archivedIds) {
-            console.log(`${id}\tarchived change`);
+            add(`${id}\tarchived change`);
           }
           break;
         }
         default:
-          // Invalid type - silently exit with no output for graceful shell completion failure
-          process.exitCode = 1;
-          break;
+          if (isJsonOutput()) diagnostic('Unsupported completion type.', 'INVALID_ARGUMENT');
+          setExitCode(1);
+          return;
       }
-    } catch {
-      // Silently fail for graceful shell completion experience
-      process.exitCode = 1;
+      if (isJsonOutput()) resultData(suggestions);
+    } catch (error) {
+      if (isJsonOutput()) diagnostic((error as Error).message);
+      setExitCode(1);
     }
   }
 

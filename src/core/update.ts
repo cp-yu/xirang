@@ -140,7 +140,7 @@ export class UpdateCommand {
       diagnostic(
         chalk.yellow(
           `Detected new ${toolNoun}: ${newToolNames.join(', ')}. Run 'xirang setup' to add ${pronoun}.`
-        )
+        ), 'TOOL_DISCOVERY'
       );
     }
   }
@@ -158,7 +158,7 @@ export class UpdateCommand {
     const extraWorkflows = installedWorkflows.filter((w) => !profileSet.has(w));
 
     if (extraWorkflows.length > 0) {
-      diagnostic(chalk.dim(`Note: ${extraWorkflows.length} extra workflows installed outside the standard set. Run 'xirang update' to sync.`));
+      diagnostic(chalk.dim(`Note: ${extraWorkflows.length} extra workflows installed outside the standard set. Run 'xirang update' to sync.`), 'TOOL_DISCOVERY');
     }
   }
 

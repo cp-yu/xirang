@@ -1,3 +1,4 @@
+import { resultData } from '../utils/output.js';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -44,20 +45,20 @@ export function registerWorkspaceCommands(program: Command) {
       if (!options.projectRoot || !path.isAbsolute(options.projectRoot)) invalid('--project-root must be absolute.');
       const root = await realpath(options.projectRoot);
       if (options.assign === undefined) {
-        console.log(JSON.stringify(await openAssignment(root, change, parseId(options.assignment), role, !!options.resume)));
+        resultData(await openAssignment(root, change, parseId(options.assignment), role, !!options.resume));
         return;
       }
       if (options.assign !== '-' || options.assignment !== undefined || options.resume) invalid('Use --assign - or --assignment <id> [--resume].');
       const raw = await readAssignment();
       const request = role === 'review' ? { role, assignment: parse(assignments.review, raw) } as const
         : { role, assignment: parse(assignments.opt, raw) } as const;
-      console.log(JSON.stringify(await assign(process.cwd(), root, change, request)));
+      resultData(await assign(process.cwd(), root, change, request));
     }));
   }
   workspace.command('changed-files <change-name>').option('--json', 'Print paths as a JSON array')
     .action(async (name, options) => {
       const paths = await changedFiles(process.cwd(), name);
-      if (options.json) console.log(JSON.stringify(paths));
+      if (options.json) resultData(paths);
       else for (const filename of paths) console.log(filename);
     });
 }

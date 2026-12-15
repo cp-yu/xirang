@@ -71,8 +71,8 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
 
 1. Resolve a provisional kebab-case change ID. Ask one focused question when the requested change itself is unclear. Report status only at readiness, blocker, and final-summary points; do not emit per-artifact progress updates. Discuss decision gaps under **Documentation and gap handling**.
 2. Gather read-only evidence before any write.
-   - Run `xirang list --json` and inspect relevant existing change artifacts when present.
-   - Run `xirang record list --json`. Select records under the compilation reference and apply the shared **Inputs and authority** protocol to each complete latest record, Summary, and current context. Unresolved conflicts and pending decisions affecting the target block Formation. With no record, check for an explicit user exemption or a statement that this design has no normative content; obtain an undeclared record decision here before compiling. Do not infer exemption or create an empty record.
+   - Run `xirang list` and inspect relevant existing change artifacts when present.
+   - Run `xirang record list`. Select records under the compilation reference and apply the shared **Inputs and authority** protocol to each complete latest record, Summary, and current context. Unresolved conflicts and pending decisions affecting the target block Formation. With no record, check for an explicit user exemption or a statement that this design has no normative content; obtain an undeclared record decision here before compiling. Do not infer exemption or create an empty record.
    - Establish the baseline through the shared context and the model query result.
    - For existing model objects, search finite candidates, use outline and impact for navigation, then query selected Declarations and needed Contracts. Do not expand every impact result. Recover global understanding with markdown outline and selected reads; use snapshot only when those are insufficient or model diagnostics require it.
    - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
@@ -88,7 +88,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - If the user explicitly requests a new change and the ID already exists, stop and ask for a different ID. Do not overwrite, continue, or synthesize an alternative ID.
    - If the user explicitly requests an existing change, update that change in place without asking for another ID.
    - If intent is ambiguous and the ID exists, ask whether to update the existing change or create an independent new change; in non-interactive mode, fail and request an explicit choice.
-   - Run `xirang status --change "<name>" --json` for `applyRequires`, artifact order, dependencies, and schema.
+   - Run `xirang status --change "<name>"` for `applyRequires`, artifact order, dependencies, and schema.
    - Bind the selected records under the compilation reference.
 
 For a new Change or a complex revision, once preparation passes, read `.xirang/references/propose/drafting.md`. When all artifacts are complete, read `.xirang/references/propose/closing.md`.

@@ -46,9 +46,9 @@ describe('Candidate status', () => {
       for (const flags of [[], ['--details', '--json']]) {
         const result = await runCLI(['candidate', 'status', ...flags], { cwd: root });
         expect(result.exitCode).toBe(1);
-        expect(result.stdout).toBe('');
-        expect(result.stderr).toContain('Candidate');
-        if (flags.includes('--json')) expect(JSON.parse(result.stderr).code).toBe('INVALID_CANDIDATE_PATH');
+        expect(flags.includes('--json') ? result.stderr : result.stdout).toBe('');
+        expect(result.stdout + result.stderr).toContain('Candidate');
+        if (flags.includes('--json')) expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INVALID_CANDIDATE_PATH');
       }
     },
   );

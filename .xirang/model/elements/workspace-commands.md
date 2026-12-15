@@ -23,7 +23,7 @@ workspace SHALL 以活动 Change 的实施基线提供 `review-check`、`opt-che
 
 **Review 输入**
 
-委派声明 `full`、`early-partial` 或 `reassessment`，以及适用的 Goal、复审对象、是否负责整体评价、应参考的评价、仓库外证据与已知证据缺口。`full` 可覆盖整个 Change、指定目标组或汇总各组后的独立整体评价。`early-partial` 指定非空的已完成 Goal 选集。`reassessment` 指明要复核的修正或优化改动及相应依据。
+委派声明 `full`、`early-partial` 或 `reassessment`，以及适用的 Goal、复审对象、是否负责整体评价、应参考的评价、仓库外证据与已知证据缺口。`full` 可覆盖整个 Change、指定目标组或汇总各组后的独立整体评价。`early-partial` 指定非空的 Goal 选集，CLI 须核实每项目标在受审提交中存在且为 `[x]`，否则拒绝委派。`reassessment` 指明要复核的修正或优化改动及相应依据。
 
 CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结构、引用、父子状态与跳过理由，核对所选目标存在。合法待办可以保留。只有 `implementation-first` 标记允许省略任务文件或只列修正。没有正式目标时不接受虚构的 Goal 引用。跳过项的历史引用仅核对格式，不作为当前目标的依据。已知缺口与证据分开登记。仓库外证据引用包含该 Change 的 Exchange 中的文件路径、取得时的提交和简短说明，CLI 校验文件存在和提交可解析，可信度与适用范围由 Reviewer 判断。被引用评价须可对应到本 Change 的实际委派，按各自受审提交定位，可以早于本次委派所审的提交。
 
@@ -43,7 +43,7 @@ CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignment
 
 **改动路径**
 
-`xirang workspace changed-files "<change>"` SHALL 返回基线 commit 到 HEAD 的已提交改动路径与当前未提交改动路径的并集（仓库相对路径、去重），只返回路径，不返回 diff 内容。路径集可能包含 Change 的 `.quality.json`；Optimizer SHALL 使用 Opt Context 的 `related` 取得既有优化交付，不打开混合 Review 与 OPT 历史的原始 `.quality.json`。上述命令均支持 `--json`。
+`xirang workspace changed-files "<change>"` SHALL 返回基线 commit 到 HEAD 的已提交改动路径与当前未提交改动路径的并集（仓库相对路径、去重），只返回路径，不返回 diff 内容。路径集可能包含 Change 的 `.quality.json`；Optimizer SHALL 使用 Opt Context 的 `related` 取得既有优化交付，不打开混合 Review 与 OPT 历史的原始 `.quality.json`。上述命令均支持 `--json`，路径集合在 `data` 中整体返回为数组；合法的 `--assign -` 管道负载仍按输入契约读取。未取得必要输入不创建委派。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -92,3 +92,7 @@ Change 的 `.quality.json` 同时保存 Review 和 OPT 历史，并出现在 cha
 #### Acceptance Case: 转移来的实现计入累计审查
 
 源目录有用户确认纳入 Change 的 `carried.ts`。在新 worktree 记录分支、根目录和转移提交前的 HEAD，提交 `carried.ts`，再提交 `later.ts`；工作区干净时，`changed-files` 和 Reviewer 以 `review-check` 返回的基线到 HEAD 的 diff 均包含这两个文件。重跑 baseline 不移动起点，只列出 `later.ts` 不合格。
+
+#### Acceptance Case: 路径集合是单个查询结果
+
+已提交与未提交的变动含同一相对路径，另有一条含空格的路径。在 Windows 与 POSIX 上 `changed-files --json` 均一次返回含两个不同路径的 data 数组，无改动时为 []。

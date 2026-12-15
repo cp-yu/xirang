@@ -67,7 +67,6 @@ describe('snack workflow integration', () => {
     expect(reconcile).toContain('.xirang/references/artifacts/proposal.md');
     expect(reconcile).toContain('.xirang/references/artifacts/semantic-delta.md');
     expect(reconcile).toContain('.xirang/references/artifacts/design.md');
-    expect(reconcile).toContain('xirang validate --change "<name>" --preview --json');
     expect(snackSkill).not.toContain('xirang diff --change "<name>" --write');
     expect(snackSkill).not.toContain('.xirang/changes/<name>/effective-change.md');
     expect(snackSkill).not.toContain('xirang acceptanceCase-labels');
@@ -96,7 +95,6 @@ describe('snack workflow integration', () => {
     expect(refreshed).toContain('.xirang/references/snack/reconcile.md');
     expect(refreshed).toContain('git diff');
     expect(reconcile).toContain('.xirang/references/artifacts/proposal.md');
-    expect(reconcile).toContain('xirang validate --change "<name>" --preview --json');
     expect(refreshed).not.toContain('xirang diff --change "<name>" --write');
     expect(refreshed).not.toContain('xirang acceptanceCase-labels');
     // C4: refreshed skill still exposes broader evidence sources

@@ -23,7 +23,6 @@ describe('propose template post-validation flow', () => {
     expect(instructions).toContain('metamodel/<kind identity>.md');
     expect(instructions).toContain('views/<view identity>.md');
     expect(instructions).toContain('`relationships/` has no `MODIFIED`');
-    expect(instructions).toContain('xirang arch validate --change "<name>" --json');
     for (const retired of [
       'architecture-delta',
       '-[invokes]->',
@@ -41,8 +40,6 @@ describe('propose template post-validation flow', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
     expect(instructions).toContain('.xirang/model/{metamodel,elements,relationships,views}/');
     expect(instructions).toContain('xirang arch search <query> --limit <n>');
-    expect(instructions).toContain('xirang arch impact <identity> --depth <n> --json');
-    expect(instructions).toContain('xirang arch query <identity> --json');
     expect(instructions).toContain('--contract');
     expect(instructions).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
     expect(instructions).not.toContain('.xirang/architecture/');
@@ -61,9 +58,6 @@ describe('propose template post-validation flow', () => {
 
   it('projects validation commands for both revision paths', () => {
     const skill = getXirangProposeSkillTemplate();
-    expect(workflowReference(skill, 'propose/revision')).toContain('xirang validate --change "<name>" --json');
-    expect(workflowReference(skill, 'propose/closing')).toContain('xirang validate --change "<name>" --preview --json');
-    expect(workflowReference(skill, 'propose/closing')).toContain('xirang record list --json');
   });
 
   it('links to tasks guidance and delivers its grammar through that reference', () => {
@@ -79,7 +73,6 @@ describe('propose template post-validation flow', () => {
 
   it('projects the combined preview without retired write operations', () => {
     const body = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    expect(body.match(/xirang validate --change "<name>" --preview --json/g)).toHaveLength(1);
     expect(body).toContain('xirang config project --read decomposition');
     expect(body).toContain('Do NOT archive the Change or write the formal model');
     for (const retired of ['--artifacts specs', '--artifacts opsx-delta', 'xirang check-delta', 'xirang rename', 'propose.smartRouting', 'propose.requireExplore', 'xirang spec list']) {

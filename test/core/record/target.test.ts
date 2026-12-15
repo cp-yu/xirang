@@ -40,9 +40,9 @@ describe('bound Record structure at Change validation', () => {
     for (const args of [['--change', 'checkout'], ['--change', 'checkout', '--preview'], ['--changes']]) {
       const result = await validate(...args);
       expect(result.exitCode, result.stderr).toBe(1);
-      expect(result.stderr).toContain('payment.md');
-      expect(result.stderr).toMatch(/payment\.parent.*order.*account/);
-      if (args.includes('--preview')) expect(JSON.parse(result.stdout).summary.MODIFIED).toBeGreaterThan(0);
+      expect(result.stdout).toContain('payment.md');
+      expect(result.stdout).toMatch(/payment\.parent.*order.*account/);
+      if (args.includes('--preview')) expect(JSON.parse(result.stdout).data.summary.MODIFIED).toBeGreaterThan(0);
     }
     expect(await fs.readFile(record)).toEqual(bytes);
     expect(await fs.readdir(change)).toEqual(['elements', 'proposal.md']);
@@ -59,10 +59,10 @@ describe('bound Record structure at Change validation', () => {
     for (const args of [['--change', 'checkout'], ['--change', 'checkout', '--preview'], ['--changes']]) {
       const result = await validate(...args);
       expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain('b.md');
-      expect(result.stderr).toContain('c.md');
-      expect(result.stderr).toContain('payment.parent');
-      expect(result.stderr).toContain('account.removed');
+      expect(result.stdout).toContain('b.md');
+      expect(result.stdout).toContain('c.md');
+      expect(result.stdout).toContain('payment.parent');
+      expect(result.stdout).toContain('account.removed');
     }
   });
 
@@ -71,9 +71,9 @@ describe('bound Record structure at Change validation', () => {
     await renameRecord(root, 'Case.md', 'case.md');
     const result = await validate('--change', 'checkout');
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('case.md');
-    expect(result.stderr).toContain('order.removed');
-    expect(result.stderr).toContain('unknown.identity');
+    expect(result.stdout).toContain('case.md');
+    expect(result.stdout).toContain('order.removed');
+    expect(result.stdout).toContain('unknown.identity');
     await fs.rm(change, { recursive: true });
     await renameRecord(root, 'case.md', 'orphan.md');
     await discardRecord(root, 'orphan.md');
@@ -85,8 +85,8 @@ describe('bound Record structure at Change validation', () => {
     await fs.appendFile(file, Buffer.from([0xff]));
     const result = await validate('--change', 'checkout');
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('broken.md');
+    expect(result.stdout).toContain('broken.md');
     const status = await runCLI(['status', '--change', 'checkout', '--json'], { cwd: root });
-    expect(JSON.parse(status.stdout).records).toEqual([{ filename: 'broken.md' }]);
+    expect(JSON.parse(status.stdout).data.records).toEqual([{ filename: 'broken.md' }]);
   });
 });

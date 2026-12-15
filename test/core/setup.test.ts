@@ -327,7 +327,7 @@ describe('SetupCommand', () => {
       expect((await fs.readFile(reference, 'utf8')).length).toBeGreaterThan(0);
       const checked = await runCLI(['config', 'check', '--json'], { cwd: testDir });
       expect(checked.exitCode).toBe(0);
-      expect(JSON.parse(checked.stdout).valid).toBe(true);
+      expect(JSON.parse(checked.stdout).data.valid).toBe(true);
       expect(vi.mocked(console.log).mock.calls.flat().join('\n')).not.toContain('/xirang:');
 
       // No tool-specific directories should be created
@@ -337,7 +337,7 @@ describe('SetupCommand', () => {
       const references = path.join(xirangPath, 'references');
       const referenceFiles = async () => (await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md')).sort();
       const names = await referenceFiles();
-      expect(names).toHaveLength(19);
+      expect(names).toHaveLength(20);
       expect(names).not.toContain(path.join('records', 'coverage.md'));
       expect(names).toContain(path.join('quality', 'reach.md'));
       expect(names).toContain(path.join('implementation', 'external-systems.md'));
@@ -599,8 +599,8 @@ context: |
         return originalWriteFile(...args);
       });
       const result = await runCLI(['setup', testDir, '--tools', 'none', ...(json ? ['--json'] : [])]);
-      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-      const message = json ? JSON.parse(result.stderr).message : result.stderr;
+      expect(result).toMatchObject({ exitCode: 1, ...(json ? { stderr: '' } : { stdout: '' }) });
+      const message = json ? JSON.parse(result.stdout).diagnostics[0].message : result.stderr;
       expect(message).toContain('EACCES');
       expect(message).toContain(configPath);
       expect(await directoryExists(path.join(testDir, '.xirang', 'model'))).toBe(false);

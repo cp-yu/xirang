@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { setJsonOutput } from '../../../../src/utils/output.js';
+import { withOutput } from '../../../../src/utils/output.js';
 import { PowerShellInstaller } from '../../../../src/core/completions/installers/powershell-installer.js';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -27,7 +27,6 @@ describe('PowerShellInstaller', () => {
       value: originalPlatform,
     });
     process.env = originalEnv;
-    setJsonOutput(false);
     vi.restoreAllMocks();
   });
 
@@ -642,8 +641,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
     });
 
     it('reports an unsupported profile encoding as a structured warning without modifying it', async () => {
-      setJsonOutput(true);
-      const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       process.env.PROFILE = path.join(testHomeDir, 'custom-profile.ps1');
       const profilePath = installer.getProfilePath();
@@ -655,9 +653,10 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       const originalBytes = Buffer.concat([utf16beBom, body]);
       await fs.writeFile(profilePath, originalBytes);
 
-      const result = await installer.configureProfile(mockScriptPath);
-      expect(result).toBe(false);
-      expect(JSON.parse(stderr.mock.calls[0][0])).toMatchObject({ code: 'COMPLETION_WARNING', message: expect.stringContaining('UTF-16 BE') });
+      await withOutput(true, async () => {
+        expect(await installer.configureProfile(mockScriptPath)).toBe(false);
+      });
+      expect(JSON.parse(stdout.mock.calls[0][0])).toMatchObject({ success: true, diagnostics: [{ level: 'warning', code: 'COMPLETION_WARNING' }] });
 
       // File should be untouched
       const raw = await fs.readFile(profilePath);

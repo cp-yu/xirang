@@ -1,3 +1,4 @@
+import { reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import type { Command } from 'commander';
 import { WritebackError, writebackExpectedModel } from '../core/expected-model-writeback.js';
 
@@ -13,13 +14,12 @@ export function registerDeltaCommand(program: Command): void {
         const chunks: Buffer[] = [];
         for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
         const result = await writebackExpectedModel(process.cwd(), change, options.source, Buffer.concat(chunks));
-        if (result.ignoredChanges.length) console.log(JSON.stringify({ ignoredChanges: result.ignoredChanges }));
+        if (result.ignoredChanges.length) resultData({ ignoredChanges: result.ignoredChanges });
       } catch (error) {
-        process.exitCode = 1;
-        console.error(JSON.stringify({ code: error instanceof WritebackError ? error.code : 'WRITEBACK_FAILED',
-          message: error instanceof Error ? error.message : String(error),
-          diagnostics: error instanceof WritebackError ? error.diagnostics : [],
-        }));
+        setExitCode(1);
+        reportDiagnostic({ code: error instanceof WritebackError ? error.code : 'WRITEBACK_FAILED',
+          message: error instanceof Error ? error.message : String(error) });
+        if (error instanceof WritebackError) for (const issue of error.diagnostics) reportDiagnostic(issue);
       }
     });
 }

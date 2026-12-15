@@ -6,10 +6,10 @@ import { IDENTITY_PATTERN, type ModelElement } from '../core/model/types.js';
 import { readFormalBaseline } from '../core/model/formal-state.js';
 import { isUnreadableUnit, type ParsedModel } from '../core/model/parser.js';
 
-export async function getActiveChangeIds(root: string = process.cwd()): Promise<string[]> {
+export async function getActiveChangeIds(root: string = process.cwd(), onFailure?: (error: unknown) => void): Promise<string[]> {
   const changesPath = path.join(root, XIRANG_DIR_NAME, 'changes');
-  assertChangesRoot(changesPath);
   try {
+    assertChangesRoot(changesPath);
     const entries = await fs.readdir(changesPath, { withFileTypes: true });
     const result: string[] = [];
     for (const entry of entries) {
@@ -17,12 +17,16 @@ export async function getActiveChangeIds(root: string = process.cwd()): Promise<
       const proposalPath = path.join(changesPath, entry.name, 'proposal.md');
       try {
         if ((await fs.lstat(proposalPath)).isFile()) result.push(entry.name);
-      } catch {
-        // skip directories without proposal.md
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') onFailure?.(error);
       }
     }
     return result.sort();
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (!onFailure) throw error;
+      onFailure(error);
+    }
     return [];
   }
 }

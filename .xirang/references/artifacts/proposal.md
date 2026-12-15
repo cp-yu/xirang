@@ -15,7 +15,7 @@ content:
       Delta entries, lowering decisions, and implementation work.
 writePolicy: agent-authored
 validation:
-  - xirang validate --change <name> --json
+  - xirang validate --change <name>
 ```
 
 ## Guidance

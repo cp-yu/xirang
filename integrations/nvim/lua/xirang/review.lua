@@ -249,15 +249,46 @@ local function restoreView(view)
   if vim.api.nvim_win_is_valid(view.focus) then vim.api.nvim_set_current_win(view.focus) end
 end
 
-local function failure(result)
-  local ok, data = pcall(vim.json.decode, result.stderr or '')
-  if ok and type(data) == 'table' then
-    if data.message then return data.message end
-    local messages = {}
-    for _, issue in ipairs(data.issues or data.diagnostics or {}) do messages[#messages + 1] = issue.message or issue.code or tostring(issue) end
-    if #messages > 0 then return table.concat(messages, '; ') end
+local function reply(result, write)
+  local ok, response = pcall(vim.json.decode, result.stdout or '')
+  if not ok or type(response) ~= 'table' then return nil, 'Invalid CLI response' end
+  if response.diagnostics ~= nil and not vim.islist(response.diagnostics) then return nil, 'Invalid CLI diagnostics' end
+  local messages = {}
+  for _, issue in ipairs(response.diagnostics or {}) do
+    if type(issue) ~= 'table' or type(issue.message) ~= 'string'
+      or (issue.suggestion ~= nil and type(issue.suggestion) ~= 'string') then return nil, 'Invalid CLI diagnostic' end
+    messages[#messages + 1] = issue.message
+    if issue.suggestion then messages[#messages + 1] = issue.suggestion end
   end
-  return result.stderr and result.stderr ~= '' and result.stderr or 'CLI request failed'
+  if result.code ~= 0 or (result.signal or 0) ~= 0 or response.success ~= true then
+    return nil, #messages > 0 and table.concat(messages, '; ') or 'CLI request failed'
+  end
+  if #messages > 0 then notify(table.concat(messages, '; '), vim.log.levels.WARN) end
+  if write and response.data == nil then return {} end
+  if type(response.data) ~= 'table' then return nil, 'Missing CLI data' end
+  if write then
+    if not vim.islist(response.data.ignoredChanges) then return nil, 'Invalid writeback response' end
+    for _, field in ipairs(response.data.ignoredChanges) do
+      if type(field) ~= 'string' then return nil, 'Invalid ignored field' end
+    end
+  end
+  return response.data
+end
+
+local function validReview(data)
+  if not data or data.valid ~= true or not vim.islist(data.sources) or not vim.islist(data.plans) then return false end
+  local supported = { elements = true, metamodel = true, relationships = true, views = true }
+  for _, source in ipairs(data.sources) do
+    if type(source) ~= 'table' or type(source.path) ~= 'string' or not supported[source.path:match('^([^/]+)/')]
+      or type(source.before) ~= 'string' or type(source.after) ~= 'string' or not vim.islist(source.entries) then return false end
+    for _, entry in ipairs(source.entries) do
+      if type(entry) ~= 'table' or type(entry.operation) ~= 'string' then return false end
+    end
+  end
+  for _, plan in ipairs(data.plans) do
+    if type(plan) ~= 'table' or type(plan.path) ~= 'string' or type(plan.content) ~= 'string' then return false end
+  end
+  return true
 end
 
 local function refresh(session, initial)
@@ -272,18 +303,18 @@ local function refresh(session, initial)
       if generation ~= session.generation or session.closed then return end
       saveTargetDraft(session)
       local view = not initial and captureView(session) or nil
-      local ok, data = pcall(vim.json.decode, result.stdout or '')
-      if result.code ~= 0 or not ok or not data.valid then
+      local data, problem = reply(result)
+      if not validReview(data) then
+        problem = problem or 'Incomplete review projection'
         if initial then
-          notify(failure(result), vim.log.levels.ERROR)
+          notify(problem, vim.log.levels.ERROR)
           session.closed = true
           stop(session)
           if vim.api.nvim_tabpage_is_valid(session.tab) then pcall(vim.api.nvim_set_current_tabpage, session.tab); vim.cmd('tabclose!') end
           return
         end
         session.groups = { elements = {}, metamodel = {}, relationships = {}, views = {} }
-        local diagnosticsOk, diagnostics = pcall(vim.json.decode, result.stderr or '')
-        session.diagnostics = diagnosticsOk and (diagnostics.issues or diagnostics.diagnostics or { { message = diagnostics.message } }) or { { message = failure(result) } }
+        session.diagnostics = { { message = problem } }
         for _, b in ipairs({ session.left, session.right }) do
           if vim.api.nvim_buf_is_valid(b) then
             vim.bo[b].modifiable = true
@@ -298,7 +329,7 @@ local function refresh(session, initial)
           pcall(vim.api.nvim_win_call, session.rightWin, function() vim.cmd('diffoff') end)
         end
         renderList(session)
-        notify(failure(result), vim.log.levels.ERROR)
+        notify(problem, vim.log.levels.ERROR)
         return
       end
       local groups = { elements = {}, metamodel = {}, relationships = {}, views = {} }
@@ -354,10 +385,9 @@ local function save(session, request)
       if session.closed then return end
       saveTargetDraft(session)
       session.saving = false
-      local ok, data = pcall(vim.json.decode, result.stdout or '')
-      if result.code == 0 and (result.stdout or ''):match('^%s*$') then ok, data = true, {} end
-      if result.code ~= 0 or not ok or type(data) ~= 'table' then
-        session.saveError = failure(result)
+      local data, problem = reply(result, true)
+      if not data then
+        session.saveError = problem or 'Invalid writeback response'
         vim.b[session.right].xirang_review_status = '保存失败'
         vim.wo[session.rightWin].statusline = ' Xirang | 保存失败'
         notify(session.saveError, vim.log.levels.ERROR)
@@ -392,9 +422,14 @@ local function open(change)
     local argv = vim.deepcopy(defaults.cli)
     vim.list_extend(argv, { 'list', '--json' })
     local result = vim.system(argv, { cwd = cwd, text = true }):wait()
-    if result.code ~= 0 then notify(failure(result), vim.log.levels.ERROR); return end
-    local ok, data = pcall(vim.json.decode, result.stdout or '')
-    if not ok or not data.changes or #data.changes == 0 then notify('No active Changes found.', vim.log.levels.WARN); return end
+    local data, problem = reply(result)
+    if not data or not vim.islist(data.changes) then notify(problem or 'Invalid Change list', vim.log.levels.ERROR); return end
+    if #data.changes == 0 then notify('No active Changes found.', vim.log.levels.WARN); return end
+    for _, item in ipairs(data.changes) do
+      if type(item) ~= 'table' or type(item.name) ~= 'string' or item.name == '' then
+        notify('Invalid Change list', vim.log.levels.ERROR); return
+      end
+    end
     vim.ui.select(data.changes, { prompt = 'Xirang Change', format_item = function(item) return item.name end }, function(item)
       if item then open(item.name) end
     end)

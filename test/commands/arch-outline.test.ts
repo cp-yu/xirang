@@ -127,12 +127,12 @@ describe('architecture outline', () => {
       'arch', 'outline', '--definitions', '--relationships', '--metamodel', '--format', 'json',
     ], { cwd: root });
     expect(navigation.exitCode).toBe(0);
-    expect(JSON.parse(navigation.stdout)).not.toHaveProperty('relations');
-    expect(JSON.parse(navigation.stdout)).not.toHaveProperty('metamodel');
-    expect(JSON.parse(navigation.stdout).elements.every((element: object) => !('definition' in element))).toBe(true);
+    expect(JSON.parse(navigation.stdout).data).not.toHaveProperty('relations');
+    expect(JSON.parse(navigation.stdout).data).not.toHaveProperty('metamodel');
+    expect(JSON.parse(navigation.stdout).data.elements.every((element: object) => !('definition' in element))).toBe(true);
     expect(expanded.exitCode).toBe(0);
-    expect(JSON.parse(expanded.stdout).relations).toHaveLength(1);
-    expect(JSON.parse(expanded.stdout).metamodel.elementKinds).toHaveLength(4);
+    expect(JSON.parse(expanded.stdout).data.relations).toHaveLength(1);
+    expect(JSON.parse(expanded.stdout).data.metamodel.elementKinds).toHaveLength(4);
   });
 
   it('projects the complete hierarchy without Views or Contracts', async () => {

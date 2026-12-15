@@ -210,10 +210,14 @@ function requireReviewedCandidate(
   const errors = result.diagnostics.filter(issue => issue.level === 'ERROR');
   const messages: string[] = [];
   if (snapshot.reviewDigest !== suppliedDigest) {
-    messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${snapshot.reviewDigest}.`);
+    messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${result.valid ? snapshot.reviewDigest : 'an invalid Candidate'}.`);
   }
-  if (!result.valid) messages.push(validationPrefix + (errors.length ? ': ' + errors.map(item => formatLocatedIssue({ ...item, source: item.source ?? 'candidate' })).join('\n') : '.'));
-  if (errors.length) throw new ArtifactError(messages.join('\n'), errors);
+  if (!result.valid) messages.push(validationPrefix);
+  if (errors.length) {
+    const summary = messages.join('\n');
+    const detail = errors.map(item => formatLocatedIssue({ ...item, source: item.source ?? 'candidate' })).join('\n');
+    throw new ArtifactError(summary + ': ' + detail, errors, summary);
+  }
   if (messages.length) throw new Error(messages.join('\n'));
 }
 
@@ -294,7 +298,7 @@ async function promoteReviewedCandidate(
         const promoted = await parseSemanticModel(modelRoot(projectRoot));
         const issue = parsedModelDiagnostics(promoted)
           .find(item => item.level === 'ERROR');
-        if (issue) throw new ArtifactError(`Post-write validation failed: ${formatLocatedIssue(issue)}`, [issue]);
+        if (issue) throw new ArtifactError(`Post-write validation failed: ${formatLocatedIssue(issue)}`, [issue], 'Post-write validation failed');
 
         const current = await validateCandidateDirectory(projectRoot, frozenCandidate);
         requireReviewedCandidate(current, suppliedDigest, 'Candidate changed during promotion', ' during promotion');

@@ -8,36 +8,40 @@ if (!baseline) throw new Error('Usage: node scripts/measure-cli-context.mjs <bui
 const root = await mkdtemp(path.join(os.tmpdir(), 'xirang-context-measure-'));
 const bytes = value => Buffer.byteLength(value);
 const unit = (entity, identity, rest) => `---\nentity: ${entity}\nidentity: ${identity}\n${rest}\n---\n`;
-async function fixture() {
+async function fixture(legacy) {
   await rm(path.join(root, '.xirang'), { recursive: true, force: true });
   for (const partition of ['metamodel', 'elements', 'relationships', 'views']) await mkdir(path.join(root, '.xirang/model', partition), { recursive: true });
   await writeFile(path.join(root, '.xirang/model/metamodel/project.md'), unit('element-kind', 'project', 'contract: optional\nroot: true'));
-  await writeFile(path.join(root, '.xirang/model/elements/root.md'), unit('element-declaration', 'root', 'kind: project\nparent: null\ntitle: Root\ndefinition: A measured project root.'));
+  await writeFile(path.join(root, '.xirang/model/elements/root.md'), unit('element-declaration', 'root', 'kind: project\nparent: null\ntitle: Root\ndefinition: A measured project root.') + (legacy ? '' : '## Specification\n\n### Section: Intent\n\nRoot SHALL preserve the intent.\n'));
   const change = path.join(root, '.xirang/changes/sample');
   await mkdir(path.join(change, 'elements'), { recursive: true });
   await writeFile(path.join(change, 'proposal.md'), '## Why\n\nA representative CLI context measurement.\n\n## What Changes\n\n- Update root intent.\n');
   await writeFile(path.join(change, 'design.md'), '## Context\n\nPreserve the confirmed scope.\n');
   await writeFile(path.join(change, 'tasks.md'), '## Goals\n\n- [ ] G1: Implement the confirmed root intent\n  - Contract: `root` / Section "Intent"\n  - Verify: The confirmed outcome is observable.\n');
   await writeFile(path.join(change, 'elements/root.md'), unit('element-declaration', 'root', 'operation: MODIFIED\nkind: project\nparent: null\ntitle: Root\ndefinition: The complete measured target scope.'));
-  await writeFile(path.join(root, '.xirang/config.yaml'), 'schema: semantic-model\nproseLanguage: 中文\ncontext: Preserve the confirmed project boundary.\nrules:\n  proposal: [State the concrete motivation.]\n  specs: [Preserve conditions and observable outcomes.]\n  design: [Explain consequential decisions.]\n  tasks: [Use goal-level verification directions.]\napply:\n  defaultIsolation: branch\n');
+  await writeFile(path.join(root, '.xirang/config.yaml'), legacy ? 'schema: semantic-model\nproseLanguage: 中文\ncontext: Preserve the confirmed project boundary.\nrules:\n  proposal: [State the concrete motivation.]\n  specs: [Preserve conditions and observable outcomes.]\n  design: [Explain consequential decisions.]\n  tasks: [Use goal-level verification directions.]\napply:\n  defaultIsolation: branch\n' : 'schema: semantic-model\nproseLanguage: 中文\ncontext: Preserve the confirmed project boundary.\nextensions: []\n');
   const entries = Array.from({ length: 10 }, (_, i) => ({ identity: `E${i + 1}`, nature: 'normative', decision: 'accepted', content: `Confirmed behavior ${i + 1}: preserve its conditions, exceptions, timing and observable results.\nThe example succeeds with all required inputs and fails when a required input is absent.` }));
   await writeFile(path.join(root, 'payload.json'), JSON.stringify({ schemaVersion: 4, context: 'change', entries }));
   await writeFile(path.join(root, 'patch.json'), JSON.stringify({ entries: { upsert: [{ ...entries[1], content: entries[1].content + '\nA newly confirmed exception preserves the original scope.' }] } }));
 }
 async function measure(tree, legacy) {
-  await fixture();
+  await fixture(legacy);
   const steps = [];
   async function cli(group, args) {
     const result = spawnSync(process.execPath, [path.resolve(tree, 'bin/xirang.js'), ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', XIRANG_INTERACTIVE: '0' } });
     if (result.status !== 0) throw new Error(`${args.join(' ')}: ${result.stderr || result.stdout}`);
     steps.push({ group, command: args.join(' '), stdout: bytes(result.stdout), stderr: bytes(result.stderr), reads: 0 });
-    return result.stdout && args.includes('--json') ? JSON.parse(result.stdout) : undefined;
+    if (!args.includes('--json')) return;
+    if (legacy) return result.stdout ? JSON.parse(result.stdout) : undefined;
+    const response = JSON.parse(result.stdout);
+    if (!response.success) throw new Error(result.stdout);
+    return response.data;
   }
   async function load(group, relative) {
     const content = await readFile(path.join(tree, relative));
     steps.push({ group, file: relative, stdout: 0, stderr: 0, reads: content.length });
   }
-  await cli('single-config', legacy ? ['config', 'project', '--json'] : ['config', 'project', '--select', 'proseLanguage', '--select', 'apply', '--json']);
+  await cli('single-config', legacy ? ['config', 'project', '--json'] : ['config', 'project', '--select', 'proseLanguage', '--select', 'git.isolation', '--json']);
   await cli('single-query', ['arch', 'query', 'root', '--contract', '--json']);
   await cli('single-validation', ['validate', '--change', 'sample', '--json']);
   await cli('propose', ['status', '--change', 'sample', '--json']);
@@ -49,7 +53,7 @@ async function measure(tree, legacy) {
     await load('propose', '.xirang/references/propose/drafting.md');
     for (const artifact of ['proposal', 'semantic-delta', 'design', 'tasks']) {
       await load('propose', `.xirang/references/artifacts/${artifact}.md`);
-      await cli('propose', ['config', 'project', '--artifact', artifact, '--select', 'proseLanguage', '--select', 'context', '--select', 'rules', '--json']);
+      await cli('propose', ['config', 'project', '--select', 'proseLanguage', '--select', 'context', '--json']);
     }
     await load('propose', '.xirang/references/propose/closing.md');
   }
@@ -61,7 +65,7 @@ async function measure(tree, legacy) {
     await cli('apply', ['instructions', 'apply', '--change', 'sample', '--json']);
     await cli('apply', ['quality', 'status', 'sample', '--json']);
   } else {
-    await cli('apply', ['config', 'project', '--select', 'proseLanguage', '--select', 'apply', '--json']);
+    await cli('apply', ['config', 'project', '--select', 'proseLanguage', '--select', 'git.isolation', '--json']);
   }
   await load('record', legacy ? '.xirang/references/xirang-design-record.md' : '.xirang/references/records/use.md');
   if (!legacy) await load('record', '.xirang/references/records/write.md');

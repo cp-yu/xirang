@@ -37,8 +37,8 @@ describe('architecture validator', () => {
     ];
     expect(validateArchitecture(diagnostics)).toEqual({
       success: false,
-      errors: [{ code: 'E1', message: 'broken', element: 'a' }],
-      warnings: [{ code: 'W1', message: 'note' }],
+      errors: [{ code: 'E1', message: 'broken', path: 'elements/a.md', element: 'a' }],
+      warnings: [{ path: '', code: 'W1', message: 'note' }],
     });
   });
 

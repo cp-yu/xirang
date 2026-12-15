@@ -236,7 +236,7 @@ Candidate semantic review SHALL 只以 `BLOCKER` 或 `HIGH` findings 判定 FAIL
 
 ### Section: Promotion 后验证 Build 后置条件
 
-Promotion 成功后，Semantic Model Build SHALL 依次确认 Candidate inactive、正式模型通过 `arch validate --json`，且可读内容与已确认目标一致，才报告 Build 完成。
+Promotion 成功后，Semantic Model Build SHALL 依次确认 Candidate inactive、正式模型通过 `arch validate`，且可读内容与已确认目标一致，才报告 Build 完成。
 
 - **Post-promotion Validation 有 Warning**
 

@@ -13,7 +13,7 @@ local handle = io.open(source, 'w'); handle:write('delta'); handle:close()
 local state = { valid = true, after = 'target\nsecond\nthird\n', pending = {}, calls = 0 }
 local review = dofile('integrations/nvim/lua/xirang/review.lua')
 local function payload()
-  return vim.json.encode({ valid = state.valid, diagnostics = {}, sources = state.valid and {
+  return vim.json.encode({ success = true, data = { valid = state.valid, diagnostics = {}, sources = state.valid and {
     { path = 'elements/other.md', before = '', after = 'other target\nline two\nline three\n', entries = {
       { entity = 'element-declaration', identity = 'other', operation = 'ADDED' },
     } },
@@ -21,7 +21,7 @@ local function payload()
       { entity = 'element-declaration', identity = 'item', operation = 'MODIFIED' },
       { entity = 'section', identity = 'item#Contract', operation = 'MODIFIED' },
     } },
-  } or {}, plans = state.valid and {{ path = 'design.md', content = 'Plan text\n' }} or {} })
+  } or {}, plans = state.valid and {{ path = 'design.md', content = 'Plan text\n' }} or {} } })
 end
 review.setup({ cwd = root, runner = function(_, _, callback)
   state.calls = state.calls + 1
@@ -141,7 +141,7 @@ elseif mode == 'save' then
       assert(argv[3] == 'writeback' and argv[4] == 'demo')
       assert(argv[5] == '--source' and argv[6] == 'elements/item.md')
       state.after = input
-      callback({ code = 0, stdout = vim.json.encode({ ignoredChanges = { 'identity' } }) })
+      callback({ code = 0, stdout = vim.json.encode({ success = true, data = { ignoredChanges = { 'identity' } } }) })
     else callback({ code = 0, stdout = payload() }) end
   end })
   vim.cmd('write')
@@ -159,13 +159,20 @@ elseif mode == 'save' then
   assert(not vim.bo[session.left].modifiable and vim.bo[session.right].modifiable)
   vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'invalid draft' })
   review.setup({ cwd = root, runner = function(_, _, callback)
-    callback({ code = 1, stdout = '', stderr = vim.json.encode({ message = 'invalid target' }) })
+    callback({ code = 1, stdout = vim.json.encode({ success = false, diagnostics = {{ message = 'invalid target' }} }) })
   end })
   vim.cmd('write')
   waitFor(function() return session.saveError ~= nil end)
   assert(table.concat(vim.api.nvim_buf_get_lines(session.right, 0, -1, false), '\n') == 'invalid draft')
   assert(vim.bo[session.right].modified)
   assert(vim.b[session.right].xirang_review_status == '保存失败')
+  for _, response in ipairs({ '', '{}', '{"success":true,"data":{}}', '{"success":true,"diagnostics":[false]}' }) do
+    session.saveError = nil
+    review.setup({ cwd = root, runner = function(_, _, callback) callback({ code = 0, stdout = response }) end })
+    vim.cmd('write')
+    waitFor(function() return session.saveError ~= nil end)
+    assert(vim.bo[session.right].modified and vim.api.nvim_buf_get_lines(session.right, 0, 1, false)[1] == 'invalid draft')
+  end
 elseif mode == 'save-race' then
   launch()
   local session = current()
@@ -182,18 +189,18 @@ elseif mode == 'save-race' then
   assert(#saves == 1)
   vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'newer draft' })
   state.after = saves[1].input
-  saves[1].callback({ code = 0, stdout = '' })
+  saves[1].callback({ code = 0, stdout = vim.json.encode({ success = true }) })
   waitFor(function() return not session.saving and session.items[session.cursor].after == 'first save' end)
   assert(table.concat(vim.api.nvim_buf_get_lines(session.right, 0, -1, false), '\n') == 'newer draft')
   assert(vim.bo[session.right].modified)
   vim.cmd('write')
   vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'last save' })
   vim.cmd('write')
-  saves[2].callback({ code = 0, stdout = '' })
+  saves[2].callback({ code = 0, stdout = vim.json.encode({ success = true }) })
   waitFor(function() return #saves == 3 end)
   assert(saves[3].input == 'last save')
   state.after = saves[3].input
-  saves[3].callback({ code = 0, stdout = '' })
+  saves[3].callback({ code = 0, stdout = vim.json.encode({ success = true }) })
   waitFor(function() return not session.saving and not vim.bo[session.right].modified end)
   assert(table.concat(vim.api.nvim_buf_get_lines(session.right, 0, -1, false), '\n') == 'last save')
   vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'first before navigation' })
@@ -204,12 +211,12 @@ elseif mode == 'save-race' then
   local switch = vim.api.nvim_replace_termcodes('<S-Tab>', true, false, true)
   vim.api.nvim_feedkeys(switch, 'x', false)
   assert(session.items[session.cursor].path == 'elements/other.md')
-  saves[4].callback({ code = 0, stdout = '' })
+  saves[4].callback({ code = 0, stdout = vim.json.encode({ success = true }) })
   waitFor(function() return #saves == 5 end)
   assert(saves[4].source == 'elements/item.md' and saves[4].input == 'first before navigation')
   assert(saves[5].source == 'elements/item.md' and saves[5].input == 'queued before navigation')
   state.after = saves[5].input
-  saves[5].callback({ code = 0, stdout = '' })
+  saves[5].callback({ code = 0, stdout = vim.json.encode({ success = true }) })
   waitFor(function() return not session.saving end)
   assert(session.items[session.cursor].path == 'elements/other.md')
   session.cursor = 2
@@ -223,14 +230,14 @@ elseif mode == 'save-race' then
   end
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Tab>', true, false, true), 'x', false)
   assert(session.items[session.cursor].plan)
-  saves[6].callback({ code = 0, stdout = '' })
+  saves[6].callback({ code = 0, stdout = vim.json.encode({ success = true }) })
   waitFor(function() return #saves == 7 end)
   assert(saves[7].source == 'elements/item.md' and saves[7].input == 'queued invalid')
-  saves[7].callback({ code = 1, stdout = '', stderr = vim.json.encode({ message = 'invalid queued save' }) })
+  saves[7].callback({ code = 1, stdout = vim.json.encode({ success = false, diagnostics = {{ message = 'invalid queued save' }} }) })
   waitFor(function() return #saves == 8 end)
   assert(saves[8].source == 'elements/item.md' and saves[8].input == 'queued last')
   state.after = saves[8].input
-  saves[8].callback({ code = 0, stdout = '' })
+  saves[8].callback({ code = 0, stdout = vim.json.encode({ success = true }) })
   waitFor(function() return not session.saving end)
   assert(session.items[session.cursor].plan and not vim.bo[session.right].modifiable)
   session.cursor = 2
@@ -301,9 +308,9 @@ elseif mode == 'refresh' then
   vim.api.nvim_exec_autocmds('BufWritePost', { buffer = sourceBuf })
   assert(#callbacks >= 2)
   local function response(value)
-    return vim.json.encode({ valid = true, sources = {
-      { path = 'elements/item.md', before = 'current\n', after = value, entries = {{ entity = 'element-declaration', identity = 'item' }} },
-    }, plans = {} })
+    return vim.json.encode({ success = true, data = { valid = true, sources = {
+      { path = 'elements/item.md', before = 'current\n', after = value, entries = {{ entity = 'element-declaration', identity = 'item', operation = 'MODIFIED' }} },
+    }, plans = {} } })
   end
   callbacks[#callbacks]({ code = 0, stdout = response('fresh result\n') })
   callbacks[#callbacks - 1]({ code = 0, stdout = response('stale result\n') })

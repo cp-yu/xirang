@@ -15,7 +15,7 @@ definition: Change Archive 是 CLI 结束活动 Change 的统一能力。交付�
 
 ### Section: Business Logic
 
-可直接指定 Change，也可在交互终端选择活动目录（排除归档）。非交互调用 SHALL 显式指定 Change 名，需要确认时还须提供 `--yes`。交互确认默认不继续。缺少所需输入、拒绝或回车均不写模型或移动制品。`--yes` 只代替交互确认，保留警告和进度提示。
+可直接指定 Change，也可在交互终端选择活动目录（排除归档）。JSON 模式即使在终端也不选择或询问。非交互调用 SHALL 显式指定 Change 名，需要确认时还须提供 `--yes`。交互确认默认不继续。缺少所需输入、拒绝或回车均不写模型或移动制品。`--yes` 只代替交互确认，保留警告和进度提示。
 
 **交付（`default`）。** 在实际交付检出核实 Git 仓库，校验 Delta、完整目标模型和写入前基准。首个 Change 可从合法空基准交付完整目标，损坏的已有模型不是空起点。写入前检查未提交改动，只排除本 Change 目录及其绑定 Record；存在其他未提交路径时拒绝并列出路径。通过检查后在同一次调用中应用待写模型单元并将原始制品移至 `.xirang/changes/archive/YYYY-MM-DD-<change>/`。没有模型差异时只封存。Git index 和 HEAD 保持不变。
 
@@ -31,7 +31,7 @@ definition: Change Archive 是 CLI 结束活动 Change 的统一能力。交付�
 
 **封存与回执。** 两种模式均 SHALL 将当时绑定的活动 Record 原样移入该 Change 的归档目录，未绑定的 Record 不变。只核对路由头和移动路径，不验证正文或落实情况。Windows、macOS、Linux 按路径组件构造目的目录，保留文件内容和链接类型，文本 Record 不区分 LF 与 CRLF；POSIX 还保留目录项及链接目标的原始字节和目录权限。
 
-正式封存成功后，在同一次调用中按本次正式日期和 Change 名在原始工作区处理本次 Exchange 和独立容量提醒，先于归档后的 Git 操作。返回实际归档位置、模式、`archive.after` 内容及必要诊断，不含 Git 提交哈希。确实移动 Record 时 JSON 结果以 `movedRecords` 给出准确文件名，无移动时省略。活动目录不存在且能定位已完成的归档时，只返回已有位置及已归档标识，不重复同步、处理 Exchange 或交付 Hook。
+正式封存成功后，在同一次调用中按本次正式日期和 Change 名在原始工作区处理本次 Exchange 和独立容量提醒，先于归档后的 Git 操作。返回实际归档位置、模式、`archive.after` 内容及必要诊断，不含 Git 提交哈希。确实移动 Record 时默认回执列出本次移动的准确文件名，JSON 以 `data.movedRecords` 交付，无移动时省略。活动目录不存在且能定位已完成的归档时，只返回已有位置及已归档标识（JSON 为 `data.alreadyArchived:true`），不重复同步、处理 Exchange 或交付 Hook。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -126,3 +126,11 @@ Change C 绑定 r1、r2，另有未绑定的 r3。以交付或放弃方式归档
 #### Acceptance Case: 非法跳过不能免除交付确认
 
 `tasks.md` 只有 `- [-] G1: Windows CI`，具备 Contract 和 Verify 但缺少 Skip 理由。其余交付条件满足时，交付报告清单无效、完成度无法可靠判断。即使待办数为零，拒绝、直接回车或非交互未传 `--yes` 均不写模型、不移动 Change 或绑定记录。传入 `--yes` 时保留警告并继续。改为合法跳过后不询问。对同一无效清单执行 `--abandon` 只保留放弃确认。
+
+#### Acceptance Case: 终端上的非交互放弃
+
+在 TTY 调用 `xirang archive --abandon --json`，未给名称则不选择；给定名称而仍需确认时不询问。两者均失败，无移动或模型写入，分别指出缺项或要求询问用户、同意后用 --yes 重试。
+
+#### Acceptance Case: 仅凭本次回执安排提交
+
+Windows 或 POSIX 上交付 demo，绑定 a.md、b.md，另有未绑定 c.md。默认回执列出实际归档位置和 a.md、b.md，JSON 的 data.movedRecords 也只含这两个文件名。仅查询已有位置时 success 为 true 且 alreadyArchived 为 true，不报告新移动，不再次执行交付后的提交或合并。

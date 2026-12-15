@@ -27,7 +27,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 扩展配置选择 SHALL 将点路径首段与已启用扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
 
-文本以紧凑 YAML-like 表达，JSON 只返回所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
+文本以紧凑 YAML-like 表达，JSON 的 `data` 只承载所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
 
 `config project --read <字段>` SHALL 只支持 decomposition、reach、reassessment、optReassessment 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition、reach、reassessment 与 optReassessment：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
 
@@ -37,9 +37,9 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 `config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、reach、reassessment 与 optReassessment 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
-文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。请求数据写 stdout，警告/错误写 stderr，JSON 模式诊断结构化；跨平台定位和判断一致。
+文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。默认请求数据写 stdout，警告/错误写 stderr；JSON 统一交付业务结果与结构化诊断；跨平台定位和判断一致。
 
-配置格式错误时，CLI SHALL 报告生效文件、原因、已有的可靠字段或位置、简短修复提示及当前模板获取方式。提醒 Agent 先核实用户授权，保护原意、注释、无关值和排版，不能确定时请用户裁定，修复后运行 `xirang config check` 并说明改动与结果。项目配置损坏时也能在当前工作区取得模板。普通成功或非格式问题不附带修复材料。
+配置格式错误时，CLI SHALL 报告生效文件、原因、已有的可靠字段或位置、简短修复提示及当前模板获取方式。项目配置错误和相应加载警告须直接要求 Agent 向用户说明并询问处理方式，已有决定则遵循；字段或取值错误还应指引查阅 `xirang config` 核对拼写和支持值。按授权处理时保护原意、注释、无关值和排版，修复后运行 `xirang config check` 并说明改动与结果。项目配置损坏时也能在当前工作区取得模板。普通成功或非格式问题不附带修复材料。
 
 #### 全局入口
 
@@ -48,14 +48,14 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 | 命令 | 行为 |
 |---|---|
 | path | 返回全局配置绝对路径，退出 0 |
-| list | 返回全部有效配置，文本为缩进 YAML-like，--json 为纯 JSON 数据 |
+| list | 返回全部有效配置，文本为缩进 YAML-like，--json 以 data 返回有效配置 |
 | get <key> | 返回原始标量；对象用 JSON；支持 featureFlags.someFlag 等嵌套路径 |
 | set <key> <value> | true/false 转布尔，合法整数/浮点转数字，其余为字符串；--string 强制字符串；必要时创建中间对象，写入前校验 |
 | unset <key> | 移除覆盖后采用默认；不存在则保持文件不变并退出 0 |
 | reset --all | 确认后删除全局文件或重置默认；-y 跳过本次确认 |
-| edit | 使用 EDITOR 或 VISUAL 打开全局配置，缺失时以默认值创建，等待 editor 关闭 |
+| edit | 默认使用 EDITOR 或 VISUAL 打开全局配置，缺失时以默认值创建，等待 editor 关闭 |
 
-无返回数据且无警告的成功写操作 SHALL 使 stdout/stderr 均为空，以退出 0 表示完成。set 默认拒绝未知键，--allow-unknown 只允许普通未知键，不能绕过字段值校验或已知禁止路径。
+无数据、无诊断的成功写操作 SHALL 退出 0，默认静默，JSON 仅返回成功。set 默认拒绝未知键，--allow-unknown 只允许普通未知键，不能绕过字段值校验或已知禁止路径。
 
 hooks SHALL 可通过既有 --select 点路径查询，例如 config project --select hooks.explore.before --json 保留嵌套结构并只交付该点内容；--select hooks 返回有效映射。config 说明、注释示例与 check 使用 hook 表的同一组点定义，说明各点时机、空值以及内部角色只取得自身点；Agent 读取某点合并后的内容使用 `xirang hooks --read <point>`。
 
@@ -72,11 +72,13 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 | project 的 --select 路径非法，或使用已移除的 --artifact | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
 | project 的 --read 字段不是 decomposition、reach、reassessment、optReassessment 或 git.commitGuide | 非零退出并列出支持的字段 |
 | --read 所指分解、范围或复审文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
-| get 请求不存在的键 | stdout 为空，stderr 定位键，退出 1 |
+| get 请求不存在的键 | 退出 1，默认 stdout 为空，诊断定位键；JSON 返回失败与诊断 |
 | set 未允许的未知键或非法值 | 错误退出 1，不写文件；featureFlags 的值须为布尔 |
 | set propose、propose.smartRouting、propose.requireExplore、optimization 及其子键 | 即使 --allow-unknown 也拒绝并不写入 |
 | reset 缺少 --all | 错误退出 1 |
-| edit 未配置 EDITOR/VISUAL | 提示设置 editor 并退出 1 |
+| reset --all 的 JSON 调用缺少确认 | 不等待输入、不写入；指明须经用户同意再带 --yes 重试 |
+| edit 使用 JSON | 在创建配置或启动编辑器前拒绝并提示改用交互入口 |
+| 默认 edit 未配置 EDITOR/VISUAL | 提示设置 editor 并退出 1 |
 | 全局管理请求 --scope project | 报不支持该管理作用域，退出 1，不执行配置操作 |
 
 检查、查询和说明 SHALL NOT 创建、修改、恢复或修理项目配置。全局 edit 创建全局文件不改变 setup 独占项目配置创建的边界。
@@ -95,15 +97,15 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 
 #### Acceptance Case: Semantic Delta 点贯通
 
-hooks["semantic-delta.before"] 为 ["保持完整目标内容"] 且 hooks["proposal.before"] 为 ["说明动机"] 时，`config project --select hooks.semantic-delta.before --json` 只返回 ["保持完整目标内容"]；check 不把 semantic-delta.before 判为未知点；`--artifact semantic-delta` 非零退出。
+hooks["semantic-delta.before"] 为 ["保持完整目标内容"] 且 hooks["proposal.before"] 为 ["说明动机"] 时，`config project --select hooks.semantic-delta.before --json` 仅在 `data.hooks["semantic-delta.before"]` 返回 ["保持完整目标内容"]；check 不把 semantic-delta.before 判为未知点；`--artifact semantic-delta` 非零退出。
 
 #### Acceptance Case: 有效空查询与拼写错误
 
-合法可选字段未配置时返回 {} 且退出 0；拼错选择路径时 stdout 不冒充空结果，stderr 诊断且非零退出。
+合法可选字段未配置时返回空映射且退出 0，JSON 的 data 为 {}；拼错选择路径时非零退出并给出具体诊断，不冒充空结果。
 
-#### Acceptance Case: 配置错误交给 Agent 修复
+#### Acceptance Case: 项目配置错误交由用户决定
 
-配置含非法值时，check 退出 1，错误仍指出实际文件、字段和原因，随后提供 Agent 修复提示与提示词，文件字节不变。
+项目配置含非法值时，check 退出 1，错误指明文件、字段、原因并指导 Agent 询问用户如何处理，文件字节不变。用户已经决定后按授权修正并复检。
 
 #### Acceptance Case: 独立问题聚合
 
@@ -119,11 +121,11 @@ git.isolaton 与 hooks["unknown.before"] 同时存在：两项均被定位，che
 
 #### Acceptance Case: 全局类型与保护
 
-set featureFlags.newFlag true 保存布尔并保持成功静默；set someFutureKey 123 默认拒绝，--allow-unknown 可保存数字；该选项不能保存 propose.smartRouting 或 optimization，也不能接受非法 featureFlags 值。
+set featureFlags.newFlag true 保存布尔并默认成功静默；set someFutureKey 123 默认拒绝，--allow-unknown 可保存数字；该选项不能保存 propose.smartRouting 或 optimization，也不能接受非法 featureFlags 值。
 
 #### Acceptance Case: 全局读取与编辑
 
-get 不存在键时退出 1 且 stdout 空；unset 不存在键退出 0 且文件不变。配置 EDITOR 且全局文件缺失时 edit 可创建全局默认文件，不创建项目配置。
+默认 get 不存在键时退出 1 且 stdout 空；unset 不存在键退出 0 且文件不变。配置 EDITOR 且全局文件缺失时默认 edit 可创建全局默认文件，不创建项目配置。
 
 #### Acceptance Case: hook 点路径
 
@@ -156,3 +158,7 @@ reach 未配置且默认文件存在：`config project --read reach` 首行输�
 #### Acceptance Case: 配置仍使用已撤销的点
 
 项目 `hooks` 同时含 `seal.before` 与 `apply.after`。`config check` 报告前者为未知点并退出 1，保留配置原件；后者仍可按合法点单独读取。
+
+#### Acceptance Case: 终端上不执行待确认操作
+
+配置了 EDITOR 但全局文件尚不存在时，`config edit --json` 不创建文件、不启动编辑器。已有配置时 `config reset --all --json` 不读人工输入、不改变文件。两者非零退出且给出原因和下一步。

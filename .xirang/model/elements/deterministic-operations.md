@@ -18,7 +18,7 @@ Deterministic Operations SHALL 支持 Semantic Model 与 Change 的查询、搜�
 - **渐进式模型读取**
 
   - Agent 尚不知道相关 identity
-  - 使用 `xirang arch search <query> --limit <n> --json` 定位候选
+  - 使用 `xirang arch search <query> --limit <n>` 定位候选
   - 再按需使用 `arch outline` 或 `arch impact` 获取层级和关系范围，使用 `arch query` 获取选定 Declaration，最后使用 `arch query --contract` 获取选定完整 Contract
 
 - **读取 Change 目标**
@@ -36,8 +36,10 @@ Deterministic Operations SHALL 支持 Semantic Model 与 Change 的查询、搜�
 - **显式完整读取**
 
   - Agent 已确定需要判断某个 Element 的完整语义
-  - `arch query <identity> --json` 返回完整 Declaration，`--contract` 额外返回该 identity 自有的完整 Contract
+  - `arch query <identity>` 返回完整 Declaration，`--contract` 额外返回该 identity 自有的完整 Contract
   - 不从 impact、outline、旧摘要或实现证据猜测缺失语义
+
+默认呈现 SHALL 交付下游操作需要的实际状态、选择范围与凭据；JSON 以 `data` 保留请求的业务结构，诊断按调用汇总。失败时能独立使用的部分按命令交付并标明缺口；整体读取失败不得拼成貌似有效的完整模型。
 
 ### Section: 原子提升 Candidate
 
@@ -181,7 +183,7 @@ Candidate comparison availability 与 diff 输出 SHALL NOT 参与 review digest
 
 ### Section: 通过 Validation 呈现 Change 差异
 
-xirang validate --change <name> SHALL 完整执行只读 Change 校验，默认只报告问题；成功且无问题时静默，JSON 模式同样适用。--preview SHALL 显式请求当前 Semantic Model 与 Expected Semantic Model 的差异预览，文本或 JSON 提供实体级 summary 与 concise entries，不创建展示文件。
+xirang validate --change <name> SHALL 完整执行只读 Change 校验，默认只报告问题，成功且无问题时静默。JSON 按一次调用交付成败、可用结果及诊断，批量包含已校验、通过和失败数，未识别对象不计入。--preview SHALL 显式请求当前 Semantic Model 与 Expected Semantic Model 的差异预览，文本或 JSON 提供实体级 summary 与 concise entries，不创建展示文件。
 
 系统 SHALL 使用同一 Change compiler 取得校验与差异，不注册独立 diff 命令，也不将预览持久化为 Change artifact。`xirang expected` 是期望状态投影命令而非 diff 命令：它使用同一 compiler，只在所投影对象的改动部分以 diff 呈现，不替代 `--preview` 的实体级预览。显式预览返回空变化也是有效查询结果；不能因成功静默规则吞掉请求的预览。
 
@@ -230,12 +232,12 @@ Deterministic Operations SHALL 从当前 Semantic Model 与 Change 的四分区 
 - **获取 Change JSON**
 
   - 用户或 Agent 运行 `xirang show sample --json`
-  - CLI 返回 `id`、`title`、`valid`、实体级 `summary`、以 entity kind 和稳定 identity 表达的 concise `entries` ；compiler 警告与错误进入 stderr
+  - CLI 在 `data` 返回 `id`、`title`、`valid`、实体级 `summary`、以 entity kind 和稳定 identity 表达的 concise `entries`；compiler 警告与错误进入 `diagnostics`
 
 - **获取稳定 Change 列表 JSON**
 
   - 用户或 Agent 运行 `xirang list --json`
-  - CLI 返回 `{ changes: [...] }` envelope，每项保留 `name`、task、last-modified、status 与 Quality 记录可用性，并增加 compiler-derived `title` 和 `deltaCount`
+  - CLI 在 `data.changes` 返回列表，每项保留 `name`、task、last-modified、status 与 Quality 记录可用性，并增加 compiler-derived `title` 和 `deltaCount`
 
 - **获取详细 Change 文本列表**
 
@@ -250,7 +252,7 @@ Deterministic Operations SHALL 从当前 Semantic Model 与 Change 的四分区 
 - **Change 编译失败**
 
   - 四分区 Semantic Delta 无法形成有效 Expected Semantic Model
-  - `show` 非零退出并向 stderr 返回结构化诊断，且消费者不得将返回的 `entries` 视为有效目标状态
+  - `show` 非零退出并按所选模式返回诊断，且消费者不得将返回的 `entries` 视为有效目标状态
 
 - **忽略旧 Change 语义来源**
 
@@ -274,7 +276,7 @@ Deterministic Operations SHALL 仅通过顶层 verb-first commands 提供 Change
 - **校验全部 Element Contracts**
 
   - 用户运行 `xirang validate --contracts --json`
-  - CLI 校验 Formal Semantic Model 中携带 Contract 的 Elements，并以 `type: "contract"` 返回每项结果
+  - CLI 校验 Formal Semantic Model 中携带 Contract 的 Elements，在 `data` 汇总已校验、通过和失败数，按对象报告的问题保留 `type: "contract"`，不逐项列出通过者
 
 - **按类型校验一个 Element Contract**
 
@@ -313,7 +315,7 @@ Record validation SHALL 分别报告格式、文件身份、结构部分的 Kind
 
 ### Section: 提供稳定 Record JSON Contract
 
-Record JSON SHALL 只编码请求的数据或必要交付结果，不输出通用成功/失败 envelope；无结果成功保持 stdout 为空。警告与错误 SHALL 写入 stderr，--json 时为结构化 JSON，失败退出码非零。必要的创建文件名正常返回，普通回执不暴露内部来源/目标指纹；选择读取与完整读取保留各自请求范围的完整内容。
+Record JSON SHALL 以 `success` 表达本次调用结果，`data` 仅编码请求的数据或必要交付结果，警告与错误在同一对象的 `diagnostics` 中。无结果、无诊断的成功仅返回 `{"success":true}`，失败非零退出。必要的创建文件名正常返回，普通回执不暴露内部来源或目标指纹；选择读取与完整读取各自保留所请求的全部内容。
 
 ### Section: 核对记录的已确认结构
 

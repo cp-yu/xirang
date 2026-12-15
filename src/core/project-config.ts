@@ -1,7 +1,7 @@
 import { diagnosticKey, yamlValue, yamlPosition } from './yaml-diagnostic.js';
 import { artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
 import { extensionNamespaces } from './hooks/manifest.js';
-import { diagnostic } from '../utils/output.js';
+import { reportDiagnostic, askConfig } from '../utils/output.js';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { parseDocument, type Document } from 'yaml';
@@ -151,8 +151,6 @@ export function isExtensionConfigKey(key: string) {
 export const extensionConfigValues = Symbol('extensionConfigValues');
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema> & { [extensionConfigValues]?: Record<string, unknown> };
 
-const emittedRuleWarnings = new Set<string>();
-
 const MAX_CONTEXT_SIZE = 50 * 1024; // 50KB hard limit
 
 type MaterializedProjectConfigDefaults = Pick<ProjectConfig, 'schema'> &
@@ -257,8 +255,8 @@ function interpretProjectConfig(raw: Record<string, unknown>): ProjectConfig {
 }
 
 function projectRepair(location?: ArtifactRepair['location'], field?: PropertyKey[]) {
-  return artifactRepair('project.yaml',
-    'Verify user authorization before editing the active file. Preserve unrelated values, comments and layout. Run xirang config check after the repair and report the changes and result.', field, location);
+  return { ...artifactRepair('project.yaml', undefined, field, location),
+    agentPrompt: `${askConfig} Preserve unrelated values, comments and layout. Run xirang config check after the authorized repair and report the changes and result.` };
 }
 
 export function readProjectConfigFile(projectRoot: string) {
@@ -379,6 +377,11 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
   return result;
 }
 
+export function reportConfigIssue(issue: ConfigIssue, path: string, json?: boolean) {
+  const message = [path, issue.field, issue.message].filter(Boolean).join(': ');
+  reportDiagnostic({ ...issue, path, message: issue.code === 'CONFIG_WARNING' ? message : issue.message, suggestion: `${askConfig} ${issue.suggestion}` }, json, message);
+}
+
 /** Missing files alone permit callers to select defaults. */
 export function loadProjectConfig(projectRoot: string, options: {
   includeExtensionValues?: boolean;
@@ -393,13 +396,8 @@ export function loadProjectConfig(projectRoot: string, options: {
   const { incompatible } = inspectConfigValues(snapshot, namespaces);
   for (const issue of issues) {
     if (!snapshot.present && !reportMissing) continue;
-    if (issue.code === 'UNKNOWN_HOOK') {
-      if (emittedRuleWarnings.has(issue.message)) continue;
-      emittedRuleWarnings.add(issue.message);
-    }
     const code = issue.code === 'CONFIG_UNREADABLE' || incompatible.has(issue) ? issue.code : 'CONFIG_WARNING';
-    const message = [snapshot.path, issue.field, issue.message].filter(Boolean).join(': ');
-    diagnostic(`${message}. ${issue.suggestion}`, code, json, issue.repair);
+    reportConfigIssue({ ...issue, code, severity: code === 'CONFIG_WARNING' ? 'warning' : 'error' }, snapshot.path, json);
   }
   return { ...snapshot, incompatible: incompatible.size > 0 };
 }

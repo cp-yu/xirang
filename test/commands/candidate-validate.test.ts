@@ -142,12 +142,12 @@ describe('Candidate validation', () => {
       await fs.symlink(path.join(root, '.xirang'), path.join(alias, '.xirang'), 'dir');
       const validation = await runCLI(['candidate', 'validate', '--json'], { cwd: alias });
       expect(validation.exitCode).toBe(1);
-      expect(validation.stdout).toBe('');
-      expect(JSON.parse(validation.stderr)).toMatchObject({ diagnostics: [expect.objectContaining({ code: 'INVALID_CANDIDATE_PATH', path: '.xirang' })] });
+      expect(JSON.parse(validation.stdout).data).toBeUndefined();
+      expect(JSON.parse(validation.stdout)).toMatchObject({ diagnostics: [expect.objectContaining({ code: 'INVALID_CANDIDATE_PATH', path: '.xirang' })] });
       const promotion = await runCLI(['candidate', 'promote', '--digest', reviewDigest!, '--json'], { cwd: alias });
       expect(promotion.exitCode).toBe(1);
-      expect(promotion.stdout).toBe('');
-      expect(JSON.parse(promotion.stderr)).toMatchObject({ message: expect.stringMatching(/Candidate.*\.xirang/) });
+      expect(JSON.parse(promotion.stdout).data).toBeUndefined();
+      expect(JSON.parse(promotion.stdout).diagnostics[0]).toMatchObject({ message: expect.stringMatching(/Candidate.*\.xirang/) });
       expect(await readTree(root)).toEqual(before);
     } finally {
       await fs.rm(alias, { recursive: true, force: true });
@@ -178,8 +178,8 @@ describe('Candidate validation', () => {
     await fs.writeFile(sourcePath, bytes);
     const before = await readTree(root);
     const json = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
-    expect(json).toMatchObject({ exitCode: 1, stdout: '' });
-    const [issue] = JSON.parse(json.stderr).diagnostics;
+    expect(json).toMatchObject({ exitCode: 1, stderr: '' });
+    const [issue] = JSON.parse(json.stdout).diagnostics;
     expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE', path: 'records/Source.md',
       repair: { templatePath: expect.stringContaining('record.md') } });
     expect(issue.location).toBeUndefined();
@@ -254,8 +254,8 @@ describe('Candidate validation', () => {
     const before = await readTree(root);
     const result = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('CANDIDATE_RECORD_');
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('CANDIDATE_RECORD_');
     expect(await readTree(root)).toEqual(before);
   });
 
@@ -434,12 +434,12 @@ describe('Candidate validation', () => {
     const prefix = 'key: 甲\n';
     await fs.writeFile(file, prefix + 'key: PRIVATE\n');
     const yaml = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
-    expect(JSON.parse(yaml.stderr).diagnostics).toMatchObject([{ path: 'candidate.yaml', code: 'CANDIDATE_METADATA',
+    expect(JSON.parse(yaml.stdout).diagnostics).toMatchObject([{ path: 'candidate.yaml', code: 'CANDIDATE_METADATA',
       location: { line: 2, column: 1, offset: Buffer.byteLength(prefix) } }]);
     expect(yaml.stderr).not.toContain('PRIVATE');
     await fs.appendFile(file, Buffer.from([65, 0xff]));
     const invalid = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
-    const { diagnostics } = JSON.parse(invalid.stderr);
+    const { diagnostics } = JSON.parse(invalid.stdout);
     expect(diagnostics).toMatchObject([{ path: 'candidate.yaml', code: 'UTF8_REQUIRED', line: 3 }]);
     expect(diagnostics[0]).not.toHaveProperty('location');
   });
@@ -484,7 +484,7 @@ describe('Candidate validation', () => {
     expect(text.stderr + promotion).not.toContain('formal:formal:');
     await fs.copyFile(path.join(candidate, file), path.join(root, '.xirang/model', file));
     const same = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
-    const duplicates = JSON.parse(same.stderr).diagnostics.filter((item: { code: string }) => item.code === 'NON_UTF8_UNIT_CONTENT');
+    const duplicates = JSON.parse(same.stdout).diagnostics.filter((item: { code: string }) => item.code === 'NON_UTF8_UNIT_CONTENT');
     expect(duplicates).toMatchObject([{ line: 2 }, { line: 2, source: 'formal' }]);
   });
 
@@ -554,8 +554,9 @@ describe('Candidate validation', () => {
       const json = await runCLI([...args, '--json'], { cwd: root });
       expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
       expect(await readTree(root)).toEqual(before);
-      const { diagnostics } = JSON.parse(json.stderr);
-      expect(diagnostics, json.stderr).toHaveLength(1);
+      const { diagnostics } = JSON.parse(json.stdout);
+      expect(diagnostics, json.stderr).toHaveLength(command === 'promote' ? 2 : 1);
+      if (command === 'promote') expect(diagnostics[1]).toMatchObject({ code: 'PROMOTION_FAILED', suggestion: expect.any(String) });
       const [issue] = diagnostics;
       if (bytes.includes(0xff)) {
         expect(issue).toMatchObject({ code: 'UTF8_REQUIRED', line: 2 });

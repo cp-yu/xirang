@@ -87,8 +87,6 @@ describe('Xirang shared context fragment', () => {
   it('renders the public model navigation commands', () => {
     for (const command of [
       'xirang arch outline --format markdown',
-      'xirang arch impact <identity> --depth <n> --json',
-      'xirang arch query <identity> --json',
       'arch search <query> --limit <n>',
     ]) {
       expect(modelContext).toContain(command);

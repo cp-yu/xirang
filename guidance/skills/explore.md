@@ -25,7 +25,7 @@ When a todo tool is available, create one checklist before loading project conte
 
 ## Load and navigate
 
-Start with `xirang list --json` and `xirang record list --json`. Read relevant active Change artifacts completely. Ground code claims in current project evidence.
+Start with `xirang list` and `xirang record list`. Read relevant active Change artifacts completely. Ground code claims in current project evidence.
 
 {{model-context-entry}}
 
@@ -33,7 +33,7 @@ Start with `xirang list --json` and `xirang record list --json`. Read relevant a
 
 {{decomposition-entry}}
 
-For new or unfamiliar concepts affecting scope, start with bounded model search. For any candidates returned, inspect their refinement context and select focus identities; if ambiguity remains, ask one clarification question. Use `arch impact <identities...> --depth 2 --json` for relationship summary and refinement context, then query only the semantics needed to judge mustChange, mustVerify, contextual scope, unknowns and drift. Adjacency alone proves none of those conclusions. Do not pass a Change or Delta to impact. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
+For new or unfamiliar concepts affecting scope, start with bounded model search. For any candidates returned, inspect their refinement context and select focus identities; if ambiguity remains, ask one clarification question. Use `arch impact <identities...> --depth 2` for relationship summary and refinement context, then query only the semantics needed to judge mustChange, mustVerify, contextual scope, unknowns and drift. Adjacency alone proves none of those conclusions. Do not pass a Change or Delta to impact. Before readiness, recheck focus Elements and evidence coverage and disclose gaps.
 
 Assess Declaration/Definition impact only when concept identity or scope changes, and carry the complete confirmed target Definition into the Summary. Invoke configured decomposition guidance only for new Elements, reparenting or sibling reorganization; Contract-only work does not require hierarchy design. Guidance does not expand Explore's write permissions.
 

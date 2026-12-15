@@ -7,7 +7,7 @@ import type { ModelDiagnostic } from './model/types.js';
 import { XIRANG_DIR_NAME } from './config.js';
 import { loadQualityRecord, QualityEngineError } from './quality/engine.js';
 import { formatTaskStatus, getTaskProgressForChange, type TaskProgress } from '../utils/task-progress.js';
-import { reportIssue } from '../utils/output.js';
+import { reportIssue, resultData } from '../utils/output.js';
 
 interface ChangeInfo {
   name: string;
@@ -27,7 +27,7 @@ interface ListOptions {
 async function readQualityStatus(changeDir: string): Promise<Pick<ChangeInfo, 'qualityStatus'>> {
   try { return { qualityStatus: await loadQualityRecord(changeDir) ? 'PRESENT' : 'MISSING' }; }
   catch (cause) {
-    if (cause instanceof QualityEngineError) throw new Error(`${path.basename(changeDir)}: ${cause.code}: ${cause.message}`);
+    if (cause instanceof QualityEngineError) throw new QualityEngineError(cause.code, `${path.basename(changeDir)}: ${cause.code}: ${cause.message}`);
     throw cause;
   }
 }
@@ -83,7 +83,8 @@ export class ListCommand {
       .map(entry => entry.name);
 
     if (changeDirs.length === 0) {
-      console.log(json ? JSON.stringify({ changes: [] }) : 'No active changes found.');
+      if (json) resultData({ changes: [] });
+      else console.log('No active changes found.');
       return;
     }
 
@@ -141,7 +142,7 @@ export class ListCommand {
           : change.progress.skipped ? 'resolved' : 'complete',
         qualityStatus: change.qualityStatus ?? 'MISSING',
       }));
-      console.log(JSON.stringify({ changes: jsonOutput }));
+      resultData({ changes: jsonOutput });
       return;
     }
 

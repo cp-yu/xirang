@@ -1,76 +1,89 @@
 ---
 entity: element-declaration
 identity: arch-validate
-kind: element
+kind: capability-specification
 parent: deterministic-operations
 title: Arch Validate
-definition: Arch Validate 定义 `xirang arch validate` 的行为：验证当前 Semantic Model 的四分区记法与语义、支持 `--delta` 选项对 change-local delta 做目标模型校验，且不修改 Formal source。
+definition: Arch Validate 是对当前正式模型或活动 Change 的期望模型进行只读记法与语义校验的命令。它判定完整模型是否有效，不承担任务进度判断或模型写回。
 ---
 
 ## Specification
 
-### Section: arch validate 命令 SHALL 验证模型记法
+### Section: Scope and Non-goals
 
-`xirang arch validate` SHALL 运行模型的记法解析与语义验证，报告语法与语义错误。
+`arch validate` SHALL 只读检查正式模型或指定活动 Change 的完整目标模型，不应用差量，不生成持久输出，不承担任务校验。
 
-- **验证语法正确的模型**
+### Section: Business Logic
 
-  - 模型四分区语法正确
-  - 运行 `xirang arch validate`
-  - 成功且无问题时 SHALL 保持 stdout/stderr 为空，--json 同样适用
-  - 退出码 SHALL 为 0
+无选择时 SHALL 校验 Formal 四分区的记法与语义。`--change <name>` 使用 Change 编译器在同一只读基准上联合应用四分区的声明，检查操作、身份前置条件、完整目标及严格移除。校验覆盖唯一根、非根唯一父节点、无环包含、precedes 无环、Metamodel、关系端点、适用契约及其结构。正常无诊断时退出 0，默认静默，JSON 仅交付成功。
 
-- **验证失败时显示错误**
+### Section: Edge Cases and Exception Handling
 
-  - 模型语法错误
-  - 运行 `xirang arch validate`
-  - SHALL 在 stderr 显示具体错误，--json 时使用结构化 JSON
-  - 退出码 SHALL 为非零
+不接受独立 Delta 路径选项。参数、来源、记法或语义错误 SHALL 非零退出，保留适用的来源、身份、字段与位置及修正指导。无效操作不得解释为追加合并。诊断默认写 stderr，JSON 经统一对象交付。仅有警告不阻止成功。
 
-### Section: arch validate SHALL 执行语义验证
+### Section: Key Acceptance Cases
 
-arch validate SHALL 在记法验证后执行语义检查，包括 containment（恰有一个 parent、无环）、precedes cycle 与 Metamodel 约束。
+以下场景 SHALL 按实际输入、操作与可观察结果验收。
 
-- **检查 precedes cycle**
+#### Acceptance Case: 验证语法正确的模型
 
-  - 模型包含 precedes cycle: A → B → C → A
-  - 运行 `xirang arch validate`
-  - SHALL 检测到 cycle
-  - SHALL 输出错误 "Precedes cycle detected: A → B → C → A"
-  - precedes relations MUST 形成 DAG
+- 模型四分区语法正确
+- 运行 `xirang arch validate`
+- 成功且无问题时默认两条流为空，JSON 只返回 `{"success":true}`
+- 退出码 SHALL 为 0
 
-- **检查 containment cycle**
-  - 一个非根 Element 的 parent chain 形成 cycle
-  - SHALL 检测到 containment cycle 并输出错误
+#### Acceptance Case: 验证失败时显示错误
 
-- **检查非根 Element 恰有一个 parent**
-  - 一个非根 Element 没有 parent
-  - SHALL 输出 "Element <id> has no parent" 类错误
+- 模型语法错误
+- 运行 `xirang arch validate`
+- 默认在 stderr 显示具体错误，JSON 对象的 success 为 false，diagnostics 给出原因和下一步
+- 退出码 SHALL 为非零
 
-### Section: arch validate SHALL 支持 --delta 选项
+#### Acceptance Case: 检查 precedes cycle
 
-`xirang arch validate --delta <path>` SHALL 解析 change-local Semantic Delta，在 immutable Formal snapshot 上 materialize Target Model，并验证 declared operations 与完整 target integrity。
+- 模型包含 precedes cycle: A → B → C → A
+- 运行 `xirang arch validate`
+- SHALL 检测到 cycle
+- SHALL 输出错误 "Precedes cycle detected: A → B → C → A"
+- precedes relations MUST 形成 DAG
 
-- **验证合法 delta 文件**
-  - change 包含四分区 Semantic Delta
-  - 运行 `xirang arch validate --delta <path>`
-  - SHALL 验证 operations、identity preconditions、完整 target payloads、containment、Metamodel、relationships 与 strict removals
-  - validation 成功时 exit code SHALL 为 0
+#### Acceptance Case: 检查 containment cycle
 
-- **Empty delta 被拒绝**
-  - delta 不含任何真实 identity operation
-  - SHALL 返回 structured ERROR
-  - SHALL 指引在无变化时省略 delta
+- 一个非根 Element 的 parent chain 形成 cycle
+- SHALL 检测到 containment cycle 并输出错误
 
-- **Partial target 失败**
-  - MODIFIED element 缺少必填完整 target fields
-  - SHALL 返回包含 identity、field 与 source location 的 ERROR
+#### Acceptance Case: 检查非根 Element 恰有一个 parent
 
-- **Formal snapshot 不被修改**
-  - 执行任意 `arch validate --delta`
-  - command SHALL NOT 写入 Formal model、Contracts 或 change artifacts
+- 一个非根 Element 没有 parent
+- SHALL 输出 "Element <id> has no parent" 类错误
 
-- **Raw extend delta 被拒绝**
-  - delta 使用 raw LikeC4 `extend` 作为 reconciliation operation
-  - SHALL 返回 unsupported delta syntax ERROR
-  - SHALL NOT 将 additive merge 当作 target replacement
+#### Acceptance Case: 校验有效的 Change 目标
+
+- change 包含四分区 Semantic Delta
+- 运行 `xirang arch validate --change sample`
+- SHALL 验证 operations、identity preconditions、完整 target payloads、containment、Metamodel、relationships 与 strict removals
+- validation 成功时 exit code SHALL 为 0
+
+#### Acceptance Case: 无效的空操作块
+
+活动 Change 中声明了操作块却没有条目，报告结构错误，提示省略空操作块。不把明确的 `.delta-noop` 无差量声明当作空操作块。
+
+#### Acceptance Case: Partial target 失败
+
+- MODIFIED element 缺少必填完整 target fields
+- SHALL 返回包含 identity、field 与 source location 的 ERROR
+
+#### Acceptance Case: Formal snapshot 不被修改
+
+- 执行任意 `arch validate --change sample`
+- command SHALL NOT 写入 Formal model、Contracts 或 change artifacts
+
+#### Acceptance Case: Raw extend delta 被拒绝
+
+- delta 使用 raw LikeC4 `extend` 作为 reconciliation operation
+- SHALL 返回 unsupported delta syntax ERROR
+- SHALL NOT 将 additive merge 当作 target replacement
+
+#### Acceptance Case: 仅接受活动 Change 选择目标
+
+`arch validate --delta anything.c4 --json` 非零退出，返回一个带诊断的失败对象，不读取该路径或写入模型。

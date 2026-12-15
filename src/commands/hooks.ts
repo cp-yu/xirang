@@ -1,3 +1,4 @@
+import { resultData } from '../utils/output.js';
 import type { Command } from 'commander';
 import { describeHooks, loadHooks, renderHook } from '../core/hooks/load.js';
 export function registerHooksCommand(program: Command) {
@@ -13,11 +14,12 @@ export function registerHooksCommand(program: Command) {
       const hooks = await loadHooks(process.cwd(), read);
       if (read !== undefined) {
         const content = renderHook(hooks.sections.get(read) ?? []);
-        if (content) console.log(content);
+        if (json) resultData(content);
+        else if (content) console.log(content);
         return;
       }
       const result = describeHooks(hooks);
-      if (json) console.log(JSON.stringify(result));
+      if (json) resultData(result);
       else {
         console.log('Extensions: ' + result.extensions.join(', '));
         for (const p of result.points) console.log([p.name, p.guarantee, p.location, p.sources.join(', ')].join(' | '));

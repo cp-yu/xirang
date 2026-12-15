@@ -29,7 +29,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 `xirang config check` SHALL 对可正常解析和转换的项目配置继续按现有规则校验字段与引用。YAML 解析或转换失败时报告 `CONFIG_UNREADABLE`，不从损坏内容恢复有效字段或推断引用，不追加基于推断的 `CONFIG_REFERENCE_UNREADABLE`。校验不修改配置，格式错误随附简短修复提示和当前模板获取方式。
 
-项目配置读取与校验 SHALL 保留解析告警及各自适用的字段和引用诊断，JSON 模式下诊断经结构化 stderr 输出。YAML 转换成功时，不转发 YAML 库关于集合键转为字符串的提示，不为该提示拦截 Node 进程全局告警通道。
+项目配置读取与校验 SHALL 保留解析告警及各自适用的字段和引用诊断，项目配置问题在错误及普通加载对应的警告中直接说明应向用户询问处理方式，已有决定时按决定处理。涉及字段拼写或支持值时指明如何查证。JSON 模式将诊断写入统一对象的 `diagnostics`。YAML 转换成功时，不转发 YAML 库关于集合键转为字符串的提示，不为该提示拦截 Node 进程全局告警通道。
 
 #### 语言、背景、扩展与 hooks
 
@@ -64,7 +64,7 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 
 ### Section: Edge Cases and Exception Handling
 
-字段解析 SHALL 保留其他合法值，并将可定位诊断交付 stderr；check 对相同非法输入按其错误规则处理。
+字段解析 SHALL 保留其他合法值，并交付可定位诊断，默认写 stderr，JSON 与有效值分列于同一结果；check 对相同非法输入按其错误规则处理。
 
 | 条件 | 普通读取结果 |
 |---|---|
@@ -163,3 +163,7 @@ stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作�
 #### Acceptance Case: 读取与校验分离
 
 `reassessment: stricter` 解析为项目根下的 `stricter`。文件缺失时有效路径查询仍给出该值；检查与读取该指导报告不可用。损坏 YAML 不推断两项复审引用。
+
+#### Acceptance Case: 不兼容字段与可用值并存
+
+项目配置含 `configVersion: 3` 和合法的 `proseLanguage: 中文`。正常加载保留有效语言并告警，check 报错。两条诊断各自提示 Agent 主动询问尚未决定的处理方式；CLI 不交互、不删除该键。

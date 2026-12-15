@@ -72,6 +72,7 @@ export function formatArchitectureQueryText(result: ArchQueryResult): string {
     const lines = [
       `Element: ${element.identity}`,
       `Type: ${element.kind}`,
+      ...(element.contractFormat ? [`Contract format: ${element.contractFormat}`] : []),
       `Title: ${element.title}`,
       `Definition: ${element.definition}`,
       `Parent: ${element.parent ?? '(none)'}`,

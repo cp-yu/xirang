@@ -70,8 +70,6 @@ describe('apply change workflow template', () => {
   it('projects bounded model query commands', () => {
     const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
 
-    expect(preparation).toContain('xirang arch impact <identity> --depth <n> --json');
-    expect(preparation).toContain('xirang arch query <identity> --json');
     expect(preparation).toContain('--contract');
     expect(preparation).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });

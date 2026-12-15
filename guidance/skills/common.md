@@ -9,6 +9,7 @@ metadata:
   author: xirang
   version: "1.0"
 references:
+  - references/cli/use.md
   - references/model/business-specification.md
   - references/configuration/use.md
   - references/configuration/edit.md
@@ -75,5 +76,6 @@ Before authoring or revising a Change artifact, Record, Candidate unit or other 
 
 | Trigger | Project-root reference |
 |---|---|
+| Choosing how to consume CLI results | .xirang/references/cli/use.md |
 | User requests a project configuration edit | .xirang/references/configuration/edit.md |
 | Create or revise project decomposition guidance | .xirang/references/model/decomposition-authoring.md |

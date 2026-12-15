@@ -20,7 +20,7 @@ Record or verify the implementation baseline. A legacy Change without identity c
 Import opinion.json by assignment ID from the implementation checkout. The reviewed checkout must still be at the assigned commit.
 Import the Opt delivery from its assigned start through implementation HEAD, or record why Opt did not run.
 Show the baseline and created, delivered and imported assignments. Local delivery does not imply import.
-Exit 0: success. Exit 1: operation or association failure. Exit 2: INVALID_INPUT. Use --json for structured diagnostics on stderr.
+Exit 0: success. Exit 1: operation or association failure. Exit 2: INVALID_INPUT. Use --json for a single result including diagnostics on stdout.
 
 ## Review assignments
 

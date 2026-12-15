@@ -29,7 +29,7 @@ async function prepareFixture(fixtureName: string): Promise<string> {
 function expectJsonOnlyOutput(result: Awaited<ReturnType<typeof runCLI>>) {
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe('');
-  expect(() => JSON.parse(result.stdout)).not.toThrow();
+  expect(() => JSON.parse(result.stdout).data).not.toThrow();
 }
 
 afterAll(async () => {
@@ -104,7 +104,7 @@ describe('xirang CLI e2e basics', () => {
     const projectDir = await prepareFixture('tmp-init');
     const result = await runCLI(['validate', '--all', '--json'], { cwd: projectDir });
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe('');
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { total: expect.any(Number), failed: 0 } });
   });
 
   it('keeps list --json free of spinner output', async () => {
@@ -133,7 +133,7 @@ describe('xirang CLI e2e basics', () => {
       const fresh = path.join(project, 'fresh');
       const result = await runCLI(['setup', fresh, '--tools', 'none', '--project-definition=Not saved', '--json'], { cwd: project });
       expect(result.exitCode).toBe(1);
-      const { message } = JSON.parse(result.stderr);
+      const { message } = JSON.parse(result.stdout).diagnostics[0];
       expect(message).toContain('--project-definition');
       expect(message).toMatch(/\bBuild\b/i);
       expect(message).toMatch(/\bChange\b/i);

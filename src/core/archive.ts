@@ -1,4 +1,4 @@
-import { describeError, diagnostic } from '../utils/output.js';
+import { describeError, diagnostic, reportDiagnostic, resultData } from '../utils/output.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from './config.js';
 import { constants, promises as fs } from 'node:fs';
 import { requireNoCompetingWrite, runWindowsPowerShell, withWriteClaim } from './write-claim.js';
@@ -201,11 +201,9 @@ export class ArchiveCommand {
       throw new Error("No Xirang changes directory found. Run 'xirang setup' first.");
     }
     await assertRegularDirectories([path.join(projectRoot, XIRANG_DIR_NAME), changesDir], 'INVALID_CHANGE_PATH', 'Managed Change');
-    const promptOutput = options.json ? process.stderr : process.stdout;
-    const promptContext = options.json ? { output: promptOutput } : undefined;
     if (!changeName) {
-      if (!isInteractive(undefined, promptOutput)) throw new Error('A Change name is required for non-interactive archive.');
-      changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', json: options.json, ...promptContext }) ?? undefined;
+      if (options.json || !isInteractive(undefined, process.stdout)) throw new Error('A Change name is required for non-interactive archive.');
+      changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', json: options.json }) ?? undefined;
       if (!changeName) {
         diagnostic('No change selected. Aborting.', 'ARCHIVE_CANCELLED', options.json);
         return;
@@ -219,7 +217,8 @@ export class ArchiveCommand {
     const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], hooks?: Record<string, string>) => {
       const archive = path.relative(projectRoot, location);
       if (alreadyArchived && !options.json) diagnostic('Already archived.', 'ARCHIVE_ALREADY_ARCHIVED', false);
-      console.log(options.json ? JSON.stringify({ archive, hooks, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) }) : [archive, !alreadyArchived && 'Mode: ' + mode, hookOutputText(hooks)].filter(Boolean).join('\n'));
+      if (options.json) resultData({ archive, hooks, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) });
+      else console.log([archive, !alreadyArchived && 'Mode: ' + mode, ...movedRecords.map(file => 'Moved Record: ' + file), hookOutputText(hooks)].filter(Boolean).join('\n'));
     };
     const historyChanged = () => new Error(`Archive state for '${changeName}' changed during lookup; verify and retry.`);
     const requireCompleteHistory = async (name: string) => {
@@ -309,10 +308,12 @@ export class ArchiveCommand {
       }, options.json), options.json);
     };
     const ask = async (message: string) => {
-      if (!isInteractive(undefined, promptOutput)) throw new Error(`${message} Use --yes to confirm in non-interactive mode.`);
+      if (options.json || !isInteractive(undefined, process.stdout)) {
+        throw Object.assign(new Error(`${message} Ask the user for approval before retrying with --yes.`), { code: 'CONFIRMATION_REQUIRED' });
+      }
       const { confirm } = await import('@inquirer/prompts');
       const config = { message, default: false };
-      if (await (promptContext ? confirm(config, promptContext) : confirm(config))) return true;
+      if (await confirm(config)) return true;
       diagnostic('Archive cancelled.', 'ARCHIVE_CANCELLED', options.json);
       return false;
     };
@@ -328,7 +329,7 @@ export class ArchiveCommand {
         throw new Error('Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);
-      for (const warning of prepared.warnings) diagnostic(formatSyncDiagnostic(warning), warning.code, options.json);
+      for (const warning of prepared.warnings) reportDiagnostic({ ...warning, level: 'warning' }, options.json, formatSyncDiagnostic(warning));
       const { valid, remaining, requiredCorrections } = await getTaskProgressForChange(changesDir, changeName, options.json);
       if (!valid || remaining || requiredCorrections.remaining) {
         const pending = [remaining && `${remaining} incomplete goal(s)`,

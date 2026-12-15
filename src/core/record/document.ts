@@ -180,7 +180,7 @@ function parseBaseline(value: unknown): RelevantSemanticModelBaseline {
   return { modelState: data.modelState, objects };
 }
 
-const REPAIR_USAGE = 'For an active Record, read `xirang record repair <filename> --json` and submit complete Markdown with '
+const REPAIR_USAGE = 'For an active Record, read `xirang record repair <filename>` and submit complete Markdown with '
   + '`xirang record repair <filename> --digest <digest> --from <candidate>`. Preserve binding, decisions, confirmed content and historical baseline. '
   + 'Never substitute template values or edit managed files directly.';
 

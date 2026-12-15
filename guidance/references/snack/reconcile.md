@@ -19,7 +19,7 @@
    Before writing Semantic Delta units, read project-root file `.xirang/references/artifacts/semantic-delta.md` (Definition, Guidance, Template).
    - Distinguish Section Entries in an Element unit body from the Declaration Entry in its frontmatter.
 12. For a Change formed through Snack, set `formation: implementation-first` in its `.xirang.yaml`. Preserve other fields, including `schema` and `created`. Leave a matching file unchanged; resolve conflicts or unreadable metadata before writing. Reconciliation of an existing intent-first Change preserves its formation path. Do NOT generate `tasks.md`.
-13. Run `xirang validate --change "<name>" --preview --json` and review the effective-diff entries against implementation evidence before completion. On ERROR/WARNING, repair once from artifact guidance, rerun the command, review the final preview, and report the final result.
+13. Run `xirang validate --change "<name>" --preview`. Assess warnings against implementation evidence and user decisions. For issues requiring correction within Snack's scope, repair once from artifact guidance, then rerun the command. Preserve existing tasks and their dispositions. Review the final preview against the implementation and report the result, including any unresolved issues. Refer issues outside Snack's scope to their owner. Errors or unresolved decisions affecting the target block completion.
 
 14. Finish with the output hints. Do NOT generate a presentation artifact or run a separate Diff command.
 

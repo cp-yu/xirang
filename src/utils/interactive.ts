@@ -1,3 +1,4 @@
+import { isJsonOutput } from './output.js';
 export type InteractiveOptions = {
   /**
    * Explicit "disable prompts" flag passed by internal callers.
@@ -20,7 +21,7 @@ export function resolveNoInteractive(value?: boolean | InteractiveOptions): bool
 }
 
 export function isInteractive(value?: boolean | InteractiveOptions, output?: Pick<NodeJS.WriteStream, 'isTTY'>): boolean {
-  if (resolveNoInteractive(value)) return false;
+  if (isJsonOutput() || resolveNoInteractive(value)) return false;
   if (process.env.XIRANG_INTERACTIVE === '0') return false;
   // Respect the standard CI environment variable (set by GitHub Actions, GitLab CI, Travis, etc.)
   if ('CI' in process.env) return false;

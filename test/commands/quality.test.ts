@@ -33,7 +33,7 @@ describe('quality public CLI', () => {
     await fs.writeFile(path.join(folder, 'bad.md'), 'Not a Design Record');
     const result = await cli('baseline', 'c1');
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stderr).repair).toMatchObject({
+    expect(JSON.parse(result.stdout).diagnostics[0].repair).toMatchObject({
       agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md'),
     });
     await expect(fs.stat(file())).rejects.toMatchObject({ code: 'ENOENT' });
@@ -44,7 +44,7 @@ describe('quality public CLI', () => {
     await fs.writeFile(legacy, 'not JSON');
     const result = await cli('status', 'c1', '--history');
     expect(result.exitCode, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ qualityStatus: 'MISSING', reviews: [], opt: null, assignments: [] });
+    expect(JSON.parse(result.stdout).data).toMatchObject({ qualityStatus: 'MISSING', reviews: [], opt: null, assignments: [] });
     expect(await fs.readdir(dir)).toEqual(['.quality-log.jsonl']);
     expect(await fs.readFile(legacy, 'utf8')).toBe('not JSON');
   });
@@ -61,9 +61,9 @@ describe('quality public CLI', () => {
       await expect(fs.stat(file())).rejects.toMatchObject({ code: 'ENOENT' });
     }
     await fs.writeFile(path.join(root, 'dirty'), 'preserve');
-    expect((await cli('baseline', 'c1', '--base', base)).stderr).toContain('DIRTY_BASELINE');
+    expect((await cli('baseline', 'c1', '--base', base)).stdout).toContain('DIRTY_BASELINE');
     const saved = await cli('baseline', 'c1', '--base', 'HEAD~1', '--include-dirty');
-    expect(JSON.parse(saved.stdout)).toEqual({ baseCommit: base, branchName: 'main', checkoutRoot: root });
+    expect(JSON.parse(saved.stdout).data).toEqual({ baseCommit: base, branchName: 'main', checkoutRoot: root });
     await git('commit', '--allow-empty', '-qm', 'later');
     expect((await cli('baseline', 'c1', '--base', 'HEAD')).stdout).toBe(saved.stdout);
     expect(await fs.readFile(path.join(root, 'dirty'), 'utf8')).toBe('preserve');
@@ -72,7 +72,7 @@ describe('quality public CLI', () => {
   it('uses an explicit absolute Exchange project root before a worktree isolation record exists', async () => {
     const relative = await cli('baseline', 'c1', '--exchange-root', 'source');
     expect(relative.exitCode).toBe(1);
-    expect(JSON.parse(relative.stderr).message).toContain('absolute path');
+    expect(JSON.parse(relative.stdout).diagnostics[0].message).toContain('absolute path');
     await expect(fs.stat(path.join(dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
 
     const foreign = path.join(root, 'foreign-checkout');
@@ -80,7 +80,7 @@ describe('quality public CLI', () => {
     await exec('git', ['init', '-qb', 'foreign'], { cwd: foreign });
     const otherRepository = await cli('baseline', 'c1', '--exchange-root', foreign);
     expect(otherRepository.exitCode).toBe(1);
-    expect(JSON.parse(otherRepository.stderr).message).toContain('another repository');
+    expect(JSON.parse(otherRepository.stdout).diagnostics[0].message).toContain('another repository');
     await expect(fs.stat(path.join(dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
     await fs.rm(foreign, { recursive: true, force: true });
 
@@ -96,17 +96,17 @@ describe('quality public CLI', () => {
     for (const args of [['seal', 'c1'], ['review', 'c1', '--from', 'raw'], ['review', 'c1', '--input', '{}']]) {
       const result = await cli(...args);
       expect(result.exitCode).not.toBe(0);
-      expect(result.stdout).toBe('');
+      expect(JSON.parse(result.stdout).data).toBeUndefined();
     }
     for (const args of [['review', 'c1'], ['review', 'c1', '--assignment', '0'], ['opt', 'c1', '--not-performed', '--reason', ' '],
       ['opt', 'c1', '--not-performed', '--assignment', '1'], ['opt', 'c1', '--reason', 'not performed']]) {
       const result = await cli(...args);
       expect(result.exitCode, result.stderr).toBe(2);
-      expect(JSON.parse(result.stderr).code).toBe('INVALID_INPUT');
+      expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INVALID_INPUT');
     }
     expect(await fs.readFile(file())).toEqual(before);
-    expect(await cli('opt', 'c1', '--not-performed', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-    expect(JSON.parse((await cli('status', 'c1')).stdout).opt).toEqual({ disposition: 'not_performed', reason: 'Small change' });
+    expect(await cli('opt', 'c1', '--not-performed', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
+    expect(JSON.parse((await cli('status', 'c1')).stdout).data.opt).toEqual({ disposition: 'not_performed', reason: 'Small change' });
   });
 
   it.each([['{bad', 'MALFORMED_QUALITY_RECORD'], ['{"schemaVersion":6}', 'UNSUPPORTED_QUALITY_VERSION'],
@@ -115,7 +115,7 @@ describe('quality public CLI', () => {
     for (const args of [['baseline', 'c1'], ['status', 'c1'], ['review', 'c1', '--assignment', '1'], ['opt', 'c1', '--assignment', '2']]) {
       const result = await cli(...args);
       expect(result.exitCode).toBe(1);
-      expect(JSON.parse(result.stderr).code).toBe(code);
+      expect(JSON.parse(result.stdout).diagnostics[0].code).toBe(code);
       expect(await fs.readFile(file(), 'utf8')).toBe(data);
     }
   });

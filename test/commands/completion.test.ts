@@ -93,7 +93,7 @@ describe('CompletionCommand', () => {
       await command.generate({});
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        'Error: Could not auto-detect shell. Please specify shell explicitly.'
+        expect.stringContaining('Could not auto-detect shell')
       );
       expect(process.exitCode).toBe(1);
     });
@@ -157,7 +157,7 @@ describe('CompletionCommand', () => {
       await command.install({});
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        'Error: Could not auto-detect shell. Please specify shell explicitly.'
+        expect.stringContaining('Could not auto-detect shell')
       );
       expect(process.exitCode).toBe(1);
     });
@@ -202,7 +202,7 @@ describe('CompletionCommand', () => {
       await command.uninstall({ yes: true });
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        'Error: Could not auto-detect shell. Please specify shell explicitly.'
+        expect.stringContaining('Could not auto-detect shell')
       );
       expect(process.exitCode).toBe(1);
     });

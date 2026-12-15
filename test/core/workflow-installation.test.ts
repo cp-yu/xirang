@@ -223,7 +223,7 @@ describe('workflow installation planning', () => {
     await expect(fs.access(oldDecomposition)).rejects.toMatchObject({ code: 'ENOENT' });
     const check = await runCLI(['config', 'check', '--json'], options);
     expect(check.exitCode).toBe(1);
-    expect(check.stderr).toContain('CONFIG_REFERENCE_UNREADABLE');
+    expect(check.stdout).toContain('CONFIG_REFERENCE_UNREADABLE');
     expect(await fs.readFile(config, 'utf8')).toBe(legacyConfig);
   });
 
@@ -236,10 +236,10 @@ describe('workflow installation planning', () => {
     await fs.writeFile(config, original);
     for (const command of [['setup', '--tools', 'pi'], ['update'], ['update']]) {
       const result = await runCLI([...command, '--json'], options);
-      expect(result).toMatchObject({ exitCode: 0, stdout: '' });
-      const repairs = result.stderr.trim().split('\n').map(line => JSON.parse(line).repair).filter(Boolean);
+      expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+      const repairs = JSON.parse(result.stdout).diagnostics.map(issue => issue.repair).filter(Boolean);
       expect(repairs.map(item => path.basename(item.templatePath))).toEqual(['project.yaml', 'project.yaml', 'project.yaml']);
-      expect(result.stderr).not.toContain('private context');
+      expect(result.stdout).not.toContain('private context');
       expect(await fs.readFile(config, 'utf8')).toBe(original);
       await expect(fs.access(path.join(root, 'config.yaml'))).rejects.toMatchObject({ code: 'ENOENT' });
     }
@@ -280,11 +280,11 @@ describe('workflow installation planning', () => {
     await expect(fs.access(retired)).rejects.toMatchObject({ code: 'ENOENT' });
     const check = await runCLI(['config', 'check', '--json'], options);
     expect(check.exitCode).not.toBe(0);
-    expect(check.stderr).toContain('CONFIG_UNREADABLE');
-    expect(update.stderr).toContain('CONFIG_UNREADABLE');
+    expect(check.stdout).toContain('CONFIG_UNREADABLE');
+    expect(update.stdout).toContain('CONFIG_UNREADABLE');
     const project = await runCLI(['config', 'project', '--json'], options);
     expect(project.exitCode).toBe(1);
-    expect(project.stderr).toContain('CONFIG_UNREADABLE');
+    expect(project.stdout).toContain('CONFIG_UNREADABLE');
     expect(project.stdout + project.stderr).not.toContain('xirang-semantic-refinement.md');
   });
 
@@ -304,22 +304,22 @@ describe('workflow installation planning', () => {
 
     const update = await runCLI(['update', '--json'], options);
     expect(update.exitCode, update.stderr).toBe(0);
-    expect(update.stderr).toContain('CONFIG_UNREADABLE');
-    expect(update.stderr).not.toContain('"repair"');
+    expect(update.stdout).toContain('CONFIG_UNREADABLE');
+    expect(update.stdout).not.toContain('"repair"');
     await expect(fs.readFile(fallback, 'utf8')).resolves.toBe(original);
 
     const check = await runCLI(['config', 'check', '--json'], options);
     expect(check.exitCode).toBe(1);
-    expect(JSON.parse(check.stdout)).toMatchObject({ path: preferred, ignoredPaths: [fallback], checkable: false });
-    expect(check.stderr).toContain('CONFIG_UNREADABLE');
-    expect(check.stderr).toContain('config.yaml');
+    expect(JSON.parse(check.stdout).data).toMatchObject({ path: preferred, ignoredPaths: [fallback], checkable: false });
+    expect(check.stdout).toContain('CONFIG_UNREADABLE');
+    expect(check.stdout).toContain('config.yaml');
     const project = await runCLI(['config', 'project', '--select', 'context', '--json'], options);
-    expect(project).toMatchObject({ exitCode: 1, stdout: '' });
-    expect(project.stderr).toContain('CONFIG_UNREADABLE');
+    expect(project).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(project.stdout).toContain('CONFIG_UNREADABLE');
 
     const repeated = await runCLI(setupArgs, options);
     expect(repeated.exitCode, repeated.stderr).toBe(0);
-    expect(repeated.stderr).toContain('CONFIG_UNREADABLE');
+    expect(repeated.stdout).toContain('CONFIG_UNREADABLE');
     await expect(fs.readlink(preferred)).resolves.toBe(link);
     await expect(fs.readFile(fallback, 'utf8')).resolves.toBe(original);
 
@@ -341,11 +341,11 @@ describe('workflow installation planning', () => {
     await fs.writeFile(unrelated, 'Unregistered user content');
     const update = await runCLI(['update', '--json'], options);
     expect(update.exitCode, update.stderr).toBe(0);
-    expect(update.stdout).toBe('');
-    expect(update.stderr).toContain('UNMANAGED_FILE');
-    expect(update.stderr).toContain('xirang-test-quality.md');
-    expect(update.stderr).not.toContain('xirang-unregistered.md');
-    expect(update.stderr).not.toMatch(/REFERENCES_RETIRED|RESTART_REQUIRED/);
+    expect(update.stderr).toBe('');
+    expect(update.stdout).toContain('UNMANAGED_FILE');
+    expect(update.stdout).toContain('xirang-test-quality.md');
+    expect(update.stdout).not.toContain('xirang-unregistered.md');
+    expect(update.stdout).not.toMatch(/REFERENCES_RETIRED|RESTART_REQUIRED/);
     await expect(fs.readFile(retained, 'utf8')).resolves.toBe('Custom test rules');
     await expect(fs.readFile(unrelated, 'utf8')).resolves.toBe('Unregistered user content');
   });
@@ -359,9 +359,9 @@ describe('workflow installation planning', () => {
       const setup = ['setup', '--tools', 'pi', '--json'];
       const failed = await runCLI(setup, options);
       expect(failed.exitCode).not.toBe(0);
-      expect(failed.stderr).toContain(blocked.replaceAll('\\', '\\\\'));
-      expect(failed.stderr).not.toContain('RESTART_REQUIRED');
-      expect(failed.stdout).toBe('');
+      expect(failed.stdout).toContain(blocked.replaceAll('\\', '\\\\'));
+      expect(failed.stdout).not.toContain('RESTART_REQUIRED');
+      expect(failed.stderr).toBe('');
       await expect(fs.readFile(blocked, 'utf8')).resolves.toBe('User content');
       await fs.rename(blocked, path.join(testDir, 'retained.txt'));
       const retry = await runCLI(setup, options);
@@ -421,8 +421,8 @@ describe('workflow installation planning', () => {
 
     const update = await runCLI(['update', '--json'], options);
     expect(update.exitCode, update.stderr).toBe(0);
-    expect(update.stderr).toContain('NO_CONFIGURED_TOOLS');
-    expect(update.stderr).toContain('xirang setup');
+    expect(update.stdout).toContain('NO_CONFIGURED_TOOLS');
+    expect(update.stdout).toContain('xirang setup');
     expect((await fs.readdir(path.join(testDir, '.pi'), { recursive: true })).sort()).toEqual(before);
     await expect(fs.readFile(note, 'utf8')).resolves.toBe(bytes);
   });
@@ -460,16 +460,16 @@ describe('workflow installation planning', () => {
 
     const update = await runCLI(['update', '--json'], options);
     expect(update.exitCode, update.stderr).toBe(0);
-    expect(update.stderr).toContain('REFERENCES_RETIRED');
-    expect(update.stderr).toContain('TOOL_ARTIFACTS_RETIRED');
-    expect(update.stderr).not.toContain('RESTART_REQUIRED');
+    expect(update.stdout).toContain('REFERENCES_RETIRED');
+    expect(update.stdout).toContain('TOOL_ARTIFACTS_RETIRED');
+    expect(update.stdout).not.toContain('RESTART_REQUIRED');
     for (const file of [oldLocal, retiredCommand, retiredAgent, retiredSkill]) {
       await expect(fs.access(file), file).rejects.toMatchObject({ code: 'ENOENT' });
     }
     await expect(fs.readFile(unmarked, 'utf8')).resolves.toBe('User notes');
     await expect(fs.readFile(unrelated, 'utf8')).resolves.toBe(oldText);
     const again = await runCLI(['update', '--json'], options);
-    expect(again).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(again).toMatchObject({ exitCode: 0, stderr: '' });
     const after = await fs.stat(common);
     expect(after).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
     await expect(fs.readFile(note, 'utf8')).resolves.toBe('User directory');
@@ -508,7 +508,7 @@ describe('workflow installation planning', () => {
     }
     const update = await runCLI(['update', '--json'], options);
     expect(update.exitCode, update.stderr).toBe(0);
-    expect(update.stderr).not.toContain('RESTART_REQUIRED');
+    expect(update.stdout).not.toContain('RESTART_REQUIRED');
     for (const [file] of retired) await expect(fs.access(file), file).rejects.toMatchObject({ code: 'ENOENT' });
     for (const [file, content] of preserved) await expect(fs.readFile(file, 'utf8')).resolves.toBe(content);
   });
@@ -533,8 +533,8 @@ describe('workflow installation planning', () => {
       }
       const update = await runCLI(['update', '--json'], options);
       expect(update.exitCode, update.stderr).toBe(0);
-      expect(update.stderr).toContain('TOOL_ARTIFACTS_RETIRED');
-      expect(update.stderr).not.toContain('RESTART_REQUIRED');
+      expect(update.stdout).toContain('TOOL_ARTIFACTS_RETIRED');
+      expect(update.stdout).not.toContain('RESTART_REQUIRED');
       for (const file of retired) await expect(fs.access(file), file).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(fs.readFile(unconfigured, 'utf8')).resolves.toBe(managed);
     },
@@ -562,7 +562,7 @@ describe('workflow installation planning', () => {
     for (const args of [['update', '--json'], setup]) {
       const result = await runCLI(args, options);
       expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain(linked.replaceAll('\\', '\\\\'));
+      expect(result.stdout).toContain(linked.replaceAll('\\', '\\\\'));
       await expect(fs.readFile(config, 'utf8')).resolves.toBe(legacyConfig);
       await expect(fs.readFile(old, 'utf8')).resolves.toBe(retired);
       await expect(fs.readFile(edited, 'utf8')).resolves.toBe(modified);
@@ -598,17 +598,17 @@ describe('workflow installation planning', () => {
     const user = `---\nname: xirang-propose\nmetadata: { ${metadata} }\n---\nMy skill\n`;
     await fs.writeFile(skill, user);
     const update = await runCLI(['update', '--json'], options);
-    expect(update).toMatchObject({ exitCode: 0, stdout: '' });
-    expect(update.stderr).toContain('NO_CONFIGURED_TOOLS');
+    expect(update).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(update.stdout).toContain('NO_CONFIGURED_TOOLS');
     await expect(fs.readFile(skill, 'utf8')).resolves.toBe(user);
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(19);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(20);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);
-    expect(explicit.stderr).toContain('UNMANAGED_FILE');
+    expect(explicit.stdout).toContain('UNMANAGED_FILE');
     await expect(fs.readFile(skill, 'utf8')).resolves.toBe(user);
   });
 
@@ -633,7 +633,7 @@ describe('workflow installation planning', () => {
     await fs.writeFile(config, choice);
     const update = await runCLI(['update', '--json'], options);
     expect(update.exitCode, update.stderr).toBe(0);
-    expect(update.stderr).toContain('REFERENCES_RETIRED');
+    expect(update.stdout).toContain('REFERENCES_RETIRED');
     for (const file of retired) await expect(fs.stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await fs.readFile(user, 'utf8')).toBe('User');
     expect(await fs.readFile(config, 'utf8')).toBe(choice);
@@ -660,11 +660,11 @@ describe('workflow installation planning', () => {
     const update = await runCLI(['update', '--json'], options);
     expect(update.exitCode, update.stderr).toBe(0);
     for (const file of legacy) await expect(fs.access(file), file).rejects.toMatchObject({ code: 'ENOENT' });
-    expect(update.stdout).toBe('');
-    expect(update.stderr).toContain('REFERENCES_RETIRED');
-    expect(update.stderr).not.toContain('RESTART_REQUIRED');
+    expect(update.stderr).toBe('');
+    expect(update.stdout).toContain('REFERENCES_RETIRED');
+    expect(update.stdout).not.toContain('RESTART_REQUIRED');
     await expect(fs.readFile(userFile, 'utf8')).resolves.toBe(marker);
-    expect(await runCLI(['update', '--json'], options)).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await runCLI(['update', '--json'], options)).toMatchObject({ exitCode: 0, stderr: '' });
   });
 
   it.each([
@@ -690,7 +690,7 @@ describe('workflow installation planning', () => {
 
     const blocked = await runCLI(['update', '--json'], options);
     expect(blocked.exitCode).not.toBe(0);
-    expect(blocked.stderr).toContain(path.basename(target));
+    expect(blocked.stdout).toContain(path.basename(target));
     await expect(fs.readFile(config, 'utf8')).resolves.toBe(original);
     await expect(fs.readFile(legacy, 'utf8')).resolves.toBe(oldText);
     await expect(fs.readFile(userFile, 'utf8')).resolves.toBe('User notes');
@@ -724,7 +724,7 @@ describe('workflow installation planning', () => {
         : command === 'setup' ? setup : ['update', '--json'];
       const result = await runCLI(args, options);
       expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain('Duplicate skill reference file name: model/context.md');
+      expect(result.stdout).toContain('Duplicate skill reference file name: model/context.md');
       expect((await fs.readdir(testDir, { recursive: true })).sort()).toEqual(contentsBefore);
     } finally {
       override.mockRestore();
@@ -768,8 +768,8 @@ describe('workflow installation planning', () => {
     for (const [file, content] of expected) {
       await expect(fs.readFile(file, 'utf8'), file).resolves.toBe(content);
     }
-    expect(update.stderr).toContain('REFERENCES_UPDATED');
-    if (!flags.length && !installedVersionChanged) expect(update.stderr).not.toContain('RESTART_REQUIRED');
+    expect(update.stdout).toContain('REFERENCES_UPDATED');
+    if (!flags.length && !installedVersionChanged) expect(update.stdout).not.toContain('RESTART_REQUIRED');
   });
 
   it.each([
@@ -793,7 +793,7 @@ describe('workflow installation planning', () => {
     const result = await fs.readFile(agent, 'utf8');
     expect(result).toBe(model ? expected.replace(/^sandbox_mode/m, `${model}\nsandbox_mode`) : expected);
     await expect(fs.access(reference)).rejects.toMatchObject({ code: 'ENOENT' });
-    await expect(update()).resolves.toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    await expect(update()).resolves.toMatchObject({ exitCode: 0, stderr: '' });
   });
 
   it('does not guess a model when the Codex prefix is damaged', async () => {
@@ -839,7 +839,7 @@ describe('workflow installation planning', () => {
     expect(refreshed.split('\n')).toContain(expected);
     expect(refreshed).not.toContain('stale content to remove');
     const before = await fs.stat(agent);
-    await expect(update()).resolves.toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    await expect(update()).resolves.toMatchObject({ exitCode: 0, stderr: '' });
     await expect(fs.readFile(agent, 'utf8')).resolves.toBe(refreshed);
     expect(await fs.stat(agent)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
   });
@@ -1152,7 +1152,7 @@ describe('workflow installation planning', () => {
         path.relative(testDir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
       );
       expect(names).toEqual(expect.arrayContaining(['.xirang/references/quality/reassessment.md', '.xirang/references/quality/opt-reassessment.md', '.xirang/references/implementation/external-systems.md']));
-      expect(names).toHaveLength(40);
+      expect(names).toHaveLength(41);
       for (const name of names) expect(name).toMatch(/^\.xirang\/references\/[a-z-]+\/[a-z0-9-]+\.md$/);
 
       // A fresh tool workbench never receives a local copy, even in the grouped layout.
@@ -1171,7 +1171,7 @@ describe('workflow installation planning', () => {
       const modelAndTests = ['model/context', 'testing/test-quality'];
       const coding = ['implementation/coding', 'quality/open-ended-reach'];
       const required: Record<string, string[]> = {
-        'xirang-common': ['configuration/use', 'configuration/edit', 'model/decomposition-authoring', 'implementation/external-systems'],
+        'xirang-common': ['cli/use', 'configuration/use', 'configuration/edit', 'model/decomposition-authoring', 'implementation/external-systems'],
         'xirang-build': modelAndTests,
         'xirang-snack': modelAndTests,
         'xirang-propose': [...modelAndTests, 'configuration/use', 'quality/open-ended-reach'],

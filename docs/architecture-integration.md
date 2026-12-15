@@ -78,7 +78,7 @@ xirang validate --change <name> --json
 xirang arch validate --change <name> --json
 ```
 
-`xirang show <name> --json` returns the compiler-derived `valid`, `summary`, concise `entries`, and `diagnostics`. `xirang archive <name>` validates and applies the Semantic Delta to the formal model in the same call that archives the Change.
+`xirang show <name> --json` returns the compiler-derived `data.valid`, `data.summary`, concise `data.entries`, and any `diagnostics`. `xirang archive <name>` validates and applies the Semantic Delta to the formal model in the same call that archives the Change.
 
 ## Legacy Input
 

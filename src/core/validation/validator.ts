@@ -4,7 +4,6 @@ import path from 'path';
 import { ValidationReport, ValidationIssue } from './types.js';
 import {
   CONTRACT_STRUCTURE_GUIDANCE,
-  MAX_SECTION_TEXT_LENGTH,
   SECTION_PROSE_EXAMPLE,
   VALIDATION_MESSAGES
 } from './constants.js';
@@ -105,9 +104,6 @@ export class Validator {
         issues.push({ level: 'ERROR', path: unitPath, identity,
           [DIAGNOSTIC_CONTRACT]: { business, section: section.name, occurrence },
           message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
-      }
-      if (section.body.length > MAX_SECTION_TEXT_LENGTH) {
-        issues.push({ level: 'INFO', path: unitPath, identity, message: `Section "${section.name}": ${VALIDATION_MESSAGES.SECTION_TOO_LONG}` });
       }
     }
     return this.createReport(issues);

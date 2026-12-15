@@ -1,6 +1,6 @@
 import { yamlValue } from '../yaml-diagnostic.js';
 import { parse as parseYaml, parseDocument, type LineCounter } from 'yaml';
-import { diagnostic } from '../../utils/output.js';
+import { reportDiagnostic } from '../../utils/output.js';
 import type { EntityType, ModelDiagnostic } from './types.js';
 
 export type FrontmatterResult =
@@ -38,7 +38,7 @@ export type YamlWarningSink = (issue: ModelDiagnostic) => void;
 // Parser warnings are advisory, not validation issues. Only a secondary read of
 // already inspected bytes should explicitly skip reporting them (sink = null).
 export function readYamlDocument(content: string, path = '', sink: YamlWarningSink | null = issue =>
-  diagnostic(path ? `${path}: ${issue.message}` : issue.message, issue.code), lineCounter?: LineCounter) {
+  reportDiagnostic({ ...issue, path, level: 'warning' }), lineCounter?: LineCounter) {
   const doc = parseDocument(content, { logLevel: 'error', lineCounter, prettyErrors: false });
   for (const { code, message } of doc.warnings) sink?.({ level: 'WARNING', code, path, message });
   if (doc.errors.length) throw doc.errors[0];

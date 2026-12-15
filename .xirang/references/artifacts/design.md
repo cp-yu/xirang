@@ -18,7 +18,7 @@ content:
       durable semantic changes not reconciled through the four Delta partitions.
 writePolicy: agent-authored
 validation:
-  - xirang validate --change <name> --json
+  - xirang validate --change <name>
 ```
 
 ## Guidance

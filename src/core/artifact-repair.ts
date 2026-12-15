@@ -49,7 +49,7 @@ export function formatArtifactRepair({ agentPrompt, templatePath, field, locatio
 export type LocatedIssue = { source?: ChangeDiagnostic['source'] | 'candidate'; path: string; line?: number; location?: SourceLocation; code: string; message: string; repair?: ArtifactRepair };
 
 export class ArtifactError extends Error {
-  constructor(message: string, readonly issues: readonly LocatedIssue[]) {
+  constructor(message: string, readonly issues: readonly LocatedIssue[], readonly summary = message) {
     super(message);
   }
 }

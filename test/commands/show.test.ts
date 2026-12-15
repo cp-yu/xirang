@@ -45,9 +45,9 @@ describe('top-level show command', () => {
     });
     try {
       const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
-      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-      const { issues } = JSON.parse(result.stderr);
-      expect(issues).toMatchObject([{ level: 'ERROR', path: file, message: expect.stringContaining('permission denied') }]);
+      expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+      const issues = JSON.parse(result.stdout).diagnostics;
+      expect(issues).toMatchObject([{ level: 'error', path: file, message: expect.stringContaining('permission denied') }]);
       expect(issues[0]).not.toHaveProperty('repair');
     } finally {
       spy.mockRestore();
@@ -57,16 +57,16 @@ describe('top-level show command', () => {
   it.each(['proposal.md', 'design.md', 'tasks.md'])('reports damaged %s instead of a partial review', async file => {
     await fs.writeFile(path.join(changesDir, 'demo', file), Buffer.from('first\r\nbad\xff\nprivate', 'latin1'));
     const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
-    expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     const repair = { agentPrompt: expect.any(String), templatePath: expect.stringContaining(file) };
-    expect(JSON.parse(result.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
+    expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ path: file, line: 2, repair }]);
     if (file === 'proposal.md') {
       const plain = await runCLI(['show', 'demo'], { cwd: testDir });
       expect(plain).toMatchObject({ exitCode: 1, stdout: '' });
       expect(plain.stderr).toContain('plan:proposal.md:2');
-      expect(plain.stderr).toContain(JSON.parse(result.stderr).issues[0].repair.templatePath);
+      expect(plain.stderr).toContain(JSON.parse(result.stdout).diagnostics[0].repair.templatePath);
       const summary = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
-      expect(JSON.parse(summary.stderr).issues).toMatchObject([{ path: file, line: 2, repair }]);
+      expect(JSON.parse(summary.stdout).diagnostics).toMatchObject([{ path: file, line: 2, repair }]);
     }
   });
 
@@ -80,7 +80,7 @@ describe('top-level show command', () => {
     expect(text.stderr).not.toContain('/w==');
     expect(text.stderr).toContain('Template:');
     const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
-    const output = JSON.parse(json.stderr);
+    const output = JSON.parse(json.stdout).diagnostics[0];
     const issue = output.issues?.[0] ?? output;
     expect(issue).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3, repair: {
       agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md'),
@@ -102,7 +102,7 @@ describe('top-level show command', () => {
 
     const result = await runCLI(['show', 'review', '--review', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(0);
-    const json = JSON.parse(result.stdout);
+    const json = JSON.parse(result.stdout).data;
     expect(json).toMatchObject({ id: 'review', valid: true });
     expect(json.sources).toEqual(expect.arrayContaining([
       expect.objectContaining({ path: 'elements/auth.md', before: '', after: expect.stringContaining('identity: auth'), entries: expect.arrayContaining([
@@ -133,7 +133,7 @@ describe('top-level show command', () => {
     });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Complete\n');
     const result = await runCLI(['show', 'complete', '--review', '--json'], { cwd: testDir });
-    const sources = JSON.parse(result.stdout).sources;
+    const sources = JSON.parse(result.stdout).data.sources;
     expect(sources).toHaveLength(1);
     expect(sources[0].entries).toHaveLength(2);
     expect(sources[0].after.match(/identity: item/g)).toHaveLength(1);
@@ -154,7 +154,7 @@ describe('top-level show command', () => {
 
     const result = await runCLI(['show', 'source-ownership', '--review', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 0, stderr: '' });
-    expect(JSON.parse(result.stdout).sources).toEqual([
+    expect(JSON.parse(result.stdout).data.sources).toEqual([
       { path: 'elements/navigation.md', entries: [], before: expect.stringContaining('identity: root'), after: expect.stringContaining('Updated Root.') },
       { path: 'elements/owner.md', entries: [{ entity: 'element-declaration', identity: 'root', operation: 'MODIFIED' }],
         before: expect.stringContaining('identity: root'), after: expect.stringContaining('Updated Root.') },
@@ -168,14 +168,14 @@ describe('top-level show command', () => {
     await fs.writeFile(path.join(changeDir, 'proposal.md'), '## Why\nInvalid.\n');
     const result = await runCLI(['show', 'invalid-review', '--review', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(result.stdout).toBe('');
-    expect(JSON.parse(result.stderr).issues.length).toBeGreaterThan(0);
+    expect(JSON.parse(result.stdout).data).toBeUndefined();
+    expect(JSON.parse(result.stdout).diagnostics.length).toBeGreaterThan(0);
   });
 
   it('auto-detects change id and supports --json', async () => {
     const result = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(0);
-    const json = JSON.parse(result.stdout);
+    const json = JSON.parse(result.stdout).data;
     expect(json).toEqual({
       id: 'demo',
       title: 'Demo',
@@ -194,8 +194,8 @@ describe('top-level show command', () => {
     const result = await runCLI(['show', 'invalid', '--json'], { cwd: testDir });
 
     expect(result.exitCode).toBe(1);
-    expect(result.stdout).toBe('');
-    expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({ code: 'REMOVED_IDENTITY_MISSING' }));
+    expect(JSON.parse(result.stdout).data).toBeUndefined();
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'REMOVED_IDENTITY_MISSING' }));
   });
 
   it('ignores legacy proposal and change-local specs as semantic sources', async () => {
@@ -215,14 +215,14 @@ describe('top-level show command', () => {
 
     const shown = await runCLI(['show', 'legacy-noise', '--json'], { cwd: testDir });
     expect(shown.exitCode).toBe(0);
-    expect(JSON.parse(shown.stdout)).toMatchObject({
+    expect(JSON.parse(shown.stdout).data).toMatchObject({
       summary: { total: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
       entries: [{ kind: 'element-declaration', identity: 'session', operation: 'ADDED' }],
     });
 
     const listed = await runCLI(['list', '--json'], { cwd: testDir });
     expect(listed.exitCode).toBe(0);
-    const item = JSON.parse(listed.stdout).changes.find((change: { name: string }) => change.name === 'legacy-noise');
+    const item = JSON.parse(listed.stdout).data.changes.find((change: { name: string }) => change.name === 'legacy-noise');
     expect(item).toMatchObject({ name: 'legacy-noise', deltaCount: 1 });
   });
 

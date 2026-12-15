@@ -1,9 +1,10 @@
+import { reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
 import { yamlValue } from '../core/yaml-diagnostic.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
-import { formatArtifactRepair, type ArtifactRepair } from '../core/artifact-repair.js';
+import type { ArtifactRepair } from '../core/artifact-repair.js';
 import { normalizeLineEndings, readYamlDocument } from '../core/model/frontmatter.js';
 import { recordFormatError } from '../core/record/diagnostics.js';
 import { classifyBaselineDrift } from '../core/record/baseline.js';
@@ -20,6 +21,7 @@ async function readInput(from?: string): Promise<Buffer> {
     if (!stat.isFile() || stat.isSymbolicLink()) throw Object.assign(new Error('Input must be a non-symlink regular file'), { code: 'INVALID_INPUT_PATH' });
     return fs.readFile(from);
   }
+  if (isJsonOutput() && process.stdin.isTTY) throw Object.assign(new Error('Supply the Record using --from <path> or a pipe.'), { code: 'INVALID_INPUT' });
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks);
@@ -50,16 +52,18 @@ async function currentState(root: string, filename: string) {
 async function execute(options: Options, action: () => Promise<unknown>): Promise<void> {
   try {
     const result = await action();
-    if (result !== undefined) console.log(options.json ? JSON.stringify(result) : stringifyYaml(result, { lineWidth: 0 }).trimEnd());
+    if (result !== undefined) {
+      if (options.json) resultData(result);
+      else console.log(stringifyYaml(result, { lineWidth: 0 }).trimEnd());
+    }
   } catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'RECORD_COMMAND_FAILED';
     const message = error instanceof Error ? error.message : String(error);
     const diagnostics = error instanceof RecordStructureError ? error.diagnostics : undefined;
     const repair = (error as { repair?: ArtifactRepair })?.repair;
-    console.error(options.json
-      ? JSON.stringify({ code, message, diagnostics, repair })
-      : [`${code}: ${message}`, ...(diagnostics ?? []).map(d => d.message), ...(repair ? [formatArtifactRepair(repair)] : [])].join('\n'));
-    process.exitCode = 1;
+    reportDiagnostic({ code, message, repair });
+    for (const issue of diagnostics ?? []) reportDiagnostic(issue);
+    setExitCode(1);
   }
 }
 
