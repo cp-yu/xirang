@@ -223,7 +223,7 @@
   - Contract: `optimizer-findings` / Section "Key Acceptance Cases"
   - Verify: 首次覆盖整个 Change，后续可收窄；Optimizer 不读取 Review 评价，不再强制先检查再另行委派实施，也不由主 Agent 逐项批准和代提交。行为证据覆盖共享调用方与组合影响，只读、无改动和保留多项时均交付真实结果。
 
-- [ ] G13: OPT 中断后可换人接续同一委派，正式结果能追溯到原起点和各项实际提交。
+- [x] G13: OPT 中断后可换人接续同一委派，正式结果能追溯到原起点和各项实际提交。
   - Contract: `workspace-commands` / Section "Business Logic"
   - Contract: `workspace-commands` / Section "Edge Cases and Exception Handling"
   - Contract: `workspace-commands` / Section "Key Acceptance Cases"
@@ -297,7 +297,7 @@
   - Contract: `workspace-commands` / Section "Business Logic"
   - Verify: 调和完成不自动启动审查，也不再提供快速归档选项。已一致的制品和已有任务处置仍保留。普通 Change 不因调和就丢失形成要求。当前分支、切换分支与独立工作树下，审查均覆盖交接前已提交及经同意纳入的未提交实现，不靠自报形成方式或补编目标。
 
-- [ ] G16: 用户在交付前能据实判断尚缺什么、哪些已经跳过、是否取得整体评价，并在知情后决定是否继续。
+- [x] G16: 用户在交付前能据实判断尚缺什么、哪些已经跳过、是否取得整体评价，并在知情后决定是否继续。
   - Contract: `change-realization` / Section "按形成、实现、收束推进"
   - Contract: `change-implementation` / Section "实现并独立验证目标状态"
   - Contract: `change-implementation` / Section "不在本阶段更新正式模型"
@@ -311,7 +311,7 @@
   - Contract: `change-archive` / Section "Key Acceptance Cases"
   - Verify: 区分缺少适用制品、仅有分组评价、已要求跳过和仍需批准的情形；两组与子项混合时原因清楚、不重复请批。零普通目标、清单失效或不可读均不能掩盖交付风险。交互与非交互的拒绝和确认结果一致，已获确认的警告仍可见。
 
-- [ ] G17: 按授权交付或放弃，可靠封存原件，分别报告正式模型、本地资料和后续 Git 操作的实际结果。
+- [x] G17: 按授权交付或放弃，可靠封存原件，分别报告正式模型、本地资料和后续 Git 操作的实际结果。
   - Contract: `change-realization` / Section "保持实现与模型一致"
   - Contract: `change-closure` / Section "原样归档 Change 制品"
   - Contract: `change-closure` / Section "交付与失败边界"
