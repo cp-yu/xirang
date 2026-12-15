@@ -540,7 +540,8 @@ describe('artifact-workflow CLI commands', () => {
       const changeDir = path.join(changesDir, 'my-new-feature');
       const stat = await fs.stat(changeDir);
       expect(stat.isDirectory()).toBe(true);
-      expect(await fs.readdir(changeDir)).toEqual([]);
+      expect(await fs.readdir(changeDir)).toEqual(['.change-instance-id']);
+      expect(await fs.readFile(path.join(changeDir, '.change-instance-id'), 'utf8')).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\n$/);
       const status = await runCLI(['status', '--change', 'my-new-feature', '--json'], { cwd: tempDir });
       expect(status.exitCode, status.stderr).toBe(0);
       expect(JSON.parse(status.stdout)).toMatchObject({ changeName: 'my-new-feature', state: 'blocked' });

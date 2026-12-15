@@ -22,6 +22,8 @@
 
 以原始项目根定位 Exchange。分支或当前检出沿用项目根，worktree 方式沿用隔离记录的 `sourceRoot`。提前委派从调用方指定的原始根取得资料，在实际受审检出取 Git 快照，并通过同仓库与实施基线核对写入归属。原始根可能已经移走了 Change 文件。`--assignment` 从上下文取得实际工作位置。提前局部审查期间只有受审检出需要保持在相应提交，实施检出可以前进。导入成功后才可移除该提前审查检出。
 
+持久归属以 Change 的 `.change-instance-id` 与原始 Exchange 的 `.owner/<UUID>` 共同证明；每份委派 Context 也保存相同 UUID。CLI 在每次操作中核对可用身份依据：读取委派时还核对 Context，归档时核对被封存 Change。移动 Change 与 Exchange 时保留且核对一致的 UUID 仍标识同一 Change；仅凭同名、路径或正式归档回执不认领已有资料。缺失、无效、不完整或不一致的身份依据，以及无法区分归属的本地内容，均使 CLI 保留原件并报告不确定性，不自动迁移旧资料。
+
 目录分配使用已有编号与实施检出最新正式历史的并集。独占建目录解决两位委派者同时读到相同最大值的竞争，创建上下文失败可留下空号。工作资料使用自选的非委派位置。生成与受管处理使用显式常量和清单，保留用户材料。路径构造使用 Node.js `path`，真实根核对与仓库相对路径分开处理。Windows 盘符、分隔符和文件系统大小写差异不改变所指的工作区。
 
 ### 委派、导入与历史
@@ -195,7 +197,7 @@ Continue Archive from the same Apply workspace and branch. When the user has alr
 
 `optimization` 说明投入时机、价值与活动结果，`optimizer` 说明受托者权限。`optimization-execution` 负责主 Agent 的委派、接续、处置和复审，`optimizer-protocol` 负责受托者的取证和行动，`optimizer-findings` 负责交付内容。`optimizer-smells` 的候选信号供只读和自主改进共用。保留已有职责关系，沿用本次 Change 已声明的 `optimization` 对 Exchange 的使用关系。
 
-整体评价处理完再优化，避免正确性修正和可选尝试混在一起。原流程由 Optimizer 先只读检查，主 Agent 选组后再委派实施，最后由主 Agent 核验并提交。每次交接都要重新理解相关实现和依据。现在主 Agent 决定是否投入、授权范围和后续取舍，Optimizer 自己对改进和验证负责。默认一次覆盖整个 Change，相关修改按独立改进分别提交，便于只撤销造成问题的改进。后续新委派使用新编号，可续用同一位 Optimizer 或换人。已有缺陷按普通发现处理，与优化分开提交和判断复审需要。
+整体评价处理完再优化，避免正确性修正和可选尝试混在一起。原流程由 Optimizer 先只读检查，主 Agent 选组后再委派实施，最后由主 Agent 核验并提交。每次交接都要重新理解相关实现和依据。现在主 Agent 决定是否投入、授权范围和后续取舍，Optimizer 自己对改进和验证负责。默认一次覆盖整个 Change，相关修改按独立改进分别提交，便于只撤销造成问题的改进。后续新委派使用新编号，可续用同一位 Optimizer 或换人。已有缺陷按普通发现处理，与优化分开提交和判断复审需要。这里的 Review 前置条件指整轮发现已依性质和实际影响处理、必要复审已完成且相关独立证据仍适用于当前实现；修正提交本身不机械触发新的 full-change Review。
 
 **从同一入口区分现场。** `src/commands/workspace.ts` 的 `snapshot` 会拒绝本 Change 的 Quality 文件之外的未提交改动，`requireMatch` 要求整个上下文一致。两者保护了普通启动，却无法支持优化已经提交一半时的接手。将检出身份、实际 HEAD 和未提交路径的取得与本次操作的判定分开。复用 `checkoutIdentity`、`dirtyPaths` 及 Git 提交和祖先关系检查，平台路径比较使用 Node.js `path`。在 `workspace opt-check` 上保留以下区别：
 

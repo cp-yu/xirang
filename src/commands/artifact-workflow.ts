@@ -3,6 +3,7 @@ import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { createChange } from '../utils/change-utils.js';
+import { initializeChangeExchange } from '../core/exchange.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import {
   loadChangeContext, formatChangeStatus, resolveArtifactOutputs,
@@ -138,7 +139,12 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
   }
 
   const projectRoot = process.cwd();
-  await createChange(projectRoot, name);
+  const changeInstanceId = await createChange(projectRoot, name);
+  try { await initializeChangeExchange(projectRoot, name, changeInstanceId); }
+  catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    diagnostic(`Change created; Exchange ownership could not be established: ${message}`, 'EXCHANGE_OWNER_UNCERTAIN');
+  }
   if (options.description) {
     await writeFile(path.join(projectRoot, XIRANG_DIR_NAME, 'changes', name, 'README.md'), `# ${name}\n\n${options.description}\n`, 'utf-8');
   }

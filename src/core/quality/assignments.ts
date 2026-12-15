@@ -3,7 +3,8 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { statIfPresent } from '../archive-paths.js';
 import { assertChangeDirectory } from '../change-plan.js';
-import { ensureExchange, exchangeDirectory, exchangeRoot, originalProjectRoot, repositoryDirectory } from '../exchange.js';
+import { ensureExchange, exchangeDirectory, exchangeOwnerId, exchangeRoot, originalProjectRoot, repositoryDirectory } from '../exchange.js';
+import { readChangeInstanceId } from '../change-instance.js';
 import { changeRoot } from '../model/paths.js';
 import { checkoutIdentity, dirtyPaths, pathIsWithin, requireAncestor, resolveCommit } from './baseline.js';
 import { contextSchema, type Baseline, type OptContext, type ReviewContext, type Role } from './command-schema.js';
@@ -38,7 +39,7 @@ export async function readContext(projectRoot: string, change: string, assignmen
   // On a by-id lookup only the context identifies the implementation checkout.
   const impl = entry.context.baseline.checkoutRoot;
   if (!checkout && path.relative(projectRoot, impl)) {
-    await exchangeDirectory(root!, change, { checkout: impl });
+    await exchangeDirectory(root!, change, { checkout: impl, changeInstanceId: entry.context.changeInstanceId });
   }
   return entry;
 }
@@ -48,7 +49,10 @@ export async function readContextAt(directory: string, projectRoot: string, chan
   if (!(await statIfPresent(paths.location))?.isDirectory()) throw new Error(`Missing assignment directory: ${paths.location}`);
   const context = contextSchema.parse(await readJson(paths.contextPath));
   if (context.change !== change || context.assignmentId !== assignmentId || (role && context.role !== role)
-    || path.relative(context.projectRoot, projectRoot)) throw new Error(`Assignment context mismatch: ${paths.contextPath}`);
+    || path.relative(context.projectRoot, projectRoot)
+    || await exchangeOwnerId(directory) !== context.changeInstanceId) {
+    throw new Error(`Assignment context mismatch: ${paths.contextPath}`);
+  }
   return { context, ...paths };
 }
 
@@ -77,11 +81,12 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
   }
   if (assignment.evidence?.length) {
     const root = await exchangeRoot(projectRoot);
-    const directory = root && await exchangeDirectory(root, change, { checkout: context.baseline.checkoutRoot });
+    const directory = root && await exchangeDirectory(root, change, { checkout: context.baseline.checkoutRoot, changeInstanceId: context.changeInstanceId });
     if (!directory) throw new Error(`Missing Exchange for evidence: ${change}.`);
     for (const item of assignment.evidence) {
       const file = path.resolve(directory, item.path);
-      if (!pathIsWithin(directory, file) || !pathIsWithin(directory, await fs.realpath(file)) || !(await fs.lstat(file)).isFile()) {
+      const stat = await statIfPresent(file);
+      if (!pathIsWithin(directory, file) || !stat?.isFile() || !pathIsWithin(directory, await fs.realpath(file))) {
         throw new Error(`Expected an evidence file inside ${directory}: ${item.path}`);
       }
       if (await resolveCommit(checkoutRoot, item.commit) !== item.commit) throw new Error(`Invalid evidence commit: ${item.commit}`);
@@ -94,6 +99,8 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
 export async function verify(context: PendingAssignment, record: QualityRecord, operation: 'start' | 'resume' | 'import') {
   const { projectRoot, change, checkoutRoot, commit, baseline } = context;
   if (record.changeId !== change || !isDeepStrictEqual(baseline, record.baseline)) throw new Error('Assignment baseline mismatch.');
+  const instanceId = await readChangeInstanceId(changeRoot(checkoutRoot, change));
+  if (instanceId !== context.changeInstanceId) throw new Error('Assignment Change identity mismatch.');
   const impl = baseline.checkoutRoot;
   await checkImplementation(impl, baseline);
   const original = await originalProjectRoot(impl, changeRoot(impl, change));
@@ -102,6 +109,8 @@ export async function verify(context: PendingAssignment, record: QualityRecord, 
   const separate = !!path.relative(impl, checkoutRoot);
   if (early !== separate) throw new Error('Only early partial Review requires an independent detached HEAD.');
   if (early) {
+    const reviewInstanceId = await readChangeInstanceId(changeRoot(checkoutRoot, change));
+    if (reviewInstanceId !== context.changeInstanceId) throw new Error('Detached Review Change identity mismatch.');
     if (path.relative(await repositoryDirectory(impl), await repositoryDirectory(checkoutRoot))
       || (await checkoutIdentity(checkoutRoot)).branchName) throw new Error('Expected a detached checkout of the same repository.');
     const snapshot = await activeRecord(checkoutRoot, change);
@@ -131,9 +140,13 @@ export async function assign(cwd: string, projectRoot: string, change: string, r
   }
   const commit = await resolveCommit(checkoutRoot, 'HEAD');
   const { record } = await activeRecord(baseline.checkoutRoot, change);
-  const candidate = { ...request, projectRoot, change, baseline, checkoutRoot, commit };
+  const instanceId = await readChangeInstanceId(changeRoot(checkoutRoot, change));
+  if (!instanceId) throw new Error(`Missing Change instance identity: ${change}.`);
+  const candidate = { ...request, changeInstanceId: instanceId, projectRoot, change, baseline, checkoutRoot, commit };
   await verify(candidate, record, 'start');
-  const directory = (await exchangeDirectory(await ensureExchange(projectRoot), change, { create: true, checkout: baseline.checkoutRoot }))!;
+  const directory = (await exchangeDirectory(await ensureExchange(projectRoot), change, {
+    create: true, checkout: baseline.checkoutRoot, changeInstanceId: instanceId,
+  }))!;
   for (;;) {
     const current = await activeRecord(baseline.checkoutRoot, change);
     if (!isDeepStrictEqual(current.baseline, baseline)) throw new Error('Implementation baseline changed.');

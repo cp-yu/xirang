@@ -2,6 +2,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { statIfPresent } from '../archive-paths.js';
 import { exchangeDirectory, exchangeRoot, originalProjectRoot } from '../exchange.js';
+import { readChangeInstanceId } from '../change-instance.js';
 import { assignmentIds, readContextAt } from './assignments.js';
 import { type Context, optDelivery, reviewDelivery } from './command-schema.js';
 import { deliveries, loadQualityRecord, type QualityRecord } from './engine.js';
@@ -39,7 +40,9 @@ export async function qualityStatus(projectRoot: string, dir: string, history: b
   try {
     const original = await originalProjectRoot(projectRoot, dir);
     const exchange = await exchangeRoot(original);
-    const directory = exchange && await exchangeDirectory(exchange, change, { checkout: projectRoot });
+    const changeInstanceId = await readChangeInstanceId(dir);
+    if (!changeInstanceId) throw new Error(`Missing Change instance identity: ${dir}`);
+    const directory = exchange && await exchangeDirectory(exchange, change, { checkout: projectRoot, changeInstanceId });
     const ids = new Set(directory ? await assignmentIds(directory) : []);
     for (const id of imported.keys()) if (!ids.has(id)) gaps.push(`Assignment ${id}: local directory missing.`);
     for (const id of ids) {

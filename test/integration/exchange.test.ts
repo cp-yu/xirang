@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { ensureExchange, exchangeDirectory, exchangeOwnerId } from '../../src/core/exchange.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 const exec = promisify(execFile);
@@ -13,6 +14,7 @@ let exchange: string;
 const git = (cwd: string, ...args: string[]) => exec('git', args, { cwd });
 const change = (cwd: string, name: string) => path.join(cwd, '.xirang', 'changes', name);
 const run = (cwd: string, ...args: string[]) => runCLI(args, { cwd, env: { XDG_CONFIG_HOME: temp } });
+const newChange = (cwd: string, name: string) => runCLI(['new', 'change', name], { cwd, env: { XDG_CONFIG_HOME: temp } });
 const abandon = (name: string, cwd = root) => run(cwd, 'archive', name, '--yes', '--abandon', '--json');
 
 beforeEach(async () => {
@@ -30,7 +32,57 @@ beforeEach(async () => {
 
 afterEach(() => fs.rm(temp, { recursive: true, force: true, maxRetries: 3 }));
 
+it('does not move an Exchange whose only formal receipt is in another worktree', async () => {
+  const name = 'demo';
+  const data = path.join(exchange, name, '1', 'context.json');
+  await fs.mkdir(path.dirname(data), { recursive: true });
+  await fs.writeFile(data, 'retained from the earlier Change');
+  const oldId = '11111111-1111-4111-8111-111111111111';
+  await fs.mkdir(path.join(exchange, name, '.owner', oldId), { recursive: true });
+  await git(root, 'add', '.');
+  await git(root, 'commit', '-qm', 'initial');
+
+  const first = path.join(temp, 'first checkout');
+  await git(root, 'worktree', 'add', '-qb', 'first', first);
+  await fs.mkdir(change(first, name), { recursive: true });
+  await fs.writeFile(path.join(change(first, name), '.change-instance-id'), `${oldId}\n`);
+  await fs.writeFile(path.join(change(first, name), '.git-isolation.json'), '{');
+  const archivedFirst = await abandon(name, first);
+  expect(archivedFirst.exitCode, archivedFirst.stderr).toBe(0);
+  expect(archivedFirst.stderr).toContain('EXCHANGE_ROOT');
+  await git(first, 'add', '.xirang/changes/archive');
+  await git(first, 'commit', '-qm', 'archive earlier Change');
+
+  const second = path.join(temp, 'second checkout');
+  await git(root, 'worktree', 'add', '-qb', 'second', second);
+  const newSecond = await newChange(second, name);
+  expect(newSecond.exitCode, newSecond.stderr).toBe(0);
+  await fs.writeFile(path.join(change(second, name), '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  const archivedSecond = await abandon(name, second);
+  expect(archivedSecond.exitCode, archivedSecond.stderr).toBe(0);
+  expect(await fs.readFile(data, 'utf8')).toBe('retained from the earlier Change');
+  expect(archivedSecond.stderr).toContain('EXCHANGE_ARCHIVE_FAILED');
+  await expect(fs.stat(path.join(exchange, 'archive', path.basename(JSON.parse(archivedSecond.stdout).archive), '1', 'context.json')))
+    .rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('assigns a first-use Exchange to exactly one concurrent Change identity', async () => {
+  const rootPath = await ensureExchange(root);
+  const ids = [
+    '11111111-1111-4111-8111-111111111111',
+    '22222222-2222-4222-8222-222222222222',
+  ];
+  const results = await Promise.allSettled(ids.map(changeInstanceId =>
+    exchangeDirectory(rootPath, 'race', { create: true, changeInstanceId }),
+  ));
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
+  expect(ids).toContain(await exchangeOwnerId(path.join(rootPath, 'race')));
+});
+
 it('keeps new and archived files ignored across repeated setup and closes in the source checkout', async () => {
+  const created = await newChange(root, 'demo');
+  expect(created.exitCode, created.stderr).toBe(0);
   const source = path.join(exchange, 'demo', '1');
   await fs.mkdir(source, { recursive: true });
   const file = path.join(source, 'context.json');
@@ -44,7 +96,6 @@ it('keeps new and archived files ignored across repeated setup and closes in the
   await git(root, 'commit', '-qm', 'initial');
   const impl = path.join(temp, '实施 checkout');
   await git(root, 'worktree', 'add', '-qb', 'demo', impl);
-  await fs.mkdir(change(impl, 'demo'), { recursive: true });
   await fs.writeFile(path.join(change(impl, 'demo'), '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
   const result = await abandon('demo', impl);
   expect(result.exitCode, result.stderr).toBe(0);
@@ -61,11 +112,11 @@ it('keeps Exchange active through refused and failed deliveries and moves it wit
   await git(root, 'add', '.');
   await git(root, 'commit', '-qm', 'initial');
   const name = 'demo';
+  const created = await newChange(root, name);
+  expect(created.exitCode, created.stderr).toBe(0);
   const dir = change(root, name);
   const active = path.join(exchange, name);
-  await fs.mkdir(active);
   await fs.writeFile(path.join(active, 'data'), 'retained');
-  await fs.mkdir(dir);
   await fs.writeFile(path.join(dir, 'tasks.md'), [
     '## Goals', '- [ ] G1: Inspect results', '  - Contract: `item` / Section "Results"', '  - Verify: Run CLI.',
     '## Required Corrections', '- [ ] R1: Inspect again', '- [ ] R2: Revise',
@@ -92,10 +143,11 @@ it('keeps Exchange active through refused and failed deliveries and moves it wit
 
 it('preserves both sides of a collision and never archives a leftover as a new Change', async () => {
   const name = 'demo';
+  const created = await newChange(root, name);
+  expect(created.exitCode, created.stderr).toBe(0);
   const original = path.join(exchange, name);
   const destination = path.join(exchange, 'archive', new Date().toISOString().slice(0, 10) + '-' + name);
-  await fs.mkdir(change(root, name));
-  await fs.mkdir(original);
+  await fs.mkdir(original, { recursive: true });
   await fs.mkdir(destination, { recursive: true });
   await fs.writeFile(path.join(destination, 'sentinel'), 'prior');
   await fs.writeFile(path.join(original, 'sentinel'), 'current');
@@ -108,7 +160,8 @@ it('preserves both sides of a collision and never archives a leftover as a new C
   expect(JSON.parse(repeat.stdout).alreadyArchived).toBe(true);
   expect(repeat.stderr).not.toContain('EXCHANGE_');
   await fs.rename(path.join(root, JSON.parse(result.stdout).archive), path.join(root, 'first'));
-  await fs.mkdir(change(root, name));
+  const nextChange = await newChange(root, name);
+  expect(nextChange.exitCode).toBe(0);
   expect((await abandon(name)).exitCode).toBe(0);
   expect(await fs.readFile(path.join(original, 'sentinel'), 'utf8')).toBe('current');
   await expect(fs.stat(destination)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -126,7 +179,7 @@ it('protects a previous Exchange when the archive could not locate its original 
   expect(prior.stderr).toContain('EXCHANGE_ROOT');
   expect(await fs.readFile(data, 'utf8')).toBe('first');
 
-  const created = await run(root, 'new', 'change', name, '--json');
+  const created = await newChange(root, name);
   expect(created.exitCode, created.stderr).toBe(0);
   await fs.writeFile(path.join(change(root, name), 'proposal.md'), '# Second');
   await git(root, 'add', '.');
@@ -153,13 +206,15 @@ it('reports independent strict byte limits without following links or replaying 
   };
   await sparse(archive, total - single);
   await sparse(outside, 1);
+  const newExact = await newChange(root, 'exact');
+  expect(newExact.exitCode, newExact.stderr).toBe(0);
   await sparse(path.join(exchange, 'exact'), single);
   await fs.symlink(outside, path.join(exchange, 'exact', 'link'), process.platform === 'win32' ? 'junction' : 'dir');
-  await fs.mkdir(change(root, 'exact'));
   const exact = await abandon('exact');
   expect(exact.exitCode, exact.stderr).toBe(0);
   expect(exact.stderr).not.toContain('EXCHANGE_');
-  await fs.mkdir(change(root, 'above'));
+  const newAbove = await newChange(root, 'above');
+  expect(newAbove.exitCode, newAbove.stderr).toBe(0);
   await sparse(path.join(exchange, 'above'), single + 1);
   const above = await abandon('above');
   expect(above.exitCode, above.stderr).toBe(0);
@@ -169,7 +224,8 @@ it('reports independent strict byte limits without following links or replaying 
     expect.objectContaining({ code: 'EXCHANGE_CHANGE_SIZE', message: expect.stringContaining(String(single + 1)) }),
   ]));
   expect((await abandon('above')).stderr).not.toContain('EXCHANGE_');
-  await fs.mkdir(change(root, 'absent'));
+  const newAbsent = await newChange(root, 'absent');
+  expect(newAbsent.exitCode, newAbsent.stderr).toBe(0);
   const absent = await abandon('absent');
   expect(absent.stderr).toContain('EXCHANGE_ARCHIVE_SIZE');
   expect(absent.stderr).not.toContain('EXCHANGE_CHANGE_SIZE');

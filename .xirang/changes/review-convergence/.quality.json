@@ -6,7 +6,34 @@
   },
   "schemaVersion": 6,
   "changeId": "review-convergence",
-  "reviews": [],
+  "reviews": [
+    {
+      "reviewContext": {
+        "change": "review-convergence",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+        "commit": "bf804b5d635143d0e8964a7862c0dd21a5ec2cd6",
+        "reviewKind": "full-change",
+        "earlyPartial": false
+      },
+      "scope": {
+        "dimensions": [
+          "completeness",
+          "correctness",
+          "coherence"
+        ]
+      },
+      "result": "FAIL",
+      "summary": "Linux 证据覆盖了独立检出的早审、逆序导入、OPT 原委派接续、任务布局与正式归档回滚。累计 Change 仍有一个跨入口的阻塞缺陷：同名 Change 的 Exchange 归属判定既可能把上一 Change 的原件归入本次归档，也会拒绝按现行指导先保存的新证据。关键问题漏检与返工的对照验证在本次获准审阅的证据中仍有缺口。建议先修正资料归属，再补验受影响的委派、导入和归档路径。G1、G20 按用户授权保留为 skipped，其 Contract 与 Verify 仍在，Windows 和 macOS 原生结论仍未核实。冻结 CLI 首尾均确认受审提交与 Context 一致，正式 Quality 历史中没有可供对照的既往意见。",
+      "findings": [
+        "CRITICAL [agent-exchange / Edge Cases and Exception Handling: 保留的旧资料不得被同名新 Change 读取为本次委派或随其归档] — 影响 G1、G2、G3、G17。同一归属机制在两类普通交接中得到相反的错误结果。第一，旧 Change 在 worktree A 正式放弃，但此时无法解析原始根，原始 Exchange 保留，正式回执只在 A。后来从同一原始根在 worktree B 交付同名 Change，旧资料被接受并移至 B 的本地归档。`src/core/archive.ts:273` 捕获定位错误，`src/core/archive.ts:299` 只告警。下一次 `src/core/exchange.ts:76` 和 `src/core/exchange.ts:89` 只检查原始根与当前实施检出的正式回执，`src/core/exchange.ts:137` 随后移动了旧目录。第二，旧资料已经正常封存时，主 Agent 按 `.xirang/references/quality/review.md:14` 为新 Change 先保存证据再创建首次委派，仍会被拒绝。`src/core/quality/assignments.ts:78` 在 `src/core/quality/assignments.ts:135` 登记归属前读取 Exchange，而 `src/core/exchange.ts:101` 只允许空目录或仅含归属标记的目录获得初始归属。对已编译模块的只读内存文件系统检查分别观察到旧文件进入第二次归档和新日志导致拒绝，也观察到先认领空目录后再放日志可以读取。`test/integration/exchange.test.ts:93`、`:117` 覆盖了有关闭标记或能看到旧正式回执的保护情形。`test/integration/workspace-baseline.test.ts:158`、`:191` 分别覆盖空目录同名重用与首次保存证据，未组合这两个条件。未独立实跑跨 worktree 的故障注入。",
+        "QUESTION [agent-exchange / Edge Cases and Exception Handling: “保留的旧资料不得被同名新 Change 读取为本次委派或随其归档”] — 本 Review 采用有界读法，只要求普通 CLI 收束、原始根定位失败、同名重用和更换实施 worktree 后，在原始 Exchange 仍在的情况下保护其归属。更宽的读法还可能要求恢复经用户任意搬迁、还原、删改或复制工作区后的资料身份。Git 引用和本地资料可以独立变化，持续产生无法单凭目录名区分的组合。上述阻塞缺陷位于有界读法以内。建议明确写出哪些持久身份依据仍在时可判定归属，以及其余情况如何保留原件并报告不确定性。",
+        "QUESTION [design OPT 委派和接续: “整体评价处理完再优化”] — `AGENTS.md:321` 与 `xirang-definition.md:311` 采用已处置整体评价的条件，同一节 `AGENTS.md:323` 与 `xirang-definition.md:313` 又要求“当前代码已经通过 Review”。若“通过”指主 Agent 已处置整体评价并确认现有证据仍适用，则与 `optimization / 读取完整优化依据` 和 `.xirang/references/quality/optimization.md:6` 一致。若要求当前提交重新获得独立通过，修正低风险诊断字段并充分验证后，项目入口会要求额外复审，恢复本次要去掉的固定投入。建议统一项目入口和阶段工作面的措辞。",
+        "CRITICAL [design 关键路径与验证依据: 关键问题仍能被发现] — G5、G6、G7、G10 所依赖的关键行为仍缺本次可独立核对的对照证据。当前实现会生成要求追查同机制故障和核实组合效果的指导，也能导入预先构造的独立意见。`git grep -n -E 'r47|r68|gpt-6\\.3-astra' HEAD -- test` 为空。`test/core/templates/reviewer-template.test.ts:15` 检查生成的调用提示及权限投影，`test/integration/workspace-baseline.test.ts:114` 检查构造的分组及整体意见的导入和提交关联。Reviewer 即使漏查原件损坏、漏查修正回归，或在整体评价中复述分组结论而漏掉组合故障，仍能通过这些检查。设计要求的同输入对照见 `.xirang/changes/review-convergence/design.md:393`。两份提供的日志建立了 Linux 自动化结果。本次依授权未取用合成角色试验答案，因此无法从获准证据核实漏检或返工是否减少。这是证据缺口。",
+        "WARNING [agent-exchange / Key Acceptance Cases: 原始工作区与两个检出，以及 project-config-loading / Key Acceptance Cases: 两类复审路径跨平台] — `.xirang/changes/review-convergence/tasks.md:3` 和 `:402` 保留 G1、G20 的 Contract、Verify 与授权跳过原因。`/tmp/xirang-review-explore.SAXLngmd/final-linux-test.log` 记录代码相同的 `c48444eef` 上 2,893 通过、2 跳过。`/tmp/xirang-review-explore.SAXLngmd/review-task-tests.log` 记录受审 HEAD 上 216 通过。Windows 原生盘符与 junction、macOS 文件系统大小写行为、两平台的 Git worktree 定位与移除后的原件归档、配置绝对及相对路径的原生读取、受管参考的升级与保留均缺实际运行证据。当前证据支持 Linux 路径。跨平台结论仍待补证。"
+      ]
+    }
+  ],
   "opt": null,
   "seal": null
 }

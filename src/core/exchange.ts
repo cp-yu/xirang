@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { readChangeInstanceId, validChangeInstanceId } from './change-instance.js';
 import { describeError, diagnostic } from '../utils/output.js';
 import { type ArchivePath, childPath, readArchiveHistory, resolveArchiveHistory, statIfPresent } from './archive-paths.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from './config.js';
@@ -9,6 +10,7 @@ import { assertRegularDirectories } from './record/paths.js';
 const EXCHANGE = 'exchange';
 const CHANGE_LIMIT = 50 * 1024 ** 2;
 const TOTAL_LIMIT = 2 * 1024 ** 3;
+const OWNER_DIRECTORY = '.owner';
 
 export async function repositoryDirectory(root: string) {
   const top = await gitOutput(root, ['rev-parse', '--show-toplevel']);
@@ -69,10 +71,53 @@ export async function ensureExchange(projectRoot: string) {
 // A failed local move leaves the original directory intact. Keep the conflict
 // outside it so a later Change cannot claim or archive the previous contents.
 const closedPath = (root: string, change: string) => path.join(root, `.${change}.closed`);
+const ownerPath = (active: string) => path.join(active, OWNER_DIRECTORY);
+
+async function readOwner(active: string) {
+  const location = ownerPath(active);
+  const stat = await statIfPresent(location);
+  if (!stat) return undefined;
+  if (!stat.isDirectory()) throw new Error(`Invalid Exchange owner marker: ${location}`);
+  const names = await fs.readdir(location);
+  if (!names.length) return undefined;
+  if (names.length !== 1 || !validChangeInstanceId(names[0])) throw new Error(`Invalid Exchange owner marker: ${location}`);
+  if (!(await directory(path.join(location, names[0]), false))) throw new Error(`Invalid Exchange owner marker: ${location}`);
+  return names[0];
+}
+
+async function claimOwner(active: string, changeInstanceId: string) {
+  const location = ownerPath(active);
+  try {
+    await fs.mkdir(location);
+    await fs.mkdir(path.join(location, changeInstanceId));
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const owner = await readOwner(active);
+    if (owner) {
+      if (owner !== changeInstanceId) throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error(`Incomplete Exchange owner marker at ${location}. Inspect it before reuse.`);
+}
+
+export async function exchangeOwnerId(directoryPath: string) {
+  const owner = await readOwner(directoryPath);
+  if (!owner) throw new Error(`Missing Exchange owner marker: ${directoryPath}`);
+  return owner;
+}
+
+export async function initializeChangeExchange(projectRoot: string, change: string, changeInstanceId: string) {
+  return exchangeDirectory(await ensureExchange(projectRoot), change, { create: true, changeInstanceId });
+}
 
 // Losing access to the original checkout can prevent even the local closed
 // marker from being written. A reused name must also account for its formal
-// receipts. Only an empty Exchange can be claimed after an earlier archive.
+// receipts. Only an empty Exchange or known receipt markers can be assigned an owner.
 async function priorReceipts(project: string, change: string, exclude?: string) {
   const xirang = path.join(project, XIRANG_DIR_NAME);
   const changes = path.join(xirang, 'changes');
@@ -87,8 +132,11 @@ async function priorReceipts(project: string, change: string, exclude?: string) 
 }
 
 export async function exchangeDirectory(root: string, change: string, options: {
-  create?: boolean; checkout?: string; exclude?: string;
+  create?: boolean; checkout?: string; exclude?: string; changeInstanceId?: string;
 } = {}) {
+  if (options.create && !validChangeInstanceId(options.changeInstanceId ?? '')) {
+    throw new Error('A valid Change instance identity is required to create an Exchange.');
+  }
   const active = path.join(root, change);
   const closed = closedPath(root, change);
   if (await statIfPresent(closed)) throw new Error(`Previous Exchange remains at ${active}; inspect it and ${closed} before reuse.`);
@@ -98,17 +146,36 @@ export async function exchangeDirectory(root: string, change: string, options: {
   if (options.checkout && path.relative(original, options.checkout)) {
     for (const receipt of await priorReceipts(options.checkout, change, options.exclude)) receipts.add(receipt);
   }
-  if (receipts.size) {
-    const names = await fs.readdir(active);
-    const claim = options.create && names.every(name => receipts.has(name));
-    for (const name of receipts) {
-      const marker = path.join(active, name);
-      if (claim) await directory(marker, true);
-      else if (!(await statIfPresent(marker))?.isDirectory()) {
-        throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
-      }
+  const names = await fs.readdir(active);
+  const owner = await readOwner(active);
+  const expectsOwner = Object.hasOwn(options, 'changeInstanceId');
+  const expectedId = options.changeInstanceId;
+  if (owner) {
+    if (expectsOwner && owner !== expectedId) {
+      throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
     }
+    for (const receipt of receipts) {
+      const marker = path.join(active, receipt);
+      if (await statIfPresent(marker)) {
+        if (!(await fs.lstat(marker)).isDirectory()) throw new Error(`Invalid Exchange receipt marker: ${marker}`);
+      } else if (options.create) await directory(marker, true);
+      else throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+    }
+    return active;
   }
+  const unrecognized = names.filter(name => name !== OWNER_DIRECTORY && !receipts.has(name));
+  if (unrecognized.length) {
+    throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+  }
+  for (const receipt of receipts) {
+    const marker = path.join(active, receipt);
+    if (await statIfPresent(marker)) {
+      if (!(await fs.lstat(marker)).isDirectory()) throw new Error(`Invalid Exchange receipt marker: ${marker}`);
+    } else if (options.create) await directory(marker, true);
+    else if (names.length) throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+  }
+  if (options.create) await claimOwner(active, expectedId!);
+  else if (!owner && names.length) throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
   return active;
 }
 
@@ -143,7 +210,12 @@ export async function archiveExchange(projectRoot: string, checkout: string, cha
     const root = await exchangeRoot(projectRoot);
     if (!root) return;
     history = path.join(root, CHANGE_ARCHIVE_DIR_NAME);
-    current = await exchangeDirectory(root, change, { checkout, exclude: archivePath });
+    const active = path.join(root, change);
+    const changeInstanceId = await readChangeInstanceId(archivePath);
+    if (await statIfPresent(active) && !changeInstanceId) {
+      throw new Error(`Missing Change instance identity; Exchange remains at ${active}.`);
+    }
+    if (changeInstanceId) current = await exchangeDirectory(root, change, { checkout, exclude: archivePath, changeInstanceId });
     if (current) {
       const target = path.join(history, archiveName);
       try {

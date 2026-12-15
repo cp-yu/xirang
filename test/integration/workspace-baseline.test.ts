@@ -63,14 +63,44 @@ beforeEach(async () => {
   await git(['commit', '--allow-empty', '-qm', 'base']);
   base = await git(['rev-parse', 'HEAD']);
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'cli', sections: '## Specification\n\n### Section: Business Logic\nCLI SHALL work.' }] }));
+  await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\nextensions: []\n');
   await fs.writeFile(path.join(root, 'carried.ts'), 'transferred');
   await commit('existing implementation');
   await fs.mkdir(path.join(root, dir), { recursive: true });
+  await fs.writeFile(path.join(root, dir, '.change-instance-id'), '22222222-2222-4222-8222-222222222222\n');
   await fs.writeFile(path.join(root, dir, 'proposal.md'), '# Demo');
   await fs.writeFile(path.join(root, dir, 'design.md'), '# Design');
   await fs.writeFile(path.join(root, dir, '.delta-noop'), '');
 });
 afterEach(() => fs.rm(temp, { recursive: true, force: true, maxRetries: 3 }));
+
+it('allows evidence saved into a new same-name Exchange before its first assignment', async () => {
+  await fs.rm(path.join(impl, dir), { recursive: true });
+  const first = await runCLI(['new', 'change', 'demo'], { cwd: impl, env: { XDG_CONFIG_HOME: temp } });
+  expect(first.exitCode, first.stderr).toBe(0);
+  await commit('initial Change');
+  const previousData = path.join(exchange, '1', 'context.json');
+  await fs.mkdir(path.dirname(previousData), { recursive: true });
+  await fs.writeFile(previousData, 'previous delivery');
+  const previous = await query(['archive', 'demo', '--yes', '--abandon']);
+  expect(previous).toMatchObject({ mode: 'abandon' });
+  await commit('archive previous Change');
+
+  const created = await runCLI(['new', 'change', 'demo'], { cwd: impl, env: { XDG_CONFIG_HOME: temp } });
+  expect(created.exitCode, created.stderr).toBe(0);
+  const baseline = await query(['quality', 'baseline', 'demo', '--base', base]);
+  expect(baseline).toMatchObject({ baseCommit: base, checkoutRoot: impl });
+  await fs.writeFile(path.join(impl, tasks), goal);
+  await commit('prepare new Change');
+
+  const evidence = path.join(exchange, 'early-evidence.md');
+  await fs.mkdir(exchange, { recursive: true });
+  await fs.writeFile(evidence, 'evidence saved before any assignment');
+  const assignment = await assign(full);
+  expect(assignment.assignmentId).toBe(1);
+  expect(assignment.location).toBe(path.join(exchange, '1'));
+  expect(await fs.readFile(evidence, 'utf8')).toBe('evidence saved before any assignment');
+});
 
 it('keeps a detached opinion at its own commit and imports it only from the implementation worktree', async () => {
   const worktree = path.join(temp, '实施');
@@ -164,7 +194,8 @@ it('assigns from one again when the previous Change closed and its Exchange move
   const previous = path.join(path.dirname(exchange), 'archive', path.basename(first.archive), '1', 'context.json');
   const saved = await fs.readFile(previous);
   await commit('close first change');
-  await fs.mkdir(path.join(impl, dir));
+  const created = await runCLI(['new', 'change', 'demo'], { cwd: impl, env: { XDG_CONFIG_HOME: temp } });
+  expect(created.exitCode, created.stderr).toBe(0);
   await start();
   const fresh = await assign(full);
   expect(fresh.assignmentId).toBe(1);
@@ -200,7 +231,7 @@ it('uses the submitted formation and checks the entire task file and the evidenc
   await fs.writeFile(path.join(impl, tasks), goal.replace('[x]', '[-]').replace('Business Logic', 'Withdrawn') + '  - Skip: Cancelled.\n');
   await commit('historical reference');
   await assign(full);
-  await fs.rm(exchange, { recursive: true });
+  await fs.rm(path.join(exchange, '1'), { recursive: true });
   await fs.writeFile(path.join(impl, tasks), pending);
   await commit('only corrections');
   await expect(assign(full)).rejects.toThrow(/Goals/);

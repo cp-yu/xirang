@@ -6,6 +6,7 @@ export const text = z.string().regex(/\S/, 'Expected non-empty text.');
 export const assignmentId = z.int().positive();
 export const commitId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
 const absolute = text.refine(value => path.posix.isAbsolute(value) || path.win32.isAbsolute(value));
+const instanceId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 export const baselineSchema = z.strictObject({ baseCommit: commitId, branchName: text, checkoutRoot: absolute });
 export type Baseline = z.infer<typeof baselineSchema>;
 
@@ -31,7 +32,7 @@ export const assignments = { review: reviewAssignment, opt: optAssignment };
 export type Role = keyof typeof assignments;
 export type ReviewAssignment = z.infer<typeof reviewAssignment>;
 
-const context = z.strictObject({ assignmentId, change: text, projectRoot: absolute, checkoutRoot: absolute, baseline: baselineSchema, commit: commitId });
+const context = z.strictObject({ assignmentId, change: text, changeInstanceId: instanceId, projectRoot: absolute, checkoutRoot: absolute, baseline: baselineSchema, commit: commitId });
 export const reviewContextSchema = context.extend({ role: z.literal('review'), assignment: reviewAssignment });
 export const optContextSchema = context.extend({ role: z.literal('opt'), assignment: optAssignment });
 export const contextSchema = z.discriminatedUnion('role', [reviewContextSchema, optContextSchema]);
