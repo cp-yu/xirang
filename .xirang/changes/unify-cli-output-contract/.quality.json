@@ -6,6 +6,277 @@
   },
   "schemaVersion": 7,
   "changeId": "unify-cli-output-contract",
-  "reviews": [],
-  "opt": null
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "unify-cli-output-contract",
+        "changeInstanceId": "b1356ca5-e7e0-479c-984a-760096845253",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/unify-cli-output-contract",
+        "baseline": {
+          "baseCommit": "a8abb066ef93468e03c0e84adf7d395f59b1765e",
+          "branchName": "unify-cli-output-contract",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/unify-cli-output-contract"
+        },
+        "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "apply-97888f21f/vit5.json",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "Linux Vitest 全量 JSON（同目录 vit5.log），2916 passed, 2 Windows-only skipped"
+            },
+            {
+              "path": "apply-97888f21f/buildlint2",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "pnpm exec tsc --pretty false && pnpm lint"
+            },
+            {
+              "path": "apply-97888f21f/tty.log",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "真实 PTY 非交互与无写入检查，见同目录 tty-smoke.py"
+            },
+            {
+              "path": "apply-97888f21f/select.log",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "Neovim headless 使用真实 CLI 从列表选择本次 Change 并打开投影，见同目录 select.lua"
+            },
+            {
+              "path": "apply-97888f21f/nv4",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "Neovim run.lua 8 个模式，含非法回执、失败草稿、并发保存、刷新和路径"
+            },
+            {
+              "path": "apply-97888f21f/measure",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "测量脚本当前版本路径执行，临时副本 measure.mjs 没有跑历史快照对比"
+            },
+            {
+              "path": "apply-97888f21f/validate-all.json",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "实际仓库批量统计"
+            },
+            {
+              "path": "apply-97888f21f/validate-ok.json",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "本次 Change 预览，另见同目录 arch-ok.json"
+            }
+          ],
+          "gaps": [
+            "运行环境为 Linux；两个仅 Windows 的链接测试跳过，未在原生 Windows/macOS 上重跑。按确认范围不做 Agent 行为评测。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "G1 — 一次性命令单一结果出口与通用消费方（cli: 统一结果与诊断通道、保持非交互输出简洁、诊断与下一步行动）",
+            "completeness": "实现以 AsyncLocalStorage 按调用汇集 data、diagnostics 和最终退出码，JSON 汇总只在调用结束写一次；Commander 解析错误、帮助输出和流式 view 均进入相应路径。调用入口跨大量命令迁移，核心目标完成。",
+            "correctness": "成功、失败和有效空数据可由 success 与 data 区分，diagnostic 由统一出口累积；view 通过 startStreaming 保留地址及后续事件的时机。审阅的公共输出实现未发现确定的关键路径错误。",
+            "coherence": "实现与单次调用结果契约、默认静默和不把 JSON 当授权的设计一致。",
+            "risk": "公共边界变更范围大；漏迁移的直接 stdout/stderr 写入可能使 JSON 无法一次解析。运行环境未提供委派所列真实进程记录，且平台覆盖不完整。",
+            "evidence": "已检查 src/utils/output.ts、src/cli/index.ts、src/commands/show.ts 及 test/commands/output.test.ts。测试源码包含参数错误、空查询、格式写法与调用隔离用例；但 Review Context 引用的 apply-97888f21f/buildlint2 和 tty.log 在 Exchange 不存在，不能核实运行结果。",
+            "recommendation": "可认为实现方向及已读代码符合目标；交付结论应附带构建/真实终端证据未能独立复核的限制。",
+            "notes": "缺失证据目录的检查命令：find /home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/1 -maxdepth 3 -type f -print，仅列出 context.json。"
+          },
+          {
+            "target": "G2 — 配置与工作区诊断及用户决定保护（project-config-loading、config-command、workspace-init/update）",
+            "completeness": "配置读取、检查、写入、编辑、初始化和更新路径均纳入结果/诊断协议；结构化配置诊断能保留问题并将缺前提与授权分开。",
+            "correctness": "检查 src/commands/config.ts 和 setup/update 相关路径，JSON 编辑与需确认操作有拒绝/授权分支，配置诊断可与请求值共存。未发现确认参数被 JSON 隐式授予的实现。",
+            "coherence": "与语义中保留原配置、禁止隐式迁移和由用户裁决配置问题的边界一致。",
+            "risk": "跨平台路径、不同配置损坏形态和真实交互的组合仍需平台证据；委派证据文件缺失，无法复核安装及只写保护实跑。",
+            "evidence": "test/commands/config.test.ts 源码覆盖 JSON 编辑/重置拒绝及原始配置保留；Review Context 所列 Linux 全量和 PTY 记录不可读取。",
+            "recommendation": "代码与测试源支持目标成立；补齐可访问的已提交运行证据后再提高对端到端行为的确信度。"
+          },
+          {
+            "target": "G3 — Validation 区分判定对象、来源缺口与可用预览（deterministic-operations、validation-commands）",
+            "completeness": "单项和批量回执、统计、来源发现失败、显式差异预览及任务覆盖提示均已改造；新语义不再以正文长度制造拆分诊断。",
+            "correctness": "src/commands/validate.ts 中单项失败仍可附显式预览；批量按已发现对象计数并单独报告 Change 发现失败，严格模式把警告计为失败。读取目标章节的实现没有显示出统计与退出状态的直接矛盾。",
+            "coherence": "对未覆盖目标使用未跳过目标引用，并引导核对承诺及跳过决定，符合 Section 的新判定边界。",
+            "risk": "并发批量及正式模型部分不可读时的行为较复杂；Windows 专属测试未在原生 Windows 重跑，运行 JSON 记录缺失。",
+            "evidence": "test/commands/validate.test.ts 与 test/commands/output.test.ts 源码已有批量、预览和空结果用例；仅有源码不能证明指定提交上的运行结果，Context 所列 vit5.json 不在 Exchange。",
+            "recommendation": "未见已证实的保证破坏；把所列结果文件恢复到委派上下文后复核失败范围和预览回执。"
+          },
+          {
+            "target": "G4 — 默认阅读与程序查询取得模型信息（arch-search、arch-query、arch-impact、arch-outline、arch-snapshot）",
+            "completeness": "查询、搜索、影响分析、层级和完整骨架命令均采用共享结果投影；文本格式化和 JSON 数据分开，目标覆盖完整。",
+            "correctness": "检查 src/commands/arch/index.ts 与各 arch 实现入口，显式 JSON 交由 resultData，outline/snapshot 的 format=json 在预解析中识别。未发现 JSON 裸结果或错误流拆分的明确反例。",
+            "coherence": "实现维持 identity 查询和 Formal 模型读取边界；本次目标语义强调协议和结果可读性，没有从实现证据推导新的模型身份。",
+            "risk": "各投影的复杂语义不可能仅由命令分派代码证明；相关测试运行记录不可用。",
+            "evidence": "已读 arch 命令注册和测试差异，测试源对格式写法有覆盖；未能核验 Context 所列全量结果。",
+            "recommendation": "代码路径与目标一致；保留现有架构查询用例，并补齐实际提交的测试结果作为复核依据。"
+          },
+          {
+            "target": "G5 — 模型校验和删除规划使用当前身份及目标范围（arch-validate、arch-plan-remove）",
+            "completeness": "命令错误与结果纳入公共回执，同时保留只读校验和移除影响分析职责。",
+            "correctness": "src/commands/arch/index.ts 通过公共诊断出口交付校验问题；plan-remove 使用 resultData 汇总结果，区别依赖事实与错误。当前审阅范围未发现确定的范围回退。",
+            "coherence": "遵循设计对既有入口的命令和身份校正，不恢复旧差量路径或 FQN 别名。",
+            "risk": "兼容性变化明确且破坏性，外部调用者若依赖旧结果会失败；Change 已要求同步仓库消费者并提供迁移说明。",
+            "evidence": "检查 src/commands/arch/index.ts、src/commands/arch/plan-remove.ts 及相应测试差异；Context 的 buildlint2 和 arch-ok.json 不存在，不能核对运行结论。",
+            "recommendation": "按新契约发布并提醒外部调用方迁移；无需基于当前证据提出代码阻断。"
+          },
+          {
+            "target": "G6 — Change 列表、状态、展示与期望投影（show-command、expected-command、list/status、artifact workflow）",
+            "completeness": "show、expected、list 和工作流状态均迁移到可读数据投影；默认 list 保持选择活动 Change 的轻量用途，JSON 可提供所需状态。",
+            "correctness": "已检查 src/commands/show.ts、src/commands/expected.ts、src/core/list.ts 和 src/commands/artifact-workflow.ts；操作结果通过 resultData，文本输出维持独立路径。未发现无效投影会被作为有效 JSON 成功返回的明确缺陷。",
+            "coherence": "符合活动 Change 边界、按 identity 读取及只在请求时展开质量状态的约定。",
+            "risk": "多种返回数据形态要求消费者同步升级；测试源码无法替代本次受审提交的运行记录。",
+            "evidence": "读取了命令实现与 output suite 的代表性用例；Context 所列验证 JSON 文件缺失，端到端状态未独立确认。",
+            "recommendation": "当前实现可接受，需将缺失运行证据纳入交付复核。"
+          },
+          {
+            "target": "G7 — Neovim 审阅、异步刷新和模型写回（neovim、cli）",
+            "completeness": "integrations/nvim/lua/xirang/review.lua 校验单一 JSON 回执、诊断及数据形状；刷新失败保留草稿，写回结果按 success 和响应字段判定。",
+            "correctness": "代码维持异步 generation 检查、保存队列及写回失败草稿；无效响应不能伪装成有效投影。未从静态检查中发现旧请求覆盖新状态的具体路径。",
+            "coherence": "与设计的忽略字段、草稿保留和不完整数据拒绝规则一致。",
+            "risk": "编辑器窗口状态与并发时序的信心高度依赖 headless 实跑；所列 nv4 和 select.log 证据不可访问。",
+            "evidence": "检查 Lua reply/refresh/save 逻辑和 integrations/nvim/tests/run.lua 差异；缺少 nv4、select.lua/select.log 的记录使八模式和真实 CLI 列表选择无法独立认证。",
+            "recommendation": "没有静态代码阻断；补交可访问的 Neovim 实际运行日志后确认并发保存、刷新和选择链路。"
+          },
+          {
+            "target": "G8 — Record 与 Candidate 差异、凭据和清理结果（design-record-operations、candidate-commands）",
+            "completeness": "Record、Candidate 状态、校验和 promotion 路径已迁移到共享结果通道，promotion 仍要求显式摘要确认并保留失败保护。",
+            "correctness": "检查 src/commands/candidate.ts 与 src/commands/record.ts，成功和失败分支通过 resultData/reportIssue/setExitCode；未发现会在 JSON 模式绕过摘要或确认的直接证据。",
+            "coherence": "符合不把只读结果误作授权、比较失败不泄露可用摘要的目标。",
+            "risk": "Promotion 改动涉及正式模型和原子替换，虽属既有业务路径仍有较高数据影响；本次记录缺失，不能核实运行覆盖。",
+            "evidence": "相关命令与测试差异已检查；Context 所列 validate-ok.json、vit5.json 不可访问，因此未把测试摘要作为可独立核验事实。",
+            "recommendation": "暂未发现实现违规；交付凭据和 Promotion 的现有回归证据应可供独立检查。"
+          },
+          {
+            "target": "G9 — Quality 分类结果与工作区委派（quality-cli-gate、workspace-commands）",
+            "completeness": "workspace 查询与委派统一返回 data，changed-files 返回路径数组；既有 Quality 0/1/2 分类出口由 runOperation 维护。",
+            "correctness": "检查 src/commands/workspace.ts，管道 JSON 仍按 stdin 输入契约读取，路径集合去重并返回 resultData；审查 CLI 入口没有发现把 JSON 等同于授权的逻辑。",
+            "coherence": "Review 委派与输入仍由协议校验，不把待办视为非法；与语义委派范围一致。",
+            "risk": "委派校验属于高敏感的流程边界，错误状态可能创建错误委派；必须依赖实际 CLI 集成验证。",
+            "evidence": "test/integration/exchange.test.ts 和 workspace-baseline.test.ts 源码已变更；被指明的实际仓库批量 JSON 不在 Exchange，不能确认测试运行。",
+            "recommendation": "实现检查未发现权限边界回退；补齐运行记录供交付审计。"
+          },
+          {
+            "target": "G10 — 归档和工作树交接依据移动与授权事实（change-archive、archive-role、branch-isolation）",
+            "completeness": "归档操作结果、路径与移动记录经 resultData 返回，提示及诊断并入统一通道；授权参数仍由原命令负责。",
+            "correctness": "检查 src/core/archive.ts 和 resultData 调用处，JSON 交付在归档执行后形成，已有归档位置与新执行结果可区分。未观察到清理警告会撤销成功状态的直接问题。",
+            "coherence": "与先有实际操作事实、后报告回执和显式确认的设计一致。",
+            "risk": "归档不可轻易逆转，虽该 Change 未重设核心授权边界，结果截断可能诱发重复操作；真实终端证据不足。",
+            "evidence": "归档测试源有状态保护用例；缺少 Context 所列 PTY 和实跑证据，不能验证输出排空与操作状态的实际组合。",
+            "recommendation": "未确认需要代码修复；审阅交付前恢复真实入口日志。"
+          },
+          {
+            "target": "G11 — 补全脚本、安装和卸载输出及确认（completion-command）",
+            "completeness": "生成、安装、卸载和动态建议纳入公共回执，同时保留脚本 stdout 的专用边界和卸载授权。",
+            "correctness": "代码审阅显示 JSON 生成走 resultData({script})，脚本生成默认模式保留文本输出；卸载的 --yes 单独传入，JSON 不是自动确认。",
+            "coherence": "对应当前 shell 行为和确认约定，不添加旧确认入口。",
+            "risk": "shell 各异且本机平台之外的行为难由 Linux 测试证明；Context 报告两个仅 Windows 的测试跳过。",
+            "evidence": "检查 src/commands/completion.ts 和 PowerShell 测试差异；委派 evidence 中的 vit5.json 不可读取，且没有原生 Windows/macOS 结果。",
+            "recommendation": "继续保留四类 shell 的可重复覆盖，并在支持平台补足平台运行证据；当前无确认缺陷。"
+          },
+          {
+            "target": "G12 — 生成工作面、阶段指导和命令文档使用一致（agent-workbench-projection、references-home、skill-generation、docs）",
+            "completeness": "指导源、公共引用入口、Neovim 和命令文档均有相应变化，符合按用途使用默认阅读/程序化 JSON 的交付目标。",
+            "correctness": "检查 guidance 与 .pi 受管源的差异可见同步修改；按用户确认的范围，本审查不对 Agent 行为或提示词措辞作断言，故不将该行为保证判作已实证。",
+            "coherence": "已读 proposal/design 明确此 Change 不要求行为评测或文本断言，故以文件同步和入口结构评估，而非推断 Agent 会遵循。",
+            "risk": "生成源与受管工作面可能漂移，且消费方迁移属于全局改动；静态差异不足以证明生成/安装流程实际产物。",
+            "evidence": "看过 guidance、.pi、文档的累计差异及测试源；Context 所列 build/lint 和受管生成检查的实际结果文件缺失。",
+            "recommendation": "按已授权范围不作提示词/行为结论；可基于现有差异接受结构迁移，但补交生成验证日志。"
+          },
+          {
+            "target": "G13 — 配置及覆盖警告按承诺、授权和阶段职责处置（agent、post-propose-validation、snack-workflow）",
+            "completeness": "诊断出口提供代码、级别、来源和下一步；覆盖警告明确针对未跳过目标，配置问题继续要求用户裁决或授权内修复。",
+            "correctness": "src/utils/output.ts 的 nextStep 和 src/commands/validate.ts 的覆盖 warning 与语义文本相符；实际 Agent 处置效果依用户确认排除范围，不据静态 prompt 推断。",
+            "coherence": "没有发现实现层把警告提升为自动授权，或把确认的跳过当成覆盖的机制；与设计的阶段职责一致。",
+            "risk": "提示行动由映射和调用方诊断数据共同决定，新增代码若未分类可能退化为通用提示；行为效果未做评测。",
+            "evidence": "检查诊断映射与覆盖判断代码及其测试源；按授权范围仅报告实现的一致性，不宣称已验证 Agent 行为；运行证据缺失。",
+            "recommendation": "不要求超出已确认范围的文案或行为测试；保留诊断结构测试并确保代码映射持续与契约一致。"
+          }
+        ],
+        "overall": {
+          "assessment": "相对 baseCommit a8abb066ef93468e03c0e84adf7d395f59b1765e 的累计变更完整覆盖 13 个目标，公共输出聚合、调用端迁移、Validation 统计/预览及 Neovim 回执在已检查实现中彼此协调。未确认违反关键保证的代码缺陷，目标与设计总体一致。主要限制是 Review Context 所列运行证据在指定 Exchange 下均缺失；因此无法独立确认构建/lint、PTY、Neovim、测量及批量仓库验证结果。另有 Linux 环境跳过两个 Windows-only 测试且无原生 Windows/macOS 结果，跨平台保证的证据有限。",
+          "recommendation": "实现层面建议通过 full review；交付结论应标注证据不可复核及原生平台验证缺口，并在复核/发布记录中补齐可访问的运行输出。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "unify-cli-output-contract",
+        "changeInstanceId": "b1356ca5-e7e0-479c-984a-760096845253",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/unify-cli-output-contract",
+        "baseline": {
+          "baseCommit": "a8abb066ef93468e03c0e84adf7d395f59b1765e",
+          "branchName": "unify-cli-output-contract",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/unify-cli-output-contract"
+        },
+        "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/vit5.json",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "Linux Vitest 全量 JSON（同目录 vit5.log），2916 passed, 2 Windows-only skipped"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/buildlint2",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "pnpm exec tsc --pretty false && pnpm lint"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/tty.log",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "真实 PTY 非交互与无写入检查，见同目录 tty-smoke.py"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/select.log",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "Neovim headless 使用真实 CLI 从列表选择本次 Change 并打开投影，见同目录 select.lua"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/nv4",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "Neovim run.lua 8 个模式，含非法回执、失败草稿、并发保存、刷新和路径"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/measure",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "测量脚本当前版本路径执行，临时副本 measure.mjs 没有跑历史快照对比"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/validate-all.json",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "实际仓库批量统计"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/unify-cli-output-contract/apply-97888f21f/validate-ok.json",
+              "commit": "97888f21f8850c7662b71e2c12336dd7b343ba15",
+              "description": "本次 Change 预览，另见同目录 arch-ok.json"
+            }
+          ],
+          "gaps": [
+            "运行环境为 Linux；两个仅 Windows 的链接测试跳过，未在原生 Windows/macOS 上重跑。按确认范围不做 Agent 行为评测。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "核实第 1 轮未能读到的运行证据，限证据与相关保证",
+          "basis": "第 1 轮未确认代码缺陷，指出无法核实运行结果。未改实现；将同一组文件按原项目根的绝对路径重新交接。请按证据本身判断能核实哪些结论，特别是 JSON 交付、授权及写回保护；勿将静态核对称为行为评测。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "第 1 轮 assignment 1 审阅的受审提交是 97888f21f8850c7662b71e2c12336dd7b343ba15，与本次 HEAD 相同；assignment 2 只允许的 .quality.json 导入是唯一工作树差异。指定原项目根下的 apply-97888f21f 证据现可读，因此第 1 轮所称证据文件缺失属于路径定位错误造成的 earlier omission，不能再作为整体证据缺口。内容支持此前未确认代码缺陷的判断：vit5.json 是 success=true、2916 passed、0 failed、2 skipped；两个跳过用例正是 Windows junction/symlink 场景。测试结果中 test/integration/nvim-writeback.test.ts 两个用例均通过，覆盖实际 CLI 单次 JSON 写回/失败回执、磁盘写入以及通过 Neovim :write 调真实 CLI、刷新与保留拒绝草稿。tty-smoke.py/tty.log 记录了 TTY stdin 下十种 JSON 命令情形，断言 stdout 可解析、stderr 为空、success 与退出码对应；在确认需确认的调用后检查临时目录未产生文件。select.lua/select.log 使用真实 CLI 选中本 Change 并打开投影（47 项、44 个 Element）。validate-all.json、validate-ok.json 与 arch-ok.json 分别支持实际仓库批量校验 150/150/0、Change 预览成功及架构校验成功。nv4 记录了 Neovim run.lua 的八种模式；结合全量测试中的真实 CLI/Neovim 集成通过结果，支持此前对写回处理的有限判断。仍有两项证据限制：buildlint2 只记录到 tsc 后进入 lint 且没有可见 lint 诊断，未记进程退出码；测量输出不能证明历史版本与当前版的差异，因为 Exchange 的 measure.mjs 第 93–95 行将 before 与 after 都调用为 measure(current, false)，测量结果所有组均为 0% reduction。它只能记录当前路径的两次测量，注意力/上下文成本改善仍未获比较证据。Linux 结果仍未覆盖原生 Windows/macOS；两个 Windows-only 用例跳过。故第 1 轮关于 JSON、非交互授权保护、Validation 和 Neovim 已测路径的信心应提高；其没有原生平台覆盖及没有历史测量的保留意见仍成立。未发现由这些证据揭示的新实现缺陷；本轮未运行测试。",
+          "recommendation": "以本轮意见更新第 1 轮判断：assignment 1 的一般性“运行证据不可读”限制已解决，且已提交测试/运行记录支持本次 Linux 上覆盖到的 JSON、拒绝授权、Validation 和 Neovim 路径。总体仍建议实现层面通过；保留两个平台测试缺口，并将 measure 结果视为不具版本比较效力，不据此声称已量化注意力成本改善。build/lint 记录缺显式退出码，但全量 Vitest 中的 nvim-writeback 套件通过且其 beforeAll 成功执行 TypeScript 编译。",
+          "subject": "核实第 1 轮未能读到的运行证据，限证据与相关保证"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "整体审查和证据复核均未指出值得追加的行为保持优化；当前没有可验证的增量收益，避免扩大跨命令协议迁移的回归面。"
+  }
 }
