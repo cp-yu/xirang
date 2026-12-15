@@ -1,4 +1,3 @@
-configVersion: 3
 schema: semantic-model
 
 decomposition: .pi/skills/xirang-project-decomposition/SKILL.md
