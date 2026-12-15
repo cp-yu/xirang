@@ -22,7 +22,7 @@
 
 以原始项目根定位 Exchange。分支或当前检出沿用项目根，worktree 方式沿用隔离记录的 `sourceRoot`。提前委派从调用方指定的原始根取得资料，在实际受审检出取 Git 快照，并通过同仓库与实施基线核对写入归属。原始根可能已经移走了 Change 文件。`--assignment` 从上下文取得实际工作位置。提前局部审查期间只有受审检出需要保持在相应提交，实施检出可以前进。导入成功后才可移除该提前审查检出。
 
-持久归属以 Change 的 `.change-instance-id` 与原始 Exchange 的 `.owner/<UUID>` 共同证明；每份委派 Context 也保存相同 UUID。CLI 在每次操作中核对可用身份依据：读取委派时还核对 Context，归档时核对被封存 Change。移动 Change 与 Exchange 时保留且核对一致的 UUID 仍标识同一 Change；仅凭同名、路径或正式归档回执不认领已有资料。新 Change 在创建时建立 identity 和 owner。升级前的活动 Change 缺少 identity 时，由 `quality baseline` 在校验现存 Quality 后，仅对空 Exchange 或只有可识别回执标记的 Exchange 建立 UUID 和 owner，并要求在创建委派前提交 identity 文件。已有未归属资料、缺失、无效、不完整或不一致的身份依据，以及无法区分归属的本地内容，均使 CLI 保留原件并报告不确定性；不自动认领、移动或迁移旧资料。
+持久归属以 Change 的 `.change-instance-id` 与原始 Exchange 的 `.owner/<UUID>` 共同证明；每份委派 Context 也保存相同 UUID。CLI 在每次操作中核对可用身份依据：读取委派时还核对 Context 与参与的 Change 检出，归档时核对被封存 Change。提前局部审查使用独立 detached 检出时，受审 Change、实施 Change、Context 与 owner 必须保持同一 UUID；实施提交可以前进。移动 Change 与 Exchange 时保留且核对一致的 UUID 仍标识同一 Change；仅凭同名、路径或正式归档回执不认领已有资料。新 Change 在创建时建立 identity 和 owner。升级前的活动 Change 缺少 identity 时，由 `quality baseline` 在校验现存 Quality 后，只有 Exchange 不存在、为空或只含可识别的空正式归档回执标记，且原始根与实施根的归档历史均可确定时，才建立 UUID 和 owner；在创建委派前提交 identity 文件。任一根存在未决历史、回执标记内有资料、缺失/无效/冲突的身份或其他未归属本地内容，CLI 均保留原件并报告不确定性，不自动认领、移动或迁移。普通 CLI 管理的恢复范围限于可定位的原始根、实施检出、受审检出、Context 与 owner；不从用户独立复制、恢复或编辑的任意 Git、Change、identity 与 Exchange 备份组合推断归属。已匹配的 owner 仍使普通读取和本地归档不受后来出现的旧同名历史阻断；正式归档门禁继续检查适用的 pending history。
 
 目录分配使用已有编号与实施检出最新正式历史的并集。独占建目录解决两位委派者同时读到相同最大值的竞争，创建上下文失败可留下空号。工作资料使用自选的非委派位置。生成与受管处理使用显式常量和清单，保留用户材料。路径构造使用 Node.js `path`，真实根核对与仓库相对路径分开处理。Windows 盘符、分隔符和文件系统大小写差异不改变所指的工作区。
 

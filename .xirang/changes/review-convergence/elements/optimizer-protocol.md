@@ -18,7 +18,7 @@ definition: "Optimizer Protocol 是 Optimizer 从接收委派到交付的工作�
 
 角色描述 SHALL 指明新委派只需原始项目根、Change 名和 `assignmentId`。以 `xirang workspace opt-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` 取得 Opt Context，在指定检出工作。只有主 Agent 明示恢复中断的原委派时附加 `--resume`。复核失败、角色或授权不明、范围有歧义时报告主 Agent，保持实现不变。未指定范围表示整个 Change。
 
-读取 Change Plan、相关的既有优化交付和实际项目证据。先通过 `xirang expected` 取得改动索引，再按需读取目标语义。不读取 Review 评价。以当前实现核实既往优化发现和已放弃尝试是否仍然适用。
+读取 Change Plan 和相关的既有 OPT 交付，且仅从 Opt Context 的 `related` 读取优化历史。不读取 Review 评价或原始 `.quality.json`；该文件混合 Review 与 OPT 正式历史，且可能出现在 `changed-files` 路径中。`xirang expected` 按需提供目标语义。以当前实现核实既往优化发现和已放弃尝试是否仍然适用。
 
 ### Section: 优化原则与禁止项
 
@@ -52,7 +52,7 @@ Optimizer SHALL 先核查已有行为证据及其所属测试，缺少覆盖时�
 
 ### Section: Optimizer scope 从改动路径导航
 
-Optimizer SHALL 从 `xirang workspace changed-files "<change>"` 给出的实施基线到 HEAD 的已提交路径与未提交路径的并集开始导航，读取实际文件内容并按需要追踪调用和依赖。路径查询失败时停止并报告。不能依据分支名推定范围，或以局部差异代替最终文件内容。
+Optimizer SHALL 从 `xirang workspace changed-files "<change>"` 给出的实施基线到 HEAD 的已提交路径与未提交路径的并集开始导航，读取实现文件内容并按需要追踪调用和依赖。若路径列表含 Change 的 `.quality.json`，跳过该文件并使用 Context `related` 中的 OPT 交付；路径查询失败时停止并报告。不能依据分支名推定范围，或以局部差异代替最终文件内容。
 
 ## ADDED Sections
 

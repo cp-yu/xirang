@@ -102,6 +102,8 @@ export async function verify(context: PendingAssignment, record: QualityRecord, 
   const instanceId = await readChangeInstanceId(changeRoot(checkoutRoot, change));
   if (instanceId !== context.changeInstanceId) throw new Error('Assignment Change identity mismatch.');
   const impl = baseline.checkoutRoot;
+  const implementationInstanceId = await readChangeInstanceId(changeRoot(impl, change));
+  if (implementationInstanceId !== context.changeInstanceId) throw new Error('Implementation Change identity mismatch.');
   await checkImplementation(impl, baseline);
   const original = await originalProjectRoot(impl, changeRoot(impl, change));
   if (path.relative(original, projectRoot)) throw new Error(`Expected original project root: ${original}`);

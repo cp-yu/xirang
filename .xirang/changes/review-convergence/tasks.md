@@ -480,3 +480,27 @@
   - Contract: `agent-exchange` / Section "Business Logic"
   - Contract: `agent-exchange` / Section "Key Acceptance Cases"
   - Verify: `pnpm exec vitest run test/integration/exchange.test.ts -t "pending archive"` 与 `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "pending archive"`。
+
+- [x] R6: 提前 Review 的委派、打开与首次导入必须核对实施 Change、detached Review Change、Context 和 Exchange owner 的同一 UUID；实施 identity 缺失或冲突时不写正式意见。
+  - Contract: `quality-cli-gate` / Section "Business Logic"
+  - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
+  - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
+  - Contract: `workspace-commands` / Section "Business Logic"
+  - Verify: `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "early Review open and import"` 覆盖创建、打开、首次导入拒绝与 UUID 恢复后的正常导入。
+
+- [x] R7: 无 owner 的 legacy Exchange 初始化同时核查原始根与实施 checkout 的 archive history；任一根未决时不创建 identity、owner 或 Quality baseline，并覆盖隔离记录前后两种入口。
+  - Contract: `agent-exchange` / Section "Business Logic"
+  - Contract: `agent-exchange` / Section "Key Acceptance Cases"
+  - Verify: `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "implementation history is pending"`。
+
+- [x] R8: 无 owner 时仅允许空的可识别正式回执目录作为 marker；交付或放弃 marker 内含旧本地文件时保留资料并拒绝认领。
+  - Contract: `agent-exchange` / Section "Business Logic"
+  - Contract: `agent-exchange` / Section "Key Acceptance Cases"
+  - Verify: `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "old local data inside an unowned"`。
+
+- [x] R9: Optimizer 指导在 changed-files 包含混合 Quality record 时只用 Opt Context 的 `related` 读取既有优化交付，不读取原始 Review/OPT 历史文件。
+  - Contract: `optimizer-protocol` / Section "Optimizer 输入合约"
+  - Contract: `optimizer-protocol` / Section "Optimizer scope 从改动路径导航"
+  - Contract: `optimization` / Section "读取完整优化依据"
+  - Contract: `workspace-commands` / Section "Business Logic"
+  - Verify: `pnpm exec vitest run test/integration/workspace-baseline.test.ts -t "Review history out of the Optimizer"` verifies actual Opt Context excludes Review; generated Optimizer guidance was inspected directly.

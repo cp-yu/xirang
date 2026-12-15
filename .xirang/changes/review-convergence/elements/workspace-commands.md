@@ -30,11 +30,11 @@ CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结�
 
 **OPT 输入**
 
-委派指明是否只读，可提供范围和约束。范围缺省为完整 Change。CLI 以实施检出的当前 HEAD 为优化起点。受托者可取得相关的既有优化交付，独立取得优化依据。给 Optimizer 的上下文不包含 Review 评价。
+委派指明是否只读，可提供范围和约束。范围缺省为完整 Change。CLI 以实施检出的当前 HEAD 为优化起点。受托者可取得相关的既有优化交付，独立取得优化依据。Opt Context 的 `related` 只包含既有 OPT 交付，不包含 Review 评价。
 
 **发布与复核**
 
-CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。受托者以原始项目根、Change 名和编号运行对应命令，以 `--assignment <id>` 读取。CLI SHALL 从所指实际检出复核身份、角色、基线、提交和适用范围，返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。委派的读取不要求受托者先知道实际检出。受审内容与委派目标取自同一提交。
+CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。受托者以原始项目根、Change 名和编号运行对应命令，以 `--assignment <id>` 读取。CLI SHALL 从所指实际检出复核身份、角色、基线、提交和适用范围；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但身份必须相同。身份缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。委派的读取不要求受托者先知道实际检出。受审内容与委派目标取自同一提交。
 
 **接续 OPT 原委派**
 
@@ -44,7 +44,7 @@ CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignment
 
 **改动路径**
 
-`xirang workspace changed-files "<change>"` SHALL 返回基线 commit 到 HEAD 的已提交改动路径与当前未提交改动路径的并集（仓库相对路径、去重），只返回路径，不返回 diff 内容。上述命令均支持 `--json`。
+`xirang workspace changed-files "<change>"` SHALL 返回基线 commit 到 HEAD 的已提交改动路径与当前未提交改动路径的并集（仓库相对路径、去重），只返回路径，不返回 diff 内容。路径集可能包含 Change 的 `.quality.json`；Optimizer SHALL 使用 Opt Context 的 `related` 取得既有优化交付，不打开混合 Review 与 OPT 历史的原始 `.quality.json`。上述命令均支持 `--json`。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -81,6 +81,10 @@ G1、G2 已完成，G3 与 R1 等待外部证据，G4 合法跳过。独立 deta
 #### Acceptance Case: 不能接续的委派
 
 与 C0 分叉的 HEAD、同仓库另一检出、错误分支、已交付的 7、已导入但交付文件丢失的 7 均不能接续。只读委派从 C0 移至 C1 也不能借恢复继续。恢复失败时不新建委派或改变任何交付。
+
+#### Acceptance Case: OPT 历史与 changed-files
+
+Change 的 `.quality.json` 同时保存 Review 和 OPT 历史，并出现在 changed-files 路径列表中。Optimizer 只从 Opt Context 的 `related` 读取既有 OPT 交付；首次 Opt 时该列表为空，后续仅含 OPT 结果，不包含 Review opinions。
 
 #### Acceptance Case: 改动路径
 

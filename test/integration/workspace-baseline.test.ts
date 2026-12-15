@@ -202,6 +202,54 @@ it('keeps an owned Exchange readable with a pending archive marker', async () =>
   expect(opened.context).toMatchObject({ changeInstanceId: instanceId, assignmentId: assignment.assignmentId });
 });
 
+it.each([
+  { isolation: false, label: 'before the isolation record is written' },
+  { isolation: true, label: 'after the isolation record is written' },
+])('rejects legacy Exchange initialization when only implementation history is pending ($label)', async ({ isolation }) => {
+  const worktree = path.join(temp, 'pending implementation history');
+  await git(['worktree', 'add', '-qb', `pending-${isolation}`, worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  await fs.unlink(identityFile);
+  if (isolation) {
+    await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  }
+
+  const pending = pendingArchivePath(path.join(impl, '.xirang', 'changes', 'archive', '2000-01-01-demo'));
+  await fs.mkdir(path.dirname(pending), { recursive: true });
+  await fs.writeFile(pending, '');
+  const args = ['quality', 'baseline', 'demo', '--base', base, '--include-dirty'];
+  if (!isolation) args.push('--exchange-root', root);
+  const result = await run(args);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Uncertain archive history');
+  await expect(fs.stat(identityFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(root, '.xirang', 'exchange', 'demo', '.owner'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+}, 30000);
+
+it.each(['delivered', 'abandoned'] as const)('rejects old local data inside an unowned %s receipt marker', async mode => {
+  await fs.unlink(path.join(impl, dir, '.change-instance-id'));
+  const receipt = path.join(root, '.xirang', 'changes', 'archive', ...(mode === 'abandoned' ? ['abandoned'] : []), '2000-01-01-demo');
+  await fs.mkdir(receipt, { recursive: true });
+  const marker = path.join(exchange, `.after-${mode}-2000-01-01`);
+  const evidence = path.join(marker, 'old-evidence.md');
+  await fs.mkdir(marker, { recursive: true });
+  await fs.writeFile(evidence, 'unowned receipt data');
+
+  const result = await run(['quality', 'baseline', 'demo', '--base', base, '--include-dirty']);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Cannot attribute existing Exchange');
+  await expect(fs.stat(path.join(impl, dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(fs.stat(path.join(exchange, '.owner'))).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await fs.readFile(evidence, 'utf8')).toBe('unowned receipt data');
+  await expect(fs.stat(path.join(impl, quality))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
 it('preserves ambiguous Exchange material when a legacy Change cannot be attributed', async () => {
   const identityFile = path.join(impl, dir, '.change-instance-id');
   const evidence = path.join(exchange, 'legacy-evidence.md');
@@ -255,6 +303,52 @@ it('keeps a detached opinion at its own commit and imports it only from the impl
   await query(submit(1));
   expect((await status()).reviews).toMatchObject([{ commit: partial, reviewKind: 'early-partial' }]);
   expect((await assign({ ...full, gaps: ['Account unavailable'] })).context.commit).toBe(head);
+}, 30000);
+
+it('rejects early Review open and import when implementation identity is missing or conflicts', async () => {
+  const worktree = path.join(temp, 'identity implementation');
+  await git(['worktree', 'add', '-qb', 'identity-implementation', worktree]);
+  await fs.mkdir(path.dirname(path.join(worktree, dir)), { recursive: true });
+  await fs.rename(path.join(root, dir), path.join(worktree, dir));
+  impl = worktree;
+  await fs.writeFile(path.join(impl, dir, '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  const partial = await start();
+  const identityFile = path.join(impl, dir, '.change-instance-id');
+  const originalIdentity = await fs.readFile(identityFile, 'utf8');
+  const detached = path.join(temp, 'identity review');
+  await git(['worktree', 'add', '-q', '--detach', detached, partial]);
+  for (const identity of [undefined, '33333333-3333-4333-8333-333333333333']) {
+    if (identity === undefined) await fs.unlink(identityFile);
+    else await fs.writeFile(identityFile, `${identity}\n`);
+    await expect(assign(early, detached)).rejects.toThrow(/Implementation Change identity mismatch/);
+    await fs.writeFile(identityFile, originalIdentity);
+  }
+  await expect(fs.stat(path.join(exchange, '1'))).rejects.toMatchObject({ code: 'ENOENT' });
+  const assignment = await assign(early, detached);
+  await opinion(assignment.assignmentId, { targets });
+
+  const qualityFile = path.join(impl, quality);
+  const originalQuality = await fs.readFile(qualityFile);
+  const outcomes: Array<{ openRejected: boolean; importRejected: boolean; importedReviews: number }> = [];
+  for (const identity of [undefined, '33333333-3333-4333-8333-333333333333']) {
+    if (identity === undefined) await fs.unlink(identityFile);
+    else await fs.writeFile(identityFile, `${identity}\n`);
+
+    const opened = await run(open(assignment.assignmentId), root);
+    const imported = await run(submit(assignment.assignmentId));
+    const record = JSON.parse(await fs.readFile(qualityFile, 'utf8'));
+    outcomes.push({ openRejected: opened.exitCode !== 0, importRejected: imported.exitCode !== 0, importedReviews: record.reviews.length });
+    await fs.writeFile(qualityFile, originalQuality);
+  }
+  await fs.writeFile(identityFile, originalIdentity);
+
+  expect(outcomes).toEqual([
+    { openRejected: true, importRejected: true, importedReviews: 0 },
+    { openRejected: true, importRejected: true, importedReviews: 0 },
+  ]);
+  expect((await query(open(assignment.assignmentId), root)).context).toMatchObject({ changeInstanceId: originalIdentity.trim() });
+  await query(submit(assignment.assignmentId));
+  expect((await status()).reviews).toMatchObject([{ assignmentId: assignment.assignmentId, reviewKind: 'early-partial' }]);
 }, 30000);
 
 it('imports groups out of order and preserves their associations on cross-commit assessment and retry', async () => {
@@ -371,6 +465,24 @@ it('uses the submitted formation and checks the entire task file and the evidenc
   await git(['commit', '--allow-empty', '-qm', 'later']);
   await opinion(2, { targets, overall });
   expect((await run(submit(2))).stderr).toContain('HEAD changed');
+}, 30000);
+
+it('keeps Review history out of the Optimizer related-delivery context', async () => {
+  await start();
+  const review = await assign(full);
+  await opinion(review.assignmentId, { targets, overall });
+  await query(submit(review.assignmentId));
+  expect(await query(['workspace', 'changed-files', 'demo'])).toContain('.xirang/changes/demo/.quality.json');
+
+  const firstOpt = await assign({ readOnly: false });
+  expect((await query(open(firstOpt.assignmentId, 'opt'))).related).toEqual([]);
+  await opinion(firstOpt.assignmentId, { changes: [], verification: 'Inspected the current behavior', recommendation: 'Stop' });
+  await query(submit(firstOpt.assignmentId, 'opt'));
+
+  const secondOpt = await assign({ readOnly: true });
+  const context = await query(open(secondOpt.assignmentId, 'opt'));
+  expect(context.related).toHaveLength(1);
+  expect(context.related[0].context).toMatchObject({ assignmentId: firstOpt.assignmentId, role: 'opt' });
 }, 30000);
 
 it('keeps unrelated branches and dirty work outside Opt imports, and records an empty improvement delivery', async () => {

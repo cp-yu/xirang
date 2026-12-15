@@ -137,8 +137,8 @@ export async function exchangeOwnerId(directoryPath: string) {
   return owner;
 }
 
-export async function initializeChangeExchange(projectRoot: string, change: string, changeInstanceId: string) {
-  return exchangeDirectory(await ensureExchange(projectRoot), change, { create: true, changeInstanceId });
+export async function initializeChangeExchange(projectRoot: string, change: string, changeInstanceId: string, checkout = projectRoot) {
+  return exchangeDirectory(await ensureExchange(projectRoot), change, { create: true, checkout, changeInstanceId });
 }
 
 /** Establish an upgraded Change's identity only when its existing Exchange can be safely claimed. */
@@ -157,7 +157,7 @@ export async function ensureChangeExchangeIdentity(projectRoot: string, change: 
     }
   }
   try {
-    await initializeChangeExchange(exchangeProjectRoot, change, changeInstanceId);
+    await initializeChangeExchange(exchangeProjectRoot, change, changeInstanceId, projectRoot);
   } catch (error) {
     if (createdIdentity) {
       const active = path.join(exchangeProjectRoot, XIRANG_DIR_NAME, EXCHANGE, change);
@@ -220,15 +220,24 @@ export async function exchangeDirectory(root: string, change: string, options: {
   if (unrecognized.length) {
     throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
   }
+  const markers = [];
   for (const receipt of receipts) {
     const marker = path.join(active, receipt);
-    if (await statIfPresent(marker)) {
+    const stat = await statIfPresent(marker);
+    if (stat) {
       if (!(await fs.lstat(marker)).isDirectory()) throw new Error(`Invalid Exchange receipt marker: ${marker}`);
-    } else if (options.create) await directory(marker, true);
-    else if (names.length) throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+      if ((await fs.readdir(marker)).length) {
+        throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+      }
+    } else if (!options.create && names.length) {
+      throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+    }
+    markers.push({ marker, exists: !!stat });
   }
-  if (options.create) await claimOwner(active, expectedId!);
-  else if (!owner && names.length) throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
+  if (options.create) {
+    for (const { marker, exists } of markers) if (!exists) await directory(marker, true);
+    await claimOwner(active, expectedId!);
+  } else if (!owner && names.length) throw new Error(`Cannot attribute existing Exchange at ${active} to the current Change. Inspect it before reuse.`);
   return active;
 }
 
