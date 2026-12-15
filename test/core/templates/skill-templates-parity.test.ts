@@ -30,22 +30,20 @@ describe('skill templates split parity', () => {
     expect(rendered).toContain('.xirang/references/apply/implementation.md');
     expect(rendered).toContain('.xirang/references/explore/return.md');
     expect(rendered).toContain('.xirang/references/quality/review.md');
-    expect(template.referenceFiles).toHaveLength(17);
-    expect(template.referenceFiles?.map((file) => file.path)).toEqual(expect.arrayContaining([
+    expect(template.referenceFiles).toHaveLength(12);
+    expect(template.referenceFiles?.map(file => file.path)).toEqual(expect.arrayContaining([
+      'references/implementation/coding.md',
       'references/debugging/diagnosis.md',
       'references/implementation/code-retirement.md',
-      'references/quality/recovery.md',
-      'references/quality/cli.md',
-      'references/quality/optimization-failure.md',
-      'references/quality/review.md',
-      'references/quality/optimization.md',
-      'references/quality/seal.md',
-      'references/apply/output.md',
-      'references/apply/partial-review.md',
+      'references/experiments/routing.md',
       'references/apply/implementation.md',
-      'references/apply/repeated-failure.md',
+      'references/apply/output.md',
+      'references/quality/cli.md',
+      'references/quality/review.md',
       'references/quality/review-findings.md',
-      'references/quality/wording-clarification.md',
+      'references/quality/reassessment.md',
+      'references/quality/optimization.md',
+      'references/quality/opt-reassessment.md',
     ]));
   });
 

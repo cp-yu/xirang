@@ -64,6 +64,7 @@ Realization（落实过程）
     │       └── 4. Internal Agents
     │           ├── 5. Reviewer
     │           └── 5. Optimizer
+    ├── 2. Agent Exchange
     └── 2. Interaction Surfaces
         ├── 3. CLI
         │   ├── 4. Project and Tooling Configuration
@@ -219,7 +220,7 @@ Semantic Delta Entries 属于 Change，不成为 Semantic Model 的组成。它�
 
 ## 2. Change Plan
 
-Change Plan 是 Change 的辅助性组成。它通过 `proposal.md`、`design.md` 与 `tasks.md` 共同解释该 Change 的意图与路径：`proposal.md` 说明为何发起 Change 及其范围与影响面；`design.md` 记录关键决策、理由与实现策略；`tasks.md` 安排执行步骤与验证检查。Change Plan 帮助用户审查 Change，并帮助 Agent 生产与执行 Semantic Delta，但不独立定义目标语义；当它与 Semantic Delta 冲突时，以 Semantic Delta 为准。
+Change Plan 是 Change 的辅助性组成。`proposal.md` 说明为何发起 Change 及其范围与影响面；`design.md` 记录关键决策、理由与实现策略；适用时，`tasks.md` 记录实施目标、Contract 引用、验证方向及需要跟踪的修正。任务按完成、待办或用户明确跳过分别处置，跳过的引用和验证方向只供追溯。Change Plan 帮助用户审查 Change，并帮助 Agent 生产与执行 Semantic Delta，但不独立定义目标语义；当它与 Semantic Delta 冲突时，以 Semantic Delta 为准。
 
 ## 1. Realization
 
@@ -281,39 +282,39 @@ Implementation-first Path 是 Change Formation 的路径之一：从已发生的
 
 #### 5. Snack
 
-Snack 是 Implementation-first Path 的形成阶段。它从已发生的项目实现出发，对照 Semantic Model 形成完整 Change：通过 CLI 查询 Elements、Relationships 与 Element Contracts，并结合 conversation context、working-tree / staged / HEAD 与用户指定 diff 等实现证据识别影响面；再按证据与 Semantic Model 写出或更新 Semantic Delta，以及 Change Plan 中的 `proposal.md` 与 `design.md`，已与证据和模型一致的内容保持不变；因实现已完成，不生成 `tasks.md`。它在 Formation 内完成必要审查与确认，使已发生的实现能对照完整 Change 进入后续验证与 Change Closure。
+Snack 是 Implementation-first Path 的形成阶段。它从已发生的项目实现出发，对照 Semantic Model 形成完整 Change：通过 CLI 查询 Elements、Relationships 与 Element Contracts，并结合 conversation context、working-tree / staged / HEAD 与用户指定 diff 等实现证据识别影响面；再按证据与 Semantic Model 写出或更新 Semantic Delta，以及 Change Plan 中的 `proposal.md` 与 `design.md`，已与证据和模型一致的内容保持不变；因实现已完成，不生成 `tasks.md`。它在 Formation 内完成必要审查与确认，使已发生的实现能对照完整 Change 进入后续验证与 Change Closure。 由 Snack 形成的 Change 标记 `formation: implementation-first`，形成后可继续开发、进入 Apply 审查，或由用户明确跳过独立审查并授权交付。进入 Apply 时，在实际实施检出首次记录基线，起点应覆盖已有实现。
 
 ## 3. Change Implementation
 
-Change Implementation 是 Change Realization 中落实 Change 并确认其结果的阶段。Agent 依据 Semantic Model、Semantic Delta 与 Change Plan，将 Change 描述的内容落实到项目，并通过独立评估与可复现证据确认项目结果与 Expected Semantic Model 一致。验证通过后，Change 可进入 Change Closure；本阶段不以 Semantic Delta 更新 Semantic Model，也不关闭 Change。
+Change Implementation 依据完整 Change 落实项目、验证结果并处理发现。Apply 与 Quality 提供已提交实现、验证依据和独立意见，主 Agent 据此判断完成并交接。将目标语义写入正式模型和封存 Change 属于 Change Closure。
 
 ### 4. Apply
 
-Apply 是 Change Implementation 中落实项目改动的活动。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态，落实 Change 要求的全部项目改动；在 `tasks.md` 存在时，按照其中的执行与验证安排推进；在 Quality 返回 Required Corrections 或基线缺陷证据时，继续完成相应改动。Apply 的产出是可交由 Quality 独立评估的项目状态与可复现证据。
+Apply 以 Expected Semantic Model 为目标，结合 Change Plan 和当前项目状态落实改动。主 Agent 在实际实施检出确定基线，优先处理可执行的修正，依用户指定次序或实际依赖落实目标。从用户入口核实每项改进的关键路径，深入检查现实的严重风险和重要回归，其余按风险取证。受审工作须已提交且所需测试通过。暂不可得的关键证据可带着明确缺口先送审，完成前要补齐。
 
 ### 4. Quality
 
-Quality 是 Change Implementation 中确认项目结果的阶段，由 Review 与 Optimization 共同完成，以 commit 绑定的 Review 意见、可选 Opt 意见与主 Agent 的 Seal 声明协调实现判断，并控制 Change 进入 Change Closure。Quality 按 full-change Review、主 Agent 决定的可选 Opt、Opt 处置与 Seal 顺序推进；Review opinions、Opt 处置与 Seal 持久化在每个 Change 的一个 Git-tracked Quality JSON 文档中，由 CLI 原子写入并做 revision 比对。代码修改、成功提交与恢复历史由 Git 承载；Quality 不保存代码快照、测试输出或执行进度。
+Quality 通过独立 Review、发现处置、可选 Optimization 和适用复审提供实施判断依据。CLI 在单个受 Git 跟踪的 `.quality.json` 中按委派保存实施基线、与范围和提交关联的原始评价、优化交付或确未执行的理由。Git 承载实际修改与恢复。CLI 提供确定性核验和事实查询，是否推进由主 Agent 判断。
 
-实现先提交为 Git commit 并由主 Agent 运行本次所需测试后，才能执行基线 Review；至少一条通过的 full-change Review 是 Opt 与 Seal 的前置条件，但它不证明其后的改动经过独立审查。主 Agent 负责委托范围、后续投入、最终验证范围与风险判断，可自行读取代码与证据，但不替代必需的基线 Review 或基线缺陷修复后的针对性 Review。优化前先保存可恢复基线；Opt 按需保存中间状态，主 Agent 所需验证全部通过且证据仍适用当前状态时保存最终 successful checkpoint。优化引入的问题依据实际证据局部修正或撤销并验证，保留其他可靠优化，不整批回滚；无法确认局部恢复可靠时恢复到可确认基线，仍无法确认则停止并交回主 Agent。Quality 保留 Review 意见历史、Opt opinions 与已放弃方向及其原因，供后续判断并避免重复尝试。
+主 Agent 逐份导入交付，查证整轮发现和同机制影响，处理已证实的偏差。保证再度失守时，核实前次修正和证据、根因与范围，再决定修法。修正和累计保留的优化分别按 `reassessment` 和 `optReassessment` 判断独立复审需要。默认对关键路径、重大风险、仍有明显不确定性的改动独立复审；优化改变多入口或持久数据依赖的机制时也应复审。
 
-Quality 仅在基线 Review 已通过、Opt 处置明确（已执行时包含 opinion 及 baseCommit 与 resultCommit，未执行时记录简短理由）、且主 Agent 已记录绑定 Git commit 的有效 Seal 声明时，获得默认交付归档的质量资格；quick 或放弃不表示 Quality 已完成。
+适用目标与 Required Corrections 都已完成或经用户明确跳过，已取得独立整体 Review 或用户明确要求跳过，所有已请求的 Review 均已返回且发现已解决，必要验证通过且证据仍适用时，主 Agent 判断实施完成。完成后、总结前遵循 `apply.after`，按授权交接。
 
 #### 5. Review
 
-Review 是 Quality 中由 Reviewer 独立评估已提交实现正确性的活动。每条 Review opinion 绑定一个已提交且在审查期间 HEAD 不变的 Git commit，并按 reviewKind 区分：full-change 在每个受托质量维度内覆盖完整累计 Change；incremental 评估指定的改动（累计 Opt 改动、基线漏检缺陷的修复或失败后的修正）及其影响。基线 Review 未通过时，主 Agent 处理修正、形成新的修正 commit，续用失败维度的 Reviewer 做 incremental；通过后委派新 Reviewer 做 full-change；Opt 后保留的未审改动必须经过独立 Review，风险决定其范围，不豁免审查。Review 不创建、恢复或修改 checkpoint，也不修改项目；其结论只适用于被评估的项目状态，此后任何项目修改都会要求重新判断受影响的验证。
+Review 由 Reviewer 对实际受审提交独立评估。默认一人评价各项改进和整体结果；大型 Change 可按相对独立的业务目标并行分组。各组构成一轮，收齐意见后先处理发现，完成修正与必要复审，再另行委派对当前提交的独立整体评价，引用相关原始意见。提前局部审查在独立检出进行，不替代整体评价。
 
-Reviewer 先看关键路径的证据，再看边界情况。缺可信证据为 CRITICAL；已有可信证据时，仅缺值得维护的持久测试至多为 WARNING。完成声明不构成完成证据；只有从当前项目状态中独立获得足以证明 Change 已被完整、正确落实的证据，Review 才能通过。证据缺失、证据与 Change 矛盾或证据无法覆盖目标行为时，应形成 Required Corrections 或明确的证据缺口，不得基于 Apply 的实施过程、任务勾选或 Agent 的判断推测通过。
+每个改进目标由同一 Reviewer 评价完整性、正确性、一致性、风险和证据，整体评价关注原始问题、组合效果、遗漏、冲突和端到端结果。区分已证实的失守、成立的行为与未核实的范围。复审针对修正或优化及其实际影响，原结论大范围失效才相应扩大。
 
 #### 5. Optimization
 
-Optimization 是 Quality 中通过可选的受托 Opt 推进实现改进的活动。是否执行 Opt 由主 Agent 决定；不执行时在 Seal 前记录 not_performed 处置与简短理由。Optimization 只在实现通过独立基线 Review 后开始，选中事项必须具有可说明的实际收益、充分的代码证据，并保持 Expected Semantic Model 与项目行为不变；改变目标语义的建议应形成新的 Change。Opt 由 fresh-context Optimizer 在委托范围内自主发现、分组、合并并实施优化，先建立当前行为的可信证据再修改实现，持久测试按回归保护收益取舍，并运行局部测试验证；它以当前 Change 目标与实际影响为界，按需追踪调用与依赖，可新增、删除或移动必要的实现与测试文件，交付一条绑定 baseCommit 与 resultCommit 的 opinion，报告实际保留改动、收益与行为保持依据、测试结果、放弃及遗留事项。优化引入的问题依据 Git 中的实际代码状态局部修正或撤销；优化前已存在且被基线 Review 漏掉的当前 Change 正确性缺陷交回主 Agent 安排修复，修复后经针对问题及其影响的 incremental Review 方可收口。主 Agent 按实际风险决定是否继续优化、是否扩大测试及累计改动的独立 Review 范围。
+Optimization 是整体 Review 发现处理后按需开展的行为保持改进。主 Agent 判断投入、范围和后续行动。Optimizer 可受托只读检查，或自主选择、实施、验证并分项提交值得保留的改进。中断续做保留原委派、范围和起点，核实现场再继续。优化引入的问题按证据局部修复或撤销，保留其他可靠工作；原有缺陷交主 Agent 处理。
 
 Optimizer 的核心原则是优先删除不需要存在的复杂度，并优化必须存在的工作。优化事项只有在当前代码已经通过 Review、收益有证据、行为与目标语义保持不变、成本和风险与收益相称且存在可执行验证方式时才成立；无法证明收益的机会应延后，改变目标语义的建议应形成新的 Change，正确性缺陷应交回主 Agent 处理，增加复杂度但没有实际收益的建议应被拒绝。
 
 ## 3. Change Closure
 
-Change Closure 是 Change Realization 中结束活动 Change 的阶段。默认交付要求有效 Quality Seal，显式 `--quick` 仅豁免 Seal；两者都由 `xirang archive` 在同一次调用内校验并应用 Semantic Delta、原样封存 Change。可捕获的移动失败撤回本次模型写入，不承诺跨进程恢复。用户可选择 `--abandon`，只封存 Change，不应用 Delta，不触发交付后的 Git 合并或清理。归档不创建、重算或覆盖 View presentation artifact。成功后的业务修改通过新 Change。
+Change Closure 按用户授权结束活动 Change。交付前说明尚未完成的制品与工作、跳过项及原因和独立整体审查情况，取得尚缺的授权。`xirang archive` 在同次调用中校验并应用 Semantic Delta、原样封存 Change 和绑定 Record。用户明确选择 `--abandon` 时仅封存，不应用 Delta，不触发交付后的 Git 操作。可捕获的正式移动失败撤回本次模型写入，不承诺跨进程恢复。正式成功后另行封存 Exchange，本地失败只告警。归档不创建、重算或覆盖 View presentation artifact。成功后的业务修改通过新 Change。
 
 ## 2. Interaction Surfaces
 
@@ -340,6 +341,10 @@ Definition Framing 相关 CLI operations 管理 Change Structural Definition 的
 ### 3. Semantic Browser
 
 Semantic Browser 是息壤的可视化语义界面。它使用 Views 呈现 Semantic Model 与 Change-derived information，使用户能够浏览不同抽象层级的 Elements、Element Contracts 与 Relationships，观察 Change 带来的语义差异，并据此理解、讨论、审查和决策项目。
+
+## 2. Agent Exchange
+
+Agent Exchange 是原始项目根 `.xirang/exchange/` 下由 Git 忽略的本地协作空间，供实施和受审检出共享。每个 Change 内 Review 与 OPT 共用正整数委派编号，按编号交接上下文和原始交付。已导入的正式意见不依赖本地资料继续存在。交付或放弃成功后按正式归档名移动本次资料，保留历史原件。
 
 ## 2. Participants
 
@@ -379,20 +384,20 @@ Snack 是 Agent 在 Implementation-first Path 中、从已发生实现出发形�
 
 ##### 5. Apply
 
-Apply 是 Agent 落实 Change 所描述项目改动的工作身份。它以 Expected Semantic Model 为目标，结合 Change Plan 与当前项目状态修改项目；在存在执行安排时按安排推进，并处理 Quality 返回的 Required Corrections 与基线缺陷证据。产出是可交由独立评估的项目状态与可复现证据。
+Apply 负责实施、组织独立审查、处理发现和判断完成。每次进场（含恢复）核对整个 Change 的语义就绪状态，结合基线、Git、适用任务、Quality 与 Exchange 核实进展。需要探索时返回 Explore，直接取得的设计裁决交 Propose 记录。Propose 统一负责设计修订，恢复后按实际影响复核目标、实现、验证依据与独立意见。
 
 ##### 5. Archive
 
-Archive 是 Agent 按用户决定编排 Change Closure 的工作身份。它协调 CLI 完成交付或放弃留档，核对并报告实际结果；默认交付要求有效 Seal，quick 不声称通过 Quality，放弃不触发交付后的 Git 操作。Archive 不重新判定目标语义，也不替代 CLI 的状态转换。
+Archive 按用户决定编排交付或放弃，核实适用制品、两组任务与审查事实并说明缺口，尊重已作出的授权。协调 CLI 完成正式归档，核对并报告实际结果及 Exchange 提醒；仅在新交付成功后按实际回执提交，再依扩展处理合并与清理。
 
 #### 4. Internal Agents
 
-Internal Agents 在与主 Agent 隔离的上下文中接受委托、独立取得依据并交付结构化结论，由只读的 Reviewer、受托可写的 Optimizer 与 Experimenter 组成；它们不承担用户设计确认，不关闭 Change，不提升 Semantic Model。能力边界由角色指令约束而不是工具白名单或硬只读沙箱：Reviewer 的工具可用范围与主 Agent 相同，但工具能力不构成写入授权。影响发现、模型导航与关系查询由 CLI 与 Semantic Browser 承担。
+Internal Agents 在独立上下文中受托调查并交付结果，各自遵循角色指导与 Hook，不继承主 Agent 的阶段 Hook。角色权限由职责和委派范围界定，工具可用不代表写入授权。它们不承担用户设计确认，不关闭 Change，不提升正式模型。
 
 ##### 5. Reviewer
 
-Reviewer 独立于实施会话与主 Agent 的结论，评估已提交的项目状态是否完整、正确且一致地实现 Expected Semantic Model。它独立读取 Semantic Model、Change、已提交实现与证据，先证据、后结论；阻塞问题形成 Required Corrections 返回主 Agent 处理。每条 Review opinion 绑定其实际审查且审查期间 HEAD 不变的 Git commit。Reviewer 可使用与主 Agent 相同的工具获取证据（包括运行测试与检查），但工具能力不构成写入授权：它不修改项目、Change、Quality 记录或 Git history，也不创建或恢复 checkpoint。
+Reviewer 根据原始项目根、Change 名和委派编号定位实际受审检出，独立读取目标语义、实现与证据，先评估当前提交，再对照历史意见。只在自身 Exchange 目录写入评价和工作资料。项目、Change、任务、Quality 与 Git 历史只读；受审 HEAD 改变时报告，不交付意见。
 
 ##### 5. Optimizer
 
-Optimizer 是受托优化执行者：在通过基线 Review 的实现上，于委托范围内自主发现、分组并实施行为保持的优化，先建立当前行为的可信证据再修改实现，持久测试按回归保护收益取舍，并运行局部测试验证。它修改相关实现与测试并报告结果，不创建 Git commit；主 Agent 核对并提交保留改动，以真实 baseCommit 与 resultCommit 记录交付意见，报告实际收益、行为保持依据与测试结果。优化引入的问题局部修正或撤销；基线 Review 漏掉的当前 Change 正确性缺陷交回主 Agent 安排修复与针对性 Review；改变目标语义的建议应形成新的 Change。
+Optimizer 根据 Opt Context 核实授权和实施检出。改进时先建立可信的行为依据，核实共享调用方和组合行为，在范围内修改实现和测试，独立验证并分项提交。只读时评估机会。交付实际结果、依据、局限与建议至 Exchange，由主 Agent 在继续修改前导入。

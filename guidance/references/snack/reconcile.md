@@ -18,7 +18,7 @@
 11. Reconcile the structural Delta units only after structural impact is resolved. Leave those partitions empty when the structure is confirmed unchanged; author validated Entries otherwise.
    Before writing Semantic Delta units, read project-root file `.xirang/references/artifacts/semantic-delta.md` (Definition, Guidance, Template).
    - Distinguish Section Entries in an Element unit body from the Declaration Entry in its frontmatter.
-12. Do NOT generate `tasks.md` (code is already implemented).
+12. For a Change formed through Snack, set `formation: implementation-first` in its `.xirang.yaml`. Preserve other fields, including `schema` and `created`. Leave a matching file unchanged; resolve conflicts or unreadable metadata before writing. Reconciliation of an existing intent-first Change preserves its formation path. Do NOT generate `tasks.md`.
 13. Run `xirang validate --change "<name>" --preview --json` and review the effective-diff entries against implementation evidence before completion. On ERROR/WARNING, repair once from artifact guidance, rerun the command, review the final preview, and report the final result.
 
 14. Finish with the output hints. Do NOT generate a presentation artifact or run a separate Diff command.
@@ -27,5 +27,8 @@
 
 ⚠️ Generated specs are based on code inference. Review items marked [REVIEW NEEDED]
 
-1. **Quick archive**: `xirang archive "<change-name>" --quick` applies the validated Delta and archives the Change while skipping the Quality Seal gate. Offer it as an option.
-2. **Continue development**: review change → modify code → invoke the `xirang-snack` skill again through your Agent tool → continue iterating
+1. **Archive without Review:** ask the user whether to skip the independent Review and archive directly with the `xirang-archive-change` skill.
+2. **Review first:** when the implementation is already committed, identify the commit before it. Hand that commit to `xirang-apply-change` for the first baseline in the selected implementation checkout, before any transfer commit: `xirang quality baseline "<change-name>" --base <commit>`. Obtain a full Review through that skill.
+3. **Continue development:** review change → modify code → invoke the `xirang-snack` skill again through your Agent tool → continue iterating.
+
+For Review, establish the true implementation range from the user's scope and Git. Clarify any uncertainty about its start. For uncommitted implementation only, use the original HEAD. With both committed and pending work, keep the original `--base` when adding `--include-dirty` on user approval. Pass the starting point into the first baseline command, whichever isolation method is used. Verify an existing baseline in place.

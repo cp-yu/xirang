@@ -180,7 +180,7 @@ describe('ArtifactSyncEngine subagent artifacts', () => {
     const metadata = parseYaml(optimizer.match(/^---\n([\s\S]*?)\n---\n/)![1]);
     expect(metadata.model).toBe('custom-optimizer');
     expect(metadata.tools.split(', ')).toEqual(['read', 'grep', 'find', 'bash', 'write', 'edit']);
-    for (const name of ['cli', 'recovery', 'optimization-failure']) {
+    for (const name of ['cli', 'review', 'optimization']) {
       expect(await exists(path.join(referencesDir, 'quality', `${name}.md`))).toBe(workflow === 'apply');
     }
   });

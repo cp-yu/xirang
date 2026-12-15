@@ -144,7 +144,6 @@ describe('introspect', () => {
       'baseline',
       'review',
       'opt',
-      'seal',
       'status',
     ]);
     expect(quality?.subcommands?.every((command) => command.positionalType === 'change-id')).toBe(true);

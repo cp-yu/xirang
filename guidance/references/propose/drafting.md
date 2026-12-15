@@ -13,9 +13,9 @@ Explain why any confirmed content needs no change. During review, distinguish ob
 
 ### Draft review risk check
 
-Before asking for feedback, tell the user what could go wrong for them if a guarantee fails across mechanisms. Name the guarantee and the consequence in the draft review; a link to Risks is not a warning. Using several mechanisms is not itself a risk. For a group draft, include interactions with other known groups. Raise newly discovered or materially changed risks before further feedback or readiness.
+Before asking for feedback, tell the user in the draft review what could go wrong for them if a guarantee fails across mechanisms, naming the guarantee and the consequence. For a group draft, include interactions with other known groups. Raise newly discovered or materially changed risks before further feedback or readiness.
 
-List each guarantee and the mechanisms it crosses in `design.md` Risks. When the guarantee spans several steps, state in the Contract which interrupted or partial states are allowed and their outcomes, and which states must be rejected. Keep independently verifiable work as goals of this Change rather than recommending a split into separate Changes.
+Record the real risks and their mitigations in `design.md` Risks, including those where a guarantee crosses several mechanisms. When a guarantee spans several steps, state in the Contract which interrupted or partial states are allowed and their outcomes, and which states must be rejected. Keep independently verifiable work as goals of this Change rather than recommending a split into separate Changes.
 
 ## Flow
 
@@ -41,7 +41,5 @@ List each guarantee and the mechanisms it crosses in `design.md` Risks. When the
    - Validate the Expected Semantic Model with `xirang arch validate --change "<name>" --json` and fix all errors before continuing.
 9. Check compilation scaffolding before semantic-source validation.
    - Reuse the proposal and design references already loaded; compare each file with its Definition and Template.
-   - Read `.xirang/references/artifacts/tasks.md` when authoring tasks. Draft only `## Goals`: each goal has a stable `G<n>` checkbox, Contract Section references, and one concise Verify line under the tasks guidance. Do not include implementation files, test actions, test layers, commands, or nested Checks; Apply chooses these from current code and test evidence. Include only user-confirmed target ordering; ordinary technical dependencies belong to Apply.
-   - Before writing goals, decide from the Delta which goal delivers each Section needing implementation; that goal references it.
-   - Cross-check goal boundaries and verification directions against complete Contracts and user-confirmed scope. Merge implementation surfaces that jointly deliver one target; do not split by component, module, directory, Section, or Acceptance Case count. Encode ordering only when explicitly confirmed by the user; leave ordinary technical sequencing to Apply.
-   - When revising, preserve applicable corrections, refinements and user decisions under the same task guidance.
+   - When tasks apply, use `.xirang/references/artifacts/tasks.md`. For a goal list, match each Section needing implementation to its delivering goal and check the goal boundaries and verification directions against complete Contracts and user-confirmed scope.
+   - Preserve existing corrections, refinements and skip decisions when revising. Keep the formation path and applicable layout unless the user changes them.

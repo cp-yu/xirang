@@ -11,7 +11,7 @@ Xirang's managed workflow surface is skills-only.
 - `xirang-build`
 - `xirang-snack`
 
-The `xirang-archive-change` skill guides delivery through `xirang archive`, which checks the Quality Seal and applies the Delta when archiving the Change. The CLI also supports quick delivery (explicitly skipping the Seal) or abandonment without applying the Delta.
+The `xirang-archive-change` skill guides delivery through `xirang archive`, which applies the validated Delta and archives the Change in one call. Explicit abandonment preserves the Change without applying the Delta.
 
 ## Notes
 

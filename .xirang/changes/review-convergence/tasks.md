@@ -38,7 +38,7 @@
   - Contract: `deterministic-operations` / Section "持久化验证证据"
   - Verify: 不同检出推进、跨提交引用、逆序交付、重复及冲突导入时提交和原文仍一一对应。旧版不迁移；历史不再保存固定裁定、澄清、Seal 或强制优化流程的状态，无改动交付与未执行可区分。
 
-- [ ] G4: 让用户和 Agent 从一致的命令、状态与帮助中区分形成就绪、待办工作和已经取得的独立评价。
+- [x] G4: 让用户和 Agent 从一致的命令、状态与帮助中区分形成就绪、待办工作和已经取得的独立评价。
   - Contract: `artifact-workflow-commands` / Section "Business Logic"
   - Contract: `artifact-workflow-commands` / Section "Edge Cases and Exception Handling"
   - Contract: `artifact-workflow-commands` / Section "Key Acceptance Cases"
@@ -110,7 +110,7 @@
   - Contract: `internal-agents` / Section "在隔离上下文中独立判断"
   - Verify: 整体评价核实当前提交，即使分组后有修正或收到补充背景，仍能独立发现组间冲突。复审可识别修正引入的回归。无效委派不交付意见；不再按维度拆分、逐次修改后固定重审或授予检查点资格。生成的角色交付与实际导入对应。
 
-- [ ] G8: 普通 Change 与 Snack 都能按需跟踪修正，取消工作后仍能追溯原决定且不掩盖当前目标的遗漏。
+- [x] G8: 普通 Change 与 Snack 都能按需跟踪修正，取消工作后仍能追溯原决定且不掩盖当前目标的遗漏。
   - Contract: `change-plan` / Section "Tasks 安排待执行工作"
   - Contract: `change-plan` / Section "Implementation-first 不生成 Tasks"
   - Contract: `change-plan` / Section "Change Plan 仅作辅助"

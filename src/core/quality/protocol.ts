@@ -3,7 +3,7 @@ import { assignments, optOpinions, reviewOpinions, type Role } from './command-s
 
 export const qualityCommands = {
   baseline: 'Record or verify the implementation baseline. --base must be an ancestor of HEAD.',
-  review: 'Import the assigned Reviewer delivery at the assigned checkout commit.',
+  review: 'Import opinion.json by assignment ID from the implementation checkout. The reviewed checkout must still be at the assigned commit.',
   opt: 'Import the Opt delivery from its assigned start through implementation HEAD, or record why Opt did not run.',
   status: 'Show the baseline and created, delivered and imported assignments. Local delivery does not imply import.',
 };
@@ -40,8 +40,9 @@ export function workspaceUsage(role: Role) {
 export function workspaceHelp(role: Role) {
   return [
     'Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from any directory.',
+    'Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.',
     role === 'review'
-      ? 'Only early-partial uses an independent detached checkout and completed goals. references are imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.'
+      ? 'Only early-partial uses an independent clean detached checkout and completed goals. references are imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.'
       : 'Opt starts at implementation HEAD. --resume rechecks an undelivered assignment and reports current HEAD and uncommitted paths separately.',
     'Examples (one per invocation):', ...examples[role].map(value => JSON.stringify(assignments[role].parse(value))),
     schema(assignments[role]),
@@ -52,7 +53,12 @@ export function qualityHelp(command: keyof typeof qualityCommands) {
   const args = command === 'baseline' ? '' : command === 'status' ? ' --history' : ' --assignment 1';
   const examples = [`Example: xirang quality ${command} demo${args}`];
   if (command === 'opt') examples.push('Or: xirang quality opt demo --not-performed --reason "No applicable improvement"');
-  if (command === 'opt' || command === 'review') examples.push('Read opinion.json from the assignment directory. Retry with the same id and unchanged delivery.');
+  if (command === 'review') examples.push('Requires --assignment <id>. Early-partial assignments require the original clean detached checkout.');
+  if (command === 'opt') examples.push('Use --assignment <id> or --not-performed with --reason. HEAD must descend from the assigned commit or equal it; inspection requires equality.');
+  if (command === 'opt' || command === 'review') examples.push(
+    'Imports require the recorded implementation checkout and branch. Only this Change’s .quality.json may be dirty there on first import, except during detached Review.',
+    'The assignment directory must contain context.json and opinion.json. Identical imports are idempotent; conflicting imports fail.',
+  );
   return [...examples, exits].join('\n');
 }
 

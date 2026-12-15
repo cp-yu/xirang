@@ -12,7 +12,7 @@ Xirang helps you and your AI coding assistant agree on what to build before any 
 xirang-propose ──► xirang-apply-change ──► xirang-archive-change
 ```
 
-Xirang installs a fixed managed workflow surface. The `xirang-archive-change` skill guides delivery through `xirang archive`, which checks the Quality Seal and applies the validated Semantic Delta in the same call that archives a Change. An explicitly abandoned Change can be archived without applying its Delta.
+Xirang installs a fixed managed workflow surface. The `xirang-archive-change` skill guides delivery through `xirang archive`, which applies the validated Semantic Delta in the same call that archives a Change. An explicitly abandoned Change can be archived without applying its Delta.
 
 ## What Xirang Creates
 
@@ -106,7 +106,7 @@ A REMOVED entry names the Section only; it does not carry a description or a rea
 
 ### What Happens on Archive
 
-When you deliver a Change with `xirang archive <change>` (default or `--quick`), the Semantic Delta is applied to the Formal model:
+When you deliver a Change with `xirang archive <change>`, the Semantic Delta is applied to the Formal model:
 
 1. **ADDED** Sections are appended to the Element Contract
 2. **MODIFIED** Sections replace the existing version
@@ -202,11 +202,11 @@ During implementation, if you discover the design needs adjustment, update the a
 ```
 You: Deliver and archive add-dark-mode.
 
-AI:  Archive stopped: a valid Quality Seal is required. Return to Apply.
+AI:  There is no independent full Review yet. Should I obtain one before delivery?
 
-You: Resume implementing add-dark-mode and complete the Quality Seal.
+You: Yes, review add-dark-mode first.
 
-AI:  Independent Review passed and a Quality Seal was recorded.
+AI:  The Reviewer checked the implementation and I resolved the findings.
 
 You: Deliver and archive add-dark-mode.
 

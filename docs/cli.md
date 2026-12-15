@@ -13,7 +13,7 @@ Use `xirang --help` or pass `--help` to the specific command or command group. A
 | **Setup** | `setup`, `update` | Set up and update Xirang in your project |
 | **Browsing** | `list`, `view`, `show` | Explore Changes and the Semantic Model |
 | **Validation** | `validate` | Check Changes and Element Contracts for issues |
-| **Lifecycle** | `archive` | Deliver or abandon Changes |
+| **Lifecycle** | `workspace`, `quality`, `archive` | Delegate work, inspect results and close Changes |
 | **Workflow** | `status`, `new change` | Inspect Change progress and create Change directories |
 | **Config** | `config` | View and modify settings |
 | **Utility** | `completion` | Shell integration |
@@ -46,9 +46,10 @@ These commands support `--json` output for programmatic use by AI agents and scr
 | `xirang validate` | Check for issues | `--all --json` for bulk validation |
 | `xirang status` | See artifact progress | `--json` for structured status |
 | `xirang config project` | Read current effective configuration | Repeat `--select <key>` to choose fields |
-| `xirang quality` | Record review and optimization conclusions | `--json` for current commit associations, revision receipts, and diagnostics |
+| `xirang workspace` | Create or read Review and Opt assignments | `--assign -` or `--assignment <id>` |
+| `xirang quality` | Record the baseline, import deliveries and inspect history | `status <change> --history --json` for original opinions |
 
-Xirang's quality gate records commit-bound Review opinions, an explicit Opt disposition and the main Agent's Seal. Use `xirang quality review`, `xirang quality opt` and `xirang quality seal` to persist those decisions with CAS revisions. Agents run tests, judge whether evidence still applies and manage recovery through Git; the CLI validates record structure, revisions and referenced commits. Default Archive requires a valid Seal and applies the Semantic Delta as part of delivery. See [`xirang archive`](#xirang-archive) for quick delivery and abandonment.
+Agents run tests and judge the evidence. The CLI verifies the assignment, checkout and commit associations; neither artifact readiness nor a recorded opinion establishes completion. See [Quality and assignments](#xirang-quality) and [Archive](#xirang-archive).
 
 ---
 
@@ -328,33 +329,42 @@ Validation always executes all applicable checks. With no issues, success is sil
 
 ### `xirang archive`
 
-End an active Change. Default delivery checks the Quality Seal, validates and applies the Semantic Delta to the formal model, then archives the Change in the same call. If moving the Change fails, the command rolls back model writes from that call. It does not recover automatically after a process kill or power loss.
+End an active Change. Delivery validates and applies the Semantic Delta to the formal model, then archives the Change in the same call. If moving the Change fails, the command rolls back model writes from that call. It does not recover automatically after a process kill or power loss.
 
 ```bash
 xirang archive add-dark-mode --json
-xirang archive add-dark-mode --quick --yes
 xirang archive alternative-design --abandon
 ```
 
-- Default and `--quick` write to `.xirang/changes/archive/YYYY-MM-DD-<change>/`. `--quick` skips only the Seal check; Delta and model validation still run. Incomplete goals require confirmation unless `--yes` is supplied.
-- `--abandon` moves the active Change unchanged to `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/` without validating or applying its Delta or touching implementation. It reports checked goals when present and asks for confirmation unless `--yes` is supplied. It cannot be combined with `--quick`.
+- Delivery writes to `.xirang/changes/archive/YYYY-MM-DD-<change>/`. Pending goals or Required Corrections and invalid or unreadable task lists require confirmation. Before delivery, the Agent discloses incomplete artifacts, pending and skipped work, reasons and any missing full Review. The user authorizes delivery with outstanding gaps. The CLI preserves Quality as-is and does not require a Review record.
+- After a new delivery or abandonment, the CLI moves local Exchange material to `.xirang/exchange/archive/YYYY-MM-DD-<change>/` in the original checkout. A local failure produces a warning without reversing the formal archive.
+- `--abandon` moves the active Change unchanged to `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/` without validating or applying its Delta or touching implementation. It reports checked goals when present and asks for confirmation unless `--yes` is supplied.
 - Non-interactive calls require a Change name and, if confirmation is needed, `--yes`. Otherwise the command exits without writing. Success returns the archive path as text or `{ "archive": "<path>" }` in JSON mode; new archives that move bound Records also return `movedRecords` with their exact filenames. The delivery workflow uses this list and the pre-delivery Git state to commit byte-identical copies with the deletions of tracked paths bound to the Change. Retries against an existing archive also include `"alreadyArchived": true` in JSON mode or an “Already archived” notice on stderr in text mode. With `--json`, interactive prompts go to stderr as terminal text and diagnostics go to stderr as structured data. Apply later edits through a new Change.
 - Only one Xirang archive can commit at a time in a workspace. Retry a competing call after the first one finishes. Archive does not overwrite an existing destination. Run Archive with exclusive access to the selected Change, the archive destination, and the Formal files it writes. Do not edit, move, or replace those paths from another program or command until Archive returns; Archive does not detect or coordinate external writers. If Archive reports an incomplete destination, inspect the workspace before retrying; it does not report partial output as a successful archive.
 - **Breaking:** standalone `xirang sync` and archive's `--no-sync`, `--no-validate`, and `--no-verify` are no longer accepted.
 
 ### `xirang quality`
 
-Quality records commit-bound Review opinions, an explicit Opt disposition and the main Agent's Seal in `.quality.json` (`schemaVersion: 5`). It validates payloads, integer CAS revisions and referenced Git commits; it does not run tests or compare workspace freshness. Version 4 and older records are not accepted or migrated automatically.
+Record the baseline in the implementation checkout before any transfer commit. If the implementation already includes commits, use `--base <commit>` to name the ancestor before that work. After committing the work to review and running the required tests, create an assignment. Here the original project root is the implementation checkout:
 
 ```bash
-xirang quality status add-dark-mode --json
-xirang quality status add-dark-mode --history --json
-xirang quality review add-dark-mode --version 0 --from review.json --json
-xirang quality opt add-dark-mode --version 1 --from opt.json --json
-xirang quality seal add-dark-mode --version 2 --from seal.json --json
+xirang quality baseline add-dark-mode --json
+xirang workspace changed-files add-dark-mode --json
+printf '%s' '{"reviewKind":"full","scope":"change"}' | xirang workspace review-check add-dark-mode --project-root "$PWD" --assign - --json
 ```
 
-Writes return only `{ "revision": N }`; failures are nonzero with structured stderr diagnostics. Full payload schemas and recovery guidance are in `.xirang/references/quality/cli.md`.
+Use the returned assignment number (here `1`). The Reviewer reads the assignment and writes `opinion.json` at the delivery path. The main Agent imports it from the implementation checkout before changing the reviewed state.
+
+```bash
+xirang workspace review-check add-dark-mode --project-root "$PWD" --assignment 1 --json
+xirang quality review add-dark-mode --assignment 1 --json
+xirang quality status add-dark-mode --json
+xirang quality status add-dark-mode --history --json
+```
+
+Opt uses the same numbering. Use `xirang workspace opt-check` to create or read an assignment, adding `--resume` only when explicitly resuming an interrupted, undelivered assignment. Import the actual result with `xirang quality opt add-dark-mode --assignment 2` if its number is `2`. If Opt did not run, use `xirang quality opt add-dark-mode --not-performed --reason "No applicable improvement"` instead.
+
+`.quality.json` (`schemaVersion: 7`) preserves the baseline and imported originals or the reason Opt did not run. Unsupported active versions are reported and left unchanged. Local assignments live under `.xirang/exchange/<change>/<assignmentId>/`; a delivery there is not yet a formal opinion. Repeating an import with identical content preserves the original binding. See `.xirang/references/quality/cli.md` for inputs. Invalid inputs exit 2; operational errors exit 1.
 
 ---
 
@@ -395,15 +405,17 @@ With a proposal and a `.delta-noop` marker present, but without `design.md` or `
 
 ```text
 add-dark-mode (semantic-model): blocked
-2/4 artifacts complete; 0/0 goals complete
+2/4 artifacts complete
+Goals: 0 total, 0 completed, 0 skipped, 0 remaining
+Required Corrections: 0 total, 0 completed, 0 skipped, 0 remaining
 [x] proposal: proposal.md
   .xirang/changes/add-dark-mode/proposal.md
 [ ] design: design.md
 [x] semantic-delta: {elements,metamodel,relationships,views}/**/*
   .xirang/changes/add-dark-mode/.delta-noop: present
 [-] tasks: tasks.md (requires: design)
+design.md: Missing required artifact: design
 tasks.md: Missing required artifact: tasks
-tasks.md: Tracking file is missing
 ```
 
 **Output (JSON):**
@@ -413,9 +425,6 @@ tasks.md: Tracking file is missing
   "changeName": "add-dark-mode",
   "schemaName": "semantic-model",
   "isComplete": false,
-  "applyRequires": [
-    "tasks"
-  ],
   "artifacts": [
     {
       "id": "proposal",
@@ -451,20 +460,30 @@ tasks.md: Tracking file is missing
       "outputs": []
     }
   ],
+  "applyRequires": [
+    "tasks"
+  ],
   "state": "blocked",
   "goals": {
     "total": 0,
     "completed": 0,
+    "skipped": 0,
+    "remaining": 0
+  },
+  "requiredCorrections": {
+    "total": 0,
+    "completed": 0,
+    "skipped": 0,
     "remaining": 0
   },
   "gaps": [
     {
-      "path": "tasks.md",
-      "message": "Missing required artifact: tasks"
+      "path": "design.md",
+      "message": "Missing required artifact: design"
     },
     {
       "path": "tasks.md",
-      "message": "Tracking file is missing"
+      "message": "Missing required artifact: tasks"
     }
   ]
 }
@@ -478,19 +497,19 @@ Read `.xirang/references/artifacts/<id>.md` only for the artifact being authored
 
 Use `xirang config project --select proseLanguage --select context --json` for authoring configuration. Read the guidance for an artifact with `xirang hooks --read <id>.before`. For example, `xirang hooks --read proposal.before` returns the guidance from enabled extensions and the project for writing a proposal.
 
-Use `status --change <name> --json` for artifact paths, dependencies, goal counts, Apply state and gaps; read the returned files when their content is needed. Use `quality status <name> --json` for current Review/Opt/Seal conclusions and revision, adding `--history` only when full opinions are needed.
+Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and gaps; read the returned files when their content is needed. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
 
 ---
 
 ### `xirang new change`
 
-`xirang new change <name> [--description <text>]` creates an active Change directory. The name `archive` is reserved for archived Changes. The command does not write per-Change metadata. Status uses the package-owned artifact definition and ignores legacy per-Change metadata files.
+`xirang new change <name> [--description <text>]` creates an active Change directory. The name `archive` is reserved for archived Changes. The command does not write per-Change metadata. Status uses the package-owned artifact definition. Snack records `formation: implementation-first` in `.xirang.yaml` for Changes it forms. They may omit `tasks.md` or track only Required Corrections; other Changes require goals.
 
 ## Configuration Commands
 
 ### `xirang config`
 
-View and modify global Xirang configuration.
+View and modify global Xirang configuration. Read the selected project guidance independently with `xirang config project --read reach`, `xirang config project --read reassessment` (corrections) or `xirang config project --read optReassessment` (retained improvements). Each selection replaces only its own default. Run `xirang config check` to diagnose invalid or unreadable paths.
 
 ```
 xirang config <subcommand> [options]

@@ -22,6 +22,9 @@ references:
   - references/records/use.md
   - references/records/compile.md
   - references/records/write.md
+referenceDependencies:
+  - references/quality/reassessment.md
+  - references/quality/opt-reassessment.md
 ---
 {{common-foundation}}
 
@@ -35,7 +38,9 @@ Select the matching stage below and load its missing guidance before stage work.
 
 Locate the skill using this tool's discovered skill location, or the explicit skill name as a sibling directory of this skill: ../<skill-name>/SKILL.md. Use the declared mapping; do not derive names from titles or invent tool command syntax.
 
-Follow the current stage's rules and responsibilities. Pass project constraints only where the delegated role accepts them; internal roles read their own rules.
+Follow the current stage's rules and responsibilities. Judge by the overall objective and investigate whatever the stage's work needs, but act only within the current stage's responsibilities and authority. Route a worthwhile finding outside them to the responsible stage, or to the user under Decisions, and continue the work it does not affect.
+
+Pass project constraints only where the delegated role accepts them; internal roles read their own rules.
 
 ## User authority and turn flow
 
@@ -44,7 +49,7 @@ Repair format errors only within the current stage and write authority. Keep a c
 ### Decisions
 
 Sort each open decision before involving the user:
-1. User ruling: it changes intent the user has confirmed, whether in the Semantic Model, a Record or this conversation, or neither 2 nor 3 settles it. Explain in terms the user knows what it concerns, why it arises, why any existing constraint it involves was introduced, the current state (with an example if useful), the options with consequences and your recommendation, covering what the user has not yet seen from tools, subagents or Reviews and skipping what you already said; then ask one focused question. Present a Review round’s QUESTIONs together. Obtain approval before changing a design. A ruling on a reading already presented supplies that approval.
+1. User ruling: it changes intent the user has confirmed, whether in the Semantic Model, a Record or this conversation, or neither 2 nor 3 settles it. Explain in terms the user knows what it concerns, why it arises, why any existing constraint it involves was introduced, the current state (with an example if useful), the options with consequences and your recommendation, covering what the user has not yet seen from tools, subagents or Reviews and skipping what you already said; then ask one focused question. Obtain approval before changing a design. A ruling on a reading already presented supplies that approval.
 2. Derivable default: it follows clearly from what the user has already expressed, including the initial request, from confirmed constraints or from common practice. Decide it yourself and report it in your next reply with the basis you derived it from; batch them with the next material question without pausing for approval. If the user replies without objecting, treat it as accepted and record it as your derivation, not a user confirmation. The user can overturn it. Never ask again for what the user has already expressed, and do not ask the user to fix your own error when confirmed intent already determines the answer. Reporting does not replace confirmation of a user ruling.
 3. Fact: project evidence or an experiment can establish what exists now. Investigate first. When a decision depends on why something was introduced, base your recommendation on evidence you can point to for the need at the time and how it met that need; check whether the reason still holds. If the evidence is insufficient, name the missing fact rather than recommend on that basis. Ask only if the decision remains unresolved.
 
@@ -58,7 +63,9 @@ This scope includes the Change taking shape before artifacts exist. It does not 
 
 ### Continuing and stopping
 
-Carry authorized work to the end of its scope, including after completing a user-requested adjustment within it. Report progress alongside your next action, not as a standalone reply; a reply without a tool call ends your turn. End the turn only when a user ruling is required, a gate blocks, you are waiting for a delegated child that will resume this session, or the authorized scope's output is complete.
+Carry authorized work to the end of its scope, including after completing a user-requested adjustment within it. When work resumes or circumstances change, use the overall objective and current evidence to decide what work to reuse, revise, or redo. When asking another Agent to resume an assignment, explain where the work stands and how to proceed.
+
+Report progress alongside your next action, not as a standalone reply; a reply without a tool call ends your turn. End the turn only when a user ruling is required, a gate blocks, you are waiting for a delegated child that will resume this session, or the authorized scope's output is complete.
 
 There is no default waiting budget for a delegated task. A wait timing out is not a task failure. Keep waiting without prompting just because time has passed; honor any reminder the user explicitly requested.
 

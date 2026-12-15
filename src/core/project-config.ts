@@ -12,11 +12,13 @@ import { hookNames } from './hooks/registry.js';
 
 const BuiltInSchemaIdSchema = z.enum(['semantic-model']);
 
-export const GUIDANCE_FIELDS = ['decomposition', 'reach'] as const;
+export const GUIDANCE_FIELDS = ['decomposition', 'reach', 'reassessment', 'optReassessment'] as const;
 
 export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
   decomposition: '.xirang/references/model/decomposition.md' as const,
   reach: '.xirang/references/quality/reach.md' as const,
+  reassessment: '.xirang/references/quality/reassessment.md' as const,
+  optReassessment: '.xirang/references/quality/opt-reassessment.md' as const,
   architecture: {
     outline: {
       definitionDepth: 2,
@@ -79,6 +81,8 @@ export const ProjectConfigSchema = z.object({
 
   decomposition: guidancePath.optional(),
   reach: guidancePath.optional(),
+  reassessment: guidancePath.optional(),
+  optReassessment: guidancePath.optional(),
 
   // Optional: project context (injected into all artifact instructions)
   // Max size: 50KB (enforced during parsing)
