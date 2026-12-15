@@ -12,7 +12,6 @@ tools:
 mode: workspace-write
 referenceDependencies:
   - references/implementation/coding.md
-  - references/quality/open-ended-reach.md
 ---
 ## Role
 

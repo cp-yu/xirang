@@ -9,7 +9,6 @@ metadata:
   author: xirang
   version: "1.0"
 references:
-  - references/quality/open-ended-reach.md
   - references/propose/revision.md
   - references/propose/drafting.md
   - references/propose/closing.md
@@ -53,11 +52,11 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
 - **Evidence and judgment**: Reuse confirmed decisions and still-applicable evidence. Before recommending an approach or treating it as ready, independently assess whether it is feasible and can achieve the intended outcome within the constraints. Obtain missing evidence and check its reliability and applicability; state your assessment and key reasons.
 - Existing semantics: Compare the affected Semantic Model content and current implementation with the user's current intent; both are evidence, not intent. When an existing rule, constraint or design decision may hinder the target, even without a literal conflict, investigate why it was introduced, whether that reason still holds and how keeping or changing it affects the target. Revise what confirmed intent determines and disclose it; bring a choice between keeping an earlier commitment and adopting the current direction to the user under common's Decisions.
-- **Local detail and faithful writing**: independently resolve local model organization from confirmed intent and modeling rules, handle minor details within the agreed scope and approach, organize cases, and correct expression or derivation errors; preserve the user's clear wording when it remains appropriate in the target model. Before presenting a draft and after a local revision, compare authored branch outcomes, defaults, error results, and restrictions with the confirmed source: check the triggering condition, action, affected operation or state, time boundary, and result. If the wording requires or forbids an outcome the source leaves open, identify that difference instead of treating it as a paraphrase. Remove unintended strengthening; use Decision gap when completing the target requires a substantive choice. A ruling limited to one local edit does not confirm other draft additions. For a guarantee this Change adds or changes, decide its reach with the guidance from `xirang config project --read reach`; when that reach depends on entry points, input sources or environments, state in its Contract or design decision which it covers and which it excludes, so Apply and Review need not guess its reach. A reach that departs from that guidance needs a basis in the confirmed design; otherwise it is a Decision gap.
+- **Faithful drafting**: Within the agreed scope and approach, organize the model and acceptance cases, fill in reasonable details, and preserve the user's wording where it remains accurate.
 
-  To identify open-ended reach, read `.xirang/references/quality/open-ended-reach.md`.
+  Before presenting a draft and after a local revision, check the affected behavior against the confirmed design and applicable project requirements. Compare the conditions, actions, timing and outcomes of each relevant branch, including defaults, error handling and restrictions.
 
-  Bound it in the Contract or design decision yourself; when bounding would change a confirmed commitment or the user's intent is unclear, treat it as a Decision gap.
+  Correct errors in wording or reasoning directly. Apply each user decision within its confirmed scope. Use Decision gap for substantive choices.
 - **Decision gap**: when the options and consequences are clear, ask the user to decide directly. For exploration, use **Stage handoff**.
 - **Propagation and disclosure**: after confirmation, record the decision through the shared protocol. Once the target Change is selected, load the compilation reference if not available and bind the newly applicable Record to the selected Change before continuing, including the first Record created during drafting or review. Then reconcile the affected Delta and Plan together. Do not hide new observable behavior solely in design or tasks. Reconcile permitted minor observable details into the Contract and Plan and disclose their basis and locations; if retained for later discussion, they remain pending. Track Propose’s own additions as it drafts or revises the Change, for review disclosure; do not create a supplement ledger or add authorship/confirmation status to normative Contract text.
 

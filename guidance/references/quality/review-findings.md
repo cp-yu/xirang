@@ -13,7 +13,11 @@ Correct, verify and commit as described in .xirang/references/apply/implementati
 
 ## Recurring failures
 
-When a guarantee fails again after a correction, compare its Contract or design decision with the earlier evidence. Determine whether the repair was incomplete, the case was missed, a regression occurred, the requirement changed or a new variant surfaced. Repair or reverse the regressing change. Reconsider an approach that will keep missing cases. Verify the original counterexample and a neighboring case not used to design the fix. For open-ended reach or disproportionate effort, recommend a choice to the user among revising the target, changing approach and continuing the investment.
+When a guarantee fails again after a correction, compare its Contract or design decision with the earlier evidence. Determine whether the repair was incomplete, the case was missed, a regression occurred, the requirement changed or a new variant surfaced. Reassess the underlying mechanism and the suitability of the approach before making further changes.
+
+If further investment appears disproportionate to the intended outcome, explain the trade-offs and recommend whether to revise the target, change the approach or continue.
+
+Verify the correction against the original failure and other relevant cases that exercise the same mechanism.
 
 ## Reassessment
 

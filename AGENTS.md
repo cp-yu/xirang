@@ -94,7 +94,7 @@ Xirang 是面向 Agent 软件开发的人类意图编程框架。它持续维护
 
 Semantic Model 是项目用户意图的完整结构化规范表达，独立建模以统一声明项目是什么。它服务两个目标：让用户以更少的注意力在不同抽象层级理解、讨论和决策项目；让 Agent 据此导航、验证、实现和演进项目，使最终产品与模型保持一致。它包含 Metamodel、Hierarchical Elements、Relationships 与 Views，不包含单次演进的 Semantic Delta、Change Plan 或落实这些意图的 Realization 过程。
 
-模型在可扩展 Metamodel 的约束下，以 Hierarchical Elements 表达任意深度的项目抽象。每个 Element 由 Element Declaration 与 Element Contract 共同表达：Element Declaration 定义其身份、类型、概要及层级位置，Element Contract 规范其职责、保证、约束与行为。Relationships 表达 Elements 之间的协作、依赖与约束；Views 面向用户组织和呈现模型，但不改变模型的规范性语义。
+模型在可扩展 Metamodel 的约束下，以 Hierarchical Elements 表达项目抽象，按项目需要逐层精化。每个 Element 由 Element Declaration 与 Element Contract 共同表达：Element Declaration 定义其身份、类型、概要及层级位置，Element Contract 规范其职责、保证、约束与行为。Relationships 表达 Elements 之间的协作、依赖与约束；Views 面向用户组织和呈现模型，但不改变模型的规范性语义。
 
 Semantic Model 完整持久化于 `.xirang/model/` 的 `metamodel/`、`elements/`、`relationships/` 与 `views/` 四个分区。每个 Element 单元同时承载其 Element Declaration（frontmatter）与至多一份 Element Contract（正文 `## Specification`），两者必须联合理解和验证；Authored Views 通过 View Definition Files 持久化，用于呈现模型，但不改变模型的规范性语义。
 
@@ -108,7 +108,7 @@ Metamodel 定义 Semantic Model 使用的语义记法。它声明用于表达 Hi
 
 ## 2. Hierarchical Elements
 
-Hierarchical Elements 是以层级结构组织的项目抽象。每个 Element 表达项目在某一抽象层级上可独立理解的语义单元，并由 Element Declaration 与 Element Contract 共同表达。父 Element 表达较高层抽象，子 Element 对其进一步精化，由此形成从 Project Root 开始、可任意深入的抽象结构。
+Hierarchical Elements 是以层级结构组织的项目抽象。每个 Element 表达项目在某一抽象层级上可独立理解的语义单元，并由 Element Declaration 与 Element Contract 共同表达。父 Element 表达较高层抽象，子 Element 对其进一步精化，由此形成从 Project Root 开始、按项目需要逐层精化的抽象结构。
 
 ### 3. Element Declaration
 
@@ -300,7 +300,7 @@ Change Implementation 依据完整 Change 落实项目、验证结果并处理�
 
 ### 4. Apply
 
-Apply 以 Expected Semantic Model 为目标，结合 Change Plan 和当前项目状态落实改动。主 Agent 在实际实施检出确定基线，优先处理可执行的修正，依用户指定次序或实际依赖落实目标。从用户入口核实每项改进的关键路径，深入检查现实的严重风险和重要回归，其余按风险取证。受审工作须已提交且所需测试通过。暂不可得的关键证据可带着明确缺口先送审，完成前要补齐。
+Apply 以 Expected Semantic Model 为目标，结合 Change Plan 和当前项目状态落实改动。主 Agent 在实际实施检出确定基线，优先处理可执行的修正，依用户指定次序或实际依赖落实目标。依据目标语义判断各项承诺的适用条件和结果，联合核实跨步骤或组件的保证。遵循项目验证要求，按关键路径保证的性质取证，工作流从实际入口核实到结果。深入检查现实的严重风险和重要回归，其余按风险取证。受审工作须已提交且所需测试通过。暂不可得的关键证据可带着明确缺口先送审，完成前要补齐。
 
 ### 4. Quality
 

@@ -209,7 +209,6 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           proseLanguage: 'zh-CN',
@@ -268,7 +267,6 @@ docLanguage: zh-CN
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
@@ -292,7 +290,6 @@ optimization:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
@@ -337,7 +334,6 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig({ isolation: 'worktree' }),
@@ -366,7 +362,6 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig({
@@ -388,7 +383,6 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
@@ -491,7 +485,6 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
@@ -518,7 +511,6 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
@@ -543,7 +535,6 @@ hooks: ["not", "an", "object"]
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
@@ -568,7 +559,6 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
@@ -595,7 +585,6 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           context: 'Valid context',
@@ -624,7 +613,6 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
@@ -656,7 +644,6 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
@@ -687,7 +674,6 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),
@@ -738,7 +724,6 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reach: '.xirang/references/quality/reach.md',
           reassessment: '.xirang/references/quality/reassessment.md',
           optReassessment: '.xirang/references/quality/opt-reassessment.md',
           git: gitConfig(),

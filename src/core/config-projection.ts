@@ -8,7 +8,6 @@ export interface NormalizedProjectConfig {
   proseLanguage?: string;
   context?: string;
   decomposition?: string;
-  reach?: string;
   reassessment?: string;
   optReassessment?: string;
   architecture: {
@@ -65,7 +64,6 @@ export function normalizeProjectConfig(config: ProjectConfig | null): Normalized
     proseLanguage: normalizeString(config.proseLanguage),
     context: config.context,
     decomposition: config.decomposition,
-    reach: config.reach,
     reassessment: config.reassessment,
     optReassessment: config.optReassessment,
     architecture,

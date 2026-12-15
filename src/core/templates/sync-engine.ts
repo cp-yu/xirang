@@ -278,6 +278,7 @@ const LEGACY_FLAT_REFERENCE_HASHES: Readonly<Record<string, string>> = {
   'xirang-model-context.md': '8fc434f184f1c3177ad682b8771575e2d141b1ad89123a9c1e41aa5c74c2cb38',
 };
 const RETIRED_SHARED_REFERENCE_NAMES = new Set([
+  'quality/reach.md', 'quality/open-ended-reach.md',
   ...STALE_SHARED_REFERENCE_FILES, ...Object.keys(BASELINE_FLAT_REFERENCE_HASHES),
   ...Object.keys(LEGACY_FLAT_REFERENCE_HASHES), ...Object.keys(RETIRED_MANAGED_REFERENCE_HASHES),
 ]);

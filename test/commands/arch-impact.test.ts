@@ -184,11 +184,10 @@ describe('architecture impact', () => {
   });
 
   it('terminates a leaf impact at a huge valid depth', async () => {
-    const fixture = path.join(process.cwd(), 'test', 'fixtures', 'arch-outline-deep-process.fixture.mjs');
+    const fixture = path.join(process.cwd(), 'test', 'fixtures', 'arch-impact-leaf.fixture.mjs');
 
     await expect(execFileAsync(process.execPath, [
       fixture,
-      'impact-leaf',
     ], { cwd: process.cwd(), timeout: 1000 })).resolves.toMatchObject({ stderr: '' });
   });
 

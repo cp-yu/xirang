@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "720ac643bd33e9300a7f94c11ed7a3f9768be022",
+    "branchName": "faithful-semantic-realization",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "faithful-semantic-realization",
+  "reviews": [],
+  "opt": null
+}
