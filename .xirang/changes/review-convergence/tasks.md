@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 同一 Change 的参与者跨检出交接本地资料，正式交付或放弃后仍能在原始工作区追溯。
+- [-] G1: 同一 Change 的参与者跨检出交接本地资料，正式交付或放弃后仍能在原始工作区追溯。
   - Contract: `realization` / Section "共享本地交接资料"
   - Contract: `collaboration-structure` / Section "协作结构维度组织"
   - Contract: `workspace-init-update` / Section "Business Logic"
@@ -12,6 +12,7 @@
   - Contract: `agent-exchange` / Section "Key Acceptance Cases"
   - Contract: `deterministic-operations` / Section "Sync 失败完整回滚"
   - Verify: 覆盖 Windows、macOS 和 Linux 上多个工作树共享与移除的结果；正式事务失败、本地移动失败、同名重用与两项容量临界值各自产生可区分的结果，原件不丢失。
+  - Skip: 用户授权本次跳过 G1、G20。Windows 和 macOS 原生验证未进行，跨平台证据缺口保留。
 
 - [x] G2: 主 Agent 和受托者能从同一份委派定位实际工作、证据及交付位置，已提交的工作可以独立审查。
   - Contract: `cli` / Section "提供一致可复现的操作"
@@ -398,7 +399,7 @@
   - Contract: `agent-workbench-projection` / Section "Key Acceptance Cases"
   - Verify: 从项目定义、直接阶段入口和四工具的受托入口得到一致的分工。角色可调查依赖但不越权，主 Agent 处置反馈并推进无关工作。情况变化后能区分复用、修订与重做，接续委派时交代进展和下一步。职责归并不丢失现有授权限制、实验分工或 CLI 操作边界；不再由主 Agent 代交优化提交，也不凭质量声明判断完成或取得交付授权。
 
-- [ ] G20: 项目能独立定制保证范围与核查深度、修正复审和优化后复审，执行者按实际情形取得并使用对应指导。
+- [-] G20: 项目能独立定制保证范围与核查深度、修正复审和优化后复审，执行者按实际情形取得并使用对应指导。
   - Contract: `project-config-management` / Section "Business Logic"
   - Contract: `project-config-management` / Section "Key Acceptance Cases"
   - Contract: `project-config-loading` / Section "Business Logic"
@@ -420,6 +421,7 @@
   - Contract: `extension-mechanism` / Section "Business Logic"
   - Contract: `extension-mechanism` / Section "Key Acceptance Cases"
   - Verify: 跨平台的缺省值与项目选择能从配置说明、读取、诊断追溯到实际判断。两种复审策略单独收紧时互不影响。默认取证能发现真实入口失守、严重低频风险和重要回归，普通缺证与已证实偏差处理不同。路径失效或名称冲突不覆盖原件或静默改用另一策略。
+  - Skip: 用户授权本次跳过 G1、G20。Windows 和 macOS 原生验证未进行，跨平台证据缺口保留。
 
 - [x] G21: 新装与升级后，各工具从当前工作入口取得一致且按需可达的指导、调用方式和协议，在正确的时机执行项目 Hook。
   - Contract: `agent-workbench-projection` / Section "Business Logic"
