@@ -140,7 +140,7 @@
   - Contract: `task-decomposition` / Section "Checks 是任务进度源"
   - Verify: 修订、校验、目标写回、进度、委派和交付均识别仅列修正和历史引用，当前覆盖缺口仍可见。进度只看任务处置，Quality 保留原始评价而非仅存摘要。
 
-- [ ] G9: Apply 从目标与当前证据安排实施、自查和送审，能在等待外部证据或提前审查时继续独立工作。
+- [x] G9: Apply 从目标与当前证据安排实施、自查和送审，能在等待外部证据或提前审查时继续独立工作。
   - Contract: `apply` / Section "实现取舍与维护质量"
   - Contract: `apply` / Section "送审前按保证自查"
   - Contract: `apply` / Section "关键路径证据先行"
@@ -161,7 +161,7 @@
   - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
   - Verify: 实施不再依赖会话承诺清单或固定阶段标签，目标和修正中的测试质量要求仍有效。送审不以待办清零为唯一依据；实际入口证据、用户指定顺序和真实缺口仍可辨认，早审晚到不遗失。
 
-- [ ] G10: 主 Agent 综合处置整轮发现，第一次就排查同类问题，按实际影响修正、复审或请求用户裁决。
+- [x] G10: 主 Agent 综合处置整轮发现，第一次就排查同类问题，按实际影响修正、复审或请求用户裁决。
   - Contract: `apply` / Section "处理 Required Corrections"
   - Contract: `apply` / Section "实施中的设计反馈与恢复"
   - Contract: `apply-role` / Section "处置独立评价与缺陷反馈"
@@ -177,7 +177,7 @@
   - Contract: `quality-orchestration` / Section "失败 full-change Review 后的修正审查"
   - Verify: 分组意见收齐后能先修正，按需复审后才综合评价。同因缺陷一起解决，误判保留原件和反证，待裁决问题不拖住无关修正。修正不再逐条照搬意见或固定换人全审，仍能发现修正引入的回归，按适用策略决定复审及范围。
 
-- [ ] G11: 跨会话恢复尚未完成的工作，并在必要评价、处置和验证成立后交接实际实施结果。
+- [x] G11: 跨会话恢复尚未完成的工作，并在必要评价、处置和验证成立后交接实际实施结果。
   - Contract: `apply` / Section "产出可独立评估的项目状态"
   - Contract: `apply` / Section "集成受托优化执行"
   - Contract: `apply` / Section "实施中的设计反馈与恢复"
@@ -198,7 +198,7 @@
   - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
   - Verify: 恢复时能区分已完成、未决和证据失效的工作；旧状态分支、模式标签、检查点与 Seal 不再决定推进。完成 Hook 在实际完成与总结之间生效，未授权归档时仍留在实施工作区。
 
-- [ ] G12: Optimizer 在授权内独立选择有收益的改进，保持行为、分项提交并统一交付；只读委派只交付机会与建议。
+- [x] G12: Optimizer 在授权内独立选择有收益的改进，保持行为、分项提交并统一交付；只读委派只交付机会与建议。
   - Contract: `optimization` / Section "读取完整优化依据"
   - Contract: `optimization` / Section "只选择有价值且可验证的事项"
   - Contract: `optimization` / Section "在独立审查基线后开始"
@@ -246,7 +246,7 @@
   - Contract: `optimizer-findings` / Section "Key Acceptance Cases"
   - Verify: 普通启动、接手、交付未导入和已导入后恢复分别保持正确状态。接手者获知进展和下一步，并独立核实。未提交的尝试与无关工作不被误收、覆盖或清空。原委派和 Git 事实可追溯，不再依赖检查点、进度台账或重复的恢复流程。
 
-- [ ] G14: 主 Agent 按实际优化结果决定投入，分别处置已有缺陷与优化回归，并按累计保留改动判断是否复审。
+- [x] G14: 主 Agent 按实际优化结果决定投入，分别处置已有缺陷与优化回归，并按累计保留改动判断是否复审。
   - Contract: `optimization` / Section "语义变化形成新 Change"
   - Contract: `optimization` / Section "无需继续优化时完成"
   - Contract: `optimization` / Section "按证据处理问题"
@@ -264,7 +264,7 @@
   - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
   - Verify: 已有缺陷不会被当作可放弃的优化，组合回归不牵连可靠成果。后续只读交付不掩盖早先改动，两类策略独立生效，不再由单份交付、固定复审或 Seal 决定收尾。
 
-- [ ] G15: Snack 从已有实现形成完整 Change，用户可选择直接交付、先独立审查或继续开发；选择审查时已有实现全部纳入受审范围。
+- [x] G15: Snack 从已有实现形成完整 Change，用户可选择直接交付、先独立审查或继续开发；选择审查时已有实现全部纳入受审范围。
   - Contract: `implementation-first-path` / Section "形成完整 Change"
   - Contract: `implementation-first-path` / Section "移交验证与收束"
   - Contract: `implementation-first-path` / Section "从已发生实现出发"
@@ -334,7 +334,7 @@
   - Contract: `agent-exchange` / Section "Edge Cases and Exception Handling"
   - Verify: 归档不再有 quick 或 Seal 门禁，不补做、迁移或伪造质量记录。无记录时仍保护模型、活动目录与绑定原件。区分正式移动失败、封存后的本地失败和提交失败；竞争、中断与重复查询不误报成功或重放已完成的操作。放弃不写模型、不触发交付后的 Git 操作。
 
-- [ ] G18: 形成 Change 时主动查清妨碍目标的历史约束，用户只需裁决实质取舍，并能据真实后果审阅跨机制风险。
+- [x] G18: 形成 Change 时主动查清妨碍目标的历史约束，用户只需裁决实质取舍，并能据真实后果审阅跨机制风险。
   - Contract: `propose` / Section "查缺补漏与决策确认"
   - Contract: `propose` / Section "编写完整 Semantic Delta"
   - Contract: `propose` / Section "完成 Formation 审查与确认"
@@ -366,7 +366,7 @@
   - Contract: `tool-invocation-references` / Section "Key Acceptance Cases"
   - Verify: 旧语义即使没有字面冲突也会被审视。区分能直接修订、需要用户选择和需返回探索三种结果；明确允许和拒绝的中间状态。形成依据、交接与写入限制合并后仍有效，不再要求另列保证清单或为授权范围内的往返重复请批。
 
-- [ ] G19: 主 Agent 和三个受托角色能追查影响整体目标的事实，按权限行动，将职责外发现交给能处理的人。
+- [x] G19: 主 Agent 和三个受托角色能追查影响整体目标的事实，按权限行动，将职责外发现交给能处理的人。
   - Contract: `project.root` / Section "保持稳定成功标准"
   - Contract: `agents` / Section "依据与推进职责"
   - Contract: `agents` / Section "分工与反馈"
@@ -421,7 +421,7 @@
   - Contract: `extension-mechanism` / Section "Key Acceptance Cases"
   - Verify: 跨平台的缺省值与项目选择能从配置说明、读取、诊断追溯到实际判断。两种复审策略单独收紧时互不影响。默认取证能发现真实入口失守、严重低频风险和重要回归，普通缺证与已证实偏差处理不同。路径失效或名称冲突不覆盖原件或静默改用另一策略。
 
-- [ ] G21: 新装与升级后，各工具从当前工作入口取得一致且按需可达的指导、调用方式和协议，在正确的时机执行项目 Hook。
+- [x] G21: 新装与升级后，各工具从当前工作入口取得一致且按需可达的指导、调用方式和协议，在正确的时机执行项目 Hook。
   - Contract: `agent-workbench-projection` / Section "Business Logic"
   - Contract: `agent-workbench-projection` / Section "Key Acceptance Cases"
   - Contract: `agent-workbench-projection` / Section "指导源文件与组装"
