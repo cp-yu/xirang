@@ -1,0 +1,150 @@
+import { execFile } from 'node:child_process';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { runCLI } from '../helpers/run-cli.js';
+
+const exec = promisify(execFile);
+let temp: string;
+let root: string;
+let exchange: string;
+const git = (cwd: string, ...args: string[]) => exec('git', args, { cwd });
+const change = (cwd: string, name: string) => path.join(cwd, '.xirang', 'changes', name);
+const run = (cwd: string, ...args: string[]) => runCLI(args, { cwd, env: { XDG_CONFIG_HOME: temp } });
+const abandon = (name: string, cwd = root) => run(cwd, 'archive', name, '--yes', '--abandon', '--json');
+
+beforeEach(async () => {
+  temp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-exchange-')));
+  root = path.join(temp, 'source repo');
+  exchange = path.join(root, '.xirang', 'exchange');
+  await fs.mkdir(root);
+  await git(root, 'init', '-q');
+  await git(root, 'config', 'user.name', 'Test');
+  await git(root, 'config', 'user.email', 'test@example.invalid');
+  await fs.writeFile(path.join(root, '.gitignore'), '*.scratch\n');
+  const setup = await run(root, 'setup', '--tools', 'none');
+  expect(setup.exitCode, setup.stderr).toBe(0);
+});
+
+afterEach(() => fs.rm(temp, { recursive: true, force: true, maxRetries: 3 }));
+
+it('keeps new and archived files ignored across repeated setup and closes in the source checkout', async () => {
+  const source = path.join(exchange, 'demo', '1');
+  await fs.mkdir(source, { recursive: true });
+  const file = path.join(source, 'context.json');
+  await fs.writeFile(file, 'original');
+  const rules = await fs.readFile(path.join(exchange, '.gitignore'));
+  expect((await run(root, 'setup', '--tools', 'none')).exitCode).toBe(0);
+  expect(await fs.readFile(path.join(exchange, '.gitignore'))).toEqual(rules);
+  expect(await fs.readFile(path.join(root, '.gitignore'), 'utf8')).toBe('*.scratch\n');
+  await git(root, 'check-ignore', file);
+  await git(root, 'add', '.');
+  await git(root, 'commit', '-qm', 'initial');
+  const impl = path.join(temp, '实施 checkout');
+  await git(root, 'worktree', 'add', '-qb', 'demo', impl);
+  await fs.mkdir(change(impl, 'demo'), { recursive: true });
+  await fs.writeFile(path.join(change(impl, 'demo'), '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
+  const result = await abandon('demo', impl);
+  expect(result.exitCode, result.stderr).toBe(0);
+  const receipt = JSON.parse(result.stdout);
+  const archived = path.join(exchange, 'archive', path.basename(receipt.archive), '1', 'context.json');
+  await expect(fs.stat(path.join(root, receipt.archive))).rejects.toMatchObject({ code: 'ENOENT' });
+  await git(root, 'worktree', 'remove', '--force', impl);
+  await git(root, 'check-ignore', archived);
+  expect(await fs.readFile(archived, 'utf8')).toBe('original');
+  await expect(fs.stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('keeps Exchange active through refused and failed deliveries and moves it with the actual receipt', async () => {
+  await git(root, 'add', '.');
+  await git(root, 'commit', '-qm', 'initial');
+  const name = 'demo';
+  const dir = change(root, name);
+  const active = path.join(exchange, name);
+  await fs.mkdir(active);
+  await fs.writeFile(path.join(active, 'data'), 'retained');
+  await fs.mkdir(dir);
+  await fs.writeFile(path.join(dir, 'tasks.md'), [
+    '## Goals', '- [ ] G1: Inspect results', '  - Contract: `item` / Section "Results"', '  - Verify: Run CLI.',
+    '## Required Corrections', '- [ ] R1: Inspect again', '- [ ] R2: Revise',
+  ].join('\n'));
+  const refused = await run(root, 'archive', name, '--json');
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toMatch(/1 incomplete goal.*2 incomplete Required Correction.*--yes/i);
+  await fs.writeFile(path.join(root, 'unrelated'), 'local');
+  const failed = await run(root, 'archive', name, '--json', '--yes');
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toContain('unrelated');
+  expect(await fs.readFile(path.join(active, 'data'), 'utf8')).toBe('retained');
+  await fs.unlink(path.join(root, 'unrelated'));
+  await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
+  await fs.writeFile(path.join(dir, 'tasks.md'), '## Required Corrections\n- [ ] R1: Inspect again\n');
+  const delivered = await run(root, 'archive', name, '--json', '--yes');
+  expect(delivered.exitCode, delivered.stderr).toBe(0);
+  expect(delivered.stderr).toMatch(/1 incomplete Required Correction/);
+  expect(delivered.stderr).not.toContain('INVALID_TASKS');
+  const receipt = JSON.parse(delivered.stdout);
+  expect(receipt.mode).toBe('default');
+  expect(await fs.readFile(path.join(exchange, 'archive', path.basename(receipt.archive), 'data'), 'utf8')).toBe('retained');
+});
+
+it('preserves both sides of a collision and never archives a leftover as a new Change', async () => {
+  const name = 'demo';
+  const original = path.join(exchange, name);
+  const destination = path.join(exchange, 'archive', new Date().toISOString().slice(0, 10) + '-' + name);
+  await fs.mkdir(change(root, name));
+  await fs.mkdir(original);
+  await fs.mkdir(destination, { recursive: true });
+  await fs.writeFile(path.join(destination, 'sentinel'), 'prior');
+  await fs.writeFile(path.join(original, 'sentinel'), 'current');
+  const result = await abandon(name);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toContain('EXCHANGE_ARCHIVE_FAILED');
+  expect(await fs.readFile(path.join(destination, 'sentinel'), 'utf8')).toBe('prior');
+  await fs.rename(destination, destination + '-saved');
+  const repeat = await abandon(name);
+  expect(JSON.parse(repeat.stdout).alreadyArchived).toBe(true);
+  expect(repeat.stderr).not.toContain('EXCHANGE_');
+  await fs.rename(path.join(root, JSON.parse(result.stdout).archive), path.join(root, 'first'));
+  await fs.mkdir(change(root, name));
+  expect((await abandon(name)).exitCode).toBe(0);
+  expect(await fs.readFile(path.join(original, 'sentinel'), 'utf8')).toBe('current');
+  await expect(fs.stat(destination)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('reports independent strict byte limits without following links or replaying notices', async () => {
+  const total = 2 * 1024 ** 3;
+  const single = 50 * 1024 ** 2;
+  const archive = path.join(exchange, 'archive');
+  const outside = path.join(temp, 'outside');
+  const sparse = async (dir: string, bytes: number) => {
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'data');
+    await fs.writeFile(file, '');
+    await fs.truncate(file, bytes);
+  };
+  await sparse(archive, total - single);
+  await sparse(outside, 1);
+  await sparse(path.join(exchange, 'exact'), single);
+  await fs.symlink(outside, path.join(exchange, 'exact', 'link'), process.platform === 'win32' ? 'junction' : 'dir');
+  await fs.mkdir(change(root, 'exact'));
+  const exact = await abandon('exact');
+  expect(exact.exitCode, exact.stderr).toBe(0);
+  expect(exact.stderr).not.toContain('EXCHANGE_');
+  await fs.mkdir(change(root, 'above'));
+  await sparse(path.join(exchange, 'above'), single + 1);
+  const above = await abandon('above');
+  expect(above.exitCode, above.stderr).toBe(0);
+  const alerts = above.stderr.trim().split('\n').map(line => JSON.parse(line));
+  expect(alerts).toEqual(expect.arrayContaining([
+    expect.objectContaining({ code: 'EXCHANGE_ARCHIVE_SIZE', message: expect.stringContaining(String(total + single + 1)) }),
+    expect.objectContaining({ code: 'EXCHANGE_CHANGE_SIZE', message: expect.stringContaining(String(single + 1)) }),
+  ]));
+  expect((await abandon('above')).stderr).not.toContain('EXCHANGE_');
+  await fs.mkdir(change(root, 'absent'));
+  const absent = await abandon('absent');
+  expect(absent.stderr).toContain('EXCHANGE_ARCHIVE_SIZE');
+  expect(absent.stderr).not.toContain('EXCHANGE_CHANGE_SIZE');
+});

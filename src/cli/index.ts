@@ -146,7 +146,6 @@ program
   .exitOverride()
   .description('Apply and archive a change, or archive an abandoned change')
   .option('-y, --yes', 'Skip confirmation prompts')
-  .addOption(new Option('--quick', 'Apply and archive without checking the Quality Seal').conflicts('abandon'))
   .option('--abandon', 'Archive without applying the Semantic Delta')
   .action(async (changeName?: string, options?: ArchiveOptions) => {
     try {

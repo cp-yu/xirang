@@ -380,7 +380,7 @@ describe('built Record CLI workflow', () => {
     git('config', 'user.email', 'test@example.com');
     git('add', '.');
     git('commit', '-m', 'Prepare first delivery');
-    const deliver = (change: string) => spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json'], { cwd: root, encoding: 'utf8' });
+    const deliver = (change: string) => spawnSync(process.execPath, [cli, 'archive', change, '--yes', '--json'], { cwd: root, encoding: 'utf8' });
     const archived = deliver(name);
     expect(archived.status, archived.stderr).toBe(0);
     expect(JSON.parse(archived.stdout)).toMatchObject({ movedRecords: [filename] });
@@ -585,9 +585,9 @@ describe('built Record CLI workflow', () => {
     git('config', 'user.name', 'Test');
     git('config', 'user.email', 'test@example.com');
     const beforeDelivery = git('-C', destination, 'rev-parse', 'HEAD').trim();
-    const archive = spawnSync(process.execPath, [cli, 'archive', change, '--quick', '--yes', '--json'], { cwd: destination, encoding: 'utf8' });
+    const archive = spawnSync(process.execPath, [cli, 'archive', change, '--yes', '--json'], { cwd: destination, encoding: 'utf8' });
     expect(archive.status, archive.stderr).toBe(0);
-    expect(JSON.parse(archive.stderr)).toMatchObject({ code: 'QUALITY_SKIPPED' });
+    expect(archive.stderr).toBe('');
     const result = JSON.parse(archive.stdout);
     expect(result.movedRecords).toEqual([mode === 'renamed-after' ? renamedName : filename, ignored]);
     const normalizeText = (text: string) => text.replaceAll('\r\n', '\n');

@@ -10,7 +10,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pendingArchivePath } from '../../src/core/archive-paths.js';
 import { readModelTree } from '../../src/core/model/parser.js';
 import * as interactive from '../../src/utils/interactive.js';
-import { createCompleteQualityFixture as createQuality } from '../helpers/quality-fixture.js';
 import { elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
@@ -35,6 +34,10 @@ async function writeProjectModel(...args: Parameters<typeof writeModel>) {
   const cwd = args[0];
   await fs.writeFile(path.join(cwd, '.xirang/config.yaml'), 'extensions: []\n');
   execFileSync('git', ['init', '-q'], { cwd });
+  commitModel(cwd);
+}
+
+function commitModel(cwd: string) {
   execFileSync('git', ['add', '--', '.xirang/config.yaml', '.xirang/model'], { cwd });
   execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Model baseline'], { cwd });
 }
@@ -45,14 +48,6 @@ async function writeChangeDelta(...args: Parameters<typeof writeDelta>) {
     if (error.code !== 'EEXIST') throw error;
   });
   return dir;
-}
-
-async function createCompleteQualityFixture(...args: Parameters<typeof createQuality>) {
-  await createQuality(...args);
-  const cwd = args[0];
-  if (spawnSync('git', ['diff', '--cached', '--quiet'], { cwd }).status === 1) {
-    execFileSync('git', ['commit', '-qm', 'Prepare implementation fixture'], { cwd });
-  }
 }
 
 let root: string;
@@ -82,7 +77,7 @@ it('returns the existing archive location on retries in either mode', async () =
 it('archives the no-op marker unchanged rather than treating it as a model unit', async () => {
   await writeProjectModel(root, minimalModel());
   await writeChangeDelta(root, 'no-delta', { '.delta-noop': '' });
-  const result = await runCLI(['archive', 'no-delta', '--quick', '--yes', '--json'], { cwd: root });
+  const result = await runCLI(['archive', 'no-delta', '--yes', '--json'], { cwd: root });
   expect(result.exitCode).toBe(0);
   const { archive } = JSON.parse(result.stdout);
   await expect(fs.readFile(path.join(root, archive, '.delta-noop'), 'utf8')).resolves.toBe('');
@@ -106,7 +101,7 @@ it.each([
   const before = await readModelTree(model);
   const source = await writeChangeDelta(root, 'no-delta', { '.delta-noop': '' });
 
-  const result = await runCLI(['archive', 'no-delta', '--quick', '--yes', '--json'], { cwd: root });
+  const result = await runCLI(['archive', 'no-delta', '--yes', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('DUPLICATE_FORMAL_IDENTITY') });
   expect(result.stderr).toContain(original);
   expect(result.stderr).toContain(duplicate);
@@ -142,7 +137,7 @@ it.skipIf(process.platform === 'win32')('previews the readable Delta entry but r
     { kind: 'element-declaration', operation: 'ADDED', identity: 'utf8-unit' },
   ]);
 
-  const result = await runCLI(['archive', 'bad-path', '--quick', '--yes', '--json'], { cwd: root });
+  const result = await runCLI(['archive', 'bad-path', '--yes', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('NON_UTF8_UNIT_PATH') });
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(opaque, 'utf8')).resolves.toBe(add('raw-unit'));
@@ -150,7 +145,7 @@ it.skipIf(process.platform === 'win32')('previews the readable Delta entry but r
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
 
   await fs.rename(opaque, path.join(source, 'elements', 'unit-raw.md'));
-  expect(await runCLI(['archive', 'bad-path', '--quick', '--yes', '--json'], { cwd: root })).toMatchObject({ exitCode: 0 });
+  expect(await runCLI(['archive', 'bad-path', '--yes', '--json'], { cwd: root })).toMatchObject({ exitCode: 0 });
   await expect(fs.readFile(path.join(model, 'elements', 'raw-unit.md'), 'utf8')).resolves.toContain('identity: raw-unit');
   await expect(fs.readFile(path.join(model, 'elements', 'utf8-unit.md'), 'utf8')).resolves.toContain('identity: utf8-unit');
 });
@@ -170,7 +165,7 @@ it('previews and delivers extensionless hidden Delta units without applying CLI 
   const preview = await runCLI(['validate', '--change', 'hidden-units', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode, preview.stderr).toBe(0);
   expect(JSON.parse(preview.stdout).summary).toMatchObject({ ADDED: 3, total: 3 });
-  const result = await runCLI(['archive', 'hidden-units', '--yes', '--quick', '--json'], { cwd: root });
+  const result = await runCLI(['archive', 'hidden-units', '--yes', '--json'], { cwd: root });
   expect(result.exitCode).toBe(0);
   const model = path.join(root, '.xirang', 'model');
   await expect(fs.readFile(path.join(model, 'elements', 'hidden-unit.md'), 'utf8')).resolves.toContain('identity: hidden-unit');
@@ -188,7 +183,7 @@ it.each(['relationships: [\n', '{"relationships": [\n', 'relationships\n  - oper
     'proposal.md': '# Hidden relationship\n',
     'relationships/.edges': delta,
   });
-  for (const commands of [['validate', '--change', 'broken-hidden-relation', '--preview'], ['archive', 'broken-hidden-relation', '--yes', '--quick']]) {
+  for (const commands of [['validate', '--change', 'broken-hidden-relation', '--preview'], ['archive', 'broken-hidden-relation', '--yes']]) {
     const result = await runCLI([...commands, '--json'], { cwd: root });
     expect(result.exitCode, result.stderr).toBe(1);
     expect(result.stderr).toContain('relationships/.edges');
@@ -216,7 +211,7 @@ it('compiles a split Element and its Sections with the same order after renaming
     const preview = await runCLI(['validate', '--change', 'split-element', '--preview', '--json'], { cwd: project });
     expect(preview.exitCode, preview.stderr).toBe(0);
     expect(JSON.parse(preview.stdout).summary).toMatchObject({ ADDED: 4, total: 4 });
-    const archived = await runCLI(['archive', 'split-element', '--yes', '--quick', '--json'], { cwd: project });
+    const archived = await runCLI(['archive', 'split-element', '--yes', '--json'], { cwd: project });
     expect(archived.exitCode, archived.stderr).toBe(0);
     const installed = await fs.readFile(path.join(project, '.xirang/model/elements/split-host.md'), 'utf8');
     expect([...installed.matchAll(/^### Section: (.*)$/gm)].map(match => match[1])).toEqual(['B first', 'A second', 'C third']);
@@ -240,7 +235,7 @@ it.each([
     [`elements/${declaration}.md`]: '---\nentity: element-declaration\noperation: REMOVED\nidentity: removed-host\n---\n',
     [sectionFile]: delta,
   });
-  for (const commands of [['validate', '--change', 'remove-host', '--preview'], ['archive', 'remove-host', '--yes', '--quick']]) {
+  for (const commands of [['validate', '--change', 'remove-host', '--preview'], ['archive', 'remove-host', '--yes']]) {
     const result = await runCLI([...commands, '--json'], { cwd: root });
     expect(result.exitCode, result.stderr).toBe(1);
     expect(result.stderr).toContain('SECTION_HOST_REMOVED');
@@ -278,7 +273,7 @@ it('rejects a new owner of the exact path of a removed Formal unit', async () =>
     'elements/add.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'new-id' }).slice(4),
     'elements/remove.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: old-id\n---\n',
   });
-  const result = await runCLI(['archive', 'path-reuse', '--yes', '--quick', '--json'], { cwd: root });
+  const result = await runCLI(['archive', 'path-reuse', '--yes', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stdout: '' });
   expect(result.stderr).toMatch(/collision:.*element-declaration old-id.*element-declaration new-id.*elements\/new-id\.md/);
   await expect(readModelTree(model)).resolves.toEqual(before);
@@ -299,7 +294,7 @@ it.each([true, false])('rejects reusing a Relationship container for a foreign K
   const delta = 'relationships:\n  - operation: ADDED\n    source: child\n    kind: new\n    target: root\n'
     + (remove ? '  - operation: REMOVED\n    source: root\n    kind: old\n    target: child\n' : '');
   const source = await writeChangeDelta(root, 'relationship-reuse', { [location]: delta });
-  const result = await runCLI(['archive', 'relationship-reuse', '--yes', '--quick', '--json'], { cwd: root });
+  const result = await runCLI(['archive', 'relationship-reuse', '--yes', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stdout: '' });
   expect(result.stderr).toContain('collision');
   expect(result.stderr).toContain('root -[old]-> child');
@@ -321,7 +316,7 @@ it('allows a replacement tuple to use the existing container for the same Relati
     [location]: 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: links\n    target: child\n'
       + '  - operation: ADDED\n    source: child\n    kind: links\n    target: root\n',
   });
-  const result = await runCLI(['archive', 'replace-relationship', '--yes', '--quick', '--json'], { cwd: root });
+  const result = await runCLI(['archive', 'replace-relationship', '--yes', '--json'], { cwd: root });
   expect(result.exitCode, result.stderr).toBe(0);
   await expect(fs.readFile(path.join(root, '.xirang/model', location), 'utf8'))
     .resolves.toBe('relationships:\n  - source: child\n    kind: links\n    target: root\n');
@@ -348,7 +343,7 @@ it.each(['Delta', 'Formal'])('preserves an independent Section preview when a %s
   expect(JSON.parse(preview.stdout).entries).toEqual([
     { kind: 'section', operation: 'ADDED', identity: 'root#New' },
   ]);
-  const delivery = await runCLI(['archive', 'bad-partition', '--quick', '--yes', '--json'], { cwd: root });
+  const delivery = await runCLI(['archive', 'bad-partition', '--yes', '--json'], { cwd: root });
   expect(delivery).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('INVALID_SEMANTIC_DIRECTORY') });
   await expect(fs.readFile(badPartition, 'utf8')).resolves.toBe('Not a directory.');
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -385,7 +380,7 @@ it.each(['delta-partition', 'formal-partition', 'formal-root'])('rejects linked 
     message: expect.stringContaining(`INVALID_SEMANTIC_DIRECTORY: ${symbolic}`),
   }));
   expect(JSON.parse(preview.stdout).entries).toEqual([]);
-  const delivery = await runCLI(['archive', 'linked-root', '--yes', '--quick', '--json'], { cwd: root });
+  const delivery = await runCLI(['archive', 'linked-root', '--yes', '--json'], { cwd: root });
   expect(delivery).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('INVALID_SEMANTIC_DIRECTORY') });
   expect(JSON.parse(delivery.stderr.trim().split('\n').at(-1)!).message).toContain(symbolic);
   await expect(fs.readFile(externalFile)).resolves.toEqual(outsideBefore);
@@ -411,7 +406,7 @@ it('rejects a linked active Change before resolving status artifacts or goals', 
   expect(status).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('INVALID_CHANGE_DIRECTORY') });
   expect(JSON.parse(status.stderr).message).toContain(source);
   expect(status.stderr).not.toContain('external-active-change');
-  const archive = await runCLI(['archive', 'linked-change', '--quick', '--yes', '--json'], { cwd: root });
+  const archive = await runCLI(['archive', 'linked-change', '--yes', '--json'], { cwd: root });
   expect(archive).toMatchObject({ exitCode: 1, stdout: '' });
   expect((await fs.lstat(source)).isSymbolicLink()).toBe(true);
   await expect(fs.access(path.join(external, file))).resolves.toBeUndefined();
@@ -433,7 +428,7 @@ it.each([
   const delta = `---\noperation: MODIFIED\nentity: ${entity}\nidentity: ${identity}\n`
     + (entity === 'element-kind' ? 'contract: optional\n' : '') + `${field}: ${malformed}\n---\n`;
   const source = await writeChangeDelta(root, 'bad-constraint', { 'proposal.md': '# Kind constraint\n', [file]: delta });
-  for (const commands of [['validate', '--change', 'bad-constraint', '--preview'], ['archive', 'bad-constraint', '--yes', '--quick']]) {
+  for (const commands of [['validate', '--change', 'bad-constraint', '--preview'], ['archive', 'bad-constraint', '--yes']]) {
     const result = await runCLI([...commands, '--json'], { cwd: root });
     expect(result.exitCode, result.stderr).toBe(1);
     expect(result.stderr).toContain('INVALID_KIND_CONSTRAINT');
@@ -461,8 +456,7 @@ it.each([
       + '\n\n## ' + (operation === 'ADDED' ? 'MODIFIED' : 'ADDED') + ' Sections\n\n### Section: '
       + (operation === 'ADDED' ? 'Existing rule' : 'Independent rule') + '\n\nItem SHALL also keep an independent rule.' });
   const source = await writeChangeDelta(root, 'untitled-case', { 'proposal.md': '# Untitled case\n', [file]: delta });
-  await createCompleteQualityFixture(root, source);
-  for (const command of [['validate', '--change', 'untitled-case', '--preview'], ['archive', 'untitled-case', '--yes'], ['archive', 'untitled-case', '--yes', '--quick']]) {
+  for (const command of [['validate', '--change', 'untitled-case', '--preview'], ['archive', 'untitled-case', '--yes']]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
     expect.soft(result.exitCode, result.stderr).toBe(1);
     expect.soft(result.stderr).toContain('MALFORMED_ACCEPTANCE_CASE_HEADER');
@@ -505,8 +499,7 @@ it('rejects unsupported Relationship container fields even with valid entries', 
   const file = 'relationships/links.yaml';
   const delta = 'operation: RENAMED\nrelationships:\n  - operation: ADDED\n    source: root\n    kind: links\n    target: item\n';
   const source = await writeChangeDelta(root, 'bad-container', { 'proposal.md': '# Invalid container\n', [file]: delta });
-  await createCompleteQualityFixture(root, source);
-  for (const command of [['validate', '--change', 'bad-container', '--preview'], ['archive', 'bad-container', '--yes'], ['archive', 'bad-container', '--yes', '--quick']]) {
+  for (const command of [['validate', '--change', 'bad-container', '--preview'], ['archive', 'bad-container', '--yes']]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
     expect.soft(result.exitCode, result.stderr).toBe(1);
     expect.soft(result.stderr).toContain('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD');
@@ -537,11 +530,9 @@ it('names the actual noncanonical Delta source on target validation failure', as
   const file = 'metamodel/nested/display.md';
   const delta = '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\nof: missing-item\n---\n';
   const source = await writeChangeDelta(root, 'dangling-view', { 'proposal.md': '# Dangling view\n', [file]: delta });
-  await createCompleteQualityFixture(root, source);
   for (const command of [
     ['validate', '--change', 'dangling-view', '--preview'],
     ['archive', 'dangling-view', '--yes'],
-    ['archive', 'dangling-view', '--yes', '--quick'],
   ]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
     expect.soft(result.exitCode, result.stderr).toBe(1);
@@ -571,9 +562,8 @@ it.each(['Delta', 'Formal'])('locates a target Relationship diagnostic in its ac
   } : { 'metamodel/links.md': '---\noperation: REMOVED\nentity: relationship-kind\nidentity: links\n---\n' };
   const name = 'invalid-relationship';
   const source = await writeChangeDelta(root, name, { 'proposal.md': '# Invalid relationship\n', ...units });
-  await createCompleteQualityFixture(root, source);
   const expectedPath = origin === 'Delta' ? deltaFile : formalFile;
-  for (const command of [['validate', '--change', name, '--preview'], ['archive', name, '--yes'], ['archive', name, '--yes', '--quick']]) {
+  for (const command of [['validate', '--change', name, '--preview'], ['archive', name, '--yes']]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
     expect.soft(result.exitCode, result.stderr).toBe(1);
     const issue = result.stderr.split('\n').find(line => line.includes('UNDECLARED_RELATIONSHIP_KIND'));
@@ -661,17 +651,14 @@ it.each(['header', 'body'])('refuses delivery of a partial preview when the Form
     'proposal.md': '# Partial\n', 'elements/claim.md': elementUnit({ identity: 'existing' }).replace('---', '---\noperation: ADDED'),
     'elements/independent.md': elementUnit({ identity: 'root', kind: 'project', parent: null, sections: '## ADDED Sections\n\n### Section: Safe\n\nRoot SHALL retain the rule.' }),
   });
-  await createCompleteQualityFixture(root, source);
   const before = await readModelTree(model);
   const preview = await runCLI(['validate', '--change', 'partial', '--json', '--preview'], { cwd: root });
   expect(preview.exitCode).toBe(1);
   expect(JSON.parse(preview.stdout).entries).toEqual([{ kind: 'section', identity: 'root#Safe', operation: 'ADDED' }]);
-  for (const flags of [[], ['--quick']]) {
-    const result = await runCLI(['archive', 'partial', '--yes', '--json', ...flags], { cwd: root });
-    expect(result).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining(file) });
-    expect(await readModelTree(model)).toEqual(before);
-    await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Partial\n');
-  }
+  const result = await runCLI(['archive', 'partial', '--yes', '--json'], { cwd: root });
+  expect(result).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining(file) });
+  expect(await readModelTree(model)).toEqual(before);
+  await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Partial\n');
 });
 
 it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', async target => {
@@ -776,7 +763,7 @@ it.each([
   const fence = '\n\n```md\nExample reaches EOF.';
   await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections:
     `## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.${existingFence ? fence : ''}` }] }));
-  const source = await writeChangeDelta(root, 'split-edits', {
+  await writeChangeDelta(root, 'split-edits', {
     'proposal.md': '# Split edits\n',
     'elements/modified.md': elementUnit({ ...declaration, sections: `## MODIFIED Sections\n\n### Section: ${modified}\n\nRoot SHALL update ${modified}.${modified === 'B' ? fence : ''}` }),
     'elements/added.md': elementUnit({ ...declaration, sections: '## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
@@ -790,14 +777,11 @@ it.each([
   expect(JSON.parse(result.stdout).entries).toEqual([rejected === 'C'
     ? { kind: 'section', identity: `root#${modified}`, operation: 'MODIFIED' }
     : { kind: 'section', identity: 'root#C', operation: 'ADDED' }]);
-  await createCompleteQualityFixture(root, source);
   const model = path.join(root, '.xirang/model');
   const before = await readModelTree(model);
-  for (const flags of [[], ['--quick']]) {
-    const delivery = await runCLI(['archive', 'split-edits', '--yes', '--json', ...flags], { cwd: root });
-    expect(delivery).toMatchObject({ exitCode: 1, stderr: expect.stringContaining(pathToFix) });
-    expect(await readModelTree(model)).toEqual(before);
-  }
+  const delivery = await runCLI(['archive', 'split-edits', '--yes', '--json'], { cwd: root });
+  expect(delivery).toMatchObject({ exitCode: 1, stderr: expect.stringContaining(pathToFix) });
+  expect(await readModelTree(model)).toEqual(before);
 });
 
 it('excludes ambiguous Formal hosts without discarding diffs of uniquely addressed hosts', async () => {
@@ -949,8 +933,8 @@ it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining M
   const preview = await runCLI(['validate', '--change', 'preserve-markdown', '--preview', '--json'], { cwd: root });
   expect(preview).toMatchObject({ exitCode: 0, stderr: '' });
   expect(JSON.parse(preview.stdout).entries.map((entry: { identity: string }) => entry.identity)).toEqual(['root#Next', 'root#Real rule']);
-  const result = await runCLI(['archive', 'preserve-markdown', '--yes', '--quick', '--json'], { cwd: root });
-  expect(result).toMatchObject({ exitCode: 0, stderr: expect.stringContaining('QUALITY_SKIPPED') });
+  const result = await runCLI(['archive', 'preserve-markdown', '--yes', '--json'], { cwd: root });
+  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
   const location = path.join(root, '.xirang', 'model', 'elements', 'root.md');
   const formal = await fs.readFile(location, 'utf8');
   expect(formal.slice(formal.indexOf('## Specification'))).toBe(`## Specification\n\n${first}\n\n${second}\n`);
@@ -970,8 +954,8 @@ it.each(['', '\n', '    ', '    \n\n'])('retains EOF fence content through previ
   const preview = await runCLI(['validate', '--change', 'keep-eof', '--preview', '--json'], { cwd: root });
   expect(preview).toMatchObject({ exitCode: 0, stderr: '' });
   expect(JSON.parse(preview.stdout).entries).toEqual([{ kind: 'section', identity: 'root#Rule', operation: 'ADDED' }]);
-  const delivery = await runCLI(['archive', 'keep-eof', '--quick', '--yes', '--json'], { cwd: root });
-  expect(delivery).toMatchObject({ exitCode: 0, stderr: expect.stringContaining('QUALITY_SKIPPED') });
+  const delivery = await runCLI(['archive', 'keep-eof', '--yes', '--json'], { cwd: root });
+  expect(delivery).toMatchObject({ exitCode: 0, stderr: '' });
   const formal = await fs.readFile(path.join(root, '.xirang/model/elements/root.md'), 'utf8');
   expect(formal.slice(formal.indexOf('## Specification'))).toBe(`## Specification\n\n${section}\n`);
   const fenceValue = (input: string) => unified().use(remarkParse).parse(input).children.find(node => node.type === 'code')?.value;
@@ -1004,7 +988,7 @@ it.each([
   await writeChangeDelta(root, 'literal-markers', {
     'elements/root.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n' + updated }),
   });
-  expect(await runCLI(['archive', 'literal-markers', '--yes', '--quick', '--json'], { cwd: root })).toMatchObject({ exitCode: 0 });
+  expect(await runCLI(['archive', 'literal-markers', '--yes', '--json'], { cwd: root })).toMatchObject({ exitCode: 0 });
   const installed = await fs.readFile(path.join(root, '.xirang/model/elements/root.md'), 'utf8');
   expect(installed.slice(installed.indexOf('## Specification'))).toBe(`## Specification\n\n${updated}\n`);
 });
@@ -1033,20 +1017,17 @@ async function expectInvalidDelivery(file: string, delta: string | Buffer, code:
   const location = path.join(target === 'Delta' ? source : model, file);
   await fs.writeFile(location, delta);
   const before = await readModelTree(model);
-  await createCompleteQualityFixture(root, source);
   const preview = await runCLI(['validate', '--change', 'invalid-delta', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode).toBe(1);
   const issue = JSON.parse(preview.stderr).issues.find((item: { message: string }) => item.message.includes(code));
   expect(issue).toMatchObject({ source: target.toLowerCase(), path: file });
   if (code === 'UNSUPPORTED_OPERATION') expect(issue).toMatchObject({ line: 20, identity: 'root' });
-  for (const flags of [[], ['--quick']]) {
-    const result = await runCLI(['archive', 'invalid-delta', '--yes', ...flags, '--json'], { cwd: root });
-    expect.soft(result.exitCode, result.stderr).toBe(1);
-    const message = JSON.parse(result.stderr.trim().split('\n').at(-1)!).message;
-    const line = issue.line === undefined ? '' : `:${issue.line}`;
-    const identity = issue.identity ? ` [${issue.identity}]` : '';
-    expect.soft(message).toContain(`${issue.source}:${file}${line}${identity}: ${issue.message}`);
-  }
+  const result = await runCLI(['archive', 'invalid-delta', '--yes', '--json'], { cwd: root });
+  expect.soft(result.exitCode, result.stderr).toBe(1);
+  const message = JSON.parse(result.stderr.trim().split('\n').at(-1)!).message;
+  const line = issue.line === undefined ? '' : `:${issue.line}`;
+  const identity = issue.identity ? ` [${issue.identity}]` : '';
+  expect.soft(message).toContain(`${issue.source}:${file}${line}${identity}: ${issue.message}`);
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(location)).resolves.toEqual(Buffer.from(delta));
   await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Invalid Delta\n');
@@ -1068,12 +1049,12 @@ it.each([
   await fs.writeFile(path.join(model, file), elementUnit({ ...declaration, sections: `## Specification\n\n${kept}\n\n${retired}` }));
   const before = await readModelTree(model);
   const delta = elementUnit({ ...declaration, sections: `## ADDED Sections\n\n${added}\n\n${removals}` });
+  commitModel(root);
   const source = await writeChangeDelta(root, 'remove-section', { 'proposal.md': '# Retire a rule\n', [file]: delta });
-  await createCompleteQualityFixture(root, source);
   const planned = await runCLI(['validate', '--change', 'remove-section', '--preview', '--json'], { cwd: root });
-  const deliver = (flags: string[] = []) => runCLI(['archive', 'remove-section', '--yes', '--json', ...flags], { cwd: root });
+  const deliver = () => runCLI(['archive', 'remove-section', '--yes', '--json'], { cwd: root });
   if (placement === 'nested') {
-    for (const result of [planned, await deliver(), await deliver(['--quick'])]) {
+    for (const result of [planned, await deliver()]) {
       expect.soft(result).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT') });
       expect.soft(result.stderr).toContain(file);
     }
@@ -1099,11 +1080,9 @@ it('rejects a Section removal with an ambiguous Formal identity before preview o
   const file = 'elements/item.md';
   const delta = elementUnit({ identity: 'item', sections: '## REMOVED Sections\n\n### Section: Duplicated rule' });
   const source = await writeChangeDelta(root, 'ambiguous-section', { 'proposal.md': '# Remove rule\n', [file]: delta });
-  await createCompleteQualityFixture(root, source);
   for (const command of [
     ['validate', '--change', 'ambiguous-section', '--preview'],
     ['archive', 'ambiguous-section', '--yes'],
-    ['archive', 'ambiguous-section', '--yes', '--quick'],
   ]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
     expect.soft(result).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('AMBIGUOUS_SECTION_IDENTITY') });
@@ -1162,8 +1141,7 @@ it('names both Delta source units when relationship operations conflict', async 
   const unit = (operation: string) => `relationships:\n  - operation: ${operation}\n    source: root\n    kind: links\n    target: item\n`;
   const files = { 'views/edge-a': unit('ADDED'), 'relationships/edge-b': unit('REMOVED') };
   const source = await writeChangeDelta(root, 'conflicting-operations', { 'proposal.md': '# Conflicting operations\n', ...files });
-  await createCompleteQualityFixture(root, source);
-  for (const command of [['validate', '--change', 'conflicting-operations', '--preview'], ['archive', 'conflicting-operations', '--yes'], ['archive', 'conflicting-operations', '--yes', '--quick']]) {
+  for (const command of [['validate', '--change', 'conflicting-operations', '--preview'], ['archive', 'conflicting-operations', '--yes']]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
     expect.soft(result.exitCode).toBe(1);
     const conflict = result.stderr.split('\n').find(line => line.includes('CONFLICTING_OPERATIONS'));
@@ -1219,7 +1197,6 @@ it('writes a complete large archive error to piped JSON stderr in the built CLI'
   const fields = Array.from({ length: 1400 }, (_, i) => `unknown-${'x'.repeat(400)}-${String(i).padStart(4, '0')}`);
   const unit = `---\noperation: ADDED\nentity: authored-view\nidentity: invalid\ninclude: "*"\n${fields.map(field => `${field}: true`).join('\n')}\n---\n`;
   const source = await writeChangeDelta(root, 'long-diagnostic', { [file]: unit });
-  await createCompleteQualityFixture(root, source);
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const result = spawnSync(process.execPath, [cli, 'archive', 'long-diagnostic', '--yes', '--json'], {
     cwd: root, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, timeout: 10_000,
@@ -1264,9 +1241,7 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
     { args: ['--abandon', '--yes'], message: /Change name.*non-interactive/i },
     { args: ['needs-confirmation', '--abandon'], message: /Abandon.*--yes/i },
     { args: ['needs-confirmation'], message: /Invalid or unreadable tasks.md.*--yes/i },
-    { args: ['needs-confirmation', '--quick'], message: /Invalid or unreadable tasks.md.*--yes/i },
   ];
-  await createCompleteQualityFixture(root, source);
   for (const { args, message } of cases) {
     const result = spawnSync(process.execPath, [cli, 'archive', ...args, '--json'], {
       cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10_000,
@@ -1286,7 +1261,7 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
   await expect(fs.readdir(path.dirname(source))).resolves.toEqual([path.basename(source)]);
 }, 20_000);
 
-it.each(['default', '--quick'])('requires archive confirmation for a pending goal whose text starts on the next line (%s)', async mode => {
+it('requires archive confirmation for a pending goal whose text starts on the next line', async () => {
   const tasks = '## Goals\n\n- [ ] G1:\n  Keep the rule.\n  - Contract: `root` / Section "Rule"\n  - Verify: The Formal Contract includes the rule.\n';
   const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
   await writeProjectModel(root, minimalModel());
@@ -1295,14 +1270,12 @@ it.each(['default', '--quick'])('requires archive confirmation for a pending goa
     'elements/root.md': elementUnit({ ...declaration, sections: '## ADDED Sections\n\n### Section: Rule\n\nRoot SHALL keep the rule.' }),
     'tasks.md': tasks,
   });
-  await createCompleteQualityFixture(root, source);
   expect(await runCLI(['validate', '--change', 'wrapped-pending-goal', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
 
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-  const args = mode === 'default' ? [] : [mode];
-  const result = spawnSync(process.execPath, [cli, 'archive', 'wrapped-pending-goal', ...args, '--json'], {
+  const result = spawnSync(process.execPath, [cli, 'archive', 'wrapped-pending-goal', '--json'], {
     cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10_000,
   });
   expect(result.error).toBeUndefined();
@@ -1336,7 +1309,7 @@ it('rejects invalid final archive validation without moving the active Change', 
   await fs.mkdir(metamodel);
   await fs.writeFile(path.join(metamodel, 'project.md'), '---\noperation: ADDED\nentity: element-kind\nidentity: project\nroot: true\ncontract: optional\n---\n');
   for (const json of [[], ['--json']]) {
-    const result = await runCLI(['archive', 'invalid', '--yes', '--quick', ...json], { cwd: root });
+    const result = await runCLI(['archive', 'invalid', '--yes', ...json], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe('');
     const messages = json.length ? result.stderr.trim().split('\n').map(line => JSON.parse(line).message).join('\n') : result.stderr;
@@ -1350,11 +1323,11 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
     const project = path.join(root, warning ? 'warning' : 'clean');
     await writeProjectModel(project, minimalModel());
     if (warning) await fs.rename(path.join(project, '.xirang/model/metamodel/project.md'), path.join(project, '.xirang/model/views/project.md'));
+    if (warning) commitModel(project);
     const change = await writeChangeDelta(project, 'sample', {
       'proposal.md': '## Why\n\nPreserve the requested change and its real validation warnings.\n\n## What Changes\n\n- Revise root definition.\n',
       'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated project definition.' }).slice(4),
     });
-    await createCompleteQualityFixture(project, change);
     const flags = json ? ['--json'] : [];
     const diagnostics = (stderr: string) => {
       if (!warning) expect(stderr).toBe('');
@@ -1365,7 +1338,7 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
       }
     };
     const archived = await runCLI(['archive', 'sample', '--yes', ...flags], { cwd: project });
-    expect(archived.exitCode).toBe(0);
+    expect(archived.exitCode, archived.stderr).toBe(0);
     const location = json ? JSON.parse(archived.stdout).archive : archived.stdout.split('\n')[0];
     expect(location).toContain('sample');
     expect((await fs.stat(path.join(project, location))).isDirectory()).toBe(true);
@@ -1397,8 +1370,7 @@ it('rejects retired closure syntax and conflicting modes before writing', async 
   await fs.mkdir(source, { recursive: true });
   for (const [args, message] of [
     [['sync', 'demo'], /unknown command/i],
-    ...['--no-sync', '--no-validate', '--no-verify'].map(flag => [['archive', 'demo', flag], /unknown option/i] as const),
-    [['archive', 'demo', '--quick', '--abandon', '--yes'], /--quick[\s\S]*--abandon/i],
+    ...['--quick', '--no-sync', '--no-validate', '--no-verify'].map(flag => [['archive', 'demo', flag], /unknown option/i] as const),
   ] as const) {
     const result = await runCLI([...args, '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stdout: '' });
@@ -1524,8 +1496,8 @@ it('completes both finished archive modes and omits incomplete or reserved histo
     expect(result.exitCode, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ alreadyArchived: true });
   }
-  for (const [name, mode] of [['interrupted', '--quick'], ['interrupted-abandon', '--abandon']]) {
-    const retry = await runCLI(['archive', name, mode], { cwd: root });
+  for (const [name, mode] of [['interrupted', ''], ['interrupted-abandon', '--abandon']]) {
+    const retry = await runCLI(['archive', name, ...(mode ? [mode] : [])], { cwd: root });
     expect(retry).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('Archive is incomplete') });
   }
 });
@@ -1539,7 +1511,7 @@ it.each([false, true])('reports pending history ahead of every completed receipt
   for (const receipt of completed) await fs.mkdir(receipt, { recursive: true });
   await fs.mkdir(pendingArchivePath(destination));
 
-  for (const flags of [[], ['--quick'], ['--abandon']]) {
+  for (const flags of [[], ['--abandon']]) {
     const retry = await runCLI(['archive', 'orphaned', '--json', ...flags], { cwd: root });
     expect(retry).toMatchObject({ exitCode: 1, stdout: '' });
     expect(JSON.parse(retry.stderr)).toMatchObject({
@@ -1573,7 +1545,6 @@ it.each([false, true])('blocks active retries across archive modes and dates (pe
   await writeProjectModel(root, minimalModel());
   const name = 'restored-change';
   const source = await writeChangeDelta(root, name, { 'proposal.md': '# Restored Change\n', '.delta-noop': '' });
-  await createCompleteQualityFixture(root, source);
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   const history = path.join(path.dirname(source), 'archive');
@@ -1581,7 +1552,7 @@ it.each([false, true])('blocks active retries across archive modes and dates (pe
   const destination = path.join(parent, `2000-01-01-${name}`);
   await fs.mkdir(pendingArchivePath(destination), { recursive: true });
 
-  for (const flags of [[], ['--quick'], ['--abandon']]) {
+  for (const flags of [[], ['--abandon']]) {
     const retry = await runCLI(['archive', name, '--yes', '--json', ...flags], { cwd: root });
     expect(retry).toMatchObject({ exitCode: 1, stdout: '' });
     expect(JSON.parse(retry.stderr).message).toContain(`Archive is incomplete at ${destination}`);
@@ -1614,7 +1585,7 @@ it('rechecks pending history after claiming the archive lock', async () => {
     return mkdtemp(...args);
   });
   try {
-    const retry = await runCLI(['archive', name, '--quick', '--yes', '--json'], { cwd: root });
+    const retry = await runCLI(['archive', name, '--yes', '--json'], { cwd: root });
     expect(retry).toMatchObject({ exitCode: 1, stdout: '' });
     expect(retry.stderr).toContain('Archive is incomplete at');
   } finally { hook.mockRestore(); }
@@ -1779,7 +1750,7 @@ it('reports an archive error and incomplete model rollback in structured diagnos
     return rename(from, to);
   });
   try {
-    const result = await runCLI(['archive', 'rollback-failure', '--quick', '--yes', '--json'], { cwd: root });
+    const result = await runCLI(['archive', 'rollback-failure', '--yes', '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stdout: '' });
     const records = result.stderr.trim().split('\n').map(line => JSON.parse(line));
     expect(records.find(record => record.code === 'COMMAND_ERROR')?.message).toMatch(/archive move injected failure[\s\S]*model restore injected failure/);
@@ -1804,7 +1775,7 @@ it('warns without undoing delivery if post-commit Formal staging cleanup fails',
     return rm(location, options);
   });
   try {
-    const result = await runCLI(['archive', 'formal-cleanup-failure', '--quick', '--yes', '--json'], { cwd: root });
+    const result = await runCLI(['archive', 'formal-cleanup-failure', '--yes', '--json'], { cwd: root });
     expect(result.exitCode).toBe(0);
     const { archive } = JSON.parse(result.stdout);
     expect(result.stderr.trim().split('\n').map(line => JSON.parse(line))).toContainEqual({
@@ -1816,10 +1787,10 @@ it('warns without undoing delivery if post-commit Formal staging cleanup fails',
   } finally { hook.mockRestore(); }
 });
 
-it('rejects mutually exclusive archive options as an invalid CLI argument', async () => {
-  const result = await runCLI(['archive', '--quick', '--abandon', '--json'], { cwd: root });
+it('rejects the retired quick option even for abandonment', async () => {
+  const result = await runCLI(['archive', '--abandon', '--quick', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-  expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_ARGUMENT', message: expect.stringMatching(/--quick[\s\S]*--abandon/) });
+  expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_ARGUMENT', message: expect.stringMatching(/unknown option.*--quick/i) });
 });
 
 
@@ -1836,7 +1807,7 @@ it.each(['archive-root', 'abandoned-to-archive', 'abandoned-to-external'] as con
   if (kind !== 'archive-root') await fs.mkdir(archive);
   await fs.mkdir(target, { recursive: true });
   await fs.symlink(target, linked, process.platform === 'win32' ? 'junction' : 'dir');
-  const flags = kind === 'archive-root' ? ['--quick'] : ['--abandon'];
+  const flags = kind === 'archive-root' ? [] : ['--abandon'];
   const rejected = await runCLI(['archive', name, '--yes', '--json', ...flags], { cwd: root });
   expect.soft(rejected).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('INVALID_ARCHIVE_HISTORY_DIRECTORY') });
   await expect(readModelTree(model)).resolves.toEqual(before);
@@ -1867,10 +1838,10 @@ it('returns the matching history after a same-day reuse of the exact Change name
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'First delivered version.' });
   await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {archive.after: [archived]}\n');
   execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Configure completion hook', '--', '.xirang/config.yaml'], { cwd: root });
-  const delivery = await archive('--quick');
+  const delivery = await archive();
   expect(delivery.hooks).toEqual({ 'archive.after': expect.stringContaining('archived') });
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'Second abandoned version.' });
   const abandonment = await archive('--abandon');
   expect(await archive('--abandon')).toEqual({ archive: abandonment.archive, alreadyArchived: true });
-  expect(await archive('--quick')).toEqual({ archive: delivery.archive, alreadyArchived: true });
+  expect(await archive()).toEqual({ archive: delivery.archive, alreadyArchived: true });
 });

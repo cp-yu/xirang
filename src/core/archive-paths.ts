@@ -3,6 +3,19 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { listActiveChangeDirectories } from './change-utils.js';
 
+export type ArchivePath = string | Buffer;
+
+const posixPathSeparator = Buffer.from('/');
+
+export function childPath(directory: ArchivePath, name: ArchivePath): ArchivePath {
+  if (typeof directory === 'string') {
+    if (typeof name === 'string') return path.join(directory, name);
+    const decoded = name.toString();
+    if (name.equals(Buffer.from(decoded))) return path.join(directory, decoded);
+  }
+  return Buffer.concat([Buffer.from(directory), posixPathSeparator, Buffer.from(name)]);
+}
+
 export async function statIfPresent(location: string) {
   return fs.lstat(location).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;

@@ -5,9 +5,8 @@ import { requireNoCompetingWrite, runWindowsPowerShell, withWriteClaim } from '.
 import path from 'path';
 import { getTaskProgressForChange } from '../utils/task-progress.js';
 import { applyPreparedChangeSync, assertPreparedDelta, formatSyncDiagnostic, prepareChangeSync } from './change-sync.js';
-import { hasArchiveHistoryDirectory, pendingArchivePath, readArchiveHistory, resolveArchiveHistory, statIfPresent } from './archive-paths.js';
-import { QualityEngineError, readQualitySeal } from './quality/engine.js';
-import { formatQualityGateFailure } from './quality/state.js';
+import { archiveExchange, originalProjectRoot } from './exchange.js';
+import { type ArchivePath, childPath, hasArchiveHistoryDirectory, pendingArchivePath, readArchiveHistory, resolveArchiveHistory, statIfPresent } from './archive-paths.js';
 import { selectActiveChange } from './change-utils.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { assertRegularDirectories } from './record/paths.js';
@@ -40,19 +39,6 @@ async function readWindowsLinkType(location: string): Promise<'dir' | 'file' | '
   const type = stdout.trim();
   if (type === 'dir' || type === 'file' || type === 'junction') return type;
   throw new Error(`Cannot determine Windows link type: ${location}`);
-}
-
-type ArchivePath = string | Buffer;
-
-const posixPathSeparator = Buffer.from('/');
-
-function childPath(directory: ArchivePath, name: ArchivePath): ArchivePath {
-  if (typeof directory === 'string') {
-    if (typeof name === 'string') return path.join(directory, name);
-    const decoded = name.toString();
-    if (name.equals(Buffer.from(decoded))) return path.join(directory, decoded);
-  }
-  return Buffer.concat([Buffer.from(directory), posixPathSeparator, Buffer.from(name)]);
 }
 
 async function hasArchiveEntry(directory: ArchivePath): Promise<boolean> {
@@ -190,25 +176,9 @@ export async function moveDirectory(
   });
 }
 
-function sealGateError(changeName: string, problem: string): Error {
-  return new Error(formatQualityGateFailure({ changedFiles: [], details: [problem] }, undefined, { changeName }));
-}
-
-async function requireSeal(directory: string, projectRoot: string, changeName: string): Promise<void> {
-  let problem = 'a valid Seal commit is required.';
-  try {
-    const seal = await readQualitySeal(directory, projectRoot);
-    if (seal.valid) return;
-  } catch (error) {
-    problem = error instanceof QualityEngineError ? `${error.code}: ${error.message}` : describeError(error);
-  }
-  throw sealGateError(changeName, problem);
-}
-
 export interface ArchiveOptions {
   json?: boolean;
   yes?: boolean;
-  quick?: boolean;
   abandon?: boolean;
 }
 
@@ -216,7 +186,6 @@ export class ArchiveCommand {
   constructor(private readonly filesystem: Partial<ArchiveMoveFileSystem> = {}) {}
 
   async execute(changeName?: string, options: ArchiveOptions = {}): Promise<void> {
-    if (options.quick && options.abandon) throw new Error('--quick and --abandon are mutually exclusive.');
     const projectRoot = process.cwd();
     const changesDir = path.join(projectRoot, XIRANG_DIR_NAME, 'changes');
     const archiveDir = path.join(changesDir, CHANGE_ARCHIVE_DIR_NAME);
@@ -241,7 +210,7 @@ export class ArchiveCommand {
     if (!name.valid || changeName === CHANGE_ARCHIVE_DIR_NAME) throw new Error(name.error ?? 'Invalid archive Change name.');
     const changeDir = path.join(changesDir, changeName);
     const active = await statIfPresent(changeDir);
-    const mode = options.abandon ? 'abandon' : options.quick ? 'quick' : 'default';
+    const mode = options.abandon ? 'abandon' : 'default';
     const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], hooks?: Record<string, string>) => {
       const archive = path.relative(projectRoot, location);
       if (alreadyArchived && !options.json) diagnostic('Already archived.', 'ARCHIVE_ALREADY_ARCHIVED', false);
@@ -298,6 +267,9 @@ export class ArchiveCommand {
         const boundRecords = records.map(record => record.absolutePath);
         if (boundRecords.length) await assertRecordDestinations(changeDir, boundRecords);
         if (checkout) await checkArchivePaths(checkout, changeDir, boundRecords);
+        // Capture worktree routing before the active Change moves. Local failures
+        // are reported only after the formal transaction has succeeded.
+        const source = await originalProjectRoot(projectRoot, changeDir).catch(error => ({ error }));
         const created: string[] = [];
         try {
           for (const directory of historyParents) {
@@ -308,7 +280,6 @@ export class ArchiveCommand {
           await moveDirectory(changeDir, archivePath, this.filesystem, {
             json: options.json, boundRecords,
             apply: prepared ? async install => {
-              if (!options.quick) await requireSeal(changeDir, projectRoot, changeName!);
               await assertPreparedDelta(changeDir, prepared);
               const result = await applyPreparedChangeSync(projectRoot, prepared, { postWrite: install });
               for (const warning of result.cleanupWarnings) diagnostic(warning, 'FORMAL_STAGING_CLEANUP', options.json);
@@ -324,6 +295,11 @@ export class ArchiveCommand {
           }
           if (failures.length) throw new AggregateError([error, ...failures], 'Could not restore archive history directories');
           throw error;
+        }
+        if (typeof source === 'string') {
+          await archiveExchange(source, changeName!, archiveName, options.json);
+        } else {
+          diagnostic('Could not locate Exchange: ' + describeError(source.error), 'EXCHANGE_ROOT', options.json);
         }
       }, options.json), options.json);
     };
@@ -346,17 +322,14 @@ export class ArchiveCommand {
       if (!await hasArchiveEntry(changeDir) && !(await readBoundRecords()).length) {
         throw new Error('Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
       }
-      if (options.quick) {
-        diagnostic('Quality Seal check skipped (--quick).', 'QUALITY_SKIPPED', options.json);
-      } else {
-        await requireSeal(changeDir, projectRoot, changeName);
-      }
       const prepared = await prepareChangeSync(projectRoot, changeName);
       for (const warning of prepared.warnings) diagnostic(formatSyncDiagnostic(warning), warning.code, options.json);
-      const { valid, remaining } = await getTaskProgressForChange(changesDir, changeName, options.json);
-      if (!valid || remaining > 0) {
-        const message = valid ? `Warning: ${remaining} incomplete goal(s) found.`
-          : 'Warning: Invalid or unreadable tasks.md. Goal completion cannot be determined.';
+      const { valid, remaining, requiredCorrections } = await getTaskProgressForChange(changesDir, changeName, options.json);
+      if (!valid || remaining || requiredCorrections.remaining) {
+        const pending = [remaining && `${remaining} incomplete goal(s)`,
+          requiredCorrections.remaining && `${requiredCorrections.remaining} incomplete Required Correction(s)`];
+        const message = valid ? `Warning: ${pending.filter(Boolean).join(' and ')} found.`
+          : 'Warning: Invalid or unreadable tasks.md. Task completion cannot be determined.';
         if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, valid ? 'INCOMPLETE_GOALS' : 'INVALID_TASKS', options.json);
         else if (!(await ask(`${message} Continue?`))) return;
       }

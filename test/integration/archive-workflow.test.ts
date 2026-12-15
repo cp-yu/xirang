@@ -21,7 +21,7 @@ async function prepareDelivery(root: string) {
 function archiveProcess(cwd: string, name: string, phase: 'claim' | 'write') {
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const preload = new URL('../fixtures/archive-commit-barrier.fixture.mjs', import.meta.url).href;
-  const child = fork(cli, ['archive', name, '--quick', '--yes', '--json'], {
+  const child = fork(cli, ['archive', name, '--yes', '--json'], {
     cwd, execArgv: ['--import', preload], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     env: { ...process.env, XIRANG_TEST_ARCHIVE_PAUSE: phase },
   });

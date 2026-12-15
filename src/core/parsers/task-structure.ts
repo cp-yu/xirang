@@ -57,7 +57,7 @@ function checkbox(mark: string, line: number): Checkbox {
 /** Undefined means an omitted source may own this Section. */
 export type TaskSectionLookup = (element: string, section: string) => boolean | undefined;
 
-export function validateTaskStructure(input: string | Buffer, hasSection?: TaskSectionLookup): TaskStructureValidation {
+export function validateTaskStructure(input: string | Buffer, hasSection?: TaskSectionLookup, implementationFirst = false): TaskStructureValidation {
   const issues: TaskStructureIssue[] = [];
   const references = new Set<string>();
   const goals: Task[] = [];
@@ -126,10 +126,12 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
     }
   }
 
-  function checkReference(id: string, line: number, element: string, section: string) {
+  function checkReference({ id, state }: Task, line: number, element: string, section: string) {
     const identity = `${element}#${section}`;
     if (!IDENTITY_PATTERN.test(element) || !section) {
       invalid(line, `${id}: Invalid Contract reference "${identity}".`, 'unknown-goal-contract');
+    } else if (state === 'skipped') {
+      return; // Historical references neither require a live Section nor cover one.
     } else if (hasSection?.(element, section) === false) {
       issues.push({
         severity: 'error', code: 'unknown-goal-contract', line, identity,
@@ -191,7 +193,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
       }
       if (contract) {
         hasContract = true;
-        checkReference(id, at, contract[1], contract[2].trim());
+        checkReference(task, at, contract[1], contract[2].trim());
       } else if (verify && !hasVerify && hasMarkdownContent(field, 'field')) {
         hasVerify = true;
       } else if (skip) {
@@ -210,12 +212,14 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   }
 
   const blocks = markdown.parse(content).children;
-  const start = blocks.findIndex(block => block.type === 'heading' && GOAL_SECTION.test(lines[block.position!.start.line - 1]));
+  const correctionsOnly = implementationFirst && blocks[0]?.type === 'heading'
+    && CORRECTIONS_SECTION.test(lines[blocks[0].position!.start.line - 1]);
+  const start = correctionsOnly ? 0 : blocks.findIndex(block => block.type === 'heading' && GOAL_SECTION.test(lines[block.position!.start.line - 1]));
   if (start !== 0) {
     invalid(blocks[0]?.position?.start.line ?? 1, 'Expected the goal-level ## Goals section before any task content.');
   }
   if (start >= 0) {
-    let corrections = false;
+    let corrections = correctionsOnly;
     for (const block of blocks.slice(start + 1)) {
       const line = block.position!.start.line;
       if (block.type === 'heading') {
@@ -228,7 +232,8 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
         for (const item of block.children) parseTask(item, !corrections);
       } else invalid(line, 'Unexpected content outside a task list.');
     }
-    if (!goals.length) invalid(blocks[start].position!.start.line, 'The ## Goals section must contain at least one goal.', 'missing-goals');
+    if (correctionsOnly && !requiredCorrections.length) invalid(blocks[start].position!.start.line, 'Expected at least one Required Correction.', 'malformed-correction');
+    if (!correctionsOnly && !goals.length) invalid(blocks[start].position!.start.line, 'The ## Goals section must contain at least one goal.', 'missing-goals');
   }
   return { valid: !issues.length, issues, goals, requiredCorrections, references };
 }
@@ -238,21 +243,18 @@ export function formatTaskIssue(issue: TaskStructureIssue): string {
   return issue.repair ? `${message}\n${formatArtifactRepair(issue.repair)}` : message;
 }
 
-export function reviewTaskIssues(content: string | Buffer, goals?: readonly string[]): string[] {
-  const tasks = validateTaskStructure(content);
+export function reviewTaskIssues(content: string | Buffer, goals?: readonly string[], options: {
+  implementationFirst?: boolean; early?: boolean; hasSection?: TaskSectionLookup;
+} = {}): string[] {
+  const tasks = validateTaskStructure(content, options.hasSection, options.implementationFirst);
   if (!tasks.valid) return tasks.issues.map(formatTaskIssue);
+  if (!goals) return [];
+  if (!goals.length) return ['tasks.md: Select at least one goal.'];
   const issues: string[] = [];
-  if (goals !== undefined) {
-    if (!goals.length) issues.push('tasks.md: --goals must select at least one completed goal.');
-    for (const id of goals) {
-      const goal = tasks.goals.find(task => task.id === id);
-      if (!goal) issues.push(`tasks.md: Selected goal ${id} does not exist.`);
-      else if (goal.state !== 'completed') issues.push(`tasks.md:${goal.line}: Selected goal ${id} must be [x].`);
-    }
-  }
-  const required = goals === undefined ? [...tasks.goals, ...tasks.requiredCorrections] : tasks.requiredCorrections;
-  for (const task of required) {
-    if (task.state === 'pending') issues.push(`tasks.md:${task.line}: ${task.id} is still pending.`);
+  for (const id of goals) {
+    const goal = tasks.goals.find(task => task.id === id);
+    if (!goal) issues.push(`tasks.md: Selected goal ${id} does not exist.`);
+    else if (options.early && goal.state !== 'completed') issues.push(`tasks.md:${goal.line}: Selected goal ${id} must be [x].`);
   }
   return issues;
 }

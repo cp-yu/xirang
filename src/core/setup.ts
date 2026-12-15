@@ -9,6 +9,7 @@ import { diagnostic } from '../utils/output.js';
 import path from 'path';
 import ora from 'ora';
 import { gitOutput } from './quality/baseline.js';
+import { ensureExchange } from './exchange.js';
 import { createRequire } from 'module';
 import { FileSystemUtils } from '../utils/file-system.js';
 import {
@@ -114,6 +115,7 @@ export class SetupCommand {
 
     // Create directory structure and config
     await this.createDirectoryStructure(xirangPath, extendMode);
+    await ensureExchange(projectPath);
 
     await installGitExtension(projectPath);
     await syncHookDocumentation(projectPath);

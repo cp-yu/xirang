@@ -1,4 +1,4 @@
-import { readChangeTasks } from '../core/change-plan.js';
+import { isImplementationFirst, readChangeTasks } from '../core/change-plan.js';
 import path from 'node:path';
 import {
   formatTaskIssue, validateTaskStructure,
@@ -27,22 +27,23 @@ export function reportTaskIssue(change: string, issue: TaskStructureIssue, json:
 }
 
 export async function getTaskProgressForChange(changesDir: string, changeName: string, json = false) {
-  let content: Buffer | undefined;
+  const dir = path.join(changesDir, changeName);
+  const empty = { ...taskProgress([]), requiredCorrections: taskProgress([]) };
   try {
-    content = await readChangeTasks(path.join(changesDir, changeName));
+    const content = await readChangeTasks(dir);
+    if (content === undefined) return { ...empty, valid: true };
+    const tasks = validateTaskStructure(content, undefined, await isImplementationFirst(dir));
+    for (const issue of tasks.issues) reportTaskIssue(changeName, issue, json);
+    return { ...taskProgress(tasks.goals), requiredCorrections: taskProgress(tasks.requiredCorrections), valid: tasks.valid };
   } catch (error) {
     diagnostic(`${changeName}: tasks.md: ${(error as Error).message}`, 'UNREADABLE_TASKS', json);
-    return { ...taskProgress([]), valid: false };
+    return { ...empty, valid: false };
   }
-  if (content === undefined) return { ...taskProgress([]), valid: true };
-  const tasks = validateTaskStructure(content);
-  for (const issue of tasks.issues) reportTaskIssue(changeName, issue, json);
-  return { ...taskProgress(tasks.goals), valid: tasks.valid };
 }
 
-export function formatTaskStatus(progress: TaskProgress & { valid: boolean }): string {
+export function formatTaskStatus(progress: TaskProgress & { valid: boolean; requiredCorrections?: TaskProgress }): string {
   if (!progress.valid) return 'Invalid tasks';
-  if (progress.total === 0) return 'No tasks';
+  if (progress.total === 0) return progress.requiredCorrections?.total ? 'No goals (corrections only)' : 'No tasks';
   if (progress.completed === progress.total) return '✓ Complete';
   const counts = `${progress.completed}/${progress.total} goals`;
   if (!progress.skipped) return counts;
