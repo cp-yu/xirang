@@ -34,10 +34,10 @@ describe('arch plan-remove command', () => {
 
     expect(byId.exitCode).toBe(0);
     if (warning) {
-      expect(JSON.parse(byId.stderr)).toMatchObject({ code: 'ENTITY_PARTITION_MISMATCH', message: expect.stringContaining('views/project.md') });
+      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'ENTITY_PARTITION_MISMATCH', path: 'views/project.md' });
     } else expect(byId.stderr).toBe('');
-    expect(byId.stdout).not.toContain('ENTITY_PARTITION_MISMATCH');
-    const idResult = JSON.parse(byId.stdout);
+    expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('ENTITY_PARTITION_MISMATCH');
+    const idResult = JSON.parse(byId.stdout).data;
     expect(idResult.subject).toEqual({ id: 'old.id', title: 'Old' });
     expect(idResult.subject).not.toHaveProperty('fqn');
     expect(idResult.unresolved).toEqual([
@@ -54,7 +54,7 @@ describe('arch plan-remove command', () => {
     const result = await runCLI(['arch', 'plan-remove', 'ghost.id', '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('Element not found: ghost.id');
+    expect(result.stdout).toContain('Element not found: ghost.id');
   });
 
   it.each(['encoding', 'warning'])('keeps %s diagnostics when the subject is unknown', async kind => {
@@ -72,18 +72,19 @@ describe('arch plan-remove command', () => {
     const text = await runCLI(args, { cwd: root });
     const json = await runCLI([...args, '--json'], { cwd: root });
     for (const result of [text, json]) {
-      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-      expect(result.stderr).toContain('Element not found: ghost.id');
-      expect(result.stderr).toContain(code);
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout + result.stderr).toContain('Element not found: ghost.id');
+      expect(result.stdout + result.stderr).toContain(code);
     }
-    const output = JSON.parse(json.stderr);
-    expect(output).toMatchObject({ code: 'COMMAND_ERROR', message: 'Element not found: ghost.id', issues: [{ code }] });
+    const output = JSON.parse(json.stdout).diagnostics;
+    expect(output).toContainEqual(expect.objectContaining({ code: 'COMMAND_ERROR', message: 'Element not found: ghost.id' }));
+    const issue = output.find(item => item.code === code);
     if (kind === 'encoding') {
       expect(text.stderr).toContain('proposal.md:3');
       expect(text.stderr).not.toContain('/w==');
-      expect(output.issues[0]).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3,
+      expect(issue).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3,
         repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md') } });
-    } else expect(output.issues[0]).not.toHaveProperty('repair');
+    } else expect(issue).not.toHaveProperty('repair');
   });
 
   it('labels Formal preflight failures even with a colliding Change path', async () => {
@@ -97,7 +98,7 @@ describe('arch plan-remove command', () => {
     expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
     expect(text.stderr).toContain('formal:' + file + ':4');
     expect(text.stderr).not.toContain('selected-change');
-    expect(JSON.parse(json.stderr)).toMatchObject({ source: 'formal', path: file, line: 4 });
+    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ source: 'formal', path: file, line: 4 });
   });
 
   it('keeps location and repair even when the target cannot be constructed', async () => {
@@ -108,19 +109,20 @@ describe('arch plan-remove command', () => {
     expect(text.stderr).toContain('delta:elements/new.id.md:2');
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(json.exitCode).toBe(1);
-    expect(JSON.parse(json.stderr)).toMatchObject({ source: 'delta', path: 'elements/new.id.md', line: 2,
+    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ source: 'delta', path: 'elements/new.id.md', line: 2,
       repair: { templatePath: expect.stringContaining('delta.md') } });
   });
 
-  it('reports compilation errors on stderr with a failing exit status in either encoding', async () => {
+  it('reports compilation errors separately with a failing exit status in either encoding', async () => {
     await writeChangeDelta(root, 'invalid-parent', {
       'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: ghost.id\ntitle: New\ndefinition: New summary\n---\n',
     });
     for (const json of [false, true]) {
       const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'invalid-parent', ...(json ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(1);
-      expect(result.stdout).not.toContain('MISSING_PARENT');
-      const message = json ? JSON.parse(result.stderr).message : result.stderr;
+      if (json) expect(JSON.parse(result.stdout).data.subject.id).toBe('old.id');
+      else expect(result.stdout).toContain('Removal plan: old.id');
+      const message = json ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
       expect(message).toContain('MISSING_PARENT');
       expect(message).toContain('invalid-parent');
       expect(message).toContain('ghost.id');
@@ -138,7 +140,7 @@ describe('arch plan-remove command', () => {
       const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'replace-old', ...(jsonMode ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(0);
       if (jsonMode) {
-        const json = JSON.parse(result.stdout);
+        const json = JSON.parse(result.stdout).data;
         expect(json.handled).toEqual([
           expect.objectContaining({ type: 'relationship', identity: 'relationship:consumer.id|invokes|old.id' }),
         ]);
@@ -151,9 +153,9 @@ describe('arch plan-remove command', () => {
         expect(result.stdout).toContain('relationship:consumer.id|invokes|old.id');
         expect(result.stdout).toContain('element:child.id');
       }
-      expect(result.stdout).not.toContain('ENTITY_PARTITION_MISMATCH');
+      expect(jsonMode ? JSON.stringify(JSON.parse(result.stdout).data) : result.stdout).not.toContain('ENTITY_PARTITION_MISMATCH');
       if (warning) {
-        const message = jsonMode ? JSON.parse(result.stderr).message : result.stderr;
+        const message = jsonMode ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
         expect(message).toContain('replace-old');
         expect(message).toContain('views/project.md');
         expect(message).toContain('ENTITY_PARTITION_MISMATCH');

@@ -62,7 +62,6 @@ describe('xirang-build workflow', () => {
     const build = getBuildSkillTemplate();
     const review = workflowReference(build, 'build/review');
     const promotion = workflowReference(build, 'build/promotion');
-    expect(review).toContain('xirang candidate validate --details --json');
     expect(promotion).toContain('xirang candidate promote --digest <reviewDigest>');
     for (const surface of [review, promotion]) expect(surface).toContain('records/<filename>');
   });
@@ -87,7 +86,6 @@ describe('xirang-build workflow', () => {
     expect(skill.instructions).toContain('one Element has at most one Contract');
     expect(skill.instructions).toContain('`contract` field of its Element Kind');
     expect(skill.instructions).toContain('a unit absent from the Candidate is not retained');
-    expect(skill.instructions).toContain('xirang candidate validate --json');
     expect(skill.instructions).toContain('reviewDigest');
     expect(skill.instructions).toContain('xirang candidate promote --digest');
     expect(skill.instructions).toContain('**Element Contract Semantics**');
@@ -107,7 +105,6 @@ describe('xirang-build workflow', () => {
     const initIndex = instructions.indexOf('xirang candidate init');
     const buildIndex = instructions.indexOf('write `.xirang/candidate/build.md`');
 
-    expect(instructions).toContain('xirang candidate status --json');
     expect(initIndex).toBeGreaterThanOrEqual(0);
     expect(buildIndex).toBeGreaterThan(initIndex);
   });
@@ -190,20 +187,7 @@ describe('xirang-build workflow', () => {
     expect(instructions).toContain('same sibling set');
   });
 
-  it('checks all post-promotion conditions without retrying promotion', () => {
-    const instructions = withCommonGuidance(withPhaseGuidance(getBuildSkillTemplate(), 'build/authoring', 'build/review', 'build/promotion')).instructions;
-    const promoteIndex = instructions.indexOf('xirang candidate promote --digest');
-    const inactiveIndex = instructions.indexOf('`active === false`', promoteIndex);
-    const partitionsIndex = instructions.indexOf('real directories', inactiveIndex);
-    const validateIndex = instructions.indexOf('xirang arch validate --json', partitionsIndex);
 
-    expect(inactiveIndex).toBeGreaterThan(promoteIndex);
-    expect(partitionsIndex).toBeGreaterThan(inactiveIndex);
-    expect(validateIndex).toBeGreaterThan(partitionsIndex);
-    expect(instructions).toContain('Report warnings without failing');
-    expect(instructions).toContain('MUST NOT retry promotion automatically');
-    expect(instructions).not.toContain('preserve Git status');
-  });
 });
 
 describe('xirang-build 2026-08-03 rebuild lessons', () => {

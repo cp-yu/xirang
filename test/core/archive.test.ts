@@ -229,17 +229,17 @@ describe('ArchiveCommand', () => {
     const bytes = encoding === 'yaml' ? Buffer.from('---\nchange: [\n---\n') : Buffer.from([45, 45, 45, 10, 255, 10, 45, 45, 45, 10]);
     await fs.writeFile(source.absolutePath, bytes);
     const direct = await runCLI(['record', 'show', 'ledger.md', '--json'], { cwd: tempDir });
-    const { message, repair } = JSON.parse(direct.stderr);
+    const { message, repair } = JSON.parse(direct.stdout).diagnostics[0];
     expect(message).toMatch(/ledger\.md:\d+/);
     expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') });
     const args = ['archive', name, '--yes'];
     const json = await runCLI([...args, '--json'], { cwd: tempDir });
     const text = await runCLI(args, { cwd: tempDir });
     for (const result of [json, text]) {
-      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-      expect(result.stderr).toContain('completely empty Change');
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr + result.stdout).toContain('completely empty Change');
     }
-    expect.soft(json.stderr.trim().split('\n').map(line => JSON.parse(line))).toContainEqual({ code: 'INVALID_RECORD_ROUTING', message, repair });
+    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message, repair }));
     expect.soft(text.stderr).toContain(message);
     expect.soft(text.stderr).toContain('xirang record repair');
     expect.soft(text.stderr).toContain('record.md');

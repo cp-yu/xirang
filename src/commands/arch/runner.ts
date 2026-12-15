@@ -100,7 +100,7 @@ export const runLikeC4: LikeC4Runner = async (args, options = {}) => {
     let stdout = '';
     let stderr = '';
     const report = (chunk: string) => {
-      if (chunk.trim()) diagnostic(chunk.trim(), 'LIKEC4_DIAGNOSTIC');
+      if (chunk.trim()) diagnostic(chunk.trim(), 'LIKEC4_DIAGNOSTIC', options.json);
     };
     const send = (message: object) => {
       if (child.connected) child.send(message, error => {

@@ -117,7 +117,7 @@ describe('business specification 4+N', () => {
     for (const args of [['inventory', '--type', 'contract'], ['--contracts']]) {
       const result = await runCLI(['validate', ...args, '--json'], { cwd: project });
       expect(result.exitCode).toBe(1);
-      const issues = JSON.parse(result.stderr).issues;
+      const issues = JSON.parse(result.stdout).diagnostics;
       checks.push(issues.find((item: { message: string }) => item.message.startsWith('Section "Business Logic":')));
     }
     for (const [index, issue] of checks.entries()) {
@@ -134,7 +134,7 @@ describe('business specification 4+N', () => {
     const project = await createProject(body);
     const result = await runCLI(['validate', 'inventory', '--type', 'contract', '--json'], { cwd: project });
     const line = files(body)[3][1].split('\n').findIndex(line => line.startsWith('  ### Section:')) + 1;
-    expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
       line, message: expect.stringContaining('Section must contain SHALL'),
       repair: expect.objectContaining({ templatePath: expect.any(String) }),
     }));
@@ -246,7 +246,7 @@ describe('business specification 4+N', () => {
     await fs.writeFile(path.join(change, unit), files('')[3][1].replace('---\nentity:', '---\noperation: MODIFIED\nentity:'));
     const result = await runCLI(['validate', '--change', 'retype', '--json'], { cwd: project });
     expect(result.exitCode).toBe(1);
-    const issues = JSON.parse(result.stderr).issues;
+    const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues).toHaveLength(4);
     expect(issues).toEqual(expect.arrayContaining(['Scope and Non-goals', 'Business Logic', 'Edge Cases and Exception Handling', 'Key Acceptance Cases']
       .map(name => expect.objectContaining({ path: unit, identity: `inventory#${name}`, message: expect.stringContaining('MISSING_BUSINESS_SECTION') }))));
@@ -273,10 +273,10 @@ describe('business specification 4+N', () => {
       for (const args of [['arch', 'validate', '--json'], ['validate', 'inventory', '--type', 'contract', '--json'], ['validate', '--contracts', '--json']]) {
         const result = await runCLI(args, { cwd: project });
         expect(result.exitCode).toBe(1);
-        expect(result.stdout).toBe('');
-        expect(result.stderr).toContain('MISSING_BUSINESS_SECTION');
-        expect(result.stderr).toContain('"agentPrompt"');
-        expect(result.stderr).toContain('"templatePath"');
+        expect(JSON.parse(result.stdout).success).toBe(false);
+        expect(result.stdout).toContain('MISSING_BUSINESS_SECTION');
+        expect(result.stdout).toContain('"agentPrompt"');
+        expect(result.stdout).toContain('"templatePath"');
       }
     }
   });
@@ -285,7 +285,7 @@ describe('business specification 4+N', () => {
     const project = await createProject(contract.replace('### Section: Business Logic', '### Section: Other logic'));
     const result = await runCLI(['validate', 'inventory', '--type', 'contract', '--json'], { cwd: project });
     expect(result.exitCode).toBe(1);
-    const issue = JSON.parse(result.stderr).issues.find((item: { identity?: string }) => item.identity === 'inventory#Business Logic');
+    const issue = JSON.parse(result.stdout).diagnostics.find((item: { identity?: string }) => item.identity === 'inventory#Business Logic');
     expect(issue.path).toBe('elements/inventory.md');
     expect(issue.repair).toMatchObject({ templatePath: expect.any(String) });
     expect(issue.message).toContain('model/business-specification.md');
@@ -297,12 +297,12 @@ describe('business specification 4+N', () => {
     const project = await createProject();
     const outline = await runCLI(['arch', 'outline', '--metamodel', '--format', 'json'], { cwd: project });
     expect(outline.exitCode).toBe(0);
-    expect(JSON.parse(outline.stdout).metamodel.elementKinds).toContainEqual(expect.objectContaining({
+    expect(JSON.parse(outline.stdout).data.metamodel.elementKinds).toContainEqual(expect.objectContaining({
       identity: 'business', contractFormat: 'business-specification',
     }));
     const query = await runCLI(['arch', 'query', 'inventory', '--json'], { cwd: project });
     expect(query.exitCode).toBe(0);
-    expect(JSON.parse(query.stdout).elements.inventory.contractFormat).toBe('business-specification');
+    expect(JSON.parse(query.stdout).data.elements.inventory.contractFormat).toBe('business-specification');
   });
 
 });

@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { setJsonOutput } from '../../../src/utils/output.js';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 import {
@@ -60,19 +59,17 @@ const dirs: string[] = [];
 afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  setJsonOutput(false);
   await Promise.all(dirs.splice(0).map(dir => fs.rm(dir, { recursive: true, force: true })));
 });
 
 describe('export process output', () => {
   it.each([0, 1])('separates child diagnostics from results and honors exit code %s', async code => {
     vi.stubEnv('XIRANG_LIKEC4_STALE_CHECK', '0');
-    setJsonOutput(true);
     const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
     const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
     const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough() });
     vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
-    const result = runLikeC4(['export', 'png', '/model']);
+    const result = runLikeC4(['export', 'png', '/model'], { json: true });
     child.stdout.write('warning from renderer');
     child.stderr.write('\nrenderer details');
     child.emit('close', code);
@@ -90,7 +87,6 @@ describe('export process output', () => {
 describe('embedded viewer output', () => {
   it.each([false, true])('returns resolved addresses and streams diagnostics while running (json=%s)', async json => {
     vi.stubEnv('XIRANG_LIKEC4_STALE_CHECK', '0');
-    setJsonOutput(json);
     const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
     const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
     const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough() });

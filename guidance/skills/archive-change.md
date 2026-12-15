@@ -28,19 +28,19 @@ For workflow-managed writes, read the resolved file definition before its instru
    Only when the user explicitly requests abandonment, read `.xirang/references/archive/abandon.md`.
 
 3. **Check delivery artifacts**
-   Read the commit guide with `xirang config project --read git.commitGuide` if you do not have it yet. Check the artifacts and imported Reviews with `xirang status --change "<name>" --no-records --json`, and the goals and Required Corrections in tasks.md, if you do not already know them. Before running archive, show the user any incomplete artifacts, pending items with the reasons you know, skipped items with their reasons, and a full Review that was neither obtained nor skipped at the user's request. Ask whether to deliver in that state unless only skipped items are reported, and pass `--yes` to the archive command only after the user approves.
+   Read the commit guide with `xirang config project --read git.commitGuide` if you do not have it yet. Check the artifacts and imported Reviews with `xirang status --change "<name>" --no-records`, and the goals and Required Corrections in tasks.md, if you do not already know them. Before running archive, show the user any incomplete artifacts, pending items with the reasons you know, skipped items with their reasons, and a full Review that was neither obtained nor skipped at the user's request. Ask whether to deliver in that state unless only skipped items are reported, and pass `--yes` to the archive command only after the user approves.
 
    Distinguish a full Review from group-only opinions. If Quality is unreadable, report that Review cannot be established and check the artifacts with `--no-quality`. Report unknown reasons as unknown. Include an invalid or unreadable task list in the approval request. Reuse explicit approval already given for the same gaps.
 
 4. **Run archive CLI**
-   Run `xirang archive "<change-name>" --json`. Bound Records move with the Change unchanged.
+   Run `xirang archive "<change-name>"`. Bound Records move with the Change unchanged.
 
-   A single call validates and applies the Delta before moving the Change. MUST NOT write Formal manually. If the CLI did not complete a new delivery, including cancellation, failure, or `alreadyArchived`, report the result and stop. Do not treat the presence of an old archive as a new delivery.
+   A single call validates and applies the Delta before moving the Change. MUST NOT write Formal manually. If the CLI did not complete a new delivery, including cancellation, failure, or a previously archived location, report the result and stop. Do not treat the presence of an old archive as a new delivery.
 
    If unrelated uncommitted paths block delivery, commit only implementation that belongs to this Change by the same guide. Leave unrelated work to its owner before retrying.
 
 5. **Commit the new delivery**
-   After delivery, inspect the Git changes and separately commit the actual model sync, archived Change and moved Records, including tracked source deletions. Use the reported archive path and movedRecords; preserve unrelated staged and unstaged work. Stop if ownership is unclear. Follow git.commitGuide; for a file-list guide, group the archived Change and the model sync as one entry each. Without a readable guide, write a concise message for this commit. If Git refuses the commit, report “archived, not committed”; do not rerun archive or merge. After a successful commit, follow archive.after from the receipt using the commit you just made.
+   After delivery, inspect the Git changes and separately commit the actual model sync, archived Change and moved Records, including tracked source deletions. Use the reported archive path and the exact Record filenames moved in this delivery; preserve unrelated staged and unstaged work. Stop if ownership is unclear. Follow git.commitGuide; for a file-list guide, group the archived Change and the model sync as one entry each. Without a readable guide, write a concise message for this commit. If Git refuses the commit, report “archived, not committed”; do not rerun archive or merge. After a successful commit, follow archive.after from the receipt using the commit you just made.
 
 6. **Display summary**
    Report the actual result and any Exchange notices or other warnings that affect the user's decisions. Distinguish CLI archival from later Git operations.

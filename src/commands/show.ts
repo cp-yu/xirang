@@ -1,4 +1,4 @@
-import { diagnostic, reportIssue } from '../utils/output.js';
+import { diagnostic, reportIssue, reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import { projectChangePlan, readPlanFile } from '../core/change-plan.js';
 import path from 'path';
 import { compileChange, compileChangeDelta } from '../core/change-compiler.js';
@@ -23,7 +23,7 @@ export class ShowCommand {
         const changes = await getActiveChangeIds();
         if (changes.length === 0) {
           diagnostic('No changes found.');
-          process.exitCode = 1;
+          setExitCode(1);
           return;
         }
         itemName = await select<string>({
@@ -32,17 +32,17 @@ export class ShowCommand {
         });
       } else {
         this.printNonInteractiveHint();
-        process.exitCode = 1;
+        setExitCode(1);
         return;
       }
     }
 
     const changes = await getActiveChangeIds();
     if (!changes.includes(itemName)) {
-      diagnostic(`Unknown item '${itemName}'`);
       const suggestions = nearestMatches(itemName, changes);
-      if (suggestions.length) diagnostic(`Did you mean: ${suggestions.join(', ')}?`);
-      process.exitCode = 1;
+      reportDiagnostic({ code: 'UNKNOWN_ITEM', message: "Unknown item '" + itemName + "'",
+        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
+      setExitCode(1);
       return;
     }
 
@@ -52,9 +52,9 @@ export class ShowCommand {
       const result = await compileChangeDelta(process.cwd(), itemName, { plan });
       const compiled = result.compiled;
       const common = { id: itemName, title: compiled.title, valid: compiled.valid };
-      if (compiled.diagnostics.length) console.error(JSON.stringify({ issues: compiled.diagnostics }));
+      for (const issue of compiled.diagnostics) reportIssue(issue);
       if (!compiled.valid || !compiled.target) {
-        process.exitCode = 1;
+        setExitCode(1);
         return;
       }
       const before = serializeSemanticModel(result.base.model);
@@ -76,7 +76,7 @@ export class ShowCommand {
           after: [...paths].map(file => after.get(file)?.toString('utf8') ?? '').join('\n\n'),
         };
       });
-      console.log(JSON.stringify({ ...common, sources, plans: plan.plans }));
+      resultData({ ...common, sources, plans: plan.plans });
       return;
     }
 
@@ -84,7 +84,7 @@ export class ShowCommand {
       const { content, issue } = await readPlanFile(changeDir, 'proposal.md');
       if (issue) {
         reportIssue(issue, false);
-        process.exitCode = 1;
+        setExitCode(1);
         return;
       }
       console.log(content);
@@ -92,20 +92,18 @@ export class ShowCommand {
     }
 
     const compiled = await compileChange(process.cwd(), itemName);
-    if (compiled.diagnostics.length) console.error(JSON.stringify({ issues: compiled.diagnostics }));
-    if (!compiled.valid) { process.exitCode = 1; return; }
-    console.log(JSON.stringify({
+    for (const issue of compiled.diagnostics) reportIssue(issue);
+    if (!compiled.valid) { setExitCode(1); return; }
+    resultData({
       id: itemName,
       title: compiled.title,
       valid: compiled.valid,
       summary: compiled.diff.summary,
       entries: conciseDiffEntries(compiled.diff),
-    }));
+    });
   }
 
   private printNonInteractiveHint(): void {
-    diagnostic('Nothing to show. Try one of:');
-    diagnostic('  xirang show <change>');
-    diagnostic('Or run in an interactive terminal.');
+    reportDiagnostic({ code: 'CHANGE_REQUIRED', message: 'Nothing to show.', suggestion: 'Run xirang show <change> with an active Change name.' });
   }
 }

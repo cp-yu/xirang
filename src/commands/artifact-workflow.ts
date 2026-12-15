@@ -15,7 +15,7 @@ import { validateTaskStructure, type TaskStructureIssue } from '../core/parsers/
 import { listBoundRecords } from '../core/record/workspace.js';
 import { qualityFacts } from '../core/quality/state.js';
 import { loadQualityRecord, QualityEngineError } from '../core/quality/engine.js';
-import { diagnostic } from '../utils/output.js';
+import { diagnostic, reportDiagnostic, resultData } from '../utils/output.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './workflow/shared.js';
 
 export interface StatusOptions { change?: string; json?: boolean; quality?: boolean; records?: boolean }
@@ -89,7 +89,8 @@ export async function loadWorkflowStatus(
       if (record) result.quality = qualityFacts(record);
     } catch (cause) {
       const code = cause instanceof QualityEngineError ? cause.code : 'QUALITY_READ_FAILED';
-      diagnostic((cause as Error).message, code);
+      reportDiagnostic({ code, message: (cause as Error).message, level: 'warning', change: changeName,
+        suggestion: 'Check the Quality record before relying on review status. Other Change facts are still available.' });
     }
   }
   if (includeRecords) {
@@ -102,19 +103,21 @@ export async function loadWorkflowStatus(
 export async function statusCommand(options: StatusOptions): Promise<void> {
   const projectRoot = process.cwd();
   if (!options.change && (await getAvailableChanges(projectRoot)).length === 0) {
-    console.log(options.json ? JSON.stringify({ changes: [] }) : 'No active changes.');
+    if (options.json) resultData({ changes: [] });
+    else console.log('No active changes.');
     return;
   }
   const name = await validateChangeExists(options.change, projectRoot, { activeOnly: true });
   const status = await loadWorkflowStatus(projectRoot, name, options.quality, options.records,
     issue => reportTaskIssue(name, issue, !!options.json));
-  if (options.json) console.log(JSON.stringify(status));
+  if (options.json) resultData(status);
   else printStatusText(status);
 }
 
 export function printStatusText(status: WorkflowStatus): void {
   const complete = status.artifacts.filter(a => a.status === 'done').length;
   console.log(`${status.changeName} (${status.schemaName}): ${status.state}`);
+  console.log('Apply requires: ' + status.applyRequires.join(', '));
   console.log(`${complete}/${status.artifacts.length} artifacts complete`);
   for (const [name, group] of [['Goals', status.goals], ['Required Corrections', status.requiredCorrections]] as const) {
     console.log(`${name}: ${group.total} total, ${group.completed} completed, ${group.skipped} skipped, ${group.remaining} remaining`);

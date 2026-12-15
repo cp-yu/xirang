@@ -16,7 +16,7 @@ content:
       rationale, and non-verifiable narration.
 writePolicy: agent-authored
 validation:
-  - xirang validate --change <name> --json
+  - xirang validate --change <name>
 ```
 
 ## Guidance
@@ -32,6 +32,8 @@ When a goal list applies, Propose drafts goals for Apply. Each goal identifies a
 - Encode ordering only when explicitly confirmed by the user; ordinary technical dependency order belongs to Apply.
 - If target behavior is absent from the Contract, repair the Contract before adding or changing a goal.
 - Keep `proposal.md`, `design.md`, and `tasks.md` distinct: scope, key decisions, and goals with verification directions respectively.
+
+For a coverage warning, check the current commitment against recorded skips. Add the responsible goal or missing reference for required work. If the user cancelled a goal, reconcile the target with that decision; if they skipped only verification, assess the remaining evidence. Ask the user when it is unclear whether a commitment still applies.
 
 **Conversion rules:**
 - Goal prose follows `proseLanguage` when configured; structural labels remain canonical.

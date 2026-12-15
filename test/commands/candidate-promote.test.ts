@@ -98,7 +98,7 @@ describe('Candidate promotion', () => {
     await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {build.after: [promoted]}\n');
     const result = await runCLI(['candidate', 'promote', '--digest', validation.reviewDigest!, '--json'], { cwd: root });
     expect(result.exitCode, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout).hooks).toEqual({ 'build.after': expect.stringContaining('promoted') });
+    expect(JSON.parse(result.stdout).data.hooks).toEqual({ 'build.after': expect.stringContaining('promoted') });
 
     expect(await exists(candidate)).toBe(false);
     for (const partition of SEMANTIC_PARTITIONS) {

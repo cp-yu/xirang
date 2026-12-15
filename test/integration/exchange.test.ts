@@ -50,7 +50,7 @@ it('does not move an Exchange whose only formal receipt is in another worktree',
   await fs.writeFile(path.join(change(first, name), '.git-isolation.json'), '{');
   const archivedFirst = await abandon(name, first);
   expect(archivedFirst.exitCode, archivedFirst.stderr).toBe(0);
-  expect(archivedFirst.stderr).toContain('EXCHANGE_ROOT');
+  expect(archivedFirst.stdout).toContain('EXCHANGE_ROOT');
   await git(first, 'add', '.xirang/changes/archive');
   await git(first, 'commit', '-qm', 'archive earlier Change');
 
@@ -62,8 +62,8 @@ it('does not move an Exchange whose only formal receipt is in another worktree',
   const archivedSecond = await abandon(name, second);
   expect(archivedSecond.exitCode, archivedSecond.stderr).toBe(0);
   expect(await fs.readFile(data, 'utf8')).toBe('retained from the earlier Change');
-  expect(archivedSecond.stderr).toContain('EXCHANGE_ARCHIVE_FAILED');
-  await expect(fs.stat(path.join(exchange, 'archive', path.basename(JSON.parse(archivedSecond.stdout).archive), '1', 'context.json')))
+  expect(archivedSecond.stdout).toContain('EXCHANGE_ARCHIVE_FAILED');
+  await expect(fs.stat(path.join(exchange, 'archive', path.basename(JSON.parse(archivedSecond.stdout).data.archive), '1', 'context.json')))
     .rejects.toMatchObject({ code: 'ENOENT' });
 });
 
@@ -78,8 +78,8 @@ it('archives an owned Exchange after a later same-name formal receipt appears', 
 
   const archived = await abandon(name);
   expect(archived.exitCode, archived.stderr).toBe(0);
-  expect(archived.stderr).not.toContain('EXCHANGE_ARCHIVE_FAILED');
-  const exchangeArchive = path.join(exchange, 'archive', path.basename(JSON.parse(archived.stdout).archive));
+  expect(archived.stdout).not.toContain('EXCHANGE_ARCHIVE_FAILED');
+  const exchangeArchive = path.join(exchange, 'archive', path.basename(JSON.parse(archived.stdout).data.archive));
   expect(await fs.readFile(path.join(exchangeArchive, 'before-first-assignment.md'), 'utf8')).toBe('current evidence');
   await expect(fs.stat(path.join(exchange, name))).rejects.toMatchObject({ code: 'ENOENT' });
 });
@@ -106,8 +106,8 @@ it('archives an owned Exchange despite pending archive history in the original r
 
   const archived = await abandon(name, implementation);
   expect(archived.exitCode, archived.stderr).toBe(0);
-  expect(archived.stderr).not.toContain('EXCHANGE_ARCHIVE_FAILED');
-  const exchangeArchive = path.join(exchange, 'archive', path.basename(JSON.parse(archived.stdout).archive));
+  expect(archived.stdout).not.toContain('EXCHANGE_ARCHIVE_FAILED');
+  const exchangeArchive = path.join(exchange, 'archive', path.basename(JSON.parse(archived.stdout).data.archive));
   expect(await fs.readFile(path.join(exchangeArchive, 'evidence.md'), 'utf8')).toBe('owned Exchange evidence');
   await expect(fs.stat(path.join(exchange, name))).rejects.toMatchObject({ code: 'ENOENT' });
 });
@@ -145,7 +145,7 @@ it('keeps new and archived files ignored across repeated setup and closes in the
   await fs.writeFile(path.join(change(impl, 'demo'), '.git-isolation.json'), JSON.stringify({ method: 'worktree', sourceRoot: root }));
   const result = await abandon('demo', impl);
   expect(result.exitCode, result.stderr).toBe(0);
-  const receipt = JSON.parse(result.stdout);
+  const receipt = JSON.parse(result.stdout).data;
   const archived = path.join(exchange, 'archive', path.basename(receipt.archive), '1', 'context.json');
   await expect(fs.stat(path.join(root, receipt.archive))).rejects.toMatchObject({ code: 'ENOENT' });
   await git(root, 'worktree', 'remove', '--force', impl);
@@ -169,20 +169,20 @@ it('keeps Exchange active through refused and failed deliveries and moves it wit
   ].join('\n'));
   const refused = await run(root, 'archive', name, '--json');
   expect(refused.exitCode).toBe(1);
-  expect(refused.stderr).toMatch(/1 incomplete goal.*2 incomplete Required Correction.*--yes/i);
+  expect(refused.stdout).toMatch(/1 incomplete goal.*2 incomplete Required Correction.*--yes/i);
   await fs.writeFile(path.join(root, 'unrelated'), 'local');
   const failed = await run(root, 'archive', name, '--json', '--yes');
   expect(failed.exitCode).toBe(1);
-  expect(failed.stderr).toContain('unrelated');
+  expect(failed.stdout).toContain('unrelated');
   expect(await fs.readFile(path.join(active, 'data'), 'utf8')).toBe('retained');
   await fs.unlink(path.join(root, 'unrelated'));
   await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
   await fs.writeFile(path.join(dir, 'tasks.md'), '## Required Corrections\n- [ ] R1: Inspect again\n');
   const delivered = await run(root, 'archive', name, '--json', '--yes');
   expect(delivered.exitCode, delivered.stderr).toBe(0);
-  expect(delivered.stderr).toMatch(/1 incomplete Required Correction/);
-  expect(delivered.stderr).not.toContain('INVALID_TASKS');
-  const receipt = JSON.parse(delivered.stdout);
+  expect(delivered.stdout).toMatch(/1 incomplete Required Correction/);
+  expect(delivered.stdout).not.toContain('INVALID_TASKS');
+  const receipt = JSON.parse(delivered.stdout).data;
   expect(receipt.mode).toBe('default');
   expect(await fs.readFile(path.join(exchange, 'archive', path.basename(receipt.archive), 'data'), 'utf8')).toBe('retained');
 });
@@ -199,13 +199,13 @@ it('preserves both sides of a collision and never archives a leftover as a new C
   await fs.writeFile(path.join(original, 'sentinel'), 'current');
   const result = await abandon(name);
   expect(result.exitCode).toBe(0);
-  expect(result.stderr).toContain('EXCHANGE_ARCHIVE_FAILED');
+  expect(result.stdout).toContain('EXCHANGE_ARCHIVE_FAILED');
   expect(await fs.readFile(path.join(destination, 'sentinel'), 'utf8')).toBe('prior');
   await fs.rename(destination, destination + '-saved');
   const repeat = await abandon(name);
-  expect(JSON.parse(repeat.stdout).alreadyArchived).toBe(true);
-  expect(repeat.stderr).not.toContain('EXCHANGE_');
-  await fs.rename(path.join(root, JSON.parse(result.stdout).archive), path.join(root, 'first'));
+  expect(JSON.parse(repeat.stdout).data.alreadyArchived).toBe(true);
+  expect(repeat.stdout).not.toContain('EXCHANGE_');
+  await fs.rename(path.join(root, JSON.parse(result.stdout).data.archive), path.join(root, 'first'));
   const nextChange = await newChange(root, name);
   expect(nextChange.exitCode).toBe(0);
   expect((await abandon(name)).exitCode).toBe(0);
@@ -222,7 +222,7 @@ it('protects a previous Exchange when the archive could not locate its original 
   await fs.writeFile(path.join(change(root, name), '.git-isolation.json'), '{');
   const prior = await abandon(name);
   expect(prior.exitCode, prior.stderr).toBe(0);
-  expect(prior.stderr).toContain('EXCHANGE_ROOT');
+  expect(prior.stdout).toContain('EXCHANGE_ROOT');
   expect(await fs.readFile(data, 'utf8')).toBe('first');
 
   const created = await newChange(root, name);
@@ -232,10 +232,10 @@ it('protects a previous Exchange when the archive could not locate its original 
   await git(root, 'commit', '-qm', 'new change');
   const status = await run(root, 'quality', 'status', name, '--json');
   expect(status.exitCode, status.stderr).toBe(0);
-  expect(JSON.parse(status.stdout)).toMatchObject({ assignments: [], gaps: [expect.stringContaining('Exchange')] });
+  expect(JSON.parse(status.stdout).data).toMatchObject({ assignments: [], gaps: [expect.stringContaining('Exchange')] });
   const next = await run(root, 'archive', name, '--yes', '--json');
   expect(next.exitCode, next.stderr).toBe(0);
-  expect(next.stderr).toContain('EXCHANGE_ARCHIVE_FAILED');
+  expect(next.stdout).toContain('EXCHANGE_ARCHIVE_FAILED');
   expect(await fs.readFile(data, 'utf8')).toBe('first');
 });
 
@@ -258,21 +258,21 @@ it('reports independent strict byte limits without following links or replaying 
   await fs.symlink(outside, path.join(exchange, 'exact', 'link'), process.platform === 'win32' ? 'junction' : 'dir');
   const exact = await abandon('exact');
   expect(exact.exitCode, exact.stderr).toBe(0);
-  expect(exact.stderr).not.toContain('EXCHANGE_');
+  expect(exact.stdout).not.toContain('EXCHANGE_');
   const newAbove = await newChange(root, 'above');
   expect(newAbove.exitCode, newAbove.stderr).toBe(0);
   await sparse(path.join(exchange, 'above'), single + 1);
   const above = await abandon('above');
   expect(above.exitCode, above.stderr).toBe(0);
-  const alerts = above.stderr.trim().split('\n').map(line => JSON.parse(line));
+  const alerts = JSON.parse(above.stdout).diagnostics;
   expect(alerts).toEqual(expect.arrayContaining([
     expect.objectContaining({ code: 'EXCHANGE_ARCHIVE_SIZE', message: expect.stringContaining(String(total + single + 1)) }),
     expect.objectContaining({ code: 'EXCHANGE_CHANGE_SIZE', message: expect.stringContaining(String(single + 1)) }),
   ]));
-  expect((await abandon('above')).stderr).not.toContain('EXCHANGE_');
+  expect((await abandon('above')).stdout).not.toContain('EXCHANGE_');
   const newAbsent = await newChange(root, 'absent');
   expect(newAbsent.exitCode, newAbsent.stderr).toBe(0);
   const absent = await abandon('absent');
-  expect(absent.stderr).toContain('EXCHANGE_ARCHIVE_SIZE');
-  expect(absent.stderr).not.toContain('EXCHANGE_CHANGE_SIZE');
+  expect(absent.stdout).toContain('EXCHANGE_ARCHIVE_SIZE');
+  expect(absent.stdout).not.toContain('EXCHANGE_CHANGE_SIZE');
 });

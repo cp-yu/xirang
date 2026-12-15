@@ -70,7 +70,7 @@ describe('arch commands', () => {
   it('runs search and impact through one canonical JSON projection', async () => {
     const search = await runCLI(['arch', 'search', 'Authorize', '--limit', '1', '--json'], { cwd: root });
     expect(search.exitCode).toBe(0);
-    expect(JSON.parse(search.stdout)).toMatchObject({
+    expect(JSON.parse(search.stdout).data).toMatchObject({
       query: 'Authorize',
       totalMatches: 1,
       matches: [{ element: { identity: 'payment.authorize' } }],
@@ -78,12 +78,12 @@ describe('arch commands', () => {
 
     const impact = await runCLI(['arch', 'impact', 'payment.authorize', '--json'], { cwd: root });
     expect(impact.exitCode).toBe(0);
-    expect(JSON.parse(impact.stdout)).toMatchObject({
+    expect(JSON.parse(impact.stdout).data).toMatchObject({
       focusElements: ['payment.authorize'],
       relationshipSummary: [{ kind: 'invokes', count: 1 }],
     });
-    expect(JSON.parse(impact.stdout)).not.toHaveProperty('relations');
-    expect(JSON.parse(impact.stdout)).not.toHaveProperty('relationPaths');
+    expect(JSON.parse(impact.stdout).data).not.toHaveProperty('relations');
+    expect(JSON.parse(impact.stdout).data).not.toHaveProperty('relationPaths');
 
     const invalid = await runCLI(['arch', 'impact', 'payment.authorize', '--change', 'active'], { cwd: root });
     expect(invalid.exitCode).toBe(1);
@@ -123,8 +123,8 @@ describe('arch commands', () => {
 
         expect(search.exitCode, search.stderr).toBe(0);
         expect(impact.exitCode, impact.stderr).toBe(0);
-        expect(JSON.parse(search.stdout)).toMatchObject({ matches: [{ element: { identity: 'payment.authorize' } }] });
-        expect(JSON.parse(impact.stdout)).toMatchObject({ focusElements: ['payment.authorize'] });
+        expect(JSON.parse(search.stdout).data).toMatchObject({ matches: [{ element: { identity: 'payment.authorize' } }] });
+        expect(JSON.parse(impact.stdout).data).toMatchObject({ focusElements: ['payment.authorize'] });
         expect.soft(search.stderr).toBe('');
         expect.soft(impact.stderr).toBe('');
         expect.soft(fetchSpy).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ describe('arch commands', () => {
     expect(empty.elements['payment.audit'].sections).toEqual([]);
 
     const cli = await runCLI(['arch', 'query', 'project.root', '--contract', '--json'], { cwd: root });
-    expect(JSON.parse(cli.stdout).elements['project.root'].sections[0].name).toBe('Project behavior');
+    expect(JSON.parse(cli.stdout).data.elements['project.root'].sections[0].name).toBe('Project behavior');
   });
 
   it('rejects removed query navigation options and fails unknown batches atomically', async () => {
@@ -189,8 +189,8 @@ describe('arch commands', () => {
     expect(depth.exitCode).toBe(1);
     expect(depth.stderr).toContain("unknown option '--depth'");
     expect(unknown.exitCode).toBe(1);
-    expect(unknown.stdout).toBe('');
-    expect(unknown.stderr).toContain('Element not found: missing');
+    expect(JSON.parse(unknown.stdout).data).toBeUndefined();
+    expect(unknown.stdout).toContain('Element not found: missing');
   });
 
   it('expands containment and relation endpoints by identity', async () => {
@@ -298,8 +298,8 @@ describe('arch commands', () => {
     expect(markdown.exitCode).toBe(0);
     expect(markdown.stdout).toContain('- project.root (semanticProject) Project');
     expect(json.exitCode).toBe(0);
-    expect(JSON.parse(json.stdout)).not.toHaveProperty('definitionDepth');
-    expect(JSON.parse(json.stdout).elements.every((element: object) => !('definition' in element))).toBe(true);
+    expect(JSON.parse(json.stdout).data).not.toHaveProperty('definitionDepth');
+    expect(JSON.parse(json.stdout).data.elements.every((element: object) => !('definition' in element))).toBe(true);
 
     for (const depth of ['-1', '1.5', 'invalid']) {
       const invalid = await runCLI(['arch', 'outline', '--definition-depth', depth], { cwd: root });
@@ -325,7 +325,7 @@ describe('arch commands', () => {
 
     const json = await runCLI(['arch', 'snapshot', '--format', 'json'], { cwd: root });
     expect(json.exitCode).toBe(0);
-    const parsed = JSON.parse(json.stdout);
+    const parsed = JSON.parse(json.stdout).data;
     expect(parsed.elements.map((element: { identity: string }) => element.identity).sort()).toEqual([
       'payment.audit', 'payment.authorize', 'payments', 'project.root',
     ]);

@@ -1,5 +1,5 @@
 import { ArtifactError } from '../../core/artifact-repair.js';
-import { diagnostic, issueMessage, reportIssue } from '../../utils/output.js';
+import { diagnostic, issueMessage, reportIssue, resultData, setExitCode } from '../../utils/output.js';
 import type { Command } from 'commander';
 import { compileChange } from '../../core/change-compiler.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
@@ -133,19 +133,15 @@ export function registerPlanRemoveCommand(arch: Command): void {
         for (const issue of diagnostics) {
           reportIssue(issue, options.json, options.change ?? 'model');
         }
-        if (options.json) console.log(JSON.stringify(result));
+        if (options.json) resultData(result);
         else console.log(renderRemovalPlan(result).trimEnd());
-        process.exitCode = diagnostics.some(issue => issue.level === 'ERROR') ? 1 : 0;
+        setExitCode(diagnostics.some(issue => issue.level === 'ERROR') ? 1 : 0);
       } catch (error) {
-        if (error instanceof RemovalQueryError && error.issues.length && options.json) {
-          console.error(JSON.stringify({ code: 'COMMAND_ERROR', message: error.message, issues: error.issues }));
-        } else {
-          if (error instanceof ArtifactError || error instanceof RemovalQueryError) {
-            for (const issue of error.issues) reportIssue(issue, options.json, issue.source === 'formal' ? undefined : options.change);
-          }
-          if (!(error instanceof ArtifactError)) diagnostic((error as Error).message);
+        if (error instanceof ArtifactError || error instanceof RemovalQueryError) {
+          for (const issue of error.issues) reportIssue(issue, options.json, issue.source === 'formal' ? undefined : options.change);
         }
-        process.exitCode = 1;
+        if (!(error instanceof ArtifactError)) diagnostic((error as Error).message);
+        setExitCode(1);
       }
     });
 }

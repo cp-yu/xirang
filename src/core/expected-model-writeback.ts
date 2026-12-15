@@ -30,12 +30,12 @@ export class WritebackError extends Error {
     return new WritebackError('INVALID_INPUT', message, diagnostics);
   }
 
-  constructor(readonly code: string, message: string, readonly diagnostics: unknown[] = []) {
+  constructor(readonly code: string, message: string, readonly diagnostics: { message: string; code?: string; identity?: string }[] = []) {
     super(message);
   }
 }
 
-function fail(code: string, message: string, diagnostics: unknown[] = []): never {
+function fail(code: string, message: string, diagnostics: { message: string; code?: string; identity?: string }[] = []): never {
   throw new WritebackError(code, message, diagnostics);
 }
 
@@ -191,7 +191,7 @@ export async function writebackExpectedModel(
     sections: [...element.sections].sort((left, right) => left.name.localeCompare(right.name)),
   });
   if (!roundTrip || !same(contentByIdentity(roundTrip), contentByIdentity(edited))) {
-    fail('INVALID_TARGET', '候选 Delta 不能完整表达提交的目标内容。', [{ code: 'TARGET_ROUNDTRIP_MISMATCH', identity }]);
+    fail('INVALID_TARGET', '候选 Delta 不能完整表达提交的目标内容。', [{ code: 'TARGET_ROUNDTRIP_MISMATCH', identity, message: '候选 Delta 不能完整表达提交的目标内容。' }]);
   }
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.tmp`);
   try {

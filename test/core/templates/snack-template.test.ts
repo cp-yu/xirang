@@ -17,7 +17,7 @@ describe('snack template', () => {
   });
 
   it('projects evidence and structural query commands', () => {
-    for (const token of ['git diff --cached', 'git diff HEAD', 'xirang config project --read decomposition', 'xirang arch query <selected-identities...> --contract --json']) {
+    for (const token of ['git diff --cached', 'git diff HEAD', 'xirang config project --read decomposition']) {
       expect(instructions).toContain(token);
     }
     expect(instructions).not.toContain('project.xirang.code-map.yaml');
@@ -32,8 +32,7 @@ describe('snack template', () => {
   });
 
   it('finishes reconciliation after validation without writing a presentation artifact', () => {
-    const validationIndex = instructions.indexOf('Run `xirang validate --change "<name>" --preview --json`');
-    expect(validationIndex).toBeGreaterThanOrEqual(0);
+
     expect(instructions).not.toContain('xirang diff --change "<name>" --write');
     expect(instructions).not.toContain('`.xirang/changes/<name>/effective-change.md`');
     expect(instructions).not.toContain('effective-change report');

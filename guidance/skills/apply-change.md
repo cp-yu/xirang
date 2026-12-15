@@ -43,7 +43,7 @@ When the Change needs revision, switch to Propose. Resume Apply once the Change 
 ## Flow Outline
 
 1. Preparation — follow Preparation below, including Resume.
-2. Baseline — run `xirang quality baseline "<name>" --json`. If it lists uncommitted paths, ask the user whether to include them in the baseline or stop; rerun with `--include-dirty` only on the user's choice.
+2. Baseline — run `xirang quality baseline "<name>"`. If it lists uncommitted paths, ask the user whether to include them in the baseline or stop; rerun with `--include-dirty` only on the user's choice.
 3. Implementation — before the first edit or correction, read .xirang/references/apply/implementation.md; when working from tasks.md, read .xirang/references/artifacts/tasks.md.
 4. Review — request the full Review when every goal and Required Correction is complete, skipped by the user or pending only for evidence you cannot obtain yet; record those gaps in the Review Context. Every Change receives at least one full Review unless the user explicitly asks to skip it. Read .xirang/references/quality/review.md to delegate Reviews and .xirang/references/quality/review-findings.md to handle their opinions.
 5. Optimization — read .xirang/references/quality/optimization.md.
@@ -51,8 +51,8 @@ When the Change needs revision, switch to Propose. Resume Apply once the Change 
 
 ## Preparation
 
-1. Select the change. If no clear name is provided, infer only from explicit context; otherwise run `xirang list --json` and ask. Always announce "Using change: <name>".
-2. Run `xirang status --change "<name>" --json`. On a task dashboard, use “Tasks Done” for the completed task category.
+1. Select the change. If no clear name is provided, infer only from explicit context; otherwise run `xirang list` and ask. Always announce "Using change: <name>".
+2. Run `xirang status --change "<name>"`. On a task dashboard, use “Tasks Done” for the completed task category.
 3. Load the shared Xirang Semantic Model context before reading change artifacts.
 {{model-context-entry}}
 4. Stop when the status is `blocked` or required artifacts are missing, and return the specific gaps in formation artifacts or the goal list to Propose. Read the Plan files among the Change artifact paths returned by status.
@@ -62,7 +62,7 @@ When the Change needs revision, switch to Propose. Resume Apply once the Change 
 
 When resuming, run the baseline check in the active checkout, establish where the work stands from tasks.md when present, Git, the Quality status and this Change's Exchange, and continue at the first Flow Outline step that remains. To resume an interrupted Opt assignment that has not delivered, ask the original Optimizer or a replacement to resume it under the same assignmentId. Confirm the previous writer has stopped and the work can safely continue before handing it over. Protect work of uncertain origin and report the gap.
 
-Use `xirang quality status "<name>" --json` to locate assignments. Import outstanding deliveries under their original IDs. Use `--history` as needed to reconcile findings, user decisions and their implementation against current evidence. If local material is missing, use imported originals where available and reassign missing work. For an explicit request to restart verification, obtain a fresh full Review on the current commit and retain the history.
+Use `xirang quality status "<name>"` to locate assignments. Import outstanding deliveries under their original IDs. Use `--history` as needed to reconcile findings, user decisions and their implementation against current evidence. If local material is missing, use imported originals where available and reassign missing work. For an explicit request to restart verification, obtain a fresh full Review on the current commit and retain the history.
 
 ## Review and Opt subagents
 

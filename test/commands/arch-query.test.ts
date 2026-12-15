@@ -111,8 +111,8 @@ describe('architecture query', () => {
 
     const cli = await runCLI(['arch', 'query', 'cap.long', 'missing.element', '--json'], { cwd: root });
     expect(cli.exitCode).not.toBe(0);
-    expect(cli.stdout).toBe('');
-    expect(cli.stderr).toContain('Element not found: missing.element');
+    expect(JSON.parse(cli.stdout).data).toBeUndefined();
+    expect(cli.stdout).toContain('Element not found: missing.element');
   });
 
   it('rejects a legacy Declaration through every Agent-facing read command', async () => {

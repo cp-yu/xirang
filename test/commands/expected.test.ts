@@ -28,7 +28,7 @@ it.each([['expected', 'demo'], ['arch', 'validate', '--change', 'demo']])('%s id
   expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
   for (const [source, path, line] of [['formal', file, 4], ['delta', file, 4], ['plan', 'proposal.md', 1]]) {
     expect.soft(text.stderr).toContain(source + ':' + path + ':' + line);
-    expect.soft(JSON.parse(json.stderr).issues).toContainEqual(expect.objectContaining({ source, path, line }));
+    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ source, path, line }));
   }
 });
 
@@ -38,7 +38,7 @@ it('reports an invalid operation without echoing the aliased definition', async 
   const text = await run();
   const json = await run('--json');
   expect(text.stderr).toContain('delta:' + file + ':8: INVALID_OPERATION');
-  expect(JSON.parse(json.stderr).issues[0].repair.field).toEqual(['operation']);
+  expect(JSON.parse(json.stdout).diagnostics[0].repair.field).toEqual(['operation']);
   expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|other detail/);
 });
 
@@ -53,7 +53,7 @@ it('indexes a section-only change without prose; selected content retains contex
   expect(detail.stdout.match(/SHALL retain context\./g)).toHaveLength(1);
   expect(detail.stdout).toContain('-Old detail.\n+New detail.');
   expect(detail.stdout).toContain('SHALL keep this promise.');
-  const all = JSON.parse((await run('--all', '--json')).stdout);
+  const all = JSON.parse((await run('--all', '--json')).stdout).data;
   expect(all.entries.map((e: {identity:string}) => e.identity)).toEqual(['item']);
   expect(all.entries[0].sections[0]).toMatchObject({title:'Behavior', operation:'MODIFIED', before:expect.stringContaining('Old detail.'), after:expect.stringContaining('New detail.')});
 });
@@ -61,8 +61,8 @@ it('indexes a section-only change without prose; selected content retains contex
 it.each([['item'], ['root', 'unknown'], ['root', '--all']])('rejects %j without partial output', async (...args) => {
   const result = await run(...args, '--json');
   expect(result.exitCode).toBe(1);
-  expect(result.stdout).toBe('');
-  expect(JSON.parse(result.stderr).message).toMatch(/element:item.*relationship-kind:item|unknown|--all/);
+  expect(JSON.parse(result.stdout).data).toBeUndefined();
+  expect(JSON.parse(result.stdout).diagnostics[0].message).toMatch(/element:item.*relationship-kind:item|unknown|--all/);
 });
 
 it('uses the same compiler on an initialized empty model and returns zero entries for an empty Delta', async () => {
@@ -74,13 +74,13 @@ it('uses the same compiler on an initialized empty model and returns zero entrie
   expect(empty.exitCode, empty.stderr).toBe(0);
   expect(empty.stdout.trim()).not.toBe('');
   expect(empty.stdout).not.toMatch(/\d|^[+~-] /m);
-  expect(JSON.parse((await run('--json')).stdout)).toEqual({ entries: [] });
+  expect(JSON.parse((await run('--json')).stdout).data).toEqual({ entries: [] });
   await fs.rm(path.join(dir, '.delta-noop'));
   await writeChangeDelta(root, 'demo', {
     'elements/root.md': elementUnit({ identity: 'root', parent: null, kind: 'project' }).replace('entity:', 'operation: ADDED\nentity:'),
     'metamodel/project.md': '---\noperation: ADDED\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\nShared kind semantics.\n',
   });
-  expect(JSON.parse((await run('--all', '--json')).stdout)).toMatchObject({ entries: expect.arrayContaining([
+  expect(JSON.parse((await run('--all', '--json')).stdout).data).toMatchObject({ entries: expect.arrayContaining([
     expect.objectContaining({ entity: 'element-kind', after: expect.objectContaining({ body: 'Shared kind semantics.' }) }),
     expect.objectContaining({ entity: 'element', after: expect.objectContaining({ parent: null }), children: [] }),
   ]) });
@@ -96,9 +96,9 @@ it('keeps removed Element content, including its Contract, and the complete rela
   const all = await run('--all');
   expect(all.exitCode, all.stderr).toBe(0);
   expect(all.stdout).toContain('-SHALL keep original body.');
-  const entries = JSON.parse((await run('--json')).stdout).entries;
+  const entries = JSON.parse((await run('--json')).stdout).data.entries;
   expect(entries).toContainEqual(expect.objectContaining({ source: 'root', kind: 'item', target: 'item', operation: 'REMOVED' }));
-  const detail = JSON.parse((await run('overview', 'relationship-kind:item', 'root', '--json')).stdout).entries;
+  const detail = JSON.parse((await run('overview', 'relationship-kind:item', 'root', '--json')).stdout).data.entries;
   expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['authored-view', 'relationship-kind', 'element']);
   expect(detail[2].children).toEqual([]);
 });
@@ -123,8 +123,8 @@ it('preserves trailing spaces in multiline declaration and view field diffs', as
 it('rejects a duplicate Delta operation before emitting an index', async () => {
   await writeChangeDelta(root, 'demo', { 'elements/conflict.md': await fs.readFile(path.join(root, '.xirang', 'changes', 'demo', 'elements', 'changed.md'), 'utf8') });
   const result = await run('--json');
-  expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-  expect(JSON.parse(result.stderr).issues.length).toBeGreaterThan(0);
+  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+  expect(JSON.parse(result.stdout).diagnostics.length).toBeGreaterThan(0);
 });
 
 // Observe both OS pipes: YAML can emit process warnings outside an in-process CLI capture.
@@ -137,10 +137,10 @@ it('keeps the unknown-tag warning and the invalid operation together on the JSON
     .replace('entity:', 'operation: !MODIFIED\nentity:') });
   const result = builtExpected();
   expect(result.status).toBe(1);
-  expect(result.stdout).toBe('');
-  expect(JSON.parse(result.stderr).issues).toEqual(expect.arrayContaining([
-    expect.objectContaining({ level: 'WARNING', message: expect.stringContaining('!MODIFIED') }),
-    expect.objectContaining({ level: 'ERROR', code: 'INVALID_OPERATION' }),
+  expect(JSON.parse(result.stdout).data).toBeUndefined();
+  expect(JSON.parse(result.stdout).diagnostics).toEqual(expect.arrayContaining([
+    expect.objectContaining({ level: 'warning', message: expect.stringContaining('!MODIFIED') }),
+    expect.objectContaining({ level: 'error', code: 'INVALID_OPERATION' }),
   ]));
 });
 
@@ -149,9 +149,9 @@ it('separates a successful projection from structured Formal YAML warnings', asy
     elementUnit({ identity: 'root', kind: 'project', parent: null }).replace('title: "root"', 'title: !important Root'));
   const result = builtExpected('root');
   expect(result.status, result.stderr).toBe(0);
-  expect(JSON.parse(result.stdout).entries[0].after.title).toBe('Root');
-  expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({
-    level: 'WARNING', source: 'formal', message: expect.stringContaining('!important'),
+  expect(JSON.parse(result.stdout).data.entries[0].after.title).toBe('Root');
+  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
+    level: 'warning', source: 'formal', message: expect.stringContaining('!important'),
   }));
 });
 
@@ -159,8 +159,8 @@ it('reports unsupported relationship collection keys without leaking a YAML conv
   await writeChangeDelta(root, 'demo', { 'relationships/bad.yaml': 'relationships: []\n? [unexpected, key]\n: value\n' });
   const result = builtExpected('--all');
   expect(result.status).toBe(1);
-  expect(result.stdout).toBe('');
-  expect(JSON.parse(result.stderr).issues).toContainEqual(expect.objectContaining({ code: 'UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD' }));
+  expect(JSON.parse(result.stdout).data).toBeUndefined();
+  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD' }));
 });
 
 it('retains a relationship tag warning when identity selection subsequently fails', async () => {
@@ -169,10 +169,8 @@ it('retains a relationship tag warning when identity selection subsequently fail
   for (const id of ['missing', 'item']) {
     const result = builtExpected(id);
     expect(result.status).toBe(1);
-    expect(result.stdout).toBe('');
-    expect(JSON.parse(result.stderr)).toMatchObject({
-      message: expect.stringContaining(id),
-      issues: [expect.objectContaining({ source: 'delta', code: 'TAG_RESOLVE_FAILED' })],
-    });
+    expect(JSON.parse(result.stdout).data).toBeUndefined();
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ source: 'delta', code: 'TAG_RESOLVE_FAILED' }));
+    expect(result.stdout).toContain(id);
   }
 });

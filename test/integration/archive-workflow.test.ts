@@ -23,14 +23,16 @@ function archiveProcess(cwd: string, name: string, phase: 'claim' | 'write') {
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
   const preload = new URL('../fixtures/archive-commit-barrier.fixture.mjs', import.meta.url).href;
   const child = fork(cli, ['archive', name, '--yes', '--json'], {
-    cwd, execArgv: ['--import', preload], stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+    cwd, execArgv: ['--import', preload], stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     env: { ...process.env, XIRANG_TEST_ARCHIVE_PAUSE: phase },
   });
+  let stdout = '';
+  child.stdout?.on('data', data => { stdout += data; });
   let stderr = '';
   child.stderr?.on('data', data => { stderr += data; });
-  const done = new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+  const done = new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     child.once('error', reject);
-    child.once('close', code => resolve({ code, stderr }));
+    child.once('close', code => resolve({ code, stdout, stderr }));
   });
   const paused = Promise.race([
     new Promise(resolve => child.once('message', resolve)),
@@ -68,7 +70,7 @@ describe('architecture archive workflow', () => {
 
     const delivered = await runCLI(['archive', name, '--yes', '--json'], { cwd: root });
     expect(delivered.exitCode).toBe(1);
-    expect(delivered.stderr).toContain('Cannot deliver a completely empty Change');
+    expect(delivered.stdout).toContain('Cannot deliver a completely empty Change');
     await expect(fs.access(path.join(root, '.xirang', 'changes', name))).resolves.toBeUndefined();
   });
 
@@ -100,7 +102,7 @@ describe('architecture archive workflow', () => {
       contender.child.send('continue');
       const refused = await contender.done;
       expect(refused.code).toBe(1);
-      expect(refused.stderr).toContain('An archive is in progress');
+      expect(refused.stdout).toContain('An archive is in progress');
       winner.child.send('continue');
       expect((await winner.done).code).toBe(0);
     } finally {
@@ -141,10 +143,10 @@ describe('architecture archive workflow', () => {
       expect(await running.paused).toBe('write');
       for (const [destination, flags] of [[delivered, []], [abandoned, ['--abandon']]] as const) {
         const { stdout } = await lookup('finished', ...flags);
-        expect(JSON.parse(stdout)).toEqual({ archive: path.relative(root, destination), alreadyArchived: true });
+        expect(JSON.parse(stdout).data).toEqual({ archive: path.relative(root, destination), alreadyArchived: true });
       }
       await expect(lookup('partial')).rejects.toMatchObject({
-        code: 1, stdout: '', stderr: expect.stringContaining('Archive is incomplete'),
+        code: 1, stderr: '', stdout: expect.stringContaining('Archive is incomplete'),
       });
       running.child.send('continue');
       expect((await running.done).code).toBe(0);

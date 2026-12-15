@@ -22,39 +22,39 @@ describe('Record results and diagnostics', () => {
     const payload = await input('payload.json', { schemaVersion: 4, context: 'build', entries: ['A', 'B', 'C'].map(identity => ({ identity, nature: 'normative', decision: 'accepted', content: `${identity} 第一行\n第二行` })) });
     const result = await runCLI(['record', 'create', 'design.md', '--from', payload, '--json'], { cwd: root });
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe('');
+    expect(JSON.parse(result.stdout)).toEqual({ success: true });
   }
-  it('reads selected complete entries and reports unknown entries on stderr', async () => {
+  it('reads selected complete entries and reports unknown entries in diagnostics', async () => {
     await create();
     const result = await runCLI(['record', 'show', 'design.md', '--entry', 'A', '--entry', 'C', '--json'], { cwd: root });
-    expect(JSON.parse(result.stdout)).toEqual({ filename: 'design.md', entries: ['A', 'C'].map(identity => ({ identity, nature: 'normative', decision: 'accepted', content: `${identity} 第一行\n第二行` })) });
+    expect(JSON.parse(result.stdout).data).toEqual({ filename: 'design.md', entries: ['A', 'C'].map(identity => ({ identity, nature: 'normative', decision: 'accepted', content: `${identity} 第一行\n第二行` })) });
     const failed = await runCLI(['record', 'show', 'design.md', '--entry', 'missing', '--json'], { cwd: root });
     expect(failed.exitCode).toBe(1);
-    expect(failed.stdout).toBe('');
-    expect(JSON.parse(failed.stderr).code).toBe('RECORD_ENTRY_NOT_FOUND');
+    expect(JSON.parse(failed.stdout).data).toBeUndefined();
+    expect(JSON.parse(failed.stdout).diagnostics[0].code).toBe('RECORD_ENTRY_NOT_FOUND');
   });
   it('updates silently, requests differences and renames by filename without versions', async () => {
     await create();
     const patch = await input('patch.json', { entries: { upsert: [{ identity: 'B', nature: 'normative', decision: 'accepted', content: 'Changed' }] } });
     const result = await runCLI(['record', 'update', 'design.md', '--from', patch, '--json'], { cwd: root });
-    expect(result).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(result).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
     const shown = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(shown.stdout).entries.map((e: {content: string}) => e.content)).toEqual(['A 第一行\n第二行', 'Changed', 'C 第一行\n第二行']);
+    expect(JSON.parse(shown.stdout).data.entries.map((e: {content: string}) => e.content)).toEqual(['A 第一行\n第二行', 'Changed', 'C 第一行\n第二行']);
     expect(shown.stdout).not.toMatch(/sourceVersion|explorationId|baseline/);
     const diff = await runCLI(['record', 'update', 'design.md', '--from', patch, '--diff', '--json'], { cwd: root });
-    expect(JSON.parse(diff.stdout).diff.entries.modified).toEqual([]);
-    expect(await runCLI(['record', 'validate', 'design.md', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-    expect(await runCLI(['record', 'rename', 'design.md', 'renamed.md', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(JSON.parse(diff.stdout).data.diff.entries.modified).toEqual([]);
+    expect(await runCLI(['record', 'validate', 'design.md', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
+    expect(await runCLI(['record', 'rename', 'design.md', 'renamed.md', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
     const listed = await runCLI(['record', 'list', '--json'], { cwd: root });
-    expect(JSON.parse(listed.stdout)).toEqual({ records: [{ filename: 'renamed.md', context: 'build' }] });
+    expect(JSON.parse(listed.stdout).data).toEqual({ records: [{ filename: 'renamed.md', context: 'build' }] });
   });
   it('returns a real empty list and rejects unsafe filenames without writes', async () => {
     const listed = await runCLI(['record', 'list', '--json'], { cwd: root });
-    expect(JSON.parse(listed.stdout)).toEqual({ records: [] });
+    expect(JSON.parse(listed.stdout).data).toEqual({ records: [] });
     const result = await runCLI(['record', 'show', '../outside.md', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
-    expect(result.stdout).toBe('');
-    expect(JSON.parse(result.stderr).message).toContain('filename');
+    expect(JSON.parse(result.stdout).data).toBeUndefined();
+    expect(JSON.parse(result.stdout).diagnostics[0].message).toContain('filename');
   });
 
   it.each(['create', 'update'])('omits unverified lines on YAML conversion failure during %s', async kind => {
@@ -63,7 +63,7 @@ describe('Record results and diagnostics', () => {
     await fs.writeFile(file, '%YAML 1.1\n---\nentries:\n  - identity: A\n    <<: 22\n');
     const result = await runCLI(['record', kind, 'design.md', '--from', file, '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
-    const { message, repair } = JSON.parse(result.stderr);
+    const { message, repair } = JSON.parse(result.stdout).diagnostics[0];
     expect(message).toContain(file + ': Merge sources');
     expect(repair.templatePath).toContain('record-' + kind + '.yaml');
   });
@@ -90,11 +90,11 @@ describe('Record results and diagnostics', () => {
     for (const json of [true, false]) {
       const result = await runCLI(['record', kind, kind === 'create' ? 'new.md' : 'design.md', '--from', file, ...(json ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(1);
-      expect(result.stderr).not.toContain('PRIVATE');
-      expect(result.stderr).toContain(file);
-      expect(result.stderr).toContain('decision');
-      expect(result.stderr).toContain('record-' + kind + '.yaml');
-      if (json) expect(Object.keys(JSON.parse(result.stderr).repair).sort()).toEqual(['agentPrompt', 'field', 'templatePath']);
+      expect(json ? result.stdout : result.stderr).not.toContain('PRIVATE');
+      expect(json ? result.stdout : result.stderr).toContain(file);
+      expect(json ? result.stdout : result.stderr).toContain('decision');
+      expect(json ? result.stdout : result.stderr).toContain('record-' + kind + '.yaml');
+      if (json) expect(Object.keys(JSON.parse(result.stdout).diagnostics[0].repair).sort()).toEqual(['agentPrompt', 'field', 'templatePath']);
     }
   });
 
@@ -108,7 +108,7 @@ describe('Record results and diagnostics', () => {
       for (const action of ['show', 'validate']) {
         const result = await runCLI(['record', action, 'design.md', '--json'], { cwd: root });
         expect(result.exitCode).toBe(1);
-        const { message, repair } = JSON.parse(result.stderr);
+        const { message, repair } = JSON.parse(result.stdout).diagnostics[0];
         expect(message).toContain('Missing Semantic Model baseline block');
         expect(repair).not.toHaveProperty('fragment');
         expect(repair.agentPrompt).toContain('xirang record repair');
@@ -127,18 +127,18 @@ describe('Record results and diagnostics', () => {
     await fs.writeFile(file, source);
     for (const args of [['show', 'design.md'], ['list'], ['validate', 'design.md'], ['update', 'design.md']]) {
       const result = await runCLI(['record', ...args, '--json'], { cwd: root });
-      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-      const { message, repair } = JSON.parse(result.stderr);
+      expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+      const { message, repair } = JSON.parse(result.stdout).diagnostics[0];
       expect(message).toContain('design.md:');
       expect(repair.field).toEqual(['entries', 0, 'decision']);
-      expect(result.stderr).not.toContain('keep this comment');
+      expect(result.stdout + result.stderr).not.toContain('keep this comment');
       expect(parseDesignRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
     }
     const missing = source.replace(line + '\r\n', '');
     await fs.writeFile(file, missing);
-    const { stderr } = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(stderr).repair.field).toEqual(['entries', 0, 'decision']);
-    expect(stderr).not.toContain('identity: B');
+    const { stdout } = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(JSON.parse(stdout).diagnostics[0].repair.field).toEqual(['entries', 0, 'decision']);
+    expect(stdout).not.toContain('identity: B');
     expect(await fs.readFile(file, 'utf8')).toBe(missing);
   });
 
@@ -160,8 +160,8 @@ describe('Record results and diagnostics', () => {
     await fs.writeFile(record, original.slice(0, start) + source + '\n' + original.slice(original.indexOf('<!--', start)));
     for (const args of [['create', 'other.md', '--from', file], ['show', 'design.md']]) {
       const result = await runCLI(['record', ...args, '--json'], { cwd: root });
-      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'DUPLICATE_IDENTITY', repair: { field: expect.arrayContaining([1, 'identity']) } });
-      expect(result.stderr).not.toContain('private');
+      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'DUPLICATE_IDENTITY', repair: { field: expect.arrayContaining([1, 'identity']) } });
+      expect(result.stdout + result.stderr).not.toContain('private');
     }
   });
 
@@ -170,9 +170,9 @@ describe('Record results and diagnostics', () => {
     const file = path.join(root, 'input.yaml');
     await fs.writeFile(file, 'entries:\n  - content: ' + value + '\n# private\n');
     const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
-    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(file),
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ message: expect.stringContaining(file),
       repair: { templatePath: expect.stringContaining('record-create.yaml') } });
-    expect(result.stderr).not.toContain('private');
+    expect(result.stdout + result.stderr).not.toContain('private');
   });
 
   it('isolates a mismatched collection inside a Record entry', async () => {
@@ -180,9 +180,9 @@ describe('Record results and diagnostics', () => {
     const file = path.join(root, 'input.yaml');
     await fs.writeFile(file, 'entries:\n  - {identity: example, nature: normative, content: private, decision: [pending}\n');
     const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
-    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':2'),
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ message: expect.stringContaining(':2'),
       repair: { templatePath: expect.stringContaining('record-create.yaml') } });
-    expect(result.stderr).not.toContain('private');
+    expect(result.stdout + result.stderr).not.toContain('private');
   });
 
   it('points to the second YAML document inside the Record payload', async () => {
@@ -194,8 +194,8 @@ describe('Record results and diagnostics', () => {
     const line = prefix.split('\n').length;
     await fs.writeFile(file, prefix + '---\n# personal\ncontext: private\n' + original.slice(offset));
     const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { templatePath: expect.any(String) } });
-    expect(result.stderr).not.toMatch(/private|personal/);
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { templatePath: expect.any(String) } });
+    expect(result.stdout + result.stderr).not.toMatch(/private|personal/);
   });
 
   it.each(['entity:', 'schemaVersion:', 'modelState:'])('retains invalid indentation before %s in a Record', async field => {
@@ -206,7 +206,7 @@ describe('Record results and diagnostics', () => {
     const prefix = original.slice(0, original.indexOf(field)).replaceAll('\n', '\r\n');
     await fs.writeFile(file, prefix + '\t' + original.slice(original.indexOf(field)));
     const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { location: { line, column: 1, offset: Buffer.byteLength(prefix) } } });
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ message: expect.stringContaining(':' + line + ':'), repair: { location: { line, column: 1, offset: Buffer.byteLength(prefix) } } });
   });
 
   it.each(['slug', 'explorationId'])('does not echo invalid Record metadata in %s', async field => {
@@ -215,8 +215,8 @@ describe('Record results and diagnostics', () => {
     const valid = await fs.readFile(file, 'utf8');
     await fs.writeFile(file, valid.replace('entity:', field + ': |\n  PRIVATE\n  other detail\nentity:'));
     const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_METADATA', repair: { field: [field] } });
-    expect(result.stderr).not.toMatch(/PRIVATE|other detail/);
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_METADATA', repair: { field: [field] } });
+    expect(result.stdout + result.stderr).not.toMatch(/PRIVATE|other detail/);
   });
 
   it('locates the repeated YAML key in Record input and metadata', async () => {
@@ -224,12 +224,12 @@ describe('Record results and diagnostics', () => {
     const file = path.join(root, 'input.yaml');
     await fs.writeFile(file, 'entries:\n  - decision: accepted\n    decision: private\n');
     const result = await runCLI(['record', 'create', 'other.md', '--from', file, '--json'], { cwd: root });
-    expect(JSON.parse(result.stderr)).toMatchObject({ message: expect.stringContaining(':3'), repair: { templatePath: expect.any(String) } });
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ message: expect.stringContaining(':3'), repair: { templatePath: expect.any(String) } });
     const record = path.join(root, '.xirang/records/design.md');
     await fs.writeFile(record, (await fs.readFile(record, 'utf8')).replace('entity:', 'entity: private\nentity:'));
     const read = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(read.stderr).repair.templatePath).toContain('record.md');
-    expect(read.stderr + result.stderr).not.toContain('private');
+    expect(JSON.parse(read.stdout).diagnostics[0].repair.templatePath).toContain('record.md');
+    expect(read.stderr + result.stdout + result.stderr).not.toContain('private');
   });
 
   it.each(['\n', '\r\n', '\r'])('reports a missing Record closing delimiter without guessing the payload boundary (%j)', eol => {
@@ -279,7 +279,7 @@ describe('Record results and diagnostics', () => {
           : field === 'clear' ? 'identity: x, clear: [' + fragment + ']' : fragment;
         await fs.writeFile(file, 'structure:\n  upsert:\n    ' + type + ': [{' + item + '}]\n');
         const result = await runCLI(['record', 'update', 'design.md', '--from', file, '--json'], { cwd: root });
-        expect.soft(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_PATCH', repair: { field: expect.arrayContaining([field]) } });
+        expect.soft(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_PATCH', repair: { field: expect.arrayContaining([field]) } });
         expect(await fs.readFile(record)).toEqual(before);
       }
     },
@@ -298,10 +298,10 @@ describe('Record results and diagnostics', () => {
     const text = await runCLI(args, { cwd: root });
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
-    expect.soft(text.stderr + json.stderr).not.toContain('PRIVATE');
+    expect.soft(text.stderr + json.stdout + json.stderr).not.toContain('PRIVATE');
     const field = op === 'update' ? ['entries', 'upsert', 0, '*prior'] : ['entries', 0, '*prior'];
     expect(text.stderr).toContain(JSON.stringify(field));
-    expect(JSON.parse(json.stderr).repair).toMatchObject({ field, templatePath: expect.any(String),
+    expect(JSON.parse(json.stdout).diagnostics[0].repair).toMatchObject({ field, templatePath: expect.any(String),
       location: { offset: Buffer.byteLength(source.slice(0, source.indexOf('*prior'))) } });
     expect(await fs.readFile(record)).toEqual(before);
     await expect(fs.stat(path.join(root, '.xirang/records/new.md'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -323,15 +323,15 @@ describe('Record results and diagnostics', () => {
     const json = await runCLI([...args, '--json'], { cwd: root });
     const field = ['structure', 'upsert', type, 0, 'clear', 1];
     for (const result of [text, json]) {
-      expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-      expect.soft(result.stderr).not.toMatch(/PRIVATE|second line/);
-      expect(result.stderr).toContain('undeclared field');
-      expect(result.stderr).toContain('record-update.yaml');
-      expect(result.stderr).toContain('xirang record update');
+      expect(result.exitCode).toBe(1);
+      expect.soft(result.stdout + result.stderr).not.toMatch(/PRIVATE|second line/);
+      expect(result.stdout + result.stderr).toContain('undeclared field');
+      expect(result.stdout + result.stderr).toContain('record-update.yaml');
+      expect(result.stdout + result.stderr).toContain('xirang record update');
     }
     expect(text.stderr).toContain(file + ':13:');
     expect(text.stderr).toContain(JSON.stringify(field));
-    expect(JSON.parse(json.stderr)).toMatchObject({ code: 'INVALID_PATCH', message: expect.stringContaining(file + ':13:'),
+    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_PATCH', message: expect.stringContaining(file + ':13:'),
       repair: { field, location: { line: 13, column: 26 } } });
     expect(await fs.readFile(record)).toEqual(before);
   });
@@ -342,30 +342,30 @@ describe('Record results and diagnostics', () => {
     const line = '      decision: invalid';
     await fs.writeFile(file, `entries:\n  upsert:\n    - identity: B\n      nature: normative\n${line}\n      content: new\n`);
     const invoke = (op: string) => runCLI(['record', op, 'design.md', '--from', file, '--json'], { cwd: root });
-    const update = JSON.parse((await invoke('update')).stderr);
+    const update = JSON.parse((await invoke('update')).stdout).diagnostics[0];
     expect(update.repair.field).toEqual(['entries', 'upsert', 0, 'decision']);
     expect(update.message).toContain(file + ':5');
     await fs.writeFile(file, 'entries:\n  remove: [unknown]\n');
-    expect(JSON.parse((await invoke('update')).stderr)).not.toHaveProperty('repair');
+    expect(JSON.parse((await invoke('update')).stdout).diagnostics[0]).not.toHaveProperty('repair');
     for (const source of ['context: build\nentries: [{content: private}]', 'entries: # private\n  - content: secret']) {
       await fs.writeFile(file, source);
       const missing = await invoke('create');
-      expect(JSON.parse(missing.stderr).repair.templatePath).toContain('record-create.yaml');
-      expect(missing.stderr).not.toMatch(/private|secret/);
+      expect(JSON.parse(missing.stdout).diagnostics[0].repair.templatePath).toContain('record-create.yaml');
+      expect(missing.stdout + missing.stderr).not.toMatch(/private|secret/);
     }
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: build\nentries:\n  - identity: A\n    nature: normative\n    content: keep # private');
     const missingDecision = await invoke('create');
-    expect(JSON.parse(missingDecision.stderr).repair).toMatchObject({ field: ['entries', 0, 'decision'] });
-    expect(missingDecision.stderr).not.toContain('private');
+    expect(JSON.parse(missingDecision.stdout).diagnostics[0].repair).toMatchObject({ field: ['entries', 0, 'decision'] });
+    expect(missingDecision.stdout + missingDecision.stderr).not.toContain('private');
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nentries: [\n');
-    const createError = JSON.parse((await invoke('create')).stderr);
+    const createError = JSON.parse((await invoke('create')).stdout).diagnostics[0];
     expect(createError.repair.templatePath).toContain('record-create.yaml');
     await fs.writeFile(file, 'entries: {one: # private-note\n');
     const brokenMap = await invoke('create');
-    expect(JSON.parse(brokenMap.stderr).repair).toMatchObject({ templatePath: expect.stringContaining('record-create.yaml') });
-    expect(brokenMap.stderr).not.toContain('private-note');
+    expect(JSON.parse(brokenMap.stdout).diagnostics[0].repair).toMatchObject({ templatePath: expect.stringContaining('record-create.yaml') });
+    expect(brokenMap.stdout + brokenMap.stderr).not.toContain('private-note');
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nstructure:\n  elements: [{identity: foo, kind: unknown}]\n');
-    const missingKind = JSON.parse((await invoke('create')).stderr);
+    const missingKind = JSON.parse((await invoke('create')).stdout).diagnostics[0];
     expect(missingKind.code).toBe('INVALID_STRUCTURE');
     expect(missingKind).not.toHaveProperty('repair');
   });
@@ -377,24 +377,24 @@ describe('Record results and diagnostics', () => {
     for (const [original, field] of [['entity: confirmed-design-record', 'entity: invalid'], ['objects: {}', 'objects: []']]) {
       await fs.writeFile(file, valid.replace(original, field + ' # private').replaceAll('\n', eol));
       const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-      expect(JSON.parse(result.stderr).repair.field).toContain(field.split(':')[0]);
-      expect(result.stderr).not.toContain('private');
+      expect(JSON.parse(result.stdout).diagnostics[0].repair.field).toContain(field.split(':')[0]);
+      expect(result.stdout + result.stderr).not.toContain('private');
     }
     for (const decision of ['decision:\n      - bad # private', '']) {
       const damaged = valid.replace('decision: accepted', decision);
       await fs.writeFile(file, damaged.replaceAll('\n', eol));
       const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-      const { repair } = JSON.parse(result.stderr);
+      const { repair } = JSON.parse(result.stdout).diagnostics[0];
       expect(repair.field).toEqual(['entries', 0, 'decision']);
-      expect(result.stderr).not.toContain('private');
+      expect(result.stdout + result.stderr).not.toContain('private');
     }
     const source = 'entries: {upsert: [{identity: A, nature: normative, decision: invalid, content: original}, {identity: B, content: private}]}';
     await fs.writeFile(file, valid);
     const patch = path.join(root, 'patch.yaml');
     await fs.writeFile(patch, source + eol);
     const result = await runCLI(['record', 'update', 'design.md', '--from', patch, '--json'], { cwd: root });
-    expect(JSON.parse(result.stderr).repair.field).toEqual(['entries', 'upsert', 0, 'decision']);
-    expect(result.stderr).not.toContain('private');
+    expect(JSON.parse(result.stdout).diagnostics[0].repair.field).toEqual(['entries', 'upsert', 0, 'decision']);
+    expect(result.stdout + result.stderr).not.toContain('private');
   });
 
   it('exposes exact bytes and digest for damaged UTF-8 but refuses unverifiable repair', async () => {
@@ -408,12 +408,12 @@ describe('Record results and diagnostics', () => {
     const repair = (...args: string[]) => runCLI(['record', 'repair', 'design.md', '--json', ...args], { cwd: root });
     const read = await repair();
     expect(read.exitCode).toBe(0);
-    expect(JSON.parse(read.stdout)).toEqual({ filename: 'design.md', source: bytes.toString('base64'), encoding: 'base64', digest });
+    expect(JSON.parse(read.stdout).data).toEqual({ filename: 'design.md', source: bytes.toString('base64'), encoding: 'base64', digest });
     const submit = () => repair('--from', candidate, '--digest', digest);
-    expect(JSON.parse((await submit()).stderr).code).toBe('UNVERIFIABLE_RECORD');
+    expect(JSON.parse((await submit()).stdout).diagnostics[0].code).toBe('UNVERIFIABLE_RECORD');
     expect(await fs.readFile(file)).toEqual(bytes);
     await fs.appendFile(file, 'changed');
-    expect(JSON.parse((await submit()).stderr).code).toBe('RECORD_SOURCE_CHANGED');
+    expect(JSON.parse((await submit()).stdout).diagnostics[0].code).toBe('RECORD_SOURCE_CHANGED');
   });
 
   it('repairs complete bound Markdown without refreshing drift or accepting changes to the design', async () => {
@@ -431,21 +431,21 @@ describe('Record results and diagnostics', () => {
     expect((await run('bind', name, '--change', 'example')).exitCode).toBe(0);
     const valid = await fs.readFile(file, 'utf8');
     const oldModel = await run('status', name);
-    expect(JSON.parse(oldModel.stdout).drift).toBe('fresh');
+    expect(JSON.parse(oldModel.stdout).data.drift).toBe('fresh');
     await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated' }));
     const drift = await run('status', name);
-    expect(JSON.parse(drift.stdout).drift).toBe('relevant-drift');
+    expect(JSON.parse(drift.stdout).data.drift).toBe('relevant-drift');
     const broken = valid.replace('schemaVersion: 4', 'schemaVersion: old').replaceAll('\n', '\r\n');
     await fs.writeFile(file, broken);
-    const { source, digest } = JSON.parse((await run('repair', name)).stdout);
+    const { source, digest } = JSON.parse((await run('repair', name)).stdout).data;
     expect(source).toBe(broken);
     const submit = async (candidate: string) => {
       const candidateFile = path.join(root, 'candidate.md');
       await fs.writeFile(candidateFile, candidate);
       return run('repair', name, '--digest', digest, '--from', candidateFile);
     };
-    expect(JSON.parse((await submit('entries: []')).stderr).repair.templatePath).toContain('record.md');
-    expect(JSON.parse((await submit(valid.replace('kind: project', 'kind: missing'))).stderr).code).toBe('INVALID_STRUCTURE');
+    expect(JSON.parse((await submit('entries: []')).stdout).diagnostics[0].repair.templatePath).toContain('record.md');
+    expect(JSON.parse((await submit(valid.replace('kind: project', 'kind: missing'))).stdout).diagnostics[0].code).toBe('INVALID_STRUCTURE');
     for (const [field, replacement] of [
       ['change: example\n', ''], ['decision: pending', 'decision: accepted'], ['decision: excluded', 'decision: pending'],
       ['content: keep', 'content: lost'], ['title: Project', 'title: Different'],
@@ -454,14 +454,14 @@ describe('Record results and diagnostics', () => {
       const candidate = valid.replace(field, replacement);
       expect(candidate).not.toBe(valid);
       const rejected = await submit(candidate);
-      expect(rejected).toMatchObject({ exitCode: 1, stdout: '' });
-      expect(JSON.parse(rejected.stderr).code).toBe('RECORD_REPAIR_CONFLICT');
+      expect(rejected).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(JSON.parse(rejected.stdout).diagnostics[0].code).toBe('RECORD_REPAIR_CONFLICT');
       expect(await fs.readFile(file, 'utf8')).toBe(broken);
     }
-    expect(await submit(valid)).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await submit(valid)).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
     expect(await fs.readFile(file, 'utf8')).toBe(valid);
     expect((await run('status', name)).stdout).toBe(drift.stdout);
-    expect(JSON.parse((await run('list')).stdout).records).toEqual([{ filename: name, context: 'change', change: 'example' }]);
-    expect(await run('repair', name)).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(JSON.parse((await run('list')).stdout).data.records).toEqual([{ filename: name, context: 'change', change: 'example' }]);
+    expect(await run('repair', name)).toMatchObject({ exitCode: 1, stderr: '' });
   });
 });

@@ -2,7 +2,11 @@
 
 The Xirang CLI (`xirang`) provides terminal commands for project setup, validation, status inspection, architecture browsing, and lifecycle management. These commands complement the managed workflow skills documented in [Workflow Skills And Architecture Commands](commands.md).
 
-Successful writes without a necessary result produce no stdout, including with `--json`. Queries retain requested empty data. Warnings and errors use stderr; JSON diagnostics are structured. Non-interactive commands omit progress and success decoration.
+By default, commands report requested data and necessary results on stdout, and diagnostics on stderr. A successful operation with neither is silent. Non-interactive commands omit progress and success decoration.
+
+**Breaking change for scripts:** for one-shot commands, parse the entire `--json` stdout once. The result is one object, even for argument errors and successful writes. A successful write without data or diagnostics returns `{"success":true}`. `success` is true exactly when the exit code is zero. Read the previous result (including arrays and empty values) from `data` and warnings and errors from `diagnostics`, not stderr. Each diagnostic has `level`, `code` and `message`; warnings and errors include `suggestion`. Read the diagnostic scope before relying on data returned with a failure. `arch outline` and `arch snapshot` accept `--format json` equivalently. The long-running `view` service still sends `{urls}` at startup and streams diagnostics on stderr.
+
+JSON mode never prompts, even in a terminal. Supply required arguments, obtain authorization before passing confirmation flags, and use files or pipes for commands that accept input.
 
 ## Summary
 
@@ -179,7 +183,7 @@ xirang list [options]
 |--------|-------------|
 | `--changes` | List Changes explicitly (default) |
 | `--sort <order>` | Sort by `recent` (default) or `name` |
-| `--json` | Output `{ changes: [...] }` with compiler-derived `title` and `deltaCount` |
+| `--json` | Output `data.changes` with compiler-derived `title` and `deltaCount` |
 | `--long` | Show title, Delta count, and task status |
 
 **Examples:**
@@ -238,7 +242,7 @@ xirang show [change-name] [options]
 | `--json` | Output the compiled Change view as JSON |
 | `--no-interactive` | Disable prompts |
 
-JSON output contains:
+On success, JSON `data` contains:
 
 | Field | Meaning |
 |-------|---------|
@@ -247,9 +251,8 @@ JSON output contains:
 | `valid` | Whether the Semantic Delta compiles to a valid Expected Semantic Model |
 | `summary` | Entity-level `total`, `ADDED`, `MODIFIED`, and `REMOVED` counts |
 | `entries` | Concise semantic differences keyed by entity kind and stable identity |
-| `diagnostics` | Structured compiler errors and warnings |
 
-When `valid` is false, treat `entries` only as failed-compilation context, not as a valid target state.
+Compiler warnings and errors appear in top-level `diagnostics`. Failed compilation exits nonzero and does not provide a usable target.
 
 **Examples:**
 
@@ -321,7 +324,7 @@ xirang validate --all --json
 xirang validate --all --strict --concurrency 12
 ```
 
-Validation always executes all applicable checks. With no issues, success is silent in text and JSON modes. Issues go to stderr; `--json` encodes them as structured diagnostics. Errors fail; `--strict` also fails on warnings. Add `--preview` for the semantic difference (summary and concise entries in JSON); no presentation artifact is persisted.
+With no issues, default validation is silent. `--all`, `--changes` and `--contracts` return `data.total`, `data.passed` and `data.failed` in JSON mode. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. `--preview` requests a semantic difference (`data.summary` and `data.entries` in JSON), available even when separate task checks fail. No presentation artifact is persisted.
 
 ---
 
@@ -339,7 +342,7 @@ xirang archive alternative-design --abandon
 - Delivery writes to `.xirang/changes/archive/YYYY-MM-DD-<change>/`. Pending goals or Required Corrections and invalid or unreadable task lists require confirmation. Before delivery, the Agent discloses incomplete artifacts, pending and skipped work, reasons and any missing full Review. The user authorizes delivery with outstanding gaps. The CLI preserves Quality as-is and does not require a Review record.
 - After a new delivery or abandonment, the CLI moves local Exchange material to `.xirang/exchange/archive/YYYY-MM-DD-<change>/` in the original checkout. A local failure produces a warning without reversing the formal archive.
 - `--abandon` moves the active Change unchanged to `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/` without validating or applying its Delta or touching implementation. It reports checked goals when present and asks for confirmation unless `--yes` is supplied.
-- Non-interactive calls require a Change name and, if confirmation is needed, `--yes`. Otherwise the command exits without writing. Success returns the archive path as text or `{ "archive": "<path>" }` in JSON mode; new archives that move bound Records also return `movedRecords` with their exact filenames. The delivery workflow uses this list and the pre-delivery Git state to commit byte-identical copies with the deletions of tracked paths bound to the Change. Retries against an existing archive also include `"alreadyArchived": true` in JSON mode or an “Already archived” notice on stderr in text mode. With `--json`, interactive prompts go to stderr as terminal text and diagnostics go to stderr as structured data. Apply later edits through a new Change.
+- Non-interactive calls require a Change name and, if confirmation is needed, `--yes`. Otherwise the command exits without writing. Success returns the archive path as text or `data.archive` in JSON mode; new archives that move bound Records also return the filenames in text or `data.movedRecords`. The delivery workflow uses this list and the pre-delivery Git state to commit byte-identical copies with the deletions of tracked paths bound to the Change. Retries against an existing archive also include `data.alreadyArchived: true` in JSON mode or an “Already archived” notice on stderr in text mode. Apply later edits through a new Change.
 - Only one Xirang archive can commit at a time in a workspace. Retry a competing call after the first one finishes. Archive does not overwrite an existing destination. Run Archive with exclusive access to the selected Change, the archive destination, and the Formal files it writes. Do not edit, move, or replace those paths from another program or command until Archive returns; Archive does not detect or coordinate external writers. If Archive reports an incomplete destination, inspect the workspace before retrying; it does not report partial output as a successful archive.
 - **Breaking:** standalone `xirang sync` and archive's `--no-sync`, `--no-validate`, and `--no-verify` are no longer accepted.
 
@@ -418,7 +421,7 @@ design.md: Missing required artifact: design
 tasks.md: Missing required artifact: tasks
 ```
 
-**Output (JSON):**
+**Status fields inside JSON `data`:**
 
 ```json
 {
@@ -635,10 +638,10 @@ xirang record bind design.md --change example --json
 xirang status --change example --json
 ```
 
-Binding sets ownership only: a Change can have several active Records, and each Record can belong to only one Change. `record list --json` includes `change` for bound Records. Updates and binding are silent on success; `record update --diff` returns the current update’s differences. Callers do not supply versions or hashes. Concurrent Xirang Record writers do not overwrite each other; retry `RECORD_WRITE_BUSY` once the other operation has finished. If releasing the lock fails, `RECORD_LOCK_CLEANUP` warns without replacing the operation result; remove the leftover lock only after verifying no writer is active. Concurrent writes from outside the CLI are not supported. Renaming preserves the binding. An explicitly authorized discard removes the active Record and its binding without creating an archive copy.
+Binding sets ownership only: a Change can have several active Records, and each Record can belong to only one Change. `record list --json` includes `change` for bound Records. Updates and binding are silent on success by default; `record update --diff` returns the current update’s differences. Callers do not supply versions or hashes. Concurrent Xirang Record writers do not overwrite each other; retry `RECORD_WRITE_BUSY` once the other operation has finished. If releasing the lock fails, `RECORD_LOCK_CLEANUP` warns without replacing the operation result; remove the leftover lock only after verifying no writer is active. Concurrent writes from outside the CLI are not supported. Renaming preserves the binding. An explicitly authorized discard removes the active Record and its binding without creating an archive copy.
 
-`status --change example --json` lists bound Records as `records` entries with a `filename` field. With no bindings the field is omitted. `--no-quality` leaves this list available. `--no-records` skips the list. Check model context changes with `record status`. Every Archive mode moves active bound Records unchanged.
+`status --change example --json` lists bound Records as `data.records` entries with a `filename` field. With no bindings the field is omitted. `--no-quality` leaves this list available. `--no-records` skips the list. Check model context changes with `record status`. Every Archive mode moves active bound Records unchanged.
 
 `xirang validate --change example --json` compares every confirmed structure field in every bound Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch validation applies the same checks.
 
-For Build, review the Candidate against the latest Build Record. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. It returns the necessary `reviewDigest` by default. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the Formal comparison does not affect it. Add `candidate validate --details --json` for comparison and inventory, or `candidate status --details --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `historyPath` and, when provenance was promoted, the cleanup status under `record`. If promotion fails, the diagnostic reports that no active Build Record was removed.
+For Build, review the Candidate against the latest Build Record. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. It returns the necessary `reviewDigest` by default. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the Formal comparison does not affect it. Add `candidate validate --details --json` for comparison and inventory, or `candidate status --details --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Build Record was removed.

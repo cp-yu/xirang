@@ -1,6 +1,6 @@
 import type { ChangeDiagnostic } from '../core/semantic-diff.js';
 
-export type ArchitectureIssue = Pick<ChangeDiagnostic, 'source' | 'line' | 'repair' | 'code' | 'message'> & { path?: string; element?: string };
+export type ArchitectureIssue = Pick<ChangeDiagnostic, 'source' | 'location' | 'line' | 'repair' | 'code' | 'message'> & { path?: string; element?: string };
 export interface ArchitectureValidationResult {
   success: boolean;
   errors: ArchitectureIssue[];
@@ -12,7 +12,7 @@ function toIssue(diagnostic: ChangeDiagnostic): ArchitectureIssue {
     code: diagnostic.code,
     message: diagnostic.message,
     ...(diagnostic.source && { source: diagnostic.source }),
-    ...((diagnostic.source || diagnostic.repair) && { path: diagnostic.path, line: diagnostic.line }),
+    path: diagnostic.path, line: diagnostic.line, location: diagnostic.location,
     ...(diagnostic.repair && { repair: diagnostic.repair }),
     ...(diagnostic.identity ? { element: diagnostic.identity } : {}),
   };

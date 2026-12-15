@@ -42,10 +42,7 @@ describe('explore template integration', () => {
   it('includes the shared model, decomposition and test protocols', () => {
     for (const command of [
       'xirang arch outline --format markdown',
-      'xirang arch query <identity> --json',
-      'xirang arch snapshot --format json',
       'xirang config project --read decomposition',
-      'xirang record list --json',
     ]) expect(template).toContain(command);
     expect(template).not.toContain('xirang-decomposition-use.md');
     expect(template).toContain('--contract');

@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 一次性命令统一交付业务结果、诊断和退出状态，迁移通用程序消费方。
+- [x] G1: 一次性命令统一交付业务结果、诊断和退出状态，迁移通用程序消费方。
   - Contract: `cli` / Section "统一结果与诊断通道"
   - Contract: `cli` / Section "保持非交互输出简洁"
   - Contract: `cli` / Section "Key Acceptance Cases"
@@ -8,7 +8,7 @@
   - Contract: `cli` / Section "诊断与下一步行动"
   - Verify: 连续调用、参数失败、早退和带警告的大结果均不串流或截断，JSON 可一次解析且成败与退出码一致；无业务结果与有效空查询可区分，终端不隐式授权，管道负载不被禁用。仓库脚本能消费新结果，长驻服务的地址和后续诊断时机不变。
 
-- [ ] G2: 配置和工作区操作提供可行动的诊断并保护用户决定。
+- [x] G2: 配置和工作区操作提供可行动的诊断并保护用户决定。
   - Contract: `cli` / Section "配置发现与只读检查"
   - Contract: `project-tooling-configuration` / Section "Business Logic"
   - Contract: `workspace-init-update` / Section "Business Logic"
@@ -26,7 +26,7 @@
   - Contract: `global-config` / Section "Key Acceptance Cases"
   - Verify: 对同一非法配置的普通加载与详细检查都保留可确认的值和处理依据。安装、迁移、重置或编辑缺前提时无待授权写入；必要引导不被静默规则吞掉，跨平台结果一致。
 
-- [ ] G3: 校验能区分实际检查结果、来源缺口与可用预览。
+- [x] G3: 校验能区分实际检查结果、来源缺口与可用预览。
   - Contract: `deterministic-operations` / Section "通过 Validation 呈现 Change 差异"
   - Contract: `deterministic-operations` / Section "使用 Verb-first CLI 与 Element Contract 术语"
   - Contract: `validation-commands` / Section "Business Logic"
@@ -35,7 +35,7 @@
   - Contract: `validation-commands` / Section "Key Acceptance Cases"
   - Verify: 长正文不再独自产生诊断，真实格式错误仍能定位；统计不会因未发现对象或多条诊断失真，任务读取失败仍交付已算出的显式预览及失败范围。仅跳过目标提供引用时，覆盖事实相同而严格与普通模式的退出结果不同。
 
-- [ ] G4: 直接阅读与程序查询都能取得选定的模型信息。
+- [x] G4: 直接阅读与程序查询都能取得选定的模型信息。
   - Contract: `deterministic-operations` / Section "对模型和 Change 提供结构化操作"
   - Contract: `arch-search` / Section "Scope and Non-goals"
   - Contract: `arch-search` / Section "Business Logic"
@@ -75,7 +75,7 @@
   - Contract: `arch-snapshot` / Section "snapshot SHALL 只处理 Formal Semantic Model"
   - Verify: 搜索、层级、影响、完整骨架及按身份读取的边界不变；旧的裸 JSON 和 FQN 专属检索不再出现。默认可辨认契约格式，空结果与损坏来源不同，相关旧条款的有效承诺在新规格中可追溯。
 
-- [ ] G5: 模型校验与删除规划按现行身份及目标范围交付结果。
+- [x] G5: 模型校验与删除规划按现行身份及目标范围交付结果。
   - Contract: `arch-validate` / Section "Scope and Non-goals"
   - Contract: `arch-validate` / Section "Business Logic"
   - Contract: `arch-validate` / Section "Edge Cases and Exception Handling"
@@ -92,7 +92,7 @@
   - Contract: `arch-plan-remove` / Section "Removal planning output contract"
   - Verify: 不接受旧差量路径参数或 FQN 别名，JSON 诊断不再分流。未解决依赖不是调用失败，真实编译错误仍可定位；现行只读边界和迁移后的校验案例保持。
 
-- [ ] G6: 让 Change 进度、展示与期望模型投影准确支持后续决策。
+- [x] G6: 让 Change 进度、展示与期望模型投影准确支持后续决策。
   - Contract: `deterministic-operations` / Section "通过 Show 与 List 呈现 Change 编译结果"
   - Contract: `artifact-workflow-commands` / Section "Business Logic"
   - Contract: `list-command` / Section "Business Logic"
@@ -116,7 +116,7 @@
   - Contract: `expected-command` / Section "文本与 JSON 输出"
   - Verify: 列表、制品依赖、任务与质量事实能分别判读。旧裸结果和 JSON 模式的人工选择不再出现；失效目标不冒充有效投影，原有索引、选择读取、差异与业务边界仍成立。
 
-- [ ] G7: Neovim 审阅、异步刷新与写回按统一回执工作。
+- [x] G7: Neovim 审阅、异步刷新与写回按统一回执工作。
   - Contract: `cli` / Section "提供 Neovim Change 审阅投影"
   - Contract: `cli` / Section "写回 Neovim 的目标模型微调"
   - Contract: `neovim` / Section "Scope and Non-goals"
@@ -129,7 +129,7 @@
   - Contract: `neovim` / Section "保存 Expected Semantic Model 微调"
   - Verify: 不再把空 stdout 当作 JSON 保存成功或从独立错误流拼装结果；保留忽略字段、有效编辑与失败草稿，旧请求不能覆盖新状态。迁移后源文件导航、完整对比及原子写入保护仍成立。
 
-- [ ] G8: 记录和 Candidate 操作准确交付差异、凭据及清理结果。
+- [x] G8: 记录和 Candidate 操作准确交付差异、凭据及清理结果。
   - Contract: `deterministic-operations` / Section "提供稳定 Record JSON Contract"
   - Contract: `design-record-operations` / Section "Business Logic"
   - Contract: `design-record-operations` / Section "Key Acceptance Cases"
@@ -144,14 +144,14 @@
   - Contract: `candidate-commands` / Section "Candidate promotion SHALL 保留 history 并原子替换 formal source"
   - Verify: 不再依赖静默的 JSON 成功或独立诊断流。详细比较和实际清理状态可取得，管道输入与合法空操作可区分，故障时不泄露不可用摘要；既有来源、摘要和恢复保证不变。
 
-- [ ] G9: 保留 Quality 和工作区委派的真实结果、输入与分类失败。
+- [x] G9: 保留 Quality 和工作区委派的真实结果、输入与分类失败。
   - Contract: `quality-cli-gate` / Section "统一输出与诊断结构"
   - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
   - Contract: `workspace-commands` / Section "Business Logic"
   - Contract: `workspace-commands` / Section "Key Acceptance Cases"
   - Verify: 路径数组、委派上下文、历史和 1/2 类失败可区分，提前局部评价仍仅接受受审提交中已完成的目标，普通评价不被合法待办阻断。
 
-- [ ] G10: 让归档和工作树交接依据实际移动与授权事实。
+- [x] G10: 让归档和工作树交接依据实际移动与授权事实。
   - Contract: `change-archive` / Section "Business Logic"
   - Contract: `change-archive` / Section "Key Acceptance Cases"
   - Contract: `archive-role` / Section "通过 CLI 编排 Closure"
@@ -160,7 +160,7 @@
   - Contract: `branch-isolation` / Section "Worktree 方法"
   - Verify: 无授权时不归档。新封存、只查询已有位置和封存后清理告警不会混淆，直接阅读可精确识别本次移动记录，隔离和提交不误含其他工作。
 
-- [ ] G11: 补全生成、安装及卸载遵守输出与确认边界。
+- [x] G11: 补全生成、安装及卸载遵守输出与确认边界。
   - Contract: `completion-command` / Section "Scope and Non-goals"
   - Contract: `completion-command` / Section "Business Logic"
   - Contract: `completion-command` / Section "Edge Cases and Exception Handling"
@@ -182,7 +182,7 @@
   - Contract: `completion-command` / Section "Command Registry"
   - Verify: 脚本可重定向，JSON 不再裸返脚本或发起卸载提示。不出现旧规格的安装确认参数和重复安装询问；四种 shell 的动态建议、备份更新、受管清理及原生交互保持。
 
-- [ ] G12: 使内置工作面按用途选择输出，覆盖各阶段、共享指导及命令说明。
+- [x] G12: 使内置工作面按用途选择输出，覆盖各阶段、共享指导及命令说明。
   - Contract: `agent-workbench-projection` / Section "Business Logic"
   - Contract: `references-home` / Section "Business Logic"
   - Contract: `skill-generation` / Section "Business Logic"
@@ -195,7 +195,7 @@
   - Contract: `command-reference-consistency` / Section "Active command references match the current CLI surface"
   - Verify: 默认读取可支撑实际工作流，程序读取保留结构化入口，信息范围选项和提升后校验条件不变。一次性核对交付清单、引用关系和新旧调用边界，无多份完整规则或无关文件改动。
 
-- [ ] G13: 让配置与覆盖警告的处置符合当前承诺、授权和阶段职责。
+- [x] G13: 让配置与覆盖警告的处置符合当前承诺、授权和阶段职责。
   - Contract: `agent` / Section "按用户意图修改项目配置"
   - Contract: `agent` / Section "按授权修复表达"
   - Contract: `agent` / Section "Key Acceptance Cases"

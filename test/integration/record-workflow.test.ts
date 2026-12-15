@@ -16,13 +16,11 @@ async function workspace() {
 function run(root: string, args: string[], status = 0): any {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', XIRANG_INTERACTIVE: '0' } });
   expect(result.status, result.stderr || result.stdout).toBe(status);
-  if (status !== 0) {
-    expect(result.stdout).toBe('');
-    return JSON.parse(result.stderr);
-  }
-  expect(result.stderr).toBe('');
   if (!args.includes('--json')) return result.stdout;
-  return result.stdout ? JSON.parse(result.stdout) : undefined;
+  expect(result.stderr).toBe('');
+  const response = JSON.parse(result.stdout);
+  expect(response.success).toBe(status === 0);
+  return status ? response : response.data;
 }
 async function input(root: string, name: string, data: unknown) {
   const file = path.join(root, name);
@@ -82,7 +80,7 @@ describe('built Record CLI workflow', () => {
           { cwd: root, input: candidate, encoding: 'utf8' });
         expect(result.status).toBe(1);
         expect(await fs.readFile(file, 'utf8')).toBe(broken);
-        expect(json ? JSON.parse(result.stderr).message : result.stderr).toContain(origin + ':' + line + ':');
+        expect(json ? JSON.parse(result.stdout).diagnostics[0].message : result.stderr).toContain(origin + ':' + line + ':');
       }
     }
   }, 30000);
@@ -94,10 +92,10 @@ describe('built Record CLI workflow', () => {
     ] });
     const managed = path.join(root, '.xirang');
     async function expectRejected() {
-      expect(run(root, ['arch', 'search', 'unmatched', '--json'], 1).message).toContain('MISSING_WORKSPACE');
-      expect(run(root, ['record', 'create', 'intent.md', '--from', payload, '--json'], 1).code).toBe('SEMANTIC_MODEL_MISSING');
+      expect(run(root, ['arch', 'search', 'unmatched', '--json'], 1).diagnostics[0].code).toBe('MISSING_WORKSPACE');
+      expect(run(root, ['record', 'create', 'intent.md', '--from', payload, '--json'], 1).diagnostics[0].code).toBe('SEMANTIC_MODEL_MISSING');
       for (const from of ['clean', 'current']) {
-        expect(run(root, ['candidate', 'init', '--from', from, '--json'], 1).message).toMatch(/xirang setup/);
+        expect(run(root, ['candidate', 'init', '--from', from, '--json'], 1).diagnostics[0].message).toMatch(/xirang setup/);
       }
       const created = spawnSync(process.execPath, [cli, 'new', 'change', 'first-model'], { cwd: root, encoding: 'utf8' });
       expect(created.status).toBe(1);
@@ -153,7 +151,7 @@ describe('built Record CLI workflow', () => {
 
     expect(run(root, ['__complete', 'contracts'])).toBe('');
     for (const command of [['init', '--from', 'clean'], ['promote', '--digest', '0'.repeat(64)], ['status']]) {
-      expect(run(root, ['candidate', ...command, '--json'], 1).message).toContain('MISSING_WORKSPACE');
+      expect(run(root, ['candidate', ...command, '--json'], 1).diagnostics[0].code).toBe('MISSING_WORKSPACE');
       expect(await fs.readFile(pendingFile, 'utf8')).toBe('unchanged');
     }
     expect(run(root, ['candidate', 'validate', '--json'], 1).diagnostics).toMatchObject([{ code: 'MISSING_WORKSPACE' }]);
@@ -179,7 +177,7 @@ describe('built Record CLI workflow', () => {
       await fs.rename(path.join(root, 'original-views'), views);
     }
     expect(run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
-    expect(run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1).message).toContain('digest mismatch');
+    expect(run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1).diagnostics[0].message).toContain('digest mismatch');
     await expect(fs.lstat(pending)).rejects.toMatchObject({ code: 'ENOENT' });
   }, 25_000);
 
@@ -224,21 +222,21 @@ describe('built Record CLI workflow', () => {
       expect(rejectedCreation.stderr).toContain(code);
       await expect(fs.lstat(path.join(root, '.xirang', 'changes', 'reject-before-write'))).rejects.toMatchObject({ code: 'ENOENT' });
       const search = run(root, ['arch', 'search', 'unmatched', '--json'], 1);
-      expect(search.message).toContain(code);
-      expect(search.message).not.toContain('MISSING_FORMAL_MODEL');
+      expect(search.diagnostics[0].code).toContain(code);
+      expect(search.diagnostics[0].code).not.toContain('MISSING_FORMAL_MODEL');
       const withoutRecords = run(root, ['status', '--change', name, '--no-records', '--json']);
       expect(withoutRecords.targetSource).toBeUndefined();
       const result = run(root, ['candidate', 'validate', '--json'], 1);
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code, source: 'formal' }));
       expect(result.reviewDigest).toBeUndefined();
-      expect(run(root, ['candidate', 'promote', '--digest', reviewDigest, '--json'], 1).message).toContain(code);
+      expect(run(root, ['candidate', 'promote', '--digest', reviewDigest, '--json'], 1).diagnostics[0].code).toBe(code);
       const changeResult = spawnSync(process.execPath, [cli, 'arch', 'validate', '--change', name, '--json'], { cwd: root, encoding: 'utf8' });
       expect(changeResult.status).toBe(1);
       expect(changeResult.stdout + changeResult.stderr).toContain(code);
-      expect(run(root, ['record', 'create', 'new.md', '--from', payload, '--json'], 1)).toMatchObject({
+      expect(run(root, ['record', 'create', 'new.md', '--from', payload, '--json'], 1).diagnostics[0]).toMatchObject({
         code: 'SEMANTIC_MODEL_INVALID', message: expect.stringContaining(code),
       });
-      expect(run(root, ['record', 'status', file, '--json'], 1).message).toContain(code);
+      expect(run(root, ['record', 'status', file, '--json'], 1).diagnostics[0].message).toContain(code);
       expect(run(root, ['status', '--change', name, '--json']).records).toEqual([{ filename: file }]);
       expect(await fs.readFile(path.join(root, '.xirang/records', file))).toEqual(before);
       await expect(fs.lstat(path.join(root, '.xirang/records/new.md'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -260,8 +258,8 @@ describe('built Record CLI workflow', () => {
     ]) {
       const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8' });
       expect.soft(result.status, args.join(' ')).toBe(1);
-      expect.soft(result.stdout, args.join(' ')).toBe('');
-      expect.soft(result.stderr, args.join(' ')).toContain('UNDECLARED_ELEMENT_KIND');
+      expect.soft(args.includes('--json') ? result.stderr : result.stdout, args.join(' ')).toBe('');
+      expect.soft(args.includes('--json') ? result.stdout : result.stderr, args.join(' ')).toContain('UNDECLARED_ELEMENT_KIND');
     }
     await expect(fs.lstat(output)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.lstat(path.join(managed, 'candidate'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -298,8 +296,8 @@ describe('built Record CLI workflow', () => {
     expect(details.reviewDigest).toBe(validation.reviewDigest);
     expect(details.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
     const rejected = run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1);
-    expect(rejected.message).toMatch(/digest mismatch/i);
-    expect(rejected.message).toMatch(/no active Build Record was removed/i);
+    expect(rejected.diagnostics[0].message).toMatch(/digest mismatch/i);
+    expect(rejected.diagnostics[0].message).toMatch(/no active Build Record was removed/i);
     expect(await fs.readFile(source)).toEqual(bytes);
     const promotion = run(root, ['candidate', 'promote', '--digest', validation.reviewDigest, '--json']);
     expect(promotion.record).toEqual({ filename, status: 'removed' });
@@ -320,7 +318,7 @@ describe('built Record CLI workflow', () => {
     expect(run(root, ['arch', 'snapshot', '--json'])).toMatchObject({ elements: [] });
     run(root, ['arch', 'validate', '--json']);
     for (const args of [['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found']]) {
-      expect(run(root, ['arch', ...args, '--json'], 1).message).toMatch(/not found|not exist/i);
+      expect(run(root, ['arch', ...args, '--json'], 1).diagnostics[0].message).toMatch(/not found|not exist/i);
     }
     const name = 'first-model';
     const id = 'usbipd-auto';
@@ -383,8 +381,8 @@ describe('built Record CLI workflow', () => {
     const deliver = (change: string) => spawnSync(process.execPath, [cli, 'archive', change, '--yes', '--json'], { cwd: root, encoding: 'utf8' });
     const archived = deliver(name);
     expect(archived.status, archived.stderr).toBe(0);
-    expect(JSON.parse(archived.stdout)).toMatchObject({ movedRecords: [filename] });
-    expect(JSON.parse(archived.stdout)).not.toHaveProperty('archiveCommit');
+    expect(JSON.parse(archived.stdout).data).toMatchObject({ movedRecords: [filename] });
+    expect(JSON.parse(archived.stdout).data).not.toHaveProperty('archiveCommit');
     git('add', '-A', '--', '.xirang');
     git('commit', '-m', 'Deliver first model');
     const snapshot = run(root, ['arch', 'outline', '--json']);
@@ -422,7 +420,7 @@ describe('built Record CLI workflow', () => {
     run(root, ['record', 'create', filename, '--from', payload, '--json']);
     await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Concurrent definition.' }));
     expect(run(root, ['record', 'status', filename, '--json'])).toMatchObject({ drift: 'relevant-drift', changed: expect.arrayContaining(['element:root']) });
-    expect(run(root, ['record', 'validate', filename, '--json'], 1).code).toBe('INVALID_RECORD');
+    expect(run(root, ['record', 'validate', filename, '--json'], 1).diagnostics[0].code).toBe('INVALID_RECORD');
     const patch = await input(root, 'patch.json', { entries: { upsert: entries } });
     expect(run(root, ['record', 'update', filename, '--from', patch, '--json'])).toBeUndefined();
     expect(run(root, ['record', 'status', filename, '--json']).drift).toBe('fresh');
@@ -588,7 +586,7 @@ describe('built Record CLI workflow', () => {
     const archive = spawnSync(process.execPath, [cli, 'archive', change, '--yes', '--json'], { cwd: destination, encoding: 'utf8' });
     expect(archive.status, archive.stderr).toBe(0);
     expect(archive.stderr).toBe('');
-    const result = JSON.parse(archive.stdout);
+    const result = JSON.parse(archive.stdout).data;
     expect(result.movedRecords).toEqual([mode === 'renamed-after' ? renamedName : filename, ignored]);
     const normalizeText = (text: string) => text.replaceAll('\r\n', '\n');
     const archivedBaseline = new Map<string, string>();
@@ -732,7 +730,7 @@ describe('built Record CLI workflow', () => {
     const file = path.join(records, 'old.md');
     const unsupported = '---\nentity: confirmed-design-record\nsemanticModelFingerprint: ' + 'f'.repeat(64) + '\n---\nschemaVersion: 3\n';
     await fs.writeFile(file, unsupported);
-    expect(run(root, ['record', 'list', '--json'], 1).code).toBeTruthy();
+    expect(run(root, ['record', 'list', '--json'], 1).diagnostics[0].code).toBeTruthy();
     expect(await fs.readFile(file, 'utf8')).toBe(unsupported);
   });
 });

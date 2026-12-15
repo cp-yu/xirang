@@ -1,10 +1,10 @@
 import { isImplementationFirst, readChangeTasks } from '../core/change-plan.js';
 import path from 'node:path';
 import {
-  formatTaskIssue, validateTaskStructure,
+  validateTaskStructure,
   type TaskStructureIssue, type TaskStructureValidation,
 } from '../core/parsers/task-structure.js';
-import { diagnostic } from './output.js';
+import { diagnostic, reportDiagnostic } from './output.js';
 
 export interface TaskProgress {
   total: number;
@@ -20,10 +20,7 @@ export function taskProgress(tasks: TaskStructureValidation['goals']): TaskProgr
 }
 
 export function reportTaskIssue(change: string, issue: TaskStructureIssue, json: boolean): void {
-  if (json) {
-    const { code, line, message, repair } = issue;
-    console.error(JSON.stringify({ code, change, path: 'tasks.md', line, message, repair }));
-  } else console.error(`${change}: ${formatTaskIssue(issue)}`);
+  reportDiagnostic({ ...issue, change, path: 'tasks.md' }, json);
 }
 
 export async function getTaskProgressForChange(changesDir: string, changeName: string, json = false) {

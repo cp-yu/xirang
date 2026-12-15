@@ -48,8 +48,8 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source);
     const result = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toHaveProperty('featureFlags');
-    const diagnostics = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(JSON.parse(result.stdout).data).toHaveProperty('featureFlags');
+    const diagnostics = JSON.parse(result.stdout).diagnostics;
     expect(diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining(warning) }));
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
@@ -109,7 +109,7 @@ describe('config command integration', () => {
     for (const name of ['reassessment.md', 'opt-reassessment.md']) fs.unlinkSync(path.join(dir, 'references', 'quality', name));
     const report = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(report.exitCode).toBe(1);
-    const missing = report.stderr.trim().split('\n').map(line => JSON.parse(line)).filter(issue => issue.code === 'CONFIG_REFERENCE_UNREADABLE');
+    const missing = JSON.parse(report.stdout).diagnostics.filter(issue => issue.code === 'CONFIG_REFERENCE_UNREADABLE');
     for (const field of ['reassessment', 'optReassessment']) {
       expect(missing).toContainEqual(expect.objectContaining({ field }));
       expect(await read(field)).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
@@ -122,9 +122,9 @@ describe('config command integration', () => {
     const source = stringify({ reassessment: '../invalid', optReassessment: 'rules\\invalid.md', hooks: { 'seal.before': ['Old'], 'apply.after': ['New'] } });
     fs.writeFileSync(config, source);
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
-    const values = JSON.parse(result.stdout);
+    const values = JSON.parse(result.stdout).data;
     expect(values.hooks).toEqual({ 'apply.after': ['New'] });
-    expect(result.stderr).toContain('seal.before');
+    expect(result.stdout).toContain('seal.before');
     for (const field of ['reassessment', 'optReassessment']) {
       expect(values).not.toHaveProperty(field);
       expect(await runCLI(['config', 'project', '--read', field], { cwd: tempDir })).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('stop-dependent-work') });
@@ -162,23 +162,23 @@ describe('config command integration', () => {
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
     const selected = await runCLI(['config', 'project', '--select', 'hooks.explore.before', '--json'], { cwd: tempDir });
     expect(selected.exitCode).toBe(0);
-    expect(JSON.parse(selected.stdout)).toEqual({ hooks: { 'explore.before': ['One question\nKeep <content>'] } });
-    const warnings = selected.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(JSON.parse(selected.stdout).data).toEqual({ hooks: { 'explore.before': ['One question\nKeep <content>'] } });
+    const warnings = JSON.parse(selected.stdout).diagnostics;
     for (const field of ['hooks.planner.before', 'hooks.apply.before']) {
       expect(warnings).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field) }));
     }
 
     const combined = await runCLI(['config', 'project', '--select', 'hooks.apply.before', '--select', 'hooks.design.before', '--json'], { cwd: tempDir });
-    expect(JSON.parse(combined.stdout)).toEqual({ hooks: { 'apply.before': ['Scope'], 'design.before': ['Artifact rule'] } });
+    expect(JSON.parse(combined.stdout).data).toEqual({ hooks: { 'apply.before': ['Scope'], 'design.before': ['Artifact rule'] } });
     const empty = await runCLI(['config', 'project', '--select', 'hooks.snack.before', '--json'], { cwd: tempDir });
-    expect(JSON.parse(empty.stdout)).toEqual({ hooks: { 'snack.before': [] } });
+    expect(JSON.parse(empty.stdout).data).toEqual({ hooks: { 'snack.before': [] } });
     const bad = await runCLI(['config', 'project', '--select', 'hooks.planner.before', '--json'], { cwd: tempDir });
     expect(bad.exitCode).not.toBe(0);
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).effective.hooks).toEqual({ 'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'snack.before': [], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'], 'design.before': ['Artifact rule'] });
-    const fields = checked.stderr.trim().split('\n').map(line => JSON.parse(line).field);
+    expect(JSON.parse(checked.stdout).data.effective.hooks).toEqual({ 'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'snack.before': [], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'], 'design.before': ['Artifact rule'] });
+    const fields = JSON.parse(checked.stdout).diagnostics.map(issue => issue.field);
     expect(fields).toEqual(expect.arrayContaining(['hooks.planner.before', 'hooks.apply.before.1', 'hooks.apply.before.2']));
     expect(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8')).toBe(source);
   });
@@ -197,8 +197,8 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source);
     const result = await runCLI(['config', 'project', '--select', 'hooks', '--select', 'context', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ hooks: expected ?? {}, context: 'Shared context' });
-    const diagnostics = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(JSON.parse(result.stdout).data).toEqual({ hooks: expected ?? {}, context: 'Shared context' });
+    const diagnostics = JSON.parse(result.stdout).diagnostics;
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field as string) }));
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
@@ -213,10 +213,10 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
-    const report = JSON.parse(result.stdout);
+    const report = JSON.parse(result.stdout).data;
     expect(report.path).toBe(path.join(dir, 'config.yaml'));
     expect(report.ignoredPaths).toEqual([path.join(dir, 'config.yml')]);
-    const errors = result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line));
+    const errors = JSON.parse(result.stdout).diagnostics;
     expect(errors).toEqual(expect.arrayContaining([
       expect.objectContaining({ field: 'apply.defaultIsolaton', severity: 'error' }),
       expect.objectContaining({ field: 'hooks.unknown', severity: 'error' }),
@@ -235,16 +235,16 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    const report = JSON.parse(result.stdout);
+    const report = JSON.parse(result.stdout).data;
     expect(report.effective).not.toHaveProperty('optimization');
     expect(report.effective.context).toBe('URL <x> & "quoted"\nline');
     expect(report.fields).toEqual(expect.arrayContaining([
       expect.objectContaining({ path: 'context', source: 'explicit' }),
       expect.objectContaining({ path: 'git.isolation', source: 'default', value: 'ask' }),
     ]));
-    expect(result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line))).toContainEqual(expect.objectContaining({ field: 'optimization.enabled', severity: 'warning' }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ field: 'optimization.enabled', severity: 'warning' }));
     const selected = await runCLI(['config', 'project', '--select', 'hooks.semantic-delta.before', '--json'], { cwd: tempDir });
-    expect(JSON.parse(selected.stdout)).toEqual({ hooks: { 'semantic-delta.before': ['A < B\nsecond line'] } });
+    expect(JSON.parse(selected.stdout).data).toEqual({ hooks: { 'semantic-delta.before': ['A < B\nsecond line'] } });
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -262,9 +262,9 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
-    const report = JSON.parse(result.stdout);
+    const report = JSON.parse(result.stdout).data;
     expect(report.valid).toBe(false);
-    const errors = result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line));
+    const errors = JSON.parse(result.stdout).diagnostics;
     expect(errors).toContainEqual(expect.objectContaining({ code, severity: 'error' }));
     expect(errors.filter(issue => issue.repair)).toHaveLength(source === undefined ? 0 : 1);
     const reportedPath = path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
@@ -289,7 +289,7 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source + '\n');
     for (const command of ['project', 'check']) {
       const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-      const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+      const issues = JSON.parse(result.stdout).diagnostics;
       const issue = issues.find(item => item.repair);
       expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('project.yaml') });
       const text = await runCLI(['config', command], { cwd: tempDir });
@@ -311,7 +311,7 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source + '\n');
     for (const command of ['project', 'check']) {
       const result = await runCLI(['config', command, '--json'], { cwd: tempDir });
-      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'CONFIG_UNREADABLE',
+      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'CONFIG_UNREADABLE',
         message: expect.stringContaining('line ' + line), repair: { templatePath: expect.stringContaining('project.yaml'),
           location: { line, column: prefix.split('\n').at(-1)!.length + 1, offset: Buffer.byteLength(prefix) } } });
       expect(result.stderr).not.toContain('private');
@@ -330,11 +330,11 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
-    const report = JSON.parse(result.stdout);
+    const report = JSON.parse(result.stdout).data;
     expect(report).toMatchObject({ checkable: false, valid: false });
     expect(report).not.toHaveProperty('effective');
     expect(report.fields.find((field: { path: string }) => field.path === 'decomposition')).not.toHaveProperty('value');
-    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues.map(issue => issue.code)).toEqual(['CONFIG_UNREADABLE']);
     const { repair } = issues[0];
     expect(repair.templatePath).toContain('project.yaml');
@@ -343,8 +343,8 @@ describe('config command integration', () => {
     expect(result.stderr).not.toContain('xirang-semantic-refinement.md');
     expect(result.stderr).not.toContain('private');
     const query = await runCLI(['config', 'project', '--select', 'context', '--json'], { cwd: tempDir });
-    expect(query).toMatchObject({ exitCode: 1, stdout: '' });
-    expect(JSON.parse(query.stderr).repair).toEqual(repair);
+    expect(query).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(query.stdout).diagnostics[0].repair).toEqual(repair);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -356,8 +356,8 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout)).toMatchObject({ checkable: true, valid: false });
-    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(JSON.parse(result.stdout).data).toMatchObject({ checkable: true, valid: false });
+    const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues).toEqual([
       expect.objectContaining({ field: 'stageRules', code: 'INVALID_CONFIG' }),
       expect.objectContaining({ field: 'decomposition', code: 'CONFIG_REFERENCE_UNREADABLE' }),
@@ -366,8 +366,8 @@ describe('config command integration', () => {
     expect(issues[1]).not.toHaveProperty('repair');
     const project = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(project.exitCode).toBe(1);
-    expect(JSON.parse(project.stdout)).toMatchObject({ context: 'retained', hooks: {} });
-    expect(JSON.parse(project.stderr).repair).toEqual(issues[0].repair);
+    expect(JSON.parse(project.stdout).data).toMatchObject({ context: 'retained', hooks: {} });
+    expect(JSON.parse(project.stdout).diagnostics[0].repair).toEqual(issues[0].repair);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -379,14 +379,14 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source);
     const project = await runCLI(['config', 'project', '--select', 'context', '--json'], { cwd: tempDir });
     expect(project.exitCode).toBe(0);
-    expect(JSON.parse(project.stdout)).toEqual({ context: 'retained' });
+    expect(JSON.parse(project.stdout).data).toEqual({ context: 'retained' });
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout)).toMatchObject({ checkable: true, effective: {
+    expect(JSON.parse(checked.stdout).data).toMatchObject({ checkable: true, effective: {
       context: 'retained', decomposition: 'xirang-semantic-refinement.md',
     } });
-    const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
+    const issues = JSON.parse(checked.stdout).diagnostics;
     expect(issues.map(issue => [issue.field, issue.code])).toEqual([
       ['schema', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
     ]);
@@ -404,10 +404,10 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode, checked.stderr).toBe(0);
-    const report = JSON.parse(checked.stdout);
+    const report = JSON.parse(checked.stdout).data;
     expect(report).toMatchObject({ checkable: true, valid: true, effective: { context: 'retained' } });
     expect(report.effective).not.toHaveProperty('optimization');
-    const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
+    const issues = JSON.parse(checked.stdout).diagnostics;
     expect(issues.map(issue => [issue.field, issue.code])).toEqual([
       ['optimization', 'IGNORED_CONFIG'], ['optimization.loop', 'IGNORED_CONFIG'], ['optimization.enabled', 'IGNORED_CONFIG'],
     ]);
@@ -423,10 +423,10 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    const report = JSON.parse(checked.stdout);
+    const report = JSON.parse(checked.stdout).data;
     expect(report).not.toHaveProperty('version');
     expect(report.effective).not.toHaveProperty('configVersion');
-    const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
+    const issues = JSON.parse(checked.stdout).diagnostics;
     expect(issues.map(issue => [issue.field, issue.code])).toEqual([
       ['configVersion', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
     ]);
@@ -442,8 +442,8 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout)).toMatchObject({ checkable: true, valid: false });
-    const issues = checked.stderr.trim().split('\n').map(line => JSON.parse(line));
+    expect(JSON.parse(checked.stdout).data).toMatchObject({ checkable: true, valid: false });
+    const issues = JSON.parse(checked.stdout).diagnostics;
     expect(issues).toEqual(expect.arrayContaining([
       expect.objectContaining({ severity: 'warning', message: expect.stringContaining('!wrong') }),
       expect.objectContaining({ field: 'context', code: 'INVALID_CONFIG' }),
@@ -451,8 +451,8 @@ describe('config command integration', () => {
     ]));
     const projected = await runCLI(['config', 'project', '--select', 'decomposition', '--json'], { cwd: tempDir });
     expect(projected.exitCode).toBe(0);
-    expect(JSON.parse(projected.stdout)).toEqual({ decomposition: 'xirang-semantic-refinement.md' });
-    expect(projected.stderr.trim().split('\n').map(line => JSON.parse(line))).toContainEqual(
+    expect(JSON.parse(projected.stdout).data).toEqual({ decomposition: 'xirang-semantic-refinement.md' });
+    expect(JSON.parse(projected.stdout).diagnostics).toContainEqual(
       expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining('!wrong') }),
     );
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
@@ -468,8 +468,8 @@ describe('config command integration', () => {
     expect(selected.exitCode).toBe(1);
     const checked = await runCLI(['config','check','--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(0);
-    expect(JSON.parse(checked.stdout).effective.git).not.toHaveProperty('commitMessage');
-    expect(checked.stderr).toContain('IGNORED_CONFIG');
+    expect(JSON.parse(checked.stdout).data.effective.git).not.toHaveProperty('commitMessage');
+    expect(checked.stdout).toContain('IGNORED_CONFIG');
   });
 
   it.each([
@@ -487,11 +487,11 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stderr)).toMatchObject({ code: 'INVALID_CONFIG', field: [parent, key].filter(Boolean).join('.'),
+    expect(JSON.parse(checked.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_CONFIG', field: [parent, key].filter(Boolean).join('.'),
       message: expect.stringContaining('Unknown field'), repair: { templatePath: expect.stringContaining('project.yaml') } });
     const read = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(read.exitCode).toBe(0);
-    expect(JSON.parse(read.stderr)).toMatchObject({ code: 'CONFIG_WARNING', repair: { templatePath: expect.stringContaining('project.yaml') } });
+    expect(JSON.parse(read.stdout).diagnostics[0]).toMatchObject({ code: 'CONFIG_WARNING', repair: { templatePath: expect.stringContaining('project.yaml') } });
   });
 
   it('preserves colliding configuration key segments in both commands and encodings', async () => {
@@ -504,7 +504,7 @@ describe('config command integration', () => {
     for (const command of ['project', 'check']) {
       const text = await runCLI(['config', command], { cwd: tempDir });
       const json = await runCLI(['config', command, '--json'], { cwd: tempDir });
-      const issues = json.stderr.trim().split('\n').map(line => JSON.parse(line));
+      const issues = JSON.parse(json.stdout).diagnostics;
       for (const field of [['git', 'merge.strategy'], ['git', 'merge', 'strategy'], ['git', 'commitMessage.archive']]) {
         expect(text.stderr).toContain('Field: ' + JSON.stringify(field));
         expect(issues.map(issue => issue.repair?.field)).toContainEqual(field);
@@ -521,8 +521,8 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stderr).repair).toMatchObject({ templatePath: expect.stringContaining('project.yaml'), field: ['git', 'merge.strategy'] });
-    expect(JSON.parse(checked.stdout).fields).toContainEqual(expect.objectContaining({ path: 'git.merge.strategy', value: 'ff-only', source: 'explicit' }));
+    expect(JSON.parse(checked.stdout).diagnostics[0].repair).toMatchObject({ templatePath: expect.stringContaining('project.yaml'), field: ['git', 'merge.strategy'] });
+    expect(JSON.parse(checked.stdout).data.fields).toContainEqual(expect.objectContaining({ path: 'git.merge.strategy', value: 'ff-only', source: 'explicit' }));
   });
 
   it('distinguishes retired commit templates from unknown siblings', async () => {
@@ -533,7 +533,7 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
-    const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+    const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.archive', code: 'IGNORED_CONFIG' }));
     expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.typo', code: 'INVALID_CONFIG',
       severity: 'error', repair: expect.objectContaining({ templatePath: expect.stringContaining('project.yaml') }) }));
@@ -551,15 +551,15 @@ describe('config command integration', () => {
       const checkText = await runCLI(['config', 'check'], { cwd: tempDir });
       const checkJson = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
       expect(checkText.stderr).toContain('Field: ' + JSON.stringify(field));
-      const checkIssue = JSON.parse(checkJson.stderr.split('\n')[0]);
+      const checkIssue = JSON.parse(checkJson.stdout).diagnostics[0];
       expect(checkIssue.repair.field).toEqual(field);
       if (key === '*policy') {
-        expect.soft(checkText.stderr + checkJson.stderr).not.toMatch(/PRIVATE|second line/);
-        expect(JSON.stringify(JSON.parse(checkJson.stdout).runtimeWarnings)).not.toContain('PRIVATE');
+        expect.soft(checkText.stderr + JSON.stringify(JSON.parse(checkJson.stdout).diagnostics)).not.toMatch(/PRIVATE|second line/);
+        expect(JSON.stringify(JSON.parse(checkJson.stdout).data.runtimeWarnings)).not.toContain('PRIVATE');
       }
       const project = await runCLI(['config', 'project', '--select', 'git.isolation', '--json'], { cwd: tempDir });
-      if (key === '*policy') expect(project.stderr).not.toContain('PRIVATE');
-      expect(JSON.parse(project.stderr.split('\n')[0]).repair.field).toEqual(field);
+      if (key === '*policy') expect(project.stdout).not.toContain('PRIVATE');
+      expect(JSON.parse(project.stdout).diagnostics[0].repair.field).toEqual(field);
       expect(fs.readFileSync(file, 'utf8')).toBe(source);
     }
   });
@@ -570,8 +570,8 @@ describe('config command integration', () => {
     installDefaultPolicies();
     fs.writeFileSync(path.join(dir, 'config.yaml'), '%YAML 1.1\n---\nextensions: []\ncontext: &policy PRIVATE\nhooks:\n  <<: [{ *policy : [one] }]\n');
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    expect(result.stderr).toContain('*policy');
-    expect(result.stderr).not.toContain('PRIVATE');
+    expect(JSON.stringify(JSON.parse(result.stdout).diagnostics)).toContain('*policy');
+    expect(JSON.stringify(JSON.parse(result.stdout).diagnostics)).not.toContain('PRIVATE');
   });
 
   it('does not echo a schema alias to project context in text or JSON', async () => {
@@ -583,9 +583,9 @@ describe('config command integration', () => {
     for (const args of [['project', '--select', 'git.isolation'], ['check']]) {
       const text = await runCLI(['config', ...args], { cwd: tempDir });
       const json = await runCLI(['config', ...args, '--json'], { cwd: tempDir });
-      expect.soft(text.stderr + json.stderr).not.toMatch(/PRIVATE|second line/);
+      expect.soft(text.stderr + JSON.stringify(JSON.parse(json.stdout).diagnostics)).not.toMatch(/PRIVATE|second line/);
       expect(text.stderr).toContain('Unsupported schema');
-      expect(JSON.parse(json.stderr.split('\n')[0]).repair).toMatchObject({ field: ['schema'], templatePath: expect.stringContaining('project.yaml') });
+      expect(JSON.parse(json.stdout).diagnostics[0].repair).toMatchObject({ field: ['schema'], templatePath: expect.stringContaining('project.yaml') });
     }
   });
 
@@ -597,11 +597,11 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source);
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ context: 'Keep my background', git: { isolation: 'worktree' } });
+    expect(JSON.parse(result.stdout).data).toMatchObject({ context: 'Keep my background', git: { isolation: 'worktree' } });
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).fields).toContainEqual(expect.objectContaining({ path: 'context', value: 'Keep my background', source: 'explicit' }));
+    expect(JSON.parse(checked.stdout).data.fields).toContainEqual(expect.objectContaining({ path: 'context', value: 'Keep my background', source: 'explicit' }));
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -619,10 +619,10 @@ describe('config command integration', () => {
     const source = stringify({ schema: 'semantic-model', git });
     fs.writeFileSync(file, source);
     const queried = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
-    const effective = JSON.parse(queried.stdout);
+    const effective = JSON.parse(queried.stdout).data;
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    const report = JSON.parse(checked.stdout);
+    const report = JSON.parse(checked.stdout).data;
     expect(effective.git.isolation).toBe(expected);
     expect(report.effective).toEqual(effective);
     expect(report.fields).toContainEqual(expect.objectContaining({ path: 'git.isolation', value: expected, source: sourceKind }));
@@ -631,7 +631,7 @@ describe('config command integration', () => {
       expect(field.value, field.path).toEqual(actual);
     }
     const selected = await runCLI(['config', 'project', '--select', 'git.isolation', '--json'], { cwd: tempDir });
-    expect(JSON.parse(selected.stdout)).toEqual({ git: { isolation: expected } });
+    expect(JSON.parse(selected.stdout).data).toEqual({ git: { isolation: expected } });
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -644,9 +644,9 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    const fields = checked.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(issue => issue.severity === 'error').map(issue => issue.field);
+    const fields = JSON.parse(checked.stdout).diagnostics.filter(issue => issue.severity === 'error').map(issue => issue.field);
     expect(fields).toEqual(expect.arrayContaining(['schema', 'hooks.unknown', 'hooks.proposal.before.0', 'hooks.proposal.before.1']));
-    const effective = JSON.parse(checked.stdout).effective;
+    const effective = JSON.parse(checked.stdout).data.effective;
     expect(effective.schema).toBe('semantic-model');
     expect(effective.hooks['proposal.before']).toEqual(['Valid']);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
@@ -661,12 +661,12 @@ describe('config command integration', () => {
     fs.writeFileSync(path.join(dir, 'config.yaml'), stringify(value));
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    expect(result.stderr.split('\n').filter(Boolean).map(line => JSON.parse(line))).toContainEqual(expect.objectContaining({ field: key, severity: 'error' }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ field: key, severity: 'error' }));
   });
 
   it('keeps global defaults free of project policies and preserves existing unknown settings', async () => {
     const fresh = await runCLI(['config', 'list', '--json']);
-    expect(JSON.parse(fresh.stdout)).toEqual({ featureFlags: {} });
+    expect(JSON.parse(fresh.stdout).data).toEqual({ featureFlags: {} });
     const reset = await runCLI(['config', 'reset', '--all', '--yes']);
     expect(reset.exitCode).toBe(0);
     const file = path.join(tempDir, 'xirang', 'config.json');
@@ -674,7 +674,7 @@ describe('config command integration', () => {
     const existing = { custom: 'keep', apply: { defaultIsolation: 'worktree' }, git: { custom: true } };
     fs.writeFileSync(file, JSON.stringify(existing));
     const result = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
-    expect(JSON.parse(result.stdout)).toEqual({ featureFlags: {}, ...existing });
+    expect(JSON.parse(result.stdout).data).toEqual({ featureFlags: {}, ...existing });
   });
 
   it('should use XDG_CONFIG_HOME for config path', async () => {
@@ -745,16 +745,16 @@ describe('config command integration', () => {
     fs.writeFileSync(file, source);
     const query = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
     expect(query.exitCode).toBe(0);
-    expect(JSON.parse(query.stdout).featureFlags).toEqual(flags);
-    const { repair } = JSON.parse(query.stderr);
+    expect(JSON.parse(query.stdout).data.featureFlags).toEqual(flags);
+    const { repair } = JSON.parse(query.stdout).diagnostics[0];
     expect(query.stderr).not.toContain('private');
     expect(JSON.parse(fs.readFileSync(repair.templatePath, 'utf8'))).toEqual({ featureFlags: {} });
     expect(repair.agentPrompt).toContain('xirang config edit');
     for (const args of [['config', 'set', 'featureFlags.new', 'true'], ['config', 'unset', 'other'], ['update']]) {
       const result = await runCLI([...args, '--json'], { cwd: tempDir });
-      expect(result).toMatchObject({ exitCode: args[0] === 'update' ? 0 : 1, stdout: '' });
-      expect(result.stderr).not.toContain('private');
-      const issues = result.stderr.trim().split('\n').map(line => JSON.parse(line));
+      expect(result).toMatchObject({ exitCode: args[0] === 'update' ? 0 : 1, stderr: '' });
+      expect(result.stdout).not.toContain('private');
+      const issues = JSON.parse(result.stdout).diagnostics;
       expect(issues).toContainEqual(expect.objectContaining({ repair }));
       expect(fs.readFileSync(file, 'utf8')).toBe(source);
     }
@@ -765,7 +765,7 @@ describe('config command integration', () => {
     fs.mkdirSync(path.dirname(file));
     fs.writeFileSync(file, '{"featureFlags":{"broken.flag":2}}');
     const query = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
-    expect(JSON.parse(query.stderr).repair.field).toEqual(['featureFlags', 'broken.flag']);
+    expect(JSON.parse(query.stdout).diagnostics[0].repair.field).toEqual(['featureFlags', 'broken.flag']);
   });
 
   it('should reject retired propose paths even with --allow-unknown', async () => {
@@ -882,7 +882,7 @@ describe('config project command', () => {
       await runProjectCommand(['--json', '--select', 'git.commitMessage.typo']);
       expect(process.exitCode).toBe(1);
       expect(consoleLogSpy).not.toHaveBeenCalled();
-      expect(JSON.parse(error.mock.calls.at(-1)![0])).toMatchObject({ code: 'INVALID_CONFIG_SELECTION' });
+      expect(error.mock.calls.at(-1)![0]).toContain('Invalid effective');
     } finally {
       process.exitCode = undefined;
       error.mockRestore();

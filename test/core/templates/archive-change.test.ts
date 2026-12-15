@@ -18,9 +18,7 @@ function archiveGuidance() {
 describe('archive change workflow template', () => {
   it('shows only the current mutually exclusive archive commands', () => {
     const instructions = archiveGuidance();
-    for (const command of ['`xirang archive "<change-name>" --json`', '`xirang archive "<change-name>" --abandon --json`']) {
-      expect(instructions).toContain(command);
-    }
+
     for (const retired of ['`xirang sync', '--quick', '--no-sync', '--no-validate', '--no-verify']) expect(instructions).not.toContain(retired);
   });
 

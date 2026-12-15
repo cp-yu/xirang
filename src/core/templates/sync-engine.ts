@@ -149,7 +149,7 @@ function buildPlan(request: ArtifactSyncRequest): ToolSyncPlan | null {
 }
 
 const REFERENCE_GROUPS = new Set([
-  'apply', 'archive', 'artifacts', 'build', 'configuration', 'debugging', 'experiments', 'explore',
+  'apply', 'archive', 'artifacts', 'build', 'cli', 'configuration', 'debugging', 'experiments', 'explore',
   'implementation', 'model', 'propose', 'quality', 'records', 'snack', 'testing',
 ]);
 
