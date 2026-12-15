@@ -1,0 +1,90 @@
+---
+entity: element-declaration
+identity: workspace-commands
+kind: capability-specification
+parent: deterministic-operations
+title: "Workspace Commands"
+definition: "Workspace Commands 是以 Change 实施基线和实际 Git 检出为依据的委派与改动查询能力。它在 Exchange 建立和复核 Review 与 OPT 委派，为受托者指明工作位置，并提供改动路径导航。基线记录与正式意见导入由 Quality 命令承担。"
+---
+
+## MODIFIED Sections
+
+### Section: Business Logic
+
+**位置与身份**
+
+主 Agent 在实际受审或优化检出运行 `xirang workspace review-check <change> --project-root <root> --assign -` 或 `xirang workspace opt-check <change> --project-root <root> --assign -`，以标准输入提供一个 JSON 对象。`<root>` 是定位共享 Exchange 的原始项目绝对根。CLI SHALL 从当前 Git 状态取得实际 checkout、分支和 HEAD，核实它与原始工作区、该 Change 的基线及实施检出同属一个项目。路径按平台解析为实际目录，禁止用子目录冒充根。
+
+普通 Review、复审和 OPT 使用基线所指实施根和分支。仅提前局部 Review 使用同仓库、独立且干净的 detached 检出，HEAD 须由基线派生，可尚未合入。创建委派、首次启动和通常复核时，HEAD 须与本次工作起点相符，检出须干净，只有实施检出允许本 Change 的 `.quality.json` 尚未提交。中断的 OPT 另按接续规则复核。
+
+**Review 输入**
+
+委派声明 `full`、`early-partial` 或 `reassessment`，以及适用的 Goal、复审对象、是否负责整体评价、应参考的评价、仓库外证据与已知证据缺口。`full` 可覆盖整个 Change、指定目标组或汇总各组后的独立整体评价。`early-partial` 指定非空的 Goal 选集，CLI 须核实每项目标在受审提交中存在且为 `[x]`，否则拒绝委派。`reassessment` 指明要复核的修正或优化改动及相应依据。
+
+CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结构、引用、父子状态与跳过理由，核对所选目标存在。合法待办可以保留。只有 `implementation-first` 标记允许省略任务文件或只列修正。没有正式目标时不接受虚构的 Goal 引用。跳过项的历史引用仅核对格式，不作为当前目标的依据。已知缺口与证据分开登记。仓库外证据引用包含该 Change 的 Exchange 中的文件路径、取得时的提交和简短说明，CLI 校验文件存在和提交可解析，可信度与适用范围由 Reviewer 判断。被引用评价须可对应到本 Change 的实际委派，按各自受审提交定位，可以早于本次委派所审的提交。
+
+**OPT 输入**
+
+委派指明是否只读，可提供范围和约束。范围缺省为完整 Change。CLI 以实施检出的当前 HEAD 为优化起点。受托者可取得相关的既有优化交付，独立取得优化依据。Opt Context 的 `related` 只包含既有 OPT 交付，不包含 Review 评价。
+
+**发布与复核**
+
+CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。受托者以原始项目根、Change 名和编号运行对应命令，以 `--assignment <id>` 读取。CLI SHALL 从所指实际检出复核身份、角色、基线、提交和适用范围；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但身份必须相同。身份缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。委派的读取不要求受托者先知道实际检出。受审内容与委派目标取自同一提交。
+
+**接续 OPT 原委派**
+
+主 Agent 明示恢复时，受托者使用 `xirang workspace opt-check <change> --project-root <root> --assignment <id> --resume`。该选项只用于读取尚未交付的 OPT 原委派。CLI SHALL 复核原始项目、Change、实施基线、实际检出根和分支、角色与授权。改进委派允许 HEAD 为原优化起点或其后代，允许存在未提交工作。返回原上下文，并分开给出当前 HEAD 和未提交路径，覆盖暂存、未暂存及未跟踪的改动。只读委派仍要求原起点和通常的洁净状态。
+
+恢复查询不写入状态，不换号或改变原优化起点、范围和约束。提交关系与现场差异供 Agent 核实归属，不证明改动来自本次委派。
+
+**改动路径**
+
+`xirang workspace changed-files "<change>"` SHALL 返回基线 commit 到 HEAD 的已提交改动路径与当前未提交改动路径的并集（仓库相对路径、去重），只返回路径，不返回 diff 内容。路径集可能包含 Change 的 `.quality.json`；Optimizer SHALL 使用 Opt Context 的 `related` 取得既有优化交付，不打开混合 Review 与 OPT 历史的原始 `.quality.json`。上述命令均支持 `--json`，路径集合在 `data` 中整体返回为数组；合法的 `--assign -` 管道负载仍按输入契约读取。未取得必要输入不创建委派。
+
+### Section: Key Acceptance Cases
+
+以下场景 SHALL 核对委派、证据及改动的实际来源。
+
+#### Acceptance Case: 原始根与实施检出不同
+
+原始根为 `/repo`，基线记录 `feat-x` 分支和 `/repo/.worktrees/feat-x`。在该实施检出仅有本 Change 的 `.quality.json` 未提交时，以 `/repo` 创建整体委派成功。受托者从原始根读取，获得实施检出和它的 HEAD。直接在 `/repo` 创建同一整体委派被拒绝。Windows 对 `C:\repo` 和 `C:\repo\.worktrees\feat-x` 做相同判断。
+
+#### Acceptance Case: 提前审查与整体送审
+
+G1、G2 已完成，G3 与 R1 等待外部证据，G4 合法跳过。独立 detached 检出可提前审查 G1、G2，选 G3、G4 或不存在的 G5 被拒绝。实施检出可带着证据缺口请求整体 Review。两次委派均保持 G3 与 R1 待办。若独立检出有未提交的 `.quality.json`，提前审查检查失败。
+
+#### Acceptance Case: 任务与外部证据
+
+已关闭的 G1 含未处置子项时，创建委派失败并定位任务。任务合法后，引用不存在的运行日志或不可解析的证据提交仍失败。补齐文件与有效提交后，上下文保留路径、提交、说明与其余缺口。
+
+#### Acceptance Case: 无任务的 Snack
+
+受审提交中的 `demo` 明确标记为 `implementation-first` 且没有任务文件。整体 Review 可创建，指定 G1 的委派失败。提交只列 R1、R2 的合法修正文件后，整体评价和指定修正的复审仍可委派，不能以 R1 冒充已完成的 G1 请求提前审查。去掉标记后，缺文件与只列修正均不能创建委派。
+
+#### Acceptance Case: OPT 起点
+
+实施基线为 A，当前 HEAD 为 B，暂无 Review 意见。创建 OPT 上下文得到实施基线 A 和起点 B。受托者开始前切到 C，复核原委派失败。
+
+#### Acceptance Case: 换人接续与普通启动
+
+委派 7 从 C0 开始，已在实施分支提交 C1，暂存区有 B，工作区有未暂存的 C 和未跟踪的 D。普通启动失败；明示恢复时返回原编号、原起点 C0、当前 C1 和 B、C、D，原上下文不变。Windows 实施根 `C:\work\impl` 和 POSIX 的 `/work/impl` 结果一致。若 HEAD 仍为 C0 但有 B，同样只能按恢复方式读取这次改进委派。
+
+#### Acceptance Case: 不能接续的委派
+
+与 C0 分叉的 HEAD、同仓库另一检出、错误分支、已交付的 7、已导入但交付文件丢失的 7 均不能接续。只读委派从 C0 移至 C1 也不能借恢复继续。恢复失败时不新建委派或改变任何交付。
+
+#### Acceptance Case: OPT 历史与 changed-files
+
+Change 的 `.quality.json` 同时保存 Review 和 OPT 历史，并出现在 changed-files 路径列表中。Optimizer 只从 Opt Context 的 `related` 读取既有 OPT 交付；首次 Opt 时该列表为空，后续仅含 OPT 结果，不包含 Review opinions。
+
+#### Acceptance Case: 改动路径
+
+基线之后提交了 `src/a.ts` 的修改，工作区另有未提交的 `src/b.ts`：`changed-files` 返回 `src/a.ts` 与 `src/b.ts`，不含基线之前已存在且未改动的文件。
+
+#### Acceptance Case: 转移来的实现计入累计审查
+
+源目录有用户确认纳入 Change 的 `carried.ts`。在新 worktree 记录分支、根目录和转移提交前的 HEAD，提交 `carried.ts`，再提交 `later.ts`；工作区干净时，`changed-files` 和 Reviewer 以 `review-check` 返回的基线到 HEAD 的 diff 均包含这两个文件。重跑 baseline 不移动起点，只列出 `later.ts` 不合格。
+
+#### Acceptance Case: 路径集合是单个查询结果
+
+已提交与未提交的变动含同一相对路径，另有一条含空格的路径。在 Windows 与 POSIX 上 `changed-files --json` 均一次返回含两个不同路径的 data 数组，无改动时为 []。

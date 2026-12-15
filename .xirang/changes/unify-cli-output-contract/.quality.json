@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "a8abb066ef93468e03c0e84adf7d395f59b1765e",
+    "branchName": "unify-cli-output-contract",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/unify-cli-output-contract"
+  },
+  "schemaVersion": 7,
+  "changeId": "unify-cli-output-contract",
+  "reviews": [],
+  "opt": null
+}

@@ -1,0 +1,178 @@
+---
+entity: element-declaration
+identity: cli
+kind: element
+parent: interaction-surfaces
+title: "CLI"
+definition: "CLI 是息壤的配置与确定性操作界面。它建立和维护息壤工作区、项目配置与所选 Agent 工具集成，提供模型与 Change 查询、状态管理、程序化校验、验证证据持久化及原子状态转换，并投影供 Agent 按需读取的工作指导、模板与 references。它负责可复现的操作和明确的结果与诊断，不替代用户授权或 Agent 的语义判断。"
+---
+
+## ADDED Sections
+
+### Section: 诊断与下一步行动
+
+每条警告或错误 SHALL 在诊断本身说明发生的问题、已知影响与下一步可执行的处理，默认文本与 JSON 表达相同处置边界。能确定的制品格式问题引导在授权内修复并复检；缺少前提指出如何满足；缺少授权指出由谁确认及确认后如何继续；项目配置问题指向用户决定。保留业务专用修复信息与可靠定位，不虚构事实、不泄露无关正文、不授权绕过保护。诊断为判断提供依据，不替用户裁决或代替 Agent 判断进度。
+
+## MODIFIED Sections
+
+### Section: 提供 Neovim Change 审阅投影
+
+`xirang show <change> --review --json` SHALL 只读编译当前 Semantic Model 与指定活动 Change，返回供 Neovim 审阅的结构化投影。有效 Change 的投影 SHALL 包含该 Change 四分区中实际存在的全部 Delta 源文件；每个源文件 SHALL 恰有一份对应的完整当前模型文件文本与一份完整 Expected Semantic Model 文件文本，并保留该模型文件中未参与变化的内容。源文件条目 SHALL 保留 entity、identity 与 operation 信息。投影 SHALL 包含 Change 中实际存在的 `proposal.md`、`design.md`、`tasks.md` 文本。模型两侧文本 SHALL 使用同一确定性序列化方式；Relationship Delta 文件对应完整关系容器。该模式 SHALL 返回有效性，警告与错误进入 `diagnostics`，且 SHALL NOT 写入模型、Change 或临时文件。
+
+- **读取有效 Change 投影**
+
+  - 用户或插件运行 `xirang show sample --review --json`
+  - JSON 的 `data` 按 Delta 源文件返回一组 source，每组包含该文件的 entries、单份完整 `before` 文本与单份完整 `after` 文本，以及存在的 Plan 文件内容、valid 状态；警告和错误进入 `diagnostics`
+  - 同一 Delta 源文件中有多个 entries 时，仍只返回一份 `before` 与一份 `after`
+  - 未变更的 Section 与其它文件内容继续包含在完整模型文件文本中
+  - ADDED 对象在当前侧以空内容表示，REMOVED 对象在目标侧以空内容表示
+  - 不存在的 Plan 文件不出现在 Plan 文件集合中
+
+- **Relationship Delta 文件含多条操作**
+
+  - 一个 `relationships/<kind>.yaml` 包含同一关系容器中的多条 Delta 操作
+  - 当前侧与目标侧分别返回完整关系容器内容，不只返回 Delta 中的关系条目
+
+- **Change 无效**
+
+  - Change 编译不能形成有效 Expected Semantic Model
+  - 以非零退出码和 `diagnostics` 报告无效，且 SHALL NOT 将部分模型内容作为可审阅的有效目标返回
+
+- **保持普通 Show 输出不变**
+
+  - 用户运行 `xirang show sample --json` 而未指定 `--review`
+  - CLI 保留普通 Show 的请求数据与含义，警告和错误遵循统一 JSON 诊断规则
+
+- **审阅投影不改变持久状态**
+
+  - 用户或插件请求审阅投影
+  - Semantic Model、Change 与 Plan 文件保持不变
+  - CLI 不创建审阅 artifact 或临时文件
+
+### Section: 写回 Neovim 的目标模型微调
+
+CLI SHALL 提供独立的结构化操作，将 Neovim 提交的完整 Expected Semantic Model 文件文本转换为对应 Change Delta。该操作 SHALL 只应用 Element Declaration 的 `definition` 与其 Contract Sections 的变化；其它 Declaration 字段及其它实体的编辑 SHALL 被忽略，并在结构化结果中列出被忽略字段。CLI SHALL 保留同一 Delta 源文件中未受支持编辑影响的既有 entries，不得将模型投影原文直接覆盖 Delta 文件，也不得修改 Formal Semantic Model。
+
+写回 SHALL 在内存中生成候选 Delta 并编译、完整校验 Change；只有目标内容通过校验后才可原子替换对应 Delta 源文件。输入、解析、语义校验或写入失败时，原 Delta 文件 SHALL 保持不变，并返回结构化诊断。操作 SHALL 不执行并发版本冲突检查；多个成功写入以最后一次写入的受支持目标内容为准。
+
+- **写入 Element Definition**
+
+  - Neovim 提交一个 Element 的 Expected 文件，且只改变 `definition`
+  - CLI 写入携带完整目标 Declaration 的 `MODIFIED` Entry
+  - 用户提交的 `identity`、`title`、`kind`、`parent` 等不支持字段 SHALL NOT 覆盖既有 Expected 值
+
+- **微调、增加或移除 Section**
+
+  - Section 名称不变而正文或 Acceptance Cases 改变，包括删除其中一部分内容
+  - CLI 写入该 Section 的 `MODIFIED` Entry
+  - 用户新增一个 Section
+  - CLI 写入 `ADDED` Section Entry
+  - 用户删除整个 Section
+  - CLI 写入 `REMOVED` Section Entry
+  - 用户修改 Section 标题
+  - CLI 写入旧标题的 `REMOVED` 与新标题的完整 `ADDED` Section Entries
+
+- **忽略不支持字段并保留受支持编辑**
+
+  - 同一次提交同时修改 `definition` 或 Contract Sections，以及 `identity`、`title`、`kind`、`parent` 或其它不支持内容
+  - CLI 只应用受支持的修改，并在 JSON 结果中报告被忽略的字段；不支持字段对应的 Expected 值保持原样
+  - 若没有受支持的语义变化，Delta 保持不变且结果仍报告被忽略内容
+
+- **拒绝无效目标**
+
+  - 候选 Delta 无法形成完整有效的 Expected Semantic Model
+  - CLI 返回错误诊断且原 Delta 文件逐字节保持不变
+
+- **避免部分写入**
+
+  - 候选通过完整 Change 校验后执行 Delta 文件替换
+  - 替换失败或过程中发生写入错误
+  - 原 Delta 文件保持完整，且不留下可被解析为活动 Delta 的部分内容
+
+- **跨平台定位与写入源文件**
+
+  - Neovim 回传审阅投影给出的 Delta 源文件标识
+  - CLI 通过 Node.js path API 将其解析到指定 Change 目录下的受控源文件；Windows、macOS 与 Linux 均不得因路径分隔符差异改变 containment 或定位结果
+
+写回成功 SHALL 以 0 退出。无忽略项时无业务数据，有忽略项时返回 `ignoredChanges`。默认无数据、无诊断时静默；JSON 成功时分别交付 `{"success":true}` 或含 `data.ignoredChanges` 的成功对象。失败 SHALL 非零退出并通过相应模式交付诊断，原有原子写入及无效输入保护保持。
+
+### Section: 统一结果与诊断通道
+
+一次性命令 SHALL 按单次调用交付结果，退出码 0 表示调用成功，非零表示调用失败，保留各命令的退出码分类。业务对象是否有效、就绪或本次已变更，按命令结果判断。默认模式以 stdout 提供请求数据和必要结果，以 stderr 提供诊断及必要引导；无结果、无诊断且无需引导时成功静默。默认输出 SHALL 足以直接完成对应工作流，不要求照搬程序表示的全部字段。
+
+JSON 模式（支持的 `--json` 及等价 JSON 格式选项）SHALL 将整个 stdout 编码为单个可直接解析的对象，CLI 诊断不另写 stderr。正常返回、参数解析错误、缺少授权、提前失败和可捕获异常遵循同一协议：
+
+- `success` 为布尔值，当且仅当退出码为 0 时为 true。
+- 有业务结果时以 `data` 承载原结果的完整请求范围与类型，包括数组、标量和有效空集合；无结果时省略。不能以通用回执替代实际数据。
+- 无诊断时省略 `diagnostics`；有诊断时以该数组一次交付，保留各阶段可用的对象归属、代码、来源与定位。每项含 `level`（`error`、`warning` 或 `info`）、`code`、`message`，错误和警告含 `suggestion`。不得要求调用方从文本或 stderr 补全结果。无结果、无诊断的成功只返回 `{"success":true}`。
+- 调用失败仍交付该命令允许使用且已确定的结果，诊断说明失败及影响的范围；不得把不完整目标当作完整结果，或把没执行的操作报作完成。要求整体有效的查询、提升凭据或审阅投影不因存在局部数据而放宽条件。
+
+查询 SHALL 返回所请求的数据，包括有效的空查询结果；已知缺口作为状态查询的结果表达，不冒充命令执行失败。调用方需要继续引用的新身份、委派上下文与 Candidate reviewDigest SHALL 作为必要结果返回。完整 Contract、snapshot 与 review projection 的请求范围 SHALL 完整保留，不自动摘要或截断。导出位置与 completion script 等必要结果 SHALL 按命令的实际交付职责返回。
+
+CLI SHALL 保留 Semantic Model 的 identity 引用语义、Quality 的提交与范围关联及 Candidate reviewDigest 的精确内容绑定，不以输出精简移除这些机制。
+
+长驻的 `xirang view` 不适用一次性结果封装；在服务就绪时立即交付实际地址，JSON 直接返回 `{urls}`，运行时诊断实时送往 stderr，不等进程结束，不追加一次性回执。
+
+### Section: 保持非交互输出简洁
+
+非交互调用 SHALL 不输出 spinner、加载进度、颜色装饰或成功装饰文本。真实警告、错误、必要后续凭据及显式请求的完整数据 SHALL 保留。显式请求详细信息时，输出 SHALL 仅展开该命令请求的范围，不因 --json 自动增加额外内容。
+
+JSON 模式 SHALL 在选择、确认、读取人工输入或启动交互式编辑器之前确定非交互策略，即使是 TTY 也不询问。缺少必要参数、确认或非交互输入时非零退出，指明缺项及取得授权后的合法重试方法，不执行待确认操作，不隐含同意或强制覆盖。命令约定的文件和管道负载不属于人工交互。默认模式按环境与命令选项决定是否交互。
+
+### Section: 配置发现与只读检查
+
+CLI SHALL 从 setup 完成引导、顶层 help 及 config 命令提供项目配置入口；config 说明可独立于已初始化项目使用，config project 返回有效值，config check 详细检查并解释配置来源和作用范围。配置检查 SHALL 支持 JSON、聚合独立问题，错误返回 1，仅忽略字段警告返回 0；不修改文件，也不证明 Agent 已执行自然语言要求。
+
+只有 setup 创建项目配置。update 保留原文件，不按版本迁移或修复；不兼容输入须报告，不能静默当作未配置。必要配置引导不作为泛化成功装饰；默认在 stderr 提供，JSON 模式纳入 `diagnostics`。项目配置错误及普通加载时相应的警告 SHALL 在该条诊断中直接要求 Agent 在用户尚未决定时询问处理方式，不能以回退或检查结果代替授权。
+
+### Section: 按现行格式诊断制品
+
+CLI SHALL 对其实际读取并解析的 Agent 编写制品、Record 和配置按当前格式处理，不转换旧格式、批量重写或推测意图。适用于 Change Plan、四分区 Delta、正式及候选模型源、设计记录、项目及工具配置的共享读取路径；单项、批量、状态、校验及写操作前置读取遇同一格式错误时同等交付。仅在解析或格式校验报错时，CLI SHALL 给出实际来源、原因、解析器已有的可靠位置、取得对应现行模板的方式及以下简短提示。诊断不内联完整模板，不另写 Expected 格式说明。
+
+项目配置按配置裁决规则处理。对其他可由 Agent 修复的制品，提示在授权内对照现行模板保留原意、修正并复检；意图无法可靠确定时先询问用户。
+
+CLI SHALL 保留已有的可靠行列、字段路径或字节偏移等定位信息。没有可靠位置时报告实际错误，不猜测字段或伪造位置。诊断无需推导或回显最小原文片段，不得泄露无关内容。YAML 诊断以解析器可确认的原始输入结构为界。直接书写的字段名保留原始键段。别名用作键时，消息和字段路径等只展示可核实的来源位置、别名或所属字段，不展开所引正文。受控写入附合法入口用法。文件原件按权限读取，受管 Record 提供受控原件读取。stdin 原文由提交者保留，CLI 无须回显、暂存或提供重取能力。解码失败不得用替换字符冒充原文，写入失败保持既有数据不变。
+
+CLI SHALL 统一维护与当前格式同源的模板，允许按需获取。无法可靠判定具体类型时，给出可选模板的获取途径，不声称已确定类型。未发生解析的纯列举不新增解析。成功、合法待办、单纯缺文件、权限、引用、上下文变化或业务门禁失败不附格式修复材料。CLI 生成的内部状态不属于 Agent 源制品，不开放对 Quality 等内部文件的手改权限。
+
+全局工具配置无法解析时，按所选模式明示问题、修复提示和全局 JSON 模板获取方式，读取时提供安全默认值，不把回退值写回损坏文件。项目 YAML 无法解析不返回伪造的有效值。
+
+### Section: Key Acceptance Cases
+
+以下案例 SHALL 以命令本身的可观察结果判定输出、交互、使用隐私和格式诊断。
+
+#### Acceptance Case: 首次在交互终端投影
+
+用户全局配置不存在，未设置遥测退出选项，也非 CI。用户首次在交互终端对有效 Change 执行 `xirang expected`，得到正常投影；没有遥测提示，不生成匿名标识，不创建全局配置，不向 PostHog 发起 `command_executed` 请求。
+
+#### Acceptance Case: 定位与原文分开取得
+
+解析器只报告配置第 15 行附近出错时，CLI 保留该位置、原因、简短修复提示和模板获取方式。Agent 可按需查看第 10～20 行或完整文件。未闭合的 `hooks: [bad` 后的无关注释不充当错误来源。空文件或仅有空白时不虚构内容。Record 合并字段 decision 非法时不回显同一条目的无关 content。
+
+#### Acceptance Case: YAML 键的来源
+
+配置的 `context` 用 `&policy` 锚定两行正文 `PRIVATE` 和 `second line`，`hooks` 下写 `*policy : [one]`。文本和 JSON 均报告未知 hook，消息和 `repair.field` 均不包含所引正文。直接写 `bad.hook` 时保留该完整键段。Record 和模型中同类未知键遵循相同规则。
+
+#### Acceptance Case: 提交者保留写回输入
+
+Agent 提交 stdin 或 Neovim 发送写回草稿，非法字节导致解码失败时，诊断指明 stdin 和已有可靠位置，原有持久化数据不变。调用者可从所留副本或草稿修复后重试。一次性管道未留副本时由调用者重新生成输入。
+
+#### Acceptance Case: 无数据的写入
+
+保存合法配置或成功导入 Quality 意见，无警告且无需返回数据。默认两条流为空，JSON 的 stdout 仅为 `{"success":true}`，两者退出 0，均不重复已提交内容。
+
+#### Acceptance Case: 有效数据伴随配置警告
+
+配置只选 proseLanguage，值为中文，另有不兼容字段。默认给出所选值与警告；JSON 一次交付 `success:true`、`data.proseLanguage` 为中文及带处理建议的 warning，退出 0。
+
+#### Acceptance Case: 参数失败与连续调用
+
+命令带 --json 和未知选项，非零退出，stdout 只有一个 success 为 false、带具体错误与合法用法的对象。随后正常空查询成功，data 表示有效空集合，不带前一次诊断。
+
+#### Acceptance Case: 缺授权与合法输入
+
+在交互终端执行需要确认的 JSON 写入，未提供确认时不提示、不执行、返回失败。通过管道提交合法写回负载且授权齐备时正常处理，不等待人工输入。
+
+#### Acceptance Case: 带路径的诊断
+
+Windows 中含空格的项目路径与 Linux、macOS 对应路径上，制品格式错误均定位到实际来源和可用坐标，给出授权内修复与复检方向。路径经 JSON 解码后仍按命令约定可用。
