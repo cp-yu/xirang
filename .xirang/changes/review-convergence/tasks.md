@@ -56,7 +56,7 @@
   - Contract: `validation-commands` / Section "Key Acceptance Cases"
   - Verify: 普通 Change 和 Snack 的制品要求、两组任务与审查事实在文本和 JSON 中一致；待办不遮蔽评价，查询、帮助、补全和工作面不再依赖旧入口及流程结论，交付与预览对非法操作仍一致拒绝。
 
-- [ ] G5: 由主 Agent 依据用户授权、独立评价、实际处置和验证证据判断完成与后续投入。
+- [x] G5: 由主 Agent 依据用户授权、独立评价、实际处置和验证证据判断完成与后续投入。
   - Contract: `realization` / Section "在授权范围内协作"
   - Contract: `quality-execution-model` / Section "Quality 模板选择遵循执行模型"
   - Contract: `quality` / Section "按阶段与证据缺口推进"
@@ -70,7 +70,7 @@
   - Contract: `quality` / Section "收口后确认可进入 Change Closure"
   - Verify: 独立评价缺失、关键证据暂不可得和用户明确跳过时结论有别。固定修正后全审、优化检查点与 Seal 门禁不再支配推进，仍能发现原件损坏、重要回归与跨目标遗漏。
 
-- [ ] G6: Reviewer 对受托改进独立取证，按实际影响区分违约、证据缺口、范围疑问和优化机会。
+- [x] G6: Reviewer 对受托改进独立取证，按实际影响区分违约、证据缺口、范围疑问和优化机会。
   - Contract: `review` / Section "先证据后结论"
   - Contract: `review` / Section "独立于实现结论评估"
   - Contract: `review` / Section "发现与交接"
@@ -92,7 +92,7 @@
   - Contract: `subagent-self-read` / Section "Subagent 测试策略（L1）"
   - Verify: 能复用适用证据并发现关键缺口和同机制故障。Reviewer 不再按等级或独立清洁度维度裁定，也不指派修正任务。仍能识别越界行为、未退役的旧入口和超出授权的数据处置，各角色只在授权内写入。
 
-- [ ] G7: 单人、分组和无正式 Goal 的整体 Review 均能评价完整改进及组合效果，提前审查与针对性复审只对实际范围作结论。
+- [x] G7: 单人、分组和无正式 Goal 的整体 Review 均能评价完整改进及组合效果，提前审查与针对性复审只对实际范围作结论。
   - Contract: `review` / Section "整体与提前局部审查"
   - Contract: `review` / Section "评估目标实现质量"
   - Contract: `review` / Section "结论绑定被评估状态"
