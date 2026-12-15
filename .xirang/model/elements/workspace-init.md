@@ -4,7 +4,7 @@ identity: workspace-init
 kind: capability-specification
 parent: workspace-init-update
 title: Workspace Init
-definition: Workspace Init 是 setup 建立或扩展息壤工作区的能力。它建立项目配置、changes、references 和所选工具的工作面，支持交互、非交互及跨平台安装；它不创建或修复正式模型，首次建模由后续 Build 或 Change 完成。
+definition: Workspace Init 是 setup 建立或扩展息壤工作区的能力。它建立项目配置、活动与归档空间、本地 Exchange、references 和所选工具工作面，支持交互、非交互及跨平台安装。首次建模由后续 Build 或 Change 完成。
 ---
 
 ## Specification
@@ -16,6 +16,8 @@ Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项�
 ### Section: Business Logic
 
 新工作区 SHALL 建立项目配置、changes、changes/archive、references、内置扩展目录 `.xirang/extensions/git/`、由 hook 表生成的 `.xirang/hooks.md` 及所选工具工作面，不创建 `.xirang/model/`。交互和非交互安装都不询问或要求 Project Definition，不生成 `project.root` 或其他根、占位契约或任何 Kind，包括 `project`、`element`、`perspective`。首次项目语义由后续 Build 或 Change 写入。
+
+新安装和对已有工作区运行 setup 时 SHALL 建立 `.xirang/exchange/`，使该目录及其历史在本地保留并由 Git 忽略。已有资料和用户的忽略规则保持有效。
 
 setup SHALL 为显式选择的工具交付 common、六个阶段 skills 和适用内部角色/共享 references。Project Build 使用 xirang-build，调用指导由工具适配按需提供，不在无必要结果的回执中重复整套 onboarding。所有路径使用平台 API，非交互场景要求显式合法 --tools。
 
@@ -56,3 +58,7 @@ Windows、macOS、Linux 获得等价逻辑骨架与默认值；必要配置引�
 #### Acceptance Case: 旧脚本携带项目定义
 
 在新项目或已有项目中显式传 `--project-definition`：退出码非零，提示移除参数并在 Build 或 Change 中定义项目；不创建工作区，也不修改已有模型、配置或工具文件。
+
+#### Acceptance Case: 本地交接资料不随 Git 提交
+
+对已存在工作区的 Windows、macOS 或 Linux 项目运行 setup，在 Exchange 中写入 `demo/1/context.json` 和本地归档资料。Git 均忽略这两处资料，再次 setup 保留原件和用户的忽略规则。

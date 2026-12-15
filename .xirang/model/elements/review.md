@@ -9,10 +9,6 @@ definition: Review 是 Quality 中由 Reviewer 独立于实现过程与主 Agent
 
 ## Specification
 
-### Section: 在每次 Apply 修改后执行
-
-普通 Apply 的所有目标与 Required Corrections 均完成或合法跳过后 SHALL 在 Opt 前执行 `full-change` Review；被审查实现 SHALL 先提交为 Git commit 且本次所需测试已由主 Agent 运行通过。在此之前，主 Agent 可对建立或影响关键路径保证的一组已完成目标发起可选的提前部分审查，以 `incremental` 委派并写入 Quality；它不替代本 Section 规定的任何 Review。full-change Review 不通过时，主 Agent SHALL 处理修正、形成新的修正 commit，先对修正执行 `incremental` Review，通过后再执行新的 full-change Review，直到 full-change Review 通过；修正流程以通过的 full-change Review 收口。Opt 后累计保留且尚未审查的变更 SHALL 在 Seal 前通过 full-change 或 incremental Review，主 Agent 按累计影响选择范围，可累计多批后审查或提前审查，不能以低风险免审；完整 Review 漏掉的既有 Change 缺陷经修复后 SHALL 执行针对缺陷修复及其影响的 `incremental` Review。
-
 ### Section: 读取完整评估依据
 
 Review SHALL 读取 Semantic Model、Change、当前项目状态与项目证据。
@@ -24,60 +20,74 @@ Review SHALL 读取 Semantic Model、Change、当前项目状态与项目证据�
 
 ### Section: 评估目标实现质量
 
-Review SHALL 在受托质量维度内评估完整性、正确性、一致性、项目约束和必要清理。`full-change` 覆盖完整累计 Change；`incremental` 覆盖委托中指定的改动及其受影响行为，指定对象为 Opt 后的累计改动、完整 Review 漏掉的原有 Change 缺陷的修复、失败 Review 后的修正，或 Apply 中途提前部分审查所选的一组已完成目标。审查失败 Review 后的修正时，incremental Review 确认每条所处理的 finding 已解决，修正代码及同一机制可达的其他代码没有类似问题，且修正未破坏受影响行为。按维度分工时，每位 `full-change` Reviewer 在自己的维度内仍审查完整 Change；委派覆盖不到完整 Change 时交回主 Agent 重新委派，不产生 FAIL opinion。主 Agent 逐条保留独立结论；缺失、失败或未解决的必需维度不允许整体验收。
+Review SHALL 以 Change 要交付的改进目标为单位。有正式 Goal 时直接使用，按当前目标核对跳过的处置及影响。Snack 没有正式 Goal 时，从提案、设计和 Semantic Delta 识别相对独立的改进，包含仅跟踪修正的情况。每个目标的五维评价由一位 Reviewer 独立完成，分别用自然语言说明目标达成度、正确性、一致性、风险与影响、验证充分性，按需补充观察，给出简短建议。
 
-Review SHALL 按 Apply 与 Reviewer 共用的保证检查标准，审查受托范围内的全部保证；发现某一情况失守，不结束对该保证或其他保证的检查，并按失守机制完整报告该机制在保证覆盖范围内影响的情况；所有失守或缺少证据的情况都须报告。
-
-Review SHALL 在受托范围核实补丁是否只是掩盖失守；单次未复现不是修复证据。移除行为或替换已有实现时，独立检查旧职责是否仍被实现及用户数据的处置是否超出授权，即使专用旧入口没有进入 diff。
+整体评价 SHALL 独立判断各项改进合起来能否解决用户原始问题、端到端结果是否符合预期、目标间有无冲突或遗漏、整体风险和重要证据缺口，并给出综合建议。默认一位 Reviewer 同时完成各目标与整体评价。大型 Change 可按相对独立的业务边界分组并行审查。并行各组构成一轮。主 Agent 逐份导入原始意见，收齐后综合调查，完成修正及必要复审。再针对当前提交另建整体委派，引用相关分组及复审意见，默认续用其中一位 Reviewer，必要时另请一位。整体 Reviewer 结合各组受审以来的实际变化独立核查组合效果，有矛盾或缺口时深入调查。
 
 ### Section: 先证据后结论
 
-Review SHALL 只以充分且适用于受审 commit 的可信证据判定通过；完成声明、任务勾选或主 Agent 的判断都不构成证据。Review 先判定关键路径保证，再判定边界情况。
+Review SHALL 从用户实际入口核实各项改进的关键路径，按项目约定的范围选取代表性使用场景。即使概率低，仍深入调查有现实依据且后果严重的风险和重要既有行为的回归。其他保证按风险取证。默认在关键路径已有可信证据、重大风险已合理检查后即可结束主动搜索。项目明确要求更严格核查时按项目指导执行。
 
-Reviewer 能自行取得的证据由其独立取得，包括重跑无副作用的检查；有副作用的真实操作（如写入真实账号、触发外部验证）不由 Review 执行，Review 审查 Apply 提供的绑定 commit 的证据。依赖外部系统的关键路径保证缺少真实环境证据时，Review 判为证据缺口，不以夹具结果代替。
-
-- **只有完成声明**
-
-  - 当前状态缺少覆盖目标行为的证据
-  - Review 不推测通过
-
-### Section: 输出 Required Corrections 或证据缺口
-
-证据缺失、证据矛盾或实现不符合目标时，Review SHALL 输出 Required Corrections 或明确证据缺口。
-
-- **发现阻塞问题**
-
-  - 当前实现未满足门禁
-  - 问题返回 Apply
-
-每个问题 SHALL 标明所违反的保证，并报告有证据的原因；未确定根因不妨碍报告已证实的故障。
-
-Contract 或 design 决定的措辞存在多种合理读法时，Review SHALL 按明确承诺的读法判定，并把较宽读法作为范围问题与阻塞问题分开报告；保证的覆盖范围无边界时，同样作为范围问题报告并按有界读法判定。范围问题本身不构成 Required Correction，由主 Agent 交用户裁定。
-
-### Section: 通过状态具备 Checkpoint 资格
-
-基线 Review 通过后，项目状态 SHALL 具备 baseline checkpoint 资格。优化中的 Review 通过仅满足其实际范围内的独立验证要求，最终 successful checkpoint 仍以主 Agent 确定的全部验证通过且证据当前为条件。
+Reviewer 可复用经独立核对、对受审提交仍适用的测试、运行结果及其他客观证据，按需自行复查或补充。实现者的结论、任务勾选和测试通过数量均不能证明行为成立。关键路径或重大风险的必要证据缺失时明确缺口并交主 Agent 补证。关键路径依赖外部系统时须核实与提交对应的真实环境证据。默认策略下，普通非关键且不涉及重大风险的情况仅缺证据时标为未验证，不据此阻止审查收束。任何已证实的目标偏差都要报告并解决。
 
 ### Section: 结论绑定被评估状态
 
-Review opinion SHALL 携带委派的唯一 Review Context、实际审查范围（维度与适用对象）、`result`、`summary` 与 `findings`。Reviewer 从 Change 基线中不可变的 `baseCommit` 与 HEAD 的提交树差异定位累计 Change。审查所在 checkout SHALL 在委派时干净：`git status --porcelain` 为空，唯一例外是基线实施 checkout 中本 Change 的 `.quality.json`；这项检查与检出资格由 `xirang workspace review-check` 确定性判定；Reviewer 读取的实现、运行的测试与 `xirang expected` 投影因此都对应所审提交。主 Agent 在审查期间还要继续修改项目时（Apply 中的提前部分审查），SHALL 让 Reviewer 在以所审提交新建的独立 detached 检出中审查；其他 Review 在实际 checkout 中进行，一轮全部意见返回前不改变该 checkout 的受审内容，仅允许本 Change 的 Quality 记录更新。送审前主 Agent SHALL 先提交被审工作及 Apply 准备时纳入基线的文件；仍有不属于本 Change 的未提交改动时停止并询问用户如何处理，不改用 detached 检出代替。主 Agent SHALL 在委派前于实际检出运行 review-check；未通过先处理并重查。Reviewer 启动和返回前独立复核；主 Agent 核对返回与委派对应后逐条提交，quality review 内部再检查同一上下文。变化或无效时不出具或写入意见，不改绑。以受审提交为准，所有修正均须处置；普通审查还须所有目标处置。提前审查仅选明确列出的已完成目标，允许其他目标待办，可在基线派生但未合入的独立干净 detached 检出上进行，实施可继续。只证明该提交与范围，必须验证并完整审查集成结果。只有通过的 `full-change` Review 才允许进入 Opt 或满足 Seal 的完整审查门禁。
+每条独立评价 SHALL 只适用于实际受审提交与范围。主 Agent 在受审检出创建委派，Reviewer 从上下文取得指定检出，以实施基线至已提交 HEAD 的累计差异定位 Change，用最终内容判断。提前局部审查使用干净的独立 detached 检出，受审提交可尚未合入。实施可并行推进，导入完成后再移除独立检出。其余 Review 使用实施检出，自委派至收齐并导入期间保持受审状态，仅允许本 Change 的 Quality 记录有未提交的修改。发现无关的未提交改动时，暂停受影响的委派并请用户决定如何处理。
 
-- **审查期间修改了 Delta**
-  - 主 Agent 委派 full-change Review 后、意见返回前，在实际 checkout 中修改了本 Change 的 Delta 文件而未提交
-  - 记录前复核发现 checkout 不干净，该意见不写入 Quality；主 Agent 处理改动后对干净状态重新委派
-
-- **送审前出现无关改动**
-  - 实现已提交，实际 checkout 中出现一个不属于本 Change、也未在准备时纳入基线的未提交文件
-  - 主 Agent 不委派 Review，停止并询问用户如何处理该文件
-
-### Section: 修改后重新 Review
-
-失败的 full-change Review 修正 SHALL 形成不同 Git commit，先通过针对修正的 incremental Review，再通过新的 full-change Review；incremental Review 失败时继续修正并再次接受 incremental Review。Seal 前，所有保留且尚未独立审查的累计优化改动 SHALL 通过 full-change 或 incremental Review；协调者按累计影响选择范围，风险决定审查范围而非是否审查。允许多批后累计审查或提前审查；通过后继续修改，新增改动及其影响须再次独立审查。无变更交付不新增义务，也不取消先前未完成的审查或已确认缺陷修复义务。
-
-已确认的基线缺陷修复 SHALL 接受针对该修复及其影响的 incremental Review。incremental 意见只证明委托中指定的对象及其影响。Seal 前不得按到达先后或 Git 祖先关系判定缺陷解决。主 Agent SHALL 以覆盖该失败对象的 Review 解决 FAIL，不以针对其他对象的 incremental PASS 代替。后续意见绑定真实受审 commit。
+Reviewer 在 Exchange 写入原始意见并回报位置及摘要。委派无效或审查中发现 HEAD 改变时报告原因，不交付意见。主 Agent 逐份导入，CLI 核对受审检出并按上下文绑定提交。未能导入的文件不能充当正式历史。后续改动须重新判断原结论与证据的适用性。
 
 ### Section: 独立于实现结论评估
 
-Review SHALL 由 Reviewer 独立执行，不依赖实现对话的结论或主 Agent 的判断。full-change Review 失败后对修正的 incremental Review 续用给出该失败意见的 Reviewer（每个失败维度各一），在其原上下文中进行；该 Reviewer SHALL 重新读取失败意见所审 commit 到当前 HEAD 的差异，以已提交的 HEAD 内容判断，不凭对早先代码的记忆。其他 Review 由新的 Reviewer 执行；修正后的 full-change Review SHALL 由新的 Reviewer 执行，不续用此前的 Reviewer。
+Review SHALL 由与实施判断独立的 Reviewer 执行。Reviewer 先判断当前契约、受审实现与证据，再与既往正式意见及当时提交对照，区分先前遗漏、修正不完整、后来引入的回归和需求变化。已有证据、组内评价或同一 Reviewer 的记忆均不替代对当前受托工作的独立判断。主 Agent 负责判断如何处置、是否继续投入以及能否交付。归档须用户授权。
 
-Review SHALL 独立判断当前受审状态。判断同一承诺是否再次失守时，以有关提交和当时契约为据，不将后来引入的回归误报为前轮遗漏。
+### Section: 整体与提前局部审查
+
+Apply 正常实施的 Change SHALL 至少取得一次独立整体 Review，只有用户明确要求时可跳过。小型 Change 可按规模和风险轻量审查。受审工作先提交，主 Agent 运行覆盖该工作及其可能影响的测试并取得通过结果；无法界定影响时运行全套测试。整体审查时，适用的目标与 Required Corrections 均应已完成、由用户明确跳过，或仅等待暂时无法取得的证据。主 Agent 将 Reviewer 无法从仓库取得或复现的证据存入 Exchange，在委派上下文中登记引用与已知缺口。Reviewer 继续审查可确定的内容；缺少必要证据时不能认定实施完成。
+
+实施中，建立或影响关键路径的已完成目标可独立验证，且剩余工作能从早发现问题中获益时，可提前局部审查。整体 Review 可复用仍适用的早审意见和证据，核实新增、变化及集成结果。
+
+### Section: 针对性复审
+
+主 Agent SHALL 在整轮发现处理后按修正复审指导、在 OPT 结束后按优化后复审指导，分别评估累计影响、风险和验证依据。默认对关键路径、重大风险或仍有较大不确定性的改动独立复审。优化改变多个入口或持久数据所依赖的机制时也应复审。影响明确、风险低且有充分证据时可依靠已有验证。补证后依据实际影响决定是否需要复审。
+
+复审 SHALL 聚焦指定修正或优化及其影响，判断原问题是否解决、有无新问题或回归、以前的其他结论是否仍成立、证据是否充分。只有原评价大范围失效才相应扩大到整个目标或 Change。确认已有发现的修正时优先续用原 Reviewer；反复未解决、怀疑盲区或重大风险需要第二个独立判断时可换人。人选不决定范围。复审中发现的实质问题继续交主 Agent 处理。
+
+### Section: 发现与交接
+
+Reviewer SHALL 按机制归集已查证的偏差，说明影响、证据与原因，区分未核实的情况和需要澄清的范围。核实修正是否只掩盖症状，单次未复现不足以证明已修复。实现或历史约束可能偏离用户当前意图时，指出依据和影响，交主 Agent 判断。核查应退役的旧职责与用户数据处置，包括差异之外的旧入口。影响目标行为的遗留逻辑及缺乏依据的行为变化属于 Review；仅涉及实现质量的机会交由 OPT 评估。交付评价与建议，具体修正及任务跟踪由主 Agent 安排。
+
+### Section: Key Acceptance Cases
+
+以下场景 SHALL 区分目标评价、整体判断与必要复审。
+
+#### Acceptance Case: 分组不能代替集成判断
+
+委派 1 的 Reviewer A 评价 G1、G2，委派 2 的 Reviewer B 评价 G3、G4。两位各自完整评价受托目标。两组均未发现需修正的问题。收齐并核实后，A 续任委派 3，引用 1、2。G2 的输出不能被 G3 读取，即使两组局部验证都成功，A 仍在整体评价中说明端到端失败及后果。3 只交付整体评价，1 和 2 保持原样。
+
+#### Acceptance Case: 修正后直接评价整体
+
+委派 1 由 A 审 G1、G2，委派 2 由 B 审 G3、G4，受审提交均为 C1。主 Agent 收齐并导入两组意见后，修正诊断字段名，验证并提交 C2。默认策略下影响明确、风险低、证据充分，分组的其余结论仍适用。A 续任独立编号的委派 3，引用 1、2，可另获修正背景，对 C2 独立评价整体效果。1、2 的评价仍归属 C1。
+
+#### Acceptance Case: 提前审查后实施继续推进
+
+G1 已提交，G2 将复用它的解析机制。G1 在独立检出提前审查时，实施检出提交 G2。对 G1 的意见仍归属于早审提交，不能据此认定 G2 或组合结果已经受审。整体评价核对累计实现与集成结果。
+
+#### Acceptance Case: 送审时出现无关修改
+
+实施已经提交，实施检出中又出现一个不属于本 Change、未纳入基线的未提交文件。暂停委派并请用户决定如何处理。若在整体审查期间修改 Delta 而未提交，导入时拒绝该意见，处理改动后重新委派。
+
+#### Acceptance Case: 外部环境暂时不可用
+
+所需测试均通过，关键路径还需在暂不可用的真实环境中验证。主 Agent 在委派中写明缺口，Reviewer 可先审其余部分，明确该路径未获验证，夹具通过不能替代真实结果。补证前不能认定实施完成；补齐后按影响判断复审范围。
+
+#### Acceptance Case: 无任务的已有实现
+
+Snack 的提案、设计和差量涵盖两项独立改进，未生成任务文件。用户选择先审查。一位 Reviewer 对识别出的两项改进分别提供五维评价与建议，并交付整体评价，无需另写目标清单。后续只记录 R1、R2 时，重新整体审查仍按两项实际改进评价，修正不充当改进目标。
+
+#### Acceptance Case: 低风险修正与关键机制修正
+
+默认策略下，仅修正诊断里的字段名，影响明确、风险低且主 Agent 已从真实 CLI 充分核对，可不再委派。改变 Record 原子写入机制时须独立复审该修正与影响。若委派新的 Reviewer，也不因此重审未受影响的目标。
+
+#### Acceptance Case: 缺证与偏差
+
+普通低风险边界有明确约定但缺验证证据，默认报告未验证，不单凭缺证阻塞。一旦实测同一边界产生错误结果，即使影响很小，也应报告偏差并由主 Agent 解决。

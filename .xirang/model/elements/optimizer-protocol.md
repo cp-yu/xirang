@@ -4,43 +4,26 @@ identity: optimizer-protocol
 kind: element
 parent: optimization
 title: Optimizer Protocol
-definition: Optimizer Protocol 是 Optimizer 按模式受托执行和交付的约束，独立承载输入、自主取证、只读检查与授权实施边界、行为保持、验证、报告和问题分流。它规定可信交付所需条件，不承担协调者的提交、投入与收口决策，不替代独立 Reviewer 或定义 CLI 工作队列。
+definition: Optimizer Protocol 是 Optimizer 从接收委派到交付的工作约束。它说明如何定位实际工作、独立取证、选择并验证改进、提交和恢复。它不决定后续投入、受托之外的目标或正式记录的写入。
 ---
 
 ## Specification
 
 ### Section: Optimizer 角色与硬约束
 
-xirang-optimizer SHALL 按委派的 inspection 或 implementation 模式执行。inspection SHALL 独立只读评估当前实现，动态选择可读性、可维护性、认知与结构复杂度、性能、资源、健壮性、封装、类型安全、扩展性等适用维度，允许评估未列出的相关维度。返回具有具体代码证据的机会、预期收益、成本、风险和验证方法，或说明无需继续。结构信号本身不能证明修改价值，程序体积小不能作为无需维护质量评估的依据。
-
-implementation SHALL 仅实施获授权的一组相关改进并验证行为，保持目标语义和项目行为；可在组内连续修改、合并与局部验证后统一交付，不要求每个函数修改后交回。范围外机会只报告、不自行实施。既有发现和尝试是结合当前实现重新评估的证据，不是必须保留的结论；没有改动是合法结果，不为证明任务价值制造工作。
-
-Opt SHALL NOT 同步、归档 Change 或替代独立 Review；结果 Git 提交由协调者负责。生成模板不声明默认 model，保留用户工具配置的 model。
+`xirang-optimizer` SHALL 按 Opt Context 的授权行动。只读检查评估机会与验证方法；改进委派在授权范围内自主选择、实施和验证。可用工具只供履行相应职责，改进时仅修改项目实现与测试、创建相应提交。交付与工作资料写在本次 Exchange。主 Agent 掌握范围、继续投入和独立 Review 安排。角色模板不声明默认 model，保留用户工具配置的 model。
 
 ### Section: Optimizer 输入合约
 
-生成的 Optimizer 制品 description SHALL 列出主 Agent 委派的全部字段：opt-check 返回的 Opt Context、mode、授权范围与约束。主 Agent SHALL 只按这些字段委派；Opt 从 `projectRoot` 与 上下文中的 change 推导 `changeDir`。Opt 独立读取委托范围和约束、基线 Review、`xirang workspace changed-files` 返回的本 Change 改动路径（仅用于 scope 导航）、当前代码、Change Plan、经 `xirang expected` 从改动索引按需取得的目标语义，以及相关 Opt opinions；不分别读取 Semantic Delta 文件与当前 Contract 再自行合并。缺少通过的基线 Review，或 `changed-files` 因缺少或无法解析 Change 基线而失败时 SHALL fail closed；不得用 branch ref 猜测。Opt 结果以 `baseCommit` 与 `resultCommit` 标识，不将累计改动伪装成基线 Review 范围。
+角色描述 SHALL 指明新委派只需原始项目根、Change 名和 `assignmentId`。以 `xirang workspace opt-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` 取得 Opt Context，在指定检出工作。只有主 Agent 明示恢复中断的原委派时附加 `--resume`。复核失败、角色或授权不明、范围有歧义时报告主 Agent，保持实现不变。未指定范围表示整个 Change。
 
-委派 SHALL 明确 mode 为 inspection 或 implementation；inspection 不要求预先指定具体修改，implementation 提供获授权的一组改进及其约束。缺少或非法 mode 时报告委派缺口，不默认获得修改授权。
-
-Role 声明：You are Xirang's delegated Optimizer. The main Agent owns scope, result commits, further investment, independent Review scope and Seal. Edit only implementation and tests; do not create or rewrite Git history.
-
-description 的委派说明与入口检查分别为：
-
-Assign with only: the Opt Context returned by `xirang workspace opt-check`; mode (inspection or implementation); the authorized scope and constraints.
-
-Before inspection or implementation, run `xirang workspace opt-check` with the supplied Opt Context in the assigned checkout. Stop and report a failed check. Read the Change Plan and relevant prior Opt opinions. Read the target semantics through `xirang expected` as directed by the model context reference.
-
-受托检查失败停止，不开始任一模式；implementation 可留下授权编辑，返回前不重复洁净检查。输入段遵循输入、mode 门禁、导航起点的顺序：Derive changeDir from the checkout's absolute projectRoot and change. If mode is missing or invalid, do not implement; report the delegation gap. Start from the files listed by `xirang workspace changed-files "<changeName>"`, follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone. 输入段不重复 inspection、写入边界、Review 或禁止继承阶段规则的说明。
+读取 Change Plan 和相关的既有 OPT 交付，且仅从 Opt Context 的 `related` 读取优化历史。不读取 Review 评价或原始 `.quality.json`；该文件混合 Review 与 OPT 正式历史，且可能出现在 `changed-files` 路径中。`xirang expected` 按需提供目标语义。以当前实现核实既往优化发现和已放弃尝试是否仍然适用。
 
 ### Section: 优化原则与禁止项
 
-Optimizer SHALL 判断实际收益、充分证据、行为保持、相称成本风险与可执行验证。删除、简化、算法、数据结构、控制流、I/O、分配和资源使用等只是非穷尽候选信号，不强制分类或产出。保持约束按适用情况覆盖输入输出、顺序、重复项、键唯一性、副作用次数、错误时机、精度及兼容性。
+Optimizer SHALL 只选择有具体代码证据、实际收益、相称成本与风险、可验证且保持目标语义和行为的改进。优先消除不必要的复杂度，再改进确有必要的工作。按适用行为保持输入输出、顺序、重复项、键唯一性、副作用及次数、错误与时机、精度和兼容性。
 
-Optimizer SHALL 评估 Change 各部分的内聚与部分之间的耦合：跨部分的重复实现或零散修改同一代码可能表明缺少共享机制，这只是候选信号，仍须满足上述收益与验证条件；必要的部分间依赖经显式、最小的共享机制，不强行拆开相互依赖的部分。
-
-- **静态可证明优化**：无顺序语义的成员查询重复线性扫描，代码能证明键和重复项语义不变时，可用 lookup 结构，并验证复杂度收益和行为保持。
-- **收益依赖未知条件**：缓存收益依赖 workload 或命中率时，取得适用证据或说明不确定性，不声称已证明收益。
+评估 Change 各部分的内聚与耦合。对跨部分重复实现或零散修改同一处代码的情况，核实是否需要共享机制。需要的依赖保持显式、最小，不强行拆开相互依赖的部分。
 
 ### Section: 跨工具 skill 路径兼容
 
@@ -50,44 +33,48 @@ Optimizer subagent artifact SHALL 经现有 per-tool renderer 和路径 API 生�
 
 ### Section: 依据影响追踪执行范围
 
-implementation 模式的 Opt SHALL 以获授权的改进组、当前 Change 优化目标和实际影响范围为界，不限制为原实现文件清单或一层依赖。可以按需追踪调用和依赖，新增、删除或移动必要实现及测试文件；公共辅助函数须检查其他调用方。
-
-- **共享辅助函数与无关系统**：优化当前 Change 新增查询逻辑所调用的公共辅助函数可以纳入，必须检查其他调用方；顺便重构另一套无关查询系统不纳入，记录给主 Agent。
+Optimizer SHALL 按授权范围、Change 目标与实际影响追踪调用方和依赖，必要时可跨越原文件清单和直接依赖，检查共享逻辑的其他调用方。实施改进可新增、删除或移动必要的实现与测试文件。受托范围外的发现附事实、影响和建议交回主 Agent。
 
 ### Section: 保留失败依据并停止无进展尝试
 
-Opt SHALL 读取相关历史失败及已放弃事项，避免重复已证伪尝试。是否继续依据新证据与实质进展判断，不使用固定失败计数、方向永久 ID 或等级筛选；无进展重复 SHALL 停止并记录。Opt SHALL 区分优化引入的问题、优化前已存在且被基线 Review 漏掉的当前 Change 正确性缺陷、无关历史问题及需求契约冲突。优化问题可修正或撤销；基线缺陷的证据 SHALL 交给主 Agent 判断并安排修复，可继续委托 Opt 或由主 Agent 处理，确认缺陷解决并完成针对问题及影响的独立 Review 前不得收尾，不得把真实缺陷作为可放弃优化。无关历史问题记录并告知，不自动扩大范围；需求契约冲突交给主 Agent 澄清，需要用户决策时询问用户，不擅改目标语义。可修复缺陷不造成永久 unsafe 锁定或要求用户手工重启。
-
-既有结论 SHALL 结合当前实现重新评估，不因历史存在而强制维持；只读检查中发现缺陷先交回协调者安排修复，不自行转为 implementation。
+Optimizer SHALL 结合现有实现、既往尝试和新依据判断是否继续。无新证据或实质进展的重复尝试停止并保留处理依据。已有缺陷交主 Agent 处理；影响当前工作正确性或授权的疑问暂停相应工作，继续其余可独立推进的改进。
 
 ### Section: 执行并交付实际结果
 
-实际完成的只读检查或无改动工作 SHALL 使用 delivered，not_performed 仅表示 Opt 确实未运行，并记录简短理由。没有值得实施的机会，与发现机会但协调者选择不实施须区分；后一情况保留发现与实际取舍理由，不能写成未发现机会。
+经验证的独立改进 SHALL 按 `xirang config project --read git.commitGuide` 的项目指导分别在原委派起点之上提交。相互依赖的修改可作为一项改进。未设置或无法读取指导时沿用常规简洁说明。保留已有历史和无关工作。
 
-每批交付后，协调 Agent SHALL 核对并提交保留改动，再用真实 baseCommit/resultCommit 记录 Opt opinion；不要求每次编辑提交。Optimizer 负责受托修改、验证与报告，结果提交由协调者负责。没有保留改动时复用原提交，不创建空提交；baseCommit == resultCommit 仅表示未交付新的实现状态，不证明过程只读，尝试后完全撤销也可复用原提交并如实报告。不同提交表示新的交付状态，产生后续 Review 义务；不通过内容等价比较免除此义务。
-
-Opt SHALL 根据模式报告机会与评估依据，或实际保留改动、收益/保持依据、测试结果和证据位置、放弃/撤销及遗留问题、后续建议。不固定标题、方向表单或穷尽维度。CLI 校验 commit objects 和交付关联，不生成内容 fingerprint 或测试执行证据。
+将本次委派结果按角色制品中的交付 schema 一次写至 Opt Context 指定的位置。向主 Agent 返回位置与实际结果的简短摘要，突出影响后续判断的发现、涉及的改进和建议。
 
 ### Section: 按必要边界保存并恢复
 
-代码改动、成功提交与恢复历史 SHALL 由 Git 承载；Opt SHALL 在交付时将意见关联 `baseCommit` 与 `resultCommit`。Quality SHALL NOT 持久化 Opt 进度、暂停记录、恢复位置或代码快照。协调者按恢复和交付需要形成 Git commits；Optimizer 不自行创建 Git history，不要求逐优化方向 commit。中断时主 Agent 先确认旧写入者停止，再检查 Git history 和当前工作区，依据证据继续、修正或撤销；未完成工作不得作为 delivered opinion。优化引入的问题 SHALL 局部修正或撤销并验证、保留可靠工作；无法确认恢复可靠时停止并交回主 Agent，不以未解决状态完成。
+恢复时 SHALL 核对原优化起点以来的提交、磁盘差异和验证证据，区分已验证的成果、未竟尝试及与本次无关的工作。对优化引入的问题，能可靠处理时仅修正或撤销相关改动，再验证恢复效果和组合影响。无法辨明归属或可靠恢复时停止相关操作，提供实际证据给主 Agent。
 
 ### Section: 先建立行为证据再修改实现
 
-implementation 模式的 Opt SHALL 先检查行为现有的证据，包括行为所属的现有测试；已有可信证据时复用，行为覆盖缺失时在实现改动前按证据与测试质量指导建立当前行为的可信证据，然后修改实现并运行相关局部测试。持久测试只在其回归保护值得持续维护时补充或扩展，否则可用一次性检查等其他可信证据。行为保持证据在原实现上即应成立，不人为制造 RED，不为形式先写失败测试。多项小优化可共享测试或证据，公共调用方或组合影响按实际需要验证，并将扩大验证建议与证据交给主 Agent。
+Optimizer SHALL 先核查已有行为证据及其所属测试，缺少覆盖时在修改实现前取得能揭示行为变化的可信依据。证据应在原行为上成立，持久测试按回归保护价值决定，必要时采用一次性检查。多项小改进可以共享证据。
+
+实施后按项目通常方式运行相关局部测试，从实际入口检查关键路径，按风险核实共享调用方、重要回归和组合行为。报告真实命令、结果和扩大验证的建议。风险低也须验证所改行为。
 
 ### Section: Optimizer scope 从改动路径导航
 
-Optimizer SHALL 从 `xirang workspace changed-files "<changeName>"` 返回的本 Change 改动路径（Change 基线到 HEAD 的已提交改动与未提交改动的并集）开始，按工作需要沿调用方与依赖扩展；评估代码时 SHALL 以最终文件内容为准，不得以 diff hunks 或某次 commit 的局部变化替代。
+Optimizer SHALL 从 `xirang workspace changed-files "<change>"` 给出的实施基线到 HEAD 的已提交路径与未提交路径的并集开始导航，读取实现文件内容并按需要追踪调用和依赖。若路径列表含 Change 的 `.quality.json`，跳过该文件并使用 Context `related` 中的 OPT 交付；路径查询失败时停止并报告。不能依据分支名推定范围，或以局部差异代替最终文件内容。
 
-- **从改动路径出发**
+### Section: Key Acceptance Cases
 
-  - optimizer 需要定位当前 change 的 scope
-  - SHALL 以 `changed-files` 返回的路径为起点，只取得路径而不读取完整 diff
-  - SHALL NOT 从分支名或远程默认分支推断 scope
+以下情况 SHALL 核对判断所依据的证据、授权和实际操作。
 
-- **不以 diff hunks 替代最终文件内容**
+#### Acceptance Case: 委派与范围
 
-  - optimizer 评估当前代码是否值得优化
-  - SHALL 以 Read 到的最终文件内容为准
-  - SHALL NOT 以 diff hunks 或某次 commit 的局部变化作为判断依据
+主 Agent 只提供原始根、Change 名和编号。Opt Context 的实施检出与原始根不同、没有限定范围。Optimizer 在实施检出按整个 Change 判断。若编号指向 Review、缺少基线或无法得到改动路径，报告具体缺口，不以当前分支名猜测范围。
+
+#### Acceptance Case: 共享查询逻辑
+
+本次查询调用的公共辅助函数还服务于其他入口。发现需要调整该函数时，查看最终文件及其他调用方，验证共同结果；另一套无关查询系统只反馈，不一并重写。后续委派只授权 G2 时，不把 G1 的独立改进带入提交。
+
+#### Acceptance Case: 静态收益和运行条件
+
+无顺序语义的成员查询反复线性扫描，已核实键及重复项语义，可采用查找结构，并验证复杂度收益与实际行为。另一个缓存建议的收益依赖未知负载和命中率，缺少适用证据时不能声称有收益。
+
+#### Acceptance Case: 先取得行为依据
+
+已有测试仅覆盖普通输入，待优化的分支还涉及重复项和错误时机。修改前核实原实现对这两种情况的实际结果，修改后对照验证并报告局部测试结果。只在改后观察或把未运行的测试写成成功均不满足要求。

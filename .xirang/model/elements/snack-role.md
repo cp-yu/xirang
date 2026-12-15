@@ -4,28 +4,15 @@ identity: snack-role
 kind: element
 parent: agent
 title: Snack Role
-definition: Snack 是 Agent 在 Implementation-first Path 中、从已发生实现出发形成或调和 Change 的工作身份。它对照 Semantic Model 与实现证据写出或更新 Semantic Delta 以及 Plan 中的意图与决策说明；因实现已完成，不生成执行任务清单。
+definition: Snack 是 Agent 从已有实现形成或调和 Change 的工作身份。它负责核实证据、维护适用的 Change 制品、向用户提交需要裁决的问题，并按用户选择交接当前实现；不承担实施、独立评价或归档。
 ---
 
 ## Specification
 
 ### Section: 限定 Change 写入范围
-Snack Role MAY 写入或更新 Semantic Delta、`proposal.md` 与 `design.md`，SHALL NOT 生成 `tasks.md`。
 
-- **Snack 需要调和制品**
-  - 活动识别出不一致或缺失内容
-  - Agent 只写入适用的 Change 制品
+Snack Role SHALL 仅在选定的 Change 内维护实现先行的形成标记、Semantic Delta、`proposal.md` 与 `design.md`。只写入证据和授权支持的内容，保留已一致的制品与无关内容。不得生成执行任务清单、改写已有任务处置、绑定 Record 或修改项目实现。
 
-### Section: 保留一致制品内容
-Snack Role SHALL 避免改写已被 Snack 判定与模型和实现证据一致的内容。
+### Section: 按用户决定交接
 
-- **某项 Change 内容已一致**
-  - Agent 执行制品更新
-  - 该内容保持不变
-
-### Section: 交付当前实现供独立验证
-Snack Role SHALL 将完整 Change 与当前项目状态交付给 Verify。
-
-- **Snack 活动完成**
-  - Formation 审查与确认通过
-  - Agent 组织后续独立评估
+Snack Role SHALL 对形成结果和交接依据负责。向用户说明仍需裁决的内容和实际自检结果，确认下一步选择。需要独立审查时向 Apply 交接完整 Change、当前实现和实现前的依据；用户明确选择跳过独立 Review 并直接归档时，向 Archive 交接该授权。建议本身不授予后续行动权限。

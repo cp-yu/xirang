@@ -4,102 +4,39 @@ identity: snack
 kind: element
 parent: implementation-first-path
 title: Snack
-definition: Snack 是 Implementation-first Path 的形成阶段。它从已发生的项目实现出发，对照 Semantic Model 形成完整 Change：通过 CLI 查询 Elements、Relationships 与 Element Contracts，并结合 conversation context、working-tree / staged / HEAD 与用户指定 diff 等实现证据识别影响面；再按证据与 Semantic Model 写出或更新 Semantic Delta 以及 `proposal.md` 与 `design.md`，不生成 `tasks.md`。
+definition: Snack 是从已有实现形成或调和 Change 的活动。它对照 Semantic Model 和实现证据识别影响，维护形成标记、Semantic Delta 和解释意图与决策的 Plan，交付可供审查或收束的 Change。独立评估和正式归档分别由后续阶段承担。
 ---
 
 ## Specification
 
-### Section: 从已发生实现开始 Formation
-
-Snack SHALL 以已经发生的项目实现作为 Change Formation 输入。
-
-- **实现先于 Change**
-
-  - 项目改动已经存在
-  - Snack 对该状态进行语义调和
-
 ### Section: 对照模型与实现证据识别影响
 
-Snack SHALL 结合 Semantic Model 查询以及 conversation context、working tree、staged、HEAD 与用户指定 diff 等适用证据识别影响面。
+Snack SHALL 从已经发生的项目实现出发，经 CLI 查询 Elements、Relationships 与 Element Contracts，结合会话、工作区、暂存区、HEAD 和用户指定的差异等适用依据，分别识别 Contract 与结构影响。
 
-- **收集已有实现证据**
-
-  - Snack 开始
-  - 它读取可用证据并与模型对照
-
-### Section: 形成或更新 Semantic Delta
-
-Snack SHALL 按实现证据与 Semantic Model 写出或更新 Semantic Delta。
-
-- **实现改变规范行为**
-
-  - 当前模型未表达已实现目标状态
-  - Snack 形成对应 Delta Entries
-
-### Section: 形成或更新意图与决策说明
-
-Snack SHALL 写出或更新 `proposal.md` 与 `design.md`。
-
-- **解释已有实现**
-
-  - Change 需要记录原因与关键决策
-  - Snack 调和 proposal 与 design
-
-### Section: 保持已一致内容不变
-
-Snack SHALL 保持已经与实现证据和 Semantic Model 一致的 Change 内容不变。
-
-- **现有 Entry 已匹配实现**
-
-  - 某项语义无需调整
-  - Snack 不改写该内容
-
-### Section: 不生成 Tasks
-
-Snack SHALL NOT 生成 `tasks.md`。
-
-- **实现已经完成**
-
-  - Snack 形成 Change Plan
-  - Plan 不包含虚构的执行任务
-
-### Section: 完成 Formation 审查与确认
-
-Snack SHALL 在 Change Formation 内完成必要审查与确认。
-
-- **实现意图存在歧义**
-
-  - 证据不能唯一确定目标语义
-  - Snack 等待用户确认
+只有已确认意图和实现证据足以确定稳定概念身份与边界时，才可创建或修改 Element Definition。文件名、类名、符号、调用关系或实现移动本身不能证明 Declaration 改变。目标语义仍有歧义时，标出未决内容并取得用户裁决。
 
 ### Section: 移交验证与收束
 
-Snack 完成后，已有实现 SHALL 对照完整 Change 进入后续验证与 Change Closure。
+Snack SHALL 在 Formation 内完成必要审查与确认，报告实际差量与剩余问题。形成完整 Change 后，询问用户是否跳过独立 Review 直接归档，或先审查、继续开发。选择先审查时交接已有实现的范围和基线依据；选择直接归档时交接用户的明确决定和实际进度。完成形成审查不代表已取得独立评价。
 
-- **Snack Formation 完成**
+### Section: 按证据调和制品
 
-  - Change 已完整且确认
-  - 当前实现进入 Verify
+Snack SHALL 按确认的目标与证据写出或更新 `proposal.md`、`design.md` 与 Semantic Delta。由 Snack 形成的 Change 标明实现先行。提案说明动机、范围和影响，设计说明关键决策。Contract 差量遵循共享的 Section 与 Acceptance Case 语义，以可独立演进的机制为单位，案例从属于宿主 Contract 的验收区。结构与 Contract 使用同一语义身份空间。
 
-### Section: 遵循共享 Contract 语义
+只处理缺失、陈旧或不一致的内容。保留已与模型和证据一致的制品与无关内容，不生成 `tasks.md`。
 
-Snack SHALL 按共享 Element Contract、Section 与 Acceptance Case 语义调和 Contract Delta，并以 Section 的独立演进边界确定 Entries。
+### Section: Key Acceptance Cases
 
-- **已有实现影响多个规范承诺**
+以下场景 SHALL 核对调和范围和交接依据。
 
-  - 实现证据分别改变可独立演进的语义
-  - Snack 将变化调和为独立 Section Entries，并保持 Acceptance Cases 从属于各自宿主 Section
+#### Acceptance Case: 既有实现同时改变两个机制
 
-### Section: 仅从充分证据调和 Definition
+已有实现分别改变导入校验和导出排序，目标均已确认，提案已一致。Snack 保留提案，按需更新设计，以各自的 Section 表达两个独立机制，在对应 Contract 的验收区保留场景，不预写执行任务。
 
-Snack SHALL 只有在已确认用户意图与实现证据足以确定稳定概念身份和边界时才创建或修改 Element Definition；文件名、类名、符号、调用关系或实现移动 SHALL NOT 单独证明 Declaration 变化。
+#### Acceptance Case: 文件移动与概念改变
 
-- **代码结构不足以确定概念边界**
+仅移动解析器并重命名实现符号，职责边界未变，不产生 Declaration 差量。若实现证据还可对应两个不同的职责边界且目标未定，标出歧义、等待用户确认，不从新文件名推断归属。
 
-  - 多个 Definition 均与当前实现证据相容
-  - Snack 标记未决内容并等待用户确认，不从代码结构自动生成 Definition
+#### Acceptance Case: 形成审查和独立评价
 
-- **实现重构不改变概念**
-
-  - 已发生修改只移动代码或重命名实现符号且 Element 概念边界不变
-  - Snack 不产生 Declaration Delta
+提案、设计和差量已与既有实现相符，用户确认形成结果，尚未选择下一步。此时可提供交接选择，不能据此宣布已有独立评价或执行归档。

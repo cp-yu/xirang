@@ -4,6 +4,9 @@ relationships:
     target: semantic-delta
   - source: change-closure
     kind: consumes
+    target: agent-exchange
+  - source: change-closure
+    kind: consumes
     target: semantic-delta
   - source: change-formation
     kind: consumes
@@ -31,10 +34,19 @@ relationships:
     target: cli
   - source: optimization
     kind: consumes
+    target: agent-exchange
+  - source: optimization
+    kind: consumes
     target: change
   - source: propose
     kind: consumes
     target: confirmed-design-record
+  - source: quality-cli-gate
+    kind: consumes
+    target: agent-exchange
+  - source: review
+    kind: consumes
+    target: agent-exchange
   - source: review
     kind: consumes
     target: change
@@ -44,3 +56,6 @@ relationships:
   - source: validation-commands
     kind: consumes
     target: confirmed-design-record
+  - source: workspace-commands
+    kind: consumes
+    target: agent-exchange

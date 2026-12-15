@@ -23,7 +23,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 读取 SHALL 优先 `.xirang/config.yaml`，缺失时选用 `.xirang/config.yml`，不合并；Windows、macOS、Linux 通过平台路径解析定位。每次 CLI 查询读取当前磁盘内容。字段独立校验，合法值经共享管线归一化，消费者不重解 raw YAML。解析层 schema 可省略；有效值为非空合法字符串。
 
-新配置功能性默认值 SHALL 为 schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、reach、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值。不按版本转换或改写配置。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
+新配置功能性默认值 SHALL 为 schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、reach、reassessment、optReassessment、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值。不按版本转换或改写配置。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
 
 #### 只读配置校验
 
@@ -41,11 +41,20 @@ extensions SHALL 为有序列表，每项是内置扩展名或指向扩展目录
 
 hooks SHALL 为 hook 点名到非空字符串数组的映射，内容、Markdown 与换行原样保留，多行内容不拆分。合法键来自 hook 表，不按路径或名称模式推断；每个未知键单独告警并列出合法点，同一进程同一警告只交付一次。hooks 内容是内置指导之外的附加要求，不替代它们，排在已启用扩展的内容之后。
 
-proseLanguage/context 作用于所有适用制品；hooks 内容只在其 hook 点生效，缺失 context 或没有内容的点不产生附加义务。Git 扩展按需读取 git.isolation、git.merge.strategy 与 git.branch.deleteAfterArchive；Apply 与 Archive 撰写提交说明时读取 git.commitGuide。非结构工作不加载分解方法，不相关工作面不取得无关操作要求。context 读取与 hook 作用范围由 common 公共基础交付，写制品时的配置规则由 `configuration/use.md` 按需提供，修改协议由 edit reference 按需提供；已知未变配置不逐制品重复查询，不要求逐制品英文散文扫描。查询交付数据，静态指导单独承载规则。
+proseLanguage/context 作用于所有适用制品；hooks 内容只在其 hook 点生效，缺失 context 或没有内容的点不产生附加义务。Git 扩展按需读取 git.isolation、git.merge.strategy 与 git.branch.deleteAfterArchive；Apply、受托提交改进的 Optimizer 与 Archive 撰写提交说明时读取 git.commitGuide。非结构工作不加载分解方法，不相关工作面不取得无关操作要求。context 读取与 hook 作用范围由 common 公共基础交付，写制品时的配置规则由 `configuration/use.md` 按需提供，修改协议由 edit reference 按需提供；已知未变配置不逐制品重复查询，不要求逐制品英文散文扫描。查询交付数据，静态指导单独承载规则。
 
 #### 指导与 Git 配置
 
-decomposition 与 reach SHALL 各为指向指导文件的非空路径，只接受绝对路径（含 Windows 盘符路径）或项目根相对路径，不接受内联文本；不含路径分隔符的值也按项目根相对路径解析，不再映射到 `.xirang/references/` 下的裸名称。字段缺失时分别采用默认文件 `.xirang/references/model/decomposition.md` 与 `.xirang/references/quality/reach.md`。加载不维护方法名单、不解释文件内容、不检查文件存在性；`config project --read <字段>` 与 check 检查所指文件存在且可读。
+decomposition、reach、reassessment 与 optReassessment SHALL 各为指向指导文件的非空路径，只接受绝对路径（含 Windows 盘符路径）或项目根相对路径，不接受内联文本；不含路径分隔符的值也按项目根相对路径解析，不再映射到 `.xirang/references/` 下的裸名称。单个字段缺失时使用该字段的默认文件：
+
+| 字段 | 默认路径 | 使用位置 |
+|---|---|---|
+| `decomposition` | `.xirang/references/model/decomposition.md` | 形成或重组层级 |
+| `reach` | `.xirang/references/quality/reach.md` | 确定适用范围及检查严格程度 |
+| `reassessment` | `.xirang/references/quality/reassessment.md` | 主 Agent 判断整轮修正后的复审 |
+| `optReassessment` | `.xirang/references/quality/opt-reassessment.md` | 主 Agent 判断累计保留优化的复审 |
+
+指导路径原样交付。项目根相对路径用 POSIX 记法；在当前平台按项目根及路径 API 定位。各自选择的文件完整替代该项默认指导，不合并其他项。加载不维护方法名单、不解释文件内容、不检查文件存在性；`config project --read <字段>` 与 check 检查所指文件存在且可读。
 
 git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 no-ff、ff-only、squash；branch.deleteAfterArchive 为布尔值。git.commitGuide 为可选的提交说明指导文件路径，接受项目根相对路径、`~/` 开头的路径与绝对路径，`~/` 按各平台用户主目录展开；没有内置默认文件，未配置时不读取任何模板。`config project --read git.commitGuide` 输出所指文件全文，文件不存在或不可读时告警并按未配置处理；指导引用的附带文件（如 `references/commit-template.md`）由 Agent 按需读取。定位使用平台用户主目录与路径解析（`os.homedir`、`path.resolve`）。路径字符串不改写，平台差异仅影响物理定位。
 
@@ -67,7 +76,7 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 | hooks 数组含非字符串或空字符串 | 告警并只保留有效非空字符串 |
 | hooks 含 hook 表之外的键 | 对每项告警并省略，不阻断其他合法点 |
 | extensions 不是列表或某项不是非空字符串 | 告警并省略该项，保留其他扩展 |
-| decomposition 或 reach 非字符串、空串，或项目根相对路径含反斜杠或 .. 穿越 | 告警并省略，不回退默认文件；其他字段可用 |
+| decomposition、reach、reassessment 或 optReassessment 非字符串、空串，或项目根相对路径含反斜杠或 `..` 路径段 | 告警并省略，不回退默认文件；其他字段可用 |
 | git.commitGuide 为空串或非字符串 | 告警并省略，按未配置处理 |
 | git.isolation 非法 | 告警并回退 ask |
 | merge.strategy 非法或 branch.deleteAfterArchive 非布尔 | 分别告警并回退 no-ff 或 false |
@@ -142,3 +151,15 @@ hooks["explore.before"] 为 [] 时沿用内置指导；hooks["planner.before"] �
 #### Acceptance Case: 不兼容旧键
 
 stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作无配置，也不由 update 改写；Agent 按原意和权限修正后重新校验。
+
+#### Acceptance Case: 缺省与独立覆盖
+
+项目只配置 `optReassessment: docs/opt review.md`。加载保留该路径，`reassessment` 仍为 `.xirang/references/quality/reassessment.md`，`reach` 仍为 `.xirang/references/quality/reach.md`。修改普通修正策略不改变优化后指导。
+
+#### Acceptance Case: 两类复审路径跨平台
+
+在 Windows 上 `C:\work space\rules\opt.md`、在 POSIX 上 `/work space/rules/opt.md` 均可按绝对路径读取。`rules/普通复审.md` 在两类平台均相对项目根；配置为 `rules\复审.md` 或 `../review.md` 的相对值时该字段被诊断并省略，不以默认文件顶替，另一合法字段保持。
+
+#### Acceptance Case: 读取与校验分离
+
+`reassessment: stricter` 解析为项目根下的 `stricter`。文件缺失时有效路径查询仍给出该值；检查与读取该指导报告不可用。损坏 YAML 不推断两项复审引用。

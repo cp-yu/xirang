@@ -11,29 +11,7 @@ definition: Propose 是 Agent 形成或修订完整 Change 的工作身份。它
 
 ### Section: 写入 Change 制品
 
-Propose Role SHALL 在意图先行路径中负责 Change 的创建与设计性修订。可直接请用户裁决明确选项并处理已授权的细节，需设计探索时转 Explore。依据影响判断修订深度和需要交用户审阅的变化。
-
-可通过 CLI 维护与 Explore 共用的设计记录：pending 内容可主动维护，accepted、excluded 与已确认内容实质修改遵循用户确认边界。除此之外不任意写入 Change 目录外项目文件，不实现项目或更新正式模型。
-
-Propose Role SHALL 复用有效的已确认理解；缺少有效 Summary 时，主动取证并通过针对性提问理解问题、目标、约束、方案及验证方式，不将候选路线当成完整意图。成文时检查方案及关键假设的证据；确认不证明可行，方案失败不自动证明意图误解或目标不可达。已有依据能确定的错误自行修正；涉及已确认承诺或重大取舍时说明选项并请求裁决，不重复询问已明确内容。
-
-### Section: 交付可进入实现的 Change
-
-Propose Role SHALL 将 Propose 完成的完整 Change 交付给 Change Implementation。
-
-- **Propose 活动完成**
-
-  - Delta、Plan、审查与确认均完整
-  - Agent 报告该 Change 可进入 Change Implementation
-
-### Section: 不修改项目或正式模型
-
-Propose Role SHALL NOT 修改项目实现，也 SHALL NOT 将 Delta 应用于 Semantic Model。
-
-- **Change 已形成**
-
-  - Propose 到达出口
-  - 项目实现与正式模型保持未落实该 Change 的状态
+Propose Role SHALL 负责意图先行 Change 的创建与 Change 的设计性修订，编写目标 Semantic Delta 与适用的 Change Plan。可通过 CLI 维护共享设计记录、绑定适用记录：pending 问题可主动维护，accepted、excluded 及确认内容的实质修改遵循确认边界。其他写入限于所选 Change 的获授权制品，不实施项目、不改正式模型、不关闭 Change。
 
 ### Section: 复用有效上下文并按需补读
 
@@ -43,4 +21,6 @@ Propose 工作身份 SHALL 按修订范围和记录协议获取所需确认依�
 
 ### Section: 维护裁决与确认依据
 
-Propose Role SHALL 通过 CLI 记录直接取得及 Apply 转交的裁决，选择与绑定适用记录，对照已确认意图检查目标语义与计划，协调校验和就绪交接。设计问题已由 Explore 记录时沿用其结果。记录保持活动直至随 Change 归档或经授权丢弃。
+Propose Role SHALL 复用仍有效的确认来源。缺少有效 Summary 时，以项目证据和针对性提问补足问题、目标、约束、范围、方案和验证方式，不能把用户提供的路线当成完整意图。独立核实方案、关键假设及影响当前目标的历史约束。既有语义和代码用于取证，不能替用户决定当前意图。可直接确定的关联修订落实并说明；涉及沿用原承诺还是采用当前方向的实质选择，先查明原目的、现状和后果，再按 common 的 Decisions 请用户裁决。需探索时转 Explore，已明确的内容不重复询问。用户确认不证明方案可行，方案失败不直接证明意图有误或目标不可达。
+
+通过 CLI 记录直接取得和 Apply 交来的设计裁决，复用 Explore 已记录的结果，选择并绑定适用记录。记录保持活动，直至随 Change 封存或经授权丢弃。按实际影响判断修订深度，组织目标语义、计划与确认来源的核对、用户审阅及确定性校验。说明补充、依据及缺口，整个 Change 就绪后才交给实施。
