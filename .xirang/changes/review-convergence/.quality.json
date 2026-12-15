@@ -1,0 +1,12 @@
+{
+  "baseline": {
+    "baseCommit": "6d25ffbad73160b099b5fc5d8bbfa9466be99d6b",
+    "branchName": "review-convergence",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 6,
+  "changeId": "review-convergence",
+  "reviews": [],
+  "opt": null,
+  "seal": null
+}

@@ -1,0 +1,5 @@
+relationships:
+  - operation: ADDED
+    source: workspace-init
+    kind: produces
+    target: agent-exchange
