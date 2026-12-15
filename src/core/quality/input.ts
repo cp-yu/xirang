@@ -1,0 +1,51 @@
+import { isUtf8 } from 'node:buffer';
+import { promises as fs } from 'node:fs';
+import type { z } from 'zod';
+import { QualityEngineError, type QualityDiagnostic } from './engine.js';
+
+export function invalid(message: string): never {
+  throw new QualityEngineError('INVALID_INPUT', message);
+}
+
+export function parseJson(bytes: Buffer, source: string): unknown {
+  if (!isUtf8(bytes)) invalid(`${source}: Expected UTF-8.`);
+  try { return JSON.parse(bytes.toString('utf8')); }
+  catch { invalid(`${source}: Expected one JSON object.`); }
+}
+
+export async function readJson(file: string): Promise<unknown> {
+  if (!(await fs.lstat(file)).isFile()) throw new Error(`Expected a regular file: ${file}`);
+  return parseJson(await fs.readFile(file), file);
+}
+
+export function parseId(raw: string | undefined): number {
+  if (!raw || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) invalid('--assignment requires a positive integer.');
+  return Number(raw);
+}
+
+export function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data as z.output<T>;
+  const diagnostics = result.error.issues.flatMap(issue => payloadDiagnostics(issue, value));
+  throw new QualityEngineError('INVALID_INPUT', diagnostics.map(d => `${d.path}: ${d.message}`).join('; '), diagnostics);
+}
+
+function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityDiagnostic[] {
+  const location = issue.path.join('.');
+  const source = issue.path.reduce<unknown>((value, key) =>
+    value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined, payload);
+  const type = source === undefined ? 'missing' : source === null ? 'null' : Array.isArray(source) ? 'array' : typeof source;
+  const details = { code: 'INVALID_INPUT', path: location || '$', message: issue.message };
+  if (issue.code === 'unrecognized_keys') return issue.keys.map(key => ({
+    ...details, path: location ? `${location}.${key}` : key, expected: 'no unknown field', actual: 'present', fix: `Remove the ${key} field.`,
+  }));
+  const expected = issue.code === 'invalid_type' ? issue.expected
+    : issue.code === 'invalid_value' ? issue.values.map(value => JSON.stringify(value)).join(' or ')
+    : issue.code === 'too_small' ? `${issue.origin} with at least ${issue.minimum} ${issue.origin === 'array' ? 'entries' : 'characters'}`
+    : 'a value matching the command payload schema';
+  const actual = issue.code === 'invalid_value' && typeof source === 'string' ? JSON.stringify(source.slice(0, 100))
+    : issue.code === 'too_small' && (typeof source === 'string' || Array.isArray(source)) ? `${type} of length ${typeof source === 'string' ? source.trim().length : source.length}`
+    : type;
+  const target = location ? `the ${location} field` : 'the payload';
+  return [{ ...details, expected, actual, fix: `Provide ${expected} for ${target}.` }];
+}

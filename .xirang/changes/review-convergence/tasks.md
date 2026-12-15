@@ -13,7 +13,7 @@
   - Contract: `deterministic-operations` / Section "Sync 失败完整回滚"
   - Verify: 覆盖 Windows、macOS 和 Linux 上多个工作树共享与移除的结果；正式事务失败、本地移动失败、同名重用与两项容量临界值各自产生可区分的结果，原件不丢失。
 
-- [ ] G2: 主 Agent 和受托者能从同一份委派定位实际工作、证据及交付位置，已提交的工作可以独立审查。
+- [x] G2: 主 Agent 和受托者能从同一份委派定位实际工作、证据及交付位置，已提交的工作可以独立审查。
   - Contract: `cli` / Section "提供一致可复现的操作"
   - Contract: `workspace-commands` / Section "Scope and Non-goals"
   - Contract: `workspace-commands` / Section "Business Logic"
@@ -23,7 +23,7 @@
   - Contract: `quality-cli-gate` / Section "Business Logic"
   - Verify: 从实现前的提交到实际检出，整体审查、并行分组、提前局部审查、复审和 OPT 均能复核各自范围；并发与恢复不串号，保留正确检出、任务结构与证据引用检查。
 
-- [ ] G3: 以委派为单位导入和恢复原始评价与优化结果，使正式历史在重试、竞争和本地资料丢失后仍然可信。
+- [x] G3: 以委派为单位导入和恢复原始评价与优化结果，使正式历史在重试、竞争和本地资料丢失后仍然可信。
   - Contract: `quality` / Section "质量事实与历史"
   - Contract: `quality` / Section "保留失败方向与优化历史"
   - Contract: `quality` / Section "单一 Quality Record 承载意见与 Seal"

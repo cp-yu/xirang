@@ -1,51 +1,69 @@
-import { QualityEngineError, readQualityRecordStatus, type QualityStatus } from './engine.js';
+import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { statIfPresent } from '../archive-paths.js';
+import { exchangeDirectory, exchangeRoot, originalProjectRoot } from '../exchange.js';
+import { assignmentIds, readContext } from './assignments.js';
+import { type Context, optDelivery, reviewDelivery } from './command-schema.js';
+import { deliveries, loadQualityRecord, type QualityRecord } from './engine.js';
+import { readJson } from './input.js';
 
-export interface QualityCompletionStatus {
-  status: QualityStatus;
-  gaps: string[];
-  unsupported?: boolean;
-  diagnostic?: string;
-  changedFiles: string[];
+function scope({ assignmentId, role, assignment, commit }: Context) {
+  return { assignmentId, role, commit, ...assignment };
 }
 
-/** Read-only Quality projection. It never compares HEAD or workspace contents. */
-export async function readQualityCompletion(changeDir: string, projectRoot: string): Promise<QualityCompletionStatus> {
-  try {
-    const result = await readQualityRecordStatus(changeDir, projectRoot);
-    return { status: result.status, gaps: result.gaps, changedFiles: [] };
-  } catch (cause) {
-    const diagnostic = cause instanceof QualityEngineError
-      ? `${cause.code}: ${cause.message}`
-      : (cause as Error).message;
-    return { status: 'needs_review', gaps: ['QUALITY_RECORD_MISSING_OR_INVALID'], changedFiles: [], unsupported: true, diagnostic };
+/** This projection never opens Exchange or Git. */
+export function qualityFacts(record: QualityRecord) {
+  const reviews = record.reviews.map(({ context, opinion }) => {
+    const { assignmentId, commit, assignment } = context;
+    return { assignmentId, commit, reviewKind: assignment.reviewKind, overall: 'overall' in opinion,
+      ...('scope' in assignment && { scope: assignment.scope }), ...('goals' in assignment && { goals: assignment.goals }),
+      ...('subject' in assignment && { subject: assignment.subject }), ...('references' in assignment && { references: assignment.references }) };
+  });
+  const opt = record.opt?.disposition === 'delivered' ? {
+    disposition: 'delivered', opinions: record.opt.opinions.map(({ context, resultCommit }) => ({
+      assignmentId: context.assignmentId, ...context.assignment, baseCommit: context.commit, resultCommit,
+    })),
+  } : record.opt;
+  return { reviews, opt };
+}
+
+export async function qualityStatus(projectRoot: string, dir: string, history: boolean) {
+  const record = await loadQualityRecord(dir);
+  const change = path.basename(dir);
+  const imported = new Map((record ? deliveries(record) : []).map(d => [d.context.assignmentId, d]));
+  const gaps: string[] = [];
+  const assignments = new Map<number, object>();
+  for (const [id, entry] of imported) {
+    assignments.set(id, { ...scope(entry.context), status: 'imported', ...('resultCommit' in entry && { resultCommit: entry.resultCommit }) });
   }
-}
-
-interface QualityGateFailureState {
-  status?: string;
-  changedFiles: string[];
-  details: string[];
-  information?: unknown;
-}
-
-interface ArchiveCompatibility { compatible: boolean; blockReason?: string }
-interface QualityGateFailureContext { changeName?: string }
-
-export function formatQualityGateFailure(
-  state: QualityGateFailureState,
-  archiveCompatibility?: ArchiveCompatibility,
-  context: QualityGateFailureContext = {},
-): string {
-  const changeName = context.changeName ?? '<change-name>';
-  const lines = [`Quality gate failed: ${summarizeFailure(state, archiveCompatibility)}`];
-  if (state.changedFiles.length) lines.push('', 'Changed files:', ...state.changedFiles.map(file => `  - ${file}`));
-  if (archiveCompatibility && !archiveCompatibility.compatible) lines.push('', `Seal diagnostic: ${archiveCompatibility.blockReason}`);
-  if (state.details.length) lines.push('', 'Diagnostics:', ...state.details.map(detail => `  - ${detail}`));
-  lines.push('', 'Next steps:', `  xirang quality status "${changeName}" --json`, '  Return to Apply to resolve the missing or invalid commit-bound Quality evidence.', `  Retry xirang archive "${changeName}" after the Seal commit exists.`);
-  return lines.join('\n');
-}
-
-function summarizeFailure(state: QualityGateFailureState, archiveCompatibility?: ArchiveCompatibility): string {
-  if (archiveCompatibility && !archiveCompatibility.compatible) return 'the recorded Seal is not valid';
-  return state.details[0] ?? 'Quality record is incomplete or invalid';
+  try {
+    const original = await originalProjectRoot(projectRoot, dir);
+    const exchange = await exchangeRoot(original);
+    const directory = exchange && await exchangeDirectory(exchange, change);
+    const ids = new Set(directory ? await assignmentIds(directory) : []);
+    for (const id of imported.keys()) if (!ids.has(id)) gaps.push(`Assignment ${id}: local directory missing.`);
+    for (const id of ids) {
+      try {
+        const { context, deliveryPath } = await readContext(original, change, id);
+        const prior = imported.get(id);
+        if (!isDeepStrictEqual(context.baseline, record?.baseline) || (prior && !isDeepStrictEqual(prior.context, context))) {
+          throw new Error('Local assignment does not match the recorded baseline or context.');
+        }
+        const file = await statIfPresent(deliveryPath);
+        if (!prior) assignments.set(id, { ...scope(context), status: file?.isFile() ? 'delivered' : 'created' });
+        if (file) {
+          const raw = await readJson(deliveryPath);
+          const schema = context.role === 'review' ? reviewDelivery(context.assignment) : optDelivery(context.assignment);
+          if (!schema.safeParse(raw).success) throw new Error(`Invalid delivery: ${deliveryPath}`);
+          if (prior && !isDeepStrictEqual(prior.opinion, raw)) throw new Error('Delivery differs from imported opinion.');
+        } else if (prior) gaps.push(`Assignment ${id}: local delivery missing.`);
+      } catch (error) { gaps.push(`Assignment ${id}: ${String(error)}`); }
+    }
+  } catch (error) { gaps.push(String(error)); }
+  return {
+    qualityStatus: record ? 'PRESENT' : 'MISSING', baseline: record?.baseline,
+    ...(record ? qualityFacts(record) : { reviews: [], opt: null }),
+    assignments: [...assignments.keys()].sort((a, b) => a - b).map(id => assignments.get(id)), gaps,
+    ...(history && record && { record }),
+  };
 }

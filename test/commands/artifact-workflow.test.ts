@@ -6,7 +6,7 @@ import path from 'path';
 import os from 'os';
 import { runCLI } from '../helpers/run-cli.js';
 import { loadWorkflowStatus } from '../../src/commands/artifact-workflow.js';
-import { createBaselineOnlyQualityFixture, createCompleteQualityFixture } from '../helpers/quality-fixture.js';
+import { writeBaselineFixture } from '../helpers/quality-fixture.js';
 
 describe('artifact-workflow CLI commands', () => {
   let tempDir: string;
@@ -83,53 +83,8 @@ describe('artifact-workflow CLI commands', () => {
 
 
   describe('status command', () => {
-it('outputs needs_optimize state in JSON when the optimization loop is not finalized', async () => {
-      const changeDir = await createTestChange('needs-seal-apply', [
-        'proposal',
-        'design',
-        'semantic-delta',
-        'tasks',
-      ]);
-      await fs.writeFile(path.join(changeDir, 'tasks.md'), '## Goals\n\n- [x] G1: Completed target\n  - Contract: `test-element` / Section "Target"\n  - Verify: Observable behavior is complete.');
-      await createBaselineOnlyQualityFixture(tempDir, changeDir);
-
-      const result = await runCLI(
-        ['status', '--change', 'needs-seal-apply', '--json'],
-        { cwd: tempDir }
-      );
-      expect(result.exitCode).toBe(0);
-
-      const json = JSON.parse(result.stdout);
-      expect(json.state).toBe('needs_optimize');
-    });
-
-it('reports needs_review after rotation even when history holds a matching pass', async () => {
-      const changeDir = await createTestChange('rotated-apply', [
-        'proposal',
-        'design',
-        'semantic-delta',
-        'tasks',
-      ]);
-      await fs.writeFile(path.join(changeDir, 'tasks.md'), '## Goals\n\n- [x] G1: First completed goal\n  - Contract: `test-element` / Section "First goal"\n  - Verify: Behavior is complete.\n- [x] G2: Second completed goal\n  - Contract: `test-element` / Section "Second goal"\n  - Verify: Behavior is complete.');
-      await createCompleteQualityFixture(tempDir, changeDir);
-
-      const historyDir = path.join(changeDir, '.quality-history', '20260101T000000000Z-rotation');
-      await fs.mkdir(historyDir, { recursive: true });
-      for (const file of ['.quality.json']) {
-        await fs.rename(path.join(changeDir, file), path.join(historyDir, file));
-      }
-
-      const result = await runCLI(['status', '--change', 'rotated-apply', '--json'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-
-      const json = JSON.parse(result.stdout);
-      expect(json.state).toBe('needs_review');
-    });
-
-it('outputs all_done state in JSON when the quality record is clean and archive-compatible', async () => {
-      const changeDir = await createTestChange('all-done-apply', [
+    it('keeps a complete checklist ready when it includes skipped goals and corrections', async () => {
+      const changeDir = await createTestChange('complete-tasks', [
         'proposal',
         'design',
         'semantic-delta',
@@ -149,17 +104,17 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         '- [-] R2: Fix second goal',
         '  - Skip: User cancelled this correction.',
       ].join('\n'));
-      await createCompleteQualityFixture(tempDir, changeDir);
+      await writeBaselineFixture(tempDir, changeDir);
 
       const result = await runCLI(
-        ['status', '--change', 'all-done-apply', '--json'],
+        ['status', '--change', 'complete-tasks', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode).toBe(0);
 
       const json = JSON.parse(result.stdout);
       expect(json).toMatchObject({
-        state: 'all_done',
+        state: 'ready',
         goals: { completed: 1, skipped: 1, remaining: 0 },
         requiredCorrections: { completed: 1, skipped: 1, remaining: 0 },
       });
@@ -176,7 +131,7 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       await fs.writeFile(tasks, (await fs.readFile(tasks, 'utf8')).replace('[ ]', '[x]'));
       result = await runCLI(['status', '--change', 'goal-state', '--json'], { cwd: tempDir });
       data = JSON.parse(result.stdout);
-      expect(data).toMatchObject({ state: 'needs_review', goals: { total: 1, completed: 1, remaining: 0 } });
+      expect(data).toMatchObject({ state: 'ready', goals: { total: 1, completed: 1, remaining: 0 } });
       await fs.writeFile(tasks, '## Goals\n\n- [x] G1: Missing verification');
       result = await runCLI(['status', '--change', 'goal-state', '--json'], { cwd: tempDir });
       expect(JSON.parse(result.stdout)).toMatchObject({ state: 'blocked', gaps: expect.arrayContaining([
@@ -204,13 +159,13 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
       expect(JSON.parse(result.stdout)).toMatchObject({ state: 'blocked', goals: { total: 1, completed: 1, remaining: 0 } });
     });
-    it.each(['proposal', 'design', 'semantic-delta'])('blocks a sealed Change missing %s with or without Quality', async id => {
+    it.each(['proposal', 'design', 'semantic-delta'])('blocks a Change missing %s with or without Quality', async id => {
       const name = 'missing-input';
       const dir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
       const tracking = path.join(dir, 'tasks.md');
       await fs.writeFile(tracking, (await fs.readFile(tracking, 'utf8')).replace('[ ]', '[x]'));
-      await createCompleteQualityFixture(tempDir, dir);
-      expect((await loadWorkflowStatus(tempDir, name)).state).toBe('all_done');
+      await writeBaselineFixture(tempDir, dir);
+      expect((await loadWorkflowStatus(tempDir, name)).state).toBe('ready');
       await fs.rm(path.join(dir, id === 'semantic-delta' ? 'elements' : id + '.md'), { recursive: true });
       for (const quality of [true, false]) {
         expect(await loadWorkflowStatus(tempDir, name, quality)).toMatchObject({
@@ -231,10 +186,8 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       try {
         const normal = await runCLI(args, { cwd: tempDir });
         expect(normal.exitCode).toBe(0);
-        expect(JSON.parse(normal.stdout)).toMatchObject({ state: 'needs_review', gaps: [
-          expect.objectContaining({ path: '.quality.json', message: 'QUALITY_RECORD_MISSING_OR_INVALID' }),
-          expect.objectContaining({ path: '.quality.json', message: expect.stringContaining('MALFORMED_QUALITY_RECORD') }),
-        ] });
+        expect(JSON.parse(normal.stdout)).toMatchObject({ state: 'ready', gaps: [] });
+        expect(JSON.parse(normal.stderr).code).toBe('MALFORMED_QUALITY_RECORD');
         expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(true);
         reads.mockClear();
 
@@ -248,7 +201,8 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
         await fs.appendFile(tasks, '\n## Required Corrections\n- [ ] R1: Correct a defect');
         const pending = await runCLI(args, { cwd: tempDir });
         expect(JSON.parse(pending.stdout)).toMatchObject({ state: 'ready', gaps: [], requiredCorrections: { remaining: 1 } });
-        expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(false);
+        expect(JSON.parse(pending.stderr).code).toBe('MALFORMED_QUALITY_RECORD');
+        expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(true);
       } finally {
         reads.mockRestore();
       }
@@ -265,9 +219,10 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
       expect(result.exitCode, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({
-        state: 'needs_review', goals: { total: 1, completed: 1, remaining: 0 },
-        gaps: expect.arrayContaining([{ path: '.quality.json', message: expect.stringContaining('UNSUPPORTED_QUALITY_VERSION') }]),
+        state: 'ready', goals: { total: 1, completed: 1, remaining: 0 },
+        gaps: [],
       });
+      expect(JSON.parse(result.stderr).code).toBe('UNSUPPORTED_QUALITY_VERSION');
       expect(await fs.readFile(file, 'utf8')).toBe(oldRecord);
     });
 
@@ -428,7 +383,8 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       expect(getOutput(result)).not.toContain('archived-change');
     });
 
-    it.each(['schema: bootstrap', 'not: [valid YAML'])('ignores legacy per-Change metadata (%s)', async metadata => {
+    it('ignores legacy schema selection but identifies unreadable formation metadata', async () => {
+      const metadata = 'schema: bootstrap';
       const changeDir = await createTestChange('legacy-change', ['proposal', 'design', 'semantic-delta', 'tasks']);
       const file = path.join(changeDir, '.xirang.yaml');
       const baseline = await runCLI(['status', '--change', 'legacy-change', '--json'], { cwd: tempDir });
@@ -438,6 +394,11 @@ it('outputs all_done state in JSON when the quality record is clean and archive-
       expect(result.stderr).toBe('');
       expect(JSON.parse(result.stdout)).toEqual(JSON.parse(baseline.stdout));
       expect(await fs.readFile(file, 'utf8')).toBe(metadata);
+      const broken = 'not: [valid YAML';
+      await fs.writeFile(file, broken);
+      const failure = await runCLI(['status', '--change', 'legacy-change', '--json'], { cwd: tempDir });
+      expect(JSON.parse(failure.stdout)).toMatchObject({ state: 'blocked', gaps: [{ path: '.xirang.yaml' }] });
+      expect(await fs.readFile(file, 'utf8')).toBe(broken);
     });
 
     it('preserves project configuration warnings while reporting artifact status', async () => {

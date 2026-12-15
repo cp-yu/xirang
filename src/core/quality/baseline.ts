@@ -20,9 +20,11 @@ export function pathIsWithin(root: string, target: string): boolean {
   return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
 }
 
-export async function gitBytes(cwd: string, args: string[]): Promise<Buffer> {
+export async function gitBytes(cwd: string, args: string[], input?: string): Promise<Buffer> {
   try {
-    return (await exec('git', ['--no-optional-locks', ...args], { cwd, encoding: 'buffer', maxBuffer: 32 * 1024 * 1024 })).stdout;
+    const job = exec('git', ['--no-optional-locks', ...args], { cwd, encoding: 'buffer', maxBuffer: 32 * 1024 * 1024 });
+    if (input !== undefined) job.child.stdin!.end(input);
+    return (await job).stdout;
   } catch (cause) {
     throw new QualityEngineError('GIT_QUERY_FAILED', 'Git checkout query failed: ' + (cause as Error).message);
   }
@@ -44,7 +46,16 @@ export async function dirtyPaths(cwd: string, ownLock?: string): Promise<string[
   return output.split('\0').filter(item => item && (!ownLock || item !== '?? ' + ownLock)).map(item => item.slice(3));
 }
 
-export async function recordBaseline(projectRoot: string, changeDir: string, includeDirty = false) {
+export async function resolveCommit(cwd: string, revision: string): Promise<string> {
+  return (await gitOutput(cwd, ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'])).trim();
+}
+
+export async function requireAncestor(cwd: string, base: string, result: string) {
+  try { await gitOutput(cwd, ['merge-base', '--is-ancestor', base, result]); }
+  catch { throw new QualityEngineError('GIT_ANCESTRY_CHECK_FAILED', `Cannot verify ${base} as an ancestor of ${result}.`); }
+}
+
+export async function recordBaseline(projectRoot: string, changeDir: string, includeDirty = false, base?: string) {
   const record = await transactQualityRecord(changeDir, async current => {
     const checkout = await checkoutIdentity(projectRoot);
     if (current.baseline) {
@@ -66,7 +77,10 @@ export async function recordBaseline(projectRoot: string, changeDir: string, inc
       });
       if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other), other.map(name => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
     }
-    const baseline = { ...checkout, baseCommit: (await gitOutput(projectRoot, ['rev-parse', '--verify', 'HEAD^{commit}'])).trim() };
+    const head = await resolveCommit(projectRoot, 'HEAD');
+    const baseCommit = base === undefined ? head : await resolveCommit(projectRoot, base);
+    if (base !== undefined) await requireAncestor(projectRoot, baseCommit, head);
+    const baseline = { ...checkout, baseCommit };
     return { ...current, baseline };
   });
   return record.baseline!;

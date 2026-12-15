@@ -3,9 +3,8 @@
 ---
 # Reach
 
-Cover what the project's users and supported environments can realistically produce, in proportion to the consequence of failure. A case is realistic when a user or a supported environment can be expected to produce it without intending to break the program. Consider each supported entry point, input source and environment the guarantee relies on.
+A case is within reach when the project's users or supported environments can realistically produce it without intending to break the program. The more serious the consequence of failure, the less common a realistic case can be and still deserve attention.
 
-1. **Main use**: each way the guarantee is meant to be used, with representative valid input.
-2. **Ordinary variation**: empty, boundary and invalid input that users or input sources can be expected to produce, and repeated or reordered operations users can be expected to perform. Each gives a correct result or a clear error.
-3. **Ordinary failure**: failures the supported environment commonly produces, such as a missing or unreadable file, a failed write, a network error or an interrupted or partially completed run. Each leaves a correct or recoverable state and a clear error.
-4. **Higher consequence**: where a failure would lose or corrupt user data, expose secrets or break unrelated work, also cover less common but still realistic variations of the cases above.
+- Empty, boundary and invalid input, and repeated or reordered operations, give a correct result or a clear error.
+- Common environment failures, such as a missing or unreadable file, a failed write, a network error or an interrupted run, leave a correct or recoverable state and a clear error.
+- Where a failure would lose or corrupt user data, expose secrets or break unrelated work, less common but realistic variations are handled as well.

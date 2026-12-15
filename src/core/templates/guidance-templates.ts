@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { renderQualityCommands, renderQualityReferenceInputs, renderQualityUsage, renderReviewerOpinionSchema } from '../quality/protocol.js';
+import { renderQualityCommands, renderOpinionSchemas, workspaceHelp } from '../quality/protocol.js';
 import { WorkflowManifestRegistry } from './manifest/registry.js';
 import { assembleGuidance, readGuidanceSource } from './guidance-source.js';
 import type { SkillTemplate, SkillReferenceFile } from './types.js';
@@ -24,6 +24,7 @@ function fragment(name: string) {
 
 const sharedFragments = {
   'common-prerequisite': fragment('common-prerequisite'),
+  'delegated-responsibility': fragment('delegated-responsibility'),
   'decomposition-entry': fragment('decomposition-entry'),
   'common-foundation': fragment('common-foundation'),
   'model-context-entry': fragment('model-context-entry'),
@@ -45,13 +46,10 @@ export const guidancePlaceholders = {
     `| ${entry.workflowId} | ${entry.skillDirName} | ${entry.promptMeta.description} |`
   ).join('\n'),
   'quality-commands': renderQualityCommands,
-  'quality-review-usage': () => renderQualityUsage('review'),
-  'quality-review-inputs': () => renderQualityReferenceInputs('review'),
-  'quality-opt-usage': () => renderQualityUsage('opt'),
-  'quality-opt-inputs': () => renderQualityReferenceInputs('opt'),
-  'quality-seal-usage': () => renderQualityUsage('seal'),
-  'quality-seal-inputs': () => renderQualityReferenceInputs('seal'),
-  'reviewer-opinion-schema': renderReviewerOpinionSchema,
+  'quality-review-inputs': () => workspaceHelp('review'),
+  'quality-opt-inputs': () => workspaceHelp('opt'),
+  'reviewer-opinion-schema': () => renderOpinionSchemas('review'),
+  'optimizer-opinion-schema': () => renderOpinionSchemas('opt'),
 };
 
 const metadata = {

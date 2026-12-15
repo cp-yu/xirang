@@ -1,99 +1,68 @@
 import { z } from 'zod';
-import {
-  commandSchemas, qualityOptionMetadata, reviewerOpinionSchema, reviewContextSchema, optContextSchema,
-  affirmativeSealSchema, type ReviewPayload, type OptPayload, type SealPayload,
-} from './command-schema.js';
-import { clarificationDiagnostics, optSequenceDiagnostic, qualityInputDiagnostics, qualityReadDiagnostics, qualityDiagnosticExitCode, qualityStatusDescriptions, qualityStatusGapDescriptions } from './diagnostics.js';
+import { assignments, optOpinions, reviewOpinions, type Role } from './command-schema.js';
 
-const A = 'a'.repeat(40);
-const B = 'b'.repeat(40);
-const checkout = { change: 'demo', projectRoot: '/repo', baseCommit: '1'.repeat(40) };
-const reviewContext = reviewContextSchema.parse({ ...checkout, commit: A, reviewKind: 'full-change', earlyPartial: false });
-const optContext = optContextSchema.parse({ ...checkout, commit: B, reviewedCommit: A });
+export const qualityCommands = {
+  baseline: 'Record or verify the implementation baseline. --base must be an ancestor of HEAD.',
+  review: 'Import the assigned Reviewer delivery at the assigned checkout commit.',
+  opt: 'Import the Opt delivery from its assigned start through implementation HEAD, or record why Opt did not run.',
+  status: 'Show the baseline and created, delivered and imported assignments. Local delivery does not imply import.',
+};
+export const flags = {
+  assignment: '--assignment <id>', project: '--project-root <root>', assign: '--assign <source>', resume: '--resume',
+  reason: '--reason <text>', skip: '--not-performed', base: '--base <commit>', dirty: '--include-dirty', history: '--history',
+};
+const examples = {
+  review: [{ reviewKind: 'full', scope: 'change' }, { reviewKind: 'full', scope: 'group', goals: ['G1'] },
+    { reviewKind: 'full', scope: 'overall', references: [1, 2] }, { reviewKind: 'early-partial', goals: ['G1'] },
+    { reviewKind: 'reassessment', subject: 'Import retry', basis: 'Check the corrected path against the earlier finding.', references: [1] }],
+  opt: [{ readOnly: false }, { readOnly: true }],
+};
+export const exits = 'Exit 0: success. Exit 1: operation or association failure. Exit 2: INVALID_INPUT. Use --json for structured diagnostics on stderr.';
 
-function renderExamples(label: string, ...examples: Array<ReviewPayload | OptPayload | SealPayload>): string {
-  return [`${label} (replace sample Git IDs with real full commit IDs):`,
-    ...examples.map(example => `\`\`\`json\n${JSON.stringify(example, null, 2)}\n\`\`\``),
-  ].join('\n\n');
+function schema(value: z.ZodType) {
+  return '```json\n' + JSON.stringify(z.toJSONSchema(value, { io: 'input' })) + '\n```';
 }
 
-export const QUALITY_SUBCOMMANDS = ['baseline', 'review', 'opt', 'seal', 'status'] as const;
-type SchemaName = keyof typeof commandSchemas;
-type OptionName = keyof typeof qualityOptionMetadata;
-
-function option(name: OptionName): string { return qualityOptionMetadata[name].flags; }
-
-export function renderQualityPayloadSchema(name: SchemaName, schema: z.ZodType = commandSchemas[name]): string {
-  const jsonSchema = z.toJSONSchema(schema, { io: 'input' });
-  return `**${name}**\n\n\`\`\`json\n${JSON.stringify(jsonSchema)}\n\`\`\``;
+export function renderOpinionSchemas(role: Role) {
+  const shapes = role === 'review' ? reviewOpinions : optOpinions;
+  return Object.entries(shapes).map(([mode, shape]) => {
+    const label = mode === 'group' ? 'group or early-partial' : mode === 'inspect' ? 'inspect (readOnly: true)'
+      : mode === 'improve' ? 'improve (readOnly: false)' : mode;
+    return `**${label}**\n\n${schema(shape)}`;
+  }).join('\n\n');
 }
 
-export function renderReviewerOpinionSchema(): string {
-  return renderQualityPayloadSchema('review', reviewerOpinionSchema);
+export function workspaceUsage(role: Role) {
+  const prefix = `xirang workspace ${role}-check <change> ${flags.project}`;
+  return [`${prefix} ${flags.assign.replace('<source>', '-')}`, `${prefix} ${flags.assignment}${role === 'opt' ? ' [--resume]' : ''}`];
 }
 
-export function renderQualityCommands(): string {
+export function workspaceHelp(role: Role) {
   return [
-    `Subcommands: ${QUALITY_SUBCOMMANDS.map(name => `xirang quality ${name}`).join(', ')}`,
-    ...Object.values(qualityOptionMetadata).map(item => `${item.flags}: ${item.label}`),
+    'Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from any directory.',
+    role === 'review'
+      ? 'Only early-partial uses an independent detached checkout and completed goals. references are imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.'
+      : 'Opt starts at implementation HEAD. --resume rechecks an undelivered assignment and reports current HEAD and uncommitted paths separately.',
+    'Examples (one per invocation):', ...examples[role].map(value => JSON.stringify(assignments[role].parse(value))),
+    schema(assignments[role]),
   ].join('\n');
 }
 
-export function renderQualityUsage(name: SchemaName): string {
-  return `xirang quality ${name} <change-name> [${option('input')} | ${option('from')}]`;
+export function qualityHelp(command: keyof typeof qualityCommands) {
+  const args = command === 'baseline' ? '' : command === 'status' ? ' --history' : ' --assignment 1';
+  const examples = [`Example: xirang quality ${command} demo${args}`];
+  if (command === 'opt') examples.push('Or: xirang quality opt demo --not-performed --reason "No applicable improvement"');
+  if (command === 'opt' || command === 'review') examples.push('Read opinion.json from the assignment directory. Retry with the same id and unchanged delivery.');
+  return [...examples, exits].join('\n');
 }
 
-function workspaceUsage(name: SchemaName): string[] {
-  if (name === 'seal') return [];
-  const command = `xirang workspace ${name}-check ${checkout.change}`;
-  const context = name === 'review' ? reviewContext : optContext;
-  const initial = name === 'review'
-    ? [`${command} --project-root ${checkout.projectRoot} --kind ${reviewContext.reviewKind}`,
-       `${command} --project-root ${checkout.projectRoot} --kind ${reviewContext.reviewKind} --implementation-first`,
-       `${command} --project-root ${checkout.projectRoot} --kind incremental --early-partial --goals G1 G2`]
-    : [`${command} --project-root ${checkout.projectRoot} --reviewed-commit ${optContext.reviewedCommit}`];
-  return [...initial, `${command} --context '${JSON.stringify(context)}'`, `${command} --context -`];
-}
-
-const examples = {
-  review: () => renderExamples('Example Reviewer and main-Agent payloads',
-      { reviewContext, scope: { dimensions: ['correctness'] }, result: 'PASS', summary: 'Reviewed required inputs.', findings: ['QUESTION [design D1: supported inputs] Are optional inputs included?'] },
-      { reviewKind: 'clarification', commit: B, basedOn: A, result: 'PASS', summary: 'Clarified the reviewed input scope.', findings: [] }),
-  opt: () => renderExamples('Example no-change inspection and not-run payloads (the CLI generates opinion IDs)',
-      { disposition: 'delivered', reviewedCommit: A, opinions: [{ baseCommit: B, resultCommit: B, summary: 'No changes retained.', findings: [] }] },
-      { disposition: 'not_performed', reviewedCommit: A, reason: 'No further efficiency work was warranted.' }),
-  seal: () => renderExamples('Example Seal payload',
-      { commit: B, canRun: true, testsExpectedToPass: true, testScope: 'Required input cases', assessment: 'Verified the committed state.' }),
-};
-
-const diagnostics = { review: Object.values(clarificationDiagnostics), opt: [optSequenceDiagnostic], seal: [] };
-
-export function renderQualityReferenceInputs(name: SchemaName): string {
-  return [...workspaceUsage(name), examples[name](), ...diagnostics[name].map(({ code, message }) => `${code}: ${message}`), renderQualityPayloadSchema(name)].join('\n\n');
-}
-
-function renderDiagnostics(diagnostics: readonly { code: string; message: string }[]): string[] {
-  return diagnostics.map(({ code, message }) => `${code} (exit ${qualityDiagnosticExitCode(code)}): ${message}`);
-}
-
-export function renderQualityStatusHelp(): string {
-  return [
-    'Exit 0: the current Quality status was returned, including a missing record or unmet gates.',
-    'Values of status:\n' + Object.entries(qualityStatusDescriptions).map(([value, message]) => `  ${value}: ${message}`).join('\n'),
-    'Possible gaps in a successful response:\n' + Object.entries(qualityStatusGapDescriptions).map(([code, message]) => `  ${code}: ${message}`).join('\n'),
-    'A missing record returns needs_review and FULL_CHANGE_REVIEW_REQUIRED only.',
-    'Read failures:',
-    ...renderDiagnostics(qualityReadDiagnostics),
-  ].join('\n\n');
-}
-
-export function renderQualityCommandHelp(name: SchemaName): string {
-  return [
-    renderQualityUsage(name),
-    ...workspaceUsage(name),
-    examples[name](),
-    renderQualityPayloadSchema(name, name === 'seal' ? affirmativeSealSchema : commandSchemas[name]),
-    'Exit 0: the opinion was recorded successfully.',
-    ...renderDiagnostics([...qualityInputDiagnostics.common, ...qualityInputDiagnostics[name]]),
-  ].join('\n\n');
+export function renderQualityCommands() {
+  const usage = [
+    `xirang quality baseline <change> [${flags.base}] [${flags.dirty}]`,
+    `xirang quality status <change> [${flags.history}]`,
+    'xirang workspace changed-files <change>',
+    ...(['review', 'opt'] as const).flatMap(role => [...workspaceUsage(role), `xirang quality ${role} <change> ${flags.assignment}`]),
+    `xirang quality opt <change> ${flags.skip} ${flags.reason}`,
+  ];
+  return ['```text', ...usage, '```', '', ...Object.values(qualityCommands), exits].join('\n');
 }

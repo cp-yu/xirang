@@ -12,7 +12,9 @@ import { FileSystemUtils } from '../utils/file-system.js';
 import { reportTaskIssue, taskProgress, type TaskProgress } from '../utils/task-progress.js';
 import { validateTaskStructure, type TaskStructureIssue } from '../core/parsers/task-structure.js';
 import { listBoundRecords } from '../core/record/workspace.js';
-import { readQualityCompletion } from '../core/quality/state.js';
+import { qualityFacts } from '../core/quality/state.js';
+import { loadQualityRecord, QualityEngineError } from '../core/quality/engine.js';
+import { diagnostic } from '../utils/output.js';
 import { validateChangeExists, getAvailableChanges, getStatusIndicator } from './workflow/shared.js';
 
 export interface StatusOptions { change?: string; json?: boolean; quality?: boolean; records?: boolean }
@@ -23,6 +25,7 @@ export interface WorkflowStatus extends ChangeStatus {
     completionMarker?: { path: string; present: boolean };
   }>;
   state: 'blocked' | 'ready';
+  quality?: ReturnType<typeof qualityFacts>;
   goals: TaskProgress;
   requiredCorrections: TaskProgress;
   records?: { filename: string }[];
@@ -80,8 +83,13 @@ export async function loadWorkflowStatus(
   }
   if (result.gaps.length) result.state = 'blocked';
   if (includeQuality) {
-    const quality = await readQualityCompletion(context.changeDir, projectRoot);
-    if (quality.diagnostic) result.gaps.push({ path: '.quality.json', message: quality.diagnostic });
+    try {
+      const record = await loadQualityRecord(context.changeDir);
+      if (record) result.quality = qualityFacts(record);
+    } catch (cause) {
+      const code = cause instanceof QualityEngineError ? cause.code : 'QUALITY_READ_FAILED';
+      diagnostic((cause as Error).message, code);
+    }
   }
   if (includeRecords) {
     const records = (await listBoundRecords(outputRoot, changeName)).map(({ filename }) => ({ filename }));
@@ -115,6 +123,7 @@ export function printStatusText(status: WorkflowStatus): void {
     for (const output of artifact.outputs ?? []) console.log(`  ${output}`);
     if (artifact.completionMarker) console.log(`  ${artifact.completionMarker.path}: ${artifact.completionMarker.present ? 'present' : 'missing'}`);
   }
+  if (status.quality) console.log('Quality: ' + JSON.stringify(status.quality));
   for (const record of status.records ?? []) console.log(`Record ${record.filename}`);
   for (const gap of status.gaps) console.log(`${gap.path}: ${gap.message}`);
 }

@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { ListCommand } from '../../src/core/list.js';
-import { createCompleteQualityFixture } from '../helpers/quality-fixture.js';
+import { writeBaselineFixture } from '../helpers/quality-fixture.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 function goals(...marks: string[]): string {
@@ -42,7 +42,7 @@ describe('ListCommand', () => {
   });
 
   async function writeFreshQualityRecord(changeDir: string): Promise<void> {
-    await createCompleteQualityFixture(tempDir, changeDir);
+    await writeBaselineFixture(tempDir, changeDir);
   }
 
   describe('execute', () => {
@@ -262,20 +262,15 @@ Regular text that should be ignored
 
       const output = JSON.parse(logOutput[0]);
       const changes = Object.fromEntries(output.changes.map((change: any) => [change.name, change]));
-      expect(changes['fresh-change'].qualityStatus).toBe('clean');
-      expect(changes['stale-change'].qualityStatus).toBe('clean');
+      expect(changes['fresh-change'].qualityStatus).toBe('PRESENT');
+      expect(changes['stale-change'].qualityStatus).toBe('PRESENT');
       expect(changes['missing-change'].qualityStatus).toBe('MISSING');
       expect(changes['fresh-change'].status).toBe('complete');
 
       const file = path.join(staleDir, '.quality.json');
-      const record = JSON.parse(await fs.readFile(file, 'utf8'));
-      record.seal.commit = '0'.repeat(40);
-      await fs.writeFile(file, JSON.stringify(record));
-      await listCommand.execute(tempDir, { json: true });
-      expect(JSON.parse(logOutput.at(-1)!).changes).toEqual(expect.arrayContaining([
-        expect.objectContaining({ name: 'fresh-change', qualityStatus: 'clean' }),
-        expect.objectContaining({ name: 'stale-change', qualityStatus: 'dirty' }),
-      ]));
+      await fs.writeFile(file, JSON.stringify({ schemaVersion: 6 }));
+      await expect(listCommand.execute(tempDir, { json: true })).rejects.toThrow(/UNSUPPORTED_QUALITY_VERSION/);
+      expect(changes['fresh-change']).not.toHaveProperty('qualityClarification');
       expect(changes['missing-change'].status).toBe('in-progress');
     });
 
