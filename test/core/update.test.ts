@@ -745,27 +745,38 @@ Old instructions content
     expect(ArtifactSyncEngine.hasToolDrift(request)).toBe(true);
   });
 
-  it.each([false, true])('refreshes stale tools and rewrites current tools only when forced (force=%s)', async force => {
+  it.each([false, true])('rewrites current files within and across tools only when forced (force=%s)', async force => {
     await new SetupCommand({ tools: 'claude,cursor' }).execute(testDir);
-    const skill = (tool: string) => path.join(testDir, `.${tool}`, 'skills', 'xirang-propose', 'SKILL.md');
-    const current = await fs.readFile(skill('claude'), 'utf8');
-    const stale = current.replace(/generatedBy: .+/, 'generatedBy: "0.0.0-stale"');
-    expect(stale).not.toBe(current);
-    await fs.writeFile(skill('claude'), stale);
-    const cursor = await fs.readFile(skill('cursor'), 'utf8');
-    await fs.utimes(skill('cursor'), 1000000000, 1000000000);
-    const before = await fs.stat(skill('cursor'));
+    const skill = (tool: string, name: string) => path.join(testDir, `.${tool}`, 'skills', name, 'SKILL.md');
+    const stale = skill('claude', 'xirang-propose');
+    const current = await fs.readFile(stale, 'utf8');
+    const older = current.replace(/generatedBy: .+/, 'generatedBy: "0.0.0-stale"');
+    expect(older).not.toBe(current);
+    await fs.writeFile(stale, older);
+    const unchanged = [
+      skill('cursor', 'xirang-propose'), skill('claude', 'xirang-common'),
+      path.join(testDir, '.claude', 'agents', 'xirang-reviewer.md'),
+    ];
+    const baseline = await Promise.all(unchanged.map(async file => {
+      await fs.utimes(file, 1000000000, 1000000000);
+      return { file, content: await fs.readFile(file, 'utf8'), before: await fs.stat(file) };
+    }));
     const update = await runCLI(['update', ...(force ? ['--force'] : []), '--json'], { cwd: testDir });
     expect(update).toMatchObject({ exitCode: 0, stderr: '' });
     expect(JSON.parse(update.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RESTART_REQUIRED' }));
-    await expect(fs.readFile(skill('claude'), 'utf8')).resolves.toBe(current);
-    await expect(fs.readFile(skill('cursor'), 'utf8')).resolves.toBe(cursor);
-    const after = await fs.stat(skill('cursor'));
-    if (force) expect(after.mtimeMs).not.toBe(before.mtimeMs);
-    else expect(after).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+    await expect(fs.readFile(stale, 'utf8')).resolves.toBe(current);
+    for (const { file, content, before } of baseline) {
+      await expect(fs.readFile(file, 'utf8')).resolves.toBe(content);
+      const after = await fs.stat(file);
+      if (force) expect(after.mtimeMs, file).not.toBe(before.mtimeMs);
+      else expect(after, file).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+    }
+    const repaired = await fs.stat(stale);
+    const cursor = await fs.stat(skill('cursor', 'xirang-propose'));
     const again = await runCLI(['update'], { cwd: testDir });
     expect(again).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-    expect(await fs.stat(skill('cursor'))).toMatchObject({ ino: after.ino, mtimeMs: after.mtimeMs });
+    expect(await fs.stat(stale)).toMatchObject({ ino: repaired.ino, mtimeMs: repaired.mtimeMs });
+    expect(await fs.stat(skill('cursor', 'xirang-propose'))).toMatchObject({ ino: cursor.ino, mtimeMs: cursor.mtimeMs });
   });
 
   describe('profile-aware updates (skills-only)', () => {

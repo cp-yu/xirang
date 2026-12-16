@@ -452,32 +452,6 @@ function renderSkill(entry: SkillTemplateEntry, toolId: string, version: string)
   }));
 }
 
-async function canWriteToolArtifact(request: ArtifactSyncRequest, file: string, owns: (content: string) => boolean): Promise<boolean> {
-  const blocked = blockedArtifactParent(request.projectPath, file);
-  if (blocked !== undefined) {
-    if (request.requireCompleteDelivery) throw new Error(`Cannot deliver ${file}: ${blocked} is not a real directory; existing object preserved.`);
-    return false;
-  }
-  const replaceable = await canReplaceManagedFile(file, owns);
-  if (!replaceable && request.requireCompleteDelivery) throw new Error(`Cannot deliver ${file}: user-owned object preserved.`);
-  return replaceable;
-}
-
-async function writeSkills(request: ArtifactSyncRequest, plan: ToolSyncPlan): Promise<number> {
-  const { projectPath, toolId, version } = request;
-  let written = 0;
-  const baseDir = path.join(projectPath, plan.skillsDir, 'skills');
-
-  for (const entry of plan.skillEntries) {
-    const skillFile = path.join(baseDir, entry.dirName, 'SKILL.md');
-    if (!await canWriteToolArtifact(request, skillFile, hasGeneratedSkillOwnership)) continue;
-    await FileSystemUtils.writeFileAtomically(skillFile, renderSkill(entry, toolId, version));
-    written++;
-  }
-
-  return written;
-}
-
 function codexAgentModel(content: string): unknown {
   try {
     return parseToml(content).model;
@@ -567,28 +541,79 @@ function renderSubagent(template: SubagentTemplate, toolId: string, extension: s
   return generateSubagentContent(userModel && userModel !== 'inherit' ? { ...template, model: userModel } : template, toolId, version);
 }
 
-async function writeSubagents(request: ArtifactSyncRequest, plan: ToolSyncPlan): Promise<number> {
-  const { projectPath, toolId, version } = request;
-  const { agentsDir, agentFormat, subagentEntries } = plan;
-  if (!agentsDir || !agentFormat) return 0;
+interface ToolArtifact {
+  file: string;
+  kind: 'skill' | 'agent';
+  owns: (content: string) => boolean;
+  render: (existing?: string) => string;
+}
 
-  const extension = agentFormat === 'toml' ? 'toml' : 'md';
-  const baseDir = path.join(projectPath, agentsDir, 'agents');
-
-  let written = 0;
-  for (const template of subagentEntries) {
-    const agentFile = path.join(baseDir, `${template.name}.${extension}`);
-
-    if (!await canWriteToolArtifact(request, agentFile, content => ownsCurrentSubagent(content, toolId, template.name, extension))) continue;
-    const existing = await fs.promises.readFile(agentFile, 'utf8').catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') throw error;
-      return undefined;
-    });
-    await FileSystemUtils.writeFileAtomically(agentFile, renderSubagent(template, toolId, extension, version, existing));
-    written++;
+function* toolArtifacts({ projectPath, toolId, version }: ArtifactSyncRequest, plan: ToolSyncPlan): Generator<ToolArtifact> {
+  for (const entry of plan.skillEntries) {
+    yield {
+      file: path.join(projectPath, plan.skillsDir, 'skills', entry.dirName, 'SKILL.md'),
+      kind: 'skill',
+      owns: hasGeneratedSkillOwnership,
+      render: () => renderSkill(entry, toolId, version),
+    };
   }
+  if (!plan.agentsDir || !plan.agentFormat) return;
+  const extension = plan.agentFormat === 'toml' ? 'toml' : 'md';
+  for (const template of plan.subagentEntries) {
+    yield {
+      file: path.join(projectPath, plan.agentsDir, 'agents', `${template.name}.${extension}`),
+      kind: 'agent',
+      owns: content => ownsCurrentSubagent(content, toolId, template.name, extension),
+      render: existing => renderSubagent(template, toolId, extension, version, existing),
+    };
+  }
+}
 
-  return written;
+// Missing files can be created. Never treat a non-file or unowned file as missing.
+function readToolArtifact({ file, owns }: ToolArtifact): string | undefined | null {
+  try {
+    if (!fs.lstatSync(file).isFile()) return null;
+    const content = fs.readFileSync(file, 'utf8');
+    return owns(content) ? content : null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'check' | 'changed' | 'all') {
+  // Report preserved objects on refresh, not on every no-op update or drift query.
+  let refreshing = mode === 'all';
+  const preserved: string[] = [];
+  const required = mode !== 'check' && request.requireCompleteDelivery;
+  for (const artifact of toolArtifacts(request, plan)) {
+    const { file, kind, render } = artifact;
+    const blocked = blockedArtifactParent(request.projectPath, file);
+    if (blocked !== undefined) {
+      if (required) throw new Error(`Cannot deliver ${file}: ${blocked} is not a real directory; existing object preserved.`);
+      continue;
+    }
+    const existing = readToolArtifact(artifact);
+    if (existing === null) {
+      if (refreshing || required) reportPreservedUserOwned(file);
+      else if (mode === 'changed') preserved.push(file);
+      if (required) throw new Error(`Cannot deliver ${file}: user-owned object preserved.`);
+      continue;
+    }
+    // Render with the same user settings we inspected for ownership.
+    let content: string;
+    try {
+      content = render(existing);
+    } catch (error) {
+      throw new Error(`Cannot inspect generated guidance at ${file}`, { cause: error });
+    }
+    if (mode !== 'all' && existing?.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) continue;
+    if (!refreshing && mode === 'changed') {
+      refreshing = true;
+      preserved.forEach(reportPreservedUserOwned);
+    }
+    yield { file, kind, content };
+  }
 }
 
 const RETIRED_MANAGED_COMMANDS: Readonly<Record<string, readonly string[]>> = {
@@ -631,36 +656,8 @@ async function retireToolArtifacts(request: ArtifactSyncRequest, plan: ToolSyncP
   return { skillsRemoved, commandsRemoved };
 }
 
-function hasToolDrift(request: ArtifactSyncRequest, plan: ToolSyncPlan | null): boolean {
-  if (!plan) return false;
-  const differs = (file: string, owned: (text: string) => boolean, render: (text: string) => string) => {
-    try {
-      if (!hasRealArtifactParents(request.projectPath, file) || !fs.lstatSync(file).isFile()) return false;
-      const actual = fs.readFileSync(file, 'utf8');
-      return owned(actual) && actual.replace(/\r\n/g, '\n') !== render(actual).replace(/\r\n/g, '\n');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
-      throw new Error(`Cannot inspect generated guidance at ${file}`, { cause: error });
-    }
-  };
-  const skillsDir = path.join(request.projectPath, plan.skillsDir, 'skills');
-  for (const entry of plan.skillEntries) {
-    if (differs(path.join(skillsDir, entry.dirName, 'SKILL.md'), hasGeneratedSkillOwnership,
-      () => renderSkill(entry, request.toolId, request.version))) return true;
-  }
-  if (plan.agentsDir && plan.agentFormat) {
-    const extension = plan.agentFormat === 'toml' ? 'toml' : 'md';
-    for (const template of plan.subagentEntries) {
-      const file = path.join(request.projectPath, plan.agentsDir, 'agents', `${template.name}.${extension}`);
-      if (differs(file, content => ownsCurrentSubagent(content, request.toolId, template.name, extension),
-        existing => renderSubagent(template, request.toolId, extension, request.version, existing))) return true;
-    }
-  }
-  return false;
-}
-
 async function syncTool(
-  request: ArtifactSyncRequest, plan: ToolSyncPlan | null, refresh: boolean | undefined,
+  request: ArtifactSyncRequest, plan: ToolSyncPlan | null, refresh: 'all' | 'changed' | 'none',
   prepareReferences?: (plan: ToolSyncPlan) => Promise<number>,
 ): Promise<ArtifactSyncResult> {
   const result: ArtifactSyncResult = {
@@ -669,10 +666,15 @@ async function syncTool(
   };
   try {
     if (!plan) throw new Error(`No tool profile or skillsDir for ${request.toolId}`);
-    if (refresh ?? hasToolDrift(request, plan)) {
+    if (refresh !== 'none') {
       await prepareReferences?.(plan);
-      const skillsWritten = await writeSkills(request, plan);
-      const agentsWritten = await writeSubagents(request, plan);
+      let skillsWritten = 0;
+      let agentsWritten = 0;
+      for (const { file, kind, content } of toolWrites(request, plan, refresh)) {
+        await FileSystemUtils.writeFileAtomically(file, content);
+        if (kind === 'skill') skillsWritten++;
+        else agentsWritten++;
+      }
       // Only a complete publication is ready to activate. Later cleanup cannot undo it.
       result.skillsWritten = skillsWritten;
       result.agentsWritten = agentsWritten;
@@ -725,7 +727,8 @@ export const ArtifactSyncEngine = {
   checkProjectReferenceDirectories,
   syncProjectReferences: writeSharedReferences,
   hasToolDrift(request: ArtifactSyncRequest) {
-    return hasToolDrift(request, buildPlan(request));
+    const plan = buildPlan(request);
+    return plan !== null && !toolWrites(request, plan, 'check').next().done;
   },
 
   /** One fixed workflow set and one source snapshot per setup/update invocation. */
@@ -747,7 +750,7 @@ export const ArtifactSyncEngine = {
           async syncTools(force: boolean) {
             const results = [];
             for (const { request, plan } of tools) {
-              results.push(await syncTool(request, plan, force || undefined));
+              results.push(await syncTool(request, plan, force ? 'all' : 'changed'));
             }
             return summarize(results);
           },
@@ -759,7 +762,7 @@ export const ArtifactSyncEngine = {
   /** Standalone requests may select different projects and subsets of workflows. */
   async syncOne(request: ArtifactSyncRequest, refresh = true): Promise<ArtifactSyncResult> {
     const plan = buildPlan(request);
-    return syncTool(request, plan, refresh, tool => writeSharedReferences(request.projectPath, referencesFor(tool)));
+    return syncTool(request, plan, refresh ? 'all' : 'none', tool => writeSharedReferences(request.projectPath, referencesFor(tool)));
   },
 
   async syncAll(requests: ArtifactSyncRequest[], shouldRefresh = (_request: ArtifactSyncRequest) => true): Promise<ArtifactSyncSummary> {
