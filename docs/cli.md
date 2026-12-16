@@ -500,6 +500,8 @@ Read `.xirang/references/artifacts/<id>.md` only for the artifact being authored
 
 Use `xirang config project --select proseLanguage --select context --json` for authoring configuration. Read the guidance for an artifact with `xirang hooks --read <id>.before`. For example, `xirang hooks --read proposal.before` returns the guidance from enabled extensions and the project for writing a proposal.
 
+Each enabled extension must declare a unique `name` in `extension.yaml`. Repeated paths, aliases of the same extension and different directories with the same name are conflicts. Use `xirang config check` to locate them. Remove duplicate references or give independent extensions distinct names and matching configuration keys. `xirang extensions check <directory>` checks one extension without enabling it.
+
 Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and gaps; read the returned files when their content is needed. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
 
 ---

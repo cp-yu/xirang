@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { readExtensionManifest, extensionDirectory } from './manifest.js';
+import { discoverExtensions } from './manifest.js';
 import { assertHookName, hookPoints } from './registry.js';
 import { readProjectConfig, type ProjectConfig } from '../project-config.js';
 
@@ -11,22 +11,11 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   if (only !== undefined) assertHookName(only);
   const points = hookPoints.filter(p => only === undefined || p.name === only);
   const sections = new Map(points.map(p => [p.name, [] as HookSection[]]));
-  const extensions = config?.extensions ?? ['git'];
-  const namespaces = new Set<string>();
-  for (const ref of extensions) {
-    const directory = extensionDirectory(root, ref);
-    const filename = path.join(directory, 'extension.yaml');
-    let source = ref;
-    const report = (error: unknown, point?: string) => onError(new Error('Cannot read extension ' + source + (point ? ' for hook ' + point : '') + ' (' + filename + '): ' + (error as Error).message + '. Inform the user.', { cause: error }));
-    let ext: ReturnType<typeof readExtensionManifest>;
-    try {
-      ext = readExtensionManifest(root, directory);
-      source = ext.name;
-      namespaces.add(ext.name);
-    } catch (error) {
-      report(error, only);
-      continue;
-    }
+  const { extensions, declarations, namespaces, errors } = discoverExtensions(root, config);
+  for (const error of errors) {
+    onError(new Error(`${error.message}${only ? ' for hook ' + only : ''}. Inform the user.`, { cause: error }));
+  }
+  for (const { directory, manifest: ext } of declarations) {
     for (const [name, file] of Object.entries(ext.hooks)) {
       try {
         assertHookName(name);
@@ -35,7 +24,8 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
         const content = await readFile(path.resolve(directory, file), 'utf8');
         if (content.trim()) dest.push({ source: ext.name, content });
       } catch (error) {
-        report(error, only ?? name);
+        const filename = path.join(directory, 'extension.yaml');
+        onError(new Error(`Cannot read extension ${ext.name} for hook ${only ?? name} (${filename}): ${(error as Error).message}. Inform the user.`, { cause: error }));
       }
     }
   }
