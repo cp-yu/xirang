@@ -19,7 +19,7 @@ A business-specification Contract defines the target project's functional behavi
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
-When designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
+When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
 
 Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
 
