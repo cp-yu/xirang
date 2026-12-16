@@ -53,8 +53,9 @@ describe('Candidate status', () => {
     },
   );
 
-  it.skipIf(process.platform === 'win32').each(['candidate.yaml', 'records/Design.md'])(
-    'does not read or count a linked Candidate file (%s)', async relative => {
+  it.for(['candidate.yaml', 'records/Design.md'])(
+    'does not read or count a linked Candidate file (%s)', async (relative, context) => {
+      if (process.platform === 'win32') return context.skip();
       const file = path.join(root, '.xirang', 'candidate', relative);
       await fs.mkdir(path.dirname(file), { recursive: true });
       await fs.symlink(path.join(root, '.xirang', 'config.yaml'), file);

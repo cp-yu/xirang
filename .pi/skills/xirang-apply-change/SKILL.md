@@ -15,7 +15,7 @@ Before doing stage work, load the xirang-common skill from this tool's discovere
 
 Follow the output of `xirang hooks --read apply.before`.
 
-When designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
+When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
 
 For workflow-managed artifact writes, load the matching `.xirang/references/artifacts/<id>.md` only when needed, reading Definition before Guidance and Template. Do not copy guidance, configuration or reasoning into artifacts.
 

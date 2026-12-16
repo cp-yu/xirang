@@ -23,7 +23,7 @@ function activeGuidance(): string[] {
 
   return templates.map((template) => [
     'instructions' in template ? template.instructions : template.prompt,
-    ...(template.referenceFiles?.map((reference) => reference.content) ?? []),
+    ...('referenceFiles' in template ? template.referenceFiles?.map(reference => reference.content) ?? [] : []),
   ].join('\n'));
 }
 
@@ -43,7 +43,6 @@ describe('generated Xirang Semantic Model guidance', () => {
       getSnackSkillTemplate(),
     ];
     const common = getCommonSkillTemplate();
-    const authoring = common.referenceFiles?.find(file => file.path === 'references/model/authoring.md')?.content ?? '';
     const methods = common.referenceFiles?.find(file => file.path === 'references/model/decomposition.md')?.content ?? '';
     const createGuide = common.referenceFiles?.find(file => file.path === 'references/model/decomposition-authoring.md')?.content ?? '';
 
@@ -52,10 +51,6 @@ describe('generated Xirang Semantic Model guidance', () => {
       expect(template.instructions).not.toContain('xirang-decomposition-use.md');
       expect(template.instructions).not.toContain(methods);
     }
-    expect(authoring).toContain('be MECE within the confirmed scope');
-    expect(authoring).toContain('does not require user approval at each layer');
-    expect(methods).not.toContain('breadth-first');
-    expect(createGuide).toContain('Before creating or revising project decomposition guidance');
     expect(createGuide).toContain('.xirang/references/model/authoring.md');
   });
 
@@ -64,19 +59,10 @@ describe('generated Xirang Semantic Model guidance', () => {
     for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate(), getSnackSkillTemplate()]) {
       expect(template.instructions).toContain(reference);
       expect(template.instructions).toContain('contractFormat: business-specification');
-      expect(template.instructions).not.toContain('**Four mandatory Sections**');
     }
     for (const guidance of [getApplyChangeSkillTemplate().instructions, getArchiveChangeSkillTemplate().instructions, getReviewerSubagentTemplate().prompt, getOptimizerSubagentTemplate().prompt]) {
       expect(guidance).not.toContain(reference);
-      expect(guidance).not.toContain('Business Specification Standard (4+N)');
     }
-  });
-
-  it('uses goal-level verification guidance without task or Check traceability fields', () => {
-    const guidance = commonReference('model/business-specification');
-    expect(guidance).toContain('Goal-level tasks reference the responsible Contract Section');
-    expect(guidance).not.toContain('Tasks and Checks trace back');
-    expect(guidance).not.toContain('change-local Element paths and Section anchors');
   });
 
   it('contains no active legacy identity, binding, ownership, or graph guidance', () => {
@@ -87,10 +73,7 @@ describe('generated Xirang Semantic Model guidance', () => {
       'metadata.specs',
       'capabilities: []',
       '`capabilities` string array',
-      'canonical capability ID',
       'domain_name.capability_name',
-      'ownership by nesting',
-      'Xirang YAML',
       'opsx-delta',
     ]) {
       expect(combined).not.toContain(token);

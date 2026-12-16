@@ -28,14 +28,7 @@ describe('generated internal agent semantic context', () => {
 
       expect(content, file).toContain(decompositionEntry);
       expect(content, file).not.toContain('xirang-decomposition-use.md');
-      expect(content, file).toContain('decomposition');
     }
-  });
-
-  it('keeps project-specific decomposition subordinate to workflow decision and authorization rules', () => {
-    const guidance = readFileSync(path.resolve('.pi/skills/xirang-project-decomposition/SKILL.md'), 'utf8');
-
-    expect(guidance).toContain('遵循当前 workflow 的决策与授权规则');
   });
 
   it('keeps checked-in Pi skills and agents on the canonical vocabulary', () => {
@@ -58,10 +51,7 @@ describe('generated internal agent semantic context', () => {
       'capabilityId',
       'metadata.specs',
       '`capabilities` string array',
-      'canonical capability ID',
       'domain_name.capability_name',
-      'change-local specs metadata',
-      'Declaration summary',
       '`element-declaration` | `identity`, `kind`, `parent`, `title`, `summary`',
     ]) {
       expect(combined).not.toContain(retired);

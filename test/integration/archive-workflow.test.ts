@@ -165,7 +165,8 @@ describe('architecture archive workflow', () => {
     await expect(fs.readFile(path.join(changeDir, 'artifact.txt'), 'utf8')).resolves.toBe('source');
   });
 
-  it.skipIf(process.platform === 'win32')('preserves relative artifact links in an exclusive copy', async () => {
+  it('preserves relative artifact links in an exclusive copy', async context => {
+    if (process.platform === 'win32') return context.skip();
     const archived = path.join(root, 'archived');
     await fs.writeFile(path.join(changeDir, 'artifact.txt'), 'source');
     await fs.symlink('artifact.txt', path.join(changeDir, 'relative-link'));
@@ -174,7 +175,8 @@ describe('architecture archive workflow', () => {
     await expect(fs.readFile(path.join(archived, 'relative-link'), 'utf8')).resolves.toBe('source');
   });
 
-  it.skipIf(process.platform === 'win32')('preserves non-UTF-8 POSIX symlink targets byte for byte', async () => {
+  it('preserves non-UTF-8 POSIX symlink targets byte for byte', async context => {
+    if (process.platform === 'win32') return context.skip();
     const archived = path.join(root, 'archived');
     const target = Buffer.from([0x66, 0x80]);
     await fs.symlink(target, path.join(changeDir, 'raw-link'));
@@ -184,7 +186,8 @@ describe('architecture archive workflow', () => {
     await expect(fs.readlink(path.join(archived, 'raw-link'), { encoding: 'buffer' })).resolves.toEqual(target);
   });
 
-  it.skipIf(process.platform === 'win32')('preserves non-UTF-8 POSIX artifact names, including nested directories', async context => {
+  it('preserves non-UTF-8 POSIX artifact names, including nested directories', async context => {
+    if (process.platform === 'win32') return context.skip();
     const archived = path.join(root, 'archived');
     const name = Buffer.from([0x66, 0x80]);
     const relative = Buffer.concat([Buffer.from('/'), name]);
@@ -207,7 +210,8 @@ describe('architecture archive workflow', () => {
     await expect(fs.access(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it.skipIf(process.platform === 'win32')('preserves restrictive archive directory modes on commit and during rollback', async () => {
+  it('preserves restrictive archive directory modes on commit and during rollback', async context => {
+    if (process.platform === 'win32') return context.skip();
     const archived = path.join(root, 'archived');
     const sourceDir = path.join(changeDir, 'private');
     const targetDir = path.join(archived, 'private');
@@ -242,7 +246,8 @@ describe('architecture archive workflow', () => {
     await expect(fs.readFile(path.join(targetDir, 'notes.txt'), 'utf8')).resolves.toBe('restricted');
   });
 
-  it.skipIf(process.platform !== 'win32')('keeps an unresolved Windows junction as a junction', async () => {
+  it('keeps an unresolved Windows junction as a junction', async context => {
+    if (process.platform !== 'win32') return context.skip();
     const archived = path.join(root, 'archived');
     const target = path.join(root, 'missing-directory');
     const original = path.join(changeDir, 'junction');
@@ -262,7 +267,8 @@ describe('architecture archive workflow', () => {
     await expect(fs.stat(moved).then(entry => entry.isDirectory())).resolves.toBe(true);
   });
 
-  it.skipIf(process.platform !== 'win32')('keeps a relative Windows directory symlink when capturing makes it unresolved', async context => {
+  it('keeps a relative Windows directory symlink when capturing makes it unresolved', async context => {
+    if (process.platform !== 'win32') return context.skip();
     const archived = path.join(path.dirname(changeDir), 'archived');
     const target = path.join(path.dirname(changeDir), 'sibling');
     await fs.mkdir(target);
@@ -297,7 +303,8 @@ describe('architecture archive workflow', () => {
     expect((await fs.readdir(path.dirname(archived))).filter(entry => entry !== path.basename(changeDir))).toEqual([]);
   });
 
-  it.skipIf(process.platform === 'win32')('fails without writing through a symlink occupying an archive child path', async () => {
+  it('fails without writing through a symlink occupying an archive child path', async context => {
+    if (process.platform === 'win32') return context.skip();
     const archived = path.join(root, 'archived');
     const external = path.join(root, 'external.txt');
     const source = path.join(changeDir, 'artifact.txt');
@@ -330,7 +337,8 @@ describe('architecture archive workflow', () => {
     expect(rename.mock.calls.some(([, destination]) => destination === archived)).toBe(false);
   });
 
-  it.skipIf(process.platform === 'win32')('restores the original tree and absolute symlink when commit fails', async () => {
+  it('restores the original tree and absolute symlink when commit fails', async context => {
+    if (process.platform === 'win32') return context.skip();
     const archived = path.join(root, 'archived');
     const sourceFile = path.join(changeDir, 'artifact.txt');
     const sourceLink = path.join(changeDir, 'absolute-link');

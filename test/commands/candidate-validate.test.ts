@@ -128,7 +128,8 @@ describe('Candidate validation', () => {
     expect((await validateCandidate(root)).diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_FILE_UNEXPECTED', path: name }));
   });
 
-  it.skipIf(process.platform === 'win32')('rejects a linked workspace before reading or recovering Candidate state', async () => {
+  it('rejects a linked workspace before reading or recovering Candidate state', async context => {
+    if (process.platform === 'win32') return context.skip();
     const { record, sourcePath } = await provenance();
     await fs.writeFile(sourcePath, record.bytes);
     const { reviewDigest } = await validateCandidate(root);
@@ -217,7 +218,8 @@ describe('Candidate validation', () => {
     expect(multiple.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_SOURCE' }));
   });
 
-  it.skipIf(process.platform === 'win32')('does not alias a literal backslash and a directory separator in reviewed paths', async () => {
+  it('does not alias a literal backslash and a directory separator in reviewed paths', async context => {
+    if (process.platform === 'win32') return context.skip();
     const dir = path.join(candidate, 'elements');
     await fs.mkdir(path.join(dir, 'nested'));
     await fs.rename(path.join(dir, 'project.root.md'), path.join(dir, 'nested', 'root.md'));
@@ -666,7 +668,8 @@ describe('Candidate validation', () => {
     }));
   });
 
-  it.runIf(process.platform !== 'win32')('rejects Candidate source symlinks', async () => {
+  it('rejects Candidate source symlinks', async context => {
+    if (process.platform === 'win32') return context.skip();
     await fs.symlink(path.join(candidate, 'build.md'), path.join(candidate, 'views', 'linked.md'));
 
     const result = await validateCandidate(root);

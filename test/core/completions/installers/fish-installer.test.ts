@@ -192,7 +192,8 @@ complete -c xirang -a 'validate' -d 'Validate specs'
 
     // Skip on Windows: fs.chmod() on directories doesn't restrict write access on Windows
     // Windows uses ACLs which Node.js chmod doesn't control
-    it.skipIf(process.platform === 'win32')('should return failure on permission error', async () => {
+    it('should return failure on permission error', async context => {
+      if (process.platform === 'win32') return context.skip();
       // Create a read-only directory to simulate permission error
       const restrictedDir = path.join(testHomeDir, '.config', 'fish', 'completions');
       await fs.mkdir(restrictedDir, { recursive: true });
@@ -283,7 +284,8 @@ complete -c xirang -a 'init'
 
     // Skip on Windows: fs.chmod() on directories doesn't restrict write access on Windows
     // Windows uses ACLs which Node.js chmod doesn't control
-    it.skipIf(process.platform === 'win32')('should return failure on permission error', async () => {
+    it('should return failure on permission error', async context => {
+      if (process.platform === 'win32') return context.skip();
       await installer.install(mockCompletionScript);
       const targetPath = path.join(testHomeDir, '.config', 'fish', 'completions', 'xirang.fish');
       const parentDir = path.dirname(targetPath);

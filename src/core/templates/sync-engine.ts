@@ -11,8 +11,9 @@ import * as fs from 'fs';
 import { createHash } from 'crypto';
 import { parse as parseYaml } from 'yaml';
 import { parse as parseToml, TomlError } from 'smol-toml';
+import { ArtifactError, invalidUtf8Line, type LocatedIssue } from '../artifact-repair.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
-import { getAITool, XIRANG_DIR_NAME } from '../config.js';
+import { XIRANG_DIR_NAME } from '../config.js';
 import {
   generateSkillContent,
   getInstallableSkillTemplates,
@@ -28,10 +29,7 @@ import {
 import { blockedArtifactParent, hasGeneratedSkillOwnership, hasRealArtifactParents, hasRetiredArtifactOwnership } from '../shared/artifact-ownership.js';
 import type { SkillTemplateEntry } from '../shared/skill-generation.js';
 import { runTransforms } from './transforms/index.js';
-import {
-  normalizeWorkflowIds,
-  type WorkflowId,
-} from '../workflow-surface.js';
+import { ALL_WORKFLOWS, normalizeWorkflowIds } from '../workflow-surface.js';
 import { ToolProfileRegistry } from './tool-profile/index.js';
 import { getCommonSkillTemplate } from './workflows/common.js';
 import type { SkillReferenceFile } from './types.js';
@@ -72,16 +70,6 @@ export interface ArtifactSyncSummary {
 // Plan types
 // ---------------------------------------------------------------------------
 
-interface SkillWriteEntry {
-  template: SkillTemplateEntry['template'];
-  dirName: string;
-  workflowId: string;
-}
-
-interface SubagentWriteEntry {
-  template: SubagentTemplate;
-}
-
 interface SharedReferenceSource {
   template: {
     referenceFiles?: readonly SkillReferenceFile[];
@@ -97,13 +85,12 @@ export interface SharedReferenceFile {
 }
 
 interface ToolSyncPlan {
-  toolId: string;
   toolName: string;
   skillsDir: string;
   agentsDir?: string;
   agentFormat?: SubagentArtifactFormat;
-  skillEntries: SkillWriteEntry[];
-  subagentEntries: SubagentWriteEntry[];
+  skillEntries: SkillTemplateEntry[];
+  subagentEntries: readonly SubagentTemplate[];
   expectedSkillDirNames: string[];
   managedSkillDirNames: string[];
 }
@@ -112,37 +99,30 @@ interface ToolSyncPlan {
 // Engine
 // ---------------------------------------------------------------------------
 
-function resolveEffectiveWorkflows(
-  _projectPath: string,
-  workflows: readonly string[]
-): readonly WorkflowId[] {
-  return normalizeWorkflowIds(workflows);
+function templates(workflows: readonly string[], tools: readonly string[]) {
+  const skillEntries = tools.length ? getInstallableSkillTemplates(normalizeWorkflowIds(workflows)) : [];
+  const subagentEntries = tools.some(ToolProfileRegistry.supportsSubagents) ? getInternalSubagentTemplates() : [];
+  return { skillEntries, subagentEntries };
 }
 
-function buildPlan(request: ArtifactSyncRequest): ToolSyncPlan | null {
+function referencesFor({ skillEntries, subagentEntries }: ReturnType<typeof templates>) {
+  return collectSharedReferenceFiles([
+    ...skillEntries,
+    ...subagentEntries.map(template => ({ template, workflowId: template.name })),
+  ]);
+}
+
+function buildPlan(request: ArtifactSyncRequest, shared?: ReturnType<typeof templates>): ToolSyncPlan | null {
   const profile = ToolProfileRegistry.get(request.toolId);
   if (!profile?.skillsDir) return null;
-
-  const normalizedWorkflows = resolveEffectiveWorkflows(request.projectPath, request.workflows);
-
-  const skillTemplates = getInstallableSkillTemplates(normalizedWorkflows);
-
-  const skillEntries: SkillWriteEntry[] = skillTemplates.map((entry) => ({
-    template: entry.template,
-    dirName: entry.dirName,
-    workflowId: entry.workflowId,
-  }));
-
+  const { skillEntries, subagentEntries } = shared ?? templates(request.workflows, [request.toolId]);
   return {
-    toolId: request.toolId,
     toolName: profile.name,
     skillsDir: profile.skillsDir,
     agentsDir: profile.agentsDir,
     agentFormat: profile.agentFormat,
     skillEntries,
-    subagentEntries: profile.agentsDir && profile.agentFormat
-      ? getInternalSubagentTemplates().map((template) => ({ template }))
-      : [],
+    subagentEntries: profile.agentsDir && profile.agentFormat ? subagentEntries : [],
     expectedSkillDirNames: skillEntries.map((e) => e.dirName),
     managedSkillDirNames: getManagedSkillDirNames(),
   };
@@ -467,48 +447,32 @@ async function retireToolReferences(projectPath: string, plan: ToolSyncPlan): Pr
   }
 }
 
-function renderSkill(entry: SkillWriteEntry, toolId: string, version: string): string {
+function renderSkill(entry: SkillTemplateEntry, toolId: string, version: string): string {
   return generateSkillContent(entry.template, version, instructions => runTransforms(instructions, {
     toolId, workflowId: entry.workflowId, artifactType: 'skill',
   }));
 }
 
-async function canWriteToolArtifact(request: ArtifactSyncRequest, file: string, owns: (content: string) => boolean): Promise<boolean> {
-  const blocked = blockedArtifactParent(request.projectPath, file);
-  if (blocked !== undefined) {
-    if (request.requireCompleteDelivery) throw new Error(`Cannot deliver ${file}: ${blocked} is not a real directory; existing object preserved.`);
-    return false;
-  }
-  const replaceable = await canReplaceManagedFile(file, owns);
-  if (!replaceable && request.requireCompleteDelivery) throw new Error(`Cannot deliver ${file}: user-owned object preserved.`);
-  return replaceable;
-}
-
-async function writeSkills(request: ArtifactSyncRequest, plan: ToolSyncPlan): Promise<number> {
-  const { projectPath, toolId, version } = request;
-  let written = 0;
-  const baseDir = path.join(projectPath, plan.skillsDir, 'skills');
-
-  for (const entry of plan.skillEntries) {
-    const skillFile = path.join(baseDir, entry.dirName, 'SKILL.md');
-    if (!await canWriteToolArtifact(request, skillFile, hasGeneratedSkillOwnership)) continue;
-    await FileSystemUtils.writeFileAtomically(skillFile, renderSkill(entry, toolId, version));
-    written++;
-  }
-
-  return written;
+function unfinishedPrompt(error: TomlError, line: string): boolean {
+  return line === CODEX_AGENT_PROMPT_OPEN && error.column === CODEX_AGENT_PROMPT_OPEN.length - 2;
 }
 
 function codexAgentModel(content: string): unknown {
+  // Without LF, TOML reports a control character instead of an unfinished
+  // string. Accept the completed newline only at the generated prompt's EOF.
+  const split = content.endsWith('\r') && content.includes(`\n${CODEX_AGENT_PROMPT_OPEN}`);
   try {
-    return parseToml(content).model;
+    const parsed = parseToml(split ? content + '\n' : content);
+    if (split && !(content.endsWith('\n"""\r') && typeof parsed.developer_instructions === 'string')) {
+      return parseToml(content).model;
+    }
+    return parsed.model;
   } catch (error) {
     if (!(error instanceof TomlError)) throw error;
     const lines = content.split('\n');
     const line = lines[error.line - 1]?.replace(/\r$/, '');
     const interruptedOpen = line && error.line === lines.length && CODEX_AGENT_PROMPT_OPEN.startsWith(line);
-    const unfinishedBody = line === CODEX_AGENT_PROMPT_OPEN && error.column === CODEX_AGENT_PROMPT_OPEN.length - 2;
-    if (!interruptedOpen && !unfinishedBody) throw error;
+    if (!interruptedOpen && !unfinishedPrompt(error, line)) throw error;
     // Older Xirang wrote the generated prompt (the last field) in place.
     // Repair its truncated tail only when the preceding user settings parse.
     return parseToml(lines.slice(0, error.line - 1).join('\n') + '\n').model;
@@ -588,28 +552,122 @@ function renderSubagent(template: SubagentTemplate, toolId: string, extension: s
   return generateSubagentContent(userModel && userModel !== 'inherit' ? { ...template, model: userModel } : template, toolId, version);
 }
 
-async function writeSubagents(request: ArtifactSyncRequest, plan: ToolSyncPlan): Promise<number> {
-  const { projectPath, toolId, version } = request;
-  const { agentsDir, agentFormat, subagentEntries } = plan;
-  if (!agentsDir || !agentFormat) return 0;
+interface ToolArtifact {
+  file: string;
+  kind: 'skill' | 'agent';
+  owns: (content: string) => boolean;
+  render: (existing?: string) => string;
+}
 
-  const extension = agentFormat === 'toml' ? 'toml' : 'md';
-  const baseDir = path.join(projectPath, agentsDir, 'agents');
-
-  let written = 0;
-  for (const entry of subagentEntries) {
-    const agentFile = path.join(baseDir, `${entry.template.name}.${extension}`);
-
-    if (!await canWriteToolArtifact(request, agentFile, content => ownsCurrentSubagent(content, toolId, entry.template.name, extension))) continue;
-    const existing = await fs.promises.readFile(agentFile, 'utf8').catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') throw error;
-      return undefined;
-    });
-    await FileSystemUtils.writeFileAtomically(agentFile, renderSubagent(entry.template, toolId, extension, version, existing));
-    written++;
+function* toolArtifacts({ projectPath, toolId, version }: ArtifactSyncRequest, plan: ToolSyncPlan): Generator<ToolArtifact> {
+  for (const entry of plan.skillEntries) {
+    yield {
+      file: path.join(projectPath, plan.skillsDir, 'skills', entry.dirName, 'SKILL.md'),
+      kind: 'skill',
+      owns: hasGeneratedSkillOwnership,
+      render: () => renderSkill(entry, toolId, version),
+    };
   }
+  if (!plan.agentsDir || !plan.agentFormat) return;
+  const extension = plan.agentFormat === 'toml' ? 'toml' : 'md';
+  for (const template of plan.subagentEntries) {
+    yield {
+      file: path.join(projectPath, plan.agentsDir, 'agents', `${template.name}.${extension}`),
+      kind: 'agent',
+      owns: content => ownsCurrentSubagent(content, toolId, template.name, extension),
+      render: existing => renderSubagent(template, toolId, extension, version, existing),
+    };
+  }
+}
 
-  return written;
+const settingsSuggestion = 'Check the agent settings with the owner, correct the syntax or UTF-8 encoding, then retry the refresh.';
+
+// A write interrupted mid-character is recoverable only inside the generated body.
+// Never use replacement decoding to recover a user-selected model.
+function truncatedAgentBody(bytes: Buffer, file: string): string | undefined {
+  let prefix: string;
+  try {
+    prefix = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, { stream: true });
+  } catch {
+    return undefined;
+  }
+  if (path.extname(file) === '.md') return /^---\r?\n[\s\S]*?\r?\n---\r?\n/.test(prefix) ? prefix : undefined;
+  try {
+    parseToml(prefix);
+  } catch (error) {
+    if (error instanceof TomlError && unfinishedPrompt(error, prefix.split(/\r?\n/)[error.line - 1])) return prefix;
+  }
+  return undefined;
+}
+
+// Missing files can be created. Never treat a non-file or unowned file as missing.
+function readToolArtifact({ file, kind, owns }: ToolArtifact) {
+  try {
+    if (!fs.lstatSync(file).isFile()) return null;
+    const bytes = fs.readFileSync(file);
+    const content = bytes.toString('utf8');
+    if (!owns(content)) return null;
+    const invalid = kind === 'agent' && invalidUtf8Line(bytes);
+    if (!invalid) return { content, truncated: false };
+    const recovered = truncatedAgentBody(bytes, file);
+    if (recovered !== undefined) return { content: recovered, truncated: true };
+    const issue = {
+      path: file, ...invalid, code: 'COMMAND_ERROR', suggestion: settingsSuggestion,
+      message: 'Invalid UTF-8 in managed agent file; original preserved.',
+    };
+    throw new ArtifactError(`${file}:${invalid.line}: ${issue.message}`, [issue]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'check' | 'changed' | 'all') {
+  // Report preserved objects on refresh, not on every no-op update or drift query.
+  let refreshing = mode === 'all';
+  const preserved: string[] = [];
+  const required = mode !== 'check' && request.requireCompleteDelivery;
+  for (const artifact of toolArtifacts(request, plan)) {
+    const { file, kind, render } = artifact;
+    const blocked = blockedArtifactParent(request.projectPath, file);
+    if (blocked !== undefined) {
+      if (required) {
+        const error = new Error(`Cannot deliver ${file}: ${blocked} is not a real directory; existing object preserved.`);
+        throw Object.assign(error, { path: blocked });
+      }
+      continue;
+    }
+    const current = readToolArtifact(artifact);
+    if (current === null) {
+      if (refreshing || required) reportPreservedUserOwned(file);
+      else if (mode === 'changed') preserved.push(file);
+      if (required) throw Object.assign(new Error(`Cannot deliver ${file}: user-owned object preserved.`), { path: file });
+      continue;
+    }
+    // Render with the same user settings we inspected for ownership.
+    const existing = current?.content;
+    let content: string;
+    try {
+      content = render(existing);
+    } catch (error) {
+      if (error instanceof TomlError && existing !== undefined) {
+        const { line, column } = error;
+        const start = existing.split(/(?<=\n)/).slice(0, line - 1).join('').length;
+        const offset = Buffer.byteLength(existing.slice(0, start + column - 1));
+        // smol-toml appends a code frame containing adjacent user settings.
+        const message = error.message.split('\n', 1)[0];
+        const issue = { path: file, line, location: { line, column, offset }, code: 'COMMAND_ERROR', message, suggestion: settingsSuggestion };
+        throw new ArtifactError(`${file}:${line}:${column}: ${message}`, [issue]);
+      }
+      throw Object.assign(new Error(`Cannot inspect generated guidance at ${file}`, { cause: error }), { path: file });
+    }
+    if (mode !== 'all' && !current?.truncated && existing?.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) continue;
+    if (!refreshing && mode === 'changed') {
+      refreshing = true;
+      preserved.forEach(reportPreservedUserOwned);
+    }
+    yield { file, kind, content };
+  }
 }
 
 const RETIRED_MANAGED_COMMANDS: Readonly<Record<string, readonly string[]>> = {
@@ -652,6 +710,79 @@ async function retireToolArtifacts(request: ArtifactSyncRequest, plan: ToolSyncP
   return { skillsRemoved, commandsRemoved };
 }
 
+async function syncTool(
+  request: ArtifactSyncRequest, plan: ToolSyncPlan | null, refresh: 'all' | 'changed' | 'none',
+  prepareReferences?: (plan: ToolSyncPlan) => Promise<number>,
+): Promise<ArtifactSyncResult> {
+  const result: ArtifactSyncResult = {
+    toolId: request.toolId, toolName: plan?.toolName ?? request.toolId,
+    skillsWritten: 0, agentsWritten: 0, skillsRemoved: 0, commandsRemoved: 0,
+  };
+  try {
+    if (!plan) throw new Error(`No tool profile or skillsDir for ${request.toolId}`);
+    if (refresh !== 'none') {
+      await prepareReferences?.(plan);
+      let skillsWritten = 0;
+      let agentsWritten = 0;
+      for (const { file, kind, content } of toolWrites(request, plan, refresh)) {
+        await FileSystemUtils.writeFileAtomically(file, content);
+        if (kind === 'skill') skillsWritten++;
+        else agentsWritten++;
+      }
+      // Only a complete publication is ready to activate. Later cleanup cannot undo it.
+      result.skillsWritten = skillsWritten;
+      result.agentsWritten = agentsWritten;
+    }
+    Object.assign(result, await retireToolArtifacts(request, plan));
+  } catch (error) {
+    result.error = error instanceof Error ? error : new Error(String(error ?? 'Unknown error'));
+  }
+  return result;
+}
+
+function summarize(results: ArtifactSyncResult[]): ArtifactSyncSummary {
+  return {
+    results,
+    totalSkillsWritten: results.reduce((sum, r) => sum + r.skillsWritten, 0),
+    totalAgentsWritten: results.reduce((sum, r) => sum + r.agentsWritten, 0),
+    totalSkillsRemoved: results.reduce((sum, r) => sum + r.skillsRemoved, 0),
+    totalCommandsRemoved: results.reduce((sum, r) => sum + r.commandsRemoved, 0),
+    failed: results.filter((r) => r.error),
+    succeeded: results.filter((r) => !r.error),
+  };
+}
+
+export function reportToolRefresh(summary: ArtifactSyncSummary) {
+  if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
+    diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
+  }
+}
+
+/** Keep each tool's diagnostic separate from independent configuration failures. */
+export function requireToolDelivery(summary: ArtifactSyncSummary, configError?: NodeJS.ErrnoException): void {
+  const issues: LocatedIssue[] = [];
+  const messages: string[] = [];
+  for (const { toolName, toolId, error } of summary.failed) {
+    if (!error) continue;
+    messages.push(`Failed: ${toolName} (${error.message})`);
+    const { path: file, code } = error as NodeJS.ErrnoException;
+    const details = error instanceof ArtifactError ? error.issues : [
+      { code: 'COMMAND_ERROR', ...(code && { causeCode: code }), path: file ?? '', message: error.message },
+    ];
+    for (const detail of details) {
+      const issue = { ...detail, id: toolId, message: `Failed: ${toolName} (${detail.message})` };
+      issues.push(issue);
+    }
+  }
+  if (configError) {
+    messages.push(configError.message);
+    const code = configError.code ?? 'COMMAND_ERROR';
+    const message = configError.message.startsWith(code + ': ') ? configError.message.slice(code.length + 2) : configError.message;
+    issues.push({ path: configError.path ?? '', code, message });
+  }
+  if (issues.length) throw new ArtifactError(messages.join('\n'), issues);
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -672,116 +803,50 @@ export const ArtifactSyncEngine = {
     }
   },
 
-  planProjectReferences(workflows: readonly string[], toolIds: readonly string[]): SharedReferenceFile[] {
-    const skills = toolIds.length ? getInstallableSkillTemplates(workflows) : [];
-    const agents = toolIds.some(id => getAITool(id)?.agentFormat) ? getInternalSubagentTemplates() : [];
-    return collectSharedReferenceFiles([
-      ...(skills.length ? skills : [{ template: getCommonSkillTemplate(), workflowId: 'common' }]),
-      ...agents.map(template => ({ template, workflowId: template.name })),
-    ]);
-  },
-
   checkProjectReferenceDirectories,
   syncProjectReferences: writeSharedReferences,
-
-  hasToolDrift(request: ArtifactSyncRequest): boolean {
+  hasToolDrift(request: ArtifactSyncRequest) {
     const plan = buildPlan(request);
-    if (!plan) return false;
-    const differs = (file: string, owned: (text: string) => boolean, render: (text: string) => string) => {
-      try {
-        if (!hasRealArtifactParents(request.projectPath, file) || !fs.lstatSync(file).isFile()) return false;
-        const actual = fs.readFileSync(file, 'utf8');
-        return owned(actual) && actual.replace(/\r\n/g, '\n') !== render(actual).replace(/\r\n/g, '\n');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
-        throw new Error(`Cannot inspect generated guidance at ${file}`, { cause: error });
-      }
-    };
-    const skillsDir = path.join(request.projectPath, plan.skillsDir, 'skills');
-    for (const entry of plan.skillEntries) {
-      if (differs(path.join(skillsDir, entry.dirName, 'SKILL.md'), hasGeneratedSkillOwnership,
-        () => renderSkill(entry, request.toolId, request.version))) return true;
-    }
-    if (plan.agentsDir && plan.agentFormat) {
-      const extension = plan.agentFormat === 'toml' ? 'toml' : 'md';
-      for (const { template } of plan.subagentEntries) {
-        const file = path.join(request.projectPath, plan.agentsDir, 'agents', `${template.name}.${extension}`);
-        if (differs(file, content => ownsCurrentSubagent(content, request.toolId, template.name, extension),
-          existing => renderSubagent(template, request.toolId, extension, request.version, existing))) return true;
-      }
-    }
-    return false;
+    return plan !== null && !toolWrites(request, plan, 'check').next().done;
   },
 
-  /**
-   * Execute a single tool sync.
-   */
+  /** One fixed workflow set and one source snapshot per setup/update invocation. */
+  planProject(projectPath: string, toolIds: readonly string[], version: string, requireCompleteDelivery = false) {
+    const shared = templates(ALL_WORKFLOWS, toolIds);
+    const references = toolIds.length ? referencesFor(shared) : collectSharedReferenceFiles([
+      { template: getCommonSkillTemplate(), workflowId: 'common' },
+    ]);
+    const tools = toolIds.map(toolId => {
+      const request = { projectPath, toolId, version, workflows: ALL_WORKFLOWS, requireCompleteDelivery };
+      return { request, plan: buildPlan(request, shared) };
+    });
+    return {
+      references,
+      async syncReferences() {
+        const written = await writeSharedReferences(projectPath, references);
+        return {
+          written,
+          async syncTools(force: boolean) {
+            const results = [];
+            for (const { request, plan } of tools) {
+              results.push(await syncTool(request, plan, force ? 'all' : 'changed'));
+            }
+            return summarize(results);
+          },
+        };
+      },
+    };
+  },
+
+  /** Standalone requests may select different projects and subsets of workflows. */
   async syncOne(request: ArtifactSyncRequest, refresh = true): Promise<ArtifactSyncResult> {
     const plan = buildPlan(request);
-    if (!plan) {
-      return {
-        toolId: request.toolId,
-        toolName: request.toolId,
-        skillsWritten: 0,
-        agentsWritten: 0,
-        skillsRemoved: 0,
-        commandsRemoved: 0,
-        error: new Error(`No tool profile or skillsDir for ${request.toolId}`),
-      };
-    }
-
-    try {
-      let skillsWritten = 0;
-      let agentsWritten = 0;
-      if (refresh) {
-        await writeSharedReferences(request.projectPath, collectSharedReferenceFiles([
-          ...plan.skillEntries,
-          ...plan.subagentEntries.map(({ template }) => ({ template, workflowId: template.name })),
-        ]));
-        skillsWritten = await writeSkills(request, plan);
-        agentsWritten = await writeSubagents(request, plan);
-      }
-      // Cleanup must converge even after the new artifacts were already published.
-      const { skillsRemoved, commandsRemoved } = await retireToolArtifacts(request, plan);
-
-      return {
-        toolId: request.toolId,
-        toolName: plan.toolName,
-        skillsWritten,
-        agentsWritten,
-        skillsRemoved,
-        commandsRemoved,
-      };
-    } catch (error) {
-      return {
-        toolId: request.toolId,
-        toolName: plan.toolName,
-        skillsWritten: 0,
-        agentsWritten: 0,
-        skillsRemoved: 0,
-        commandsRemoved: 0,
-        error: error instanceof Error ? error : new Error(String(error ?? 'Unknown error')),
-      };
-    }
+    return syncTool(request, plan, refresh ? 'all' : 'none', tool => writeSharedReferences(request.projectPath, referencesFor(tool)));
   },
 
-  /**
-   * Execute sync for multiple tools.
-   */
   async syncAll(requests: ArtifactSyncRequest[], shouldRefresh = (_request: ArtifactSyncRequest) => true): Promise<ArtifactSyncSummary> {
     const results: ArtifactSyncResult[] = [];
-    for (const request of requests) {
-      results.push(await this.syncOne(request, shouldRefresh(request)));
-    }
-
-    return {
-      results,
-      totalSkillsWritten: results.reduce((sum, r) => sum + r.skillsWritten, 0),
-      totalAgentsWritten: results.reduce((sum, r) => sum + r.agentsWritten, 0),
-      totalSkillsRemoved: results.reduce((sum, r) => sum + r.skillsRemoved, 0),
-      totalCommandsRemoved: results.reduce((sum, r) => sum + r.commandsRemoved, 0),
-      failed: results.filter((r) => r.error),
-      succeeded: results.filter((r) => !r.error),
-    };
+    for (const request of requests) results.push(await this.syncOne(request, shouldRefresh(request)));
+    return summarize(results);
   },
 };

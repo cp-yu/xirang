@@ -2,7 +2,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { isExtensionConfigKey } from '../project-config.js';
+import { isExtensionConfigKey, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../project-config-schema.js';
 
 const schema = z.strictObject({
   name: z.string().trim().min(1),
@@ -23,13 +23,35 @@ export function readExtensionManifest(root: string, directory: string) {
   if (manifest.name.includes('.')) throw new Error(`Extension name '${manifest.name}' must not contain a dot`);
   return manifest;
 }
-export function extensionNamespaces(root: string, refs: readonly string[]): Set<string> {
-  const result = new Set<string>();
-  for (const ref of refs) {
+
+// Invalid siblings are diagnosed by config validation. Keep original YAML indices
+// when the effective configuration has filtered them out.
+export const extensionPositions = Symbol('extensionPositions');
+type ExtensionConfig = { extensions?: readonly string[]; [extensionPositions]?: number[] };
+
+/** Determine ownership across the whole set before any knowledge or values are delivered. */
+export function discoverExtensions(root: string, config: ExtensionConfig | null) {
+  const refs = config?.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
+  const owners = new Map<string, string[]>();
+  const errors: Error[] = [];
+  const manifests = new Map<string, z.infer<typeof schema>>();
+  for (const [index, ref] of refs.entries()) {
+    const directory = extensionDirectory(root, ref);
+    const position = `extensions[${config?.[extensionPositions]?.[index] ?? index}] (${ref}: ${path.join(directory, 'extension.yaml')})`;
     try {
-      const { name } = readExtensionManifest(root, extensionDirectory(root, ref));
-      result.add(name);
-    } catch { /* Extension validation reports unreadable manifests independently. */ }
+      const manifest = manifests.get(directory) ?? readExtensionManifest(root, directory);
+      manifests.set(directory, manifest);
+      const owner = owners.get(manifest.name);
+      if (owner) owner.push(position);
+      else owners.set(manifest.name, [position]);
+    } catch (cause) {
+      errors.push(new Error(`Cannot read extension ${position}: ${(cause as Error).message}`, { cause }));
+    }
   }
-  return result;
+  for (const [name, positions] of owners) {
+    if (positions.length === 1) continue;
+    errors.push(new Error(`Duplicate extension '${name}': ${positions.join(', ')}`));
+    owners.delete(name);
+  }
+  return { extensions: refs, manifests, namespaces: new Set(owners.keys()), errors };
 }

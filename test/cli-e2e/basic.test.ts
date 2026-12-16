@@ -158,27 +158,6 @@ describe('xirang CLI e2e basics', () => {
       await expect(fs.lstat(path.join(project, '.pi'))).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
-    it('initializes with --tools all option', async () => {
-      const projectDir = await prepareFixture('tmp-init');
-      const emptyProjectDir = path.join(projectDir, '..', 'empty-project');
-      await fs.mkdir(emptyProjectDir, { recursive: true });
-
-      const codexHome = path.join(emptyProjectDir, '.codex');
-      const result = await runCLI(['setup', '--tools', 'all'], {
-        cwd: emptyProjectDir,
-        env: { CODEX_HOME: codexHome },
-      });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toBe('');
-
-      // Check that skills were created for multiple tools
-      const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/xirang-explore/SKILL.md');
-      const cursorSkillPath = path.join(emptyProjectDir, '.cursor/skills/xirang-explore/SKILL.md');
-      expect(await fileExists(claudeSkillPath)).toBe(true);
-      expect(await fileExists(cursorSkillPath)).toBe(true);
-      await expect(fs.access(path.join(emptyProjectDir, '.xirang', 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
-    });
-
     it('initializes with --tools list option', async () => {
       const projectDir = await prepareFixture('tmp-init');
       const emptyProjectDir = path.join(projectDir, '..', 'empty-project');
@@ -192,6 +171,7 @@ describe('xirang CLI e2e basics', () => {
       expect(result.stdout).toBe('');
 
 
+      await expect(fs.access(path.join(emptyProjectDir, '.xirang', 'model'))).rejects.toMatchObject({ code: 'ENOENT' });
       // New init creates skills, not CLAUDE.md
       const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/xirang-explore/SKILL.md');
       const cursorSkillPath = path.join(emptyProjectDir, '.cursor/skills/xirang-explore/SKILL.md');

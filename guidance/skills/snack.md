@@ -46,7 +46,6 @@ Use each artifact reference in Definition, Guidance, Template order. Keep static
 3. Collect code-change evidence from conversation context plus `git diff --cached`, `git diff HEAD`, other available working-tree/staged diffs, and user-selected commit/range diffs. `git diff` is one evidence source among several and MUST NOT be treated as the only valid source. Treat natural-language commit/range selectors as agent-parsed evidence selectors, not Xirang CLI flags. Mark conflicts or uncertainty `[REVIEW NEEDED]`.
 4. Map changed symbols/files to current Semantic Model context.
    - Use Element `identity` values, refinement, Element Contracts, and relationships.
-   - CodeGraph MAY accelerate symbol/call/import discovery; otherwise use ACE, `rg`, and `read`. Never read `.codegraph/codegraph.db`.
    - Treat code locations and call/import edges as implementation evidence, not as proof that the Xirang Semantic Model must change. Do not create elements from uncertain file-name inference.
 5. Determine Element Contract impact.
    - Select only the candidate Element identities whose current Contracts are needed, then run one batch `xirang arch query <selected-identities...> --contract` and keep their current Sections.

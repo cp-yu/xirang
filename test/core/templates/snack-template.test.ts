@@ -35,7 +35,6 @@ describe('snack template', () => {
 
     expect(instructions).not.toContain('xirang diff --change "<name>" --write');
     expect(instructions).not.toContain('`.xirang/changes/<name>/effective-change.md`');
-    expect(instructions).not.toContain('effective-change report');
     expect(instructions).not.toContain('xirang acceptanceCase-labels');
     expect(instructions).not.toContain('#### Acceptance Case: [ADDED] <title>');
     expect(instructions).not.toContain('#### Acceptance Case: [MODIFIED] <title>');

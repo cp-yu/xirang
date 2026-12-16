@@ -175,7 +175,8 @@ describe('PowerShellInstaller', () => {
 
     // Skip on Windows: Windows has dual profile paths (PowerShell Core + Windows PowerShell 5.1),
     // so even if one profile is already configured, the second one will be configured and return true
-    it.skipIf(process.platform === 'win32')('should skip configuration when script line already exists', async () => {
+    it('should skip configuration when script line already exists', async context => {
+      if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -243,7 +244,8 @@ describe('PowerShellInstaller', () => {
 
     // Skip on Windows: fs.chmod() doesn't reliably restrict write access on Windows
     // (admin users can bypass read-only attribute, and CI runners often have elevated privileges)
-    it.skipIf(process.platform === 'win32')('should return false on write permission error', async () => {
+    it('should return false on write permission error', async context => {
+      if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -459,7 +461,8 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 
     // Skip on Windows: fs.chmod() doesn't reliably restrict write access on Windows
     // (admin users can bypass read-only attribute, and CI runners often have elevated privileges)
-    it.skipIf(process.platform === 'win32')('should provide instructions when profile cannot be configured', async () => {
+    it('should provide instructions when profile cannot be configured', async context => {
+      if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       // Make profile directory read-only to prevent configuration
       const profilePath = installer.getProfilePath();
@@ -506,7 +509,8 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 
     // Skip on Windows: fs.chmod() on directories doesn't restrict write access on Windows
     // Windows uses ACLs which Node.js chmod doesn't control
-    it.skipIf(process.platform === 'win32')('should return failure on permission error', async () => {
+    it('should return failure on permission error', async context => {
+      if (process.platform === 'win32') return context.skip();
       const targetPath = installer.getInstallationPath();
       const targetDir = path.dirname(targetPath);
       await fs.mkdir(targetDir, { recursive: true });
@@ -796,7 +800,8 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 
     // Skip on Windows: fs.chmod() on directories doesn't restrict write access on Windows
     // Windows uses ACLs which Node.js chmod doesn't control
-    it.skipIf(process.platform === 'win32')('should return failure on permission error', async () => {
+    it('should return failure on permission error', async context => {
+      if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
       const targetPath = installer.getInstallationPath();

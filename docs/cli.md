@@ -137,7 +137,7 @@ xirang setup --force
 
 ### `xirang update`
 
-Update Xirang instruction files and re-generate managed workflow skills for configured tools. After a CLI version change, use `xirang update`. After rebuilding the CLI without changing its version, use `xirang update --force` to refresh managed instructions or restore missing workflow references.
+Run `xirang update` after upgrading or rebuilding the CLI. It repairs missing or changed managed skills, agent files and shared references, even at the same version. A change to one file does not cause other up-to-date files in that tool to be rewritten.
 
 ```
 xirang update [path] [options]
@@ -153,15 +153,15 @@ xirang update [path] [options]
 
 | Option | Description |
 |--------|-------------|
-| `--force` | Refresh managed instructions even when the installed skills have the same version |
+| `--force` | Rewrite all applicable managed skills and agent files, including up-to-date files |
 
 **Example:**
 
 ```bash
-# After upgrading to a different CLI version
+# Repair missing or outdated files
 xirang update
 
-# After rebuilding at the same version
+# Rewrite all managed tool files
 xirang update --force
 ```
 
@@ -499,6 +499,8 @@ tasks.md: Missing required artifact: tasks
 Read `.xirang/references/artifacts/<id>.md` only for the artifact being authored, in Definition, Guidance, Template order. Setup and update generate these references from the packaged guidance sources. Reuse a reference already read in the current conversation. For current Element Kinds and Relationship Kinds, use `xirang arch outline --metamodel`.
 
 Use `xirang config project --select proseLanguage --select context --json` for authoring configuration. Read the guidance for an artifact with `xirang hooks --read <id>.before`. For example, `xirang hooks --read proposal.before` returns the guidance from enabled extensions and the project for writing a proposal.
+
+Each enabled extension must declare a unique `name` in `extension.yaml`. Repeated paths, aliases of the same extension and different directories with the same name are conflicts. Use `xirang config check` to locate them. Remove duplicate references or give independent extensions distinct names and matching configuration keys. `xirang extensions check <directory>` checks one extension without enabling it.
 
 Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and gaps; read the returned files when their content is needed. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
 

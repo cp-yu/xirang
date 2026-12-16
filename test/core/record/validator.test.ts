@@ -34,7 +34,8 @@ describe('Record 上下文读取', () => {
     }
   });
 
-  it.runIf(process.platform !== 'win32')('拒绝符号链接，不读取链接指向的模型', async () => {
+  it('拒绝符号链接，不读取链接指向的模型', async context => {
+    if (process.platform === 'win32') return context.skip();
     const root = await workspace(); const outside = await workspace();
     await writeProjectModel(outside, minimalModel());
     await fs.mkdir(path.join(root, '.xirang'));

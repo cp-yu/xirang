@@ -13,20 +13,13 @@ import { createRequire } from 'module';
 import { AI_TOOLS, XIRANG_DIR_NAME } from './config.js';
 import { readGlobalConfigFile, saveGlobalConfig } from './global-config.js';
 import { getAvailableTools } from './available-tools.js';
-import {
-  getConfiguredToolsForProfileSync,
-  getToolsNeedingProfileSync,
-} from './profile-sync-drift.js';
-import {
-  createWorkflowArtifactPlan,
-} from './workflow-installation.js';
+import { getConfiguredTools } from './shared/tool-detection.js';
 import { ALL_WORKFLOWS, WORKFLOW_TO_SKILL_DIR } from './workflow-surface.js';
 import { workspaceDirectoryExists } from './project-config-path.js';
 import { loadProjectConfig } from './project-config.js';
 import { syncHookDocumentation } from './hooks/workspace.js';
-import { ArtifactSyncEngine } from './templates/sync-engine.js';
+import { ArtifactSyncEngine, reportToolRefresh, requireToolDelivery } from './templates/sync-engine.js';
 import { hasRetiredArtifactOwnership, hasRealArtifactParents } from './shared/artifact-ownership.js';
-import { WorkflowManifestRegistry } from './templates/manifest/index.js';
 
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
@@ -74,14 +67,9 @@ export class UpdateCommand {
       throw new Error("未找到 Xirang 项目。运行 'xirang setup' 进行设置。");
     }
 
-    // 2. Resolve the fixed workflow set without writing project state.
-    const allWorkflowIds = WorkflowManifestRegistry.getAllWorkflowIds();
-    const plan = createWorkflowArtifactPlan(allWorkflowIds, resolvedProjectPath);
-    const desiredWorkflows = [...plan.workflows];
-
-    const configuredTools = getConfiguredToolsForProfileSync(resolvedProjectPath);
-    const references = ArtifactSyncEngine.planProjectReferences(desiredWorkflows, configuredTools);
-    const referencesWritten = await ArtifactSyncEngine.syncProjectReferences(resolvedProjectPath, references);
+    const configuredTools = getConfiguredTools(resolvedProjectPath);
+    const batch = ArtifactSyncEngine.planProject(resolvedProjectPath, configuredTools, XIRANG_VERSION);
+    const { written: referencesWritten, syncTools } = await batch.syncReferences();
     if (referencesWritten) diagnostic(`Updated ${referencesWritten} shared reference file(s).`, 'REFERENCES_UPDATED');
     await syncHookDocumentation(resolvedProjectPath);
     loadProjectConfig(resolvedProjectPath, { reportMissing: true });
@@ -95,32 +83,14 @@ export class UpdateCommand {
       return;
     }
 
-    // Generated content already includes the version. Do not let an unrelated user
-    // object at the first skill's path override the ownership-aware drift check.
-    const toolsToUpdate = this.force ? configuredTools : getToolsNeedingProfileSync(
-      resolvedProjectPath, desiredWorkflows, XIRANG_VERSION, configuredTools,
-    );
-
-    const refresh = new Set(toolsToUpdate);
-    const syncRequests = configuredTools.map((toolId) => ({
-      toolId,
-      projectPath: resolvedProjectPath,
-      workflows: desiredWorkflows,
-      version: XIRANG_VERSION,
-    }));
-
-    const summary = await ArtifactSyncEngine.syncAll(syncRequests, request => refresh.has(request.toolId));
-
-    const failedTools = summary.results.flatMap(result => result.error ? [`${result.toolName} (${result.error.message})`] : []);
-    if (failedTools.length) throw new Error(`Failed: ${failedTools.join(', ')}`);
+    const summary = await syncTools(this.force);
+    reportToolRefresh(summary);
+    requireToolDelivery(summary);
 
     this.cleanupExpandedWorkflowRemnants(resolvedProjectPath, configuredTools);
     await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath);
     this.detectNewTools(resolvedProjectPath, configuredTools);
-    this.displayExtraWorkflowsNote(resolvedProjectPath, configuredTools, desiredWorkflows);
-    if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
-      diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
-    }
+    this.displayExtraWorkflowsNote(resolvedProjectPath, configuredTools, ALL_WORKFLOWS);
   }
 
   /**

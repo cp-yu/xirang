@@ -449,7 +449,8 @@ describe('artifact-workflow CLI commands', () => {
       await expect(loadWorkflowStatus(tempDir, 'linked', false, false)).rejects.toThrow('INVALID_CHANGE_DIRECTORY');
     });
 
-    it.skipIf(process.platform === 'win32')('projects regular plans and omits linked content from both review and browser', async () => {
+    it('projects regular plans and omits linked content from both review and browser', async context => {
+      if (process.platform === 'win32') return context.skip();
       await fs.cp(path.resolve('test/fixtures/tmp-init'), tempDir, { recursive: true });
       const changeDir = path.join(changesDir, 'c1');
       await fs.writeFile(path.join(changeDir, 'design.md'), 'local design');
@@ -464,7 +465,8 @@ describe('artifact-workflow CLI commands', () => {
     });
 
     // Creating file symlinks on Windows may require privileges not available to the runner.
-    it.skipIf(process.platform === 'win32')('rejects both resolvable and cyclic tasks links without reading or projecting their targets', async () => {
+    it('rejects both resolvable and cyclic tasks links without reading or projecting their targets', async context => {
+      if (process.platform === 'win32') return context.skip();
       const name = 'linked-tasks';
       const changeDir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
       const tracking = path.join(changeDir, 'tasks.md');

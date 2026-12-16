@@ -499,7 +499,8 @@ describe('ViewCommand', () => {
     expect(await fs.readFile(path.join(cache, 'model.c4'))).toEqual(published);
   });
 
-  it.skipIf(process.platform === 'win32')('rejects a linked managed workspace without writing a cache', async () => {
+  it('rejects a linked managed workspace without writing a cache', async context => {
+    if (process.platform === 'win32') return context.skip();
     await writeBaseModel(tempDir);
     const nested = path.join(tempDir, 'nested');
     const outside = path.join(tempDir, 'elsewhere');

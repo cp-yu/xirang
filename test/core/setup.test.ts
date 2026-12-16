@@ -296,21 +296,6 @@ describe('SetupCommand', () => {
       expect(await fileExists(cursorSkill)).toBe(true);
     });
 
-    it('should select all tools with --tools all option', async () => {
-      const initCommand = createSetupCommand({ tools: 'all', force: true });
-
-      await initCommand.execute(testDir);
-
-      // Check a few representative tools
-      const claudeSkill = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
-      const cursorSkill = path.join(testDir, '.cursor', 'skills', 'xirang-explore', 'SKILL.md');
-      const windsurfSkill = path.join(testDir, '.windsurf', 'skills', 'xirang-explore', 'SKILL.md');
-
-      expect(await fileExists(claudeSkill)).toBe(true);
-      expect(await fileExists(cursorSkill)).toBe(true);
-      expect(await fileExists(windsurfSkill)).toBe(true);
-    });
-
     it('provides usable project references without tool skills with --tools none', async () => {
       const initCommand = createSetupCommand({ tools: 'none', force: true });
 
@@ -474,7 +459,8 @@ context: |
       if (name === 'config.yml') expect(await fileExists(path.join(xirangDir, 'config.yaml'))).toBe(false);
     });
 
-    it.skipIf(process.platform === 'win32').each(['config.yaml', 'config.yml'])('keeps interactive setup from editing a linked %s', async name => {
+    it.for(['config.yaml', 'config.yml'])('keeps interactive setup from editing a linked %s', async (name, context) => {
+      if (process.platform === 'win32') return context.skip();
       const target = path.join(testDir, 'team.yaml');
       const config = path.join(testDir, '.xirang', name);
       const original = 'proseLanguage: en\n';
@@ -528,17 +514,6 @@ context: |
       expect(content).toMatch(/---\n\n/); // End of frontmatter
     });
 
-    it('should include explore mode instructions', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
-      await initCommand.execute(testDir);
-
-      const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
-      const content = await fs.readFile(skillFile, 'utf-8');
-
-      expect(content).toContain('Enter explore mode');
-      expect(content).toContain('thinking partner');
-    });
-
     it('should include propose skill instructions', async () => {
       const initCommand = createSetupCommand({ tools: 'claude', force: true });
       await initCommand.execute(testDir);
@@ -589,7 +564,14 @@ context: |
   });
 
   describe('error handling', () => {
-    it.each([false, true])('reports a config write failure after other setup writes succeed (json=%s)', async json => {
+    it.each([
+      { json: false, tools: 'none' }, { json: true, tools: 'none' }, { json: true, tools: 'pi' },
+    ])('reports config write failure independently of tool delivery ($tools, json=$json)', async ({ json, tools }) => {
+      const blocker = path.join(testDir, '.pi', 'agents');
+      if (tools === 'pi') {
+        await fs.mkdir(path.dirname(blocker));
+        await fs.writeFile(blocker, 'user-owned');
+      }
       const configPath = path.join(testDir, '.xirang', 'config.yaml');
       const originalWriteFile = fs.writeFile;
       vi.spyOn(fs, 'writeFile').mockImplementation(async (...args: Parameters<typeof fs.writeFile>) => {
@@ -598,10 +580,19 @@ context: |
         }
         return originalWriteFile(...args);
       });
-      const result = await runCLI(['setup', testDir, '--tools', 'none', ...(json ? ['--json'] : [])]);
+      const result = await runCLI(['setup', testDir, '--tools', tools, ...(json ? ['--json'] : [])]);
       expect(result).toMatchObject({ exitCode: 1, ...(json ? { stderr: '' } : { stdout: '' }) });
-      const message = json ? JSON.parse(result.stdout).diagnostics[0].message : result.stderr;
-      expect(message).toContain('EACCES');
+      const issues = json ? JSON.parse(result.stdout).diagnostics : [];
+      const config = issues.find((issue: { code: string }) => issue.code === 'EACCES');
+      if (json) expect(config).toMatchObject({ level: 'error', path: configPath });
+      if (tools === 'pi') {
+        expect(issues).toContainEqual(expect.objectContaining({ code: 'COMMAND_ERROR', id: 'pi', path: blocker, message: expect.stringContaining(blocker) }));
+        expect(result.stdout).not.toContain('RESTART_REQUIRED');
+        await expect(fs.readFile(blocker, 'utf8')).resolves.toBe('user-owned');
+      }
+      const message = json ? config.message : result.stderr;
+      if (!json) expect(message).toContain('EACCES');
+      expect(message).toContain('permission denied');
       expect(message).toContain(configPath);
       expect(await directoryExists(path.join(testDir, '.xirang', 'model'))).toBe(false);
       expect(await fileExists(configPath)).toBe(false);

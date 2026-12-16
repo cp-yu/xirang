@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { UpdateCommand, scanInstalledWorkflows } from '../../src/core/update.js';
 import { checkProjectConfig } from '../../src/core/config-check.js';
+import { runCLI } from '../helpers/run-cli.js';
+import { ArtifactSyncEngine } from '../../src/core/templates/sync-engine.js';
+import { getToolSkillStatus } from '../../src/core/shared/tool-detection.js';
 import { SetupCommand } from '../../src/core/setup.js';
 import { FileSystemUtils } from '../../src/utils/file-system.js';
-import { XIRANG_MARKERS } from '../../src/core/config.js';
-import type { GlobalConfig } from '../../src/core/global-config.js';
+import { getGlobalConfigPath } from '../../src/core/global-config.js';
 import path from 'path';
 import fs from 'fs/promises';
 import nodeFs from 'node:fs';
@@ -13,34 +15,6 @@ import { randomUUID } from 'crypto';
 import { parse as parseYaml } from 'yaml';
 
 const managedOldSkill = '---\nmetadata:\n  author: xirang\n  generatedBy: "0.0.0"\n---\n\nold content';
-
-// Shared mutable mock config state
-const mockState = {
-  config: {
-    featureFlags: {},
-    delivery: 'both' as const,
-  } as GlobalConfig,
-};
-
-// Mock global config module to isolate tests from the machine's actual config
-vi.mock('../../src/core/global-config.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/core/global-config.js')>();
-
-  return {
-    ...actual,
-    getGlobalConfig: () => ({ ...mockState.config }),
-    saveGlobalConfig: vi.fn(),
-  };
-});
-
-// Helper to set mock config for tests
-function setMockConfig(config: GlobalConfig) {
-  mockState.config = config;
-}
-
-function resetMockConfig() {
-  mockState.config = { featureFlags: {}, delivery: 'both' };
-}
 
 function readSkillFrontmatter(skillContent: string): unknown {
   const match = skillContent.match(/^---\n([\s\S]*?)\n---\n/);
@@ -65,9 +39,6 @@ describe('UpdateCommand', () => {
     await fs.mkdir(xirangDir, { recursive: true });
 
     updateCommand = new UpdateCommand();
-
-    // Reset mock config to defaults
-    resetMockConfig();
 
     // Clear all mocks before each test
     vi.restoreAllMocks();
@@ -170,15 +141,19 @@ describe('UpdateCommand', () => {
     const blocked = kind === 'skill directory' ? skillDir : command;
     const method = kind === 'skill directory' ? 'rmdirSync' : 'unlinkSync';
     const operation = nodeFs[method];
-    vi.spyOn(nodeFs, method).mockImplementation((file, ...args) => {
+    vi.spyOn(nodeFs, method).mockImplementation((...args) => {
+      const [file] = args;
       if (file === blocked) throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
-      return operation(file, ...args);
+      return operation(file);
     });
     const stderr = vi.spyOn(console, 'error');
     await expect(updateCommand.execute(testDir)).rejects.toThrow(blocked);
     expect(stderr).toHaveBeenCalledWith(expect.stringContaining('Removed 1 retired workflow artifact'));
     await expect(fs.access(skill)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.readFile(command, 'utf8')).resolves.toBe(managedOldSkill);
+    vi.restoreAllMocks();
+    await updateCommand.execute(testDir);
+    await expect(fs.access(command)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('reports earlier reference retirement when a later owned file cannot be removed', async () => {
@@ -198,6 +173,9 @@ describe('UpdateCommand', () => {
     expect(stderr).toHaveBeenCalledWith(expect.stringContaining('Removed 1 retired project reference'));
     await expect(fs.access(removed)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.readFile(blocked, 'utf8')).resolves.toBe(managed);
+    vi.restoreAllMocks();
+    await updateCommand.execute(testDir);
+    await expect(fs.access(blocked)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   describe('basic validation', () => {
@@ -577,83 +555,74 @@ Old instructions content
     });
   });
 
-  describe('error handling', () => {
-    it('should handle tool update failures gracefully', async () => {
-      // Set up a configured tool
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md'),
-        managedOldSkill
-      );
+  it('finishes other tools after a failed write and retires old references only on successful retry', async context => {
+    const skill = (tool: string) => path.join(testDir, `.${tool}`, 'skills', 'xirang-explore', 'SKILL.md');
+    for (const tool of ['claude', 'cursor']) {
+      await fs.mkdir(path.dirname(skill(tool)), { recursive: true });
+      await fs.writeFile(skill(tool), managedOldSkill);
+    }
+    const legacy = path.join(testDir, '.xirang', 'references', 'xirang-apply-step-3-review.md');
+    const old = '<!-- Generated by Xirang -->\nOld Review';
+    await fs.mkdir(path.dirname(legacy));
+    await fs.writeFile(legacy, old);
+    const target = skill('claude');
+    const blocked = process.platform === 'win32' ? target : path.dirname(target);
+    const { mode } = await fs.stat(blocked);
+    await fs.chmod(blocked, process.platform === 'win32' ? 0o444 : 0o555);
+    try {
+      if (process.platform !== 'win32' && process.getuid?.() === 0) return context.skip('Root bypasses directory permissions');
+      const error = await updateCommand.execute(testDir).then(() => undefined, (cause: Error) => cause.message);
+      expect(error).toMatch(/Failed: Claude Code \((?:EACCES|EPERM):/);
+      expect(error).toContain(path.dirname(target));
+    } finally {
+      await fs.chmod(blocked, mode);
+    }
+    await expect(fs.readFile(legacy, 'utf8')).resolves.toBe(old);
+    await expect(fs.readFile(skill('claude'), 'utf8')).resolves.toBe(managedOldSkill);
+    expect(await fs.readdir(path.dirname(skill('claude')))).toEqual(['SKILL.md']);
+    expect(readSkillFrontmatter(await fs.readFile(skill('cursor'), 'utf8'))).toMatchObject({ name: 'xirang-explore' });
+    const before = await fs.stat(skill('cursor'));
+    await updateCommand.execute(testDir);
+    await expect(fs.access(legacy)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(readSkillFrontmatter(await fs.readFile(skill('claude'), 'utf8'))).toMatchObject({ name: 'xirang-explore' });
+    expect(await fs.stat(skill('cursor'))).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+  });
 
-      const legacy = path.join(testDir, '.xirang', 'references', 'xirang-apply-step-3-review.md');
-      const old = '<!-- Generated by Xirang -->\nOld Review';
-      await fs.mkdir(path.dirname(legacy));
-      await fs.writeFile(legacy, old);
-
-      // Mock writeFile to fail for skills
-      const originalWriteFile = FileSystemUtils.writeFileAtomically.bind(FileSystemUtils);
-      const writeSpy = vi
-        .spyOn(FileSystemUtils, 'writeFileAtomically')
-        .mockImplementation(async (filePath, content) => {
-          if (filePath.includes('SKILL.md')) {
-            throw new Error('EACCES: permission denied');
-          }
-          return originalWriteFile(filePath, content);
-        });
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await expect(updateCommand.execute(testDir)).rejects.toThrow('Failed');
+  it('reports completed publication even if tool-local cleanup fails and only cleanup needs retry', async context => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) return context.skip('Requires POSIX directory permissions');
+    const options = { cwd: testDir };
+    await new SetupCommand({ tools: 'pi' }).execute(testDir);
+    const skill = path.join(testDir, '.pi', 'skills', 'xirang-apply-change', 'SKILL.md');
+    const expected = await fs.readFile(skill, 'utf8');
+    await fs.writeFile(skill, expected + 'drift');
+    const dir = path.join(path.dirname(skill), 'references');
+    const legacy = path.join(dir, 'apply-step-3-review.md');
+    const old = '<!-- Generated by Xirang -->\nOld Review';
+    await fs.mkdir(dir);
+    await fs.writeFile(legacy, old);
+    const update = () => runCLI(['update', '--json'], options);
+    await fs.chmod(dir, 0o555);
+    try {
+      const failed = await update();
+      expect(failed).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(JSON.parse(failed.stdout).diagnostics).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: 'COMMAND_ERROR', causeCode: expect.stringMatching(/^(EACCES|EPERM)$/), path: legacy, message: expect.stringContaining(legacy) }),
+        expect.objectContaining({ code: 'RESTART_REQUIRED' }),
+      ]));
+      await expect(fs.readFile(skill, 'utf8')).resolves.toBe(expected);
       await expect(fs.readFile(legacy, 'utf8')).resolves.toBe(old);
-
-      writeSpy.mockRestore();
-      consoleSpy.mockRestore();
-    });
-
-    it('should continue updating other tools when one fails', async () => {
-      // Set up Claude and Cursor
-      const claudeSkillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(claudeSkillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(claudeSkillsDir, 'xirang-explore', 'SKILL.md'),
-        managedOldSkill
-      );
-
-      const cursorSkillsDir = path.join(testDir, '.cursor', 'skills');
-      await fs.mkdir(path.join(cursorSkillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(cursorSkillsDir, 'xirang-explore', 'SKILL.md'),
-        managedOldSkill
-      );
-
-      // Mock writeFile to fail only for Claude
-      const originalWriteFile = FileSystemUtils.writeFileAtomically.bind(FileSystemUtils);
-      const writeSpy = vi
-        .spyOn(FileSystemUtils, 'writeFileAtomically')
-        .mockImplementation(async (filePath, content) => {
-          if (filePath.includes('.claude') && filePath.includes('SKILL.md')) {
-            throw new Error('EACCES: permission denied');
-          }
-          return originalWriteFile(filePath, content);
-        });
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await expect(updateCommand.execute(testDir)).rejects.toThrow('Failed');
-
-      expect(await fs.readFile(path.join(cursorSkillsDir, 'xirang-explore', 'SKILL.md'), 'utf8')).not.toBe(managedOldSkill);
-
-      writeSpy.mockRestore();
-      consoleSpy.mockRestore();
-    });
+    } finally {
+      await fs.chmod(dir, 0o755);
+    }
+    const before = await fs.stat(skill);
+    const retry = await update();
+    expect(retry).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(JSON.parse(retry.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'REFERENCES_RETIRED' })]);
+    await expect(fs.access(legacy)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await fs.stat(skill)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+    const done = await update();
+    expect(done).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(JSON.parse(done.stdout)).toEqual({ success: true });
   });
 
   it.each(['stage skill', 'common-only install', 'common in a configured tool'] as const)('protects installed guidance when discovery cannot read a %s', async kind => {
@@ -721,25 +690,11 @@ Old instructions content
       await expect(fs.access(path.join(testDir, '.claude', 'skills'))).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
-    it('should detect tool when any single skill exists', async () => {
-      // Create only one skill file
-      const skillDir = path.join(
-        testDir,
-        '.claude',
-        'skills',
-        'xirang-archive-change'
-      );
-      await fs.mkdir(skillDir, { recursive: true });
-      await fs.writeFile(path.join(skillDir, 'SKILL.md'), managedOldSkill);
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await updateCommand.execute(testDir);
-
-      // Should detect and update Claude
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
+    it('recognizes one managed stage without mistaking it for a complete installation', async () => {
+      const file = path.join(testDir, '.claude', 'skills', 'xirang-archive-change', 'SKILL.md');
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, managedOldSkill);
+      expect(getToolSkillStatus(testDir, 'claude')).toEqual({ configured: true, fullyConfigured: false, skillCount: 1 });
     });
   });
 
@@ -771,402 +726,91 @@ Old instructions content
       expect(skillContent).toContain('metadata:');
       expect(skillContent).toContain('author:');
       expect(skillContent).toContain('version:');
+      const { version } = await import('../../package.json');
+      expect(readSkillFrontmatter(skillContent)).toMatchObject({ metadata: { generatedBy: version } });
       expect(skillContent).toMatch(/---\n\n/);
     });
 
-    it('should include proper instructions in skill files', async () => {
-      // Set up a configured tool with apply-change skill (which is in core profile)
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-apply-change'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(skillsDir, 'xirang-apply-change', 'SKILL.md'),
-        managedOldSkill
-      );
-
-      await updateCommand.execute(testDir);
-
-      const skillContent = await fs.readFile(
-        path.join(skillsDir, 'xirang-apply-change', 'SKILL.md'),
-        'utf-8'
-      );
-
-      // Apply skill should contain implementation instructions
-      expect(skillContent.toLowerCase()).toContain('task');
-    });
   });
 
-  describe('smart update detection', () => {
-    it('should show "up to date" message when skills have current version', async () => {
-      // Initialize full core profile output so there is no profile/delivery drift.
-      const initCommand = new SetupCommand({ tools: 'claude', force: true });
-      await initCommand.execute(testDir);
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await updateCommand.execute(testDir);
-
-      expect(consoleSpy).not.toHaveBeenCalled();
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it('should detect update needed when generatedBy is missing', async () => {
-      // Set up a configured tool without generatedBy
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md'),
-        `---
-name: xirang-explore
-metadata:
-  author: xirang
-  version: "1.0"
----
-
-Legacy content without generatedBy
-`
-      );
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await updateCommand.execute(testDir);
-
-      // Should show "unknown → version" in the update message
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it('should detect update needed when version differs', async () => {
-      // Set up a configured tool with a stamp that differs from the current version.
-      // Derive the stale stamp from the real version so this test survives version bumps.
-      const { version } = await import('../../package.json');
-      const staleVersion = `${version}-stale`;
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md'),
-        `---
-name: xirang-explore
-metadata:
-  author: xirang
-  generatedBy: "${staleVersion}"
----
-
-Old version content
-`
-      );
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await updateCommand.execute(testDir);
-
-      // Should show version transition
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it('should embed generatedBy in updated skill files', async () => {
-      // Set up a configured tool without generatedBy
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md'),
-        managedOldSkill
-      );
-
-      await updateCommand.execute(testDir);
-
-      const updatedContent = await fs.readFile(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md'),
-        'utf-8'
-      );
-
-      // Should contain generatedBy field
-      expect(updatedContent).toMatch(/generatedBy:\s*["']\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?["']/);
-    });
+  it('distinguishes version drift, same-version edits and missing managed skills', async () => {
+    const request = { toolId: 'cursor', projectPath: testDir, workflows: ['explore'], version: '0.0.0-test' };
+    expect((await ArtifactSyncEngine.syncOne(request)).error).toBeUndefined();
+    const file = path.join(testDir, '.cursor', 'skills', 'xirang-explore', 'SKILL.md');
+    expect(ArtifactSyncEngine.hasToolDrift(request)).toBe(false);
+    expect(ArtifactSyncEngine.hasToolDrift({ ...request, version: '0.0.1' })).toBe(true);
+    await fs.appendFile(file, '\nedited');
+    expect(ArtifactSyncEngine.hasToolDrift(request)).toBe(true);
+    await fs.unlink(file);
+    expect(ArtifactSyncEngine.hasToolDrift(request)).toBe(true);
   });
 
-  describe('--force flag', () => {
-    it('should update when force is true even if up to date', async () => {
-      // Set up a configured tool with current version
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-
-      const { version } = await import('../../package.json');
-      await fs.writeFile(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md'),
-        `---
-metadata:
-  author: xirang
-  generatedBy: "${version}"
----
-Content
-`
-      );
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      // Create update command with force option
-      const forceUpdateCommand = new UpdateCommand({ force: true });
-      await forceUpdateCommand.execute(testDir);
-
-      // Should show "Force updating" message
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      // Should show updated message
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-
-    it('should not show --force hint when force is used', async () => {
-      // Set up a configured tool
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), {
-        recursive: true,
-      });
-      await fs.writeFile(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md'),
-        managedOldSkill
-      );
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      const forceUpdateCommand = new UpdateCommand({ force: true });
-      await forceUpdateCommand.execute(testDir);
-
-      // Get all console.log calls as strings
-      const allCalls = consoleSpy.mock.calls.map(call =>
-        call.map(arg => String(arg)).join(' ')
-      );
-
-      // Should not show "Use --force" since force was used
-      const hasForceHint = allCalls.some(call => call.includes('Use --force'));
-      expect(hasForceHint).toBe(false);
-
-      consoleSpy.mockRestore();
-    });
-
-    it('should update all tools when force is used with mixed versions', async () => {
-      // Set up Claude with current version
-      const { version } = await import('../../package.json');
-      const claudeSkillDir = path.join(testDir, '.claude', 'skills', 'xirang-explore');
-      await fs.mkdir(claudeSkillDir, { recursive: true });
-      await fs.writeFile(
-        path.join(claudeSkillDir, 'SKILL.md'),
-        `---
-metadata:
-  author: xirang
-  generatedBy: "${version}"
----
-`
-      );
-
-      // Set up Cursor with old version
-      const cursorSkillDir = path.join(testDir, '.cursor', 'skills', 'xirang-explore');
-      await fs.mkdir(cursorSkillDir, { recursive: true });
-      await fs.writeFile(
-        path.join(cursorSkillDir, 'SKILL.md'),
-        `---
-metadata:
-  author: xirang
-  generatedBy: "0.1.0"
----
-`
-      );
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      const forceUpdateCommand = new UpdateCommand({ force: true });
-      await forceUpdateCommand.execute(testDir);
-
-      // Should show both tools being force updated
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe('version tracking', () => {
-
-    it('should only update tools that need updating', async () => {
-      // Initialize both tools so Cursor is fully synced with profile/delivery.
-      const initCommand = new SetupCommand({ tools: 'claude,cursor', force: true });
-      await initCommand.execute(testDir);
-
-      // Make Claude stale to force a version update.
-      // Derive the stale stamp from the real version so this test survives version bumps.
-      const { version } = await import('../../package.json');
-      const claudeSkillFile = path.join(testDir, '.claude', 'skills', 'xirang-propose', 'SKILL.md');
-      const claudeContent = await fs.readFile(claudeSkillFile, 'utf-8');
-      await fs.writeFile(
-        claudeSkillFile,
-        claudeContent.replace(/generatedBy:\s*["'][^"']+["']/, `generatedBy: "${version}-stale"`)
-      );
-
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await updateCommand.execute(testDir);
-
-      // Should show only Claude being updated
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      // Should mention Cursor is already up to date
-      expect(consoleSpy).not.toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
+  it.each([false, true])('rewrites current files within and across tools only when forced (force=%s)', async force => {
+    await new SetupCommand({ tools: 'claude,cursor' }).execute(testDir);
+    const skill = (tool: string, name: string) => path.join(testDir, `.${tool}`, 'skills', name, 'SKILL.md');
+    const stale = skill('claude', 'xirang-propose');
+    const current = await fs.readFile(stale, 'utf8');
+    const older = current.replace(/generatedBy: .+/, 'generatedBy: "0.0.0-stale"');
+    expect(older).not.toBe(current);
+    await fs.writeFile(stale, older);
+    const unchanged = [
+      skill('cursor', 'xirang-propose'), skill('claude', 'xirang-common'),
+      path.join(testDir, '.claude', 'agents', 'xirang-reviewer.md'),
+    ];
+    const baseline = await Promise.all(unchanged.map(async file => {
+      await fs.utimes(file, 1000000000, 1000000000);
+      return { file, content: await fs.readFile(file, 'utf8'), before: await fs.stat(file) };
+    }));
+    const update = await runCLI(['update', ...(force ? ['--force'] : []), '--json'], { cwd: testDir });
+    expect(update).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(JSON.parse(update.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RESTART_REQUIRED' }));
+    await expect(fs.readFile(stale, 'utf8')).resolves.toBe(current);
+    for (const { file, content, before } of baseline) {
+      await expect(fs.readFile(file, 'utf8')).resolves.toBe(content);
+      const after = await fs.stat(file);
+      if (force) expect(after.mtimeMs, file).not.toBe(before.mtimeMs);
+      else expect(after, file).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+    }
+    const repaired = await fs.stat(stale);
+    const cursor = await fs.stat(skill('cursor', 'xirang-propose'));
+    const again = await runCLI(['update'], { cwd: testDir });
+    expect(again).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await fs.stat(stale)).toMatchObject({ ino: repaired.ino, mtimeMs: repaired.mtimeMs });
+    expect(await fs.stat(skill('cursor', 'xirang-propose'))).toMatchObject({ ino: cursor.ino, mtimeMs: cursor.mtimeMs });
   });
 
   describe('profile-aware updates (skills-only)', () => {
-    it('should install all 6 registry workflows regardless of stale config', async () => {
-      // Obsolete profile/workflows/delivery in config are now ignored
-      setMockConfig({
-        featureFlags: {},
-        delivery: 'both',
-      });
-
-      // Set up a configured tool
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), { recursive: true });
-      await fs.writeFile(path.join(skillsDir, 'xirang-explore', 'SKILL.md'), managedOldSkill);
-
-      await updateCommand.execute(testDir);
-
-      // All 6 registry workflows should be created (snack is skill-only)
-      const expectedSkills = [
-        'xirang-explore', 'xirang-propose', 'xirang-apply-change',
-        'xirang-archive-change', 'xirang-build', 'xirang-snack',
-      ];
-      for (const skill of expectedSkills) {
-        expect(await FileSystemUtils.fileExists(
-          path.join(skillsDir, skill, 'SKILL.md')
-        )).toBe(true);
+    it.each(['skills', 'commands', 'both'])('replaces stale delivery=%s with the fixed skills-only surface', async delivery => {
+      const config = getGlobalConfigPath();
+      const featureFlags = { keep: true };
+      await fs.mkdir(path.dirname(config), { recursive: true });
+      await fs.writeFile(config, JSON.stringify({ featureFlags, profile: 'custom', workflows: ['explore'], delivery }));
+      const legacy = await writeLegacyCodexCommand('explore');
+      const skills = ['xirang-common', 'xirang-explore', 'xirang-propose', 'xirang-apply-change',
+        'xirang-archive-change', 'xirang-build', 'xirang-snack'];
+      for (const tool of ['.claude', '.codex']) {
+        const file = path.join(testDir, tool, 'skills', 'xirang-explore', 'SKILL.md');
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(file, managedOldSkill);
       }
-
-      // Removed workflows should NOT be created
-      expect(await FileSystemUtils.fileExists(
-        path.join(skillsDir, 'opsx-new-change', 'SKILL.md')
-      )).toBe(false);
-    });
-
-    it('should always generate skills only (no commands) with stale delivery=skills', async () => {
-      setMockConfig({
-        featureFlags: {},
-        delivery: 'skills',
-      });
-
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), { recursive: true });
-      await fs.writeFile(path.join(skillsDir, 'xirang-explore', 'SKILL.md'), managedOldSkill);
-
-      await updateCommand.execute(testDir);
-
-      // Skills should be created
-      expect(await FileSystemUtils.fileExists(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md')
-      )).toBe(true);
-
-      // Commands should NOT be created
-      const commandsDir = path.join(testDir, '.claude', 'commands', 'xirang');
-      expect(await FileSystemUtils.fileExists(
-        path.join(commandsDir, 'explore.md')
-      )).toBe(false);
-    });
-
-    it('should always generate skills only even with stale delivery=commands', async () => {
-      setMockConfig({
-        featureFlags: {},
-        delivery: 'commands',
-      });
-
-      const skillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), { recursive: true });
-      await fs.writeFile(path.join(skillsDir, 'xirang-explore', 'SKILL.md'), managedOldSkill);
-
-      await updateCommand.execute(testDir);
-
-      // Skills-only surface ignores stale delivery=commands
-      expect(await FileSystemUtils.fileExists(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md')
-      )).toBe(true);
-
-      // Commands should NOT be created
-      const commandsDir = path.join(testDir, '.claude', 'commands', 'xirang');
-      expect(await FileSystemUtils.fileExists(
-        path.join(commandsDir, 'explore.md')
-      )).toBe(false);
-    });
-
-    it('should not actively remove skills even when stale delivery=commands is set', async () => {
-      setMockConfig({
-        featureFlags: {},
-        delivery: 'commands',
-      });
-
-      const { AI_TOOLS } = await import('../../src/core/config.js');
-      const someTool = AI_TOOLS.find((tool) => tool.skillsDir && tool.value !== 'codex');
-      expect(someTool).toBeDefined();
-      if (!someTool?.skillsDir) {
-        return;
+      const result = await runCLI(['update', '--json'], { cwd: testDir });
+      expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
+        code: 'GLOBAL_CONFIG_WARNING', message: expect.stringContaining('profile, workflows, delivery'),
+      }));
+      expect(JSON.parse(await fs.readFile(config, 'utf8'))).toEqual({ featureFlags });
+      for (const tool of ['.claude', '.codex']) {
+        const root = path.join(testDir, tool);
+        expect((await fs.readdir(path.join(root, 'skills'))).sort()).toEqual(skills.sort());
+        for (const name of skills) {
+          expect(readSkillFrontmatter(await fs.readFile(path.join(root, 'skills', name, 'SKILL.md'), 'utf8'))).toMatchObject({ name });
+        }
+        await expect(fs.access(path.join(root, 'commands'))).rejects.toMatchObject({ code: 'ENOENT' });
       }
-
-      const skillsDir = path.join(testDir, someTool.skillsDir, 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), { recursive: true });
-      await fs.writeFile(path.join(skillsDir, 'xirang-explore', 'SKILL.md'), managedOldSkill);
-
-      await expect(updateCommand.execute(testDir)).resolves.toBeUndefined();
-
-      // Skills remain — skills-only surface does not strip skills
-      expect(await FileSystemUtils.fileExists(
-        path.join(skillsDir, 'xirang-explore', 'SKILL.md')
-      )).toBe(true);
-    });
-
-    it('should apply config sync when templates are up to date (skills-only)', async () => {
-      setMockConfig({
-        featureFlags: {},
-      });
-
-      const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
-      await fs.mkdir(path.dirname(skillFile), { recursive: true });
-      const packageJsonPath = path.join(process.cwd(), 'package.json');
-      const packageJson = JSON.parse(await fs.readFile(packageJsonPath, 'utf-8')) as { version: string };
-      await fs.writeFile(
-        skillFile,
-        `---
-name: xirang-explore
-metadata:
-  author: xirang
-  generatedBy: "${packageJson.version}"
----
-content
-`
-      );
-
-      await updateCommand.execute(testDir);
-
-      expect(await FileSystemUtils.fileExists(skillFile)).toBe(true);
+      await expect(fs.readFile(legacy, 'utf8')).resolves.toBe('# legacy codex command');
     });
 
     it('should remove workflows not in registry during update sync (skills-only)', async () => {
-      setMockConfig({
-        featureFlags: {},
-      });
-
       // Set up tool with extra workflows not in registry
       const skillsDir = path.join(testDir, '.claude', 'skills');
       await fs.mkdir(path.join(skillsDir, 'xirang-explore'), { recursive: true });
@@ -1194,68 +838,10 @@ content
       // cleanupExpandedWorkflowRemnants (historical cleanup, not delivery-based).
       expect(await FileSystemUtils.fileExists(extraCommandFile)).toBe(false);
 
-      // Should report cleaned up skill artifacts.
-      const calls = consoleSpy.mock.calls.map(call =>
-        call.map(arg => String(arg)).join(' ')
-      );
-      const hasCleanupNote = calls.some(call =>
-        call.includes('deprecated workflow remnant files') || (call.includes('Removed:') && call.includes('skill director'))
-      );
-      expect(hasCleanupNote).toBe(false);
-
-      consoleSpy.mockRestore();
-    });
-
-    it('should keep codex skills-only and NOT delete legacy command files (skills-only surface)', async () => {
-      setMockConfig({
-        featureFlags: {},
-      });
-
-      const skillsDir = path.join(testDir, '.codex', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), { recursive: true });
-      await fs.writeFile(path.join(skillsDir, 'xirang-explore', 'SKILL.md'), managedOldSkill);
-      const legacyCommand = await writeLegacyCodexCommand('explore');
-      const consoleSpy = vi.spyOn(console, 'log');
-
-      await updateCommand.execute(testDir);
-
-      expect(await FileSystemUtils.fileExists(
-        path.join(skillsDir, 'xirang-propose', 'SKILL.md')
-      )).toBe(true);
-      // Skills-only: legacy command files are not actively removed
-      expect(await FileSystemUtils.fileExists(legacyCommand)).toBe(true);
-
-      const calls = consoleSpy.mock.calls.map((call) => call.map((arg) => String(arg)).join(' '));
-      expect(calls.some((call) => call.includes('no adapter'))).toBe(false);
-      consoleSpy.mockRestore();
-    });
-
-    it('should keep codex skills even with stale delivery=commands (skills-only)', async () => {
-      setMockConfig({
-        featureFlags: {},
-        delivery: 'commands',
-      });
-
-      const skillsDir = path.join(testDir, '.codex', 'skills');
-      await fs.mkdir(path.join(skillsDir, 'xirang-explore'), { recursive: true });
-      await fs.writeFile(path.join(skillsDir, 'xirang-explore', 'SKILL.md'), managedOldSkill);
-      const legacyCommand = await writeLegacyCodexCommand('explore');
-
-      await updateCommand.execute(testDir);
-
-      // Skills-only ignores stale delivery=commands
-      expect(await FileSystemUtils.fileExists(
-        path.join(skillsDir, 'xirang-apply-change', 'SKILL.md')
-      )).toBe(true);
-      // Legacy command files are not actively removed
-      expect(await FileSystemUtils.fileExists(legacyCommand)).toBe(true);
+      expect(consoleSpy).not.toHaveBeenCalled();
     });
 
     it('should NOT recover codex from legacy command-only installs (skills-only)', async () => {
-      setMockConfig({
-        featureFlags: {},
-      });
-
       const legacyCommand = await writeLegacyCodexCommand('explore');
 
       await updateCommand.execute(testDir);
@@ -1269,29 +855,15 @@ content
   });
 
   describe('new tool detection', () => {
-    it('should detect new tool directories not currently configured', async () => {
-      // Set up a configured Claude tool
-      const claudeSkillsDir = path.join(testDir, '.claude', 'skills');
-      await fs.mkdir(path.join(claudeSkillsDir, 'xirang-explore'), { recursive: true });
-      await fs.writeFile(path.join(claudeSkillsDir, 'xirang-explore', 'SKILL.md'), managedOldSkill);
-
-      // Create a Cursor directory (not configured — no skills)
-      await fs.mkdir(path.join(testDir, '.cursor'), { recursive: true });
-
-      const consoleSpy = vi.spyOn(console, 'error');
-
-      await updateCommand.execute(testDir);
-
-      // Should detect Cursor as a new tool
-      const calls = consoleSpy.mock.calls.map(call =>
-        call.map(arg => String(arg)).join(' ')
-      );
-      const hasNewToolMessage = calls.some(call =>
-        call.includes("Detected new tool: Cursor. Run 'xirang setup' to add it.")
-      );
-      expect(hasNewToolMessage).toBe(true);
-
-      consoleSpy.mockRestore();
+    it('reports discovery separately from refresh without adopting the detected tool', async () => {
+      await new SetupCommand({ tools: 'claude' }).execute(testDir);
+      await fs.mkdir(path.join(testDir, '.cursor'));
+      const result = await runCLI(['update', '--json'], { cwd: testDir });
+      expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(JSON.parse(result.stdout).diagnostics).toEqual([
+        expect.objectContaining({ code: 'TOOL_DISCOVERY', message: expect.stringContaining('Cursor') }),
+      ]);
+      expect(await fs.readdir(path.join(testDir, '.cursor'))).toEqual([]);
     });
 
     it('should consolidate multiple new tools into one message', async () => {
