@@ -23,7 +23,7 @@ Skill 交付 SHALL 联合组织公共入口、阶段动作和按需指导，使�
 
 common SHALL 由两部分组成：公共基础承载 Philosophy、Semantic foundation、Key path、Load and reuse（含缺少必需 skill 或 reference 即为具体阻碍）、Large output、配置使用核心（context 读取与 hook 作用范围）及外部系统按需入口；主 Agent 部分承载阶段路由、用户权限与回合推进、阶段切换时的规则选择与按受托角色的 description 提供委派信息和适用的项目约束、写制品前读取 `.xirang/references/configuration/use.md` 的触发，以及配置修改与分解方法编写入口。主 Agent 的 common 交付两部分；Reviewer、Optimizer 制品在生成时内联公共基础，不含主 Agent 部分，也不加载 common。common 只保留进入即需要的内容：按步骤或条件才需要的内容由 reference 承载并在阶段或步骤的触发处读取；已由阶段、共享片段或 reference 触发的入口不在 common 重复登记。
 
-common SHALL 交付英文 Philosophy，依次表达：Xirang 是结构化的人类意图，其根本出发点是让用户以更少的注意力理解和决策项目，并让 Agent 将其编译为与意图一致的产品；Change 的 Semantic Delta 应用于当前 Semantic Model 确定 Expected Semantic Model，`proposal.md`、`design.md` 与 `tasks.md` 解释原因与做法、不定义目标语义，冲突时以 Delta 为准；Agent 无需猜测任何影响层级、Contract 或 Relationship 的决定时模型才完整；Agent 忠实将已授权意图落实到项目，现有代码是实现证据，不得悄悄覆盖已确认意图或 Semantic Model；流程指导给出默认值，能陈述具体理由时可以偏离并写明理由，已确认意图、用户授权、门禁、协议格式、角色写入边界与关键路径保证的可信证据不是默认值。该定义片段不承载存储分区、真实编译器管线、语法细则或阶段执行步骤，不受制品 proseLanguage 覆盖。
+common SHALL 交付英文 Philosophy，依次表达：Xirang 是结构化的人类意图，其根本出发点是让用户以更少的注意力理解和决策项目，并让 Agent 将其编译为与意图一致的产品；Change 的 Semantic Delta 应用于当前 Semantic Model 确定 Expected Semantic Model，`proposal.md`、`design.md` 与 `tasks.md` 解释原因与做法、不定义目标语义，冲突时以 Delta 为准；完整的 Semantic Model 在每个抽象层级都说清 Elements 如何关联，以及各自在适用条件和约束下必须提供的保证；Agent 忠实将已授权意图落实到项目，现有代码是实现证据，不得悄悄覆盖已确认意图或 Semantic Model；流程指导给出默认值，能陈述具体理由时可以偏离并写明理由，已确认意图、用户授权、门禁、协议格式、角色写入边界与关键路径保证的可信证据不是默认值。该定义片段不承载存储分区、真实编译器管线、语法细则或阶段执行步骤，不受制品 proseLanguage 覆盖。
 
 用户只加载 common 并表达阶段意图时，Agent SHALL 读取相应阶段 skill；直接加载阶段时补齐缺失 common，保留已选阶段。用户调用阶段 skill 即进入该阶段；Agent 自行加载阶段 skill（按描述匹配自动加载或只为查看规则）不改变当前阶段。阶段正文保留职责、动作、输入权威、停止/确认条件及输出交接，完整规则仅在负责的 common/reference 维护，入口保留触发和必要提醒。common 的阶段路由只给出阶段到 skill 的对应表、各阶段用途与定位规则，不以示例句列举意图说法；意图不能确定有后果的阶段选择时先澄清。
 
@@ -51,7 +51,7 @@ common 公共基础 SHALL 包含配置使用核心和 `xirang config project --s
 
 模型导航 SHALL 按有限 search 候选、outline 整体层级、impact 局部影响和显式 identities 的 query/query --contract 展开。读取仅涵盖当前决策需要的对象，完整 Declaration/Contract 不摘要、不截断、不从名字或代码猜测。不批量 query 全部 impact 结果；snapshot 保留给必要全局诊断，默认 onboarding 不使用它。整体理解丢失时先恢复 outline，具体语义缺失时查询其 identity。各阶段与内联公共基础的角色在导航或解读 Semantic Model 前读取 `model/context.md`，由各自入口给出触发；Build 在概括已有模型与选择基线前同样读取。以 `xirang expected` 读取 Change 目标语义时，先取得改动索引，再读取当前问题所需对象，只在需要全部改动目标时使用 `--all`；该用法只在 `model/context.md` 维护，且不以“存在活动 Change”为选用条件。选用它的只有 Apply、Reviewer、Optimizer，由各自触发句决定，不分别读取 Delta 文件与当前 Contract 再自行合并；Explore、Propose、Snack 保持各自读取 Change 制品的方式。
 
-公共基础 SHALL 提供 `.xirang/references/cli/use.md` 的按需入口。面向 Agent 直接阅读的日常 CLI 示例省略 `--json`，保留 `--preview`、`--details`、`--history` 及其他决定范围的参数；需要程序处理时可选支持的 JSON 模式，不假定两种呈现逐字段相同。扩大读取前说明具体问题，代码/测试先定位拥有行为的符号或用例，再读必要范围。并发只用于独立小查询，不输出过量原始嵌套 JSON。
+公共基础 SHALL 提供 `.xirang/references/cli/use.md` 的按需入口。面向 Agent 直接阅读的日常 CLI 示例省略 `--json`，保留 `--preview`、`--details`、`--history` 及其他决定范围的参数；需要程序处理时可选支持的 JSON 模式，不假定两种呈现逐字段相同。扩大读取前说明具体问题。并发只用于独立小查询，不输出过量原始嵌套 JSON。
 
 #### 分解与阶段工作
 
@@ -59,7 +59,7 @@ Build/Explore/Propose/Snack 仅在形成或重组 hierarchy 时，按 `config pr
 
 创建或修改项目方法时，common SHALL 路由到 decomposition-authoring 指导；方法是项目维护的独立 Markdown，通过 decomposition 选择。日常使用方法不预加载编写指南，不修改受管默认文件替代自定义方法。
 
-Build SHALL 确定探索范围与权威依据，编写 build.md 和四分区 Candidate，使用 candidate validate 并经用户确认提升；不依赖内部 Agent 可用性。Propose 对照当前意图审视已有承诺和实现，查清可能妨碍目标的约束及后果。Apply 按目标模型、适用的任务与当前代码实施；有普通目标时以 Goals、Contract、Verify 对齐，跳过项保留历史处置，修正按实际跟踪需要写入，具体测试工作由 Apply 决定。适用工作身份按需读取测试质量和语义写作指导，复用有效内容。
+Build SHALL 确定探索范围与权威依据，编写 build.md 和四分区 Candidate，使用 candidate validate 并经用户确认提升；不依赖内部 Agent 可用性。Propose 对照当前意图审视已有承诺和实现，查清可能妨碍目标的约束及后果。Apply 按目标模型、适用的任务与当前代码实施；有普通目标时以 Goals、Contract、Verify 对齐，跳过项保留历史处置，修正按实际跟踪需要写入，具体测试工作由 Apply 决定。适用工作身份通过共享片段取得测试质量指导的读取条件，按需读取测试质量和语义写作指导，复用有效内容。
 
 实验路由 SHALL 由 `.xirang/references/experiments/routing.md` 承载：主 Agent 亲自执行需要用户实时参与的实验，输出无论大小都写入文件，只读取并报告所需摘要；其余需要反复尝试或产生大量输出的实验委派 Experimenter，只取回结论与证据路径。Explore 在运行或委派实验前读取它，Apply 在可行性问题需要实验解决时读取它；common 不包含实验路由。
 

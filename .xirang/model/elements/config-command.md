@@ -25,7 +25,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 `config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 proseLanguage、context、decomposition、reassessment、optReassessment、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
 
-扩展配置选择 SHALL 将点路径首段与已启用扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
+只选核心字段时 SHALL 不读取扩展声明。完整查询和扩展字段选择保留有效的核心字段选择规则，仅将唯一确认的扩展作为扩展值来源，不读取知识正文。选择扩展字段时将点路径首段与该扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
 
 文本以紧凑 YAML-like 表达，JSON 的 `data` 只承载所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
 
@@ -33,7 +33,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 配置说明与模板 SHALL 给出 `reassessment` 与 `optReassessment` 的各自作用范围和默认路径，说明可复制相应默认文件、修改后以绝对路径或项目根相对路径选用。两者分别决定何时需要独立复审，可要求所有修正或所有保留的优化接受复审。两者均不配置协议格式。
 
-`config check` SHALL 汇总所有可独立检查的问题：两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。`hooks --read` 失败仍不输出部分指导。
+`config check` SHALL 汇总所有可独立检查的问题，包括重复身份及各引用位置；两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。
 
 `config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、reassessment 与 optReassessment 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
@@ -65,6 +65,7 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 
 | 条件 | 结果 |
 |---|---|
+| 扩展名重复 | check 退出 1 并继续独立检查；project 完整投影省略冲突的扩展值，显式选择无有效归属的扩展路径按非法选择处理；核心字段不受影响 |
 | check 未初始化、配置缺失/不可读、YAML 失败、无扩展归属的普通未知顶层字段、未知嵌套字段/hook 点名、非法值、引用缺失/不可读、已启用扩展无效 | 报检查位置、原因和修正建议，退出 1；存在回退时说明真实回退，未知名提示可能拼写错误，其余独立检查继续 |
 | check 发现不兼容历史键 | 退出 1，不自动改写；不要求配置版本 |
 | check 仅有明确忽略名单中的输入 | 逐项警告并建议删除，退出 0，不作为有效值 |
@@ -141,7 +142,7 @@ decomposition 未配置且默认文件存在：`config project --read decomposit
 
 #### Acceptance Case: 扩展名限定同名字段
 
-扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。
+扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。单选 `git.isolation` 或与 `B.Demo` 以任意顺序一起选择，内置隔离策略均不被遮蔽。
 
 #### Acceptance Case: 完整扩展名与嵌套字段
 
@@ -166,3 +167,7 @@ decomposition 未配置且默认文件存在：`config project --read decomposit
 #### Acceptance Case: 不支持的指导字段
 
 未启用同名扩展的项目中，`reach` 不出现在框架字段说明、模板或有效配置。`config project --read reach` 与其他不受支持的读取参数一样非零退出，列出支持字段。`--select reach` 按非法选择路径处理。配置中保留 `reach: docs/custom.md` 时，`config check` 按普通未知字段报错并退出 1，不检查该路径指向的文件；配置原件与独立复审指导均不受影响。
+
+#### Acceptance Case: 独立冲突与读取范围
+
+两个启用目录均声明 `A`，另有合法的 `B`，配置含 `A.Demo: quick`、`B.Demo: strict`。仅选 `git.isolation` 不打开声明；完整投影不含 A，保留 B 的 strict，显式选择 `A.Demo` 非零退出。再使两个其他声明不可读且 B 引用的两个知识文件缺失，check 同时报出 A 的两处引用、两个声明路径与两个知识文件，配置原件不变。

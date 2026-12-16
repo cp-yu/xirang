@@ -4,7 +4,7 @@ identity: acceptance-case
 kind: element
 parent: section
 title: Acceptance Case
-definition: Acceptance Case 是承载关键验收用例的 Section 内部的结构子单元，以具体条件、动作和明确的预期结果判定实现是否符合本 Contract 的适用规则，并只补充机制未钉住的信息，可直接交付测试团队转化为自动化测试契约。它是承载验收用例的专属形式，不构成通用结构要求——其它 Sections 内部不受其约束。
+definition: Acceptance Case 是 Key Acceptance Cases 内判定实现是否符合本 Contract 的规范性场景。它保留已确认的具体情形、澄清歧义或钉住关键路径与边界，为验收与验证提供依据，不是测试代码或独立差量单位。
 ---
 
 ## Specification
@@ -27,10 +27,9 @@ Acceptance Case SHALL 具体化本 Contract 机制已定义的承诺。预期结
 
 ### Section: 规范约束与测试契约
 
-每个 Acceptance Case SHALL 是所在 Contract 中具有规范约束力的组成：实现进入案例声明的条件时，SHALL 满足其规范结果。案例 SHALL 以便于测试团队直接转化为自动化测试的条件、动作与可观察结果书写，SHALL NOT 承载实现设计。
+Acceptance Case SHALL 以具体条件、动作与可观察结果补充所在 Contract，不承载实现设计。实现须满足完整适用 Contract，包括每个适用案例的规范结果；案例未列举的情形仍按适用规则判断。
 
-- `tasks.md` 的目标通过引用承载案例的 Section 建立验证关系。
-- 业务规格 Contract SHALL 包含 Key Acceptance Cases 及至少一个非空案例，作为验收与验证的规范依据；测试的预期结果 SHALL 来自已确认意图与规范承诺，不得由实现自行定义。
+业务规格 Contract SHALL 包含 Key Acceptance Cases 及至少一个非空案例。`tasks.md` 的目标通过引用承载案例的 Section 建立验证关系。案例可提供测试场景和期望结果；测试按实际实现的责任边界与风险选择，不要求逐案对应或数量相等。测试是判定实现是否符合规范的证据，断言不得创设承诺或以实现反推期望。
 
 ### Section: Key Acceptance Cases
 

@@ -35,7 +35,9 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 读取指令按表中的入口交付：`explore/summary.md` 在 “Before a ready Summary:” 前及交接末尾；`propose/closing.md` 在完整收尾检查前及交接后；Snack 在结束总结前。Apply 的点分别由阶段与表中对应的 reference 交付。实施完成时由主 Agent 主动读取并遵循 `apply.after`，不等待 CLI 写入或归档。修订由 Propose 入口读取 `propose.before`。返回探索入口读取 `explore.before`，不触发独立 Summary 的专用点。不在 `.xirang/hooks/` 写内容副本；config 与 setup 的引导指向 `.xirang/hooks.md`。
 
-**扩展声明与启用。** 项目配置的 `extensions` SHALL 按顺序列出启用的扩展：内置扩展按名称引用，项目扩展按目录路径引用。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 即扩展配置的顶层键，独立的 `configNamespace` 声明无效。扩展名 SHALL 不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含 `reassessment`、`optReassessment` 和退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。单选 `git.isolation` 或与 `B.Demo` 一起选择时均返回内置隔离策略；`A.Demo`、`B.Demo` 可按各自扩展名查询。内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。项目配置的 `hooks` 是项目自身的内联内容：hook 点 → 字符串数组。
+**扩展声明与启用。** 项目配置的 `extensions` SHALL 按顺序列出启用的扩展：内置扩展按名称引用，项目扩展按目录路径引用。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 是扩展稳定且唯一的 identity，也是其配置顶层键，独立的 `configNamespace` 声明无效。扩展名 SHALL 不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含 `reassessment`、`optReassessment` 和明确保留的退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。扩展配置不得遮蔽核心字段，混合选择时仍按各自归属返回。内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。项目配置的 `hooks` 是项目自身的内联内容：hook 点 → 字符串数组。
+
+**有序发现。** 对同一启用集合，配置投影、校验和 hook 加载 SHALL 共用引用解析、声明校验与身份归属判定。按启用顺序解析目录与声明，保留每项来源及问题；内置 Git 目录只接受 `git`。Windows、macOS 和 Linux 按平台路径规则定位同一项目下的声明，以声明名而非目录名或引用写法识别扩展。先判定集合中的身份唯一性，再使用有效归属；知识文件按消费范围另行读取。
 
 **合并。** 同一 hook 点的内容 SHALL 先按 `extensions` 的列表顺序拼接各扩展的知识文件，再追加项目 `hooks` 中的内联内容；每段前加来源标题 `**Additional guidance from \`<source>\`:**`，`<source>` 为扩展名或 `project hooks`。内容只追加到内置指导之后，不替换内置指导；Philosophy 中不属于默认值的事项（已确认意图、用户授权、门禁、协议格式、角色写入边界与关键路径保证的可信证据）不因注入内容改变。`.before` 内容从该点起适用；需要先于后续工作完成的动作由注入内容自行写明。
 
@@ -53,6 +55,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 |---|---|
 | `xirang hooks --read` 的点不在 hook 表中 | 非零退出并列出有效 hook 点 |
 | 读取一个当前没有内容的合法点 | 输出为空，退出 0 |
+| 同一引用重复、不同引用定位同一声明，或不同目录声明同一 `name` | 报重复身份，指出名称及各冲突引用位置；不按先后取舍、不合并配置或知识、不重复加载。启用集合检查失败；`hooks --read` 非零退出且不给出任何部分指导，项目内联内容也不例外 |
 | `extensions` 列出的内置扩展名未知、项目扩展目录不存在，或 `extension.yaml` 无效 | `config check` 报错并指出扩展与原因；读取受影响的点非零退出，不静默跳过该扩展 |
 | 扩展声明的知识文件不存在或不可读 | 同上，诊断给出文件路径与扩展名 |
 | 某点由空变为有内容或相反 | 指令不变，下次读取返回当前内容 |
@@ -102,3 +105,11 @@ Explore 可在自查时要求子 Agent 执行具体检查，Propose 可追加项
 #### Acceptance Case: 未知点与保留字段
 
 `hooks --read seal.before` 非零退出，列出的合法点不含该名。第三方扩展声明 `name: optReassessment` 时报告与框架配置根键冲突；不把项目复审路径当成扩展设置。
+
+#### Acceptance Case: 启用集合与单独检查
+
+`./one` 和 `./two` 均合法声明 `name: demo`，各有不同的 `apply.before`，项目也有该点内容。两种启用顺序下，无参数 `extensions check` 均失败并指出 `demo` 和两处引用；读取该点失败且 stdout 为空。指定 `./one` 单独检查通过。改为两次引用 `./one` 仍报重复，指出列表中两个位置。
+
+#### Acceptance Case: 同一内置身份的两种路径
+
+Windows 上同时启用 `git` 和指向项目 `.xirang\extensions\git` 的绝对路径，和 POSIX 上使用相应路径一样，报重复 `git`。单独检查该目录，若声明名被改为 `demo`，则报内置身份不符而非加载为项目扩展。
