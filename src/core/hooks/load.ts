@@ -19,16 +19,16 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   // each distinct directory, including both sides of an identity conflict.
   for (const [directory, ext] of manifests) {
     for (const [name, file] of Object.entries(ext.hooks)) {
-      try {
-        assertHookName(name);
-        const dest = sections.get(name);
-        if (!dest) continue;
-        const content = await readFile(path.resolve(directory, file), 'utf8');
-        if (namespaces.has(ext.name) && content.trim()) dest.push({ source: ext.name, content });
-      } catch (error) {
+      const report = (error: unknown) => {
         const filename = path.join(directory, 'extension.yaml');
         onError(new Error(`Cannot read extension ${ext.name} for hook ${only ?? name} (${filename}): ${(error as Error).message}. Inform the user.`, { cause: error }));
-      }
+      };
+      try { assertHookName(name); } catch (error) { report(error); }
+      if (only !== undefined && name !== only) continue;
+      try {
+        const content = await readFile(path.resolve(directory, file), 'utf8');
+        if (namespaces.has(ext.name) && content.trim()) sections.get(name)?.push({ source: ext.name, content });
+      } catch (error) { report(error); }
     }
   }
   for (const [name, dest] of sections) {

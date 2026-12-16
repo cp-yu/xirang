@@ -139,16 +139,18 @@ it('rejects repeated identities in either order before delivering any hook or co
 });
 
 it('aggregates conflicts, missing declarations and each independently missing knowledge file', async () => {
-  for (const ref of ['one', 'two']) await declare(ref, 'A', { 'apply.before': 'missing.md' });
+  await declare('one', 'A', { 'bad.point': 'missing.md' });
+  await declare('two', 'A', { 'apply.before': 'missing.md' });
   await declare('three', 'B', { 'apply.before': 'policy.md', 'opt.before': 'opt.md' });
   const text = await configure(['one', 'bad1', false, 'two', 'three', 'bad2', './one'], { A: { Demo: 'quick' }, B: { Demo: 'strict' } });
   const result = await json(1, 'config', 'check');
   expect(result.data.effective).not.toHaveProperty('A');
   expect(result.data.effective.B).toEqual({ Demo: 'strict' });
   const errors = result.diagnostics.filter((d: { code: string }) => d.code === 'HOOK_WORKSPACE_UNREADABLE');
-  expect(errors).toHaveLength(7);
+  expect(errors).toHaveLength(8);
   const messages = errors.map((d: { message: string }) => d.message);
   expect(messages).toContainEqual(expect.stringMatching(/Duplicate extension 'A'.*extensions\[0\].*one.*extensions\[3\].*two/));
+  expect(messages).toContainEqual(expect.stringContaining('Unknown hook bad.point'));
   for (const name of ['one', 'two']) expect(messages).toContainEqual(expect.stringContaining(path.join(name, 'missing.md')));
   for (const name of ['bad1', 'bad2']) expect(messages).toContainEqual(expect.stringContaining(path.join(name, 'extension.yaml')));
   for (const name of ['policy.md', 'opt.md']) expect(messages).toContainEqual(expect.stringContaining(path.join('three', name)));
