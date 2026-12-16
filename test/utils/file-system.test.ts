@@ -112,17 +112,13 @@ describe('FileSystemUtils', () => {
   it('keeps the previous bytes and removes the temporary file if an atomic replacement cannot publish', async () => {
     const file = path.join(testDir, 'guidance.md');
     await fs.writeFile(file, 'previous');
-    const rename = vi.spyOn(fs, 'rename').mockImplementationOnce(async (temporary, target) => {
+    const rename: typeof fs.rename = async (temporary, target) => {
       expect(target).toBe(file);
       await expect(fs.readFile(temporary, 'utf8')).resolves.toBe('replacement');
       await expect(fs.readFile(file, 'utf8')).resolves.toBe('previous');
       throw new Error('simulated rename failure');
-    });
-    try {
-      await expect(FileSystemUtils.writeFileAtomically(file, 'replacement')).rejects.toThrow('simulated rename failure');
-    } finally {
-      rename.mockRestore();
-    }
+    };
+    await expect(FileSystemUtils.writeFileAtomically(file, 'replacement', rename)).rejects.toThrow('simulated rename failure');
     await expect(fs.readFile(file, 'utf8')).resolves.toBe('previous');
     expect(await fs.readdir(testDir)).toEqual(['guidance.md']);
     await FileSystemUtils.writeFileAtomically(file, 'replacement');
@@ -236,7 +232,8 @@ describe('FileSystemUtils', () => {
 
     // Skip on Windows: fs.chmod() on directories doesn't restrict write access on Windows
     // Windows uses ACLs which Node.js chmod doesn't control
-    it.skipIf(process.platform === 'win32')('should return false for non-existent file in read-only directory', async () => {
+    it('should return false for non-existent file in read-only directory', async context => {
+      if (process.platform === 'win32') return context.skip();
       const readOnlyDir = path.join(testDir, 'readonly-dir');
       await fs.mkdir(readOnlyDir);
       await fs.chmod(readOnlyDir, 0o555); // Read-only + execute
@@ -276,7 +273,8 @@ describe('FileSystemUtils', () => {
     });
 
     // Skip on Windows: creating symlinks requires elevated privileges or Developer Mode
-    it.skipIf(process.platform === 'win32')('should follow symbolic links to files', async () => {
+    it('should follow symbolic links to files', async context => {
+      if (process.platform === 'win32') return context.skip();
       const realFile = path.join(testDir, 'real-file.txt');
       const linkFile = path.join(testDir, 'link-file.txt');
       await fs.writeFile(realFile, 'content');

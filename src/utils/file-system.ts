@@ -209,7 +209,7 @@ export class FileSystemUtils {
     await fs.writeFile(filePath, content, 'utf-8');
   }
 
-  static async writeFileAtomically(filePath: string, content: string): Promise<void> {
+  static async writeFileAtomically(filePath: string, content: string, rename = fs.rename): Promise<void> {
     const dir = path.dirname(filePath);
     await this.createDirectory(dir);
     const temporary = path.join(dir, `.${path.basename(filePath)}.${randomUUID()}.tmp`);
@@ -219,7 +219,7 @@ export class FileSystemUtils {
     });
     try {
       await fs.writeFile(temporary, content, { encoding: 'utf-8', flag: 'wx', mode: previous?.mode });
-      await fs.rename(temporary, filePath);
+      await rename(temporary, filePath);
     } finally {
       await fs.rm(temporary, { force: true });
     }

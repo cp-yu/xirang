@@ -30,7 +30,7 @@ import {
 } from './shared/index.js';
 import { getAvailableTools } from './available-tools.js';
 import { installGitExtension, syncHookDocumentation } from './hooks/workspace.js';
-import { ArtifactSyncEngine, type ArtifactSyncSummary } from './templates/sync-engine.js';
+import { ArtifactSyncEngine, reportToolRefresh } from './templates/sync-engine.js';
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
 
@@ -96,9 +96,9 @@ export class SetupCommand {
     const selectedToolIds = await this.getSelectedTools(toolStates, extendMode, detectedTools, projectPath);
 
     // Validate selected tools
-    const validatedTools = this.validateTools(selectedToolIds, toolStates);
+    this.validateTools(selectedToolIds);
 
-    const batch = ArtifactSyncEngine.planProject(projectPath, validatedTools.map(tool => tool.value), XIRANG_VERSION, true);
+    const batch = ArtifactSyncEngine.planProject(projectPath, selectedToolIds, XIRANG_VERSION, true);
     ArtifactSyncEngine.checkProjectReferenceDirectories(projectPath, batch.references);
 
     // Permission probing can create parents, so it must follow read-only validation.
@@ -113,12 +113,16 @@ export class SetupCommand {
     await installGitExtension(projectPath);
     await syncHookDocumentation(projectPath);
     const { syncTools } = await batch.syncReferences();
-    const results = this.setupResults(validatedTools, await syncTools(true));
+    const results = await syncTools(true);
+    reportToolRefresh(results);
 
     // Create config.yaml if needed
     const extensions = await this.createConfig(projectPath, proseLanguage);
 
-    await this.displaySuccessMessage(results, projectPath, extensions);
+    if (results.failed.length) {
+      throw new Error(`Failed: ${results.failed.map(f => `${f.toolName} (${f.error!.message})`).join(', ')}`);
+    }
+    await this.displaySuccessMessage(projectPath, extensions);
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -293,12 +297,7 @@ export class SetupCommand {
     return deduped;
   }
 
-  private validateTools(
-    toolIds: string[],
-    toolStates: Map<string, ToolSkillStatus>
-  ): Array<{ value: string; name: string; skillsDir: string; wasConfigured: boolean }> {
-    const validatedTools: Array<{ value: string; name: string; skillsDir: string; wasConfigured: boolean }> = [];
-
+  private validateTools(toolIds: string[]): void {
     for (const toolId of toolIds) {
       const tool = AI_TOOLS.find((t) => t.value === toolId);
       if (!tool) {
@@ -314,17 +313,7 @@ export class SetupCommand {
           `Tool '${toolId}' does not support skill generation.\nTools with skill generation support:\n  ${validToolsWithSkills.join('\n  ')}`
         );
       }
-
-      const preState = toolStates.get(tool.value);
-      validatedTools.push({
-        value: tool.value,
-        name: tool.name,
-        skillsDir: tool.skillsDir,
-        wasConfigured: preState?.configured ?? false,
-      });
     }
-
-    return validatedTools;
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -359,51 +348,6 @@ export class SetupCommand {
       path.join(xirangPath, 'changes', 'archive'),
       path.join(xirangPath, 'references'),
     ];
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // TOOL ARTIFACT SYNC
-  // ═══════════════════════════════════════════════════════════
-
-  private setupResults(
-    tools: Array<{ value: string; name: string; skillsDir: string; wasConfigured: boolean }>,
-    summary: ArtifactSyncSummary,
-  ): {
-    createdTools: typeof tools;
-    refreshedTools: typeof tools;
-    failedTools: Array<{ name: string; error: Error }>;
-    generatedSkillCount: number;
-    removedCommandCount: number;
-    removedSkillCount: number;
-  } {
-    const createdTools: typeof tools = [];
-    const refreshedTools: typeof tools = [];
-    const failedTools: Array<{ name: string; error: Error }> = [];
-
-    // Map sync results to setup output
-    for (const tool of tools) {
-      const result = summary.results.find((r) => r.toolId === tool.value);
-      if (!result) continue;
-
-      if (result.error) {
-        failedTools.push({ name: tool.name, error: result.error });
-      } else {
-        if (tool.wasConfigured) {
-          refreshedTools.push(tool);
-        } else {
-          createdTools.push(tool);
-        }
-      }
-    }
-
-    return {
-      createdTools,
-      refreshedTools,
-      failedTools,
-      generatedSkillCount: summary.totalSkillsWritten,
-      removedCommandCount: summary.totalCommandsRemoved,
-      removedSkillCount: summary.totalSkillsRemoved,
-    };
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -450,21 +394,7 @@ export class SetupCommand {
   // UI & OUTPUT
   // ═══════════════════════════════════════════════════════════
 
-  private async displaySuccessMessage(
-    results: {
-      createdTools: readonly unknown[];
-      refreshedTools: readonly unknown[];
-      failedTools: Array<{ name: string; error: Error }>;
-    },
-    projectPath: string,
-    extensions: string[] | undefined
-  ): Promise<void> {
-    if (results.createdTools.length || results.refreshedTools.length) {
-      diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
-    }
-    if (results.failedTools.length) {
-      throw new Error(`Failed: ${results.failedTools.map(f => `${f.name} (${f.error.message})`).join(', ')}`);
-    }
+  private async displaySuccessMessage(projectPath: string, extensions: string[] | undefined): Promise<void> {
     diagnostic(`Project configuration: ${projectConfigPath(projectPath).path}. Enabled extensions: ${extensions ? extensions.join(', ') || '(none)' : '(unknown)'}. See .xirang/hooks.md for hooks. Configure prose language, project context, decomposition, implementation isolation, Git merge strategy, branch retention and git.commitGuide. Run xirang config for documentation, xirang config project for effective values, and xirang config check for read-only validation.`, 'CONFIG_GUIDANCE');
     if (!(await gitOutput(projectPath, ['rev-parse', '--show-toplevel']).catch(() => ''))) {
       diagnostic('Apply, Quality and delivery archive require a Git checkout.', 'GIT_CHECKOUT_REQUIRED');

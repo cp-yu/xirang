@@ -663,48 +663,25 @@ async function syncTool(
   request: ArtifactSyncRequest, plan: ToolSyncPlan | null, refresh: boolean | undefined,
   prepareReferences?: (plan: ToolSyncPlan) => Promise<number>,
 ): Promise<ArtifactSyncResult> {
-  if (!plan) {
-    return {
-      toolId: request.toolId,
-      toolName: request.toolId,
-      skillsWritten: 0,
-      agentsWritten: 0,
-      skillsRemoved: 0,
-      commandsRemoved: 0,
-      error: new Error(`No tool profile or skillsDir for ${request.toolId}`),
-    };
-  }
-
+  const result: ArtifactSyncResult = {
+    toolId: request.toolId, toolName: plan?.toolName ?? request.toolId,
+    skillsWritten: 0, agentsWritten: 0, skillsRemoved: 0, commandsRemoved: 0,
+  };
   try {
-    let skillsWritten = 0;
-    let agentsWritten = 0;
+    if (!plan) throw new Error(`No tool profile or skillsDir for ${request.toolId}`);
     if (refresh ?? hasToolDrift(request, plan)) {
       await prepareReferences?.(plan);
-      skillsWritten = await writeSkills(request, plan);
-      agentsWritten = await writeSubagents(request, plan);
+      const skillsWritten = await writeSkills(request, plan);
+      const agentsWritten = await writeSubagents(request, plan);
+      // Only a complete publication is ready to activate. Later cleanup cannot undo it.
+      result.skillsWritten = skillsWritten;
+      result.agentsWritten = agentsWritten;
     }
-    // Cleanup must converge even after the new artifacts were already published.
-    const { skillsRemoved, commandsRemoved } = await retireToolArtifacts(request, plan);
-
-    return {
-      toolId: request.toolId,
-      toolName: plan.toolName,
-      skillsWritten,
-      agentsWritten,
-      skillsRemoved,
-      commandsRemoved,
-    };
+    Object.assign(result, await retireToolArtifacts(request, plan));
   } catch (error) {
-    return {
-      toolId: request.toolId,
-      toolName: plan.toolName,
-      skillsWritten: 0,
-      agentsWritten: 0,
-      skillsRemoved: 0,
-      commandsRemoved: 0,
-      error: error instanceof Error ? error : new Error(String(error ?? 'Unknown error')),
-    };
+    result.error = error instanceof Error ? error : new Error(String(error ?? 'Unknown error'));
   }
+  return result;
 }
 
 function summarize(results: ArtifactSyncResult[]): ArtifactSyncSummary {
@@ -717,6 +694,12 @@ function summarize(results: ArtifactSyncResult[]): ArtifactSyncSummary {
     failed: results.filter((r) => r.error),
     succeeded: results.filter((r) => !r.error),
   };
+}
+
+export function reportToolRefresh(summary: ArtifactSyncSummary) {
+  if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
+    diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
+  }
 }
 
 // ---------------------------------------------------------------------------
