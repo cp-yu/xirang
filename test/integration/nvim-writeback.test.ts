@@ -18,12 +18,13 @@ describe('Neovim writeback adapter', () => {
   });
   afterEach(async () => { await fs.rm(root, { force: true, recursive: true }); });
 
-  it('saves from :write through the real CLI, refreshes ignored fields and preserves rejected drafts', () => {
+  it('saves from :write through the real CLI, refreshes ignored fields and preserves rejected drafts', ({ skip }) => {
     const result = spawnSync('nvim', ['--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-l',
       path.join(cliProjectRoot, 'integrations', 'nvim', 'tests', 'writeback.lua')], {
       cwd: cliProjectRoot, encoding: 'utf8', timeout: 30000,
       env: { ...process.env, XIRANG_TEST_PROJECT: root, XIRANG_TEST_REPO: cliProjectRoot, XIRANG_TEST_NODE: process.execPath },
     });
+    if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT' && !process.env.XIRANG_REQUIRE_NVIM) skip('Neovim not installed');
     expect(result.status, `${result.stderr}\n${result.error ?? ''}`).toBe(0);
   });
 });
