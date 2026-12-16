@@ -412,7 +412,51 @@
           "subject": "R10/R11：受管角色的用户设置字节保护、生成正文截断恢复与 setup/update 独立诊断"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 6,
+        "change": "full-suite-performance",
+        "changeInstanceId": "cb3ac826-ee86-4a21-84a7-d9d9e2738198",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+          "branchName": "full-suite-performance",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "d90ff618e3f23783e13570671dfef1378d268099",
+        "role": "review",
+        "assignment": {
+          "references": [
+            5
+          ],
+          "evidence": [
+            {
+              "path": "evidence/round5/README.md",
+              "commit": "d90ff618e3f23783e13570671dfef1378d268099",
+              "description": "两个旧实现失败，真实生成 Reviewer 字节截断点读值对照、三种真实 CLI 写回与拒绝、配置单错双错、601 项功能组。"
+            }
+          ],
+          "gaps": [
+            "Linux 非 root；不运行 CI。G14 最终一次默认套件待本次局部复核处理后再测，勿重跑。已知基线 setup.test.ts:615 TS2556 不在修改行。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "R12 局部复核：Codex 生成字段 CRLF 中断恢复与单独配置错误的结构化路径",
+          "basis": "以委派 5 的 f3f8593c56941100d4ee7ab9e3af2eb5c44e2582 为对照，只核实两个既有遗漏及 d90ff618e 对其直接相邻行为的实际影响。核实换行中途截断恢复且不放宽损坏设置保护；配置单独失败与双错的 path/code。是 G7 设置恢复路径的变更，需独立判断；无需重复前几轮全审或大范围探索。区分已证实的回归、未证实风险及范围外既有问题。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "受审 d90ff618e3f23783e13570671dfef1378d268099，累计基线 cb47df42d41babd7fec0e0648bbb0cfe5acc17f8。委派 5 在 f3f8593c56941100d4ee7ab9e3af2eb5c44e2582 确认的两处既有遗漏均已修复（对照 Exchange 5/edge.log:21–40）。本次未发现相邻路径的实际回归。独立探针见本目录 local.py、local.log；在 Exchange 内编译，核对全部 190 份 JS 与实际 CLI 使用的 dist 一致（不计源映射注记）。\n\nG7 / internal-subagent-generation — Business Logic、Edge Cases and Exception Handling、Key Acceptance Cases“生成中断与设置损坏”；workspace-update — 工具刷新中断或部分失败。src/core/shared/subagent-generation.ts:128–141 将正文放在末尾；src/core/templates/sync-engine.ts:456–479 只对带生成字段起始标记且止于 CR 的内容尝试补 LF。正文未闭合仍须定位到开头并重解析前置设置；补 LF 后可解析的情况另检查结束符和字段类型，否则回到原文。所有权、字节拒绝、写入和清理顺序仍由同文件 537–552、603–622、640–669、721–740、829–835 及 src/core/update.ts:86–92 把关。local.log:3–16：对真实 Reviewer 加多行、转义、中文、合法 U+FFFD 和四个美元符的模型，在首行换行前、中、后以及开头和末尾的 CR 处截断，普通更新均恢复完整预期字节且模型回读相等；强制与 setup 也恢复首行断点。后续普通更新完成适用旧指导清理，再跑静默且未重写。三入口分别拒绝设置内部裸 CR、坏引号、非法 UTF-8、正文后损坏的设置及其他控制字符，原件和旧指导保留。\n\ncli — 统一结果与诊断通道、诊断与下一步行动；workspace-init-update — Edge Cases and Exception Handling；设计 5。src/core/setup.ts:115–125、379–390 的配置创建异常无论工具是否失败均经 src/core/templates/sync-engine.ts:761–784 按项交付，再经 src/cli/index.ts:281–286 和 src/utils/output.ts:112–149 输出。local.log:17–26：真实目录权限 0555，单错、双错均退出 1，JSON 独立给出 EACCES 与准确的 config.yaml 路径，stderr 空；双错另有 codex 路径、COMMAND_ERROR 和真实位置 5:7（字节 254），工具成功时保留重启提示。文本也可定位，恢复权限后可创建配置。\n\n核对 test/core/workflow-installation.test.ts:795–817、test/core/setup.test.ts:567–599 及 evidence/round5/{red,group,cuts-red,cuts,edge.initial,edge}.log：两项收紧检查在旧版失败，受影响组 206+395 例通过。逐切点证据限该 Reviewer 的读值；初版探针误要求 setup 清除项目旧指导，独立复查确认由 update 清理，符合设计。局限为 Linux 非 root、本地 CLI，未穷举用户 TOML 或跨平台权限语义；本意见不推断 G14 或其他目标。",
+          "recommendation": "接受 R12 两项修正。保留现有定向回归检查；无需为本轮再扩展复核范围。G14 另据最终套件实测判断。",
+          "subject": "R12 局部复核：Codex 生成字段 CRLF 中断恢复与单独配置错误的结构化路径"
+        }
+      }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本次改进已完成独立审查和针对性修正；未发现有明确额外收益且值得再次改动与验证的优化项，不追加 OPT。"
+  }
 }
