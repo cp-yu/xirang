@@ -97,6 +97,7 @@ export function testId(file) {
   return path.relative(path.resolve('test'), file.replaceAll('\\', path.sep)).replaceAll('\\', '/').replace(/\.test\.ts$/, '');
 }
 
+/** @param {Record<string, { light: string[], heavy: string[] }>} [inventory] */
 export function planTests(files, inventory = groups) {
   const plan = new Map([[adapter, { group: 'nvim', tier: 'heavy' }]]);
   for (const [group, tiers] of Object.entries(inventory)) {
