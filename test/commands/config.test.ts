@@ -66,7 +66,6 @@ describe('config command integration', () => {
   function installDefaultPolicies() {
     const dir = path.join(tempDir, '.xirang', 'references', 'quality');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'reach.md'), 'Default reach');
     fs.writeFileSync(path.join(dir, 'reassessment.md'), 'Corrections');
     fs.writeFileSync(path.join(dir, 'opt-reassessment.md'), 'Retained improvements');
   }
@@ -76,18 +75,37 @@ describe('config command integration', () => {
     const file = path.join(tempDir, '.xirang', 'config.yaml');
     const writeConfig = (fields = {}) => fs.writeFileSync(file, stringify({ schema: 'semantic-model', ...fields }));
     const read = (field: string) => runCLI(['config', 'project', '--read', field], { cwd: tempDir });
-    writeConfig();
-    expect(await read('reach')).toMatchObject({ exitCode: 0, stdout: '# reach: .xirang/references/quality/reach.md\nDefault reach' });
     const custom = path.join(tempDir, 'my guidance.md');
     const body = '# Custom\n\n  exact <content> & spaces\n';
     fs.writeFileSync(custom, body);
     writeConfig({ decomposition: custom });
     expect(await read('decomposition')).toMatchObject({ exitCode: 0, stdout: `# decomposition: ${custom}\n${body}` });
-    writeConfig({ reach: 'my guidance.md' });
-    expect(await read('reach')).toMatchObject({ exitCode: 0, stdout: `# reach: my guidance.md\n${body}` });
-    writeConfig();
-    fs.unlinkSync(path.join(tempDir, '.xirang', 'references', 'quality', 'reach.md'));
-    expect(await read('reach')).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
+    writeConfig({ decomposition: 'my guidance.md' });
+    expect(await read('decomposition')).toMatchObject({ exitCode: 0, stdout: `# decomposition: my guidance.md\n${body}` });
+    fs.unlinkSync(custom);
+    expect(await read('decomposition')).toMatchObject({ exitCode: 1, stdout: '' });
+  });
+
+  it('treats unclaimed reach as an unknown field and never reads it as guidance', async () => {
+    installDefaultPolicies();
+    const config = path.join(tempDir, '.xirang', 'config.yaml');
+    const source = stringify({ extensions: [], context: 'retained', reach: 'docs/missing.md' });
+    fs.writeFileSync(config, source);
+    const project = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
+    expect(project.exitCode).toBe(0);
+    const { data } = JSON.parse(project.stdout);
+    expect(data.context).toBe('retained');
+    expect(data).not.toHaveProperty('reach');
+    const check = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(check.exitCode).toBe(1);
+    expect(JSON.parse(check.stdout).diagnostics.filter(issue => issue.field === 'reach')).toEqual([
+      expect.objectContaining({ code: 'INVALID_CONFIG', message: expect.stringContaining('Unknown field') }),
+    ]);
+    expect((await runCLI(['config', 'project', '--select', 'reach'], { cwd: tempDir })).exitCode).not.toBe(0);
+    expect(await runCLI(['config', 'project', '--read', 'reach'], { cwd: tempDir })).toMatchObject({
+      exitCode: 1, stdout: '', stderr: expect.stringContaining('Allowed choices'),
+    });
+    expect(fs.readFileSync(config, 'utf8')).toBe(source);
   });
 
   it('reads each policy independently and reports missing defaults separately', async () => {
@@ -132,7 +150,7 @@ describe('config command integration', () => {
     expect(fs.readFileSync(config, 'utf8')).toBe(source);
   });
 
-  it.each(['reach', 'decomposition', 'reassessment', 'optReassessment'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
+  it.each(['decomposition', 'reassessment', 'optReassessment'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
     installDefaultPolicies();
     const config = path.join(tempDir, '.xirang', 'config.yaml');
     for (const [file, migrateBareName] of [
@@ -924,7 +942,6 @@ hooks:
       schema: 'semantic-model',
       proseLanguage: '中文',
       context: 'Project context',
-      reach: '.xirang/references/quality/reach.md',
       reassessment: '.xirang/references/quality/reassessment.md',
       optReassessment: '.xirang/references/quality/opt-reassessment.md',
       decomposition: 'xirang-project-decomposition',
@@ -963,7 +980,6 @@ hooks:
       ...configured,
       ...(configured ? {
         decomposition: '.xirang/references/model/decomposition.md',
-        reach: '.xirang/references/quality/reach.md',
         reassessment: '.xirang/references/quality/reassessment.md',
         optReassessment: '.xirang/references/quality/opt-reassessment.md',
       } : {}),

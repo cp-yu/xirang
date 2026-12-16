@@ -83,7 +83,7 @@ describe('skill templates split parity', () => {
       const reviewer = getReviewerSubagentTemplate();
       expect(await readFile('.pi/agents/xirang-reviewer.md', 'utf-8')).toBe(generateSubagentContent(reviewer, 'pi', version));
       const references = collectSharedReferenceFiles([{ template: reviewer, workflowId: reviewer.name }]);
-      expect(references.map(reference => reference.fileName)).toEqual(['debugging/diagnosis.md', 'implementation/code-retirement.md', 'implementation/coding.md', 'quality/open-ended-reach.md']);
+      expect(references.map(reference => reference.fileName)).toEqual(['debugging/diagnosis.md', 'implementation/code-retirement.md', 'implementation/coding.md']);
       await ArtifactSyncEngine.syncProjectReferences(projectPath, references);
       for (const { fileName } of references) {
         const relativePath = path.join('.xirang', 'references', fileName);

@@ -11,7 +11,7 @@ Before confirming a design that depends on the external system, observe it in th
 
 ## Fixtures
 
-Fixtures verify only the decisions the project controls, given an observed external state. Build them from captured real samples, not from guesses, and sanitize them before committing. Do not build fixtures for external behavior nobody has observed; bound such cases as open-ended reach instead.
+Fixtures verify only the decisions the project controls, given an observed external state. Build them from captured real samples, not from guesses, and sanitize them before committing. Do not build fixtures for external behavior nobody has observed. Report the missing observations as evidence gaps.
 
 ## Real-environment evidence
 

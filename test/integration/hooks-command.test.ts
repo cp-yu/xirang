@@ -90,18 +90,18 @@ it('checks a disabled extension independently and checks all files only for the 
   expect(await fs.readFile(config, 'utf8')).toBe(bytes);
 });
 
-it('projects the enabled project extension namespace and validates its configuration', async () => {
+it('projects a retired field as an enabled extension namespace and validates its configuration', async () => {
   const cliRun = (...args: string[]) => exec(process.execPath, [cli, ...args], { cwd: root });
   await cliRun('setup', '--tools', 'none');
-  await fs.writeFile(path.join(root, 'first', 'extension.yaml'), stringify({ name: 'demo', hooks: {} }));
+  await fs.writeFile(path.join(root, 'first', 'extension.yaml'), stringify({ name: 'reach', hooks: {} }));
   const config = path.join(root, '.xirang', 'config.yaml');
-  await fs.writeFile(config, stringify({ extensions: ['./first'], demo: { mode: 'quick', limit: 2 } }));
-  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout).data).toMatchObject({ valid: true, effective: { demo: { mode: 'quick', limit: 2 } }, fields: expect.arrayContaining([expect.objectContaining({ path: 'demo', source: 'explicit', scope: 'extension demo' })]) });
-  expect(JSON.parse((await cliRun('config', 'project', '--select', 'demo.mode', '--json')).stdout).data).toEqual({ demo: { mode: 'quick' } });
-  await fs.writeFile(config, stringify({ extensions: [], demo: { mode: 'quick' } }));
+  await fs.writeFile(config, stringify({ extensions: ['./first'], reach: { mode: 'quick', limit: 2 } }));
+  expect(JSON.parse((await cliRun('config', 'check', '--json')).stdout).data).toMatchObject({ valid: true, effective: { reach: { mode: 'quick', limit: 2 } }, fields: expect.arrayContaining([expect.objectContaining({ path: 'reach', source: 'explicit', scope: 'extension reach' })]) });
+  expect(JSON.parse((await cliRun('config', 'project', '--select', 'reach.mode', '--json')).stdout).data).toEqual({ reach: { mode: 'quick' } });
+  await fs.writeFile(config, stringify({ extensions: [], reach: { mode: 'quick' } }));
   const failed = await cliRun('config', 'check', '--json').catch(error => error);
   expect(failed.code).toBe(1);
-  expect(JSON.parse(failed.stdout).diagnostics[0]).toMatchObject({ field: 'demo', code: 'INVALID_CONFIG' });
+  expect(JSON.parse(failed.stdout).diagnostics[0]).toMatchObject({ field: 'reach', code: 'INVALID_CONFIG' });
 });
 
 it('keeps core queries and update available when an enabled declaration disappears', async () => {

@@ -1,0 +1,73 @@
+## Goals
+
+- [x] G1: 让讨论、建模与提议在合理补全时保持用户意图和项目要求的范围与强度。
+  - Contract: `project.root` / Section "表达项目意图与范围"
+  - Contract: `project.root` / Section "CLI 与运行时 Agent 的分工"
+  - Contract: `authoring-conventions` / Section "精简 Contract 表达"
+  - Contract: `authoring-conventions` / Section "Key Acceptance Cases"
+  - Contract: `explore` / Section "一次一问并比较方案"
+  - Contract: `explore-role` / Section "形成有依据的设计判断"
+  - Contract: `design-exploration` / Section "确认适用设计"
+  - Contract: `design-exploration` / Section "Key Acceptance Cases"
+  - Contract: `change-formation` / Section "产出完整 Semantic Delta"
+  - Contract: `propose` / Section "查缺补漏与决策确认"
+  - Contract: `propose` / Section "写明保证的适用边界"
+  - Contract: `propose` / Section "Key Acceptance Cases"
+  - Contract: `post-propose-validation` / Section "完整机制自查"
+  - Verify: 跨阶段保留适用要求及局部裁决的条件。一次性行为对照关注按需精化与明确要求 10000 层的差别、高可靠性保存设计及其验收，区分合理补全和待选保障。
+
+- [x] G2: 让实施与优化按目标承诺选取证据，在裁决未决时只推进不依赖它的工作。
+  - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
+  - Contract: `agent-prompt-guidance` / Section "Key Acceptance Cases"
+  - Contract: `change-implementation` / Section "实现并独立验证目标状态"
+  - Contract: `apply` / Section "以 Expected Semantic Model 为目标"
+  - Contract: `apply` / Section "送审前按保证自查"
+  - Contract: `apply` / Section "关键路径证据先行"
+  - Contract: `apply` / Section "实施中的设计反馈与恢复"
+  - Contract: `apply` / Section "Key Acceptance Cases"
+  - Contract: `apply-role` / Section "交付状态与证据"
+  - Contract: `apply-workflow` / Section "按问题性质转入探索或修订"
+  - Contract: `apply-workflow` / Section "实施与证据"
+  - Contract: `task-decomposition` / Section "实施目标与验证方向"
+  - Contract: `optimizer-protocol` / Section "先建立行为证据再修改实现"
+  - Verify: 从改前判断到改后复核都能区分过程约束与最终结果、进行中等待与正式恢复；一次性行为证据关注单步正确但组合失败、已有证据充分时的投入，以及验证力度不改变承诺。
+
+- [x] G3: 使独立审查、发现处置及复发修正针对同一目标和共同机制。
+  - Contract: `review` / Section "先证据后结论"
+  - Contract: `review` / Section "发现与交接"
+  - Contract: `reviewer` / Section "交付结构化 Review 结论"
+  - Contract: `reviewer-protocol` / Section "证据复用与发现归因"
+  - Contract: `reviewer-protocol` / Section "Key Acceptance Cases"
+  - Contract: `apply-quality-integration` / Section "Business Logic"
+  - Contract: `apply-quality-integration` / Section "Edge Cases and Exception Handling"
+  - Contract: `recovery-protocol` / Section "修正后承诺再次失守"
+  - Contract: `recovery-protocol` / Section "Key Acceptance Cases"
+  - Verify: 一次性行为证据区分明确违约与歧义，修订建议不能提前使实现合格；同一机制跨保证的影响、原故障和未核实部分在交接后仍可辨认，独立复审规则保持有效。
+
+- [x] G4: 从配置、读取与检查接口退役框架的 reach 策略。
+  - Contract: `project-config-management` / Section "Business Logic"
+  - Contract: `project-config-management` / Section "Key Acceptance Cases"
+  - Contract: `project-config-loading` / Section "Business Logic"
+  - Contract: `project-config-loading` / Section "Edge Cases and Exception Handling"
+  - Contract: `project-config-loading` / Section "Key Acceptance Cases"
+  - Contract: `config-command` / Section "Business Logic"
+  - Contract: `config-command` / Section "Edge Cases and Exception Handling"
+  - Contract: `config-command` / Section "Key Acceptance Cases"
+  - Contract: `extension-mechanism` / Section "Scope and Non-goals"
+  - Verify: 没有旧默认值、专用兼容、迁移或阻断分支。未受支持的读取参数和旧键遵循各自的普通规则；同名扩展归属、其他有效配置、两项独立复审及现有输出契约不受影响。
+
+- [x] G5: 让新装和更新后的各工作面都能取得修订后的指导，清理退役的受管产物。
+  - Contract: `references-home` / Section "Business Logic"
+  - Contract: `references-home` / Section "Edge Cases and Exception Handling"
+  - Contract: `references-home` / Section "Key Acceptance Cases"
+  - Contract: `agent-workbench-projection` / Section "Business Logic"
+  - Contract: `agent-workbench-projection` / Section "指导源文件与组装"
+  - Contract: `skill-generation` / Section "Business Logic"
+  - Contract: `skill-generation` / Section "Key Acceptance Cases"
+  - Verify: 配置和角色入口不再投影或依赖两份退役指导；有工具与无工具的交付集各自完整，跨平台更新不误删用户文件、不改写项目配置。共享写作与保证检查在适用阶段和角色仍可达。
+
+- [x] G6: 使息壤的层级定义与按需逐层精化的实际保证一致。
+  - Contract: `semantic-model` / Section "完整表达项目语义"
+  - Contract: `hierarchical-elements` / Section "Containment 表达抽象精化"
+  - Contract: `hierarchical-elements` / Section "Key Acceptance Cases"
+  - Verify: 项目定义、查询与呈现一致；20 层代表模型的父子、深度及 Outline、Snapshot 格式完整，Arch Impact 叶节点行为保持。样本不构成产品限额，不再以极端规模作为交付条件。

@@ -1,6 +1,4 @@
-import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
-import { promisify } from 'node:util';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -9,11 +7,11 @@ import {
   formatArchitectureOutlineText,
   outlineArchitecture,
 } from '../../src/commands/arch/outline.js';
+import { formatArchitectureSnapshotMarkdown, formatArchitectureSnapshotText, snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
 const CONTRACT = '## Specification\n\n### Section: Hidden behavior\nThe system SHALL behave.\n\n#### Acceptance Case: Hidden acceptanceCase\n- **WHEN** invoked\n- **THEN** it works';
-const execFileAsync = promisify(execFile);
 
 describe('architecture outline', () => {
   let root: string;
@@ -103,7 +101,7 @@ describe('architecture outline', () => {
 
   afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
-  }, 180_000); // deep tests create 20k files; removal exceeds 30s on Windows/macOS
+  });
 
   it('defaults to hierarchy navigation and expands semantic partitions only when selected', async () => {
     const navigation = await outlineArchitecture(root);
@@ -227,20 +225,34 @@ architecture:
     expect(`${text}\n${markdown}`).not.toContain('...');
   });
 
-  it.each(['depths', 'formatters'])('handles deep hierarchy %s without call-stack recursion', async mode => {
-    const fixture = path.join(process.cwd(), 'test', 'fixtures', 'arch-outline-deep-process.fixture.mjs');
-
-    // A 20k-deep chain overflows a 512KB stack only if outline work recurses
-    // per depth level; the headroom above --stack-size=128 absorbs V8 frame
-    // size variance on macOS arm64 and Windows. A recursion bug fails fast via
-    // stack overflow, while slow filesystems (WSL2 DrvFS tmpdirs) only inflate
-    // wall-clock time, so 240s keeps the timing budget from masking a pass.
-    await expect(execFileAsync(process.execPath, [
-      '--stack-size=512',
-      fixture,
-      mode,
-    ], { cwd: process.cwd(), timeout: 240_000 })).resolves.toMatchObject({ stderr: '' });
-  }, 300_000);
+  it('preserves each level of a 20-level refinement chain in outline and snapshot', async () => {
+    const project = path.join(root, 'chain');
+    const ids = Array.from({ length: 20 }, (_, i) => `element-${String(i).padStart(2, '0')}`);
+    const chain = ids.map((identity, depth) => ({
+      identity, kind: depth === 0 ? 'project' : 'capability', parent: ids[depth - 1] ?? null,
+    }));
+    await writeProjectModel(project, {
+      elementKinds: [
+        { identity: 'project', root: true, children: ['capability'] },
+        { identity: 'capability', parents: ['project', 'capability'], children: ['capability'] },
+      ],
+      elements: [...chain].reverse(),
+    });
+    const outline = await outlineArchitecture(project);
+    const snapshot = await snapshotArchitecture(project);
+    const nodes = chain.map((node, i) => ({ ...node, children: ids.slice(i + 1, i + 2) }));
+    expect(outline.elements).toMatchObject(nodes.map((node, depth) => ({ ...node, depth })));
+    expect(snapshot.elements).toMatchObject(nodes);
+    const labels = chain.map(({ identity, kind }) => `${identity} (${kind})`);
+    const checkTree = (text: string, markdown: string, rows: string[]) => {
+      expect(text.split('\n\n')[0]).toEqual(rows.map((row, i) => `${'    '.repeat(i)}└── ${row}`).join('\n'));
+      expect(markdown.split('\n\n')[0]).toEqual(rows.map((row, i) => `${'  '.repeat(i)}- ${row}`).join('\n'));
+    };
+    checkTree(formatArchitectureOutlineText(outline), formatArchitectureOutlineMarkdown(outline),
+      labels.map((label, i) => `${label} ${ids[i]}`));
+    checkTree(formatArchitectureSnapshotText(snapshot), formatArchitectureSnapshotMarkdown(snapshot),
+      labels.map((label, i) => `${label} | Definition of ${ids[i]}.`));
+  });
 
   it('is deterministic and does not create project state', async () => {
     const before = (await fs.readdir(root, { recursive: true })).sort();

@@ -512,7 +512,7 @@ Use `status --change <name> --json` for artifact paths, dependencies, separate g
 
 ### `xirang config`
 
-View and modify global Xirang configuration. Read the selected project guidance independently with `xirang config project --read reach`, `xirang config project --read reassessment` (corrections) or `xirang config project --read optReassessment` (retained improvements). Each selection replaces only its own default. Run `xirang config check` to diagnose invalid or unreadable paths.
+View and modify global Xirang configuration. Read the selected project guidance independently with `xirang config project --read decomposition`, `xirang config project --read reassessment` (corrections) or `xirang config project --read optReassessment` (retained improvements). Each selection replaces only its own default. Run `xirang config check` to diagnose invalid or unreadable paths.
 
 ```
 xirang config <subcommand> [options]

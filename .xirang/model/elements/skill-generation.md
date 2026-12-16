@@ -45,7 +45,7 @@ common 公共基础的按需入口 SHALL 登记：设计、实现或验证依赖
 
 #### 配置与模型读取
 
-common 公共基础 SHALL 包含配置使用核心和 `xirang config project --select context` 入口：加载后读取项目背景并原样遵循其含义、Markdown 与多行内容，同项目当前内容未变可复用，自行修改、换项目或上下文丢失后重读；不重解 raw YAML；hook 内容只在其点生效，每个点的位置给出自身读取指令，CLI 结果携带 hooks 内容时按该点的指导遵循，作为内置指导的附加要求。写制品才需要的 proseLanguage 与 canonical tokens、配置与指导不写入制品由 `.xirang/references/configuration/use.md` 承载；主 Agent 在编写或修订 Change 制品、Record、Candidate 单元或其他受工作流管理的文档前读取它，Propose、Snack、Build 在写作入口保留读取提醒。Apply、受托改进的 Optimizer 与 Archive 在撰写提交说明前以 `config project --read git.commitGuide` 取得指导；隔离与合并配置由 Git 扩展内容自行读取。生成指导中的 `xirang config project --select` 查询一律不带 `--json`；`--read reach`、`--read decomposition`、`--read reassessment`、`--read optReassessment` 与 `--read git.commitGuide` 分别读取指向文件。
+common 公共基础 SHALL 包含配置使用核心和 `xirang config project --select context` 入口：加载后读取项目背景并原样遵循其含义、Markdown 与多行内容，同项目当前内容未变可复用，自行修改、换项目或上下文丢失后重读；不重解 raw YAML；hook 内容只在其点生效，每个点的位置给出自身读取指令，CLI 结果携带 hooks 内容时按该点的指导遵循，作为内置指导的附加要求。写制品才需要的 proseLanguage 与 canonical tokens、配置与指导不写入制品由 `.xirang/references/configuration/use.md` 承载；主 Agent 在编写或修订 Change 制品、Record、Candidate 单元或其他受工作流管理的文档前读取它，Propose、Snack、Build 在写作入口保留读取提醒。Apply、受托改进的 Optimizer 与 Archive 在撰写提交说明前以 `config project --read git.commitGuide` 取得指导；隔离与合并配置由 Git 扩展内容自行读取。生成指导中的 `xirang config project --select` 查询一律不带 `--json`；`--read decomposition`、`--read reassessment`、`--read optReassessment` 与 `--read git.commitGuide` 分别读取指向文件。
 
 用户请求修改配置时 SHALL 按需加载项目根 `.xirang/references/configuration/edit.md`，取得授权范围、长期/本次、字段选择、内容保留、重读校验与简短报告规则；此入口不授予只读角色写权限。
 
@@ -193,7 +193,7 @@ setup 后的 Reviewer 与 Optimizer 制品包含 Philosophy、Key path、Large o
 
 #### Acceptance Case: 迁出内容按需读取
 
-主 Agent 在 Explore 中只做讨论时不读取 `experiments/routing.md`、`configuration/use.md` 或 `implementation/coding.md`；需要委派可行性实验时先读取 `experiments/routing.md`；Apply 中可行性问题需要实验时同样读取该文件。同一会话中 Propose 与 Apply 先后需要开放式保证边界判据时，只读取一次 `quality/open-ended-reach.md` 并复用。
+主 Agent 在 Explore 中只做讨论时不读取 `experiments/routing.md`、`configuration/use.md` 或 `implementation/coding.md`；需要委派可行性实验时先读取 `experiments/routing.md`；Apply 中可行性问题需要实验时同样读取该文件。同一会话中 Explore 与 Propose 先后需要仍然有效且已完整读取的共享语义写作指导时，直接复用。
 
 #### Acceptance Case: 授权按原则判断
 
@@ -204,7 +204,7 @@ setup 后的 Reviewer 与 Optimizer 制品包含 Philosophy、Key path、Large o
 
 #### Acceptance Case: 配置查询不带 --json
 
-common 读取 context 使用不带 `--json` 的 `config project --select`；`--read reach`、`--read decomposition`、`--read reassessment`、`--read optReassessment` 与 `--read git.commitGuide` 入口读取指向文件。
+common 读取 context 使用不带 `--json` 的 `config project --select`；`--read decomposition`、`--read reassessment`、`--read optReassessment` 与 `--read git.commitGuide` 入口读取指向文件。
 
 #### Acceptance Case: 固定生成读取指令
 

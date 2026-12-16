@@ -57,7 +57,7 @@ it('isolates argument failures, valid empty queries and text output across invoc
   await writeProjectModel(root, minimalModel());
   await fs.mkdir(path.join(root, '.xirang/changes'), { recursive: true });
   for (const args of [['unknown', 'view', '--json'], ['list', '--bad', '--json'], ['arch', 'outline', '--format=json', '--bad'],
-    ['arch', 'snapshot', '--bad', '--format', 'json'], ['config', 'project', '--read', 'reach', '--json']]) {
+    ['arch', 'snapshot', '--bad', '--format', 'json'], ['config', 'project', '--read', 'reassessment', '--json']]) {
     const result = await runCLI(args, { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
@@ -1243,7 +1243,7 @@ it('retains YAML parse and reference diagnostics without forwarding collection-k
   expect(JSON.parse(checked.stdout).data).toMatchObject({ checkable: true, valid: false, effective: { context: 'retained' } });
   expect(checked.stderr).toBe('');
   // This test owns only the diagnostics staged by its fixture (decomposition); unreadable default guidance files
-  // (e.g. reach.md) are outside its scope and are filtered before the exact-sequence match.
+  // (e.g. reassessment.md) are outside its scope and are filtered before the exact-sequence match.
   const scoped = JSON.parse(checked.stdout).diagnostics
     .filter(d => !(d.code === 'CONFIG_REFERENCE_UNREADABLE' && d.field !== 'decomposition'));
   expect(scoped).toEqual([

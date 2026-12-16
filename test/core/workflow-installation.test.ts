@@ -604,7 +604,7 @@ describe('workflow installation planning', () => {
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(20);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(19);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);
@@ -1152,7 +1152,7 @@ describe('workflow installation planning', () => {
         path.relative(testDir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
       );
       expect(names).toEqual(expect.arrayContaining(['.xirang/references/quality/reassessment.md', '.xirang/references/quality/opt-reassessment.md', '.xirang/references/implementation/external-systems.md']));
-      expect(names).toHaveLength(41);
+      expect(names).toHaveLength(39);
       for (const name of names) expect(name).toMatch(/^\.xirang\/references\/[a-z-]+\/[a-z0-9-]+\.md$/);
 
       // A fresh tool workbench never receives a local copy, even in the grouped layout.
@@ -1169,13 +1169,14 @@ describe('workflow installation planning', () => {
         [name, routes(await fs.readFile(path.join(testDir, name), 'utf8'))] as const)));
       const allReached = new Set<string>();
       const modelAndTests = ['model/context', 'testing/test-quality'];
-      const coding = ['implementation/coding', 'quality/open-ended-reach'];
+      const authoring = [...modelAndTests, 'model/authoring'];
+      const coding = ['implementation/coding'];
       const required: Record<string, string[]> = {
         'xirang-common': ['cli/use', 'configuration/use', 'configuration/edit', 'model/decomposition-authoring', 'implementation/external-systems'],
-        'xirang-build': modelAndTests,
-        'xirang-snack': modelAndTests,
-        'xirang-propose': [...modelAndTests, 'configuration/use', 'quality/open-ended-reach'],
-        'xirang-explore': [...modelAndTests, 'experiments/routing'],
+        'xirang-build': authoring,
+        'xirang-snack': authoring,
+        'xirang-propose': [...authoring, 'configuration/use'],
+        'xirang-explore': [...authoring, 'experiments/routing'],
         'xirang-apply-change': [...modelAndTests, ...coding, 'experiments/routing'],
         'xirang-reviewer': [...modelAndTests, ...coding, 'implementation/external-systems'],
         'xirang-optimizer': [...modelAndTests, ...coding, 'implementation/external-systems'],

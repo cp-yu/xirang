@@ -88,7 +88,7 @@ describe('validateSemanticModel', () => {
     }))).toContain('INVALID_PROJECT_ROOT');
   });
 
-  it('accepts hierarchies of arbitrary depth', () => {
+  it('accepts successive refinements of the same kind', () => {
     const deep = model({
       elementKinds: [
         { identity: 'project', contract: 'optional', root: true, body: '' },

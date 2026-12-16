@@ -11,7 +11,7 @@ definition: Change Formation 是 Change Realization 中形成完整 Change 的�
 
 ### Section: 产出完整 Semantic Delta
 
-Change Formation SHALL 产出完整 Semantic Delta。
+Change Formation SHALL 产出完整 Semantic Delta，使目标模型的承诺与已确认意图及适用项目要求相符。在既定范围和方案内合理补全必要细节，超出依据的能力须经用户决定才能写入目标。
 
 - **目标语义已明确**
   - Formation 完成

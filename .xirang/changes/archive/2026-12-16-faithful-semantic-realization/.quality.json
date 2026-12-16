@@ -1,0 +1,144 @@
+{
+  "baseline": {
+    "baseCommit": "720ac643bd33e9300a7f94c11ed7a3f9768be022",
+    "branchName": "faithful-semantic-realization",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "faithful-semantic-realization",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "faithful-semantic-realization",
+        "changeInstanceId": "e9cad40f-d16b-4822-960b-19d68e974bcb",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "720ac643bd33e9300a7f94c11ed7a3f9768be022",
+          "branchName": "faithful-semantic-realization",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "4a852088b21254dd2793c9b79ff2865af1bc0664",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "verification/results.md",
+              "commit": "4a852088b21254dd2793c9b79ff2865af1bc0664",
+              "description": "新旧指导一次配对测试及限制，原始材料位于同目录的 A 与 B。"
+            },
+            {
+              "path": "verification/test.log",
+              "commit": "4a852088b21254dd2793c9b79ff2865af1bc0664",
+              "description": "本机相关回归结果，命令见同目录 test.sh。"
+            }
+          ],
+          "gaps": [
+            "本机验证未在 Windows、macOS 原生运行。单次角色行为对照仅覆盖四个桌面任务。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "G1 — 忠实形成设计与语义模型（project.root / 表达项目意图与范围；authoring-conventions / 精简 Contract 表达、Key Acceptance Cases；explore / 一次一问并比较方案；design-exploration / 确认适用设计、Key Acceptance Cases；propose / 查缺补漏与决策确认、写明保证的适用边界；change-formation、post-propose-validation）",
+            "completeness": "完整覆盖共享写作责任、探索时落实适用项目质量要求、草拟与局部修订时逐分支核对，以及把实质选择交还用户。尤其区分合理补全与未经授权的额外能力，并保留项目明确指定的强承诺。",
+            "correctness": "成文与讨论路径一致：适用项目要求可以来自 context、适用 Hook 或其所引用指导，而不只是重复用户当轮措辞；事实和可推导细节的处理也与用户裁决边界相符。",
+            "coherence": "与 Semantic Model 作为实现目标、批准范围内合理补全以及超出依据的保障先交用户选择的意图一致。指导在共享语义写作 reference 与各阶段入口间的职责分配清楚。",
+            "risk": "主要风险是自然语言行为证据样本小；错误理解项目范围或把专业建议当成已确认要求仍可能在新任务中出现，但本次没有证据显示工作面入口缺失或出现相反规则。",
+            "evidence": "检查了 .xirang/references/model/authoring.md:16-23、.pi/skills/xirang-explore/SKILL.md:52-55、.pi/skills/xirang-propose/SKILL.md:48-56 与目标 Delta。已提交 verification/results.md 将四项新旧指导配对：保存设计中补充当前编辑与失败状态，但把断电恢复留作待选项；仅要求按需精化时不从 20 层样本推出深度承诺，明确要求 10000 层时则保留；原始输出也显示候选指导处理各场景的判断与成本。配对是两个隔离上下文、四个桌面任务的一次性观察，不是稳定行为或真实项目交付的证明；其限制在 results.md 中说明。按 verification/pair.py 的摘取方式复算，A、B 输入分别与基线和 HEAD 一致；未从该附件单独核实模型事先指定的时序。",
+            "recommendation": "通过；继续把自然语言行为判断视为本次对照所支持的有限证据，而非对所有项目情形的保证。"
+          },
+          {
+            "target": "G2 — 按目标语义实施并以适当证据核实（agent-prompt-guidance / 从契约出发的行为检查、Key Acceptance Cases；apply / 以 Expected Semantic Model 为目标、关键路径证据先行、实施中的设计反馈与恢复、Key Acceptance Cases；apply-workflow、task-decomposition、optimizer-protocol）",
+            "completeness": "目标同时覆盖实现义务与取证投入，覆盖跨步骤组合结果、项目验证要求、已有证据的适用性、待裁决事项的暂停与重新进场时重评 Change。共享 Guarantee check 作为集中规则源，Apply 和相关角色从决策点读取。",
+            "correctness": "目标模型不再由代表性测试或有限验证解释缩减；工作流从实际入口验证要求结果。歧义依赖项不抢先判定，明确但不可行的承诺仍按现目标报告，并将修订建议分开；正式恢复须重评完整目标。",
+            "coherence": "与当前共享编码指导的条件化保证检查一致，也与常规等待裁决边界相容：暂停的是依赖裁决的实施和追加验证，不把已取得的证据抹去，也不把等待说成符合性。",
+            "risk": "规则涉及多个阶段与交接点，遗漏入口会使结论或动作不一致。本次抽查到的 Apply 主入口、Propose 返回点、共享实现指导与项目 Hooks 作用域未发现这种冲突。新角色或新模板的引用路径仍应随工作面同步维护。",
+            "evidence": "检查 .xirang/references/implementation/coding.md:2-10、.xirang/references/apply/implementation.md:8-20、.pi/skills/xirang-apply-change/SKILL.md:24-28, 45-52 及 config use 的 Hook 作用域规则。verification/results.md 的 Apply 场景中，候选回答没有让两项分别通过的单测覆盖真实组合失败；识别授权顺序与列表结果，发现共享缓存带来的相邻自动发布风险，按未证实状态表述，并暂停依赖草稿决定的工作。该小样本没有实测完整阶段交接、主 Agent 恢复或真实发布系统；未将其当成这些路径的实测证明。另核对 .xirang/references/quality/review.md:4-14（直接恢复委派也有读取触发）和 .pi/agents/xirang-optimizer.md:65-79（事前建立行为证据、核实共享调用方和组合行为、报告命令结果）。",
+            "recommendation": "通过；在实际 Apply 中继续把检查绑定到当前目标承诺及其适用条件，并对依赖待决事项的工作明确设置边界。"
+          },
+          {
+            "target": "G3 — 按共同机制独立审查、处置与复核（review / 先证据后结论、发现与交接；reviewer / 交付结构化 Review 结论；reviewer-protocol / 证据复用与发现归因、Key Acceptance Cases；apply-quality-integration；recovery-protocol / 修正后承诺再次失守）",
+            "completeness": "覆盖 Reviewer 发现、按机制探查相关保证、区分已证实与未验证范围、主 Agent 按共同决策规则处置，以及同一保证复发时核对之前承诺与证据、重评修正方式。",
+            "correctness": "不把暂时未复现写成修复，也不以候选语义建议替换现行目标。按共同原因归并发现，同时保留授权、持久化和列表结果等不同保证的事实；进行中的未决决策不妨碍独立问题处理。",
+            "coherence": "与共享 Guarantee check、Apply 仅暂停有依赖的工作以及 Propose 持有语义修订责任相互一致；Reviewer 提交判断和证据，由主 Agent 决定处置，而非越权修改目标或实现。",
+            "risk": "诊断、调查深度与最终主流程交接的效果不能只由审查提示词文本证明；针对真实缺陷仍须取得可分辨原因和端到端结果的证据。提交的对照不覆盖完整真实工作流。",
+            "evidence": "检查 .pi/agents/xirang-reviewer.md:70-90、.xirang/references/quality/review-findings.md:4-18 和 .pi/skills/xirang-apply-change/SKILL.md:24-28。一次性审查场景报告把明确的开放式承诺失守与修改范围的建议分列，并对无判定门槛的计时承诺暂不判符合或违约；复发场景要求比对上轮证据和共享缓存，并把待决事项与已有可信帮助页证据分开。没有在本次 Review 中重新执行真实 Delegate 或完整修正循环；配对观察对此仅提供有限行为证据。",
+            "recommendation": "通过；真实 Review 和复发修正中仍应保留可追溯的早期意见、修正提交和现有验证结果。"
+          },
+          {
+            "target": "G4 — 移除旧指导配置和读取路径（project-config-management / Business Logic、Key Acceptance Cases；project-config-loading / Business Logic、Edge Cases and Exception Handling、Key Acceptance Cases；config-command / Business Logic、Edge Cases and Exception Handling、Key Acceptance Cases；extension-mechanism / Scope and Non-goals）",
+            "completeness": "旧配置定义、归一化值、默认值、有效字段选择和文件读取入口已一并退役；旧键依普通未知字段规则处理，旧读取参数被 CLI 拒绝，合法扩展可以自行占用同名命名空间。两项独立复审配置及输出契约继续保留。",
+            "correctness": "Runtime 检查与目标一致：旧字段不生成有效指导值，不改写配置文件，config check 将未认领旧键报告为普通未知字段；已声明同名扩展时能按扩展字段使用，而不是复活旧读取接口。reassessment 与 optReassessment 仍可分别读取。",
+            "coherence": "符合已确认的破坏性移除决定，不引入旧键别名、专属迁移或误清理用户数据。新旧指导和调用点的退役范围一致。",
+            "risk": "保留旧键的既有配置会在 config check 收到普通字段错误，调用旧 --read 参数也会失败；这是有意的无兼容破坏性变更，用户必须自行调整依赖。另有同名有效扩展的动态边界，本次单独覆盖。",
+            "evidence": "终态实现见 src/core/config-fields.ts:13-22、src/core/config-projection.ts:61-73、src/core/project-config.ts:15-16, 140-146, 234-237 和 src/commands/config.ts:115-118；回归断言见 test/commands/config.test.ts:89-109、test/integration/hooks-command.test.ts:93-107 及 test/core/project-config.test.ts:209-218。用本构建 CLI 在 Exchange 隔离工作区验证了保留旧配置、普通 unknown-field 检查、无效 --read reach/--select reach、同名已声明扩展、两个独立复审文件的读取。`git grep -n -i -E 'open-ended-reach|--read reach|quality/reach\\.md' HEAD -- guidance .pi/skills .pi/agents .xirang/references docs AGENTS.md` 没有匹配结果；历史 Change 说明和代码中的显式 retired-name 清单是预期保留的非入口痕迹。",
+            "recommendation": "通过；破坏性移除行为按原决定保留，不增加兼容路径。"
+          },
+          {
+            "target": "G5 — 保持新装、升级及各角色工作面一致（references-home / Business Logic、Edge Cases and Exception Handling、Key Acceptance Cases；agent-workbench-projection / Business Logic、指导源文件与组装；skill-generation / Business Logic、Key Acceptance Cases）",
+            "completeness": "新装和更新所用公共指导清单、内置角色依赖、数量承诺与退役名单互相匹配：Pi 工具工作区交付 39 份共享 reference，无工具工作区交付 19 份公共 reference。目标列出的语义写作与保证检查仍沿适用角色入口可达，退役文件仅按登记相对路径处理。",
+            "correctness": "更新器只删除所有权已确认的登记文件。其后可交付文件继续使用托管 marker 和原子写入；未获确认归属的文件与用户配置原件不变。静态入口清单与实际新装和更新结果匹配。",
+            "coherence": "与单一 reference 来源、按需读取以及扩展的逐点作用域一致；不把一个阶段 Hook 扩展成跨阶段规则，也不把公共 reference 强塞入所有角色的预读入口。",
+            "risk": "升级若遗漏受管路径可能残留旧指导，若将所有权判断做宽则可能误删自定义文件。现有跨平台测试结果仅在本机运行，Windows 和 macOS 原生路径、换行和文件系统行为仍是未验证的运行环境风险。",
+            "evidence": "行为代码见 src/core/templates/sync-engine.ts:280-288, 309-325, 433-447, 659-673 与 src/core/update.ts:82-118；测试见 test/core/templates/sync-engine.test.ts:71-87（退役所有权）、test/core/workflow-installation.test.ts:1142-1183（39 份及生成引用依赖）及 test/core/setup.test.ts:337-362（19 份与更新）。审查者用本构建的 `node bin/xirang.js setup --tools none/pi` 与 `update` 在 Exchange 隔离目录实际对比新装和更新；未发现生成文件偏差，同名未托管指导、用户文件及配置原件均保留。提交的 test.sh 结果为 32 个测试文件、848 个测试通过，但未在原生 Windows/macOS 运行。",
+            "recommendation": "通过；保留目前的所有权校验与登记清理方式，并将 Windows/macOS 原生复验作为明确的残余证据缺口。"
+          },
+          {
+            "target": "G6 — 以按需精化表达并检查正常多层模型（semantic-model / 完整表达项目语义；hierarchical-elements / Containment 表达抽象精化、Key Acceptance Cases；arch-outline、arch-snapshot）",
+            "completeness": "移除了不适用于此目标的极端深度规格，却保留按项目需要逐层精化、正常多层结构通过校验，以及完整层级导航的结果要求。20 层作为测试样本，而不是产品限额；Outline 与 Snapshot 的既有迭代式格式化没有被回退。",
+            "correctness": "新回归以逆序写入的 20 层链验证 Outline JSON 的 parent、children、depth，Snapshot JSON 的 parent、children，以及 Text 和 Markdown 的每层呈现。本 Review 又通过 CLI 在临时模型上重现这些四种输出。旧式 arch-impact 叶节点独立回归仍在。",
+            "coherence": "与分解方法按理解和决策需要逐层精化、Kind 不限制层级位置，以及 arch-outline 的完整导航约定一致。对现有 `arch query` 的显式请求单 Element 语义也有保护，不应因新的多层层级要求而意外改成递归展开。",
+            "risk": "审查和格式化结论只覆盖正常范围内的代表链，不证明极端深度的性能或可用性；这一限制是目标明确排除的保证。接受案例使用含义未限定的“query”，若按 `xirang arch query` 命令理解，将与该命令现有的显式 identity 读取语义产生歧义。",
+            "evidence": "目标内容见 .xirang/changes/faithful-semantic-realization/elements/hierarchical-elements.md:13-27。新增可持久回归见 test/commands/arch-outline.test.ts:228-254；不再执行 20000 层文件场景，test/commands/arch-impact.test.ts:186-192 保留叶节点查询。Arch Query 的现有语义见 `node bin/xirang.js arch query arch-outline arch-query arch-snapshot --contract` 对象中其完整 Declaration/Contract：仅返回显式 identity，且不展开 children/refinement；代码在 src/commands/arch/query.ts:31-67。实际对照临时 20 层模型的 Outline/Snapshot JSON、Text 和 Markdown 均按序保留完整父子链和每层信息。",
+            "recommendation": "实现通过。建议 Propose 将 Acceptance Case 中宽泛的“query”明确写为命令或行为种类（例如指定是 hierarchy outline，或者保留并明确不包含 Arch Query 的递归展开），使范围、返回的 depth 字段和兼容边界无须猜测。",
+            "notes": "hierarchical-elements / Key Acceptance Cases（多层精化合法）原文「query SHALL 返回 parent、children 与 depth」。这是对目标语义表述的澄清建议，不是已证实的实现偏差；若“query”指 Arch Outline/层级投影，则现实现和测试符合该意图；若明确指 `arch query`，须由目标语义定义与它的非递归专属 Contract 如何兼容后再判断。结合 Containment 表达抽象精化的「层级查询按请求范围」与 D5，建议采用前一种理解，不改 CLI。"
+          }
+        ],
+        "overall": {
+          "assessment": "HEAD 4a852088b21254dd2793c9b79ff2865af1bc0664 完成六项目标的主要语义与实现工作。未发现已证实的实现违反或回归；更新/新装、旧配置退役及正常多层导航获得提交测试与独立 CLI 核验。行为对照只覆盖四个桌面任务，Windows/macOS 原生执行也未提供。当前最值得处理的不是代码缺陷，而是 `hierarchical-elements / Key Acceptance Cases` 中 `query` 的范围表述可能与 `arch query` 的既有专属语义重叠。 Quality 历史与本次 context 均无既往评价可供对照。",
+          "recommendation": "建议确认并澄清 G6 的层级查询术语后收束 Change；在该语义澄清之外可接受本次实现。对跨平台和小样本行为证据保留已说明的限制，不把本地代表性样本解释为极端深度或普遍 Agent 行为保证。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "faithful-semantic-realization",
+        "changeInstanceId": "e9cad40f-d16b-4822-960b-19d68e974bcb",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "720ac643bd33e9300a7f94c11ed7a3f9768be022",
+          "branchName": "faithful-semantic-realization",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "ce56d6f64594c6042606bb2a7235e7ab5b199d57",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "reviewKind": "reassessment",
+          "subject": "G6 层级查询验收范围",
+          "basis": "原独立 Review 指出 hierarchical-elements 的 Acceptance Case 中 query 可能与 arch query 身份查询混淆。已按既有 D5 决策明确命名 arch outline JSON 与 arch snapshot 嵌套树；请确认该修订消除歧义、符合既有 CLI 契约并未扩大目标语义。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "通过。独立检查 baseCommit 720ac643bd33e9300a7f94c11ed7a3f9768be022 至 HEAD ce56d6f64594c6042606bb2a7235e7ab5b199d57 的累计差异，并比较 assignment 1 所评提交 4a852088b21254dd2793c9b79ff2865af1bc0664 至 HEAD，后者仅修改 .xirang/changes/faithful-semantic-realization/elements/hierarchical-elements.md:27。完整性方面，当前 Acceptance Case 明确由 `xirang arch outline --format json` 返回 parent、children、depth，由默认 `xirang arch snapshot` 以嵌套树呈现各层，覆盖原建议所需的范围、字段归属与呈现入口。正确性方面，这与 arch-outline / Business Logic 的完整层级 JSON，以及 arch-snapshot / Business Logic 的默认 text 树契约一致。实现证据为 src/commands/arch/outline.ts:104-145、src/commands/arch/snapshot.ts:72-92, 96-131, 162-180 和 src/commands/arch/index.ts:59-113。Arch Query 继续只读取显式 identity，见 arch-query / Business Logic、Key Acceptance Cases 及 src/commands/arch/query.ts:31-67，修订没有给它增加 children、depth 或隐式后代。\n\n一致性方面，“正常多层”沿用 hierarchical-elements / Containment 表达抽象精化 的既有条件（同文件:17），命名 Outline 与 Snapshot 也落实 design.md:87-91 的 D5，未新增命令能力、数值层级门槛或极端深度承诺。这里的无选项 Snapshot 按既有 CLI 契约读取为默认 text 输出，本句没有对 Snapshot JSON 的数据结构提出新要求。风险方面，修订没有改变运行时代码，未发现本范围内的新缺陷、回归或未经目标支持的行为变化。assignment 1 在 4a852088b21254dd2793c9b79ff2865af1bc0664 提出的事项属于目标措辞歧义，当前提交已完整澄清，原意见关于正常层级输出与 Arch Query 边界的结论仍成立。\n\n证据方面，重新读取 proposal.md、design.md、tasks.md、Expected Semantic Model 及相关现行命令 Contract，并通过 Expected Model 校验与 Change 严格校验。独立的一次性实际入口验证在本 Exchange 的 20 层、逆序写入模型上通过 containment 校验，逐个核对 Outline JSON 全部节点的 parent、children、depth，完整比较 Snapshot 默认 text 与 Markdown 每层内容及缩进，并确认 `arch query element-07 --json` 只返回显式 Element 及 parent。结果与命令记录见 verification.json，复现脚本为 verify.mjs。该证据可区分层级遗漏、父子错误、深度错误、树缩进错误及 Query 意外展开。未重跑完整回归套件，也未在 Windows/macOS 原生环境或极端深度执行，本次结论限于委派的 Acceptance Case 范围澄清。",
+          "recommendation": "接受本次 G6 Acceptance Case 修订，assignment 1 的该项澄清建议可关闭。本范围内无须继续修改实现或增加持久测试。保留 Linux 单个代表模型的证据边界，本次复审不扩展为对其他目标或跨平台运行结果的重新认证。",
+          "subject": "G6 层级查询验收范围 — hierarchical-elements / Key Acceptance Cases / 多层精化合法；assignment 1 的 query 术语澄清建议"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本次 Change 已由两轮独立 Review 验证；变更聚焦于指导忠实性、配置退役和代表性回归，没有需要额外优化且具备可证明收益的热点。继续优化会超出已确认范围，保留现有结构与验证证据。"
+  }
+}

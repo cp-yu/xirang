@@ -13,7 +13,7 @@ definition: Extension Mechanism 是扩展向息壤注入知识的统一机制，
 
 Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用、同一点内容的合并、内容送达 Agent 的方式，以及面向用户的 hook 文档与查询。hook 只追加知识。
 
-不包含替换型定制：`context`、`decomposition`、`reach`、`reassessment`、`optReassessment` 保持为框架定制点。扩展不提供由 CLI 执行的程序；内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。内部角色与制品不设 `.after` 点。
+不包含替换型定制：`context`、`decomposition`、`reassessment`、`optReassessment` 保持为框架定制点。扩展不提供由 CLI 执行的程序；内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。内部角色与制品不设 `.after` 点。
 
 ### Section: Business Logic
 
