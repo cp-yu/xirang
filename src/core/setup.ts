@@ -116,12 +116,13 @@ export class SetupCommand {
     const results = await syncTools(true);
     reportToolRefresh(results);
 
-    // Create config.yaml if needed
-    const extensions = await this.createConfig(projectPath, proseLanguage);
-
-    if (results.failed.length) {
-      throw new Error(`Failed: ${results.failed.map(f => `${f.toolName} (${f.error!.message})`).join(', ')}`);
-    }
+    // Configuration is independent of tool delivery. Preserve both failures.
+    const failed = results.failed.map(f => `${f.toolName} (${f.error!.message})`);
+    const extensions = await this.createConfig(projectPath, proseLanguage).catch(error => {
+      if (failed.length) throw new AggregateError([error], `Failed: ${failed.join(', ')}`);
+      throw error;
+    });
+    if (failed.length) throw new Error(`Failed: ${failed.join(', ')}`);
     await this.displaySuccessMessage(projectPath, extensions);
   }
 

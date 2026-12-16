@@ -262,6 +262,59 @@
           "subject": "R1–R4：G13 位置与名称交集及精确分档、G12 原生与显式 adapter、G5 冲突诊断、G6/G7 工具局部失败与生效提示；对 G2/G14 的组合影响"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 3,
+        "change": "full-suite-performance",
+        "changeInstanceId": "cb3ac826-ee86-4a21-84a7-d9d9e2738198",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+          "branchName": "full-suite-performance",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "9733b38be330fa6c20125558ebbf6ef609b2448b",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2
+          ],
+          "evidence": [
+            {
+              "path": "evidence/round2/README.md",
+              "commit": "5cc36f93ff32d8ba38bc92bb722a1538b3c6e9f9",
+              "description": "18 文件选测、位置筛选、原生、真实权限、setup/update 清理失败、冲突与未知点反例；脚本与日志在同目录。"
+            },
+            {
+              "path": "evidence/round2-full/README.md",
+              "commit": "5cc36f93ff32d8ba38bc92bb722a1538b3c6e9f9",
+              "description": "本轮隔离全量实测、39 处条件及用例差异、采样与离线审计原件。"
+            },
+            {
+              "path": "evidence/g1/README.md",
+              "commit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+              "description": "G1 基线。"
+            }
+          ],
+          "gaps": [
+            "WSL2 单样本，Windows 两例跳过，不运行 CI。一个单帧 PID 身份未定，保留在整树计数，不改变峰值。",
+            "测试文件 LSP 仍有 setup.test.ts 和 view.test.ts 既有问题，见 round2/README.md；未进行无关整改。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "R5–R7：根套件平台守卫、独立 hook 诊断、发布成功后清理失败的生效提示；复核对 R1/R3/R4 与 G14 的影响",
+          "basis": "相对委派 2 的 610a7075c6ca4ab2091e872e50d92f7e386b9b10，检查这轮修正及受影响保证。重点看不同平台条件及父套件行/用例行/名称筛选，已解析路径与未知点名的独立性和交付门禁，setup/update 完整发布与失败清理时的结果、未完成安装保护、后续恢复、真实权限和原子发布边界。判断原反例、相关回归和本轮全量结论是否成立，区分既存无关问题。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "受审 9733b38be330fa6c20125558ebbf6ef609b2448b，累计起点 cb47df42d41babd7fec0e0648bbb0cfe5acc17f8。与委派 2 的 610a7075c6ca4ab2091e872e50d92f7e386b9b10 对照，三个原反例均已修复，未发现本轮新引入的阻断性回归。但 R4/R7 的结果交付还有两种组合遗漏，建议局部修正。以下自测见 Exchange 3 的 notes.md 及同名脚本、日志。\n\nR5 / R1、G13 — delivery-validation / Business Logic、Edge Cases and Exception Handling，设计 2。Vitest 3.2.4 的 @vitest/runner/dist/chunk-hooks.js:1019–1033 会把行命中任务改为 run，现已在任务内按原平台条件跳过，先于特定系统调用。核对 610a7075..HEAD 的 39 处谓词，git grep -nE 'skipIf\\(|runIf\\(' HEAD -- 'test/**/*.test.ts' 无匹配。见 test/integration/archive-workflow.test.ts:44–62,249–278、test/core/archive.test.ts:511–515、test/commands/candidate-status.test.ts:56–63。scripts/run-tests.mjs:17–36,43–84 仍按祖先位置和名称求交。evidence/round2/{platform.sh,platform.txt,line.log,parent.log,native.log,mixed.log,name-empty.log} 中 Windows 专项行、套件行与原生选择在 Linux 均跳过，错配名称退出 1。独立副本 lab[3] 同选参数化行 :56 与父 suite :53 并按名筛选，只有 records/Design.md 通过，两项 Windows 任务实际进入后跳过（selection.log），未再触发 SystemRoot 异常。首轮 2a38c008c9b56a901ff19ec2c0a42d1152d25c9e 的路径和空交集修正仍成立。平台判定晚于通用夹具初始化；未实跑 Windows、macOS。setup/view 既有 LSP 所涉原句在 cb47df42 已有，不归入本轮。\n\nR6 / R3、G5 — config-command / Business Logic、Edge Cases and Exception Handling，extension-mechanism / Business Logic，设计 4。src/core/hooks/manifest.ts:33–56、src/core/hooks/load.ts:10–47、src/core/config-check.ts:8–18,47–52 将身份归属、点名和已解析文件分开判定。test/integration/hooks-command.test.ts:119–158 与 evidence/round2/{check,fault,extra}.log 证实冲突两目录、未知点、缺文件、原位置均可报告，不交付冲突值。自己的 probe.log 中，唯一扩展合法点之后还有未知点引用 chmod 000 文件，check 同报未知点和 EACCES；hooks --read 不交付任何内容。只改为另一个合法点后，check 和独立扩展检查仍失败，但原请求点正常交付文件及内联内容。src/commands/hooks.ts:4–22、src/core/archive.ts:239–244、src/commands/candidate.ts:139–144 保持严格交付和预读门禁。与委派 2 一致，按 project-config-loading / Business Logic 的“合法且唯一确认的声明名”和“完整有效性由 check 与 hook 读取按各自范围检查”，认可唯一名称仍可提供配置值（src/core/project-config.ts:68–74,267–272）；若把“共用…声明校验”解作所有点合法才可拥有配置根，会有不同结论，此处不把该歧义列为缺陷。\n\nR7 / R4、G6–G7 — workspace-init-update、workspace-update / Business Logic 与 Edge Cases and Exception Handling，设计 5。src/core/templates/sync-engine.ts:662–703,732–755 在 skills 和角色都写完后保存计数，再做本地清理；src/core/setup.ts:115–125、src/core/update.ts:86–94 在后续失败前提示，且工具失败仍阻止批次退役。独立 probe.log 确认单 Pi 两入口的 unlink EACCES 均带 RESTART_REQUIRED、失败路径和非零退出；旧本地和共享指导仍在，仅重试清理不重复提示，恢复后清两处再重跑静默。未完成的单工具安装受用户对象阻挡不会报重启。test/core/update.test.ts:558–626、test/core/workflow-installation.test.ts:359–379,819–843 及 evidence/round2/{fault,partial,setup-cleanup,extra}.log 还支持多工具失败隔离和损坏设置保护。tdd-checkpoints / Mock 边界约束强制：此次原子发布测试已改为参数注入（src/utils/file-system.ts:212–225，test/utils/file-system.test.ts:112–127），与真实目录写权限失败分开。另以真实 rename 对已有目录触发 EISDIR，原对象保留且无临时残留（rename.log）；这并不等于系统拒绝替换普通文件的实测。\n\n遗漏一（明确违反 workspace-init / Edge Cases and Exception Handling 的“报告未能完整安装的工具和路径”）：已初始化无工具项目缺 config，将 .xirang 设为 0555，同时用户文件挡住 .pi/agents。setup --tools pi --json 写出 7 个技能，退出 1，仅报创建 config.yaml 的 EACCES，完全没有 Pi 及受阻路径。只恢复 .xirang 权限才报告 Pi，移开文件重跑成功，用户原件保留（setup-double.log）。同一顺序也会掩盖发布后工具清理失败的路径，虽仍给出重启提示（probe.log）。src/core/templates/sync-engine.ts:455–463,570–589,680–684 已记下工具错误，但 src/core/setup.ts:116–124,379–389 先 await createConfig，抛错绕过结果汇报。委派 2 的 setup.ts:116–121,462–467 和起点已有这一顺序，是此前漏查的组合，不是本轮新增；单独制造任一种故障看不出来。\n\n遗漏二（R4 结果边界）：仅漂移 Pi Apply，角色文件已完全同步但 .pi/agents 不可写。普通 update 修好唯一漂移，再尝试重写本来正确的 Reviewer，临时写 EACCES，退出 1 只报 COMMAND_ERROR。与新装比较，全部 57 个文件的路径与字节已一致，其中 Pi 10 个。恢复权限后两次普通更新都静默，始终没有生效提示（late.log）。若角色也漂移，则确实未完成，恢复权限重跑会修复并提示（probe.log）。src/core/templates/sync-engine.ts:466–477,578–591,634–659,672–684 在首次漂移后整工具重写，直至全部调用返回才记录发布；下次只按实际漂移判断。这是 610a7075 的结果边界仍未覆盖的情形，不是原清理反例再现。若“已完成”只指写循环全部成功，本例不属于 R7 的后续清理失败；但按 workspace-update / Business Logic“实际修改、警告和必要生效提示”和 R4“报告已完成的刷新”，我认为已完全就绪且实际修复的工作面不应永远缺提示。不能简单按任何部分写入提示，否则会损害未完成安装保护。\n\nG14 — delivery-validation / Business Logic、Edge Cases and Exception Handling，设计 1、2。git diff --exit-code 5cc36f93..HEAD -- ':!.xirang/changes/**' 为空；evidence/round2-full/evidence.sha256 校验通过。核对 G1 和本轮 prep.log、scripts/measure.py、原始 pnpm.log、metrics.json、processes.json、samples.csv 与提交树（perf.txt）。工具、锁、依赖及预制物 12 行摘要相同。默认 153 个互异文件仅排除独立 nvim，轻 1556、重 1318 通过，另两项 Windows 跳过；一次 tsc、一次模板准备，根 worker 峰 8/4，档间有零样本。PID 3442 单帧身份未定，仍在整树统计。133.055172→42.216609 秒，少 90.838563 秒（68.27%）；整树 RSS/PSS 峰 1254.39/693.19→1728.21/1035.64 MiB，CPU 秒 332.78→213.58，非自愿切换 3164→40900。认可 5cc36f93 的单机一次默认提速证据适用于当前实现，非断言等量、长期稳定或相对上次 39.620613 秒差值的因果结论。默认通过不能取代以上故障组合，故障组合也不推翻已测提速。",
+          "recommendation": "接受 R5、R6、R7 原清理反例及当前默认性能结论。建议补齐 setup 的双失败诊断：创建配置的异常不能抹去已收集的工具和路径，保留安装失败、配置结果与用户对象。普通 update 应按实际需要发布或在异常时核实最终就绪状态，区分唯一漂移已修复与仍有残缺的情形；不要放宽失败退出、批次清理或未完成安装的门禁。用 setup-double.py、late.py 和 probe.py 的对照做局部复核。未执行全量、Sol、CI、远程或归档。",
+          "subject": "R5–R7：根套件平台守卫、独立 hook 诊断、发布成功后清理失败的生效提示；复核对 R1/R3/R4 与 G14 的影响"
+        }
+      }
     }
   ],
   "opt": null
