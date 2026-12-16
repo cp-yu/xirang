@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseDesignRecord, parseRecordRouting, recordTemplate } from '../../src/core/record/document.js';
 import { elementUnit, minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
-import { runCLI } from '../helpers/run-cli.js';
+import { runCLI, normalizeOutputPaths } from '../helpers/run-cli.js';
 
 describe('Record results and diagnostics', () => {
   let root: string;
@@ -90,10 +90,11 @@ describe('Record results and diagnostics', () => {
     for (const json of [true, false]) {
       const result = await runCLI(['record', kind, kind === 'create' ? 'new.md' : 'design.md', '--from', file, ...(json ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(1);
-      expect(json ? result.stdout : result.stderr).not.toContain('PRIVATE');
-      expect(json ? result.stdout : result.stderr).toContain(file);
-      expect(json ? result.stdout : result.stderr).toContain('decision');
-      expect(json ? result.stdout : result.stderr).toContain('record-' + kind + '.yaml');
+      const out = normalizeOutputPaths(json ? result.stdout : result.stderr, root);
+      expect(out).not.toContain('PRIVATE');
+      expect(out).toContain(file);
+      expect(out).toContain('decision');
+      expect(out).toContain('record-' + kind + '.yaml');
       if (json) expect(Object.keys(JSON.parse(result.stdout).diagnostics[0].repair).sort()).toEqual(['agentPrompt', 'field', 'templatePath']);
     }
   });

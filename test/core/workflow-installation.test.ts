@@ -16,7 +16,7 @@ import { projectReferenceRoutes } from '../helpers/common-guidance.js';
 import { getInternalSubagentTemplates } from '../../src/core/shared/subagent-generation.js';
 import { getToolSkillStatus } from '../../src/core/shared/tool-detection.js';
 import { getSkillTemplates } from '../../src/core/shared/skill-generation.js';
-import { runCLI } from '../helpers/run-cli.js';
+import { runCLI, normalizeOutputPaths } from '../helpers/run-cli.js';
 import {
   createWorkflowArtifactPlan,
   getPlannedToolArtifacts,
@@ -365,7 +365,7 @@ describe('workflow installation planning', () => {
       const setup = ['setup', '--tools', 'pi', '--json'];
       const failed = await runCLI(setup, options);
       expect(failed.exitCode).not.toBe(0);
-      expect(failed.stdout).toContain(blocked.replaceAll('\\', '\\\\'));
+      expect(normalizeOutputPaths(failed.stdout, testDir)).toContain(blocked.replaceAll('\\', '\\\\'));
       expect(failed.stdout).not.toContain('RESTART_REQUIRED');
       expect(failed.stderr).toBe('');
       await expect(fs.readFile(blocked, 'utf8')).resolves.toBe('User content');
@@ -578,7 +578,7 @@ describe('workflow installation planning', () => {
     for (const args of [['update', '--json'], setup]) {
       const result = await runCLI(args, options);
       expect(result.exitCode).not.toBe(0);
-      expect(result.stdout).toContain(linked.replaceAll('\\', '\\\\'));
+      expect(normalizeOutputPaths(result.stdout, testDir)).toContain(linked.replaceAll('\\', '\\\\'));
       await expect(fs.readFile(config, 'utf8')).resolves.toBe(legacyConfig);
       await expect(fs.readFile(old, 'utf8')).resolves.toBe(retired);
       await expect(fs.readFile(edited, 'utf8')).resolves.toBe(modified);
@@ -831,7 +831,7 @@ describe('workflow installation planning', () => {
       await fs.writeFile(skill, expected + 'drift');
       const update = await runCLI(['update', ...flags, '--json'], options);
       expect(update).toMatchObject({ exitCode: 1, stderr: '' });
-      expect(JSON.parse(update.stdout).diagnostics).toEqual(expect.arrayContaining([
+      expect(JSON.parse(normalizeOutputPaths(update.stdout, testDir)).diagnostics).toEqual(expect.arrayContaining([
         expect.objectContaining({
           code: 'COMMAND_ERROR', path: agent, message: expect.stringMatching(/Failed: Codex .*Invalid TOML.*control characters/),
           location: { line: prefix.split('\n').length, column: 20, offset: Buffer.byteLength(prefix + 'model = "unfinished') },
@@ -866,7 +866,7 @@ describe('workflow installation planning', () => {
     const update = () => runCLI(['update', '--json'], options);
     const blocked = await update();
     expect(blocked).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(JSON.parse(blocked.stdout).diagnostics).toEqual([expect.objectContaining({
+    expect(JSON.parse(normalizeOutputPaths(blocked.stdout, testDir)).diagnostics).toEqual([expect.objectContaining({
       path: agent, line: prefix.split('\n').length, message: expect.stringContaining('UTF-8'), level: 'error',
     })]);
     await expect(fs.readFile(agent)).resolves.toEqual(bad);

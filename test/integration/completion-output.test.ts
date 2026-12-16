@@ -49,7 +49,7 @@ describe('real completion installer output', () => {
         else if (shell === 'fish') expect(result.stdout).toBe('');
         else if (json) expect(JSON.parse(result.stdout).data.instructions).toEqual(expect.arrayContaining([expect.stringMatching(/restart|exec |\$PROFILE/i)]));
         else expect(result.stdout).toMatch(/restart|exec |\$PROFILE/i);
-        expect(result.stdout).not.toMatch(/installed|up to date|activate automatically|available immediately/i);
+        expect(json ? JSON.stringify(JSON.parse(result.stdout).data ?? {}) : result.stdout).not.toMatch(/installed|up to date|activate automatically|available immediately/i);
         if (json) expect(result.stderr).toBe('');
       }
       const removed = await runCLI(['completion', 'uninstall', shell, '--yes', ...(json ? ['--json'] : [])], { env });

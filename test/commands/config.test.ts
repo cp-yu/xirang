@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { runCLI } from '../helpers/run-cli.js';
+import { runCLI, normalizeOutputPaths } from '../helpers/run-cli.js';
 import { Command } from 'commander';
 import { parse, stringify } from 'yaml';
 
@@ -765,13 +765,13 @@ describe('config command integration', () => {
     expect(query.exitCode).toBe(0);
     expect(JSON.parse(query.stdout).data.featureFlags).toEqual(flags);
     const { repair } = JSON.parse(query.stdout).diagnostics[0];
-    expect(query.stderr).not.toContain('private');
+    expect(normalizeOutputPaths(query.stderr, tempDir)).not.toContain('private');
     expect(JSON.parse(fs.readFileSync(repair.templatePath, 'utf8'))).toEqual({ featureFlags: {} });
     expect(repair.agentPrompt).toContain('xirang config edit');
     for (const args of [['config', 'set', 'featureFlags.new', 'true'], ['config', 'unset', 'other'], ['update']]) {
       const result = await runCLI([...args, '--json'], { cwd: tempDir });
       expect(result).toMatchObject({ exitCode: args[0] === 'update' ? 0 : 1, stderr: '' });
-      expect(result.stdout).not.toContain('private');
+      expect(normalizeOutputPaths(result.stdout, tempDir)).not.toContain('private');
       const issues = JSON.parse(result.stdout).diagnostics;
       expect(issues).toContainEqual(expect.objectContaining({ repair }));
       expect(fs.readFileSync(file, 'utf8')).toBe(source);

@@ -1,4 +1,5 @@
 import path from 'path';
+import { realpathSync } from 'fs';
 import { format } from 'util';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -172,6 +173,18 @@ export async function runCLI(args: string[] = [], options: RunCLIOptions = {}): 
     timedOut,
     command: `node ${invocation}`,
   };
+}
+
+/**
+ * CLI 输出按真实路径拼写（macOS /var→/private/var、Windows 短名）；断言前归一回测试构造的逻辑拼写，
+ * 同时覆盖 JSON 内转义的反斜杠形式。 POSIX 上两者相同，无操作。
+ */
+export function normalizeOutputPaths(text: string, base: string): string {
+  const real = realpathSync(base);
+  if (real === base) return text;
+  return text
+    .replaceAll(real.replaceAll('\\', '\\\\'), base.replaceAll('\\', '\\\\'))
+    .replaceAll(real, base);
 }
 
 export const cliProjectRoot = projectRoot;

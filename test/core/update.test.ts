@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { UpdateCommand, scanInstalledWorkflows } from '../../src/core/update.js';
 import { checkProjectConfig } from '../../src/core/config-check.js';
-import { runCLI } from '../helpers/run-cli.js';
+import { runCLI, normalizeOutputPaths } from '../helpers/run-cli.js';
 import { ArtifactSyncEngine } from '../../src/core/templates/sync-engine.js';
 import { getToolSkillStatus } from '../../src/core/shared/tool-detection.js';
 import { SetupCommand } from '../../src/core/setup.js';
@@ -605,7 +605,7 @@ Old instructions content
     try {
       const failed = await update();
       expect(failed).toMatchObject({ exitCode: 1, stderr: '' });
-      expect(JSON.parse(failed.stdout).diagnostics).toEqual(expect.arrayContaining([
+      expect(JSON.parse(normalizeOutputPaths(failed.stdout, testDir)).diagnostics).toEqual(expect.arrayContaining([
         expect.objectContaining({ code: 'COMMAND_ERROR', causeCode: expect.stringMatching(/^(EACCES|EPERM)$/), path: legacy, message: expect.stringContaining(legacy) }),
         expect.objectContaining({ code: 'RESTART_REQUIRED' }),
       ]));
