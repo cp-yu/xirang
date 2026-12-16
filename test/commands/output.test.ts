@@ -7,9 +7,15 @@ import { fileURLToPath } from 'node:url';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { pendingArchivePath } from '../../src/core/archive-paths.js';
-import { readModelTree } from '../../src/core/model/parser.js';
-import { elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
+import { listArchiveChoices, listDatedArchiveChoices, pendingArchivePath, readArchiveHistory, resolveArchiveHistory } from '../../src/core/archive-paths.js';
+import { compileChange } from '../../src/core/change-compiler.js';
+import { prepareChangeSync } from '../../src/core/change-sync.js';
+import { parseSemanticDeltaFiles } from '../../src/core/model/delta.js';
+import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree } from '../../src/core/model/parser.js';
+import { serializeElementUnit } from '../../src/core/model/serializer.js';
+import type { ModelDiagnostic } from '../../src/core/model/types.js';
+import { getActiveChangeIds } from '../../src/utils/item-discovery.js';
+import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 vi.mock('@inquirer/prompts', async importOriginal => {
@@ -30,15 +36,13 @@ vi.mock('@inquirer/prompts', async importOriginal => {
 
 async function writeProjectModel(...args: Parameters<typeof writeModel>) {
   await writeModel(...args);
-  const cwd = args[0];
-  await fs.writeFile(path.join(cwd, '.xirang/config.yaml'), 'extensions: []\n');
-  execFileSync('git', ['init', '-q'], { cwd });
-  commitModel(cwd);
+  await fs.writeFile(path.join(args[0], '.xirang/config.yaml'), 'extensions: []\n');
 }
 
-function commitModel(cwd: string) {
+function initDelivery(cwd: string) {
+  execFileSync('git', ['init', '-q'], { cwd });
   execFileSync('git', ['add', '--', '.xirang/config.yaml', '.xirang/model'], { cwd });
-  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Model baseline'], { cwd });
+  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Model baseline'], { cwd });
 }
 
 async function writeChangeDelta(...args: Parameters<typeof writeDelta>) {
@@ -131,8 +135,13 @@ it('creates changes with a minimal JSON result and no default receipt', async ()
     expect((await fs.stat(path.join(root, '.xirang/changes', name))).isDirectory()).toBe(true);
   }
 });
-it('keeps problem-free noninteractive bulk validation silent without a negated flag', async () => {
-  expect(await runCLI(['validate', '--changes'], { cwd: root, env: { XIRANG_INTERACTIVE: '0' } })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+it.each([false, true])('keeps noninteractive bulk validation silent (valid Change present=%s)', async present => {
+  if (present) {
+    await writeProjectModel(root, minimalModel());
+    await writeChangeDelta(root, 'valid', { 'proposal.md': '# Valid Change\n', '.delta-noop': '' });
+  }
+  expect(await getActiveChangeIds(root)).toEqual(present ? ['valid'] : []);
+  expect(await runCLI(['validate', '--changes'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
 });
 it('returns the existing archive location on retries in either mode', async () => {
   const archive = path.join('.xirang', 'changes', 'archive', '2026-01-01-demo');
@@ -145,6 +154,7 @@ it('returns the existing archive location on retries in either mode', async () =
 });
 it('archives the no-op marker unchanged rather than treating it as a model unit', async () => {
   await writeProjectModel(root, minimalModel());
+  initDelivery(root);
   await writeChangeDelta(root, 'no-delta', { '.delta-noop': '' });
   const result = await runCLI(['archive', 'no-delta', '--yes', '--json'], { cwd: root });
   expect(result.exitCode).toBe(0);
@@ -170,10 +180,19 @@ it.each([
   const before = await readModelTree(model);
   const source = await writeChangeDelta(root, 'no-delta', { '.delta-noop': '' });
 
-  const result = await runCLI(['archive', 'no-delta', '--yes', '--json'], { cwd: root });
-  expect(result).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('DUPLICATE_FORMAL_IDENTITY') });
-  expect(result.stdout).toContain(original);
-  expect(result.stdout).toContain(duplicate);
+  const result = await compileChange(root, 'no-delta');
+  const [first, second] = [original, duplicate].sort();
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'DUPLICATE_FORMAL_IDENTITY', source: 'formal', path: second, message: expect.stringContaining(first),
+  }));
+  if (original === rootFile) {
+    const refused = await runCLI(['archive', 'no-delta', '--yes', '--json'], { cwd: root });
+    expect(refused).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(refused.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'DUPLICATE_FORMAL_IDENTITY', path: second, message: expect.stringContaining(first),
+    }));
+  }
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, '.delta-noop'), 'utf8')).resolves.toBe('');
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -213,6 +232,7 @@ it.skipIf(process.platform === 'win32')('previews the readable Delta entry but r
   await expect(fs.readFile(path.join(source, 'elements', 'unit-�.md'), 'utf8')).resolves.toBe(add('utf8-unit'));
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
 
+  initDelivery(root);
   await fs.rename(opaque, path.join(source, 'elements', 'unit-raw.md'));
   expect(await runCLI(['archive', 'bad-path', '--yes', '--json'], { cwd: root })).toMatchObject({ exitCode: 0 });
   await expect(fs.readFile(path.join(model, 'elements', 'raw-unit.md'), 'utf8')).resolves.toContain('identity: raw-unit');
@@ -231,6 +251,7 @@ it('previews and delivers extensionless hidden Delta units without applying CLI 
     'elements/.gitkeep': '',
   });
 
+  initDelivery(root);
   const preview = await runCLI(['validate', '--change', 'hidden-units', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode, preview.stderr).toBe(0);
   expect(JSON.parse(preview.stdout).data.summary).toMatchObject({ ADDED: 3, total: 3 });
@@ -252,11 +273,19 @@ it.each(['relationships: [\n', '{"relationships": [\n', 'relationships\n  - oper
     'proposal.md': '# Hidden relationship\n',
     'relationships/.edges': delta,
   });
-  for (const commands of [['validate', '--change', 'broken-hidden-relation', '--preview'], ['archive', 'broken-hidden-relation', '--yes']]) {
-    const result = await runCLI([...commands, '--json'], { cwd: root });
-    expect(result.exitCode, result.stderr).toBe(1);
-    expect(result.stdout).toContain('relationships/.edges');
-    expect(result.stdout).toContain('MALFORMED_UNIT');
+  const result = await compileChange(root, 'broken-hidden-relation');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'MALFORMED_UNIT', source: 'delta', path: 'relationships/.edges',
+  }));
+  if (delta.startsWith('relationships:')) {
+    for (const args of [['validate', '--change', 'broken-hidden-relation', '--preview'], ['archive', 'broken-hidden-relation', '--yes']]) {
+      const rejected = await runCLI([...args, '--json'], { cwd: root });
+      expect(rejected).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(JSON.parse(rejected.stdout).diagnostics).toContainEqual(expect.objectContaining({
+        code: 'MALFORMED_UNIT', source: 'delta', path: 'relationships/.edges',
+      }));
+    }
   }
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, 'relationships/.edges'), 'utf8')).resolves.toBe(delta);
@@ -277,6 +306,7 @@ it('compiles a split Element and its Sections with the same order after renaming
       [`elements/${one}.md`]: sections(['B first', 'A second']),
       [`elements/${two}.md`]: sections(['C third']),
     });
+    initDelivery(project);
     const preview = await runCLI(['validate', '--change', 'split-element', '--preview', '--json'], { cwd: project });
     expect(preview.exitCode, preview.stderr).toBe(0);
     expect(JSON.parse(preview.stdout).data.summary).toMatchObject({ ADDED: 4, total: 4 });
@@ -304,12 +334,12 @@ it.each([
     [`elements/${declaration}.md`]: '---\nentity: element-declaration\noperation: REMOVED\nidentity: removed-host\n---\n',
     [sectionFile]: delta,
   });
-  for (const commands of [['validate', '--change', 'remove-host', '--preview'], ['archive', 'remove-host', '--yes']]) {
-    const result = await runCLI([...commands, '--json'], { cwd: root });
-    expect(result.exitCode, result.stderr).toBe(1);
-    expect(result.stdout).toContain('SECTION_HOST_REMOVED');
-    expect(result.stdout).toContain(sectionFile);
-  }
+  const result = await compileChange(root, 'remove-host');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'SECTION_HOST_REMOVED', source: 'delta', path: sectionFile,
+    identity: `removed-host#${operation === 'ADDED' ? 'New' : 'Still needed'}`,
+  }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, sectionFile), 'utf8')).resolves.toBe(delta);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -342,9 +372,8 @@ it('rejects a new owner of the exact path of a removed Formal unit', async () =>
     'elements/add.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'new-id' }).slice(4),
     'elements/remove.md': '---\nentity: element-declaration\noperation: REMOVED\nidentity: old-id\n---\n',
   });
-  const result = await runCLI(['archive', 'path-reuse', '--yes', '--json'], { cwd: root });
-  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(result.stdout).toMatch(/collision:.*element-declaration old-id.*element-declaration new-id.*elements\/new-id\.md/);
+  await expect(prepareChangeSync(root, 'path-reuse')).rejects.toThrow(
+    /collision:.*element-declaration old-id.*element-declaration new-id.*elements\/new-id\.md/);
   await expect(readModelTree(model)).resolves.toEqual(before);
   expect((await fs.readdir(path.join(source, 'elements'))).sort()).toEqual(['add.md', 'remove.md']);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -363,12 +392,8 @@ it.each([true, false])('rejects reusing a Relationship container for a foreign K
   const delta = 'relationships:\n  - operation: ADDED\n    source: child\n    kind: new\n    target: root\n'
     + (remove ? '  - operation: REMOVED\n    source: root\n    kind: old\n    target: child\n' : '');
   const source = await writeChangeDelta(root, 'relationship-reuse', { [location]: delta });
-  const result = await runCLI(['archive', 'relationship-reuse', '--yes', '--json'], { cwd: root });
-  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(result.stdout).toContain('collision');
-  expect(result.stdout).toContain('root -[old]-> child');
-  expect(result.stdout).toContain('child -[new]-> root');
-  expect(result.stdout).toContain(location);
+  await expect(prepareChangeSync(root, 'relationship-reuse')).rejects.toThrow(
+    /collision:.*root -\[old\]-> child.*child -\[new\]-> root.*relationships\/new\.yaml/);
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, location), 'utf8')).resolves.toBe(delta);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -385,6 +410,7 @@ it('allows a replacement tuple to use the existing container for the same Relati
     [location]: 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: links\n    target: child\n'
       + '  - operation: ADDED\n    source: child\n    kind: links\n    target: root\n',
   });
+  initDelivery(root);
   const result = await runCLI(['archive', 'replace-relationship', '--yes', '--json'], { cwd: root });
   expect(result.exitCode, result.stderr).toBe(0);
   await expect(fs.readFile(path.join(root, '.xirang/model', location), 'utf8'))
@@ -475,6 +501,8 @@ it('rejects a linked active Change before resolving status artifacts or goals', 
   expect(status.stdout).not.toContain('external-active-change');
   const archive = await runCLI(['archive', 'linked-change', '--yes', '--json'], { cwd: root });
   expect(archive).toMatchObject({ exitCode: 1, stderr: '' });
+  expect(JSON.parse(archive.stdout).diagnostics[0]).toMatchObject({ code: 'COMMAND_ERROR', message: "Change 'linked-change' not found." });
+  expect(JSON.parse(status.stdout).data).toBeUndefined();
   expect((await fs.lstat(source)).isSymbolicLink()).toBe(true);
   await expect(fs.access(path.join(external, file))).resolves.toBeUndefined();
 });
@@ -495,13 +523,12 @@ it.each([
   const delta = `---\noperation: MODIFIED\nentity: ${entity}\nidentity: ${identity}\n`
     + (entity === 'element-kind' ? 'contract: optional\n' : '') + `${field}: ${malformed}\n---\n`;
   const source = await writeChangeDelta(root, 'bad-constraint', { 'proposal.md': '# Kind constraint\n', [file]: delta });
-  for (const commands of [['validate', '--change', 'bad-constraint', '--preview'], ['archive', 'bad-constraint', '--yes']]) {
-    const result = await runCLI([...commands, '--json'], { cwd: root });
-    expect(result.exitCode, result.stderr).toBe(1);
-    expect(result.stdout).toContain('INVALID_KIND_CONSTRAINT');
-    expect(result.stdout).toContain(file);
-    expect(result.stdout).toContain(field);
-  }
+  const result = await compileChange(root, 'bad-constraint');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'INVALID_KIND_CONSTRAINT', source: 'delta', path: file, identity,
+    repair: expect.objectContaining({ field: expect.arrayContaining([field]) }),
+  }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(delta);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -523,18 +550,15 @@ it.each([
       + '\n\n## ' + (operation === 'ADDED' ? 'MODIFIED' : 'ADDED') + ' Sections\n\n### Section: '
       + (operation === 'ADDED' ? 'Existing rule' : 'Independent rule') + '\n\nItem SHALL also keep an independent rule.' });
   const source = await writeChangeDelta(root, 'untitled-case', { 'proposal.md': '# Untitled case\n', [file]: delta });
-  for (const command of [['validate', '--change', 'untitled-case', '--preview'], ['archive', 'untitled-case', '--yes']]) {
-    const result = await runCLI([...command, '--json'], { cwd: root });
-    expect.soft(result.exitCode, result.stderr).toBe(1);
-    expect.soft(result.stdout).toContain('MALFORMED_ACCEPTANCE_CASE_HEADER');
-    expect.soft(result.stdout).toContain(file);
-    if (command[0] === 'validate') {
-      const independent = operation === 'ADDED' ? 'Existing rule' : 'Independent rule';
-      expect(JSON.parse(result.stdout).data).toMatchObject({ summary: { total: 1 }, entries: [
-        { kind: 'section', identity: `item#${independent}`, operation: operation === 'ADDED' ? 'MODIFIED' : 'ADDED' },
-      ] });
-    }
-  }
+  const result = await compileChange(root, 'untitled-case');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'MALFORMED_ACCEPTANCE_CASE_HEADER', source: 'delta', path: file, line: prose ? 16 : 14,
+  }));
+  const independent = operation === 'ADDED' ? 'Existing rule' : 'Independent rule';
+  expect(result.diff).toMatchObject({ summary: { total: 1 }, entries: [
+    { kind: 'section', identity: `item#${independent}`, operation: operation === 'ADDED' ? 'MODIFIED' : 'ADDED' },
+  ] });
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(delta);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -578,18 +602,6 @@ it('rejects unsupported Relationship container fields even with valid entries', 
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
-it.each([
-  ['views/overview.md', 'authored-view', 'identity: overview\ninclude: "*"\n', 'of: [not-present]', 'INVALID_VIEW_OF'],
-  ['views/overview.md', 'authored-view', 'identity: overview\ninclude: "*"\n', 'title: false', 'INVALID_VIEW_TITLE'],
-  ['views/overview.md', 'authored-view', 'identity: overview\ninclude: "*"\n', 'autoLayout: {direction: LR}', 'INVALID_VIEW_AUTO_LAYOUT'],
-  ['metamodel/capability.md', 'element-kind', 'identity: capability\ncontract: optional\n', 'root: "true"', 'INVALID_KIND_ROOT'],
-  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\ntitle: Root\ndefinition: Updated definition.\n', 'parent: [not-present]', 'INVALID_ELEMENT_PARENT'],
-  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\nparent: null\ndefinition: Updated definition.\n', 'title: 100', 'INVALID_ELEMENT_TITLE'],
-])('rejects malformed %s frontmatter (%s, %s, %s)', async (file, entity, fields, malformed, code) => {
-  const operation = entity === 'authored-view' ? 'ADDED' : 'MODIFIED';
-  await expectInvalidDelivery(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}${malformed}\n---\n`, code);
-});
-
 it('names the actual noncanonical Delta source on target validation failure', async () => {
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang', 'model');
@@ -597,16 +609,11 @@ it('names the actual noncanonical Delta source on target validation failure', as
   const file = 'metamodel/nested/display.md';
   const delta = '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\nof: missing-item\n---\n';
   const source = await writeChangeDelta(root, 'dangling-view', { 'proposal.md': '# Dangling view\n', [file]: delta });
-  for (const command of [
-    ['validate', '--change', 'dangling-view', '--preview'],
-    ['archive', 'dangling-view', '--yes'],
-  ]) {
-    const result = await runCLI([...command, '--json'], { cwd: root });
-    expect.soft(result.exitCode, result.stderr).toBe(1);
-    const issue = JSON.stringify(JSON.parse(result.stdout).diagnostics.find(item => item.code === 'UNRESOLVED_VIEW_REFERENCE'));
-    expect.soft(issue).toContain(file);
-    expect.soft(issue).not.toContain('views/overview.md');
-  }
+  const result = await compileChange(root, 'dangling-view');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'UNRESOLVED_VIEW_REFERENCE', source: 'delta', path: file, identity: 'overview',
+  }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(delta);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -630,21 +637,14 @@ it.each(['Delta', 'Formal'])('locates a target Relationship diagnostic in its ac
   const name = 'invalid-relationship';
   const source = await writeChangeDelta(root, name, { 'proposal.md': '# Invalid relationship\n', ...units });
   const expectedPath = origin === 'Delta' ? deltaFile : formalFile;
-  for (const command of [['validate', '--change', name, '--preview'], ['archive', name, '--yes']]) {
-    const result = await runCLI([...command, '--json'], { cwd: root });
-    expect.soft(result.exitCode, result.stderr).toBe(1);
-    const issue = JSON.stringify(JSON.parse(result.stdout).diagnostics.find(item => item.code === 'UNDECLARED_RELATIONSHIP_KIND'));
-    expect.soft(issue).toContain(expectedPath);
-    expect.soft(issue).not.toContain('elements/item.md');
-  }
+  const result = await compileChange(root, name);
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'UNDECLARED_RELATIONSHIP_KIND', source: origin.toLowerCase(), path: expectedPath,
+  }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   for (const [file, unit] of Object.entries(units)) await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
-});
-
-it.each(['---not a delimiter', '----', '--- # hidden prose'])('rejects a Delta with a malformed closing delimiter (%s)', async delimiter => {
-  const unit = `---\noperation: ADDED\nentity: element-kind\nidentity: new-kind\ncontract: optional\n${delimiter}\nKind semantics.\n`;
-  await expectInvalidDelivery('metamodel/new-kind.md', unit, 'MALFORMED_FRONTMATTER');
 });
 
 it.each([
@@ -674,40 +674,6 @@ it.each([
   await check(true);
 });
 
-it.each(['[project]', 'null', 'false', '"project/root"'])('rejects an invalid Element kind (%s) in a Section-only Delta', async kind => {
-  const sections = '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.';
-  const delta = elementUnit({ identity: 'root', kind, parent: null, title: 'Root', definition: 'Project root definition.', sections });
-  await expectInvalidDelivery('elements/root.md', delta, 'INVALID_ELEMENT_KIND');
-});
-
-it.each(['invalid/parent', '"invalid\\\\parent"', '""'])('rejects an invalid parent identity (%s) in a Section-only Delta', async parent => {
-  const delta = elementUnit({ identity: 'root', kind: 'project', parent, title: 'Root', definition: 'Project root definition.',
-    sections: '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.' });
-  await expectInvalidDelivery('elements/root.md', delta, 'INVALID_ELEMENT_PARENT');
-});
-
-it.each(['##', '   ##', '##\t'])('rejects an empty level-two heading (%j) that ends an operation block', async heading => {
-  const file = 'elements/root.md';
-  const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.`;
-  await expectInvalidDelivery(file, elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
-    definition: 'Project root definition.', sections }), 'MALFORMED_SECTION_OPERATION_HEADER');
-});
-
-it.each([
-  ['views/overview.md', 'authored-view', 'ADDED', 'identity: overview\ninclude: "*"\nautoLayot: TB\n'],
-  ['metamodel/capability.md', 'element-kind', 'MODIFIED', 'identity: capability\ncontract: optional\nparentKinds: [project]\n'],
-  ['metamodel/links.md', 'relationship-kind', 'ADDED', 'identity: links\ntargetKind: capability\n'],
-  ['elements/root.md', 'element-declaration', 'MODIFIED', 'identity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Updated definition.\nparentId: not-present\n'],
-])('rejects unknown frontmatter fields in %s (%s, %s)', async (file, entity, operation, fields) => {
-  await expectInvalidDelivery(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}---\n`, 'UNSUPPORTED_DELTA_FIELD');
-});
-
-it.each(['# Not an operation', '   #'])('rejects a level-one heading (%j) that ends an operation block', async heading => {
-  const sections = `## ADDED Sections\n\n### Section: First rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.\n\n### Section: Unscoped rule\n\nRoot SHALL NOT accept this rule.`;
-  await expectInvalidDelivery('elements/root.md', elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
-    definition: 'Project root definition.', sections }), 'UNSCOPED_SECTION_CONTENT');
-});
-
 it.each(['header', 'body'])('refuses delivery of a partial preview when the Formal %s is unreadable', async damaged => {
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang/model');
@@ -723,81 +689,204 @@ it.each(['header', 'body'])('refuses delivery of a partial preview when the Form
   expect(preview.exitCode).toBe(1);
   expect(JSON.parse(preview.stdout).data.entries).toEqual([{ kind: 'section', identity: 'root#Safe', operation: 'ADDED' }]);
   const result = await runCLI(['archive', 'partial', '--yes', '--json'], { cwd: root });
-  expect(result).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining(file) });
+  for (const response of [preview, result]) {
+    expect(response).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(response.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      code: damaged === 'body' ? 'NON_UTF8_UNIT_CONTENT' : 'MALFORMED_FRONTMATTER', source: 'formal', path: file,
+    }));
+  }
   expect(await readModelTree(model)).toEqual(before);
   await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Partial\n');
 });
 
-it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', async target => {
-  const sections = `${target === 'Delta' ? '## ADDED Sections' : '## Specification'}\n\n\u00a0\n\n### Section: R\n\nRoot MUST act.`;
-  await expectInvalidDelivery('elements/root.md', elementUnit({ identity: 'root', kind: 'project', parent: null, sections }),
-    target === 'Delta' ? 'UNSCOPED_SECTION_CONTENT' : 'UNSUPPORTED_CONTRACT_CONTENT', target);
+const rootDeclaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
+const rootFile = 'elements/root.md';
+const projectKind = elementKindUnit({ identity: 'project', root: true });
+
+function expectInvalidDelta(file: string, unit: string, code: string, line: number, identity = 'root', field?: string) {
+  const { diagnostics } = parseSemanticDeltaFiles(new Map([[file, unit]]));
+  const issue = diagnostics.find(item => item.code === code);
+  expect(issue, JSON.stringify(diagnostics)).toMatchObject({
+    level: 'ERROR', path: file, line,
+    ...(code === 'MALFORMED_FRONTMATTER' ? {} : { identity }),
+    repair: { templatePath: expect.stringContaining('delta'), ...(field && { field: [field] }) },
+  });
+}
+
+function compileSections(delta: string, formal?: string) {
+  const base = parseSemanticModelFiles([
+    ['metamodel/project.md', projectKind], [rootFile, elementUnit({ ...rootDeclaration, sections: formal })],
+  ]);
+  expect(base.diagnostics).toEqual([]);
+  return compileChange(root, 'sections', { base, plan: { plans: [], diagnostics: [] }, deltaFiles: new Map([[rootFile, delta]]) });
+}
+
+async function renderSections(delta: string, expected: string, formal?: string) {
+  const result = await compileSections(delta, formal);
+  expect(result.diagnostics).toEqual([]);
+  const target = result.target!.elements[0];
+  const rendered = serializeElementUnit(target);
+  expect(rendered.slice(rendered.indexOf('## Specification'))).toBe(`## Specification\n\n${expected}\n`);
+  const reread = parseSemanticModelFiles([[rootFile, rendered]]);
+  expect(reread.diagnostics).toEqual([]);
+  expect(reread.model.elements).toEqual([target]);
+  return { rendered, sections: target.sections, diff: result.diff };
+}
+
+it.each([
+  ['views/overview.md', 'authored-view', 'identity: overview\ninclude: "*"\n', 'of: [not-present]', 'INVALID_VIEW_OF'],
+  ['views/overview.md', 'authored-view', 'identity: overview\ninclude: "*"\n', 'title: false', 'INVALID_VIEW_TITLE'],
+  ['views/overview.md', 'authored-view', 'identity: overview\ninclude: "*"\n', 'autoLayout: {direction: LR}', 'INVALID_VIEW_AUTO_LAYOUT'],
+  ['metamodel/capability.md', 'element-kind', 'identity: capability\ncontract: optional\n', 'root: "true"', 'INVALID_KIND_ROOT'],
+  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\ntitle: Root\ndefinition: Updated definition.\n', 'parent: [not-present]', 'INVALID_ELEMENT_PARENT'],
+  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\nparent: null\ndefinition: Updated definition.\n', 'title: 100', 'INVALID_ELEMENT_TITLE'],
+])('rejects malformed %s frontmatter (%s, %s, %s)', (file, entity, fields, malformed, code) => {
+  const operation = entity === 'authored-view' ? 'ADDED' : 'MODIFIED';
+  expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}${malformed}\n---\n`, code,
+    entity === 'element-declaration' ? 8 : 6, path.parse(file).name, malformed.split(':')[0]);
 });
 
-it.each(['Delta', 'Formal'] as const)('rejects invalid UTF-8 in a %s semantic unit', async target => {
-  const section = '### Section: Rule\n\nRoot SHALL follow';
-  const unit = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.',
-    sections: `${target === 'Delta' ? '## ADDED Sections' : '## Specification'}\n\n${section}` });
-  const bytes = Buffer.concat([Buffer.from(unit.trimEnd() + ' '), Buffer.from([0x80]), Buffer.from('.\n')]);
-  await expectInvalidDelivery('elements/root.md', bytes, 'NON_UTF8_UNIT_CONTENT', target);
+it.each(['---not a delimiter', '----', '--- # hidden prose'])('rejects a Delta with a malformed closing delimiter (%s)', delimiter => {
+  const unit = `---\noperation: ADDED\nentity: element-kind\nidentity: new-kind\ncontract: optional\n${delimiter}\nKind semantics.\n`;
+  expectInvalidDelta('metamodel/new-kind.md', unit, 'MALFORMED_FRONTMATTER', 6);
 });
 
-it.each(['RENAMED Sections\n-----------', 'RENAMED Sections\n==========='])('rejects a Setext heading (%j) that could hide a Section operation', async heading => {
-  const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\n### Section: Old rule\nRoot SHALL NOT treat this as ADDED.`;
-  await expectInvalidDelivery('elements/root.md', elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
-    definition: 'Project root definition.', sections }), 'MALFORMED_SECTION_OPERATION_HEADER');
+it.each(['[project]', 'null', 'false', '"project/root"'])('rejects an invalid Element kind (%s) in a Section-only Delta', kind => {
+  const sections = '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.';
+  const delta = elementUnit({ identity: 'root', kind, parent: null, title: 'Root', definition: 'Project root definition.', sections });
+  expectInvalidDelta('elements/root.md', delta, 'INVALID_ELEMENT_KIND', 4, 'root', 'kind');
 });
 
-it('does not count fenced code as Delta Section prose', async () => {
-  const sections = '## ADDED Sections\n\n### Section: Missing rule\n\n```md\nRoot SHALL show an example.\n```';
-  await expectInvalidDelivery('elements/root.md', elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
-    definition: 'Project root definition.', sections }), 'missing Section text');
+it.each(['invalid/parent', '"invalid\\\\parent"', '""'])('rejects an invalid parent identity (%s) in a Section-only Delta', parent => {
+  const delta = elementUnit({ identity: 'root', kind: 'project', parent, title: 'Root', definition: 'Project root definition.',
+    sections: '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.' });
+  expectInvalidDelta('elements/root.md', delta, 'INVALID_ELEMENT_PARENT', 5, 'root', 'parent');
 });
 
-it.each(['<div>\n```\n</div>', '<!--\n```\n-->'])('rejects a retired operation after a Markdown HTML block (%j)', async example => {
-  const sections = `## ADDED Sections\n\n### Section: Real rule\n\nRoot SHALL keep the record.\n\n${example}\n\n## RENAMED Sections\n\n### Section: Old rule\nRoot SHALL keep the old rule.`;
-  await expectInvalidDelivery('elements/root.md', elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
-    definition: 'Project root definition.', sections }), 'UNSUPPORTED_OPERATION');
+it.each(['##', '   ##', '##\t'])('rejects an empty level-two heading (%j) that ends an operation block', heading => {
+  const file = 'elements/root.md';
+  const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.`;
+  expectInvalidDelta(file, elementUnit({ ...rootDeclaration, sections }), 'MALFORMED_SECTION_OPERATION_HEADER', 16);
 });
 
 it.each([
-  ['Use the literal `MUST` here.', 'must contain SHALL or MUST'],
-  ['Read [the guide](/guide "MUST")', 'must contain SHALL or MUST'],
-  ['Read <https://example.invalid/MUST>.', 'must contain SHALL or MUST'],
-  ['Read https://example.invalid/MUST.', 'must contain SHALL or MUST'],
-  ['Root MAY keep the record.', 'must contain SHALL or MUST'],
-  ['Read the guide.\n\n#### Acceptance Case: Example outcome\n\nRoot MUST keep the record.', 'must contain SHALL or MUST'],
-  ['<!--\nRoot MUST remain an example.\n-->', 'missing Section text'],
-  ['<template>\n<p>example</p>\n\n<p>Only MUST in template</p>\n</template>', 'missing Section text'],
-])('rejects keywords outside Markdown prose across delivery paths (%j)', async (body, problem) => {
+  ['views/overview.md', 'authored-view', 'ADDED', 'identity: overview\ninclude: "*"\nautoLayot: TB\n'],
+  ['metamodel/capability.md', 'element-kind', 'MODIFIED', 'identity: capability\ncontract: optional\nparentKinds: [project]\n'],
+  ['metamodel/links.md', 'relationship-kind', 'ADDED', 'identity: links\ntargetKind: capability\n'],
+  ['elements/root.md', 'element-declaration', 'MODIFIED', 'identity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Updated definition.\nparentId: not-present\n'],
+])('rejects unknown frontmatter fields in %s (%s, %s)', (file, entity, operation, fields) => {
+  const lines = fields.trimEnd().split('\n');
+  expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}---\n`, 'UNSUPPORTED_DELTA_FIELD',
+    3 + lines.length, path.parse(file).name, lines.at(-1)!.split(':')[0]);
+});
+
+it.each(['# Not an operation', '   #'])('rejects a level-one heading (%j) that ends an operation block', heading => {
+  const sections = `## ADDED Sections\n\n### Section: First rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.\n\n### Section: Unscoped rule\n\nRoot SHALL NOT accept this rule.`;
+  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'UNSCOPED_SECTION_CONTENT', 16);
+});
+
+it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', target => {
+  const sections = `${target === 'Delta' ? '## ADDED Sections' : '## Specification'}\n\n\u00a0\n\n### Section: R\n\nRoot MUST act.`;
+  const unit = elementUnit({ ...rootDeclaration, sections });
+  if (target === 'Delta') expectInvalidDelta(rootFile, unit, 'UNSCOPED_SECTION_CONTENT', 12);
+  else expect(parseSemanticModelFiles([[rootFile, unit]]).diagnostics).toContainEqual(expect.objectContaining({
+    code: 'UNSUPPORTED_CONTRACT_CONTENT', path: rootFile, identity: 'root',
+  }));
+});
+
+it.each(['Delta', 'Formal'] as const)('rejects invalid UTF-8 in a %s semantic unit', target => {
+  const section = '### Section: Rule\n\nRoot SHALL follow';
+  const unit = elementUnit({ ...rootDeclaration, sections: `${target === 'Delta' ? '## ADDED Sections' : '## Specification'}\n\n${section}` });
+  const bytes = Buffer.concat([Buffer.from(unit.trimEnd() + ' '), Buffer.from([0x80]), Buffer.from('.\n')]);
+  const diagnostics: ModelDiagnostic[] = [];
+  const decoded = decodeSemanticFiles(new Map([[rootFile, bytes]]), diagnostics, target === 'Delta' ? 'delta' : 'formal');
+  expect(decoded.size).toBe(0);
+  expect(diagnostics).toMatchObject([{
+    code: 'NON_UTF8_UNIT_CONTENT', path: rootFile, line: 14, omittedOwner: { identity: 'root', entity: 'element-declaration' },
+    repair: { templatePath: expect.stringContaining(`${target === 'Delta' ? 'delta' : 'model'}-element-declaration.md`) },
+  }]);
+});
+
+it.each(['RENAMED Sections\n-----------', 'RENAMED Sections\n==========='])('rejects a Setext heading (%j) that could hide a Section operation', heading => {
+  const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\n### Section: Old rule\nRoot SHALL NOT treat this as ADDED.`;
+  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'MALFORMED_SECTION_OPERATION_HEADER', 16);
+});
+
+it.each(['<div>\n```\n</div>', '<!--\n```\n-->'])('rejects a retired operation after a Markdown HTML block (%j)', example => {
+  const sections = `## ADDED Sections\n\n### Section: Real rule\n\nRoot SHALL keep the record.\n\n${example}\n\n## RENAMED Sections\n\n### Section: Old rule\nRoot SHALL keep the old rule.`;
+  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'UNSUPPORTED_OPERATION', 20);
+});
+
+it.each([
+  ['```md\nRoot SHALL show an example.\n```', 'SECTION_NO_PROSE'],
+  ['Use the literal `MUST` here.', 'SECTION_NO_NORMATIVE_KEYWORD'],
+  ['Read [the guide](/guide "MUST")', 'SECTION_NO_NORMATIVE_KEYWORD'],
+  ['Read <https://example.invalid/MUST>.', 'SECTION_NO_NORMATIVE_KEYWORD'],
+  ['Read https://example.invalid/MUST.', 'SECTION_NO_NORMATIVE_KEYWORD'],
+  ['Root MAY keep the record.', 'SECTION_NO_NORMATIVE_KEYWORD'],
+  ['Read the guide.\n\n#### Acceptance Case: Example outcome\n\nRoot MUST keep the record.', 'SECTION_NO_NORMATIVE_KEYWORD'],
+  ['<!--\nRoot MUST remain an example.\n-->', 'SECTION_NO_PROSE'],
+  ['<template>\n<p>example</p>\n\n<p>Only MUST in template</p>\n</template>', 'SECTION_NO_PROSE'],
+])('rejects keywords outside normative Section prose (%j)', async (body, code) => {
   const sections = `## ADDED Sections\n\n### Section: Missing rule\n\n${body}`;
-  await expectInvalidDelivery('elements/root.md', elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root',
-    definition: 'Project root definition.', sections }), problem);
+  const result = await compileSections(elementUnit({ ...rootDeclaration, sections }));
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toMatchObject([{
+    code, source: 'delta', path: rootFile, identity: 'root#Missing rule', line: 12,
+    repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
+  }]);
+});
+
+it.each([
+  ['### Section: Existing\n\n\u00a0', 'UNEXPECTED_REMOVED_CONTENT'],
+  ['###\u00a0Section: Existing', 'MALFORMED_SECTION_HEADER'],
+  ['###\u000bSection: Existing', 'MALFORMED_SECTION_HEADER'],
+  ['- ###\u00a0Section: Existing', 'UNEXPECTED_REMOVED_CONTENT'],
+  ['- `###\u00a0Section: Existing`', 'UNEXPECTED_REMOVED_CONTENT'],
+  ['-     ### Section: Existing', 'UNEXPECTED_REMOVED_CONTENT'],
+])('rejects malformed removal syntax in a Section operation (%j)', (removal, code) => {
+  expectInvalidDelta(rootFile, elementUnit({ ...rootDeclaration, sections: `## REMOVED Sections\n\n${removal}` }), code, removal.includes('\n') ? 14 : 12);
 });
 
 it('rejects a mapped Section that would swallow its Formal successor', async () => {
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
-  const formal = elementUnit({ ...declaration, sections: '## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' });
-  const delta = elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL keep A.\n\n```md\nExample reaches EOF.' });
-  await expectInvalidDelivery('elements/root.md', delta, 'CONTRACT_ROUNDTRIP_MISMATCH', 'Delta', formal);
+  const formal = elementUnit({ ...rootDeclaration, sections: '## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' });
+  const delta = elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL keep A.\n\n```md\nExample reaches EOF.' });
+  await writeProjectModel(root, minimalModel());
+  const model = path.join(root, '.xirang', 'model');
+  await fs.writeFile(path.join(model, rootFile), formal);
+  initDelivery(root);
+  const proposal = '# Swallowed Section\n';
+  const source = await writeChangeDelta(root, 'invalid-delta', { 'proposal.md': proposal, [rootFile]: delta });
+  const before = await readModelTree(model);
+  for (const args of [['validate', '--change', 'invalid-delta', '--preview'], ['archive', 'invalid-delta', '--yes']]) {
+    const result = await runCLI([...args, '--json'], { cwd: root });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
+      code: 'CONTRACT_ROUNDTRIP_MISMATCH', source: 'delta', path: rootFile, identity: 'root#A', line: 12,
+      repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
+    }]);
+    await expect(readModelTree(model)).resolves.toEqual(before);
+    await expect(fs.readFile(path.join(source, rootFile), 'utf8')).resolves.toBe(delta);
+    await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe(proposal);
+    await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
+  }
 });
 
 it('locates a round-trip mismatch at the Section that opened the fence, not an earlier Delta unit', async () => {
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
-  await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections:
+  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections:
     '## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.\n\n### Section: C\n\nRoot SHALL keep C.' }] }));
   await writeChangeDelta(root, 'split-contract', {
     'proposal.md': '# Split Contract\n',
-    'elements/a.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL update A.' }),
-    'elements/b.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: B\n\nRoot SHALL update B.\n\n```md\nExample reaches EOF.' }),
+    'elements/a.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL update A.' }),
+    'elements/b.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: B\n\nRoot SHALL update B.\n\n```md\nExample reaches EOF.' }),
   });
 
-  const result = await runCLI(['validate', '--change', 'split-contract', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toEqual([
-    expect.objectContaining({ path: 'elements/b.md', identity: 'root#B', message: expect.stringContaining('CONTRACT_ROUNDTRIP_MISMATCH') }),
+  const result = await compileChange(root, 'split-contract');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ path: 'elements/b.md', identity: 'root#B', code: 'CONTRACT_ROUNDTRIP_MISMATCH' }),
   ]);
-  expect(JSON.parse(result.stdout).data).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
+  expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'root#A', operation: 'MODIFIED' },
   ] });
 });
@@ -812,13 +901,13 @@ it('validates a surviving Section after omitting another that does not round-tri
     'elements/b.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: B\n\nItem may update B.' }),
   });
 
-  const result = await runCLI(['validate', '--change', 'partial-prose', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toEqual([
-    expect.objectContaining({ source: 'delta', path: 'elements/a.md', identity: 'item#A', message: expect.stringContaining('CONTRACT_ROUNDTRIP_MISMATCH') }),
-    expect.objectContaining({ source: 'delta', path: 'elements/b.md', identity: 'item#B', message: expect.stringContaining('SECTION_NO_NORMATIVE_KEYWORD') }),
+  const result = await compileChange(root, 'partial-prose');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ source: 'delta', path: 'elements/a.md', identity: 'item#A', code: 'CONTRACT_ROUNDTRIP_MISMATCH' }),
+    expect.objectContaining({ source: 'delta', path: 'elements/b.md', identity: 'item#B', code: 'SECTION_NO_NORMATIVE_KEYWORD' }),
   ]);
-  expect(JSON.parse(result.stdout).data).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
+  expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'item#B', operation: 'MODIFIED' },
   ] });
 });
@@ -826,29 +915,23 @@ it('validates a surviving Section after omitting another that does not round-tri
 it.each([
   ['A', true, 'C'], ['B', true, 'C'], ['B', false, 'B'],
 ] as const)('attributes a hidden addition with an edit to %s (fence already present: %s)', async (modified, existingFence, rejected) => {
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
   const fence = '\n\n```md\nExample reaches EOF.';
-  await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections:
+  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections:
     `## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.${existingFence ? fence : ''}` }] }));
   await writeChangeDelta(root, 'split-edits', {
     'proposal.md': '# Split edits\n',
-    'elements/modified.md': elementUnit({ ...declaration, sections: `## MODIFIED Sections\n\n### Section: ${modified}\n\nRoot SHALL update ${modified}.${modified === 'B' ? fence : ''}` }),
-    'elements/added.md': elementUnit({ ...declaration, sections: '## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
+    'elements/modified.md': elementUnit({ ...rootDeclaration, sections: `## MODIFIED Sections\n\n### Section: ${modified}\n\nRoot SHALL update ${modified}.${modified === 'B' ? fence : ''}` }),
+    'elements/added.md': elementUnit({ ...rootDeclaration, sections: '## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
   });
-  const result = await runCLI(['validate', '--change', 'split-edits', '--preview', '--json'], { cwd: root });
+  const result = await compileChange(root, 'split-edits');
   const pathToFix = rejected === 'C' ? 'elements/added.md' : 'elements/modified.md';
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({
-    source: 'delta', path: pathToFix, identity: `root#${rejected}`, message: expect.stringContaining('CONTRACT_ROUNDTRIP_MISMATCH'),
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toEqual([expect.objectContaining({
+    source: 'delta', path: pathToFix, identity: `root#${rejected}`, code: 'CONTRACT_ROUNDTRIP_MISMATCH',
   })]);
-  expect(JSON.parse(result.stdout).data.entries).toEqual([rejected === 'C'
+  expect(result.diff.entries).toMatchObject([rejected === 'C'
     ? { kind: 'section', identity: `root#${modified}`, operation: 'MODIFIED' }
     : { kind: 'section', identity: 'root#C', operation: 'ADDED' }]);
-  const model = path.join(root, '.xirang/model');
-  const before = await readModelTree(model);
-  const delivery = await runCLI(['archive', 'split-edits', '--yes', '--json'], { cwd: root });
-  expect(delivery).toMatchObject({ exitCode: 1, stdout: expect.stringContaining(pathToFix) });
-  expect(await readModelTree(model)).toEqual(before);
 });
 
 it('excludes ambiguous Formal hosts without discarding diffs of uniquely addressed hosts', async () => {
@@ -866,10 +949,10 @@ it('excludes ambiguous Formal hosts without discarding diffs of uniquely address
     'elements/duplicate.md': elementUnit({ identity: 'duplicate', sections: '## MODIFIED Sections\n\n' + section('Updated SHALL keep A.') }),
     'elements/unique.md': elementUnit({ identity: 'unique', sections: '## MODIFIED Sections\n\n' + section('Updated SHALL keep A.') }),
   });
-  const result = await runCLI(['validate', '--change', 'ambiguous-host', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining('DUPLICATE_FORMAL_IDENTITY') }));
-  expect(JSON.parse(result.stdout).data).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
+  const result = await compileChange(root, 'ambiguous-host');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'DUPLICATE_FORMAL_IDENTITY' }));
+  expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'unique#A', operation: 'MODIFIED' },
   ] });
 });
@@ -879,18 +962,17 @@ it.each([
   '### Section: A\n\nNot allowed after the removal heading.\n\n### Section: B',
   '### Section: A\n\n\u00a0\n\n### Section: B',
 ])('does not preview a Section removal with forbidden content (%j)', async selectors => {
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
-  await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections:
+  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections:
     '## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' }] }));
   await writeChangeDelta(root, 'bad-removal-item', {
     'proposal.md': '# Bad removal item\n',
-    'elements/root.md': elementUnit({ ...declaration, sections:
+    'elements/root.md': elementUnit({ ...rootDeclaration, sections:
       '## REMOVED Sections\n\n' + selectors }),
   });
-  const result = await runCLI(['validate', '--change', 'bad-removal-item', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT') }));
-  expect(JSON.parse(result.stdout).data).toMatchObject({ summary: { total: 1, REMOVED: 1 }, entries: [
+  const result = await compileChange(root, 'bad-removal-item');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'UNEXPECTED_REMOVED_CONTENT' }));
+  expect(result.diff).toMatchObject({ summary: { total: 1, REMOVED: 1 }, entries: [
     { kind: 'section', identity: 'root#B', operation: 'REMOVED' },
   ] });
 });
@@ -936,12 +1018,12 @@ it('previews a Section edit on a Formal host when its Declaration edit is invali
     'elements/rule.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: Rule\n\nItem SHALL update the rule.' }),
   });
 
-  const result = await runCLI(['validate', '--change', 'partial-declaration', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toEqual([
-    expect.objectContaining({ source: 'delta', path: file, identity: 'item', message: expect.stringContaining('INVALID_ELEMENT_TITLE') }),
+  const result = await compileChange(root, 'partial-declaration');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ source: 'delta', path: file, identity: 'item', code: 'INVALID_ELEMENT_TITLE' }),
   ]);
-  expect(JSON.parse(result.stdout).data).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
+  expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'item#Rule', operation: 'MODIFIED' },
   ] });
 });
@@ -953,10 +1035,10 @@ it('locates the second Project Root at the Delta unit that added it', async () =
     'proposal.md': '# Add root\n',
     [file]: '---\noperation: ADDED\n' + elementUnit({ identity: 'second-root', kind: 'project', parent: null }).slice(4),
   });
-  const result = await runCLI(['validate', '--change', 'add-root', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-    source: 'delta', path: file, identity: 'second-root', message: expect.stringContaining('MULTIPLE_PROJECT_ROOTS'),
+  const result = await compileChange(root, 'add-root');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    source: 'delta', path: file, identity: 'second-root', code: 'MULTIPLE_PROJECT_ROOTS',
   }));
 });
 
@@ -967,10 +1049,10 @@ it('locates the missing Project Root at the Delta unit that removed it', async (
     'proposal.md': '# Remove root\n',
     [file]: '---\nentity: element-declaration\nidentity: root\noperation: REMOVED\n---\n',
   });
-  const result = await runCLI(['validate', '--change', 'remove-root', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-    source: 'delta', path: file, identity: 'root', message: expect.stringContaining('MISSING_PROJECT_ROOT'),
+  const result = await compileChange(root, 'remove-root');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    source: 'delta', path: file, identity: 'root', code: 'MISSING_PROJECT_ROOT',
   }));
 });
 
@@ -981,21 +1063,26 @@ it('locates lost Project Root eligibility at the Metamodel Delta that changed it
     'proposal.md': '# Disable root Kind\n',
     [file]: '---\nentity: element-kind\nidentity: project\noperation: MODIFIED\ncontract: optional\nroot: false\n---\n',
   });
-  const result = await runCLI(['validate', '--change', 'disable-root-kind', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toEqual([
-    expect.objectContaining({ source: 'delta', path: file, identity: 'root', message: expect.stringContaining('MISSING_PARENT') }),
-    expect.objectContaining({ source: 'delta', path: file, identity: 'project', message: expect.stringContaining('MISSING_PROJECT_ROOT') }),
+  const result = await compileChange(root, 'disable-root-kind');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ source: 'delta', path: file, identity: 'root', code: 'MISSING_PARENT' }),
+    expect.objectContaining({ source: 'delta', path: file, identity: 'project', code: 'MISSING_PROJECT_ROOT' }),
   ]);
 });
 
 it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining Markdown with %j line endings', async ending => {
-  await writeProjectModel(root, minimalModel());
   const first = '### Section: Real rule\n\nFormatting\n----------\n\nRelated Sections\n----------------\n\nRoot SHALL keep the record. <!--\n###Section: Inline comment example -->\n\n<!--\n### Section: Commented example\nRoot SHALL NOT be installed.\n#### Acceptance Case: Commented case\nThis is an example.\n-->\n\n<div>\n```\n</div>';
   const second = '### Section: Next\n\n[The system MUST keep the record](/guide)\n\n    indented Section example' + '  '
     + '\n\n#### Acceptance Case: Literal example\n\n    indented case example' + ' \t';
   const sections = `## ADDED Sections\n\n${first}\n\n${second}`;
   const delta = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.', sections }).replaceAll('\n', ending);
+  const rendered = await renderSections(delta, `${first}\n\n${second}`);
+  expect(rendered.sections.map(({ name, acceptanceCases }) => [name, acceptanceCases.map(item => item.name)]))
+    .toEqual([['Real rule', []], ['Next', ['Literal example']]]);
+  if (ending !== '\r\n') return;
+  await writeProjectModel(root, minimalModel());
+  initDelivery(root);
   const source = await writeChangeDelta(root, 'preserve-markdown', { 'proposal.md': '# Preserve Markdown\n', 'elements/root.md': delta });
   const preview = await runCLI(['validate', '--change', 'preserve-markdown', '--preview', '--json'], { cwd: root });
   expect(preview).toMatchObject({ exitCode: 0, stderr: '' });
@@ -1011,20 +1098,13 @@ it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining M
   expect(await runCLI(['validate', '--type', 'contract', 'root'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
 });
 
-it.each(['', '\n', '    ', '    \n\n'])('retains EOF fence content through preview and delivery (%j tail)', async tail => {
-  await writeProjectModel(root, minimalModel());
+it.each(['', '\n', '    ', '    \n\n'])('retains EOF fence content through compilation and serialization (%j tail)', async tail => {
   const example = `\`\`\`md\nExample content.\n${tail}`;
   const section = `### Section: Rule\n\nRoot SHALL keep the example.\n\n${example}`;
   const delta = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.',
     sections: `## ADDED Sections\n\n${section}` });
-  await writeChangeDelta(root, 'keep-eof', { 'proposal.md': '# Keep EOF\n', 'elements/root.md': delta });
-  const preview = await runCLI(['validate', '--change', 'keep-eof', '--preview', '--json'], { cwd: root });
-  expect(preview).toMatchObject({ exitCode: 0, stderr: '' });
-  expect(JSON.parse(preview.stdout).data.entries).toEqual([{ kind: 'section', identity: 'root#Rule', operation: 'ADDED' }]);
-  const delivery = await runCLI(['archive', 'keep-eof', '--yes', '--json'], { cwd: root });
-  expect(delivery).toMatchObject({ exitCode: 0, stderr: '' });
-  const formal = await fs.readFile(path.join(root, '.xirang/model/elements/root.md'), 'utf8');
-  expect(formal.slice(formal.indexOf('## Specification'))).toBe(`## Specification\n\n${section}\n`);
+  const { rendered: formal, diff } = await renderSections(delta, section);
+  expect(diff.entries).toMatchObject([{ kind: 'section', identity: 'root#Rule', operation: 'ADDED' }]);
   const fenceValue = (input: string) => unified().use(remarkParse).parse(input).children.find(node => node.type === 'code')?.value;
   expect(fenceValue(formal)).toBe(fenceValue(delta));
   expect(fenceValue(formal)).toBe(`Example content.\n${tail}`);
@@ -1039,66 +1119,17 @@ it.each([
   'Examples for\nADDED Sections\n----------------',
   'Examples for\nRENAMED Sections\n----------------',
 ])('preserves Markdown nodes containing Section-like text (%j)', async example => {
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
   const section = `### Section: Rule\n\nRoot SHALL keep the rule.\n\n${example}\n\n#### Acceptance Case: Observable\n\nThe example stays literal.`;
-  await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections: '## Specification\n\n' + section }] }));
-  expect(await runCLI(['validate', '--contracts', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
-  await writeChangeDelta(root, 'literal-markers', {
-    'proposal.md': '# Literal markers\n',
-    'elements/root.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n' + section }),
-  });
-  const preview = await runCLI(['validate', '--change', 'literal-markers', '--preview', '--json'], { cwd: root });
-  expect(preview).toMatchObject({ exitCode: 0, stderr: '' });
-  expect(JSON.parse(preview.stdout).data.entries).toEqual([]);
-
+  const formal = '## Specification\n\n' + section;
+  const modify = (text: string) => elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n' + text });
+  const same = await compileSections(modify(section), formal);
+  expect(same.diagnostics).toEqual([]);
+  expect(same.diff.entries).toEqual([]);
   const updated = section.replace('Root SHALL keep the rule.', 'Root SHALL preserve the updated rule.');
-  await writeChangeDelta(root, 'literal-markers', {
-    'elements/root.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n' + updated }),
-  });
-  expect(await runCLI(['archive', 'literal-markers', '--yes', '--json'], { cwd: root })).toMatchObject({ exitCode: 0 });
-  const installed = await fs.readFile(path.join(root, '.xirang/model/elements/root.md'), 'utf8');
-  expect(installed.slice(installed.indexOf('## Specification'))).toBe(`## Specification\n\n${updated}\n`);
+  const result = await renderSections(modify(updated), updated, formal);
+  expect(result.diff.entries).toMatchObject([{ identity: 'root#Rule', operation: 'MODIFIED' }]);
+  expect(result.sections).toMatchObject([{ name: 'Rule', acceptanceCases: [{ name: 'Observable' }] }]);
 });
-
-it.each([
-  ['### Section: Existing\n\n\u00a0', 'UNEXPECTED_REMOVED_CONTENT'],
-  ['###\u00a0Section: Existing', 'MALFORMED_SECTION_HEADER'],
-  ['###\u000bSection: Existing', 'MALFORMED_SECTION_HEADER'],
-  ['- ###\u00a0Section: Existing', 'UNEXPECTED_REMOVED_CONTENT'],
-  ['- `###\u00a0Section: Existing`', 'UNEXPECTED_REMOVED_CONTENT'],
-  ['-     ### Section: Existing', 'UNEXPECTED_REMOVED_CONTENT'],
-])('rejects malformed removal syntax before deleting an existing Formal Section (%j)', async (removal, code) => {
-  const file = 'elements/root.md';
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
-  const formal = elementUnit({ ...declaration, sections: '## Specification\n\n### Section: Existing\n\nRoot SHALL retain this rule.' });
-  const delta = elementUnit({ ...declaration, sections: `## REMOVED Sections\n\n${removal}` });
-  await expectInvalidDelivery(file, delta, code, 'Delta', formal);
-});
-
-async function expectInvalidDelivery(file: string, delta: string | Buffer, code: string, target: 'Delta' | 'Formal' = 'Delta', formal?: string): Promise<void> {
-  await writeProjectModel(root, minimalModel());
-  const model = path.join(root, '.xirang', 'model');
-  if (formal !== undefined) await fs.writeFile(path.join(model, file), formal);
-  const source = await writeChangeDelta(root, 'invalid-delta', { 'proposal.md': '# Invalid Delta\n',
-    ...(target === 'Formal' ? { '.delta-noop': '' } : { [file]: '' }) });
-  const location = path.join(target === 'Delta' ? source : model, file);
-  await fs.writeFile(location, delta);
-  const before = await readModelTree(model);
-  const preview = await runCLI(['validate', '--change', 'invalid-delta', '--preview', '--json'], { cwd: root });
-  expect(preview.exitCode).toBe(1);
-  const issue = JSON.parse(preview.stdout).diagnostics.find((item: { message: string }) => item.message.includes(code));
-  expect(issue).toMatchObject({ source: target.toLowerCase(), path: file });
-  if (code === 'UNSUPPORTED_OPERATION') expect(issue).toMatchObject({ line: 20, identity: 'root' });
-  const result = await runCLI(['archive', 'invalid-delta', '--yes', '--json'], { cwd: root });
-  expect.soft(result.exitCode, result.stderr).toBe(1);
-  const archived = JSON.parse(result.stdout).diagnostics.find(item => item.code === issue.code);
-  expect.soft(archived).toMatchObject({ source: issue.source, path: file, code: issue.code });
-  for (const key of ['line', 'identity', 'repair']) expect.soft(archived?.[key]).toEqual(issue[key]);
-  await expect(readModelTree(model)).resolves.toEqual(before);
-  await expect(fs.readFile(location)).resolves.toEqual(Buffer.from(delta));
-  await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Invalid Delta\n');
-  await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
-}
 
 it.each([
   ['plain top-level', '## REMOVED Sections\n\n- ### Section: Retired'],
@@ -1108,31 +1139,39 @@ it.each([
   const retired = '### Section: Retired\n\nRoot SHALL follow the old rule.';
   const kept = '### Section: Keep\n\nRoot SHALL follow the surviving rule.';
   const added = '### Section: New\n\n<!-- Preserve this note. -->\nRoot SHALL follow the new rule.';
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
-  await writeProjectModel(root, minimalModel());
+  const formal = `## Specification\n\n${kept}\n\n${retired}`;
+  const delta = elementUnit({ ...rootDeclaration, sections: `## ADDED Sections\n\n${added}\n\n${removals}` });
+  if (placement !== 'nested') {
+    const result = await renderSections(delta, `${kept}\n\n${added}`, formal);
+    expect(result.sections.map(section => section.name)).toEqual(['Keep', 'New']);
+    expect(result.diff.summary).toEqual({ total: 2, ADDED: 1, MODIFIED: 0, REMOVED: 1 });
+    expect(result.diff.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ identity: 'root#Retired', operation: 'REMOVED' }),
+      expect.objectContaining({ identity: 'root#New', operation: 'ADDED' }),
+    ]));
+    if (placement === 'plain top-level') return;
+  }
+  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections: formal }] }));
   const model = path.join(root, '.xirang', 'model');
-  const file = 'elements/root.md';
-  await fs.writeFile(path.join(model, file), elementUnit({ ...declaration, sections: `## Specification\n\n${kept}\n\n${retired}` }));
   const before = await readModelTree(model);
-  const delta = elementUnit({ ...declaration, sections: `## ADDED Sections\n\n${added}\n\n${removals}` });
-  commitModel(root);
-  const source = await writeChangeDelta(root, 'remove-section', { 'proposal.md': '# Retire a rule\n', [file]: delta });
+  if (placement !== 'nested') initDelivery(root);
+  const source = await writeChangeDelta(root, 'remove-section', { 'proposal.md': '# Retire a rule\n', [rootFile]: delta });
   const planned = await runCLI(['validate', '--change', 'remove-section', '--preview', '--json'], { cwd: root });
   const deliver = () => runCLI(['archive', 'remove-section', '--yes', '--json'], { cwd: root });
   if (placement === 'nested') {
     for (const result of [planned, await deliver()]) {
       expect.soft(result).toMatchObject({ exitCode: 1, stdout: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT') });
-      expect.soft(result.stdout).toContain(file);
+      expect.soft(result.stdout).toContain(rootFile);
     }
     await expect(readModelTree(model)).resolves.toEqual(before);
-    await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(delta);
+    await expect(fs.readFile(path.join(source, rootFile), 'utf8')).resolves.toBe(delta);
     await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
     return;
   }
   expect(planned).toMatchObject({ exitCode: 0, stderr: '' });
   expect(JSON.parse(planned.stdout).data.summary).toEqual({ total: 2, ADDED: 1, MODIFIED: 0, REMOVED: 1 });
   expect(await deliver()).toMatchObject({ exitCode: 0, stderr: '' });
-  const delivered = await fs.readFile(path.join(model, file), 'utf8');
+  const delivered = await fs.readFile(path.join(model, rootFile), 'utf8');
   expect(delivered.slice(delivered.indexOf('## Specification'))).toBe(`## Specification\n\n${kept}\n\n${added}\n`);
 });
 
@@ -1161,31 +1200,29 @@ it('rejects a Section removal with an ambiguous Formal identity before preview o
 });
 
 it('previews only independent Sections when two Delta units conflict on one identity', async () => {
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
-  await writeProjectModel(root, minimalModel({ elements: [{ ...declaration,
+  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration,
     sections: '## Specification\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
   await writeChangeDelta(root, 'conflicting-sections', {
     'proposal.md': '# Conflicting sections\n',
-    'elements/first.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.' }),
-    'elements/second.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do another thing.\n\n## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
+    'elements/first.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.' }),
+    'elements/second.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do another thing.\n\n## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
   });
-  const result = await runCLI(['validate', '--change', 'conflicting-sections', '--preview', '--json'], { cwd: root });
-  expect(result.exitCode).toBe(1);
-  expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({
-    identity: 'root#A', message: expect.stringContaining('CONFLICTING_OPERATIONS'),
+  const result = await compileChange(root, 'conflicting-sections');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toEqual([expect.objectContaining({
+    identity: 'root#A', code: 'CONFLICTING_OPERATIONS',
   })]);
-  expect(JSON.parse(result.stdout).data).toMatchObject({ summary: { total: 1, ADDED: 1, MODIFIED: 0 }, entries: [
+  expect(result.diff).toMatchObject({ summary: { total: 1, ADDED: 1, MODIFIED: 0 }, entries: [
     { kind: 'section', identity: 'root#C', operation: 'ADDED' },
   ] });
 });
 
 it('excludes a malformed target and conflicting repeated blocks while retaining an independent entry', async () => {
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
-  await writeProjectModel(root, minimalModel({ elements: [{ ...declaration,
+  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration,
     sections: '## Specification\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
   await writeChangeDelta(root, 'bad-targets', {
     'proposal.md': '# Bad targets\n',
-    'elements/root.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.\n\n'
+    'elements/root.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.\n\n'
       + '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do another thing.\n\n## ADDED Sections\n\n### Section: C\n\nRoot SHALL keep C.' }),
     'views/bad.md': '---\nentity: authored-view\noperation: ADDED\nidentity: bad\ninclude: 42\n---\n',
   });
@@ -1207,13 +1244,11 @@ it('names both Delta source units when relationship operations conflict', async 
   const unit = (operation: string) => `relationships:\n  - operation: ${operation}\n    source: root\n    kind: links\n    target: item\n`;
   const files = { 'views/edge-a': unit('ADDED'), 'relationships/edge-b': unit('REMOVED') };
   const source = await writeChangeDelta(root, 'conflicting-operations', { 'proposal.md': '# Conflicting operations\n', ...files });
-  for (const command of [['validate', '--change', 'conflicting-operations', '--preview'], ['archive', 'conflicting-operations', '--yes']]) {
-    const result = await runCLI([...command, '--json'], { cwd: root });
-    expect.soft(result.exitCode).toBe(1);
-    const conflict = JSON.stringify(JSON.parse(result.stdout).diagnostics.find(item => item.code === 'CONFLICTING_OPERATIONS'));
-    expect.soft(conflict).toContain('views/edge-a');
-    expect.soft(conflict).toContain('relationships/edge-b');
-  }
+  const result = await compileChange(root, 'conflicting-operations');
+  expect(result.valid).toBe(false);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'CONFLICTING_OPERATIONS', source: 'delta', path: 'views/edge-a', message: expect.stringContaining('relationships/edge-b'),
+  }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   for (const [file, content] of Object.entries(files)) await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(content);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -1232,6 +1267,8 @@ it('retains YAML parse and reference diagnostics without forwarding collection-k
   const projected = run('project', '--select', 'context');
   expect(projected.error).toBeUndefined();
   expect(projected.status).toBe(0);
+  expect(projected.stderr).toBe('');
+  await expect(fs.readFile(file, 'utf8')).resolves.toBe(source);
   expect(JSON.parse(projected.stdout).data).toEqual({ context: 'retained' });
   expect(JSON.parse(projected.stdout).diagnostics).toEqual([
     expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining('!note') }),
@@ -1245,7 +1282,7 @@ it('retains YAML parse and reference diagnostics without forwarding collection-k
   // This test owns only the diagnostics staged by its fixture (decomposition); unreadable default guidance files
   // (e.g. reassessment.md) are outside its scope and are filtered before the exact-sequence match.
   const scoped = JSON.parse(checked.stdout).diagnostics
-    .filter(d => !(d.code === 'CONFIG_REFERENCE_UNREADABLE' && d.field !== 'decomposition'));
+    .filter((d: { code: string; field?: string }) => !(d.code === 'CONFIG_REFERENCE_UNREADABLE' && d.field !== 'decomposition'));
   expect(scoped).toEqual([
     expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining('!note') }),
     expect.objectContaining({ code: 'IGNORED_CONFIG', field: 'optimization' }),
@@ -1301,25 +1338,22 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-  const cases = [
-    { args: ['--abandon'], message: /Change name.*non-interactive/i },
+  for (const { args, message, pipe } of [
+    { args: ['--abandon'], message: /Change name.*non-interactive/i, pipe: true },
     { args: ['--abandon', '--yes'], message: /Change name.*non-interactive/i },
-    { args: ['needs-confirmation', '--abandon'], message: /Abandon.*--yes/i },
+    { args: ['needs-confirmation', '--abandon'], message: /Abandon.*--yes/i, pipe: true },
     { args: ['needs-confirmation'], message: /Invalid or unreadable tasks.md.*--yes/i },
-  ];
-  for (const { args, message } of cases) {
-    const result = spawnSync(process.execPath, [cli, 'archive', ...args, '--json'], {
-      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10_000,
+  ]) {
+    const command = ['archive', ...args, '--json'];
+    const result = pipe
+      ? spawnSync(process.execPath, [cli, ...command], { cwd: root, encoding: 'utf8', input: '', timeout: 10_000 })
+      : await runCLI(command, { cwd: root });
+    if ('status' in result) expect(result.error).toBeUndefined();
+    expect('status' in result ? result.status : result.exitCode).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout).diagnostics.at(-1)).toMatchObject({
+      code: args[0] === 'needs-confirmation' ? 'CONFIRMATION_REQUIRED' : 'COMMAND_ERROR', message: expect.stringMatching(message),
     });
-    expect.soft(result.error, args.join(' ')).toBeUndefined();
-    expect.soft(result.status, args.join(' ')).toBe(1);
-    expect.soft(result.stderr, args.join(' ')).toBe('');
-    try {
-      const diagnostics = JSON.parse(result.stdout).diagnostics;
-      expect.soft(diagnostics.at(-1), args.join(' ')).toMatchObject({ code: args[0] === 'needs-confirmation' ? 'CONFIRMATION_REQUIRED' : 'COMMAND_ERROR', message: expect.stringMatching(message) });
-    } catch (error) {
-      expect.soft(error, `${args.join(' ')}: ${result.stderr}`).toBeUndefined();
-    }
   }
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, 'tasks.md'), 'utf8')).resolves.toBe(tasks);
@@ -1328,23 +1362,21 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
 
 it('requires archive confirmation for a pending goal whose text starts on the next line', async () => {
   const tasks = '## Goals\n\n- [ ] G1:\n  Keep the rule.\n  - Contract: `root` / Section "Rule"\n  - Verify: The Formal Contract includes the rule.\n';
-  const declaration = { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.' };
   await writeProjectModel(root, minimalModel());
   const source = await writeChangeDelta(root, 'wrapped-pending-goal', {
     'proposal.md': '# Wrapped pending goal\n',
-    'elements/root.md': elementUnit({ ...declaration, sections: '## ADDED Sections\n\n### Section: Rule\n\nRoot SHALL keep the rule.' }),
+    'elements/root.md': elementUnit({ ...rootDeclaration, sections: '## ADDED Sections\n\n### Section: Rule\n\nRoot SHALL keep the rule.' }),
     'tasks.md': tasks,
   });
   expect(await runCLI(['validate', '--change', 'wrapped-pending-goal', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
 
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
-  const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-  const result = spawnSync(process.execPath, [cli, 'archive', 'wrapped-pending-goal', '--json'], {
-    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10_000,
+  const result = await runCLI(['archive', 'wrapped-pending-goal', '--json'], { cwd: root });
+  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+  expect(JSON.parse(result.stdout).diagnostics.at(-1)).toMatchObject({
+    code: 'CONFIRMATION_REQUIRED', message: expect.stringMatching(/1 incomplete goal.*--yes/i),
   });
-  expect(result.error).toBeUndefined();
-  expect(result).toMatchObject({ status: 1, stderr: '', stdout: expect.stringMatching(/1 incomplete goal.*--yes/i) });
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, 'tasks.md'), 'utf8')).resolves.toBe(tasks);
   await expect(fs.readdir(path.dirname(source))).resolves.toEqual([path.basename(source)]);
@@ -1388,7 +1420,7 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
     const project = path.join(root, warning ? 'warning' : 'clean');
     await writeProjectModel(project, minimalModel());
     if (warning) await fs.rename(path.join(project, '.xirang/model/metamodel/project.md'), path.join(project, '.xirang/model/views/project.md'));
-    if (warning) commitModel(project);
+    initDelivery(project);
     const change = await writeChangeDelta(project, 'sample', {
       'proposal.md': '## Why\n\nPreserve the requested change and its real validation warnings.\n\n## What Changes\n\n- Revise root definition.\n',
       'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'Updated project definition.' }).slice(4),
@@ -1416,21 +1448,19 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
     await expect(fs.readFile(path.join(project, '.xirang', 'model', 'elements', 'root.md'), 'utf8')).resolves.toContain('Updated project definition.');
   }
 });
-it('encodes format-json model and argument failures as diagnostics', async () => {
-  for (const args of [['arch', 'outline', '--format', 'json'], ['arch', 'snapshot', '--format=json'], ['arch', 'outline', '--format', 'json', '--definition-depth', 'bad'], ['arch', 'snapshot', '--format', 'json', '--unknown']]) {
-    const result = await runCLI(args, { cwd: root });
-    expect(result.exitCode).not.toBe(0);
-    expect(JSON.parse(result.stdout).data).toBeUndefined();
-    expect(JSON.parse(result.stdout).diagnostics[0].message).toBeTruthy();
-  }
-});
-it('reports operation and argument failures as JSON diagnostics without result data', async () => {
-  for (const args of [['new', 'change', 'BAD NAME'], ['new', 'change']]) {
-    const result = await runCLI([...args, '--json'], { cwd: root });
-    expect(result.exitCode).not.toBe(0);
-    expect(JSON.parse(result.stdout).data).toBeUndefined();
-    expect(JSON.parse(result.stdout).diagnostics[0].message).toBeTruthy();
-  }
+it.each([
+  [['arch', 'outline', '--format', 'json'], 'MISSING_WORKSPACE'],
+  [['arch', 'snapshot', '--format=json'], 'MISSING_WORKSPACE'],
+  [['arch', 'outline', '--format', 'json', '--definition-depth', 'bad'], 'COMMAND_ERROR'],
+  [['arch', 'snapshot', '--format', 'json', '--unknown'], 'INVALID_ARGUMENT'],
+  [['new', 'change', 'BAD NAME', '--json'], 'COMMAND_ERROR'],
+  [['new', 'change', '--json'], 'INVALID_ARGUMENT'],
+] satisfies [string[], string][])('reports %j as %s without result data', async (args, code) => {
+  const result = await runCLI(args, { cwd: root });
+  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+  const response = JSON.parse(result.stdout);
+  expect(response.data).toBeUndefined();
+  expect(response).toMatchObject({ success: false, diagnostics: [{ code, level: 'error' }] });
 });
 
 it('rejects retired closure syntax and conflicting modes before writing', async () => {
@@ -1466,17 +1496,45 @@ it('returns the abandoned location by exact Change name and leaves implementatio
 });
 
 
-it('never selects or abandons a Change interactively in JSON mode', async () => {
-  const change = await writeChangeDelta(root, 'demo', { '.quality.json': 'unreadable quality' });
-  const original = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
-  Object.defineProperty(process.stdin, 'isTTY', { configurable: true, value: true });
-  const result = await runCLI(['archive', '--abandon', '--json'], { cwd: root }).finally(() => {
-    if (original) Object.defineProperty(process.stdin, 'isTTY', original);
-    else Reflect.deleteProperty(process.stdin, 'isTTY');
-  });
-  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{ message: expect.stringMatching(/Change name/i) }] });
+it('selects and confirms abandonment only outside JSON mode on an interactive terminal', async () => {
+  const env = { CI: undefined, XIRANG_INTERACTIVE: undefined };
+  const streams = [process.stdin, process.stdout].map(stream => ({ stream, tty: Object.getOwnPropertyDescriptor(stream, 'isTTY') }));
+  const fixture = async (cwd: string) => {
+    await writeProjectModel(cwd, minimalModel());
+    return writeChangeDelta(cwd, 'demo', { 'proposal.md': '# Active\n', '.quality.json': 'unreadable quality' });
+  };
+  const control = path.join(root, 'control');
+  const selected = await fixture(control);
+  const change = await fixture(root);
+  const model = path.join(root, '.xirang', 'model');
+  const before = await readModelTree(model);
+  try {
+    for (const { stream } of streams) Object.defineProperty(stream, 'isTTY', { configurable: true, value: true });
+    const interactive = await runCLI(['archive', '--abandon'], { cwd: control, env });
+    expect(interactive.exitCode, interactive.stderr).toBe(0);
+    await expect(fs.access(selected)).rejects.toMatchObject({ code: 'ENOENT' });
+    const history = path.join(path.dirname(selected), 'archive', 'abandoned');
+    const [receipt] = await fs.readdir(history);
+    await expect(fs.readFile(path.join(history, receipt, 'proposal.md'), 'utf8')).resolves.toBe('# Active\n');
+
+    for (const [names, code, message] of [
+      [[], 'COMMAND_ERROR', /Change name.*non-interactive/i],
+      [['demo'], 'CONFIRMATION_REQUIRED', /Abandon.*--yes/i],
+    ] as const) {
+      const result = await runCLI(['archive', ...names, '--abandon', '--json'], { cwd: root, env });
+      expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{ code, message: expect.stringMatching(message) }] });
+    }
+  } finally {
+    for (const { stream, tty } of streams) {
+      if (tty) Object.defineProperty(stream, 'isTTY', tty);
+      else Reflect.deleteProperty(stream, 'isTTY');
+    }
+  }
+  await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(change, '.quality.json'), 'utf8')).resolves.toBe('unreadable quality');
+  await expect(fs.readFile(path.join(change, 'proposal.md'), 'utf8')).resolves.toBe('# Active\n');
+  await expect(fs.readdir(path.dirname(change))).resolves.toEqual(['demo']);
 });
 
 it.each([false, true])('reports the initiating failure and failed compensation (json=%s)', async json => {
@@ -1501,7 +1559,9 @@ it.each([false, true])('reports the initiating failure and failed compensation (
   ];
   try {
     const result = await runCLI(['archive', 'move-failure', '--abandon', '--yes', ...(json ? ['--json'] : [])], { cwd: root });
-    expect(result).toMatchObject({ exitCode: 1 });
+    expect(result.exitCode).toBe(1);
+    expect(json ? result.stderr : result.stdout).toBe('');
+    if (json) expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('COMMAND_ERROR');
     const message = json ? JSON.parse(result.stdout).diagnostics[0].message : result.stderr;
     expect(message).toContain('install injected failure');
     expect(message).toContain('cleanup injected failure');
@@ -1581,34 +1641,23 @@ it.each([false, true])('reports pending history ahead of every completed receipt
   for (const receipt of completed) await fs.mkdir(receipt, { recursive: true });
   await fs.mkdir(pendingArchivePath(destination));
 
-  for (const flags of [[], ['--abandon']]) {
-    const retry = await runCLI(['archive', 'orphaned', '--json', ...flags], { cwd: root });
-    expect(retry).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(JSON.parse(retry.stdout).diagnostics[0]).toMatchObject({
-      code: 'COMMAND_ERROR', message: expect.stringContaining(`Archive is incomplete at ${destination}`),
-    });
+  const changes = path.dirname(history);
+  for (const abandon of [false, true]) {
+    const index = await readArchiveHistory(history, abandon);
+    expect(await resolveArchiveHistory(index, 'orphaned')).toEqual({ pending: destination });
   }
-  for (const type of ['archive-changes', 'archived-changes']) {
-    expect(await runCLI(['__complete', type], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-  }
+  expect(await listArchiveChoices(changes)).toEqual(new Map());
+  expect(await listDatedArchiveChoices(history)).toEqual([]);
   const unrelated = path.join(history, '2020-01-01-unrelated');
   await fs.mkdir(unrelated);
-  expect(await runCLI(['__complete', 'archive-changes'], { cwd: root })).toMatchObject({
-    exitCode: 0, stdout: 'unrelated\tarchived change\n', stderr: '',
-  });
-  expect(await runCLI(['__complete', 'archived-changes'], { cwd: root })).toMatchObject({
-    exitCode: 0, stdout: '2020-01-01-unrelated\tarchived change\n', stderr: '',
-  });
+  expect(await listArchiveChoices(changes)).toEqual(new Map([['unrelated', 'archived']]));
+  expect(await listDatedArchiveChoices(history)).toEqual(['2020-01-01-unrelated']);
   await expect(fs.access(destination)).rejects.toMatchObject({ code: 'ENOENT' });
   await expect(fs.access(pendingArchivePath(destination))).resolves.toBeUndefined();
   for (const receipt of completed) await expect(fs.readdir(receipt)).resolves.toEqual([]);
   await fs.rmdir(pendingArchivePath(destination));
-  expect(await runCLI(['__complete', 'archive-changes'], { cwd: root })).toMatchObject({
-    exitCode: 0, stdout: 'orphaned\tarchived change\nunrelated\tarchived change\n', stderr: '',
-  });
-  expect(await runCLI(['__complete', 'archived-changes'], { cwd: root })).toMatchObject({
-    exitCode: 0, stdout: '2020-01-01-orphaned\tarchived change\n2020-01-01-unrelated\tarchived change\n2020-01-03-orphaned\tarchived change\n', stderr: '',
-  });
+  expect(await listArchiveChoices(changes)).toEqual(new Map([['orphaned', 'archived'], ['unrelated', 'archived']]));
+  expect(await listDatedArchiveChoices(history)).toEqual(['2020-01-01-orphaned', '2020-01-01-unrelated', '2020-01-03-orphaned']);
 });
 
 it.each([false, true])('blocks active retries across archive modes and dates (pending abandonment=%s)', async pendingAbandonment => {
@@ -1625,7 +1674,9 @@ it.each([false, true])('blocks active retries across archive modes and dates (pe
   for (const flags of [[], ['--abandon']]) {
     const retry = await runCLI(['archive', name, '--yes', '--json', ...flags], { cwd: root });
     expect(retry).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(JSON.parse(retry.stdout).diagnostics[0].message).toContain(`Archive is incomplete at ${destination}`);
+    expect(JSON.parse(retry.stdout).diagnostics[0]).toMatchObject({
+      code: 'COMMAND_ERROR', message: expect.stringContaining(`Archive is incomplete at ${destination}`),
+    });
   }
   expect((await runCLI(['__complete', 'archive-changes'], { cwd: root })).stdout).toBe('');
   await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Restored Change\n');
@@ -1634,6 +1685,7 @@ it.each([false, true])('blocks active retries across archive modes and dates (pe
 
   await fs.rmdir(pendingArchivePath(destination));
   expect((await runCLI(['__complete', 'archive-changes'], { cwd: root })).stdout).toBe(`${name}\tactive change\n`);
+  initDelivery(root);
   const delivery = await runCLI(['archive', name, '--yes', '--json'], { cwd: root });
   expect(delivery.exitCode).toBe(0);
   expect(JSON.parse(delivery.stdout).data.archive).not.toContain('2000-01-01');
@@ -1641,6 +1693,7 @@ it.each([false, true])('blocks active retries across archive modes and dates (pe
 
 it('rechecks pending history after claiming the archive lock', async () => {
   await writeProjectModel(root, minimalModel());
+  initDelivery(root);
   const name = 'claim-race';
   const source = await writeChangeDelta(root, name, { 'proposal.md': '# Preserve me\n', '.delta-noop': '' });
   const changes = path.dirname(source);
@@ -1657,7 +1710,7 @@ it('rechecks pending history after claiming the archive lock', async () => {
   try {
     const retry = await runCLI(['archive', name, '--yes', '--json'], { cwd: root });
     expect(retry).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(retry.stdout).toContain('Archive is incomplete at');
+    expect(JSON.parse(retry.stdout).diagnostics[0].message).toContain(`Archive is incomplete at ${destination}`);
   } finally { hook.mockRestore(); }
   await expect(fs.readdir(changes)).resolves.toEqual(['archive', name]);
   await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Preserve me\n');
@@ -1687,7 +1740,10 @@ it.each([false, true])('ignores a history entry rolled back between listing and 
     const result = await runCLI(completion ? ['__complete', 'archived-changes'] : ['archive', 'failed', '--json'], { cwd: root });
     expect(rolledBack).toBe(true);
     expect(result).toMatchObject({ exitCode: completion ? 0 : 1, stderr: '' });
-    if (!completion) expect(result.stdout).toMatch(/changed during lookup.*retry/i);
+    if (completion) expect(result.stdout).toBe('');
+    else expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
+      code: 'COMMAND_ERROR', message: expect.stringMatching(/changed during lookup.*retry/i),
+    }]);
     await expect(fs.access(active)).resolves.toBeUndefined();
   } finally {
     marker.mockRestore();
@@ -1721,22 +1777,20 @@ it.each([
     }
     return lstat(location, options);
   });
-  const expectedDuring = type === 'archive-changes' ? 'unrelated' : path.basename(unrelated);
-  const completion = () => runCLI(['__complete', type], { cwd: root });
+  const choices = async () => type === 'archive-changes'
+    ? [...await listArchiveChoices(changes)] : listDatedArchiveChoices(history);
   try {
-    const result = await completion();
+    const result = await choices();
     expect(started).toBe(true);
-    expect(result).toMatchObject({ exitCode: 0, stdout: `${expectedDuring}\tarchived change\n`, stderr: '' });
+    expect(result).toEqual(type === 'archive-changes' ? [['unrelated', 'archived']] : [path.basename(unrelated)]);
   } finally {
     hook.mockRestore();
   }
   await expect(fs.access(captured)).resolves.toBeUndefined();
   await fs.rmdir(pendingArchivePath(destination));
-  const expectedAfter = type === 'archive-changes' ? ['demo', 'unrelated']
-    : [completed, unrelated, destination].map(location => path.basename(location)).sort();
-  expect(await completion()).toMatchObject({
-    exitCode: 0, stdout: expectedAfter.map(name => `${name}\tarchived change\n`).join(''), stderr: '',
-  });
+  expect(await choices()).toEqual(type === 'archive-changes'
+    ? [['demo', 'archived'], ['unrelated', 'archived']]
+    : [completed, unrelated, destination].map(location => path.basename(location)).sort());
 });
 
 it.each([
@@ -1794,17 +1848,16 @@ it.skipIf(process.platform === 'win32').for([false, true])('retries and complete
   }
   await fs.writeFile(path.join(location, 'proposal.md'), 'Legacy archive');
 
-  const completion = await runCLI(['__complete', 'archived-changes'], { cwd: root });
-  expect(completion.stdout).toBe(`${entry}\tarchived change\n`);
-  const archiveNames = await runCLI(['__complete', 'archive-changes'], { cwd: root });
-  expect(archiveNames.stdout).toBe(`${name}\tarchived change\n`);
-  const retry = await runCLI(['archive', name, '--json'], { cwd: root });
-  expect(retry).toMatchObject({ exitCode: 0, stderr: '' });
-  expect(JSON.parse(retry.stdout).data).toEqual({ archive: path.relative(root, location), alreadyArchived: true });
+  const changes = path.join(root, '.xirang', 'changes');
+  const history = path.join(changes, 'archive');
+  expect(await listDatedArchiveChoices(history)).toEqual([entry]);
+  expect(await listArchiveChoices(changes)).toEqual(new Map([[name, 'archived']]));
+  expect(await resolveArchiveHistory(await readArchiveHistory(history), name)).toEqual({ receipts: [location] });
 });
 
 it('reports an archive error and incomplete model rollback in structured diagnostics', async () => {
   await writeProjectModel(root, minimalModel());
+  initDelivery(root);
   const source = await writeChangeDelta(root, 'rollback-failure', {
     'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'New root.' }).slice(4),
   });
@@ -1822,17 +1875,20 @@ it('reports an archive error and incomplete model rollback in structured diagnos
   try {
     const result = await runCLI(['archive', 'rollback-failure', '--yes', '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-    const records = JSON.parse(result.stdout).diagnostics;
-    expect(records.find(record => record.code === 'COMMAND_ERROR')?.message).toMatch(/archive move injected failure[\s\S]*model restore injected failure/);
-    expect(records.find(record => record.code === 'COMMAND_ERROR')?.message).toContain(path.dirname(original!));
+    const records: { code: string; message: string }[] = JSON.parse(result.stdout).diagnostics;
+    const failure = records.find(record => record.code === 'COMMAND_ERROR');
+    expect(failure?.message).toMatch(/archive move injected failure[\s\S]*model restore injected failure/);
+    expect(failure?.message).toContain(path.dirname(original!));
     await expect(fs.readFile(original!, 'utf8')).resolves.toContain('Project root definition.');
-    await expect(fs.access(source)).resolves.toBeUndefined();
+    await expect(fs.readFile(path.join(source, rootFile), 'utf8')).resolves.toContain('New root.');
+    await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
   } finally { hook.mockRestore(); }
 });
 
 
 it('warns without undoing delivery if post-commit Formal staging cleanup fails', async () => {
   await writeProjectModel(root, minimalModel());
+  initDelivery(root);
   const source = await writeChangeDelta(root, 'formal-cleanup-failure', {
     'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'New root.' }).slice(4),
   });
@@ -1846,10 +1902,10 @@ it('warns without undoing delivery if post-commit Formal staging cleanup fails',
   });
   try {
     const result = await runCLI(['archive', 'formal-cleanup-failure', '--yes', '--json'], { cwd: root });
-    expect(result.exitCode).toBe(0);
+    expect(result).toMatchObject({ exitCode: 0, stderr: '' });
     const { archive } = JSON.parse(result.stdout).data;
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code: 'FORMAL_STAGING_CLEANUP', message: expect.stringContaining('Formal cleanup injected failure'),
+      code: 'FORMAL_STAGING_CLEANUP', level: 'warning', message: expect.stringContaining('Formal cleanup injected failure'),
     }));
     await expect(fs.readFile(path.join(root, archive, 'elements', 'root.md'), 'utf8')).resolves.toContain('New root.');
     await expect(fs.readFile(path.join(elements, 'root.md'), 'utf8')).resolves.toContain('New root.');
@@ -1907,7 +1963,7 @@ it('returns the matching history after a same-day reuse of the exact Change name
   };
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'First delivered version.' });
   await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {archive.after: [archived]}\n');
-  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Configure completion hook', '--', '.xirang/config.yaml'], { cwd: root });
+  initDelivery(root);
   const delivery = await archive();
   expect(delivery.hooks).toEqual({ 'archive.after': expect.stringContaining('archived') });
   await writeChangeDelta(root, 'demo', { 'proposal.md': 'Second abandoned version.' });
