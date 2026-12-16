@@ -564,7 +564,14 @@ context: |
   });
 
   describe('error handling', () => {
-    it.each([false, true])('reports a config write failure after other setup writes succeed (json=%s)', async json => {
+    it.each([
+      { json: false, tools: 'none' }, { json: true, tools: 'none' }, { json: true, tools: 'pi' },
+    ])('reports config write failure independently of tool delivery ($tools, json=$json)', async ({ json, tools }) => {
+      const blocker = path.join(testDir, '.pi', 'agents');
+      if (tools === 'pi') {
+        await fs.mkdir(path.dirname(blocker));
+        await fs.writeFile(blocker, 'user-owned');
+      }
       const configPath = path.join(testDir, '.xirang', 'config.yaml');
       const originalWriteFile = fs.writeFile;
       vi.spyOn(fs, 'writeFile').mockImplementation(async (...args: Parameters<typeof fs.writeFile>) => {
@@ -573,10 +580,20 @@ context: |
         }
         return originalWriteFile(...args);
       });
-      const result = await runCLI(['setup', testDir, '--tools', 'none', ...(json ? ['--json'] : [])]);
+      const result = await runCLI(['setup', testDir, '--tools', tools, ...(json ? ['--json'] : [])]);
       expect(result).toMatchObject({ exitCode: 1, ...(json ? { stderr: '' } : { stdout: '' }) });
-      const message = json ? JSON.parse(result.stdout).diagnostics[0].message : result.stderr;
-      expect(message).toContain('EACCES');
+      const issues = json ? JSON.parse(result.stdout).diagnostics : [];
+      const config = issues.find((issue: { code: string }) => issue.code === 'EACCES');
+      if (json) expect(config).toMatchObject({ level: 'error' });
+      if (tools === 'pi') {
+        expect(config.path).toBe(configPath);
+        expect(issues).toContainEqual(expect.objectContaining({ code: 'COMMAND_ERROR', id: 'pi', path: blocker, message: expect.stringContaining(blocker) }));
+        expect(result.stdout).not.toContain('RESTART_REQUIRED');
+        await expect(fs.readFile(blocker, 'utf8')).resolves.toBe('user-owned');
+      }
+      const message = json ? config.message : result.stderr;
+      if (!json) expect(message).toContain('EACCES');
+      expect(message).toContain('permission denied');
       expect(message).toContain(configPath);
       expect(await directoryExists(path.join(testDir, '.xirang', 'model'))).toBe(false);
       expect(await fileExists(configPath)).toBe(false);

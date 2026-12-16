@@ -18,7 +18,7 @@ import { ALL_WORKFLOWS, WORKFLOW_TO_SKILL_DIR } from './workflow-surface.js';
 import { workspaceDirectoryExists } from './project-config-path.js';
 import { loadProjectConfig } from './project-config.js';
 import { syncHookDocumentation } from './hooks/workspace.js';
-import { ArtifactSyncEngine, reportToolRefresh } from './templates/sync-engine.js';
+import { ArtifactSyncEngine, reportToolRefresh, requireToolDelivery } from './templates/sync-engine.js';
 import { hasRetiredArtifactOwnership, hasRealArtifactParents } from './shared/artifact-ownership.js';
 
 const require = createRequire(import.meta.url);
@@ -85,8 +85,7 @@ export class UpdateCommand {
 
     const summary = await syncTools(this.force);
     reportToolRefresh(summary);
-    const failedTools = summary.results.flatMap(result => result.error ? [`${result.toolName} (${result.error.message})`] : []);
-    if (failedTools.length) throw new Error(`Failed: ${failedTools.join(', ')}`);
+    requireToolDelivery(summary);
 
     this.cleanupExpandedWorkflowRemnants(resolvedProjectPath, configuredTools);
     await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath);

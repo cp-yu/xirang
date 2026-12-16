@@ -11,6 +11,7 @@ import * as fs from 'fs';
 import { createHash } from 'crypto';
 import { parse as parseYaml } from 'yaml';
 import { parse as parseToml, TomlError } from 'smol-toml';
+import { ArtifactError, invalidUtf8Line, type LocatedIssue } from '../artifact-repair.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import {
@@ -452,6 +453,10 @@ function renderSkill(entry: SkillTemplateEntry, toolId: string, version: string)
   }));
 }
 
+function unfinishedPrompt(error: TomlError, line: string): boolean {
+  return line === CODEX_AGENT_PROMPT_OPEN && error.column === CODEX_AGENT_PROMPT_OPEN.length - 2;
+}
+
 function codexAgentModel(content: string): unknown {
   try {
     return parseToml(content).model;
@@ -460,8 +465,7 @@ function codexAgentModel(content: string): unknown {
     const lines = content.split('\n');
     const line = lines[error.line - 1]?.replace(/\r$/, '');
     const interruptedOpen = line && error.line === lines.length && CODEX_AGENT_PROMPT_OPEN.startsWith(line);
-    const unfinishedBody = line === CODEX_AGENT_PROMPT_OPEN && error.column === CODEX_AGENT_PROMPT_OPEN.length - 2;
-    if (!interruptedOpen && !unfinishedBody) throw error;
+    if (!interruptedOpen && !unfinishedPrompt(error, line)) throw error;
     // Older Xirang wrote the generated prompt (the last field) in place.
     // Repair its truncated tail only when the preceding user settings parse.
     return parseToml(lines.slice(0, error.line - 1).join('\n') + '\n').model;
@@ -569,12 +573,42 @@ function* toolArtifacts({ projectPath, toolId, version }: ArtifactSyncRequest, p
   }
 }
 
+const settingsSuggestion = 'Check the agent settings with the owner, correct the syntax or UTF-8 encoding, then retry the refresh.';
+
+// A write interrupted mid-character is recoverable only inside the generated body.
+// Never use replacement decoding to recover a user-selected model.
+function truncatedAgentBody(bytes: Buffer, file: string): string | undefined {
+  let prefix: string;
+  try {
+    prefix = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, { stream: true });
+  } catch {
+    return undefined;
+  }
+  if (path.extname(file) === '.md') return /^---\r?\n[\s\S]*?\r?\n---\r?\n/.test(prefix) ? prefix : undefined;
+  try {
+    parseToml(prefix);
+  } catch (error) {
+    if (error instanceof TomlError && unfinishedPrompt(error, prefix.split(/\r?\n/)[error.line - 1])) return prefix;
+  }
+  return undefined;
+}
+
 // Missing files can be created. Never treat a non-file or unowned file as missing.
-function readToolArtifact({ file, owns }: ToolArtifact): string | undefined | null {
+function readToolArtifact({ file, kind, owns }: ToolArtifact) {
   try {
     if (!fs.lstatSync(file).isFile()) return null;
-    const content = fs.readFileSync(file, 'utf8');
-    return owns(content) ? content : null;
+    const bytes = fs.readFileSync(file);
+    const content = bytes.toString('utf8');
+    if (!owns(content)) return null;
+    const invalid = kind === 'agent' && invalidUtf8Line(bytes);
+    if (!invalid) return { content, truncated: false };
+    const recovered = truncatedAgentBody(bytes, file);
+    if (recovered !== undefined) return { content: recovered, truncated: true };
+    const issue = {
+      path: file, ...invalid, code: 'COMMAND_ERROR', suggestion: settingsSuggestion,
+      message: 'Invalid UTF-8 in managed agent file; original preserved.',
+    };
+    throw new ArtifactError(`${file}:${invalid.line}: ${issue.message}`, [issue]);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
@@ -590,24 +624,37 @@ function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'ch
     const { file, kind, render } = artifact;
     const blocked = blockedArtifactParent(request.projectPath, file);
     if (blocked !== undefined) {
-      if (required) throw new Error(`Cannot deliver ${file}: ${blocked} is not a real directory; existing object preserved.`);
+      if (required) {
+        const error = new Error(`Cannot deliver ${file}: ${blocked} is not a real directory; existing object preserved.`);
+        throw Object.assign(error, { path: blocked });
+      }
       continue;
     }
-    const existing = readToolArtifact(artifact);
-    if (existing === null) {
+    const current = readToolArtifact(artifact);
+    if (current === null) {
       if (refreshing || required) reportPreservedUserOwned(file);
       else if (mode === 'changed') preserved.push(file);
-      if (required) throw new Error(`Cannot deliver ${file}: user-owned object preserved.`);
+      if (required) throw Object.assign(new Error(`Cannot deliver ${file}: user-owned object preserved.`), { path: file });
       continue;
     }
     // Render with the same user settings we inspected for ownership.
+    const existing = current?.content;
     let content: string;
     try {
       content = render(existing);
     } catch (error) {
-      throw new Error(`Cannot inspect generated guidance at ${file}`, { cause: error });
+      if (error instanceof TomlError && existing !== undefined) {
+        const { line, column } = error;
+        const start = existing.split(/(?<=\n)/).slice(0, line - 1).join('').length;
+        const offset = Buffer.byteLength(existing.slice(0, start + column - 1));
+        // smol-toml appends a code frame containing adjacent user settings.
+        const message = error.message.split('\n', 1)[0];
+        const issue = { path: file, line, location: { line, column, offset }, code: 'COMMAND_ERROR', message, suggestion: settingsSuggestion };
+        throw new ArtifactError(`${file}:${line}:${column}: ${message}`, [issue]);
+      }
+      throw Object.assign(new Error(`Cannot inspect generated guidance at ${file}`, { cause: error }), { path: file });
     }
-    if (mode !== 'all' && existing?.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) continue;
+    if (mode !== 'all' && !current?.truncated && existing?.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n')) continue;
     if (!refreshing && mode === 'changed') {
       refreshing = true;
       preserved.forEach(reportPreservedUserOwned);
@@ -702,6 +749,31 @@ export function reportToolRefresh(summary: ArtifactSyncSummary) {
   if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
     diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
   }
+}
+
+/** Keep each tool's diagnostic separate from independent configuration failures. */
+export function requireToolDelivery(summary: ArtifactSyncSummary, configError?: NodeJS.ErrnoException): void {
+  const issues: LocatedIssue[] = [];
+  const messages: string[] = [];
+  for (const { toolName, toolId, error } of summary.failed) {
+    if (!error) continue;
+    messages.push(`Failed: ${toolName} (${error.message})`);
+    const { path: file, code } = error as NodeJS.ErrnoException;
+    const details = error instanceof ArtifactError ? error.issues : [
+      { code: 'COMMAND_ERROR', ...(code && { causeCode: code }), path: file ?? '', message: error.message },
+    ];
+    for (const detail of details) {
+      const issue = { ...detail, id: toolId, message: `Failed: ${toolName} (${detail.message})` };
+      issues.push(issue);
+    }
+  }
+  if (configError) {
+    messages.push(configError.message);
+    const code = configError.code ?? 'COMMAND_ERROR';
+    const message = configError.message.startsWith(code + ': ') ? configError.message.slice(code.length + 2) : configError.message;
+    issues.push({ path: configError.path ?? '', code, message });
+  }
+  if (issues.length) throw new ArtifactError(messages.join('\n'), issues);
 }
 
 // ---------------------------------------------------------------------------

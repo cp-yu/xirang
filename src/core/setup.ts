@@ -30,7 +30,7 @@ import {
 } from './shared/index.js';
 import { getAvailableTools } from './available-tools.js';
 import { installGitExtension, syncHookDocumentation } from './hooks/workspace.js';
-import { ArtifactSyncEngine, reportToolRefresh } from './templates/sync-engine.js';
+import { ArtifactSyncEngine, reportToolRefresh, requireToolDelivery } from './templates/sync-engine.js';
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
 
@@ -117,12 +117,11 @@ export class SetupCommand {
     reportToolRefresh(results);
 
     // Configuration is independent of tool delivery. Preserve both failures.
-    const failed = results.failed.map(f => `${f.toolName} (${f.error!.message})`);
     const extensions = await this.createConfig(projectPath, proseLanguage).catch(error => {
-      if (failed.length) throw new AggregateError([error], `Failed: ${failed.join(', ')}`);
+      if (results.failed.length) requireToolDelivery(results, error);
       throw error;
     });
-    if (failed.length) throw new Error(`Failed: ${failed.join(', ')}`);
+    requireToolDelivery(results);
     await this.displaySuccessMessage(projectPath, extensions);
   }
 
