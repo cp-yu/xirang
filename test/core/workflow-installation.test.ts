@@ -248,7 +248,8 @@ describe('workflow installation planning', () => {
     }
   });
 
-  it.skipIf(process.platform === 'win32')('does not read or synchronize through a linked .xirang directory', async () => {
+  it('does not read or synchronize through a linked .xirang directory', async context => {
+    if (process.platform === 'win32') return context.skip();
     const target = path.join(testDir, 'external');
     await fs.mkdir(target);
     await fs.writeFile(path.join(target, 'config.yaml'), 'context: private-value\n');
@@ -262,7 +263,8 @@ describe('workflow installation planning', () => {
     expect(await fs.readdir(target)).toEqual(['config.yaml']);
   });
 
-  it.skipIf(process.platform === 'win32')('does not replace a relative config symlink or edit its target', async () => {
+  it('does not replace a relative config symlink or edit its target', async context => {
+    if (process.platform === 'win32') return context.skip();
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
     const setup = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
@@ -291,7 +293,8 @@ describe('workflow installation planning', () => {
     expect(project.stdout + project.stderr).not.toContain('xirang-semantic-refinement.md');
   });
 
-  it.skipIf(process.platform === 'win32')('keeps a dangling preferred config active instead of reading the fallback', async () => {
+  it('keeps a dangling preferred config active instead of reading the fallback', async context => {
+    if (process.platform === 'win32') return context.skip();
     const base = nodeFs.realpathSync.native(testDir);
     const options = { cwd: base, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
     const setupArgs = ['setup', '--tools', 'pi', '--json'];

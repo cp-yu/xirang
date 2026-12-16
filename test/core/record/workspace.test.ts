@@ -91,7 +91,8 @@ describe('record workspace', () => {
     });
   });
 
-  it.runIf(process.platform !== 'win32')('fails closed on symlinked managed files and roots', async () => {
+  it('fails closed on symlinked managed files and roots', async ctx => {
+    if (process.platform === 'win32') return ctx.skip();
     const root = await workspace();
     const outside = path.join(await workspace(), 'outside.md');
     await fs.writeFile(outside, 'outside', 'utf8');

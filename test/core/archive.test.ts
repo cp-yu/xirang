@@ -474,7 +474,8 @@ git:
       await expect(fs.readFile(path.join(abandoned, entry, 'elements', 'existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
     });
 
-    it.skipIf(process.platform === 'win32').for([false, true])('archives names at the component limit (abandon=%s)', async (abandon, context) => {
+    it.for([false, true])('archives names at the component limit (abandon=%s)', async (abandon, context) => {
+      if (process.platform === 'win32') return context.skip();
       const name = 'n'.repeat(244);
       const source = await writeChangeDelta(tempDir, name, { 'proposal.md': 'Long name' });
       const parent = path.join(path.dirname(source), 'archive', ...(abandon ? ['abandoned'] : []));
@@ -508,7 +509,8 @@ git:
       await expect(fs.access(marker)).resolves.toBeUndefined();
     });
 
-    it.skipIf(process.platform !== 'linux').each([true, false])('uses the process identity after EPERM when it is readable (%s)', async readable => {
+    it.for([true, false])('uses the process identity after EPERM when it is readable (%s)', async (readable, context) => {
+      if (process.platform !== 'linux') return context.skip();
       const name = 'claim-permission';
       const source = await writeChangeDelta(tempDir, name, { 'proposal.md': 'Original' });
       const host = createHash('sha256').update(os.hostname()).digest('hex').slice(0, 16);
@@ -1167,8 +1169,9 @@ git:
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
     });
 
-    it.skipIf(process.platform === 'win32').each(['REMOVED', 'MODIFIED'] as const)(
-      'preserves restricted Formal permissions on delivery rollback and retry (%s)', async operation => {
+    it.for(['REMOVED', 'MODIFIED'] as const)(
+      'preserves restricted Formal permissions on delivery rollback and retry (%s)', async (operation, context) => {
+        if (process.platform === 'win32') return context.skip();
         const name = 'restricted-model';
         const unit = 'elements/restricted/existing.id.md';
         const directory = path.join(tempDir, '.xirang', 'model', 'elements', 'restricted');
@@ -1493,7 +1496,8 @@ git:
       expect(await fs.readdir(archive)).toEqual([`${new Date().toISOString().slice(0, 10)}-first-claim`]);
     });
 
-    it.skipIf(process.platform === 'win32')('does not use a symlink as an Element missing from Formal', async () => {
+    it('does not use a symlink as an Element missing from Formal', async context => {
+      if (process.platform === 'win32') return context.skip();
       const model = path.join(tempDir, '.xirang', 'model', 'elements');
       const outside = path.join(tempDir, 'not-formal.md');
       await fs.writeFile(outside, elementUnit({ identity: 'link-parent' }));
@@ -1508,7 +1512,8 @@ git:
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
 
-    it.skipIf(process.platform === 'win32')('does not replace a dangling link at an added model pathname', async () => {
+    it('does not replace a dangling link at an added model pathname', async context => {
+      if (process.platform === 'win32') return context.skip();
       const outside = path.join(tempDir, 'missing.md');
       const alias = path.join(tempDir, '.xirang', 'model', 'elements', 'child.md');
       await fs.symlink(outside, alias);

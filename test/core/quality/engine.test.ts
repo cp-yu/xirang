@@ -32,7 +32,8 @@ describe('quality single-file protocol', () => {
 
   afterEach(async () => removeTempDir(root));
 
-  it.runIf(process.platform !== 'win32')('classifies uncommitted links by their own Git path', async () => {
+  it('classifies uncommitted links by their own Git path', async context => {
+    if (process.platform === 'win32') return context.skip();
     const proposal = path.join(changeDir, 'proposal.md');
     const records = path.join(root, '.xirang', 'records');
     await fs.mkdir(records);

@@ -459,7 +459,8 @@ context: |
       if (name === 'config.yml') expect(await fileExists(path.join(xirangDir, 'config.yaml'))).toBe(false);
     });
 
-    it.skipIf(process.platform === 'win32').each(['config.yaml', 'config.yml'])('keeps interactive setup from editing a linked %s', async name => {
+    it.for(['config.yaml', 'config.yml'])('keeps interactive setup from editing a linked %s', async (name, context) => {
+      if (process.platform === 'win32') return context.skip();
       const target = path.join(testDir, 'team.yaml');
       const config = path.join(testDir, '.xirang', name);
       const original = 'proseLanguage: en\n';

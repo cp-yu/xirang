@@ -198,7 +198,8 @@ it.each([
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
-it.skipIf(process.platform === 'win32')('previews the readable Delta entry but rejects delivery when a POSIX name is not UTF-8', async context => {
+it('previews the readable Delta entry but rejects delivery when a POSIX name is not UTF-8', async context => {
+  if (process.platform === 'win32') return context.skip();
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
@@ -1836,7 +1837,8 @@ it.each([
   }
 });
 
-it.skipIf(process.platform === 'win32').for([false, true])('retries and completes archive names at the component limit (abandon=%s)', async (abandon, context) => {
+it.for([false, true])('retries and completes archive names at the component limit (abandon=%s)', async (abandon, context) => {
+  if (process.platform === 'win32') return context.skip();
   const archive = path.join(root, '.xirang', 'changes', 'archive', ...(abandon ? ['abandoned'] : []));
   const name = 'l'.repeat(244);
   const entry = `2026-01-01-${name}`;

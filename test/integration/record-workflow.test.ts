@@ -440,7 +440,8 @@ describe('Record and Formal workflows', () => {
     expect((await run(root, ['status', '--change', name, '--json'])).targetSource).toBeUndefined();
   });
 
-  it.skipIf(process.platform === 'win32')('rejects a linked Build snapshot before reading it', async () => {
+  it('rejects a linked Build snapshot before reading it', async context => {
+    if (process.platform === 'win32') return context.skip();
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
     await run(root, ['candidate', 'init', '--from', 'current']);
