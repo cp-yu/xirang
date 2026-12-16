@@ -1,0 +1,30 @@
+---
+entity: element-declaration
+identity: task-decomposition
+kind: element
+parent: apply
+title: Task Decomposition
+definition: Task Decomposition 是 Apply 按需安排与细化目标和修正的实施纪律。它使每项待做工作有可检查的完成边界，区分实际验证与进度标记；不预定执行主体、调度方式或具体实现方法。
+---
+
+## MODIFIED Sections
+
+### Section: 任务执行失败处理
+
+验证失败或缺少必要证据时，Apply SHALL 保持相应目标或修正待办。先查明实际失败或缺证的原因，按需诊断、修正和补证，只有实现与适用证据充分后才更新为完成。
+
+补充上下文时，Apply SHALL 使用 Change artifacts、formal Contracts、Semantic Model navigation 与当前 code evidence；MUST NOT 读取或要求 code-map，也 MUST NOT 使用已移除的 query navigation options。
+
+- **目标或验证方向不明确**
+  - Apply 发现目标含糊
+  - SHALL 先读取 proposal、design、目标语义、相关正式 Contract 与项目代码；使用 `xirang arch impact` 和针对性 `xirang arch query --contract` 查明语义，不因首次模糊立即询问用户
+
+- **项目上下文不足**
+  - Apply 无法找到相关现有代码或测试
+  - SHALL 获取实现证据，将探索转为当前目标的可验证步骤，不从模型猜 code paths
+
+### Section: 实施目标与验证方向
+
+Apply SHALL 结合目标语义、计划、项目约束和代码证据安排文件、顺序与实际验证。优先处理可推进的待办修正，再继续普通目标。安排目标时遵守用户明确要求的次序，无指定次序时依据实际依赖选择。每个未跳过的目标以所引承诺及 Verify 确定完成边界。修正未附 Contract 或 Verify 时，以适用承诺和实际故障确定验证范围。
+
+修改实现或调整测试前，Apply SHALL 对照目标承诺与现状，从受影响行为追到负责的实现机制与责任边界，识别依赖、须保持的行为、独立与组合失效方式。按风险核对已有证据及缺口，选择局部验证和必要的入口组合验证，覆盖入口独有策略。依共享测试质量指导处置受影响的测试，以能暴露行为失守的结果判断是否达成。

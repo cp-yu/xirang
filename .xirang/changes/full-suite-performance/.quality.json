@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+    "branchName": "full-suite-performance",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "full-suite-performance",
+  "reviews": [],
+  "opt": null
+}
