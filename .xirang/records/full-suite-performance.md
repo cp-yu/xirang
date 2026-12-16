@@ -1,6 +1,6 @@
 ---
-change: full-suite-performance
 entity: confirmed-design-record
+change: full-suite-performance
 semanticModelFingerprint: f067973543060e00e36d4abd1d9cfa43bca2438b6235c4ef889677fbdf7ee880
 ---
 schemaVersion: 4
@@ -436,6 +436,12 @@ entries:
     decision: accepted
     content: |
       用户在 Propose 确认 A：本次一并局部重构 delivery-validation，保留 identity 和层级位置，改为 capability-specification 及 4+N，承载本仓 Vitest 功能分组、分档执行、构建准备与结果判定，不把本仓命令和并发要求写进通用 Apply 指导。保留现行 Nix 和跨平台交付保证，移除已退役的 identity audit 要求（ea593deed 已清除工作流死引用）。不改 Nix 构建，不安排执行 CI。
+  - identity: ordinary-update-per-file
+    nature: normative
+    decision: accepted
+    content: |
+      用户在 Apply 复审中选择 A：普通 update 按文件刷新，只写实际漂移或缺失的受管文件，不因同一工具其他文件需要修复而重写已同步文件。--force 仍刷新全部适用文件。适用工具、所有权、用户设置保护、清理和项目共享指导的规则不变。
+      Pi 仅 Apply 文件漂移，其余文件完全正确，但角色目录没有写权限。普通 update 修复 Apply，不重写 Reviewer 等已同步的角色文件，成功并提示重启；不因这些文件所在目录不可写而失败。
 structure:
   elements:
     - identity: delivery-validation
