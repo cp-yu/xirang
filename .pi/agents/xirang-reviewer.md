@@ -2,7 +2,7 @@
 name: xirang-reviewer
 description: "Send the project root, Change name and assignmentId of the Review Context you created. Include any additional context the Reviewer needs."
 metadata:
-  generatedBy: "0.3.0"
+  generatedBy: "0.3.1"
   xirangAgent: "xirang-reviewer"
 ---
 

@@ -3,7 +3,7 @@ name: xirang-optimizer
 description: "For a new assignment, send only the project root, Change name and assignmentId of the Opt Context you created. To resume interrupted work, send the same details and explicitly request resumption. Pi callers: run foreground and omit timeoutMs/maxRuntimeMs."
 tools: "read, grep, find, bash, write, edit"
 metadata:
-  generatedBy: "0.3.0"
+  generatedBy: "0.3.1"
   xirangAgent: "xirang-optimizer"
 ---
 
