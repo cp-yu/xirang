@@ -17,7 +17,7 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 
 四分区差量的 Definition、Guidance、Template SHALL 从 semantic-delta 制品的写作指导源文件投影到项目根 `.xirang/references/artifacts/semantic-delta.md`，文件名与工作面入口一致，Windows、macOS、Linux 上均可按项目根定位。
 
-内置 reference SHALL 唯一物化于项目根 `.xirang/references/<组>/<名>.md`，源文件为安装包内 `guidance/references/<组>/<名>.md`，两者一一对应；各工具 skill 目录不保存副本。内置文件按组放在对应子目录，目录名不证明其中每个文件都归 Xirang 管理，文件名不带 `xirang-` 前缀；名称与所在组及职责一致，而不是沿用旧文件名。reference 按 Agent 当下正在做的事组织：阶段专属内容按阶段分组，跨阶段内容按动作分组，共 40 份：
+内置 reference SHALL 唯一物化于项目根 `.xirang/references/<组>/<名>.md`，源文件为安装包内 `guidance/references/<组>/<名>.md`，两者一一对应；各工具 skill 目录不保存副本。内置文件按组放在对应子目录，目录名不证明其中每个文件都归 Xirang 管理，文件名不带 `xirang-` 前缀；名称与所在组及职责一致，而不是沿用旧文件名。reference 按 Agent 当下正在做的事组织：阶段专属内容按阶段分组，跨阶段内容按动作分组，共 39 份：
 
 | 组 | reference |
 |---|---|
@@ -29,13 +29,14 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 | `build/` | authoring、review、promotion |
 | `snack/` | reconcile |
 | `apply/` | implementation、output |
-| `quality/` | review、review-findings、reach、open-ended-reach、reassessment、opt-reassessment、optimization、cli |
+| `quality/` | review、review-findings、reassessment、opt-reassessment、optimization、cli |
 | `testing/` | test-quality |
 | `debugging/` | diagnosis |
 | `implementation/` | coding、code-retirement、external-systems |
 | `experiments/` | routing |
 | `archive/` | abandon |
 | `configuration/` | use、edit |
+| `cli/` | use |
 
 生成入口标明 project-root file，以项目根解析路径；skill、内部 Agent 制品、reference 与共享片段中的引用使用 POSIX 记法的 `.xirang/references/<组>/<名>.md`，物理定位经 Node.js path API 完成，Windows、macOS、Linux 上交付相同的子目录结构。内容与规范生成源一致，同一完整规则只在一个位置维护。
 
@@ -52,22 +53,20 @@ definition: 共享 Reference 交付是息壤完整专项指导的项目级交付
 `implementation/external-systems.md` SHALL 承载设计、实现或验证依赖项目控制之外系统（网站、第三方 API、浏览器或设备）的行为时的指导，由 Explore、Propose、Apply 与 Reviewer 共用。其唯一加载入口是 common 公共基础按需入口中的一行（Trigger：Design, implement or verify behavior that depends on an external system），各阶段 skill 与 `apply/implementation.md` 不另设触发；它与 common 的其他公共参考一同交付，不依赖是否安装某个阶段。内容包括：
 
 - 设计前摸清事实：确认依赖该系统的设计前，在真实环境实际走完整流程，记录页面或状态、跳转、实现要依赖的结构与网络请求；把 DOM、响应等真实样本保存在 Git 之外，并在设计记录或 Design Summary 中写明路径；未能观察到的状态列为明确未知项，写明 Apply 的处理方式：真实遇到时再采集，或保守地转交用户。
-- 夹具：夹具只验证给定已观察外部状态时项目自己控制的决定；由已采集的真实样本构造并在提交前脱敏，不凭猜测构造；不为无人观察到的外部行为（如设想的时序）构造夹具，按 open-ended coverage 设界。
+- 夹具：夹具只验证给定已观察外部状态时项目自己控制的决定；由已采集的真实样本构造并在提交前脱敏，不凭猜测构造；不为无人观察到的外部行为（如设想的时序）构造夹具，未能观测的行为列为证据缺口。
 - 真实环境证据：关键路径保证依赖外部系统时，在真实环境验证，夹具结果不能替代；证据绑定其取得时的 commit 并存放在 Git 之外，因为真实日志可能含账号数据。只有需要用户本人身份、凭证或亲自在场的步骤才请用户配合，并一次提出，其余检查由 Agent 自行运行；取不到证据时报告证据缺口，不以夹具代替。
 
-`implementation/coding.md` SHALL 承载 Apply、Reviewer 与 Optimizer 共用的编码规则，在实现、审查或优化代码前读取：保证检查（从契约出发的行为检查标准）与代码设计（优先删除、标准库、平台原生能力、已安装依赖与直接表达；职责与控制流清晰、改动易局部化；各部分内聚，部分之间的必要依赖经显式、最小的共享机制，而非重复实现或分散修改同一代码；不强行拆开相互依赖的部分；只为当前实现的具体收益增加结构）。可测性、mock 边界与测试拆分只由 `testing/test-quality.md` 承载，不在此重复。
-
-`quality/open-ended-reach.md` SHALL 承载开放式保证边界的判据，由 Propose 与 `implementation/coding.md` 的保证检查引用，各自只追加本处的处理动作；它不放入可被项目 reach 配置整份替换的 `quality/reach.md`。
+`implementation/coding.md` SHALL 承载 Apply、Reviewer 与 Optimizer 共用的编码规则，在实现、审查或优化代码前读取：保证检查（按目标模型确定实现义务，按保证性质、项目验证要求和风险取证）与代码设计（优先删除、标准库、平台原生能力、已安装依赖与直接表达；职责与控制流清晰、改动易局部化；各部分内聚，部分之间的必要依赖经显式、最小的共享机制，而非重复实现或分散修改同一代码；不强行拆开相互依赖的部分；只为当前实现的具体收益增加结构）。可测性、mock 边界与测试拆分只由 `testing/test-quality.md` 承载，不在此重复。
 
 `experiments/routing.md` SHALL 承载主 Agent 的实验路由：需要用户实时参与的实验由主 Agent 亲自执行，输出无论大小写入文件、只读取并报告所需摘要；其余需要反复尝试或产生大量输出的实验委派 Experimenter，只取回结论与证据路径。Explore 与 Apply 在需要实验时读取。
 
 `configuration/use.md` SHALL 承载写制品时的配置规则：proseLanguage 作用于新写或改写的自然语言并保留 canonical tokens、业务规格四个固定英文标题与 MODIFIED Section 的原标题；配置与指导不写入制品，除非它们独立描述目标的预期语义；复用已知的全局 context。制品 `.before` 内容由 `artifacts/<id>.md` 中的读取指令取得。
 
-默认结构分解指导 SHALL 交付为 `.xirang/references/model/decomposition.md`，可通过默认 decomposition 值解析读取，按领域概念、能力或用户目标形成任意深度结构，区分有语义边界的 Perspective 与仅呈现的 View，使用类型化 Relationships 表达跨视角联系，在 Kind 不足时扩展元模型；不限制 C4 或固定层数。用户显式项目方法优先，框架身份、父子精化、MECE、广度优先与确认纪律由共享语义写作/工作流承担。本项目方法保留 semantic-objects/realization 及 realization-process/collaboration-structure 维度，项目专属划分不成为所有项目默认要求。
+默认结构分解指导 SHALL 交付为 `.xirang/references/model/decomposition.md`，可通过默认 decomposition 值解析读取，按领域概念、能力或用户目标按项目需要逐层精化结构，区分有语义边界的 Perspective 与仅呈现的 View，使用类型化 Relationships 表达跨视角联系，在 Kind 不足时扩展元模型；不限制 C4 或固定层数。用户显式项目方法优先，框架身份、父子精化、MECE、广度优先与确认纪律由共享语义写作/工作流承担。本项目方法保留 semantic-objects/realization 及 realization-process/collaboration-structure 维度，项目专属划分不成为所有项目默认要求。
 
-`quality/reach.md`、`quality/reassessment.md` 与 `quality/opt-reassessment.md` SHALL 作为三份独立的公共默认文件交付，未安装工具时同样可用。各项可用项目指定的文件整份替代。默认范围按用户或受支持环境在无意破坏程序时能现实产生的情况判断，后果越严重越关注较少见的现实变化。空、边界、非法输入和重复或重排操作给出正确结果或清楚错误；常见的文件缺失、不可读、写入失败、网络错误与运行中断留下正确或可恢复的状态及清楚错误；可能丢失或损坏用户数据、泄露机密或破坏无关工作时也处理较少见但现实的变化。主动核查深度由共享 Guarantee check 与适用的项目要求决定。两份复审文件分别承载修正和保留优化的复审策略，不因一处定制改变另一处。
+`quality/reassessment.md` 与 `quality/opt-reassessment.md` SHALL 作为两份独立的公共默认文件交付，未安装工具时同样可用。各项可用项目指定的文件整份替代。两份复审文件分别承载修正和保留优化的复审策略，不因一处定制改变另一处。
 
-update SHALL 按以下显式相对名清理受管旧指导：`apply/partial-review.md`、`apply/repeated-failure.md`、`quality/correction-review.md`、`quality/optimization-failure.md`、`quality/recovery.md`、`quality/seal.md`、`quality/wording-clarification.md`。以受管标记或已登记版本内容核实所有权；未确认归属的同名文件、同目录的用户材料及自定义指导原样保留。
+update SHALL 按以下显式相对名清理受管旧指导：`apply/partial-review.md`、`apply/repeated-failure.md`、`quality/correction-review.md`、`quality/optimization-failure.md`、`quality/recovery.md`、`quality/reach.md`、`quality/open-ended-reach.md`、`quality/seal.md`、`quality/wording-clarification.md`。以受管标记或已登记版本内容核实所有权；未确认归属的同名文件、同目录的用户材料及自定义指导原样保留。
 
 指导 SHALL 按实际工作需要读取，当前有效可用时复用，换项目、正文丢失或指导变化时重读；common 不预加载全部 references。业务规格写作前加载完整标准，Apply 仅消费 Contract 时不额外加载 4+N 编写规则。
 
@@ -89,7 +88,7 @@ update SHALL 按以下显式相对名清理受管旧指导：`apply/partial-revi
 
 写入前 SHALL 校验全部 reference 文件名全局唯一及内容工具中立。文件名冲突须报告文件与来源且不写入；包含需专门转换的工具语法时报告 reference 与匹配内容，不写入该 reference。未登记用户文件保持原样，受管前缀本身不证明可删除。
 
-提交说明由 `git.commitGuide` 指定；未配置时没有附加格式要求，不可用时按项目配置读取规则告警并按未配置处理。配置选中的分解、保证范围或复审指导无效或不可读时报告具体缺口，停止依赖该项的工作，不以另一份指导代替。
+提交说明由 `git.commitGuide` 指定；未配置时没有附加格式要求，不可用时按项目配置读取规则告警并按未配置处理。配置选中的分解或复审指导无效或不可读时报告具体缺口，停止依赖该项的工作，不以另一份指导代替。
 
 ### Section: Key Acceptance Cases
 
@@ -105,7 +104,7 @@ update SHALL 按以下显式相对名清理受管旧指导：`apply/partial-revi
 
 #### Acceptance Case: 默认和用户分解方法
 
-默认方法文件可读并支持任意深度语义精化；配置其他合法方法路径时入口读取该路径，不用默认内容覆盖。
+默认方法文件可读并支持按项目需要逐层精化；配置其他合法方法路径时入口读取该路径，不用默认内容覆盖。
 
 #### Acceptance Case: 配置修改按需入口
 
@@ -129,9 +128,9 @@ Explore 按需读取使用和写入指导。Propose、Build 在需要选择或�
 
 #### Acceptance Case: 按组子目录交付
 
-至少配置一种 Agent 工具时，setup 或 update 交付表中全部 40 份分组 reference。Propose 从 `propose/drafting.md` 取得起草指导，四分区差量写作从 `artifacts/semantic-delta.md` 取得。`.xirang/references/` 顶层不生成平铺受管文件。Windows 与 POSIX 上得到相同的组目录与文件名，正文引用均为 POSIX 记法。
+至少配置一种 Agent 工具时，setup 或 update 交付表中全部 39 份分组 reference。Propose 从 `propose/drafting.md` 取得起草指导，四分区差量写作从 `artifacts/semantic-delta.md` 取得。`.xirang/references/` 顶层不生成平铺受管文件。Windows 与 POSIX 上得到相同的组目录与文件名，正文引用均为 POSIX 记法。
 
-`xirang setup --tools none` 交付 19 份公共参考，含默认分解方法、三份独立默认指导、`implementation/external-systems.md` 与 `configuration/use.md`。在没有自定义的项目上，配置检查能读到所有默认文件；不安装工具 skill 或 `quality/review.md` 等阶段专属参考。无工具工作区的 update 不扩展到阶段指导。
+`xirang setup --tools none` 交付 19 份公共参考，含 `cli/use.md`、默认分解方法、两份独立复审指导、`implementation/external-systems.md` 与 `configuration/use.md`。在没有自定义的项目上，配置检查能读到所有默认文件；不安装工具 skill 或 `quality/review.md` 等阶段专属参考。无工具工作区的 update 不扩展到阶段指导。
 
 #### Acceptance Case: 旧平铺文件清理
 
@@ -182,3 +181,7 @@ Explore 按需读取使用和写入指导。Propose、Build 在需要选择或�
 #### Acceptance Case: 配置未指定提交格式
 
 项目未设置 `git.commitGuide`，Apply、Optimizer 与交付后的 Archive 均能按实际改动编写简洁说明。指导文件不可读时报告告警，不寻找内置模板。
+
+#### Acceptance Case: 指导退役与用户文件同在
+
+Windows 与 POSIX 项目中，`quality/reach.md` 与 `quality/open-ended-reach.md` 带托管标记，另有用户自定义 `docs/custom.md`。update 清理两个登记的受管文件，保留用户文件与配置原件；若其中一个同名文件缺少受管依据，则保留它。新装和更新后的工作面均不交付或依赖这两份指导。

@@ -23,7 +23,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 读取 SHALL 优先 `.xirang/config.yaml`，缺失时选用 `.xirang/config.yml`，不合并；Windows、macOS、Linux 通过平台路径解析定位。每次 CLI 查询读取当前磁盘内容。字段独立校验，合法值经共享管线归一化，消费者不重解 raw YAML。解析层 schema 可省略；有效值为非空合法字符串。
 
-新配置功能性默认值 SHALL 为 schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、reach、reassessment、optReassessment、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值。不按版本转换或改写配置。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
+新配置功能性默认值 SHALL 为 schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、reassessment、optReassessment、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值。不按版本转换或改写配置。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
 
 #### 只读配置校验
 
@@ -37,7 +37,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 context SHALL 为不超过 50KB 的字符串，原样保留换行、Markdown、URL、<、>、& 和引号；JSON 转义不改变解码内容。Agent 加载 common（或内部角色读取其内联的公共基础）后通过 `xirang config project --select context` 获取并读取背景。同 Agent、同项目、内容仍可用且未变时复用；切换项目、上下文丢失或自行修改相关配置后重读。用户外部编辑不触发文件监听或 session 自动刷新。缺失 context 不生成背景义务，重新读取核对不证明自然语言规则已执行。
 
-extensions SHALL 为有序列表，每项是内置扩展名或指向扩展目录的绝对路径或项目根相对路径；顺序决定同一 hook 点的拼接顺序。加载不读取扩展目录内容；扩展名、目录与 `extension.yaml` 的有效性由 check 与 hook 读取检查。普通加载、核心字段选择和 update 的项目配置检查 SHALL 只读取项目配置；扩展损坏不阻断核心查询。显式查询扩展字段、请求完整配置投影或运行 config check 时，SHALL 按已启用扩展声明确认命名空间归属；未声明或已退役的字段不作为扩展配置返回。以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。
+extensions SHALL 为有序列表，每项是内置扩展名或指向扩展目录的绝对路径或项目根相对路径；顺序决定同一 hook 点的拼接顺序。加载不读取扩展目录内容；扩展名、目录与 `extension.yaml` 的有效性由 check 与 hook 读取检查。普通加载、核心字段选择和 update 的项目配置检查 SHALL 只读取项目配置；扩展损坏不阻断核心查询。显式查询扩展字段、请求完整配置投影或运行 config check 时，SHALL 按已启用扩展声明确认命名空间归属；扩展配置只返回已声明且不属于框架保留名称的字段。以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。
 
 hooks SHALL 为 hook 点名到非空字符串数组的映射，内容、Markdown 与换行原样保留，多行内容不拆分。合法键来自 hook 表，不按路径或名称模式推断；每个未知键单独告警并列出合法点，同一进程同一警告只交付一次。hooks 内容是内置指导之外的附加要求，不替代它们，排在已启用扩展的内容之后。
 
@@ -45,12 +45,11 @@ proseLanguage/context 作用于所有适用制品；hooks 内容只在其 hook �
 
 #### 指导与 Git 配置
 
-decomposition、reach、reassessment 与 optReassessment SHALL 各为指向指导文件的非空路径，只接受绝对路径（含 Windows 盘符路径）或项目根相对路径，不接受内联文本；不含路径分隔符的值也按项目根相对路径解析，不再映射到 `.xirang/references/` 下的裸名称。单个字段缺失时使用该字段的默认文件：
+decomposition、reassessment 与 optReassessment SHALL 各为指向指导文件的非空路径，只接受绝对路径（含 Windows 盘符路径）或项目根相对路径，不接受内联文本；不含路径分隔符的值也按项目根相对路径解析，不再映射到 `.xirang/references/` 下的裸名称。单个字段缺失时使用该字段的默认文件：
 
 | 字段 | 默认路径 | 使用位置 |
 |---|---|---|
 | `decomposition` | `.xirang/references/model/decomposition.md` | 形成或重组层级 |
-| `reach` | `.xirang/references/quality/reach.md` | 确定适用范围及检查严格程度 |
 | `reassessment` | `.xirang/references/quality/reassessment.md` | 主 Agent 判断整轮修正后的复审 |
 | `optReassessment` | `.xirang/references/quality/opt-reassessment.md` | 主 Agent 判断累计保留优化的复审 |
 
@@ -76,7 +75,7 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 | hooks 数组含非字符串或空字符串 | 告警并只保留有效非空字符串 |
 | hooks 含 hook 表之外的键 | 对每项告警并省略，不阻断其他合法点 |
 | extensions 不是列表或某项不是非空字符串 | 告警并省略该项，保留其他扩展 |
-| decomposition、reach、reassessment 或 optReassessment 非字符串、空串，或项目根相对路径含反斜杠或 `..` 路径段 | 告警并省略，不回退默认文件；其他字段可用 |
+| decomposition、reassessment 或 optReassessment 非字符串、空串，或项目根相对路径含反斜杠或 `..` 路径段 | 告警并省略，不回退默认文件；其他字段可用 |
 | git.commitGuide 为空串或非字符串 | 告警并省略，按未配置处理 |
 | git.isolation 非法 | 告警并回退 ask |
 | merge.strategy 非法或 branch.deleteAfterArchive 非布尔 | 分别告警并回退 no-ff 或 false |
@@ -122,7 +121,7 @@ decomposition 为 .pi/skills/xirang-project-decomposition/SKILL.md 时原样保�
 
 #### Acceptance Case: 非法分解路径
 
-decomposition 为含 .. 穿越的项目根相对路径时告警并省略，不隐式注入默认文件；缺失字段则使用默认文件；reach 缺失时使用 .xirang/references/quality/reach.md。
+decomposition 为含 .. 穿越的项目根相对路径时告警并省略，不隐式注入默认文件；缺失字段则使用默认文件。
 
 #### Acceptance Case: Git 混合默认与非法值
 
@@ -154,7 +153,7 @@ stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作�
 
 #### Acceptance Case: 缺省与独立覆盖
 
-项目只配置 `optReassessment: docs/opt review.md`。加载保留该路径，`reassessment` 仍为 `.xirang/references/quality/reassessment.md`，`reach` 仍为 `.xirang/references/quality/reach.md`。修改普通修正策略不改变优化后指导。
+项目只配置 `optReassessment: docs/opt review.md`。加载保留该路径，`reassessment` 仍为 `.xirang/references/quality/reassessment.md`。修改普通修正策略不改变优化后指导。
 
 #### Acceptance Case: 两类复审路径跨平台
 
@@ -167,3 +166,7 @@ stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作�
 #### Acceptance Case: 不兼容字段与可用值并存
 
 项目配置含 `configVersion: 3` 和合法的 `proseLanguage: 中文`。正常加载保留有效语言并告警，check 报错。两条诊断各自提示 Agent 主动询问尚未决定的处理方式；CLI 不交互、不删除该键。
+
+#### Acceptance Case: 非框架字段不产生指导路径
+
+项目存在 `reach: docs/custom.md`，且没有已启用的同名扩展。按普通非框架字段处理；有效配置中没有该指导项或默认路径，路径不参与框架指导校验。其他有效选项仍可用，读取不改写配置。

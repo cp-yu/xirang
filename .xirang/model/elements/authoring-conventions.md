@@ -120,6 +120,8 @@ CLI 命名指导 SHALL 优先采用动作明确的顶层命令；具有内聚生
 
 Contract SHALL 只写宿主 Element 在自身层级的职责、保证、约束与行为。Scope 写本 Element 的职责边界，Non-goals 只澄清必要职责排除，不罗列所有不负责的事情；整个 Change 范围属于 proposal，实现取舍与影响设计理解的理由属于 design。
 
+Agent SHALL 按用户意图和适用项目要求确定每项承诺的范围与强度，检查措辞在实际使用及极限情形下产生的义务。合理补全使意图成立所需的细节。不同读法会产生实质不同的义务时，写清有依据的预期边界；仍需取舍时交用户决定。边界的表达取决于实际分歧，不要求统一设置数值上限或逐项列举适用范围。
+
 SHALL 直接写条件、行为和结果，删除不增加含义的解释。
 
 同层同一规则 SHALL 集中表达，其他位置补充不同信息：Scope 不复述完整管线，Business Logic 讲机制，异常部分补异常条件与结果，说明性例子用于对话，不放在规则正文；验收案例仅在 Key Acceptance Cases 中，由适用机制推出并具有信息增量（用户确认的例子、歧义规则的一种读法、关键路径或边界值），不换措辞重复正文。父子 Contract 在不同抽象层级的必要覆盖保持完整，不为去重使父级依赖 children 才能理解承诺。
@@ -158,3 +160,7 @@ pi-native-markdown-preview 的“自研 HTTP 预览服务”是实现方案排�
 #### Acceptance Case: 迁移职责后查找仍陈述旧要求的 Contract
 
 失败后的增量复审改由 Reviewer 自行重读失败提交到 HEAD 的差异。起草时，Agent 除修改 `quality-orchestration` 中该流程的 Section 外，还查到 `agent-prompt-guidance` 未改动的 Section「修正审查 reference」与 `references-home` 的 Business Logic 仍要求协调者在续用消息里交代检查方法，一并修订为：协调者只发送失败 findings 与所在提交，Reviewer 自行重读差异并判断修正结果。首次送审前，目标模型中不再同时存在两份相反的要求。
+
+#### Acceptance Case: 逐层精化与指定深度
+
+仅要求层级能按项目需要精化时，写明按需精化，不从中推出支持无限深度。若项目明确要求支持 10000 层，完整保留该承诺，不能因使用罕见而自行降低。

@@ -11,7 +11,7 @@ definition: Semantic Model 是项目用户意图的完整结构化规范表达�
 
 ### Section: 完整表达项目语义
 
-Semantic Model SHALL 在可扩展 Metamodel 约束下，以任意深度的 Hierarchical Elements、显式 Relationships 与 Views 完整表达项目用户意图。
+Semantic Model SHALL 在可扩展 Metamodel 约束下，以按项目需要逐层精化的 Hierarchical Elements、显式 Relationships 与 Views 完整表达项目用户意图。
 
 - **Agent 理解项目**
 
