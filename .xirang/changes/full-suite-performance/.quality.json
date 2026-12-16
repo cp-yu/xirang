@@ -211,6 +211,57 @@
           "recommendation": "建议退回修正，优先处理 G13 假成功和精确选集，再恢复 G12 的编辑器可选性、G5 的独立诊断和 G7 的工具级失败处理。保留已证实的默认提速结论及资源代价；不要据此跳过修正后的局部反例核实。未运行任何 CI、全量或 Sol 对照。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "full-suite-performance",
+        "changeInstanceId": "cb3ac826-ee86-4a21-84a7-d9d9e2738198",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+          "branchName": "full-suite-performance",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "610a7075c6ca4ab2091e872e50d92f7e386b9b10",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "evidence/corrections/README.md",
+              "commit": "32e6a217f48e1b92e1ee4aefaaa2804088b3dadf",
+              "description": "原反例与相邻情形、真实 adapter、部分交付和两个受影响组；脚本、退出和分项日志同目录。"
+            },
+            {
+              "path": "evidence/corrected-full/README.md",
+              "commit": "32e6a217f48e1b92e1ee4aefaaa2804088b3dadf",
+              "description": "修正后真实隔离全量、进程树、覆盖清单与交叉验证，提交后只更改任务与 Quality。"
+            },
+            {
+              "path": "evidence/g1/README.md",
+              "commit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+              "description": "同口径 G1 基线。"
+            }
+          ],
+          "gaps": [
+            "WSL2 单次样本，Windows 两例跳过，未验证真实 Windows、watch/UI/coverage 全流程，不推断长期稳定性或小幅变化的因果。未授权 CI。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "R1–R4：G13 位置与名称交集及精确分档、G12 原生与显式 adapter、G5 冲突诊断、G6/G7 工具局部失败与生效提示；对 G2/G14 的组合影响",
+          "basis": "对照首轮受审提交 2a38c008c9b56a901ff19ec2c0a42d1152d25c9e、原意见和当前提交判断原反例、相关入口与新回归。核实实际规格与跳过/异常退出、检查与交付分离、未知点名与配置归属边界、设置保护与真实发布失败/清理和重跑；复核修正后全量的覆盖及性能结论适用性。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "受审 HEAD 610a7075c6ca4ab2091e872e50d92f7e386b9b10，起点 cb47df42d41babd7fec0e0648bbb0cfe5acc17f8。对照首轮意见 2a38c008c9b56a901ff19ec2c0a42d1152d25c9e：原反例均得到针对性修正，R2 可接受；R1、R3、R4 在相邻组合中还不完整。以下探针日志均在 Exchange 2，环境与命令见 notes.md。\n\nR1 / G13 — delivery-validation / Business Logic、Edge Cases and Exception Handling，设计 2。scripts/run-tests.mjs:17–36,38–84 以各档精确规格执行并核对模块，按祖先位置与名称求交。独立副本 probe[1] 跨档两个位置各通过一例，:5 与第 12 行的名称交集为空时退出 1（mixed.log、empty-line.log）。evidence/corrections/{verify.sh,out.txt,grouped.log,both.log,suite.log,heavy-kill.log} 还支持组交集、同文件多行、父 suite 及轻档通过后重档断言失败、exit(0)、SIGKILL 均不会假成功。原假绿和路径误作 glob 已解决。\n尚有平台条件遗漏：Linux 下选 test/integration/archive-workflow.test.ts -t 'keeps an unresolved Windows junction' 正确跳过；文件加 :245，命中同一用例却实际执行，因 SystemRoot 未定义而退出 1（plain-skip.log、line-skip.log）。原生同样失败（native-line.log）。Vitest 3.2.4 的 @vitest/runner/dist/chunk-hooks.js:1019–1033 将命中位置或父 suite 的任务改回 run，覆盖 test/integration/archive-workflow.test.ts:245–253 的 skipIf，遂到达仅 Windows 可用的 44–50 行。若只要求复现原生筛选，分档器做到了；但 tasks.md:114 明列“保留合法平台跳过”，该组合仍不满足。不是本次引入的 Vitest 行为，也不是空集误报。现有 skipped.log 只有名称，不会发现此问题。\n\nR2 / G12 — delivery-validation / Scope and Non-goals、Business Logic、Key Acceptance Cases，设计 2、8。package.json:54–61、scripts/run-tests.mjs:13–21、test/integration/nvim-writeback.test.ts:21–28 使原生缺命令仅在 ENOENT 时跳过，test:nvim 则必须实跑。evidence/corrections/{native-no-editor,explicit-no-editor,adapter}.log 分别为一跳过、ENOENT 失败、真实 headless 一通过。通用 CLI 管道仍在 test/core/expected-model-writeback.test.ts:80–113；Windows 选项仍在 .github/workflows/windows.yml:58–59,73–79。首轮缺编辑器回归已解决。未据此推断 Windows 或长驻 watch、UI、coverage 已实跑。\n\nR3 / G5 — config-command / Business Logic、Edge Cases and Exception Handling，extension-mechanism / Business Logic，设计 4。src/core/hooks/manifest.ts:33–56 与 src/core/hooks/load.ts:14–47 保留各目录，冲突名不进入 namespaces；loadHooks 在输出前拒绝，完整检查继续。test/integration/hooks-command.test.ts:119–168 和 fault.log、check.log 证实同名两目录均缺文件时两路径均报，同目录重复有原位置且不重复报告文件，冲突值与内联指导均未交付。首轮丢弃整个冲突组已解决。\n仍漏一类独立问题：两个 A，one 声明 bad.point: one-missing.md，two 声明 apply.before: two-missing.md。config check --json 报冲突、未知点和 two 的缺文件，不报 one 的缺文件；只改点名为 apply.before 后两文件均报（check.mjs、check.log）。src/core/hooks/load.ts:20–31 在同一 try 中先 assertHookName，抛错便不检查已有明确路径。按 config-command / Business Logic“汇总所有可独立检查的问题”，点名合法性与已解析路径可读性可分别判定。这是首轮未单列的检查缺口，不是新出现的冲突值泄露。\n配置归属另论：单独合法唯一的 Bad 带未知点，Bad.mode 仍可查询而检查与 hook 失败（fault.log、evidence/corrections/extra.log；src/core/project-config.ts:68–74,267–272、src/core/config-check.ts:9–18）。按 project-config-loading / Business Logic“完整有效性由 check 与 hook 读取按各自范围检查”“合法且唯一确认的声明名”，我接受名称归属独立于点名有效性。若把 extension-mechanism 的“共用…声明校验”解作必须连全部点名有效才拥有根，则当前仍不符；建议在语义中单独明确，不把这一歧义当作已证实的配置错误。\n\nR4 / G6、G7 — workspace-init-update / Edge Cases and Exception Handling、workspace-update / Business Logic 与 Edge Cases and Exception Handling、internal-subagent-generation / 生成中断与设置损坏，设计 5。src/core/templates/sync-engine.ts:634–708,748–772 将已发现工具的漂移检查放进各自的错误边界；src/core/update.ts:86–96、src/core/setup.ts:462–470 在汇报其他工具失败前给出重启提示。test/core/workflow-installation.test.ts:816–841、evidence/corrections/{groups.log,extra.log} 覆盖损坏 Codex 且 Pi 漂移时普通和强制更新、用户设置保护、部分 setup 与重跑。独立 chmod 只读 Codex 目标目录后，实际临时写入 EACCES，Pi 修复并提示，Codex 原件和旧共享指导仍在，无临时残留；恢复后只补写 Codex 并清理，再跑静默（fault.log）。首轮跨工具阻断及漏提示已修复，G6 项目共享与批次清理门禁仍成立。\n仍有完成刷新却永不提示的路径。仅装 Pi，修改受管 Apply 正文，令其旧 references/apply-step-3-review.md 的父目录不可写。update --json 已恢复目标正文，随后 unlink EACCES，退出 1 只报 COMMAND_ERROR；恢复权限重跑只报 REFERENCES_RETIRED、正文未重写，再跑静默，三次均无 RESTART_REQUIRED（partial.mjs、partial.log）。src/core/templates/sync-engine.ts:429–446,678–718 在完整发布之后做工具本地清理，catch 将成功写入计数归零；src/core/update.ts:86–91 因而不知道已刷新。setup.ts:384–406,462–466 也只统计完全成功的工具。失败路径定位和恢复正确，但实际变更的生效提示丢失；另一成功工具会遮住这一点。这是首轮同一结果汇总问题的未完整修正。\n验证方法：test/core/update.test.ts:558–584 已不替换内部 FileSystemUtils，实际经过 src/utils/file-system.ts:212–225 的临时写入和 finally 清理，rename 失败是注入的，不能说是操作系统实际拒绝 rename。另按 tdd-checkpoints / Mock 边界约束强制“使用依赖注入模式将可 mock 的系统边界作为参数传入”，569–572 行仍直接 spy 全局 fs.rename 而非参数注入。系统边界选对了，注入方式仍有偏差。\n\nG2/G14 — delivery-validation / Business Logic、Edge Cases and Exception Handling，设计 1、2。scripts/test-suite.mjs:86–94,122–128、vitest.setup.ts:4–7 与首轮无差异，调度仍在执行前统一准备。git diff --name-only 32e6a217..HEAD -- ':!.xirang/changes/**' 为空；复核 corrected-full/evidence.sha256、与 G1 的工具依赖摘要、原始 pnpm.log、metrics.json、processes.json、samples.csv 和 git ls-tree（本委派 perf.txt）。32e6a217 实测仅一次 tsc、一次模板生成，根 worker 峰 8/4 且档间有零 worker 样本；默认 153 个互异文件加独立 adapter 恰覆盖 154 个文件，默认 1556+1317 通过、2 个 Windows 跳过，无编辑器进程。G1 133.055172 s → 39.620613 s，少 93.434559 s（70.22%）；整树 RSS/PSS 峰 1254.39/693.19 → 1759.04/1066.79 MiB，非自愿切换 3164 → 25844。认可同机单次默认套件明显提速，不代表断言等量、长期稳定或相对前次 40.738927 s 的小幅差异有因果意义。上述定向问题不推翻该次默认结果，默认全绿也不能证明这些组合。未执行 CI、全量、Sol、远程操作或归档。",
+          "recommendation": "建议继续局部修正，保留 R2、原反例已解决的结论和本次默认性能对照。优先让工具发布结果独立于后续清理成败，按真实已完成写入给出必要提示，不提前放行批次清理；用单工具清理失败及恢复核对。为平台专用用例保留不会被行号重置的运行时能力守卫，核对文件行、父 suite 行和名称交集。完整 config check 独立检查可解析路径与未知点，严格交付入口仍失败关闭；用仅改点名的对照复核。发布故障验证优先使用真实文件系统条件，保留模拟时按约定使用注入边界。未知点是否取消唯一名称归属只建议澄清，勿混同冲突身份。",
+          "subject": "R1–R4：G13 位置与名称交集及精确分档、G12 原生与显式 adapter、G5 冲突诊断、G6/G7 工具局部失败与生效提示；对 G2/G14 的组合影响"
+        }
+      }
     }
   ],
   "opt": null
