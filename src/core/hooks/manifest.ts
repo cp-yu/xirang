@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { isExtensionConfigKey, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../project-config-schema.js';
@@ -11,9 +11,17 @@ const schema = z.strictObject({
 export function extensionDirectory(root: string, ref: string) {
   return ref === 'git' ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
 }
+/** 身份比较前统一真实路径：macOS /var→/private/var、Windows 短名等别名不得拆分同一目录。 */
+function realDirectory(directory: string) {
+  try {
+    return realpathSync(directory);
+  } catch {
+    return directory;
+  }
+}
 export function readExtensionManifest(root: string, directory: string) {
   const manifest = schema.parse(parse(readFileSync(path.join(directory, 'extension.yaml'), 'utf8')));
-  const builtInGit = path.relative(extensionDirectory(root, 'git'), directory) === '';
+  const builtInGit = realDirectory(extensionDirectory(root, 'git')) === realDirectory(directory);
   if (builtInGit && manifest.name !== 'git') {
     throw new Error(`Built-in extension name mismatch: expected 'git', found '${manifest.name}'`);
   }
@@ -36,7 +44,7 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
   const errors: Error[] = [];
   const manifests = new Map<string, z.infer<typeof schema>>();
   for (const [index, ref] of refs.entries()) {
-    const directory = extensionDirectory(root, ref);
+    const directory = realDirectory(extensionDirectory(root, ref));
     const position = `extensions[${config?.[extensionPositions]?.[index] ?? index}] (${ref}: ${path.join(directory, 'extension.yaml')})`;
     try {
       const manifest = manifests.get(directory) ?? readExtensionManifest(root, directory);
