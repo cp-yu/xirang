@@ -11,18 +11,20 @@ async function scanHooks(root: string, only: string | undefined, config: HookCon
   if (only !== undefined) assertHookName(only);
   const points = hookPoints.filter(p => only === undefined || p.name === only);
   const sections = new Map(points.map(p => [p.name, [] as HookSection[]]));
-  const { extensions, declarations, namespaces, errors } = discoverExtensions(root, config);
+  const { extensions, manifests, namespaces, errors } = discoverExtensions(root, config);
   for (const error of errors) {
     onError(new Error(`${error.message}${only ? ' for hook ' + only : ''}. Inform the user.`, { cause: error }));
   }
-  for (const { directory, manifest: ext } of declarations) {
+  // Loading fails above on discovery errors. A workspace check still inspects
+  // each distinct directory, including both sides of an identity conflict.
+  for (const [directory, ext] of manifests) {
     for (const [name, file] of Object.entries(ext.hooks)) {
       try {
         assertHookName(name);
         const dest = sections.get(name);
         if (!dest) continue;
         const content = await readFile(path.resolve(directory, file), 'utf8');
-        if (content.trim()) dest.push({ source: ext.name, content });
+        if (namespaces.has(ext.name) && content.trim()) dest.push({ source: ext.name, content });
       } catch (error) {
         const filename = path.join(directory, 'extension.yaml');
         onError(new Error(`Cannot read extension ${ext.name} for hook ${only ?? name} (${filename}): ${(error as Error).message}. Inform the user.`, { cause: error }));

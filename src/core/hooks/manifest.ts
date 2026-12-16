@@ -29,16 +29,10 @@ export function readExtensionManifest(root: string, directory: string) {
 export const extensionPositions = Symbol('extensionPositions');
 type ExtensionConfig = { extensions?: readonly string[]; [extensionPositions]?: number[] };
 
-interface Declaration {
-  directory: string;
-  manifest: z.infer<typeof schema>;
-  positions: string[];
-}
-
 /** Determine ownership across the whole set before any knowledge or values are delivered. */
 export function discoverExtensions(root: string, config: ExtensionConfig | null) {
   const refs = config?.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
-  const owners = new Map<string, Declaration>();
+  const owners = new Map<string, string[]>();
   const errors: Error[] = [];
   const manifests = new Map<string, z.infer<typeof schema>>();
   for (const [index, ref] of refs.entries()) {
@@ -48,16 +42,16 @@ export function discoverExtensions(root: string, config: ExtensionConfig | null)
       const manifest = manifests.get(directory) ?? readExtensionManifest(root, directory);
       manifests.set(directory, manifest);
       const owner = owners.get(manifest.name);
-      if (owner) owner.positions.push(position);
-      else owners.set(manifest.name, { directory, manifest, positions: [position] });
+      if (owner) owner.push(position);
+      else owners.set(manifest.name, [position]);
     } catch (cause) {
       errors.push(new Error(`Cannot read extension ${position}: ${(cause as Error).message}`, { cause }));
     }
   }
-  for (const [name, owner] of owners) {
-    if (owner.positions.length === 1) continue;
-    errors.push(new Error(`Duplicate extension '${name}': ${owner.positions.join(', ')}`));
+  for (const [name, positions] of owners) {
+    if (positions.length === 1) continue;
+    errors.push(new Error(`Duplicate extension '${name}': ${positions.join(', ')}`));
     owners.delete(name);
   }
-  return { extensions: refs, declarations: [...owners.values()], namespaces: new Set(owners.keys()), errors };
+  return { extensions: refs, manifests, namespaces: new Set(owners.keys()), errors };
 }

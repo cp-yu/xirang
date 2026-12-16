@@ -139,17 +139,17 @@ it('rejects repeated identities in either order before delivering any hook or co
 });
 
 it('aggregates conflicts, missing declarations and each independently missing knowledge file', async () => {
-  await declare('one', 'A');
-  await declare('two', 'A');
+  for (const ref of ['one', 'two']) await declare(ref, 'A', { 'apply.before': 'missing.md' });
   await declare('three', 'B', { 'apply.before': 'policy.md', 'opt.before': 'opt.md' });
-  const text = await configure(['one', 'bad1', false, 'two', 'three', 'bad2'], { A: { Demo: 'quick' }, B: { Demo: 'strict' } });
+  const text = await configure(['one', 'bad1', false, 'two', 'three', 'bad2', './one'], { A: { Demo: 'quick' }, B: { Demo: 'strict' } });
   const result = await json(1, 'config', 'check');
   expect(result.data.effective).not.toHaveProperty('A');
   expect(result.data.effective.B).toEqual({ Demo: 'strict' });
   const errors = result.diagnostics.filter((d: { code: string }) => d.code === 'HOOK_WORKSPACE_UNREADABLE');
-  expect(errors).toHaveLength(5);
+  expect(errors).toHaveLength(7);
   const messages = errors.map((d: { message: string }) => d.message);
   expect(messages).toContainEqual(expect.stringMatching(/Duplicate extension 'A'.*extensions\[0\].*one.*extensions\[3\].*two/));
+  for (const name of ['one', 'two']) expect(messages).toContainEqual(expect.stringContaining(path.join(name, 'missing.md')));
   for (const name of ['bad1', 'bad2']) expect(messages).toContainEqual(expect.stringContaining(path.join(name, 'extension.yaml')));
   for (const name of ['policy.md', 'opt.md']) expect(messages).toContainEqual(expect.stringContaining(path.join('three', name)));
   expect(await fs.readFile(config, 'utf8')).toBe(text);
@@ -159,7 +159,7 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
   await installGitExtension(root);
   const git = path.join(root, '.xirang', 'extensions', 'git');
   const found = discoverExtensions(root, { extensions: ['git', git, './.xirang/extensions/git'] });
-  expect(found.declarations).toEqual([]);
+  expect(found.namespaces.has('git')).toBe(false);
   expect(found.errors[0].message).toMatch(/Duplicate extension 'git'.*extensions\[0\].*extensions\[1\].*extensions\[2\]/);
   await configure(['git', git], { git: { isolation: 'worktree' } });
   expect((await project()).git.isolation).toBe('worktree');
