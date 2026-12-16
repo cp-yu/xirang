@@ -369,6 +369,49 @@
           "subject": "R8–R9：setup 工具与配置双失败诊断、普通 update 按文件修复与强制刷新，及其对 G6/G7、R4/R7 和 G14 的影响"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 5,
+        "change": "full-suite-performance",
+        "changeInstanceId": "cb3ac826-ee86-4a21-84a7-d9d9e2738198",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+          "branchName": "full-suite-performance",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "f3f8593c56941100d4ee7ab9e3af2eb5c44e2582",
+        "role": "review",
+        "assignment": {
+          "references": [
+            3,
+            4
+          ],
+          "evidence": [
+            {
+              "path": "evidence/round4/README.md",
+              "commit": "3d7a2de2ec6385a03c604ff0e2885d44817105e8",
+              "description": "旧实现失败，最终 601 项组测、实际权限及独立双错、不同格式、受损设置、恢复与逐文件反例的脚本及日志。之后仅改任务与 Quality。"
+            }
+          ],
+          "gaps": [
+            "WSL2 非 root 本机；无 Windows 或 CI。此轮新增两例，受影响组已过；最终实现 G14 全量待本次复审处理后再测，07874a2aa 的 40.39 秒仅属于上版。不要为此重跑全量。",
+            "既有 setup.test.ts:616 的 2556 与 view.test.ts LSP 问题不在本轮修改行。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "R10/R11：受管角色的用户设置字节保护、生成正文截断恢复与 setup/update 独立诊断",
+          "basis": "相对委派 4 的 6f29c6c0094bb6b532aa2d2eb3db02ad1a84a7f0，独立判断三个已报反例是否解决及修正带来的实际回归。范围为本轮用户设置保护与诊断及其直接影响，含受管角色共享读取、普通/强制/安装、有效 U+FFFD、生成尾部、中断保护、工具隔离与清理、文本与 JSON 的可用位置和错误保留。对照 R8/R9 与适用的 cli、internal-subagent-generation、workspace-update 等承诺。不是重新全面审查或新功能探索；区分确证失守、未证实风险及无关既有问题。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "受审 f3f8593c56941100d4ee7ab9e3af2eb5c44e2582，累计基线 cb47df42d41babd7fec0e0648bbb0cfe5acc17f8。相对委派 4 的 6f29c6c0094bb6b532aa2d2eb3db02ad1a84a7f0，三项原反例均已修复，未确认本轮新引入的回归。R10 仍有一处明确的生成中断遗漏，R11 的单错结构化定位也与双错不同。下列独立新旧 CLI 对照见 Exchange 5 的 notes.md、probe.py、edge.py 和同名日志。\n\nR10 / internal-subagent-generation — Business Logic、Edge Cases and Exception Handling、Key Acceptance Cases；workspace-update — 工具刷新中断或部分失败。src/core/templates/sync-engine.ts:530–545,564–615,633–657,706–732,822–843 先认定受管对象，再对原字节校验；仅在截断前缀能定位到生成正文时容许未完成的多字节字符。probe.log:16–28,67–79,93–101：Codex model 内 FF 在旧版被覆盖，新版普通、强制、setup 都退出 1，原件、本工具及项目旧指导仍在，Pi 的漂移照常修复。合法字面 U+FFFD 配合生成末尾半个字符时，模型经重新解析相等，正文恢复、清理完成，再跑静默；同样的半个字符落在设置中则拒绝。Pi Optimizer 的非法设置与正文截断也能区分。与 test/core/workflow-installation.test.ts:819–907 及 evidence/round4/{check.py,final.log} 的其他 Markdown 工具、独立刷新和编码对照一致。\n\n确证遗漏：internal-subagent-generation / Edge Cases and Exception Handling 要求“Codex 末尾生成字段写入中断而前置设置可解析时，保留完整设置中的自选模型并恢复正文”，Key Acceptance Cases 明列“部分 CRLF 正文”。仅装 Codex，正常 Reviewer 加 model = \"gpt-5\"，普通更新已无漂移。取其 CRLF 版本，截到实际正文首行 `## Role`、`## Role\\r`、`## Role\\r\\n`，只有中间一例退出 1，报 8:8 控制字符，未恢复。相邻两例恢复为同一含模型的完整文件，清理后再次静默。失败时原件与旧指导仍在，未误报就绪；强制与 setup 也不能恢复（edge.log:1–36，probe.log:87–92）。旧版同样失败，属于此前漏查，不是本轮引入。src/core/templates/sync-engine.ts:456–472,597–606,645–653：末尾 CR 是合法 UTF-8，不走残缺字符分支；smol-toml 在 CR 处报错而非指向生成字段开引号，故不满足恢复判定。test/core/workflow-installation.test.ts:795–817 的 partial prompt CRLF 恰好在完整换行后截断，会放过这类失败。即使把案例理解为只举完整换行的例子，上述规则也不排除写到换行中途。\n\nR11 / cli — 统一结果与诊断通道、诊断与下一步行动；workspace-init / Edge Cases and Exception Handling，设计 5。src/core/setup.ts:115–125,379–390、src/core/update.ts:86–91、src/core/templates/sync-engine.ts:646–655,754–777 经 src/cli/index.ts:281–286 和 src/utils/output.ts:112–149 逐项交付。probe.log:3–15,53–66：配置目录 0555、Codex 引号未闭合、Pi 成功。旧版一个 COMMAND_ERROR 丢掉配置原码和解析位置；新版独立输出 Codex 的路径、TOML 原因、修复建议和 3:20（字节 79，CRLF、中文与非 BMP 字符前文），另项保留 config.yaml 路径和 EACCES。文本同样可定位，不输出相邻设置，成功工具仍有提示。配置正常时三入口的解析错误也可定位。委派 3 的 9733b38be330fa6c20125558ebbf6ef609b2448b 所报两错遮蔽和一项漂移误触全写未复发；evidence/round4/{setup.py,setup.log,per-file.log}、evidence/round3/update.py 和 test/core/update.test.ts:558–626 支持 R8/R9 的权限、逐文件、发布后清理失败和恢复判断。\n\n较小的既有差异：edge.log:17–20,37–40 保持同一 setup --tools codex --json 和配置 EACCES，只修好工具文件，配置错误即从带 path 变成仅 message 有路径（单错原文见 probe.log:54）。src/core/setup.ts:120–123 仅在有工具错误时调用保留 path 的分支，否则重抛，src/cli/index.ts:284 与 src/utils/output.ts:133–135 只传代码和消息。按人可定位，R8 与原双错丢码均已解决；按 cli / 统一结果与诊断通道“保留各阶段可用的对象归属、代码、来源与定位”“不得要求调用方从文本或 stderr 补全结果”，我倾向于同一可用路径不应在单错时要求解析消息。未规定字段须名为 path。test/core/setup.test.ts:567–599 仅在双错断言结构化路径；这不是新增的错误码退化。\n\n核对 3d7a2de2..HEAD 仅任务与 Quality 有差异，evidence/round4/{red.log,group.log} 的旧版三项失败与新版 7+8 文件、206+395 例通过适用于本轮相应实现。不将组测或上版的 40.39 秒当作 HEAD 全量结果。独立验证限本机 Linux 非 root；未运行全量、Sol、CI、远程或归档，未实测 Windows。既有无关 LSP 问题不在此次判断内。",
+          "recommendation": "接受委派 4 的三个原反例和 R8/R9 的保留结论。建议先补齐 R10：只在能证明位于末尾生成正文、前置设置完整时恢复断在 CR 与 LF 之间的文件，勿放松对设置内控制字符或损坏编码的拒绝；用 edge.py 的相邻截断点及坏设置对照复查。R11 建议让单独配置创建失败沿用双错的结构化定位，并在已有单错测试核对。局部复核即可，不用全量来代替这些分支的判断。",
+          "subject": "R10/R11：受管角色的用户设置字节保护、生成正文截断恢复与 setup/update 独立诊断"
+        }
+      }
     }
   ],
   "opt": null

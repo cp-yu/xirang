@@ -794,7 +794,7 @@ describe('workflow installation planning', () => {
 
   it.each([
     ['opening quotes', 'developer_instructions = """', '', undefined],
-    ['partial prompt CRLF', 'developer_instructions = """\r\npartial prompt\r\n', "model = 'gpt-5'\r\n", 'model = "gpt-5"'],
+    ['split CRLF in prompt', 'developer_instructions = """\r\npartial prompt\r', "model = 'gpt-5'\r\n", 'model = "gpt-5"'],
     ['partial delimiter', 'developer_instructions = """\npartial prompt\n""', String.raw`model = "gpt-\u0035"` + '\n', 'model = "gpt-5"'],
     ['partial field name', 'developer_instr', '', undefined],
   ])('recovers generated Codex reviewer with %s left at EOF', async (_case, body, header, model) => {

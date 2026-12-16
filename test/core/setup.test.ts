@@ -584,9 +584,8 @@ context: |
       expect(result).toMatchObject({ exitCode: 1, ...(json ? { stderr: '' } : { stdout: '' }) });
       const issues = json ? JSON.parse(result.stdout).diagnostics : [];
       const config = issues.find((issue: { code: string }) => issue.code === 'EACCES');
-      if (json) expect(config).toMatchObject({ level: 'error' });
+      if (json) expect(config).toMatchObject({ level: 'error', path: configPath });
       if (tools === 'pi') {
-        expect(config.path).toBe(configPath);
         expect(issues).toContainEqual(expect.objectContaining({ code: 'COMMAND_ERROR', id: 'pi', path: blocker, message: expect.stringContaining(blocker) }));
         expect(result.stdout).not.toContain('RESTART_REQUIRED');
         await expect(fs.readFile(blocker, 'utf8')).resolves.toBe('user-owned');

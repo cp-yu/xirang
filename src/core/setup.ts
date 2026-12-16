@@ -118,7 +118,7 @@ export class SetupCommand {
 
     // Configuration is independent of tool delivery. Preserve both failures.
     const extensions = await this.createConfig(projectPath, proseLanguage).catch(error => {
-      if (results.failed.length) requireToolDelivery(results, error);
+      requireToolDelivery(results, error);
       throw error;
     });
     requireToolDelivery(results);

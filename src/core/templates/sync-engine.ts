@@ -458,8 +458,15 @@ function unfinishedPrompt(error: TomlError, line: string): boolean {
 }
 
 function codexAgentModel(content: string): unknown {
+  // Without LF, TOML reports a control character instead of an unfinished
+  // string. Accept the completed newline only at the generated prompt's EOF.
+  const split = content.endsWith('\r') && content.includes(`\n${CODEX_AGENT_PROMPT_OPEN}`);
   try {
-    return parseToml(content).model;
+    const parsed = parseToml(split ? content + '\n' : content);
+    if (split && !(content.endsWith('\n"""\r') && typeof parsed.developer_instructions === 'string')) {
+      return parseToml(content).model;
+    }
+    return parsed.model;
   } catch (error) {
     if (!(error instanceof TomlError)) throw error;
     const lines = content.split('\n');
