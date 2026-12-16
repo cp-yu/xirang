@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { writebackExpectedModel } from '../../src/core/expected-model-writeback.js';
+import { WritebackError, writebackExpectedModel } from '../../src/core/expected-model-writeback.js';
 import { compileChangeDelta } from '../../src/core/change-compiler.js';
 import { splitFrontmatter } from '../../src/core/model/frontmatter.js';
 import { serializeSemanticModel, serializeElementUnit } from '../../src/core/model/serializer.js';
@@ -69,6 +69,45 @@ describe('Expected Model text writeback', () => {
     expect(await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8')).toBe(formal);
   });
 
+  async function rejected(input: Buffer | string, code: string) {
+    const error = await writebackExpectedModel(root, 'demo', relative, input).catch(error => error);
+    expect(error).toBeInstanceOf(WritebackError);
+    expect(error.code).toBe(code);
+    expect(await fs.readFile(source)).toEqual(Buffer.from(original));
+    return error.diagnostics;
+  }
+
+  function pipe(input: Buffer | string, status: number) {
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
+      { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
+    expect(result).toMatchObject({ status, stderr: '' });
+    const response = JSON.parse(result.stdout);
+    expect(response.success).toBe(status === 0);
+    return response;
+  }
+
+  it('pipes the review projection through the CLI and rejects invalid bytes without replacing the saved result', async () => {
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const review = spawnSync(process.execPath, [cli, 'show', 'demo', '--review', '--json'],
+      { cwd: root, encoding: 'utf8', timeout: 15000 });
+    expect(review).toMatchObject({ status: 0, stderr: '' });
+    const projection = JSON.parse(review.stdout).data.sources.find((item: { after?: string }) => item.after?.includes('planned text'));
+    const text = projection.after.replace('planned text', 'saved \uFFFD text');
+    expect(pipe(text, 0)).toEqual({ success: true });
+    expect((await expected()).sections[0].body).toContain('saved \uFFFD text');
+    const saved = await fs.readFile(source);
+    const invalid = Buffer.from(text);
+    const offset = invalid.indexOf('\uFFFD');
+    expect(offset).toBeGreaterThan(0);
+    invalid[offset] = 255;
+    expect(pipe(invalid, 1).diagnostics).toMatchObject([{ code: 'INVALID_INPUT' }, { path: 'stdin', code: 'NON_UTF8_UNIT_CONTENT' }]);
+    expect(await fs.readFile(source)).toEqual(saved);
+    const target = text.replace('Item SHALL keep context.', 'No keyword.');
+    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_NO_NORMATIVE_KEYWORD', path: 'stdin' }]);
+    expect(await fs.readFile(source)).toEqual(saved);
+  });
+
   it.each([
     ['definition: ', 'element-declaration'], ['Item SHALL ', 'element-declaration'], ['identity: ', 'element-declaration'],
     ['Item SHALL ', 'authored-view'],
@@ -77,14 +116,10 @@ describe('Expected Model text writeback', () => {
     const offset = text.indexOf(prefix) + prefix.length;
     expect(offset).toBeGreaterThan(prefix.length);
     const input = Buffer.concat([Buffer.from(text.slice(0, offset)), Buffer.from([255]), Buffer.from(text.slice(offset))]);
-    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
-      { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
-    expect(await fs.readFile(source)).toEqual(Buffer.from(original));
-    expect(result).toMatchObject({ status: 1, stderr: '' });
+    const diagnostics = await rejected(input, 'INVALID_INPUT');
     const lines = input.toString('latin1').split('\n');
     const index = lines.findIndex(line => line.includes('\xff'));
-    expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ code: 'INVALID_INPUT' }, {
+    expect(diagnostics).toMatchObject([{ code: 'NON_UTF8_UNIT_CONTENT',
       path: 'stdin', line: index + 1, repair: {
         agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/) },
     }]);
@@ -96,13 +131,7 @@ describe('Expected Model text writeback', () => {
   ] as const)('identifies stdin and the retry command for %s at line %i with %s', async (fragment, line, entity) => {
     const text = ['---', 'entity: ' + entity, 'identity: item', line <= 5 ? fragment : 'definition: valid',
       '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
-    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
-      { cwd: root, input: text, encoding: 'utf8', timeout: 10_000 });
-    expect(result).toMatchObject({ status: 1, stderr: '' });
-    expect(await fs.readFile(source, 'utf8')).toBe(original);
-    const { diagnostics } = JSON.parse(result.stdout);
-    expect(diagnostics[0].code).toBe('INVALID_INPUT');
+    const diagnostics = await rejected(text, 'INVALID_INPUT');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
       templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
     }) }));
@@ -111,20 +140,16 @@ describe('Expected Model text writeback', () => {
   it('accepts an explicitly encoded replacement character in a definition', async () => {
     const target = await expected();
     target.declaration.definition = 'Literal \uFFFD character.';
-    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
-      { cwd: root, input: serializeElementUnit(target), encoding: 'utf8', timeout: 10_000 });
-    expect(result).toMatchObject({ status: 0, stderr: '' });
+    await expect(writebackExpectedModel(root, 'demo', relative, Buffer.from(serializeElementUnit(target))))
+      .resolves.toEqual({ changed: true, ignoredChanges: [] });
     expect((await expected()).declaration.definition).toBe(target.declaration.definition);
   });
 
   it('reports an unrecognized input tag without rewriting unchanged semantics', async () => {
     const text = serializeElementUnit(await expected()).replace('definition: ', 'definition: !vendor ');
-    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
-      { cwd: root, input: text, encoding: 'utf8', timeout: 10_000 });
-    expect(result).toMatchObject({ status: 0, stderr: '' });
-    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'TAG_RESOLVE_FAILED' });
+    const response = pipe(text.replace('identity: item', 'identity: ignored'), 0);
+    expect(response.data.ignoredChanges).toEqual(['identity']);
+    expect(response.diagnostics[0]).toMatchObject({ code: 'TAG_RESOLVE_FAILED' });
     expect(await fs.readFile(source, 'utf8')).toBe(original);
   });
 
@@ -165,18 +190,12 @@ describe('Expected Model text writeback', () => {
     const tasks = ['## Goals', '- [x] G1: Existing', '  - Contract: `item` / Section "Existing"',
       '  - Verify: Keep it.', '## Required Corrections', legacy].join('\n');
     await fs.writeFile(path.join(path.dirname(path.dirname(source)), 'tasks.md'), tasks);
-    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const result = spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative, '--json'],
-      { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
-    expect(result).toMatchObject({ status: 1, stderr: '' });
-    expect(await fs.readFile(source, 'utf8')).toBe(original);
-    const response = JSON.parse(result.stdout);
-    expect(response.diagnostics[0].code).toBe('INVALID_TARGET');
-    const issue = response.diagnostics.find((item: { code: string }) => item.code === code);
+    const diagnostics = await rejected(input, 'INVALID_TARGET');
+    const issue = diagnostics.find((item: { code: string }) => item.code === code);
     expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: {
       templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
     expect.soft(issue).not.toHaveProperty('source', 'delta');
-    const task = response.diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
+    const task = diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
     expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { templatePath: expect.stringContaining('tasks.md') } });
     expect(task.repair.agentPrompt).not.toContain('delta writeback');
   });

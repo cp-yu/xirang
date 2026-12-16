@@ -174,8 +174,4 @@ export async function runCLI(args: string[] = [], options: RunCLIOptions = {}): 
   };
 }
 
-export async function ensureCliBuilt(): Promise<void> {
-  // The CLI is executed in-process from source during tests.
-}
-
 export const cliProjectRoot = projectRoot;

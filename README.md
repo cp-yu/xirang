@@ -140,6 +140,29 @@ pnpm run test:e2e
 
 Root and `likec4/` are independent pnpm workspaces. Root scripts use `pnpm --dir likec4` to orchestrate the vendored engine explicitly.
 
+### Root tests
+
+`pnpm test` runs the root Vitest suite in two sequential tiers (light, then heavy),
+without Neovim. Worker limits default to available CPUs capped at 8 and 4;
+set `VITEST_MAX_WORKERS` to a positive integer to override both. When a selection
+uses the built CLI or repair templates, it first compiles and type-checks the core
+and prepares templates once. This does not build the vendored engine.
+
+Use `pnpm test:group` with one or more of `semantic-model`, `change-lifecycle`,
+`project-tooling`, `architecture-view`, `agent-work-surface`, `cli-and-utilities`.
+Use `--` after group names for Vitest file filters. For example:
+
+```bash
+pnpm test:group semantic-model change-lifecycle
+pnpm test:group project-tooling -- setup -t 'tools'
+pnpm test test/core/view.test.ts
+pnpm test:nvim  # requires Neovim; exercises a real headless :write
+```
+
+Register new root test files in `scripts/test-suite.mjs` with one group and tier;
+include built-artifact consumers in the preparation list. Direct `pnpm exec vitest run`,
+`test:watch`, `test:ui`, `test:coverage` and `test:likec4` remain separate workflows.
+
 ## License
 
 MIT
