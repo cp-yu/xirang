@@ -813,19 +813,31 @@ describe('workflow installation planning', () => {
     await expect(update()).resolves.toMatchObject({ exitCode: 0, stderr: '' });
   });
 
-  it('does not guess a model when the Codex prefix is damaged', async () => {
+  it('isolates damaged Codex settings while repairing another tool', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
-    const setup = await runCLI(['setup', '--tools', 'codex', '--json'], options);
+    const setup = await runCLI(['setup', '--tools', 'codex,pi', '--json'], options);
     expect(setup.exitCode, setup.stderr).toBe(0);
     const agent = path.join(testDir, '.codex', 'agents', 'xirang-reviewer.toml');
     const original = await fs.readFile(agent, 'utf8');
     const before = original.slice(0, original.indexOf('developer_instructions')) + 'model = "unfinished\ndeveloper_instructions = """';
     await fs.writeFile(agent, before);
+    const skill = path.join(testDir, '.pi', 'skills', 'xirang-apply-change', 'SKILL.md');
+    const expected = await fs.readFile(skill, 'utf8');
     for (const flags of [[], ['--force']]) {
+      await fs.writeFile(skill, expected + 'drift');
       const update = await runCLI(['update', ...flags, '--json'], options);
-      expect(update.exitCode).not.toBe(0);
+      expect(update).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(JSON.parse(update.stdout).diagnostics).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: 'COMMAND_ERROR', message: expect.stringContaining('Failed: Codex (') }),
+        expect.objectContaining({ code: 'RESTART_REQUIRED' }),
+      ]));
+      await expect(fs.readFile(skill, 'utf8')).resolves.toBe(expected);
       await expect(fs.readFile(agent, 'utf8')).resolves.toBe(before);
     }
+    await fs.writeFile(agent, original);
+    const retry = await runCLI(['update', '--json'], options);
+    expect(retry).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(retry.stdout).not.toContain('RESTART_REQUIRED');
   });
 
   function withModel(initial: string, extension: string, setting: string) {

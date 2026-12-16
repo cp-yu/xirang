@@ -660,7 +660,7 @@ function hasToolDrift(request: ArtifactSyncRequest, plan: ToolSyncPlan | null): 
 }
 
 async function syncTool(
-  request: ArtifactSyncRequest, plan: ToolSyncPlan | null, refresh: boolean,
+  request: ArtifactSyncRequest, plan: ToolSyncPlan | null, refresh: boolean | undefined,
   prepareReferences?: (plan: ToolSyncPlan) => Promise<number>,
 ): Promise<ArtifactSyncResult> {
   if (!plan) {
@@ -678,7 +678,7 @@ async function syncTool(
   try {
     let skillsWritten = 0;
     let agentsWritten = 0;
-    if (refresh) {
+    if (refresh ?? hasToolDrift(request, plan)) {
       await prepareReferences?.(plan);
       skillsWritten = await writeSkills(request, plan);
       agentsWritten = await writeSubagents(request, plan);
@@ -762,11 +762,9 @@ export const ArtifactSyncEngine = {
         return {
           written,
           async syncTools(force: boolean) {
-            // Inspect all tools before publishing any of their artifacts.
-            const refresh = tools.map(({ request, plan }) => force || hasToolDrift(request, plan));
             const results = [];
-            for (const [index, { request, plan }] of tools.entries()) {
-              results.push(await syncTool(request, plan, refresh[index]));
+            for (const { request, plan } of tools) {
+              results.push(await syncTool(request, plan, force || undefined));
             }
             return summarize(results);
           },

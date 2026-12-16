@@ -84,6 +84,9 @@ export class UpdateCommand {
     }
 
     const summary = await syncTools(this.force);
+    if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
+      diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
+    }
     const failedTools = summary.results.flatMap(result => result.error ? [`${result.toolName} (${result.error.message})`] : []);
     if (failedTools.length) throw new Error(`Failed: ${failedTools.join(', ')}`);
 
@@ -91,9 +94,6 @@ export class UpdateCommand {
     await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath);
     this.detectNewTools(resolvedProjectPath, configuredTools);
     this.displayExtraWorkflowsNote(resolvedProjectPath, configuredTools, ALL_WORKFLOWS);
-    if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
-      diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
-    }
   }
 
   /**

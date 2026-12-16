@@ -459,15 +459,15 @@ export class SetupCommand {
     projectPath: string,
     extensions: string[] | undefined
   ): Promise<void> {
+    if (results.createdTools.length || results.refreshedTools.length) {
+      diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
+    }
     if (results.failedTools.length) {
       throw new Error(`Failed: ${results.failedTools.map(f => `${f.name} (${f.error.message})`).join(', ')}`);
     }
     diagnostic(`Project configuration: ${projectConfigPath(projectPath).path}. Enabled extensions: ${extensions ? extensions.join(', ') || '(none)' : '(unknown)'}. See .xirang/hooks.md for hooks. Configure prose language, project context, decomposition, implementation isolation, Git merge strategy, branch retention and git.commitGuide. Run xirang config for documentation, xirang config project for effective values, and xirang config check for read-only validation.`, 'CONFIG_GUIDANCE');
     if (!(await gitOutput(projectPath, ['rev-parse', '--show-toplevel']).catch(() => ''))) {
       diagnostic('Apply, Quality and delivery archive require a Git checkout.', 'GIT_CHECKOUT_REQUIRED');
-    }
-    if (results.createdTools.length || results.refreshedTools.length) {
-      diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
     }
   }
 
