@@ -92,7 +92,7 @@ describe('Record results and diagnostics', () => {
       expect(result.exitCode).toBe(1);
       const out = normalizeOutputPaths(json ? result.stdout : result.stderr, root);
       expect(out).not.toContain('PRIVATE');
-      expect(out).toContain(file);
+      expect(out).toContain(json ? file.replaceAll('\\', '\\\\') : file);
       expect(out).toContain('decision');
       expect(out).toContain('record-' + kind + '.yaml');
       if (json) expect(Object.keys(JSON.parse(result.stdout).diagnostics[0].repair).sort()).toEqual(['agentPrompt', 'field', 'templatePath']);
