@@ -315,6 +315,60 @@
           "subject": "R5–R7：根套件平台守卫、独立 hook 诊断、发布成功后清理失败的生效提示；复核对 R1/R3/R4 与 G14 的影响"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 4,
+        "change": "full-suite-performance",
+        "changeInstanceId": "cb3ac826-ee86-4a21-84a7-d9d9e2738198",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+          "branchName": "full-suite-performance",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "6f29c6c0094bb6b532aa2d2eb3db02ad1a84a7f0",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2,
+            3
+          ],
+          "evidence": [
+            {
+              "path": "evidence/round3/README.md",
+              "commit": "07874a2aa5921f8c1a6382829bccc7d086b0d4b6",
+              "description": "R8/R9 真实 CLI 权限与状态反例，原失败、项目组及最终定向测试，注明各阶段适用范围。"
+            },
+            {
+              "path": "evidence/round3-full/README.md",
+              "commit": "07874a2aa5921f8c1a6382829bccc7d086b0d4b6",
+              "description": "本轮隔离默认全量、进程树资源与范围审计；之后仅勾选 R9。"
+            },
+            {
+              "path": "evidence/g1/README.md",
+              "commit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+              "description": "G1 同口径基线。"
+            }
+          ],
+          "gaps": [
+            "WSL2 单样本，两项 Windows 专用跳过，权限实测为 POSIX 非 root，不运行 CI。未采到切档零帧，边界 PID 2825 未定档不影响峰值，一次非峰帧 PSS 漏读。",
+            "未进行无关测试类型整改，setup.test.ts 和 view.test.ts 存在既有 LSP 问题。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "R8–R9：setup 工具与配置双失败诊断、普通 update 按文件修复与强制刷新，及其对 G6/G7、R4/R7 和 G14 的影响",
+          "basis": "从委派 3 受审提交 9733b38be330fa6c20125558ebbf6ef609b2448b 对照本轮提交，依据用户确认并经 Propose 落入 workspace-update 的 A 方案。检查两项原反例、同一机制的实际影响和引入的回归。关注成功/未完成发布、清理与重跑时诊断，普通更新仅写漂移或缺失文件、强制更新及独立同步、用户对象与设置保护、工具间隔离。判断修正后默认全量结论是否仍成立，区分既存无关问题和具体缺口。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "受审 6f29c6c0094bb6b532aa2d2eb3db02ad1a84a7f0，累计起点 cb47df42d41babd7fec0e0648bbb0cfe5acc17f8。独立构建委派 3 的 9733b38be330fa6c20125558ebbf6ef609b2448b 和当前提交，按已修订的 A 方案复核。两个原反例的人可见结果已修复，普通与强制刷新分工正确。仍有一项会改写损坏用户设置的既有缺口，以及两项诊断退化。以下自测路径相对于 Exchange 4，方法见 notes.md。\n\nR8 / G6 — workspace-init / Edge Cases and Exception Handling、workspace-init-update / Business Logic、设计 5。src/core/setup.ts:101–126,380–391 先保留各工具结果，再独立创建配置。probe.log:3–10,35–43 对照：配置目录 0555，Pi 角色目录和 Cursor common 由用户文件阻挡，Codex 可交付。旧版丢掉失败工具清单；新版文本和 JSON 都含两工具、各受阻路径和 config.yaml EACCES，退出 1，用户文件与 Codex 成果均保留，有重启提示。解除阻碍后重跑成功。evidence/round3/{setup.py,setup-r9.log} 另证仅有未完成工具时无提示、发布成功后清理与配置双失败仍有提示。\n\n诊断回归一：cli / 统一结果与诊断通道要求 JSON “保留各阶段可用的对象归属、代码、来源与定位”。同一配置创建失败，9733b38b 双失败和 HEAD 单失败均有 diagnostics[].code=EACCES；HEAD 双失败只有一个 error，code=COMMAND_ERROR，EACCES 只在拼接的 message 中（probe.log:4,35–36）。src/core/setup.ts:120–124 用无 code 的 AggregateError 包装原错；src/utils/output.ts:65–68 和 src/cli/index.ts:281–286 展开消息却只取外层 code。因此按错误码分流的调用方不再识别配置权限错误。若只要求人可定位，两处错误确已可见；按上述 JSON 约定，不能要求程序从错误正文恢复原代码。test/core/setup.test.ts:567–583 仅配置单错，round3/setup.py 校验合并后的消息，均不能发现此差异。\n\nR9 / G6、G7 — workspace-update / Business Logic、Edge Cases and Exception Handling、Key Acceptance Cases，agent-workbench-projection / Business Logic，设计 5。src/core/templates/sync-engine.ts:551–617,659–705,729–771 统一枚举、所有权与渲染，比对时归一 CRLF；普通更新只写缺失或不符者，setup、强制及独立刷新仍完整写入。工具所需写入全部完成才累计，随后清理失败不抹去累计。src/core/update.ts:70–94 在全批次退役前报告刷新与失败。probe.log:11–21,44–54 中，同一 Pi 角色目录只读，仅 Apply 漂移时从失败且改写七个 skill 变为仅修复 Apply、退出 0 并提示；Reviewer 也漂移时失败且无提示，恢复权限只补写 Reviewer 并提示。单独 unlink 失败时保留新内容、提示和两处旧指导；仅重试清理不重复发布，随后静默。evidence/round3/{red.log,update.py,update-final.log,targeted.log} 和 test/core/update.test.ts:558–626,748–780 支持普通/强制、跨工具、同工具、缺失与用户对象保护，旧实现未通过新普通更新检查。standalone.log 实测独立 Pi 局部刷新补回共享引用并保留模型，跳过 Pi 刷新不影响另一项目 Cursor 独立交付；test/core/workflow-installation.test.ts:1064–1155 仍覆盖批次和代表性独立入口。未发现本轮重复项目同步。\n\n重要遗漏：internal-subagent-generation / Edge Cases and Exception Handling 的“前置用户设置损坏时普通和强制更新均拒绝猜测或覆盖该文件”，及 workspace-update / 工具刷新中断或部分失败。单 Codex 受管 Reviewer，末尾仅写到生成字段开引号，前置 model 字符串内有一个非法 UTF-8 字节 FF。两种更新均退出 0，把 FF 改为 EF BF BD，提示重启，且删除旧共享指导；预期拒绝该工具、保持原件和旧指导。prefix.log:2–25 对照：未闭合 model 引号正确拒绝并保留；合法字面 U+FFFD 和仅生成正文末尾截断多字节字符时正确恢复。probe.log:25–32,58–65 另证完整但漂移的正文也触发，且 9733b38b 已有，不是 A 方案新增。src/core/templates/sync-engine.ts:573–581 在所有权判断和解析前以 utf8 宽松解码，455–477,539–541,596–615 取得的是已被替换但能解析的用户值；同步遂通过 673–682 的发布门禁。test/core/workflow-installation.test.ts:795–900 的字符串设置、截断与引号错误不能区别坏字节和真 U+FFFD。此处损坏就在用户设置内，不能把生成尾部允许恢复的规则延伸到该处。\n\n诊断回归二：cli / 诊断与下一步行动、统一结果与诊断通道。有效受管头之后第 2 行 model 引号未闭合时，9733b38b 的 setup 和 update --force 给出 TOML 原因和位置；HEAD 新增文件路径，但只剩 Cannot inspect generated guidance at 路径和通用检查用法提示，无法区分内容损坏和访问失败。普通更新此前已如此。见 probe.log:22–24,55–57；同输入解析器给出 2:20（notes.md）。src/core/templates/sync-engine.ts:603–609 将原错放入 cause，src/core/setup.ts:120–125、src/core/update.ts:88–89 只取 message。原件保护和另一工具刷新仍正确；test/core/workflow-installation.test.ts:819–844 只要求失败工具名、重启与文件结果。无需恢复包含相邻正文的旧错误文本，但应保留可靠定位、简短原因及下一步。\n\n历史判断：委派 1（2a38c008c9b56a901ff19ec2c0a42d1152d25c9e）的已识别工具因另一工具 TOML 异常而被阻断、委派 2（610a7075c6ca4ab2091e872e50d92f7e386b9b10）的发布后清理失败漏提示均未复发。委派 3 的 Pi 反例按修订后的逐文件要求已解决，setup 两错遮蔽已解决但结构化代码未保全。非法字节是此前 G7 未识别的保护缺口，不是工具间隔离倒退。\n\nG14 — delivery-validation / Business Logic、Edge Cases and Exception Handling，设计 1、2。git diff --name-only 07874a2a..HEAD 只有 tasks.md 勾选 R9。round3-full/evidence.sha256 校验通过；独立对照该目录和 G1 的 prep.log、采样脚本、pnpm.log、metrics.json、processes.json、samples.csv 及提交文件集（perf.log）。12 行工具依赖摘要相同。两次均退出 0；新默认只排除独立 nvim，153 个互异文件，轻 121/1556 通过、重 32/1318 通过，另 2 个 Windows 专项跳过。一次 tsc、一次模板生成，根 worker 峰 8/4。133.055172→40.390201 秒，减少 92.664971 秒（69.64%）；整树 RSS/PSS 峰 1254.39/693.19→1661.26/965.24 MiB，CPU 秒 332.78→211.88，非自愿切换 3164→21992。认可单机单次默认命令显著缩短，不推断断言等量或长期稳定。切档无零帧，2825 未定档，非峰帧一次 PSS 漏读，不改变所见峰值。原始运行不证明上述反例；本次未运行全量、Sol、CI、远程或产品归档。",
+          "recommendation": "建议保留 A 方案、已修复的发布与清理边界及 G14 本机对照，局部修正后再确认。优先在读取受管角色时区分损坏的用户设置字节与可恢复的生成尾部，避免在解析前不可逆替换；用 prefix.py 的三方对照以及另一工具正常修复、旧指导门禁和恢复重跑验证。不要按是否含 U+FFFD 一刀切，也不要因生成正文最后一个字符截断拒绝完好的设置。setup 将独立配置错误按原代码和工具错误一并交付；对角色解析错误在路径之外保留安全原因、可靠行列和具体处理方向，不回显配置片段。复核单错/双错及普通、强制和 setup 三入口即可，不用重复整套实验来证明这些分支。",
+          "subject": "R8–R9：setup 工具与配置双失败诊断、普通 update 按文件修复与强制刷新，及其对 G6/G7、R4/R7 和 G14 的影响"
+        }
+      }
     }
   ],
   "opt": null

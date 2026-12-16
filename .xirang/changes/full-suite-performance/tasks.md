@@ -123,3 +123,5 @@
   - Contract: `workspace-update` / Section "Business Logic"
   - Contract: `workspace-update` / Section "Key Acceptance Cases"
   - Verify: 同工具内已同步文件不可写不妨碍其他修复，必要写入受阻与重跑、强制刷新和清理的实际结果与生效提示一致。
+- [x] R10: 受管角色读取时区分非法设置字节、合法替换字符与可恢复的生成正文截断，保护原件和仍需的旧指导。
+- [x] R11: setup 和 update 逐项保留工具与配置失败的诊断，提供可用错误码、路径、解析原因、可靠位置和修复方向，不回显无关原文。
