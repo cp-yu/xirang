@@ -12,7 +12,7 @@ import { createHash } from 'crypto';
 import { parse as parseYaml } from 'yaml';
 import { parse as parseToml, TomlError } from 'smol-toml';
 import { FileSystemUtils } from '../../utils/file-system.js';
-import { getAITool, XIRANG_DIR_NAME } from '../config.js';
+import { XIRANG_DIR_NAME } from '../config.js';
 import {
   generateSkillContent,
   getInstallableSkillTemplates,
@@ -28,10 +28,7 @@ import {
 import { blockedArtifactParent, hasGeneratedSkillOwnership, hasRealArtifactParents, hasRetiredArtifactOwnership } from '../shared/artifact-ownership.js';
 import type { SkillTemplateEntry } from '../shared/skill-generation.js';
 import { runTransforms } from './transforms/index.js';
-import {
-  normalizeWorkflowIds,
-  type WorkflowId,
-} from '../workflow-surface.js';
+import { ALL_WORKFLOWS, normalizeWorkflowIds } from '../workflow-surface.js';
 import { ToolProfileRegistry } from './tool-profile/index.js';
 import { getCommonSkillTemplate } from './workflows/common.js';
 import type { SkillReferenceFile } from './types.js';
@@ -72,16 +69,6 @@ export interface ArtifactSyncSummary {
 // Plan types
 // ---------------------------------------------------------------------------
 
-interface SkillWriteEntry {
-  template: SkillTemplateEntry['template'];
-  dirName: string;
-  workflowId: string;
-}
-
-interface SubagentWriteEntry {
-  template: SubagentTemplate;
-}
-
 interface SharedReferenceSource {
   template: {
     referenceFiles?: readonly SkillReferenceFile[];
@@ -97,13 +84,12 @@ export interface SharedReferenceFile {
 }
 
 interface ToolSyncPlan {
-  toolId: string;
   toolName: string;
   skillsDir: string;
   agentsDir?: string;
   agentFormat?: SubagentArtifactFormat;
-  skillEntries: SkillWriteEntry[];
-  subagentEntries: SubagentWriteEntry[];
+  skillEntries: SkillTemplateEntry[];
+  subagentEntries: readonly SubagentTemplate[];
   expectedSkillDirNames: string[];
   managedSkillDirNames: string[];
 }
@@ -112,37 +98,30 @@ interface ToolSyncPlan {
 // Engine
 // ---------------------------------------------------------------------------
 
-function resolveEffectiveWorkflows(
-  _projectPath: string,
-  workflows: readonly string[]
-): readonly WorkflowId[] {
-  return normalizeWorkflowIds(workflows);
+function templates(workflows: readonly string[], tools: readonly string[]) {
+  const skillEntries = tools.length ? getInstallableSkillTemplates(normalizeWorkflowIds(workflows)) : [];
+  const subagentEntries = tools.some(ToolProfileRegistry.supportsSubagents) ? getInternalSubagentTemplates() : [];
+  return { skillEntries, subagentEntries };
 }
 
-function buildPlan(request: ArtifactSyncRequest): ToolSyncPlan | null {
+function referencesFor({ skillEntries, subagentEntries }: ReturnType<typeof templates>) {
+  return collectSharedReferenceFiles([
+    ...skillEntries,
+    ...subagentEntries.map(template => ({ template, workflowId: template.name })),
+  ]);
+}
+
+function buildPlan(request: ArtifactSyncRequest, shared?: ReturnType<typeof templates>): ToolSyncPlan | null {
   const profile = ToolProfileRegistry.get(request.toolId);
   if (!profile?.skillsDir) return null;
-
-  const normalizedWorkflows = resolveEffectiveWorkflows(request.projectPath, request.workflows);
-
-  const skillTemplates = getInstallableSkillTemplates(normalizedWorkflows);
-
-  const skillEntries: SkillWriteEntry[] = skillTemplates.map((entry) => ({
-    template: entry.template,
-    dirName: entry.dirName,
-    workflowId: entry.workflowId,
-  }));
-
+  const { skillEntries, subagentEntries } = shared ?? templates(request.workflows, [request.toolId]);
   return {
-    toolId: request.toolId,
     toolName: profile.name,
     skillsDir: profile.skillsDir,
     agentsDir: profile.agentsDir,
     agentFormat: profile.agentFormat,
     skillEntries,
-    subagentEntries: profile.agentsDir && profile.agentFormat
-      ? getInternalSubagentTemplates().map((template) => ({ template }))
-      : [],
+    subagentEntries: profile.agentsDir && profile.agentFormat ? subagentEntries : [],
     expectedSkillDirNames: skillEntries.map((e) => e.dirName),
     managedSkillDirNames: getManagedSkillDirNames(),
   };
@@ -467,7 +446,7 @@ async function retireToolReferences(projectPath: string, plan: ToolSyncPlan): Pr
   }
 }
 
-function renderSkill(entry: SkillWriteEntry, toolId: string, version: string): string {
+function renderSkill(entry: SkillTemplateEntry, toolId: string, version: string): string {
   return generateSkillContent(entry.template, version, instructions => runTransforms(instructions, {
     toolId, workflowId: entry.workflowId, artifactType: 'skill',
   }));
@@ -597,15 +576,15 @@ async function writeSubagents(request: ArtifactSyncRequest, plan: ToolSyncPlan):
   const baseDir = path.join(projectPath, agentsDir, 'agents');
 
   let written = 0;
-  for (const entry of subagentEntries) {
-    const agentFile = path.join(baseDir, `${entry.template.name}.${extension}`);
+  for (const template of subagentEntries) {
+    const agentFile = path.join(baseDir, `${template.name}.${extension}`);
 
-    if (!await canWriteToolArtifact(request, agentFile, content => ownsCurrentSubagent(content, toolId, entry.template.name, extension))) continue;
+    if (!await canWriteToolArtifact(request, agentFile, content => ownsCurrentSubagent(content, toolId, template.name, extension))) continue;
     const existing = await fs.promises.readFile(agentFile, 'utf8').catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
       return undefined;
     });
-    await FileSystemUtils.writeFileAtomically(agentFile, renderSubagent(entry.template, toolId, extension, version, existing));
+    await FileSystemUtils.writeFileAtomically(agentFile, renderSubagent(template, toolId, extension, version, existing));
     written++;
   }
 
@@ -652,6 +631,94 @@ async function retireToolArtifacts(request: ArtifactSyncRequest, plan: ToolSyncP
   return { skillsRemoved, commandsRemoved };
 }
 
+function hasToolDrift(request: ArtifactSyncRequest, plan: ToolSyncPlan | null): boolean {
+  if (!plan) return false;
+  const differs = (file: string, owned: (text: string) => boolean, render: (text: string) => string) => {
+    try {
+      if (!hasRealArtifactParents(request.projectPath, file) || !fs.lstatSync(file).isFile()) return false;
+      const actual = fs.readFileSync(file, 'utf8');
+      return owned(actual) && actual.replace(/\r\n/g, '\n') !== render(actual).replace(/\r\n/g, '\n');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
+      throw new Error(`Cannot inspect generated guidance at ${file}`, { cause: error });
+    }
+  };
+  const skillsDir = path.join(request.projectPath, plan.skillsDir, 'skills');
+  for (const entry of plan.skillEntries) {
+    if (differs(path.join(skillsDir, entry.dirName, 'SKILL.md'), hasGeneratedSkillOwnership,
+      () => renderSkill(entry, request.toolId, request.version))) return true;
+  }
+  if (plan.agentsDir && plan.agentFormat) {
+    const extension = plan.agentFormat === 'toml' ? 'toml' : 'md';
+    for (const template of plan.subagentEntries) {
+      const file = path.join(request.projectPath, plan.agentsDir, 'agents', `${template.name}.${extension}`);
+      if (differs(file, content => ownsCurrentSubagent(content, request.toolId, template.name, extension),
+        existing => renderSubagent(template, request.toolId, extension, request.version, existing))) return true;
+    }
+  }
+  return false;
+}
+
+async function syncTool(
+  request: ArtifactSyncRequest, plan: ToolSyncPlan | null, refresh: boolean,
+  prepareReferences?: (plan: ToolSyncPlan) => Promise<number>,
+): Promise<ArtifactSyncResult> {
+  if (!plan) {
+    return {
+      toolId: request.toolId,
+      toolName: request.toolId,
+      skillsWritten: 0,
+      agentsWritten: 0,
+      skillsRemoved: 0,
+      commandsRemoved: 0,
+      error: new Error(`No tool profile or skillsDir for ${request.toolId}`),
+    };
+  }
+
+  try {
+    let skillsWritten = 0;
+    let agentsWritten = 0;
+    if (refresh) {
+      await prepareReferences?.(plan);
+      skillsWritten = await writeSkills(request, plan);
+      agentsWritten = await writeSubagents(request, plan);
+    }
+    // Cleanup must converge even after the new artifacts were already published.
+    const { skillsRemoved, commandsRemoved } = await retireToolArtifacts(request, plan);
+
+    return {
+      toolId: request.toolId,
+      toolName: plan.toolName,
+      skillsWritten,
+      agentsWritten,
+      skillsRemoved,
+      commandsRemoved,
+    };
+  } catch (error) {
+    return {
+      toolId: request.toolId,
+      toolName: plan.toolName,
+      skillsWritten: 0,
+      agentsWritten: 0,
+      skillsRemoved: 0,
+      commandsRemoved: 0,
+      error: error instanceof Error ? error : new Error(String(error ?? 'Unknown error')),
+    };
+  }
+}
+
+function summarize(results: ArtifactSyncResult[]): ArtifactSyncSummary {
+  return {
+    results,
+    totalSkillsWritten: results.reduce((sum, r) => sum + r.skillsWritten, 0),
+    totalAgentsWritten: results.reduce((sum, r) => sum + r.agentsWritten, 0),
+    totalSkillsRemoved: results.reduce((sum, r) => sum + r.skillsRemoved, 0),
+    totalCommandsRemoved: results.reduce((sum, r) => sum + r.commandsRemoved, 0),
+    failed: results.filter((r) => r.error),
+    succeeded: results.filter((r) => !r.error),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -672,116 +739,51 @@ export const ArtifactSyncEngine = {
     }
   },
 
-  planProjectReferences(workflows: readonly string[], toolIds: readonly string[]): SharedReferenceFile[] {
-    const skills = toolIds.length ? getInstallableSkillTemplates(workflows) : [];
-    const agents = toolIds.some(id => getAITool(id)?.agentFormat) ? getInternalSubagentTemplates() : [];
-    return collectSharedReferenceFiles([
-      ...(skills.length ? skills : [{ template: getCommonSkillTemplate(), workflowId: 'common' }]),
-      ...agents.map(template => ({ template, workflowId: template.name })),
-    ]);
-  },
-
   checkProjectReferenceDirectories,
   syncProjectReferences: writeSharedReferences,
-
-  hasToolDrift(request: ArtifactSyncRequest): boolean {
-    const plan = buildPlan(request);
-    if (!plan) return false;
-    const differs = (file: string, owned: (text: string) => boolean, render: (text: string) => string) => {
-      try {
-        if (!hasRealArtifactParents(request.projectPath, file) || !fs.lstatSync(file).isFile()) return false;
-        const actual = fs.readFileSync(file, 'utf8');
-        return owned(actual) && actual.replace(/\r\n/g, '\n') !== render(actual).replace(/\r\n/g, '\n');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
-        throw new Error(`Cannot inspect generated guidance at ${file}`, { cause: error });
-      }
-    };
-    const skillsDir = path.join(request.projectPath, plan.skillsDir, 'skills');
-    for (const entry of plan.skillEntries) {
-      if (differs(path.join(skillsDir, entry.dirName, 'SKILL.md'), hasGeneratedSkillOwnership,
-        () => renderSkill(entry, request.toolId, request.version))) return true;
-    }
-    if (plan.agentsDir && plan.agentFormat) {
-      const extension = plan.agentFormat === 'toml' ? 'toml' : 'md';
-      for (const { template } of plan.subagentEntries) {
-        const file = path.join(request.projectPath, plan.agentsDir, 'agents', `${template.name}.${extension}`);
-        if (differs(file, content => ownsCurrentSubagent(content, request.toolId, template.name, extension),
-          existing => renderSubagent(template, request.toolId, extension, request.version, existing))) return true;
-      }
-    }
-    return false;
+  hasToolDrift(request: ArtifactSyncRequest) {
+    return hasToolDrift(request, buildPlan(request));
   },
 
-  /**
-   * Execute a single tool sync.
-   */
+  /** One fixed workflow set and one source snapshot per setup/update invocation. */
+  planProject(projectPath: string, toolIds: readonly string[], version: string, requireCompleteDelivery = false) {
+    const shared = templates(ALL_WORKFLOWS, toolIds);
+    const references = toolIds.length ? referencesFor(shared) : collectSharedReferenceFiles([
+      { template: getCommonSkillTemplate(), workflowId: 'common' },
+    ]);
+    const tools = toolIds.map(toolId => {
+      const request = { projectPath, toolId, version, workflows: ALL_WORKFLOWS, requireCompleteDelivery };
+      return { request, plan: buildPlan(request, shared) };
+    });
+    return {
+      references,
+      async syncReferences() {
+        const written = await writeSharedReferences(projectPath, references);
+        return {
+          written,
+          async syncTools(force: boolean) {
+            // Inspect all tools before publishing any of their artifacts.
+            const refresh = tools.map(({ request, plan }) => force || hasToolDrift(request, plan));
+            const results = [];
+            for (const [index, { request, plan }] of tools.entries()) {
+              results.push(await syncTool(request, plan, refresh[index]));
+            }
+            return summarize(results);
+          },
+        };
+      },
+    };
+  },
+
+  /** Standalone requests may select different projects and subsets of workflows. */
   async syncOne(request: ArtifactSyncRequest, refresh = true): Promise<ArtifactSyncResult> {
     const plan = buildPlan(request);
-    if (!plan) {
-      return {
-        toolId: request.toolId,
-        toolName: request.toolId,
-        skillsWritten: 0,
-        agentsWritten: 0,
-        skillsRemoved: 0,
-        commandsRemoved: 0,
-        error: new Error(`No tool profile or skillsDir for ${request.toolId}`),
-      };
-    }
-
-    try {
-      let skillsWritten = 0;
-      let agentsWritten = 0;
-      if (refresh) {
-        await writeSharedReferences(request.projectPath, collectSharedReferenceFiles([
-          ...plan.skillEntries,
-          ...plan.subagentEntries.map(({ template }) => ({ template, workflowId: template.name })),
-        ]));
-        skillsWritten = await writeSkills(request, plan);
-        agentsWritten = await writeSubagents(request, plan);
-      }
-      // Cleanup must converge even after the new artifacts were already published.
-      const { skillsRemoved, commandsRemoved } = await retireToolArtifacts(request, plan);
-
-      return {
-        toolId: request.toolId,
-        toolName: plan.toolName,
-        skillsWritten,
-        agentsWritten,
-        skillsRemoved,
-        commandsRemoved,
-      };
-    } catch (error) {
-      return {
-        toolId: request.toolId,
-        toolName: plan.toolName,
-        skillsWritten: 0,
-        agentsWritten: 0,
-        skillsRemoved: 0,
-        commandsRemoved: 0,
-        error: error instanceof Error ? error : new Error(String(error ?? 'Unknown error')),
-      };
-    }
+    return syncTool(request, plan, refresh, tool => writeSharedReferences(request.projectPath, referencesFor(tool)));
   },
 
-  /**
-   * Execute sync for multiple tools.
-   */
   async syncAll(requests: ArtifactSyncRequest[], shouldRefresh = (_request: ArtifactSyncRequest) => true): Promise<ArtifactSyncSummary> {
     const results: ArtifactSyncResult[] = [];
-    for (const request of requests) {
-      results.push(await this.syncOne(request, shouldRefresh(request)));
-    }
-
-    return {
-      results,
-      totalSkillsWritten: results.reduce((sum, r) => sum + r.skillsWritten, 0),
-      totalAgentsWritten: results.reduce((sum, r) => sum + r.agentsWritten, 0),
-      totalSkillsRemoved: results.reduce((sum, r) => sum + r.skillsRemoved, 0),
-      totalCommandsRemoved: results.reduce((sum, r) => sum + r.commandsRemoved, 0),
-      failed: results.filter((r) => r.error),
-      succeeded: results.filter((r) => !r.error),
-    };
+    for (const request of requests) results.push(await this.syncOne(request, shouldRefresh(request)));
+    return summarize(results);
   },
 };

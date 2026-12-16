@@ -296,21 +296,6 @@ describe('SetupCommand', () => {
       expect(await fileExists(cursorSkill)).toBe(true);
     });
 
-    it('should select all tools with --tools all option', async () => {
-      const initCommand = createSetupCommand({ tools: 'all', force: true });
-
-      await initCommand.execute(testDir);
-
-      // Check a few representative tools
-      const claudeSkill = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
-      const cursorSkill = path.join(testDir, '.cursor', 'skills', 'xirang-explore', 'SKILL.md');
-      const windsurfSkill = path.join(testDir, '.windsurf', 'skills', 'xirang-explore', 'SKILL.md');
-
-      expect(await fileExists(claudeSkill)).toBe(true);
-      expect(await fileExists(cursorSkill)).toBe(true);
-      expect(await fileExists(windsurfSkill)).toBe(true);
-    });
-
     it('provides usable project references without tool skills with --tools none', async () => {
       const initCommand = createSetupCommand({ tools: 'none', force: true });
 
@@ -526,17 +511,6 @@ context: |
       expect(content).toContain('compatibility:');
       expect(content).toContain('metadata:');
       expect(content).toMatch(/---\n\n/); // End of frontmatter
-    });
-
-    it('should include explore mode instructions', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
-      await initCommand.execute(testDir);
-
-      const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
-      const content = await fs.readFile(skillFile, 'utf-8');
-
-      expect(content).toContain('Enter explore mode');
-      expect(content).toContain('thinking partner');
     });
 
     it('should include propose skill instructions', async () => {

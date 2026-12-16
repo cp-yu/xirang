@@ -28,13 +28,9 @@ import {
   getToolStates,
   type ToolSkillStatus,
 } from './shared/index.js';
-import { WorkflowManifestRegistry } from './templates/manifest/index.js';
 import { getAvailableTools } from './available-tools.js';
-import {
-  createWorkflowArtifactPlan,
-} from './workflow-installation.js';
 import { installGitExtension, syncHookDocumentation } from './hooks/workspace.js';
-import { ArtifactSyncEngine } from './templates/sync-engine.js';
+import { ArtifactSyncEngine, type ArtifactSyncSummary } from './templates/sync-engine.js';
 const require = createRequire(import.meta.url);
 const { version: XIRANG_VERSION } = require('../../package.json');
 
@@ -102,11 +98,8 @@ export class SetupCommand {
     // Validate selected tools
     const validatedTools = this.validateTools(selectedToolIds, toolStates);
 
-    const references = ArtifactSyncEngine.planProjectReferences(
-      WorkflowManifestRegistry.getAllWorkflowIds(), validatedTools.map(tool => tool.value),
-    );
-
-    ArtifactSyncEngine.checkProjectReferenceDirectories(projectPath, references);
+    const batch = ArtifactSyncEngine.planProject(projectPath, validatedTools.map(tool => tool.value), XIRANG_VERSION, true);
+    ArtifactSyncEngine.checkProjectReferenceDirectories(projectPath, batch.references);
 
     // Permission probing can create parents, so it must follow read-only validation.
     if (!(await FileSystemUtils.ensureWritePermissions(projectPath))) {
@@ -119,10 +112,8 @@ export class SetupCommand {
 
     await installGitExtension(projectPath);
     await syncHookDocumentation(projectPath);
-    await ArtifactSyncEngine.syncProjectReferences(projectPath, references);
-
-    // Sync managed artifacts for each tool
-    const results = await this.syncToolArtifacts(projectPath, validatedTools);
+    const { syncTools } = await batch.syncReferences();
+    const results = this.setupResults(validatedTools, await syncTools(true));
 
     // Create config.yaml if needed
     const extensions = await this.createConfig(projectPath, proseLanguage);
@@ -374,38 +365,20 @@ export class SetupCommand {
   // TOOL ARTIFACT SYNC
   // ═══════════════════════════════════════════════════════════
 
-  private async syncToolArtifacts(
-    projectPath: string,
-    tools: Array<{ value: string; name: string; skillsDir: string; wasConfigured: boolean }>
-  ): Promise<{
+  private setupResults(
+    tools: Array<{ value: string; name: string; skillsDir: string; wasConfigured: boolean }>,
+    summary: ArtifactSyncSummary,
+  ): {
     createdTools: typeof tools;
     refreshedTools: typeof tools;
     failedTools: Array<{ name: string; error: Error }>;
     generatedSkillCount: number;
     removedCommandCount: number;
     removedSkillCount: number;
-  }> {
+  } {
     const createdTools: typeof tools = [];
     const refreshedTools: typeof tools = [];
     const failedTools: Array<{ name: string; error: Error }> = [];
-
-    // Workflows are fixed from registry; skills-only surface.
-    const allWorkflowIds = WorkflowManifestRegistry.getAllWorkflowIds();
-    const workflows = createWorkflowArtifactPlan(
-      allWorkflowIds,
-      projectPath
-    ).workflows;
-
-    // Build sync requests for all tools
-    const requests = tools.map((tool) => ({
-      toolId: tool.value,
-      projectPath,
-      workflows,
-      version: XIRANG_VERSION,
-      requireCompleteDelivery: true,
-    }));
-
-    const summary = await ArtifactSyncEngine.syncAll(requests);
 
     // Map sync results to setup output
     for (const tool of tools) {
