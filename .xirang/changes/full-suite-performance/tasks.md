@@ -108,3 +108,10 @@
   - Contract: `delivery-validation` / Section "Business Logic"
   - Contract: `delivery-validation` / Section "Edge Cases and Exception Handling"
   - Verify: 开发期间覆盖所有受影响组；最终一次全量与优化前隔离基线可比，含准备和调度、两档均通过。以一次性证据说明各项范围变化、实际并发、同时内存、资源竞争、稳定性与净收益；不能排除噪声、漏测或前提差异时不认定达标。
+
+## Required Corrections
+
+- [x] R1: 按精确文件和行位置分档，按位置与名称的实际交集判空，保留合法平台跳过及特殊字符项目路径。
+- [x] R2: 原生开发入口在缺少 Neovim 时保留能力跳过，显式适配器验证必须实际通过。
+- [x] R3: 冲突身份不交付配置或指导，完整检查仍分别报告各目录可独立判定的知识文件错误。
+- [x] R4: 工具漂移检查和发布失败均隔离到该工具，报告已完成的刷新，核实真实发布失败的保护、清理与重跑。

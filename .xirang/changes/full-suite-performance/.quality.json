@@ -6,6 +6,212 @@
   },
   "schemaVersion": 7,
   "changeId": "full-suite-performance",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "full-suite-performance",
+        "changeInstanceId": "cb3ac826-ee86-4a21-84a7-d9d9e2738198",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+          "branchName": "full-suite-performance",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "2a38c008c9b56a901ff19ec2c0a42d1152d25c9e",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "evidence/g1/README.md",
+              "commit": "cb47df42d41babd7fec0e0648bbb0cfe5acc17f8",
+              "description": "G1 同盘隔离基线，旁有 summary、采样和重放脚本。"
+            },
+            {
+              "path": "evidence/dispatch/summary.txt",
+              "commit": "63c7b86381ebecdd303d862d99b39389febd9618",
+              "description": "G2/G13 旧产物、失败、选集、实际 worker 及两档退出探针；旁有方法和逐命令证据。"
+            },
+            {
+              "path": "evidence/g4/rubric.md",
+              "commit": "557c41c79d35d6915235bad7c7a600471aea0a1e",
+              "description": "G3/G4 旧新指导两组 Sol 行为对照，旁有评分、耗时、轨迹和实际差异。"
+            },
+            {
+              "path": "evidence/implementation/g5-positions.log",
+              "commit": "8a59363cbb639193036410d84a01d9c51503a868",
+              "description": "G5 位置验证与选择路径，旁有各 consumer 的 trace。"
+            },
+            {
+              "path": "evidence/implementation/g6-after.log",
+              "commit": "475e0e1db4e5671c1fd53774e8ded4df95401d23",
+              "description": "G6/G7 共享引用读写实测，旁有对照、脚本与组测试。"
+            },
+            {
+              "path": "evidence/implementation/g8-checkout.log",
+              "commit": "6eccf6fea89f58a6c846b1f201a060b71720b5ce",
+              "description": "G8/G9 首次发布后实际检出验证；旁有脚本及委派测试结果。"
+            },
+            {
+              "path": "evidence/implementation/g1011-full.log",
+              "commit": "419c8510da2139e6b2e8a1ddf916d69c42040395",
+              "description": "G10/G11 三组功能验证。"
+            },
+            {
+              "path": "evidence/g14/README.md",
+              "commit": "419c8510da2139e6b2e8a1ddf916d69c42040395",
+              "description": "G14 独立全量验收，旁有 audit.txt、coverage.csv、日志和采样；adapter 另列。"
+            },
+            {
+              "path": "evidence/adapter/summary.txt",
+              "commit": "419c8510da2139e6b2e8a1ddf916d69c42040395",
+              "description": "独立 headless adapter 实测。"
+            }
+          ],
+          "gaps": [
+            "WSL2 单机各一次有效全量，不推断长期通过率或跨机器内存上限；Windows 专用两例跳过。用户未授权任何 CI 操作，不执行 CI。",
+            "G4 仅各一对受控任务，不推断指导带来稳定因果收益。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "G1",
+            "completeness": "以实际起点 cb47df42d 做了隔离全量，记录依赖、构建、缓存、负载、退出及文件级结果，也保留了 /root 权限前提不当的失败样本。",
+            "correctness": "按 delivery-validation / Business Logic、设计 1，比的是创建 pnpm 到 wait4 的 monotonic 133.055172 s，不是历史 116.78 s、日历差或各文件耗时之和。154 文件、2915 通过、2 个 Windows 专项跳过。",
+            "coherence": "双方各自从空 dist 对称预建；新命令内准备仍计时。已合入的 outline 变化没有重复计入。",
+            "risk": "WSL2 时钟校正、非原子采样、安装锁与版本锁的既有差异限制外推；不是干净安装或稳定性分布。",
+            "evidence": "复核 evidence/g1/{lab.sh:8-28,scripts/measure.py:31-65,prep.log,log/pnpm.log,log/metrics.json,log/samples.csv}，按 CSV 重算整树峰值 RSS/PSS 1254.39/693.19 MiB。G1 与 G14 工具、锁、依赖及预制物摘要 diff 为空。",
+            "recommendation": "保留该有效基线和无效首轮的区分。"
+          },
+          {
+            "target": "G2",
+            "completeness": "根脚本与原生一次运行都接入准备；显式清单覆盖 bin、arch-impact 及实际读修复模板的源码消费者，去掉混合测试中的构建和重复类型门禁。",
+            "correctness": "scripts/test-suite.mjs:86-94,122-128 在消费前串行运行 --noEmitOnError 与生成器；scripts/run-tests.mjs:17-33,41-47 让两档共用结果；vitest.setup.ts:4-7 处理原生入口。旧 CLI 仍能运行时，类型错误与生成器失败都阻止 worker 启动。",
+            "coherence": "符合 delivery-validation / Business Logic、Edge Cases and Exception Handling、Key Acceptance Cases 及设计 2。按文件级依赖判定，未调用发布构建。",
+            "risk": "消费者名单须随新依赖更新。文件内只选部分用例仍按整个文件准备；未验证长驻 watch 多轮刷新。",
+            "evidence": "对照 test/core/model/business-specification.test.ts:84,293、test/core/model/repair.test.ts:32-39、test/commands/config.test.ts:360,769 与 evidence/dispatch/{g2.py,commands.jsonl,artifacts.jsonl,summary.txt} 的缺失、B→C、仅模板 D、TS2322、源文件无构建及生成器失败。调度代码相对 63c7b8638 只有 planTests 的 JSDoc 变化；G14 另见一次 tsc 和一次生成。",
+            "recommendation": "接受当前一次调用的准备机制；子集范围和入口兼容另见 G12、G13。"
+          },
+          {
+            "target": "G3",
+            "completeness": "抽象层级的完整承诺、合理推导与裁决边界、案例的约束力及非穷尽性都有相应语义和生成指导。",
+            "correctness": "从新装 Pi 与仓库已更新工作面读到同一公共原则、按需写作和实施检查。Snack 仍要求收集变化证据，不规定调查工具顺序；模型导航仍不允许把代码推作语义。",
+            "coherence": "对应 semantic-model / 完整表达项目语义、element-contract / 完整表达自身抽象层级语义、acceptance-case / 规范约束与测试契约、authoring-conventions / Structured Format for Behavioral Contracts、skill-generation / Business Logic、task-decomposition / 任务执行失败处理及设计 3。",
+            "risk": "规则经多个入口组合生效，文字存在不证明实际遵循。",
+            "evidence": "一次性阅读 .pi/skills/xirang-common/SKILL.md:15-28,72-77、.pi/skills/xirang-snack/SKILL.md:14-26,42-45、.pi/agents/xirang-reviewer.md:26-39、.pi/agents/xirang-optimizer.md:29-42、.xirang/references/model/{context.md:3-18,authoring.md:14-26,business-specification.md:29-47}、.xirang/references/apply/implementation.md:9-20，并核对隔离 setup 输出。",
+            "recommendation": "接受；不加措辞快照。"
+          },
+          {
+            "target": "G4",
+            "completeness": "references-home / Business Logic、agent-prompt-guidance / 可信证据与持久测试取舍、Key Acceptance Cases、task-decomposition / 实施目标与验证方向的触发和正文齐备。行为对照能观察到行动，并非仅看提示词。",
+            "correctness": "新版引导从行为追到单独及组合失效，再回查 diff 外保护。两组 Sol 均识别了 Record 提前失败，亦回查 receipt 并保留独有入口风险。不能据此认定稳定改善。此次改写的测试本身仍有一处明确方法偏差，见 G7。",
+            "coherence": "设计 3 的规则只在共享 reference 维护，Apply、Reviewer、Optimizer 使用触发入口；未把测试数量当成案例覆盖。",
+            "risk": "每任务各一对，平行调度有扰动；记录任务旧/新 141/161 秒，报价旧/新 125/128 秒，不能声称普遍更快。",
+            "evidence": ".pi/skills/xirang-apply-change/SKILL.md:14-20,32-35、.pi/agents/xirang-reviewer.md:60-76、.pi/agents/xirang-optimizer.md:63-69、.xirang/references/testing/test-quality.md:4-18；核对 evidence/g4/prepare.py、四份 transcript、*.final、summary.txt 与 rubric.md，区分了实际改动、读取和评分。",
+            "recommendation": "接受指导与有限行为证据，不将小样本解释为因果收益；落实 tdd-checkpoints / 测试质量标准验证时一并处理 G7 的内部替身。"
+          },
+          {
+            "target": "G5",
+            "completeness": "统一了有序引用、原始位置、声明结构与身份去重。核心查询不读声明，独立目录校验、唯一配置、Git 核心根、动态知识及预读门禁可用。但冲突组从检查输入中被整个丢弃。",
+            "correctness": "config-command / Business Logic 要求“汇总所有可独立检查的问题”。两个不同目录各有可解析的 name: A、各声明 apply.before: missing.txt 时，config check --json 只报重复身份和未知配置字段，两个缺失文件均未报（本委派 dup-broken.log）。src/core/hooks/manifest.ts:39-62 删除冲突 owner 后只返回唯一声明；src/core/hooks/load.ts:14-30,42-46 用同一删减集合验证知识文件。检查两个已知路径不需要选择 A 的胜者或合并指导。",
+            "coherence": "extension-mechanism / Business Logic、Edge Cases and Exception Handling 要求冲突不加载或交付；按只读检查与交付分离理解，禁止重复消费不排除独立诊断。config-command / Key Acceptance Cases 中缺文件在独立 B，故现有案例通过不能证实 A 内的聚合。",
+            "risk": "项目一次检查后仍可能要先修重复再发现知识文件损坏。另有归属边界：仅有 Bad 声明但 hooks 含未知 bad.point，extensions check 和 hooks --read 拒绝，config project --select Bad.mode 却成功返回 strict，config check 的 effective 也含它。project-config-loading / Business Logic 的“合法且唯一确认的声明名”若仅指名字则后一结果可接受；若结合 extension-mechanism 的“共用…声明校验”要求声明有效，则未知点也应阻止归属。与知识正文缺失不同，核对点名无须读正文。",
+            "evidence": "src/core/project-config.ts:68-74,95-103,267-272、src/core/config-check.ts:9-18、src/commands/config.ts:113-128、src/core/archive.ts:230-244、src/commands/candidate.ts:137-145；test/integration/hooks-command.test.ts:50-117,124-194,235-247 及 evidence/implementation/*.trace 证明正常、反序、原索引、独立 B、核心零声明读取与无部分指导。隔离 bin 实测另见本委派 only-*.stdout、only-*.stderr。",
+            "recommendation": "将可独立校验的声明/问题与允许消费的唯一归属分开；同一目录不重复加载。补冲突组内缺知识文件的对照。另明确点名不合法是否影响归属；建议将静态点名纳入共享声明判定，正文仍按需读。"
+          },
+          {
+            "target": "G6",
+            "completeness": "setup/update 有项目级计划及引用写入，独立和局部同步保留自足路径，无工具走公共集合。",
+            "correctness": "src/core/setup.ts:98-121、src/core/update.ts:70-95、src/core/templates/sync-engine.ts:101-126,151-180,307-358,748-782 显示登记检查先于安装权限探测、共享写入先于工具发布；批次没有逐工具回到共享收集。",
+            "coherence": "符合 workspace-init-update、workspace-init、agent-workbench-projection 的 Business Logic、Edge Cases and Exception Handling 与适用 Key Acceptance Cases 及设计 5。工具检查失败的组合例外见 G7。",
+            "risk": "五种独立安装代表不同生成机制，不等于逐工具单装；没有据此推断所有平台已实跑。",
+            "evidence": "evidence/implementation/g6{.sh,-trace.cjs,-before.log,-after.log} 中全工具 setup 的 context.md 源读取从 26 次到 1 次，正常更新 50→1，修改来源后观察到替换。test/core/workflow-installation.test.ts:556-585,687-749,952-985,1028-1175 按实际清单、每入口的依赖、外部 CODEX_HOME、链接、冲突、独立安装检查；test/core/setup.test.ts:299-349 保留无工具路径。",
+            "recommendation": "接受项目共享同步与独立交付分工。"
+          },
+          {
+            "target": "G7",
+            "completeness": "补强了真实漂移、普通/强制、八种模型编码、截断、历史路径和清理重跑。已进入写入环节的单工具失败能隔离，但在漂移计算阶段的工具级失败不能。",
+            "correctness": "隔离 setup --tools pi,codex 后，仅在 Codex 受管 Reviewer 中留未闭合的 model 引号，并给 Pi Apply 加同版本漂移。普通 update --json 返回 1 且 Pi 仍有漂移；--force 也返回 1，但修好 Pi。src/core/templates/sync-engine.ts:634-658,764-771 在逐工具错误处理之外先 map 全部漂移，解析错误直接中止整个批次；强制模式绕过检查，进入 662-708 的逐工具处理。两次均正确拒绝覆盖损坏设置。src/core/update.ts:86-96 在失败时早于 RESTART_REQUIRED 返回，成功刷新的一方也没有重启提示。",
+            "coherence": "workspace-update / Business Logic 规定按各工具修复，workspace-init-update / Edge Cases and Exception Handling 要求“逐工具失败须区分实际成功与失败”，设计 5 区分项目共享失败与单工具失败。这里工具已经识别，项目共享检查已成功，并非发现阶段无法确认配置范围。若将所有漂移检查错误视为全项目预检，则可解释中止，但会使另一工具能否获得修复依赖于 force 或前一文件是否先发生漂移。",
+            "risk": "一个工具受损可使另一工具长期使用旧指导。另有验证实现偏差：test/core/update.test.ts:568-573 直接 spy 并替换项目内部 FileSystemUtils.writeFileAtomically，跳过 src/utils/file-system.ts:212-225 的临时写入、rename 与 finally 清理。tdd-checkpoints / 测试质量标准验证、Mock 边界约束强制要求不替换内部协作者；这可以证明上层收到异常后的反应，不证明真实发布失败时临时物清理。",
+            "evidence": "本委派 setup.log、update.log、update--force.log 与同次磁盘检查；test/core/update.test.ts:132-180,558-618,693-727、test/core/workflow-installation.test.ts:378-436,522-555,751-887 及 evidence/implementation/g67-full.log。现有损坏前缀用例只有 Codex，部分失败用例只在写入处抛错，故两者均可通过而不暴露组合问题。",
+            "recommendation": "把已识别工具的漂移/渲染错误记录为该工具失败，继续可独立工具，保留批次清理门禁，按实际完成情况交付必要诊断。以真实文件系统边界故障替代内部函数替身，并覆盖损坏设置与另一工具漂移共存及修复重跑。"
+          },
+          {
+            "target": "G8",
+            "completeness": "保留两种首次发布、空与损坏基准、恢复前置、来源、绑定、漂移和退役入口；把重复 clone 改为真实缺空目录的常驻场景及一次性检出。",
+            "correctness": "完整有效模板先成功，再仅改版本，准确拒绝且字节不变；文件与 stdin 有不同行号。Candidate、架构及 Record 对缺初始化和坏模型的结果可区分；摘要不符与成功提升的清理结果分开。",
+            "coherence": "符合设计 6、design-record-operations 与 status-command 的 Business Logic、candidate-commands / Edge Cases and Exception Handling、semantic-model / 完整四分区持久化、semantic-model-build / 原子提升并保留 History 和 change-archive / Business Logic。",
+            "risk": "一次性检出是首次 Build 后的实际检出，不是每种发布都重新 clone；两者共同的读取和 current 初始化有直接证据。",
+            "evidence": "src/core/model/formal-state.ts:22-64、src/core/record/document.ts:147,228-255 与 test/integration/record-workflow.test.ts:56-193,195-340,361-490,583-609；evidence/implementation/g8-checkout.sh、g8-checkout.log 中只有 Kind 和根文件，outline、current、validate 均成功。",
+            "recommendation": "接受，不恢复重复克隆流程。"
+          },
+          {
+            "target": "G9",
+            "completeness": "保留真实工作树、提交快照与工作区相异、双根归属、历史、跨进程编号、重试及恢复，移除已退役的属性/归属推断脚本。",
+            "correctness": "转移前基线、源与目标绑定、忽略 B、已跟踪 A、无关 C/D、原始根 Exchange、独立封存提交及合并后字节都可观察。Review/OPT 共用编号仍由两个真实管道进程竞争。",
+            "coherence": "对应 branch-isolation / Worktree 方法、agent-exchange 和 quality-cli-gate 的 Business Logic、change-archive / Key Acceptance Cases 与设计 6；不把脚本当作 Agent 的授权或停止判断。",
+            "risk": "并发一次成功不能穷尽调度时序；忽略的 B 在实施检出以工作区文件存在，最终归档提交确实包含其字节。",
+            "evidence": "test/integration/record-workflow.test.ts:492-581、test/integration/workspace-baseline.test.ts:43-55,281-402,427-501,521-588；对照 src/core/quality/assignments.ts:99-181、import.ts:10-42、review-tasks.ts:60-73 的身份、HEAD、原件幂等和提交读取逻辑，evidence/implementation/g89.log 与 G14 文件结果均通过。",
+            "recommendation": "接受该边界调整。"
+          },
+          {
+            "target": "G10",
+            "completeness": "分开了语法、目标编译、预览及交付；真实写入、路径冲突和回滚仍有磁盘证据。",
+            "correctness": "非法变体指向具体来源、位置或字段；吞掉后续 Section 的围栏在预览和真实交付都须报同一往返问题，输入、模型和活动状态受保护。CRLF 实际封存与 Formal 渲染分开核对。",
+            "coherence": "符合 element-contract / 使用规范 Contract 结构、artifact-workflow-commands / Business Logic、validation-commands / 选择、输出与预览、change-archive / Business Logic 及设计 7。src/core/archive.ts:259-261,326-343 与 src/core/change-sync.ts:68-98 确认语义拒绝先于需要 Git 的实际交付。",
+            "risk": "不再逐一从 archive 入口执行每种非法输入；具有独立拒绝依据的真实入口仍有反例，不能把仅调用 compileChange 的用例当作已测过移动事务。",
+            "evidence": "test/commands/output.test.ts:37-54,166-199,242-294,348-418,510-566,706-873,915-935,1074-1177；test/commands/artifact-workflow.test.ts:238-263；evidence/implementation/g1011-full.log 及 G14 记录 output 181 例。",
+            "recommendation": "接受本次编译与交付验证分工。"
+          },
+          {
+            "target": "G11",
+            "completeness": "覆盖真实长输出、YAML 两消费者、非空与空批次、交互正反对照、历史竞争、补偿及成功后的警告。",
+            "correctness": "普通交互先实际完成选择和确认，JSON 同条件拒绝且不写；独立进程分别检查大错误末尾和 stderr，故障注入后核对原始与补偿异常及可恢复文件。",
+            "coherence": "符合 cli / 统一结果与诊断通道、保持非交互输出简洁、change-archive / Edge Cases and Exception Handling、validation-commands / 选择、输出与预览和设计 7。",
+            "risk": "TTY 控制使用进程内流和真实提示库，不等于跨平台终端实测；并发、真实管道及 Bash 则没有被 runCLI 替代。",
+            "evidence": "test/commands/output.test.ts:138-145,1257-1362,1499-1570,1604-1626,1694-1837,1858-1914、test/integration/archive-workflow.test.ts:125-160；对照 src/core/archive.ts:152-178,223-244,259-300 与 evidence/implementation/g1011-full.log。",
+            "recommendation": "接受；保持进程级结果与事务后置条件分开观察。"
+          },
+          {
+            "target": "G12",
+            "completeness": "默认根脚本正确分离通用管道和适配器；真实 View 监听、故障恢复链保持。原生 Vitest、watch、UI、coverage 的默认发现还包含现在必需 Neovim 的测试。",
+            "correctness": "test/integration/nvim-writeback.test.ts:21-28 将原来的能力跳过改为无条件 spawnSync；vitest.config.ts:8-17 仍发现整个 test 树，只有 scripts/run-tests.mjs:13-26 的调度入口分出适配器。隔离 PATH 中无 nvim，以原生 Vitest 单挑该文件，得到 spawnSync nvim ENOENT、退出 1（本委派 native-nvim.log）。原生未筛选运行也会发现它，缺编辑器的开发者因此失去原先可用的独立用途。",
+            "coherence": "delivery-validation / Business Logic、Scope and Non-goals、Key Acceptance Cases 和设计 2、8 要求保留开发入口及可选编辑器。若仅按“pnpm test 默认”理解，默认脚本与显式 test:nvim 均合格；但无编辑器时其他既有入口从跳过转为失败，不符合“保留…独立用途”，也超出适配器 opt-in 的改变范围。",
+            "risk": "显式 test:nvim 缺环境必须不能冒充成功；修正不能让 Windows 已显式点名的文件或通用管道消失。未实际运行整个 watch/UI/coverage。",
+            "evidence": "src/commands/delta.ts:11-23、src/core/expected-model-writeback.ts:105-183、test/core/expected-model-writeback.test.ts:42-154,190-202 验证 Buffer、真实 stdin、替换字符、忽略字段及诊断。test/core/view.test.ts:1020-1082,1205-1240,1644-1719 保留监听与恢复；.github/workflows/windows.yml:39-77 仅静态核对两文件与 Lua。evidence/adapter/log/{pnpm.log,processes.json} 有一次实际 headless 写回；G14 默认无 nvim。",
+            "recommendation": "保持适配器显式入口严格执行，原生未选适配器的开发入口应排除或按能力跳过；在隔离无编辑器环境核实常规与显式选择的差异。"
+          },
+          {
+            "target": "G13",
+            "completeness": "六组、清单双向核对、顺序分档、超时、worker 覆盖及常规文件/名称筛选成立。两个不同的文件选择机制仍有可重现回归。",
+            "correctness": "① scripts/run-tests.mjs:17-26,45-59 只取 parseCLI 结果，未保留原生位置筛选初始化和各文件的行选择。pnpm test test/unit/test-suite.test.ts:5 抛 IncludeTaskLocationDisabledError；手工加 --includeTaskLocation 且再选 test/core/update.test.ts:194，轻档因仍收到重档位置而报 LocationFilterFileNotFoundError，原生同两个位置通过 2 例。更严重的是 --includeTaskLocation test/unit/test-suite.test.ts:5 -t 'refuses unassigned' 运行 0 例、10 skipped 却退出 0：第 5 行和第 12 行的名称不相交，脚本扫描 allTests 仅按名称判中。② scripts/run-tests.mjs:45-47 将绝对 moduleId 直接作为 include glob；工作区名 probe[1] 时，发现并排入轻档的 test/unit/test-suite.test.ts 实跑报 No test files found，原生相同位置通过 10 例。",
+            "coherence": "delivery-validation / Business Logic 明确保留 Vitest 文件及名称筛选，Edge Cases and Exception Handling 要求筛选后总空失败，设计 2 要求按精确集合执行。位置是 Vitest 支持的文件筛选；即使读作只承诺普通文件名，已接受位置参数后对空交集报成功、把普通目录名解释为 glob 也不符合上述结果。flake.nix:30-67,100-108 和 .github/workflows/xirang-v2-cross-platform.yml:3-73 静态对照与独立交付 Section 一致。",
+            "risk": "前一项会给贡献者无有效检查的绿灯；后一项使合法项目根下的普通选测乃至全量在发现后失效。普通工作目录下的现有测量不受这两个触发条件影响。",
+            "evidence": "本委派 pnpm-lines.log、native-lines.log、with30.log、with59.log、withcombined.log、bracket.log、native-bracket.log；test/unit/test-suite.test.ts:5-18 有两条可区分的目标。doc.log 证明 README.md:151-159 的组加筛选示例成功。evidence/dispatch/summary.txt 的纯名称空与平台跳过、异常退出、1/2/8/4 实际峰值及 scripts/test-suite.mjs:8-120 的登记机制都不能区分上述位置交集和 glob 情况。",
+            "recommendation": "优先修复。保留原生行位置语义、每档只传对应位置，并按筛选交集判空而不吞合法能力跳过。用精确规格或正确转义的相对路径限制执行，分别核实跨档行号、空交集、括号项目根。"
+          },
+          {
+            "target": "G14",
+            "completeness": "已有六组开发期结果、同盘同依赖前提的完整默认两档和独立适配器测量。419c8510d 至受审 HEAD 仅新增 Change 与绑定记录；git diff --name-only 419c8510..HEAD -- ':!.xirang/changes/**' ':!.xirang/records/**' 为空。",
+            "correctness": "从原始日志重新提取通过文件：基线 154 个，当前默认 153 个互异文件，轻 121/1556 通过、重 32/1317 通过+2 跳过；另一个 adapter 文件与默认不交叠，合并恰为 HEAD 的 154 个测试文件。133.055172→40.738927 s，少 92.316245 s（69.38%）；独立 adapter 4.867876 s。差异远大于已知准备偏差和单独编辑器成本。",
+            "coherence": "按 delivery-validation / Business Logic、Edge Cases and Exception Handling 及设计 1，仅认定该环境这两次默认命令比较有明确收益，不是等量断言、单一机制或跨机器的收益。移除 typecheck 由命令内 tsc 取代；通用写回仍在默认。",
+            "risk": "整树 RSS/PSS 1254.39/693.19→1645.27/953.17 MiB，CPU 总秒 332.78→203.26，非自愿切换 3164→22311；并发和调度压力有代价。单机一次，未推断稳定通过率。定向筛选缺陷不推翻该次无筛选实测，也不能由这次通过抵消。",
+            "evidence": "复核 evidence/g1、g14、adapter 各自 log/{pnpm.log,metrics.json,samples.csv,processes.json}，核对 g14/{audit.txt,coverage.csv,transition.csv,lab.sh,scripts/measure.py}、implementation 下组日志。按采样重算树峰值和净收益，轻重档之间有无 worker 样本。两例跳过均在 test/integration/archive-workflow.test.ts:245,265。",
+            "recommendation": "认可受审实现的本机提速证据。修正后明确既有证据适用范围；按授权只做必要定向核实，不把旧测量标为新提交实测。"
+          }
+        ],
+        "overall": {
+          "assessment": "在 2a38c008c9b56a901ff19ec2c0a42d1152d25c9e 上，默认全量加速、核心准备、共享交付、行为指导和多数覆盖重组有可信依据，尤其是旧版本提前失败、真实 Worktree 与输出补偿。尚不宜认定全部目标完成：G13 有可复现的空交集假成功、合法位置和目录路径拒绝；G12 使原生开发入口在缺编辑器时退化；G5 独立问题聚合漏项，G7 的工具失败隔离及测试边界仍不完整。没有前次已导入意见或相关评价需要复判。",
+          "recommendation": "建议退回修正，优先处理 G13 假成功和精确选集，再恢复 G12 的编辑器可选性、G5 的独立诊断和 G7 的工具级失败处理。保留已证实的默认提速结论及资源代价；不要据此跳过修正后的局部反例核实。未运行任何 CI、全量或 Sol 对照。"
+        }
+      }
+    }
+  ],
   "opt": null
 }
