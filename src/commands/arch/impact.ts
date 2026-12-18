@@ -1,4 +1,5 @@
 import { deriveLocalNames } from '../../core/likec4/local-names.js';
+import { elementReferences, referenceLocation } from '../../core/model/element-references.js';
 import type { Relationship, SemanticModel } from '../../core/model/types.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
 import { readValidArchitecture } from './reader.js';
@@ -29,6 +30,7 @@ export interface ArchitectureImpactResult {
   focusElements: string[];
   elements: string[];
   refinementContext: ArchitectureRefinementContext[];
+  references: Array<{ focusElementId: string; sourceElementId: string; locations: string[] }>;
   relationshipSummary: Array<{ kind: string; count: number }>;
   relations?: Relationship[];
   relationPaths?: ArchitectureRelationPath[];
@@ -119,13 +121,23 @@ export async function impactArchitecture(
   }
   for (const children of childrenOf.values()) children.sort(compareCodePoints);
 
-  const focusElements = [...new Set(focusElementIds)].sort(compareCodePoints);
+  const focus = new Set(focusElementIds);
+  const focusElements = [...focus].sort(compareCodePoints);
   for (const elementId of focusElements) {
     if (elementById.has(elementId)) continue;
     if (isDerivedFqn(model, elementId)) {
       throw new Error(`Focus Element must use stable elementId, not FQN: ${elementId}. Use xirang arch search first.`);
     }
     throw new Error(`Focus Element not found: ${elementId}. Use xirang arch search first.`);
+  }
+
+  const references: ArchitectureImpactResult['references'] = [];
+  for (const { target, source, section } of elementReferences(model)) {
+    if (!focus.has(target)) continue;
+    const last = references.at(-1);
+    const location = referenceLocation(section);
+    if (last?.focusElementId === target && last.sourceElementId === source) last.locations.push(location);
+    else references.push({ focusElementId: target, sourceElementId: source, locations: [location] });
   }
 
   const roots = model.elements
@@ -257,6 +269,7 @@ export async function impactArchitecture(
     focusElements,
     elements,
     refinementContext,
+    references,
     relationshipSummary,
     ...(options.paths ? { relations, relationPaths } : {}),
     statistics: {
@@ -278,6 +291,9 @@ export function formatArchitectureImpactText(result: ArchitectureImpactResult): 
     lines.push(
       `${context.focusElementId} ${context.direction} ${context.elementId} [depth ${context.depth}]`,
     );
+  }
+  for (const { focusElementId, sourceElementId, locations } of result.references) {
+    lines.push(`${focusElementId} referenced by ${sourceElementId}: ${locations.join('; ')}`);
   }
   for (const summary of result.relationshipSummary) {
     lines.push(`Relationship kind ${summary.kind}: ${summary.count}`);
