@@ -33,7 +33,7 @@ export function projectConfigPath(projectRoot: string) {
   try {
     workspaceDirectoryExists(directory);
   } catch (error) {
-    return { path: yaml, present: true, ignoredPaths: [], pathError: error as Error };
+    return { path: yaml, present: true, unusedFiles: [], pathError: error as Error };
   }
   const preferred = configEntry(yaml);
   const fallback = configEntry(yml);
@@ -41,7 +41,7 @@ export function projectConfigPath(projectRoot: string) {
   return {
     path: preferred || !fallback ? yaml : yml,
     present: !!selected,
-    ignoredPaths: preferred && fallback ? [yml] : [],
+    unusedFiles: preferred && fallback ? [yml] : [],
     pathError: selected instanceof Error ? selected : undefined,
   };
 }

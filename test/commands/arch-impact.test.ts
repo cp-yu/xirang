@@ -51,6 +51,7 @@ describe('architecture impact', () => {
         { source: 'cap.target', kind: 'observes', target: 'cap.alpha' },
         { source: 'cap.isolated-focus', kind: 'invokes', target: 'cap.isolated-neighbor' },
         { source: 'cap.isolated-focus', kind: 'observes', target: 'cap.isolated-focus' },
+        { source: 'cap.child', kind: 'observes', target: 'cap.domain' },
       ],
     });
   });
@@ -76,41 +77,72 @@ describe('architecture impact', () => {
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(json.exitCode).toBe(0);
     const references = [
-      { focusElementId: 'cap.focus', sourceElementId: 'A', locations: ['Definition', 'Section: Business Logic'] },
-      { focusElementId: 'cap.focus', sourceElementId: 'B', locations: ['Section: Key Acceptance Cases'] },
-      { focusElementId: 'cap.focus', sourceElementId: 'C', locations: ['Section: Exception Handling'] },
-      { focusElementId: 'cap.isolated-focus', sourceElementId: 'A', locations: ['Definition'] },
+      { target: 'cap.focus', source: 'A', at: { in: 'definition' } },
+      { target: 'cap.focus', source: 'A', at: { in: 'section', title: 'Business Logic' } },
+      { target: 'cap.focus', source: 'B', at: { in: 'section', title: 'Key Acceptance Cases' } },
+      { target: 'cap.focus', source: 'C', at: { in: 'section', title: 'Exception Handling' } },
+      { target: 'cap.isolated-focus', source: 'A', at: { in: 'definition' } },
     ];
-    expect(JSON.parse(json.stdout).data.references).toEqual(references);
+    expect(JSON.parse(json.stdout).data.referencedBy).toEqual(references);
     const text = await runCLI(args, { cwd: root });
     expect(text.exitCode).toBe(0);
-    expect(text.stdout).toMatch(/cap\.focus .* A: Definition.*Section: Business Logic/);
+    expect(text.stdout).toMatch(/cap\.focus .* A: Definition/);
+    expect(text.stdout).toMatch(/cap\.focus .* A: Section: Business Logic/);
     expect(text.stdout.match(/Section: Key Acceptance Cases/g)).toHaveLength(1);
     expect(text.stdout).not.toContain('shared rule');
 
     const elements = path.join(root, '.xirang', 'model', 'elements');
     await fs.rename(path.join(elements, 'cap.focus.md'), path.join(elements, 'moved.md'));
     const expanded = await impactArchitecture(root, ['cap.focus', 'cap.isolated-focus'], { depth: 0, paths: true });
-    expect(expanded.references).toEqual(references);
-    expect(expanded.relationPaths).toEqual([]);
-    expect(expanded.elements).not.toContain('A');
+    expect(expanded.referencedBy).toEqual(references);
+    expect(expanded.relationships.paths).toEqual([]);
+    expect(expanded.relationships.related).toEqual([]);
     const paths = await impactArchitecture(root, ['cap.focus'], { paths: true });
-    expect(paths.relationPaths?.map(item => item.relatedElementId)).not.toContain('B');
-    expect(paths.relationshipSummary).toEqual([{ kind: 'invokes', count: 4 }, { kind: 'observes', count: 2 }]);
+    expect(paths.relationships.paths?.map(item => item.related)).not.toContain('B');
+    expect(paths.relationships.counts.kinds).toEqual([{ kind: 'invokes', count: 4 }, { kind: 'observes', count: 2 }]);
   });
 
-  it('omits complete paths by default and returns the full subgraph only when selected', async () => {
+  it('counts the induced subgraph independently of --paths without pulling in containment-only neighbors', async () => {
     const summary = await impactArchitecture(root, ['cap.focus'], { depth: 2 });
-    expect(summary).not.toHaveProperty('relations');
-    expect(summary).not.toHaveProperty('relationPaths');
-    expect(summary.relationshipSummary).toEqual([
-      { kind: 'invokes', count: 4 },
-      { kind: 'observes', count: 2 },
-    ]);
+    expect(summary.relationships).not.toHaveProperty('edges');
+    expect(summary.relationships).not.toHaveProperty('paths');
+    expect(summary.relationships.counts).toEqual({
+      basis: 'both-endpoints-in-focus-or-related',
+      edges: 6,
+      kinds: [{ kind: 'invokes', count: 4 }, { kind: 'observes', count: 2 }],
+    });
 
     const expanded = await impactArchitecture(root, ['cap.focus'], { depth: 2, paths: true });
-    expect(expanded.relations).toContainEqual({ source: 'cap.focus', kind: 'invokes', target: 'cap.alpha' });
-    expect(expanded.relationPaths?.some(item => item.relatedElementId === 'cap.target')).toBe(true);
+    expect(expanded.relationships.edges).toContainEqual({ source: 'cap.alpha', kind: 'invokes', target: 'cap.target' });
+    expect(expanded.relationships.edges).not.toContainEqual({ source: 'cap.child', kind: 'observes', target: 'cap.domain' });
+    expect(expanded.relationships.paths?.some(item => item.related === 'cap.target')).toBe(true);
+    expect(expanded.relationships.counts).toEqual(summary.relationships.counts);
+    expect(expanded.relationships.counts.edges).toBe(expanded.relationships.edges!.length);
+  });
+
+  it('keeps three kinds of adjacency in separate blocks with their own scope', async () => {
+    const result = await impactArchitecture(root, ['cap.focus'], { depth: 1 });
+
+    expect(result.scope).toEqual({ relationHops: 1, descendantLevels: 1, ancestors: 'all' });
+    expect(result.containment).toEqual([{
+      focus: 'cap.focus',
+      ancestors: ['cap.domain', 'project.root'],
+      descendants: [{ identity: 'cap.child', level: 1 }],
+    }]);
+    expect(result.relationships.related).toEqual([
+      { identity: 'cap.alpha', hops: 1 },
+      { identity: 'cap.beta', hops: 1 },
+      { identity: 'cap.incoming', hops: 1 },
+    ]);
+    const related = result.relationships.related.map(item => item.identity);
+    expect(related).not.toContain('cap.domain');
+    expect(related).not.toContain('cap.child');
+    expect(result.referencedBy).toEqual([]);
+    expect(result).not.toHaveProperty('elements');
+    expect(result).not.toHaveProperty('focusElements');
+    const text = formatArchitectureImpactText(result);
+    expect(text.split('\n')[1]).toMatch(/adjacency only/);
+    for (const heading of ['containment', 'relationships', 'referenced by']) expect(text).toContain(heading);
   });
 
   it('merges focus identities and expands all Relationship kinds bidirectionally to depth two', async () => {
@@ -118,69 +150,68 @@ describe('architecture impact', () => {
     const options = { depth: 2 };
     const result = await impactArchitecture(root, focusElementIds, { ...options, paths: true });
     const summary = await impactArchitecture(root, focusElementIds, options);
-    const { relations: _relations, relationPaths: _relationPaths, ...sharedProjection } = result;
+    const { edges: _edges, paths: _paths, ...sharedRelationships } = result.relationships;
 
-    expect(summary).toEqual(sharedProjection);
-    expect(summary).not.toHaveProperty('relations');
-    expect(summary).not.toHaveProperty('relationPaths');
-    expect(result.focusElements).toEqual(['cap.focus', 'cap.incoming', 'cap.isolated-focus']);
-    expect(result.elements).toEqual([...result.elements].sort());
-    expect(result.elements).toEqual(expect.arrayContaining([
-      'cap.alpha', 'cap.beta', 'cap.focus', 'cap.incoming', 'cap.target', 'cap.isolated-neighbor',
-    ]));
-    expect(result.relations!).toEqual(expect.arrayContaining([
+    expect(summary).toEqual({ ...result, relationships: sharedRelationships });
+    expect(summary.relationships).not.toHaveProperty('edges');
+    expect(result.focus).toEqual(['cap.focus', 'cap.incoming', 'cap.isolated-focus']);
+    const related = result.relationships.related.map(item => item.identity);
+    expect(related).toEqual([...related].sort());
+    expect(related).toEqual(expect.arrayContaining(['cap.alpha', 'cap.beta', 'cap.target', 'cap.isolated-neighbor']));
+    expect(related).not.toContain('cap.focus');
+    expect(result.relationships.edges!).toEqual(expect.arrayContaining([
       { source: 'cap.incoming', kind: 'observes', target: 'cap.focus' },
       { source: 'cap.focus', kind: 'invokes', target: 'cap.alpha' },
       { source: 'cap.target', kind: 'observes', target: 'cap.alpha' },
       { source: 'cap.isolated-focus', kind: 'invokes', target: 'cap.isolated-neighbor' },
       { source: 'cap.isolated-focus', kind: 'observes', target: 'cap.isolated-focus' },
     ]));
-    expect(result.statistics).toEqual({
-      focusElementCount: 3,
-      elementCount: result.elements.length,
-      relationCount: result.relations!.length,
-    });
+    expect(result.relationships.counts.edges).toBe(result.relationships.edges!.length);
   });
 
   it.each([0, 1, 2])('preserves the summary projection for disconnected focuses at depth %i', async depth => {
     const focusElementIds = ['cap.focus', 'cap.isolated-focus', 'cap.focus'];
     const expanded = await impactArchitecture(root, focusElementIds, { depth, paths: true });
     const summary = await impactArchitecture(root, focusElementIds, { depth });
-    const { relations: _relations, relationPaths: _relationPaths, ...sharedProjection } = expanded;
+    const { edges: _edges, paths: _paths, ...sharedRelationships } = expanded.relationships;
 
-    expect(summary).toEqual(sharedProjection);
-    expect(summary).not.toHaveProperty('relations');
-    expect(summary).not.toHaveProperty('relationPaths');
-    expect(expanded.focusElements).toEqual(['cap.focus', 'cap.isolated-focus']);
-    expect(expanded.relations).toContainEqual({
+    expect(summary).toEqual({ ...expanded, relationships: sharedRelationships });
+    expect(expanded.focus).toEqual(['cap.focus', 'cap.isolated-focus']);
+    expect(expanded.relationships.edges).toContainEqual({
       source: 'cap.isolated-focus',
       kind: 'observes',
       target: 'cap.isolated-focus',
     });
-    if (depth === 0) {
-      expect(expanded.elements).not.toContain('cap.isolated-neighbor');
-    } else {
-      expect(expanded.elements).toContain('cap.isolated-neighbor');
-    }
+    const related = expanded.relationships.related.map(item => item.identity);
+    if (depth === 0) expect(related).not.toContain('cap.isolated-neighbor');
+    else expect(related).toContain('cap.isolated-neighbor');
   });
 
   it('selects one canonical shortest path while preserving non-selected edges and terminating cycles', async () => {
     const result = await impactArchitecture(root, ['cap.focus'], { paths: true });
-    const targetPath = result.relationPaths!.find(item => item.focusElementId === 'cap.focus' && item.relatedElementId === 'cap.target');
+    const targetPath = result.relationships.paths!.find(item => item.focus === 'cap.focus' && item.related === 'cap.target');
 
     expect(targetPath?.steps).toEqual([
       { source: 'cap.focus', kind: 'invokes', target: 'cap.alpha', traversal: 'outgoing' },
       { source: 'cap.alpha', kind: 'invokes', target: 'cap.target', traversal: 'outgoing' },
     ]);
-    const text = formatArchitectureImpactText(result);
-    expect(text).toContain('Canonical paths:');
-    expect(text).toContain('cap.focus => cap.target: cap.focus --invokes [outgoing]--> cap.alpha --invokes [outgoing]--> cap.target');
-    expect(text).toContain('cap.focus => cap.incoming: cap.focus --observes [incoming]--> cap.incoming');
-    expect(result.relations!).toEqual(expect.arrayContaining([
+    expect(result.relationships.edges!).toEqual(expect.arrayContaining([
       { source: 'cap.beta', kind: 'invokes', target: 'cap.target' },
       { source: 'cap.target', kind: 'observes', target: 'cap.alpha' },
     ]));
-    expect(result.relationPaths!.every(item => item.steps.length <= 2)).toBe(true);
+    expect(result.relationships.paths!.every(item => item.steps.length <= 2)).toBe(true);
+  });
+
+  it('writes every edge and path in the real Relationship direction', async () => {
+    const result = await impactArchitecture(root, ['cap.focus'], { paths: true });
+    const lines = formatArchitectureImpactText(result).split('\n').map(line => line.trim());
+
+    // cap.incoming --observes--> cap.focus is walked against its direction from the focus.
+    expect(lines).toContain('cap.focus => cap.incoming: cap.focus <--observes-- cap.incoming');
+    expect(lines).toContain('cap.incoming --observes--> cap.focus');
+    expect(lines).toContain('cap.focus => cap.target: cap.focus --invokes--> cap.alpha --invokes--> cap.target');
+    expect(lines.join('\n')).not.toContain('cap.focus --observes--> cap.incoming');
+    expect(lines.join('\n')).not.toMatch(/\[(incoming|outgoing)\]/);
   });
 
   it('selects the same canonical path from an unsorted frontier across input permutations', async () => {
@@ -212,7 +243,7 @@ describe('architecture impact', () => {
 
     try {
       const results = await Promise.all(roots.map(fixtureRoot => impactArchitecture(fixtureRoot, ['m.focus'], { depth: 2, paths: true })));
-      const targetPath = results[0].relationPaths!.find(path => path.relatedElementId === 'z.target');
+      const targetPath = results[0].relationships.paths!.find(item => item.related === 'z.target');
 
       expect(results[1]).toEqual(results[0]);
       expect(targetPath?.steps).toEqual([
@@ -255,12 +286,12 @@ describe('architecture impact', () => {
 
       const result = await impactArchitecture(highDegreeRoot, ['cap.focus'], { depth: 1, paths: true });
 
-      expect(result.relations!.filter(relation => relation.source === 'cap.focus')).toEqual([
+      expect(result.relationships.edges!.filter(relation => relation.source === 'cap.focus')).toEqual([
         ...targets.map(target => ({ source: 'cap.focus', kind: 'invokes', target })),
         { source: 'cap.focus', kind: 'observes', target: 'cap.focus' },
       ]);
-      expect(result.relationPaths!).toHaveLength(targets.length);
-      expect(result.relationPaths!.some(path => path.relatedElementId === 'cap.focus')).toBe(false);
+      expect(result.relationships.paths!).toHaveLength(targets.length);
+      expect(result.relationships.paths!.some(item => item.related === 'cap.focus')).toBe(false);
     } finally {
       await fs.rm(highDegreeRoot, { recursive: true, force: true });
     }
@@ -271,38 +302,47 @@ describe('architecture impact', () => {
     const text = formatArchitectureImpactText(result);
     const serialized = JSON.stringify(result);
 
-    expect(result.elements).toEqual(['cap.domain', 'cap.focus', 'project.root']);
-    expect(result.refinementContext).toEqual(expect.arrayContaining([
-      { focusElementId: 'cap.focus', elementId: 'cap.domain', direction: 'ancestor', depth: 1 },
-      { focusElementId: 'cap.focus', elementId: 'project.root', direction: 'ancestor', depth: 2 },
-    ]));
-    expect(result).not.toHaveProperty('relations');
-    expect(result).not.toHaveProperty('relationPaths');
+    expect(result.containment).toEqual([{
+      focus: 'cap.focus', ancestors: ['cap.domain', 'project.root'], descendants: [],
+    }]);
+    expect(result.relationships.related).toEqual([]);
+    expect(result.relationships.counts.edges).toBe(0);
+    expect(result.relationships).not.toHaveProperty('edges');
     expect(serialized).not.toContain(FOCUS_DEFINITION);
-    expect(serialized).not.toMatch(/contract|sections|acceptanceCases|title|definition|children/);
-    expect(text).toContain('Element identities: cap.domain, cap.focus, project.root');
+    expect(serialized).not.toMatch(/contract|sections|acceptanceCases|title|definition|children/i);
     expect(text).not.toContain(FOCUS_DEFINITION);
   });
 
   it('separates the complete ancestor chain from depth-bounded descendants', async () => {
     const result = await impactArchitecture(root, ['cap.focus'], { depth: 1, paths: true });
 
-    expect(result.refinementContext).toEqual(expect.arrayContaining([
-      expect.objectContaining({ focusElementId: 'cap.focus', elementId: 'cap.domain', direction: 'ancestor', depth: 1 }),
-      expect.objectContaining({ focusElementId: 'cap.focus', elementId: 'project.root', direction: 'ancestor', depth: 2 }),
-      expect.objectContaining({ focusElementId: 'cap.focus', elementId: 'cap.child', direction: 'descendant', depth: 1 }),
-    ]));
-    expect(result.refinementContext.some(item => item.elementId === 'cap.grandchild')).toBe(false);
-    expect(result.relationPaths!.some(item => item.relatedElementId === 'cap.child')).toBe(false);
+    expect(result.containment[0].ancestors).toEqual(['cap.domain', 'project.root']);
+    expect(result.containment[0].descendants).toEqual([{ identity: 'cap.child', level: 1 }]);
+    expect(result.relationships.paths!.some(item => item.related === 'cap.child')).toBe(false);
+    expect(result.relationships.related.some(item => item.identity === 'cap.child')).toBe(false);
+
+    const deeper = await impactArchitecture(root, ['cap.focus'], { depth: 2 });
+    expect(deeper.containment[0].descendants).toEqual([
+      { identity: 'cap.child', level: 1 },
+      { identity: 'cap.grandchild', level: 2 },
+    ]);
   });
 
-  it('accepts optional elements without Contracts and rejects unknown identities', async () => {
-    await expect(impactArchitecture(root, ['ghost.id'])).rejects.toThrow('Focus Element not found: ghost.id');
+  it('accepts optional elements without Contracts and rejects unknown identities with ELEMENT_NOT_FOUND', async () => {
+    await expect(impactArchitecture(root, ['ghost.id']))
+      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('ghost.id') });
     await expect(impactArchitecture(root, ['root.domain.focus']))
-      .rejects.toThrow('Focus Element must use stable elementId, not FQN');
+      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('stable identity') });
     await expect(impactArchitecture(root, ['cap.child'], { depth: 0 })).resolves.toMatchObject({
-      focusElements: ['cap.child'],
+      focus: ['cap.child'],
     });
+    await expect(impactArchitecture(root, ['cap.child'], { depth: -1 })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+
+    const cli = await runCLI(['arch', 'impact', 'cap.child', 'ghost.id', '--json'], { cwd: root });
+    const output = JSON.parse(cli.stdout);
+    expect(cli.exitCode).toBe(1);
+    expect(output).toMatchObject({ success: false, diagnostics: [{ code: 'ELEMENT_NOT_FOUND', scope: { ref: 'ghost.id' } }] });
+    expect(output.data).toBeUndefined();
   });
 
   it('ignores active Changes and implementation code and remains read-only', async () => {

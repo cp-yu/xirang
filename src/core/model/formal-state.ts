@@ -86,7 +86,10 @@ export function modelDiagnosticsByOwner(parsed: ParsedModel, sourceIssues: reado
   for (const issue of issues) {
     if (!issue.entity || !issue.identity) continue;
     const path = formalModuleOf(parsed.index, issue.entity, issue.identity)?.path;
-    if (path) attachValidationRepair(issue, path, parsed.sources?.get(path), false);
+    if (path) {
+      if (issue.entity === 'relationship') issue.path = path;
+      attachValidationRepair(issue, path, parsed.sources?.get(path), false);
+    }
   }
   return [...parsed.diagnostics, ...issues];
 }

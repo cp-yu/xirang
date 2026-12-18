@@ -3,14 +3,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { runCLI, normalizeOutputPaths } from '../helpers/run-cli.js';
-import { Command } from 'commander';
 import { parse, stringify } from 'yaml';
 
 describe('config command integration', () => {
   // These tests use real file system operations with XDG_CONFIG_HOME override
   let tempDir: string;
   let originalEnv: NodeJS.ProcessEnv;
-  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     // Create unique temp directory for each test
@@ -21,8 +19,6 @@ describe('config command integration', () => {
     originalEnv = { ...process.env };
     process.env.XDG_CONFIG_HOME = tempDir;
 
-    // Spy on console.error
-    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -31,9 +27,6 @@ describe('config command integration', () => {
 
     // Clean up temp directory
     fs.rmSync(tempDir, { recursive: true, force: true });
-
-    // Restore spies
-    consoleErrorSpy.mockRestore();
 
     // Reset module cache to pick up new XDG_CONFIG_HOME
     vi.resetModules();
@@ -98,7 +91,7 @@ describe('config command integration', () => {
     expect(data).not.toHaveProperty('reach');
     const check = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(check.exitCode).toBe(1);
-    expect(JSON.parse(check.stdout).diagnostics.filter(issue => issue.field === 'reach')).toEqual([
+    expect(JSON.parse(check.stdout).diagnostics.filter(issue => issue.scope.ref === 'reach')).toEqual([
       expect.objectContaining({ code: 'INVALID_CONFIG', message: expect.stringContaining('Unknown field') }),
     ]);
     expect((await runCLI(['config', 'project', '--select', 'reach'], { cwd: tempDir })).exitCode).not.toBe(0);
@@ -129,7 +122,7 @@ describe('config command integration', () => {
     expect(report.exitCode).toBe(1);
     const missing = JSON.parse(report.stdout).diagnostics.filter(issue => issue.code === 'CONFIG_REFERENCE_UNREADABLE');
     for (const field of ['reassessment', 'optReassessment']) {
-      expect(missing).toContainEqual(expect.objectContaining({ field }));
+      expect(missing).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: field }) }));
       expect(await read(field)).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
     }
   });
@@ -145,6 +138,9 @@ describe('config command integration', () => {
     expect(result.stdout).toContain('seal.before');
     for (const field of ['reassessment', 'optReassessment']) {
       expect(values).not.toHaveProperty(field);
+      const issue = JSON.parse(result.stdout).diagnostics.find(issue => issue.scope.ref === field);
+      expect(issue).toMatchObject({ code: 'CONFIG_VALUE_INVALID', level: 'warning' });
+      expect(issue.message).not.toContain('using default');
       expect(await runCLI(['config', 'project', '--read', field], { cwd: tempDir })).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('stop-dependent-work') });
     }
     expect(fs.readFileSync(config, 'utf8')).toBe(source);
@@ -181,22 +177,25 @@ describe('config command integration', () => {
     const selected = await runCLI(['config', 'project', '--select', 'hooks.explore.before', '--json'], { cwd: tempDir });
     expect(selected.exitCode).toBe(0);
     expect(JSON.parse(selected.stdout).data).toEqual({ hooks: { 'explore.before': ['One question\nKeep <content>'] } });
-    const warnings = JSON.parse(selected.stdout).diagnostics;
-    for (const field of ['hooks.planner.before', 'hooks.apply.before']) {
-      expect(warnings).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field) }));
-    }
+    expect(JSON.parse(selected.stdout).diagnostics.map(issue => issue.code)).toEqual(['CONFIG_ISSUES_OMITTED', 'HOOKS_PROJECT_ONLY']);
 
     const combined = await runCLI(['config', 'project', '--select', 'hooks.apply.before', '--select', 'hooks.design.before', '--json'], { cwd: tempDir });
     expect(JSON.parse(combined.stdout).data).toEqual({ hooks: { 'apply.before': ['Scope'], 'design.before': ['Artifact rule'] } });
     const empty = await runCLI(['config', 'project', '--select', 'hooks.snack.before', '--json'], { cwd: tempDir });
     expect(JSON.parse(empty.stdout).data).toEqual({ hooks: { 'snack.before': [] } });
     const bad = await runCLI(['config', 'project', '--select', 'hooks.planner.before', '--json'], { cwd: tempDir });
-    expect(bad.exitCode).not.toBe(0);
+    expect(bad.exitCode).toBe(1);
+    expect(JSON.parse(bad.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'INVALID_CONFIG_SELECTION', candidates: expect.arrayContaining(['hooks.reviewer.before', 'git', 'git.merge']),
+    }));
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).data.effective.hooks).toEqual({ 'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'snack.before': [], 'optimizer.before': ['Optimize'], 'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'], 'design.before': ['Artifact rule'] });
-    const fields = JSON.parse(checked.stdout).diagnostics.map(issue => issue.field);
+    expect(JSON.parse(checked.stdout).data.fields.find(field => field.path === 'hooks').value).toEqual({
+      'explore.before': ['One question\nKeep <content>'], 'apply.before': ['Scope'], 'snack.before': [], 'optimizer.before': ['Optimize'],
+      'reviewer.before': ['Review'], 'experimenter.before': ['Experiment'], 'design.before': ['Artifact rule'],
+    });
+    const fields = JSON.parse(checked.stdout).diagnostics.map(issue => issue.scope.ref);
     expect(fields).toEqual(expect.arrayContaining(['hooks.planner.before', 'hooks.apply.before.1', 'hooks.apply.before.2']));
     expect(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8')).toBe(source);
   });
@@ -217,7 +216,7 @@ describe('config command integration', () => {
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout).data).toEqual({ hooks: expected ?? {}, context: 'Shared context' });
     const diagnostics = JSON.parse(result.stdout).diagnostics;
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining(field as string) }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', level: 'warning', scope: expect.objectContaining({ ref: field }) }));
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -232,15 +231,87 @@ describe('config command integration', () => {
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout).data;
-    expect(report.path).toBe(path.join(dir, 'config.yaml'));
-    expect(report.ignoredPaths).toEqual([path.join(dir, 'config.yml')]);
+    expect(report.file).toEqual({ path: path.join(dir, 'config.yaml'), present: true, unusedFiles: [path.join(dir, 'config.yml')] });
+    const text = await runCLI(['config', 'check'], { cwd: tempDir });
+    expect(text.stdout.split('\n')[0]).toContain(report.file.path);
+    expect(text.stdout.split('\n')[0]).toContain(report.file.unusedFiles[0]);
+    expect(text.stdout.split('\n')[0]).toMatch(/\binvalid\b/);
     const errors = JSON.parse(result.stdout).diagnostics;
     expect(errors).toEqual(expect.arrayContaining([
-      expect.objectContaining({ field: 'apply.defaultIsolaton', severity: 'error' }),
-      expect.objectContaining({ field: 'hooks.unknown', severity: 'error' }),
+      expect.objectContaining({ level: 'error', scope: expect.objectContaining({ ref: 'apply.defaultIsolaton' }) }),
+      expect.objectContaining({ level: 'error', scope: expect.objectContaining({ ref: 'hooks.unknown' }) }),
     ]));
     expect(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8')).toBe(source);
     expect(fs.readFileSync(path.join(dir, 'config.yml'), 'utf8')).toBe('ignored: true\n');
+  });
+
+  it('distinguishes an effective fallback from an explicit value and summarizes unselected issues', async () => {
+    const dir = path.join(fs.realpathSync(tempDir), '.xirang');
+    const file = path.join(dir, 'config.yaml');
+    installDefaultPolicies();
+    fs.writeFileSync(path.join(tempDir, 'method.md'), 'Guidance');
+    fs.writeFileSync(file, 'extensions: []\ndecomposition: method.md\ngit:\n  isolation: maybe\napply:\n  x: true\n');
+    const project = (...args: string[]) => runCLI(['config', 'project', ...args], { cwd: tempDir });
+    const selected = await project('--select', 'git.isolation', '--json');
+    expect(selected).toMatchObject({ exitCode: 0, stderr: '' });
+    const { data, diagnostics } = JSON.parse(selected.stdout);
+    expect(data).toEqual({ git: { isolation: 'ask' } });
+    const fallback = expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', level: 'warning',
+      scope: { kind: 'config', ref: 'git.isolation', file, line: 4 }, affects: ['git.isolation'],
+      message: expect.stringMatching(/maybe.*ask/),
+    });
+    const omitted = (count: number) => expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED', level: 'info',
+      message: expect.stringMatching(new RegExp(`^${count}\\b`)), suggestion: expect.stringContaining('xirang config check'),
+    });
+    expect(diagnostics).toEqual([fallback, omitted(1)]);
+    const unrelated = await project('--select', 'proseLanguage', '--json');
+    expect(JSON.parse(unrelated.stdout)).toMatchObject({ success: true, data: {}, diagnostics: [omitted(2)] });
+    const text = await project('--select', 'git.isolation');
+    const lines = text.stdout.trimEnd().split('\n');
+    expect(lines.at(-1)).toBe('# 1 warning affects git.isolation (see stderr)');
+    expect(parse(lines.slice(0, -1).join('\n'))).toEqual(data);
+    expect(text.stderr).toMatch(/warning\[CONFIG_VALUE_INVALID\].*git\.isolation.*maybe.*ask/);
+    expect(text.stderr).not.toContain('apply.x');
+
+    const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    const checked = JSON.parse(result.stdout);
+    expect(checked.diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', level: 'error',
+      scope: { kind: 'config', ref: 'git.isolation', file, line: 4 } }));
+    expect(checked.data).toMatchObject({ valid: false, checkable: true });
+    expect(Object.keys(checked.data).sort()).toEqual(['checkable', 'fields', 'file', 'valid']);
+    expect(checked.data.fields.filter(field => field.path === 'git.isolation')).toEqual([
+      expect.objectContaining({ value: 'ask', source: 'fallback' }),
+    ]);
+  });
+
+  it('reports the language alias and renders repeated effective values without YAML anchors', async () => {
+    const dir = path.join(tempDir, '.xirang');
+    installDefaultPolicies();
+    fs.writeFileSync(path.join(tempDir, 'method.md'), 'Guidance');
+    fs.mkdirSync(path.join(tempDir, 'extras'));
+    fs.writeFileSync(path.join(tempDir, 'extras', 'extension.yaml'), 'name: extras\nhooks: {}\n');
+    fs.writeFileSync(path.join(dir, 'config.yaml'), [
+      'extensions: [extras]', 'decomposition: method.md', 'docLanguage: 中文',
+      'extras:', '  first: &shared {mode: strict}', '  second: *shared', '',
+    ].join('\n'));
+    const json = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
+    const { data } = JSON.parse(json.stdout);
+    expect(json.exitCode).toBe(0);
+    expect(data.fields).toContainEqual(expect.objectContaining({ path: 'proseLanguage', source: 'alias:docLanguage', value: '中文' }));
+    const text = await runCLI(['config', 'check'], { cwd: tempDir });
+    const [conclusion, ...body] = text.stdout.split('\n');
+    expect(conclusion).toMatch(/\bvalid\b/);
+    expect(body.join('\n')).not.toMatch(/[&*](?:a\d+|rules)\b/);
+    expect(parse(body.join('\n'))).toEqual(data);
+  });
+
+  it('preserves JSON mode when --select is missing its value', async () => {
+    const result = await runCLI(['config', 'project', '--select', '--json'], { cwd: tempDir });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false,
+      diagnostics: [expect.objectContaining({ code: 'INVALID_ARGUMENT', message: expect.stringContaining('--select') })],
+    });
   });
 
   it('reports ignored inputs as warnings and keeps effective rule contents and sources', async () => {
@@ -254,24 +325,23 @@ describe('config command integration', () => {
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(0);
     const report = JSON.parse(result.stdout).data;
-    expect(report.effective).not.toHaveProperty('optimization');
-    expect(report.effective.context).toBe('URL <x> & "quoted"\nline');
+    expect(report.fields.some(field => field.path === 'optimization')).toBe(false);
     expect(report.fields).toEqual(expect.arrayContaining([
-      expect.objectContaining({ path: 'context', source: 'explicit' }),
+      expect.objectContaining({ path: 'context', source: 'explicit', value: 'URL <x> & "quoted"\nline' }),
       expect.objectContaining({ path: 'git.isolation', source: 'default', value: 'ask' }),
     ]));
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ field: 'optimization.enabled', severity: 'warning' }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ ref: 'optimization.enabled' }) }));
     const selected = await runCLI(['config', 'project', '--select', 'hooks.semantic-delta.before', '--json'], { cwd: tempDir });
     expect(JSON.parse(selected.stdout).data).toEqual({ hooks: { 'semantic-delta.before': ['A < B\nsecond line'] } });
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
   it.each([
-    ['missing', undefined, 'CONFIG_UNREADABLE'],
+    ['missing', undefined, 'CONFIG_FILE_MISSING'],
     ['malformed', 'hooks: [', 'CONFIG_UNREADABLE'],
-    ['non-object', '[]', 'INVALID_CONFIG'],
+    ['non-object', '[]', 'CONFIG_VALUE_INVALID'],
     ['unknown key', 'configVersion: 3\n', 'INVALID_CONFIG'],
-    ['bad values and reference', 'architecture: { outline: { definitionDepth: -1 } }\ndecomposition: missing.md\n', 'INVALID_CONFIG'],
+    ['bad values and reference', 'architecture: { outline: { definitionDepth: -1 } }\ndecomposition: missing.md\n', 'CONFIG_VALUE_INVALID'],
   ])('reports %s configuration without creating or repairing files', async (_name, source, code) => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
@@ -283,17 +353,22 @@ describe('config command integration', () => {
     const report = JSON.parse(result.stdout).data;
     expect(report.valid).toBe(false);
     const errors = JSON.parse(result.stdout).diagnostics;
-    expect(errors).toContainEqual(expect.objectContaining({ code, severity: 'error' }));
+    expect(errors).toContainEqual(expect.objectContaining({ code, level: 'error' }));
+    if (!source) {
+      expect(report.file.present).toBe(false);
+      expect(result.stdout).not.toContain('ENOENT');
+    }
+    if (['missing', 'malformed', 'non-object'].includes(_name)) expect(report).toMatchObject({ checkable: false, fields: [] });
     expect(errors.filter(issue => issue.repair)).toHaveLength(source === undefined ? 0 : 1);
     const reportedPath = path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
-    for (const issue of errors) {
-      expect(issue.path).toBe(reportedPath);
+    for (const issue of errors.filter(issue => !issue.code.startsWith('EXTENSION_'))) {
+      expect(issue.scope.file).toBe(reportedPath);
       if (issue.code !== code) expect(issue).not.toHaveProperty('repair');
     }
     if (source === undefined) expect(fs.existsSync(file)).toBe(false);
     else expect(fs.readFileSync(file, 'utf8')).toBe(source);
     if (_name === 'bad values and reference') {
-      expect(errors).toContainEqual(expect.objectContaining({ field: 'decomposition', code: 'CONFIG_REFERENCE_UNREADABLE' }));
+      expect(errors).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE' }));
       expect(report.fields).toContainEqual(expect.objectContaining({ path: 'architecture.outline.definitionDepth', source: 'fallback', value: 2 }));
     }
   });
@@ -351,7 +426,7 @@ describe('config command integration', () => {
     const report = JSON.parse(result.stdout).data;
     expect(report).toMatchObject({ checkable: false, valid: false });
     expect(report).not.toHaveProperty('effective');
-    expect(report.fields.find((field: { path: string }) => field.path === 'decomposition')).not.toHaveProperty('value');
+    expect(report.fields).toEqual([]);
     const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues.map(issue => issue.code)).toEqual(['CONFIG_UNREADABLE']);
     const { repair } = issues[0];
@@ -377,8 +452,8 @@ describe('config command integration', () => {
     expect(JSON.parse(result.stdout).data).toMatchObject({ checkable: true, valid: false });
     const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues).toEqual([
-      expect.objectContaining({ field: 'stageRules', code: 'INVALID_CONFIG' }),
-      expect.objectContaining({ field: 'decomposition', code: 'CONFIG_REFERENCE_UNREADABLE' }),
+      expect.objectContaining({ scope: expect.objectContaining({ ref: 'stageRules' }), code: 'INVALID_CONFIG' }),
+      expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE' }),
     ]);
     expect(issues[0].repair.templatePath).toContain('project.yaml');
     expect(issues[1]).not.toHaveProperty('repair');
@@ -401,12 +476,13 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).data).toMatchObject({ checkable: true, effective: {
-      context: 'retained', decomposition: 'xirang-semantic-refinement.md',
-    } });
+    expect(JSON.parse(checked.stdout).data).toMatchObject({ checkable: true, fields: expect.arrayContaining([
+      expect.objectContaining({ path: 'context', value: 'retained' }),
+      expect.objectContaining({ path: 'decomposition', value: 'xirang-semantic-refinement.md' }),
+    ]) });
     const issues = JSON.parse(checked.stdout).diagnostics;
-    expect(issues.map(issue => [issue.field, issue.code])).toEqual([
-      ['schema', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
+    expect(issues.map(issue => [issue.scope.ref, issue.code])).toEqual([
+      ['schema', 'CONFIG_VALUE_INVALID'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
     ]);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
@@ -423,10 +499,10 @@ describe('config command integration', () => {
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode, checked.stderr).toBe(0);
     const report = JSON.parse(checked.stdout).data;
-    expect(report).toMatchObject({ checkable: true, valid: true, effective: { context: 'retained' } });
-    expect(report.effective).not.toHaveProperty('optimization');
+    expect(report).toMatchObject({ checkable: true, valid: true, fields: expect.arrayContaining([expect.objectContaining({ path: 'context', value: 'retained' })]) });
+    expect(report.fields.some(field => field.path === 'optimization')).toBe(false);
     const issues = JSON.parse(checked.stdout).diagnostics;
-    expect(issues.map(issue => [issue.field, issue.code])).toEqual([
+    expect(issues.map(issue => [issue.scope.ref, issue.code])).toEqual([
       ['optimization', 'IGNORED_CONFIG'], ['optimization.loop', 'IGNORED_CONFIG'], ['optimization.enabled', 'IGNORED_CONFIG'],
     ]);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
@@ -443,9 +519,9 @@ describe('config command integration', () => {
     expect(checked.exitCode).toBe(1);
     const report = JSON.parse(checked.stdout).data;
     expect(report).not.toHaveProperty('version');
-    expect(report.effective).not.toHaveProperty('configVersion');
+    expect(report.fields.some(field => field.path === 'configVersion')).toBe(false);
     const issues = JSON.parse(checked.stdout).diagnostics;
-    expect(issues.map(issue => [issue.field, issue.code])).toEqual([
+    expect(issues.map(issue => [issue.scope.ref, issue.code])).toEqual([
       ['configVersion', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
     ]);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
@@ -463,16 +539,16 @@ describe('config command integration', () => {
     expect(JSON.parse(checked.stdout).data).toMatchObject({ checkable: true, valid: false });
     const issues = JSON.parse(checked.stdout).diagnostics;
     expect(issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ severity: 'warning', message: expect.stringContaining('!wrong') }),
-      expect.objectContaining({ field: 'context', code: 'INVALID_CONFIG' }),
-      expect.objectContaining({ field: 'decomposition', code: 'CONFIG_REFERENCE_UNREADABLE' }),
+      expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ ref: 'context', line: 1 }), message: expect.stringContaining('!wrong') }),
+      expect.objectContaining({ scope: expect.objectContaining({ ref: 'context' }), code: 'CONFIG_VALUE_INVALID' }),
+      expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE' }),
     ]));
     const projected = await runCLI(['config', 'project', '--select', 'decomposition', '--json'], { cwd: tempDir });
     expect(projected.exitCode).toBe(0);
     expect(JSON.parse(projected.stdout).data).toEqual({ decomposition: 'xirang-semantic-refinement.md' });
-    expect(JSON.parse(projected.stdout).diagnostics).toContainEqual(
-      expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining('!wrong') }),
-    );
+    expect(JSON.parse(projected.stdout).diagnostics).toEqual([
+      expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED', level: 'info', message: expect.stringMatching(/^2\b/) }),
+    ]);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -486,7 +562,7 @@ describe('config command integration', () => {
     expect(selected.exitCode).toBe(1);
     const checked = await runCLI(['config','check','--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(0);
-    expect(JSON.parse(checked.stdout).data.effective.git).not.toHaveProperty('commitMessage');
+    expect(JSON.parse(checked.stdout).data.fields.some(field => field.path.startsWith('git.commitMessage'))).toBe(false);
     expect(checked.stdout).toContain('IGNORED_CONFIG');
   });
 
@@ -505,11 +581,11 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_CONFIG', field: [parent, key].filter(Boolean).join('.'),
+    expect(JSON.parse(checked.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_CONFIG', scope: expect.objectContaining({ ref: [parent, key].filter(Boolean).join('.') }),
       message: expect.stringContaining('Unknown field'), repair: { templatePath: expect.stringContaining('project.yaml') } });
     const read = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(read.exitCode).toBe(0);
-    expect(JSON.parse(read.stdout).diagnostics[0]).toMatchObject({ code: 'CONFIG_WARNING', repair: { templatePath: expect.stringContaining('project.yaml') } });
+    expect(JSON.parse(read.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_CONFIG', level: 'warning', repair: { templatePath: expect.stringContaining('project.yaml') } });
   });
 
   it('preserves colliding configuration key segments in both commands and encodings', async () => {
@@ -528,6 +604,7 @@ describe('config command integration', () => {
         expect(issues.map(issue => issue.repair?.field)).toContainEqual(field);
       }
       expect(issues.filter(issue => issue.repair)).toHaveLength(3);
+      for (const key of ['templatePath', 'agentPrompt']) expect(issues.filter(issue => issue.repair?.[key])).toHaveLength(1);
     }
   });
 
@@ -541,6 +618,10 @@ describe('config command integration', () => {
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout).diagnostics[0].repair).toMatchObject({ templatePath: expect.stringContaining('project.yaml'), field: ['git', 'merge.strategy'] });
     expect(JSON.parse(checked.stdout).data.fields).toContainEqual(expect.objectContaining({ path: 'git.merge.strategy', value: 'ff-only', source: 'explicit' }));
+    const selected = await runCLI(['config', 'project', '--select', 'git.merge.strategy', '--json'], { cwd: tempDir });
+    expect(JSON.parse(selected.stdout)).toMatchObject({ success: true, data: { git: { merge: { strategy: 'ff-only' } } },
+      diagnostics: [expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED' })],
+    });
   });
 
   it('distinguishes retired commit templates from unknown siblings', async () => {
@@ -552,9 +633,9 @@ describe('config command integration', () => {
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const issues = JSON.parse(result.stdout).diagnostics;
-    expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.archive', code: 'IGNORED_CONFIG' }));
-    expect(issues).toContainEqual(expect.objectContaining({ field: 'git.commitMessage.typo', code: 'INVALID_CONFIG',
-      severity: 'error', repair: expect.objectContaining({ templatePath: expect.stringContaining('project.yaml') }) }));
+    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'git.commitMessage.archive' }), code: 'IGNORED_CONFIG' }));
+    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'git.commitMessage.typo' }), code: 'INVALID_CONFIG',
+      level: 'error', repair: expect.objectContaining({ templatePath: expect.stringContaining('project.yaml') }) }));
   });
 
   it.each(['hooks', 'git'])('distinguishes direct and alias keys in %s diagnostics', async group => {
@@ -573,11 +654,10 @@ describe('config command integration', () => {
       expect(checkIssue.repair.field).toEqual(field);
       if (key === '*policy') {
         expect.soft(checkText.stderr + JSON.stringify(JSON.parse(checkJson.stdout).diagnostics)).not.toMatch(/PRIVATE|second line/);
-        expect(JSON.stringify(JSON.parse(checkJson.stdout).data.runtimeWarnings)).not.toContain('PRIVATE');
       }
       const project = await runCLI(['config', 'project', '--select', 'git.isolation', '--json'], { cwd: tempDir });
       if (key === '*policy') expect(project.stdout).not.toContain('PRIVATE');
-      expect(JSON.parse(project.stdout).diagnostics[0].repair.field).toEqual(field);
+      expect(JSON.parse(project.stdout).diagnostics.map(issue => issue.code)).toEqual(['CONFIG_ISSUES_OMITTED']);
       expect(fs.readFileSync(file, 'utf8')).toBe(source);
     }
   });
@@ -598,7 +678,7 @@ describe('config command integration', () => {
     const source = 'extensions: []\ncontext: &notes |\n  PRIVATE\n  second line\nschema: *notes\n';
     fs.writeFileSync(path.join(dir, 'config.yaml'), source);
     installDefaultPolicies();
-    for (const args of [['project', '--select', 'git.isolation'], ['check']]) {
+    for (const args of [['project', '--select', 'schema'], ['check']]) {
       const text = await runCLI(['config', ...args], { cwd: tempDir });
       const json = await runCLI(['config', ...args, '--json'], { cwd: tempDir });
       expect.soft(text.stderr + JSON.stringify(JSON.parse(json.stdout).diagnostics)).not.toMatch(/PRIVATE|second line/);
@@ -642,7 +722,7 @@ describe('config command integration', () => {
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     const report = JSON.parse(checked.stdout).data;
     expect(effective.git.isolation).toBe(expected);
-    expect(report.effective).toEqual(effective);
+    expect(report).not.toHaveProperty('effective');
     expect(report.fields).toContainEqual(expect.objectContaining({ path: 'git.isolation', value: expected, source: sourceKind }));
     for (const field of report.fields) {
       const actual = field.path.split('.').reduce((value: any, key: string) => value?.[key], effective);
@@ -662,11 +742,11 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    const fields = JSON.parse(checked.stdout).diagnostics.filter(issue => issue.severity === 'error').map(issue => issue.field);
+    const fields = JSON.parse(checked.stdout).diagnostics.filter(issue => issue.level === 'error').map(issue => issue.scope.ref);
     expect(fields).toEqual(expect.arrayContaining(['schema', 'hooks.unknown', 'hooks.proposal.before.0', 'hooks.proposal.before.1']));
-    const effective = JSON.parse(checked.stdout).data.effective;
-    expect(effective.schema).toBe('semantic-model');
-    expect(effective.hooks['proposal.before']).toEqual(['Valid']);
+    const values = JSON.parse(checked.stdout).data.fields;
+    expect(values).toContainEqual(expect.objectContaining({ path: 'schema', value: 'semantic-model', source: 'fallback' }));
+    expect(values).toContainEqual(expect.objectContaining({ path: 'hooks', value: { 'proposal.before': ['Valid'] } }));
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
@@ -679,7 +759,43 @@ describe('config command integration', () => {
     fs.writeFileSync(path.join(dir, 'config.yaml'), stringify(value));
     installDefaultPolicies();
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ field: key, severity: 'error' }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: key }), level: 'error' }));
+  });
+
+  it('reports the global config path and whether the file exists', async () => {
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    const cwd = { cwd: tempDir };
+    const absent = await runCLI(['config', 'path', '--json'], cwd);
+    expect(absent.exitCode).toBe(0);
+    expect(JSON.parse(absent.stdout).data).toEqual({ path: file, exists: false });
+    await runCLI(['config', 'set', 'featureFlags.real', 'true'], cwd);
+    const present = await runCLI(['config', 'path', '--json'], cwd);
+    expect(JSON.parse(present.stdout).data).toEqual({ path: file, exists: true });
+    expect((await runCLI(['config', 'path'], cwd)).stdout.trim()).toBe(file);
+  });
+
+  it('distinguishes unknown and unset global keys and rejects invalid stored values without writing', async () => {
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    const cwd = { cwd: tempDir };
+    await runCLI(['config', 'set', 'featureFlags.real', 'true'], cwd);
+    const original = fs.readFileSync(file, 'utf8');
+    const unknown = await runCLI(['config', 'get', 'featureFlag', '--json'], cwd);
+    expect(unknown).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(unknown.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN',
+      scope: { kind: 'config-key', ref: 'featureFlag' }, candidates: expect.arrayContaining(['featureFlags', 'featureFlags.real']),
+    })]);
+    const unset = await runCLI(['config', 'get', 'featureFlags.missing', '--json'], cwd);
+    expect(unset.exitCode).toBe(1);
+    expect(JSON.parse(unset.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_KEY_UNSET',
+      scope: { kind: 'config-key', ref: 'featureFlags.missing' },
+    })]);
+    expect(await runCLI(['config', 'get', 'featureFlags.missing'], cwd)).toMatchObject({ exitCode: 1, stdout: '' });
+    const invalid = await runCLI(['config', 'set', 'featureFlags.real', 'invalid', '--json'], cwd);
+    expect(invalid.exitCode).toBe(1);
+    const [issue] = JSON.parse(invalid.stdout).diagnostics;
+    expect(issue).toMatchObject({ code: 'CONFIG_VALUE_INVALID', level: 'error' });
+    expect(issue.message).not.toMatch(/^Error:/);
+    expect(fs.readFileSync(file, 'utf8')).toBe(original);
   });
 
   it('keeps global defaults free of project policies and preserves existing unknown settings', async () => {
@@ -786,27 +902,13 @@ describe('config command integration', () => {
     expect(JSON.parse(query.stdout).diagnostics[0].repair.field).toEqual(['featureFlags', 'broken.flag']);
   });
 
-  it('should reject retired propose paths even with --allow-unknown', async () => {
-    const { registerConfigCommand } = await import('../../src/commands/config.js');
-    const { getGlobalConfigPath } = await import('../../src/core/global-config.js');
-    const program = new Command();
-    registerConfigCommand(program);
-
-    process.exitCode = undefined;
-    await program.parseAsync([
-      'node',
-      'xirang',
-      'config',
-      'set',
-      'propose.smartRouting',
-      'false',
-      '--allow-unknown',
-    ]);
-
-    expect(process.exitCode).toBe(1);
-    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('retired'));
-    expect(fs.existsSync(getGlobalConfigPath())).toBe(false);
-    process.exitCode = undefined;
+  it('rejects retired propose paths even with --allow-unknown', async () => {
+    const result = await runCLI(['config', 'set', 'propose.smartRouting', 'false', '--allow-unknown', '--json'], { cwd: tempDir });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'INVALID_CONFIG_KEY',
+      scope: { kind: 'config-key', ref: 'propose.smartRouting' },
+    })]);
+    expect(fs.existsSync(path.join(tempDir, 'xirang', 'config.json'))).toBe(false);
   });
 });
 
@@ -814,42 +916,29 @@ describe('config command integration', () => {
 
 describe('config project command', () => {
   let tempDir: string;
-  let originalCwd: string;
-  let consoleLogSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    tempDir = path.join(os.tmpdir(), `xirang-project-config-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    fs.mkdirSync(tempDir, { recursive: true });
-    originalCwd = process.cwd();
-    process.chdir(tempDir);
-    consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xirang-project-config-test-'));
+    fs.mkdirSync(path.join(tempDir, '.xirang'));
   });
 
-  afterEach(() => {
-    process.chdir(originalCwd);
-    fs.rmSync(tempDir, { recursive: true, force: true });
-    consoleLogSpy.mockRestore();
-    vi.resetModules();
-  });
+  afterEach(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
-  async function runProjectCommand(args: string[]): Promise<void> {
-    const { registerConfigCommand } = await import('../../src/commands/config.js');
-    const program = new Command();
-    registerConfigCommand(program);
-    await program.parseAsync(['node', 'xirang', 'config', 'project', ...args]);
+  const runProjectCommand = (...args: string[]) => runCLI(['config', 'project', ...args], { cwd: tempDir });
+  async function projectData(...args: string[]) {
+    const result = await runProjectCommand(...args, '--json');
+    expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+    return JSON.parse(result.stdout).data;
   }
 
   it('selects current config fields and only matching artifact rules', async () => {
     const configDir = path.join(tempDir, '.xirang');
-    fs.mkdirSync(configDir);
     const configPath = path.join(configDir, 'config.yaml');
     fs.writeFileSync(configPath, 'schema: semantic-model\nproseLanguage: 中文\nhooks:\n  proposal.before: [Keep scope]\n  design.before: [Keep behavior]\n');
-    const args = ['--json', '--select', 'proseLanguage', '--select', 'hooks.proposal.before'];
-    await runProjectCommand(args);
-    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ proseLanguage: '中文', hooks: { 'proposal.before': ['Keep scope'] } });
+    const args = ['--select', 'proseLanguage', '--select', 'hooks.proposal.before'];
+    expect(await projectData(...args)).toEqual({ proseLanguage: '中文', hooks: { 'proposal.before': ['Keep scope'] } });
     fs.writeFileSync(configPath, 'schema: semantic-model\nproseLanguage: English\nhooks: {}\n');
-    await runProjectCommand(args);
-    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ proseLanguage: 'English' });
+    expect(await projectData(...args)).toEqual({ proseLanguage: 'English' });
   });
 
   it.each([
@@ -870,10 +959,10 @@ describe('config project command', () => {
     const bytes = stringify(source);
     fs.writeFileSync(configPath, bytes);
     const args = ['--select', 'context', '--select', 'hooks.proposal.before'];
-    await runProjectCommand([...args, '--json']);
-    expect(JSON.parse(String(consoleLogSpy.mock.calls.at(-1)![0]))).toEqual(selected);
-    await runProjectCommand(args);
-    expect(parse(`${consoleLogSpy.mock.calls.at(-1)![0]}\n`)).toEqual(selected);
+    expect(await projectData(...args)).toEqual(selected);
+    const text = await runProjectCommand(...args);
+    expect(text.exitCode).toBe(0);
+    expect(parse(text.stdout)).toEqual(selected);
     expect(fs.readFileSync(configPath, 'utf8')).toBe(bytes);
   });
 
@@ -884,27 +973,18 @@ describe('config project command', () => {
   ] as const)('reports effective Git defaults and respects explicit policy (%j)', async (config, strategy, deleteAfterArchive) => {
     if (config) {
       const dir = path.join(tempDir, '.xirang');
-      fs.mkdirSync(dir);
       fs.writeFileSync(path.join(dir, 'config.yaml'), stringify(config));
     }
-    await runProjectCommand(['--json', '--select', 'git']);
-    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({ git: { isolation: 'ask', merge: { strategy }, branch: { deleteAfterArchive } } });
+    expect(await projectData('--select', 'git')).toEqual({ git: { isolation: 'ask', merge: { strategy }, branch: { deleteAfterArchive } } });
   });
 
   it('distinguishes absent optional fields from invalid selections', async () => {
-    await runProjectCommand(['--json', '--select', 'git.commitGuide']);
-    expect(JSON.parse(consoleLogSpy.mock.calls.at(-1)![0])).toEqual({});
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      consoleLogSpy.mockClear();
-      await runProjectCommand(['--json', '--select', 'git.commitMessage.typo']);
-      expect(process.exitCode).toBe(1);
-      expect(consoleLogSpy).not.toHaveBeenCalled();
-      expect(error.mock.calls.at(-1)![0]).toContain('Invalid effective');
-    } finally {
-      process.exitCode = undefined;
-      error.mockRestore();
-    }
+    expect(await projectData('--select', 'git.commitGuide')).toEqual({});
+    const invalid = await runProjectCommand('--select', 'git.commitMessage.typo', '--json');
+    expect(invalid).toMatchObject({ exitCode: 1, stderr: '' });
+    const response = JSON.parse(invalid.stdout);
+    expect(response).not.toHaveProperty('data');
+    expect(response.diagnostics).toEqual([expect.objectContaining({ code: 'INVALID_CONFIG_SELECTION' })]);
   });
 
   it('prints normalized project config as JSON', async () => {
@@ -935,9 +1015,7 @@ hooks:
       'utf-8'
     );
 
-    await runProjectCommand(['--json']);
-
-    const output = JSON.parse(consoleLogSpy.mock.calls[0][0]);
+    const output = await projectData();
     expect(output).toEqual({
       schema: 'semantic-model',
       proseLanguage: '中文',
@@ -972,8 +1050,7 @@ hooks:
       fs.mkdirSync(path.join(tempDir, '.xirang'), { recursive: true });
       fs.writeFileSync(path.join(tempDir, '.xirang', 'config.yaml'), stringify(configured));
     }
-    await runProjectCommand(['--json']);
-    const json = JSON.parse(String(consoleLogSpy.mock.calls.at(-1)![0]));
+    const json = await projectData();
     expect(json).toEqual({
       schema: 'semantic-model',
       extensions: ['git'],
@@ -987,8 +1064,9 @@ hooks:
       architecture: { outline: { definitionDepth: 2 } },
       hooks: {},
     });
-    await runProjectCommand([]);
-    expect(parse(`${consoleLogSpy.mock.calls.at(-1)![0]}\n`)).toEqual(json);
+    const text = await runProjectCommand();
+    expect(text.exitCode).toBe(0);
+    expect(parse(text.stdout)).toEqual(json);
   });
 });
 

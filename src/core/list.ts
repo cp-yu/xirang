@@ -1,21 +1,38 @@
 import { assertChangesRoot, changeTitle, projectChangePlan } from './change-plan.js';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { parseSemanticDeltaFiles } from './model/delta.js';
-import { readDeltaFiles } from './model/parser.js';
-import type { ModelDiagnostic } from './model/types.js';
 import { XIRANG_DIR_NAME } from './config.js';
+import { compileChange, readFormalSemanticModel } from './change-compiler.js';
+import { changeObjects } from './change-diff-renderer.js';
+import type { ParsedModel } from './model/parser.js';
 import { loadQualityRecord, QualityEngineError } from './quality/engine.js';
-import { formatTaskStatus, getTaskProgressForChange, type ChangeTaskProgress } from '../utils/task-progress.js';
+import {
+  formatTaskStatus, getTaskProgressForChange, listedStatus, type ChangeTaskProgress, type ListedStatus, type TaskProgress,
+} from '../utils/task-progress.js';
+import { CliError } from '../utils/diagnostic-registry.js';
 import { reportIssue, resultData } from '../utils/output.js';
 
 interface ChangeInfo {
   name: string;
   title: string;
-  deltaCount: number;
+  valid: boolean;
+  /** Object-level count from the compiled Change; null when it does not compile. */
+  changedObjects: number | null;
   progress: ChangeTaskProgress;
   lastModified: Date;
-  qualityStatus?: 'MISSING' | 'PRESENT';
+  quality: 'absent' | 'present';
+}
+
+interface ListedChange {
+  name: string;
+  title: string;
+  valid: boolean;
+  status: ListedStatus;
+  goals: TaskProgress;
+  corrections: TaskProgress;
+  changedObjects: number | null;
+  quality: 'absent' | 'present';
+  lastModified: string;
 }
 
 interface ListOptions {
@@ -24,10 +41,12 @@ interface ListOptions {
   long?: boolean;
 }
 
-async function readQualityStatus(changeDir: string): Promise<Pick<ChangeInfo, 'qualityStatus'>> {
-  try { return { qualityStatus: await loadQualityRecord(changeDir) ? 'PRESENT' : 'MISSING' }; }
+async function readQualityStatus(changeDir: string): Promise<ChangeInfo['quality']> {
+  try { return await loadQualityRecord(changeDir) ? 'present' : 'absent'; }
   catch (cause) {
-    if (cause instanceof QualityEngineError) throw new QualityEngineError(cause.code, `${path.basename(changeDir)}: ${cause.code}: ${cause.message}`);
+    if (cause instanceof QualityEngineError) {
+      throw Object.assign(cause, { scope: { kind: 'change', ref: path.basename(changeDir), file: cause.diagnostics[0]?.path } });
+    }
     throw cause;
   }
 }
@@ -53,16 +72,12 @@ async function getLastModified(dirPath: string): Promise<Date> {
   return latest;
 }
 
-function formatRelativeTime(date: Date): string {
-  const diffMins = Math.floor((Date.now() - date.getTime()) / 60_000);
-  const diffHours = Math.floor(diffMins / 60);
-  const diffDays = Math.floor(diffHours / 24);
-
-  if (diffDays > 30) return date.toLocaleDateString();
-  if (diffDays > 0) return `${diffDays}d ago`;
-  if (diffHours > 0) return `${diffHours}h ago`;
-  if (diffMins > 0) return `${diffMins}m ago`;
-  return 'just now';
+function listedChange(change: ChangeInfo): ListedChange {
+  return {
+    name: change.name, title: change.title, valid: change.valid, status: listedStatus(change.progress),
+    goals: change.progress.goals, corrections: change.progress.corrections,
+    changedObjects: change.changedObjects, quality: change.quality, lastModified: change.lastModified.toISOString(),
+  };
 }
 
 export class ListCommand {
@@ -73,8 +88,9 @@ export class ListCommand {
     assertChangesRoot(changesDir);
     try {
       await fs.access(changesDir);
-    } catch {
-      throw new Error("No Xirang changes directory found. Run 'xirang setup' first.");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      throw new CliError('MISSING_WORKSPACE', "No Xirang changes directory found. Run 'xirang setup' first.");
     }
 
     const entries = await fs.readdir(changesDir, { withFileTypes: true });
@@ -89,36 +105,31 @@ export class ListCommand {
     }
 
     const changes: ChangeInfo[] = [];
+    let formal: ParsedModel | undefined;
 
     for (const changeDir of changeDirs) {
       const progress = await getTaskProgressForChange(changesDir, changeDir, json);
       const changePath = path.join(changesDir, changeDir);
       const lastModified = await getLastModified(changePath);
-      const quality = json ? await readQualityStatus(changePath) : undefined;
+      const quality = json ? await readQualityStatus(changePath) : 'absent';
       let title = changeDir;
-      let deltaCount = 0;
+      let valid = true;
+      let changedObjects: number | null = null;
 
       if (json || long) {
         const plan = await projectChangePlan(changePath, ['proposal.md']);
         title = changeTitle(plan.plans[0]?.content ?? '', changeDir);
-        const diagnostics: ModelDiagnostic[] = [];
-        const files = await readDeltaFiles(changePath, diagnostics);
-        const parsed = parseSemanticDeltaFiles(files, undefined, issue => diagnostics.push(issue));
-        deltaCount = parsed.delta.entries.length;
-        for (const issue of plan.diagnostics) reportIssue(issue, json, changeDir);
-        for (const issue of [...diagnostics, ...parsed.diagnostics]) {
-          if (issue.level === 'WARNING' || issue.repair) reportIssue({ ...issue, source: 'delta' }, json, changeDir);
+        formal ??= await readFormalSemanticModel(targetPath);
+        const compiled = await compileChange(targetPath, changeDir, { base: formal, plan });
+        valid = compiled.valid;
+        if (compiled.valid) changedObjects = changeObjects(compiled.diff).length;
+        for (const issue of compiled.diagnostics) {
+          const diagnostic = { ...issue, change: changeDir, level: 'warning', ...(issue.level === 'ERROR' && { affects: ['changes'] }) };
+          reportIssue(diagnostic, json, changeDir);
         }
       }
 
-      changes.push({
-        name: changeDir,
-        title,
-        deltaCount,
-        progress,
-        lastModified,
-        ...quality,
-      });
+      changes.push({ name: changeDir, title, valid, changedObjects, progress, lastModified, quality });
     }
 
     if (sort === 'recent') {
@@ -128,31 +139,15 @@ export class ListCommand {
     }
 
     if (json) {
-      const jsonOutput = changes.map(change => ({
-        name: change.name,
-        title: change.title,
-        deltaCount: change.deltaCount,
-        completedTasks: change.progress.completed,
-        skippedTasks: change.progress.skipped,
-        totalTasks: change.progress.total,
-        lastModified: change.lastModified.toISOString(),
-        status: change.progress.checklist === 'invalid' ? 'invalid-tasks'
-          : change.progress.checklist === 'missing' ? 'no-tasks'
-          : !change.progress.total ? 'no-goals'
-          : change.progress.remaining ? 'in-progress'
-          : change.progress.skipped ? 'resolved' : 'complete',
-        qualityStatus: change.qualityStatus ?? 'MISSING',
-      }));
-      resultData({ changes: jsonOutput });
+      resultData({ changes: changes.map(listedChange) });
       return;
     }
 
     if (long) {
       for (const change of changes) {
-        const { progress } = change;
-        const tasks = progress.checklist === 'valid' && progress.total && !progress.skipped
-          ? `goals ${progress.completed}/${progress.total}` : formatTaskStatus(progress);
-        console.log(`${change.name}: ${change.title} [deltas ${change.deltaCount}] [${tasks}]`);
+        const heading = change.title === change.name ? change.name : `${change.name}: ${change.title}`;
+        const objects = `changedObjects ${change.valid ? change.changedObjects : 'unavailable'}`;
+        console.log(`${heading} [${objects}] [${formatTaskStatus(change.progress)}]`);
       }
       return;
     }
@@ -160,8 +155,7 @@ export class ListCommand {
     console.log('Changes:');
     const nameWidth = Math.max(...changes.map(change => change.name.length));
     for (const change of changes) {
-      const status = formatTaskStatus(change.progress);
-      console.log(`  ${change.name.padEnd(nameWidth)}     ${status.padEnd(12)}  ${formatRelativeTime(change.lastModified)}`);
+      console.log(`  ${change.name.padEnd(nameWidth)}     ${formatTaskStatus(change.progress)}  ${change.lastModified.toISOString().slice(0, 10)}`);
     }
   }
 }

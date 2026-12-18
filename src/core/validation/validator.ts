@@ -74,13 +74,14 @@ export class Validator {
         const { path, line, code, message } = notation;
         if (!context?.reportedDiagnostics?.some(issue => issue.source === 'delta' && issue.path === path && issue.line === line && issue.code === code)) {
           attachModelRepair(notation, files.get(entryPath)!, true);
-          issues.push({ level: 'ERROR', path, line, message, repair: notation.repair });
+          issues.push({ level: 'ERROR', code, path, line, message, repair: notation.repair });
         }
       }
     }
 
     if (!context?.allowAlreadyApplied && !context?.hasUnreadableUnits && files.size === 0 && !await declaresExplicitNoDelta(changeDir)) {
-      issues.push({ level: 'ERROR', path: 'file', message: this.enrichTopLevelError('change', VALIDATION_MESSAGES.CHANGE_NO_DELTAS) });
+      issues.push({ level: 'ERROR', code: 'EMPTY_CHANGE', path: 'file',
+        message: this.enrichTopLevelError('change', VALIDATION_MESSAGES.CHANGE_NO_DELTAS) });
     }
 
     return this.createReport(issues);
@@ -91,7 +92,7 @@ export class Validator {
     const issues: ValidationIssue[] = [];
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
+      issues.push({ level: 'ERROR', code: 'MISSING_REQUIRED_CONTRACT', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
     const prose = extractContractProse(serializeContract(element));
@@ -101,7 +102,7 @@ export class Validator {
       if (!containsShallOrMust(text)) {
         const requirement = text ? VALIDATION_MESSAGES.SECTION_NO_SHALL : VALIDATION_MESSAGES.SECTION_EMPTY;
         const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
-        issues.push({ level: 'ERROR', path: unitPath, identity,
+        issues.push({ level: 'ERROR', code: text ? 'SECTION_NO_NORMATIVE_KEYWORD' : 'SECTION_NO_PROSE', path: unitPath, identity,
           [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence },
           message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
       }

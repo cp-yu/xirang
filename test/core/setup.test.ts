@@ -587,10 +587,10 @@ context: |
       const result = await runCLI(['setup', testDir, '--tools', tools, ...(json ? ['--json'] : [])]);
       expect(result).toMatchObject({ exitCode: 1, ...(json ? { stderr: '' } : { stdout: '' }) });
       const issues = json ? JSON.parse(result.stdout).diagnostics : [];
-      const config = issues.find((issue: { code: string }) => issue.code === 'EACCES');
-      if (json) expect(config).toMatchObject({ level: 'error', path: configPath });
+      const config = issues.find((issue: { code: string }) => issue.code === 'CONFIG_WRITE_FAILED');
+      if (json) expect(config).toMatchObject({ level: 'error', scope: { file: configPath } });
       if (tools === 'pi') {
-        expect(issues).toContainEqual(expect.objectContaining({ code: 'COMMAND_ERROR', id: 'pi', path: blocker, message: expect.stringContaining(blocker) }));
+        expect(issues).toContainEqual(expect.objectContaining({ code: 'TOOL_DELIVERY_FAILED', scope: expect.objectContaining({ ref: 'pi', file: blocker }), message: expect.stringContaining(blocker) }));
         expect(result.stdout).not.toContain('RESTART_REQUIRED');
         await expect(fs.readFile(blocker, 'utf8')).resolves.toBe('user-owned');
       }

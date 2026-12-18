@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateArchitecture } from '../../../src/utils/architecture-validator.js';
 import { validateSemanticModel } from '../../../src/core/model/validator.js';
@@ -31,13 +32,14 @@ function section(name: string, acceptanceCases: string[] = ['S']): string {
 
 describe('architecture validator', () => {
   it('projects Semantic Model diagnostics onto the architecture report shape', () => {
+    const file = path.posix.join('elements', 'a.md');
     const diagnostics: ModelDiagnostic[] = [
-      { level: 'ERROR', code: 'E1', path: 'elements/a.md', message: 'broken', identity: 'a' },
+      { level: 'ERROR', code: 'E1', path: file, line: 2, message: 'broken', identity: 'a' },
       { level: 'WARNING', code: 'W1', path: '', message: 'note' },
     ];
     expect(validateArchitecture(diagnostics)).toEqual({
       success: false,
-      errors: [{ code: 'E1', message: 'broken', path: 'elements/a.md', element: 'a' }],
+      errors: [{ code: 'E1', message: 'broken', path: file, line: 2, identity: 'a' }],
       warnings: [{ path: '', code: 'W1', message: 'note' }],
     });
   });
@@ -84,6 +86,36 @@ describe('architecture validator', () => {
       'elements/a.md': element('a', 'ghost'),
     });
     expect(missing.errors.map(item => item.code)).toContain('MISSING_PARENT');
+  });
+
+  function precedesEdges(pairs: ReadonlyArray<readonly [string, string]>, kind = 'precedes'): string {
+    return 'relationships:\n' + pairs.map(([source, target]) => `  - source: ${source}\n    kind: ${kind}\n    target: ${target}\n`).join('');
+  }
+
+  function relationReport(kind: string, pairs: ReadonlyArray<readonly [string, string]>) {
+    return report({
+      'metamodel/project.md': ROOT_KIND,
+      [path.posix.join('metamodel', `${kind}.md`)]: `---\nentity: relationship-kind\nidentity: ${kind}\n---\n`,
+      'elements/root.md': ROOT,
+      'elements/a.md': element('node.A'),
+      'elements/b.md': element('node.B', 'root', 'domain'),
+      'elements/c.md': element('node.C'),
+      [path.posix.join('relationships', `${kind}.yaml`)]: precedesEdges(pairs, kind),
+    });
+  }
+
+  it.each([
+    [[['node.B', 'node.C'], ['node.C', 'node.A'], ['node.A', 'node.B']], 'node.A → node.B → node.C → node.A'],
+    [[['node.B', 'node.B']], 'node.B → node.B'],
+  ] as const)('reports a canonical closed precedes cycle for %j', (relationships, cycle) => {
+    expect(relationReport('precedes', relationships)).toMatchObject({ success: false, errors: [{
+      code: 'PRECEDES_CYCLE', message: expect.stringContaining(cycle),
+    }] });
+  });
+
+  it('accepts a precedes DAG with converging paths and does not apply the DAG rule to other Kinds', () => {
+    expect(relationReport('precedes', [['node.A', 'node.B'], ['node.A', 'node.C'], ['node.B', 'node.C']]).success).toBe(true);
+    expect(relationReport('invokes', [['node.A', 'node.B'], ['node.B', 'node.A']]).success).toBe(true);
   });
 
   it('rejects duplicate identities and unresolved relationship endpoints', () => {

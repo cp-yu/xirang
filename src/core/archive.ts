@@ -1,21 +1,22 @@
+import { CliError } from '../utils/diagnostic-registry.js';
 import { describeError, diagnostic, reportDiagnostic, resultData } from '../utils/output.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from './config.js';
 import { constants, promises as fs } from 'node:fs';
 import { requireNoCompetingWrite, runWindowsPowerShell, withWriteClaim } from './write-claim.js';
 import path from 'path';
-import { getTaskProgressForChange } from '../utils/task-progress.js';
+import { formatTaskCounts, getTaskProgressForChange, implementationStatus } from '../utils/task-progress.js';
 import { applyPreparedChangeSync, assertPreparedDelta, formatSyncDiagnostic, prepareChangeSync } from './change-sync.js';
 import { archiveExchange, originalProjectRoot } from './exchange.js';
 import { type ArchivePath, childPath, hasArchiveHistoryDirectory, pendingArchivePath, readArchiveHistory, resolveArchiveHistory, statIfPresent } from './archive-paths.js';
 import { selectActiveChange } from './change-utils.js';
 import { validateChangeName } from '../utils/change-utils.js';
-import { assertRegularDirectories } from './record/paths.js';
+import { assertRegularDirectories, RECORDS_DIRECTORY } from './record/paths.js';
 import { CHANGE_INSTANCE_ID_FILE } from './change-instance.js';
 import { QUALITY_FILE } from './quality/engine.js';
 import { listBoundRecords, withRecordWriteLock } from './record/workspace.js';
 import { isInteractive } from '../utils/interactive.js';
 import { archiveCheckout, checkArchivePaths } from './archive-git.js';
-import { hookOutputText, readOutputHook } from './hooks/load.js';
+import { readOutputHook } from './hooks/load.js';
 
 export interface ArchiveMoveFileSystem {
   rename: typeof fs.rename;
@@ -29,7 +30,7 @@ export interface ArchiveMoveFileSystem {
 }
 
 function incompleteArchive(location: string): Error {
-  return new Error(`Archive is incomplete at ${location}; inspect the workspace before retrying.`);
+  return new CliError('ARCHIVE_INCOMPLETE', `Archive is incomplete at ${location}; inspect the workspace before retrying.`);
 }
 
 async function readWindowsLinkType(location: string): Promise<'dir' | 'file' | 'junction'> {
@@ -40,7 +41,7 @@ async function readWindowsLinkType(location: string): Promise<'dir' | 'file' | '
   const { stdout } = await runWindowsPowerShell(script, { ...process.env, XIRANG_ARCHIVE_LINK: location });
   const type = stdout.trim();
   if (type === 'dir' || type === 'file' || type === 'junction') return type;
-  throw new Error(`Cannot determine Windows link type: ${location}`);
+  throw new CliError('UNSUPPORTED_ARCHIVE_ENTRY', `Cannot determine Windows link type: ${location}`);
 }
 
 const ARCHIVE_CONTROL_FILES = new Set([CHANGE_INSTANCE_ID_FILE, '.git-isolation.json', QUALITY_FILE]);
@@ -57,10 +58,10 @@ async function hasArchiveEntry(directory: ArchivePath, changeRoot = false): Prom
 async function assertRecordDestinations(changeDir: string, files: string[]): Promise<boolean> {
   const directory = path.join(changeDir, 'records');
   const stat = await statIfPresent(directory);
-  if (stat && !stat.isDirectory()) throw new Error(`Archive Record destination is not a regular directory: ${directory}`);
+  if (stat && !stat.isDirectory()) throw new CliError('ARCHIVE_RECORD_CONFLICT', `Archive Record destination is not a regular directory: ${directory}`);
   for (const file of files) {
     const target = path.join(directory, path.basename(file));
-    if (await statIfPresent(target)) throw new Error(`Archive Record destination conflict: ${target}`);
+    if (await statIfPresent(target)) throw new CliError('ARCHIVE_RECORD_CONFLICT', `Archive Record destination conflict: ${target}`);
   }
   return !!stat;
 }
@@ -93,7 +94,7 @@ export async function moveDirectory(
         }
       } else if (entry.isFile()) {
         await filesystem.copyFile(source, target, constants.COPYFILE_EXCL);
-      } else throw new Error(`Unsupported archive entry type: ${source}`);
+      } else throw new CliError('UNSUPPORTED_ARCHIVE_ENTRY', `Unsupported archive entry type: ${source}`);
     }
     if (!windows) {
       await filesystem.chmod(to, mode & 0o7777);
@@ -114,7 +115,7 @@ export async function moveDirectory(
   const movedRecords: Array<{ from: string; to: string }> = [];
   try {
     await filesystem.mkdir(dest, windows ? undefined : 0o700).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'EEXIST') throw new Error(`Archive '${path.basename(dest)}' already exists.`);
+      if (error.code === 'EEXIST') throw new CliError('ARCHIVE_ALREADY_EXISTS', `Archive '${path.basename(dest)}' already exists.`);
       throw error;
     });
     reserved = true;
@@ -132,7 +133,7 @@ export async function moveDirectory(
           createdRecords = directory;
         }
         for (const from of records) {
-          if (!(await statIfPresent(from))?.isFile()) throw new Error(`Archive Record source is not a regular file: ${from}`);
+          if (!(await statIfPresent(from))?.isFile()) throw new CliError('ARCHIVE_RECORD_CONFLICT', `Archive Record source is not a regular file: ${from}`);
           const to = path.join(directory, path.basename(from));
           await filesystem.rename(from, to);
           movedRecords.push({ from, to });
@@ -172,7 +173,7 @@ export async function moveDirectory(
       if (!captured && !pendingRemoved) await filesystem.rmdir(pending);
     } catch (rollbackError) { failures.push(rollbackError); }
     if (sourceRoot && !captured) await filesystem.rmdir(sourceRoot).catch(rollbackError => failures.push(rollbackError));
-    if (failures.length) throw new AggregateError([error, ...failures], 'Archive installation failed and rollback was incomplete');
+    if (failures.length) throw Object.assign(new AggregateError([error, ...failures], 'Archive installation failed and rollback was incomplete'), { code: 'ARCHIVE_ROLLBACK_FAILED' });
     throw error;
   }
   // Disposal is outside the Formal transaction; it cannot undo a committed archive.
@@ -198,11 +199,11 @@ export class ArchiveCommand {
       await fs.access(changesDir);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      throw new Error("No Xirang changes directory found. Run 'xirang setup' first.");
+      throw new CliError('CHANGE_DISCOVERY_FAILED', "No Xirang changes directory found. Run 'xirang setup' first.");
     }
     await assertRegularDirectories([path.join(projectRoot, XIRANG_DIR_NAME), changesDir], 'INVALID_CHANGE_PATH', 'Managed Change');
     if (!changeName) {
-      if (options.json || !isInteractive(undefined, process.stdout)) throw new Error('A Change name is required for non-interactive archive.');
+      if (options.json || !isInteractive(undefined, process.stdout)) throw new CliError('CHANGE_REQUIRED', 'A Change name is required for non-interactive archive.');
       changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', json: options.json }) ?? undefined;
       if (!changeName) {
         diagnostic('No change selected. Aborting.', 'ARCHIVE_CANCELLED', options.json);
@@ -210,17 +211,17 @@ export class ArchiveCommand {
       }
     }
     const name = validateChangeName(changeName);
-    if (!name.valid || changeName === CHANGE_ARCHIVE_DIR_NAME) throw new Error(name.error ?? 'Invalid archive Change name.');
+    if (!name.valid || changeName === CHANGE_ARCHIVE_DIR_NAME) throw new CliError('INVALID_CHANGE_NAME', name.error ?? 'Invalid archive Change name.');
     const changeDir = path.join(changesDir, changeName);
     const active = await statIfPresent(changeDir);
     const mode = options.abandon ? 'abandon' : 'default';
-    const report = (location: string, alreadyArchived = false, movedRecords: string[] = [], hooks?: Record<string, string>) => {
+    const report = (location: string, alreadyArchived = false, movedRecords: string[] = []) => {
       const archive = path.relative(projectRoot, location);
       if (alreadyArchived && !options.json) diagnostic('Already archived.', 'ARCHIVE_ALREADY_ARCHIVED', false);
-      if (options.json) resultData({ archive, hooks, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) });
-      else console.log([archive, !alreadyArchived && 'Mode: ' + mode, ...movedRecords.map(file => 'Moved Record: ' + file), hookOutputText(hooks)].filter(Boolean).join('\n'));
+      if (options.json) resultData({ archive, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) });
+      else console.log([archive, !alreadyArchived && 'Mode: ' + mode, ...movedRecords.map(file => 'Moved Record: ' + file)].filter(Boolean).join('\n'));
     };
-    const historyChanged = () => new Error(`Archive state for '${changeName}' changed during lookup; verify and retry.`);
+    const historyChanged = () => new CliError('ARCHIVE_CHANGED', `Archive state for '${changeName}' changed during lookup; verify and retry.`);
     const requireCompleteHistory = async (name: string) => {
       const history = await readArchiveHistory(archiveDir, options.abandon);
       const { pending, receipts, changed } = await resolveArchiveHistory(history, name);
@@ -231,13 +232,14 @@ export class ArchiveCommand {
     if (!active?.isDirectory()) {
       const receipt = await requireCompleteHistory(changeName);
       if ((await statIfPresent(changeDir))?.isDirectory()) throw historyChanged();
-      if (!receipt) throw new Error(`Change '${changeName}' not found.`);
+      if (!receipt) throw new CliError('UNKNOWN_CHANGE', `Change '${changeName}' not found.`);
       report(receipt, true);
       return;
     }
 
     await requireNoCompetingWrite(changesDir, 'archive');
-    const hooks = await readOutputHook(projectRoot, 'archive.after');
+    // Validated before the Change moves; delivered only with a new successful archive.
+    const deliverGuidance = await readOutputHook(projectRoot, 'archive.after');
     const parent = options.abandon ? path.join(archiveDir, 'abandoned') : archiveDir;
     const archiveName = `${new Date().toISOString().split('T')[0]}-${changeName}`;
     const archivePath = path.join(parent, archiveName);
@@ -245,15 +247,16 @@ export class ArchiveCommand {
     const ensureUnoccupied = async () => {
       await requireCompleteHistory(changeName);
       const existing = await statIfPresent(archivePath);
-      if (existing) throw new Error(`Archive '${archiveName}' already exists.`);
+      if (existing) throw new CliError('ARCHIVE_ALREADY_EXISTS', `Archive '${archiveName}' already exists.`);
     };
     // Preflight and the locked read can encounter the same damaged header.
     const reportedRouting = new Set<string>();
-    const readBoundRecords = () => listBoundRecords(projectRoot, changeName!, (message, filename, repair) => {
+    const readBoundRecords = () => listBoundRecords(projectRoot, changeName!, (message, filename, repair, line) => {
       const key = JSON.stringify([filename, message, repair]);
       if (reportedRouting.has(key)) return;
       reportedRouting.add(key);
-      diagnostic(message, 'INVALID_RECORD_ROUTING', options.json, repair);
+      const file = path.posix.join(XIRANG_DIR_NAME, RECORDS_DIRECTORY, filename);
+      reportDiagnostic({ code: 'INVALID_RECORD_ROUTING', message, repair, scope: { kind: 'record', ref: filename, file, line } }, options.json, message);
     });
     let movedRecords: string[] = [];
     const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {
@@ -264,7 +267,7 @@ export class ArchiveCommand {
           return undefined;
         });
         if (!current?.isDirectory() || current.dev !== active.dev || current.ino !== active.ino) {
-          throw new Error(`Active Change '${changeName}' changed before archiving; verify and retry.`);
+          throw new CliError('ARCHIVE_CHANGED', `Active Change '${changeName}' changed before archiving; verify and retry.`);
         }
         await ensureUnoccupied();
         const records = await readBoundRecords();
@@ -297,7 +300,7 @@ export class ArchiveCommand {
               if (cause.code !== 'ENOENT') failures.push(cause);
             });
           }
-          if (failures.length) throw new AggregateError([error, ...failures], 'Could not restore archive history directories');
+          if (failures.length) throw Object.assign(new AggregateError([error, ...failures], 'Could not restore archive history directories'), { code: 'ARCHIVE_ROLLBACK_FAILED' });
           throw error;
         }
         if (typeof source === 'string') {
@@ -319,22 +322,31 @@ export class ArchiveCommand {
     };
     await ensureUnoccupied();
     if (options.abandon) {
-      const { total, completed } = await getTaskProgressForChange(changesDir, changeName, options.json);
-      if (completed > 0) diagnostic(`tasks.md: ${completed}/${total} goals checked.`, 'ARCHIVE_PROGRESS', options.json);
+      const progress = await getTaskProgressForChange(changesDir, changeName, options.json);
+      const { goals, corrections } = progress;
+      if (goals.total + corrections.total > 0) {
+        const status = implementationStatus(progress);
+        reportDiagnostic({
+          code: 'ARCHIVE_PROGRESS', scope: { kind: 'change', ref: changeName, file: 'tasks.md' },
+          message: `tasks.md: ${status}; ${formatTaskCounts(progress)}`,
+          implementation: { status, goals, corrections },
+        }, options.json);
+      }
       if (!options.yes && !(await ask(`Abandon '${changeName}' and archive it without applying its Semantic Delta?`))) return;
       await move();
     } else {
       // A tree containing only directories has no Delta files and therefore no model writes.
       if (!await hasArchiveEntry(changeDir, true) && !(await readBoundRecords()).length) {
-        throw new Error('Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
+        throw new CliError('EMPTY_CHANGE', 'Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);
       for (const warning of prepared.warnings) reportDiagnostic({ ...warning, level: 'warning' }, options.json, formatSyncDiagnostic(warning));
-      const { checklist, remaining, requiredCorrections } = await getTaskProgressForChange(changesDir, changeName, options.json);
+      const progress = await getTaskProgressForChange(changesDir, changeName, options.json);
+      const { checklist, goals, corrections } = progress;
       const invalid = checklist === 'invalid';
-      if (invalid || remaining || requiredCorrections.remaining) {
-        const pending = [remaining && `${remaining} incomplete goal(s)`,
-          requiredCorrections.remaining && `${requiredCorrections.remaining} incomplete Required Correction(s)`];
+      if (invalid || goals.pending || corrections.pending) {
+        const pending = [goals.pending && `${goals.pending} incomplete goal(s)`,
+          corrections.pending && `${corrections.pending} incomplete Required Correction(s)`];
         const message = invalid ? 'Warning: Invalid or unreadable tasks.md. Task completion cannot be determined.'
           : `Warning: ${pending.filter(Boolean).join(' and ')} found.`;
         if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, invalid ? 'INVALID_TASKS' : 'INCOMPLETE_GOALS', options.json);
@@ -342,6 +354,7 @@ export class ArchiveCommand {
       }
       await move(prepared);
     }
-    report(archivePath, false, movedRecords, hooks);
+    report(archivePath, false, movedRecords);
+    deliverGuidance();
   }
 }

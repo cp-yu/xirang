@@ -76,7 +76,9 @@ export function loadChangeArtifactsDefinition(): ChangeArtifactsDefinition {
     validateBuiltInGraph(definition);
     return definition;
   } catch (error) {
-    throw new Error(`Cannot load Change artifacts definition '${definitionPath}': ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw Object.assign(new Error(`Cannot load Change artifacts definition '${definitionPath}': ${error instanceof Error ? error.message : String(error)}`, { cause: error }), {
+      code: 'ARTIFACT_DEFINITION_UNREADABLE', path: definitionPath,
+    });
   }
 }
 

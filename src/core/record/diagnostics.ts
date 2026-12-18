@@ -5,6 +5,7 @@ type RecordPath = (string | number)[];
 
 export class RecordDocumentError extends Error {
   repair?: ArtifactRepair;
+  file?: string;
   line?: number;
   constructor(public readonly code: string, readonly reason: string, readonly field: RecordPath = []) {
     super(reason);
@@ -12,6 +13,7 @@ export class RecordDocumentError extends Error {
   }
 
   at(location: string, line?: number) {
+    this.file = location;
     this.line = line;
     this.message = (line === undefined ? location : location + ':' + line) + ': ' + this.reason;
     return this;

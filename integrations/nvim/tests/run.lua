@@ -13,7 +13,7 @@ local handle = io.open(source, 'w'); handle:write('delta'); handle:close()
 local state = { valid = true, after = 'target\nsecond\nthird\n', pending = {}, calls = 0 }
 local review = dofile('integrations/nvim/lua/xirang/review.lua')
 local function payload()
-  return vim.json.encode({ success = true, data = { valid = state.valid, diagnostics = {}, sources = state.valid and {
+  local sources = {
     { path = 'elements/other.md', before = '', after = 'other target\nline two\nline three\n', entries = {
       { entity = 'element-declaration', identity = 'other', operation = 'ADDED' },
     } },
@@ -21,7 +21,14 @@ local function payload()
       { entity = 'element-declaration', identity = 'item', operation = 'MODIFIED' },
       { entity = 'section', identity = 'item#Contract', operation = 'MODIFIED' },
     } },
-  } or {}, plans = state.valid and {{ path = 'design.md', content = 'Plan text\n' }} or {} } })
+  }
+  if mode == 'list' then
+    sources[#sources + 1] = { path = 'relationships/links.yaml', before = '', after = 'relationships:\n', entries = {
+      { entity = 'relationship', source = 'other', kind = 'links', target = 'item', operation = 'ADDED' },
+    } }
+  end
+  return vim.json.encode({ success = state.valid, data = { valid = state.valid, sources = state.valid and sources or {},
+    plans = state.valid and {{ path = 'design.md', content = 'Plan text\n' }} or {} } })
 end
 review.setup({ cwd = root, runner = function(_, _, callback)
   state.calls = state.calls + 1
@@ -54,8 +61,10 @@ if mode == 'list' then
   assertContains(text, 'item.md')
   assertContains(text, '~ item.md')
   assertContains(text, ' Plan')
-  assert(#session.items == 3)
+  assert(#session.items == 4)
   assert(#session.groups.elements == 2)
+  assert(session.groups.relationships[1].operation == 'ADDED')
+  assertContains(text, '+ links.yaml')
   local info = {}
   for _, win in ipairs(vim.fn.getwininfo()) do info[win.winid] = win.wincol end
   assert(info[session.listWin] < info[session.leftWin] and info[session.leftWin] < info[session.rightWin])
@@ -141,7 +150,11 @@ elseif mode == 'save' then
       assert(argv[3] == 'writeback' and argv[4] == 'demo')
       assert(argv[5] == '--source' and argv[6] == 'elements/item.md')
       state.after = input
-      callback({ code = 0, stdout = vim.json.encode({ success = true, data = { ignoredChanges = { 'identity' } } }) })
+      callback({ code = 0, stdout = vim.json.encode({ success = true, data = {
+        change = argv[4], source = argv[6], changed = true,
+        ignored = { { scope = 'field', name = 'identity', reason = 'Unsupported field' },
+          { scope = 'field', name = 'title', reason = 'Unsupported field' } },
+      } }) })
     else callback({ code = 0, stdout = payload() }) end
   end })
   vim.cmd('write')
@@ -154,8 +167,8 @@ elseif mode == 'save' then
   assert(vim.api.nvim_win_get_cursor(originalRight)[2] == 3)
   assert(vim.api.nvim_win_get_width(session.listWin) == width)
   assert(session.expanded.views == false)
-  assert(vim.wo[originalRight].statusline:find('identity', 1, true))
-  assert(vim.b[session.right].xirang_review_status:find('identity', 1, true))
+  assertContains(vim.wo[originalRight].statusline, 'identity')
+  assertContains(vim.b[session.right].xirang_review_status, 'title')
   assert(not vim.bo[session.left].modifiable and vim.bo[session.right].modifiable)
   vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'invalid draft' })
   review.setup({ cwd = root, runner = function(_, _, callback)
@@ -166,7 +179,8 @@ elseif mode == 'save' then
   assert(table.concat(vim.api.nvim_buf_get_lines(session.right, 0, -1, false), '\n') == 'invalid draft')
   assert(vim.bo[session.right].modified)
   assert(vim.b[session.right].xirang_review_status == '保存失败')
-  for _, response in ipairs({ '', '{}', '{"success":true,"data":{}}', '{"success":true,"diagnostics":[false]}' }) do
+  for _, response in ipairs({ '', '{}', '{"success":true,"data":{}}', '{"success":true,"diagnostics":[false]}',
+    '{"success":true,"data":{"change":"demo","source":"elements/item.md","changed":false,"ignored":["identity"]}}' }) do
     session.saveError = nil
     review.setup({ cwd = root, runner = function(_, _, callback) callback({ code = 0, stdout = response }) end })
     vim.cmd('write')

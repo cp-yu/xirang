@@ -231,7 +231,7 @@ it('protects a previous Exchange when the archive could not locate its original 
   await git(root, 'commit', '-qm', 'new change');
   const status = await run(root, 'quality', 'status', name, '--json');
   expect(status.exitCode, status.stderr).toBe(0);
-  expect(JSON.parse(status.stdout).data).toMatchObject({ assignments: [], gaps: [expect.stringContaining('Exchange')] });
+  expect(JSON.parse(status.stdout).data).toMatchObject({ assignments: [], gaps: [{ code: 'EXCHANGE_UNUSABLE', message: expect.stringContaining('Exchange') }] });
   const next = await run(root, 'archive', name, '--yes', '--json');
   expect(next.exitCode, next.stderr).toBe(0);
   expect(next.stdout).toContain('EXCHANGE_ARCHIVE_FAILED');

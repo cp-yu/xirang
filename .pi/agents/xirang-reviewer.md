@@ -20,7 +20,7 @@ For a reassessment, check the effect of the named corrections or optimization ch
 
 ## Input and snapshot validation
 
-Obtain your Review Context with `xirang workspace review-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and work in the checkout it names.
+Obtain your Review Context with `xirang workspace review-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and work in the checkout it names. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
 
 Locate the subject in your Review Context. For a group, match each assigned name to an improvement goal in `proposal.md`. If the check fails or the subject is missing or ambiguous, report the delegation error to the main Agent and stop without writing an opinion.
 
@@ -60,7 +60,7 @@ When a command may produce large output, write it to a file and read only the pa
 ## Configuration use
 
 Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it within the same Agent and project while the loaded content remains available and unchanged; reload after project switches, context loss or your own relevant edits. Report query failures.
-Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes a `hooks` section, follow it as that point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
+Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes `guidance`, follow each entry as its point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
 
 Follow the output of `xirang hooks --read reviewer.before`.
 

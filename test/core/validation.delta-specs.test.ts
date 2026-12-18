@@ -39,7 +39,7 @@ describe('complete target delta Specs', () => {
     const report = await new Validator().validateChangeDeltaSpecs(changeDir);
 
     expect(report.issues).toContainEqual(
-      { level: 'ERROR', path: 'elements/auth.id.md', line: 11, message: expect.stringContaining('RENAMED Sections is unsupported'),
+      { level: 'ERROR', code: 'UNSUPPORTED_OPERATION', path: path.posix.join('elements', 'auth.id.md'), line: 11, message: expect.any(String),
         repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration.md') }) },
     );
   });

@@ -22,6 +22,25 @@ describe('Candidate status', () => {
     await fs.rm(root, { recursive: true, force: true });
   });
 
+  it('distinguishes workspace completeness from validation and expands files only on request', async () => {
+    await initializeCandidate(root, { kind: 'clean' });
+    const read = async (...flags: string[]) => JSON.parse((await runCLI(['candidate', 'status', '--json', ...flags], { cwd: root })).stdout).data;
+    const status = await read();
+    expect(status).toMatchObject({ active: true, completeness: { status: 'complete', missing: [] }, validation: 'not-run',
+      counts: { elements: 0, relationships: 0, views: 0, metamodel: 0 } });
+    expect(status).not.toHaveProperty('inventory');
+    await fs.rm(path.join(root, '.xirang', 'candidate', 'candidate.yaml'));
+    expect((await read()).completeness).toEqual({ status: 'incomplete', missing: ['candidate.yaml'] });
+    expect(await read('--details')).toMatchObject({ inventory: { partitions: { elements: [] } }, history: { count: 0 } });
+  });
+
+  it('reports the missing Candidate once, without cascading file diagnostics', async () => {
+    const result = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, data: { valid: false, counts: { candidate: 1, formal: 0 } },
+      diagnostics: [{ code: 'NO_ACTIVE_CANDIDATE', suggestion: expect.stringContaining('candidate init') }] });
+  });
+
   it('succeeds read-only when no Candidate exists', async () => {
     const before = await fs.readdir(path.join(root, '.xirang'));
     const status = await getCandidateStatus(root);

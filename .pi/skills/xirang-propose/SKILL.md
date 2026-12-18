@@ -93,7 +93,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - If the user explicitly requests a new change and the ID already exists, stop and ask for a different ID. Do not overwrite, continue, or synthesize an alternative ID.
    - If the user explicitly requests an existing change, update that change in place without asking for another ID.
    - If intent is ambiguous and the ID exists, ask whether to update the existing change or create an independent new change; in non-interactive mode, fail and request an explicit choice.
-   - Run `xirang status --change "<name>"` for `applyRequires`, artifact order, dependencies, and schema.
+   - Run `xirang status --change "<name>"` for `workflow`, `formation.applyRequires`, artifact order, dependencies and `blockers`.
    - Bind the selected records under the compilation reference.
 
 For a new Change or a complex revision, read `.xirang/references/propose/drafting.md` once preparation passes and `.xirang/references/propose/closing.md` when all artifacts are complete.

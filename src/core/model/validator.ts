@@ -1,5 +1,6 @@
 import { checkElementReferences } from './element-references.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
+import { compareCodePoints } from '../../utils/stable-order.js';
 import {
   atSource,
   DIAGNOSTIC_CONTRACT,
@@ -10,6 +11,7 @@ import {
   identityLabel,
   RESERVED_AUTHORED_VIEW_IDENTITY,
   relationshipIdentity,
+  relationshipLabel,
   type DiagnosticEntity,
   type ElementKind,
   type ModelDiagnostic,
@@ -184,13 +186,40 @@ function checkHierarchy(model: SemanticModel, kinds: Map<string, ElementKind>, d
   }
 }
 
+/** Return the first stable depth-first cycle, including its closing endpoint. */
+function precedesCycle(outgoing: ReadonlyMap<string, string[]>): string[] | undefined {
+  const completed = new Set<string>();
+  for (const targets of outgoing.values()) targets.sort(compareCodePoints);
+  for (const start of [...outgoing.keys()].sort(compareCodePoints)) {
+    if (completed.has(start)) continue;
+    const active = new Map<string, number>([[start, 0]]);
+    const stack = [{ identity: start, next: 0 }];
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1];
+      const target = outgoing.get(frame.identity)?.[frame.next++];
+      if (target === undefined) {
+        completed.add(frame.identity);
+        active.delete(frame.identity);
+        stack.pop();
+      } else if (!completed.has(target)) {
+        const position = active.get(target);
+        if (position !== undefined) return [...stack.slice(position).map(item => item.identity), target];
+        active.set(target, stack.length);
+        stack.push({ identity: target, next: 0 });
+      }
+    }
+  }
+  return undefined;
+}
+
 function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[], omitted: CouldBeOmitted): void {
   const kindOf = new Map(model.elements.map(item => [item.declaration.identity, item.declaration.kind]));
   const relationshipKinds = new Map(model.relationshipKinds.map(item => [item.identity, item]));
   const seen = new Set<string>();
+  const precedes = new Map<string, string[]>();
 
   for (const relationship of model.relationships) {
-    const label = `${relationship.source} -[${relationship.kind}]-> ${relationship.target}`;
+    const label = relationshipLabel(relationship);
     const key = relationshipIdentity(relationship);
     const unit = { entity: 'relationship', identity: key } as const;
     if (seen.has(key)) diagnostics.push(error('DUPLICATE_RELATION', `Duplicate relation: ${label}`, relationship.source, 'element-declaration', unit));
@@ -218,7 +247,19 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
     if (definition?.sourceKinds && !definition.sourceKinds.includes(source)
       || definition?.targetKinds && !definition.targetKinds.includes(target)) {
       diagnostics.push(error('INVALID_RELATION_ENDPOINT', `Invalid ${relationship.kind} endpoints: ${relationship.source} (${identityLabel(source)}) → ${relationship.target} (${identityLabel(target)})`, relationship.source, 'element-declaration', unit));
+      continue;
     }
+    if (definition && relationship.kind === 'precedes') {
+      const targets = precedes.get(relationship.source);
+      if (targets) targets.push(relationship.target);
+      else precedes.set(relationship.source, [relationship.target]);
+    }
+  }
+
+  const cycle = precedesCycle(precedes);
+  if (cycle) {
+    const closing = { source: cycle.at(-2)!, kind: 'precedes', target: cycle.at(-1)! };
+    diagnostics.push(error('PRECEDES_CYCLE', `Precedes cycle detected: ${cycle.map(identityLabel).join(' → ')}`, relationshipIdentity(closing), 'relationship'));
   }
 }
 

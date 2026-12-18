@@ -35,10 +35,11 @@ describe('Element references in complete models', () => {
     }));
     const result = await runCLI(['arch', 'validate', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
-    const { diagnostics } = JSON.parse(result.stdout);
+    const { data, diagnostics } = JSON.parse(result.stdout);
+    expect(data).toEqual({ scope: { model: 'formal' }, valid: false, counts: { errors: 3, warnings: 0 } });
     expect(diagnostics).toHaveLength(3);
     for (const diagnostic of diagnostics) {
-      expect(diagnostic).toMatchObject({ code, path: path.posix.join('elements', 'moved.md'), line: expect.any(Number) });
+      expect(diagnostic).toMatchObject({ code, identity: 'owner', scope: { file: path.posix.join('elements', 'moved.md'), line: expect.any(Number) } });
       expect(diagnostic.message).toContain('owner');
       expect(diagnostic.message).toContain('rule.D_1');
     }
@@ -72,7 +73,7 @@ describe('Element references in complete models', () => {
     const result = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code, path: path.posix.join('elements', 'consumer.md'), message: expect.stringMatching(/consumer.*rule\.D_1/),
+      code, scope: expect.objectContaining({ file: path.posix.join('elements', 'consumer.md') }), message: expect.stringMatching(/consumer.*rule\.D_1/),
     }));
     expect((await runCLI(['arch', 'validate'], { cwd: root })).exitCode).toBe(0);
   });
@@ -92,6 +93,7 @@ describe('Element references in complete models', () => {
   it('resolves forward references before sync but blocks removal with an unchanged case-only consumer', async () => {
     await writeProjectModel(root, minimalModel());
     await writeChangeDelta(root, 'introduce', {
+      'proposal.md': '# Introduce rules',
       'elements/a.md': elementUnit({ identity: 'a', definition: link }).replace(/^---/, '---\noperation: ADDED'),
       'elements/b.md': elementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases}` }).replace(/^---/, '---\noperation: ADDED'),
       'elements/z.md': elementUnit({ identity: 'rule.D_1' }).replace(/^---/, '---\noperation: ADDED'),
@@ -99,13 +101,14 @@ describe('Element references in complete models', () => {
     expect(await runCLI(['arch', 'validate', '--change', 'introduce'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'introduce'));
     await writeChangeDelta(root, 'remove', {
+      'proposal.md': '# Remove the shared rule',
       'elements/a.md': elementUnit({ identity: 'a', definition: '[manual](rule.D_1.md)' }).replace(/^---/, '---\noperation: MODIFIED'),
       'elements/remove.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: rule.D_1\n---\n',
     });
     const result = await runCLI(['arch', 'validate', '--change', 'remove', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
-      code, source: 'formal', path: path.posix.join('elements', 'b.md'),
+      code, scope: { kind: 'formal', file: path.posix.join('elements', 'b.md') },
       message: expect.stringMatching(/b .*Key Acceptance Cases.*rule\.D_1/),
     }]);
     await expect(prepareChangeSync(root, 'remove')).rejects.toThrow(code);

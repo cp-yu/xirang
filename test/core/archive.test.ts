@@ -229,7 +229,7 @@ describe('ArchiveCommand', () => {
     const bytes = encoding === 'yaml' ? Buffer.from('---\nchange: [\n---\n') : Buffer.from([45, 45, 45, 10, 255, 10, 45, 45, 45, 10]);
     await fs.writeFile(source.absolutePath, bytes);
     const direct = await runCLI(['record', 'show', 'ledger.md', '--json'], { cwd: tempDir });
-    const { message, repair } = JSON.parse(direct.stdout).diagnostics[0];
+    const { message, repair, scope } = JSON.parse(direct.stdout).diagnostics[0];
     expect(message).toMatch(/ledger\.md:\d+/);
     expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') });
     const args = ['archive', name, '--yes'];
@@ -239,7 +239,7 @@ describe('ArchiveCommand', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr + result.stdout).toContain('completely empty Change');
     }
-    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message, repair }));
+    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message, repair, scope }));
     expect.soft(text.stderr).toContain(message);
     expect.soft(text.stderr).toContain('xirang record repair');
     expect.soft(text.stderr).toContain('record.md');
@@ -417,7 +417,11 @@ git:
     it('keeps an invalid Change active when abandon is declined, then archives it with recorded progress under --yes', async () => {
       const name = 'change-a';
       const source = await writeChangeDelta(tempDir, name, { 'elements/broken.md': 'malformed' });
-      const tasks = '## Goals\n- [x] G1: One\n- [x] G2: Two\n- [ ] G3: Three\n- [ ] G4: Four\n- [ ] G5: Five\n';
+      const tasks = ['## Goals', ...[1, 2, 3, 4, 5].flatMap(id => [
+        `- [${id <= 2 ? 'x' : ' '}] G${id}: Goal ${id}`,
+        '  - Design: Solution',
+        '  - Verify: The intended result is observable.',
+      ])].join('\n');
       await fs.writeFile(path.join(source, 'tasks.md'), tasks);
       const modelFile = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const model = await fs.readFile(modelFile);
@@ -426,13 +430,14 @@ git:
       const terminal = vi.spyOn(interactive, 'isInteractive').mockReturnValue(true);
       await archiveCommand.execute(name, { abandon: true }).finally(() => terminal.mockRestore());
       expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ default: false }));
-      expect(console.error).toHaveBeenCalledWith(expect.stringContaining('2/5'));
+      const progress = expect.stringMatching(/\b2\/5\b.*\bG3\b.*\bG4\b.*\bG5\b/);
+      expect(console.error).toHaveBeenCalledWith(progress);
       expect(vi.mocked(console.error).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(confirm).mock.invocationCallOrder[0]);
       await expect(fs.access(source)).resolves.toBeUndefined();
 
       vi.mocked(console.error).mockClear();
       await archiveCommand.execute(name, { abandon: true, yes: true });
-      expect(console.error).toHaveBeenCalledWith(expect.stringContaining('2/5'));
+      expect(console.error).toHaveBeenCalledWith(progress);
       expect(confirm).toHaveBeenCalledTimes(1);
       const dir = path.join(path.dirname(source), 'archive', 'abandoned');
       const [archived] = await fs.readdir(dir);
@@ -1659,6 +1664,22 @@ git:
       const archiveDir = path.join(tempDir, '.xirang', 'changes', 'archive');
       const archives = await fs.readdir(archiveDir);
       expect(archives[0]).toContain(change1);
+    });
+
+    it('shows pending corrections in the archive selection menu after all Goals are done', async () => {
+      const { select } = await import('@inquirer/prompts');
+      const name = 'pending-correction';
+      const dir = path.join(tempDir, '.xirang', 'changes', name);
+      await fs.mkdir(dir);
+      await fs.writeFile(path.join(dir, 'tasks.md'), COMPLETED_TASKS + '\n## Required Corrections\n- [ ] R1: Fix the report\n');
+      vi.mocked(select).mockResolvedValueOnce(name);
+
+      await archiveCommand.execute(undefined, { abandon: true, yes: true });
+
+      expect(select).toHaveBeenCalledWith(expect.objectContaining({ choices: [
+        { value: name, name: expect.stringMatching(/in-progress.*\bR1\b/) },
+      ] }));
+      expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/in-progress.*\bR1\b/));
     });
 
     it('keeps the model and active Change when the invalid skip is not confirmed', async () => {

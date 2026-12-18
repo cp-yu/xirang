@@ -2,6 +2,8 @@ import path from 'path';
 import { realpathSync } from 'fs';
 import { format } from 'util';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { vi } from 'vitest';
+import * as registry from '../../src/utils/diagnostic-registry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +31,8 @@ export interface RunCLIResult {
 export async function runCLI(args: string[] = [], options: RunCLIOptions = {}): Promise<RunCLIResult> {
   const finalArgs = Array.isArray(args) ? args : [args];
   const invocation = [cliEntry, ...finalArgs].join(' ');
+  // Observe both text and JSON diagnostics before the runtime INTERNAL_ERROR fallback.
+  const rules = vi.spyOn(registry, 'diagnosticRule');
   const argv = [process.execPath, cliEntry, ...finalArgs];
 
   let stdout = '';
@@ -163,6 +167,9 @@ export async function runCLI(args: string[] = [], options: RunCLIOptions = {}): 
     }
 
     process.chdir(originalCwd);
+    const unknown = rules.mock.calls.filter((_, i) => !rules.mock.results[i]?.value);
+    rules.mockRestore();
+    if (unknown.length) throw new Error(`Unregistered diagnostic in ${invocation}: ${unknown.flat().join(', ')}`);
   }
 
   return {

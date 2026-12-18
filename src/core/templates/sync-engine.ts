@@ -613,7 +613,7 @@ function readToolArtifact({ file, kind, owns }: ToolArtifact) {
     const recovered = truncatedAgentBody(bytes, file);
     if (recovered !== undefined) return { content: recovered, truncated: true };
     const issue = {
-      path: file, ...invalid, code: 'COMMAND_ERROR', suggestion: settingsSuggestion,
+      path: file, ...invalid, code: 'INVALID_TOOL_SETTINGS', suggestion: settingsSuggestion,
       message: 'Invalid UTF-8 in managed agent file; original preserved.',
     };
     throw new ArtifactError(`${file}:${invalid.line}: ${issue.message}`, [issue]);
@@ -657,7 +657,7 @@ function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'ch
         const offset = Buffer.byteLength(existing.slice(0, start + column - 1));
         // smol-toml appends a code frame containing adjacent user settings.
         const message = error.message.split('\n', 1)[0];
-        const issue = { path: file, line, location: { line, column, offset }, code: 'COMMAND_ERROR', message, suggestion: settingsSuggestion };
+        const issue = { path: file, line, location: { line, column, offset }, code: 'INVALID_TOOL_SETTINGS', message, suggestion: settingsSuggestion };
         throw new ArtifactError(`${file}:${line}:${column}: ${message}`, [issue]);
       }
       throw Object.assign(new Error(`Cannot inspect generated guidance at ${file}`, { cause: error }), { path: file });
@@ -768,7 +768,7 @@ export function requireToolDelivery(summary: ArtifactSyncSummary, configError?: 
     messages.push(`Failed: ${toolName} (${error.message})`);
     const { path: file, code } = error as NodeJS.ErrnoException;
     const details = error instanceof ArtifactError ? error.issues : [
-      { code: 'COMMAND_ERROR', ...(code && { causeCode: code }), path: file ?? '', message: error.message },
+      { code: 'TOOL_DELIVERY_FAILED', ...(code && { causeCode: code }), path: file ?? '', message: error.message },
     ];
     for (const detail of details) {
       const issue = { ...detail, id: toolId, message: `Failed: ${toolName} (${detail.message})` };
@@ -777,7 +777,7 @@ export function requireToolDelivery(summary: ArtifactSyncSummary, configError?: 
   }
   if (configError) {
     messages.push(configError.message);
-    const code = configError.code ?? 'COMMAND_ERROR';
+    const code = 'CONFIG_WRITE_FAILED';
     const message = configError.message.startsWith(code + ': ') ? configError.message.slice(code.length + 2) : configError.message;
     issues.push({ path: configError.path ?? '', code, message });
   }

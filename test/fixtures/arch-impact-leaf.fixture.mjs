@@ -30,7 +30,7 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-impact-leaf-'));
 try {
   await writeLeafModel(root);
   const result = await impactArchitecture(root, ['leaf'], { depth: Number.MAX_SAFE_INTEGER });
-  if (result.refinementContext.some(context => context.direction === 'descendant')) {
+  if (result.containment.some(item => item.descendants.length > 0)) {
     throw new Error('leaf impact returned descendant context');
   }
 } finally {

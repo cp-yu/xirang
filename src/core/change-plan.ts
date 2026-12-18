@@ -1,3 +1,4 @@
+import { CliError } from '../utils/diagnostic-registry.js';
 import { lstatSync, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
@@ -13,7 +14,7 @@ export function changeTitle(proposal: string, changeName: string): string {
 function assertDirectory(directory: string): void {
   const stat = lstatSync(directory, { throwIfNoEntry: false });
   if (stat && !stat.isDirectory()) {
-    throw new Error(`INVALID_CHANGE_DIRECTORY: ${directory} must be a directory, not a file or symbolic link.`);
+    throw new CliError('INVALID_CHANGE_DIRECTORY', `INVALID_CHANGE_DIRECTORY: ${directory} must be a directory, not a file or symbolic link.`);
   }
 }
 

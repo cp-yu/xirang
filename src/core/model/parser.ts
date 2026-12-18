@@ -23,6 +23,7 @@ import {
   PARTITIONS,
   emptySemanticModel,
   relationshipIdentity,
+  relationshipLabel,
   type AuthoredView,
   type ElementKind,
   type EntityType,
@@ -523,7 +524,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
         continue;
       }
       const { source, kind, target } = relationship;
-      trackIdentity('relationship', relationshipIdentity(relationship), `${source} -[${kind}]-> ${target}`, relativePath);
+      trackIdentity('relationship', relationshipIdentity(relationship), relationshipLabel(relationship), relativePath);
       model.relationships.push(relationship);
       relationships.push({ relationship, module });
     }

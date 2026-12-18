@@ -1,3 +1,4 @@
+import { CliError } from './diagnostic-registry.js';
 import { formatLocatedIssue } from './output.js';
 import path from 'path';
 import { FileSystemUtils } from './file-system.js';
@@ -74,11 +75,11 @@ export function validateChangeName(name: string): ValidationResult {
 export async function createChange(projectRoot: string, name: string): Promise<string> {
   const validation = validateChangeName(name);
   if (!validation.valid) {
-    throw new Error(validation.error);
+    throw new CliError('INVALID_CHANGE_NAME', validation.error ?? 'Invalid Change name.');
   }
 
   if (name === CHANGE_ARCHIVE_DIR_NAME) {
-    throw new Error(`Change name '${name}' is reserved for archived Changes.`);
+    throw new CliError('INVALID_CHANGE_NAME', `Change name '${name}' is reserved for archived Changes.`);
   }
 
   // Build the change directory path
@@ -86,7 +87,7 @@ export async function createChange(projectRoot: string, name: string): Promise<s
 
   // Check if change already exists
   if (await FileSystemUtils.directoryExists(changeDir)) {
-    throw new Error(`Change '${name}' already exists at ${changeDir}`);
+    throw new CliError('CHANGE_ALREADY_EXISTS', `Change '${name}' already exists at ${changeDir}`);
   }
 
   const baseline = await readFormalBaseline(projectRoot);
@@ -94,7 +95,7 @@ export async function createChange(projectRoot: string, name: string): Promise<s
   if (errors.length) {
     const diagnostics = errors.map(formatLocatedIssue);
     if (baseline.exists || errors.some(issue => issue.path === '.')) diagnostics.push('Change creation stopped: the existing Formal model is not a valid baseline. Report the problem and stop here. Do not bypass this check by creating Change files manually, editing or removing the Formal model, or switching to Build. Model repair requires separate user authorization.');
-    throw new Error(diagnostics.join('\n'));
+    throw new CliError('SEMANTIC_MODEL_INVALID', diagnostics.join('\n'));
   }
 
   // Create the directory (including parent directories if needed)

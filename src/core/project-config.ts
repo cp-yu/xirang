@@ -1,16 +1,16 @@
-import { diagnosticKey, yamlValue, yamlPosition } from './yaml-diagnostic.js';
+import { diagnosticKey, yamlValue } from './yaml-diagnostic.js';
 import { artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
 import { discoverExtensions, extensionPositions } from './hooks/manifest.js';
 import { reportDiagnostic, askConfig } from '../utils/output.js';
 import { readFileSync } from 'fs';
-import { parseDocument, type Document } from 'yaml';
+import { isAlias, isMap, isNode, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document } from 'yaml';
 import type { ArtifactRepair } from './artifact-repair.js';
 import { z } from 'zod';
 import { projectConfigPath } from './project-config-path.js';
 import { hookNames } from './hooks/registry.js';
 import {
   GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, ProjectConfigSchema, isExtensionConfigKey,
-  guidancePath, IGNORED_PROJECT_CONFIG_PATHS, incompatibleFields,
+  guidancePath, IGNORED_PROJECT_CONFIG_PATHS, incompatibleFields, configValue, fieldDefault,
 } from './project-config-schema.js';
 
 export { GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, ProjectConfigSchema, isExtensionConfigKey };
@@ -78,9 +78,14 @@ export interface ConfigIssue {
   severity: 'error' | 'warning';
   code: string;
   field: string;
+  /** Logical path segments; a hook name or literal YAML key can contain dots. */
+  parts?: readonly PropertyKey[];
   message: string;
   suggestion: string;
   repair?: ArtifactRepair;
+  line?: number;
+  /** Source spelling of an invalid value, without expanding an alias or dumping a collection. */
+  original?: string;
 }
 
 /** Keep individual valid fields even when an adjacent value is malformed. */
@@ -132,44 +137,79 @@ function interpretProjectConfig(raw: Record<string, unknown>): ProjectConfig {
 
 function projectRepair(location?: ArtifactRepair['location'], field?: PropertyKey[]) {
   return { ...artifactRepair('project.yaml', undefined, field, location),
-    agentPrompt: `${askConfig} Preserve unrelated values, comments and layout. Run xirang config check after the authorized repair and report the changes and result.` };
+    agentPrompt: 'Preserve unrelated values, comments and layout. Run xirang config check after the authorized repair and report the changes and result.' };
+}
+
+/** Resolve a YAML warning to its field when the parser identifies an explicit tag. */
+function taggedFields(document: Document) {
+  const fields = new Map<number, readonly PropertyKey[]>();
+  const paths = new WeakMap<object, readonly PropertyKey[]>();
+  visit(document, (key, node, ancestors) => {
+    const parent = ancestors.at(-1);
+    const inherited = (parent && paths.get(parent)) ?? [];
+    if (isPair(node)) {
+      const name = isScalar(node.key) ? String(node.key.value) : isAlias(node.key) ? '*' + node.key.source : undefined;
+      if (name === undefined) return visit.SKIP;
+      const parts = [...inherited, name];
+      paths.set(node, parts);
+      for (const token of node.srcToken?.sep ?? []) if (token.type === 'tag') fields.set(token.offset, parts);
+    } else if (isNode(node)) {
+      const parts = typeof key === 'number' ? [...inherited, key] : inherited;
+      paths.set(node, parts);
+      if (typeof key === 'number' && isSeq(parent) && parent.srcToken && 'items' in parent.srcToken) {
+        for (const token of parent.srcToken.items[key]?.start ?? []) if (token.type === 'tag') fields.set(token.offset, parts);
+      }
+    }
+  });
+  return fields;
 }
 
 export function readProjectConfigFile(projectRoot: string) {
   const file = projectConfigPath(projectRoot);
   const issues: ConfigIssue[] = [];
+  const lines = new LineCounter();
   let source: string | undefined;
   let document: Document | undefined;
   let raw: unknown;
+  if (!file.present) {
+    issues.push({ severity: 'error', code: 'CONFIG_FILE_MISSING', field: '', message: `Project configuration file not found: ${file.path}`,
+      suggestion: 'Use xirang setup to create the project configuration.' });
+    return { ...file, config: null, raw, document, source, lines, issues };
+  }
   try {
     if (file.pathError) throw file.pathError;
     const bytes = readFileSync(file.path);
     const invalid = invalidUtf8Line(bytes);
     if (invalid) {
-      issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', message: 'Expected UTF-8 at line ' + invalid.line,
+      issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', line: invalid.line, message: 'Expected UTF-8 at line ' + invalid.line,
         suggestion: 'Check the active configuration file.', repair: projectRepair() });
-      return { ...file, config: null, raw, document, source, issues };
+      return { ...file, config: null, raw, document, source, lines, issues };
     }
     source = bytes.toString('utf8');
     // The library's pretty errors include adjacent, potentially unrelated settings.
-    document = parseDocument(source, { logLevel: 'error', prettyErrors: false, keepSourceTokens: true });
+    document = parseDocument(source, { lineCounter: lines, logLevel: 'error', prettyErrors: false, keepSourceTokens: true });
     if (document.errors.length) throw document.errors[0];
     raw = yamlValue(document);
-    for (const warning of document.warnings) issues.push({
-      severity: 'warning', code: 'CONFIG_WARNING', field: '', message: warning.message,
-      suggestion: 'Check the YAML syntax and tags in the project configuration.',
-    });
+    if (document.warnings.length) {
+      const tagged = taggedFields(document);
+      for (const warning of document.warnings) {
+        const parts = tagged.get(warning.pos[0]);
+        issues.push({ severity: 'warning', code: 'CONFIG_WARNING', parts, field: parts?.join('.') ?? '',
+          line: lines.linePos(warning.pos[0]).line, message: warning.message,
+          suggestion: 'Check the YAML syntax and tags in the project configuration.' });
+      }
+    }
   } catch (error) {
     const offset = document?.errors[0]?.pos[0];
     const location = source !== undefined && offset !== undefined ? sourceLocation(source, offset) : undefined;
     const reason = error instanceof Error ? error.message : String(error);
     issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '',
       message: location ? reason + ' at line ' + location.line : reason,
-      suggestion: file.present ? 'Check the active configuration file.' : 'Use xirang setup to create the project configuration.',
+      suggestion: 'Check the active configuration file.',
       repair: source !== undefined ? projectRepair(location) : undefined });
   }
   const config = isPlainRecord(raw) ? interpretProjectConfig(raw) : null;
-  return { ...file, config, raw, document, source, issues };
+  return { ...file, config, raw, document, source, lines, issues };
 }
 
 const legacyContainers: Record<string, z.ZodType> = {
@@ -180,7 +220,7 @@ const legacyContainers: Record<string, z.ZodType> = {
 };
 
 export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfigFile>, namespaces?: ReadonlySet<string>, check = false) {
-  const { raw, document, source, issues } = snapshot;
+  const { raw, document, source, lines, issues } = snapshot;
   const invalidPaths: PropertyKey[][] = [];
   const incompatible = new Set<ConfigIssue>();
   const result = { invalidPaths, incompatible };
@@ -189,16 +229,26 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
   // Core queries and managed refreshes do not open extension manifests.
   const deferExtensionFields = !namespaces && refs?.some(ref => ref !== 'git');
   const ignoredAncestors = new WeakSet<object>();
-  function ignored(value: unknown, field: string) {
+  function keyOffset(parts: readonly PropertyKey[]) {
+    if (!parts.length) return undefined;
+    const parent = document!.getIn(parts.slice(0, -1), true);
+    const node = isMap(parent) ? parent.items.find(pair => String(pair.key) === String(parts.at(-1)))?.key
+      : document!.getIn(parts, true);
+    return isNode(node) ? node.range?.[0] : undefined;
+  }
+  function ignored(value: unknown, parts: readonly PropertyKey[]) {
+    const field = parts.join('.');
     if (!check && field === 'propose') return;
     const replacement = field.startsWith('git.') && field !== 'git.merge.messageFrom' ? ' Use git.commitGuide for commit guidance.' : '';
-    issues.push({ field, severity: 'warning', code: 'IGNORED_CONFIG', message: 'Retired field, ignored', suggestion: `Remove ${field}.${replacement}` });
+    const offset = keyOffset(parts);
+    issues.push({ field, parts, severity: 'warning', code: 'IGNORED_CONFIG', message: 'Retired field, ignored', suggestion: `Remove ${field}.${replacement}`,
+      line: offset === undefined ? undefined : lines.linePos(offset).line });
     if (!check || !value || typeof value !== 'object' || ignoredAncestors.has(value)) return;
     ignoredAncestors.add(value);
-    for (const [key, child] of Object.entries(value)) ignored(child, `${field}.${diagnosticKey(value, key)}`);
+    for (const [key, child] of Object.entries(value)) ignored(child, [...parts, diagnosticKey(value, key)]);
     ignoredAncestors.delete(value);
   }
-  const invalid = (parts: PropertyKey[], reason: string | ((path: PropertyKey[]) => string), code = 'INVALID_CONFIG') => {
+  const invalid = (parts: PropertyKey[], reason: string | ((path: PropertyKey[]) => string), code = 'CONFIG_VALUE_INVALID') => {
     let owner: unknown = raw;
     const path = parts.map(key => {
       const label = typeof key === 'string' ? diagnosticKey(owner, key) : key;
@@ -207,8 +257,13 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     });
     const field = path.join('.');
     const message = typeof reason === 'string' ? reason : reason(path);
-    const location = path.some((key, i) => key !== parts[i]) ? yamlPosition(source, path.map(String)).location : undefined;
-    const issue: ConfigIssue = { field, message, severity: 'error', code,
+    const offset = keyOffset(path);
+    const location = offset !== undefined && path.some((key, i) => key !== parts[i]) ? sourceLocation(source, offset) : undefined;
+    const node = document.getIn(parts, true);
+    const original = isAlias(node) ? '*' + node.source : isScalar(node) ? shown(node.value)
+      : isSeq(node) ? node.items.length ? `sequence (${node.items.length} items)` : '[]'
+      : isMap(node) ? node.items.length ? `mapping (${node.items.length} entries)` : '{}' : undefined;
+    const issue: ConfigIssue = { field, parts, message, severity: 'error', code, line: offset === undefined ? undefined : lines.linePos(offset).line, original,
       suggestion: 'Check the spelling and supported values with xirang config.',
       repair: projectRepair(location, path) };
     invalidPaths.push(parts);
@@ -223,11 +278,11 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
         const field = path.join('.');
         // Registered paths use dots only between keys. Literal dots belong to the YAML key.
         const registered = path.every(part => !String(part).includes('.'));
-        if (registered && incompatibleFields.includes(field)) incompatible.add(invalid(path, 'Incompatible configuration field'));
-        else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, field);
+        if (registered && incompatibleFields.includes(field)) incompatible.add(invalid(path, 'Incompatible configuration field', 'INVALID_CONFIG'));
+        else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, path);
         else if (registered && Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
         else if (!parts.length && isExtensionConfigKey(key) && (deferExtensionFields || namespaces?.has(key))) continue;
-        else if (!Object.hasOwn(schema.shape, key)) invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`);
+        else if (!Object.hasOwn(schema.shape, key)) invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`, 'INVALID_CONFIG');
         else visit(child, schema.shape[key], path);
       }
     } else {
@@ -235,7 +290,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
       if (!result.success) for (const error of result.error.issues) {
         if (parts[0] === 'hooks' && error.code === 'invalid_key') {
           const message = (keys: PropertyKey[]) => `Unknown hook ${String(keys[parts.length])}. Valid points: ${hookNames.join(', ')}`;
-          invalid([...parts, ...error.path], message, check ? 'INVALID_CONFIG' : 'UNKNOWN_HOOK');
+          invalid([...parts, ...error.path], message, 'UNKNOWN_HOOK');
         } else if (parts[0] === 'schema' && typeof value === 'string') {
           invalid(parts, 'Unsupported schema. Available: semantic-model');
         } else invalid([...parts, ...error.path], error.message);
@@ -253,9 +308,65 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
   return result;
 }
 
-export function reportConfigIssue(issue: ConfigIssue, path: string, json?: boolean) {
-  const message = [path, issue.field, issue.message].filter(Boolean).join(': ');
-  reportDiagnostic({ ...issue, path, message: issue.code === 'CONFIG_WARNING' ? message : issue.message, suggestion: `${askConfig} ${issue.suggestion}` }, json, message);
+function shown(value: unknown) {
+  if (typeof value !== 'string') return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  const limit = 60;
+  const clipped = value.length > limit ? `${value.slice(0, limit)}… (${value.length} characters)` : value;
+  return `'${clipped.replace(/[\u0000-\u001f]/g, char => JSON.stringify(char).slice(1, -1))}'`;
+}
+
+/** State what replaced an invalid value, so a fallback is not mistaken for an explicit value. */
+function describeIssue(issue: ConfigIssue, config: ProjectConfig | null) {
+  if (issue.code !== 'CONFIG_VALUE_INVALID') return issue.message;
+  const direct = issue.parts?.length && issue.parts.every(part => !String(part).includes('.'));
+  // The projection supplies schema and extensions defaults; configured guidance paths are never substituted.
+  const fallback = config && direct && (configValue(config, issue.field) !== undefined || ['schema', 'extensions'].includes(issue.field))
+    ? fieldDefault(issue.field) : undefined;
+  const original = issue.original === undefined ? '' : `Invalid value ${issue.original}: `;
+  return `${original}${issue.message}${!config ? '' : fallback !== undefined ? `; using default ${shown(fallback)}` : '; ignored'}`;
+}
+
+export interface ConfigReportOptions {
+  path: string;
+  /** The interpreted configuration, used to show which value replaced an invalid one. */
+  config: ProjectConfig | null;
+  level: (issue: ConfigIssue) => 'error' | 'warning';
+  /** The selected fields affected by this issue; an empty list means the issue is unrelated. */
+  affectedFields?: (issue: ConfigIssue) => readonly string[];
+  /** Point load-time warnings at the fields whose data they affect. */
+  affects?: boolean;
+  /** Other workflows use configuration as an input rather than returning its values. */
+  runtime?: boolean;
+  json?: boolean;
+}
+
+/** Report configuration issues once each; the repair template and prompt appear on the first issue only. */
+export function reportConfigIssues(issues: readonly ConfigIssue[], options: ConfigReportOptions) {
+  const { path, config, level, affectedFields, affects, runtime, json } = options;
+  let omitted = 0;
+  for (const issue of issues) {
+    const affected = affectedFields?.(issue);
+    if (issue.field && affected?.length === 0) {
+      omitted++;
+      continue;
+    }
+    const line = issue.line ?? issue.repair?.location?.line;
+    const impact = level(issue);
+    const message = runtime ? issue.message : describeIssue(issue, config);
+    reportDiagnostic({
+      code: issue.code, level: impact, message,
+      scope: { kind: 'config', ref: issue.field || path, file: path, ...(line !== undefined && { line }) },
+      ...(affects && impact === 'warning' && issue.code === 'CONFIG_VALUE_INVALID' && issue.field && { affects: affected ?? [issue.field] }),
+      suggestion: `${askConfig} ${issue.suggestion}`, repair: issue.repair,
+    }, json, runtime ? [path, issue.field, message].filter(Boolean).join(': ') : undefined);
+  }
+  if (omitted) {
+    reportDiagnostic({
+      code: 'CONFIG_ISSUES_OMITTED', level: 'info',
+      message: `${omitted} other configuration ${omitted === 1 ? 'issue does' : 'issues do'} not affect the selected fields.`,
+      suggestion: 'Run xirang config check to list them.', scope: { kind: 'config', ref: path, file: path },
+    }, json);
+  }
 }
 
 /** Missing files alone permit callers to select defaults. */
@@ -263,24 +374,44 @@ export function loadProjectConfig(projectRoot: string, options: {
   includeExtensionValues?: boolean;
   reportMissing?: boolean;
   json?: boolean;
+  select?: readonly string[];
+  affects?: boolean;
 } = {}) {
-  const { includeExtensionValues, reportMissing, json } = options;
+  const { includeExtensionValues, reportMissing, json, affects, select = [] } = options;
   const snapshot = readProjectConfigFile(projectRoot);
   const { config, raw, issues } = snapshot;
   const namespaces = includeExtensionValues && config ? discoverExtensions(projectRoot, config).namespaces : undefined;
   if (namespaces && config) addExtensionConfigValues(config, raw, namespaces);
   const { incompatible } = inspectConfigValues(snapshot, namespaces);
-  for (const issue of issues) {
-    if (!snapshot.present && !reportMissing) continue;
-    const code = issue.code === 'CONFIG_UNREADABLE' || incompatible.has(issue) ? issue.code : 'CONFIG_WARNING';
-    reportConfigIssue({ ...issue, code, severity: code === 'CONFIG_WARNING' ? 'warning' : 'error' }, snapshot.path, json);
-  }
-  return { ...snapshot, incompatible: incompatible.size > 0 };
+  const reportable = snapshot.present || reportMissing ? issues : [];
+  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) ? issue.severity : 'warning';
+  const affectedFields = (issue: ConfigIssue) => {
+    const alias = issue.field === 'docLanguage' && configValue(raw, 'proseLanguage') === undefined;
+    const path = alias ? ['proseLanguage'] : issue.parts?.map(String) ?? [];
+    // Dropping an invalid array item changes the collection; its original index is only a source location.
+    if (path[0] === 'extensions') path.splice(1);
+    if (path[0] === 'hooks') path.splice(2);
+    const field = path.join('.');
+    if (!select.length) return field ? [field] : [];
+    return [...new Set(select.flatMap(key => {
+      const selected = key.startsWith('hooks.') ? ['hooks', key.slice(6)] : key.split('.');
+      const overlap = path.length && path.slice(0, selected.length).every((part, i) => part === selected[i]);
+      // Report a specific child when a parent selection contained it, or the requested child of a malformed parent.
+      return overlap ? [path.length < selected.length ? key : field] : [];
+    }))];
+  };
+  reportConfigIssues(reportable, { path: snapshot.path, config, level, affectedFields, affects, runtime: options.select === undefined, json });
+  return { ...snapshot, incompatible: [...incompatible].some(issue => affectedFields(issue).length > 0) };
 }
 
 export function readProjectConfig(projectRoot: string, options: { requireCompatibleRules?: boolean } = {}): ProjectConfig | null {
   const { config, path, present, incompatible } = loadProjectConfig(projectRoot);
   if (!present) return null;
-  if (!config || (options.requireCompatibleRules && incompatible)) throw new Error(`Cannot use project configuration at ${path}`);
+  if (!config || (options.requireCompatibleRules && incompatible)) {
+    // The causing issues were reported above; this only stops the caller.
+    throw Object.assign(new Error(`Cannot use project configuration at ${path}`), {
+      code: config ? 'INVALID_CONFIG' : 'CONFIG_UNREADABLE', scope: { kind: 'config', ref: path, file: path },
+    });
+  }
   return config;
 }

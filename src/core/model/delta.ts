@@ -18,7 +18,9 @@ import {
   atSource,
   IDENTITY_PATTERN,
   RESERVED_AUTHORED_VIEW_IDENTITY,
+  relationshipFromIdentity,
   relationshipIdentity,
+  relationshipLabel,
   type AuthoredView,
   type DiagnosticEntity,
   type DeltaOperation,
@@ -303,6 +305,10 @@ interface DeltaUnit {
   entries: DeltaEntry[];
 }
 
+function deltaIdentityLabel({ entity, identity }: DeltaEntry): string {
+  return entity === 'relationship' ? relationshipLabel(relationshipFromIdentity(identity)) : identity;
+}
+
 function detectConflicts(units: DeltaUnit[], diagnostics: ModelDiagnostic[]): void {
   const seen = new Map<string, { operation: Operation; path: string }>();
   for (const { path, entries } of units) {
@@ -315,7 +321,7 @@ function detectConflicts(units: DeltaUnit[], diagnostics: ModelDiagnostic[]): vo
         reported.add(key);
         const firstSource = previous.path === path ? '' : `; first declared in ${JSON.stringify(previous.path)}`;
         diagnostics.push(error('CONFLICTING_OPERATIONS', path,
-          `Conflicting ${previous.operation}/${entry.operation} operations on ${entry.entity} ${entry.identity}${firstSource}. Keep only one operation for this identity in the Change.`, entry.identity, entry.entity));
+          `Conflicting ${previous.operation}/${entry.operation} operations on ${entry.entity} ${deltaIdentityLabel(entry)}${firstSource}. Keep only one operation for this identity in the Change.`, entry.identity, entry.entity));
       } else {
         seen.set(key, { operation: entry.operation, path });
       }
@@ -426,11 +432,11 @@ function applyEntry(state: ApplyState, entry: DeltaEntry, touched: Set<string>, 
   const exists = collection.has(entry.identity);
 
   if (entry.operation === 'ADDED' && exists) {
-    diagnostics.push(error('ADDED_IDENTITY_EXISTS', '', `ADDED ${entry.entity} already exists: ${entry.identity}`, entry.identity, entry.entity));
+    diagnostics.push(error('ADDED_IDENTITY_EXISTS', '', `ADDED ${entry.entity} already exists: ${deltaIdentityLabel(entry)}`, entry.identity, entry.entity));
     return;
   }
   if (entry.operation !== 'ADDED' && !exists) {
-    diagnostics.push(error(`${entry.operation}_IDENTITY_MISSING`, '', `${entry.operation} ${entry.entity} does not exist: ${entry.identity}`, entry.identity, entry.entity));
+    diagnostics.push(error(`${entry.operation}_IDENTITY_MISSING`, '', `${entry.operation} ${entry.entity} does not exist: ${deltaIdentityLabel(entry)}`, entry.identity, entry.entity));
     return;
   }
 

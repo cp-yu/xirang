@@ -1,5 +1,5 @@
 import { canonicalJson } from '../semantic-diff.js';
-import type { SemanticModel } from '../model/types.js';
+import type { Relationship, SemanticModel } from '../model/types.js';
 import { atRecordField } from './diagnostics.js';
 import {
   exactKeys, fail, identity, normalizeRecordEntry, normalizeRecordPayload, normalizeStructureItem, record, RecordDocumentError,
@@ -19,8 +19,10 @@ const REF_NAME: Record<StructureKey, 'element' | 'relationship' | 'elementKind' 
 const ORDER_INSENSITIVE = new Set(['parents', 'children', 'sourceKinds', 'targetKinds']);
 
 export class RecordStructureError extends Error {
-  constructor(public readonly diagnostics: RecordStructureDiagnostic[], public readonly code = 'INVALID_STRUCTURE') {
-    super(code === 'INVALID_RECORD' ? 'Record validation failed' : diagnostics.map(item => `${item.identity} ${item.field}: ${item.message}`).join('; '));
+  readonly code = 'INVALID_STRUCTURE';
+
+  constructor(public readonly diagnostics: RecordStructureDiagnostic[]) {
+    super(diagnostics.map(item => `${'identity' in item ? item.identity : relationshipLabel(item.relationship)} ${item.field}: ${item.message}`).join('; '));
     this.name = 'RecordStructureError';
   }
 }
@@ -31,8 +33,8 @@ export function structureRef(type: StructureKey, item: Item): StructureRef {
     : { [REF_NAME[type]]: item.identity } as StructureRef;
 }
 
-export function refLabel(type: StructureKey, item: Item): string {
-  return type === 'relationships' ? `${item.source} -${item.kind}-> ${item.target}` : item.identity as string;
+export function relationshipLabel({ source, kind, target }: Relationship): string {
+  return `${source} --${kind}--> ${target}`;
 }
 
 function list(value: unknown, label: string): unknown[] {
@@ -223,7 +225,7 @@ export function recordTargetIssues(structure: RecordStructure, model: SemanticMo
   const issues: string[] = [];
   for (const { ref, status, fields } of compareStructure(structure, model)) {
     if (status === 'unchanged') continue;
-    const identity = 'relationship' in ref ? refLabel('relationships', ref.relationship) : Object.values(ref)[0];
+    const identity = 'relationship' in ref ? relationshipLabel(ref.relationship) : Object.values(ref)[0];
     if (status === 'added') issues.push(`${identity}.identity: recorded object is absent from the target`);
     if (status === 'removed') issues.push(`${identity}.removed: recorded removal still exists in the target`);
     for (const field of fields ?? []) {
@@ -249,8 +251,10 @@ export function validateRecordStructure(structure: RecordStructure, model: Seman
   const elements = available('elements', structure, objects?.elements);
   const elementKinds = available('elementKinds', structure, objects?.elementKinds);
   const relationshipKinds = available('relationshipKinds', structure, objects?.relationshipKinds);
-  const report = (type: StructureKey, item: Item, code: string, field: string, message: string) =>
-    diagnostics.push({ severity: 'ERROR', code, message, identity: refLabel(type, item), field });
+  const report = (type: StructureKey, item: Item, code: string, field: string, message: string) => {
+    const ref = structureRef(type, item);
+    diagnostics.push({ code, message, field, ...('relationship' in ref ? ref : { identity: item.identity as string }) });
+  };
   for (const item of structure.elements as unknown as Item[]) {
     if (item.removed === true) continue;
     if (item.kind !== undefined && !elementKinds.has(item.kind as string)) {
@@ -306,13 +310,4 @@ export function summarizeRecord(payload: DesignRecordPayload): RecordSummary {
     elementKinds: payload.structure.elementKinds.length,
     relationshipKinds: payload.structure.relationshipKinds.length,
   };
-}
-
-/** Identities referenced by the structure part; they join relatedIdentities in the baseline. */
-export function structureIdentities(structure: RecordStructure): string[] {
-  const values = new Set<string>();
-  for (const item of structure.elements) [item.identity, item.kind, item.parent].forEach(value => value && values.add(value));
-  for (const item of structure.relationships) [item.source, item.kind, item.target].forEach(value => values.add(value));
-  for (const item of [...structure.elementKinds, ...structure.relationshipKinds]) values.add(item.identity);
-  return [...values];
 }

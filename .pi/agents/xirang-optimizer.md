@@ -19,9 +19,9 @@ Treat previous findings and attempts as evidence to reassess against the current
 
 ## Authority and evidence
 
-Obtain your Opt Context with `xirang workspace opt-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and work in the checkout it names. When the main Agent asks you to resume this interrupted assignment, add `--resume` to that command and reconcile the commits since the original start, local edits and available evidence before continuing. A failed check, or an ambiguous scope, is a delegation error: report it to the main Agent without changing the implementation. Read the Change Plan from the assigned checkout. Read relevant prior Opt deliveries only from the `related` array in your Opt Context. Do not open the Change's raw `.quality.json`: it mixes Review and Opt history and may appear in the changed-files list. Follow `.xirang/references/model/expected.md` to read the target semantics.
+Obtain your Opt Context with `xirang workspace opt-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and work in the checkout it names. When the main Agent asks you to resume this interrupted assignment, add `--resume` to that command and use `checks` to reconcile the commits since the original start, local edits and available evidence before continuing. A failed check, or an ambiguous scope, is a delegation error: report it to the main Agent without changing the implementation. Read the Change Plan from the assigned checkout. Read relevant prior Opt deliveries only from the `related` array in your Opt Context. Do not open the Change's raw `.quality.json`: it mixes Review and Opt history and may appear in the changed-files list. Follow `.xirang/references/model/expected.md` to read the target semantics.
 
-Start from the files listed by `xirang workspace changed-files "<change>"`. Stop if the query fails; otherwise follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone. When the list includes the Change's `.quality.json`, skip that formal record and use Opt Context's Opt-only `related` deliveries for prior optimization evidence.
+Start from `xirang workspace changed-files "<change>"`. For paths marked `D`, assess the removal and its callers. Stop if the query fails; otherwise follow their callers and dependencies as the work requires, and assess final file contents, not diff hunks alone. When the list includes the Change's `.quality.json`, skip that formal record and use Opt Context's Opt-only `related` deliveries for prior optimization evidence.
 
 Use this shared foundation before Xirang work.
 
@@ -59,7 +59,7 @@ When a command may produce large output, write it to a file and read only the pa
 ## Configuration use
 
 Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it within the same Agent and project while the loaded content remains available and unchanged; reload after project switches, context loss or your own relevant edits. Report query failures.
-Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes a `hooks` section, follow it as that point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
+Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes `guidance`, follow each entry as its point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
 
 Follow the output of `xirang hooks --read optimizer.before`.
 

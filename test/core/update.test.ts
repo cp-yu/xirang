@@ -606,7 +606,7 @@ Old instructions content
       const failed = await update();
       expect(failed).toMatchObject({ exitCode: 1, stderr: '' });
       expect(JSON.parse(normalizeOutputPaths(failed.stdout, testDir)).diagnostics).toEqual(expect.arrayContaining([
-        expect.objectContaining({ code: 'COMMAND_ERROR', causeCode: expect.stringMatching(/^(EACCES|EPERM)$/), path: legacy, message: expect.stringContaining(legacy) }),
+        expect.objectContaining({ code: 'TOOL_DELIVERY_FAILED', causeCode: expect.stringMatching(/^(EACCES|EPERM)$/), scope: expect.objectContaining({ file: legacy }), message: expect.stringContaining(legacy) }),
         expect.objectContaining({ code: 'RESTART_REQUIRED' }),
       ]));
       await expect(fs.readFile(skill, 'utf8')).resolves.toBe(expected);

@@ -38,11 +38,11 @@ export function artifactRepair(name: string, instructions?: string, path?: reado
 
 export type ArtifactRepair = ReturnType<typeof artifactRepair>;
 
-export function formatArtifactRepair({ agentPrompt, templatePath, field, location }: ArtifactRepair): string {
+export function formatArtifactRepair({ agentPrompt, templatePath, field, location }: Partial<ArtifactRepair>): string {
   return [
     ...(field ? ['Field: ' + JSON.stringify(field)] : []),
     ...(location ? ['Position: ' + formatSourceLocation(location)] : []),
-    'Agent prompt: ' + agentPrompt, 'Template: ' + templatePath,
+    ...(agentPrompt ? ['Agent prompt: ' + agentPrompt] : []), ...(templatePath ? ['Template: ' + templatePath] : []),
   ].join('\n');
 }
 

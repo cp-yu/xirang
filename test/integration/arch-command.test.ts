@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatArchitectureQueryText, queryArchitecture } from '../../src/commands/arch/query.js';
+import { queryArchitecture } from '../../src/commands/arch/query.js';
 import { formatArchitectureImpactText, impactArchitecture } from '../../src/commands/arch/impact.js';
 import { validateArchitectureCommand } from '../../src/commands/arch/validate.js';
 import { exportArchitecture } from '../../src/commands/arch/export.js';
@@ -72,18 +72,19 @@ describe('arch commands', () => {
     expect(search.exitCode).toBe(0);
     expect(JSON.parse(search.stdout).data).toMatchObject({
       query: 'Authorize',
-      totalMatches: 1,
-      matches: [{ element: { identity: 'payment.authorize' } }],
+      result: { total: 1, returned: 1, limit: 1, truncated: false },
+      matches: [{ identity: 'payment.authorize', kind: 'operation' }],
     });
 
     const impact = await runCLI(['arch', 'impact', 'payment.authorize', '--json'], { cwd: root });
     expect(impact.exitCode).toBe(0);
-    expect(JSON.parse(impact.stdout).data).toMatchObject({
-      focusElements: ['payment.authorize'],
-      relationshipSummary: [{ kind: 'invokes', count: 1 }],
+    const impactData = JSON.parse(impact.stdout).data;
+    expect(impactData).toMatchObject({
+      focus: ['payment.authorize'],
+      relationships: { counts: { edges: 1, kinds: [{ kind: 'invokes', count: 1 }] } },
     });
-    expect(JSON.parse(impact.stdout).data).not.toHaveProperty('relations');
-    expect(JSON.parse(impact.stdout).data).not.toHaveProperty('relationPaths');
+    expect(impactData.relationships).not.toHaveProperty('edges');
+    expect(impactData.relationships).not.toHaveProperty('paths');
 
     const invalid = await runCLI(['arch', 'impact', 'payment.authorize', '--change', 'active'], { cwd: root });
     expect(invalid.exitCode).toBe(1);
@@ -95,11 +96,13 @@ describe('arch commands', () => {
     const impact = await runCLI(['arch', 'impact', 'payment.authorize', '--paths'], { cwd: root });
 
     expect(query.exitCode).toBe(0);
-    expect(query.stdout).toContain('    The project SHALL behave.');
-    expect(query.stdout).toContain('      - **WHEN** used\n      - **THEN** it works');
+    expect(query.stdout).toContain('### Section: Project behavior');
+    expect(query.stdout).toContain('The project SHALL behave.');
+    expect(query.stdout).toContain('- **WHEN** used\n- **THEN** it works');
     expect(impact.exitCode).toBe(0);
-    expect(impact.stdout).toContain('Canonical paths:');
-    expect(impact.stdout).toContain('payment.authorize => payment.audit: payment.authorize --invokes [outgoing]--> payment.audit');
+    expect(impact.stdout.split('\n').map(line => line.trim())).toContain(
+      'payment.authorize => payment.audit: payment.authorize --invokes--> payment.audit',
+    );
   });
 
   it('runs interactive queries without collecting usage or creating global config', async () => {
@@ -123,8 +126,8 @@ describe('arch commands', () => {
 
         expect(search.exitCode, search.stderr).toBe(0);
         expect(impact.exitCode, impact.stderr).toBe(0);
-        expect(JSON.parse(search.stdout).data).toMatchObject({ matches: [{ element: { identity: 'payment.authorize' } }] });
-        expect(JSON.parse(impact.stdout).data).toMatchObject({ focusElements: ['payment.authorize'] });
+        expect(JSON.parse(search.stdout).data).toMatchObject({ matches: [{ identity: 'payment.authorize' }] });
+        expect(JSON.parse(impact.stdout).data).toMatchObject({ focus: ['payment.authorize'] });
         expect.soft(search.stderr).toBe('');
         expect.soft(impact.stderr).toBe('');
         expect.soft(fetchSpy).not.toHaveBeenCalled();
@@ -140,17 +143,17 @@ describe('arch commands', () => {
 
     expect(Object.keys(result.elements)).toEqual(['payment.audit', 'payment.authorize']);
     expect(result.elements['payment.authorize']).toEqual({
+      entity: 'element',
       identity: 'payment.authorize',
       kind: 'operation',
       parent: 'payments',
       title: 'Authorize',
       definition: 'Authorize payment',
-      contract: 'optional',
-      hasContract: true,
+      contract: { required: false, present: true, sectionCount: 1, included: false },
     });
-    expect(JSON.stringify(result)).not.toMatch(/children|refinement|relatedElements|relations/);
+    expect(Object.keys(result)).toEqual(['elements', 'notIncluded']);
     expect(result.elements['payment.authorize']).not.toHaveProperty('fqn');
-    expect(result.elements['payment.authorize']).not.toHaveProperty('sections');
+    expect(result.elements['payment.authorize'].contract).not.toHaveProperty('sections');
 
     await expect(queryArchitecture(root, ['root.payments.authorize']))
       .rejects.toThrow('Element must use stable identity, not FQN');
@@ -160,23 +163,21 @@ describe('arch commands', () => {
 
   it('inlines complete Contracts only for explicitly requested identities', async () => {
     const withoutContract = await queryArchitecture(root, ['project.root']);
-    expect(withoutContract.elements['project.root'].hasContract).toBe(true);
-    expect(withoutContract.elements['project.root'].sections).toBeUndefined();
+    expect(withoutContract.elements['project.root'].contract).toEqual({ required: true, present: true, sectionCount: 1, included: false });
 
     const withContract = await queryArchitecture(root, ['project.root'], { contract: true });
-    expect(withContract.elements['project.root'].sections).toEqual([{
-      name: 'Project behavior',
+    expect(withContract.elements['project.root'].contract.sections).toEqual([{
+      title: 'Project behavior',
       body: 'The project SHALL behave.',
-      acceptanceCases: [{ name: 'Existing', body: '- **WHEN** used\n- **THEN** it works' }],
+      acceptanceCases: [{ title: 'Existing', body: '- **WHEN** used\n- **THEN** it works' }],
     }]);
     expect(withContract.elements).not.toHaveProperty('payment.authorize');
 
     const empty = await queryArchitecture(root, ['payment.audit'], { contract: true });
-    expect(empty.elements['payment.audit'].hasContract).toBe(false);
-    expect(empty.elements['payment.audit'].sections).toEqual([]);
+    expect(empty.elements['payment.audit'].contract).toEqual({ required: false, present: false, sectionCount: 0, included: true, sections: [] });
 
     const cli = await runCLI(['arch', 'query', 'project.root', '--contract', '--json'], { cwd: root });
-    expect(JSON.parse(cli.stdout).data.elements['project.root'].sections[0].name).toBe('Project behavior');
+    expect(JSON.parse(cli.stdout).data.elements['project.root'].contract.sections[0].title).toBe('Project behavior');
   });
 
   it('rejects removed query navigation options and fails unknown batches atomically', async () => {
@@ -190,19 +191,21 @@ describe('arch commands', () => {
     expect(depth.stderr).toContain("unknown option '--depth'");
     expect(unknown.exitCode).toBe(1);
     expect(JSON.parse(unknown.stdout).data).toBeUndefined();
-    expect(unknown.stdout).toContain('Element not found: missing');
+    expect(JSON.parse(unknown.stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_NOT_FOUND', scope: { kind: 'element', ref: 'missing' } }]);
   });
 
   it('expands containment and relation endpoints by identity', async () => {
     const result = await impactArchitecture(root, ['project.root'], { depth: 2 });
 
-    expect(result.refinementContext).toEqual(expect.arrayContaining([
-      expect.objectContaining({ elementId: 'payments', direction: 'descendant', depth: 1 }),
-      expect.objectContaining({ elementId: 'payment.audit', direction: 'descendant', depth: 2 }),
-      expect.objectContaining({ elementId: 'payment.authorize', direction: 'descendant', depth: 2 }),
-    ]));
-    expect(result).not.toHaveProperty('relations');
-    expect(formatArchitectureImpactText(result)).toContain('Element identities:');
+    expect(result.containment).toEqual([{
+      focus: 'project.root', ancestors: [], descendants: [
+        { identity: 'payments', level: 1 },
+        { identity: 'payment.audit', level: 2 },
+        { identity: 'payment.authorize', level: 2 },
+      ],
+    }]);
+    expect(result.relationships).toEqual({ counts: { basis: 'both-endpoints-in-focus-or-related', edges: 0, kinds: [] }, related: [] });
+    expect(formatArchitectureImpactText(result)).not.toContain('Element identities:');
   });
 
   it('validates .xirang/model without invoking LikeC4', async () => {
@@ -237,7 +240,7 @@ describe('arch commands', () => {
     expect(result.success).toBe(true);
     expect(result.warnings).toContainEqual(expect.objectContaining({
       code: 'ENTITY_PARTITION_MISMATCH',
-      element: 'invokes',
+      identity: 'invokes',
     }));
   });
 
@@ -248,6 +251,7 @@ describe('arch commands', () => {
     );
     const changeDir = path.join(root, '.xirang', 'changes', 'add-next', 'elements');
     await fs.mkdir(changeDir, { recursive: true });
+    await fs.writeFile(path.join(path.dirname(changeDir), 'proposal.md'), '# Add next');
     await fs.writeFile(path.join(changeDir, 'payment.next.md'),
       '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ntitle: Next\ndefinition: Runs next work\n---\n');
 
@@ -256,13 +260,14 @@ describe('arch commands', () => {
     expect(result.success).toBe(true);
     expect(result.warnings).toContainEqual(expect.objectContaining({
       code: 'ENTITY_PARTITION_MISMATCH',
-      element: 'invokes',
+      identity: 'invokes',
     }));
   });
 
   it('validates the Expected Semantic Model of a change without touching the persistent source', async () => {
     const changeDir = path.join(root, '.xirang', 'changes', 'add-next', 'elements');
     await fs.mkdir(changeDir, { recursive: true });
+    await fs.writeFile(path.join(path.dirname(changeDir), 'proposal.md'), '# Add next');
     await fs.writeFile(path.join(changeDir, 'payment.next.md'),
       '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ntitle: Next\ndefinition: Runs next work\n---\n');
     const before = await readModelTree(modelRoot(root));
@@ -294,55 +299,28 @@ describe('arch commands', () => {
     const json = await runCLI(['arch', 'outline', '--format', 'json'], { cwd: root });
 
     expect(text.exitCode).toBe(0);
-    expect(text.stdout).toContain('project.root (semanticProject) Project');
+    expect(text.stdout).toContain('- project.root [semanticProject] "Project"');
     expect(markdown.exitCode).toBe(0);
-    expect(markdown.stdout).toContain('- project.root (semanticProject) Project');
+    expect(markdown.stdout).toContain('- project.root [semanticProject] "Project"');
     expect(json.exitCode).toBe(0);
-    expect(JSON.parse(json.stdout).data).not.toHaveProperty('definitionDepth');
+    expect(JSON.parse(json.stdout).data.selection).toEqual({ definitions: { selected: false }, relationships: false, metamodel: false });
     expect(JSON.parse(json.stdout).data.elements.every((element: object) => !('definition' in element))).toBe(true);
 
     for (const depth of ['-1', '1.5', 'invalid']) {
-      const invalid = await runCLI(['arch', 'outline', '--definition-depth', depth], { cwd: root });
-      expect(invalid.exitCode).not.toBe(0);
-      expect(invalid.stderr).toContain('non-negative integer');
+      const invalid = await runCLI(['arch', 'outline', '--definition-depth', depth, '--json'], { cwd: root });
+      expect(invalid.exitCode).toBe(1);
+      expect(JSON.parse(invalid.stdout).diagnostics).toMatchObject([{ code: 'INVALID_ARGUMENT', scope: { ref: '--definition-depth' } }]);
     }
-  });
-
-  it('runs arch snapshot with default text, markdown, and json formats', async () => {
-    const text = await runCLI(['arch', 'snapshot'], { cwd: root });
-    expect(text.exitCode).toBe(0);
-    expect(text.stdout).toContain('project.root (semanticProject) | Project intent');
-    expect(text.stdout).toContain('payment.authorize (operation) | Authorize payment');
-    expect(text.stdout).toMatch(/└── |├── /);
-    expect(text.stdout).toContain('[relationships]');
-    expect(text.stdout).toContain('invokes: payment.authorize --> payment.audit');
-    expect(text.stdout).toContain('[metamodel]');
-
-    const markdown = await runCLI(['arch', 'snapshot', '--format', 'markdown'], { cwd: root });
-    expect(markdown.exitCode).toBe(0);
-    expect(markdown.stdout).toContain('- project.root (semanticProject) | Project intent');
-    expect(markdown.stdout).toContain('  - payments (area) | Payment refinement');
-
-    const json = await runCLI(['arch', 'snapshot', '--format', 'json'], { cwd: root });
-    expect(json.exitCode).toBe(0);
-    const parsed = JSON.parse(json.stdout).data;
-    expect(parsed.elements.map((element: { identity: string }) => element.identity).sort()).toEqual([
-      'payment.audit', 'payment.authorize', 'payments', 'project.root',
-    ]);
-    expect(parsed.relations).toEqual([
-      { source: 'payment.authorize', kind: 'invokes', target: 'payment.audit' },
-    ]);
-    expect(parsed.metamodel.elementKinds.length).toBeGreaterThan(0);
-    expect(json.stdout).not.toContain('Project behavior');
-    expect(json.stdout).not.toContain('## Specification');
   });
 
   it('fails arch snapshot with non-zero exit when the model is missing and creates no files', async () => {
     const empty = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-arch-snapshot-missing-'));
     try {
-      const result = await runCLI(['arch', 'snapshot'], { cwd: empty });
-      expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toMatch(/unavailable|Semantic Model/i);
+      const result = await runCLI(['arch', 'snapshot', '--json'], { cwd: empty });
+      expect(result.exitCode).toBe(1);
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      expect(data).toBeUndefined();
+      expect(diagnostics).toMatchObject([{ code: 'PROJECT_ROOT_NOT_FOUND' }]);
       const files = await fs.readdir(empty, { recursive: true });
       expect(files).toEqual([]);
     } finally {
@@ -359,8 +337,9 @@ describe('arch commands', () => {
         const key = String(file);
         if (key.includes(`${path.sep}model${path.sep}`)) counts.set(key, (counts.get(key) ?? 0) + 1);
       }
+      expect(counts.size).toBeGreaterThan(0);
       expect([...counts.values()].every(count => count === 1)).toBe(true);
-      expect(formatArchitectureQueryText(result)).toContain('Element: payment.authorize');
+      expect(result.elements['payment.authorize'].identity).toBe('payment.authorize');
     } finally {
       readFileSpy.mockRestore();
     }

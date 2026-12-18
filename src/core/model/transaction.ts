@@ -275,10 +275,10 @@ export async function applySemanticDirectoryTransaction(
       catch (rollbackError) { rollbackErrors.push(rollbackError as Error); }
     }
     if (rollbackErrors.length > 0) {
-      throw new AggregateError(
+      throw Object.assign(new AggregateError(
         [error as Error, ...rollbackErrors],
         `Semantic directory sync failed and rollback was incomplete: ${(error as Error).message}`,
-      );
+      ), { code: 'MODEL_ROLLBACK_FAILED' });
     }
     if (options.cleanup !== false) {
       await filesystem.rm(stagingRoot, { recursive: true, force: true }).catch(() => undefined);
@@ -320,7 +320,7 @@ export async function applySemanticTreeManifest(
       }
     }
     if (rollbackErrors.length > 0) {
-      throw new AggregateError([error, ...rollbackErrors], 'Semantic sync failed and rollback was incomplete');
+      throw Object.assign(new AggregateError([error, ...rollbackErrors], 'Semantic sync failed and rollback was incomplete'), { code: 'MODEL_ROLLBACK_FAILED' });
     }
     throw error;
   }

@@ -170,16 +170,15 @@ describe('校验记录结构与上下文', () => {
       ],
       elementKinds: [{ identity: 'module', contract: 'optional', parents: ['ghost-kind'] }],
     }), model);
-    expect(diagnostics.map(item => [item.code, item.identity, item.field])).toEqual([
-      ['UNKNOWN_ELEMENT_KIND', 'a', 'kind'],
-      ['UNRESOLVED_PARENT', 'a', 'parent'],
-      ['UNRESOLVED_PARENT', 'b', 'parent'],
-      ['UNRESOLVED_PARENT', 'z', 'parent'],
-      ['UNRESOLVED_RELATIONSHIP_ENDPOINT', 'c -depends-on-> nowhere', 'target'],
-      ['UNKNOWN_RELATIONSHIP_KIND', 'c -ghost-rel-> y', 'kind'],
-      ['UNKNOWN_ELEMENT_KIND', 'module', 'parents'],
+    expect(diagnostics.map(({ message: _message, ...diagnostic }) => diagnostic)).toEqual([
+      { code: 'UNKNOWN_ELEMENT_KIND', identity: 'a', field: 'kind' },
+      { code: 'UNRESOLVED_PARENT', identity: 'a', field: 'parent' },
+      { code: 'UNRESOLVED_PARENT', identity: 'b', field: 'parent' },
+      { code: 'UNRESOLVED_PARENT', identity: 'z', field: 'parent' },
+      { code: 'UNRESOLVED_RELATIONSHIP_ENDPOINT', relationship: { source: 'c', kind: 'depends-on', target: 'nowhere' }, field: 'target' },
+      { code: 'UNKNOWN_RELATIONSHIP_KIND', relationship: { source: 'c', kind: 'ghost-rel', target: 'y' }, field: 'kind' },
+      { code: 'UNKNOWN_ELEMENT_KIND', identity: 'module', field: 'parents' },
     ]);
-    expect(diagnostics.every(item => item.severity === 'ERROR' && item.message)).toBe(true);
   });
 
   it('连续校验独立覆盖对象且不修改模型或记录', () => {
@@ -197,13 +196,13 @@ describe('校验记录结构与上下文', () => {
     const originalFirst = structuredClone(first);
     const originalSecond = structuredClone(second);
     const firstDiagnostics = [
-      { severity: 'ERROR', code: 'UNRESOLVED_PARENT', message: 'Parent x is not in the current model or record', identity: 'y', field: 'parent' },
-      { severity: 'ERROR', code: 'UNRESOLVED_RELATIONSHIP_ENDPOINT', message: 'Endpoint x is not in the current model or record', identity: 'd -depends-on-> x', field: 'target' },
-      { severity: 'ERROR', code: 'UNKNOWN_RELATIONSHIP_KIND', message: 'Relationship Kind depends-on is not in the Metamodel or record', identity: 'd -depends-on-> x', field: 'kind' },
+      { code: 'UNRESOLVED_PARENT', message: 'Parent x is not in the current model or record', identity: 'y', field: 'parent' },
+      { code: 'UNRESOLVED_RELATIONSHIP_ENDPOINT', message: 'Endpoint x is not in the current model or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'target' },
+      { code: 'UNKNOWN_RELATIONSHIP_KIND', message: 'Relationship Kind depends-on is not in the Metamodel or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'kind' },
     ];
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(second, model)).toEqual([
-      { severity: 'ERROR', code: 'UNRESOLVED_PARENT', message: 'Element Kind capability does not allow Project Root', identity: 'n', field: 'parent' },
+      { code: 'UNRESOLVED_PARENT', message: 'Element Kind capability does not allow Project Root', identity: 'n', field: 'parent' },
     ]);
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(structure(), model)).toEqual([]);

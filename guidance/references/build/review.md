@@ -42,7 +42,7 @@
     - Only `BLOCKER` and `HIGH` findings fail the gate. If a review finding requires a semantic correction, follow the Semantic correction gate.
     - Any Candidate modification invalidates the review. Rerun `xirang candidate validate --details` to refresh the comparison and digest, and delegate another new clean-context subagent; never resume or reuse the previous review context.
     - If a clean-context subagent is unavailable, fail closed. Do not substitute author self-review or use `xirang-reviewer`.
-13. After independent review passes, re-run `xirang candidate validate`.
+13. After independent review passes, re-run `xirang candidate validate` and check `valid` and `reviewDigest`.
     - When the digest differs from the reviewed version or a Candidate edit is known, or when validation fails, do not request confirmation. Return to Step 11 under the Semantic correction gate for applicable provenance and validation; repeat Step 12 with a fresh reviewer before requesting confirmation. Apply this gate even without a Record.
     - Before requesting digest confirmation, if the Candidate has Record provenance, use the exact snapshot filename, resolve that active `.xirang/records/<filename>` by exact name, and compare its exact bytes with Candidate `records/<filename>`. Do not infer unchanged active bytes from Candidate validation.
     - A missing, unreadable, or different source invalidates the review and any prior digest confirmation. Do not request confirmation for that version. Reconcile the active source or the no-Record decision, then restart at Step 11 under the Semantic correction gate for applicable source checks, exact copy, validation, and independent review before requesting confirmation again.

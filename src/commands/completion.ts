@@ -58,7 +58,7 @@ export class CompletionCommand {
 
       // Shell was detected but not supported
       if (detectionResult.detected && !detectionResult.shell) {
-        diagnostic(`Error: Shell '${detectionResult.detected}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`);
+        diagnostic(`Error: Shell '${detectionResult.detected}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'UNSUPPORTED_SHELL');
         setExitCode(1);
         return null;
       }
@@ -71,7 +71,7 @@ export class CompletionCommand {
     }
 
     if (!CompletionFactory.isSupported(normalizedShell)) {
-      diagnostic(`Error: Shell '${normalizedShell}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`);
+      diagnostic(`Error: Shell '${normalizedShell}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'UNSUPPORTED_SHELL');
       setExitCode(1);
       return null;
     }
@@ -204,11 +204,11 @@ export class CompletionCommand {
           }
         }
       } else {
-        diagnostic(`✗ ${result.message}`);
+        diagnostic(`✗ ${result.message}`, 'COMPLETION_INSTALL_FAILED');
         setExitCode(1);
       }
     } catch (error) {
-      diagnostic(`✗ Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`);
+      diagnostic(`✗ Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`, 'COMPLETION_INSTALL_FAILED');
       setExitCode(1);
     }
   }
@@ -256,11 +256,11 @@ export class CompletionCommand {
       if (result.success) {
 
       } else {
-        diagnostic(`✗ ${result.message}`);
+        diagnostic(`✗ ${result.message}`, 'COMPLETION_UNINSTALL_FAILED');
         setExitCode(1);
       }
     } catch (error) {
-      diagnostic(`✗ Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`);
+      diagnostic(`✗ Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`, 'COMPLETION_UNINSTALL_FAILED');
       setExitCode(1);
     }
   }
@@ -313,7 +313,7 @@ export class CompletionCommand {
       }
       if (isJsonOutput()) resultData(suggestions);
     } catch (error) {
-      if (isJsonOutput()) diagnostic((error as Error).message);
+      if (isJsonOutput()) diagnostic((error as Error).message, 'COMPLETION_QUERY_FAILED');
       setExitCode(1);
     }
   }

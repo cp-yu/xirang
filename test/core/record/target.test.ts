@@ -42,7 +42,11 @@ describe('bound Record structure at Change validation', () => {
       expect(result.exitCode, result.stderr).toBe(1);
       expect(result.stdout).toContain('payment.md');
       expect(result.stdout).toMatch(/payment\.parent.*order.*account/);
-      if (args.includes('--preview')) expect(JSON.parse(result.stdout).data.summary.MODIFIED).toBeGreaterThan(0);
+      if (args.includes('--preview')) expect(JSON.parse(result.stdout).data).toMatchObject({ valid: false,
+        checks: { target: 'ok', records: 'failed' }, preview: { complete: true, counts: { MODIFIED: 1 },
+          objects: [expect.objectContaining({ entity: 'element', identity: 'payment', operation: 'MODIFIED' })],
+        },
+      });
     }
     expect(await fs.readFile(record)).toEqual(bytes);
     expect(await fs.readdir(change)).toEqual(['elements', 'proposal.md']);

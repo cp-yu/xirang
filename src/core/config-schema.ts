@@ -59,6 +59,11 @@ export function validateConfigKeyPath(path: string): { valid: boolean; reason?: 
   return { valid: true };
 }
 
+/** Keys a user may query or set: the known top-level keys and each stored feature flag. */
+export function listConfigKeys(config: { featureFlags?: Record<string, boolean> }): string[] {
+  return [...new Set([...KNOWN_TOP_LEVEL_KEYS, ...Object.keys(config)]), ...Object.keys(config.featureFlags ?? {}).map(flag => `featureFlags.${flag}`)];
+}
+
 /**
  * Get a nested value from an object using dot notation.
  *
@@ -74,7 +79,7 @@ export function getNestedValue(obj: Record<string, unknown>, path: string): unkn
     if (current === null || current === undefined) {
       return undefined;
     }
-    if (typeof current !== 'object') {
+    if (typeof current !== 'object' || !Object.hasOwn(current, key)) {
       return undefined;
     }
     current = (current as Record<string, unknown>)[key];
@@ -174,7 +179,7 @@ export function coerceValue(value: string, forceString: boolean = false): string
  * @returns Formatted string
  */
 export function formatValueYaml(value: unknown, indent: number = 0): string {
-  return stringify(value ?? null, { lineWidth: 0 }).replace(/\n$/, '').replace(/^/gm, '  '.repeat(indent));
+  return stringify(value ?? null, { lineWidth: 0, aliasDuplicateObjects: false }).replace(/\n$/, '').replace(/^/gm, '  '.repeat(indent));
 }
 
 /**

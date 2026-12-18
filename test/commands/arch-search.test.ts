@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { formatArchitectureSearchText, searchArchitecture } from '../../src/commands/arch/search.js';
 import { minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
+import { runCLI } from '../helpers/run-cli.js';
 
 const LONG_DEFINITION = `First paragraph ${'界'.repeat(130)}.\n\nSecond paragraph contains UnicodeNeedle.`;
 
@@ -51,77 +52,104 @@ describe('architecture search', () => {
     await fs.rm(root, { recursive: true, force: true });
   });
 
-  it('returns a finite candidate projection with Declaration and Contract match evidence', async () => {
+  it('returns a finite candidate projection with one hit per matching field', async () => {
     const result = await searchArchitecture(root, 'Impact');
 
     expect(result.query).toBe('Impact');
     expect(result.matches).toHaveLength(1);
-    expect(result.matches[0].element).toEqual({
+    expect(result.matches[0]).toMatchObject({
+      rank: 1,
       identity: 'cap.impact',
+      kind: 'capability',
       title: 'Impact Sweeper',
       parent: 'root',
     });
-    expect(result.matches[0]).toHaveProperty('matchedFields', ['section', 'title']);
-    expect(result.matches[0]).not.toHaveProperty('ownedSpecs');
-    expect(result.matches[0].evidence).toEqual(expect.arrayContaining([
-      { field: 'title', text: 'Impact Sweeper' },
-      { field: 'section', text: 'Impact behavior' },
-    ]));
-    expect(JSON.stringify(result)).not.toMatch(/definition|sections|acceptanceCases|The system SHALL/);
-    expect(result.diagnostics).toEqual([]);
+    expect(result.matches[0].hits).toEqual([
+      { field: 'title', match: 'substring', excerpt: 'Impact Sweeper', truncated: false, totalChars: 14 },
+      { field: 'section', match: 'substring', excerpt: 'Impact behavior', truncated: false, totalChars: 15 },
+    ]);
+    expect(Object.keys(result.matches[0]).sort()).toEqual(['hits', 'identity', 'kind', 'parent', 'rank', 'title']);
+    expect(JSON.stringify(result)).not.toMatch(/sections|acceptanceCases|The system SHALL|Collects architecture context/);
+  });
+
+  it('echoes the matching rule and reports the result window', async () => {
+    const result = await searchArchitecture(root, 'Match', { limit: 1 });
+
+    expect(result.matching).toMatchObject({ mode: 'literal', caseSensitive: false });
+    expect(result.matching.fields.map(item => item.field)).toEqual(['identity', 'title', 'definition', 'section']);
+    expect(result.result).toEqual({ total: 2, returned: 1, limit: 1, truncated: true });
+    expect((await searchArchitecture(root, 'Match')).result).toEqual({ total: 2, returned: 2, limit: null, truncated: false });
+    expect((await searchArchitecture(root, 'Match', { limit: 5 })).result).toEqual({ total: 2, returned: 2, limit: 5, truncated: false });
   });
 
   it('sorts by strongest match then stable identity and applies limit afterward', async () => {
     const exact = await searchArchitecture(root, 'cap.exact', { limit: 1 });
     const exactUnlimited = await searchArchitecture(root, 'cap.exact');
     expect(exact.matches).toEqual(exactUnlimited.matches.slice(0, 1));
-    expect(exact.matches.map(match => match.element.identity)).toEqual(['cap.exact']);
-    expect(exact.totalMatches).toBe(2);
-    expect(exact.totalMatches).toBe(exactUnlimited.totalMatches);
-    expect(exact.matches[0].evidence[0]).toEqual({ field: 'elementId', text: 'cap.exact' });
+    expect(exact.matches.map(match => match.identity)).toEqual(['cap.exact']);
+    expect(exact.result.total).toBe(2);
+    expect(exactUnlimited.matches.map(match => match.rank)).toEqual([1, 2]);
+    expect(exact.matches[0].hits[0]).toMatchObject({ field: 'identity', match: 'exact', excerpt: 'cap.exact' });
 
     const stable = await searchArchitecture(root, 'Match', { limit: 1 });
     const stableUnlimited = await searchArchitecture(root, 'Match');
     expect(stable.matches).toEqual(stableUnlimited.matches.slice(0, 1));
-    expect(stable.matches.map(match => match.element.identity)).toEqual(['cap.alpha']);
-    expect(stable.totalMatches).toBe(2);
-    expect(stable.totalMatches).toBe(stableUnlimited.totalMatches);
+    expect(stable.matches.map(match => match.identity)).toEqual(['cap.alpha']);
   });
 
   it('keeps limited search projections as prefixes at limit boundaries', async () => {
     const unlimited = await searchArchitecture(root, 'Match');
 
-    for (const limit of [1, unlimited.totalMatches, unlimited.totalMatches + 1]) {
+    for (const limit of [1, unlimited.result.total, unlimited.result.total + 1]) {
       const limited = await searchArchitecture(root, 'Match', { limit });
       expect(limited.matches).toEqual(unlimited.matches.slice(0, limit));
-      expect(limited.totalMatches).toBe(unlimited.totalMatches);
+      expect(limited.result.total).toBe(unlimited.result.total);
+      expect(limited.result.truncated).toBe(limit < unlimited.result.total);
     }
   });
 
-  it('searches Definitions with bounded evidence centered on the matching text', async () => {
+  it('marks a cut Definition excerpt with its original length', async () => {
     const result = await searchArchitecture(root, 'UnicodeNeedle');
 
     expect(result.matches).toHaveLength(1);
-    expect(result.matches[0].evidence).toHaveLength(1);
-    expect(result.matches[0].evidence[0].field).toBe('definition');
-    expect(result.matches[0].evidence[0].text).toContain('UnicodeNeedle');
-    expect(result.matches[0].evidence[0].text.length).toBeLessThan(200);
-    expect(result.matches[0].evidence[0].text).not.toBe(LONG_DEFINITION);
+    expect(result.matches[0].hits).toHaveLength(1);
+    const [hit] = result.matches[0].hits;
+    expect(hit).toMatchObject({ field: 'definition', match: 'substring', truncated: true, totalChars: LONG_DEFINITION.length });
+    expect(hit.excerpt).toContain('UnicodeNeedle');
+    expect(hit.excerpt.length).toBeLessThan(200);
+    expect(formatArchitectureSearchText(result)).toContain(String(LONG_DEFINITION.length));
+  });
+
+  it('reports a title that matches exactly only once', async () => {
+    const result = await searchArchitecture(root, 'Long Definition');
+
+    expect(result.matches[0].hits.filter(hit => hit.field === 'title')).toEqual([
+      expect.objectContaining({ match: 'exact', truncated: false }),
+    ]);
   });
 
   it('keeps complete Declaration text behind explicit arch query', async () => {
-    const cases = [
-      { result: await searchArchitecture(root, 'cap.exact'), definition: 'Exact identity candidate definition.' },
-      { result: await searchArchitecture(root, 'Long Definition'), definition: LONG_DEFINITION },
-      { result: await searchArchitecture(root, 'Impact behavior'), definition: 'Collects architecture context across the full project boundary.' },
+    const results = [
+      await searchArchitecture(root, 'cap.exact'),
+      await searchArchitecture(root, 'Long Definition'),
+      await searchArchitecture(root, 'Impact behavior'),
     ];
 
-    for (const { result } of cases) {
-      const text = formatArchitectureSearchText(result);
-      expect(text).not.toContain('Definition:');
+    for (const result of results) {
+      expect(formatArchitectureSearchText(result)).not.toContain('Exact identity candidate definition.');
     }
-    expect(formatArchitectureSearchText(cases[1].result)).not.toContain(LONG_DEFINITION);
-    expect(formatArchitectureSearchText(cases[1].result)).toContain('Long Definition');
+    expect(formatArchitectureSearchText(results[1])).not.toContain(LONG_DEFINITION);
+    expect(formatArchitectureSearchText(results[1])).toContain('Long Definition');
+  });
+
+  it('shows the same window and rule in text as in the result', async () => {
+    const result = await searchArchitecture(root, 'Match', { limit: 1 });
+    const text = formatArchitectureSearchText(result);
+
+    expect(text).toContain('1 of 2 shown');
+    expect(text).toContain('cap.alpha');
+    expect(text).not.toContain('cap.zeta');
+    expect(text).toMatch(/case-insensitive/);
   });
 
   it('returns identical matches and ordering across process locale settings', async () => {
@@ -135,19 +163,49 @@ describe('architecture search', () => {
 
       expect(results[1]).toEqual(results[0]);
       expect(results[2]).toEqual(results[0]);
-      expect(results[0].matches.map(match => match.element.identity)).toEqual(['cap.impact']);
-      expect(results[0].matches[0].evidence[0]).toEqual({ field: 'title', text: 'Impact Sweeper' });
+      expect(results[0].matches.map(match => match.identity)).toEqual(['cap.impact']);
+      expect(results[0].matches[0].hits[0]).toMatchObject({ field: 'title', match: 'exact', excerpt: 'Impact Sweeper' });
     } finally {
       if (originalLang === undefined) delete process.env.LANG;
       else process.env.LANG = originalLang;
     }
   });
 
-  it('returns empty matches without semantic inference', async () => {
+  it('returns empty matches that still echo the rule, without semantic inference', async () => {
     const result = await searchArchitecture(root, 'scanner');
 
-    expect(result).toMatchObject({ query: 'scanner', matches: [], totalMatches: 0, diagnostics: [] });
-    expect(await searchArchitecture(root, 'FencedOnlyToken')).toMatchObject({ matches: [], totalMatches: 0 });
+    expect(result).toMatchObject({ query: 'scanner', matches: [], result: { total: 0, returned: 0, limit: null, truncated: false } });
+    expect(result.matching.mode).toBe('literal');
+    expect(await searchArchitecture(root, 'FencedOnlyToken')).toMatchObject({ matches: [], result: { total: 0 } });
+    expect(formatArchitectureSearchText(result)).toContain('scanner');
+  });
+
+  it('rejects an empty query or invalid limit as INVALID_ARGUMENT', async () => {
+    await expect(searchArchitecture(root, '  ')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    for (const limit of [0, -1, 1.5, Number.NaN]) {
+      await expect(searchArchitecture(root, 'Match', { limit })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    }
+    const cli = await runCLI(['arch', 'search', 'Match', '--limit', 'abc', '--json'], { cwd: root });
+    expect(cli.exitCode).toBe(1);
+    expect(JSON.parse(cli.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INVALID_ARGUMENT' }] });
+  });
+
+  it('reports an empty Semantic Model as info MODEL_EMPTY instead of data guidance', async () => {
+    const empty = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-arch-search-empty-'));
+    try {
+      await fs.mkdir(path.join(empty, '.xirang', 'model'), { recursive: true });
+      await fs.writeFile(path.join(empty, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
+      const cli = await runCLI(['arch', 'search', 'anything', '--json'], { cwd: empty });
+      const output = JSON.parse(cli.stdout);
+
+      expect(cli.exitCode).toBe(0);
+      expect(output.data.matches).toEqual([]);
+      expect(output.data).not.toHaveProperty('guidance');
+      expect(output.data).not.toHaveProperty('diagnostics');
+      expect(output.diagnostics).toEqual([expect.objectContaining({ code: 'MODEL_EMPTY', level: 'info' })]);
+    } finally {
+      await fs.rm(empty, { recursive: true, force: true });
+    }
   });
 
   it('reads only the Semantic Model without changing the project', async () => {

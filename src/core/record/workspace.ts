@@ -172,8 +172,8 @@ async function readRecordFile(root: string, filename: string) {
 
 async function readRecord(projectRoot: string, changesRoot: string, filename: string): Promise<RecordWorkspaceRecord> {
   const { absolutePath, bytes } = await readRecordFile(changesRoot, filename);
-  const document = parseDesignRecord(bytes, filename);
-  return { path: projectRelativePosix(projectRoot, absolutePath), absolutePath, bytes, document };
+  const file = projectRelativePosix(projectRoot, absolutePath);
+  return { path: file, absolutePath, bytes, document: parseDesignRecord(bytes, file) };
 }
 
 async function atomicWrite(target: string, content: string, beforeReplace?: () => Promise<void>): Promise<void> {
@@ -213,7 +213,7 @@ async function activeRecordNames(projectRoot: string) {
 export async function listBoundRecords(
   projectRoot: string,
   change: string,
-  onInvalidRouting?: (message: string, filename: string, repair?: ArtifactRepair) => void,
+  onInvalidRouting?: (message: string, filename: string, repair?: ArtifactRepair, line?: number) => void,
   onUnreadable?: (message: string, filename: string) => void,
 ) {
   const records = await activeRecordNames(projectRoot);
@@ -229,12 +229,12 @@ export async function listBoundRecords(
       continue;
     }
     try {
-      if (parseRecordRouting(record.bytes, filename).change === change) bound.push(record);
+      if (parseRecordRouting(record.bytes, projectRelativePosix(projectRoot, record.absolutePath)).change === change) bound.push(record);
     } catch (error) {
       const message = describeError(error);
       const repair = error instanceof RecordDocumentError ? error.repair : undefined;
       if (!onInvalidRouting) throw new RecordWorkspaceError('INVALID_RECORD_ROUTING', message, undefined, repair);
-      onInvalidRouting(message, filename, repair);
+      onInvalidRouting(message, filename, repair, error instanceof RecordDocumentError ? error.line : undefined);
     }
   }
   return bound;

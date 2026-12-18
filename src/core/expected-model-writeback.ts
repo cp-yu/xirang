@@ -9,9 +9,10 @@ import type { DeltaEntityType, DeltaEntry, Operation } from './model/delta.js';
 import { preserveUserMetadata, renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
 import { parseUnit, readDeltaFiles, undecodableUnit } from './model/parser.js';
 import { serializeContract, serializeSemanticModel } from './model/serializer.js';
-import type { ModelDiagnostic, ModelElement, Section } from './model/types.js';
+import { relationshipFromIdentity, type ModelDiagnostic, type ModelElement, type Section } from './model/types.js';
 import { validateTaskStructure } from './parsers/task-structure.js';
 import { canonicalJson } from './semantic-diff.js';
+import { validateChangeRecords } from './validation/change-records.js';
 import { Validator } from './validation/validator.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { getActiveChangeIds } from '../utils/item-discovery.js';
@@ -23,6 +24,24 @@ function addWritebackUsage(diagnostics: readonly Pick<ModelDiagnostic, 'path' | 
     }
   }
 }
+
+export interface IgnoredEdit {
+  /** `field` is an unsupported Declaration field; `source` is an edit to a whole non-Element source file. */
+  scope: 'field' | 'source';
+  name: string;
+  reason: string;
+}
+
+export interface WritebackResult {
+  source: string;
+  changed: boolean;
+  ignored: IgnoredEdit[];
+}
+
+const ignoredField = (name: string): IgnoredEdit => ({
+  scope: 'field', name, reason: 'Only the definition and Contract Sections are written back; the expected value was kept.',
+});
+const ignoredSource = (name: string, reason: string): IgnoredEdit => ({ scope: 'source', name, reason });
 
 export class WritebackError extends Error {
   static invalidInput(message: string, diagnostics: ModelDiagnostic[]) {
@@ -105,7 +124,7 @@ function decodeInput(input: string | Buffer, entity: DeltaEntityType): string {
 export async function writebackExpectedModel(
   projectRoot: string, change: string, source: string, submitted: string | Buffer,
   replace: typeof fs.rename = fs.rename,
-): Promise<{ changed: boolean; ignoredChanges: string[] }> {
+): Promise<WritebackResult> {
   if (!validateChangeName(change).valid || change === 'archive') fail('INVALID_CHANGE', '需要有效的活动 Change 名称。');
   const root = path.resolve(projectRoot);
   if (!(await getActiveChangeIds(root)).includes(change)) fail('INVALID_CHANGE', '只能写回活动 Change。');
@@ -127,17 +146,21 @@ export async function writebackExpectedModel(
   if (!unit.ok || unit.data.entity !== 'element-declaration') {
     const projection = serializeSemanticModel(current.compiled.target);
     const paths = new Set(entities.map(item => {
-      if (item.entity === 'relationship') return `relationships/${item.identity.split('\0')[1]}.yaml`;
+      if (item.entity === 'relationship') return `relationships/${relationshipFromIdentity(item.identity).kind}.yaml`;
       if (item.entity === 'element-kind' || item.entity === 'relationship-kind') return `metamodel/${item.identity}.md`;
       if (item.entity === 'authored-view') return `views/${item.identity}.md`;
       return `elements/${item.identity.split('#')[0]}.md`;
     }));
     const expectedText = [...paths].map(file => projection.get(file)?.toString('utf8') ?? '').filter(Boolean).join('\n\n');
-    return { changed: false, ignoredChanges: text === expectedText ? [] : ['content'] };
+    const ignored = text === expectedText ? [] : [ignoredSource(sourcePath, 'Only Element edits are written back.')];
+    return { source: sourcePath, changed: false, ignored };
   }
   const identity = String(unit.data.identity);
   const expected = current.compiled.target.elements.find(element => element.declaration.identity === identity);
-  if (!expected) return { changed: false, ignoredChanges: text.trim() ? ['content'] : [] };
+  if (!expected) {
+    const ignored = text.trim() ? [ignoredSource(sourcePath, 'The Element is removed in the Expected Semantic Model.')] : [];
+    return { source: sourcePath, changed: false, ignored };
+  }
   const input = splitFrontmatter(text, 'stdin');
   if (!input.ok) {
     const issue: ModelDiagnostic = { level: 'ERROR', code: input.code, message: input.message, path: 'stdin', entity: 'element-declaration' };
@@ -145,8 +168,8 @@ export async function writebackExpectedModel(
     throw WritebackError.invalidInput(input.message, [issue]);
   }
   const existingFields = { entity: 'element-declaration', ...expected.declaration };
-  const ignoredChanges = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]
-    .filter(key => key !== 'definition' && !same(input.data[key], existingFields[key as keyof typeof existingFields]));
+  const ignored = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]
+    .filter(key => key !== 'definition' && !same(input.data[key], existingFields[key as keyof typeof existingFields])).map(ignoredField);
   const parsed = parseUnit('stdin', { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
   if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'ERROR')) {
     const issues = Array.isArray(parsed) ? parsed : parsed.diagnostics;
@@ -172,7 +195,7 @@ export async function writebackExpectedModel(
     const existing = existingEntries.get(key);
     return !otherEntries.has(key) || !existing || !same(existing, entry);
   });
-  if (same(edited, expected)) return { changed: false, ignoredChanges };
+  if (same(edited, expected)) return { source: sourcePath, changed: false, ignored };
   const rendered = serializeDelta(localEntries.length === 0 && base ? base : edited, localEntries);
   const content = preserveUserMetadata('element-declaration', original, rendered);
   files.set(sourcePath, content);
@@ -182,9 +205,12 @@ export async function writebackExpectedModel(
   const tasks = await readChangeTasks(directory);
   const taskErrors = tasks === undefined ? [] : validateTaskStructure(tasks, candidate.taskSectionLookup()).issues
     .filter(issue => issue.severity === 'error').map(issue => ({ ...issue, path: 'tasks.md' }));
-  if (!candidate.compiled.valid || !notation.valid || taskErrors.length) {
+  const recordIssues = candidate.compiled.valid && candidate.compiled.target
+    ? (await validateChangeRecords(root, change, candidate.compiled.target)).issues : [];
+  if (!candidate.compiled.valid || !notation.valid || taskErrors.length || recordIssues.length) {
     addWritebackUsage(candidate.compiled.diagnostics);
-    fail('INVALID_TARGET', '微调后的完整 Change 校验失败。', [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors]);
+    fail('INVALID_TARGET', '微调后的完整 Change 校验失败。',
+      [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors, ...recordIssues]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);
   const contentByIdentity = (element: ModelElement) => ({
@@ -201,5 +227,5 @@ export async function writebackExpectedModel(
   } finally {
     await fs.rm(temporary, { force: true });
   }
-  return { changed: true, ignoredChanges };
+  return { source: sourcePath, changed: true, ignored };
 }

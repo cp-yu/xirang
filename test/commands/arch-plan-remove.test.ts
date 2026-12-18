@@ -1,14 +1,17 @@
 import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCLI } from '../helpers/run-cli.js';
 import { elementUnit, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 describe('arch plan-remove command', () => {
-  const root = path.join(process.cwd(), 'test-arch-plan-remove-tmp');
-  const modelRoot = path.join(root, '.xirang', 'model');
+  let root: string;
+  let modelRoot: string;
 
   beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-arch-plan-remove-'));
+    modelRoot = path.join(root, '.xirang', 'model');
     await writeProjectModel(root, {
       elementKinds: [
         { identity: 'project', root: true, children: ['capability'] },
@@ -27,6 +30,13 @@ describe('arch plan-remove command', () => {
 
   afterEach(async () => fs.rm(root, { recursive: true, force: true }));
 
+  /** A Change is active once its proposal exists. */
+  async function writeActiveChange(name: string, files: Record<string, string>): Promise<string> {
+    const directory = await writeChangeDelta(root, name, files);
+    await fs.writeFile(path.join(directory, 'proposal.md'), '# Change\n');
+    return directory;
+  }
+
   it.each([false, true])('reports deterministic formal dependencies and diagnostics without writing (warning=%s)', async warning => {
     if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'views/project.md'));
     const before = await fs.readFile(path.join(modelRoot, 'elements', 'old.id.md'), 'utf8');
@@ -34,18 +44,31 @@ describe('arch plan-remove command', () => {
 
     expect(byId.exitCode).toBe(0);
     if (warning) {
-      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'ENTITY_PARTITION_MISMATCH', path: 'views/project.md' });
+      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'ENTITY_PARTITION_MISMATCH', scope: { file: path.posix.join('views', 'project.md') } });
     } else expect(byId.stderr).toBe('');
     expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('ENTITY_PARTITION_MISMATCH');
     const idResult = JSON.parse(byId.stdout).data;
-    expect(idResult.subject).toEqual({ id: 'old.id', title: 'Old' });
-    expect(idResult.subject).not.toHaveProperty('fqn');
-    expect(idResult.unresolved).toEqual([
-      { type: 'descendant', identity: 'element:child.id', detail: 'child.id remains contained by old.id' },
-      { type: 'relationship', identity: 'relationship:consumer.id|invokes|old.id', detail: 'consumer.id -[invokes]-> old.id' },
-    ]);
-    expect(idResult.requiredCount).toBe(idResult.unresolved.length);
+    expect(idResult.subject).toEqual({ identity: 'old.id', title: 'Old' });
+    expect(idResult.analysis).toEqual({ mode: 'formal-only' });
+    expect(idResult.handled).toBeNull();
+    expect(idResult.parent).toBe('project.root');
+    expect(idResult.unresolved).toEqual({
+      count: 2,
+      relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }],
+      references: [],
+      descendants: ['child.id'],
+    });
+    expect(JSON.stringify(idResult)).not.toMatch(/element:|relationship:|\\u0000/);
     expect(await fs.readFile(path.join(modelRoot, 'elements', 'old.id.md'), 'utf8')).toBe(before);
+
+    const text = await runCLI(['arch', 'plan-remove', 'old.id'], { cwd: root });
+    const lines = text.stdout.split('\n');
+    expect(lines[0]).toContain('old.id');
+    expect(lines[0]).toContain('formal-only');
+    expect(lines).toContain('    consumer.id --invokes--> old.id');
+    expect(lines).toContain('    child.id');
+    expect(text.stdout).toMatch(/handled: not analysed/);
+    expect(text.stdout).toContain('parent=project.root');
   });
 
   it('retains surviving locations after removal and only credits cleared references or removed sources', async () => {
@@ -61,16 +84,16 @@ describe('arch plan-remove command', () => {
     const formal = await runCLI([...args, '--json'], { cwd: root });
     expect(formal.exitCode).toBe(0);
     const before = JSON.parse(formal.stdout).data;
-    expect(before.requiredCount).toBe(3);
-    expect(before.unresolved).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: 'reference', identity: 'element:gone' }),
-      expect.objectContaining({ type: 'reference', identity: 'element:kept', detail: expect.stringContaining('Definition') }),
-      expect.objectContaining({ type: 'reference', identity: 'section:kept#Rules' }),
-    ]));
+    const cleared = [
+      { source: 'gone', at: { in: 'definition' } },
+      { source: 'kept', at: { in: 'definition' } },
+    ];
+    const surviving = { source: 'kept', at: { in: 'section', title: 'Rules' } };
+    expect(before.unresolved).toEqual({ count: 3, references: [...cleared, surviving], relationships: [], descendants: [] });
 
     const remove = (id: string) => `---\noperation: REMOVED\nentity: element-declaration\nidentity: ${id}\n---\n`;
     const updated = { identity: 'kept', parent, definition: '[replacement](element:project.root)' };
-    const directory = await writeChangeDelta(root, 'merge', {
+    const directory = await writeActiveChange('merge', {
       'elements/retired.md': remove('retired'), 'elements/gone.md': remove('gone'),
       'elements/kept.md': elementUnit(updated).replace(/^---/, '---\noperation: MODIFIED'),
     });
@@ -78,31 +101,49 @@ describe('arch plan-remove command', () => {
     const pending = await runCLI([...args, '--json'], { cwd: root });
     expect(pending.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(pending.stdout);
-    expect(diagnostics).toMatchObject([{ code: 'UNRESOLVED_ELEMENT_REFERENCE', source: 'formal' }]);
-    expect(data.handled).toEqual(before.unresolved.filter((item: { identity: string }) => item.identity.startsWith('element:')));
-    expect(data.unresolved).toMatchObject([{ type: 'reference', identity: 'section:kept#Rules' }]);
-    expect(data.requiredCount).toBe(1);
+    expect(diagnostics).toMatchObject([{ code: 'UNRESOLVED_ELEMENT_REFERENCE', scope: { kind: 'formal' } }]);
+    expect(data.handled).toMatchObject({ count: 2, references: cleared });
+    expect(data.unresolved).toEqual({ count: 1, references: [surviving], relationships: [], descendants: [] });
     const text = await runCLI(args, { cwd: root });
-    expect(text.stdout).toMatch(/Unresolved\s+.*kept .*Section: Rules/);
+    expect(text.stdout).toContain('kept (Section: Rules)');
 
     const redirected = elementUnit({ ...updated, sections: `## MODIFIED Sections\n\n${section.replaceAll('element:retired', 'element:project.root')}` });
     await fs.writeFile(path.join(directory, 'elements', 'kept.md'), redirected.replace(/^---/, '---\noperation: MODIFIED'));
     const resolved = await runCLI([...args, '--json'], { cwd: root });
     expect(resolved.exitCode).toBe(0);
-    expect(JSON.parse(resolved.stdout).data).toMatchObject({ requiredCount: 0, handled: before.unresolved, unresolved: [] });
+    expect(JSON.parse(resolved.stdout).data).toMatchObject({ handled: before.unresolved, unresolved: { count: 0, relationships: [], descendants: [], references: [] } });
   });
 
-  it('returns nonzero for an unknown identity', async () => {
-    const result = await runCLI(['arch', 'plan-remove', 'ghost.id', '--json'], { cwd: root });
+  it.each(['ghost.id', 'root.id_2'])('rejects unknown stable identity or derived FQN %s', async identity => {
+    const result = await runCLI(['arch', 'plan-remove', identity, '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(1);
-    expect(result.stdout).toContain('Element not found: ghost.id');
+    const { data, diagnostics } = JSON.parse(result.stdout);
+    expect(data).toBeUndefined();
+    expect(diagnostics).toMatchObject([{ code: 'ELEMENT_NOT_FOUND', scope: { kind: 'element', ref: identity } }]);
+    if (identity === 'root.id_2') expect(diagnostics[0].candidates).toEqual(['old.id']);
+  });
+
+  it.each(['nochange', 'archived'])('rejects non-active Change %s without a plan', async change => {
+    await writeActiveChange('active', { '.delta-noop': '' });
+    await writeActiveChange('archived', { '.delta-noop': '' });
+    const changes = path.join(root, '.xirang', 'changes');
+    await fs.mkdir(path.join(changes, 'archive'));
+    await fs.rename(path.join(changes, 'archived'), path.join(changes, 'archive', 'archived'));
+    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', change, '--json'], { cwd: root });
+
+    expect(result.exitCode).toBe(1);
+    const { data, diagnostics } = JSON.parse(result.stdout);
+    expect(data).toBeUndefined();
+    expect(diagnostics).toMatchObject([{
+      code: 'UNKNOWN_CHANGE', scope: { kind: 'change', ref: change }, candidates: ['active'],
+    }]);
   });
 
   it.each(['encoding', 'warning'])('keeps %s diagnostics when the subject is unknown', async kind => {
     const args = ['arch', 'plan-remove', 'ghost.id'];
     if (kind === 'encoding') {
-      const directory = await writeChangeDelta(root, 'damaged', {
+      const directory = await writeActiveChange('damaged', {
         'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ndefinition: New summary\n---\n',
       });
       await fs.writeFile(path.join(directory, 'proposal.md'), Buffer.from('one\ntwo\n\xff', 'latin1'));
@@ -118,21 +159,22 @@ describe('arch plan-remove command', () => {
       expect(result.stdout + result.stderr).toContain('Element not found: ghost.id');
       expect(result.stdout + result.stderr).toContain(code);
     }
-    const output = JSON.parse(json.stdout).diagnostics;
-    expect(output).toContainEqual(expect.objectContaining({ code: 'COMMAND_ERROR', message: 'Element not found: ghost.id' }));
-    const issue = output.find(item => item.code === code);
+    const { data, diagnostics } = JSON.parse(json.stdout);
+    expect(data).toBeUndefined();
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'ELEMENT_NOT_FOUND', scope: { kind: 'element', ref: 'ghost.id' } }));
+    const issue = diagnostics.find((item: { code: string }) => item.code === code);
     if (kind === 'encoding') {
       expect(text.stderr).toContain('proposal.md:3');
       expect(text.stderr).not.toContain('/w==');
-      expect(issue).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3,
+      expect(issue).toMatchObject({ scope: { kind: 'plan', file: 'proposal.md', line: 3 },
         repair: { agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md') } });
     } else expect(issue).not.toHaveProperty('repair');
   });
 
   it('labels Formal preflight failures even with a colliding Change path', async () => {
-    const file = 'elements/invalid.md';
+    const file = path.posix.join('elements', 'invalid.md');
     const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
-    await writeChangeDelta(root, 'selected-change', { [file]: source });
+    await writeActiveChange('selected-change', { [file]: source });
     await fs.writeFile(path.join(modelRoot, file), source);
     const args = ['arch', 'plan-remove', 'old.id', '--change', 'selected-change'];
     const text = await runCLI(args, { cwd: root });
@@ -140,40 +182,80 @@ describe('arch plan-remove command', () => {
     expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
     expect(text.stderr).toContain('formal:' + file + ':4');
     expect(text.stderr).not.toContain('selected-change');
-    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ source: 'formal', path: file, line: 4 });
+    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ scope: { kind: 'formal', file, line: 4 } });
   });
 
   it('keeps location and repair even when the target cannot be constructed', async () => {
-    const directory = await writeChangeDelta(root, 'invalid-unit', { 'elements/new.id.md': '' });
+    const directory = await writeActiveChange('invalid-unit', { 'elements/new.id.md': '' });
     await fs.writeFile(path.join(directory, 'elements/new.id.md'), Buffer.from('---\ntitle: \xff\n---', 'latin1'));
     const args = ['arch', 'plan-remove', 'old.id', '--change', 'invalid-unit'];
     const text = await runCLI(args, { cwd: root });
     expect(text.stderr).toContain('delta:elements/new.id.md:2');
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(json.exitCode).toBe(1);
-    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ source: 'delta', path: 'elements/new.id.md', line: 2,
+    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ scope: { kind: 'delta', file: path.posix.join('elements', 'new.id.md'), line: 2 },
       repair: { templatePath: expect.stringContaining('delta.md') } });
   });
 
+  it('uses the Contract-only target to classify added references', async () => {
+    const sections = '## ADDED Sections\n\n### Section: Dependency\nConsumers SHALL follow [the rule](element:old.id).';
+    await writeActiveChange('contract-only', {
+      'elements/consumer.id.md': elementUnit({
+        identity: 'consumer.id', parent: 'project.root', title: 'Consumer', definition: 'Consumer summary', sections,
+      }),
+    });
+    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'contract-only', '--json'], { cwd: root });
+    expect(result.exitCode, result.stdout).toBe(0);
+    expect(JSON.parse(result.stdout).data.unresolved).toEqual({
+      count: 3,
+      relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }],
+      references: [{ source: 'consumer.id', at: { in: 'section', title: 'Dependency' } }],
+      descendants: ['child.id'],
+    });
+  });
+
+  it('keeps relationships and descendants unresolved when only their subject is removed', async () => {
+    await writeActiveChange('remove-only', {
+      'elements/old.id.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: old.id\n---\n',
+    });
+    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'remove-only', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { data, diagnostics } = JSON.parse(result.stdout);
+    expect(data.unresolved).toEqual({
+      count: 2,
+      relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }],
+      references: [],
+      descendants: ['child.id'],
+    });
+    expect(diagnostics.some((issue: { level: string }) => issue.level === 'error')).toBe(true);
+  });
+
   it('reports compilation errors separately with a failing exit status in either encoding', async () => {
-    await writeChangeDelta(root, 'invalid-parent', {
+    await writeActiveChange('invalid-parent', {
       'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: ghost.id\ntitle: New\ndefinition: New summary\n---\n',
     });
     for (const json of [false, true]) {
       const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'invalid-parent', ...(json ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(1);
-      if (json) expect(JSON.parse(result.stdout).data.subject.id).toBe('old.id');
-      else expect(result.stdout).toContain('Removal plan: old.id');
+      if (json) expect(JSON.parse(result.stdout).data.subject.identity).toBe('old.id');
+      else expect(result.stdout.split('\n')[0]).toContain('old.id');
       const message = json ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
       expect(message).toContain('MISSING_PARENT');
       expect(message).toContain('invalid-parent');
       expect(message).toContain('ghost.id');
     }
+
+    // The unresolved parent must not mask the unknown identity while checking for a derived FQN.
+    const unknown = await runCLI(['arch', 'plan-remove', 'missing.id', '--change', 'invalid-parent', '--json'], { cwd: root });
+    expect(unknown.exitCode).toBe(1);
+    const { data, diagnostics } = JSON.parse(unknown.stdout);
+    expect(data).toBeUndefined();
+    expect(diagnostics).toMatchObject([{ code: 'MISSING_PARENT' }, { code: 'ELEMENT_NOT_FOUND' }]);
   });
 
   it.each([false, true])('classifies removed dependencies and separates real diagnostics (warning=%s)', async warning => {
     if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'views/project.md'));
-    await writeChangeDelta(root, 'replace-old', {
+    await writeActiveChange('replace-old', {
       'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ntitle: New\ndefinition: New summary\n---\n',
       'relationships/invokes.yaml': 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
     });
@@ -183,23 +265,22 @@ describe('arch plan-remove command', () => {
       expect(result.exitCode).toBe(0);
       if (jsonMode) {
         const json = JSON.parse(result.stdout).data;
-        expect(json.handled).toEqual([
-          expect.objectContaining({ type: 'relationship', identity: 'relationship:consumer.id|invokes|old.id' }),
-        ]);
-        expect(json.unresolved).toEqual([
-          expect.objectContaining({ type: 'descendant', identity: 'element:child.id' }),
-        ]);
-        expect(json.requiredCount).toBe(1);
+        expect(json.analysis).toEqual({ mode: 'against-change', change: 'replace-old' });
+        expect(json.handled).toEqual({
+          count: 1, relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }], descendants: [], references: [],
+        });
+        expect(json.unresolved).toEqual({ count: 1, relationships: [], descendants: ['child.id'], references: [] });
+        expect(json).not.toHaveProperty('requiredCount');
       } else {
-        expect(result.stdout).toContain('Required before target can validate: 1');
-        expect(result.stdout).toContain('relationship:consumer.id|invokes|old.id');
-        expect(result.stdout).toContain('element:child.id');
+        expect(result.stdout).toContain('unresolved: 1');
+        expect(result.stdout).toContain('consumer.id --invokes--> old.id');
+        expect(result.stdout).toContain('child.id');
       }
       expect(jsonMode ? JSON.stringify(JSON.parse(result.stdout).data) : result.stdout).not.toContain('ENTITY_PARTITION_MISMATCH');
       if (warning) {
         const message = jsonMode ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
         expect(message).toContain('replace-old');
-        expect(message).toContain('views/project.md');
+        expect(message).toContain(path.posix.join('views', 'project.md'));
         expect(message).toContain('ENTITY_PARTITION_MISMATCH');
       } else expect(result.stderr).toBe('');
     }

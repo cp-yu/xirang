@@ -50,6 +50,13 @@ export async function resolveCommit(cwd: string, revision: string): Promise<stri
   return (await gitOutput(cwd, ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'])).trim();
 }
 
+export async function resolveBaselineCommit(cwd: string, revision: string): Promise<string> {
+  try { return await resolveCommit(cwd, revision); }
+  catch (cause) {
+    throw new QualityEngineError('BASELINE_COMMIT_UNRESOLVED', `Baseline commit ${revision} cannot be resolved: ${(cause as Error).message}`);
+  }
+}
+
 export async function requireAncestor(cwd: string, base: string, result: string) {
   try { await gitOutput(cwd, ['merge-base', '--is-ancestor', base, result]); }
   catch { throw new QualityEngineError('GIT_ANCESTRY_CHECK_FAILED', `Cannot verify ${base} as an ancestor of ${result}.`); }

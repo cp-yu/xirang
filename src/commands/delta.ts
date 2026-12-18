@@ -14,12 +14,13 @@ export function registerDeltaCommand(program: Command): void {
         const chunks: Buffer[] = [];
         for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
         const result = await writebackExpectedModel(process.cwd(), change, options.source, Buffer.concat(chunks));
-        if (result.ignoredChanges.length) resultData({ ignoredChanges: result.ignoredChanges });
+        if (options.json) resultData({ change, ...result });
+        else for (const item of result.ignored) console.log(`ignored ${item.scope} ${item.name}: ${item.reason}`);
       } catch (error) {
         setExitCode(1);
         reportDiagnostic({ code: error instanceof WritebackError ? error.code : 'WRITEBACK_FAILED',
           message: error instanceof Error ? error.message : String(error) });
-        if (error instanceof WritebackError) for (const issue of error.diagnostics) reportDiagnostic(issue);
+        if (error instanceof WritebackError) for (const issue of error.diagnostics) reportDiagnostic({ ...issue, code: issue.code ?? error.code });
       }
     });
 }

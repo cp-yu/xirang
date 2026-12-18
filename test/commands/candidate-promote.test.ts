@@ -95,15 +95,32 @@ describe('Candidate promotion', () => {
 
     expect(validation.diff!.summary.ADDED).toBeGreaterThan(0);
 
-    await fs.appendFile(path.join(root, '.xirang/config.yaml'), 'hooks: {build.after: [promoted]}\n');
+    await fs.appendFile(path.join(root, '.xirang', 'config.yaml'), 'hooks: {build.after: [promoted]}\n');
     const result = await runCLI(['candidate', 'promote', '--digest', validation.reviewDigest!, '--json'], { cwd: root });
-    expect(result.exitCode, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout).data.hooks).toEqual({ 'build.after': expect.stringContaining('promoted') });
+    expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+    const response = JSON.parse(result.stdout);
+    expect(response.data).toHaveProperty('historyPath');
+    expect(response.data).not.toHaveProperty('hooks');
+    expect(response.guidance).toEqual([{ point: 'build.after', sections: [
+      { source: 'project hooks', kind: 'inline', content: 'promoted' },
+    ] }]);
 
     expect(await exists(candidate)).toBe(false);
     for (const partition of SEMANTIC_PARTITIONS) {
       expect(await exists(path.join(root, '.xirang', 'model', partition))).toBe(true);
     }
+  });
+
+  it('does not deliver build.after when the confirmed Candidate digest is stale', async () => {
+    const { reviewDigest } = await validateCandidate(root);
+    await fs.appendFile(path.join(root, '.xirang', 'config.yaml'), 'hooks: {build.after: [promoted]}\n');
+    await fs.writeFile(path.join(candidate, 'build.md'), 'Updated after confirmation\n');
+    const result = await runCLI(['candidate', 'promote', '--digest', reviewDigest!, '--json'], { cwd: root });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    const response = JSON.parse(result.stdout);
+    expect(response.success).toBe(false);
+    expect(response).not.toHaveProperty('guidance');
+    expect(await exists(candidate)).toBe(true);
   });
 
   it.each([false, true])('restores absence and permits retry after a failed first promotion (journal fallback: %s)', async (forceRecovery) => {

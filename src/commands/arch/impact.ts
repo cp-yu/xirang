@@ -1,7 +1,8 @@
-import { deriveLocalNames } from '../../core/likec4/local-names.js';
-import { elementReferences, referenceLocation } from '../../core/model/element-references.js';
-import type { Relationship, SemanticModel } from '../../core/model/types.js';
+import { elementReferences } from '../../core/model/element-references.js';
+import type { Relationship } from '../../core/model/types.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
+import { requireElementIdentities } from './element-lookup.js';
+import { invalidArgument } from './failure.js';
 import { readValidArchitecture } from './reader.js';
 
 export interface ArchitectureImpactOptions {
@@ -9,37 +10,41 @@ export interface ArchitectureImpactOptions {
   paths?: boolean;
 }
 
-export interface ArchitectureRefinementContext {
-  focusElementId: string;
-  elementId: string;
-  direction: 'ancestor' | 'descendant';
-  depth: number;
-}
-
 export interface ArchitectureRelationPathStep extends Relationship {
   traversal: 'incoming' | 'outgoing';
 }
 
 export interface ArchitectureRelationPath {
-  focusElementId: string;
-  relatedElementId: string;
+  focus: string;
+  related: string;
   steps: ArchitectureRelationPathStep[];
 }
 
+export interface ArchitectureContainment {
+  focus: string;
+  /** From the parent up to the Project Root. */
+  ancestors: string[];
+  descendants: Array<{ identity: string; level: number }>;
+}
+
+export interface ArchitectureReference {
+  target: string;
+  source: string;
+  at: { in: 'definition' } | { in: 'section'; title: string };
+}
+
 export interface ArchitectureImpactResult {
-  focusElements: string[];
-  elements: string[];
-  refinementContext: ArchitectureRefinementContext[];
-  references: Array<{ focusElementId: string; sourceElementId: string; locations: string[] }>;
-  relationshipSummary: Array<{ kind: string; count: number }>;
-  relations?: Relationship[];
-  relationPaths?: ArchitectureRelationPath[];
-  statistics: {
-    focusElementCount: number;
-    elementCount: number;
-    relationCount: number;
+  focus: string[];
+  scope: { relationHops: number; descendantLevels: number; ancestors: 'all' };
+  containment: ArchitectureContainment[];
+  relationships: {
+    /** The induced subgraph on focus and relationship-reachable Elements, not containment. */
+    counts: { basis: 'both-endpoints-in-focus-or-related'; edges: number; kinds: Array<{ kind: string; count: number }> };
+    related: Array<{ identity: string; hops: number }>;
+    edges?: Relationship[];
+    paths?: ArchitectureRelationPath[];
   };
-  diagnostics: string[];
+  referencedBy: ArchitectureReference[];
 }
 
 function relationKey(relation: Relationship): string {
@@ -54,19 +59,13 @@ function pathKey(steps: ArchitectureRelationPathStep[]): string {
   return steps.map(step => relationKey(step)).join('\u0001');
 }
 
-function isDerivedFqn(model: SemanticModel, id: string): boolean {
-  if (!id.includes('.') || model.elements.length === 0) return false;
-  const names = deriveLocalNames(model.elements);
-  return model.elements.some(element => names.pathOf(element.declaration.identity) === id);
-}
-
 function canonicalPaths(
-  focusElementId: string,
+  focus: string,
   depth: number,
   adjacency: Map<string, Relationship[]>,
 ): Map<string, ArchitectureRelationPathStep[]> {
-  const paths = new Map<string, ArchitectureRelationPathStep[]>([[focusElementId, []]]);
-  let frontier = new Map<string, ArchitectureRelationPathStep[]>([[focusElementId, []]]);
+  const paths = new Map<string, ArchitectureRelationPathStep[]>([[focus, []]]);
+  let frontier = new Map<string, ArchitectureRelationPathStep[]>([[focus, []]]);
 
   for (let currentDepth = 1; currentDepth <= depth; currentDepth += 1) {
     const candidates = new Map<string, ArchitectureRelationPathStep[]>();
@@ -100,10 +99,10 @@ export async function impactArchitecture(
 ): Promise<ArchitectureImpactResult> {
   const depth = options.depth ?? 2;
   if (!Number.isInteger(depth) || depth < 0) {
-    throw new Error('Impact depth must be a non-negative integer');
+    throw invalidArgument('--depth', 'Impact depth must be a non-negative integer');
   }
   if (focusElementIds.length === 0) {
-    throw new Error('At least one focus Element is required');
+    throw invalidArgument('element-ids', 'At least one focus Element is required');
   }
 
   const model = await readValidArchitecture(projectRoot);
@@ -121,23 +120,22 @@ export async function impactArchitecture(
   }
   for (const children of childrenOf.values()) children.sort(compareCodePoints);
 
-  const focus = new Set(focusElementIds);
-  const focusElements = [...focus].sort(compareCodePoints);
-  for (const elementId of focusElements) {
-    if (elementById.has(elementId)) continue;
-    if (isDerivedFqn(model, elementId)) {
-      throw new Error(`Focus Element must use stable elementId, not FQN: ${elementId}. Use xirang arch search first.`);
-    }
-    throw new Error(`Focus Element not found: ${elementId}. Use xirang arch search first.`);
-  }
+  const focus = [...new Set(focusElementIds)].sort(compareCodePoints);
+  requireElementIdentities([model], focus);
+  const focusSet = new Set(focus);
 
-  const references: ArchitectureImpactResult['references'] = [];
+  const referencedBy: ArchitectureReference[] = [];
+  const seenReferences = new Set<string>();
   for (const { target, source, section } of elementReferences(model)) {
-    if (!focus.has(target)) continue;
-    const last = references.at(-1);
-    const location = referenceLocation(section);
-    if (last?.focusElementId === target && last.sourceElementId === source) last.locations.push(location);
-    else references.push({ focusElementId: target, sourceElementId: source, locations: [location] });
+    if (!focusSet.has(target)) continue;
+    const key = [target, source, section ?? ''].join('\u0000');
+    if (seenReferences.has(key)) continue;
+    seenReferences.add(key);
+    referencedBy.push({
+      target,
+      source,
+      at: section === undefined ? { in: 'definition' } : { in: 'section', title: section },
+    });
   }
 
   const roots = model.elements
@@ -169,147 +167,152 @@ export async function impactArchitecture(
   }
   // Every adjacency list is an ordered subsequence of globally sorted uniqueRelations.
 
-  const reachableIds = new Set(focusElements);
-  const relationPaths: ArchitectureRelationPath[] = [];
-  if (options.paths) {
-    for (const focusElementId of focusElements) {
-      const paths = canonicalPaths(focusElementId, depth, adjacency);
-      for (const [relatedElementId, steps] of paths) {
-        reachableIds.add(relatedElementId);
-        if (relatedElementId !== focusElementId) {
-          relationPaths.push({ focusElementId, relatedElementId, steps });
-        }
+  // Relationship hops from the nearest focus; containment never consumes a hop.
+  const hopsByElement = new Map<string, number>(focus.map(identity => [identity, 0]));
+  let hopFrontier = focus;
+  for (let hops = 1; hops <= depth; hops += 1) {
+    const next = new Set<string>();
+    for (const current of hopFrontier) {
+      for (const relation of adjacency.get(current) ?? []) {
+        const adjacent = relation.source === current ? relation.target : relation.source;
+        if (!hopsByElement.has(adjacent)) next.add(adjacent);
       }
     }
-    relationPaths.sort((left, right) => compareCodePoints(left.focusElementId, right.focusElementId)
-      || compareCodePoints(left.relatedElementId, right.relatedElementId));
-  } else {
-    let frontier = new Set(focusElements);
-    for (let currentDepth = 1; currentDepth <= depth; currentDepth += 1) {
-      const next = new Set<string>();
-      for (const current of frontier) {
-        for (const relation of adjacency.get(current) ?? []) {
-          const adjacent = relation.source === current ? relation.target : relation.source;
-          if (!reachableIds.has(adjacent)) next.add(adjacent);
-        }
-      }
-      if (next.size === 0) break;
-      for (const elementId of next) reachableIds.add(elementId);
-      frontier = next;
-    }
+    if (next.size === 0) break;
+    for (const identity of next) hopsByElement.set(identity, hops);
+    hopFrontier = [...next];
   }
 
-  const refinementContext: ArchitectureRefinementContext[] = [];
-  const contextElementIds = new Set<string>();
-  for (const focusElementId of focusElements) {
-    let current = elementById.get(focusElementId)!;
-    const seenAncestors = new Set([focusElementId]);
-    let ancestorDepth = 0;
+  const related = [...hopsByElement]
+    .filter(([identity]) => !focusSet.has(identity))
+    .map(([identity, hops]) => ({ identity, hops }))
+    .sort((left, right) => compareCodePoints(left.identity, right.identity));
+  const edges = uniqueRelations.filter(
+    relation => hopsByElement.has(relation.source) && hopsByElement.has(relation.target),
+  );
+  const countsByKind = new Map<string, number>();
+  for (const relation of edges) countsByKind.set(relation.kind, (countsByKind.get(relation.kind) ?? 0) + 1);
+
+  const paths: ArchitectureRelationPath[] = [];
+  if (options.paths) {
+    for (const focusId of focus) {
+      for (const [relatedId, steps] of canonicalPaths(focusId, depth, adjacency)) {
+        if (relatedId !== focusId) paths.push({ focus: focusId, related: relatedId, steps });
+      }
+    }
+    paths.sort((left, right) => compareCodePoints(left.focus, right.focus)
+      || compareCodePoints(left.related, right.related));
+  }
+
+  const containment: ArchitectureContainment[] = focus.map(focusId => {
+    const ancestors: string[] = [];
+    let current = elementById.get(focusId)!;
+    const seenAncestors = new Set([focusId]);
     while (current.parent !== null) {
-      ancestorDepth += 1;
       const parent = elementById.get(current.parent);
       if (!parent) throw new Error(`Refinement parent not found: ${current.parent}`);
       if (seenAncestors.has(parent.identity)) {
         throw new Error(`Refinement cycle detected at: ${parent.identity}`);
       }
       seenAncestors.add(parent.identity);
-      contextElementIds.add(parent.identity);
-      refinementContext.push({
-        focusElementId,
-        elementId: parent.identity,
-        direction: 'ancestor',
-        depth: ancestorDepth,
-      });
+      ancestors.push(parent.identity);
       current = parent;
     }
     if (current.identity !== roots[0].identity) {
-      throw new Error(`Focus Element ancestor chain does not reach Project Root: ${focusElementId}`);
+      throw new Error(`Focus Element ancestor chain does not reach Project Root: ${focusId}`);
     }
 
-    let frontier = [focusElementId];
-    const seenDescendants = new Set([focusElementId]);
-    for (let descendantDepth = 1; descendantDepth <= depth; descendantDepth += 1) {
+    const descendants: ArchitectureContainment['descendants'] = [];
+    let frontier = [focusId];
+    const seenDescendants = new Set([focusId]);
+    for (let level = 1; level <= depth; level += 1) {
       const next = frontier
-        .flatMap(elementId => childrenOf.get(elementId) ?? [])
-        .filter(elementId => {
-          if (seenDescendants.has(elementId)) return false;
-          seenDescendants.add(elementId);
+        .flatMap(identity => childrenOf.get(identity) ?? [])
+        .filter(identity => {
+          if (seenDescendants.has(identity)) return false;
+          seenDescendants.add(identity);
           return true;
         })
         .sort(compareCodePoints);
       if (next.length === 0) break;
-      for (const elementId of next) {
-        contextElementIds.add(elementId);
-        refinementContext.push({
-          focusElementId,
-          elementId,
-          direction: 'descendant',
-          depth: descendantDepth,
-        });
-      }
+      for (const identity of next) descendants.push({ identity, level });
       frontier = next;
     }
-  }
-  refinementContext.sort((left, right) => compareCodePoints(left.focusElementId, right.focusElementId)
-    || compareCodePoints(left.direction, right.direction)
-    || left.depth - right.depth
-    || compareCodePoints(left.elementId, right.elementId));
-
-  const elements = [...new Set([...reachableIds, ...contextElementIds])].sort(compareCodePoints);
-  const relations = uniqueRelations.filter(
-    relation => reachableIds.has(relation.source) && reachableIds.has(relation.target),
-  );
-  const countsByKind = new Map<string, number>();
-  for (const relation of relations) countsByKind.set(relation.kind, (countsByKind.get(relation.kind) ?? 0) + 1);
-  const relationshipSummary = [...countsByKind]
-    .sort(([left], [right]) => compareCodePoints(left, right))
-    .map(([kind, count]) => ({ kind, count }));
+    return { focus: focusId, ancestors, descendants };
+  });
 
   return {
-    focusElements,
-    elements,
-    refinementContext,
-    references,
-    relationshipSummary,
-    ...(options.paths ? { relations, relationPaths } : {}),
-    statistics: {
-      focusElementCount: focusElements.length,
-      elementCount: elements.length,
-      relationCount: relations.length,
+    focus,
+    scope: { relationHops: depth, descendantLevels: depth, ancestors: 'all' },
+    containment,
+    relationships: {
+      counts: {
+        basis: 'both-endpoints-in-focus-or-related',
+        edges: edges.length,
+        kinds: [...countsByKind]
+          .sort(([left], [right]) => compareCodePoints(left, right))
+          .map(([kind, count]) => ({ kind, count })),
+      },
+      related,
+      ...(options.paths ? { edges, paths } : {}),
     },
-    diagnostics: [],
+    referencedBy,
   };
 }
 
+function locationLabel(at: ArchitectureReference['at']): string {
+  return at.in === 'definition' ? 'Definition' : `Section: ${at.title}`;
+}
+
+/** Writes the arrow in the Relationship's real direction, whichever way the walk crossed it. */
+function stepText(step: ArchitectureRelationPathStep): string {
+  return step.traversal === 'outgoing'
+    ? `--${step.kind}--> ${step.target}`
+    : `<--${step.kind}-- ${step.source}`;
+}
+
 export function formatArchitectureImpactText(result: ArchitectureImpactResult): string {
+  const { relationHops, descendantLevels } = result.scope;
   const lines = [
-    `Focus Elements: ${result.focusElements.join(', ')}`,
-    `Element identities: ${result.elements.join(', ')}`,
-    `Relationships: ${result.statistics.relationCount}`,
+    `impact ${result.focus.join(', ')}   scope: relation hops=${relationHops}, descendant levels=${descendantLevels}, ancestors=all`,
+    'note: adjacency only — not a must-change / must-verify conclusion',
+    '',
+    'containment (hierarchy, not relationships):',
   ];
-  for (const context of result.refinementContext) {
+  for (const item of result.containment) {
     lines.push(
-      `${context.focusElementId} ${context.direction} ${context.elementId} [depth ${context.depth}]`,
+      `  ${item.focus}`,
+      `    ancestors: ${item.ancestors.length > 0 ? item.ancestors.join(' > ') : '(none)'}`,
+      `    descendants: ${item.descendants.length > 0
+        ? item.descendants.map(descendant => `${descendant.identity} (level ${descendant.level})`).join(', ')
+        : '(none)'}`,
     );
   }
-  for (const { focusElementId, sourceElementId, locations } of result.references) {
-    lines.push(`${focusElementId} referenced by ${sourceElementId}: ${locations.join('; ')}`);
+
+  const { counts, related, edges, paths } = result.relationships;
+  lines.push(
+    '',
+    `relationships (both endpoints in focus or related Elements within ${relationHops} hops; containment alone does not count):`,
+    `  edges: ${counts.edges}${counts.kinds.length > 0 ? ` (${counts.kinds.map(item => `${item.kind} ${item.count}`).join(', ')})` : ''}`,
+    `  related: ${related.length > 0 ? related.map(item => `${item.identity} (${item.hops} hops)`).join(', ') : '(none)'}`,
+  );
+  if (edges !== undefined) {
+    lines.push('  edge list:');
+    for (const edge of edges) lines.push(`    ${edge.source} --${edge.kind}--> ${edge.target}`);
   }
-  for (const summary of result.relationshipSummary) {
-    lines.push(`Relationship kind ${summary.kind}: ${summary.count}`);
-  }
-  for (const relation of result.relations ?? []) {
-    lines.push(`${relation.source} --${relation.kind}--> ${relation.target}`);
-  }
-  const relationPaths = result.relationPaths ?? [];
-  if (relationPaths.length > 0) lines.push('Canonical paths:');
-  for (const relationPath of relationPaths) {
-    let path = relationPath.focusElementId;
-    for (const step of relationPath.steps) {
-      const adjacent = step.traversal === 'outgoing' ? step.target : step.source;
-      path += ` --${step.kind} [${step.traversal}]--> ${adjacent}`;
+  if (paths !== undefined) {
+    lines.push('  paths:');
+    for (const item of paths) {
+      let chain = item.focus;
+      for (const step of item.steps) chain += ` ${stepText(step)}`;
+      lines.push(`    ${item.focus} => ${item.related}: ${chain}`);
     }
-    lines.push(`${relationPath.focusElementId} => ${relationPath.relatedElementId}: ${path}`);
+  }
+
+  lines.push('', 'referenced by (Markdown links to the focus; independent of depth):');
+  if (result.referencedBy.length === 0) lines.push('  (none)');
+  for (const reference of result.referencedBy) {
+    lines.push(`  ${reference.target} referenced by ${reference.source}: ${locationLabel(reference.at)}`);
   }
   return lines.join('\n');
 }

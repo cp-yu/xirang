@@ -208,3 +208,13 @@ export function isEmptySemanticModel(model: SemanticModel): boolean {
 export function relationshipIdentity(relationship: Relationship): string {
   return `${relationship.source}\u0000${relationship.kind}\u0000${relationship.target}`;
 }
+
+/** Turn an internal Relationship key back into its public address. */
+export function relationshipFromIdentity(identity: string): Relationship {
+  const [source, kind, target] = identity.split('\0');
+  return { source, kind, target };
+}
+
+export function relationshipLabel({ source, kind, target }: Relationship): string {
+  return `${source} --${kind}--> ${target}`;
+}

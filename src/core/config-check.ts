@@ -1,36 +1,49 @@
 import fs from 'node:fs';
-import { checkHookWorkspace } from './hooks/load.js';
+import { checkExtensions } from './hooks/load.js';
 import { addExtensionConfigValues, inspectConfigValues, isExtensionConfigKey, readProjectConfigFile } from './project-config.js';
 import { normalizeProjectConfig } from './config-projection.js';
-import { configValue, fieldDefault, allowedConfigValues, PROJECT_CONFIG_FIELDS } from './config-fields.js';
+import { allowedConfigValues, PROJECT_CONFIG_FIELDS, type ProjectConfigField } from './config-fields.js';
+import { configValue, fieldDefault } from './project-config-schema.js';
 import { resolveConfigReference } from './project-config-path.js';
 
+type FieldSource = 'explicit' | 'default' | 'absent' | 'fallback' | 'ignored' | 'alias:docLanguage';
+type CheckedField = Omit<ProjectConfigField, 'reference'> & {
+  source: FieldSource;
+  value: unknown;
+  allowedValues?: readonly unknown[];
+};
+
+/**
+ * Check the project configuration. Each field appears once in `fields`; problems are returned
+ * separately so the caller reports each exactly once.
+ */
 export async function checkProjectConfig(projectRoot: string) {
   const snapshot = readProjectConfigFile(projectRoot);
-  const { path: configPath, ignoredPaths, raw, issues, config: core } = snapshot;
+  const { path: configPath, unusedFiles, present, raw, issues, config: core } = snapshot;
   const parsed = core !== null;
-  const workspace = parsed ? await checkHookWorkspace(projectRoot, core) : undefined;
+  const workspace = parsed ? await checkExtensions(projectRoot, core) : undefined;
   if (core && workspace) addExtensionConfigValues(core, raw, workspace.namespaces);
   const { invalidPaths } = inspectConfigValues(snapshot, workspace?.namespaces, true);
-  const runtimeWarnings = issues
-    .filter(issue => issue.code === 'INVALID_CONFIG' || (issue.code === 'IGNORED_CONFIG' && issue.field.split('.')[0] !== 'propose'))
-    .map(issue => [issue.field, issue.message].filter(Boolean).join(': '));
   const effective = parsed ? normalizeProjectConfig(core) : undefined;
-  const fields = PROJECT_CONFIG_FIELDS.filter(field => field.path !== 'docLanguage').map(field => {
+  const fields: CheckedField[] = parsed ? PROJECT_CONFIG_FIELDS.filter(field => field.path !== 'docLanguage').map(field => {
     const value = configValue(effective, field.path);
-    let source = configValue(raw, field.path) !== undefined ? 'explicit' : value !== undefined && fieldDefault(field.path) !== undefined ? 'default' : 'absent';
-    if (field.path === 'proseLanguage' && configValue(raw, 'proseLanguage') === undefined && configValue(raw, 'docLanguage') !== undefined) source = 'docLanguage';
-    const parts = field.path.split('.');
+    const fallback = fieldDefault(field.path);
+    const languageAlias = field.path === 'proseLanguage' && configValue(raw, 'proseLanguage') === undefined && configValue(raw, 'docLanguage') !== undefined;
+    let source: FieldSource = languageAlias ? 'alias:docLanguage'
+      : configValue(raw, field.path) !== undefined ? 'explicit'
+      : value !== undefined && fallback !== undefined ? 'default' : 'absent';
+    const parts = (languageAlias ? 'docLanguage' : field.path).split('.');
     if (invalidPaths.some(path => path.length && parts.every((key, i) => i >= path.length || path[i] === key))) {
-      source = value === undefined ? 'ignored' : 'fallback';
+      source = value !== undefined && fallback !== undefined ? 'fallback' : 'ignored';
     }
-    return { ...field, allowedValues: allowedConfigValues(field.path), value, source, checkable: parsed };
-  });
+    const { reference: _reference, ...description } = field;
+    return { ...description, allowedValues: allowedConfigValues(field.path), value, source };
+  }) : [];
   if (effective && workspace) {
     for (const key of workspace.namespaces) {
       if (!isExtensionConfigKey(key) || !Object.hasOwn(effective, key)) continue;
       fields.push({ path: key, description: `Configuration declared by ${key}`, scope: `extension ${key}`,
-        value: (effective as unknown as Record<string, unknown>)[key], source: 'explicit', allowedValues: undefined, checkable: true });
+        allowedValues: undefined, value: (effective as unknown as Record<string, unknown>)[key], source: 'explicit' });
     }
   }
   for (const field of PROJECT_CONFIG_FIELDS.filter(field => field.reference)) {
@@ -44,10 +57,12 @@ export async function checkProjectConfig(projectRoot: string) {
       issues.push({ severity: field.path === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `${target}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Correct the reference or provide a readable guidance file.' });
     }
   }
-  if (workspace) {
-    for (const error of workspace.errors) {
-      issues.push({ severity: 'error', code: 'HOOK_WORKSPACE_UNREADABLE', field: 'extensions', message: error.message, suggestion: 'Check the extension manifest and knowledge file paths.' });
-    }
-  }
-  return { path: configPath, ignoredPaths, effective, fields, runtimeWarnings, checkable: parsed, valid: !issues.some(issue => issue.severity === 'error'), issues };
+  const problems = workspace?.problems ?? [];
+  const unique = [...new Map(issues.map(issue => [JSON.stringify([issue.code, issue.repair?.field ?? issue.field, issue.line, issue.message]), issue])).values()];
+  const errors = unique.filter(issue => issue.severity === 'error').length + problems.length;
+  return {
+    config: core, issues: unique, problems,
+    counts: { errors, warnings: unique.filter(issue => issue.severity === 'warning').length },
+    data: { file: { path: configPath, present, unusedFiles }, valid: !errors, checkable: parsed, fields },
+  };
 }

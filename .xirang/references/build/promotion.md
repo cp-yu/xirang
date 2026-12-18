@@ -7,7 +7,7 @@
     - Keep the reviewed snapshot’s exact filename and byte hash for the post-promotion check. Only after validation and the applicable source check pass, run `xirang candidate promote --digest <reviewDigest>` with the exact confirmed digest.
     - Promotion replaces `.xirang/model/` with the Candidate as a whole; a unit absent from the Candidate is not retained. Treat multiple review rounds and re-validation as the expected flow.
 15. After promotion succeeds, verify these postconditions in order:
-    - Run `xirang candidate status` and verify that no Candidate is active.
+    - Run `xirang candidate status` and verify that `active` is false.
     - Verify `.xirang/model/metamodel`, `.xirang/model/elements`, `.xirang/model/relationships`, and `.xirang/model/views` are real directories, even when a partition is empty.
     - Run `xirang arch validate` and require success. Report warnings without failing the postcondition.
     - Verify the reported history path is a real entry under `.xirang/history/builds/` for this digest. Check its promotion metadata, build.md and previous model. For a copied Build Record, verify its sole `records/<filename>` snapshot by exact name and byte hash against the reviewed copy. Check containment and reject links before reading. Without a source, expect no snapshot.

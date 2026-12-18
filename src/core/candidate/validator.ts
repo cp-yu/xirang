@@ -132,10 +132,6 @@ function normalizeDiagnostic(item: ChangeDiagnostic): ChangeDiagnostic {
   return { ...item, path: normalizedPath };
 }
 
-export function candidateIssuePath(item: ChangeDiagnostic): string {
-  return (item.source ?? 'candidate') + ':' + item.path;
-}
-
 function dedupeDiagnostics(items: ChangeDiagnostic[]): ChangeDiagnostic[] {
   const seen = new Set<string>();
   return items.filter((item) => {
@@ -375,16 +371,11 @@ export async function validateCandidateDirectory(
     if (error.code === 'ENOENT') return null;
     throw error;
   }) : null;
-  if (!rootStat?.isDirectory() || rootStat.isSymbolicLink()) {
-    diagnostics.push(diagnostic('CANDIDATE_NOT_FOUND', '.', 'Active .xirang/candidate directory not found.'));
-  }
+  if (!rootStat) return unavailable(diagnostic('NO_ACTIVE_CANDIDATE', '.', 'No active Candidate.'));
+  if (!rootStat.isDirectory()) return unavailable(diagnostic('INVALID_CANDIDATE_PATH', '.', 'Expected a real Candidate directory.'));
 
-  if (rootStat?.isDirectory() && !rootStat.isSymbolicLink()) {
-    await validateRequiredDirectories(candidateRoot, diagnostics);
-  }
-  const files = rootStat?.isDirectory() && !rootStat.isSymbolicLink()
-    ? await readSnapshot(candidateRoot, diagnostics)
-    : [];
+  await validateRequiredDirectories(candidateRoot, diagnostics);
+  const files = await readSnapshot(candidateRoot, diagnostics);
   validateLayout(files, diagnostics);
   validateText(files, diagnostics);
   validateMetadata(files, diagnostics);
@@ -392,12 +383,10 @@ export async function validateCandidateDirectory(
 
   const candidateModel = parseCandidateSemanticModel(files);
   const record = validateRecordProvenance(files, candidateModel.model, diagnostics);
-  if (rootStat?.isDirectory()) {
-    try {
-      diagnostics.push(...parsedModelDiagnostics(candidateModel).map(normalizeDiagnostic));
-    } catch (error) {
-      diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
-    }
+  try {
+    diagnostics.push(...parsedModelDiagnostics(candidateModel).map(normalizeDiagnostic));
+  } catch (error) {
+    diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
   }
 
   const candidateValid = diagnostics.every(item => item.level !== 'ERROR');

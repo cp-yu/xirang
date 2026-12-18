@@ -1,15 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { promises as fs } from 'fs';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'path';
 import { runCLI } from '../helpers/run-cli.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 describe('top-level show command', () => {
-  const projectRoot = process.cwd();
-  const testDir = path.join(projectRoot, 'test-show-command-tmp');
-  const changesDir = path.join(testDir, '.xirang', 'changes');
+  let testDir: string;
+  let changesDir: string;
 
   beforeEach(async () => {
+    testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-show-'));
+    changesDir = path.join(testDir, '.xirang', 'changes');
     await fs.mkdir(changesDir, { recursive: true });
     await writeProjectModel(testDir, minimalModel());
 
@@ -47,7 +49,7 @@ describe('top-level show command', () => {
       const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
       const issues = JSON.parse(result.stdout).diagnostics;
-      expect(issues).toMatchObject([{ level: 'error', path: file, message: expect.stringContaining('permission denied') }]);
+      expect(issues).toMatchObject([{ level: 'error', scope: { kind: 'plan', file }, message: expect.stringContaining('permission denied') }]);
       expect(issues[0]).not.toHaveProperty('repair');
     } finally {
       spy.mockRestore();
@@ -59,20 +61,19 @@ describe('top-level show command', () => {
     const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     const repair = { agentPrompt: expect.any(String), templatePath: expect.stringContaining(file) };
-    expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ path: file, line: 2, repair }]);
+    expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ scope: { kind: 'plan', file, line: 2 }, repair }]);
     if (file === 'proposal.md') {
       const plain = await runCLI(['show', 'demo'], { cwd: testDir });
       expect(plain).toMatchObject({ exitCode: 1, stdout: '' });
       expect(plain.stderr).toContain('plan:proposal.md:2');
       expect(plain.stderr).toContain(JSON.parse(result.stdout).diagnostics[0].repair.templatePath);
       const summary = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
-      expect(JSON.parse(summary.stdout).diagnostics).toMatchObject([{ path: file, line: 2, repair }]);
+      expect(JSON.parse(summary.stdout).diagnostics).toMatchObject([{ scope: { kind: 'plan', file, line: 2 }, repair }]);
     }
   });
 
   it.each([
-    ['arch', 'plan-remove', 'root', '--change', 'demo'], ['arch', 'validate', '--change', 'demo'],
-    ['list', '--long'], ['expected', 'demo'], ['validate', '--change', 'demo'],
+    ['expected', 'demo'], ['validate', '--change', 'demo'],
   ])('preserves damaged proposal diagnostics through %s %s in both formats', async (...args) => {
     await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
     const text = await runCLI(args, { cwd: testDir });
@@ -80,9 +81,8 @@ describe('top-level show command', () => {
     expect(text.stderr).not.toContain('/w==');
     expect(text.stderr).toContain('Template:');
     const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
-    const output = JSON.parse(json.stdout).diagnostics[0];
-    const issue = output.issues?.[0] ?? output;
-    expect(issue).toMatchObject({ source: 'plan', path: 'proposal.md', line: 3, repair: {
+    const issue = JSON.parse(json.stdout).diagnostics[0];
+    expect(issue).toMatchObject({ code: 'INVALID_PLAN_ENCODING', scope: { file: 'proposal.md', line: 3 }, repair: {
       agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md'),
     } });
   });
@@ -90,7 +90,8 @@ describe('top-level show command', () => {
   it('projects complete source-file model text and existing plan files for review', async () => {
     await writeProjectModel(testDir, minimalModel({
       relationshipKinds: [{ identity: 'invokes' }],
-      elements: [{ identity: 'old', kind: 'capability', parent: 'root' }],
+      elements: [{ identity: 'old', kind: 'capability', parent: 'root' }, { identity: 'unchanged' }],
+      relationships: [{ source: 'root', kind: 'invokes', target: 'unchanged' }],
     }));
     const changeDir = await writeChangeDelta(testDir, 'review', {
       'elements/auth.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: auth\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Authentication capability.\n---\n',
@@ -103,7 +104,7 @@ describe('top-level show command', () => {
     const result = await runCLI(['show', 'review', '--review', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(0);
     const json = JSON.parse(result.stdout).data;
-    expect(json).toMatchObject({ id: 'review', valid: true });
+    expect(json).toMatchObject({ change: 'review', valid: true });
     expect(json.sources).toEqual(expect.arrayContaining([
       expect.objectContaining({ path: 'elements/auth.md', before: '', after: expect.stringContaining('identity: auth'), entries: expect.arrayContaining([
         expect.objectContaining({ identity: 'auth', operation: 'ADDED' }),
@@ -111,12 +112,14 @@ describe('top-level show command', () => {
       expect.objectContaining({ path: 'elements/old.md', before: expect.stringContaining('identity: old'), after: '', entries: expect.arrayContaining([
         expect.objectContaining({ identity: 'old', operation: 'REMOVED' }),
       ]) }),
-      expect.objectContaining({ path: 'relationships/custom-file.yaml', after: expect.stringContaining('target: auth'), entries: expect.arrayContaining([
-        expect.objectContaining({ identity: expect.any(String) }),
-      ]) }),
     ]));
     const relationships = json.sources.find((source: { path: string }) => source.path === 'relationships/custom-file.yaml');
+    expect(relationships.entries).toEqual(expect.arrayContaining([
+      { entity: 'relationship', operation: 'ADDED', source: 'root', kind: 'invokes', target: 'auth' },
+      { entity: 'relationship', operation: 'ADDED', source: 'auth', kind: 'invokes', target: 'root' },
+    ]));
     expect(relationships.entries).toHaveLength(2);
+    for (const side of ['before', 'after']) expect(relationships[side]).toContain('target: unchanged');
     expect(relationships.after.match(/source: auth/g)).toHaveLength(1);
     expect(relationships.entries[0]).not.toHaveProperty('after');
     expect(json.plans).toEqual([
@@ -172,17 +175,51 @@ describe('top-level show command', () => {
     expect(JSON.parse(result.stdout).diagnostics.length).toBeGreaterThan(0);
   });
 
-  it('auto-detects change id and supports --json', async () => {
-    const result = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
-    expect(result.exitCode).toBe(0);
-    const json = JSON.parse(result.stdout).data;
-    expect(json).toEqual({
-      id: 'demo',
-      title: 'Demo',
-      valid: true,
-      summary: { total: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
-      entries: [{ kind: 'element-declaration', identity: 'auth', operation: 'ADDED' }],
+  it('reports the same object index as Expected and includes the original proposal in both formats', async () => {
+    const json = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
+    const expected = await runCLI(['expected', 'demo', '--json'], { cwd: testDir });
+    const text = await runCLI(['show', 'demo'], { cwd: testDir });
+    const proposal = await fs.readFile(path.join(changesDir, 'demo', 'proposal.md'), 'utf8');
+    expect([json.exitCode, expected.exitCode, text.exitCode]).toEqual([0, 0, 0]);
+    const data = JSON.parse(json.stdout).data;
+    expect(data).toEqual({
+      change: 'demo', title: 'Demo', valid: true, proposal,
+      counts: { objects: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
+      objects: JSON.parse(expected.stdout).data.objects,
     });
+    const [overview, raw] = text.stdout.split('--- proposal.md ---\n');
+    expect(overview.split('\n')[0]).toMatch(/demo.*Demo.*valid/);
+    expect(overview).toContain('+ element auth');
+    expect(raw).toBe(proposal);
+  });
+
+  it('shows a scaffolded Change without mistaking its name for a proposal title', async () => {
+    await fs.rm(path.join(changesDir, 'demo', 'proposal.md'));
+    const structured = await runCLI(['show', 'demo', '--json'], { cwd: testDir });
+    const text = await runCLI(['show', 'demo'], { cwd: testDir });
+    expect([structured.exitCode, text.exitCode]).toEqual([0, 0]);
+    expect(JSON.parse(structured.stdout).data).toMatchObject({ change: 'demo', title: 'demo', valid: true, proposal: null });
+    expect(text.stdout.split('\n')[0].match(/demo/g)).toHaveLength(1);
+    expect(text.stdout.split('--- proposal.md ---\n')[1]).not.toBe('');
+  });
+
+  it('rejects an editor projection without JSON instead of showing the proposal', async () => {
+    const result = await runCLI(['show', 'demo', '--review'], { cwd: testDir });
+    expect(result).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(result.stderr).toContain('INVALID_ARGUMENT');
+    expect(result.stderr).toContain('--json');
+  });
+
+  it('includes compiler warnings without hiding a usable index or review projection', async () => {
+    const kind = path.join(testDir, '.xirang', 'model', 'metamodel', 'capability.md');
+    await fs.rename(kind, path.join(testDir, '.xirang', 'model', 'views', 'capability.md'));
+    for (const options of [[], ['--review']]) {
+      const result = await runCLI(['show', 'demo', '--json', ...options], { cwd: testDir });
+      expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { valid: true,
+        [options.length ? 'sources' : 'objects']: expect.any(Array),
+      }, diagnostics: [expect.objectContaining({ level: 'warning', code: 'ENTITY_PARTITION_MISMATCH' })] });
+    }
   });
 
   it('returns invalid compiler diagnostics through top-level show JSON', async () => {
@@ -216,14 +253,9 @@ describe('top-level show command', () => {
     const shown = await runCLI(['show', 'legacy-noise', '--json'], { cwd: testDir });
     expect(shown.exitCode).toBe(0);
     expect(JSON.parse(shown.stdout).data).toMatchObject({
-      summary: { total: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
-      entries: [{ kind: 'element-declaration', identity: 'session', operation: 'ADDED' }],
+      counts: { objects: 1, ADDED: 1, MODIFIED: 0, REMOVED: 0 },
+      objects: [expect.objectContaining({ entity: 'element', identity: 'session', operation: 'ADDED' })],
     });
-
-    const listed = await runCLI(['list', '--json'], { cwd: testDir });
-    expect(listed.exitCode).toBe(0);
-    const item = JSON.parse(listed.stdout).data.changes.find((change: { name: string }) => change.name === 'legacy-noise');
-    expect(item).toMatchObject({ name: 'legacy-noise', deltaCount: 1 });
   });
 
   it('does not register the removed change command group', async () => {

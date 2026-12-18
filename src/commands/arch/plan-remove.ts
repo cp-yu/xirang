@@ -1,68 +1,103 @@
 import { ArtifactError } from '../../core/artifact-repair.js';
-import { diagnostic, issueMessage, reportIssue, resultData, setExitCode } from '../../utils/output.js';
+import { issueMessage, reportIssue, resultData, setExitCode } from '../../utils/output.js';
 import type { Command } from 'commander';
 import { compileChange } from '../../core/change-compiler.js';
-import { elementReferences, referenceLocation } from '../../core/model/element-references.js';
+import { elementReferences } from '../../core/model/element-references.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import type { ElementDeclaration, SemanticModel } from '../../core/model/types.js';
 import type { ChangeDiagnostic } from '../../core/semantic-diff.js';
+import { compareCodePoints } from '../../utils/stable-order.js';
+import { requireActiveChange } from './active-change.js';
+import { requireElementIdentities } from './element-lookup.js';
+import { ArchFailure, failureHandled } from './failure.js';
 
-export type RemovalDependencyType = 'descendant' | 'relationship' | 'reference';
+type ReferenceLocation = { in: 'definition' } | { in: 'section'; title: string };
 
-export interface RemovalDependency {
-  type: RemovalDependencyType;
-  identity: string;
-  detail: string;
+export interface RemovalDependencies {
+  count: number;
+  relationships: Array<{ source: string; kind: string; target: string }>;
+  references: Array<{ source: string; at: ReferenceLocation }>;
+  descendants: string[];
 }
 
 export interface RemovalPlan {
-  subject: { id: string; title: string };
-  change: string | null;
-  context: Array<{ type: 'parent'; identity: string; detail: string }>;
-  handled: RemovalDependency[];
-  unresolved: RemovalDependency[];
-  requiredCount: number;
+  subject: { identity: string; title: string };
+  analysis: { mode: 'formal-only' } | { mode: 'against-change'; change: string };
+  unresolved: RemovalDependencies;
+  /** Null when no Change was selected: handled dependencies were not analysed. */
+  handled: RemovalDependencies | null;
+  /** Context, not a dependency. */
+  parent: string | null;
+}
+
+/** The plan plus the compilation diagnostics, which are reported beside it rather than inside it. */
+export interface RemovalAnalysis {
+  plan: RemovalPlan;
   diagnostics: ChangeDiagnostic[];
 }
 
-function dependencyKey(item: RemovalDependency): string {
-  return `${item.type}:${item.identity}`;
+function locationKey(at: ReferenceLocation): string {
+  return at.in === 'definition' ? 'definition' : `section:${at.title}`;
 }
 
-function dependencies(model: SemanticModel, subject: string): RemovalDependency[] {
-  const parents = new Map(model.elements.map(element => [element.declaration.identity, element.declaration.parent]));
-  const result: RemovalDependency[] = [];
+const dependencyKeys = {
+  descendant: (identity: string) => `descendant:${identity}`,
+  relationship: (item: { source: string; kind: string; target: string }) => `relationship:${item.source}\0${item.kind}\0${item.target}`,
+  reference: (item: { source: string; at: ReferenceLocation }) => `reference:${item.source}\0${locationKey(item.at)}`,
+};
 
-  for (const identity of parents.keys()) {
-    if (identity === subject) continue;
-    let parent = parents.get(identity) ?? null;
-    while (parent) {
-      if (parent === subject) {
-        result.push({ type: 'descendant', identity: `element:${identity}`, detail: `${identity} remains contained by ${subject}` });
-        break;
-      }
-      parent = parents.get(parent) ?? null;
-    }
+function dependencies(model: SemanticModel, subject: string): RemovalDependencies {
+  const childrenOf = new Map<string, string[]>();
+  for (const { declaration } of model.elements) {
+    if (declaration.parent === null) continue;
+    const children = childrenOf.get(declaration.parent);
+    if (children) children.push(declaration.identity);
+    else childrenOf.set(declaration.parent, [declaration.identity]);
   }
+  const descendants: string[] = [];
+  const seenDescendants = new Set([subject]);
+  const remaining = [...(childrenOf.get(subject) ?? [])];
+  while (remaining.length) {
+    const identity = remaining.pop()!;
+    // A materialized target may still have a containment cycle and diagnostics.
+    if (seenDescendants.has(identity)) continue;
+    seenDescendants.add(identity);
+    descendants.push(identity);
+    for (const child of childrenOf.get(identity) ?? []) remaining.push(child);
+  }
+  descendants.sort(compareCodePoints);
 
-  for (const relationship of model.relationships) {
-    if (relationship.source !== subject && relationship.target !== subject) continue;
-    result.push({
-      type: 'relationship',
-      identity: `relationship:${relationship.source}|${relationship.kind}|${relationship.target}`,
-      detail: `${relationship.source} -[${relationship.kind}]-> ${relationship.target}`,
-    });
-  }
+  const relationships = model.relationships
+    .filter(relationship => relationship.source === subject || relationship.target === subject)
+    .map(({ source, kind, target }) => ({ source, kind, target }))
+    .sort((left, right) => compareCodePoints(dependencyKeys.relationship(left), dependencyKeys.relationship(right)));
+
+  const references: RemovalDependencies['references'] = [];
+  const seen = new Set<string>();
   for (const { source, target, section } of elementReferences(model)) {
     // The subject's own Definition and Contract disappear with its declaration.
     if (target !== subject || source === subject) continue;
-    result.push({
-      type: 'reference',
-      identity: section === undefined ? `element:${source}` : `section:${source}#${section}`,
-      detail: `${source} (${referenceLocation(section)}) references ${subject}`,
-    });
+    const reference = { source, at: section === undefined ? { in: 'definition' as const } : { in: 'section' as const, title: section } };
+    const key = dependencyKeys.reference(reference);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    references.push(reference);
   }
-  return result.sort((left, right) => dependencyKey(left).localeCompare(dependencyKey(right)));
+  references.sort((left, right) => compareCodePoints(dependencyKeys.reference(left), dependencyKeys.reference(right)));
+
+  return { count: descendants.length + relationships.length + references.length, relationships, references, descendants };
+}
+
+function withoutResolved(formal: RemovalDependencies, unresolved: RemovalDependencies): RemovalDependencies {
+  const still = new Set([
+    ...unresolved.descendants.map(dependencyKeys.descendant),
+    ...unresolved.relationships.map(dependencyKeys.relationship),
+    ...unresolved.references.map(dependencyKeys.reference),
+  ]);
+  const descendants = formal.descendants.filter(identity => !still.has(dependencyKeys.descendant(identity)));
+  const relationships = formal.relationships.filter(item => !still.has(dependencyKeys.relationship(item)));
+  const references = formal.references.filter(item => !still.has(dependencyKeys.reference(item)));
+  return { count: descendants.length + relationships.length + references.length, relationships, references, descendants };
 }
 
 function findDeclaration(models: SemanticModel[], identity: string): ElementDeclaration | undefined {
@@ -73,9 +108,10 @@ function findDeclaration(models: SemanticModel[], identity: string): ElementDecl
   return undefined;
 }
 
-class RemovalQueryError extends Error {
-  constructor(message: string, readonly issues: ChangeDiagnostic[]) {
-    super(message);
+/** A failed lookup keeps the source diagnostics gathered so far, so they are not lost with the plan. */
+class RemovalQueryError extends ArchFailure {
+  constructor(failure: ArchFailure, readonly issues: ChangeDiagnostic[]) {
+    super(failure.diagnostics);
   }
 }
 
@@ -83,11 +119,13 @@ export async function planRemove(
   projectRoot: string,
   identity: string,
   change?: string,
-): Promise<RemovalPlan> {
+): Promise<RemovalAnalysis> {
+  if (change !== undefined) await requireActiveChange(projectRoot, change);
   const baseline = await readFormalBaseline(projectRoot);
   const diagnostics = formalBaselineDiagnostics(baseline).map(issue => ({ ...issue, source: 'formal' as const }));
-  const errors = diagnostics.filter(item => item.level === 'ERROR');
-  if (errors.length) throw new ArtifactError(errors.map(issueMessage).join('\n'), errors);
+  if (diagnostics.some(issue => issue.level === 'ERROR')) {
+    throw new ArtifactError(diagnostics.map(issueMessage).join('\n'), diagnostics);
+  }
   const formal = baseline.parsed.model;
   const compiled = change ? await compileChange(projectRoot, change, { base: baseline.parsed }) : null;
   if (compiled && compiled.target === null) {
@@ -95,40 +133,58 @@ export async function planRemove(
   }
   const target = compiled?.target ?? formal;
   const issues = compiled?.diagnostics ?? diagnostics;
-  const subject = findDeclaration([target, formal], identity);
-  if (!subject) throw new RemovalQueryError(`Element not found: ${identity}`, issues);
+  const models = [target, formal];
+  try {
+    requireElementIdentities(models, [identity]);
+  } catch (error) {
+    if (error instanceof ArchFailure) throw new RemovalQueryError(error, issues);
+    throw error;
+  }
+  const subject = findDeclaration(models, identity)!;
 
   const unresolved = dependencies(target, subject.identity);
-  const unresolvedKeys = new Set(unresolved.map(dependencyKey));
-  const handled = change ? dependencies(formal, subject.identity).filter(item => !unresolvedKeys.has(dependencyKey(item))) : [];
-  const parent = findDeclaration([target, formal], subject.identity)?.parent ?? null;
-  const parentElement = parent ? findDeclaration([target, formal], parent) : undefined;
-
   return {
-    subject: { id: subject.identity, title: subject.title },
-    change: change ?? null,
-    context: parentElement ? [{ type: 'parent', identity: `element:${parentElement.identity}`, detail: parentElement.title }] : [],
-    handled,
-    unresolved,
-    requiredCount: unresolved.length,
+    plan: {
+      subject: { identity: subject.identity, title: subject.title },
+      analysis: change ? { mode: 'against-change', change } : { mode: 'formal-only' },
+      unresolved,
+      handled: change ? withoutResolved(dependencies(formal, subject.identity), unresolved) : null,
+      parent: subject.parent,
+    },
     diagnostics: issues,
   };
 }
 
-export function renderRemovalPlan(plan: Omit<RemovalPlan, 'diagnostics'>): string {
-  const describe = (item: RemovalDependency) => `${item.type}: ${item.type === 'reference' ? item.detail : item.identity}`;
+function dependencyLines(dependencies: RemovalDependencies, indentation: string): string[] {
+  const lines: string[] = [];
+  if (dependencies.relationships.length) {
+    lines.push(`${indentation}relationships:`,
+      ...dependencies.relationships.map(item => `${indentation}  ${item.source} --${item.kind}--> ${item.target}`));
+  }
+  if (dependencies.references.length) {
+    lines.push(`${indentation}references:`, ...dependencies.references.map(item =>
+      `${indentation}  ${item.source} (${item.at.in === 'definition' ? 'Definition' : `Section: ${item.at.title}`})`));
+  }
+  if (dependencies.descendants.length) {
+    lines.push(`${indentation}descendants:`, ...dependencies.descendants.map(identity => `${indentation}  ${identity}`));
+  }
+  return lines;
+}
+
+export function renderRemovalPlan(plan: RemovalPlan): string {
+  const mode = plan.analysis.mode === 'formal-only'
+    ? 'formal-only (no --change)'
+    : `against-change ${plan.analysis.change}`;
   const lines = [
-    `Removal plan: ${plan.subject.id}`,
-    `Required before target can validate: ${plan.requiredCount}`,
-    '',
-    'Handled',
-    ...(plan.handled.length ? plan.handled.map(item => `  ✓ ${describe(item)}`) : ['  None.']),
-    '',
-    'Unresolved',
-    ...(plan.unresolved.length ? plan.unresolved.map(item => `  - ${describe(item)}`) : ['  None.']),
+    `plan-remove ${plan.subject.identity}   analysis: ${mode}`,
+    `title: ${plan.subject.title}`,
+    `unresolved: ${plan.unresolved.count}`,
+    ...dependencyLines(plan.unresolved, '  '),
   ];
-  if (plan.context.length) lines.push('', 'Context', ...plan.context.map(item => `  ${item.type}: ${item.identity}`));
-  return `${lines.join('\n')}\n`;
+  if (plan.handled === null) lines.push('handled: not analysed (no --change)');
+  else lines.push(`handled: ${plan.handled.count}`, ...dependencyLines(plan.handled, '  '));
+  lines.push(`context (not a dependency): parent=${plan.parent ?? '(none)'}`);
+  return lines.join('\n');
 }
 
 export function registerPlanRemoveCommand(arch: Command): void {
@@ -137,21 +193,21 @@ export function registerPlanRemoveCommand(arch: Command): void {
     .description('Plan explicit reconciliation required before removing an Element')
     .option('--change <name>', 'Analyze a selected active change target')
     .option('--json', 'Output structured JSON')
-    .action(async (identity: string, options: { change?: string; json?: boolean }) => {
+    .action(failureHandled(async (identity: string, options: { change?: string; json?: boolean }) => {
       try {
-        const { diagnostics, ...result } = await planRemove(process.cwd(), identity, options.change);
+        const { plan, diagnostics } = await planRemove(process.cwd(), identity, options.change);
         for (const issue of diagnostics) {
           reportIssue(issue, options.json, options.change ?? 'model');
         }
-        if (options.json) resultData(result);
-        else console.log(renderRemovalPlan(result).trimEnd());
+        if (options.json) resultData(plan);
+        else console.log(renderRemovalPlan(plan));
         setExitCode(diagnostics.some(issue => issue.level === 'ERROR') ? 1 : 0);
       } catch (error) {
         if (error instanceof ArtifactError || error instanceof RemovalQueryError) {
           for (const issue of error.issues) reportIssue(issue, options.json, issue.source === 'formal' ? undefined : options.change);
         }
-        if (!(error instanceof ArtifactError)) diagnostic((error as Error).message);
+        if (!(error instanceof ArtifactError)) throw error;
         setExitCode(1);
       }
-    });
+    }));
 }

@@ -1,4 +1,5 @@
 import { assertChangesRoot, assertChangeDirectory } from '../../core/change-plan.js';
+import { CliError } from '../../utils/diagnostic-registry.js';
 import { isInteractive } from '../../utils/interactive.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from '../../core/config.js';
 /**
@@ -38,18 +39,10 @@ export function getStatusColor(status: 'done' | 'ready' | 'blocked'): (text: str
 }
 
 /**
- * Gets the status indicator for an artifact.
+ * Gets the status word for an artifact, colored when the terminal allows it.
  */
-export function getStatusIndicator(status: 'done' | 'ready' | 'blocked'): string {
-  const color = getStatusColor(status);
-  switch (status) {
-    case 'done':
-      return color('[x]');
-    case 'ready':
-      return color('[ ]');
-    case 'blocked':
-      return color('[-]');
-  }
+export function getStatusLabel(status: 'done' | 'ready' | 'blocked'): string {
+  return getStatusColor(status)(status);
 }
 
 /**
@@ -63,7 +56,8 @@ export async function getAvailableChanges(projectRoot: string): Promise<string[]
     const entries = await fs.promises.readdir(changesPath, { withFileTypes: true });
     return entries
       .filter((e) => e.isDirectory() && e.name !== CHANGE_ARCHIVE_DIR_NAME && !e.name.startsWith('.'))
-      .map((e) => e.name);
+      .map((e) => e.name)
+      .sort();
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
@@ -82,18 +76,15 @@ export async function validateChangeExists(
 ): Promise<string> {
   if (!changeName) {
     const available = await getAvailableChanges(projectRoot);
-    if (available.length === 0) {
-      throw new Error('No changes found. Create one with: xirang new change <name>');
-    }
-    throw new Error(
-      `Missing required option --change. Available changes:\n  ${available.join('\n  ')}`
-    );
+    throw new CliError('CHANGE_REQUIRED', available.length
+      ? `Missing required option --change. Available changes:\n  ${available.join('\n  ')}`
+      : 'Missing required option --change.');
   }
 
   // Validate change name format to prevent path traversal
   const nameValidation = validateChangeName(changeName);
   if (!nameValidation.valid) {
-    throw new Error(`Invalid change name '${changeName}': ${nameValidation.error}`);
+    throw new CliError('INVALID_CHANGE_NAME', `Invalid change name '${changeName}': ${nameValidation.error}`);
   }
 
   // Check directory existence directly
@@ -103,14 +94,9 @@ export async function validateChangeExists(
 
   if (!exists) {
     const available = await getAvailableChanges(projectRoot);
-    if (available.length === 0) {
-      throw new Error(
-        `Change '${changeName}' not found. No changes exist. Create one with: xirang new change <name>`
-      );
-    }
-    throw new Error(
-      `Change '${changeName}' not found. Available changes:\n  ${available.join('\n  ')}`
-    );
+    throw new CliError('UNKNOWN_CHANGE', available.length
+      ? `Change '${changeName}' not found. Available changes:\n  ${available.join('\n  ')}`
+      : `Change '${changeName}' not found. No changes exist. Create one with: xirang new change <name>`);
   }
 
   return changeName;

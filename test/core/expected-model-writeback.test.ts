@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WritebackError, writebackExpectedModel } from '../../src/core/expected-model-writeback.js';
 import { compileChangeDelta } from '../../src/core/change-compiler.js';
+import { renderDesignRecord } from '../../src/core/record/document.js';
 import { splitFrontmatter } from '../../src/core/model/frontmatter.js';
 import { serializeSemanticModel, serializeElementUnit } from '../../src/core/model/serializer.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -19,6 +20,8 @@ describe('Expected Model text writeback', () => {
   let source: string;
   let original: string;
   const relative = path.join('elements', 'custom-name.md');
+  const sourceId = path.posix.join('elements', 'custom-name.md');
+  const ignoredFields = (...names: string[]) => names.map(name => ({ scope: 'field', name, reason: expect.any(String) }));
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-writeback-'));
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
@@ -44,7 +47,7 @@ describe('Expected Model text writeback', () => {
     const target = await expected();
     target.sections[0].body = 'Item SHALL use updated text.';
     const input = serializeElementUnit(target).replace('identity: item', 'identity: item\nowner: override');
-    expect(await writebackExpectedModel(root, 'demo', relative, input)).toEqual({ changed: true, ignoredChanges: ['owner'] });
+    expect(await writebackExpectedModel(root, 'demo', relative, input)).toEqual({ source: sourceId, changed: true, ignored: ignoredFields('owner') });
     const written = await fs.readFile(source, 'utf8');
     expect(written).toContain('1.000000000000000001e-15');
     expect(splitFrontmatter(written)).toMatchObject({ data: { owner: ['draft', 'author'] } });
@@ -68,7 +71,7 @@ describe('Expected Model text writeback', () => {
     target.sections[1].body = 'Item SHALL adjust previously unchanged context.';
     const input = serializeElementUnit(target).replace('entity: element-declaration', 'entity: element-kind');
     const result = await writebackExpectedModel(root, 'demo', relative, input);
-    expect(result).toEqual({ changed: true, ignoredChanges: ['entity', 'identity', 'parent'] });
+    expect(result).toEqual({ source: sourceId, changed: true, ignored: ignoredFields('entity', 'identity', 'parent') });
     const actual = await expected();
     expect(actual.declaration).toMatchObject({ identity: 'item', parent: 'root', definition: 'Adjusted definition.' });
     expect(actual.sections[1].body).toBe(target.sections[1].body);
@@ -106,17 +109,17 @@ describe('Expected Model text writeback', () => {
     expect(review).toMatchObject({ status: 0, stderr: '' });
     const projection = JSON.parse(review.stdout).data.sources.find((item: { after?: string }) => item.after?.includes('planned text'));
     const text = projection.after.replace('planned text', 'saved \uFFFD text');
-    expect(pipe(text, 0)).toEqual({ success: true });
+    expect(pipe(text, 0)).toEqual({ success: true, data: { change: 'demo', source: sourceId, changed: true, ignored: [] } });
     expect((await expected()).sections[0].body).toContain('saved \uFFFD text');
     const saved = await fs.readFile(source);
     const invalid = Buffer.from(text);
     const offset = invalid.indexOf('\uFFFD');
     expect(offset).toBeGreaterThan(0);
     invalid[offset] = 255;
-    expect(pipe(invalid, 1).diagnostics).toMatchObject([{ code: 'INVALID_INPUT' }, { path: 'stdin', code: 'NON_UTF8_UNIT_CONTENT' }]);
+    expect(pipe(invalid, 1).diagnostics).toMatchObject([{ code: 'INVALID_INPUT' }, { scope: { file: 'stdin' }, code: 'NON_UTF8_UNIT_CONTENT' }]);
     expect(await fs.readFile(source)).toEqual(saved);
     const target = text.replace('Item SHALL keep context.', 'No keyword.');
-    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_NO_NORMATIVE_KEYWORD', path: 'stdin' }]);
+    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_NO_NORMATIVE_KEYWORD', scope: { file: 'stdin' } }]);
     expect(await fs.readFile(source)).toEqual(saved);
   });
 
@@ -153,15 +156,29 @@ describe('Expected Model text writeback', () => {
     const target = await expected();
     target.declaration.definition = 'Literal \uFFFD character.';
     await expect(writebackExpectedModel(root, 'demo', relative, Buffer.from(serializeElementUnit(target))))
-      .resolves.toEqual({ changed: true, ignoredChanges: [] });
+      .resolves.toEqual({ source: sourceId, changed: true, ignored: [] });
     expect((await expected()).declaration.definition).toBe(target.declaration.definition);
   });
 
   it('reports an unrecognized input tag without rewriting unchanged semantics', async () => {
     const text = serializeElementUnit(await expected()).replace('definition: ', 'definition: !vendor ');
     const response = pipe(text.replace('identity: item', 'identity: ignored'), 0);
-    expect(response.data.ignoredChanges).toEqual(['identity']);
+    expect(response.data).toEqual({ change: 'demo', source: sourceId, changed: false, ignored: ignoredFields('identity') });
     expect(response.diagnostics[0]).toMatchObject({ code: 'TAG_RESOLVE_FAILED' });
+    expect(await fs.readFile(source, 'utf8')).toBe(original);
+  });
+
+  it('is quiet in text mode except for each ignored edit', async () => {
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    const text = serializeElementUnit(await expected());
+    const write = (input: string) => spawnSync(process.execPath, [cli, 'delta', 'writeback', 'demo', '--source', relative],
+      { cwd: root, input, encoding: 'utf8', timeout: 10_000 });
+    expect(write(text)).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    const ignored = write(text.replace('identity: item', 'identity: ignored').replace('title: item', 'title: ignored'));
+    expect(ignored).toMatchObject({ status: 0, stderr: '' });
+    expect(ignored.stdout.trim().split('\n')).toEqual([
+      expect.stringMatching(/^ignored field identity: .+/), expect.stringMatching(/^ignored field title: .+/),
+    ]);
     expect(await fs.readFile(source, 'utf8')).toBe(original);
   });
 
@@ -174,13 +191,35 @@ describe('Expected Model text writeback', () => {
     const validation = await runCLI(['validate', '--change', 'demo', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(0);
     expect(JSON.parse(validation.stdout).diagnostics).toEqual([
-      expect.objectContaining({ level: 'warning', path: 'tasks.md', identity: 'item#Existing' }),
+      expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ file: 'tasks.md' }), identity: 'item#Existing' }),
     ]);
     const target = await expected();
     target.sections[0].body = 'Item SHALL use revised text.';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target)))
       .resolves.toMatchObject({ changed: true });
     expect((await expected()).sections[0].body).toBe('Item SHALL use revised text.');
+  });
+
+  it('rejects a supported definition edit that violates a bound Record without replacing the source', async () => {
+    const target = await expected();
+    const directory = path.join(root, '.xirang', 'records');
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(path.join(directory, 'demo.md'), renderDesignRecord({
+      metadata: { entity: 'confirmed-design-record', semanticModelFingerprint: 'f'.repeat(64), change: 'demo' },
+      payload: { schemaVersion: 4, context: 'change', relatedIdentities: [], entries: [], structure: {
+        elements: [{ identity: 'item', definition: target.declaration.definition }],
+        elementKinds: [], relationshipKinds: [], relationships: [],
+      } },
+      baseline: { modelState: 'present', objects: {} },
+    }));
+    const validation = await runCLI(['validate', '--change', 'demo', '--json'], { cwd: root });
+    expect(validation.exitCode).toBe(0);
+    expect(JSON.parse(validation.stdout).data.checks.records).toBe('ok');
+    target.declaration.definition = 'Unauthorised definition.';
+    const issues = await rejected(serializeElementUnit(target), 'INVALID_TARGET');
+    expect(issues).toContainEqual(expect.objectContaining({ code: 'STRUCTURE_MISMATCH',
+      path: path.posix.join('.xirang', 'records', 'demo.md'),
+    }));
   });
 
   const contractErrors = [
@@ -305,7 +344,7 @@ describe('Expected Model text writeback', () => {
     second.declaration.kind = 'unknown-kind';
     second.declaration.title = 'Ignored title';
     expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(second)))
-      .toEqual({ changed: false, ignoredChanges: ['kind', 'title'] });
+      .toEqual({ source: sourceId, changed: false, ignored: ignoredFields('kind', 'title') });
     expect(await fs.readFile(source, 'utf8')).toBe(before);
   });
 
@@ -325,7 +364,7 @@ describe('Expected Model text writeback', () => {
     target.sections[0].body = `Item SHALL preserve Markdown examples.\n\n${fence}markdown\n## Example heading\n### Section: Example section\n#### Acceptance Case: Example case\nExample content\n#### Acceptance Case:\nUntitled example content\n${fence}\n\nText after the fence.`;
     target.sections[0].acceptanceCases = [{ name: 'actual-case', body: `**WHEN** saved **THEN** complete.\n\n${fence}markdown\n## ADDED Sections\n### Section: Example\n${fence}` }];
     const result = await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
-    expect(result).toEqual({ changed: true, ignoredChanges: [] });
+    expect(result).toEqual({ source: sourceId, changed: true, ignored: [] });
     expect((await expected()).sections).toEqual(target.sections);
   });
 
@@ -379,7 +418,7 @@ describe('Expected Model text writeback', () => {
 
     target.sections[0].body = 'Item SHALL save from the Declaration source.';
     expect(await writebackExpectedModel(root, 'demo', path.join('elements', 'second.md'), serializeElementUnit(target)))
-      .toEqual({ changed: true, ignoredChanges: [] });
+      .toEqual({ source: path.posix.join('elements', 'second.md'), changed: true, ignored: [] });
     expect(await expected()).toEqual(target);
     expect((await compileChangeDelta(root, 'demo')).delta.entries.filter(entry => entry.identity === 'item'))
       .toEqual([expect.objectContaining({ entity: 'element-declaration', operation: 'MODIFIED', target: target.declaration })]);
@@ -464,9 +503,9 @@ describe('Expected Model text writeback', () => {
       ['views/custom-view.md', 'views/selected.md', 'entity: authored-view'],
     ]) {
       const text = projection.get(projectedPath)!.toString('utf8');
-      expect(await writebackExpectedModel(root, 'demo', relativePath, text)).toEqual({ changed: false, ignoredChanges: [] });
+      expect(await writebackExpectedModel(root, 'demo', relativePath, text)).toEqual({ source: relativePath, changed: false, ignored: [] });
       expect(await writebackExpectedModel(root, 'demo', relativePath, `${text}ignored edit`))
-        .toEqual({ changed: false, ignoredChanges: ['content'] });
+        .toEqual({ source: relativePath, changed: false, ignored: [{ scope: 'source', name: relativePath, reason: expect.any(String) }] });
       const invalid = Buffer.concat([Buffer.from('---\nentity: element-declaration\n---\n'), Buffer.from([255])]);
       await expect(writebackExpectedModel(root, 'demo', relativePath, invalid)).rejects.toMatchObject({
         code: 'INVALID_INPUT', diagnostics: [{ path: 'stdin', line: 4, repair: {

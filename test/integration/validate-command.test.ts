@@ -115,13 +115,140 @@ describe('Semantic Model validation integration', () => {
     const result = await runCLI(['arch', 'validate', '--change', 'cli-change', '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ success: true });
+    expect(JSON.parse(result.stdout)).toEqual({
+      success: true,
+      data: { scope: { model: 'expected', change: 'cli-change' }, valid: true, counts: { errors: 0, warnings: 0 } },
+    });
+  });
+
+  it('reports the Formal conclusion in JSON and stays silent on a clean text invocation', async () => {
+    expect(await runCLI(['arch', 'validate'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    const result = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      success: true, data: { scope: { model: 'formal' }, valid: true, counts: { errors: 0, warnings: 0 } },
+    });
+  });
+
+  it('returns the invalid Expected conclusion alongside the offending identity', async () => {
+    await writeChange('cli-broken', { 'elements/payment.run.md': addOperation('payment.run', 'ghost') });
+    const result = await runCLI(['arch', 'validate', '--change', 'cli-broken', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { success, data, diagnostics } = JSON.parse(result.stdout);
+    expect(success).toBe(false);
+    expect(data).toEqual({ scope: { model: 'expected', change: 'cli-broken' }, valid: false, counts: { errors: 1, warnings: 0 } });
+    expect(diagnostics).toMatchObject([{ code: 'MISSING_PARENT', identity: 'payment.run' }]);
+    expect(diagnostics[0]).not.toHaveProperty('element');
+  });
+
+  it('rejects a precedes cycle in either Formal or the Expected target', async () => {
+    const kind = 'precedes';
+    const file = path.posix.join('relationships', `${kind}.yaml`);
+    const edge = (source: string, target: string) => ({ source, kind, target });
+    const closing = edge('settlements', 'payments');
+    const relationships = [edge('payments', 'project.root'), edge('project.root', 'settlements')];
+    await writeProjectModel(root, { relationshipKinds: [{ identity: kind }], relationships });
+    expect(await runCLI(['arch', 'validate'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+
+    await writeChange('cycle', { [file]: 'relationships:\n  - operation: ADDED\n    source: settlements\n    kind: precedes\n    target: payments\n' });
+    const expected = await runCLI(['arch', 'validate', '--change', 'cycle', '--json'], { cwd: root });
+    expect(expected.exitCode).toBe(1);
+    expect(JSON.parse(expected.stdout)).toMatchObject({
+      data: { scope: { model: 'expected', change: 'cycle' }, valid: false },
+      diagnostics: [{ code: 'PRECEDES_CYCLE', relationship: closing, scope: { kind: 'delta', file } }],
+    });
+
+    await writeProjectModel(root, { relationships: [...relationships, closing] });
+    const formal = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    expect(formal.exitCode).toBe(1);
+    expect(JSON.parse(formal.stdout)).toMatchObject({
+      data: { scope: { model: 'formal' }, valid: false },
+      diagnostics: [{ code: 'PRECEDES_CYCLE', relationship: closing, scope: { file } }],
+    });
+  });
+
+  it('distinguishes colliding Formal, Delta and Plan diagnostics in both formats', async () => {
+    const file = path.posix.join('elements', 'broken.md');
+    const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+    const change = await writeChange('sources', { [file]: source });
+    await fs.writeFile(path.join(modelRoot(root), 'elements', 'broken.md'), source);
+    await fs.writeFile(path.join(change, 'proposal.md'), Buffer.from([0xff]));
+    const args = ['arch', 'validate', '--change', 'sources'];
+    const text = await runCLI(args, { cwd: root });
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
+    const { data, diagnostics } = JSON.parse(json.stdout);
+    expect(data).toMatchObject({ valid: false, counts: { errors: 3, warnings: 0 } });
+    for (const [kind, name, line, code] of [
+      ['formal', file, 4, 'MALFORMED_FRONTMATTER'],
+      ['delta', file, 4, 'MALFORMED_FRONTMATTER'],
+      ['plan', 'proposal.md', 1, 'INVALID_PLAN_ENCODING'],
+    ] as const) {
+      expect(text.stderr).toContain(`${kind}:${name}:${line}`);
+      expect(diagnostics).toContainEqual(expect.objectContaining({ code, scope: expect.objectContaining({ kind, file: name, line }) }));
+    }
+    expect(diagnostics.find((item: { code: string }) => item.code === 'INVALID_PLAN_ENCODING').repair)
+      .toMatchObject({ templatePath: expect.stringContaining('proposal.md') });
+  });
+
+  it.each(['nochange', 'archived'])('fails on the non-active Change %s and lists active candidates', async change => {
+    await writeChange('active', { '.delta-noop': '' });
+    const completed = await writeChange('archived', { '.delta-noop': '' });
+    const archive = path.join(root, '.xirang', 'changes', 'archive');
+    await fs.mkdir(archive);
+    await fs.rename(completed, path.join(archive, 'archived'));
+
+    const result = await runCLI(['arch', 'validate', '--change', change, '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
+      code: 'UNKNOWN_CHANGE', scope: { kind: 'change', ref: change }, candidates: ['active'],
+    }] });
+    expect(JSON.parse(result.stdout)).not.toHaveProperty('data');
+  });
+
+  it('distinguishes an empty operation block from an explicit no-op', async () => {
+    await writeChange('empty-block', {
+      'elements/payments.md': '---\nentity: element-declaration\nidentity: payments\nkind: area\nparent: project.root\ntitle: Payments\ndefinition: Payment area\n---\n\n## ADDED Sections\n',
+    });
+    await writeChange('noop', { '.delta-noop': '' });
+    const run = (change: string) => runCLI(['arch', 'validate', '--change', change, '--json'], { cwd: root });
+    const empty = await run('empty-block');
+    expect(empty.exitCode).toBe(1);
+    expect(JSON.parse(empty.stdout)).toMatchObject({ data: { valid: false }, diagnostics: [{ code: 'EMPTY_OPERATION_BLOCK' }] });
+    const noop = await run('noop');
+    expect(noop.exitCode).toBe(0);
+    expect(JSON.parse(noop.stdout)).toMatchObject({ data: { valid: true } });
+  });
+
+  it('rejects raw LikeC4 extend instead of treating it as a Delta merge', async () => {
+    const change = await writeChange('raw-extend', { 'elements/invalid.c4': 'extend payments {\n  description "updated"\n}\n' });
+    const file = path.join(change, 'elements', 'invalid.c4');
+    const original = await fs.readFile(file);
+    const result = await runCLI(['arch', 'validate', '--change', 'raw-extend', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({ data: { valid: false }, diagnostics: [{
+      code: 'MALFORMED_UNIT', scope: { kind: 'delta', file: path.posix.join('elements', 'invalid.c4') },
+    }] });
+    expect(await fs.readFile(file)).toEqual(original);
+  });
+
+  it('reports failed Change discovery rather than claiming the requested Change does not exist', async () => {
+    const directory = path.join(root, '.xirang', 'changes');
+    await fs.rmdir(directory);
+    await fs.writeFile(directory, 'not a directory');
+    const result = await runCLI(['arch', 'validate', '--change', 'absent', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { data, diagnostics } = JSON.parse(result.stdout);
+    expect(data).toBeUndefined();
+    expect(diagnostics).toMatchObject([{
+      code: 'CHANGE_DISCOVERY_FAILED', scope: { kind: 'directory', file: path.posix.join('.xirang', 'changes') },
+    }]);
   });
 
   it('no longer accepts the removed --delta option', async () => {
-    const result = await runCLI(['arch', 'validate', '--delta', 'anything.c4'], { cwd: root });
+    const result = await runCLI(['arch', 'validate', '--delta', 'anything.c4', '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(1);
-    expect(`${result.stdout}\n${result.stderr}`).toContain("unknown option '--delta'");
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INVALID_ARGUMENT' }] });
   });
 });

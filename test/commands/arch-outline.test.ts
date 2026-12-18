@@ -7,7 +7,7 @@ import {
   formatArchitectureOutlineText,
   outlineArchitecture,
 } from '../../src/commands/arch/outline.js';
-import { formatArchitectureSnapshotMarkdown, formatArchitectureSnapshotText, snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
+import { snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
@@ -106,17 +106,23 @@ describe('architecture outline', () => {
   it('defaults to hierarchy navigation and expands semantic partitions only when selected', async () => {
     const navigation = await outlineArchitecture(root);
     expect(navigation.elements[0]).toMatchObject({ identity: expect.any(String), kind: expect.any(String), title: expect.any(String), depth: expect.any(Number) });
-    expect(navigation.elements.every(element => !('definition' in element) && !('definitionState' in element))).toBe(true);
-    expect(navigation).not.toHaveProperty('relations');
+    expect(navigation.elements.every(element => !('definition' in element))).toBe(true);
+    expect(navigation.selection).toEqual({ definitions: { selected: false }, relationships: false, metamodel: false });
+    expect(navigation).not.toHaveProperty('relationships');
     expect(navigation).not.toHaveProperty('metamodel');
 
     const expanded = await outlineArchitecture(root, { definitions: true, relationships: true, metamodel: true });
-    expect(expanded.definitionDepth).toBe(2);
-    expect(expanded.relations).toEqual([{ source: 'authorize-payment', kind: 'invokes', target: 'audit-payment' }]);
-    expect(expanded.metamodel).toBeDefined();
+    expect(expanded.selection).toEqual({
+      definitions: { selected: true, depth: 2, loaded: 3 },
+      relationships: true,
+      metamodel: true,
+    });
+    expect(expanded.relationships).toEqual([{ source: 'authorize-payment', kind: 'invokes', target: 'audit-payment' }]);
     expect(expanded.metamodel!.elementKinds).toHaveLength(4);
-    expect(expanded.elements.filter(element => element.depth <= 2).every(element => element.definitionState === 'loaded' && typeof element.definition === 'string')).toBe(true);
-    expect(expanded.elements.filter(element => element.depth > 2).every(element => element.definitionState === 'unloaded' && !('definition' in element))).toBe(true);
+    expect(expanded.elements.filter(element => element.depth <= 2).every(element => element.definition?.state === 'loaded')).toBe(true);
+    for (const element of expanded.elements.filter(element => element.depth > 2)) {
+      expect(element.definition).toEqual({ state: 'not-loaded' });
+    }
   });
 
   it('CLI defaults to navigation and supports explicit projection flags', async () => {
@@ -125,38 +131,49 @@ describe('architecture outline', () => {
       'arch', 'outline', '--definitions', '--relationships', '--metamodel', '--format', 'json',
     ], { cwd: root });
     expect(navigation.exitCode).toBe(0);
-    expect(JSON.parse(navigation.stdout).data).not.toHaveProperty('relations');
+    expect(JSON.parse(navigation.stdout).data).not.toHaveProperty('relationships');
     expect(JSON.parse(navigation.stdout).data).not.toHaveProperty('metamodel');
     expect(JSON.parse(navigation.stdout).data.elements.every((element: object) => !('definition' in element))).toBe(true);
     expect(expanded.exitCode).toBe(0);
-    expect(JSON.parse(expanded.stdout).data.relations).toHaveLength(1);
+    expect(JSON.parse(expanded.stdout).data.relationships).toHaveLength(1);
     expect(JSON.parse(expanded.stdout).data.metamodel.elementKinds).toHaveLength(4);
   });
 
-  it('projects the complete hierarchy without Views or Contracts', async () => {
+  it('returns the same data for --format json, --format=json and --json', async () => {
+    const data = [];
+    for (const args of [['--format', 'json'], ['--format=json'], ['--json']]) {
+      const result = await runCLI(['arch', 'outline', ...args], { cwd: root });
+      expect(result.exitCode, result.stderr).toBe(0);
+      const output = JSON.parse(result.stdout);
+      expect(output.data.elements).toHaveLength(5);
+      data.push(output.data);
+    }
+    expect(data[0]).toEqual(data[1]);
+    expect(data[0]).toEqual(data[2]);
+  });
+
+  it('projects the complete hierarchy in pre-order without children, Views or Contracts', async () => {
     const result = await outlineArchitecture(root, { definitions: true, relationships: true, metamodel: true });
 
     expect(result.elements.map(element => element.identity)).toEqual([
+      'project.root',
+      'payments',
+      'payment-processing',
       'audit-payment',
       'authorize-payment',
-      'payment-processing',
-      'payments',
-      'project.root',
     ]);
+    expect(result.elements.map(element => element.depth)).toEqual([0, 1, 2, 3, 3]);
     expect(result.elements.find(element => element.identity === 'project.root')).toMatchObject({
       title: 'Project',
       parent: null,
-      children: ['payments'],
-      depth: 0,
     });
     expect(result.elements.find(element => element.identity === 'authorize-payment')).toMatchObject({
       parent: 'payment-processing',
       depth: 3,
     });
-    expect(result.relations).toEqual([
-      { source: 'authorize-payment', kind: 'invokes', target: 'audit-payment' },
-    ]);
-    expect(result.metamodel).toBeDefined();
+    expect(result.elements.some(element => 'children' in element || 'definitionState' in element)).toBe(false);
+    expect(result).not.toHaveProperty('statistics');
+    expect(result.counts).toEqual({ elements: 5, relationships: 1, elementKinds: 4, relationshipKinds: 1 });
     expect(result.metamodel!.elementKinds).toContainEqual(expect.objectContaining({
       identity: 'project',
       contract: 'required',
@@ -176,14 +193,12 @@ describe('architecture outline', () => {
   it('loads complete Definitions through configured depth when selected', async () => {
     const result = await outlineArchitecture(root, { definitions: true });
 
-    expect(result.definitionDepth).toBe(2);
     for (const element of result.elements.filter(element => element.depth <= 2)) {
-      expect(element.definitionState).toBe('loaded');
-      expect(element.definition).toBeTypeOf('string');
+      expect(element.definition?.state).toBe('loaded');
+      expect(element.definition).toHaveProperty('text', expect.any(String));
     }
     for (const element of result.elements.filter(element => element.depth > 2)) {
-      expect(element.definitionState).toBe('unloaded');
-      expect(element).not.toHaveProperty('definition');
+      expect(element.definition).toEqual({ state: 'not-loaded' });
     }
   });
 
@@ -193,21 +208,31 @@ describe('architecture outline', () => {
     await fs.writeFile(configPath, `schema: semantic-model
 architecture:
   outline:
-    definitionDepth: 1
+    definitionDepth: 4
 `);
+    const loaded = (result: Awaited<ReturnType<typeof outlineArchitecture>>) =>
+      result.elements.filter(element => element.definition?.state === 'loaded').map(element => element.identity);
 
     const configured = await outlineArchitecture(root, { definitions: true });
     const overridden = await outlineArchitecture(root, { definitionDepth: 0 });
     const repeated = await outlineArchitecture(root, { definitions: true });
 
-    expect(configured.definitionDepth).toBe(1);
-    expect(configured.elements.filter(element => element.definitionState === 'loaded').map(element => element.depth))
-      .toEqual([1, 0]);
-    expect(overridden.definitionDepth).toBe(0);
-    expect(overridden.elements.filter(element => element.definitionState === 'loaded').map(element => element.identity))
-      .toEqual(['project.root']);
+    expect(configured.selection.definitions).toEqual({ selected: true, depth: 4, loaded: 5 });
+    expect(loaded(configured)).toEqual(['project.root', 'payments', 'payment-processing', 'audit-payment', 'authorize-payment']);
+    expect(overridden.selection.definitions).toEqual({ selected: true, depth: 0, loaded: 1 });
+    expect(loaded(overridden)).toEqual(['project.root']);
     expect(repeated).toEqual(configured);
-    expect(await fs.readFile(configPath, 'utf8')).toContain('definitionDepth: 1');
+    expect(await fs.readFile(configPath, 'utf8')).toContain('definitionDepth: 4');
+  });
+
+  it('falls back to the default Definition depth when the configured value is invalid', async () => {
+    const configPath = path.join(root, '.xirang', 'config.yaml');
+    await fs.writeFile(configPath, 'schema: semantic-model\narchitecture:\n  outline:\n    definitionDepth: -1\n');
+    const result = await runCLI(['arch', 'outline', '--definitions', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(0);
+    const { data, diagnostics } = JSON.parse(result.stdout);
+    expect(data.selection.definitions).toEqual({ selected: true, depth: 2, loaded: 3 });
+    expect(diagnostics).toMatchObject([{ level: 'warning', scope: { file: expect.stringContaining(path.join('.xirang', 'config.yaml')) } }]);
   });
 
   it('renders text and markdown from the canonical result without truncating Definitions', async () => {
@@ -215,14 +240,32 @@ architecture:
     const text = formatArchitectureOutlineText(result);
     const markdown = formatArchitectureOutlineMarkdown(result);
 
-    expect(text).toContain('project.root (project) Project');
-    expect(text).toContain('Project definition.');
-    expect(text).toContain('payment-processing (capability) Payment Processing | Processing definition.');
-    expect(text).toMatch(/└── |├── /);
-    expect(markdown).toContain('- project.root (project) Project');
-    expect(markdown).toContain('  - payments (area) Payments');
-    expect(markdown).toContain('[definition unloaded]');
-    expect(`${text}\n${markdown}`).not.toContain('...');
+    for (const output of [text, markdown]) {
+      expect(output).toContain('- project.root [project] "Project"');
+      expect(output).toContain('  - payments [area] "Payments"');
+      expect(output).toContain('Project definition.');
+      expect(output).toContain('Processing definition.');
+      expect(output).toContain('authorize-payment --invokes--> audit-payment');
+      expect(output).toContain('Project kind definition.');
+      expect(output).not.toMatch(/\{"/);
+      expect(output).toMatch(/not loaded/);
+      expect(output.split('\n')[0]).toMatch(/5 elements/);
+    }
+  });
+
+  it('keeps a multi-paragraph Definition inside its node', async () => {
+    await writeProjectModel(root, { elements: [
+      { identity: 'change', kind: 'capability', parent: 'payments', title: 'Change', definition: 'First paragraph.\n\nSecond paragraph.' },
+    ] });
+    const result = await outlineArchitecture(root, { definitions: true });
+    for (const output of [formatArchitectureOutlineText(result), formatArchitectureOutlineMarkdown(result)]) {
+      const lines = output.split('\n');
+      const node = lines.findIndex(line => line.includes('- change [capability]'));
+      const indentation = lines[node].indexOf('-') + 2;
+      expect(lines[node + 1]).toBe(`${' '.repeat(indentation)}First paragraph.`);
+      expect(lines[node + 2]).toBe('');
+      expect(lines[node + 3]).toBe(`${' '.repeat(indentation)}Second paragraph.`);
+    }
   });
 
   it('preserves each level of a 20-level refinement chain in outline and snapshot', async () => {
@@ -240,18 +283,36 @@ architecture:
     });
     const outline = await outlineArchitecture(project);
     const snapshot = await snapshotArchitecture(project);
-    const nodes = chain.map((node, i) => ({ ...node, children: ids.slice(i + 1, i + 2) }));
-    expect(outline.elements).toMatchObject(nodes.map((node, depth) => ({ ...node, depth })));
-    expect(snapshot.elements).toMatchObject(nodes);
-    const labels = chain.map(({ identity, kind }) => `${identity} (${kind})`);
-    const checkTree = (text: string, markdown: string, rows: string[]) => {
-      expect(text.split('\n\n')[0]).toEqual(rows.map((row, i) => `${'    '.repeat(i)}└── ${row}`).join('\n'));
-      expect(markdown.split('\n\n')[0]).toEqual(rows.map((row, i) => `${'  '.repeat(i)}- ${row}`).join('\n'));
-    };
-    checkTree(formatArchitectureOutlineText(outline), formatArchitectureOutlineMarkdown(outline),
-      labels.map((label, i) => `${label} ${ids[i]}`));
-    checkTree(formatArchitectureSnapshotText(snapshot), formatArchitectureSnapshotMarkdown(snapshot),
-      labels.map((label, i) => `${label} | Definition of ${ids[i]}.`));
+    expect(outline.elements).toMatchObject(chain.map((node, depth) => ({ ...node, depth })));
+    expect(snapshot.elements.map(element => element.identity)).toEqual(ids);
+    const rows = (output: string) => output.split('\n').filter(line => line.trimStart().startsWith('- '));
+    expect(rows(formatArchitectureOutlineText(outline))).toEqual(chain.map((node, depth) => `${'  '.repeat(depth)}- ${node.identity} [${node.kind}] "${node.identity}"`));
+    expect(rows(formatArchitectureOutlineMarkdown(snapshot))).toEqual(rows(formatArchitectureOutlineText(snapshot)));
+  });
+
+  it('rejects invalid definition depths as INVALID_ARGUMENT', async () => {
+    for (const definitionDepth of [-1, 1.5, Number.NaN]) {
+      await expect(outlineArchitecture(root, { definitionDepth })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    }
+    for (const argument of ['-1', '1.5', 'all']) {
+      const cli = await runCLI(['arch', 'outline', '--definition-depth', argument, '--json'], { cwd: root });
+      expect(cli.exitCode).toBe(1);
+      expect(JSON.parse(cli.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INVALID_ARGUMENT' }] });
+    }
+  });
+
+  it('returns an empty hierarchy with info MODEL_EMPTY for an initialized empty model', async () => {
+    const empty = path.join(root, 'empty');
+    await fs.mkdir(path.join(empty, '.xirang', 'model'), { recursive: true });
+    await fs.writeFile(path.join(empty, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
+    for (const command of ['outline', 'snapshot']) {
+      const cli = await runCLI(['arch', command, '--json'], { cwd: empty });
+      const output = JSON.parse(cli.stdout);
+      expect(cli.exitCode).toBe(0);
+      expect(output.data.elements).toEqual([]);
+      expect(output.data.counts).toEqual({ elements: 0, relationships: 0, elementKinds: 0, relationshipKinds: 0 });
+      expect(output.diagnostics).toEqual([expect.objectContaining({ code: 'MODEL_EMPTY', level: 'info' })]);
+    }
   });
 
   it('is deterministic and does not create project state', async () => {
