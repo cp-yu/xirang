@@ -20,11 +20,11 @@ import {
   DEFAULT_CONFIG,
   listConfigKeys,
 } from '../core/config-schema.js';
-import { loadProjectConfig, reportConfigIssues, extensionConfigValues, isExtensionConfigKey, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
+import { loadProjectConfig, projectExtensionPath, reportConfigIssues, extensionConfigValues, isExtensionConfigKey, GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../core/project-config.js';
 import { hookNames } from '../core/hooks/registry.js';
 import { normalizeProjectConfig } from '../core/config-projection.js';
 
-import { extensionDiagnostic } from '../core/hooks/load.js';
+import { extensionDiagnostic } from '../core/hooks/manifest.js';
 import { describeProjectConfig, PROJECT_CONFIG_FIELDS } from '../core/config-fields.js';
 import { resolveConfigReference } from '../core/project-config-path.js';
 import { checkProjectConfig } from '../core/config-check.js';
@@ -36,22 +36,6 @@ const projectSelections = new Set([
   }),
   ...hookNames.map(point => `hooks.${point}`),
 ]);
-
-/** Preserve source container types and array positions for repeated selections. */
-function projectExtensionPath(result: Record<string, unknown>, namespace: string, root: unknown, parts: string[]): boolean {
-  let source = root;
-  let target = result;
-  let key = namespace;
-  for (const part of parts) {
-    if (!part || part === 'prototype' || part in Object.prototype || !source || typeof source !== 'object' || !Object.hasOwn(source, part)) return false;
-    if (Array.isArray(source) && !/^(0|[1-9]\d*)$/.test(part)) return false;
-    target = (target[key] ??= Array.isArray(source) ? [] : {}) as Record<string, unknown>;
-    source = (source as Record<string, unknown>)[part];
-    key = part;
-  }
-  target[key] = structuredClone(source);
-  return true;
-}
 
 function isPromptCancellationError(error: unknown): boolean {
   return (
@@ -115,10 +99,10 @@ export function registerConfigCommand(program: Command): void {
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
       const select = options.read ? [options.read] : options.select;
-      const { config, present, incompatible } = loadProjectConfig(process.cwd(), {
+      const { config, present, incompatible, rejectedSelection, conflicts } = loadProjectConfig(process.cwd(), {
         includeExtensionValues: includeExtensions, json: options.json, select, affects: !options.read,
       });
-      if (present && !config) {
+      if ((present && !config) || rejectedSelection) {
         setExitCode(1);
         return;
       }
@@ -167,7 +151,8 @@ export function registerConfigCommand(program: Command): void {
           }
           if (!projectSelections.has(key)) {
             const candidates = [...projectSelections, ...Object.keys(extensionFields)];
-            reportDiagnostic({ code: 'INVALID_CONFIG_SELECTION', scope: { kind: 'config-field', ref: key }, candidates,
+            const cause = isExtensionConfigKey(key) && !Object.hasOwn(extensionFields, namespace) && conflicts?.has(namespace) ? 'EXTENSION_IDENTITY_CONFLICT' : undefined;
+            reportDiagnostic({ code: 'INVALID_CONFIG_SELECTION', scope: { kind: 'config-field', ref: key }, candidates, cause,
               message: `Invalid effective configuration field '${key}'. Valid fields: ${candidates.join(', ')}` });
             setExitCode(1);
             return;

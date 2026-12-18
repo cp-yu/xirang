@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { checkExtensions } from './hooks/load.js';
+import { isExtensionError } from './hooks/manifest.js';
 import { addExtensionConfigValues, inspectConfigValues, isExtensionConfigKey, readProjectConfigFile } from './project-config.js';
 import { normalizeProjectConfig } from './config-projection.js';
 import { allowedConfigValues, PROJECT_CONFIG_FIELDS, type ProjectConfigField } from './config-fields.js';
@@ -22,8 +23,8 @@ export async function checkProjectConfig(projectRoot: string) {
   const { path: configPath, unusedFiles, present, raw, issues, config: core } = snapshot;
   const parsed = core !== null;
   const workspace = parsed ? await checkExtensions(projectRoot, core) : undefined;
-  if (core && workspace) addExtensionConfigValues(core, raw, workspace.namespaces);
-  const { invalidPaths } = inspectConfigValues(snapshot, workspace?.namespaces, true);
+  const rejected = workspace ? addExtensionConfigValues(snapshot, workspace.namespaces) : undefined;
+  const { invalidPaths } = inspectConfigValues(snapshot, workspace, true);
   const effective = parsed ? normalizeProjectConfig(core) : undefined;
   const fields: CheckedField[] = parsed ? PROJECT_CONFIG_FIELDS.filter(field => field.path !== 'docLanguage').map(field => {
     const value = configValue(effective, field.path);
@@ -41,9 +42,10 @@ export async function checkProjectConfig(projectRoot: string) {
   }) : [];
   if (effective && workspace) {
     for (const key of workspace.namespaces) {
-      if (!isExtensionConfigKey(key) || !Object.hasOwn(effective, key)) continue;
+      const ignored = rejected?.has(key);
+      if (!isExtensionConfigKey(key) || (!ignored && !Object.hasOwn(effective, key))) continue;
       fields.push({ path: key, description: `Configuration declared by ${key}`, scope: `extension ${key}`,
-        allowedValues: undefined, value: (effective as unknown as Record<string, unknown>)[key], source: 'explicit' });
+        allowedValues: undefined, value: (effective as unknown as Record<string, unknown>)[key], source: ignored ? 'ignored' : 'explicit' });
     }
   }
   for (const field of PROJECT_CONFIG_FIELDS.filter(field => field.reference)) {
@@ -59,10 +61,11 @@ export async function checkProjectConfig(projectRoot: string) {
   }
   const problems = workspace?.problems ?? [];
   const unique = [...new Map(issues.map(issue => [JSON.stringify([issue.code, issue.repair?.field ?? issue.field, issue.line, issue.message]), issue])).values()];
-  const errors = unique.filter(issue => issue.severity === 'error').length + problems.length;
+  const extensionErrors = problems.filter(isExtensionError).length;
+  const errors = unique.filter(issue => issue.severity === 'error').length + extensionErrors;
   return {
     config: core, issues: unique, problems,
-    counts: { errors, warnings: unique.filter(issue => issue.severity === 'warning').length },
+    counts: { errors, warnings: unique.filter(issue => issue.severity === 'warning').length + problems.length - extensionErrors },
     data: { file: { path: configPath, present, unusedFiles }, valid: !errors, checkable: parsed, fields },
   };
 }

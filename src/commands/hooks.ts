@@ -1,7 +1,7 @@
 import { reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import type { Command } from 'commander';
-import { checkExtensions, describeHooks, extensionDiagnostic, HookExtensionError, HookPointError, loadHooks, renderHook, scanHooks } from '../core/hooks/load.js';
-import { readProjectConfig } from '../core/project-config.js';
+import { checkExtensions, describeHooks, HookExtensionError, HookPointError, loadHooks, renderHook, scanHooks } from '../core/hooks/load.js';
+import { extensionDiagnostic } from '../core/hooks/manifest.js';
 import { hookPoints } from '../core/hooks/registry.js';
 
 function reportProblems(problems: readonly Parameters<typeof extensionDiagnostic>[0][], forHook = false) {
@@ -13,14 +13,14 @@ export function registerHooksCommand(program: Command) {
     .description('Check a built-in extension by name, a project extension by directory, or all enabled extensions')
     .option('--json', 'Output structured check results')
     .action(async (extension: string | undefined, { json }: { json?: boolean }) => {
-      const config = extension === undefined ? readProjectConfig(process.cwd(), { requireCompatibleRules: true }) : { extensions: [extension] };
-      const { problems, checked } = await checkExtensions(process.cwd(), config);
+      const config = extension === undefined ? undefined : { extensions: [extension] };
+      const { problems, checked, valid } = await checkExtensions(process.cwd(), config);
       reportProblems(problems);
-      if (!problems.length && !checked.length) {
+      if (valid && !checked.length) {
         reportDiagnostic({ code: 'NO_EXTENSIONS_ENABLED', level: 'info', message: 'No extensions are enabled.', scope: { kind: 'config-field', ref: 'extensions' } });
       }
-      if (json) resultData({ valid: !problems.length, checked });
-      if (problems.length) setExitCode(1);
+      if (json) resultData({ valid, checked });
+      if (!valid) setExitCode(1);
     });
   program.command('hooks').description('List hook points and effective guidance sources')
     .option('--read <point>', 'Read guidance for this point').option('--json', 'Output structured hook data')
@@ -41,8 +41,7 @@ export function registerHooksCommand(program: Command) {
         }
         return;
       }
-      const config = readProjectConfig(process.cwd(), { requireCompatibleRules: true });
-      const scan = await scanHooks(process.cwd(), undefined, config);
+      const scan = await scanHooks(process.cwd());
       const result = describeHooks(scan);
       reportProblems(scan.problems, true);
       if (json) resultData(result);
@@ -53,6 +52,6 @@ export function registerHooksCommand(program: Command) {
         console.log('Extensions: ' + (result.extensions.join(', ') || 'none'));
         for (const row of rows) console.log(row.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd());
       }
-      if (scan.problems.length) setExitCode(1);
+      if (!scan.valid) setExitCode(1);
     });
 }

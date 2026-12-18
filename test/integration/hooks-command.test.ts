@@ -163,6 +163,62 @@ it('checks disabled extensions by directory, not by declared name, without enabl
   expect(await fs.readFile(config, 'utf8')).toBe(configText);
 });
 
+it('delivers manifest YAML warnings through diagnostics without suppressing valid data or guidance', async () => {
+  const dir = await declare('one', 'Demo');
+  const manifest = path.join(dir, 'extension.yaml');
+  await fs.writeFile(manifest, 'name: !vendor Demo\nhooks: {"apply.before": body.md}\n');
+  await fs.writeFile(path.join(dir, 'body.md'), 'Additional guidance');
+  await fs.writeFile(path.join(root, 'guide.md'), 'Guidance');
+  await configure(['one'], { Demo: { setting: true }, decomposition: 'guide.md', reassessment: 'guide.md', optReassessment: 'guide.md' });
+
+  const expected = expect.objectContaining({ code: 'EXTENSION_MANIFEST_WARNING', level: 'warning',
+    scope: { kind: 'extension', ref: 'Demo', file: manifest, line: 1 }, message: expect.stringContaining('!vendor'),
+    location: { line: 1, column: 7, offset: 6 },
+  });
+  // A separate Node process observes asynchronous process warnings on the actual stderr stream.
+  const read = await exec(process.execPath, [cli, 'hooks', '--read', 'apply.before', '--json'], { cwd: root });
+  expect(read.stderr).toBe('');
+  expect(JSON.parse(read.stdout)).toMatchObject({ success: true, diagnostics: [expected],
+    data: { sections: [{ source: 'Demo', kind: 'extension', content: 'Additional guidance' }] } });
+
+  const hooks = await json(0, 'hooks');
+  expect(hooks.diagnostics).toEqual([expected]);
+  expect(hooks.data.points).toContainEqual(expect.objectContaining({ point: 'apply.before', additions: ['Demo'] }));
+  for (const args of [['extensions', 'check'], ['extensions', 'check', dir], ['config', 'check']]) {
+    expect(await json(0, ...args)).toMatchObject({ diagnostics: [expected], data: { valid: true } });
+  }
+  expect(await json(0, 'config', 'project')).toMatchObject({ data: { Demo: { setting: true } }, diagnostics: expect.arrayContaining([expected]) });
+  expect(await json(0, 'config', 'project', '--select', 'Demo.setting')).toMatchObject({ data: { Demo: { setting: true } }, diagnostics: [expected] });
+  expect(await json(0, 'config', 'project', '--select', 'extensions')).toEqual({ success: true, data: { extensions: ['one'] } });
+});
+
+it('uses one located project configuration error in check, hook reads, and other config consumers', async () => {
+  await configure([]);
+  await fs.writeFile(config, 'hooks: [bad\n');
+  const check = await json(1, 'config', 'check');
+  expect(check.data).toMatchObject({ valid: false, checkable: false, fields: [] });
+  expect(check.diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_UNREADABLE', level: 'error',
+    scope: { kind: 'config', ref: config, file: config, line: 2 }, repair: { templatePath: expect.any(String), agentPrompt: expect.any(String),
+      location: { line: 2, column: 1, offset: 12 },
+    },
+  })]);
+  for (const args of [['config', 'project'], ['extensions', 'check'], ['hooks'], ['hooks', '--read', 'apply.before']]) {
+    const result = await json(1, ...args);
+    expect(result).not.toHaveProperty('data');
+    expect(result.diagnostics).toEqual(check.diagnostics);
+  }
+});
+
+it('preserves independent configuration warnings when resolving extension ownership for hooks', async () => {
+  await configure([], { typo: true });
+  const unknown = expect.objectContaining({ code: 'INVALID_CONFIG', level: 'warning', scope: expect.objectContaining({ ref: 'typo' }) });
+  expect((await json(0, 'hooks', '--read', 'apply.before')).diagnostics).toEqual([unknown]);
+  for (const ref of ['one', 'two']) await declare(ref, 'Demo');
+  await configure(['one', 'two'], { typo: true, Demo: { mode: 'quick' } });
+  const checked = await json(1, 'extensions', 'check');
+  expect(checked.diagnostics).toEqual([unknown, expect.objectContaining({ code: 'EXTENSION_IDENTITY_CONFLICT' })]);
+});
+
 it('rejects repeated identities in either order before delivering any hook or conflicting value', async () => {
   for (const ref of ['one', 'two']) {
     const dir = await declare(ref, 'A', { 'apply.before': 'entry.md' });
@@ -176,13 +232,67 @@ it('rejects repeated identities in either order before delivering any hook or co
     expect(failure).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining("Duplicate extension 'A'") });
     pair.forEach((ref, i) => expect(failure.stderr).toContain(`extensions[${i}] (${ref}:`));
     expect(await run('hooks', '--read', 'apply.before')).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringMatching(/Duplicate extension 'A'.*[\s\S]*Inform the user/) });
-    const full = await project();
-    expect(full).not.toHaveProperty('A');
-    expect(full.B).toEqual(values.B);
+    const full = await json(0, 'config', 'project');
+    expect(full.data).not.toHaveProperty('A');
+    expect(full.data.B).toEqual(values.B);
+    const conflict = expect.objectContaining({ code: 'EXTENSION_IDENTITY_CONFLICT', scope: { kind: 'extension', ref: 'A' },
+      references: pair.map((ref, i) => expect.stringContaining(`extensions[${i}] (${ref}:`)) });
+    expect(full.diagnostics.filter((issue: { level: string }) => issue.level !== 'info')).toEqual([conflict]);
     const invalid = await json(1, 'config', 'project', '--select', 'A.Demo');
-    expect(invalid.diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_CONFIG_SELECTION' }));
+    expect(invalid.diagnostics).toEqual([conflict, expect.objectContaining({ code: 'INVALID_CONFIG_SELECTION', cause: 'EXTENSION_IDENTITY_CONFLICT' })]);
+    expect(await json(0, 'config', 'project', '--select', 'B.Demo')).toMatchObject({ data: { B: values.B },
+      diagnostics: [expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED' })] });
+    expect(await json(0, 'config', 'project', '--select', 'extensions')).toEqual({ success: true, data: { extensions: [...pair, './three'] } });
   }
   await json(0, 'extensions', 'check', './one');
+});
+
+it('rejects non-representable extension values while preserving independent selections', async () => {
+  await declare('one', 'Demo');
+  const raw = [
+    'extensions: [one]',
+    'Demo:',
+    '  bad: &loop',
+    '    self: *loop',
+    '  unbounded: .inf',
+    '  good: &shared {items: [first, second]}',
+    '  alias: *shared',
+    'context: retained',
+    '',
+  ].join('\n');
+  await configure([]);
+  await fs.writeFile(config, raw);
+  const issueAt = (field: string[], line: number) => expect.objectContaining({ code: 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE',
+    scope: { kind: 'config', ref: field.join('.'), file: config, line },
+    repair: expect.objectContaining({ field, location: expect.objectContaining({ line }) }),
+  });
+  const cycle = issueAt(['Demo', 'bad', 'self'], 4);
+  const nonFinite = issueAt(['Demo', 'unbounded'], 5);
+  const full = await json(0, 'config', 'project');
+  expect(full.data).toMatchObject({ context: 'retained' });
+  expect(full.data).not.toHaveProperty('Demo');
+  expect(full.diagnostics).toEqual(expect.arrayContaining([cycle, nonFinite]));
+
+  const selected = await json(0, 'config', 'project', '--select', 'Demo.alias.items.1', '--select', 'Demo.good');
+  expect(selected.data).toEqual({ Demo: { alias: { items: [null, 'second'] }, good: { items: ['first', 'second'] } } });
+  expect(selected.diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED', level: 'info' })]);
+  expect(await json(0, 'config', 'project', '--select', 'context')).toEqual({ success: true, data: { context: 'retained' } });
+
+  const bad = await json(1, 'config', 'project', '--select', 'Demo.bad');
+  expect(bad).not.toHaveProperty('data');
+  expect(bad.diagnostics).toEqual([cycle, expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED' })]);
+  expect(bad.diagnostics[0]).toMatchObject({ level: 'error', affects: ['Demo.bad'] });
+  const badText = await run('config', 'project', '--select', 'Demo');
+  expect(badText).toMatchObject({ exitCode: 1, stdout: expect.not.stringContaining('Demo:') });
+  expect(badText.stderr).toContain('error[CONFIG_EXTENSION_VALUE_UNREPRESENTABLE]');
+
+  const checked = await json(1, 'config', 'check');
+  expect(checked.data).toMatchObject({ checkable: true, valid: false });
+  const field = checked.data.fields.find((field: { path: string }) => field.path === 'Demo');
+  expect(field).toMatchObject({ source: 'ignored' });
+  expect(field).not.toHaveProperty('value');
+  expect(checked.diagnostics).toEqual(expect.arrayContaining([cycle, nonFinite]));
+  expect(await fs.readFile(config, 'utf8')).toBe(raw);
 });
 
 it('aggregates conflicts, missing declarations and each independently missing knowledge file', async () => {
@@ -193,6 +303,7 @@ it('aggregates conflicts, missing declarations and each independently missing kn
   const result = await json(1, 'config', 'check');
   expect(result.data.fields.some((field: { path: string }) => field.path === 'A')).toBe(false);
   expect(result.data.fields).toContainEqual(expect.objectContaining({ path: 'B', value: { Demo: 'strict' } }));
+  expect(result.diagnostics).not.toContainEqual(expect.objectContaining({ code: 'INVALID_CONFIG', scope: expect.objectContaining({ ref: 'A' }) }));
   const errors = result.diagnostics.filter((d: { code: string }) => d.code.startsWith('EXTENSION_'));
   const extensions = await json(1, 'extensions', 'check');
   expect(extensions.data).toMatchObject({ valid: false, checked: expect.any(Array) });
@@ -228,18 +339,23 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
   for (const ref of ['git', git]) expect(discoverExtensions(root, { extensions: [ref] }).errors[0].message).toContain("expected 'git', found 'Audit'");
   expect(await project()).not.toHaveProperty('Audit');
   await json(1, 'config', 'project', '--select', 'Audit.mode');
-  await expect(loadHooks(root, 'apply.before')).rejects.toThrow(/expected 'git'.*'Audit'/);
+  expect((await json(1, 'extensions', 'check')).diagnostics).toEqual([
+    expect.objectContaining({ code: 'EXTENSION_IDENTITY_CONFLICT', scope: expect.objectContaining({ ref: 'Audit' }) }),
+  ]);
+  expect((await json(1, 'hooks', '--read', 'apply.before')).diagnostics).toEqual([
+    expect.objectContaining({ code: 'HOOK_EXTENSION_INVALID', scope: expect.objectContaining({ ref: 'Audit' }) }),
+  ]);
 });
 
 it('rejects reserved roots, dotted names and a separate namespace at the declaration', async () => {
   for (const name of ['reassessment', 'optReassessment', 'git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review', 'apply', 'toString']) {
     const dir = await declare('one', name);
-    expect(() => readExtensionManifest(root, dir)).toThrow(`reserved configuration prefix '${name.split('.')[0]}'`);
+    expect(() => readExtensionManifest(root, dir, () => {})).toThrow(`reserved configuration prefix '${name.split('.')[0]}'`);
   }
   const dir = await declare('one', 'acme.quality');
-  expect(() => readExtensionManifest(root, dir)).toThrow("Extension name 'acme.quality' must not contain a dot");
+  expect(() => readExtensionManifest(root, dir, () => {})).toThrow("Extension name 'acme.quality' must not contain a dot");
   await fs.writeFile(path.join(dir, 'extension.yaml'), stringify({ name: 'A', configNamespace: 'old', hooks: {} }));
-  expect(() => readExtensionManifest(root, dir)).toThrow('configNamespace');
+  expect(() => readExtensionManifest(root, dir, () => {})).toThrow('configNamespace');
 });
 
 it('projects independent fields by exact name, even beside a conflicting reserved prefix', async () => {

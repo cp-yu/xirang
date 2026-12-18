@@ -1,6 +1,6 @@
 import { diagnosticKey, yamlValue } from './yaml-diagnostic.js';
-import { artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
-import { discoverExtensions, extensionPositions } from './hooks/manifest.js';
+import { ArtifactError, artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
+import { discoverExtensions, extensionDiagnostic, extensionPositions } from './hooks/manifest.js';
 import { reportDiagnostic, askConfig } from '../utils/output.js';
 import { readFileSync } from 'fs';
 import { isAlias, isMap, isNode, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document } from 'yaml';
@@ -65,13 +65,89 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
 
-export function addExtensionConfigValues(config: ProjectConfig, raw: unknown, namespaces: ReadonlySet<string>) {
-  if (!isPlainRecord(raw)) return;
-  for (const key of namespaces) {
-    if (isExtensionConfigKey(key)) {
-      (config[extensionConfigValues] ??= Object.create(null))[key] = Object.hasOwn(raw, key) ? raw[key] : undefined;
+function pathsOverlap(a: readonly PropertyKey[], b: readonly PropertyKey[]) {
+  return a.length > 0 && b.length > 0 && a.slice(0, b.length).every((part, i) => String(part) === String(b[i]));
+}
+
+/** Preserve source container types and array positions for repeated selections. */
+export function projectExtensionPath(result: Record<string, unknown>, namespace: string, root: unknown, parts: string[]): boolean {
+  let source = root;
+  let target = result;
+  let key = namespace;
+  for (const part of parts) {
+    if (!part || part === 'prototype' || part in Object.prototype || !source || typeof source !== 'object' || !Object.hasOwn(source, part)) return false;
+    if (Array.isArray(source) && !/^(0|[1-9]\d*)$/.test(part)) return false;
+    target = (target[key] ??= Array.isArray(source) ? [] : {}) as Record<string, unknown>;
+    source = (source as Record<string, unknown>)[part];
+    key = part;
+  }
+  target[key] = structuredClone(source);
+  return true;
+}
+
+export function addExtensionConfigValues(snapshot: ReturnType<typeof readProjectConfigFile>, namespaces: ReadonlySet<string>, select: readonly string[] = []) {
+  const { config, raw, document, source, issues } = snapshot;
+  const rejected = new Set<string>();
+  if (!config || !isPlainRecord(raw) || !document || source === undefined) return rejected;
+  const values = config[extensionConfigValues] ??= Object.create(null);
+  for (const namespace of namespaces) {
+    if (!isExtensionConfigKey(namespace)) continue;
+    if (!Object.hasOwn(raw, namespace)) {
+      values[namespace] = undefined;
+      continue;
+    }
+    const value = raw[namespace];
+    const invalid: PropertyKey[][] = [];
+    const ancestors = new WeakSet<object>();
+    const verified = new WeakSet<object>();
+    function inspect(value: unknown, parts: PropertyKey[], labels: PropertyKey[]) {
+      if (value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return;
+      if (Array.isArray(value) || isPlainRecord(value)) {
+        if (verified.has(value)) return;
+        if (!ancestors.has(value)) {
+          ancestors.add(value);
+          const before = invalid.length;
+          for (const [key, child] of Object.entries(value)) {
+            const part = Array.isArray(value) ? Number(key) : key;
+            inspect(child, [...parts, part], [...labels, Array.isArray(value) ? part : diagnosticKey(value, key)]);
+          }
+          ancestors.delete(value);
+          if (before === invalid.length) verified.add(value);
+          return;
+        }
+      }
+      const field = labels.join('.');
+      const cyclic = typeof value === 'object' && value !== null && ancestors.has(value);
+      let location: ArtifactRepair['location'];
+      // Paths into an alias or merge may not have a literal node. Use the closest source node available.
+      for (let end = parts.length; end > 0; end--) {
+        const node = document!.getIn(parts.slice(0, end), true);
+        if (isNode(node) && node.range) {
+          location = sourceLocation(source!, node.range[0]);
+          break;
+        }
+      }
+      invalid.push(parts);
+      issues.push({ severity: 'error', code: 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE', field, parts,
+        message: cyclic ? 'Circular YAML alias prevents projecting this extension configuration.' : 'Extension configuration value cannot be represented as ordinary YAML and JSON data.',
+        suggestion: 'Use acyclic mappings, sequences, strings, booleans, finite numbers or null.',
+        repair: projectRepair(location, labels) });
+    }
+    inspect(value, [namespace], [diagnosticKey(raw, namespace)]);
+    if (!invalid.length) values[namespace] = value;
+    else {
+      rejected.add(namespace);
+      // An invalid namespace cannot be projected as a whole, but requested independent values can.
+      const selected: Record<string, unknown> = Object.create(null);
+      for (const key of select) {
+        const parts = key.split('.');
+        if (parts[0] !== namespace || invalid.some(path => pathsOverlap(path, parts))) continue;
+        projectExtensionPath(selected, namespace, value, parts.slice(1));
+      }
+      if (Object.hasOwn(selected, namespace)) values[namespace] = selected[namespace];
     }
   }
+  return rejected;
 }
 
 export interface ConfigIssue {
@@ -219,7 +295,7 @@ const legacyContainers: Record<string, z.ZodType> = {
   'git.merge.commitMessage': z.object({ convention: z.unknown() }),
 };
 
-export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfigFile>, namespaces?: ReadonlySet<string>, check = false) {
+export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfigFile>, ownership?: Pick<ReturnType<typeof discoverExtensions>, 'namespaces' | 'conflicts'>, check = false) {
   const { raw, document, source, lines, issues } = snapshot;
   const invalidPaths: PropertyKey[][] = [];
   const incompatible = new Set<ConfigIssue>();
@@ -227,7 +303,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
   if (!document || source === undefined || raw === undefined) return result;
   const refs = snapshot.config?.extensions;
   // Core queries and managed refreshes do not open extension manifests.
-  const deferExtensionFields = !namespaces && refs?.some(ref => ref !== 'git');
+  const deferExtensionFields = !ownership && refs?.some(ref => ref !== 'git');
   const ignoredAncestors = new WeakSet<object>();
   function keyOffset(parts: readonly PropertyKey[]) {
     if (!parts.length) return undefined;
@@ -278,12 +354,14 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
         const field = path.join('.');
         // Registered paths use dots only between keys. Literal dots belong to the YAML key.
         const registered = path.every(part => !String(part).includes('.'));
-        if (registered && incompatibleFields.includes(field)) incompatible.add(invalid(path, 'Incompatible configuration field', 'INVALID_CONFIG'));
+        if (registered && incompatibleFields.includes(field)) incompatible.add(invalid(path, keys => `Incompatible configuration field ${keys.join('.')}`, 'INVALID_CONFIG'));
         else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, path);
         else if (registered && Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
-        else if (!parts.length && isExtensionConfigKey(key) && (deferExtensionFields || namespaces?.has(key))) continue;
-        else if (!Object.hasOwn(schema.shape, key)) invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`, 'INVALID_CONFIG');
-        else visit(child, schema.shape[key], path);
+        else if (!Object.hasOwn(schema.shape, key)) {
+          if (!parts.length && (ownership?.conflicts.has(key) ||
+            (isExtensionConfigKey(key) && (deferExtensionFields || ownership?.namespaces.has(key))))) continue;
+          invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`, 'INVALID_CONFIG');
+        } else visit(child, schema.shape[key], path);
       }
     } else {
       const result = schema.safeParse(value);
@@ -337,28 +415,35 @@ export interface ConfigReportOptions {
   affects?: boolean;
   /** Other workflows use configuration as an input rather than returning its values. */
   runtime?: boolean;
+  /** Problems from extension discovery outside the selected fields. */
+  omitted?: number;
   json?: boolean;
+}
+
+function configDiagnostic(issue: ConfigIssue, { path, config, level, runtime, affects }: ConfigReportOptions, affected?: readonly string[]) {
+  const line = issue.line ?? issue.repair?.location?.line;
+  const impact = level(issue);
+  return {
+    code: issue.code, level: impact, message: runtime ? issue.message : describeIssue(issue, config), path,
+    scope: { kind: 'config', ref: issue.field || path, file: path, ...(line !== undefined && { line }) },
+    ...(affects && issue.field && (issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' || (impact === 'warning' && issue.code === 'CONFIG_VALUE_INVALID')) &&
+      { affects: affected ?? [issue.field] }),
+    suggestion: `${askConfig} ${issue.suggestion}`, repair: issue.repair,
+  };
 }
 
 /** Report configuration issues once each; the repair template and prompt appear on the first issue only. */
 export function reportConfigIssues(issues: readonly ConfigIssue[], options: ConfigReportOptions) {
-  const { path, config, level, affectedFields, affects, runtime, json } = options;
-  let omitted = 0;
+  const { path, affectedFields, runtime, json } = options;
+  let omitted = options.omitted ?? 0;
   for (const issue of issues) {
     const affected = affectedFields?.(issue);
     if (issue.field && affected?.length === 0) {
       omitted++;
       continue;
     }
-    const line = issue.line ?? issue.repair?.location?.line;
-    const impact = level(issue);
-    const message = runtime ? issue.message : describeIssue(issue, config);
-    reportDiagnostic({
-      code: issue.code, level: impact, message,
-      scope: { kind: 'config', ref: issue.field || path, file: path, ...(line !== undefined && { line }) },
-      ...(affects && impact === 'warning' && issue.code === 'CONFIG_VALUE_INVALID' && issue.field && { affects: affected ?? [issue.field] }),
-      suggestion: `${askConfig} ${issue.suggestion}`, repair: issue.repair,
-    }, json, runtime ? [path, issue.field, message].filter(Boolean).join(': ') : undefined);
+    const diagnostic = configDiagnostic(issue, options, affected);
+    reportDiagnostic(diagnostic, json, runtime ? [path, issue.field, diagnostic.message].filter(Boolean).join(': ') : undefined);
   }
   if (omitted) {
     reportDiagnostic({
@@ -380,11 +465,10 @@ export function loadProjectConfig(projectRoot: string, options: {
   const { includeExtensionValues, reportMissing, json, affects, select = [] } = options;
   const snapshot = readProjectConfigFile(projectRoot);
   const { config, raw, issues } = snapshot;
-  const namespaces = includeExtensionValues && config ? discoverExtensions(projectRoot, config).namespaces : undefined;
-  if (namespaces && config) addExtensionConfigValues(config, raw, namespaces);
-  const { incompatible } = inspectConfigValues(snapshot, namespaces);
+  const discovery = includeExtensionValues && config ? discoverExtensions(projectRoot, config) : undefined;
+  if (discovery) addExtensionConfigValues(snapshot, discovery.namespaces, select);
+  const { incompatible } = inspectConfigValues(snapshot, discovery);
   const reportable = snapshot.present || reportMissing ? issues : [];
-  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) ? issue.severity : 'warning';
   const affectedFields = (issue: ConfigIssue) => {
     const alias = issue.field === 'docLanguage' && configValue(raw, 'proseLanguage') === undefined;
     const path = alias ? ['proseLanguage'] : issue.parts?.map(String) ?? [];
@@ -392,26 +476,53 @@ export function loadProjectConfig(projectRoot: string, options: {
     if (path[0] === 'extensions') path.splice(1);
     if (path[0] === 'hooks') path.splice(2);
     const field = path.join('.');
-    if (!select.length) return field ? [field] : [];
+    const rejectedExtension = issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE';
+    if (!select.length) return rejectedExtension ? path.slice(0, 1) : field ? [field] : [];
     return [...new Set(select.flatMap(key => {
       const selected = key.startsWith('hooks.') ? ['hooks', key.slice(6)] : key.split('.');
-      const overlap = path.length && path.slice(0, selected.length).every((part, i) => part === selected[i]);
+      const overlap = pathsOverlap(path, selected);
       // Report a specific child when a parent selection contained it, or the requested child of a malformed parent.
-      return overlap ? [path.length < selected.length ? key : field] : [];
+      return overlap ? [rejectedExtension || path.length < selected.length ? key : field] : [];
     }))];
   };
-  reportConfigIssues(reportable, { path: snapshot.path, config, level, affectedFields, affects, runtime: options.select === undefined, json });
-  return { ...snapshot, incompatible: [...incompatible].some(issue => affectedFields(issue).length > 0) };
+  const rejectedSelections = new Set(select.length ? issues.filter(issue =>
+    issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' && affectedFields(issue).length > 0) : []);
+  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) || rejectedSelections.has(issue) ? issue.severity : 'warning';
+  const extensionProblems = [...(discovery?.errors ?? []), ...(discovery?.warnings ?? [])];
+  const selectedProblems = extensionProblems.filter(problem => !select.length || select.includes('extensions') ||
+    (problem.extension && isExtensionConfigKey(problem.extension) && select.some(key => key.split('.')[0] === problem.extension)));
+  reportConfigIssues(reportable, { path: snapshot.path, config, level, affectedFields, affects, runtime: options.select === undefined, json,
+    omitted: extensionProblems.length - selectedProblems.length });
+  for (const problem of selectedProblems) reportDiagnostic({ ...extensionDiagnostic(problem), level: 'warning' }, json);
+  return { ...snapshot, incompatible: [...incompatible].some(issue => affectedFields(issue).length > 0),
+    rejectedSelection: rejectedSelections.size > 0, conflicts: discovery?.conflicts };
 }
 
 export function readProjectConfig(projectRoot: string, options: { requireCompatibleRules?: boolean } = {}): ProjectConfig | null {
-  const { config, path, present, incompatible } = loadProjectConfig(projectRoot);
-  if (!present) return null;
-  if (!config || (options.requireCompatibleRules && incompatible)) {
-    // The causing issues were reported above; this only stops the caller.
-    throw Object.assign(new Error(`Cannot use project configuration at ${path}`), {
-      code: config ? 'INVALID_CONFIG' : 'CONFIG_UNREADABLE', scope: { kind: 'config', ref: path, file: path },
-    });
+  return runtimeConfig(readProjectConfigFile(projectRoot), options.requireCompatibleRules);
+}
+
+/** Hooks already need the declarations. Use that same discovery to distinguish conflicts from unrelated unknown fields. */
+export function readHookConfig(projectRoot: string) {
+  const snapshot = readProjectConfigFile(projectRoot);
+  const discovery = snapshot.config && discoverExtensions(projectRoot, snapshot.config);
+  const config = runtimeConfig(snapshot, true, discovery ?? undefined);
+  return { config, discovery: discovery ?? discoverExtensions(projectRoot, config) };
+}
+
+function runtimeConfig(snapshot: ReturnType<typeof readProjectConfigFile>, requireCompatibleRules = false,
+  discovery?: ReturnType<typeof discoverExtensions>): ProjectConfig | null {
+  if (!snapshot.present) return null;
+  const { config, path, issues } = snapshot;
+  const { incompatible } = inspectConfigValues(snapshot, discovery);
+  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) ? issue.severity : 'warning';
+  const report = { path, config, level, runtime: true };
+  if (!config || (requireCompatibleRules && incompatible.size)) {
+    // The CLI reports the original issues when handling the failure, not a second generic error.
+    const diagnostics = issues.map(issue => configDiagnostic(issue, report));
+    const first = diagnostics.find(issue => issue.level === 'error')!;
+    throw new ArtifactError(`${path}: ${first.message}`, [first, ...diagnostics.filter(issue => issue !== first)]);
   }
+  reportConfigIssues(issues, report);
   return config;
 }

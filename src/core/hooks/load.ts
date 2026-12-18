@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { discoverExtensions, isBuiltInExtension, type ExtensionProblem } from './manifest.js';
+import { discoverExtensions, extensionDiagnostic, isBuiltInExtension, isExtensionError, type ExtensionProblem } from './manifest.js';
 import { hookNames, hookPoints } from './registry.js';
-import { readProjectConfig, type ProjectConfig } from '../project-config.js';
-import { addGuidance, askConfig } from '../../utils/output.js';
+import { readHookConfig, type ProjectConfig } from '../project-config.js';
+import { addGuidance, reportDiagnostic } from '../../utils/output.js';
 
 export interface HookSection { source: string; kind: 'extension' | 'inline'; content: string }
 type HookConfig = Pick<ProjectConfig, 'extensions' | 'hooks'> | null;
@@ -29,30 +29,13 @@ export class HookPointError extends Error {
   }
 }
 
-/** Describe one extension problem as a diagnostic; shared by hooks, config check and extensions check. */
-export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) {
-  const suggestion: Record<ExtensionProblem['code'], string> = {
-    EXTENSION_MANIFEST_INVALID: 'Correct extension.yaml so it has a name and a hooks map from hook point to knowledge file.',
-    EXTENSION_HOOK_UNKNOWN: 'Rename the hook point to one of the candidates or remove the entry.',
-    EXTENSION_KNOWLEDGE_UNREADABLE: 'Restore the knowledge file or correct its path in extension.yaml.',
-    EXTENSION_IDENTITY_CONFLICT: 'Enable each extension name once; rename or remove the conflicting declaration.',
-  };
-  return {
-    code: forHook ? 'HOOK_EXTENSION_INVALID' : problem.code,
-    message: problem.message,
-    suggestion: forHook ? undefined : `${askConfig} ${suggestion[problem.code]}`,
-    scope: { kind: 'extension', ref: problem.extension ?? problem.ref ?? problem.file ?? '', file: problem.file },
-    ...(problem.point && { point: problem.point }),
-    ...(problem.code === 'EXTENSION_HOOK_UNKNOWN' && { candidates: hookNames }),
-    ...(problem.references && { references: problem.references }),
-  };
-}
-
-export async function scanHooks(root: string, only: string | undefined, config: HookConfig) {
+export async function scanHooks(root: string, only?: string, supplied?: HookConfig) {
+  const { config, discovery } = supplied === undefined ? readHookConfig(root)
+    : { config: supplied, discovery: discoverExtensions(root, supplied) };
   const points = hookPoints.filter(p => only === undefined || p.name === only);
   const sections = new Map(points.map(p => [p.name, [] as HookSection[]]));
-  const { extensions, manifests, namespaces, errors } = discoverExtensions(root, config);
-  const problems = [...errors];
+  const { extensions, manifests, namespaces, errors, warnings, conflicts } = discovery;
+  const problems = [...errors, ...warnings];
   const checked = [];
   // A workspace check inspects each distinct directory, including both sides of an identity conflict.
   for (const [directory, ext] of manifests) {
@@ -81,21 +64,22 @@ export async function scanHooks(root: string, only: string | undefined, config: 
     const items = config?.hooks?.[name];
     if (items?.length) dest.push({ source: 'project hooks', kind: 'inline', content: items.join('\n\n') });
   }
-  return { extensions, sections, namespaces, problems, checked };
+  return { extensions, sections, namespaces, conflicts, problems, checked, valid: !problems.some(isExtensionError) };
 }
 
-/** Load a hook point, or all points; any extension problem prevents delivering partial guidance. */
+/** Load a hook point, or all points; extension errors prevent delivering partial guidance. */
 export async function loadHooks(root: string, only?: string, config?: HookConfig) {
   if (only !== undefined && !hookNames.includes(only)) throw new HookPointError(only);
-  const scan = await scanHooks(root, only, config === undefined ? readProjectConfig(root, { requireCompatibleRules: true }) : config);
-  if (scan.problems.length) throw new HookExtensionError(scan.problems);
+  const scan = await scanHooks(root, only, config);
+  for (const warning of scan.problems.filter(problem => !isExtensionError(problem))) reportDiagnostic(extensionDiagnostic(warning));
+  if (!scan.valid) throw new HookExtensionError(scan.problems.filter(isExtensionError));
   return scan;
 }
 
 /** One check of the enabled extension set, reported identically by `config check` and `extensions check`. */
-export async function checkExtensions(root: string, config: HookConfig) {
-  const { problems, checked, namespaces } = await scanHooks(root, undefined, config);
-  return { problems, checked, namespaces };
+export async function checkExtensions(root: string, config?: HookConfig) {
+  const { problems, checked, namespaces, conflicts, valid } = await scanHooks(root, undefined, config);
+  return { problems, checked, namespaces, conflicts, valid };
 }
 
 export function renderHook(sections: readonly HookSection[]) {
@@ -109,7 +93,7 @@ export async function readOutputHook(root: string, point: 'archive.after' | 'bui
 }
 
 export function describeHooks({ extensions, sections, problems }: Awaited<ReturnType<typeof scanHooks>>) {
-  const invalid = new Set(problems.map(problem => problem.extension));
+  const invalid = new Set(problems.filter(isExtensionError).map(problem => problem.extension));
   return {
     extensions,
     points: hookPoints.map(({ name, guarantee, delivery, location }) => ({

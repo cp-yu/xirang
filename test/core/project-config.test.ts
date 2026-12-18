@@ -689,8 +689,10 @@ hooks:
         fs.mkdirSync(configDir, { recursive: true });
         const file = path.join(configDir, 'config.yaml');
         fs.writeFileSync(file, source);
-        expect(() => readProjectConfig(tempDir)).toThrow(file);
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining(file));
+        expect(() => readProjectConfig(tempDir)).toThrow(expect.objectContaining({
+          message: expect.stringContaining(file), issues: [expect.objectContaining({ path: file, level: 'error' })],
+        }));
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
       });
     });
 
