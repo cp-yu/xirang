@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 让模型作者在各抽象层级表达完整、协调的长期意图，按功能行为推演并以具体案例澄清边界。
+- [x] G1: 让模型作者在各抽象层级表达完整、协调的长期意图，按功能行为推演并以具体案例澄清边界。
   - Contract: `project.root` / Section "保持稳定成功标准"
   - Contract: `project.root` / Section "CLI 与运行时 Agent 的分工"
   - Contract: `semantic-model` / Section "完整表达项目语义"
@@ -38,7 +38,7 @@
   - Contract: `project-config-loading` / Section "Key Acceptance Cases"
   - Verify: 按设计中的建模对照核实主次、复用和确认细节；现行入口不再要求穷尽兄弟、固定遍历、单独精简、四区格式或从其他规则唯一推出案例。保留本项目 Perspective、Build 制品依赖及既有授权。
 
-- [ ] G2: 让使用者按稳定身份复用模型语义，能直接定位受影响的引用方和未解决的删除依赖。
+- [x] G2: 让使用者按稳定身份复用模型语义，能直接定位受影响的引用方和未解决的删除依赖。
   - Contract: `semantic-model` / Section "正文中的 Element 引用"
   - Contract: `semantic-validation` / Section "完整目标中的引用闭包"
   - Contract: `arch-impact` / Section "Scope and Non-goals"
@@ -50,7 +50,7 @@
   - Contract: `semantic-validation` / Section "Key Acceptance Cases"
   - Verify: 对照不同模型状态下的查询、删除规划与校验，核对同批新增、残留、去重、分层归属和普通链接，关系路径及文件移动不影响引用结果。
 
-- [ ] G3: 统一通用契约校验，保证重写及决策记录兼容时不损失用户数据或漏检真实冲突。
+- [x] G3: 统一通用契约校验，保证重写及决策记录兼容时不损失用户数据或漏检真实冲突。
   - Contract: `semantic-model` / Section "用户元数据"
   - Contract: `element-kind` / Section "业务规格 Contract 格式声明"
   - Contract: `element-kind` / Section "Element Kind 声明"
@@ -69,7 +69,7 @@
   - Contract: `validation-commands` / Section "Key Acceptance Cases"
   - Verify: 旧格式字段不再投影或触发业务专用诊断；通用校验与严格移除不放宽。对照声明、仅改正文、Kind 和旧记录的写入前后值、基准、漂移及失败恢复，排除假变化和静默丢失。
 
-- [ ] G4: 从探索到计划保留改进价值、约定方案、适用范围和验证依据，区分本次决定与长期约束。
+- [x] G4: 从探索到计划保留改进价值、约定方案、适用范围和验证依据，区分本次决定与长期约束。
   - Contract: `semantic-objects` / Section "语义对象维度组织"
   - Contract: `semantic-delta` / Section "唯一确定目标模型"
   - Contract: `change` / Section "以 Delta 为规范依据"
@@ -113,7 +113,7 @@
   - Contract: `explore-role` / Section "形成有依据的设计判断"
   - Verify: 核实不同适用范围、冲突及空差量下的交接，计划不再只作辅助，不以差量自动裁决。已确认结构、示例和现行分工齐全，提案不再维护来源清单，设计不再要求关键路径分类。
 
-- [ ] G5: 让两条路径使用同一任务声明、交付引用和处置规则，贯通校验、进度与归档。
+- [x] G5: 让两条路径使用同一任务声明、交付引用和处置规则，贯通校验、进度与归档。
   - Contract: `tasks-document` / Section "Tasks 安排执行与验证"
   - Contract: `tasks-document` / Section "任务粒度对齐规范容器"
   - Contract: `tasks-document` / Section "Checks 按可观察行为组织"
@@ -134,7 +134,7 @@
   - Contract: `quality-aware-instructions` / Section "Key Acceptance Cases"
   - Verify: 对照无目标、缺文件、仅修正、有目标和跳过历史在各入口的结果；形成标记不再决定布局，计划引用不冒充 Section 覆盖，归档授权、原件和放弃边界保持。
 
-- [ ] G6: 让统一的制品依赖和就绪查询反映先确定方案、再形成模型差量和任务的顺序。
+- [x] G6: 让统一的制品依赖和就绪查询反映先确定方案、再形成模型差量和任务的顺序。
   - Contract: `candidate` / Section "Candidate 统一表达目标模型"
   - Contract: `change-formation` / Section "产出适用的完整 Change Plan"
   - Contract: `change-formation` / Section "形成可进入实现的 Change"
@@ -148,7 +148,7 @@
   - Contract: `change-creation` / Section "Change Creation"
   - Verify: 不再把创建能力或制品集合当作独立 Change 组成，创建边界、Candidate 来源、定义检查和只读预览均保留。仅有提案不再放行差量，空差量与缺失可区分，旧元数据不再选择依赖。
 
-- [ ] G7: 使 Propose 与 Snack 从各自起点识别真实影响并交付同样完整的 Change。
+- [x] G7: 使 Propose 与 Snack 从各自起点识别真实影响并交付同样完整的 Change。
   - Contract: `propose` / Section "编写完整 Semantic Delta"
   - Contract: `propose` / Section "编写完整 Change Plan"
   - Contract: `propose` / Section "遵循共享 Contract 语义"
@@ -190,7 +190,7 @@
   - Contract: `snack-role` / Section "限定 Change 写入范围"
   - Verify: 对照新建、局部修订、已完成和部分完成的实现，核实空差量与普通目标能组合，错误或遗漏在交接时可见；不再拆开维护来源清单，不靠推断标记延期裁决，不为既有实现补造工作。
 
-- [ ] G8: 让实施者从约定方案定位并履行全部适用承诺，按实际成果与风险取得证据。
+- [x] G8: 让实施者从约定方案定位并履行全部适用承诺，按实际成果与风险取得证据。
   - Contract: `change-realization` / Section "保持实现与模型一致"
   - Contract: `change-implementation` / Section "实现并独立验证目标状态"
   - Contract: `apply` / Section "以 Expected Semantic Model 为目标"
@@ -220,7 +220,7 @@
   - Contract: `agent-prompt-guidance` / Section "Key Acceptance Cases"
   - Verify: 确认改进及组合效果、未变依赖、授权、暂缺证据和恢复后的实际完成情况。无目标及全勾选均不能掩盖缺口；不再按关键路径分类或强制统一的外部观察、夹具来源和实地验证方式。
 
-- [ ] G9: 让委派、独立评价、纠偏与保留优化按真实受审对象、累计影响和证据推进。
+- [x] G9: 让委派、独立评价、纠偏与保留优化按真实受审对象、累计影响和证据推进。
   - Contract: `apply-quality-integration` / Section "Business Logic"
   - Contract: `apply-quality-integration` / Section "Edge Cases and Exception Handling"
   - Contract: `apply-quality-integration` / Section "Key Acceptance Cases"
@@ -255,7 +255,7 @@
   - Contract: `agent-prompt-guidance` / Section "按处置对象读取复审指导"
   - Verify: 核对无实施目标分组、按完成编号早审、分组后跨提交集成失效、复发与两类复审。分组不再要求 G 编号，关键路径不再单独触发复审，跳过项历史不重查；已确认偏差和优化引入的回归均有处置。
 
-- [ ] G10: 使安装、更新及恢复后的工作面交付一致、可达的指导，并对齐本项目常驻 Change 条目。
+- [x] G10: 使安装、更新及恢复后的工作面交付一致、可达的指导，并对齐本项目常驻 Change 条目。
   - Contract: `agent-workbench-projection` / Section "Business Logic"
   - Contract: `agent-workbench-projection` / Section "指导源文件与组装"
   - Contract: `references-home` / Section "Business Logic"
