@@ -1,0 +1,150 @@
+{
+  "baseline": {
+    "baseCommit": "e1a8b5088148cc4430d17a865cec6a69de4e1bf8",
+    "branchName": "enduring-model-authoring",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "enduring-model-authoring",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "enduring-model-authoring",
+        "changeInstanceId": "872c226f-6f06-42ec-a345-b2a444f53a92",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "e1a8b5088148cc4430d17a865cec6a69de4e1bf8",
+          "branchName": "enduring-model-authoring",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "4047d87424393a7fd9ae111bd6917fcedf6cf795",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "check-4047d8742/test-4047",
+              "commit": "4047d87424393a7fd9ae111bd6917fcedf6cf795",
+              "description": "pnpm test in implementation checkout (Linux); pnpm lint also passed."
+            },
+            {
+              "path": "check-4047d8742/final-preview",
+              "commit": "4047d87424393a7fd9ae111bd6917fcedf6cf795",
+              "description": "Built CLI strict preview with exactly the committed Change and implementation."
+            }
+          ],
+          "gaps": [
+            "G11 尚未取得用户指定的评测模型，未执行新旧 Propose 和 Apply 的实际行为、成本及迁移对照，不以指导投影或 CLI 结果代替。",
+            "仅在 Linux 实际运行；Windows 专属测试跳过。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "按长期职责组织模型",
+            "completeness": "G1 的指导已覆盖层级内可独立判断、按实际职责细化、规则与案例共同表达结果。实际入口见 .pi/skills/xirang-build/SKILL.md:18-26、xirang-explore/SKILL.md:20-34、xirang-propose/SKILL.md:22-30、xirang-snack/SKILL.md:18-24（后三者同在 .pi/skills）；.xirang/references/explore/return.md:6-12 覆盖返回路径。是否能降低理解成本尚待 G11。",
+            "correctness": "从 .xirang/references/model/authoring.md:4-84、.xirang/references/model/business-specification.md:4-22 到 .xirang/references/build/authoring.md:20-34、.xirang/references/build/review.md:11-16，按语义选择业务指导，不靠 Kind 格式或四个标题决定。src/core/model/validator.ts:225-264,296-319 保留契约策略、标题与案例重名检查。通用正文校验有入口差异，见下。",
+            "coherence": "符合 proposal.md 此目标及 authoring-conventions「整体与局部」。G3 对 semantic-validation「通用契约结构」的“保留 Section 自身正文、规范关键词、标题和同一 Section 内案例名唯一性等通用检查”有两种读法。若限于保留原检查的入口，专门的 Contract 校验及有变化的 Section 确有此检查；若要求 candidate-commands「Business Logic」所称“规范表示与完整语义闭包”也涵盖该项，Candidate 交付 digest 前有缺口。validation-commands「Business Logic」明确未改旧 Section 缺词不阻塞 Change，不能直接把它改成所有 Change 的全局门禁。",
+            "risk": "构建者可将只有标题、没有正文的必需契约当作已通过 Candidate 校验。这里确认的是校验结果差异，未尝试提升，也不将所有未变化正文判为这次的回归。",
+            "evidence": "在 Exchange 1/empty 中以 contract: required、唯一的空 Section S 调用 candidate validate --json，成功并返回 1f30c8f0…；同样空正文的 Formal 上 arch validate 成功，validate --contracts 报 Section text cannot be empty（1/contract-check.log）。src/core/candidate/validator.ts:390-404 和 src/core/model/formal-state.ts:77-92 走通用模型检查，而 src/core/validation/validator.ts:90-111、src/core/change-compiler.ts:234-254 另查正文。test/core/model/contract-validation.test.ts:78-104,148-181 关于标题、案例和策略的结果不能证明空正文会被 Candidate 拒绝。",
+            "recommendation": "保留新的作者入口。请先核定 G3 的正文检查适用面，再决定是否补 Candidate 校验；若仅要求原有入口，明确说明边界，不增加无关旧 Section 的阻塞。"
+          },
+          {
+            "target": "让语义复用可追查",
+            "completeness": "G2 的正文识别、按位置归组的反查和存续来源的删除分析已贯通（src/core/model/element-references.ts:23-83、src/commands/arch/impact.ts:121-145,290-300、src/commands/arch/plan-remove.ts:54-66,96-124）。G3 的旧 Record 兼容区分退役字段和仍有效字段（src/core/record/document.ts:96-118、src/core/record/baseline.ts:59-89），但保留用户原值的目标未达成。",
+            "correctness": "阻塞：仅修改已存在 Element 的一个 Section 后，同一 identity 的用户字段被无警告改值。实测 credit: 123456789012345.68 写成 123456789012345.69，stamp: 1735689600.123456789 写成 1735689600.1234567，source_time: !!timestamp 2025-01-01T00:00:00.123456Z 写成 …00.123Z；owner、9007199254740993 的整数 ticket 保留。不是空格或引号差异。src/core/model/frontmatter.ts:27-54 解析后重新输出 YAML，intAsBigInt 保护整数，浮点和时间经过有限精度的值再序列化。src/core/model/sync-writer.ts:87-108 使用此结果；src/core/change-sync.ts:59-65,87-99 对语义和已准备字节的校验无法发现准备阶段已丢失的用户值。",
+            "coherence": "违背 proposal.md 此目标“原值不因写回丢失”、design.md「让框架语义与存储各守边界」、tasks.md G3、semantic-model「用户元数据」及 change-sync「Business Logic」「Key Acceptance Cases / 保留原元数据」。不参与语义比较不意味着允许按 JavaScript 数值或时间精度重写用户数据。",
+            "risk": "成功同步或归档即可悄悄改变金额和精细时间，普通并发检测或失败回滚不会触发。同一保留函数也用于 Kind 及本地 Delta 写回（src/core/expected-model-writeback.ts:175-188），有同类风险；我直接复现的是正式 Element 单独改 Section 的路径。",
+            "evidence": "从项目根运行 node .xirang/exchange/enduring-model-authoring/1/sync-probe.mjs，使用本提交构建的 prepareChangeSync 和 applyPreparedChangeSync 在隔离项目实际落盘；1/sync-probe.log 含前后值和 cleanupWarnings: []。test/integration/sync-workflow.test.ts:66-127 涵盖普通值、大整数、别名、二进制和写入保护，但同样会放过上述精度损失。另核过 test/core/model/element-references.test.ts:26-112、test/commands/arch-impact.test.ts:63-101、test/commands/arch-plan-remove.test.ts:52-95、test/integration/record-workflow.test.ts:456-497；这些证据支持引用定位及旧格式窄兼容，不能代替保值验证。",
+            "recommendation": "优先修复再交付。保留用户标量的原始精度及标签，包括嵌套值和别名，不从已舍入的 JS 值恢复；不能安全保留时不要覆盖原件。为只改 Section 时的高精度值增加落盘回归测试，并复核共享写回路径、并发与失败撤回。"
+          },
+          {
+            "target": "把本次改进讲清并落实到计划",
+            "completeness": "G4 已把是否值得、缩小范围和替代方案带入探索，再把理由、确认状态和适用范围带入计划。.pi/skills/xirang-explore/SKILL.md:39-71、.xirang/references/explore/summary.md:6-14 及 .xirang/references/records/use.md:4-18,32-39、write.md:8-21、compile.md:4-15 串起这条路径。",
+            "correctness": "实际交付的 .xirang/references/artifacts/proposal.md:21-43 组织用户可读的改进、边界及影响；.xirang/references/artifacts/design.md:22-44 把相关身份、权衡和验证放到方案旁。.pi/skills/xirang-propose/SKILL.md:48-71,78-99 与 .xirang/references/propose/drafting.md:14-45、closing.md:6-21、revision.md:12-28 要求对照确认来源、现状和目标后再收尾，修订保留仍有效的决定。无需为一次性重构伪造长期规则。",
+            "coherence": "符合 design.md「把决策变成可交付的计划」、design-document「Design 记录决策与策略」和 proposal.md 的本次要求与长期承诺分工。记录是来源，不要求实施者从第三份规格中找回方案漏项。项目特有的分解角度在 .pi/skills/xirang-project-decomposition/SKILL.md:6-28，未作为普遍业务格式重新引入。",
+            "risk": "实际起草可能把临时方案固化为永久约束，或在模型不变时漏掉一次性验证。指引可达不等于 Agent 能正确裁决；尚不能证明提案单独可理解、方案更易定位且没有增加返工。",
+            "evidence": "已阅读新安装工作面并与受管输出比较，独立严格预览也通过。这证明入口、制品协议与该 Change 的确定性状态，不足以检验 G11 所需的相同输入下真实 Propose 产物、裁决和检索成本。",
+            "recommendation": "保留该分工；按 G11 对照实际起草和后续使用，特别追踪一个决定同时含本次范围与长期要求的情形。"
+          },
+          {
+            "target": "统一两条形成路径和任务依据",
+            "completeness": "G5–G7 的依赖、形成路径和清单布局已统一。definitions/change-artifacts.yaml:1-21、src/core/artifact-graph/definition.ts:45-72 确立 proposal → design → semantic-delta → tasks；.pi/skills/xirang-snack/SKILL.md:26-62、.xirang/references/snack/reconcile.md:4-42 要求对照完整意图，暴露未完成工作，不为已完成实现虚构任务。",
+            "correctness": "显式无目标、附加修正、缺文件和只有修正不再等价；见 .xirang/references/artifacts/tasks.md:23-75、src/core/parsers/task-structure.ts:180-244、src/core/list.ts:132-157。src/core/archive.ts:318-347 与 .pi/skills/xirang-archive-change/SKILL.md:24-38 区分授权归档和输入就绪。发现 status 与 validate 对未跳过项引用失效的判断不同。",
+            "coherence": "待确认的边界：quality-aware-instructions「Business Logic」要求“已有任务清单不合法或无法可靠读取时，返回 blocked 和具体缺口”；tasks-document「任务与处置」规定“待办和已完成项的 Contract 引用须能定位到当前或目标模型的 Section”。按此合读，无效的活动引用不应 ready。若 status-command「Business Logic」的“结构非法时报告缺口”意在把该状态限定为文件及语法检查，则现实现符合这一窄读法，引用目标由 validate 和委派核查。design.md「统一目标声明并分离三种判断」要求无目标仍查修正，未明确是否仅查语法。",
+            "risk": "按较宽读法，Apply 会收到无缺口的可用输入，随后才发现修正所依赖的 Section 无法定位。没有证据表明 validate 或委派也放过该错误；此处不建议将 status 扩成归档否决权。",
+            "evidence": "隔离项目中完整制品、空 Delta、## Goals: none 加待办 R1 引用 a / Does not exist，status --change none --json 返回 ready、gaps: []、remaining: 1；validate --change none --json 报 tasks.md:6 unknown-goal-contract（1/contract-check.log）。src/commands/artifact-workflow.ts:61-80 未传模型查询，src/core/parsers/task-structure.ts:132-146 仅有查询时查所指对象；对照 src/commands/validate.ts:316-332、src/core/quality/review-tasks.ts:45-65。test/commands/artifact-workflow.test.ts:87-141 的结构验证不能检出这种提前放行。",
+            "recommendation": "明确 status 的合法性范围。若活动引用属于就绪条件，复用现有查询并区分跳过历史；若只要求结构检查，应明确此限制和 Apply 在依赖任务引用前如何确认。"
+          },
+          {
+            "target": "按成果实施与独立评价",
+            "completeness": "G8–G10 的常规实施、直接委派、独立角色、按改进名分组、按完成 G 编号早审以及两类复审均有入口。src/core/quality/command-schema.ts:13-29,46-57、src/core/quality/review-tasks.ts:12-66 与 .pi/agents/xirang-reviewer.md:14-26,65-115、.pi/agents/xirang-optimizer.md:16-24,62-78 相互配合。G8/G10 在新上下文直接恢复处理已有意见时有缺口；G11 未完成。",
+            "correctness": "新上下文已有交回的意见，无需再委派时，.pi/skills/xirang-apply-change/SKILL.md:32-37,49-53 要求从首个未完成步骤继续，按用途直接读 quality/review-findings.md。该文件 .xirang/references/quality/review-findings.md:4-12,22-24 在第 6 行就要求用 Guarantee check 确定追查深度、必补证据；到修正时才转向 apply/implementation.md，再委派才转向 quality/review.md。若仅须裁定证据是否足够，两个入口都可能不经过。相比之下 .xirang/references/apply/implementation.md:4-10 和 .xirang/references/quality/review.md:4-8 在正常实施和直接委派前均有共享读取触发。",
+            "coherence": "这与 agent-prompt-guidance「从契约出发的行为检查」所要求的“以同一共享触发”以及“直接从审查恢复也可读取”、apply-workflow「准备与恢复」、skill-generation「阶段指导渐进开放」和 design.md「工作面与交付」不完全一致。问题是第一次使用前没有可循的加载路径，不是要求把规则复制到 common。",
+            "risk": "直接恢复的主 Agent 可能在没有统一取证标准时先行裁定缺证和修正范围。已确认指导路径缺口，未观测真实 Agent 必然误判。另一个独立证据缺口是 G11：仅靠命令与文本无法排除漏掉第四个受影响入口、重复检索或为减少篇幅牺牲验证。",
+            "evidence": "安装后逐入口核读。rg -n 'implementation/coding\\.md|coding-entry' .pi/skills/xirang-{common,apply-change}/SKILL.md .xirang/references/{quality/review-findings,testing/test-quality}.md 无匹配；.xirang/references/testing/test-quality.md:4-6 引用却不定义该检查，唯一正文在 .xirang/references/implementation/coding.md:2-12。test/core/templates/apply-change.test.ts:32-40 的直接委派及复发路径不能证明直接处理返回意见可达。test/integration/workspace-baseline.test.ts:285-302,365-395 支持无 G 分组及早审判别；.xirang/references/quality/review.md:10-20、optimization.md:6-14、review-findings.md:14-24、reassessment.md:4-8、opt-reassessment.md:4-8 区分评价和复审。",
+            "recommendation": "在处理意见首次依赖检查前复用共享读取触发，并确保仅判证据、无需编辑代码也能取得标准。人工沿新安装的恢复路径复核即可，不建议增加措辞断言。评测模型确定后另补 G11。"
+          }
+        ],
+        "overall": {
+          "assessment": "审查 e1a8b5088 至 4047d8742，按 proposal.md 五项改进及组合结果评价。G1–G10 已勾选但 G3 有可复现的用户数据损失，G8/G10 恢复处理意见缺共享入口；另有 Candidate 正文及 status 引用两个范围问题。G11 明确未勾选。委派无关联意见，Quality 历史无先前已导入评价可比较。计划、长期语义、任务和独立审查在常规路径已有清晰分工，不能由此推出关键目标“用更少注意力作出正确判断”已实现。独立运行 validate --change enduring-model-authoring --strict --preview --json 通过，与提交登记的 check-4047d8742/final-preview 一致。核对同提交 check-4047d8742/test-4047:175-176,1477-1478，Linux 1538 + 1326 项通过，2 项跳过；未独立重跑全套，无 Windows/macOS 实机结论。另在 Exchange 空格路径实际 setup（pi 与 none）并 update，受管 references 与独立角色和提交一致，退役的受管 external-systems 文件删除、用户同名文件在 --force 下保留；src/core/hooks/registry.ts:36-47 与 .xirang/references/snack/reconcile.md:28-36、.xirang/references/apply/output.md:4-16 的收尾位置一致。这些验证可证确定性行为和指导交付，无法证明真实协作效果。",
+          "recommendation": "暂不宣布完成。先阻止用户值损失并针对共享写回路径复审，再补直接恢复处理意见的加载路径；分别确认两个校验边界，避免顺带扩大旧模型或归档门禁。按 design.md「Verification / 组合与一次性行为对照」、tasks.md G11 和 project.root「CLI 与运行时 Agent 的分工」，取得用户指定评测模型后，以 8d5245ae6 的原始输入、相同正式模型及未参与讨论的迁移案例，在隔离环境比较新旧 Propose 和 Apply 的产物、遗漏、裁决、检索、Token、耗时、返工与用户注意力。保留轨迹和不可比项；目前只能判为效果未验证，不能以预览或安装成功代替。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "enduring-model-authoring",
+        "changeInstanceId": "872c226f-6f06-42ec-a345-b2a444f53a92",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "e1a8b5088148cc4430d17a865cec6a69de4e1bf8",
+          "branchName": "enduring-model-authoring",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "72b5ecaf70f4724370f58af2a24cb9262a3f09e0",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "g11/results.md",
+              "commit": "4047d87424393a7fd9ae111bd6917fcedf6cf795",
+              "description": "llmgw/gpt-6.2-sol:high 两个案例八个独立运行，方法、结果和局限。同目录各子目录含实际制品、工具轨迹与用量；只按需读取，非复审后的另一次运行。"
+            },
+            {
+              "path": "g11/rr/test.log",
+              "commit": "72b5ecaf70f4724370f58af2a24cb9262a3f09e0",
+              "description": "修正后提交上 pnpm test 结果；同目录 lint.log 和原复现脚本重跑 result。"
+            }
+          ],
+          "gaps": [
+            "实际环境为 Linux，两项 Windows 专属用例跳过。G11 每格一次；原案例止于实施准备，未做真实归档或评测人类阅读时间。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "用户元数据精度、审查恢复入口与行为证据补齐",
+          "basis": "针对委派 1 复审 4ff294900 与 5b3219960 的两项修正，包括用户字段原值、落盘与回退、别名、微调及直接恢复首次读取。核对 G11 在 72b5ecaf7 的证据和结论可支持的范围。另核对 Candidate 正文检查与 status 引用检查是否违背本次保留原有通用检查和结构就绪职责的边界：未新增 Candidate 正文门禁、status 不查模型引用存在性，存在性仍在 validate、微调与受审快照检查。若发现偏差请给出具体依据。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "复核委派 1 所审 4047d87424393a7fd9ae111bd6917fcedf6cf795 至 72b5ecaf70f4724370f58af2a24cb9262a3f09e0。确认 R1、R2 修复了原问题；两项校验边界没有越出本次约定。G11 已取得实际行为对照，不能把完成评测理解成证实了整体效率提升。\n\nR1（tasks.md:277–279；semantic-model「用户元数据」、change-sync「Business Logic」「Key Acceptance Cases / 保留原元数据」）。4ff294900 在共享保留函数处理根因：src/core/model/frontmatter.ts:26–65 保留原节点和别名目标，对整数、浮点、显式时间使用源标量而非舍入后的 JS 值。正式写回按类型与身份取原单元（src/core/model/sync-writer.ts:87–109），微调沿用原 Delta 而非投影中的用户字段（src/core/expected-model-writeback.ts:147–150,175–204）。我用本次 Exchange 2/roundtrip.mjs 从隔离项目实际改 Section、微调、同步同批 Kind，逐个回读标量来源、标签与别名。123456789012345.68、1735689600.123456789、显式时间 .123456Z、带引号科学计数、整数及嵌套引用均保值，Formal、Kind 和 Delta 的不同 owner 未混用；写后模拟封存失败两原文件逐字节恢复，外部仅将 .123456Z 改成 .123457Z 也阻止旧准备结果覆盖，恢复后可重试（2/rt.log）。结合 src/core/change-sync.ts:68–100,110–130、test/integration/sync-workflow.test.ts:66–136、test/core/expected-model-writeback.test.ts:42–52，原先静默损失不再复现，无需依赖语义指纹证明用户值。\n\nR2（tasks.md:280–282；apply-workflow「准备与恢复」、agent-prompt-guidance「从契约出发的行为检查」、skill-generation「阶段指导渐进开放」）。5b3219960 在 guidance/references/quality/review-findings.md:4–10 复用 guidance/fragments.md:64–65 的共享入口。实际在 Exchange 新装 Pi，沿 .pi/skills/xirang-apply-change/SKILL.md:32–37,49–53 从首个未完成步骤直接处理已有意见，.xirang/references/quality/review-findings.md:4–8 在首次要求判断缺证和追查深度前已经指向 .xirang/references/implementation/coding.md:2–12，不必先编辑、再委派或重过实施步骤。三份新装文件与提交一致。这证实所需依据可达，不保证每次运行都照做。\n\n委派 1 的两个范围问题。design.md:17–23、G3 与 semantic-validation「通用契约结构」说“保留”通用正文与关键词检查，不是为全部 Candidate 新增正文门禁。candidate-commands「Business Logic」的“规范表示与完整语义闭包”若扩为所有正文检查，空 Section 会是缺口；但原通用入口没有这项，原四区空正文专检属于明确退役的业务格式。当前 Candidate 查完整结构、契约策略和引用（src/core/candidate/validator.ts:388–404、src/core/model/formal-state.ts:79–91、src/core/model/validator.ts:225–263,298–318）；契约专查与变动 Section 仍拒绝空正文（src/core/validation/validator.ts:90–109、src/core/change-compiler.ts:235–254）。同理，quality-aware-instructions「Business Logic」的“已有任务清单不合法”若含目标解析，失效引用应 blocked；结合 status-command「Business Logic」的“结构非法”、apply-workflow「准备与恢复」不得把 ready 当语义就绪、design.md:41–45 和 validation-commands「任务目标校验」，本次为结构就绪。src/commands/artifact-workflow.ts:56–77 与 src/core/parsers/task-structure.ts:131–143 保留结构校验，docs/cli.md:516 已说明范围；活动引用另由 src/commands/validate.ts:317–331、src/core/expected-model-writeback.ts:179–188、src/core/quality/review-tasks.ts:46–65 按相应模型或提交检查。隔离重跑仍见空正文 Candidate 返回 digest 而契约专查失败，Goals: none 加失效 R1 为 ready 而 validate 报 unknown-goal-contract（2/compare.log）；这两种差异不是本轮回归。\n\nG11（tasks.md:268–273、design.md:59–73、project.root「CLI 与运行时 Agent 的分工」）。核对 g11/protocol.txt、prepare.sh、八组 run.json、evidence.jsonl 的同组输入、模型、调用与用量，原始 98 行与 8d5245ae6 的 Record 相同，4bffe0002 与该稿模型树相同。复算 summary.py 与 summary.txt 一致。原案例新版将版本规则归在 project-tooling-configuration，归档入口只引用并约束其自身行为；旧版重跑也集中定义，不能将全部收益归给新版。两次 Apply 均找到证据读取、诊断及告警交接位置，未实施原案例。迁移案例新版把排序合并和本次依赖限制留给 Design，用 reservation 承担持久规则，查了未变 returns；我重跑 g11/check.mjs:1–22，两版各 430 组均通过。四次 Propose 都因缺宿主 definition 返工。g11/summary.txt:81–95 显示两例制品变短，但工具调用 136→201，含缓存 Token +39.3%，不含缓存 +20.3%，工具返回字符仅少 4%。新版历史案例有重复检索（g11/hbP/calls.txt:41–42,55–61）。试验实际针对 e1a8b5088 与 4047d8742；后续修正的写回及恢复处置不在这些路径，既有结论可限定复用，不能说是 HEAD 上八次新跑。核对 g11/rr/test.log:44,179–180,1214,1482–1483，修正后 Linux 2864 通过、2 跳过；独立严格预览成功。未核实 Windows 实机、真实人类理解耗时或完整归档效果。",
+          "recommendation": "接受 R1、R2，保留现有校验分工；本次复审未发现新的阻塞缺陷。可将 G11 认定为完成对照并得到有边界的结果，向用户同时披露两例承诺保留、制品缩小与实际调用和 Token 增长。每格一次，不宣称普遍节省注意力或检索成本；重复查询和宿主声明返工可另交 Opt 判断，不以省略验证换取数字改善。",
+          "subject": "用户元数据精度、审查恢复入口与行为证据补齐"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "整体审查和针对性复审已解决已证实的问题。两例观察到的额外开销集中在 Propose 交互，尚无能证明保留行为且收益明确的局部优化。"
+  }
+}

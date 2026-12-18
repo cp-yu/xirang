@@ -4,21 +4,17 @@ identity: proposal-document
 kind: element
 parent: change-plan
 title: Proposal Document
-definition: Proposal Document 是 Change Plan 中说明为何发起 Change 及其范围与影响面的文档。它帮助用户审查 Change 的动机与边界，不独立定义目标语义。
+definition: Proposal 是说明一次演进的价值、目标、边界及影响的计划文档，是用户判断是否符合意图、实施与审查识别改进目标的依据。
 ---
 
 ## Specification
 
 ### Section: Proposal 说明动机与范围
 
-proposal.md SHALL 说明为何发起 Change 及其范围与影响面。
+`proposal.md` SHALL 让未参与讨论的用户仅阅读本文件即可判断提议是否符合其意图。
 
-- **撰写 Proposal**
+- `## Why`：说明问题或机会，以及预期收益、为何选择该范围的重要取舍。
+- `## What Changes`：为每项改进提供可直接引用的清晰名称和预期成果，界定范围与重要排除项，用 **BREAKING** 标识破坏性变化。
+- `## Impact`：说明谁或什么受影响、影响如何。
 
-  - 形成 Change Plan
-  - proposal.md 记录 Change 的动机、范围与影响面
-
-- **Proposal 不定义目标语义**
-
-  - Change Plan 与 Semantic Delta 冲突
-  - 以 Semantic Delta 为准
+具体解决方案由 Design 承载，模型对象的实际变化由 Delta 表达。

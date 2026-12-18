@@ -47,13 +47,15 @@ Section 的划分以可独立演进的机制为依据。单项与批量校验 SH
 
 ### Section: 任务目标校验
 
-含 Goals 的 `tasks.md` SHALL 使用目标级布局：每个目标具有非空目标、一条或多条 Contract Section 引用、一条可观察验证方向及一个可更新的完成状态。多条引用以重复的 ``- Contract: `<identity>` / Section "<title>"`` 行表达，`- Verify:` 仍为一条。待办和已完成任务的每条引用所指的 Element identity 与 Section 须存在于目标或 Formal Contract，任一条不存在即报错；只有一条引用的目标照常有效。不要求路径式锚点、Acceptance Case 或一对一 Check。校验不要求预列文件、命令、测试动作或证据，不从文件清单推测冲突，也不从目标排列推断用户顺序或技术依赖。用户指定的顺序由 Propose 与 Apply 对照确认来源及 Plan 审查。不符合上述目标级格式的任务内容 SHALL 报错。
+存在 `tasks.md` 时，CLI SHALL 按 [Tasks](element:tasks-document) 的布局检查目标声明、引用、处置与验证方向。`## Goals` 后至少一个实施目标，或独立声明 `## Goals: none`。二者互斥。任一布局均可附加非空修正组；空 Goals、仅修正或缺少目标声明均不合法，不从形成路径推断。
+
+实施目标有具体描述、一项或多项交付对象引用、恰一条非空 Verify。Proposal、Design 与 Contract 可重复或组合。计划引用逐条检查非空，不解析提案或设计匹配名称；语义由 Agent 核实。Contract 使用 ``- Contract: `<identity>` / Section "<title>"``，未跳过项的每条 Contract 引用均须解析到目标或正式模型的相应 Section。校验不要求文件、命令、案例锚点或逐项 Check，不从排列推断执行次序。
 
 CLI SHALL 按任务与处置规则校验整份文件的分组、编号、描述、字段、层级和状态，修正的引用和 Verify 分别可选，有引用时同样校验。跳过的目标和修正保留原字段和 Skip 原因，仍检查字段结构、必填性及引用语法，引用不查所指 Section 是否存在，也不用于覆盖。无编号的分类修正、过深嵌套、关闭父项含待办、缺非空 Skip 且不能继承均定位报错，不兼容、不跳过或迁移。父项跳过时子项可继承；CLI 不推断授权、实际完成或证据。合法待办不报格式错误。修正与子项不补足目标的覆盖义务。
 
-只有明确标记 `formation: implementation-first` 的 Change 才可使用仅含 `## Required Corrections` 的任务文件，须有至少一项合法修正。仍校验修正、子项、状态和所附字段；该布局无目标覆盖义务，不产生未引用 Section 或已移除 Element 的警告。空的 Goals 分组不属于此布局。
+声明 `## Goals: none` 时仍独立检查修正，不产生未引用 Section 或被移除 Element 的覆盖警告。
 
-有 Goals 分组时，校验 SHALL 以本 Change Semantic Delta 的 Section 条目与全部未跳过目标的引用做显式比对。只有这些引用可用于目标覆盖：
+有实际实施目标时，校验 SHALL 以本 Change Semantic Delta 的 Section 条目与全部未跳过目标的 Contract 引用做显式比对。只有这些引用可用于目标覆盖：
 
 - ADDED、MODIFIED 或 REMOVED Section 缺少有效目标引用时，逐条报 WARNING，写明 Element identity 与 Section 标题。
 - Element Declaration 为 REMOVED、该 Element 在 Formal 模型中有 Contract，且没有有效目标引用其任一 Formal Section 时，只报一条 WARNING，写明该 Element；被移除 Element 没有 Contract 时不报。Delta 同时声明移除该 Element 的 Section 时，覆盖仍按整个 Element 判断，不额外报 Section WARNING。
@@ -156,21 +158,21 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 Formal 模型中有 S1、S2�
 
 #### Acceptance Case: 没有 tasks.md 不检查覆盖
 
-Snack 形成的 Change 没有 `tasks.md`，Delta 修改了 `A` 的 S1：校验不报未被引用的 WARNING。
+形成中的 Change 尚无 `tasks.md`，Delta 修改了 `A` 的 S1：校验不报未被引用的 WARNING。
 
-#### Acceptance Case: 仅跟踪修正的校验
+#### Acceptance Case: 无目标与独立修正
 
-已标记为 `implementation-first` 的 Change 修改 A 的 S1 并移除有 Contract 的 B，任务文件只含 `## Required Corrections` 及合法的 R1、R2。无其他问题时 `--strict` 校验通过，不产生两种目标覆盖警告。去掉形成标记、只留空修正标题、前置空的 Goals 或给待办 R1 添加不存在的 Section 引用，分别报错。改为有 G1 的目标级布局时，仍检查 G1 的覆盖。
+修改 A 的 S1 并移除有 Contract 的 B，任务文件为 `## Goals: none` 加合法 R1、R2。无其他问题时 `--strict` 通过，无目标覆盖警告。删去声明、只留空修正标题、前置空 Goals 或为待办 R1 引用不存在的 Section，分别报错。改列 G1 时实际检查覆盖。
 
 #### Acceptance Case: 历史引用与当前覆盖
 
-用户取消配置导出，新增的「配置导出」Section 随修订撤掉。G2 为 `[-]`，保留原引用、Verify 与 Skip，仍合法。跳过的 R1 保留同一引用也合法。引用的 identity 语法非法，或 G2 没有 Contract、Verify 或必要的原因，分别报错。改为待办或已完成并去掉 Skip，仍引用不存在的 Section，报引用错误。
+用户取消配置导出，新增的「配置导出」Section 随修订撤掉。G2 为 `[-]`，保留原引用、Verify 与 Skip，仍合法。跳过的 R1 保留同一引用也合法。引用的 identity 语法非法，或 G2 缺少全部引用、Verify 或必要的原因，分别报错。改为待办或已完成并去掉 Skip，仍引用不存在的 Section，报引用错误。
 
 若另一项仍需交付的 S2 只被已跳过的 G2 引用，报告 S2 的覆盖警告；已移除且有正式 Contract 的 B 也仅被跳过目标引用时，仍对 B 报一次警告。另有未跳过的目标提供相应引用后，警告消失。
 
 #### Acceptance Case: 微调与任务引用
 
-当前 Delta 另有有效修改。编辑目标时撤掉仅由已跳过 G2 引用的新增 Section，其他内容均合法，写回成功，G2 的依据原样保留。同一初始内容中 G2 仍为待办或已完成时，写回因引用失效被拒绝，原 Delta 不变。换为仅含合法 R1 的已标记 Snack，不因缺少 Goals 拒绝写回。
+当前 Delta 另有有效修改。编辑目标时撤掉仅由已跳过 G2 引用的新增 Section，其他内容均合法，写回成功，G2 的依据原样保留。同一初始内容中 G2 仍为待办或已完成时，写回因引用失效被拒绝，原 Delta 不变。换为明确无实施目标且跟踪合法 R1 的 Change，允许写回。
 
 #### Acceptance Case: 结构声明与目标不一致
 
@@ -186,7 +188,7 @@ Snack 形成的 Change 没有 `tasks.md`，Delta 修改了 `A` 的 S1：校验�
 
 #### Acceptance Case: 单项校验成功与大段正文
 
-合法业务规格的 Business Logic 超过 500 字符，其他结构、正文与案例均有效。单查与批量都不因长度输出 INFO 或拆分建议。普通单查退出 0 且两条流为空，JSON 单查只返回 `{"success":true}`。删除必填区仍报结构错误。
+合法业务规格的 Business Logic 超过 500 字符，其他结构、正文与案例均有效。单查与批量都不因长度输出 INFO 或拆分建议。普通单查退出 0 且两条流为空，JSON 单查只返回 `{"success":true}`。仅将 Business Logic 改为自定标题仍通过；清空 Section 自身正文则报结构错误。
 
 #### Acceptance Case: 批量统计与发现失败
 
@@ -199,3 +201,7 @@ Snack 形成的 Change 没有 `tasks.md`，Delta 修改了 `A` 的 S1：校验�
 #### Acceptance Case: 仅跳过目标引用
 
 只有已跳过的 G1 引用了目标 Section，另有一项 Required Correction 引用它。普通和严格模式均说明没有未跳过目标覆盖并指向承诺与跳过决定；仅此警告时普通模式退出 0，严格模式退出 1，JSON 的 success 分别为 true、false。
+
+#### Acceptance Case: 引用核对的职责
+
+G1 只引用 Proposal「消除重复判定」或只引用 Design「共享判定」，均有一条 Verify，格式通过。增加一条非空的另一方案名，即使写错也不做文本匹配；空白引用、只有 Verify、两条 Verify 或另附失效的当前 Contract 引用均失败。R1 可无字段、仅有引用、仅有一条 Verify 或两者都有。

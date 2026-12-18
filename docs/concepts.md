@@ -15,7 +15,7 @@ brownfield-first        — works with existing codebases, not just greenfield
 
 ### Why These Principles Matter
 
-**Fluid not rigid.** Traditional spec systems lock you into phases: first you plan, then you implement, then you're done. Xirang is more flexible — you can create artifacts in any order that makes sense for your work.
+**Fluid not rigid.** You can start with an idea or an existing implementation and revisit earlier decisions as you learn. Both paths produce the same Change artifacts.
 
 **Iterative not waterfall.** Requirements change. Understanding deepens. What seemed like a good approach at the start might not hold up after you see the codebase. Xirang embraces this reality.
 
@@ -34,14 +34,16 @@ Xirang has one persisted Semantic Model in four partitions:
 │   ├── elements/       # Element Declarations with their Contracts
 │   ├── relationships/  # Typed semantic relationships
 │   └── views/          # Authored views
-└── changes/            # Proposed Semantic Deltas and scaffolding
+└── changes/            # Change Plans and Semantic Deltas
 ```
 
 LikeC4 is generated from the complete model into `.xirang/.cache-likec4/` for visualization only and is never a persistence authority. The four partitions together express the current authorized human intent. Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
 
 Every model contains one Project Root. Each element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Specification` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each element has at most one Contract.
 
-Business-specification Elements use an Element Kind with `contract: required` and `contractFormat: business-specification`. Their Contracts require four non-empty Sections with exact English titles, independently of prose language: `Scope and Non-goals`, `Business Logic`, `Edge Cases and Exception Handling`, and `Key Acceptance Cases`. The last must contain at least one non-empty `#### Acceptance Case:`; other Sections must not contain Acceptance Cases. Related mechanisms and diagrams stay together in Business Logic; additional Sections have unrestricted names and must be worth maintaining independently. CLI checks the complete model (the Expected Semantic Model for a Change), so unchanged Sections need not be repeated in a delta. Generic concept Kinds need not declare this format. Acceptance outcomes are the specification basis for TDD, not results inferred from implementation.
+Organize business behavior around the rules that interact to produce an outcome. The CLI checks general Contract structure, not a prescribed set of business headings. Legacy `contractFormat` values are user metadata, not semantic properties. Changing only user metadata in a Delta does not change the model.
+
+To reuse another Element’s meaning in a Definition or Section, link to its stable identity, for example `[login](element:auth.login)`. The complete target model must contain that Element. `xirang arch impact` identifies direct references by Definition or Section; `xirang arch plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
 
 
 **Changes** remain separate until sync. A change-local Semantic Delta — four partitions under `.xirang/changes/<name>/` mirroring the model, each entry carrying `ADDED`, `MODIFIED`, or `REMOVED` — is validated against one Expected Semantic Model before atomic promotion.
@@ -70,7 +72,7 @@ Common patterns:
 
 ### Contract Format
 
-Login defines product behavior, so its Kind (`operation` here) must declare `contract: required` and `contractFormat: business-specification`. The four Sections separate its scope, normal rules, exceptions, and a concrete acceptance boundary:
+Here is one way to group the login rules and illustrate an exact timeout boundary:
 
 ```markdown
 ---
@@ -119,11 +121,9 @@ The implementation SHALL enforce the idle-time boundary.
 
 ### Why Structure Contracts This Way
 
-**Sections are the "what"** — they state what the system should do without specifying implementation. A Section body is free-form: prose, lists, tables, decision tables, formulas, pseudocode, event triples, state machines — any carrier that expresses the commitment completely, with no required sub-heading structure.
+**Sections keep a mechanism together.** Express the conditions, behavior and guarantees in the form that best explains them: prose, tables, diagrams, formulas or state machines.
 
-**Acceptance Cases judge the implementation.** Examples can help settle a question in discussion; do not scatter them through rule Sections. Keep a concrete scenario in the Contract when it preserves a confirmed example, distinguishes plausible readings, or pins down a key path or boundary. Its expected outcome must follow from the applicable rules, which can include both normal logic and exceptions. If the outcome is undecided, settle the rule first. Do not select cases to fill a quota of flow types.
-
-Use only `Key Acceptance Cases` for these scenarios. A business-specification Contract requires it; any other Contract may omit it or include it with one or more cases, without adopting the four business Sections.
+**Rules and Acceptance Cases jointly define the commitment.** A concrete scenario can clarify a boundary that a general rule leaves open. Preserve confirmed conditions, inputs, actions and observable outcomes. Cases must be consistent with the rules; they need not repeat what the rules already make clear. Group them in `Key Acceptance Cases` and omit that Section when there are none.
 
 **RFC 2119 keywords** (SHALL, MUST, SHOULD, MAY) communicate intent:
 - **MUST/SHALL** — absolute requirement
@@ -140,14 +140,7 @@ Good spec content:
 - External constraints (security, privacy, reliability, compatibility)
 - Acceptance cases that can be tested or explicitly validated
 
-Avoid in specs:
-- Internal class/function names
-- Library or framework choices
-- Step-by-step implementation details
-- Detailed execution plans (those belong in `design.md` or `tasks.md`)
-
-Quick test:
-- If implementation can change without changing externally visible behavior, it likely does not belong in the spec.
+Ask whether a future maintainer could choose a different implementation without violating the user’s intent. If so, explain this Change’s approach and constraints in `design.md`. If the choice itself must endure, state that requirement in the Contract.
 
 ### Keep It Lightweight: Progressive Rigor
 
@@ -170,9 +163,9 @@ Most changes should stay in Lite mode.
 In many teams, humans explore and agents draft artifacts. The intended loop is:
 
 1. Human provides intent, context, and constraints.
-2. Agent converts this into behavior-first Sections.
-3. Agent keeps implementation detail in `design.md` and `tasks.md`, not in the Element unit.
-4. Validation confirms structure and clarity before implementation.
+2. Agent identifies the enduring commitments and expresses them in the appropriate Elements.
+3. Agent records this Change’s solution, constraints and verification strategy in `design.md`.
+4. CLI validation checks structure; the Agent checks semantic consistency before implementation.
 
 This keeps Element Contracts readable for humans and consistent for agents.
 
@@ -194,9 +187,10 @@ A change is a proposed modification to your system, packaged as a folder with ev
 ```
 
 Each change is self-contained. It has:
-- **Artifacts** — documents that capture intent, design, and tasks
-- **Semantic Delta** — four partitions mirroring the model, each entry carrying `ADDED`, `MODIFIED`, or `REMOVED`
-- **Metadata** — optional configuration for this specific change
+- **Change Plan** — the intended improvements, solution, constraints and implementation goals
+- **Semantic Delta** — changes to the enduring model, using `ADDED`, `MODIFIED` or `REMOVED`, or an explicit `.delta-noop` for an empty Delta
+
+Both guide implementation. Resolve conflicts before proceeding rather than silently giving one precedence.
 
 ### Why Changes Are Folders
 
@@ -217,10 +211,7 @@ Artifacts are the documents within a change that guide the work.
 ### The Artifact Flow
 
 ```
-proposal ──────► delta ──────► design ──────► tasks ──────► implement
-    │               │             │              │
-   why            what           how          steps
- + scope        changes       approach      to take
+proposal ──► design ──► semantic-delta ──► tasks ──► implement
 ```
 
 Artifacts build on each other. Each artifact provides context for the next.
@@ -229,116 +220,31 @@ Artifacts build on each other. Each artifact provides context for the next.
 
 #### Proposal (`proposal.md`)
 
-The proposal captures **intent**, **scope**, and **approach** at a high level.
-
-```markdown
-# Proposal: Add Dark Mode
-
-## Intent
-Users have requested a dark mode option to reduce eye strain
-during nighttime usage and match system preferences.
-
-## Scope
-In scope:
-- Theme toggle in settings
-- System preference detection
-- Persist preference in localStorage
-
-Out of scope:
-- Custom color themes (future work)
-- Per-page theme overrides
-
-## Approach
-Use CSS custom properties for theming with a React context
-for state management. Detect system preference on first load,
-allow manual override.
-```
-
-**When to update the proposal:**
-- Scope changes (narrowing or expanding)
-- Intent clarifies (better understanding of the problem)
-- Approach fundamentally shifts
-
-#### Semantic Delta (four partitions under `metamodel/`, `elements/`, `relationships/`, `views/`)
-
-The Semantic Delta describes **what's changing** relative to the current Semantic Model. See [Semantic Delta](#semantic-delta) below.
+Name the improvements, explain why they matter, and describe scope and impact. A reader should be able to judge the value of the Change without reading the solution.
 
 #### Design (`design.md`)
 
-The design captures **technical approach** and **architecture decisions**.
+Explain how the chosen solution achieves the improvements, which constraints apply, and why. Point to existing model commitments the solution relies on. Describe how to verify each outcome and the combined result.
 
-````markdown
-# Design: Add Dark Mode
+#### Semantic Delta
 
-## Technical Approach
-Theme state managed via React Context to avoid prop drilling.
-CSS custom properties enable runtime switching without class toggling.
-
-## Architecture Decisions
-
-### Decision: Context over Redux
-Using React Context for theme state because:
-- Simple binary state (light/dark)
-- No complex state transitions
-- Avoids adding Redux dependency
-
-### Decision: CSS Custom Properties
-Using CSS variables instead of CSS-in-JS because:
-- Works with existing stylesheet
-- No runtime overhead
-- Browser-native solution
-
-## Data Flow
-```
-ThemeProvider (context)
-       │
-       ▼
-ThemeToggle ◄──► localStorage
-       │
-       ▼
-CSS Variables (applied to :root)
-```
-
-## File Changes
-- `src/contexts/ThemeContext.tsx` (new)
-- `src/components/ThemeToggle.tsx` (new)
-- `src/styles/globals.css` (modified)
-````
-
-**When to update the design:**
-- Implementation reveals the approach won't work
-- Better solution discovered
-- Dependencies or constraints change
+Record the lasting requirements that change. A refactor can have a binding design and implementation work without any Semantic Delta entries. See [Semantic Delta](#semantic-delta) below.
 
 #### Tasks (`tasks.md`)
 
-Tasks are the **implementation checklist** — concrete steps with checkboxes.
+Both Propose and Snack require this file. Organize work by verifiable outcomes rather than file edits. A goal needs at least one `Proposal:`, `Design:` or `Contract:` reference and exactly one `Verify:` line. For example:
 
 ```markdown
-# Tasks
+## Goals
 
-## 1. Theme Infrastructure
-- [ ] 1.1 Create ThemeContext with light/dark state
-- [ ] 1.2 Add CSS custom properties for colors
-- [ ] 1.3 Implement localStorage persistence
-- [ ] 1.4 Add system preference detection
-
-## 2. UI Components
-- [ ] 2.1 Create ThemeToggle component
-- [ ] 2.2 Add toggle to settings page
-- [ ] 2.3 Update Header to include quick toggle
-
-## 3. Styling
-- [ ] 3.1 Define dark theme color palette
-- [ ] 3.2 Update components to use CSS variables
-- [ ] 3.3 Test contrast ratios for accessibility
+- [ ] G1: Let users choose and retain a theme across sessions.
+  - Proposal: Theme selection
+  - Design: Read the saved choice before consulting the system preference
+  - Contract: `ui` / Section "Theme Selection"
+  - Verify: Switch from the system default, navigate and reload. The chosen theme should persist.
 ```
 
-**Task best practices:**
-- Group related tasks under headings
-- Use hierarchical numbering (1.1, 1.2, etc.)
-- Keep tasks small enough to complete in one session
-- Check tasks off as you complete them
+Reference every Delta Section that needs implementation with a `Contract:` line on a non-skipped goal. If there are no implementation goals, declare `## Goals: none`. Track Required Corrections separately. Neither an empty goal list nor completed checkboxes prove that the improvements work together. See the [complete example](getting-started.md#example-your-first-change).
 
 ## Semantic Delta
 
@@ -393,15 +299,7 @@ The system MUST expire sessions after 15 minutes of inactivity.
 
 Xirang ships one artifact definition at `definitions/change-artifacts.yaml`. It describes the artifacts, their outputs, completion markers, dependencies and guidance paths. Project and user directories do not override it. Writing guidance is maintained separately and delivered as skills and references.
 
-```text
-     proposal
-      /    \
-semantic-delta  design
-      \    /
-       tasks
-```
-
-`semantic-delta` and `design` can be authored in either order after `proposal`. `tasks` depends on both. Apply requires `tasks` and reads progress from the Goals in `tasks.md`. Project Build uses the Candidate contract directly.
+`design` depends on `proposal`, `semantic-delta` on `design`, and `tasks` on `semantic-delta`. Project Build uses the Candidate contract directly.
 
 ## Archive
 
@@ -469,7 +367,7 @@ After archive:
 │           ▼                                                                  │
 │   ┌────────────────┐                                                         │
 │   │  2. CREATE     │  xirang-propose                                           │
-│   │     ARTIFACTS  │  Creates proposal → delta → design → tasks                 │
+│   │     ARTIFACTS  │  Creates proposal → design → delta → tasks                 │
 │   │                │  (based on schema dependencies)                            │
 │   └───────┬────────┘                                                         │
 │           │                                                                  │

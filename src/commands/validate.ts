@@ -1,4 +1,4 @@
-import { isImplementationFirst, readChangeTasks } from '../core/change-plan.js';
+import { readChangeTasks } from '../core/change-plan.js';
 import { attachValidationRepair } from '../core/model/repair.js';
 import type { ArtifactRepair } from '../core/artifact-repair.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
@@ -305,10 +305,8 @@ export class ValidateCommand {
 
   private async validateTasksStructure(changeDir: string, change: CompiledDelta): Promise<ValidationReport> {
     let content: Buffer | undefined;
-    let snack: boolean;
     try {
       content = await readChangeTasks(changeDir);
-      snack = content !== undefined && await isImplementationFirst(changeDir);
     } catch (cause) {
       return {
         valid: false,
@@ -320,7 +318,7 @@ export class ValidateCommand {
       return { valid: true, issues: [], summary: { errors: 0, warnings: 0, info: 0 } };
     }
 
-    const result = validateTaskStructure(content, change.taskSectionLookup(), snack);
+    const result = validateTaskStructure(content, change.taskSectionLookup());
     const issues: ValidationIssue[] = result.issues.map((issue) => ({
       code: issue.code, level: issue.severity === 'error' ? 'ERROR' as const : 'WARNING' as const,
       path: 'tasks.md',
@@ -458,8 +456,7 @@ function validateElementContract(validator: Validator, identity: string, parsed:
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
   const kind = element.declaration.kind;
-  const business = parsed.model.elementKinds.find(item => item.identity === kind)?.contractFormat === 'business-specification';
-  const report = validator.validateElementContract(element, unitPath, business);
+  const report = validator.validateElementContract(element, unitPath);
   const source = parsed.sources?.get(unitPath);
   for (const issue of report.issues) attachValidationRepair(issue, unitPath, source, false);
   const unresolvedKind = !parsed.index.moduleOf('element-kind', kind);

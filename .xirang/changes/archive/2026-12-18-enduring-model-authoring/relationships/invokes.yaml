@@ -1,0 +1,9 @@
+relationships:
+- operation: ADDED
+  source: explore
+  kind: invokes
+  target: design-record
+- operation: ADDED
+  source: propose
+  kind: invokes
+  target: design-record

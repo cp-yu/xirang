@@ -4,7 +4,7 @@ identity: realization
 kind: perspective
 parent: project.root
 title: Realization
-definition: Realization 是将项目意图落实为项目状态的 Perspective。推进过程说明如何构建或重建 Semantic Model、形成、实施和收束 Change。协作结构说明参与者的职责、交互界面、扩展知识与本地交接空间。两个角度共同解释如何落实用户授权的工作，目标语义由 Semantic Model 与 Change 表达。
+definition: Realization 是将项目意图落实为项目状态的 Perspective。推进过程说明如何构建或重建 Semantic Model、形成、实施和收束 Change。协作结构说明参与者的职责、决策依据的维护、交互界面、扩展知识与本地交接空间。两个角度共同解释如何落实用户授权的工作，目标语义由 Semantic Model 与 Change 表达。
 ---
 
 ## Specification
@@ -79,3 +79,7 @@ Realization 中的 Agent SHALL 依据整体目标调查履职所需的上下文�
 ### Section: 共享本地交接资料
 
 同一 Change 的 Agents SHALL 经原始工作区的 Exchange 跨检出、跨会话交接委派与工作资料。它只在本地留存，随交付或放弃独立归档。已导入的独立意见由 Change 的正式 Quality 记录保留。
+
+### Section: 跨阶段的决策依据
+
+构建模型与形成、修订 Change 时，参与者 SHALL 通过 [Decision Recording](element:design-record) 传递意图、决定、理由及适用范围。记录服务于确认与核对，不独立确定项目目标。

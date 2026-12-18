@@ -4,14 +4,14 @@ identity: arch-impact
 kind: capability-specification
 parent: deterministic-operations
 title: Arch Impact
-definition: Arch Impact 定义 `xirang arch impact` 的影响 identity 发现行为：它接受一个或多个稳定 focus Element identities，返回 depth-bounded Relationship subgraph、canonical shortest paths 及独立 refinement context，并且只以稳定 identities 和结构记录表达相关范围；它不返回 Element Definition、Element Contract、Section、Acceptance Case 或实现证据，也不维护增量调用状态。
+definition: Arch Impact 是在正式模型上发现指定 Element 影响范围的只读查询。它分别呈现层级上下文、有界的类型化关系和直接引用位置，供后续按身份读取与判断；不展开正文或实施证据。
 ---
 
 ## Specification
 
 ### Section: Scope and Non-goals
 
-`arch impact` SHALL 无状态地在 Formal 模型上发现有界关系影响与独立精化上下文，不写报告、缓存或项目文件，不读取 Change、Delta、实现或 Git，不提供 `--change`、`--code` 或代替 Agent 判断。
+`arch impact` SHALL 无状态地在 Formal 模型上发现有界关系影响、独立精化上下文与直接反向引用，不写报告、缓存或项目文件，不读取 Change、Delta、实现或 Git，不提供 `--change`、`--code` 或代替 Agent 判断。
 
 ### Section: Business Logic
 
@@ -23,7 +23,9 @@ definition: Arch Impact 定义 `xirang arch impact` 的影响 identity 发现行
 
 指定 `--paths` 时 SHALL 为每个 focus Element 到每个 related Element 返回一条 canonical shortest path。Path SHALL 使用 `focusElementId` 与 `relatedElementId`，每个 step SHALL 包含 canonical `source`、`kind`、`target` 与相对 `traversal` direction。多个等长 shortest paths SHALL 按各 step 的 `source`、`kind`、`target` 字典序选择一条，并保留范围内全部关系的原方向。
 
-默认与 JSON 从相同结果投影，集合按稳定身份确定性排序。JSON 的 `data` 提供 identity-only 的 `focusElements` 与 `elements`、关系摘要、`refinementContext` 与范围统计；`relations` 和 `relationPaths` 只在显式请求时提供，执行诊断进入顶层 `diagnostics`。任何投影均不含完整 Element、Definition、Contract、Section、Acceptance Case、contracts、contractCount 或 contractBytes。
+默认与 JSON 从相同结果投影，集合按稳定身份确定性排序。JSON 的 `data` 提供 identity-only 的 `focusElements` 与 `elements`、关系摘要、`refinementContext` 与范围统计；`relations` 和 `relationPaths` 只在显式请求时提供，执行诊断进入顶层 `diagnostics`。任何投影均不含完整 Element 或 Definition、Contract、Section、Acceptance Case 的正文，也不含 contracts、contractCount 或 contractBytes。
+
+对每个 focus，默认文本与 JSON SHALL 依据 [Element 引用](element:semantic-model) 从正式模型直接查出引用方，按其 identity 归组，列出 Definition 或具体 Section 标题。案例归入所在 Section，同一目标、引用方、位置只列一次。不计逐次出现，不展开间接引用。引用独立于 `--depth` 和 `--paths`，不加入关系路径或持久化反向索引。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -138,5 +140,9 @@ definition: Arch Impact 定义 `xirang arch impact` 的影响 identity 发现行
 #### Acceptance Case: projection 不包含完整语义
 
 - 用户检查任一 impact projection
-- 输出不含 Definition、Section、Acceptance Case 或 nested complete Element
+- 输出不含 Definition、Section 或 Acceptance Case 正文，也不含 nested complete Element
 - 调用方使用 `arch query` 读取所需 identities 的完整语义
+
+#### Acceptance Case: 按直接引用位置归组
+
+A 的 Definition 与 Business Logic、B 的多个验收案例、C 的 Exception Handling 都引用 D，E 只引用 B。`arch impact D` 列出 A 的 Definition 和 Section: Business Logic、B 的 Section: Key Acceptance Cases 一次、C 的 Section: Exception Handling，不把 E 列为 D 的引用方。即使深度为 0 也能找到这些位置。

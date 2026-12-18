@@ -452,7 +452,7 @@ it.each(['delta-partition', 'formal-partition', 'formal-root'])('rejects linked 
   const initial = await readModelTree(model);
   const delta = '---\noperation: MODIFIED\n' + elementUnit({ identity: 'linked-item', definition: 'Planned definition.' }).slice(4);
   const source = await writeChangeDelta(root, 'linked-root', {
-    'proposal.md': '# Linked root\n', [formalUnit]: delta,
+    'proposal.md': '# Linked root\n', 'design.md': 'Update the existing definition.\n', [formalUnit]: delta,
   });
   const symbolic = linked === 'delta-partition' ? path.join(source, 'elements') : linked === 'formal-root' ? model : path.join(model, 'elements');
   const external = path.join(root, 'outside-semantic-tree');
@@ -652,7 +652,9 @@ it.each([
   ...(process.platform === 'win32' ? [] : ['symbolic-link'] as const), 'directory',
 ] as const)('does not use a .delta-noop %s as proof of an empty Delta', async markerType => {
   await writeProjectModel(root, minimalModel());
-  const source = await writeChangeDelta(root, 'invalid-marker', { 'proposal.md': '# No semantic entries\n' });
+  const source = await writeChangeDelta(root, 'invalid-marker', {
+    'proposal.md': '# No semantic entries\n', 'design.md': 'Preserve the current model.\n',
+  });
   const marker = path.join(source, '.delta-noop');
   if (markerType === 'symbolic-link') {
     const external = path.join(root, 'external-marker');
@@ -772,9 +774,7 @@ it.each(['##', '   ##', '##\t'])('rejects an empty level-two heading (%j) that e
 
 it.each([
   ['views/overview.md', 'authored-view', 'ADDED', 'identity: overview\ninclude: "*"\nautoLayot: TB\n'],
-  ['metamodel/capability.md', 'element-kind', 'MODIFIED', 'identity: capability\ncontract: optional\nparentKinds: [project]\n'],
   ['metamodel/links.md', 'relationship-kind', 'ADDED', 'identity: links\ntargetKind: capability\n'],
-  ['elements/root.md', 'element-declaration', 'MODIFIED', 'identity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Updated definition.\nparentId: not-present\n'],
 ])('rejects unknown frontmatter fields in %s (%s, %s)', (file, entity, operation, fields) => {
   const lines = fields.trimEnd().split('\n');
   expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}---\n`, 'UNSUPPORTED_DELTA_FIELD',

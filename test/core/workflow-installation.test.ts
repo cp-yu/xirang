@@ -624,7 +624,7 @@ describe('workflow installation planning', () => {
     await expect(fs.readdir(path.join(testDir, '.pi', 'skills'))).resolves.toEqual(['xirang-propose']);
     await expect(fs.access(path.join(testDir, '.pi', 'agents'))).rejects.toMatchObject({ code: 'ENOENT' });
     const references = path.join(testDir, '.xirang', 'references');
-    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(19);
+    expect((await fs.readdir(references, { recursive: true })).filter(name => name.endsWith('.md'))).toHaveLength(18);
 
     const explicit = await runCLI(['setup', '--tools', 'pi', '--json'], options);
     expect(explicit.exitCode).not.toBe(0);
@@ -1022,7 +1022,7 @@ describe('workflow installation planning', () => {
       const referencePath = path.join(testDir, '.xirang', 'references', reference.path.slice('references/'.length));
       if ([
         'references/debugging/diagnosis.md', 'references/implementation/code-retirement.md', 'references/implementation/coding.md',
-        'references/quality/reassessment.md', 'references/quality/opt-reassessment.md',
+        'references/quality/reassessment.md', 'references/quality/opt-reassessment.md', 'references/model/expected.md',
       ].includes(reference.path)) {
         expect.soft(planned.skillFiles).toContain(referencePath);
         await expect.soft(fs.readFile(referencePath, 'utf8')).resolves.toContain(reference.content.trim());
@@ -1094,7 +1094,8 @@ describe('workflow installation planning', () => {
     const names = references.filter(entry => !entry.isDirectory()).map(entry =>
       path.relative(workspace, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'),
     );
-    expect(names).toEqual(expect.arrayContaining(['.xirang/references/quality/reassessment.md', '.xirang/references/quality/opt-reassessment.md', '.xirang/references/implementation/external-systems.md']));
+    expect(names).toEqual(expect.arrayContaining(['.xirang/references/quality/reassessment.md', '.xirang/references/quality/opt-reassessment.md', '.xirang/references/model/expected.md']));
+    expect(names).not.toContain('.xirang/references/implementation/external-systems.md');
     for (const name of names) expect(name).toMatch(/^\.xirang\/references\/[a-z-]+\/[a-z0-9-]+\.md$/);
 
     // Installed references are destinations, never roots. Follow each entry's
@@ -1109,14 +1110,14 @@ describe('workflow installation planning', () => {
     const authoring = [...modelAndTests, 'model/authoring'];
     const coding = ['implementation/coding'];
     const required: Record<string, string[]> = {
-      'xirang-common': ['cli/use', 'configuration/use', 'configuration/edit', 'model/decomposition-authoring', 'implementation/external-systems'],
+      'xirang-common': ['cli/use', 'configuration/use', 'configuration/edit', 'model/decomposition-authoring'],
       'xirang-build': authoring,
       'xirang-snack': authoring,
       'xirang-propose': [...authoring, 'configuration/use'],
       'xirang-explore': [...authoring, 'experiments/routing'],
       'xirang-apply-change': [...modelAndTests, ...coding, 'experiments/routing'],
-      'xirang-reviewer': [...modelAndTests, ...coding, 'implementation/external-systems'],
-      'xirang-optimizer': [...modelAndTests, ...coding, 'implementation/external-systems'],
+      'xirang-reviewer': [...modelAndTests, ...coding],
+      'xirang-optimizer': [...modelAndTests, ...coding],
     };
     const registered = new Map([
       ...createWorkflowArtifactPlan(WorkflowManifestRegistry.getAllWorkflowIds()).skillTemplates.map(({ dirName, template }) => [dirName, [
@@ -1137,6 +1138,9 @@ describe('workflow installation planning', () => {
         allReached.add(link);
         for (const next of edges.get(link)!) reached.add(next);
       }
+      expect(reached.has('.xirang/references/model/expected.md'), entry).toBe(
+        ['xirang-propose', 'xirang-apply-change', 'xirang-reviewer', 'xirang-optimizer'].includes(entry),
+      );
       for (const ref of required[entry] ?? []) expect(reached, entry).toContain(`.xirang/references/${ref}.md`);
       expect(registered.has(entry), entry).toBe(true);
       for (const ref of registered.get(entry)!) expect(reached, entry).toContain(`.xirang/${ref.path}`);
@@ -1217,17 +1221,19 @@ describe('workflow installation planning', () => {
       for (const file of ['authoring', 'business-specification']) {
         expect(reference).toContain(`.xirang/references/model/${file}.md`);
       }
-      for (const file of ['drafting.md', 'revision.md']) {
-        const route = await fs.readFile(path.join(testDir, '.xirang', 'references', 'propose', file), 'utf8');
-        expect(route).toContain('.xirang/references/artifacts/<artifact-id>.md');
+      for (const file of ['propose/drafting.md', 'propose/revision.md', 'snack/reconcile.md']) {
+        const route = await fs.readFile(path.join(testDir, '.xirang', 'references', file), 'utf8');
+        for (const id of ['proposal', 'design', 'semantic-delta', 'tasks']) {
+          expect(projectReferenceRoutes(route), file).toContain(`.xirang/references/artifacts/${id}.md`);
+        }
       }
     });
   });
 
-  it('retires only managed revision and coverage guidance', async () => {
+  it('retires obsolete guidance only when managed', async () => {
     const options = { cwd: testDir, env: { XDG_CONFIG_HOME: path.join(testDir, 'config') } };
     expect((await runCLI(['setup', '--tools', 'pi'], options)).exitCode).toBe(0);
-    const retired = ['apply/design-revision.md', 'records/coverage.md'].map(file => path.join(testDir, '.xirang/references', file));
+    const retired = ['apply/design-revision.md', 'records/coverage.md', 'implementation/external-systems.md'].map(file => path.join(testDir, '.xirang/references', file));
     for (const file of retired) await fs.writeFile(file, '<!-- Generated by Xirang -->\nold');
     expect((await runCLI(['update'], options)).exitCode).toBe(0);
     for (const file of retired) {

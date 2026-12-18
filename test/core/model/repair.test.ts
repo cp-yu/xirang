@@ -34,7 +34,9 @@ it.each(['model', 'delta'])('offers parseable %s choices when the type is unknow
     expect(path.basename(index)).toBe(group + '.md');
     expect(formatArtifactRepair(repair!)).not.toContain('private');
     const links = [...readFileSync(index, 'utf8').matchAll(/\]\(([^)]+)\)/g)];
-    expect(links).toHaveLength(7);
+    expect(links.map(([, name]) => name).sort()).toEqual([
+      'authored-view.md', 'element-declaration.md', 'element-kind.md', 'relationship-kind.md', 'relationship.yaml',
+    ].map(name => `${group}-${name}`));
     for (const [, name] of links) {
       const template = readFileSync(path.join(path.dirname(index), name), 'utf8');
       const unit = name.endsWith('.yaml') ? 'relationships/r.yaml'
@@ -172,8 +174,8 @@ it.each([true, false])('locates alias keys in a relationship mapping (container 
   }
 });
 
-it.each(['ADDED', 'REMOVED'])('protects alias keys on %s Delta declarations', operation => {
-  const source = '---\nentity: element-declaration\noperation: ' + operation + '\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\nbad.key: 2\n---\n';
+it('protects alias keys when rejecting extra fields on REMOVED declarations', () => {
+  const source = '---\nentity: element-declaration\noperation: REMOVED\nidentity: x\ndefinition: &key PRIVATE\n*key : 1\nbad.key: 2\n---\n';
   const issues = parseSemanticDeltaFiles(new Map([[file, source]])).diagnostics;
   expect.soft(JSON.stringify(issues)).not.toContain('PRIVATE');
   expect(issues).toContainEqual(expect.objectContaining({ line: 6, repair: expect.objectContaining({ field: ['*key'] }) }));

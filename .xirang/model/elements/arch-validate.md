@@ -17,6 +17,8 @@ definition: Arch Validate 是对当前正式模型或活动 Change 的期望模�
 
 无选择时 SHALL 校验 Formal 四分区的记法与语义。`--change <name>` 使用 Change 编译器在同一只读基准上联合应用四分区的声明，检查操作、身份前置条件、完整目标及严格移除。校验覆盖唯一根、非根唯一父节点、无环包含、precedes 无环、Metamodel、关系端点、适用契约及其结构。正常无诊断时退出 0，默认静默，JSON 仅交付成功。
 
+完整校验 SHALL 按 [语义验证](element:semantic-validation) 核对正文中的 Element 引用；目标不存在时失败，普通链接不受影响。
+
 ### Section: Edge Cases and Exception Handling
 
 不接受独立 Delta 路径选项。参数、来源、记法或语义错误 SHALL 非零退出，保留适用的来源、身份、字段与位置及修正指导。无效操作不得解释为追加合并。诊断默认写 stderr，JSON 经统一对象交付。仅有警告不阻止成功。

@@ -95,6 +95,8 @@ describe('按部分更新记录', () => {
     [{ entries: { upsert: [entry('a')], remove: ['a'] } }, 'PATCH_CONFLICT'],
     [{ structure: { upsert: { elements: [{ identity: 'a', parent: null, clear: ['parent'] }] } } }, 'PATCH_CONFLICT'],
     [{ structure: { upsert: { elements: [{ identity: 'a', clear: ['sections'] }] } } }, 'INVALID_PATCH'],
+    [{ structure: { upsert: { elementKinds: [{ identity: 'x', contractFormat: 'business-specification' }] } } }, 'INVALID_PATCH'],
+    [{ structure: { upsert: { elementKinds: [{ identity: 'x', clear: ['contractFormat'] }] } } }, 'INVALID_PATCH'],
     [{ context: 'build' }, 'INVALID_PATCH'],
     [{ entries: { remove: ['a'] } }, 'EMPTY_PAYLOAD'],
   ])('拒绝空、冲突、越界或清空记录的补丁 %#', (patch, code) => {

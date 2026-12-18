@@ -11,7 +11,7 @@ definition: Propose 是 Agent 形成或修订完整 Change 的工作身份。它
 
 ### Section: 写入 Change 制品
 
-Propose Role SHALL 负责意图先行 Change 的创建与 Change 的设计性修订，编写目标 Semantic Delta 与适用的 Change Plan。可通过 CLI 维护共享设计记录、绑定适用记录：pending 问题可主动维护，accepted、excluded 及确认内容的实质修改遵循确认边界。其他写入限于所选 Change 的获授权制品，不实施项目、不改正式模型、不关闭 Change。
+Propose Role SHALL 负责意图先行 Change 的创建与 Change 的设计性修订，负责完整表达本次约定及项目持久语义，分别编写 Change Plan 和 Semantic Delta。可通过 CLI 维护Decision Record、绑定适用记录：pending 问题可主动维护，accepted、excluded 及确认内容的实质修改遵循确认边界。其他写入限于所选 Change 的获授权制品，不实施项目、不改正式模型、不关闭 Change。
 
 ### Section: 复用有效上下文并按需补读
 

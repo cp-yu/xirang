@@ -1,6 +1,9 @@
 relationships:
   - source: apply
     kind: consumes
+    target: change-plan
+  - source: apply
+    kind: consumes
     target: semantic-delta
   - source: change-closure
     kind: consumes

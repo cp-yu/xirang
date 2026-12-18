@@ -30,8 +30,9 @@ describe('skill templates split parity', () => {
     expect(rendered).toContain('.xirang/references/apply/implementation.md');
     expect(rendered).toContain('.xirang/references/explore/return.md');
     expect(rendered).toContain('.xirang/references/quality/review.md');
-    expect(template.referenceFiles).toHaveLength(12);
+    expect(template.referenceFiles).toHaveLength(13);
     expect(template.referenceFiles?.map(file => file.path)).toEqual(expect.arrayContaining([
+      'references/model/expected.md',
       'references/implementation/coding.md',
       'references/debugging/diagnosis.md',
       'references/implementation/code-retirement.md',
@@ -83,7 +84,9 @@ describe('skill templates split parity', () => {
       const reviewer = getReviewerSubagentTemplate();
       expect(await readFile('.pi/agents/xirang-reviewer.md', 'utf-8')).toBe(generateSubagentContent(reviewer, 'pi', version));
       const references = collectSharedReferenceFiles([{ template: reviewer, workflowId: reviewer.name }]);
-      expect(references.map(reference => reference.fileName)).toEqual(['debugging/diagnosis.md', 'implementation/code-retirement.md', 'implementation/coding.md']);
+      expect(references.map(reference => reference.fileName).sort()).toEqual([
+        'debugging/diagnosis.md', 'implementation/code-retirement.md', 'implementation/coding.md', 'model/expected.md',
+      ]);
       await ArtifactSyncEngine.syncProjectReferences(projectPath, references);
       for (const { fileName } of references) {
         const relativePath = path.join('.xirang', 'references', fileName);

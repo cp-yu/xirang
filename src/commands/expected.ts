@@ -1,7 +1,7 @@
 import { diagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
 import { createTwoFilesPatch, OMIT_HEADERS } from 'diff';
 import { stringify } from 'yaml';
-import { compileChangeDelta } from '../core/change-compiler.js';
+import { compileChangeDelta, projectedDeltaEntries } from '../core/change-compiler.js';
 import type { ChangeDiagnostic } from '../core/semantic-diff.js';
 import type { DeltaEntry } from '../core/model/delta.js';
 import { serializeSection } from '../core/model/serializer.js';
@@ -111,9 +111,10 @@ export async function expectedCommand(change: string, identities: string[], opti
   let result: ReturnType<typeof projection> | undefined;
   let failure: string | undefined;
   try {
-    const { base, compiled, delta } = await compileChangeDelta(root, change, { onYamlWarning: issue => issues.push(issue) });
+    const changeDelta = await compileChangeDelta(root, change, { onYamlWarning: issue => issues.push(issue) });
+    const { base, compiled } = changeDelta;
     issues.push(...compiled.diagnostics);
-    if (compiled.valid && compiled.target) result = projection(base.model, compiled.target, delta.entries, identities, !!options.all);
+    if (compiled.valid && compiled.target) result = projection(base.model, compiled.target, projectedDeltaEntries(changeDelta), identities, !!options.all);
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     failure = error.message;

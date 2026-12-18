@@ -3,6 +3,8 @@
 
 Every claim that a case holds needs credible evidence: an observation of its outcome that would show the case broken if it were.
 
+Without such evidence, report the case as unverified. Missing evidence blocks completion when the Guarantee check requires it.
+
 Verify with a one-time check by default. For both new and existing tests affected by the Change, assess whether the regression protection they provide is worth maintaining and whether the current verification approach remains appropriate.
 
 When you add or change a persistent test:
@@ -15,4 +17,4 @@ Trace the behavior to the mechanisms responsible for it and identify how they ca
 
 When behavior changes or a responsibility moves or ends, trace the former behavior and its failure modes to affected tests, including tests outside the diff. Determine what failure each can still expose in the current implementation. Keep or adapt useful coverage and remove obsolete or redundant checks in the same Change.
 
-When behavior is hard to test because of hidden global state or inaccessible results, improve the interface instead of mocking internals.
+Before changing behavior, check whether dependencies can be supplied and results observed. When hidden state or inaccessible results prevent verification, improve the interface. Mock only system boundaries, such as external APIs, databases, clocks or file systems, through injected dependencies. Use real project collaborators.

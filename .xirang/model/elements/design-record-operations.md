@@ -3,8 +3,8 @@ entity: element-declaration
 identity: design-record-operations
 kind: capability-specification
 parent: deterministic-operations
-title: Design Record Operations
-definition: Design Record Operations 是管理中间设计记录的 CLI 确定性操作集合。它按文件名管理记录，支持完整与选择读取、局部更新、受控修复、结构与上下文校验以及 Change 绑定，不负责用户意图裁决、语义判断、归档移动或模型提升。
+title: Decision Record Operations
+definition: Decision Record Operations 是管理决策记录的确定性 CLI 能力。它按文件名管理记录，支持完整与选择读取、局部更新、受控修复、结构与上下文校验及 Change 绑定；意图裁决、语义判断、正式归档与模型提升各有其责任方。
 ---
 
 ## Specification
@@ -51,13 +51,15 @@ record show <filename> --entry <identity> SHALL 支持重复 --entry，返回文
 
 JSON 模式下，需要完整记录、补丁或修复输入时，SHALL 接受命令支持的文件或管道负载；没有可读负载且只连接交互终端时直接报告缺失，不等候人工填写，不创建或改写记录。
 
+对既有 Decision Record 的 `structure.elementKinds`，CLI SHALL 兼容读取并保留原 `contractFormat` 键值，新记录不写入。历史基准保留原始内容。比较上下文及确认结构时只忽略该退役字段，仍核对其他有效字段；其他未知结构字段仍按记录协议拒绝。
+
 ### Section: Edge Cases and Exception Handling
 
 路径越界、名称不完全匹配、符号链接、未知操作、未知条目、无效结构、竞争或写入失败 SHALL 报错，不写目标或覆盖新内容。文件变化时据新内容重判；无法确定确认状态、绑定或历史基准时保留原件，交用户补足，不能以当前模型重建历史。未绑定可绑定，重复绑定同一 Change 幂等；另绑、非活动目标或 Build 绑定失败。合法记录仍可由用户编辑，Agent 仅用 CLI。改名保留内容身份与绑定，discard 后解除归属；绑定目标已失不阻止改名或丢弃。合法无模型可作空基准，损坏模型不可；锁清理失败的警告不取代操作结果。
 
 ### Section: Key Acceptance Cases
 
-以下场景 SHALL 以Design Record Operations 的实际输入与结果判定。
+以下场景 SHALL 以 Decision Record Operations 的实际输入与结果判定。
 
 #### Acceptance Case: 保留绑定与历史
 
@@ -78,3 +80,7 @@ Windows、macOS、Linux 上同名大小写不符、受管祖先或文件为链�
 #### Acceptance Case: 受管写入与额外诊断
 
 通过管道提交合法 update，无差异请求且无问题时 JSON 仅返回成功；显式 --diff 时 data 为本次差异。若成功写入后释放锁失败，保留成功与已有结果，诊断单独说明锁及安全处置。
+
+#### Acceptance Case: 保真与有效字段
+
+既有 Kind 结构含 `contractFormat`，读取、更新别的条目、绑定和校验成功，原值保留。仅此字段退役不报漂移；若 `contract` 也变化，仍报告真实漂移。Expected 与 Build Candidate 无此字段均不因此失败，其他确认字段冲突仍阻止通过。

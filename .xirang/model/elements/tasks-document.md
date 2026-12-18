@@ -4,34 +4,26 @@ identity: tasks-document
 kind: element
 parent: change-plan
 title: Tasks Document
-definition: Tasks Document 是 Change Plan 中安排执行步骤与验证检查的文档。它帮助 Agent 生产与执行 Semantic Delta，不独立定义目标语义。
+definition: Tasks 是 Change Plan 中组织实施目标、完成依据与验证方向，跟踪工作、修正及处置的任务文档。实施目标是取得或验证成果所需的工作，区别于 Proposal 界定的改进目标，也区别于已取得的证据。
 ---
 
 ## Specification
 
 ### Section: Tasks 安排执行与验证
 
-Propose 形成意图先行的 Change 时，`tasks.md` SHALL 列出与用户达成一致的实施目标；每个目标引用它交付的 Element Contract Section，并有一条 Verify。目标的验收依据是所引 Section 加 Verify：目标语义由所引 Contract 承载，任务中不另写一套行为定义；行为缺失时先补 Contract。Verify SHALL NOT 重述所引 Contract，只写 Contract 本身回答不了的内容：该目标负责所引 Section 的哪一部分；本 Change 带来的变化，包括移除后不再出现的结果、迁移与兼容退出及必须保持不变的行为；单个 Section 看不出的组合结果或验证环境。Verify SHALL NOT 比所引 Contract 更窄、更宽或与之矛盾。`tasks.md` SHALL NOT 要求 Propose 预列具体实现或测试文件、测试动作、测试层级、命令、用例拆分及细排的实施操作；这些由 Apply 结合当前项目状态确定。`proposal.md`、`design.md` 与 `tasks.md` SHALL 分别承载范围、关键决策与目标验证，不机械重复目标描述。
+每个完整 Change SHALL 有 `tasks.md`。从 Proposal 的改进目标出发，结合 Design 与适用目标模型确定尚需实施或独立验证的工作。实施目标可支撑多项改进，同一改进也可由多项目标完成。Delta 为空不表示没有工作，已有差量也不必然要求改实现。
 
-- **目标已确认**
-  - Propose 形成 Change Plan
-  - tasks 标识待实现目标、所引 Section 与 Verify，不把具体测试手段提前固定
+每个实施目标 SHALL 说明可核验结果，以下引用可组合且可重复，合计至少一条：
 
-- **目标语义不完整**
-  - Verify 涉及尚未写入 Contract 的行为
-  - Propose SHALL 先修正目标 Contract，不以 tasks 补足规范
+- `Proposal: <改进目标名称>`
+- `Design: <方案、决定或约束>`
+- ``Contract: `<identity>` / Section "<title>"``
 
-- **Verify 与所引 Contract 矛盾**
-  - 所引 Section 要求配置的模板不可读时报告错误，Verify 却写成回退到内置模板
-  - SHALL 修正 Verify 使其与 Contract 一致，不以 Verify 改变目标语义
-
-- **移除的行为**
-  - 目标引用的 REMOVED Section 已不在目标 Contract 中
-  - Verify SHALL 写出该行为不再出现的可观察结果
+引用须能定位实际交付的内容。另有且仅有一条 `Verify:` 说明如何判断该目标已完成，含相应的组合效果、迁移或保持条件；不重复或改写所引要求。没有合适的引用时先核实工作必要性及相应制品有无遗漏。Propose 不预排具体实施文件、测试操作、命令或普通技术次序。
 
 ### Section: Tasks 按 TDD 闭环组织
 
-`tasks.md` 的每个目标 SHALL 有可理解的完成边界和验证方向；多个实现面共同交付同一目标时 SHALL 作为一个目标呈现，不按文件、组件、Section 或 Acceptance Case 数量机械拆分。任务仅在用户明确要求先后次序时 SHALL 按该顺序排列；该要求 SHALL 同时出现在 `proposal.md` 或 `design.md` 至少一处，若约束目标行为或数据状态也 SHALL 进入相应 Contract。通常的技术实施顺序和依赖 SHALL 由 Apply 决定，不因任务排列被误认为用户要求。
+`tasks.md` 的每个目标 SHALL 有可理解的完成边界和验证方向；多个实现面共同交付同一目标时 SHALL 作为一个目标呈现，不按文件、组件、Section 或 Acceptance Case 数量机械拆分。任务仅在用户明确要求先后次序时 SHALL 按该顺序排列；该要求 SHALL 同时出现在 `proposal.md` 或 `design.md` 至少一处，若同时约束演进完成后持续成立的行为或数据状态，也 SHALL 进入相应 Contract。通常的技术实施顺序和依赖 SHALL 由 Apply 决定，不因任务排列被误认为用户要求。
 
 - **行为横跨多个实现面**
   - 同一目标需要 CLI、提示词、生成面及测试共同完成
@@ -47,35 +39,25 @@ Propose 形成意图先行的 Change 时，`tasks.md` SHALL 列出与用户达�
 
 ### Section: 任务粒度对齐规范容器
 
-采用 Goals 时，Agent SHALL 对照本 Change Semantic Delta 的 Sections 核对实施目标是否遗漏；多个规范细节同属一个可观察目标时 SHALL 合并说明，不为每个 Section、边界项或 Acceptance Case 机械创建任务或可执行 Check。每个目标 SHALL 有一条或多条 Contract Section 引用和一条 Verify。未跳过目标引用它交付的 Section；跳过目标保留原引用供追溯。本 Change Semantic Delta 中需要实现的 ADDED、MODIFIED 或 REMOVED Section SHALL 各被交付它的未跳过目标引用；被整体移除且在 Formal 模型中有 Contract 的 Element，SHALL 至少有一个未跳过目标引用其 Formal Contract 中的某个 Section。覆盖以本 Change 的 Semantic Delta 为界，不扩展到 Delta 之外未修改的 Contract。仅含修正的任务文件不承担目标覆盖。有效目标的引用是目标验收依据的一部分；所引 Section 的条件、边界与例外由该 Section 承载，Verify 不重复列出。引用 SHALL 帮助定位目标语义，不以引用数量代替语义覆盖检查。
+每个需要实施的 ADDED、MODIFIED 或 REMOVED Section SHALL 由实际交付它的未跳过目标以 Contract 引用。整 Element 移除需要实施且原有 Contract 时，至少引用一项 Formal Section。计划引用、修正、子项和跳过历史均不抵充该覆盖。一个目标可同时交付多个 Section；纯语义整理无需虚构工作。移除行为时 Verify 须说明如何确认该行为不再出现；责任迁移要核实保留的能力。
 
-- **目标包含边界与例外**
-  - Contract 明确条件、边界或例外
-  - 交付该 Section 的目标 SHALL 引用它；这些结果作为验收依据由所引 Section 承载，Verify 不重复列出
-
-- **一个目标兑现多个 Section**
-  - 同一可观察目标需要两个 Element 的 Section 共同兑现
-  - 该目标 SHALL 引用这两个 Section 并只有一条 Verify，不因 Section 数量拆成两个目标
-
-- **Delta Section 无需实现**
-  - 某个 MODIFIED Section 只澄清措辞，不改变需要实现的行为
-  - 该 Section MAY 不被任何目标引用；Propose 在审阅中说明原因
+Agent SHALL 核对遗漏，即使无实施目标或没有覆盖警告。覆盖计数不证明实施完成。
 
 ### Section: Checks 按可观察行为组织
 
-Propose SHALL 只起草目标级任务；修订时保留适用的修正、细化及用户处置，不为仅有修正的任务文件补造 Goals。Apply 直接解决简单问题；需持续跟踪、跨步骤或可能跨会话的修正写入 Required Corrections。同一机制的多项发现可合并为一项修正。Apply 可在普通目标或修正任务下增加一层子任务，以跟踪值得单列的实施或验证工作，不写执行日志。可以提及说明工作必需的文件、命令和验证动作。不要求细化、穷举或补录其他已完成工作；需再细分时拆为原父下的同级子项，不提升为新目标。
+Propose SHALL 只起草目标级任务；修订时保留适用的修正、细化及用户处置，无实施目标时保留明确声明，不为修正补造 Goals。Apply 直接解决简单问题；需持续跟踪、跨步骤或可能跨会话的修正写入 Required Corrections。同一机制的多项发现可合并为一项修正。Apply 可在普通目标或修正任务下增加一层子任务，以跟踪值得单列的实施或验证工作，不写执行日志。可以提及说明工作必需的文件、命令和验证动作。不要求细化、穷举或补录其他已完成工作；需再细分时拆为原父下的同级子项，不提升为新目标。
 
 完成须有实现和适用验证证据，不能从子项全部处置反推。Apply 按当前行为选择复用、修改、新增、删除或一次性验证，测试边界取决于风险而非条款数；不新增逐项测试日志。Reviewer 按可复现证据独立判断，不信任勾选或摘要。
 
 ### Section: 任务与处置
 
-通常，任务文件 SHALL 有唯一的 `## Goals`，含至少一项 `G<n>`；其后可有一个 `## Required Corrections`。仅当 Change 元数据明确标记 `formation: implementation-first` 时，允许省略文件，或由 Apply 在 Review 后按需创建只有一个 `## Required Corrections` 分组且至少含一项 `R<n>` 的文件。已显式列出 Goals 时仍按目标级布局处理，空 Goals 不合法。两组顶层行均为 Markdown 复选框、组内唯一编号、冒号及非空具体描述，分别使用 `G<n>` 和 `R<n>`，n 为组内唯一的十进制数字编号，不允许前导零；两组可各自使用同一数字。Goal 必须提供至少一条 Contract 和恰好一条 Verify；修正可分别省略或同时省略，两者提供时沿用相同字段格式。修正不使用对象分类标签，单项可涉及实现和制品，不改变阶段写入权限。子项为父项下缩进的复选框和非空描述，无须编号或重复父项字段。
+任务文件 SHALL 以 `## Goals` 及至少一项 `G<n>` 开始，无实施目标则以 `## Goals: none` 代替，二者互斥。任一布局后可接一个非空的 `## Required Corrections`，含至少一项 `R<n>`。两组顶层行均为 Markdown 复选框、组内唯一编号、冒号及非空具体描述，分别使用 `G<n>` 和 `R<n>`，n 为组内唯一的十进制数字编号，不允许前导零；两组可各自使用同一数字。修正的交付对象引用与单条 Verify 各自可选，提供时沿用目标的字段格式；缺少字段也须验证。修正不使用对象分类标签，单项可涉及实现和制品，不改变阶段写入权限。子项为父项下缩进的复选框和非空描述，无须编号或重复父项字段。
 
-任务与字段 SHALL 按 Markdown 列表节点和源码区间识别。只在实际列表项及普通正文中检查结构标记；正文中缩进错误的复选框、Contract、Verify 或 Skip 不得混入描述、验证内容或跳过原因。代码或注释内部的标记不产生任务、字段或缩进错误。
+任务与字段 SHALL 按 Markdown 列表节点和源码区间识别。只在实际列表项及普通正文中检查结构标记；正文中缩进错误的复选框、Proposal、Design、Contract、Verify 或 Skip 不得混入描述、验证内容或跳过原因。代码或注释内部的标记不产生任务、字段或缩进错误。
 
-[ ] 为待处理，[x] 为完成，[-] 仅适用于用户明确取消的工作，保留任务并在其下以 Skip: 记录非空简短原因。单独跳过子项也须有自身原因。取消整个父项时保留已完成子项，将待办子项同步标为 [-]，随父取消者继承父级原因；已做实现是否保留按调整后的目标判断。父项 [x] 或 [-] 时不得有待办子项；子项全部处置而父项仍待办合法。跳过不表示通过。若跳过会留下未实现的目标语义，须由 Propose 修订 Change，使目标语义与实现一致；仅跳过不改变目标的验证或工具步骤时记录原因，仍按适用证据判断完成。
+[ ] 为待处理，[x] 为完成，[-] 仅适用于用户明确取消的工作，保留任务并在其下以 Skip: 记录非空简短原因。单独跳过子项也须有自身原因。取消整个父项时保留已完成子项，将待办子项同步标为 [-]，随父取消者继承父级原因；已做实现是否保留按调整后的目标判断。父项 [x] 或 [-] 时不得有待办子项；子项全部处置而父项仍待办合法。跳过不表示通过。若跳过会使改进或约束不能满足，须解决与用户意图的冲突，按裁决经 Propose 修订 Change；仅跳过不改变目标的验证或工具步骤时记录原因，仍按适用证据判断完成。
 
-跳过的任务保留原有 Contract 引用、Verify 和 Skip 原因，字段格式及必填性不变。其引用仅用于追溯，不要求对应 Section 仍在当前或目标模型中，也不计入目标覆盖。待办和已完成项的引用须能定位到当前或目标模型的 Section。单独跳过子项不改变父项引用的适用规则。
+跳过的任务保留原有各类引用、Verify 和 Skip 原因，字段格式及必填性不变。其引用仅用于追溯，不要求对应 Section 仍在当前或目标模型中，也不计入目标覆盖。待办和已完成项的 Contract 引用须能定位到当前或目标模型的 Section。单独跳过子项不改变父项引用的适用规则。
 
 ### Section: Key Acceptance Cases
 
@@ -107,4 +89,12 @@ G2 提供配置导出能力：实现配置序列化已完成，实现文件导�
 
 #### Acceptance Case: 已有实现只有修正待跟踪
 
-`formation: implementation-first` 的 Change 形成时无任务文件。Review 后需要跨会话处理 R1「修正导出逻辑并验证其他共用入口」和 R2「处理配置迁移中的数据丢失问题」。Apply 只写 `## Required Corrections` 和两项待办，两项可分别细化、验证或由用户明确跳过。未标记的普通 Change 使用同样文件不合法。
+已完成的实现声明 `## Goals: none`。Review 后跟踪 R1「修正导出逻辑并验证其他共用入口」、R2「处理配置迁移中的数据丢失问题」，追加修正组，二者可分别细化、验证或由用户明确跳过。删去无目标声明只留修正不合法。
+
+#### Acceptance Case: 重构不改变模型
+
+四个入口原本都正确。G1 引用 Proposal「消除重复判定」与 Design「共享版本检测机制」，Verify 同时核实四处共用一套判定和原行为不变。只证明原 Contract 仍满足不足以完成 G1。
+
+#### Acceptance Case: 真正没有目标
+
+仅纠正模型概念且实现无须跟进时，`## Goals: none` 可为全部内容。若另有独立验证尚需完成，则列出相应目标。

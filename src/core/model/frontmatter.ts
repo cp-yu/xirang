@@ -1,5 +1,5 @@
 import { yamlValue } from '../yaml-diagnostic.js';
-import { parse as parseYaml, parseDocument, type LineCounter } from 'yaml';
+import { isAlias, isMap, isScalar, parse as parseYaml, parseDocument, visit, type Alias, type LineCounter, type Node } from 'yaml';
 import { reportDiagnostic } from '../../utils/output.js';
 import type { EntityType, ModelDiagnostic } from './types.js';
 
@@ -10,13 +10,59 @@ export type FrontmatterResult =
 /** Key order per entity type; `operation` and `entity` are always emitted first. */
 const KEY_ORDER: Record<EntityType, readonly string[]> = {
   'element-declaration': ['identity', 'kind', 'parent', 'title', 'definition'],
-  'element-kind': ['identity', 'contract', 'contractFormat', 'root', 'parents', 'children', 'nodePresentation'],
+  'element-kind': ['identity', 'contract', 'root', 'parents', 'children', 'nodePresentation'],
   'relationship-kind': ['identity', 'sourceKinds', 'targetKinds', 'presentation'],
   'authored-view': ['identity', 'include', 'exclude', 'of', 'title', 'autoLayout'],
 };
 
 export function frontmatterKeys(entity: EntityType): readonly string[] {
   return KEY_ORDER[entity];
+}
+
+export function supportsUserMetadata(entity: EntityType): boolean {
+  return entity === 'element-declaration' || entity === 'element-kind';
+}
+
+/** Storage only: carry values from the validated source of this same unit, never from its semantic target. */
+export function preserveUserMetadata(entity: EntityType, original: string, rendered: string): string {
+  if (!supportsUserMetadata(entity)) return rendered;
+  const lines = normalizeLineEndings(original).split('\n');
+  const { closing } = frontmatterDelimiters(lines);
+  // Keep typed nodes and aliases, not a JS object reconstructed from their values.
+  const doc = parseDocument(lines.slice(1, closing).join('\n') + '\n', { intAsBigInt: true, logLevel: 'error' });
+  if (!isMap(doc.contents)) throw new Error('Expected a frontmatter mapping for metadata preservation');
+  const aliases = new Map<Alias, Node>();
+  visit(doc, { Alias(_, alias) { aliases.set(alias, alias.resolve(doc)!); } });
+  const fields = new Set(['entity', 'operation', ...frontmatterKeys(entity)]);
+  doc.contents.items = doc.contents.items.filter(({ key }) => {
+    const name = isAlias(key) ? aliases.get(key) : key;
+    return !isScalar(name) || !fields.has(String(name.value));
+  });
+  if (!doc.contents.items.length) return rendered;
+  doc.contents.flow = false;
+  // An alias may refer to an anchor on a framework field that has just been removed.
+  const retained = new Set<Node>();
+  visit(doc, {
+    Value(_, node) { if (node.anchor) retained.add(node); },
+    Alias(_, alias) {
+      const target = aliases.get(alias)!;
+      if (!retained.has(target)) return target;
+    },
+  });
+  // Number and Date may already have rounded the value. Preserve scalar text
+  // while letting the YAML writer handle tags, anchors and collection layout.
+  doc.schema.tags = doc.schema.tags.map(tag => {
+    if (tag.collection || !/^tag:yaml\.org,2002:(int|float|timestamp)$/.test(tag.tag)) return tag;
+    return {
+      ...tag,
+      stringify(node) {
+        if (node.source === undefined) throw new Error('Missing YAML source for user metadata');
+        return node.type === 'PLAIN' ? node.source : JSON.stringify(node.source);
+      },
+    };
+  });
+  const end = rendered.indexOf('\n---', 3) + 1;
+  return rendered.slice(0, end) + doc.toString({ lineWidth: 0 }) + rendered.slice(end);
 }
 
 /** Fixed subfield order for the nested `nodePresentation` mapping. */

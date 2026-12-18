@@ -1087,6 +1087,31 @@ git:
       await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
+    it('checks corrections after Goals: none and never accepts an undeclared checklist via metadata', async () => {
+      const name = 'no-goals';
+      const dir = await writeSemanticArchiveFixture(name);
+      const tasks = path.join(dir, 'tasks.md');
+      const metadata = 'formation: implementation-first\n';
+      await fs.writeFile(path.join(dir, '.xirang.yaml'), metadata);
+      const corrections = '## Required Corrections\n- [x] R1: Fix the report\n- [ ] R2: Check export';
+      const declared = '## Goals: none\n' + corrections;
+      const skipped = declared.replace('[ ] R2', '[-] R2');
+      const final = skipped + '\n  - Skip: User cancelled export.';
+      vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
+      for (const invalid of [corrections, skipped]) {
+        await fs.writeFile(tasks, invalid);
+        await expect(archiveCommand.execute(name)).rejects.toThrow(/invalid.*--yes/i);
+      }
+      await fs.writeFile(tasks, declared);
+      await expect(archiveCommand.execute(name)).rejects.toThrow(/1 incomplete Required Correction.*--yes/i);
+      await fs.writeFile(tasks, final);
+      await archiveCommand.execute(name);
+      const archive = path.join(path.dirname(dir), 'archive');
+      const [entry] = await fs.readdir(archive);
+      expect(await fs.readFile(path.join(archive, entry, 'tasks.md'), 'utf8')).toBe(final);
+      expect(await fs.readFile(path.join(archive, entry, '.xirang.yaml'), 'utf8')).toBe(metadata);
+    });
+
     it('requires confirmation for invalid goals even with zero pending', async () => {
       const name = 'invalid-goals';
       const dir = await writeSemanticArchiveFixture(name);

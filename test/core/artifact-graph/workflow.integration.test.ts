@@ -5,19 +5,6 @@ import * as os from 'node:os';
 import { loadChangeArtifactsDefinition } from '../../../src/core/artifact-graph/definition.js';
 import { ArtifactGraph } from '../../../src/core/artifact-graph/graph.js';
 import { detectCompleted } from '../../../src/core/artifact-graph/state.js';
-import type { BlockedArtifacts } from '../../../src/core/artifact-graph/types.js';
-
-/**
- * Normalize BlockedArtifacts for comparison by sorting dependency arrays.
- * The order of unmet dependencies is not guaranteed, so we sort for stable assertions.
- */
-function normalizeBlocked(blocked: BlockedArtifacts): BlockedArtifacts {
-  const normalized: BlockedArtifacts = {};
-  for (const [key, deps] of Object.entries(blocked)) {
-    normalized[key] = [...deps].sort();
-  }
-  return normalized;
-}
 
 describe('artifact-graph workflow integration', () => {
   let tempDir: string;
@@ -49,22 +36,23 @@ describe('artifact-graph workflow integration', () => {
       expect(completed.size).toBe(0);
       expect(graph.getNextArtifacts(completed)).toEqual(['proposal']);
       expect(graph.isComplete(completed)).toBe(false);
-      expect(normalizeBlocked(graph.getBlocked(completed))).toEqual({
-        'semantic-delta': ['proposal'],
+      expect(graph.getBlocked(completed)).toEqual({
         design: ['proposal'],
-        tasks: ['design', 'semantic-delta'],
+        'semantic-delta': ['design'],
+        tasks: ['semantic-delta'],
       });
 
-      // 3. Create proposal.md - now specs and design become ready
+      // 3. Create proposal.md - only design becomes ready
       fs.writeFileSync(path.join(tempDir, 'proposal.md'), '# Proposal\n\nInitial proposal content.');
       completed = detectCompleted(graph, tempDir);
       expect(completed).toEqual(new Set(['proposal']));
-      expect(graph.getNextArtifacts(completed).sort()).toEqual(['design', 'semantic-delta']);
-      expect(normalizeBlocked(graph.getBlocked(completed))).toEqual({
-        tasks: ['design', 'semantic-delta'],
+      expect(graph.getNextArtifacts(completed)).toEqual(['design']);
+      expect(graph.getBlocked(completed)).toEqual({
+        'semantic-delta': ['design'],
+        tasks: ['semantic-delta'],
       });
 
-      // 4. Create design.md - specs still needed for tasks
+      // 4. Create design.md - the Delta still blocks tasks
       fs.writeFileSync(path.join(tempDir, 'design.md'), '# Design\n\nTechnical design content.');
       completed = detectCompleted(graph, tempDir);
       expect(completed).toEqual(new Set(['proposal', 'design']));
@@ -83,7 +71,7 @@ describe('artifact-graph workflow integration', () => {
       expect(graph.getBlocked(completed)).toEqual({});
 
       // 6. Create tasks.md - workflow complete
-      fs.writeFileSync(path.join(tempDir, 'tasks.md'), '# Tasks\n\n- [ ] Implement feature');
+      fs.writeFileSync(path.join(tempDir, 'tasks.md'), '## Goals: none');
       completed = detectCompleted(graph, tempDir);
       expect(completed).toEqual(new Set(['proposal', 'design', 'semantic-delta', 'tasks']));
       expect(graph.getNextArtifacts(completed)).toEqual([]);
@@ -101,18 +89,16 @@ describe('artifact-graph workflow integration', () => {
       let completed = detectCompleted(graph, tempDir);
       // design file exists but it's still marked complete (filesystem-based)
       expect(completed).toEqual(new Set(['design']));
-      // proposal is still the only "ready" artifact since it has no deps
-      expect(graph.getNextArtifacts(completed)).toEqual(['proposal']);
+      expect(graph.getNextArtifacts(completed)).toEqual(['proposal', 'semantic-delta']);
 
       // Now create proposal
       fs.writeFileSync(path.join(tempDir, 'proposal.md'), '# Proposal');
       completed = detectCompleted(graph, tempDir);
       expect(completed).toEqual(new Set(['proposal', 'design']));
-      // specs is the only thing ready now (design already done)
       expect(graph.getNextArtifacts(completed)).toEqual(['semantic-delta']);
     });
 
-    it('marks specs done for a relationships-only Semantic Delta', () => {
+    it('marks the Delta done for a relationships-only Semantic Delta', () => {
       const schema = loadChangeArtifactsDefinition();
       const graph = new ArtifactGraph(schema);
       fs.writeFileSync(path.join(tempDir, 'proposal.md'), '# Proposal');
@@ -124,7 +110,7 @@ describe('artifact-graph workflow integration', () => {
       expect(completed.has('semantic-delta')).toBe(true);
     });
 
-    it('marks specs done and tasks ready for a no-Delta completion marker', () => {
+    it('marks the Delta done and tasks ready for a no-Delta completion marker', () => {
       const schema = loadChangeArtifactsDefinition();
       const graph = new ArtifactGraph(schema);
       fs.writeFileSync(path.join(tempDir, 'proposal.md'), '# Proposal');

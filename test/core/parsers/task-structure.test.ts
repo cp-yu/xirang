@@ -23,6 +23,47 @@ describe('validateTaskStructure', () => {
     expect(result.requiredCorrections.map(task => task.id)).toEqual(['R1']);
   });
 
+  it('requires a single explicit goal declaration before optional nonempty corrections', () => {
+    const none = '## Goals: none';
+    const goals = targetTasks.split('## Required Corrections')[0];
+    expect(validateTaskStructure(none)).toMatchObject({ valid: true, goals: [], requiredCorrections: [] });
+    for (const invalid of [
+      `${none}\n${goals}`, `${goals}${none}`, `${none}\n${none}`, goals.replace('## Goals', none),
+      `${none}\n## Required Corrections`, `${goals}## Required Corrections`,
+      '## Goals\n## Required Corrections\n- [ ] R1: Fix it', '## Required Corrections\n- [ ] R1: Fix it',
+    ]) expect(validateTaskStructure(invalid).valid, invalid).toBe(false);
+  });
+
+  it('accepts repeated plan references independently or alongside Contract references', () => {
+    const content = [
+      '## Goals', '- [ ] G1: Consolidate checks', '  - Proposal: Remove duplication', '  - Verify: All paths agree.',
+      '- [x] G2: Preserve outcomes', '  - Design: Shared policy', '  - Verify: No behavior changes.',
+      '- [-] G3: Optional check', '  - Design: First rule', '  - Design: **Other rule**',
+      '  - Proposal: First outcome', '  - Proposal: `Other outcome`', '  - Contract: `old` / Section "Gone"',
+      '  - Verify: Check both outcomes.', '  - Skip: User cancelled.',
+    ].join('\n');
+    const result = validateTaskStructure(content, () => false);
+    expect(result.issues).toEqual([]);
+    expect(result.references.size).toBe(0);
+    for (const field of ['Design: &nbsp;', 'Proposal: <!-- empty -->']) {
+      expect(validateTaskStructure(`${content}\n  - ${field}`).valid).toBe(false);
+    }
+  });
+
+  it('checks each correction field independently without counting it as coverage', () => {
+    const content = [
+      '## Goals: none', '## Required Corrections', '- [ ] R1: Standalone',
+      '- [x] R2: Reference only', '  - Proposal: Improve export', '  - Contract: `item` / Section "Export"',
+      '- [ ] R3: Direction only', '  - Verify: Check all outputs.',
+      '- [ ] R4: Both', '  - Design: Shared checks', '  - Verify: Compare paths.',
+    ].join('\n');
+    const result = validateTaskStructure(content, () => true);
+    expect(result.issues).toEqual([]);
+    expect(result.references.size).toBe(0);
+    expect(validateTaskStructure(content, () => false).issues).toMatchObject([{ identity: 'item#Export' }]);
+    expect(validateTaskStructure(`${content}\n  - Verify: Again.`).valid).toBe(false);
+  });
+
   it('rejects Actions/Checks layouts instead of retaining a legacy parser', () => {
     const result = validateTaskStructure(`## 1. Actions\n\n- [ ] A1 Implement\n\n## 2. Checks\n\n- [ ] C1 Verify\n  - Covers: A1\n  - Test action: one-time\n  - Evidence: checked\n`);
     expect(result.valid).toBe(false);
@@ -66,7 +107,7 @@ describe('validateTaskStructure', () => {
     const contract = '  - Contract: `task-decomposition` / Section "Checks 是任务进度源"';
     for (const substitute of [contract.trimStart(), `    ${contract}`, contract.replace('- Contract:', '-     Contract:')]) {
       expect(validateTaskStructure(targetTasks.replace(contract, substitute)).issues)
-        .toContainEqual(expect.objectContaining({ code: 'missing-goal-contract' }));
+        .toContainEqual(expect.objectContaining({ code: 'missing-goal-reference' }));
     }
   });
 
@@ -111,12 +152,13 @@ describe('reviewTaskIssues', () => {
   const tasks = targetTasks.replace('[ ] R1:', '[x] R1:');
 
   it('requires completion only for early Review selections', () => {
-    expect(reviewTaskIssues(tasks, ['G2'])).toEqual([]);
-    expect(reviewTaskIssues(tasks, [])).not.toEqual([]);
-    expect(reviewTaskIssues(tasks, ['G2', 'G9'])).toEqual([expect.stringContaining('G9')]);
+    expect(reviewTaskIssues(tasks, { earlyGoals: ['G2'] })).toEqual([]);
+    expect(reviewTaskIssues(tasks, { earlyGoals: [] })).not.toEqual([]);
+    expect(reviewTaskIssues(tasks, { earlyGoals: ['G2', 'G9'] })).toEqual([expect.stringContaining('G9')]);
     expect(reviewTaskIssues(tasks)).toEqual([]);
-    expect(reviewTaskIssues(tasks, ['G1'])).toEqual([]);
-    expect(reviewTaskIssues(tasks, ['G1'], { early: true })).toEqual([expect.stringContaining('G1')]);
+    expect(reviewTaskIssues('## Goals: none')).toEqual([]);
+    expect(reviewTaskIssues('## Goals: none', { earlyGoals: ['G1'] })).toEqual([expect.stringContaining('G1')]);
+    expect(reviewTaskIssues(tasks, { earlyGoals: ['G1'] })).toEqual([expect.stringContaining('G1')]);
   });
 
   it.each([
@@ -130,7 +172,7 @@ describe('reviewTaskIssues', () => {
     '  - Verify: <!-- no direction -->',
     '## Required Corrections',
   ])('rejects structural errors even on partial review: %s', invalid => {
-    const result = reviewTaskIssues(tasks + invalid, ['G2']);
+    const result = reviewTaskIssues(tasks + invalid, { earlyGoals: ['G2'] });
     expect(result[0]).toContain('tasks.md:' + (tasks + invalid).split('\n').length);
     expect(result[0]).toMatch(/tasks\.md:\d+/);
   });
@@ -138,7 +180,7 @@ describe('reviewTaskIssues', () => {
   it.each(['G01', 'R01', 'G00', 'R00'])('rejects %s even alone and outside the selected scope', id => {
     const invalid = tasks.replace(id[0] + '1:', id + ':');
     expect(validateTaskStructure(invalid).valid).toBe(false);
-    expect(reviewTaskIssues(invalid, ['G2'])).not.toEqual([]);
+    expect(reviewTaskIssues(invalid, { earlyGoals: ['G2'] })).not.toEqual([]);
   });
 
   it.each([
@@ -148,17 +190,19 @@ describe('reviewTaskIssues', () => {
     '  - [-] cancelled\n    - Skip:\n          - Contract: `e` / Section "Missing"',
     '  - [x] subtask\n        - Skip: not a sibling',
   ])('rejects structural markers swallowed into a continuation: %s', suffix => {
-    expect(reviewTaskIssues(tasks + suffix, ['G2'])).not.toEqual([]);
+    expect(reviewTaskIssues(tasks + suffix, { earlyGoals: ['G2'] })).not.toEqual([]);
   });
 
   it.each([
     '`example\n        - [ ] in code` plus text',
     '<!-- example\n        - [ ] commented --> plus text',
     '`example\n        - Verify: in code` plus text',
+    '`example\n        - Proposal: in code` plus text',
+    '<!-- example\n        - Design: commented --> plus text',
   ])('locates the marker rather than unrelated text on its line: %s', example => {
     const content = tasks + '  - [x] Explain ' + example;
-    expect(reviewTaskIssues(content, ['G2'])).toEqual([]);
-    expect(reviewTaskIssues(content + '\n        - [ ] hidden work', ['G2'])).not.toEqual([]);
+    expect(reviewTaskIssues(content, { earlyGoals: ['G2'] })).toEqual([]);
+    expect(reviewTaskIssues(content + '\n        - [ ] hidden work', { earlyGoals: ['G2'] })).not.toEqual([]);
   });
 
   it.each([
@@ -168,7 +212,7 @@ describe('reviewTaskIssues', () => {
     '[Check all\n          - Skip: hidden](https://example.org)',
   ])('rejects misindented markers in formatted text: %s', body => {
     const content = tasks + '  - Verify: ' + body;
-    expect(reviewTaskIssues(content, ['G2'])).toEqual([expect.stringContaining('Misindented')]);
+    expect(reviewTaskIssues(content, { earlyGoals: ['G2'] })).toEqual([expect.stringContaining('Misindented')]);
   });
 
   it.each(['\n', '\r\n', '\r'])('keeps text following inline comments in every field with %j', eol => {
@@ -181,7 +225,7 @@ describe('reviewTaskIssues', () => {
     const comment = '<!-- example' + eol + '          - [ ] ignored -->';
     const valid = content.replaceAll('BODY', comment + ' Preserve rule');
     expect(reviewTaskIssues(valid)).toEqual([]);
-    expect(reviewTaskIssues(valid, ['G2'])).toEqual([]);
+    expect(reviewTaskIssues(valid, { earlyGoals: ['G2'] })).toEqual([]);
     expect(validateTaskStructure(content.replaceAll('BODY', comment)).valid).toBe(false);
   });
 
@@ -199,14 +243,15 @@ describe('reviewTaskIssues', () => {
       expect(validateTaskStructure(bytes)).toMatchObject({
         valid: false, goals: [], requiredCorrections: [], issues: [{ line: index + 1, repair: { templatePath: expect.stringContaining('tasks.md') } }],
       });
-      for (const goals of [undefined, ['G1']]) expect(reviewTaskIssues(bytes, goals)).toEqual([expect.stringContaining('tasks.md')]);
+      for (const goals of [undefined, ['G1']]) expect(reviewTaskIssues(bytes, { earlyGoals: goals })).toEqual([expect.stringContaining('tasks.md')]);
     },
   );
 
-  it.each(['G1', 'goal Verify', 'R1', 'correction Verify', 'parent Skip', 'child', 'child Skip'].map((name, index) => [name, index] as const))(
+  it.each(['G1', 'goal Verify', 'proposal', 'design', 'R1', 'correction Verify', 'parent Skip', 'child', 'child Skip'].map((name, index) => [name, index] as const))(
     'checks decoded content and continuation markers in %s', (_, index) => {
       const template = [
         '## Goals', '- [x] G1: BODY', '  - Contract: `x` / Section "S"', '  - Verify: BODY',
+        '  - Proposal: BODY', '  - Design: BODY',
         '## Required Corrections', '- [-] R1: BODY', '  - Verify: BODY', '  - Skip: BODY',
         '  - [-] BODY', '    - Skip: BODY',
       ].join('\n');
@@ -214,13 +259,13 @@ describe('reviewTaskIssues', () => {
         let position = 0;
         const content = template.replaceAll('BODY', () => position++ === index ? body : 'done');
         expect(validateTaskStructure(content).valid, content).toBe(valid);
-        expect(reviewTaskIssues(content, ['G1']).length === 0, content).toBe(valid);
+        expect(reviewTaskIssues(content, { earlyGoals: ['G1'] }).length === 0, content).toBe(valid);
       };
       for (const empty of ['&nbsp;', '&#32;', '\n          &#x09;', '**&nbsp;**']) check(empty, false);
       for (const text of ['&#x41;', '\n          x', '&nbsp; a', 'Verify: reason']) check(text, true);
       for (const marker of ['-', '*', '+', '1.', '9)']) {
         const hidden = '\n          ' + marker + ' ';
-        for (const field of ['[ ] pending', 'Verify: no', 'Skip: no', 'Contract: bad']) check(hidden + field, false);
+        for (const field of ['[ ] pending', 'Proposal: no', 'Design: no', 'Verify: no', 'Skip: no', 'Contract: bad']) check(hidden + field, false);
         check('<!-- example' + hidden + '[ ] ignored --> reason', true);
         check('`example' + hidden + 'Skip: sample`', true);
       }
@@ -229,7 +274,7 @@ describe('reviewTaskIssues', () => {
 
   it('does not treat a wrapped code span as a pending task', () => {
     const example = tasks + '  - [x] Explain `a checkbox\n        - [ ] in code`';
-    expect(reviewTaskIssues(example, ['G2'])).toEqual([]);
+    expect(reviewTaskIssues(example, { earlyGoals: ['G2'] })).toEqual([]);
   });
 
   it('checks a correction reference without treating a missing Section as a syntax error', () => {

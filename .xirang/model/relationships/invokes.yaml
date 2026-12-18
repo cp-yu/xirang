@@ -7,10 +7,16 @@ relationships:
     target: deterministic-operations
   - source: explore
     kind: invokes
+    target: design-record
+  - source: explore
+    kind: invokes
     target: deterministic-operations
   - source: post-propose-validation
     kind: invokes
     target: deterministic-operations
+  - source: propose
+    kind: invokes
+    target: design-record
   - source: propose
     kind: invokes
     target: deterministic-operations

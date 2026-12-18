@@ -1,7 +1,7 @@
 import { diagnostic, reportIssue, reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import { projectChangePlan, readPlanFile } from '../core/change-plan.js';
 import path from 'path';
-import { compileChange, compileChangeDelta } from '../core/change-compiler.js';
+import { compileChange, compileChangeDelta, projectedDeltaEntries } from '../core/change-compiler.js';
 import { serializeSemanticModel } from '../core/model/serializer.js';
 import { conciseDiffEntries } from '../core/change-diff-renderer.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
@@ -59,6 +59,7 @@ export class ShowCommand {
       }
       const before = serializeSemanticModel(result.base.model);
       const after = serializeSemanticModel(compiled.target);
+      const entries = projectedDeltaEntries(result);
       const sources = result.sources.map(source => {
         const paths = new Set(source.entities.map(({ entity, identity }) => {
           const host = identity.split('#')[0];
@@ -68,10 +69,10 @@ export class ShowCommand {
         }));
         return {
           path: source.path,
-          entries: source.navigationOnly ? [] : source.entities.map(({ entity, identity }) => ({
-            entity, identity,
-            operation: result.delta.entries.find(entry => entry.entity === entity && entry.identity === identity)?.operation,
-          })),
+          entries: source.navigationOnly ? [] : source.entities.flatMap(({ entity, identity }) => {
+            const operation = entries.find(entry => entry.entity === entity && entry.identity === identity)?.operation;
+            return operation ? [{ entity, identity, operation }] : [];
+          }),
           before: [...paths].map(file => before.get(file)?.toString('utf8') ?? '').join('\n\n'),
           after: [...paths].map(file => after.get(file)?.toString('utf8') ?? '').join('\n\n'),
         };

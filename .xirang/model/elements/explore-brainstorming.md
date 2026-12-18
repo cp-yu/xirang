@@ -4,7 +4,7 @@ identity: explore-brainstorming
 kind: element
 parent: design-exploration
 title: Explore Brainstorming
-definition: Explore Brainstorming 通过项目证据、一次一问、方案比较和分段确认完善中间设计，按需委托可行性实验并维护设计记录。独立入口包含完整流程和 Design Summary，返回入口聚焦当前问题。
+definition: Explore Brainstorming 通过项目证据、一次一问、方案比较和分段确认判断改变的价值与范围，完善中间设计，按需委托可行性实验并维护决策记录。独立入口包含完整流程和 Design Summary，返回入口聚焦当前问题。
 ---
 
 ## Specification
@@ -23,6 +23,8 @@ definition: Explore Brainstorming 通过项目证据、一次一问、方案比�
 
   - 用户的需求不涉及视觉内容
   - 系统跳过 visual companion 步骤，直接进入一次一问
+
+分析问题之后、比较方案之前 SHALL 说明改进的价值和适当范围。随讨论检验不改、少改与复用现状的后果，保留影响范围和路线选择的取舍依据。
 
 ### Section: 一次一问的提问纪律
 
@@ -158,7 +160,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 ### Section: Design Summary 生成
 
-独立 Explore SHALL 在设计确认和机制自查后生成 conversation-only Design Summary。自查 SHALL 用适用的边界或竞争事件序列检验不变量、时序与失败行为；能依据已确认设计修正的表达或推导错误由 Agent 修正，需要新决策时按共享决策分级处理，属于用户裁决的询问用户。Summary SHALL 保留决策的条件、数值、例外、时序与关键验收结果，区分确认、推荐、未决与用户明确排除的范围；当前目标依赖的未决决策不得以 Agent 自行延期方式放行。复杂语义模型变更 SHALL 明确记录适用的 decisions；窄修改 SHALL 至少汇总 problem、impact scope、approach 与 verification method；natural-language prose SHALL 跟随用户语言，canonical tokens、paths 与 commands SHALL 保持 canonical。 存在已确认设计记录时，输出前 SHALL 完整重载并完成冲突裁决、受影响结论重查；未决冲突与过期检查不能放行 Summary。
+独立 Explore SHALL 在设计确认和机制自查后生成 conversation-only Design Summary。自查 SHALL 用适用的边界或竞争事件序列检验不变量、时序与失败行为；能依据已确认设计修正的表达或推导错误由 Agent 修正，需要新决策时按共享决策分级处理，属于用户裁决的询问用户。Summary SHALL 保留决策的条件、数值、例外、时序与关键验收结果，区分确认、推荐、未决与用户明确排除的范围；当前目标依赖的未决决策不得以 Agent 自行延期方式放行。复杂语义模型变更 SHALL 明确记录适用的 decisions；窄修改 SHALL 至少汇总 problem、impact scope、approach 与 verification method；natural-language prose SHALL 跟随用户语言，canonical tokens、paths 与 commands SHALL 保持 canonical。存在适用的 Decision Record 时，输出前 SHALL 完整重载并完成冲突裁决、受影响结论重查；未决冲突与过期检查不能放行 Summary。
 
 - **Semantic Model Design Summary**
 
@@ -209,64 +211,6 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 用户选择方案或确认设计段落 SHALL 授权记录相应决定，并据此继续 Explore。该确认不自动授权落实正式项目、修改正式模型或编写完整 Change。pending 信息可按共享协议主动保存；实验委托与执行遵循实验角色职责，不因用户尚未采纳方案而禁止实践求证。
 
-### Section: Explore 捕获边界保持 Contract 为可观察行为
-
-独立 Explore 在已有 change 上发现 insight 时 SHALL 以 Semantic Model 分类 future capture target：Element Contract 变化进入宿主 Element 的 Contract，graph facts 进入 Semantic Delta，implementation decisions 进入 scaffolding；Explore 不直接编写这些最终制品。当前设计经 CLI 进入中间设计记录，显式区分 pending、accepted、excluded；这只是中间依据，不改变最终 capture target，也不授权直接写 Contract 或 Change。
-
-- **Contract decision 进入宿主 Contract**
-
-  - Explore 发现 element 的可验证 intent、guarantee、constraint、Section 或 Acceptance Case 变化
-  - SHALL 将 future capture target 分类为该 element 对应的 Contract
-  - SHALL 在 Design Summary 中记录稳定 identity 与 contract scope
-
-- **Graph decision 进入 Semantic Delta**
-
-  - Explore 发现 Metamodel、element identity、containment、relationship 或 view 变化
-  - SHALL 分类到 Semantic Delta
-  - SHALL 使用 abstraction/refinement 与 semantic relationship terminology
-
-- **Scaffolding decision 保持分离**
-
-  - insight 是 motivation、scope、lowering decision、task 或 verification work
-  - SHALL 分别路由到 proposal、design 或 tasks
-  - MUST NOT 将其写成 Element Contract
-
-- **重构和实现决策进入 design**
-
-  - Explore 形成 refactor rationale、rejected path 或 implementation strategy
-  - SHALL 路由到 `design.md`
-  - MUST NOT 写入 Element Contract
-
-- **Explore 不写入模型**
-
-  - future capture target 已确定
-  - 不直接写入目标模型或 Change；在对话 Summary 中标明目标，并经 CLI 记录用户已确认的内容
-  - 后续规范制品仍由 Propose 或其他获授权 workflow 生成
-
-- **Contract decision 进入 owner Contract**
-
-  - Explore 发现 element 的可验证 intent、guarantee、constraint、Section 或 Acceptance Case 变化
-  - SHALL 将 future capture target 记录为该 element 的 Contract scope（全局寻址 `<element identity>#<Section name>`，由 propose 写入 change `elements/` delta 单元）
-  - SHALL 在 Design Summary 中记录 stable `identity` 与 contract scope
-
-- **其他 insight 路由到对应制品**
-
-  - Explore 发现 scope、work、verification 或 graph intent change
-  - SHALL 分别路由到 proposal、tasks 或 `Semantic Delta`
-  - Explore SHALL 不直接写入这些最终制品
-
-- **可观察行为进入 Contract**
-
-  - Explore 发现 observable behavior contract 变化
-  - SHALL 路由到 owner element 的 Contract（宿主 Element 单元）
-  - SHALL 记录 stable identity
-
-- **过时测试的 future capture target**
-
-  - architecture 或 contract change 使 existing tests 过时
-  - concrete updates/removals SHALL 路由到 tasks
-  - rationale SHALL 路由到 design
-
 ### Section: Explore 使用 todo 跟踪流程
 
 `xirang-explore` 的 skill 正文 SHALL 在独立进入且 todo 工具可用时要求：读取项目 context 前创建唯一的 brainstorming checklist，覆盖 context、适用的 visual decision、一次一问、方案比较、分段确认、自查、Summary 审查与交接，并在每个适用阶段完成时更新。该 checklist 只表示对话流程进度，不授权 main explore agent 创建、编辑或删除项目文件。
@@ -285,17 +229,17 @@ Explore Brainstorming SHALL 在需求涉及新增或重组 Element hierarchy 时
 
   - 用户意图只改变既有 Element Contract 或实现方式
   - Explore 不调用自定义拆分 skill
-  - 不因默认拆分方法 产生额外 Architecture Source
+  - 不因默认拆分方法产生额外结构变化
 
 - **custom skill 请求写入**
 
   - decomposition skill 的指令要求越过 Explore 的记录、实验与正式实现边界
   - 主 Explore Agent 忽略冲突指令，不直接编写正式模型或完整 Change
-  - 设计状态通过 Xirang-owned Design Record protocol 管理，结构目标仍只纳入用户确认字段
+  - 设计状态通过 Decision Recording 协议管理，结构目标仍只纳入用户确认字段
 
 ### Section: Explore 主代理维护设计与实验边界
 
-Explore main agent SHALL 可检查证据、运行查询、提问、比较方案、通过 CLI 维护中间设计记录，并委托 Experimenter 设计与执行必要可行性实验。记录遵守 pending 自主维护及用户独占确认权；实验不形成正式项目实现。主 Agent 不直接编写完整 Change，不修改正式模型或普通生成工作面。不得保留阻止实验的统一只读能力限制。
+Explore main agent SHALL 可检查证据、运行查询、提问、比较方案、通过 CLI 维护 Decision Record，并委托 Experimenter 设计与执行必要可行性实验。记录遵守 pending 自主维护及用户独占确认权；实验不形成正式项目实现。主 Agent 不直接编写完整 Change，不修改正式模型或普通生成工作面。不得保留阻止实验的统一只读能力限制。
 
 获取影响面时 SHALL 先用 arch search 选择 focus identities，再用 identity-only arch impact 获取 refinement、Relationships 与 canonical paths，最后 batch arch query 读取判断所需的完整 Definitions 与 Contracts。实现证据由代码工具获取，不能从 Relationship adjacency 自动推断必须修改，也不能从 identity、title 或残余上下文猜测未读语义。
 
@@ -322,3 +266,7 @@ Explore 指导 SHALL NOT 暗示 Explore 可直接编写完整 Change 或落实�
 提示词 SHALL 在组合后的上下文中保持精简；在适用位置表达关键判断与边界，复用已有规则，不将同一原则在各阶段重复展开，也不把每个例子或推论都变成独立指令。
 
 Propose 和 Apply 返回探索时 SHALL 从发起位置直接使用 `explore/return.md`。仅针对待解问题履行适用的判断、确认、记录和证据要求，无需独立入口的清单、全套制品重读和总结流程。独立 Explore 不加载返回指导。
+
+### Section: 已有 Change 的设计交接
+
+在已有 Change 上独立探索时，Agent SHALL 在 Design Summary 中指出需要修订的部分、决定的适用范围和重要依据，保留对验证安排和测试去留的结论。通过 CLI 维护 Decision Record，不直接写入 Change 或正式模型。

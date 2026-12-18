@@ -18,10 +18,13 @@ const dir = path.join('.xirang', 'changes', 'demo');
 const quality = path.join(dir, '.quality.json');
 const tasks = path.join(dir, 'tasks.md');
 const goal = '## Goals\n- [x] G1: Test\n  - Contract: \`cli\` / Section "Business Logic"\n  - Verify: Check test.\n';
+const noGoals = '## Goals: none\n';
 const pending = '## Required Corrections\n- [ ] R1: Check a live account\n';
 const full = { reviewKind: 'full', scope: 'change' } as const;
+const group = { reviewKind: 'full', scope: 'group' } as const;
 const early = { reviewKind: 'early-partial' as const, goals: ['G1'] };
-const targets = [{ target: 'G1', completeness: 'Complete', correctness: 'Valid', coherence: 'Consistent', risk: 'Low', evidence: 'CLI', recommendation: 'Keep' }];
+const targets = [{ target: '统一判定', completeness: 'Complete', correctness: 'Valid', coherence: 'Consistent', risk: 'Low', evidence: 'CLI', recommendation: 'Keep' }];
+const earlyTargets = [{ ...targets[0], target: 'G1' }];
 const overall = { assessment: 'Evidence checked', recommendation: 'Retain' };
 let temp: string;
 let root: string;
@@ -83,7 +86,7 @@ beforeEach(async () => {
   await commit('existing implementation');
   await fs.mkdir(path.join(root, dir), { recursive: true });
   await fs.writeFile(path.join(root, dir, '.change-instance-id'), '22222222-2222-4222-8222-222222222222\n');
-  await fs.writeFile(path.join(root, dir, 'proposal.md'), '# Demo');
+  await fs.writeFile(path.join(root, dir, 'proposal.md'), '## What Changes\n- 统一判定\n- 改进更新提示');
   await fs.writeFile(path.join(root, dir, 'design.md'), '# Design');
   await fs.writeFile(path.join(root, dir, '.delta-noop'), '');
 });
@@ -297,7 +300,7 @@ it('keeps a detached opinion at its own commit and imports it only from the impl
   const result = await assign(early, detached);
   expect(result.location).toBe(path.join(exchange, '1'));
   expect((await query(open(1), root)).context).toMatchObject({ checkoutRoot: detached, commit: partial, baseline: { checkoutRoot: impl } });
-  await opinion(1, { targets });
+  await opinion(1, { targets: earlyTargets });
   await fs.unlink(path.join(impl, 'outside file'));
   const before = await fs.readFile(path.join(impl, quality));
   await git(['switch', '-qc', 'other']);
@@ -339,7 +342,7 @@ it('rejects early Review open and import when implementation identity is missing
   }
   await expect(fs.stat(path.join(exchange, '1'))).rejects.toMatchObject({ code: 'ENOENT' });
   const assignment = await assign(early, detached);
-  await opinion(assignment.assignmentId, { targets });
+  await opinion(assignment.assignmentId, { targets: earlyTargets });
 
   const qualityFile = path.join(impl, quality);
   const originalQuality = await fs.readFile(qualityFile);
@@ -357,13 +360,21 @@ it('rejects early Review open and import when implementation identity is missing
   expect((await status()).reviews).toMatchObject([{ assignmentId: assignment.assignmentId, reviewKind: 'early-partial' }]);
 }, 30000);
 
+it('leaves proposal name resolution to Review but requires a completed G for early Review', async () => {
+  const commitId = await start(noGoals);
+  const detached = path.join(temp, 'review');
+  await git(['worktree', 'add', '-q', '--detach', detached, commitId]);
+  await expect(assign(early, detached)).rejects.toThrow(/G1/);
+  const request = { ...group, goals: ['未在提案中列出'] };
+  expect((await assign(request)).context.assignment).toEqual(request);
+});
+
 it('imports groups out of order and preserves their associations on cross-commit assessment and retry', async () => {
-  const first = await start(goal + goal.slice(9).replace('G1', 'G2') + pending);
-  const group = { reviewKind: 'full', scope: 'group' } as const;
-  await assign({ ...group, goals: ['G1'] });
-  await assign({ ...group, goals: ['G2'] });
+  const first = await start(noGoals + pending);
+  await assignViaPipe({ ...group, goals: ['统一判定'] });
+  await assign({ ...group, goals: ['改进更新提示'] });
   expect((await status()).assignments.map((a: { status: string }) => a.status)).toEqual(['created', 'created']);
-  const secondTargets = [{ ...targets[0], target: 'G2' }];
+  const secondTargets = [{ ...targets[0], target: '改进更新提示' }];
   await opinion(2, { targets: secondTargets });
   await opinion(1, { targets: [{ ...targets[0], risk: ' ' }] });
   expect((await status()).assignments[0].status).toBe('delivered');
@@ -375,7 +386,8 @@ it('imports groups out of order and preserves their associations on cross-commit
   await query(submit(1));
   const working = await query(['status', '--change', 'demo']);
   expect(working).toMatchObject({ state: 'ready', requiredCorrections: { remaining: 1 }, quality: { reviews: [
-    { assignmentId: 2, overall: false, commit: first }, { assignmentId: 1, overall: false, commit: first },
+    { assignmentId: 2, overall: false, commit: first, goals: ['改进更新提示'] },
+    { assignmentId: 1, overall: false, commit: first, goals: ['统一判定'] },
   ] } });
   await fs.writeFile(path.join(impl, 'fix.ts'), 'fixed');
   const fixed = await commit('correct');
@@ -478,7 +490,13 @@ it('uses committed tasks, Formal and Delta Section identities instead of later w
   await expect(checkAt(corrections)).rejects.toThrow('Goals');
   await expect(verify({ ...context, commit: corrections }, record, 'start')).rejects.toThrow('uncommitted');
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
-  const commitId = await commit('mark Snack');
+  await commit('legacy formation marker');
+  await expect(assign(full)).rejects.toThrow(/Goals/);
+  await fs.rm(taskFile);
+  await commit('no tasks');
+  await expect(assign(full)).rejects.toThrow(/tasks.md/);
+  await fs.writeFile(taskFile, noGoals);
+  const commitId = await commit('explicitly no implementation goals');
   const evidence = { path: 'actual.log', commit: commitId, description: 'Test output' };
   await expect(assign({ ...full, evidence: [evidence] })).rejects.toThrow(/evidence/);
   await fs.mkdir(exchange, { recursive: true });
@@ -491,9 +509,6 @@ it('uses committed tasks, Formal and Delta Section identities instead of later w
   expect(assigned.context.assignment).toMatchObject({ evidence: [evidence], gaps: ['Hardware check'] });
   await opinion(1, { targets, overall });
   await query(submit(1));
-  await fs.rm(path.join(impl, tasks));
-  await commit('no tasks');
-  await expect(assign({ reviewKind: 'full', scope: 'group', goals: ['G1'] })).rejects.toThrow(/G1/);
   await assign(full);
   await git(['commit', '--allow-empty', '-qm', 'later']);
   await opinion(2, { targets, overall });

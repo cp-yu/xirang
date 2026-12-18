@@ -53,15 +53,15 @@ Each change folder contains artifacts that guide the work:
 
 | Artifact | Purpose |
 |----------|---------|
-| `proposal.md` | The "why" and "what" - captures intent, scope, and approach |
+| `proposal.md` | Why the improvements matter, their scope and impact |
+| `design.md` | Solution, constraints and verification strategy |
 | `metamodel/`, `elements/`, `relationships/`, `views/` | Semantic Delta units showing ADDED/MODIFIED/REMOVED operations |
-| `design.md` | The "how" - technical approach and architecture decisions |
-| `tasks.md` | Implementation checklist with checkboxes |
+| `tasks.md` | Implementation goals, verification directions and any Required Corrections |
 
 **Artifacts build on each other:**
 
 ```
-proposal ──► delta ──► design ──► tasks ──► implement
+proposal ──► design ──► delta ──► tasks ──► implement
    ▲          ▲          ▲                    │
    └──────────┴──────────┴────────────────────┘
             update as you learn
@@ -125,12 +125,9 @@ You: Propose a change called add-dark-mode.
 
 AI:  Created .xirang/changes/add-dark-mode/
      ✓ proposal.md — why we're doing this, what's changing
+     ✓ design.md    — solution and verification
      ✓ elements/ui.md — Semantic Delta for the existing ui Element
-     ✓ design.md    — technical approach
-     ✓ tasks.md     — implementation checklist
-     Post-propose check:
-     - Fixed: tasks.md checkbox structure
-     - Architecture: no delta
+     ✓ tasks.md     — implementation goal and verification direction
      Ready for implementation!
 ```
 
@@ -141,18 +138,24 @@ AI:  Created .xirang/changes/add-dark-mode/
 ```markdown
 # Proposal: Add Dark Mode
 
-## Intent
-Users have requested a dark mode option to reduce eye strain
-during nighttime usage.
+## Why
+Users want a less glaring interface at night without selecting a theme every time.
 
-## Scope
-- Add theme toggle in settings
-- Support system preference detection
-- Persist preference in localStorage
+## What Changes
+- **Theme selection**: Follow the system preference until the user chooses a theme in settings. Remember that choice.
 
-## Approach
-Use CSS custom properties for theming with a React context
-for state management.
+## Impact
+The settings screen and all themed pages are affected. Per-page overrides are out of scope.
+```
+
+**design.md** - Explains the solution:
+
+```markdown
+## Solution
+Use the existing React context and CSS custom properties to update all pages at once. For `ui` / Section "Theme Selection", read the saved choice from localStorage before consulting the system preference.
+
+## Verification
+Start with a dark system theme and no saved choice. Choose light, navigate to another page and reload. The interface should start dark, switch immediately and stay light.
 ```
 
 **`elements/ui.md`** - Delta showing a new Section on `ui`:
@@ -176,12 +179,14 @@ The system SHALL allow users to choose between light and dark themes.
 - With no saved preference, the system's preferred color scheme is used on load.
 ```
 
-**tasks.md** - Implementation checklist:
+**tasks.md** - Tracks the outcome:
 
 ```markdown
 ## Goals
 
 - [ ] G1: Implement theme selection in settings
+  - Proposal: Theme selection
+  - Design: Read the saved choice before consulting the system preference
   - Contract: `ui` / Section "Theme Selection"
   - Verify: The toggle switches themes immediately, survives reload, and uses the system preference when no choice is saved.
 ```
@@ -195,7 +200,7 @@ AI:  Implemented the theme toggle, persistence, and the system default.
      ✓ G1: Theme Selection verification passed.
 ```
 
-During implementation, if you discover the design needs adjustment, update the artifact and continue. The persisted Semantic Model remains the authority for element identity, refinement, relationships, and contracts.
+If the solution or requirements need to change, return to Propose and reconcile the Plan and Semantic Delta before resuming implementation.
 
 ### 4. Archive
 

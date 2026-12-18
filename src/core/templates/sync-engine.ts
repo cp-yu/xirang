@@ -228,6 +228,7 @@ const BASELINE_FLAT_REFERENCE_HASHES: Readonly<Record<string, string>> = {
 const RETIRED_MANAGED_REFERENCE_HASHES: Readonly<Record<string, string>> = {
   'apply/partial-review.md': 'ff72e02b6aefea8b8adfd30c38834610ed3407724232a2bbed78113c3f08a566',
   'apply/repeated-failure.md': 'fa0381afc77d6769f83fbb2c9ef21f35dbe7aa311187789998abaccd3fc5fcd2',
+  'implementation/external-systems.md': 'bab1cd82348c1bd8bf3070d879137454fbed3e6380acb593834b3ad007e02eb5',
   'quality/correction-review.md': '5b7e3c5a40821195eed0ac7d351727650260e2470d6032d1313f1ef6e3f5ea2f',
   'quality/optimization-failure.md': '7e411cea5b6a9ca57f721ab44de1477b6ff30496eb086e0891afdf3e3bc1d1b8',
   'quality/recovery.md': '2745b2539b1287622f8c67ea25f00b4f0fc745e4edb384529444975d6359d423',

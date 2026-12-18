@@ -29,7 +29,7 @@ Before authoring, read `.xirang/references/configuration/use.md` and query the e
 
 ## Confirmed design inputs
 
-At entry, read `.xirang/references/records/use.md`. Before writing or revising a record, read `.xirang/references/records/write.md`. Follow **User-facing record presentation** in `.xirang/references/records/use.md` when reading or updating a record. Build uses its own instance of the shared schemaVersion 4 record: pending material is not confirmation. Use common's decision tiers and the shared write protocol for accepted/excluded entries, including the provenance of derivable defaults. Substantive revisions to confirmed content and structure still require user permission. Record confirmed decisions immediately and follow the shared user-facing delta report. A Build record may exist before Candidate initialization; this does not authorize Candidate writes or add a Design Summary stage. With no record, require the declared exemption or absence of normative content on `build.md`; an undeclared absence blocks promotion readiness.
+At entry, read `.xirang/references/records/use.md`. Before writing or revising a record, read `.xirang/references/records/write.md`. Follow **User-facing record presentation** in `.xirang/references/records/use.md` when reading or updating a record. Build uses its own instance of the shared schemaVersion 4 Decision Record: pending material is not confirmation. Use common's decision tiers and the shared write protocol for accepted/excluded entries, including the provenance of derivable defaults. Substantive revisions to confirmed content and structure still require user permission. Record confirmed decisions immediately and follow the shared user-facing delta report. A Build record may exist before Candidate initialization; this does not authorize Candidate writes or add a Design Summary stage. With no record, require the declared exemption or absence of normative content on `build.md`; an undeclared absence blocks promotion readiness.
 
 ## Workflow
 
@@ -49,7 +49,6 @@ On resume, determine the current phase first. Continue preparation here if neede
 
 - The Candidate is one complete Semantic Model, authored and reviewed as a whole.
 - `build.md` is temporary compilation scaffolding, not durable semantic source. The exact `records/<filename>` snapshot is retained in Build history, never promoted into formal partitions.
-- The breadth-first authoring order does not impose a fixed evidence scan order.
 - Do not infer hierarchy, behavior, or relationships from paths, imports, calls, passing tests, or implementation existence alone.
 - Do not modify formal `.xirang/model/` before digest-confirmed promotion.
 - Build and promotion provide no guarantee that Git status or index remain unchanged.

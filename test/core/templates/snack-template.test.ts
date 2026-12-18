@@ -10,7 +10,7 @@ describe('snack template', () => {
 
   it('links to reconciliation and projects the baseline handoff protocol', () => {
     expect(phaseReferenceMentions(skill, 'snack/reconcile').map(route => route.source)).toEqual(['stage skill']);
-    for (const token of ['.xirang.yaml', 'formation: implementation-first', '`xirang quality baseline "<change-name>" --base <commit>`', '--exchange-root <sourceRoot>', '--include-dirty', '`xirang-archive-change`', '`xirang-apply-change`', '`xirang-snack`']) {
+    for (const token of ['`xirang quality baseline "<change-name>" --base <commit>`', '--exchange-root <sourceRoot>', '--include-dirty', '`xirang-archive-change`', '`xirang-apply-change`', '`xirang-snack`']) {
       expect(reconcile).toContain(token);
     }
     for (const token of ['--quick', '`xirang sync', '--no-verify']) expect(reconcile).not.toContain(token);
@@ -24,20 +24,21 @@ describe('snack template', () => {
     expect(instructions).not.toContain('xirang-decomposition-use.md');
   });
 
-  it('projects the artifact protocol and registered partitions', () => {
-    for (const token of ['proposal.md', 'design.md', '{metamodel,elements,relationships,views}/', '`## Source Impact`', 'Behavior Source', 'Architecture Source', '## ADDED Sections', '## MODIFIED Sections', '[REVIEW NEEDED]']) {
-      expect(instructions).toContain(token);
-    }
-    for (const retired of ['architecture-delta', 'specs/<capability>/spec.md', '`## Capabilities`']) expect(instructions).not.toContain(retired);
+  it('projects complete task and preview protocols without retired formation markers', () => {
+    expect(reconcile).toContain('## Goals: none');
+    expect(reconcile).toContain('xirang validate --change "<name>" --preview');
+    for (const retired of [
+      'formation: implementation-first', '[INFERRED FROM CODE]', '[REVIEW NEEDED]',
+      '## Source Impact', 'architecture-delta', 'specs/<capability>/spec.md', '`## Capabilities`',
+    ]) expect(instructions).not.toContain(retired);
   });
 
-  it('finishes reconciliation after validation without writing a presentation artifact', () => {
-
+  it('excludes retired preview and case label protocols', () => {
     expect(instructions).not.toContain('xirang diff --change "<name>" --write');
     expect(instructions).not.toContain('`.xirang/changes/<name>/effective-change.md`');
     expect(instructions).not.toContain('xirang acceptanceCase-labels');
-    expect(instructions).not.toContain('#### Acceptance Case: [ADDED] <title>');
-    expect(instructions).not.toContain('#### Acceptance Case: [MODIFIED] <title>');
-    expect(instructions).not.toContain('#### Acceptance Case: [REMOVED] <title>');
+    expect(instructions).not.toContain('#### Acceptance Case: [ADDED]');
+    expect(instructions).not.toContain('#### Acceptance Case: [MODIFIED]');
+    expect(instructions).not.toContain('#### Acceptance Case: [REMOVED]');
   });
 });

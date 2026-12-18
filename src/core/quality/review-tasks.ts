@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { CHANGE_METADATA, implementationFirst } from '../change-plan.js';
 import { compileChangeDelta } from '../change-compiler.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { decodeSemanticFiles, parseSemanticModelFiles } from '../model/parser.js';
@@ -9,13 +8,13 @@ import { reviewTaskIssues } from '../parsers/task-structure.js';
 import { gitBytes, gitOutput } from './baseline.js';
 import type { ReviewContext } from './command-schema.js';
 
-// Read the same object tree for the marker, tasks and both sources of Section
+// Read the same object tree for tasks and both sources of Section
 // identities. Neither ignored local files nor a different checkout are inputs.
 async function snapshot(root: string, commit: string, change: string) {
   const formal = path.posix.join(XIRANG_DIR_NAME, MODEL_DIR_NAME);
   const delta = path.posix.join(XIRANG_DIR_NAME, 'changes', change);
   const units = [formal, delta].flatMap(dir => PARTITIONS.map(part => path.posix.join(dir, part)));
-  const paths = [...units, path.posix.join(delta, CHANGE_METADATA), path.posix.join(delta, 'tasks.md')];
+  const paths = [...units, path.posix.join(delta, 'tasks.md')];
   const tree = await gitOutput(root, ['ls-tree', '-rz', commit, '--', ...paths]);
   const entries = new Map<string, string>();
   for (const row of tree.split('\0')) {
@@ -46,7 +45,6 @@ async function snapshot(root: string, commit: string, change: string) {
   }));
   return {
     tasks: files.get(delta + '/tasks.md'),
-    snack: implementationFirst(files.get(delta + '/' + CHANGE_METADATA)),
     async lookup() {
       const base = parseSemanticModelFiles(decodeSemanticFiles(partitionFiles(formal)));
       const deltaFiles = decodeSemanticFiles(partitionFiles(delta), undefined, 'delta');
@@ -59,14 +57,10 @@ async function snapshot(root: string, commit: string, change: string) {
 
 export async function checkCommittedTasks({ checkoutRoot, commit, change, assignment }: Omit<ReviewContext, 'assignmentId'>) {
   const tree = await snapshot(checkoutRoot, commit, change);
-  const goals = 'goals' in assignment ? assignment.goals : undefined;
-  if (!tree.tasks) {
-    if (!tree.snack) throw new Error('Expected committed tasks.md; only implementation-first Changes may omit it.');
-    if (goals) throw new Error(`No committed goals: ${goals.join(', ')}.`);
-    return;
-  }
-  const issues = reviewTaskIssues(tree.tasks, goals, {
-    implementationFirst: tree.snack, early: assignment.reviewKind === 'early-partial', hasSection: await tree.lookup(),
+  if (!tree.tasks) throw new Error('Expected committed tasks.md.');
+  const issues = reviewTaskIssues(tree.tasks, {
+    earlyGoals: assignment.reviewKind === 'early-partial' ? assignment.goals : undefined,
+    hasSection: await tree.lookup(),
   });
   if (issues.length) throw new Error(issues.join('\n'));
 }

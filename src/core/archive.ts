@@ -330,13 +330,14 @@ export class ArchiveCommand {
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);
       for (const warning of prepared.warnings) reportDiagnostic({ ...warning, level: 'warning' }, options.json, formatSyncDiagnostic(warning));
-      const { valid, remaining, requiredCorrections } = await getTaskProgressForChange(changesDir, changeName, options.json);
-      if (!valid || remaining || requiredCorrections.remaining) {
+      const { checklist, remaining, requiredCorrections } = await getTaskProgressForChange(changesDir, changeName, options.json);
+      const invalid = checklist === 'invalid';
+      if (invalid || remaining || requiredCorrections.remaining) {
         const pending = [remaining && `${remaining} incomplete goal(s)`,
           requiredCorrections.remaining && `${requiredCorrections.remaining} incomplete Required Correction(s)`];
-        const message = valid ? `Warning: ${pending.filter(Boolean).join(' and ')} found.`
-          : 'Warning: Invalid or unreadable tasks.md. Task completion cannot be determined.';
-        if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, valid ? 'INCOMPLETE_GOALS' : 'INVALID_TASKS', options.json);
+        const message = invalid ? 'Warning: Invalid or unreadable tasks.md. Task completion cannot be determined.'
+          : `Warning: ${pending.filter(Boolean).join(' and ')} found.`;
+        if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, invalid ? 'INVALID_TASKS' : 'INCOMPLETE_GOALS', options.json);
         else if (!(await ask(`${message} Continue?`))) return;
       }
       await move(prepared);

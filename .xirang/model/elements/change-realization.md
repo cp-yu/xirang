@@ -15,4 +15,4 @@ Change Realization SHALL 按实际形成路径组织 Change，通常经实现与
 
 ### Section: 保持实现与模型一致
 
-实现与验证 SHALL 以 Expected Semantic Model 为依据，已证实的偏差须通过修正实现或修订 Change 解决。交付只将通过模型校验的目标写入正式模型；放弃不改变正式模型，不回退已有实现。
+实现与验证 SHALL 以 [Change Plan](element:change-plan) 的本次要求和 Expected Semantic Model 的适用承诺为依据，核实改进及组合效果，已证实的偏差须通过修正实现或修订 Change 解决。交付只将通过模型校验的目标写入正式模型；放弃不改变正式模型，不回退已有实现。

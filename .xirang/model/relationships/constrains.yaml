@@ -1,4 +1,10 @@
 relationships:
+  - source: change-plan
+    kind: constrains
+    target: apply
+  - source: framework-identity
+    kind: constrains
+    target: workspace-init-update
   - source: metamodel
     kind: constrains
     target: hierarchical-elements
@@ -11,6 +17,3 @@ relationships:
   - source: user
     kind: constrains
     target: agent
-  - source: framework-identity
-    kind: constrains
-    target: workspace-init-update

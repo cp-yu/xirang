@@ -183,8 +183,10 @@ xirang list [options]
 |--------|-------------|
 | `--changes` | List Changes explicitly (default) |
 | `--sort <order>` | Sort by `recent` (default) or `name` |
-| `--json` | Output `data.changes` with compiler-derived `title` and `deltaCount` |
+| `--json` | Output `data.changes` with `title`, `deltaCount`, task progress and Quality record status |
 | `--long` | Show title, Delta count, and task status |
+
+`deltaCount` counts parsed Delta entries, not effective model differences. Use `xirang show <name> --json` for the compiled differences. A missing `tasks.md` reports `no-tasks`; an explicit `## Goals: none` reports `no-goals`, even with pending Required Corrections. Use `xirang status --change <name>` to see both groups.
 
 **Examples:**
 
@@ -402,22 +404,24 @@ xirang status --change add-dark-mode
 xirang status --change add-dark-mode --json
 ```
 
-With a proposal and a `.delta-noop` marker present, but without `design.md` or `tasks.md`:
+With only the proposal present:
 
 **Output (text):**
 
 ```text
 add-dark-mode (semantic-model): blocked
-2/4 artifacts complete
+Apply requires: tasks
+1/4 artifacts complete
 Goals: 0 total, 0 completed, 0 skipped, 0 remaining
 Required Corrections: 0 total, 0 completed, 0 skipped, 0 remaining
 [x] proposal: proposal.md
   .xirang/changes/add-dark-mode/proposal.md
 [ ] design: design.md
-[x] semantic-delta: {elements,metamodel,relationships,views}/**/*
-  .xirang/changes/add-dark-mode/.delta-noop: present
-[-] tasks: tasks.md (requires: design)
+[-] semantic-delta: {elements,metamodel,relationships,views}/**/* (requires: design)
+  .xirang/changes/add-dark-mode/.delta-noop: missing
+[-] tasks: tasks.md (requires: semantic-delta)
 design.md: Missing required artifact: design
+{elements,metamodel,relationships,views}/**/*: Missing required artifact: semantic-delta
 tasks.md: Missing required artifact: tasks
 ```
 
@@ -446,11 +450,14 @@ tasks.md: Missing required artifact: tasks
     {
       "id": "semantic-delta",
       "outputPath": "{elements,metamodel,relationships,views}/**/*",
-      "status": "done",
+      "status": "blocked",
+      "missingDeps": [
+        "design"
+      ],
       "outputs": [],
       "completionMarker": {
         "path": ".xirang/changes/add-dark-mode/.delta-noop",
-        "present": true
+        "present": false
       }
     },
     {
@@ -458,7 +465,7 @@ tasks.md: Missing required artifact: tasks
       "outputPath": "tasks.md",
       "status": "blocked",
       "missingDeps": [
-        "design"
+        "semantic-delta"
       ],
       "outputs": []
     }
@@ -485,6 +492,10 @@ tasks.md: Missing required artifact: tasks
       "message": "Missing required artifact: design"
     },
     {
+      "path": "{elements,metamodel,relationships,views}/**/*",
+      "message": "Missing required artifact: semantic-delta"
+    },
+    {
       "path": "tasks.md",
       "message": "Missing required artifact: tasks"
     }
@@ -502,13 +513,13 @@ Use `xirang config project --select proseLanguage --select context --json` for a
 
 Each enabled extension must declare a unique `name` in `extension.yaml`. Repeated paths, aliases of the same extension and different directories with the same name are conflicts. Use `xirang config check` to locate them. Remove duplicate references or give independent extensions distinct names and matching configuration keys. `xirang extensions check <directory>` checks one extension without enabling it.
 
-Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and gaps; read the returned files when their content is needed. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
+Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and gaps; read the returned files when their content is needed. A `ready` state checks artifact presence and task structure, not whether each `Contract:` reference resolves. Run `xirang validate --change <name>` to check active references against the formal and expected models. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
 
 ---
 
 ### `xirang new change`
 
-`xirang new change <name> [--description <text>]` creates an active Change directory. The name `archive` is reserved for archived Changes. The command does not write per-Change metadata. Status uses the package-owned artifact definition. Snack records `formation: implementation-first` in `.xirang.yaml` for Changes it forms. They may omit `tasks.md` or track only Required Corrections; other Changes require goals.
+`xirang new change <name> [--description <text>]` creates an active Change directory. The name `archive` is reserved for archived Changes. The command does not write per-Change metadata. Propose and Snack use the same artifact definition: proposal → design → Semantic Delta → tasks. An old `formation` marker does not waive `tasks.md`. For an existing Change, declare remaining implementation goals or use `## Goals: none` before any Required Corrections.
 
 ## Configuration Commands
 

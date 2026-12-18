@@ -43,6 +43,12 @@ describe('apply change workflow template', () => {
     expect(projectReferenceRoutes(getApplyChangeSkillTemplate().instructions)).toContain('.xirang/references/explore/return.md');
   });
 
+  it('delivers target model navigation from Apply', () => {
+    const apply = getApplyChangeSkillTemplate();
+    expect(projectReferenceRoutes(apply.instructions)).toContain('.xirang/references/model/expected.md');
+    expect(workflowReference(apply, 'model/expected')).toContain('xirang expected <change>');
+  });
+
   it('projects model navigation commands and paths', () => {
     const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
     expect(preparation).toContain('xirang arch query');

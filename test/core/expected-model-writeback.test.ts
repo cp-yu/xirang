@@ -39,6 +39,18 @@ describe('Expected Model text writeback', () => {
     return structuredClone(result.compiled.target!.elements.find(item => item.declaration.identity === 'item')!);
   }
 
+  it('preserves the selected Delta’s own metadata without accepting edits through the projection', async () => {
+    await fs.writeFile(source, original.replace('identity: item', 'identity: item\nowner: [draft, author]\nrates: [1.000000000000000001e-15]'));
+    const target = await expected();
+    target.sections[0].body = 'Item SHALL use updated text.';
+    const input = serializeElementUnit(target).replace('identity: item', 'identity: item\nowner: override');
+    expect(await writebackExpectedModel(root, 'demo', relative, input)).toEqual({ changed: true, ignoredChanges: ['owner'] });
+    const written = await fs.readFile(source, 'utf8');
+    expect(written).toContain('1.000000000000000001e-15');
+    expect(splitFrontmatter(written)).toMatchObject({ data: { owner: ['draft', 'author'] } });
+    expect(await expected()).toEqual(target);
+  });
+
   it('saves Definition and visible context edits, ignores structural fields and preserves other sources and Formal model', async () => {
     await fs.writeFile(path.join(path.dirname(source), '..', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Adjust the visible plan',
@@ -121,7 +133,7 @@ describe('Expected Model text writeback', () => {
     const index = lines.findIndex(line => line.includes('\xff'));
     expect(diagnostics).toMatchObject([{ code: 'NON_UTF8_UNIT_CONTENT',
       path: 'stdin', line: index + 1, repair: {
-        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/) },
+        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-element-declaration\.md$/) },
     }]);
   });
 
@@ -133,7 +145,7 @@ describe('Expected Model text writeback', () => {
       '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
     const diagnostics = await rejected(text, 'INVALID_INPUT');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
-      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
     }) }));
   });
 
@@ -193,14 +205,14 @@ describe('Expected Model text writeback', () => {
     const diagnostics = await rejected(input, 'INVALID_TARGET');
     const issue = diagnostics.find((item: { code: string }) => item.code === code);
     expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: {
-      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
     expect.soft(issue).not.toHaveProperty('source', 'delta');
     const task = diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
     expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { templatePath: expect.stringContaining('tasks.md') } });
     expect(task.repair.agentPrompt).not.toContain('delta writeback');
   });
 
-  it('allows removal of a planned Section only after its last live reference becomes historical', async () => {
+  it.each(['G1', 'R1'])('allows removing a planned Section only after the reference in %s becomes historical', async id => {
     const dir = path.dirname(path.dirname(source));
     const target = await expected();
     target.sections.push(section('Withdrawn', 'Item SHALL export the data.'));
@@ -208,13 +220,21 @@ describe('Expected Model text writeback', () => {
     const before = await fs.readFile(source);
     target.sections.pop();
     const write = () => writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
-    await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
-    const task = '## Required Corrections\n- [ ] R1: Export\n  - Contract: `item` / Section "Withdrawn"\n';
-    await fs.writeFile(path.join(dir, 'tasks.md'), task);
-    await expect(write()).rejects.toMatchObject({ code: 'INVALID_TARGET' });
-    expect(await fs.readFile(source)).toEqual(before);
-    await fs.writeFile(path.join(dir, 'tasks.md'), task.replace('[ ]', '[-]') + '  - Skip: Withdrawn.\n');
+    const tasks = path.join(dir, 'tasks.md');
+    const declaration = id === 'G1' ? '## Goals' : '## Goals: none\n## Required Corrections';
+    const task = [declaration, `- [ ] ${id}: Export`, '  - Design: Preserve format',
+      '  - Contract: `item` / Section "Withdrawn"', '  - Verify: Export data.'].join('\n');
+    for (const live of [task, task.replace('[ ]', '[x]')]) {
+      await fs.writeFile(tasks, live);
+      await expect(write()).rejects.toMatchObject({ code: 'INVALID_TARGET', diagnostics: expect.arrayContaining([
+        expect.objectContaining({ path: 'tasks.md', identity: 'item#Withdrawn' }),
+      ]) });
+      expect(await fs.readFile(source)).toEqual(before);
+    }
+    const historical = task.replace('[ ]', '[-]') + '\n  - Skip: Withdrawn.\n';
+    await fs.writeFile(tasks, historical);
     await expect(write()).resolves.toMatchObject({ changed: true });
+    expect(await fs.readFile(tasks, 'utf8')).toBe(historical);
     expect((await expected()).sections).toEqual(target.sections);
   });
 

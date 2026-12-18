@@ -1,9 +1,14 @@
 ---
 {}
 ---
-# Design Record Protocol
+# Decision Recording Protocol
 
-Design Record is the shared method Build, Explore, and Propose use to maintain the current design and its decision basis. Entries may be pending, accepted, or excluded; an entry is not itself a confirmed obligation. Normative confirmations MUST reach the record before handoff unless the user explicitly grants an exemption. A record may hold only part of the design, and no record is needed to start discussion. Structure formation belongs to the configured decomposition guidance, not to this protocol. This protocol owns recording, conflict handling, reload, and the record decision.
+Decision Recording is the shared method for preserving user intent, decisions, their rationale and scope. Build, Explore, and Propose use a Decision Record to maintain that basis. Entries may be pending, accepted, or excluded; an entry is not itself a confirmed obligation. Normative confirmations MUST reach the record before handoff unless the user explicitly grants an exemption. A record may hold only part of the design, and no record is needed to start discussion. Structure formation belongs to the configured decomposition guidance, not to this protocol. This protocol owns recording, conflict handling, reload, and the record decision.
+
+For a Change, make each requirement's scope clear in `content`:
+
+- The Change Plan captures requirements specific to this Change.
+- The Expected Semantic Model reflects requirements that must continue to hold afterward.
 
 ## Inputs and authority
 

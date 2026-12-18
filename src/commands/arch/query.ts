@@ -13,7 +13,6 @@ export interface ArchQueryOptions {
 
 export interface QueryElement extends ElementDeclaration {
   contract: 'required' | 'optional';
-  contractFormat?: 'business-specification';
   hasContract: boolean;
   sections?: Section[];
 }
@@ -53,11 +52,9 @@ export async function queryArchitecture(
   const kinds = new Map(model.elementKinds.map(kind => [kind.identity, kind]));
   const elements = Object.fromEntries(requestedIds.map(identity => {
     const element = modelElements.get(identity)!;
-    const contractFormat = kinds.get(element.declaration.kind)?.contractFormat;
     const result: QueryElement = {
       ...element.declaration,
       contract: kinds.get(element.declaration.kind)?.contract ?? 'optional',
-      ...(contractFormat === undefined ? {} : { contractFormat }),
       hasContract: element.sections.length > 0,
       ...(options.contract ? { sections: element.sections } : {}),
     };
@@ -72,7 +69,6 @@ export function formatArchitectureQueryText(result: ArchQueryResult): string {
     const lines = [
       `Element: ${element.identity}`,
       `Type: ${element.kind}`,
-      ...(element.contractFormat ? [`Contract format: ${element.contractFormat}`] : []),
       `Title: ${element.title}`,
       `Definition: ${element.definition}`,
       `Parent: ${element.parent ?? '(none)'}`,

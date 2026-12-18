@@ -11,7 +11,7 @@ definition: Snack 是 Agent 从已有实现形成或调和 Change 的工作身�
 
 ### Section: 限定 Change 写入范围
 
-Snack Role SHALL 仅在选定的 Change 内维护实现先行的形成标记、Semantic Delta、`proposal.md` 与 `design.md`。只写入证据和授权支持的内容，保留已一致的制品与无关内容。不得生成执行任务清单、改写已有任务处置、绑定 Record 或修改项目实现。
+Snack Role SHALL 仅在选定 Change 内维护完整 Change Plan 和 Semantic Delta。保留准确内容、已有任务与处置。说明实际缺口，不为已完成工作补写目标，不规划剩余工作，不绑定 Record 或修改项目实现。
 
 ### Section: 按用户决定交接
 

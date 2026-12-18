@@ -16,18 +16,23 @@ Use this shared foundation before Xirang work.
 **Xirang Philosophy**
 
 1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
-2. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. `proposal.md`, `design.md` and `tasks.md` explain why and how; they do not define target semantics, and the Delta prevails where they conflict.
+2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
 3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what each must guarantee under the applicable conditions and constraints.
 4. The Agent acts like a compiler and faithfully translates authorized human intent into the project. Existing code is implementation evidence; it MUST NOT silently override confirmed intent or the Semantic Model.
-5. Process guidance gives defaults. Depart from one when you can state a concrete reason, and state it. Confirmed intent, user authorization, gates, protocol formats, role write boundaries and credible evidence for key-path guarantees are not defaults.
 
 ## Semantic foundation
 
 Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
-## Key path
+## Change goals
 
-A Change makes one or more improvements. Each improvement is carried by one or more key-path guarantees: they are the main content the Change sets out to deliver. If any of them fails, the Change has not achieved its purpose.
+`proposal.md` defines one or more improvement goals: the outcomes the Change must achieve. When needed, `tasks.md` defines implementation goals: the work required to deliver and verify those outcomes.
+
+## Process guidance
+
+Agents may adapt the recommended process if they state a concrete reason.
+
+They must honor confirmed intent, stay within the user's authorization and their role's write permissions, satisfy all applicable gates, and follow the prescribed protocol formats.
 
 ## Load and reuse
 
@@ -44,10 +49,6 @@ When a command may produce large output, write it to a file and read only the pa
 Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it within the same Agent and project while the loaded content remains available and unchanged; reload after project switches, context loss or your own relevant edits. Report query failures.
 Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes a `hooks` section, follow it as that point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
 
-| Trigger | Project-root reference |
-|---|---|
-| Design, implement or verify behavior that depends on an external system | .xirang/references/implementation/external-systems.md |
-
 ## model-context-entry
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
@@ -58,19 +59,34 @@ Before exploring or writing an Element Declaration or Contract, read project-roo
 When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
 
 ## business-specification-standard-root
-A business-specification Contract defines the target project's functional behavior, constraints and observable acceptance outcomes. Before exploring or authoring an Element Contract, assess whether it serves this purpose. If so, or if its Kind already declares `contractFormat: business-specification`, read project-root file `.xirang/references/model/business-specification.md`.
+Before exploring or authoring an Element Contract that specifies the target project's functional behavior, read project-root file `.xirang/references/model/business-specification.md`.
 
 ## coding-entry
 Before implementing, reviewing or optimizing code, read project-root file `.xirang/references/implementation/coding.md`.
 
 ## artifact-write-entry
-Before writing each affected artifact, read its `.xirang/references/artifacts/<artifact-id>.md` (proposal, semantic-delta, design or tasks): Definition first, then Guidance and Template. Follow its before hook. Reuse current static guidance. Skip the writing instructions for unchanged artifacts, not the consistency checks.
+Before writing each affected artifact, read the corresponding file: Definition first, then Guidance and Template. Follow its before hook. Reuse current static guidance. Skip the writing instructions for unchanged artifacts, not the consistency checks.
+
+- `.xirang/references/artifacts/proposal.md`
+- `.xirang/references/artifacts/design.md`
+- `.xirang/references/artifacts/semantic-delta.md`
+- `.xirang/references/artifacts/tasks.md`
+
+## change-impact-analysis
+From the confirmed intent, determine what must hold for the project after the Change and which Elements are responsible at each level of abstraction.
+
+Read the relevant Declarations and Contracts. For each affected Element, including parents, compare its own commitments with what the confirmed intent requires at that level.
+
+Inspect the relevant typed Relationships. Assess whether the model's structure adequately expresses these responsibilities and their relationships. Determine which parts of the Semantic Model need to change.
 
 ## propose-plan-check
-- Within the review scope, compare the proposal, Delta, design and tasks with the confirmed sources and actual Contracts, including unchanged target clauses. Check every occurrence of revised decisions; preserve accurate historical descriptions in the Plan. Agreement among artifacts cannot excuse a shared omission. Repair missing behavior in the Contract before adjusting the Plan. Check `design.md` even if no edit was planned. Make sure it names each key-path guarantee in scope and how it is verified. Add missing guarantees or verification methods. Keep implementation and testing arrangements in the Plan. Where tasks apply, use `.xirang/references/artifacts/tasks.md` to check active goal coverage and Verify against current commitments. Check skipped work separately against the recorded decisions. Correct source-determined errors; for substantive decisions present all findings and request one user ruling at a time.
+- Start from the user's confirmed intent. Check the Change Plan and the Expected Semantic Model for omissions, contradictions, and unintended constraints.
+- Can the solution in `design.md` achieve each improvement goal? Would the planned verification reveal failures in the individual or combined results?
+- Use `.xirang/references/artifacts/tasks.md` to check for missing implementation goals, including when `## Goals: none` is declared. Check that each non-skipped goal's references and `Verify:` match what it delivers. Check skipped work separately against the recorded decisions.
+- Check every occurrence of revised decisions; preserve accurate historical descriptions in the Plan. Correct source-determined errors; for substantive decisions present the findings and request one user ruling at a time.
 
 ## propose-validation-outcome
-- Errors from deterministic validation or the scaffolding checks block ready-for-apply. Fix at most one round and recheck once. Report remaining errors and keep handoff blocked. Formatting repairs may only restate existing commitments, never invent restrictions or behavior. Recheck affected semantic conclusions after repairs. A WARNING does not by itself block handoff. Assess each warning against the current target semantics, project evidence and user decisions. Resolve any issue that prevents the Change from meeting its commitments before handoff. Explain new or changed effects on the user's decision. For coverage warnings, follow the tasks guidance to determine whether required work is missing. For any unreferenced Section requiring no implementation, name it and explain why in review.
+- Errors from deterministic validation or the Change Plan checks block ready-for-apply. Fix at most one round and recheck once. Report remaining errors and keep handoff blocked. Formatting repairs may only restate existing commitments, never invent restrictions or behavior. Recheck affected semantic conclusions after repairs. A WARNING does not by itself block handoff. Assess each warning against the current target semantics, project evidence and user decisions. Resolve any issue that prevents the Change from meeting its commitments before handoff. Explain new or changed effects on the user's decision. For coverage warnings, follow the tasks guidance to determine whether required work is missing. For any unreferenced Section requiring no implementation, name it and explain why in review.
 
 ## artifact-doc-language-contract
 Before authoring, read `.xirang/references/configuration/use.md`.

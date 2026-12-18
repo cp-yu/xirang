@@ -69,10 +69,9 @@ describe('change-context', () => {
       const proposal = status.artifacts.find(a => a.id === 'proposal');
       expect(proposal?.status).toBe('ready');
 
-      // specs depends on proposal, should be blocked
       const specs = status.artifacts.find(a => a.id === 'semantic-delta');
       expect(specs?.status).toBe('blocked');
-      expect(specs?.missingDeps).toContain('proposal');
+      expect(specs?.missingDeps).toEqual(['design']);
     });
 
     it('should show completed artifacts as done', () => {
@@ -86,9 +85,10 @@ describe('change-context', () => {
       const proposal = status.artifacts.find(a => a.id === 'proposal');
       expect(proposal?.status).toBe('done');
 
-      // specs should now be ready
-      const specs = status.artifacts.find(a => a.id === 'semantic-delta');
-      expect(specs?.status).toBe('ready');
+      expect(status.artifacts.find(a => a.id === 'design')?.status).toBe('ready');
+      expect(status.artifacts.find(a => a.id === 'semantic-delta')).toMatchObject({
+        status: 'blocked', missingDeps: ['design'],
+      });
     });
 
     it('should include output paths for each artifact', () => {
@@ -127,11 +127,9 @@ describe('change-context', () => {
       const context = loadChangeContext(tempDir, 'my-change');
       const status = formatChangeStatus(context);
 
-      // tasks requires specs and design
       const tasks = status.artifacts.find(a => a.id === 'tasks');
       expect(tasks?.status).toBe('blocked');
-      expect(tasks?.missingDeps).toContain('semantic-delta');
-      expect(tasks?.missingDeps).toContain('design');
+      expect(tasks?.missingDeps).toEqual(['semantic-delta']);
     });
 
     it('should sort artifacts in build order', () => {
@@ -139,13 +137,7 @@ describe('change-context', () => {
       const status = formatChangeStatus(context);
 
       const ids = status.artifacts.map(a => a.id);
-      const proposalIdx = ids.indexOf('proposal');
-      const specsIdx = ids.indexOf('semantic-delta');
-      const tasksIdx = ids.indexOf('tasks');
-
-      // proposal must come before specs, specs before tasks
-      expect(proposalIdx).toBeLessThan(specsIdx);
-      expect(specsIdx).toBeLessThan(tasksIdx);
+      expect(ids).toEqual(['proposal', 'design', 'semantic-delta', 'tasks']);
     });
   });
 });

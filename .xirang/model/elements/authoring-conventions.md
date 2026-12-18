@@ -4,40 +4,10 @@ identity: authoring-conventions
 kind: element
 parent: references-home
 title: 共享语义写作指导
-definition: 共享语义写作指导是息壤 Declaration、Contract、Change 与相关交互表达的写作契约。它独立承载抽象层级完整性、目标状态表达、Section 身份与自由载体、规范标记、制品职责分工及精简规则，并由业务规格标准进一步细化专用格式；生成路径与加载入口由共享 Reference 交付负责。
+definition: 共享语义写作指导规定如何把项目意图组织为可独立理解、相互协调、可持续维护的模型。它面向建模与演进中的作者；业务行为的推演由专用指导细化，工作面的安装与载入由参考交付机制负责。
 ---
 
 ## Specification
-
-### Section: Behavior-First Specification Boundary
-
-Element Contracts SHALL 表达其 owner Element 在对应 abstraction level 的可验证 intent、guarantees、constraints、Sections 与 Acceptance Cases。Contract SHALL 避免实现、refactor 与 process detail；parent Contract MUST NOT 逐条复制 child contracts，但 SHALL 在自身抽象层级独立表达完整承诺，不为去重遗漏父级语义，跨 element collaboration SHALL 由 Semantic Relationships 表达。
-
-- **Capability-like contract 表达行为**
-  - element kind 的 contract schema 定义 observable behavior
-  - Sections SHALL 聚焦 externally observable behavior、interfaces、error handling 与 constraints
-  - Acceptance Cases SHALL 可测试或显式可验证
-
-- **Parent contract 表达本层 guarantees**
-  - Contract 属于包含 child elements 的 parent
-  - SHALL 表达 parent 本层 aggregate intent、guarantees、cross-child invariants 或 decomposition rationale
-  - MUST NOT 逐条复制 child Contracts
-
-- **非 contract 内容路由**
-  - 内容涉及具体 library、类/函数结构、实现层执行机制、call path、refactor rationale、rejected approach 或 exploration notes
-  - SHALL 路由到 `design.md` 或 `tasks.md`
-  - MUST NOT 作为 Element Contract 写入
-
-- **Section 使用稳态名称**
-  - 为 Contract 撰写 Section
-  - 标题 SHALL 使用持久、可验证的 contract 名称
-  - SHALL NOT 使用缺口、恢复、迁移等一次性 change action 命名
-
-- **Section 以独立机制为单位**
-  - candidate Section 覆盖多个互不相关的机制时 SHALL 拆分为独立 Sections
-  - 同一机制的条件、动作、结果与保证 SHALL 在一个 Section 中表达，承诺写在产生它的机制中，SHALL NOT 按单条承诺拆分
-
-Agent 在探索或编写 Element Contract 前 SHALL 根据其目标承诺判断业务规格适用性。business-specification Contract 表达目标项目的功能行为、约束与可观察验收结果，其宿主 Kind SHALL 声明相应必需 Contract 与格式；缺少既有格式声明不免除该判断，已有业务格式声明仍要求加载标准。Project Root MAY 直接承载该类 Contract；通用概念及组织性 Contract 无需强制 4+N，同一 Kind 不混用两类语义。自然语言使用 business-specification Contract，现有机器格式标识与记法保持。
 
 ### Section: Progressive Rigor
 
@@ -59,7 +29,7 @@ Element Contracts SHALL 使用一致、可解析的结构与规范关键词；�
 - Section 标题 SHALL 描述持久、可验证的规范承诺，并保持简洁。
 - Section 正文 SHALL 使用最能完整表达该大点语义的载体；规范 SHALL NOT 强制单一载体，也 SHALL NOT 要求固定的子标题结构。组内 MAY 使用自定子标题组织内容，子标题不构成 identity。
 - 承载关键验收用例时，SHALL 使用 `#### Acceptance Case: <名称>` 表达该用例，为验收与验证提供具体依据。
-- Acceptance Case SHALL 表达可观察的验收结果，SHALL NOT 承载实现设计；实现选择、被否决方案与代码组织说明 SHALL 路由到 `design.md` 或 `tasks.md`。
+- Acceptance Case SHALL 表达可观察的验收结果，仅针对本次演进的实现选择与排除、方案取舍及其理由由 `design.md` 承载，实施工作由 `tasks.md` 承载。
 
 编写示例代码 SHALL 使用 Markdown 代码围栏。关键词写在 Section 自身的 Markdown 正文里，不依赖链接标题或原始 HTML 节点；链接标签可以承载规范正文。Markdown 块外的普通段落按正文理解，不按 HTML 标签推断作者意图。
 
@@ -84,16 +54,7 @@ Acceptance Cases 是宿主 Section 的内部结构，不独立携带修改语。
 
 ### Section: semantic-model instruction 区分结构 token 和填充 prose
 
-写作指导 SHALL 区分解析所需的 canonical tokens 与作者填充的自然语言。`### Section:`、`#### Acceptance Case:`、修改语、identity、schema keys、路径、命令及代码标识保持原文；自然语言遵循有效 proseLanguage。业务规格的四个固定标题保持英文，MODIFIED Section 保持 exact title。
-
-tasks.md SHALL 以 `## Goals`、稳定的 G<n> checkbox、Contract 引用与 Verify 方向组织目标。目标内容使用配置语言，具体实现文件、测试动作及执行日志由 Apply 根据项目证据安排，不写成任务制品的固定格式。
-
-- 中文目标正文可包含 canonical 英文标记；标记不得为迎合 proseLanguage 而翻译。
-- 任务引用精确指向 Element 与 Section，验证方向说明条件和可观察结果。
-
-### Section: Proposal 格式
-
-Proposal SHALL 说明发起 Change 的原因、变化范围、来源影响及实施影响，区分 Contract 影响与 Declaration、Relationship、Metamodel、View 的结构影响。说明须足以让用户理解当前问题、目标及破坏性影响，完整目标语义由 Semantic Delta 承载，关键决策由 design.md 承载。
+写作指导 SHALL 区分结构标记与自然语言。`### Section:`、`#### Acceptance Case:`、`Key Acceptance Cases`、修改语、identity、schema keys、路径、命令及代码标识保留原文；自然语言遵循有效 proseLanguage。MODIFIED Section 使用准确的原有标题。
 
 ### Section: Change Review 使用统一 Diff IR
 
@@ -116,34 +77,11 @@ CLI 命名指导 SHALL 优先采用动作明确的顶层命令；具有内聚生
 - candidate init/status/validate/promote 聚合 Candidate 生命周期。
 - 未注册命令应报告不存在，不隐式转发到其他操作。
 
-### Section: 精简 Contract 表达
-
-Contract SHALL 只写宿主 Element 在自身层级的职责、保证、约束与行为。Scope 写本 Element 的职责边界，Non-goals 只澄清必要职责排除，不罗列所有不负责的事情；整个 Change 范围属于 proposal，实现取舍与影响设计理解的理由属于 design。
-
-Agent SHALL 按用户意图和适用项目要求确定每项承诺的范围与强度，检查措辞在实际使用及极限情形下产生的义务。合理补全使意图成立所需的细节。不同读法会产生实质不同的义务时，写清有依据的预期边界；仍需取舍时交用户决定。边界的表达取决于实际分歧，不要求统一设置数值上限或逐项列举适用范围。
-
-SHALL 直接写条件、行为和结果，删除不增加含义的解释。
-
-同层同一规则 SHALL 集中表达，其他位置补充不同信息：Scope 不复述完整管线，Business Logic 讲机制，异常部分补异常条件与结果，说明性例子用于对话，不放在规则正文；验收案例仅在 Key Acceptance Cases 中，由适用机制推出并具有信息增量（用户确认的例子、歧义规则的一种读法、关键路径或边界值），不换措辞重复正文。父子 Contract 在不同抽象层级的必要覆盖保持完整，不为去重使父级依赖 children 才能理解承诺。
-
-已有表达在目标模型中仍准确且适当时 SHALL 尽量沿用，只调整受影响内容，不顺带润色整段；用户已确认且清楚的表达不为正式文档化重新包装，条件、数值、例外与时序完整保留。
-
 ### Section: 模型演进中的目标表达
 
-模型发生变化时，Agent SHALL 在目标模型上下文中联合审视受影响 Elements 的 Declaration 与 Contract，按需修订，使语义一致，并在各自抽象层级表达完整、合适的语义，避免重复。该要求覆盖持续开发中的增长、精化、重构和精简，不仅适用于新增功能，也不以有限场景清单限制适用范围。
+Agent SHALL 先依据预期改进识别必须修改的 Element。沿层级、类型化关系、显式引用和搜索结果追查对象内外的影响，包括定义变化的使用方、规则与案例的相互影响。重审抽象层次和职责归属；为层级不能表达的实际协作、依赖与约束维护 [Relationships](element:relationships)，不从链接增减推断关系。
 
-内容 MAY 在适当的抽象层级间迁移、改写，Sections MAY 调整、拆分、合并或消失；原文、Section 数量或位置保持不变不是语义保持的判据。增加子 Element 本身不减少父级职责：父 Contract 仍须独立表达本层完整承诺，子级进一步精化，不要求逐项复制子级细节。声明、Contract 和关系须在同一目标模型中联合判断。
-
-Element 或 Section 消失时 SHALL 判断其承载的语义是被适当位置保留，还是确实移除；实现重构或文件删除不自动授权取消业务承诺。真正改变已确认承诺时遵循当前工作流的用户决策规则。
-
-变更迁移、收归、替换或删除一项要求时，Agent SHALL 借助 Relationships 与可用的搜索工具查找当前仍陈述旧要求的 Contract，并一并修订。变更新增或修改的 Contract 建立或取消与另一 Element 的联系时，SHALL 增加或移除对应 Relationship。
-
-Agent SHALL 在变更触及之处保持模型最新：其 Declaration、Contract 与 Relationship 可能已随项目演进而过时或不完整。已确认意图能确定修正方式的直接修正，并在审阅时披露；其余交用户决定本次纳入或延后，不静默修改，也不静默忽略。
-
-- **增长后形成父子**：起初一个 Element 足以讲清楚的内容，随开发需要父子 Elements 表达；细节可以移入子级，父级原 Section 可以改写或重新组织，但父级仍独立表达其本层保证。
-- **重构后精简**：重构后某些 Element 或 Section 不再存在，内容更精简；仍有效的承诺由目标模型中的适当位置完整承载，不能仅因节点消失就认定承诺已取消。
-- **去重时保留精化**：父级表达整体保证、子级表达具体条件与实现该保证的行为；两层必要语义均保留，同层没有换措辞重复同一条规则。
-- **无关内容**：调整一个 Element 的内容归属时，仅检查和修改其实际影响范围，不顺带润色其他 Elements。
+在这些必须修改的对象内同步维护过时、不完整或不协调的语义与组织，审阅时说明额外修订。仅作为上下文阅读的对象不因此进入差量。表达准确且适合本层时沿用原文，包括用户原话。迁移、合并、拆分与移除时逐一辨别承诺是转移还是终止；保留仍适用的条件、数值、例外、时序与确认案例。重构或文件删除不授权取消承诺。
 
 ### Section: Key Acceptance Cases
 
@@ -151,11 +89,7 @@ Agent SHALL 在变更触及之处保持模型最新：其 Declaration、Contract
 
 #### Acceptance Case: 实现方案排除的归属
 
-pi-native-markdown-preview 的“自研 HTTP 预览服务”是实现方案排除，应放 design.md，放入该 Element Contract 的 Scope and Non-goals 属于错误路由。
-
-#### Acceptance Case: 精简不得丢失可观察结果
-
-“系统 MUST 对提交的来源版本进行严格校验，以确保更新始终基于最新记录，避免过期操作对现有内容造成覆盖。”可精简为“来源版本过期时，MUST 拒绝更新，记录保持不变。”
+用户仅在本次预览方案中排除自研 HTTP 服务。该取舍写入设计，不据此禁止项目将来采用这种服务。
 
 #### Acceptance Case: 迁移职责后查找仍陈述旧要求的 Contract
 
@@ -164,3 +98,23 @@ pi-native-markdown-preview 的“自研 HTTP 预览服务”是实现方案排�
 #### Acceptance Case: 逐层精化与指定深度
 
 仅要求层级能按项目需要精化时，写明按需精化，不从中推出支持无限深度。若项目明确要求支持 10000 层，完整保留该承诺，不能因使用罕见而自行降低。
+
+#### Acceptance Case: 共享判定和入口职责
+
+多个入口使用统一版本判定。仅比较规则变化时，修改负责判定的机制；归档读者仍能判断告警方向及操作是否继续，无须阅读比较算法。若某入口的回退条件改变，则维护该入口自己的承诺。
+
+#### Acceptance Case: 长期要求与本次路径
+
+本次选择逐段 `lstat` 来保证证据可读、安全并能诊断失败，模型保留保证，方案保留选型。若用户另要求所有入口始终由统一组件判定，后者也是模型中的架构约束。
+
+### Section: 整体与局部
+
+Agent SHALL 从模型整体自顶向下理解各层的职责与贡献。Change 决定哪些语义需要变化，目标模型中各对象的职责决定如何组织、详略和主次。以不了解本次变更的读者视角联合审阅每个受影响 Element 的声明与契约，核对读者会理解的主要职责、对整体的贡献及各项承诺的相对重要性。
+
+沿 [层级](element:hierarchical-elements) 按需精化。设想单独的 Definition 会定义什么：独立概念及其边界可成为子 Element；当前概念必须满足的要求按机制写成 Section。复用已有的概念、规则和行为，将多处独立表达的共同知识归到适当抽象。依赖其他 Element 的语义时使用[模型的引用记法](element:semantic-model)，以自然的标签及上下文说明借用什么、如何适用。当前层级的承诺仍须独立可判断。
+
+### Section: 承诺的范围与强度
+
+Agent SHALL 按用户意图和适用项目要求，检查措辞在正常与极限条件下实际要求的结果。澄清有实质差别的读法，补足有依据的细节，未决取舍交用户判断。职责排除以界定边界所需为限。
+
+判断某个途径能否在 Change 完成后换用而不违反项目仍然成立的意图。表达不依赖途径的保证；途径本身也是持久要求时才作为规范。一次性约束、方案与选择理由写进设计。按 [验收案例](element:acceptance-case) 的信息贡献检查规则与案例的组合，保留已确认场景。

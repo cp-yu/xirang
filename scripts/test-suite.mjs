@@ -8,10 +8,11 @@ import path from 'node:path';
 export const groups = {
   'semantic-model': {
     light: [
-      'core/contract-links', 'core/model/business-specification', 'core/model/frontmatter', 'core/model/index-map',
+      'core/contract-links', 'core/model/contract-validation', 'core/model/frontmatter', 'core/model/index-map',
       'core/model/kernel-e2e', 'core/model/parser', 'core/model/regression-removed-rules', 'core/model/repair',
       'core/model/serializer', 'core/model/serializer.pbt', 'core/model/validator', 'core/parsers/section-blocks',
       'core/semantic-diff', 'core/validation', 'core/validation.cross-check',
+      'core/model/element-references',
     ],
     heavy: [],
   },
@@ -90,7 +91,7 @@ const consumers = new Set([
   'integration/record-workflow', 'integration/workspace-baseline',
   // Source imports can also follow a diagnostic to a generated repair template.
   'commands/candidate-validate', 'commands/config', 'commands/record-json', 'commands/validate',
-  'core/model/business-specification', 'core/model/repair',
+  'core/model/contract-validation', 'core/model/repair',
 ]);
 
 export function testId(file) {

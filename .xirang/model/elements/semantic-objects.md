@@ -11,7 +11,7 @@ definition: 语义对象是从项目规范语义构成角度组织 Semantic Mode
 
 ### Section: 语义对象维度组织
 
-semantic-objects SHALL 从语义角度组织 Semantic Model 与 Change：Semantic Model 表达项目当前状态下的结构化语义，Change 表达针对该模型的一次演进意图。两个维度在自身层级完整描述，跨维度语义覆盖是允许的。
+semantic-objects SHALL 从语义角度组织 Semantic Model 与 Change：Semantic Model 表达项目当前状态下的结构化语义，Change 表达一次项目演进的意图、方案、落实安排及其对模型的影响。两个维度在自身层级完整描述，跨维度语义覆盖是允许的。
 
 - **语义对象容纳模型与变更**
 
@@ -20,6 +20,6 @@ semantic-objects SHALL 从语义角度组织 Semantic Model 与 Change：Semanti
 
 - **维度独立演进**
 
-  - Change 以 Semantic Delta 表达针对 Semantic Model 的演进意图
+  - Change Plan 明确改进，Semantic Delta 表达相应的模型变化，可为空
   - Semantic Model 与 Change 各自作为独立语义对象演进
   - 语义对象的组织不引入新的规范性语义

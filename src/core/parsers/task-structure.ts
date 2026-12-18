@@ -5,7 +5,7 @@ import { IDENTITY_PATTERN } from '../model/types.js';
 
 export interface TaskStructureIssue {
   code: 'unsupported-task-format' | 'missing-goals' | 'malformed-goal' | 'malformed-correction'
-    | 'missing-goal-contract' | 'unknown-goal-contract' | 'missing-goal-verification' | 'invalid-disposition';
+    | 'missing-goal-reference' | 'unknown-goal-contract' | 'missing-goal-verification' | 'invalid-disposition';
   message: string;
   line: number;
   identity?: string;
@@ -29,14 +29,16 @@ export interface TaskStructureValidation {
   issues: TaskStructureIssue[];
   goals: Task[];
   requiredCorrections: Task[];
+  /** Contract Sections covered by non-skipped implementation goals. */
   references: ReadonlySet<string>;
 }
 
-const GOAL_SECTION = /^##\s+Goals\s*$/;
+const GOAL_SECTION = /^##\s+Goals(?::\s+(none))?\s*$/;
 const CORRECTIONS_SECTION = /^##\s+Required Corrections\s*$/;
 const TASK_ITEM = /^\s*-\s+\[([ xX-])\]\s+([GR](?:0|[1-9]\d*)):\s*([\s\S]*)$/;
 const RETIRED_CLASSIFICATION = /^\[(?:code_fix|artifact_fix)\]/;
 const SUBTASK_ITEM = /^\s+-\s+\[([ xX-])\]\s+([\s\S]*)$/;
+const PLAN_FIELD = /^\s+-\s+(Proposal|Design):/;
 const CONTRACT_FIELD = /^\s+-\s+Contract:\s*`([^`]+)`\s*\/\s*Section\s+"([^\r\n]+)"\s*$/;
 const VERIFY_FIELD = /^\s+-\s+Verify:\s*([\s\S]*)$/;
 const SKIP_FIELD = /^\s+-\s+Skip:\s*([\s\S]*)$/;
@@ -57,7 +59,7 @@ function checkbox(mark: string, line: number): Checkbox {
 /** Undefined means an omitted source may own this Section. */
 export type TaskSectionLookup = (element: string, section: string) => boolean | undefined;
 
-export function validateTaskStructure(input: string | Buffer, hasSection?: TaskSectionLookup, implementationFirst = false): TaskStructureValidation {
+export function validateTaskStructure(input: string | Buffer, hasSection?: TaskSectionLookup): TaskStructureValidation {
   const issues: TaskStructureIssue[] = [];
   const references = new Set<string>();
   const goals: Task[] = [];
@@ -90,7 +92,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
       if (node.type !== 'text') continue;
       const { start: from, end } = node.position!;
       for (let line = Math.max(start.line + 1, from.line); line <= end.line; line++) {
-        const marker = /^(\s*)(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX-]\]|(?:Contract|Verify|Skip):)/.exec(lines[line - 1]);
+        const marker = /^(\s*)(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX-]\]|(?:Proposal|Design|Contract|Verify|Skip):)/.exec(lines[line - 1]);
         if (!marker) continue;
         const column = marker[1].length + 1;
         if ((line === from.line && column < from.column) || (line === end.line && column >= end.column)) continue;
@@ -178,12 +180,13 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
     ids.add(id);
     const task: Task = { ...checkbox(mark, line), id, subtasks: [] };
     (goal ? goals : requiredCorrections).push(task);
-    let hasContract = false;
+    let hasReference = false;
     let hasVerify = false;
     for (const field of children(item, id)) {
       const at = field.position!.start.line;
       const text = paragraph(field, id);
       const subtask = text.match(SUBTASK_ITEM);
+      const plan = text.match(PLAN_FIELD);
       const contract = text.match(CONTRACT_FIELD);
       const verify = text.match(VERIFY_FIELD);
       const skip = text.match(SKIP_FIELD);
@@ -191,8 +194,11 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
         parseSubtask(field, task, subtask[1]);
         continue;
       }
-      if (contract) {
-        hasContract = true;
+      if (plan) {
+        if (hasMarkdownContent(field, 'field')) hasReference = true;
+        else invalid(at, `${id}: Expected a non-empty ${plan[1]} reference.`);
+      } else if (contract) {
+        hasReference = true;
         checkReference(task, at, contract[1], contract[2].trim());
       } else if (verify && !hasVerify && hasMarkdownContent(field, 'field')) {
         hasVerify = true;
@@ -201,7 +207,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
       } else invalid(at, `${id}: Invalid or duplicate field or empty subtask.`);
       if (field.children.length > 1) invalid(field.children[1].position!.start.line, `${id}: Unexpected nesting under a field.`);
     }
-    if (goal && !hasContract) invalid(line, `Goal ${id} must reference one or more Contract Sections.`, 'missing-goal-contract');
+    if (goal && !hasReference) invalid(line, `Goal ${id} must include a Proposal, Design or Contract reference.`, 'missing-goal-reference');
     if (goal && !hasVerify) invalid(line, `Goal ${id} must state a verification direction.`, 'missing-goal-verification');
     if (task.state === 'skipped' && !task.skip) invalid(line, `${id}: Missing Skip reason.`, 'invalid-disposition');
     for (const child of task.subtasks) {
@@ -212,28 +218,31 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   }
 
   const blocks = markdown.parse(content).children;
-  const correctionsOnly = implementationFirst && blocks[0]?.type === 'heading'
-    && CORRECTIONS_SECTION.test(lines[blocks[0].position!.start.line - 1]);
-  const start = correctionsOnly ? 0 : blocks.findIndex(block => block.type === 'heading' && GOAL_SECTION.test(lines[block.position!.start.line - 1]));
-  if (start !== 0) {
-    invalid(blocks[0]?.position?.start.line ?? 1, 'Expected the goal-level ## Goals section before any task content.');
-  }
-  if (start >= 0) {
-    let corrections = correctionsOnly;
-    for (const block of blocks.slice(start + 1)) {
+  const firstLine = blocks[0]?.position?.start.line ?? 1;
+  const declaration = blocks[0]?.type === 'heading' && lines[firstLine - 1].match(GOAL_SECTION);
+  if (!declaration) {
+    invalid(firstLine, 'Expected ## Goals or ## Goals: none before any task content.');
+  } else {
+    const noGoals = declaration[1] === 'none';
+    let correctionsLine: number | undefined;
+    for (const block of blocks.slice(1)) {
       const line = block.position!.start.line;
       if (block.type === 'heading') {
-        if (corrections || !CORRECTIONS_SECTION.test(lines[line - 1])) {
-          invalid(line, 'Only one ## Required Corrections section may follow ## Goals.');
+        if (correctionsLine || !CORRECTIONS_SECTION.test(lines[line - 1])) {
+          invalid(line, 'Only one ## Required Corrections section may follow the Goals declaration.');
           break;
         }
-        corrections = true;
+        correctionsLine = line;
       } else if (block.type === 'list') {
-        for (const item of block.children) parseTask(item, !corrections);
+        if (noGoals && !correctionsLine) {
+          invalid(line, 'A task list cannot appear under ## Goals: none.');
+          continue;
+        }
+        for (const item of block.children) parseTask(item, !correctionsLine);
       } else invalid(line, 'Unexpected content outside a task list.');
     }
-    if (correctionsOnly && !requiredCorrections.length) invalid(blocks[start].position!.start.line, 'Expected at least one Required Correction.', 'malformed-correction');
-    if (!correctionsOnly && !goals.length) invalid(blocks[start].position!.start.line, 'The ## Goals section must contain at least one goal.', 'missing-goals');
+    if (!noGoals && !goals.length) invalid(firstLine, 'The ## Goals section must contain at least one goal.', 'missing-goals');
+    if (correctionsLine && !requiredCorrections.length) invalid(correctionsLine, 'Expected at least one Required Correction.', 'malformed-correction');
   }
   return { valid: !issues.length, issues, goals, requiredCorrections, references };
 }
@@ -243,18 +252,18 @@ export function formatTaskIssue(issue: TaskStructureIssue): string {
   return issue.repair ? `${message}\n${formatArtifactRepair(issue.repair)}` : message;
 }
 
-export function reviewTaskIssues(content: string | Buffer, goals?: readonly string[], options: {
-  implementationFirst?: boolean; early?: boolean; hasSection?: TaskSectionLookup;
+export function reviewTaskIssues(content: string | Buffer, { earlyGoals, hasSection }: {
+  earlyGoals?: readonly string[]; hasSection?: TaskSectionLookup;
 } = {}): string[] {
-  const tasks = validateTaskStructure(content, options.hasSection, options.implementationFirst);
+  const tasks = validateTaskStructure(content, hasSection);
   if (!tasks.valid) return tasks.issues.map(formatTaskIssue);
-  if (!goals) return [];
-  if (!goals.length) return ['tasks.md: Select at least one goal.'];
+  if (!earlyGoals) return [];
+  if (!earlyGoals.length) return ['tasks.md: Select at least one goal.'];
   const issues: string[] = [];
-  for (const id of goals) {
+  for (const id of earlyGoals) {
     const goal = tasks.goals.find(task => task.id === id);
     if (!goal) issues.push(`tasks.md: Selected goal ${id} does not exist.`);
-    else if (options.early && goal.state !== 'completed') issues.push(`tasks.md:${goal.line}: Selected goal ${id} must be [x].`);
+    else if (goal.state !== 'completed') issues.push(`tasks.md:${goal.line}: Selected goal ${id} must be [x].`);
   }
   return issues;
 }

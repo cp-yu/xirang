@@ -1,6 +1,6 @@
 ---
 name: "xirang-snack"
-description: "Quick code-first artifact reconciliation: from already-written code, conditionally create or update proposal + simplified design + the four-partition Semantic Delta using available code-change evidence. Use after iterative coding to back-fill Xirang artifacts without redoing propose→apply. Does not generate tasks.md."
+description: "Create or update a Change from an existing implementation."
 license: "MIT"
 compatibility: "Requires xirang CLI."
 metadata:
@@ -9,13 +9,13 @@ metadata:
   generatedBy: "0.3.1"
 ---
 
-Reconcile Xirang artifacts from already-written code (code-first artifact reconciliation, reverse of propose/apply).
+Reconcile the Change Plan and Semantic Delta with the user's intent, the current Semantic Model, and the implementation evidence. Limit writes to these artifacts in the selected Change. Leave implementation and Record binding to their respective roles.
 
 Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
 Follow the output of `xirang hooks --read snack.before`.
 
-A business-specification Contract defines the target project's functional behavior, constraints and observable acceptance outcomes. Before exploring or authoring an Element Contract, assess whether it serves this purpose. If so, or if its Kind already declares `contractFormat: business-specification`, read project-root file `.xirang/references/model/business-specification.md`.
+Before exploring or authoring an Element Contract that specifies the target project's functional behavior, read project-root file `.xirang/references/model/business-specification.md`.
 
 When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
 
@@ -23,7 +23,7 @@ Before exploring or writing an Element Declaration or Contract, read project-roo
 
 Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
 
-Treat `proposal.md`, `design.md`, and the Delta units under `{metamodel,elements,relationships,views}/` as conditional artifacts: create them when missing, update them when stale or inconsistent, and leave them unchanged when current.
+Before updating an existing Change, read its complete Change Plan and Semantic Delta. Create missing artifacts and revise only what is outdated or inconsistent. Preserve unrelated content.
 
 ## Input
 
@@ -33,32 +33,31 @@ Treat `proposal.md`, `design.md`, and the Delta units under `{metamodel,elements
 
 ## Flow
 
-Use each artifact reference in Definition, Guidance, Template order. Keep static guidance, selected configuration, dependency status and target content separate; do not copy non-artifact inputs into artifacts.
-
 1. Resolve change name and reconcile mode.
-   - In the default new-change mode, if `.xirang/changes/<name>/` does not exist, run `xirang new change "<name>"` and create only artifacts required by evidence. If the ID already exists, stop and ask for a different ID; do not update it or synthesize an alternative ID.
+   - In the default new-change mode, if `.xirang/changes/<name>/` does not exist, run `xirang new change "<name>"`. If the ID already exists, stop and ask for a different ID; do not update it or synthesize an alternative ID.
    - In update mode, use the explicitly named change. If the user explicitly asks to update the current change without naming it, run `xirang list` and reuse the single active change; if multiple or none exist, ask which existing change to target.
-   - Before updating, read the current proposal, design, and Delta units; classify each as **missing**, **stale**, **inconsistent**, or **current** and preserve unrelated human-authored content.
 2. Load the shared Xirang Semantic Model context.
+
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
-3. Collect code-change evidence from conversation context plus `git diff --cached`, `git diff HEAD`, other available working-tree/staged diffs, and user-selected commit/range diffs. `git diff` is one evidence source among several and MUST NOT be treated as the only valid source. Treat natural-language commit/range selectors as agent-parsed evidence selectors, not Xirang CLI flags. Mark conflicts or uncertainty `[REVIEW NEEDED]`.
-4. Map changed symbols/files to current Semantic Model context.
-   - Use Element `identity` values, refinement, Element Contracts, and relationships.
-   - Treat code locations and call/import edges as implementation evidence, not as proof that the Xirang Semantic Model must change. Do not create elements from uncertain file-name inference.
-5. Determine Element Contract impact.
-   - Select only the candidate Element identities whose current Contracts are needed, then run one batch `xirang arch query <selected-identities...> --contract` and keep their current Sections.
-   - Add an identity to **Modified Specs** only when the observable Sections of its Element Contract change. Add it to **New Specs** only for genuinely new observable behavior not governed by an existing Element Contract.
-   - An optional-contract Element without a Contract does not by itself require a new one; mark missing coverage `[REVIEW NEEDED]`.
-   - Behavior-preserving refactors create no Contract delta; later verification directions reference the responsible formal Contract Section.
-6. Determine structural impact.
-   - Declare impact only when Element Declarations, refinement, Relationships, Kinds, or Views change.
-   - Reconcile a Definition only when user intent, existing semantic artifacts, or other authoritative evidence establishes its complete concept identity and scope boundary. Do not infer a Definition from file names, symbols, imports, or call relationships; when the required conceptual boundary is unresolved, stop and ask one focused question instead of guessing.
-   - Implementation-only movement, symbol renaming, helper extraction, and mechanical call/import changes do not by themselves change the structure. Treat file moves, symbol renames, imports, or calls as mechanical evidence and do not invoke decomposition guidance for them.
-   - Apply the Structural Decomposition Guidance only when conversation context, the Xirang Semantic Model, and authorized evidence requires a new or reorganized durable hierarchy.
-   - If decomposition guidance suggests structure that exceeds user intent or authoritative evidence, do not write the suggested structure; mark the decision for user confirmation.
-   - If required decomposition guidance is unavailable or insufficient, stop structural reconciliation and report its logical name instead of guessing or falling back.
-   - If no structural fact changes, set the compatible Architecture Source scope to `None`. If impact remains unresolved, stop and ask one focused question; do not write structural Delta units or claim reconciliation complete.
-7. Reconcile the Contract and structural scopes as one Semantic Delta; both address the same Element identity space.
+
+3. Collect code-change evidence from conversation context plus `git diff --cached`, `git diff HEAD`, other available working-tree/staged diffs, and user-selected commit/range diffs. `git diff` is one evidence source among several and MUST NOT be treated as the only valid source. Treat natural-language commit/range selectors as agent-parsed evidence selectors, not Xirang CLI flags.
+4. Compare the existing implementation with the confirmed improvement goals. If the implementation falls short, preserve the original goals and explain what remains to be done. In that case, leave formation incomplete. The user can continue development and return to Snack, or switch to Propose to plan the remaining work.
+
+## Impact analysis
+
+Use implementation evidence to identify the relevant Elements and understand how the improvements were achieved.
+
+Distinguish what the implementation does from what the user intends the project to guarantee.
+
+From the confirmed intent, determine what must hold for the project after the Change and which Elements are responsible at each level of abstraction.
+
+Read the relevant Declarations and Contracts. For each affected Element, including parents, compare its own commitments with what the confirmed intent requires at that level.
+
+Inspect the relevant typed Relationships. Assess whether the model's structure adequately expresses these responsibilities and their relationships. Determine which parts of the Semantic Model need to change.
+
+Use the current model, the conversation and authorized evidence to establish concept identities and boundaries. File moves, symbol renames and changes to imports or calls alone do not establish structural changes.
+
+Apply the configured decomposition method only when the evidence and authorized intent require a new or reorganized hierarchy. If the method is unavailable or insufficient, stop structural reconciliation and report its logical name. If it suggests structure beyond the authorized scope, seek user confirmation before writing that structure.
 
 After determining the impact scope, read `.xirang/references/snack/reconcile.md`.
 

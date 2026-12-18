@@ -71,7 +71,8 @@ describe('snack workflow integration', () => {
     expect(snackSkill).not.toContain('.xirang/changes/<name>/effective-change.md');
     expect(snackSkill).not.toContain('xirang acceptanceCase-labels');
     expect(reconcile).not.toContain('--quick');
-    expect(reconcile).toContain('formation: implementation-first');
+    expect(reconcile).toContain('.xirang/references/artifacts/tasks.md');
+    expect(reconcile).not.toContain('formation: implementation-first');
     expect(reconcile).toContain('xirang quality baseline "<change-name>" --base <commit>');
     expect(reconcile).toContain('--exchange-root <sourceRoot>');
     expect(characterCount(snackSkill)).toBeLessThanOrEqual(MAX_SKILL_CHARACTERS);
@@ -97,8 +98,8 @@ describe('snack workflow integration', () => {
     expect(reconcile).toContain('.xirang/references/artifacts/proposal.md');
     expect(refreshed).not.toContain('xirang diff --change "<name>" --write');
     expect(refreshed).not.toContain('xirang acceptanceCase-labels');
-    // C4: refreshed skill still exposes broader evidence sources
-    expect(reconcile).toContain('formation: implementation-first');
+    expect(reconcile).toContain('.xirang/references/artifacts/tasks.md');
+    expect(reconcile).not.toContain('formation: implementation-first');
     expect(characterCount(refreshed)).toBeLessThanOrEqual(MAX_SKILL_CHARACTERS);
   });
 });

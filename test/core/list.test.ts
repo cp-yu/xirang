@@ -131,14 +131,31 @@ Regular text that should be ignored
       expect(logOutput.some(line => line.includes('✓ Complete'))).toBe(true);
     });
 
-    it('should handle changes without tasks.md', async () => {
+    it('distinguishes a missing checklist from explicit no-goals with or without corrections', async () => {
       const changesDir = path.join(tempDir, '.xirang', 'changes');
-      await fs.mkdir(path.join(changesDir, 'no-tasks'), { recursive: true });
-
+      for (const name of ['missing', 'none', 'corrections']) {
+        const dir = path.join(changesDir, name);
+        await fs.mkdir(dir, { recursive: true });
+        if (name === 'missing') continue;
+        const extra = name === 'corrections' ? '\n## Required Corrections\n- [ ] R1: Fix the report' : '';
+        await fs.writeFile(path.join(dir, 'tasks.md'), '## Goals: none' + extra);
+      }
       const listCommand = new ListCommand();
-      await listCommand.execute(tempDir);
-
-      expect(logOutput.some(line => line.includes('no-tasks') && line.includes('No tasks'))).toBe(true);
+      for (const long of [true, false]) {
+        logOutput = [];
+        await listCommand.execute(tempDir, { long });
+        expect(logOutput).toEqual(expect.arrayContaining([
+          expect.stringMatching(/missing.*No tasks/), expect.stringMatching(/none.*No goals/), expect.stringMatching(/corrections.*No goals/),
+        ]));
+      }
+      logOutput = [];
+      await listCommand.execute(tempDir, { json: true, sort: 'name' });
+      const counts = { totalTasks: 0, completedTasks: 0, skippedTasks: 0 };
+      expect(JSON.parse(logOutput[0]).changes).toMatchObject([
+        { name: 'corrections', status: 'no-goals', ...counts },
+        { name: 'missing', status: 'no-tasks', ...counts },
+        { name: 'none', status: 'no-goals', ...counts },
+      ]);
     });
 
     it('should sort changes alphabetically when sort=name', async () => {

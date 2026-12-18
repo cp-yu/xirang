@@ -9,11 +9,11 @@ Xirang exposes managed workflows as skills. It does not generate a parallel slas
 | Skill | Purpose |
 |---|---|
 | `xirang-explore` | Investigate requirements without modifying code or artifacts |
-| `xirang-propose` | Create proposal, design, tasks, and the four-partition Semantic Delta when required |
-| `xirang-apply-change` | Implement an approved change with TDD and evidence-backed checks |
+| `xirang-propose` | Create or revise a complete Change Plan and Semantic Delta |
+| `xirang-apply-change` | Implement and verify the agreed improvements and their combined effect |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
 | `xirang-build` | Build a versioned Semantic Model candidate from repository evidence |
-| `xirang-snack` | Reconcile existing code into one Semantic Delta |
+| `xirang-snack` | Create or update a complete Change from an existing implementation |
 
 Invocation syntax varies by agent tool. See [Supported Tools](supported-tools.md).
 

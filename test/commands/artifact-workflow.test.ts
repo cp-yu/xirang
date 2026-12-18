@@ -140,7 +140,7 @@ describe('artifact-workflow CLI commands', () => {
     });
     it.each([
       ['## Goals\n', 'must contain at least one goal'],
-      ['## Tasks\n\n- [x] Legacy step\n', '## Goals section'],
+      ['## Tasks\n\n- [x] Legacy step\n', '## Goals: none'],
     ])('reports the tasks.md gap when goal tracking cannot start: %j', async (content, diagnostic) => {
       const name = 'invalid-goal-tracking';
       const dir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
@@ -383,22 +383,30 @@ describe('artifact-workflow CLI commands', () => {
       expect(getOutput(result)).not.toContain('archived-change');
     });
 
-    it('ignores legacy schema selection but identifies unreadable formation metadata', async () => {
-      const metadata = 'schema: bootstrap';
-      const changeDir = await createTestChange('legacy-change', ['proposal', 'design', 'semantic-delta', 'tasks']);
-      const file = path.join(changeDir, '.xirang.yaml');
-      const baseline = await runCLI(['status', '--change', 'legacy-change', '--json'], { cwd: tempDir });
-      await fs.writeFile(file, metadata);
-      const result = await runCLI(['status', '--change', 'legacy-change', '--json'], { cwd: tempDir });
-      expect(result.exitCode).toBe(0);
-      expect(result.stderr).toBe('');
-      expect(JSON.parse(result.stdout).data).toEqual(JSON.parse(baseline.stdout).data);
-      expect(await fs.readFile(file, 'utf8')).toBe(metadata);
-      const broken = 'not: [valid YAML';
-      await fs.writeFile(file, broken);
-      const failure = await runCLI(['status', '--change', 'legacy-change', '--json'], { cwd: tempDir });
-      expect(JSON.parse(failure.stdout).data).toMatchObject({ state: 'blocked', gaps: [{ path: '.xirang.yaml' }] });
-      expect(await fs.readFile(file, 'utf8')).toBe(broken);
+    it('ignores legacy metadata even when unreadable and requires tasks on both paths', async () => {
+      const name = 'legacy-change';
+      const dir = await createTestChange(name, ['proposal', 'design']);
+      const marker = path.join(dir, '.delta-noop');
+      const metadata = path.join(dir, '.xirang.yaml');
+      const status = async () => {
+        const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
+        expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+        return JSON.parse(result.stdout).data;
+      };
+      await fs.writeFile(marker, '');
+      const missing = await status();
+      expect(missing).toMatchObject({ state: 'blocked', isComplete: false, gaps: [{ path: 'tasks.md' }] });
+      await fs.writeFile(metadata, 'schema: bootstrap\nformation: implementation-first\n');
+      expect(await status()).toEqual(missing);
+      await fs.writeFile(path.join(dir, 'tasks.md'), '## Goals: none');
+      const ready = await status();
+      expect(ready).toMatchObject({ state: 'ready', isComplete: true, gaps: [], applyRequires: ['tasks'] });
+      const broken = Buffer.from([255]);
+      await fs.writeFile(metadata, broken);
+      expect(await status()).toEqual(ready);
+      await fs.unlink(marker);
+      expect(await status()).toMatchObject({ state: 'blocked', isComplete: false, gaps: [{ message: expect.stringContaining('semantic-delta') }] });
+      expect(await fs.readFile(metadata)).toEqual(broken);
     });
 
     it('preserves project configuration warnings while reporting artifact status', async () => {

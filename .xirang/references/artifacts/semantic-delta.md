@@ -30,7 +30,7 @@ Treat the returned template as a per-unit shape reference, not one file to copy.
 Author units by self-declared entity type:
 - Frontmatter declares `entity`; the partition does not determine entity type.
 - element-declaration: identity, kind, parent, title, definition
-- element-kind: identity, contract; optional contractFormat, root, parents, children
+- element-kind: identity, contract; optional root, parents, children
 - relationship-kind: identity; optional sourceKinds, targetKinds
 - authored-view: identity, include; optional exclude, of, title, autoLayout
 - Every identity uses `[A-Za-z0-9._-]+`, never a path separator, and must not encode parent hierarchy.
@@ -41,7 +41,7 @@ Apply Delta semantics per entry:
 - Element Contract target content is `## Specification`; Delta Section entries factor operation into `## ADDED Sections`, `## MODIFIED Sections`, and `## REMOVED Sections` sections.
 - ADDED and MODIFIED Sections contain the complete target Section with a canonical `### Section:` header and a free body; REMOVED names only the Section.
 - Each ADDED or MODIFIED Section must contain the uppercase keyword `SHALL` or `MUST` in its own body, before any Acceptance Case headers; keywords only inside case bodies do not satisfy this format check. Restate the confirmed commitment without adding a new restriction.
-- Existing titles under MODIFIED Sections stay exact; new Section titles follow `proseLanguage` except the four fixed English business-specification titles.
+- Express a rename as a REMOVED Section with the old title and an ADDED Section with the new title and complete target content.
 - Agent MUST NOT author Acceptance Case operation labels.
 - When only Contract entries change, declaration frontmatter locates the Element without `operation`; when only the Declaration changes, leave the body empty.
 
@@ -51,7 +51,7 @@ Follow partition-specific rules:
 - `views/` units contain one Authored View entry.
 - `relationships/` YAML contains `{operation, source, kind, target}` entries, has no description field, and does not support `MODIFIED` because the three identity fields are its complete content.
 
-For business-specification Kinds and Contracts, follow project-root file `.xirang/references/model/business-specification.md`, loading it only when applicable and not already current. That reference owns applicability, mandatory Sections, Acceptance Cases and self-checks. A Delta includes only changed Sections; CLI checks the complete Expected Contract.
+A Delta includes only changed Sections; CLI checks the complete Expected Contract.
 
 Route motivation to `proposal.md`, decisions to `design.md`, and implementation work to `tasks.md`. Validate with the commands from `definition.validation`, and do not add placeholders, empty Delta sections, or process notes to authored units.
 
@@ -75,7 +75,7 @@ definition: <complete target definition>
 <normative target-state commitment; body is free — any carrier, any sub-headings>
 
 #### Acceptance Case: <name>
-- <observable acceptance result; use this form only inside the key-acceptance-cases Section>
+- <observable acceptance result; use this form only inside Key Acceptance Cases>
 ```
 
 <!-- metamodel/<kind identity>.md -->
@@ -111,7 +111,3 @@ relationships:
     kind: <relationship kind identity>
     target: <target element identity>
 ```
-
-For business-specification Contracts, use the complete structure in project-root file
-`.xirang/references/model/business-specification.md`. Include only changed
-Sections in the Delta; apply the format to the complete Expected Contract.

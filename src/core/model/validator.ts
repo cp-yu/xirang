@@ -1,5 +1,5 @@
+import { checkElementReferences } from './element-references.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
-import { validateBusinessSpecification } from './business-specification.js';
 import {
   atSource,
   DIAGNOSTIC_CONTRACT,
@@ -222,15 +222,14 @@ function checkRelationships(model: SemanticModel, diagnostics: ModelDiagnostic[]
   }
 }
 
-function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[], kinds: Map<string, ElementKind>): void {
+function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[]): void {
   for (const element of model.elements) {
     const elementIdentity = element.declaration.identity;
     const sectionNames = new Map<string, number>();
-    const business = kinds.get(element.declaration.kind)?.contractFormat === 'business-specification';
     for (const section of element.sections) {
       const unit = { entity: 'section', identity: `${elementIdentity}#${section.name}` } as const;
       const occurrence = sectionNames.get(section.name) ?? 0;
-      const source = { business, section: section.name, occurrence };
+      const source = { section: section.name, occurrence };
       if (occurrence) {
         const issue = error(
           'DUPLICATE_SECTION_NAME',
@@ -300,24 +299,11 @@ export function validateSemanticModel(
   checkKindReferences(model, kinds, diagnostics, omitted);
   checkHierarchy(model, kinds, diagnostics, omitted, matches(owners.filter(owner => owner.operation === 'MODIFIED')));
   checkRelationships(model, diagnostics, omitted);
-  checkContracts(model, diagnostics, kinds);
+  checkContracts(model, diagnostics);
   checkViews(model, diagnostics, omitted);
+  checkElementReferences(model, diagnostics, omitted);
 
-  for (const kind of model.elementKinds) {
-    if (kind.contractFormat === 'business-specification' && kind.contract !== 'required') {
-      diagnostics.push(atSource(error(
-        'INVALID_BUSINESS_CONTRACT_POLICY',
-        `Business Element Kind ${identityLabel(kind.identity)} must declare contract: required`,
-        kind.identity,
-        'element-kind',
-      ), 'contract'));
-    }
-  }
   for (const element of model.elements) {
-    const business = kinds.get(element.declaration.kind)?.contractFormat === 'business-specification';
-    if (business) {
-      diagnostics.push(...validateBusinessSpecification(element, name => mayOmitSection(element.declaration.identity, name)));
-    }
     if (kinds.get(element.declaration.kind)?.contract === 'required' && element.sections.length === 0 && !mayOmitSection(element.declaration.identity)) {
       const issue = error(
         'MISSING_REQUIRED_CONTRACT',
@@ -325,7 +311,7 @@ export function validateSemanticModel(
         element.declaration.identity,
         'element-declaration',
       );
-      issue[DIAGNOSTIC_CONTRACT] = { business };
+      issue[DIAGNOSTIC_CONTRACT] = {};
       diagnostics.push(issue);
     }
   }

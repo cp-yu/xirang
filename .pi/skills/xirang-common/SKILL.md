@@ -14,18 +14,23 @@ Use this shared foundation before Xirang work.
 **Xirang Philosophy**
 
 1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
-2. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. `proposal.md`, `design.md` and `tasks.md` explain why and how; they do not define target semantics, and the Delta prevails where they conflict.
+2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
 3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what each must guarantee under the applicable conditions and constraints.
 4. The Agent acts like a compiler and faithfully translates authorized human intent into the project. Existing code is implementation evidence; it MUST NOT silently override confirmed intent or the Semantic Model.
-5. Process guidance gives defaults. Depart from one when you can state a concrete reason, and state it. Confirmed intent, user authorization, gates, protocol formats, role write boundaries and credible evidence for key-path guarantees are not defaults.
 
 ## Semantic foundation
 
 Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
-## Key path
+## Change goals
 
-A Change makes one or more improvements. Each improvement is carried by one or more key-path guarantees: they are the main content the Change sets out to deliver. If any of them fails, the Change has not achieved its purpose.
+`proposal.md` defines one or more improvement goals: the outcomes the Change must achieve. When needed, `tasks.md` defines implementation goals: the work required to deliver and verify those outcomes.
+
+## Process guidance
+
+Agents may adapt the recommended process if they state a concrete reason.
+
+They must honor confirmed intent, stay within the user's authorization and their role's write permissions, satisfy all applicable gates, and follow the prescribed protocol formats.
 
 ## Load and reuse
 
@@ -42,10 +47,6 @@ When a command may produce large output, write it to a file and read only the pa
 Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it within the same Agent and project while the loaded content remains available and unchanged; reload after project switches, context loss or your own relevant edits. Report query failures.
 Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes a `hooks` section, follow it as that point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
 
-| Trigger | Project-root reference |
-|---|---|
-| Design, implement or verify behavior that depends on an external system | .xirang/references/implementation/external-systems.md |
-
 ## Stage entry
 
 Select the matching stage below and load its missing guidance before stage work. If a stage is already selected, return to it after filling missing guidance; do not dispatch it again. If intent leaves a consequential stage choice unclear, clarify it.
@@ -54,10 +55,10 @@ Select the matching stage below and load its missing guidance before stage work.
 |---|---|---|
 | propose | xirang-propose | Form the complete Change from the confirmed design |
 | explore | xirang-explore | Investigate a problem before implementation |
-| apply | xirang-apply-change | Implement tasks from the current change |
+| apply | xirang-apply-change | Implementing an Xirang Change. |
 | archive | xirang-archive-change | Deliver or abandon a Change |
 | build | xirang-build | Build or rebuild the Semantic Model as one reviewed Candidate |
-| snack | xirang-snack | Reconcile implemented code with the complete Semantic Delta |
+| snack | xirang-snack | Create or update a Change from an existing implementation. |
 
 Locate the skill using this tool's discovered skill location, or the explicit skill name as a sibling directory of this skill: ../<skill-name>/SKILL.md. Use the declared mapping; do not derive names from titles or invent tool command syntax.
 

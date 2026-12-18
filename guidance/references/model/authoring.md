@@ -1,29 +1,86 @@
 ---
 {}
 ---
-**Model evolution and hierarchy formation**
+# Authoring the Semantic Model
 
-When the model changes, review affected Elements' Declarations and Contracts in the target model context. Revise them as needed to maintain semantic consistency and express complete, appropriate semantics at each abstraction level without redundant repetition.
+Write the Semantic Model as a coherent description of the project as a whole. When authoring a Semantic Delta, the Change determines what needs to evolve; the role of each Element in the resulting model determines how its content is organized, the level of detail it requires, and the emphasis it deserves.
 
-When a change moves, consolidates, replaces or removes a requirement, find the current Contracts that still state the old one, using Relationships and the available search tools, and revise them too. Add or remove a Relationship when a Contract the change adds or changes establishes or ends a link. Keep the model current where the change touches it: its Declarations, Contracts and Relationships may have become outdated or incomplete as the project evolved. Correct what confirmed intent determines and disclose it; bring the rest to the user to include now or defer.
+Work top down within the affected scope. At each level of abstraction, establish what the whole is responsible for and how its parts contribute. Use the hierarchy to express refinement and Relationships to express collaboration and constraints. Reconsider the structure itself where it no longer reflects this division of responsibility.
 
-For hierarchy formation, every sibling set SHALL use one decomposition dimension and be MECE within the confirmed scope. Form and check the complete sibling set breadth-first before refining its children; this order does not require user approval at each layer and does not prevent revising an earlier layer when later evidence warrants it. Parent-child hierarchy SHALL express semantic refinement, with each parent Contract complete at its own abstraction level without mechanically copying child detail. Project methods select concrete dimensions and refinement depth within these constraints.
+Build the Semantic Model through abstraction and composition. Identify the concepts, rules, and behaviors that the model already expresses and reuse them by reference. When relying on another Element's semantics, reference it using a Markdown link of the form `[label](element:<identity>)`. Choose a label that reads naturally in context and make clear how the referenced semantics apply. Where the same underlying knowledge is independently expressed in multiple places, factor it into an appropriate abstraction.
 
-**Element Definition Semantics**
+Express each Element's semantics in terms of these abstractions, so that readers can understand its complete commitments at its own level and follow references to explore the underlying details.
 
-- A Definition SHALL state what the Element is, why it is modeled as an independent Element, what it includes, what it excludes, and, where needed, how it differs from its parent, children, and siblings.
-- A Definition MUST NOT be a rewrite of the title or a one-sentence "used for ..." summary; it expresses concept identity and scope boundary, not implementation files, symbols, call relationships, or the current approach.
-- Responsibilities, guarantees, constraints, behavior, Sections, and acceptance cases belong to the Element Contract; approach and rationale belong to `design.md`; change motivation and migration history belong to `proposal.md`.
+Identify the collaborations, dependencies, and constraints between Elements that the hierarchy alone does not express. Maintain the corresponding typed Relationships as these connections evolve.
 
-**Element Contract Semantics**
+## Hierarchy formation
 
-- An Element Contract SHALL express completely the responsibilities, guarantees, constraints, and behavior the host Element carries at its own abstraction level; children may further refine or jointly fulfill those commitments. A parent must independently state its complete commitments at that level without requiring readers to read child Contracts. Preserve necessary coverage across abstraction levels without copying child Contracts item by item.
-- Match the scope and strength of each commitment to the user's intent and applicable project requirements. Check what the wording would require in practice, including at its limits. Where different readings would lead to materially different obligations, make the intended boundary explicit.
-- Scope states this Element's responsibilities and necessary exclusions, not every thing it does not do. Whole-Change goals and non-goals belong in `proposal.md`; implementation choices, rejected approaches, and reasons needed to understand the design belong in `design.md` (execution work belongs in `tasks.md`). For `pi-native-markdown-preview`, “自研 HTTP 预览服务” is an implementation approach exclusion: route it to `design.md`, not the Element Contract's Scope and Non-goals.
-- State conditions, behavior, and results directly; remove explanations that add no meaning. For example, “系统 MUST 对提交的来源版本进行严格校验，以确保更新始终基于最新记录，避免过期操作对现有内容造成覆盖。” can be shortened to “来源版本过期时，MUST 拒绝更新，记录保持不变。”
-- State each rule once at the same abstraction level. Scope does not repeat the complete pipeline; Business Logic explains the mechanism; exceptions add distinct conditions and outcomes; use examples in discussion to clarify intent, not as illustrations in rule Sections. Keep a concrete scenario in the Contract as an Acceptance Case when it preserves a confirmed example, resolves ambiguity, or pins down a key path or boundary. Its expected outcome must follow from the applicable rules, including their interaction. Preserve complete commitments across parent/child levels rather than removing them as duplicates.
-- Reuse accurate existing wording and change only affected behavior. Do not polish unrelated passages or repackage clear user-confirmed language merely to make it sound formal. Preserve conditions, numbers, exceptions, timing, and confirmed acceptance scenarios. Keep implementation internals and process detail out of Contracts, and name Sections for enduring mechanisms or rule bodies, not one-time gap, recovery, or migration actions.
-- A Section SHALL express one independently evolvable mechanism or rule body with the commitments it implies, under a stable identity; state each commitment within the mechanism that produces it, not as a standalone SHALL item. Split only where a mechanism can be added, modified or removed on its own, not by sentence, `SHALL` count or individual commitment. Restating the Definition or sibling Sections does not form a Section, but independent invariants, ordering, atomicity, consistency and completion conditions must still be stated. For business-specification Contracts, follow project-root file `.xirang/references/model/business-specification.md`.
-- A Section body is free-form: prose, lists, tables, decision tables, formulas, pseudocode blocks, event triples, or any other carrier that expresses the item completely. Do not force a carrier, require fixed sub-headings, or treat sub-headings as identity. `### Section:` headers are the only structural unit inside `## Specification`.
-- Use Markdown code fences for code examples. Put a standalone uppercase SHALL or MUST in the Section’s own Markdown prose before any Acceptance Case. Link labels can supply prose; link addresses, link titles, and raw HTML nodes cannot. Ordinary Markdown paragraphs outside those nodes still count; do not infer additional boundaries from HTML tags.
-- `#### Acceptance Case:` belongs only in `Key Acceptance Cases`. For a non-business Contract, omit that Section unless there is a concrete acceptance outcome worth keeping; do not create a separate Cases Section. It is not a general structural requirement; do not demand Acceptance Cases from other Sections, and do not let Acceptance Case count determine the number of persistent tests.
+For hierarchy formation, every sibling set SHALL use one decomposition dimension.
+
+Refine an Element where a distinct part of it warrants independent understanding or evolution. Make each child's boundary and its contribution to the parent clear in relation to its siblings.
+
+Project methods select concrete dimensions and refinement depth within these constraints.
+
+## Revising an Element
+
+When revising an Element, trace the impact of the revision within the Element and across the Semantic Model, using the Element hierarchy, Relationships, References, and available search tools. Review all affected content, including rules and Acceptance Cases, against the intended model. Update whatever is no longer accurate, complete, or consistent.
+
+First identify which Elements must change to deliver the intended improvements. Then bring their existing semantics and organization up to date. Explain any additional revisions during review.
+
+Limit revisions to the affected content. Reuse existing wording, including the user's own, where it remains clear, accurate, and appropriate at the intended level of abstraction.
+
+Preserve all commitments that still apply, including their conditions, numbers, exceptions, timing, and confirmed acceptance scenarios.
+
+Review each affected Element's Declaration and Contract together, in the context of the resulting Semantic Model, as a reader with no knowledge of the Change. What would that reader understand to be the Element's primary responsibilities, its contribution to the whole, and the relative importance of its commitments? Make sure that understanding matches the intended model.
+
+## Element Definition
+
+A Definition SHALL express the essential characteristics of the concept an Element represents, why it stands as a concept in its own right, and where its boundaries lie at its level of abstraction. Distinguish it from its parent, children, and siblings where needed.
+
+Include a detail only when it is essential to understanding the concept itself or distinguishing it from other concepts.
+
+Define the concept independently of its current implementation and Change history. A reader should be able to understand what a reference to this Element means elsewhere in the model from its Definition alone.
+
+The Definition establishes what the concept means. The Element Contract specifies what must hold for it.
+
+## Element Contract
+
+An Element Contract SHALL express completely the responsibilities, guarantees, constraints, and behavior the host Element carries at its own abstraction level.
+
+Judge completeness at that level: can a reader who understands the concepts used in the Contract determine when its commitments apply, what they require, and whether they are fulfilled, without reading its children's Contracts?
+
+Children may refine or jointly fulfill these commitments.
+
+Scope states this Element's responsibilities and necessary exclusions.
+
+Match the scope and strength of each commitment to the user's intent and applicable project requirements. Check what the wording would require in practice, including at its limits. Where different readings would lead to materially different obligations, make the intended boundary explicit.
+
+Distinguish enduring project requirements from decisions made for this Change. Ask: once the Change is complete, could a future maintainer choose a different approach without violating the user's intent for the project?
+
+Express the guarantees that must hold regardless of the approach. Include a particular approach in the Contract only when that choice itself is an enduring requirement.
+
+Record the solution, implementation decisions, constraints specific to this Change, and their rationale in `design.md`.
+
+When choosing between a child Element and a Section, ask what a separate Definition would establish.
+
+If it would introduce a distinct concept with its own meaning and boundaries, model it as a child Element. If it would describe what must hold for the current Element, express it in the current Element's Contract.
+
+Organize the Contract into Sections by independently evolvable mechanisms or bodies of rules. Keep each mechanism's conditions, behavior, and guarantees together.
+
+Where the title is not prescribed, name the Section for the mechanism or body of rules it defines. Choose a title that remains accurate as the details evolve.
+
+A Section body is free-form: prose, lists, tables, decision tables, formulas, pseudocode blocks, event triples, or any other carrier that expresses the item completely. Do not force a carrier, require fixed sub-headings, or treat sub-headings as identity. `### Section:` headers are the only structural unit inside `## Specification`.
+
+Use Markdown code fences for code examples. Put a standalone uppercase SHALL or MUST in the Section’s own Markdown prose before any Acceptance Case. Link labels can supply prose; link addresses, link titles, and raw HTML nodes cannot. Ordinary Markdown paragraphs outside those nodes still count; do not infer additional boundaries from HTML tags.
+
+## Acceptance Cases
+
+Use examples in discussion to clarify intent.
+
+Rules and Acceptance Cases together define the Contract's commitments. Use rules to express general behavior. When a concrete scenario and its expected outcome can resolve an ambiguity more effectively than elaborating the rule, express them as an Acceptance Case.
+
+Preserve confirmed examples and select additional cases for the information they contribute to the Contract. Check each outcome against the user's intent and the rest of the Contract.
+
+Group Acceptance Cases under `### Section: Key Acceptance Cases`. Omit this Section if there are none.
+
+Start each case with `#### Acceptance Case: <descriptive name>` and specify the relevant conditions, inputs, actions, and expected observable outcomes.

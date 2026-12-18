@@ -28,3 +28,5 @@ Candidate SHALL 以统一形式表达目标 Semantic Model：Architecture 与 El
 
   - Candidate 过程中存在临时 scaffolding（如 build.md）
   - 该 scaffolding 不定义 durable 语义
+
+构建制品定义 SHALL 分开标识 CLI 管理的 `candidate.yaml`、作者编写的临时 `build.md`、四分区 Candidate 模型、只读校验结果、提升后的正式四分区与历史快照。Element 的契约随本单元持久化。构建依据、记录快照与历史只供形成、审计或恢复，不是正式语义来源或运行时回退，不另要求 evidence.yaml、domain-map 或规格回填文件。

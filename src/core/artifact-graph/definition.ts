@@ -45,9 +45,9 @@ export function parseChangeArtifactsDefinition(content: string): ChangeArtifacts
 // These checks constrain the package data; the returned graph still comes from YAML.
 const builtInDependencies = {
   proposal: [],
-  'semantic-delta': ['proposal'],
   design: ['proposal'],
-  tasks: ['semantic-delta', 'design'],
+  'semantic-delta': ['design'],
+  tasks: ['semantic-delta'],
 } satisfies Record<string, string[]>;
 
 function validateBuiltInGraph({ artifacts }: ChangeArtifactsDefinition): void {

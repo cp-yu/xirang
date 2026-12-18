@@ -1,4 +1,4 @@
-import { commonReference } from '../../../helpers/common-guidance.js';
+import { commonReference, workflowReference } from '../../../helpers/common-guidance.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
   getXirangProposeSkillTemplate,
 } from '../../../../src/core/templates/skill-templates.js';
 import { getInternalSubagentTemplates } from '../../../../src/core/shared/subagent-generation.js';
+import { guidancePlaceholders } from '../../../../src/core/templates/guidance-templates.js';
 import { getCommonSkillTemplate } from '../../../../src/core/templates/workflows/common.js';
 
 
@@ -29,6 +30,22 @@ const RETIRED_QUALITY_TOKENS = [
   'failedDirections',
   'masterChallenge',
 ];
+
+describe('shared Change formation fragments', () => {
+  it('projects impact analysis and artifact guidance once per applicable route', () => {
+    const propose = getXirangProposeSkillTemplate();
+    const snack = getSnackSkillTemplate();
+    const drafting = workflowReference(propose, 'propose/drafting');
+    const impact = guidancePlaceholders['change-impact-analysis']().body;
+    const writing = guidancePlaceholders['artifact-write-entry']().body;
+    for (const body of [drafting, snack.instructions]) {
+      expect(body.split(impact)).toHaveLength(2);
+    }
+    for (const body of [drafting, workflowReference(propose, 'propose/revision'), workflowReference(snack, 'snack/reconcile')]) {
+      expect(body.split(writing)).toHaveLength(2);
+    }
+  });
+});
 
 describe('current CLI documentation', () => {
 
