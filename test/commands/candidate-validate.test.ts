@@ -231,6 +231,26 @@ describe('Candidate validation', () => {
     await expect(promoteCandidate(root, withoutSource.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
   });
 
+  it('ignores legacy Kind metadata in Build commitments and diffs without weakening byte confirmation', async () => {
+    const { record, sourcePath } = await provenance();
+    const legacy = record.bytes.toString().replace('elementKinds: []',
+      'elementKinds:\n    - identity: project\n      contractFormat: business-specification\n      contract: optional');
+    await fs.writeFile(sourcePath, legacy);
+    const original = await validateCandidate(root);
+    expect(original.valid).toBe(true);
+    const kind = path.join(candidate, 'metamodel', 'project.md');
+    await fs.writeFile(kind, (await fs.readFile(kind, 'utf8')).replace('entity:', 'contractFormat: [custom]\nentity:'));
+    const changed = await validateCandidate(root);
+    expect(changed.valid).toBe(true);
+    expect(changed.diff?.entries).toEqual([]);
+    expect(changed.reviewDigest).not.toBe(original.reviewDigest);
+    await expect(promoteCandidate(root, original.reviewDigest!)).rejects.toThrow(/digest mismatch/i);
+    await fs.writeFile(sourcePath, legacy.replace('contract: optional', 'contract: required'));
+    const conflict = await validateCandidate(root);
+    expect(conflict.reviewDigest).toBeUndefined();
+    expect(conflict.diagnostics).toMatchObject([{ code: 'CANDIDATE_RECORD_STRUCTURE', message: expect.stringContaining('project.contract:') }]);
+  });
+
   it('reports confirmed structure differences against the Candidate model', async () => {
     const record = await createRecord(root, 'structure.md', {
       schemaVersion: 4, context: 'build', structure: { elements: [{ identity: 'project.root', title: 'Confirmed title' }] },

@@ -12,7 +12,7 @@ import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import { promoteCandidate } from '../../src/core/candidate/promotion.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
-import { recordTemplate } from '../../src/core/record/document.js';
+import { parseDesignRecord, recordTemplate } from '../../src/core/record/document.js';
 import { bindRecord, createRecord, listBoundRecords, readRecordForRepair, repairRecord } from '../../src/core/record/workspace.js';
 import { loadHooks } from '../../src/core/hooks/load.js';
 
@@ -451,6 +451,48 @@ describe('Record and Formal workflows', () => {
     const result = await validateCandidate(root);
     expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_SYMLINK', path: 'records/Source.md' }));
     expect(result.reviewDigest).toBeUndefined();
+  });
+
+  it('preserves a legacy Kind in the Record and its history, but only checks effective commitments', async () => {
+    const root = await workspace();
+    await writeProjectModel(root, minimalModel());
+    const filename = 'legacy.md';
+    const kindPath = path.join(root, '.xirang', 'model', 'metamodel', 'capability.md');
+    const kind = '---\nentity: element-kind\nidentity: capability\ncontract: required\ncontractFormat: business-specification\n---\n';
+    await fs.writeFile(kindPath, kind);
+    const context = await readRecordSemanticContext(root);
+    const file = path.join(root, '.xirang', 'records', filename);
+    await fs.mkdir(path.dirname(file));
+    const legacy = [
+      '---', 'entity: confirmed-design-record', `semanticModelFingerprint: ${context.semanticModelFingerprint}`, '---',
+      'schemaVersion: 4', 'context: change', 'structure:', '  elementKinds:', '    - identity: capability',
+      '      contract: required', '      contractFormat: business-specification',
+      '<!-- XIRANG:SEMANTIC_MODEL_BASELINE', 'modelState: present', 'objects:', '  element-kind:capability:',
+      '    identity: capability', '    contract: required', '    contractFormat: business-specification', '    body: ""', '-->', '',
+    ].join('\n');
+    await fs.writeFile(file, legacy);
+    expect(await run(root, ['record', 'status', filename, '--json'])).toEqual({ filename, drift: 'fresh' });
+    expect(await run(root, ['record', 'validate', filename, '--details', '--json'])).toMatchObject({ derived: [{ status: 'unchanged' }] });
+    expect(await fs.readFile(file, 'utf8')).toBe(legacy);
+    await writeChangeDelta(root, 'compat', { 'proposal.md': '# Compatibility\n', '.delta-noop': '' });
+    await run(root, ['record', 'bind', filename, '--change', 'compat', '--json']);
+    expect(await fs.readFile(file, 'utf8')).toBe(legacy.replace('---\n', '---\nchange: compat\n'));
+    const patch = await input(root, 'patch.json', {
+      entries: { upsert: [{ identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep this policy.' }] },
+    });
+    const updated = await run(root, ['record', 'update', filename, '--from', patch, '--diff', '--json']);
+    expect(updated).toMatchObject({ derived: [{ status: 'unchanged' }], diff: { structure: { modified: [] } } });
+    expect((await run(root, ['record', 'show', filename, '--json'])).structure.elementKinds).toEqual([
+      { identity: 'capability', contract: 'required', contractFormat: 'business-specification' },
+    ]);
+    expect(parseDesignRecord(await fs.readFile(file)).baseline).toEqual(parseDesignRecord(legacy).baseline);
+    await run(root, ['validate', '--change', 'compat', '--json']);
+    await fs.writeFile(kindPath, kind.replace('required', 'optional'));
+    expect(await run(root, ['record', 'status', filename, '--json'])).toEqual({
+      filename, drift: 'relevant-drift', changed: ['element-kind:capability'],
+    });
+    const conflict = await run(root, ['validate', '--change', 'compat', '--json'], 1);
+    expect(conflict.diagnostics).toMatchObject([{ code: 'STRUCTURE_MISMATCH', message: expect.stringContaining('capability.contract:') }]);
   });
 
   it('queries drift as data, rebases with partial CLI updates and keeps the bound Record active through status', async () => {
