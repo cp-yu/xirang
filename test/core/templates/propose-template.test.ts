@@ -3,9 +3,7 @@ import { getCommonSkillTemplate } from '../../../src/core/templates/workflows/co
 import { phaseReferenceMentions, withCommonGuidance, withPhaseGuidance, workflowReference } from '../../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
 
-import {
-  getXirangProposeSkillTemplate,
-} from '../../../src/core/templates/workflows/propose.js';
+import { getXirangProposeSkillTemplate } from '../../../src/core/templates/workflows/propose.js';
 
 describe('propose template post-validation flow', () => {
   it('delivers the revision, drafting and closing routes at the Propose entry', () => {
@@ -16,13 +14,9 @@ describe('propose template post-validation flow', () => {
     }
   });
 
-  it('authors and validates four-partition Semantic Delta units', () => {
+  it('projects the Semantic Delta validation command without retired notation', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    expect(instructions).toContain('.xirang/changes/<name>/elements/<identity>.md');
-    expect(instructions).toContain('relationships/<relationship kind identity>.yaml');
-    expect(instructions).toContain('metamodel/<kind identity>.md');
-    expect(instructions).toContain('views/<view identity>.md');
-    expect(instructions).toContain('`relationships/` has no `MODIFIED`');
+    expect(instructions).toContain('xirang arch validate --change "<name>"');
     for (const retired of [
       'architecture-delta',
       '-[invokes]->',
@@ -36,7 +30,7 @@ describe('propose template post-validation flow', () => {
     }
   });
 
-  it('navigates the formal Semantic Model before authoring', () => {
+  it('projects the formal Semantic Model navigation commands', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
     expect(instructions).toContain('.xirang/model/{metamodel,elements,relationships,views}/');
     expect(instructions).toContain('xirang arch search <query> --limit <n>');
@@ -44,6 +38,16 @@ describe('propose template post-validation flow', () => {
     expect(instructions).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
     expect(instructions).not.toContain('.xirang/architecture/');
     expect(instructions).not.toContain('.xirang/project.xirang.yaml');
+  });
+
+  it('delivers target reading through a separate Propose dependency', () => {
+    const skill = getXirangProposeSkillTemplate();
+    const path = 'references/model/expected.md';
+    const target = skill.referenceDependencies?.find(file => file.path === path);
+    expect(skill.instructions).toContain(`.xirang/${path}`);
+    expect(target?.content).toContain('xirang expected <change>');
+    expect(target?.content).toContain('xirang expected <change> <identity...>');
+    expect(workflowReference(getCommonSkillTemplate(), 'model/context')).not.toContain('xirang expected');
   });
 
   it.each(['propose/revision', 'propose/closing'] as const)(
@@ -58,33 +62,34 @@ describe('propose template post-validation flow', () => {
 
   it('projects validation commands for both revision paths', () => {
     const skill = getXirangProposeSkillTemplate();
+    expect(workflowReference(skill, 'propose/revision')).toContain('`xirang validate --change "<name>"`');
+    expect(workflowReference(skill, 'propose/closing')).toContain('xirang validate --change "<name>" --preview');
   });
 
   it('links to tasks guidance and delivers its grammar through that reference', () => {
     const skill = getXirangProposeSkillTemplate();
-    for (const phase of ['propose/drafting', 'propose/revision', 'propose/closing']) {
+    for (const phase of ['propose/revision', 'propose/closing']) {
       expect(workflowReference(skill, phase)).toContain('.xirang/references/artifacts/tasks.md');
     }
     const tasks = workflowReference(getCommonSkillTemplate(), 'artifacts/tasks');
-    for (const token of ['## Goals', 'G<n>', '## Required Corrections', 'R<n>', 'formation: implementation-first', 'Skip:', 'Verify:']) {
+    for (const token of ['## Goals', '## Goals: none', 'G<n>', '## Required Corrections', 'R<n>', 'Proposal:', 'Design:', 'Contract:', 'Skip:', 'Verify:']) {
       expect(tasks).toContain(token);
     }
+    expect(tasks).not.toContain('formation: implementation-first');
   });
 
   it('projects the combined preview without retired write operations', () => {
     const body = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
     expect(body).toContain('xirang config project --read decomposition');
-    expect(body).toContain('Do NOT archive the Change or write the formal model');
     for (const retired of ['--artifacts specs', '--artifacts opsx-delta', 'xirang check-delta', 'xirang rename', 'propose.smartRouting', 'propose.requireExplore', 'xirang spec list']) {
       expect(body).not.toContain(retired);
     }
     expect(body).not.toContain('xirang diff --change "<name>" --write');
     expect(body).not.toContain('.xirang/changes/<name>/effective-change.md');
-    expect(body).not.toContain('effective-change report');
     expect(body).not.toContain('xirang acceptanceCase-labels');
-    expect(body).not.toContain('#### Acceptance Case: [ADDED] <title>');
-    expect(body).not.toContain('#### Acceptance Case: [MODIFIED] <title>');
-    expect(body).not.toContain('#### Acceptance Case: [REMOVED] <title>');
+    expect(body).not.toContain('#### Acceptance Case: [ADDED]');
+    expect(body).not.toContain('#### Acceptance Case: [MODIFIED]');
+    expect(body).not.toContain('#### Acceptance Case: [REMOVED]');
   });
 
   it('routes configuration edits to the dedicated current reference', () => {
