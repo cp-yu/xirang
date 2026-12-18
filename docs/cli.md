@@ -513,7 +513,7 @@ Use `xirang config project --select proseLanguage --select context --json` for a
 
 Each enabled extension must declare a unique `name` in `extension.yaml`. Repeated paths, aliases of the same extension and different directories with the same name are conflicts. Use `xirang config check` to locate them. Remove duplicate references or give independent extensions distinct names and matching configuration keys. `xirang extensions check <directory>` checks one extension without enabling it.
 
-Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and gaps; read the returned files when their content is needed. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
+Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and gaps; read the returned files when their content is needed. A `ready` state checks artifact presence and task structure, not whether each `Contract:` reference resolves. Run `xirang validate --change <name>` to check active references against the formal and expected models. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
 
 ---
 

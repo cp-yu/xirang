@@ -271,3 +271,12 @@
   - Contract: `design-document` / Section "Design 记录决策与策略"
   - Contract: `apply-workflow` / Section "准备与恢复"
   - Verify: 按设计的原始草稿对照和迁移场景比较实际 Propose、Apply 的成文、读取、裁决、成本、遗漏与返工，区分可复用和新增证据，无法判定的效果明确保留证据缺口。
+
+## Required Corrections
+
+- [x] R1: 保持原有用户元数据中高精度标量的实际值及类型。
+  - Contract: `change-sync` / Section "Business Logic"
+  - Verify: 正式写回、仅改 Section、失败撤回和微调后，数值、显式时间标签、嵌套字段与引用值不发生舍入。
+- [x] R2: 恢复处理已有审查意见时，在第一次使用 Guarantee check 前提供共享指导入口。
+  - Contract: `skill-generation` / Section "阶段指导渐进开放"
+  - Verify: 从新安装的 Apply 恢复路径直接进入意见处理，仅判断证据且不编辑时也能取得检查依据。
