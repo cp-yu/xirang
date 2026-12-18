@@ -157,32 +157,54 @@ describe('top-level validate command', () => {
     expect(json.diagnostics.some((issue: { message: string }) => issue.message.includes('unsupported-task-format'))).toBe(true);
   });
 
-  it('applies the Change formation rule to the optional correction-only layout', async () => {
+  it('requires the goal declaration independently of legacy metadata and still checks corrections', async () => {
     const dir = path.join(changesDir, 'c1');
     const taskFile = path.join(dir, 'tasks.md');
-    const metadata = path.join(dir, '.xirang.yaml');
     const run = (...args: string[]) => runCLI([...args, '--json'], { cwd: testDir });
     const status = async () => JSON.parse((await run('status', '--change', 'c1')).stdout).data;
     await fs.writeFile(path.join(dir, 'design.md'), '# Design');
-    await fs.writeFile(metadata, 'schema: semantic-model\ncreated: 2026-12-10\n');
-    const tasks = '## Required Corrections\n- [ ] R1: Restore import\n- [-] R2: Remove export\n  - Skip: User withdrew export.\n';
-    await fs.writeFile(taskFile, tasks);
-    expect((await status()).state).toBe('blocked');
+    await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
+    const corrections = '## Required Corrections\n- [ ] R1: Restore import\n- [-] R2: Remove export\n  - Skip: User withdrew export.\n';
+    await fs.writeFile(taskFile, corrections);
+    expect(await status()).toMatchObject({ state: 'blocked', isComplete: true });
     expect((await run('validate', '--change', 'c1')).exitCode).toBe(1);
-    await fs.appendFile(metadata, 'formation: implementation-first\n');
-    expect(await status()).toMatchObject({ state: 'ready', isComplete: true, gaps: [], applyRequires: ['design', 'semantic-delta'],
-      goals: { total: 0 }, requiredCorrections: { total: 2, remaining: 1, skipped: 1 } });
-    expect(JSON.parse((await run('list')).stdout).data.changes).toContainEqual(expect.objectContaining({ name: 'c1', status: 'no-goals' }));
+    const tasks = '## Goals: none\n' + corrections;
+    await fs.writeFile(taskFile, tasks);
+    expect(await status()).toMatchObject({ state: 'ready', isComplete: true, gaps: [], applyRequires: ['tasks'],
+      goals: { total: 0, completed: 0, skipped: 0, remaining: 0 }, requiredCorrections: { total: 2, remaining: 1, skipped: 1 } });
     for (const args of [['--change', 'c1'], ['--change', 'c1', '--preview'], ['--changes']]) {
       const result = await run('validate', ...args, '--strict');
       expect(result.exitCode, result.stderr).toBe(0);
     }
-    for (const invalid of ['## Required Corrections', '## Goals\n' + tasks, tasks.split('  - Skip:')[0]]) {
-      await fs.writeFile(taskFile, invalid);
-      expect((await status()).state).toBe('blocked');
-    }
+    await fs.writeFile(taskFile, tasks.replace('Restore import', 'Restore import\n  - Contract: `alpha.id` / Section "Missing"'));
+    const unresolved = await run('validate', '--change', 'c1');
+    expect(unresolved.exitCode).toBe(1);
+    expect(JSON.parse(unresolved.stdout).diagnostics).toMatchObject([{ identity: 'alpha.id#Missing' }]);
+    await fs.writeFile(taskFile, tasks.split('  - Skip:')[0]);
+    expect((await status()).state).toBe('blocked');
     await fs.rm(taskFile);
-    expect(await status()).toMatchObject({ state: 'ready', isComplete: true, requiredCorrections: { total: 0 } });
+    expect(await status()).toMatchObject({ state: 'blocked', isComplete: false, gaps: [{ path: 'tasks.md' }] });
+    expect((await run('validate', '--change', 'c1', '--strict')).exitCode).toBe(0);
+  });
+
+  it('accepts plan-only goals without matching names or counting them as Section coverage', async () => {
+    const file = path.join(changesDir, 'c1', 'tasks.md');
+    const title = 'Validator SHALL support alpha change deltas';
+    const tasks = [
+      '## Goals', '- [ ] G1: Share the policy', `  - Proposal: ${title}`, `  - Design: alpha.id#${title}`,
+      '  - Verify: Preserve results across all entry points.',
+    ].join('\n');
+    await fs.writeFile(file, tasks);
+    const validate = () => runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
+    const result = await validate();
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ level: 'warning', identity: `alpha.id#${title}` }]);
+    await fs.appendFile(file, '\n  - Contract: `alpha.id` / Section "Missing"');
+    expect((await validate()).exitCode).toBe(1);
+    await fs.rm(path.join(changesDir, 'c1', 'elements'), { recursive: true });
+    await fs.writeFile(path.join(changesDir, 'c1', '.delta-noop'), '');
+    await fs.writeFile(file, tasks);
+    expect(await runCLI(['validate', '--change', 'c1', '--strict'], { cwd: testDir })).toMatchObject({ exitCode: 0, stderr: '' });
   });
 
   it('keeps skipped references as history without hiding uncovered Delta Sections', async () => {
@@ -243,7 +265,7 @@ describe('top-level validate command', () => {
     const text = await query('status', '--change', 'c1');
     expect(text.stdout).toContain('Required Corrections');
     expect(text.stdout).not.toMatch(/Deliver alpha|Fix the import/);
-    expect(reviewTaskIssues(tasks, ['G1'])).toEqual([]);
+    expect(reviewTaskIssues(tasks, { earlyGoals: ['G1'] })).toEqual([]);
     expect(reviewTaskIssues(tasks)).toEqual([]);
     const skipped = tasks.replace('[x] G2: Deliver alpha outcome 2', '[-] G2: Deliver alpha outcome 2\r\n  - Skip: User dropped the second outcome.');
     await fs.writeFile(file, skipped);
@@ -254,7 +276,7 @@ describe('top-level validate command', () => {
     await fs.writeFile(file, closed);
     expect(await status()).toMatchObject({ state: 'ready', goals: { skipped: 1 }, requiredCorrections: { completed: 1 } });
     expect(reviewTaskIssues(closed)).toEqual([]);
-    expect(reviewTaskIssues(closed, ['G2'], { early: true })).toEqual([expect.stringContaining('G2')]);
+    expect(reviewTaskIssues(closed, { earlyGoals: ['G2'] })).toEqual([expect.stringContaining('G2')]);
     await expect(fs.readFile(file, 'utf8')).resolves.toBe(closed);
   });
 
@@ -420,6 +442,8 @@ describe('top-level validate command', () => {
       + `  - Contract: \`${host}\` / Section "${section}"\n`
       + '  - Verify: The resulting behavior is observable.\n');
     const validate = () => runCLI(['validate', '--change', 'removed-elements', '--json'], { cwd: testDir });
+    await fs.writeFile(tasks, '## Goals: none');
+    expect(JSON.parse((await validate()).stdout)).toEqual({ success: true });
     await write('kept');
     const regular = await validate();
     expect(regular.exitCode).toBe(0);

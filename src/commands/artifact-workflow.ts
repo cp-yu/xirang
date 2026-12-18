@@ -1,4 +1,4 @@
-import { CHANGE_METADATA, isImplementationFirst, readChangeTasks } from '../core/change-plan.js';
+import { readChangeTasks } from '../core/change-plan.js';
 import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -40,17 +40,9 @@ export async function loadWorkflowStatus(
   onTaskIssue?: (issue: TaskStructureIssue) => void,
 ): Promise<WorkflowStatus> {
   const context = loadChangeContext(projectRoot, changeName);
-  const gaps: WorkflowStatus['gaps'] = [];
-  const snack = await isImplementationFirst(context.changeDir).catch(error => {
-    gaps.push({ path: CHANGE_METADATA, message: String(error) });
-    return false;
-  });
-  const status = formatChangeStatus(context);
-  const artifacts = status.artifacts.filter(a => !snack || a.id !== 'tasks');
   const result: WorkflowStatus = {
-    ...status, applyRequires: snack ? ['design', 'semantic-delta'] : ['tasks'], artifacts,
-    isComplete: artifacts.every(a => a.status === 'done'), state: 'ready',
-    goals: taskProgress([]), requiredCorrections: taskProgress([]), gaps,
+    ...formatChangeStatus(context), applyRequires: ['tasks'], state: 'ready',
+    goals: taskProgress([]), requiredCorrections: taskProgress([]), gaps: [],
   };
   const outputRoot = FileSystemUtils.canonicalizeExistingPath(projectRoot);
   for (const artifact of result.artifacts) {
@@ -74,7 +66,7 @@ export async function loadWorkflowStatus(
     result.gaps.push({ path: GOAL_TRACKING_FILE, message });
   }
   if (tracking !== undefined) {
-    const validation = validateTaskStructure(tracking, undefined, snack);
+    const validation = validateTaskStructure(tracking);
     for (const issue of validation.issues) {
       result.gaps.push({ path: GOAL_TRACKING_FILE, message: `Line ${issue.line}: ${issue.message}` });
       onTaskIssue?.(issue);

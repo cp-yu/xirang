@@ -1,4 +1,4 @@
-import { isImplementationFirst, readChangeTasks } from '../core/change-plan.js';
+import { readChangeTasks } from '../core/change-plan.js';
 import path from 'node:path';
 import {
   validateTaskStructure,
@@ -23,24 +23,33 @@ export function reportTaskIssue(change: string, issue: TaskStructureIssue, json:
   reportDiagnostic({ ...issue, change, path: 'tasks.md' }, json);
 }
 
-export async function getTaskProgressForChange(changesDir: string, changeName: string, json = false) {
+export interface ChangeTaskProgress extends TaskProgress {
+  checklist: 'missing' | 'invalid' | 'valid';
+  requiredCorrections: TaskProgress;
+}
+
+export async function getTaskProgressForChange(changesDir: string, changeName: string, json = false): Promise<ChangeTaskProgress> {
   const dir = path.join(changesDir, changeName);
   const empty = { ...taskProgress([]), requiredCorrections: taskProgress([]) };
   try {
     const content = await readChangeTasks(dir);
-    if (content === undefined) return { ...empty, valid: true };
-    const tasks = validateTaskStructure(content, undefined, await isImplementationFirst(dir));
+    if (content === undefined) return { ...empty, checklist: 'missing' };
+    const tasks = validateTaskStructure(content);
     for (const issue of tasks.issues) reportTaskIssue(changeName, issue, json);
-    return { ...taskProgress(tasks.goals), requiredCorrections: taskProgress(tasks.requiredCorrections), valid: tasks.valid };
+    return {
+      ...taskProgress(tasks.goals), requiredCorrections: taskProgress(tasks.requiredCorrections),
+      checklist: tasks.valid ? 'valid' : 'invalid',
+    };
   } catch (error) {
     diagnostic(`${changeName}: tasks.md: ${(error as Error).message}`, 'UNREADABLE_TASKS', json);
-    return { ...empty, valid: false };
+    return { ...empty, checklist: 'invalid' };
   }
 }
 
-export function formatTaskStatus(progress: TaskProgress & { valid: boolean; requiredCorrections?: TaskProgress }): string {
-  if (!progress.valid) return 'Invalid tasks';
-  if (progress.total === 0) return progress.requiredCorrections?.total ? 'No goals (corrections only)' : 'No tasks';
+export function formatTaskStatus(progress: ChangeTaskProgress): string {
+  if (progress.checklist === 'invalid') return 'Invalid tasks';
+  if (progress.checklist === 'missing') return 'No tasks';
+  if (progress.total === 0) return 'No goals';
   if (progress.completed === progress.total) return '✓ Complete';
   const counts = `${progress.completed}/${progress.total} goals`;
   if (!progress.skipped) return counts;

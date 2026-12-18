@@ -6,14 +6,14 @@ import { readDeltaFiles } from './model/parser.js';
 import type { ModelDiagnostic } from './model/types.js';
 import { XIRANG_DIR_NAME } from './config.js';
 import { loadQualityRecord, QualityEngineError } from './quality/engine.js';
-import { formatTaskStatus, getTaskProgressForChange, type TaskProgress } from '../utils/task-progress.js';
+import { formatTaskStatus, getTaskProgressForChange, type ChangeTaskProgress } from '../utils/task-progress.js';
 import { reportIssue, resultData } from '../utils/output.js';
 
 interface ChangeInfo {
   name: string;
   title: string;
   deltaCount: number;
-  progress: TaskProgress & { valid: boolean };
+  progress: ChangeTaskProgress;
   lastModified: Date;
   qualityStatus?: 'MISSING' | 'PRESENT';
 }
@@ -136,7 +136,8 @@ export class ListCommand {
         skippedTasks: change.progress.skipped,
         totalTasks: change.progress.total,
         lastModified: change.lastModified.toISOString(),
-        status: !change.progress.valid ? 'invalid-tasks'
+        status: change.progress.checklist === 'invalid' ? 'invalid-tasks'
+          : change.progress.checklist === 'missing' ? 'no-tasks'
           : !change.progress.total ? 'no-goals'
           : change.progress.remaining ? 'in-progress'
           : change.progress.skipped ? 'resolved' : 'complete',
@@ -149,7 +150,7 @@ export class ListCommand {
     if (long) {
       for (const change of changes) {
         const { progress } = change;
-        const tasks = progress.valid && progress.total && !progress.skipped
+        const tasks = progress.checklist === 'valid' && progress.total && !progress.skipped
           ? `goals ${progress.completed}/${progress.total}` : formatTaskStatus(progress);
         console.log(`${change.name}: ${change.title} [deltas ${change.deltaCount}] [${tasks}]`);
       }
