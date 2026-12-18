@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "d462b96c63a105231b91471a30a7d36f7bf37a7b",
+    "branchName": "cli-output-comprehensibility",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "cli-output-comprehensibility",
+  "reviews": [],
+  "opt": null
+}
