@@ -2,11 +2,12 @@ import { ArtifactError } from '../../core/artifact-repair.js';
 import { diagnostic, issueMessage, reportIssue, resultData, setExitCode } from '../../utils/output.js';
 import type { Command } from 'commander';
 import { compileChange } from '../../core/change-compiler.js';
+import { elementReferences, referenceLocation } from '../../core/model/element-references.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import type { ElementDeclaration, SemanticModel } from '../../core/model/types.js';
 import type { ChangeDiagnostic } from '../../core/semantic-diff.js';
 
-export type RemovalDependencyType = 'descendant' | 'relationship';
+export type RemovalDependencyType = 'descendant' | 'relationship' | 'reference';
 
 export interface RemovalDependency {
   type: RemovalDependencyType;
@@ -52,6 +53,15 @@ function dependencies(model: SemanticModel, subject: string): RemovalDependency[
       detail: `${relationship.source} -[${relationship.kind}]-> ${relationship.target}`,
     });
   }
+  for (const { source, target, section } of elementReferences(model)) {
+    // The subject's own Definition and Contract disappear with its declaration.
+    if (target !== subject || source === subject) continue;
+    result.push({
+      type: 'reference',
+      identity: section === undefined ? `element:${source}` : `section:${source}#${section}`,
+      detail: `${source} (${referenceLocation(section)}) references ${subject}`,
+    });
+  }
   return result.sort((left, right) => dependencyKey(left).localeCompare(dependencyKey(right)));
 }
 
@@ -88,10 +98,9 @@ export async function planRemove(
   const subject = findDeclaration([target, formal], identity);
   if (!subject) throw new RemovalQueryError(`Element not found: ${identity}`, issues);
 
-  const formalDependencies = dependencies(formal, subject.identity);
   const unresolved = dependencies(target, subject.identity);
   const unresolvedKeys = new Set(unresolved.map(dependencyKey));
-  const handled = change ? formalDependencies.filter(item => !unresolvedKeys.has(dependencyKey(item))) : [];
+  const handled = change ? dependencies(formal, subject.identity).filter(item => !unresolvedKeys.has(dependencyKey(item))) : [];
   const parent = findDeclaration([target, formal], subject.identity)?.parent ?? null;
   const parentElement = parent ? findDeclaration([target, formal], parent) : undefined;
 
@@ -107,15 +116,16 @@ export async function planRemove(
 }
 
 export function renderRemovalPlan(plan: Omit<RemovalPlan, 'diagnostics'>): string {
+  const describe = (item: RemovalDependency) => `${item.type}: ${item.type === 'reference' ? item.detail : item.identity}`;
   const lines = [
     `Removal plan: ${plan.subject.id}`,
     `Required before target can validate: ${plan.requiredCount}`,
     '',
     'Handled',
-    ...(plan.handled.length ? plan.handled.map(item => `  ✓ ${item.type}: ${item.identity}`) : ['  None.']),
+    ...(plan.handled.length ? plan.handled.map(item => `  ✓ ${describe(item)}`) : ['  None.']),
     '',
     'Unresolved',
-    ...(plan.unresolved.length ? plan.unresolved.map(item => `  - ${item.type}: ${item.identity}`) : ['  None.']),
+    ...(plan.unresolved.length ? plan.unresolved.map(item => `  - ${describe(item)}`) : ['  None.']),
   ];
   if (plan.context.length) lines.push('', 'Context', ...plan.context.map(item => `  ${item.type}: ${item.identity}`));
   return `${lines.join('\n')}\n`;

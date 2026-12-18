@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCLI } from '../helpers/run-cli.js';
-import { writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
+import { elementUnit, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
 describe('arch plan-remove command', () => {
   const root = path.join(process.cwd(), 'test-arch-plan-remove-tmp');
@@ -44,10 +44,52 @@ describe('arch plan-remove command', () => {
       { type: 'descendant', identity: 'element:child.id', detail: 'child.id remains contained by old.id' },
       { type: 'relationship', identity: 'relationship:consumer.id|invokes|old.id', detail: 'consumer.id -[invokes]-> old.id' },
     ]);
-    expect(idResult.unresolved.map((item: { type: string }) => item.type))
-      .not.toEqual(expect.arrayContaining(['spec-binding', 'reference']));
     expect(idResult.requiredCount).toBe(idResult.unresolved.length);
     expect(await fs.readFile(path.join(modelRoot, 'elements', 'old.id.md'), 'utf8')).toBe(before);
+  });
+
+  it('retains surviving locations after removal and only credits cleared references or removed sources', async () => {
+    const link = '[old rule](element:retired)';
+    const parent = 'project.root';
+    const section = `### Section: Rules\n\nConsumers SHALL follow ${link}.\n\n#### Acceptance Case: Use\n\nApply ${link}.`;
+    await writeProjectModel(root, { elements: [
+      { identity: 'retired', parent, definition: `Self: ${link}` },
+      { identity: 'gone', parent, definition: link },
+      { identity: 'kept', parent, definition: link, sections: `## Specification\n\n${section}` },
+    ] });
+    const args = ['arch', 'plan-remove', 'retired'];
+    const formal = await runCLI([...args, '--json'], { cwd: root });
+    expect(formal.exitCode).toBe(0);
+    const before = JSON.parse(formal.stdout).data;
+    expect(before.requiredCount).toBe(3);
+    expect(before.unresolved).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'reference', identity: 'element:gone' }),
+      expect.objectContaining({ type: 'reference', identity: 'element:kept', detail: expect.stringContaining('Definition') }),
+      expect.objectContaining({ type: 'reference', identity: 'section:kept#Rules' }),
+    ]));
+
+    const remove = (id: string) => `---\noperation: REMOVED\nentity: element-declaration\nidentity: ${id}\n---\n`;
+    const updated = { identity: 'kept', parent, definition: '[replacement](element:project.root)' };
+    const directory = await writeChangeDelta(root, 'merge', {
+      'elements/retired.md': remove('retired'), 'elements/gone.md': remove('gone'),
+      'elements/kept.md': elementUnit(updated).replace(/^---/, '---\noperation: MODIFIED'),
+    });
+    args.push('--change', 'merge');
+    const pending = await runCLI([...args, '--json'], { cwd: root });
+    expect(pending.exitCode).toBe(1);
+    const { data, diagnostics } = JSON.parse(pending.stdout);
+    expect(diagnostics).toMatchObject([{ code: 'UNRESOLVED_ELEMENT_REFERENCE', source: 'formal' }]);
+    expect(data.handled).toEqual(before.unresolved.filter((item: { identity: string }) => item.identity.startsWith('element:')));
+    expect(data.unresolved).toMatchObject([{ type: 'reference', identity: 'section:kept#Rules' }]);
+    expect(data.requiredCount).toBe(1);
+    const text = await runCLI(args, { cwd: root });
+    expect(text.stdout).toMatch(/Unresolved\s+.*kept .*Section: Rules/);
+
+    const redirected = elementUnit({ ...updated, sections: `## MODIFIED Sections\n\n${section.replaceAll('element:retired', 'element:project.root')}` });
+    await fs.writeFile(path.join(directory, 'elements', 'kept.md'), redirected.replace(/^---/, '---\noperation: MODIFIED'));
+    const resolved = await runCLI([...args, '--json'], { cwd: root });
+    expect(resolved.exitCode).toBe(0);
+    expect(JSON.parse(resolved.stdout).data).toMatchObject({ requiredCount: 0, handled: before.unresolved, unresolved: [] });
   });
 
   it('returns nonzero for an unknown identity', async () => {
