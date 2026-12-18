@@ -48,6 +48,7 @@
   - Contract: `arch-outline` / Section "Business Logic"
   - Contract: `arch-outline` / Section "Edge Cases and Exception Handling"
   - Contract: `arch-outline` / Section "Key Acceptance Cases"
+  - Contract: `hierarchical-elements` / Section "Key Acceptance Cases"
   - Contract: `arch-snapshot` / Section "Business Logic"
   - Contract: `arch-snapshot` / Section "Edge Cases and Exception Handling"
   - Contract: `arch-snapshot` / Section "Key Acceptance Cases"
@@ -99,3 +100,10 @@
   - Proposal: 工作流状态输出
   - Design: Verification
   - Verify: 按 design 的三个样本（重放原案例、埋入"漏改"与"多改"两处遗漏、恢复 Apply 时有待办修正）在隔离副本中运行，并记录可复现的观察。重放样本中 Agent 不再试探字段含义、重复查询同一信息或自写脚本核对；埋入的两处遗漏都被 Agent 通过 `expected` 找出；待办修正 R1 被 Agent 通过 `status` 发现并向用户报告。
+
+## Required Corrections
+
+- [ ] R1: 让递归配置、扩展和 Candidate 的 YAML 警告、父级选项缺值都通过统一诊断通道交付，避免重复报告根因。
+- [ ] R2: 按真实命名空间冲突说明扩展值为何不可用，保留字段选择边界。
+- [ ] R3: 标明删除计划不完整及原因，按原值展示字段的行差异，核对层级投影的一致性。
+- [ ] R4: 普通归档要求确认时列出待办目标和修正的编号。
