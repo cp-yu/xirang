@@ -265,7 +265,7 @@
   - Contract: `skill-generation` / Section "阶段指导渐进开放"
   - Verify: 对照设计中的正文和实际使用入口，适用角色均能取得所需协议，通用入口不再预置目标读取规则，无专用外部系统指导残留。核实受管清理不伤用户内容、各 Hook 时点不变、项目其余常驻条目不变。
 
-- [ ] G11: 判定新工作流是否以更少的理解与检索成本保留了同等完整的用户意图。
+- [x] G11: 判定新工作流是否以更少的理解与检索成本保留了同等完整的用户意图。
   - Contract: `project.root` / Section "CLI 与运行时 Agent 的分工"
   - Contract: `authoring-conventions` / Section "整体与局部"
   - Contract: `design-document` / Section "Design 记录决策与策略"
