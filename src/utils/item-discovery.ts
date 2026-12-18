@@ -49,8 +49,6 @@ export function validationContractElementIds(parsed: ParsedModel): string[] {
 }
 
 function selectContractIds({ model }: ParsedModel, hasContract: (element: ModelElement) => boolean): string[] {
-  const businessKinds = new Set(model.elementKinds
-    .filter(kind => kind.contractFormat === 'business-specification').map(kind => kind.identity));
-  return model.elements.filter(element => hasContract(element) || businessKinds.has(element.declaration.kind))
+  return model.elements.filter(hasContract)
     .map(element => element.declaration.identity).sort();
 }

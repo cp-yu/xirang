@@ -528,7 +528,7 @@ describe('top-level validate command', () => {
     expect(await runCLI(['validate', '--contracts', '--json'], { cwd: testDir })).toMatchObject({ exitCode: 0, stderr: '' });
   });
 
-  it('validates empty Contracts but only completes nonempty Contracts and business-kind Elements', async () => {
+  it('validates authored Contracts and completes only nonempty ones regardless of legacy metadata', async () => {
     const model = path.join(testDir, '.xirang/model');
     await fs.writeFile(path.join(model, 'metamodel/business.md'), '---\nentity: element-kind\nidentity: business\ncontract: required\ncontractFormat: business-specification\n---\n');
     await fs.writeFile(path.join(model, 'elements/biz.md'), elementUnit({ identity: 'biz', kind: 'business' }));
@@ -536,10 +536,10 @@ describe('top-level validate command', () => {
     const validation = await runCLI(['validate', '--contracts', '--json'], { cwd: testDir });
     expect(validation.exitCode).toBe(1);
     const identities = JSON.parse(validation.stdout).diagnostics.map(({ id, type }) => type + '/' + id);
-    expect([...new Set(identities)]).toEqual(['contract/biz', 'contract/empty']);
+    expect([...new Set(identities)]).toEqual(['contract/empty']);
     const completion = await runCLI(['__complete', 'contracts'], { cwd: testDir });
     expect(completion).toMatchObject({ exitCode: 0, stderr: '' });
-    expect(completion.stdout.trim().split('\n')).toEqual(['alpha.id\tElement Contract', 'biz\tElement Contract']);
+    expect(completion.stdout.trim().split('\n')).toEqual(['alpha.id\tElement Contract']);
   });
 
   it.each(['Delta', 'Formal'])('keeps a calculable preview when one %s unit is not UTF-8', async source => {
@@ -748,8 +748,8 @@ describe('top-level validate command', () => {
     ]);
   });
 
-  it.each(['ordinary', 'business'])('defers missing %s Contract diagnostics only for the unreadable Section host', async format => {
-    await fs.writeFile(path.join(testDir, '.xirang/model/metamodel/required.md'), `---\nentity: element-kind\nidentity: required\ncontract: required\n${format === 'business' ? 'contractFormat: business-specification\n' : ''}---\n`);
+  it('defers missing Contract diagnostics only for the unreadable Section host', async () => {
+    await fs.writeFile(path.join(testDir, '.xirang/model/metamodel/required.md'), `---\nentity: element-kind\nidentity: required\ncontract: required\n---\n`);
     const declaration = (identity: string) => elementUnit({ identity, kind: 'required' }).replace(/^---/, '---\noperation: ADDED');
     const file = 'elements/sections.md';
     const dir = await writeChangeDelta(testDir, 'c1', {

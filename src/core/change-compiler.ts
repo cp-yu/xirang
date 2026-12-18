@@ -204,7 +204,6 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
   for (const [host, entries] of entriesByHost) {
     const element = after.get(host);
     if (!element) continue;
-    const business = target.elementKinds.find(item => item.identity === element.declaration.kind)?.contractFormat === 'business-specification';
     const rendered = `${serializeContract(element)}\n`;
     if (!equalSemanticEntity('element-declaration', before.get(host), element)) {
       const readBack = parseContract(rendered);
@@ -226,7 +225,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         }
         diagnostics.push({
           level: 'ERROR', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
-          [DIAGNOSTIC_CONTRACT]: { business, section: source?.identity.slice(host.length + 1) },
+          [DIAGNOSTIC_CONTRACT]: { section: source?.identity.slice(host.length + 1) },
           entity: source ? 'section' : 'element-declaration', identity: source?.identity ?? host, path: '',
           message: `Writing the Contract for "${host}" would change its Section or Acceptance Case boundaries. Close any open Markdown block before the next structure marker.`,
         });
@@ -249,7 +248,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
       diagnostics.push({
         level: 'ERROR', entity: 'section', identity: entry.identity, path: '',
         code: text ? 'SECTION_NO_NORMATIVE_KEYWORD' : 'SECTION_NO_PROSE',
-        [DIAGNOSTIC_CONTRACT]: { business, section: name },
+        [DIAGNOSTIC_CONTRACT]: { section: name },
         message: `${entry.operation} "${name}" ${text ? 'must contain SHALL or MUST' : 'is missing Section text'}. ${SECTION_PROSE_EXAMPLE}`,
       });
     }
@@ -395,21 +394,6 @@ export async function compileChangeDelta(
       const removal = determinateDelta.entries.find(entry => entry.entity === 'section' && entry.operation === 'REMOVED'
         && entry.identity.startsWith(item.identity + '#') && currentValue(base.model, entry) !== undefined);
       if (removal) return locate(base.index, parsed.sources, item, removal);
-    }
-    const unit = item[DIAGNOSTIC_UNIT];
-    if (unit?.entity === 'section' && item.identity) {
-      const origin = locate(base.index, parsed.sources, item);
-      if (origin.source !== 'formal') return origin;
-      const beforeKind = base.model.elements.find(element => element.declaration.identity === item.identity)?.declaration.kind;
-      const afterKind = applied.expected.elements.find(element => element.declaration.identity === item.identity)?.declaration.kind;
-      const oldFormat = base.model.elementKinds.find(kind => kind.identity === beforeKind)?.contractFormat;
-      const newFormat = applied.expected.elementKinds.find(kind => kind.identity === afterKind)?.contractFormat;
-      if (oldFormat !== newFormat && newFormat === 'business-specification' && afterKind) {
-        return locate(base.index, parsed.sources, item, beforeKind === afterKind
-          ? { entity: 'element-kind', identity: afterKind }
-          : { entity: 'element-declaration', identity: item.identity });
-      }
-      return origin;
     }
     return locate(base.index, parsed.sources, item);
   };

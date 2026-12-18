@@ -36,11 +36,7 @@ export function attachValidationRepair(
   const header = splitFrontmatter(content ?? '', path, null);
   const entity = sourceEntity ?? (header.ok && header.data.entity === 'element-kind' ? 'element-kind' : undefined);
   const kind = entity === 'element-kind';
-  const group = delta ? 'delta' : 'model';
-  let template = modelRepairTemplate(entity ? { entity } : issue, content ?? '', delta);
-  if (kind && (contract?.business || issue.code === 'INVALID_BUSINESS_CONTRACT_POLICY')) {
-    template = group + '-business-kind.md';
-  } else if (contract?.business) template = group + '-business-element.md';
+  const template = modelRepairTemplate(entity ? { entity } : issue, content ?? '', delta);
   if (content && header.ok) {
     if (contract && !kind) {
       const plan = delta ? parseDeltaSpec(header.body) : undefined;

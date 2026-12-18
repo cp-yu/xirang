@@ -121,7 +121,7 @@ describe('Expected Model text writeback', () => {
     const index = lines.findIndex(line => line.includes('\xff'));
     expect(diagnostics).toMatchObject([{ code: 'NON_UTF8_UNIT_CONTENT',
       path: 'stdin', line: index + 1, repair: {
-        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/) },
+        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-element-declaration\.md$/) },
     }]);
   });
 
@@ -133,7 +133,7 @@ describe('Expected Model text writeback', () => {
       '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
     const diagnostics = await rejected(text, 'INVALID_INPUT');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
-      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
     }) }));
   });
 
@@ -193,7 +193,7 @@ describe('Expected Model text writeback', () => {
     const diagnostics = await rejected(input, 'INVALID_TARGET');
     const issue = diagnostics.find((item: { code: string }) => item.code === code);
     expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: {
-      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
     expect.soft(issue).not.toHaveProperty('source', 'delta');
     const task = diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
     expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { templatePath: expect.stringContaining('tasks.md') } });

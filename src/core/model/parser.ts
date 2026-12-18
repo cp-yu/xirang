@@ -284,10 +284,6 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     if (contract !== 'required' && contract !== 'optional') {
       diagnostics.push(atSource(error('MISSING_CONTRACT', file, `Element kind ${identityLabel(identity)} has no explicit contract`, identity), 'contract'));
     }
-    if (data.contractFormat !== undefined && data.contractFormat !== 'business-specification') {
-      diagnostics.push(atSource(error('INVALID_CONTRACT_FORMAT', file,
-        `Element kind ${identityLabel(identity)} contractFormat must be business-specification when present`, identity), 'contractFormat'));
-    }
     if (data.root !== undefined && typeof data.root !== 'boolean') {
       diagnostics.push(atSource(error('INVALID_KIND_ROOT', file, `Element kind ${identityLabel(identity)} root must be a boolean`, identity), 'root'));
     }
@@ -300,7 +296,6 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
       elementKind: {
         identity,
         contract: contract === 'optional' ? 'optional' : 'required',
-        ...(data.contractFormat === 'business-specification' ? { contractFormat: data.contractFormat } : {}),
         ...(typeof data.root === 'boolean' ? { root: data.root } : {}),
         ...(parents ? { parents } : {}),
         ...(children ? { children } : {}),

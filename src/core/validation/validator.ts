@@ -87,11 +87,11 @@ export class Validator {
   }
 
   /** Element Contract validation over the IR; the Contract is the `## Specification` section alone. */
-  validateElementContract(element: ModelElement, unitPath: string, business = false): ValidationReport {
+  validateElementContract(element: ModelElement, unitPath: string): ValidationReport {
     const issues: ValidationIssue[] = [];
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: { business },
+      issues.push({ level: 'ERROR', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
     const prose = extractContractProse(serializeContract(element));
@@ -102,7 +102,7 @@ export class Validator {
         const requirement = text ? VALIDATION_MESSAGES.SECTION_NO_SHALL : VALIDATION_MESSAGES.SECTION_EMPTY;
         const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
         issues.push({ level: 'ERROR', path: unitPath, identity,
-          [DIAGNOSTIC_CONTRACT]: { business, section: section.name, occurrence },
+          [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence },
           message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
       }
     }
