@@ -247,6 +247,39 @@ it('rejects repeated identities in either order before delivering any hook or co
   await json(0, 'extensions', 'check', './one');
 });
 
+it('keeps the enabled list separate from manifest health when selecting extension fields', async () => {
+  const valid = await declare('valid', 'Valid');
+  await fs.writeFile(path.join(valid, 'extension.yaml'), 'name: !vendor Valid\nhooks: {}\n');
+  for (const ref of ['one', 'two']) await declare(ref, 'Duplicate');
+  const broken = await declare('broken', 'Broken');
+  await fs.writeFile(path.join(broken, 'extension.yaml'), 'name: Broken\nhooks: []\n');
+  const extensions = ['valid', 'one', 'two', 'broken'];
+  const values = { Valid: { setting: true }, Duplicate: { setting: 'ignored' } };
+  await configure(extensions, values);
+  const select = (...keys: string[]) => json(0, 'config', 'project', ...keys.flatMap(key => ['--select', key]));
+  const single = await select('Valid.setting');
+  expect(single.diagnostics).toEqual([
+    expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED', message: expect.stringMatching(/^2\b/) }),
+    expect.objectContaining({ code: 'EXTENSION_MANIFEST_WARNING', scope: expect.objectContaining({ ref: 'Valid' }) }),
+  ]);
+  for (const keys of [['extensions', 'Valid.setting'], ['Valid.setting', 'extensions']]) {
+    const mixed = await select(...keys);
+    expect(mixed.data).toEqual({ extensions, Valid: values.Valid });
+    expect(mixed.diagnostics).toEqual(single.diagnostics);
+  }
+  const full = await select();
+  expect(full.data).not.toHaveProperty('Duplicate');
+  expect(full.diagnostics).toContainEqual(expect.objectContaining({ code: 'EXTENSION_IDENTITY_CONFLICT', affects: ['Duplicate'] }));
+  expect((await run('config', 'project')).stdout.trimEnd().split('\n').at(-1)).toContain('Duplicate');
+
+  await configure([...extensions, 42], values);
+  const malformed = await select('extensions', 'Valid.setting');
+  expect(malformed.data.extensions).toEqual(extensions);
+  expect(malformed.diagnostics).toEqual([
+    expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', affects: ['extensions'] }), ...single.diagnostics,
+  ]);
+});
+
 it('rejects non-representable extension values while preserving independent selections', async () => {
   await declare('one', 'Demo');
   const raw = [

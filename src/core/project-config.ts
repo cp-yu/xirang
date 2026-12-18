@@ -489,11 +489,17 @@ export function loadProjectConfig(projectRoot: string, options: {
     issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' && affectedFields(issue).length > 0) : []);
   const level = (issue: ConfigIssue) => !config || incompatible.has(issue) || rejectedSelections.has(issue) ? issue.severity : 'warning';
   const extensionProblems = [...(discovery?.errors ?? []), ...(discovery?.warnings ?? [])];
-  const selectedProblems = extensionProblems.filter(problem => !select.length || select.includes('extensions') ||
+  // `extensions` selects the configured references, not the health of every manifest we happened to read.
+  const selectedProblems = extensionProblems.filter(problem => !select.length ||
     (problem.extension && isExtensionConfigKey(problem.extension) && select.some(key => key.split('.')[0] === problem.extension)));
   reportConfigIssues(reportable, { path: snapshot.path, config, level, affectedFields, affects, runtime: options.select === undefined, json,
     omitted: extensionProblems.length - selectedProblems.length });
-  for (const problem of selectedProblems) reportDiagnostic({ ...extensionDiagnostic(problem), level: 'warning' }, json);
+  for (const problem of selectedProblems) {
+    const name = problem.extension;
+    const omittedValue = affects && !select.length && problem.code === 'EXTENSION_IDENTITY_CONFLICT' && name &&
+      isExtensionConfigKey(name) && !discovery?.namespaces.has(name) && isPlainRecord(raw) && Object.hasOwn(raw, name);
+    reportDiagnostic({ ...extensionDiagnostic(problem), level: 'warning', ...(omittedValue && { affects: [name] }) }, json);
+  }
   return { ...snapshot, incompatible: [...incompatible].some(issue => affectedFields(issue).length > 0),
     rejectedSelection: rejectedSelections.size > 0, conflicts: discovery?.conflicts };
 }

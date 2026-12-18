@@ -110,6 +110,57 @@
           "recommendation": "不建议按此提交交付。先修复上述异常边界与误导性输出并复测真实入口；相互矛盾的 hierarchical-elements 与 arch-outline 由 Change 对齐，不重新加入退役字段。单独明确 update 显式目标、snapshot 不限深度调用和字段 diff 的措辞边界。保留已验证的主流程和一次性 G7 证据，修改后按对应范围复审。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "cli-output-comprehensibility",
+        "changeInstanceId": "454b749f-6751-41fc-8fff-083d81cf4db7",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "d462b96c63a105231b91471a30a7d36f7bf37a7b",
+          "branchName": "cli-output-comprehensibility",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "c2302dc66/summary.txt",
+              "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+              "description": "受审提交的 Linux 构建、lint、自动化测试、Neovim 和模型校验；同目录有原始日志。"
+            },
+            {
+              "path": "c2302dc66/probes.log",
+              "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+              "description": "首轮复现目录副本上的真实 CLI 结果及含空格的双项目强制更新隔离；同目录 probes.py 可重放。"
+            },
+            {
+              "path": "c2302dc66/replay.log",
+              "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+              "description": "比对 G7 原样本使用的查询输出，未重跑模型；原始结果见 g7/。"
+            }
+          ],
+          "gaps": [
+            "仅在 Linux 主机运行，未直接在原生 macOS、Windows 执行。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "复核第 1 轮整项审查后的 R1–R5 及相邻回归",
+          "basis": "对照首轮受审提交及其意见，核对统一诊断、递归值及扩展选择范围、删除分析完整性、原文字段行差异、层级导航及 snapshot、归档待办编号和 update 写入边界。用户已确认 update 只允许当前项目，setup 不受限制。只选核心字段（含启用项列表 extensions）不得读取扩展声明；snapshot 的全深度是内部投影，公开 outline 参数仍按非整数非法处理，用模型实际最大深度对照。独立判断风险、证据是否足够及其他先前结论是否仍适用。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "独立核对受审提交 c2302dc6624cfbee4297b3cfe0eba2247e7ab13a、当前 Change Plan、Expected Model、提交实现及调用方，并与委派 1 的 93ec850b49e30845b44d6367d7b30f3f71db8a2f 对照。本轮原始边界样本大部分已修正；R2 仍有一处可复现的相邻范围回归，不影响数据值，但影响诊断解释。\n\nR1（tasks.md / Required Corrections；cli / 统一结果与诊断通道、诊断与下一步行动）：首轮的四种失败均不再复现。真实 CLI 在循环扩展值时给出单个可解析结果、含字段和所在行的 CONFIG_EXTENSION_VALUE_UNREPRESENTABLE；全量查询可保留独立值，显式选损坏分支失败，选兄弟字段成功，config check 标记配置无效而不输出循环值。源头区分可表示值（src/core/project-config.ts:88–150, 472–498），最后序列化还受保护（src/utils/output.ts:65–86）。扩展声明与 Candidate 标签警告进 diagnostics、stderr 为空，原本可用的 hook/状态值保留；语法错误与非标量 baseline 可在 Candidate 状态识别（src/core/hooks/manifest.ts:75–88；src/core/model/frontmatter.ts:84–99；src/core/candidate/workspace.ts:233–253）。工具工作面解析沿同一受管入口并按文件、位置消重（src/core/shared/artifact-ownership.ts:7–32；src/utils/output.ts:150–156）；聚焦测试覆盖真实 update。重放坏项目配置只给一条原始 CONFIG_UNREADABLE，无首轮的派生阻停重复（src/core/project-config.ts:501–527；src/cli/index.ts:331–345）。真实 `config path --scope --json` 和叶级 `--select --json` 都返回指向缺值选项的 INVALID_ARGUMENT（src/cli/index.ts:273–318）。\n\nR2（tasks.md / Required Corrections，proposal.md / 配置与指导输出；config-command / Business Logic、Edge Cases and Exception Handling；extension-mechanism / Business Logic）：首轮同名扩展误报拼写的具体缺陷已修正。冲突命名空间无值，全量有真实冲突，显式选择失败并以 cause 连接 EXTENSION_IDENTITY_CONFLICT；同组检查继续汇总（src/core/hooks/manifest.ts:111–147；src/core/project-config.ts:354–364, 465–498；src/commands/config.ts:140–158）。只选核心字段（含 `extensions` 与 `context`）确实不读取扩展声明：入口不启用发现（src/commands/config.ts:99–104；src/core/project-config.ts:465–470），含坏声明的夹具仍返回配置的启用项，无由发现而来的诊断。\n但混合选择有新回归。config-command 一方面规定「只输出影响所选字段的诊断」，另一方面规定 `extensions` 是配置的启用项列表；选这个列表并不验证声明，也不剔除启用的无效引用。隔离夹具中有独立的 `Valid.setting: true`、重复身份 Duplicate 和声明 `hooks: []` 的 Broken。`config project --select Valid.setting --json` 正确只给 CONFIG_ISSUES_OMITTED。加 `--select extensions` 后，仍成功、返回相同的 Valid.setting 及原启用项，却把两个无关的 EXTENSION_MANIFEST_INVALID 和 EXTENSION_IDENTITY_CONFLICT 提升为顶层 warning（probe-adjacent.log 的 discovery 行）。原因是 src/core/project-config.ts:491–496 的 `select.includes('extensions')` 无条件匹配所有已发现的声明问题；一般的 YAML 列表条目本身错误仍可按 475–477 行影响列表，两者应区分。如果把 `extensions` 解读成扩展健康投影，这些警告才都相关，但实际数据不是该投影；此读法也无法解释为何单独选同一字段不验证声明。相反，在全量查询中可明确定位省略了配置值的 Duplicate 时，诊断由同一段代码输出而无 `affects`，文本也无影响摘要（cli / 统一结果与诊断通道，src/utils/output.ts:86–96）；可在同一范围归属机制中补齐。现有 test/integration/hooks-command.test.ts:222–245 分别覆盖冲突、正常扩展值与核心列表，但混合请求的退化仍能全数通过。建议只把确实影响请求路径的发现诊断直送，其余汇聚为省略数量；用一个混合选择回归锁定既报告所选扩展的问题、又不展开独立声明问题的边界。\n\nR3（tasks.md / Required Corrections；arch-plan-remove / Business Logic、Edge Cases and Exception Handling；cli / 统一结果与诊断通道；expected-command / Business Logic；hierarchical-elements / Key Acceptance Cases；arch-outline、arch-snapshot / Business Logic）：首轮漏标部分删除计划已修。对同一跳过 MODIFIED 的夹具，JSON `analysis.complete:false` 与 reason 同时出现，文本首行已提示，仍返回 44 项可计算的依赖（src/commands/arch/plan-remove.ts:125–163, 182–195；src/core/change-compiler.ts:430–444, 495–502）。不可构造目标时不给计划；如仅 proposal 不可读，或操作都应用但目标仍有删除造成的悬空依赖，保持已具备的计划和非零退出，不把模型无效等同于分析不完整：合同明确「已有可计算的计划不证明模型有效」，测试覆盖这些分界（test/commands/arch-plan-remove.test.ts:187–235, 254–295）。同一单行 Authored View 夹具逐字得到 `-title: A title` 与 `+title: A title  `，后者有两个原始末空格；字段由原字符串作行差，Section 也共用分行比较（src/commands/expected.ts:138–180）。首轮 children 合同冲突由 Semantic Delta 修正，而未恢复已退役字段（hierarchical-elements / Key Acceptance Cases；src/commands/arch/outline.ts:134–149）。我按样本模型实际最大深度 9 逐字对照三种格式、校验前序 parent/depth，且 `--definition-depth all` 公共参数仍被拒绝；`snapshot` 复用内部全深度 Outline（src/commands/arch/snapshot.ts:3–9），符合本轮已明确的要求，不需要新增公开选项。\n\nR4（tasks.md / Required Corrections；proposal.md / 工作流状态输出；cli / 统一结果与诊断通道；change-archive / Business Logic、Key Acceptance Cases）：复测只有 R1 待办和 G1、R1 同时待办两种正常归档，均在 CONFIRMATION_REQUIRED 具体列出编号，没有写入。实现复用两组计数和 pendingIds（src/core/archive.ts:313–321, 324–353；src/utils/task-progress.ts:114–122），保留确认门禁和放弃模式独立输出。test/integration/archive-workflow.test.ts:76–108 锁住同一 R1 在状态、列表、普通归档与放弃归档可见。\n\nR5（tasks.md / Required Corrections；proposal.md / 统一输出约定；design.md / 总体结构；Record / update-current-project；cli / 统一结果与诊断通道、Key Acceptance Cases）：首轮歧义由用户确认成新的明确要求，已实施，不是放松项目根检查。显式输入规范化后不等于 CWD 就在执行前拒绝，真正刷新只传 CWD（src/cli/index.ts:75–79, 119–132）；帮助和迁移示例一致（docs/cli.md:142–175）。在含空格的 A/B 上从 A 给 B 的绝对/相对路径，两边和全局配置均保持字节及 mtime；省略路径、`.`、A 的绝对路径分别修复 A 中缺失的受管文件，B 不变，setup 仍从外部指定 A、B。项目外指定有效 B 也正确报 PROJECT_ROOT_NOT_FOUND。保留了原有受管文件识别/退役边界，未观察到跨项目写入。\n\n证据边界：Linux 上独立通过 12 个聚焦测试文件（666 项通过，2 项 Windows 用例跳过）、两种模型校验及隔离 CLI 探测（本委派 `replayed-probes.log`、`probe-adjacent.log`）。首次原样把 TMPDIR 改到提交仓库下，非 Git 归档夹具因继承父 Git 仓库失去前提并失败；第二次设置 GIT_CEILING_DIRECTORIES 隔离同一临时根后通过，不能将首次夹具问题归为实现失败。已核对同提交在 c2302dc66/ 的 build/lint/全量 Vitest/Neovim 日志；这些全量检查未独立重跑，macOS 与 Windows 未原生执行。G7 附件只比较原样本所读的查询结果，并未重跑模型；首轮的行为结论仍只对应原样本，不推断普遍的耗时、token 或跨平台结果。",
+          "recommendation": "R1、R3、R4、R5 的原始问题可关闭；R2 的原始同名冲突已修，但暂不关闭诊断范围承诺。先修正混合字段选择时的归属过滤，并用同一 CLI 夹具针对核验；无需重开删除计划、归档或 update 设计，也不建议为快照增加公开全深度参数。保留跨平台实证缺口，不把 Linux 结果充作原生 Windows/macOS 验证。",
+          "subject": "复核第 1 轮整项审查后的 R1–R5 及相邻回归"
+        }
+      }
     }
   ],
   "opt": null
