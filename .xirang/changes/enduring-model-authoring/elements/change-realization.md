@@ -1,0 +1,15 @@
+---
+entity: element-declaration
+identity: change-realization
+kind: element
+parent: realization-process
+title: Change Realization
+definition: |-
+  Change Realization 是形成、落实并结束单次 Change 的过程。它通过形成和实现推进目标交付，以归档完成模型应用与收束；也允许用户在不继续推进时封存活动 Change，而不把未交付意图写入正式模型。
+---
+
+## MODIFIED Sections
+
+### Section: 保持实现与模型一致
+
+实现与验证 SHALL 以 [Change Plan](element:change-plan) 的本次要求和 Expected Semantic Model 的适用承诺为依据，核实改进及组合效果，已证实的偏差须通过修正实现或修订 Change 解决。交付只将通过模型校验的目标写入正式模型；放弃不改变正式模型，不回退已有实现。

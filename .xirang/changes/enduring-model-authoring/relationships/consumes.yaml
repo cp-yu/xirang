@@ -1,0 +1,5 @@
+relationships:
+- operation: ADDED
+  source: apply
+  kind: consumes
+  target: change-plan

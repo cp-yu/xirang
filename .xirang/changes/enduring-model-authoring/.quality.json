@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "e1a8b5088148cc4430d17a865cec6a69de4e1bf8",
+    "branchName": "enduring-model-authoring",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "enduring-model-authoring",
+  "reviews": [],
+  "opt": null
+}
