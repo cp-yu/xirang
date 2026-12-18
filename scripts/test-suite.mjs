@@ -12,6 +12,7 @@ export const groups = {
       'core/model/kernel-e2e', 'core/model/parser', 'core/model/regression-removed-rules', 'core/model/repair',
       'core/model/serializer', 'core/model/serializer.pbt', 'core/model/validator', 'core/parsers/section-blocks',
       'core/semantic-diff', 'core/validation', 'core/validation.cross-check',
+      'core/model/element-references',
     ],
     heavy: [],
   },

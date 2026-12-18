@@ -1,3 +1,4 @@
+import { checkElementReferences } from './element-references.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { validateBusinessSpecification } from './business-specification.js';
 import {
@@ -302,6 +303,7 @@ export function validateSemanticModel(
   checkRelationships(model, diagnostics, omitted);
   checkContracts(model, diagnostics, kinds);
   checkViews(model, diagnostics, omitted);
+  checkElementReferences(model, diagnostics, omitted);
 
   for (const kind of model.elementKinds) {
     if (kind.contractFormat === 'business-specification' && kind.contract !== 'required') {
