@@ -8,12 +8,14 @@ import {
   baselineSchema, commitId, optContextSchema, optDelivery, optOpinionSchema,
   QUALITY_SCHEMA_VERSION as schemaVersion, reviewContextSchema, reviewDelivery, reviewerOpinionSchema,
 } from './command-schema.js';
+import type { ArtifactRepair } from '../artifact-repair.js';
 import { qualityStorageDiagnostics } from './diagnostics.js';
 
 export const QUALITY_FILE = '.quality.json';
 
 export interface QualityDiagnostic {
-  code: string; path?: string; message: string;
+  code: string; path?: string; line?: number; message: string;
+  scope?: { kind: string; ref: string; file?: string; line?: number }; repair?: ArtifactRepair;
   expected?: string; actual?: string; fix?: string;
 }
 
@@ -60,7 +62,7 @@ export function deliveries(record: QualityRecord) {
   return [...record.reviews, ...(record.opt?.disposition === 'delivered' ? record.opt.opinions : [])];
 }
 
-function fail(code: string, message: string, pathName?: string): never {
+export function fail(code: string, message: string, pathName?: string): never {
   throw new QualityEngineError(code, message, pathName);
 }
 

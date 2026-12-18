@@ -48,9 +48,6 @@ export const hookPoints = [
   read('experimenter.before', 'Experimenter assignment accepted', { file: 'agents/experimenter.md', position: 'after', anchor: '## Inputs and authority' }),
 ];
 export const hookNames = hookPoints.map(point => point.name);
-export function assertHookName(name: string) {
-  if (!hookNames.includes(name)) throw new Error('Unknown hook ' + name + '. Valid points: ' + hookNames.join(', '));
-}
 
 export function insertHookInstructions(file: string, body: string): string {
   const lines = body.split(/\r?\n/);

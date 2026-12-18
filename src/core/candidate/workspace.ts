@@ -1,8 +1,11 @@
+import { CliError } from '../../utils/diagnostic-registry.js';
+import { ArtifactError, sourceLocation } from '../artifact-repair.js';
 import { formatLocatedIssue } from '../../utils/output.js';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
+import { stringify as stringifyYaml } from 'yaml';
+import { readFileYaml } from '../model/frontmatter.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
@@ -45,21 +48,21 @@ export type CandidateStatus = CandidateStatusBase & (
 
 async function assertDirectory(target: string, label: string): Promise<void> {
   const stat = await fs.lstat(target).catch(() => null);
-  if (stat?.isSymbolicLink()) throw new Error(`${label} is a symlink: ${target}`);
-  if (!stat?.isDirectory()) throw new Error(`${label} directory not found: ${target}`);
+  if (stat?.isSymbolicLink()) throw new CliError('INVALID_CANDIDATE_PATH', `${label} is a symlink: ${target}`);
+  if (!stat?.isDirectory()) throw new CliError('INVALID_CANDIDATE_PATH', `${label} directory not found: ${target}`);
 }
 
 async function assertNoSymlinks(root: string): Promise<void> {
   const rootStat = await fs.lstat(root);
-  if (rootStat.isSymbolicLink()) throw new Error(`Candidate source contains a symlink: ${root}`);
+  if (rootStat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK', `Candidate source contains a symlink: ${root}`);
 
   const entries = await fs.readdir(root, { withFileTypes: true });
   for (const entry of entries) {
     const target = path.join(root, entry.name);
     const stat = await fs.lstat(target);
-    if (stat.isSymbolicLink()) throw new Error(`Candidate source contains a symlink: ${target}`);
+    if (stat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK', `Candidate source contains a symlink: ${target}`);
     if (stat.isDirectory()) await assertNoSymlinks(target);
-    else if (!stat.isFile()) throw new Error(`Candidate source is not a regular file: ${target}`);
+    else if (!stat.isFile()) throw new CliError('CANDIDATE_FILE_TYPE', `Candidate source is not a regular file: ${target}`);
   }
 }
 
@@ -91,7 +94,7 @@ export function toCanonicalProjectRelativePath(
 ): string {
   const relative = pathSemantics.relative(projectRoot, target);
   if (pathSemantics.isAbsolute(relative)) {
-    throw new Error('Candidate baseline must use the same filesystem root as the project.');
+    throw new CliError('INVALID_CANDIDATE_PATH', 'Candidate baseline must use the same filesystem root as the project.');
   }
   return relative.split(pathSemantics.sep).join('/') || '.';
 }
@@ -109,7 +112,7 @@ async function resolveBaseline(
   if (input.kind === 'current') {
     const baseline = await readFormalBaseline(projectRoot);
     const errors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
-    if (errors.length) throw new Error(errors.map(formatLocatedIssue).join('\n'));
+    if (errors.length) throw new ArtifactError(errors.map(formatLocatedIssue).join('\n'), errors);
     for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
     for (const [file, bytes] of baseline.files) {
       const output = path.join(staging, ...file.split('/'));
@@ -133,7 +136,7 @@ export async function initializeCandidate(
 async function createCandidate(projectRoot: string, input: CandidateBaselineInput): Promise<CandidateStatus> {
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
   const candidate = path.join(xirangRoot, 'candidate');
-  if (await exists(candidate)) throw new Error('An active .xirang/candidate workspace already exists.');
+  if (await exists(candidate)) throw new CliError('CANDIDATE_ALREADY_EXISTS', 'An active .xirang/candidate workspace already exists.');
 
   const staging = path.join(xirangRoot, `.candidate-${randomUUID()}`);
   try {
@@ -231,8 +234,23 @@ async function candidateStatus(candidate: string, history: CandidateStatus['hist
   let baseline: CandidateBaseline | null = null;
   if (metadata) {
     const metadataPath = path.join(candidate, 'candidate.yaml');
-    const parsed = parseYaml(await fs.readFile(metadataPath, 'utf8')) as { baseline?: CandidateBaseline };
-    baseline = parsed?.baseline ?? null;
+    const source = await fs.readFile(metadataPath, 'utf8');
+    const file = path.posix.join(XIRANG_DIR_NAME, 'candidate', 'candidate.yaml');
+    try {
+      const value = readFileYaml(source, file)?.baseline;
+      // Project only baseline scalars; validation of the full document belongs to candidate validate.
+      if (value != null) {
+        if (typeof value.kind !== 'string' || (value.reference != null && typeof value.reference !== 'string')) {
+          throw new Error('Expected a baseline kind and a string or null reference.');
+        }
+        baseline = { kind: value.kind, reference: value.reference };
+      }
+    } catch (error) {
+      const offset = (error as { pos?: number[] }).pos?.[0];
+      const message = `Invalid Candidate metadata: ${(error as Error).message}`;
+      throw new ArtifactError(message, [{ source: 'candidate', path: file, code: 'CANDIDATE_METADATA', message,
+        location: offset === undefined ? undefined : sourceLocation(source, offset) }]);
+    }
   }
   const partitions: Record<Partition, string[]> = emptyPartitionInventory();
   const readiness = emptyPartitionReadiness();

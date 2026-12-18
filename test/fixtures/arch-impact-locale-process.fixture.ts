@@ -36,9 +36,7 @@ describe.runIf(Boolean(outputPath))('arch impact locale process fixture', () => 
 
       const result = await impactArchitecture(root, ['cap.focus']);
       await fs.writeFile(outputPath!, JSON.stringify(result));
-      expect(result.elements).toEqual([
-        'cap.I', 'cap.focus', 'cap.i', 'cap.target', 'project.root',
-      ]);
+      expect(result.relationships.related.map(item => item.identity)).toEqual(['cap.I', 'cap.i', 'cap.target']);
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }

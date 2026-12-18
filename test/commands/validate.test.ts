@@ -66,6 +66,13 @@ const ALPHA_DELTA = [
   '',
 ].join('\n');
 
+const SECTION_TITLE = 'Validator SHALL support alpha change deltas';
+const SECTION_ONLY_OBJECT = {
+  entity: 'element', identity: 'alpha.id', operation: 'MODIFIED',
+  change: { declaration: [], sections: [{ title: SECTION_TITLE, operation: 'ADDED' }] },
+};
+const CHANGE_CHECKS_OK = { delta: 'ok', target: 'ok', tasks: 'skipped', records: 'skipped' };
+
 describe('top-level validate command', () => {
   let testDir: string;
   let changesDir: string;
@@ -106,7 +113,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      path: 'tasks.md', message: expect.stringContaining('unsupported-task-format'),
+      scope: expect.objectContaining({ file: 'tasks.md' }), message: expect.stringContaining('unsupported-task-format'),
     }));
   });
 
@@ -114,10 +121,14 @@ describe('top-level validate command', () => {
     await fs.mkdir(path.join(changesDir, 'c1', 'tasks.md'));
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ id: 'c1', type: 'change', path: 'tasks.md', message: expect.stringContaining('UNREADABLE_TASKS') });
-    expect(JSON.parse(result.stdout).data.entries).toEqual([
-      { kind: 'section', operation: 'ADDED', identity: 'alpha.id#Validator SHALL support alpha change deltas' },
-    ]);
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ scope: { file: 'tasks.md', kind: 'change', ref: 'c1' }, message: expect.stringContaining('UNREADABLE_TASKS') });
+    expect(JSON.parse(result.stdout).data).toEqual({ change: 'c1', valid: false,
+      checks: { ...CHANGE_CHECKS_OK, tasks: 'failed' },
+      preview: { complete: true, counts: { objects: 1, ADDED: 0, MODIFIED: 1, REMOVED: 0 }, objects: [SECTION_ONLY_OBJECT] },
+    });
+    const noPreview = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
+    expect(noPreview.exitCode).toBe(1);
+    expect(JSON.parse(noPreview.stdout).data).toEqual({ change: 'c1', valid: false, checks: { ...CHANGE_CHECKS_OK, tasks: 'failed' } });
   });
 
   it('reports task structure issues from tasks.md in change validation', async () => {
@@ -139,12 +150,12 @@ describe('top-level validate command', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe('');
     expect(json.diagnostics.some((issue: { message: string }) => issue.message.includes('unsupported-task-format'))).toBe(true);
-    expect(json.diagnostics.some((issue: { path: string }) => issue.path === 'tasks.md')).toBe(true);
+    expect(json.diagnostics.some((issue: { scope: { file?: string } }) => issue.scope.file === 'tasks.md')).toBe(true);
 
     const preview = await runCLI(['validate', '--change', 'c1', '--preview'], { cwd: testDir });
     expect(preview.exitCode).toBe(1);
-    expect(preview.stdout).toContain('Status: Failed');
-    expect(preview.stdout).toContain('+ section alpha.id#Validator SHALL support alpha change deltas');
+    expect(preview.stdout).toContain('Change c1: invalid');
+    expect(preview.stdout).toContain(`+ ${SECTION_TITLE}`);
   });
 
   it('rejects legacy Test action tasks through the CLI', async () => {
@@ -166,12 +177,13 @@ describe('top-level validate command', () => {
     await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
     const corrections = '## Required Corrections\n- [ ] R1: Restore import\n- [-] R2: Remove export\n  - Skip: User withdrew export.\n';
     await fs.writeFile(taskFile, corrections);
-    expect(await status()).toMatchObject({ state: 'blocked', isComplete: true });
+    expect(await status()).toMatchObject({ formation: { status: 'blocked' }, implementation: { status: 'invalid' } });
     expect((await run('validate', '--change', 'c1')).exitCode).toBe(1);
     const tasks = '## Goals: none\n' + corrections;
     await fs.writeFile(taskFile, tasks);
-    expect(await status()).toMatchObject({ state: 'ready', isComplete: true, gaps: [], applyRequires: ['tasks'],
-      goals: { total: 0, completed: 0, skipped: 0, remaining: 0 }, requiredCorrections: { total: 2, remaining: 1, skipped: 1 } });
+    expect(await status()).toMatchObject({ formation: { status: 'ready', applyRequires: ['tasks'] }, blockers: [],
+      implementation: { status: 'in-progress', goals: { total: 0, done: 0, skipped: 0, pending: 0, pendingIds: [] },
+        corrections: { total: 2, pending: 1, skipped: 1, pendingIds: ['R1'] } } });
     for (const args of [['--change', 'c1'], ['--change', 'c1', '--preview'], ['--changes']]) {
       const result = await run('validate', ...args, '--strict');
       expect(result.exitCode, result.stderr).toBe(0);
@@ -181,9 +193,9 @@ describe('top-level validate command', () => {
     expect(unresolved.exitCode).toBe(1);
     expect(JSON.parse(unresolved.stdout).diagnostics).toMatchObject([{ identity: 'alpha.id#Missing' }]);
     await fs.writeFile(taskFile, tasks.split('  - Skip:')[0]);
-    expect((await status()).state).toBe('blocked');
+    expect((await status()).formation.status).toBe('blocked');
     await fs.rm(taskFile);
-    expect(await status()).toMatchObject({ state: 'blocked', isComplete: false, gaps: [{ path: 'tasks.md' }] });
+    expect(await status()).toMatchObject({ formation: { status: 'blocked' }, blockers: [{ code: 'MISSING_ARTIFACT', path: 'tasks.md' }] });
     expect((await run('validate', '--change', 'c1', '--strict')).exitCode).toBe(0);
   });
 
@@ -259,22 +271,25 @@ describe('top-level validate command', () => {
     expect(await query('validate', '--change', 'c1', '--json')).toMatchObject({ exitCode: 0, stderr: '' });
     const status = async () => JSON.parse((await query('status', '--change', 'c1', '--json')).stdout).data;
     expect(await status()).toMatchObject({
-      state: 'ready', gaps: [], goals: { total: 3, completed: 3, skipped: 0, remaining: 0 },
-      requiredCorrections: { total: 2, completed: 0, skipped: 1, remaining: 1 },
+      formation: { status: 'ready' }, blockers: [],
+      implementation: { status: 'in-progress', goals: { total: 3, done: 3, skipped: 0, pending: 0, pendingIds: [] },
+        corrections: { total: 2, done: 0, skipped: 1, pending: 1, pendingIds: ['R1'] } },
     });
     const text = await query('status', '--change', 'c1');
-    expect(text.stdout).toContain('Required Corrections');
+    expect(text.stdout).toMatch(/corrections:.*\bR1\b/);
     expect(text.stdout).not.toMatch(/Deliver alpha|Fix the import/);
     expect(reviewTaskIssues(tasks, { earlyGoals: ['G1'] })).toEqual([]);
     expect(reviewTaskIssues(tasks)).toEqual([]);
     const skipped = tasks.replace('[x] G2: Deliver alpha outcome 2', '[-] G2: Deliver alpha outcome 2\r\n  - Skip: User dropped the second outcome.');
     await fs.writeFile(file, skipped);
     expect(JSON.parse((await query('list', '--json')).stdout).data.changes).toContainEqual(expect.objectContaining({
-      name: 'c1', totalTasks: 3, completedTasks: 2, skippedTasks: 1, status: 'resolved', qualityStatus: 'MISSING',
+      name: 'c1', status: 'in-progress', quality: 'absent', goals: { total: 3, done: 2, skipped: 1, pending: 0, pendingIds: [] },
+      corrections: { total: 2, done: 0, skipped: 1, pending: 1, pendingIds: ['R1'] },
     }));
     const closed = skipped.replace('[ ] R1:', '[x] R1:');
     await fs.writeFile(file, closed);
-    expect(await status()).toMatchObject({ state: 'ready', goals: { skipped: 1 }, requiredCorrections: { completed: 1 } });
+    expect(await status()).toMatchObject({ formation: { status: 'ready' },
+      implementation: { status: 'resolved', goals: { skipped: 1 }, corrections: { done: 1, pendingIds: [] } } });
     expect(reviewTaskIssues(closed)).toEqual([]);
     expect(reviewTaskIssues(closed, { earlyGoals: ['G2'] })).toEqual([expect.stringContaining('G2')]);
     await expect(fs.readFile(file, 'utf8')).resolves.toBe(closed);
@@ -289,12 +304,10 @@ describe('top-level validate command', () => {
       for (const args of [['--change', 'c1'], ['--changes']]) {
         const result = await runCLI(['validate', ...args, '--json'], { cwd: testDir });
         const issues = JSON.parse(result.stdout).diagnostics;
-        const body = issues.filter((issue: { path: string; line: number }) => issue.path === file && issue.line > 6);
+        const body = issues.filter((issue: { scope: { file?: string; line?: number } }) => issue.scope.file === file && (issue.scope.line ?? 0) > 6);
         expect(body.length).toBeGreaterThanOrEqual(3);
-        for (const issue of body) {
-          expect(issue.repair).toMatchObject({ agentPrompt: expect.any(String),
-            templatePath: expect.stringContaining('delta-element-declaration.md') });
-        }
+        expect(issues.filter(issue => issue.repair?.templatePath?.endsWith('delta-element-declaration.md'))).toHaveLength(1);
+        expect(issues.filter(issue => issue.repair?.agentPrompt)).toHaveLength(1);
       }
     },
   );
@@ -310,7 +323,7 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', ...args, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-        path: '.xirang/records/bound.md', message: expect.stringContaining('bound.md:' + line),
+        scope: expect.objectContaining({ file: '.xirang/records/bound.md' }), message: expect.stringContaining('bound.md:' + line),
         repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') }),
       }));
     }
@@ -324,11 +337,15 @@ describe('top-level validate command', () => {
       expect(validation.exitCode).toBe(1);
       const [issue] = JSON.parse(validation.stdout).diagnostics;
       expect(issue.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
-      if (bytes.length) expect(issue.line).toBe(2);
+      if (bytes.length) expect(issue.scope.line).toBe(2);
       expect(issue.repair).not.toHaveProperty('fragment');
       for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
         const result = await runCLI([...args, '--json'], { cwd: testDir });
-        expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ repair: issue.repair });
+        const { data, diagnostics } = JSON.parse(result.stdout);
+        if (args[0] === 'status') {
+          expect(data.blockers).toContainEqual(expect.objectContaining({ code: issue.code, repair: issue.repair, owner: 'propose' }));
+          expect(diagnostics).toBeUndefined();
+        } else expect(diagnostics[0]).toMatchObject({ repair: issue.repair });
       }
     },
   );
@@ -343,12 +360,16 @@ describe('top-level validate command', () => {
     const validation = await runCLI(['validate', '--changes', '--json'], { cwd: testDir });
     expect(validation.exitCode).toBe(1);
     const [issue] = JSON.parse(validation.stdout).diagnostics;
-    expect(issue).toMatchObject({ line: 6, repair: { templatePath: expect.stringContaining('tasks.md'), agentPrompt: expect.any(String) } });
+    expect(issue).toMatchObject({ scope: { line: 6 }, repair: { templatePath: expect.stringContaining('tasks.md'), agentPrompt: expect.any(String) } });
     expect(validateTaskStructure(await fs.readFile(issue.repair.templatePath, 'utf8')).valid).toBe(true);
     for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
       const result = await runCLI([...args, '--json'], { cwd: testDir });
       expect(result.stdout).not.toContain('Correct the draft');
-      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ repair: issue.repair });
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      if (args[0] === 'status') {
+        expect(data.blockers).toContainEqual(expect.objectContaining({ code: issue.code, line: issue.scope.line, repair: issue.repair, owner: 'propose' }));
+        expect(diagnostics).toBeUndefined();
+      } else expect(diagnostics[0]).toMatchObject({ repair: issue.repair });
     }
     await expect(fs.readFile(file, 'utf8')).resolves.toBe(tasks);
   });
@@ -374,7 +395,7 @@ describe('top-level validate command', () => {
     const invalid = await validate();
     expect(invalid.exitCode).toBe(1);
     expect(JSON.parse(invalid.stdout).diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ path: 'tasks.md', line: 5, identity: 'alpha.id#Imaginary' }),
+      expect.objectContaining({ scope: expect.objectContaining({ file: 'tasks.md', line: 5 }), identity: 'alpha.id#Imaginary' }),
     ]));
   });
 
@@ -384,8 +405,8 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual([
-      expect.objectContaining({ level: 'error', path: 'tasks.md', line: 4, identity: `alpha.id#${title.toLowerCase()}` }),
-      expect.objectContaining({ level: 'warning', path: 'tasks.md', identity: `alpha.id#${title}` }),
+      expect.objectContaining({ level: 'error', scope: expect.objectContaining({ file: 'tasks.md', line: 4 }), identity: `alpha.id#${title.toLowerCase()}` }),
+      expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ file: 'tasks.md' }), identity: `alpha.id#${title}` }),
     ]);
   });
 
@@ -411,7 +432,7 @@ describe('top-level validate command', () => {
     expect(regular.exitCode).toBe(0);
     expect(regular.stderr).toBe('');
     expect(JSON.parse(regular.stdout).diagnostics).toEqual([added, modified, removed].map(title => expect.objectContaining({
-      path: 'tasks.md', level: 'warning', identity: `alpha.id#${title}`,
+      scope: expect.objectContaining({ file: 'tasks.md' }), level: 'warning', identity: `alpha.id#${title}`,
       message: expect.stringContaining(`alpha.id#${title}`),
     })));
     expect(await validate('--strict')).toMatchObject({ exitCode: 1, stderr: regular.stderr });
@@ -443,13 +464,13 @@ describe('top-level validate command', () => {
       + '  - Verify: The resulting behavior is observable.\n');
     const validate = () => runCLI(['validate', '--change', 'removed-elements', '--json'], { cwd: testDir });
     await fs.writeFile(tasks, '## Goals: none');
-    expect(JSON.parse((await validate()).stdout)).toEqual({ success: true });
+    expect(JSON.parse((await validate()).stdout)).toMatchObject({ success: true, data: { change: 'removed-elements', valid: true } });
     await write('kept');
     const regular = await validate();
     expect(regular.exitCode).toBe(0);
     expect(regular.stderr).toBe('');
     expect(JSON.parse(regular.stdout).diagnostics).toEqual([expect.objectContaining({
-      path: 'tasks.md', level: 'warning', identity: 'alpha.id', message: expect.stringContaining('alpha.id'),
+      scope: expect.objectContaining({ file: 'tasks.md' }), level: 'warning', identity: 'alpha.id', message: expect.stringContaining('alpha.id'),
     })]);
     // A non-first Formal Section that is not listed among explicit REMOVED entries still covers the removal.
     await write('alpha.id', 'Another');
@@ -469,8 +490,8 @@ describe('top-level validate command', () => {
     const invalid = await validate();
     expect(invalid.exitCode).toBe(1);
     expect(JSON.parse(invalid.stdout).diagnostics).toEqual([
-      expect.objectContaining({ level: 'error', path: 'tasks.md', line: 4, message: expect.stringContaining('alpha.id#Policy') }),
-      expect.objectContaining({ level: 'warning', path: 'tasks.md', identity: `alpha.id#${title}` }),
+      expect.objectContaining({ level: 'error', scope: expect.objectContaining({ file: 'tasks.md', line: 4 }), message: expect.stringContaining('alpha.id#Policy') }),
+      expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ file: 'tasks.md' }), identity: `alpha.id#${title}` }),
     ]);
   });
 
@@ -487,7 +508,7 @@ describe('top-level validate command', () => {
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe('');
     expect(JSON.parse(result.stdout).diagnostics).toEqual([
-      expect.objectContaining({ level: 'warning', path: 'tasks.md', identity: `alpha.id#${title}` }),
+      expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ file: 'tasks.md' }), identity: `alpha.id#${title}` }),
     ]);
   });
 
@@ -500,14 +521,14 @@ describe('top-level validate command', () => {
     await fs.writeFile(tasks, task + '  - Verify: The added rule is observable.\n');
     const validTask = await validate();
     expect(validTask.exitCode).toBe(1);
-    expect(JSON.parse(validTask.stdout).data.entries).toContainEqual({ kind: 'section', operation: 'ADDED', identity: `alpha.id#${title}` });
+    expect(JSON.parse(validTask.stdout).data.preview.objects).toContainEqual(SECTION_ONLY_OBJECT);
     expect(JSON.parse(validTask.stdout).diagnostics).toEqual([
-      expect.objectContaining({ path: 'views/broken.md', message: expect.stringContaining('MALFORMED_FRONTMATTER') }),
+      expect.objectContaining({ scope: expect.objectContaining({ file: 'views/broken.md' }), message: expect.stringContaining('MALFORMED_FRONTMATTER') }),
     ]);
     await fs.writeFile(tasks, task);
     const invalidTask = await validate();
     expect(JSON.parse(invalidTask.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      path: 'tasks.md', line: 3, message: expect.stringContaining('missing-goal-verification'),
+      scope: expect.objectContaining({ file: 'tasks.md', line: 3 }), message: expect.stringContaining('missing-goal-verification'),
     }));
   });
 
@@ -529,8 +550,8 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     const issues = JSON.parse(result.stdout).diagnostics;
-    expect(issues).toContainEqual(expect.objectContaining({ path: 'elements/damaged.md', message: expect.stringContaining(sourceCode) }));
-    expect(issues.filter((issue: { path: string }) => issue.path === 'tasks.md')).toEqual(
+    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/damaged.md' }), message: expect.stringContaining(sourceCode) }));
+    expect(issues.filter((issue: { scope: { file?: string } }) => issue.scope.file === 'tasks.md')).toEqual(
       absent.map(host => expect.objectContaining({ identity: `${host}#Never exists`, message: expect.stringContaining('unknown-goal-contract') })),
     );
   });
@@ -545,7 +566,7 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect.soft(result.exitCode).toBe(1);
       const reports = JSON.parse(result.stdout).diagnostics;
-      expect.soft(reports).toContainEqual(expect.objectContaining({ path: file, code: 'MISSING_IDENTITY' }));
+      expect.soft(reports).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file }), code: 'MISSING_IDENTITY' }));
     }
     expect(await runCLI(['validate', 'known', '--type', 'contract', '--json'], { cwd: testDir })).toMatchObject({ exitCode: 0, stderr: '' });
     await fs.writeFile(path.join(model, 'metamodel/resolved.md'), '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
@@ -559,7 +580,7 @@ describe('top-level validate command', () => {
     await fs.writeFile(path.join(model, 'elements/empty.md'), elementUnit({ identity: 'empty', sections: '## Specification' }));
     const validation = await runCLI(['validate', '--contracts', '--json'], { cwd: testDir });
     expect(validation.exitCode).toBe(1);
-    const identities = JSON.parse(validation.stdout).diagnostics.map(({ id, type }) => type + '/' + id);
+    const identities = JSON.parse(validation.stdout).diagnostics.map(({ scope }) => scope.kind + '/' + scope.ref);
     expect([...new Set(identities)]).toEqual(['contract/empty']);
     const completion = await runCLI(['__complete', 'contracts'], { cwd: testDir });
     expect(completion).toMatchObject({ exitCode: 0, stderr: '' });
@@ -576,11 +597,9 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', ...selection, '--preview', '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout).diagnostics).toEqual([
-        expect.objectContaining({ path: file, message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }),
+        expect.objectContaining({ scope: expect.objectContaining({ file }), message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }),
       ]);
-      expect(JSON.parse(result.stdout).data.entries).toContainEqual({
-        kind: 'section', operation: 'ADDED', identity: 'alpha.id#Validator SHALL support alpha change deltas',
-      });
+      expect(JSON.parse(result.stdout).data.preview).toMatchObject({ complete: false, objects: [SECTION_ONLY_OBJECT] });
     }
   });
 
@@ -591,7 +610,7 @@ describe('top-level validate command', () => {
     const broken = await validate();
     expect(broken).toMatchObject({ exitCode: 1, stderr: '' });
     const report = JSON.parse(broken.stdout).diagnostics[0];
-    expect(report).toMatchObject({ id: file, type: 'contract', path: file, message: expect.stringContaining('MALFORMED_FRONTMATTER') });
+    expect(report).toMatchObject({ scope: { file, kind: 'contract', ref: file }, message: expect.stringContaining('MALFORMED_FRONTMATTER') });
     expect(report).not.toHaveProperty('identity');
 
     const contract = path.join(model, 'elements/alpha.id.md');
@@ -600,7 +619,7 @@ describe('top-level validate command', () => {
     const both = await validate();
     expect(both).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(both.stdout).diagnostics).toEqual([report, expect.objectContaining({
-      id: 'alpha.id', type: 'contract', path: 'elements/alpha.id.md', identity: 'alpha.id#Alpha module SHALL produce deterministic output',
+      scope: expect.objectContaining({ file: 'elements/alpha.id.md', kind: 'contract', ref: 'alpha.id' }), identity: 'alpha.id#Alpha module SHALL produce deterministic output',
     })]);
   });
 
@@ -613,7 +632,7 @@ describe('top-level validate command', () => {
     const onlyDiscovery = await validate();
     expect(onlyDiscovery).toMatchObject({ exitCode: 1, stderr: '' });
     const report = JSON.parse(onlyDiscovery.stdout).diagnostics[0];
-    expect(report).toMatchObject({ id: 'elements', type: 'contract', path: 'elements', message: expect.stringContaining('INVALID_SEMANTIC_DIRECTORY') });
+    expect(report).toMatchObject({ scope: { file: 'elements', kind: 'contract', ref: 'elements' }, message: expect.stringContaining('INVALID_SEMANTIC_DIRECTORY') });
     expect(report).not.toHaveProperty('identity');
 
     await fs.writeFile(path.join(model, 'views/alpha.md'), elementUnit({ identity: 'alpha.id', sections:
@@ -621,7 +640,7 @@ describe('top-level validate command', () => {
     const both = await validate();
     expect(both).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(both.stdout).diagnostics).toEqual([report, expect.objectContaining({
-      id: 'alpha.id', type: 'contract', path: 'views/alpha.md', identity: 'alpha.id#Rule',
+      scope: expect.objectContaining({ file: 'views/alpha.md', kind: 'contract', ref: 'alpha.id' }), identity: 'alpha.id#Rule',
       message: expect.stringContaining('must contain SHALL or MUST'),
     }), expect.objectContaining({ code: 'ENTITY_PARTITION_MISMATCH', level: 'warning' })]);
   });
@@ -633,7 +652,7 @@ describe('top-level validate command', () => {
       sections: '### Section: Misplaced\n\nThe system SHALL keep the rule.' }));
     const result = await runCLI(['validate', '--contracts', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ id: 'misplaced', type: 'contract', path: 'elements/misplaced.md', identity: 'misplaced', message: expect.stringContaining('UNSUPPORTED_CONTRACT_CONTENT') }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/misplaced.md', kind: 'contract', ref: 'misplaced' }), identity: 'misplaced', message: expect.stringContaining('UNSUPPORTED_CONTRACT_CONTENT') }));
   });
 
   it('does not silently omit a Contract with a broken frontmatter delimiter', async () => {
@@ -642,7 +661,7 @@ describe('top-level validate command', () => {
     await fs.writeFile(path.join(testDir, '.xirang/model', file), unit.replace(/^---/, '-----'));
     const result = await runCLI(['validate', '--contracts', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ id: file, type: 'contract', path: file, message: expect.stringContaining('MALFORMED_FRONTMATTER') });
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ scope: { file, kind: 'contract', ref: file }, message: expect.stringContaining('MALFORMED_FRONTMATTER') });
   });
 
   it.each(['elements', 'views', 'metamodel', 'relationships'])('reports incomplete Contract discovery for an unreadable %s unit without inferring its identity', async partition => {
@@ -657,7 +676,7 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', '--contracts', '--json'], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
       const report = JSON.parse(result.stdout).diagnostics[0];
-      expect(report).toMatchObject({ id: file, type: 'contract', path: file, message: expect.stringContaining('UNREADABLE_SEMANTIC_UNIT') });
+      expect(report).toMatchObject({ scope: { file, kind: 'contract', ref: file }, message: expect.stringContaining('UNREADABLE_SEMANTIC_UNIT') });
       expect(report).not.toHaveProperty('identity');
     } finally {
       spy.mockRestore();
@@ -672,8 +691,8 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual(['formal', 'delta'].map(source => expect.objectContaining({
-      path: file, source, message: expect.stringContaining('MALFORMED_FRONTMATTER'),
-      repair: expect.objectContaining({ agentPrompt: expect.any(String), templatePath: expect.stringContaining(source === 'formal' ? 'model.md' : 'delta.md'),
+      scope: expect.objectContaining({ file }), source, message: expect.stringContaining('MALFORMED_FRONTMATTER'),
+      repair: expect.objectContaining({ templatePath: expect.stringContaining(source === 'formal' ? 'model.md' : 'delta.md'),
         location: { line: 4, column: 1, offset: 44 } }),
     })));
   });
@@ -690,8 +709,8 @@ describe('top-level validate command', () => {
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     const reports = JSON.parse(result.stdout).diagnostics;
     expect(reports).toEqual([
-      expect.objectContaining({ id: file, type: 'contract', path: file, code: 'NON_UTF8_UNIT_CONTENT' }),
-      expect.objectContaining({ id: 'alpha.id', type: 'contract' }),
+      expect.objectContaining({ scope: expect.objectContaining({ file, kind: 'contract', ref: file }), code: 'NON_UTF8_UNIT_CONTENT' }),
+      expect.objectContaining({ scope: expect.objectContaining({ kind: 'contract', ref: 'alpha.id' }) }),
     ]);
     expect(reports[0]).not.toHaveProperty('identity');
   });
@@ -704,9 +723,9 @@ describe('top-level validate command', () => {
     await writeChangeDelta(testDir, 'c1', { 'elements/one.md': add('existing'), 'elements/two.md': add('other') });
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ source: 'formal', path: file, message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
-    expect(JSON.parse(result.stdout).data.entries.map((entry: { identity: string }) => entry.identity).sort()).toEqual([
-      'alpha.id#Validator SHALL support alpha change deltas', ...(identifiesOwner ? ['other'] : []),
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ source: 'formal', scope: expect.objectContaining({ file }), message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
+    expect(JSON.parse(result.stdout).data.preview.objects.map((entry: { identity: string }) => entry.identity).sort()).toEqual([
+      'alpha.id', ...(identifiesOwner ? ['other'] : []),
     ]);
   });
 
@@ -717,7 +736,7 @@ describe('top-level validate command', () => {
     for (const selection of [['damaged', '--type', 'contract'], ['damaged']]) {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
-      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ id: 'damaged', type: 'contract', path: file, identity: 'damaged', message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') });
+      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ scope: { file, kind: 'contract', ref: 'damaged' }, identity: 'damaged', message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') });
     }
   });
 
@@ -727,10 +746,10 @@ describe('top-level validate command', () => {
     await writeChangeDelta(testDir, 'c1', { 'elements/added.md': elementUnit({ identity: 'damaged' }).replace('---', '---\noperation: ADDED') });
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ source: 'formal', path: file, message: expect.stringContaining('MALFORMED_FRONTMATTER') }));
-    expect(JSON.parse(result.stdout).data.entries.map((entry: { identity: string }) => entry.identity)).toEqual(['alpha.id#Validator SHALL support alpha change deltas']);
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ source: 'formal', scope: expect.objectContaining({ file }), message: expect.stringContaining('MALFORMED_FRONTMATTER') }));
+    expect(JSON.parse(result.stdout).data.preview.objects).toEqual([SECTION_ONLY_OBJECT]);
     const direct = await runCLI(['validate', 'damaged', '--type', 'contract', '--json'], { cwd: testDir });
-    expect(JSON.parse(direct.stdout).diagnostics).toContainEqual(expect.objectContaining({ path: file, message: expect.stringContaining('MALFORMED_FRONTMATTER') }));
+    expect(JSON.parse(direct.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file }), message: expect.stringContaining('MALFORMED_FRONTMATTER') }));
   });
 
   it('uses intact frontmatter rather than the partition to exclude an unreadable non-Contract from Contract discovery', async () => {
@@ -749,9 +768,9 @@ describe('top-level validate command', () => {
     await fs.appendFile(path.join(source, 'views/second.md'), Buffer.from([0x80]));
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ path: 'views/second.md', source: 'delta', message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
-    expect(JSON.parse(result.stdout).data.entries.map(({ kind, identity }: { kind: string; identity: string }) => `${kind}:${identity}`).sort()).toEqual([
-      'authored-view:other', 'element-declaration:overview', 'section:alpha.id#Validator SHALL support alpha change deltas',
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file: 'views/second.md' }), source: 'delta', message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
+    expect(JSON.parse(result.stdout).data.preview.objects.map(({ entity, identity }: { entity: string; identity: string }) => `${entity}:${identity}`).sort()).toEqual([
+      'authored-view:other', 'element:alpha.id', 'element:overview',
     ]);
   });
 
@@ -765,10 +784,10 @@ describe('top-level validate command', () => {
     await fs.appendFile(path.join(source, 'elements/conflict.md'), Buffer.from([0x80]));
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({ path: 'elements/conflict.md', message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') })]);
-    expect(JSON.parse(result.stdout).data.entries).toEqual([
-      ...(claimsDeclaration ? [] : [{ kind: 'element-declaration', identity: 'alpha.id', operation: 'MODIFIED' }]),
-      { kind: 'section', identity: 'root#Independent', operation: 'ADDED' },
+    expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/conflict.md' }), message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') })]);
+    expect(JSON.parse(result.stdout).data.preview.objects).toEqual([
+      ...(claimsDeclaration ? [] : [{ entity: 'element', identity: 'alpha.id', operation: 'MODIFIED', change: { declaration: ['title'], sections: [] } }]),
+      { entity: 'element', identity: 'root', operation: 'MODIFIED', change: { declaration: [], sections: [{ title: 'Independent', operation: 'ADDED' }] } },
     ]);
   });
 
@@ -784,7 +803,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     const issues = JSON.parse(result.stdout).diagnostics;
-    expect(issues).toContainEqual(expect.objectContaining({ path: file, message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
+    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file }), message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
     expect(issues).toContainEqual(expect.objectContaining({ identity: 'empty', message: expect.stringContaining('MISSING_REQUIRED_CONTRACT') }));
     expect(issues.filter((issue: { identity?: string }) => issue.identity?.split('#')[0] === 'covered')).toEqual([]);
   });
@@ -800,11 +819,11 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual([
-      expect.objectContaining({ path: 'elements/new.md', message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }),
+      expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/new.md' }), message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }),
       ...(operation === 'ADDED' ? ['absent'] : ['new', 'absent']).map(id => expect.objectContaining({
-        path: 'views/select.md', message: expect.stringContaining(`undeclared Element ${id}`),
+        scope: expect.objectContaining({ file: 'views/select.md' }), message: expect.stringContaining(`undeclared Element ${id}`),
       })),
-      ...(operation === 'ADDED' ? [] : [expect.objectContaining({ path: 'tasks.md', identity: 'new#Rule', message: expect.stringContaining('unknown-goal-contract') })]),
+      ...(operation === 'ADDED' ? [] : [expect.objectContaining({ scope: expect.objectContaining({ file: 'tasks.md' }), identity: 'new#Rule', message: expect.stringContaining('unknown-goal-contract') })]),
     ]);
   });
 
@@ -831,7 +850,7 @@ describe('top-level validate command', () => {
     const args = ['validate', '--change', 'c1'];
     const json = await runCLI([...args, '--json'], { cwd: testDir });
     expect(JSON.parse(json.stdout).diagnostics).toMatchObject([
-      { path: file, source: origin, line: 2, repair: { location: { line: 2, column: prefix.length + 1, offset } } },
+      { scope: { file, line: 2 }, source: origin, repair: { location: { line: 2, column: prefix.length + 1, offset } } },
     ]);
     const text = await runCLI(args, { cwd: testDir });
     expect(text.stderr).toContain('2:' + (prefix.length + 1) + ' (byte offset ' + offset + ')');
@@ -847,17 +866,20 @@ describe('top-level validate command', () => {
       const text = await runCLI(args, { cwd: testDir });
       const json = await runCLI([...args, '--json'], { cwd: testDir });
       expect.soft([text.exitCode, json.exitCode], selection.join(' ')).toEqual([1, 1]);
-      expect.soft(text.stderr + json.stderr).not.toMatch(/PRIVATE|second line/);
+      expect.soft(text.stderr + json.stderr + json.stdout).not.toMatch(/PRIVATE|second line/);
       expect.soft(text.stderr).toContain('elements/other.md:6: INVALID_IDENTITY');
       const reports = JSON.parse(json.stdout).diagnostics;
-      const report = reports.find(item => item.type === 'contract');
-      expect.soft(report?.id).toBe('elements/other.md');
-      expect.soft(reports.filter(item => item.type === 'contract')).toContainEqual(expect.objectContaining({
-        path: 'elements/other.md', line: 6, message: expect.stringContaining('INVALID_IDENTITY'),
-        repair: expect.objectContaining({ field: ['identity'], templatePath: expect.any(String) }),
+      const report = reports.find(item => item.scope.kind === 'contract');
+      expect.soft(report?.scope.ref).toBe('elements/other.md');
+      expect.soft(reports.filter(item => item.scope.kind === 'contract')).toContainEqual(expect.objectContaining({
+        scope: expect.objectContaining({ file: 'elements/other.md', line: 6 }), message: expect.stringContaining('INVALID_IDENTITY'),
+        repair: expect.objectContaining({ field: ['identity'] }),
       }));
-      if (!body) expect.soft(reports.filter(item => item.type === 'contract')).toContainEqual(expect.objectContaining({
-        path: 'elements/other.md', line: 11, message: expect.stringContaining('Section "Rule"'),
+      expect.soft(reports).toContainEqual(expect.objectContaining({
+        repair: expect.objectContaining({ templatePath: expect.stringContaining('model-element-declaration.md') }),
+      }));
+      if (!body) expect.soft(reports.filter(item => item.scope.kind === 'contract')).toContainEqual(expect.objectContaining({
+        scope: expect.objectContaining({ file: 'elements/other.md', line: 11 }), message: expect.stringContaining('Section "Rule"'),
       }));
     }
     expect(await runCLI(['validate', 'alpha.id', '--type', 'contract'], { cwd: testDir })).toMatchObject({ exitCode: 0, stderr: '' });
@@ -873,9 +895,9 @@ describe('top-level validate command', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stdout).not.toContain(kind);
       const issues = JSON.parse(result.stdout).diagnostics;
-      expect(issues[0].id).toBe('other');
-      expect(issues).toContainEqual(expect.objectContaining({ path: file, line: 3, message: expect.stringContaining('INVALID_IDENTITY') }));
-      expect(issues).toContainEqual(expect.objectContaining({ path: 'elements/other.md', line: 4, message: expect.stringContaining('INVALID_ELEMENT_KIND') }));
+      expect(issues[0].scope.ref).toBe('other');
+      expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file, line: 3 }), message: expect.stringContaining('INVALID_IDENTITY') }));
+      expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/other.md', line: 4 }), message: expect.stringContaining('INVALID_ELEMENT_KIND') }));
     }
   });
 
@@ -924,7 +946,7 @@ describe('top-level validate command', () => {
     expect(text.stderr + json.stdout).not.toMatch(/PRIVATE|second line/);
     expect(text.stderr).toContain(file + ':6:');
     expect(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      path: file, source: origin, line: 6, repair: expect.objectContaining({ field: ['identity'] }),
+      scope: expect.objectContaining({ file, line: 6 }), source: origin, repair: expect.objectContaining({ field: ['identity'] }),
     }));
   });
 
@@ -936,7 +958,7 @@ describe('top-level validate command', () => {
     const args = ['validate', '--change', 'c1'];
     const json = await runCLI([...args, '--json'], { cwd: testDir });
     expect(JSON.parse(json.stdout).diagnostics).toMatchObject([
-      { path: file, source: origin, line: 4, repair: { field: ['relationships', 0, 'target'], location: { line: 4, column: 5 } } },
+      { scope: { file, line: 4 }, source: origin, repair: { field: ['relationships', 0, 'target'], location: { line: 4, column: 5 } } },
     ]);
     const result = await runCLI(args, { cwd: testDir });
     expect(result.stderr).toContain(file + ':4:');
@@ -952,8 +974,8 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual([
-      expect.objectContaining({ path: file, source: origin, line: 3, message: expect.stringContaining('relationships[0].target') }),
-      expect.objectContaining({ path: file, source: origin, line: 6, message: expect.stringContaining('relationships[1].source') }),
+      expect.objectContaining({ scope: expect.objectContaining({ file, line: 3 }), source: origin, message: expect.stringContaining('relationships[0].target') }),
+      expect.objectContaining({ scope: expect.objectContaining({ file, line: 6 }), source: origin, message: expect.stringContaining('relationships[1].source') }),
     ]);
   });
 
@@ -963,7 +985,7 @@ describe('top-level validate command', () => {
     for (const selection of [['alpha.id', '--type', 'contract'], ['--contracts'], ['--change', 'c1']]) {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
-      expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ path: file, identity: 'alpha.id\0absent\0root', message: expect.stringContaining('UNDECLARED_RELATIONSHIP_KIND') }));
+      expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file }), relationship: { source: 'alpha.id', kind: 'absent', target: 'root' }, message: expect.stringContaining('UNDECLARED_RELATIONSHIP_KIND') }));
     }
   });
 
@@ -978,8 +1000,8 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
       const issues = JSON.parse(result.stdout).diagnostics;
-      expect(issues).toContainEqual(expect.objectContaining({ path: 'views/parent.md', message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
-      expect(issues).toContainEqual(expect.objectContaining({ path: 'elements/orphan.md', message: expect.stringContaining('MISSING_PARENT') }));
+      expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file: 'views/parent.md' }), message: expect.stringContaining('NON_UTF8_UNIT_CONTENT') }));
+      expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/orphan.md' }), message: expect.stringContaining('MISSING_PARENT') }));
       expect(issues).not.toContainEqual(expect.objectContaining({ message: expect.stringContaining('missing parent parent') }));
       if (selection[0] === '--change') {
         expect(issues).toContainEqual(expect.objectContaining({ message: expect.stringContaining('undeclared Element absent') }));
@@ -998,8 +1020,8 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual([
-      expect.objectContaining({ path: file, identity: 'alpha.id#Rule', message: expect.stringContaining('SHALL or MUST') }),
-      expect.objectContaining({ path: file, identity: 'alpha.id#Rule', message: expect.stringContaining('DUPLICATE_SECTION_NAME') }),
+      expect.objectContaining({ scope: expect.objectContaining({ file }), identity: 'alpha.id#Rule', message: expect.stringContaining('SHALL or MUST') }),
+      expect.objectContaining({ scope: expect.objectContaining({ file }), identity: 'alpha.id#Rule', message: expect.stringContaining('DUPLICATE_SECTION_NAME') }),
     ]);
   });
 
@@ -1012,7 +1034,7 @@ describe('top-level validate command', () => {
     const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues).toHaveLength(2);
     expect(issues).toEqual(expect.arrayContaining([['root', 'elements/root.md'], ['second', 'elements/other.md']].map(([identity, file]) =>
-      expect.objectContaining({ source: 'formal', path: file, identity, message: expect.stringContaining('MULTIPLE_PROJECT_ROOTS') }))));
+      expect.objectContaining({ source: 'formal', scope: expect.objectContaining({ file }), identity, message: expect.stringContaining('MULTIPLE_PROJECT_ROOTS') }))));
   });
 
   it('reports an ambiguous Contract once without assigning its Sections to an arbitrary file', async () => {
@@ -1022,7 +1044,7 @@ describe('top-level validate command', () => {
     for (const selection of [['alpha.id', '--type', 'contract'], ['--contracts']]) {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
-      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ id: 'alpha.id', path: 'elements/z.md', message: expect.stringContaining('DUPLICATE_FORMAL_IDENTITY') });
+      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ scope: { file: 'elements/z.md', ref: 'alpha.id' }, message: expect.stringContaining('DUPLICATE_FORMAL_IDENTITY') });
     }
   });
 
@@ -1063,7 +1085,7 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-        path: file, identity: 'capability', message: expect.stringContaining('UNRESOLVED_KIND_REFERENCE'),
+        scope: expect.objectContaining({ file }), identity: 'capability', message: expect.stringContaining('UNRESOLVED_KIND_REFERENCE'),
       }));
     }
   });
@@ -1073,7 +1095,7 @@ describe('top-level validate command', () => {
     await writeChangeDelta(testDir, 'c1', { [file]: ALPHA_DELTA.replace('## ADDED Sections\n', '') });
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ path: file, source: 'delta',
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'delta',
       message: expect.stringContaining('model/authoring.md'),
     }));
   });
@@ -1089,11 +1111,12 @@ describe('top-level validate command', () => {
       await fs.rm(location, { recursive: true });
       await fs.writeFile(location, 'not a directory');
     }
-    const code = state === 'not setup' || state === 'missing config' ? 'MISSING_WORKSPACE' : 'INVALID_SEMANTIC_DIRECTORY';
+    const code = state === 'not setup' ? 'PROJECT_ROOT_NOT_FOUND'
+      : state === 'missing config' ? 'MISSING_WORKSPACE' : 'INVALID_SEMANTIC_DIRECTORY';
     for (const selection of [['--contracts'], ['--all'], ['--type', 'contract', 'alpha.id'], ['alpha.id']]) {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ type: 'contract', code });
+      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code, ...(state === 'not setup' ? {} : { scope: { kind: 'contract' } }) });
     }
   });
 
@@ -1113,7 +1136,7 @@ describe('top-level validate command', () => {
         const result = await runCLI(['validate', ...selection, '--json'], cli);
         expect(result).toMatchObject({ exitCode: 1, stderr: '' });
         expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({
-          path: 'elements', message: expect.stringContaining('UNREADABLE_SEMANTIC_DIRECTORY'),
+          scope: expect.objectContaining({ file: 'elements' }), message: expect.stringContaining('UNREADABLE_SEMANTIC_DIRECTORY'),
         })]);
       }
       expect((await runCLI(['validate'], cli)).stderr).toContain('UNREADABLE_SEMANTIC_DIRECTORY');
@@ -1166,7 +1189,7 @@ describe('top-level validate command', () => {
     const change = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(change.exitCode).toBe(1);
     expect(JSON.parse(change.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      path: file, identity: 'alpha.id', message: expect.stringContaining('INVALID_VIEW_INCLUDE'),
+      scope: expect.objectContaining({ file }), identity: 'alpha.id', message: expect.stringContaining('INVALID_VIEW_INCLUDE'),
     }));
   });
 
@@ -1184,8 +1207,8 @@ describe('top-level validate command', () => {
     await fs.writeFile(contract, (await fs.readFile(contract, 'utf8')).replace(
       'The alpha module SHALL produce a deterministic response for validation.', 'The alpha module may answer.'));
     const issues = {
-      contract: expect.objectContaining({ id: 'alpha.id', type: 'contract', path: 'elements/alpha.id.md', identity: 'alpha.id#Alpha module SHALL produce deterministic output' }),
-      unreadable: expect.objectContaining({ path: file, code: 'NON_UTF8_UNIT_CONTENT' }),
+      contract: expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/alpha.id.md', kind: 'contract', ref: 'alpha.id' }), identity: 'alpha.id#Alpha module SHALL produce deterministic output' }),
+      unreadable: expect.objectContaining({ scope: expect.objectContaining({ file }), code: 'NON_UTF8_UNIT_CONTENT' }),
     };
     for (const args of [['alpha.id', '--type', 'contract'], ['--contracts'], ['--all']]) {
       const result = await runCLI(['validate', ...args, '--json'], { cwd: testDir });
@@ -1194,7 +1217,7 @@ describe('top-level validate command', () => {
       expect(reports).toContainEqual(issues.contract);
       if (args[0] === '--all' || args[0] === '--contracts') expect(reports).toContainEqual(issues.unreadable);
       else expect(reports).not.toContainEqual(issues.unreadable);
-      if (args[0] === '--all') expect(reports).toContainEqual(expect.objectContaining({ type: 'change', id: 'c1' }));
+      if (args[0] === '--all') expect(reports).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ kind: 'change', ref: 'c1' }), }));
     }
   });
 
@@ -1210,7 +1233,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      path: 'elements/alpha.id.md', identity: 'alpha.id#Reading', message: expect.stringContaining('Example:'),
+      scope: expect.objectContaining({ file: 'elements/alpha.id.md' }), identity: 'alpha.id#Reading', message: expect.stringContaining('Example:'),
     }));
   });
 
@@ -1235,7 +1258,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      path: file, identity: `alpha.id#${section}`, message: expect.stringContaining(`Use ## ${suggested} Sections`),
+      scope: expect.objectContaining({ file }), identity: `alpha.id#${section}`, message: expect.stringContaining(`Use ## ${suggested} Sections`),
     }));
   });
 
@@ -1246,7 +1269,7 @@ describe('top-level validate command', () => {
 
     const result = await runCLI(['validate', '--change', 'c-nodelta', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ success: true });
+    expect(JSON.parse(result.stdout)).toEqual({ success: true, data: { change: 'c-nodelta', valid: true, checks: CHANGE_CHECKS_OK } });
     expect(result.stderr).toBe('');
   });
 
@@ -1265,7 +1288,7 @@ describe('top-level validate command', () => {
     const explicit = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
 
     expect(explicit.exitCode).toBe(positional.exitCode);
-    expect(JSON.parse(explicit.stdout)).toEqual({ success: true });
+    expect(JSON.parse(explicit.stdout)).toEqual({ success: true, data: { change: 'c1', valid: true, checks: CHANGE_CHECKS_OK } });
     expect(positional.stdout).toBe(explicit.stdout);
   });
 
@@ -1277,7 +1300,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
 
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ success: true });
+    expect(JSON.parse(result.stdout)).toEqual({ success: true, data: { change: 'c1', valid: true, checks: CHANGE_CHECKS_OK } });
   });
 
   it.each([
@@ -1300,7 +1323,7 @@ describe('top-level validate command', () => {
       if (exitCode) expect(result.stdout, command.join(' ')).toContain('MISSING_OPERATION');
       else {
         expect(result.stderr, command.join(' ')).toBe('');
-        if (command[0] === 'validate') expect(JSON.parse(result.stdout).data.entries).toEqual([]);
+        if (command[0] === 'validate') expect(JSON.parse(result.stdout).data.preview.objects).toEqual([]);
       }
     }
   });
@@ -1311,7 +1334,9 @@ describe('top-level validate command', () => {
     await writeChangeDelta(testDir, 'dot-element', { 'elements/.alpha.md': source, 'proposal.md': '# Dot Element' });
     const result = await runCLI(['validate', '--change', 'dot-element', '--preview', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 0, stderr: '' });
-    expect(JSON.parse(result.stdout).data.entries).toEqual([{ kind: 'element-declaration', identity: '.alpha', operation: 'ADDED' }]);
+    expect(JSON.parse(result.stdout).data.preview.objects).toEqual([{ entity: 'element', identity: '.alpha', operation: 'ADDED',
+      change: { declaration: ['kind', 'parent', 'title', 'definition'], sections: [] },
+    }]);
   });
 
   it('rejects prose that cannot be attributed to an operation or a Section', async () => {
@@ -1327,18 +1352,35 @@ describe('top-level validate command', () => {
     const jsonResult = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
 
     expect(human.exitCode).toBe(0);
-    expect(human.stdout).toContain('Change: c1');
-    expect(human.stdout).toContain('Semantic Delta');
-    expect(human.stdout).not.toMatch(/^Specs$/m);
     expect(jsonResult.exitCode).toBe(0);
     const json = JSON.parse(jsonResult.stdout).data;
-    expect(json.summary).toBeDefined();
-    expect(json.entries).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'section', operation: 'ADDED' }),
-    ]));
-    expect(json.entries[0]).not.toHaveProperty('before');
-    expect(json.entries[0]).not.toHaveProperty('scope');
+    const expected = await runCLI(['expected', 'c1', '--json'], { cwd: testDir });
+    expect(json).toEqual({ change: 'c1', valid: true, checks: CHANGE_CHECKS_OK, preview: {
+      complete: true, counts: { objects: 1, ADDED: 0, MODIFIED: 1, REMOVED: 0 },
+      objects: JSON.parse(expected.stdout).data.objects,
+    } });
+    expect(json.preview.objects).toEqual([SECTION_ONLY_OBJECT]);
+    expect(human.stdout.split('\n')[0]).toBe('Change c1: valid');
+    expect(human.stdout).toContain('~ element alpha.id');
+    expect(human.stdout).toContain(`+ ${SECTION_TITLE}`);
     await expect(fs.access(path.join(changesDir, 'c1', 'effective-change.md'))).rejects.toThrow();
+  });
+
+  it('marks a compiler-rejected removal incomplete while retaining a calculable Section edit', async () => {
+    await writeChangeDelta(testDir, 'c1', { [path.posix.join('elements', 'ghost.md')]:
+      '---\noperation: REMOVED\nentity: element-declaration\nidentity: ghost\n---\n' });
+    const args = ['validate', '--change', 'c1', '--preview'];
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
+    expect(json).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(json.stdout)).toMatchObject({ success: false, data: { valid: false,
+      checks: { ...CHANGE_CHECKS_OK, target: 'failed' },
+      preview: { complete: false, reason: expect.stringContaining('REMOVED_IDENTITY_MISSING'),
+        counts: { objects: 1, ADDED: 0, MODIFIED: 1, REMOVED: 0 }, objects: [SECTION_ONLY_OBJECT] },
+    }, diagnostics: [expect.objectContaining({ code: 'REMOVED_IDENTITY_MISSING', identity: 'ghost' })] });
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.exitCode).toBe(1);
+    expect(text.stdout.split('\n')[0]).toMatch(/^preview incomplete: .*REMOVED_IDENTITY_MISSING/);
+    expect(text.stdout).toContain(`+ ${SECTION_TITLE}`);
   });
 
   it('no longer accepts the removed --artifacts option', async () => {
@@ -1362,9 +1404,9 @@ describe('top-level validate command', () => {
 
     const preview = await runCLI(['validate', '--change', 'c1', '--preview'], { cwd: testDir });
     expect(preview.exitCode).toBe(1);
-    expect(preview.stdout).toContain('Status: Failed');
-    expect(preview.stdout).toContain('+ section alpha.id#Validator SHALL support alpha change deltas');
-    expect(preview.stdout).not.toContain('SECTION_NO_NORMATIVE_KEYWORD');
+    expect(preview.stdout).toContain('Change c1: invalid');
+    expect(preview.stdout).toContain(`+ ${SECTION_TITLE}`);
+    expect(preview.stdout.split('\n')[0]).toMatch(/^preview incomplete: .+/);
     expect(preview.stderr).toContain('SECTION_NO_NORMATIVE_KEYWORD');
   });
 
@@ -1379,8 +1421,9 @@ describe('top-level validate command', () => {
     const formal = await runCLI(['validate', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(formal.exitCode).toBe(1);
     expect(JSON.parse(formal.stdout).diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code), repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
-      expect.objectContaining({ identity: 'alpha.id#Earlier', message: expect.stringContaining('must contain SHALL or MUST') }),
+      expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/alpha.id.md', line: 16 }), code }),
+      expect.objectContaining({ identity: 'alpha.id#Earlier', code: 'SECTION_NO_NORMATIVE_KEYWORD',
+        repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
     ]));
 
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/alpha.id.md'),
@@ -1391,10 +1434,10 @@ describe('top-level validate command', () => {
     const delta = await runCLI(['validate', '--change', 'c1', '--preview', '--json'], { cwd: testDir });
     expect(delta.exitCode).toBe(1);
     expect(JSON.parse(delta.stdout).diagnostics).toContainEqual(
-      expect.objectContaining({ path: 'elements/alpha.id.md', line: 16, message: expect.stringContaining(code), repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
+      expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/alpha.id.md', line: 16 }), message: expect.stringContaining(code), repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
     );
     if (code === 'MALFORMED_ACCEPTANCE_CASE_HEADER') {
-      expect(JSON.parse(delta.stdout).data.entries).toEqual([]);
+      expect(JSON.parse(delta.stdout).data.preview.objects).toEqual([]);
     } else {
       expect(JSON.parse(delta.stdout).diagnostics).toContainEqual(expect.objectContaining({
         identity: 'alpha.id#Earlier', message: expect.stringContaining('SECTION_NO_NORMATIVE_KEYWORD'),
@@ -1411,7 +1454,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({
-      level: 'error', source: 'delta', path: file, identity: 'alpha.id#A', message: expect.stringContaining('CONFLICTING_OPERATIONS'),
+      level: 'error', source: 'delta', scope: expect.objectContaining({ file }), identity: 'alpha.id#A', message: expect.stringContaining('CONFLICTING_OPERATIONS'),
     })]);
   });
 
@@ -1422,7 +1465,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({
-      path: file, line: source.split('\n').indexOf('## REMOVED Sections') + 1, message: expect.stringContaining('EMPTY_OPERATION_BLOCK'),
+      scope: expect.objectContaining({ file, line: source.split('\n').indexOf('## REMOVED Sections') + 1 }), message: expect.stringContaining('EMPTY_OPERATION_BLOCK'),
     })]);
   });
 
@@ -1431,8 +1474,8 @@ describe('top-level validate command', () => {
     await writeChangeDelta(testDir, 'c1', { [file]: ALPHA_DELTA.replace('## ADDED Sections', '## RENAMED Sections') });
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics.filter((item: { line?: number }) => item.line === 11)).toEqual([
-      expect.objectContaining({ path: file, message: expect.stringMatching(/UNSUPPORTED_OPERATION:.*REMOVED old Section plus ADDED/) }),
+    expect(JSON.parse(result.stdout).diagnostics.filter((item: { scope: { line?: number } }) => item.scope.line === 11)).toEqual([
+      expect.objectContaining({ scope: expect.objectContaining({ file }), message: expect.stringMatching(/UNSUPPORTED_OPERATION:.*REMOVED old Section plus ADDED/) }),
     ]);
   });
 
@@ -1443,8 +1486,8 @@ describe('top-level validate command', () => {
     }) });
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).diagnostics.filter((item: { line?: number }) => item.line === 10)).toEqual([
-      expect.objectContaining({ path: file, message: expect.stringMatching(/^MALFORMED_SECTION_OPERATION_HEADER:/) }),
+    expect(JSON.parse(result.stdout).diagnostics.filter((item: { scope: { line?: number } }) => item.scope.line === 10)).toEqual([
+      expect.objectContaining({ scope: expect.objectContaining({ file }), message: expect.stringMatching(/^MALFORMED_SECTION_OPERATION_HEADER:/) }),
     ]);
   });
 
@@ -1467,7 +1510,7 @@ describe('top-level validate command', () => {
     const partial = await validate();
     expect(partial).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(partial.stdout)).toMatchObject({ success: false, data: { total: 1, passed: 1, failed: 0 },
-      diagnostics: [{ path: 'elements/unknown.md', code: 'NON_UTF8_UNIT_CONTENT' }] });
+      diagnostics: [{ scope: { file: 'elements/unknown.md' }, code: 'NON_UTF8_UNIT_CONTENT' }] });
   });
 
   it('validates all with --all and outputs JSON summary', async () => {
@@ -1521,12 +1564,12 @@ describe('top-level validate command', () => {
       sections: ALPHA_CONTRACT.replace('The alpha module SHALL produce a deterministic response for validation.', 'No normative keyword here.'),
     }));
 
-    const change = { id: 'c1', type: 'change' };
-    const contract = { id: 'alpha.id', type: 'contract' };
+    const change = { ref: 'c1', kind: 'change' };
+    const contract = { ref: 'alpha.id', kind: 'contract' };
     for (const [flag, expected] of [['--all', [contract, change]], ['--changes', [change]], ['--contracts', [contract]]] as const) {
       const result = await runCLI(['validate', flag, '--json'], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-      const items = JSON.parse(result.stdout).diagnostics.map(({ id, type }) => ({ id, type }));
+      const items = JSON.parse(result.stdout).diagnostics.map(({ scope: { kind, ref } }) => ({ kind, ref }));
       expect(items).toEqual(expected);
     }
   });
@@ -1543,7 +1586,7 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout).diagnostics).toEqual(expect.arrayContaining([
-        expect.objectContaining({ path: file, line: unit.split('\n').indexOf('###Section: B') + 1, message: expect.stringContaining('MALFORMED_SECTION_HEADER') }),
+        expect.objectContaining({ scope: expect.objectContaining({ file, line: unit.split('\n').indexOf('###Section: B') + 1 }), message: expect.stringContaining('MALFORMED_SECTION_HEADER') }),
         expect.objectContaining({ identity: 'alpha.id#A', message: expect.stringContaining('must contain SHALL or MUST') }),
       ]));
       await fs.writeFile(location, unit.replace('###Section: B\n', ''));
@@ -1561,8 +1604,8 @@ describe('top-level validate command', () => {
       const result = await runCLI(['validate', ...selection, '--json'], { cwd: testDir });
       expect(result.exitCode).toBe(1);
       const issues = JSON.parse(result.stdout).diagnostics;
-      expect(issues[0]).toMatchObject({ id: 'alpha.id', type: 'contract' });
-      expect(issues).toContainEqual(expect.objectContaining({ path: file, message: expect.stringContaining('MALFORMED_SECTION_HEADER') }));
+      expect(issues[0]).toMatchObject({ scope: { kind: 'contract', ref: 'alpha.id' } });
+      expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file }), message: expect.stringContaining('MALFORMED_SECTION_HEADER') }));
     }
   });
 
@@ -1570,7 +1613,7 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
 
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ success: true });
+    expect(JSON.parse(result.stdout)).toEqual({ success: true, data: { identity: 'alpha.id', valid: true } });
   });
 
   it.each([
@@ -1585,7 +1628,7 @@ describe('top-level validate command', () => {
   it('suggests the closest Contract when an explicit Contract identity is unknown', async () => {
     const result = await runCLI(['validate', 'alpha.i', '--type', 'contract', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ id: 'alpha.i', type: 'contract', message: expect.stringContaining('Did you mean: alpha.id?') });
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ scope: { kind: 'contract', ref: 'alpha.i' }, message: expect.stringContaining('Did you mean: alpha.id?') });
   });
 
   it('offers a minimal Contract and the shared writing reference when an ordinary Kind requires one', async () => {
@@ -1595,12 +1638,13 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     for (const issue of JSON.parse(result.stdout).diagnostics) {
-      expect(issue).toMatchObject({ identity: 'alpha.id', path: 'elements/alpha.id.md' });
+      expect(issue).toMatchObject({ identity: 'alpha.id', scope: { file: 'elements/alpha.id.md' } });
       expect(issue.message).toContain('.xirang/references/model/authoring.md');
       expect(issue.message).not.toContain('## Specification');
-      expect(await fs.readFile(issue.repair.templatePath, 'utf8')).toContain('## Specification');
     }
-    expect(JSON.parse(result.stdout).diagnostics.some((issue: { message: string }) => issue.message.includes('MISSING_REQUIRED_CONTRACT'))).toBe(true);
+    const repairs = JSON.parse(result.stdout).diagnostics.filter(issue => issue.repair?.templatePath);
+    expect(repairs).toHaveLength(1);
+    expect(await fs.readFile(repairs[0].repair.templatePath, 'utf8')).toContain('## Specification');
   });
 
   it('errors on ambiguous item names and suggests type override', async () => {
@@ -1645,9 +1689,9 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
 
     expect(result.exitCode).toBe(1);
-    const issues = JSON.parse(result.stdout).diagnostics as Array<{ path: string }>;
-    expect(issues.some(issue => issue.path === 'elements/alpha.id.md')).toBe(true);
-    expect(issues.every(issue => issue.path !== 'architecture-delta.c4')).toBe(true);
+    const issues = JSON.parse(result.stdout).diagnostics as Array<{ scope: { file?: string } }>;
+    expect(issues.some(issue => issue.scope.file === 'elements/alpha.id.md')).toBe(true);
+    expect(issues.every(issue => issue.scope.file !== 'architecture-delta.c4')).toBe(true);
   });
 
   it('reports model warnings in diagnostics and fails strict mode without requiring a preview', async () => {
@@ -1655,18 +1699,18 @@ describe('top-level validate command', () => {
     await fs.rename(kind, path.join(testDir, '.xirang/model/views/capability.md'));
     const regular = await runCLI(['validate', '--change', 'c1', '--json'], { cwd: testDir });
     expect(regular.exitCode).toBe(0);
-    expect(JSON.parse(regular.stdout).data).toBeUndefined();
+    expect(JSON.parse(regular.stdout).data).toEqual({ change: 'c1', valid: true, checks: CHANGE_CHECKS_OK });
     expect(JSON.parse(regular.stdout).diagnostics).toContainEqual(expect.objectContaining({ level: 'warning' }));
     const strict = await runCLI(['validate', '--change', 'c1', '--strict', '--json'], { cwd: testDir });
     expect(strict.exitCode).toBe(1);
-    expect(JSON.parse(strict.stdout).data).toBeUndefined();
+    expect(JSON.parse(strict.stdout).data).toEqual({ change: 'c1', valid: false, checks: { ...CHANGE_CHECKS_OK, target: 'failed' } });
     expect(JSON.parse(strict.stdout).diagnostics).toContainEqual(expect.objectContaining({ level: 'warning' }));
 
-    for (const [flags, exitCode, status] of [[[], 0, 'Passed'], [['--strict'], 1, 'Failed']] as const) {
+    for (const [flags, exitCode, status] of [[[], 0, 'valid'], [['--strict'], 1, 'invalid']] as const) {
       const preview = await runCLI(['validate', 'c1', '--type', 'change', '--preview', ...flags], { cwd: testDir });
       expect(preview.exitCode).toBe(exitCode);
-      expect(preview.stdout).toContain(`Status: ${status}`);
-      expect(preview.stdout).toContain('+ section alpha.id#Validator SHALL support alpha change deltas');
+      expect(preview.stdout).toContain(`Change c1: ${status}`);
+      expect(preview.stdout).toContain(`+ ${SECTION_TITLE}`);
     }
   });
 

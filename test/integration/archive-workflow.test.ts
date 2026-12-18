@@ -74,6 +74,43 @@ describe('architecture archive workflow', () => {
     await expect(fs.access(path.join(root, '.xirang', 'changes', name))).resolves.toBeUndefined();
   });
 
+  it('reports the same pending correction in status, list and both archive modes after all Goals are done', async () => {
+    const name = path.basename(changeDir);
+    await writeProjectModel(root, minimalModel());
+    await fs.writeFile(path.join(changeDir, 'tasks.md'), [
+      '## Goals',
+      ...['G1', 'G2'].flatMap(id => [`- [x] ${id}: Done`, '  - Design: Solution', '  - Verify: Behavior observed.']),
+      '## Required Corrections',
+      '- [ ] R1: Fix the report',
+    ].join('\n'));
+    const query = async (...args: string[]) => {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+      return JSON.parse(result.stdout);
+    };
+    const status = await query('status', '--change', name);
+    const implementation = {
+      status: 'in-progress',
+      goals: { total: 2, done: 2, skipped: 0, pending: 0, pendingIds: [] },
+      corrections: { total: 1, done: 0, skipped: 0, pending: 1, pendingIds: ['R1'] },
+    };
+    expect(status.data.implementation).toMatchObject(implementation);
+    const listed = await query('list');
+    expect(listed.data.changes).toMatchObject([{ name, ...implementation }]);
+    const refusal = await runCLI(['archive', name, '--json'], { cwd: root });
+    expect(refusal).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(refusal.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'CONFIRMATION_REQUIRED', message: expect.stringContaining('R1'),
+    }));
+    const abandoned = await query('archive', name, '--abandon', '--yes');
+    expect(abandoned.diagnostics).toContainEqual(expect.objectContaining({
+      code: 'ARCHIVE_PROGRESS', level: 'info', implementation,
+    }));
+    expect(abandoned.data.mode).toBe('abandon');
+    await expect(fs.stat(path.join(root, abandoned.data.archive, 'tasks.md'))).resolves.toBeDefined();
+    await expect(fs.access(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('preserves architecture-delta.c4 as archived history', async () => {
     const delta = path.join(changeDir, 'architecture-delta.c4');
     await fs.writeFile(delta, 'model {}');

@@ -61,26 +61,73 @@ describe('architecture query', () => {
 
     expect(Object.keys(result.elements)).toEqual(['cap.long']);
     expect(element).toEqual({
+      entity: 'element',
       identity: 'cap.long',
       kind: 'capability',
       parent: 'project.root',
       title: 'Long Definition',
       definition: DEFINITION,
-      contract: 'optional',
-      hasContract: true,
+      contract: { required: false, present: true, sectionCount: 1, included: false },
     });
-    expect(text).toContain(`Definition: ${DEFINITION}`);
-    expect(text).not.toContain('Summary:');
-    expect(JSON.stringify(result)).not.toMatch(/children|refinement|relatedElements|relations/);
+    expect(result.notIncluded).toEqual(['hierarchy', 'relationships', 'references']);
+    for (const line of DEFINITION.split('\n').filter(Boolean)) expect(text).toContain(line);
+    expect(Object.keys(element).sort()).toEqual(['contract', 'definition', 'entity', 'identity', 'kind', 'parent', 'title']);
   });
 
   it('deduplicates and stably sorts a batch without expanding Contracts', async () => {
     const result = await queryArchitecture(root, ['project.root', 'cap.long', 'project.root']);
 
     expect(Object.keys(result.elements)).toEqual(['cap.long', 'project.root']);
-    expect(result.elements['cap.long'].sections).toBeUndefined();
-    expect(result.elements['project.root'].sections).toBeUndefined();
-    expect(result.elements['project.root'].hasContract).toBe(true);
+    expect(result.elements['cap.long'].contract).not.toHaveProperty('sections');
+    expect(result.elements['project.root'].contract).toEqual({ required: true, present: true, sectionCount: 1, included: false });
+  });
+
+  it('reports an absent Contract as not present rather than not included', async () => {
+    await writeProjectModel(root, { elements: [
+      { identity: 'cap.bare', parent: 'project.root', title: 'Bare', definition: 'No Contract unit' },
+    ] });
+
+    const result = await queryArchitecture(root, ['cap.bare'], { contract: true });
+
+    expect(result.elements['cap.bare'].contract).toEqual({
+      required: false, present: false, sectionCount: 0, included: true, sections: [],
+    });
+  });
+
+  it('reads a requested Declaration with a missing required Contract without weakening validation', async () => {
+    const identity = 'project.root';
+    await writeProjectModel(root, { elements: [
+      { identity, kind: 'project', parent: null, title: 'Project', definition: 'Project definition' },
+    ] });
+    const query = ['arch', 'query', identity];
+    for (const included of [false, true]) {
+      const result = await runCLI([...query, ...(included ? ['--contract'] : []), '--json'], { cwd: root });
+      expect(result.exitCode, result.stdout).toBe(0);
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      expect(data.elements[identity]).toMatchObject({ identity, definition: 'Project definition' });
+      expect(data.elements[identity].contract).toEqual({
+        required: true, present: false, sectionCount: 0, included, ...(included ? { sections: [] } : {}),
+      });
+      expect(diagnostics).toMatchObject([{
+        code: 'MISSING_REQUIRED_CONTRACT', level: 'warning', scope: { kind: 'element', ref: identity, file: path.posix.join('elements', `${identity}.md`) },
+      }]);
+    }
+
+    for (const [args, code] of [
+      [['arch', 'query', 'cap.long'], 'MISSING_REQUIRED_CONTRACT'],
+      [[...query, 'absent'], 'ELEMENT_NOT_FOUND'],
+    ] as const) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result.exitCode).toBe(1);
+      const { data, diagnostics } = JSON.parse(result.stdout);
+      expect(data).toBeUndefined();
+      expect(diagnostics).toContainEqual(expect.objectContaining({ code, level: 'error' }));
+    }
+    const validation = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    expect(validation.exitCode).toBe(1);
+    expect(JSON.parse(validation.stdout)).toMatchObject({ data: { valid: false }, diagnostics: [{
+      code: 'MISSING_REQUIRED_CONTRACT', level: 'error', identity,
+    }] });
   });
 
   it('attaches complete Contracts only to explicitly requested identities', async () => {
@@ -88,31 +135,42 @@ describe('architecture query', () => {
     const text = formatArchitectureQueryText(result);
 
     expect(Object.keys(result.elements)).toEqual(['cap.long']);
-    expect(result.elements['cap.long'].sections).toEqual([{
-      name: 'Stable behavior',
-      body: 'The system SHALL behave.',
-      acceptanceCases: [{
-        name: 'Existing behavior',
-        body: '- **WHEN** invoked\n- **THEN** behavior is preserved',
+    expect(result.elements['cap.long'].contract).toEqual({
+      required: false,
+      present: true,
+      sectionCount: 1,
+      included: true,
+      sections: [{
+        title: 'Stable behavior',
+        body: 'The system SHALL behave.',
+        acceptanceCases: [{
+          title: 'Existing behavior',
+          body: '- **WHEN** invoked\n- **THEN** behavior is preserved',
+        }],
       }],
-    }]);
-    expect(text).toContain('  Section: Stable behavior');
-    expect(text).toContain('    The system SHALL behave.');
-    expect(text).toContain('    Acceptance Case: Existing behavior');
-    expect(text).toContain('      - **WHEN** invoked\n      - **THEN** behavior is preserved');
+    });
+    expect(text).toContain('### Section: Stable behavior');
+    expect(text).toContain('The system SHALL behave.');
+    expect(text).toContain('#### Acceptance Case: Existing behavior');
+    expect(text).toContain('- **WHEN** invoked\n- **THEN** behavior is preserved');
     expect(JSON.stringify(result)).not.toContain('cap.related');
   });
 
   it('fails the whole batch for unknown identities and derived FQNs', async () => {
     await expect(queryArchitecture(root, ['cap.long', 'missing.element']))
-      .rejects.toThrow('Element not found: missing.element');
+      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('missing.element') });
     await expect(queryArchitecture(root, ['root.long']))
-      .rejects.toThrow('Element must use stable identity, not FQN');
+      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('stable identity') });
 
-    const cli = await runCLI(['arch', 'query', 'cap.long', 'missing.element', '--json'], { cwd: root });
+    const cli = await runCLI(['arch', 'query', 'cap.long', 'cap.lng', 'missing.element', '--json'], { cwd: root });
     expect(cli.exitCode).not.toBe(0);
-    expect(JSON.parse(cli.stdout).data).toBeUndefined();
-    expect(cli.stdout).toContain('Element not found: missing.element');
+    const output = JSON.parse(cli.stdout);
+    expect(output.success).toBe(false);
+    expect(output.data).toBeUndefined();
+    expect(output.diagnostics).toEqual([
+      expect.objectContaining({ code: 'ELEMENT_NOT_FOUND', scope: expect.objectContaining({ ref: 'cap.lng' }), candidates: expect.arrayContaining(['cap.long']) }),
+      expect.objectContaining({ code: 'ELEMENT_NOT_FOUND', scope: expect.objectContaining({ ref: 'missing.element' }) }),
+    ]);
   });
 
   it('rejects a legacy Declaration through every Agent-facing read command', async () => {

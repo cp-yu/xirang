@@ -39,10 +39,10 @@ When the Change needs revision, switch to Propose. Resume Apply once the Change 
 ## Preparation
 
 1. Select the change. If no clear name is provided, infer only from explicit context; otherwise run `xirang list` and ask. Always announce "Using change: <name>".
-2. Run `xirang status --change "<name>"`. On a task dashboard, use “Tasks Done” for the completed task category.
+2. Run `xirang status --change "<name>"`. Check `formation.status` and `blockers`, then `implementation` for pending Goal and Required Correction IDs. On a task dashboard, use “Tasks Done” for the completed task category.
 3. Load the shared Xirang Semantic Model context before reading change artifacts.
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
-4. Stop when the status is `blocked` or required artifacts are missing, and return the specific gaps in formation artifacts or the task list to Propose. Read the Plan files among the Change artifact paths returned by status.
+4. Stop when `formation.status` is `blocked` or required artifacts are missing, and return the specific gaps in formation artifacts or the task list to Propose. Read the Plan files among the Change artifact paths returned by status.
 5. After reading the Plan, follow `.xirang/references/model/expected.md` to read the target semantics. Use the change index and the Element references in `design.md` to identify the commitments the solution changes or relies on.
 6. Check that the Change Plan and the Expected Semantic Model are consistent with each other and with the confirmed design. Start or resume implementation only when the whole Change is free of unresolved conflicts or decisions that could alter its goals, scope, or agreed approach.
 
@@ -50,7 +50,7 @@ Before navigating or interpreting the Semantic Model, read project-root file `.x
 
 When resuming, run the baseline check in the active checkout, establish where the work stands from tasks.md, Git, the Quality status and this Change's Exchange, and continue at the first Flow Outline step that remains. To resume an interrupted Opt assignment that has not delivered, ask the original Optimizer or a replacement to resume it under the same assignmentId. Confirm the previous writer has stopped and the work can safely continue before handing it over. Protect work of uncertain origin and report the gap.
 
-Use `xirang quality status "<name>"` to locate assignments. Import outstanding deliveries under their original IDs. Use `--history` as needed to reconcile findings, user decisions and their implementation against current evidence. If local material is missing, use imported originals where available and reassign missing work. For an explicit request to restart verification, obtain a fresh full Review on the current commit and retain the history.
+Use `xirang quality status "<name>"` to locate `assignments` and their `outstanding` IDs. Import outstanding deliveries under their original IDs. Use `--history` as needed to reconcile findings, user decisions and their implementation against current evidence. If local material is missing, use imported originals where available and reassign missing work. For an explicit request to restart verification, obtain a fresh full Review on the current commit and retain the history.
 
 ## Review and Opt subagents
 

@@ -249,7 +249,7 @@ local function restoreView(view)
   if vim.api.nvim_win_is_valid(view.focus) then vim.api.nvim_set_current_win(view.focus) end
 end
 
-local function reply(result, write)
+local function reply(result, writeback)
   local ok, response = pcall(vim.json.decode, result.stdout or '')
   if not ok or type(response) ~= 'table' then return nil, 'Invalid CLI response' end
   if response.diagnostics ~= nil and not vim.islist(response.diagnostics) then return nil, 'Invalid CLI diagnostics' end
@@ -264,15 +264,23 @@ local function reply(result, write)
     return nil, #messages > 0 and table.concat(messages, '; ') or 'CLI request failed'
   end
   if #messages > 0 then notify(table.concat(messages, '; '), vim.log.levels.WARN) end
-  if write and response.data == nil then return {} end
-  if type(response.data) ~= 'table' then return nil, 'Missing CLI data' end
-  if write then
-    if not vim.islist(response.data.ignoredChanges) then return nil, 'Invalid writeback response' end
-    for _, field in ipairs(response.data.ignoredChanges) do
-      if type(field) ~= 'string' then return nil, 'Invalid ignored field' end
+  -- A successful acknowledgement may have no data; if present, require the full writeback result.
+  if writeback and response.data == nil then return { ignored = {} } end
+  local data = response.data
+  if type(data) ~= 'table' then return nil, 'Missing CLI data' end
+  if writeback then
+    if data.change ~= writeback.change or data.source ~= writeback.source
+      or type(data.changed) ~= 'boolean' or not vim.islist(data.ignored) then return nil, 'Invalid writeback response' end
+    for _, item in ipairs(data.ignored) do
+      if type(item) ~= 'table' or (item.scope ~= 'field' and item.scope ~= 'source')
+        or type(item.name) ~= 'string' or type(item.reason) ~= 'string' then return nil, 'Invalid ignored edit' end
     end
   end
-  return response.data
+  return data
+end
+
+local function reviewIdentity(value)
+  return type(value) == 'string' and value ~= '' and not value:find('%c')
 end
 
 local function validReview(data)
@@ -282,7 +290,13 @@ local function validReview(data)
     if type(source) ~= 'table' or type(source.path) ~= 'string' or not supported[source.path:match('^([^/]+)/')]
       or type(source.before) ~= 'string' or type(source.after) ~= 'string' or not vim.islist(source.entries) then return false end
     for _, entry in ipairs(source.entries) do
-      if type(entry) ~= 'table' or type(entry.operation) ~= 'string' then return false end
+      if type(entry) ~= 'table' or entry.operation == 'MIXED' or not operationMarkers[entry.operation] then return false end
+      if entry.entity == 'relationship' then
+        if entry.identity ~= nil or not reviewIdentity(entry.source) or not reviewIdentity(entry.kind)
+          or not reviewIdentity(entry.target) then return false end
+      elseif not reviewIdentity(entry.entity) or not reviewIdentity(entry.identity) then
+        return false
+      end
     end
   end
   for _, plan in ipairs(data.plans) do
@@ -385,7 +399,7 @@ local function save(session, request)
       if session.closed then return end
       saveTargetDraft(session)
       session.saving = false
-      local data, problem = reply(result, true)
+      local data, problem = reply(result, { change = session.change, source = path })
       if not data then
         session.saveError = problem or 'Invalid writeback response'
         vim.b[session.right].xirang_review_status = '保存失败'
@@ -397,8 +411,8 @@ local function save(session, request)
       if session.drafts[path] == text then session.drafts[path] = nil end
       -- 避免切回源文件或刷新时把已保存文本重新当作草稿。
       item.after = text
-      local ignored = data.ignoredChanges or {}
-      local message = #ignored > 0 and ('已忽略不支持的修改: ' .. table.concat(ignored, ', ')) or '已保存'
+      local names = vim.tbl_map(function(edit) return edit.name end, data.ignored)
+      local message = #names > 0 and ('已忽略不支持的修改: ' .. table.concat(names, ', ')) or '已保存'
       vim.b[session.right].xirang_review_status = message
       vim.wo[session.rightWin].statusline = (' Xirang | ' .. message):gsub('%%', '%%%%')
       if #session.saveQueue > 0 then save(session, table.remove(session.saveQueue, 1))

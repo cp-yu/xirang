@@ -27,13 +27,13 @@ Section 的划分以可独立演进的机制为依据。单项与批量校验 SH
 
 ### Section: Edge Cases and Exception Handling
 
-任一源模块失败，整体 SHALL 失败，报告出错模块和位置，其余可解析内容仍可用。显式 `--preview` 可呈现确实可计算的部分，不声称目标完整；默认只报问题。Error、warning、info 指向源文件和结构化位置；错误给出可执行的修正指引（期望结构、示例标题和适用命令）。缺必要章节给出最小规范骨架并指向共享写作 reference。缺正文或必需关键词，说明 Section 自身需要什么正文并给出合规示例。
+任一源模块失败，整体 SHALL 失败，报告出错模块和位置，其余可解析内容仍可用。显式 `--preview` 可呈现确实可计算的部分，并以 `preview.complete: false` 与原因标明不完整，文本首行写明预览不完整；默认只报问题。Error、warning、info 指向源文件和结构化位置；错误给出可执行的修正指引（期望结构、示例标题和适用命令）。缺必要章节给出最小规范骨架并指向共享写作 reference。缺正文或必需关键词，说明 Section 自身需要什么正文并给出合规示例。
 
 - 重复新增建议用 MODIFIED；修改不存在的 Section 报其名并建议 ADDED；宿主不存在时说明不能修改。删除不存在的 Section 报错。非法 RENAMED Sections 报 `UNSUPPORTED_OPERATION`，提示先 REMOVED 旧标题再 ADDED 新标题。
 - 显式 Change 不存在或已归档时报告 unknown active change，不校验其他 Change。引用未知 Element 时指出 Delta 路径和语义错误，不改 Formal。
 - 四分区没有 Semantic Delta 源单元时，有 `.delta-noop` 才豁免无差量错误；无标记则报告 `No deltas found` 类错误并说明允许的 Section 操作。仅含导航占位的 Element 单元须与 Formal 声明一致；该单元可通过校验但不产生语义操作，无需 `.delta-noop`。
 
-已绑定记录无法安全读取、格式非法或结构不一致时，对应 Change SHALL 校验失败，诊断标明来源。结构冲突给出对象 identity、字段及预期与实际差异。无有效目标时不得以局部编译结果证明一致。`--preview` 仍可显示可计算的差异。不得写回来源或结果。
+已绑定记录无法安全读取、格式非法或结构不一致时，对应 Change SHALL 校验失败，诊断标明来源。结构冲突给出对象 identity、字段及预期与实际差异。无有效目标时不得以局部编译结果证明一致。`--preview` 仍可显示可计算的差异，并按目标是否完整标明 `complete`。不得写回来源或结果。
 
 ### Section: 选择、输出与预览
 
@@ -41,9 +41,9 @@ Section 的划分以可独立演进的机制为依据。单项与批量校验 SH
 
 `--change <name>` 选择一个活动 Change。`--all` 批量检查全部活动 Change 和有 Contract 的 Formal Elements；`--changes`、`--contracts` 分别过滤类型，不包含 archive。批量有界并发（默认约 6）。非 JSON 模式无问题且未请求预览时两条流均为空，问题写 stderr。JSON 将各对象的 id、type、具体问题、可用位置和适用行动汇入 `diagnostics`，保持对象归属，不输出逐项通过回执或 durationMs。失败退出 1；非 strict 的 warning 不单独导致失败，显式 `--strict` 下所有 warning 均计为失败，不为授权跳过自动豁免。非交互不显示过程计数、当前项或 spinner。
 
-批量 JSON SHALL 在同一结果的 `data` 返回实际完成判定的对象数 `total`、按本次校验模式通过的 `passed` 和失败的 `failed`，各对象仅计一次，total = passed + failed。空集合三项均为 0。发现来源失败时不虚构对象或把未检查者计为通过；能确定的统计照常交付，整体失败，具体诊断指明不完整的范围。单项成功且无诊断和显式结果只返回 `{"success":true}`。
+批量 JSON SHALL 在同一结果的 `data` 返回实际完成判定的对象数 `total`、按本次校验模式通过的 `passed` 和失败的 `failed`，各对象仅计一次，total = passed + failed。空集合三项均为 0。发现来源失败时不虚构对象或把未检查者计为通过；能确定的统计照常交付，整体失败，具体诊断指明不完整的范围。单项校验作为检查类命令，JSON 在 `data` 返回结论：Change 为 `{change, valid, checks}`，`checks` 分别给出 delta、target、tasks、records 的 `ok`、`failed` 或 `skipped`；Contract 为 `{identity, valid}`。发现问题时以 1 退出并仍返回 `valid: false` 与适用的 `checks`。
 
-只有显式 `--preview` 才在 stdout 呈现来自同一编译器和 Diff IR 的实体级 summary 与按类型和稳定 identity 标识的 concise entries；JSON 将可计算的 `summary`、`entries` 放在 `data` 中；`--json` 不隐式开启预览，也不返回完整 before/after。有效空差异有空 entries；只有 Contract 差异时不显示虚构的结构变化。不创建 effective-change.md 等展示制品。
+只有显式 `--preview` 才呈现来自同一编译器和 Diff IR 的对象级预览：文本先给出 `Change <name>: valid` 或失败结论，再以与 `xirang expected` 相同的改动索引呈现；JSON 在 `data.preview` 中交付 `complete`、对象级 `counts` 与和改动索引同形的 `objects`，目标不完整时另含 `reason`。`--json` 不隐式开启预览，也不返回完整 before/after。有效空差异的 `objects` 为空列表；只有 Contract 差异时 Element 的 `change.declaration` 为空列表，不显示虚构的结构变化。不创建 effective-change.md 等展示制品。
 
 ### Section: 任务目标校验
 
@@ -138,7 +138,7 @@ Read [the guide](/guide "MUST")
 
 #### Acceptance Case: 验证入口与输出保持独立
 
-无交互且未选项时退出 1；单项重名时提示指定类型。仅有 warning 时默认不失败，严格模式失败。单独给 --json 不输出差异；显式预览才输出实际可计算的 entries。
+无交互且未选项时退出 1；单项重名时提示指定类型。仅有 warning 时默认不失败，严格模式失败。单独给 --json 不输出差异；显式预览才输出实际可计算的 objects。
 
 #### Acceptance Case: 目标格式与无差量声明
 
@@ -188,7 +188,7 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 Formal 模型中有 S1、S2�
 
 #### Acceptance Case: 单项校验成功与大段正文
 
-合法业务规格的 Business Logic 超过 500 字符，其他结构、正文与案例均有效。单查与批量都不因长度输出 INFO 或拆分建议。普通单查退出 0 且两条流为空，JSON 单查只返回 `{"success":true}`。仅将 Business Logic 改为自定标题仍通过；清空 Section 自身正文则报结构错误。
+合法业务规格的 Business Logic 超过 500 字符，其他结构、正文与案例均有效。单查与批量都不因长度输出 INFO 或拆分建议。普通单查退出 0 且两条流为空，JSON 单查返回 `success: true` 与 `data.valid: true`。仅将 Business Logic 改为自定标题仍通过；清空 Section 自身正文则报结构错误。
 
 #### Acceptance Case: 批量统计与发现失败
 
@@ -196,7 +196,7 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 Formal 模型中有 S1、S2�
 
 #### Acceptance Case: 任务读取失败仍有可用预览
 
-指定 `validate --change sample --preview --json`，已编译出差异，但 tasks.md 不可读。退出 1，单个对象的 success 为 false，data 仍有实际 summary 和 entries，diagnostics 指出任务读取失败。去掉 --preview 不交付差异。
+指定 `validate --change sample --preview --json`，已编译出差异，但 tasks.md 不可读。退出 1，success 为 false，`data.valid` 为 false 且 `checks.tasks` 为 `failed`，`data.preview.complete` 为 true 并含实际 counts 与 objects，diagnostics 指出任务读取失败。去掉 --preview 不交付差异。
 
 #### Acceptance Case: 仅跳过目标引用
 
@@ -205,3 +205,7 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 Formal 模型中有 S1、S2�
 #### Acceptance Case: 引用核对的职责
 
 G1 只引用 Proposal「消除重复判定」或只引用 Design「共享判定」，均有一条 Verify，格式通过。增加一条非空的另一方案名，即使写错也不做文本匹配；空白引用、只有 Verify、两条 Verify 或另附失效的当前 Contract 引用均失败。R1 可无字段、仅有引用、仅有一条 Verify 或两者都有。
+
+#### Acceptance Case: 目标不完整时的预览
+
+指定 `validate --change sample --preview --json`，Delta 中一个单元 REMOVED 了不存在的 Element，其余单元可编译。退出 1，`data.valid` 为 false、`checks.target` 为 `failed`，`data.preview.complete` 为 false 并给出原因与其余可计算的 objects；文本首行写明预览不完整及原因，不呈现为完整预览。

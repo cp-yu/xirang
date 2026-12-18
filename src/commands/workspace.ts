@@ -1,15 +1,16 @@
-import { resultData } from '../utils/output.js';
-import { realpath } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { CHANGE_ARCHIVE_DIR_NAME } from '../core/config.js';
-import { activeRecord, assign, openAssignment } from '../core/quality/assignments.js';
-import { dirtyPaths, gitOutput, resolveCommit } from '../core/quality/baseline.js';
+import { assign, openAssignment } from '../core/quality/assignments.js';
+import { assignmentResult, type AssignmentOperation } from '../core/quality/assignment-result.js';
+import { changedFiles } from '../core/quality/changed-files.js';
 import { assignments } from '../core/quality/command-schema.js';
 import { invalid, parse, parseId, parseJson } from '../core/quality/input.js';
 import { exits, flags, workspaceHelp } from '../core/quality/protocol.js';
+import { renderAssignmentResult, renderChangedFiles } from '../core/quality/render.js';
 import { validateChangeName } from '../utils/change-utils.js';
-import { runOperation } from './quality.js';
+import { emitResult, runOperation } from './quality.js';
 
 function checkName(name: string) {
   if (!validateChangeName(name).valid || name === CHANGE_ARCHIVE_DIR_NAME) invalid('Invalid Change name.');
@@ -20,14 +21,6 @@ async function readAssignment() {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
   return parseJson(Buffer.concat(chunks), 'stdin');
-}
-
-export async function changedFiles(root: string, name: string) {
-  checkName(name);
-  const { baseline } = await activeRecord(root, name);
-  await resolveCommit(root, baseline.baseCommit);
-  const files = await gitOutput(root, ['diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', baseline.baseCommit, 'HEAD', '--']);
-  return [...new Set([...files.split('\0').filter(Boolean), ...await dirtyPaths(root)])].sort();
 }
 
 export function registerWorkspaceCommands(program: Command) {
@@ -43,22 +36,28 @@ export function registerWorkspaceCommands(program: Command) {
     command.action((change, options) => runOperation(async () => {
       checkName(change);
       if (!options.projectRoot || !path.isAbsolute(options.projectRoot)) invalid('--project-root must be absolute.');
-      const root = await realpath(options.projectRoot);
+      const root = await realpath(options.projectRoot).catch((cause: NodeJS.ErrnoException) => {
+        if (cause.code === 'ENOENT' || cause.code === 'ENOTDIR') invalid(`--project-root does not exist: ${options.projectRoot}`);
+        throw cause;
+      });
+      if (!(await stat(root)).isDirectory()) invalid(`--project-root must be a directory: ${root}`);
+      const present = (operation: AssignmentOperation, entry: Parameters<typeof assignmentResult>[1]) =>
+        emitResult(assignmentResult(operation, entry), renderAssignmentResult);
       if (options.assign === undefined) {
-        resultData(await openAssignment(root, change, parseId(options.assignment), role, !!options.resume));
+        const resume = !!options.resume;
+        present(resume ? 'resumed' : 'opened', await openAssignment(root, change, parseId(options.assignment), role, resume));
         return;
       }
       if (options.assign !== '-' || options.assignment !== undefined || options.resume) invalid('Use --assign - or --assignment <id> [--resume].');
       const raw = await readAssignment();
       const request = role === 'review' ? { role, assignment: parse(assignments.review, raw) } as const
         : { role, assignment: parse(assignments.opt, raw) } as const;
-      resultData(await assign(process.cwd(), root, change, request));
+      present('created', await assign(process.cwd(), root, change, request));
     }));
   }
-  workspace.command('changed-files <change-name>').option('--json', 'Print paths as a JSON array')
-    .action(async (name, options) => {
-      const paths = await changedFiles(process.cwd(), name);
-      if (options.json) resultData(paths);
-      else for (const filename of paths) console.log(filename);
-    });
+  workspace.command('changed-files <change-name>').option('--json', 'Print baseCommit, head and the changed files as JSON')
+    .action((name) => runOperation(async () => {
+      checkName(name);
+      emitResult(await changedFiles(process.cwd(), name), renderChangedFiles);
+    }));
 }

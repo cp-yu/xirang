@@ -17,7 +17,7 @@ export function validateExplorationId(identity: string): string {
 }
 
 export function validateRecordFilename(filename: string): string {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(filename) || filename.length > MAX_FILENAME_LENGTH || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) throw new Error(`Invalid record filename: ${filename}`);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(filename) || filename.length > MAX_FILENAME_LENGTH || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) throw Object.assign(new Error(`Invalid record filename: ${filename}`), { code: 'INVALID_ARGUMENT' });
   return filename;
 }
 
@@ -30,7 +30,7 @@ export function assertContainedPath(
   const resolvedTarget = pathApi.resolve(target);
   const relative = pathApi.relative(resolvedRoot, resolvedTarget);
   if (relative === '..' || relative.startsWith(`..${pathApi.sep}`) || pathApi.isAbsolute(relative)) {
-    throw new Error(`Managed path is outside its root: ${target}`);
+    throw Object.assign(new Error(`Managed path is outside its root: ${target}`), { code: 'UNSAFE_MANAGED_PATH' });
   }
   return target;
 }

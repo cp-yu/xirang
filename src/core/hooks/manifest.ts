@@ -1,13 +1,66 @@
 import path from 'node:path';
 import { readFileSync, realpathSync } from 'node:fs';
-import { parse } from 'yaml';
+import { parseDocument } from 'yaml';
 import { z } from 'zod';
+import { sourceLocation } from '../artifact-repair.js';
+import { askConfig } from '../../utils/diagnostic-registry.js';
 import { isExtensionConfigKey, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS } from '../project-config-schema.js';
+import { hookNames } from './registry.js';
 
 const schema = z.strictObject({
   name: z.string().trim().min(1),
   hooks: z.record(z.string(), z.string().trim().min(1)),
 });
+
+export type ExtensionProblemCode =
+  'EXTENSION_MANIFEST_INVALID' | 'EXTENSION_HOOK_UNKNOWN' | 'EXTENSION_KNOWLEDGE_UNREADABLE' |
+  'EXTENSION_IDENTITY_CONFLICT' | 'EXTENSION_MANIFEST_WARNING';
+
+/** One independently reportable extension problem; `message` states the reason with its positions and paths. */
+export interface ExtensionProblem {
+  code: ExtensionProblemCode;
+  message: string;
+  /** Declared extension name, when the declaration could be read. */
+  extension?: string;
+  /** Configured reference, used when no name is known. */
+  ref?: string;
+  file?: string;
+  point?: string;
+  location?: ReturnType<typeof sourceLocation>;
+  /** Conflicting configuration positions of a repeated identity. */
+  references?: string[];
+}
+
+export function isExtensionError(problem: ExtensionProblem) {
+  return problem.code !== 'EXTENSION_MANIFEST_WARNING';
+}
+
+export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) {
+  const suggestion: Record<ExtensionProblemCode, string> = {
+    EXTENSION_MANIFEST_INVALID: 'Correct extension.yaml so it has a name and a hooks map from hook point to knowledge file.',
+    EXTENSION_HOOK_UNKNOWN: 'Rename the hook point to one of the candidates or remove the entry.',
+    EXTENSION_KNOWLEDGE_UNREADABLE: 'Restore the knowledge file or correct its path in extension.yaml.',
+    EXTENSION_IDENTITY_CONFLICT: 'Enable each extension name once; rename or remove the conflicting declaration.',
+    EXTENSION_MANIFEST_WARNING: 'Check the YAML syntax and tags in extension.yaml.',
+  };
+  const hookError = forHook && isExtensionError(problem);
+  return {
+    code: hookError ? 'HOOK_EXTENSION_INVALID' : problem.code,
+    message: problem.message,
+    suggestion: hookError ? undefined : `${askConfig} ${suggestion[problem.code]}`,
+    scope: { kind: 'extension', ref: problem.extension ?? problem.ref ?? problem.file ?? '', file: problem.file, line: problem.location?.line },
+    location: problem.location,
+    ...(problem.point && { point: problem.point }),
+    ...(problem.code === 'EXTENSION_HOOK_UNKNOWN' && { candidates: hookNames }),
+    ...(problem.references && { references: problem.references }),
+  };
+}
+
+/** A declaration whose name conflicts with an identity or configuration root the framework owns. */
+class IdentityConflict extends Error {
+  constructor(message: string, readonly extension: string) { super(message); }
+}
+
 export function extensionDirectory(root: string, ref: string) {
   return ref === 'git' ? path.join(root, '.xirang', 'extensions', ref) : path.resolve(root, ref);
 }
@@ -19,17 +72,34 @@ function realDirectory(directory: string) {
     return directory;
   }
 }
-export function readExtensionManifest(root: string, directory: string) {
-  const manifest = schema.parse(parse(readFileSync(path.join(directory, 'extension.yaml'), 'utf8')));
-  const builtInGit = realDirectory(extensionDirectory(root, 'git')) === realDirectory(directory);
+export function readExtensionManifest(root: string, directory: string, warn: (warning: ExtensionProblem) => void) {
+  const file = path.join(directory, 'extension.yaml');
+  const source = readFileSync(file, 'utf8');
+  const document = parseDocument(source, { prettyErrors: false, logLevel: 'silent' });
+  const name = document.get('name');
+  for (const warning of document.warnings) {
+    warn({ code: 'EXTENSION_MANIFEST_WARNING', message: warning.message, file,
+      extension: typeof name === 'string' ? name.trim() : undefined, location: sourceLocation(source, warning.pos[0]) });
+  }
+  if (document.errors.length) {
+    const error = document.errors[0];
+    throw Object.assign(error, { location: sourceLocation(source, error.pos[0]) });
+  }
+  const manifest = schema.parse(document.toJS());
+  const builtInGit = isBuiltInExtension(root, directory);
   if (builtInGit && manifest.name !== 'git') {
-    throw new Error(`Built-in extension name mismatch: expected 'git', found '${manifest.name}'`);
+    throw new IdentityConflict(`Built-in extension name mismatch: expected 'git', found '${manifest.name}'`, manifest.name);
   }
   if (!builtInGit && !isExtensionConfigKey(manifest.name)) {
-    throw new Error(`Extension '${manifest.name}' conflicts with reserved configuration prefix '${manifest.name.split('.')[0]}'`);
+    throw new IdentityConflict(`Extension '${manifest.name}' conflicts with reserved configuration prefix '${manifest.name.split('.')[0]}'`, manifest.name);
   }
   if (manifest.name.includes('.')) throw new Error(`Extension name '${manifest.name}' must not contain a dot`);
   return manifest;
+}
+
+/** Whether a directory is the built-in Git extension, however it is referenced. */
+export function isBuiltInExtension(root: string, directory: string) {
+  return realDirectory(extensionDirectory(root, 'git')) === realDirectory(directory);
 }
 
 // Invalid siblings are diagnosed by config validation. Keep original YAML indices
@@ -41,25 +111,38 @@ type ExtensionConfig = { extensions?: readonly string[]; [extensionPositions]?: 
 export function discoverExtensions(root: string, config: ExtensionConfig | null) {
   const refs = config?.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
   const owners = new Map<string, string[]>();
-  const errors: Error[] = [];
+  const errors: ExtensionProblem[] = [];
+  const warnings: ExtensionProblem[] = [];
   const manifests = new Map<string, z.infer<typeof schema>>();
+  const readDirectories = new Set<string>();
   for (const [index, ref] of refs.entries()) {
     const directory = realDirectory(extensionDirectory(root, ref));
-    const position = `extensions[${config?.[extensionPositions]?.[index] ?? index}] (${ref}: ${path.join(directory, 'extension.yaml')})`;
+    const file = path.join(directory, 'extension.yaml');
+    const position = `extensions[${config?.[extensionPositions]?.[index] ?? index}] (${ref}: ${file})`;
     try {
-      const manifest = manifests.get(directory) ?? readExtensionManifest(root, directory);
+      const manifest = manifests.get(directory) ?? readExtensionManifest(root, directory, warning => {
+        if (!readDirectories.has(directory)) warnings.push({ ...warning, ref });
+      });
       manifests.set(directory, manifest);
       const owner = owners.get(manifest.name);
       if (owner) owner.push(position);
       else owners.set(manifest.name, [position]);
     } catch (cause) {
-      errors.push(new Error(`Cannot read extension ${position}: ${(cause as Error).message}`, { cause }));
+      const error = cause as Error & { location?: ExtensionProblem['location'] };
+      errors.push({
+        code: cause instanceof IdentityConflict ? 'EXTENSION_IDENTITY_CONFLICT' : 'EXTENSION_MANIFEST_INVALID',
+        message: `Cannot read extension ${position}: ${error.message}`, ref, file, location: error.location,
+        ...(cause instanceof IdentityConflict && { extension: cause.extension }),
+      });
+    } finally {
+      readDirectories.add(directory);
     }
   }
   for (const [name, positions] of owners) {
     if (positions.length === 1) continue;
-    errors.push(new Error(`Duplicate extension '${name}': ${positions.join(', ')}`));
+    errors.push({ code: 'EXTENSION_IDENTITY_CONFLICT', message: `Duplicate extension '${name}': ${positions.join(', ')}`, extension: name, references: positions });
     owners.delete(name);
   }
-  return { extensions: refs, manifests, namespaces: new Set(owners.keys()), errors };
+  const conflicts = new Set(errors.flatMap(issue => issue.code === 'EXTENSION_IDENTITY_CONFLICT' && issue.extension ? [issue.extension] : []));
+  return { extensions: refs, manifests, namespaces: new Set(owners.keys()), errors, warnings, conflicts };
 }

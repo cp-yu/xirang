@@ -1,17 +1,45 @@
-import { formatLocatedIssue, reportIssue } from '../../utils/output.js';
+import { formatLocatedIssue, reportDiagnostic, reportIssue } from '../../utils/output.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import { ArtifactError } from '../../core/artifact-repair.js';
-import type { SemanticModel } from '../../core/model/types.js';
+import { isEmptySemanticModel, type SemanticModel } from '../../core/model/types.js';
+import type { ArchDiagnostic } from './failure.js';
 
-export const EMPTY_MODEL_GUIDANCE = 'The workspace has no semantic content. Continue Explore using authorized project evidence and record user confirmations; Propose can form the first Change without running Build.';
-
-export async function readValidArchitecture(projectRoot: string): Promise<SemanticModel> {
+export async function readValidArchitecture(
+  projectRoot: string,
+  queryIdentities: ReadonlySet<string> = new Set(),
+): Promise<SemanticModel> {
   const baseline = await readFormalBaseline(projectRoot);
   const diagnostics = formalBaselineDiagnostics(baseline);
-  for (const warning of diagnostics.filter(item => item.level === 'WARNING')) reportIssue(warning);
-  const errors = diagnostics.filter(item => item.level === 'ERROR');
+  const errors = [];
+  for (const issue of diagnostics) {
+    if (issue.level === 'WARNING') {
+      reportIssue(issue);
+    } else if (issue.code === 'MISSING_REQUIRED_CONTRACT' && issue.identity && queryIdentities.has(issue.identity)) {
+      // Query can still return the explicitly requested Declaration and report its absent Contract.
+      reportDiagnostic({
+        ...issue,
+        level: 'warning',
+        scope: { kind: 'element', ref: issue.identity, file: issue.path || undefined, line: issue.line },
+      });
+    } else {
+      errors.push(issue);
+    }
+  }
   if (errors.length > 0) {
     throw new ArtifactError(errors.map(formatLocatedIssue).join('\n'), errors);
   }
   return baseline.parsed.model;
+}
+
+/** An initialized workspace without semantic content is a valid empty result, not a failure. */
+export function reportEmptyModel(model: SemanticModel): void {
+  if (!isEmptySemanticModel(model)) return;
+  const empty: ArchDiagnostic = {
+    code: 'MODEL_EMPTY',
+    level: 'info',
+    message: 'The Semantic Model has no semantic content.',
+    suggestion: 'Continue Explore using authorized project evidence and record user confirmations; Propose can form the first Change without running Build.',
+    scope: { kind: 'model', ref: 'formal' },
+  };
+  reportDiagnostic(empty);
 }

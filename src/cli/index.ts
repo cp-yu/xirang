@@ -1,11 +1,12 @@
+import { CliError } from '../utils/diagnostic-registry.js';
 import { ArtifactError, type ArtifactRepair } from '../core/artifact-repair.js';
 import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
-import { describeError, diagnostic, reportDiagnostic, reportIssue, resultData, setExitCode, startStreaming, withOutput } from '../utils/output.js';
+import { describeError, reportDiagnostic, reportIssue, resultData, setExitCode, startStreaming, withOutput } from '../utils/output.js';
 import path from 'path';
 import { promises as fs } from 'fs';
-import { AI_TOOLS } from '../core/config.js';
+import { AI_TOOLS, XIRANG_DIR_NAME } from '../core/config.js';
 import { UpdateCommand } from '../core/update.js';
 import { ListCommand } from '../core/list.js';
 import { ArchiveCommand, type ArchiveOptions } from '../core/archive.js';
@@ -27,6 +28,40 @@ import { registerArtifactWorkflowCommands } from '../commands/artifact-workflow.
 const require = createRequire(import.meta.url);
 const { version } = require('../../package.json');
 
+const projectCommands = new Set([
+  'update', 'quality', 'workspace', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
+  'list', 'view', 'archive', 'config project', 'config check', 'validate', 'expected', 'show', 'status', 'new',
+]);
+
+async function requireProjectRoot(root: string) {
+  const isProject = async (dir: string) => {
+    const workspace = path.join(dir, XIRANG_DIR_NAME);
+    try {
+      const stat = await fs.lstat(workspace);
+      if (dir === root && !stat.isDirectory()) {
+        throw Object.assign(new CliError('UNSAFE_MANAGED_PATH', `${workspace} must be a real directory, not a file or symbolic link.`), { path: workspace });
+      }
+      return stat.isDirectory();
+    }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT' || dir !== root) return false;
+      throw error;
+    }
+  };
+  if (await isProject(root)) return;
+  let suggestion: string | undefined;
+  for (let dir = path.dirname(root); dir !== root; dir = path.dirname(dir)) {
+    if (await isProject(dir)) {
+      suggestion = `Run from ${dir}, which contains ${XIRANG_DIR_NAME}.`;
+      break;
+    }
+    if (dir === path.parse(dir).root) break;
+  }
+  throw Object.assign(new Error(`No ${XIRANG_DIR_NAME} directory in ${root}.`), {
+    code: 'PROJECT_ROOT_NOT_FOUND', scope: { kind: 'directory', ref: root }, suggestion,
+  });
+}
+
 function createProgram(): Command {
   const program = new Command();
   program
@@ -38,7 +73,10 @@ function createProgram(): Command {
   program.option('--no-color', 'Disable color output');
 
   // Apply global color preference before any command runs.
-  program.hook('preAction', (_thisCommand, actionCommand) => {
+  program.hook('preAction', async (_thisCommand, actionCommand) => {
+    const group = actionCommand.parent === program ? actionCommand.name() : actionCommand.parent!.name();
+    const key = group === 'config' ? `config ${actionCommand.name()}` : group;
+    if (projectCommands.has(key)) await requireProjectRoot(process.cwd());
     if (actionCommand.optsWithGlobals().color === false) {
       process.env.NO_COLOR = '1';
     }
@@ -53,7 +91,7 @@ function createProgram(): Command {
     .option('--tools <tools>', toolsOptionDescription)
     .addOption(new Option('--project-definition [definition]').hideHelp())
     .on('option:project-definition', () => {
-      throw new Error('setup no longer accepts --project-definition. Remove it to set up the workspace, then define the project in Build or the first Change.');
+      throw new CliError('INVALID_ARGUMENT', 'setup no longer accepts --project-definition. Remove it to set up the workspace, then define the project in Build or the first Change.');
     })
     .option('--force', 'Archive retired managed files without prompting')
     .action(async (targetPath = '.', options?: { tools?: string; force?: boolean }) => {
@@ -62,15 +100,12 @@ function createProgram(): Command {
       try {
         const stats = await fs.stat(resolvedPath);
         if (!stats.isDirectory()) {
-          throw new Error(`Path "${targetPath}" is not a directory`);
+          throw new CliError('INVALID_ARGUMENT', `Path "${targetPath}" is not a directory`);
         }
-      } catch (error: any) {
-        if (error.code === 'ENOENT') {
-
-        } else if (error.message && error.message.includes('not a directory')) {
-          throw error;
-        } else {
-          throw new Error(`Cannot access path "${targetPath}": ${error.message}`);
+      } catch (error) {
+        if (error instanceof CliError) throw error;
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          throw new CliError('FILESYSTEM_ERROR', `Cannot access path "${targetPath}": ${describeError(error)}`);
         }
       }
 
@@ -82,13 +117,18 @@ function createProgram(): Command {
     });
 
   program
-    .command('update [path]')
-    .description('Update Xirang instruction files')
+    .command('update')
+    .description('Update Xirang instruction files in the current project')
+    .argument('[path]', 'Must resolve to the current project root (default: .)')
     .option('--force', 'Force update even when tools are up to date')
     .action(async (targetPath = '.', options?: { force?: boolean }) => {
-      const resolvedPath = path.resolve(targetPath);
-      const updateCommand = new UpdateCommand({ force: options?.force });
-      await updateCommand.execute(resolvedPath);
+      const root = process.cwd();
+      if (path.relative(root, path.resolve(targetPath))) {
+        throw Object.assign(new CliError('INVALID_ARGUMENT', 'The update path must resolve to the current project root.'), {
+          suggestion: 'Change to the target project root and run xirang update there.',
+        });
+      }
+      await new UpdateCommand({ force: options?.force }).execute(root);
     });
 
   registerQualityCommand(program);
@@ -103,13 +143,12 @@ function createProgram(): Command {
     .command('list')
     .description('List active changes')
     .option('--changes', 'List changes explicitly (default)')
-    .option('--sort <order>', 'Sort order: "recent" (default) or "name"', 'recent')
+    .addOption(new Option('--sort <order>', 'Sort order').choices(['recent', 'name']).default('recent'))
     .option('--json', 'Output as JSON (for programmatic use)')
-    .option('--long', 'Show title, Delta count, and task status')
-    .action(async (options?: { changes?: boolean; sort?: string; json?: boolean; long?: boolean }) => {
+    .option('--long', 'Show title, changed objects, Goals and Required Corrections')
+    .action(async (options?: { changes?: boolean; sort?: 'recent' | 'name'; json?: boolean; long?: boolean }) => {
       const listCommand = new ListCommand();
-      const sort = options?.sort === 'name' ? 'name' : 'recent';
-      await listCommand.execute('.', { sort, json: options?.json, long: options?.long });
+      await listCommand.execute('.', options);
     });
 
   program
@@ -233,32 +272,50 @@ export const program = createProgram();
 
 function outputMode(root: Command, args: string[]) {
   let command: Command | undefined = root;
+  const names: string[] = [];
+  let missingValue: string | undefined;
   let json = false;
   let format: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
     if (token === '--') break;
     if (!token.startsWith('-')) {
-      command = command?.commands.length ? command.commands.find(child => child.name() === token) : command;
+      if (command?.commands.length) {
+        command = command.commands.find(child => child.name() === token);
+        if (command) names.push(command.name());
+      }
       continue;
     }
     if (token === '--json') json = true;
     const [flag] = token.split('=', 1);
     if (!command) continue;
-    const option = command.options.find(item => item.long === flag || item.short === flag);
+    let option: Option | undefined;
+    for (let owner: Command | null = command; owner && !option; owner = owner.parent) {
+      option = owner.options.find(item => item.long === flag || item.short === flag);
+    }
     if (!option) continue;
+    if (!token.includes('=') && option.required && args[i + 1] === '--json') {
+      missingValue ??= flag;
+      continue;
+    }
     const value = token.includes('=') ? token.slice(flag.length + 1)
       : option.required || (option.optional && args[i + 1] && !args[i + 1].startsWith('-')) ? args[++i] : undefined;
     if (flag === '--format' && ['outline', 'snapshot'].includes(command.name())) format = value;
   }
-  return json || format === 'json';
+  return { json: json || format === 'json', missingValue, command: names.join(' ') || 'xirang' };
 }
 
 export async function runCli(argv: string[] = process.argv): Promise<void> {
   const cli = createProgram();
   const args = argv.slice(2);
-  const json = outputMode(cli, args);
+  const { json, missingValue, command } = outputMode(cli, args);
   await withOutput(json, async () => {
+    if (missingValue) {
+      reportDiagnostic({ code: 'INVALID_ARGUMENT', message: `Option ${missingValue} requires a value.`,
+        suggestion: `Supply a value for ${missingValue} before --json.` });
+      setExitCode(1);
+      return;
+    }
     const configure = (command: Command, usage: string) => {
       command.configureOutput({
         ...(json && { writeOut: resultData }),
@@ -281,11 +338,14 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
       if (error instanceof ArtifactError && error.issues.length) {
         for (const issue of error.issues) reportIssue(issue);
       } else {
-        diagnostic(describeError(error), (error as NodeJS.ErrnoException)?.code ?? 'COMMAND_ERROR', json, (error as { repair?: ArtifactRepair })?.repair);
+        const detail = error as NodeJS.ErrnoException & { repair?: ArtifactRepair; suggestion?: string; scope?: { kind: string; ref: string } };
+        reportDiagnostic({ code: detail?.syscall ? 'FILESYSTEM_ERROR' : detail?.code ?? 'INTERNAL_ERROR',
+          level: 'error', message: describeError(error), path: detail?.path, scope: detail?.scope,
+          suggestion: detail?.suggestion, repair: detail?.repair });
       }
       setExitCode(1);
     }
-  });
+  }, command);
 }
 
 const currentFile = fileURLToPath(import.meta.url);

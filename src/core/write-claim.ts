@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { hostname } from 'node:os';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { CliError } from '../utils/diagnostic-registry.js';
 import { describeError, diagnostic } from '../utils/output.js';
 
 const execFileAsync = promisify(execFile);
@@ -66,7 +67,7 @@ export async function requireNoCompetingWrite(directory: string, operation: Oper
   for (const name of await fs.readdir(directory)) {
     if (name === ownClaim || !name.startsWith(prefix) || !await claimIsLive(name.slice(prefix.length))) continue;
     const label = operation === 'archive' ? 'An archive' : 'A Candidate write';
-    throw new Error(`${label} is in progress (${path.join(directory, name)}). Retry once it finishes. If this marker is stale, confirm no ${operation} writer is running and inspect the workspace before removing it.`);
+    throw new CliError(operation === 'archive' ? 'ARCHIVE_WRITE_BUSY' : 'CANDIDATE_WRITE_BUSY', `${label} is in progress (${path.join(directory, name)}). Retry once it finishes. If this marker is stale, confirm no ${operation} writer is running and inspect the workspace before removing it.`);
   }
 }
 

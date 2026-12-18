@@ -14,7 +14,7 @@ export function parseJson(bytes: Buffer, source: string): unknown {
 }
 
 export async function readJson(file: string): Promise<unknown> {
-  if (!(await fs.lstat(file)).isFile()) throw new Error(`Expected a regular file: ${file}`);
+  if (!(await fs.lstat(file)).isFile()) throw new QualityEngineError('ASSIGNMENT_FILE_INVALID', `Expected a regular file: ${file}`);
   return parseJson(await fs.readFile(file), file);
 }
 
@@ -35,9 +35,9 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   const source = issue.path.reduce<unknown>((value, key) =>
     value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined, payload);
   const type = source === undefined ? 'missing' : source === null ? 'null' : Array.isArray(source) ? 'array' : typeof source;
-  const details = { code: 'INVALID_INPUT', path: location || '$', message: issue.message };
+  const details = { code: 'INVALID_INPUT', path: location || '$', message: issue.message, scope: { kind: 'input', ref: location || '$' } };
   if (issue.code === 'unrecognized_keys') return issue.keys.map(key => ({
-    ...details, path: location ? `${location}.${key}` : key, expected: 'no unknown field', actual: 'present', fix: `Remove the ${key} field.`,
+    ...details, path: location ? `${location}.${key}` : key, scope: { kind: 'input', ref: location ? `${location}.${key}` : key }, expected: 'no unknown field', actual: 'present', fix: `Remove the ${key} field.`,
   }));
   const expected = issue.code === 'invalid_type' ? issue.expected
     : issue.code === 'invalid_value' ? issue.values.map(value => JSON.stringify(value)).join(' or ')

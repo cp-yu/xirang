@@ -44,7 +44,15 @@ describe('quality public CLI', () => {
     await fs.writeFile(legacy, 'not JSON');
     const result = await cli('status', 'c1', '--history');
     expect(result.exitCode, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout).data).toMatchObject({ qualityStatus: 'MISSING', reviews: [], opt: null, assignments: [] });
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: {
+      record: 'absent', baseline: { status: 'missing', next: 'xirang quality baseline c1' },
+      opt: { status: 'absent' }, assignments: [], outstanding: [], gaps: [],
+    } });
+    expect(JSON.parse(result.stdout)).not.toHaveProperty('diagnostics');
+    const text = await runCLI(['quality', 'status', 'c1', '--history'], { cwd: root });
+    expect(text.exitCode, text.stderr).toBe(0);
+    expect(text.stderr).toBe('');
+    expect(text.stdout).toContain('xirang quality baseline c1');
     expect(await fs.readdir(dir)).toEqual(['.quality-log.jsonl']);
     expect(await fs.readFile(legacy, 'utf8')).toBe('not JSON');
   });
@@ -106,7 +114,7 @@ describe('quality public CLI', () => {
     }
     expect(await fs.readFile(file())).toEqual(before);
     expect(await cli('opt', 'c1', '--not-performed', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
-    expect(JSON.parse((await cli('status', 'c1')).stdout).data.opt).toEqual({ disposition: 'not_performed', reason: 'Small change' });
+    expect(JSON.parse((await cli('status', 'c1')).stdout).data.opt).toEqual({ status: 'not-performed', reason: 'Small change' });
   });
 
   it.each([['{bad', 'MALFORMED_QUALITY_RECORD'], ['{"schemaVersion":6}', 'UNSUPPORTED_QUALITY_VERSION'],

@@ -51,7 +51,19 @@ CLI SHALL 从 Opt Context 取得起点，从实施检出当前 HEAD 取得结果
 
 **只读查询**
 
-`xirang quality status <change>` SHALL 联合本地委派与正式历史，按编号报告类型、范围、适用提交和状态，并给出基线、OPT 交付概况或未执行理由。有效上下文已发布为已创建，出现交付文件为已交付，正式记录已经保存为已导入。已交付只表示文件已到达，已导入以正式记录为准。`--history` 提供完整正式历史。缺记录如实说明。
+`xirang quality status <change>` SHALL 联合本地委派与正式历史，按编号报告类型、范围、适用提交和状态，并给出基线、OPT 交付概况或未执行理由。有效上下文已发布为已创建，出现交付文件为已交付，正式记录已经保存为已导入。已交付只表示文件已到达，已导入以正式记录为准，不表示评价结论。`--history` 在摘要之后追加完整正式历史，不重复摘要。
+
+JSON 的 `data` 为 `{change, record, baseline, review, opt, assignments, outstanding, gaps}`：
+
+- `record` 为 `absent` 或 `present`。
+- `baseline.status` 为 `missing` 或 `recorded`，后者带基线提交与分支；尚未记录基线是正常初始状态，不作为错误，并提示下一步运行 `xirang quality baseline`。
+- `review.full` 为 `absent` 或 `imported`，表示是否已导入覆盖整个 Change 的评价，`review.latest` 给出最近一次导入的编号、范围与提交。
+- `opt.status` 为 `absent`、`delivered` 或 `not-performed`（带未执行理由）。
+- `assignments` 是唯一的委派列表，每项 `{id, role, kind?, scope?, commit, status}`，`status` 为 `created`、`delivered` 或 `imported`；不另设与之重复的评价列表，也不以与 `scope` 同名的布尔字段表达是否含整体评价。
+- `outstanding` 列出尚未导入的委派编号。
+- `gaps` 每项 `{code, message, assignmentId?}`。
+
+枚举一律为小写连字符形式。默认文本分行给出 Quality 记录与基线、review、opt、outstanding 与 gaps，不输出单行 JSON。
 
 ### Section: Edge Cases and Exception Handling
 

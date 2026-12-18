@@ -22,9 +22,11 @@ Import the Opt delivery from its assigned start through implementation HEAD, or 
 Show the baseline and created, delivered and imported assignments. Local delivery does not imply import.
 Exit 0: success. Exit 1: operation or association failure. Exit 2: INVALID_INPUT. Use --json for a single result including diagnostics on stdout.
 
+`quality status` reports `baseline.status`, imported Review and Opt facts, and `assignments`. Match `outstanding` IDs to those assignments; `delivered` means the file has arrived, while `imported` means it is in the formal history. `workspace review-check` and `workspace opt-check` identify the operation as `created`, `opened` or `resumed` and return `paths.context` and `paths.delivery`.
+
 ## Review assignments
 
-Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from any directory.
+Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from the original project root or a project checkout root.
 Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.
 For full/group, goals are improvement goal names from proposal.md. Only early-partial uses an independent clean detached checkout and completed implementation goal IDs from tasks.md. The references field lists imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.
 Examples (one per invocation):
@@ -39,7 +41,7 @@ Examples (one per invocation):
 
 ## Opt assignments
 
-Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from any directory.
+Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from the original project root or a project checkout root.
 Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.
 Opt starts at implementation HEAD. --resume rechecks an undelivered assignment and reports current HEAD and uncommitted paths separately.
 Examples (one per invocation):

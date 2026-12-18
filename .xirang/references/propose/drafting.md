@@ -44,7 +44,7 @@ Use status for dependencies and existing output paths. Keep static guidance, cur
 
 9. Check each Change Plan artifact against its Definition and Template.
 
-Continue until all `applyRequires` artifacts are done, applying Documentation and gap handling and `xirang-propose#stage-handoff` to newly discovered omissions.
+Continue until all `formation.applyRequires` artifacts are done, applying Documentation and gap handling and `xirang-propose#stage-handoff` to newly discovered omissions.
 
 Resolve local concept boundaries and hierarchy from confirmed intent and modeling rules; multiple compliant organizations alone are not blockers. When a remaining choice would change Element identity, scope, confirmed commitments, or a substantive trade-off, stop and ask one focused question before dependent writing. Otherwise choose a supported organization and present structural changes, reasons, and semantic impact in draft review. Handle only minor details autonomously and discuss substantive additions before settling them.
 

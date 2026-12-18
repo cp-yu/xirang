@@ -352,6 +352,10 @@ export interface CompiledDelta {
   taskSectionLookup(): TaskSectionLookup;
   /** A complete target safe to render without treating an invalid Formal as a delivery base. */
   readOnlyTarget(): SemanticModel | null;
+  /** Diagnostics from reading and parsing the Delta sources, before any operation is applied. */
+  inputDiagnostics: readonly ChangeDiagnostic[];
+  /** Diagnostics from applying operations, separate from validation of the resulting model. */
+  applicationDiagnostics: readonly ChangeDiagnostic[];
   compiled: CompiledChange;
 }
 
@@ -425,12 +429,14 @@ export async function compileChangeDelta(
     return validationIssue(item, location);
   };
   const plan = options.plan ?? await projectChangePlan(changeRoot(projectRoot, changeName), ['proposal.md']);
+  const inputDiagnostics = inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' }));
+  const applicationDiagnostics = applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item)));
   const diagnostics = [
     ...plan.diagnostics,
     ...formalIssues.map(item => validationIssue(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
-    ...inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' })),
-    ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
+    ...inputDiagnostics,
+    ...applicationDiagnostics,
     ...targetIssues.map(({ issue, cause, formalPath }) => targetIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
     ...[...unwritableIssues, ...contractIssues].map(item => targetIssue(item)),
@@ -451,6 +457,8 @@ export async function compileChangeDelta(
     base,
     delta: parsed.delta,
     sources: parsed.sources,
+    inputDiagnostics,
+    applicationDiagnostics,
     readOnlyTarget() {
       if (valid) return applied.expected;
       if (uncertain.size > 0 || [...inputIssues, ...applicationIssues, ...unwritableIssues, ...contractIssues]

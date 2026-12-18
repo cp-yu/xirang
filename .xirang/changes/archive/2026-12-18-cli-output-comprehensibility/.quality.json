@@ -1,0 +1,170 @@
+{
+  "baseline": {
+    "baseCommit": "d462b96c63a105231b91471a30a7d36f7bf37a7b",
+    "branchName": "cli-output-comprehensibility",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 7,
+  "changeId": "cli-output-comprehensibility",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "cli-output-comprehensibility",
+        "changeInstanceId": "454b749f-6751-41fc-8fff-083d81cf4db7",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "d462b96c63a105231b91471a30a7d36f7bf37a7b",
+          "branchName": "cli-output-comprehensibility",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "93ec850b49e30845b44d6367d7b30f3f71db8a2f",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "g7/evidence.md",
+              "commit": "93ec850b49e30845b44d6367d7b30f3f71db8a2f",
+              "description": "一次性行为验证设计、复现步骤及观察限制"
+            },
+            {
+              "path": "g7/results.json",
+              "commit": "93ec850b49e30845b44d6367d7b30f3f71db8a2f",
+              "description": "同模型四次独立样本的工具调用、回答与消耗"
+            },
+            {
+              "path": "g7/prepare.sh",
+              "commit": "93ec850b49e30845b44d6367d7b30f3f71db8a2f",
+              "description": "同目录 fixture 为历史场景副本，脚本构建对照和有偏差样本"
+            },
+            {
+              "path": "93ec850b4/summary.txt",
+              "commit": "93ec850b49e30845b44d6367d7b30f3f71db8a2f",
+              "description": "Linux 受审提交验证汇总；各次执行的日志在同目录，两项 Windows 专用用例跳过"
+            }
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "统一输出约定",
+            "completeness": "统一结果、退出状态、登记诊断、追加指导及项目根检查均已落地 (src/utils/output.ts:43–94, 101–139; src/cli/index.ts:31–82, 268–340)。但未覆盖结果序列化失败、部分 YAML 读取者和父级带值选项；不满足 proposal.md「统一输出约定」及 cli /「统一结果与诊断通道」「诊断与下一步行动」。",
+            "correctness": "三处可复现缺陷。① 已启用扩展的配置为 `demo: &loop`、下级 `self: *loop` 时，`config project --select demo --json` 与 `config check --json` 均退出 1、stdout 为空、stderr 为 TypeError 堆栈；普通文本也只能报栈溢出。有效归属的扩展值不受可输出类型检查（src/core/project-config.ts:68–87, 381–385; src/commands/config.ts:159–166; src/core/config-check.ts:42–47），且 JSON.stringify 在命令异常处理之后运行（src/cli/index.ts:304–340; src/utils/output.ts:65–75）；即使选择拒绝循环值，仍须以统一对象交付原因、字段和位置。② `extension.yaml` 写 `name: !vendor demo`，`hooks --read ... --json`、`extensions check --json`、`config project --json` 的实际结果为 success:true，但 Node 把 YAMLWarning 写到 stderr，结果没有该警告。`candidate.yaml` 的 `baseline: !vendor {kind: clean}` 在 `candidate status --json` 有同样表现；这两处使用会自行发出告警的 YAML parse（src/core/hooks/manifest.ts:45–55; src/core/candidate/workspace.ts:231–238），绕开结果归集。③ `config path --scope --json` 虽返回 JSON 和 INVALID_ARGUMENT，却误把 `--json` 当作作用域值、提示改用 `config project/check`。预扫描只查询当前叶命令的选项，查不到 config 父命令的 --scope，Commander 才消费该值（src/cli/index.ts:268–297; src/commands/config.ts:68–91）。相比之下，叶命令 `config project --select --json` 与子目录查询均给出预期发现场景所需的诊断。",
+            "coherence": "受保护的查询根没有向上切换，JSON 无旧版本字段，默认读取与机器消费总体方向相符。另有迁移边界待调和：docs/cli.md:142–160 仍把 `update [path]` 描述为可指定目标；`src/cli/index.ts:31–33, 75–79, 119–126` 却先要求 cwd 含 .xirang，再在通过检查时允许写入另一个显式目录。隔离复现从项目外传入有效显式目标仍被拒绝。若「项目根以当前目录为准」也撤销 update 的显式目标例外，应同步删除或限定旧入口与文档；若只禁止隐式向上查找，显式目标应按自身校验。这是保留行为与新根规则的选择，不建议通过放松所有查询的根检查来处理。",
+            "risk": "正常样本的标准解析可靠，但第三方扩展、手写配置和 Candidate 元数据触发的告警或异常仍可能绕过 JSON 协议。循环配置使消费方连结构化失败都拿不到；未知 tag 则使只读 stdout 的 Agent 把有警告的值读成干净结果。根检查的双重行为可能阻断外部维护脚本，或让进入 A 的调用实际刷新 B。",
+            "evidence": "在真实 node bin/xirang.js 上复现，见本委派 probes/cycle.log、probes/tag.log、probes/plan-and-candidate.log、probes/current.log、probes/malformed.log。test/commands/output.test.ts:61–132 真实覆盖叶级缺值、子目录、基本封装、选定 JSON 格式等；test/commands/config.test.ts:490–528 的循环值只落在待忽略或未知字段，循环留在已启用的扩展时仍可通过现有套件。已通过的 YAML warning 用例也不能保护未接入同一读取机制的扩展声明与 Candidate 状态。",
+            "recommendation": "交付前确保序列化边界在任何允许的制品输入下仍能回送单个结果，源头拒绝（或显式定义）不可表达的值，用同一受管 YAML 诊断路径并修复父级带值选项识别；明确 update 的例外。生成指导已迁移，不以重写措辞替代协议修复。"
+          },
+          {
+            "target": "行为缺陷修复",
+            "completeness": "已确认的缺陷清单中，未知 Change、真实箭头、失败预览、R1 遮蔽、删除路径、扩展聚合、错误 hook 归属、--review 参数、排序/日期、失败时 Record 明细、未建基线和无 Candidate 的主路径均有实现与测试。现有修复不等于免除 proposal.md「行为缺陷修复」及共享规则要求的相邻失败路径：父级参数缺值、普通归档的待办身份和删除分析的局部性仍有问题，分别归于相关改进目标。",
+            "correctness": "在实际 checkout 对虚构 Change 运行 `arch validate --change nonexistent --json` 与 `arch plan-remove ... --change nonexistent --json` 均退出 1、UNKNOWN_CHANGE、列出可用项且无伪结果；两命令共用活动选集检查（src/commands/arch/active-change.ts:8–27; src/commands/arch/validate.ts:12–22; src/commands/arch/plan-remove.ts:118–133）。实测 impact 对入向边给出 `deterministic-operations <--invokes-- agent`；无 Candidate 的 validate 只给一条 NO_ACTIVE_CANDIDATE（src/commands/candidate.ts:66–75, 104–124），未建基线的 quality status 返回 missing 和下一步（src/core/quality/state.ts:103–119）。",
+            "coherence": "对准了提案中的假成功、假完成和不可区分诊断；--review 与 JSON 配对，以及未完成任务的授权判断仍属原流程，不增加交付资格判断。局部计划未标完整性是相同误读风险在另一入口的残留，而不是要求停止返回任何可用局部结果。",
+            "risk": "正常及单个错误场景的风险明显下降。遗漏的相邻边界主要影响异常恢复与授权选择：调用失败后仍可能拿到形似可靠的计划，或因计数未附 id 而需要额外查询。",
+            "evidence": "test/integration/validate-command.test.ts:194–221、test/commands/arch-impact.test.ts、test/commands/validate.test.ts:1359–1382、test/commands/record-json.test.ts:145–173 与 test/integration/hooks-command.test.ts 观察相应的结果而非通用措辞；本委派聚焦重跑共 24 文件、952 项通过。两项归档 Windows 用例只确认在 Linux 跳过，未证明原生 Windows 行为。",
+            "recommendation": "保留已有效的独立修复和回归用例；对暴露出的相邻路径各修一次责任机制，避免只改错误字样。"
+          },
+          {
+            "target": "变化范围输出",
+            "completeness": "对象级索引、目标正文与 hierarchy 分离、普通 Show 的 proposal、Validate 的结论及预览、List 计数，以及 Neovim 审阅/写回迁移均到位。未发现取消完整审阅投影或授权内原子写回的回归。",
+            "correctness": "对本 Change 的 `expected --json`、`show --json` 和 `validate --preview --json` 实测三份 objects 完全相同，源自同一聚合（src/core/change-diff-renderer.ts:85–169; src/commands/expected.ts:195–229; src/commands/show.ts:98–112; src/commands/validate.ts:208–221, 240–259）。仅改 Section 时声明变化为空；显式读取有完整正文、--all 的不变 Section 仅列标题及 included:false（src/commands/expected.ts:84–122）。单行 Authored View title 末尾加两个空格时，JSON before/target 精确保真；默认文本为 `-title: A title` / `+title: \"A title  \"`。原因是字段字典先经 YAML 渲染，再按文本作差（src/commands/expected.ts:138–167），并非按字段原值逐行作差。按 expected-command / Business Logic 原文「按字段与 Section 的原值比较」及 Key Acceptance Cases 的「期望行保留两个末尾空格」字面，单行目标末端是引号而非原值尾部；若只要求无损可辨，此样本可从引号识别空格，不是数据丢失。",
+            "coherence": "符合 proposal.md「变化范围输出」及 deterministic-operations /「通过 Validation 呈现 Change 差异」「通过 Show 与 List 呈现 Change 编译结果」。Neovim JSON 与源文件写回继续分离：提交前完整编译/检查、失败不替换文件，结果分字段返回 ignored（src/core/expected-model-writeback.ts:168–229; src/commands/show.ts:70–95; integrations/nvim/tests/run.lua:148–188）。",
+            "risk": "正常自查不再把全部导航对象当成变更；局部预览明确不能证明完整目标。文本做 YAML 层 diff 会让只读 Agent 看到编码形式的变动，精确检查纯空白或其他引号切换的差量时仍可能额外取 JSON。",
+            "evidence": "probes/current.log、probes/edges.log；test/commands/expected.test.ts:65–96, 165–193, 253–272 保护 Section-only、层级归属、多行 diff 及尾空格，但末空格的 view title 也用多行值，故不会暴露单行回归。test/commands/validate.test.ts:1353–1382 保护编译错误/仅任务失败的区分；指定提交的 test-nvim.log 记录真实 CLI 写回、ignored 与失败草稿保留。",
+            "recommendation": "保留共享索引；按合同明确保留原值行（或单独经确认明确允许可逆编码）后复测单行 title。不要把此格式修复扩大为修改模型内容或写回权限。"
+          },
+          {
+            "target": "模型阅读输出",
+            "completeness": "Query 的 Contract 存在/包含、Search 的结果和片段截断、Impact 三块分离和真实箭头、Outline 的先序选择投影、Snapshot 复用和 Plan-remove 分类均已提供。缺少删除分析在目标未完整应用时的显式标识。",
+            "correctness": "隔离 Change 中以 MODIFIED 操作修改不存在的 `missing` Element。`arch plan-remove cli --change partially-applied --json` 退出 1、诊断 MODIFIED_IDENTITY_MISSING，却返还与完整计划同形的 data（unresolved 44、handled 0）；默认文本亦先显示普通分析头和计数。编译器在应用失败时仍可返回 materialized target（src/core/change-compiler.ts:440–451, 491–498）；删除分析只以 target===null 拒绝，先输出计划、最后依据 diagnostics 设置失败码（src/commands/arch/plan-remove.ts:118–155, 190–211）。相同输入的 `validate --preview` 正确标 complete:false；不能形成模型的损坏输入没有删除计划，未知 Change 也正确拒绝。arch-plan-remove / Edge Cases 允许可计算的计划，cli /「统一结果与诊断通道」和 design.md「信息分层与通用规则」仍要求这种部分结果显式不完整；非零退出或 stdout 外的诊断不是数据范围说明。",
+            "coherence": "目标语义另有两项需区分。其一是明确冲突：保留的 hierarchical-elements / Key Acceptance Cases「多层精化合法」仍要求 outline 项包含 parent、children 与 depth，而变更后的 arch-outline / Business Logic 明文「不含 children」，实现选择后者（src/commands/arch/outline.ts:134–149）。建议修订过期语义，不恢复旧字段。其二是歧义：arch-snapshot / Business Logic 的「outline 选择全部 Definitions（不限深度）」若指内部投影，`snapshot.ts:1–9` 已完全复用；docs/commands.md:30–37 也给出了以模型最大深度作显式 N 的等价调用。若指无需预知模型深度的公开 outline 选项，目前 CLI 只接受数字、`--definition-depth all` 被拒绝（src/commands/arch/index.ts:72–99）；不能凭内部 'all' 宣称该公开参数已存在。",
+            "risk": "在删除依赖分析这种影响后续制品编辑的场景，部分应用的计划可能被当成完整的 handled/unresolved 清单。outline 合同冲突会使维护者或 Agent 在有意退役的字段上再次误判。Snapshot 本身没有观测到内容缺失。",
+            "evidence": "probes/plan-and-candidate.log、probes/plan-partial.json、probes/current.log；`arch query hierarchical-elements --contract` 证实未改语义仍有效，expected 索引不含该对象。test/commands/arch-snapshot.test.ts:46–76 保护同一投影和固定两层 fixture 的三种格式相等，但不证明 CLI 有不限深度开关；现有 plan-remove 测试保护有效计划和诊断，未断言 materialized target 跳过无效操作时的局部性（`rg -n -F -- incomplete test/commands/arch-plan-remove.test.ts` 无匹配）。",
+            "recommendation": "在保留可用删除计划的同时标明不完整及原因，并对从 CLI 入口可见的例子加回归；同步 hierarchical-elements。Snapshot 是否需可直接调用的不限深度选项先按意图澄清，不凭空扩展 CLI。"
+          },
+          {
+            "target": "工作流状态输出",
+            "completeness": "Status、List 与放弃归档共享两组进度，Record 区分绑定及 related/reached，Candidate 状态与校验分离，Quality 查询与委派结果提供状态、提交、操作及交接路径。任务不齐不会被质量不存在伪装成失败，已导入概况可独立查询。",
+            "correctness": "正常交付的 Archive 分支仍有待办身份遗漏：同一隔离样本 G1 完成、R1 待办，`status`、`list --json` 与 `archive --abandon --json` 显示 in-progress / R1；普通 `archive r-pending --json` 安全拒绝未确认操作，但反馈只有 `1 incomplete Required Correction(s)`，无 R1。该分支已得到两组 pendingIds，却仅拼接数量（src/core/archive.ts:324–354；作对照 src/utils/task-progress.ts:22–30, 114–127）。不符 proposal.md「工作流状态输出」『汇总一律附带未完成项的 id』及 cli /「统一结果与诊断通道」的同一保证。Record 窄化路径按当前范围选择、独立报告可证明的旧记录范围外变化，对无法完备的旧基准标 complete:false（src/core/record/baseline.ts:56–109, 198–269; src/commands/record.ts:75–100），没有无故迁移原件。",
+            "coherence": "共享进度和显式跳过机制符合 status-command / Business Logic、list-command / Business Logic；已证相关/两跳外和已有基准处理符合 design-record-operations / Business Logic。委派保持命令面，`assignmentResult` 只呈现核验事实（src/core/quality/assignment-result.ts:9–25; src/commands/workspace.ts:26–61），未擅自分拆职责或解除写操作的授权。",
+            "risk": "普通 Archive 缺 id 时用户无法从要求确认的命令本身知道具体哪项未完，需回查；不存在无授权写入的证据。旧基准得不出全量 reached 计数是客观限制，新的明确不完整标志应在后续核对时保留。原生 Windows 的路径与权限边界仍有剩余验证风险。",
+            "evidence": "probes/fixture.log 与 probes/edges.log 捕获两种归档的非写入请求；test/integration/archive-workflow.test.ts:76–100 的 R1 用例锁住 --abandon，删掉普通归档的 id 仍可通过。test/commands/record-json.test.ts:103–173 在 CLI 边界验证两跳外/旧范围及失败详情，test/core/record/baseline.test.ts:126–214 验证直接对象、Kind、parent 和关联关系。工作区测试验证了委派接续、匹配与缺基线，受审编号 1 独立通过读取核验；没有引用旧意见。",
+            "recommendation": "普通归档提示复用已计算的分组与 id，并继续以用户授权为门禁；保留当前基线兼容和路径状态测试。"
+          },
+          {
+            "target": "配置与指导输出",
+            "completeness": "选取字段、无关问题计数、普通回退、有效 hook 原文、追加指导分源和成功送达、独立扩展问题聚合已实现；扩展归属失败尚未准确送达到配置投影，配置解析失败也仍有无因果标记的派生诊断。",
+            "correctness": "两个有效声明同名 demo 且配置 `demo.setting` 时，`extensions check` 与 `config check` 均能给 EXTENSION_IDENTITY_CONFLICT；`config project --select demo.setting` 按约定失败，但将 demo 误报为可能拼错的未知字段，再报非法选择，完全没有说明真实冲突。全量查询也只报未知字段；仅查 `extensions` 返回两条启用项且无诊断。发现过程已有真实 errors（src/core/hooks/manifest.ts:68–97），投影却只取 namespaces（src/core/project-config.ts:380–403; src/commands/config.ts:115–125, 159–173），所以根因丢失。另一机制：配置为 `hooks: [bad` 时，`hooks --read ... --json` 和 `extensions check --json` 同次输出两条 CONFIG_UNREADABLE，一条是带位置的解析错误，另一条仅「Cannot use project configuration」，无 cause（src/core/project-config.ts:343–361, 407–415; src/cli/index.ts:330–338）。符合拒绝而不符合 cli /「统一结果与诊断通道」的因果归集要求。YAML 自写 stderr 和循环值失败另在「统一输出约定」说明，不重复计机制。",
+            "coherence": "仍正确保留 config-command / Edge Cases 的选择失败与完整查询省略冲突值；修正真实原因并不要求读取无关知识正文或把合法空选择改成失败。`archive.after` 与 `build.after` 经 src/core/hooks/load.ts:105–109 只登记在新成功转换的顶层 guidance，未在失败/重试伪造。已检查 G6 的实际 Pi 生成面：用隔离 fixture setup 比对受影响的共用、阶段、角色、references 制品与提交逐字一致；新字段说明与主要读写方式一致，未发现要求固化自然语言措辞的必要。docs/cli.md 对显式 update 入口的冲突已列在统一输出条目。",
+            "risk": "扩展所有权缺陷时，Agent 可能误把正确名字建议改拼写或不报告失效来源；重复无法关联的诊断增加判断负担。保留按范围读取及无副作用的 check 能限制修复引入无关配置访问的风险。",
+            "evidence": "probes/edges.log、probes/fixture.log；test/commands/config.test.ts:248–287 覆盖 git.isolation 回退及无关告警，test/integration/hooks-command.test.ts 覆盖同名归属过滤及扩展问题聚合，但对 `config project` 不断言同名导致被省略的真实原因，当前误导诊断仍可通过。test/integration/hooks-command.test.ts:294–328 和 test/commands/candidate-promote.test.ts:98–128 验证新成功有 guidance、拒绝及重复操作无 guidance。G6 的生成验证是一次性观察。",
+            "recommendation": "保留选取范围和聚合行为，把已掌握且影响选取值的扩展归属根因带入诊断；阻停不重复输出无新增事实的配置错误，保留可靠位置与按授权处理的建议。"
+          }
+        ],
+        "overall": {
+          "assessment": "受审提交 93ec850b49e30845b44d6367d7b30f3f71db8a2f 对正常主流程实质改善：三条变化索引一致、明确区分目标/变更/导航、进度不再掩盖 R1、已迁移的 Neovim 和生成指导与新字段配合，scope 未把用户交付授权交给 CLI。G7 证据限于同模型与设置四次独立样本：审计 g7/results.json 的调用与回答，正常样本由 9 次工具调用降为 5 次，b 的 Python 仅作字段投影，不是再实现核对；c 找到漏改 workspace-update / Business Logic 和多改 change-archive / Scope and Non-goals；d 从一次 status 找到 R1。我用 g7/prepare.sh 重建并复核了两处差异和 R1 的实际 CLI 投影，未重跑模型、未把单样本或缓存差异推广为普遍节省。核对分派的同提交 build、lint、全量 test、Neovim 日志；另在 Linux 重跑选定 24 文件（952 项通过、2 项原生 Windows 跳过）。没有早审、相关意见或待复审修正。主要阻塞不是常规输出形状，而是同一协议对异常输入仍不可信：循环 YAML 值导致完全没有 JSON 结果，独立 YAML 告警绕出诊断通道，删除分析局部结果未标不完整。另有扩展归属根因丢失、普通归档待办身份漏报，以及未同步的 hierarchy 语义。未独立验证原生 Windows/macOS；不据此把 Linux 结果声称为跨平台通过。",
+          "recommendation": "不建议按此提交交付。先修复上述异常边界与误导性输出并复测真实入口；相互矛盾的 hierarchical-elements 与 arch-outline 由 Change 对齐，不重新加入退役字段。单独明确 update 显式目标、snapshot 不限深度调用和字段 diff 的措辞边界。保留已验证的主流程和一次性 G7 证据，修改后按对应范围复审。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "cli-output-comprehensibility",
+        "changeInstanceId": "454b749f-6751-41fc-8fff-083d81cf4db7",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "d462b96c63a105231b91471a30a7d36f7bf37a7b",
+          "branchName": "cli-output-comprehensibility",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "c2302dc66/summary.txt",
+              "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+              "description": "受审提交的 Linux 构建、lint、自动化测试、Neovim 和模型校验；同目录有原始日志。"
+            },
+            {
+              "path": "c2302dc66/probes.log",
+              "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+              "description": "首轮复现目录副本上的真实 CLI 结果及含空格的双项目强制更新隔离；同目录 probes.py 可重放。"
+            },
+            {
+              "path": "c2302dc66/replay.log",
+              "commit": "c2302dc6624cfbee4297b3cfe0eba2247e7ab13a",
+              "description": "比对 G7 原样本使用的查询输出，未重跑模型；原始结果见 g7/。"
+            }
+          ],
+          "gaps": [
+            "仅在 Linux 主机运行，未直接在原生 macOS、Windows 执行。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "复核第 1 轮整项审查后的 R1–R5 及相邻回归",
+          "basis": "对照首轮受审提交及其意见，核对统一诊断、递归值及扩展选择范围、删除分析完整性、原文字段行差异、层级导航及 snapshot、归档待办编号和 update 写入边界。用户已确认 update 只允许当前项目，setup 不受限制。只选核心字段（含启用项列表 extensions）不得读取扩展声明；snapshot 的全深度是内部投影，公开 outline 参数仍按非整数非法处理，用模型实际最大深度对照。独立判断风险、证据是否足够及其他先前结论是否仍适用。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "独立核对受审提交 c2302dc6624cfbee4297b3cfe0eba2247e7ab13a、当前 Change Plan、Expected Model、提交实现及调用方，并与委派 1 的 93ec850b49e30845b44d6367d7b30f3f71db8a2f 对照。本轮原始边界样本大部分已修正；R2 仍有一处可复现的相邻范围回归，不影响数据值，但影响诊断解释。\n\nR1（tasks.md / Required Corrections；cli / 统一结果与诊断通道、诊断与下一步行动）：首轮的四种失败均不再复现。真实 CLI 在循环扩展值时给出单个可解析结果、含字段和所在行的 CONFIG_EXTENSION_VALUE_UNREPRESENTABLE；全量查询可保留独立值，显式选损坏分支失败，选兄弟字段成功，config check 标记配置无效而不输出循环值。源头区分可表示值（src/core/project-config.ts:88–150, 472–498），最后序列化还受保护（src/utils/output.ts:65–86）。扩展声明与 Candidate 标签警告进 diagnostics、stderr 为空，原本可用的 hook/状态值保留；语法错误与非标量 baseline 可在 Candidate 状态识别（src/core/hooks/manifest.ts:75–88；src/core/model/frontmatter.ts:84–99；src/core/candidate/workspace.ts:233–253）。工具工作面解析沿同一受管入口并按文件、位置消重（src/core/shared/artifact-ownership.ts:7–32；src/utils/output.ts:150–156）；聚焦测试覆盖真实 update。重放坏项目配置只给一条原始 CONFIG_UNREADABLE，无首轮的派生阻停重复（src/core/project-config.ts:501–527；src/cli/index.ts:331–345）。真实 `config path --scope --json` 和叶级 `--select --json` 都返回指向缺值选项的 INVALID_ARGUMENT（src/cli/index.ts:273–318）。\n\nR2（tasks.md / Required Corrections，proposal.md / 配置与指导输出；config-command / Business Logic、Edge Cases and Exception Handling；extension-mechanism / Business Logic）：首轮同名扩展误报拼写的具体缺陷已修正。冲突命名空间无值，全量有真实冲突，显式选择失败并以 cause 连接 EXTENSION_IDENTITY_CONFLICT；同组检查继续汇总（src/core/hooks/manifest.ts:111–147；src/core/project-config.ts:354–364, 465–498；src/commands/config.ts:140–158）。只选核心字段（含 `extensions` 与 `context`）确实不读取扩展声明：入口不启用发现（src/commands/config.ts:99–104；src/core/project-config.ts:465–470），含坏声明的夹具仍返回配置的启用项，无由发现而来的诊断。\n但混合选择有新回归。config-command 一方面规定「只输出影响所选字段的诊断」，另一方面规定 `extensions` 是配置的启用项列表；选这个列表并不验证声明，也不剔除启用的无效引用。隔离夹具中有独立的 `Valid.setting: true`、重复身份 Duplicate 和声明 `hooks: []` 的 Broken。`config project --select Valid.setting --json` 正确只给 CONFIG_ISSUES_OMITTED。加 `--select extensions` 后，仍成功、返回相同的 Valid.setting 及原启用项，却把两个无关的 EXTENSION_MANIFEST_INVALID 和 EXTENSION_IDENTITY_CONFLICT 提升为顶层 warning（probe-adjacent.log 的 discovery 行）。原因是 src/core/project-config.ts:491–496 的 `select.includes('extensions')` 无条件匹配所有已发现的声明问题；一般的 YAML 列表条目本身错误仍可按 475–477 行影响列表，两者应区分。如果把 `extensions` 解读成扩展健康投影，这些警告才都相关，但实际数据不是该投影；此读法也无法解释为何单独选同一字段不验证声明。相反，在全量查询中可明确定位省略了配置值的 Duplicate 时，诊断由同一段代码输出而无 `affects`，文本也无影响摘要（cli / 统一结果与诊断通道，src/utils/output.ts:86–96）；可在同一范围归属机制中补齐。现有 test/integration/hooks-command.test.ts:222–245 分别覆盖冲突、正常扩展值与核心列表，但混合请求的退化仍能全数通过。建议只把确实影响请求路径的发现诊断直送，其余汇聚为省略数量；用一个混合选择回归锁定既报告所选扩展的问题、又不展开独立声明问题的边界。\n\nR3（tasks.md / Required Corrections；arch-plan-remove / Business Logic、Edge Cases and Exception Handling；cli / 统一结果与诊断通道；expected-command / Business Logic；hierarchical-elements / Key Acceptance Cases；arch-outline、arch-snapshot / Business Logic）：首轮漏标部分删除计划已修。对同一跳过 MODIFIED 的夹具，JSON `analysis.complete:false` 与 reason 同时出现，文本首行已提示，仍返回 44 项可计算的依赖（src/commands/arch/plan-remove.ts:125–163, 182–195；src/core/change-compiler.ts:430–444, 495–502）。不可构造目标时不给计划；如仅 proposal 不可读，或操作都应用但目标仍有删除造成的悬空依赖，保持已具备的计划和非零退出，不把模型无效等同于分析不完整：合同明确「已有可计算的计划不证明模型有效」，测试覆盖这些分界（test/commands/arch-plan-remove.test.ts:187–235, 254–295）。同一单行 Authored View 夹具逐字得到 `-title: A title` 与 `+title: A title  `，后者有两个原始末空格；字段由原字符串作行差，Section 也共用分行比较（src/commands/expected.ts:138–180）。首轮 children 合同冲突由 Semantic Delta 修正，而未恢复已退役字段（hierarchical-elements / Key Acceptance Cases；src/commands/arch/outline.ts:134–149）。我按样本模型实际最大深度 9 逐字对照三种格式、校验前序 parent/depth，且 `--definition-depth all` 公共参数仍被拒绝；`snapshot` 复用内部全深度 Outline（src/commands/arch/snapshot.ts:3–9），符合本轮已明确的要求，不需要新增公开选项。\n\nR4（tasks.md / Required Corrections；proposal.md / 工作流状态输出；cli / 统一结果与诊断通道；change-archive / Business Logic、Key Acceptance Cases）：复测只有 R1 待办和 G1、R1 同时待办两种正常归档，均在 CONFIRMATION_REQUIRED 具体列出编号，没有写入。实现复用两组计数和 pendingIds（src/core/archive.ts:313–321, 324–353；src/utils/task-progress.ts:114–122），保留确认门禁和放弃模式独立输出。test/integration/archive-workflow.test.ts:76–108 锁住同一 R1 在状态、列表、普通归档与放弃归档可见。\n\nR5（tasks.md / Required Corrections；proposal.md / 统一输出约定；design.md / 总体结构；Record / update-current-project；cli / 统一结果与诊断通道、Key Acceptance Cases）：首轮歧义由用户确认成新的明确要求，已实施，不是放松项目根检查。显式输入规范化后不等于 CWD 就在执行前拒绝，真正刷新只传 CWD（src/cli/index.ts:75–79, 119–132）；帮助和迁移示例一致（docs/cli.md:142–175）。在含空格的 A/B 上从 A 给 B 的绝对/相对路径，两边和全局配置均保持字节及 mtime；省略路径、`.`、A 的绝对路径分别修复 A 中缺失的受管文件，B 不变，setup 仍从外部指定 A、B。项目外指定有效 B 也正确报 PROJECT_ROOT_NOT_FOUND。保留了原有受管文件识别/退役边界，未观察到跨项目写入。\n\n证据边界：Linux 上独立通过 12 个聚焦测试文件（666 项通过，2 项 Windows 用例跳过）、两种模型校验及隔离 CLI 探测（本委派 `replayed-probes.log`、`probe-adjacent.log`）。首次原样把 TMPDIR 改到提交仓库下，非 Git 归档夹具因继承父 Git 仓库失去前提并失败；第二次设置 GIT_CEILING_DIRECTORIES 隔离同一临时根后通过，不能将首次夹具问题归为实现失败。已核对同提交在 c2302dc66/ 的 build/lint/全量 Vitest/Neovim 日志；这些全量检查未独立重跑，macOS 与 Windows 未原生执行。G7 附件只比较原样本所读的查询结果，并未重跑模型；首轮的行为结论仍只对应原样本，不推断普遍的耗时、token 或跨平台结果。",
+          "recommendation": "R1、R3、R4、R5 的原始问题可关闭；R2 的原始同名冲突已修，但暂不关闭诊断范围承诺。先修正混合字段选择时的归属过滤，并用同一 CLI 夹具针对核验；无需重开删除计划、归档或 update 设计，也不建议为快照增加公开全深度参数。保留跨平台实证缺口，不把 Linux 结果充作原生 Windows/macOS 验证。",
+          "subject": "复核第 1 轮整项审查后的 R1–R5 及相邻回归"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "整项审查、复审和原始场景重放已覆盖主要风险；最后的范围修正只影响配置诊断筛选和影响提示，已由组合回归及全量测试验证。没有需要另启优化才能解决的具体问题，避免在跨命令迁移后扩大改动范围。"
+  }
+}

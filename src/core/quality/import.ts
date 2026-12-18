@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { originalProjectRoot } from '../exchange.js';
-import { checkImplementation, readContext, verify } from './assignments.js';
+import { statIfPresent } from '../archive-paths.js';
+import { checkImplementation, readContext, requireBaseline, verify, viaExchange } from './assignments.js';
 import { requireAncestor, resolveCommit } from './baseline.js';
 import { optDelivery, reviewDelivery, type Role } from './command-schema.js';
 import { deliveries, QualityEngineError, transactQualityRecord } from './engine.js';
@@ -9,10 +10,10 @@ import { parse, readJson } from './input.js';
 
 export async function importOpinion(root: string, dir: string, role: Role, id: number) {
   await transactQualityRecord(dir, async record => {
-    if (!record.baseline) throw new Error('Missing Change baseline. Run xirang quality baseline first.');
-    await checkImplementation(root, record.baseline);
-    const projectRoot = await originalProjectRoot(root, dir);
+    await checkImplementation(root, requireBaseline(record));
+    const projectRoot = await viaExchange(() => originalProjectRoot(root, dir));
     const { context, deliveryPath } = await readContext(projectRoot, path.basename(dir), id, role, root);
+    if (!await statIfPresent(deliveryPath)) throw new QualityEngineError('DELIVERY_MISSING', `Missing delivery file: ${deliveryPath}`);
     const raw = await readJson(deliveryPath);
     const previous = deliveries(record).find(item => item.context.assignmentId === id);
     if (previous) {
@@ -43,8 +44,7 @@ export async function importOpinion(root: string, dir: string, role: Role, id: n
 
 export async function skipOpt(root: string, dir: string, reason: string) {
   await transactQualityRecord(dir, async record => {
-    if (!record.baseline) throw new Error('Missing Change baseline. Run xirang quality baseline first.');
-    await checkImplementation(root, record.baseline);
+    await checkImplementation(root, requireBaseline(record));
     if (record.opt?.disposition === 'delivered') throw new QualityEngineError('OPT_ALREADY_DELIVERED', 'Cannot replace imported Opt deliveries.');
     if (record.opt?.reason === reason) return record;
     return { ...record, opt: { disposition: 'not_performed', reason } };

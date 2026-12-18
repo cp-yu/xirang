@@ -1,9 +1,11 @@
-import { ArtifactError, formatSourceLocation, repairSuffix } from '../core/artifact-repair.js';
+import { CliError } from '../utils/diagnostic-registry.js';
+import { ArtifactError } from '../core/artifact-repair.js';
 import type { Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
-import { describeError, diagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
-import { PARTITIONS } from '../core/model/types.js';
-import { hookOutputText, readOutputHook } from '../core/hooks/load.js';
+import { describeError, reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
+import type { ChangeDiffEntry } from '../core/semantic-diff.js';
+import { PARTITIONS, relationshipLabel, type Relationship, type Section } from '../core/model/types.js';
+import { readOutputHook } from '../core/hooks/load.js';
 import {
   getCandidateStatus,
   initializeCandidate,
@@ -11,7 +13,6 @@ import {
   type CandidateStatus,
 } from '../core/candidate/workspace.js';
 import {
-  candidateIssuePath,
   validateCandidate,
   type CandidateValidationResult,
 } from '../core/candidate/validator.js';
@@ -22,62 +23,56 @@ import {
 
 function baselineFromOptions(options: { from?: string; fromPath?: string }): CandidateBaselineInput {
   if (options.fromPath && options.from) {
-    throw new Error('Use either --from <current|clean> or --from-path <path>, not both.');
+    throw new CliError('INVALID_ARGUMENT', 'Use either --from <current|clean> or --from-path <path>, not both.');
   }
   if (options.fromPath) return { kind: 'path', path: options.fromPath };
   if (options.from === 'current' || options.from === 'clean') return { kind: options.from };
-  if (options.from) throw new Error('--from must be "current" or "clean".');
-  throw new Error('Candidate init requires --from <current|clean> or --from-path <path>.');
+  if (options.from) throw new CliError('INVALID_ARGUMENT', '--from must be "current" or "clean".');
+  throw new CliError('INVALID_ARGUMENT', 'Candidate init requires --from <current|clean> or --from-path <path>.');
 }
 
-function baselineLabel(status: CandidateStatus): string {
-  const baseline = status.active && status.baseline;
-  if (!baseline) return 'unknown';
-  return baseline.kind === 'path' ? 'path: ' + baseline.reference : baseline.kind;
-}
-
-export function formatCandidateStatus(status: CandidateStatus): string {
-  if (!status.active) {
-    return [
-      'No active Candidate.',
-      status.guidance.init,
-      `History: ${status.history.count} build(s), ${status.history.bytes} byte(s)`,
-    ].join('\n');
-  }
-  const ready = Object.values(status.readiness).every(Boolean);
-  return [
-    `Candidate: active (${baselineLabel(status)} baseline)`,
-    ...PARTITIONS.map(partition => `${partition}: ${status.inventory.partitions[partition].length} file(s)`),
-    ...PARTITIONS.flatMap(partition => status.inventory.partitions[partition]),
-    `Candidate bytes: ${status.inventory.bytes}`,
-    `History: ${status.history.count} build(s), ${status.history.bytes} byte(s)`,
-    `Validation readiness: ${ready ? 'ready' : 'incomplete'}`,
-    `Resume: ${status.guidance.resume}`,
-    `Restart: ${status.guidance.restart}`,
-  ].join('\n');
-}
-
-function printStatus(status: CandidateStatus): void {
-  console.log(formatCandidateStatus(status));
-}
-
-export function formatCandidateValidation(result: CandidateValidationResult): string {
-  const lines = [
-    `Candidate validation: ${result.valid ? 'valid' : 'invalid'}`,
-    ...PARTITIONS.map(partition => `${partition}: ${result.inventory.partitions[partition].length} file(s)`),
-    ...result.inventory.files,
-    `Candidate bytes: ${result.inventory.bytes}`,
-    `Formal comparison baseline: ${result.comparison.baseline === 'formal' ? 'available' : result.comparison.baseline}`,
-    ...(result.comparison.diff === 'available'
-      ? [`Formal diff entries: ${result.diff!.summary.total}`, stringifyYaml(result.diff!.entries, { lineWidth: 0 }).trimEnd()]
-      : [`Formal diff: unavailable (formal model ${result.comparison.baseline})`]),
+function statusData(status: CandidateStatus, details: boolean) {
+  const { active, baseline, inventory, history, readiness } = status;
+  const missing = [
+    ...(!readiness.metadata ? ['candidate.yaml'] : []),
+    ...(!readiness.build ? ['build.md'] : []),
+    ...PARTITIONS.filter(name => !readiness[name]),
   ];
-  if (result.reviewDigest) lines.push(`Review digest: ${result.reviewDigest}`);
-  for (const item of result.diagnostics) {
-    const location = item.location ? ':' + formatSourceLocation(item.location) : item.line ? ':' + item.line : '';
-    lines.push(`${item.level} ${item.code} ${candidateIssuePath(item)}${location} ${item.message}${repairSuffix(item)}`);
+  return {
+    active,
+    ...(active && {
+      baseline,
+      completeness: { status: missing.length ? 'incomplete' : 'complete', missing },
+      counts: Object.fromEntries(PARTITIONS.map(name => [name, inventory.partitions[name].length])),
+      validation: 'not-run',
+    }),
+    ...(details && { inventory, history, nextSteps: status.guidance }),
+  };
+}
+
+/** Preserve the actual comparison, not the compiler's internal keys, fingerprints or duplicated child bodies. */
+function comparisonEntry({ kind, identity, operation, before, after, children }: ChangeDiffEntry) {
+  if (kind === 'relationship') return { entity: kind, operation, ...((after ?? before) as Relationship) };
+  const content = (value: unknown) => {
+    if (kind !== 'section' || !value) return value;
+    const { name, body, acceptanceCases } = value as Section;
+    return { title: name, body, acceptanceCases: acceptanceCases.map(item => ({ title: item.name, body: item.body })) };
+  };
+  const position = children?.find(item => item.kind === 'property' && item.identity === `${identity}.position`);
+  return { entity: kind, identity, operation, before: content(before), target: content(after),
+    ...(position && { position: { before: position.before, target: position.after } }) };
+}
+
+function validationData(result: CandidateValidationResult, details: boolean) {
+  const { valid, reviewDigest, inventory, comparison, diff, diagnostics } = result;
+  if (!valid) {
+    const counts = { candidate: 0, formal: 0 };
+    for (const issue of diagnostics) {
+      if (issue.level === 'ERROR') counts[issue.source === 'formal' ? 'formal' : 'candidate']++;
+    }
+    return { valid, counts };
   }
-  return lines.join('\n');
+  return { valid, reviewDigest, ...(details && { inventory, comparison, diff: diff?.entries.map(comparisonEntry) }) };
 }
 
 export function registerCandidateCommand(program: Command): void {
@@ -100,18 +95,10 @@ export function registerCandidateCommand(program: Command): void {
     .option('--json', 'Output structured JSON')
     .option('--details', 'Include inventory and history statistics')
     .action(async (options: { json?: boolean; details?: boolean }) => {
-      let status: CandidateStatus;
-      try {
-        status = await getCandidateStatus(process.cwd());
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'INVALID_CANDIDATE_PATH') throw error;
-        diagnostic(describeError(error), 'INVALID_CANDIDATE_PATH', options.json);
-        setExitCode(1);
-        return;
-      }
-      if (options.details) { if (options.json) resultData(status); else printStatus(status); }
-      else if (options.json) resultData({ active: status.active, ...(status.active ? { baseline: status.baseline } : {}) });
-      else console.log(status.active ? `Candidate: active (${baselineLabel(status)})` : 'No active Candidate.');
+      const data = statusData(await getCandidateStatus(process.cwd()), !!options.details);
+      if (options.json) resultData(data);
+      else console.log(`Candidate: ${data.active ? data.completeness!.status : 'inactive'}\n` +
+        stringifyYaml(data, { aliasDuplicateObjects: false, lineWidth: 0 }).trimEnd());
     });
 
   candidate
@@ -122,11 +109,19 @@ export function registerCandidateCommand(program: Command): void {
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const result = await validateCandidate(process.cwd());
       for (const issue of result.diagnostics) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
-      if (result.valid) {
-        if (options.json) resultData(options.details ? { ...result, diagnostics: undefined } : { reviewDigest: result.reviewDigest });
-        else console.log(options.details ? formatCandidateValidation({ ...result, diagnostics: [] }) : result.reviewDigest);
+      const data = validationData(result, !!options.details);
+      if (options.json) resultData(data);
+      else if (data.valid) {
+        console.log(`valid\nreviewDigest ${data.reviewDigest}`);
+        if (options.details) {
+          const diff = data.diff?.map(entry => 'source' in entry
+            ? { entity: entry.entity, operation: entry.operation, relationship: relationshipLabel(entry) }
+            : entry);
+          console.log(stringifyYaml({ inventory: data.inventory, comparison: data.comparison, diff },
+            { aliasDuplicateObjects: false, lineWidth: 0 }).trimEnd());
+        }
       }
-      if (!result.valid) setExitCode(1);
+      if (!data.valid) setExitCode(1);
     });
 
   candidate
@@ -138,18 +133,23 @@ export function registerCandidateCommand(program: Command): void {
       try {
         // promoteCandidate recovers pending promotions before mutating formal source.
         await requirePromotionWorkspace(process.cwd());
-        const hooks = await readOutputHook(process.cwd(), 'build.after');
+        const deliverGuidance = await readOutputHook(process.cwd(), 'build.after');
         const result = await promoteCandidate(process.cwd(), options.digest);
-        if (options.json) resultData({ historyPath: result.historyPath, hooks, ...(result.record ? { record: result.record } : {}) });
-        else console.log([result.historyPath, hookOutputText(hooks)].filter(Boolean).join('\n'));
+        if (options.json) resultData({ historyPath: result.historyPath, ...(result.record ? { record: result.record } : {}) });
+        else console.log(result.historyPath);
         if (!options.json && result.record) console.log(`Record ${result.record.filename}: ${result.record.status}${result.record.reason ? ` (${result.record.reason})` : ''}`);
+        deliverGuidance();
       } catch (error) {
         const reason = error instanceof ArtifactError ? error.summary : describeError(error);
         const message = `${reason}\nCandidate promotion failed; no active Build Record was removed.`;
         if (error instanceof ArtifactError && error.issues.length) {
           for (const issue of error.issues) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
-          diagnostic(message, 'PROMOTION_FAILED');
-        } else diagnostic(message, (error as NodeJS.ErrnoException).code ?? 'PROMOTION_FAILED');
+          reportDiagnostic({ code: 'PROMOTION_FAILED', message, cause: error.issues[0].code });
+        } else {
+          const detail = error as NodeJS.ErrnoException;
+          reportDiagnostic({ code: detail.syscall ? 'FILESYSTEM_ERROR' : detail.code ?? 'PROMOTION_FAILED',
+            level: 'error', message, path: detail.path });
+        }
         setExitCode(1);
       }
     });

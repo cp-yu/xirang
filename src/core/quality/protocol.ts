@@ -39,7 +39,7 @@ export function workspaceUsage(role: Role) {
 
 export function workspaceHelp(role: Role) {
   return [
-    'Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from any directory.',
+    'Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from the original project root or a project checkout root.',
     'Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.',
     role === 'review'
       ? 'For full/group, goals are improvement goal names from proposal.md. Only early-partial uses an independent clean detached checkout and completed implementation goal IDs from tasks.md. The references field lists imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.'

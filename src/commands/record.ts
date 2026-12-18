@@ -1,4 +1,4 @@
-import { reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
+import { describeError, reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
 import { yamlValue } from '../core/yaml-diagnostic.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -7,19 +7,34 @@ import { stringify as stringifyYaml } from 'yaml';
 import type { ArtifactRepair } from '../core/artifact-repair.js';
 import { normalizeLineEndings, readYamlDocument } from '../core/model/frontmatter.js';
 import { recordFormatError } from '../core/record/diagnostics.js';
-import { classifyBaselineDrift } from '../core/record/baseline.js';
+import { classifyBaselineDrift, type BaselineDriftResult, type RecordObjectChange } from '../core/record/baseline.js';
 import { decodeRecord, normalizeRecordPayload, RecordDocumentError } from '../core/record/document.js';
-import { compareStructure, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
+import { compareStructure, relationshipLabel, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
 import { readRecordSemanticContext } from '../core/record/validator.js';
-import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord } from '../core/record/workspace.js';
+import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord, type RecordSemanticContext } from '../core/record/workspace.js';
+import type { DesignRecordDocument, DesignRecordPayload, RecordEntry, RecordStructureDiagnostic } from '../core/record/types.js';
 
 type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; details?: boolean; change?: string; digest?: string };
 
+/** Decision Records are formed and revised in Explore, so their blockers belong to that stage. */
+const BLOCKER_OWNER = 'explore';
+
+interface Blocker { code: string; message: string; ids?: string[]; owner: typeof BLOCKER_OWNER }
+
+function invalidArgument(message: string): Error {
+  return Object.assign(new Error(message), { code: 'INVALID_ARGUMENT' });
+}
+
 async function readInput(from?: string): Promise<Buffer> {
   if (from !== undefined) {
-    const stat = await fs.lstat(path.resolve(from));
-    if (!stat.isFile() || stat.isSymbolicLink()) throw Object.assign(new Error('Input must be a non-symlink regular file'), { code: 'INVALID_INPUT_PATH' });
-    return fs.readFile(from);
+    const resolved = path.resolve(from);
+    try {
+      const stat = await fs.lstat(resolved);
+      if (stat.isFile() && !stat.isSymbolicLink()) return await fs.readFile(resolved);
+    } catch (error) {
+      throw Object.assign(new Error(`Cannot read Record input: ${describeError(error)}`), { code: 'INVALID_INPUT_PATH', path: resolved });
+    }
+    throw Object.assign(new Error('Input must be a non-symlink regular file'), { code: 'INVALID_INPUT_PATH', path: resolved });
   }
   if (isJsonOutput() && process.stdin.isTTY) throw Object.assign(new Error('Supply the Record using --from <path> or a pipe.'), { code: 'INVALID_INPUT' });
   const chunks: Buffer[] = [];
@@ -42,35 +57,178 @@ async function withInput<T>(kind: 'create' | 'update', from: string | undefined,
   }
 }
 
-async function currentState(root: string, filename: string) {
-  const record = await showRecord(root, filename);
-  const context = await readRecordSemanticContext(root);
-  const drift = classifyBaselineDrift(record.document.metadata.semanticModelFingerprint, context.semanticModelFingerprint, record.document.baseline, context.model, record.document.payload);
-  return { record, context, drift };
+function classifyRecord(document: DesignRecordDocument, context: RecordSemanticContext): BaselineDriftResult {
+  return classifyBaselineDrift(document.metadata.semanticModelFingerprint, context.semanticModelFingerprint, document.baseline, context.model, document.payload);
 }
 
-async function execute(options: Options, action: () => Promise<unknown>): Promise<void> {
+function objectLabel(change: RecordObjectChange): string | undefined {
+  if ('identity' in change) return change.identity;
+  return 'source' in change ? relationshipLabel(change) : undefined;
+}
+
+function objectText(change: RecordObjectChange): string {
+  const label = objectLabel(change);
+  const fields = change.fields?.length ? ` (${change.fields.join(', ')})` : '';
+  return `${change.how} ${change.entity}${label ? ' ' + label : ''}${fields}`;
+}
+
+function statusData(filename: string, drift: BaselineDriftResult, details: boolean) {
+  return {
+    filename, drift: drift.status, blocking: drift.status === 'relevant',
+    changed: {
+      related: drift.related,
+      reached: {
+        count: drift.reached.changes.length,
+        ...(!drift.reached.complete ? { complete: false as const } : {}),
+        ...(details ? { objects: drift.reached.changes } : {}),
+      },
+    },
+  };
+}
+
+function statusText(data: ReturnType<typeof statusData>): string {
+  const lines = [`${data.filename}: drift: ${data.drift}, blocking: ${data.blocking}`, 'changed:'];
+  lines.push(data.changed.related.length ? '  related:' : '  related: []');
+  lines.push(...data.changed.related.map(change => `    ${objectText(change)}`));
+  const { reached } = data.changed;
+  lines.push(`  reached: count: ${reached.count}${reached.complete === false ? ' (complete: false; legacy baseline)' : ''}`);
+  if (reached.objects) {
+    lines.push(reached.objects.length ? '    objects:' : '    objects: []');
+    lines.push(...reached.objects.map(change => `      ${objectText(change)}`));
+  }
+  return lines.join('\n');
+}
+
+function entryCounts(entries: RecordEntry[]): Record<RecordEntry['decision'], number> {
+  const counts = { accepted: 0, excluded: 0, pending: 0 };
+  for (const entry of entries) counts[entry.decision]++;
+  return counts;
+}
+
+function listData(records: Awaited<ReturnType<typeof listRecords>>) {
+  return { records: records.map(({ path: file, document }) => ({
+    filename: path.posix.basename(file),
+    context: document.payload.context,
+    binding: document.metadata.change ? { state: 'bound', change: document.metadata.change } : { state: 'unbound' },
+    entries: entryCounts(document.payload.entries),
+  })) };
+}
+
+function listText(data: ReturnType<typeof listData>): string {
+  if (!data.records.length) return 'no records';
+  return data.records.map(({ filename, context, binding, entries }) => [
+    filename, context, binding.state === 'bound' ? `bound:${binding.change}` : 'unbound',
+    `accepted ${entries.accepted}, excluded ${entries.excluded}, pending ${entries.pending}`,
+  ].join('  ')).join('\n');
+}
+
+type ValidateData = {
+  filename: string; valid: boolean;
+  checks: { format: 'passed' | 'failed'; structure: 'passed' | 'failed' | 'not-run'; drift: BaselineDriftResult['status'] | 'not-run' };
+  blockers?: Blocker[]; derived?: ReturnType<typeof compareStructure>;
+};
+
+function validateText(data: ValidateData): string {
+  const lines = [`${data.filename}: ${data.valid ? 'valid' : 'invalid'}`, 'checks:', ...Object.entries(data.checks).map(([name, result]) => `  ${name}: ${result}`)];
+  if (data.blockers) lines.push(yamlText({ blockers: data.blockers }));
+  if (data.derived) lines.push(yamlText({ derived: data.derived }));
+  return lines.join('\n');
+}
+
+function structureBlockers(issues: RecordStructureDiagnostic[]): Blocker[] {
+  return issues.map(item => ({
+    code: item.code, message: `${item.field}: ${item.message}`,
+    ids: ['identity' in item ? item.identity : relationshipLabel(item.relationship)], owner: BLOCKER_OWNER,
+  }));
+}
+
+function driftBlocker(drift: BaselineDriftResult): Blocker {
+  const ids = drift.related.map(objectLabel).filter((id): id is string => id !== undefined);
+  return { code: 'RELEVANT_DRIFT', message: 'Objects in the Record’s related scope changed since it was saved', ...(ids.length ? { ids } : {}), owner: BLOCKER_OWNER };
+}
+
+function reportFailure(error: unknown, filename?: string): void {
+  const issue = error as (NodeJS.ErrnoException & { file?: string; line?: number; repair?: ArtifactRepair }) | undefined;
+  const code = issue?.syscall ? 'RECORD_IO_ERROR' : issue?.code ?? 'INTERNAL_ERROR';
+  const message = describeError(error);
+  const file = issue?.file ?? issue?.path;
+  const ref = filename ?? (file && path.basename(file));
+  const scope = ref === undefined ? undefined : { kind: 'record', ref, file, line: issue?.line };
+  if (error instanceof RecordStructureError) {
+    reportDiagnostic({ code, message: `Record structure has ${error.diagnostics.length} invalid reference${error.diagnostics.length === 1 ? '' : 's'}`, scope });
+    for (const item of error.diagnostics) {
+      const label = 'identity' in item ? item.identity : relationshipLabel(item.relationship);
+      reportDiagnostic({ ...item, message: `${label} ${item.field}: ${item.message}`, scope, cause: code });
+    }
+    return;
+  }
+  reportDiagnostic({ code, message, scope, level: 'error', repair: issue?.repair });
+}
+
+function yamlText(value: unknown): string {
+  return stringifyYaml(value, { aliasDuplicateObjects: false, lineWidth: 0 }).trimEnd();
+}
+
+async function execute<T>(options: Options, filename: string | undefined, action: () => Promise<T>, text?: (result: NonNullable<T>) => string | undefined): Promise<void> {
   try {
     const result = await action();
-    if (result !== undefined) {
-      if (options.json) resultData(result);
-      else console.log(stringifyYaml(result, { lineWidth: 0 }).trimEnd());
+    if (result === undefined || result === null) return;
+    if (options.json) resultData(result);
+    else {
+      const rendered = text ? text(result) : yamlText(result);
+      if (rendered) console.log(rendered);
     }
   } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'RECORD_COMMAND_FAILED';
-    const message = error instanceof Error ? error.message : String(error);
-    const diagnostics = error instanceof RecordStructureError ? error.diagnostics : undefined;
-    const repair = (error as { repair?: ArtifactRepair })?.repair;
-    reportDiagnostic({ code, message, repair });
-    for (const issue of diagnostics ?? []) reportDiagnostic(issue);
+    reportFailure(error, filename);
     setExitCode(1);
   }
+}
+
+async function validateRecord(filename: string, details: boolean): Promise<ValidateData> {
+  const root = process.cwd();
+  let record;
+  try { record = await showRecord(root, filename); }
+  catch (error) {
+    if (!(error instanceof RecordDocumentError)) throw error;
+    // The call reports the located format problem with its repair guidance; the check result states what could not be run.
+    reportFailure(error, filename);
+    setExitCode(1);
+    return {
+      filename, valid: false, checks: { format: 'failed', structure: 'not-run', drift: 'not-run' },
+      blockers: [{ code: error.code, message: 'Record format could not be read', owner: BLOCKER_OWNER }],
+    };
+  }
+  const context = await readRecordSemanticContext(root);
+  const drift = classifyRecord(record.document, context);
+  const issues = validateRecordStructure(record.document.payload.structure, context.model);
+  const blockers: Blocker[] = [
+    ...structureBlockers(issues),
+    ...(drift.status === 'relevant' ? [driftBlocker(drift)] : []),
+  ];
+  const valid = blockers.length === 0;
+  if (!valid) setExitCode(1);
+  return {
+    filename, valid,
+    checks: { format: 'passed', structure: issues.length ? 'failed' : 'passed', drift: drift.status },
+    ...(valid ? {} : { blockers }),
+    ...(details ? { derived: compareStructure(record.document.payload.structure, context.model) } : {}),
+  };
+}
+
+function selectedEntries(filename: string, payload: DesignRecordPayload, requested: string[]) {
+  const selected = [...new Set(requested)];
+  const entries = selected.map(identity => {
+    const entry = payload.entries.find(item => item.identity === identity);
+    if (!entry) throw Object.assign(new Error(`Record entry not found: ${identity}`), { code: 'RECORD_ENTRY_NOT_FOUND' });
+    return entry;
+  });
+  return { filename, partial: true, selected, totalEntries: payload.entries.length, entries };
 }
 
 export function registerRecordCommand(program: Command): void {
   const record = program.command('record').description('Manage Decision Records by filename');
   record.command('create <filename>').option('--from <path>', 'Read complete payload; defaults to stdin').option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, async () => {
+    .action((filename: string, options: Options) => execute(options, filename, async () => {
       await withInput('create', options.from, async input => {
         const payload = normalizeRecordPayload(input);
         const context = await readRecordSemanticContext(process.cwd());
@@ -78,33 +236,25 @@ export function registerRecordCommand(program: Command): void {
       });
     }));
   record.command('list').option('--json', 'Output as JSON')
-    .action((options: Options) => execute(options, async () => ({ records: (await listRecords(process.cwd())).map(r => ({ filename: path.basename(r.path), context: r.document.payload.context, ...(r.document.metadata.change ? { change: r.document.metadata.change } : {}) })) })));
+    .action((options: Options) => execute(options, undefined, async () => listData(await listRecords(process.cwd())), listText));
   record.command('show <filename>').option('--entry <identity>', 'Select complete entries (repeatable)', (value: string, previous: string[]) => [...previous, value], []).option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, async () => {
+    .action((filename: string, options: Options) => execute(options, filename, async () => {
       const r = await showRecord(process.cwd(), filename);
       if (!options.entry?.length) return { filename, ...r.document.payload };
-      const entries = [...new Set(options.entry)].map(identity => {
-        const entry = r.document.payload.entries.find(e => e.identity === identity);
-        if (!entry) throw Object.assign(new Error(`Record entry not found: ${identity}`), { code: 'RECORD_ENTRY_NOT_FOUND' });
-        return entry;
-      });
-      return { filename, entries };
+      return selectedEntries(filename, r.document.payload, options.entry);
     }));
-  record.command('status <filename>').option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, async () => {
-      const current = await currentState(process.cwd(), filename);
-      return { filename, drift: current.drift.status, ...(current.drift.changed.length ? { changed: current.drift.changed } : {}) };
-    }));
+  record.command('status <filename>').option('--details', 'List the changed objects outside the related scope').option('--json', 'Output as JSON')
+    .action((filename: string, options: Options) => execute(options, filename, async () => {
+      const root = process.cwd();
+      const record = await showRecord(root, filename);
+      const drift = classifyRecord(record.document, await readRecordSemanticContext(root));
+      return statusData(filename, drift, options.details === true);
+    }, statusText));
   record.command('validate <filename>').option('--details', 'Include structure comparison').option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, async () => {
-      const { record: r, context, drift } = await currentState(process.cwd(), filename);
-      const diagnostics = validateRecordStructure(r.document.payload.structure, context.model);
-      if (drift.status === 'relevant-drift') diagnostics.push({ severity: 'ERROR', code: 'RELEVANT_DRIFT', message: 'Relevant Semantic Model context changed', identity: filename, field: 'baseline' });
-      if (diagnostics.length) throw new RecordStructureError(diagnostics, 'INVALID_RECORD');
-      if (options.details) return { filename, derived: compareStructure(r.document.payload.structure, context.model) };
-    }));
+    .action((filename: string, options: Options) => execute(options, filename, () => validateRecord(filename, options.details === true),
+      data => data.valid && !options.details ? undefined : validateText(data)));
   record.command('update <filename>').option('--from <path>', 'Read patch; defaults to stdin').option('--diff', 'Return this update’s differences').option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, async () => {
+    .action((filename: string, options: Options) => execute(options, filename, async () => {
       const root = process.cwd();
       await showRecord(root, filename);
       const context = await readRecordSemanticContext(root);
@@ -116,20 +266,20 @@ export function registerRecordCommand(program: Command): void {
     .option('--digest <sha256>', 'Replace only if the original bytes still match this digest')
     .option('--from <path>', 'Read complete Markdown with --digest, otherwise stdin is used for replacement')
     .option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, async () => {
+    .action((filename: string, options: Options) => execute(options, filename, async () => {
       if (options.digest === undefined) {
-        if (options.from !== undefined) throw new Error('--from requires --digest');
+        if (options.from !== undefined) throw invalidArgument('--from requires --digest');
         return readRecordForRepair(process.cwd(), filename);
       }
-      if (!/^[a-f0-9]{64}$/.test(options.digest)) throw new Error('--digest must be a SHA-256 digest');
+      if (!/^[a-f0-9]{64}$/.test(options.digest)) throw invalidArgument('--digest must be a SHA-256 digest');
       const origin = options.from ?? 'stdin';
       const candidate = decodeRecord(await readInput(options.from), origin);
       await repairRecord(process.cwd(), filename, options.digest, candidate, origin);
     }));
   record.command('rename <filename> <new-filename>').option('--json', 'Output as JSON')
-    .action((filename: string, next: string, options: Options) => execute(options, async () => { await renameRecord(process.cwd(), filename, next); }));
+    .action((filename: string, next: string, options: Options) => execute(options, filename, async () => { await renameRecord(process.cwd(), filename, next); }));
   record.command('discard <filename>').option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, () => discardRecord(process.cwd(), filename)));
+    .action((filename: string, options: Options) => execute(options, filename, () => discardRecord(process.cwd(), filename)));
   record.command('bind <filename>').requiredOption('--change <name>', 'Explicit active Change').option('--json', 'Output as JSON')
-    .action((filename: string, options: Options) => execute(options, () => bindRecord(process.cwd(), filename, options.change!)));
+    .action((filename: string, options: Options) => execute(options, filename, () => bindRecord(process.cwd(), filename, options.change!)));
 }

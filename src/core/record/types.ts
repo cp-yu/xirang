@@ -85,6 +85,8 @@ export interface RecordPatch {
 export interface RelevantSemanticModelBaseline {
   modelState: 'absent' | 'present';
   objects: Record<string, unknown>;
+  /** Field digests for model objects outside the related scope. Old baselines omit this evidence. */
+  reached?: Record<string, Record<string, string>>;
 }
 
 export interface DesignRecordMetadata {
@@ -139,10 +141,8 @@ export interface RecordSummary {
   relationshipKinds: number;
 }
 
-export interface RecordStructureDiagnostic {
-  severity: 'ERROR';
+export type RecordStructureDiagnostic = ({ identity: string } | { relationship: Omit<RecordRelationship, 'removed'> }) & {
   code: string;
   message: string;
-  identity: string;
   field: string;
-}
+};

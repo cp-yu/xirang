@@ -30,7 +30,7 @@ Neovim SHALL 将 Delta 源文件对应的模型内容呈现为左右两栏：左
 
 用户 SHALL 能从审阅条目跳转至对应的真实 Change 源文件编辑。Change 源文件保存或当前 Semantic Model 变化后，Neovim SHALL 自动重新取得审阅投影并更新文件列表与对比内容。通过右侧 Expected Semantic Model 保存成功后，Neovim SHALL 在现有审阅 tab 内刷新投影，并保留当前 Delta 源文件、焦点窗格、左右光标与视口位置、列表展开状态及宽度；重新呈现后的光标位置 SHALL 限制在有效范围内。跳转目标是真实 Delta 或 Plan 文件。较早开始的异步投影不得覆盖较新的结果。
 
-保存右侧完整目标时，CLI 将受支持的 definition 和 Contract Section 修改写回对应 Delta；新增、修改、删除分别表达为 ADDED、MODIFIED、REMOVED，改名为旧标题移除和新标题新增。写回成功无需 data；存在 `data.ignoredChanges` 时在 status bar 报告忽略字段。
+保存右侧完整目标时，CLI 将受支持的 definition 和 Contract Section 修改写回对应 Delta；新增、修改、删除分别表达为 ADDED、MODIFIED、REMOVED，改名为旧标题移除和新标题新增。写回成功时读取 `data.ignored`，非空时在 status bar 逐项报告被忽略的字段或源文件编辑。
 
 ### Section: Edge Cases and Exception Handling
 

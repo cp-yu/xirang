@@ -41,11 +41,11 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 **合并。** 同一 hook 点的内容 SHALL 先按 `extensions` 的列表顺序拼接各扩展的知识文件，再追加项目 `hooks` 中的内联内容；每段前加来源标题 `**Additional guidance from \`<source>\`:**`，`<source>` 为扩展名或 `project hooks`。内容只追加到内置指导之后，不替换内置指导；Philosophy 中不属于默认值的事项（已确认意图、用户授权、门禁、协议格式、角色写入边界与关键路径保证的可信证据）不因注入内容改变。`.before` 内容从该点起适用；需要先于后续工作完成的动作由注入内容自行写明。
 
-**送达。** 框架 SHALL 在每个显式读取点的登记位置固定生成一行 `Follow the output of \`xirang hooks --read <point>\`.`，不内嵌正文。读取时先验证启用扩展的声明及本点引用；失败非零退出，不输出部分指导，诊断指出 hook 点、扩展、相关路径与原因，并提示 Agent 告知用户。验证通过后按合并顺序输出，合法空点成功返回空。新增、修改与清空内容下次读取即生效，无须 update。随 CLI 输出携带的点只在对应命令成功时，于文本与 JSON 输出的 `hooks` 部分给出该点内容；命令失败或未完成新的状态转换时不给出。用户和 Agent SHALL 可随时通过 `hooks --read` 主动预览所有登记点，包括在实施完成、Candidate 提升、归档前分别读取 `apply.after`、`build.after`、`archive.after`。预览只显示指导，不执行操作或证明操作已完成；用户和 Agent 按约定使用内容，自动交付仍遵循登记时机。
+**送达。** 框架 SHALL 在每个显式读取点的登记位置固定生成一行 `Follow the output of \`xirang hooks --read <point>\`.`，不内嵌正文。读取时先验证启用扩展的声明及本点引用；失败非零退出，不输出部分指导，诊断以 `HOOK_EXTENSION_INVALID` 指出实际出错的扩展、文件与 hook 点（不归咎于被请求的点）及原因，并在 `suggestion` 中提示 Agent 告知用户。验证通过后按合并顺序输出，合法空点成功返回空。`hooks --read` 的文本保持合并后的 Markdown，不含生成标记注释；JSON 的 `data` 为 `{point, delivery, sections}`，`sections` 按合并顺序每项 `{source, kind, content}`，`kind` 为 `extension` 或 `inline`，空点为空列表。新增、修改与清空内容下次读取即生效，无须 update。随 CLI 输出携带的点只在对应命令成功时给出该点内容：JSON 置于结果顶层的 `guidance`，每项注明所属点与各来源内容，不放入 `data`；文本在命令结果之后以分隔行标明以下为追加指导、不属于命令结果。命令失败或未完成新的状态转换时不给出。用户和 Agent SHALL 可随时通过 `hooks --read` 主动预览所有登记点，包括在实施完成、Candidate 提升、归档前分别读取 `apply.after`、`build.after`、`archive.after`。预览只显示指导，不执行操作或证明操作已完成；用户和 Agent 按约定使用内容，自动交付仍遵循登记时机。
 
-**查询与文档。** `xirang hooks` SHALL 列出 hook 表、已启用扩展及各点当前生效的来源。setup/update 由 hook 表生成 `.xirang/hooks.md`：按流程顺序列出各点名称、框架此时保证、送达位置或命令，给出各点先后关系的文字流程（如 `explore.before → explore.self-review.before → explore.after → propose.before → …`），以及 `hooks` 与 `extension.yaml` 的写法示例；静态点表与 CLI 一致，当前生效来源由运行时查询提供。
+**查询与文档。** `xirang hooks` SHALL 列出 hook 表、已启用扩展及各点当前生效的来源：每个点给出 `point`、`when`（触发时机）、`consumer`（读取该点的 skill、reference 或命令）、`delivery`（`read` 或 `output`）与 `additions`（追加内容的来源）；没有追加内容时文本写明仅有内置指导，不留空。文本以带表头的表格呈现全部点。某个已启用扩展无效时，列表仍给出其他来源的点并附该扩展的诊断，以非零退出。setup/update 由 hook 表生成 `.xirang/hooks.md`：按流程顺序列出各点名称、框架此时保证、送达位置或命令，给出各点先后关系的文字流程（如 `explore.before → explore.self-review.before → explore.after → propose.before → …`），以及 `hooks` 与 `extension.yaml` 的写法示例；静态点表与 CLI 一致，当前生效来源由运行时查询提供。
 
-**独立验证。** `xirang extensions check [内置扩展名或项目扩展目录]` SHALL 只读验证扩展：项目扩展始终按目录定位，声明名不作为目录别名；指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容。通过退出 0；失败非零退出并指出扩展、相关路径和原因。 此命令不是 update 的步骤，也不是读取 hook 的前置操作。
+**独立验证。** `xirang extensions check [内置扩展名或项目扩展目录]` SHALL 只读验证扩展：项目扩展始终按目录定位，声明名不作为目录别名；指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容，并与 `config check` 使用同一检查逻辑，一次报出全部问题。通过退出 0，默认文本静默，JSON 的 `data` 为 `{checked}`，每项 `{name, kind, dir, hooks, files}`；未启用任何扩展时为空列表并附 info 诊断 `NO_EXTENSIONS_ENABLED`。失败非零退出，每个问题以 `EXTENSION_MANIFEST_INVALID`、`EXTENSION_HOOK_UNKNOWN`、`EXTENSION_KNOWLEDGE_UNREADABLE` 或 `EXTENSION_IDENTITY_CONFLICT` 指出扩展、相关路径和原因。 此命令不是 update 的步骤，也不是读取 hook 的前置操作。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -53,13 +53,13 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 | 情况 | 结果 |
 |---|---|
-| `xirang hooks --read` 的点不在 hook 表中 | 非零退出并列出有效 hook 点 |
+| `xirang hooks --read` 的点不在 hook 表中 | 非零退出，诊断 `HOOK_POINT_UNKNOWN` 以结构化字段列出有效 hook 点 |
 | 读取一个当前没有内容的合法点 | 输出为空，退出 0 |
 | 同一引用重复、不同引用定位同一声明，或不同目录声明同一 `name` | 报重复身份，指出名称及各冲突引用位置；不按先后取舍、不合并配置或知识、不重复加载。启用集合检查失败；`hooks --read` 非零退出且不给出任何部分指导，项目内联内容也不例外 |
 | `extensions` 列出的内置扩展名未知、项目扩展目录不存在，或 `extension.yaml` 无效 | `config check` 报错并指出扩展与原因；读取受影响的点非零退出，不静默跳过该扩展 |
 | 扩展声明的知识文件不存在或不可读 | 同上，诊断给出文件路径与扩展名 |
 | 某点由空变为有内容或相反 | 指令不变，下次读取返回当前内容 |
-| `candidate promote` 或 `archive` 失败、被拒或只返回既有归档位置 | 输出不含 `hooks` 部分 |
+| `candidate promote` 或 `archive` 失败、被拒或只返回既有归档位置 | 输出不含追加指导（`guidance`） |
 | 放弃归档成功 | 输出含 `archive.after` 内容并注明模式为 abandon，由注入内容决定是否执行 |
 
 ### Section: Key Acceptance Cases
@@ -76,7 +76,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 #### Acceptance Case: 完成后内容只随成功输出
 
-`hooks["archive.after"]` 有交付说明。归档被拒绝或只返回旧位置时没有 `hooks`；新归档成功才交付该说明并注明实际模式。Candidate 提升失败时不交付 `build.after`。
+`hooks["archive.after"]` 有交付说明。归档被拒绝或只返回旧位置时没有 `guidance`；新归档成功才在 `guidance` 中交付该说明，`data` 注明实际模式。Candidate 提升失败时不交付 `build.after`。
 
 #### Acceptance Case: 内容变化无需 update
 
@@ -84,7 +84,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 #### Acceptance Case: 未启用的扩展也可验证
 
-项目未启用 `./demo`。指定该目录检查成功且不启用它；删除其声明的知识文件后再检查，非零退出并指出该路径。不带参数则不检查这个未启用的目录。
+项目未启用 `./demo`。指定该目录检查成功且不启用它，JSON 的 `data.checked` 只含 demo；删除其声明的两个知识文件后再检查，非零退出并同时指出两个路径。不带参数则不检查这个未启用的目录。
 
 #### Acceptance Case: 未知点
 
@@ -113,3 +113,7 @@ Explore 可在自查时要求子 Agent 执行具体检查，Propose 可追加项
 #### Acceptance Case: 同一内置身份的两种路径
 
 Windows 上同时启用 `git` 和指向项目 `.xirang\extensions\git` 的绝对路径，和 POSIX 上使用相应路径一样，报重复 `git`。单独检查该目录，若声明名被改为 `demo`，则报内置身份不符而非加载为项目扩展。
+
+#### Acceptance Case: 按来源拆分读取结果
+
+`extensions: [git]`，项目 `hooks["apply.before"]` 为 ["先读实现边界"]。`xirang hooks --read apply.before --json` 的 `data.sections` 依次为 `{source: "git", kind: "extension"}` 与 `{source: "project hooks", kind: "inline", content: "先读实现边界"}`。`xirang hooks` 中 `apply.before` 的 additions 为 git 与 project hooks，`design.before` 写明仅有内置指导。

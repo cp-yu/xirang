@@ -1,30 +1,38 @@
-import { deriveLocalNames } from '../../core/likec4/local-names.js';
-import type {
-  ElementDeclaration,
-  Section,
-  SemanticModel,
-} from '../../core/model/types.js';
+import type { ElementDeclaration } from '../../core/model/types.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
+import { requireElementIdentities } from './element-lookup.js';
+import { invalidArgument } from './failure.js';
 import { readValidArchitecture } from './reader.js';
 
 export interface ArchQueryOptions {
   contract?: boolean;
 }
 
+export interface QueryContractSection {
+  title: string;
+  body: string;
+  acceptanceCases: Array<{ title: string; body: string }>;
+}
+
+export interface QueryContract {
+  /** The Element Kind requires a Contract. */
+  required: boolean;
+  /** The Element's own unit carries a Contract. */
+  present: boolean;
+  sectionCount: number;
+  /** The Contract body is part of this result. */
+  included: boolean;
+  sections?: QueryContractSection[];
+}
+
 export interface QueryElement extends ElementDeclaration {
-  contract: 'required' | 'optional';
-  hasContract: boolean;
-  sections?: Section[];
+  entity: 'element';
+  contract: QueryContract;
 }
 
 export interface ArchQueryResult {
   elements: Record<string, QueryElement>;
-}
-
-function isDerivedFqn(model: SemanticModel, id: string): boolean {
-  if (!id.includes('.') || model.elements.length === 0) return false;
-  const names = deriveLocalNames(model.elements);
-  return model.elements.some(element => names.pathOf(element.declaration.identity) === id);
+  notIncluded: ['hierarchy', 'relationships', 'references'];
 }
 
 export async function queryArchitecture(
@@ -32,59 +40,79 @@ export async function queryArchitecture(
   elementIds: string[],
   options: ArchQueryOptions = {},
 ): Promise<ArchQueryResult> {
-  const model = await readValidArchitecture(projectRoot);
   const requestedIds = [...new Set(elementIds)].sort(compareCodePoints);
   if (requestedIds.length === 0) {
-    throw new Error('At least one Element identity is required');
+    throw invalidArgument('element-ids', 'At least one Element identity is required');
   }
+
+  const model = await readValidArchitecture(projectRoot, new Set(requestedIds));
+  requireElementIdentities([model], requestedIds);
 
   const modelElements = new Map(
     model.elements.map(element => [element.declaration.identity, element]),
   );
-  for (const identity of requestedIds) {
-    if (modelElements.has(identity)) continue;
-    if (isDerivedFqn(model, identity)) {
-      throw new Error(`Element must use stable identity, not FQN: ${identity}. Use xirang arch search first.`);
-    }
-    throw new Error(`Element not found: ${identity}`);
-  }
-
   const kinds = new Map(model.elementKinds.map(kind => [kind.identity, kind]));
   const elements = Object.fromEntries(requestedIds.map(identity => {
-    const element = modelElements.get(identity)!;
+    const { declaration, sections } = modelElements.get(identity)!;
     const result: QueryElement = {
-      ...element.declaration,
-      contract: kinds.get(element.declaration.kind)?.contract ?? 'optional',
-      hasContract: element.sections.length > 0,
-      ...(options.contract ? { sections: element.sections } : {}),
+      entity: 'element',
+      identity: declaration.identity,
+      kind: declaration.kind,
+      parent: declaration.parent,
+      title: declaration.title,
+      definition: declaration.definition,
+      contract: {
+        required: kinds.get(declaration.kind)?.contract === 'required',
+        present: sections.length > 0,
+        sectionCount: sections.length,
+        included: options.contract === true,
+        ...(options.contract ? {
+          sections: sections.map(section => ({
+            title: section.name,
+            body: section.body,
+            acceptanceCases: section.acceptanceCases.map(item => ({ title: item.name, body: item.body })),
+          })),
+        } : {}),
+      },
     };
     return [identity, result];
   }));
 
-  return { elements };
+  return { elements, notIncluded: ['hierarchy', 'relationships', 'references'] };
+}
+
+function indented(text: string, indentation: string): string[] {
+  return text.split('\n').map(line => (line === '' ? '' : `${indentation}${line}`));
+}
+
+function contractSummary(contract: QueryContract): string {
+  const parts = [
+    contract.required ? 'required' : 'optional',
+    contract.present ? 'present' : 'absent',
+    `${contract.sectionCount} ${contract.sectionCount === 1 ? 'section' : 'sections'}`,
+  ];
+  return parts.join(', ') + (contract.included ? '' : ' (not included; add --contract)');
 }
 
 export function formatArchitectureQueryText(result: ArchQueryResult): string {
   const blocks = Object.values(result.elements).map(element => {
     const lines = [
-      `Element: ${element.identity}`,
-      `Type: ${element.kind}`,
-      `Title: ${element.title}`,
-      `Definition: ${element.definition}`,
-      `Parent: ${element.parent ?? '(none)'}`,
-      `Contract: ${element.contract}${element.hasContract ? '' : ' (absent)'}`,
+      `# element ${element.identity}`,
+      `kind: ${element.kind}`,
+      `parent: ${element.parent ?? '(none)'}`,
+      `title: ${element.title}`,
+      ...(element.definition.includes('\n')
+        ? ['definition:', ...indented(element.definition, '  ')]
+        : [`definition: ${element.definition}`]),
+      `contract: ${contractSummary(element.contract)}`,
     ];
-    const appendBody = (body: string, indentation: string): void => {
-      for (const line of body.split('\n')) lines.push(`${indentation}${line}`);
-    };
-    for (const section of element.sections ?? []) {
-      lines.push(`  Section: ${section.name}`);
-      appendBody(section.body, '    ');
+    for (const section of element.contract.sections ?? []) {
+      lines.push('', `### Section: ${section.title}`, '', ...indented(section.body, ''));
       for (const acceptanceCase of section.acceptanceCases) {
-        lines.push(`    Acceptance Case: ${acceptanceCase.name}`);
-        appendBody(acceptanceCase.body, '      ');
+        lines.push('', `#### Acceptance Case: ${acceptanceCase.title}`, '', ...indented(acceptanceCase.body, ''));
       }
     }
+    lines.push(`not included: ${result.notIncluded.join(', ')} (read them with xirang arch impact)`);
     return lines.join('\n');
   });
   return blocks.join('\n\n');

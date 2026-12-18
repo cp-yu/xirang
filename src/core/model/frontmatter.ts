@@ -1,6 +1,7 @@
 import { yamlValue } from '../yaml-diagnostic.js';
 import { isAlias, isMap, isScalar, parse as parseYaml, parseDocument, visit, type Alias, type LineCounter, type Node } from 'yaml';
-import { reportDiagnostic } from '../../utils/output.js';
+import { reportDiagnostic, reportFileWarningOnce } from '../../utils/output.js';
+import { sourceLocation } from '../artifact-repair.js';
 import type { EntityType, ModelDiagnostic } from './types.js';
 
 export type FrontmatterResult =
@@ -83,12 +84,19 @@ export type YamlWarningSink = (issue: ModelDiagnostic) => void;
 
 // Parser warnings are advisory, not validation issues. Only a secondary read of
 // already inspected bytes should explicitly skip reporting them (sink = null).
-export function readYamlDocument(content: string, path = '', sink: YamlWarningSink | null = issue =>
+export function readYamlDocument(content: string, path = '', sink: ((issue: ModelDiagnostic, offset: number) => void) | null = issue =>
   reportDiagnostic({ ...issue, path, level: 'warning' }), lineCounter?: LineCounter) {
   const doc = parseDocument(content, { logLevel: 'error', lineCounter, prettyErrors: false });
-  for (const { code, message } of doc.warnings) sink?.({ level: 'WARNING', code, path, message });
+  for (const { code, message, pos } of doc.warnings) sink?.({ level: 'WARNING', code, path, message }, pos[0]);
   if (doc.errors.length) throw doc.errors[0];
   return doc;
+}
+
+/** Standalone YAML or a header from a known file, with offsets in the original file. */
+export function readFileYaml(content: string, file: string, source = content, start = 0) {
+  return readYamlDocument(content, file, (issue, offset) => {
+    reportFileWarningOnce({ ...issue, location: sourceLocation(source, start + offset) });
+  }).toJS();
 }
 
 /** Follow splitFrontmatter: the first line starting with --- ends the search, even if malformed. */

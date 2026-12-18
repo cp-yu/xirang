@@ -93,15 +93,13 @@ describe('Contract validation and source locations', () => {
     const unit = 'elements/cases/inventory.md';
     const compiled = await compileChange(project, 'prose', { deltaFiles: new Map([[unit, delta]]) });
     const lineOf = (text: string) => text.split(/\r?\n/).lastIndexOf(marker) + 1;
-    const checks = [compiled.diagnostics.find(issue => issue.code === code)];
+    const repair = { templatePath: expect.any(String) };
+    expect(compiled.diagnostics.find(issue => issue.code === code)).toMatchObject({ line: lineOf(delta), repair });
     for (const args of [['inventory', '--type', 'contract'], ['--contracts']]) {
       const result = await runCLI(['validate', ...args, '--json'], { cwd: project });
       expect(result.exitCode).toBe(1);
       const issues = JSON.parse(result.stdout).diagnostics;
-      checks.push(issues.find((item: { message: string }) => item.message.startsWith('Section "Business Logic":')));
-    }
-    for (const [index, issue] of checks.entries()) {
-      expect.soft(issue).toMatchObject({ line: lineOf(index ? source : delta), repair: { templatePath: expect.any(String) } });
+      expect(issues.find((item: { code: string }) => item.code === code)).toMatchObject({ scope: { line: lineOf(source) }, repair });
     }
   });
 
@@ -112,7 +110,7 @@ describe('Contract validation and source locations', () => {
     const result = await runCLI(['validate', 'inventory', '--type', 'contract', '--json'], { cwd: project });
     const line = files(body)[3][1].split('\n').findIndex(line => line.startsWith('  ### Section:')) + 1;
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      line, message: expect.stringContaining('Section must contain SHALL'),
+      scope: expect.objectContaining({ line }), code: 'SECTION_NO_NORMATIVE_KEYWORD',
       repair: expect.objectContaining({ templatePath: expect.any(String) }),
     }));
   });
@@ -160,9 +158,9 @@ describe('Contract validation and source locations', () => {
       expect(await runCLI(args, { cwd: project })).toMatchObject({ exitCode: 0, stderr: '' });
     }
     const query = await runCLI(['arch', 'query', 'inventory', '--contract', '--json'], { cwd: project });
-    expect(JSON.parse(query.stdout).data.elements.inventory.sections).toMatchObject([
-      { name: 'Stock', acceptanceCases: [{ name: 'Empty stock', body: '' }] },
-      { name: 'Key Acceptance Cases', acceptanceCases: [] },
+    expect(JSON.parse(query.stdout).data.elements.inventory.contract.sections).toMatchObject([
+      { title: 'Stock', acceptanceCases: [{ title: 'Empty stock', body: '' }] },
+      { title: 'Key Acceptance Cases', acceptanceCases: [] },
     ]);
   });
 
@@ -175,7 +173,9 @@ describe('Contract validation and source locations', () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).not.toMatch(/contractFormat|business-specification/);
     }
-    expect(JSON.parse(query.stdout).data.elements.inventory).toMatchObject({ contract: 'required', hasContract: true });
-    expect(text.stdout).toContain('Contract: required');
+    expect(JSON.parse(query.stdout).data.elements.inventory.contract).toEqual({
+      required: true, present: true, sectionCount: 4, included: false,
+    });
+    expect(text.stdout).toMatch(/contract:.*required.*present.*4.*--contract/);
   });
 });

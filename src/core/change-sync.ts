@@ -1,3 +1,4 @@
+import { CliError } from '../utils/diagnostic-registry.js';
 import { ArtifactError } from './artifact-repair.js';
 import { compileChangeDelta } from './change-compiler.js';
 import { readFormalBaseline } from './model/formal-state.js';
@@ -59,9 +60,9 @@ function parseModelTree(files: ReadonlyMap<string, Buffer>) {
 function verifyTargetModel(files: ReadonlyMap<string, Buffer>, fingerprint: string): void {
   const { model, diagnostics } = parseModelTree(files);
   const errors = diagnostics.filter(item => item.level === 'ERROR');
-  if (errors.length) throw new Error(errors.map(item => formatSyncDiagnostic({ ...item, source: 'formal' })).join('\n'));
+  if (errors.length) throw new CliError('SEMANTIC_MODEL_INVALID', errors.map(item => formatSyncDiagnostic({ ...item, source: 'formal' })).join('\n'));
   if (semanticModelFingerprint(model) !== fingerprint) {
-    throw new Error('Formal units do not reconstruct the Expected Semantic Model; verify the Delta and its Section boundaries.');
+    throw new CliError('TARGET_ROUNDTRIP_MISMATCH', 'Formal units do not reconstruct the Expected Semantic Model; verify the Delta and its Section boundaries.');
   }
 }
 
@@ -82,7 +83,7 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
 
   const notation = await new Validator().validateChangeDeltaSpecs(changeDir, { files, allowAlreadyApplied: true });
   if (!notation.valid) {
-    throw new Error(notation.issues.map(issue => `${issue.path}: ${issue.message}`).join('\n'));
+    throw new CliError('INVALID_DELTA', notation.issues.map(issue => `${issue.path}: ${issue.message}`).join('\n'));
   }
   let verifyPaths!: () => Promise<void>;
   const after = await writeMinimal(modelRoot(projectRoot), base, compiled.target, units, check => { verifyPaths = check; });
@@ -103,7 +104,7 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
 
 export async function assertPreparedDelta(changeDir: string, prepared: PreparedChangeSync): Promise<void> {
   if (archiveSnapshotFingerprint(await readDeltaTree(changeDir)) !== prepared.deltaFingerprint) {
-    throw new Error(`Semantic Delta changed after validation at ${changeDir}; verify the Change and retry`);
+    throw new CliError('DELTA_CHANGED', `Semantic Delta changed after validation at ${changeDir}; verify the Change and retry`);
   }
 }
 
@@ -121,7 +122,7 @@ export async function applyPreparedChangeSync(
     postWrite: async () => {
       const installed = await readModelTree(modelRoot(projectRoot));
       if (archiveSnapshotFingerprint(installed) !== prepared.targetFingerprint) {
-        throw new Error('Installed Formal model does not match the prepared target; verify the model paths and retry');
+        throw new CliError('TARGET_ROUNDTRIP_MISMATCH', 'Installed Formal model does not match the prepared target; verify the model paths and retry');
       }
       verifyTargetModel(installed, prepared.targetModelFingerprint);
       await options.postWrite?.();

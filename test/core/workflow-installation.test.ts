@@ -240,8 +240,8 @@ describe('workflow installation planning', () => {
       const result = await runCLI([...command, '--json'], options);
       expect(result).toMatchObject({ exitCode: 0, stderr: '' });
       const diagnostics: { repair?: { templatePath: string } }[] = JSON.parse(result.stdout).diagnostics;
-      const repairs = diagnostics.flatMap(issue => issue.repair ?? []);
-      expect(repairs.map(item => path.basename(item.templatePath))).toEqual(['project.yaml', 'project.yaml', 'project.yaml']);
+      const repairs = diagnostics.flatMap(issue => issue.repair?.templatePath ? [issue.repair.templatePath] : []);
+      expect(repairs.map(file => path.basename(file))).toEqual(['project.yaml']);
       expect(result.stdout).not.toContain('private context');
       expect(await fs.readFile(config, 'utf8')).toBe(original);
       await expect(fs.access(path.join(root, 'config.yaml'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -316,7 +316,8 @@ describe('workflow installation planning', () => {
 
     const check = await runCLI(['config', 'check', '--json'], options);
     expect(check.exitCode).toBe(1);
-    expect(JSON.parse(check.stdout).data).toMatchObject({ path: preferred, ignoredPaths: [fallback], checkable: false });
+    expect(JSON.parse(check.stdout).data).toEqual({ file: { path: preferred, present: true, unusedFiles: [fallback] },
+      valid: false, checkable: false, fields: [] });
     expect(check.stdout).toContain('CONFIG_UNREADABLE');
     expect(check.stdout).toContain('config.yaml');
     const project = await runCLI(['config', 'project', '--select', 'context', '--json'], options);
@@ -833,7 +834,7 @@ describe('workflow installation planning', () => {
       expect(update).toMatchObject({ exitCode: 1, stderr: '' });
       expect(JSON.parse(normalizeOutputPaths(update.stdout, testDir)).diagnostics).toEqual(expect.arrayContaining([
         expect.objectContaining({
-          code: 'COMMAND_ERROR', path: agent, message: expect.stringMatching(/Failed: Codex .*Invalid TOML.*control characters/),
+          code: 'INVALID_TOOL_SETTINGS', scope: expect.objectContaining({ file: agent }), message: expect.stringMatching(/Failed: Codex .*Invalid TOML.*control characters/),
           location: { line: prefix.split('\n').length, column: 20, offset: Buffer.byteLength(prefix + 'model = "unfinished') },
           suggestion: expect.stringMatching(/settings/i),
         }),
@@ -867,7 +868,7 @@ describe('workflow installation planning', () => {
     const blocked = await update();
     expect(blocked).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(normalizeOutputPaths(blocked.stdout, testDir)).diagnostics).toEqual([expect.objectContaining({
-      path: agent, line: prefix.split('\n').length, message: expect.stringContaining('UTF-8'), level: 'error',
+      scope: expect.objectContaining({ file: agent, line: prefix.split('\n').length }), message: expect.stringContaining('UTF-8'), level: 'error',
     })]);
     await expect(fs.readFile(agent)).resolves.toEqual(bad);
     await expect(fs.readFile(legacy, 'utf8')).resolves.toBe(old);

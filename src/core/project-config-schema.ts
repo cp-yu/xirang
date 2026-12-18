@@ -137,3 +137,15 @@ export function isExtensionConfigKey(key: string) {
   const [prefix] = key.split('.');
   return !reservedPrefixes.has(prefix) && !Object.hasOwn(ProjectConfigSchema.shape, prefix) && !(prefix in Object.prototype);
 }
+
+export function configValue(value: unknown, key: string): unknown {
+  for (const part of key.split('.')) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, part)) return undefined;
+    value = (value as Record<string, unknown>)[part];
+  }
+  return value;
+}
+
+export function fieldDefault(key: string): unknown {
+  return key === 'schema' ? 'semantic-model' : configValue(PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, key);
+}

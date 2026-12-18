@@ -33,7 +33,7 @@ CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结�
 
 **发布与复核**
 
-CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。受托者以原始项目根、Change 名和编号运行对应命令，以 `--assignment <id>` 读取。CLI SHALL 从所指实际检出复核身份、角色、基线、提交和适用范围；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但身份必须相同。身份缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。委派的读取不要求受托者先知道实际检出。受审内容与委派目标取自同一提交。
+CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。创建、读取与接续三种调用 SHALL 返回同一结构 `{operation, assignmentId, role, assignment, commit, paths: {context, delivery}, checks, related}`：`operation` 为 `created`（本次新建了该编号）、`opened` 或 `resumed`，使创建的副作用在结果中可见；`checks` 给出 head、checkout、baseline 与 identity 的核对结果，接续时检出含未提交工作则为 `dirty-allowed` 并列出路径；不重复 Context 中已有的绝对路径。受托者以原始项目根、Change 名和编号运行对应命令，以 `--assignment <id>` 读取。CLI SHALL 从所指实际检出复核身份、角色、基线、提交和适用范围；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但身份必须相同。身份缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。委派的读取不要求受托者先知道实际检出。受审内容与委派目标取自同一提交。
 
 **接续 OPT 原委派**
 
@@ -43,11 +43,11 @@ CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignment
 
 **改动路径**
 
-`xirang workspace changed-files "<change>"` SHALL 返回基线 commit 到 HEAD 的已提交改动路径与当前未提交改动路径的并集（仓库相对路径、去重），只返回路径，不返回 diff 内容。路径集可能包含 Change 的 `.quality.json`；Optimizer SHALL 使用 Opt Context 的 `related` 取得既有优化交付，不打开混合 Review 与 OPT 历史的原始 `.quality.json`。上述命令均支持 `--json`，路径集合在 `data` 中整体返回为数组；合法的 `--assign -` 管道负载仍按输入契约读取。未取得必要输入不创建委派。
+`xirang workspace changed-files "<change>"` SHALL 返回基线 commit 到 HEAD 的已提交改动与当前未提交改动的并集（仓库相对路径、去重），不返回 diff 内容。每个文件标明状态：`M`（修改）、`A`（新增）、`D`（已删除）或 `?`（未跟踪），来源 `origin` 为 `committed` 或 `uncommitted`，类别 `category` 按显式路径前缀确定：`.xirang/changes/<change>/` 下为 `change`，`.xirang/model/` 下为 `model`，其余为 `project`。默认文本每行为状态与路径；JSON 的 `data` 为 `{baseCommit, head, files}`，`files` 每项为 `{path, status, origin, category}`，无改动时为空列表。路径集可能包含 Change 的 `.quality.json`；Optimizer SHALL 使用 Opt Context 的 `related` 取得既有优化交付，不打开混合 Review 与 OPT 历史的原始 `.quality.json`。上述命令均支持 `--json`；合法的 `--assign -` 管道负载仍按输入契约读取。未取得必要输入不创建委派。
 
 ### Section: Edge Cases and Exception Handling
 
-非 Git、活动 Change 或必要基线缺失、根或分支不符、基线提交无法解析、Git 调用失败时，CLI SHALL 报告对应原因。缺少基线时提示先记录基线。脏检出列出相关路径。非法选集、任务格式或缺失的引用定位到具体参数、任务或资料。上下文缺损、属于另一 Change 或角色、检出或 HEAD 不符合所选操作时拒绝复核。`--resume` 与创建委派或 Review 不能同时使用。OPT 已有交付文件、已导入或无法确认起点与当前 HEAD 的祖先关系时，均拒绝续做，保留现场。失败不得签发可用委派、改写原上下文或产生正式意见。
+非 Git、活动 Change 或必要基线缺失、根或分支不符、基线提交无法解析、Git 调用失败时，CLI SHALL 报告对应原因。缺少基线时提示先记录基线。脏检出列出相关路径。非法选集、任务格式或缺失的引用定位到具体参数、任务或资料。上下文缺损、属于另一 Change 或角色、检出或 HEAD 不符合所选操作时拒绝复核。`--resume` 与创建委派或 Review 不能同时使用。OPT 已有交付文件、已导入或无法确认起点与当前 HEAD 的祖先关系时，均拒绝续做，保留现场。失败不得签发可用委派、改写原上下文或产生正式意见。失败原因以可区分的诊断 code 给出，至少区分 `HEAD_CHANGED`、`CHECKOUT_DIRTY`、`BASELINE_MISSING`、`EXCHANGE_MISSING`、`ASSIGNMENT_NOT_FOUND` 与 `TASKS_CONTRACT_UNRESOLVED`（任务引用的 Contract 无法解析，须回到 Propose 调和），不以单一泛化 code 概括。
 
 ### Section: Key Acceptance Cases
 
@@ -87,7 +87,7 @@ Change 的 `.quality.json` 同时保存 Review 和 OPT 历史，并出现在 cha
 
 #### Acceptance Case: 改动路径
 
-基线之后提交了 `src/a.ts` 的修改，工作区另有未提交的 `src/b.ts`：`changed-files` 返回 `src/a.ts` 与 `src/b.ts`，不含基线之前已存在且未改动的文件。
+基线之后提交了 `src/a.ts` 的修改，工作区另有未提交的 `src/b.ts`，并删除了已提交的 `src/c.ts`：`changed-files` 返回 `M src/a.ts`（committed）、`M src/b.ts`（uncommitted）与 `D src/c.ts`，不含基线之前已存在且未改动的文件。本 Change 的 `.quality.json` 出现时类别为 `change`。
 
 #### Acceptance Case: 转移来的实现计入累计审查
 
@@ -95,4 +95,8 @@ Change 的 `.quality.json` 同时保存 Review 和 OPT 历史，并出现在 cha
 
 #### Acceptance Case: 路径集合是单个查询结果
 
-已提交与未提交的变动含同一相对路径，另有一条含空格的路径。在 Windows 与 POSIX 上 `changed-files --json` 均一次返回含两个不同路径的 data 数组，无改动时为 []。
+已提交与未提交的变动含同一相对路径，另有一条含空格的路径。在 Windows 与 POSIX 上 `changed-files --json` 均一次返回含两个不同路径的 `data.files`，路径为仓库相对的 POSIX 表示，无改动时 `data.files` 为 []。
+
+#### Acceptance Case: 创建副作用可见
+
+主 Agent 以 `--assign -` 连续两次创建 OPT 委派，两次结果分别为 `operation: created`、`assignmentId` 1 与 2。Optimizer 以 `--assignment 2` 读取时为 `operation: opened`，结构与创建时相同；接续时为 `resumed` 并在 `checks.checkout` 中列出未提交路径。HEAD 已变时读取 Review 委派失败，诊断为 `HEAD_CHANGED`。

@@ -2,4 +2,4 @@ export { loadChangeArtifactsDefinition, parseChangeArtifactsDefinition, type Art
 export { ArtifactGraph } from './graph.js';
 export { detectCompleted } from './state.js';
 export { artifactOutputExists, isGlobPattern, resolveArtifactOutputs } from './outputs.js';
-export { loadChangeContext, formatChangeStatus, type ChangeContext, type ArtifactStatus, type ChangeStatus } from './change-context.js';
+export { loadChangeContext, type ChangeContext } from './change-context.js';

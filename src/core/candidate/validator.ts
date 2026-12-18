@@ -2,7 +2,7 @@ import { artifactRepair, invalidUtf8Line, sourceLocation } from '../artifact-rep
 import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { readFileYaml } from '../model/frontmatter.js';
 import { parseDesignRecord, RecordDocumentError } from '../record/document.js';
 import { recordTargetIssues } from '../record/structure.js';
 import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
@@ -130,10 +130,6 @@ function normalizeDiagnostic(item: ChangeDiagnostic): ChangeDiagnostic {
   if (normalizedPath.startsWith(`${XIRANG_DIR_NAME}/`)) normalizedPath = normalizedPath.slice(XIRANG_DIR_NAME.length + 1);
   if (normalizedPath.startsWith(`${MODEL_DIR_NAME}/`)) normalizedPath = normalizedPath.slice(MODEL_DIR_NAME.length + 1);
   return { ...item, path: normalizedPath };
-}
-
-export function candidateIssuePath(item: ChangeDiagnostic): string {
-  return (item.source ?? 'candidate') + ':' + item.path;
 }
 
 function dedupeDiagnostics(items: ChangeDiagnostic[]): ChangeDiagnostic[] {
@@ -267,7 +263,7 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
   if (!metadata || invalidUtf8Line(metadata.bytes)) return;
   const source = metadata.bytes.toString('utf8');
   try {
-    const parsed = parseYaml(source, { prettyErrors: false, logLevel: 'error' }) as unknown;
+    const parsed = readFileYaml(source, path.posix.join(XIRANG_DIR_NAME, 'candidate', metadata.path)) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', 'Expected Candidate metadata mapping.'));
       return;
@@ -375,16 +371,11 @@ export async function validateCandidateDirectory(
     if (error.code === 'ENOENT') return null;
     throw error;
   }) : null;
-  if (!rootStat?.isDirectory() || rootStat.isSymbolicLink()) {
-    diagnostics.push(diagnostic('CANDIDATE_NOT_FOUND', '.', 'Active .xirang/candidate directory not found.'));
-  }
+  if (!rootStat) return unavailable(diagnostic('NO_ACTIVE_CANDIDATE', '.', 'No active Candidate.'));
+  if (!rootStat.isDirectory()) return unavailable(diagnostic('INVALID_CANDIDATE_PATH', '.', 'Expected a real Candidate directory.'));
 
-  if (rootStat?.isDirectory() && !rootStat.isSymbolicLink()) {
-    await validateRequiredDirectories(candidateRoot, diagnostics);
-  }
-  const files = rootStat?.isDirectory() && !rootStat.isSymbolicLink()
-    ? await readSnapshot(candidateRoot, diagnostics)
-    : [];
+  await validateRequiredDirectories(candidateRoot, diagnostics);
+  const files = await readSnapshot(candidateRoot, diagnostics);
   validateLayout(files, diagnostics);
   validateText(files, diagnostics);
   validateMetadata(files, diagnostics);
@@ -392,12 +383,10 @@ export async function validateCandidateDirectory(
 
   const candidateModel = parseCandidateSemanticModel(files);
   const record = validateRecordProvenance(files, candidateModel.model, diagnostics);
-  if (rootStat?.isDirectory()) {
-    try {
-      diagnostics.push(...parsedModelDiagnostics(candidateModel).map(normalizeDiagnostic));
-    } catch (error) {
-      diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
-    }
+  try {
+    diagnostics.push(...parsedModelDiagnostics(candidateModel).map(normalizeDiagnostic));
+  } catch (error) {
+    diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
   }
 
   const candidateValid = diagnostics.every(item => item.level !== 'ERROR');

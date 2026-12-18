@@ -1,3 +1,4 @@
+import { CliError } from '../utils/diagnostic-registry.js';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,7 @@ export async function statIfPresent(location: string) {
 export async function hasArchiveHistoryDirectory(directory: string): Promise<boolean> {
   const stat = await statIfPresent(directory);
   if (stat && !stat.isDirectory()) {
-    throw new Error(`INVALID_ARCHIVE_HISTORY_DIRECTORY: ${directory} must be a directory, not a file or symbolic link.`);
+    throw new CliError('INVALID_ARCHIVE_HISTORY_DIRECTORY', `INVALID_ARCHIVE_HISTORY_DIRECTORY: ${directory} must be a directory, not a file or symbolic link.`);
   }
   return stat !== undefined;
 }

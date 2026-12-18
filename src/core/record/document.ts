@@ -174,11 +174,22 @@ export function parseRecordMetadata(data: Record<string, unknown>): DesignRecord
 
 function parseBaseline(value: unknown): RelevantSemanticModelBaseline {
   const data = record(value, 'baseline');
-  exactKeys(data, ['modelState', 'objects'], 'baseline');
+  exactKeys(data, ['modelState', 'objects', 'reached'], 'baseline');
   if (data.modelState !== 'absent' && data.modelState !== 'present') fail('INVALID_BASELINE', 'modelState must be absent or present', 'modelState');
   const objects = atRecordField(['objects'], () => record(data.objects, 'baseline.objects'));
   if (data.modelState === 'absent' && Object.keys(objects).length) fail('INVALID_BASELINE', 'Absent model cannot contain baseline objects', 'objects');
-  return { modelState: data.modelState, objects };
+  if (data.reached === undefined) return { modelState: data.modelState, objects };
+  const reached = atRecordField(['reached'], () => record(data.reached, 'baseline.reached'));
+  if (data.modelState === 'absent') fail('INVALID_BASELINE', 'Absent model cannot contain reached digests', 'reached');
+  for (const [key, value] of Object.entries(reached)) {
+    const fields = atRecordField(['reached', key], () => record(value, 'baseline.reached object'));
+    for (const [field, hash] of Object.entries(fields)) {
+      if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) {
+        fail('INVALID_BASELINE', 'baseline.reached digests must be SHA-256 hex strings', 'reached', key, field);
+      }
+    }
+  }
+  return { modelState: data.modelState, objects, reached: reached as NonNullable<RelevantSemanticModelBaseline['reached']> };
 }
 
 const REPAIR_USAGE = 'For an active Record, read `xirang record repair <filename>` and submit complete Markdown with '

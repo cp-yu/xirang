@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { runCLI } from '../helpers/run-cli.js';
+import { minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 
 describe('validate command enriched human output', () => {
   const projectRoot = process.cwd();
@@ -9,7 +10,7 @@ describe('validate command enriched human output', () => {
   const changesDir = path.join(testDir, '.xirang', 'changes');
 
   beforeEach(async () => {
-    await fs.mkdir(changesDir, { recursive: true });
+    await writeProjectModel(testDir, minimalModel());
   });
 
   afterEach(async () => {
@@ -26,7 +27,7 @@ describe('validate command enriched human output', () => {
     const result = await runCLI(['validate', '--change', changeId], { cwd: testDir });
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('ERROR');
+    expect(result.stderr).toContain('EMPTY_CHANGE');
     expect(result.stderr).not.toContain('Next steps:');
     expect(result.stderr).not.toContain('specs/');
   });

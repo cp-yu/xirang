@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse as parseYaml } from 'yaml';
+import { readFileYaml } from '../model/frontmatter.js';
 import { z } from 'zod';
 import { DELTA_NOOP_MARKER } from '../model/paths.js';
 import { PARTITIONS } from '../model/types.js';
@@ -24,7 +24,7 @@ export type ChangeArtifactsDefinition = z.infer<typeof ChangeArtifactsDefinition
 const definitionPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'definitions', 'change-artifacts.yaml');
 
 export function parseChangeArtifactsDefinition(content: string): ChangeArtifactsDefinition {
-  const input = parseYaml(content);
+  const input = readFileYaml(content, definitionPath);
   const result = ChangeArtifactsDefinitionSchema.safeParse(input);
   if (!result.success) {
     const issues = result.error.issues.map(({ path, message }) => {
@@ -76,7 +76,9 @@ export function loadChangeArtifactsDefinition(): ChangeArtifactsDefinition {
     validateBuiltInGraph(definition);
     return definition;
   } catch (error) {
-    throw new Error(`Cannot load Change artifacts definition '${definitionPath}': ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw Object.assign(new Error(`Cannot load Change artifacts definition '${definitionPath}': ${error instanceof Error ? error.message : String(error)}`, { cause: error }), {
+      code: 'ARTIFACT_DEFINITION_UNREADABLE', path: definitionPath,
+    });
   }
 }
 

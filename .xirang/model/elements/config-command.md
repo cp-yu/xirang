@@ -27,6 +27,8 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 只选核心字段时 SHALL 不读取扩展声明。完整查询和扩展字段选择保留有效的核心字段选择规则，仅将唯一确认的扩展作为扩展值来源，不读取知识正文。选择扩展字段时将点路径首段与该扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
 
+`config project` 的诊断 SHALL 与请求范围对应：只输出影响所选字段的诊断，与所选字段无关的配置问题合并为一条 info 诊断，给出数量并指向 `xirang config check`；完整查询时全部诊断都相关。非法取值回退为默认值时，以 `CONFIG_VALUE_INVALID` warning 指明文件、行、原值与所用默认值，并以 `affects` 指向该字段，stdout 末尾提示该警告影响的字段，使回退值与显式值可区分。完整查询包含 `hooks` 时附一条 info 诊断，说明这里只有项目内联的追加内容，各点的完整有效指导由 `xirang hooks --read <point>` 取得。选择路径非法时，诊断以结构化字段列出合法的字段路径。修复模板路径与给 Agent 的修复提示在一次调用中只出现一次。
+
 文本以紧凑 YAML-like 表达，JSON 的 `data` 只承载所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
 
 `config project --read <字段>` SHALL 只支持 decomposition、reassessment、optReassessment 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition、reassessment 与 optReassessment：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
@@ -37,9 +39,11 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 `config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、reassessment 与 optReassessment 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
-文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时标明 .yml 未采用，不合并。默认请求数据写 stdout，警告/错误写 stderr；JSON 统一交付业务结果与结构化诊断；跨平台定位和判断一致。
+check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`valid` 或 `invalid` 及错误与警告数，以及未采用的配置文件；JSON 的 `data` 含 `file: {path, present, unusedFiles}`、`valid`、`checkable` 与 `fields`，每个字段只在 `fields` 中出现一次，不另附与之重复的有效值映射或与诊断重复的警告列表；文本不使用 YAML 锚点或别名。字段来源 `source` 取 `explicit`、`default`、`absent`、`fallback`、`ignored`，或以 `alias:<旧字段名>` 表示该值来自旧字段名。YAML 无法解析时 `fields` 为空列表且 `checkable` 为 false，不列出伪造的缺失字段。`.xirang/` 存在但缺少项目配置文件时报 `CONFIG_FILE_MISSING`，不暴露底层文件系统错误。同一配置问题在 `config project` 与 `config check` 中使用同一诊断 code，`level` 按对该命令的影响确定。
 
-配置格式错误时，CLI SHALL 报告生效文件、原因、已有的可靠字段或位置、简短修复提示及当前模板获取方式。项目配置错误和相应加载警告须直接要求 Agent 向用户说明并询问处理方式，已有决定则遵循；字段或取值错误还应指引查阅 `xirang config` 核对拼写和支持值。按授权处理时保护原意、注释、无关值和排版，修复后运行 `xirang config check` 并说明改动与结果。项目配置损坏时也能在当前工作区取得模板。普通成功或非格式问题不附带修复材料。
+文件选择 SHALL 为 .yaml 优先、.yml 回退，同时存在时在 `unusedFiles` 中标明 .yml 未采用，不合并。默认请求数据写 stdout，警告/错误写 stderr；JSON 统一交付业务结果与结构化诊断；跨平台定位和判断一致。
+
+配置格式错误时，CLI SHALL 报告生效文件、原因、已有的可靠字段或位置、简短修复提示及当前模板获取方式。影响所请求数据的项目配置错误和相应加载警告须直接要求 Agent 向用户说明并询问处理方式，已有决定则遵循；字段或取值错误还应指引查阅 `xirang config` 核对拼写和支持值。按授权处理时保护原意、注释、无关值和排版，修复后运行 `xirang config check` 并说明改动与结果。项目配置损坏时也能在当前工作区取得模板。普通成功或非格式问题不附带修复材料。
 
 #### 全局入口
 
@@ -47,9 +51,9 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 | 命令 | 行为 |
 |---|---|
-| path | 返回全局配置绝对路径，退出 0 |
+| path | 返回全局配置绝对路径，退出 0；文本只输出路径，JSON 为 `{path, exists}` |
 | list | 返回全部有效配置，文本为缩进 YAML-like，--json 以 data 返回有效配置 |
-| get <key> | 返回原始标量；对象用 JSON；支持 featureFlags.someFlag 等嵌套路径 |
+| get <key> | 返回原始标量；对象用 JSON；支持 featureFlags.someFlag 等嵌套路径；不是合法键时报 `CONFIG_KEY_UNKNOWN`，合法但未设置时报 `CONFIG_KEY_UNSET` 并给出默认值，诊断列出合法键 |
 | set <key> <value> | true/false 转布尔，合法整数/浮点转数字，其余为字符串；--string 强制字符串；必要时创建中间对象，写入前校验 |
 | unset <key> | 移除覆盖后采用默认；不存在则保持文件不变并退出 0 |
 | reset --all | 确认后删除全局文件或重置默认；-y 跳过本次确认 |
@@ -73,8 +77,8 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 | project 的 --select 路径非法，或使用已移除的 --artifact | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
 | project 的 --read 字段不是 decomposition、reassessment、optReassessment 或 git.commitGuide | 非零退出并列出支持的字段 |
 | --read 所指分解或复审文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
-| get 请求不存在的键 | 退出 1，默认 stdout 为空，诊断定位键；JSON 返回失败与诊断 |
-| set 未允许的未知键或非法值 | 错误退出 1，不写文件；featureFlags 的值须为布尔 |
+| get 请求不存在的键 | 退出 1，默认 stdout 为空，诊断区分非法键与未设置的合法键并定位键；JSON 返回失败与诊断 |
+| set 未允许的未知键或非法值 | 错误退出 1，不写文件，诊断使用注册表 code 且消息不带 `Error:` 前缀；featureFlags 的值须为布尔 |
 | set propose、propose.smartRouting、propose.requireExplore、optimization 及其子键 | 即使 --allow-unknown 也拒绝并不写入 |
 | reset 缺少 --all | 错误退出 1 |
 | reset --all 的 JSON 调用缺少确认 | 不等待输入、不写入；指明须经用户同意再带 --yes 重试 |
@@ -118,7 +122,7 @@ git.isolaton 与 hooks["unknown.before"] 同时存在：两项均被定位，che
 
 #### Acceptance Case: 双扩展名与引用
 
-同时有 .yaml/.yml 时只检查 .yaml 并列出 .yml 未采用；活动配置引用不存在文件时报具体路径并退出 1，不修改配置。
+同时有 .yaml/.yml 时只检查 .yaml，并在首行与 `file.unusedFiles` 列出 .yml 未采用；活动配置引用不存在文件时报具体路径并退出 1，不修改配置。
 
 #### Acceptance Case: 全局类型与保护
 
@@ -171,3 +175,11 @@ decomposition 未配置且默认文件存在：`config project --read decomposit
 #### Acceptance Case: 独立冲突与读取范围
 
 两个启用目录均声明 `A`，另有合法的 `B`，配置含 `A.Demo: quick`、`B.Demo: strict`。仅选 `git.isolation` 不打开声明；完整投影不含 A，保留 B 的 strict，显式选择 `A.Demo` 非零退出。再使两个其他声明不可读且 B 引用的两个知识文件缺失，check 同时报出 A 的两处引用、两个声明路径与两个知识文件，配置原件不变。
+
+#### Acceptance Case: 回退值可见且诊断限于所选字段
+
+配置中 `git.isolation: maybe` 非法，另有与之无关的未知字段 `apply.x`。`config project --select git.isolation` 给出 `isolation: ask`，stderr 为 `CONFIG_VALUE_INVALID` warning 并说明使用默认值 ask，JSON 诊断 `affects` 为 ["git.isolation"]，stdout 末尾提示该警告影响 git.isolation；`apply.x` 只计入一条 info，指向 `xirang config check`。`config project --select proseLanguage` 不输出 git.isolation 的 warning，只有一条指出 2 个其他配置问题的 info。
+
+#### Acceptance Case: 检查结论前置且不重复
+
+同一配置运行 `config check --json`：`data.valid` 为 false，`git.isolation` 只在 `fields` 中出现一次，`source` 为 `fallback`；不含与 `fields` 重复的有效值映射或与诊断重复的警告列表。YAML 无法解析时 `fields` 为 [] 且 `checkable` 为 false。

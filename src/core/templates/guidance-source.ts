@@ -2,7 +2,7 @@ import { insertHookInstructions } from '../hooks/registry.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse as parseYaml } from 'yaml';
+import { readFileYaml } from '../model/frontmatter.js';
 
 export const GUIDANCE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'guidance');
 
@@ -18,7 +18,7 @@ export function readGuidanceSource(relativePath: string, root = GUIDANCE_DIR) {
     if (!match || match.index !== 0) throw new Error('Missing YAML frontmatter');
     // The last newline delimits the source file, not the delivered body.
     const body = source.slice(match[0].length).replace(/\r?\n$/, '');
-    return { sourcePath, frontmatter: parseYaml(match[1]) as unknown, body };
+    return { sourcePath, frontmatter: readFileYaml(match[1], sourcePath, source, source.indexOf('\n') + 1) as unknown, body };
   } catch (error) {
     throw new Error(`Cannot read guidance source '${sourcePath}': ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }

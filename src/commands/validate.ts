@@ -1,13 +1,10 @@
 import { readChangeTasks } from '../core/change-plan.js';
 import { attachValidationRepair } from '../core/model/repair.js';
-import type { ArtifactRepair } from '../core/artifact-repair.js';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import ora from 'ora';
 import { diagnostic, reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import path from 'path';
-import { listBoundRecords } from '../core/record/workspace.js';
-import { parseDesignRecord } from '../core/record/document.js';
-import { recordTargetIssues } from '../core/record/structure.js';
+import { validateChangeRecords } from '../core/validation/change-records.js';
 import { Validator } from '../core/validation/validator.js';
 import { isInteractive } from '../utils/interactive.js';
 import { isContractId, validationContractElementIds, getActiveChangeIds } from '../utils/item-discovery.js';
@@ -18,7 +15,7 @@ import { isUnreadableUnit, readDeltaFiles, type ParsedModel } from '../core/mode
 import { modelDiagnosticsByOwner, isFormalLocationIssue } from '../core/model/formal-state.js';
 import { formalModuleOf, type ModelIndex } from '../core/model/index-map.js';
 import { DIAGNOSTIC_UNIT, publicModelDiagnostic, type ModelDiagnostic } from '../core/model/types.js';
-import { conciseDiffEntries, renderChangeDiff } from '../core/change-diff-renderer.js';
+import { CHANGE_LEGEND, changeCounts, changeObjects, renderChangeIndex, renderCounts } from '../core/change-diff-renderer.js';
 import { validateTaskStructure } from '../core/parsers/task-structure.js';
 
 function taskCoverageWarnings({ base, delta }: CompiledDelta, references: ReadonlySet<string>): ValidationIssue[] {
@@ -47,6 +44,8 @@ function taskCoverageWarnings({ base, delta }: CompiledDelta, references: Readon
 }
 
 type ItemType = 'change' | 'contract';
+type CheckStatus = 'ok' | 'failed' | 'skipped';
+interface ChangeChecks { delta: CheckStatus; target: CheckStatus; tasks: CheckStatus; records: CheckStatus }
 
 interface ExecuteOptions {
   all?: boolean;
@@ -102,7 +101,7 @@ export class ValidateCommand {
     // Direct item validation with type detection or override
     const typeOverride = this.normalizeType(options.type);
     if (options.type && !typeOverride) {
-      diagnostic(`Invalid type '${options.type}'. Expected change|contract.`);
+      diagnostic(`Invalid type '${options.type}'. Expected change|contract.`, 'INVALID_ARGUMENT');
       setExitCode(1);
       return;
     }
@@ -141,11 +140,11 @@ export class ValidateCommand {
     const discoveryIssues = contractDiscoveryIssues(base);
     // Discovering some selectable items does not make the collection complete.
     if (discoveryIssues.length) {
-      if (items.length && !opts.json) diagnostic('The Contract list is incomplete. You can still validate a listed item.');
+      if (items.length && !opts.json) reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED', level: 'warning', message: 'The Contract list is incomplete. You can still validate a listed item.' });
       this.reportContractDiscoveryIssues(discoveryIssues, opts.json);
     }
     if (items.length === 0) {
-      if (!discoveryIssues.length) diagnostic('No items found to validate.');
+      if (!discoveryIssues.length) diagnostic('No items found to validate.', 'TARGET_REQUIRED');
       setExitCode(1);
       return;
     }
@@ -197,7 +196,7 @@ export class ValidateCommand {
     const changes = await getActiveChangeIds();
     if (!changes.includes(id)) {
       const suggestions = nearestMatches(id, changes);
-      reportDiagnostic({ code: 'UNKNOWN_CHANGE', message: "Unknown change '" + id + "'",
+      reportDiagnostic({ code: 'UNKNOWN_CHANGE', message: "Unknown change '" + id + "'", candidates: changes,
         suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
       setExitCode(1);
       return;
@@ -210,22 +209,54 @@ export class ValidateCommand {
     const validator = new Validator(opts.strict);
     if (type === 'change') {
       const changeDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', id);
-      const result = await this.validateChangeWithPreview(validator, id, changeDir, base);
+      const result = await this.validateChangeWithPreview(validator, id, changeDir, base, opts.strict);
       if (opts.strict && result.report.summary.warnings) result.report.valid = false;
-      this.printReport('change', id, result.report, opts.json, opts.preview ? result.compiled : undefined);
+      this.printReport('change', id, result.report, opts.json);
+      if (opts.json) {
+        resultData({
+          change: id, valid: result.report.valid, checks: result.checks,
+          ...(opts.preview ? { preview: this.preview(result.compiled) } : {}),
+        });
+      } else if (opts.preview) {
+        this.printPreview(id, result.report.valid, this.preview(result.compiled));
+      }
       setExitCode(result.report.valid ? 0 : 1);
       return;
     }
     const formal = base ?? await readFormalSemanticModel(process.cwd());
     const locationIssues = formal.diagnostics.filter(isFormalLocationIssue);
     if (this.reportContractDiscoveryIssues(locationIssues, opts.json, contractLabel(formal, id))) {
+      if (opts.json) resultData({ identity: isContractId(id) ? id : null, valid: false });
       setExitCode(1);
       return;
     }
     const report = validateElementContract(validator, id, formal);
     if (opts.strict && report.summary.warnings) report.valid = false;
     this.printReport('contract', contractLabel(formal, id), report, opts.json);
+    if (opts.json) resultData({ identity: isContractId(id) ? id : null, valid: report.valid });
     setExitCode(report.valid ? 0 : 1);
+  }
+
+  /** The object-level difference; incomplete when no fully determined target could be formed. */
+  private preview(compiled: CompiledChange) {
+    const objects = changeObjects(compiled.diff);
+    // An unreadable Plan file does not make the computed Semantic Delta any less complete.
+    const failure = compiled.diagnostics.filter(item => item.level === 'ERROR' && item.source !== 'plan');
+    const complete = compiled.target !== null && failure.length === 0;
+    const reason = complete ? undefined
+      : failure.length ? `${failure[0].code}: ${failure[0].message}${failure.length > 1 ? ` (and ${failure.length - 1} more errors)` : ''}`
+        : 'the Expected Semantic Model cannot be fully determined';
+    return { complete, ...(reason ? { reason } : {}), counts: changeCounts(objects), objects };
+  }
+
+  private printPreview(id: string, valid: boolean, preview: ReturnType<ValidateCommand['preview']>): void {
+    console.log([
+      ...(preview.complete ? [] : [`preview incomplete: ${preview.reason}`]),
+      `Change ${id}: ${valid ? 'valid' : 'invalid'}`,
+      renderCounts(preview.counts),
+      `objects (${CHANGE_LEGEND}):`,
+      ...(preview.objects.length ? renderChangeIndex(preview.objects) : ['No change entries.']),
+    ].join('\n'));
   }
 
   private reportContractDiscoveryIssues(issues: ModelDiagnostic[], json: boolean, id?: string): boolean {
@@ -234,13 +265,9 @@ export class ValidateCommand {
     return true;
   }
 
-  private printReport(type: ItemType, id: string, report: Pick<ValidationReport, 'valid' | 'issues'>, json: boolean, compiled?: CompiledChange): void {
+  private printReport(type: ItemType, id: string, report: Pick<ValidationReport, 'valid' | 'issues'>, json: boolean): void {
     for (const issue of report.issues) {
-      reportDiagnostic({ ...issue, id, type, code: issue.code ?? 'VALIDATION_ISSUE' }, json);
-    }
-    if (compiled) {
-      if (json) resultData({ summary: compiled.diff.summary, entries: conciseDiffEntries(compiled.diff) });
-      else console.log(renderChangeDiff({ ...compiled.diff, valid: report.valid }).trimEnd());
+      reportDiagnostic({ ...issue, id, type, code: issue.code ?? 'INTERNAL_ERROR' }, json);
     }
   }
 
@@ -249,7 +276,8 @@ export class ValidateCommand {
     id: string,
     changeDir: string,
     base?: ParsedModel,
-  ): Promise<{ report: ValidationReport; compiled: CompiledChange }> {
+    strict = false,
+  ): Promise<{ report: ValidationReport; compiled: CompiledChange; checks: ChangeChecks }> {
     const deltaReadDiagnostics: ModelDiagnostic[] = [];
     const files = await readDeltaFiles(changeDir, deltaReadDiagnostics);
     const formal = base ?? await readFormalSemanticModel(process.cwd());
@@ -267,55 +295,46 @@ export class ValidateCommand {
       repair: item.repair,
       message: `${item.code}: ${item.message}`,
     }));
-    if (compiled.valid && compiled.target) {
-      const records = `${XIRANG_DIR_NAME}/records`;
-      const reportUnreadable = (message: string, filename?: string, repair?: ArtifactRepair) => {
-        const path = filename ? `${records}/${filename}` : records;
-        compilerIssues.push({ level: 'ERROR', path, repair, code: 'UNREADABLE_RECORD', message: `UNREADABLE_RECORD: ${message}` });
-      };
-      try {
-        const bindings = await listBoundRecords(process.cwd(), id, reportUnreadable, reportUnreadable);
-        for (const { filename, bytes } of bindings) {
-          const source = `${records}/${filename}`;
-          try {
-            const { payload } = parseDesignRecord(bytes, source);
-            for (const message of recordTargetIssues(payload.structure, compiled.target)) {
-              compilerIssues.push({ level: 'ERROR', path: source, code: 'STRUCTURE_MISMATCH', message: `STRUCTURE_MISMATCH: ${message}` });
-            }
-          } catch (error) {
-            compilerIssues.push({ level: 'ERROR', path: source, repair: (error as { repair?: ArtifactRepair }).repair, code: 'INVALID_RECORD', message: `INVALID_RECORD: ${(error as Error).message}` });
-          }
-        }
-      } catch (error) {
-        reportUnreadable((error as Error).message);
-      }
-    }
+    const records = compiled.valid && compiled.target
+      ? await validateChangeRecords(process.cwd(), id, compiled.target) : undefined;
+    const recordIssues = records?.issues ?? [];
+    const allCompilerIssues = [...compilerIssues, ...recordIssues];
     const compilerReport: ValidationReport = {
-      valid: compiled.valid && !compilerIssues.some(item => item.level === 'ERROR'),
-      issues: compilerIssues,
+      valid: compiled.valid && !recordIssues.some(item => item.level === 'ERROR'),
+      issues: allCompilerIssues,
       summary: {
-        errors: compilerIssues.filter(item => item.level === 'ERROR').length,
-        warnings: compilerIssues.filter(item => item.level === 'WARNING').length,
+        errors: allCompilerIssues.filter(item => item.level === 'ERROR').length,
+        warnings: allCompilerIssues.filter(item => item.level === 'WARNING').length,
         info: 0,
       },
     };
-    return { report: mergeValidationReports(notationReport, compilerReport,
-      await this.validateTasksStructure(changeDir, change)), compiled };
+    const tasks = await this.validateTasksStructure(changeDir, change);
+    const failed = (issues: readonly Pick<ValidationIssue, 'level'>[]) => issues.some(item => item.level === 'ERROR' || (strict && item.level === 'WARNING'));
+    const checks: ChangeChecks = {
+      delta: failed(notationReport.issues) || failed(change.inputDiagnostics) ? 'failed' : 'ok',
+      target: !compiled.target || failed(compilerIssues.filter(item => item.source !== 'plan')) ? 'failed' : 'ok',
+      tasks: !tasks.present ? 'skipped' : failed(tasks.report.issues) ? 'failed' : 'ok',
+      records: records?.checked ? (failed(recordIssues) ? 'failed' : 'ok') : 'skipped',
+    };
+    return { report: mergeValidationReports(notationReport, compilerReport, tasks.report), compiled, checks };
   }
 
-  private async validateTasksStructure(changeDir: string, change: CompiledDelta): Promise<ValidationReport> {
+  private async validateTasksStructure(changeDir: string, change: CompiledDelta): Promise<{ report: ValidationReport; present: boolean }> {
     let content: Buffer | undefined;
     try {
       content = await readChangeTasks(changeDir);
     } catch (cause) {
       return {
-        valid: false,
-        issues: [{ level: 'ERROR', path: 'tasks.md', code: 'UNREADABLE_TASKS', message: `UNREADABLE_TASKS: Expected a readable tasks.md file. ${(cause as Error).message}` }],
-        summary: { errors: 1, warnings: 0, info: 0 },
+        present: true,
+        report: {
+          valid: false,
+          issues: [{ level: 'ERROR', path: 'tasks.md', code: 'UNREADABLE_TASKS', message: `UNREADABLE_TASKS: Expected a readable tasks.md file. ${(cause as Error).message}` }],
+          summary: { errors: 1, warnings: 0, info: 0 },
+        },
       };
     }
     if (content === undefined) {
-      return { valid: true, issues: [], summary: { errors: 0, warnings: 0, info: 0 } };
+      return { present: false, report: { valid: true, issues: [], summary: { errors: 0, warnings: 0, info: 0 } } };
     }
 
     const result = validateTaskStructure(content, change.taskSectionLookup());
@@ -331,12 +350,15 @@ export class ValidateCommand {
     if (result.goals.length) issues.push(...taskCoverageWarnings(change, result.references));
 
     return {
-      valid: result.valid,
-      issues,
-      summary: {
-        errors: issues.filter((issue) => issue.level === 'ERROR').length,
-        warnings: issues.filter((issue) => issue.level === 'WARNING').length,
-        info: 0,
+      present: true,
+      report: {
+        valid: result.valid,
+        issues,
+        summary: {
+          errors: issues.filter((issue) => issue.level === 'ERROR').length,
+          warnings: issues.filter((issue) => issue.level === 'WARNING').length,
+          info: 0,
+        },
       },
     };
   }
@@ -374,12 +396,12 @@ export class ValidateCommand {
       for (const { id, type } of queue) {
         try {
           const report = type === 'change'
-            ? (await this.validateChangeWithPreview(validator, id, path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', id), base)).report
+            ? (await this.validateChangeWithPreview(validator, id, path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', id), base, opts.strict)).report
             : validateElementContract(validator, id, base, contractDiagnostics);
           const valid = report.valid && (!opts.strict || report.summary.warnings === 0);
           results.push({ id, type, valid, issues: report.issues });
         } catch (error) {
-          results.push({ id, type, valid: false, issues: [{ level: 'ERROR', path: '', message: (error as Error).message }] });
+          results.push({ id, type, valid: false, issues: [{ level: 'ERROR', code: 'INTERNAL_ERROR', path: '', message: (error as Error).message }] });
         }
       }
     };
@@ -452,7 +474,7 @@ function validateElementContract(validator: Validator, identity: string, parsed:
       summary: { errors: issues.length, warnings: 0, info: 0 } };
     const suggestions = nearestMatches(identity, validationContractElementIds(parsed).filter(isContractId));
     const message = `Element not found: ${contractLabel(parsed, identity)}${suggestions.length ? `. Did you mean: ${suggestions.join(', ')}?` : ''}`;
-    return { valid: false, issues: [{ level: 'ERROR', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
+    return { valid: false, issues: [{ level: 'ERROR', code: 'UNKNOWN_ITEM', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
   const kind = element.declaration.kind;
