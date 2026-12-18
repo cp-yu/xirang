@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { getBuildSkillTemplate, getExploreSkillTemplate, getXirangProposeSkillTemplate } from '../../../src/core/templates/skill-templates.js';
 import { collectSharedReferenceFiles } from '../../../src/core/templates/sync-engine.js';
 
-describe('Design Record reference projection', () => {
+describe('Decision Recording reference projection', () => {
   const records = getCommonSkillTemplate().referenceFiles?.map(file => file.path)
     .filter(name => name.startsWith('references/records/'));
 
