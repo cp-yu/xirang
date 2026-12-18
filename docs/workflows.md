@@ -19,7 +19,7 @@ Xirang exposes six managed workflows over one Semantic Model: the four partition
 xirang-propose ──► xirang-apply-change ──► xirang-archive-change
 ```
 
-Propose authors the Semantic Delta. Apply implements and verifies the Change, obtains an independent full Review unless you explicitly skip it, and resolves findings. With your authorization, Archive applies the validated Delta and preserves the Change in history.
+Propose writes the proposal, design, Semantic Delta and tasks, in that order. Apply implements and verifies the Change, obtains an independent full Review unless you explicitly skip it, and resolves findings. With your authorization, Archive applies the validated Delta and preserves the Change in history.
 
 ### Explore First
 
@@ -40,9 +40,9 @@ Project Build asks for exploration scope and a starting point, then authors Arch
 ### Code-First Reconciliation
 
 ```text
-xirang-snack ─┬─► xirang-apply-change (review first) ─► xirang-archive-change
+xirang-snack ─┬─► xirang-apply-change (finish and verify) ─► xirang-archive-change
               ├─► xirang-archive-change (when you explicitly skip Review and authorize delivery)
               └─► continue development, then reconcile again
 ```
 
-Use this when code already exists and Xirang artifacts must be reconciled afterward.
+Snack compares the existing implementation with the intended improvements and writes the same artifacts as Propose. If the implementation falls short, continue development or switch to Propose to plan the rest. If it is complete and no implementation goals were recorded, write `## Goals: none` in `tasks.md`. Existing code still needs verification.

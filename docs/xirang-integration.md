@@ -25,7 +25,7 @@ The embedded Semantic Browser reads Element Contracts from `/__xirang/contract` 
 ## Change Integration
 
 - Semantic Delta Entries are declared under `.xirang/changes/<name>/{elements,metamodel,relationships,views}/`.
-- `proposal.md`, `design.md`, and `tasks.md` are Change Plan scaffolding and do not override Semantic Delta semantics.
+- The Change Plan (`proposal.md`, `design.md`, `tasks.md`) can constrain implementation even when the Semantic Delta is empty. Resolve conflicts between the Plan and the target model before implementation; neither silently overrides the other.
 - `xirang show <name> --json` returns a compiler-derived Change view with `data.valid`, entity-level `data.summary`, concise `data.entries`, and any `diagnostics`.
 - `xirang validate --change <name> --json` validates notation, applies the Delta to the current model, and validates the Expected Semantic Model.
 - `xirang archive <name>` applies a valid Semantic Delta and archives the Change in a single operation.

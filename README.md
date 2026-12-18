@@ -20,12 +20,12 @@ Xirang is a human-intent programming framework for agent-driven software develop
 │   ├── elements/         # Element Declarations and Contracts
 │   ├── relationships/    # Relationships between Elements
 │   └── views/            # Authored Views
-├── changes/              # Semantic Deltas and compilation scaffolding
+├── changes/              # Change Plans and Semantic Deltas
 ├── references/           # Managed workflow references
 └── config.yaml           # Project configuration
 ```
 
-Every Element has a stable `identity` and a Kind declared in the Metamodel. An Element's contract is the `## Specification` body of its `elements/` unit. `proposal.md`, `design.md`, and `tasks.md` guide compilation, but they do not replace the Semantic Model or create a persisted intermediate representation.
+Every Element has a stable `identity` and a Kind declared in the Metamodel. An Element's contract is the `## Specification` body of its `elements/` unit. A Change Plan (`proposal.md`, `design.md`, `tasks.md`) defines the intended improvements, solution and work for this Change. Its Semantic Delta records what must change in the lasting project requirements.
 
 ## Requirements
 
