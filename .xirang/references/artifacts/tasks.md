@@ -79,15 +79,11 @@ If skipping work would leave an improvement goal or a binding requirement unmet,
 
 ## Goals
 
-<!-- With no implementation goals, replace this entire section with ## Goals: none. -->
-
 - [ ] G1: Show bulk-validation progress only in interactive runs
   - Proposal: Interactive validation progress
   - Design: Terminal detection
   - Contract: `validation-commands` / Section "选择、输出与预览"
   - Verify: Check progress visibility in both modes and confirm validation results and exit codes stay unchanged.
-
-<!-- Include the following section only when tracking corrections. -->
 
 ## Required Corrections
 
