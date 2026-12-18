@@ -95,7 +95,56 @@
           "recommendation": "暂不宣布完成。先阻止用户值损失并针对共享写回路径复审，再补直接恢复处理意见的加载路径；分别确认两个校验边界，避免顺带扩大旧模型或归档门禁。按 design.md「Verification / 组合与一次性行为对照」、tasks.md G11 和 project.root「CLI 与运行时 Agent 的分工」，取得用户指定评测模型后，以 8d5245ae6 的原始输入、相同正式模型及未参与讨论的迁移案例，在隔离环境比较新旧 Propose 和 Apply 的产物、遗漏、裁决、检索、Token、耗时、返工与用户注意力。保留轨迹和不可比项；目前只能判为效果未验证，不能以预览或安装成功代替。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "enduring-model-authoring",
+        "changeInstanceId": "872c226f-6f06-42ec-a345-b2a444f53a92",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "e1a8b5088148cc4430d17a865cec6a69de4e1bf8",
+          "branchName": "enduring-model-authoring",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "72b5ecaf70f4724370f58af2a24cb9262a3f09e0",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "g11/results.md",
+              "commit": "4047d87424393a7fd9ae111bd6917fcedf6cf795",
+              "description": "llmgw/gpt-6.2-sol:high 两个案例八个独立运行，方法、结果和局限。同目录各子目录含实际制品、工具轨迹与用量；只按需读取，非复审后的另一次运行。"
+            },
+            {
+              "path": "g11/rr/test.log",
+              "commit": "72b5ecaf70f4724370f58af2a24cb9262a3f09e0",
+              "description": "修正后提交上 pnpm test 结果；同目录 lint.log 和原复现脚本重跑 result。"
+            }
+          ],
+          "gaps": [
+            "实际环境为 Linux，两项 Windows 专属用例跳过。G11 每格一次；原案例止于实施准备，未做真实归档或评测人类阅读时间。"
+          ],
+          "reviewKind": "reassessment",
+          "subject": "用户元数据精度、审查恢复入口与行为证据补齐",
+          "basis": "针对委派 1 复审 4ff294900 与 5b3219960 的两项修正，包括用户字段原值、落盘与回退、别名、微调及直接恢复首次读取。核对 G11 在 72b5ecaf7 的证据和结论可支持的范围。另核对 Candidate 正文检查与 status 引用检查是否违背本次保留原有通用检查和结构就绪职责的边界：未新增 Candidate 正文门禁、status 不查模型引用存在性，存在性仍在 validate、微调与受审快照检查。若发现偏差请给出具体依据。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "复核委派 1 所审 4047d87424393a7fd9ae111bd6917fcedf6cf795 至 72b5ecaf70f4724370f58af2a24cb9262a3f09e0。确认 R1、R2 修复了原问题；两项校验边界没有越出本次约定。G11 已取得实际行为对照，不能把完成评测理解成证实了整体效率提升。\n\nR1（tasks.md:277–279；semantic-model「用户元数据」、change-sync「Business Logic」「Key Acceptance Cases / 保留原元数据」）。4ff294900 在共享保留函数处理根因：src/core/model/frontmatter.ts:26–65 保留原节点和别名目标，对整数、浮点、显式时间使用源标量而非舍入后的 JS 值。正式写回按类型与身份取原单元（src/core/model/sync-writer.ts:87–109），微调沿用原 Delta 而非投影中的用户字段（src/core/expected-model-writeback.ts:147–150,175–204）。我用本次 Exchange 2/roundtrip.mjs 从隔离项目实际改 Section、微调、同步同批 Kind，逐个回读标量来源、标签与别名。123456789012345.68、1735689600.123456789、显式时间 .123456Z、带引号科学计数、整数及嵌套引用均保值，Formal、Kind 和 Delta 的不同 owner 未混用；写后模拟封存失败两原文件逐字节恢复，外部仅将 .123456Z 改成 .123457Z 也阻止旧准备结果覆盖，恢复后可重试（2/rt.log）。结合 src/core/change-sync.ts:68–100,110–130、test/integration/sync-workflow.test.ts:66–136、test/core/expected-model-writeback.test.ts:42–52，原先静默损失不再复现，无需依赖语义指纹证明用户值。\n\nR2（tasks.md:280–282；apply-workflow「准备与恢复」、agent-prompt-guidance「从契约出发的行为检查」、skill-generation「阶段指导渐进开放」）。5b3219960 在 guidance/references/quality/review-findings.md:4–10 复用 guidance/fragments.md:64–65 的共享入口。实际在 Exchange 新装 Pi，沿 .pi/skills/xirang-apply-change/SKILL.md:32–37,49–53 从首个未完成步骤直接处理已有意见，.xirang/references/quality/review-findings.md:4–8 在首次要求判断缺证和追查深度前已经指向 .xirang/references/implementation/coding.md:2–12，不必先编辑、再委派或重过实施步骤。三份新装文件与提交一致。这证实所需依据可达，不保证每次运行都照做。\n\n委派 1 的两个范围问题。design.md:17–23、G3 与 semantic-validation「通用契约结构」说“保留”通用正文与关键词检查，不是为全部 Candidate 新增正文门禁。candidate-commands「Business Logic」的“规范表示与完整语义闭包”若扩为所有正文检查，空 Section 会是缺口；但原通用入口没有这项，原四区空正文专检属于明确退役的业务格式。当前 Candidate 查完整结构、契约策略和引用（src/core/candidate/validator.ts:388–404、src/core/model/formal-state.ts:79–91、src/core/model/validator.ts:225–263,298–318）；契约专查与变动 Section 仍拒绝空正文（src/core/validation/validator.ts:90–109、src/core/change-compiler.ts:235–254）。同理，quality-aware-instructions「Business Logic」的“已有任务清单不合法”若含目标解析，失效引用应 blocked；结合 status-command「Business Logic」的“结构非法”、apply-workflow「准备与恢复」不得把 ready 当语义就绪、design.md:41–45 和 validation-commands「任务目标校验」，本次为结构就绪。src/commands/artifact-workflow.ts:56–77 与 src/core/parsers/task-structure.ts:131–143 保留结构校验，docs/cli.md:516 已说明范围；活动引用另由 src/commands/validate.ts:317–331、src/core/expected-model-writeback.ts:179–188、src/core/quality/review-tasks.ts:46–65 按相应模型或提交检查。隔离重跑仍见空正文 Candidate 返回 digest 而契约专查失败，Goals: none 加失效 R1 为 ready 而 validate 报 unknown-goal-contract（2/compare.log）；这两种差异不是本轮回归。\n\nG11（tasks.md:268–273、design.md:59–73、project.root「CLI 与运行时 Agent 的分工」）。核对 g11/protocol.txt、prepare.sh、八组 run.json、evidence.jsonl 的同组输入、模型、调用与用量，原始 98 行与 8d5245ae6 的 Record 相同，4bffe0002 与该稿模型树相同。复算 summary.py 与 summary.txt 一致。原案例新版将版本规则归在 project-tooling-configuration，归档入口只引用并约束其自身行为；旧版重跑也集中定义，不能将全部收益归给新版。两次 Apply 均找到证据读取、诊断及告警交接位置，未实施原案例。迁移案例新版把排序合并和本次依赖限制留给 Design，用 reservation 承担持久规则，查了未变 returns；我重跑 g11/check.mjs:1–22，两版各 430 组均通过。四次 Propose 都因缺宿主 definition 返工。g11/summary.txt:81–95 显示两例制品变短，但工具调用 136→201，含缓存 Token +39.3%，不含缓存 +20.3%，工具返回字符仅少 4%。新版历史案例有重复检索（g11/hbP/calls.txt:41–42,55–61）。试验实际针对 e1a8b5088 与 4047d8742；后续修正的写回及恢复处置不在这些路径，既有结论可限定复用，不能说是 HEAD 上八次新跑。核对 g11/rr/test.log:44,179–180,1214,1482–1483，修正后 Linux 2864 通过、2 跳过；独立严格预览成功。未核实 Windows 实机、真实人类理解耗时或完整归档效果。",
+          "recommendation": "接受 R1、R2，保留现有校验分工；本次复审未发现新的阻塞缺陷。可将 G11 认定为完成对照并得到有边界的结果，向用户同时披露两例承诺保留、制品缩小与实际调用和 Token 增长。每格一次，不宣称普遍节省注意力或检索成本；重复查询和宿主声明返工可另交 Opt 判断，不以省略验证换取数字改善。",
+          "subject": "用户元数据精度、审查恢复入口与行为证据补齐"
+        }
+      }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "整体审查和针对性复审已解决已证实的问题。两例观察到的额外开销集中在 Propose 交互，尚无能证明保留行为且收益明确的局部优化。"
+  }
 }
