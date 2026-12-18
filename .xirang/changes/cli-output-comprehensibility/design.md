@@ -12,6 +12,7 @@
    - `--json` 的识别放在参数解析之前完成。即使 `--json` 出现在需要取值的选项之后，错误也以 JSON 交付；选项缺值时报 `INVALID_ARGUMENT`。
 2. **项目根**
    - 需要项目的命令一律以 `process.cwd()` 为项目根。缺少 `.xirang/` 时报 `PROJECT_ROOT_NOT_FOUND` 并非零退出。
+   - `update [path]` 用 Node.js `path.resolve` 与 `path.relative` 确认显式路径仍是当前根，实际只传当前根给刷新操作。其他目录在写入前拒绝；帮助与脚本文档说明先切换目录。`setup [path]` 不变。
    - 诊断提示用 `path.dirname` 逐级向上查找最近的 `.xirang/`，到 `path.parse(dir).root` 为止，只用于给出提示，不切换根。
    - 全局配置、`setup`、`completion`、`--help`、`--version` 不做该检查。需要项目的命令以显式名单常量登记，不按模式匹配。
 3. **共享渲染与事实来源**

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { runCLI } from '../helpers/run-cli.js';
 import path from 'node:path';
 import {
@@ -32,6 +34,23 @@ describe('Candidate status', () => {
     await fs.rm(path.join(root, '.xirang', 'candidate', 'candidate.yaml'));
     expect((await read()).completeness).toEqual({ status: 'incomplete', missing: ['candidate.yaml'] });
     expect(await read('--details')).toMatchObject({ inventory: { partitions: { elements: [] } }, history: { count: 0 } });
+  });
+
+  it('keeps metadata warnings inside the CLI result and locates malformed metadata', async () => {
+    await initializeCandidate(root, { kind: 'clean' });
+    const file = path.join(root, '.xirang', 'candidate', 'candidate.yaml');
+    const relative = path.posix.join('.xirang', 'candidate', 'candidate.yaml');
+    const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+    await fs.writeFile(file, 'baseline: !vendor {kind: clean, reference: null}\n');
+    const result = spawnSync(process.execPath, [cli, 'candidate', 'status', '--json'], { cwd: root, encoding: 'utf8' });
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { baseline: { kind: 'clean', reference: null } },
+      diagnostics: [{ code: 'TAG_RESOLVE_FAILED', level: 'warning', scope: { file: relative, line: 1 } }] });
+    await fs.writeFile(file, 'baseline: ]\n');
+    const malformed = await runCLI(['candidate', 'status', '--json'], { cwd: root });
+    expect(malformed).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(malformed.stdout)).toMatchObject({ success: false,
+      diagnostics: [{ code: 'CANDIDATE_METADATA', scope: { file: relative, line: 1 } }] });
   });
 
   it('reports the missing Candidate once, without cascading file diagnostics', async () => {

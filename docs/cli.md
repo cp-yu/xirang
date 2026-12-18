@@ -151,7 +151,7 @@ xirang update [path] [options]
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `path` | No | Target directory (default: current directory) |
+| `path` | No | Optional `.` or another path that resolves to the current project root |
 
 **Options:**
 
@@ -159,7 +159,9 @@ xirang update [path] [options]
 |--------|-------------|
 | `--force` | Rewrite all applicable managed skills and agent files, including up-to-date files |
 
-**Example:**
+Run the command from the project root. Scripts that previously passed another directory must change to it first. `setup [path]` still accepts another target.
+
+**Examples:**
 
 ```bash
 # Repair missing or outdated files
@@ -167,6 +169,9 @@ xirang update
 
 # Rewrite all managed tool files
 xirang update --force
+
+# Update a different project from a script
+(cd "$project" && xirang update)
 ```
 
 ---

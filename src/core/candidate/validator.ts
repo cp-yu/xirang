@@ -2,7 +2,7 @@ import { artifactRepair, invalidUtf8Line, sourceLocation } from '../artifact-rep
 import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { readFileYaml } from '../model/frontmatter.js';
 import { parseDesignRecord, RecordDocumentError } from '../record/document.js';
 import { recordTargetIssues } from '../record/structure.js';
 import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
@@ -263,7 +263,7 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
   if (!metadata || invalidUtf8Line(metadata.bytes)) return;
   const source = metadata.bytes.toString('utf8');
   try {
-    const parsed = parseYaml(source, { prettyErrors: false, logLevel: 'error' }) as unknown;
+    const parsed = readFileYaml(source, path.posix.join(XIRANG_DIR_NAME, 'candidate', metadata.path)) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', 'Expected Candidate metadata mapping.'));
       return;

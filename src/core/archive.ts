@@ -345,10 +345,8 @@ export class ArchiveCommand {
       const { checklist, goals, corrections } = progress;
       const invalid = checklist === 'invalid';
       if (invalid || goals.pending || corrections.pending) {
-        const pending = [goals.pending && `${goals.pending} incomplete goal(s)`,
-          corrections.pending && `${corrections.pending} incomplete Required Correction(s)`];
         const message = invalid ? 'Warning: Invalid or unreadable tasks.md. Task completion cannot be determined.'
-          : `Warning: ${pending.filter(Boolean).join(' and ')} found.`;
+          : `Warning: tasks.md: ${formatTaskCounts(progress)}.`;
         if (options.yes) diagnostic(`${message} Continuing due to --yes flag.`, invalid ? 'INVALID_TASKS' : 'INCOMPLETE_GOALS', options.json);
         else if (!(await ask(`${message} Continue?`))) return;
       }

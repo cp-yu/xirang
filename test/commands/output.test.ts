@@ -16,6 +16,7 @@ import { serializeElementUnit } from '../../src/core/model/serializer.js';
 import type { ModelDiagnostic } from '../../src/core/model/types.js';
 import { getActiveChangeIds } from '../../src/utils/item-discovery.js';
 import { elementKindUnit, elementUnit, minimalModel, writeChangeDelta as writeDelta, writeProjectModel as writeModel } from '../helpers/model-fixture.js';
+import { addGuidance, resultData, withOutput } from '../../src/utils/output.js';
 import { diagnosticRegistry } from '../../src/utils/diagnostic-registry.js';
 import { runCLI } from '../helpers/run-cli.js';
 
@@ -59,12 +60,85 @@ beforeEach(async () => { root = await fs.realpath(await fs.mkdtemp(path.join(os.
 afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 
 it.each([
-  ['config', 'project', '--select'], ['hooks', '--read'], ['arch', 'search', 'term', '--limit'],
+  ['config', 'path', '--scope'], ['config', 'project', '--select'], ['hooks', '--read'], ['arch', 'search', 'term', '--limit'],
 ])('does not consume --json as the value for %s', async (...args) => {
   const result = await runCLI([...args, '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
   expect(JSON.parse(result.stdout)).toMatchObject({ success: false,
-    diagnostics: [{ code: 'INVALID_ARGUMENT', scope: { kind: 'command' }, message: expect.stringContaining(args.at(-1)!) }] });
+    diagnostics: [{ code: 'INVALID_ARGUMENT', scope: { kind: 'command' }, message: expect.stringContaining(args.at(-1)!),
+      suggestion: expect.stringContaining(args.at(-1)!) }] });
+});
+
+it('delivers a single failure without payload or guidance if the result cannot be encoded', async () => {
+  const previous = process.exitCode;
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    await withOutput(true, async () => {
+      const loop = {};
+      resultData(Object.assign(loop, { self: loop }));
+      addGuidance('test', [{ source: 'test', kind: 'inline', content: 'next' }]);
+    }, 'example');
+    expect(process.exitCode).toBe(1);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(log.mock.calls[0][0])).toEqual({ success: false, diagnostics: [expect.objectContaining({
+      code: 'INTERNAL_ERROR', level: 'error', scope: { kind: 'command', ref: 'example' },
+    })] });
+    await withOutput(true, async () => resultData(42));
+    expect(process.exitCode).toBe(0);
+    expect(JSON.parse(log.mock.calls[1][0])).toEqual({ success: true, data: 42 });
+  } finally {
+    log.mockRestore();
+    process.exitCode = previous;
+  }
+});
+
+it('reports a YAML warning once per tool file across detection, ownership checks and refresh', async () => {
+  const home = path.join(root, 'config');
+  const env = { XDG_CONFIG_HOME: home, APPDATA: home };
+  const setup = await runCLI(['setup', '--tools', 'pi', '--json'], { cwd: root, env });
+  expect(setup.exitCode, setup.stderr || setup.stdout).toBe(0);
+  const files = [path.join(root, '.pi', 'agents', 'xirang-reviewer.md'),
+    path.join(root, '.pi', 'skills', 'xirang-apply-change', 'SKILL.md')];
+  for (const file of files) {
+    const tagged = (await fs.readFile(file, 'utf8')).replace(/^name: /m, 'name: !vendor ');
+    await fs.writeFile(file, tagged.replace(/\r?\n/g, '\r\n'));
+  }
+  const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, 'update', '--json'], { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const warnings = JSON.parse(result.stdout).diagnostics.filter((d: { code: string }) => d.code === 'TAG_RESOLVE_FAILED');
+  expect(warnings).toHaveLength(2);
+  for (const file of files) {
+    expect(warnings).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file, line: 2 }) }));
+    expect(await fs.readFile(file, 'utf8')).not.toContain('!vendor');
+  }
+});
+
+it('allows setup to target other projects but restricts update to the current project before any refresh', async () => {
+  const home = path.join(root, 'config');
+  const env = { XDG_CONFIG_HOME: home, APPDATA: home };
+  const cwd = path.join(root, 'project A');
+  const other = path.join(root, 'project B');
+  const reference = (dir: string) => path.join(dir, '.xirang', 'references', 'cli', 'use.md');
+  for (const dir of [cwd, other]) {
+    const setup = await runCLI(['setup', dir, '--tools', 'pi', '--json'], { cwd: root, env });
+    expect(setup.exitCode, setup.stderr || setup.stdout).toBe(0);
+    await fs.unlink(reference(dir));
+  }
+  for (const target of [other, path.relative(cwd, other)]) {
+    const result = await runCLI(['update', target, '--json'], { cwd, env });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
+      code: 'INVALID_ARGUMENT', suggestion: expect.stringContaining('xirang update'),
+    }] });
+    for (const dir of [cwd, other]) await expect(fs.access(reference(dir))).rejects.toMatchObject({ code: 'ENOENT' });
+  }
+  for (const args of [[], ['.'], [cwd]]) {
+    const updated = await runCLI(['update', ...args, '--json'], { cwd, env });
+    expect(updated.exitCode, updated.stderr || updated.stdout).toBe(0);
+    await fs.unlink(reference(cwd));
+    await expect(fs.access(reference(other))).rejects.toMatchObject({ code: 'ENOENT' });
+  }
 });
 
 it('points to the nearest project without reading it or interfering with global commands', async () => {
@@ -1413,7 +1487,7 @@ it('requires archive confirmation for a pending goal whose text starts on the ne
   const result = await runCLI(['archive', 'wrapped-pending-goal', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
   expect(JSON.parse(result.stdout).diagnostics.at(-1)).toMatchObject({
-    code: 'CONFIRMATION_REQUIRED', message: expect.stringMatching(/1 incomplete goal.*--yes/i),
+    code: 'CONFIRMATION_REQUIRED', message: expect.stringMatching(/G1.*--yes/),
   });
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, 'tasks.md'), 'utf8')).resolves.toBe(tasks);

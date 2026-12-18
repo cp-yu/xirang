@@ -89,7 +89,7 @@ export function getToolStates(projectRoot: string): Map<string, ToolSkillStatus>
  */
 export function extractGeneratedByVersion(skillFilePath: string): string | null {
   try {
-    return fs.lstatSync(skillFilePath).isFile() ? generatedSkillVersion(fs.readFileSync(skillFilePath, 'utf8')) : null;
+    return fs.lstatSync(skillFilePath).isFile() ? generatedSkillVersion(fs.readFileSync(skillFilePath, 'utf8'), skillFilePath) : null;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw new Error(`Cannot inspect skill ${skillFilePath}: ${(error as Error).message}`, { cause: error });

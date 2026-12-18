@@ -74,7 +74,7 @@ describe('architecture archive workflow', () => {
     await expect(fs.access(path.join(root, '.xirang', 'changes', name))).resolves.toBeUndefined();
   });
 
-  it('reports the same pending correction in status, list and archive --abandon after all Goals are done', async () => {
+  it('reports the same pending correction in status, list and both archive modes after all Goals are done', async () => {
     const name = path.basename(changeDir);
     await writeProjectModel(root, minimalModel());
     await fs.writeFile(path.join(changeDir, 'tasks.md'), [
@@ -97,6 +97,11 @@ describe('architecture archive workflow', () => {
     expect(status.data.implementation).toMatchObject(implementation);
     const listed = await query('list');
     expect(listed.data.changes).toMatchObject([{ name, ...implementation }]);
+    const refusal = await runCLI(['archive', name, '--json'], { cwd: root });
+    expect(refusal).toMatchObject({ exitCode: 1, stderr: '' });
+    expect(JSON.parse(refusal.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'CONFIRMATION_REQUIRED', message: expect.stringContaining('R1'),
+    }));
     const abandoned = await query('archive', name, '--abandon', '--yes');
     expect(abandoned.diagnostics).toContainEqual(expect.objectContaining({
       code: 'ARCHIVE_PROGRESS', level: 'info', implementation,

@@ -70,8 +70,16 @@ export async function withOutput(json: boolean, action: () => Promise<void>, com
   const { exitCode, data, diagnostics, guidance } = current;
   const success = exitCode === 0;
   if (json) {
-    console.log(JSON.stringify({ success, data, diagnostics: diagnostics.length ? diagnostics : undefined,
-      guidance: success && guidance.length ? guidance : undefined }));
+    let encoded: string;
+    try {
+      encoded = JSON.stringify({ success, data, diagnostics: diagnostics.length ? diagnostics : undefined,
+        guidance: success && guidance.length ? guidance : undefined });
+    } catch {
+      process.exitCode = exitCode || 1;
+      const failure = normalize({ code: 'INTERNAL_ERROR', message: 'Could not encode the command result as JSON.' }, current);
+      encoded = JSON.stringify({ success: false, diagnostics: [failure] });
+    }
+    console.log(encoded);
     return;
   }
   for (const level of new Set(diagnostics.filter(d => d.affects?.length).map(d => d.level))) {
@@ -137,6 +145,13 @@ export function reportDiagnostic<T extends Issue>(issue: T, json = isJsonOutput(
   const label = [scope.kind !== 'command' && scope.ref !== scope.file && scope.ref, location].filter(Boolean).join(' ');
   const message = text ?? `${level}[${code}] ${label ? label + ': ' : ''}${issue.message}`;
   console.error([message, suggestion, repair && formatArtifactRepair(repair)].filter(Boolean).join('\n'));
+}
+
+/** Discovery, ownership checks and rendering can inspect the same file within one invocation. */
+export function reportFileWarningOnce(issue: LocatedIssue): void {
+  if (output.getStore()?.diagnostics.some(item => item.code === issue.code && item.scope.file === issue.path
+    && item.location?.offset === issue.location?.offset && item.message === issue.message)) return;
+  reportDiagnostic({ ...issue, level: 'warning' });
 }
 
 export function diagnostic(message: string, code: string, json = isJsonOutput(), repair?: ArtifactRepair): void {

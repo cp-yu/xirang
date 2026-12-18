@@ -1,14 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parse } from 'yaml';
+import { readFileYaml } from '../model/frontmatter.js';
 
 const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
-function managedVersion(content: string, authors: readonly string[]): string | null {
-  const frontmatter = content.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n/);
-  if (!frontmatter) return null;
+export function readToolFrontmatter(content: string, file: string) {
+  const frontmatter = /^(---\r?\n)([\s\S]*?)\r?\n---\r?\n/.exec(content);
+  return frontmatter && readFileYaml(frontmatter[2], file, content, frontmatter[1].length);
+}
+
+function managedVersion(content: string, file: string, authors: readonly string[]): string | null {
   try {
-    const data = parse(frontmatter[1]) as { metadata?: { author?: string; generatedBy?: unknown } } | null;
+    const data = readToolFrontmatter(content, file);
     const { author, generatedBy } = data?.metadata ?? {};
     return author !== undefined && authors.includes(author) && typeof generatedBy === 'string' && RELEASE_VERSION.test(generatedBy) ? generatedBy : null;
   } catch {
@@ -16,17 +19,17 @@ function managedVersion(content: string, authors: readonly string[]): string | n
   }
 }
 
-export function generatedSkillVersion(content: string): string | null {
-  return managedVersion(content, ['xirang']);
+export function generatedSkillVersion(content: string, file: string): string | null {
+  return managedVersion(content, file, ['xirang']);
 }
 
 /** Previous generator names are evidence only at explicitly retired paths. */
-export function hasRetiredArtifactOwnership(content: string): boolean {
-  return managedVersion(content, ['xirang', 'opsx', 'openspec']) !== null;
+export function hasRetiredArtifactOwnership(content: string, file: string): boolean {
+  return managedVersion(content, file, ['xirang', 'opsx', 'openspec']) !== null;
 }
 
-export function hasGeneratedSkillOwnership(content: string): boolean {
-  return generatedSkillVersion(content) !== null;
+export function hasGeneratedSkillOwnership(content: string, file: string): boolean {
+  return generatedSkillVersion(content, file) !== null;
 }
 
 /** Find the first existing ancestor that is not a real workspace directory. */

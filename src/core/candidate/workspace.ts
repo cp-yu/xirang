@@ -1,10 +1,11 @@
 import { CliError } from '../../utils/diagnostic-registry.js';
-import { ArtifactError } from '../artifact-repair.js';
+import { ArtifactError, sourceLocation } from '../artifact-repair.js';
 import { formatLocatedIssue } from '../../utils/output.js';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { stringify as stringifyYaml, parse as parseYaml } from 'yaml';
+import { stringify as stringifyYaml } from 'yaml';
+import { readFileYaml } from '../model/frontmatter.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
@@ -233,8 +234,23 @@ async function candidateStatus(candidate: string, history: CandidateStatus['hist
   let baseline: CandidateBaseline | null = null;
   if (metadata) {
     const metadataPath = path.join(candidate, 'candidate.yaml');
-    const parsed = parseYaml(await fs.readFile(metadataPath, 'utf8')) as { baseline?: CandidateBaseline };
-    baseline = parsed?.baseline ?? null;
+    const source = await fs.readFile(metadataPath, 'utf8');
+    const file = path.posix.join(XIRANG_DIR_NAME, 'candidate', 'candidate.yaml');
+    try {
+      const value = readFileYaml(source, file)?.baseline;
+      // Project only baseline scalars; validation of the full document belongs to candidate validate.
+      if (value != null) {
+        if (typeof value.kind !== 'string' || (value.reference != null && typeof value.reference !== 'string')) {
+          throw new Error('Expected a baseline kind and a string or null reference.');
+        }
+        baseline = { kind: value.kind, reference: value.reference };
+      }
+    } catch (error) {
+      const offset = (error as { pos?: number[] }).pos?.[0];
+      const message = `Invalid Candidate metadata: ${(error as Error).message}`;
+      throw new ArtifactError(message, [{ source: 'candidate', path: file, code: 'CANDIDATE_METADATA', message,
+        location: offset === undefined ? undefined : sourceLocation(source, offset) }]);
+    }
   }
   const partitions: Record<Partition, string[]> = emptyPartitionInventory();
   const readiness = emptyPartitionReadiness();

@@ -117,13 +117,18 @@ function createProgram(): Command {
     });
 
   program
-    .command('update [path]')
-    .description('Update Xirang instruction files')
+    .command('update')
+    .description('Update Xirang instruction files in the current project')
+    .argument('[path]', 'Must resolve to the current project root (default: .)')
     .option('--force', 'Force update even when tools are up to date')
     .action(async (targetPath = '.', options?: { force?: boolean }) => {
-      const resolvedPath = path.resolve(targetPath);
-      const updateCommand = new UpdateCommand({ force: options?.force });
-      await updateCommand.execute(resolvedPath);
+      const root = process.cwd();
+      if (path.relative(root, path.resolve(targetPath))) {
+        throw Object.assign(new CliError('INVALID_ARGUMENT', 'The update path must resolve to the current project root.'), {
+          suggestion: 'Change to the target project root and run xirang update there.',
+        });
+      }
+      await new UpdateCommand({ force: options?.force }).execute(root);
     });
 
   registerQualityCommand(program);
@@ -284,7 +289,10 @@ function outputMode(root: Command, args: string[]) {
     if (token === '--json') json = true;
     const [flag] = token.split('=', 1);
     if (!command) continue;
-    const option = command.options.find(item => item.long === flag || item.short === flag);
+    let option: Option | undefined;
+    for (let owner: Command | null = command; owner && !option; owner = owner.parent) {
+      option = owner.options.find(item => item.long === flag || item.short === flag);
+    }
     if (!option) continue;
     if (!token.includes('=') && option.required && args[i + 1] === '--json') {
       missingValue ??= flag;

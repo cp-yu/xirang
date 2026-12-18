@@ -173,7 +173,7 @@ export class UpdateCommand {
     const remove = (file: string): boolean => {
       try {
         if (!hasRealArtifactParents(projectPath, file) || !fs.lstatSync(file).isFile() ||
-          !hasRetiredArtifactOwnership(fs.readFileSync(file, 'utf8'))) return false;
+          !hasRetiredArtifactOwnership(fs.readFileSync(file, 'utf8'), file)) return false;
         fs.unlinkSync(file);
         cleaned++;
         return true;

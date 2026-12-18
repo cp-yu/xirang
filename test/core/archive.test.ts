@@ -1081,9 +1081,9 @@ git:
       ].join('\n'));
       const terminal = vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
       try {
-        await expect(archiveCommand.execute(name)).rejects.toThrow(/1 incomplete Required Correction.*--yes/i);
+        await expect(archiveCommand.execute(name)).rejects.toThrow(/R1.*--yes/);
         await fs.appendFile(path.join(dir, 'tasks.md'), '\n  - [x] Finished subtask');
-        await expect(archiveCommand.execute(name)).rejects.toThrow(/1 incomplete Required Correction/i);
+        await expect(archiveCommand.execute(name)).rejects.toThrow(/R1/);
         const file = path.join(dir, 'tasks.md');
         await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace('[ ] R1', '[x] R1'));
         await archiveCommand.execute(name);
@@ -1108,7 +1108,7 @@ git:
         await expect(archiveCommand.execute(name)).rejects.toThrow(/invalid.*--yes/i);
       }
       await fs.writeFile(tasks, declared);
-      await expect(archiveCommand.execute(name)).rejects.toThrow(/1 incomplete Required Correction.*--yes/i);
+      await expect(archiveCommand.execute(name)).rejects.toThrow(/R2.*--yes/);
       await fs.writeFile(tasks, final);
       await archiveCommand.execute(name);
       const archive = path.join(path.dirname(dir), 'archive');
@@ -1167,7 +1167,7 @@ git:
       
       // Verify warning was logged
       expect(console.error).toHaveBeenCalledWith(
-        expect.stringContaining('Warning: 2 incomplete goal(s) found')
+        expect.stringMatching(/G2.*G3.*--yes/)
       );
     });
 
@@ -1564,7 +1564,7 @@ git:
 
       await archiveCommand.execute(changeName);
       expect(confirm).not.toHaveBeenCalled();
-      expect(console.error).not.toHaveBeenCalledWith(expect.stringContaining('incomplete goal(s)'));
+      expect(console.error).not.toHaveBeenCalled();
       await expect(fs.access(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
       const archiveDir = path.join(tempDir, '.xirang', 'changes', 'archive');
       expect(await fs.readdir(archiveDir)).toHaveLength(1);
@@ -1719,7 +1719,7 @@ git:
       
       // Verify confirm was called
       expect(mockConfirm).toHaveBeenCalledWith({
-        message: 'Warning: 1 incomplete goal(s) found. Continue?',
+        message: expect.stringContaining('G1'),
         default: false
       });
     });

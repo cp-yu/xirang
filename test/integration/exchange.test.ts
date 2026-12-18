@@ -169,7 +169,7 @@ it('keeps Exchange active through refused and failed deliveries and moves it wit
   ].join('\n'));
   const refused = await run(root, 'archive', name, '--json');
   expect(refused.exitCode).toBe(1);
-  expect(refused.stdout).toMatch(/1 incomplete goal.*2 incomplete Required Correction.*--yes/i);
+  expect(refused.stdout).toMatch(/G1.*R1.*R2.*--yes/);
   await fs.writeFile(path.join(root, 'unrelated'), 'local');
   const failed = await run(root, 'archive', name, '--json', '--yes');
   expect(failed.exitCode).toBe(1);
@@ -179,7 +179,9 @@ it('keeps Exchange active through refused and failed deliveries and moves it wit
   await fs.writeFile(path.join(dir, 'tasks.md'), '## Goals: none\n## Required Corrections\n- [ ] R1: Inspect again\n');
   const delivered = await run(root, 'archive', name, '--json', '--yes');
   expect(delivered.exitCode, delivered.stderr).toBe(0);
-  expect(delivered.stdout).toMatch(/1 incomplete Required Correction/);
+  expect(JSON.parse(delivered.stdout).diagnostics).toContainEqual(expect.objectContaining({
+    code: 'INCOMPLETE_GOALS', message: expect.stringContaining('R1'),
+  }));
   expect(delivered.stdout).not.toContain('INVALID_TASKS');
   const receipt = JSON.parse(delivered.stdout).data;
   expect(receipt.mode).toBe('default');

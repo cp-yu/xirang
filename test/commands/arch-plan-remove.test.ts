@@ -190,11 +190,48 @@ describe('arch plan-remove command', () => {
     await fs.writeFile(path.join(directory, 'elements/new.id.md'), Buffer.from('---\ntitle: \xff\n---', 'latin1'));
     const args = ['arch', 'plan-remove', 'old.id', '--change', 'invalid-unit'];
     const text = await runCLI(args, { cwd: root });
-    expect(text.stderr).toContain('delta:elements/new.id.md:2');
+    expect(text.exitCode).toBe(1);
+    expect(text.stdout).toBe('');
+    expect(text.stderr).toContain('delta:' + path.posix.join('elements', 'new.id.md') + ':2');
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(json.exitCode).toBe(1);
+    expect(JSON.parse(json.stdout)).not.toHaveProperty('data');
     expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ scope: { kind: 'delta', file: path.posix.join('elements', 'new.id.md'), line: 2 },
       repair: { templatePath: expect.stringContaining('delta.md') } });
+  });
+
+  it('marks partial materialization but retains dependencies computed from applied operations', async () => {
+    await writeActiveChange('partially-applied', {
+      [path.posix.join('elements', 'missing.md')]: elementUnit({ identity: 'missing.id', parent: 'old.id' })
+        .replace(/^---/, '---\noperation: MODIFIED'),
+      [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
+    });
+    const args = ['arch', 'plan-remove', 'old.id', '--change', 'partially-applied'];
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    const text = await runCLI(args, { cwd: root });
+    expect([json.exitCode, text.exitCode]).toEqual([1, 1]);
+    const { data, diagnostics } = JSON.parse(json.stdout);
+    expect(data.analysis).toMatchObject({ mode: 'against-change', change: 'partially-applied', complete: false,
+      reason: expect.stringContaining('MODIFIED_IDENTITY_MISSING') });
+    expect(data.unresolved).toEqual({ count: 1, relationships: [], descendants: ['child.id'], references: [] });
+    expect(data.handled).toMatchObject({ count: 1, relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }] });
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'MODIFIED_IDENTITY_MISSING' }));
+    expect(text.stdout.split('\n')[0]).toMatch(/complete:\s*false/);
+    expect(text.stdout.split('\n')[0]).toContain(data.analysis.reason);
+  });
+
+  it('keeps an accurate dependency plan when only the Change proposal cannot be read', async () => {
+    const directory = await writeActiveChange('bad-proposal', {
+      [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
+    });
+    await fs.writeFile(path.join(directory, 'proposal.md'), Buffer.from([0xff]));
+    const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'bad-proposal', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    const { data, diagnostics } = JSON.parse(result.stdout);
+    expect(data.analysis.complete).not.toBe(false);
+    expect(data.unresolved).toMatchObject({ count: 1, descendants: ['child.id'] });
+    expect(data.handled).toMatchObject({ count: 1, relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }] });
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_PLAN_ENCODING' }));
   });
 
   it('uses the Contract-only target to classify added references', async () => {
@@ -233,12 +270,21 @@ describe('arch plan-remove command', () => {
   it('reports compilation errors separately with a failing exit status in either encoding', async () => {
     await writeActiveChange('invalid-parent', {
       'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: ghost.id\ntitle: New\ndefinition: New summary\n---\n',
+      [path.posix.join('relationships', 'invokes.yaml')]: 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
     });
     for (const json of [false, true]) {
       const result = await runCLI(['arch', 'plan-remove', 'old.id', '--change', 'invalid-parent', ...(json ? ['--json'] : [])], { cwd: root });
       expect(result.exitCode).toBe(1);
-      if (json) expect(JSON.parse(result.stdout).data.subject.identity).toBe('old.id');
-      else expect(result.stdout.split('\n')[0]).toContain('old.id');
+      if (json) {
+        const { data } = JSON.parse(result.stdout);
+        expect(data.subject.identity).toBe('old.id');
+        expect(data.analysis.complete).not.toBe(false);
+        expect(data.unresolved).toMatchObject({ count: 1, descendants: ['child.id'] });
+        expect(data.handled).toMatchObject({ count: 1, relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }] });
+      } else {
+        expect(result.stdout.split('\n')[0]).toContain('old.id');
+        expect(result.stdout).not.toMatch(/complete:\s*false/);
+      }
       const message = json ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
       expect(message).toContain('MISSING_PARENT');
       expect(message).toContain('invalid-parent');

@@ -354,6 +354,8 @@ export interface CompiledDelta {
   readOnlyTarget(): SemanticModel | null;
   /** Diagnostics from reading and parsing the Delta sources, before any operation is applied. */
   inputDiagnostics: readonly ChangeDiagnostic[];
+  /** Diagnostics from applying operations, separate from validation of the resulting model. */
+  applicationDiagnostics: readonly ChangeDiagnostic[];
   compiled: CompiledChange;
 }
 
@@ -428,12 +430,13 @@ export async function compileChangeDelta(
   };
   const plan = options.plan ?? await projectChangePlan(changeRoot(projectRoot, changeName), ['proposal.md']);
   const inputDiagnostics = inputIssues.map(item => toChangeDiagnostic(item, { path: item.path, source: 'delta' }));
+  const applicationDiagnostics = applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item)));
   const diagnostics = [
     ...plan.diagnostics,
     ...formalIssues.map(item => validationIssue(item, locate(base.index, [], item))),
     ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
     ...inputDiagnostics,
-    ...applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item))),
+    ...applicationDiagnostics,
     ...targetIssues.map(({ issue, cause, formalPath }) => targetIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
     ...[...unwritableIssues, ...contractIssues].map(item => targetIssue(item)),
@@ -455,6 +458,7 @@ export async function compileChangeDelta(
     delta: parsed.delta,
     sources: parsed.sources,
     inputDiagnostics,
+    applicationDiagnostics,
     readOnlyTarget() {
       if (valid) return applied.expected;
       if (uncertain.size > 0 || [...inputIssues, ...applicationIssues, ...unwritableIssues, ...contractIssues]

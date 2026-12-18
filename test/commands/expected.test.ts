@@ -173,6 +173,38 @@ it('does not label a Section as modified just because its preceding Section was 
   expect(item.target.sections).toEqual([{ title: 'Stable', operation: 'UNCHANGED', included: false }]);
 });
 
+it.each([
+  ['trailing spaces', 'A title', 'A title  '],
+  ['YAML quoting', 'A title', 'A title: details'],
+])('renders raw single-line view fields when %s changes', async (_case, before, after) => {
+  const view = (title: string) => `---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: ${JSON.stringify(title)}\n---\n`;
+  await fs.writeFile(path.join(root, '.xirang', 'model', 'views', 'overview.md'), view(before));
+  await writeChangeDelta(root, 'demo', {
+    [path.posix.join('views', 'change.md')]: view(after).replace('entity:', 'operation: MODIFIED\nentity:'),
+  });
+  const detail = await run('overview');
+  expect(detail.exitCode, detail.stderr).toBe(0);
+  expect(detail.stdout.split('\n')).toEqual(expect.arrayContaining([`-title: ${before}`, `+title: ${after}`]));
+  const [json] = JSON.parse((await run('overview', '--json')).stdout).data.objects;
+  expect(json).toMatchObject({ change: { before: { title: before } }, target: { title: after } });
+});
+
+it('renders shared field lines only once when a value becomes multiline', async () => {
+  const before = 'Context: still literal  ';
+  const after = `${before}\nAdded line`;
+  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', definition: before }] }));
+  await writeChangeDelta(root, 'demo', {
+    [path.posix.join('elements', 'changed.md')]: elementUnit({ identity: 'item', definition: after })
+      .replace('entity:', 'operation: MODIFIED\nentity:'),
+  });
+  const detail = await run('element:item');
+  expect(detail.exitCode, detail.stderr).toBe(0);
+  const lines = detail.stdout.split('\n');
+  expect(lines.filter(line => line.includes(before))).toHaveLength(1);
+  expect(lines).toContainEqual(expect.stringMatching(/^ +Context: still literal {2}$/));
+  expect(lines).toContainEqual(expect.stringMatching(/^\+ +Added line$/));
+});
+
 it('preserves trailing spaces in multiline declaration and view field diffs', async () => {
   const before = 'first line\nlast line';
   const view = (title: string) => `---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: ${JSON.stringify(title)}\n---\n`;

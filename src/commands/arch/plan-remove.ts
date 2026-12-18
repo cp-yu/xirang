@@ -1,7 +1,7 @@
 import { ArtifactError } from '../../core/artifact-repair.js';
 import { issueMessage, reportIssue, resultData, setExitCode } from '../../utils/output.js';
 import type { Command } from 'commander';
-import { compileChange } from '../../core/change-compiler.js';
+import { compileChangeDelta } from '../../core/change-compiler.js';
 import { elementReferences } from '../../core/model/element-references.js';
 import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
 import type { ElementDeclaration, SemanticModel } from '../../core/model/types.js';
@@ -22,7 +22,9 @@ export interface RemovalDependencies {
 
 export interface RemovalPlan {
   subject: { identity: string; title: string };
-  analysis: { mode: 'formal-only' } | { mode: 'against-change'; change: string };
+  analysis: { mode: 'formal-only' } | ({ mode: 'against-change'; change: string } & (
+    { complete: false; reason: string } | { complete?: never; reason?: never }
+  ));
   unresolved: RemovalDependencies;
   /** Null when no Change was selected: handled dependencies were not analysed. */
   handled: RemovalDependencies | null;
@@ -127,7 +129,8 @@ export async function planRemove(
     throw new ArtifactError(diagnostics.map(issueMessage).join('\n'), diagnostics);
   }
   const formal = baseline.parsed.model;
-  const compiled = change ? await compileChange(projectRoot, change, { base: baseline.parsed }) : null;
+  const compilation = change ? await compileChangeDelta(projectRoot, change, { base: baseline.parsed }) : null;
+  const compiled = compilation?.compiled;
   if (compiled && compiled.target === null) {
     throw new ArtifactError(compiled.diagnostics.map(issueMessage).join('\n'), compiled.diagnostics);
   }
@@ -143,10 +146,15 @@ export async function planRemove(
   const subject = findDeclaration(models, identity)!;
 
   const unresolved = dependencies(target, subject.identity);
+  const rejected = compilation?.applicationDiagnostics.filter(issue => issue.level === 'ERROR') ?? [];
+  const partial = rejected.length === 0 ? {} : {
+    complete: false as const,
+    reason: `Not all Semantic Delta operations were applied (${rejected[0].code}${rejected.length > 1 ? ` and ${rejected.length - 1} more errors` : ''})`,
+  };
   return {
     plan: {
       subject: { identity: subject.identity, title: subject.title },
-      analysis: change ? { mode: 'against-change', change } : { mode: 'formal-only' },
+      analysis: change ? { mode: 'against-change', change, ...partial } : { mode: 'formal-only' },
       unresolved,
       handled: change ? withoutResolved(dependencies(formal, subject.identity), unresolved) : null,
       parent: subject.parent,
@@ -172,11 +180,12 @@ function dependencyLines(dependencies: RemovalDependencies, indentation: string)
 }
 
 export function renderRemovalPlan(plan: RemovalPlan): string {
-  const mode = plan.analysis.mode === 'formal-only'
-    ? 'formal-only (no --change)'
-    : `against-change ${plan.analysis.change}`;
+  const { analysis } = plan;
+  const mode = analysis.mode === 'formal-only' ? 'formal-only (no --change)' : `against-change ${analysis.change}`;
+  const partial = analysis.mode === 'against-change' && analysis.complete === false
+    ? `; complete: false; reason: ${analysis.reason}` : '';
   const lines = [
-    `plan-remove ${plan.subject.identity}   analysis: ${mode}`,
+    `plan-remove ${plan.subject.identity}   analysis: ${mode}${partial}`,
     `title: ${plan.subject.title}`,
     `unresolved: ${plan.unresolved.count}`,
     ...dependencyLines(plan.unresolved, '  '),

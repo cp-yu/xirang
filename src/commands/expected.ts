@@ -1,5 +1,5 @@
 import { reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
-import { createTwoFilesPatch, OMIT_HEADERS } from 'diff';
+import { diffArrays } from 'diff';
 import { stringify } from 'yaml';
 import { compileChangeDelta } from '../core/change-compiler.js';
 import {
@@ -136,18 +136,30 @@ function fieldDetail(entity: FieldChangeObject['entity'], identity: string, inde
 }
 
 /** Unified diff with the whole text as context; each unchanged line appears once. */
-function textDiff(before: string | undefined, after: string | undefined): string {
-  if (before === after) return after ?? '';
-  if (before === undefined || after === undefined) {
-    const prefix = before === undefined ? '+' : '-';
-    return (after ?? before ?? '').split('\n').map(line => prefix + line).join('\n');
-  }
-  return createTwoFilesPatch('', '', before + '\n', after + '\n', '', '', { context: Infinity, headerOptions: OMIT_HEADERS })
-    .replace(/^@@.*\n/, '').replace(/\n$/, '');
+function textDiff(before: string | undefined, after: string | undefined, indent = ''): string[] {
+  if (before === after) return after?.split('\n').map(line => indent + line) ?? [];
+  return diffArrays(before?.split('\n') ?? [], after?.split('\n') ?? []).flatMap(({ added, removed, value }) => {
+    const prefix = added ? '+' : removed ? '-' : ' ';
+    return value.map(line => prefix + indent + line);
+  });
 }
 
-function yaml(fields: Fields | undefined): string | undefined {
-  return fields && stringify(fields, { lineWidth: 0, aliasDuplicateObjects: false }).replace(/\n$/, '');
+function fieldText(value: unknown): string | undefined {
+  if (value === undefined || typeof value === 'string') return value;
+  return stringify(value, { lineWidth: 0, aliasDuplicateObjects: false }).replace(/\n$/, '');
+}
+
+function fieldDiff(field: string, before: unknown, after: unknown): string[] {
+  const previous = fieldText(before);
+  const current = fieldText(after);
+  // Multiline strings and nonempty collections share a single label, outside the line comparison.
+  const block = [before, after].some(value => typeof value === 'string' ? value.includes('\n')
+    : value !== null && typeof value === 'object' && Object.keys(value).length > 0);
+  if (block) {
+    const prefix = previous === undefined ? '+' : current === undefined ? '-' : '';
+    return [`${prefix}${field}:`, ...textDiff(previous, current, '  ')];
+  }
+  return textDiff(previous === undefined ? undefined : `${field}: ${previous}`, current === undefined ? undefined : `${field}: ${current}`);
 }
 
 function renderDetail({ detail, fieldsBefore, fieldsAfter, sections }: Rendered): string[] {
@@ -160,11 +172,12 @@ function renderDetail({ detail, fieldsBefore, fieldsAfter, sections }: Rendered)
       identity + (membership === 'added' ? '(+)' : membership === 'removed' ? '(-)' : '')).join(', ') || '(none)';
     lines.push(`hierarchy (expected model; not changes): parent=${detail.hierarchy.parent ?? '(none)'}; children=${children}`);
   }
-  lines.push(textDiff(yaml(fieldsBefore), yaml(fieldsAfter)));
+  const fields = new Set([...Object.keys(fieldsAfter ?? {}), ...Object.keys(fieldsBefore ?? {})]);
+  for (const field of fields) lines.push(...fieldDiff(field, fieldsBefore?.[field], fieldsAfter?.[field]));
   for (const section of sections) {
     lines.push('', `### ${operationMark(section.operation)} ${section.title}`);
     if (!section.included) continue;
-    lines.push(textDiff(section.operation === 'UNCHANGED' ? section.after : section.before, section.after));
+    lines.push(...textDiff(section.operation === 'UNCHANGED' ? section.after : section.before, section.after));
   }
   return lines;
 }
