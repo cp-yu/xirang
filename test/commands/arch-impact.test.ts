@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { formatArchitectureImpactText, impactArchitecture } from '../../src/commands/arch/impact.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
+import { runCLI } from '../helpers/run-cli.js';
 
 const execFileAsync = promisify(execFile);
 const projectRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -56,6 +57,46 @@ describe('architecture impact', () => {
 
   afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('groups only direct references by focus, source and owning location independently of graph traversal', async () => {
+    const link = '[shared rule](element:cap.focus)';
+    await writeProjectModel(root, { elements: [
+      { identity: 'A', parent: 'project.root', fileName: 'last',
+        definition: `${link} and [second](element:cap.isolated-focus)`,
+        sections: `## Specification\n\n### Section: Business Logic\n\nA SHALL apply ${link} and ${link}.` },
+      { identity: 'B', parent: 'project.root', sections: [
+        '## Specification', '### Section: Key Acceptance Cases', 'B MUST support both cases.',
+        '#### Acceptance Case: One', link, '#### Acceptance Case: Two', link,
+      ].join('\n\n') },
+      { identity: 'C', parent: 'project.root', sections: `## Specification\n\n### Section: Exception Handling\n\nC MUST apply ${link}.` },
+      { identity: 'E', parent: 'project.root', definition: '[indirect](element:B)' },
+    ] });
+    const args = ['arch', 'impact', 'cap.isolated-focus', 'cap.focus', 'cap.focus'];
+    const json = await runCLI([...args, '--json'], { cwd: root });
+    expect(json.exitCode).toBe(0);
+    const references = [
+      { focusElementId: 'cap.focus', sourceElementId: 'A', locations: ['Definition', 'Section: Business Logic'] },
+      { focusElementId: 'cap.focus', sourceElementId: 'B', locations: ['Section: Key Acceptance Cases'] },
+      { focusElementId: 'cap.focus', sourceElementId: 'C', locations: ['Section: Exception Handling'] },
+      { focusElementId: 'cap.isolated-focus', sourceElementId: 'A', locations: ['Definition'] },
+    ];
+    expect(JSON.parse(json.stdout).data.references).toEqual(references);
+    const text = await runCLI(args, { cwd: root });
+    expect(text.exitCode).toBe(0);
+    expect(text.stdout).toMatch(/cap\.focus .* A: Definition.*Section: Business Logic/);
+    expect(text.stdout.match(/Section: Key Acceptance Cases/g)).toHaveLength(1);
+    expect(text.stdout).not.toContain('shared rule');
+
+    const elements = path.join(root, '.xirang', 'model', 'elements');
+    await fs.rename(path.join(elements, 'cap.focus.md'), path.join(elements, 'moved.md'));
+    const expanded = await impactArchitecture(root, ['cap.focus', 'cap.isolated-focus'], { depth: 0, paths: true });
+    expect(expanded.references).toEqual(references);
+    expect(expanded.relationPaths).toEqual([]);
+    expect(expanded.elements).not.toContain('A');
+    const paths = await impactArchitecture(root, ['cap.focus'], { paths: true });
+    expect(paths.relationPaths?.map(item => item.relatedElementId)).not.toContain('B');
+    expect(paths.relationshipSummary).toEqual([{ kind: 'invokes', count: 4 }, { kind: 'observes', count: 2 }]);
   });
 
   it('omits complete paths by default and returns the full subgraph only when selected', async () => {
