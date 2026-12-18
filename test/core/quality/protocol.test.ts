@@ -20,6 +20,18 @@ describe('quality protocol projection', () => {
     expect(help.stdout.includes('--resume')).toBe(role === 'opt');
   });
 
+  it('accepts non-blank group names but only implementation goal IDs for early Review', () => {
+    const group = { reviewKind: 'full', scope: 'group' };
+    for (const goals of [[], ['Import', ' \t'], [1]]) {
+      expect(assignments.review.safeParse({ ...group, goals }).success).toBe(false);
+    }
+    const named = { ...group, goals: ['统一判定', 'G1'] };
+    expect(assignments.review.parse(named)).toEqual(named);
+    for (const goals of [[], ['G1', '统一判定'], ['R1'], ['G01']]) {
+      expect(assignments.review.safeParse({ reviewKind: 'early-partial', goals }).success).toBe(false);
+    }
+  });
+
   it('offers the same public subcommands in help and in the reference', async () => {
     const help = await runCLI(['quality', '--help']);
     const baselineHelp = await runCLI(['quality', 'baseline', '--help']);

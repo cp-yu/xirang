@@ -7,7 +7,7 @@ Read this reference when all or part of an existing responsibility no longer bel
 
 ## Decide by responsibility and target semantics
 
-Use the Change's Expected Semantic Model as the target, not the old implementation or a repository call-site search. Identify which responsibility is removed and which responsibilities remain. A component may retain a separate valid role even when one of its paths must be retired.
+Use the Change Plan and the Expected Semantic Model to determine the target, not the old implementation or a repository call-site search. Identify which responsibility is removed and which responsibilities remain. A component may retain a separate valid role even when one of its paths must be retired.
 
 When the target removes a behavior, remove the implementation, entry point, and fallback dedicated to that behavior in this Change. Do not retain the removed behavior because migration is incomplete, because removal is inconvenient, or because a hypothetical consumer might exist. If the same component still fulfills another target commitment, retain only the implementation needed for that commitment. For example, removing new-format parsing from a parser that still must read legacy user files does not remove the required legacy-reading responsibility.
 
