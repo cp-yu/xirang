@@ -68,3 +68,5 @@ definition: Instruction Loader 是制品写作指导与 Change 上下文的加�
 - **写作指导文件缺失**
   - `guidance` 指向的文件不存在
   - 系统抛出指明制品与路径的错误，不交付缺失指导
+
+FileDefinition SHALL 明确 purpose、compilationRole、内容边界、写入策略和只读校验。缺少必需边界或写入策略时加载失败，定位制品与字段。按 Definition、Guidance、Template 顺序交付一致的静态指引；配置与 `.before` 附加指导按入口取得，不改变制品定义。可读取指导并不代表前置制品齐备。校验只投影诊断与按需预览，状态写入由显式工作流操作承担。

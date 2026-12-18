@@ -38,7 +38,7 @@ Element Declaration SHALL 以 `kind` 引用 Metamodel 声明的 Element Kind。
 
 ### Section: 声明作者表述
 
-Element Declaration SHALL 声明 `title` 与作者定义的非空 `definition`；Definition SHALL 在 Element 自身抽象层级完整表达该 Element 是什么、为何独立存在、包含与排除什么，以及消除歧义所需的 parent、children 与 siblings 边界。
+Element Declaration SHALL 声明 `title` 与作者定义的非空 `definition`；Definition SHALL 在本层说明概念的本质属性、独立存在的理由和边界，使读者只读定义就能理解其他地方对该概念的引用。仅在界定概念所必需时说明例外、特殊情形及与父、子、兄弟的区别。
 
 - **查询 Element**
 

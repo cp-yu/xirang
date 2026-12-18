@@ -23,12 +23,10 @@ Section identity 由宿主 Element identity 与 Section 标题共同确定：Ele
 
 Element Contract SHALL 完整表达宿主 Element 在自身抽象层级承担的职责、保证、约束与行为，明确决定本层结果的适用条件和重要例外：用户或 Agent 无需读取 children Contracts，即可理解并判断该 Element 在本层的规范承诺。Contract MAY 表达由 children 进一步精化或共同实现的语义，父子 Elements 在各自层级相互覆盖是允许的；父 Contract 保留本层完整承诺而不逐项复制 children，children 表达各自的精化，而不用于补充父层遗漏的语义。完整性以能判别本层承诺是否兑现为准，无须将实现流程逐步写成代码或伪代码。
 
-属于 business-specification Contract 时，SHALL 以业务规格标准的固定容器承载各类细节，使未撰写的业务目标、范围边界、边界值与异常或适用的 +N 大点可从缺失的容器直接识别。通用概念与组织性 Contract 不因具有 Contract 而强制适用 4+N；Root 的层级位置不决定格式适用性。
+判断依据是理解所用概念的读者能否确定本层承诺何时适用、要求什么和是否兑现。实现途径本身属于持续约束时也须明确表达。
 
 ### Section: 承诺随机制表达
 
-Element Contract SHALL 以机制或规则体表达承诺：每项承诺写在产生它的机制中，Contract 不是相互独立的 SHALL 条目清单。该要求适用于全部 Element Contract，与 contractFormat 无关；business-specification 的 4+N 是它在业务规格上的特化。
+Element Contract SHALL 以可独立演进的机制或规则体组织职责、行为与保证。各机制说明适用条件及结果；跨机制或由多个子级共同履行的保证由承担它的层级表达。描述功能行为时还须讲清职责范围、必要排除、规则相互作用、相关边界、异常和可观察结果。
 
-对话中的例子用于理解和澄清设计，可以尚无答案，不必全部进入模型。规则 Section SHALL 只写机制及其承诺，不穿插说明性例子；需要保留的具体验收场景只写成 `Key Acceptance Cases` 中的 Acceptance Case，不另设 Cases Section。业务规格须有验收区；普通 Contract 可有可无。每个验收案例的结果必须有本 Contract 的适用规则为依据，并有信息增量：保留用户确认的具体情形、消除歧义或钉住关键路径、边界。结果需跨多条规则才能推出，不是排除它的理由。
-
-CLI 只校验结构，不判断可推导性与信息增量；这两项由撰写 Contract 的 Build、Propose 与 Snack 判断，并由 Build 的独立语义审查复核。
+通则与 [Acceptance Cases](element:acceptance-case) 共同确定承诺。说明性例子留在讨论中；有规范价值的具体验收场景集中在 `Key Acceptance Cases`，无案例可省略该区。作者与审查者核对完整性和一致性，不能以标题齐全或结构校验代替。

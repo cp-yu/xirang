@@ -4,7 +4,7 @@ identity: snack
 kind: element
 parent: implementation-first-path
 title: Snack
-definition: Snack 是从已有实现形成或调和 Change 的活动。它对照 Semantic Model 和实现证据识别影响，维护形成标记、Semantic Delta 和解释意图与决策的 Plan，交付可供审查或收束的 Change。独立评估和正式归档分别由后续阶段承担。
+definition: Snack 是从已有实现出发调和完整 Change 的活动。它对照用户意图、当前模型和实现证据识别实际影响、已有成果和缺口，衔接后续开发、规划、独立审查或收束。
 ---
 
 ## Specification
@@ -21,9 +21,7 @@ Snack SHALL 在 Formation 内完成必要审查与确认，报告实际差量与
 
 ### Section: 按证据调和制品
 
-Snack SHALL 按确认的目标与证据写出或更新 `proposal.md`、`design.md` 与 Semantic Delta。由 Snack 形成的 Change 标明实现先行。提案说明动机、范围和影响，设计说明关键决策。Contract 差量遵循共享的 Section 与 Acceptance Case 语义，以可独立演进的机制为单位，案例从属于宿主 Contract 的验收区。结构与 Contract 使用同一语义身份空间。
-
-只处理缺失、陈旧或不一致的内容。保留已与模型和证据一致的制品与无关内容，不生成 `tasks.md`。
+Snack SHALL 读取已有完整计划和差量，按确认意图、当前模型和实现证据补齐缺失、修订过时或矛盾的制品，保留仍准确及无关内容。区分实现事实与意图，核对既有结构及各层长期承诺。任务文件保留已有工作和处置；工作完成且无目标时明确声明无实施目标。发现缺口保留原目标，说明剩余工作，不自行规划或宣布完成。
 
 ### Section: Key Acceptance Cases
 
@@ -31,7 +29,7 @@ Snack SHALL 按确认的目标与证据写出或更新 `proposal.md`、`design.m
 
 #### Acceptance Case: 既有实现同时改变两个机制
 
-已有实现分别改变导入校验和导出排序，目标均已确认，提案已一致。Snack 保留提案，按需更新设计，以各自的 Section 表达两个独立机制，在对应 Contract 的验收区保留场景，不预写执行任务。
+已有实现分别改变导入校验和导出排序，目标均已确认，提案已一致。Snack 保留提案，按需更新设计，以各自的 Section 表达两个独立机制，在对应 Contract 的验收区保留场景，无遗留工作或既有目标时在任务文件声明无目标。
 
 #### Acceptance Case: 文件移动与概念改变
 
@@ -39,4 +37,8 @@ Snack SHALL 按确认的目标与证据写出或更新 `proposal.md`、`design.m
 
 #### Acceptance Case: 形成审查和独立评价
 
-提案、设计和差量已与既有实现相符，用户确认形成结果，尚未选择下一步。此时可提供交接选择，不能据此宣布已有独立评价或执行归档。
+完整计划和差量已与既有实现相符，用户确认形成结果，尚未选择下一步。此时可提供交接选择，不能据此宣布已有独立评价或执行归档。
+
+#### Acceptance Case: 四个入口完成三个
+
+用户要求统一四个 CLI 入口，只完成三个。指出第四个入口的缺口，既不缩为三个也不声明无工作或代拟第四项任务。用户可继续开发再调和，或转 Propose 安排。

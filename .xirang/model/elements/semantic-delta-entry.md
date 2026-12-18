@@ -20,7 +20,7 @@ Semantic Delta Entry SHALL 使用 ADDED、MODIFIED 或 REMOVED；ADDED 与 MODIF
 
 - **新增 element**
   - delta 在 `ADDED` 中声明 element
-  - payload SHALL 包含 stable identity、kind、parent、title、definition 与完整目标 metadata
+  - payload SHALL 包含 stable identity、kind、parent、title、definition 与完整的框架目标属性
   - identity SHALL 不存在于 Formal Model
 
 - **修改 parent**
@@ -66,12 +66,7 @@ Acceptance Case 的新增、修改或移除 SHALL 由宿主 Section Entry 的完
 
 ### Section: 省略的属性不得存在于目标态
 
-ADDED 与 MODIFIED 声明实体完整目标态时，omitted optional 直接属性 SHALL NOT 存在于 Target Model。
-
-- **MODIFIED 省略可选属性**
-
-  - MODIFIED Element Declaration 未声明某个可选字段
-  - Target Model 中该字段 SHALL 不存在
+ADDED 与 MODIFIED SHALL 给出完整的框架目标属性，省略的可选语义属性在目标中不存在。Element Declaration 与 Element Kind 中的[用户元数据](element:semantic-model) 不参与语义比较，不通过 Delta 增删改；仅改变用户键不构成有效 MODIFIED。REMOVED 仍只声明受作用对象的身份。
 
 ### Section: 作用于 Element Contract 的 Entry 以 Section 为对象
 

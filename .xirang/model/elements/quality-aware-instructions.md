@@ -11,11 +11,11 @@ definition: Change 进度与质量概况是 status 汇集制品就绪情况、�
 
 ### Section: Scope and Non-goals
 
-推进状态 SHALL 反映当前形成路径的必需输入是否齐备。独立评估和质量活动的安排由 Agent 结合工作进度与证据判断。
+推进状态 SHALL 反映完整 Change 的必需输入是否齐备。独立评估和质量活动的安排由 Agent 结合工作进度与证据判断。
 
 ### Section: Business Logic
 
-`state` SHALL 只有 `blocked` 与 `ready`。缺少必需制品、该形成路径要求 Goals 却缺失或为空、已有任务清单不合法或无法可靠读取时，返回 `blocked` 和具体缺口。其余为 `ready`，包括合法待办、合法跳过，以及无任务文件或只列合法修正的 `implementation-first` Change。
+`state` SHALL 只有 `blocked` 与 `ready`。缺少必需制品、缺少合法目标声明、已有任务清单不合法或无法可靠读取时，返回 `blocked` 和具体缺口。其余为 `ready`，包括合法待办、合法跳过，以及显式无目标且修正组缺省或合法的 Change。
 
 默认查询 SHALL 同时提供已导入 Review 的类型、受审提交、目标范围及是否已导入整体评价，以及实际 OPT 交付或未执行原因的概况。既有待办和任务完成度不影响这些事实的可见性。Quality 缺失、内容或顺序均不决定 `state`。
 
@@ -33,7 +33,7 @@ G1 至 G3 已完成，R1 仍待办，同一提交上有两组目标评价、尚�
 
 #### Acceptance Case: 只有两个修正
 
-Snack 的形成标记和其余制品齐全。只跟踪 R1 和 R2，二者均待办，状态 ready，Goals 为 0/0/0/0，修正的总数、完成、跳过、待办为 2/0/0/2。完成 R1、由用户跳过 R2 后保持 ready，修正进度为 2/1/1/0。缺少 R2 的 Skip 原因则 blocked。
+其余制品齐全，`tasks.md` 以 `## Goals: none` 开头，只跟踪 R1 和 R2，二者均待办，状态 ready，Goals 为 0/0/0/0，修正的总数、完成、跳过、待办为 2/0/0/2。完成 R1、由用户跳过 R2 后保持 ready，修正进度为 2/1/1/0。缺少 R2 的 Skip 原因则 blocked。
 
 #### Acceptance Case: 跳过理由不完整
 

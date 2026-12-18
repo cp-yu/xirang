@@ -11,7 +11,7 @@ definition: Propose Workflow 定义创建与修订 Change 的指导入口、语�
 
 ### Section: Propose 创建完整 change 制品
 
-系统 SHALL 提供 propose workflow，在不实施代码的前提下创建或更新 change，并生成 `proposal.md`、delta Contracts、`design.md`、适用的 `tasks.md` 与架构变化所需的结构目标制品。Workflow SHALL 在 semantic readiness 通过或用户明确 override 后才创建新 change，并 SHALL 将 graph 与 contract impacts 解释为同一 Semantic Model 的 module scopes。
+系统 SHALL 提供 propose workflow，在不实施代码的前提下创建或更新 change，并生成 `proposal.md`、`design.md`、完整的 Semantic Delta 和 `tasks.md`。Workflow SHALL 在 semantic readiness 通过或用户明确 override 后才创建新 change，并 SHALL 将 graph 与 contract impacts 解释为同一 Semantic Model 的 module scopes。
 
 - **创建新 change**
 
@@ -30,14 +30,14 @@ definition: Propose Workflow 定义创建与修订 Change 的指导入口、语�
 - **更新 existing change**
 
   - 用户明确要求更新 existing change
-  - SHALL 原地更新，保持其形成路径与任务制品的适用性
+  - SHALL 原地更新，保留已有工作与处置，按实际需要调和
   - SHALL 合并现有 artifacts、当前输入、Design Summary、formal model 与 implementation evidence 判断 readiness
 
 - **Workflow stage 边界**
 
   - 生成 propose skill
   - 声明 PROPOSE 只写目标 Change 制品，禁止修改 implementation 或正式模型
-  - 允许通过 CLI 维护共享设计记录，pending 可主动维护，accepted、excluded 及确认内容的实质修改须用户允许；允许将适用记录绑定到所选 Change 。除此之外不得任意写入 Change 目录外文件，不将记录权限视为正式实现权限
+  - 允许通过 CLI 维护共享决策记录，pending 可主动维护，accepted、excluded 及确认内容的实质修改须用户允许；允许将适用记录绑定到所选 Change。除此之外不得任意写入 Change 目录外文件，不将记录权限视为正式实现权限
 
 - **New change ID 冲突**
 
@@ -55,7 +55,7 @@ definition: Propose Workflow 定义创建与修订 Change 的指导入口、语�
 - **等价 artifact 结果**
 
   - 用户调用 propose
-  - change directory 与适用的 planning artifact set SHALL 完整创建
+  - change directory 与完整计划 SHALL 完整创建
 
 ### Section: Propose smart routing
 
@@ -67,7 +67,7 @@ Propose SHALL 复用已确认决定及仍适用的证据，在推荐方案或认
 
 - **复用 Design Summary**
   - conversation 包含已确认的 Design Summary
-  - Propose 说明正在复用，向 proposal、Delta、design 与适用的 tasks 分发确认内容
+  - Propose 说明正在复用，按决定的适用范围形成完整 Change
   - SHALL NOT 重新执行字符数或 detail score 判断
 
 - **Semantic readiness 不完整**
@@ -97,80 +97,6 @@ Propose SHALL 复用已确认决定及仍适用的证据，在推荐方案或认
 
 可按已确认意图与框架规则完成的局部组织 SHALL NOT 作为独立的就绪阻塞；真正待裁决的承诺、范围或重大方案选择仍阻塞相关写入，显式 override 不提供缺失决策。
 
-### Section: Proposal 分离 behavior 与 architecture source impact
-
-Proposal SHALL 保留 canonical `## Source Impact` 兼容结构，并分别声明 behavior source scope 与 architecture source scope。两部分 SHALL 明确属于同一个 Semantic Model；Element 的 Contract 由该 Element 的稳定 identity 定位（Section 全局寻址为 `<element identity>#<Section name>`），不存在独立 Spec ID 或 Contract 绑定 registry。
-
-- **Contract scope 使用 Element identity**
-
-  - Element Contract behavior 或 guarantee 变化
-  - Behavior Source SHALL 使用受影响 Element 的稳定 identity
-  - change-local delta SHALL 只为这些 Elements 在 change `elements/` 分区创建或修改对应单元
-
-- **Graph scope 使用 elementId**
-
-  - Metamodel、element、containment、definition、relationship 或 view 变化
-  - Architecture Source SHALL 使用稳定 identity 或明确的新 element identity
-  - exact graph operations SHALL 定义在四分区 Semantic Delta 中
-
-- **Source module 不变化**
-
-  - 某 module scope 确认不变
-  - 对应 section SHALL 写 `None`
-  - unresolved impact MUST NOT 表示为 `None`
-
-- **Proposal 分离 source impact**
-
-  - Agent 获取 proposal definition
-  - Behavior Source SHALL 使用 Element 稳定 identity
-  - Architecture Source SHALL 使用 stable element identities
-
-- **Optional contract 缺失不创建 Spec**
-
-  - optional element 没有 Contract
-  - propose MUST NOT 仅凭该状态创建 Contract 单元
-  - required element 缺失 contract SHALL 作为 source completeness gap 处理
-
-### Section: Propose 在架构 delta 前 reconcile architecture scope
-
-Contracts 与 `design.md` 完成后，propose SHALL 重新读取 proposal graph scope、design decisions、formal Semantic Model 与 implementation evidence，再生成结构目标。Workflow SHALL 在完整 Target Semantic Model 上联合检查 Element Declarations、Relationships 与 Element Contracts。
-
-- **Design 改变 graph scope**
-
-  - 已确认决定或允许自主完成的局部模型组织使结构影响及相关 Contract 归属与 proposal 初稿不同；写入 design 本身不构成确认
-  - SHALL 更新 proposal 中受影响的源范围，并同步调和 Delta 与 Plan
-  - exact target graph SHALL 写入 Semantic Delta
-
-- **Contract 建立或取消联系**
-
-  - 新增或修改的 Contract 建立或取消与另一 Element 的联系
-  - SHALL 在 Architecture Source 声明相关 identity，并在 `relationships/` 写入对应 ADDED 或 REMOVED Relationship
-  - 推出的 Relationship 作为 Propose 自行补充的内容在审阅时披露
-
-- **无 graph change**
-
-  - Declaration、Relationship、Kind 与 View 均无变化，包括新增或修改的 Contract 没有建立或取消联系
-  - Architecture Source 为 `None`
-  - SHALL 省略结构目标
-
-- **指导生成 Semantic Delta**
-
-  - change 影响 Architecture semantics
-  - skill SHALL 指导在对应分区创建顶层 ADDED、MODIFIED、REMOVED sections
-  - SHALL 要求 MODIFIED entity 使用完整 target payload
-
-- **Binding 指向同一 delta 新 element**
-
-  - Contract 的宿主 Element 只存在于同一 delta 中新增
-  - propose SHALL 在 Target Semantic Model 上联合验证
-  - MUST NOT 将其误报为 formal model missing element
-
-- **Graph no-op**
-
-  - Architecture Source 为 None
-  - SHALL 省略 `metamodel/`、`relationships/` 与 `views/` delta 单元
-  - SHALL NOT 创建空 model 单元
-
 ### Section: Propose 状态输出保持收敛
 
 Propose SHALL 默认只在 readiness、blocker、草稿审阅与 final summary 节点输出流程状态；用户要求交互模式时 SHALL 在按机制展示草稿的审阅节点与用户讨论，而不逐制品播报进度。需要用户决定时 SHALL 一次询问一个问题。
@@ -196,30 +122,12 @@ Propose SHALL 默认只在 readiness、blocker、草稿审阅与 final summary �
 
 ### Section: 仅在 Propose 形成结构目标时应用拆分指导
 
-Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized decomposition 指向的完整方法，并在框架约束内组织结构；已经确认的记录或 Summary 结构决定 SHALL 复用，不静默重做。局部组织与实质选择的处理 SHALL 使用本阶段的统一决策规则，不因记录部分确认、答案不唯一或 BF 逐层推进自动暂停。
+Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized decomposition 指向的完整方法，并在框架约束内组织结构；已经确认的记录或 Summary 结构决定 SHALL 复用，不静默重做。局部组织与实质选择的处理 SHALL 使用本阶段的统一决策规则，不因记录部分确认或答案不唯一自动暂停。
 
 - **记录只确认部分结构**：保留已确认字段，对其余部分依据当前模型、意图和配置方法继续组织；需要改变确认决定或作出实质选择时，先请求用户裁决。
 - **Contract-only**：没有 hierarchy 形成或重组需求时，不加载分解方法，不因存在默认方法制造结构变化。
 - **指导不可读**：停止相关结构形成，不替换为另一个方法或从实现目录猜测目标。
 - **方法存在语义疑点**：按本阶段决策规则取证和判断；需要用户裁决时等待，不能以方法内的笼统逐层确认要求替代该判断。
-
-### Section: Propose 按 TDD 闭环划分 Tasks
-
-Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代码文件、组件或规范条目数量组织任务。编写目标前，Propose SHALL 从本 Change Semantic Delta 确定每个需要实现的 Section 由哪个目标交付；每个未跳过目标 SHALL 引用它交付的 Contract Section（可为多条），并按 Tasks Document 的定位写一条 Verify，而不复制完整规范或提前选择测试边界、动作、文件与命令。相关提示词、受管生成面及实现由 Apply 在同一目标下形成可验证闭环。Propose SHALL 对照已确认来源和目标 Contract 检查当前交付目标的 Section 归属与 Verify 的一致性，不能仅核对引用存在；缺少目标行为时先修正 Contract。只有用户指定的实施次序 SHALL 排列为任务先后并在 design 或 proposal 至少一处说明；普通技术依赖由 Apply 在现场判断。
-
-修订时按 Tasks Document 核对任务布局、细化和取消决定。跳过项保留历史依据，复核其对当前承诺的实际影响。`implementation-first` 没有 Goals 时，直接核对实际改进及已有修正，不起草普通目标。
-
-- **跨组件目标**
-  - 多个实现面交付同一行为
-  - Propose SHALL 作为同一目标与验证方向呈现，不按文件类型拆分
-
-- **用户指定先后次序**
-  - 用户要求 A 完成后才能推进 B
-  - tasks SHALL 把 A 放在 B 前，design 或 proposal 至少一处说明依据；业务时序或数据状态约束 SHALL 由 Delta Contract 表达
-
-- **就绪复核**
-  - 目标语义已确定，Propose 准备交付包含 Goals 的 Change
-  - SHALL 检查每个待实现目标有可理解的任务与验证方向，未规定普通任务必须预先达成独立 GREEN 或列出全部实际依赖
 
 ### Section: Propose 使用制品定义先行写作
 
@@ -231,10 +139,10 @@ Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代�
   - SHALL 通过 validate --change <name> --preview 显式请求并审阅 concise preview
   - 非预期 operation SHALL 阻塞 ready-for-apply 并要求修正 source
 
-- **Sections 按 Behavior Source 生成**
+- **Sections 按影响分析生成**
 
   - propose 创建 change-local Contracts
-  - SHALL 只消费 proposal Behavior Source 中的 Element identities
+  - SHALL 结合已确认意图与完整方案确定实际需要修改的 Element identities
   - SHALL 读取 Formal Contract 的 exact Section titles 后 author delta
 
 - **Specs boundary 不重复定义**
@@ -255,4 +163,12 @@ Propose 生成 `tasks.md` 时 SHALL 按用户能审阅的目标行为而非代�
 
 已有 Change 从 Flow 入口读取 `.xirang/references/propose/revision.md`。目标及后果明确时直接修订，并复核受影响的 Contract、验收、决定、目标与验证方向。普通修订执行 `xirang validate --change "<name>"`。发现关联影响或未解依赖时扩大复核。复杂修订走完整适用流程，不按文件、Element 或 Section 数量分流。
 
-起草指导 SHALL 在征求反馈前检查跨机制风险。审阅中指出保证失守对用户的实际后果，包括已知各组的交互；新发现或实质变化的风险在后续反馈或就绪前提出。设计保留关键路径及验证、实际风险及其应对。多步骤的允许状态、可观察结果和必须拒绝的状态写入 Contract，不另建保证清单。
+起草指导 SHALL 在征求反馈前检查跨机制风险。审阅中指出保证失守对用户的实际后果，包括已知各组的交互；新发现或实质变化的风险在后续反馈或就绪前提出。设计保留改进与组合验证、实际风险及其应对。中断和部分成功的处置按要求的适用范围表达。
+
+### Section: 影响分析与目标编译
+
+Propose SHALL 随提案和设计分析完整意图，在形成差量前对照方案复核。从各层应承担的持续要求出发，读相关声明、契约与协作关系，包括父级自身承诺；检查现有结构是否足以表达职责，区分受到影响和自身须改的对象。按 [决策记录机制](element:design-record) 编译已确认结构及具体场景。
+
+按 [制品依赖](element:artifact-graph) 写出提案和设计，再统一形成结构与 Contract 的差量。执行 `xirang arch validate --change "<name>"` 并修正全部错误后，根据提案、设计与目标承诺编写 [Tasks](element:tasks-document)，逐份对照 Plan 的定义与模板核实。验证方案包括一次性核实与退役旧测试的理由；相应实施目标保留验证方向。
+
+新建和修订期间，已有上下文不足以确定实际目标时 SHALL 通过 `model/expected.md` 按需读取。无需等待任务文件即可理解已形成的目标模型。

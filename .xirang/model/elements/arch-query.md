@@ -19,7 +19,7 @@ definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：
 
 `arch query` SHALL 只为命令行显式请求的稳定 identities 返回完整语义。每个结果 SHALL 包含完整 Element Declaration 的 `identity`、`kind`、`title`、`definition` 与 `parent`，并 SHALL 包含 Element Kind 派生的 contract policy 与 `hasContract`；`parent` 是规范 Declaration 字段，MUST NOT 作为导航扩展被移除。
 
-声明有 `contractFormat` 时，默认与 JSON 均 SHALL 明示其值。`--contract` 只从各请求对象自身单元返回实际存在的全部 Sections 及 Acceptance Cases；未指定不返回正文。两种呈现取自同一结果，JSON 使用以稳定 identity 为键的 `data.elements`，不展开 children、refinement、relatedElements、relations 或未请求对象。
+两种输出 SHALL 只投影框架语义，不把 `contractFormat` 等用户元数据作为契约属性。`--contract` 只从各请求对象自身单元返回实际存在的全部 Sections 及 Acceptance Cases；未指定不返回正文。两种呈现取自同一结果，JSON 使用以稳定 identity 为键的 `data.elements`，不展开 children、refinement、relatedElements、relations 或未请求对象。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -95,6 +95,6 @@ definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：
 - query SHALL 返回 contract policy 与 `hasContract`
 - SHALL NOT 返回 Sections 或 Acceptance Cases
 
-#### Acceptance Case: 直接选择适用的写作规则
+#### Acceptance Case: 查询契约策略
 
-查询 Kind 声明 `contractFormat: business-specification` 的 Element，不带 --contract。默认输出可直接辨认该格式，`data.elements` 相应项也保留该值；两种模式都不附带正文。
+Kind 含 `contractFormat: business-specification`，默认与 JSON 都显示契约策略，不显示格式字段；不带 --contract 时均不返回正文。

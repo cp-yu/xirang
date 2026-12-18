@@ -11,7 +11,7 @@ definition: Implementation-first Path 是 Change Formation 的路径之一：从
 
 ### Section: 形成完整 Change
 
-Implementation-first Path SHALL 以已经发生的项目实现为起点。Snack 对照 Semantic Model 与实现证据识别影响，经必要审查与确认形成完整的 Semantic Delta 和适用的 Change Plan，标明实现先行。Plan 说明意图与决策，不为已有实现生成执行任务清单。
+Implementation-first Path SHALL 从已有实现出发。Snack 对照确认意图、模型及实现证据形成完整计划与差量，不为做完的事虚构实施目标。若仍有缺口，保留原改进目标，说明剩余工作，由用户决定继续开发再调和或转 Propose 安排。
 
 ### Section: 移交验证与收束
 

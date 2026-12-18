@@ -3,8 +3,8 @@ entity: element-declaration
 identity: confirmed-design-record
 kind: element
 parent: design-record
-title: 中间设计记录
-definition: 中间设计记录是 Design Record 维护的当前设计制品，独立承载形成过程所需的设计状态与依据。它包含具有内容性质和决策状态的自由文本条目、已确认结构目标及相关模型基准；不等同于完整模型、Semantic Delta 或执行计划，也不独立确定 Expected Semantic Model。
+title: Decision Record
+definition: Decision Record 是 [Decision Recording](element:design-record) 维护的独立决策依据。它以条目、已确认结构及相关模型基准表达当前意图、决定、依据与范围，支持脱离会话形成和核对 Change 或 Candidate，不是执行计划或差量。
 ---
 
 ## Specification
@@ -18,6 +18,8 @@ definition: 中间设计记录是 Design Record 维护的当前设计制品，�
 - 只确认一个行为条件即可保存 accepted 条目，不要求先补全 hierarchy。
 - 待确认 Element parent 记入 pending 自由文本；用户确认后才纳入结构部分。
 - informative 实验依据不因实验成功成为 accepted normative 设计。
+
+采纳后约束项目或某次 Change 的要求 SHALL 用 `normative`，背景、理由及证据用 `informative`。在 `content` 中写清适用范围，同一条目可同时含本次演进与长期要求。
 
 ### Section: 结构部分表达目标状态
 
@@ -70,7 +72,7 @@ Record SHALL 以文件名称作为唯一标识符，条目与结构对象保留�
 
 ### Section: 仅作为形成来源与历史记录
 
-记录 SHALL 为 Build 或 Propose 提供形成依据。Change 的绑定记录可用于核对已确认结构，目标语义仅由 Semantic Model 与 Semantic Delta 决定。归档后的记录只作形成历史。Build 来源快照按原名和原始字节绑定审阅版本并进入 Build history，不进入正式模型。
+记录 SHALL 为 Build 或 Propose 提供形成、修订与核对依据，不属于 Change Artifacts，也不替代遗漏的计划或规范。Change 的绑定记录可用于核对已确认结构，目标语义仅由 Semantic Model 与 Semantic Delta 决定。归档后的记录只作形成历史。Build 来源快照按原名和原始字节绑定审阅版本并进入 Build history，不进入正式模型。
 
 ### Section: 按 Change 绑定并随归档封存
 

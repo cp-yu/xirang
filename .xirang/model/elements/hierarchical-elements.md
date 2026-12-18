@@ -22,6 +22,8 @@ definition: 从 Project Root 开始、按项目需要逐层精化的项目抽象
   - 模型包含一个标记为 root 的 project element 且其他 elements 均可追溯到该 root
   - root validation SHALL 通过
 
+同一组兄弟 SHALL 按一个维度组织。依据部分是否值得独立理解或演进选择精化深度，明确各自的概念边界和对父级的贡献；父级可直接承担其余职责，多项精化可共同实现同一保证。
+
 ### Section: 联合声明与契约
 
 每个 Element SHALL 由 Element Declaration 与其至多一个 Element Contract 共同表达，且 Contract 是否必需 SHALL 由对应 Element Kind 决定。

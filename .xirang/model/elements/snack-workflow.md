@@ -4,14 +4,14 @@ identity: snack-workflow
 kind: element
 parent: snack
 title: Snack Workflow
-definition: Snack Workflow 是实现先行的 Change 调和协议。它规定如何选择 Change、识别证据与影响、维护形成信息和适用制品、自检并交接用户选择。后续独立审查与归档各自遵循相应流程。
+definition: Snack Workflow 是实现先行的调和协议，规定如何选择 Change、核实实现证据、判断语义影响、调和制品、自检并交接用户选择。
 ---
 
 ## Specification
 
 ### Section: Snack 条件式 reconcile artifacts
 
-Snack SHALL 默认创建新的 Change，并 SHALL 仅在用户明确要求修改当前或已有 Change 时更新已有 Change。Snack SHALL 将 `proposal.md`、`design.md`、delta Contracts 与 Semantic Delta 分类为 missing、stale、inconsistent 或 current，仅修改 missing、stale 或 inconsistent 内容。
+Snack SHALL 默认创建新的 Change，并 SHALL 仅在用户明确要求修改当前或已有 Change 时更新已有 Change。更新前 SHALL 阅读完整 Change Plan 与 Semantic Delta，只补齐缺失或修订过时、不一致的内容。
 
 - **默认创建新 Change**
 
@@ -19,7 +19,7 @@ Snack SHALL 默认创建新的 Change，并 SHALL 仅在用户明确要求修改
   - Snack SHALL 从 implementation evidence 拟定新的 kebab-case Change ID
   - SHALL 使用 `xirang list` 确认该 ID 未被占用
   - SHALL 执行 `xirang new change "<name>"`
-  - SHALL 只创建 evidence 需要的 artifacts
+  - SHALL 依据意图和证据形成所需制品
 
 - **Implementation evidence 无法形成清晰 ID**
 
@@ -71,93 +71,14 @@ Snack SHALL 使用 Formal Semantic Model 的 Project Root、stable elements、ab
 - **不确定 mapping**
 
   - code 无法唯一映射到 stable elementId 或 Contract owner
-  - SHALL 标记 `[REVIEW NEEDED]`
+  - SHALL 在写入依赖内容前按决策规则解决实质疑问
   - MUST NOT 按文件名或固定层级 pattern 猜测
-
-### Section: Snack 独立判断 Behavior Source impact
-
-Snack SHALL 独立判断 Element Contract impact。Element 的 Contract 由该 Element 的稳定 identity 定位（Contract 正文承载于宿主 Element 的 `elements/` 单元，一个 Element 至多一个 Contract）；optional element 没有 Contract 不构成 coverage gap。
-
-- **新 contract module**
-
-  - target element 的 contract 需要独立新 Contract
-  - SHALL 在 change `elements/` 分区为该 Element 创建或更新 delta 单元
-  - SHALL 使用该 Element 的稳定 identity 定位宿主单元
-
-- **Behavior-preserving refactor**
-
-  - code 只重构 implementation 且 Element Contract 不变
-  - SHALL NOT 创建 delta Contract
-  - later verification SHALL 对照该 formal Contract Section 给出可观察验证方向
-
-- **Required contract 缺失**
-
-  - Metamodel 要求 contract 且宿主 Element 没有 Contract
-  - SHALL 报 source completeness gap
-  - MUST NOT 在 owner 未确认时自动创建 Contract 单元
-
-### Section: Snack 独立判断 Architecture Source impact
-
-Snack SHALL 仅在 Metamodel、Project Root、element identity/definition、containment、semantic relationship 或 view 发生 durable change 时声明 graph scope。Implementation-only movement MUST NOT 单独产生 graph operations。新增或修改的 Contract 建立或取消与另一 Element 的联系时，SHALL 将其作为 semantic relationship 的 durable change 声明并写入对应 Relationship。
-
-- **Durable graph change**
-
-  - evidence 与 authorized decision 证明 graph fact 改变
-  - proposal SHALL 声明 affected elementIds
-  - Semantic Delta SHALL 定义 exact graph reconciliation
-
-- **Graph 不变**
-
-  - graph facts 保持不变
-  - Architecture Source SHALL 为 `None`
-  - SHALL 省略 graph delta
-
-- **未解决 impact**
-
-  - graph impact 无法确定
-  - SHALL 停止写入并询问 focused question
-  - MUST NOT 以 no-op 隐藏 uncertainty
-
-### Section: Snack 使用 Source Impact reconcile Proposal
-
-Snack SHALL 按需读取共享 proposal 制品定义与指导，并使用 canonical `## Source Impact` 独立记录 Behavior Source 与 Architecture Source。Behavior Source 使用 Element 稳定 identity（全局寻址 `<element identity>#<Section name>`），与 graph 使用的 identity 属于同一 identity 空间。
-
-- **Current proposal 保持不变**
-
-  - proposal 已与 evidence 和 source impact 一致
-  - snack SHALL 不修改该 artifact
-
-- **Behavior Source 驱动 Specs**
-
-  - snack reconcile proposal
-  - New/Modified Contracts SHALL 使用宿主 Element 的稳定 identity 声明
-  - 同一列表 SHALL 驱动后续 delta Contracts
-  - MUST NOT 使用 Xirang capability ID 作为 Contract 目录名
-
-### Section: Snack 始终生成 reconciliation result
-
-Snack SHALL 始终报告一个 Semantic Model reconciliation result：有 graph change 时生成 real Semantic Delta，只有 contract changes 时省略 graph delta，未解决 decision 时停止。
-
-- **Contract-only reconciliation**
-
-  - Architecture Source 为 `None` 且 elements/ 单元中的 Element Contracts 改变
-  - SHALL 只 reconcile proposal、design 与 Contracts
-  - SHALL NOT 创建 canonical no-op graph 单元
-
-- **Real graph delta**
-
-  - Architecture Source 声明 graph change
-  - SHALL 基于 formal model、authorized design、Contracts 与 code evidence 生成最小 graph operations
-
-### Section: Snack 不生成 tasks
-
-由 Snack 形成的 Change SHALL 在 Change 目录的 `.xirang.yaml` 中标明 `formation: implementation-first`。Snack 维护这一字段，保留已有无关字段。仅调和已有的意图先行 Change 时保持其原形成方式。标记已正确时不改写。元数据无法可靠读取或与已知形成方式冲突时，保留原件，查明并解决差异后再写。Snack 不生成 `tasks.md`；再次调和时保留已存在的任务及处置。
 
 ### Section: Snack 执行一次自检
 
 Snack SHALL 运行 `xirang validate --change "<name>" --preview` 校验整个 Change。依据实现证据与用户决定判断警告的实际影响。确需修正且属于本职责的问题按制品指导修复一轮、复检一次。保留已有任务及处置；超出职责的问题报告给责任方，不为消除警告生成或修改任务。
 
-无 ERROR 时对照实现证据和已授权意图审阅最终生效差异。若出现依据不支持的操作，修正相应的提案、设计或差量来源，不编辑只读预览。汇总实际 Contract 与结构操作，说明最终校验结果、代码推导和未解决问题。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。
+无 ERROR 时对照实现证据和已授权意图审阅完整计划与最终生效差异，即使语义差异为空也核实实际改进。若出现依据不支持的操作，修正职责内相应制品，不编辑只读预览。汇总实际 Contract 与结构操作，说明最终校验结果、代码推导和未解决问题。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。
 
 ### Section: 仅对已授权结构 reconciliation 应用拆分指导
 
@@ -173,7 +94,7 @@ Snack Workflow SHALL 仅当 conversation context、Formal Semantic Model 与 imp
 
   - code 只发生文件移动、重命名、import 或调用重排且 durable graph facts 不变
   - Snack 不调用 decomposition skill
-  - Architecture Source 保持 `None`
+  - 保持已有结构
 
 - **拆分结果无法由证据授权**
 
@@ -189,13 +110,7 @@ Snack Workflow SHALL 仅当 conversation context、Formal Semantic Model 与 imp
 
 ### Section: Snack 使用制品定义先行写作
 
-每个 artifact 写入前，snack SHALL 读取 resolved `definition`，按内容归属判断，遵守 write policy，再执行 `instruction` 并填充 `template`。Projection、context、rules 与 reasoning MUST NOT 被复制进 artifact。
-
-- **Design 保持 template**
-
-  - snack reconcile `design.md`
-  - SHALL 保持 Context、Goals / Non-Goals、Decisions、Risks / Trade-offs
-  - inferred content SHALL 标记 `[INFERRED FROM CODE]`
+Snack SHALL 依次调和 `proposal.md`、`design.md`、Semantic Delta 和 `tasks.md`，按共同的 Definition、Guidance、Template 与写入策略处理。保留已有任务和处置；工作已完成且未记录实施目标时写 `## Goals: none`，不追补已完成目标。
 
 ### Section: 已有实现的交接
 
@@ -203,7 +118,7 @@ Snack Workflow SHALL 仅当 conversation context、Formal Semantic Model 与 imp
 
 先审查时，Snack SHALL 依据实际实现范围确定起点并交给 Apply。首次记录基线在实际实施检出选定后、转移提交之前完成。已有提交包含实现时，使用 `xirang quality baseline "<change-name>" --base <commit>` 指向实现开始前的提交。只有未提交实现时，沿用提交前的 HEAD。在尚未写隔离记录的 linked worktree 中还须传入 `--exchange-root <sourceRoot>`，以便 Exchange owner 写入原始项目根，而 identity 保留在实施检出的 Change 目录。另有待纳入的未提交工作时须经用户同意，保留选定起点并使用 `--include-dirty`。无法确定实现起点时先查证，必要时请用户裁决。
 
-送审的提交须包含适用制品及实际实现。由 Snack 形成时还须包含实现先行标记。Review 从该提交识别形成方式，无正式 Goal 时由 Reviewer 从提案、设计与差量识别各项改进。需要持续跟踪的修正由 Apply 按任务规则处理。
+送审提交须包含完整 Change 和实际实现。即使任务文件声明无实施目标，Reviewer 也从提案识别各项改进，结合约定方案与目标模型核实成果。需要持续跟踪的修正由 Apply 按任务规则处理。
 
 ### Section: Key Acceptance Cases
 
@@ -211,7 +126,7 @@ Snack Workflow SHALL 仅当 conversation context、Formal Semantic Model 与 imp
 
 #### Acceptance Case: 创建与再次调和
 
-新建 `demo` 后由 Snack 写入 `formation: implementation-first`，形成提案、设计与差量，不创建任务文件。再次受托调和时，保留已有的 `created`、`schema` 和仅含 R1 的任务文件。相同目录只有 `created`、`schema` 而没有形成标记时，查询不能仅凭没有任务文件认定实现先行。若用户明确要求用 Snack 调和一个原由 Propose 形成的 Change，不为它改写形成方式或已有 Goals。
+已完成的 `demo` 无待安排工作，创建完整计划及相应差量，在任务文件声明无目标。再次调和时保留已有 R1 与处置、目录内无关文件；调和原由 Propose 形成的 Change 时保留已有 Goals。
 
 #### Acceptance Case: 选择直接交付
 
@@ -219,12 +134,18 @@ Snack Workflow SHALL 仅当 conversation context、Formal Semantic Model 与 imp
 
 #### Acceptance Case: 已提交实现再转移
 
-A → B → C，B 和 C 已包含实现，另有用户确认纳入的未提交修改。用户选择先审查并使用 worktree。实际工作树在 C 上，转移提交 D 前以 `--base A` 和 `--include-dirty` 记录基线。D 含标记、制品与转移的实现。转移后写入的隔离记录尚未提交时不能送审；该记录随 E 提交后，审查覆盖 A 到 E 的累计结果，不从 C 或 D 开始，也不把基线绑定到源检出。
+A → B → C，B 和 C 已包含实现，另有用户确认纳入的未提交修改。用户选择先审查并使用 worktree。实际工作树在 C 上，转移提交 D 前以 `--base A` 和 `--include-dirty` 记录基线。D 含制品与转移的实现。转移后写入的隔离记录尚未提交时不能送审；该记录随 E 提交后，审查覆盖 A 到 E 的累计结果，不从 C 或 D 开始，也不把基线绑定到源检出。
 
 #### Acceptance Case: 实现尚未提交
 
-当前分支的 HEAD 为 A，全部实现尚未提交。用户选择先审查并同意纳入这些改动，基线记录 A。提交实现与带标记的 Change 后，Review 可覆盖这些改进，无须补写 Goals。用户选择停止时保留现场，不委派。
+当前分支的 HEAD 为 A，全部实现尚未提交。用户选择先审查并同意纳入这些改动，基线记录 A。提交实现与完整 Change 后，Review 可覆盖这些改进，无须虚构实施目标。用户选择停止时保留现场，不委派。
 
 #### Acceptance Case: 调和已有的跳过目标
 
 已有意图先行 Change 的某 Section 只被已跳过的 G1 引用。Snack 核对实现证据与用户决定，保留 G1 的处置，不为消除警告改写 tasks。若另有职责内的差量格式错误，修复一轮并复检，说明实际预览和剩余问题；目标仍未确定时不宣称完成。
+
+### Section: 实现证据与影响分析
+
+Snack SHALL 对照确认的改进目标检查已有实现。缺口不能由代码倒推为范围缩小；用户可继续开发后再调和，或交 Propose 规划。区分事实与推断，重要推断在 Plan 中说明依据；写入前解决影响目标的实质疑问。
+
+从证据定位相关 Element，判断实现如何达成改进。结合意图辨别持久要求，逐层对照声明、契约及父级自身承诺，检查层级和关系是否足以表达职责，确定哪些模型对象的语义确实改变。只发生行为变化时无需虚构结构变化，只有实现变化时允许空 Delta。

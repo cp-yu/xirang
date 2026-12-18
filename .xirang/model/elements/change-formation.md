@@ -19,7 +19,7 @@ Change Formation SHALL 产出完整 Semantic Delta，使目标模型的承诺与
 
 ### Section: 产出适用的完整 Change Plan
 
-Change Formation SHALL 产出对所选形成路径完整且适用的 Change Plan。
+Change Formation SHALL 在两条路径上产出同样完整的 [Change Plan](element:change-plan)，区别在于尚须安排的工作。
 
 - **Intent-first Formation**
   - 实现尚未发生
@@ -27,7 +27,7 @@ Change Formation SHALL 产出对所选形成路径完整且适用的 Change Plan
 
 - **Implementation-first Formation**
   - 实现已经发生
-  - Plan 包含意图与决策说明且不虚构 tasks
+  - Plan 包含完整意图、方案和验证安排，任务文件保留已有处置，工作已完成且没有实施目标时明确无目标
 
 ### Section: 完成 Formation 审查与确认
 
@@ -48,3 +48,5 @@ Change Formation SHALL 通过 Intent-first Path 或 Implementation-first Path �
 ### Section: 形成可进入实现的 Change
 
 Formation 完成后，完整 Change SHALL 具备进入 Change Implementation 的语义依据，不授予实现权限。Intent-first Path SHALL 在用户明确授权实施且满足 Apply 入口门禁后落实 Change，不要求另行接受完整 Change。
+
+形成阶段 SHALL 核对各项改进的目标、方案与验证安排和全部适用的模型承诺。实质冲突、依赖的未决决定或必要工作的遗漏阻止就绪。

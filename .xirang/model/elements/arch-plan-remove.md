@@ -21,6 +21,8 @@ definition: Arch Plan Remove 定义 `xirang arch plan-remove` 的删除影响规
 
 目标中仍存在的依赖列为 Unresolved，Formal 中已显式解决的列为 Handled。依赖保留类型和规范身份，requiredCount 等于未解决数量。默认按组呈现，JSON 在 `data` 中提供 subject、change、context、handled、unresolved、requiredCount。发现依赖本身是成功结果，警告不吞掉可用计划。Windows、macOS 与 Linux 使用 Node.js 路径 API 解析工作区和 Change，按规定输出规范项目相对路径。
 
+其他显式引用 SHALL 按 [模型正文引用](element:semantic-model) 的同一规则定位直接引用方及其 Definition 或 Section。即使目标已声明删除，仍存续的引用也列为未解决；来源已删除或引用已清除才算该依赖已处理。
+
 ### Section: Edge Cases and Exception Handling
 
 未知 identity（包括只匹配 FQN 的输入）、读取或编译错误 SHALL 非零退出，保留可核实的归属、路径、代码及原因。若不能形成计划则不给出虚构依赖；已有可计算的计划不证明模型有效。不得将移除声明解释为自动处理引用。
@@ -92,3 +94,7 @@ definition: Arch Plan Remove 定义 `xirang arch plan-remove` 的删除影响规
 #### Acceptance Case: 定位失败仍能看到来源问题
 
 目标 identity 不存在且 Formal 有分区警告时非零退出。JSON 包含来源警告和未找到错误，不返回虚构计划。
+
+#### Acceptance Case: 声明删除后仍有引用
+
+将 `change-creation` 合入 `artifact-workflow-commands`，删除声明后仍有其他 Section 以 `element:change-creation` 链接使用旧规则。计划指出该未解决位置，改引保留能力的对象后原依赖已处理。

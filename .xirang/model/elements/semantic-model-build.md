@@ -131,7 +131,7 @@ Promotion SHALL 以 Candidate 的四个分区整体替换 `.xirang/model/`；Can
 
 ### Section: 先初始化再记录构建依据
 
-Semantic Model Build SHALL 在确定 Candidate baseline 并执行 `candidate init` 后，才将授权范围、权威顺序和当前要求写入 `.xirang/candidate/build.md`。 独立的 CLI-managed 已确认设计记录 MAY 在 Candidate 初始化前建立，但不得提前写入尚不存在的 Candidate build.md；它不能绕过后续范围、依据与精确版本确认。
+Semantic Model Build SHALL 在确定 Candidate baseline 并执行 `candidate init` 后，才将授权范围、权威顺序和当前要求写入 `.xirang/candidate/build.md`。独立的 CLI 托管决策记录 MAY 在 Candidate 初始化前建立，但不得提前写入尚不存在的 Candidate build.md；它不能绕过后续范围、依据与精确版本确认。
 
 - **开始新的 Build**
 
@@ -194,7 +194,7 @@ Element Contract 中只复述 Declaration Definition 或 sibling Sections 语义
 
 ### Section: 确定性校验后执行独立语义审查
 
-完整 Candidate 通过 `candidate validate` 后，Semantic Model Build SHALL 启动一个新的 read-only clean-context 通用 subagent，要求其自行读取 `candidate.yaml`、`build.md`、四分区、权威来源、必要证据与 validation 结果并审查授权完整性和语义正确性；审查范围包括按机制划分的 Section 边界，以及规则正文不插例、Acceptance Case 仅在验收区且由适用机制推出并具有信息增量。这两项判据只适用于本次 Build 新写或修改的 Contract；与正式模型一致、原样沿用的 Contract 不因这两项单独构成阻塞问题。
+完整 Candidate 通过 `candidate validate` 后，Semantic Model Build SHALL 启动一个新的 read-only clean-context 通用 subagent，要求其自行读取 `candidate.yaml`、`build.md`、四分区、权威来源、必要证据与 validation 结果并审查授权完整性和语义正确性；审查范围包括按机制划分的 Section 边界，以及规则正文不插例、Acceptance Case 仅在验收区且具有信息增量且与 Contract 其余承诺一致。这两项判据只适用于本次 Build 新写或修改的 Contract；与正式模型一致、原样沿用的 Contract 不因这两项单独构成阻塞问题。
 
 - **Candidate 结构有效**
 
@@ -320,7 +320,7 @@ Semantic Model Build SHALL 在 Modeling Decision Gate 与首次 Candidate hierar
 
   - 有效配置的 `decomposition` 解析出指导文件路径
   - Build 在结构决策前完整读取该文件并遵循其拆分指导
-  - 对每个 sibling set 执行单维度、MECE 与 BFS 检查
+  - 按单一维度组织同组兄弟，核对按需精化的概念边界和对父级的贡献
 
 - **指导文件不可用时停止结构形成**
 

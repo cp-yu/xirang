@@ -76,6 +76,8 @@ definition: Change Sync 是交付归档内部将四分区 Semantic Delta 应用�
 
 已初始化且正式模型没有语义内容时，交付 SHALL 以空实体集为基准，对整个 Delta 的应用结果执行完整模型校验。写入前复查基准内容与受管路径安全；只新增安全的空分区目录不使基准过期。通过门禁后按实际目标单元写入，不为保留目录生成 `.gitkeep`；预览和失败的准备不创建正式目录。
 
+重写已有 Element Declaration 或 Element Kind 所在单元时，SHALL 按实体类型与 identity 从正式基准带回已有未知顶层键及值，包含只改 Section 的宿主。Delta 的未知字段不覆盖、删除或添加用户元数据，也不随新增对象写入。语义比较排除这些键，但写前复核仍保护并发修改的原文件。
+
 ### Section: Edge Cases and Exception Handling
 
 同步 SHALL 在正式基线变化、目标路径冲突、存在悬空引用、已有正式模型不完整或不可读、空 operation block、非法记法或联合校验失败时阻止交付，指出语义单元与路径，不部分写入。没有声明操作和 Section 操作的 Element 单元仅可作为与 Formal 声明相同的导航占位，不得借此声明变更；只读变更校验与交付使用同一检查。Delta 的 Section 标题必须非空，不得附加与标题以空格分隔的 Markdown 闭合井号，以免将排版误作 identity。Section 操作正文必须归属于有效 Section，不得将非空的游离正文静默丢弃。不同平台均基于原路径组件准备与恢复模型单元。在同一次调用内，写入及其后的封存若失败，撤销已写部分，恢复原模型文件及其权限，保留预先存在的模型目录；首个模型交付失败只撤销本次写入及本次创建的目录，保留其他进程创建的目录；成功时可由目标重建索引。仅输出真实警告和错误，JSON 模式输出结构化诊断。
@@ -103,3 +105,7 @@ setup 后尚无正式模型：同一 Delta 声明项目自己的根 Kind 和唯�
 #### Acceptance Case: 空基准写入前复核
 
 首个 Change 从空基准准备后，另一进程只建了空的 `views/`：写入前复查内容未变且路径安全，继续交付，保留该目录；后续封存失败回滚也不删除它。若复查发现已加入实际语义内容，或目标路径已变得不安全，则停止，不覆盖。
+
+#### Acceptance Case: 保留原元数据
+
+`inventory` 有 `owner: supply-chain-team`、`priority: high`、`tags: [inventory, transaction]`。修改 Definition 未列这些键或只改一个 Section，交付后原值全部保留。另一对象原为 `owner: team-a`，MODIFIED 附 `owner: team-b` 仍保留 team-a；仅在 ADDED 中给出的键不落入正式模型。
