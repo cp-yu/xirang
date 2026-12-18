@@ -12,7 +12,7 @@ export const flags = {
   reason: '--reason <text>', skip: '--not-performed', base: '--base <commit>', dirty: '--include-dirty', exchangeRoot: '--exchange-root <root>', history: '--history',
 };
 const examples = {
-  review: [{ reviewKind: 'full', scope: 'change' }, { reviewKind: 'full', scope: 'group', goals: ['G1'] },
+  review: [{ reviewKind: 'full', scope: 'change' }, { reviewKind: 'full', scope: 'group', goals: ['Reliable imports'] },
     { reviewKind: 'full', scope: 'overall', references: [1, 2] }, { reviewKind: 'early-partial', goals: ['G1'] },
     { reviewKind: 'reassessment', subject: 'Import retry', basis: 'Check the corrected path against the earlier finding.', references: [1] }],
   opt: [{ readOnly: false }, { readOnly: true }],
@@ -42,7 +42,7 @@ export function workspaceHelp(role: Role) {
     'Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from any directory.',
     'Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.',
     role === 'review'
-      ? 'Only early-partial uses an independent clean detached checkout and completed goals. references are imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.'
+      ? 'For full/group, goals are improvement goal names from proposal.md. Only early-partial uses an independent clean detached checkout and completed implementation goal IDs from tasks.md. The references field lists imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.'
       : 'Opt starts at implementation HEAD. --resume rechecks an undelivered assignment and reports current HEAD and uncommitted paths separately.',
     'Examples (one per invocation):', ...examples[role].map(value => JSON.stringify(assignments[role].parse(value))),
     schema(assignments[role]),

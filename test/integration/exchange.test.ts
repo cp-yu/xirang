@@ -176,8 +176,7 @@ it('keeps Exchange active through refused and failed deliveries and moves it wit
   expect(failed.stdout).toContain('unrelated');
   expect(await fs.readFile(path.join(active, 'data'), 'utf8')).toBe('retained');
   await fs.unlink(path.join(root, 'unrelated'));
-  await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
-  await fs.writeFile(path.join(dir, 'tasks.md'), '## Required Corrections\n- [ ] R1: Inspect again\n');
+  await fs.writeFile(path.join(dir, 'tasks.md'), '## Goals: none\n## Required Corrections\n- [ ] R1: Inspect again\n');
   const delivered = await run(root, 'archive', name, '--json', '--yes');
   expect(delivered.exitCode, delivered.stderr).toBe(0);
   expect(delivered.stdout).toMatch(/1 incomplete Required Correction/);

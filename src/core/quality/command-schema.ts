@@ -10,7 +10,7 @@ const instanceId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 export const baselineSchema = z.strictObject({ baseCommit: commitId, branchName: text, checkoutRoot: absolute });
 export type Baseline = z.infer<typeof baselineSchema>;
 
-const goals = z.array(z.string().regex(/^G(?:0|[1-9]\d*)$/)).min(1);
+const implementationGoalIds = z.array(z.string().regex(/^G(?:0|[1-9]\d*)$/)).min(1);
 const references = z.array(assignmentId).min(1);
 const review = z.strictObject({
   references: references.optional(),
@@ -21,10 +21,10 @@ const full = review.extend({ reviewKind: z.literal('full') });
 export const reviewAssignment = z.discriminatedUnion('reviewKind', [
   z.discriminatedUnion('scope', [
     full.extend({ scope: z.literal('change') }),
-    full.extend({ scope: z.literal('group'), goals }),
+    full.extend({ scope: z.literal('group'), goals: z.array(text).min(1) }),
     full.extend({ scope: z.literal('overall'), references }),
   ]),
-  review.extend({ reviewKind: z.literal('early-partial'), goals }),
+  review.extend({ reviewKind: z.literal('early-partial'), goals: implementationGoalIds }),
   review.extend({ reviewKind: z.literal('reassessment'), subject: text, basis: text }),
 ]);
 export const optAssignment = z.strictObject({ readOnly: z.boolean(), scope: text.optional(), constraints: text.optional() });
