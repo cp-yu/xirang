@@ -19,13 +19,13 @@ Candidate 命令 SHALL 管理隔离的 Build 起点、状态、只读校验和�
 
 clean 只建立 `candidate.yaml`、`build.md` 和四个空分区，不预写语义对象或推断业务。current 按逻辑分区复制已有源字节和身份，允许空目录缺失；元数据只保存规范的项目相对路径。
 
-candidate status SHALL 只读报告 active workspace 是否存在及存在时的 starting point。--details SHALL 请求分区 inventory、history count 与 disk usage；默认不展开统计或重复创建指导。不存在 Candidate 时 SHALL 成功返回不存在状态，不以空 stdout 代替查询结果。查询不修改 Candidate、formal source 或 history。
+candidate status SHALL 只读报告 active workspace 是否存在，存在时给出 starting point、`completeness`（`complete` 或 `incomplete`，后者列出缺失的必需文件或目录，例如缺少 `candidate.yaml`）、各分区文件数 `counts` 与 `validation: "not-run"`——状态查询不代替校验，不表示 Candidate 有效或可提升。--details SHALL 另列分区文件清单、history count 与 disk usage；默认不输出逐文件清单或重复的继续、重启指导。不存在 Candidate 时 SHALL 成功返回不存在状态，不以空 stdout 代替查询结果。查询不修改 Candidate、formal source 或 history。
 
 `xirang candidate validate` SHALL 只读校验 `candidate.yaml`、`build.md`、四分区的规范表示与完整语义闭包。Candidate 可没有来源快照，或仅有一份 `records/<原始文件名>`。来源身份只由快照原名表达，`candidate.yaml` 不含来源字段。按 Record 的文件名规则和精确大小写识别，按 UTF-8 原始字节解析，允许来源格式接受的换行。必须是合法 Build 上下文。将每个已确认结构对象和明确字段与 Candidate 比对，`removed: true` 必须不存在。对象缺失、字段不符、删除未落实均报告具体差异。
 
 在 Windows、macOS、Linux 上 SHALL 通过 Node.js 路径组件定位，校验受管根、祖先与包含关系，读取前拒绝符号链接（含悬空符号链接）、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件。提升在恢复或写入前也须拒绝符号链接形式的 `.xirang`。此处的 no-symlink 规则不承诺拒绝具有多个硬链接的普通文件。有效结果的 SHA-256 `reviewDigest` 绑定 Candidate 内所有文件的相对路径与原始字节，包括元数据、`build.md`、四分区和存在的快照，不含 Formal 比较或差异输出。无效输入不交付可提升的 digest。
 
-校验默认只交付必要的 `reviewDigest`，`--details` 另交付确定性 inventory 和 Formal 比较及差异或明确的不可用原因。默认直接可读，JSON 在 `data` 交付，诊断独立归入 `diagnostics`。
+校验是检查类命令：有效时默认文本为 `valid` 与带标签的 `reviewDigest <digest>` 两行，JSON 的 `data` 为 `{valid: true, reviewDigest}`；`--details` 另交付确定性 inventory 和 Formal 比较及差异或明确的不可用原因。无效时非零退出，`data` 为 `{valid: false, counts: {candidate, formal}}`，按来源给出错误数，不交付 digest。由同一根因引出的错误只报根因：没有活动 Candidate 时只报 `NO_ACTIVE_CANDIDATE` 并建议 `xirang candidate init`，不再逐项报告缺失的元数据文件。诊断独立归入 `diagnostics`。
 
 `xirang candidate promote --digest <reviewDigest>` SHALL 创建 immutable Candidate snapshot、重新执行 validation，并且只有 supplied digest 与新计算 digest 完全一致时才允许 promotion。
 
@@ -74,7 +74,7 @@ Promotion 在替换正式模型前 SHALL 创建不可变 `.xirang/history/builds
 
 - Candidate 具有一个 Project Root、合法 identity 与 containment、合法 kind policies、完整 required contracts、合法 Sections 与合法 semantic relations
 - Candidate 自有制品满足其 canonical encoding、newline、Unicode、ordering 与 frontmatter 规则；复制的 Record 满足其来源格式，所有文件遵守 path 与 no-symlink 规则
-- validation 默认 SHALL 只返回必要的 `reviewDigest`；--details SHALL 额外返回 deterministic inventory 与 formal comparison/diff。警告与错误默认写入 stderr，--json 时进入 `diagnostics`；无效 Candidate 非零退出且不得交付可用于提升的 digest
+- validation 默认 SHALL 返回 `valid` 与必要的 `reviewDigest`；--details SHALL 额外返回 deterministic inventory 与 formal comparison/diff。警告与错误默认写入 stderr，--json 时进入 `diagnostics`；无效 Candidate 非零退出且不得交付可用于提升的 digest
 - 对未变化 bytes 重复 validation SHALL 返回相同 digest
 
 #### Acceptance Case: Non-canonical Candidate 被拒绝
@@ -169,3 +169,7 @@ Promotion 在替换正式模型前 SHALL 创建不可变 `.xirang/history/builds
 #### Acceptance Case: 详细比较与不可用原因
 
 有效 Candidate 显式请求 --details，默认输出和 JSON 均交付 inventory 与实际 Formal 比较及差异，若无可比较基准则说明原因，不能用计数代替差异。改变比较来源而未改变 Candidate 字节，不改变摘要。
+
+#### Acceptance Case: 状态不代替校验
+
+活动 Candidate 文件齐全时 `candidate status --json` 为 `completeness.status: complete`、`validation: not-run` 与各分区计数，不列逐个文件；删除 `candidate.yaml` 后为 `incomplete` 并列出该文件。没有活动 Candidate 时 `candidate validate` 只报一条 `NO_ACTIVE_CANDIDATE`。

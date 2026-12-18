@@ -4,7 +4,7 @@ identity: show-command
 kind: capability-specification
 parent: deterministic-operations
 title: Show Command
-definition: Show Command 是活动 Change 的只读展示入口。它支持在允许交互时选择活动 Change，文本呈现 proposal.md，JSON 呈现编译后的身份、概况和 entries，显式 review 模式交付完整审阅投影；诊断按调用模式交付。它不提供 Element 或 Contract 选择，也不将展示结果作为新的规范来源。
+definition: Show Command 是活动 Change 的只读展示入口。它支持在允许交互时选择活动 Change，以文本或 JSON 同样呈现编译后的概况、对象级改动列表与 proposal.md 原文，显式 review 模式交付完整审阅投影；诊断按调用模式交付。它不提供 Element 或 Contract 选择，也不将展示结果作为新的规范来源。
 ---
 
 ## Specification
@@ -15,7 +15,11 @@ definition: Show Command 是活动 Change 的只读展示入口。它支持在�
 
 ### Section: Business Logic
 
-指定名称时直接展示。未指定时仅当允许交互且有活动 Change 时列出候选并展示选中项。默认文本 SHALL 输出所选 Change 的 `proposal.md`。`--json` 编译该 Change，在 `data` 返回 id、title、valid、实体级 summary 与以 entity kind 和稳定 identity 表达的 concise entries；显式 `--review --json` 返回完整模型对照、Plan 和有效性，编译诊断进入 `diagnostics`。
+指定名称时直接展示。未指定时仅当允许交互且有活动 Change 时列出候选并展示选中项。
+
+`show` SHALL 编译所选 Change，文本与 JSON 交付同一内容：概况、对象级改动列表与 `proposal.md` 原文。文本首行为 `Change <name> — <title>` 及有效性，随后是与 `xirang expected` 改动索引相同的改动列表，再以分隔行 `--- proposal.md ---` 接 proposal 原文；无标题时不重复输出名称。JSON 的 `data` 为 `{change, title, valid, counts, objects, proposal}`，`counts` 按对象计数（`objects` 与 `ADDED`、`MODIFIED`、`REMOVED`），`objects` 与 `xirang expected` 改动索引同形；缺少 `proposal.md` 时 `proposal` 为 null 并在文本中注明。
+
+显式 `--review --json` 返回完整模型对照、Plan 和有效性，编译诊断进入 `diagnostics`；`--review` 只与 `--json` 一同使用。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -55,11 +59,12 @@ definition: Show Command 是活动 Change 的只读展示入口。它支持在�
 - 给出最近匹配建议（如有）
 - 以 exit code 1 退出
 
-#### Acceptance Case: 文本展示 proposal
+#### Acceptance Case: 文本与 JSON 展示同一内容
 
 - 用户不带 `--json` 执行 `xirang show <change>`
-- CLI 读取 `.xirang/changes/<change>/proposal.md` 并输出其内容
+- CLI 先输出 Change 名称、标题与有效性，再输出与 `xirang expected <change>` 相同的改动列表，最后以 `--- proposal.md ---` 分隔输出 `proposal.md` 原文
+- 同一 Change 加 `--json` 时，`data` 含同样的概况、对象级 `counts`、`objects` 与 `proposal` 原文
 
 #### Acceptance Case: 编译与审阅
 
-活动 Change 可编译但有警告时，普通 --json 从 data 取得概况和 entries，diagnostics 含警告；显式 --review --json 才交付完整审阅投影。编译失败非零退出，不提供可审阅的有效目标。
+活动 Change 可编译但有警告时，普通 --json 从 data 取得概况、objects 与 proposal，diagnostics 含警告；显式 --review --json 才交付完整审阅投影，只带 --review 时非零退出。编译失败非零退出，不提供 objects 或可审阅的有效目标。

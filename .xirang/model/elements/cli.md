@@ -67,7 +67,7 @@ CLI SHALL 负责可确定性复现的操作，SHALL NOT 替代用户授权或 Ag
 
 ### Section: 提供 Neovim Change 审阅投影
 
-`xirang show <change> --review --json` SHALL 只读编译当前 Semantic Model 与指定活动 Change，返回供 Neovim 审阅的结构化投影。有效 Change 的投影 SHALL 包含该 Change 四分区中实际存在的全部 Delta 源文件；每个源文件 SHALL 恰有一份对应的完整当前模型文件文本与一份完整 Expected Semantic Model 文件文本，并保留该模型文件中未参与变化的内容。源文件条目 SHALL 保留 entity、identity 与 operation 信息。投影 SHALL 包含 Change 中实际存在的 `proposal.md`、`design.md`、`tasks.md` 文本。模型两侧文本 SHALL 使用同一确定性序列化方式；Relationship Delta 文件对应完整关系容器。该模式 SHALL 返回有效性，警告与错误进入 `diagnostics`，且 SHALL NOT 写入模型、Change 或临时文件。
+`xirang show <change> --review --json` SHALL 只读编译当前 Semantic Model 与指定活动 Change，返回供 Neovim 审阅的结构化投影。有效 Change 的投影 SHALL 包含该 Change 四分区中实际存在的全部 Delta 源文件；每个源文件 SHALL 恰有一份对应的完整当前模型文件文本与一份完整 Expected Semantic Model 文件文本，并保留该模型文件中未参与变化的内容。源文件条目 SHALL 保留 entity、identity 与 operation 信息；Relationship 条目以 `source`、`kind`、`target` 三元组表达，不使用控制字符或前缀拼接的身份串。投影 SHALL 包含 Change 中实际存在的 `proposal.md`、`design.md`、`tasks.md` 文本。模型两侧文本 SHALL 使用同一确定性序列化方式；Relationship Delta 文件对应完整关系容器。该模式 SHALL 返回有效性，警告与错误进入 `diagnostics`，且 SHALL NOT 写入模型、Change 或临时文件。`--review` 是编辑器投影，只与 `--json` 一同使用；单独使用时 SHALL 非零退出并说明须同时指定 `--json`，不静默退回普通 Show。
 
 - **读取有效 Change 投影**
 
@@ -91,7 +91,12 @@ CLI SHALL 负责可确定性复现的操作，SHALL NOT 替代用户授权或 Ag
 - **保持普通 Show 输出不变**
 
   - 用户运行 `xirang show sample --json` 而未指定 `--review`
-  - CLI 保留普通 Show 的请求数据与含义，警告和错误遵循统一 JSON 诊断规则
+  - CLI 返回普通 Show 的概况、对象级改动列表与 proposal，警告和错误遵循统一 JSON 诊断规则
+
+- **未带 JSON 的审阅请求**
+
+  - 用户运行 `xirang show sample --review`
+  - 非零退出并说明 `--review` 须与 `--json` 一同使用，stdout 不输出 proposal
 
 - **审阅投影不改变持久状态**
 
@@ -101,7 +106,7 @@ CLI SHALL 负责可确定性复现的操作，SHALL NOT 替代用户授权或 Ag
 
 ### Section: 写回 Neovim 的目标模型微调
 
-CLI SHALL 提供独立的结构化操作，将 Neovim 提交的完整 Expected Semantic Model 文件文本转换为对应 Change Delta。该操作 SHALL 只应用 Element Declaration 的 `definition` 与其 Contract Sections 的变化；其它 Declaration 字段及其它实体的编辑 SHALL 被忽略，并在结构化结果中列出被忽略字段。CLI SHALL 保留同一 Delta 源文件中未受支持编辑影响的既有 entries，不得将模型投影原文直接覆盖 Delta 文件，也不得修改 Formal Semantic Model。
+CLI SHALL 提供独立的结构化操作，将 Neovim 提交的完整 Expected Semantic Model 文件文本转换为对应 Change Delta。该操作 SHALL 只应用 Element Declaration 的 `definition` 与其 Contract Sections 的变化；其它 Declaration 字段及其它实体的编辑 SHALL 被忽略，并在结构化结果中逐项列出被忽略内容。CLI SHALL 保留同一 Delta 源文件中未受支持编辑影响的既有 entries，不得将模型投影原文直接覆盖 Delta 文件，也不得修改 Formal Semantic Model。
 
 写回 SHALL 在内存中生成候选 Delta 并编译、完整校验 Change；只有目标内容通过校验后才可原子替换对应 Delta 源文件。输入、解析、语义校验或写入失败时，原 Delta 文件 SHALL 保持不变，并返回结构化诊断。操作 SHALL 不执行并发版本冲突检查；多个成功写入以最后一次写入的受支持目标内容为准。
 
@@ -125,8 +130,8 @@ CLI SHALL 提供独立的结构化操作，将 Neovim 提交的完整 Expected S
 - **忽略不支持字段并保留受支持编辑**
 
   - 同一次提交同时修改 `definition` 或 Contract Sections，以及 `identity`、`title`、`kind`、`parent` 或其它不支持内容
-  - CLI 只应用受支持的修改，并在 JSON 结果中报告被忽略的字段；不支持字段对应的 Expected 值保持原样
-  - 若没有受支持的语义变化，Delta 保持不变且结果仍报告被忽略内容
+  - CLI 只应用受支持的修改，并在 JSON 结果的 `ignored` 中逐项报告被忽略的字段；不支持字段对应的 Expected 值保持原样
+  - 若没有受支持的语义变化，Delta 保持不变，结果为 `changed: false` 且仍报告被忽略内容
 
 - **拒绝无效目标**
 
@@ -144,18 +149,48 @@ CLI SHALL 提供独立的结构化操作，将 Neovim 提交的完整 Expected S
   - Neovim 回传审阅投影给出的 Delta 源文件标识
   - CLI 通过 Node.js path API 将其解析到指定 Change 目录下的受控源文件；Windows、macOS 与 Linux 均不得因路径分隔符差异改变 containment 或定位结果
 
-写回成功 SHALL 以 0 退出。无忽略项时无业务数据，有忽略项时返回 `ignoredChanges`。默认无数据、无诊断时静默；JSON 成功时分别交付 `{"success":true}` 或含 `data.ignoredChanges` 的成功对象。失败 SHALL 非零退出并通过相应模式交付诊断，原有原子写入及无效输入保护保持。
+写回成功 SHALL 以 0 退出。JSON 成功时 `data` 为 `{change, source, changed, ignored}`：`changed` 表示本次是否实际改写 Delta 源文件，`ignored` 为 `{scope, name, reason}` 列表，`scope` 取 `field`（被忽略的 Declaration 字段）或 `source`（整个非 Element 源文件的编辑），无忽略项时为空列表。默认文本在没有忽略项时静默，有忽略项时逐条列出。失败 SHALL 非零退出并通过相应模式交付诊断，原有原子写入及无效输入保护保持。
 
 ### Section: 统一结果与诊断通道
 
-一次性命令 SHALL 按单次调用交付结果，退出码 0 表示调用成功，非零表示调用失败，保留各命令的退出码分类。业务对象是否有效、就绪或本次已变更，按命令结果判断。默认模式以 stdout 提供请求数据和必要结果，以 stderr 提供诊断及必要引导；无结果、无诊断且无需引导时成功静默。默认输出 SHALL 足以直接完成对应工作流，不要求照搬程序表示的全部字段。
+一次性命令 SHALL 按单次调用交付结果，退出码 0 表示调用成功，非零表示调用失败，保留各命令的退出码分类。业务对象是否有效、就绪或本次已变更，按命令结果判断。默认模式以 stdout 提供请求数据和必要结果，以 stderr 提供诊断及必要引导；无结果、无诊断且无需引导时成功静默。默认输出 SHALL 足以直接完成对应工作流。
 
-JSON 模式（支持的 `--json` 及等价 JSON 格式选项）SHALL 将整个 stdout 编码为单个可直接解析的对象，CLI 诊断不另写 stderr。正常返回、参数解析错误、缺少授权、提前失败和可捕获异常遵循同一协议：
+**项目根。** 需要项目的命令 SHALL 以当前工作目录为项目根，不向上查找。当前目录没有 `.xirang/` 时 SHALL 报 `PROJECT_ROOT_NOT_FOUND` 并非零退出，不以默认值或空结果继续；通过 Node.js `path` API 逐级向上找到最近的 `.xirang/` 时，诊断给出其所在目录作为提示，但不切换根。全局工具配置（`config path/list/get/set/unset/reset/edit`）、`setup`、`completion`、`--help` 与 `--version` 不受此检查。Windows、macOS 与 Linux 的判定与提示一致。`xirang update` 只刷新当前项目根；可省略路径或传入 `.` 等规范化后仍为当前根的路径。显式路径指向其他目录时 SHALL 在任何刷新前报 `INVALID_ARGUMENT`，提示切换到目标项目根后运行。
+
+**JSON 外层。** JSON 模式（支持的 `--json` 及等价 JSON 格式选项）SHALL 将整个 stdout 编码为单个可直接解析的对象，CLI 诊断不另写 stderr。命令行中出现 `--json` 即按 JSON 模式交付，包括它位于需要取值的选项之后、参数解析失败或提前失败的情形；选项缺少取值时报 `INVALID_ARGUMENT`，不把 `--json` 当作取值。对象为 `{success, data?, diagnostics?, guidance?}`，不含版本标识：
 
 - `success` 为布尔值，当且仅当退出码为 0 时为 true。
-- 有业务结果时以 `data` 承载原结果的完整请求范围与类型，包括数组、标量和有效空集合；无结果时省略。不能以通用回执替代实际数据。
-- 无诊断时省略 `diagnostics`；有诊断时以该数组一次交付，保留各阶段可用的对象归属、代码、来源与定位。每项含 `level`（`error`、`warning` 或 `info`）、`code`、`message`，错误和警告含 `suggestion`。不得要求调用方从文本或 stderr 补全结果。无结果、无诊断的成功只返回 `{"success":true}`。
-- 调用失败仍交付该命令允许使用且已确定的结果，诊断说明失败及影响的范围；不得把不完整目标当作完整结果，或把没执行的操作报作完成。要求整体有效的查询、提升凭据或审阅投影不因存在局部数据而放宽条件。
+- 有业务结果时以 `data` 承载所请求的完整范围与类型，包括数组、标量和有效空集合；无结果时省略。不能以通用回执替代实际数据。
+- 有诊断时以 `diagnostics` 一次交付，无诊断时省略。
+- 命令随成功结果附带的追加指导（如 hook 点内容）以 `guidance` 交付，每项注明所属点与各来源内容，不放入 `data`。
+- 检查类命令（`validate`、`arch validate`、`record validate`、`extensions check`、`candidate validate`）在 JSON 中 SHALL 返回结论数据：有效时含检查范围、计数与 `valid: true`；发现问题时以非零退出，仍在 `data` 中返回 `valid: false` 与各项检查结果。没有 `data` 只表示调用本身未能完成。
+
+**信息分层。** 结果中的每类信息 SHALL 放在固定位置，同一字段名在同一命令中只有一种含义：
+
+| 性质 | 位置 |
+|---|---|
+| 当前或目标状态与内容 | `data` 中按对象组织，每段正文只出现一次 |
+| 变化 | `change`，只描述变化了什么，只有变化部分带 `before` |
+| 导航（parent、children 等） | `hierarchy`，注明依据（如 `basis: "expected"`），不表示变化 |
+| 实际生效范围与截断 | `scope`，以及 `result: {total, returned, limit, truncated}` |
+| 流程中的阻塞项（blocked、漂移、待办） | `data.blockers`，每项 `{code, message, ids?, owner}`，`owner` 由 code 确定 |
+| 调用本身的问题或使 `data` 不可靠的情况 | `diagnostics` |
+
+**用词。** 输出 SHALL 沿用模型源文件的词汇：对象类型为 `entity`，身份为 `identity`，需消歧时写作 `<entity>:<identity>`；`kind` 只表示 Element Kind 或 Relationship Kind；Section 标题为 `title`，计数为 `counts`。Relationship 一律以 `{source, kind, target}` 表达，文本写作 `source --kind--> target`，箭头为真实方向；反向遍历写作 `target <--kind-- source`；不得以控制字符或前缀拼接身份串。Delta 操作保持 `ADDED`、`MODIFIED`、`REMOVED`（选中而未改动的对象为 `UNCHANGED`），其他状态枚举用小写连字符形式。
+
+**缺失、截断与部分结果。** 集合字段 SHALL 恒在，没有内容时为空列表。对象内可存在但本次未输出的内容 SHALL 以 `included: false` 显式标明，不以字段缺失表达；由命令选项控制的整块输出（如预览、路径、`--details` 明细）在未带选项时省略。截断的片段 SHALL 标明 `truncated` 与原长。调用失败时 SHALL NOT 交付看似完整的数据；命令允许交付的可计算局部结果须显式标明不完整。给出待办或未完成项的汇总时 SHALL 同时给出这些项的 id。
+
+**诊断。** 每项诊断为 `{code, level, message, scope, affects?, suggestion?, cause?}`：
+
+- `code` SHALL 取自一张显式登记的注册表，不使用 `COMMAND_ERROR` 等泛化代码；无法归类的意外异常使用 `INTERNAL_ERROR`。
+- `code` 表示发生的事实，`level`（`error`、`warning` 或 `info`）表示它对本次调用的影响；同一事实在不同命令中可以有不同 `level`。
+- `scope` 为 `{kind, ref, file?, line?}`，定位诊断所指对象与可靠位置。
+- `affects` 列出受影响的 `data` 路径。
+- `suggestion` 是字符串，只在有针对该问题的具体处理时给出；不以与问题无关的通用建议填充。
+- 由同一根因引出的诊断以 `cause` 指向根因，不并列堆叠派生错误。
+- 修复模板路径与给 Agent 的修复提示在一次调用中只出现一次。
+
+**文本呈现。** 默认文本与 JSON SHALL 是同一数据的两种呈现，标签与 JSON 字段逐字对应，任一方不多出或缺少信息。首行说明结果是什么，有结论时同时给出结论。多行值缩进成块，不内嵌 JSON，不出现 YAML 锚点。诊断影响 `data` 时，stdout 末尾 SHALL 加一行 `# <N> <level>(s) affect <path> (see stderr)`；追加指导以分隔行标明不属于命令结果。
 
 查询 SHALL 返回所请求的数据，包括有效的空查询结果；已知缺口作为状态查询的结果表达，不冒充命令执行失败。调用方需要继续引用的新身份、委派上下文与 Candidate reviewDigest SHALL 作为必要结果返回。完整 Contract、snapshot 与 review projection 的请求范围 SHALL 完整保留，不自动摘要或截断。导出位置与 completion script 等必要结果 SHALL 按命令的实际交付职责返回。
 
@@ -173,7 +208,7 @@ JSON 模式 SHALL 在选择、确认、读取人工输入或启动交互式编�
 
 CLI SHALL 从 setup 完成引导、顶层 help 及 config 命令提供项目配置入口；config 说明可独立于已初始化项目使用，config project 返回有效值，config check 详细检查并解释配置来源和作用范围。配置检查 SHALL 支持 JSON、聚合独立问题，错误返回 1，仅忽略字段警告返回 0；不修改文件，也不证明 Agent 已执行自然语言要求。
 
-只有 setup 创建项目配置。update 保留原文件，不按版本迁移或修复；不兼容输入须报告，不能静默当作未配置。必要配置引导不作为泛化成功装饰；默认在 stderr 提供，JSON 模式纳入 `diagnostics`。项目配置错误及普通加载时相应的警告 SHALL 在该条诊断中直接要求 Agent 在用户尚未决定时询问处理方式，不能以回退或检查结果代替授权。
+只有 setup 创建项目配置。update 保留原文件，不按版本迁移或修复；不兼容输入须报告，不能静默当作未配置。必要配置引导不作为泛化成功装饰；默认在 stderr 提供，JSON 模式纳入 `diagnostics`。影响所请求数据的项目配置错误及普通加载警告 SHALL 在该条诊断中直接要求 Agent 在用户尚未决定时询问处理方式，不能以回退或检查结果代替授权；与本次请求无关的配置问题合并为一条 info 诊断，给出数量并指向 `xirang config check`。
 
 ### Section: Semantic Delta 制品身份
 
@@ -219,7 +254,7 @@ Agent 提交 stdin 或 Neovim 发送写回草稿，非法字节导致解码失�
 
 #### Acceptance Case: 有效数据伴随配置警告
 
-配置只选 proseLanguage，值为中文，另有不兼容字段。默认给出所选值与警告；JSON 一次交付 `success:true`、`data.proseLanguage` 为中文及带处理建议的 warning，退出 0。
+配置只选 proseLanguage，值为中文，另有一个与之无关的不兼容字段。默认给出所选值，stderr 只有一条 info 指出另有 1 个配置问题并指向 `xirang config check`；JSON 一次交付 `success:true`、`data.proseLanguage` 为中文及该 info，退出 0。若 proseLanguage 自身取值非法而回退，则给出回退值、带 `affects: ["proseLanguage"]` 的 warning，stdout 末尾提示该警告影响 proseLanguage。
 
 #### Acceptance Case: 参数失败与连续调用
 
@@ -232,6 +267,22 @@ Agent 提交 stdin 或 Neovim 发送写回草稿，非法字节导致解码失�
 #### Acceptance Case: 带路径的诊断
 
 Windows 中含空格的项目路径与 Linux、macOS 对应路径上，制品格式错误均定位到实际来源和可用坐标，给出授权内修复与复检方向。路径经 JSON 解码后仍按命令约定可用。
+
+#### Acceptance Case: 在子目录运行
+
+项目根为 `/p`，用户在 `/p/src` 运行 `xirang config project --select proseLanguage`。命令非零退出，报 `PROJECT_ROOT_NOT_FOUND` 并提示 `/p` 含有 `.xirang/`，不返回 `{}`。在 Windows 含空格路径下提示的目录同样正确。在任意目录运行 `xirang config path` 不受影响。
+
+#### Acceptance Case: 刷新限于当前项目
+
+项目 A 与 B 均已初始化。用户在 A 根执行 `xirang update` 或 `xirang update .` 时 SHALL 刷新 A；传入 B 的绝对或相对路径时 SHALL 非零退出，两个项目均不写入。Windows 含空格路径、macOS 和 Linux 遵循同一规则。`setup` 仍可显式指定目标。
+
+#### Acceptance Case: JSON 位于取值选项之后
+
+用户运行 `xirang config project --select --json`。stdout 为单个 `success: false` 对象，诊断为 `INVALID_ARGUMENT` 并指出 `--select` 缺少取值，不把 `--json` 当作字段路径。
+
+#### Acceptance Case: 检查类命令的 JSON 结论
+
+`xirang arch validate --json` 在有效模型上返回 `success: true` 与 `data.valid: true`、检查范围及错误与警告计数；`xirang arch validate --change nochange --json` 因 Change 不存在非零退出，诊断为 `UNKNOWN_CHANGE` 并列出可用 Change，不返回 `valid: true`。
 
 ### Section: 按现行格式诊断制品
 
@@ -247,4 +298,4 @@ CLI SHALL 统一维护与当前格式同源的模板，允许按需获取。无�
 
 ### Section: 诊断与下一步行动
 
-每条警告或错误 SHALL 在诊断本身说明发生的问题、已知影响与下一步可执行的处理，默认文本与 JSON 表达相同处置边界。能确定的制品格式问题引导在授权内修复并复检；缺少前提指出如何满足；缺少授权指出由谁确认及确认后如何继续；项目配置问题指向用户决定。保留业务专用修复信息与可靠定位，不虚构事实、不泄露无关正文、不授权绕过保护。诊断为判断提供依据，不替用户裁决或代替 Agent 判断进度。
+每条警告或错误 SHALL 在诊断本身说明发生的问题与已知影响；存在针对该问题的可执行处理时在 `suggestion` 中给出，不以与问题无关的通用建议填充。默认文本与 JSON 表达相同处置边界。能确定的制品格式问题引导在授权内修复并复检；缺少前提指出如何满足；缺少授权指出由谁确认及确认后如何继续；项目配置问题指向用户决定。保留业务专用修复信息与可靠定位，不虚构事实、不泄露无关正文、不授权绕过保护。诊断为判断提供依据，不替用户裁决或代替 Agent 判断进度。
