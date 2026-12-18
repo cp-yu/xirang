@@ -1,23 +1,15 @@
-import { projectReferenceRoutes } from '../../helpers/common-guidance.js';
+import { projectReferenceRoutes, workflowReference } from '../../helpers/common-guidance.js';
 import { describe, expect, it } from 'vitest';
 
 import { getApplyChangeSkillTemplate } from '../../../src/core/templates/workflows/apply-change.js';
 import { getArchiveChangeSkillTemplate } from '../../../src/core/templates/workflows/archive-change.js';
 
-function archiveGuidance() {
-  const template = getArchiveChangeSkillTemplate();
-  return template.instructions.replace(/^(?:2|5–6)\. \*\*[^\n]+\*\*\n[^\n]*$/gm, branch => {
-    const routes = projectReferenceRoutes(branch);
-    expect(routes).toHaveLength(1);
-    const reference = template.referenceFiles?.find(file => `.xirang/${file.path}` === routes[0]);
-    expect(reference, `unresolved Archive route: ${routes[0]}`).toBeDefined();
-    return reference!.content;
-  });
-}
-
 describe('archive change workflow template', () => {
   it('shows only the current mutually exclusive archive commands', () => {
-    const instructions = archiveGuidance();
+    const archive = getArchiveChangeSkillTemplate();
+    expect(projectReferenceRoutes(archive.instructions)).toContain('.xirang/references/archive/abandon.md');
+    const instructions = [archive.instructions, ...archive.referenceFiles!.map(file => file.content)].join('\n');
+    expect(workflowReference(archive, 'archive/abandon')).toContain('--abandon');
 
     for (const retired of ['`xirang sync', '--quick', '--no-sync', '--no-validate', '--no-verify']) expect(instructions).not.toContain(retired);
   });
