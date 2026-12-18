@@ -39,6 +39,16 @@ describe('Expected Model text writeback', () => {
     return structuredClone(result.compiled.target!.elements.find(item => item.declaration.identity === 'item')!);
   }
 
+  it('preserves the selected Delta’s own metadata without accepting edits through the projection', async () => {
+    await fs.writeFile(source, original.replace('identity: item', 'identity: item\nowner: [draft, author]'));
+    const target = await expected();
+    target.sections[0].body = 'Item SHALL use updated text.';
+    const input = serializeElementUnit(target).replace('identity: item', 'identity: item\nowner: override');
+    expect(await writebackExpectedModel(root, 'demo', relative, input)).toEqual({ changed: true, ignoredChanges: ['owner'] });
+    expect(splitFrontmatter(await fs.readFile(source, 'utf8'))).toMatchObject({ data: { owner: ['draft', 'author'] } });
+    expect(await expected()).toEqual(target);
+  });
+
   it('saves Definition and visible context edits, ignores structural fields and preserves other sources and Formal model', async () => {
     await fs.writeFile(path.join(path.dirname(source), '..', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Adjust the visible plan',
@@ -121,7 +131,7 @@ describe('Expected Model text writeback', () => {
     const index = lines.findIndex(line => line.includes('\xff'));
     expect(diagnostics).toMatchObject([{ code: 'NON_UTF8_UNIT_CONTENT',
       path: 'stdin', line: index + 1, repair: {
-        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/) },
+        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-element-declaration\.md$/) },
     }]);
   });
 
@@ -133,7 +143,7 @@ describe('Expected Model text writeback', () => {
       '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
     const diagnostics = await rejected(text, 'INVALID_INPUT');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
-      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
     }) }));
   });
 
@@ -193,7 +203,7 @@ describe('Expected Model text writeback', () => {
     const diagnostics = await rejected(input, 'INVALID_TARGET');
     const issue = diagnostics.find((item: { code: string }) => item.code === code);
     expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: {
-      templatePath: expect.stringMatching(/model-(?:element-declaration|business-element)\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
     expect.soft(issue).not.toHaveProperty('source', 'delta');
     const task = diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
     expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { templatePath: expect.stringContaining('tasks.md') } });

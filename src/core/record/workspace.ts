@@ -331,7 +331,7 @@ export async function updateRecord(
     const document: DesignRecordDocument = {
       metadata: { ...current.document.metadata, semanticModelFingerprint: context.semanticModelFingerprint },
       payload,
-      baseline: captureRelevantBaseline(context.model, payload),
+      baseline: captureRelevantBaseline(context.model, payload, current.document.baseline),
     };
     await atomicWrite(current.absolutePath, renderDesignRecord(document));
     return {

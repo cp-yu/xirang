@@ -76,7 +76,7 @@ export function checkElementReferences(
     if (section === undefined) atSource(issue, 'definition');
     else {
       issue[DIAGNOSTIC_UNIT] = { entity: 'section', identity: `${source}#${section}` };
-      issue[DIAGNOSTIC_CONTRACT] = { business: false, section };
+      issue[DIAGNOSTIC_CONTRACT] = { section };
     }
     diagnostics.push(issue);
   }

@@ -6,7 +6,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { compileChangeDelta } from './change-compiler.js';
 import type { DeltaEntityType, DeltaEntry, Operation } from './model/delta.js';
-import { renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
+import { preserveUserMetadata, renderFrontmatter, splitFrontmatter } from './model/frontmatter.js';
 import { parseUnit, readDeltaFiles, undecodableUnit } from './model/parser.js';
 import { serializeContract, serializeSemanticModel } from './model/serializer.js';
 import type { ModelDiagnostic, ModelElement, Section } from './model/types.js';
@@ -173,7 +173,8 @@ export async function writebackExpectedModel(
     return !otherEntries.has(key) || !existing || !same(existing, entry);
   });
   if (same(edited, expected)) return { changed: false, ignoredChanges };
-  const content = serializeDelta(localEntries.length === 0 && base ? base : edited, localEntries);
+  const rendered = serializeDelta(localEntries.length === 0 && base ? base : edited, localEntries);
+  const content = preserveUserMetadata('element-declaration', original, rendered);
   files.set(sourcePath, content);
   const { change: candidate, notation } = await new Validator().compileAndValidateDelta(root, change, {
     base: current.base, deltaFiles: files, contractInput: { identity, path: 'stdin', content: text },

@@ -122,6 +122,7 @@ describe('parseSemanticDeltaFiles', () => {
 
   it.each(['\n', '\r\n', '\r'])('locates REMOVED fields and forbidden bodies across %j line endings', eol => {
     for (const [entity, field] of [
+      ['element-declaration', 'owner'], ['element-kind', 'contractFormat'],
       ['element-declaration', 'kind'], ['element-kind', 'contract'], ['relationship-kind', 'targetKinds'], ['authored-view', 'include'],
     ]) {
       const header = ['---', 'operation: REMOVED', 'entity: ' + entity, 'identity: example'];

@@ -45,6 +45,14 @@ describe('已确认设计记录', () => {
     expect(parseDesignRecord(renderDesignRecord(document))).toEqual(document);
   });
 
+  it('limits stored Kind compatibility to the retired field, not new input or arbitrary keys', () => {
+    const source = renderDesignRecord(document).replace('contract: required', 'contract: required\n      contractFormat: business-specification');
+    const legacy = parseDesignRecord(source);
+    expect(parseDesignRecord(renderDesignRecord(legacy))).toEqual(legacy);
+    expect(() => normalizeRecordPayload(legacy.payload)).toThrow(/contractFormat/);
+    expect(() => parseDesignRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: format/);
+  });
+
   it('只有条目或只有结构都可表达确认内容，缺省部分规范化为空', () => {
     expect(normalizeRecordPayload({ schemaVersion: 4, context: 'build', entries: payload.entries }))
       .toEqual({ ...payload, structure: emptyStructure });

@@ -6,22 +6,11 @@ import { serializeConfig } from '../dist/core/config-prompts.js';
 import { recordTemplate } from '../dist/core/record/document.js';
 import { renderFrontmatter } from '../dist/core/model/frontmatter.js';
 import { serializeRelationshipContainer, serializeSection } from '../dist/core/model/serializer.js';
-import { BUSINESS_CONTRACT_TEMPLATE } from '../dist/core/model/business-specification.js';
 import { ENTITY_TYPES } from '../dist/core/model/types.js';
 
 const BUILD_TEMPLATE = '# Build\n\n## Authorized scope\n\n## Authority order\n\n## Current requirements\n\n## Explicit exclusions\n\n## Record decision\n';
 
 function modelTemplate(entity, delta) {
-  if (entity === 'business-kind') {
-    return renderFrontmatter('element-kind', {
-      ...(delta && { operation: 'ADDED' }), identity: 'business', contract: 'required', contractFormat: 'business-specification',
-    });
-  }
-  if (entity === 'business-element') {
-    return renderFrontmatter('element-declaration', {
-      ...(delta && { operation: 'ADDED' }), identity: 'example', kind: 'business', parent: 'project', definition: 'Retain records.',
-    }) + '\n' + (delta ? BUSINESS_CONTRACT_TEMPLATE.replace('## Specification', '## ADDED Sections') : BUSINESS_CONTRACT_TEMPLATE) + '\n';
-  }
   const fields = { ...(delta && { operation: 'ADDED' }), identity: 'example' };
   if (entity === 'relationship') {
     const yaml = serializeRelationshipContainer('uses', [{ source: 'client', kind: 'uses', target: 'service' }]);
@@ -52,7 +41,7 @@ for (const name of ['proposal.md', 'design.md', 'tasks.md']) {
 }
 for (const group of ['model', 'delta']) {
   const choices = [];
-  for (const entity of [...ENTITY_TYPES, 'relationship', 'business-kind', 'business-element']) {
+  for (const entity of [...ENTITY_TYPES, 'relationship']) {
     const file = group + '-' + entity + (entity === 'relationship' ? '.yaml' : '.md');
     emit(file, modelTemplate(entity, group === 'delta'));
     choices.push('- [' + entity + '](' + file + ')');

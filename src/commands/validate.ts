@@ -456,8 +456,7 @@ function validateElementContract(validator: Validator, identity: string, parsed:
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
   const kind = element.declaration.kind;
-  const business = parsed.model.elementKinds.find(item => item.identity === kind)?.contractFormat === 'business-specification';
-  const report = validator.validateElementContract(element, unitPath, business);
+  const report = validator.validateElementContract(element, unitPath);
   const source = parsed.sources?.get(unitPath);
   for (const issue of report.issues) attachValidationRepair(issue, unitPath, source, false);
   const unresolvedKind = !parsed.index.moduleOf('element-kind', kind);

@@ -66,7 +66,7 @@ describe('compileChange', () => {
   it.each([
     ['kind: "bad kind"', 'INVALID_ELEMENT_KIND'],
     ['parent: invalid/parent', 'INVALID_ELEMENT_PARENT'],
-    ['typo: true', 'UNSUPPORTED_DELTA_FIELD'],
+    ['summary: legacy', 'LEGACY_ELEMENT_SUMMARY'],
     ['title: 100', 'INVALID_ELEMENT_TITLE'],
   ])('isolates invalid Declaration %s independently of Section storage', async (field, code) => {
     const host = { identity: 'old.id', parent: 'project.root' };
@@ -201,30 +201,6 @@ describe('compileChange', () => {
     expect(result.diagnostics).toEqual(expect.arrayContaining([
       expect.objectContaining({ code: 'MISSING_REQUIRED_CONTRACT', identity: 'old.id', source: 'delta', path: 'elements/remove-rule.md' }),
     ]));
-  });
-
-  it.each([false, true])('attributes a business Section issue to the source responsible for it (kind switch: %s)', async switchKind => {
-    const model = path.join(root, '.xirang/model');
-    await fs.rm(model, { recursive: true });
-    const definition = 'The element under validation.';
-    const target = { identity: 'old.id', kind: 'business', parent: 'root', definition, title: 'New title' };
-    const sections = '## Specification\n\n### Section: Scope and Non-goals\n\n### Section: Business Logic\n\n'
-      + 'The system SHALL keep the rule.\n\n### Section: Edge Cases and Exception Handling\n\nThe system SHALL fail safely.\n\n'
-      + '### Section: Key Acceptance Cases\n\nThis SHALL verify the rule.\n\n#### Acceptance Case: Rule\n\nA result is observable.';
-    await writeProjectModel(root, minimalModel({
-      elements: [{ ...target, kind: switchKind ? 'capability' : target.kind, title: 'Old title', sections }],
-    }));
-    await fs.writeFile(path.join(model, 'metamodel/business.md'),
-      '---\nentity: element-kind\nidentity: business\ncontract: required\ncontractFormat: business-specification\n---\n');
-    const formal = 'elements/z-formal.md';
-    await fs.rename(path.join(model, 'elements/old.id.md'), path.join(model, formal));
-    const delta = 'elements/a-delta.md';
-    await writeChangeDelta(root, 'business-origin', { [delta]: '---\noperation: MODIFIED\n' + elementUnit(target).slice(4) });
-    const result = await compileChange(root, 'business-origin');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'EMPTY_BUSINESS_SECTION', identity: 'old.id#Scope and Non-goals',
-      path: switchKind ? delta : formal, source: switchKind ? 'delta' : 'formal',
-    }));
   });
 
   it('removes an Element together with its Contract in one Expected model', async () => {

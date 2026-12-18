@@ -73,7 +73,7 @@ function mergeItem(type: StructureKey, existing: Item | undefined, incoming: Ite
   if (type === 'relationships') return incoming;
   const merged: Item = { ...existing, ...incoming };
   for (const field of clear as string[]) delete merged[field];
-  return normalizeStructureItem(type, merged);
+  return normalizeStructureItem(type, merged, 'stored');
 }
 
 function applyStructure(structure: RecordStructure, raw: unknown): RecordStructure {
@@ -92,7 +92,7 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
     const upserted = new Set<string>();
     const incoming = atRecordField(['upsert'], () => list(upsert[type], `structure.upsert.${type}`));
     incoming.forEach((raw, i) => atRecordField(['upsert', type, i], () => {
-      const item = normalizeStructureItem(type, raw, type === 'relationships' ? [] : ['clear']);
+      const item = normalizeStructureItem(type, raw, 'patch');
       const key = structureKey(type, item);
       if (upserted.has(key)) fail('PATCH_CONFLICT', `Duplicate ${type} upsert: ${key}`);
       upserted.add(key);
@@ -153,7 +153,7 @@ export function applyRecordPatch(payload: DesignRecordPayload, raw: unknown): De
     entries: patch.entries === undefined ? payload.entries : guard('entries', () => applyEntries(payload.entries, patch.entries)),
     structure: patch.structure === undefined ? payload.structure : guard('structure', () => applyStructure(payload.structure, patch.structure)),
     relatedIdentities: patch.relatedIdentities === undefined ? payload.relatedIdentities : guard('relatedIdentities', () => applyRelated(payload.relatedIdentities, patch.relatedIdentities)),
-  });
+  }, 'stored');
 }
 
 function fieldsOf(type: StructureKey): string[] {

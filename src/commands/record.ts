@@ -68,7 +68,7 @@ async function execute(options: Options, action: () => Promise<unknown>): Promis
 }
 
 export function registerRecordCommand(program: Command): void {
-  const record = program.command('record').description('Manage confirmed design records by filename');
+  const record = program.command('record').description('Manage Decision Records by filename');
   record.command('create <filename>').option('--from <path>', 'Read complete payload; defaults to stdin').option('--json', 'Output as JSON')
     .action((filename: string, options: Options) => execute(options, async () => {
       await withInput('create', options.from, async input => {

@@ -50,6 +50,7 @@ function unique(values: string[], label: string, ...field: string[]): void {
 }
 
 type StructureKey = keyof RecordStructure;
+type PayloadSource = 'input' | 'stored';
 
 export const STRUCTURE_KEYS: readonly StructureKey[] = ['elements', 'relationships', 'elementKinds', 'relationshipKinds'];
 
@@ -57,7 +58,7 @@ export const STRUCTURE_KEYS: readonly StructureKey[] = ['elements', 'relationshi
 export const STRUCTURE_FIELDS: Record<StructureKey, readonly string[]> = {
   elements: ['identity', 'kind', 'parent', 'title', 'definition'],
   relationships: ['source', 'kind', 'target'],
-  elementKinds: ['identity', 'contract', 'contractFormat', 'root', 'parents', 'children'],
+  elementKinds: ['identity', 'contract', 'root', 'parents', 'children'],
   relationshipKinds: ['identity', 'sourceKinds', 'targetKinds'],
 };
 
@@ -79,9 +80,6 @@ function structureField(type: StructureKey, field: string, value: unknown, label
     case 'contract':
       if (value !== 'required' && value !== 'optional') fail('INVALID_PAYLOAD', `${label} must be required or optional`);
       return value;
-    case 'contractFormat':
-      if (value !== 'business-specification') fail('INVALID_PAYLOAD', `${label} must be business-specification`);
-      return value;
     case 'root':
       if (typeof value !== 'boolean') fail('INVALID_PAYLOAD', `${label} must be a boolean`);
       return value;
@@ -94,8 +92,11 @@ export function structureKey(type: StructureKey, item: Record<string, unknown>):
   return STRUCTURE_KEY_FIELDS[type].map(field => item[field]).join('\u0000');
 }
 
-export function normalizeStructureItem(type: StructureKey, raw: unknown, extraKeys: readonly string[] = []): Record<string, unknown> {
+export function normalizeStructureItem(type: StructureKey, raw: unknown, source: PayloadSource | 'patch' = 'input'): Record<string, unknown> {
   const item = record(raw, type);
+  // Stored compatibility is not an authored, clearable or comparable structure field.
+  const extraKeys = source === 'stored' && type === 'elementKinds' ? ['contractFormat']
+    : source === 'patch' && type !== 'relationships' ? ['clear'] : [];
   exactKeys(item, [...STRUCTURE_FIELDS[type], 'removed', ...extraKeys], type);
   if ('removed' in item && item.removed !== true) fail('INVALID_PAYLOAD', `${type}.removed must be true when present`, 'removed');
   const result: Record<string, unknown> = {};
@@ -116,14 +117,14 @@ export function normalizeStructureItem(type: StructureKey, raw: unknown, extraKe
   return result;
 }
 
-export function normalizeRecordStructure(value: unknown): RecordStructure {
+export function normalizeRecordStructure(value: unknown, source: PayloadSource = 'input'): RecordStructure {
   const data = value === undefined ? {} : record(value, 'structure');
   exactKeys(data, STRUCTURE_KEYS, 'structure');
   const result = {} as Record<StructureKey, Record<string, unknown>[]>;
   for (const type of STRUCTURE_KEYS) {
     const items = data[type] === undefined ? [] : data[type];
     if (!Array.isArray(items)) fail('INVALID_PAYLOAD', `structure.${type} must be an array`, type);
-    result[type] = items.map((item, i) => atRecordField([type, i], () => normalizeStructureItem(type, item)));
+    result[type] = items.map((item, i) => atRecordField([type, i], () => normalizeStructureItem(type, item, source)));
     atRecordField([type], () => unique(result[type].map(item => structureKey(type, item)), `structure.${type}`,
       ...(STRUCTURE_KEY_FIELDS[type].length === 1 ? STRUCTURE_KEY_FIELDS[type] : [])));
   }
@@ -142,9 +143,9 @@ export function normalizeRecordEntry(raw: unknown): RecordEntry {
   };
 }
 
-export function normalizeRecordPayload(value: unknown): DesignRecordPayload {
+export function normalizeRecordPayload(value: unknown, source: PayloadSource = 'input'): DesignRecordPayload {
   const data = record(value, 'payload');
-  if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('UNSUPPORTED_RECORD_VERSION', `Unsupported record format; only schemaVersion ${RECORD_SCHEMA_VERSION} design records are supported and older records are not migrated`, 'schemaVersion');
+  if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('UNSUPPORTED_RECORD_VERSION', `Unsupported record format; only schemaVersion ${RECORD_SCHEMA_VERSION} Decision Records are supported and older records are not migrated`, 'schemaVersion');
   exactKeys(data, ['schemaVersion', 'context', 'relatedIdentities', 'entries', 'structure'], 'payload');
   if (data.context !== 'build' && data.context !== 'change') fail('INVALID_PAYLOAD', 'context must be build or change', 'context');
   const relatedIdentities = data.relatedIdentities === undefined ? [] : atRecordField(['relatedIdentities'], () => identityList(data.relatedIdentities, 'relatedIdentities'));
@@ -152,8 +153,8 @@ export function normalizeRecordPayload(value: unknown): DesignRecordPayload {
   if (!Array.isArray(rawEntries)) fail('INVALID_PAYLOAD', 'entries must be an array', 'entries');
   const entries = rawEntries.map((raw, i) => atRecordField(['entries', i], () => normalizeRecordEntry(raw)));
   atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries', 'identity'));
-  const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure));
-  if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('EMPTY_PAYLOAD', 'A design record must contain at least one entry or structure object');
+  const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure, source));
+  if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('EMPTY_PAYLOAD', 'A Decision Record must contain at least one entry or structure object');
   return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, relatedIdentities, entries, structure };
 }
 
@@ -244,7 +245,7 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
   const markerLine = bodyStartLine + payloadYaml.split('\n').length;
   let payload: DesignRecordPayload;
   try {
-    payload = normalizeRecordPayload(yamlValue(readYamlDocument(payloadYaml)));
+    payload = normalizeRecordPayload(yamlValue(readYamlDocument(payloadYaml)), 'stored');
     if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound', 'context');
   } catch (error) {
     throw recordFormatError(error, content, location, 'record.md', REPAIR_USAGE, bodyStartLine, payloadYaml);
@@ -282,7 +283,7 @@ export function assertRecordPreserved(source: string, candidate: DesignRecordDoc
     const data = record(yamlValue(readYamlDocument(header.body.slice(0, marker.index).replace(/\n$/, ''), '', null)), 'payload');
     if (typeof data.schemaVersion === 'object' && data.schemaVersion !== null) fail('INVALID_PAYLOAD', 'Unknown schemaVersion structure');
     data.schemaVersion = RECORD_SCHEMA_VERSION;
-    const payload = normalizeRecordPayload(data);
+    const payload = normalizeRecordPayload(data, 'stored');
     original = { metadata, payload, baseline };
   } catch (error) {
     fail('UNVERIFIABLE_RECORD', `Cannot verify original ${part}: ${(error as Error).message}. Keep the original and ask the user to resolve this gap.`);
@@ -335,7 +336,7 @@ export function insertRecordBinding(content: string, change: string): string {
 
 export function renderDesignRecord(document: DesignRecordDocument): string {
   const metadata = parseRecordMetadata(document.metadata as unknown as Record<string, unknown>);
-  const payload = normalizeRecordPayload(document.payload);
+  const payload = normalizeRecordPayload(document.payload, 'stored');
   const baseline = parseBaseline(document.baseline);
   if (metadata.change && payload.context !== 'change') fail('INVALID_METADATA', 'Only Change records can be bound');
   return [

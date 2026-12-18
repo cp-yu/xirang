@@ -16,6 +16,7 @@ function normalized(value: unknown): unknown {
 export function captureRelevantBaseline(
   model: SemanticModel | null,
   payload: DesignRecordPayload,
+  previous?: RelevantSemanticModelBaseline,
 ): RelevantSemanticModelBaseline {
   if (!model) return { modelState: 'absent', objects: {} };
   const objects = new Map<string, unknown>();
@@ -55,7 +56,17 @@ export function captureRelevantBaseline(
       }
     }
   }
-  return { modelState: 'present', objects: Object.fromEntries([...objects].sort(([a], [b]) => compareUtf8Bytes(a, b)).map(([key, value]) => [key, normalized(value)])) };
+  const snapshot: Record<string, unknown> = {};
+  for (const [key, value] of [...objects].sort(([a], [b]) => compareUtf8Bytes(a, b))) {
+    const current = normalized(value);
+    snapshot[key] = current;
+    // Keep the historical Kind only when every effective field still matches, including during an explicit rebase.
+    const old = previous?.objects[key];
+    if (!key.startsWith('element-kind:') || !old || typeof old !== 'object' || !('contractFormat' in old)) continue;
+    const { contractFormat: _retired, ...fields } = old;
+    if (canonicalJson(fields) === canonicalJson(current)) snapshot[key] = old;
+  }
+  return { modelState: 'present', objects: snapshot };
 }
 
 export interface BaselineDriftResult {
@@ -69,7 +80,7 @@ export function classifyBaselineDrift(
   saved: RelevantSemanticModelBaseline, model: SemanticModel | null,
   payload: DesignRecordPayload,
 ): BaselineDriftResult {
-  const current = captureRelevantBaseline(model, payload);
+  const current = captureRelevantBaseline(model, payload, saved);
   const keys = [...new Set([...Object.keys(saved.objects), ...Object.keys(current.objects)])].sort(compareUtf8Bytes);
   const changed = keys.filter(key => canonicalJson(saved.objects[key]) !== canonicalJson(current.objects[key]));
   if (saved.modelState !== current.modelState) changed.unshift('model-state');
