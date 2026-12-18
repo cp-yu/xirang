@@ -39,6 +39,16 @@ describe('Expected Model text writeback', () => {
     return structuredClone(result.compiled.target!.elements.find(item => item.declaration.identity === 'item')!);
   }
 
+  it('preserves the selected Delta’s own metadata without accepting edits through the projection', async () => {
+    await fs.writeFile(source, original.replace('identity: item', 'identity: item\nowner: [draft, author]'));
+    const target = await expected();
+    target.sections[0].body = 'Item SHALL use updated text.';
+    const input = serializeElementUnit(target).replace('identity: item', 'identity: item\nowner: override');
+    expect(await writebackExpectedModel(root, 'demo', relative, input)).toEqual({ changed: true, ignoredChanges: ['owner'] });
+    expect(splitFrontmatter(await fs.readFile(source, 'utf8'))).toMatchObject({ data: { owner: ['draft', 'author'] } });
+    expect(await expected()).toEqual(target);
+  });
+
   it('saves Definition and visible context edits, ignores structural fields and preserves other sources and Formal model', async () => {
     await fs.writeFile(path.join(path.dirname(source), '..', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Adjust the visible plan',

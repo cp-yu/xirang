@@ -772,9 +772,7 @@ it.each(['##', '   ##', '##\t'])('rejects an empty level-two heading (%j) that e
 
 it.each([
   ['views/overview.md', 'authored-view', 'ADDED', 'identity: overview\ninclude: "*"\nautoLayot: TB\n'],
-  ['metamodel/capability.md', 'element-kind', 'MODIFIED', 'identity: capability\ncontract: optional\nparentKinds: [project]\n'],
   ['metamodel/links.md', 'relationship-kind', 'ADDED', 'identity: links\ntargetKind: capability\n'],
-  ['elements/root.md', 'element-declaration', 'MODIFIED', 'identity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Updated definition.\nparentId: not-present\n'],
 ])('rejects unknown frontmatter fields in %s (%s, %s)', (file, entity, operation, fields) => {
   const lines = fields.trimEnd().split('\n');
   expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}---\n`, 'UNSUPPORTED_DELTA_FIELD',

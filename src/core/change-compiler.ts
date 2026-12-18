@@ -355,6 +355,12 @@ export interface CompiledDelta {
   compiled: CompiledChange;
 }
 
+/** Keep authored source ownership, but do not project a MODIFIED entry with no semantic difference. */
+export function projectedDeltaEntries({ delta, compiled }: CompiledDelta): DeltaEntry[] {
+  const changes = new Set(compiled.diff.entries.map(entry => identityKey(entry.kind, entry.identity)));
+  return delta.entries.filter(entry => entry.operation !== 'MODIFIED' || changes.has(identityKey(entry.entity, entry.identity)));
+}
+
 /** Compiles the four-partition Semantic Delta of one change into its Expected Semantic Model. */
 export async function compileChangeDelta(
   projectRoot: string,

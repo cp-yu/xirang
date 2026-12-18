@@ -66,7 +66,7 @@ describe('compileChange', () => {
   it.each([
     ['kind: "bad kind"', 'INVALID_ELEMENT_KIND'],
     ['parent: invalid/parent', 'INVALID_ELEMENT_PARENT'],
-    ['typo: true', 'UNSUPPORTED_DELTA_FIELD'],
+    ['summary: legacy', 'LEGACY_ELEMENT_SUMMARY'],
     ['title: 100', 'INVALID_ELEMENT_TITLE'],
   ])('isolates invalid Declaration %s independently of Section storage', async (field, code) => {
     const host = { identity: 'old.id', parent: 'project.root' };

@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { equalSemanticEntity } from '../semantic-diff.js';
+import { preserveUserMetadata } from './frontmatter.js';
 import { isMarkdownUnit, readModelTree, type ParsedModel } from './parser.js';
 import {
   serializeElementKindUnit,
@@ -89,7 +90,11 @@ export async function writeMinimal(
     const target = module?.path ?? defaultPath;
     claim(target, `${declared} ${identity}`);
     if (original && equalSemanticEntity(declared, before, next)) files.set(target, original);
-    else files.set(target, Buffer.from(serialize(next), 'utf8'));
+    else {
+      const rendered = serialize(next);
+      const content = original ? preserveUserMetadata(declared, original.toString('utf8'), rendered) : rendered;
+      files.set(target, Buffer.from(content, 'utf8'));
+    }
   };
 
   const previousElements = indexOriginals('element-declaration', previous.model.elements, item => item.declaration.identity);

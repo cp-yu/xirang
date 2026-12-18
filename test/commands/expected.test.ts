@@ -42,6 +42,26 @@ it('reports an invalid operation without echoing the aliased definition', async 
   expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|other detail/);
 });
 
+it('omits metadata-only operations from Expected and review without losing a real Section edit', async () => {
+  const header = elementUnit({ identity: 'item' }).replace('entity:', 'operation: MODIFIED\nowner: private\nentity:');
+  await writeChangeDelta(root, 'demo', {
+    'proposal.md': '# Demo',
+    'elements/changed.md': header,
+    'metamodel/other.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: capability\ncontract: optional\ncontractFormat: private\n---\n',
+  });
+  expect(JSON.parse((await run('--json')).stdout).data.entries).toEqual([]);
+  const selected = await run('element:item', 'capability', '--json');
+  expect(JSON.parse(selected.stdout).data.entries).toMatchObject([{ operation: 'UNCHANGED' }, { operation: 'UNCHANGED' }]);
+  expect(selected.stdout).not.toContain('private');
+  await writeChangeDelta(root, 'demo', { 'elements/changed.md': header + '\n## MODIFIED Sections\n\n### Section: Behavior\nSHALL adapt.\n' });
+  const review = await runCLI(['show', 'demo', '--review', '--json'], { cwd: root });
+  expect(review.stdout).not.toContain('private');
+  expect(JSON.parse(review.stdout).data.sources).toMatchObject([
+    { path: 'elements/changed.md', entries: [{ entity: 'section', identity: 'item#Behavior', operation: 'MODIFIED' }] },
+    { path: 'metamodel/other.md', entries: [] },
+  ]);
+});
+
 it('indexes a section-only change without prose; selected content retains context exactly once', async () => {
   const index = await run();
   expect(index.exitCode, index.stderr).toBe(0);
