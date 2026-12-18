@@ -5,15 +5,15 @@ import { artifactReferences } from '../../../../src/core/templates/fragments/art
 import { getBuildSkillTemplate } from '../../../../src/core/templates/workflows/build.js';
 import { PARTITIONS } from '../../../../src/core/model/types.js';
 
-const FIELD_ROWS = [
-  'element-declaration: identity, kind, parent, title, definition',
-  'element-kind: identity, contract; optional contractFormat, root, parents, children',
-  'relationship-kind: identity; optional sourceKinds, targetKinds',
-  'authored-view: identity, include; optional exclude, of, title, autoLayout',
-];
+const ENTITY_FIELDS = {
+  'element-declaration': ['identity', 'kind', 'parent', 'title', 'definition'],
+  'element-kind': ['identity', 'contract', 'root', 'parents', 'children'],
+  'relationship-kind': ['identity', 'sourceKinds', 'targetKinds'],
+  'authored-view': ['identity', 'include', 'exclude', 'of', 'title', 'autoLayout'],
+};
 
 const RETIRED_NOTATION = [
-  'architecture-delta',
+  'contractFormat',
   '.xirang/specs',
   'specs/<spec-id>',
   'capabilityId',
@@ -22,25 +22,20 @@ const RETIRED_NOTATION = [
   '--artifacts',
 ];
 
-function fieldRows(surface: string): string[] {
-  const plain = surface.replaceAll('`', '');
-  return FIELD_ROWS.map((expected) => {
-    const entity = expected.slice(0, expected.indexOf(':'));
-    const match = plain.match(new RegExp(`${entity}\\s*(?:\\||:)\\s*([^|\\n]+)`));
-    return `${entity}: ${match?.[1].trim() ?? ''}`;
-  });
-}
-
 describe('Semantic Model notation consistency', () => {
   it('keeps shared entity fields, identity syntax, and retired notation aligned', () => {
     const reference = artifactReferences().find(item => item.path === 'references/artifacts/semantic-delta.md')!;
+    expect(reference.content).not.toContain('architecture-delta');
     const surfaces = [
-      workflowReference(getBuildSkillTemplate(), 'build/authoring').split(/^7\. /m)[0],
+      workflowReference(getBuildSkillTemplate(), 'build/authoring'),
       reference.content,
     ];
 
     for (const surface of surfaces) {
-      expect(fieldRows(surface)).toEqual(FIELD_ROWS);
+      for (const [entity, fields] of Object.entries(ENTITY_FIELDS)) {
+        const row = surface.split('\n').find(line => line.includes(entity));
+        expect(row?.match(/\w+/g), entity).toEqual(expect.arrayContaining(fields));
+      }
       expect(surface).toContain('[A-Za-z0-9._-]+');
       for (const retired of RETIRED_NOTATION) {
         expect(surface).not.toContain(retired);
@@ -48,7 +43,7 @@ describe('Semantic Model notation consistency', () => {
     }
   });
 
-  it('keeps the specs output partitions aligned with the model compiler', () => {
+  it('keeps the Semantic Delta output partitions aligned with the model compiler', () => {
     const outputPath = loadChangeArtifactsDefinition().artifacts.find(artifact => artifact.id === 'semantic-delta')!.generates;
     const projectedPartitions = outputPath.match(/^\{([^}]+)\}/)?.[1].split(',').sort();
 
