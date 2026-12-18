@@ -4,10 +4,12 @@ import { generateSubagentContent } from '../../../src/core/shared/subagent-gener
 import { getReviewerSubagentTemplate } from '../../../src/core/templates/workflows/reviewer.js';
 
 describe('reviewer subagent template', () => {
-  it('includes Xirang philosophy and shared semantic navigation context', () => {
-    const prompt = getReviewerSubagentTemplate().prompt;
+  it('routes semantic navigation and evidence checks to shared references', () => {
+    const { prompt, referenceDependencies } = getReviewerSubagentTemplate();
 
     expect(prompt).toContain('model/context.md');
+    expect(prompt).toContain('.xirang/references/model/expected.md');
+    expect(referenceDependencies?.map(file => file.path)).toContain('references/model/expected.md');
     expect(prompt).toContain('testing/test-quality.md');
     expect(prompt).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });
