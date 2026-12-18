@@ -7,7 +7,9 @@ Use this path for both direct requests and returns from Apply. Confirm the inten
 
 {{artifact-write-entry}}
 
-Assess the revision by its semantic complexity, uncertainty and impact on existing commitments, not by the number of Elements, Sections or files involved. For a straightforward revision with a clear intended outcome and readily identifiable consequences, revise the affected artifacts directly. Check the revised content against the confirmed intent and reconcile affected commitments, acceptance outcomes, design decisions, goals and verification directions. Limit the plan review to affected content, not just the files being edited. For a complex revision, follow the full applicable Propose workflow. Expand the review when new findings reveal wider consequences or unresolved dependencies.
+Assess the revision by its semantic complexity, uncertainty and impact on existing commitments, not by the number of Elements, Sections or files involved. For a complex revision, follow the full applicable Propose workflow.
+
+For a straightforward revision, update the Change directly. Limit the consistency review to the edits and any other content they could make inaccurate or incomplete. Check affected commitments, acceptance outcomes, design decisions, goals and verification directions. Expand the review when new findings reveal wider consequences or unresolved dependencies.
 
 Use the current Change, applicable confirmation sources and artifact guidance. Apply the handoff gate in `.xirang/references/records/use.md` to the complete current Records before final validation. Check the affected commitments against those sources, including conditions, exceptions, numbers, timing, positive and negative cases and unchanged clauses outside the edited text. Resolve omissions, conflicts and target-affecting pending decisions.
 
