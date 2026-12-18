@@ -92,7 +92,12 @@ describe('Semantic Model sync workflow', () => {
 
   it('preserves Section-only host metadata and the case’s original Section across rollback and retry', async () => {
     const file = path.join(modelRoot(root), 'elements', 'cap.existing.md');
-    const before = (await fs.readFile(file, 'utf8')).replace('entity:', 'owner: supply-chain\npriority: high\nentity:');
+    const metadata = [
+      'owner: supply-chain', 'priority: high', 'credit: &credit 123456789012345.68',
+      'details: { copy: *credit, stamp: 1735689600.123456789 }',
+      'time: !!timestamp 2025-01-01T00:00:00.123456Z',
+    ].join('\n');
+    const before = (await fs.readFile(file, 'utf8')).replace('entity:', `${metadata}\nentity:`);
     await fs.writeFile(file, before);
     await writeChangeDelta(root, 'add', {
       'elements/edit.md': '---\nentity: element-declaration\nidentity: cap.existing\ndefinition: Context.\nowner: draft\n---\n\n'
@@ -104,8 +109,12 @@ describe('Semantic Model sync workflow', () => {
     })).rejects.toThrow('archive failed');
     expect(await fs.readFile(file, 'utf8')).toBe(before);
     await applyPreparedChangeSync(root, prepared);
-    expect(splitFrontmatter(await fs.readFile(file, 'utf8'))).toMatchObject({
-      data: { owner: 'supply-chain', priority: 'high' },
+    const written = await fs.readFile(file, 'utf8');
+    expect(written).toContain('123456789012345.68');
+    expect(written).toContain('1735689600.123456789');
+    expect(written).toContain('!!timestamp 2025-01-01T00:00:00.123456Z');
+    expect(splitFrontmatter(written)).toMatchObject({
+      data: { owner: 'supply-chain', priority: 'high', details: { copy: 123456789012345.68 } },
       body: expect.stringContaining('### Section: Existing behavior\n\nThe system SHALL adapt.\n\n#### Acceptance Case: Revised'),
     });
   });

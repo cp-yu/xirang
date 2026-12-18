@@ -28,7 +28,7 @@ export function preserveUserMetadata(entity: EntityType, original: string, rende
   if (!supportsUserMetadata(entity)) return rendered;
   const lines = normalizeLineEndings(original).split('\n');
   const { closing } = frontmatterDelimiters(lines);
-  // Retain YAML nodes so tags, typed keys and large integer identifiers survive a rewrite.
+  // Keep typed nodes and aliases, not a JS object reconstructed from their values.
   const doc = parseDocument(lines.slice(1, closing).join('\n') + '\n', { intAsBigInt: true, logLevel: 'error' });
   if (!isMap(doc.contents)) throw new Error('Expected a frontmatter mapping for metadata preservation');
   const aliases = new Map<Alias, Node>();
@@ -48,6 +48,18 @@ export function preserveUserMetadata(entity: EntityType, original: string, rende
       const target = aliases.get(alias)!;
       if (!retained.has(target)) return target;
     },
+  });
+  // Number and Date may already have rounded the value. Preserve scalar text
+  // while letting the YAML writer handle tags, anchors and collection layout.
+  doc.schema.tags = doc.schema.tags.map(tag => {
+    if (tag.collection || !/^tag:yaml\.org,2002:(int|float|timestamp)$/.test(tag.tag)) return tag;
+    return {
+      ...tag,
+      stringify(node) {
+        if (node.source === undefined) throw new Error('Missing YAML source for user metadata');
+        return node.type === 'PLAIN' ? node.source : JSON.stringify(node.source);
+      },
+    };
   });
   const end = rendered.indexOf('\n---', 3) + 1;
   return rendered.slice(0, end) + doc.toString({ lineWidth: 0 }) + rendered.slice(end);

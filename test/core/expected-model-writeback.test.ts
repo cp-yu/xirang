@@ -40,12 +40,14 @@ describe('Expected Model text writeback', () => {
   }
 
   it('preserves the selected Delta’s own metadata without accepting edits through the projection', async () => {
-    await fs.writeFile(source, original.replace('identity: item', 'identity: item\nowner: [draft, author]'));
+    await fs.writeFile(source, original.replace('identity: item', 'identity: item\nowner: [draft, author]\nrates: [1.000000000000000001e-15]'));
     const target = await expected();
     target.sections[0].body = 'Item SHALL use updated text.';
     const input = serializeElementUnit(target).replace('identity: item', 'identity: item\nowner: override');
     expect(await writebackExpectedModel(root, 'demo', relative, input)).toEqual({ changed: true, ignoredChanges: ['owner'] });
-    expect(splitFrontmatter(await fs.readFile(source, 'utf8'))).toMatchObject({ data: { owner: ['draft', 'author'] } });
+    const written = await fs.readFile(source, 'utf8');
+    expect(written).toContain('1.000000000000000001e-15');
+    expect(splitFrontmatter(written)).toMatchObject({ data: { owner: ['draft', 'author'] } });
     expect(await expected()).toEqual(target);
   });
 
