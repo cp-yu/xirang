@@ -4,16 +4,16 @@
 ## Definition
 
 ```yaml
-purpose: Decompose implementation into executable, evidence-gated work units.
-compilationRole: Goal-level implementation objectives and verification
-  directions, with separate Required Corrections during Apply.
+purpose: Organize and track the work needed to deliver the intended improvements.
+compilationRole: Define implementation goals, their completion criteria and
+  verification directions, and track Required Corrections.
 content:
   includes:
-    - Goal-level implementation objectives, Contract references, verification
-      directions, Required Corrections and task disposition.
+    - Implementation goals, Proposal, Design and Contract references,
+      verification directions, Required Corrections and task disposition.
   excludes:
-    - New observable behavior, architecture semantics, repeated design
-      rationale, and non-verifiable narration.
+    - New observable behavior, architecture semantics, repeated design rationale
+      and non-verifiable narration.
 writePolicy: agent-authored
 validation:
   - xirang validate --change <name>
@@ -23,41 +23,71 @@ validation:
 
 Follow the output of `xirang hooks --read tasks.before`.
 
-When a goal list applies, Propose drafts goals for Apply. Each goal identifies an intended outcome and references the Contract Sections it delivers. Do not prescribe files, tests, test actions, commands, implementation steps, or ordinary technical ordering; Apply derives these from current repository evidence.
+Every Change requires `tasks.md`.
 
-**Required structure:**
-- Use one `## Goals` section with one or more `- [ ] G<n>: <goal>` entries.
-- Each goal MUST include one or more nested `Contract: `<identity>` / Section "<title>"` references and one `Verify:` line stating what the referenced Sections leave open — which part this goal delivers, results of the change itself (removal, migration, behavior that must stay unchanged), or combined and environment-specific results. Do not restate the Contract.
-- Every ADDED, MODIFIED or REMOVED Delta Section that needs implementation MUST be referenced by a non-skipped goal. For a removed Element with a Formal Contract, a non-skipped goal MUST reference at least one of its Formal Sections. A goal that references a removed Section or Element MUST state in its Verify that the removed behavior no longer occurs.
-- Encode ordering only when explicitly confirmed by the user; ordinary technical dependency order belongs to Apply.
-- If target behavior is absent from the Contract, repair the Contract before adding or changing a goal.
-- Keep `proposal.md`, `design.md`, and `tasks.md` distinct: scope, key decisions, and goals with verification directions respectively.
+Start with the improvement goals in `proposal.md`. Use `design.md` and the applicable commitments of the Expected Semantic Model to identify the work needed to achieve and verify them.
 
-For a coverage warning, check the current commitment against recorded skips. Add the responsible goal or missing reference for required work. If the user cancelled a goal, reconcile the target with that decision; if they skipped only verification, assess the remaining evidence. Ask the user when it is unclear whether a commitment still applies.
+Organize this work into implementation goals, each with a clear, verifiable outcome. Group the work by outcome, even when several components contribute. A goal may serve several improvements.
 
-**Conversion rules:**
-- Goal prose follows `proseLanguage` when configured; structural labels remain canonical.
-- Derive goals from the confirmed target semantics. Draw goal boundaries by observable outcome, not by Section or Acceptance Case count; one goal may deliver several Sections.
+Propose drafts goals, leaving concrete files, test actions, commands and ordinary technical ordering to Apply. Preserve an order the user explicitly requires and record that constraint in the proposal or design.
 
-**During implementation:**
+Preserve existing corrections, refinements and skip decisions when revising `tasks.md`.
 
-For a Change marked `formation: implementation-first` in `.xirang.yaml`, tasks.md is optional. When follow-up needs tracking and there are no goals, create just a nonempty `## Required Corrections` section. Where goals exist, keep the ordinary structure above.
+### Implementation goals
 
-Add corrections under one optional `## Required Corrections` heading as `- [ ] R<n>: <correction>`. Use a unique decimal number without leading zeros within each group. Keep task and field markers in real Markdown list items, not paragraph continuations. Markers inside code and comments are examples, not tasks. A correction can address both code and artifacts without changing who may edit them. Contract references and a single Verify are independently optional for corrections; use the goal field format when present. Verify the applicable behavior even when these fields are absent.
+Start with `## Goals` and one or more `- [ ] G<n>: <goal>` entries, or use `## Goals: none` when there are no implementation goals.
 
-During Apply, refine goals and Required Corrections into subtasks as needed to track work, not to log execution. Split a subtask into siblings rather than nesting further.
-Subtasks need not cover the entire parent task, so completing them all does not establish parent completion.
-Skip work only on the user's explicit decision. Record the reason under `Skip`. Subtasks skipped with their parent inherit its reason.
+Each goal MUST include one or more nested references to what it delivers. Use any combination of:
 
-Indent each subtask checkbox and description under its parent. Leave pending work `[ ]`; mark it `[x]` only with implementation and applicable verification evidence. Keep completed subtasks when cancelling a parent. Mark the parent and each pending subtask `[-]`. A separately skipped subtask needs its own nested `- Skip: <reason>`. Keep the original Contract and Verify fields on skipped items as history. Check their format; only non-skipped tasks must resolve their references in the formal or expected model. Skipping a subtask leaves the parent’s obligations intact. When skipping would leave target semantics unimplemented, revise the Change through Propose so that its target semantics match what is implemented.
+- `Proposal: <improvement goal>`
+- `Design: <solution, decision, or constraint>`
+- ``Contract: `<identity>` / Section "<title>"``
+
+Make each reference specific enough to locate the relevant content.
+
+Include exactly one `Verify:` line stating what to check to establish the goal's completion. Refer to existing criteria rather than repeating them. Include relevant combined results, migration outcomes and behavior that must be preserved.
+
+If no reference fits, check whether the work is necessary. Address any omission in the relevant artifact before adding or changing a goal.
+
+Every ADDED, MODIFIED or REMOVED Delta Section that needs implementation MUST be referenced by a non-skipped goal. When removing an Element requires implementation work, a non-skipped goal MUST reference at least one of its Formal Sections if it has a Contract. Only `Contract:` references on non-skipped goals count toward this coverage.
+
+When the Change removes behavior, state in `Verify:` how to confirm that the behavior no longer occurs.
+
+For a coverage warning, check the current commitment against recorded skips. In Propose, add the responsible goal or missing reference for required work. If the user cancelled a goal, reconcile the target with that decision; if they skipped only verification, assess the remaining evidence. Ask the user when it is unclear whether a commitment still applies.
+
+### Required Corrections and subtasks
+
+After either goals declaration, Apply may track corrections under one `## Required Corrections` heading with one or more `- [ ] R<n>: <correction>` entries. A correction can address both code and artifacts without changing who may edit them.
+
+For corrections, references and a single `Verify:` line are independently optional. Use the same field formats as for implementation goals. Verify the applicable behavior even when these fields are absent.
+
+Use a unique decimal number without leading zeros within each group. Keep task and field markers in real Markdown list items, not paragraph continuations. Markers inside code and comments are examples, not tasks.
+
+During Apply, refine goals and Required Corrections into subtasks as needed to track work, not to log execution. Indent each subtask checkbox and description under its parent. Split a subtask into siblings rather than nesting further.
+
+### Task disposition
+
+Leave pending work `[ ]`; mark it `[x]` only with implementation and applicable verification evidence. Resolve all pending subtasks before marking the parent complete. Subtasks need not cover the entire parent task, so completing them all does not establish parent completion.
+
+Skip work only on the user's explicit decision. Mark it `[-]` and record a reason under it with `- Skip: <reason>`. When cancelling a parent, keep completed subtasks and mark each pending subtask `[-]`; these inherit the parent's reason. A separately skipped subtask needs its own reason.
+
+Keep the original references and `Verify:` fields on skipped items as history. Check their format; only non-skipped tasks must resolve their `Contract:` references in the formal or expected model. Skipping a subtask leaves the parent’s obligations intact.
+
+If skipping work would leave an improvement goal or a binding requirement unmet, resolve the conflict with the user and revise the Change through Propose as needed.
 
 ## Template
 
 ## Goals
 
+<!-- With no implementation goals, replace this entire section with ## Goals: none. -->
+
 - [ ] G1: Show bulk-validation progress only in interactive runs
+  - Proposal: Interactive validation progress
+  - Design: Terminal detection
   - Contract: `validation-commands` / Section "选择、输出与预览"
-  - Verify: Covers bulk validation only; validation results and exit codes stay unchanged in both modes.
+  - Verify: Check progress visibility in both modes and confirm validation results and exit codes stay unchanged.
+
+<!-- Include the following section only when tracking corrections. -->
 
 ## Required Corrections
 

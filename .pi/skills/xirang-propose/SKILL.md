@@ -19,7 +19,7 @@ Before doing stage work, load the xirang-common skill from this tool's discovere
 
 Follow the output of `xirang hooks --read propose.before`.
 
-A business-specification Contract defines the target project's functional behavior, constraints and observable acceptance outcomes. Before exploring or authoring an Element Contract, assess whether it serves this purpose. If so, or if its Kind already declares `contractFormat: business-specification`, read project-root file `.xirang/references/model/business-specification.md`.
+Before exploring or authoring an Element Contract that specifies the target project's functional behavior, read project-root file `.xirang/references/model/business-specification.md`.
 
 When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
 
@@ -34,8 +34,8 @@ Before forming or reorganizing a hierarchy, follow the output of `xirang config 
 | Aspect | Value |
 |--------|-------|
 | **Stage** | `PROPOSE` - Artifact generation (no implementation) |
-| **Allowed** | Generate proposal, design, tasks, and four-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared design record through `xirang record` under its confirmation rules; bind applicable records to the selected Change |
-| **Forbidden** | Implement code, modify the formal model, or write project files outside the selected Change except CLI-managed Design Record maintenance and binding |
+| **Allowed** | Generate proposal, design, tasks, and four-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change |
+| **Forbidden** | Implement code, modify the formal model, or write project files outside the selected Change except CLI-managed Decision Record maintenance and binding |
 
 ## Confirmed design inputs
 
@@ -53,11 +53,22 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
   Correct errors in wording or reasoning directly. Apply each user decision within its confirmed scope. Use Decision gap for substantive choices.
 - **Decision gap**: when the options and consequences are clear, ask the user to decide directly. For exploration, use **Stage handoff**.
-- **Propagation and disclosure**: after confirmation, record the decision through the shared protocol. Once the target Change is selected, load the compilation reference if not available and bind the newly applicable Record to the selected Change before continuing, including the first Record created during drafting or review. Then reconcile the affected Delta and Plan together. Do not hide new observable behavior solely in design or tasks. Reconcile permitted minor observable details into the Contract and Plan and disclose their basis and locations; if retained for later discussion, they remain pending. Track Propose’s own additions as it drafts or revises the Change, for review disclosure; do not create a supplement ledger or add authorship/confirmation status to normative Contract text.
+- **Propagation and disclosure**: after confirmation, record the decision through the shared protocol. Once the target Change is selected, load the compilation reference if not available and bind the newly applicable Record to the selected Change before continuing, including the first Record created during drafting or review.
+
+  For each confirmed decision or permitted elaboration:
+
+  - Revise the Change Plan if it changes the intended improvements, solution, implementation work, or verification strategy.
+  - Revise the Semantic Delta if the Expected Semantic Model would otherwise fail to express the project's enduring requirements accurately.
+
+  Track Propose’s own additions for review disclosure, including their basis and locations. Keep unresolved suggestions pending. Do not create a supplement ledger or add authorship or confirmation status to normative Contract text.
 
 ## Stage handoff
 
 While a material decision is unresolved, do not write dependent content. If the question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`. Resume Propose once the question is resolved.
+
+## Target semantics
+
+When the available context is insufficient to determine what the Expected Semantic Model requires, follow `.xirang/references/model/expected.md` to read the relevant target content.
 
 ## Flow
 
@@ -71,7 +82,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - For existing model objects, search finite candidates, use outline and impact for navigation, then query selected Declarations and needed Contracts. Do not expand every impact result. Recover global understanding with markdown outline and selected reads; use snapshot only when those are insufficient or model diagnostics require it.
    - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
 3. Assess semantic readiness.
-   - Reuse a confirmed, still-current `Design Summary` when the conversation contains one, and state that it is being reused. Route architecture decisions to proposal Architecture Source, `design.md`, and the Declaration, Relationship, Metamodel, and View Delta units; route testing strategy to `design.md` and goal-level verification directions to `tasks.md`; Apply chooses concrete test work; route risk and trade-off decisions to `design.md`.
+   - Reuse a confirmed, still-current `Design Summary` when the conversation contains one, and state that it is being reused.
    - Otherwise establish the problem, intended outcome, constraints, impact scope, approach and verification method through project evidence and focused questions, without treating a supplied approach as complete intent. Resolve material gaps, including Semantic Delta decisions across Definition, Contract and structural scope. Multi-subsystem scope is evidence, not an automatic Explore requirement; report a gap only when it cannot form one coherent change scope.
    - If readiness is incomplete, list the concrete missing items and use **Stage handoff**. Apply the Readiness boundary before any Change artifact write; CLI-managed record maintenance follows the shared confirmation rules.
    - If the user explicitly overrides the readiness recommendation, continue within that authorization, but the override does not authorize guessing source decisions. Ask one focused question at a time for every unresolved material behavior or architecture decision before authoring dependent content.
@@ -85,10 +96,8 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - Run `xirang status --change "<name>"` for `applyRequires`, artifact order, dependencies, and schema.
    - Bind the selected records under the compilation reference.
 
-For a new Change or a complex revision, once preparation passes, read `.xirang/references/propose/drafting.md`. When all artifacts are complete, read `.xirang/references/propose/closing.md`.
+For a new Change or a complex revision, read `.xirang/references/propose/drafting.md` once preparation passes and `.xirang/references/propose/closing.md` when all artifacts are complete.
 
 ## Artifact Contract
 
 Before authoring, read `.xirang/references/configuration/use.md`.
-
-Use the Plan artifacts applicable to this Change’s formation path. Follow `.xirang/references/artifacts/tasks.md` for goals and the history of skipped work when applicable.

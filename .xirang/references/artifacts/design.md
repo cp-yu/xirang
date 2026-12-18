@@ -4,18 +4,18 @@
 ## Definition
 
 ```yaml
-purpose: Record concrete lowering and architecture decisions that the Agent must
-  not guess.
-compilationRole: Compilation scaffolding for implementation strategy,
-  architecture, and constraints.
+purpose: Explain how the solution achieves the intended improvements and why it
+  was chosen.
+compilationRole: Specify the solution, binding implementation constraints and
+  verification strategy.
 content:
   includes:
-    - Solution architecture, implementation boundaries, technical decisions,
-      rationale, alternatives, refactoring strategy, risks, trade-offs, and
-      migration decisions.
+    - Solution, key decisions and rationale, implementation constraints,
+      trade-offs, risks and mitigations.
+    - Relevant Element identities, migration decisions and verification strategy.
   excludes:
-    - Observable behavior requirements, task progress, repeated motivation, and
-      durable semantic changes not reconciled through the four Delta partitions.
+    - Task progress, repeated motivation and durable requirements missing from
+      the Expected Semantic Model.
 writePolicy: agent-authored
 validation:
   - xirang validate --change <name>
@@ -25,42 +25,20 @@ validation:
 
 Follow the output of `xirang hooks --read design.before`.
 
-Create the design document that explains HOW to implement the change, documenting confirmed design decisions. Reuse Explore conclusions and the current Design Record. Reasonable inferred details, including supporting guarantees, may be authored within the agreed scope and approach without separate confirmation; explain their basis and locations in draft review. Check authored branch outcomes, defaults, error results and restrictions against confirmed commitments. Use common’s decision tiers for business and architecture choices. When confirmed constraints and project evidence determine the strategy, document the choice and its basis. For a design gap in Propose, follow `xirang-propose#stage-handoff`.
-Use design.md for technical decisions, refactor rationale, rejected approaches, exploration decisions, implementation strategy, and why an old path should not be used. These belong here instead of semantic-delta unless they change externally observable behavior. Reconcile confirmed observable behavior and inferred guarantees with the Semantic Delta and tasks rather than defining it only in design.md.
+Organize `design.md` around the solution. A reader unfamiliar with the discussion should be able to understand from `proposal.md` and `design.md` how the solution works, why it was chosen, and how to verify each improvement.
 
-Propose always writes design.md. For a narrow Change, keep it brief. Snack reconciles a simplified design with the existing implementation.
+Explain key decisions and the trade-offs behind them in the context of the solution. Include significant alternatives, binding constraints and any necessary migration arrangements.
 
-Sections:
-- **Context**: Background, current state, constraints, stakeholders
-- **Goals / Non-Goals**: What this design achieves and explicitly excludes
-- **Decisions**: Key technical choices with rationale (why X over Y?). Include alternatives considered for each decision. In Propose, name the key-path guarantees and how each is verified; this is optional in Snack. Propose may suggest goals for early partial Review of those guarantees.
-- **Risks / Trade-offs**: Known limitations, things that could go wrong. Format: [Risk] → Mitigation
-- **Migration Plan**: Steps to deploy, rollback strategy (if applicable)
-- **Open Questions**: Outstanding decisions or unknowns to resolve
+Reference the Elements the solution changes or relies on by identity and explain their role in the solution. Use plain-text identities, including for unchanged Elements the solution depends on.
 
-Focus on architecture and approach, not line-by-line implementation.
-Reference the proposal for motivation and semantic-delta for requirements.
-
-Good design docs explain the "why" behind technical decisions.
+For a design gap in Propose, follow `xirang-propose#stage-handoff`.
 
 ## Template
 
-## Context
+## Solution
 
-<!-- Background and current state -->
+<!-- Explain how the solution delivers the intended improvements. Describe significant risks and how they are addressed. Include key decisions, trade-offs, constraints and relevant Element identities. -->
 
-## Goals / Non-Goals
+## Verification
 
-**Goals:**
-<!-- What this design aims to achieve -->
-
-**Non-Goals:**
-<!-- What is explicitly out of scope -->
-
-## Decisions
-
-<!-- Key design decisions and rationale -->
-
-## Risks / Trade-offs
-
-<!-- Known risks and trade-offs -->
+<!-- Explain how to verify that each improvement goal is met and that the improvements work together as intended. -->

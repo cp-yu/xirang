@@ -17,6 +17,8 @@ Explain key decisions and the trade-offs behind them in the context of the solut
 
 Reference the Elements the solution changes or relies on by identity and explain their role in the solution. Use plain-text identities, including for unchanged Elements the solution depends on.
 
+For a design gap in Propose, follow `xirang-propose#stage-handoff`.
+
 ## Template
 
 ## Solution

@@ -65,7 +65,12 @@ Before exploring or authoring an Element Contract that specifies the target proj
 Before implementing, reviewing or optimizing code, read project-root file `.xirang/references/implementation/coding.md`.
 
 ## artifact-write-entry
-Before writing each affected artifact, read its `.xirang/references/artifacts/<artifact-id>.md` (proposal, design, semantic-delta or tasks): Definition first, then Guidance and Template. Follow its before hook. Reuse current static guidance. Skip the writing instructions for unchanged artifacts, not the consistency checks.
+Before writing each affected artifact, read the corresponding file: Definition first, then Guidance and Template. Follow its before hook. Reuse current static guidance. Skip the writing instructions for unchanged artifacts, not the consistency checks.
+
+- `.xirang/references/artifacts/proposal.md`
+- `.xirang/references/artifacts/design.md`
+- `.xirang/references/artifacts/semantic-delta.md`
+- `.xirang/references/artifacts/tasks.md`
 
 ## change-impact-analysis
 From the confirmed intent, determine what must hold for the project after the Change and which Elements are responsible at each level of abstraction.

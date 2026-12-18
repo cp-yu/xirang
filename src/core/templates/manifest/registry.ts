@@ -43,7 +43,7 @@ const MANIFEST_ENTRIES: readonly WorkflowManifestEntry[] = [
     workflowId: 'apply',
     skillDirName: 'xirang-apply-change',
     promptMeta: {
-      description: 'Implement tasks from the current change',
+      description: 'Implementing an Xirang Change.',
     },
     getSkillTemplate: getApplyChangeSkillTemplate,
   },
@@ -67,7 +67,7 @@ const MANIFEST_ENTRIES: readonly WorkflowManifestEntry[] = [
     workflowId: 'snack',
     skillDirName: 'xirang-snack',
     promptMeta: {
-      description: 'Reconcile implemented code with the complete Semantic Delta',
+      description: 'Create or update a Change from an existing implementation.',
     },
     getSkillTemplate: getSnackSkillTemplate,
   },

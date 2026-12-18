@@ -58,7 +58,6 @@ describe('generated Xirang Semantic Model guidance', () => {
     const reference = '.xirang/references/model/business-specification.md';
     for (const template of [getBuildSkillTemplate(), getExploreSkillTemplate(), getXirangProposeSkillTemplate(), getSnackSkillTemplate()]) {
       expect(template.instructions).toContain(reference);
-      expect(template.instructions).toContain('contractFormat: business-specification');
     }
     for (const guidance of [getApplyChangeSkillTemplate().instructions, getArchiveChangeSkillTemplate().instructions, getReviewerSubagentTemplate().prompt, getOptimizerSubagentTemplate().prompt]) {
       expect(guidance).not.toContain(reference);
