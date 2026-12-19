@@ -123,19 +123,20 @@ xirang setup --force
 
 ```
 .xirang/
-├── model/
-│   ├── metamodel/       # Element and Relationship Kinds
-│   ├── elements/        # Declarations and Element Contracts
-│   ├── relationships/   # Typed semantic Relationships
-│   └── views/           # Authored Views
-├── changes/             # Proposed Semantic Deltas and Change Plans
-└── config.yaml          # Project configuration
+├── changes/             # Active Changes and archive/
+├── exchange/            # Git-ignored local Agent Exchange
+├── extensions/git/      # Built-in Git extension
+├── references/          # Shared Agent references
+├── config.yaml          # Project configuration
+└── hooks.md             # Generated hook point reference
 
 .claude/skills/          # Claude Code skills (if claude selected)
 .codex/skills/          # Codex skills (if codex selected; always skills-only)
 .cursor/skills/         # Cursor skills (if cursor selected)
 ... (other tool configs)
 ```
+
+Setup does not write project semantics. Project Build or the first Change creates the Semantic Model under `.xirang/model/`.
 
 ---
 
@@ -546,6 +547,7 @@ xirang completion uninstall
 |------|---------|
 | `0` | Success |
 | `1` | Error (validation failure, missing files, etc.) |
+| `2` | Invalid input to `xirang quality` commands |
 
 ---
 

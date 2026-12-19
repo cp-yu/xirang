@@ -65,6 +65,8 @@ Xirang installs the fixed managed workflow skills:
 - `xirang-build`
 - `xirang-snack`
 
+It also installs the shared `xirang-common` skill, which provides the common foundation and selects a stage from a natural-language request.
+
 ## Invoking a Skill
 
 You can request a stage in natural language, for example, “Use `xirang-archive-change` to deliver my change.” If you prefer the native shortcut, use `$xirang-archive-change` in Codex, `/xirang-archive-change` in Claude Code, or `/skill:xirang-archive-change` in Pi. These shortcuts address installed skills, not separate command files. In OpenCode or other tools without a documented shortcut, use the skill name in your request.

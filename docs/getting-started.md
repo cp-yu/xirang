@@ -16,7 +16,7 @@ Xirang installs a fixed managed workflow surface. The `xirang-archive-change` sk
 
 ## What Xirang Creates
 
-After running `xirang setup`, your project has a minimal formal skeleton. Project Build may later create one active Candidate and durable history:
+`xirang setup` creates `.xirang/` with project configuration, references and an empty `changes/` directory. Project Build or your first Change creates the Semantic Model. Project Build may also create one active Candidate and durable history:
 
 ```
 .xirang/
@@ -237,7 +237,7 @@ xirang show add-dark-mode
 # Validate the Semantic Delta and Expected Semantic Model
 xirang validate add-dark-mode
 
-# Local Architecture and Specs browser
+# Semantic Browser
 xirang view
 ```
 

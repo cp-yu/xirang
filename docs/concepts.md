@@ -2,27 +2,6 @@
 
 This guide explains the core ideas behind Xirang and how they fit together. For practical usage, see [Getting Started](getting-started.md) and [Workflows](workflows.md).
 
-## Philosophy
-
-Xirang is built around four principles:
-
-```
-fluid not rigid         — no phase gates, work on what makes sense
-iterative not waterfall — learn as you build, refine as you go
-easy not complex        — lightweight setup, minimal ceremony
-brownfield-first        — works with existing codebases, not just greenfield
-```
-
-### Why These Principles Matter
-
-**Fluid not rigid.** You can start with an idea or an existing implementation and revisit earlier decisions as you learn. Both paths produce the same Change artifacts.
-
-**Iterative not waterfall.** Requirements change. Understanding deepens. What seemed like a good approach at the start might not hold up after you see the codebase. Xirang embraces this reality.
-
-**Easy not complex.** Some spec frameworks require extensive setup, rigid formats, or heavyweight processes. Xirang stays out of your way. Initialize in seconds, start working immediately, customize only if you need to.
-
-**Brownfield-first.** Most software work isn't building from scratch — it's modifying existing systems. Xirang's delta-based approach makes it easy to specify changes to existing behavior, not just describe new systems.
-
 ## The Big Picture
 
 Xirang has one persisted Semantic Model in four partitions:
@@ -46,7 +25,7 @@ Organize business behavior around the rules that interact to produce an outcome.
 To reuse another Element’s meaning in a Definition or Section, link to its stable identity, for example `[login](element:auth.login)`. The complete target model must contain that Element. `xirang arch impact` identifies direct references by Definition or Section; `xirang arch plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
 
 
-**Changes** remain separate until sync. A change-local Semantic Delta — four partitions under `.xirang/changes/<name>/` mirroring the model, each entry carrying `ADDED`, `MODIFIED`, or `REMOVED` — is validated against one Expected Semantic Model before atomic promotion.
+**Changes** remain separate until Archive. A change-local Semantic Delta — four partitions under `.xirang/changes/<name>/` mirroring the model, each entry carrying `ADDED`, `MODIFIED`, or `REMOVED` — determines one Expected Semantic Model, which is validated before Archive applies the Delta.
 
 ## Element Contracts
 
@@ -130,33 +109,17 @@ The implementation SHALL enforce the idle-time boundary.
 - **SHOULD** — recommended, but exceptions exist
 - **MAY** — optional
 
-### What a Spec Is (and Is Not)
+### What a Contract Is (and Is Not)
 
-A Spec is an **Element Contract**, not an implementation plan. It is the `## Specification` body of its Element unit and may define observable behavior, parent guarantees, data shape, or another contract appropriate to the owning element kind.
+An Element Contract is not an implementation plan. It is the `## Specification` body of its Element unit and may define observable behavior, parent guarantees, data shape, or another contract appropriate to the owning element kind.
 
-Good spec content:
+Good Contract content:
 - Observable behavior users or downstream systems rely on
 - Inputs, outputs, and error conditions
 - External constraints (security, privacy, reliability, compatibility)
 - Acceptance cases that can be tested or explicitly validated
 
 Ask whether a future maintainer could choose a different implementation without violating the user’s intent. If so, explain this Change’s approach and constraints in `design.md`. If the choice itself must endure, state that requirement in the Contract.
-
-### Keep It Lightweight: Progressive Rigor
-
-Xirang aims to avoid bureaucracy. Use the lightest level that still makes the change verifiable.
-
-**Lite spec (default):**
-- Short behavior-first Sections
-- Clear scope and non-goals
-- A few concrete acceptance checks
-
-**Full spec (for higher risk):**
-- Cross-team or cross-repo changes
-- API/contract changes, migrations, security/privacy concerns
-- Changes where ambiguity is likely to cause expensive rework
-
-Most changes should stay in Lite mode.
 
 ### Human + Agent Collaboration
 
@@ -253,7 +216,14 @@ Delta units are the key concept that makes Xirang work for brownfield developmen
 ### The Format
 
 ```markdown
-# Delta for Auth
+---
+entity: element-declaration
+identity: auth
+kind: capability
+parent: root
+title: Authentication
+definition: Authenticates users and manages their sessions.
+---
 
 ## ADDED Sections
 
@@ -267,15 +237,13 @@ The system MUST support TOTP-based two-factor authentication.
 
 ### Section: Session Expiration
 The system MUST expire sessions after 15 minutes of inactivity.
-(Previously: 30 minutes)
-
-- After 15 minutes without activity the session is invalidated.
 
 ## REMOVED Sections
 
 ### Section: Remember Me
-(Deprecated in favor of 2FA. Users should re-authenticate each session.)
 ```
+
+A MODIFIED Section carries its complete target content. A REMOVED entry names the Section only; explain the reason in the Change Plan.
 
 ### Delta Sections
 
@@ -368,7 +336,7 @@ After archive:
 │   ┌────────────────┐                                                         │
 │   │  2. CREATE     │  xirang-propose                                           │
 │   │     ARTIFACTS  │  Creates proposal → design → delta → tasks                 │
-│   │                │  (based on schema dependencies)                            │
+│   │                │  (based on artifact dependencies)                          │
 │   └───────┬────────┘                                                         │
 │           │                                                                  │
 │           ▼                                                                  │
@@ -405,26 +373,11 @@ After archive:
 
 ## Glossary
 
-| Term | Definition |
-|------|------------|
-| **Artifact** | A document within a change (proposal, design, tasks, or Semantic Delta units) |
-| **Archive** | Closes a Change: delivery applies its Delta and preserves the Change in history; `--abandon` preserves it without changing the Formal Semantic Model. |
-| **Change** | A proposed modification to the system, packaged as a folder with artifacts |
-| **Delta unit** | A Semantic Delta entry carrying ADDED/MODIFIED/REMOVED relative to the current Semantic Model |
-| **Element** | A stable Semantic Model node with an `identity`, `kind`, `definition`, and refinement `parent` |
-| **Project Root** | The unique highest-level element expressing project intent |
-| **Element Contract** | The `## Specification` body of an Element unit; required per its Element Kind's `contract` field |
-| **Domain** | A legacy grouping term; models may define any metamodel kinds |
-| **Section** | One independently evolvable mechanism or rule body with the commitments it implies and the unit a Semantic Delta addresses; its body is free-form (prose, lists, tables, decision tables, pseudocode, event triples, state machines, etc.) |
-| **Acceptance Case** | A concrete condition, action and expected outcome used to judge an implementation; belongs only in `Key Acceptance Cases` |
-| **Schema** | A definition of artifact types and their dependencies |
-| **Semantic Delta** | Four partitions under `.xirang/changes/<name>/` expressing the change's ADDED/MODIFIED/REMOVED semantics |
-| **Semantic Model** | The persisted Semantic Model under `.xirang/model/` (four partitions: metamodel, elements, relationships, views) |
-| **Source of truth** | The formal Xirang Semantic Model under `.xirang/model/` |
+See the [Glossary](glossary.md) for canonical terms, Chinese names and retired wording.
 
 ## Next Steps
 
 - [Getting Started](getting-started.md) - Practical first steps
 - [Workflows](workflows.md) - Common patterns and when to use each
-- [Commands](commands.md) - Full command reference
+- [Workflow Skills](commands.md) - Managed workflows and architecture commands
 - [Customization](customization.md) - Configure projects

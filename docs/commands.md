@@ -14,6 +14,7 @@ Xirang exposes managed workflows as skills. It does not generate a parallel slas
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
 | `xirang-build` | Build a versioned Semantic Model candidate from repository evidence |
 | `xirang-snack` | Create or update a complete Change from an existing implementation |
+| `xirang-common` | Shared foundation loaded before any stage; selects a stage from a natural-language request |
 
 Invocation syntax varies by agent tool. See [Supported Tools](supported-tools.md).
 

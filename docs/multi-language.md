@@ -4,11 +4,11 @@ Configure Xirang to generate artifacts in languages other than English.
 
 ## Quick Setup
 
-Set `docLanguage` in your `.xirang/config.yaml`:
+Set `proseLanguage` in your `.xirang/config.yaml`:
 
 ```yaml
 schema: semantic-model
-docLanguage: pt-BR
+proseLanguage: pt-BR
 
 context: |
   Tech stack: TypeScript, React, Node.js
@@ -21,37 +21,37 @@ That localizes natural-language prose in generated Xirang artifacts through the 
 ### Portuguese (Brazil)
 
 ```yaml
-docLanguage: pt-BR
+proseLanguage: pt-BR
 ```
 
 ### Spanish
 
 ```yaml
-docLanguage: es
+proseLanguage: es
 ```
 
 ### Chinese (Simplified)
 
 ```yaml
-docLanguage: zh-CN
+proseLanguage: zh-CN
 ```
 
 ### Japanese
 
 ```yaml
-docLanguage: ja
+proseLanguage: ja
 ```
 
 ### French
 
 ```yaml
-docLanguage: fr
+proseLanguage: fr
 ```
 
 ### German
 
 ```yaml
-docLanguage: de
+proseLanguage: de
 ```
 
 ## Tips
@@ -61,7 +61,7 @@ docLanguage: de
 Decide how to handle technical terminology:
 
 ```yaml
-docLanguage: ja
+proseLanguage: ja
 
 context: |
   Keep technical terms like "API", "REST", and "GraphQL" in English.
@@ -73,7 +73,7 @@ Language settings work alongside your other project context:
 
 ```yaml
 schema: semantic-model
-docLanguage: pt-BR
+proseLanguage: pt-BR
 
 context: |
   Tech stack: TypeScript, React 18, Node.js 20
