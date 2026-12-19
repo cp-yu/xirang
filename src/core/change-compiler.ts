@@ -17,10 +17,9 @@ import {
 } from './model/types.js';
 import { validateSemanticModel } from './model/validator.js';
 import { serializeContract } from './model/serializer.js';
-import { extractContractProse } from './parsers/section-blocks.js';
 import type { TaskSectionLookup } from './parsers/task-structure.js';
-import { containsShallOrMust } from './parsers/section-text.js';
-import { SECTION_PROSE_EXAMPLE } from './validation/constants.js';
+import { hasSectionContent } from './parsers/section-text.js';
+import { emptySectionMessage } from './validation/constants.js';
 import {
   canonicalJson,
   createSemanticDiff,
@@ -232,7 +231,6 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         continue;
       }
     }
-    let prose: string[] | undefined;
     const positions = new Map(element.sections.map((section, index) => [section.name, index]));
     for (const entry of entries) {
       if (entry.entity !== 'section' || entry.operation === 'REMOVED') continue;
@@ -242,14 +240,12 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
       const section = element.sections[index];
       if (section !== entry.target
         && !(allowAlreadyApplied && equalSemanticEntity('section', section, entry.target))) continue;
-      prose ??= extractContractProse(rendered);
-      const text = prose[index] ?? '';
-      if (containsShallOrMust(text)) continue;
+      if (hasSectionContent(section.body)) continue;
       diagnostics.push({
         level: 'ERROR', entity: 'section', identity: entry.identity, path: '',
-        code: text ? 'SECTION_NO_NORMATIVE_KEYWORD' : 'SECTION_NO_PROSE',
+        code: 'SECTION_EMPTY',
         [DIAGNOSTIC_CONTRACT]: { section: name },
-        message: `${entry.operation} "${name}" ${text ? 'must contain SHALL or MUST' : 'is missing Section text'}. ${SECTION_PROSE_EXAMPLE}`,
+        message: emptySectionMessage(name),
       });
     }
   }

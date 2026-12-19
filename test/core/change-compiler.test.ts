@@ -73,8 +73,8 @@ describe('compileChange', () => {
     const declaration = elementUnit(host).replace(/^---/, '---\noperation: MODIFIED')
       .replace(new RegExp(`^${field.split(':')[0]}:.*$`, 'm'), '');
     const invalid = declaration.replace('operation: MODIFIED', `operation: MODIFIED\n${field}`);
-    for (const normative of [true, false]) {
-      const body = `## ADDED Sections\n\n### Section: New rule\n\nThe system ${normative ? 'MUST' : 'may'} keep the rule.\n`;
+    for (const filled of [true, false]) {
+      const body = `## ADDED Sections\n\n### Section: New rule\n\n${filled ? 'The system keeps the rule.' : '<!-- Not written yet. -->'}\n`;
       for (const together of [false, true]) {
         const file = 'elements/declaration.md';
         const sectionFile = together ? file : 'elements/rule.md';
@@ -86,7 +86,7 @@ describe('compileChange', () => {
           .toEqual([['section', 'old.id#New rule', 'ADDED']]);
         expect.soft(result.diagnostics.map(({ code, source, path, identity }) => [code, source, path, identity])).toEqual([
           [code, 'delta', file, host.identity],
-          ...(normative ? [] : [['SECTION_NO_NORMATIVE_KEYWORD', 'delta', sectionFile, 'old.id#New rule']]),
+          ...(filled ? [] : [['SECTION_EMPTY', 'delta', sectionFile, 'old.id#New rule']]),
         ]);
       }
     }
@@ -237,9 +237,9 @@ describe('compileChange', () => {
     ]));
   });
 
-  it('checks only complete materialized ADDED or MODIFIED Section bodies', async () => {
+  it('checks only the ADDED or MODIFIED Sections it materializes', async () => {
     const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
-    const formal = '## Specification\n\n### Section: A\n\nRoot SHALL preserve A.\n\n### Section: B\n\nB has no keyword.';
+    const formal = '## Specification\n\n### Section: A\n\nRoot SHALL preserve A.\n\n### Section: B\n\n<!-- Not written yet. -->';
     await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'old.id.md'), elementUnit({ ...declaration, sections: formal }));
     const file = 'elements/nested/rules.md';
     const modifyA = '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL preserve A.\n\nUpdated detail.';
@@ -248,50 +248,38 @@ describe('compileChange', () => {
       return compileChange(root, 'scoped-prose');
     };
     expect((await compile(modifyA)).diagnostics).toEqual([]);
-    expect((await compile(`${modifyA}\n\n### Section: B\n\nB still has no keyword.`)).diagnostics).toEqual([
-      expect.objectContaining({ level: 'ERROR', path: file, identity: 'old.id#B', message: expect.stringContaining('must contain SHALL or MUST') }),
+    expect((await compile(`${modifyA}\n\n### Section: B\n\n<!-- Still not written. -->`)).diagnostics).toEqual([
+      expect.objectContaining({ level: 'ERROR', code: 'SECTION_EMPTY', path: file, identity: 'old.id#B', message: expect.stringContaining('is empty') }),
     ]);
     expect((await compile(`${modifyA}\n\n## REMOVED Sections\n\n### Section: B`)).diagnostics).toEqual([]);
   });
 
   it.each([
     ['<!-- note --> <script>\nconst example = "MUST";\n</script>', true],
-    ['<span title="<!--">Root MUST keep the record.</span>', true],
-    ['[The rule SHALL be kept](/guide "title")', true],
-    ['See the condition.[^condition]\n\n[^condition]: The system MUST keep the record.', true],
-    ['See [the guide][MUST].\n\n[MUST]: /guide', false],
-  ])('uses Markdown rather than HTML tag state to project prose (%j)', async (body, valid) => {
+    ['<span title="<!--">Root keeps the record.</span>', true],
+    ['<!-- note -->\n\n```md\nRoot keeps the record.\n```', true],
+    ['<!--\n```\n-->', false],
+    ['<!-- first --> <!-- second -->', false],
+  ])('recognizes comments from Markdown HTML nodes, not by scanning text (%j)', async (body, valid) => {
     const sections = `## ADDED Sections\n\n### Section: Markdown\n\n${body}`;
-    await writeChangeDelta(root, 'markdown-prose', {
+    await writeChangeDelta(root, 'markdown-content', {
       'elements/old.id.md': elementUnit({ identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary', sections }),
     });
-    expect((await compileChange(root, 'markdown-prose')).valid).toBe(valid);
+    expect((await compileChange(root, 'markdown-content')).valid).toBe(valid);
   });
 
   it.each(['\u2028', '\u2029'])('preserves Unicode separators inside Markdown titles without counting case prose (%j)', async separator => {
     const name = `Policy${separator}details`;
     const caseName = `Observable${separator}result`;
     const file = 'elements/rule.md';
-    const sections = `## ADDED Sections\n\n### Section: ${name}\n\nNo keyword.\n\n#### Acceptance Case: ${caseName}\n\nThe result MUST be observable.`;
+    const sections = `## ADDED Sections\n\n### Section: ${name}\n\nPolicy text.\n\n#### Acceptance Case: ${caseName}\n\nThe result MUST be observable.`;
     const result = await compileChange(root, 'unicode', { deltaFiles: new Map([[file,
       elementUnit({ identity: 'old.id', parent: 'project.root', sections }),
     ]]) });
-    expect(result.diagnostics).toEqual([expect.objectContaining({ code: 'SECTION_NO_NORMATIVE_KEYWORD', identity: `old.id#${name}` })]);
+    expect(result.diagnostics).toEqual([]);
     const element = result.target!.elements.find(item => item.declaration.identity === 'old.id')!;
     expect(element.sections.find(section => section.name === name)?.acceptanceCases.map(c => c.name)).toEqual([caseName]);
-    expect(new Validator().validateElementContract(element, file).issues).toEqual([expect.objectContaining({ identity: `old.id#${name}`, level: 'ERROR' })]);
-  });
-
-  it('resolves reference links in the complete mapped Contract without checking the unchanged Section', async () => {
-    const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
-    const formal = '## Specification\n\n### Section: Legacy links\n\n[MUST]: /guide';
-    await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'old.id.md'), elementUnit({ ...declaration, sections: formal }));
-    const sections = '## ADDED Sections\n\n### Section: Read\n\nRead [the guide][MUST].';
-    await writeChangeDelta(root, 'reference-prose', { 'elements/old.id.md': elementUnit({ ...declaration, sections }) });
-    const compiled = await compileChange(root, 'reference-prose');
-    expect(compiled.diagnostics).toEqual([
-      expect.objectContaining({ code: 'SECTION_NO_NORMATIVE_KEYWORD', identity: 'old.id#Read' }),
-    ]);
+    expect(new Validator().validateElementContract(element, file).issues).toEqual([]);
   });
 
   it.each([['relationship-kind', 'project'], ['element-kind', 'invokes']])('attributes a cross-Kind collision to the added %s', async (entity, id) => {
@@ -301,7 +289,7 @@ describe('compileChange', () => {
     expect(result.diagnostics).toEqual([expect.objectContaining({ code: 'DUPLICATE_KIND_IDENTITY', identity: id, source: 'delta', path: file })]);
   });
 
-  it.each([['Read [the guide](/guide "MUST").', false], ['Read [what MUST happen](/guide).', true]])('checks prose for an already-applied Section addition (%s)', async (body, valid) => {
+  it.each([['<!-- Not written yet. -->', false], ['Read the guide.', true]])('checks the content of an already-applied Section addition (%s)', async (body, valid) => {
     const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
     const section = `### Section: Read\n\n${body}`;
     await fs.writeFile(path.join(root, '.xirang/model/elements/old.id.md'), elementUnit({ ...declaration, sections: `## Specification\n\n${section}` }));
@@ -309,7 +297,7 @@ describe('compileChange', () => {
       ['elements/read.md', elementUnit({ ...declaration, sections: `## ADDED Sections\n\n${section}` })],
     ]) });
     expect(result.valid).toBe(valid);
-    expect(result.diagnostics).toEqual(valid ? [] : [expect.objectContaining({ code: 'SECTION_NO_NORMATIVE_KEYWORD', path: 'elements/read.md', identity: 'old.id#Read' })]);
+    expect(result.diagnostics).toEqual(valid ? [] : [expect.objectContaining({ code: 'SECTION_EMPTY', path: 'elements/read.md', identity: 'old.id#Read' })]);
   });
 
   it('treats an already-synced change as applied when allowAlreadyApplied is set', async () => {

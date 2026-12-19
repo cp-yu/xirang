@@ -79,9 +79,10 @@ describe('Contract validation and source locations', () => {
   });
 
   it.each([
-    ['~~~', '~~~', '', 'SECTION_NO_PROSE'],
-    ['<!--', '-->', 'Actual rule without a keyword.', 'SECTION_NO_NORMATIVE_KEYWORD'],
-  ])('locates prose failures after a %s example in single, bulk and Change validation', async (start, end, rule, code) => {
+    ['~~~', '~~~', ''],
+    ['<!--', '-->', '<!-- Only a comment. -->'],
+  ])('locates empty Section failures after a %s example in single, bulk and Change validation', async (start, end, rule) => {
+    const code = 'SECTION_EMPTY';
     const marker = '### Section: Business Logic';
     const example = [start, marker, 'Example only', end].join('\n');
     const body = [contract.slice(0, contract.indexOf(marker)), example, '', marker, rule,
@@ -103,16 +104,17 @@ describe('Contract validation and source locations', () => {
     }
   });
 
-  it('reports only the failing repeated Section body before its first case', async () => {
-    const excerpt = '  ### Section: Business Logic\r\n#### Detail\r\nActual rule.';
-    const body = contract + '\n' + excerpt + '\r\n\r\n#### Acceptance Case: Example\r\nUnrelated case.';
+  it('reports only the empty repeated Section body', async () => {
+    const excerpt = '  ### Section: Business Logic\r\n<!-- Nothing yet. -->';
+    const body = contract + '\n' + excerpt;
     const project = await createProject(body);
     const result = await runCLI(['check', 'inventory', '--type', 'contract', '--json'], { cwd: project });
     const line = files(body)[3][1].split('\n').findIndex(line => line.startsWith('  ### Section:')) + 1;
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      scope: expect.objectContaining({ line }), code: 'SECTION_NO_NORMATIVE_KEYWORD',
+    const issues = JSON.parse(result.stdout).diagnostics;
+    expect(issues.filter((item: { code: string }) => item.code === 'SECTION_EMPTY')).toMatchObject([{
+      scope: expect.objectContaining({ line }),
       repair: expect.objectContaining({ templatePath: expect.any(String) }),
-    }));
+    }]);
   });
 
   it('preserves the identity field from a noncanonical path without attaching repairs to missing references', () => {

@@ -1723,7 +1723,7 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
 
 describe('buildViewRuntimeSnapshot proposals', () => {
   it.each([
-    ['SECTION_NO_NORMATIVE_KEYWORD', 'Latest draft without a keyword.'],
+    ['SECTION_EMPTY', '<!-- The latest draft is not written yet. -->'],
     ['CONTRACT_ROUNDTRIP_MISMATCH', 'The system SHALL show the latest draft.\n\n```md\nExample reaches EOF.'],
   ])('proposes the shared %s diagnostic separately from any previous Contract', async (code, prose) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-draft-'));
@@ -1754,7 +1754,7 @@ describe('buildViewRuntimeSnapshot proposals', () => {
       }
       expect(cold.contracts).toBeUndefined();
       expect(cold.diff?.summary).toEqual(compiled.diff.summary);
-      if (code === 'SECTION_NO_NORMATIVE_KEYWORD') {
+      if (code === 'SECTION_EMPTY') {
         expect(cold.diff?.entries).toContainEqual(expect.objectContaining({
           kind: 'section', identity: 'analysis#Existing', operation: 'MODIFIED',
           before: expect.objectContaining({ body: expect.stringContaining('preserve existing behavior') }),

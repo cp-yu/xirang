@@ -1,21 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { extractContractProse, extractSpecificationSection, parseDeltaSpec } from '../../../src/core/parsers/section-blocks.js';
+import { extractSpecificationSection, parseDeltaSpec } from '../../../src/core/parsers/section-blocks.js';
+import { hasSectionContent } from '../../../src/core/parsers/section-text.js';
 
 describe('Specification section extraction', () => {
-  it('only credits referenced footnote prose within the same Section before its first case', () => {
-    const contract = [
-      '## Specification',
-      '### Section: Local\n\nSee the condition.[^local]\n\n[^local]: The system MUST keep the record.',
-      '### Section: No reference\n\nSee the condition.\n\n[^unused]: The system SHALL keep the record.',
-      '### Section: Cross reference\n\nSee the condition.[^local]',
-      '### Section: Case definition\n\nSee the condition.[^case-definition]\n\n#### Acceptance Case: Condition\n\n[^case-definition]: This MUST not count.',
-      '### Section: Case reference\n\n[^case-reference]: This SHALL not count.\n\n#### Acceptance Case: Condition\n\nSee the condition.[^case-reference]',
-    ].join('\n\n');
-    const [local, ...others] = extractContractProse(contract);
-    expect(local).toContain('MUST');
-    expect(others).toHaveLength(4);
-    for (const text of others) expect(text).not.toMatch(/SHALL|MUST/);
-  });
   it('does not treat continuation lines in a Markdown link title as structure', () => {
     const example = '[guide](/path "Title\n    ## RENAMED Sections\n###Section: example\nEnd")';
     const block = `### Section: Actual\n\nRoot SHALL retain ${example}.`;
@@ -52,6 +39,31 @@ The system SHALL behave.
 
     expect(parts.bodyBlocks.map(block => block.name)).toEqual(['Actual behavior']);
     expect(parts.preamble).toContain('### Section: Example only');
+  });
+});
+
+describe('Section content detection', () => {
+  it.each([
+    ['', false],
+    [' \n\t\n', false],
+    ['<!-- note -->', false],
+    ['<!-- a -->\n\n<!--\nb\n-->', false],
+    ['<!-- a --> <!-- b -->', false],
+    ['<!-- never closed\nstill hidden', false],
+    ['Plain prose without a keyword.', true],
+    ['- one item', true],
+    ['| a | b |\n| - | - |\n| 1 | 2 |', true],
+    ['```md\nonly code\n```', true],
+    ['~~~\n~~~', true],
+    ['<div>raw block</div>', true],
+    ['<template>\n<p>example</p>\n</template>', true],
+    ['#### Scenario heading', true],
+    ['<!-- note --> visible after the comment', true],
+    ['<!-- note -->\nProse after the comment.', true],
+    ['<span title="<!--">kept</span>', true],
+    ['<span title="<!--"></span>', true],
+  ])('classifies %j as content: %s', (text, expected) => {
+    expect(hasSectionContent(text)).toBe(expected);
   });
 });
 

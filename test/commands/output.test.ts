@@ -930,23 +930,33 @@ it.each(['<div>\n```\n</div>', '<!--\n```\n-->'])('rejects a retired operation a
 });
 
 it.each([
-  ['```md\nRoot SHALL show an example.\n```', 'SECTION_NO_PROSE'],
-  ['Use the literal `MUST` here.', 'SECTION_NO_NORMATIVE_KEYWORD'],
-  ['Read [the guide](/guide "MUST")', 'SECTION_NO_NORMATIVE_KEYWORD'],
-  ['Read <https://example.invalid/MUST>.', 'SECTION_NO_NORMATIVE_KEYWORD'],
-  ['Read https://example.invalid/MUST.', 'SECTION_NO_NORMATIVE_KEYWORD'],
-  ['Root MAY keep the record.', 'SECTION_NO_NORMATIVE_KEYWORD'],
-  ['Read the guide.\n\n#### Acceptance Case: Example outcome\n\nRoot MUST keep the record.', 'SECTION_NO_NORMATIVE_KEYWORD'],
-  ['<!--\nRoot MUST remain an example.\n-->', 'SECTION_NO_PROSE'],
-  ['<template>\n<p>example</p>\n\n<p>Only MUST in template</p>\n</template>', 'SECTION_NO_PROSE'],
-])('rejects keywords outside normative Section prose (%j)', async (body, code) => {
+  '',
+  '<!--\nRoot MUST remain an example.\n-->',
+  '<!-- first --> <!-- second -->',
+])('rejects an empty ADDED Section (%j)', async body => {
   const sections = `## ADDED Sections\n\n### Section: Missing rule\n\n${body}`;
   const result = await compileSections(elementUnit({ ...rootDeclaration, sections }));
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toMatchObject([{
-    code, source: 'delta', path: rootFile, identity: 'root#Missing rule', line: 12,
+    code: 'SECTION_EMPTY', source: 'delta', path: rootFile, identity: 'root#Missing rule', line: 12,
     repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
   }]);
+});
+
+it.each([
+  'Root keeps the record.',
+  'Root MAY keep the record.',
+  '```md\nonly a code block\n```',
+  '| Field | Rule |\n| - | - |\n| id | unique |',
+  '<template>\n<p>raw HTML</p>\n</template>',
+  '<span title="<!--">attribute, not a comment</span>',
+  '<!-- note -->\n\nProse after a comment.',
+  '#### Situation\n\nRoot keeps the record.',
+])('accepts an ADDED Section with content and no keyword (%j)', async body => {
+  const sections = `## ADDED Sections\n\n### Section: Plain rule\n\n${body}`;
+  const result = await compileSections(elementUnit({ ...rootDeclaration, sections }));
+  expect(result.diagnostics).toEqual([]);
+  expect(result.valid).toBe(true);
 });
 
 it.each([
@@ -1010,14 +1020,14 @@ it('validates a surviving Section after omitting another that does not round-tri
   await writeChangeDelta(root, 'partial-prose', {
     'proposal.md': '# Partial Contract\n',
     'elements/a.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nItem SHALL update A.\n\n```md\nExample reaches EOF.' }),
-    'elements/b.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: B\n\nItem may update B.' }),
+    'elements/b.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: B\n\n<!-- B is not written yet. -->' }),
   });
 
   const result = await compileChange(root, 'partial-prose');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toEqual([
     expect.objectContaining({ source: 'delta', path: 'elements/a.md', identity: 'item#A', code: 'CONTRACT_ROUNDTRIP_MISMATCH' }),
-    expect.objectContaining({ source: 'delta', path: 'elements/b.md', identity: 'item#B', code: 'SECTION_NO_NORMATIVE_KEYWORD' }),
+    expect.objectContaining({ source: 'delta', path: 'elements/b.md', identity: 'item#B', code: 'SECTION_EMPTY' }),
   ]);
   expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'item#B', operation: 'MODIFIED' },

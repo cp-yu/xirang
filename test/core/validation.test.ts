@@ -146,68 +146,12 @@ The system SHALL validate labels.
     });
   });
 
-  describe('section reader fidelity (fence, multi-line, metadata, whole-word)', () => {
+  describe('section reader fidelity (fence, multi-line)', () => {
     async function compileSectionDelta(name: string, delta: string) {
       await writeProjectModel(testDir, minimalModel({ elements: [{ identity: 'test-spec' }] }));
       await writeDeltaUnit(path.join(testDir, '.xirang', 'changes', name), delta);
       return compileChange(testDir, name);
     }
-
-    it('multi-line: SHALL on a later body line is recognized', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-multi-line',
-        `## ADDED Sections
-
-### Section: Wrapped keyword
-The system performs the described behavior and it
-continues onto a second line where SHALL appears in full.
-
-#### Acceptance Case: Wrapped
-- **WHEN** handled
-- **THEN** accepted`,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
-
-    it('metadata-only body carrying MUST is accepted', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-metadata-only',
-        `## ADDED Sections
-
-### Section: Constraint only
-**Constraint**: The system MUST enforce the limit.
-
-#### Acceptance Case: Enforced
-- **WHEN** limit exceeded
-- **THEN** rejected`,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
-
-    it('fence-after-body: prose after fenced block supplies keyword', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-fence-after-body',
-        `## ADDED Sections
-
-### Section: Fence first
-\`\`\`bash
-# not the section text
-echo hello
-\`\`\`
-The system SHALL handle fenced examples before the prose line.
-
-#### Acceptance Case: Handled
-- **WHEN** read
-- **THEN** prose is used`,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
 
     it('fence: section whose only Acceptance Case is fenced stays valid (no Acceptance Case required)', async () => {
       const report = await compileSectionDelta(
@@ -250,24 +194,6 @@ The system SHALL accept real acceptanceCases only.
       expect(report.valid).toBe(true);
       expect(report.diagnostics).toEqual([]);
     });
-
-    it('whole-word: SHALL substring inside MARSHALL is not a keyword', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-whole-word',
-        `## ADDED Sections
-
-### Section: Marshalling
-The MARSHALL coordinates parade logistics.
-
-#### Acceptance Case: Coordinated
-- **WHEN** parade begins
-- **THEN** coordinated`,
-      );
-
-      expect(report.valid).toBe(false);
-      expect(report.diagnostics.some(i => i.message.includes('must contain SHALL or MUST'))).toBe(true);
-    });
-
 
     it('CRLF multi-line and fence behavior matches LF', async () => {
       const lf = `## ADDED Sections

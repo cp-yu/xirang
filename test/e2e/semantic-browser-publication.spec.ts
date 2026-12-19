@@ -373,9 +373,9 @@ test('shows the selected Section error even with the Change panel collapsed', as
 
     for (const title of ['Export Requirement', 'Another Invalid Requirement']) {
       const previous = await snapshot(request)
-      await fs.writeFile(file, `${base}${section.replace('Export Requirement', title)}Non-normative wording.\n`)
+      await fs.writeFile(file, `${base}${section.replace('Export Requirement', title)}<!-- Not written yet. -->\n`)
       await expect(panel.getByText('Invalid', { exact: true })).toBeVisible()
-      await expect(panel.getByText(new RegExp(`${title}.*must contain SHALL or MUST`))).toBeVisible()
+      await expect(panel.getByText(new RegExp(`${title}.*is empty`))).toBeVisible()
       const current = await snapshot(request)
       expect(current.diagnosticRevision).toBeGreaterThan(previous.diagnosticRevision)
       expect(current.snapshotHash).toBe(before.snapshotHash)
@@ -383,11 +383,11 @@ test('shows the selected Section error even with the Change panel collapsed', as
       await expect(page.getByText('Assistant Capability', { exact: true }).first()).toBeVisible()
     }
     await panel.getByRole('button', { name: 'Expand Change panel' }).click()
-    await expect(panel.getByText(/Another Invalid Requirement.*must contain SHALL or MUST/)).toBeVisible()
+    await expect(panel.getByText(/Another Invalid Requirement.*is empty/)).toBeVisible()
 
     await fs.writeFile(file, valid)
     await expect(panel.getByText('Valid', { exact: true })).toBeVisible()
-    await expect(panel.getByText(/must contain SHALL or MUST/)).toHaveCount(0)
+    await expect(panel.getByText(/is empty\. Example:/)).toHaveCount(0)
     await expect(lastPublished).toHaveCount(0)
   } finally {
     await fs.rm(directory, { recursive: true, force: true })

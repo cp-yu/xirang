@@ -600,7 +600,7 @@ git:
       ['# The system SHALL not expose private notes.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
       ['## MODIFIED Sections\n', 'EMPTY_OPERATION_BLOCK'],
       ['## ADDED Sections\n\n## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n', 'DUPLICATE_OPERATION_BLOCK'],
-      ['## ADDED Sections\n\n### Section: No text\n', 'missing Section text'],
+      ['## ADDED Sections\n\n### Section: No text\n', 'SECTION_EMPTY'],
       ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## REMOVED Sections\n', 'EMPTY_OPERATION_BLOCK'],
       ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## RENAMED Sections\n- Old to New\n', 'UNSUPPORTED_OPERATION'],
       ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n\n    ```md\n\n## RENAMED Sections\n### Section: Old\n', 'UNSUPPORTED_OPERATION'],
@@ -698,20 +698,6 @@ git:
       await expect(fs.readFile(path.join(tempDir, archive, unit), 'utf8')).resolves.toBe(delta);
     });
 
-    it.each([0, 1, 2, 3])('rejects SHALL that appears only inside an Acceptance Case (indent=%s)', async indent => {
-      const unit = 'elements/existing.id.md';
-      const body = `## ADDED Sections\n\n### Section: Feature\n\nExplanatory text.\n\n${' '.repeat(indent)}#### Acceptance Case: Example\nThe system SHALL publish the result.\n`;
-      const delta = MODIFY_EXISTING + body;
-      const source = await writeChangeDelta(tempDir, 'case-only-prose', { [unit]: delta });
-      const formal = path.join(tempDir, '.xirang', 'model', unit);
-      const before = await fs.readFile(formal);
-
-      await expect(archiveCommand.execute('case-only-prose', { yes: true })).rejects.toThrow(/must contain SHALL or MUST/);
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
-      await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
-      await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
-    });
-
     it('retains an indented Acceptance Case as a case when its Section has normative prose', async () => {
       const unit = 'elements/existing.id.md';
       const body = '## ADDED Sections\n\n### Section: Feature\nThe system SHALL publish the result.\n\n   #### Acceptance Case: Example\nThe result is visible.\n';
@@ -755,7 +741,7 @@ git:
       });
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const before = await fs.readFile(model);
-      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*missing Section text/);
+      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*SECTION_EMPTY/);
       await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });

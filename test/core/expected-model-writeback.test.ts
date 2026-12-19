@@ -118,8 +118,8 @@ describe('Expected Model text writeback', () => {
     invalid[offset] = 255;
     expect(pipe(invalid, 1).diagnostics).toMatchObject([{ code: 'INVALID_INPUT' }, { scope: { file: 'stdin' }, code: 'NON_UTF8_UNIT_CONTENT' }]);
     expect(await fs.readFile(source)).toEqual(saved);
-    const target = text.replace('Item SHALL keep context.', 'No keyword.');
-    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_NO_NORMATIVE_KEYWORD', scope: { file: 'stdin' } }]);
+    const target = text.replace('Item SHALL keep context.', '<!-- Not written yet. -->');
+    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_EMPTY', scope: { file: 'stdin' } }]);
     expect(await fs.readFile(source)).toEqual(saved);
   });
 
@@ -223,8 +223,8 @@ describe('Expected Model text writeback', () => {
   });
 
   const contractErrors = [
-    ['SECTION_NO_NORMATIVE_KEYWORD', 'Missing keyword.', '### Section: Context\r\nMissing keyword.'],
-    ['SECTION_NO_PROSE', '', '### Section: Context'],
+    ['SECTION_EMPTY', '<!-- Missing text. -->', '### Section: Context'],
+    ['SECTION_EMPTY', '', '### Section: Context'],
     ['DUPLICATE_ACCEPTANCE_CASE_NAME', 'Item SHALL work.\n#### Acceptance Case: Twice\nOne\n#### Acceptance Case: Twice\nTwo', '#### Acceptance Case: Twice'],
   ].flatMap(([code, body, fragment]) => ['element-declaration', 'element-kind'].map(entity => ({ code, body, fragment, entity })));
 
@@ -354,9 +354,16 @@ describe('Expected Model text writeback', () => {
     target.declaration.definition = '';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     target.declaration.definition = 'Valid definition.';
-    target.sections[0].body = 'Missing normative keyword.';
+    target.sections[0].body = '<!-- Not written yet. -->';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'INVALID_TARGET' });
     expect(await fs.readFile(source, 'utf8')).toBe(original);
+  });
+
+  it.each(['Item keeps the context.', '```sh\nitem --context\n```', '<div>Item keeps the context.</div>'])('accepts Section content without a normative keyword (%j)', async body => {
+    const target = await expected();
+    target.sections[0].body = body;
+    expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).toEqual({ source: sourceId, changed: true, ignored: [] });
+    expect((await expected()).sections[0].body).toBe(body);
   });
 
   it.each(['```', '~~~~'])('preserves complete fenced Markdown examples through %s writeback and recompilation', async fence => {
