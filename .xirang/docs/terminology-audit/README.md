@@ -150,7 +150,7 @@ terminology-audit/
 **术语与约定（先定规则）**
 
 - [ ] **T1 术语表（中英对照 + 项目术语）**：[`docs/glossary.md`](../../../docs/glossary.md)，作为项目术语的唯一来源，并取代 `docs/concepts.md` 末尾的旧 Glossary。依据：两份清单的 §3.2 核心术语表，以及 Model P1、P2、P4、P5 和 CLI R2。需要为 change-checks 的结论预留位置。（第一版已完成：5 节全部确定，Acceptance Case 改名见 T6a；待 T4、T12 接入）
-- [ ] **T2 change-checks 的 5 个冲突点**：在另一个会话中讨论，见 [change-checks-crosscheck.md](change-checks-crosscheck.md)。结论需要同步到 T1。现状见该文件“当前状态”：第 1、3、4 点已解决，第 2、5 点部分解决（剩余 validate 残留、`Verify:` 行）。
+- [x] **T2 change-checks 的 5 个冲突点**：在另一个会话中讨论，见 [change-checks-crosscheck.md](change-checks-crosscheck.md)。结论需要同步到 T1。现状见该文件“当前状态”：第 1、3、4 点已解决，第 2、5 点部分解决（剩余 validate 残留、`Verify:` 行）。（已完成：change-checks 已于 2026-12-19 交付归档（`changes/archive/2026-12-19-change-verification-and-validation/`）。第 1、3、4 点已解决；第 5 点 `Verify:` 行保留，change-checks 仅适配了样例中的命令；第 2 点按 `change-terminology-scope` 只处理了与 V&V 直接相关的部分，其余 validate / validation 残留在 CLI 文本中的归入 T16，在提示词中的归入 T17，在模型正文中的归入 T10，需逐处区分 zod 校验等合法用法。）
 - [x] **T3 写作约定**：建议与 T1 放在一起，涵盖：（已完成：一般约定写入 `.xirang/config.yaml` 的 context，CLI 约定见 `docs/cli-conventions.md`；存量修订见 T15、T16、T17、T10。）
   - 规范性措辞体系（Model P3，CLI R7）：Contract 部分转入 T15；提示词强度词（R7）仍在 T3 讨论
   - 模型格式（P8）
@@ -172,7 +172,7 @@ terminology-audit/
 
 - [ ] **T5 模型三态命名**：Formal / Candidate / Expected。涉及 Model A-1、A-2、B-4，CLI K-7、K-24、P-5，包括 `formal` 枚举值、`formalFingerprint` 等协议字段。（已定，并入 T16 一同实施、直接破坏兼容：状态取值 `formal` → `current`，与 `expected`、`candidate` 构成三态；`formal-only` → `current-only`，`formal-model-invalid` → `current-model-invalid`；字段 `formalFingerprint` → `semanticModelFingerprint`（与 Decision Record frontmatter 同名字段对齐）；CLI 文案对比时写 current Semantic Model，不致歧义时写 Semantic Model；内部变量名（`formalRoot`、`formalDiagnostics` 等）同一 Change 内一并改名。）
 - [ ] **T6 定义层级与模型对齐术语表**：术语表已决定以 Section / Example 取代 Requirement / Scenario、以 Archive 取代 Change Closure、以 operation 取代“修改语”、identity 中文称“标识”。需要修订 `xirang-definition.md` 及相关模型元素（如 `change-closure`），清单见 `docs/glossary.md` 末尾的“与现有文本的差异”。涉及 Model A-4、A-6、B-3、B-6，CLI K-2、P-2、L-18。
-- [ ] **T6a Acceptance Case → Example 改名**：单独的 Change，排在 change-checks 之后。范围：模型语法 `#### Acceptance Case:` → `#### Example:`（83 个文件、798 处），`Key Acceptance Cases` → `Key Examples`；解析器、序列化、校验、语义 diff；JSON `acceptanceCases`、diff 类型 `acceptance-case`、元素 identity `acceptance-case`；`guidance/` 写作指导。需要决定用户项目的兼容方式（过渡期新旧语法并存，或一次性迁移），并把 `#### Example:` 的识别限定在 `Key Examples` 中。建议与 T15 合并为同一个 Change。
+- [ ] **T6a Acceptance Case → Example 改名**：单独的 Change，change-checks 已合入，可以开始。范围：模型语法 `#### Acceptance Case:` → `#### Example:`（83 个文件、798 处），`Key Acceptance Cases` → `Key Examples`；解析器、序列化、校验、语义 diff；JSON `acceptanceCases`、diff 类型 `acceptance-case`、元素 identity `acceptance-case`；`guidance/` 写作指导。需要决定用户项目的兼容方式（过渡期新旧语法并存，或一次性迁移），并把 `#### Example:` 的识别限定在 `Key Examples` 中。建议与 T15 合并为同一个 Change。
 - [ ] **T7 一词多义的拆分**：「模型」「交付」「目标」「身份」「投影」「工作区」「source」「Agent」。涉及 Model P5 及 A-9、B-12、B-14、C-6、C-22。命名在 T1 中确定，正文修订按组进行。（已定：交付、目标、模型、身份、工作区已在术语表处理；投影各用法同义，不拆分，术语表第 5 节补“投影（projection）”定义；source 由上下文区分，不处理。正文存量随 T10。）
 - [ ] **T8 OpenSpec 遗留词**：涉及 Model J-1 至 J-12，CLI Q 组中标“遗留”的词条。（逐项结论：`schema: semantic-model` 配置字段保留；`proposal.md` / `design.md` / `tasks.md` 文件名保留，术语表已登记为 Change Plan 的组成文件；workflow 只作普通词表示阶段内部的执行流程（中文“工作流程”），不指代阶段、skill 或 Change 生命周期，已写入术语表第 5 节，存量随 T10。）
   - 无需讨论、可先用 Snack 处理的：PowerShell 补全函数的 `OPSX` 前缀（M-73）、`What Changes` / `**BREAKING**`（Q-10）。

@@ -9,6 +9,8 @@
 
 ## 当前状态（2026-12-19 更新）
 
+change-checks 已交付归档，Record 现位于 `.xirang/changes/archive/2026-12-19-change-verification-and-validation/records/change-checks.md`。第 5 点的 `Verify:` 行最终保留。
+
 change-checks Record 后续条目（`review-activity-names`、`review-contract-names`、`pre-review-self-review`、`change-terminology-scope`）与 [`docs/glossary.md`](../../../docs/glossary.md) 第 2、5 节的结论合起来，5 个冲突点的状态如下：
 
 | # | 状态 | 结论 |
