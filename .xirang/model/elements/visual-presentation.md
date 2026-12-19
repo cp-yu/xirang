@@ -49,108 +49,108 @@ Visual Presentation SHALL 随观察尺度调整内容密度和文字大小，在
 
 当前 projection 无法完成普通 Graphviz layout 时，Browser SHALL 显示结构化错误与 retry，不静默切换其他 renderer。折行候选路由失败或收益不足时 SHALL 使用普通候选；文本空间不足时 SHALL 优先保持节点边界，必要时截断。非法 Kind presentation SHALL 在 Xirang 输入校验阶段拒绝，缺失字段使用 LikeC4 默认值。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 系统 SHALL 通过以下验收案例验证本 Contract 的承诺。
 
-#### Acceptance Case: 以视觉形式传达 View：浏览层级结构
+#### 以视觉形式传达 View：浏览层级结构
 
 - 用户通过 Visual Presentation 查看一个层级 View
 - 用户可观察整体结构并导航到局部语义
 
-#### Acceptance Case: 视觉选择不构成规范性语义：调整视觉布局
+#### 视觉选择不构成规范性语义：调整视觉布局
 
 - 同一 semantic projection 的节点位置、routing 或 viewport 发生变化
 - View Selection 与模型规范语义保持不变
 
-#### Acceptance Case: 视觉选择不构成规范性语义：Kind presentation 不改变语义
+#### 视觉选择不构成规范性语义：Kind presentation 不改变语义
 
 - Element Kind 声明 `nodePresentation` 或 Relationship Kind 声明 `presentation`
 - 该 Kind 实例的职责、行为、层级与 Relationship 语义保持不变
 - presentation 不参与 View Selection 决策
 
-#### Acceptance Case: 视觉选择不构成规范性语义：缺失 Relationship presentation 字段
+#### 视觉选择不构成规范性语义：缺失 Relationship presentation 字段
 
 - Relationship Kind 未声明 `presentation` 或只声明部分子字段
 - 缺失内容分别使用 LikeC4 默认值
 
-#### Acceptance Case: 使用原生 LikeC4 布局管线：呈现 Model 与等价 Authored View
+#### 使用原生 LikeC4 布局管线：呈现 Model 与等价 Authored View
 
 - Model Selection 与 Authored View Selection 形成相同可见语义集合
 - 两者使用相同 LikeC4/Graphviz 管线
 - Full Model MAY 在该管线的 DOT 生成阶段启用兄弟单元折行择优；Authored View 保留既有布局配置
 - 两者均不在 layout 后替换 Graphviz geometry 或 spline
 
-#### Acceptance Case: 使用原生 LikeC4 布局管线：Graphviz 失败
+#### 使用原生 LikeC4 布局管线：Graphviz 失败
 
 - 当前 projection 无法完成 Graphviz layout
 - Browser 显示结构化错误与 retry
 - 不静默回退低质量 renderer
 
-#### Acceptance Case: 叠加差异而不覆盖业务呈现：呈现修改的 Relationship
+#### 叠加差异而不覆盖业务呈现：呈现修改的 Relationship
 
 - 一个具有 Kind presentation 的 Relationship 为 MODIFIED
 - 前景 edge 保持该 Kind 的 color、line、head 与 tail
 - 更宽的半透明 underlay 与状态图标表达 MODIFIED
 
-#### Acceptance Case: 叠加差异而不覆盖业务呈现：呈现 REMOVED Element
+#### 叠加差异而不覆盖业务呈现：呈现 REMOVED Element
 
 - diff-capable projection 包含 REMOVED Element
 - Element 保留 before-state 业务样式并降低主体透明度
 - 状态描边与图标明确表示 REMOVED
 
-#### Acceptance Case: 叠加差异而不覆盖业务呈现：非颜色识别
+#### 叠加差异而不覆盖业务呈现：非颜色识别
 
 - 用户无法依赖颜色区分 diff state
 - 状态图标、形态与 tooltip 仍可区分 ADDED、MODIFIED 与 REMOVED
 
-#### Acceptance Case: 分离 Relationship Edges：同时呈现两个方向
+#### 分离 Relationship Edges：同时呈现两个方向
 
 - 当前 projection 包含 A→B 与 B→A
 - 两个方向的路径由 Graphviz 分别 routing，且任一 edge 可独立 hover、选择和打开详情
 
-#### Acceptance Case: 分离 Relationship Edges：一个方向发生变化
+#### 分离 Relationship Edges：一个方向发生变化
 
 - reciprocal pair 中只有一个 Relationship 携带 diff operation
 - diff overlay 只作用于该方向
 - 另一方向的业务 presentation 保持不变
 
-#### Acceptance Case: 分离 Relationship Edges：同向 Relationships 具有不同 Kind presentation
+#### 分离 Relationship Edges：同向 Relationships 具有不同 Kind presentation
 
 - 多个同向 Relationships 映射到相同可见 source/target 且使用不同 Kind presentation
 - 每个 Relationship 保留独立 visual edge、label 与业务 presentation
 - 一个 edge 的 diff operation 不改变其他 edge
 
-#### Acceptance Case: 在重新布局时保持视觉锚点：就地展开 Element
+#### 在重新布局时保持视觉锚点：就地展开 Element
 
 - 用户展开一个具有 children 的 Element并收到新 layout
 - 该 Element 尽量保持原屏幕锚点
 - viewport 不被自动重置为全图
 
-#### Acceptance Case: 在重新布局时保持视觉锚点：首次打开 projection
+#### 在重新布局时保持视觉锚点：首次打开 projection
 
 - 一个 projection 首次显示且没有既有视觉锚点
 - Browser MAY 执行初始 fit view
 
-#### Acceptance Case: 跳过 Compound Projection 的 disconnected-node chaining 预处理：呈现 Compound Projection
+#### 跳过 Compound Projection 的 disconnected-node chaining 预处理：呈现 Compound Projection
 
 - 当前 Element View projection 至少一条 visual edge 的 source 或 target endpoint 是 compound container
 - 布局前 SHALL NOT 执行 `unflatten`
 - 该 projection 的 printer DOT 直接进入 Graphviz layout，折行候选与普通候选均不执行 `unflatten`
 
-#### Acceptance Case: 跳过 Compound Projection 的 disconnected-node chaining 预处理：呈现非 Compound Projection
+#### 跳过 Compound Projection 的 disconnected-node chaining 预处理：呈现非 Compound Projection
 
 - 当前 Element View projection 不含 compound endpoint edges
 - 布局前 SHALL 执行既有 `unflatten` 预处理
 - Full Model 的候选择优不改变该预处理判定
 
-#### Acceptance Case: 跳过 Compound Projection 的 disconnected-node chaining 预处理：Compound 存在但 edges 均为 leaf-to-leaf
+#### 跳过 Compound Projection 的 disconnected-node chaining 预处理：Compound 存在但 edges 均为 leaf-to-leaf
 
 - 视图包含 compound nodes，但所有 visual edges 的 endpoints 均不是 compound
 - 布局前 SHALL 执行既有 `unflatten` 预处理
 - 判定依据为 edge endpoints 而非视图是否包含 compound nodes
 
-#### Acceptance Case: 子能力保持父层可读性保证
+#### 子能力保持父层可读性保证
 
 - **GIVEN** 用户在有多层容器的 Full Model 中缩小画布
 - **WHEN** 浏览全图并选择一条关系

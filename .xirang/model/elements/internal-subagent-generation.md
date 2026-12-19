@@ -31,47 +31,47 @@ Reviewer 生成面 SHALL 不设专属工具白名单、Edit/Write 否决或只�
 
 有明确受管依据的旧版、仅剩受管头或正文截断的角色制品 SHALL 可恢复。Codex 末尾生成字段写入中断而前置设置可解析时，保留完整设置中的自选模型并恢复正文；前置用户设置损坏时普通和强制更新均拒绝猜测或覆盖该文件。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 四种工具格式
+#### 四种工具格式
 
 Claude/Pi/OpenCode 的三个角色为 Markdown .md；Codex 对应为 TOML .toml，路径均在各自项目工具 agents 目录，Windows/POSIX 定位同一逻辑目标。
 
-#### Acceptance Case: 保留用户模型
+#### 保留用户模型
 
 既有 xirang-reviewer Markdown 含用户 model，update 保留它；Codex xirang-reviewer.toml 中 model = "gpt-5" 更新后仍为 gpt-5，其余受管内容刷新。
 
-#### Acceptance Case: inherit 与首次生成
+#### inherit 与首次生成
 
 model 为 inherit 的覆盖不保留为显式字段；首次生成模板无 model 时输出不含 model。
 
-#### Acceptance Case: 权限与受管边界
+#### 权限与受管边界
 
 Reviewer 可用环境工具但指导保持只读；用户创建同名且无受管标记的文件，setup/update 保留原样。
 
-#### Acceptance Case: 无内部 Agent 支持
+#### 无内部 Agent 支持
 
 当前工具没有 agentsDir，不生成角色文件；Build 仍可通过 Candidate 编写、校验、确认与提升完成。
 
-#### Acceptance Case: 角色制品自带公共基础
+#### 角色制品自带公共基础
 
 四种工具格式生成的 xirang-reviewer 与 xirang-optimizer（含 Codex TOML）都包含公共基础正文且字符串转义正确，不出现加载 xirang-common 或 `../skills/xirang-common/SKILL.md` 的指令；xirang-experimenter 不包含公共基础。
 
-#### Acceptance Case: 四工具独立委派与接续
+#### 四工具独立委派与接续
 
 在四种工具的新委派入口，Reviewer 与 Optimizer 分别只需原始项目根、demo 和委派编号。Reviewer 可另获与本次审查相关的背景，仍从 Review Context 取得审查对象并独立核实。Optimizer 从 Opt Context 取得授权。主 Agent 请另一位 Optimizer 接续未交付的 OPT 7，说明进展与下一步，接手者沿用 7 核实现场；相同现场不改变普通首次启动的条件。各角色交付形状与相应导入入口一致。
 
-#### Acceptance Case: 职责外发现仍有交接
+#### 职责外发现仍有交接
 
 三个角色均可为履职追查共享依赖。Reviewer 可提示不影响正确性的结构问题，Optimizer 可报告原实现的缺陷，Experimenter 可说明更优方案的实验证据；三者均交给主 Agent 决定后续，不据此改变获授权的任务。
 
-#### Acceptance Case: 工具允许写入不等于角色获准
+#### 工具允许写入不等于角色获准
 
 受托者能调用编辑和 Git 工具。Reviewer 可交付本次意见，不能修改任务；只读 Optimizer 交付检查结果而不改实现，受托改进时自行验证并按项目指导分项提交。
 
-#### Acceptance Case: 模型值的八种编码
+#### 模型值的八种编码
 
 Codex TOML 的 `model = 'gpt-5'`、`model = "gpt-\u0035"`、`"model" = "gpt-\U00000035"` 以及下列首行以换行结束的多行基本字符串，刷新后均解码为 `gpt-5`：
 
@@ -82,6 +82,6 @@ gpt-5"""
 
 Codex 的 `model = "vendor/model$$$$preview"` 与 Pi 的 `model: "vendor/model$$$$preview"` 均保留四个美元符；Codex 的 `model = "vendor/model\b\u007f"`、Pi 的 `model: "vendor/model\b\u0000"` 分别保留退格与 DEL、退格与 NUL，不变成字面转义串。
 
-#### Acceptance Case: 生成中断与设置损坏
+#### 生成中断与设置损坏
 
 Codex 受管文件前部模型设置完整，末尾生成字段在部分字段名、起始引号、部分 CRLF 正文或部分结束符处截断，更新恢复正文且保留已有模型，原本没有自选模型时不凭截断内容补出设置。若用户模型的引号本身未闭合，两种更新均失败，文件原样保留。

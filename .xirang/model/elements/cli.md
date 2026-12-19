@@ -228,63 +228,63 @@ CLI SHALL 统一通过目标命令的 `--help` 提供命令帮助：`xirang --he
 
 CLI SHALL 不提供命令使用遥测：不采集或发送使用事件（包括 PostHog 的 `command_executed`），不显示遥测提示，也不提供开启遥测的开关或可选集成。CLI 的运行与安装不依赖遥测模块或 PostHog SDK。该约束适用于全部命令，无论是否首次执行、是否在交互终端或是否设置环境变量。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下案例 SHALL 以命令本身的可观察结果判定输出、交互、使用隐私和格式诊断。
 
-#### Acceptance Case: 首次在交互终端投影
+#### 首次在交互终端投影
 
 用户全局配置不存在，未设置遥测退出选项，也非 CI。用户首次在交互终端对有效 Change 执行 `xirang expected`，得到正常投影；没有遥测提示，不生成匿名标识，不创建全局配置，不向 PostHog 发起 `command_executed` 请求。
 
-#### Acceptance Case: 定位与原文分开取得
+#### 定位与原文分开取得
 
 解析器只报告配置第 15 行附近出错时，CLI 保留该位置、原因、简短修复提示和模板获取方式。Agent 可按需查看第 10～20 行或完整文件。未闭合的 `hooks: [bad` 后的无关注释不充当错误来源。空文件或仅有空白时不虚构内容。Record 合并字段 decision 非法时不回显同一条目的无关 content。
 
-#### Acceptance Case: YAML 键的来源
+#### YAML 键的来源
 
 配置的 `context` 用 `&policy` 锚定两行正文 `PRIVATE` 和 `second line`，`hooks` 下写 `*policy : [one]`。文本和 JSON 均报告未知 hook，消息和 `repair.field` 均不包含所引正文。直接写 `bad.hook` 时保留该完整键段。Record 和模型中同类未知键遵循相同规则。
 
-#### Acceptance Case: 提交者保留写回输入
+#### 提交者保留写回输入
 
 Agent 提交 stdin 或 Neovim 发送写回草稿，非法字节导致解码失败时，诊断指明 stdin 和已有可靠位置，原有持久化数据不变。调用者可从所留副本或草稿修复后重试。一次性管道未留副本时由调用者重新生成输入。
 
-#### Acceptance Case: 无数据的写入
+#### 无数据的写入
 
 保存合法配置或成功导入 Quality 意见，无警告且无需返回数据。默认两条流为空，JSON 的 stdout 仅为 `{"success":true}`，两者退出 0，均不重复已提交内容。
 
-#### Acceptance Case: 有效数据伴随配置警告
+#### 有效数据伴随配置警告
 
 配置只选 proseLanguage，值为中文，另有一个与之无关的不兼容字段。默认给出所选值，stderr 只有一条 info 指出另有 1 个配置问题并指向 `xirang config check`；JSON 一次交付 `success:true`、`data.proseLanguage` 为中文及该 info，退出 0。若 proseLanguage 自身取值非法而回退，则给出回退值、带 `affects: ["proseLanguage"]` 的 warning，stdout 末尾提示该警告影响 proseLanguage。
 
-#### Acceptance Case: 参数失败与连续调用
+#### 参数失败与连续调用
 
 命令带 --json 和未知选项，非零退出，stdout 只有一个 success 为 false、带具体错误与合法用法的对象。随后正常空查询成功，data 表示有效空集合，不带前一次诊断。
 
-#### Acceptance Case: 缺授权与合法输入
+#### 缺授权与合法输入
 
 在交互终端执行需要确认的 JSON 写入，未提供确认时不提示、不执行、返回失败。通过管道提交合法写回负载且授权齐备时正常处理，不等待人工输入。
 
-#### Acceptance Case: 带路径的诊断
+#### 带路径的诊断
 
 Windows 中含空格的项目路径与 Linux、macOS 对应路径上，制品格式错误均定位到实际来源和可用坐标，给出授权内修复与复检方向。路径经 JSON 解码后仍按命令约定可用。
 
-#### Acceptance Case: 在子目录运行
+#### 在子目录运行
 
 项目根为 `/p`，用户在 `/p/src` 运行 `xirang config project --select proseLanguage`。命令非零退出，报 `PROJECT_ROOT_NOT_FOUND` 并提示 `/p` 含有 `.xirang/`，不返回 `{}`。在 Windows 含空格路径下提示的目录同样正确。在任意目录运行 `xirang config path` 不受影响。
 
-#### Acceptance Case: 刷新限于当前项目
+#### 刷新限于当前项目
 
 项目 A 与 B 均已初始化。用户在 A 根执行 `xirang update` 或 `xirang update .` 时 SHALL 刷新 A；传入 B 的绝对或相对路径时 SHALL 非零退出，两个项目均不写入。Windows 含空格路径、macOS 和 Linux 遵循同一规则。`setup` 仍可显式指定目标。
 
-#### Acceptance Case: JSON 位于取值选项之后
+#### JSON 位于取值选项之后
 
 用户运行 `xirang config project --select --json`。stdout 为单个 `success: false` 对象，诊断为 `INVALID_ARGUMENT` 并指出 `--select` 缺少取值，不把 `--json` 当作字段路径。
 
-#### Acceptance Case: 检查类命令的 JSON 结论
+#### 检查类命令的 JSON 结论
 
 `xirang arch check --json` 在有效模型上返回 `success: true` 与 `data.valid: true`、检查范围及错误与警告计数；`xirang arch check --change nochange --json` 因 Change 不存在非零退出，诊断为 `UNKNOWN_CHANGE` 并列出可用 Change，不返回 `valid: true`。
 
-#### Acceptance Case: 校验结果与入口名称
+#### 校验结果与入口名称
 
 对同一活动 Change，`xirang check --change demo --preview --json` 返回校验结论并在可计算时提供预览；有校验错误时即使能预览也非零退出。顶层、`arch`、`candidate` 和 `record` 下的 `validate` 均按未知命令处理，不执行校验。`config check` 和 `extensions check` 仍各自校验原有范围。
 

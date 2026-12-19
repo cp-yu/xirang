@@ -35,38 +35,38 @@ setup SHALL 创建带完整字段说明、功能性默认值和可选注释示�
 
 登记冲突或共享目录祖先为链接时 SHALL 在写入前拒绝。用户对象挡住必需入口时，保留对象并报告未能完整安装的工具和路径；不得用其他工具的成功代替。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 新项目骨架
+#### 新项目骨架
 
 用户尚未确定如何表达项目，选择工具但未提供项目定义：完成安装，配置、changes/archive、references 和工作面可用，`.xirang/model/` 不存在。用户即使已有定义，setup 也不是写入它的入口。
 
-#### Acceptance Case: 新配置与发现入口
+#### 新配置与发现入口
 
 新 YAML 无 configVersion，含 definitionDepth 2、默认分解文件 .xirang/references/model/decomposition.md、extensions [git]、git.isolation ask 及完整说明，可选内容（含 hooks 与 git.commitGuide）为注释示例；`.xirang/extensions/git/` 与 `.xirang/hooks.md` 存在；完成提示含实际路径、代表性能力和三个配置入口。
 
-#### Acceptance Case: 保留已有配置
+#### 保留已有配置
 
 已有 .yml 及 decomposition: c4 或 .pi/skills/xirang-project-decomposition/SKILL.md：原样保留，不另造 .yaml、不覆盖为默认方法。
 
-#### Acceptance Case: 工具选择与调用
+#### 工具选择与调用
 
 合法非交互 --tools 交付固定六阶段和 common，Build invocation 使用工具适配的 xirang-build；非法值有可操作错误。
 
-#### Acceptance Case: 跨平台及输出通道
+#### 跨平台及输出通道
 
 Windows、macOS、Linux 获得等价逻辑骨架与默认值。必要配置引导默认进入 stderr，无请求数据时 stdout 空；JSON 以成功对象和诊断交付，不混入成功装饰。TTY 上 `setup --json` 缺少必需的 --tools 时不选择、不安装，非零退出。
 
-#### Acceptance Case: 旧脚本携带项目定义
+#### 旧脚本携带项目定义
 
 在新项目或已有项目中显式传 `--project-definition`：退出码非零，提示移除参数并在 Build 或 Change 中定义项目；不创建工作区，也不修改已有模型、配置或工具文件。
 
-#### Acceptance Case: 本地交接资料不随 Git 提交
+#### 本地交接资料不随 Git 提交
 
 对已存在工作区的 Windows、macOS 或 Linux 项目运行 setup，在 Exchange 中写入 `demo/1/context.json` 和本地归档资料。Git 均忽略这两处资料，再次 setup 保留原件和用户的忽略规则。
 
-#### Acceptance Case: 嵌套目标受阻
+#### 嵌套目标受阻
 
 对尚不存在的多层项目目标，登记中同名 reference 来自两个来源，setup 指出冲突且不因权限探测创建父目录。已有项目的共享分组目录是链接时拒绝写入，链接与指向内容不变。

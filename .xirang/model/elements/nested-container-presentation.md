@@ -21,17 +21,17 @@ definition: 嵌套容器呈现是 Visual Presentation 中维持层级容器文�
 
 显式填充不透明度低于对应层级上限时 SHALL 保持原值，不因上限较高而增大填充。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 系统 SHALL 通过以下验收案例验证本 Contract 的承诺。
 
-#### Acceptance Case: 深层嵌套容器
+#### 深层嵌套容器
 
 - 多层容器在同一位置叠加，原有填充不透明度均高于对应上限
 - 各层填充按层级上限呈现，边框保持原有不透明度
 - 透明填充容器标题在浅色和深色主题中均具有相应的高对比度文字
 
-#### Acceptance Case: 保留较低的填充值
+#### 保留较低的填充值
 
 - **GIVEN** 第一层容器填充不透明度为 10%，深层容器填充不透明度为 30%
 - **WHEN** 深层容器位于第五层或更深层

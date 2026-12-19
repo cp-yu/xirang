@@ -61,38 +61,38 @@ JSON 模式下，需要完整记录、补丁或修复输入时，SHALL 接受命
 
 路径越界、名称不完全匹配、符号链接、未知操作、未知条目、无效结构、竞争或写入失败 SHALL 报错，不写目标或覆盖新内容。文件变化时据新内容重判；无法确定确认状态、绑定或历史基准时保留原件，交用户补足，不能以当前模型重建历史。未绑定可绑定，重复绑定同一 Change 幂等；另绑、非活动目标或 Build 绑定失败。合法记录仍可由用户编辑，Agent 仅用 CLI。改名保留内容身份与绑定，discard 后解除归属；绑定目标已失不阻止改名或丢弃。合法无模型可作空基准，损坏模型不可；锁清理失败的警告不取代操作结果。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 以 Decision Record Operations 的实际输入与结果判定。
 
-#### Acceptance Case: 保留绑定与历史
+#### 保留绑定与历史
 
 绑定 C 的 r.md 中有 accepted 与 pending，基准为 M0，现模型 M1。格式损坏后完整候选恢复表达，仍绑定 C、状态不变且仍按 M0 判断变化；候选引用不存在的 Kind 时拒绝，文件不变。
 
-#### Acceptance Case: 陈旧候选
+#### 陈旧候选
 
 读取坏文件后另一人改写同名记录，旧候选被拒绝；无法辨认原决定时不写 accepted，等待用户裁定。
 
-#### Acceptance Case: 跨平台隔离
+#### 跨平台隔离
 
 Windows、macOS、Linux 上同名大小写不符、受管祖先或文件为链接均不得跟随写入；合法 Windows 路径输出项目相对 POSIX 表示。
 
-#### Acceptance Case: 局部更新与绑定
+#### 局部更新与绑定
 
 18 条中改一条再增一条，其他 17 条保持；D 仅补 definition 保留 parent、kind，--diff 表达补充。选择 A、C 只返回二者。首次绑定 C 成功，再绑定 C 不改内容，改绑 D 失败。
 
-#### Acceptance Case: 受管写入与额外诊断
+#### 受管写入与额外诊断
 
 通过管道提交合法 update，无差异请求且无问题时 JSON 仅返回成功；显式 --diff 时 data 为本次差异。若成功写入后释放锁失败，保留成功与已有结果，诊断单独说明锁及安全处置。
 
-#### Acceptance Case: 保真与有效字段
+#### 保真与有效字段
 
 既有 Kind 结构含 `contractFormat`，读取、更新别的条目、绑定和校验成功，原值保留。仅此字段退役不报漂移；若 `contract` 也变化，仍报告真实漂移。Expected 与 Build Candidate 无此字段均不因此失败，其他确认字段冲突仍阻止通过。
 
-#### Acceptance Case: 相关范围与漂移
+#### 相关范围与漂移
 
 记录 r.md 声明 `relatedIdentities: [a]`，a 的 parent 为 p，a 与 b 之间有一条 `consumes` 关系，b 与 c 之间另有一条关系。修改 a 的 definition 或 p 的 definition 时 `drift` 为 `relevant`、`blocking: true`，`changed.related` 列出该对象与 `definition` 字段；只修改 c 时为 `unrelated`、`blocking: false`，`changed.reached.count` 为 1，`record check` 通过。r.md 的旧基准按原先递归范围保存了 c，仍只按当前范围判定。
 
-#### Acceptance Case: 列表显式表达绑定
+#### 列表显式表达绑定
 
 r.md 绑定 C 且含 2 条 accepted、1 条 pending，s.md 未绑定。`record list --json` 中 r.md 为 `binding: {state: "bound", change: "C"}`、`entries: {accepted: 2, excluded: 0, pending: 1}`，s.md 为 `binding: {state: "unbound"}`。

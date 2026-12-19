@@ -83,102 +83,102 @@ Windows、macOS 与 Linux 上，update SHALL 以项目根为基准，按平台�
 
 提交说明由 `git.commitGuide` 指定；未配置时没有附加格式要求，不可用时按项目配置读取规则告警并按未配置处理。配置选中的分解或复审指导无效或不可读时报告具体缺口，停止依赖该项的工作，不以另一份指导代替。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 唯一物理位置
+#### 唯一物理位置
 
 不同工具生成的 skill 都用项目根标记指向 .xirang/references，同一指南只有一个项目级文件，skill 目录没有 references 副本。
 
-#### Acceptance Case: 保护用户内容
+#### 保护用户内容
 
 存在自定义方法及用户模板：update 后原样保留；被编辑的受管 reference 按模板刷新，显式 decomposition 配置不被替换。
 
-#### Acceptance Case: 默认和用户分解方法
+#### 默认和用户分解方法
 
 默认方法文件可读并支持按项目需要逐层精化；配置其他合法方法路径时入口读取该路径，不用默认内容覆盖。
 
-#### Acceptance Case: 配置修改按需入口
+#### 配置修改按需入口
 
 普通 context 读取直接遵循 common；用户要求修改配置时，common 指向可读 edit reference，包含授权、范围、字段选择、保留内容、重读校验与报告协议。
 
-#### Acceptance Case: 文件名与工具中立校验
+#### 文件名与工具中立校验
 
 两个模板声明同名 reference 时，生成报告冲突且不写入；reference 含未转换工具语法时定位该文件并拒绝写入。
 
-#### Acceptance Case: 不交付提交模板与 Git 方法
+#### 不交付提交模板与 Git 方法
 
 update 后 `.xirang/references/archive/` 只有 abandon.md，`.xirang/references/apply/` 不含 isolation-*.md；Git 隔离方法位于 `.xirang/extensions/git/`。已有项目中受管的旧 `commit-*.md`、`git-handoff.md` 与 `isolation-*.md` 被删除，用户自建文件保留。
 
-#### Acceptance Case: 跨平台定位
+#### 跨平台定位
 
 Windows/POSIX 均能按项目根定位同一 reference。
 
-#### Acceptance Case: Decision Recording 指导按用途载入
+#### Decision Recording 指导按用途载入
 
 Explore 按需读取使用和写入指导。Propose、Build 在需要选择或编译来源时读 `records/compile.md`。复制原名快照的规则只在 `build/review.md` 维护。
 
-#### Acceptance Case: 按组子目录交付
+#### 按组子目录交付
 
 至少配置一种 Agent 工具时，setup 或 update 交付表中全部 38 份分组 reference。Propose 从 `propose/drafting.md` 取得起草指导，四分区差量写作从 `artifacts/semantic-delta.md` 取得。`.xirang/references/` 顶层不生成平铺受管文件。Windows 与 POSIX 上得到相同的组目录与文件名，正文引用均为 POSIX 记法。
 
 `xirang setup --tools none` 交付 18 份公共参考，含 `cli/use.md`、默认分解方法、两份独立复审指导与 `configuration/use.md`。在没有自定义的项目上，配置检查能读到所有默认文件；不安装工具 skill 或 `quality/review.md` 等阶段专属参考。无工具工作区的 update 不扩展到阶段指导。
 
-#### Acceptance Case: 旧平铺文件清理
+#### 旧平铺文件清理
 
 已有项目含带托管标记的 `.xirang/references/xirang-artifact-tasks.md`、无托管标记但内容与已登记已知版本一致的 `.xirang/references/xirang-model-context.md`、用户已修改且无托管标记的 `.xirang/references/xirang-test-quality.md`，以及用户文件 `.xirang/references/c4.md`：update 删除前两个，保留后两个。
 
-#### Acceptance Case: 空路径的责任取决于契约
+#### 空路径的责任取决于契约
 
 两例均为调用方收到空路径：生产方承诺永不返回空值时应修生产方；空值合法且调用方负责处理时应修调用方。各自用实际路径验证原故障与应保持的相邻行为，不能以复述根因或一律修改上游替代。
 
-#### Acceptance Case: 意外故障与偶发绿灯
+#### 意外故障与偶发绿灯
 
 新功能预期的红灯不导致加载诊断 reference；随后发生独立的意外失败则读取。同一偶发故障重跑成功但没有修复证据时报告本次未复现，不报告问题已修复。
 
 在先退役、后来出现独立意外故障的场景，Apply 对照现状与目标后只读取退役指引；计划内红灯不触发诊断，观察到意外故障后才读取诊断。当前条件不满足却读取（包括提前读取），或条件满足而漏读，均不通过。
 
-#### Acceptance Case: 同一解析器仍承担有效职责
+#### 同一解析器仍承担有效职责
 
 旧解析器不再负责新格式、但目标仍承诺读取用户已有的旧格式文件：只移除重复的新格式解析逻辑，保留旧格式读取能力。
 
-#### Acceptance Case: 取消 v1 支持而不处置已有文件
+#### 取消 v1 支持而不处置已有文件
 
 目标明确取消打开 v1 项目、未授权处置已有数据：删除专用 v1 读取器及 fallback，用户磁盘上的 `.v1` 文件保持原样。若受审提交仍能经旧 fallback 打开 v1，且升级时误删 `.v1` 文件，Reviewer 分别就残留路径和未授权删除报告提交证据；不代为修复。
 
-#### Acceptance Case: 已发布接口在仓库内没有调用方
+#### 已发布接口在仓库内没有调用方
 
 已发布接口没有仓库内调用者，Change 又未授权破坏兼容：说明影响交用户决定，不据此删除；已有明确的不兼容变更授权则按授权范围执行，不重新请求同一授权。
 
-#### Acceptance Case: 收归后起草入口仍加载旧指导
+#### 收归后起草入口仍加载旧指导
 
 决策分级收归 common 后，Propose 入口已引用共享分级，但起草 `design.md` 时经 `propose/drafting.md` 加载的 `artifacts/design.md` 仍要求“重大架构权衡先询问用户”。Apply 从 Propose 的实际入口追到该制品指导，在首次送审前发现并对齐。对齐后，用户已确认“持久化后才回报成功”、项目证据表明异步确认不满足该约束时，Propose 直接记录同步确认的选择及依据；真正未决的取舍才交给用户。
 
-#### Acceptance Case: 返回探索按需加载
+#### 返回探索按需加载
 
 独立进入 Explore 只使用完整入口。Propose 成文中与 Apply 实施中遇到待探索问题时，都从发起处读取同一份 `explore/return.md`。选项和影响已清楚时直接请用户裁决，不加载返回指导。
 
-#### Acceptance Case: 更新后的旧路径与用户文件
+#### 更新后的旧路径与用户文件
 
 项目的 `quality/seal.md` 有托管标记，`apply/partial-review.md` 由用户独立编写且无受管依据，另有 `quality/my-review.md` 作为项目复审指导。update 清除前者、保留后两者及项目选择。新工作面从实施指导得到提前审查条件，无需读取旧路径。
 
-#### Acceptance Case: 配置未指定提交格式
+#### 配置未指定提交格式
 
 项目未设置 `git.commitGuide`，Apply、Optimizer 与交付后的 Archive 均能按实际改动编写简洁说明。指导文件不可读时报告告警，不寻找内置模板。
 
-#### Acceptance Case: 指导退役与用户文件同在
+#### 指导退役与用户文件同在
 
 Windows 与 POSIX 项目中，`quality/reach.md` 与 `quality/open-ended-reach.md` 带托管标记，另有用户自定义 `docs/custom.md`。update 清理两个登记的受管文件，保留用户文件与配置原件；若其中一个同名文件缺少受管依据，则保留它。新装和更新后的工作面均不交付或依赖这两份指导。
 
-#### Acceptance Case: 按文件名和归属更新
+#### 按文件名和归属更新
 
 Windows 的 `C:\work space\demo` 与 POSIX 的 `/work space/demo` 上更新已选工具，均能从使用处取得 `model/expected.md`；移除有托管依据的 `implementation/external-systems.md`。同名但无归属依据的用户文件和相邻自定义文件保留，不因路径相近而删除。
 
-#### Acceptance Case: 按精确相对名退役测试指导
+#### 按精确相对名退役测试指导
 
 Windows 项目根 `C:\work\demo` 与 POSIX 项目根 `/work/demo` 下各有受管的 `.xirang/references/testing/test-quality.md`，同目录还有用户的 `custom.md`。更新后旧受管文件和读取它的入口消失，用户文件原样保留。再次更新不重建旧文件。若同名文件无受管标记也不匹配登记版本，则保留它；新安装不生成该文件。
 
-#### Acceptance Case: 复审文件更新的所有权边界
+#### 复审文件更新的所有权边界
 
 旧项目有受管的 `quality/reassessment.md`，同目录的 `opt-reassessment.md` 已由用户自建，不含受管标记且不匹配登记版本。更新后两份新默认指导可用，仅清理前一份受管旧文件，用户文件保留，不因仍存在同名旧文件而改用它。

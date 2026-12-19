@@ -96,136 +96,136 @@ skill 的 name、description、license、compatibility、metadata SHALL 写为�
 
 来源或目标变化、相关 drift、状态未知及上下文丢失 SHALL 触发所需当前依据重读；普通阶段复用不取消 Record、模型、配置、Git 或 Quality 检查。读取输出被截断时缩小或分批取得缺失内容，不能当作完整证据。缺少实质用户决策时停在适用确认点，已进入阶段不代表获得决定授权。生成 frontmatter 含特殊字符时必须仍可解析，不能以表面无引号文本假定正确。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 受托任务的提醒由用户约定
+#### 受托任务的提醒由用户约定
 
 用户明确要求「十分钟后告诉我」时，主 Agent 按约定提醒；该提醒不授权终止，也不成为其他审查的默认时限。
 
-#### Acceptance Case: 双向入口不循环
+#### 双向入口不循环
 
 只加载 common 后说“进入 Explore”：加载 Explore。直接加载 Explore 且 common 缺失：补读 common 后继续 Explore，不重新路由或要求用户手动补调。
 
-#### Acceptance Case: 阶段复用与新 Agent
+#### 阶段复用与新 Agent
 
 同项目从 Explore 到 Propose，公共指导仍有效则只补新增需求；新委派的 Reviewer 从其制品内联的公共基础取得公共依据，不加载 common，保持只读角色。
 
-#### Acceptance Case: 配置按需消费
+#### 配置按需消费
 
 进入 Explore 后读取 context，不无条件加载 Git 扩展内容、提交说明指导或 `configuration/use.md`；首次编写受工作流管理的文档前读取 `configuration/use.md`；用户请求修改配置才加载 edit reference。
 
-#### Acceptance Case: 分解方法与缺口
+#### 分解方法与缺口
 
 Contract-only 修改不读分解方法；结构工作取得配置路径后文件不可读，则停止该工作；用户创建方法时加载编写指南并保存独立项目文件。
 
-#### Acceptance Case: 渐进模型读取
+#### 渐进模型读取
 
 impact 返回多个身份时，只 query 当前判断需要的完整语义；整体上下文丢失时恢复 outline，输出截断时取得缺失内容，不用旧摘要补猜。
 
-#### Acceptance Case: Snack 证据和条件调和
+#### Snack 证据和条件调和
 
 仅有 staged 变更时也能定位影响；制品与实现、模型一致时不重写，缺失语义时形成 Delta；保留任务处置，工作已完成且没有目标时声明 `## Goals: none`。
 
-#### Acceptance Case: 合法 Frontmatter
+#### 合法 Frontmatter
 
 description 含 sync:、双引号或换行，在 setup/update 交付的 YAML 中可解析，字段值与原模板语义一致。
 
-#### Acceptance Case: 直接入口与跨阶段隔离
+#### 直接入口与跨阶段隔离
 
 `propose.before` 与 `apply.before` 有内容时，直接进入 Propose 读取 `propose.before`；从 Explore 切换 Apply 时读取 `apply.before`，不沿用 Explore 执行规则。common 的 context 可以复用，已确认的设计决定继续交接。内部 Reviewer/Optimizer 保持受托角色，不读取 `apply.before`。
 
-#### Acceptance Case: 随时切换阶段
+#### 随时切换阶段
 
 Propose 展示草稿后用户要求“开始实现”，进入 Apply 并执行入口核对。Apply 中用户明确批准取消优先于重试的修改后，转 Propose 更新记录和相关目标，随后恢复 Apply。用户对已呈现的读法作出裁决即已批准该修改。仅在 Explore 中确认“取消优先”不授权实施。
 
-#### Acceptance Case: 实施请求覆盖必要前序阶段
+#### 实施请求覆盖必要前序阶段
 
 Explore 中用户明确说“实施”，Agent 可先经 Propose 形成就绪的 Change，再进入 Apply，不再要求同意阶段计划。仍须披露默认超时的依据、位置和非阻塞警告，涉及扩大范围的决定仍要询问用户。
 
-#### Acceptance Case: 阶段转变告知随工作发出
+#### 阶段转变告知随工作发出
 
 用户已点名“propose 然后 apply”，Propose 完成：Agent 告知进入 Apply，并在同一回复中发出 Apply 入口核对的工具调用；只有文字告知、没有后续工作而结束回合，不通过。
 
 Apply 中无头登录失败：Agent 告知转入方案实验并在同一回复中开始实验，不停下征求同意。实验表明需要重新设计、Agent 判断应回到 Explore 时，随探索工作告知转入 Explore，不另行征求切换许可。
 
-#### Acceptance Case: 决策分级
+#### 决策分级
 
 一批待决事项中，“是否扩大到另一个子系统”属第 1 类，一次只问这一个问题并附推荐；“同时只开一个验证窗口”可从已确认约束推出，属第 2 类，Agent 自定并在该问题所在回复中附依据一并呈现，不单独停下；“某接口是否返回所需字段”可由查询或实验得出，属第 3 类，先查证而不询问。用户回答第 1 类问题而未对推导提出异议：该推导记录为 Agent 推导，不标为用户确认；用户之后推翻时按新意见修正。
 
-#### Acceptance Case: 成果不等于任务进度
+#### 成果不等于任务进度
 
 工作面区分改进与实施目标。两个改进对应三个实施目标，即使目标全部勾选，若一项改进未达成仍不能判断完成。
 
-#### Acceptance Case: 大输出写入文件
+#### 大输出写入文件
 
 运行完整测试套件时，主 Agent 将输出写入文件，只读取失败项与汇总统计；Reviewer 运行测试、Experimenter 保存页面 dump 时同样先写入文件，只读取相关片段，不把完整输出读入上下文。
 
-#### Acceptance Case: 读取指令不等于重读
+#### 读取指令不等于重读
 
 同一 Agent 在 Explore 已读取 `records/use.md`，切换到 Build 时遇到“MUST read”该文件的指令：内容仍完整可用则直接复用；上下文丢失或文件已更新则重新读取。
 
-#### Acceptance Case: Propose 渐进读取
+#### Propose 渐进读取
 
 进入 Propose 时只读取 skill 与所需公共指导；准备阶段发现影响目标的决策缺口而停止时，未读取 `propose/drafting.md` 或 `propose/closing.md`。准备通过后读取起草 reference 写制品，制品全部完成后才读取收尾 reference 执行完整一致性检查与校验。
 
-#### Acceptance Case: Build 续做只读当前阶段
+#### Build 续做只读当前阶段
 
 新会话续做一个已写完 Candidate、尚未校验的 Build：Agent 先判断处于校验与审阅阶段，只读取 `build/review.md`，不读取 `build/authoring.md` 或 `build/promotion.md`；审阅发现问题回到编写时才读取 `build/authoring.md`。
 
-#### Acceptance Case: Apply 从完成判断续做
+#### Apply 从完成判断续做
 
 恢复时已取得整体 Review，所有发现和优化均已处置。按实际检出、基线、目标、两组进度、Git、Quality、Exchange 及已有证据核实后，直接从 `apply/output.md` 判断是否完成。无需重读实施、委派或优化指导。必要证据失效时补证，不能提前执行完成指导。
 
-#### Acceptance Case: Apply 实施前读取实施指导
+#### Apply 实施前读取实施指导
 
 进入实施步骤时，即使不需要修改代码也取得 `apply/implementation.md`，可判断是否值得提前审查，不预读委派、评价处置和复审策略。自查发现修正后同一保证再次失守时，在再次编辑前取得 `quality/review-findings.md` 的复发指导；委派时才读 `quality/review.md`。
 
-#### Acceptance Case: 首建指引不进入日常流程
+#### 首建指引不进入日常流程
 
 在一个刚完成 setup 的项目，Agent 从正常模型查询取得继续探索的依据，在用户确认后记录设计；Propose 相对空基准形成完整 Change。新会话中用户加载 Apply 恢复时，经 `xirang expected` 取得经校验的目标后继续实现，不要求先 Build 或额外查阅首建文档。在另一个已有有效非空模型的项目执行相同阶段，Agent 不为识别首建多跑检查，日常输出和必读工作面不增加首建教程。
 
-#### Acceptance Case: 内部角色只取公共基础
+#### 内部角色只取公共基础
 
 setup 后的 Reviewer 与 Optimizer 制品包含 Philosophy、Change goals、Process guidance、Large output 与 context 读取，不含阶段路由与 `User authority and turn flow`，也不含加载 xirang-common 的指令；主 Agent 的 common 同时包含两部分。
 
-#### Acceptance Case: 迁出内容按需读取
+#### 迁出内容按需读取
 
 主 Agent 在 Explore 中只做讨论时不读取 `experiments/routing.md`、`configuration/use.md` 或 `implementation/coding.md`；需要委派可行性实验时先读取 `experiments/routing.md`；Apply 中可行性问题需要实验时同样读取该文件。同一会话中 Explore 与 Propose 先后需要仍然有效且已完整读取的共享语义写作指导时，直接复用。
 
-#### Acceptance Case: 授权按原则判断
+#### 授权按原则判断
 
 - 在 Explore 或 Propose 中，用户只说“设计没问题”，未请求进入 Apply，也没有已同意的 Apply 阶段计划：确认设计，不开始实现；Agent 自行加载 Apply skill 不改变阶段。
 - 整个 Change 已就绪，用户调用 Apply skill，或说“进入 Apply，设计没问题”：完成入口检查后直接实现并推进到实施完成总结，不再索要开工确认。
 - 用户调用 Apply skill，同时说“先看看状态”：本次只做只读检查，不改项目。
 - Apply 内发生设计变更，先取得用户确认；完成获准的调整后继续到实施完成总结。实施完成但用户未请求归档：提示 `xirang-archive-change` 与 Change 名，不开始归档。Snack 中 Agent 提出跳过独立审查直接交付的选项，用户选择前不执行归档。
 
-#### Acceptance Case: 配置查询不带 --json
+#### 配置查询不带 --json
 
 common 读取 context 使用不带 `--json` 的 `config project --select`；`--read decomposition`、`--read correctionReview`、`--read optimizationReview` 与 `--read git.commitGuide` 入口读取指向文件。
 
-#### Acceptance Case: 固定生成读取指令
+#### 固定生成读取指令
 
 仅启用 Git 扩展且项目只配置 `apply.after` 时，update 后 Apply 入口有 `apply.before`，输出指导在判断完成后、总结前有一条 `apply.after` 读取指令。Explore 入口、`explore/summary.md`、Reviewer 说明与 `artifacts/design.md` 中各有本处指令，合法空点返回空。
 
-#### Acceptance Case: 判断旧约束去留前查清引入理由
+#### 判断旧约束去留前查清引入理由
 
 Reviewer 指出验收案例“超过设定的等待预算就询问用户”与工作面不一致，是否保留它取决于它为何存在。Agent 先查到该规则由旧 Verify 提交 186485199 改写而来，来源是外部工具 `TaskOutput` 单次最多阻塞 10 分钟的读取上限，超时后任务仍可能正常运行，来源规则只要求终止任务须询问用户；然后才提出选择。第一次提问即区分并说明后果：单次等待读取超时不代表任务失败；终止受托任务须用户同意。未约定提醒时，首次提问可以省略另约提醒的选项。已有明确约定时按约提醒。用户无须追问“为什么要设置这个等待时间”。来历不影响去留判断的约束不追溯历史。
 
-#### Acceptance Case: 建议精简委派前核对原字段的引入场景
+#### 建议精简委派前核对原字段的引入场景
 
 审视历史协议时发现主 Agent 两次漏传 Optimizer 的 `changeDir`。提出精简建议前，先查清工作树隔离为何需要这个字段，再核实仅有原始 `projectRoot`、Change 名和编号时，是否能从委派上下文定位实际实施目录。判断是否保留“测试须足够快”的门禁时同样先查清来历。
 
-#### Acceptance Case: 履职所需的调查与行动
+#### 履职所需的调查与行动
 
 Apply 在处理导出缺陷时发现目标中两条承诺冲突。查实影响后，需裁决的取舍交用户，设计修订交 Propose。独立的导入修正仍可继续。Propose 返回时复核整个 Change，就绪后再恢复相关实施。
 
-#### Acceptance Case: 无实施目标的审查
+#### 无实施目标的审查
 
 Snack 形成的 Change 明确无实施目标，用户选择先审查。通过计划与目标模型核实累计范围和实际改进后进入委派，无需起草虚构目标。直接从委派步骤恢复时也能取得共享的 Verification 与 Validation 指导。
 
-#### Acceptance Case: 恢复后仅评价证据
+#### 恢复后仅评价证据
 
 仅调整指令的 Change 已完成编辑，重开会话后直接处理 Review 意见、核实 Opt 交付或判断能否完成。主 Agent 在作出依赖实现证据的判断前取得共享实施指导；无须先编辑代码。独立启动的 Reviewer、Optimizer 分别能从自己的入口取得同一依据。
 

@@ -29,22 +29,22 @@ JSON 的 `data` SHALL 按 [Status Command](element:status-command) 的分块交�
 
 非法名称、重名或定义损坏 SHALL 定位报错。定义损坏不阻止创建；创建失败不能覆盖既有 Change。两命令拒绝 `--schema`，不新建或解释 `.xirang.yaml`，CLI 不提供 schema、schemas 或 templates 命令。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 以Artifact Workflow Commands 的实际输入与结果判定。
 
-#### Acceptance Case: 依赖发现
+#### 依赖发现
 
 new change add-feature 创建活动目录、UUID 与对应 Exchange owner，但不创建形成制品；重名或 Add Feature 失败。空壳 proposal ready，其余缺依赖，整体 blocked。已有 proposal 和 design，无差量或标记时 tasks 缺 semantic-delta；仅有关系差量即可满足此依赖并列路径，缺 tasks 仍 blocked。
 
-#### Acceptance Case: 单一定义
+#### 单一定义
 
 定义损坏时可创建带描述的目录，随后 status 报错并指出定义路径；定义正常时 Change 内 schema: bootstrap 不影响结果。
 
-#### Acceptance Case: 同一内置定义下的两条形成路径
+#### 同一内置定义下的两条形成路径
 
 a 与 b 都有提案、设计和关系差量，缺 `tasks.md`，即便 b 留有 `formation: implementation-first`，两者均 blocked。补上合法 `## Goals: none` 后均 ready。删去唯一差量且无空标记则缺 semantic-delta。
 
-#### Acceptance Case: 程序化创建与名称边界
+#### 程序化创建与名称边界
 
 `add-user-auth`、`add-feature-2`、`refactor` 校验返回 `{ valid: true }`；`Add-Auth`、`add auth`、`add_auth`、`add-auth!`、`-add-auth`、`add-auth-`、`add--auth` 返回 `{ valid: false, error: "..." }`。在 Windows 空格项目目录和 POSIX 项目中缺父目录时合法创建补齐路径，重名和非法名调用分别抛出已存在或校验错误。

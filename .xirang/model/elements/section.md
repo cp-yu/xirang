@@ -34,10 +34,10 @@ Section 正文 SHALL 以最能完整表达该机制的形式书写，SHALL NOT �
 - 正文中对语义对象的引用 SHALL 使用其稳定 identity；读取点分标识符时将其作为 identity 查询，SHALL NOT 从 dot segments 猜测固定层级。
 - 正文表达规范语义与机制，SHALL NOT 直接搬运编程语言语句、遍历下标、指针或语言级数据结构 API；仅约束本次演进的实现选择、被否决方案与代码组织说明归入 `design.md`，表达机制可使用中性动词与统一缩进。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 寻址 SHALL 以 Section identity 为准。
 
-#### Acceptance Case: 内部子标题不构成差量目标
+#### 内部子标题不构成差量目标
 
 Business Logic 中有“超时处理”子标题时，只能以 Business Logic 的 Section identity 寻址，不能单独以该子标题作为 Section 差量目标。

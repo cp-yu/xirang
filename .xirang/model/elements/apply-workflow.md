@@ -43,22 +43,22 @@ Apply SHALL 在相应决策点提供指导。实施中可为已完成、已提�
 
 实际委派时使用 `quality/review.md`；处理意见或自查发现同一保证再次失守时使用 `quality/review-findings.md`。处理整轮发现后按 `correctionReview` 判断是否需要复审。并行各组为一轮，修正及必要复审后另行委派当前提交的整体评价。整体审查处理后可通过 `quality/optimization.md` 委派 OPT，结束时按 `optimizationReview` 判断累计保留改动是否需要复审。完成判断与交接由 `apply/output.md` 承担。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 核对实际恢复位置与后续动作。
 
-#### Acceptance Case: 初次进入与恢复位置
+#### 初次进入与恢复位置
 
 仅 Change 自身制品与绑定 Record 未提交时，记录基线不询问用户。另有无关文件时，用户选择停止则不纳入。已在工作树记录基线却从原始目录恢复时，核对失败，不能用原始目录重记基线。
 
-#### Acceptance Case: 继续已提交的审查工作
+#### 继续已提交的审查工作
 
 G1 已完成、G2 仍需实现，G1 早审正在进行，继续 G2。之后整体评价已导入、修正 R1 待办时中断。恢复后先从原始意见和实现核对 R1，继续未完成的修正，不因已经有整体评价而直接完成。
 
-#### Acceptance Case: 完成判断与交接
+#### 完成判断与交接
 
 用户只授权 Apply。目标完成、必要证据充分、各项审查及处理完成，主 Agent 未运行 OPT 并记录原因。此时先读取完成 Hook 再总结，末句提示实际 Change 的归档方式，工作区与分支保持不变。用户已授权 Archive 时从同一位置进入归档。
 
-#### Acceptance Case: 任务进度不等于实施完成
+#### 任务进度不等于实施完成
 
 所有任务已完成，整体评价尚未返回。只报告任务已完成，不触发完成 Hook。Dashboard 按任务分类时使用 “Tasks Done”，不把它标成 “Completed Changes”。

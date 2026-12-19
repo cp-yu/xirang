@@ -74,18 +74,18 @@ Build、Explore 与 Propose 的 Agent SHALL 经 CLI 操作 Record。首次接手
 
 发现无效内容或相关 drift 时 SHALL 说明诊断并调和受影响结论，不复用失效依据。操作提示词 SHALL 不宣告允许 Agent 直接编辑文件或绕过 CLI。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 编译后的目标 SHALL 保留已确认场景、数值与结果。
 
-#### Acceptance Case: 具体标签不泛化
+#### 具体标签不泛化
 
 记录确认“当前画像为 A、C 时，事件 ABC、ACD 可以入选；事件 AB 不行”，则验收区保留 A、C、ABC、ACD、AB 及各自结果，只写“一个事件覆盖全部当前标签，另一个只覆盖部分标签”不足以覆盖该场景。
 
-#### Acceptance Case: 默认上限不泛化
+#### 默认上限不泛化
 
 记录确认每路候选上限 K 可配置、默认 32，则目标机制写明默认值 32，而不是“存在一个可配置上限”。
 
-#### Acceptance Case: 适用范围不同
+#### 适用范围不同
 
 “本次改造不得引入新的第三方依赖”和“项目不得引入新的第三方依赖”都可为 accepted normative。前者落实到本次方案，后者须在目标模型中成立；后者已由当前模型完整表达时无需另写差量。

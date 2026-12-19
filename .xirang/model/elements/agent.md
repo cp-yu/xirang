@@ -48,59 +48,59 @@ Agent SHALL 把已授权工作推进到范围终点，包括完成用户在范�
 
 预计命令输出很大时（如完整测试套件、日志、页面 dump 或整个文件），Agent SHALL 先将输出写入文件，再只读取所需部分（如失败项、汇总统计或相关片段），不把完整输出读入上下文。该规则由 common 公共基础声明：主 Agent 经 common 取得，Reviewer 与 Optimizer 经其制品内联的公共基础取得；Experimenter 不加载公共基础，由其角色内容直接规定同一规则。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 Agent SHALL 按当前工作职责、用户授权、实际发现与验证依据决定如何继续。
 
-#### Acceptance Case: 只授权 Explore
+#### 只授权 Explore
 
 仅授权 Explore 时，确认设计不能自动进入 Propose。用户明确要求“实施”后，需要先形成 Change 时可经过 Propose 再进入 Apply，无需逐次请求授权。
 
-#### Acceptance Case: 往返与跨 Change
+#### 往返与跨 Change
 
 仅授权 C 的 Propose 时可走 Propose → Explore → Propose，不能自动开工。授权 C 的 Apply 后，可走 Apply → Explore、Apply → Propose 或 Apply → Explore → Propose → Apply。未授权 Archive 时不归档，也不据此实施 D。
 
-#### Acceptance Case: 现有限制优先
+#### 现有限制优先
 
 用户一次授权 Propose 和 Apply，随后要求只看状态。Agent 只读报告，不继续实施。用户撤回后也不得按原计划推进。
 
-#### Acceptance Case: Candidate 等待确认
+#### Candidate 等待确认
 
 CLI 返回有效 review digest，Agent 请求用户确认该版本，不自行提升。
 
-#### Acceptance Case: 已表达偏好不重复询问
+#### 已表达偏好不重复询问
 
 用户已说“弹出让我处理就可以了”。设计验证页处理方式时，不再询问是否由用户人工处理，在下一次回复附依据呈现推导。
 
-#### Acceptance Case: 提问补足用户未见的信息
+#### 提问补足用户未见的信息
 
 Reviewer 发现配置文件为符号链接时 setup 判定失败，用户尚不知情。需要裁决时说明触发条件、实际结果和影响，用户无需再问“恢复路径是什么意思？”或“这个情况是十分巧合的吗？”。已告知且未变的内容不再重复。
 
-#### Acceptance Case: 实验后改变方案
+#### 实验后改变方案
 
 Apply 实验表明原定方案不可行，用户说“可以继续了”。Agent 先说明设计修改、请求裁决；批准前不修改依赖该决定的 Change 制品或继续相关实施。
 
-#### Acceptance Case: 用户加载 Apply 即开工
+#### 用户加载 Apply 即开工
 
 用户调用 `xirang-apply-change` 并给出 Change 名，没有另说“开始实现”。入口核对通过后直接落实至实施完成总结，不再询问是否开工。用户同时说“先看看状态”时只做只读检查并报告。
 
-#### Acceptance Case: 加载指导和提出选项不授予权限
+#### 加载指导和提出选项不授予权限
 
 Explore 中 Agent 为查规则读取 `xirang-apply-change`，当前阶段仍是 Explore，不开始实现。Snack 提出跳过独立审查直接交付的选项，用户未选择时不执行归档。
 
-#### Acceptance Case: 实验需要用户实时参与
+#### 实验需要用户实时参与
 
 用户须在 Chrome 中配置自动填充、观察窗口是否弹到屏幕，或告知何时先点登录按钮。主 Agent 自行执行实验，输出写入文件，只读并报告摘要。
 
-#### Acceptance Case: 修订后继续已有工作
+#### 修订后继续已有工作
 
 G1 的查询条件未变，G2 改了导出字段，G3 依赖这个字段。原有证据仍能证明 G1 时沿用其结果；修订 G2 的实现，重新验证受影响的导出及 G3 的读取。由另一位 Agent 接手时，主 Agent 说明已核实的进展、尚缺的验证和继续工作的范围。
 
-#### Acceptance Case: 评价与处置的责任
+#### 评价与处置的责任
 
 主 Agent 收到一份建议交付的整体评价，但另一份已请求的早审仍在进行。主 Agent 不宣布完成；晚到意见指出已改动过的导出路径时，对照当前提交核实后再决定如何处置。
 
-#### Acceptance Case: 项目配置尚无处置决定
+#### 项目配置尚无处置决定
 
 加载发现非法 `configVersion: 3`，用户未决定时，Agent 说明问题并询问，不直接删除。用户已指定清理当前仓库该键则按权限处理并复检，不重复询问，也不扩及其他项目。
 

@@ -35,34 +35,34 @@ definition: 差异概览与导航是 Xirang Diff Overlay 中帮助用户理解�
 
 目标无法定位时 SHALL 保持当前 View 边界与 mode。没有变化对象时 SHALL 不呈现空的变化列表，零计数分类 SHALL 不显示。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 系统 SHALL 通过以下验收案例验证本 Contract 的承诺。
 
-#### Acceptance Case: 区分语义实体与宿主节点
+#### 区分语义实体与宿主节点
 
 - diff 含一个 ADDED Element Declaration、两个 ADDED Sections、一个 ADDED Element Kind 和一个 MODIFIED Authored View
 - 分类计数分别为 Elements `+1`、Sections `+2`、Metamodel `+1`、Views `~1`
 - Sections 不重复计入 Elements
 
-#### Acceptance Case: 定位未在当前层呈现的节点
+#### 定位未在当前层呈现的节点
 
 - 用户点击列表中一个父 Element 属于当前 View 边界的变化节点，该节点尚未投影
 - Browser focus 切换到其父，待节点出现后在可用画布区域居中并高亮
 - 当前 Model、View Selection 与 mode 保持不变
 
-#### Acceptance Case: 目标在当前模式隐藏
+#### 目标在当前模式隐藏
 
 - 一个 REMOVED Element 不在 complete-with-diff 的目标投影中，其父已为当前 focus
 - 用户点击该条目时收到当前模式隐藏目标的说明
 - Browser 不切换至 diff-only
 
-#### Acceptance Case: 仅有 Section 变化
+#### 仅有 Section 变化
 
 - 一个宿主 Element 有两个 MODIFIED Sections，无 Declaration entry
 - 列表只出现该宿主一行，标明 Contract 变化及两个 Sections，并可打开详情
 
-#### Acceptance Case: 窄屏展开与筛选
+#### 窄屏展开与筛选
 
 - 窄屏打开一个有 9 条变化对象的非 baseline Model
 - 面板默认折叠，展开后可使用筛选；匹配结果按操作分组显示

@@ -89,90 +89,90 @@ hooks SHALL 沿用字段独立校验：空数组合法且无附加义务。confi
 
 `reassessment` 和 `optReassessment` 的诊断 SHALL 分别指明应改用 `correctionReview` 和 `optimizationReview`。即使已提供对应新键，旧键仍不兼容；不将旧值并入有效配置或把旧键误作缺省而提供相应的默认指导。保留其他独立字段及原配置文件。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 独立解析字段与 hooks
+#### 独立解析字段与 hooks
 
 schema 为 semantic-model、context 为 123、hooks["semantic-delta.before"] 为 ["Valid"]：返回 schema 和该点内容并对 context 告警。hooks["proposal.before"] 为 "not an array" 时不影响 semantic-delta；为 ["Valid rule",123,""] 时仅保留 Valid rule。
 
-#### Acceptance Case: 语言优先与规范标记
+#### 语言优先与规范标记
 
 proseLanguage: 中文 与 docLanguage: zh-CN 同时存在时使用中文；仅 docLanguage: zh-CN 时有效语言为 zh-CN。中文 prose 可写“生成 artifact 的 workflow 调用 propose”；普通英文说明不符合覆盖，canonical 标记及 `Key Acceptance Cases` 不翻译。
 
-#### Acceptance Case: Context 大小与原文
+#### Context 大小与原文
 
 1KB 及恰好 50KB 的 context 均保留；51KB 被省略并报告大小/限值。包含 Markdown、URL、<、>、&、引号及多行内容时，JSON 解码后内容相同。
 
-#### Acceptance Case: 背景复用与自行修改
+#### 背景复用与自行修改
 
 common 后进入 Explore 取得 context；切换 Apply 且背景未变、仍可用时复用，Git 扩展按需读取隔离配置。Agent 修改 context 后重新查询新值；外部修改不触发自动刷新。
 
-#### Acceptance Case: 制品点匹配与附加性
+#### 制品点匹配与附加性
 
 hooks["proposal.before"] 有 Rule 1、Rule 2 时，proposal 点完整保留两条，design 点不接收它们。proposal 点要求 rollback plan 时，与内置要求同时执行，不改变 design；没有内容的点不增加义务。
 
-#### Acceptance Case: 默认值与用户值
+#### 默认值与用户值
 
 新配置不含版本字段，默认分解、深度 2、Git 扩展及隔离 ask 有效；已有 worktree、自定义路径和注释保持。
 
-#### Acceptance Case: 分解路径解析
+#### 分解路径解析
 
 decomposition 为 .pi/skills/xirang-project-decomposition/SKILL.md 时原样保留项目根相对路径；为 /opt/methods/c4.md 或 C:\methods\c4.md 时按绝对路径保留；为 c4 时按项目根相对路径 c4 解析，不再映射到 .xirang/references/c4.md。
 
-#### Acceptance Case: 非法分解路径
+#### 非法分解路径
 
 decomposition 为含 .. 穿越的项目根相对路径时告警并省略，不隐式注入默认文件；缺失字段则使用默认文件。
 
-#### Acceptance Case: Git 混合默认与非法值
+#### Git 混合默认与非法值
 
 只配置 merge.strategy: ff-only 时保留 ff-only，分支保留值为 false，isolation 为 ask，commitGuide 未配置。rebase 或字符串 "true" 分别回退 no-ff、false；git.commitMessage.archive 被告警并省略，提示改用 git.commitGuide。git.commitGuide 为 `~/.codex/skills/git-commit-reasons/SKILL.md` 时按当前平台的用户主目录定位；所指文件不存在时 `--read` 告警并按未配置处理。
 
-#### Acceptance Case: 损坏与独立诊断
+#### 损坏与独立诊断
 
 可读的旧 stageRules 与不可读 decomposition 引用分别报错。YAML 解析或转换失败时只诊断 CONFIG_UNREADABLE 并附修复材料，不据显式值、别名或合并源推断引用，不改原件。
 
-#### Acceptance Case: 集合键转换提示与有效诊断
+#### 集合键转换提示与有效诊断
 
 `optimization` 下的复合键 `? [a, b]` 可成功转换，独立的 decomposition 引用缺失时，`config project` 保留有效字段，`config check` 报告退役字段和 `CONFIG_REFERENCE_UNREADABLE`；两者均不发出集合键转换提示。
 
-#### Acceptance Case: 忽略项边界
+#### 忽略项边界
 
 无版本号合法，仅 optimization 问题时 check 警告并退出 0，配置不变。
 
-#### Acceptance Case: 阶段 hook 隔离与交接
+#### 阶段 hook 隔离与交接
 
 hooks["explore.before"] 为 ["每次只讨论一个问题"]，hooks["apply.before"] 为 ["优先遵循本项目实现边界"]：Explore 仅取得前者，Apply 仅取得后者；Explore 中已确认的设计可交接，Explore 的执行规则不继续约束 Apply，内部 Optimizer 不自动继承 Apply 内容。
 
-#### Acceptance Case: 空点与非法点
+#### 空点与非法点
 
 hooks["explore.before"] 为 [] 时沿用内置指导；hooks["planner.before"] 为 ["自动规划"] 是未知点，普通读取告警并省略、check 退出 1；合法 apply 点仍保留；hooks["optimizer.before"] 为 ["保留回归测试"] 合法，只由 Optimizer 取得。数组 ["保留原文",123,""] 仅保留第一项并报告无效成员。
 
-#### Acceptance Case: 不兼容旧键
+#### 不兼容旧键
 
 stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作无配置，也不由 update 改写；Agent 按原意和权限修正后重新校验。
 
-#### Acceptance Case: 缺省与独立覆盖
+#### 缺省与独立覆盖
 
 项目只配置 `optimizationReview: docs/opt review.md`。加载保留该路径，`correctionReview` 仍为 `.xirang/references/quality/review-after-corrections.md`。修改普通修正策略不改变优化后指导。
 
-#### Acceptance Case: 两类复审路径跨平台
+#### 两类复审路径跨平台
 
 在 Windows 上 `C:\work space\rules\opt.md`、在 POSIX 上 `/work space/rules/opt.md` 均可按绝对路径读取。`rules/普通复审.md` 在两类平台均相对项目根；配置为 `rules\复审.md` 或 `../review.md` 的相对值时该字段被诊断并省略，不以默认文件顶替，另一合法字段保持。
 
-#### Acceptance Case: 读取与校验分离
+#### 读取与校验分离
 
 `correctionReview: stricter` 解析为项目根下的 `stricter`。文件缺失时有效路径查询仍给出该值；检查与读取该指导报告不可用。损坏 YAML 不推断两项复审引用。
 
-#### Acceptance Case: 不兼容字段与可用值并存
+#### 不兼容字段与可用值并存
 
 项目配置含 `configVersion: 3` 和合法的 `proseLanguage: 中文`。正常加载保留有效语言并告警，check 报错。两条诊断各自提示 Agent 主动询问尚未决定的处理方式；CLI 不交互、不删除该键。
 
-#### Acceptance Case: 非框架字段不产生指导路径
+#### 非框架字段不产生指导路径
 
 项目存在 `reach: docs/custom.md`，且没有已启用的同名扩展。按普通非框架字段处理；有效配置中没有该指导项或默认路径，路径不参与框架指导校验。其他有效选项仍可用，读取不改写配置。
 
-#### Acceptance Case: 旧复审配置与独立设置
+#### 旧复审配置与独立设置
 
 项目有 `reassessment: rules/strict.md` 和 `optimizationReview: rules/opt.md`。报告前者不兼容并指向 `correctionReview`，不以默认修正指导替代用户的严格策略。保留优化指导路径。改用 `correctionReview` 并移除旧键后，两项分别按原指定路径解析。

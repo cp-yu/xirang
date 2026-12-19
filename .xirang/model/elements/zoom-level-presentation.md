@@ -23,23 +23,23 @@ definition: 缩放分级呈现是 Visual Presentation 中按观察尺度调节�
 
 文字空间不足时 SHALL 以节点边界约束为准，不保证任意长度名称在任意缩放下完整可读；容器标题必要时 SHALL 以省略号截断。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 系统 SHALL 通过以下验收案例验证本 Contract 的承诺。
 
-#### Acceptance Case: 缩小查看全图
+#### 缩小查看全图
 
 - 一个节点具有名称与摘要，基础标题的屏幕字号低于 11px
 - 节点仅显示名称，字号在可用空间内尽量放大，不越过节点边框
 - 空闲关系标签隐藏
 
-#### Acceptance Case: 放大或交互查看细节
+#### 放大或交互查看细节
 
 - 用户放大至详情级
 - 节点显示名称与可用摘要
 - 总览级悬停、选中或激活某条关系时，该关系标签仍显示
 
-#### Acceptance Case: 极小缩放与长名称
+#### 极小缩放与长名称
 
 - **GIVEN** 一个长名称在目标 14px 屏幕字号下无法容纳于节点文本空间
 - **WHEN** 用户缩小画布

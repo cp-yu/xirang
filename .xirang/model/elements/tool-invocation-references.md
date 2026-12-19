@@ -25,22 +25,22 @@ common 按显式映射定位阶段 skill，阶段入口以已登记的 common �
 
 未登记的阶段标记、错误地附带参数的 `skill` 标记与普通文本 SHALL 原样保留。只按显式标记语法处理，不推测任意 Markdown 代码、转义或嵌套示例的作者意图。无精确工具语法时不虚构命令。生成内容可用不保证所有模型在所有客户端和会话中必然遵循。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 调用引用 SHALL 能定位实际安装的入口并保留动作和权限边界。
 
-#### Acceptance Case: 同一标记与未知阶段
+#### 同一标记与未知阶段
 
 Pi 上 `[[skill:explore]]` 显示 `/skill:xirang-explore`，Codex 显示 `$xirang-explore`，Claude Code 显示 `/xirang-explore`；OpenCode 提示具名 `xirang-explore` skill。`[[skill:explore-extra]]`、`[[skill:explore demo]]`、`[[invoke:archive-preview <change-name>]]` 与普通文本原样保留。
 
-#### Acceptance Case: 交付名与可见参数
+#### 交付名与可见参数
 
 工具原生调用标记 `[[invoke:archive <change-name>]]` 使用 `xirang-archive-change` 而非拼接名称，渲染后可见 `<change-name>`。同一工具上的 Apply 仅获实施授权，完成 demo 后末句中性提示 `xirang-archive-change` 与 `demo`，不自行归档。
 
-#### Acceptance Case: 返回探索不新增权限
+#### 返回探索不新增权限
 
 OpenCode 中用户已授权 demo 的 Propose。需判断设计可行性时返回 Explore，无须先请用户批准阶段切换；改变已确认设计前仍先取得批准。只授权 Explore 时，定位到 Propose 入口也不开始起草。
 
-#### Acceptance Case: 跨平台补齐依赖
+#### 跨平台补齐依赖
 
 Windows 与 POSIX 工具安装目录分隔符不同，直接进入 Apply 时均按对应元数据找到 common，补齐后继续 Apply，能从项目根读到同一份输出指导。

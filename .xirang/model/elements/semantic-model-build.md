@@ -344,14 +344,14 @@ Build SHALL 使用独立的 Build Record，按共享的写作与确认规则维�
 
 Build SHALL 对最终 Candidate 执行只读校验、独立审查和用户 digest 确认。有记录时在请求确认前和确认后调用提升前，以快照的精确文件名核对活动来源字节。缺失、不可读或不一致时停止，调和来源并按需重新复制、校验、审查和确认。用户或 Agent 修改了 Candidate、或 digest 改变时，原审阅和确认失效。无来源时核实记录决策，仍须校验、审查和确认。提升后核实 history 与来源清理结果，快照仅留在历史中。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 Build SHALL 以最终审阅版本和实际来源控制交接。
 
-#### Acceptance Case: 审批期间活动记录变化
+#### 审批期间活动记录变化
 
 独立审查通过后用户修改了活动来源。即使 Candidate 未变，Build 也须暂停确认或提升，调和新版本并重新审查和确认。
 
-#### Acceptance Case: 未完成快照
+#### 未完成快照
 
 已选定 Build Record，复制前中断。恢复时核对原始来源并完成安全复制，未带快照的预检 digest 不得用于此次交付。

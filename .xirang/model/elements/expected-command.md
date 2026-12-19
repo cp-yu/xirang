@@ -39,57 +39,57 @@ JSON 以当前原文与期望全文表达改动，不内嵌 diff 文本。文本
 
 Delta 记法、operation、identity 冲突、目标校验错误或正式模型损坏时 SHALL 非零退出，按所选模式提供诊断，不输出期望内容或索引。Change 不存在或非活动时同样失败并给出可用 Change。`--all` 与 identity 互斥。同时存在多种同名实体时在诊断的结构化字段中列出候选，要求 `<entity>:<identity>` 限定。当前与期望模型均无该对象时指出 identity，并给出存在的相近 identity。这些选择错误均非零退出，不返回其他对象的部分结果。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 按实际输入、操作与可观察结果验收。
 
-#### Acceptance Case: 空基准的首个 Change
+#### 空基准的首个 Change
 
 - 已 setup、正式模型没有语义内容，活动 Change 含根 Kind 与唯一根
 - 命令输出该 Change 的索引；按 identity 读取时给出期望内容，全部操作为 ADDED
 
-#### Acceptance Case: 无效 Change
+#### 无效 Change
 
 - Delta 中同一 identity 同时 ADDED 与 REMOVED
 - 非零退出，默认 stderr 报告冲突且 stdout 为空；JSON 的 diagnostics 报告冲突，不含目标数据
 
-#### Acceptance Case: 索引不含正文
+#### 索引不含正文
 
 - Change 修改 `authored-views` 的 definition，新增 `test-entity` 及其两个 Section，移除一条 Relationship
 - 索引列出 `authored-views` 的 Declaration MODIFIED（definition），`test-entity` ADDED 及 `+` 标记的两个 Section 标题，以及被移除 Relationship 的完整三元组；不出现任何 definition 或 Section 正文
 
-#### Acceptance Case: 空 Delta 的索引
+#### 空 Delta 的索引
 
 - Change 只有 `.delta-noop` 标记
 - 文本输出 `No change entries.`，`--json` 输出 `data.objects: []`，均以零退出，不输出计数
 
-#### Acceptance Case: MODIFIED Section 的 diff
+#### MODIFIED Section 的 diff
 
 - 某 Element 的 Business Logic 被修改一行，其余 Section 未改动
 - 输出中 Business Logic 标为 MODIFIED，仅该行以 `-`/`+` 成对出现，其余行只出现一次；其他 Section 给出全文并标明未改动
 
-#### Acceptance Case: 跨类型同名
+#### 跨类型同名
 
 - `test-references` 同时是 Element 与 Relationship Kind 的 identity
 - 只给 `test-references` 时报告歧义并列出 `element:test-references` 与 `relationship-kind:test-references`，非零退出
 
-#### Acceptance Case: 仅末尾空白改变的字段
+#### 仅末尾空白改变的字段
 
 - Change 只在某 Element 多行 definition 的末行、或某 Authored View title 末尾增加两个空格
 - 文本输出对该字段给出 `-` 当前行与 `+` 期望行，期望行保留两个末尾空格；JSON 中 `change` 的 `before` 与 `target` 中的期望值同样不同
 
-#### Acceptance Case: 只改 Section 的 Element
+#### 只改 Section 的 Element
 
 - Change 只修改 `cli` 的一个 Section，Declaration 不变
 - 索引中 `cli` 为 `MODIFIED`，文本写 `declaration: unchanged` 并以 `~` 列出该 Section；JSON 的 `change.declaration` 为空列表，`change.sections` 只含该 Section
 
-#### Acceptance Case: 导航不是变化
+#### 导航不是变化
 
 - Change 新增 `test-entity` 挂在 `cli` 下，并把 `cli` 的另一个子元素改挂到别处；`cli` 其余子元素未变
 - 读取 `cli` 时 `hierarchy.children` 列出期望中的全部子元素与被移出的子元素：`test-entity` 为 `membership: added`，被改挂的子元素为 `membership: removed`，其余为 `unchanged`；文本以 `(+)`、`(-)` 标出
 - 未变化的子元素不出现在 `change` 中
 
-#### Acceptance Case: --all 只列未改动 Section 的标题
+#### --all 只列未改动 Section 的标题
 
 - 某 Element 有 15 个 Section，Change 只修改其中 1 个
 - `--all --json` 中该 Element 的 `target.sections` 含 15 项，14 个未改动项为 `included: false` 且无正文，被修改项有期望全文，`change.sections` 中该项带 `before`

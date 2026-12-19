@@ -37,89 +37,89 @@ Promotion 在替换正式模型前 SHALL 创建不可变 `.xirang/history/builds
 
 已有活动 Candidate 时 SHALL 拒绝覆盖，状态提供继续或显式重启依据。校验不自动格式化、排序或重写；违反规范表示时报告来源、可靠位置、规则和期望表示。无效输入非零退出。提升重验失败或摘要不符均在正式写入前拒绝，同时可知的缺损和摘要不符均报告。备份失败不替换；暂存、替换或写后校验失败恢复原模型，保留活动 Candidate，清理不完整事务和历史。不使用历史替代运行时正式源。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 按实际输入、操作与可观察结果验收。
 
-#### Acceptance Case: 初始化 clean Candidate
+#### 初始化 clean Candidate
 
 - command 使用 clean starting point
 - 创建 candidate.yaml、build.md，以及 metamodel、elements、relationships、views 四个空分区。不预写任何 Kind、根 Element、占位定义、契约或其他语义对象
 - 不推断业务 Elements 或 Contracts，不修改 .xirang/model/
 
-#### Acceptance Case: 初始化 current Candidate
+#### 初始化 current Candidate
 
 - command 使用 current model starting point
 - SHALL 按四个逻辑分区从当前模型初始化，已有语义单元完整复制到 Candidate，不以缺少空分区目录为由拒绝
 - SHALL 保留 source bytes 和稳定 identities
 
-#### Acceptance Case: Active Candidate 已存在
+#### Active Candidate 已存在
 
 - `.xirang/candidate/` 已存在
 - initialization SHALL 失败且不得覆盖该 workspace
 - status SHALL 提供 resume 或显式 restart 指引
 
-#### Acceptance Case: Windows Candidate path
+#### Windows Candidate path
 
 - initialization 在 Windows 上运行
 - filesystem paths SHALL 使用 Node.js path APIs 构建
 - `candidate.yaml` SHALL 只保存 canonical project-relative path representation
 
-#### Acceptance Case: 从空白编写第一个根
+#### 从空白编写第一个根
 
 - 初始化不替用户决定项目语义；Candidate 可继续编写。
 - 用户选用 identity `usbipd-auto`、`parent: null`，自行声明合法根 Kind 并补齐模型。完整校验通过后可依既有确认门禁提升，不需要先删除或覆盖 `project.root`。
 
-#### Acceptance Case: Valid Candidate 生成 review digest
+#### Valid Candidate 生成 review digest
 
 - Candidate 具有一个 Project Root、合法 identity 与 containment、合法 kind policies、完整 required contracts、合法 Sections 与合法 semantic relations
 - Candidate 自有制品满足其 canonical encoding、newline、Unicode、ordering 与 frontmatter 规则；复制的 Record 满足其来源格式，所有文件遵守 path 与 no-symlink 规则
 - 校验默认 SHALL 返回 `valid` 与必要的 `reviewDigest`；--details SHALL 额外返回 deterministic inventory 与 formal comparison/diff。警告与错误默认写入 stderr，--json 时进入 `diagnostics`；无效 Candidate 非零退出且不得交付可用于提升的 digest
 - 对未变化 bytes 重复校验 SHALL 返回相同 digest
 
-#### Acceptance Case: Non-canonical Candidate 被拒绝
+#### Non-canonical Candidate 被拒绝
 
 - Candidate 自有制品违反 canonical representation rule
 - 校验 SHALL 返回包含 file、location、violated rule 与 expected representation 的 failure diagnostic
 - SHALL NOT 自动 format、reorder、normalize 或 rewrite Candidate
 
-#### Acceptance Case: Check 不修改文件
+#### Check 不修改文件
 
 - 校验成功或失败
 - Candidate、formal model 与 history 下的 bytes SHALL 保持不变
 
-#### Acceptance Case: 来源绑定 review digest
+#### 来源绑定 review digest
 
 - Windows 项目中，来源 `Design.md` 使用 CRLF，快照在 `records` 的直接子文件中保留同一名称和字节。改名或将 CRLF 改为 LF 后，即使内容仍有效也得到不同 digest。macOS 和 Linux 遵循相同规则。
 
-#### Acceptance Case: 拒绝多份或不安全的快照
+#### 拒绝多份或不安全的快照
 
 - `records` 下同时出现 `a.md` 与 `b.md`，或 `a.md` 是指向外部的符号链接，校验失败，不读取链接目标，不允许提升。
 
-#### Acceptance Case: 快照结构与 Candidate 不一致
+#### 快照结构与 Candidate 不一致
 
 - 快照结构确认 Element D 的 parent 为 X，Candidate 中为 Y
 - 校验逐项报告字段差异并失败。
 
-#### Acceptance Case: Digest 仍然有效
+#### Digest 仍然有效
 
 - supplied digest 与 valid Candidate snapshot 匹配
 - promotion SHALL 准备完整 formal target
 - SHALL 仅通过 atomic promotion transaction 继续
 
-#### Acceptance Case: 用户确认后 Candidate 发生变化
+#### 用户确认后 Candidate 发生变化
 
 - `build.md`、已确认设计来源快照或任一 Candidate 单元字节在 user confirmation 后发生变化
 - promotion SHALL 以 digest mismatch 失败
 - current formal source 与 active Candidate SHALL 保持不变
 
-#### Acceptance Case: Revalidation 失败
+#### Revalidation 失败
 
 - Candidate 在 promotion 时不再通过校验
 - promotion SHALL 在 formal writes 前失败
 - active Candidate SHALL 保留以便修复
 
-#### Acceptance Case: Promotion 成功
+#### Promotion 成功
 
 - digest 与 revalidation gates 通过
 - history SHALL 包含完整 previous formal source 与 project-relative promotion metadata
@@ -127,49 +127,49 @@ Promotion 在替换正式模型前 SHALL 创建不可变 `.xirang/history/builds
 - 写入后的正式模型校验 SHALL 通过
 - 只有所有前置步骤成功后才 SHALL 删除 active Candidate
 
-#### Acceptance Case: Backup 无法完成
+#### Backup 无法完成
 
 - 无法将完整 previous formal source 写入 history
 - promotion SHALL 在替换 formal source 前失败
 - SHALL NOT 留下 partial successful history entry
 
-#### Acceptance Case: Replacement 期间 promotion 失败
+#### Replacement 期间 promotion 失败
 
 - staging、directory replacement 或写入后校验失败
 - transaction SHALL 恢复 previous formal model
 - SHALL 保留 active Candidate
 - SHALL 删除 incomplete transaction/history state
 
-#### Acceptance Case: History 保留
+#### History 保留
 
 - promotion 重复成功
 - 息壤 SHALL 保留全部 build history entries，直到用户删除
 - formal readers SHALL NOT 将 history 用作 runtime fallback semantic source
 
-#### Acceptance Case: 来源只进入 history
+#### 来源只进入 history
 
 - 带确认记录来源的 Candidate 成功 promotion
 - history 下的 records 保留原名和精确字节，正式模型只有四个规范分区。
 
-#### Acceptance Case: 提升后清理一致的活动记录
+#### 提升后清理一致的活动记录
 
 - 活动 Build Record 与已提升快照字节完全一致
 - promotion 成功后删除该活动 Record。
 
-#### Acceptance Case: 活动记录在复制后变化
+#### 活动记录在复制后变化
 
 - 用户在复制后修订了活动 Build Record
 - promotion 成功但保留该 Record，并报告其与快照不同。
 
-#### Acceptance Case: 全部已审文件被删除
+#### 全部已审文件被删除
 
 - Candidate 目录仍在，仅留下 `candidate.yaml`
 - 使用旧摘要请求提升时，同时报告 digest 不符与 Candidate 不完整，不写入正式模型或历史。
 
-#### Acceptance Case: 详细比较与不可用原因
+#### 详细比较与不可用原因
 
 有效 Candidate 显式请求 --details，默认输出和 JSON 均交付 inventory 与实际 Formal 比较及差异，若无可比较基准则说明原因，不能用计数代替差异。改变比较来源而未改变 Candidate 字节，不改变摘要。
 
-#### Acceptance Case: 状态不代替校验
+#### 状态不代替校验
 
 活动 Candidate 文件齐全时 `candidate status --json` 为 `completeness.status: complete`、`validation: not-run` 与各分区计数，不列逐个文件；删除 `candidate.yaml` 后为 `incomplete` 并列出该文件。没有活动 Candidate 时 `candidate check` 只报一条 `NO_ACTIVE_CANDIDATE`。

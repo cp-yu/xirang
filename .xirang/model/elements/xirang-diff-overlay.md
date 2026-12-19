@@ -27,80 +27,80 @@ Web SHALL 在 Change 面板中按 `element-kind`、`relationship-kind`、`author
 
 baseline 或任何 Model 的 `complete` mode SHALL 不激活画布差异 overlay。定位目标在当前 mode 隐藏或超出 View 边界时 SHALL 报告原因，不切换 mode 或扩大 View 范围。文本过长时 SHALL 保持末尾内容可滚动访问，空计数分组 SHALL 不显示。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 系统 SHALL 通过以下验收案例验证本 Contract 的承诺。
 
-#### Acceptance Case: 呈现语义差异视觉表达：Change complete-with-diff
+#### 呈现语义差异视觉表达：Change complete-with-diff
 
 - 用户选择活动 Change 且 Mode 为 `complete-with-diff`
 - Browser 呈现 Change target projection
 - 可见节点与边以 outline 与 badge 标记其 operation
 
-#### Acceptance Case: 呈现语义差异视觉表达：Change diff-only
+#### 呈现语义差异视觉表达：Change diff-only
 
 - 用户选择活动 Change 且 Mode 为 `diff-only`
 - Browser 仅投影 changed elements、ancestors 与 relationship endpoints
 - 差异标记与 complete-with-diff 一致
 
-#### Acceptance Case: 呈现语义差异视觉表达：Candidate complete-with-diff
+#### 呈现语义差异视觉表达：Candidate complete-with-diff
 
 - 用户选择 `model=candidate&mode=complete-with-diff`
 - Browser 呈现 Candidate target projection 并叠加差异标记
 - 差异标记与 Change complete-with-diff 一致
 
-#### Acceptance Case: 呈现语义差异视觉表达：Candidate diff-only
+#### 呈现语义差异视觉表达：Candidate diff-only
 
 - 用户选择 `model=candidate&mode=diff-only`
 - Browser 仅投影 Candidate changed elements 与必要上下文
 - 差异标记与 Change diff-only 一致
 
-#### Acceptance Case: 呈现语义差异视觉表达：Candidate complete 不叠加 overlay
+#### 呈现语义差异视觉表达：Candidate complete 不叠加 overlay
 
 - 用户选择 `model=candidate` 且 Mode 为 `complete`
 - Browser 不叠加 outline、badge 或 dim 差异标记
 
-#### Acceptance Case: 呈现语义差异视觉表达：新增节点及两个 Sections
+#### 呈现语义差异视觉表达：新增节点及两个 Sections
 
 - 可见节点的 Declaration 为 ADDED，并有两个 ADDED Section entries
 - 节点具有绿色 dotted 描边、独立 `+` 徽章及 `+2` Section 徽章
 - 定位高亮后操作颜色保持绿色
 
-#### Acceptance Case: 呈现语义差异视觉表达：仅修改 Contract
+#### 呈现语义差异视觉表达：仅修改 Contract
 
 - 节点只有一个 MODIFIED Section entry，无 Declaration entry
 - 节点显示 `~1` Section 徽章，不显示 Declaration operation 徽章
 
-#### Acceptance Case: 呈现语义差异视觉表达：上下文与 removed ghost
+#### 呈现语义差异视觉表达：上下文与 removed ghost
 
 - diff-only 中同时存在未变化叶子节点和 REMOVED ghost
 - 主体不透明度分别为 58% 与 45%，计数及操作徽章保持不透明
 
-#### Acceptance Case: 折叠呈现 Metamodel 差异条目：Metamodel 条目较多时折叠
+#### 折叠呈现 Metamodel 差异条目：Metamodel 条目较多时折叠
 
 - 一个 Change 或 Candidate diff 的 Metamodel 差异条目总数超过 6
 - 面板按 `element-kind`、`relationship-kind`、`authored-view` 三个分组折叠为汇总行
 - 每个非空汇总行显示该组 ADDED、MODIFIED、REMOVED 条目计数（`+N ~N −N`）
 - 空分组不显示
 
-#### Acceptance Case: 折叠呈现 Metamodel 差异条目：展开分组查看条目
+#### 折叠呈现 Metamodel 差异条目：展开分组查看条目
 
 - 用户点击一个 Metamodel 汇总行
 - 面板就地展开该分组并平铺其全部条目
 - 点击任一条目打开该条目的 before/after diff
 
-#### Acceptance Case: 折叠呈现 Metamodel 差异条目：Metamodel 条目较少时平铺
+#### 折叠呈现 Metamodel 差异条目：Metamodel 条目较少时平铺
 
 - Metamodel 差异条目总数不超过 6
 - 面板直接平铺全部条目
 - 不显示分组汇总行
 
-#### Acceptance Case: 查看新增 Section 的合并 diff
+#### 查看新增 Section 的合并 diff
 
 - 用户在非 baseline Model 中查看一个 ADDED Section
 - Browser 呈现单个 diff，其 after 包含该 Section 正文与全部 Acceptance Case 文本
 
-#### Acceptance Case: 查看修改 Section 的合并 diff
+#### 查看修改 Section 的合并 diff
 
 - 用户在非 baseline Model 中查看一个 MODIFIED Section
 - Browser 呈现单个 diff，其 before 与 after 均包含该 Section 正文与全部 Acceptance Case 文本

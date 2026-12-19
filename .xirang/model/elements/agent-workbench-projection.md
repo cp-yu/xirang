@@ -51,51 +51,51 @@ common SHALL 由公共基础与主 Agent 部分组成：公共基础提供 Philo
 
 登记冲突 SHALL 在写入前指出来源。共享目录不得经链接写入；共享交付受阻时不发布依赖它的工作面。批次允许保留已成功的写入，工具级失败分别报告；所需替代内容未就绪时保留仍有用的旧指导。重跑以实际状态补齐。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 统一固定工作面
+#### 统一固定工作面
 
 对同一工具配置执行 setup/update，得到 common 和六个精确 skill 名称，包括 xirang-apply-change、xirang-archive-change；支持内部 Agent 的工具另有三个角色，入口均可解析。
 
-#### Acceptance Case: 工具变换与用户文件
+#### 工具变换与用户文件
 
 同输入及工具定义生成同内容；匹配变换不影响其他工具。目录中同名非受管用户文件保持原样，自定义 decomposition 值不变。
 
-#### Acceptance Case: Reference 唯一与按需加载
+#### Reference 唯一与按需加载
 
 普通读取配置直接使用 common；用户要求修改时加载项目根 edit reference。各工具均定位同一个可读 reference，不产生目录内副本。
 
-#### Acceptance Case: 独立文件限值
+#### 独立文件限值
 
 skill 为 20,000 个字符，reference 为一行 12,500 个字符时均通过；在该 reference 末尾再加一个字符，只报告 reference 超限 1 个字符，不把两文件相加。
 
-#### Acceptance Case: 变体分组
+#### 变体分组
 
 Explore 的 default/claude/codex 均为 20,341 个字符时合并报告，超限 341 个字符；Propose 的 claude/codex 为 20,404、default 为 20,380 个字符时分别报告超限 404 与 380 个字符。
 
-#### Acceptance Case: 不支持内部 Agent 的工具
+#### 不支持内部 Agent 的工具
 
 工具只支持 skills：仍交付公共和阶段指导，Build 可通过 Candidate 编写、校验、确认与提升推进。
 
-#### Acceptance Case: 跨平台 hook 读取指令
+#### 跨平台 hook 读取指令
 
 Windows 与 POSIX 的工具目录分隔符不同，但六个阶段的 `.before` 均有内容时，生成的六个阶段入口各自读取本阶段的点；工作面按平台路径 API 定位，用户自定义未登记文件不受修改。
 
-#### Acceptance Case: 公共基础内联到内部角色
+#### 公共基础内联到内部角色
 
 对支持内部 Agent 的工具执行 setup/update：xirang-reviewer 与 xirang-optimizer 制品包含与 common 公共基础相同的规则内容，不含加载 xirang-common 的指令，也不含阶段路由或用户权限与回合推进；修改公共基础源后 update，common 与两个角色制品同步变化。Experimenter 制品不含公共基础。
 
-#### Acceptance Case: 读取命令构成可达入口
+#### 读取命令构成可达入口
 
 修正指导能通过 `--read correctionReview` 取得默认文件。若优化步骤误用同一字段，虽然两份文件都已安装，优化后复审指导仍不可达，验证须报告缺口。项目单独指定两份其他文件后执行 update，路径与文件保留，各入口读到自己的内容。
 
-#### Acceptance Case: 同一工作面刷新
+#### 同一工作面刷新
 
 用户选择的工具上已有受管的 Apply、Reviewer 和 Optimizer。刷新后从实施、处置和优化分别能取得相应指导，角色交付格式与 CLI 一致，现行工作面不依赖受管旧指导。用户设置的角色模型、同目录未登记的参考文件不变。
 
-#### Acceptance Case: 全工具与独立交付
+#### 全工具与独立交付
 
 Windows 与 POSIX 上对全部支持工具依次安装、普通更新、强制更新。每次共享规划、登记校验与内容同步各一次，不随刷新工具数增长。项目内实际入口与各工具登记完全一致，无已退役入口；外部空 `CODEX_HOME` 仍为空。每个 skill 和适用角色分别可取得其依赖，完整集合无孤立指导，工具内无副本。
 

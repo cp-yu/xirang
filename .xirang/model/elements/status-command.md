@@ -31,22 +31,22 @@ status SHALL 只读展示活动 Change 的制品、两组顶层任务、绑定�
 
 未选目标且无活动 Change 时 SHALL 以 0 返回有效空查询，文本明确无活动 Change，不带创建指令或成功回执，JSON 的 data 为 {"changes":[]}。已有活动 Change 但未选时非零退出，诊断报告缺少必需的 --change 及可选项；显式不存在时报 Change '<name>' not found 并非零退出；JSON 失败以 success 为 false 和 diagnostics 表达，不冒充空查询。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 以Status Command 的实际输入与结果判定。
 
-#### Acceptance Case: 双组分开
+#### 双组分开
 
 G1 完成且子项已跳过，G2 待办；R1 完成，R2 整项合法跳过。文本和 JSON 两组按总、完成、跳过、待办分别为 2/1/0/1、2/1/1/0，goals 的 `pendingIds` 为 ["G2"]，跳过项列出 R2 及理由，不列正文；`implementation.status` 为 `in-progress`。
 
-#### Acceptance Case: 空与错误
+#### 空与错误
 
 无活动 Change 的空查询不是空 stdout；显式 --change missing 仍失败。
 
-#### Acceptance Case: 独立选项
+#### 独立选项
 
 Quality 损坏，绑定 r.md。默认 `quality.status` 为 `unreadable` 并附诊断。--no-quality 时 `quality.status` 为 `skipped`，仍显示 r.md 和两组进度，无质量诊断；再加 --no-records 才省略清单。
 
-#### Acceptance Case: 待办修正不被目标完成遮蔽
+#### 待办修正不被目标完成遮蔽
 
 G1、G2 均已完成，R1 未勾选。`implementation.status` 为 `in-progress`，corrections 的 `pendingIds` 为 ["R1"]；文本在 implementation 下写明 1 项待办修正 R1，不呈现为已完成。

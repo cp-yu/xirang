@@ -49,30 +49,30 @@ definition: 配置管理是息壤对项目配置和全局工具配置的统一�
 | 可选字段缺失 | 展示默认行为或无附加要求，无错误时退出 0 |
 | 文件含不兼容的历史配置 | 按格式错误报告，不改写、不采用旧键或猜测对应有效值 |
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 发现并使用项目配置
+#### 发现并使用项目配置
 
 setup 后，提示含配置路径及 config、config project、config check 三个入口；YAML 有字段说明与可选注释示例，`hooks["tasks.before"]` 的作用限于 tasks.md。
 
-#### Acceptance Case: 现行模板
+#### 现行模板
 
 新项目无 configVersion，读取与检查不要求版本；setup、update 不将旧键变成新键。
 
-#### Acceptance Case: 严格检查与普通读取
+#### 严格检查与普通读取
 
 未知嵌套字段与合法语言配置同时存在：普通读取仍返回合法语言；check 报具体未知字段并退出 1，文件不变。仅有 optimization 输入问题时退出 0 并警告。
 
-#### Acceptance Case: 缺失与双扩展名
+#### 缺失与双扩展名
 
 配置缺失时 check 说明位置并退出 1，update 不重建；两种扩展名同时存在时只使用 .yaml 并列出 .yml 未采用。
 
-#### Acceptance Case: 阶段与制品要求分离
+#### 阶段与制品要求分离
 
 只为 hooks["explore.before"] 配置讨论方法时，Explore 使用它，Propose/Apply 不作为自己的阶段规则执行；hooks["design.before"] 继续仅约束 design 制品，check 说明两个点的作用范围。
 
-#### Acceptance Case: 作用域独立
+#### 作用域独立
 
 仅配置 `correctionReview` 要求每次修正均复审，`optimizationReview` 仍采用默认值。另在 `reviewer.before` 要求逐项核查时，该要求只在对应角色生效，不成为新的复审触发条件。说明、有效查询和检查区分各自作用范围；项目设置不改变另一项目。

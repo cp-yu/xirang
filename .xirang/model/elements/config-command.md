@@ -90,102 +90,102 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 
 检查、查询和说明 SHALL NOT 创建、修改、恢复或修理项目配置。全局 edit 创建全局文件不改变 setup 独占项目配置创建的边界。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 非项目目录查看说明
+#### 非项目目录查看说明
 
 未 setup 的目录运行 config，能看到字段、默认值、范围与三个入口，磁盘不产生项目配置。
 
-#### Acceptance Case: 项目组合查询
+#### 项目组合查询
 
 --select proseLanguage --select hooks.proposal.before 只返回有效语言和 proposal 点内容，不返回 semantic-delta 点内容。修改语言后再次查询，返回新值。
 
-#### Acceptance Case: Semantic Delta 点贯通
+#### Semantic Delta 点贯通
 
 hooks["semantic-delta.before"] 为 ["保持完整目标内容"] 且 hooks["proposal.before"] 为 ["说明动机"] 时，`config project --select hooks.semantic-delta.before --json` 仅在 `data.hooks["semantic-delta.before"]` 返回 ["保持完整目标内容"]；check 不把 semantic-delta.before 判为未知点；`--artifact semantic-delta` 非零退出。
 
-#### Acceptance Case: 有效空查询与拼写错误
+#### 有效空查询与拼写错误
 
 合法可选字段未配置时返回空映射且退出 0，JSON 的 data 为 {}；拼错选择路径时非零退出并给出具体诊断，不冒充空结果。
 
-#### Acceptance Case: 项目配置错误交由用户决定
+#### 项目配置错误交由用户决定
 
 项目配置含非法值时，check 退出 1，错误指明文件、字段、原因并指导 Agent 询问用户如何处理，文件字节不变。用户已经决定后按授权修正并复检。
 
-#### Acceptance Case: 独立问题聚合
+#### 独立问题聚合
 
 git.isolaton 与 hooks["unknown.before"] 同时存在：两项均被定位，check 退出 1，原文件不变。
 
-#### Acceptance Case: 警告与可选缺失
+#### 警告与可选缺失
 
 其他配置合法且含 optimization 时，check 警告列出节点、有效值不包含它、退出 0；未配置 context 不产生背景义务。
 
-#### Acceptance Case: 双扩展名与引用
+#### 双扩展名与引用
 
 同时有 .yaml/.yml 时只检查 .yaml，并在首行与 `file.unusedFiles` 列出 .yml 未采用；活动配置引用不存在文件时报具体路径并退出 1，不修改配置。
 
-#### Acceptance Case: 全局类型与保护
+#### 全局类型与保护
 
 set featureFlags.newFlag true 保存布尔并默认成功静默；set someFutureKey 123 默认拒绝，--allow-unknown 可保存数字；该选项不能保存 propose.smartRouting 或 optimization，也不能接受非法 featureFlags 值。
 
-#### Acceptance Case: 全局读取与编辑
+#### 全局读取与编辑
 
 默认 get 不存在键时退出 1 且 stdout 空；unset 不存在键退出 0 且文件不变。配置 EDITOR 且全局文件缺失时默认 edit 可创建全局默认文件，不创建项目配置。
 
-#### Acceptance Case: hook 点路径
+#### hook 点路径
 
 配置 hooks 的 explore.before、apply.before 与 design.before：--select hooks.explore.before 只返回 Explore 内容；--select hooks.apply.before --select hooks.design.before 同时保留两点，不交付 Explore 内容。合法未配置的 hooks.snack.before 是空查询，hooks.planner.before 为非法选择路径而报错，hooks.reviewer.before 为合法选择路径，check 对非法配置键也报告错误。
 
-#### Acceptance Case: 读取提交说明指导
+#### 读取提交说明指导
 
 git.commitGuide 为 `~/.codex/skills/git-commit-reasons/SKILL.md` 且文件存在：`config project --read git.commitGuide` 首行输出 `# git.commitGuide: ~/.codex/skills/git-commit-reasons/SKILL.md`，随后输出全文，退出 0。文件被删除后：stderr 告警，stdout 为空，退出 0；未配置时 stdout 为空，退出 0。
 
-#### Acceptance Case: 读取指导文件全文
+#### 读取指导文件全文
 
 decomposition 未配置且默认文件存在：`config project --read decomposition` 首行输出 `# decomposition: .xirang/references/model/decomposition.md`，随后输出该文件全文，退出 0。decomposition 为 docs/method.md 而文件不存在：非零退出，诊断含 docs/method.md、来源字段 decomposition，以及告知用户、停止依赖它的工作、不改用其他指导的要求。decomposition 为 c4 且项目根下没有 c4：诊断另提示该字段不再接受裸名称、需改用路径。缺省时删除默认分解文件后 `--read decomposition` 非零退出并提示运行 `xirang update`。
 
-#### Acceptance Case: 扩展名限定同名字段
+#### 扩展名限定同名字段
 
 扩展 A 和 B 各有 `Demo` 字段。`A.Demo: quick` 与 `B.Demo: strict` 应在完整投影同时呈现，分别选择时只返回对应扩展的值；交换启用顺序，归属与值保持一致。单选 `git.isolation` 或与 `B.Demo` 以任意顺序一起选择，内置隔离策略均不被遮蔽。
 
-#### Acceptance Case: 完整扩展名与嵌套字段
+#### 完整扩展名与嵌套字段
 
 声明扩展名 `acme.quality` 时校验失败。启用扩展 `acme` 并配置 `quality.mode: strict` 后，`--select acme.quality.mode` 返回 `{"acme":{"quality":{"mode":"strict"}}}`。
 
-#### Acceptance Case: 分别读取复审指导
+#### 分别读取复审指导
 
 未配置两项覆盖时，`config project --read correctionReview` 首行为 `# correctionReview: .xirang/references/quality/review-after-corrections.md`，随后为该文件全文。`--read optimizationReview` 单独返回 `# optimizationReview: .xirang/references/quality/review-after-optimization.md` 及对应全文。两项分别与 `--select` 或 `--json` 混用均拒绝。
 
-#### Acceptance Case: 不可读不代用
+#### 不可读不代用
 
 普通修正指导指定 `docs/review.md` 但不存在，优化后复审默认文件也被删除。`config check` 分别报告两项 `CONFIG_REFERENCE_UNREADABLE` 和路径，退出 1。读取各自指导均非零退出，要求告知用户并停止依赖该项的工作，不代用其他策略；默认文件缺失另提示 `xirang update`。`--select decomposition` 仍返回可用路径。
 
-#### Acceptance Case: 配置仍使用已撤销的点
+#### 配置仍使用已撤销的点
 
 项目 `hooks` 同时含 `seal.before` 与 `apply.after`。`config check` 报告前者为未知点并退出 1，保留配置原件；后者仍可按合法点单独读取。
 
-#### Acceptance Case: 终端上不执行待确认操作
+#### 终端上不执行待确认操作
 
 配置了 EDITOR 但全局文件尚不存在时，`config edit --json` 不创建文件、不启动编辑器。已有配置时 `config reset --all --json` 不读人工输入、不改变文件。两者非零退出且给出原因和下一步。
 
-#### Acceptance Case: 不支持的指导字段
+#### 不支持的指导字段
 
 未启用同名扩展的项目中，`reach` 不出现在框架字段说明、模板或有效配置。`config project --read reach` 与其他不受支持的读取参数一样非零退出，列出支持字段。`--select reach` 按非法选择路径处理。配置中保留 `reach: docs/custom.md` 时，`config check` 按普通未知字段报错并退出 1，不检查该路径指向的文件；配置原件与独立复审指导均不受影响。
 
-#### Acceptance Case: 独立冲突与读取范围
+#### 独立冲突与读取范围
 
 两个启用目录均声明 `A`，另有合法的 `B`，配置含 `A.Demo: quick`、`B.Demo: strict`。仅选 `git.isolation` 不打开声明；完整投影不含 A，保留 B 的 strict，显式选择 `A.Demo` 非零退出。再使两个其他声明不可读且 B 引用的两个知识文件缺失，check 同时报出 A 的两处引用、两个声明路径与两个知识文件，配置原件不变。
 
-#### Acceptance Case: 回退值可见且诊断限于所选字段
+#### 回退值可见且诊断限于所选字段
 
 配置中 `git.isolation: maybe` 非法，另有与之无关的未知字段 `apply.x`。`config project --select git.isolation` 给出 `isolation: ask`，stderr 为 `CONFIG_VALUE_INVALID` warning 并说明使用默认值 ask，JSON 诊断 `affects` 为 ["git.isolation"]，stdout 末尾提示该警告影响 git.isolation；`apply.x` 只计入一条 info，指向 `xirang config check`。`config project --select proseLanguage` 不输出 git.isolation 的 warning，只有一条指出 2 个其他配置问题的 info。
 
-#### Acceptance Case: 检查结论前置且不重复
+#### 检查结论前置且不重复
 
 同一配置运行 `config check --json`：`data.valid` 为 false，`git.isolation` 只在 `fields` 中出现一次，`source` 为 `fallback`；不含与 `fields` 重复的有效值映射或与诊断重复的警告列表。YAML 无法解析时 `fields` 为 [] 且 `checkable` 为 false。
 
-#### Acceptance Case: 旧键不能导致读取默认策略
+#### 旧键不能导致读取默认策略
 
 配置中只有 `optReassessment: rules/opt.md` 时，`config project --read optimizationReview` 非零退出，指明旧键和新键，不输出默认策略；`config check` 报错。即使又写入 `optimizationReview`，旧键仍须处理。以旧名调用 `--select` 或 `--read` 均失败。

@@ -37,30 +37,30 @@ architecture.outline.definitionDepth SHALL 为非负整数，默认 2，共享�
 
 非法 definitionDepth 的普通读取 SHALL 告警并回退 2，check 报错误；其他合法配置可用。指导不可用、状态已变或正文丢失时须重新取得，不能用静态复用绕过适用门禁。受管同步只更新明确对象，不覆盖用户专用指导。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 项目与工具建立
+#### 项目与工具建立
 
 用户只选择工具即可建立配置和对应工作面，不产生正式模型，所有公共/阶段入口可达。
 
-#### Acceptance Case: 自然语言与直接入口
+#### 自然语言与直接入口
 
 只加载 common 后说“探索一下这个需求”时进入 Explore；直接加载 Explore 时补齐 common，已选阶段不变。
 
-#### Acceptance Case: 默认深度与覆盖
+#### 默认深度与覆盖
 
 配置 definitionDepth 为 4 时有效查询和未被参数覆盖的 Definitions 使用 4；缺失默认 2，非法值普通读取回退 2 且 check 报错，命令覆盖不改配置。
 
-#### Acceptance Case: 内容保护
+#### 内容保护
 
 已有配置含自定义方法、注释和排版，刷新工具工作面不改原文件，不能解析时同样保留。
 
-#### Acceptance Case: 跨平台受管交付
+#### 跨平台受管交付
 
 Windows、macOS、Linux 同步后，语义写作/Design Record/default refinement 引用指向可读同版本指导，用户文件不被覆盖。
 
-#### Acceptance Case: 阶段指导贯通
+#### 阶段指导贯通
 
 项目关闭所有扩展，只配置 hooks["explore.before"]：update 后Explore 与 Apply 入口各有自己的读取指令，Apply 读取结果为空且不沿用 Explore 内容，配置查询与 check 显示正确作用范围。

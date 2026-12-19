@@ -9,15 +9,15 @@ definition: 业务行为建模指导帮助作者在具体业务情境下表达�
 
 ## Specification
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 业务承诺 SHALL 按实际行为识别，保留用户允许的自由。
 
-#### Acceptance Case: 项目根承载业务
+#### 项目根承载业务
 
 AirwayManagementDevice 只有 `project.root`，project Kind 未标注格式。为输入消抖、脉冲及启停编写 Contract 前读取业务指导；无需为此另设 Kind、标题或子级，保留 `parent: null` 和 `root: true`。将来精化时仍保留根层承诺。
 
-#### Acceptance Case: 允许的竞争结果
+#### 允许的竞争结果
 
 两人同时抢最后一件，若只要求至多一人成功，不指定谁赢；若要求先到先得，必须能判断先后。支付限时 15 分钟、14 分 59 秒付款而通知在 15 分 01 秒到达时，若依据不足以确定以哪一时点为准，应提出该问题而不擅定订单结果。
 

@@ -27,26 +27,26 @@ JSON 的 `data.changes` 各项为 `{name, title, valid, status, goals, correctio
 
 活动列表为空 SHALL 显示 No active changes found.；缺 changes 目录退出 1 并指引 setup。缺 tasks.md 仍列该 Change；格式错误明确诊断，不能按缺文件处理。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 以List Command 的实际输入与结果判定。
 
-#### Acceptance Case: 目标进度和质量分离
+#### 目标进度和质量分离
 
 G1 完成、G2 合法跳过、有待办 R1：goals 为总数 2、完成 1、跳过 1、待办 0，corrections 待办 1；`status` 为 `in-progress`，不显示完成或 resolved；无 Quality 时 `quality` 为 `absent`。
 
-#### Acceptance Case: 仅归档
+#### 仅归档
 
 只有 archive/ 时列表为空；缺 tasks.md 的活动项仍显示 No tasks。
 
-#### Acceptance Case: 仅有修正
+#### 仅有修正
 
 声明 `## Goals: none` 后只列待办 R1。goals 各项均为零，corrections 待办 1，`status` 为 `in-progress`；R1 完成后为 `no-goals`。
 
-#### Acceptance Case: 仅有实施基线
+#### 仅有实施基线
 
 有合法基线且尚无独立评价，`list --json` 报 `quality: present`。导入评价、实施 HEAD 前进后仍为 `present`。记录损坏时报告具体问题。
 
-#### Acceptance Case: 改动对象数与日期
+#### 改动对象数与日期
 
 某 Change 修改一个 Element 的声明与两个 Section，并移除一条 Relationship：`changedObjects` 为 2，与 `show` 的 `counts.objects` 相同。最后修改时间早于 30 天时，文本日期仍为 `YYYY-MM-DD`。`--sort size` 非零退出。

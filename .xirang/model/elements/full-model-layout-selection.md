@@ -32,27 +32,27 @@ Full Model 布局择优 SHALL 仅为 Full Model 的 Semantic Model、Candidate �
 
 任一安全条件失败时 SHALL 记录含 view identity 与原因的 warning 并使用普通布局；收益或边长条件不满足时 SHALL 使用普通布局并记录 debug 原因。若普通布局本身失败，SHALL 沿用既有结构化错误与 retry 行为。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 系统 SHALL 通过以下验收案例验证本 Contract 的承诺。
 
-#### Acceptance Case: 折行改善全图可读性
+#### 折行改善全图可读性
 
 - 折行安全检查通过，fit zoom 从 0.14 升至 0.18，边长为普通布局的 0.8 倍
 - Browser 使用折行布局，输出中不包含 invisible 约束边
 
-#### Acceptance Case: 达到择优边界
+#### 达到择优边界
 
 - 折行安全检查通过，fit zoom 恰为普通布局的 1.05 倍，边长恰为 1.5 倍
 - Browser 使用折行布局
 
-#### Acceptance Case: 折行收益不足或路由不安全
+#### 折行收益不足或路由不安全
 
 - fit zoom 提升不足 5%、边长超出 1.5 倍、Graphviz routing 告警、丢边、路径点不足或子节点越界中的任一条件成立
 - Browser 使用普通布局；安全失败产生 warning，正常择优淘汰产生 debug
 - 带 compound endpoint edges 的两个候选均不执行 `unflatten`
 
-#### Acceptance Case: 普通布局失败
+#### 普通布局失败
 
 - **GIVEN** 折行被淘汰且普通布局也无法完成
 - **WHEN** Browser 请求该 projection

@@ -62,58 +62,58 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 | `candidate promote` 或 `archive` 失败、被拒或只返回既有归档位置 | 输出不含追加指导（`guidance`） |
 | 放弃归档成功 | 输出含 `archive.after` 内容并注明模式为 abandon，由注入内容决定是否执行 |
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下案例 SHALL 验证登记位置、合并顺序与来源，并区分主动读取和仅随新状态转换成功送达的内容。
 
-#### Acceptance Case: 固定生成读取指令
+#### 固定生成读取指令
 
 项目 `hooks` 只有 `explore.before`、`propose.before`、`apply.before`、`reviewer.before` 与 `apply.after`，`extensions` 为空：update 后 Explore、Propose、Apply 入口与 Reviewer 角色说明各出现一行读取指令，返回探索入口也生成 explore.before 的读取指令，修订使用 Propose 入口；`apply/output.md` 在完成条件和总结之间只有一条 `apply.after` 读取指令；其余显式读取位置同样有各自的指令，读取未配置的点返回空。
 
-#### Acceptance Case: 扩展先于项目内容
+#### 扩展先于项目内容
 
 `extensions: [git]`，项目 `hooks["apply.before"]` 为 ["先读实现边界"]：`xirang hooks --read apply.before` 先输出 `**Additional guidance from \`git\`:**` 及 Git 扩展的隔离内容，再输出 `**Additional guidance from \`project hooks\`:**` 与「先读实现边界」。
 
-#### Acceptance Case: 完成后内容只随成功输出
+#### 完成后内容只随成功输出
 
 `hooks["archive.after"]` 有交付说明。归档被拒绝或只返回旧位置时没有 `guidance`；新归档成功才在 `guidance` 中交付该说明，`data` 注明实际模式。Candidate 提升失败时不交付 `build.after`。
 
-#### Acceptance Case: 内容变化无需 update
+#### 内容变化无需 update
 
 `opt.before` 从空变为有内容、改写、再清空，全程不运行 update：同一条读取指令依次返回新增内容、新措辞和空输出。
 
-#### Acceptance Case: 未启用的扩展也可验证
+#### 未启用的扩展也可验证
 
 项目未启用 `./demo`。指定该目录检查成功且不启用它，JSON 的 `data.checked` 只含 demo；删除其声明的两个知识文件后再检查，非零退出并同时指出两个路径。不带参数则不检查这个未启用的目录。
 
-#### Acceptance Case: 未知点
+#### 未知点
 
 `xirang hooks --read review.before`：非零退出，诊断列出有效 hook 点，其中包含 `apply.self-review.before`。
 
-#### Acceptance Case: 自查指导只在指定关口生效
+#### 自查指导只在指定关口生效
 
 Explore 可在自查时要求子 Agent 执行具体检查，Propose 可追加项目特有的检查；Apply 可在送审前要求 exploratory-tester 从用户入口做端到端探索，或要求完整 typecheck 和 lint。这些规则不成为其他阶段的入口要求。
 
-#### Acceptance Case: 主动读取实施完成指导
+#### 主动读取实施完成指导
 
 `apply.after` 配置反思要求。目标都已勾选但早审尚未收回，或关键证据仍缺时，不执行完成指导。实施完成后即使没有 OPT、尚未授权归档，也由主 Agent 在总结前按登记点读取并遵循。提前预览只取得内容，导入评价不返回这一点。
 
-#### Acceptance Case: 同一入口覆盖不同审查
+#### 同一入口覆盖不同审查
 
 提前局部、分组、单独的整体综合及修正或 OPT 后的复审，每次委派都在 `quality/review.md` 自查前取得 `apply.self-review.before`。进入优化步骤时在 `quality/optimization.md` 取得 `opt.before`，仅受托的 Optimizer 读取 `optimizer.before`。
 
-#### Acceptance Case: 未知点与保留字段
+#### 未知点与保留字段
 
 `hooks --read seal.before` 非零退出，列出的合法点不含该名。第三方扩展声明 `name: optimizationReview` 或使用已退役的 `optReassessment` 作为名称时均报告与框架配置根键冲突；不把项目复审路径当成扩展设置。
 
-#### Acceptance Case: 启用集合与单独检查
+#### 启用集合与单独检查
 
 `./one` 和 `./two` 均合法声明 `name: demo`，各有不同的 `apply.before`，项目也有该点内容。两种启用顺序下，无参数 `extensions check` 均失败并指出 `demo` 和两处引用；读取该点失败且 stdout 为空。指定 `./one` 单独检查通过。改为两次引用 `./one` 仍报重复，指出列表中两个位置。
 
-#### Acceptance Case: 同一内置身份的两种路径
+#### 同一内置身份的两种路径
 
 Windows 上同时启用 `git` 和指向项目 `.xirang\extensions\git` 的绝对路径，和 POSIX 上使用相应路径一样，报重复 `git`。单独检查该目录，若声明名被改为 `demo`，则报内置身份不符而非加载为项目扩展。
 
-#### Acceptance Case: 按来源拆分读取结果
+#### 按来源拆分读取结果
 
 `extensions: [git]`，项目 `hooks["apply.before"]` 为 ["先读实现边界"]。`xirang hooks --read apply.before --json` 的 `data.sections` 依次为 `{source: "git", kind: "extension"}` 与 `{source: "project hooks", kind: "inline", content: "先读实现边界"}`。`xirang hooks` 中 `apply.before` 的 additions 为 git 与 project hooks，`design.before` 写明仅有内置指导。

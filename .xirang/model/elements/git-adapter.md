@@ -50,22 +50,22 @@ Git 扩展 SHALL 只承担代码如何隔离和交付的策略：Apply 前选择
 | commitGuide 不可读 | squash 时使用 `git commit -C <归档提交>` |
 | 进行中的旧 Change 只有 `.apply-isolation.json` | 视为没有隔离记录，归档后不合并，由用户手动处理 |
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下案例 SHALL 验证隔离时机、归档后按策略交付，以及无隔离或放弃时不做 Git 操作。
 
-#### Acceptance Case: branch 隔离后 no-ff 交付
+#### branch 隔离后 no-ff 交付
 
 `git.isolation: branch`，从 `main` 进入 Apply：准备阶段通过后创建 `<change-name>` 分支并写 `.git-isolation.json`（`method: "branch"`、`originalBranch: main`），随后才记录基线。归档后在 `main` 上以 no-ff 合并，合并说明为一行并引用归档提交哈希；`deleteAfterArchive: false` 时分支保留，报告写明。
 
-#### Acceptance Case: worktree 交付并清理
+#### worktree 交付并清理
 
 worktree 隔离、`deleteAfterArchive: true`、no-ff：归档后确认 `sourceRoot` 在 `originalBranch`，一次串联完成合并、`git worktree remove` 与 `git branch -d`；报告 worktree 与分支均已删除。
 
-#### Acceptance Case: squash 没有可读 guide
+#### squash 没有可读 guide
 
 squash 策略、`git.commitGuide` 指向不存在的文件：合并后以 `git commit -C <归档提交>` 提交；`deleteAfterArchive: true` 时仍保留分支并说明原因。
 
-#### Acceptance Case: 当前分支与放弃
+#### 当前分支与放弃
 
 当前分支隔离（无 `.git-isolation.json`）交付后，或任一隔离方式下放弃归档后：不执行任何 Git 合并、清理或分支操作。

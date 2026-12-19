@@ -31,26 +31,26 @@ setup/update SHALL 交付固定六阶段 skills：propose、explore、apply、ar
 
 登记冲突 SHALL 在写入前报告。共享交付受阻不得继续依赖它的刷新；逐工具失败须区分实际成功与失败，不能提前清理仍需保留的旧指导。解除阻碍后重跑可补齐受管内容。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
-#### Acceptance Case: 首次与已有项目
+#### 首次与已有项目
 
 新项目 setup 创建配置、changes/references 和所选工作面，不创建正式模型；已有项目再次 setup 保留模型及用户配置，不推断项目 Elements 或 Contracts。
 
-#### Acceptance Case: 非交互与跨平台
+#### 非交互与跨平台
 
 无 prompts 环境显式传 supported --tools 可完成初始化；无效工具值失败。Windows/POSIX 的逻辑目录与生成内容一致。
 
-#### Acceptance Case: 重复刷新
+#### 重复刷新
 
 含旧规则的 .yml 在重复 update 后字节不变，不生成 .yaml，不自动转换旧规则。
 
-#### Acceptance Case: 缺失配置与重复更新
+#### 缺失配置与重复更新
 
 删除配置后 update 不创建文件；已有配置成功更新后再次 update 无重复清理或无意义成功回执。
 
-#### Acceptance Case: 非活动工作区确认
+#### 非活动工作区确认
 
 支持迁移的 workspace 在用户确认后完整进入 history 且 manifest 记录原路径；用户拒绝时命令失败、原目录完整不变。

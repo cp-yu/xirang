@@ -25,22 +25,22 @@ Quality SHALL 仅通过 CLI 原子维护每个 Change 的单一 Git 跟踪文件
 
 保留历史归档和既有忽略规则，不读写、迁移或清理 `.quality-state.json`、`.quality-log.jsonl`、`.quality-lock` 或 `.quality-evidence/`。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 以下场景 SHALL 以正式文件内容和可读历史为准。
 
-#### Acceptance Case: 分组意见与重试
+#### 分组意见与重试
 
 同一提交的委派 1、2 逆序交付，导入后两条原文均在。重复导入 1 的同一 JSON，历史仍为两条。只改对象键顺序结果相同，改动一句建议则报冲突，文件保持原字节。另一次委派 3 交付与 1 相同的评价，导入后共三条。
 
-#### Acceptance Case: 互斥保护
+#### 互斥保护
 
 Windows 和 POSIX 各有两个写入者竞争，成功操作不丢失。冲突方重读后仍可追加独立有效意见，原子替换失败不留下半条意见。
 
-#### Acceptance Case: 文件交付后中断
+#### 文件交付后中断
 
 委派 4 写完 `opinion.json`，首次导入写入失败。Quality 未出现该条，原文件仍可重试。导入成功后丢失 Exchange，历史仍有完整评价和受审提交。
 
-#### Acceptance Case: 旧活动记录
+#### 旧活动记录
 
 活动 Change 的 `.quality.json` 为版本 7，只有实施基线或已有审查意见。读取或尝试写入均报告 `UNSUPPORTED_QUALITY_VERSION`，不转换、不重置，原件逐字节不变。版本 6 同样不支持。没有记录的新 Change 建立基线时写入版本 8。历史归档不受影响。

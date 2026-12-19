@@ -39,10 +39,10 @@ definition: 从 Project Root 开始、按项目需要逐层精化的项目抽象
 
 模型按项目需要逐层精化，层级语义不预设固定层数上限，也不保证极端深度下的可用性。满足适用 Metamodel 约束的正常多层结构 SHALL 通过 containment validation；层级查询按请求范围完整返回父子关系和各 Element 的深度。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 多层结构的校验与查询 SHALL 保持一致。
 
-#### Acceptance Case: 多层精化合法
+#### 多层精化合法
 
 模型使用正常多层 single-parent nesting 且满足全部可选 Metamodel constraints，containment validation SHALL 通过。`xirang arch outline --format json` SHALL 按先序返回各 Element 的 `parent` 与 `depth`，由先序位置与 `parent` 确定子元素，不重复列出 `children`；`xirang arch snapshot` SHALL 在相同层级上完整展开各层 Element 的 Definition，文本以缩进呈现嵌套树。

@@ -63,227 +63,227 @@ Web SHALL 对有效 identity 的缺失 Contract 作为无 Contract 处理；load
 
 目标 Contract 存在而指定标题不存在时，Web SHALL 打开目标正文并提示未找到定位位置。链接不带 fragment 时不要求标题定位。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
 系统 SHALL 通过以下案例验证 Contract 投递、正文阅读和引用导航的可观察结果。
 
-#### Acceptance Case: 通过 Contract 接口加载 Element Contract：加载 Semantic Model Contract
+#### 通过 Contract 接口加载 Element Contract：加载 Semantic Model Contract
 
 - 用户在 Full Model 中打开一个 Element 的 Contract tab
 - Browser 不提供 `source` 参数并返回 Semantic Model 中的 `XirangContractContent`
 
-#### Acceptance Case: 通过 Contract 接口加载 Element Contract：加载活动 Change Contract
+#### 通过 Contract 接口加载 Element Contract：加载活动 Change Contract
 
 - 用户在 Model Selection 为活动 Change 时打开一个 Element Contract
 - loader 携带 `source=change:<change-name>` 并呈现目标模型中的 Contract、diff 与 diagnostics
 
-#### Acceptance Case: 通过 Contract 接口加载 Element Contract：加载 Candidate Contract
+#### 通过 Contract 接口加载 Element Contract：加载 Candidate Contract
 
 - 用户在 Model Selection 为 Candidate 时打开一个 Element Contract
 - loader 携带 `source=candidate` 并呈现 active Candidate target 中的 Contract、diff 与 diagnostics
 
-#### Acceptance Case: 通过 Contract 接口加载 Element Contract：Contract 不存在
+#### 通过 Contract 接口加载 Element Contract：Contract 不存在
 
 - endpoint 对有效 project、element 与可选 source 返回 Contract not found
 - loader 将该结果表示为无 Contract，而不是未处理异常
 
-#### Acceptance Case: 通过 Contract 接口加载 Element Contract：Contract state 与当前选择一致
+#### 通过 Contract 接口加载 Element Contract：Contract state 与当前选择一致
 
 - Contract tab 呈现
 - Contract state 对应当前选中的 Element 与 View source，且仅反映最新加载请求的结果
 
-#### Acceptance Case: 通过 Contract 接口加载 Element Contract：新请求替代旧请求
+#### 通过 Contract 接口加载 Element Contract：新请求替代旧请求
 
 - 用户在前一个 Contract request 完成前切换 Element 或 Model Selection
 - Browser 取消或忽略旧请求，且旧结果不得覆盖当前 Contract state
 
-#### Acceptance Case: 通过 Contract 接口加载 Element Contract：使用 Contract selectors
+#### 通过 Contract 接口加载 Element Contract：使用 Contract selectors
 
 - 自动化测试或 Browser integration 定位 Contract tab 与内容
 - UI 暴露 `data-xirang-contracts` 与 `data-xirang-contract-content` selectors
 
-#### Acceptance Case: 条件式 Contracts tab 显示：Element 无 Contract 时隐藏 tab
+#### 条件式 Contracts tab 显示：Element 无 Contract 时隐藏 tab
 
 - 当前选中 Element 的 projection 中不存在 Contract
 - 详情 SHALL NOT 显示 `Contracts` tab
 - 其他详情 tabs SHALL 保持可用
 
-#### Acceptance Case: 条件式 Contracts tab 显示：Element 有 Contract 时显示 tab
+#### 条件式 Contracts tab 显示：Element 有 Contract 时显示 tab
 
 - 当前选中 Element 的 projection 中存在其单一 Contract
 - 详情 SHALL 显示 `Contracts` tab
 - SHALL 使用该 Element 的稳定 identity 关联内容
 
-#### Acceptance Case: Contract 异步加载状态：加载中状态
+#### Contract 异步加载状态：加载中状态
 
 - Contract 正在从加载器读取
 - 内容区 SHALL 显示加载指示器
 - SHALL NOT 显示过期内容
 
-#### Acceptance Case: Contract 异步加载状态：加载成功
+#### Contract 异步加载状态：加载成功
 
 - Contract 成功加载
 - 内容区 SHALL 渲染完整 Contract 内容
 - SHALL 显示宿主 Element identity
 
-#### Acceptance Case: Contract 异步加载状态：加载失败
+#### Contract 异步加载状态：加载失败
 
 - Contract 加载失败（网络错误、权限错误或不可读）
 - 内容区 SHALL 显示错误消息与 Element identity
 - SHALL NOT 关闭详情弹窗其他 tabs
 
-#### Acceptance Case: Contract 异步加载状态：切换 Element 清除旧状态
+#### Contract 异步加载状态：切换 Element 清除旧状态
 
 - 用户从 Element A 切换到 B，或 source 变化使当前 selection 不再适用
 - SHALL 清除 A 的 Contract state
 - SHALL NOT 短暂显示 A 的内容
 - 旧请求 SHALL 被取消或忽略，不得覆盖当前 state
 
-#### Acceptance Case: Contract 异步加载状态：单一 Contract 加载
+#### Contract 异步加载状态：单一 Contract 加载
 
 - 用户打开 `Contracts` 标签且宿主 Element 携带单一 Contract
 - SHALL 显示该 Contract 的完整 Markdown 与宿主 Element identity
 - SHALL NOT 显示 Contract selector
 
-#### Acceptance Case: Contract 异步加载状态：单一 Contract 缺失
+#### Contract 异步加载状态：单一 Contract 缺失
 
 - identity 索引无法定位对应 Element 单元或其正文无 Contract
 - SHALL 在内容区显示 identity 与错误
 - SHALL NOT 关闭 element details
 
-#### Acceptance Case: 桌面与移动视口兼容：桌面视口
+#### 桌面与移动视口兼容：桌面视口
 
 - 在桌面浏览器中打开 Element 详情
 - 详情弹窗 SHALL 不溢出视口
 - 长 Contract 内容 SHALL 可垂直滚动
 
-#### Acceptance Case: 桌面与移动视口兼容：移动视口
+#### 桌面与移动视口兼容：移动视口
 
 - 在移动设备视口中打开 Element 详情
 - 弹窗 SHALL 位于视口边界内
 - tabs 与 Contract 内容 SHALL 位于弹窗边界内且无重叠
 - 长 Contract 内容 SHALL 可垂直滚动
 
-#### Acceptance Case: 安全渲染 Contract Markdown：支持标准 Markdown 元素
+#### 安全渲染 Contract Markdown：支持标准 Markdown 元素
 
 - 渲染 Contract Markdown
 - 系统 SHALL 支持标题、段落、列表、表格、代码块与链接
 - SHALL 正确显示嵌套列表与多级标题
 
-#### Acceptance Case: 安全渲染 Contract Markdown：禁止危险内容
+#### 安全渲染 Contract Markdown：禁止危险内容
 
 - Contract 内容包含 `<script>` 标签或事件处理属性
 - 系统 SHALL 清理或转义这些内容
 - SHALL NOT 执行任何 JavaScript
 
-#### Acceptance Case: Contract 内容只读展示：无编辑交互
+#### Contract 内容只读展示：无编辑交互
 
 - 用户查看 Contract 内容
 - 系统 SHALL NOT 提供文本编辑框或保存按钮
 - 用户 SHALL NOT 能在浏览器中直接修改 Contract
 
-#### Acceptance Case: 按需安全读取 Contract 单元：Identity 授权校验
+#### 按需安全读取 Contract 单元：Identity 授权校验
 
 - browser 请求某 Element 的 Contract 内容
 - request SHALL 携带当前 model project identity 与稳定 Element identity
 - server SHALL 以 identity 为 key 从 manifest 查找对应内容
 
-#### Acceptance Case: 按需安全读取 Contract 单元：路径类输入不触达文件系统
+#### 按需安全读取 Contract 单元：路径类输入不触达文件系统
 
 - 请求携带 absolute、包含 `..`、包含 backslash、非 `.md` 或 symlink 逃逸类路径输入
 - 该输入仅作为 identity lookup miss 处理
 - SHALL NOT 作为路径读取任何文件
 
-#### Acceptance Case: 按需安全读取 Contract 单元：路径授权校验
+#### 按需安全读取 Contract 单元：路径授权校验
 
 - 请求的 identity 不在 manifest 中
 - server SHALL 拒绝读取
 - SHALL NOT 仅凭路径存在授权
 
-#### Acceptance Case: 按需安全读取 Contract 单元：符号链接逃逸
+#### 按需安全读取 Contract 单元：符号链接逃逸
 
 - `.xirang/model/` 下存在指向目录外的 symlink
 - 请求不会因该 symlink 触达目录外文件
 - 读取仅发生在本端 manifest 构建阶段对受管单元目录
 
-#### Acceptance Case: 按需安全读取 Contract 单元：Manifest 预载 Contract 内容
+#### 按需安全读取 Contract 单元：Manifest 预载 Contract 内容
 
 - manifest 构建
 - SHALL 将全部 Element Contract 内容序列化进 manifest
 - Browser 启动时获取该 manifest
 - 标签可见性由 manifest contracts map 决定，无需按请求读取未打开的单元
 
-#### Acceptance Case: Contract source 热更新：打开的 Contract 被修改
+#### Contract source 热更新：打开的 Contract 被修改
 
 - 当前 Element 的 Contract source 变化且缓存重建成功
 - Browser 失效旧 Contract state 并呈现新内容
 - 旧 request 不得覆盖最新 selection
 
-#### Acceptance Case: Contract source 热更新：source 无效
+#### Contract source 热更新：source 无效
 
 - 修改后的 source 导致完整缓存生成失败
 - Browser 保留 last-known-good projection
 - 显示新 source 的 diagnostics，不显示半更新 Contract
 
-#### Acceptance Case: 正文证据链接打开目标 Contract
+#### 正文证据链接打开目标 Contract
 
 - 当前网页为 `/view/full-model/?view=scenario`，`linux-driver-example` 的正文包含 `[ftape 驱动迁移案例](ftape-linux-timing.md)`，对应源文件与目标单元可由索引定位。
 - 用户点击该引用。
 - SHALL 打开 identity 为 `ftape-linux-timing` 的 Contracts，不访问 `/view/full-model/ftape-linux-timing.md`，不显示 `The diagram full-model does not exist or contains errors`。
 
-#### Acceptance Case: 文件名与 identity 不同
+#### 文件名与 identity 不同
 
 - `elements/analysis.md` 引用 `research/driver-case.md`，后者声明 identity 为 `ftape-linux-timing`。
 - 点击引用 SHALL 打开 `ftape-linux-timing` 的 Contracts，不把 `driver-case` 当作 identity；两个源文件字节保持不变。
 
-#### Acceptance Case: 跨 View 阅读
+#### 跨 View 阅读
 
 - 当前 Authored View 不含证据 Element，但当前所选模型包含该 Element 及其 Contract。
 - 点击正文引用 SHALL 打开目标 Contracts，Model、View、Mode、focus、图形视口保持原值。
 
-#### Acceptance Case: Change 的混合来源
+#### Change 的混合来源
 
 - Change 的目标 Contract 同时包含继承 Section 与 MODIFIED Section，两者来自不同目录，均使用 `evidence.md` 引用，各自来源目录中的受管目标单元声明不同 identity，且都存在于目标模型。
 - 两处引用 SHALL 各自打开对应 identity 的目标模型正文，不因合成 Contract 而解析到同一文件；Acceptance Case 内的引用使用其宿主 Section 的来源。
 
-#### Acceptance Case: 三种 Model Selection 的正文隔离
+#### 三种 Model Selection 的正文隔离
 
 - Semantic Model、Candidate 和活动 Change 的同一目标 identity 具有不同 Contract 内容。
 - 分别在三种 Model Selection 中点击有效引用，SHALL 展示对应模型的目标正文，保持该 Model Selection，不回退到其他模型的内容。
 
-#### Acceptance Case: 标题与缺失标题
+#### 标题与缺失标题
 
 - 链接 `evidence.md#时间依据` 的目标 Contract 存在“时间依据”标题。
 - 点击后 SHALL 打开该 Contract 并定位对应标题；等价的 URL 编码 fragment SHALL 指向同一标题。
 - 若目标 Contract 存在而该标题缺失，SHALL 打开正文并提示未找到定位位置。
 
-#### Acceptance Case: 当前正文与重复标题
+#### 当前正文与重复标题
 
 - 当前正文有两个同名“时间依据”标题。
 - 两个标题 SHALL 具有确定且不同的定位标识，仅 fragment 引用 SHALL 定位当前正文中相应标题，不请求一个空文件路径。
 
-#### Acceptance Case: 无法定位引用目标
+#### 无法定位引用目标
 
 - 当前正文引用不存在的本地单元、当前目标模型中已移除的 Element，或无 Contract 的 Element。
 - 点击 SHALL 在正文附近显示“无法定位引用目标”，保留当前页面和正文，不进入图形错误路由。
 
-#### Acceptance Case: Windows 与 POSIX 源路径
+#### Windows 与 POSIX 源路径
 
 - Windows 项目的源单元位置为 `C:\work\demo\.xirang\model\elements\analysis.md`，正文引用 `research/driver-case.md`，对应目标声明 identity 为 `ftape-linux-timing`。
 - Windows 上 SHALL 按本机路径规则定位该单元并打开 `ftape-linux-timing` 的 Contracts。
 - 同样的受管相对目录与 Markdown 引用在 macOS/Linux 项目中 SHALL 定位同一声明 identity；不得把 URL 的 `/` 错当成 Windows 源文件路径不匹配。
 
-#### Acceptance Case: 外部链接与受控查找
+#### 外部链接与受控查找
 
 - 正文含外部 `https://example.com/research` 和指向受管索引外文件的相对文档引用。
 - 外部链接 SHALL 保留正常网页链接行为；索引外引用 SHALL 显示无法定位提示，不触发任意文件读取。
 
-#### Acceptance Case: 定位请求不覆盖后续选择
+#### 定位请求不覆盖后续选择
 
 - 用户点击带锚点的 A 引用后，在 A 加载完成前打开 B 或切换 Model Selection。
 - A 的较晚响应和定位动作 SHALL 不覆盖后续正文或滚动位置。
 
-#### Acceptance Case: 文件改名后的链接映射刷新
+#### 文件改名后的链接映射刷新
 
 - 一个索引内文件位置改变而 identity 与 Contract 语义不变，且引用的解析结果因此发生变化。
 - 刷新成功后 SHALL 使用新的链接映射，旧解析结果和受旧展示版本约束的请求不得恢复旧目标。
