@@ -169,7 +169,7 @@ it('delivers manifest YAML warnings through diagnostics without suppressing vali
   await fs.writeFile(manifest, 'name: !vendor Demo\nhooks: {"apply.before": body.md}\n');
   await fs.writeFile(path.join(dir, 'body.md'), 'Additional guidance');
   await fs.writeFile(path.join(root, 'guide.md'), 'Guidance');
-  await configure(['one'], { Demo: { setting: true }, decomposition: 'guide.md', reassessment: 'guide.md', optReassessment: 'guide.md' });
+  await configure(['one'], { Demo: { setting: true }, decomposition: 'guide.md', correctionReview: 'guide.md', optimizationReview: 'guide.md' });
 
   const expected = expect.objectContaining({ code: 'EXTENSION_MANIFEST_WARNING', level: 'warning',
     scope: { kind: 'extension', ref: 'Demo', file: manifest, line: 1 }, message: expect.stringContaining('!vendor'),
@@ -381,7 +381,7 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
 });
 
 it('rejects reserved roots, dotted names and a separate namespace at the declaration', async () => {
-  for (const name of ['reassessment', 'optReassessment', 'git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review', 'apply', 'toString']) {
+  for (const name of ['correctionReview', 'optimizationReview', 'reassessment', 'optReassessment', 'git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review', 'apply', 'toString']) {
     const dir = await declare('one', name);
     expect(() => readExtensionManifest(root, dir, () => {})).toThrow(`reserved configuration prefix '${name.split('.')[0]}'`);
   }

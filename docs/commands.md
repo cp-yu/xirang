@@ -59,16 +59,16 @@ Separates `containment`, `relationships` and `referencedBy`. Depth bounds descen
 xirang arch query <identities...> [--contract] [--json]
 ```
 
-Reads complete Declarations for explicit stable identities, with complete owned Contracts only when `--contract` is present. `contract` distinguishes `required`, `present`, `sectionCount` and `included`. If a requested Element lacks a required Contract, the query returns its Declaration with a warning, `present: false` and `sectionCount: 0`. `arch validate` still reports the missing Contract as an error. The command is atomic for a batch: an unknown identity fails the whole request. LikeC4 FQNs are derived generation artifacts and never address the persistent source; use `xirang arch search` to find identities first.
+Reads complete Declarations for explicit stable identities, with complete owned Contracts only when `--contract` is present. `contract` distinguishes `required`, `present`, `sectionCount` and `included`. If a requested Element lacks a required Contract, the query returns its Declaration with a warning, `present: false` and `sectionCount: 0`. `arch check` still reports the missing Contract as an error. The command is atomic for a batch: an unknown identity fails the whole request. LikeC4 FQNs are derived generation artifacts and never address the persistent source; use `xirang arch search` to find identities first.
 
-### Validate
+### Check
 
 ```bash
-xirang arch validate [--json]
-xirang arch validate --change <name> [--json]
+xirang arch check [--json]
+xirang arch check --change <name> [--json]
 ```
 
-Validates the formal Semantic Model under `.xirang/model/`, or the Expected Semantic Model of an active change with `--change`. JSON reports `scope`, `valid` and error/warning counts. Use `xirang validate --change <name> --preview` to include workflow checks and computed changes.
+Checks the formal Semantic Model under `.xirang/model/`, or the Expected Semantic Model of an active change with `--change`. JSON reports `scope`, `valid` and error/warning counts. Use `xirang check --change <name> --preview` to include workflow checks and computed changes.
 
 ### Plan a removal
 
@@ -93,8 +93,8 @@ xirang candidate init --from current
 xirang candidate init --from clean
 xirang candidate init --from-path <path>
 xirang candidate status [--details] [--json]
-xirang candidate validate [--details] [--json]
+xirang candidate check [--details] [--json]
 xirang candidate promote --digest <reviewDigest>
 ```
 
-Build authors the Semantic Model in one isolated Candidate. Status reports completeness without validation. Use `validate --details` for inventory and the Formal comparison. Validation is read-only, and promotion requires the exact digest confirmed by the user.
+Build authors the Semantic Model in one isolated Candidate. Status reports completeness without running checks. Use `candidate check --details` for inventory and the Formal comparison. The check is read-only, and promotion requires the exact digest confirmed by the user.

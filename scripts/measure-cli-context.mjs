@@ -25,6 +25,7 @@ async function fixture(legacy) {
   await writeFile(path.join(root, 'patch.json'), JSON.stringify({ entries: { upsert: [{ ...entries[1], content: entries[1].content + '\nA newly confirmed exception preserves the original scope.' }] } }));
 }
 async function measure(tree, legacy) {
+  const check = legacy ? 'validate' : 'check';
   await fixture(legacy);
   const steps = [];
   async function cli(group, args) {
@@ -43,7 +44,7 @@ async function measure(tree, legacy) {
   }
   await cli('single-config', legacy ? ['config', 'project', '--json'] : ['config', 'project', '--select', 'proseLanguage', '--select', 'git.isolation', '--json']);
   await cli('single-query', ['arch', 'query', 'root', '--contract', '--json']);
-  await cli('single-validation', ['validate', '--change', 'sample', '--json']);
+  await cli('single-validation', [check, '--change', 'sample', '--json']);
   await cli('propose', ['status', '--change', 'sample', '--json']);
   await load('propose', '.pi/skills/xirang-propose/SKILL.md');
   if (legacy) {
@@ -57,7 +58,7 @@ async function measure(tree, legacy) {
     }
     await load('propose', '.xirang/references/propose/closing.md');
   }
-  await cli('propose', ['validate', '--change', 'sample', ...(legacy ? [] : ['--preview']), '--json']);
+  await cli('propose', [check, '--change', 'sample', ...(legacy ? [] : ['--preview']), '--json']);
   await load('apply', '.pi/skills/xirang-apply-change/SKILL.md');
   if (legacy) await load('apply', '.xirang/references/xirang-apply-step-1-preparation.md');
   await cli('apply', ['status', '--change', 'sample', '--json']);
@@ -79,7 +80,7 @@ async function measure(tree, legacy) {
   await cli('record', ['record', 'show', id, '--entry', 'E2', '--json']);
   await cli('record', ['record', 'update', id, '--from', path.join(root, 'patch.json'), ...(legacy ? ['--source-version', shown.result.sourceVersion] : []), '--json']);
   await cli('candidate', ['candidate', 'init', '--from', 'current']);
-  await cli('candidate', ['candidate', 'validate', '--json']);
+  await cli('candidate', ['candidate', check, '--json']);
   const groups = {};
   for (const step of steps) {
     const group = groups[step.group] ??= { calls: 0, stdout: 0, stderr: 0, reads: 0, total: 0 };

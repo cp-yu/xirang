@@ -42,7 +42,7 @@ describe('CompletionCommand', () => {
       .option('--json', 'Output as JSON');
 
     mockProgram
-      .command('validate [item-name]')
+      .command('check [item-name]')
       .description('Validate items')
       .option('--strict', 'Strict mode');
 

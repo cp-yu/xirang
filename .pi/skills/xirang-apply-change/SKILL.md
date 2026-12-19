@@ -9,13 +9,13 @@ metadata:
   generatedBy: "0.3.1"
 ---
 
-Implement the agreed solution and verify that it achieves the improvement goals in `proposal.md`.
+Implement the agreed solution and assess the improvements in `proposal.md` against the requirements and the user's intent. You are responsible for test analysis, design, implementation, execution and maintenance.
 
 Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
 Follow the output of `xirang hooks --read apply.before`.
 
-When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
+Before working on or evaluating a Change's implementation, including its supporting evidence, read project-root file `.xirang/references/implementation/coding.md`.
 
 For workflow-managed artifact writes, load the matching `.xirang/references/artifacts/<id>.md` only when needed, reading Definition before Guidance and Template. Do not copy guidance, configuration or reasoning into artifacts.
 

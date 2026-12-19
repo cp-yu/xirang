@@ -15,8 +15,6 @@ Reconcile the Change Plan and Semantic Delta with the user's intent, the current
 
 {{business-specification-standard-root}}
 
-{{test-quality-entry}}
-
 {{semantic-authoring-entry}}
 
 {{decomposition-entry}}

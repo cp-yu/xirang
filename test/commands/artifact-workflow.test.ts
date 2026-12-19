@@ -284,18 +284,18 @@ change: ${name}
       const baseline = { checkoutRoot: tempDir, branchName: 'main', baseCommit: commit };
       const subject = 'Imported review subject';
       await fs.writeFile(path.join(dir, '.quality.json'), JSON.stringify({
-        schemaVersion: 7, changeId: name, baseline,
+        schemaVersion: 8, changeId: name, baseline,
         reviews: [{ context: { assignmentId: 1, role: 'review', change: name,
           changeInstanceId: '22222222-2222-4222-8222-222222222222', projectRoot: tempDir, checkoutRoot: tempDir, baseline, commit,
-          assignment: { reviewKind: 'reassessment', subject, basis: 'Review basis.' },
-        }, opinion: { reassessment: { subject, assessment: 'Assessment body.', recommendation: 'Recommendation body.' } } }],
+          assignment: { reviewKind: 'follow-up', subject, basis: 'Review basis.' },
+        }, opinion: { followUp: { subject, conclusion: 'Assessment body.', recommendation: 'Recommendation body.' } } }],
         opt: { disposition: 'not_performed', reason: 'User declined optimization.' },
       }));
 
       const result = await status(name);
       expect(result.formation.status).toBe('blocked');
       expect(result.quality).toMatchObject({ status: 'present',
-        reviews: [{ assignmentId: 1, reviewKind: 'reassessment', subject, commit }],
+        reviews: [{ assignmentId: 1, reviewKind: 'follow-up', subject, commit }],
         opt: { disposition: 'not-performed', reason: 'User declined optimization.' },
       });
       const text = await runCLI(['status', '--change', name], { cwd: tempDir });

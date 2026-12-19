@@ -36,7 +36,7 @@ describe('xirang-build workflow', () => {
     }
     expect(build.instructions).toContain('.xirang/candidate/build.md');
     expect(authoring).toContain('.xirang/candidate/{metamodel,elements,relationships,views}/');
-    expect(review).toContain('xirang candidate validate --details');
+    expect(review).toContain('xirang candidate check --details');
     expect(promotion).toContain('xirang candidate promote --digest <reviewDigest>');
     for (const surface of [review, promotion]) expect(surface).toContain('records/<filename>');
   });

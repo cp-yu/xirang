@@ -112,7 +112,7 @@ describe('Semantic Model validation integration', () => {
   it('validates the Semantic Model and Contracts in one change target through the CLI', async () => {
     await writeChange('cli-change', { 'elements/payment.run.md': addOperation('payment.run', 'payments') });
 
-    const result = await runCLI(['arch', 'validate', '--change', 'cli-change', '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--change', 'cli-change', '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
@@ -122,8 +122,8 @@ describe('Semantic Model validation integration', () => {
   });
 
   it('reports the Formal conclusion in JSON and stays silent on a clean text invocation', async () => {
-    expect(await runCLI(['arch', 'validate'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
-    const result = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
       success: true, data: { scope: { model: 'formal' }, valid: true, counts: { errors: 0, warnings: 0 } },
@@ -132,7 +132,7 @@ describe('Semantic Model validation integration', () => {
 
   it('returns the invalid Expected conclusion alongside the offending identity', async () => {
     await writeChange('cli-broken', { 'elements/payment.run.md': addOperation('payment.run', 'ghost') });
-    const result = await runCLI(['arch', 'validate', '--change', 'cli-broken', '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--change', 'cli-broken', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { success, data, diagnostics } = JSON.parse(result.stdout);
     expect(success).toBe(false);
@@ -148,10 +148,10 @@ describe('Semantic Model validation integration', () => {
     const closing = edge('settlements', 'payments');
     const relationships = [edge('payments', 'project.root'), edge('project.root', 'settlements')];
     await writeProjectModel(root, { relationshipKinds: [{ identity: kind }], relationships });
-    expect(await runCLI(['arch', 'validate'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
 
     await writeChange('cycle', { [file]: 'relationships:\n  - operation: ADDED\n    source: settlements\n    kind: precedes\n    target: payments\n' });
-    const expected = await runCLI(['arch', 'validate', '--change', 'cycle', '--json'], { cwd: root });
+    const expected = await runCLI(['arch', 'check', '--change', 'cycle', '--json'], { cwd: root });
     expect(expected.exitCode).toBe(1);
     expect(JSON.parse(expected.stdout)).toMatchObject({
       data: { scope: { model: 'expected', change: 'cycle' }, valid: false },
@@ -159,7 +159,7 @@ describe('Semantic Model validation integration', () => {
     });
 
     await writeProjectModel(root, { relationships: [...relationships, closing] });
-    const formal = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    const formal = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(formal.exitCode).toBe(1);
     expect(JSON.parse(formal.stdout)).toMatchObject({
       data: { scope: { model: 'formal' }, valid: false },
@@ -173,7 +173,7 @@ describe('Semantic Model validation integration', () => {
     const change = await writeChange('sources', { [file]: source });
     await fs.writeFile(path.join(modelRoot(root), 'elements', 'broken.md'), source);
     await fs.writeFile(path.join(change, 'proposal.md'), Buffer.from([0xff]));
-    const args = ['arch', 'validate', '--change', 'sources'];
+    const args = ['arch', 'check', '--change', 'sources'];
     const text = await runCLI(args, { cwd: root });
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
@@ -198,7 +198,7 @@ describe('Semantic Model validation integration', () => {
     await fs.mkdir(archive);
     await fs.rename(completed, path.join(archive, 'archived'));
 
-    const result = await runCLI(['arch', 'validate', '--change', change, '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--change', change, '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
       code: 'UNKNOWN_CHANGE', scope: { kind: 'change', ref: change }, candidates: ['active'],
@@ -211,7 +211,7 @@ describe('Semantic Model validation integration', () => {
       'elements/payments.md': '---\nentity: element-declaration\nidentity: payments\nkind: area\nparent: project.root\ntitle: Payments\ndefinition: Payment area\n---\n\n## ADDED Sections\n',
     });
     await writeChange('noop', { '.delta-noop': '' });
-    const run = (change: string) => runCLI(['arch', 'validate', '--change', change, '--json'], { cwd: root });
+    const run = (change: string) => runCLI(['arch', 'check', '--change', change, '--json'], { cwd: root });
     const empty = await run('empty-block');
     expect(empty.exitCode).toBe(1);
     expect(JSON.parse(empty.stdout)).toMatchObject({ data: { valid: false }, diagnostics: [{ code: 'EMPTY_OPERATION_BLOCK' }] });
@@ -224,7 +224,7 @@ describe('Semantic Model validation integration', () => {
     const change = await writeChange('raw-extend', { 'elements/invalid.c4': 'extend payments {\n  description "updated"\n}\n' });
     const file = path.join(change, 'elements', 'invalid.c4');
     const original = await fs.readFile(file);
-    const result = await runCLI(['arch', 'validate', '--change', 'raw-extend', '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--change', 'raw-extend', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ data: { valid: false }, diagnostics: [{
       code: 'MALFORMED_UNIT', scope: { kind: 'delta', file: path.posix.join('elements', 'invalid.c4') },
@@ -236,7 +236,7 @@ describe('Semantic Model validation integration', () => {
     const directory = path.join(root, '.xirang', 'changes');
     await fs.rmdir(directory);
     await fs.writeFile(directory, 'not a directory');
-    const result = await runCLI(['arch', 'validate', '--change', 'absent', '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--change', 'absent', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data).toBeUndefined();
@@ -246,7 +246,7 @@ describe('Semantic Model validation integration', () => {
   });
 
   it('no longer accepts the removed --delta option', async () => {
-    const result = await runCLI(['arch', 'validate', '--delta', 'anything.c4', '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--delta', 'anything.c4', '--json'], { cwd: root });
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INVALID_ARGUMENT' }] });

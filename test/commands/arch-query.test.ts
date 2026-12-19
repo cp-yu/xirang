@@ -123,7 +123,7 @@ describe('architecture query', () => {
       expect(data).toBeUndefined();
       expect(diagnostics).toContainEqual(expect.objectContaining({ code, level: 'error' }));
     }
-    const validation = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    const validation = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(1);
     expect(JSON.parse(validation.stdout)).toMatchObject({ data: { valid: false }, diagnostics: [{
       code: 'MISSING_REQUIRED_CONTRACT', level: 'error', identity,

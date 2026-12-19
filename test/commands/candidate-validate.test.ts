@@ -56,9 +56,9 @@ describe('Candidate validation', () => {
     const first = await validateCandidate(root);
     const second = await validateCandidate(root);
 
-    const text = await runCLI(['candidate', 'validate'], { cwd: root });
+    const text = await runCLI(['candidate', 'check'], { cwd: root });
     expect(text.stdout.trim().split('\n')).toEqual(['valid', `reviewDigest ${first.reviewDigest}`]);
-    const json = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const json = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(JSON.parse(json.stdout).data).toEqual({ valid: true, reviewDigest: first.reviewDigest });
     expect(first.valid).toBe(true);
     expect(first.diagnostics).toEqual([]);
@@ -142,7 +142,7 @@ describe('Candidate validation', () => {
     const alias = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-alias-'));
     try {
       await fs.symlink(path.join(root, '.xirang'), path.join(alias, '.xirang'), 'dir');
-      const validation = await runCLI(['candidate', 'validate', '--json'], { cwd: alias });
+      const validation = await runCLI(['candidate', 'check', '--json'], { cwd: alias });
       expect(validation.exitCode).toBe(1);
       expect(JSON.parse(validation.stdout).data).toBeUndefined();
       expect(JSON.parse(validation.stdout)).toMatchObject({ diagnostics: [expect.objectContaining({ code: 'UNSAFE_MANAGED_PATH', scope: expect.objectContaining({ file: path.join(await fs.realpath(alias), '.xirang') }) })] });
@@ -179,7 +179,7 @@ describe('Candidate validation', () => {
     if (fault === 'encoding') bytes[bytes.indexOf('decision: invalid')] = 0xff;
     await fs.writeFile(sourcePath, bytes);
     const before = await readTree(root);
-    const json = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const json = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(json).toMatchObject({ exitCode: 1, stderr: '' });
     const [issue] = JSON.parse(json.stdout).diagnostics;
     expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE', scope: { file: 'records/Source.md' },
@@ -187,7 +187,7 @@ describe('Candidate validation', () => {
     expect(issue.location).toBeUndefined();
     expect(issue.scope.line).toBe(line);
     const prefix = 'candidate:records/Source.md' + (line === undefined ? '' : ':' + line) + ': CANDIDATE_RECORD_SOURCE:';
-    const text = await runCLI(['candidate', 'validate'], { cwd: root });
+    const text = await runCLI(['candidate', 'check'], { cwd: root });
     expect(text.stderr).toContain(prefix);
     await expect(promoteCandidate(root, digest)).rejects.toThrow(prefix);
     expect(await readTree(root)).toEqual(before);
@@ -275,7 +275,7 @@ describe('Candidate validation', () => {
       : mutation === 'context' ? record.bytes.toString('utf8').replace('context: build', 'context: change')
       : mutation);
     const before = await readTree(root);
-    const result = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe('');
     expect(result.stdout).toContain('CANDIDATE_RECORD_');
@@ -313,7 +313,7 @@ describe('Candidate validation', () => {
 
     expect(result.valid).toBe(true);
     expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
-    const details = await runCLI(['candidate', 'validate', '--details'], { cwd: root });
+    const details = await runCLI(['candidate', 'check', '--details'], { cwd: root });
     expect(details.exitCode).toBe(0);
     for (const content of ['added', 'project.root', 'obsolete', 'ADDED', 'MODIFIED', 'REMOVED', 'Candidate validation test project.', 'Changed candidate validation test project.']) expect(details.stdout).toContain(content);
     expect(result.diff?.entries).toEqual(expect.arrayContaining([
@@ -330,7 +330,7 @@ describe('Candidate validation', () => {
       elements: [{ identity: 'cap', parent: 'project.root' }],
       relationshipKinds: [{ identity: 'invokes' }], relationships: [relationship],
     });
-    const args = ['candidate', 'validate', '--details'];
+    const args = ['candidate', 'check', '--details'];
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(JSON.parse(json.stdout).data.diff).toContainEqual({ entity: 'relationship', operation: 'ADDED', ...relationship });
     expect((await runCLI(args, { cwd: root })).stdout).toContain('project.root --invokes--> cap');
@@ -468,12 +468,12 @@ describe('Candidate validation', () => {
     const file = path.join(candidate, 'candidate.yaml');
     const prefix = 'key: 甲\n';
     await fs.writeFile(file, prefix + 'key: PRIVATE\n');
-    const yaml = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const yaml = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(JSON.parse(yaml.stdout).diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml' }, code: 'CANDIDATE_METADATA',
       location: { line: 2, column: 1, offset: Buffer.byteLength(prefix) } }]);
     expect(yaml.stderr).not.toContain('PRIVATE');
     await fs.appendFile(file, Buffer.from([65, 0xff]));
-    const invalid = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const invalid = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     const { diagnostics } = JSON.parse(invalid.stdout);
     expect(diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml', line: 3 }, code: 'UTF8_REQUIRED' }]);
     expect(diagnostics[0]).not.toHaveProperty('location');
@@ -509,7 +509,7 @@ describe('Candidate validation', () => {
       { path: file, line: 2, repair: { templatePath: expect.stringContaining('model.md') } },
       { path: file, source: 'formal', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
     ]);
-    const text = await runCLI(['candidate', 'validate'], { cwd: root });
+    const text = await runCLI(['candidate', 'check'], { cwd: root });
     const promotion = await promoteCandidate(root, digest).catch((error: Error) => error.message);
     for (const message of ['candidate:elements/project.root.md:2', 'formal:elements/project.root.md:3', 'model.md']) {
       expect(text.stderr).toContain(message);
@@ -517,7 +517,7 @@ describe('Candidate validation', () => {
     }
     expect(text.stderr + promotion).not.toContain('formal:formal:');
     await fs.copyFile(path.join(candidate, file), path.join(root, '.xirang/model', file));
-    const same = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const same = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     const duplicates = JSON.parse(same.stdout).diagnostics.filter((item: { code: string }) => item.code === 'NON_UTF8_UNIT_CONTENT');
     expect(duplicates).toMatchObject([{ scope: { line: 2, kind: 'candidate' } }, { scope: { line: 2, kind: 'formal' } }]);
   });
@@ -577,7 +577,7 @@ describe('Candidate validation', () => {
     expect(await fs.readFile(file)).toEqual(bytes);
   });
 
-  it.each(['validate', 'promote'])('preserves only reliable coordinates in Candidate %s text and JSON', async command => {
+  it.each(['check', 'promote'])('preserves only reliable coordinates in Candidate %s text and JSON', async command => {
     await fs.writeFile(path.join(root, '.xirang/config.yaml'), 'extensions: []\n');
     const digest = (await validateCandidate(root)).reviewDigest!;
     const args = ['candidate', command, ...(command === 'promote' ? ['--digest', digest] : [])];

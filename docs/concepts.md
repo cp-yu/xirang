@@ -128,7 +128,7 @@ In many teams, humans explore and agents draft artifacts. The intended loop is:
 1. Human provides intent, context, and constraints.
 2. Agent identifies the enduring commitments and expresses them in the appropriate Elements.
 3. Agent records this Change’s solution, constraints and verification strategy in `design.md`.
-4. CLI validation checks structure; the Agent checks semantic consistency before implementation.
+4. The CLI checks structure; the Agent reviews the Change Plan and Expected Semantic Model against the user's intent before implementation.
 
 This keeps Element Contracts readable for humans and consistent for agents.
 

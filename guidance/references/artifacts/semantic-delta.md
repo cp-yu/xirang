@@ -10,8 +10,8 @@ content:
       narration, and Agent reasoning.
 writePolicy: agent-authored
 validation:
-  - xirang validate --change <name>
-  - xirang arch validate --change <name>
+  - xirang check --change <name>
+  - xirang arch check --change <name>
 ---
 Create or reconcile the Change's Semantic Delta across `elements/`, `metamodel/`, `relationships/`, and `views/`.
 

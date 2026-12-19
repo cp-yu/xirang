@@ -10,7 +10,7 @@ import { runCLI } from '../../helpers/run-cli.js';
 describe('bound Record structure at Change validation', () => {
   let root: string;
   let change: string;
-  const validate = (...args: string[]) => runCLI(['validate', ...args, '--json'], { cwd: root });
+  const validate = (...args: string[]) => runCLI(['check', ...args, '--json'], { cwd: root });
   const target = (parent: string) => writeChangeDelta(root, 'checkout', {
     'proposal.md': 'Reparent payment.',
     'elements/payment.md': elementUnit({ identity: 'payment', parent, title: 'Unconfirmed title' })

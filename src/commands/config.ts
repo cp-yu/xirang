@@ -102,7 +102,7 @@ export function registerConfigCommand(program: Command): void {
       const { config, present, incompatible, rejectedSelection, conflicts } = loadProjectConfig(process.cwd(), {
         includeExtensionValues: includeExtensions, json: options.json, select, affects: !options.read,
       });
-      if ((present && !config) || rejectedSelection) {
+      if ((present && !config) || rejectedSelection || (options.read && incompatible)) {
         setExitCode(1);
         return;
       }

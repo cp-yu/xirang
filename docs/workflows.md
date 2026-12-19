@@ -34,7 +34,7 @@ Use this when behavior or architecture decisions remain undefined.
 ### Project Build
 
 ```text
-xirang-build ──► xirang candidate validate ──► user confirmation ──► xirang candidate promote
+xirang-build ──► xirang candidate check ──► user confirmation ──► xirang candidate promote
 ```
 
 Project Build asks for exploration scope and a starting point, then authors the complete Semantic Model as one isolated Candidate. The CLI validates exact bytes and promotion requires the user-confirmed digest.

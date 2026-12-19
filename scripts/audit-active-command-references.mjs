@@ -7,6 +7,8 @@ const activeRoots = [
   'src',
   'docs',
   'README.md',
+  'xirang-definition.md',
+  '.pi/agents',
   'definitions',
   'guidance',
   '.xirang/docs',
@@ -23,6 +25,7 @@ const patterns = [
   ['bootstrap-arch', /\bbootstrap-arch\b/],
   ['retired instructions command', /\bxirang\s+instructions\b/],
   ['retired authoring help', /\bxirang\s+help(?:\s+authoring)?\b/],
+  ['retired check command', /\bxirang\s+(?:(?:arch|candidate|record)\s+)?validate\b/],
   ['retired workflow selection', /\bxirang\s+(?:schemas|schema\s+(?:which|validate)|templates)\b|\bxirang\s+(?:status|new\s+change)\b[^\n]*--schema\b/],
   ['experimental workflow', /\bexperimental workflow\b/],
 ];
@@ -69,8 +72,18 @@ async function scan(roots) {
   return findings;
 }
 
-const active = (await scan(activeRoots)).filter(({ file }) => !allowedActive.has(file));
+// The terminology audit quotes old CLI output; the OPSX diagram describes the retired workflow.
+const snapshots = new Set([
+  '.xirang/docs/terminology-audit/cli-prompt-terminology.md',
+  '.xirang/docs/terminology-audit/semantic-model-terminology.md',
+  '.xirang/docs/workflow-state-machine.md',
+]);
+const active = [];
 const historical = await scan(historyRoots);
+for (const finding of await scan(activeRoots)) {
+  if (snapshots.has(finding.file)) historical.push(finding);
+  else if (!allowedActive.has(finding.file)) active.push(finding);
+}
 
 console.log(`Active stale references: ${active.length}`);
 for (const finding of active) console.log(`  ${finding.file}:${finding.line} ${finding.token}`);

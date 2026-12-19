@@ -6,13 +6,13 @@ describe('introspect', () => {
   it('提取顶层命令基本信息', () => {
     const program = new Command();
     program
-      .command('validate')
+      .command('check')
       .description('Validate changes and contracts');
 
     const result = introspectCommands(program);
 
     expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('validate');
+    expect(result[0].name).toBe('check');
     expect(result[0].description).toBe('Validate changes and contracts');
   });
 
@@ -27,7 +27,7 @@ describe('introspect', () => {
       .description('Show a contract');
 
     contractCmd
-      .command('validate')
+      .command('check')
       .description('Validate a contract');
 
     const result = introspectCommands(program);
@@ -36,7 +36,7 @@ describe('introspect', () => {
     expect(result[0].name).toBe('contract');
     expect(result[0].subcommands).toHaveLength(2);
     expect(result[0].subcommands?.[0].name).toBe('show');
-    expect(result[0].subcommands?.[1].name).toBe('validate');
+    expect(result[0].subcommands?.[1].name).toBe('check');
   });
 
   it('提取 flag 定义', () => {
@@ -64,7 +64,7 @@ describe('introspect', () => {
   it('提取带参数值的 flags', () => {
     const program = new Command();
     const cmd = program
-      .command('validate')
+      .command('check')
       .description('Validate items');
 
     const typeOption = cmd.createOption('--type <type>', 'Specify type')
@@ -82,7 +82,7 @@ describe('introspect', () => {
   it('提取位置参数', () => {
     const program = new Command();
     program
-      .command('validate [item-name]')
+      .command('check [item-name]')
       .description('Validate an item');
 
     const result = introspectCommands(program);

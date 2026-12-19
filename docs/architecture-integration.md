@@ -45,7 +45,7 @@ xirang arch outline --format json
 xirang arch search authorization --json
 xirang arch impact payment.authorize --depth 2 --json
 xirang arch query payment.authorize --contract --json
-xirang arch validate --json
+xirang arch check --json
 ```
 
 Outline projects the complete model structure. Impact discovers identity-only refinement and Relationship context, and batch query reads complete Declarations and optional owned Contracts for explicit stable identities. Generated local names and LikeC4 FQNs are presentation details and are not persisted back into the model.
@@ -74,8 +74,8 @@ Section Entries live in the body of their host Element unit under `## ADDED Sect
 Validate the Expected Semantic Model before implementation or sync:
 
 ```bash
-xirang validate --change <name> --json
-xirang arch validate --change <name> --json
+xirang check --change <name> --json
+xirang arch check --change <name> --json
 ```
 
 `xirang show <name> --json` returns the compiler-derived `data.valid`, `data.summary`, concise `data.entries`, and any `diagnostics`. `xirang archive <name>` validates and applies the Semantic Delta to the formal model in the same call that archives the Change.

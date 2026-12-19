@@ -8,7 +8,7 @@ content:
     - Complete target requirements, Semantic Delta entries, solution details and implementation work.
 writePolicy: agent-authored
 validation:
-  - xirang validate --change <name>
+  - xirang check --change <name>
 ---
 Write `proposal.md` so the user can judge from it alone whether the proposed Change matches their intent.
 

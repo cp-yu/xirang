@@ -59,7 +59,7 @@ Then use the managed workflow skills installed for your agent:
 |---|---|
 | `xirang-explore` | Investigate an idea and resolve ambiguous intent |
 | `xirang-propose` | Create a complete change proposal and semantic deltas |
-| `xirang-apply-change` | Implement tasks with evidence-backed TDD |
+| `xirang-apply-change` | Implement improvements and assess requirements and intended outcomes with evidence |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
 | `xirang-build` | Build or rebuild Architecture and Specs as one reviewed Candidate |
 | `xirang-snack` | Reconcile already-written code into Xirang artifacts |
@@ -82,11 +82,11 @@ xirang view --port 5173
 ```bash
 xirang list
 xirang show <change>
-xirang validate --all --strict
+xirang check --all --strict
 xirang arch outline --format json
 xirang arch impact <element-id> --depth 2 --json
 xirang arch query <element-id> --contract --json
-xirang arch validate
+xirang arch check
 xirang arch export --format svg --output docs/architecture
 xirang view --port 5173
 ```

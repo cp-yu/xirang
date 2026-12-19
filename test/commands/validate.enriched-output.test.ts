@@ -4,7 +4,7 @@ import path from 'path';
 import { runCLI } from '../helpers/run-cli.js';
 import { minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 
-describe('validate command enriched human output', () => {
+describe('check command enriched human output', () => {
   const projectRoot = process.cwd();
   const testDir = path.join(projectRoot, 'test-validate-enriched-tmp');
   const changesDir = path.join(testDir, '.xirang', 'changes');
@@ -24,7 +24,7 @@ describe('validate command enriched human output', () => {
     await fs.mkdir(changePath, { recursive: true });
     await fs.writeFile(path.join(changePath, 'proposal.md'), changeContent);
 
-    const result = await runCLI(['validate', '--change', changeId], { cwd: testDir });
+    const result = await runCLI(['check', '--change', changeId], { cwd: testDir });
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('EMPTY_CHANGE');

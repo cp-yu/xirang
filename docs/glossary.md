@@ -72,7 +72,7 @@
 | Follow-up Review | 复审 | — | Reassessment | 修正或优化后针对其实际影响的独立审查 | `reviewKind: follow-up`；对象 `followUp` |
 | Review after Corrections | 修正后复审 | — | Reassessment after Corrections | 针对修正的 Follow-up Review | 配置键 `correctionReview` |
 | Review after Optimization | 优化后复审 | — | Reassessment after Opt | 针对优化的 Follow-up Review | 配置键 `optimizationReview` |
-| Propose Review | Propose 审查 | — | Post-propose Validation、Readiness | Propose 后对完整 Change 计划与目标模型的审查 | 元素 identity `post-propose-validation`（随 change-checks 调整） |
+| Propose Review | Propose 审查 | — | Post-propose Validation、Readiness | Propose 后对完整 Change 计划与目标模型的审查 | 元素 identity `post-propose-validation` |
 | conclusion | 审查结论 | — | assessment（指审查结论时） | Review 意见中与 recommendation 并列的结论 | JSON `conclusion` |
 | check | 校验 | — | validate、validation（指 CLI 确定性校验时） | CLI 依确定性规则进行的校验；通过只表示满足本次执行覆盖的规则，不等于完成 Verification 或 Validation | `xirang check`、`arch check`、`candidate check`、`record check` |
 | Acceptance Criteria | 验收标准 | — | Testing Strategy、`## Verification`（design.md） | 说明每项改进及 Change 整体成功的条件、可观察结果与所需证据 | `design.md` `## Acceptance Criteria` |
@@ -153,7 +153,7 @@
 | Requirement、Scenario | 由 Section、Example 取代 |
 | Acceptance Case、Key Acceptance Cases | 由 Example、Key Examples 取代；语法与协议改名通过单独的 Change 实施，完成前现行语法保持不变 |
 | Change Closure | 由 Archive 取代 |
-| Guarantee check、Overall Assessment、Reassessment、Post-propose Validation | 由 Verification and Validation guidance、Overall Review、Follow-up Review、Propose Review 取代（change-checks） |
+| Guarantee check、Overall Assessment、Reassessment、Post-propose Validation | 由 Verification and Validation guidance、Overall Review、Follow-up Review、Propose Review 取代 |
 
 ## 与现有文本的差异
 
@@ -177,5 +177,4 @@
 | Decision Record（机制同名） | Decision Recording | 元素 `design-record` 的 title 及引用它的链接文本 |
 | Agent workbench（Agent 工作台） | 工作面、Agent 工作面 | `xirang-definition.md` §Project and Tooling Configuration；模型元素多处 |
 | Agent tool（Agent 工具） | AI tool | CLI 帮助与提示文本 |
-| 第 2 节中的审查活动名、check | Overall Assessment、Reassessment、validate 等 | 由 Change `change-verification-and-validation` 对齐，范围以其 Record 为准 |
 | 第 5 节用词约定 | 交付（泛指提供，约 340 处）、失守（29 处）、批准（21 处）、审阅与审查混用 | 模型元素多处，按 T10、T11 修订 |

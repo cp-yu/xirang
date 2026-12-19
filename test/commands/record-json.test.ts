@@ -71,7 +71,7 @@ describe('Record results and diagnostics', () => {
     expect(shown.stdout).not.toMatch(/sourceVersion|explorationId|baseline/);
     const diff = await runCLI(['record', 'update', 'design.md', '--from', patch, '--diff', '--json'], { cwd: root });
     expect(JSON.parse(diff.stdout).data.diff.entries.modified).toEqual([]);
-    const validated = await runCLI(['record', 'validate', 'design.md', '--json'], { cwd: root });
+    const validated = await runCLI(['record', 'check', 'design.md', '--json'], { cwd: root });
     expect(validated).toMatchObject({ exitCode: 0, stderr: '' });
     expect(JSON.parse(validated.stdout)).toEqual({ success: true, data: { filename: 'design.md', valid: true, checks: { format: 'passed', structure: 'passed', drift: 'none' } } });
     expect(await runCLI(['record', 'rename', 'design.md', 'renamed.md', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
@@ -127,8 +127,8 @@ describe('Record results and diagnostics', () => {
       ...expected, changed: { related: [], reached: { count: 1, objects: outside } },
     });
     const check = { success: true, data: { filename, valid: true, checks: { format: 'passed', structure: 'passed', drift: 'unrelated' } } };
-    expect(JSON.parse((await run('validate', filename)).stdout)).toEqual(check);
-    expect(await runCLI(['record', 'validate', filename], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(JSON.parse((await run('check', filename)).stdout)).toEqual(check);
+    expect(await runCLI(['record', 'check', filename], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
 
     const legacy = renderDesignRecord({ ...document, baseline: { modelState: 'present', objects: {
       ...document.baseline.objects, 'element:c': { declaration: c, sections: [] },
@@ -138,7 +138,7 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse((await run('status', filename, '--details')).stdout).data).toEqual({
       ...expected, changed: { related: [], reached: { count: 1, complete: false, objects: outside } },
     });
-    expect(JSON.parse((await run('validate', filename)).stdout)).toEqual(check);
+    expect(JSON.parse((await run('check', filename)).stdout)).toEqual(check);
     expect(await fs.readFile(file, 'utf8')).toBe(legacy);
   });
 
@@ -165,10 +165,10 @@ describe('Record results and diagnostics', () => {
       expect.objectContaining({ code: 'UNRESOLVED_RELATIONSHIP_ENDPOINT', owner: 'explore', ids: ['a --uses--> b'] }),
       expect.objectContaining({ code: 'RELEVANT_DRIFT', owner: 'explore', ids: ['b', 'a --uses--> b'] }),
     ] };
-    const withoutDetails = await run('validate', filename);
+    const withoutDetails = await run('check', filename);
     expect(withoutDetails).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(withoutDetails.stdout)).toEqual({ success: false, data });
-    const details = await run('validate', filename, '--details');
+    const details = await run('check', filename, '--details');
     expect(details).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(details.stdout)).toEqual({ success: false, data: { ...data, derived: [{ ref: { relationship }, status: 'added' }] } });
   });
@@ -222,7 +222,7 @@ describe('Record results and diagnostics', () => {
     const marker = '<!-- XIRANG:SEMANTIC_MODEL_BASELINE';
     for (const source of [valid.split(marker)[0], valid.split('-->')[0]]) {
       await fs.writeFile(file, source);
-      for (const action of ['show', 'validate']) {
+      for (const action of ['show', 'check']) {
         const result = await runCLI(['record', action, 'design.md', '--json'], { cwd: root });
         expect(result.exitCode).toBe(1);
         const { message, repair } = JSON.parse(result.stdout).diagnostics[0];
@@ -242,7 +242,7 @@ describe('Record results and diagnostics', () => {
     const line = '    decision: obsolete # keep this comment';
     const source = valid.replace('    decision: accepted', line).replaceAll('\n', '\r\n');
     await fs.writeFile(file, source);
-    for (const args of [['show', 'design.md'], ['list'], ['validate', 'design.md'], ['update', 'design.md']]) {
+    for (const args of [['show', 'design.md'], ['list'], ['check', 'design.md'], ['update', 'design.md']]) {
       const result = await runCLI(['record', ...args, '--json'], { cwd: root });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
       const response = JSON.parse(result.stdout);
@@ -253,7 +253,7 @@ describe('Record results and diagnostics', () => {
       expect(issue).not.toHaveProperty('identity');
       expect(issue).not.toHaveProperty('severity');
       const { repair } = issue;
-      if (args[0] === 'validate') {
+      if (args[0] === 'check') {
         expect(response.data).toMatchObject({
           filename: 'design.md', valid: false, checks: { format: 'failed', structure: 'not-run', drift: 'not-run' },
           blockers: [{ code: 'INVALID_PAYLOAD', owner: 'explore' }],

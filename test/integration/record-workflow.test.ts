@@ -165,7 +165,7 @@ describe('Record and Formal workflows', () => {
       expect((await run(root, ['candidate', ...command, '--json'], 1)).diagnostics[0].code).toBe('MISSING_WORKSPACE');
       expect(await fs.readFile(pendingFile, 'utf8')).toBe('unchanged');
     }
-    expect((await run(root, ['candidate', 'validate', '--json'], 1)).diagnostics).toMatchObject([{ code: 'MISSING_WORKSPACE' }]);
+    expect((await run(root, ['candidate', 'check', '--json'], 1)).diagnostics).toMatchObject([{ code: 'MISSING_WORKSPACE' }]);
 
     await fs.rename(path.join(root, 'saved-config.yaml'), config);
     expect(await run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
@@ -214,7 +214,7 @@ describe('Record and Formal workflows', () => {
     });
     await run(root, ['candidate', 'init', '--from', 'clean', '--json']);
     await writeModel(candidate, minimalModel());
-    const { reviewDigest } = await run(root, ['candidate', 'validate', '--json']);
+    const { reviewDigest } = await run(root, ['candidate', 'check', '--json']);
     await writeModel(formal, minimalModel());
     const unit = path.join(formal, 'elements', 'root.md');
     const good = await fs.readFile(unit, 'utf8');
@@ -238,7 +238,7 @@ describe('Record and Formal workflows', () => {
       expect(search.diagnostics[0].code).toBe(code);
       const withoutRecords = await run(root, ['status', '--change', name, '--no-records', '--json']);
       expect(withoutRecords.targetSource).toBeUndefined();
-      const result = await run(root, ['candidate', 'validate', '--json'], 1);
+      const result = await run(root, ['candidate', 'check', '--json'], 1);
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code, scope: expect.objectContaining({ kind: 'formal' }) }));
       expect(result.data?.reviewDigest).toBeUndefined();
       expect((await run(root, ['candidate', 'promote', '--digest', reviewDigest, '--json'], 1)).diagnostics[0].code).toBe(code);
@@ -265,7 +265,7 @@ describe('Record and Formal workflows', () => {
       ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
       ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
       ['arch', 'snapshot'], ['arch', 'plan-remove', 'root'],
-      ['arch', 'export', '--output', output], ['arch', 'validate'],
+      ['arch', 'export', '--output', output], ['arch', 'check'],
       ['candidate', 'init', '--from', 'current', '--json'],
     ]) {
       const result = await runCLI(args, { cwd: root });
@@ -298,13 +298,13 @@ describe('Record and Formal workflows', () => {
     });
     const definition = path.join(candidate, 'elements', 'project.root.md');
     await fs.writeFile(definition, (await fs.readFile(definition, 'utf8')).replace(/^definition:.*$/m, 'definition: "Cafe\\u0301"'));
-    expect((await run(root, ['candidate', 'validate', '--json'])).reviewDigest).toBeDefined();
+    expect((await run(root, ['candidate', 'check', '--json'])).reviewDigest).toBeDefined();
     expect(await fs.readFile(source)).toEqual(bytes);
     await fs.mkdir(path.join(candidate, 'records'));
     await fs.copyFile(source, path.join(candidate, 'records', filename));
-    const validation = await run(root, ['candidate', 'validate', '--json']);
+    const validation = await run(root, ['candidate', 'check', '--json']);
     expect(validation).toEqual({ valid: true, reviewDigest: expect.stringMatching(/^[a-f0-9]{64}$/) });
-    const details = await run(root, ['candidate', 'validate', '--details', '--json']);
+    const details = await run(root, ['candidate', 'check', '--details', '--json']);
     expect(details.reviewDigest).toBe(validation.reviewDigest);
     expect(details.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
     const rejected = await run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1);
@@ -352,7 +352,7 @@ describe('Record and Formal workflows', () => {
     ] });
     expect(await run(root, ['arch', 'outline', '--json'])).toMatchObject({ elements: [], counts: { elements: 0 } });
     expect(await run(root, ['arch', 'snapshot', '--json'])).toMatchObject({ elements: [] });
-    expect(await run(root, ['arch', 'validate', '--json'])).toMatchObject({ valid: true });
+    expect(await run(root, ['arch', 'check', '--json'])).toMatchObject({ valid: true });
     for (const args of [['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found']]) {
       expect((await run(root, ['arch', ...args, '--json'], 1)).diagnostics[0]).toMatchObject({ code: 'ELEMENT_NOT_FOUND', scope: { ref: 'not-found' } });
     }
@@ -389,7 +389,7 @@ describe('Record and Formal workflows', () => {
       [`elements/${id}.md`]: added(elementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content })),
       'views/overview.md': '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
     });
-    await run(root, ['validate', '--change', name, '--preview', '--json']);
+    await run(root, ['check', '--change', name, '--preview', '--json']);
     const status = await run(root, ['status', '--change', name, '--details', '--json']);
     expect(status).toMatchObject({ records: [{ filename }] });
     const placeholder = path.join(formal, 'relationships', '.gitkeep');
@@ -477,7 +477,7 @@ describe('Record and Formal workflows', () => {
     ].join('\n');
     await fs.writeFile(file, legacy);
     expect(await run(root, ['record', 'status', filename, '--json'])).toMatchObject({ filename, drift: 'none', blocking: false, changed: { related: [] } });
-    expect(await run(root, ['record', 'validate', filename, '--details', '--json'])).toMatchObject({ valid: true, derived: [{ status: 'unchanged' }] });
+    expect(await run(root, ['record', 'check', filename, '--details', '--json'])).toMatchObject({ valid: true, derived: [{ status: 'unchanged' }] });
     expect(await fs.readFile(file, 'utf8')).toBe(legacy);
     await writeChangeDelta(root, 'compat', { 'proposal.md': '# Compatibility\n', '.delta-noop': '' });
     await run(root, ['record', 'bind', filename, '--change', 'compat', '--json']);
@@ -495,13 +495,13 @@ describe('Record and Formal workflows', () => {
     const original = parseDesignRecord(legacy).baseline;
     expect(original.reached).toBeUndefined();
     expect({ modelState: rebased.modelState, objects: rebased.objects }).toEqual(original);
-    await run(root, ['validate', '--change', 'compat', '--json']);
+    await run(root, ['check', '--change', 'compat', '--json']);
     await fs.writeFile(kindPath, kind.replace('required', 'optional'));
     expect(await run(root, ['record', 'status', filename, '--json'])).toMatchObject({
       filename, drift: 'relevant', blocking: true,
       changed: { related: [{ entity: 'element-kind', identity: 'capability', how: 'modified', fields: ['contract'] }] },
     });
-    const conflict = await run(root, ['validate', '--change', 'compat', '--json'], 1);
+    const conflict = await run(root, ['check', '--change', 'compat', '--json'], 1);
     expect(conflict.diagnostics).toMatchObject([{ code: 'STRUCTURE_MISMATCH', message: expect.stringContaining('capability.contract:') }]);
   });
 
@@ -514,13 +514,13 @@ describe('Record and Formal workflows', () => {
     await run(root, ['record', 'create', filename, '--from', payload, '--json']);
     await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Concurrent definition.' }));
     expect(await run(root, ['record', 'status', filename, '--json'])).toMatchObject({ drift: 'relevant', changed: { related: [{ entity: 'element-declaration', identity: 'root', how: 'modified' }] } });
-    const rejected = await run(root, ['record', 'validate', filename, '--json'], 1);
+    const rejected = await run(root, ['record', 'check', filename, '--json'], 1);
     expect(rejected.data).toMatchObject({ valid: false, checks: { drift: 'relevant' }, blockers: [{ code: 'RELEVANT_DRIFT', ids: ['root'] }] });
     expect(rejected.diagnostics).toBeUndefined();
     const patch = await input(root, 'patch.json', { entries: { upsert: entries } });
     expect(await run(root, ['record', 'update', filename, '--from', patch, '--json'])).toBeUndefined();
     expect((await run(root, ['record', 'status', filename, '--json'])).drift).toBe('none');
-    await run(root, ['record', 'validate', filename, '--json']);
+    await run(root, ['record', 'check', filename, '--json']);
     await writeChangeDelta(root, 'root-change', {
       'proposal.md': '## Why\n\nThe confirmed root definition becomes canonical.\n\n## What Changes\n\n- Update root scope.\n',
       'elements/root.md': `---\noperation: MODIFIED\n${elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Target root definition.' }).slice(4)}`,
@@ -538,7 +538,7 @@ describe('Record and Formal workflows', () => {
     await fs.writeFile(formal, baseline);
     const { records: _records, ...artifactsOnly } = before;
     expect(await run(root, ['status', '--change', 'root-change', '--no-quality', '--no-records', '--json'])).toEqual(artifactsOnly);
-    await run(root, ['validate', '--change', 'root-change', '--json']);
+    await run(root, ['check', '--change', 'root-change', '--json']);
   });
 
   it('transfers both bound Records, archives at the original Exchange and merges a separate delivery commit', async () => {

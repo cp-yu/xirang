@@ -188,7 +188,7 @@ describe('Expected Model text writeback', () => {
       '  - Contract: `item` / Section "Context"',
       '  - Verify: The context rule remains observable.', '',
     ].join('\n'));
-    const validation = await runCLI(['validate', '--change', 'demo', '--json'], { cwd: root });
+    const validation = await runCLI(['check', '--change', 'demo', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(0);
     expect(JSON.parse(validation.stdout).diagnostics).toEqual([
       expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ file: 'tasks.md' }), identity: 'item#Existing' }),
@@ -212,7 +212,7 @@ describe('Expected Model text writeback', () => {
       } },
       baseline: { modelState: 'present', objects: {} },
     }));
-    const validation = await runCLI(['validate', '--change', 'demo', '--json'], { cwd: root });
+    const validation = await runCLI(['check', '--change', 'demo', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(0);
     expect(JSON.parse(validation.stdout).data.checks.records).toBe('ok');
     target.declaration.definition = 'Unauthorised definition.';

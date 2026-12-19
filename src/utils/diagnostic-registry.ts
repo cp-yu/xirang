@@ -241,7 +241,7 @@ export const diagnosticRegistry = {
   REPOSITORY_MISMATCH: { ...error, suggestion: 'Use a checkout of the same repository as the Change baseline.' },
   RESERVED_VIEW_IDENTITY: error,
   RESTART_REQUIRED: info,
-  REVIEW_REFERENCE_REQUIRED: { ...error, suggestion: 'Reference at least one imported group Review in an overall assessment.' },
+  REVIEW_REFERENCE_REQUIRED: { ...error, suggestion: 'Reference at least one imported group Review in an Overall Review.' },
   REVIEW_REFERENCE_UNKNOWN: { ...error, suggestion: 'Reference only assignments of this Change; check numbers with xirang quality status "<change>".' },
   SECTION_HOST_REMOVED: error,
   SECTION_NO_NORMATIVE_KEYWORD: error,

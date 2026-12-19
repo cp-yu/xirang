@@ -17,13 +17,12 @@ references:
   - references/model/context.md
   - references/model/authoring.md
   - references/model/decomposition.md
-  - references/testing/test-quality.md
   - references/records/use.md
   - references/records/compile.md
   - references/records/write.md
 referenceDependencies:
-  - references/quality/reassessment.md
-  - references/quality/opt-reassessment.md
+  - references/quality/review-after-corrections.md
+  - references/quality/review-after-optimization.md
 ---
 {{common-foundation}}
 

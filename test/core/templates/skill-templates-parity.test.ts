@@ -42,9 +42,9 @@ describe('skill templates split parity', () => {
       'references/quality/cli.md',
       'references/quality/review.md',
       'references/quality/review-findings.md',
-      'references/quality/reassessment.md',
+      'references/quality/review-after-corrections.md',
       'references/quality/optimization.md',
-      'references/quality/opt-reassessment.md',
+      'references/quality/review-after-optimization.md',
     ]));
   });
 

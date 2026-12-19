@@ -15,19 +15,19 @@ references:
   - references/quality/review.md
   - references/quality/review-findings.md
   - references/quality/optimization.md
-  - references/quality/reassessment.md
-  - references/quality/opt-reassessment.md
+  - references/quality/review-after-corrections.md
+  - references/quality/review-after-optimization.md
   - references/quality/cli.md
   - references/debugging/diagnosis.md
   - references/implementation/code-retirement.md
 referenceDependencies:
   - references/explore/return.md
 ---
-Implement the agreed solution and verify that it achieves the improvement goals in `proposal.md`.
+Implement the agreed solution and assess the improvements in `proposal.md` against the requirements and the user's intent. You are responsible for test analysis, design, implementation, execution and maintenance.
 
 {{common-prerequisite}}
 
-{{test-quality-entry}}
+{{coding-entry}}
 
 For workflow-managed artifact writes, load the matching `.xirang/references/artifacts/<id>.md` only when needed, reading Definition before Guidance and Template. Do not copy guidance, configuration or reasoning into artifacts.
 

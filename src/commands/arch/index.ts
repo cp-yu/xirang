@@ -33,7 +33,7 @@ function printOutline(result: ArchitectureOutlineResult, format: string): void {
 }
 
 export function registerArchCommand(program: Command): void {
-  const arch = program.command('arch').description('Query, search, analyze, validate, and export the Semantic Model');
+  const arch = program.command('arch').description('Query, search, analyze, check, and export the Semantic Model');
   arch.command('query <element-ids...>')
     .description('Read complete Declarations and optional Contracts for explicit Element identities')
     .option('--contract', 'Inline complete Element Contracts for the requested identities')
@@ -98,9 +98,9 @@ export function registerArchCommand(program: Command): void {
       const format = outputFormat(options);
       printOutline(await snapshotArchitecture(process.cwd()), format);
     }));
-  arch.command('validate')
-    .description('Validate .xirang/model/, or the Expected Semantic Model of an active change')
-    .option('--change <name>', 'Validate the Expected Semantic Model of an active change')
+  arch.command('check')
+    .description('Check .xirang/model/, or the Expected Semantic Model of an active change')
+    .option('--change <name>', 'Check the Expected Semantic Model of an active change')
     .option('--json', 'Output canonical JSON')
     .action(failureHandled(async options => {
       const result = await validateArchitectureCommand(process.cwd(), { change: options.change });

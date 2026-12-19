@@ -88,10 +88,11 @@ try {
   }
   await fs.access(path.join(workspace, '.pi', 'agents', 'xirang-reviewer.md'));
   await fs.access(path.join(workspace, '.pi', 'skills', 'xirang-common', 'SKILL.md'));
+  const update = () => run(installedBinary, ['update', '--force'], workspace);
   const fragmentsPath = path.join(installedPackage, 'guidance', 'fragments.md');
   const fragments = await fs.readFile(fragmentsPath, 'utf8');
   await fs.writeFile(fragmentsPath, fragments + '\n{{not-in-manifest}}\n');
-  assert.throws(() => run(installedBinary, ['update', workspace, '--force'], temporaryRoot), error =>
+  assert.throws(update, error =>
     error.message.includes('not-in-manifest') && error.message.includes(fragmentsPath));
   await fs.writeFile(fragmentsPath, fragments);
 
@@ -100,20 +101,19 @@ try {
   const templateOffset = artifactSource.indexOf('\n## Template\n');
   assert(templateOffset > 0);
   await fs.writeFile(artifactPath, artifactSource.slice(0, templateOffset) + '\n');
-  assert.throws(() => run(installedBinary, ['update', workspace, '--force'], temporaryRoot), error =>
+  assert.throws(update, error =>
     error.message.includes("artifact 'semantic-delta'") && error.message.includes('Template') && error.message.includes(artifactPath));
   await fs.writeFile(artifactPath, artifactSource);
 
-  const update = () => run(installedBinary, ['update', workspace, '--force'], temporaryRoot);
-  for (const parts of [['skills', 'apply-change.md'], ['agents', 'reviewer.md'], ['references', 'testing', 'test-quality.md']]) {
+  for (const parts of [['skills', 'apply-change.md'], ['agents', 'reviewer.md'], ['references', 'implementation', 'coding.md']]) {
     const sourcePath = path.join(installedPackage, 'guidance', ...parts);
     const backup = `${sourcePath}.bak`;
     await fs.rename(sourcePath, backup);
     assert.throws(update, error => error.message.includes(sourcePath));
     await fs.rename(backup, sourcePath);
   }
-  const referencePath = path.join(installedPackage, 'guidance', 'references', 'testing', 'test-quality.md');
-  const deliveredReference = path.join(workspace, '.xirang', 'references', 'testing', 'test-quality.md');
+  const referencePath = path.join(installedPackage, 'guidance', 'references', 'implementation', 'coding.md');
+  const deliveredReference = path.join(workspace, '.xirang', 'references', 'implementation', 'coding.md');
   const source = await fs.readFile(referencePath, 'utf8');
   const withoutFrontmatter = source.replace(/^---\r?\n[\s\S]+?^---\r?\n/m, '');
   const body = (value) => value.replaceAll('\r\n', '\n').trimEnd();

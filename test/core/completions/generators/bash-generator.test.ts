@@ -45,7 +45,7 @@ describe('BashGenerator', () => {
           flags: [],
         },
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [],
         },
@@ -59,14 +59,14 @@ describe('BashGenerator', () => {
       const script = generator.generate(commands);
 
       expect(script).toContain('init');
-      expect(script).toContain('validate');
+      expect(script).toContain('check');
       expect(script).toContain('show');
     });
 
     it('should handle commands with flags without short options', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -112,7 +112,7 @@ describe('BashGenerator', () => {
     it('should handle boolean flags vs value-taking flags', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -137,7 +137,7 @@ describe('BashGenerator', () => {
     it('should handle flags with enum values', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -160,7 +160,7 @@ describe('BashGenerator', () => {
     it('should handle flags with takesValue but no specific values', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -395,7 +395,7 @@ describe('BashGenerator', () => {
           flags: [],
           subcommands: [
             {
-              name: 'validate',
+              name: 'check',
               description: 'Validate a contract',
               acceptsPositional: true,
               positionalType: 'contract-id',
@@ -417,7 +417,7 @@ describe('BashGenerator', () => {
       const script = generator.generate(commands);
 
       expect(script).toContain('contract)');
-      expect(script).toContain('validate');
+      expect(script).toContain('check');
       expect(script).toContain('--strict');
       expect(script).toContain('--json');
       expect(script).toContain('_xirang_complete_contracts');

@@ -14,7 +14,7 @@ For a Change, make each requirement's scope clear in `content`:
 - Run `xirang record list`. If a relevant record exists, select it by its contained filename. Build and Change use independent instances; never reuse a record across contexts.
 - At first takeover and after context loss, run `xirang record show <filename>` and read the complete latest record. Never reconstruct missing detail from conversation or Summary.
 - During a phase, read only needed entries: `xirang record show <filename> --entry A --entry C`. Reuse known content. Unknown entry identities remain errors.
-- Use `record status` to distinguish blocking `changed.related` changes from indirect `changed.reached` changes (`--details` lists them) and `record validate` when format or references are uncertain. Do not routinely run show/status/validate together. Reconcile relevant drift and unknown details before relying on affected conclusions.
+- Use `record status` to distinguish blocking `changed.related` changes from indirect `changed.reached` changes (`--details` lists them) and `record check` when format or references are uncertain. Do not routinely run show/status/validate together. Reconcile relevant drift and unknown details before relying on affected conclusions.
 - The CLI checks format, identity, paths, structure references, and explicit related context. Agents check that the target faithfully expresses confirmed intent and resolve natural-language conflicts. Users decide unresolved intent. Treat relevant drift as a re-review gate: distinguish authorized evolution from unresolved contradictions and resolve them before continuing.
 
 ## User-facing record presentation
@@ -23,7 +23,7 @@ Build, Explore, and Propose SHALL apply these presentation rules after reading t
 
 - On the first complete load in a new conversation, present a concise natural-language baseline of all accepted and excluded design decisions and confirmed structure, plus every pending question or assumption. Summarize the content rather than reproducing entries. Do not announce successful loading or expose the record filename, valid status, or mechanical counts.
 - In the same conversation, an ordinary reload does not repeat the full baseline. After a record write, report only the content added, changed, removed, or reclassified by that write; separately identify modifications to confirmed content. Do not repeat unchanged content or report mechanical counts.
-- If load, status, or validation reports invalid data, relevant drift, or a context conflict, tell the user what is inconsistent and what reconciliation is needed. Do not stay silent or present a bare version.
+- If load, status, or `record check` reports invalid data, relevant drift, or a context conflict, tell the user what is inconsistent and what reconciliation is needed. Do not stay silent or present a bare version.
 - With no applicable record, do not announce a successful load. Do not emit mechanical CLI receipts.
 
 The conversation baseline is presentation state, not durable record state. After context loss or when the Agent cannot establish that the current record baseline was already presented in this conversation, reload and present it before relying on the record.

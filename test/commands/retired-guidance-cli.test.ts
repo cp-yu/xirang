@@ -31,6 +31,14 @@ it('does not advertise feedback in root help', async () => {
   expect(help.stdout).not.toMatch(/\bfeedback\b/i);
 });
 
+it.each(['validate', 'arch validate', 'candidate validate', 'record validate'])(
+  'does not dispatch the retired %s command', async command => {
+    const result = await runCLI(command.split(' '));
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("unknown command 'validate'");
+  },
+);
+
 it.each(['help authoring', 'schema which', 'schema validate', 'schemas', 'templates', 'feedback'])(
   'rejects the retired %s command', async command => {
     const result = await runCLI(command.split(' '));

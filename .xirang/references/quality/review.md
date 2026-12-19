@@ -3,11 +3,9 @@
 
 Follow the output of `xirang hooks --read apply.self-review.before`.
 
-Before implementing, reviewing or optimizing code, read project-root file `.xirang/references/implementation/coding.md`.
+Before delegating, conduct a self-review of the work in scope using the Verification and Validation guidance and fix confirmed failures. Use `xirang workspace changed-files "<name>"` to locate cumulative changes. For a recurring failure follow .xirang/references/quality/review-findings.md.
 
-Before delegating, check the work under review with the Guarantee check and fix confirmed failures. Use `xirang workspace changed-files "<name>"` to locate cumulative changes. For a recurring failure follow .xirang/references/quality/review-findings.md.
-
-Commit the implementation, Change artifacts, bound Records and isolation record in scope before delegation. On that commit, run the tests covering the work and what it could affect, or the full suite when you cannot bound that. Confirm they pass. Only this Change's Quality file may remain pending for the next implementation commit. Keep detached review checkouts clean. Ask the user how to handle unrelated changes that block delegation.
+Commit the implementation, Change artifacts, bound Records and isolation record in scope before delegation. Treat uncertainty about the impact as a risk when selecting tests. On that commit, run the tests selected during Verification, including all applicable mandatory tests. Confirm they pass. Only this Change's Quality file may remain pending for the next implementation commit. Keep detached review checkouts clean. Ask the user how to handle unrelated changes that block delegation.
 
 An early partial Review runs in a detached checkout of its commit (git worktree add --detach <path> <commit>) so implementation can continue; remove it once the opinion is imported and the checkout is no longer in use. Other Reviews run in the implementation checkout, which stays at the reviewed commit until the opinion is imported. For parallel Reviews, this includes every assignment using that checkout.
 
@@ -17,4 +15,4 @@ One Reviewer gives a full Review by default. When a large Change can be divided 
 
 Import each returned opinion with the CLI as it arrives. Preserve the original if import fails. Retry under the same assignment after resolving the cause, or obtain a new Review if the assignment is invalid. Handle each round’s findings together as described in .xirang/references/quality/review-findings.md.
 
-The parallel group Reviews form one round. After corrections and any necessary reassessments, create a separate Review Context for the overall assessment of the current commit, referencing the relevant opinions. Assign it to one of the group Reviewers by default, or another Reviewer if needed.
+The parallel group Reviews form one round. After corrections and any necessary Follow-up Reviews, create a separate Review Context for the Overall Review of the current commit, referencing the relevant opinions. Assign it to one of the group Reviewers by default, or another Reviewer if needed.
