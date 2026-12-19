@@ -1,0 +1,152 @@
+## Goals
+
+- [ ] G1: 让方案、目标模型和实施目标按用户意图与验收标准衔接
+  - Proposal: 按用户意图判定成果
+  - Proposal: 统一审查用词
+  - Design: 判断依据与工作分工
+  - Design: 从意图到验收标准
+  - Contract: `change-formation` / Section "产出适用的完整 Change Plan"
+  - Contract: `change-formation` / Section "形成可进入实现的 Change"
+  - Contract: `change-plan` / Section "Design 记录决策与策略"
+  - Contract: `design-document` / Section "验证方案"
+  - Contract: `design-document` / Section "验收标准"
+  - Contract: `design-exploration` / Section "确认适用设计"
+  - Contract: `explore` / Section "分段确认复杂变更设计"
+  - Contract: `explore` / Section "确认窄变更最低设计集"
+  - Contract: `explore-brainstorming` / Section "2-3 方案对比"
+  - Contract: `explore-brainstorming` / Section "分段设计呈现"
+  - Contract: `explore-brainstorming` / Section "Design Summary 生成"
+  - Contract: `explore-brainstorming` / Section "Explore 设计循环与总结关口的指导分配"
+  - Contract: `explore-brainstorming` / Section "已有 Change 的设计交接"
+  - Contract: `post-propose-validation` / Section "计划一致性复核"
+  - Contract: `post-propose-validation` / Section "Key Acceptance Cases"
+  - Contract: `project.root` / Section "以用户意图驱动项目演进"
+  - Contract: `project.root` / Section "CLI 与运行时 Agent 的分工"
+  - Contract: `propose` / Section "编写完整 Change Plan"
+  - Contract: `propose` / Section "按影响修订已有 Change"
+  - Contract: `propose-workflow` / Section "Propose smart routing"
+  - Contract: `tasks-document` / Section "Tasks 安排执行与验证"
+  - Contract: `tasks-document` / Section "Tasks 按 TDD 闭环组织"
+  - Contract: `tasks-document` / Section "按可验证的实施目标组织工作"
+  - Verify: 核实新建、修订和无实施目标时 Propose Review 均按适用范围覆盖计划及目标模型，能判定单项与整体效果，能识别计划与模型共同遗漏的用户要求。新设计不再生成旧验证标题或预排测试，明确的证据要求仍可追溯，Verify 不限于检查规定要求。
+
+- [ ] G2: 让实施者依据实际失效方式和风险取证并维护有效测试
+  - Proposal: 按风险取得可信证据
+  - Proposal: 统一指导的交付
+  - Design: 共享实施指导
+  - Design: 实施、自查与独立评价
+  - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
+  - Contract: `agent-prompt-guidance` / Section "可信证据与持久测试取舍"
+  - Contract: `agent-prompt-guidance` / Section "Key Acceptance Cases"
+  - Contract: `apply` / Section "实现取舍与维护质量"
+  - Contract: `apply` / Section "Key Acceptance Cases"
+  - Contract: `apply` / Section "改进成果与证据"
+  - Contract: `apply-role` / Section "交付状态与证据"
+  - Contract: `apply-workflow` / Section "实施与证据"
+  - Contract: `change-implementation` / Section "实现并独立验证目标状态"
+  - Contract: `task-decomposition` / Section "实施目标与验证方向"
+  - Contract: `tdd-checkpoints` / Section "接口设计可测试性检查"
+  - Contract: `tdd-checkpoints` / Section "测试质量标准验证"
+  - Contract: `tdd-checkpoints` / Section "Mock 边界约束强制"
+  - Verify: 核对组合失效、测试替身、试运行及职责迁移时可采信的结论和仍有效的回归保护。独立 TDD 检查点及固定方法、测试寿命和拆分要求不再生效，可测试性与证据质量仍有明确归属。
+
+- [ ] G3: 让自查、独立审查与优化按职责评价成果，以 Quality v8 交接结论
+  - Proposal: 按风险取得可信证据
+  - Proposal: 统一审查用词
+  - Design: 实施、自查与独立评价
+  - Design: 审查协议与版本切换
+  - Contract: `apply` / Section "处理 Required Corrections"
+  - Contract: `apply` / Section "送审前按保证自查"
+  - Contract: `apply-quality-integration` / Section "Business Logic"
+  - Contract: `optimizer-protocol` / Section "先建立行为证据再修改实现"
+  - Contract: `quality` / Section "按阶段与证据缺口推进"
+  - Contract: `review` / Section "评估目标实现质量"
+  - Contract: `review` / Section "先证据后结论"
+  - Contract: `review` / Section "整体与提前局部审查"
+  - Contract: `review` / Section "针对性复审"
+  - Contract: `review` / Section "Key Acceptance Cases"
+  - Contract: `reviewer-protocol` / Section "结构化输出合约"
+  - Contract: `reviewer-protocol` / Section "依据目标级任务与实际变更审查"
+  - Contract: `reviewer-protocol` / Section "改进目标的五维评价"
+  - Contract: `reviewer-protocol` / Section "证据复用与发现归因"
+  - Contract: `quality-cli-gate` / Section "Business Logic"
+  - Contract: `quality-cli-gate` / Section "Edge Cases and Exception Handling"
+  - Contract: `quality-cli-gate` / Section "Key Acceptance Cases"
+  - Contract: `quality-writeback` / Section "Business Logic"
+  - Contract: `quality-writeback` / Section "Key Acceptance Cases"
+  - Contract: `workspace-commands` / Section "Business Logic"
+  - Contract: `workspace-commands` / Section "Key Acceptance Cases"
+  - Verify: 核实受审提交的选定与强制测试、独立判断、同源修正和补证门槛，影响不明不再自动要求全套。整体审查和复审在 v8 中能正确交付、重试、恢复并追溯；旧格式或混用不得导入，v7 原件与本次协作基线不被改写为 v8。
+
+- [ ] G4: 从各角色入口交付共享指导，支持项目定制并安全退役旧指导
+  - Proposal: 统一指导的交付
+  - Proposal: 统一审查用词
+  - Design: 工作面与项目定制
+  - Design: 审查协议与版本切换
+  - Design: 共享实施指导
+  - Contract: `agent-prompt-guidance` / Section "按处置对象读取复审指导"
+  - Contract: `agent-workbench-projection` / Section "Business Logic"
+  - Contract: `agent-workbench-projection` / Section "Key Acceptance Cases"
+  - Contract: `project-config-loading` / Section "Business Logic"
+  - Contract: `project-config-loading` / Section "Edge Cases and Exception Handling"
+  - Contract: `project-config-loading` / Section "Key Acceptance Cases"
+  - Contract: `project-config-management` / Section "Business Logic"
+  - Contract: `project-config-management` / Section "Key Acceptance Cases"
+  - Contract: `references-home` / Section "Business Logic"
+  - Contract: `references-home` / Section "Key Acceptance Cases"
+  - Contract: `skill-generation` / Section "Business Logic"
+  - Contract: `skill-generation` / Section "Key Acceptance Cases"
+  - Contract: `skill-generation` / Section "阶段指导渐进开放"
+  - Contract: `apply-workflow` / Section "审查与优化的进入时机"
+  - Contract: `optimization-execution` / Section "失败尝试与正确性缺陷分流"
+  - Contract: `optimization-execution` / Section "主 Agent 决定最终验证"
+  - Contract: `config-command` / Section "Business Logic"
+  - Contract: `config-command` / Section "Edge Cases and Exception Handling"
+  - Contract: `config-command` / Section "Key Acceptance Cases"
+  - Contract: `extension-mechanism` / Section "Scope and Non-goals"
+  - Contract: `extension-mechanism` / Section "Business Logic"
+  - Contract: `extension-mechanism` / Section "Key Acceptance Cases"
+  - Verify: 核实新装、升级、中断重试、非代码工作与直接恢复时各角色实际可获取的指导及 Hook 隔离。核实两项复审定制各自生效，旧键和重名扩展不掩盖冲突或误用默认值。旧受管文件和读取点退役，用户材料原样保留。生成提示词的精确文本断言只保护协议记号、阻塞条件、禁止操作和明确退役的记号。
+
+- [ ] G5: 统一四个确定性校验入口及其当前使用方式
+  - Proposal: 统一确定性校验入口
+  - Design: 统一校验命令与迁移范围
+  - Contract: `arch-validate` / Section "Scope and Non-goals"
+  - Contract: `arch-validate` / Section "Key Acceptance Cases"
+  - Contract: `candidate-commands` / Section "Business Logic"
+  - Contract: `candidate-commands` / Section "Key Acceptance Cases"
+  - Contract: `cli` / Section "统一结果与诊断通道"
+  - Contract: `cli` / Section "Key Acceptance Cases"
+  - Contract: `command-reference-consistency` / Section "Active command references match the current CLI surface"
+  - Contract: `completion-command` / Section "Key Acceptance Cases"
+  - Contract: `completion-introspect` / Section "从 Commander.js 命令树反射生成 CommandDefinition 数组"
+  - Contract: `design-record-operations` / Section "Business Logic"
+  - Contract: `design-record-operations` / Section "Key Acceptance Cases"
+  - Contract: `deterministic-operations` / Section "通过 Validation 呈现 Change 差异"
+  - Contract: `deterministic-operations` / Section "通过 check 呈现 Change 差异"
+  - Contract: `deterministic-operations` / Section "使用 Verb-first CLI 与 Element Contract 术语"
+  - Contract: `deterministic-operations` / Section "提供稳定 Record JSON Contract"
+  - Contract: `expected-command` / Section "Business Logic"
+  - Contract: `validation-commands` / Section "Scope and Non-goals"
+  - Contract: `validation-commands` / Section "选择、输出与预览"
+  - Contract: `validation-commands` / Section "Key Acceptance Cases"
+  - Contract: `authoring-conventions` / Section "Change Review 使用统一 Diff IR"
+  - Contract: `authoring-conventions` / Section "Verb–Noun CLI Command Structure"
+  - Contract: `design-record` / Section "载入记录时同步当前设计依据"
+  - Contract: `post-propose-validation` / Section "收尾确定性校验门禁"
+  - Contract: `project-build-role` / Section "区分用户与 Agent 修改后的 promotion 处理"
+  - Contract: `propose` / Section "使用决策依据"
+  - Contract: `propose-workflow` / Section "Propose 使用制品定义先行写作"
+  - Contract: `propose-workflow` / Section "按复杂度组织交互审阅"
+  - Contract: `propose-workflow` / Section "影响分析与目标编译"
+  - Contract: `semantic-model-build` / Section "按 BFS 语义层编写 Candidate"
+  - Contract: `semantic-model-build` / Section "确定性校验后执行独立语义审查"
+  - Contract: `semantic-model-build` / Section "Promotion 后验证 Build 后置条件"
+  - Contract: `snack-workflow` / Section "Snack 执行一次自检"
+  - Contract: `framework-identity` / Section "CLI 命令引用 SHALL 一致"
+  - Verify: 核实新旧入口的可用性、输出、诊断、补全和消费方一致，四个旧名不再执行校验，改名命令的校验规则和结果协议不变，原有两组 check 仍可按新配置约定调用。样例只调整两条判据，能区分预览数据与实际呈现。
+
+- [ ] G6: 以可比的首次实施和修正结果判断组合缺陷是否更早暴露
+  - Proposal: 更早发现组合缺陷
+  - Design: 一次性行为对照
+  - Verify: 依据同一 llmgw/gpt-6.2-sol 的基线与候选结果，比较独立审查反馈前的检出和修正、后续遗漏、迁移效果与总成本。证据不足、仅已知案例改善或投入代价不可接受均不能判定达标。

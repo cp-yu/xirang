@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "67344f7fb24262a350a9936d108c335c6ad7bc13",
+    "branchName": "change-verification-and-validation-apply",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation"
+  },
+  "schemaVersion": 7,
+  "changeId": "change-verification-and-validation",
+  "reviews": [],
+  "opt": null
+}
