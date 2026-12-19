@@ -7,8 +7,7 @@ function element(identity: string, kind: string, parent: string | null, sections
     declaration: { identity, kind, parent, title: identity, definition: '' },
     sections: Array.from({ length: sections }, (_, index) => ({
       name: `R${index}`,
-      body: 'SHALL hold.',
-      acceptanceCases: [{ name: 'S', body: '- **WHEN** checked\n- **THEN** it holds' }],
+      body: 'SHALL hold.\n\n#### S\n\n- **WHEN** checked\n- **THEN** it holds',
     })),
   };
 }

@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto';
 import { CompletionProvider } from '../../../src/core/completions/completion-provider.js';
 import { minimalModel, writeProjectModel } from '../../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Rule\nIt SHALL hold.\n\n#### Acceptance Case: Case\n- **WHEN** x\n- **THEN** y';
+const CONTRACT = '## Specification\n\n### Section: Rule\nIt SHALL hold.\n\n#### Case\n- **WHEN** x\n- **THEN** y';
 
 async function writeContracts(root: string, identities: string[]): Promise<void> {
   await writeProjectModel(root, minimalModel({

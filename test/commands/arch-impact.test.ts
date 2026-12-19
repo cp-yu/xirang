@@ -15,7 +15,7 @@ const localeFixture = path.join(projectRoot, 'test', 'fixtures', 'arch-impact-lo
 const localeVitestConfig = path.join(projectRoot, 'test', 'fixtures', 'vitest.arch-impact-locale.config.ts');
 const vitestEntry = path.join(projectRoot, 'node_modules', 'vitest', 'vitest.mjs');
 
-const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Acceptance Case: Existing\n- **WHEN** invoked\n- **THEN** behavior is preserved';
+const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** behavior is preserved';
 const FOCUS_DEFINITION = 'Focus definition preserves the complete concept boundary.\n\nSecond paragraph remains part of the Definition.';
 
 describe('architecture impact', () => {
@@ -67,8 +67,8 @@ describe('architecture impact', () => {
         definition: `${link} and [second](element:cap.isolated-focus)`,
         sections: `## Specification\n\n### Section: Business Logic\n\nA SHALL apply ${link} and ${link}.` },
       { identity: 'B', parent: 'project.root', sections: [
-        '## Specification', '### Section: Key Acceptance Cases', 'B MUST support both cases.',
-        '#### Acceptance Case: One', link, '#### Acceptance Case: Two', link,
+        '## Specification', '### Section: Key Examples', 'B MUST support both cases.',
+        '#### One', link, '#### Two', link,
       ].join('\n\n') },
       { identity: 'C', parent: 'project.root', sections: `## Specification\n\n### Section: Exception Handling\n\nC MUST apply ${link}.` },
       { identity: 'E', parent: 'project.root', definition: '[indirect](element:B)' },
@@ -79,7 +79,7 @@ describe('architecture impact', () => {
     const references = [
       { target: 'cap.focus', source: 'A', at: { in: 'definition' } },
       { target: 'cap.focus', source: 'A', at: { in: 'section', title: 'Business Logic' } },
-      { target: 'cap.focus', source: 'B', at: { in: 'section', title: 'Key Acceptance Cases' } },
+      { target: 'cap.focus', source: 'B', at: { in: 'section', title: 'Key Examples' } },
       { target: 'cap.focus', source: 'C', at: { in: 'section', title: 'Exception Handling' } },
       { target: 'cap.isolated-focus', source: 'A', at: { in: 'definition' } },
     ];
@@ -88,7 +88,7 @@ describe('architecture impact', () => {
     expect(text.exitCode).toBe(0);
     expect(text.stdout).toMatch(/cap\.focus .* A: Definition/);
     expect(text.stdout).toMatch(/cap\.focus .* A: Section: Business Logic/);
-    expect(text.stdout.match(/Section: Key Acceptance Cases/g)).toHaveLength(1);
+    expect(text.stdout.match(/Section: Key Examples/g)).toHaveLength(1);
     expect(text.stdout).not.toContain('shared rule');
 
     const elements = path.join(root, '.xirang', 'model', 'elements');
@@ -309,7 +309,7 @@ describe('architecture impact', () => {
     expect(result.relationships.counts.edges).toBe(0);
     expect(result.relationships).not.toHaveProperty('edges');
     expect(serialized).not.toContain(FOCUS_DEFINITION);
-    expect(serialized).not.toMatch(/contract|sections|acceptanceCases|title|definition|children/i);
+    expect(serialized).not.toMatch(/contract|sections|title|definition|children/i);
     expect(text).not.toContain(FOCUS_DEFINITION);
   });
 

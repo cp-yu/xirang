@@ -31,10 +31,10 @@ stateDiagram-v2
 ### Section: Edge Cases and Exception Handling
 库存 SHALL 拒绝空商品 ID。
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 以下结果 SHALL 成立。
 
-#### Acceptance Case: 库存不足
+#### 库存不足
 库存为零时下单失败，库存不变。
 `;
 
@@ -67,15 +67,14 @@ function diagnostics(body = contract, kindText = kind) {
 
 describe('Contract validation and source locations', () => {
   it('uses the actual Markdown markers, including repeated names, and ignores examples in fenced code', () => {
-    const body = contract.replace('stateDiagram-v2', '### Section: Key Acceptance Cases\n#### Acceptance Case: 库存不足')
-      + '\n#### Acceptance Case: 库存不足\n\n### Section: Business Logic\n';
+    const body = contract.replace('stateDiagram-v2', '### Section: Key Examples\n#### 库存不足')
+      + '\n### Section: Business Logic\n';
     const units = files(body);
     const issues = formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) });
     const lines = units[3][1].split('\n');
-    for (const [code, marker] of [['DUPLICATE_SECTION_NAME', '### Section: Business Logic'],
-      ['DUPLICATE_ACCEPTANCE_CASE_NAME', '#### Acceptance Case: 库存不足']]) {
-      expect(issues.find(issue => issue.code === code)).toMatchObject({ line: lines.lastIndexOf(marker) + 1, repair: { templatePath: expect.any(String) } });
-    }
+    expect(issues.find(issue => issue.code === 'DUPLICATE_SECTION_NAME')).toMatchObject({
+      line: lines.lastIndexOf('### Section: Business Logic') + 1, repair: { templatePath: expect.any(String) },
+    });
   });
 
   it.each([
@@ -150,9 +149,9 @@ describe('Contract validation and source locations', () => {
       kind.replace('business-specification', '[custom]'))).toEqual([]);
   });
 
-  it('keeps cases in their actual Sections without requiring case bodies or a minimum count', async () => {
+  it('keeps examples in their actual Sections without requiring a minimum count', async () => {
     const body = '## Specification\n\n### Section: Stock\nStock MUST never be negative.\n\n'
-      + '#### Acceptance Case: Empty stock\n\n### Section: Key Acceptance Cases\nExamples SHALL be observable.\n';
+      + '#### Empty stock\n\n### Section: Key Examples\nExamples SHALL be observable.\n';
     const units = files(body);
     expect(validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))).toEqual([]);
     const project = await createProject(body);
@@ -160,9 +159,10 @@ describe('Contract validation and source locations', () => {
       expect(await runCLI(args, { cwd: project })).toMatchObject({ exitCode: 0, stderr: '' });
     }
     const query = await runCLI(['arch', 'query', 'inventory', '--contract', '--json'], { cwd: project });
-    expect(JSON.parse(query.stdout).data.elements.inventory.contract.sections).toMatchObject([
-      { title: 'Stock', acceptanceCases: [{ title: 'Empty stock', body: '' }] },
-      { title: 'Key Acceptance Cases', acceptanceCases: [] },
+    const sections = JSON.parse(query.stdout).data.elements.inventory.contract.sections;
+    expect(sections).toEqual([
+      { title: 'Stock', body: 'Stock MUST never be negative.\n\n#### Empty stock' },
+      { title: 'Key Examples', body: 'Examples SHALL be observable.' },
     ]);
   });
 

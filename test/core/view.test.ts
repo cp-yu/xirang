@@ -38,7 +38,7 @@ vi.mock('node:fs', async importOriginal => {
 
 vi.mock('../../src/commands/arch/runner.js', () => ({ runLikeC4: vi.fn() }));
 
-const CONTRACT = '## Specification\n\n### Section: Existing\nThe system SHALL preserve existing behavior.\n\n#### Acceptance Case: Existing\n- **WHEN** invoked\n- **THEN** existing behavior remains';
+const CONTRACT = '## Specification\n\n### Section: Existing\nThe system SHALL preserve existing behavior.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** existing behavior remains';
 
 let watcherProbe: Promise<boolean> | undefined;
 
@@ -71,7 +71,7 @@ function fsWatchSupported(): Promise<boolean> {
 function sectionDelta(change: string): string {
   return '---\noperation: MODIFIED\nentity: element-declaration\nidentity: alpha.id\nkind: capability\nparent: root\ntitle: Alpha\ndefinition: Alpha definition\n---\n\n'
     + `## ADDED Sections\n\n### Section: ${change}\nThe system SHALL provide ${change} behavior.\n\n`
-    + `#### Acceptance Case: ${change}\n- **WHEN** invoked\n- **THEN** ${change} behavior is provided\n`;
+    + `#### ${change}\n- **WHEN** invoked\n- **THEN** ${change} behavior is provided\n`;
 }
 
 async function writeBaseModel(root: string): Promise<void> {
@@ -431,7 +431,6 @@ describe('ViewCommand', () => {
   it.each([
     'outside any Contract section',
     '## Specification\n\n### Section:\nInvalid section title',
-    '## Specification\n\n### Section: Details\nMUST be detailed.\n\n#### Acceptance Case:\nInvalid case title',
   ])('browses a determinate Change that removes the host of a damaged Contract', async body => {
     await writeProjectModel(tempDir, minimalModel({ elements: [
       { identity: 'broken', sections: body }, { identity: 'kept' },
@@ -541,7 +540,7 @@ describe('ViewCommand', () => {
     const afterDefinition = `After ${'🚀'.repeat(130)}.\n\nAfter boundary.`;
     const children = [
       { kind: 'property' as const, identity: 'alpha.id#definition', operation: 'MODIFIED' as const, before: beforeDefinition, after: afterDefinition },
-      { kind: 'acceptance-case' as const, identity: 'alpha.id#Behavior#Preserved', operation: 'ADDED' as const, after: { body: 'Preserved' } },
+      { kind: 'property' as const, identity: 'alpha.id#Behavior.body', operation: 'MODIFIED' as const, before: 'Before', after: 'Preserved' },
     ];
     const diff: ChangeDiff = {
       schemaVersion: '1',
@@ -1854,7 +1853,7 @@ describe('source-aware Contract references', () => {
     candidateFixture.elements!.find(e => e.identity === 'evidence.id')!.sections = contract('Candidate evidence.');
     await writeModel(candidate, candidateFixture);
     await writeChangeDelta(root, 'references', {
-      'elements/analysis.md': '## MODIFIED Sections\n\n### Section: Modified\nReaders SHALL use updated [evidence](case.md).\n\n## ADDED Sections\n\n### Section: Delta\nReaders SHALL consult [evidence](case.md)\n\n#### Acceptance Case: Detail\n[formal](../../../model/elements/case.md) [analysis](analysis.md)\n',
+      'elements/analysis.md': '## MODIFIED Sections\n\n### Section: Modified\nReaders SHALL use updated [evidence](case.md).\n\n## ADDED Sections\n\n### Section: Delta\nReaders SHALL consult [evidence](case.md)\n\n#### Detail\n[formal](../../../model/elements/case.md) [analysis](analysis.md)\n',
       'elements/case.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: delta.id\nkind: capability\nparent: root\ntitle: Delta\ndefinition: Delta evidence\n---\n\n## ADDED Sections\n\n### Section: Read\nReaders SHALL consult Delta evidence.\n',
     });
     // A section-only Delta declares its host identity explicitly.

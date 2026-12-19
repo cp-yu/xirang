@@ -226,7 +226,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
           level: 'ERROR', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
           [DIAGNOSTIC_CONTRACT]: { section: source?.identity.slice(host.length + 1) },
           entity: source ? 'section' : 'element-declaration', identity: source?.identity ?? host, path: '',
-          message: `Writing the Contract for "${host}" would change its Section or Acceptance Case boundaries. Close any open Markdown block before the next structure marker.`,
+          message: `Writing the Contract for "${host}" would change its Section boundaries. Close any open Markdown block before the next structure marker.`,
         });
         continue;
       }

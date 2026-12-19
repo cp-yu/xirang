@@ -10,15 +10,15 @@ import { runCLI } from '../../helpers/run-cli.js';
 
 const code = 'UNRESOLVED_ELEMENT_REFERENCE';
 const link = '[the **shared** rule](element:rule.D_1)';
-const cases = `### Section: Key Acceptance Cases
+const cases = `### Section: Key Examples
 
 The outcome MUST be observable.
 
-#### Acceptance Case: First
+#### First
 
 - Apply ${link}.
 
-#### Acceptance Case: Second
+#### Second
 
 > See ${link}.`;
 
@@ -44,7 +44,7 @@ describe('Element references in complete models', () => {
       expect(diagnostic.message).toContain('rule.D_1');
     }
     const messages = diagnostics.map(({ message }: { message: string }) => message);
-    for (const location of ['Definition', 'Section: Rules', 'Section: Key Acceptance Cases']) {
+    for (const location of ['Definition', 'Section: Rules', 'Section: Key Examples']) {
       expect(messages).toContainEqual(expect.stringContaining(location));
     }
   });
@@ -58,7 +58,7 @@ describe('Element references in complete models', () => {
           `##### ${link}`, `![diagram](element:rule.D_1) and \\${link} and <element:rule.D_1>`,
           '[docs](rule.D_1.md) [web](https://example.com/element:rule.D_1) [fragment](element:rule.D_1#part)',
           '[guide][alias]', '[alias]: element:rule.D_1', `    ${link}`, `~~~md\n${link}\n~~~`,
-          `#### Acceptance Case: ${link}`, `<!--\n${link}\n-->`,
+          `#### ${link}`, `<!--\n${link}\n-->`,
         ].join('\n\n') }],
     }));
     expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
@@ -85,7 +85,7 @@ describe('Element references in complete models', () => {
     const source = path.join('elements', 'b.md');
     const submitted = elementUnit({ identity: 'b', sections: `## Specification\n\n${cases}` });
     await expect(writebackExpectedModel(root, 'edit', source, submitted)).rejects.toMatchObject({
-      code: 'INVALID_TARGET', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Acceptance Cases', line: expect.any(Number) }],
+      code: 'INVALID_TARGET', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
     });
     expect(await fs.readFile(path.join(directory, source), 'utf8')).toBe(original);
   });
@@ -109,7 +109,7 @@ describe('Element references in complete models', () => {
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
       code, scope: { kind: 'formal', file: path.posix.join('elements', 'b.md') },
-      message: expect.stringMatching(/b .*Key Acceptance Cases.*rule\.D_1/),
+      message: expect.stringMatching(/b .*Key Examples.*rule\.D_1/),
     }]);
     await expect(prepareChangeSync(root, 'remove')).rejects.toThrow(code);
   });

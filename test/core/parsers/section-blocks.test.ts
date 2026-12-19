@@ -75,7 +75,7 @@ describe('Section delta parsing', () => {
   });
 
   it.each(['```', '~~~~'])('preserves headings and operation examples inside %s fences', fence => {
-    const raw = `### Section: Actual\n\nThe system SHALL preserve examples.\n\n${fence}markdown\n## MODIFIED Sections\n### Section: Fenced example\n#### Acceptance Case: Example only\n# Fenced heading\n##\nRENAMED Sections\n---------\n${fence}\n\n---\n\nTail text.`;
+    const raw = `### Section: Actual\n\nThe system SHALL preserve examples.\n\n${fence}markdown\n## MODIFIED Sections\n### Section: Fenced example\n#### Example only\n# Fenced heading\n##\nRENAMED Sections\n---------\n${fence}\n\n---\n\nTail text.`;
     const plan = parseDeltaSpec(`## ADDED Sections\n\n${raw}\n\n## REMOVED Sections\n\n### Section: Removed`);
     expect(plan.added).toMatchObject([{ name: 'Actual', headerLine: '### Section: Actual', raw }]);
     expect(plan.modified).toEqual([]);

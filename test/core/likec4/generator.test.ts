@@ -251,7 +251,7 @@ const nested: SemanticModel = {
   elements: [
     {
       declaration: { identity: 'cap.reader', kind: 'capability', parent: 'domain.architecture', title: 'Reader', definition: 'Reads units' },
-      sections: [{ name: 'Parses units', body: 'The reader SHALL parse every unit.', acceptanceCases: [] }],
+      sections: [{ name: 'Parses units', body: 'The reader SHALL parse every unit.' }],
     },
     element('domain.architecture', 'project.root', 'domain', 'Architecture', 'Architecture intent'),
     element('project.root', null, 'project', 'Root', 'Project intent'),

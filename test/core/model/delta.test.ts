@@ -5,7 +5,7 @@ import { relationshipIdentity, type ModelElement, type SemanticModel } from '../
 function element(identity: string, kind: string, parent: string | null, sections: string[] = []): ModelElement {
   return {
     declaration: { identity, kind, parent, title: identity, definition: `Definition of ${identity}.` },
-    sections: sections.map(name => ({ name, body: `${name} body`, acceptanceCases: [] })),
+    sections: sections.map(name => ({ name, body: `${name} body` })),
   };
 }
 
@@ -62,7 +62,7 @@ describe('parseSemanticDeltaFiles', () => {
         '',
         'SHALL do the new thing.',
         '',
-        '#### Acceptance Case: Happy',
+        '#### Happy',
         '',
         '- THEN it works',
         '',
@@ -94,15 +94,14 @@ describe('parseSemanticDeltaFiles', () => {
         identity: 'cap.a#Added one',
         target: {
           name: 'Added one',
-          body: 'SHALL do the new thing.',
-          acceptanceCases: [{ name: 'Happy', body: '- THEN it works' }],
+          body: 'SHALL do the new thing.\n\n#### Happy\n\n- THEN it works',
         },
       },
       {
         operation: 'MODIFIED',
         entity: 'section',
         identity: 'cap.a#Existing',
-        target: { name: 'Existing', body: 'SHALL do the changed thing.', acceptanceCases: [] },
+        target: { name: 'Existing', body: 'SHALL do the changed thing.' },
       },
       { operation: 'REMOVED', entity: 'section', identity: 'cap.a#Obsolete' },
     ]);
@@ -300,7 +299,7 @@ describe('applySemanticDelta', () => {
   it('applies section entries and reports the host element as touched', () => {
     const result = applySemanticDelta(base(), {
       entries: [
-        { operation: 'ADDED', entity: 'section', identity: 'cap.a#New', target: { name: 'New', body: 'B', acceptanceCases: [] } },
+        { operation: 'ADDED', entity: 'section', identity: 'cap.a#New', target: { name: 'New', body: 'B' } },
         { operation: 'REMOVED', entity: 'section', identity: 'cap.a#Existing' },
       ],
     });
@@ -371,7 +370,7 @@ describe('applySemanticDelta', () => {
           identity: 'cap.a',
           target: { identity: 'cap.a', kind: 'capability', parent: 'root', title: 'cap.a', definition: 'Changed boundary.' },
         },
-        { operation: 'ADDED', entity: 'section', identity: 'cap.a#New', target: { name: 'New', body: 'B', acceptanceCases: [] } },
+        { operation: 'ADDED', entity: 'section', identity: 'cap.a#New', target: { name: 'New', body: 'B' } },
       ],
     });
     expect(result.diagnostics).toEqual([]);

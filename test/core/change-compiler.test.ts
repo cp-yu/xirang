@@ -6,7 +6,7 @@ import { Validator } from '../../src/core/validation/validator.js';
 import { compileChange } from '../../src/core/change-compiler.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-const OLD_CONTRACT = '## Specification\n\n### Section: Old behavior\nThe system SHALL behave.\n\n#### Acceptance Case: Existing acceptanceCase\n- **WHEN** old\n- **THEN** result';
+const OLD_CONTRACT = '## Specification\n\n### Section: Old behavior\nThe system SHALL behave.\n\n#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** result';
 
 describe('compileChange', () => {
   let root: string;
@@ -47,7 +47,7 @@ describe('compileChange', () => {
   it('compiles Declaration and Contract deltas from one immutable Formal snapshot', async () => {
     await writeChangeDelta(root, 'change-a', {
       'elements/old.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ntitle: Old\ndefinition: Changed summary\n---\n\n'
-        + '## MODIFIED Sections\n\n### Section: Old behavior\nThe system SHALL behave differently.\n\n#### Acceptance Case: Existing acceptanceCase\n- **WHEN** old\n- **THEN** changed result\n',
+        + '## MODIFIED Sections\n\n### Section: Old behavior\nThe system SHALL behave differently.\n\n#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** changed result\n',
     });
 
     const result = await compileChange(root, 'change-a');
@@ -216,12 +216,12 @@ describe('compileChange', () => {
       .toEqual(['consumer.id', 'old.id', 'project.root']);
   });
 
-  it('derives property and AcceptanceCase entries from Formal versus Expected comparison', async () => {
+  it('derives property entries and Section-level example changes from Formal versus Expected comparison', async () => {
     await writeChangeDelta(root, 'detail', {
       'elements/old.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: old.id\nkind: capability\nparent: project.root\ntitle: Old\ndefinition: Changed summary\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Old behavior\nThe system SHALL behave differently.\n\n'
-        + '#### Acceptance Case: Existing acceptanceCase\n- **WHEN** old\n- **THEN** changed result\n\n'
-        + '#### Acceptance Case: New acceptanceCase\n- **WHEN** new\n- **THEN** result\n',
+        + '#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** changed result\n\n'
+        + '#### New acceptanceCase\n- **WHEN** new\n- **THEN** result\n',
     });
 
     const result = await compileChange(root, 'detail');
@@ -231,10 +231,11 @@ describe('compileChange', () => {
       expect.objectContaining({ kind: 'property', identity: 'old.id.definition', operation: 'MODIFIED' }),
     ]);
     const section = result.diff.entries.find(entry => entry.kind === 'section' && entry.identity === 'old.id#Old behavior');
-    expect(section?.children).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'acceptance-case', identity: 'old.id#Old behavior#Existing acceptanceCase', operation: 'MODIFIED' }),
-      expect.objectContaining({ kind: 'acceptance-case', identity: 'old.id#Old behavior#New acceptanceCase', operation: 'ADDED' }),
-    ]));
+    expect(section?.children).toEqual([
+      expect.objectContaining({ kind: 'property', identity: 'old.id#Old behavior.body', operation: 'MODIFIED',
+        after: expect.stringContaining('#### New acceptanceCase\n- **WHEN** new\n- **THEN** result') }),
+    ]);
+    expect(JSON.stringify(result.diff)).not.toContain('acceptance-case');
   });
 
   it('checks only the ADDED or MODIFIED Sections it materializes', async () => {
@@ -268,17 +269,17 @@ describe('compileChange', () => {
     expect((await compileChange(root, 'markdown-content')).valid).toBe(valid);
   });
 
-  it.each(['\u2028', '\u2029'])('preserves Unicode separators inside Markdown titles without counting case prose (%j)', async separator => {
+  it.each(['\u2028', '\u2029'])('preserves Unicode separators inside Section and example titles (%j)', async separator => {
     const name = `Policy${separator}details`;
     const caseName = `Observable${separator}result`;
     const file = 'elements/rule.md';
-    const sections = `## ADDED Sections\n\n### Section: ${name}\n\nPolicy text.\n\n#### Acceptance Case: ${caseName}\n\nThe result MUST be observable.`;
+    const sections = `## ADDED Sections\n\n### Section: ${name}\n\nPolicy text.\n\n#### ${caseName}\n\nThe result MUST be observable.`;
     const result = await compileChange(root, 'unicode', { deltaFiles: new Map([[file,
       elementUnit({ identity: 'old.id', parent: 'project.root', sections }),
     ]]) });
     expect(result.diagnostics).toEqual([]);
     const element = result.target!.elements.find(item => item.declaration.identity === 'old.id')!;
-    expect(element.sections.find(section => section.name === name)?.acceptanceCases.map(c => c.name)).toEqual([caseName]);
+    expect(element.sections.find(section => section.name === name)?.body).toBe(`Policy text.\n\n#### ${caseName}\n\nThe result MUST be observable.`);
     expect(new Validator().validateElementContract(element, file).issues).toEqual([]);
   });
 

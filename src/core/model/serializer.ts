@@ -20,13 +20,8 @@ export function serializeContract(element: ModelElement): string {
 }
 
 export function serializeSection(section: Section): string {
-  let block = `### Section: ${section.name}`;
-  if (section.body !== '') block += `\n\n${section.body}`;
-  for (const acceptanceCase of section.acceptanceCases) {
-    block += `\n\n#### Acceptance Case: ${acceptanceCase.name}`;
-    if (acceptanceCase.body !== '') block += `\n\n${acceptanceCase.body}`;
-  }
-  return block;
+  const header = `### Section: ${section.name}`;
+  return section.body === '' ? header : `${header}\n\n${section.body}`;
 }
 
 export function serializeElementUnit(element: ModelElement): string {

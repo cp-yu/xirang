@@ -698,16 +698,15 @@ git:
       await expect(fs.readFile(path.join(tempDir, archive, unit), 'utf8')).resolves.toBe(delta);
     });
 
-    it('retains an indented Acceptance Case as a case when its Section has normative prose', async () => {
+    it('retains an indented example heading as part of the Section body', async () => {
       const unit = 'elements/existing.id.md';
-      const body = '## ADDED Sections\n\n### Section: Feature\nThe system SHALL publish the result.\n\n   #### Acceptance Case: Example\nThe result is visible.\n';
+      const body = '## ADDED Sections\n\n### Section: Feature\nThe system SHALL publish the result.\n\n   #### Example\nThe result is visible.\n';
       await writeChangeDelta(tempDir, 'indented-case', { [unit]: MODIFY_EXISTING + body });
       await archiveCommand.execute('indented-case', { yes: true });
       const { parseSemanticModel } = await import('../../src/core/model/parser.js');
       const { model } = await parseSemanticModel(path.join(tempDir, '.xirang', 'model'));
       const section = model.elements.find(item => item.declaration.identity === 'existing.id')?.sections[0];
-      expect(section?.body).toBe('The system SHALL publish the result.');
-      expect(section?.acceptanceCases).toEqual([{ name: 'Example', body: 'The result is visible.' }]);
+      expect(section?.body).toBe('The system SHALL publish the result.\n\n   #### Example\nThe result is visible.');
     });
 
     it('delivers normative Section prose below an ordinary subheading', async () => {

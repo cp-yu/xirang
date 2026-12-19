@@ -10,7 +10,6 @@ import type {
   Relationship,
   RelationshipKind,
   Section,
-  AcceptanceCase,
   SemanticModel,
 } from '../../../src/core/model/types.js';
 
@@ -41,12 +40,9 @@ const markdownBody = fc.oneof(
 const blockName = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,20}$/).map(value => value.trim())
   .filter(value => value.length > 0);
 
-const acceptanceCase: fc.Arbitrary<AcceptanceCase> = fc.record({ name: blockName, body: markdownBody });
-
 const section: fc.Arbitrary<Section> = fc.record({
   name: blockName,
   body: markdownBody,
-  acceptanceCases: fc.array(acceptanceCase, { maxLength: 3 }),
 });
 
 function optional<T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<T | undefined> {
@@ -196,8 +192,7 @@ describe('serializer round-trip properties', () => {
         declaration: { identity: 'a', kind: 'k', parent: null, title: 'a: b', definition: 'one\ntwo' },
         sections: [{
           name: 'Handles escapes',
-          body: multiline,
-          acceptanceCases: [{ name: 'Quoted', body: multiline }],
+          body: `${multiline}\n\n#### Quoted\n\n${multiline}`,
         }],
       }],
       elementKinds: [{ identity: 'k', contract: 'required', body: multiline }],

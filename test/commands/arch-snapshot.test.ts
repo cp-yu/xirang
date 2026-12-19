@@ -11,7 +11,7 @@ import { snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Acceptance Case: Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
+const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
 
 describe('architecture snapshot', () => {
   let root: string;

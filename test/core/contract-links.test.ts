@@ -46,7 +46,7 @@ describe('Contract link projection', () => {
     ]],
   ])('resolves %s with the same definition precedence as rendered Markdown', (_name, body, expected) => {
     const target = model();
-    target.elements.find(e => e.declaration.identity === 'analysis')!.sections = [{ name: 'Read', body, acceptanceCases: [] }];
+    target.elements.find(e => e.declaration.identity === 'analysis')!.sections = [{ name: 'Read', body }];
     const result = projectContractLinks(target, () => path.resolve('demo', 'analysis.md'), new Map([
       [path.resolve('demo', 'case.md'), 'evidence.id'], [path.resolve('demo', 'other.md'), 'other.id'],
     ]));
@@ -66,7 +66,7 @@ describe('Contract link projection', () => {
 
   it('marks unknown or removed targets unresolved and handles fragments and encoded paths', () => {
     const target = model();
-    target.elements.find(e => e.declaration.identity === 'analysis')!.sections = [{ name: 'Links', body: '[missing](no.md) [removed](gone.md) [local](#时间依据) [encoded](research/case%20file.md)', acceptanceCases: [] }];
+    target.elements.find(e => e.declaration.identity === 'analysis')!.sections = [{ name: 'Links', body: '[missing](no.md) [removed](gone.md) [local](#时间依据) [encoded](research/case%20file.md)' }];
     const result = projectContractLinks(target, () => path.resolve('demo', 'analysis.md'), new Map([
       [path.resolve('demo', 'gone.md'), 'removed.id'],
       [path.resolve('demo', 'research', 'case file.md'), 'evidence.id'],

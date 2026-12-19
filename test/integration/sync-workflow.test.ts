@@ -12,11 +12,11 @@ import { readModelTree } from '../../src/core/model/parser.js';
 import { modelRoot } from '../../src/core/model/paths.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Existing behavior\nThe system SHALL keep behaving.\n\n#### Acceptance Case: Existing\n- **WHEN** invoked\n- **THEN** it works';
+const CONTRACT = '## Specification\n\n### Section: Existing behavior\nThe system SHALL keep behaving.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** it works';
 
 const ADD_ELEMENT = '---\noperation: ADDED\nentity: element-declaration\nidentity: cap.added\nkind: capability\nparent: root\ntitle: Added\ndefinition: Added summary\n---\n\n'
   + '## ADDED Sections\n\n### Section: Added behavior\nThe system SHALL add behavior.\n\n'
-  + '#### Acceptance Case: Added succeeds\n- **WHEN** added runs\n- **THEN** it succeeds\n';
+  + '#### Added succeeds\n- **WHEN** added runs\n- **THEN** it succeeds\n';
 
 const ADD_VIEW = '---\noperation: ADDED\nentity: authored-view\nidentity: detail\ninclude: "*"\n---\n';
 
@@ -101,7 +101,7 @@ describe('Semantic Model sync workflow', () => {
     await fs.writeFile(file, before);
     await writeChangeDelta(root, 'add', {
       'elements/edit.md': '---\nentity: element-declaration\nidentity: cap.existing\ndefinition: Context.\nowner: draft\n---\n\n'
-        + '## MODIFIED Sections\n\n### Section: Existing behavior\nThe system SHALL adapt.\n\n#### Acceptance Case: Revised\n',
+        + '## MODIFIED Sections\n\n### Section: Existing behavior\nThe system SHALL adapt.\n\n#### Revised\n',
     });
     const prepared = await prepareChangeSync(root, 'add');
     await expect(applyPreparedChangeSync(root, prepared, {
@@ -115,7 +115,7 @@ describe('Semantic Model sync workflow', () => {
     expect(written).toContain('!!timestamp 2025-01-01T00:00:00.123456Z');
     expect(splitFrontmatter(written)).toMatchObject({
       data: { owner: 'supply-chain', priority: 'high', details: { copy: 123456789012345.68 } },
-      body: expect.stringContaining('### Section: Existing behavior\n\nThe system SHALL adapt.\n\n#### Acceptance Case: Revised'),
+      body: expect.stringContaining('### Section: Existing behavior\n\nThe system SHALL adapt.\n\n#### Revised'),
     });
   });
 

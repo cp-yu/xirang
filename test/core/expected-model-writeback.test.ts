@@ -13,7 +13,7 @@ import { runCLI } from '../helpers/run-cli.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 import type { ModelElement } from '../../src/core/model/types.js';
 
-const section = (name: string, body: string) => ({ name, body, acceptanceCases: [] });
+const section = (name: string, body: string) => ({ name, body });
 
 describe('Expected Model text writeback', () => {
   let root: string;
@@ -225,7 +225,6 @@ describe('Expected Model text writeback', () => {
   const contractErrors = [
     ['SECTION_EMPTY', '<!-- Missing text. -->', '### Section: Context'],
     ['SECTION_EMPTY', '', '### Section: Context'],
-    ['DUPLICATE_ACCEPTANCE_CASE_NAME', 'Item SHALL work.\n#### Acceptance Case: Twice\nOne\n#### Acceptance Case: Twice\nTwo', '#### Acceptance Case: Twice'],
   ].flatMap(([code, body, fragment]) => ['element-declaration', 'element-kind'].map(entity => ({ code, body, fragment, entity })));
 
   it.each(contractErrors)('locates $code alongside tasks.md with $entity', async ({ code, body, fragment, entity }) => {
@@ -368,8 +367,7 @@ describe('Expected Model text writeback', () => {
 
   it.each(['```', '~~~~'])('preserves complete fenced Markdown examples through %s writeback and recompilation', async fence => {
     const target = await expected();
-    target.sections[0].body = `Item SHALL preserve Markdown examples.\n\n${fence}markdown\n## Example heading\n### Section: Example section\n#### Acceptance Case: Example case\nExample content\n#### Acceptance Case:\nUntitled example content\n${fence}\n\nText after the fence.`;
-    target.sections[0].acceptanceCases = [{ name: 'actual-case', body: `**WHEN** saved **THEN** complete.\n\n${fence}markdown\n## ADDED Sections\n### Section: Example\n${fence}` }];
+    target.sections[0].body = `Item SHALL preserve Markdown examples.\n\n${fence}markdown\n## Example heading\n### Section: Example section\n#### Example case\nExample content\n${fence}\n\n#### Actual case\n\n**WHEN** saved **THEN** complete.\n\n${fence}markdown\n## ADDED Sections\n### Section: Example\n${fence}\n\nText after the fence.`;
     const result = await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     expect(result).toEqual({ source: sourceId, changed: true, ignored: [] });
     expect((await expected()).sections).toEqual(target.sections);
@@ -470,15 +468,16 @@ describe('Expected Model text writeback', () => {
     expect(await fs.readFile(path.join(directory, 'metamodel', 'item.md'), 'utf8')).toBe(kind);
   });
 
-  it('stores Acceptance Case edits inside the host Section and treats case deletion as Section modification', async () => {
+  it('stores example edits in the host Section body and treats their deletion as Section modification', async () => {
     const target = await expected();
-    target.sections[0].acceptanceCases = [{ name: 'saved-case', body: '**WHEN** saved **THEN** visible.' }];
+    const plain = target.sections[0].body;
+    target.sections[0].body = `${plain}\n\n#### Saved case\n\n**WHEN** saved **THEN** visible.`;
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
-    expect((await expected()).sections[0].acceptanceCases).toEqual(target.sections[0].acceptanceCases);
-    target.sections[0].acceptanceCases = [];
+    expect((await expected()).sections[0].body).toBe(target.sections[0].body);
+    target.sections[0].body = plain;
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     expect((await compileChangeDelta(root, 'demo')).delta.entries.find(entry => entry.identity === 'item#Existing'))
-      .toMatchObject({ operation: 'MODIFIED', target: { acceptanceCases: [] } });
+      .toMatchObject({ operation: 'MODIFIED', target: { body: plain } });
   });
 
   it('keeps unsupported Declaration changes already present in the Expected model', async () => {

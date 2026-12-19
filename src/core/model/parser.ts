@@ -35,7 +35,6 @@ import {
   type RelationshipKind,
   type RelationshipPresentation,
   type Section,
-  type AcceptanceCase,
   type SemanticModel,
 } from './types.js';
 
@@ -141,34 +140,8 @@ interface ContractSource {
   diagnostics: ModelDiagnostic[];
 }
 
-export function parseSectionBlock({ name, line: headerLine, body: { lines, ownedWhitespace, acceptanceCases } }: SectionBlock, source?: ContractSource): Section {
-  if (source) {
-    for (const [index, title] of acceptanceCases) {
-      if (title === '') {
-        const line = source.bodyStartLine + headerLine + index;
-        source.diagnostics.push({
-          ...error('MALFORMED_ACCEPTANCE_CASE_HEADER', source.file,
-            `Section "${name}" has an untitled Acceptance Case at line ${line}; use #### Acceptance Case: <name>`, source.identity),
-          line, [DIAGNOSTIC_UNIT]: { entity: 'section', identity: `${source.identity}#${name}` },
-        });
-      }
-    }
-  }
-  return assembleSection(name, lines, ownedWhitespace, acceptanceCases);
-}
-
-function assembleSection(name: string, lines: string[], ownedWhitespace: boolean[], cases: ReadonlyMap<number, string>): Section {
-  const acceptanceCases: AcceptanceCase[] = [];
-  const content = (start: number, end: number) => trimMarkdownEdges(lines, ownedWhitespace, start, end);
-  let body: string | undefined;
-  let previous: { name: string; start: number } | undefined;
-  for (const [index, title] of cases) {
-    if (previous) acceptanceCases.push({ name: previous.name, body: content(previous.start, index) });
-    else body = content(0, index);
-    previous = { name: title, start: index + 1 };
-  }
-  if (previous) acceptanceCases.push({ name: previous.name, body: content(previous.start, lines.length) });
-  return { name, body: body ?? content(0, lines.length), acceptanceCases };
+export function parseSectionBlock({ name, body: { lines, ownedWhitespace } }: SectionBlock): Section {
+  return { name, body: trimMarkdownEdges(lines, ownedWhitespace, 0, lines.length) };
 }
 
 export interface ParsedContract {
@@ -198,7 +171,7 @@ export function parseContract(body: string, source?: ContractSource): ParsedCont
   }
   return {
     hasSpecification: section.headerLine !== '',
-    sections: section.bodyBlocks.map(block => parseSectionBlock(block, source)),
+    sections: section.bodyBlocks.map(parseSectionBlock),
     hasUnscopedContent: [section.before, section.preamble, section.after].some(part => !isMarkdownBlank(part)),
   };
 }

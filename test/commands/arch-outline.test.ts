@@ -11,7 +11,7 @@ import { snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Hidden behavior\nThe system SHALL behave.\n\n#### Acceptance Case: Hidden acceptanceCase\n- **WHEN** invoked\n- **THEN** it works';
+const CONTRACT = '## Specification\n\n### Section: Hidden behavior\nThe system SHALL behave.\n\n#### Hidden acceptanceCase\n- **WHEN** invoked\n- **THEN** it works';
 
 describe('architecture outline', () => {
   let root: string;
@@ -187,7 +187,7 @@ describe('architecture outline', () => {
       targetKinds: ['operation'],
       body: 'Invokes kind definition.',
     }));
-    expect(JSON.stringify(result)).not.toMatch(/payments-view|Hidden behavior|Hidden acceptanceCase|sections|acceptanceCases/);
+    expect(JSON.stringify(result)).not.toMatch(/payments-view|Hidden behavior|Hidden acceptanceCase|sections/);
   });
 
   it('loads complete Definitions through configured depth when selected', async () => {

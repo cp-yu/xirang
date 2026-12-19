@@ -352,8 +352,8 @@ describe('Candidate validation', () => {
       '## Specification',
       '',
     ];
-    const first = ['### Section: First', 'The project SHALL do first.', '', '#### Acceptance Case: First case', '- **WHEN** used', '- **THEN** first holds', ''];
-    const second = ['### Section: Second', 'The project SHALL do second.', '', '#### Acceptance Case: Second case', '- **WHEN** used', '- **THEN** second holds', ''];
+    const first = ['### Section: First', 'The project SHALL do first.', '', '#### First case', '- **WHEN** used', '- **THEN** first holds', ''];
+    const second = ['### Section: Second', 'The project SHALL do second.', '', '#### Second case', '- **WHEN** used', '- **THEN** second holds', ''];
     await fs.writeFile(formal, [...declaration, ...first, ...second].join('\n'));
     await fs.writeFile(candidateUnit, [...declaration, ...second, ...first].join('\n'));
 
@@ -366,7 +366,7 @@ describe('Candidate validation', () => {
     ]));
   });
 
-  it('reports AcceptanceCase order changes as Section details', async () => {
+  it('reports an order change of examples as a Section body change', async () => {
     const formal = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
     const candidateUnit = path.join(candidate, 'elements', 'project.root.md');
     const declaration = [
@@ -382,11 +382,11 @@ describe('Candidate validation', () => {
       '## Specification',
       '',
       '### Section: Ordered',
-      'The project SHALL preserve acceptanceCase order.',
+      'The project SHALL preserve example order.',
       '',
     ];
-    const one = ['#### Acceptance Case: One', '- **WHEN** first', '- **THEN** one holds', ''];
-    const two = ['#### Acceptance Case: Two', '- **WHEN** second', '- **THEN** two holds', ''];
+    const one = ['#### One', '- **WHEN** first', '- **THEN** one holds', ''];
+    const two = ['#### Two', '- **WHEN** second', '- **THEN** two holds', ''];
     await fs.writeFile(formal, [...declaration, ...one, ...two].join('\n'));
     await fs.writeFile(candidateUnit, [...declaration, ...two, ...one].join('\n'));
 
@@ -395,10 +395,14 @@ describe('Candidate validation', () => {
 
     expect(result.valid).toBe(true);
     expect(section).toMatchObject({ kind: 'section', operation: 'MODIFIED' });
-    expect(section?.children).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'acceptance-case', identity: 'project.root#Ordered#One', operation: 'MODIFIED' }),
-      expect.objectContaining({ kind: 'acceptance-case', identity: 'project.root#Ordered#Two', operation: 'MODIFIED' }),
-    ]));
+    expect(section?.children).toEqual([expect.objectContaining({ kind: 'property', identity: 'project.root#Ordered.body', operation: 'MODIFIED' })]);
+    expect(JSON.stringify(result.diff)).not.toContain('acceptance-case');
+
+    const cli = await runCLI(['candidate', 'check', '--details', '--json'], { cwd: root });
+    const entry = JSON.parse(cli.stdout).data.diff.find((item: { identity: string }) => item.identity === 'project.root#Ordered');
+    expect(entry.target).toEqual({ title: 'Ordered', body: expect.stringContaining('#### Two\n- **WHEN** second\n- **THEN** two holds\n\n#### One') });
+    expect(entry.before.body).toContain('#### One');
+    expect(cli.stdout).not.toContain('acceptanceCases');
   });
 
   it('ignores unordered Kind and View list permutations in diff and fingerprint', async () => {
@@ -667,7 +671,7 @@ describe('Candidate validation', () => {
     expect(result.diagnostics.map(item => item.code)).toContain('MISSING_PARENT');
   });
 
-  it('accepts a Section without an Acceptance Case and reports unresolved Kind constraint references', async () => {
+  it('accepts a Section of plain text and reports unresolved Kind constraint references', async () => {
     await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
       '---\nentity: element-kind\nidentity: capability\ncontract: optional\nparents:\n  - missing-kind\n---\n');
     await fs.writeFile(path.join(candidate, 'elements', 'capability.md'),

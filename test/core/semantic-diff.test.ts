@@ -14,7 +14,7 @@ function base(): SemanticModel {
     relationshipKinds: [{ identity: 'organizes', body: '' }],
     elements: [
       { declaration: { identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Root.' }, sections: [] },
-      { declaration: { identity: 'perspective.browser', kind: 'perspective', parent: 'root', title: 'Browser', definition: 'Browser.' }, sections: [{ name: 'Navigates', body: 'SHALL navigate.', acceptanceCases: [] }] },
+      { declaration: { identity: 'perspective.browser', kind: 'perspective', parent: 'root', title: 'Browser', definition: 'Browser.' }, sections: [{ name: 'Navigates', body: 'SHALL navigate.' }] },
     ],
     relationships: [{ source: 'perspective.browser', kind: 'organizes', target: 'root' }],
     views: [{ identity: 'overview', include: '*' }],

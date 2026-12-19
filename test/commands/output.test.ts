@@ -646,36 +646,6 @@ it.each([
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
-it.each([
-  ['ADDED', '', '#### Acceptance Case:'],
-  ['MODIFIED', 'Item SHALL follow the updated rule.\n\n', '   #### Acceptance Case:   '],
-  ['MODIFIED', 'Item MUST follow the updated rule.\n\n', '#### Acceptance Case: ###'],
-])('rejects an untitled Acceptance Case in %s Sections (%j, %j)', async (operation, prose, header) => {
-  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
-    '## Specification\n\n### Section: Existing rule\n\nItem SHALL follow the existing rule.' }] }));
-  const model = path.join(root, '.xirang', 'model');
-  const before = await readModelTree(model);
-  const file = 'elements/item.md';
-  const section = operation === 'ADDED' ? 'New rule' : 'Existing rule';
-  const delta = elementUnit({ identity: 'item', sections:
-    `## ${operation} Sections\n\n### Section: ${section}\n\n${prose}${header}\n\nItem SHALL pass the case.`
-      + '\n\n## ' + (operation === 'ADDED' ? 'MODIFIED' : 'ADDED') + ' Sections\n\n### Section: '
-      + (operation === 'ADDED' ? 'Existing rule' : 'Independent rule') + '\n\nItem SHALL also keep an independent rule.' });
-  const source = await writeChangeDelta(root, 'untitled-case', { 'proposal.md': '# Untitled case\n', [file]: delta });
-  const result = await compileChange(root, 'untitled-case');
-  expect(result.valid).toBe(false);
-  expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'MALFORMED_ACCEPTANCE_CASE_HEADER', source: 'delta', path: file, line: prose ? 16 : 14,
-  }));
-  const independent = operation === 'ADDED' ? 'Existing rule' : 'Independent rule';
-  expect(result.diff).toMatchObject({ summary: { total: 1 }, entries: [
-    { kind: 'section', identity: `item#${independent}`, operation: operation === 'ADDED' ? 'MODIFIED' : 'ADDED' },
-  ] });
-  await expect(readModelTree(model)).resolves.toEqual(before);
-  await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(delta);
-  await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
-});
-
 it('keeps a readable Formal Relationship when its YAML comment resembles a Contract heading', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item' }], relationshipKinds: [{ identity: 'links' }] }));
   const file = 'relationships/links.yaml';
@@ -1194,14 +1164,14 @@ it('locates lost Project Root eligibility at the Metamodel Delta that changed it
 });
 
 it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining Markdown with %j line endings', async ending => {
-  const first = '### Section: Real rule\n\nFormatting\n----------\n\nRelated Sections\n----------------\n\nRoot SHALL keep the record. <!--\n###Section: Inline comment example -->\n\n<!--\n### Section: Commented example\nRoot SHALL NOT be installed.\n#### Acceptance Case: Commented case\nThis is an example.\n-->\n\n<div>\n```\n</div>';
+  const first = '### Section: Real rule\n\nFormatting\n----------\n\nRelated Sections\n----------------\n\nRoot SHALL keep the record. <!--\n###Section: Inline comment example -->\n\n<!--\n### Section: Commented example\nRoot SHALL NOT be installed.\n#### Commented case\nThis is an example.\n-->\n\n<div>\n```\n</div>';
   const second = '### Section: Next\n\n[The system MUST keep the record](/guide)\n\n    indented Section example' + '  '
-    + '\n\n#### Acceptance Case: Literal example\n\n    indented case example' + ' \t';
+    + '\n\n#### Literal example\n\n    indented case example' + ' \t';
   const sections = `## ADDED Sections\n\n${first}\n\n${second}`;
   const delta = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.', sections }).replaceAll('\n', ending);
   const rendered = await renderSections(delta, `${first}\n\n${second}`);
-  expect(rendered.sections.map(({ name, acceptanceCases }) => [name, acceptanceCases.map(item => item.name)]))
-    .toEqual([['Real rule', []], ['Next', ['Literal example']]]);
+  expect(rendered.sections.map(({ name }) => name)).toEqual(['Real rule', 'Next']);
+  expect(rendered.sections[1].body).toContain('#### Literal example\n\n    indented case example');
   if (ending !== '\r\n') return;
   await writeProjectModel(root, minimalModel());
   initDelivery(root);
@@ -1241,7 +1211,7 @@ it.each([
   'Examples for\nADDED Sections\n----------------',
   'Examples for\nRENAMED Sections\n----------------',
 ])('preserves Markdown nodes containing Section-like text (%j)', async example => {
-  const section = `### Section: Rule\n\nRoot SHALL keep the rule.\n\n${example}\n\n#### Acceptance Case: Observable\n\nThe example stays literal.`;
+  const section = `### Section: Rule\n\nRoot SHALL keep the rule.\n\n${example}\n\n#### Observable\n\nThe example stays literal.`;
   const formal = '## Specification\n\n' + section;
   const modify = (text: string) => elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n' + text });
   const same = await compileSections(modify(section), formal);
@@ -1250,7 +1220,7 @@ it.each([
   const updated = section.replace('Root SHALL keep the rule.', 'Root SHALL preserve the updated rule.');
   const result = await renderSections(modify(updated), updated, formal);
   expect(result.diff.entries).toMatchObject([{ identity: 'root#Rule', operation: 'MODIFIED' }]);
-  expect(result.sections).toMatchObject([{ name: 'Rule', acceptanceCases: [{ name: 'Observable' }] }]);
+  expect(result.sections).toMatchObject([{ name: 'Rule', body: expect.stringContaining('#### Observable\n\nThe example stays literal.') }]);
 });
 
 it.each([

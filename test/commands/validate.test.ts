@@ -38,7 +38,7 @@ const ALPHA_CONTRACT = [
   '### Section: Alpha module SHALL produce deterministic output',
   'The alpha module SHALL produce a deterministic response for validation.',
   '',
-  '#### Acceptance Case: Deterministic alpha run',
+  '#### Deterministic alpha run',
   '- **GIVEN** a configured alpha module',
   '- **WHEN** the module runs the default flow',
   '- **THEN** the output matches the expected fixture result',
@@ -62,7 +62,7 @@ const ALPHA_DELTA = [
   '### Section: Validator SHALL support alpha change deltas',
   'The validator SHALL accept deltas provided by the test harness.',
   '',
-  '#### Acceptance Case: Apply alpha delta',
+  '#### Apply alpha delta',
   '- **GIVEN** the test change delta',
   '- **WHEN** xirang check runs',
   '- **THEN** the validator reports the change as valid',
@@ -1411,11 +1411,9 @@ describe('top-level check command', () => {
     expect(preview.stderr).toContain('SECTION_EMPTY');
   });
 
-  it.each([
-    ['### Section: ###', 'MALFORMED_SECTION_HEADER'],
-    ['#### Acceptance Case:', 'MALFORMED_ACCEPTANCE_CASE_HEADER'],
-  ])('rejects %j as structure in both Formal and Delta without crediting its prose', async (marker, code) => {
-    const section = `### Section: Earlier\n\nAn ordinary sentence.\n\n${marker}\n\nAlpha MUST not contribute this text.`;
+  it('rejects a malformed Section header in both Formal and Delta without crediting its text to the previous Section', async () => {
+    const code = 'MALFORMED_SECTION_HEADER';
+    const section = '### Section: Earlier\n\nAn ordinary sentence.\n\n### Section: ###\n\nAlpha MUST not contribute this text.';
     const declaration = { identity: 'alpha.id', title: 'Alpha', definition: 'Alpha summary' };
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/alpha.id.md'),
       elementUnit({ ...declaration, sections: `## Specification\n\n${section}` }));
@@ -1436,11 +1434,7 @@ describe('top-level check command', () => {
     expect(JSON.parse(delta.stdout).diagnostics).toContainEqual(
       expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/alpha.id.md', line: 16 }), message: expect.stringContaining(code), repair: expect.objectContaining({ templatePath: expect.any(String) }) }),
     );
-    if (code === 'MALFORMED_ACCEPTANCE_CASE_HEADER') {
-      expect(JSON.parse(delta.stdout).data.preview.objects).toEqual([]);
-    } else {
-      expect(JSON.parse(delta.stdout).diagnostics).not.toContainEqual(expect.objectContaining({ identity: 'alpha.id#Earlier', code: 'SECTION_EMPTY' }));
-    }
+    expect(JSON.parse(delta.stdout).diagnostics).not.toContainEqual(expect.objectContaining({ identity: 'alpha.id#Earlier', code: 'SECTION_EMPTY' }));
   });
 
   it('checks only the Sections a Delta adds or modifies, leaving an unchanged empty Section to Formal validation', async () => {
@@ -1454,8 +1448,8 @@ describe('top-level check command', () => {
     expect(formal.exitCode).toBe(1);
     expect(JSON.parse(formal.stdout).diagnostics).toEqual([expect.objectContaining({ identity: 'alpha.id#Legacy', code: 'SECTION_EMPTY' })]);
 
-    const modifyLegacy = ALPHA_DELTA.replace('## ADDED Sections\n### Section: Validator SHALL support alpha change deltas',
-      '## MODIFIED Sections\n### Section: Legacy').replace('The validator SHALL accept deltas provided by the test harness.', '<!-- Still empty. -->');
+    const modifyLegacy = emptyDeltaSection(ALPHA_DELTA.replace('## ADDED Sections\n### Section: Validator SHALL support alpha change deltas',
+      '## MODIFIED Sections\n### Section: Legacy')) + '<!-- Still empty. -->\n';
     await writeChangeDelta(testDir, 'c1', { 'elements/alpha.id.md': modifyLegacy });
     const modified = await runCLI(['check', '--change', 'c1', '--json'], { cwd: testDir });
     expect(modified.exitCode).toBe(1);

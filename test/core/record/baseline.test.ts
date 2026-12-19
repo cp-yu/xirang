@@ -130,7 +130,7 @@ describe('关联上下文基准', () => {
     const unrelated = edit(initial, value => { element(value, 'other').declaration.definition = '无关变化'; });
     expect(classifyBaselineDrift('old', 'new', baseline, unrelated, payload)).toMatchObject({ status: 'unrelated', related: [] });
     const cases: Array<[string, (value: SemanticModel) => void, object]> = [
-      ['Contract', value => { element(value, 'a').sections.push({ name: '上限', body: 'SHALL 最多借阅三本。', acceptanceCases: [] }); },
+      ['Contract', value => { element(value, 'a').sections.push({ name: '上限', body: 'SHALL 最多借阅三本。' }); },
         { entity: 'element-declaration', identity: 'a', how: 'modified', fields: ['sections'] }],
       ['parent', value => { element(value, 'domain').declaration.definition = '关联 parent 变化'; },
         { entity: 'element-declaration', identity: 'domain', how: 'modified', fields: ['definition'] }],

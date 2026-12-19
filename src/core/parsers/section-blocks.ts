@@ -5,7 +5,7 @@ export interface SectionBlock {
   line: number; // one-based within the Markdown body
   name: string; // e.g., 'Something'
   raw: string; // full block including headerLine and following content
-  body: { lines: string[]; ownedWhitespace: boolean[]; acceptanceCases: ReadonlyMap<number, string> };
+  body: { lines: string[]; ownedWhitespace: boolean[] };
 }
 
 export interface SpecificationSectionParts {
@@ -54,11 +54,6 @@ export function trimMarkdownEdges(lines: string[], ownedWhitespace: boolean[], s
 
 function makeSectionBlock(lines: string[], markdown: ReturnType<typeof readSectionMarkdown>, start: number, end: number, name: string): SectionBlock {
   const headerLine = lines[start];
-  const acceptanceCases = new Map<number, string>();
-  for (let i = start + 1; i < end; i++) {
-    const title = markdown.acceptanceCases.get(i);
-    if (title !== undefined) acceptanceCases.set(i - start - 1, title);
-  }
   return {
     headerLine,
     line: start + 1,
@@ -67,7 +62,6 @@ function makeSectionBlock(lines: string[], markdown: ReturnType<typeof readSecti
     body: {
       lines: lines.slice(start + 1, end),
       ownedWhitespace: markdown.ownedWhitespace.slice(start + 1, end),
-      acceptanceCases,
     },
   };
 }

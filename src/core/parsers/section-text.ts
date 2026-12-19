@@ -2,23 +2,13 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-const ACCEPTANCE_CASE_HEADER = /^ {0,3}####[ \t]+Acceptance Case:(.*)$/s;
 const markdown = unified().use(remarkParse).use(remarkGfm);
 type MarkdownNode = ReturnType<typeof markdown.parse>['children'][number];
-
-/** Undefined means no case heading; an empty name means the heading has no title. */
-function readAcceptanceCaseHeader(line: string): string | undefined {
-  const match = line.match(ACCEPTANCE_CASE_HEADER);
-  if (!match) return undefined;
-  const title = match[1].trim();
-  return /^#+$/.test(title) ? '' : title;
-}
 
 export function readSectionMarkdown(lines: string[]) {
   const literal = new Array<boolean>(lines.length).fill(false);
   const ownedWhitespace = new Array<boolean>(lines.length).fill(false);
   const headings = new Map<number, { depth: number; end: number }>();
-  const acceptanceCases = new Map<number, string>();
   const removalItems = new Set<number>();
   const source = lines.join('\n');
   const { children } = markdown.parse(source);
@@ -39,15 +29,9 @@ export function readSectionMarkdown(lines: string[]) {
       literal.fill(true, first, lineLimit);
     } else if (node.type === 'heading') {
       const last = lineLimit - 1;
-      // Setext headings remain visible for operation validation, but never contain Section or case markers.
+      // Setext headings remain visible for operation validation, but never contain Section markers.
       if (!topLevel || first !== last) literal.fill(true, first, lineLimit);
-      if (topLevel) {
-        headings.set(first, { depth: node.depth, end: last });
-        if (node.depth === 4 && first === last) {
-          const title = readAcceptanceCaseHeader(lines[first]);
-          if (title !== undefined) acceptanceCases.set(first, title);
-        }
-      }
+      if (topLevel) headings.set(first, { depth: node.depth, end: last });
     } else if (topLevel && node.type === 'list') {
       for (const item of node.children) {
         const firstBlock = item.children[0];
@@ -65,7 +49,7 @@ export function readSectionMarkdown(lines: string[]) {
     }
   };
   children.forEach(node => visit(node, true, false));
-  return { literal, ownedWhitespace, headings, acceptanceCases, removalItems };
+  return { literal, ownedWhitespace, headings, removalItems };
 }
 
 const LEADING_HTML_COMMENT = /^\s*<!--[\s\S]*?(?:-->|$)/;

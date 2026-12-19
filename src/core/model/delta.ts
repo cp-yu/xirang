@@ -179,9 +179,8 @@ function parseElementSections(file: string, identity: string, body: string, body
   if (isMarkdownBlank(body)) return;
   const plan = parseDeltaSpec(body);
   diagnostics.push(...sectionNotationIssues(plan, file, bodyStartLine, identity));
-  const source = { file, identity, bodyStartLine, diagnostics };
-  for (const block of plan.added) entries.push(sectionEntry('ADDED', identity, parseSectionBlock(block, source)));
-  for (const block of plan.modified) entries.push(sectionEntry('MODIFIED', identity, parseSectionBlock(block, source)));
+  for (const block of plan.added) entries.push(sectionEntry('ADDED', identity, parseSectionBlock(block)));
+  for (const block of plan.modified) entries.push(sectionEntry('MODIFIED', identity, parseSectionBlock(block)));
   for (const name of plan.removed) entries.push({ operation: 'REMOVED', entity: 'section', identity: `${identity}#${name}` });
 }
 

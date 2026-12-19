@@ -48,7 +48,6 @@ export function elementReferences(model: SemanticModel): ElementReference[] {
     for (const section of sections) {
       targets.clear();
       collectTargets(section.body, targets);
-      for (const item of section.acceptanceCases) collectTargets(item.body, targets);
       for (const target of targets) references.push({ source, target, section: section.name });
     }
   }

@@ -44,8 +44,7 @@ export function attachValidationRepair(
       const blocks = plan ? [...plan.added, ...plan.modified] : spec?.bodyBlocks ?? [];
       const block = blocks.filter(item => item.name === contract.section)[contract.occurrence ?? 0];
       const removal = plan?.removedMarkers.find(item => !contract.section || item.name === contract.section);
-      const caseOffset = block && contract.caseIndex !== undefined ? [...block.body.acceptanceCases.keys()][contract.caseIndex] : undefined;
-      const line = block ? block.line + (caseOffset === undefined ? 0 : caseOffset + 1) : removal?.line;
+      const line = block?.line ?? removal?.line;
       const enclosing = spec ? spec.headerIndex + 1 : plan?.operationLines.added;
       const marker = line ?? enclosing;
       if (marker) issue.line = header.bodyStartLine + marker - 1;

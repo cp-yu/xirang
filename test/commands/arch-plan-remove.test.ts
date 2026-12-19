@@ -74,7 +74,7 @@ describe('arch plan-remove command', () => {
   it('retains surviving locations after removal and only credits cleared references or removed sources', async () => {
     const link = '[old rule](element:retired)';
     const parent = 'project.root';
-    const section = `### Section: Rules\n\nConsumers SHALL follow ${link}.\n\n#### Acceptance Case: Use\n\nApply ${link}.`;
+    const section = `### Section: Rules\n\nConsumers SHALL follow ${link}.\n\n#### Use\n\nApply ${link}.`;
     await writeProjectModel(root, { elements: [
       { identity: 'retired', parent, definition: `Self: ${link}` },
       { identity: 'gone', parent, definition: link },

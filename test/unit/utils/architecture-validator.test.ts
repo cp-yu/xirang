@@ -26,8 +26,8 @@ function sections(...blocks: string[]): string {
   return `\n## Specification\n\n${blocks.join('\n\n')}\n`;
 }
 
-function section(name: string, acceptanceCases: string[] = ['S']): string {
-  return `### Section: ${name}\n\nBody.\n${acceptanceCases.map(acceptanceCase => `\n#### Acceptance Case: ${acceptanceCase}\n\n- **WHEN** condition\n- **THEN** result`).join('')}`;
+function section(name: string): string {
+  return `### Section: ${name}\n\nBody.\n\n#### S\n\n- **WHEN** condition\n- **THEN** result`;
 }
 
 describe('architecture validator', () => {
@@ -160,7 +160,7 @@ describe('architecture validator', () => {
     expect(result.errors.map(item => item.code)).toContain('INVALID_CONTAINMENT');
   });
 
-  it('rejects duplicate Section and Acceptance Case names within their hosts', () => {
+  it('rejects duplicate Section names within their hosts', () => {
     const duplicateSections = report({
       'metamodel/project.md': ROOT_KIND,
       'metamodel/capability.md': CAPABILITY_KIND,
@@ -168,22 +168,14 @@ describe('architecture validator', () => {
       'elements/a.md': element('a', 'root', 'capability', sections(section('R'), section('R'))),
     });
     expect(duplicateSections.errors.map(item => item.code)).toContain('DUPLICATE_SECTION_NAME');
-
-    const duplicateAcceptanceCases = report({
-      'metamodel/project.md': ROOT_KIND,
-      'metamodel/capability.md': CAPABILITY_KIND,
-      'elements/root.md': ROOT,
-      'elements/a.md': element('a', 'root', 'capability', sections(section('R', ['S', 'S']))),
-    });
-    expect(duplicateAcceptanceCases.errors.map(item => item.code)).toContain('DUPLICATE_ACCEPTANCE_CASE_NAME');
   });
 
-  it('accepts a Section without an Acceptance Case', () => {
+  it('accepts repeated example headings inside one Section', () => {
     const result = report({
       'metamodel/project.md': ROOT_KIND,
       'metamodel/capability.md': CAPABILITY_KIND,
       'elements/root.md': ROOT,
-      'elements/a.md': element('a', 'root', 'capability', sections(section('R', []))),
+      'elements/a.md': element('a', 'root', 'capability', sections('### Section: R\n\nBody.\n\n#### S\n\ntext\n\n#### S\n\ntext')),
     });
     expect(result.errors).toEqual([]);
   });

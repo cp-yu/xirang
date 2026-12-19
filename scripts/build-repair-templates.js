@@ -20,7 +20,7 @@ function modelTemplate(entity, delta) {
   if (entity === 'authored-view') return renderFrontmatter('authored-view', { ...fields, include: '*' });
   if (entity === 'element-kind') return renderFrontmatter('element-kind', { ...fields, contract: 'required' });
   const header = renderFrontmatter('element-declaration', { ...fields, kind: 'element', parent: 'project', definition: 'Retain records.' });
-  const section = serializeSection({ name: 'Record retention', body: 'The system SHALL retain the record.', acceptanceCases: [] });
+  const section = serializeSection({ name: 'Record retention', body: 'The system retains the record.' });
   return header + (delta ? '\n## ADDED Sections' : '\n## Specification') + '\n\n' + section.trimEnd() + '\n';
 }
 

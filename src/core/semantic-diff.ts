@@ -14,7 +14,7 @@ export interface SourceLocation {
 
 export type DiffOperation = 'ADDED' | 'MODIFIED' | 'REMOVED';
 
-/** Entry kinds mirror the contract `entity` values; `acceptanceCase` and `property` are child-only detail. */
+/** Entry kinds mirror the contract `entity` values; `property` is child-only detail. */
 export type DiffKind =
   | 'element-declaration'
   | 'element-kind'
@@ -22,7 +22,6 @@ export type DiffKind =
   | 'authored-view'
   | 'relationship'
   | 'section'
-  | 'acceptance-case'
   | 'property';
 
 export const DIFF_ENTITY_KINDS: readonly DiffKind[] = [
@@ -236,19 +235,6 @@ function sectionEntries(
       if (previous.value.body !== next.value.body) children.push({
         kind: 'property', identity: `${identity}.body`, operation: 'MODIFIED', before: previous.value.body, after: next.value.body,
       });
-      const beforeAcceptanceCases = keyed(previous.value.acceptanceCases.map((value, index) => ({ value, index })), item => item.value.name);
-      const afterAcceptanceCases = keyed(next.value.acceptanceCases.map((value, index) => ({ value, index })), item => item.value.name);
-      for (const name of [...new Set([...beforeAcceptanceCases.keys(), ...afterAcceptanceCases.keys()])].sort()) {
-        const beforeAcceptanceCase = beforeAcceptanceCases.get(name);
-        const afterAcceptanceCase = afterAcceptanceCases.get(name);
-        const acceptanceCaseOperation = operation(beforeAcceptanceCase, afterAcceptanceCase);
-        if (!acceptanceCaseOperation) continue;
-        children.push({
-          kind: 'acceptance-case', identity: `${identity}#${name}`, operation: acceptanceCaseOperation,
-          ...(beforeAcceptanceCase ? { before: beforeAcceptanceCase.value } : {}),
-          ...(afterAcceptanceCase ? { after: afterAcceptanceCase.value } : {}),
-        });
-      }
     }
     const declaredOperation = declared.get(`section\u0000${identity}`);
     entries.push({
