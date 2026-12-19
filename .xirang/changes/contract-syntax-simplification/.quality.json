@@ -6,6 +6,93 @@
   },
   "schemaVersion": 8,
   "changeId": "contract-syntax-simplification",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "contract-syntax-simplification",
+        "changeInstanceId": "41e7b08a-9079-4546-a8eb-65f193ca2f59",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "16a0476d334f68d8acb3c13635869f4379d37fa8",
+          "branchName": "contract-syntax-simplification",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "ab57cbccc94967521dd998cf04f660d2da68a2db",
+        "role": "review",
+        "assignment": {
+          "gaps": [
+            "全局安装的 xirang 0.3.1 来自 main，无法解析 ## Contract；本次所有 xirang 命令须用本仓库构建的 node bin/xirang.js（dist 已按评审提交构建）。",
+            "Browser 端（likec4/packages/diagram）按设计不在范围内，未修改；其 Acceptance Case 标题样式现以普通正文呈现。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "取消规范关键词校验（改为 Section 不能完全为空）",
+            "completeness": "design §1 列出的删除项均已落实：containsShallOrMust、markdownProse/projectProse、extractContractProse、VALIDATION_MESSAGES.SECTION_NO_SHALL、SECTION_NO_NORMATIVE_KEYWORD 均已从 src 删除（grep src 无 SHALL/MUST 检测残留）。新增 hasSectionContent（src/core/parsers/section-text.ts:55-68）与 emptySectionMessage（validation/constants.ts），SECTION_NO_PROSE 改名 SECTION_EMPTY（diagnostic-registry.ts）。Formal（validation/validator.ts emptySectionIssues，:33-42）、Delta ADDED/MODIFIED（change-compiler.ts:243）、Candidate（candidate/validator.ts:332-345，由 b72e503f2 补入）、预期模型回写（经 compileChangeDelta）共用同一判定与同一消息。",
+            "correctness": "用本仓库构建的 CLI 在临时项目逐类探测：Formal 与 Delta 对无关键词普通段落、代码块、表格、非注释原始 HTML、'<!-- c --> text'（同行有正文）均通过；仅注释、仅空白、无正文的 Section 均报 SECTION_EMPTY（Delta 的 ADDED 与 MODIFIED 同样）；仅含旧 `#### Acceptance Case:` 标题的 Section 现算内容而通过，符合“示例是普通正文”。'未改动的空旧 Section 不阻塞 Change'：Formal 含一个空旧 Section、Change 只 ADDED 另一个 Section 时 check --change 通过且 preview 只显示新增项。writeback 把 Section 改成仅注释时返回 INVALID_TARGET+SECTION_EMPTY，不写盘。小偏差（低）：只含链接引用定义（如 `[x]: http://a.b`，不可渲染）的 Section 被判为有内容，与 design 中“能被渲染的才算”字面略有出入，但与 proposal/Contract 所列‘只有空白和注释不算’一致，实际风险很低。",
+            "coherence": "与 Proposal ‘What Changes’第一项、design §1、Acceptance Criteria 1 一致；Delta 中 validation-commands / section / semantic-validation 等 Section 对‘只含空白或 HTML 注释即为空，代码块、表格、原始 HTML 算正文’的表述与实现行为逐条吻合（含 `<span title=\"<!--\">` 属性中的 `<!--` 不开启注释，因为 hasSectionContent 基于块级 html 节点）。",
+            "risk": "取消关键词只会放宽；唯一收紧点是 Candidate 现在拒绝空 Section（此前 Candidate 对关键词与空 Section 都不检查）。这与 AC1 要求的‘Formal、Delta、Candidate、回写一致’相符，且这些 Section 在提升为 Formal 后本来就会被 check 拒绝，所以是提前暴露。小问题：candidate/validator.ts:331-332 两个 JSDoc 叠在一起，第一个（‘Validates the Candidate partitions…’）已与 validateCandidateSemanticModel 脱离；Candidate 的 SECTION_EMPTY 诊断只带 code/path/message/identity，不带 occurrence/行号，重名 Section 时定位粒度低于 Formal（重名本身另报 DUPLICATE_SECTION_NAME）。",
+            "evidence": "独立重跑完整测试 node scripts/run-tests.mjs：light 122 文件 1609 通过，heavy 32 文件 1377 通过 2 跳过，全部通过；tsc --noEmit、eslint src/ 无输出。覆盖面：validate.test.ts、change-compiler.test.ts、archive.test.ts、expected-model-writeback.test.ts、contract-validation.test.ts（含 CRLF 与围栏/注释内伪 Section 标记的定位）、candidate-validate.test.ts:697、section-blocks.test.ts:74 的 hasSectionContent 参数化用例，覆盖 Formal/Delta/Candidate/回写四条路径与‘旧空 Section 不阻塞’。可能漏过的回归：四路径将来某一路改回独立判定——已有的跨路径用例会发现其中多数。",
+            "recommendation": "通过。可选：修正 candidate/validator.ts 的重叠注释；Candidate 诊断可补 occurrence 以便定位重名 Section。"
+          },
+          {
+            "target": "示例改为普通内容（移除 Acceptance Case 结构）",
+            "completeness": "design §2 逐项落实：ACCEPTANCE_CASE_HEADER/acceptanceCases 映射、SectionBlock.body.acceptanceCases、assembleSection 的案例切分（parseSectionBlock 现在返回完整 trimmed 正文，parser.ts:143-145）、AcceptanceCase 类型与 Section.acceptanceCases（types.ts）、序列化（serializer.ts:22-25）、重名检查与无标题诊断及 DUPLICATE_ACCEPTANCE_CASE_NAME/MALFORMED_ACCEPTANCE_CASE_HEADER 注册（diagnostic-registry.ts）、arch query/candidate 输出（query.ts、candidate.ts）、semantic-diff 的 acceptance-case 条目（semantic-diff.ts）、repair.ts 的 caseIndex、element-references.ts 对案例体的单独收集、CONTRACT_ROUNDTRIP_MISMATCH 消息均已删除或改写。对 src/scripts/integrations/docs 全库 grep（排除 likec4、历史 records、terminology-audit 文档）未见 acceptanceCases/acceptance-case 的功能性残留。",
+            "correctness": "实测：arch query --contract 的 JSON/文本不再有 acceptanceCases，Section body 含示例全文；xirang expected 的 Section content 保留 `#### …` 示例原文；解析 `#### Acceptance Case: Twice` 等三种旧写法均作为普通正文且无 ACCEPTANCE_CASE 诊断（parser.test.ts:145-150）；element-references 中示例里的 element: 链接仍被收集（Section body 一并扫描）。语义 diff 对示例改动只产生 Section 级 MODIFIED+body 属性（candidate-validate.test.ts:399-405、change-compiler.test.ts:238 断言无 acceptance-case）。",
+            "coherence": "与 Proposal、design §2、Acceptance Criteria 3 一致。Delta 新增 `example`、REMOVED `acceptance-case`，在 /tmp 里按 git archive 取出的 HEAD 副本上实际执行 xirang archive 后，check --all 通过 146 项，且 .xirang/model 中不再有 element:acceptance-case 链接或 acceptanceCases 字段残留。Browser 下元素（xirang-diff-overlay、text-diff-presentation 等）按设计不改，仍在描述 Acceptance Case 展示，属已声明的范围外残留。",
+            "risk": "BREAKING 的 JSON 字段/diff 类型已在 changeset 标注。Browser 端（likec4/，未改）仍有自己的 Acceptance Case 解析与 data-xirang-acceptance-case-title 测试，仅在 fixture 仍写 `#### Acceptance Case:` 时能维持；我未能运行 Playwright e2e，故 Browser 在 `## Contract` 与新 JSON 下的实际显示未验证（assignment 已声明不在范围）。integrations/nvim/README.md:13 仍写‘Section 支持增删、改名及 Acceptance Case 编辑’，属 design §6 未列入的陈旧说明（低）。scripts/migrate-specification-notation.py 是历史迁移脚本，仍输出 `## Specification`，无引用，属可清理的遗留（交 Opt）。",
+            "evidence": "测试全部通过（见上）。parser/serializer/serializer.pbt（属性测试）/semantic-diff/element-references/arch-query/candidate 等用例已按新模型改写，能区分‘示例被当作正文’与‘示例被识别为结构’。未被现有测试覆盖的：Browser 对新 JSON 的消费。",
+            "recommendation": "通过。建议更新 integrations/nvim/README.md 的 Acceptance Case 说法；Browser 部分留待其拆出时处理。"
+          },
+          {
+            "target": "容器标题改为 `## Contract`",
+            "completeness": "CONTRACT_HEADER 只匹配 `## Contract`（section-blocks.ts，仍不区分大小写）；serializeContract 写出 `## Contract`；contract-links.ts 的前缀长度、expected-model-writeback.ts 的替换串、repair 模板（scripts/build-repair-templates.js）同步；内部命名 extractContractSection/ContractSectionParts/hasContract 全部改名，src 内已无 Specification 容器含义的残留。",
+            "correctness": "实测 `## Specification` 单元：报 UNSUPPORTED_CONTRACT_CONTENT，消息为 ‘Place Contract content inside a ### Section: block under ## Contract.’，行号指向旧标题所在行；同时先报 MISSING_REQUIRED_CONTRACT（因该 id 因 UNSUPPORTED 内容被计入有 Contract 的 Element）。contract-links 偏移测试通过。序列化、Delta、Candidate 同口径（test 覆盖：contract-validation.test.ts:119、section-blocks.test.ts:9-11）。",
+            "coherence": "符合 Proposal ‘解析器只认 ## Contract…通用诊断’与 design §3，未做双读也无迁移工具，符合 framework-identity 无兼容层合同。观察（非缺陷，design 已明确不设专门诊断）：用户项目升级后每个旧单元会出现两条诊断，首条 MISSING_REQUIRED_CONTRACT ‘must have at least one Section’ 有误导性（Section 其实在），UNSUPPORTED 消息也不提旧标题名 `## Specification`；Agent 要靠 changeset 说明或自行推断才能想到‘替换标题行’。若想降低大批量迁移的诊断成本，可在 UNSUPPORTED_CONTRACT_CONTENT 消息中点名 `## Specification`，但那属于对 Change 的改动建议，需用户决定。",
+            "risk": "用户项目升级后的第一次解析会整体失败，已由 changeset 说明迁移方法并标 BREAKING。回退面：已归档 Change 目录按设计不被解析。",
+            "evidence": "我在 HEAD 的 git archive 副本上执行了 archive，之后 check --all 146/146 通过；原仓库在 HEAD 上 check --all 147/147 通过；model 迁移 diff（git diff 16a0476d3 HEAD -U0 -- .xirang/model）删除行只有 145 行 `## Specification`、新增行只有 145 行 `## Contract`，满足 AC4 ‘删除行只有旧标题行’；57d7144b5 同时含解析器切换与 130+ 模型文件迁移，满足‘同一提交’要求。",
+            "recommendation": "通过。建议主 Agent 决定是否接受‘旧标题报两条诊断、消息不点名旧标题’的升级体验；若要改善，另提修订。"
+          },
+          {
+            "target": "更新产品写作指导（及生成副本）",
+            "completeness": "guidance/ 下 10 个源文件按 design §4 改动齐全：model/authoring.md（Contract 容器名、措辞精确一段、抽象层级规则、Key Examples 一节、机械改名）、artifacts/semantic-delta.md（删关键词要求、删 Acceptance Case 标签行与模板）、model/business-specification.md（删重复行与自检第 3 项）、configuration/use.md（不再把 SHALL/MUST 列为 canonical token，Key Examples 保持英文）及 context/build/records/skills 的机械改名。在 /tmp 复制 HEAD 的 .xirang/references、.pi、.xirang/model 后运行 xirang update --force，git 无任何跟踪文件差异：仓库内生成副本与源码同步。生成面中已无关键词要求、`#### Acceptance Case:` 模板、`Key Acceptance Cases`、`## Specification`（仓库 grep 排除历史/legacy 夹具后无命中）。",
+            "correctness": "按 hook 要求读了生成后的工作面并评估措辞：‘Everything a Contract states is binding’+‘permitted/prohibited 明示’+‘条件写明’与 Contract 的新含义一致；抽象层级句（具体命令/路径/字段名写在负责的 Element，他处引用，只在承诺或示例依赖时重复）清楚可执行；Key Examples 一节不再要求关键词、也不再重复 ‘Preserve confirmed examples and select additional cases’ 的描述，改为核对结果、集中放置、四级标题按情境命名，与 Delta 中 `example` 的三条 Section 一致，未发现与 Contract 冲突或歧义的措辞。小观察：措辞精确一段由原来仅 business-specification 适用的‘required/permitted/prohibited’改为通用写作指导里的‘permitted and prohibited’，不再点名 required；‘State explicitly … which are prohibited’ 若被所有 Kind 照字面执行可能促使 Agent 为每个 Contract 补一份负面清单——属措辞风险，不构成缺陷，也按 hook 不要求持久测试。",
+            "coherence": "与 design §4 及 Decision Record 确认的改动范围一致；configuration/use.md 的补充改动（design 中标明为 Propose 补充）也已落实。Delta 中 authoring-conventions / element-contract / propose / references-home 等对这些指导的描述与实际文本一致。",
+            "risk": "新旧写法并存：现有 Contract 里的 SHALL 与‘以下 Acceptance Cases SHALL 验证…’套话仍存在于 Formal（design 明确保留）。指导变更会使 Agent 不再补 SHALL，对既有校验已无依赖，因此无阻塞风险。",
+            "evidence": "生成副本与源码同步已用 update --force 实测验证（无 tracked diff）。措辞合理性为一次性人工评估，不含持久测试，符合 hook 规定。",
+            "recommendation": "通过。"
+          },
+          {
+            "target": "息壤自身模型的迁移与 Semantic Delta",
+            "completeness": "145 个 `## Specification` 标题行换为 `## Contract`（含 contract-browser、tmp-init 夹具与测试内联夹具），与解析器切换同提交；Delta 含 `example`（ADDED）、`acceptance-case`（REMOVED）及 design §5 所列 15 个左右 Element 的修订，tasks.md G1–G5 均已勾选。",
+            "correctness": "HEAD 上 xirang check --all 147/147 通过，xirang check --change contract-syntax-simplification 在 delta/target/tasks/records 四项均为 ok。在 git archive 副本上 xirang archive -y 成功（movedRecords 含 contract-normative-syntax.md），archive 后 check --all 146/146 通过，model 内已无 `## Specification`、element:acceptance-case 和 acceptanceCases；残留的‘Acceptance Case’文本集中在 design 所声明保留的旧导语（‘以下 Acceptance Cases SHALL 验证…’）与 Browser 下元素（xirang-diff-overlay、text-diff-presentation 等）。",
+            "coherence": "与 design §5 一致：Delta 只表达语义修订，机械迁移不写进 Delta；保留旧写法不强制改写。",
+            "risk": "归档后模型仍带 Browser 元素对 Acceptance Case 的描述，与实现暂时不一致——design 已声明待 Browser 拆出后处理。",
+            "evidence": "归档与归档后校验是在副本上独立执行的；迁移 diff 经 sort|uniq 统计只含标题行变化。",
+            "recommendation": "通过。"
+          },
+          {
+            "target": "项目文档与待发布变更说明（tasks G5）",
+            "completeness": "design §6 所列文件均已改：docs/concepts.md（`## Contract`、Key Examples 示例、删除 RFC 2119 说明与表行）、docs/xirang-integration.md、docs/architecture-integration.md、README.md、docs/glossary.md（Example/Key Examples 改为写作约定，‘与现有文本差异’删三行）、.changeset/contract-syntax-simplification.md。",
+            "correctness": "changeset 标注 BREAKING，并列出 `## Contract` 的迁移方法、acceptanceCases/acceptance-case 移除、SECTION_NO_NORMATIVE_KEYWORD/MALFORMED_ACCEPTANCE_CASE_HEADER/DUPLICATE_ACCEPTANCE_CASE_NAME 退役与 SECTION_NO_PROSE→SECTION_EMPTY；与 diagnostic-registry.ts 的实际变更一致。docs/concepts.md 的 Contract 示例新格式与解析器行为一致。",
+            "coherence": "与 AC6 一致；仓库 grep（排除历史 records、terminology-audit、legacy 夹具）显示文档面已无 RFC 2119 要求或 `## Specification`。",
+            "risk": "低：integrations/nvim/README.md:13 仍说‘Section 支持…Acceptance Case 编辑’，未在 design §6 清单内。",
+            "evidence": "人工逐处核对与 grep；文档无自动测试。",
+            "recommendation": "通过；建议顺手改 integrations/nvim/README.md:13。"
+          }
+        ],
+        "overall": {
+          "conclusion": "实现完整落实了三条语法规则的取消/简化，且与 Proposal、design、Acceptance Criteria 1–6 一致：关键词校验已删除，空 Section 判定在 Formal/Delta/Candidate/回写四条路径上用同一函数与同一消息；Acceptance Case 的结构、JSON 字段、diff 类型、诊断码被彻底删除，示例成为 Section 正文并仍参与引用收集；容器标题只认 `## Contract`，旧标题走通用 UNSUPPORTED_CONTRACT_CONTENT；自身模型迁移仅变动标题行，且与解析器同提交；指导生成副本与源码同步；changeset 与文档同步。独立证据：完整测试 light 1609 + heavy 1377（2 跳过）全通过，tsc 与 eslint 无输出，HEAD 上 check --all 147/147，副本上 archive 后 check --all 146/146，并对 Formal/Delta/回写做了行为探测。未发现阻断问题。观察项均为低风险：（1）旧标题升级时诊断首条为误导性的 MISSING_REQUIRED_CONTRACT，且消息不点名 `## Specification`（design 明确的取舍）；（2）candidate/validator.ts 重叠 JSDoc 与 Candidate 诊断缺 occurrence；（3）integrations/nvim/README.md:13 与 scripts/migrate-specification-notation.py 的陈旧内容；（4）链接引用定义这类不可渲染内容被当作内容；（5）Browser 与 Playwright e2e 未验证（范围外）。\n\n我的操作失误需要披露：为在副本中试 archive，我的 git clone --local 因跨设备硬链接失败，而随后的命令链没有以 && 连接，archive 实际在实现检出里执行（未提交，HEAD 未动）。我随即用 git checkout 还原 .xirang/changes/contract-syntax-simplification、.xirang/model、.xirang/records，删除生成的 changes/archive/2026-12-19-contract-syntax-simplification 与 model/elements/example.md，并把被移动的 exchange 目录移回原位。现 git status 为空，HEAD 仍为 ab57cbccc，review-check 与 quality status 恢复正常，check --all 147/147。可能残留的唯一不确定项：被删除的归档目录中若有被 gitignore 的运行态文件则已丢失；同期已归档 Change 的目录结构（只有 tracked 文件）表明该 schema 下没有此类文件，我未发现实际损失。",
+          "recommendation": "可以进入下一阶段。不需要修正即可合并；如愿意，可顺带处理 integrations/nvim/README.md:13、candidate/validator.ts 的重叠注释，并把 scripts/migrate-specification-notation.py 与升级诊断是否点名 `## Specification` 作为后续 Opt/新 Change 的议题。"
+        }
+      }
+    }
+  ],
   "opt": null
 }

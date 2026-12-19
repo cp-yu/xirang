@@ -329,7 +329,6 @@ function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
   return parsed;
 }
 
-/** Validates the Candidate partitions as an in-memory Semantic Model; no staging to disk. */
 /** Model diagnostics plus the Section rule Formal applies, so a valid Candidate stays valid once promoted. */
 function candidateModelDiagnostics(parsed: ParsedModel): ChangeDiagnostic[] {
   const contract = parsed.model.elements.flatMap(element => emptySectionIssues(element,
@@ -338,6 +337,7 @@ function candidateModelDiagnostics(parsed: ParsedModel): ChangeDiagnostic[] {
   return [...parsedModelDiagnostics(parsed), ...contract].map(normalizeDiagnostic);
 }
 
+/** Validates the Candidate partitions as an in-memory Semantic Model; no staging to disk. */
 export function validateCandidateSemanticModel(files: CandidateSnapshotFile[]): ChangeDiagnostic[] {
   return candidateModelDiagnostics(parseCandidateSemanticModel(files));
 }
