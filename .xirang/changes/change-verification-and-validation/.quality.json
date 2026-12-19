@@ -109,6 +109,59 @@
           "recommendation": "不建议宣布实施完成。先处理能由现有承诺确定的指导及文档偏差，另行澄清 CLI 共性结果条款；G6 保持未验证，依据有判别力的证据或用户对目标的明确裁决再收束。复核实际生成入口、仍适用的协议与行为证据，按累计影响决定针对性复审。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "change-verification-and-validation",
+        "changeInstanceId": "4c780027-5b15-4808-a42c-010460e53185",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation",
+        "baseline": {
+          "baseCommit": "67344f7fb24262a350a9936d108c335c6ad7bc13",
+          "branchName": "change-verification-and-validation-apply",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation"
+        },
+        "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "evaluation/results.md",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "原三组结果与限制，见同目录 runs.json、score.mjs 及终态。旧验收状态以原文保留，已重新回放。"
+            },
+            {
+              "path": "evaluation/catalog-tJRxed/results.md",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "第四组单独报告、评分与实测输入输出，候选来自 bf11738dc，当前交付未改受测内容。"
+            },
+            {
+              "path": "test-r2",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "pnpm test on HEAD"
+            },
+            {
+              "path": "pack-r2",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "offline pnpm test:pack-install on HEAD"
+            }
+          ],
+          "reviewKind": "reassessment",
+          "subject": "首次 Review 的 G1、G4、G5 修正及 G6 验收裁决与补充证据",
+          "basis": "以已导入委派 1 为依据，对比受审提交及现状。核对项目定义、共享基础、Record 与 Build 工作面以及 CLI 共性结果约定。用户要求追加对照、单独呈现，不要求真的做到更好，随后明确没有行为的退化就足够；判断在实际受测范围和版本内证据是否支持新结论，是否有遗漏或回归。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "对比委派 1 的 c8751c53ea4e2585680e16edcdb911ae21576c3a 与本次 c56e0ca9dd69b3ecf80cd5a950fd8741887f9947，G1、G4、G5 的已报偏差均已修正；G6 是用户修订验收要求并补证，不是原改善假设得证。本次范围未发现新阻塞或行为回归。\n\nG1：xirang-definition.md:221–223、283–285 明确以已确认意图解决冲突，未解决不得实施；Snack 保留任务处置，做完且未记录实施目标也写 tasks.md 的无目标声明，与 .xirang/references/snack/reconcile.md:22–24 一致。第 383 行的‘不生成执行任务清单’按不虚构执行任务理解，不等于省掉任务制品。docs/concepts.md:127–131、docs/getting-started.md:54–59 已改为验收标准。符合 change「与确认意图一致」、change-plan「Tasks 安排待执行工作」及 change-formation「产出适用的完整 Change Plan」。\n\nG4：一次性阅读受影响生成面，guidance/fragments.md:27–29 的判断依据已交付至 .pi/skills/xirang-common/SKILL.md:21–35、.pi/agents/xirang-reviewer.md:36–50、.pi/agents/xirang-optimizer.md:35–49。三个入口均按当前意图和目标状态评价历史决定，仍适用的决定和约束须经授权才可变更，契合 skill-generation「Business Logic」；独立角色权限和各自 Hook 未变。此前的自查交接风险也降低了：.xirang/references/quality/review.md:6–8 对首次失败已指向 review-findings.md:8–16 的原因、影响和同源修正，再回到 apply/implementation.md:9–19 复验。这证明指导可得，不证明每次执行都遵从。\n\nG5：.xirang/references/records/use.md:14–18 已按需使用 show/status/check。独立审查后与用户确认后，.xirang/references/build/review.md:43–47、build/promotion.md:4–7 均以 candidate check --json 核对 data.valid 与 data.reviewDigest，保留编辑失效、重新独审、确认及来源字节检查，符合 design-record「载入记录时同步当前设计依据」、project-build-role「区分用户与 Agent 修改后的 promotion 处理」。cli「统一结果与诊断通道」已按命令及模式澄清（Change 的 elements/cli.md:24、design.md:149）：批量给汇总，其余给 valid 及适用结果，无须给每个成功结果增设计数。与 src/commands/validate.ts:216–236、374–419，arch/index.ts:101–116，record.ts:192–215，candidate.ts:66–75、104–125，hooks.ts:12–23 相符。实测样例单项和扩展校验成功、无 Candidate 退出 1 且 valid 为 false；成功摘要依据 test/commands/candidate-validate.test.ts:55–66。test/core/templates/build.test.ts:33–42 新断言仅保护调用协议。核对登记于本提交的 test-r2:142、181–182、1349、1482–1483（共 2973 通过、2 跳过）和 pack-r2；未实做 promotion，未重跑全套或跨平台验证。\n\nG6：.xirang/records/change-checks.md:390–405、proposal.md:14、design.md:163–169、tasks.md:149–152 已同步用户裁决。Exchange 的 evaluation/results.md:3–15 是旧判据下的三对历史记录。逐对核对任务、实现及 runs.json；历史混选 h 核对 c2302dc66 与两份终态差异、已存探测结果，未自行重建；亲自回放 score.mjs:30–52，交班 t 和异步保存 u 两臂均通过。三对早期候选不含终版 .xirang/references/implementation/coding.md:6、12 的补充，合计记录成本约高 8.5%。\n\n第四组已单列 evaluation/catalog-tJRxed/results.md:1–12。逐文件比较两臂任务、起点及指导，基线对应 67344f7fb，候选所用引用与 HEAD 相同，bf11738dc 至 HEAD 仅计划、CLI 语义及 Record 有变。独立回放该目录 score.mjs:6–34，原实现 0/10，首次交付均 10/10；各自 node --test 为 2/2、7/7、6/6。探测确能区分旧实现的过滤分页、最新修订和导出错误。两臂均为 llmgw/gpt-6.2-sol:high，调用 24/21，耗时 162.305/165.440 秒，记录成本约降 2.4%。支持‘在已检查的行为上未观察到退化’。每臂仅一次，仅比较局部 Apply，未测整轮独审与长期返工；不能推断普遍等效或更早检出。\n\n非阻塞的证据说明偏差：两份报告分别在第 6、12 行指向 runs.json 查看委托，但原三组 runs.json:8、31、54、77、100、123 和第四组 runs.json:7、30 的 task 均为 [prompt redacted]。能复查 TASK、实测指导、终态、模型用量和探测结果，不能据此独立确认外层委托全文、隔离细节或逐步工具顺序。若两臂外层提示有差异，终态回放不会揭示。此限制影响归因和过程复现，不推翻受测样本的结果。",
+          "recommendation": "接受本轮修正及按新判据收束 G6，不追加模型实验。交接时注明两份 runs.json 的外层委托已脱敏，区分前三组早期版本与第四组终版局部指导；仅报告受测行为未见退化，不宣称改善、等效或返工减少。",
+          "subject": "首次 Review 的 G1、G4、G5 修正及 G6 验收裁决与补充证据"
+        }
+      }
     }
   ],
   "opt": {
