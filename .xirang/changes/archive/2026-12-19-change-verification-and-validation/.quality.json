@@ -1,0 +1,171 @@
+{
+  "baseline": {
+    "baseCommit": "67344f7fb24262a350a9936d108c335c6ad7bc13",
+    "branchName": "change-verification-and-validation-apply",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation"
+  },
+  "schemaVersion": 7,
+  "changeId": "change-verification-and-validation",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "change-verification-and-validation",
+        "changeInstanceId": "4c780027-5b15-4808-a42c-010460e53185",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation",
+        "baseline": {
+          "baseCommit": "67344f7fb24262a350a9936d108c335c6ad7bc13",
+          "branchName": "change-verification-and-validation-apply",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation"
+        },
+        "commit": "c8751c53ea4e2585680e16edcdb911ae21576c3a",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "evaluation/results.md",
+              "commit": "c8751c53ea4e2585680e16edcdb911ae21576c3a",
+              "description": "G6 对照记录、版本与范围局限；同目录 runs.json、score.mjs 及各组修正和验证材料，试验早于提交，实际提示版本见副本"
+            },
+            {
+              "path": "test-final",
+              "commit": "c8751c53ea4e2585680e16edcdb911ae21576c3a",
+              "description": "pnpm test on reviewed HEAD"
+            },
+            {
+              "path": "pack-final",
+              "commit": "c8751c53ea4e2585680e16edcdb911ae21576c3a",
+              "description": "Offline pnpm test:pack-install on reviewed HEAD"
+            }
+          ],
+          "gaps": [
+            "G6：三对首次修正的基线及候选均通过行为探测，缺少更早检出、减少遗漏及迁移改善的证据；不作为已达标。没有真实跨平台运行。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "按用户意图判定成果",
+            "completeness": "形成主链已经衔接。实际生成的 .pi/skills/xirang-explore/SKILL.md:48–59 分开评估价值、用途和可行性，保留必要实验；.xirang/references/artifacts/design.md:28–46 规定单项与整体验收条件和证据；artifacts/tasks.md:26–54 明确 Verify、组合结果和无目标声明。面向使用者的项目定义仍有相反指示。",
+            "correctness": "按 .xirang/references/propose/closing.md:6–21、.xirang/references/propose/revision.md:13–26，计划和模型即使共同遗漏离线保存，也须对照已确认来源而不是彼此互证；普通修订依影响、新建和复杂修订依完整范围检查。Snack 的实际入口在 .pi/skills/xirang-snack/SKILL.md:41–48、.xirang/references/snack/reconcile.md:4–30，已做完仍形成计划并审查实际改进。",
+            "coherence": "【需修正：计划权威】xirang-definition.md:221–223 同段更新了验收标准，却保留‘当它与 Semantic Delta 冲突时，以 Semantic Delta 为准’。仅说模型如何推导时 Delta 确实决定目标模型；用来处理承诺冲突则与 change「与确认意图一致」「由 Delta 与 Plan 共同组成」、change-formation「形成可进入实现的 Change」及 design.md「判断依据与工作分工」相反。若用户和计划都要求只告警、Delta 却要求阻断，应修正 Delta；照该定义会选择错误的一方。生成面 .pi/skills/xirang-common/SKILL.md:16–25、.pi/skills/xirang-apply-change/SKILL.md:45–47 已正确要求冲突阻塞。",
+            "risk": "【需修正：无实施目标】xirang-definition.md:285 仍指示 Snack ‘不生成 tasks.md’和使用 formation: implementation-first；change-plan「Tasks 安排待执行工作」、change-formation「产出适用的完整 Change Plan」要求两条路径都具备三份计划制品。按该说明操作会遗漏无目标声明或遗失既有处置；实际生成面没有这一错误。另 docs/getting-started.md:54–59、docs/concepts.md:124–131 仍称 design.md 承载 ‘verification strategy’，易与 docs/getting-started.md:151–159 的新示例及本次分工混淆。以上为沿袭的不一致，不是新 CLI 回归。",
+            "evidence": "依据 proposal.md「按用户意图判定成果」、design.md「从意图到验收标准」逐处读生成面，核对无目标、共同遗漏、非预期约束与修订交接。能证明判断依据已投影，不能证明每次执行都能识别遗漏。",
+            "recommendation": "保留形成主链；把相关使用说明对齐到按已确认意图解决冲突、两条路径均保留任务制品、设计写验收标准。不要扩大到无关历史文本。"
+          },
+          {
+            "target": "按风险取得可信证据",
+            "completeness": "G2/G3 的方法、职责和完成门槛已基本落实。.xirang/references/implementation/coding.md:2–32 同时覆盖规定要求、预期用途、相互作用、替身局限、试运行与修正重跑、测试迁移及可测试性；.xirang/references/apply/implementation.md:6–25 覆盖任务引用外的承诺、原故障和保留行为。",
+            "correctness": "依 .xirang/references/quality/review.md:4–12 和 apply/output.md:4–12，范围不明是风险因素；项目强制全套时仍须在受审提交通过。缺少暂不可取的必要证据可先审，但不能完成。Reviewer 独立核查提交及证据而不修代码（.pi/agents/xirang-reviewer.md:79–109）；Optimizer 在修改前取得基线，修改后区分保持行为与实现意图，已有缺陷交回（.pi/agents/xirang-optimizer.md:74–88）。",
+            "coherence": "符合 agent-prompt-guidance「从契约出发的行为检查」「可信证据与持久测试取舍」、review「先证据后结论」和 design.md「共享实施指导」。未把默认测试寿命、强制依赖注入或单一失败原因重引入。",
+            "risk": "从委派自查直接恢复时，.xirang/references/quality/review.md:6 仅对复发明确引到发现处置；首次发现若须改实现，仍应回到 apply/implementation.md:9–17 的诊断、影响及复验路径。处理独立意见时 review-findings.md:4–16 已明确首次分析和同源修正。该差别是执行风险，未观察到因此发生的漏检。",
+            "evidence": "根据实际生成面核对无定制、强制要求、证据暂缺及行为迁移四种决策，证据能够判定角色得到哪些依据。仅通过替身可观察的错误处理并不能证明真实依赖；同理，这些文本与交付测试不证明检出率上升，见最后一项。",
+            "recommendation": "保留风险判断和完成门槛；复核直接恢复自查发现首次故障时的诊断交接，不以增加措辞断言替代行为证据。"
+          },
+          {
+            "target": "统一审查用词",
+            "completeness": "Propose Review、Overall Review、Follow-up Review 和两种复审策略已按对象区分。src/core/quality/command-schema.ts:4–30、43–66 与 protocol.ts:14–49 统一生成委派、交付约束及示例。实际 .pi/agents/xirang-reviewer.md:134–156 使用 overall.conclusion 和 followUp；.xirang/references/quality/cli.md:27–39 使用 reviewKind: follow-up。",
+            "correctness": "src/core/quality/engine.ts:38–57、106–127、150–165 先拒绝不支持版本，再核验结构并原子写回；import.ts:11–27 将重试与原上下文和原意见核对，assignments.ts:106–133、137–175 核查参考、检出及提交。state.ts:78–119 区分本地交付、无效内容和已导入历史。未见把旧意见当作新协议或自动重建 v7 的路径。",
+            "coherence": "符合 design.md「审查协议与版本切换」、quality-cli-gate「Business Logic」、quality-writeback「Key Acceptance Cases」。复审读取在 .xirang/references/quality/review-findings.md:26–28、optimization.md:10–14 分开。src/core/project-config.ts:193–201、358–371、480–513 抑制对应的错误缺省并按字段关联旧键，src/commands/config.ts:98–121 在不兼容时阻止交付。",
+            "risk": "升级须配套切换，不能将旧在途基线或旧配置交给新版续办。两项策略均可用新版产品 CLI 分别读到自己的默认文件；新旧并存拒绝受影响字段而不应替换另一策略。此次实际委派用固定 v7 二次核对，历史查询为版本 7、此前意见 0，不是 v8 运行样本。",
+            "evidence": "核对受审提交 test-final 对应的 test/integration/workspace-baseline.test.ts:377–466（非法上下文、混合交付、原件、乱序、跨提交、重试、删除本地后的恢复）、test/commands/quality.test.ts:120–129（含仅基线的 v7）、test/commands/config.test.ts:104–178 和 test/integration/hooks-command.test.ts:383–396。日志分别通过 29、9、136、21 项。未自行委派、导入或以 v8 操作本 Change。",
+            "recommendation": "认可该项协议及配置切换，继续严格隔离本次 v7 协作与 v8 产品验证。"
+          },
+          {
+            "target": "统一指导的交付",
+            "completeness": "有工具的实际工作面共 38 份共享 reference。Apply、Reviewer、Optimizer 可在只评证据时直接取得 coding.md，各自读取对应 Hook；形成阶段不依赖实施参考。独立测试入口已退役，但公共基础少交付一条历史决定适用性规则。",
+            "correctness": "【需修正】skill-generation「Business Logic」明确要求‘评估既有实现和历史决定时，以当前意图和目标状态判断适用性。仍然适用的确认决定和约束继续有效’，亦见 design.md「判断依据与工作分工」。guidance/fragments.md:13–35 的共享基础只明确当前实现不构成覆盖授权，未交代怎样评价历史决定；生成的 .pi/skills/xirang-common/SKILL.md:14–33、.pi/agents/xirang-reviewer.md:29–48、.pi/agents/xirang-optimizer.md:28–47 都一样。主 Agent 的 Decisions 和 .pi/skills/xirang-propose/SKILL.md:46–48 有部分补充，但不交付给独立角色。",
+            "coherence": "授权边界、冲突阻塞和目标模型仍在，不能据此推断角色会放弃有效约束；缺口是独立入口没有得到区分过期决定与仍有约束力的决定的共同依据。逐段阅读并用 rg -ni 'prior decision|historical decision|past decision|earlier decision|previous decision|earlier commitment|historical commitment|prior commitment|still-applicable decision' --hidden .pi/skills/xirang-common/SKILL.md .pi/agents/xirang-{reviewer,optimizer}.md guidance/fragments.md 复核，无匹配。",
+            "risk": "遇旧设计与当前方案方向不同但未明示撤销时，角色可能把历史实现当承诺或将仍适用的用户要求视为过时。退役文件方面，src/core/templates/sync-engine.ts:227–230、263–272、304–309、418–430、790–802 以显式名、标记或已登记版本和实际父目录决定清理；与基线去掉首行标记后的三份正文摘要一致，未发现扩大删除范围。",
+            "evidence": "核对 .pi/skills/xirang-apply-change/SKILL.md:14–18、49–57 及两个角色入口。test/core/workflow-installation.test.ts:640–667、1095–1150 和 test/core/setup.test.ts:322–339 覆盖策略、旧文件、路径与角色可达性；scripts/test-packed-install.mjs:90–127、132–145 仍检查缺失指导、正文交付及移动源文件的投影。test-final、pack-final 通过。投影与来源一致也会放过来源自身缺失的原则。没有原生 Windows/macOS 运行证据。",
+            "recommendation": "在共享来源一次补齐历史决定适用性判断，刷新并一次性阅读三个入口，保留各自权限和 Hook 隔离。"
+          },
+          {
+            "target": "统一确定性校验入口",
+            "completeness": "四个 check 已注册并沿用原校验器（src/cli/index.ts:176–193、src/commands/arch/index.ts:101–111、src/commands/candidate.ts:104–125、src/commands/record.ts:253–255）；位置参数映射见 src/core/completions/positional-types.ts:11–17、32–40。旧名实际均返回未知命令。仍有两处生成面未完全对齐。",
+            "correctness": "【需修正：Record】design-record「载入记录时同步当前设计依据」、command-reference-consistency「Active command references match the current CLI surface」要求现行组合为 show/status/check。guidance/references/records/use.md:19 → .xirang/references/records/use.md:17 同一句先说 record check，后又说‘Do not routinely run show/status/validate together’。虽非要求执行旧命令，仍错误指称第三步；scripts/audit-active-command-references.mjs:26–29 的完整命令模式不会捕捉缩写。",
+            "coherence": "【需修正：Build】project-build-role「区分用户与 Agent 修改后的 promotion 处理」明确要求 promotion 前重跑 `candidate check --json`。guidance/references/build/promotion.md:6 → .xirang/references/build/promotion.md:4–7 只要求 `xirang candidate check`；rg -n 'candidate check --json' --hidden .pi/skills/xirang-build .xirang/references/build 无匹配。src/commands/candidate.ts:109–124 确认默认输出为文本，不是 JSON。摘要复核和失效门槛仍在；这是沿袭的调用协议偏差，不是绕开授权或摘要检查。",
+            "risk": "上述残留会给持有不同入口的 Agent 不同操作依据。test/core/templates/build.test.ts:33–42 核实 --details 及 promote --digest，不核实用户确认后的重跑模式。独立审查与实际 promotion 本次均未执行，不以命令帮助推断已执行。",
+            "evidence": "用 node bin/xirang.js 运行样例两条 Verify，valid 和 preview.complete 均为 true、四类 ADDED 齐备；git diff --name-only 67344f7 HEAD -- .xirang/changes/test-change-derived-view 仅 tasks.md，见其 3–9 行，未验证实际渲染也不应实施样例。实测 arch check、config check、extensions check 成功；空 Candidate、缺失 Record、无目标及四个旧名均非零，提示指向新入口；四种补全生成均出现 check、未见旧命令。另核对 test/commands/candidate-validate.test.ts:55–66、record-json.test.ts:129–173、retired-guidance-cli.test.ts:34–40 与已通过的 test-final。",
+            "recommendation": "修正两处生成来源并同步检查生成面，保留原命令结果协议；共性条款问题单独交由形成阶段澄清。",
+            "notes": "【模型修订建议，区别于改名实现】cli「统一结果与诊断通道」一概规定‘有效时含检查范围、计数与 valid: true’；照字面，成功的单个 Change、Record、Candidate 都应有计数。但 design.md「统一校验命令与迁移范围」和 proposal.md「Impact」要求原结构不变，deterministic-operations「通过 check 呈现 Change 差异」与 design-record-operations「Business Logic」也给出各自形状。样例不带预览成功时只有 change/valid/checks；src/commands/validate.ts:216–219、376–419、record.ts:208–215、candidate.ts:66–75 与各自旧结构相符。若共性规则意为按各命令适用字段，则改名实现符合；若无例外则现行两项要求冲突。建议澄清共性表述，不擅自增改 JSON。"
+          },
+          {
+            "target": "更早发现组合缺陷",
+            "completeness": "【阻塞完成：必要证据不足】已做历史混选诊断 h、门店交班 t、异步保存 u 三对首次修正；没有可判别的相对收益。tasks.md:149–152 的 G6 仍待办，符合证据状态。proposal.md「更早发现组合缺陷」与 design.md:163–169 要求实际更早检出、减少遗漏并迁移，不能以完成对照代替取得改善。",
+            "correctness": "我核对 h 两组 src/core/project-config.ts 与 c2302dc66 的差异，两者均移除混选时展开所有声明问题的条件并按遗漏值标记 affects。独立重跑 evaluation/score.mjs:30–52：t-before 笔数 12 而非 4，u-before 最终内容 2 而非 3，两个探测确能揭露原缺陷；两组修正的 t、u 四个终态都通过。h 的 CLI 重建未重跑，依据保存的代码、任务结果及探测记录。不能由这些结果推断候选更好、等效或更差。",
+            "coherence": "Exchange evaluation/results.md:3–8 已正确限制为早期局部 Apply 对照，不是整轮独立 Review。各对 TASK.md 一致；runs.json:8、31、54、77、100、123 的 task 实为 [prompt redacted]，不是 results.md:6 所称可见的实际委托全文。因此不能仅凭该文件复核外层委托及隔离细节。候选 coding.md 与受审 .xirang/references/implementation/coding.md:6、12 的用户约束、测试可辨别性及重跑要求有差异。",
+            "risk": "若终版新增指导在复杂交互下没有帮助甚至使遗漏增加，三个早期候选都通过的单次探测仍会照样通过。对照不能量化后续 Review 新发现及返工的相对下降，也不能把工具调用减少归因为质量提高。",
+            "evidence": "evaluation/runs.json:4–159 有同一 llmgw/gpt-6.2-sol:high 的运行标识、时戳、用量和六次通过记录；score.mjs:10–28、30–52 覆盖若干明确交互而非完整流程。基线/候选工具调用 84/72，累计执行 674.5/679.9 秒，记录成本 1.5840/1.7188（约 +8.5%）。每场景各一次且基线已全过，缺乏改善空间；不能只看候选的绝对正确性。",
+            "recommendation": "保留 G6 待办，不据此宣称减少返工。若继续，先确定可分辨的未见情境、终版候选和统一判据，保留可核对的委托条件与首次交付，再按差异决定是否值得追加；不要追跑到出现正例。若不继续投入，需要用户明确裁决并经 Propose 调整目标，非单纯勾掉任务。"
+          }
+        ],
+        "overall": {
+          "assessment": "受审 c8751c53ea4e2585680e16edcdb911ae21576c3a 相对 67344f7fb24262a350a9936d108c335c6ad7bc13 已建立从意图到验收、风险取证、独立审查与 v8 记录的主链，四组改名和两项策略的关键运行行为有直接证据。委派无相关既往意见，v7 记录无已导入评价。受审提交登记的 test-final 两批合计 2973 通过、2 跳过，pack-final 成功；这证明被检查的机制，不证明实施者减少遗漏。G1 的冲突和无目标说明、G4 共享基础、G5 工作面均有具体不一致。最重要的是 design.md:163–169 明定整体同时满足各项；三对首次修正没有显示相对改善，故尚不能认定解决了用户因组合漏检反复等待的问题。",
+          "recommendation": "不建议宣布实施完成。先处理能由现有承诺确定的指导及文档偏差，另行澄清 CLI 共性结果条款；G6 保持未验证，依据有判别力的证据或用户对目标的明确裁决再收束。复核实际生成入口、仍适用的协议与行为证据，按累计影响决定针对性复审。"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "change-verification-and-validation",
+        "changeInstanceId": "4c780027-5b15-4808-a42c-010460e53185",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation",
+        "baseline": {
+          "baseCommit": "67344f7fb24262a350a9936d108c335c6ad7bc13",
+          "branchName": "change-verification-and-validation-apply",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.worktrees/change-verification-and-validation"
+        },
+        "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "evaluation/results.md",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "原三组结果与限制，见同目录 runs.json、score.mjs 及终态。旧验收状态以原文保留，已重新回放。"
+            },
+            {
+              "path": "evaluation/catalog-tJRxed/results.md",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "第四组单独报告、评分与实测输入输出，候选来自 bf11738dc，当前交付未改受测内容。"
+            },
+            {
+              "path": "test-r2",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "pnpm test on HEAD"
+            },
+            {
+              "path": "pack-r2",
+              "commit": "c56e0ca9dd69b3ecf80cd5a950fd8741887f9947",
+              "description": "offline pnpm test:pack-install on HEAD"
+            }
+          ],
+          "reviewKind": "reassessment",
+          "subject": "首次 Review 的 G1、G4、G5 修正及 G6 验收裁决与补充证据",
+          "basis": "以已导入委派 1 为依据，对比受审提交及现状。核对项目定义、共享基础、Record 与 Build 工作面以及 CLI 共性结果约定。用户要求追加对照、单独呈现，不要求真的做到更好，随后明确没有行为的退化就足够；判断在实际受测范围和版本内证据是否支持新结论，是否有遗漏或回归。"
+        }
+      },
+      "opinion": {
+        "reassessment": {
+          "assessment": "对比委派 1 的 c8751c53ea4e2585680e16edcdb911ae21576c3a 与本次 c56e0ca9dd69b3ecf80cd5a950fd8741887f9947，G1、G4、G5 的已报偏差均已修正；G6 是用户修订验收要求并补证，不是原改善假设得证。本次范围未发现新阻塞或行为回归。\n\nG1：xirang-definition.md:221–223、283–285 明确以已确认意图解决冲突，未解决不得实施；Snack 保留任务处置，做完且未记录实施目标也写 tasks.md 的无目标声明，与 .xirang/references/snack/reconcile.md:22–24 一致。第 383 行的‘不生成执行任务清单’按不虚构执行任务理解，不等于省掉任务制品。docs/concepts.md:127–131、docs/getting-started.md:54–59 已改为验收标准。符合 change「与确认意图一致」、change-plan「Tasks 安排待执行工作」及 change-formation「产出适用的完整 Change Plan」。\n\nG4：一次性阅读受影响生成面，guidance/fragments.md:27–29 的判断依据已交付至 .pi/skills/xirang-common/SKILL.md:21–35、.pi/agents/xirang-reviewer.md:36–50、.pi/agents/xirang-optimizer.md:35–49。三个入口均按当前意图和目标状态评价历史决定，仍适用的决定和约束须经授权才可变更，契合 skill-generation「Business Logic」；独立角色权限和各自 Hook 未变。此前的自查交接风险也降低了：.xirang/references/quality/review.md:6–8 对首次失败已指向 review-findings.md:8–16 的原因、影响和同源修正，再回到 apply/implementation.md:9–19 复验。这证明指导可得，不证明每次执行都遵从。\n\nG5：.xirang/references/records/use.md:14–18 已按需使用 show/status/check。独立审查后与用户确认后，.xirang/references/build/review.md:43–47、build/promotion.md:4–7 均以 candidate check --json 核对 data.valid 与 data.reviewDigest，保留编辑失效、重新独审、确认及来源字节检查，符合 design-record「载入记录时同步当前设计依据」、project-build-role「区分用户与 Agent 修改后的 promotion 处理」。cli「统一结果与诊断通道」已按命令及模式澄清（Change 的 elements/cli.md:24、design.md:149）：批量给汇总，其余给 valid 及适用结果，无须给每个成功结果增设计数。与 src/commands/validate.ts:216–236、374–419，arch/index.ts:101–116，record.ts:192–215，candidate.ts:66–75、104–125，hooks.ts:12–23 相符。实测样例单项和扩展校验成功、无 Candidate 退出 1 且 valid 为 false；成功摘要依据 test/commands/candidate-validate.test.ts:55–66。test/core/templates/build.test.ts:33–42 新断言仅保护调用协议。核对登记于本提交的 test-r2:142、181–182、1349、1482–1483（共 2973 通过、2 跳过）和 pack-r2；未实做 promotion，未重跑全套或跨平台验证。\n\nG6：.xirang/records/change-checks.md:390–405、proposal.md:14、design.md:163–169、tasks.md:149–152 已同步用户裁决。Exchange 的 evaluation/results.md:3–15 是旧判据下的三对历史记录。逐对核对任务、实现及 runs.json；历史混选 h 核对 c2302dc66 与两份终态差异、已存探测结果，未自行重建；亲自回放 score.mjs:30–52，交班 t 和异步保存 u 两臂均通过。三对早期候选不含终版 .xirang/references/implementation/coding.md:6、12 的补充，合计记录成本约高 8.5%。\n\n第四组已单列 evaluation/catalog-tJRxed/results.md:1–12。逐文件比较两臂任务、起点及指导，基线对应 67344f7fb，候选所用引用与 HEAD 相同，bf11738dc 至 HEAD 仅计划、CLI 语义及 Record 有变。独立回放该目录 score.mjs:6–34，原实现 0/10，首次交付均 10/10；各自 node --test 为 2/2、7/7、6/6。探测确能区分旧实现的过滤分页、最新修订和导出错误。两臂均为 llmgw/gpt-6.2-sol:high，调用 24/21，耗时 162.305/165.440 秒，记录成本约降 2.4%。支持‘在已检查的行为上未观察到退化’。每臂仅一次，仅比较局部 Apply，未测整轮独审与长期返工；不能推断普遍等效或更早检出。\n\n非阻塞的证据说明偏差：两份报告分别在第 6、12 行指向 runs.json 查看委托，但原三组 runs.json:8、31、54、77、100、123 和第四组 runs.json:7、30 的 task 均为 [prompt redacted]。能复查 TASK、实测指导、终态、模型用量和探测结果，不能据此独立确认外层委托全文、隔离细节或逐步工具顺序。若两臂外层提示有差异，终态回放不会揭示。此限制影响归因和过程复现，不推翻受测样本的结果。",
+          "recommendation": "接受本轮修正及按新判据收束 G6，不追加模型实验。交接时注明两份 runs.json 的外层委托已脱敏，区分前三组早期版本与第四组终版局部指导；仅报告受测行为未见退化，不宣称改善、等效或返工减少。",
+          "subject": "首次 Review 的 G1、G4、G5 修正及 G6 验收裁决与补充证据"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "本轮修正仅涉及定义、共享指导与命令交付，已检查生成入口并通过全套测试。额外重构不能补足 G6 缺少的相对收益证据。"
+  }
+}

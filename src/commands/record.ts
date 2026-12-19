@@ -250,7 +250,7 @@ export function registerRecordCommand(program: Command): void {
       const drift = classifyRecord(record.document, await readRecordSemanticContext(root));
       return statusData(filename, drift, options.details === true);
     }, statusText));
-  record.command('validate <filename>').option('--details', 'Include structure comparison').option('--json', 'Output as JSON')
+  record.command('check <filename>').option('--details', 'Include structure comparison').option('--json', 'Output as JSON')
     .action((filename: string, options: Options) => execute(options, filename, () => validateRecord(filename, options.details === true),
       data => data.valid && !options.details ? undefined : validateText(data)));
   record.command('update <filename>').option('--from <path>', 'Read patch; defaults to stdin').option('--diff', 'Return this update’s differences').option('--json', 'Output as JSON')

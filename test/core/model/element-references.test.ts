@@ -33,7 +33,7 @@ describe('Element references in complete models', () => {
       elements: [{ identity: 'owner', fileName: 'moved', definition: `${link} and ${link}.`,
         sections: `## Specification\n\n### Section: Rules\n\nThe owner MUST use ${link}.\n\n${cases}` }],
     }));
-    const result = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data).toEqual({ scope: { model: 'formal' }, valid: false, counts: { errors: 3, warnings: 0 } });
@@ -61,7 +61,7 @@ describe('Element references in complete models', () => {
           `#### Acceptance Case: ${link}`, `<!--\n${link}\n-->`,
         ].join('\n\n') }],
     }));
-    expect(await runCLI(['arch', 'validate'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
+    expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
   });
 
   it('validates Candidate against its own Elements rather than the Formal model', async () => {
@@ -70,12 +70,12 @@ describe('Element references in complete models', () => {
     ] }));
     await initializeCandidate(root, { kind: 'current' });
     await fs.rm(path.join(root, '.xirang', 'candidate', 'elements', 'rule.D_1.md'));
-    const result = await runCLI(['candidate', 'validate', '--json'], { cwd: root });
+    const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
       code, scope: expect.objectContaining({ file: path.posix.join('elements', 'consumer.md') }), message: expect.stringMatching(/consumer.*rule\.D_1/),
     }));
-    expect((await runCLI(['arch', 'validate'], { cwd: root })).exitCode).toBe(0);
+    expect((await runCLI(['arch', 'check'], { cwd: root })).exitCode).toBe(0);
   });
 
   it('rejects a dangling link in an edited case at the submitted source without replacing the Delta', async () => {
@@ -98,14 +98,14 @@ describe('Element references in complete models', () => {
       'elements/b.md': elementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases}` }).replace(/^---/, '---\noperation: ADDED'),
       'elements/z.md': elementUnit({ identity: 'rule.D_1' }).replace(/^---/, '---\noperation: ADDED'),
     });
-    expect(await runCLI(['arch', 'validate', '--change', 'introduce'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(await runCLI(['arch', 'check', '--change', 'introduce'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'introduce'));
     await writeChangeDelta(root, 'remove', {
       'proposal.md': '# Remove the shared rule',
       'elements/a.md': elementUnit({ identity: 'a', definition: '[manual](rule.D_1.md)' }).replace(/^---/, '---\noperation: MODIFIED'),
       'elements/remove.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: rule.D_1\n---\n',
     });
-    const result = await runCLI(['arch', 'validate', '--change', 'remove', '--json'], { cwd: root });
+    const result = await runCLI(['arch', 'check', '--change', 'remove', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
       code, scope: { kind: 'formal', file: path.posix.join('elements', 'b.md') },

@@ -49,7 +49,7 @@ describe('xirang CLI e2e basics', () => {
     expect(candidateHelp.exitCode).toBe(0);
     expect(candidateHelp.stdout).toContain('init');
     expect(candidateHelp.stdout).toContain('status');
-    expect(candidateHelp.stdout).toContain('validate');
+    expect(candidateHelp.stdout).toContain('check');
     expect(candidateHelp.stdout).toContain('promote');
 
     const rootHelp = await runCLI(['--help']);
@@ -102,7 +102,7 @@ describe('xirang CLI e2e basics', () => {
 
   it('validates the tmp-init fixture with --all --json', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['validate', '--all', '--json'], { cwd: projectDir });
+    const result = await runCLI(['check', '--all', '--json'], { cwd: projectDir });
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { total: expect.any(Number), failed: 0 } });
   });
@@ -121,7 +121,7 @@ describe('xirang CLI e2e basics', () => {
 
   it('returns an error for unknown items in the fixture', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['validate', 'does-not-exist'], { cwd: projectDir });
+    const result = await runCLI(['check', 'does-not-exist'], { cwd: projectDir });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("Unknown item 'does-not-exist'");
   });

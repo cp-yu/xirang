@@ -13,7 +13,7 @@ definition: Extension Mechanism 是扩展向息壤注入知识的统一机制，
 
 Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用、同一点内容的合并、内容送达 Agent 的方式，以及面向用户的 hook 文档与查询。hook 只追加知识。
 
-不包含替换型定制：`context`、`decomposition`、`reassessment`、`optReassessment` 保持为框架定制点。扩展不提供由 CLI 执行的程序；内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。内部角色与制品不设 `.after` 点。
+不包含替换型定制：`context`、`decomposition`、`correctionReview`、`optimizationReview` 保持为框架定制点。扩展不提供由 CLI 执行的程序；内置扩展与项目扩展能力相同，都只在 hook 点注入知识并由扩展名确定自己的配置命名空间。内部角色与制品不设 `.after` 点。
 
 ### Section: Business Logic
 
@@ -35,7 +35,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 读取指令按表中的入口交付：`explore/summary.md` 在 “Before a ready Summary:” 前及交接末尾；`propose/closing.md` 在完整收尾检查前及交接后；Snack 在结束总结前。Apply 的点分别由阶段与表中对应的 reference 交付。实施完成时由主 Agent 主动读取并遵循 `apply.after`，不等待 CLI 写入或归档。修订由 Propose 入口读取 `propose.before`。返回探索入口读取 `explore.before`，不触发独立 Summary 的专用点。不在 `.xirang/hooks/` 写内容副本；config 与 setup 的引导指向 `.xirang/hooks.md`。
 
-**扩展声明与启用。** 项目配置的 `extensions` SHALL 按顺序列出启用的扩展：内置扩展按名称引用，项目扩展按目录路径引用。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 是扩展稳定且唯一的 identity，也是其配置顶层键，独立的 `configNamespace` 声明无效。扩展名 SHALL 不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含 `reassessment`、`optReassessment` 和明确保留的退役根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。扩展配置不得遮蔽核心字段，混合选择时仍按各自归属返回。内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。项目配置的 `hooks` 是项目自身的内联内容：hook 点 → 字符串数组。
+**扩展声明与启用。** 项目配置的 `extensions` SHALL 按顺序列出启用的扩展：内置扩展按名称引用，项目扩展按目录路径引用。扩展目录含 `extension.yaml`，声明 `name` 与 `hooks`（hook 点 → 知识文件）；`name` 是扩展稳定且唯一的 identity，也是其配置顶层键，独立的 `configNamespace` 声明无效。扩展名 SHALL 不含点号 `.`。第三方扩展名须避开框架保留的配置根键（含 `correctionReview`、`optimizationReview` 及已退役而保留的 `reassessment`、`optReassessment` 等根键）；声明检查须指出扩展名与冲突的前缀。内置 `git` 使用 `git.*`。扩展配置不得遮蔽核心字段，混合选择时仍按各自归属返回。内置扩展随 CLI 发布，由 setup 安装到 `.xirang/extensions/<name>/`。项目配置的 `hooks` 是项目自身的内联内容：hook 点 → 字符串数组。
 
 **有序发现。** 对同一启用集合，配置投影、校验和 hook 加载 SHALL 共用引用解析、声明校验与身份归属判定。按启用顺序解析目录与声明，保留每项来源及问题；内置 Git 目录只接受 `git`。Windows、macOS 和 Linux 按平台路径规则定位同一项目下的声明，以声明名而非目录名或引用写法识别扩展。先判定集合中的身份唯一性，再使用有效归属；知识文件按消费范围另行读取。
 
@@ -104,7 +104,7 @@ Explore 可在自查时要求子 Agent 执行具体检查，Propose 可追加项
 
 #### Acceptance Case: 未知点与保留字段
 
-`hooks --read seal.before` 非零退出，列出的合法点不含该名。第三方扩展声明 `name: optReassessment` 时报告与框架配置根键冲突；不把项目复审路径当成扩展设置。
+`hooks --read seal.before` 非零退出，列出的合法点不含该名。第三方扩展声明 `name: optimizationReview` 或使用已退役的 `optReassessment` 作为名称时均报告与框架配置根键冲突；不把项目复审路径当成扩展设置。
 
 #### Acceptance Case: 启用集合与单独检查
 

@@ -34,15 +34,13 @@ Start from `xirang workspace changed-files "<change>"`. For paths marked `D`, as
 
 {{model-context-entry}}
 
-{{test-quality-entry}}
-
 {{coding-entry}}
 
 ## Evaluate and verify
 
 Select changes only when code evidence supports a concrete benefit, the intended improvements, binding constraints, target semantics and behavior are preserved, cost/risk are proportionate, and the result can be verified. Removing unnecessary complexity is preferred when justified. A smell, function/file/layer count, program size or rearrangement alone is not a benefit. Small program size does not establish that maintenance quality needs no assessment. Investigate relevant evidence such as complex branches, patchwork redundancy, hot paths, repeated work, allocations, I/O, error handling, concurrency, leaked resources, encapsulation and weak types; these are open signals, not automatic refactoring triggers. Preserve inputs, outputs, ordering, duplicates, side effects, errors and compatibility as relevant.
 
-Before editing, inspect existing behavior evidence first. When coverage is missing, establish evidence of current behavior before editing, as the Evidence and Test Quality Guidance defines. Keep tests coupled to behavior, not prose or internal structure. After editing, use the Guarantee check to verify affected outcomes and constraints, including shared callers and combined behavior. Run relevant project tests with their ordinary commands and report exact commands and outcomes. Do not claim an unrun or failing test passed.
+Before editing, inspect existing behavior evidence first. When coverage is missing, establish evidence of current behavior before editing. Keep tests coupled to behavior, not prose or internal structure. After editing, use the Verification and Validation guidance to verify that the optimization preserves observable behavior and satisfies applicable constraints. Assess whether the affected improvements still fulfill the user's intent, individually and together. Run relevant project tests with their ordinary commands and report exact commands and outcomes. Do not claim an unrun or failing test passed.
 
 ## Recovery and handoff
 

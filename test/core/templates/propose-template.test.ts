@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getXirangProposeSkillTemplate } from '../../../src/core/templates/workflows/propose.js';
 
-describe('propose template post-validation flow', () => {
+describe('Propose Review', () => {
   it('delivers the revision, drafting and closing routes at the Propose entry', () => {
     const skill = getXirangProposeSkillTemplate();
     for (const phase of ['propose/revision', 'propose/drafting', 'propose/closing']) {
@@ -14,13 +14,13 @@ describe('propose template post-validation flow', () => {
     }
   });
 
-  it('projects the Semantic Delta validation command without retired notation', () => {
+  it('projects the Semantic Delta check command without retired notation', () => {
     const instructions = withCommonGuidance(withPhaseGuidance(getXirangProposeSkillTemplate(), 'propose/drafting', 'propose/closing')).instructions;
-    expect(instructions).toContain('xirang arch validate --change "<name>"');
+    expect(instructions).toContain('xirang arch check --change "<name>"');
     for (const retired of [
       'architecture-delta',
       '-[invokes]->',
-      'arch validate --delta',
+      'arch check --delta',
       '.xirang/specs',
       'spec-id',
       'elementId',
@@ -60,10 +60,10 @@ describe('propose template post-validation flow', () => {
     },
   );
 
-  it('projects validation commands for both revision paths', () => {
+  it('projects check commands for both revision paths', () => {
     const skill = getXirangProposeSkillTemplate();
-    expect(workflowReference(skill, 'propose/revision')).toContain('`xirang validate --change "<name>"`');
-    expect(workflowReference(skill, 'propose/closing')).toContain('xirang validate --change "<name>" --preview');
+    expect(workflowReference(skill, 'propose/revision')).toContain('`xirang check --change "<name>"`');
+    expect(workflowReference(skill, 'propose/closing')).toContain('xirang check --change "<name>" --preview');
   });
 
   it('links to tasks guidance and delivers its grammar through that reference', () => {

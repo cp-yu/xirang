@@ -11,6 +11,8 @@ Xirang exposes six managed workflows over one Semantic Model: the four partition
 - `xirang-build`
 - `xirang-snack`
 
+Each workflow skill builds on the shared `xirang-common` skill, which setup installs alongside them.
+
 ## Typical Flows
 
 ### Standard Change
@@ -32,10 +34,10 @@ Use this when behavior or architecture decisions remain undefined.
 ### Project Build
 
 ```text
-xirang-build ──► xirang candidate validate ──► user confirmation ──► xirang candidate promote
+xirang-build ──► xirang candidate check ──► user confirmation ──► xirang candidate promote
 ```
 
-Project Build asks for exploration scope and a starting point, then authors Architecture and Specs as one isolated Candidate. The CLI validates exact bytes and promotion requires the user-confirmed digest.
+Project Build asks for exploration scope and a starting point, then authors the complete Semantic Model as one isolated Candidate. The CLI validates exact bytes and promotion requires the user-confirmed digest.
 
 ### Code-First Reconciliation
 

@@ -15,14 +15,14 @@ definition: Command Reference Consistency 定义活动命令引用与当前 CLI 
 
 - **Project setup 与 Build references**
 
-  - active surface 描述项目 setup、Project Build、Candidate validation 或 promotion
-  - SHALL 使用 `xirang setup`、`xirang-build` 和 `xirang candidate init|status|validate|promote`
+  - active surface 描述项目 setup、Project Build、Candidate 校验或 promotion
+  - SHALL 使用 `xirang setup`、`xirang-build` 和 `xirang candidate init|status|check|promote`
   - SHALL NOT 引用退役命令名或 bootstrap 工作流名称
 
-- **Formal validation references**
+- **正式模型校验入口**
 
-  - active surface 描述 Candidate promotion 后的 formal validation
-  - SHALL 使用 `xirang arch validate` 核对提升后的正式模型；警告须报告，不因警告单独判定后置条件失败
+  - active surface 描述 Candidate promotion 后的正式模型校验
+  - SHALL 使用 `xirang arch check` 核对提升后的正式模型；警告须报告，不因警告单独判定后置条件失败
   - SHALL 区分独立实现评价与 Project Build promotion gate
 
 - **Quality command references**
@@ -36,6 +36,8 @@ definition: Command Reference Consistency 定义活动命令引用与当前 CLI 
   - retired references 仅位于 `.xirang/changes/archive/**` 或 `.xirang/history/**`
   - SHALL 将其与 active stale references 分开报告
   - SHALL NOT 修改历史证据
+
+确定性校验 SHALL 使用 `xirang check`、`xirang arch check`、`xirang candidate check`、`xirang record check`、`xirang config check` 或 `xirang extensions check`。命令树、帮助、补全、诊断中的后续操作、活动文档和工作指导使用各自对应的入口，不注册 `validate` 别名。校验通过只表示本次覆盖的确定性规则成立。
 
 ### Section: Command-reference cleanup is source-backed
 

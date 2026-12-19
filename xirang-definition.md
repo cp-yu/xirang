@@ -220,7 +220,7 @@ Semantic Delta Entries 属于 Change，不成为 Semantic Model 的组成。它�
 
 ## 2. Change Plan
 
-Change Plan 是 Change 的辅助性组成。`proposal.md` 说明为何发起 Change 及其范围与影响面；`design.md` 记录关键决策、理由与实现策略；适用时，`tasks.md` 记录实施目标、Contract 引用、验证方向及需要跟踪的修正。任务按完成、待办或用户明确跳过分别处置，跳过的引用和验证方向只供追溯。Change Plan 帮助用户审查 Change，并帮助 Agent 生产与执行 Semantic Delta，但不独立定义目标语义；当它与 Semantic Delta 冲突时，以 Semantic Delta 为准。
+Change Plan 与 Semantic Delta 共同组成 Change。`proposal.md` 说明为何发起 Change 及其范围与影响面；`design.md` 记录方案、关键决策、理由与各项改进及整体的 Acceptance Criteria；`tasks.md` 记录实施目标、Contract 引用、验证方向及需要跟踪的修正。任务按完成、待办或用户明确跳过分别处置，跳过的引用和验证方向只供追溯。对当前 Semantic Model 应用 Semantic Delta 得到 Expected Semantic Model。Change Plan 与目标模型都须忠实表达已确认的用户意图。两者存在实质冲突时，应依据已确认意图修正；需要用户裁决时先取得决定，冲突解决前不得进入实施。
 
 ## 1. Realization
 
@@ -266,15 +266,15 @@ Explore 期间，Change Structural Definition 以受 CLI 管理的隐藏文件�
 
 ##### 6. Design Exploration
 
-Design Exploration 是 Explore 中澄清和确认设计的阶段。它基于 Semantic Model 与项目证据，按共享决策分级推进设计：事实先查证，可推导默认值由 Agent 决定并在下一次回复附依据呈现；只有需要用户裁决的事项才一次一问并比较方案。复杂变更分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、testing 与 risks，窄变更至少确认 problem、impact scope、approach 与 verification method。
+Design Exploration 是 Explore 中澄清和确认设计的阶段。它基于 Semantic Model 与项目证据，按共享决策分级推进设计：事实先查证，可推导默认值由 Agent 决定并在下一次回复附依据呈现；只有需要用户裁决的事项才一次一问并比较方案。复杂变更分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、Acceptance Criteria 与 risks，窄变更至少确认 problem、impact scope、approach 与 Acceptance Criteria。
 
 Change Structural Definition 存在时，Design Exploration 将其中已确认的结构内容作为设计依据；Change Structural Definition 不存在时，Design Exploration 直接基于 Semantic Model 与项目证据完成设计，不以运行 Definition Framing 为前提。设计过程中用户选择先处理结构定义时，Explore 进入 Definition Framing，并在结构确认后继续相关设计。适用设计内容全部确认后，Design Exploration 形成不持久化的 Design Summary，交由 Propose 使用。
 
 #### 5. Propose
 
-Propose 是 Intent-first Path 的收成阶段。它承接 Explore 形成的 Design Summary，以及存在时的 Change Structural Definition；缺少 Design Summary 时，Propose 先确认 problem、impact scope、approach 与 verification method 已足够清晰。
+Propose 是 Intent-first Path 的收成阶段。它承接 Explore 形成的 Design Summary，以及存在时的 Change Structural Definition；缺少 Design Summary 时，Propose 先确认 problem、impact scope、approach 与 Acceptance Criteria 已足够清晰。
 
-Change Structural Definition 存在时，Propose 将其中已确认的 Element Kinds、Relationship Kinds、Element Declarations 与 Relationships 分别编译为相应的 Semantic Delta Entries，并根据 Design Summary 形成其余目标语义；Change Structural Definition 不存在时，Propose 根据 Semantic Model 与已确认设计直接形成完整 Semantic Delta。两条路径均由 Propose 写出完整 Change Plan，并在 Formation 内完成必要审查与确认，使 Change 可进入 Change Implementation。Propose 不实现项目，也不将 Semantic Delta 更新到 Semantic Model。
+Change Structural Definition 存在时，Propose 将其中已确认的 Element Kinds、Relationship Kinds、Element Declarations 与 Relationships 分别编译为相应的 Semantic Delta Entries，并根据 Design Summary 形成其余目标语义；Change Structural Definition 不存在时，Propose 根据 Semantic Model 与已确认设计直接形成完整 Semantic Delta。两条路径均由 Propose 写出完整 Change Plan，并通过 Propose Review 核对 Change Plan 与 Expected Semantic Model 在各自范围内是否忠实、完整地表达用户意图。确定性校验无法代替这项判断。Propose 不实现项目，也不将 Semantic Delta 更新到 Semantic Model。
 
 ### 4. Implementation-first Path
 
@@ -282,7 +282,7 @@ Implementation-first Path 是 Change Formation 的路径之一：从已发生的
 
 #### 5. Snack
 
-Snack 是 Implementation-first Path 的形成阶段。它从已发生的项目实现出发，对照 Semantic Model 形成完整 Change：通过 CLI 查询 Elements、Relationships 与 Element Contracts，并结合 conversation context、working-tree / staged / HEAD 与用户指定 diff 等实现证据识别影响面；再按证据与 Semantic Model 写出或更新 Semantic Delta，以及 Change Plan 中的 `proposal.md` 与 `design.md`，已与证据和模型一致的内容保持不变；因实现已完成，不生成 `tasks.md`。它在 Formation 内完成必要审查与确认，使已发生的实现能对照完整 Change 进入后续验证与 Change Closure。 由 Snack 形成的 Change 标记 `formation: implementation-first`，形成后可继续开发、进入 Apply 审查，或由用户明确跳过独立审查并授权交付。进入 Apply 时，在实际实施检出首次记录基线，起点应覆盖已有实现。
+Snack 是 Implementation-first Path 的形成阶段。它从已发生的项目实现出发，对照 Semantic Model 形成完整 Change：通过 CLI 查询 Elements、Relationships 与 Element Contracts，并结合 conversation context、working-tree / staged / HEAD 与用户指定 diff 等实现证据识别影响面；再按已确认意图和证据写出或更新 Semantic Delta 与完整 Change Plan。已有任务及其处置须保留。工作已完成且没有记录过实施目标时，仍须在 `design.md` 中说明 Acceptance Criteria，在 `tasks.md` 中声明 `## Goals: none`。若仍有待实施的改进，形成保持未完成，用户可继续开发或转由 Propose 安排剩余工作。形成后可进入 Apply 审查，或由用户明确跳过独立审查并授权交付。进入 Apply 时，在实际实施检出首次记录基线，起点应覆盖已有实现。
 
 ## 3. Change Implementation
 
@@ -290,21 +290,21 @@ Change Implementation 依据完整 Change 落实项目、验证结果并处理�
 
 ### 4. Apply
 
-Apply 以 Expected Semantic Model 为目标，结合 Change Plan 和当前项目状态落实改动。主 Agent 在实际实施检出确定基线，优先处理可执行的修正，依用户指定次序或实际依赖落实目标。从用户入口核实每项改进的关键路径，深入检查现实的严重风险和重要回归，其余按风险取证。受审工作须已提交且所需测试通过。暂不可得的关键证据可带着明确缺口先送审，完成前要补齐。
+Apply 以 Expected Semantic Model 为目标，结合 Change Plan 和当前项目状态落实改动。主 Agent 在实际实施检出确定基线，优先处理可执行的修正，依用户指定次序或实际依赖落实目标。主 Agent 负责测试分析、设计、编写、执行和维护，按风险与可能的失效方式选取证据。Verification 以客观证据判断是否满足规定要求；Validation 判断各项改进及其共同效果在预期使用场景下是否满足用户意图。委派前须自查并在受审提交上通过选定测试及所有适用的强制测试。暂不可得的关键证据可带着明确缺口先送审，完成前要补齐。
 
 ### 4. Quality
 
 Quality 通过独立 Review、发现处置、可选 Optimization 和适用复审提供实施判断依据。CLI 在单个受 Git 跟踪的 `.quality.json` 中按委派保存实施基线、与范围和提交关联的原始评价、优化交付或确未执行的理由。Git 承载实际修改与恢复。CLI 提供确定性核验和事实查询，是否推进由主 Agent 判断。
 
-主 Agent 逐份导入交付，查证整轮发现和同机制影响，处理已证实的偏差。保证再度失守时，核实前次修正和证据、根因与范围，再决定修法。修正和累计保留的优化分别按 `reassessment` 和 `optReassessment` 判断独立复审需要。默认对关键路径、重大风险、仍有明显不确定性的改动独立复审；优化改变多入口或持久数据依赖的机制时也应复审。
+主 Agent 逐份导入交付，查证整轮发现和同机制影响，处理已证实的偏差。保证再度失守时，核实前次修正和证据、根因与范围，再决定修法。修正和累计保留的优化分别按 `correctionReview` 和 `optimizationReview` 判断独立复审需要。默认对关键路径、重大风险、仍有明显不确定性的改动独立复审；优化改变多入口或持久数据依赖的机制时也应复审。
 
 适用目标与 Required Corrections 都已完成或经用户明确跳过，已取得独立整体 Review 或用户明确要求跳过，所有已请求的 Review 均已返回且发现已解决，必要验证通过且证据仍适用时，主 Agent 判断实施完成。完成后、总结前遵循 `apply.after`，按授权交接。
 
 #### 5. Review
 
-Review 由 Reviewer 对实际受审提交独立评估。默认一人评价各项改进和整体结果；大型 Change 可按相对独立的业务目标并行分组。各组构成一轮，收齐意见后先处理发现，完成修正与必要复审，再另行委派对当前提交的独立整体评价，引用相关原始意见。提前局部审查在独立检出进行，不替代整体评价。
+Review 是系统分析和评价成果及证据的活动，可服务于 Verification、Validation 或两者。Quality 中的 Review 由 Reviewer 对实际受审提交独立开展。默认一人评价各项改进和整体结果；大型 Change 可按相对独立的业务目标并行分组。各组构成一轮，收齐意见后先处理发现，完成修正与必要复审，再另行委派对当前提交的独立整体评价，引用相关原始意见。提前局部审查在独立检出进行，不替代整体评价。
 
-每个改进目标由同一 Reviewer 评价完整性、正确性、一致性、风险和证据，整体评价关注原始问题、组合效果、遗漏、冲突和端到端结果。区分已证实的失守、成立的行为与未核实的范围。复审针对修正或优化及其实际影响，原结论大范围失效才相应扩大。
+每个改进目标由同一 Reviewer 评价完整性、正确性、一致性、风险和证据，Overall Review 关注原始问题、组合效果、遗漏、冲突和端到端结果。区分已证实的失守、成立的行为与未核实的范围。Follow-up Review 针对修正或优化及其实际影响，原结论大范围失效才相应扩大。
 
 #### 5. Optimization
 
@@ -334,7 +334,7 @@ Deterministic Operations 在 Realization 中提供结构化查询、状态管理
 
 细节层面：
 
-对 Change 的 CLI 文本差异呈现通过 `xirang validate --change` 提供只读预览与 JSON summary，不注册独立 Diff command，也不将该差异持久化为 Change artifact。
+对 Change 的 CLI 文本差异呈现通过 `xirang check --change <name> --preview` 提供只读预览与 JSON summary，不注册独立 Diff command，也不将该差异持久化为 Change artifact。
 
 Definition Framing 相关 CLI operations 管理 Change Structural Definition 的持久化、查询、校验和生命周期转换，并根据其中记录的 Semantic Model 基准快照识别相关结构是否发生变化。
 

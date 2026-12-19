@@ -30,7 +30,7 @@ const { version } = require('../../package.json');
 
 const projectCommands = new Set([
   'update', 'quality', 'workspace', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
-  'list', 'view', 'archive', 'config project', 'config check', 'validate', 'expected', 'show', 'status', 'new',
+  'list', 'view', 'archive', 'config project', 'config check', 'check', 'expected', 'show', 'status', 'new',
 ]);
 
 async function requireProjectRoot(root: string) {
@@ -173,19 +173,19 @@ function createProgram(): Command {
 
   registerConfigCommand(program);
 
-  // Top-level validate command
+  // Top-level check command
   program
-    .command('validate [item-name]')
-    .description('Validate changes and Element Contracts')
-    .option('--all', 'Validate all changes and Element Contracts')
-    .option('--changes', 'Validate all changes')
-    .option('--contracts', 'Validate all Element Contracts')
-    .option('--change <name>', 'Validate an explicit change')
+    .command('check [item-name]')
+    .description('Check changes and Element Contracts')
+    .option('--all', 'Check all changes and Element Contracts')
+    .option('--changes', 'Check all changes')
+    .option('--contracts', 'Check all Element Contracts')
+    .option('--change <name>', 'Check an explicit change')
     .option('--type <type>', 'Specify item type when ambiguous: change|contract')
-    .option('--strict', 'Enable strict validation mode')
+    .option('--strict', 'Enable strict checking')
     .option('--json', 'Encode diagnostics and requested results as JSON')
     .option('--preview', 'Show the Change semantic difference')
-    .option('--concurrency <n>', 'Max concurrent validations (defaults to env XIRANG_CONCURRENCY or 6)')
+    .option('--concurrency <n>', 'Max concurrent checks (defaults to env XIRANG_CONCURRENCY or 6)')
     .option('--no-interactive', 'Disable interactive prompts')
     .action(async (itemName?: string, options?: { all?: boolean; changes?: boolean; contracts?: boolean; change?: string; type?: string; strict?: boolean; json?: boolean; noInteractive?: boolean; concurrency?: string }) => {
       const validateCommand = new ValidateCommand();

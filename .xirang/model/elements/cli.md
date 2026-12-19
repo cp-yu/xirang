@@ -163,7 +163,7 @@ CLI SHALL 提供独立的结构化操作，将 Neovim 提交的完整 Expected S
 - 有业务结果时以 `data` 承载所请求的完整范围与类型，包括数组、标量和有效空集合；无结果时省略。不能以通用回执替代实际数据。
 - 有诊断时以 `diagnostics` 一次交付，无诊断时省略。
 - 命令随成功结果附带的追加指导（如 hook 点内容）以 `guidance` 交付，每项注明所属点与各来源内容，不放入 `data`。
-- 检查类命令（`validate`、`arch validate`、`record validate`、`extensions check`、`candidate validate`）在 JSON 中 SHALL 返回结论数据：有效时含检查范围、计数与 `valid: true`；发现问题时以非零退出，仍在 `data` 中返回 `valid: false` 与各项检查结果。没有 `data` 只表示调用本身未能完成。
+- 检查类命令（`check`、`arch check`、`record check`、`extensions check`、`candidate check`）在 JSON 中 SHALL 按各自命令与模式在 `data` 中返回校验结论。批量 `check` 返回 `total`、`passed` 和 `failed`；其余校验返回 `valid`，并按各自协议提供检查范围、计数或分项结果。校验不通过时非零退出，仍返回相应的汇总或 `valid: false` 及适用结果。没有 `data` 只表示调用本身未能完成。
 
 **信息分层。** 结果中的每类信息 SHALL 放在固定位置，同一字段名在同一命令中只有一种含义：
 
@@ -282,7 +282,11 @@ Windows 中含空格的项目路径与 Linux、macOS 对应路径上，制品格
 
 #### Acceptance Case: 检查类命令的 JSON 结论
 
-`xirang arch validate --json` 在有效模型上返回 `success: true` 与 `data.valid: true`、检查范围及错误与警告计数；`xirang arch validate --change nochange --json` 因 Change 不存在非零退出，诊断为 `UNKNOWN_CHANGE` 并列出可用 Change，不返回 `valid: true`。
+`xirang arch check --json` 在有效模型上返回 `success: true` 与 `data.valid: true`、检查范围及错误与警告计数；`xirang arch check --change nochange --json` 因 Change 不存在非零退出，诊断为 `UNKNOWN_CHANGE` 并列出可用 Change，不返回 `valid: true`。
+
+#### Acceptance Case: 校验结果与入口名称
+
+对同一活动 Change，`xirang check --change demo --preview --json` 返回校验结论并在可计算时提供预览；有校验错误时即使能预览也非零退出。顶层、`arch`、`candidate` 和 `record` 下的 `validate` 均按未知命令处理，不执行校验。`config check` 和 `extensions check` 仍各自校验原有范围。
 
 ### Section: 按现行格式诊断制品
 

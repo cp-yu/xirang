@@ -209,8 +209,8 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           proseLanguage: 'zh-CN',
           context: 'Tech stack: TypeScript, React\nAPI style: RESTful\n',
           git: gitConfig(),
@@ -267,8 +267,8 @@ docLanguage: zh-CN
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -290,8 +290,8 @@ optimization:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
         });
       });
@@ -334,8 +334,8 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig({ isolation: 'worktree' }),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -362,8 +362,8 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig({
             strategy: 'squash',
             deleteAfterArchive: true,
@@ -383,8 +383,8 @@ git:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
         });
         expect(consoleWarnSpy).not.toHaveBeenCalled();
@@ -485,8 +485,8 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': ['Valid rule'],
@@ -511,8 +511,8 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -535,8 +535,8 @@ hooks: ["not", "an", "object"]
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -559,8 +559,8 @@ context: Valid context
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -585,8 +585,8 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           context: 'Valid context',
           git: gitConfig(),
         });
@@ -613,8 +613,8 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': ['Valid rule'],
@@ -644,8 +644,8 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': ['Valid rule', 'Another valid rule'],
@@ -674,8 +674,8 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
           hooks: {
             'proposal.before': [],
@@ -726,8 +726,8 @@ hooks:
         expect(config).toEqual({
           schema: 'semantic-model',
           decomposition: '.xirang/references/model/decomposition.md',
-          reassessment: '.xirang/references/quality/reassessment.md',
-          optReassessment: '.xirang/references/quality/opt-reassessment.md',
+          correctionReview: '.xirang/references/quality/review-after-corrections.md',
+          optimizationReview: '.xirang/references/quality/review-after-optimization.md',
           git: gitConfig(),
         });
         expect(config?.context).toBeUndefined();

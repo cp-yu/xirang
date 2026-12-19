@@ -176,14 +176,6 @@ Candidate comparison availability 与 diff 输出 SHALL NOT 参与 review digest
   - 相同 Candidate 针对不同 comparison availability 进行校验
   - Candidate review digest 保持不变
 
-### Section: 通过 Validation 呈现 Change 差异
-
-xirang validate --change <name> SHALL 完整执行只读 Change 校验。默认模式只报告问题，成功且无问题、未请求预览时静默；JSON 在 `data` 返回 `{change, valid, checks}`，`checks` 分别给出 delta、target、tasks、records 各项结果，批量包含已校验、通过和失败数，未识别对象不计入。--preview SHALL 显式请求当前 Semantic Model 与 Expected Semantic Model 的差异预览，在 `data.preview` 中以 `complete`、对象级 `counts` 与 `objects` 交付，`objects` 与 `xirang expected` 改动索引同形；文本先给出校验结论，再以同一改动索引呈现。不创建展示文件。
-
-编译未能形成完整目标时，预览 SHALL 给出可计算的对象并以 `complete: false` 与原因标明不完整，文本首行写明预览不完整及原因；仅任务等非目标检查失败而编译成功时，预览 `complete: true`，失败的检查在 `checks` 中标明。
-
-系统 SHALL 使用同一 Change compiler 取得校验与差异，不注册独立 diff 命令，也不将预览持久化为 Change artifact。`xirang expected` 是期望状态投影命令而非 diff 命令：它使用同一 compiler，只在所投影对象的改动部分以 diff 呈现，不替代 `--preview` 的对象级预览。显式预览返回空变化也是有效查询结果；不能因成功静默规则吞掉请求的预览。
-
 ### Section: 完整处理 Element Definition
 
 Deterministic Operations SHALL 在 IR、解析、校验、序列化、Semantic Delta、semantic diff、fingerprint、Candidate、Sync、查询、搜索与影响分析中保留完整 Element Definition，并 SHALL NOT 以展示 excerpt 替代或截断该规范文本。发现型 projection MAY 省略 Definition，但不得返回伪造摘要；显式 `arch query` 与 `arch query --contract` SHALL 返回选定 identity 的完整 Declaration 与 Contract。
@@ -262,7 +254,7 @@ Deterministic Operations SHALL 仅通过顶层 verb-first commands 提供 Change
 
 - **使用唯一 Change 操作入口**
 
-  - 用户运行顶层 `xirang show <change>`、`xirang list` 或 `xirang validate --change <change>`
+  - 用户运行顶层 `xirang show <change>`、`xirang list` 或 `xirang check --change <change>`
   - CLI 提供对应有效能力，且 `xirang change ...` 不再是已注册 command group
 
 - **创建 Change 不受影响**
@@ -272,12 +264,12 @@ Deterministic Operations SHALL 仅通过顶层 verb-first commands 提供 Change
 
 - **校验全部 Element Contracts**
 
-  - 用户运行 `xirang validate --contracts --json`
+  - 用户运行 `xirang check --contracts --json`
   - CLI 校验 Formal Semantic Model 中携带 Contract 的 Elements，在 `data` 汇总已校验、通过和失败数，按对象报告的问题保留 `type: "contract"`，不逐项列出通过者
 
 - **按类型校验一个 Element Contract**
 
-  - 用户运行 `xirang validate <element> --type contract`
+  - 用户运行 `xirang check <element> --type contract`
   - CLI 以 Element identity 定位并校验其 Contract
 
 - **拒绝旧公开形式**
@@ -312,8 +304,16 @@ Record validation SHALL 分别报告格式、文件身份、结构部分的 Kind
 
 ### Section: 提供稳定 Record JSON Contract
 
-Record JSON SHALL 以 `success` 表达本次调用结果，`data` 仅编码请求的数据或必要交付结果，警告与错误在同一对象的 `diagnostics` 中。无结果、无诊断的写操作成功仅返回 `{"success":true}`；`record validate` 作为检查类命令在 JSON 中返回结论数据；失败非零退出。必要的创建文件名正常返回，普通回执不暴露内部来源或目标指纹；选择读取与完整读取各自保留所请求的全部内容。
+Record JSON SHALL 以 `success` 表达本次调用结果，`data` 仅编码请求的数据或必要交付结果，警告与错误在同一对象的 `diagnostics` 中。无结果、无诊断的写操作成功仅返回 `{"success":true}`；`record check` 作为检查类命令在 JSON 中返回结论数据；失败非零退出。必要的创建文件名正常返回，普通回执不暴露内部来源或目标指纹；选择读取与完整读取各自保留所请求的全部内容。
 
 ### Section: 核对记录的已确认结构
 
 CLI SHALL 在顶层 Change 校验中将每份绑定 Record 的已确认结构与完整 Expected Semantic Model 比对，在 Candidate 校验中将 Build 来源快照的已确认结构与 Candidate 比对。只核对声明的对象和仍有语义的字段，兼容保留的旧格式元数据不参与比对，确认删除要求目标不存在。冲突须指出来源、对象和字段，阻止对应校验通过。无记录时跳过该项。自然语言的落实由 Agent 判断。核对为只读操作，不写证明文件或维护覆盖状态。绑定清单与 `record status` 的上下文变化判断独立可用。
+
+### Section: 通过 check 呈现 Change 差异
+
+xirang check --change <name> SHALL 完整执行只读 Change 校验。默认模式只报告问题，成功且无问题、未请求预览时静默；JSON 在 `data` 返回 `{change, valid, checks}`，`checks` 分别给出 delta、target、tasks、records 各项结果，批量包含已校验、通过和失败数，未识别对象不计入。--preview SHALL 显式请求当前 Semantic Model 与 Expected Semantic Model 的差异预览，在 `data.preview` 中以 `complete`、对象级 `counts` 与 `objects` 交付，`objects` 与 `xirang expected` 改动索引同形；文本先给出校验结论，再以同一改动索引呈现。不创建展示文件。
+
+编译未能形成完整目标时，预览 SHALL 给出可计算的对象并以 `complete: false` 与原因标明不完整，文本首行写明预览不完整及原因；仅任务等非目标检查失败而编译成功时，预览 `complete: true`，失败的检查在 `checks` 中标明。
+
+系统 SHALL 使用同一 Change compiler 取得校验与差异，不注册独立 diff 命令，也不将预览持久化为 Change artifact。`xirang expected` 是期望状态投影命令而非 diff 命令：它使用同一 compiler，只在所投影对象的改动部分以 diff 呈现，不替代 `--preview` 的对象级预览。显式预览返回空变化也是有效查询结果；不能因成功静默规则吞掉请求的预览。

@@ -4,12 +4,12 @@ import { hookNames } from './hooks/registry.js';
 
 const BuiltInSchemaIdSchema = z.enum(['semantic-model']);
 
-export const GUIDANCE_FIELDS = ['decomposition', 'reassessment', 'optReassessment'] as const;
+export const GUIDANCE_FIELDS = ['decomposition', 'correctionReview', 'optimizationReview'] as const;
 
 export const PROJECT_CONFIG_FUNCTIONAL_DEFAULTS = {
   decomposition: '.xirang/references/model/decomposition.md' as const,
-  reassessment: '.xirang/references/quality/reassessment.md' as const,
-  optReassessment: '.xirang/references/quality/opt-reassessment.md' as const,
+  correctionReview: '.xirang/references/quality/review-after-corrections.md' as const,
+  optimizationReview: '.xirang/references/quality/review-after-optimization.md' as const,
   architecture: {
     outline: {
       definitionDepth: 2,
@@ -71,8 +71,8 @@ export const ProjectConfigSchema = z.object({
     .describe('Deprecated alias for proseLanguage'),
 
   decomposition: guidancePath.optional(),
-  reassessment: guidancePath.optional(),
-  optReassessment: guidancePath.optional(),
+  correctionReview: guidancePath.optional(),
+  optimizationReview: guidancePath.optional(),
 
   // Optional: project context (injected into all artifact instructions)
   // Max size: 50KB (enforced during parsing)
@@ -129,7 +129,10 @@ export const IGNORED_PROJECT_CONFIG_PATHS = [
   'git.autoCommit', 'git.archive.commitMessage.convention', 'git.merge.messageFrom', 'git.merge.commitMessage.convention',
 ] as const;
 
-export const incompatibleFields = ['stageRules', 'rules', 'apply.defaultIsolation'];
+export const retiredReviewFields = new Map<string, typeof GUIDANCE_FIELDS[number]>([
+  ['reassessment', 'correctionReview'], ['optReassessment', 'optimizationReview'],
+]);
+export const incompatibleFields = [...retiredReviewFields.keys(), 'stageRules', 'rules', 'apply.defaultIsolation'];
 // Retired keys may not be reclaimed by an extension, including the former version key.
 const reservedPrefixes = new Set(['configVersion', ...incompatibleFields, ...IGNORED_PROJECT_CONFIG_PATHS].map(field => field.split('.')[0]));
 

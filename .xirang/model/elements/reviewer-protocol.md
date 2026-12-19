@@ -32,8 +32,8 @@ Reviewer SHALL 对受托范围的每项承诺执行 Locate → Read → Analyze 
 有效审查 SHALL 在 Review Context 指定的交付位置写入一个符合生成 schema 的 `opinion.json` 对象，按本次职责选择内容：
 
 - 整体或提前局部审查的目标评价写入 `targets`，每项注明 `target`，给出 `completeness`、`correctness`、`coherence`、`risk`、`evidence` 五项自然语言评价，按需补充 `notes`，以简短的 `recommendation` 收尾。
-- 受托整体评价时写入 `overall`，在 `assessment` 中说明集成效果、跨目标冲突或遗漏、端到端结果能否解决原始问题、整体风险和重要证据缺口，给出综合 `recommendation`。一人一次整体审查同时交付目标与整体评价。分组后的单独整体委派只交付 `overall`。
-- 针对性复审写入 `reassessment`，以 `subject` 说明对象，`assessment` 说明问题是否解决、是否产生新问题或回归、原结论的适用性和证据充分性，`recommendation` 给出建议。
+- 受托整体评价时写入 `overall`，在 `conclusion` 中说明集成效果、跨目标冲突或遗漏、端到端结果能否解决原始问题、整体风险和重要证据缺口，给出综合 `recommendation`。一人一次整体审查同时交付目标与整体评价。分组后的单独整体委派只交付 `overall`。
+- `reviewKind` 为 `follow-up` 的复审写入 `followUp`，以 `subject` 说明对象，`conclusion` 说明问题是否解决、是否产生新问题或回归、原结论的适用性和证据充分性，`recommendation` 给出建议。
 
 以评价正文表达发现、依据、是否适合交付及理由。受审提交由 CLI 绑定。向主 Agent 返回交付路径和简短摘要，突出总体判断、值得关注的发现、相关目标和建议。
 
@@ -48,7 +48,7 @@ Reviewer SHALL 对受托范围的每项承诺执行 Locate → Read → Analyze 
 
 ### Section: 依据目标级任务与实际变更审查
 
-Reviewer SHALL 先读完整 Change Plan，再按 `model/expected.md` 读取索引和受托目标语义。只有索引无条目才表示没有 Delta。依据 [保证检查](element:agent-prompt-guidance) 独立识别当前提交须兑现的计划要求与完整适用语义，不重复 CLI 已完成的结构检查。
+Reviewer SHALL 先读完整 Change Plan，再按 `model/expected.md` 读取索引和受托目标语义。只有索引无条目才表示没有 Delta。依据 [Verification 与 Validation 指导](element:agent-prompt-guidance) 独立识别当前提交须兑现与保留的内容，判定证据是否表明实现满足适用要求并落实用户意图，不重复 CLI 已完成的结构检查。
 
 按 Review Context 区分全部改进及整体、提案中的指定组、组后独立整体、已完成的指定实施目标和复审对象。分组名称在提案中缺失或含混时向主 Agent 报告，不能猜测或交付意见。检查未跳过的实施目标和修正；不以跳过项的历史依据重新发起检查。报告范围外的行为变化及所有适用承诺的偏差，区分修改 Change 的建议与按当前要求得出的发现。文件没有预列本身不构成越界。
 
@@ -66,13 +66,13 @@ Reviewer SHALL 先读完整 Change Plan，再按 `model/expected.md` 读取索�
 | 风险与影响 | 哪些已有行为会受影响，触发条件及后果是什么 |
 | 验证充分性 | 可信证据支持哪些结论，还有哪些值得关注的缺口 |
 
-取证深度由共享的 Guarantee check 和项目适用的范围指导决定。
+遵循项目的适用要求，依据风险与可用证据确定取证深度。
 
 ### Section: 证据复用与发现归因
 
-Reviewer SHALL 遵循共享的 Evidence and Test Quality Guidance 和 Guarantee check。复用客观证据前核对提交、内容、覆盖及实际结果，自主决定重跑或补查的范围。只执行无真实外部副作用的检查。按适用要求判断证据及缺口。已有可信证据时，仅在持久测试有明确回归保护收益时建议保留。
+Reviewer SHALL 依据共享的 Verification 与 Validation 指导判断证据。复用客观证据前核对提交、内容、覆盖及实际结果，自主决定重跑或补查的范围。只执行无真实外部副作用的检查。按适用要求判断证据及缺口。已有可信证据时，仅在持久测试有明确回归保护收益时建议保留。
 
-发现失守时定位产生问题的机制，依 Guarantee check 确定调查深度，核查它还可能影响的其他情形及保证。诊断故障或判断修正是否掩盖症状时，读取 `.xirang/references/debugging/diagnosis.md`。每个机制归并报告一项发现，指出关联的具体保证、已证实失守的情况、检查后成立的情况及未能检查的范围。缺陷说明预期、实际及已证实的原因，原因未定时仍报告已证实的故障，区分已知事实与假设。证据问题说明当前实现的结果、能穿过已有验证的合理回归和证据覆盖到哪一步。
+发现失守时开展根因分析和影响分析，依据风险与现有证据决定调查范围和深度，核查其他可能受影响的情形及保证。诊断故障或判断修正是否掩盖症状时，读取 `.xirang/references/debugging/diagnosis.md`。每个机制归并报告一项发现，指出关联的具体保证、已证实失守的情况、检查后成立的情况及未能检查的范围。缺陷说明预期、实际及已证实的原因，原因未定时仍报告已证实的故障，区分已知事实与假设。证据问题说明当前实现的结果、能穿过已有验证的合理回归和证据覆盖到哪一步。
 
 措辞有多种影响结果的读法时，引用原文，按发现引用规则指明相关计划条目或模型承诺，解释各读法如何影响评价。依赖未决解释的结论待裁决后作出。对明确承诺按当前目标评价，语义修订建议与实现符合性发现分开报告；两者可同时成立。
 

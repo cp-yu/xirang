@@ -21,8 +21,6 @@ Follow the output of `xirang hooks --read propose.before`.
 
 Before exploring or authoring an Element Contract that specifies the target project's functional behavior, read project-root file `.xirang/references/model/business-specification.md`.
 
-When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
-
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
 Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
@@ -45,7 +43,7 @@ Load `.xirang/references/records/use.md` at entry. It owns record discovery, con
 
 Sort open decisions by common's decision tiers; the items below apply them to drafting.
 
-- **Evidence and judgment**: Reuse confirmed decisions and still-applicable evidence. Before recommending an approach or treating it as ready, independently assess whether it is feasible and can achieve the intended outcome within the constraints. Obtain missing evidence and check its reliability and applicability; state your assessment and key reasons.
+- **Evidence and judgment**: Reuse confirmed decisions and still-applicable evidence. Before recommending an approach or treating it as ready, independently assess whether it would fulfill the user's intent in the intended context of use and is feasible within the constraints. Obtain missing evidence and check its reliability and applicability; state your assessment and key reasons.
 - Existing semantics: Compare the affected Semantic Model content and current implementation with the user's current intent; both are evidence, not intent. When an existing rule, constraint or design decision may hinder the target, even without a literal conflict, investigate why it was introduced, whether that reason still holds and how keeping or changing it affects the target. Revise what confirmed intent determines and disclose it; bring a choice between keeping an earlier commitment and adopting the current direction to the user under common's Decisions.
 - **Faithful drafting**: Within the agreed scope and approach, organize the model and acceptance cases, fill in reasonable details, and preserve the user's wording where it remains accurate.
 
@@ -57,7 +55,7 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
   For each confirmed decision or permitted elaboration:
 
-  - Revise the Change Plan if it changes the intended improvements, solution, implementation work, or verification strategy.
+  - Revise the Change Plan if it changes the intended improvements, solution, implementation work, or acceptance criteria.
   - Revise the Semantic Delta if the Expected Semantic Model would otherwise fail to express the project's enduring requirements accurately.
 
   Track Propose’s own additions for review disclosure, including their basis and locations. Keep unresolved suggestions pending. Do not create a supplement ledger or add authorship or confirmation status to normative Contract text.
@@ -83,7 +81,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
 3. Assess semantic readiness.
    - Reuse a confirmed, still-current `Design Summary` when the conversation contains one, and state that it is being reused.
-   - Otherwise establish the problem, intended outcome, constraints, impact scope, approach and verification method through project evidence and focused questions, without treating a supplied approach as complete intent. Resolve material gaps, including Semantic Delta decisions across Definition, Contract and structural scope. Multi-subsystem scope is evidence, not an automatic Explore requirement; report a gap only when it cannot form one coherent change scope.
+   - Otherwise establish the problem, intended outcome, constraints, impact scope, approach and acceptance criteria through project evidence and focused questions, without treating a supplied approach as complete intent. Resolve material gaps, including Semantic Delta decisions across Definition, Contract and structural scope. Multi-subsystem scope is evidence, not an automatic Explore requirement; report a gap only when it cannot form one coherent change scope.
    - If readiness is incomplete, list the concrete missing items and use **Stage handoff**. Apply the Readiness boundary before any Change artifact write; CLI-managed record maintenance follows the shared confirmation rules.
    - If the user explicitly overrides the readiness recommendation, continue within that authorization, but the override does not authorize guessing source decisions. Ask one focused question at a time for every unresolved material behavior or architecture decision before authoring dependent content.
    - For an existing change, assess readiness from existing artifacts, current input, the confirmed Design Summary, formal source, and implementation evidence together.

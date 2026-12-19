@@ -10,7 +10,7 @@ import { projectConfigPath } from './project-config-path.js';
 import { hookNames } from './hooks/registry.js';
 import {
   GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, ProjectConfigSchema, isExtensionConfigKey,
-  guidancePath, IGNORED_PROJECT_CONFIG_PATHS, incompatibleFields, configValue, fieldDefault,
+  guidancePath, IGNORED_PROJECT_CONFIG_PATHS, incompatibleFields, retiredReviewFields, configValue, fieldDefault,
 } from './project-config-schema.js';
 
 export { GUIDANCE_FIELDS, PROJECT_CONFIG_FUNCTIONAL_DEFAULTS, ProjectConfigSchema, isExtensionConfigKey };
@@ -194,6 +194,10 @@ function interpretProjectConfig(raw: Record<string, unknown>): ProjectConfig {
     const selected = guidancePath.safeParse(raw[key] === undefined ? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS[key] : raw[key]);
     if (selected.success) config[key] = selected.data;
   }
+  // A retired key is not permission to use a default or a competing policy.
+  for (const [retired, current] of retiredReviewFields) {
+    if (Object.hasOwn(raw, retired)) delete config[current];
+  }
   const defaults = cloneFunctionalDefaults();
   if (raw.architecture !== undefined) {
     config.architecture = fields.architecture.safeParse(raw.architecture).data ?? defaults.architecture;
@@ -354,8 +358,12 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
         const field = path.join('.');
         // Registered paths use dots only between keys. Literal dots belong to the YAML key.
         const registered = path.every(part => !String(part).includes('.'));
-        if (registered && incompatibleFields.includes(field)) incompatible.add(invalid(path, keys => `Incompatible configuration field ${keys.join('.')}`, 'INVALID_CONFIG'));
-        else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, path);
+        if (registered && incompatibleFields.includes(field)) {
+          const replacement = retiredReviewFields.get(field);
+          if (replacement && Object.hasOwn(value, replacement)) invalidPaths.push([replacement]);
+          incompatible.add(invalid(path, keys => `Incompatible configuration field ${keys.join('.')}` +
+            (replacement ? `; use ${replacement} instead` : ''), 'INVALID_CONFIG'));
+        } else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, path);
         else if (registered && Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
         else if (!Object.hasOwn(schema.shape, key)) {
           if (!parts.length && (ownership?.conflicts.has(key) ||
@@ -472,6 +480,7 @@ export function loadProjectConfig(projectRoot: string, options: {
   const affectedFields = (issue: ConfigIssue) => {
     const alias = issue.field === 'docLanguage' && configValue(raw, 'proseLanguage') === undefined;
     const path = alias ? ['proseLanguage'] : issue.parts?.map(String) ?? [];
+    if (path.length === 1) path[0] = retiredReviewFields.get(path[0]) ?? path[0];
     // Dropping an invalid array item changes the collection; its original index is only a source location.
     if (path[0] === 'extensions') path.splice(1);
     if (path[0] === 'hooks') path.splice(2);

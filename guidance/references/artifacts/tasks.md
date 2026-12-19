@@ -8,7 +8,7 @@ content:
     - New observable behavior, architecture semantics, repeated design rationale and non-verifiable narration.
 writePolicy: agent-authored
 validation:
-  - xirang validate --change <name>
+  - xirang check --change <name>
 ---
 Every Change requires `tasks.md`.
 
@@ -32,7 +32,7 @@ Each goal MUST include one or more nested references to what it delivers. Use an
 
 Make each reference specific enough to locate the relevant content.
 
-Include exactly one `Verify:` line stating what to check to establish the goal's completion. Refer to existing criteria rather than repeating them. Include relevant combined results, migration outcomes and behavior that must be preserved.
+Include exactly one `Verify:` line stating what to check to establish the goal's completion. Refer to applicable requirements and criteria for intended use rather than repeating them. Limit the judgment to the goal's scope. Include relevant combined results, migration outcomes and behavior that must be preserved.
 
 If no reference fits, check whether the work is necessary. Address any omission in the relevant artifact before adding or changing a goal.
 
@@ -66,11 +66,11 @@ If skipping work would leave an improvement goal or a binding requirement unmet,
 
 ## Goals
 
-- [ ] G1: Show bulk-validation progress only in interactive runs
-  - Proposal: Interactive validation progress
+- [ ] G1: Show bulk check progress only in interactive runs
+  - Proposal: Interactive check progress
   - Design: Terminal detection
   - Contract: `validation-commands` / Section "选择、输出与预览"
-  - Verify: Check progress visibility in both modes and confirm validation results and exit codes stay unchanged.
+  - Verify: Check progress visibility in both modes and confirm check results and exit codes stay unchanged.
 
 ## Required Corrections
 

@@ -3,15 +3,15 @@ entity: element-declaration
 identity: validation-commands
 kind: capability-specification
 parent: deterministic-operations
-title: Validation Commands
-definition: Validation Commands 是顶层 validate 的确定性校验能力。它支持活动 Change 与正式 Element Contracts 的单项、批量和类型选择。对 Change 联合校验完整目标模型、绑定记录的确认结构与任务结构，按显式请求呈现编译器的差异预览，不修改来源或生成持久审阅制品。
+title: Check Command
+definition: Check Command 是顶层 check 的确定性校验能力。它支持活动 Change 与正式 Element Contracts 的单项、批量和类型选择。对 Change 联合校验完整目标模型、绑定记录的确认结构与任务结构，按显式请求呈现编译器的差异预览，不修改来源或生成持久审阅制品。
 ---
 
 ## Specification
 
 ### Section: Scope and Non-goals
 
-顶层 `validate` SHALL 只校验活动 Change 或 Formal Element Contract，支持单项、批量、按类型过滤和显式预览。校验成功或失败均不写 Formal、Delta 或审阅制品；不提供 `--artifacts` 或制品级校验。它不解释 HTML 标签语义，不改变 Web 渲染。
+顶层 `check` SHALL 只校验活动 Change 或 Formal Element Contract，支持单项、批量、按类型过滤和显式预览。校验成功或失败均不写 Formal、Delta 或审阅制品；不提供 `--artifacts` 或制品级校验。它不解释 HTML 标签语义，不改变 Web 渲染。
 
 ### Section: Business Logic
 
@@ -37,7 +37,7 @@ Section 的划分以可独立演进的机制为依据。单项与批量校验 SH
 
 ### Section: 选择、输出与预览
 
-`validate` SHALL 在允许交互的终端无参数时提示选择。JSON 模式、非 TTY、`--no-interactive` 或 `XIRANG_INTERACTIVE=0` 禁止交互；无选择时打印可用命令或 flags 并退出 1。唯一名称自动匹配；重名说明两类匹配、建议 `--type change` 或 `--type contract`，退出 1 且不执行。显式类型按指定类型处理；未知名称报告 not-found、给出可用的近似建议并退出 1。
+`check` SHALL 在允许交互的终端无参数时提示选择。JSON 模式、非 TTY、`--no-interactive` 或 `XIRANG_INTERACTIVE=0` 禁止交互；无选择时打印可用命令或 flags 并退出 1。唯一名称自动匹配；重名说明两类匹配、建议 `--type change` 或 `--type contract`，退出 1 且不执行。显式类型按指定类型处理；未知名称报告 not-found、给出可用的近似建议并退出 1。
 
 `--change <name>` 选择一个活动 Change。`--all` 批量检查全部活动 Change 和有 Contract 的 Formal Elements；`--changes`、`--contracts` 分别过滤类型，不包含 archive。批量有界并发（默认约 6）。非 JSON 模式无问题且未请求预览时两条流均为空，问题写 stderr。JSON 将各对象的 id、type、具体问题、可用位置和适用行动汇入 `diagnostics`，保持对象归属，不输出逐项通过回执或 durationMs。失败退出 1；非 strict 的 warning 不单独导致失败，显式 `--strict` 下所有 warning 均计为失败，不为授权跳过自动豁免。非交互不显示过程计数、当前项或 spinner。
 
@@ -176,7 +176,7 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 Formal 模型中有 S1、S2�
 
 #### Acceptance Case: 结构声明与目标不一致
 
-绑定记录确认 payment 的 parent 为 order，完整目标为 account，即使两种结构分别都合法，`xirang validate --change` 和批量校验中该 Change 均失败并指出记录、payment、parent、order 与 account。未确认的 title 不作比较。
+绑定记录确认 payment 的 parent 为 order，完整目标为 account，即使两种结构分别都合法，`xirang check --change` 和批量校验中该 Change 均失败并指出记录、payment、parent、order 与 account。未确认的 title 不作比较。
 
 #### Acceptance Case: 多份来源和删除
 
@@ -196,7 +196,7 @@ Delta 只有 `B` 的 Declaration REMOVED，`B` 在 Formal 模型中有 S1、S2�
 
 #### Acceptance Case: 任务读取失败仍有可用预览
 
-指定 `validate --change sample --preview --json`，已编译出差异，但 tasks.md 不可读。退出 1，success 为 false，`data.valid` 为 false 且 `checks.tasks` 为 `failed`，`data.preview.complete` 为 true 并含实际 counts 与 objects，diagnostics 指出任务读取失败。去掉 --preview 不交付差异。
+指定 `check --change sample --preview --json`，已编译出差异，但 tasks.md 不可读。退出 1，success 为 false，`data.valid` 为 false 且 `checks.tasks` 为 `failed`，`data.preview.complete` 为 true 并含实际 counts 与 objects，diagnostics 指出任务读取失败。去掉 --preview 不交付差异。
 
 #### Acceptance Case: 仅跳过目标引用
 
@@ -208,4 +208,4 @@ G1 只引用 Proposal「消除重复判定」或只引用 Design「共享判定�
 
 #### Acceptance Case: 目标不完整时的预览
 
-指定 `validate --change sample --preview --json`，Delta 中一个单元 REMOVED 了不存在的 Element，其余单元可编译。退出 1，`data.valid` 为 false、`checks.target` 为 `failed`，`data.preview.complete` 为 false 并给出原因与其余可计算的 objects；文本首行写明预览不完整及原因，不呈现为完整预览。
+指定 `check --change sample --preview --json`，Delta 中一个单元 REMOVED 了不存在的 Element，其余单元可编译。退出 1，`data.valid` 为 false、`checks.target` 为 `failed`，`data.preview.complete` 为 false 并给出原因与其余可计算的 objects；文本首行写明预览不完整及原因，不呈现为完整预览。

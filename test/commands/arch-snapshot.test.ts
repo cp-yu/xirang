@@ -78,7 +78,7 @@ describe('architecture snapshot', () => {
   });
 
   it('validates multi-level refinement and exposes preorder parent and depth without children', async () => {
-    const validation = await runCLI(['arch', 'validate', '--json'], { cwd: root });
+    const validation = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(validation.exitCode, validation.stderr || validation.stdout).toBe(0);
     expect(JSON.parse(validation.stdout).data.valid).toBe(true);
 

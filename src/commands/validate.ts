@@ -119,7 +119,7 @@ export class ValidateCommand {
   private async runInteractiveSelector(opts: { strict: boolean; json: boolean; preview: boolean; concurrency?: string }): Promise<void> {
     const { select } = await import('@inquirer/prompts');
     const choice = await select({
-      message: 'What would you like to validate?',
+      message: 'What would you like to check?',
       choices: [
         { name: 'All (changes + contracts)', value: 'all' },
         { name: 'All changes', value: 'changes' },
@@ -140,11 +140,11 @@ export class ValidateCommand {
     const discoveryIssues = contractDiscoveryIssues(base);
     // Discovering some selectable items does not make the collection complete.
     if (discoveryIssues.length) {
-      if (items.length && !opts.json) reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED', level: 'warning', message: 'The Contract list is incomplete. You can still validate a listed item.' });
+      if (items.length && !opts.json) reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED', level: 'warning', message: 'The Contract list is incomplete. You can still check a listed item.' });
       this.reportContractDiscoveryIssues(discoveryIssues, opts.json);
     }
     if (items.length === 0) {
-      if (!discoveryIssues.length) diagnostic('No items found to validate.', 'TARGET_REQUIRED');
+      if (!discoveryIssues.length) diagnostic('No items found to check.', 'TARGET_REQUIRED');
       setExitCode(1);
       return;
     }
@@ -153,8 +153,8 @@ export class ValidateCommand {
   }
 
   private printNonInteractiveHint(): void {
-    reportDiagnostic({ code: 'TARGET_REQUIRED', message: 'Nothing to validate.',
-      suggestion: 'Run xirang validate --all, xirang validate --changes, xirang validate --contracts or xirang validate <item-name>.' });
+    reportDiagnostic({ code: 'TARGET_REQUIRED', message: 'Nothing to check.',
+      suggestion: 'Run xirang check --all, xirang check --changes, xirang check --contracts or xirang check <item-name>.' });
   }
 
   private async validateDirectItem(itemName: string, opts: { typeOverride?: ItemType; strict: boolean; json: boolean; preview?: boolean }): Promise<void> {

@@ -15,7 +15,7 @@ content:
       implementation work.
 writePolicy: agent-authored
 validation:
-  - xirang validate --change <name>
+  - xirang check --change <name>
 ```
 
 ## Guidance

@@ -81,13 +81,13 @@ Propose SHALL 复用已确认决定及仍适用的证据，在推荐方案或认
   - Propose 接受 override 但 SHALL NOT 猜测影响 behavior 或 architecture 的关键决策；必要确认无法取得时报告阻碍
 
 - **无 Summary 的最低就绪条件**
-  - 问题、期望结果、约束、影响范围、方案与验证方式均明确且不存在影响 Source 的未决决策
+  - 问题、期望结果、约束、影响范围、方案与验收标准均明确且不存在影响 Source 的未决决策
   - Propose 说明就绪并继续，不因涉及多个 subsystem 就强制返回 Explore
 
-- **测试安排分发**
-  - 已确认测试策略含过时测试原因或一次性验证
-  - 过时原因写入 design；tasks 只记录对应目标与要验证的结果，包括删除后的缺失结果，不预定测试文件、动作或一次性命令
-  - Apply 在实施时判断具体测试更新、删除与一次性验证，不制造多余持久测试
+- **验收标准与实施安排**
+  - 用户明确要求核实旧入口已不可用，另有应保持的调用方式
+  - Design 说明两者的条件、预期与必要证据，Tasks 标明相应目标与验证方向
+  - Apply 依据实际影响判断旧测试的去留及如何验证，不要求设计者预先确定测试文件或操作
 
 - **Routing decision 不污染 artifacts**
   - Propose 报告 readiness、缺失项或 override
@@ -135,8 +135,8 @@ Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized deco
 
 - **Acceptance Case operations 通过 diff 审阅**
 
-  - Agent 已完成 delta Contracts、design、结构目标与 combined validation
-  - SHALL 通过 validate --change <name> --preview 显式请求并审阅 concise preview
+  - Agent 已完成 delta Contracts、design、结构目标与联合校验
+  - SHALL 通过 check --change <name> --preview 显式请求并审阅 concise preview
   - 非预期 operation SHALL 阻塞 ready-for-apply 并要求修正 source
 
 - **Sections 按影响分析生成**
@@ -161,7 +161,7 @@ Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized deco
 
 创建或复杂修订时，工作流 SHALL 在影响目标的决定已明确后完成适用的完整起草、一致性检查和校验，再集中审阅。用户要求交互时按机制或相关组呈现实际草稿、目标及验证方向，收取反馈后继续，分段讨论仍须完成整单收尾。需要裁决时不猜测。已授权继续实施时披露补充、依据、警告与影响后即交回 Apply，不要求另行接受整单。记录在此期间保持活动。
 
-已有 Change 从 Flow 入口读取 `.xirang/references/propose/revision.md`。目标及后果明确时直接修订，并复核受影响的 Contract、验收、决定、目标与验证方向。普通修订执行 `xirang validate --change "<name>"`。发现关联影响或未解依赖时扩大复核。复杂修订走完整适用流程，不按文件、Element 或 Section 数量分流。
+已有 Change 从 Flow 入口读取 `.xirang/references/propose/revision.md`。目标及后果明确时直接修订，并复核受影响的 Contract、验收、决定、目标与验证方向。普通修订执行 `xirang check --change "<name>"`。发现关联影响或未解依赖时扩大复核。复杂修订走完整适用流程，不按文件、Element 或 Section 数量分流。
 
 起草指导 SHALL 在征求反馈前检查跨机制风险。审阅中指出保证失守对用户的实际后果，包括已知各组的交互；新发现或实质变化的风险在后续反馈或就绪前提出。设计保留改进与组合验证、实际风险及其应对。中断和部分成功的处置按要求的适用范围表达。
 
@@ -169,6 +169,6 @@ Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized deco
 
 Propose SHALL 随提案和设计分析完整意图，在形成差量前对照方案复核。从各层应承担的持续要求出发，读相关声明、契约与协作关系，包括父级自身承诺；检查现有结构是否足以表达职责，区分受到影响和自身须改的对象。按 [决策记录机制](element:design-record) 编译已确认结构及具体场景。
 
-按 [制品依赖](element:artifact-graph) 写出提案和设计，再统一形成结构与 Contract 的差量。执行 `xirang arch validate --change "<name>"` 并修正全部错误后，根据提案、设计与目标承诺编写 [Tasks](element:tasks-document)，逐份对照 Plan 的定义与模板核实。验证方案包括一次性核实与退役旧测试的理由；相应实施目标保留验证方向。
+按 [制品依赖](element:artifact-graph) 写出提案和设计，再统一形成结构与 Contract 的差量。执行 `xirang arch check --change "<name>"` 并修正全部错误后，根据提案、设计与目标承诺编写 [Tasks](element:tasks-document)，逐份对照 Plan 的定义与模板核实。Design 说明验收标准与必要证据，实施目标保留相应验证方向。
 
 新建和修订期间，已有上下文不足以确定实际目标时 SHALL 通过 `model/expected.md` 按需读取。无需等待任务文件即可理解已形成的目标模型。

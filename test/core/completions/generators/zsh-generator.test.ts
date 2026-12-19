@@ -44,7 +44,7 @@ describe('ZshGenerator', () => {
           flags: [],
         },
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [],
         },
@@ -58,7 +58,7 @@ describe('ZshGenerator', () => {
       const script = generator.generate(commands);
 
       expect(script).toContain("'init:Initialize Xirang'");
-      expect(script).toContain("'validate:Validate Element Contracts'");
+      expect(script).toContain("'check:Validate Element Contracts'");
       expect(script).toContain("'show:Show a contract'");
     });
 
@@ -70,7 +70,7 @@ describe('ZshGenerator', () => {
           flags: [],
         },
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [],
         },
@@ -79,13 +79,13 @@ describe('ZshGenerator', () => {
       const script = generator.generate(commands);
 
       expect(script).toContain('_xirang_init() {');
-      expect(script).toContain('_xirang_validate() {');
+      expect(script).toContain('_xirang_check() {');
     });
 
     it('should handle commands with flags', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -133,7 +133,7 @@ describe('ZshGenerator', () => {
     it('should handle flags that take values', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -156,7 +156,7 @@ describe('ZshGenerator', () => {
     it('should handle flags with takesValue but no specific values', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -312,7 +312,7 @@ describe('ZshGenerator', () => {
           flags: [],
           subcommands: [
             {
-              name: 'validate',
+              name: 'check',
               description: 'Validate a contract',
               acceptsPositional: true,
               positionalType: 'contract-id',
@@ -334,7 +334,7 @@ describe('ZshGenerator', () => {
       const script = generator.generate(commands);
 
       expect(script).toContain('_xirang_contract() {');
-      expect(script).toContain('_xirang_contract_validate() {');
+      expect(script).toContain('_xirang_contract_check() {');
       expect(script).toContain('--strict');
       expect(script).toContain('--json');
       expect(script).toContain("'*: :_xirang_complete_contracts'");

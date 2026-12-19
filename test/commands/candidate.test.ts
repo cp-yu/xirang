@@ -12,7 +12,7 @@ describe('Candidate command registration', () => {
     expect(candidate?.commands.map((command) => command.name())).toEqual([
       'init',
       'status',
-      'validate',
+      'check',
       'promote',
     ]);
 
@@ -20,7 +20,7 @@ describe('Candidate command registration', () => {
     expect(init?.options.map((option) => option.long)).toEqual(['--from', '--from-path']);
     const status = candidate?.commands.find((command) => command.name() === 'status');
     expect(status?.options.map((option) => option.long)).toEqual(['--json', '--details']);
-    const validate = candidate?.commands.find((command) => command.name() === 'validate');
+    const validate = candidate?.commands.find((command) => command.name() === 'check');
     expect(validate?.options.map((option) => option.long)).toEqual(['--json', '--details']);
     const promote = candidate?.commands.find((command) => command.name() === 'promote');
     expect(promote?.options.map((option) => option.long)).toEqual(['--digest', '--json']);

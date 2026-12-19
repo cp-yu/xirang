@@ -26,7 +26,7 @@ describe('snack template', () => {
 
   it('projects complete task and preview protocols without retired formation markers', () => {
     expect(reconcile).toContain('## Goals: none');
-    expect(reconcile).toContain('xirang validate --change "<name>" --preview');
+    expect(reconcile).toContain('xirang check --change "<name>" --preview');
     for (const retired of [
       'formation: implementation-first', '[INFERRED FROM CODE]', '[REVIEW NEEDED]',
       '## Source Impact', 'architecture-delta', 'specs/<capability>/spec.md', '`## Capabilities`',

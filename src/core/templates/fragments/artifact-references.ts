@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import { artifactHookFile } from '../../hooks/registry.js';
 import { loadChangeArtifactsDefinition, type ArtifactDefinition } from '../../artifact-graph/definition.js';
 import { FileDefinitionSchema } from '../../artifact-graph/types.js';
 import { assembleGuidance, readGuidanceSource } from '../guidance-source.js';
@@ -12,7 +13,8 @@ export function loadArtifactReference(artifact: ArtifactDefinition, root?: strin
       const issues = definition.error.issues.map(i => `${i.path.join('.')}: ${i.message}`);
       throw new Error(`Invalid frontmatter in '${source.sourcePath}': ${issues.join(', ')}`);
     }
-    const body = assembleGuidance(source, guidancePlaceholders);
+    // The hook belongs to the artifact even if its definition relocates the source.
+    const body = assembleGuidance({ ...source, hookFile: artifactHookFile(artifact.id) }, guidancePlaceholders);
     const marker = /^## Template[\t ]*\r?$/gm;
     const headings = [...body.matchAll(marker)];
     const template = headings.length === 1 ? body.slice(headings[0].index + headings[0][0].length).trim() : '';

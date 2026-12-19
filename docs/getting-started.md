@@ -16,7 +16,7 @@ Xirang installs a fixed managed workflow surface. The `xirang-archive-change` sk
 
 ## What Xirang Creates
 
-After running `xirang setup`, your project has a minimal formal skeleton. Project Build may later create one active Candidate and durable history:
+`xirang setup` creates `.xirang/` with project configuration, references and an empty `changes/` directory. Project Build or your first Change creates the Semantic Model. Project Build may also create one active Candidate and durable history:
 
 ```
 .xirang/
@@ -54,7 +54,7 @@ Each change folder contains artifacts that guide the work:
 | Artifact | Purpose |
 |----------|---------|
 | `proposal.md` | Why the improvements matter, their scope and impact |
-| `design.md` | Solution, constraints and verification strategy |
+| `design.md` | Solution, constraints and acceptance criteria |
 | `metamodel/`, `elements/`, `relationships/`, `views/` | Semantic Delta units showing ADDED/MODIFIED/REMOVED operations |
 | `tasks.md` | Implementation goals, verification directions and any Required Corrections |
 
@@ -154,7 +154,7 @@ The settings screen and all themed pages are affected. Per-page overrides are ou
 ## Solution
 Use the existing React context and CSS custom properties to update all pages at once. For `ui` / Section "Theme Selection", read the saved choice from localStorage before consulting the system preference.
 
-## Verification
+## Acceptance Criteria
 Start with a dark system theme and no saved choice. Choose light, navigate to another page and reload. The interface should start dark, switch immediately and stay light.
 ```
 
@@ -235,9 +235,9 @@ xirang list
 xirang show add-dark-mode
 
 # Validate the Semantic Delta and Expected Semantic Model
-xirang validate add-dark-mode
+xirang check add-dark-mode
 
-# Local Architecture and Specs browser
+# Semantic Browser
 xirang view
 ```
 

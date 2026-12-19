@@ -122,7 +122,7 @@ describe('validateTaskStructure', () => {
 
   it('accepts formatted goal and verification content with an adjacent comment', () => {
     const content = targetTasks.replace('Reject unsupported task layouts', '**Reject** unsupported task layouts <!-- note -->')
-      .replace('Old Files/Checks and Actions/Checks layouts are rejected.', '`validate` rejects unsupported layouts.');
+      .replace('Old Files/Checks and Actions/Checks layouts are rejected.', '`check` rejects unsupported layouts.');
     expect(validateTaskStructure(content).valid).toBe(true);
   });
 

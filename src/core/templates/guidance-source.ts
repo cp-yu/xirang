@@ -27,7 +27,7 @@ export function readGuidanceSource(relativePath: string, root = GUIDANCE_DIR) {
 type GuidanceBody = { body: string; sourcePath: string };
 type PlaceholderManifest = Readonly<Record<string, (sourcePath: string) => string | GuidanceBody>>;
 
-export function assembleGuidance(source: GuidanceBody, manifest: PlaceholderManifest, used?: Set<string>): string {
+export function assembleGuidance(source: GuidanceBody & { hookFile?: string }, manifest: PlaceholderManifest, used?: Set<string>): string {
   function expand({ body, sourcePath }: GuidanceBody, active: readonly string[]): string {
     return body.replace(/^[\t ]*\{\{([A-Za-z0-9_-]+)\}\}[\t ]*$/gm, (whole, name: string) => {
       if (!Object.hasOwn(manifest, name)) throw new Error(`Unknown guidance placeholder '${name}' in '${sourcePath}'`);
@@ -38,6 +38,6 @@ export function assembleGuidance(source: GuidanceBody, manifest: PlaceholderMani
       return whole.slice(0, whole.indexOf('{{')) + content;
     });
   }
-  const file = path.relative(GUIDANCE_DIR, source.sourcePath).split(path.sep).join('/');
+  const file = source.hookFile ?? path.relative(GUIDANCE_DIR, source.sourcePath).split(path.sep).join('/');
   return expand({ ...source, body: insertHookInstructions(file, source.body) }, []);
 }

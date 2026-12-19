@@ -19,8 +19,6 @@ Before exploring or authoring an Element Contract that specifies the target proj
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
-When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
-
 Before exploring or writing an Element Declaration or Contract, read project-root file `.xirang/references/model/authoring.md`.
 
 Before forming or reorganizing a hierarchy, follow the output of `xirang config project --read decomposition`. Contract-only work does not trigger this step.
@@ -43,7 +41,7 @@ At entry, read `.xirang/references/records/use.md`. Before writing or revising a
    - `xirang candidate init --from-path <path>`
 6. After initialization succeeds or active-Candidate continuation is confirmed, write `.xirang/candidate/build.md` with the authorized scope, authority order, current requirements, and explicit exclusions. Current user requirements have highest priority.
 
-On resume, determine the current phase first. Continue preparation here if needed; otherwise load only the applicable reference. After preparation, read `.xirang/references/build/authoring.md` to author the Candidate. If resuming validation and review, read `.xirang/references/build/review.md`. For promotion after user confirmation, read `.xirang/references/build/promotion.md`.
+On resume, determine the current phase first. Continue preparation here if needed; otherwise load only the applicable reference. After preparation, read `.xirang/references/build/authoring.md` to author the Candidate. If resuming checks and review, read `.xirang/references/build/review.md`. For promotion after user confirmation, read `.xirang/references/build/promotion.md`.
 
 ## Guardrails
 

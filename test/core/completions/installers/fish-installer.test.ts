@@ -134,7 +134,7 @@ function __fish_xirang_new
 end
 
 complete -c xirang -a 'init' -d 'Initialize Xirang'
-complete -c xirang -a 'validate' -d 'Validate specs'
+complete -c xirang -a 'check' -d 'Validate specs'
 `;
 
       const result = await installer.install(updatedScript);

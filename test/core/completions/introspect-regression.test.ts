@@ -18,10 +18,10 @@ async function buildRealProgram(): Promise<Command> {
   const candidateCmd = program.command('candidate').description('Manage the active Project Build Candidate');
   candidateCmd.command('init').option('--from <kind>').option('--from-path <path>');
   candidateCmd.command('status').option('--json');
-  candidateCmd.command('validate').option('--json');
+  candidateCmd.command('check').option('--json');
   candidateCmd.command('promote').requiredOption('--digest <reviewDigest>');
   program.command('list').description('List active changes').option('--json', 'Output as JSON');
-  program.command('validate [item-name]').description('Validate changes and Element Contracts').option('--strict', 'Strict mode');
+  program.command('check [item-name]').description('Check changes and Element Contracts').option('--strict', 'Strict mode');
   program.command('show [item-name]').description('Show a change').option('--json', 'Output as JSON');
   program.command('archive [change-name]').description('Archive a change').option('--no-validate', 'Skip validation');
 
@@ -74,7 +74,7 @@ describe('introspect-regression', () => {
     expect(script).not.toContain("'bootstrap:");
     expect(script).not.toContain("'migrate:");
     expect(script).toContain("'list:List active changes");
-    expect(script).toContain("'validate:Validate changes");
+    expect(script).toContain("'check:Check changes");
     expect(script).toContain("'show:Show a change");
     expect(script).toContain("'archive:Archive a change");
 
@@ -111,7 +111,7 @@ describe('introspect-regression', () => {
     expect(script).not.toContain(' bootstrap ');
     expect(script).not.toContain(' migrate ');
     expect(script).toContain('list');
-    expect(script).toContain('validate');
+    expect(script).toContain('check');
     expect(script).toContain('show');
     expect(script).toContain('archive');
     expect(script).not.toContain(' contract ');
@@ -138,10 +138,10 @@ describe('introspect-regression', () => {
     const quality = commands.find(c => c.name === 'quality');
     expect(quality?.subcommands?.map(command => command.name).sort()).toEqual(['baseline', 'opt', 'review', 'status']);
 
-    // 找到 validate 命令（应该补全 Change 与 Contract-bearing Element identities）
-    const validateCmd = commands.find(c => c.name === 'validate');
-    expect(validateCmd?.acceptsPositional).toBe(true);
-    expect(validateCmd?.positionalType).toBe('change-or-contract-id');
+    // 找到 check 命令（应该补全 Change 与 Contract-bearing Element identities）
+    const checkCmd = commands.find(c => c.name === 'check');
+    expect(checkCmd?.acceptsPositional).toBe(true);
+    expect(checkCmd?.positionalType).toBe('change-or-contract-id');
 
     // show 只补全 Change identities
     const showCmd = commands.find(c => c.name === 'show');

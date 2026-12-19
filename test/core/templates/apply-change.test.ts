@@ -22,7 +22,7 @@ describe('apply change workflow template', () => {
 
   it('routes policy reads to their own decision points', () => {
     const template = getApplyChangeSkillTemplate();
-    for (const [name, field] of [['review-findings', 'reassessment'], ['optimization', 'optReassessment']]) {
+    for (const [name, field] of [['review-findings', 'correctionReview'], ['optimization', 'optimizationReview']]) {
       const command = 'xirang config project --read ' + field;
       expect(template.referenceFiles!.filter(file => file.content.includes(command)).map(file => file.path))
         .toEqual([`references/quality/${name}.md`]);
@@ -31,9 +31,9 @@ describe('apply change workflow template', () => {
     }
   });
 
-  it('provides shared coding guidance on direct Review entry and routes recurring issues', () => {
+  it('provides shared coding guidance at Apply entry and routes recurring issues', () => {
     const apply = getApplyChangeSkillTemplate();
-    expect(projectReferenceRoutes(workflowReference(apply, 'quality/review'))).toContain('.xirang/references/implementation/coding.md');
+    expect(projectReferenceRoutes(apply.instructions)).toContain('.xirang/references/implementation/coding.md');
     for (const source of ['quality/review', 'apply/implementation']) {
       expect(projectReferenceRoutes(workflowReference(apply, source))).toContain('.xirang/references/quality/review-findings.md');
     }
@@ -54,12 +54,6 @@ describe('apply change workflow template', () => {
     expect(preparation).toContain('xirang arch query');
     expect(preparation).toContain('.xirang/model/{metamodel,elements,relationships,views}/');
     expect(preparation).not.toContain('project.xirang.code-map.yaml');
-  });
-
-  it('routes Apply to the shared test quality reference', () => {
-    const instructions = getApplyChangeSkillTemplate().instructions;
-
-    expect(instructions).toContain('testing/test-quality.md');
   });
 
   it('links the output reference only from the stage skill', () => {

@@ -23,7 +23,7 @@ workspace SHALL 以活动 Change 的实施基线提供 `review-check`、`opt-che
 
 **Review 输入**
 
-委派声明 `full`、`early-partial` 或 `reassessment`，以及适用的改进目标或实施目标、复审对象、是否负责整体评价、应参考的评价、仓库外证据与已知证据缺口。`full` 的 `change` 覆盖改进与整体，`group` 的 `goals` 为一个或多个 Proposal 改进目标名称，`overall` 独立评价分组后的整体效果。CLI 只检查各名称为非空文本，由 Reviewer 对照提案定位。`early-partial` 的 `goals` 指定非空的实施目标编号选集，CLI 须核实每项目标在受审提交中存在且为 `[x]`，否则拒绝委派。`reassessment` 指明要复核的修正或优化改动及相应依据。
+委派声明 `full`、`early-partial` 或 `follow-up`，以及适用的改进目标或实施目标、复审对象、是否负责整体评价、应参考的评价、仓库外证据与已知证据缺口。`full` 的 `change` 覆盖改进与整体，`group` 的 `goals` 为一个或多个 Proposal 改进目标名称，`overall` 独立评价分组后的整体效果。CLI 只检查各名称为非空文本，由 Reviewer 对照提案定位。`early-partial` 的 `goals` 指定非空的实施目标编号选集，CLI 须核实每项目标在受审提交中存在且为 `[x]`，否则拒绝委派。`follow-up` 指明要复核的修正或优化改动及相应依据。
 
 CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结构、引用、父子状态与跳过理由，核对早审所选实施目标存在。合法待办可以保留。缺文件、仅含修正或任务结构非法时拒绝委派。显式无目标不妨碍按改进名分组或整体评价。跳过项的历史引用仅核对格式，不作为当前目标的依据。已知缺口与证据分开登记。仓库外证据引用包含该 Change 的 Exchange 中的文件路径、取得时的提交和简短说明，CLI 校验文件存在和提交可解析，可信度与适用范围由 Reviewer 判断。被引用评价须可对应到本 Change 的实际委派，按各自受审提交定位，可以早于本次委派所审的提交。
 
@@ -100,3 +100,7 @@ Change 的 `.quality.json` 同时保存 Review 和 OPT 历史，并出现在 cha
 #### Acceptance Case: 创建副作用可见
 
 主 Agent 以 `--assign -` 连续两次创建 OPT 委派，两次结果分别为 `operation: created`、`assignmentId` 1 与 2。Optimizer 以 `--assignment 2` 读取时为 `operation: opened`，结构与创建时相同；接续时为 `resumed` 并在 `checks.checkout` 中列出未提交路径。HEAD 已变时读取 Review 委派失败，诊断为 `HEAD_CHANGED`。
+
+#### Acceptance Case: 复审委派的类型与内容
+
+在符合委派条件的实施检出中，`reviewKind: follow-up` 指定非空 `subject` 与 `basis`，按复审创建委派。旧值 `reassessment`、把交付字段 `followUp` 当作类型或未指定依据时拒绝创建，不发布无效上下文。

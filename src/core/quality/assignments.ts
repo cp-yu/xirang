@@ -115,7 +115,7 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
   });
   if (assignment.reviewKind === 'full' && assignment.scope === 'overall'
     && !related.some(({ context: c }) => c.role === 'review' && c.assignment.reviewKind === 'full' && c.assignment.scope === 'group')) {
-    fail('REVIEW_REFERENCE_REQUIRED', 'An overall assessment requires a group Review reference.');
+    fail('REVIEW_REFERENCE_REQUIRED', 'An Overall Review requires a group Review reference.');
   }
   if (assignment.evidence?.length) {
     const root = await viaExchange(() => exchangeRoot(projectRoot));

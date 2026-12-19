@@ -59,7 +59,7 @@ describe('FishGenerator', () => {
           flags: [],
         },
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [],
         },
@@ -75,7 +75,7 @@ describe('FishGenerator', () => {
       expect(script).toContain("complete -c xirang");
       expect(script).toContain("-a 'init'");
       expect(script).toContain("'Initialize Xirang'");
-      expect(script).toContain("-a 'validate'");
+      expect(script).toContain("-a 'check'");
       expect(script).toContain("'Validate Element Contracts'");
       expect(script).toContain("-a 'show'");
       expect(script).toContain("'Show a contract'");
@@ -84,7 +84,7 @@ describe('FishGenerator', () => {
     it('should handle commands with flags without short options', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -134,7 +134,7 @@ describe('FishGenerator', () => {
     it('should use -r flag for flags that require values', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -155,7 +155,7 @@ describe('FishGenerator', () => {
     it('should not use -r flag for boolean flags', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -178,7 +178,7 @@ describe('FishGenerator', () => {
     it('should handle flags with enum values', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'validate',
+          name: 'check',
           description: 'Validate Element Contracts',
           flags: [
             {
@@ -375,7 +375,7 @@ describe('FishGenerator', () => {
           flags: [],
           subcommands: [
             {
-              name: 'validate',
+              name: 'check',
               description: 'Validate a contract',
               acceptsPositional: true,
               positionalType: 'contract-id',
@@ -397,7 +397,7 @@ describe('FishGenerator', () => {
       const script = generator.generate(commands);
 
       expect(script).toContain("'contract'");
-      expect(script).toContain("'validate'");
+      expect(script).toContain("'check'");
       expect(script).toContain("-l strict");
       expect(script).toContain("-l json");
       expect(script).toContain('__fish_xirang_contracts');

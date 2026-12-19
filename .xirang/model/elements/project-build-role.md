@@ -91,7 +91,7 @@ Project Build Role SHALL 在委托 clean-context semantic review 时，要求 su
 
 ### Section: 区分用户与 Agent 修改后的 promotion 处理
 
-Project Build Role SHALL 在 promotion 前重跑 `candidate validate --json` 并核对之前独立审查的 digest。无论谁修改 Candidate，已知修改或 digest 不同均 SHALL 使原审查及用户确认失效；Agent 须重新发起 clean-context review，再请求用户确认新的 review digest。用户手动编辑不构成确认；此规则不依赖是否有 Record。多次 review 和重新验证是预期流程。
+Project Build Role SHALL 在 promotion 前重跑 `candidate check --json` 并核对之前独立审查的 digest。无论谁修改 Candidate，已知修改或 digest 不同均 SHALL 使原审查及用户确认失效；Agent 须重新发起 clean-context review，再请求用户确认新的 review digest。用户手动编辑不构成确认；此规则不依赖是否有 Record。多次 review 和重新验证是预期流程。
 
 - **用户修改 Candidate 元数据**
 

@@ -9,7 +9,7 @@ xirang arch outline --format json
 xirang arch search <query> --json
 xirang arch impact <identity> --depth 2 --json
 xirang arch query <selected-identities...> --contract --json
-xirang arch validate --json
+xirang arch check --json
 ```
 
 Outline returns the complete Element hierarchy, all Relationships, and complete Metamodel Kinds with depth-bounded Definitions. Impact returns identity-only refinement and Relationship context plus canonical paths. Batch query returns complete Declarations for only the explicit stable identities and optionally their owned Contracts; it does not expand children or Relationships. File paths and generated LikeC4 names do not define identity.
@@ -27,7 +27,7 @@ The embedded Semantic Browser reads Element Contracts from `/__xirang/contract` 
 - Semantic Delta Entries are declared under `.xirang/changes/<name>/{elements,metamodel,relationships,views}/`.
 - The Change Plan (`proposal.md`, `design.md`, `tasks.md`) can constrain implementation even when the Semantic Delta is empty. Resolve conflicts between the Plan and the target model before implementation; neither silently overrides the other.
 - `xirang show <name> --json` returns a compiler-derived Change view with `data.valid`, entity-level `data.summary`, concise `data.entries`, and any `diagnostics`.
-- `xirang validate --change <name> --json` validates notation, applies the Delta to the current model, and validates the Expected Semantic Model.
+- `xirang check --change <name> --json` validates notation, applies the Delta to the current model, and validates the Expected Semantic Model.
 - `xirang archive <name>` applies a valid Semantic Delta and archives the Change in a single operation.
 - `xirang archive <name>` enforces lifecycle gates and moves the complete Change into audit history.
 

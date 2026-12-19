@@ -26,7 +26,7 @@ const group = { reviewKind: 'full', scope: 'group' } as const;
 const early = { reviewKind: 'early-partial' as const, goals: ['G1'] };
 const targets = [{ target: '统一判定', completeness: 'Complete', correctness: 'Valid', coherence: 'Consistent', risk: 'Low', evidence: 'CLI', recommendation: 'Keep' }];
 const earlyTargets = [{ ...targets[0], target: 'G1' }];
-const overall = { assessment: 'Evidence checked', recommendation: 'Retain' };
+const overall = { conclusion: 'Evidence checked', recommendation: 'Retain' };
 let temp: string;
 let root: string;
 let impl: string;
@@ -374,7 +374,39 @@ it('leaves proposal name resolution to Review but requires a completed G for ear
   expect((await assign(request)).context.assignment).toEqual(request);
 });
 
-it('imports groups out of order and preserves their associations on cross-commit assessment and retry', async () => {
+it('rejects old or mixed Review context and delivery fields without changing history', async () => {
+  await start();
+  const assignment = { reviewKind: 'follow-up', subject: 'retry', basis: 'Changed code' } as const;
+  const { paths } = await assignViaPipe(assignment);
+  const file = path.join(impl, quality);
+  const original = await fs.readFile(file);
+  const current = await fs.readFile(paths.context, 'utf8');
+  const followUp = { subject: assignment.subject, ...overall };
+  await opinion(1, { followUp });
+  for (const invalid of [{ ...assignment, reviewKind: 'reassessment' }, { ...assignment, reassessment: true }]) {
+    const bad = JSON.stringify({ ...JSON.parse(current), assignment: invalid });
+    await fs.writeFile(paths.context, bad);
+    expect((await run(open(1))).exitCode).not.toBe(0);
+    expect((await run(submit(1))).exitCode).not.toBe(0);
+    expect(await fs.readFile(paths.context, 'utf8')).toBe(bad);
+    expect(await fs.readFile(file)).toEqual(original);
+  }
+  await fs.writeFile(paths.context, current);
+  const legacy = { reassessment: { subject: 'retry', assessment: 'old', recommendation: 'Keep' } };
+  for (const invalid of [legacy, { ...legacy, followUp }, { followUp: { ...followUp, assessment: 'old' } }]) {
+    await opinion(1, invalid);
+    expect((await run(submit(1))).exitCode).not.toBe(0);
+    expect(await fs.readFile(paths.delivery, 'utf8')).toBe(JSON.stringify(invalid));
+    expect(await fs.readFile(file)).toEqual(original);
+  }
+  await opinion(1, { followUp });
+  await query(submit(1));
+  await query(submit(1));
+  await fs.unlink(paths.delivery);
+  expect((await status()).history.reviews).toMatchObject([{ context: { assignment }, opinion: { followUp } }]);
+});
+
+it('imports groups out of order and preserves their associations on cross-commit Overall Review and retry', async () => {
   const first = await start(noGoals + pending);
   await assignViaPipe({ ...group, goals: ['统一判定'] });
   await assign({ ...group, goals: ['改进更新提示'] });
@@ -406,8 +438,12 @@ it('imports groups out of order and preserves their associations on cross-commit
   expect(await fs.readFile(path.join(impl, tasks), 'utf8')).toBe(noGoals + pending);
   await fs.writeFile(path.join(impl, 'fix.ts'), 'fixed');
   const fixed = await commit('correct');
-  const assessment: ReviewAssignment = { reviewKind: 'full', scope: 'overall', references: [1, 2] };
-  await assign(assessment);
+  const overallReview: ReviewAssignment = { reviewKind: 'full', scope: 'overall', references: [1, 2] };
+  await assign(overallReview);
+  for (const invalid of [{ assessment: 'Legacy', recommendation: 'Keep' }, { ...overall, assessment: 'Legacy' }]) {
+    await opinion(3, { overall: invalid });
+    expect((await run(submit(3))).exitCode).not.toBe(0);
+  }
   expect((await query(open(3))).related).toMatchObject([{ context: { commit: first } }, { context: { commit: first } }]);
   await opinion(3, { overall });
   await query(submit(3));
@@ -424,8 +460,8 @@ it('imports groups out of order and preserves their associations on cross-commit
   expect(history.review).toMatchObject({ full: 'imported', latest: { id: 3, scope: 'overall', commit: fixed } });
   expect(history.history.reviews).toMatchObject([{ opinion: { targets: secondTargets } }, { opinion: { targets } }, { context: { commit: fixed }, opinion: { overall } }]);
   expect(history.gaps.map((gap: { code: string }) => gap.code)).toEqual(['ASSIGNMENT_DIRECTORY_MISSING', 'ASSIGNMENT_DIRECTORY_MISSING', 'ASSIGNMENT_DIRECTORY_MISSING']);
-  expect((await assign({ reviewKind: 'reassessment', subject: 'retry', basis: 'Changed code' })).assignmentId).toBe(4);
-  await opinion(4, { reassessment: { subject: 'retry', ...overall } });
+  expect((await assign({ reviewKind: 'follow-up', subject: 'retry', basis: 'Changed code' })).assignmentId).toBe(4);
+  await opinion(4, { followUp: { subject: 'retry', ...overall } });
   await query(submit(4));
 }, 30000);
 
@@ -697,7 +733,7 @@ it('keeps Quality status facts and requested history visible in both output mode
   const text = await runCLI(args, { cwd: impl });
   expect(text.exitCode, text.stderr).toBe(0);
   for (const fact of [head, summary.gaps[0].code, groupGoal]) expect(text.stdout).toContain(fact);
-  expect(text.stdout).not.toContain(overall.assessment);
+  expect(text.stdout).not.toContain(overall.conclusion);
 
   const { history, ...sameSummary } = await status();
   expect(sameSummary).toEqual(summary);
@@ -705,7 +741,7 @@ it('keeps Quality status facts and requested history visible in both output mode
   const withHistory = await runCLI([...args, '--history'], { cwd: impl });
   expect(withHistory.exitCode, withHistory.stderr).toBe(0);
   expect(withHistory.stdout.startsWith(text.stdout)).toBe(true);
-  expect(withHistory.stdout).toContain(overall.assessment);
+  expect(withHistory.stdout).toContain(overall.conclusion);
 });
 
 it('separates failures to open an assignment by code and leaves the Quality record and Exchange untouched', async () => {

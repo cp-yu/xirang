@@ -35,7 +35,7 @@ export interface FlagDefinition {
  */
 export interface CommandDefinition {
   /**
-   * Command name (e.g., "setup", "validate", "show")
+   * Command name (e.g., "setup", "check", "show")
    */
   name: string;
 

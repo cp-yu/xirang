@@ -12,5 +12,5 @@ export const VALIDATION_MESSAGES = {
 
   // Guidance snippets (appended to primary messages for required corrections)
   GUIDE_NO_DELTAS:
-    'No deltas found. Add Semantic Delta units under elements/, metamodel/, relationships/, or views/. Element Contract entries use ## ADDED/MODIFIED/REMOVED Sections. Tip: run "xirang validate --change <change-id> --preview" to inspect the Semantic Delta.',
+    'No deltas found. Add Semantic Delta units under elements/, metamodel/, relationships/, or views/. Element Contract entries use ## ADDED/MODIFIED/REMOVED Sections. Tip: run "xirang check --change <change-id> --preview" to inspect the Semantic Delta.',
 } as const;

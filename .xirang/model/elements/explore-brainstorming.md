@@ -88,7 +88,7 @@ Agent SHALL 区分用户意图、实现方案与技术事实，允许用户只�
 
 已确定的选择 SHALL 复用，不为满足数量制造替代方案。
 
-Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能否在约束下达成预期结果，对用户与自身提出的方案同等评估，并向用户表达自己的判断和关键理由。SHALL 区分事实、推导与关键假设，寻找可能推翻方案的约束或反例。方案采纳不证明技术可行；方案失败本身不证明意图理解错误或目标不可实现。发现问题时先复核方案及假设；证据确实暴露意图歧义或约束冲突时，再澄清对应部分。明确路线要求与目标冲突时，说明冲突及选项，由用户决定调整方向，不擅自改变目标或路线约束。修订后复核依赖结论。
+Agent SHALL 在推荐或采纳方案前，依据相关证据分别判断方案在预期使用场景下能否满足用户实际需要（Validation）、在适用约束下是否可行，对用户与自身提出的方案同等评估，并向用户表达自己的判断和关键理由。SHALL 区分事实、推导与关键假设，寻找可能推翻方案的约束或反例。方案采纳不证明技术可行；方案失败本身不证明意图理解错误或目标不可实现。发现问题时先复核方案及假设；证据确实暴露意图歧义或约束冲突时，再澄清对应部分。明确路线要求与目标冲突时，说明冲突及选项，由用户决定调整方向，不擅自改变目标或路线约束。修订后复核依赖结论。
 
 - **用户路线遇到反证**：依据问题重新比较可行路径，不因某条路线失败直接否定用户目标。
 - **Agent 路线失败**：先检查自身方案和技术假设，不无依据重开意图确认。
@@ -96,48 +96,9 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 ### Section: 分段设计呈现
 
-系统 SHALL 分段呈现并确认适用于当前问题的设计内容。设计确认 SHALL 包含行为、职责边界与关键条件下的可观察验收结果，不只确认技术方案或测试工具。复杂变更还覆盖适用的 architecture、core components、data flow、technology stack、testing strategy 与 risks/trade-offs；窄修改 MAY 省略明显不适用的章节，但 MUST 至少确认 problem、impact scope、approach 与 verification method。Testing Strategy SHALL 先应用共享测试品质（可重复隔离、锁行为不锁结构、单一失败原因，以及难测先改设计），再决定 reuse、modify、add、delete 或 one-time；SHALL NOT 按 Acceptance Case 条数机械规划持久化测试。
+Explore SHALL 分段确认行为、职责边界和验收标准（Acceptance Criteria）。明确在哪些条件下应观察到什么结果、如何判定成功，以及影响设计的风险与必要证据。复杂变更还应涵盖适用的架构、核心组件、数据流、技术和取舍。窄变更可省去不适用的维度，仍须确认问题、影响范围、方案和验收标准。
 
-- **逐段确认**
-
-  - 系统准备呈现完整设计
-  - 系统依次呈现并确认适用的业务行为、边界、关键验收结果、架构方案、核心组件、数据流、技术栈、测试策略、风险和权衡
-  - 不要求 Explore 写完 Contract 的四个 Section、全部 Acceptance Cases 或任务清单
-
-- **窄修改压缩设计确认**
-
-  - 当前问题不需要独立的组件、数据流或技术栈决策
-  - 系统 MAY 省略这些不适用章节
-  - SHALL 仍分别确认 problem、impact scope、approach 与 verification method
-  - verification method SHALL 仍应用共享测试品质
-
-- **Testing Strategy 应用测试品质**
-
-  - Testing Strategy 阶段呈现验证计划
-  - 系统 SHALL 先说明要防止的可观察行为回归与现有覆盖
-  - SHALL 只在现有测试无法保护该行为时规划新增持久化测试
-  - SHALL 为每个新增边界说明它能捕获、现有测试捕获不到的缺陷
-
-- **Testing Strategy 按行为而非 Acceptance Case 规划**
-
-  - 一个 Section 含多个描述同一行为与同一失败原因的 Acceptance Case
-  - Testing Strategy SHALL 将它们规划为一条持久化测试或一个验证项
-  - SHALL NOT 为每个 Acceptance Case 各规划一个测试文件
-
-- **Testing Strategy 阶段识别过时测试**
-
-  - 设计涉及架构变更、API 重构、数据布局调整或行为删除
-  - 系统 SHALL 读取相关测试并识别假设冲突、重复保护、结构耦合或弱断言测试
-  - 系统 SHALL 将它们分类为更新、删除或保留
-  - 若项目存在多个测试目录，系统 SHALL 确定权威测试套件
-
-- **Testing Strategy 阶段分类 persistent 与 one-time verification**
-
-  - Testing Strategy 阶段呈现测试项
-  - 系统 SHALL 将每个验证项分类为 persistent 或 one-time verification
-  - 对 one-time verification 项，系统 SHALL 不规划 persistent 测试文件
-  - 当存在 one-time verification 项时，系统 SHALL 在 Design Summary 的 Testing Strategy 下输出 `One-time Verification` 子节
-  - typecheck、build、一次性 grep 与纯制品文本核对 SHALL 归入 one-time，除非它们本身就是该行为的唯一可观察证据
+验收标准约束成果。Propose 负责完整 Contract、Acceptance Case 和任务；Apply 根据实际实现与覆盖负责测试分析、设计和维护。Explore 保留明确的用户或项目要求及必要的方案可行性实验，不预排权威套件、测试增删改清单、持久与一次性测试分类，也不按案例数确定测试数量。
 
 - **用户要求修改**
 
@@ -145,12 +106,6 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
   - 系统修改该段内容并复核依赖它的设计结论
   - 重新呈现受影响内容，等待确认
   - 确认后继续下一段
-
-- **Test Maintenance 子节格式**
-
-  - 现有测试需要更新、删除或被新测试替代
-  - Testing Strategy SHALL 列出 reuse、modify、delete、add 与 one-time 项及原因
-  - SHALL 标注 authoritative suite
 
 - **单方案中发现过度规格化**
 
@@ -160,7 +115,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 ### Section: Design Summary 生成
 
-独立 Explore SHALL 在设计确认和机制自查后生成 conversation-only Design Summary。自查 SHALL 用适用的边界或竞争事件序列检验不变量、时序与失败行为；能依据已确认设计修正的表达或推导错误由 Agent 修正，需要新决策时按共享决策分级处理，属于用户裁决的询问用户。Summary SHALL 保留决策的条件、数值、例外、时序与关键验收结果，区分确认、推荐、未决与用户明确排除的范围；当前目标依赖的未决决策不得以 Agent 自行延期方式放行。复杂语义模型变更 SHALL 明确记录适用的 decisions；窄修改 SHALL 至少汇总 problem、impact scope、approach 与 verification method；natural-language prose SHALL 跟随用户语言，canonical tokens、paths 与 commands SHALL 保持 canonical。存在适用的 Decision Record 时，输出前 SHALL 完整重载并完成冲突裁决、受影响结论重查；未决冲突与过期检查不能放行 Summary。
+独立 Explore SHALL 在设计确认和机制自查后生成 conversation-only Design Summary。自查 SHALL 用适用的边界或竞争事件序列检验不变量、时序与失败行为，核对必要实验证据、验收标准、风险和语义影响覆盖；能依据已确认设计修正的表达或推导错误由 Agent 修正，需要新决策时按共享决策分级处理，属于用户裁决的询问用户。Summary SHALL 保留决策的条件、数值、例外、时序与关键验收结果，区分确认、推荐、未决与用户明确排除的范围；当前目标依赖的未决决策不得以 Agent 自行延期方式放行。复杂语义模型变更 SHALL 明确记录适用的 decisions；窄修改 SHALL 至少汇总问题、影响范围、方案与验收标准及其判定方式；natural-language prose SHALL 跟随用户语言，canonical tokens、paths 与 commands SHALL 保持 canonical。存在适用的 Decision Record 时，输出前 SHALL 完整重载并完成冲突裁决、受影响结论重查；未决冲突与过期检查不能放行 Summary。
 
 - **Semantic Model Design Summary**
 
@@ -179,7 +134,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 - **复杂变更的 Design Summary 格式**
 
   - complex change 的适用设计段落已确认
-  - summary SHALL 包含 architecture、components、data flow、technology、testing 与 risks 中适用部分
+  - summary SHALL 包含 architecture、components、data flow、technology、验收标准与风险 中适用部分
 
 - **Design Summary 输出语言**
 
@@ -190,7 +145,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 - **窄修改的 Design Summary 格式**
 
   - narrow change 不需要独立 components、data flow 或 technology decisions
-  - SHALL 至少汇总 problem、impact scope、approach 与 verification method
+  - SHALL 至少汇总问题、影响范围、方案与验收标准及其判定方式
 
 ### Section: 范围检查和拆解建议
 
@@ -251,7 +206,7 @@ Explore main agent SHALL 可检查证据、运行查询、提问、比较方案�
 
 ### Section: Explore 设计循环与总结关口的指导分配
 
-`xirang-explore` SHALL 在 skill 正文中承载设计循环（Design loop：理解问题、主动澄清缺口、分段确认适用机制或设计部分、评估可行性、按测试质量指导设计验证）以及已有 Change 的捕获规则，进入 Explore 即可使用，不另读设计指南。总结关口与交接由项目根 `.xirang/references/explore/summary.md` 承载，Agent 准备输出 Design Summary 时读取；讨论中途或中途切换阶段时不读取。
+`xirang-explore` SHALL 在 skill 正文中承载设计循环（Design loop：理解问题、主动澄清缺口、分段确认适用机制或设计部分、评估方案能否满足需要及是否可行、确认验收标准）以及已有 Change 的捕获规则，进入 Explore 即可使用，不另读设计指南。总结关口与交接由项目根 `.xirang/references/explore/summary.md` 承载，Agent 准备输出 Design Summary 时读取；讨论中途或中途切换阶段时不读取。
 
 Explore 指导 SHALL NOT 暗示 Explore 可直接编写完整 Change 或落实正式项目；需要完整 Change 时以 `xirang-propose` 逻辑名称路由，记录维护与委托实验按各自角色协议执行。
 
@@ -269,4 +224,4 @@ Propose 和 Apply 返回探索时 SHALL 从发起位置直接使用 `explore/ret
 
 ### Section: 已有 Change 的设计交接
 
-在已有 Change 上独立探索时，Agent SHALL 在 Design Summary 中指出需要修订的部分、决定的适用范围和重要依据，保留对验证安排和测试去留的结论。通过 CLI 维护 Decision Record，不直接写入 Change 或正式模型。
+在已有 Change 上独立探索时，Agent SHALL 在 Design Summary 中指出需要修订的部分、决定的适用范围和重要依据，保留当前适用的验收标准、验证要求和用户明确的约束。通过 CLI 维护 Decision Record，不直接写入 Change 或正式模型。

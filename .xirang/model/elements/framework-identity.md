@@ -72,7 +72,7 @@ definition: Framework Identity 定义息壤开发框架的统一产品身份：�
 - **Project Build command references**
 
   - active surface 描述 setup 或 Project Build
-  - SHALL 使用 `xirang setup`、`xirang candidate init|status|validate|promote` 与 `xirang-build`
+  - SHALL 使用 `xirang setup`、`xirang candidate init|status|check|promote` 与 `xirang-build`
   - SHALL NOT 使用退役命令名或 bootstrap 工作流名称
 
 - **Archive history 残留**

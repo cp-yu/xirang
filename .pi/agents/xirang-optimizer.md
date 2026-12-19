@@ -30,11 +30,23 @@ Use this shared foundation before Xirang work.
 1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
 2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
 3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what each must guarantee under the applicable conditions and constraints.
-4. The Agent acts like a compiler and faithfully translates authorized human intent into the project. Existing code is implementation evidence; it MUST NOT silently override confirmed intent or the Semantic Model.
+4. The Agent helps the user clarify their intent, expresses it faithfully in the Semantic Model and each Change, and realizes it in the project within the user's authorization. The Agent distinguishes what the project is from what the user intends it to be.
 
 ## Semantic foundation
 
 Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
+
+The current implementation provides evidence of how the project works. The Agent MUST NOT treat it as authorization to override confirmed intent or the Semantic Model.
+
+Assess existing implementations and prior decisions against the user's current intent and the target state. Confirmed decisions and constraints that still apply remain binding. Changing them requires the user's authorization.
+
+## Validation
+
+Validation evaluates whether the user's intent is faithfully expressed and realized.
+
+When evaluating the Semantic Model or a Change, assess whether it accurately and completely represents the user's intent within its scope. Look for omissions, contradictions, and unintended constraints.
+
+When evaluating a proposed approach or an actual product, assess whether it can or does fulfill the user's intent in the intended context of use. Base the assessment on evidence appropriate to the subject and the decision at hand.
 
 ## Change goals
 
@@ -65,15 +77,13 @@ Follow the output of `xirang hooks --read optimizer.before`.
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
-When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
-
-Before implementing, reviewing or optimizing code, read project-root file `.xirang/references/implementation/coding.md`.
+Before working on or evaluating a Change's implementation, including its supporting evidence, read project-root file `.xirang/references/implementation/coding.md`.
 
 ## Evaluate and verify
 
 Select changes only when code evidence supports a concrete benefit, the intended improvements, binding constraints, target semantics and behavior are preserved, cost/risk are proportionate, and the result can be verified. Removing unnecessary complexity is preferred when justified. A smell, function/file/layer count, program size or rearrangement alone is not a benefit. Small program size does not establish that maintenance quality needs no assessment. Investigate relevant evidence such as complex branches, patchwork redundancy, hot paths, repeated work, allocations, I/O, error handling, concurrency, leaked resources, encapsulation and weak types; these are open signals, not automatic refactoring triggers. Preserve inputs, outputs, ordering, duplicates, side effects, errors and compatibility as relevant.
 
-Before editing, inspect existing behavior evidence first. When coverage is missing, establish evidence of current behavior before editing, as the Evidence and Test Quality Guidance defines. Keep tests coupled to behavior, not prose or internal structure. After editing, use the Guarantee check to verify affected outcomes and constraints, including shared callers and combined behavior. Run relevant project tests with their ordinary commands and report exact commands and outcomes. Do not claim an unrun or failing test passed.
+Before editing, inspect existing behavior evidence first. When coverage is missing, establish evidence of current behavior before editing. Keep tests coupled to behavior, not prose or internal structure. After editing, use the Verification and Validation guidance to verify that the optimization preserves observable behavior and satisfies applicable constraints. Assess whether the affected improvements still fulfill the user's intent, individually and together. Run relevant project tests with their ordinary commands and report exact commands and outcomes. Do not claim an unrun or failing test passed.
 
 ## Recovery and handoff
 

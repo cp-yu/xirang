@@ -38,8 +38,8 @@ CLI 帮助与工作面 SHALL 从实现使用的同一份命令和字段定义生
 首次导入 SHALL 在上下文指定的受审检出复核委派条件，要求该处 HEAD 仍是上下文中的受审提交。还 SHALL 核对上下文 UUID 与实施 Change 的 identity；提前局部 Review 另外核对 detached Review Change 的 identity。Context、owner 与各参与 Change identity 任一缺失或冲突时，发布、打开、接续或首次导入均失败，不写入正式 Quality 评价。仅实施检出可有本 Change 的 `.quality.json` 未提交。提前局部审查核对独立检出，实施分支在此期间可继续推进，但身份必须保持相同。评价文件自身不填受审提交。
 
 - `full/change` 评价提案中各项改进并交付整体结论，`full/group` 按非空的改进名称评价指定组，`early-partial` 评价指定的已完成实施目标。三者均交付非空 `targets`。每项有 `target`、`completeness`、`correctness`、`coherence`、`risk`、`evidence`、`recommendation`，可附 `notes`。
-- 承担整体评价时交付 `overall`，含 `assessment` 和 `recommendation`。同一人一次负责目标与整体时两部分齐备。分组后另行委派的整体汇总只交付 `overall`，以引用定位相关分组及复审意见。这次汇总与所引用的评价各用独立编号，分别绑定各自的受审提交，引用不要求提交相同。
-- `reassessment` 交付 `reassessment`，含 `subject`、`assessment` 和 `recommendation`。
+- 承担整体评价时交付 `overall`，含 `conclusion` 和 `recommendation`。同一人一次负责目标与整体时两部分齐备。分组后另行委派的整体汇总只交付 `overall`，以引用定位相关分组及复审意见。这次汇总与所引用的评价各用独立编号，分别绑定各自的受审提交，引用不要求提交相同。
+- `reviewKind` 为 `follow-up` 的复审交付 `followUp`，含 `subject`、`conclusion` 和 `recommendation`。
 
 所需评价字段为非空自然语言。CLI 不要求结果标记、等级或发现清单，也不从文字推断覆盖或结论。
 
@@ -69,6 +69,8 @@ JSON 的 `data` 为 `{change, record, baseline, review, opt, assignments, outsta
 
 首次建立基线时，非 Git、detached HEAD、指定提交不存在或祖先关系无法确认均 SHALL 失败，保留原件。linked worktree 尚无 Change 隔离记录而未提供 `--exchange-root`，路径不是绝对 checkout 根、属于另一 repository，或与既有隔离记录不一致时，CLI SHALL 在写入 identity、owner 或基线前失败。首次建立 legacy owner 时，只接受可确定的原始与实施根历史，以及空的可识别回执标记；任一根的历史未决、标记目录非空、或 Exchange 与 Change/Context identity 不一致均失败。提前 Review 在实施 identity 缺失或冲突时不发布、不打开、不导入，原始 opinion 与 Quality 记录保持不变。无可用上下文、缺交付文件、角色不符、必填字段为空、检出或提交不符均不得首次导入。读取到不支持的活动记录时明确报告版本错误。查询发现缺失或损坏的本地资料时，标出可确定的事实和具体缺口，不推测成功，也不消除已有正式记录。仅有空目录时保留占号，不视为有效委派。
 
+委派上下文和意见 SHALL 依当前协议对应的类型和字段核验，不接受旧复审类型、旧交付字段或与当前格式混用的交付。校验失败保留已有记录和交付原件，不推断已导入。
+
 ### Section: Key Acceptance Cases
 
 以下案例 SHALL 以实际检出、记录与状态输出判定，Windows 和 POSIX 结果一致。
@@ -91,7 +93,7 @@ A → B → C，B 和 C 已包含实现。首次以 `--base A` 记录时保存 A
 
 #### Acceptance Case: 同一提交的两组与整体评价
 
-实施检出 M 在 A 上，委派 1、2 分别评价提案中的“统一判定”和“改进更新提示”。先导入 2 留下未提交 `.quality.json`，仍能导入 1。单独的整体委派 3 引用两组，只有完整 `overall` 即可导入。三条记录都关联 A。若 1 缺少 `risk` 或 3 缺少 `assessment`，对应导入失败。
+实施检出 M 在 A 上，委派 1、2 分别评价提案中的“统一判定”和“改进更新提示”。先导入 2 留下未提交 `.quality.json`，仍能导入 1。单独的整体委派 3 引用两组，只有完整 `overall` 即可导入。三条记录都关联 A。若 1 缺少 `risk` 或 3 缺少 `conclusion`，对应导入失败。
 
 #### Acceptance Case: 跨提交引用与导入
 
@@ -107,7 +109,7 @@ A → B → C，B 和 C 已包含实现。首次以 `--base A` 记录时保存 A
 
 #### Acceptance Case: 复审及 OPT 交付
 
-修正复审提交非空 `subject`、`assessment`、`recommendation` 组成的 `reassessment` 即可导入。从 A 开始 OPT，两项改进依次提交 B、C，导入记录 A 至 C。切到与 A 分叉的 D 时首次导入失败。在 C 上只读检查未发现机会，导入 C 至 C 的实际交付，不能用未执行理由覆盖。
+修正复审提交非空 `subject`、`conclusion`、`recommendation` 组成的 `followUp` 即可导入。从 A 开始 OPT，两项改进依次提交 B、C，导入记录 A 至 C。切到与 A 分叉的 D 时首次导入失败。在 C 上只读检查未发现机会，导入 C 至 C 的实际交付，不能用未执行理由覆盖。
 
 #### Acceptance Case: 接续后的分项提交
 
@@ -120,3 +122,7 @@ A → B → C，B 和 C 已包含实现。首次以 `--base A` 记录时保存 A
 #### Acceptance Case: 分类失败与成功导入
 
 结构非法的质量输入以 2 退出，JSON 结果 success 为 false，诊断保留 INVALID_INPUT 和适用字段信息。关联不符退出 1。正常导入且无额外结果或诊断时不回显意见，JSON 仅返回成功。
+
+#### Acceptance Case: 复审交付不接受旧字段
+
+当前复审上下文的 `reviewKind` 为 `follow-up`。交付 `reassessment` 对象，或在 `followUp` 中以 `assessment` 代替 `conclusion`，均拒绝导入。已经提供 `conclusion` 再附旧字段也拒绝。委派仍可追溯，原交付和已有历史不变。合法意见成功导入后即使丢失本地交付，仍能查到原结论、建议及受审提交。

@@ -14,7 +14,11 @@ context: |
   - Tests must use path.join() for expected path values, not hardcoded strings
   - Consider case sensitivity differences in file systems
 
-  编写或修改 Xirang 生成提示词时，同一提示词系统内每条完整规则只在负责的 skill 或 reference 中维护，其他入口保留触发与必要提醒。主 Agent 的 skills 与 references 为一个系统；Reviewer、Optimizer、Experimenter 的制品各为独立系统，可完整包含其角色所需规则。
+  编写或修改 Xirang 生成提示词时，优先使用准确、通用的专业术语，明确工作目标、项目背景、判断依据、约束与质量要求，引导 Agent 运用已有的专业知识，自主选择适合当前问题的工程方法。
+
+  按照 Agent 作出判断时所需要的知识组织指导，使其在需要时获得与当前工作相关的充分依据。根据阶段、角色和工作情境交付指导，确保独立运行的 Agent 能够从自己的入口获得履行职责所需要的知识。
+
+  遵循单一事实来源原则（Single Source of Truth），同一知识只在一处维护。根据使用场景，在提示词中直接提供所需内容，或明确何时、从何处读取。
 
   编写或修改 Xirang 生成提示词中面向用户呈现的内容（提问、报告、总结、审阅说明）时，要求替用户节省注意力：只呈现用户做当前判断所需、且用户尚未得知或已经变化的信息；已告知且未变化的内容不再重复，除非用户要求。
 

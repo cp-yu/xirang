@@ -59,8 +59,8 @@ describe('config command integration', () => {
   function installDefaultPolicies() {
     const dir = path.join(tempDir, '.xirang', 'references', 'quality');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'reassessment.md'), 'Corrections');
-    fs.writeFileSync(path.join(dir, 'opt-reassessment.md'), 'Retained improvements');
+    fs.writeFileSync(path.join(dir, 'review-after-corrections.md'), 'Corrections');
+    fs.writeFileSync(path.join(dir, 'review-after-optimization.md'), 'Retained improvements');
   }
 
   it('prints the selected guidance verbatim with its source and never falls back after a read failure', async () => {
@@ -101,6 +101,39 @@ describe('config command integration', () => {
     expect(fs.readFileSync(config, 'utf8')).toBe(source);
   });
 
+  it.each([
+    ['reassessment', 'correctionReview', 'optimizationReview'],
+    ['optReassessment', 'optimizationReview', 'correctionReview'],
+  ])('blocks %s without substituting a default or a competing policy', async (old, key, other) => {
+    installDefaultPolicies();
+    const file = path.join(tempDir, '.xirang', 'config.yaml');
+    const config = (...args: string[]) => runCLI(['config', ...args], { cwd: tempDir });
+    for (const extra of [{}, { [key]: 'current.md' }]) {
+      const source = stringify({ [old]: 'previous.md', ...extra });
+      fs.writeFileSync(file, source);
+      const read = await config('project', '--read', key);
+      expect(read).toMatchObject({ exitCode: 1, stdout: '' });
+      for (const field of [old, key]) expect(read.stderr).toContain(field);
+      expect((await config('project', '--read', other)).exitCode).toBe(0);
+      for (const args of [[], ['--select', key, '--select', other]]) {
+        const result = await config('project', ...args, '--json');
+        expect(result.exitCode).toBe(1);
+        const { data, diagnostics } = JSON.parse(result.stdout);
+        expect(data).not.toHaveProperty(key);
+        expect(data).toHaveProperty(other);
+        expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_CONFIG', scope: expect.objectContaining({ ref: old }) }));
+      }
+      const check = await config('check', '--json');
+      expect(check.exitCode).toBe(1);
+      expect(check.stdout).toContain(`use ${key} instead`);
+      expect(JSON.parse(check.stdout).data.fields).toContainEqual(expect.objectContaining({
+        path: key, source: Object.hasOwn(extra, key) ? 'ignored' : 'absent',
+      }));
+      for (const option of ['--select', '--read']) expect((await config('project', option, old)).exitCode).not.toBe(0);
+      expect(fs.readFileSync(file, 'utf8')).toBe(source);
+    }
+  });
+
   it('reads each policy independently and reports missing defaults separately', async () => {
     installDefaultPolicies();
     const dir = path.join(tempDir, '.xirang');
@@ -109,19 +142,19 @@ describe('config command integration', () => {
     const custom = 'rules/复审 a.md';
     fs.mkdirSync(path.join(tempDir, 'rules'));
     fs.writeFileSync(path.join(tempDir, custom), 'Custom\n');
-    for (const key of ['reassessment', 'optReassessment']) {
-      const file = key === 'reassessment' ? custom : path.join(tempDir, custom);
+    for (const key of ['correctionReview', 'optimizationReview']) {
+      const file = key === 'correctionReview' ? custom : path.join(tempDir, custom);
       fs.writeFileSync(config, stringify({ [key]: file }));
       expect(await read(key)).toMatchObject({ stdout: '# ' + key + ': ' + file + '\nCustom\n', exitCode: 0 });
-      const other = key === 'reassessment' ? 'optReassessment' : 'reassessment';
-      expect((await read(other)).stdout).toContain(other === 'reassessment' ? 'Corrections' : 'Retained improvements');
+      const other = key === 'correctionReview' ? 'optimizationReview' : 'correctionReview';
+      expect((await read(other)).stdout).toContain(other === 'correctionReview' ? 'Corrections' : 'Retained improvements');
     }
     fs.writeFileSync(config, stringify({ extensions: [] }));
-    for (const name of ['reassessment.md', 'opt-reassessment.md']) fs.unlinkSync(path.join(dir, 'references', 'quality', name));
+    for (const name of ['review-after-corrections.md', 'review-after-optimization.md']) fs.unlinkSync(path.join(dir, 'references', 'quality', name));
     const report = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(report.exitCode).toBe(1);
     const missing = JSON.parse(report.stdout).diagnostics.filter(issue => issue.code === 'CONFIG_REFERENCE_UNREADABLE');
-    for (const field of ['reassessment', 'optReassessment']) {
+    for (const field of ['correctionReview', 'optimizationReview']) {
       expect(missing).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: field }) }));
       expect(await read(field)).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang update') });
     }
@@ -130,13 +163,13 @@ describe('config command integration', () => {
   it('preserves valid fields without substituting a policy for an invalid choice', async () => {
     installDefaultPolicies();
     const config = path.join(tempDir, '.xirang', 'config.yaml');
-    const source = stringify({ reassessment: '../invalid', optReassessment: 'rules\\invalid.md', hooks: { 'seal.before': ['Old'], 'apply.after': ['New'] } });
+    const source = stringify({ correctionReview: '../invalid', optimizationReview: 'rules\\invalid.md', hooks: { 'seal.before': ['Old'], 'apply.after': ['New'] } });
     fs.writeFileSync(config, source);
     const result = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     const values = JSON.parse(result.stdout).data;
     expect(values.hooks).toEqual({ 'apply.after': ['New'] });
     expect(result.stdout).toContain('seal.before');
-    for (const field of ['reassessment', 'optReassessment']) {
+    for (const field of ['correctionReview', 'optimizationReview']) {
       expect(values).not.toHaveProperty(field);
       const issue = JSON.parse(result.stdout).diagnostics.find(issue => issue.scope.ref === field);
       expect(issue).toMatchObject({ code: 'CONFIG_VALUE_INVALID', level: 'warning' });
@@ -146,7 +179,7 @@ describe('config command integration', () => {
     expect(fs.readFileSync(config, 'utf8')).toBe(source);
   });
 
-  it.each(['decomposition', 'reassessment', 'optReassessment'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
+  it.each(['decomposition', 'correctionReview', 'optimizationReview'])('delivers recovery actions and a migration hint only for root filenames (%s)', async field => {
     installDefaultPolicies();
     const config = path.join(tempDir, '.xirang', 'config.yaml');
     for (const [file, migrateBareName] of [
@@ -1020,8 +1053,8 @@ hooks:
       schema: 'semantic-model',
       proseLanguage: '中文',
       context: 'Project context',
-      reassessment: '.xirang/references/quality/reassessment.md',
-      optReassessment: '.xirang/references/quality/opt-reassessment.md',
+      correctionReview: '.xirang/references/quality/review-after-corrections.md',
+      optimizationReview: '.xirang/references/quality/review-after-optimization.md',
       decomposition: 'xirang-project-decomposition',
       architecture: {
         outline: {
@@ -1057,8 +1090,8 @@ hooks:
       ...configured,
       ...(configured ? {
         decomposition: '.xirang/references/model/decomposition.md',
-        reassessment: '.xirang/references/quality/reassessment.md',
-        optReassessment: '.xirang/references/quality/opt-reassessment.md',
+        correctionReview: '.xirang/references/quality/review-after-corrections.md',
+        optimizationReview: '.xirang/references/quality/review-after-optimization.md',
       } : {}),
       git: { isolation: 'ask', merge: { strategy: 'no-ff' }, branch: { deleteAfterArchive: false } },
       architecture: { outline: { definitionDepth: 2 } },

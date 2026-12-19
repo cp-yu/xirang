@@ -17,7 +17,7 @@ export interface AssignmentFact {
 
 export interface QualityGap { code: string; message: string; assignmentId?: number }
 
-/** Review kind is `full`, `early-partial` or `reassessment`; Opt kind is `improve` or `inspect`. */
+/** Review kind is `full`, `early-partial` or `follow-up`; Opt kind is `improve` or `inspect`. */
 function assignmentFact({ assignmentId, role, assignment, commit }: Context, status: AssignmentStatus): AssignmentFact {
   const common = { id: assignmentId, role, commit, status };
   if (role === 'opt') return { ...common, kind: assignment.readOnly ? 'inspect' : 'improve', ...(assignment.scope && { scope: assignment.scope }) };

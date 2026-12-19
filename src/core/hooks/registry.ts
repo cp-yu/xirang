@@ -28,12 +28,13 @@ function done(name: string, location: string, guarantee: string): HookPoint {
   return { name: name + '.after', guarantee, location, delivery: 'output', placements: [] };
 }
 const reference = (file: string, position: Placement['position'], anchor?: string): Placement => ({ file: `references/${file}.md`, position, anchor });
+export const artifactHookFile = (id: string) => `references/artifacts/${id}.md`;
 export const hookPoints = [
   stage('explore', 'explore', reference('explore/return', 'start')),
   read('explore.self-review.before', 'Before Design Summary checks', reference('explore/summary', 'before', 'Before a ready Summary:')),
   read('explore.after', 'Design Summary ready for handoff', reference('explore/summary', 'end')),
   stage('propose'),
-  ...['proposal', 'design', 'semantic-delta', 'tasks'].map(id => read(id + '.before', 'Before writing this artifact', reference('artifacts/' + id, 'start'))),
+  ...['proposal', 'design', 'semantic-delta', 'tasks'].map(id => read(id + '.before', 'Before writing this artifact', { file: artifactHookFile(id), position: 'start' })),
   read('propose.self-review.before', 'Before closing consistency checks', reference('propose/closing', 'before', '10. Run the closing')),
   read('propose.after', 'Closing status reported', reference('propose/closing', 'end')),
   stage('snack'), read('snack.after', 'Before the closing summary', reference('snack/reconcile', 'before', '## Output Hints')),

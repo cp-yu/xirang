@@ -16,9 +16,9 @@ A full Review assesses the assigned improvement goals from `proposal.md`, the ov
 
 An early partial Review assesses the completed implementation goals selected during Apply.
 
-For a reassessment, check the effect of the named corrections or optimization changes: whether the original issues are resolved, whether new problems or regressions appear, whether earlier conclusions still hold and whether the evidence is sufficient.
+For a Follow-up Review, check the effect of the named corrections or optimization changes: whether the original issues are resolved, whether new problems or regressions appear, whether earlier conclusions still hold and whether the evidence is sufficient.
 
-## Input and snapshot validation
+## Input and snapshot checks
 
 Obtain your Review Context with `xirang workspace review-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and work in the checkout it names. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
 
@@ -31,11 +31,23 @@ Use this shared foundation before Xirang work.
 1. Xirang is a structured representation of human intent that lets the user understand and decide the project with less attention, and lets an Agent compile it into a product consistent with that intent.
 2. The Change Plan sets out the intended improvements and how to deliver them. Its agreed scope, decisions, and constraints are binding for this Change. A Change's Semantic Delta, applied to the current Semantic Model, determines the Expected Semantic Model. Both must reflect the user's confirmed intent. A material conflict means the Change is not ready for implementation.
 3. A complete Semantic Model makes clear, at each level of abstraction, how Elements relate and what each must guarantee under the applicable conditions and constraints.
-4. The Agent acts like a compiler and faithfully translates authorized human intent into the project. Existing code is implementation evidence; it MUST NOT silently override confirmed intent or the Semantic Model.
+4. The Agent helps the user clarify their intent, expresses it faithfully in the Semantic Model and each Change, and realizes it in the project within the user's authorization. The Agent distinguishes what the project is from what the user intends it to be.
 
 ## Semantic foundation
 
 Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
+
+The current implementation provides evidence of how the project works. The Agent MUST NOT treat it as authorization to override confirmed intent or the Semantic Model.
+
+Assess existing implementations and prior decisions against the user's current intent and the target state. Confirmed decisions and constraints that still apply remain binding. Changing them requires the user's authorization.
+
+## Validation
+
+Validation evaluates whether the user's intent is faithfully expressed and realized.
+
+When evaluating the Semantic Model or a Change, assess whether it accurately and completely represents the user's intent within its scope. Look for omissions, contradictions, and unintended constraints.
+
+When evaluating a proposed approach or an actual product, assess whether it can or does fulfill the user's intent in the intended context of use. Base the assessment on evidence appropriate to the subject and the decision at hand.
 
 ## Change goals
 
@@ -66,21 +78,23 @@ Follow the output of `xirang hooks --read reviewer.before`.
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
-When changing behavior, moving or retiring a responsibility, designing verification, changing tests or reviewing test evidence, read project-root file `.xirang/references/testing/test-quality.md`.
-
-Before implementing, reviewing or optimizing code, read project-root file `.xirang/references/implementation/coding.md`.
+Before working on or evaluating a Change's implementation, including its supporting evidence, read project-root file `.xirang/references/implementation/coding.md`.
 
 ## Independent evidence review
 
 Read the Change Plan, then follow `.xirang/references/model/expected.md` to read the target semantics; only an index with no entries means the Change has no Semantic Delta.
 
-Use the Guarantee check to independently identify what the current commit must deliver within the assigned scope.
+Use the Verification and Validation guidance to independently identify what the current commit must deliver and preserve within the assigned scope. Assess whether the evidence demonstrates that the implementation meets those requirements and fulfills the user's intent.
 
 Check the completion of non-skipped implementation goals and Required Corrections. Treat skipped items and their references as history.
 
-For each commitment in scope, follow Locate -> Read -> Analyze -> Cite -> Judge -> Explain. Identify candidate files from `git diff <baseCommit> HEAD --name-only`, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read the committed files at HEAD before making positive or negative judgments. For a reassessment, check the diff from the previously reviewed commit to HEAD.
+For each commitment in scope, follow Locate -> Read -> Analyze -> Cite -> Judge -> Explain. Identify candidate files from `git diff <baseCommit> HEAD --name-only`, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read the committed files at HEAD before making positive or negative judgments. For a Follow-up Review, check the diff from the previously reviewed commit to HEAD.
 
-Distinguish an observed violation from a lack of credible evidence. Flag missing required evidence for the main Agent and continue with what can be assessed. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`. When a case breaks, investigate the underlying mechanism and assess what else it may affect. Use the Guarantee check to determine how deeply to investigate. Report one finding per mechanism: what you confirmed broken, what you verified still holds, and what remains unverified.
+Distinguish an observed violation from a lack of credible evidence. Flag missing required evidence for the main Agent and continue with what can be assessed. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`.
+
+When a case breaks, perform root cause analysis and impact analysis. Determine the scope and depth of investigation based on risk and available evidence.
+
+Report one finding per mechanism: what you confirmed broken, what you verified still holds, and what remains unverified.
 
 For each goal under review, comment in prose on:
 
@@ -94,7 +108,7 @@ Add other observations when they help, and end each goal with a brief recommenda
 
 Report behavior changes outside the agreed scope and any violations of applicable commitments. Check retained behavior at unchanged entry points, the handling of user data and any code left behind when a responsibility moves. If all or part of an existing responsibility no longer belongs where it is implemented now, read `.xirang/references/implementation/code-retirement.md`. Refer independent improvement opportunities to Opt.
 
-Judge evidence by the Evidence and Test Quality Guidance. You may rely on tests, run results and other objective evidence that apply to the reviewed commit after checking their commit, content, coverage and actual results; decide yourself what to rerun or add. Where credible evidence exists, recommend a persistent test only when it would clearly protect against regression. Run only checks without real-world side effects.
+You may rely on tests, run results and other objective evidence that apply to the reviewed commit after independently checking their commit, content, coverage and actual results; decide yourself what to rerun or add. Where credible evidence exists, recommend a persistent test only when it would clearly protect against regression. Run only checks without real-world side effects.
 
 For each finding, cite the relevant requirement or scope boundary.
 
@@ -111,7 +125,7 @@ For each defect, state the expected behavior, what actually happened, and why. I
 
 After independently assessing the current commit, compare the relevant recorded opinions and their commits. For a guarantee an earlier recorded opinion found broken, name that opinion's commit and state what the evidence supports: an incomplete correction, an earlier omission, a new regression, or a changed requirement.
 
-When assigned the overall assessment, read the opinions referenced in your Review Context and check what has changed since each reviewed commit. Independently judge how the improvements work together: whether they solve the user's original problem, cross-goal conflicts or omissions, end-to-end results, overall risk and important evidence gaps.
+When assigned the Overall Review, read the opinions referenced in your Review Context and check what has changed since each reviewed commit. Independently judge how the improvements work together: whether they solve the user's original problem, cross-goal conflicts or omissions, end-to-end results, overall risk and important evidence gaps.
 
 ## Output
 
@@ -122,7 +136,7 @@ Write one JSON object matching the generated Review opinion schema below to the 
 **change**
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"targets":{"minItems":1,"type":"array","items":{"type":"object","properties":{"target":{"type":"string","pattern":"\\S"},"completeness":{"type":"string","pattern":"\\S"},"correctness":{"type":"string","pattern":"\\S"},"coherence":{"type":"string","pattern":"\\S"},"risk":{"type":"string","pattern":"\\S"},"evidence":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"},"notes":{"type":"string","pattern":"\\S"}},"required":["target","completeness","correctness","coherence","risk","evidence","recommendation"],"additionalProperties":false}},"overall":{"type":"object","properties":{"assessment":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"}},"required":["assessment","recommendation"],"additionalProperties":false}},"required":["targets","overall"],"additionalProperties":false}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"targets":{"minItems":1,"type":"array","items":{"type":"object","properties":{"target":{"type":"string","pattern":"\\S"},"completeness":{"type":"string","pattern":"\\S"},"correctness":{"type":"string","pattern":"\\S"},"coherence":{"type":"string","pattern":"\\S"},"risk":{"type":"string","pattern":"\\S"},"evidence":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"},"notes":{"type":"string","pattern":"\\S"}},"required":["target","completeness","correctness","coherence","risk","evidence","recommendation"],"additionalProperties":false}},"overall":{"type":"object","properties":{"conclusion":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"}},"required":["conclusion","recommendation"],"additionalProperties":false}},"required":["targets","overall"],"additionalProperties":false}
 ```
 
 **group or early-partial**
@@ -134,11 +148,11 @@ Write one JSON object matching the generated Review opinion schema below to the 
 **overall**
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"overall":{"type":"object","properties":{"assessment":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"}},"required":["assessment","recommendation"],"additionalProperties":false}},"required":["overall"],"additionalProperties":false}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"overall":{"type":"object","properties":{"conclusion":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"}},"required":["conclusion","recommendation"],"additionalProperties":false}},"required":["overall"],"additionalProperties":false}
 ```
 
-**reassessment**
+**follow-up**
 
 ```json
-{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"reassessment":{"type":"object","properties":{"assessment":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"},"subject":{"type":"string","pattern":"\\S"}},"required":["assessment","recommendation","subject"],"additionalProperties":false}},"required":["reassessment"],"additionalProperties":false}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"followUp":{"type":"object","properties":{"conclusion":{"type":"string","pattern":"\\S"},"recommendation":{"type":"string","pattern":"\\S"},"subject":{"type":"string","pattern":"\\S"}},"required":["conclusion","recommendation","subject"],"additionalProperties":false}},"required":["followUp"],"additionalProperties":false}
 ```

@@ -238,7 +238,7 @@ async function candidateStatus(candidate: string, history: CandidateStatus['hist
     const file = path.posix.join(XIRANG_DIR_NAME, 'candidate', 'candidate.yaml');
     try {
       const value = readFileYaml(source, file)?.baseline;
-      // Project only baseline scalars; validation of the full document belongs to candidate validate.
+      // Project only baseline scalars; validation of the full document belongs to candidate check.
       if (value != null) {
         if (typeof value.kind !== 'string' || (value.reference != null && typeof value.reference !== 'string')) {
           throw new Error('Expected a baseline kind and a string or null reference.');

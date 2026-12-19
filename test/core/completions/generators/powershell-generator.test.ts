@@ -59,7 +59,7 @@ describe('PowerShellGenerator', () => {
 					flags: [],
 				},
 				{
-					name: 'validate',
+					name: 'check',
 					description: 'Validate Element Contracts',
 					flags: [],
 				},
@@ -74,7 +74,7 @@ describe('PowerShellGenerator', () => {
 
 			expect(script).toContain('"init"');
 			expect(script).toContain('Initialize Xirang');
-			expect(script).toContain('"validate"');
+			expect(script).toContain('"check"');
 			expect(script).toContain('Validate Element Contracts');
 			expect(script).toContain('"show"');
 			expect(script).toContain('Show a contract');
@@ -97,7 +97,7 @@ describe('PowerShellGenerator', () => {
 		it('should handle commands with flags without short options', () => {
 			const commands: CommandDefinition[] = [
 				{
-					name: 'validate',
+					name: 'check',
 					description: 'Validate Element Contracts',
 					flags: [
 						{
@@ -146,7 +146,7 @@ describe('PowerShellGenerator', () => {
 		it('should handle boolean flags vs value-taking flags', () => {
 			const commands: CommandDefinition[] = [
 				{
-					name: 'validate',
+					name: 'check',
 					description: 'Validate Element Contracts',
 					flags: [
 						{
@@ -173,7 +173,7 @@ describe('PowerShellGenerator', () => {
 		it('should handle flags with enum values', () => {
 			const commands: CommandDefinition[] = [
 				{
-					name: 'validate',
+					name: 'check',
 					description: 'Validate Element Contracts',
 					flags: [
 						{
@@ -416,7 +416,7 @@ describe('PowerShellGenerator', () => {
 					flags: [],
 					subcommands: [
 						{
-							name: 'validate',
+							name: 'check',
 							description: 'Validate a contract',
 							acceptsPositional: true,
 							positionalType: 'contract-id',
@@ -438,7 +438,7 @@ describe('PowerShellGenerator', () => {
 			const script = generator.generate(commands);
 
 			expect(script).toContain('"contract"');
-			expect(script).toContain('"validate"');
+			expect(script).toContain('"check"');
 			expect(script).toContain('--strict');
 			expect(script).toContain('--json');
 			expect(script).toContain('Get-OPSXContracts');

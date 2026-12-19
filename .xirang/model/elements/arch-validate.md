@@ -3,15 +3,15 @@ entity: element-declaration
 identity: arch-validate
 kind: capability-specification
 parent: deterministic-operations
-title: Arch Validate
-definition: Arch Validate 是对当前正式模型或活动 Change 的期望模型进行只读记法与语义校验的命令。它判定完整模型是否有效，不承担任务进度判断或模型写回。
+title: Arch Check
+definition: Arch Check 是对当前正式模型或活动 Change 的期望模型进行只读记法与语义校验的命令。它判定完整模型是否有效，不承担任务进度判断或模型写回。
 ---
 
 ## Specification
 
 ### Section: Scope and Non-goals
 
-`arch validate` SHALL 只读检查正式模型或指定活动 Change 的完整目标模型，不应用差量，不生成持久输出，不承担任务校验。
+`arch check` SHALL 只读检查正式模型或指定活动 Change 的完整目标模型，不应用差量，不生成持久输出，不承担任务校验。
 
 ### Section: Business Logic
 
@@ -30,21 +30,21 @@ definition: Arch Validate 是对当前正式模型或活动 Change 的期望模�
 #### Acceptance Case: 验证语法正确的模型
 
 - 模型四分区语法正确
-- 运行 `xirang arch validate`
+- 运行 `xirang arch check`
 - 成功且无问题时默认两条流为空，JSON 返回 `success: true` 与 `data: {scope: {model: "formal"}, valid: true, counts: {errors: 0, warnings: 0}}`
 - 退出码 SHALL 为 0
 
 #### Acceptance Case: 验证失败时显示错误
 
 - 模型语法错误
-- 运行 `xirang arch validate`
+- 运行 `xirang arch check`
 - 默认在 stderr 显示具体错误，JSON 对象的 success 为 false，diagnostics 给出原因和下一步
 - 退出码 SHALL 为非零
 
 #### Acceptance Case: 检查 precedes cycle
 
 - 模型包含 precedes cycle: A → B → C → A
-- 运行 `xirang arch validate`
+- 运行 `xirang arch check`
 - SHALL 检测到 cycle
 - SHALL 输出错误 "Precedes cycle detected: A → B → C → A"
 - precedes relations MUST 形成 DAG
@@ -62,9 +62,9 @@ definition: Arch Validate 是对当前正式模型或活动 Change 的期望模�
 #### Acceptance Case: 校验有效的 Change 目标
 
 - change 包含四分区 Semantic Delta
-- 运行 `xirang arch validate --change sample`
+- 运行 `xirang arch check --change sample`
 - SHALL 验证 operations、identity preconditions、完整 target payloads、containment、Metamodel、relationships 与 strict removals
-- validation 成功时 exit code SHALL 为 0
+- 校验成功时 exit code SHALL 为 0
 
 #### Acceptance Case: 无效的空操作块
 
@@ -77,7 +77,7 @@ definition: Arch Validate 是对当前正式模型或活动 Change 的期望模�
 
 #### Acceptance Case: Formal snapshot 不被修改
 
-- 执行任意 `arch validate --change sample`
+- 执行任意 `arch check --change sample`
 - command SHALL NOT 写入 Formal model、Contracts 或 change artifacts
 
 #### Acceptance Case: Raw extend delta 被拒绝
@@ -88,8 +88,8 @@ definition: Arch Validate 是对当前正式模型或活动 Change 的期望模�
 
 #### Acceptance Case: 仅接受活动 Change 选择目标
 
-`arch validate --delta anything.c4 --json` 非零退出，返回一个带诊断的失败对象，不读取该路径或写入模型。
+`arch check --delta anything.c4 --json` 非零退出，返回一个带诊断的失败对象，不读取该路径或写入模型。
 
 #### Acceptance Case: 不存在的 Change
 
-运行 `xirang arch validate --change nochange --json`，或以已归档 Change 名运行。非零退出，诊断为 `UNKNOWN_CHANGE` 并列出可用 Change，不返回 `valid: true`。
+运行 `xirang arch check --change nochange --json`，或以已归档 Change 名运行。非零退出，诊断为 `UNKNOWN_CHANGE` 并列出可用 Change，不返回 `valid: true`。

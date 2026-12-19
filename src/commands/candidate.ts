@@ -102,8 +102,8 @@ export function registerCandidateCommand(program: Command): void {
     });
 
   candidate
-    .command('validate')
-    .description('Validate the complete Candidate and compute its review digest')
+    .command('check')
+    .description('Check the complete Candidate and compute its review digest')
     .option('--json', 'Output structured JSON')
     .option('--details', 'Include comparison and inventory')
     .action(async (options: { json?: boolean; details?: boolean }) => {

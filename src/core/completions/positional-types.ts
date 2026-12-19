@@ -6,13 +6,13 @@ import type { CommandDefinition } from './types.js';
  * This map supplements Commander.js introspection with completion semantics
  * that cannot be derived from the command tree structure alone.
  *
- * Format: dot-notation path (e.g., 'validate', 'quality.review')
+ * Format: dot-notation path (e.g., 'check', 'quality.review')
  */
 export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['positionalType']>> = {
   // Top-level commands
   'setup': 'path',
   'update': 'path',
-  'validate': 'change-or-contract-id',
+  'check': 'change-or-contract-id',
   'expected': 'change-id',
   'show': 'change-id',
   'archive': 'archive-change-id',
@@ -33,7 +33,7 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'record.show': 'text',
   'record.repair': 'text',
   'record.status': 'text',
-  'record.validate': 'text',
+  'record.check': 'text',
   'record.update': 'text',
   'record.rename': 'text',
   'record.bind': 'text',

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 
-export const QUALITY_SCHEMA_VERSION = 7;
+export const QUALITY_SCHEMA_VERSION = 8;
 export const text = z.string().regex(/\S/, 'Expected non-empty text.');
 export const assignmentId = z.int().positive();
 export const commitId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
@@ -25,7 +25,7 @@ export const reviewAssignment = z.discriminatedUnion('reviewKind', [
     full.extend({ scope: z.literal('overall'), references }),
   ]),
   review.extend({ reviewKind: z.literal('early-partial'), goals: implementationGoalIds }),
-  review.extend({ reviewKind: z.literal('reassessment'), subject: text, basis: text }),
+  review.extend({ reviewKind: z.literal('follow-up'), subject: text, basis: text }),
 ]);
 export const optAssignment = z.strictObject({ readOnly: z.boolean(), scope: text.optional(), constraints: text.optional() });
 export const assignments = { review: reviewAssignment, opt: optAssignment };
@@ -44,12 +44,12 @@ const targets = z.array(z.strictObject({
   target: text, completeness: text, correctness: text, coherence: text, risk: text,
   evidence: text, recommendation: text, notes: text.optional(),
 })).min(1);
-const overall = z.strictObject({ assessment: text, recommendation: text });
+const overall = z.strictObject({ conclusion: text, recommendation: text });
 export const reviewOpinions = {
   change: z.strictObject({ targets, overall }),
   group: z.strictObject({ targets }),
   overall: z.strictObject({ overall }),
-  reassessment: z.strictObject({ reassessment: overall.extend({ subject: text }) }),
+  'follow-up': z.strictObject({ followUp: overall.extend({ subject: text }) }),
 };
 export const optOpinions = {
   improve: z.strictObject({
@@ -62,7 +62,7 @@ export const reviewerOpinionSchema = z.union(Object.values(reviewOpinions));
 export const optOpinionSchema = z.union(Object.values(optOpinions));
 export function reviewDelivery(assignment: ReviewAssignment) {
   if (assignment.reviewKind === 'full') return reviewOpinions[assignment.scope];
-  return assignment.reviewKind === 'early-partial' ? reviewOpinions.group : reviewOpinions.reassessment;
+  return assignment.reviewKind === 'early-partial' ? reviewOpinions.group : reviewOpinions['follow-up'];
 }
 export function optDelivery(assignment: OptContext['assignment']) {
   return assignment.readOnly ? optOpinions.inspect : optOpinions.improve;

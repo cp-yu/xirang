@@ -18,7 +18,7 @@ export async function removeTempDir(root: string): Promise<void> {
 
 export async function writeBaselineFixture(root: string, dir: string) {
   await fs.writeFile(path.join(dir, '.quality.json'), JSON.stringify({
-    schemaVersion: 7, changeId: path.basename(dir), baseline: { checkoutRoot: root, branchName: 'main', baseCommit: 'a'.repeat(40) },
+    schemaVersion: 8, changeId: path.basename(dir), baseline: { checkoutRoot: root, branchName: 'main', baseCommit: 'a'.repeat(40) },
     reviews: [], opt: null,
   }));
 }

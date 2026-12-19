@@ -172,7 +172,7 @@ Semantic Model Build SHALL 依次编写 Metamodel、Element Declarations 与 hie
 - **中间层尚不完整**
 
   - required Contracts 尚未在 Declaration 层之后写入
-  - Build 不对故意不完整的中间状态要求完整 candidate validate
+  - Build 不对故意不完整的中间状态要求完整 candidate check
 
 ### Section: 按独立演进边界编写 Sections
 
@@ -194,7 +194,7 @@ Element Contract 中只复述 Declaration Definition 或 sibling Sections 语义
 
 ### Section: 确定性校验后执行独立语义审查
 
-完整 Candidate 通过 `candidate validate` 后，Semantic Model Build SHALL 启动一个新的 read-only clean-context 通用 subagent，要求其自行读取 `candidate.yaml`、`build.md`、四分区、权威来源、必要证据与 validation 结果并审查授权完整性和语义正确性；审查范围包括按机制划分的 Section 边界，以及规则正文不插例、Acceptance Case 仅在验收区且具有信息增量且与 Contract 其余承诺一致。这两项判据只适用于本次 Build 新写或修改的 Contract；与正式模型一致、原样沿用的 Contract 不因这两项单独构成阻塞问题。
+完整 Candidate 通过 `candidate check` 后，Semantic Model Build SHALL 启动一个新的 read-only clean-context 通用 subagent，要求其自行读取 `candidate.yaml`、`build.md`、四分区、权威来源、必要证据与 validation 结果并审查授权完整性和语义正确性；审查范围包括按机制划分的 Section 边界，以及规则正文不插例、Acceptance Case 仅在验收区且具有信息增量且与 Contract 其余承诺一致。这两项判据只适用于本次 Build 新写或修改的 Contract；与正式模型一致、原样沿用的 Contract 不因这两项单独构成阻塞问题。
 
 - **Candidate 结构有效**
 
@@ -236,7 +236,7 @@ Candidate semantic review SHALL 只以 `BLOCKER` 或 `HIGH` findings 判定 FAIL
 
 ### Section: Promotion 后验证 Build 后置条件
 
-Promotion 成功后，Semantic Model Build SHALL 依次确认 Candidate inactive、正式模型通过 `arch validate`，且可读内容与已确认目标一致，才报告 Build 完成。
+Promotion 成功后，Semantic Model Build SHALL 依次确认 Candidate inactive、正式模型通过 `arch check`，且可读内容与已确认目标一致，才报告 Build 完成。
 
 - **Post-promotion Validation 有 Warning**
 

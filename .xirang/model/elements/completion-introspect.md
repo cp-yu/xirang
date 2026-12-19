@@ -46,7 +46,7 @@ definition: Completion Introspect 定义从 Commander.js 命令树运行时反�
 
 - **提取位置参数**
 
-  - 命令通过 `.command('validate [item-name]')` 声明位置参数
+  - 命令通过 `.command('check [item-name]')` 声明位置参数
   - `acceptsPositional` SHALL 为 `true`
 
 - **排除 hidden 命令**

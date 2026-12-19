@@ -96,7 +96,7 @@ describe('Contract validation and source locations', () => {
     const repair = { templatePath: expect.any(String) };
     expect(compiled.diagnostics.find(issue => issue.code === code)).toMatchObject({ line: lineOf(delta), repair });
     for (const args of [['inventory', '--type', 'contract'], ['--contracts']]) {
-      const result = await runCLI(['validate', ...args, '--json'], { cwd: project });
+      const result = await runCLI(['check', ...args, '--json'], { cwd: project });
       expect(result.exitCode).toBe(1);
       const issues = JSON.parse(result.stdout).diagnostics;
       expect(issues.find((item: { code: string }) => item.code === code)).toMatchObject({ scope: { line: lineOf(source) }, repair });
@@ -107,7 +107,7 @@ describe('Contract validation and source locations', () => {
     const excerpt = '  ### Section: Business Logic\r\n#### Detail\r\nActual rule.';
     const body = contract + '\n' + excerpt + '\r\n\r\n#### Acceptance Case: Example\r\nUnrelated case.';
     const project = await createProject(body);
-    const result = await runCLI(['validate', 'inventory', '--type', 'contract', '--json'], { cwd: project });
+    const result = await runCLI(['check', 'inventory', '--type', 'contract', '--json'], { cwd: project });
     const line = files(body)[3][1].split('\n').findIndex(line => line.startsWith('  ### Section:')) + 1;
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
       scope: expect.objectContaining({ line }), code: 'SECTION_NO_NORMATIVE_KEYWORD',
@@ -154,7 +154,7 @@ describe('Contract validation and source locations', () => {
     const units = files(body);
     expect(validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))).toEqual([]);
     const project = await createProject(body);
-    for (const args of [['arch', 'validate'], ['validate', 'inventory', '--type', 'contract'], ['validate', '--contracts']]) {
+    for (const args of [['arch', 'check'], ['check', 'inventory', '--type', 'contract'], ['check', '--contracts']]) {
       expect(await runCLI(args, { cwd: project })).toMatchObject({ exitCode: 0, stderr: '' });
     }
     const query = await runCLI(['arch', 'query', 'inventory', '--contract', '--json'], { cwd: project });

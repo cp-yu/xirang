@@ -23,7 +23,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 无子命令的 `xirang config` SHALL 展示配置路径、全部受支持字段、用途、默认值、合法值或示例及作用范围；未初始化也可查看，不创建文件。说明与 YAML 来自同一字段定义，可使用英文。顶层 help 与 config --help SHALL 区分 config、config project、config check 和全局管理命令。
 
-`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 proseLanguage、context、decomposition、reassessment、optReassessment、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
+`config project` SHALL 读取当前磁盘并返回共享归一化数据，完整查询包含适用的 proseLanguage、context、decomposition、correctionReview、optimizationReview、architecture、extensions、hooks、git。可重复 --select 按点路径选择并保留原嵌套结构；hook 点名中的点号作为点名的一部分匹配（如 `hooks.apply.self-review.before`）。合法未配置可选字段省略，无字段时返回 {}。不提供 `--artifact` 选项。
 
 只选核心字段时 SHALL 不读取扩展声明。完整查询和扩展字段选择保留有效的核心字段选择规则，仅将唯一确认的扩展作为扩展值来源，不读取知识正文。选择扩展字段时将点路径首段与该扩展的完整名称精确匹配。仅指定名称时选择扩展根，其余各段定位该扩展的字段。
 
@@ -31,13 +31,13 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 文本以紧凑 YAML-like 表达，JSON 的 `data` 只承载所请求数据；context/hooks 原文、换行及特殊字符在解码后相同，不附 prompt fragments、compiledLines 或重复静态指导。git 保持 isolation、merge.strategy、branch.deleteAfterArchive、commitGuide 结构，语言、背景、制品规则和操作配置遵守共享消费范围。
 
-`config project --read <字段>` SHALL 只支持 decomposition、reassessment、optReassessment 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition、reassessment 与 optReassessment：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
+`config project --read <字段>` SHALL 只支持 decomposition、correctionReview、optimizationReview 与 git.commitGuide，单独使用。git.commitGuide 已配置且可读时，第一行输出 `# git.commitGuide: <路径>`，随后输出该文件全文；未配置时输出为空；所指文件不存在或不可读时 stderr 告警、stdout 为空，均退出 0。decomposition、correctionReview 与 optimizationReview：解析有效路径后，第一行输出 `# <字段>: <路径>`，随后输出该文件全文，退出 0；文件不存在或不可读时非零退出，诊断给出路径与来源字段，并写明 Agent 须告知用户、停止依赖它的工作且不改用其他指导；值不含路径分隔符时诊断另提示该字段不再接受裸名称、需改用路径；字段未配置而默认文件缺失时提示运行 `xirang update` 恢复。`--select` 仍只返回路径值。
 
-配置说明与模板 SHALL 给出 `reassessment` 与 `optReassessment` 的各自作用范围和默认路径，说明可复制相应默认文件、修改后以绝对路径或项目根相对路径选用。两者分别决定何时需要独立复审，可要求所有修正或所有保留的优化接受复审。两者均不配置协议格式。
+配置说明与模板 SHALL 给出 `correctionReview` 与 `optimizationReview` 的各自作用范围和默认路径，说明可复制相应默认文件、修改后以绝对路径或项目根相对路径选用。两者分别决定何时需要独立复审，可要求所有修正或所有保留的优化接受复审。两者均不配置协议格式。
 
 `config check` SHALL 汇总所有可独立检查的问题，包括重复身份及各引用位置；两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。
 
-`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、reassessment 与 optReassessment 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
+`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、correctionReview 与 optimizationReview 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
 check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`valid` 或 `invalid` 及错误与警告数，以及未采用的配置文件；JSON 的 `data` 含 `file: {path, present, unusedFiles}`、`valid`、`checkable` 与 `fields`，每个字段只在 `fields` 中出现一次，不另附与之重复的有效值映射或与诊断重复的警告列表；文本不使用 YAML 锚点或别名。字段来源 `source` 取 `explicit`、`default`、`absent`、`fallback`、`ignored`，或以 `alias:<旧字段名>` 表示该值来自旧字段名。YAML 无法解析时 `fields` 为空列表且 `checkable` 为 false，不列出伪造的缺失字段。`.xirang/` 存在但缺少项目配置文件时报 `CONFIG_FILE_MISSING`，不暴露底层文件系统错误。同一配置问题在 `config project` 与 `config check` 中使用同一诊断 code，`level` 按对该命令的影响确定。
 
@@ -63,6 +63,8 @@ check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`val
 
 hooks SHALL 可通过既有 --select 点路径查询，例如 config project --select hooks.explore.before --json 保留嵌套结构并只交付该点内容；--select hooks 返回有效映射。config 说明、注释示例与 check 使用 hook 表的同一组点定义，说明各点时机、空值以及内部角色只取得自身点；Agent 读取某点合并后的内容使用 `xirang hooks --read <point>`。
 
+复审指导的查询和读取 SHALL 将[不兼容旧键](element:project-config-loading)的诊断关联到对应的新键。指定旧键作为选择或读取参数时仍按不支持的字段处理。存在对应旧配置时，读取该项指导失败，不输出默认文件正文。
+
 ### Section: Edge Cases and Exception Handling
 
 命令 SHALL 按以下边界给出具体诊断，并保持只读操作及失败写入的文件不变。
@@ -71,11 +73,11 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 |---|---|
 | 扩展名重复 | check 退出 1 并继续独立检查；project 完整投影省略冲突的扩展值，显式选择无有效归属的扩展路径按非法选择处理；核心字段不受影响 |
 | check 未初始化、配置缺失/不可读、YAML 失败、无扩展归属的普通未知顶层字段、未知嵌套字段/hook 点名、非法值、引用缺失/不可读、已启用扩展无效 | 报检查位置、原因和修正建议，退出 1；存在回退时说明真实回退，未知名提示可能拼写错误，其余独立检查继续 |
-| check 发现不兼容历史键 | 退出 1，不自动改写；不要求配置版本 |
+| check 发现不兼容历史键 | 退出 1，不自动改写；不要求配置版本；按[项目配置](element:project-config-loading)报告旧复审键对应的新键 |
 | check 仅有明确忽略名单中的输入 | 逐项警告并建议删除，退出 0，不作为有效值 |
 | 可选字段未填写 | 正常默认或无附加要求，无错误时退出 0 |
 | project 的 --select 路径非法，或使用已移除的 --artifact | 非零退出并给出诊断；合法但未配置字段仍是有效空查询 |
-| project 的 --read 字段不是 decomposition、reassessment、optReassessment 或 git.commitGuide | 非零退出并列出支持的字段 |
+| project 的 --read 字段不是 decomposition、correctionReview、optimizationReview 或 git.commitGuide | 非零退出并列出支持的字段 |
 | --read 所指分解或复审文件不存在或不可读 | 非零退出；诊断含路径、来源字段及“告知用户、停止依赖它的工作、不改用其他指导”的要求；默认文件缺失时提示运行 `xirang update` |
 | get 请求不存在的键 | 退出 1，默认 stdout 为空，诊断区分非法键与未设置的合法键并定位键；JSON 返回失败与诊断 |
 | set 未允许的未知键或非法值 | 错误退出 1，不写文件，诊断使用注册表 code 且消息不带 `Error:` 前缀；featureFlags 的值须为布尔 |
@@ -154,7 +156,7 @@ decomposition 未配置且默认文件存在：`config project --read decomposit
 
 #### Acceptance Case: 分别读取复审指导
 
-未配置两项覆盖时，`config project --read reassessment` 首行为 `# reassessment: .xirang/references/quality/reassessment.md`，随后为该文件全文。`--read optReassessment` 单独返回 `# optReassessment: .xirang/references/quality/opt-reassessment.md` 及对应全文。两项分别与 `--select` 或 `--json` 混用均拒绝。
+未配置两项覆盖时，`config project --read correctionReview` 首行为 `# correctionReview: .xirang/references/quality/review-after-corrections.md`，随后为该文件全文。`--read optimizationReview` 单独返回 `# optimizationReview: .xirang/references/quality/review-after-optimization.md` 及对应全文。两项分别与 `--select` 或 `--json` 混用均拒绝。
 
 #### Acceptance Case: 不可读不代用
 
@@ -183,3 +185,7 @@ decomposition 未配置且默认文件存在：`config project --read decomposit
 #### Acceptance Case: 检查结论前置且不重复
 
 同一配置运行 `config check --json`：`data.valid` 为 false，`git.isolation` 只在 `fields` 中出现一次，`source` 为 `fallback`；不含与 `fields` 重复的有效值映射或与诊断重复的警告列表。YAML 无法解析时 `fields` 为 [] 且 `checkable` 为 false。
+
+#### Acceptance Case: 旧键不能导致读取默认策略
+
+配置中只有 `optReassessment: rules/opt.md` 时，`config project --read optimizationReview` 非零退出，指明旧键和新键，不输出默认策略；`config check` 报错。即使又写入 `optimizationReview`，旧键仍须处理。以旧名调用 `--select` 或 `--read` 均失败。

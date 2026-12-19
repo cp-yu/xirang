@@ -118,7 +118,8 @@ describe('quality public CLI', () => {
   });
 
   it.each([['{bad', 'MALFORMED_QUALITY_RECORD'], ['{"schemaVersion":6}', 'UNSUPPORTED_QUALITY_VERSION'],
-    ['{"schemaVersion":7}', 'INVALID_QUALITY_RECORD']])('protects unsupported and malformed history (%s)', async (data, code) => {
+    [JSON.stringify({ schemaVersion: 7, changeId: 'c1', baseline: { checkoutRoot: '/project', branchName: 'main', baseCommit: 'a'.repeat(40) }, reviews: [], opt: null }), 'UNSUPPORTED_QUALITY_VERSION'],
+    ['{"schemaVersion":8}', 'INVALID_QUALITY_RECORD']])('protects unsupported and malformed history (%s)', async (data, code) => {
     await fs.writeFile(file(), data);
     for (const args of [['baseline', 'c1'], ['status', 'c1'], ['review', 'c1', '--assignment', '1'], ['opt', 'c1', '--assignment', '2']]) {
       const result = await cli(...args);

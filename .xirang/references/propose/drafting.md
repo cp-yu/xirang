@@ -36,11 +36,11 @@ Before writing each affected artifact, read the corresponding file: Definition f
 - `.xirang/references/artifacts/semantic-delta.md`
 - `.xirang/references/artifacts/tasks.md`
 
-Use status for dependencies and existing output paths. Keep static guidance, current configuration and target content separate. Write `proposal.md` and `design.md` first. Preserve the verification strategy in `design.md`, including one-time checks and the reasons for retiring obsolete tests.
+Use status for dependencies and existing output paths. Keep static guidance, current configuration and target content separate. Write `proposal.md` and `design.md` first.
 
 7. Once `proposal.md` and `design.md` are complete, use the impact analysis to write the Semantic Delta. The Delta may be empty. Reuse existing identities. For changed or removed Sections, check the Formal text. Use the confirmed design for new target content.
 
-8. Validate the Expected Semantic Model with `xirang arch validate --change "<name>"` and fix all errors before continuing. Then write `tasks.md`. Reflect the relevant verification directions in each implementation goal's `Verify:` field.
+8. Check the Expected Semantic Model with `xirang arch check --change "<name>"` and fix all errors before continuing. Then write `tasks.md`. Use each implementation goal's `Verify:` field to point to applicable acceptance criteria and required evidence.
 
 9. Check each Change Plan artifact against its Definition and Template.
 

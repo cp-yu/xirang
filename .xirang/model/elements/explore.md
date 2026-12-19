@@ -48,7 +48,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 ### Section: 分段确认复杂变更设计
 
-对复杂变更，Explore SHALL 分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、testing 与 risks。
+对复杂变更，Explore SHALL 分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、验收标准与风险。
 
 - **变更跨越多个设计维度**
 
@@ -57,7 +57,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 ### Section: 确认窄变更最低设计集
 
-独立探索窄变更时，Explore SHALL 至少确认 problem、impact scope、approach 与 verification method。
+独立探索窄变更时，Explore SHALL 至少确认 问题、影响范围、方案与验收标准，包括如何判定目标达成。
 
 - **变更范围有限**
 

@@ -10,7 +10,7 @@ describe('reviewer subagent template', () => {
     expect(prompt).toContain('model/context.md');
     expect(prompt).toContain('.xirang/references/model/expected.md');
     expect(referenceDependencies?.map(file => file.path)).toContain('references/model/expected.md');
-    expect(prompt).toContain('testing/test-quality.md');
+    expect(prompt).toContain('implementation/coding.md');
     expect(prompt).not.toMatch(/arch query[^\n]*(--relations|--depth)/);
   });
 

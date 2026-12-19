@@ -62,7 +62,7 @@ Acceptance Cases 是宿主 Section 的内部结构，不独立携带修改语。
 
 - **审阅变化**
   - 审阅一个 active change
-  - Agent 与用户 MAY 使用 `xirang validate --change <name>` 查看 concise preview
+  - Agent 与用户 MAY 使用 `xirang check --change <name> --preview` 查看 concise preview
   - MAY 在 `xirang view` 选择该 active change 查看 Contract 与结构 diff
 
 - **Review projections 一致**
@@ -74,7 +74,7 @@ Acceptance Cases 是宿主 Section 的内部结构，不独立携带修改语。
 CLI 命名指导 SHALL 优先采用动作明确的顶层命令；具有内聚生命周期的持久资源可使用稳定名词命名空间，命名空间只聚合该资源的相关操作。
 
 - setup 表达工作区初始化动作。
-- candidate init/status/validate/promote 聚合 Candidate 生命周期。
+- candidate init/status/check/promote 聚合 Candidate 生命周期。
 - 未注册命令应报告不存在，不隐式转发到其他操作。
 
 ### Section: 模型演进中的目标表达

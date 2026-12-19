@@ -19,8 +19,6 @@ Build the project Xirang Semantic Model from user-authorized intent and evidence
 
 {{model-context-entry}}
 
-{{test-quality-entry}}
-
 {{semantic-authoring-entry}}
 
 {{decomposition-entry}}
@@ -43,7 +41,7 @@ At entry, read `.xirang/references/records/use.md`. Before writing or revising a
    - `xirang candidate init --from-path <path>`
 6. After initialization succeeds or active-Candidate continuation is confirmed, write `.xirang/candidate/build.md` with the authorized scope, authority order, current requirements, and explicit exclusions. Current user requirements have highest priority.
 
-On resume, determine the current phase first. Continue preparation here if needed; otherwise load only the applicable reference. After preparation, read `.xirang/references/build/authoring.md` to author the Candidate. If resuming validation and review, read `.xirang/references/build/review.md`. For promotion after user confirmation, read `.xirang/references/build/promotion.md`.
+On resume, determine the current phase first. Continue preparation here if needed; otherwise load only the applicable reference. After preparation, read `.xirang/references/build/authoring.md` to author the Candidate. If resuming checks and review, read `.xirang/references/build/review.md`. For promotion after user confirmation, read `.xirang/references/build/promotion.md`.
 
 ## Guardrails
 

@@ -23,7 +23,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 读取 SHALL 优先 `.xirang/config.yaml`，缺失时选用 `.xirang/config.yml`，不合并；Windows、macOS、Linux 通过平台路径解析定位。每次 CLI 查询读取当前磁盘内容。字段独立校验，合法值经共享管线归一化，消费者不重解 raw YAML。解析层 schema 可省略；有效值为非空合法字符串。
 
-新配置功能性默认值 SHALL 为 schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、reassessment、optReassessment、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值。不按版本转换或改写配置。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
+新配置功能性默认值 SHALL 为 schema: semantic-model、decomposition: .xirang/references/model/decomposition.md、architecture.outline.definitionDepth: 2、extensions: [git]、git.isolation: ask、git.merge.strategy: no-ff、git.branch.deleteAfterArchive: false。可选 context、hooks、correctionReview、optimizationReview、语言覆盖和 git.commitGuide 以注释示例介绍。setup 使用这些默认值。不按版本转换或改写配置。git.isolation 未配置时采用 ask，已有 worktree 等合法值保持。
 
 #### 只读配置校验
 
@@ -45,13 +45,13 @@ proseLanguage/context 作用于所有适用制品；hooks 内容只在其 hook �
 
 #### 指导与 Git 配置
 
-decomposition、reassessment 与 optReassessment SHALL 各为指向指导文件的非空路径，只接受绝对路径（含 Windows 盘符路径）或项目根相对路径，不接受内联文本；不含路径分隔符的值也按项目根相对路径解析，不再映射到 `.xirang/references/` 下的裸名称。单个字段缺失时使用该字段的默认文件：
+decomposition、correctionReview 与 optimizationReview SHALL 各为指向指导文件的非空路径，只接受绝对路径（含 Windows 盘符路径）或项目根相对路径，不接受内联文本；不含路径分隔符的值也按项目根相对路径解析，不再映射到 `.xirang/references/` 下的裸名称。单个字段缺失时使用该字段的默认文件：
 
 | 字段 | 默认路径 | 使用位置 |
 |---|---|---|
 | `decomposition` | `.xirang/references/model/decomposition.md` | 形成或重组层级 |
-| `reassessment` | `.xirang/references/quality/reassessment.md` | 主 Agent 判断整轮修正后的复审 |
-| `optReassessment` | `.xirang/references/quality/opt-reassessment.md` | 主 Agent 判断累计保留优化的复审 |
+| `correctionReview` | `.xirang/references/quality/review-after-corrections.md` | 主 Agent 判断整轮修正后的复审 |
+| `optimizationReview` | `.xirang/references/quality/review-after-optimization.md` | 主 Agent 判断累计保留优化的复审 |
 
 指导路径原样交付。项目根相对路径用 POSIX 记法；在当前平台按项目根及路径 API 定位。各自选择的文件完整替代该项默认指导，不合并其他项。加载不维护方法名单、不解释文件内容、不检查文件存在性；`config project --read <字段>` 与 check 检查所指文件存在且可读。
 
@@ -75,7 +75,7 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 | hooks 数组含非字符串或空字符串 | 告警并只保留有效非空字符串 |
 | hooks 含 hook 表之外的键 | 对每项告警并省略，不阻断其他合法点 |
 | extensions 不是列表或某项不是非空字符串 | 告警并省略该项，保留其他扩展 |
-| decomposition、reassessment 或 optReassessment 非字符串、空串，或项目根相对路径含反斜杠或 `..` 路径段 | 告警并省略，不回退默认文件；其他字段可用 |
+| decomposition、correctionReview 或 optimizationReview 非字符串、空串，或项目根相对路径含反斜杠或 `..` 路径段 | 告警并省略，不回退默认文件；其他字段可用 |
 | git.commitGuide 为空串或非字符串 | 告警并省略，按未配置处理 |
 | git.isolation 非法 | 告警并回退 ask |
 | merge.strategy 非法或 branch.deleteAfterArchive 非布尔 | 分别告警并回退 no-ff 或 false |
@@ -83,9 +83,11 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 | 不兼容的历史字段 | 格式错误，报告可定位的字段、原因和修复材料，不当作缺省；其他可独立检查字段仍校验 |
 | context 查询失败 | 报告失败，不声称已加载，也不阻断获取诊断或编辑指导 |
 
-加载 SHALL 忽略 profile、workflows、delivery、propose、optimization 及其子项；前三者给出可操作警告，propose 静默忽略。git.autoCommit、git.archive.commitMessage.convention、git.merge.commitMessage.convention、git.commitMessage.boundary、git.commitMessage.archive、git.commitMessage.merge 告警并省略，提示改用 git.commitGuide；stageRules、rules 与 apply.defaultIsolation 不作为忽略项或别名，按不兼容输入报错；configVersion 不是配置字段，按未知字段规则诊断，不解释其值；git.merge.messageFrom 不进入有效值。普通读取不改写磁盘，check 对明确忽略名单逐项警告并建议删除，仅有此类问题且其他配置合法时退出 0。
+加载 SHALL 忽略 profile、workflows、delivery、propose、optimization 及其子项；前三者给出可操作警告，propose 静默忽略。git.autoCommit、git.archive.commitMessage.convention、git.merge.commitMessage.convention、git.commitMessage.boundary、git.commitMessage.archive、git.commitMessage.merge 告警并省略，提示改用 git.commitGuide；stageRules、rules、apply.defaultIsolation、`reassessment` 与 `optReassessment` 不作为忽略项或别名，按不兼容输入报错；configVersion 不是配置字段，按未知字段规则诊断，不解释其值；git.merge.messageFrom 不进入有效值。普通读取不改写磁盘，check 对明确忽略名单逐项警告并建议删除，仅有此类问题且其他配置合法时退出 0。
 
 hooks SHALL 沿用字段独立校验：空数组合法且无附加义务。config check 将未知 hook 点或非法值按既有错误规则退出 1；不修改配置。
+
+`reassessment` 和 `optReassessment` 的诊断 SHALL 分别指明应改用 `correctionReview` 和 `optimizationReview`。即使已提供对应新键，旧键仍不兼容；不将旧值并入有效配置或把旧键误作缺省而提供相应的默认指导。保留其他独立字段及原配置文件。
 
 ### Section: Key Acceptance Cases
 
@@ -153,7 +155,7 @@ stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作�
 
 #### Acceptance Case: 缺省与独立覆盖
 
-项目只配置 `optReassessment: docs/opt review.md`。加载保留该路径，`reassessment` 仍为 `.xirang/references/quality/reassessment.md`。修改普通修正策略不改变优化后指导。
+项目只配置 `optimizationReview: docs/opt review.md`。加载保留该路径，`correctionReview` 仍为 `.xirang/references/quality/review-after-corrections.md`。修改普通修正策略不改变优化后指导。
 
 #### Acceptance Case: 两类复审路径跨平台
 
@@ -161,7 +163,7 @@ stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作�
 
 #### Acceptance Case: 读取与校验分离
 
-`reassessment: stricter` 解析为项目根下的 `stricter`。文件缺失时有效路径查询仍给出该值；检查与读取该指导报告不可用。损坏 YAML 不推断两项复审引用。
+`correctionReview: stricter` 解析为项目根下的 `stricter`。文件缺失时有效路径查询仍给出该值；检查与读取该指导报告不可用。损坏 YAML 不推断两项复审引用。
 
 #### Acceptance Case: 不兼容字段与可用值并存
 
@@ -170,3 +172,7 @@ stageRules.apply、rules.design、apply.defaultIsolation: worktree 不能当作�
 #### Acceptance Case: 非框架字段不产生指导路径
 
 项目存在 `reach: docs/custom.md`，且没有已启用的同名扩展。按普通非框架字段处理；有效配置中没有该指导项或默认路径，路径不参与框架指导校验。其他有效选项仍可用，读取不改写配置。
+
+#### Acceptance Case: 旧复审配置与独立设置
+
+项目有 `reassessment: rules/strict.md` 和 `optimizationReview: rules/opt.md`。报告前者不兼容并指向 `correctionReview`，不以默认修正指导替代用户的严格策略。保留优化指导路径。改用 `correctionReview` 并移除旧键后，两项分别按原指定路径解析。
