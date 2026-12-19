@@ -94,5 +94,8 @@
       }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not_performed",
+    "reason": "改动以删除旧结构与机械迁移为主，新增代码仅一个共用判定函数；完整 Review 未发现实现质量问题，额外优化预期收益低。"
+  }
 }
