@@ -106,8 +106,8 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 #### Acceptance Case: 所有 shell 暴露当前 commands
 
 - 为 Zsh、Bash、Fish 或 PowerShell 生成 completion
-- output SHALL 包含 `setup`
-- SHALL 包含 `candidate` 及其 `init`、`status`、`validate`、`promote` subcommands
+- output SHALL 包含 `setup`、`check`、`arch check` 和 `record check` 对应的命令层级
+- SHALL 包含 `candidate` 及其 `init`、`status`、`check`、`promote` subcommands
 - SHALL NOT 包含退役命令名
 - SHALL 包含每个 current command 的 flags 与 descriptions
 
@@ -120,9 +120,9 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 #### Acceptance Case: Candidate subcommand completion
 
 - 用户输入 `xirang candidate <TAB>`
-- shell SHALL 建议 `init`、`status`、`validate`、`promote`
+- shell SHALL 建议 `init`、`status`、`check`、`promote`
 - `init` SHALL complete its starting-point options
-- `validate` SHALL complete `--json`
+- `check` SHALL complete `--json`
 - `promote` SHALL complete `--digest`
 
 #### Acceptance Case: 普通 Change ID 与 Formal Element identity

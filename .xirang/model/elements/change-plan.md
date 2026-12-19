@@ -15,7 +15,7 @@ definition: Change Plan 是 Change 中承载本次演进意图、解决方案与
 
 ### Section: Design 记录决策与策略
 
-[Design](element:design-document) SHALL 说明解决方案、为何值得这样做、关键约束与如何核实每项改进及共同效果。
+[Design](element:design-document) SHALL 说明解决方案、为何值得这样做、关键约束和每项改进及共同效果的验收标准。
 
 ### Section: Tasks 安排待执行工作
 
