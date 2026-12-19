@@ -13,10 +13,7 @@ Reason through concrete business scenarios from the initial state to the outcome
 
 Where relevant, vary the initial conditions, timing, and order of events. Consider concurrent events and external failures. Look for conflicting rules and unresolved business decisions.
 
-Make clear which behaviors and observable outcomes are required, permitted, or prohibited. When multiple outcomes are possible, distinguish the flexibility allowed by the user's intent from business decisions that remain unresolved.
-
 ## Self-check
 
 1. Could the Contract as a whole permit behavior the user intends to prohibit, or prohibit behavior the user intends to allow?
 2. Are the expected outcomes clear for relevant edge cases and failures? Consider invalid inputs, extreme values, missing or exhausted resources, and security risks.
-3. What information does each Acceptance Case contribute to the Contract? Are its expected outcomes observable, grounded in the user's intent, and consistent with the rest of the Contract?
