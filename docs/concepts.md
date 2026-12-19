@@ -18,7 +18,7 @@ Xirang has one persisted Semantic Model in four partitions:
 
 LikeC4 is generated from the complete model into `.xirang/.cache-likec4/` for visualization only and is never a persistence authority. The four partitions together express the current authorized human intent. Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
 
-Every model contains one Project Root. Each element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Specification` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each element has at most one Contract.
+Every model contains one Project Root. Each element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Contract` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each element has at most one Contract.
 
 Organize business behavior around the rules that interact to produce an outcome. The CLI checks general Contract structure, not a prescribed set of business headings. Legacy `contractFormat` values are user metadata, not semantic properties. Changing only user metadata in a Delta does not change the model.
 
@@ -63,7 +63,7 @@ title: Login
 definition: Authenticates users and governs the lifetime of their sessions.
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 Login SHALL govern credential authentication and session expiry.
@@ -75,11 +75,9 @@ At 30 minutes of inactivity, the session SHALL expire and require re-authenticat
 ### Section: Edge Cases and Exception Handling
 Invalid credentials SHALL produce an error message and no token.
 
-### Section: Key Acceptance Cases
+### Section: Key Examples
 
-The implementation SHALL enforce the idle-time boundary.
-
-#### Acceptance Case: Idle timeout
+#### Session expires after idle timeout
 - GIVEN an authenticated session
 - WHEN 30 minutes pass without activity
 - THEN the session is invalidated
@@ -93,31 +91,24 @@ The implementation SHALL enforce the idle-time boundary.
 | `entity: element-declaration` | Frontmatter type marking this unit as an Element Declaration |
 | `identity` | Stable identity of the element that owns this Contract |
 | `kind` / `parent` | Element Kind and refinement parent of the Declaration |
-| `## Specification` | Element Contract body of the Element unit |
+| `## Contract` | Element Contract body of the Element unit |
 | `### Section:` | One independently evolvable mechanism or rule body with the commitments it implies; the unit a Semantic Delta addresses |
-| `#### Acceptance Case:` | A scenario for judging the implementation against a specified outcome, only in `Key Acceptance Cases` |
-| SHALL/MUST/SHOULD | RFC 2119 keywords indicating requirement strength |
 
 ### Why Structure Contracts This Way
 
 **Sections keep a mechanism together.** Express the conditions, behavior and guarantees in the form that best explains them: prose, tables, diagrams, formulas or state machines.
 
-**Rules and Acceptance Cases jointly define the commitment.** A concrete scenario can clarify a boundary that a general rule leaves open. Preserve confirmed conditions, inputs, actions and observable outcomes. Cases must be consistent with the rules; they need not repeat what the rules already make clear. Group them in `Key Acceptance Cases` and omit that Section when there are none.
-
-**RFC 2119 keywords** (SHALL, MUST, SHOULD, MAY) communicate intent:
-- **MUST/SHALL** — absolute requirement
-- **SHOULD** — recommended, but exceptions exist
-- **MAY** — optional
+**Rules and Examples jointly define the commitment.** An Example is an optional addition that clarifies a boundary a general rule leaves open. Examples are written together in the `Key Examples` Section; the headings inside it only organize the text, and the parser does not treat them as structure. How to choose and write Examples is covered by the authoring guidance Xirang gives Agents.
 
 ### What a Contract Is (and Is Not)
 
-An Element Contract is not an implementation plan. It is the `## Specification` body of its Element unit and may define observable behavior, parent guarantees, data shape, or another contract appropriate to the owning element kind.
+An Element Contract is not an implementation plan. It is the `## Contract` body of its Element unit and may define observable behavior, parent guarantees, data shape, or another contract appropriate to the owning element kind.
 
 Good Contract content:
 - Observable behavior users or downstream systems rely on
 - Inputs, outputs, and error conditions
 - External constraints (security, privacy, reliability, compatibility)
-- Acceptance cases that can be tested or explicitly validated
+- Examples that make boundaries concrete
 
 Ask whether a future maintainer could choose a different implementation without violating the user’s intent. If so, explain this Change’s approach and constraints in `design.md`. If the choice itself must endure, state that requirement in the Contract.
 

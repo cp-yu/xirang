@@ -25,10 +25,10 @@
 | Element Kind | 元素类型 | Kind（上下文明确时） | 单用的“类型”（指 Kind 时）、普通 Element | Metamodel 声明的 Element 种类，可定义其实例共享的语义 | frontmatter 字段 `kind` |
 | Relationship Kind | 关系类型 | Kind（上下文明确时） | 单用的“类型”（指 Kind 时） | Metamodel 声明的 Relationship 种类 | `relationships/<kind>.yaml` |
 | Element Declaration | 元素声明 | Declaration | Element Definition、Declaration Definition | 声明 Element 的 identity、Element Kind、概要与层级位置 | frontmatter；概要存于字段 `definition` |
-| Element Contract | 元素契约 | Contract | 合约、合同；用 Specification、承诺指称 Contract 本身 | Element 在一个模型状态中、其自身抽象层级上的完整规范性语义 | 现行标题 `## Specification`，将改为 `## Contract`；Kind 字段 `contract` |
+| Element Contract | 元素契约 | Contract | 合约、合同；用 Specification、承诺指称 Contract 本身 | Element 在一个模型状态中、其自身抽象层级上的完整规范性语义 | 标题 `## Contract`；Kind 字段 `contract` |
 | Section | 规范节 | — | Requirement（定义层级旧名）、大点、区、章节 | Element Contract 中可独立演进的规范条目，也是 Semantic Delta 作用于 Contract 的单位 | `### Section: <标题>` |
-| Example | 示例 | — | Acceptance Case、Scenario（定义层级旧名）、验收案例、验收场景、验收用例、单用的“案例”、用例 | 可选的补充内容：以具体条件、动作与结果证明或补足 Contract 中其他 Section 的规范，具有规范效力；不是每份 Contract 都必须提供。概念上对应 Specification by Example 中说明规则的关键示例 | 现行语法 `#### Acceptance Case: <名称>`，改名待实施 |
-| Key Examples | 关键示例 | — | Key Acceptance Cases、关键验收案例 | 承载 Examples 的 Section | 现行语法 `### Section: Key Acceptance Cases`，改名待实施 |
+| Example | 示例 | — | Acceptance Case、Scenario（定义层级旧名）、验收案例、验收场景、验收用例、单用的“案例”、用例 | 可选的补充内容：以具体条件、动作与结果证明或补足 Contract 中其他 Section 的规范，具有规范效力；不是每份 Contract 都必须提供。概念上对应 Specification by Example 中说明规则的关键示例 | 写作约定，解析器不识别 |
+| Key Examples | 关键示例 | — | Key Acceptance Cases、关键验收案例 | 承载 Examples 的 Section | 写作约定，解析器不识别 |
 | identity | 标识 | — | 身份、稳定身份（指 identity 时）；正文中的 elementId、element ID；未定义的 FQN | 引用语义对象的唯一依据，不由文件路径或语法位置决定 | frontmatter 字段 `identity` |
 | Relationship | 关系 | — | 联系、relation；edge（图呈现以外的场景） | Elements 之间显式、类型化的语义联系，identity 由 source、Relationship Kind 与 target 共同确定 | — |
 | View | 视图 | — | 视角（指 View 时） | Semantic Model 面向用户的呈现层，不引入规范性语义 | `views/` |
@@ -154,7 +154,7 @@
 | Definition Framing、Definition Framing Operations | 原 Explore 中先确认结构定义的阶段及其 CLI 操作，现已移除 |
 | Change Structural Definition | 原 Definition Framing 持久化的结构目标；CLI 遇到旧格式记录时报错，要求用户显式处理 |
 | Requirement、Scenario | 由 Section、Example 取代 |
-| Acceptance Case、Key Acceptance Cases | 由 Example、Key Examples 取代；语法与协议改名通过单独的 Change 实施，完成前现行语法保持不变 |
+| Acceptance Case、Key Acceptance Cases | 由 Example、Key Examples 取代 |
 | Change Closure | 由 Archive 取代 |
 | Guarantee check、Overall Assessment、Reassessment、Post-propose Validation | 由 Verification and Validation guidance、Overall Review、Follow-up Review、Propose Review 取代 |
 
@@ -166,8 +166,6 @@
 |---|---|---|
 | Section / Example | Requirement / Scenario | `xirang-definition.md` 定义层级第 4、5 层及正文 |
 | Example（示例），可选的补充内容 | Acceptance Case；“验收场景……是验收与验证的规范依据” | 元素 `acceptance-case` 的定义与 Contract |
-| `#### Example:`、`### Section: Key Examples` | `#### Acceptance Case:`（83 个模型文件、798 处）、`### Section: Key Acceptance Cases` | 模型语法；解析器 `src/core/parsers/section-text.ts`、序列化、校验、语义 diff；`guidance/` 写作指导；用户项目的现有模型 |
-| Example 相关协议名（待定） | JSON 字段 `acceptanceCases`、diff 类型 `acceptance-case`、元素 identity `acceptance-case` | `arch query`、`candidate` 输出；`src/core/semantic-diff.ts` |
 | Archive | Change Closure | `xirang-definition.md` 定义层级；元素 `change-closure` |
 | operation（操作类型） | 修改语 | `xirang-definition.md` §Semantic Delta、§Semantic Delta Entry |
 | identity（标识） | 稳定身份 | `xirang-definition.md` 多处 |
@@ -181,4 +179,3 @@
 | Agent workbench（Agent 工作台） | 工作面、Agent 工作面 | `xirang-definition.md` §Project and Tooling Configuration；模型元素多处 |
 | Agent tool（Agent 工具） | AI tool | CLI 帮助与提示文本 |
 | 第 5 节用词约定 | 交付（泛指提供，约 340 处）、失守（29 处）、批准（21 处）、审阅与审查混用 | 模型元素多处，按 T10、T11 修订 |
-| `## Contract` | `## Specification`（Contract 容器标题） | 模型语法、解析器、序列化与写作指导；用户项目的现有模型（直接切换，按诊断替换） |
