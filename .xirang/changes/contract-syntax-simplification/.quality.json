@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "16a0476d334f68d8acb3c13635869f4379d37fa8",
+    "branchName": "contract-syntax-simplification",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "contract-syntax-simplification",
+  "reviews": [],
+  "opt": null
+}
