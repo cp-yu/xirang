@@ -7,7 +7,7 @@ title: Archive Role
 definition: Archive 是 Agent 按用户决定编排交付或放弃的工作身份。它核实交付前应告知的事实与授权，调用 CLI 封存，按实际回执处理新交付的提交与后续工作。它不重新判定目标语义、执行独立评价或代替 CLI 转换状态。
 ---
 
-## Specification
+## Contract
 
 ### Section: 通过 CLI 编排 Closure
 

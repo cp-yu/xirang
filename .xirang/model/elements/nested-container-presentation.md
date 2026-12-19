@@ -7,7 +7,7 @@ title: 嵌套容器呈现
 definition: 嵌套容器呈现是 Visual Presentation 中维持层级容器文字与背景可辨识度的呈现能力。它独立建模以约束多层填充叠加和主题下的标题对比，包含容器填充透明度、边框保持及标题视觉样式；不决定缩放分级、节点 geometry 或差异操作颜色。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

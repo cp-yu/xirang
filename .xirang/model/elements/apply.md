@@ -7,7 +7,7 @@ title: Apply
 definition: Apply 是将获授权的 Change 落实为项目成果的活动。它结合项目现状实施约定方案，核实改进目标，组织独立评价、处理发现并判断完成。正式应用模型变化及封存属于 Change Closure。
 ---
 
-## Specification
+## Contract
 
 ### Section: 以 Expected Semantic Model 为目标
 

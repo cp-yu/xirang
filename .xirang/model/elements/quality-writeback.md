@@ -7,7 +7,7 @@ title: Quality Writeback
 definition: Quality Writeback 是每个 Change 的正式质量历史存储能力。它负责在单一受管记录中关联基线、委派、原始交付与提交，处理并发和重复写入。委派中的工作材料留在本地 Exchange，进度由任务记录。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

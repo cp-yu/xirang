@@ -8,18 +8,18 @@ export interface SectionBlock {
   body: { lines: string[]; ownedWhitespace: boolean[] };
 }
 
-export interface SpecificationSectionParts {
+export interface ContractSectionParts {
   headerIndex: number;
   endIndex: number;
   before: string;
-  headerLine: string; // empty when the Specification is absent
+  headerLine: string; // empty when the Contract container is absent
   preamble: string; // content between headerLine and the first Section block
   bodyBlocks: SectionBlock[]; // parsed Section blocks in order
   after: string;
   malformedSectionLines: number[];
 }
 
-const SPECIFICATION_HEADER = /^ {0,3}##[ \t]+Specification[ \t]*$/i;
+const CONTRACT_HEADER = /^ {0,3}##[ \t]+Contract[ \t]*$/i;
 const SECTION_HEADER = /^ {0,3}###[ \t]+Section:(.*)$/s;
 const SECTION_LIKE = /^ {0,3}###\s*Section:/;
 const REMOVED_BULLET_PREFIX = /^ {0,3}-[ \t]+`?###[ \t]+Section:/;
@@ -66,12 +66,12 @@ function makeSectionBlock(lines: string[], markdown: ReturnType<typeof readSecti
   };
 }
 
-function specificationLayout(content: string) {
+function contractLayout(content: string) {
   const lines = normalizeLineEndings(content).split('\n');
   const markdown = readSectionMarkdown(lines);
   const { headings } = markdown;
   const header = [...headings].find(([line, { depth, end }]) =>
-    depth === 2 && end === line && SPECIFICATION_HEADER.test(lines[line]))?.[0];
+    depth === 2 && end === line && CONTRACT_HEADER.test(lines[line]))?.[0];
   const sections: Array<{ name: string; start: number; end: number }> = [];
   const malformedSectionLines: number[] = [];
   const end = header === undefined ? lines.length : [...headings].find(([line, heading]) =>
@@ -94,8 +94,8 @@ function specificationLayout(content: string) {
   return { lines, markdown, header, sections, end, malformedSectionLines };
 }
 
-export function extractSpecificationSection(content: string): SpecificationSectionParts {
-  const { lines, markdown, header, sections, end, malformedSectionLines } = specificationLayout(content);
+export function extractContractSection(content: string): ContractSectionParts {
+  const { lines, markdown, header, sections, end, malformedSectionLines } = contractLayout(content);
   if (header === undefined) return { headerIndex: -1, endIndex: lines.length, before: content, headerLine: '', preamble: '', bodyBlocks: [], after: '', malformedSectionLines };
   return {
     headerIndex: header, endIndex: end,

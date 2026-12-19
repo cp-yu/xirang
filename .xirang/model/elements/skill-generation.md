@@ -7,7 +7,7 @@ title: 公共与阶段 Skill 交付
 definition: 公共与阶段 Skill 交付是息壤工作指导面向用户 Agent 的投影契约。它独立承载 common 与六个阶段的入口、内容分工、配置和语义读取、按需指导、阶段行为及合法 frontmatter；共享生成与同步由工作面整体负责，内部角色和专项 reference 的完整内容由各自交付能力承担。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

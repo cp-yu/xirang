@@ -12,7 +12,7 @@ import { readModelTree } from '../../src/core/model/parser.js';
 import { modelRoot } from '../../src/core/model/paths.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Existing behavior\nThe system SHALL keep behaving.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** it works';
+const CONTRACT = '## Contract\n\n### Section: Existing behavior\nThe system SHALL keep behaving.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** it works';
 
 const ADD_ELEMENT = '---\noperation: ADDED\nentity: element-declaration\nidentity: cap.added\nkind: capability\nparent: root\ntitle: Added\ndefinition: Added summary\n---\n\n'
   + '## ADDED Sections\n\n### Section: Added behavior\nThe system SHALL add behavior.\n\n'
@@ -72,7 +72,7 @@ describe('Semantic Model sync workflow', () => {
       .replace('definition:', 'original: *old\nicon: !!binary AQI=\ndefinition:'));
     await fs.writeFile(kind, '---\nentity: element-kind\nidentity: cap.existing\ncontract: optional\nparents: [project]\n'
       + 'contractFormat: business-specification\nowner: {teams: [a, b], primary: false}\nticket: 9007199254740993\n---\n');
-    const header = declaration.split('## Specification')[0];
+    const header = declaration.split('## Contract')[0];
     await writeChangeDelta(root, 'add', {
       'elements/modified.md': header.replace('entity:', 'operation: MODIFIED\nowner: team-b\nextra: true\nentity:').replace('Existing summary', 'Updated').replace('title: "Existing"', 'title: Renamed'),
       'metamodel/modified.md': '---\noperation: MODIFIED\nentity: element-kind\nidentity: cap.existing\ncontract: required\ncontractFormat: false\n---\n',
@@ -123,7 +123,7 @@ describe('Semantic Model sync workflow', () => {
     const file = path.join(modelRoot(root), 'elements', 'cap.existing.md');
     const before = (await fs.readFile(file, 'utf8')).replace('entity:', 'owner: first\nentity:');
     await fs.writeFile(file, before);
-    const delta = before.split('## Specification')[0].replace('owner: first', 'operation: MODIFIED\nowner: second');
+    const delta = before.split('## Contract')[0].replace('owner: first', 'operation: MODIFIED\nowner: second');
     await writeChangeDelta(root, 'add', { 'elements/edit.md': delta });
     expect((await compileChange(root, 'add')).diff.entries).toEqual([]);
     expect((await prepareChangeSync(root, 'add')).manifest).toEqual([]);
@@ -155,7 +155,7 @@ describe('Semantic Model sync workflow', () => {
   it('does not undo an independent Formal write when staging failed before installation', async () => {
     const model = path.join(modelRoot(root), 'elements', 'cap.existing.md');
     const original = await fs.readFile(model, 'utf8');
-    const modified = original.replace('---\n', '---\noperation: MODIFIED\n').replace('Existing summary', 'Planned summary').split('## Specification')[0];
+    const modified = original.replace('---\n', '---\noperation: MODIFIED\n').replace('Existing summary', 'Planned summary').split('## Contract')[0];
     const external = original.replace('Existing summary', 'Independent summary');
     await writeChangeDelta(root, 'add', { 'elements/cap.existing.md': modified });
     const prepared = await prepareChangeSync(root, 'add');

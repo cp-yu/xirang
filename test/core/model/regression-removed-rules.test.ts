@@ -33,11 +33,11 @@ describe('rules removed by the kernel rebuild', () => {
       ...MODEL,
       'elements/cap.a.md': [
         '---', 'entity: element-declaration', 'identity: cap.a', 'kind: capability', 'parent: root', '---', '',
-        '## Specification', '', '### Section: One', '', 'SHALL hold.', '',
+        '## Contract', '', '### Section: One', '', 'SHALL hold.', '',
       ].join('\n'),
       'elements/cap.a.second.md': [
         '---', 'entity: element-declaration', 'identity: cap.a', 'kind: capability', 'parent: root', '---', '',
-        '## Specification', '', '### Section: Two', '', 'SHALL also hold.', '',
+        '## Contract', '', '### Section: Two', '', 'SHALL also hold.', '',
       ].join('\n'),
     });
 
@@ -46,7 +46,7 @@ describe('rules removed by the kernel rebuild', () => {
     expect(validateSemanticModel(parsed.model).map(item => item.code)).toContain('DUPLICATE_IDENTITY');
     for (const element of parsed.model.elements.filter(item => item.declaration.identity === 'cap.a')) {
       expect(element.sections).toHaveLength(1);
-      expect(serializeElementUnit(element).match(/^## Specification$/gm)).toHaveLength(1);
+      expect(serializeElementUnit(element).match(/^## Contract$/gm)).toHaveLength(1);
     }
   });
 

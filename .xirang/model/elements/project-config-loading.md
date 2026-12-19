@@ -7,7 +7,7 @@ title: 项目配置
 definition: 项目配置是单个息壤项目的配置读取与使用契约。它独立承载项目配置文件选择、字段校验、安全回退、有效值与默认值、语言和规则作用域、引用解析与格式诊断，为 CLI、运行时和 Agent 提供一致的项目配置；用户意图授权与实际规则执行由对应 Agent 和操作承担。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

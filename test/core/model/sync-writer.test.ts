@@ -18,7 +18,7 @@ const HAND_WRITTEN = [
   '---',
   '',
   '',
-  '## Specification',
+  '## Contract',
   '',
   '### Section: Untouched',
   '',

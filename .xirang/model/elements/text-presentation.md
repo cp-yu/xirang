@@ -7,7 +7,7 @@ title: Text Presentation
 definition: Text Presentation 是通过人类可读文本向用户传达 View 所组织语义信息的呈现方法。它可以使用标题、段落、列表、表格或文本差异等形式组织内容，使用户能够阅读、引用和审查 View；文本的排版、措辞与输出载体只服务于呈现。
 ---
 
-## Specification
+## Contract
 
 ### Section: 以人类可读文本传达 View
 

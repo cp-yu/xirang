@@ -7,7 +7,7 @@ title: 质量协作指导
 definition: 质量协作指导是在实施和独立协作中按决策点交付的专项指导。它承载共享的 Verification 与 Validation、取证及复审判断依据，衔接委派、评价处置、优化、恢复与完成交接；角色本身的评估与行动权限由各自职责界定，协议格式和记录操作由 CLI 约束。
 ---
 
-## Specification
+## Contract
 
 ### Section: 从契约出发的行为检查
 

@@ -7,7 +7,7 @@ title: Explore Brainstorming
 definition: Explore Brainstorming 通过项目证据、一次一问、方案比较和分段确认判断改变的价值与范围，完善中间设计，按需委托可行性实验并维护决策记录。独立入口包含完整流程和 Design Summary，返回入口聚焦当前问题。
 ---
 
-## Specification
+## Contract
 
 ### Section: Explore 必须执行 brainstorming checklist
 

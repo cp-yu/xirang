@@ -435,7 +435,7 @@ it.each([
   ['ADDED', '01', '02'], ['ADDED', '02', '01'], ['MODIFIED', '01', '02'], ['MODIFIED', '02', '01'],
 ])('rejects a %s Section whose host is removed, regardless of filenames (%s, %s)', async (operation, declaration, section) => {
   const oldSection = '### Section: Still needed\nThe system SHALL provide previous behavior.';
-  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'removed-host', sections: '## Specification\n\n' + oldSection }] }));
+  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'removed-host', sections: '## Contract\n\n' + oldSection }] }));
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   const sectionFile = `elements/${section}.md`;
@@ -650,7 +650,7 @@ it('keeps a readable Formal Relationship when its YAML comment resembles a Contr
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item' }], relationshipKinds: [{ identity: 'links' }] }));
   const file = 'relationships/links.yaml';
   const edge = '    source: root\n    kind: links\n    target: item\n';
-  await fs.writeFile(path.join(root, '.xirang/model', file), 'unexpected: true\nrelationships:\n  - ' + edge.trimStart() + '\n## Specification\n');
+  await fs.writeFile(path.join(root, '.xirang/model', file), 'unexpected: true\nrelationships:\n  - ' + edge.trimStart() + '\n## Contract\n');
   await writeChangeDelta(root, 'existing-edge', {
     'proposal.md': '# Existing edge\n',
     [file]: 'relationships:\n  - operation: ADDED\n' + edge,
@@ -762,7 +762,7 @@ it.each(['header', 'body'])('refuses delivery of a partial preview when the Form
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang/model');
   const file = 'views/not-the-identity.md';
-  const unit = elementUnit({ identity: 'existing', sections: '## Specification\n\n### Section: Rule\n\nItem SHALL retain the rule.' });
+  const unit = elementUnit({ identity: 'existing', sections: '## Contract\n\n### Section: Rule\n\nItem SHALL retain the rule.' });
   await fs.writeFile(path.join(model, file), damaged === 'body' ? Buffer.concat([Buffer.from(unit), Buffer.from([0x80])]) : unit.replace('title: "existing"', 'title: ['));
   const source = await writeChangeDelta(root, 'partial', {
     'proposal.md': '# Partial\n', 'elements/claim.md': elementUnit({ identity: 'existing' }).replace('---', '---\noperation: ADDED'),
@@ -810,7 +810,7 @@ async function renderSections(delta: string, expected: string, formal?: string) 
   expect(result.diagnostics).toEqual([]);
   const target = result.target!.elements[0];
   const rendered = serializeElementUnit(target);
-  expect(rendered.slice(rendered.indexOf('## Specification'))).toBe(`## Specification\n\n${expected}\n`);
+  expect(rendered.slice(rendered.indexOf('## Contract'))).toBe(`## Contract\n\n${expected}\n`);
   const reread = parseSemanticModelFiles([[rootFile, rendered]]);
   expect(reread.diagnostics).toEqual([]);
   expect(reread.model.elements).toEqual([target]);
@@ -868,7 +868,7 @@ it.each(['# Not an operation', '   #'])('rejects a level-one heading (%j) that e
 });
 
 it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', target => {
-  const sections = `${target === 'Delta' ? '## ADDED Sections' : '## Specification'}\n\n\u00a0\n\n### Section: R\n\nRoot MUST act.`;
+  const sections = `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n\u00a0\n\n### Section: R\n\nRoot MUST act.`;
   const unit = elementUnit({ ...rootDeclaration, sections });
   if (target === 'Delta') expectInvalidDelta(rootFile, unit, 'UNSCOPED_SECTION_CONTENT', 12);
   else expect(parseSemanticModelFiles([[rootFile, unit]]).diagnostics).toContainEqual(expect.objectContaining({
@@ -878,7 +878,7 @@ it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph bef
 
 it.each(['Delta', 'Formal'] as const)('rejects invalid UTF-8 in a %s semantic unit', target => {
   const section = '### Section: Rule\n\nRoot SHALL follow';
-  const unit = elementUnit({ ...rootDeclaration, sections: `${target === 'Delta' ? '## ADDED Sections' : '## Specification'}\n\n${section}` });
+  const unit = elementUnit({ ...rootDeclaration, sections: `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n${section}` });
   const bytes = Buffer.concat([Buffer.from(unit.trimEnd() + ' '), Buffer.from([0x80]), Buffer.from('.\n')]);
   const diagnostics: ModelDiagnostic[] = [];
   const decoded = decodeSemanticFiles(new Map([[rootFile, bytes]]), diagnostics, target === 'Delta' ? 'delta' : 'formal');
@@ -941,7 +941,7 @@ it.each([
 });
 
 it('rejects a mapped Section that would swallow its Formal successor', async () => {
-  const formal = elementUnit({ ...rootDeclaration, sections: '## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' });
+  const formal = elementUnit({ ...rootDeclaration, sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' });
   const delta = elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL keep A.\n\n```md\nExample reaches EOF.' });
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang', 'model');
@@ -966,7 +966,7 @@ it('rejects a mapped Section that would swallow its Formal successor', async () 
 
 it('locates a round-trip mismatch at the Section that opened the fence, not an earlier Delta unit', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections:
-    '## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.\n\n### Section: C\n\nRoot SHALL keep C.' }] }));
+    '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.\n\n### Section: C\n\nRoot SHALL keep C.' }] }));
   await writeChangeDelta(root, 'split-contract', {
     'proposal.md': '# Split Contract\n',
     'elements/a.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL update A.' }),
@@ -986,7 +986,7 @@ it('locates a round-trip mismatch at the Section that opened the fence, not an e
 it('validates a surviving Section after omitting another that does not round-trip', async () => {
   const declaration = { identity: 'item' };
   await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections:
-    '## Specification\n\n### Section: A\n\nItem SHALL keep A.\n\n### Section: B\n\nItem SHALL keep B.' }] }));
+    '## Contract\n\n### Section: A\n\nItem SHALL keep A.\n\n### Section: B\n\nItem SHALL keep B.' }] }));
   await writeChangeDelta(root, 'partial-prose', {
     'proposal.md': '# Partial Contract\n',
     'elements/a.md': elementUnit({ ...declaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nItem SHALL update A.\n\n```md\nExample reaches EOF.' }),
@@ -1009,7 +1009,7 @@ it.each([
 ] as const)('attributes a hidden addition with an edit to %s (fence already present: %s)', async (modified, existingFence, rejected) => {
   const fence = '\n\n```md\nExample reaches EOF.';
   await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections:
-    `## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.${existingFence ? fence : ''}` }] }));
+    `## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.${existingFence ? fence : ''}` }] }));
   await writeChangeDelta(root, 'split-edits', {
     'proposal.md': '# Split edits\n',
     'elements/modified.md': elementUnit({ ...rootDeclaration, sections: `## MODIFIED Sections\n\n### Section: ${modified}\n\nRoot SHALL update ${modified}.${modified === 'B' ? fence : ''}` }),
@@ -1029,13 +1029,13 @@ it.each([
 it('excludes ambiguous Formal hosts without discarding diffs of uniquely addressed hosts', async () => {
   const section = (text: string) => `### Section: A\n\n${text}`;
   await writeProjectModel(root, minimalModel({ elements: [
-    { identity: 'duplicate', sections: '## Specification\n\n' + section('First SHALL keep A.')
+    { identity: 'duplicate', sections: '## Contract\n\n' + section('First SHALL keep A.')
       + '\n\n### Section: Only in the first file\n\nThis MUST not become a derived removal.' },
-    { identity: 'unique', sections: '## Specification\n\n' + section('Unique SHALL keep A.') },
+    { identity: 'unique', sections: '## Contract\n\n' + section('Unique SHALL keep A.') },
   ] }));
   const model = path.join(root, '.xirang/model/elements');
   await fs.writeFile(path.join(model, 'second.md'), elementUnit({ identity: 'duplicate',
-    sections: '## Specification\n\n' + section('Second MUST keep A.') }));
+    sections: '## Contract\n\n' + section('Second MUST keep A.') }));
   await writeChangeDelta(root, 'ambiguous-host', {
     'proposal.md': '# Ambiguous host\n',
     'elements/duplicate.md': elementUnit({ identity: 'duplicate', sections: '## MODIFIED Sections\n\n' + section('Updated SHALL keep A.') }),
@@ -1055,7 +1055,7 @@ it.each([
   '### Section: A\n\n\u00a0\n\n### Section: B',
 ])('does not preview a Section removal with forbidden content (%j)', async selectors => {
   await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections:
-    '## Specification\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' }] }));
+    '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' }] }));
   await writeChangeDelta(root, 'bad-removal-item', {
     'proposal.md': '# Bad removal item\n',
     'elements/root.md': elementUnit({ ...rootDeclaration, sections:
@@ -1071,7 +1071,7 @@ it.each([
 
 it('excludes entity removals with forbidden payload while keeping an independent addition', async () => {
   await writeProjectModel(root, minimalModel({
-    elements: [{ identity: 'item', sections: '## Specification\n\n### Section: Rule\n\nItem SHALL keep the rule.' }],
+    elements: [{ identity: 'item', sections: '## Contract\n\n### Section: Rule\n\nItem SHALL keep the rule.' }],
     views: [{ identity: 'overview' }],
   }));
   await writeChangeDelta(root, 'bad-entity-removals', {
@@ -1102,7 +1102,7 @@ it('excludes entity removals with forbidden payload while keeping an independent
 it('previews a Section edit on a Formal host when its Declaration edit is invalid', async () => {
   const declaration = { identity: 'item' };
   await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections:
-    '## Specification\n\n### Section: Rule\n\nItem SHALL keep the rule.' }] }));
+    '## Contract\n\n### Section: Rule\n\nItem SHALL keep the rule.' }] }));
   const file = 'elements/redefine.md';
   await writeChangeDelta(root, 'partial-declaration', {
     'proposal.md': '# Invalid Declaration and valid Section\n',
@@ -1183,7 +1183,7 @@ it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining M
   expect(result).toMatchObject({ exitCode: 0, stderr: '' });
   const location = path.join(root, '.xirang', 'model', 'elements', 'root.md');
   const formal = await fs.readFile(location, 'utf8');
-  expect(formal.slice(formal.indexOf('## Specification'))).toBe(`## Specification\n\n${first}\n\n${second}\n`);
+  expect(formal.slice(formal.indexOf('## Contract'))).toBe(`## Contract\n\n${first}\n\n${second}\n`);
   const archives = await fs.readdir(path.join(path.dirname(source), 'archive'));
   expect(archives).toHaveLength(1);
   await expect(fs.readFile(path.join(path.dirname(source), 'archive', archives[0], 'elements', 'root.md'), 'utf8')).resolves.toBe(delta);
@@ -1212,7 +1212,7 @@ it.each([
   'Examples for\nRENAMED Sections\n----------------',
 ])('preserves Markdown nodes containing Section-like text (%j)', async example => {
   const section = `### Section: Rule\n\nRoot SHALL keep the rule.\n\n${example}\n\n#### Observable\n\nThe example stays literal.`;
-  const formal = '## Specification\n\n' + section;
+  const formal = '## Contract\n\n' + section;
   const modify = (text: string) => elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n' + text });
   const same = await compileSections(modify(section), formal);
   expect(same.diagnostics).toEqual([]);
@@ -1231,7 +1231,7 @@ it.each([
   const retired = '### Section: Retired\n\nRoot SHALL follow the old rule.';
   const kept = '### Section: Keep\n\nRoot SHALL follow the surviving rule.';
   const added = '### Section: New\n\n<!-- Preserve this note. -->\nRoot SHALL follow the new rule.';
-  const formal = `## Specification\n\n${kept}\n\n${retired}`;
+  const formal = `## Contract\n\n${kept}\n\n${retired}`;
   const delta = elementUnit({ ...rootDeclaration, sections: `## ADDED Sections\n\n${added}\n\n${removals}` });
   if (placement !== 'nested') {
     const result = await renderSections(delta, `${kept}\n\n${added}`, formal);
@@ -1264,13 +1264,13 @@ it.each([
   expect(JSON.parse(planned.stdout).data.preview.counts).toEqual({ objects: 1, ADDED: 0, MODIFIED: 1, REMOVED: 0 });
   expect(await deliver()).toMatchObject({ exitCode: 0, stderr: '' });
   const delivered = await fs.readFile(path.join(model, rootFile), 'utf8');
-  expect(delivered.slice(delivered.indexOf('## Specification'))).toBe(`## Specification\n\n${kept}\n\n${added}\n`);
+  expect(delivered.slice(delivered.indexOf('## Contract'))).toBe(`## Contract\n\n${kept}\n\n${added}\n`);
 });
 
 it('rejects a Section removal with an ambiguous Formal identity before preview or delivery', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{
     identity: 'item',
-    sections: '## Specification\n\n### Section: Duplicated rule\n\nFirst rule.\n\n### Section: Duplicated rule\n\nSecond rule.',
+    sections: '## Contract\n\n### Section: Duplicated rule\n\nFirst rule.\n\n### Section: Duplicated rule\n\nSecond rule.',
   }] }));
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
@@ -1293,7 +1293,7 @@ it('rejects a Section removal with an ambiguous Formal identity before preview o
 
 it('previews only independent Sections when two Delta units conflict on one identity', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration,
-    sections: '## Specification\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
+    sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
   await writeChangeDelta(root, 'conflicting-sections', {
     'proposal.md': '# Conflicting sections\n',
     'elements/first.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.' }),
@@ -1311,7 +1311,7 @@ it('previews only independent Sections when two Delta units conflict on one iden
 
 it('excludes a malformed target and conflicting repeated blocks while retaining an independent entry', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration,
-    sections: '## Specification\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
+    sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.' }] }));
   await writeChangeDelta(root, 'bad-targets', {
     'proposal.md': '# Bad targets\n',
     'elements/root.md': elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL do one thing.\n\n'

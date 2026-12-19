@@ -82,7 +82,7 @@ beforeEach(async () => {
   await git(['config', 'user.name', 'Fixture']);
   await git(['commit', '--allow-empty', '-qm', 'base']);
   base = await git(['rev-parse', 'HEAD']);
-  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'cli', sections: '## Specification\n\n### Section: Business Logic\nCLI SHALL work.' }] }));
+  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'cli', sections: '## Contract\n\n### Section: Business Logic\nCLI SHALL work.' }] }));
   await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\nextensions: []\n');
   await fs.writeFile(path.join(root, 'carried.ts'), 'transferred');
   await commit('existing implementation');

@@ -130,7 +130,7 @@ describe('top-level show command', () => {
 
   it('keeps unchanged Sections in one complete source-level projection', async () => {
     await writeProjectModel(testDir, minimalModel({ elements: [{ identity: 'item', sections:
-      '## Specification\n\n### Section: Edited\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
+      '## Contract\n\n### Section: Edited\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
     const directory = await writeChangeDelta(testDir, 'complete', {
       'elements/custom.md': '---\nentity: element-declaration\nidentity: item\nkind: capability\nparent: root\ntitle: Item\ndefinition: Updated definition.\noperation: MODIFIED\n---\n\n## MODIFIED Sections\n\n### Section: Edited\n\nItem SHALL use new text.\n',
     });

@@ -5,7 +5,7 @@ import { compileChange } from '../../src/core/change-compiler.js';
 import { Validator } from '../../src/core/validation/validator.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Login\nThe system SHALL support login.\n\n#### Existing path\n- **WHEN** credentials are valid\n- **THEN** login succeeds';
+const CONTRACT = '## Contract\n\n### Section: Login\nThe system SHALL support login.\n\n#### Existing path\n- **WHEN** credentials are valid\n- **THEN** login succeeds';
 
 function deltaUnit(operation: string, body: string): string {
   return `---\noperation: ${operation}\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Auth\n---\n\n${body}`;

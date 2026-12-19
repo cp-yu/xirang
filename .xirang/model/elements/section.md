@@ -7,7 +7,7 @@ title: Section
 definition: Section 是 Element Contract 中具有稳定 identity 的规范性语义单元，用于表达宿主 Element 在自身抽象层级上一个可独立演进的机制或规则体及其蕴含的承诺。它是 Contract 的顶层大点：组内以自由形式完整表达该机制，不限定表达载体，也不要求固定的子标题结构。
 ---
 
-## Specification
+## Contract
 
 ### Section: 作为 Contract 的差量单位
 

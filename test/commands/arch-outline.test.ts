@@ -11,7 +11,7 @@ import { snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Hidden behavior\nThe system SHALL behave.\n\n#### Hidden acceptanceCase\n- **WHEN** invoked\n- **THEN** it works';
+const CONTRACT = '## Contract\n\n### Section: Hidden behavior\nThe system SHALL behave.\n\n#### Hidden acceptanceCase\n- **WHEN** invoked\n- **THEN** it works';
 
 describe('architecture outline', () => {
   let root: string;

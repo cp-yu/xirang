@@ -78,7 +78,7 @@ describe('arch plan-remove command', () => {
     await writeProjectModel(root, { elements: [
       { identity: 'retired', parent, definition: `Self: ${link}` },
       { identity: 'gone', parent, definition: link },
-      { identity: 'kept', parent, definition: link, sections: `## Specification\n\n${section}` },
+      { identity: 'kept', parent, definition: link, sections: `## Contract\n\n${section}` },
     ] });
     const args = ['arch', 'plan-remove', 'retired'];
     const formal = await runCLI([...args, '--json'], { cwd: root });

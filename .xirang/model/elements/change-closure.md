@@ -7,7 +7,7 @@ title: Change Closure
 definition: Change Closure 是按用户授权结束活动 Change 的阶段。交付应用通过校验的目标并封存，放弃只留档。本阶段协调正式模型与制品的共同失败处理、独立的本地资料归档和交付后的交接，不代替实施判断或提供历史撤销。
 ---
 
-## Specification
+## Contract
 
 ### Section: 原样归档 Change 制品
 

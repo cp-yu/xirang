@@ -33,7 +33,7 @@ const renameWithRetry = async (from: string, to: string, attempts = 40): Promise
 };
 
 const ALPHA_CONTRACT = [
-  '## Specification',
+  '## Contract',
   '',
   '### Section: Alpha module SHALL produce deterministic output',
   'The alpha module SHALL produce a deterministic response for validation.',
@@ -504,7 +504,7 @@ describe('top-level check command', () => {
   it('does not count a reference to the same Section title on a different Element as coverage', async () => {
     const title = 'Validator SHALL support alpha change deltas';
     await fs.writeFile(path.join(elementsDir, 'beta.md'), elementUnit({
-      identity: 'beta', sections: `## Specification\n\n### Section: ${title}\nBeta SHALL preserve its own behavior.`,
+      identity: 'beta', sections: `## Contract\n\n### Section: ${title}\nBeta SHALL preserve its own behavior.`,
     }));
     await fs.writeFile(path.join(changesDir, 'c1', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Verify beta behavior',
@@ -583,7 +583,7 @@ describe('top-level check command', () => {
     const model = path.join(testDir, '.xirang/model');
     await fs.writeFile(path.join(model, 'metamodel/business.md'), '---\nentity: element-kind\nidentity: business\ncontract: required\ncontractFormat: business-specification\n---\n');
     await fs.writeFile(path.join(model, 'elements/biz.md'), elementUnit({ identity: 'biz', kind: 'business' }));
-    await fs.writeFile(path.join(model, 'elements/empty.md'), elementUnit({ identity: 'empty', sections: '## Specification' }));
+    await fs.writeFile(path.join(model, 'elements/empty.md'), elementUnit({ identity: 'empty', sections: '## Contract' }));
     const validation = await runCLI(['check', '--contracts', '--json'], { cwd: testDir });
     expect(validation.exitCode).toBe(1);
     const identities = JSON.parse(validation.stdout).diagnostics.map(({ scope }) => scope.kind + '/' + scope.ref);
@@ -611,7 +611,7 @@ describe('top-level check command', () => {
 
   it.each(['elements/broken.md', 'views/broken.md'])('reports an unidentifiable Formal Contract by file (%s) while validating discovered Contracts', async file => {
     const model = path.join(testDir, '.xirang/model');
-    await fs.writeFile(path.join(model, file), '---\nentity: element-declaration\nidentity: broken\ntitle: [broken\n---\n\n## Specification\n\n### Section: Rule\n\nBroken MUST follow the rule.\n');
+    await fs.writeFile(path.join(model, file), '---\nentity: element-declaration\nidentity: broken\ntitle: [broken\n---\n\n## Contract\n\n### Section: Rule\n\nBroken MUST follow the rule.\n');
     const validate = () => runCLI(['check', '--contracts', '--json'], { cwd: testDir });
     const broken = await validate();
     expect(broken).toMatchObject({ exitCode: 1, stderr: '' });
@@ -641,7 +641,7 @@ describe('top-level check command', () => {
     expect(report).not.toHaveProperty('identity');
 
     await fs.writeFile(path.join(model, 'views/alpha.md'), elementUnit({ identity: 'alpha.id', sections:
-      '## Specification\n\n### Section: Rule\n\n<!-- Intentionally empty. -->' }));
+      '## Contract\n\n### Section: Rule\n\n<!-- Intentionally empty. -->' }));
     const both = await validate();
     expect(both).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(both.stdout).diagnostics).toEqual([report, expect.objectContaining({
@@ -650,7 +650,7 @@ describe('top-level check command', () => {
     }), expect.objectContaining({ code: 'ENTITY_PARTITION_MISMATCH', level: 'warning' })]);
   });
 
-  it('reports an authored Contract without its Specification wrapper in bulk validation', async () => {
+  it('reports an authored Contract without its Contract wrapper in bulk validation', async () => {
     const elements = path.join(testDir, '.xirang/model/elements');
     await fs.writeFile(path.join(elements, 'plain.md'), elementUnit({ identity: 'plain' }));
     await fs.writeFile(path.join(elements, 'misplaced.md'), elementUnit({ identity: 'misplaced',
@@ -662,7 +662,7 @@ describe('top-level check command', () => {
 
   it('does not silently omit a Contract with a broken frontmatter delimiter', async () => {
     const file = 'views/damaged.md';
-    const unit = elementUnit({ identity: 'damaged', sections: '## Specification\n\n### Section: Rule\n\nDamaged MUST keep the rule.' });
+    const unit = elementUnit({ identity: 'damaged', sections: '## Contract\n\n### Section: Rule\n\nDamaged MUST keep the rule.' });
     await fs.writeFile(path.join(testDir, '.xirang/model', file), unit.replace(/^---/, '-----'));
     const result = await runCLI(['check', '--contracts', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
@@ -705,7 +705,7 @@ describe('top-level check command', () => {
   it('reports a bad UTF-8 Contract by file without using replacement text as model data', async () => {
     const model = path.join(testDir, '.xirang/model');
     const file = 'views/damaged.md';
-    const damaged = elementUnit({ identity: 'damaged', sections: '## Specification\n\n### Section: Rule\n\nDamaged MUST keep ' });
+    const damaged = elementUnit({ identity: 'damaged', sections: '## Contract\n\n### Section: Rule\n\nDamaged MUST keep ' });
     await fs.writeFile(path.join(model, file), Buffer.concat([Buffer.from(damaged.trimEnd()), Buffer.from([0x80])]));
     const contract = path.join(model, 'elements/alpha.id.md');
     await fs.writeFile(contract, emptyAlphaSection(await fs.readFile(contract, 'utf8')));
@@ -860,7 +860,7 @@ describe('top-level check command', () => {
     expect(text.stderr).toContain('2:' + (prefix.length + 1) + ' (byte offset ' + offset + ')');
   });
 
-  const invalidContract = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: capability\nparent: root\n---\n## Specification\n### Section: Rule\n';
+  const invalidContract = '---\nentity: element-declaration\ndefinition: &notes >-\n  PRIVATE\n  second line\nidentity: *notes\nkind: capability\nparent: root\n---\n## Contract\n### Section: Rule\n';
 
   it.each(['System SHALL work.', ''])('keeps Contract errors private and attributable with body %j', async body => {
     await fs.writeFile(path.join(elementsDir, 'other.md'), invalidContract + body + '\n');
@@ -1019,7 +1019,7 @@ describe('top-level check command', () => {
     if (!filledFirst) bodies.reverse();
     const file = 'elements/alpha.id.md';
     await fs.writeFile(path.join(testDir, '.xirang/model', file), elementUnit({ identity: 'alpha.id',
-      sections: ['## Specification', ...bodies.map(body => `### Section: Rule\n\n${body}`)].join('\n\n'),
+      sections: ['## Contract', ...bodies.map(body => `### Section: Rule\n\n${body}`)].join('\n\n'),
     }));
     const result = await runCLI(['check', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
@@ -1043,7 +1043,7 @@ describe('top-level check command', () => {
 
   it('reports an ambiguous Contract once without assigning its Sections to an arbitrary file', async () => {
     const model = path.join(testDir, '.xirang/model');
-    await fs.writeFile(path.join(model, 'elements/alpha.id.md'), elementUnit({ identity: 'alpha.id', sections: '## Specification\n\n### Section: Only here\n\n<!-- Empty. -->' }));
+    await fs.writeFile(path.join(model, 'elements/alpha.id.md'), elementUnit({ identity: 'alpha.id', sections: '## Contract\n\n### Section: Only here\n\n<!-- Empty. -->' }));
     await fs.writeFile(path.join(model, 'elements/z.md'), elementUnit({ identity: 'alpha.id' }));
     for (const selection of [['alpha.id', '--type', 'contract'], ['--contracts']]) {
       const result = await runCLI(['check', ...selection, '--json'], { cwd: testDir });
@@ -1064,7 +1064,7 @@ describe('top-level check command', () => {
     const tasks = (name: string) => `## Goals\n\n- [ ] G1: Keep the policy.\n  - Contract: \`alpha.id\` / Section "${name}"\n  - Verify: Policy applies.\n`;
     const location = path.join(testDir, '.xirang/model/elements/alpha.id.md');
     const change = path.join(changesDir, 'c1');
-    await fs.writeFile(location, elementUnit({ identity: 'alpha.id', sections: `## Specification\n\n### Section: ${title}\n\nAlpha MUST act.` }));
+    await fs.writeFile(location, elementUnit({ identity: 'alpha.id', sections: `## Contract\n\n### Section: ${title}\n\nAlpha MUST act.` }));
     await fs.writeFile(path.join(change, 'elements/alpha.id.md'), ALPHA_DELTA.replace('Validator SHALL support alpha change deltas', title + ' updated'));
     for (const name of [title, title + ' updated', title + ' absent']) {
       await fs.writeFile(path.join(change, 'tasks.md'), tasks(name));
@@ -1198,7 +1198,7 @@ describe('top-level check command', () => {
   });
 
   it('ignores an unrelated malformed Formal View in a clean --contracts run', async () => {
-    await fs.writeFile(path.join(testDir, '.xirang/model/views/broken.md'), '---\nentity: authored-view\nidentity: [broken\n---\n\n```md\n## Specification\n```\n');
+    await fs.writeFile(path.join(testDir, '.xirang/model/views/broken.md'), '---\nentity: authored-view\nidentity: [broken\n---\n\n```md\n## Contract\n```\n');
     expect(await runCLI(['check', '--contracts', '--json'], { cwd: testDir })).toMatchObject({
       exitCode: 0, stderr: '',
     });
@@ -1231,7 +1231,7 @@ describe('top-level check command', () => {
     ['raw HTML alone', '<details>\n<summary>Alpha</summary>\n</details>'],
     ['a situation heading', '#### Record kept\n\nAlpha keeps the record.'],
   ])('accepts %s as Section content', async (_description, body) => {
-    const sections = `## Specification\n\n### Section: Reading\n\n${body}`;
+    const sections = `## Contract\n\n### Section: Reading\n\n${body}`;
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/alpha.id.md'), elementUnit({ identity: 'alpha.id', sections }));
     expect(await runCLI(['check', 'alpha.id', '--type', 'contract'], { cwd: testDir })).toMatchObject({
       exitCode: 0, stdout: '', stderr: '',
@@ -1239,7 +1239,7 @@ describe('top-level check command', () => {
   });
 
   it.each(['', '   \n\t', '<!-- Alpha MUST keep the record. -->', '<!-- first -->\n\n<!-- second -->'])('reports an empty Section (%j) in Formal validation', async body => {
-    const sections = `## Specification\n\n### Section: Reading\n\n${body}`;
+    const sections = `## Contract\n\n### Section: Reading\n\n${body}`;
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/alpha.id.md'), elementUnit({ identity: 'alpha.id', sections }));
     const result = await runCLI(['check', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
@@ -1416,7 +1416,7 @@ describe('top-level check command', () => {
     const section = '### Section: Earlier\n\nAn ordinary sentence.\n\n### Section: ###\n\nAlpha MUST not contribute this text.';
     const declaration = { identity: 'alpha.id', title: 'Alpha', definition: 'Alpha summary' };
     await fs.writeFile(path.join(testDir, '.xirang/model/elements/alpha.id.md'),
-      elementUnit({ ...declaration, sections: `## Specification\n\n${section}` }));
+      elementUnit({ ...declaration, sections: `## Contract\n\n${section}` }));
     const formal = await runCLI(['check', 'alpha.id', '--type', 'contract', '--json'], { cwd: testDir });
     expect(formal.exitCode).toBe(1);
     expect(JSON.parse(formal.stdout).diagnostics).toEqual(expect.arrayContaining([
@@ -1591,7 +1591,7 @@ describe('top-level check command', () => {
       const formal = source === 'Formal';
       const selection = formal ? ['alpha.id', '--type', 'contract'] : ['--change', 'c1'];
       const location = path.join(formal ? path.join(testDir, '.xirang/model') : path.join(changesDir, 'c1'), file);
-      const sections = `${formal ? '## Specification' : '## ADDED Sections'}\n\n### Section: A\n\nDetails:${hardBreak}\n###Section: B\nB MUST apply.`;
+      const sections = `${formal ? '## Contract' : '## ADDED Sections'}\n\n### Section: A\n\nDetails:${hardBreak}\n###Section: B\nB MUST apply.`;
       const unit = elementUnit({ identity: 'alpha.id', title: 'Alpha', definition: 'Alpha summary', sections });
       await fs.writeFile(location, unit);
       const result = await runCLI(['check', ...selection, '--json'], { cwd: testDir });
@@ -1608,7 +1608,7 @@ describe('top-level check command', () => {
   it('discovers an ordinary Formal Contract even when every Section marker is malformed', async () => {
     const file = 'elements/alpha.id.md';
     await fs.writeFile(path.join(testDir, '.xirang/model', file), elementUnit({ identity: 'alpha.id',
-      sections: '## Specification\n\n### Section: ###\n\nNo valid Section follows.',
+      sections: '## Contract\n\n### Section: ###\n\nNo valid Section follows.',
     }));
     await fs.rm(path.join(changesDir, 'alpha.id'), { recursive: true });
     for (const selection of [['--contracts'], ['alpha.id']]) {
@@ -1651,11 +1651,11 @@ describe('top-level check command', () => {
     for (const issue of JSON.parse(result.stdout).diagnostics) {
       expect(issue).toMatchObject({ identity: 'alpha.id', scope: { file: 'elements/alpha.id.md' } });
       expect(issue.message).toContain('.xirang/references/model/authoring.md');
-      expect(issue.message).not.toContain('## Specification');
+      expect(issue.message).not.toContain('## Contract');
     }
     const repairs = JSON.parse(result.stdout).diagnostics.filter(issue => issue.repair?.templatePath);
     expect(repairs).toHaveLength(1);
-    expect(await fs.readFile(repairs[0].repair.templatePath, 'utf8')).toContain('## Specification');
+    expect(await fs.readFile(repairs[0].repair.templatePath, 'utf8')).toContain('## Contract');
   });
 
   it('errors on ambiguous item names and suggests type override', async () => {

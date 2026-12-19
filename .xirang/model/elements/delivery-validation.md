@@ -7,7 +7,7 @@ title: Delivery Validation
 definition: Delivery Validation 是息壤仓库自身的交付验证能力。它界定版本化 Nix 包和开发环境、根测试套件的执行和结果判定、跨平台验证工作流及相应声明的一致性，供贡献者判定当前版本的交付依据；不定义使用息壤的其他项目如何组织验证。
 ---
 
-## Specification
+## Contract
 
 ### Section: 版本化 Nix 交付面
 

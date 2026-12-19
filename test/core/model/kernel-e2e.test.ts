@@ -19,7 +19,7 @@ const CAP_A = [
   'definition: First capability',
   '---',
   '',
-  '## Specification',
+  '## Contract',
   '',
   '### Section: First',
   '',
@@ -50,7 +50,7 @@ const MODEL: Record<string, string> = {
   'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - capability\ntargetKinds:\n  - capability\n---\n',
   'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Project root\n---\n',
   'elements/cap.a.md': CAP_A,
-  'elements/cap.b.md': '---\nentity: element-declaration\nidentity: cap.b\nkind: capability\nparent: root\ntitle: B\ndefinition: Second capability\n---\n\n## Specification\n\n### Section: Only\n\nSHALL hold.\n\n#### Only case\n\n- THEN it holds\n',
+  'elements/cap.b.md': '---\nentity: element-declaration\nidentity: cap.b\nkind: capability\nparent: root\ntitle: B\ndefinition: Second capability\n---\n\n## Contract\n\n### Section: Only\n\nSHALL hold.\n\n#### Only case\n\n- THEN it holds\n',
   'relationships/invokes.yaml': 'relationships:\n  - source: cap.a\n    kind: invokes\n    target: cap.b\n',
   'views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: Overview\n---\n',
 };

@@ -51,7 +51,7 @@ const header = '---\nentity: element-declaration\nidentity: x\nkind: k\nparent: 
 
 it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => {
   const files = (text: string) => new Map([[file, text.replaceAll('\n', eol)]]);
-  const formal = parseSemanticModelFiles(files(header + 'outside\n## Specification\n### Section: OK\nbody'));
+  const formal = parseSemanticModelFiles(files(header + 'outside\n## Contract\n### Section: OK\nbody'));
   expect(formal.diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining('model-element-declaration.md') } });
   const delta = parseSemanticDeltaFiles(files(header + '## INVALID Sections\n### Section: OK\nbody'));
   expect(delta.diagnostics.find(issue => issue.code === 'UNSUPPORTED_OPERATION')).toMatchObject({
@@ -71,7 +71,7 @@ it('leaves a well-formed missing kind to semantic validation', () => {
 it.each(['--- # private', '---- # private', '---oops\t# private'])('isolates an invalid frontmatter marker %s', marker => {
   for (const eol of ['\n', '\r\n', '\r']) {
     for (const index of [0, 6]) {
-      const lines = (header + '## Specification\n---\n').split('\n');
+      const lines = (header + '## Contract\n---\n').split('\n');
       lines[index] = marker;
       const issues = issuesFor(file, lines.join(eol), 'MALFORMED_FRONTMATTER');
       // Without the opening marker a Delta is parsed as a YAML container.

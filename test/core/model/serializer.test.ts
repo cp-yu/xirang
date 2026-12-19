@@ -51,7 +51,7 @@ describe('serializeElementUnit', () => {
       'definition: Reads source modules and defines the reader boundary.',
       '---',
       '',
-      '## Specification',
+      '## Contract',
       '',
       '### Section: Parses units',
       '',

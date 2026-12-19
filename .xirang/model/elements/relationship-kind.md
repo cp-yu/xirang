@@ -7,7 +7,7 @@ title: Relationship Kind
 definition: Relationship Kind 是 Metamodel 中声明用于表达 Elements 之间关系的语义记法类别。每个 Relationship Kind 具有稳定 identity，表达 Elements 之间的协作、依赖或约束；方向与 Kind 共同表达 Relationship 的语义。
 ---
 
-## Specification
+## Contract
 
 ### Section: Relationship Kind 声明
 

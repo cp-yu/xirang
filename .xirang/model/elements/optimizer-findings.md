@@ -7,7 +7,7 @@ title: Optimizer Findings
 definition: Optimizer Findings 是每次优化委派向主 Agent 交付结果的内容合约。它区分只读机会和实际改进，使收益、行为保持依据、尝试、遗留问题与后续建议可追溯。执行与恢复由 Optimization Execution 负责，正式关联由 CLI 完成。
 ---
 
-## Specification
+## Contract
 
 ### Section: 交付实际结果与验证建议
 

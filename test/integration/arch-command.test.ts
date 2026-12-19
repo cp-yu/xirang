@@ -12,7 +12,7 @@ import { modelRoot } from '../../src/core/model/paths.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Project behavior\nThe project SHALL behave.\n\n#### Existing\n- **WHEN** used\n- **THEN** it works';
+const CONTRACT = '## Contract\n\n### Section: Project behavior\nThe project SHALL behave.\n\n#### Existing\n- **WHEN** used\n- **THEN** it works';
 
 async function withInteractiveTTY(callback: () => Promise<void>): Promise<void> {
   const originalIsTTY = process.stdin.isTTY;

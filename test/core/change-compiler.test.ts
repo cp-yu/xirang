@@ -6,7 +6,7 @@ import { Validator } from '../../src/core/validation/validator.js';
 import { compileChange } from '../../src/core/change-compiler.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-const OLD_CONTRACT = '## Specification\n\n### Section: Old behavior\nThe system SHALL behave.\n\n#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** result';
+const OLD_CONTRACT = '## Contract\n\n### Section: Old behavior\nThe system SHALL behave.\n\n#### Existing acceptanceCase\n- **WHEN** old\n- **THEN** result';
 
 describe('compileChange', () => {
   let root: string;
@@ -240,7 +240,7 @@ describe('compileChange', () => {
 
   it('checks only the ADDED or MODIFIED Sections it materializes', async () => {
     const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
-    const formal = '## Specification\n\n### Section: A\n\nRoot SHALL preserve A.\n\n### Section: B\n\n<!-- Not written yet. -->';
+    const formal = '## Contract\n\n### Section: A\n\nRoot SHALL preserve A.\n\n### Section: B\n\n<!-- Not written yet. -->';
     await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'old.id.md'), elementUnit({ ...declaration, sections: formal }));
     const file = 'elements/nested/rules.md';
     const modifyA = '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL preserve A.\n\nUpdated detail.';
@@ -293,7 +293,7 @@ describe('compileChange', () => {
   it.each([['<!-- Not written yet. -->', false], ['Read the guide.', true]])('checks the content of an already-applied Section addition (%s)', async (body, valid) => {
     const declaration = { identity: 'old.id', parent: 'project.root', title: 'Old', definition: 'Old summary' };
     const section = `### Section: Read\n\n${body}`;
-    await fs.writeFile(path.join(root, '.xirang/model/elements/old.id.md'), elementUnit({ ...declaration, sections: `## Specification\n\n${section}` }));
+    await fs.writeFile(path.join(root, '.xirang/model/elements/old.id.md'), elementUnit({ ...declaration, sections: `## Contract\n\n${section}` }));
     const result = await compileChange(root, 'already-applied-prose', { allowAlreadyApplied: true, deltaFiles: new Map([
       ['elements/read.md', elementUnit({ ...declaration, sections: `## ADDED Sections\n\n${section}` })],
     ]) });

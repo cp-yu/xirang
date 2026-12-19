@@ -7,7 +7,7 @@ title: Decision Recording
 definition: Decision Recording 是在模型构建和项目演进中共同维护意图、决定、理由与适用范围的协作机制。它以独立的 Decision Record 传递确认依据，区别于作出设计选择、划分模型层级及编写最终制品。
 ---
 
-## Specification
+## Contract
 
 ### Section: 确认即记录
 

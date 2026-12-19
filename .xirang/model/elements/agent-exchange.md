@@ -7,7 +7,7 @@ title: Agent Exchange
 definition: Agent Exchange 是原始项目工作区内按 Change 隔离的本地协作空间。它独立于使用资料的角色和具体命令，承载交接文件、工作资料及其本地归档，生命周期跨越实施与审查检出。正式质量历史由 Change 的 Quality 记录承载。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

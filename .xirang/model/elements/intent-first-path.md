@@ -7,7 +7,7 @@ title: Intent-first Path
 definition: Intent-first Path 从用户意图出发，通过 Explore 澄清设计，通过 Propose 形成或修订完整 Change。同一 Change 的阶段可在授权范围内往返，开工要求完整 Change 和明确实施授权。
 ---
 
-## Specification
+## Contract
 
 ### Section: 从用户意图出发
 

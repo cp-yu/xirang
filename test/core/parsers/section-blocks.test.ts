@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { extractSpecificationSection, parseDeltaSpec } from '../../../src/core/parsers/section-blocks.js';
+import { extractContractSection, parseDeltaSpec } from '../../../src/core/parsers/section-blocks.js';
 import { hasSectionContent } from '../../../src/core/parsers/section-text.js';
 
-describe('Specification section extraction', () => {
+describe('Contract section extraction', () => {
+  it('recognises only the ## Contract container, ignoring case', () => {
+    const sections = '### Section: Rule\n\nThe system keeps the record.';
+    expect(extractContractSection(`## contract\n\n${sections}`).bodyBlocks.map(block => block.name)).toEqual(['Rule']);
+    const legacy = extractContractSection(`## Specification\n\n${sections}`);
+    expect(legacy).toMatchObject({ headerLine: '', bodyBlocks: [] });
+    expect(legacy.before).toContain('## Specification');
+  });
+
   it('does not treat continuation lines in a Markdown link title as structure', () => {
     const example = '[guide](/path "Title\n    ## RENAMED Sections\n###Section: example\nEnd")';
     const block = `### Section: Actual\n\nRoot SHALL retain ${example}.`;
-    const formal = extractSpecificationSection(`## Specification\n\n${block}`);
+    const formal = extractContractSection(`## Contract\n\n${block}`);
     const delta = parseDeltaSpec(`## ADDED Sections\n\n${block}`);
     expect(formal.malformedSectionLines).toEqual([]);
     expect(delta.malformedSectionLines).toEqual([]);
@@ -17,7 +25,7 @@ describe('Specification section extraction', () => {
 
   it('keeps Section-like text inside a list out of Formal and Delta structure', () => {
     const block = '### Section: Actual\n\n- Example\n  ###Section:\n  This stays in the list.';
-    const formal = extractSpecificationSection(`## Specification\n\n${block}`);
+    const formal = extractContractSection(`## Contract\n\n${block}`);
     const delta = parseDeltaSpec(`## ADDED Sections\n\n${block}`);
     expect(formal.malformedSectionLines).toEqual([]);
     expect(delta.malformedSectionLines).toEqual([]);
@@ -26,7 +34,7 @@ describe('Specification section extraction', () => {
   });
 
   it('ignores Section headings inside fenced code blocks', () => {
-    const parts = extractSpecificationSection(`## Specification
+    const parts = extractContractSection(`## Contract
 
 \`\`\`md
 ### Section: Example only

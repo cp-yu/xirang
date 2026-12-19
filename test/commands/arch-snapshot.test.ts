@@ -11,7 +11,7 @@ import { snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
+const CONTRACT = '## Contract\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
 
 describe('architecture snapshot', () => {
   let root: string;
@@ -64,7 +64,7 @@ describe('architecture snapshot', () => {
     });
     expect(snapshot.counts).toEqual({ elements: 5, relationships: 2, elementKinds: 2, relationshipKinds: 2 });
     expect(JSON.stringify(snapshot)).not.toContain('Stable behavior');
-    expect(JSON.stringify(snapshot)).not.toContain('## Specification');
+    expect(JSON.stringify(snapshot)).not.toContain('## Contract');
   });
 
   it.each(['text', 'markdown', 'json'])('exactly matches the fully expanded outline in %s', async format => {

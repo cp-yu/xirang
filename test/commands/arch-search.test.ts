@@ -20,7 +20,7 @@ describe('architecture search', () => {
           title: 'Impact Sweeper',
           definition: 'Collects architecture context across the full project boundary.',
           sections: [
-            '## Specification',
+            '## Contract',
             '',
             '### Section: Impact behavior',
             'The system SHALL behave.',

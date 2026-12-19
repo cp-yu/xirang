@@ -24,7 +24,7 @@ const CAPABILITY = [
   'definition: Reads source modules and defines the reader boundary.',
   '---',
   '',
-  '## Specification',
+  '## Contract',
   '',
   '### Section: Parses units',
   '',
@@ -326,8 +326,8 @@ describe('parseSemanticModel', () => {
   it('rejects contract content outside the Sections section', async () => {
     const head = '---\nentity: element-declaration\nidentity: a\nkind: capability\ntitle: A\ndefinition: Capability A.\n---\n';
     for (const body of [
-      '\n## Specification\n\n### Section: R\n\nBody.\n\n## Notes\n\nTrailing.\n',
-      '\n## Purpose\n\nWhy it exists.\n\n## Specification\n\n### Section: R\n\nBody.\n',
+      '\n## Contract\n\n### Section: R\n\nBody.\n\n## Notes\n\nTrailing.\n',
+      '\n## Purpose\n\nWhy it exists.\n\n## Contract\n\n### Section: R\n\nBody.\n',
       '\nLoose prose without any section.\n',
     ]) {
       const parsed = await parseSemanticModel(await createModelRoot({ 'elements/a.md': head + body }));

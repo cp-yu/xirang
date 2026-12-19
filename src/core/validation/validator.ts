@@ -85,7 +85,7 @@ export class Validator {
     return this.createReport(issues);
   }
 
-  /** Element Contract validation over the IR; the Contract is the `## Specification` section alone. */
+  /** Element Contract validation over the IR; the Contract is the `## Contract` section alone. */
   validateElementContract(element: ModelElement, unitPath: string): ValidationReport {
     const issues: ValidationIssue[] = [];
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;

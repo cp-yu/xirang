@@ -7,7 +7,7 @@ title: Proposal Document
 definition: Proposal 是说明一次演进的价值、目标、边界及影响的计划文档，是用户判断是否符合意图、实施与审查识别改进目标的依据。
 ---
 
-## Specification
+## Contract
 
 ### Section: Proposal 说明动机与范围
 

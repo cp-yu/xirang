@@ -7,7 +7,7 @@ title: 共享语义写作指导
 definition: 共享语义写作指导规定如何把项目意图组织为可独立理解、相互协调、可持续维护的模型。它面向建模与演进中的作者；业务行为的推演由专用指导细化，工作面的安装与载入由参考交付机制负责。
 ---
 
-## Specification
+## Contract
 
 ### Section: Progressive Rigor
 

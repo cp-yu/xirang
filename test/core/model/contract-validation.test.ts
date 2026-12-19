@@ -10,7 +10,7 @@ import { createModelRoot } from './fixtures.js';
 import { runCLI } from '../../helpers/run-cli.js';
 
 const kind = '---\nentity: element-kind\nidentity: business\ncontract: required\ncontractFormat: business-specification\n---\n';
-const contract = `## Specification
+const contract = `## Contract
 
 ### Section: Scope and Non-goals
 库存 SHALL 不负责支付。
@@ -89,7 +89,7 @@ describe('Contract validation and source locations', () => {
     const project = await createProject(body);
     const source = files(body)[3][1];
     const delta = '---\nentity: element-declaration\nidentity: inventory\ndefinition: 库存管理。\n---\n\n'
-      + body.replace('## Specification', '## MODIFIED Sections');
+      + body.replace('## Contract', '## MODIFIED Sections');
     const unit = 'elements/cases/inventory.md';
     const compiled = await compileChange(project, 'prose', { deltaFiles: new Map([[unit, delta]]) });
     const lineOf = (text: string) => text.split(/\r?\n/).lastIndexOf(marker) + 1;
@@ -114,6 +114,19 @@ describe('Contract validation and source locations', () => {
       scope: expect.objectContaining({ line }),
       repair: expect.objectContaining({ templatePath: expect.any(String) }),
     }]);
+  });
+
+  it('reports the former ## Specification container with the generic diagnostic that points to ## Contract', () => {
+    const body = contract.replace('## Contract', '## Specification');
+    const units = files(body);
+    const candidate = validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })));
+    const formal = diagnostics(body);
+    for (const issues of [candidate, formal]) {
+      expect(issues.filter(item => item.code === 'UNSUPPORTED_CONTRACT_CONTENT')).toMatchObject([{
+        line: 10, message: expect.stringContaining('## Contract'),
+      }]);
+    }
+    expect(candidate.map(item => item.code)).toEqual(formal.map(item => item.code));
   });
 
   it('preserves the identity field from a noncanonical path without attaching repairs to missing references', () => {
@@ -145,12 +158,12 @@ describe('Contract validation and source locations', () => {
   it('checks the Contract policy independently of a retired format or the titles chosen by the author', () => {
     expect(diagnostics('')).toMatchObject([{ code: 'MISSING_REQUIRED_CONTRACT' }]);
     expect(diagnostics('', kind.replace('required', 'optional'))).toEqual([]);
-    expect(diagnostics('## Specification\n\n### Section: 扣减\n库存 SHALL 原子扣减。\n',
+    expect(diagnostics('## Contract\n\n### Section: 扣减\n库存 SHALL 原子扣减。\n',
       kind.replace('business-specification', '[custom]'))).toEqual([]);
   });
 
   it('keeps examples in their actual Sections without requiring a minimum count', async () => {
-    const body = '## Specification\n\n### Section: Stock\nStock MUST never be negative.\n\n'
+    const body = '## Contract\n\n### Section: Stock\nStock MUST never be negative.\n\n'
       + '#### Empty stock\n\n### Section: Key Examples\nExamples SHALL be observable.\n';
     const units = files(body);
     expect(validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))).toEqual([]);

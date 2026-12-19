@@ -7,7 +7,7 @@ title: Design Document
 definition: Design 是以解决方案为中心说明本次改进如何达成、为何可取和如何验证的计划文档，衔接提案与实施，不是讨论流水或决策条目的副本。
 ---
 
-## Specification
+## Contract
 
 ### Section: Design 记录决策与策略
 

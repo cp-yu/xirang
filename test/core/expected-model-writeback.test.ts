@@ -25,7 +25,7 @@ describe('Expected Model text writeback', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-writeback-'));
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
-      '## Specification\n\n### Section: Existing\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
+      '## Contract\n\n### Section: Existing\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
     original = elementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
     const directory = await writeChangeDelta(root, 'demo', {
       'elements/custom-name.md': original,
@@ -145,7 +145,7 @@ describe('Expected Model text writeback', () => {
     ['definition: [bad', 5, 'relationship-kind'], ['definition: 21', 4, 'relationship-kind'], ['### Section:', 7, 'relationship-kind'],
   ] as const)('identifies stdin and the retry command for %s at line %i with %s', async (fragment, line, entity) => {
     const text = ['---', 'entity: ' + entity, 'identity: item', line <= 5 ? fragment : 'definition: valid',
-      '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
+      '---', '## Contract', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
     const diagnostics = await rejected(text, 'INVALID_INPUT');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
       templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),

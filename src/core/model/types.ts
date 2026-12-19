@@ -38,7 +38,7 @@ export interface Section {
   body: string;
 }
 
-/** Element = Declaration + Contract; the Contract is the `## Specification` section alone. */
+/** Element = Declaration + Contract; the Contract is the `## Contract` section alone. */
 export interface ModelElement {
   declaration: ElementDeclaration;
   sections: Section[];

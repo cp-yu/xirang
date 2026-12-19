@@ -16,7 +16,7 @@ function unit(frontmatter: string, body: string): string {
 
 export function serializeContract(element: ModelElement): string {
   if (element.sections.length === 0) return '';
-  return ['## Specification', ...element.sections.map(serializeSection)].join('\n\n');
+  return ['## Contract', ...element.sections.map(serializeSection)].join('\n\n');
 }
 
 export function serializeSection(section: Section): string {

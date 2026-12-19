@@ -31,7 +31,7 @@ describe('Element references in complete models', () => {
     await writeProjectModel(root, minimalModel({
       elementKinds: [{ identity: 'rule.D_1' }], views: [{ identity: 'rule.D_1' }],
       elements: [{ identity: 'owner', fileName: 'moved', definition: `${link} and ${link}.`,
-        sections: `## Specification\n\n### Section: Rules\n\nThe owner MUST use ${link}.\n\n${cases}` }],
+        sections: `## Contract\n\n### Section: Rules\n\nThe owner MUST use ${link}.\n\n${cases}` }],
     }));
     const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
@@ -54,7 +54,7 @@ describe('Element references in complete models', () => {
       elementKinds: [{ identity: 'other', body: link }],
       elements: [{ identity: 'owner', title: link, definition: `Example: \`${link}\` and <!-- ${link} -->.`,
         sections: [
-          '## Specification', `### Section: ${link}`, 'The system MUST preserve these examples.',
+          '## Contract', `### Section: ${link}`, 'The system MUST preserve these examples.',
           `##### ${link}`, `![diagram](element:rule.D_1) and \\${link} and <element:rule.D_1>`,
           '[docs](rule.D_1.md) [web](https://example.com/element:rule.D_1) [fragment](element:rule.D_1#part)',
           '[guide][alias]', '[alias]: element:rule.D_1', `    ${link}`, `~~~md\n${link}\n~~~`,
@@ -83,7 +83,7 @@ describe('Element references in complete models', () => {
     const original = elementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases.replaceAll('rule.D_1', 'root')}` });
     const directory = await writeChangeDelta(root, 'edit', { 'proposal.md': '## Why\n\nAdjust the cases.\n', 'elements/b.md': original });
     const source = path.join('elements', 'b.md');
-    const submitted = elementUnit({ identity: 'b', sections: `## Specification\n\n${cases}` });
+    const submitted = elementUnit({ identity: 'b', sections: `## Contract\n\n${cases}` });
     await expect(writebackExpectedModel(root, 'edit', source, submitted)).rejects.toMatchObject({
       code: 'INVALID_TARGET', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
     });

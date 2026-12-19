@@ -7,7 +7,7 @@ title: Subagent Self-Read
 definition: Subagent Self-Read 是 Reviewer 与 Optimizer 自行取得项目证据的共同约束。它区分检索、验证和受托修改所需的工具能力与实际行动权限。受托者对证据负责，委派及最终风险判断归主 Agent。
 ---
 
-## Specification
+## Contract
 
 ### Section: Subagent 工具权限定义
 

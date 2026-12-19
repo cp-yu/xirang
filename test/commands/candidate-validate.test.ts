@@ -349,7 +349,7 @@ describe('Candidate validation', () => {
       'definition: Project intent',
       '---',
       '',
-      '## Specification',
+      '## Contract',
       '',
     ];
     const first = ['### Section: First', 'The project SHALL do first.', '', '#### First case', '- **WHEN** used', '- **THEN** first holds', ''];
@@ -379,7 +379,7 @@ describe('Candidate validation', () => {
       'definition: Project intent',
       '---',
       '',
-      '## Specification',
+      '## Contract',
       '',
       '### Section: Ordered',
       'The project SHALL preserve example order.',
@@ -675,7 +675,7 @@ describe('Candidate validation', () => {
     await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
       '---\nentity: element-kind\nidentity: capability\ncontract: optional\nparents:\n  - missing-kind\n---\n');
     await fs.writeFile(path.join(candidate, 'elements', 'capability.md'),
-      '---\nentity: element-declaration\nidentity: capability\nkind: capability\nparent: project.root\ntitle: Capability\ndefinition: S\n---\n\n## Specification\n\n### Section: R\n\nBody.\n');
+      '---\nentity: element-declaration\nidentity: capability\nkind: capability\nparent: project.root\ntitle: Capability\ndefinition: S\n---\n\n## Contract\n\n### Section: R\n\nBody.\n');
 
     const result = await validateCandidate(root);
 

@@ -7,7 +7,7 @@ title: Full Model
 definition: Full Model 是对被浏览 Model 实例全体元素确定性派生、作为 Semantic Browser 默认 View Selection 的唯一全局浏览视角。它对当前 Semantic Model、active Candidate 与活动 Change 的 Expected Semantic Model 同构提供完整选择边界，与 Authored Views 共同构成 View Selection；focus、导航历史、展开集合与布局属于运行时呈现状态，不产生其他 View identities。它不包含 Model Selection 与 Presentation Mode 的编排语义，那属于 Semantic Browser 的职责。
 ---
 
-## Specification
+## Contract
 
 ### Section: 提供唯一默认 Full Model
 

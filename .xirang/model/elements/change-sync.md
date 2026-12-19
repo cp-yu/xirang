@@ -7,7 +7,7 @@ title: Change Sync
 definition: Change Sync 是交付归档内部将四分区 Semantic Delta 应用于正式模型的能力。它编译完整目标、验证并只写实际变化的模型单元，在本次调用内与封存共同回滚；它不提供独立 CLI 入口，也不管理 Quality 记录。
 ---
 
-## Specification
+## Contract
 
 ### Section: Target compiler 清空 Contract 时保留 Element Declaration
 

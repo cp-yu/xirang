@@ -7,7 +7,7 @@ title: Optimizer Protocol
 definition: Optimizer Protocol 是 Optimizer 从接收委派到交付的工作约束。它说明如何定位实际工作、独立取证、选择并验证改进、提交和恢复。它不决定后续投入、受托之外的目标或正式记录的写入。
 ---
 
-## Specification
+## Contract
 
 ### Section: Optimizer 角色与硬约束
 

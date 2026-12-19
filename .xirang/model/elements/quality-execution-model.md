@@ -7,7 +7,7 @@ title: Quality Execution Model
 definition: Quality Execution Model 是各工具承担质量工作的协作方式。它区分主 Agent 的统筹判断、Reviewer 的独立评估、Optimizer 的受托改进和 CLI 的确定性操作。具体委派流程、评价方法和交付格式分别由编排与角色协议定义。
 ---
 
-## Specification
+## Contract
 
 ### Section: Quality 模板选择遵循执行模型
 

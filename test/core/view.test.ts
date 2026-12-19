@@ -38,7 +38,7 @@ vi.mock('node:fs', async importOriginal => {
 
 vi.mock('../../src/commands/arch/runner.js', () => ({ runLikeC4: vi.fn() }));
 
-const CONTRACT = '## Specification\n\n### Section: Existing\nThe system SHALL preserve existing behavior.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** existing behavior remains';
+const CONTRACT = '## Contract\n\n### Section: Existing\nThe system SHALL preserve existing behavior.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** existing behavior remains';
 
 let watcherProbe: Promise<boolean> | undefined;
 
@@ -430,7 +430,7 @@ describe('ViewCommand', () => {
 
   it.each([
     'outside any Contract section',
-    '## Specification\n\n### Section:\nInvalid section title',
+    '## Contract\n\n### Section:\nInvalid section title',
   ])('browses a determinate Change that removes the host of a damaged Contract', async body => {
     await writeProjectModel(tempDir, minimalModel({ elements: [
       { identity: 'broken', sections: body }, { identity: 'kept' },
@@ -1777,7 +1777,7 @@ describe('buildViewRuntimeSnapshot proposals', () => {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-lkg-'));
     try {
       const fixture = minimalModel({ elements: [
-        { identity: 'analysis', sections: '## Specification\n\n### Section: Read\n[evidence](evidence.md)' },
+        { identity: 'analysis', sections: '## Contract\n\n### Section: Read\n[evidence](evidence.md)' },
         { identity: 'evidence', sections: CONTRACT },
       ] });
       await writeProjectModel(tempDir, fixture);
@@ -1837,7 +1837,7 @@ describe('source-aware Contract references', () => {
   beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-contract-links-')); });
   afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 
-  const contract = (text: string) => `## Specification\n\n### Section: Read\n${text}`;
+  const contract = (text: string) => `## Contract\n\n### Section: Read\n${text}`;
   const fixture = () => minimalModel({ elements: [
     { identity: 'analysis.id', fileName: 'analysis', sections: contract('[evidence](case.md#时间依据)') + '\n\n### Section: Modified\n[baseline](case.md)' },
     { identity: 'evidence.id', fileName: 'case', sections: contract('Formal evidence.') },

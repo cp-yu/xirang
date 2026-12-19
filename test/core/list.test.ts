@@ -303,7 +303,7 @@ Regular text that should be ignored
       await fs.rm(path.join(tempDir, '.xirang', 'model'), { recursive: true });
       await writeProjectModel(tempDir, minimalModel({
         relationshipKinds: [{ identity: 'invokes' }],
-        elements: [{ identity: 'auth', parent: 'root', sections: '## Specification\n\n### Section: Rules\nAuth SHALL check.\n\n### Section: Limits\nAuth SHALL limit.\n' },
+        elements: [{ identity: 'auth', parent: 'root', sections: '## Contract\n\n### Section: Rules\nAuth SHALL check.\n\n### Section: Limits\nAuth SHALL limit.\n' },
           { identity: 'billing', parent: 'root' }],
         relationships: [{ source: 'auth', kind: 'invokes', target: 'billing' }],
       }));

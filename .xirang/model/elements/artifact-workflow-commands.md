@@ -7,7 +7,7 @@ title: Artifact Workflow Commands
 definition: Artifact Workflow Commands 是建立和查询活动 Change 的 CLI 能力。它管理创建边界，按统一制品依赖呈现当前状态、进度与缺口，与静态写作指导及独立评价内容分开。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

@@ -7,7 +7,7 @@ title: Workspace Update
 definition: Workspace Update 是 xirang update 对现有息壤工作区的维护能力。它刷新已配置工具的受管工作面、保留已有项目配置并报告陈旧内容清理，处理固定工作流集合和受管历史；它不创建或修理缺失、损坏的项目配置，也不承担用户语义判断。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

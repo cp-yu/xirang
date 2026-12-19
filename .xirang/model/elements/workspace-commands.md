@@ -7,7 +7,7 @@ title: Workspace Commands
 definition: Workspace Commands 是以 Change 实施基线和实际 Git 检出为依据的委派与改动查询能力。它在 Exchange 建立和复核 Review 与 OPT 委派，为受托者指明工作位置，并提供改动路径导航。基线记录与正式意见导入由 Quality 命令承担。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

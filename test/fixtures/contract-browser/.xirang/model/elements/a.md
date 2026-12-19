@@ -7,7 +7,7 @@ title: Native Neighbour
 definition: Element whose native FQN collides with a different semantic identity.
 ---
 
-## Specification
+## Contract
 
 ### Section: Neighbour
 

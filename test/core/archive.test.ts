@@ -630,7 +630,7 @@ git:
       const unit = 'elements/existing.id.md';
       const formal = path.join(tempDir, '.xirang', 'model', unit);
       const before = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary',
-        sections: '## Specification\n\n### Section: Legacy behavior\nThe system SHALL offer the legacy behavior.' });
+        sections: '## Contract\n\n### Section: Legacy behavior\nThe system SHALL offer the legacy behavior.' });
       await fs.writeFile(formal, before);
       const delta = MODIFY_EXISTING + `## REMOVED Sections\n${header}\n`;
       const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
@@ -646,7 +646,7 @@ git:
       const unit = 'elements/existing.id.md';
       const formal = path.join(tempDir, '.xirang', 'model', unit);
       const before = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary',
-        sections: '## Specification\n\n### Section: First\nThe system SHALL do the first thing.\n\n'
+        sections: '## Contract\n\n### Section: First\nThe system SHALL do the first thing.\n\n'
           + '### Section: Untouched\nThe system SHALL do the second thing.' });
       await fs.writeFile(formal, before);
       const delta = MODIFY_EXISTING + '## MODIFIED Sections\n\n### Section: First\nThe system SHALL change the first thing.\n\n```text\nexample\n';
@@ -669,7 +669,7 @@ git:
       expect(delta).toBeDefined();
       await writeProjectModel(tempDir, minimalModel({ elements: [{
         identity: 'auth', title: 'Authentication', definition: 'Authenticates users and manages their sessions.',
-        sections: '## Specification\n\n### Section: Session Timeout\nThe system SHALL expire sessions after 60 minutes.\n\n'
+        sections: '## Contract\n\n### Section: Session Timeout\nThe system SHALL expire sessions after 60 minutes.\n\n'
           + '### Section: Remember Me\nThe system SHALL offer to remember the user.',
       }] }));
       await writeChangeDelta(tempDir, 'auth-example', { 'elements/auth.md': delta! });

@@ -7,7 +7,7 @@ title: 缩放分级呈现
 definition: 缩放分级呈现是 Visual Presentation 中按观察尺度调节内容密度与文字大小的呈现能力。它独立建模以维护总览和细节阅读之间的切换边界，包含节点名称与摘要、容器标题的空间适配和关系标签显隐；不决定节点布局、嵌套填充配色或语义差异操作。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

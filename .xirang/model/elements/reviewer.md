@@ -7,7 +7,7 @@ title: Reviewer
 definition: Reviewer 是独立于实施判断、对受托范围提供基于证据的实现评价的 Internal Agent。它评估改进目标、集成效果或指定改动及影响，并对评价的依据与范围负责。它只读项目，交付意见与建议，处置和最终交付判断由主 Agent 承担。
 ---
 
-## Specification
+## Contract
 
 ### Section: 独立取得 Review 证据
 

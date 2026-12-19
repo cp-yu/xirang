@@ -7,7 +7,7 @@ title: Internal Subagent Generation
 definition: Internal Subagent Generation 是框架内部 Agent 的工具原生制品投影能力，独立承载显式注册、按工具渲染、按角色配置权限、安装更新及用户模型设置保留；覆盖 Reviewer、Optimizer 与 Experimenter，不形成用户工作流，也不承担各角色的任务执行。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

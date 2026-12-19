@@ -7,7 +7,7 @@ title: 文本差异呈现
 definition: 文本差异呈现是 Xirang Diff Overlay 中将对象 before/after 内容组织为可读文本差异的审阅能力。它独立建模以维护字段、词语及 Section 的阅读边界，包含 Declaration 字段折叠、短值表达、Inline/Split 和 Section 连同全部 Acceptance Cases 的合并呈现；不负责差异条目计算、对象导航或 Contract 内容投递。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

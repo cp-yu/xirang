@@ -7,7 +7,7 @@ title: Acceptance Case
 definition: Acceptance Case 是 Contract 中以具体条件、动作与预期结果确定承诺的验收场景。它与一般规则共同界定合格行为，是验收与验证的规范依据，不是测试代码或独立的差量对象。
 ---
 
-## Specification
+## Contract
 
 ### Section: 仅在关键验收案例大点内使用
 

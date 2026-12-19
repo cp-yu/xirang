@@ -7,7 +7,7 @@ title: Check Command
 definition: Check Command 是顶层 check 的确定性校验能力。它支持活动 Change 与正式 Element Contracts 的单项、批量和类型选择。对 Change 联合校验完整目标模型、绑定记录的确认结构与任务结构，按显式请求呈现编译器的差异预览，不修改来源或生成持久审阅制品。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

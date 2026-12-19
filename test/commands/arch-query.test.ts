@@ -7,7 +7,7 @@ import { writeProjectModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 const DEFINITION = `First paragraph ${'界'.repeat(130)}.\n\nSecond paragraph remains complete.`;
-const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
+const CONTRACT = '## Contract\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
 
 describe('architecture query', () => {
   let root: string;

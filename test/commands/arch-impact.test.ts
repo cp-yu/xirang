@@ -15,7 +15,7 @@ const localeFixture = path.join(projectRoot, 'test', 'fixtures', 'arch-impact-lo
 const localeVitestConfig = path.join(projectRoot, 'test', 'fixtures', 'vitest.arch-impact-locale.config.ts');
 const vitestEntry = path.join(projectRoot, 'node_modules', 'vitest', 'vitest.mjs');
 
-const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** behavior is preserved';
+const CONTRACT = '## Contract\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** behavior is preserved';
 const FOCUS_DEFINITION = 'Focus definition preserves the complete concept boundary.\n\nSecond paragraph remains part of the Definition.';
 
 describe('architecture impact', () => {
@@ -65,12 +65,12 @@ describe('architecture impact', () => {
     await writeProjectModel(root, { elements: [
       { identity: 'A', parent: 'project.root', fileName: 'last',
         definition: `${link} and [second](element:cap.isolated-focus)`,
-        sections: `## Specification\n\n### Section: Business Logic\n\nA SHALL apply ${link} and ${link}.` },
+        sections: `## Contract\n\n### Section: Business Logic\n\nA SHALL apply ${link} and ${link}.` },
       { identity: 'B', parent: 'project.root', sections: [
-        '## Specification', '### Section: Key Examples', 'B MUST support both cases.',
+        '## Contract', '### Section: Key Examples', 'B MUST support both cases.',
         '#### One', link, '#### Two', link,
       ].join('\n\n') },
-      { identity: 'C', parent: 'project.root', sections: `## Specification\n\n### Section: Exception Handling\n\nC MUST apply ${link}.` },
+      { identity: 'C', parent: 'project.root', sections: `## Contract\n\n### Section: Exception Handling\n\nC MUST apply ${link}.` },
       { identity: 'E', parent: 'project.root', definition: '[indirect](element:B)' },
     ] });
     const args = ['arch', 'impact', 'cap.isolated-focus', 'cap.focus', 'cap.focus'];

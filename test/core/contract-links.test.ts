@@ -6,9 +6,9 @@ import { elementUnit, minimalModel } from '../helpers/model-fixture.js';
 
 function model() {
   const fixture = minimalModel({ elements: [
-    { identity: 'analysis', parent: 'root', title: 'Analysis', definition: 'Analysis', sections: '## Specification\n\n### Section: First\nRead [evidence](research/case.md#时间依据) and [external](https://example.com).\n\n### Section: Second\nRead [same][ref].\n\n[ref]: research/case.md\n\n`[code](missing.md)`' },
-    { identity: 'evidence.id', parent: 'root', title: 'Evidence', definition: 'Evidence', sections: '## Specification\n\n### Section: Result\nEvidence SHALL exist.' },
-    { identity: 'other.id', parent: 'root', sections: '## Specification\n\n### Section: Result\nOther SHALL exist.' },
+    { identity: 'analysis', parent: 'root', title: 'Analysis', definition: 'Analysis', sections: '## Contract\n\n### Section: First\nRead [evidence](research/case.md#时间依据) and [external](https://example.com).\n\n### Section: Second\nRead [same][ref].\n\n[ref]: research/case.md\n\n`[code](missing.md)`' },
+    { identity: 'evidence.id', parent: 'root', title: 'Evidence', definition: 'Evidence', sections: '## Contract\n\n### Section: Result\nEvidence SHALL exist.' },
+    { identity: 'other.id', parent: 'root', sections: '## Contract\n\n### Section: Result\nOther SHALL exist.' },
   ] });
   return parseSemanticModelFiles(fixture.elements!.map(e => ['elements/'+e.identity+'.md', elementUnit(e)] as const)).model;
 }

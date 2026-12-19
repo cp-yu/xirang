@@ -7,7 +7,7 @@ title: 协作结构
 definition: 协作结构是从协作角度组织 Realization 的 Perspective。它区分承担工作与决策的 Participants、维护意图与依据的 Decision Recording、提供操作的 Interaction Surfaces、注入知识的 Extensions 和存放本地交接资料的 Agent Exchange。落实工作的阶段与顺序由推进过程表达。
 ---
 
-## Specification
+## Contract
 
 ### Section: 协作结构维度组织
 

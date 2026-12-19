@@ -7,7 +7,7 @@ title: Propose
 definition: Propose 是 Intent-first Path 中形成和修订 Change 的阶段。它依据确认意图、有效 Summary 和适用 Record 组织 Semantic Delta 与 Change Plan，处理直接裁决及 Apply 交来的裁决，判断修订影响并核对目标语义、计划和任务的一致性。它交付可实施的 Change，不实施项目、更新正式模型或关闭 Change。
 ---
 
-## Specification
+## Contract
 
 ### Section: 查缺补漏与决策确认
 

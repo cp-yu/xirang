@@ -23,7 +23,7 @@ function element(identity: string, parent = 'root', kind = 'capability', contrac
 }
 
 function sections(...blocks: string[]): string {
-  return `\n## Specification\n\n${blocks.join('\n\n')}\n`;
+  return `\n## Contract\n\n${blocks.join('\n\n')}\n`;
 }
 
 function section(name: string): string {

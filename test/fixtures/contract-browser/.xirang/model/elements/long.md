@@ -7,7 +7,7 @@ title: Long Contract
 definition: Browser fixture Element with enough Contract content to require scrolling.
 ---
 
-## Specification
+## Contract
 
 ### Section: Long Contract section one
 

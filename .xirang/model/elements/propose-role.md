@@ -7,7 +7,7 @@ title: Propose Role
 definition: Propose 是 Agent 形成或修订完整 Change 的工作身份。它编写 Semantic Delta 与 Change Plan，记录设计裁决、绑定适用 Record，组织相应的语义复核和确定性校验，不修改实现、正式模型或归档状态。
 ---
 
-## Specification
+## Contract
 
 ### Section: 写入 Change 制品
 

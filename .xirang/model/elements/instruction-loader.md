@@ -7,7 +7,7 @@ title: Instruction Loader
 definition: Instruction Loader 是制品写作指导与 Change 上下文的加载能力。它独立承载写作指导源文件读取、制品依赖与完成状态加载，将静态指导供工作面文件投影、动态状态供 status 查询；不生成混合当前配置、状态和静态提示词的指令响应，也不承担目标语义创作。
 ---
 
-## Specification
+## Contract
 
 ### Section: Change Context Loading
 

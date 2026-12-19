@@ -7,7 +7,7 @@ title: 共享 Reference 交付
 definition: 共享 Reference 交付是息壤完整专项指导的项目级交付契约。它按 Agent 正在做的事分组组织唯一内容来源，承载语义写作与质量协作等独立指导，维护项目根引用、文件唯一性、工具中立、按需加载和用户模板路由；公共基础与阶段流程由 skills 承担，物理同步由工作面整体执行。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 
