@@ -26,6 +26,8 @@ Semantic objects are referenced only by identity. Paths, directories, syntax pos
 
 The current implementation provides evidence of how the project works. The Agent MUST NOT treat it as authorization to override confirmed intent or the Semantic Model.
 
+Assess existing implementations and prior decisions against the user's current intent and the target state. Confirmed decisions and constraints that still apply remain binding. Changing them requires the user's authorization.
+
 ## Validation
 
 Validation evaluates whether the user's intent is faithfully expressed and realized.

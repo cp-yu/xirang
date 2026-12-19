@@ -54,7 +54,7 @@ Each change folder contains artifacts that guide the work:
 | Artifact | Purpose |
 |----------|---------|
 | `proposal.md` | Why the improvements matter, their scope and impact |
-| `design.md` | Solution, constraints and verification strategy |
+| `design.md` | Solution, constraints and acceptance criteria |
 | `metamodel/`, `elements/`, `relationships/`, `views/` | Semantic Delta units showing ADDED/MODIFIED/REMOVED operations |
 | `tasks.md` | Implementation goals, verification directions and any Required Corrections |
 

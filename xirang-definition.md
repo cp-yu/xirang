@@ -220,7 +220,7 @@ Semantic Delta Entries 属于 Change，不成为 Semantic Model 的组成。它�
 
 ## 2. Change Plan
 
-Change Plan 是 Change 的辅助性组成。`proposal.md` 说明为何发起 Change 及其范围与影响面；`design.md` 记录方案、关键决策、理由与各项改进及整体的 Acceptance Criteria；适用时，`tasks.md` 记录实施目标、Contract 引用、验证方向及需要跟踪的修正。任务按完成、待办或用户明确跳过分别处置，跳过的引用和验证方向只供追溯。Change Plan 帮助用户审查 Change，并帮助 Agent 生产与执行 Semantic Delta，但不独立定义目标语义；当它与 Semantic Delta 冲突时，以 Semantic Delta 为准。
+Change Plan 与 Semantic Delta 共同组成 Change。`proposal.md` 说明为何发起 Change 及其范围与影响面；`design.md` 记录方案、关键决策、理由与各项改进及整体的 Acceptance Criteria；`tasks.md` 记录实施目标、Contract 引用、验证方向及需要跟踪的修正。任务按完成、待办或用户明确跳过分别处置，跳过的引用和验证方向只供追溯。对当前 Semantic Model 应用 Semantic Delta 得到 Expected Semantic Model。Change Plan 与目标模型都须忠实表达已确认的用户意图。两者存在实质冲突时，应依据已确认意图修正；需要用户裁决时先取得决定，冲突解决前不得进入实施。
 
 ## 1. Realization
 
@@ -282,7 +282,7 @@ Implementation-first Path 是 Change Formation 的路径之一：从已发生的
 
 #### 5. Snack
 
-Snack 是 Implementation-first Path 的形成阶段。它从已发生的项目实现出发，对照 Semantic Model 形成完整 Change：通过 CLI 查询 Elements、Relationships 与 Element Contracts，并结合 conversation context、working-tree / staged / HEAD 与用户指定 diff 等实现证据识别影响面；再按证据与 Semantic Model 写出或更新 Semantic Delta，以及 Change Plan 中的 `proposal.md` 与 `design.md`，已与证据和模型一致的内容保持不变；因实现已完成，不生成 `tasks.md`。它在 Formation 内完成必要审查与确认，使已发生的实现能对照完整 Change 进入后续验证与 Change Closure。 由 Snack 形成的 Change 标记 `formation: implementation-first`，形成后可继续开发、进入 Apply 审查，或由用户明确跳过独立审查并授权交付。进入 Apply 时，在实际实施检出首次记录基线，起点应覆盖已有实现。
+Snack 是 Implementation-first Path 的形成阶段。它从已发生的项目实现出发，对照 Semantic Model 形成完整 Change：通过 CLI 查询 Elements、Relationships 与 Element Contracts，并结合 conversation context、working-tree / staged / HEAD 与用户指定 diff 等实现证据识别影响面；再按已确认意图和证据写出或更新 Semantic Delta 与完整 Change Plan。已有任务及其处置须保留。工作已完成且没有记录过实施目标时，仍须在 `design.md` 中说明 Acceptance Criteria，在 `tasks.md` 中声明 `## Goals: none`。若仍有待实施的改进，形成保持未完成，用户可继续开发或转由 Propose 安排剩余工作。形成后可进入 Apply 审查，或由用户明确跳过独立审查并授权交付。进入 Apply 时，在实际实施检出首次记录基线，起点应覆盖已有实现。
 
 ## 3. Change Implementation
 
