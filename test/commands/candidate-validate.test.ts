@@ -686,6 +686,20 @@ describe('Candidate validation', () => {
     ]));
   });
 
+  it('rejects an empty Section with the same rule as the Formal model', async () => {
+    await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
+      '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
+    await fs.writeFile(path.join(candidate, 'elements', 'capability.md'),
+      '---\nentity: element-declaration\nidentity: capability\nkind: capability\nparent: project.root\ntitle: Capability\ndefinition: S\n---\n\n## Contract\n\n### Section: Empty\n\n<!-- todo -->\n\n### Section: Code\n\n```text\nx\n```\n');
+
+    const result = await validateCandidate(root);
+
+    expect(result.diagnostics.filter(item => item.code === 'SECTION_EMPTY')).toEqual([
+      expect.objectContaining({ path: 'elements/capability.md', identity: 'capability#Empty' }),
+    ]);
+    expect(result.valid).toBe(false);
+  });
+
   it('keeps a misplaced entity valid while reporting a partition warning', async () => {
     await fs.rename(
       path.join(candidate, 'metamodel', 'project.md'),

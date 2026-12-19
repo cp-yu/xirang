@@ -29,6 +29,17 @@ export interface ChangeDeltaValidationContext {
   reportedDiagnostics?: readonly ChangeDiagnostic[];
 }
 
+/** Shared by Formal and Candidate validation: a Section is invalid only when its body is empty. */
+export function emptySectionIssues(element: ModelElement, unitPath: string): ValidationIssue[] {
+  const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
+  return element.sections.flatMap((section, index) => {
+    if (hasSectionContent(section.body)) return [];
+    const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
+    return [{ level: 'ERROR' as const, code: 'SECTION_EMPTY', path: unitPath, identity: owner && owner + '#' + section.name,
+      [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence }, message: emptySectionMessage(section.name) }];
+  });
+}
+
 export class Validator {
   private strictMode: boolean;
 
@@ -93,14 +104,7 @@ export class Validator {
       issues.push({ level: 'ERROR', code: 'MISSING_REQUIRED_CONTRACT', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
-    for (const [index, section] of element.sections.entries()) {
-      if (hasSectionContent(section.body)) continue;
-      const identity = owner && owner + '#' + section.name;
-      const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
-      issues.push({ level: 'ERROR', code: 'SECTION_EMPTY', path: unitPath, identity,
-        [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence },
-        message: emptySectionMessage(section.name) });
-    }
+    issues.push(...emptySectionIssues(element, unitPath));
     return this.createReport(issues);
   }
 

@@ -17,6 +17,8 @@ import {
 } from '../semantic-diff.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
 import { formalBaselineDiagnostics, parsedModelDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
+import { formalModuleOf } from '../model/index-map.js';
+import { emptySectionIssues } from '../validation/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
 import { compareUtf8Bytes, inspectCanonicalText, type CanonicalTextIssue } from './canonical.js';
@@ -328,9 +330,16 @@ function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
 }
 
 /** Validates the Candidate partitions as an in-memory Semantic Model; no staging to disk. */
+/** Model diagnostics plus the Section rule Formal applies, so a valid Candidate stays valid once promoted. */
+function candidateModelDiagnostics(parsed: ParsedModel): ChangeDiagnostic[] {
+  const contract = parsed.model.elements.flatMap(element => emptySectionIssues(element,
+    formalModuleOf(parsed.index, 'element-declaration', element.declaration.identity)?.path ?? '')
+    .map(({ code, path: unitPath, message, identity }): ChangeDiagnostic => ({ level: 'ERROR', code: code!, path: unitPath, message, identity })));
+  return [...parsedModelDiagnostics(parsed), ...contract].map(normalizeDiagnostic);
+}
+
 export function validateCandidateSemanticModel(files: CandidateSnapshotFile[]): ChangeDiagnostic[] {
-  const parsed = parseCandidateSemanticModel(files);
-  return parsedModelDiagnostics(parsed).map(normalizeDiagnostic);
+  return candidateModelDiagnostics(parseCandidateSemanticModel(files));
 }
 
 export async function validateCandidateDirectory(
@@ -384,7 +393,7 @@ export async function validateCandidateDirectory(
   const candidateModel = parseCandidateSemanticModel(files);
   const record = validateRecordProvenance(files, candidateModel.model, diagnostics);
   try {
-    diagnostics.push(...parsedModelDiagnostics(candidateModel).map(normalizeDiagnostic));
+    diagnostics.push(...candidateModelDiagnostics(candidateModel));
   } catch (error) {
     diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
   }
