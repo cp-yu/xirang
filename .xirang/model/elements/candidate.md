@@ -7,7 +7,7 @@ title: Candidate
 definition: Candidate 是 Semantic Model Build 中由 Agent 编写的完整 Candidate Semantic Model。它以统一形式表达目标模型（Architecture 与 Element Contracts 一体），经 CLI 只读确定性校验给出 review digest，用户确认后由 CLI 原子提升为 Semantic Model。
 ---
 
-## Specification
+## Contract
 
 ### Section: Candidate 统一表达目标模型
 

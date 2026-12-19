@@ -600,7 +600,7 @@ git:
       ['# The system SHALL not expose private notes.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
       ['## MODIFIED Sections\n', 'EMPTY_OPERATION_BLOCK'],
       ['## ADDED Sections\n\n## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n', 'DUPLICATE_OPERATION_BLOCK'],
-      ['## ADDED Sections\n\n### Section: No text\n', 'missing Section text'],
+      ['## ADDED Sections\n\n### Section: No text\n', 'SECTION_EMPTY'],
       ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## REMOVED Sections\n', 'EMPTY_OPERATION_BLOCK'],
       ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## RENAMED Sections\n- Old to New\n', 'UNSUPPORTED_OPERATION'],
       ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n\n    ```md\n\n## RENAMED Sections\n### Section: Old\n', 'UNSUPPORTED_OPERATION'],
@@ -630,7 +630,7 @@ git:
       const unit = 'elements/existing.id.md';
       const formal = path.join(tempDir, '.xirang', 'model', unit);
       const before = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary',
-        sections: '## Specification\n\n### Section: Legacy behavior\nThe system SHALL offer the legacy behavior.' });
+        sections: '## Contract\n\n### Section: Legacy behavior\nThe system SHALL offer the legacy behavior.' });
       await fs.writeFile(formal, before);
       const delta = MODIFY_EXISTING + `## REMOVED Sections\n${header}\n`;
       const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
@@ -646,7 +646,7 @@ git:
       const unit = 'elements/existing.id.md';
       const formal = path.join(tempDir, '.xirang', 'model', unit);
       const before = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary',
-        sections: '## Specification\n\n### Section: First\nThe system SHALL do the first thing.\n\n'
+        sections: '## Contract\n\n### Section: First\nThe system SHALL do the first thing.\n\n'
           + '### Section: Untouched\nThe system SHALL do the second thing.' });
       await fs.writeFile(formal, before);
       const delta = MODIFY_EXISTING + '## MODIFIED Sections\n\n### Section: First\nThe system SHALL change the first thing.\n\n```text\nexample\n';
@@ -669,7 +669,7 @@ git:
       expect(delta).toBeDefined();
       await writeProjectModel(tempDir, minimalModel({ elements: [{
         identity: 'auth', title: 'Authentication', definition: 'Authenticates users and manages their sessions.',
-        sections: '## Specification\n\n### Section: Session Timeout\nThe system SHALL expire sessions after 60 minutes.\n\n'
+        sections: '## Contract\n\n### Section: Session Timeout\nThe system SHALL expire sessions after 60 minutes.\n\n'
           + '### Section: Remember Me\nThe system SHALL offer to remember the user.',
       }] }));
       await writeChangeDelta(tempDir, 'auth-example', { 'elements/auth.md': delta! });
@@ -698,30 +698,15 @@ git:
       await expect(fs.readFile(path.join(tempDir, archive, unit), 'utf8')).resolves.toBe(delta);
     });
 
-    it.each([0, 1, 2, 3])('rejects SHALL that appears only inside an Acceptance Case (indent=%s)', async indent => {
+    it('retains an indented example heading as part of the Section body', async () => {
       const unit = 'elements/existing.id.md';
-      const body = `## ADDED Sections\n\n### Section: Feature\n\nExplanatory text.\n\n${' '.repeat(indent)}#### Acceptance Case: Example\nThe system SHALL publish the result.\n`;
-      const delta = MODIFY_EXISTING + body;
-      const source = await writeChangeDelta(tempDir, 'case-only-prose', { [unit]: delta });
-      const formal = path.join(tempDir, '.xirang', 'model', unit);
-      const before = await fs.readFile(formal);
-
-      await expect(archiveCommand.execute('case-only-prose', { yes: true })).rejects.toThrow(/must contain SHALL or MUST/);
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
-      await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
-      await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
-    });
-
-    it('retains an indented Acceptance Case as a case when its Section has normative prose', async () => {
-      const unit = 'elements/existing.id.md';
-      const body = '## ADDED Sections\n\n### Section: Feature\nThe system SHALL publish the result.\n\n   #### Acceptance Case: Example\nThe result is visible.\n';
+      const body = '## ADDED Sections\n\n### Section: Feature\nThe system SHALL publish the result.\n\n   #### Example\nThe result is visible.\n';
       await writeChangeDelta(tempDir, 'indented-case', { [unit]: MODIFY_EXISTING + body });
       await archiveCommand.execute('indented-case', { yes: true });
       const { parseSemanticModel } = await import('../../src/core/model/parser.js');
       const { model } = await parseSemanticModel(path.join(tempDir, '.xirang', 'model'));
       const section = model.elements.find(item => item.declaration.identity === 'existing.id')?.sections[0];
-      expect(section?.body).toBe('The system SHALL publish the result.');
-      expect(section?.acceptanceCases).toEqual([{ name: 'Example', body: 'The result is visible.' }]);
+      expect(section?.body).toBe('The system SHALL publish the result.\n\n   #### Example\nThe result is visible.');
     });
 
     it('delivers normative Section prose below an ordinary subheading', async () => {
@@ -755,7 +740,7 @@ git:
       });
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const before = await fs.readFile(model);
-      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*missing Section text/);
+      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*SECTION_EMPTY/);
       await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });

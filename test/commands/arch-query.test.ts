@@ -7,7 +7,7 @@ import { writeProjectModel } from '../helpers/model-fixture.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 const DEFINITION = `First paragraph ${'界'.repeat(130)}.\n\nSecond paragraph remains complete.`;
-const CONTRACT = '## Specification\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Acceptance Case: Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
+const CONTRACT = '## Contract\n\n### Section: Stable behavior\nThe system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved';
 
 describe('architecture query', () => {
   let root: string;
@@ -142,17 +142,13 @@ describe('architecture query', () => {
       included: true,
       sections: [{
         title: 'Stable behavior',
-        body: 'The system SHALL behave.',
-        acceptanceCases: [{
-          title: 'Existing behavior',
-          body: '- **WHEN** invoked\n- **THEN** behavior is preserved',
-        }],
+        body: 'The system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved',
       }],
     });
     expect(text).toContain('### Section: Stable behavior');
     expect(text).toContain('The system SHALL behave.');
-    expect(text).toContain('#### Acceptance Case: Existing behavior');
-    expect(text).toContain('- **WHEN** invoked\n- **THEN** behavior is preserved');
+    expect(text).toContain('The system SHALL behave.\n\n#### Existing behavior\n- **WHEN** invoked\n- **THEN** behavior is preserved');
+    expect(JSON.stringify(result)).not.toContain('acceptanceCases');
     expect(JSON.stringify(result)).not.toContain('cap.related');
   });
 

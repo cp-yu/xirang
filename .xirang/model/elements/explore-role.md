@@ -7,7 +7,7 @@ title: Explore Role
 definition: Explore 是 Agent 借助 Semantic Model、CLI 与项目证据探索设计的工作身份。它经 CLI 记录用户确认，交付独立探索的 Design Summary 或返回探索的问题结论，不修改 Change 制品或项目实现。
 ---
 
-## Specification
+## Contract
 
 ### Section: 交付 Design Summary
 

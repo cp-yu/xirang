@@ -7,7 +7,7 @@ title: Alpha
 definition: Deterministic alpha module used by the validation harness
 ---
 
-## Specification
+## Contract
 
 ### Section: Alpha module SHALL produce deterministic output
 The alpha module SHALL produce a deterministic response for validation.

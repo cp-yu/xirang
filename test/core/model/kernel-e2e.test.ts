@@ -19,17 +19,17 @@ const CAP_A = [
   'definition: First capability',
   '---',
   '',
-  '## Specification',
+  '## Contract',
   '',
   '### Section: First',
   '',
   'SHALL come first.',
   '',
-  '#### Acceptance Case: One',
+  '#### One',
   '',
   '- THEN one',
   '',
-  '#### Acceptance Case: Two',
+  '#### Two',
   '',
   '- THEN two',
   '',
@@ -37,7 +37,7 @@ const CAP_A = [
   '',
   'SHALL come second.',
   '',
-  '#### Acceptance Case: Second case',
+  '#### Second case',
   '',
   '- THEN second',
   '',
@@ -50,7 +50,7 @@ const MODEL: Record<string, string> = {
   'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - capability\ntargetKinds:\n  - capability\n---\n',
   'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Project root\n---\n',
   'elements/cap.a.md': CAP_A,
-  'elements/cap.b.md': '---\nentity: element-declaration\nidentity: cap.b\nkind: capability\nparent: root\ntitle: B\ndefinition: Second capability\n---\n\n## Specification\n\n### Section: Only\n\nSHALL hold.\n\n#### Acceptance Case: Only case\n\n- THEN it holds\n',
+  'elements/cap.b.md': '---\nentity: element-declaration\nidentity: cap.b\nkind: capability\nparent: root\ntitle: B\ndefinition: Second capability\n---\n\n## Contract\n\n### Section: Only\n\nSHALL hold.\n\n#### Only case\n\n- THEN it holds\n',
   'relationships/invokes.yaml': 'relationships:\n  - source: cap.a\n    kind: invokes\n    target: cap.b\n',
   'views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: Overview\n---\n',
 };
@@ -73,7 +73,7 @@ const DELTA: Record<string, string> = {
     '',
     'SHALL come third.',
     '',
-    '#### Acceptance Case: Third case',
+    '#### Third case',
     '',
     '- THEN third',
     '',
@@ -99,7 +99,7 @@ const DELTA: Record<string, string> = {
     '',
     'SHALL hold.',
     '',
-    '#### Acceptance Case: Fresh case',
+    '#### Fresh case',
     '',
     '- THEN it holds',
     '',
@@ -117,7 +117,7 @@ async function applyTree(root: string, tree: Map<string, Buffer>): Promise<void>
   }
 }
 
-/** Sorts collections and set-semantic list fields; keeps Section and AcceptanceCase order. */
+/** Sorts collections and set-semantic list fields; keeps Section order. */
 function normalizeForComparison(model: SemanticModel): SemanticModel {
   const sortStrings = (values?: string[]): string[] | undefined => values && [...values].sort();
   const byIdentity = <T extends { identity: string }>(items: T[]): T[] =>
@@ -216,7 +216,7 @@ describe('kernel pipeline end to end', () => {
     expect(normalizeForComparison(reversed.model)).toEqual(normalizeForComparison(swapped.model));
   });
 
-  it('treats Section order and AcceptanceCase order inside a unit as semantic', async () => {
+  it('treats Section order and example order inside a unit as semantic', async () => {
     const swappedSections = await parseSemanticModel(await createModelRoot({
       ...MODEL,
       'elements/cap.a.md': CAP_A
@@ -227,17 +227,16 @@ describe('kernel pipeline end to end', () => {
     const base = await parseSemanticModel(await createModelRoot(MODEL));
     expect(normalizeForComparison(swappedSections.model)).not.toEqual(normalizeForComparison(base.model));
 
-    const swappedAcceptanceCases = await parseSemanticModel(await createModelRoot({
+    const swappedExamples = await parseSemanticModel(await createModelRoot({
       ...MODEL,
       'elements/cap.a.md': CAP_A
-        .replace('#### Acceptance Case: One\n\n- THEN one', '#### Acceptance Case: TEMP\n\n- THEN one')
-        .replace('#### Acceptance Case: Two\n\n- THEN two', '#### Acceptance Case: One\n\n- THEN one')
-        .replace('#### Acceptance Case: TEMP\n\n- THEN one', '#### Acceptance Case: Two\n\n- THEN two'),
+        .replace('#### One\n\n- THEN one', '#### TEMP\n\n- THEN one')
+        .replace('#### Two\n\n- THEN two', '#### One\n\n- THEN one')
+        .replace('#### TEMP\n\n- THEN one', '#### Two\n\n- THEN two'),
     }));
-    const acceptanceCaseNames = swappedAcceptanceCases.model.elements
-      .find(item => item.declaration.identity === 'cap.a')!.sections[0].acceptanceCases.map(item => item.name);
-    expect(acceptanceCaseNames).toEqual(['Two', 'One']);
-    expect(normalizeForComparison(swappedAcceptanceCases.model)).not.toEqual(normalizeForComparison(base.model));
+    const body = swappedExamples.model.elements.find(item => item.declaration.identity === 'cap.a')!.sections[0].body;
+    expect(body.indexOf('#### Two')).toBeLessThan(body.indexOf('#### One'));
+    expect(normalizeForComparison(swappedExamples.model)).not.toEqual(normalizeForComparison(base.model));
   });
 
   it('compares prose verbatim apart from line endings and end-of-file whitespace', async () => {

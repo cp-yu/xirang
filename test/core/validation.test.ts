@@ -38,7 +38,7 @@ describe('Validator', () => {
 
 The system MUST implement a circuit breaker with three states.
 
-#### Acceptance Case: Normal operation
+#### Normal operation
 **Given** the circuit breaker is in CLOSED state
 **When** a request is made
 **Then** the request is executed normally`;
@@ -63,7 +63,7 @@ The system MUST implement a circuit breaker with three states.
 
 The system SHALL handle all errors gracefully.
 
-#### Acceptance Case: Error occurs
+#### Error occurs
 **Given** an error condition
 **When** an error occurs
 **Then** the error is logged and user is notified`;
@@ -85,7 +85,7 @@ The system SHALL handle all errors gracefully.
 ### Section: Simple Feature
 The system SHALL implement this feature.
 
-#### Acceptance Case: Basic usage
+#### Basic usage
 **Given** a condition
 **When** an action occurs
 **Then** a result happens`;
@@ -107,7 +107,7 @@ The system SHALL implement this feature.
 ### Section: Mixed Case Handling
 The system MUST support mixed case delta headers.
 
-#### Acceptance Case: Case insensitive parsing
+#### Case insensitive parsing
 **Given** a delta file with mixed case headers
 **When** validation runs
 **Then** the delta is detected`;
@@ -123,15 +123,15 @@ The system MUST support mixed case delta headers.
       expect(report.summary.info).toBe(0);
     });
 
-    it('should accept unlabeled MODIFIED acceptanceCases without writing labels', async () => {
+    it('should accept a MODIFIED Section with example headings without rewriting the unit', async () => {
       const projectRoot = path.join(testDir, 'unlabeled-project');
-      const changeDir = path.join(projectRoot, '.xirang', 'changes', 'unlabeled-modified-acceptanceCase');
+      const changeDir = path.join(projectRoot, '.xirang', 'changes', 'modified-with-examples');
       const content = `## MODIFIED Sections
 
 ### Section: Label Validation
 The system SHALL validate labels.
 
-#### Acceptance Case: 场景
+#### 场景
 - **WHEN** action
 - **THEN** result`;
       await writeDeltaUnit(changeDir, content);
@@ -146,128 +146,12 @@ The system SHALL validate labels.
     });
   });
 
-  describe('section reader fidelity (fence, multi-line, metadata, whole-word)', () => {
+  describe('section reader fidelity (CRLF, fence)', () => {
     async function compileSectionDelta(name: string, delta: string) {
       await writeProjectModel(testDir, minimalModel({ elements: [{ identity: 'test-spec' }] }));
       await writeDeltaUnit(path.join(testDir, '.xirang', 'changes', name), delta);
       return compileChange(testDir, name);
     }
-
-    it('multi-line: SHALL on a later body line is recognized', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-multi-line',
-        `## ADDED Sections
-
-### Section: Wrapped keyword
-The system performs the described behavior and it
-continues onto a second line where SHALL appears in full.
-
-#### Acceptance Case: Wrapped
-- **WHEN** handled
-- **THEN** accepted`,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
-
-    it('metadata-only body carrying MUST is accepted', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-metadata-only',
-        `## ADDED Sections
-
-### Section: Constraint only
-**Constraint**: The system MUST enforce the limit.
-
-#### Acceptance Case: Enforced
-- **WHEN** limit exceeded
-- **THEN** rejected`,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
-
-    it('fence-after-body: prose after fenced block supplies keyword', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-fence-after-body',
-        `## ADDED Sections
-
-### Section: Fence first
-\`\`\`bash
-# not the section text
-echo hello
-\`\`\`
-The system SHALL handle fenced examples before the prose line.
-
-#### Acceptance Case: Handled
-- **WHEN** read
-- **THEN** prose is used`,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
-
-    it('fence: section whose only Acceptance Case is fenced stays valid (no Acceptance Case required)', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-fence-acceptanceCase',
-        `## ADDED Sections
-
-### Section: Fenced acceptanceCase only
-The system SHALL do something real.
-
-\`\`\`markdown
-#### Acceptance Case: not a real acceptanceCase
-- **WHEN** example
-- **THEN** stays fenced
-\`\`\``,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
-
-    it('surviving: unlabeled real acceptanceCase coexists with fenced example', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-surviving-mixed',
-        `## ADDED Sections
-
-### Section: Mixed acceptanceCases
-The system SHALL accept real acceptanceCases only.
-
-#### Acceptance Case: Real one
-- **WHEN** real
-- **THEN** counts
-
-\`\`\`markdown
-#### Acceptance Case: example only
-- **WHEN** fenced
-- **THEN** ignored
-\`\`\``,
-      );
-
-      expect(report.valid).toBe(true);
-      expect(report.diagnostics).toEqual([]);
-    });
-
-    it('whole-word: SHALL substring inside MARSHALL is not a keyword', async () => {
-      const report = await compileSectionDelta(
-        'fidelity-whole-word',
-        `## ADDED Sections
-
-### Section: Marshalling
-The MARSHALL coordinates parade logistics.
-
-#### Acceptance Case: Coordinated
-- **WHEN** parade begins
-- **THEN** coordinated`,
-      );
-
-      expect(report.valid).toBe(false);
-      expect(report.diagnostics.some(i => i.message.includes('must contain SHALL or MUST'))).toBe(true);
-    });
-
 
     it('CRLF multi-line and fence behavior matches LF', async () => {
       const lf = `## ADDED Sections
@@ -277,12 +161,12 @@ Line one of the body
 continues with SHALL on line two.
 
 \`\`\`markdown
-#### Acceptance Case: fenced
+#### fenced
 - **WHEN** example
 - **THEN** ignored
 \`\`\`
 
-#### Acceptance Case: Real
+#### Real
 - **WHEN** real
 - **THEN** counts`;
       const lfReport = await compileSectionDelta('fidelity-lf', lf);

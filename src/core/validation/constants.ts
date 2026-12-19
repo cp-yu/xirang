@@ -1,12 +1,15 @@
-export const SECTION_PROSE_EXAMPLE = 'Example: put "The system SHALL retain the record." in the Section body before any Acceptance Case.';
+const SECTION_BODY_EXAMPLE = 'Example: write "The system retains the record." in the Section body.';
+
+/** Shared by Formal, Delta and Candidate validation so the same empty Section reads the same everywhere. */
+export function emptySectionMessage(name: string): string {
+  return `Section \`${name}\` is empty. ${SECTION_BODY_EXAMPLE}`;
+}
 
 export const CONTRACT_STRUCTURE_GUIDANCE = 'Use .xirang/references/model/authoring.md.';
 
 // Validation messages
 export const VALIDATION_MESSAGES = {
   // Required content
-  SECTION_EMPTY: 'Section text cannot be empty',
-  SECTION_NO_SHALL: 'Section must contain SHALL or MUST keyword',
   CONTRACT_NO_SECTIONS: 'Element Contract must have at least one Section',
   CHANGE_NO_DELTAS: 'Change must have at least one delta',
 

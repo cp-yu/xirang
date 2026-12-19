@@ -11,7 +11,7 @@ describe('Neovim writeback adapter', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-save-'));
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
-      '## Specification\n\n### Section: Existing\n\nItem SHALL keep old text.' }] }));
+      '## Contract\n\n### Section: Existing\n\nItem SHALL keep old text.' }] }));
     const original = elementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
     const directory = await writeChangeDelta(root, 'demo', { 'elements/item.md': original });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Demo\n');

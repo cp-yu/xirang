@@ -7,7 +7,7 @@ title: CLI
 definition: CLI 是息壤的配置与确定性操作界面。它建立和维护息壤工作区、项目配置与所选 Agent 工具集成，提供模型与 Change 查询、状态管理、程序化校验、验证证据持久化及原子状态转换，并投影供 Agent 按需读取的工作指导、模板与 references。它负责可复现的操作和明确的结果与诊断，不替代用户授权或 Agent 的语义判断。
 ---
 
-## Specification
+## Contract
 
 ### Section: 提供一致可复现的操作
 
@@ -118,7 +118,7 @@ CLI SHALL 提供独立的结构化操作，将 Neovim 提交的完整 Expected S
 
 - **微调、增加或移除 Section**
 
-  - Section 名称不变而正文或 Acceptance Cases 改变，包括删除其中一部分内容
+  - Section 名称不变而正文（包括示例）改变，包括删除其中一部分内容
   - CLI 写入该 Section 的 `MODIFIED` Entry
   - 用户新增一个 Section
   - CLI 写入 `ADDED` Section Entry

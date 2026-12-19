@@ -5,21 +5,21 @@ export interface SectionBlock {
   line: number; // one-based within the Markdown body
   name: string; // e.g., 'Something'
   raw: string; // full block including headerLine and following content
-  body: { lines: string[]; ownedWhitespace: boolean[]; acceptanceCases: ReadonlyMap<number, string> };
+  body: { lines: string[]; ownedWhitespace: boolean[] };
 }
 
-export interface SpecificationSectionParts {
+export interface ContractSectionParts {
   headerIndex: number;
   endIndex: number;
   before: string;
-  headerLine: string; // empty when the Specification is absent
+  headerLine: string; // empty when the Contract container is absent
   preamble: string; // content between headerLine and the first Section block
   bodyBlocks: SectionBlock[]; // parsed Section blocks in order
   after: string;
   malformedSectionLines: number[];
 }
 
-const SPECIFICATION_HEADER = /^ {0,3}##[ \t]+Specification[ \t]*$/i;
+const CONTRACT_HEADER = /^ {0,3}##[ \t]+Contract[ \t]*$/i;
 const SECTION_HEADER = /^ {0,3}###[ \t]+Section:(.*)$/s;
 const SECTION_LIKE = /^ {0,3}###\s*Section:/;
 const REMOVED_BULLET_PREFIX = /^ {0,3}-[ \t]+`?###[ \t]+Section:/;
@@ -54,11 +54,6 @@ export function trimMarkdownEdges(lines: string[], ownedWhitespace: boolean[], s
 
 function makeSectionBlock(lines: string[], markdown: ReturnType<typeof readSectionMarkdown>, start: number, end: number, name: string): SectionBlock {
   const headerLine = lines[start];
-  const acceptanceCases = new Map<number, string>();
-  for (let i = start + 1; i < end; i++) {
-    const title = markdown.acceptanceCases.get(i);
-    if (title !== undefined) acceptanceCases.set(i - start - 1, title);
-  }
   return {
     headerLine,
     line: start + 1,
@@ -67,17 +62,16 @@ function makeSectionBlock(lines: string[], markdown: ReturnType<typeof readSecti
     body: {
       lines: lines.slice(start + 1, end),
       ownedWhitespace: markdown.ownedWhitespace.slice(start + 1, end),
-      acceptanceCases,
     },
   };
 }
 
-function specificationLayout(content: string) {
+function contractLayout(content: string) {
   const lines = normalizeLineEndings(content).split('\n');
   const markdown = readSectionMarkdown(lines);
   const { headings } = markdown;
   const header = [...headings].find(([line, { depth, end }]) =>
-    depth === 2 && end === line && SPECIFICATION_HEADER.test(lines[line]))?.[0];
+    depth === 2 && end === line && CONTRACT_HEADER.test(lines[line]))?.[0];
   const sections: Array<{ name: string; start: number; end: number }> = [];
   const malformedSectionLines: number[] = [];
   const end = header === undefined ? lines.length : [...headings].find(([line, heading]) =>
@@ -100,8 +94,8 @@ function specificationLayout(content: string) {
   return { lines, markdown, header, sections, end, malformedSectionLines };
 }
 
-export function extractSpecificationSection(content: string): SpecificationSectionParts {
-  const { lines, markdown, header, sections, end, malformedSectionLines } = specificationLayout(content);
+export function extractContractSection(content: string): ContractSectionParts {
+  const { lines, markdown, header, sections, end, malformedSectionLines } = contractLayout(content);
   if (header === undefined) return { headerIndex: -1, endIndex: lines.length, before: content, headerLine: '', preamble: '', bodyBlocks: [], after: '', malformedSectionLines };
   return {
     headerIndex: header, endIndex: end,
@@ -112,17 +106,6 @@ export function extractSpecificationSection(content: string): SpecificationSecti
     after: lines.slice(end).join('\n'),
     malformedSectionLines,
   };
-}
-
-/** Resolve Markdown reference links with the whole Contract, then project each Section's own prose. */
-export function extractContractProse(content: string): string[] {
-  const { markdown, sections } = specificationLayout(content);
-  const projectProse = markdown.projectProse();
-  return sections.map(({ start, end }) => {
-    let proseEnd = start + 1;
-    while (proseEnd < end && !markdown.acceptanceCases.has(proseEnd)) proseEnd++;
-    return projectProse(start + 1, proseEnd);
-  });
 }
 
 interface NamedMarker {

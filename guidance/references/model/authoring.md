@@ -9,7 +9,7 @@ Work top down within the affected scope. At each level of abstraction, establish
 
 Build the Semantic Model through abstraction and composition. Identify the concepts, rules, and behaviors that the model already expresses and reuse them by reference. When relying on another Element's semantics, reference it using a Markdown link of the form `[label](element:<identity>)`. Choose a label that reads naturally in context and make clear how the referenced semantics apply. Where the same underlying knowledge is independently expressed in multiple places, factor it into an appropriate abstraction.
 
-Express each Element's semantics in terms of these abstractions, so that readers can understand its complete commitments at its own level and follow references to explore the underlying details.
+Express each Element's semantics in terms of these abstractions, so that readers can understand its complete commitments at its own level and follow references to explore the underlying details. Specify concrete details such as commands, paths and field names in the Element responsible for them. Elsewhere, refer to the concept or link to that Element; repeat the exact value only where a commitment or example depends on it.
 
 Identify the collaborations, dependencies, and constraints between Elements that the hierarchy alone does not express. Maintain the corresponding typed Relationships as these connections evolve.
 
@@ -23,13 +23,13 @@ Project methods select concrete dimensions and refinement depth within these con
 
 ## Revising an Element
 
-When revising an Element, trace the impact of the revision within the Element and across the Semantic Model, using the Element hierarchy, Relationships, References, and available search tools. Review all affected content, including rules and Acceptance Cases, against the intended model. Update whatever is no longer accurate, complete, or consistent.
+When revising an Element, trace the impact of the revision within the Element and across the Semantic Model, using the Element hierarchy, Relationships, References, and available search tools. Review all affected content, including rules and examples, against the intended model. Update whatever is no longer accurate, complete, or consistent.
 
 First identify which Elements must change to deliver the intended improvements. Then bring their existing semantics and organization up to date. Explain any additional revisions during review.
 
 Limit revisions to the affected content. Reuse existing wording, including the user's own, where it remains clear, accurate, and appropriate at the intended level of abstraction.
 
-Preserve all commitments that still apply, including their conditions, numbers, exceptions, timing, and confirmed acceptance scenarios.
+Preserve all commitments that still apply, including their conditions, numbers, exceptions, timing, and confirmed examples.
 
 Review each affected Element's Declaration and Contract together, in the context of the resulting Semantic Model, as a reader with no knowledge of the Change. What would that reader understand to be the Element's primary responsibilities, its contribution to the whole, and the relative importance of its commitments? Make sure that understanding matches the intended model.
 
@@ -55,6 +55,8 @@ Scope states this Element's responsibilities and necessary exclusions.
 
 Match the scope and strength of each commitment to the user's intent and applicable project requirements. Check what the wording would require in practice, including at its limits. Where different readings would lead to materially different obligations, make the intended boundary explicit.
 
+Everything a Contract states is binding. State explicitly which behaviors and outcomes are permitted and which are prohibited. State each commitment definitely; where it depends on circumstances, state the conditions. When multiple outcomes are possible, distinguish the flexibility allowed by the user's intent from decisions that remain unresolved.
+
 Distinguish enduring project requirements from decisions made for this Change. Ask: once the Change is complete, could a future maintainer choose a different approach without violating the user's intent for the project?
 
 Express the guarantees that must hold regardless of the approach. Include a particular approach in the Contract only when that choice itself is an enduring requirement.
@@ -69,18 +71,16 @@ Organize the Contract into Sections by independently evolvable mechanisms or bod
 
 Where the title is not prescribed, name the Section for the mechanism or body of rules it defines. Choose a title that remains accurate as the details evolve.
 
-A Section body is free-form: prose, lists, tables, decision tables, formulas, pseudocode blocks, event triples, or any other carrier that expresses the item completely. Do not force a carrier, require fixed sub-headings, or treat sub-headings as identity. `### Section:` headers are the only structural unit inside `## Specification`.
+A Section body is free-form: prose, lists, tables, decision tables, formulas, pseudocode blocks, event triples, or any other carrier that expresses the item completely. Do not force a carrier, require fixed sub-headings, or treat sub-headings as identity. `### Section:` headers are the only structural unit inside `## Contract`.
 
-Use Markdown code fences for code examples. Put a standalone uppercase SHALL or MUST in the Section’s own Markdown prose before any Acceptance Case. Link labels can supply prose; link addresses, link titles, and raw HTML nodes cannot. Ordinary Markdown paragraphs outside those nodes still count; do not infer additional boundaries from HTML tags.
-
-## Acceptance Cases
+## Key Examples
 
 Use examples in discussion to clarify intent.
 
-Rules and Acceptance Cases together define the Contract's commitments. Use rules to express general behavior. When a concrete scenario and its expected outcome can resolve an ambiguity more effectively than elaborating the rule, express them as an Acceptance Case.
+Rules and examples together define the Contract's commitments. Use rules to express general behavior. When a concrete scenario and its expected outcome can resolve an ambiguity more effectively than elaborating the rule, express them as an example.
 
-Preserve confirmed examples and select additional cases for the information they contribute to the Contract. Check each outcome against the user's intent and the rest of the Contract.
+Check each example's outcome against the user's intent and the rest of the Contract.
 
-Group Acceptance Cases under `### Section: Key Acceptance Cases`. Omit this Section if there are none.
+Group all of an Element's examples under `### Section: Key Examples`. Omit this Section if there are none.
 
-Start each case with `#### Acceptance Case: <descriptive name>` and specify the relevant conditions, inputs, actions, and expected observable outcomes.
+Start each example with a level-4 heading that names the situation, and specify the relevant conditions, inputs, actions, and expected observable outcomes.

@@ -7,7 +7,7 @@ title: Leaf Capability
 definition: Terminates the nested Model View navigation branch.
 ---
 
-## Specification
+## Contract
 
 ### Section: Leaf refinement context
 

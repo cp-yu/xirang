@@ -24,18 +24,18 @@ const CAPABILITY = [
   'definition: Reads source modules and defines the reader boundary.',
   '---',
   '',
-  '## Specification',
+  '## Contract',
   '',
   '### Section: Parses units',
   '',
   'The reader SHALL parse every unit.',
   '',
-  '#### Acceptance Case: Valid unit',
+  '#### Valid unit',
   '',
   '- WHEN a unit is valid',
   '- THEN it is parsed',
   '',
-  '#### Acceptance Case: Invalid unit',
+  '#### Invalid unit',
   '',
   '- THEN a diagnostic is produced',
   '',
@@ -123,7 +123,7 @@ describe('parseSemanticModel', () => {
     expect(parsed.model.relationships).toEqual([]);
   });
 
-  it('preserves section order and acceptanceCase order', async () => {
+  it('reads examples as plain Section body and preserves Section order', async () => {
     const root = await createModelRoot({ 'elements/cap.reader.md': CAPABILITY });
     const [element] = (await parseSemanticModel(root)).model.elements;
 
@@ -137,13 +137,21 @@ describe('parseSemanticModel', () => {
     expect(element.sections.map(item => item.name)).toEqual(['Parses units', 'Builds an index']);
     expect(element.sections[0]).toEqual({
       name: 'Parses units',
-      body: 'The reader SHALL parse every unit.',
-      acceptanceCases: [
-        { name: 'Valid unit', body: '- WHEN a unit is valid\n- THEN it is parsed' },
-        { name: 'Invalid unit', body: '- THEN a diagnostic is produced' },
-      ],
+      body: 'The reader SHALL parse every unit.\n\n#### Valid unit\n\n- WHEN a unit is valid\n- THEN it is parsed\n\n#### Invalid unit\n\n- THEN a diagnostic is produced',
     });
+    expect(element.sections[0]).not.toHaveProperty('acceptanceCases');
   });
+
+  it.each(['#### Acceptance Case: Old style', '#### Acceptance Case:', '#### Acceptance Case: Twice\n\ntext\n\n#### Acceptance Case: Twice'])(
+    'keeps the former Acceptance Case marker %j as ordinary Section text without diagnostics', async marker => {
+      const unit = CAPABILITY.slice(0, CAPABILITY.indexOf('#### Valid unit')) + marker + '\n\nOutcome text.\n';
+      const root = await createModelRoot({ 'elements/cap.reader.md': unit });
+      const parsed = await parseSemanticModel(root);
+      expect(parsed.diagnostics.map(item => item.code)).not.toContainEqual(expect.stringMatching(/ACCEPTANCE_CASE/));
+      expect(parsed.model.elements[0].sections).toEqual([{
+        name: 'Parses units', body: `The reader SHALL parse every unit.\n\n${marker}\n\nOutcome text.`,
+      }]);
+    });
 
   it('treats a missing or null parent as the Project Root', async () => {
     const root = await createModelRoot({
@@ -318,8 +326,8 @@ describe('parseSemanticModel', () => {
   it('rejects contract content outside the Sections section', async () => {
     const head = '---\nentity: element-declaration\nidentity: a\nkind: capability\ntitle: A\ndefinition: Capability A.\n---\n';
     for (const body of [
-      '\n## Specification\n\n### Section: R\n\nBody.\n\n## Notes\n\nTrailing.\n',
-      '\n## Purpose\n\nWhy it exists.\n\n## Specification\n\n### Section: R\n\nBody.\n',
+      '\n## Contract\n\n### Section: R\n\nBody.\n\n## Notes\n\nTrailing.\n',
+      '\n## Purpose\n\nWhy it exists.\n\n## Contract\n\n### Section: R\n\nBody.\n',
       '\nLoose prose without any section.\n',
     ]) {
       const parsed = await parseSemanticModel(await createModelRoot({ 'elements/a.md': head + body }));

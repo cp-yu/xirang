@@ -38,7 +38,7 @@ vi.mock('node:fs', async importOriginal => {
 
 vi.mock('../../src/commands/arch/runner.js', () => ({ runLikeC4: vi.fn() }));
 
-const CONTRACT = '## Specification\n\n### Section: Existing\nThe system SHALL preserve existing behavior.\n\n#### Acceptance Case: Existing\n- **WHEN** invoked\n- **THEN** existing behavior remains';
+const CONTRACT = '## Contract\n\n### Section: Existing\nThe system SHALL preserve existing behavior.\n\n#### Existing\n- **WHEN** invoked\n- **THEN** existing behavior remains';
 
 let watcherProbe: Promise<boolean> | undefined;
 
@@ -71,7 +71,7 @@ function fsWatchSupported(): Promise<boolean> {
 function sectionDelta(change: string): string {
   return '---\noperation: MODIFIED\nentity: element-declaration\nidentity: alpha.id\nkind: capability\nparent: root\ntitle: Alpha\ndefinition: Alpha definition\n---\n\n'
     + `## ADDED Sections\n\n### Section: ${change}\nThe system SHALL provide ${change} behavior.\n\n`
-    + `#### Acceptance Case: ${change}\n- **WHEN** invoked\n- **THEN** ${change} behavior is provided\n`;
+    + `#### ${change}\n- **WHEN** invoked\n- **THEN** ${change} behavior is provided\n`;
 }
 
 async function writeBaseModel(root: string): Promise<void> {
@@ -430,8 +430,7 @@ describe('ViewCommand', () => {
 
   it.each([
     'outside any Contract section',
-    '## Specification\n\n### Section:\nInvalid section title',
-    '## Specification\n\n### Section: Details\nMUST be detailed.\n\n#### Acceptance Case:\nInvalid case title',
+    '## Contract\n\n### Section:\nInvalid section title',
   ])('browses a determinate Change that removes the host of a damaged Contract', async body => {
     await writeProjectModel(tempDir, minimalModel({ elements: [
       { identity: 'broken', sections: body }, { identity: 'kept' },
@@ -541,7 +540,7 @@ describe('ViewCommand', () => {
     const afterDefinition = `After ${'🚀'.repeat(130)}.\n\nAfter boundary.`;
     const children = [
       { kind: 'property' as const, identity: 'alpha.id#definition', operation: 'MODIFIED' as const, before: beforeDefinition, after: afterDefinition },
-      { kind: 'acceptance-case' as const, identity: 'alpha.id#Behavior#Preserved', operation: 'ADDED' as const, after: { body: 'Preserved' } },
+      { kind: 'property' as const, identity: 'alpha.id#Behavior.body', operation: 'MODIFIED' as const, before: 'Before', after: 'Preserved' },
     ];
     const diff: ChangeDiff = {
       schemaVersion: '1',
@@ -1723,7 +1722,7 @@ describe('buildViewRuntimeSnapshot candidate-only refresh', () => {
 
 describe('buildViewRuntimeSnapshot proposals', () => {
   it.each([
-    ['SECTION_NO_NORMATIVE_KEYWORD', 'Latest draft without a keyword.'],
+    ['SECTION_EMPTY', '<!-- The latest draft is not written yet. -->'],
     ['CONTRACT_ROUNDTRIP_MISMATCH', 'The system SHALL show the latest draft.\n\n```md\nExample reaches EOF.'],
   ])('proposes the shared %s diagnostic separately from any previous Contract', async (code, prose) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-draft-'));
@@ -1754,7 +1753,7 @@ describe('buildViewRuntimeSnapshot proposals', () => {
       }
       expect(cold.contracts).toBeUndefined();
       expect(cold.diff?.summary).toEqual(compiled.diff.summary);
-      if (code === 'SECTION_NO_NORMATIVE_KEYWORD') {
+      if (code === 'SECTION_EMPTY') {
         expect(cold.diff?.entries).toContainEqual(expect.objectContaining({
           kind: 'section', identity: 'analysis#Existing', operation: 'MODIFIED',
           before: expect.objectContaining({ body: expect.stringContaining('preserve existing behavior') }),
@@ -1778,7 +1777,7 @@ describe('buildViewRuntimeSnapshot proposals', () => {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-lkg-'));
     try {
       const fixture = minimalModel({ elements: [
-        { identity: 'analysis', sections: '## Specification\n\n### Section: Read\n[evidence](evidence.md)' },
+        { identity: 'analysis', sections: '## Contract\n\n### Section: Read\n[evidence](evidence.md)' },
         { identity: 'evidence', sections: CONTRACT },
       ] });
       await writeProjectModel(tempDir, fixture);
@@ -1838,7 +1837,7 @@ describe('source-aware Contract references', () => {
   beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-contract-links-')); });
   afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 
-  const contract = (text: string) => `## Specification\n\n### Section: Read\n${text}`;
+  const contract = (text: string) => `## Contract\n\n### Section: Read\n${text}`;
   const fixture = () => minimalModel({ elements: [
     { identity: 'analysis.id', fileName: 'analysis', sections: contract('[evidence](case.md#时间依据)') + '\n\n### Section: Modified\n[baseline](case.md)' },
     { identity: 'evidence.id', fileName: 'case', sections: contract('Formal evidence.') },
@@ -1854,7 +1853,7 @@ describe('source-aware Contract references', () => {
     candidateFixture.elements!.find(e => e.identity === 'evidence.id')!.sections = contract('Candidate evidence.');
     await writeModel(candidate, candidateFixture);
     await writeChangeDelta(root, 'references', {
-      'elements/analysis.md': '## MODIFIED Sections\n\n### Section: Modified\nReaders SHALL use updated [evidence](case.md).\n\n## ADDED Sections\n\n### Section: Delta\nReaders SHALL consult [evidence](case.md)\n\n#### Acceptance Case: Detail\n[formal](../../../model/elements/case.md) [analysis](analysis.md)\n',
+      'elements/analysis.md': '## MODIFIED Sections\n\n### Section: Modified\nReaders SHALL use updated [evidence](case.md).\n\n## ADDED Sections\n\n### Section: Delta\nReaders SHALL consult [evidence](case.md)\n\n#### Detail\n[formal](../../../model/elements/case.md) [analysis](analysis.md)\n',
       'elements/case.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: delta.id\nkind: capability\nparent: root\ntitle: Delta\ndefinition: Delta evidence\n---\n\n## ADDED Sections\n\n### Section: Read\nReaders SHALL consult Delta evidence.\n',
     });
     // A section-only Delta declares its host identity explicitly.

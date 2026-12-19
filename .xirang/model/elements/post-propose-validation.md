@@ -7,7 +7,7 @@ title: Propose Review
 definition: Propose Review 是 Propose 阶段对所形成或修订的 Change 的审查。它依据用户意图核对设计依据、计划与目标模型，按修订影响确定复核范围，并在最终制品上执行确定性校验。
 ---
 
-## Specification
+## Contract
 
 ### Section: 计划一致性复核
 

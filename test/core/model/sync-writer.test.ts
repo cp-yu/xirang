@@ -18,7 +18,7 @@ const HAND_WRITTEN = [
   '---',
   '',
   '',
-  '## Specification',
+  '## Contract',
   '',
   '### Section: Untouched',
   '',
@@ -144,14 +144,14 @@ describe('writeMinimal', () => {
         operation: 'ADDED',
         entity: 'section',
         identity: 'cap.a#New rule',
-        target: { name: 'New rule', body: 'SHALL hold.', acceptanceCases: [] },
+        target: { name: 'New rule', body: 'SHALL hold.' },
       }],
     });
     const after = await writeMinimal(root, previous, applied.expected);
     const reparsed = parseSemanticModelFiles([...after].map(([key, value]) => [key, value.toString('utf8')] as const));
     expect(reparsed.diagnostics).toEqual([]);
     expect(reparsed.model.elements.find(item => item.declaration.identity === 'cap.a')!.sections)
-      .toEqual([{ name: 'New rule', body: 'SHALL hold.', acceptanceCases: [] }]);
+      .toEqual([{ name: 'New rule', body: 'SHALL hold.' }]);
   });
 
   it('materializes same-identity element and element-kind units side by side', async () => {

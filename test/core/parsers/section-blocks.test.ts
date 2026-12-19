@@ -1,25 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { extractContractProse, extractSpecificationSection, parseDeltaSpec } from '../../../src/core/parsers/section-blocks.js';
+import { extractContractSection, parseDeltaSpec } from '../../../src/core/parsers/section-blocks.js';
+import { hasSectionContent } from '../../../src/core/parsers/section-text.js';
 
-describe('Specification section extraction', () => {
-  it('only credits referenced footnote prose within the same Section before its first case', () => {
-    const contract = [
-      '## Specification',
-      '### Section: Local\n\nSee the condition.[^local]\n\n[^local]: The system MUST keep the record.',
-      '### Section: No reference\n\nSee the condition.\n\n[^unused]: The system SHALL keep the record.',
-      '### Section: Cross reference\n\nSee the condition.[^local]',
-      '### Section: Case definition\n\nSee the condition.[^case-definition]\n\n#### Acceptance Case: Condition\n\n[^case-definition]: This MUST not count.',
-      '### Section: Case reference\n\n[^case-reference]: This SHALL not count.\n\n#### Acceptance Case: Condition\n\nSee the condition.[^case-reference]',
-    ].join('\n\n');
-    const [local, ...others] = extractContractProse(contract);
-    expect(local).toContain('MUST');
-    expect(others).toHaveLength(4);
-    for (const text of others) expect(text).not.toMatch(/SHALL|MUST/);
+describe('Contract section extraction', () => {
+  it('recognises only the ## Contract container, ignoring case', () => {
+    const sections = '### Section: Rule\n\nThe system keeps the record.';
+    expect(extractContractSection(`## contract\n\n${sections}`).bodyBlocks.map(block => block.name)).toEqual(['Rule']);
+    const legacy = extractContractSection(`## Specification\n\n${sections}`);
+    expect(legacy).toMatchObject({ headerLine: '', bodyBlocks: [] });
+    expect(legacy.before).toContain('## Specification');
   });
+
   it('does not treat continuation lines in a Markdown link title as structure', () => {
     const example = '[guide](/path "Title\n    ## RENAMED Sections\n###Section: example\nEnd")';
     const block = `### Section: Actual\n\nRoot SHALL retain ${example}.`;
-    const formal = extractSpecificationSection(`## Specification\n\n${block}`);
+    const formal = extractContractSection(`## Contract\n\n${block}`);
     const delta = parseDeltaSpec(`## ADDED Sections\n\n${block}`);
     expect(formal.malformedSectionLines).toEqual([]);
     expect(delta.malformedSectionLines).toEqual([]);
@@ -30,7 +25,7 @@ describe('Specification section extraction', () => {
 
   it('keeps Section-like text inside a list out of Formal and Delta structure', () => {
     const block = '### Section: Actual\n\n- Example\n  ###Section:\n  This stays in the list.';
-    const formal = extractSpecificationSection(`## Specification\n\n${block}`);
+    const formal = extractContractSection(`## Contract\n\n${block}`);
     const delta = parseDeltaSpec(`## ADDED Sections\n\n${block}`);
     expect(formal.malformedSectionLines).toEqual([]);
     expect(delta.malformedSectionLines).toEqual([]);
@@ -39,7 +34,7 @@ describe('Specification section extraction', () => {
   });
 
   it('ignores Section headings inside fenced code blocks', () => {
-    const parts = extractSpecificationSection(`## Specification
+    const parts = extractContractSection(`## Contract
 
 \`\`\`md
 ### Section: Example only
@@ -55,6 +50,31 @@ The system SHALL behave.
   });
 });
 
+describe('Section content detection', () => {
+  it.each([
+    ['', false],
+    [' \n\t\n', false],
+    ['<!-- note -->', false],
+    ['<!-- a -->\n\n<!--\nb\n-->', false],
+    ['<!-- a --> <!-- b -->', false],
+    ['<!-- never closed\nstill hidden', false],
+    ['Plain prose without a keyword.', true],
+    ['- one item', true],
+    ['| a | b |\n| - | - |\n| 1 | 2 |', true],
+    ['```md\nonly code\n```', true],
+    ['~~~\n~~~', true],
+    ['<div>raw block</div>', true],
+    ['<template>\n<p>example</p>\n</template>', true],
+    ['#### Scenario heading', true],
+    ['<!-- note --> visible after the comment', true],
+    ['<!-- note -->\nProse after the comment.', true],
+    ['<span title="<!--">kept</span>', true],
+    ['<span title="<!--"></span>', true],
+  ])('classifies %j as content: %s', (text, expected) => {
+    expect(hasSectionContent(text)).toBe(expected);
+  });
+});
+
 describe('Section delta parsing', () => {
   it.each(['-     ### Section: Existing', '-     `### Section: Existing`'])('does not use an indented code block inside a removal item as a selector (%j)', selector => {
     const plan = parseDeltaSpec(`## REMOVED Sections\n\n${selector}`);
@@ -63,7 +83,7 @@ describe('Section delta parsing', () => {
   });
 
   it.each(['```', '~~~~'])('preserves headings and operation examples inside %s fences', fence => {
-    const raw = `### Section: Actual\n\nThe system SHALL preserve examples.\n\n${fence}markdown\n## MODIFIED Sections\n### Section: Fenced example\n#### Acceptance Case: Example only\n# Fenced heading\n##\nRENAMED Sections\n---------\n${fence}\n\n---\n\nTail text.`;
+    const raw = `### Section: Actual\n\nThe system SHALL preserve examples.\n\n${fence}markdown\n## MODIFIED Sections\n### Section: Fenced example\n#### Example only\n# Fenced heading\n##\nRENAMED Sections\n---------\n${fence}\n\n---\n\nTail text.`;
     const plan = parseDeltaSpec(`## ADDED Sections\n\n${raw}\n\n## REMOVED Sections\n\n### Section: Removed`);
     expect(plan.added).toMatchObject([{ name: 'Actual', headerLine: '### Section: Actual', raw }]);
     expect(plan.modified).toEqual([]);

@@ -33,18 +33,12 @@ export interface ElementDeclaration {
   definition: string;
 }
 
-export interface AcceptanceCase {
-  name: string;
-  body: string;
-}
-
 export interface Section {
   name: string;
   body: string;
-  acceptanceCases: AcceptanceCase[];
 }
 
-/** Element = Declaration + Contract; the Contract is the `## Specification` section alone. */
+/** Element = Declaration + Contract; the Contract is the `## Contract` section alone. */
 export interface ModelElement {
   declaration: ElementDeclaration;
   sections: Section[];
@@ -173,7 +167,7 @@ export interface ModelDiagnostic {
   declarationContextOnly?: true;
   /** A source was omitted. Only independently established address fields may be present. */
   omittedOwner?: OmittedOwner;
-  [DIAGNOSTIC_CONTRACT]?: { section?: string; occurrence?: number; caseIndex?: number };
+  [DIAGNOSTIC_CONTRACT]?: { section?: string; occurrence?: number };
   [DIAGNOSTIC_SOURCE_OFFSET]?: number;
   [DIAGNOSTIC_SOURCE_PATH]?: readonly (string | number)[];
   /** More precise unit for storage lookup when the diagnostic is grouped under an Element. */

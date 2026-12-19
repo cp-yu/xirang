@@ -26,7 +26,7 @@ title: Authorize
 definition: Represents the payment authorization responsibility and boundary.
 ---
 
-## Specification
+## Contract
 
 ### Section: Authorize valid payments
 The operation SHALL authorize a valid payment request.

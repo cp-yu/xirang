@@ -2,7 +2,7 @@ import { yamlPosition } from '../yaml-diagnostic.js';
 import { ENTITY_TYPES, type EntityType } from './types.js';
 import { artifactRepair } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, splitFrontmatter } from './frontmatter.js';
-import { extractSpecificationSection, parseDeltaSpec } from '../parsers/section-blocks.js';
+import { extractContractSection, parseDeltaSpec } from '../parsers/section-blocks.js';
 import { DIAGNOSTIC_CONTRACT, DIAGNOSTIC_SOURCE_OFFSET, DIAGNOSTIC_SOURCE_PATH, type ModelDiagnostic } from './types.js';
 
 export function modelRepairTemplate(issue: Pick<ModelDiagnostic, 'entity' | 'omittedOwner'>, content: string, delta: boolean): string {
@@ -40,13 +40,12 @@ export function attachValidationRepair(
   if (content && header.ok) {
     if (contract && !kind) {
       const plan = delta ? parseDeltaSpec(header.body) : undefined;
-      const spec = delta ? undefined : extractSpecificationSection(header.body);
-      const blocks = plan ? [...plan.added, ...plan.modified] : spec?.bodyBlocks ?? [];
+      const parts = delta ? undefined : extractContractSection(header.body);
+      const blocks = plan ? [...plan.added, ...plan.modified] : parts?.bodyBlocks ?? [];
       const block = blocks.filter(item => item.name === contract.section)[contract.occurrence ?? 0];
       const removal = plan?.removedMarkers.find(item => !contract.section || item.name === contract.section);
-      const caseOffset = block && contract.caseIndex !== undefined ? [...block.body.acceptanceCases.keys()][contract.caseIndex] : undefined;
-      const line = block ? block.line + (caseOffset === undefined ? 0 : caseOffset + 1) : removal?.line;
-      const enclosing = spec ? spec.headerIndex + 1 : plan?.operationLines.added;
+      const line = block?.line ?? removal?.line;
+      const enclosing = parts ? parts.headerIndex + 1 : plan?.operationLines.added;
       const marker = line ?? enclosing;
       if (marker) issue.line = header.bodyStartLine + marker - 1;
     }

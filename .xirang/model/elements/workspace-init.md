@@ -7,7 +7,7 @@ title: Workspace Init
 definition: Workspace Init 是 setup 建立或扩展息壤工作区的能力。它建立项目配置、活动与归档空间、本地 Exchange、references 和所选工具工作面，支持交互、非交互及跨平台安装。首次建模由后续 Build 或 Change 完成。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

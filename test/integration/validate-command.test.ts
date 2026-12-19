@@ -8,8 +8,8 @@ import { modelRoot } from '../../src/core/model/paths.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-const PROJECT_CONTRACT = '## Specification\n\n### Section: Project intent\nThe project SHALL preserve its intent.\n\n#### Acceptance Case: Preserve\n- **WHEN** the model changes\n- **THEN** the intent remains';
-const OPERATION_CONTRACT = '## Specification\n\n### Section: Run payment\nThe system SHALL run the payment operation.\n\n#### Acceptance Case: Run\n- **WHEN** payment is requested\n- **THEN** the operation runs';
+const PROJECT_CONTRACT = '## Contract\n\n### Section: Project intent\nThe project SHALL preserve its intent.\n\n#### Preserve\n- **WHEN** the model changes\n- **THEN** the intent remains';
+const OPERATION_CONTRACT = '## Contract\n\n### Section: Run payment\nThe system SHALL run the payment operation.\n\n#### Run\n- **WHEN** payment is requested\n- **THEN** the operation runs';
 
 describe('Semantic Model validation integration', () => {
   let root: string;
@@ -48,7 +48,7 @@ describe('Semantic Model validation integration', () => {
 
   function addOperation(identity: string, parent: string, contract = OPERATION_CONTRACT): string {
     return `---\noperation: ADDED\nentity: element-declaration\nidentity: ${identity}\nkind: operation\nparent: ${parent}\ntitle: Run\ndefinition: Run payment\n---\n\n`
-      + `## ADDED Sections\n\n${contract.replace('## Specification\n\n', '')}\n`;
+      + `## ADDED Sections\n\n${contract.replace('## Contract\n\n', '')}\n`;
   }
 
   it('validates the Semantic Model', async () => {

@@ -7,7 +7,7 @@ title: Xirang Contract Delivery
 definition: Xirang Contract Delivery 是 Web 对 LikeC4 的 Contract 投递改造：按稳定 Element identity 构建 identity→content 索引，经受控 HTTP 端点向浏览器按需安全提供 Semantic Model、active Candidate 与活动 Change 目标中的 Element Contract，并以只读方式渲染。它独立建模以隔离 Contract 内容获取与投影计算、差异呈现的边界；不负责 projection 计算与差异视觉表达，不构成规范性语义来源。
 ---
 
-## Specification
+## Contract
 
 ### Section: Contract 异步加载状态
 
@@ -47,7 +47,7 @@ Web SHALL 按 project identity、Element identity 与统一 source reference 提
 
 正文引用 SHALL 在生成网页展示数据时解析：以承载该段正文的源单元位置为基准，规范化相对文档路径，并通过已加载单元索引定位声明的稳定 Element identity；文件名、目录和去掉 `.md` 的字符串均不得替代 identity。源 Markdown SHALL 保持原样，转换只作用于展示数据。解析与目标内容 SHALL 对应当前 Model Selection，不得以其他模型的正文替代。
 
-Semantic Model 与 Candidate SHALL 使用各自源单元索引；Change 合成正文中继承的 Section 使用正式模型来源，ADDED/MODIFIED Section 使用该 Section 对应的 Delta 来源，Acceptance Case 随其宿主 Section 确定来源。路径只用于查找单元，目标正文仍通过 Element identity 取得。解析 SHALL 使用对应来源中的显式路径映射，不猜测同名文件，不按文件名模式匹配目标。
+Semantic Model 与 Candidate SHALL 使用各自源单元索引；Change 合成正文中继承的 Section 使用正式模型来源，ADDED/MODIFIED Section 使用该 Section 对应的 Delta 来源。路径只用于查找单元，目标正文仍通过 Element identity 取得。解析 SHALL 使用对应来源中的显式路径映射，不猜测同名文件，不按文件名模式匹配目标。
 
 在 macOS、Linux 与 Windows 上，源文件系统路径 SHALL 按宿主平台处理，Markdown 引用中的 `/` SHALL 作为相对文档路径分隔符。规范化后的路径 SHALL 仅在已加载的受管单元索引中查找；文件名大小写按宿主文件系统语义匹配，不统一强制转小写。
 
@@ -244,7 +244,7 @@ Web SHALL 对有效 identity 的缺失 Contract 作为无 Contract 处理；load
 #### Change 的混合来源
 
 - Change 的目标 Contract 同时包含继承 Section 与 MODIFIED Section，两者来自不同目录，均使用 `evidence.md` 引用，各自来源目录中的受管目标单元声明不同 identity，且都存在于目标模型。
-- 两处引用 SHALL 各自打开对应 identity 的目标模型正文，不因合成 Contract 而解析到同一文件；Acceptance Case 内的引用使用其宿主 Section 的来源。
+- 两处引用 SHALL 各自打开对应 identity 的目标模型正文，不因合成 Contract 而解析到同一文件；示例中的引用使用其宿主 Section 的来源。
 
 #### 三种 Model Selection 的正文隔离
 

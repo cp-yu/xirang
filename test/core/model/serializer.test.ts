@@ -19,10 +19,9 @@ const element: ModelElement = {
   sections: [
     {
       name: 'Parses units',
-      body: 'The reader SHALL parse every unit.',
-      acceptanceCases: [{ name: 'Valid unit', body: '- THEN it is parsed' }],
+      body: 'The reader SHALL parse every unit.\n\n#### Valid unit\n\n- THEN it is parsed',
     },
-    { name: 'Empty section', body: '', acceptanceCases: [] },
+    { name: 'Empty section', body: '' },
   ],
 };
 
@@ -52,13 +51,13 @@ describe('serializeElementUnit', () => {
       'definition: Reads source modules and defines the reader boundary.',
       '---',
       '',
-      '## Specification',
+      '## Contract',
       '',
       '### Section: Parses units',
       '',
       'The reader SHALL parse every unit.',
       '',
-      '#### Acceptance Case: Valid unit',
+      '#### Valid unit',
       '',
       '- THEN it is parsed',
       '',

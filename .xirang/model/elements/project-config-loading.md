@@ -7,7 +7,7 @@ title: 项目配置
 definition: 项目配置是单个息壤项目的配置读取与使用契约。它独立承载项目配置文件选择、字段校验、安全回退、有效值与默认值、语言和规则作用域、引用解析与格式诊断，为 CLI、运行时和 Agent 提供一致的项目配置；用户意图授权与实际规则执行由对应 Agent 和操作承担。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 
@@ -33,7 +33,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 #### 语言、背景、扩展与 hooks
 
-有效语言 SHALL 优先 proseLanguage；未配置时使用 docLanguage 的有效字符串读取别名，不改写磁盘。两者均未配置时不产生覆盖。新写或改写的自然语言标题、描述、理由、目标、风险及总结遵循有效语言；SHALL/MUST、结构及模板标题、IDs、schema keys、relation types、paths、commands 和代码标识保留原文。验收区约定标题 `Key Acceptance Cases` 保持英文，MODIFIED Section 使用 exact title。英文项目术语可嵌入目标语言，普通句子不能被示例语言覆盖。
+有效语言 SHALL 优先 proseLanguage；未配置时使用 docLanguage 的有效字符串读取别名，不改写磁盘。两者均未配置时不产生覆盖。新写或改写的自然语言标题、描述、理由、目标、风险及总结遵循有效语言；结构及模板标题、IDs、schema keys、relation types、paths、commands 和代码标识保留原文。示例区约定标题 `Key Examples` 保持英文，MODIFIED Section 使用 exact title。英文项目术语可嵌入目标语言，普通句子不能被示例语言覆盖。
 
 context SHALL 为不超过 50KB 的字符串，原样保留换行、Markdown、URL、<、>、& 和引号；JSON 转义不改变解码内容。Agent 加载 common（或内部角色读取其内联的公共基础）后通过 `xirang config project --select context` 获取并读取背景。同 Agent、同项目、内容仍可用且未变时复用；切换项目、上下文丢失或自行修改相关配置后重读。用户外部编辑不触发文件监听或 session 自动刷新。缺失 context 不生成背景义务，重新读取核对不证明自然语言规则已执行。
 
@@ -91,7 +91,7 @@ hooks SHALL 沿用字段独立校验：空数组合法且无附加义务。confi
 
 ### Section: Key Examples
 
-以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
+以下示例 SHALL 验证本 Contract 的机制、边界及可观察结果。
 
 #### 独立解析字段与 hooks
 
@@ -99,7 +99,7 @@ schema 为 semantic-model、context 为 123、hooks["semantic-delta.before"] 为
 
 #### 语言优先与规范标记
 
-proseLanguage: 中文 与 docLanguage: zh-CN 同时存在时使用中文；仅 docLanguage: zh-CN 时有效语言为 zh-CN。中文 prose 可写“生成 artifact 的 workflow 调用 propose”；普通英文说明不符合覆盖，canonical 标记及 `Key Acceptance Cases` 不翻译。
+proseLanguage: 中文 与 docLanguage: zh-CN 同时存在时使用中文；仅 docLanguage: zh-CN 时有效语言为 zh-CN。中文 prose 可写“生成 artifact 的 workflow 调用 propose”；普通英文说明不符合覆盖，canonical 标记及 `Key Examples` 不翻译。
 
 #### Context 大小与原文
 

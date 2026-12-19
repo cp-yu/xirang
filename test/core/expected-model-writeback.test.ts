@@ -13,7 +13,7 @@ import { runCLI } from '../helpers/run-cli.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 import type { ModelElement } from '../../src/core/model/types.js';
 
-const section = (name: string, body: string) => ({ name, body, acceptanceCases: [] });
+const section = (name: string, body: string) => ({ name, body });
 
 describe('Expected Model text writeback', () => {
   let root: string;
@@ -25,7 +25,7 @@ describe('Expected Model text writeback', () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-writeback-'));
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections:
-      '## Specification\n\n### Section: Existing\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
+      '## Contract\n\n### Section: Existing\n\nItem SHALL keep old text.\n\n### Section: Context\n\nItem SHALL keep context.' }] }));
     original = elementUnit({ identity: 'item', sections: '## MODIFIED Sections\n\n### Section: Existing\n\nItem SHALL have planned text.' });
     const directory = await writeChangeDelta(root, 'demo', {
       'elements/custom-name.md': original,
@@ -118,8 +118,8 @@ describe('Expected Model text writeback', () => {
     invalid[offset] = 255;
     expect(pipe(invalid, 1).diagnostics).toMatchObject([{ code: 'INVALID_INPUT' }, { scope: { file: 'stdin' }, code: 'NON_UTF8_UNIT_CONTENT' }]);
     expect(await fs.readFile(source)).toEqual(saved);
-    const target = text.replace('Item SHALL keep context.', 'No keyword.');
-    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_NO_NORMATIVE_KEYWORD', scope: { file: 'stdin' } }]);
+    const target = text.replace('Item SHALL keep context.', '<!-- Not written yet. -->');
+    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_EMPTY', scope: { file: 'stdin' } }]);
     expect(await fs.readFile(source)).toEqual(saved);
   });
 
@@ -145,7 +145,7 @@ describe('Expected Model text writeback', () => {
     ['definition: [bad', 5, 'relationship-kind'], ['definition: 21', 4, 'relationship-kind'], ['### Section:', 7, 'relationship-kind'],
   ] as const)('identifies stdin and the retry command for %s at line %i with %s', async (fragment, line, entity) => {
     const text = ['---', 'entity: ' + entity, 'identity: item', line <= 5 ? fragment : 'definition: valid',
-      '---', '## Specification', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
+      '---', '## Contract', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
     const diagnostics = await rejected(text, 'INVALID_INPUT');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
       templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
@@ -223,9 +223,8 @@ describe('Expected Model text writeback', () => {
   });
 
   const contractErrors = [
-    ['SECTION_NO_NORMATIVE_KEYWORD', 'Missing keyword.', '### Section: Context\r\nMissing keyword.'],
-    ['SECTION_NO_PROSE', '', '### Section: Context'],
-    ['DUPLICATE_ACCEPTANCE_CASE_NAME', 'Item SHALL work.\n#### Acceptance Case: Twice\nOne\n#### Acceptance Case: Twice\nTwo', '#### Acceptance Case: Twice'],
+    ['SECTION_EMPTY', '<!-- Missing text. -->', '### Section: Context'],
+    ['SECTION_EMPTY', '', '### Section: Context'],
   ].flatMap(([code, body, fragment]) => ['element-declaration', 'element-kind'].map(entity => ({ code, body, fragment, entity })));
 
   it.each(contractErrors)('locates $code alongside tasks.md with $entity', async ({ code, body, fragment, entity }) => {
@@ -354,15 +353,21 @@ describe('Expected Model text writeback', () => {
     target.declaration.definition = '';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     target.declaration.definition = 'Valid definition.';
-    target.sections[0].body = 'Missing normative keyword.';
+    target.sections[0].body = '<!-- Not written yet. -->';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'INVALID_TARGET' });
     expect(await fs.readFile(source, 'utf8')).toBe(original);
   });
 
+  it.each(['Item keeps the context.', '```sh\nitem --context\n```', '<div>Item keeps the context.</div>'])('accepts Section content without a normative keyword (%j)', async body => {
+    const target = await expected();
+    target.sections[0].body = body;
+    expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).toEqual({ source: sourceId, changed: true, ignored: [] });
+    expect((await expected()).sections[0].body).toBe(body);
+  });
+
   it.each(['```', '~~~~'])('preserves complete fenced Markdown examples through %s writeback and recompilation', async fence => {
     const target = await expected();
-    target.sections[0].body = `Item SHALL preserve Markdown examples.\n\n${fence}markdown\n## Example heading\n### Section: Example section\n#### Acceptance Case: Example case\nExample content\n#### Acceptance Case:\nUntitled example content\n${fence}\n\nText after the fence.`;
-    target.sections[0].acceptanceCases = [{ name: 'actual-case', body: `**WHEN** saved **THEN** complete.\n\n${fence}markdown\n## ADDED Sections\n### Section: Example\n${fence}` }];
+    target.sections[0].body = `Item SHALL preserve Markdown examples.\n\n${fence}markdown\n## Example heading\n### Section: Example section\n#### Example case\nExample content\n${fence}\n\n#### Actual case\n\n**WHEN** saved **THEN** complete.\n\n${fence}markdown\n## ADDED Sections\n### Section: Example\n${fence}\n\nText after the fence.`;
     const result = await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     expect(result).toEqual({ source: sourceId, changed: true, ignored: [] });
     expect((await expected()).sections).toEqual(target.sections);
@@ -463,15 +468,16 @@ describe('Expected Model text writeback', () => {
     expect(await fs.readFile(path.join(directory, 'metamodel', 'item.md'), 'utf8')).toBe(kind);
   });
 
-  it('stores Acceptance Case edits inside the host Section and treats case deletion as Section modification', async () => {
+  it('stores example edits in the host Section body and treats their deletion as Section modification', async () => {
     const target = await expected();
-    target.sections[0].acceptanceCases = [{ name: 'saved-case', body: '**WHEN** saved **THEN** visible.' }];
+    const plain = target.sections[0].body;
+    target.sections[0].body = `${plain}\n\n#### Saved case\n\n**WHEN** saved **THEN** visible.`;
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
-    expect((await expected()).sections[0].acceptanceCases).toEqual(target.sections[0].acceptanceCases);
-    target.sections[0].acceptanceCases = [];
+    expect((await expected()).sections[0].body).toBe(target.sections[0].body);
+    target.sections[0].body = plain;
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
     expect((await compileChangeDelta(root, 'demo')).delta.entries.find(entry => entry.identity === 'item#Existing'))
-      .toMatchObject({ operation: 'MODIFIED', target: { acceptanceCases: [] } });
+      .toMatchObject({ operation: 'MODIFIED', target: { body: plain } });
   });
 
   it('keeps unsupported Declaration changes already present in the Expected model', async () => {

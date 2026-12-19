@@ -7,7 +7,7 @@ title: Config Command
 definition: Config Command 是息壤配置说明、查询、检查与管理的命令族。它以 config 介绍项目配置、以 project 查询有效数据、以 check 只读诊断可用性和作用范围，并保留全局工具设置的 path、list、get、set、unset、reset、edit。它区分项目配置和全局工具配置，不编写用户意图或重复交付工作流静态提示词。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

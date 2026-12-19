@@ -7,7 +7,7 @@ title: New Candidate Capability
 definition: Candidate-only capability that does not exist in the current Semantic Model. It is added to the Candidate to test the Candidate View shows new elements and the Candidate Diff View renders them as ADDED.
 ---
 
-## Specification
+## Contract
 
 ### Section: Candidate behavior
 

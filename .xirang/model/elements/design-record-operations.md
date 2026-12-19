@@ -7,7 +7,7 @@ title: Decision Record Operations
 definition: Decision Record Operations 是管理决策记录的确定性 CLI 能力。它按文件名管理记录，支持完整与选择读取、局部更新、受控修复、结构与上下文校验及 Change 绑定；意图裁决、语义判断、正式归档与模型提升各有其责任方。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

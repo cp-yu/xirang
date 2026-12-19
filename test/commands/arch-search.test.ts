@@ -20,7 +20,7 @@ describe('architecture search', () => {
           title: 'Impact Sweeper',
           definition: 'Collects architecture context across the full project boundary.',
           sections: [
-            '## Specification',
+            '## Contract',
             '',
             '### Section: Impact behavior',
             'The system SHALL behave.',
@@ -30,7 +30,7 @@ describe('architecture search', () => {
             'Example only.',
             '```',
             '',
-            '#### Acceptance Case: Existing behavior',
+            '#### Existing behavior',
             '- **WHEN** invoked',
             '- **THEN** behavior is preserved',
           ].join('\n'),
@@ -69,7 +69,7 @@ describe('architecture search', () => {
       { field: 'section', match: 'substring', excerpt: 'Impact behavior', truncated: false, totalChars: 15 },
     ]);
     expect(Object.keys(result.matches[0]).sort()).toEqual(['hits', 'identity', 'kind', 'parent', 'rank', 'title']);
-    expect(JSON.stringify(result)).not.toMatch(/sections|acceptanceCases|The system SHALL|Collects architecture context/);
+    expect(JSON.stringify(result)).not.toMatch(/sections|The system SHALL|Collects architecture context/);
   });
 
   it('echoes the matching rule and reports the result window', async () => {

@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 以“Section 不能完全为空”取代规范关键词校验
+- [x] G1: 以“Section 不能完全为空”取代规范关键词校验
   - Proposal: 取消规范关键词校验
   - Design: 1. 取消规范关键词校验，改为检查 Section 是否为空
   - Contract: `validation-commands` / Section "Business Logic"
@@ -13,7 +13,7 @@
   - Contract: `change-closure` / Section "交付与失败边界"
   - Verify: 对照 Acceptance Criteria 1：Formal、Delta、Candidate 与预期模型回写对无关键词、空白、仅注释、仅代码块/表格/原始 HTML 的 Section 判定一致；确认 `SECTION_NO_NORMATIVE_KEYWORD` 与关键词提示不再产生，未改动的空旧 Section 不阻塞 Change。
 
-- [ ] G2: 示例成为 Section 普通正文，移除 Acceptance Case 结构
+- [x] G2: 示例成为 Section 普通正文，移除 Acceptance Case 结构
   - Proposal: 示例改为普通内容（Example）
   - Design: 2. 示例改为 Key Examples 中的普通内容
   - Contract: `example` / Section "可选并集中放置"
@@ -36,7 +36,7 @@
   - Contract: `neovim` / Section "Key Examples"
   - Verify: 对照 Acceptance Criteria 3：`arch query`、`candidate` 输出与语义 diff 中不再出现 `acceptanceCases` 或 `acceptance-case`，示例文本完整保留在 Section 正文与 Section 级 diff 中；示例中的 Element 引用仍被收集；案例重名、无标题诊断不再产生。
 
-- [ ] G3: 容器标题切换为 `## Contract` 并迁移息壤自身模型
+- [x] G3: 容器标题切换为 `## Contract` 并迁移息壤自身模型
   - Proposal: 容器标题改为 `## Contract`
   - Proposal: 息壤自身模型直接迁移
   - Design: 3. 容器标题改为 `## Contract`
@@ -46,7 +46,7 @@
   - Contract: `semantic-model-build` / Section "产出完整 Candidate"
   - Verify: 对照 Acceptance Criteria 2 与 4：解析器切换与模型标题替换位于同一提交；含 `## Specification` 的单元报 `UNSUPPORTED_CONTRACT_CONTENT` 且消息指向 `## Contract`；迁移 diff 的删除行只有旧标题行；`xirang check --all` 通过，Delta 可经 `xirang archive` 应用。
 
-- [ ] G4: 产品写作指导与生成副本采用新写法
+- [x] G4: 产品写作指导与生成副本采用新写法
   - Proposal: 更新产品写作指导
   - Design: 4. 产品写作指导
   - Contract: `authoring-conventions` / Section "Structured Format for Behavioral Contracts"
@@ -74,6 +74,6 @@
   - Contract: `semantic-model-build` / Section "确定性校验后执行独立语义审查"
   - Verify: 对照 Acceptance Criteria 5：`guidance/` 源文件含 Decision Record 中已确认的措辞，`xirang update` 后生成副本不再含关键词要求、`#### Acceptance Case:` 模板、`Key Acceptance Cases` 或 `## Specification`。
 
-- [ ] G5: 项目文档与待发布变更说明同步新写法
+- [x] G5: 项目文档与待发布变更说明同步新写法
   - Design: 6. 文档
   - Verify: 对照 Acceptance Criteria 6：第 6 节所列文档不再描述 RFC 2119 关键词要求、`#### Acceptance Case:` 语法或 `## Specification`，`docs/glossary.md` 与现行实现一致。

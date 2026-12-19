@@ -7,7 +7,7 @@ title: Quality Orchestration
 definition: Quality Orchestration 是主 Agent 安排独立审查、受托优化和质量交接的协作协议。它约束委派、等待、结果归属与后续判断；评价方法属于受托角色，操作核验与历史存储属于 CLI。
 ---
 
-## Specification
+## Contract
 
 ### Section: Coordinator 角色声明
 

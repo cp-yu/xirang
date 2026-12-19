@@ -11,7 +11,7 @@ let root: string;
 const run = (...args: string[]) => runCLI(['expected', 'demo', ...args], { cwd: root });
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'xr-expected-'));
-  const item = { identity: 'item', sections: '## Specification\n\n### Section: Behavior\n\nSHALL retain context.\nOld detail.\n\n### Section: Stable\n\nSHALL keep this promise.' };
+  const item = { identity: 'item', sections: '## Contract\n\n### Section: Behavior\n\nSHALL retain context.\nOld detail.\n\n### Section: Stable\n\nSHALL keep this promise.' };
   await writeProjectModel(root, minimalModel({ elements: [item], relationshipKinds: [{ identity: 'item' }] }));
   await writeChangeDelta(root, 'demo', { 'elements/changed.md': elementUnit({ ...item, sections: '## MODIFIED Sections\n\n### Section: Behavior\n\nSHALL retain context.\nNew detail.' }) });
 });
@@ -132,7 +132,7 @@ it('uses the same compiler on an initialized empty model and returns zero entrie
 });
 
 it('keeps removed Element content, including its Contract, and the complete relationship tuple', async () => {
-  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections: '## Specification\n\n### Section: Old\n\nSHALL keep original body.' }], relationshipKinds: [{ identity: 'item' }], relationships: [{ source: 'root', kind: 'item', target: 'item' }] }));
+  await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', sections: '## Contract\n\n### Section: Old\n\nSHALL keep original body.' }], relationshipKinds: [{ identity: 'item' }], relationships: [{ source: 'root', kind: 'item', target: 'item' }] }));
   await writeChangeDelta(root, 'demo', {
     'elements/changed.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: item\n---\n',
     'relationships/old.yaml': 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: item\n    target: item\n',

@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import { Validator } from '../../src/core/validation/validator.js';
 import { createSemanticDiff } from '../../src/core/semantic-diff.js';
-import { emptySemanticModel, type AcceptanceCase, type SemanticModel } from '../../src/core/model/types.js';
+import { emptySemanticModel, type SemanticModel } from '../../src/core/model/types.js';
 import { writeChangeDelta } from '../helpers/model-fixture.js';
 
 describe('complete target delta Specs', () => {
@@ -14,13 +14,13 @@ describe('complete target delta Specs', () => {
     if (tempDir) await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it('accepts canonical unlabeled AcceptanceCases as the complete MODIFIED target set', async () => {
+  it('accepts examples written as plain headings in a MODIFIED Section', async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-delta-validation-'));
     const changeDir = await writeChangeDelta(tempDir, 'change', {
       'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Auth\n---\n\n'
         + '## MODIFIED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n'
-        + '#### Acceptance Case: Existing path\n- **WHEN** valid credentials are supplied\n- **THEN** login succeeds\n\n'
-        + '#### Acceptance Case: MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown\n',
+        + '#### Existing path\n- **WHEN** valid credentials are supplied\n- **THEN** login succeeds\n\n'
+        + '#### MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown\n',
     });
 
     const report = await new Validator(true).validateChangeDeltaSpecs(changeDir);
@@ -33,7 +33,7 @@ describe('complete target delta Specs', () => {
     const changeDir = await writeChangeDelta(tempDir, 'change', {
       'elements/auth.id.md': '---\noperation: MODIFIED\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Auth\n---\n\n'
         + '## RENAMED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n'
-        + '#### Acceptance Case: Existing path\n- **WHEN** x\n- **THEN** y\n',
+        + '#### Existing path\n- **WHEN** x\n- **THEN** y\n',
     });
 
     const report = await new Validator().validateChangeDeltaSpecs(changeDir);
@@ -59,32 +59,26 @@ describe('complete target delta Specs', () => {
     }
   });
 
-  it('derives AcceptanceCase add, modify, and remove operations from Formal versus Expected', () => {
-    const model = (acceptanceCases: AcceptanceCase[]): SemanticModel => ({
+  it('reports example changes as a Section-level body change, not as separate entries', () => {
+    const model = (examples: string): SemanticModel => ({
       ...emptySemanticModel(),
       elements: [{
         declaration: { identity: 'auth.id', kind: 'capability', parent: 'root', title: 'Auth', definition: 'Auth' },
-        sections: [{ name: 'Login', body: 'The system SHALL support login.', acceptanceCases }],
+        sections: [{ name: 'Login', body: `The system SHALL support login.\n\n${examples}` }],
       }],
     });
-    const formal = model([
-      { name: 'Existing path', body: 'old body' },
-      { name: 'Legacy path', body: 'legacy body' },
-    ]);
-    const target = model([
-      { name: 'Existing path', body: 'new body' },
-      { name: 'MFA path', body: 'mfa body' },
-    ]);
+    const formal = model('#### Existing path\n\nold body\n\n#### Legacy path\n\nlegacy body');
+    const target = model('#### Existing path\n\nnew body\n\n#### MFA path\n\nmfa body');
 
     const diff = createSemanticDiff(formal, target, {
       change: 'change', valid: true, formalFingerprint: 'formal', changeFingerprint: 'change', diagnostics: [],
     });
     const section = diff.entries.find(entry => entry.kind === 'section');
 
-    expect(section?.children).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'acceptance-case', identity: 'auth.id#Login#Existing path', operation: 'MODIFIED' }),
-      expect.objectContaining({ kind: 'acceptance-case', identity: 'auth.id#Login#Legacy path', operation: 'REMOVED' }),
-      expect.objectContaining({ kind: 'acceptance-case', identity: 'auth.id#Login#MFA path', operation: 'ADDED' }),
-    ]));
+    expect(section).toMatchObject({ operation: 'MODIFIED', identity: 'auth.id#Login' });
+    expect(section?.children).toEqual([
+      expect.objectContaining({ kind: 'property', identity: 'auth.id#Login.body', operation: 'MODIFIED' }),
+    ]);
+    expect(JSON.stringify(diff)).not.toContain('acceptance-case');
   });
 });

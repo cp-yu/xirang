@@ -61,15 +61,15 @@ describe('artifact-workflow CLI commands', () => {
 
 ### Section: Propose smart routing
 
-#### Acceptance Case: 复用 Design Summary
+#### 复用 Design Summary
 
 ### Section: Master agent 必须拆解粗粒度任务为 TDD 步骤
 
-#### Acceptance Case: 读取粗粒度任务
+#### 读取粗粒度任务
 
 ### Section: Apply Phase 0 pending Checks
 
-#### Acceptance Case: 拆解为可执行工作
+#### 拆解为可执行工作
 `);
     }
 

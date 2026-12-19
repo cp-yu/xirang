@@ -7,7 +7,7 @@ title: Arch Search
 definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行为：只读 Formal Semantic Model，在 Element identity、title、definition 与其单一 Contract 的 Section 标题中执行确定性检索，使用稳定匹配优先级并返回可解释的统一结果。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 
@@ -79,7 +79,7 @@ definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行�
 - 用户执行 `xirang arch search "Impact" --json`
 - stdout SHALL 为可解析 JSON
 - 每个结果 SHALL 返回 rank、identity、kind、title、parent 与 hits，`data.result` 给出 total、returned、limit、truncated
-- 默认结果 SHALL NOT 携带完整 Definition、Sections 或 Acceptance Cases
+- 默认结果 SHALL NOT 携带完整 Definition 或 Sections
 
 #### limit 在排序后生效
 

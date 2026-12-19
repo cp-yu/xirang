@@ -7,7 +7,7 @@ title: Xirang Diff Overlay
 definition: Xirang Diff Overlay 是 Web 对非 baseline Model 语义差异的呈现与审阅层。它独立建模以隔离差异呈现和投影计算的边界，包含节点与关系操作标记、差异概览与导航、Metamodel 条目折叠，以及 Declaration 与 Section 文本差异；不负责差异基准选择、base model 或 projection 计算、Contract 内容投递。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

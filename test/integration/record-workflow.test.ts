@@ -141,7 +141,7 @@ describe('Record and Formal workflows', () => {
     const managed = path.join(root, '.xirang');
     await writeProjectModel(root, minimalModel({ elements: [{
       identity: 'scoped', definition: 'Keep the confirmed scope.',
-      sections: '## Specification\n\n### Section: Confirmed scope\nThe project SHALL retain its scope.',
+      sections: '## Contract\n\n### Section: Confirmed scope\nThe project SHALL retain its scope.',
     }] }));
     const file = 'build-scope.md';
     const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [

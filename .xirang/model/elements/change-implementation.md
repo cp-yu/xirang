@@ -7,7 +7,7 @@ title: Change Implementation
 definition: Change Implementation 是依据完整 Change 落实项目、验证结果并处理发现的阶段。Apply 与 Quality 提供实际实现、独立意见和验证依据，主 Agent 据此判断完成并交接。将目标语义写入正式模型和封存 Change 属于 Change Closure。
 ---
 
-## Specification
+## Contract
 
 ### Section: 实现并独立验证目标状态
 

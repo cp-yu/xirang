@@ -7,7 +7,7 @@ title: Optimizer Smells
 definition: Optimizer Smells 是 Optimization 发现机会时使用的开放评估维度与候选信号，独立表达结构、可读性、维护性、性能、资源、健壮性、封装、类型和扩展性等观察线索。它不定义固定清单、指标门槛或自动重构决定；是否值得实施由当前证据、收益、成本风险及授权范围共同判断。
 ---
 
-## Specification
+## Contract
 
 ### Section: 优化候选信号
 

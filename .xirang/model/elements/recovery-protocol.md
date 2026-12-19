@@ -7,7 +7,7 @@ title: Recovery Protocol
 definition: Recovery Protocol 定义 Apply 遇到非预期失败及同一承诺在修正后再次失守时的恢复纪律：通过能区分原因的证据重新判断修法，在目标不变时自主推进，需裁决意图或范围时交由用户决定。
 ---
 
-## Specification
+## Contract
 
 ### Section: 诊断优先于修复
 

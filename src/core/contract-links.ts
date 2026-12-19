@@ -71,7 +71,7 @@ export function projectContractLinks(
     if (!readable.has(element.declaration.identity)) continue;
     const identity = element.declaration.identity;
     const markdown = serializeContract(element);
-    const prefixLength = '## Specification\n\n'.length;
+    const prefixLength = '## Contract\n\n'.length;
     let cursor = prefixLength;
     const sections = element.sections.map(section => {
       const offset = cursor;

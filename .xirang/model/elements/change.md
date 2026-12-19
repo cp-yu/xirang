@@ -7,7 +7,7 @@ title: Change
 definition: "Change 是经用户授权、以一项或多项改进为目标的项目演进单元。这些改进共同构成一个交付整体。\n\nChange 由 Change Plan 与 Semantic Delta 组成。Change Plan 表达本次演进的意图、解决方案与落实安排；Semantic Delta 表达本次演进引起的 Semantic Model 变化。"
 ---
 
-## Specification
+## Contract
 
 ### Section: 由 Delta 与 Plan 共同组成
 

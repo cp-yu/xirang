@@ -7,7 +7,7 @@ title: 差异概览与导航
 definition: 差异概览与导航是 Xirang Diff Overlay 中帮助用户理解变化规模并找到变化对象的审阅能力。它独立建模以统一实体分类计数与变化对象索引，包含首页和面板共享计数、列表分组筛选、对象定位和详情入口；不决定差异投影来源、画布操作标记或文本比对。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

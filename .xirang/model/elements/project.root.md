@@ -7,7 +7,7 @@ title: 息壤（Xirang）
 definition: 面向 Agent、以结构化用户意图驱动项目构建与持续演进的开发框架。它包含表达项目应该是什么的 Semantic Model、承载新的演进意图的 Change，以及负责落实这些意图的 Realization；三者共同使 Agent 能够基于统一的项目认知完成需求探索、方案形成、代码实现、独立审查和变更收束。
 ---
 
-## Specification
+## Contract
 
 ### Section: 以用户意图驱动项目演进
 

@@ -7,7 +7,7 @@ title: Arch Check
 definition: Arch Check 是对当前正式模型或活动 Change 的期望模型进行只读记法与语义校验的命令。它判定完整模型是否有效，不承担任务进度判断或模型写回。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

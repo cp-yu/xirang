@@ -283,22 +283,6 @@ function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[]): v
         diagnostics.push(issue);
       }
       sectionNames.set(section.name, occurrence + 1);
-
-      const acceptanceCaseNames = new Set<string>();
-      for (const [caseIndex, acceptanceCase] of section.acceptanceCases.entries()) {
-        if (acceptanceCaseNames.has(acceptanceCase.name)) {
-          const issue = error(
-            'DUPLICATE_ACCEPTANCE_CASE_NAME',
-            `Section ${identityLabel(elementIdentity)}#${section.name} has duplicate Acceptance Case name ${acceptanceCase.name}`,
-            elementIdentity,
-            'element-declaration',
-            unit,
-          );
-          issue[DIAGNOSTIC_CONTRACT] = { ...source, caseIndex };
-          diagnostics.push(issue);
-        }
-        acceptanceCaseNames.add(acceptanceCase.name);
-      }
     }
   }
 }

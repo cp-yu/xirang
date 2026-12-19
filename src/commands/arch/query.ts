@@ -11,7 +11,6 @@ export interface ArchQueryOptions {
 export interface QueryContractSection {
   title: string;
   body: string;
-  acceptanceCases: Array<{ title: string; body: string }>;
 }
 
 export interface QueryContract {
@@ -70,7 +69,6 @@ export async function queryArchitecture(
           sections: sections.map(section => ({
             title: section.name,
             body: section.body,
-            acceptanceCases: section.acceptanceCases.map(item => ({ title: item.name, body: item.body })),
           })),
         } : {}),
       },
@@ -108,9 +106,6 @@ export function formatArchitectureQueryText(result: ArchQueryResult): string {
     ];
     for (const section of element.contract.sections ?? []) {
       lines.push('', `### Section: ${section.title}`, '', ...indented(section.body, ''));
-      for (const acceptanceCase of section.acceptanceCases) {
-        lines.push('', `#### Acceptance Case: ${acceptanceCase.title}`, '', ...indented(acceptanceCase.body, ''));
-      }
     }
     lines.push(`not included: ${result.notIncluded.join(', ')} (read them with xirang arch impact)`);
     return lines.join('\n');

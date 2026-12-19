@@ -7,7 +7,7 @@ title: Change Archive
 definition: Change Archive 是 CLI 结束活动 Change 的统一能力。交付在一次调用内同步模型并封存原始制品，放弃仅封存。正式封存后独立处理本次本地资料并报告实际结果。实施评价、用户授权判断及后续 Git 操作不属于此能力。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

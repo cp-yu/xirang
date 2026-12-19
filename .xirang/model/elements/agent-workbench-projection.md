@@ -7,7 +7,7 @@ title: Agent 工作面投影与同步
 definition: Agent 工作面投影与同步是息壤按工具能力交付可用工作指导的能力。它按交付对象区分公共与阶段 skills、内部 Agent 制品和共享 references，并承担跨对象的登记、工具适配、确定性生成、受管同步与一致性验证；具体角色执行和用户语义决策由对应 Agent 承担。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

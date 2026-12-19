@@ -7,7 +7,7 @@ title: Change Realization
 definition: Change Realization 是形成、落实并结束单次 Change 的过程。它通过形成和实现推进目标交付，以归档完成模型应用与收束；也允许用户在不继续推进时封存活动 Change，而不把未交付意图写入正式模型。
 ---
 
-## Specification
+## Contract
 
 ### Section: 按形成、实现、收束推进
 

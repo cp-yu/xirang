@@ -7,7 +7,7 @@ title: Explore
 definition: Explore 是 Intent-first Path 中基于 Semantic Model 与项目证据澄清意图、范围、影响和设计的活动。它随用户确认维护中间设计，独立探索交付 Design Summary，受已有设计问题触发时交付该问题及相关决定的解决结果，不编写完整 Change 或实现项目。
 ---
 
-## Specification
+## Contract
 
 ### Section: 识别语义影响面
 

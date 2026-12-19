@@ -12,7 +12,7 @@ import { modelRoot } from '../../src/core/model/paths.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Project behavior\nThe project SHALL behave.\n\n#### Acceptance Case: Existing\n- **WHEN** used\n- **THEN** it works';
+const CONTRACT = '## Contract\n\n### Section: Project behavior\nThe project SHALL behave.\n\n#### Existing\n- **WHEN** used\n- **THEN** it works';
 
 async function withInteractiveTTY(callback: () => Promise<void>): Promise<void> {
   const originalIsTTY = process.stdin.isTTY;
@@ -168,8 +168,7 @@ describe('arch commands', () => {
     const withContract = await queryArchitecture(root, ['project.root'], { contract: true });
     expect(withContract.elements['project.root'].contract.sections).toEqual([{
       title: 'Project behavior',
-      body: 'The project SHALL behave.',
-      acceptanceCases: [{ title: 'Existing', body: '- **WHEN** used\n- **THEN** it works' }],
+      body: 'The project SHALL behave.\n\n#### Existing\n- **WHEN** used\n- **THEN** it works',
     }]);
     expect(withContract.elements).not.toHaveProperty('payment.authorize');
 

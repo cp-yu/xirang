@@ -7,7 +7,7 @@ title: Single Contract
 definition: Browser fixture Element with one concise Element Contract.
 ---
 
-## Specification
+## Contract
 
 ### Section: Single Contract behavior
 

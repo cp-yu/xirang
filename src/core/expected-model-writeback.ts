@@ -104,7 +104,7 @@ function serializeDelta(element: ModelElement, entries: DeltaEntry[]): string {
     parts.push(`## ${operation} Sections`);
     for (const entry of sections) {
       parts.push(operation === 'REMOVED' ? `### Section: ${entry.identity.slice(element.declaration.identity.length + 1)}`
-        : serializeContract({ declaration: element.declaration, sections: [entry.target as Section] }).replace('## Specification\n\n', ''));
+        : serializeContract({ declaration: element.declaration, sections: [entry.target as Section] }).replace('## Contract\n\n', ''));
     }
   }
   return `${parts.join('\n\n')}\n`;

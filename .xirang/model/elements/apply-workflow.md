@@ -7,7 +7,7 @@ title: Apply Workflow
 definition: Apply Workflow 是主 Agent 进入或恢复 Apply 时的工作流程。它依据用户授权、制品、实际提交、进度和证据衔接实施、独立审查、可选优化与完成交接。具体修法、任务细化及受托者的工作协议各由相应指导承担。
 ---
 
-## Specification
+## Contract
 
 ### Section: Apply 完成时输出 archive 指引
 

@@ -7,7 +7,7 @@ title: 全局工具配置
 definition: 全局工具配置是用户环境中工具级设置的存储与访问契约。它独立承载平台配置目录、JSON 读取与保存、功能开关、默认合并及输入过滤；它不承载项目开发偏好，不决定项目工作流成员或 Agent 的优化取舍。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

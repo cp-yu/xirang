@@ -4,13 +4,12 @@ import path from 'path';
 import { ValidationReport, ValidationIssue } from './types.js';
 import {
   CONTRACT_STRUCTURE_GUIDANCE,
-  SECTION_PROSE_EXAMPLE,
+  emptySectionMessage,
   VALIDATION_MESSAGES
 } from './constants.js';
 import {
   isMarkdownBlank,
   parseDeltaSpec,
-  extractContractProse,
 } from '../parsers/section-blocks.js';
 import { attachModelRepair } from '../model/repair.js';
 import { sectionNotationIssues } from '../model/delta.js';
@@ -20,8 +19,7 @@ import { splitFrontmatter } from '../model/frontmatter.js';
 import { readEntity, readDeltaFiles } from '../model/parser.js';
 import type { ChangeDiagnostic } from '../semantic-diff.js';
 import { DIAGNOSTIC_CONTRACT, IDENTITY_PATTERN, type ModelElement } from '../model/types.js';
-import { serializeContract } from '../model/serializer.js';
-import { containsShallOrMust } from '../parsers/section-text.js';
+import { hasSectionContent } from '../parsers/section-text.js';
 
 export interface ChangeDeltaValidationContext {
   projectRoot?: string;
@@ -29,6 +27,17 @@ export interface ChangeDeltaValidationContext {
   files?: ReadonlyMap<string, string>;
   hasUnreadableUnits?: boolean;
   reportedDiagnostics?: readonly ChangeDiagnostic[];
+}
+
+/** Shared by Formal and Candidate validation: a Section is invalid only when its body is empty. */
+export function emptySectionIssues(element: ModelElement, unitPath: string): ValidationIssue[] {
+  const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
+  return element.sections.flatMap((section, index) => {
+    if (hasSectionContent(section.body)) return [];
+    const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
+    return [{ level: 'ERROR' as const, code: 'SECTION_EMPTY', path: unitPath, identity: owner && owner + '#' + section.name,
+      [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence }, message: emptySectionMessage(section.name) }];
+  });
 }
 
 export class Validator {
@@ -87,7 +96,7 @@ export class Validator {
     return this.createReport(issues);
   }
 
-  /** Element Contract validation over the IR; the Contract is the `## Specification` section alone. */
+  /** Element Contract validation over the IR; the Contract is the `## Contract` section alone. */
   validateElementContract(element: ModelElement, unitPath: string): ValidationReport {
     const issues: ValidationIssue[] = [];
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
@@ -95,18 +104,7 @@ export class Validator {
       issues.push({ level: 'ERROR', code: 'MISSING_REQUIRED_CONTRACT', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
-    const prose = extractContractProse(serializeContract(element));
-    for (const [index, section] of element.sections.entries()) {
-      const identity = owner && owner + '#' + section.name;
-      const text = prose[index] ?? '';
-      if (!containsShallOrMust(text)) {
-        const requirement = text ? VALIDATION_MESSAGES.SECTION_NO_SHALL : VALIDATION_MESSAGES.SECTION_EMPTY;
-        const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
-        issues.push({ level: 'ERROR', code: text ? 'SECTION_NO_NORMATIVE_KEYWORD' : 'SECTION_NO_PROSE', path: unitPath, identity,
-          [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence },
-          message: `Section "${section.name}": ${requirement}. ${SECTION_PROSE_EXAMPLE}` });
-      }
-    }
+    issues.push(...emptySectionIssues(element, unitPath));
     return this.createReport(issues);
   }
 

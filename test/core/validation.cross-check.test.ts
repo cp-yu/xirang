@@ -5,7 +5,7 @@ import { compileChange } from '../../src/core/change-compiler.js';
 import { Validator } from '../../src/core/validation/validator.js';
 import { minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
-const CONTRACT = '## Specification\n\n### Section: Login\nThe system SHALL support login.\n\n#### Acceptance Case: Existing path\n- **WHEN** credentials are valid\n- **THEN** login succeeds';
+const CONTRACT = '## Contract\n\n### Section: Login\nThe system SHALL support login.\n\n#### Existing path\n- **WHEN** credentials are valid\n- **THEN** login succeeds';
 
 function deltaUnit(operation: string, body: string): string {
   return `---\noperation: ${operation}\nentity: element-declaration\nidentity: auth.id\nkind: capability\nparent: root\ntitle: Auth\ndefinition: Auth\n---\n\n${body}`;
@@ -31,7 +31,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
   it('reports MODIFIED on a Section that does not exist', async () => {
     await writeChangeDelta(testDir, 'test-change', {
       'elements/auth.id.md': deltaUnit('MODIFIED',
-        '## MODIFIED Sections\n\n### Section: Ghost\nThe system SHALL do nothing.\n\n#### Acceptance Case: S\n- **WHEN** x\n- **THEN** y\n'),
+        '## MODIFIED Sections\n\n### Section: Ghost\nThe system SHALL do nothing.\n\n#### S\n- **WHEN** x\n- **THEN** y\n'),
     });
 
     const compiled = await compileChange(testDir, 'test-change');
@@ -49,7 +49,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
   it('reports ADDED on a Section that already exists', async () => {
     await writeChangeDelta(testDir, 'test-change', {
       'elements/auth.id.md': deltaUnit('MODIFIED',
-        '## ADDED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n#### Acceptance Case: S\n- **WHEN** x\n- **THEN** y\n'),
+        '## ADDED Sections\n\n### Section: Login\nThe system SHALL support login.\n\n#### S\n- **WHEN** x\n- **THEN** y\n'),
     });
 
     const compiled = await compileChange(testDir, 'test-change');
@@ -72,7 +72,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
   it('reports a Section whose host Element does not exist', async () => {
     await writeChangeDelta(testDir, 'test-change', {
       'elements/ghost.md': '---\nentity: element-declaration\nidentity: ghost.id\n---\n\n'
-        + '## ADDED Sections\n\n### Section: New\nThe system SHALL do it.\n\n#### Acceptance Case: S\n- **WHEN** x\n- **THEN** y\n',
+        + '## ADDED Sections\n\n### Section: New\nThe system SHALL do it.\n\n#### S\n- **WHEN** x\n- **THEN** y\n',
     });
 
     const compiled = await compileChange(testDir, 'test-change');
@@ -86,7 +86,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
   it('accepts a MODIFIED Section that restates its complete target set', async () => {
     const changeDir = await writeChangeDelta(testDir, 'test-change', {
       'elements/auth.id.md': deltaUnit('MODIFIED',
-        '## MODIFIED Sections\n\n### Section: Login\nThe system SHALL support login with MFA.\n\n#### Acceptance Case: MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown\n'),
+        '## MODIFIED Sections\n\n### Section: Login\nThe system SHALL support login with MFA.\n\n#### MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown\n'),
     });
 
     const compiled = await compileChange(testDir, 'test-change');
@@ -95,8 +95,8 @@ describe('Section delta cross-check against the Semantic Model', () => {
     expect(compiled.diagnostics).toEqual([]);
     expect(compiled.valid).toBe(true);
     expect(report.issues.filter(issue => issue.level === 'ERROR')).toEqual([]);
-    expect(compiled.target!.elements.find(item => item.declaration.identity === 'auth.id')!.sections[0].acceptanceCases)
-      .toEqual([{ name: 'MFA path', body: '- **WHEN** MFA is required\n- **THEN** a challenge is shown' }]);
+    expect(compiled.target!.elements.find(item => item.declaration.identity === 'auth.id')!.sections[0].body)
+      .toBe('The system SHALL support login with MFA.\n\n#### MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown');
   });
 
   it('rejects RENAMED Sections before any identity resolution', async () => {

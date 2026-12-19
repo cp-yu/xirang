@@ -7,7 +7,7 @@ title: Decision Record
 definition: Decision Record 是 [Decision Recording](element:design-record) 维护的独立决策依据。它以条目、已确认结构及相关模型基准表达当前意图、决定、依据与范围，支持脱离会话形成和核对 Change 或 Candidate，不是执行计划或差量。
 ---
 
-## Specification
+## Contract
 
 ### Section: 以条目与结构两部分表达确认内容
 

@@ -45,7 +45,7 @@ Sort open decisions by common's decision tiers; the items below apply them to dr
 
 - **Evidence and judgment**: Reuse confirmed decisions and still-applicable evidence. Before recommending an approach or treating it as ready, independently assess whether it would fulfill the user's intent in the intended context of use and is feasible within the constraints. Obtain missing evidence and check its reliability and applicability; state your assessment and key reasons.
 - Existing semantics: Compare the affected Semantic Model content and current implementation with the user's current intent; both are evidence, not intent. When an existing rule, constraint or design decision may hinder the target, even without a literal conflict, investigate why it was introduced, whether that reason still holds and how keeping or changing it affects the target. Revise what confirmed intent determines and disclose it; bring a choice between keeping an earlier commitment and adopting the current direction to the user under common's Decisions.
-- **Faithful drafting**: Within the agreed scope and approach, organize the model and acceptance cases, fill in reasonable details, and preserve the user's wording where it remains accurate.
+- **Faithful drafting**: Within the agreed scope and approach, organize the model and examples, fill in reasonable details, and preserve the user's wording where it remains accurate.
 
   Before presenting a draft and after a local revision, check the affected behavior against the confirmed design and applicable project requirements. Compare the conditions, actions, timing and outcomes of each relevant branch, including defaults, error handling and restrictions.
 

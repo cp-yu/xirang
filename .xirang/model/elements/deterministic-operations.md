@@ -7,7 +7,7 @@ title: Deterministic Operations
 definition: Deterministic Operations 是 Realization 中提供可复现操作的 CLI 能力。它包含结构化查询、状态管理、程序化校验、验证证据持久化与原子状态转换，支持显式请求的差异和完整语义读取；静态工作指导由受管文件承载。它不替代用户意图裁决、Agent 语义判断或独立质量评估。
 ---
 
-## Specification
+## Contract
 
 ### Section: 对模型和 Change 提供结构化操作
 
@@ -120,7 +120,7 @@ Deterministic Operations SHALL 为委派建立本地上下文，核对工作区�
 
 ### Section: 保留 Contract 条目顺序
 
-Element Contract 内 Section 顺序与 Section 内 Acceptance Case 顺序 SHALL 保留并参与语义比较。
+Element Contract 内 Section 顺序 SHALL 保留并参与语义比较；Section 正文（包括示例）按原文比较。
 
 - **Section 顺序变化**
 

@@ -7,7 +7,7 @@ title: Full Model 布局择优
 definition: Full Model 布局择优是 Visual Presentation 中在原生 LikeC4 与 Graphviz 管线内选择 Full Model 空间组织的能力。它独立建模以维护兄弟单元折行的适用范围、几何安全和收益门槛，包含候选生成、比较与普通布局回退；不定义 Authored View 布局、运行时 focus 或 View identity。
 ---
 
-## Specification
+## Contract
 
 ### Section: Scope and Non-goals
 

@@ -7,7 +7,7 @@ title: Single Contract
 definition: Modified in Candidate - Single Contract behavior has been updated to test Candidate View definition display.
 ---
 
-## Specification
+## Contract
 
 ### Section: Single Contract behavior
 

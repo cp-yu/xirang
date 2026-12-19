@@ -5,7 +5,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { isNode, isSeq, LineCounter } from 'yaml';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
-import { extractSpecificationSection, isMarkdownBlank, trimMarkdownEdges, type SectionBlock } from '../parsers/section-blocks.js';
+import { extractContractSection, isMarkdownBlank, trimMarkdownEdges, type SectionBlock } from '../parsers/section-blocks.js';
 import { normalizeLineEndings, readYamlDocument, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import { createModelIndex, type IndexedEntity, type IndexedRelationship, type ModelIndex, type SourceModule } from './index-map.js';
 import { isIgnoredDeltaFile } from './paths.js';
@@ -35,7 +35,6 @@ import {
   type RelationshipKind,
   type RelationshipPresentation,
   type Section,
-  type AcceptanceCase,
   type SemanticModel,
 } from './types.js';
 
@@ -141,45 +140,19 @@ interface ContractSource {
   diagnostics: ModelDiagnostic[];
 }
 
-export function parseSectionBlock({ name, line: headerLine, body: { lines, ownedWhitespace, acceptanceCases } }: SectionBlock, source?: ContractSource): Section {
-  if (source) {
-    for (const [index, title] of acceptanceCases) {
-      if (title === '') {
-        const line = source.bodyStartLine + headerLine + index;
-        source.diagnostics.push({
-          ...error('MALFORMED_ACCEPTANCE_CASE_HEADER', source.file,
-            `Section "${name}" has an untitled Acceptance Case at line ${line}; use #### Acceptance Case: <name>`, source.identity),
-          line, [DIAGNOSTIC_UNIT]: { entity: 'section', identity: `${source.identity}#${name}` },
-        });
-      }
-    }
-  }
-  return assembleSection(name, lines, ownedWhitespace, acceptanceCases);
-}
-
-function assembleSection(name: string, lines: string[], ownedWhitespace: boolean[], cases: ReadonlyMap<number, string>): Section {
-  const acceptanceCases: AcceptanceCase[] = [];
-  const content = (start: number, end: number) => trimMarkdownEdges(lines, ownedWhitespace, start, end);
-  let body: string | undefined;
-  let previous: { name: string; start: number } | undefined;
-  for (const [index, title] of cases) {
-    if (previous) acceptanceCases.push({ name: previous.name, body: content(previous.start, index) });
-    else body = content(0, index);
-    previous = { name: title, start: index + 1 };
-  }
-  if (previous) acceptanceCases.push({ name: previous.name, body: content(previous.start, lines.length) });
-  return { name, body: body ?? content(0, lines.length), acceptanceCases };
+export function parseSectionBlock({ name, body: { lines, ownedWhitespace } }: SectionBlock): Section {
+  return { name, body: trimMarkdownEdges(lines, ownedWhitespace, 0, lines.length) };
 }
 
 export interface ParsedContract {
-  hasSpecification: boolean;
+  hasContract: boolean;
   sections: Section[];
   /** True if nonblank Markdown lies outside the representable Sections. */
   hasUnscopedContent: boolean;
 }
 
 export function parseContract(body: string, source?: ContractSource): ParsedContract {
-  const section = extractSpecificationSection(body);
+  const section = extractContractSection(body);
   if (source) {
     const offset = [
       [section.before, 0], [section.preamble, section.headerIndex + 1], [section.after, section.endIndex],
@@ -188,7 +161,7 @@ export function parseContract(body: string, source?: ContractSource): ParsedCont
       const at = part.split('\n').findIndex(line => !isMarkdownBlank(line));
       if (at < 0) continue;
       source.diagnostics.push({ ...error('UNSUPPORTED_CONTRACT_CONTENT', source.file,
-        'Place Contract content inside a ### Section: block under ## Specification.', source.identity),
+        'Place Contract content inside a ### Section: block under ## Contract.', source.identity),
         line: source.bodyStartLine + start + at });
       break;
     }
@@ -197,8 +170,8 @@ export function parseContract(body: string, source?: ContractSource): ParsedCont
     }
   }
   return {
-    hasSpecification: section.headerLine !== '',
-    sections: section.bodyBlocks.map(block => parseSectionBlock(block, source)),
+    hasContract: section.headerLine !== '',
+    sections: section.bodyBlocks.map(parseSectionBlock),
     hasUnscopedContent: [section.before, section.preamble, section.after].some(part => !isMarkdownBlank(part)),
   };
 }
@@ -212,7 +185,7 @@ export interface UnitParseOutcome {
   entity: EntityType;
   identity: string;
   element?: ModelElement;
-  hasSpecification?: boolean;
+  hasContract?: boolean;
   elementKind?: ElementKind;
   relationshipKind?: RelationshipKind;
   view?: AuthoredView;
@@ -265,7 +238,7 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     return {
       entity,
       identity,
-      hasSpecification: contract.hasSpecification,
+      hasContract: contract.hasContract,
       element: {
         declaration: {
           identity,
@@ -452,7 +425,7 @@ function partitionOf(relativePath: string): Partition | undefined {
 function hasContractNotation(split: ReturnType<typeof splitFrontmatter>, content: string): boolean {
   const declared = split.ok ? readEntity(split.data) : undefined;
   return (!declared || declared === 'element-declaration')
-    && extractSpecificationSection(split.body ?? content).headerLine !== '';
+    && extractContractSection(split.body ?? content).headerLine !== '';
 }
 
 /** Parses an in-memory partition tree keyed by POSIX paths relative to the model root. */
@@ -496,7 +469,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
       entities.push({ identity: outcome.identity, declared: outcome.entity, module });
       if (outcome.element) {
         model.elements.push(outcome.element);
-        if (outcome.hasSpecification || outcome.diagnostics.some(item => item.code === 'UNSUPPORTED_CONTRACT_CONTENT')) {
+        if (outcome.hasContract || outcome.diagnostics.some(item => item.code === 'UNSUPPORTED_CONTRACT_CONTENT')) {
           contractElementIds.add(outcome.identity);
         }
       }
@@ -507,7 +480,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
     }
 
     const container = parseRelationshipContainer(relativePath, content, onWarning);
-    if (!container.recognized && extractSpecificationSection(content).headerLine) {
+    if (!container.recognized && extractContractSection(content).headerLine) {
       diagnostics.push({ ...error('MALFORMED_FRONTMATTER', relativePath, 'Contract requires YAML frontmatter starting and ending with --- on its own line.'),
         entity: 'element-declaration', omittedOwner: {} });
       continue;

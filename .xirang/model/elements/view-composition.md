@@ -7,7 +7,7 @@ title: View Composition
 definition: View Composition 是 Views 按形成方式划分的组成维度。每个 View 要么由用户显式声明并持久化为 Authored View，要么由被浏览 Model 实例确定性派生为 Full Model；两类 View 共同构成 Semantic Browser 的 View Selection，并对被浏览 Model 实例解析。
 ---
 
-## Specification
+## Contract
 
 ### Section: 按形成方式区分 Views
 

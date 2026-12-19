@@ -38,11 +38,9 @@ Author units by self-declared entity type:
 
 Apply Delta semantics per entry:
 - Declaration, Kind, and View entries add `operation: ADDED|MODIFIED|REMOVED`; ADDED and MODIFIED carry complete target content, while REMOVED carries only identity.
-- Element Contract target content is `## Specification`; Delta Section entries factor operation into `## ADDED Sections`, `## MODIFIED Sections`, and `## REMOVED Sections` sections.
+- Element Contract target content is `## Contract`; Delta Section entries factor operation into `## ADDED Sections`, `## MODIFIED Sections`, and `## REMOVED Sections` sections.
 - ADDED and MODIFIED Sections contain the complete target Section with a canonical `### Section:` header and a free body; REMOVED names only the Section.
-- Each ADDED or MODIFIED Section must contain the uppercase keyword `SHALL` or `MUST` in its own body, before any Acceptance Case headers; keywords only inside case bodies do not satisfy this format check. Restate the confirmed commitment without adding a new restriction.
 - Express a rename as a REMOVED Section with the old title and an ADDED Section with the new title and complete target content.
-- Agent MUST NOT author Acceptance Case operation labels.
 - When only Contract entries change, declaration frontmatter locates the Element without `operation`; when only the Declaration changes, leave the body empty.
 
 Follow partition-specific rules:
@@ -73,9 +71,6 @@ definition: <complete target definition>
 
 ### Section: <name>
 <normative target-state commitment; body is free — any carrier, any sub-headings>
-
-#### Acceptance Case: <name>
-- <observable acceptance result; use this form only inside Key Acceptance Cases>
 ```
 
 <!-- metamodel/<kind identity>.md -->

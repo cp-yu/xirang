@@ -55,8 +55,8 @@ function comparisonEntry({ kind, identity, operation, before, after, children }:
   if (kind === 'relationship') return { entity: kind, operation, ...((after ?? before) as Relationship) };
   const content = (value: unknown) => {
     if (kind !== 'section' || !value) return value;
-    const { name, body, acceptanceCases } = value as Section;
-    return { title: name, body, acceptanceCases: acceptanceCases.map(item => ({ title: item.name, body: item.body })) };
+    const { name, body } = value as Section;
+    return { title: name, body };
   };
   const position = children?.find(item => item.kind === 'property' && item.identity === `${identity}.position`);
   return { entity: kind, identity, operation, before: content(before), target: content(after),

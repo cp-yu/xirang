@@ -7,7 +7,7 @@ title: Collision Evidence
 definition: Target evidence with a semantic identity equal to its neighbour's native FQN.
 ---
 
-## Specification
+## Contract
 
 ### Section: Collision evidence
 
