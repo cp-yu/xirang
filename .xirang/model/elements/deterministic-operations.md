@@ -120,7 +120,7 @@ Deterministic Operations SHALL 为委派建立本地上下文，核对工作区�
 
 ### Section: 保留 Contract 条目顺序
 
-Element Contract 内 Section 顺序与 Section 内 Acceptance Case 顺序 SHALL 保留并参与语义比较。
+Element Contract 内 Section 顺序 SHALL 保留并参与语义比较；Section 正文（包括示例）按原文比较。
 
 - **Section 顺序变化**
 

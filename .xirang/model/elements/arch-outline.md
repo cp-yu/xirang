@@ -11,7 +11,7 @@ definition: Arch Outline 定义 `xirang arch outline` 的确定性模型结构�
 
 ### Section: Scope and Non-goals
 
-Arch Outline SHALL 只读投影当前 Formal Semantic Model 的完整层级及显式选择的语义展开，供导航与认知恢复。它不返回 Authored Views、Contracts、Sections 或 Acceptance Cases，不读取活动 Change、实现代码或 Git 证据。
+Arch Outline SHALL 只读投影当前 Formal Semantic Model 的完整层级及显式选择的语义展开，供导航与认知恢复。它不返回 Authored Views、Contracts 或 Sections，不读取活动 Change、实现代码或 Git 证据。
 
 ### Section: Business Logic
 

@@ -175,15 +175,6 @@ LikeC4 SHALL NOT 参与 Semantic Model 的规范持久化。
   - Validator 发现同一 Element Contract 中两个 Sections 使用相同 name
   - Validator 返回 `DUPLICATE_SECTION_NAME` ERROR
 
-### Section: 保持 Acceptance Case Name 唯一
-
-同一 Section 内的 Acceptance Case names SHALL 唯一。
-
-- **Section 包含重名 Acceptance Cases**
-
-  - Validator 发现同一 Section 中两个 Acceptance Cases 使用相同 name
-  - Validator 返回 `DUPLICATE_ACCEPTANCE_CASE_NAME` ERROR
-
 ### Section: 验证 Element Kind 引用
 
 每个 Element Declaration 的 `kind` SHALL 引用已声明的 Element Kind。
@@ -233,7 +224,7 @@ Semantic Model SHALL 将 identity 唯一性约束在各自的实体类型命名�
 
 ### Section: 正文中的 Element 引用
 
-复用另一 Element 的语义时，作者 SHALL 在 Definition、Section 正文或 Acceptance Case 正文以 `[label](element:<identity>)` 表达引用，由上下文说明具体适用内容。仅提及概念可按阅读需要链接。引用只指向 Element，不指向 Section，不自动继承整个 Contract 或建立类型化关系。
+复用另一 Element 的语义时，作者 SHALL 在 Definition 或 Section 正文（包括示例）中以 `[label](element:<identity>)` 表达引用，由上下文说明具体适用内容。仅提及概念可按阅读需要链接。引用只指向 Element，不指向 Section，不自动继承整个 Contract 或建立类型化关系。
 
 按 Markdown 链接目的地直接解析稳定 identity。标题不承载引用；文档路径、外部链接及代码或注释中的示范文本不参与。目标不必有 Contract，移动文件、拆分其 Section 或在 Change 中使用同一引用均不改变所指。
 

@@ -47,7 +47,7 @@ Neovim SHALL 将 Delta 源文件对应的模型内容呈现为左右两栏：左
 
 #### 微调或删除 Section 内容
 
-- 用户修改 Section 正文、Acceptance Cases 或删除 Section 中部分内容并保存
+- 用户修改 Section 正文（包括示例）或删除 Section 中部分内容并保存
 - CLI 将该 Section 写为 `MODIFIED`
 
 #### 增加、删除或改名 Section

@@ -56,7 +56,7 @@ Element Declaration SHALL 以引用 Element identity 的 `parent` 声明层级�
 
 ### Section: 保持 Definition 为稳定概念语义
 
-Definition SHALL 描述 Element 的稳定目标概念，SHALL NOT 包含规范义务、Acceptance Case、验收条件、实现路径、代码结构、Change 动机或历史，也 SHALL NOT 通过机械拼接相邻 Elements 的 Definitions 形成。
+Definition SHALL 描述 Element 的稳定目标概念，SHALL NOT 包含规范义务、示例、验收条件、实现路径、代码结构、Change 动机或历史，也 SHALL NOT 通过机械拼接相邻 Elements 的 Definitions 形成。
 
 - **编写 Element Definition**
 

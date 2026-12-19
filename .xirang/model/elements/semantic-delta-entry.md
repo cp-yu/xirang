@@ -55,15 +55,6 @@ Relationship identity SHALL 为 `(source elementId, relationship kind, target el
   - 同一 `{source, kind, target}` 在一个 Delta 中重复
   - validation SHALL 拒绝该重复并保持旧三元组不变
 
-### Section: 将 Acceptance Case 变化归入 Section
-
-Acceptance Case 的新增、修改或移除 SHALL 由宿主 Section Entry 的完整目标内容表达。
-
-- **修改 Section 的验收行为**
-
-  - Change 改变一个 Section 的 Acceptance Cases
-  - Delta 使用 MODIFIED Section 而不创建独立 Acceptance Case Entry
-
 ### Section: 省略的属性不得存在于目标态
 
 ADDED 与 MODIFIED SHALL 给出完整的框架目标属性，省略的可选语义属性在目标中不存在。Element Declaration 与 Element Kind 中的[用户元数据](element:semantic-model) 不参与语义比较，不通过 Delta 增删改；仅改变用户键不构成有效 MODIFIED。REMOVED 仍只声明受作用对象的身份。
@@ -77,4 +68,4 @@ Element Contract Entry SHALL 以 Section 为粒度，而不是整份 Contract。
   - Change 只改变一个 Section
   - Delta 只寻址该 Section 的 identity 与完整目标内容
 
-操作与 identity 在输入层判定；新增、修改映射到完整目标 Section 后 SHALL 按 Formal 的正文规则校验关键词，不重查未改动 Section。删除只声明 identity，无目标正文；完整目标的结构与引用校验不因此缩小。
+操作与 identity 在输入层判定；新增、修改映射到完整目标 Section 后 SHALL 按 Formal 的正文规则校验，不重查未改动 Section。删除只声明 identity，无目标正文；完整目标的结构与引用校验不因此缩小。

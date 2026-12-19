@@ -27,7 +27,7 @@ definition: Arch Impact 是在正式模型上发现指定 Element 影响范围�
 
 指定 `--paths` 时 SHALL 为每个 focus Element 到每个 related Element 返回一条 canonical shortest path，每项 `{focus, related, steps}`，每个 step 包含 canonical `source`、`kind`、`target` 与相对 `traversal` direction。多个等长 shortest paths SHALL 按各 step 的 `source`、`kind`、`target` 字典序选择一条，并保留范围内全部关系的原方向。文本中的边与路径 SHALL 按真实方向书写：顺向为 `source --kind--> target`，沿 incoming 遍历时写作 `target <--kind-- source`，不得把遍历方向画成关系方向。
 
-默认与 JSON 从相同结果投影，集合按稳定身份确定性排序；文本以 `containment`、`relationships`、`referenced by` 三个标题分块，每块标题注明口径。执行诊断进入顶层 `diagnostics`。任何投影均不含完整 Element 或 Definition、Contract、Section、Acceptance Case 的正文，也不含 contracts、contractCount 或 contractBytes。
+默认与 JSON 从相同结果投影，集合按稳定身份确定性排序；文本以 `containment`、`relationships`、`referenced by` 三个标题分块，每块标题注明口径。执行诊断进入顶层 `diagnostics`。任何投影均不含完整 Element 或 Definition、Contract、Section 的正文，也不含 contracts、contractCount 或 contractBytes。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -142,12 +142,12 @@ definition: Arch Impact 是在正式模型上发现指定 Element 影响范围�
 #### projection 不包含完整语义
 
 - 用户检查任一 impact projection
-- 输出不含 Definition、Section 或 Acceptance Case 正文，也不含 nested complete Element
+- 输出不含 Definition 或 Section 正文，也不含 nested complete Element
 - 调用方使用 `arch query` 读取所需 identities 的完整语义
 
 #### 按直接引用位置归组
 
-A 的 Definition 与 Business Logic、B 的多个验收案例、C 的 Exception Handling 都引用 D，E 只引用 B。`arch impact D` 列出 A 的 Definition 和 Section: Business Logic、B 的 Section: Key Acceptance Cases 一次、C 的 Section: Exception Handling，不把 E 列为 D 的引用方。即使深度为 0 也能找到这些位置。
+A 的 Definition 与 Business Logic、B 的多个示例、C 的 Exception Handling 都引用 D，E 只引用 B。`arch impact D` 列出 A 的 Definition 和 Section: Business Logic、B 的 Section: Key Examples 一次、C 的 Section: Exception Handling，不把 E 列为 D 的引用方。即使深度为 0 也能找到这些位置。
 
 #### 三类邻接分开呈现
 
