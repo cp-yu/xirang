@@ -390,7 +390,7 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      用户明确选择把实际的 Agent 行为改善“作为本次的交付目标”，不只重构指导，也不推迟到后续 Change 再评价。目标是让 Agent 在首次实施或首次修正时更早发现同一机制的组合缺陷，减少留到独立 Review 才暴露的遗漏，而非仅更换提示词或工程术语。
+      用户最初希望实施者更早发现同一机制的组合缺陷，减少独立 Review 才暴露的遗漏。首轮对照未观察到相对改善，用户要求再增加一组实验并单独呈现，明确“如实记录即可，并不要求真的做到更好”。追加一组后，用户裁决：“没有行为的退化，足够了。”本次交付保留实际行为对照，不再以证实相对改善为前提。
       本次 Change 在 Apply 中按项目已有 `.pi/skills/harness-optimization-methodology/SKILL.md` 做一次性 Agent 行为对照，以现有指导为基线，以改进后的指导为候选。评价实际有效性（包括独立 Review 前能否发现相关组合缺陷）、泛化能力（在未参与指导设计的问题上能否自主选择合适方法）和效率（工具调用、Token 消耗及返工代价等）。具体评估方案由 Apply 负责；不新增常设评测框架或规定固定的测试步骤。评价本次改进的实际效果，不将某个原因假设直接视为已证实结论。
   - identity: behavioral-evaluation-model
     nature: normative
@@ -401,7 +401,7 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      Agent 从用户将实际行为改善列为交付目标的决定推导，已向用户说明且用户未提出异议：对照应显示 Agent 能够更早发现组合缺陷，减少首次实施或修正后的遗漏，且改善不限于参与本次设计的历史案例。综合评价验证投入与减少的返工成本，避免单纯依靠增加验证工作量换取检出率。若结果无法证明改善，如实判定证据不足，不得以指导合理、完成重构、语义模型已更新或常规测试通过代替行为改善的证据。
+      用户在 Apply 中修订本次验收标准：依据同一指定模型在可比条件下的首次实施或首次修正结果，核实候选相对基线在已检查的行为上没有观察到退化，并如实记录结果与局限。历史案例、未参与指导设计的场景和追加实验均纳入报告；继续比较组合缺陷的检出、修正、遗留问题、返工和成本，但不要求检出更早、遗漏更少或成本更低。不得把样本中未观察到退化解释为普遍等效或已经证明改善；缺少可比证据不能以常规测试代替。
   - identity: design-acceptance-criteria
     nature: normative
     decision: accepted
@@ -430,7 +430,7 @@ entries:
     nature: normative
     decision: accepted
     content: |
-      用户审阅并确认“重构 Change 生命周期的质量指导”Design Summary，授权进入 Propose。以工程活动和职责重新组织各阶段指导、取消独立默认测试方法文件、统一 CLI 确定性校验用词，并以实际 Agent 行为改善作为同一 Change 的交付整体。同步新装、升级、帮助、补全和活动样例的适用入口，升级只按现有受管依据清理已退役指导，保护用户文件；保持 Build 流程、授权、独立 Review 和完成条件，不追改历史归档。质量协议按用户后续同意的 review-contract-names 调整命名，保留其余约定。具体措辞与约束见对应已确认条目。原因假设不是已证实效果，TDD 历史回查与漏检原因两条信息均无待决的目标要求。
+      用户审阅并确认“重构 Change 生命周期的质量指导”Design Summary，授权进入 Propose。以工程活动和职责重新组织各阶段指导、取消独立默认测试方法文件、统一 CLI 确定性校验用词，并将实际 Agent 行为对照纳入同一 Change，按用户在 Apply 中修订的 agent-behavior-acceptance 验收。同步新装、升级、帮助、补全和活动样例的适用入口，升级只按现有受管依据清理已退役指导，保护用户文件；保持 Build 流程、授权、独立 Review 和完成条件，不追改历史归档。质量协议按用户后续同意的 review-contract-names 调整命名，保留其余约定。具体措辞与约束见对应已确认条目。原因假设不是已证实效果，TDD 历史回查与漏检原因两条信息均无待决的目标要求。
   - identity: change-terminology-scope
     nature: normative
     decision: accepted

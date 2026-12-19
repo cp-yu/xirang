@@ -146,7 +146,7 @@ Apply 入口及独立角色在判断前按需取得指导；恢复时首次动�
 
 ### 统一校验命令与迁移范围
 
-`cli`、`deterministic-operations` 中本次改名的四个校验命令保持操作语义和结果协议。`validation-commands`、`arch-validate`、`candidate-commands`、`design-record-operations` 对应 `xirang check`、`xirang arch check`、`xirang candidate check`、`xirang record check`。保留模型 identity，仅随命令更新 `validation-commands` 和 `arch-validate` 的展示名称及直接引用命令的表述。已有 `config check`、`extensions check` 的命令名不变，使用更新后的配置键及保留名。依 `framework-identity`、`command-reference-consistency`，旧名不作别名。校验结果仍用 `valid`、`checks` 等原字段，不全局替换程序内部 validator、领域用词或历史文本。
+`cli`、`deterministic-operations` 中本次改名的四个校验命令保持操作语义和结果协议。`validation-commands`、`arch-validate`、`candidate-commands`、`design-record-operations` 对应 `xirang check`、`xirang arch check`、`xirang candidate check`、`xirang record check`。保留模型 identity，仅随命令更新 `validation-commands` 和 `arch-validate` 的展示名称及直接引用命令的表述。已有 `config check`、`extensions check` 的命令名不变，使用更新后的配置键及保留名。依 `framework-identity`、`command-reference-consistency`，旧名不作别名。校验结果仍按各命令和模式返回原字段：单项给出 `valid` 和适用的 `checks`，批量 `check` 返回汇总，`arch check` 包含范围和计数；不全局替换程序内部 validator、领域用词或历史文本。
 
 以 Commander 命令树和现有显式登记为准，联动 `completion-command`、`completion-introspect`、帮助、诊断建议、文档、脚本和工作面。`expected-command`、`design-record`、`authoring-conventions`、`snack-workflow`、`semantic-model-build`、`project-build-role` 只同步实际命令等关联表述，校验与独立语义审查仍各司其职。CLI 和生成指导须配套刷新，旧命令不得静默成功。术语调整限于本次 Verification、Validation、Review 和直接关联的入口与协议，不扩大到无关模型名称、关系类型或其他语境的同名词。
 
@@ -162,8 +162,8 @@ Apply 入口及独立角色在判断前按需取得指导；恢复时首次动�
 
 ### 一次性行为对照
 
-**更早发现组合缺陷**是交付结果。按项目 `harness-optimization-methodology`，以 `llmgw/gpt-6.2-sol` 对照修改前指导与本次候选。使用独立上下文、可比任务起点、工具、模型设置和相同判据；保持各组 CLI 与其说明可用。两组都只取得任务当时可用的背景，隔离本 Change 的设计、案例、后续修正及 Review 结论，避免向受评者提示隐藏故障。选择能分辨首次遗漏的场景，如曾在 `c2302dc66` 漏检、由 `b96d713dd` 修复的扩展混选诊断，以及未参与本次指导设计的迁移场景。历史复审只说明发生过遗漏，不替代可比的基线。
+**核实组合缺陷的处理效果**是本次交付要求。按项目 `harness-optimization-methodology`，以 `llmgw/gpt-6.2-sol` 对照修改前指导与本次候选。使用独立上下文、可比任务起点、工具、模型设置和相同判据；保持各组 CLI 与其说明可用。两组都只取得任务当时可用的背景，隔离本 Change 的设计、案例、后续修正及 Review 结论，避免向受评者提示隐藏故障。选择能分辨首次遗漏的场景，如曾在 `c2302dc66` 漏检、由 `b96d713dd` 修复的扩展混选诊断，以及未参与本次指导设计的迁移场景。历史复审只说明发生过遗漏，不替代可比的基线。
 
-以首次实施或首次修正结束、收到下一轮 Review 反馈前的可复现结果为界。对照真实检出和修正、误报、遗留问题、后续审查新增有效发现及返工；结合工具调用、Token、耗时和重试判断投入是否值得。少一轮 Review、写出术语或运行更多测试本身不算改善。保留足以复核的输入、版本、证据及局限，按差异和不确定性决定是否补充样本。要能看到更早检出、遗漏减少及在未见任务上的改善，且未以不可接受的回归或代价换取。模型不可用、结果不稳定或效果只出现在已知案例时，说明缺口，不能宣称达标。具体实验由 Apply 设计，不将本次样本或模型固化为通用协议。
+以首次实施或首次修正结束、收到下一轮 Review 反馈前的可复现结果为界。对照真实检出和修正、误报、遗留问题、后续审查新增有效发现及返工；结合工具调用、Token、耗时和重试判断投入是否值得。少一轮 Review、写出术语或运行更多测试本身不算改善。保留足以复核的输入、版本、证据及局限，按差异和不确定性决定是否补充样本。按用户在 Apply 中的裁决，追加一组未见任务并单独呈现结果。以对照覆盖的行为未观察到退化、结果和局限如实记录为验收标准。更早检出、减少遗漏和成本变化是观察项，不要求优于基线。区分实际受测指导版本，不能从有限样本推断普遍等效或改善。缺少可比结果时报告证据缺口。具体实验由 Apply 设计，不将本次样本或模型固化为通用协议。
 
 整体须同时满足上述目标。术语、约束、指导交付可能共同影响结果；本次比较不对单个因素作无依据的因果归因。

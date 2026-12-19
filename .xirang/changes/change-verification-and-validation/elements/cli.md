@@ -21,7 +21,7 @@ definition: CLI 是息壤的配置与确定性操作界面。它建立和维护�
 - 有业务结果时以 `data` 承载所请求的完整范围与类型，包括数组、标量和有效空集合；无结果时省略。不能以通用回执替代实际数据。
 - 有诊断时以 `diagnostics` 一次交付，无诊断时省略。
 - 命令随成功结果附带的追加指导（如 hook 点内容）以 `guidance` 交付，每项注明所属点与各来源内容，不放入 `data`。
-- 检查类命令（`check`、`arch check`、`record check`、`extensions check`、`candidate check`）在 JSON 中 SHALL 返回结论数据：有效时含检查范围、计数与 `valid: true`；发现问题时以非零退出，仍在 `data` 中返回 `valid: false` 与各项检查结果。没有 `data` 只表示调用本身未能完成。
+- 检查类命令（`check`、`arch check`、`record check`、`extensions check`、`candidate check`）在 JSON 中 SHALL 按各自命令与模式在 `data` 中返回校验结论。批量 `check` 返回 `total`、`passed` 和 `failed`；其余校验返回 `valid`，并按各自协议提供检查范围、计数或分项结果。校验不通过时非零退出，仍返回相应的汇总或 `valid: false` 及适用结果。没有 `data` 只表示调用本身未能完成。
 
 **信息分层。** 结果中的每类信息 SHALL 放在固定位置，同一字段名在同一命令中只有一种含义：
 
