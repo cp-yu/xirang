@@ -24,6 +24,11 @@ context: |
 
   编写或修改 Xirang 生成提示词时，不写为纠正旧规则或本次问题而加的反向强调；不了解修改背景的读者按原文应能得出同样的判断和投入。
 
+  编写息壤项目自身内容时：模型正文用中文，`guidance/` 提示词用英文，CLI 帮助、消息与诊断用英文；用词以 `docs/glossary.md` 为准。
+  提示词不用大写强调词（MUST、SHALL、Do NOT 等），写普通大小写或祈使句。
+  模型中文正文：中英之间加空格；英文专名用单数原形，专名本身为复数的除外；句中只保留专名、标识符与结构 token，其余英文普通词译成中文；提到 CLI 命令时写完整形式并加反引号，如 `xirang arch query`。
+  修改 CLI 输出文本、JSON 字段、枚举值或错误码时，遵循 `docs/cli-conventions.md`。
+
 proseLanguage: 中文
 git:
   commitGuide: ~/.codex/skills/git-commit-reasons/SKILL.md

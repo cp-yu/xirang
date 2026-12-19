@@ -25,7 +25,7 @@
 | Element Kind | 元素类型 | Kind（上下文明确时） | 单用的“类型”（指 Kind 时）、普通 Element | Metamodel 声明的 Element 种类，可定义其实例共享的语义 | frontmatter 字段 `kind` |
 | Relationship Kind | 关系类型 | Kind（上下文明确时） | 单用的“类型”（指 Kind 时） | Metamodel 声明的 Relationship 种类 | `relationships/<kind>.yaml` |
 | Element Declaration | 元素声明 | Declaration | Element Definition、Declaration Definition | 声明 Element 的 identity、Element Kind、概要与层级位置 | frontmatter；概要存于字段 `definition` |
-| Element Contract | 元素契约 | Contract | 合约、合同；用 Specification、承诺指称 Contract 本身 | Element 在一个模型状态中、其自身抽象层级上的完整规范性语义 | 标题 `## Specification`（遗留）；Kind 字段 `contract` |
+| Element Contract | 元素契约 | Contract | 合约、合同；用 Specification、承诺指称 Contract 本身 | Element 在一个模型状态中、其自身抽象层级上的完整规范性语义 | 现行标题 `## Specification`，将改为 `## Contract`；Kind 字段 `contract` |
 | Section | 规范节 | — | Requirement（定义层级旧名）、大点、区、章节 | Element Contract 中可独立演进的规范条目，也是 Semantic Delta 作用于 Contract 的单位 | `### Section: <标题>` |
 | Example | 示例 | — | Acceptance Case、Scenario（定义层级旧名）、验收案例、验收场景、验收用例、单用的“案例”、用例 | 可选的补充内容：以具体条件、动作与结果证明或补足 Contract 中其他 Section 的规范，具有规范效力；不是每份 Contract 都必须提供。概念上对应 Specification by Example 中说明规则的关键示例 | 现行语法 `#### Acceptance Case: <名称>`，改名待实施 |
 | Key Examples | 关键示例 | — | Key Acceptance Cases、关键验收案例 | 承载 Examples 的 Section | 现行语法 `### Section: Key Acceptance Cases`，改名待实施 |
@@ -178,3 +178,4 @@
 | Agent workbench（Agent 工作台） | 工作面、Agent 工作面 | `xirang-definition.md` §Project and Tooling Configuration；模型元素多处 |
 | Agent tool（Agent 工具） | AI tool | CLI 帮助与提示文本 |
 | 第 5 节用词约定 | 交付（泛指提供，约 340 处）、失守（29 处）、批准（21 处）、审阅与审查混用 | 模型元素多处，按 T10、T11 修订 |
+| `## Contract` | `## Specification`（Contract 容器标题） | 模型语法、解析器、序列化与写作指导；用户项目的现有模型（直接切换，按诊断替换） |
