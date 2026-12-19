@@ -193,3 +193,6 @@ test/fixtures/contract-browser/.xirang/.cache-likec4-backup-*/
 .xirang/changes/archive/*/.quality-log.jsonl
 .xirang/changes/archive/*/.quality-lock
 .xirang/changes/archive/*/.quality-evidence/
+
+# Terminology audit intermediate results (local only)
+.xirang/docs/terminology-audit/raw/

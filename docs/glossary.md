@@ -17,7 +17,7 @@
 | 规范名 | 中文名 | 简称 | 不再使用 | 释义 | 关联标识符 |
 |---|---|---|---|---|---|
 | Semantic Model | 语义模型 | 模型（不致歧义时） | Formal、Formal Semantic Model、Formal Model、正式模型、semantic directory、architecture（指 Semantic Model 时） | 项目用户意图的结构化语义表达 | `.xirang/model/` |
-| current Semantic Model | 当前语义模型 | — | Formal 及其变体（同上） | 与 Expected Semantic Model、Candidate 对比时，指当前已生效的 Semantic Model | 枚举值 `formal`、字段 `formalFingerprint` 等，改名待定 |
+| current Semantic Model | 当前语义模型 | — | Formal 及其变体（同上） | 与 Expected Semantic Model、Candidate 对比时，指当前已生效的 Semantic Model | 状态取值 `current`（现为 `formal`）；字段 `semanticModelFingerprint`（现为 `formalFingerprint`）；改名随 CLI 命名统一实施 |
 | Expected Semantic Model | 目标语义模型 | — | Target Semantic Model、Expected Model、目标模型、期望模型、目标态、目标状态、目标稳态 | 由当前 Semantic Model 与一个 Change 的 Semantic Delta 共同确定的目标模型状态 | `xirang expected`、`model/expected.md` |
 | Candidate Semantic Model | 候选语义模型 | Candidate | 候选模型源、单用的“候选”；正文中小写的 candidate | Semantic Model Build 中由 Agent 编写、经校验后可提升为 Semantic Model 的完整模型 | `xirang candidate` |
 | Metamodel | 元模型 | — | — | 定义 Semantic Model 的语义记法，声明 Element Kinds 与 Relationship Kinds | `metamodel/` |
@@ -139,6 +139,9 @@
 | 失守 | — | 不再使用，改为“未满足要求”或“已证实的问题”（confirmed failure） |
 | 落实 / 实施 / 应用 / 实现 | 落实：Realization；实施：Apply；应用：把 Semantic Delta 应用到 Semantic Model；实现：项目的代码与行为 | 用“实现”“落实”指 Apply 阶段 |
 | 委派 | main Agent 把工作交给 Internal Agent | 委托、受托 |
+| 阶段（stage） | Change Realization 中的 Explore、Propose、Snack、Apply、Archive 及 Semantic Model Build 等推进步骤 | 用 workflow、工作流指代阶段 |
+| 工作流程（workflow） | 某个阶段内部的执行流程，如 Apply 的工作流程。整个 Change 生命周期写 Change Realization；skill 就写 skill（如 stage skill） | 工作流；用 workflow 指代阶段、skill 或 Change 生命周期（如 managed workflow skills、change workflow）。元素 identity（如 `apply-workflow`）与代码模块名不改 |
+| 投影（projection） | 由权威来源派生的呈现或输出，本身不作为语义来源，如 Agent 工作台投影、instructions / templates 投影、审阅投影 | — |
 | 目标 | 单用时只作普通词；概念写全称：目标语义模型、改进目标、实施目标 | 用单用的“目标”指上述概念 |
 | 模型 | 单用时指 Semantic Model（不致歧义时）；指大语言模型时写 LLM | 用单用的“模型”指 LLM |
 
