@@ -1,0 +1,64 @@
+---
+entity: element-declaration
+identity: authoring-conventions
+kind: element
+parent: references-home
+title: 共享语义写作指导
+definition: 共享语义写作指导规定如何把项目意图组织为可独立理解、相互协调、可持续维护的模型。它面向建模与演进中的作者；业务行为的推演由专用指导细化，工作面的安装与载入由参考交付机制负责。
+---
+
+## MODIFIED Sections
+
+### Section: Structured Format for Behavioral Contracts
+
+Element Contracts SHALL 使用一致、可解析的结构；每份 Contract 通过其宿主 Element 单元自声明绑定唯一 owner。
+
+- 在 Element Contract 中记录规范语义时，SHALL 使用 level-3 heading 格式 `### Section: <标题>`，正文直接陈述目标行为或保证。
+- Section 标题 SHALL 描述持久、可验证的规范承诺，并保持简洁。
+- Section 正文 SHALL 使用最能完整表达该大点语义的载体；规范 SHALL NOT 强制单一载体，也 SHALL NOT 要求固定的子标题结构。组内 MAY 使用自定子标题组织内容，子标题不构成 identity。
+- 需要具体情境补足规则时，SHALL 在 `### Section: Key Examples` 中以按情境命名的四级标题写出 [示例](element:example)。
+- 示例 SHALL 表达可观察的结果，仅针对本次演进的实现选择与排除、方案取舍及其理由由 `design.md` 承载，实施工作由 `tasks.md` 承载。
+
+编写示例代码 SHALL 使用 Markdown 代码围栏。Markdown 块外的普通段落按正文理解，不按 HTML 标签推断作者意图。
+
+### Section: Header-Based Section Identification
+
+Section 标题 SHALL 作为 Formal 与 change-local 源之间的 unique identity。Section operation vocabulary SHALL 只有 `ADDED`、`MODIFIED`、`REMOVED`。
+
+- 处理 delta changes 时，SHALL 使用 normalized exact `### Section: <标题>` header 匹配；normalization SHALL 为 trim 后 case-sensitive equality。
+- Section 标题变化时，change SHALL 在 REMOVED section 声明 old title，并在 ADDED section 包含 new title 的完整目标 Section；MUST NOT 使用 `## RENAMED Sections`，因为标题即 identity。
+- 创建或修改 Sections 时，target Contract 内 SHALL 不存在 duplicate normalized headers；validation SHALL 将 duplicates 报为 ERROR。
+
+### Section: 变更内 Contract 表达目标稳态
+
+Change-local Section Entries SHALL 使用 ADDED、MODIFIED、REMOVED。ADDED/MODIFIED 携带目标状态下成立的完整内容；正文不承载相对其他状态的变更叙述，MODIFIED 保留该目标中仍成立的内容（包括示例）及 exact Section title。REMOVED 只声明所移除 Section 的 identity，不携带正文、理由或迁移安排；这些安排属于 Change Plan。
+
+示例是宿主 Section 的普通正文，不独立携带修改语；目标中不存在的示例在完整目标 Section 中省略。
+
+- 删除一个 Section：REMOVED 只含其标题；Expected Model 不保留该 Section 或删除叙述。
+- 修改一个 Section 并取消其中一个示例：目标正文直接表达仍成立的承诺和示例。
+- 改名 Section：REMOVED 声明旧身份，ADDED 声明新身份及完整目标内容。
+
+### Section: semantic-model instruction 区分结构 token 和填充 prose
+
+写作指导 SHALL 区分结构标记与自然语言。`### Section:`、`Key Examples`、修改语、identity、schema keys、路径、命令及代码标识保留原文；自然语言遵循有效 proseLanguage。MODIFIED Section 使用准确的原有标题。
+
+### Section: 承诺的范围与强度
+
+Agent SHALL 按用户意图和适用项目要求，检查措辞在正常与极限条件下实际要求的结果。澄清有实质差别的读法，补足有依据的细节，未决取舍交用户判断。职责排除以界定边界所需为限。
+
+Contract 写明的内容都具有约束力。明确写出允许与禁止的行为和结果；承诺使用确定的表述，取决于情况时写明条件；存在多种可能结果时，区分用户意图允许的灵活空间与尚未决定的事项。
+
+判断某个途径能否在 Change 完成后换用而不违反项目仍然成立的意图。表达不依赖途径的保证；途径本身也是持久要求时才作为规范。一次性约束、方案与选择理由写进设计。按 [示例](element:example) 的信息贡献检查规则与示例的组合，保留已确认示例。
+
+### Section: 整体与局部
+
+Agent SHALL 从模型整体自顶向下理解各层的职责与贡献。Change 决定哪些语义需要变化，目标模型中各对象的职责决定如何组织、详略和主次。以不了解本次变更的读者视角联合审阅每个受影响 Element 的声明与契约，核对读者会理解的主要职责、对整体的贡献及各项承诺的相对重要性。
+
+沿 [层级](element:hierarchical-elements) 按需精化。设想单独的 Definition 会定义什么：独立概念及其边界可成为子 Element；当前概念必须满足的要求按机制写成 Section。复用已有的概念、规则和行为，将多处独立表达的共同知识归到适当抽象。依赖其他 Element 的语义时使用[模型的引用记法](element:semantic-model)，以自然的标签及上下文说明借用什么、如何适用。当前层级的承诺仍须独立可判断。命令、路径、字段名等具体细节写在负责它的 Element 中；其他位置引用概念或链接该 Element，只在承诺或示例依赖确切值时重复该值。
+
+### Section: 模型演进中的目标表达
+
+Agent SHALL 先依据预期改进识别必须修改的 Element。沿层级、类型化关系、显式引用和搜索结果追查对象内外的影响，包括定义变化的使用方、规则与示例的相互影响。重审抽象层次和职责归属；为层级不能表达的实际协作、依赖与约束维护 [Relationships](element:relationships)，不从链接增减推断关系。
+
+在这些必须修改的对象内同步维护过时、不完整或不协调的语义与组织，审阅时说明额外修订。仅作为上下文阅读的对象不因此进入差量。表达准确且适合本层时沿用原文，包括用户原话。迁移、合并、拆分与移除时逐一辨别承诺是转移还是终止；保留仍适用的条件、数值、例外、时序与已确认示例。重构或文件删除不授权取消承诺。

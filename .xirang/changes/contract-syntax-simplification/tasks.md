@@ -1,0 +1,79 @@
+## Goals
+
+- [ ] G1: 以“Section 不能完全为空”取代规范关键词校验
+  - Proposal: 取消规范关键词校验
+  - Design: 1. 取消规范关键词校验，改为检查 Section 是否为空
+  - Contract: `validation-commands` / Section "Business Logic"
+  - Contract: `validation-commands` / Section "Edge Cases and Exception Handling"
+  - Contract: `validation-commands` / Section "Key Examples"
+  - Contract: `section` / Section "正文载体与表达边界"
+  - Contract: `section` / Section "以独立机制划定 Section"
+  - Contract: `semantic-delta-entry` / Section "作用于 Element Contract 的 Entry 以 Section 为对象"
+  - Contract: `semantic-validation` / Section "通用契约结构"
+  - Contract: `change-closure` / Section "交付与失败边界"
+  - Verify: 对照 Acceptance Criteria 1：Formal、Delta、Candidate 与预期模型回写对无关键词、空白、仅注释、仅代码块/表格/原始 HTML 的 Section 判定一致；确认 `SECTION_NO_NORMATIVE_KEYWORD` 与关键词提示不再产生，未改动的空旧 Section 不阻塞 Change。
+
+- [ ] G2: 示例成为 Section 普通正文，移除 Acceptance Case 结构
+  - Proposal: 示例改为普通内容（Example）
+  - Design: 2. 示例改为 Key Examples 中的普通内容
+  - Contract: `example` / Section "可选并集中放置"
+  - Contract: `example` / Section "随宿主 Section 变化"
+  - Contract: `acceptance-case` / Section "从属于 Section 差量"
+  - Contract: `semantic-model` / Section "保持 Acceptance Case Name 唯一"
+  - Contract: `semantic-model` / Section "正文中的 Element 引用"
+  - Contract: `semantic-delta-entry` / Section "将 Acceptance Case 变化归入 Section"
+  - Contract: `arch-query` / Section "Business Logic"
+  - Contract: `arch-query` / Section "Key Examples"
+  - Contract: `arch-search` / Section "Key Examples"
+  - Contract: `arch-outline` / Section "Scope and Non-goals"
+  - Contract: `arch-impact` / Section "Business Logic"
+  - Contract: `arch-impact` / Section "Key Examples"
+  - Contract: `deterministic-operations` / Section "保留 Contract 条目顺序"
+  - Contract: `xirang-contract-delivery` / Section "Business Logic"
+  - Contract: `xirang-contract-delivery` / Section "Key Examples"
+  - Contract: `change-sync` / Section "Business Logic"
+  - Contract: `cli` / Section "写回 Neovim 的目标模型微调"
+  - Contract: `neovim` / Section "Key Examples"
+  - Verify: 对照 Acceptance Criteria 3：`arch query`、`candidate` 输出与语义 diff 中不再出现 `acceptanceCases` 或 `acceptance-case`，示例文本完整保留在 Section 正文与 Section 级 diff 中；示例中的 Element 引用仍被收集；案例重名、无标题诊断不再产生。
+
+- [ ] G3: 容器标题切换为 `## Contract` 并迁移息壤自身模型
+  - Proposal: 容器标题改为 `## Contract`
+  - Proposal: 息壤自身模型直接迁移
+  - Design: 3. 容器标题改为 `## Contract`
+  - Design: 5. 息壤自身模型的迁移与 Semantic Delta
+  - Contract: `element-contract` / Section "使用规范 Contract 结构"
+  - Contract: `change-sync` / Section "Target compiler 清空 Contract 时保留 Element Declaration"
+  - Contract: `semantic-model-build` / Section "产出完整 Candidate"
+  - Verify: 对照 Acceptance Criteria 2 与 4：解析器切换与模型标题替换位于同一提交；含 `## Specification` 的单元报 `UNSUPPORTED_CONTRACT_CONTENT` 且消息指向 `## Contract`；迁移 diff 的删除行只有旧标题行；`xirang check --all` 通过，Delta 可经 `xirang archive` 应用。
+
+- [ ] G4: 产品写作指导与生成副本采用新写法
+  - Proposal: 更新产品写作指导
+  - Design: 4. 产品写作指导
+  - Contract: `authoring-conventions` / Section "Structured Format for Behavioral Contracts"
+  - Contract: `authoring-conventions` / Section "Header-Based Section Identification"
+  - Contract: `authoring-conventions` / Section "变更内 Contract 表达目标稳态"
+  - Contract: `authoring-conventions` / Section "semantic-model instruction 区分结构 token 和填充 prose"
+  - Contract: `authoring-conventions` / Section "承诺的范围与强度"
+  - Contract: `authoring-conventions` / Section "整体与局部"
+  - Contract: `authoring-conventions` / Section "模型演进中的目标表达"
+  - Contract: `element-contract` / Section "承诺随机制表达"
+  - Contract: `example` / Section "与规则共同确定承诺"
+  - Contract: `element-declaration` / Section "保持 Definition 为稳定概念语义"
+  - Contract: `propose` / Section "查缺补漏与决策确认"
+  - Contract: `propose` / Section "遵循共享 Contract 语义"
+  - Contract: `propose-role` / Section "复用有效上下文并按需补读"
+  - Contract: `propose-workflow` / Section "Propose 使用制品定义先行写作"
+  - Contract: `design-exploration` / Section "确认适用设计"
+  - Contract: `explore-brainstorming` / Section "分段设计呈现"
+  - Contract: `design-record` / Section "按写作规则编译细节"
+  - Contract: `references-home` / Section "Business Logic"
+  - Contract: `project-config-loading` / Section "Business Logic"
+  - Contract: `project-config-loading` / Section "Key Examples"
+  - Contract: `tasks-document` / Section "按可验证的实施目标组织工作"
+  - Contract: `agent-prompt-guidance` / Section "可信证据与持久测试取舍"
+  - Contract: `semantic-model-build` / Section "确定性校验后执行独立语义审查"
+  - Verify: 对照 Acceptance Criteria 5：`guidance/` 源文件含 Decision Record 中已确认的措辞，`xirang update` 后生成副本不再含关键词要求、`#### Acceptance Case:` 模板、`Key Acceptance Cases` 或 `## Specification`。
+
+- [ ] G5: 项目文档与待发布变更说明同步新写法
+  - Design: 6. 文档
+  - Verify: 对照 Acceptance Criteria 6：第 6 节所列文档不再描述 RFC 2119 关键词要求、`#### Acceptance Case:` 语法或 `## Specification`，`docs/glossary.md` 与现行实现一致。
