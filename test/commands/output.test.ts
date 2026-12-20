@@ -1416,6 +1416,16 @@ it('writes a complete archive argument error to piped JSON stdout in the built C
   expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'ARGUMENT_INVALID', message: `Unknown option \`${flag.replaceAll('\u0001', '\\u0001')}\`.` });
 }, 15_000);
 
+it('quotes a Commander option that contains an apostrophe, backtick and apparent suggestion', async () => {
+  const flag = "--unknown'`flag\n(Did you mean --version?)";
+  const result = await runCLI(['list', flag, '--json'], { cwd: root });
+  expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+  expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
+    code: 'ARGUMENT_INVALID', message: "Unknown option ``--unknown'`flag\\n(Did you mean --version?)``.",
+    suggestion: expect.not.stringContaining('--version'),
+  }]);
+});
+
 it('keeps Commander argument errors separate from suggestions and lists every allowed choice', async () => {
   const { exitCode, stdout, stderr } = await runCLI(['config', 'project', '--read', 'unknown', '--json'], { cwd: root });
   expect({ exitCode, stderr }).toEqual({ exitCode: 1, stderr: '' });

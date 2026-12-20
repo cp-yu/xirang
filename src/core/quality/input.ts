@@ -50,7 +50,8 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   const target = location ? `field ${cliLiteral(location)}` : 'the payload';
   if (issue.code === 'invalid_value') {
     const values = issue.values.map(value => cliLiteral(String(value))).join(', ');
-    return [{ ...details, message: `Invalid value for ${target}; expected one of ${values}.`, expected, actual }];
+    return [{ ...details, message: `Invalid value for ${target}; expected one of ${values}.`, expected, actual,
+      suggestion: `Supply a supported value for ${target}.` }];
   }
   const reason = issue.message.replace(/\.$/, '');
   return [{ ...details, message: `Invalid value for ${target} (${reason}).`, expected, actual, suggestion: `Provide ${expected} for ${target}.` }];

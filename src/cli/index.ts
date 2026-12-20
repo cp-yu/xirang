@@ -298,17 +298,20 @@ function outputMode(root: Command, args: string[]) {
 
 // Commander supplies argument diagnostics as English text, including optional suggested spellings.
 function commanderDiagnostic(content: string, usage: string) {
-  const [problem, similar] = content.trim().replace(/^error: /, '').split(/\n\(Did you mean (?:one of )?/);
+  const text = content.trim().replace(/^error: /, '');
+  const suggested = /^([\s\S]+)\n\(Did you mean (?:one of )?([^\n]+)\?\)$/.exec(text);
+  const problem = suggested?.[1] ?? text;
   const choice = /^option '([^']*)' argument '([\s\S]*)' is invalid\. Allowed choices are (.+)\.$/.exec(problem);
+  const unknown = /^unknown (option|command) '([\s\S]*)'$/.exec(problem);
   const excess = /^too many arguments( for '[^']*')?\. Expected (\d+) arguments? but got (\d+)\.$/.exec(problem);
   const quoted = (value: string) => value.replace(/'([^']*)'/g, (_, literal: string) => cliLiteral(literal));
   const message = choice
     ? `Invalid value ${cliLiteral(choice[2])} for ${cliLiteral(choice[1])}; expected one of ${choice[3].split(', ').map(cliLiteral).join(', ')}.`
-    : excess
-      ? `Too many arguments${quoted(excess[1] ?? '')}: expected ${excess[2]} but got ${excess[3]}.`
-      : `${quoted(problem[0].toUpperCase() + problem.slice(1)).replace(/\.$/, '')}.`;
+    : unknown ? `Unknown ${unknown[1]} ${cliLiteral(unknown[2])}.`
+      : excess ? `Too many arguments${quoted(excess[1] ?? '')}: expected ${excess[2]} but got ${excess[3]}.`
+        : `${quoted(problem[0].toUpperCase() + problem.slice(1)).replace(/\.$/, '')}.`;
   const help = `Run ${cliLiteral(usage + ' --help')} for the supported arguments and options.`;
-  const suggestion = similar ? `Try ${similar.slice(0, -2).split(', ').map(cliLiteral).join(' or ')}. ${help}` : help;
+  const suggestion = suggested ? `Try ${suggested[2].split(', ').map(cliLiteral).join(' or ')}. ${help}` : help;
   return { code: 'ARGUMENT_INVALID', message, suggestion };
 }
 
