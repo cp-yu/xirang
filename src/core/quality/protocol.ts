@@ -39,11 +39,11 @@ export function workspaceUsage(role: Role) {
 
 export function workspaceHelp(role: Role) {
   return [
-    'Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from the original project root or a project checkout root.',
-    'Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.',
+    'Specify the original project root directory as an absolute path. Create the assignment from its checkout with one JSON object on standard input. Read it by assignment number from the original project root directory or a project checkout.',
+    'Assignment creation requires a recorded baseline and the assigned branch and commit. Only this Change’s `.quality.json` may be modified in the implementation checkout at the start.',
     role === 'review'
-      ? 'For full/group, goals are improvement goal names from proposal.md. Only early-partial uses an independent clean detached checkout and completed implementation goal IDs from tasks.md. The references field lists imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.'
-      : 'Opt starts at implementation HEAD. --resume rechecks an undelivered assignment and reports current HEAD and uncommitted paths separately.',
+      ? 'For `full` Review with `group` scope, give improvement goal names from `proposal.md`. Only `early-partial` Review uses an independent clean detached checkout and completed implementation goal IDs from `tasks.md`. The `references` field lists imported assignment numbers. Give evidence paths relative to this Change’s Agent Exchange or absolute paths within it, and use full commit IDs.'
+      : 'Optimization starts at implementation `HEAD`. Use `--resume` to recheck an undelivered assignment and see the current `HEAD` and uncommitted paths separately.',
     'Examples (one per invocation):', ...examples[role].map(value => JSON.stringify(assignments[role].parse(value))),
     schema(assignments[role]),
   ].join('\n');
@@ -58,8 +58,8 @@ export function qualityHelp(command: keyof typeof qualityCommands) {
   if (command === 'review') examples.push('Requires `--assignment <id>`. Assignments of kind `early-partial` require the original clean detached checkout.');
   if (command === 'opt') examples.push('Use `--assignment <id>` or `--not-performed` with `--reason`. The current `HEAD` must descend from or equal the assigned commit; inspection requires equality.');
   if (command === 'opt' || command === 'review') examples.push(
-    'Imports require the recorded implementation checkout and branch. Only this Change’s .quality.json may be dirty there on first import, except during detached Review.',
-    'The assignment directory must contain context.json and opinion.json. Identical imports are idempotent; conflicting imports fail.',
+    'Imports require the recorded implementation checkout and branch. Only this Change’s `.quality.json` may be modified there on first import, except during detached Review.',
+    'The assignment directory must contain `context.json` and `opinion.json`. Importing the same result again has no effect; importing a conflicting result is not allowed.',
   );
   return [...examples, exits].join('\n');
 }

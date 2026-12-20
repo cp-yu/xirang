@@ -44,7 +44,7 @@ describe('Element references in complete models', () => {
       expect(diagnostic.message).toContain('rule.D_1');
     }
     const messages = diagnostics.map(({ message }: { message: string }) => message);
-    for (const location of ['Definition', 'Section: Rules', 'Section: Key Examples']) {
+    for (const location of ['Definition', 'Section: `Rules`', 'Section: `Key Examples`']) {
       expect(messages).toContainEqual(expect.stringContaining(location));
     }
   });

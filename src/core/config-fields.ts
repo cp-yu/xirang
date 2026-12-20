@@ -46,12 +46,14 @@ export function describeProjectConfig(): string {
   return [
     'Project configuration: `.xirang/config.yaml` (`.xirang/config.yml` is the fallback).',
     'Use `xirang config` for documentation, `xirang config project` for effective values, or `xirang config check` for a read-only check.',
-    'Manage global configuration with `xirang config path`, `list`, `get`, `set`, `unset`, `reset` or `edit` (`--scope global`).',
+    'Use `xirang config path` to locate the global configuration, or the `list`, `get`, `set`, `unset`, `reset` and `edit` subcommands to manage it (`--scope global`).',
     '',
     ...PROJECT_CONFIG_FIELDS.map(field => {
       const value = fieldDefault(field.path);
       const allowed = allowedConfigValues(field.path);
-      return `${cliLiteral(field.path)} — ${field.description}${allowed ? ` Allowed values: ${allowed.map(value => cliLiteral(String(value))).join(', ')}.` : ''}\n  Scope: ${field.scope}. ${value === undefined ? `Optional; example: ${cliLiteral(JSON.stringify(field.example))}.` : `Default: ${cliLiteral(JSON.stringify(value))}.`}`;
+      const detail = value !== undefined ? `Default: ${cliLiteral(JSON.stringify(value))}.`
+        : field.example === undefined ? 'Optional.' : `Optional; example: ${cliLiteral(JSON.stringify(field.example))}.`;
+      return `${cliLiteral(field.path)} — ${field.description}${allowed ? ` Allowed values: ${allowed.map(value => cliLiteral(String(value))).join(', ')}.` : ''}\n  Scope: ${field.scope}. ${detail}`;
     }),
   ].join('\n');
 }

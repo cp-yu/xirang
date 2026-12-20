@@ -50,7 +50,8 @@ export function registerWorkspaceCommands(program: Command) {
         present(resume ? 'resumed' : 'opened', await openAssignment(root, change, parseId(options.assignment), role, resume));
         return;
       }
-      if (options.assign !== '-' || options.assignment !== undefined || options.resume) invalid('Assignment creation with `--assign -` cannot be combined with `--assignment` or `--resume`, and `-` is the only supported input source.');
+      if (options.assign !== '-') invalid(`Invalid input source ${cliLiteral(options.assign)} for \`--assign\`; the only supported value is \`-\`.`);
+      if (options.assignment !== undefined || options.resume) invalid('Option `--assign` cannot be combined with `--assignment` or `--resume`.');
       const raw = await readAssignment();
       const request = role === 'review' ? { role, assignment: parse(assignments.review, raw) } as const
         : { role, assignment: parse(assignments.opt, raw) } as const;

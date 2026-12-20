@@ -57,7 +57,7 @@ export function elementReferences(model: SemanticModel): ElementReference[] {
 }
 
 export function referenceLocation(section?: string): string {
-  return section === undefined ? 'Definition' : `Section: ${section}`;
+  return section === undefined ? 'Definition' : `Section: ${cliLiteral(section)}`;
 }
 
 export function checkElementReferences(

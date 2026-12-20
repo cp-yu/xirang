@@ -67,7 +67,7 @@ function createProgram(): Command {
   program
     .name('xirang')
     .description('Develop with Agents and a Semantic Model.')
-    .version(version);
+    .version(version, '-V, --version', 'Show the Xirang version.');
 
   // Global options
   program.option('--no-color', 'Disable color output.');
@@ -88,7 +88,7 @@ function createProgram(): Command {
   program
     .command('setup [path]')
     .description('Set up Xirang in your project.')
-    .option('--tools <tools>.', toolsOptionDescription)
+    .option('--tools <tools>', toolsOptionDescription)
     .addOption(new Option('--project-definition [definition]').hideHelp())
     .on('option:project-definition', () => {
       throw Object.assign(new CliError('ARGUMENT_INVALID', 'The `xirang setup` command no longer accepts `--project-definition`.'), {
@@ -248,7 +248,7 @@ function createProgram(): Command {
 
   registerArtifactWorkflowCommands(program);
   function configure(command: Command) {
-    command.helpCommand(false).exitOverride();
+    command.helpCommand(false).helpOption('-h, --help', 'Show help for this command.').exitOverride();
     if (!command.commands.length && !command.options.some(option => option.long === '--json')) {
       command.option('--json', 'Output as JSON.');
     }
