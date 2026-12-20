@@ -96,8 +96,8 @@ export function describeHooks({ extensions, sections, problems }: Awaited<Return
   const invalid = new Set(problems.filter(isExtensionError).map(problem => problem.extension));
   return {
     extensions,
-    points: hookPoints.map(({ name, guarantee, delivery, location }) => ({
-      point: name, when: guarantee, consumer: location, delivery,
+    points: hookPoints.map(({ name, when, delivery, consumer }) => ({
+      point: name, when, consumer, delivery,
       additions: (sections.get(name) ?? []).filter(s => s.kind === 'inline' || !invalid.has(s.source)).map(s => s.source),
     })),
   };

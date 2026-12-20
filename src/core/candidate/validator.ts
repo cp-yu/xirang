@@ -79,7 +79,7 @@ export interface CandidateSnapshotValidation {
 }
 
 function diagnostic(code: string, file: string, message: string, location?: ChangeDiagnostic['location']): ChangeDiagnostic {
-  return { level: 'ERROR', code, path: file, message, ...(location && { location }) };
+  return { level: 'error', code, path: file, message, ...(location && { location }) };
 }
 
 function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): ChangeDiagnostic['location'] {
@@ -333,7 +333,7 @@ function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
 function candidateModelDiagnostics(parsed: ParsedModel): ChangeDiagnostic[] {
   const contract = parsed.model.elements.flatMap(element => emptySectionIssues(element,
     sourceModuleOf(parsed.index, 'element-declaration', element.declaration.identity)?.path ?? '')
-    .map(({ code, path: unitPath, message, identity }): ChangeDiagnostic => ({ level: 'ERROR', code: code!, path: unitPath, message, identity })));
+    .map(({ code, path: unitPath, message, identity }): ChangeDiagnostic => ({ level: 'error', code: code!, path: unitPath, message, identity })));
   return [...parsedModelDiagnostics(parsed), ...contract].map(normalizeDiagnostic);
 }
 
@@ -398,15 +398,15 @@ export async function validateCandidateDirectory(
     diagnostics.push(diagnostic('CANDIDATE_MODEL_INVALID', 'elements', (error as Error).message));
   }
 
-  const candidateValid = diagnostics.every(item => item.level !== 'ERROR');
+  const candidateValid = diagnostics.every(item => item.level !== 'error');
   const baseline = currentModel ?? (await readCurrentBaseline(projectRoot)).parsed;
   const currentDiagnostics = currentBaselineDiagnostics({ parsed: baseline });
   diagnostics.push(...currentDiagnostics.map(issue => ({ ...issue, source: 'current' as const })));
   const normalizedDiagnostics = dedupeDiagnostics(diagnostics.map(normalizeDiagnostic));
-  const valid = normalizedDiagnostics.every(item => item.level !== 'ERROR');
+  const valid = normalizedDiagnostics.every(item => item.level !== 'error');
   let comparison: CandidateComparison;
   let diff: ChangeDiff | undefined;
-  if (currentDiagnostics.some(issue => issue.level === 'ERROR')) {
+  if (currentDiagnostics.some(issue => issue.level === 'error')) {
     comparison = { baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' };
   } else {
     const currentFingerprint = semanticModelFingerprint(baseline.model);

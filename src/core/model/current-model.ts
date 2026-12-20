@@ -25,7 +25,7 @@ export async function workspaceSetupIssue(projectRoot: string): Promise<ModelDia
   try {
     if (!await directoryExists(workspace)) return missingWorkspace();
   } catch (error) {
-    return { level: 'ERROR', code: 'MODEL_DIRECTORY_INVALID', path: '.xirang', message: (error as Error).message };
+    return { level: 'error', code: 'MODEL_DIRECTORY_INVALID', path: '.xirang', message: (error as Error).message };
   }
   try {
     const config = projectConfigPath(projectRoot).path;
@@ -36,12 +36,12 @@ export async function workspaceSetupIssue(projectRoot: string): Promise<ModelDia
 }
 
 function missingWorkspace(message = 'Semantic Model unavailable: run xirang setup first.'): ModelDiagnostic {
-  return { level: 'ERROR', code: 'WORKSPACE_MISSING', path: '.xirang', message };
+  return { level: 'error', code: 'WORKSPACE_MISSING', path: '.xirang', message };
 }
 
 /** A boundary failure makes Semantic Model discovery unavailable, not an empty result. */
 export function isCurrentModelLocationIssue(item: ModelDiagnostic): boolean {
-  return item.level === 'ERROR' && (item.code === 'WORKSPACE_MISSING'
+  return item.level === 'error' && (item.code === 'WORKSPACE_MISSING'
     || (item.code === 'MODEL_DIRECTORY_INVALID' && !item.omittedOwner));
 }
 
@@ -57,7 +57,7 @@ export async function inspectCurrentModelLocation(projectRoot: string): Promise<
   try {
     return { exists: await directoryExists(modelRoot(projectRoot)), diagnostics: [] };
   } catch (error) {
-    return { exists: false, diagnostics: [{ level: 'ERROR', code: 'MODEL_DIRECTORY_INVALID', path: '.', message: (error as Error).message }] };
+    return { exists: false, diagnostics: [{ level: 'error', code: 'MODEL_DIRECTORY_INVALID', path: '.', message: (error as Error).message }] };
   }
 }
 

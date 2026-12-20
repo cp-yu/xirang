@@ -207,7 +207,7 @@ function requireReviewedCandidate(
   digestContext = '',
 ): void {
   const { result, snapshot } = validation;
-  const errors = result.diagnostics.filter(issue => issue.level === 'ERROR');
+  const errors = result.diagnostics.filter(issue => issue.level === 'error');
   const messages: string[] = [];
   if (snapshot.reviewDigest !== suppliedDigest) {
     messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${result.valid ? snapshot.reviewDigest : 'an invalid Candidate'}.`);
@@ -297,7 +297,7 @@ async function promoteReviewedCandidate(
       postWrite: async () => {
         const promoted = await parseSemanticModel(modelRoot(projectRoot));
         const issue = parsedModelDiagnostics(promoted)
-          .find(item => item.level === 'ERROR');
+          .find(item => item.level === 'error');
         if (issue) throw new ArtifactError(`Post-write validation failed: ${formatLocatedIssue(issue)}`, [issue], 'Post-write validation failed');
 
         const current = await validateCandidateDirectory(projectRoot, frozenCandidate);

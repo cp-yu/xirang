@@ -37,7 +37,7 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   const type = source === undefined ? 'missing' : source === null ? 'null' : Array.isArray(source) ? 'array' : typeof source;
   const details = { code: 'INPUT_INVALID', path: location || '$', message: issue.message, scope: { kind: 'input', ref: location || '$' } };
   if (issue.code === 'unrecognized_keys') return issue.keys.map(key => ({
-    ...details, path: location ? `${location}.${key}` : key, scope: { kind: 'input', ref: location ? `${location}.${key}` : key }, expected: 'no unknown field', actual: 'present', fix: `Remove the ${key} field.`,
+    ...details, path: location ? `${location}.${key}` : key, scope: { kind: 'input', ref: location ? `${location}.${key}` : key }, expected: 'no unknown field', actual: 'present', suggestion: `Remove the ${key} field.`,
   }));
   const expected = issue.code === 'invalid_type' ? issue.expected
     : issue.code === 'invalid_value' ? issue.values.map(value => JSON.stringify(value)).join(' or ')
@@ -47,5 +47,5 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
     : issue.code === 'too_small' && (typeof source === 'string' || Array.isArray(source)) ? `${type} of length ${typeof source === 'string' ? source.trim().length : source.length}`
     : type;
   const target = location ? `the ${location} field` : 'the payload';
-  return [{ ...details, expected, actual, fix: `Provide ${expected} for ${target}.` }];
+  return [{ ...details, expected, actual, suggestion: `Provide ${expected} for ${target}.` }];
 }

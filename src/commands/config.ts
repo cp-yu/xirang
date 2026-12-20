@@ -189,7 +189,7 @@ export function registerConfigCommand(program: Command): void {
         console.log(`Project configuration ${file.path}: ${valid ? 'valid' : 'invalid'} (${plural(counts.errors, 'error')}, ${plural(counts.warnings, 'warning')})${unused}`);
         console.log(formatValueYaml(data));
       }
-      reportConfigIssues(issues, { path: file.path, config, level: issue => issue.severity, json: options.json });
+      reportConfigIssues(issues, { path: file.path, config, level: issue => issue.level, json: options.json });
       for (const problem of problems) reportDiagnostic(extensionDiagnostic(problem), options.json);
       if (!valid) setExitCode(1);
     });

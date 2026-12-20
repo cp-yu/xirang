@@ -771,7 +771,7 @@ git:
       await archiveCommand.execute('dot-identity', { yes: true });
       const { parseSemanticModel } = await import('../../src/core/model/parser.js');
       const { model, diagnostics } = await parseSemanticModel(path.join(tempDir, '.xirang', 'model'));
-      expect(diagnostics.filter(item => item.level === 'ERROR')).toEqual([]);
+      expect(diagnostics.filter(item => item.level === 'error')).toEqual([]);
       expect(model.elements.map(element => element.declaration.identity)).toContain('.element');
       expect(model.elementKinds.map(kind => kind.identity)).toContain('.element-kind');
       expect(model.relationshipKinds.map(kind => kind.identity)).toContain('.relationship-kind');

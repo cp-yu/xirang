@@ -128,7 +128,7 @@ export function addExtensionConfigValues(snapshot: ReturnType<typeof readProject
         }
       }
       invalid.push(parts);
-      issues.push({ severity: 'error', code: 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE', field, parts,
+      issues.push({ level: 'error', code: 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE', field, parts,
         message: cyclic ? 'Circular YAML alias prevents projecting this extension configuration.' : 'Extension configuration value cannot be represented as ordinary YAML and JSON data.',
         suggestion: 'Use acyclic mappings, sequences, strings, booleans, finite numbers or null.',
         repair: projectRepair(location, labels) });
@@ -151,7 +151,7 @@ export function addExtensionConfigValues(snapshot: ReturnType<typeof readProject
 }
 
 export interface ConfigIssue {
-  severity: 'error' | 'warning';
+  level: 'error' | 'warning';
   code: string;
   field: string;
   /** Logical path segments; a hook name or literal YAML key can contain dots. */
@@ -252,7 +252,7 @@ export function readProjectConfigFile(projectRoot: string) {
   let document: Document | undefined;
   let raw: unknown;
   if (!file.present) {
-    issues.push({ severity: 'error', code: 'CONFIG_FILE_MISSING', field: '', message: `Project configuration file not found: ${file.path}`,
+    issues.push({ level: 'error', code: 'CONFIG_FILE_MISSING', field: '', message: `Project configuration file not found: ${file.path}`,
       suggestion: 'Use xirang setup to create the project configuration.' });
     return { ...file, config: null, raw, document, source, lines, issues };
   }
@@ -261,7 +261,7 @@ export function readProjectConfigFile(projectRoot: string) {
     const bytes = readFileSync(file.path);
     const invalid = invalidUtf8Line(bytes);
     if (invalid) {
-      issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '', line: invalid.line, message: 'Expected UTF-8 at line ' + invalid.line,
+      issues.push({ level: 'error', code: 'CONFIG_UNREADABLE', field: '', line: invalid.line, message: 'Expected UTF-8 at line ' + invalid.line,
         suggestion: 'Check the active configuration file.', repair: projectRepair() });
       return { ...file, config: null, raw, document, source, lines, issues };
     }
@@ -274,7 +274,7 @@ export function readProjectConfigFile(projectRoot: string) {
       const tagged = taggedFields(document);
       for (const warning of document.warnings) {
         const parts = tagged.get(warning.pos[0]);
-        issues.push({ severity: 'warning', code: 'CONFIG_WARNING', parts, field: parts?.join('.') ?? '',
+        issues.push({ level: 'warning', code: 'CONFIG_WARNING', parts, field: parts?.join('.') ?? '',
           line: lines.linePos(warning.pos[0]).line, message: warning.message,
           suggestion: 'Check the YAML syntax and tags in the project configuration.' });
       }
@@ -283,7 +283,7 @@ export function readProjectConfigFile(projectRoot: string) {
     const offset = document?.errors[0]?.pos[0];
     const location = source !== undefined && offset !== undefined ? sourceLocation(source, offset) : undefined;
     const reason = error instanceof Error ? error.message : String(error);
-    issues.push({ severity: 'error', code: 'CONFIG_UNREADABLE', field: '',
+    issues.push({ level: 'error', code: 'CONFIG_UNREADABLE', field: '',
       message: location ? reason + ' at line ' + location.line : reason,
       suggestion: 'Check the active configuration file.',
       repair: source !== undefined ? projectRepair(location) : undefined });
@@ -321,7 +321,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     if (!check && field === 'propose') return;
     const replacement = field.startsWith('git.') && field !== 'git.merge.messageFrom' ? ' Use git.commitGuide for commit guidance.' : '';
     const offset = keyOffset(parts);
-    issues.push({ field, parts, severity: 'warning', code: 'CONFIG_FIELD_RETIRED', message: 'Retired field, ignored', suggestion: `Remove ${field}.${replacement}`,
+    issues.push({ field, parts, level: 'warning', code: 'CONFIG_FIELD_RETIRED', message: 'Retired field, ignored', suggestion: `Remove ${field}.${replacement}`,
       line: offset === undefined ? undefined : lines.linePos(offset).line });
     if (!check || !value || typeof value !== 'object' || ignoredAncestors.has(value)) return;
     ignoredAncestors.add(value);
@@ -343,7 +343,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     const original = isAlias(node) ? '*' + node.source : isScalar(node) ? shown(node.value)
       : isSeq(node) ? node.items.length ? `sequence (${node.items.length} items)` : '[]'
       : isMap(node) ? node.items.length ? `mapping (${node.items.length} entries)` : '{}' : undefined;
-    const issue: ConfigIssue = { field, parts, message, severity: 'error', code, line: offset === undefined ? undefined : lines.linePos(offset).line, original,
+    const issue: ConfigIssue = { field, parts, message, level: 'error', code, line: offset === undefined ? undefined : lines.linePos(offset).line, original,
       suggestion: 'Check the spelling and supported values with xirang config.',
       repair: projectRepair(location, path) };
     invalidPaths.push(parts);
@@ -496,7 +496,7 @@ export function loadProjectConfig(projectRoot: string, options: {
   };
   const rejectedSelections = new Set(select.length ? issues.filter(issue =>
     issue.code === 'CONFIG_EXTENSION_VALUE_UNREPRESENTABLE' && affectedFields(issue).length > 0) : []);
-  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) || rejectedSelections.has(issue) ? issue.severity : 'warning';
+  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) || rejectedSelections.has(issue) ? issue.level : 'warning';
   const extensionProblems = [...(discovery?.errors ?? []), ...(discovery?.warnings ?? [])];
   // `extensions` selects the configured references, not the health of every manifest we happened to read.
   const selectedProblems = extensionProblems.filter(problem => !select.length ||
@@ -530,7 +530,7 @@ function runtimeConfig(snapshot: ReturnType<typeof readProjectConfigFile>, requi
   if (!snapshot.present) return null;
   const { config, path, issues } = snapshot;
   const { incompatible } = inspectConfigValues(snapshot, discovery);
-  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) ? issue.severity : 'warning';
+  const level = (issue: ConfigIssue) => !config || incompatible.has(issue) ? issue.level : 'warning';
   const report = { path, config, level, runtime: true };
   if (!config || (requireCompatibleRules && incompatible.size)) {
     // The CLI reports the original issues when handling the failure, not a second generic error.

@@ -102,7 +102,7 @@ export function mayIntroduceIdentity(owner: OmittedOwner): boolean {
 
 export interface ModelDiagnostic {
   repair?: import('../artifact-repair.js').ArtifactRepair;
-  level: 'ERROR' | 'WARNING';
+  level: 'error' | 'warning';
   code: string;
   path: string;
   message: string;

@@ -66,7 +66,7 @@ export interface DeltaApplication {
 
 function error(code: string, file: string, message: string, identity?: string, entity?: DiagnosticEntity): ModelDiagnostic {
   return {
-    level: 'ERROR',
+    level: 'error',
     code,
     path: file,
     message,

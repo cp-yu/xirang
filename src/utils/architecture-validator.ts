@@ -20,7 +20,7 @@ function toIssue(diagnostic: ChangeDiagnostic): ArchitectureIssue {
 
 /** Projects Semantic Model diagnostics onto the architecture validation report shape. */
 export function validateArchitecture(diagnostics: readonly ChangeDiagnostic[]): ArchitectureValidationResult {
-  const errors = diagnostics.filter(item => item.level === 'ERROR').map(toIssue);
-  const warnings = diagnostics.filter(item => item.level === 'WARNING').map(toIssue);
+  const errors = diagnostics.filter(item => item.level === 'error').map(toIssue);
+  const warnings = diagnostics.filter(item => item.level === 'warning').map(toIssue);
   return { success: errors.length === 0, errors, warnings };
 }

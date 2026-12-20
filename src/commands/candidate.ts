@@ -68,7 +68,7 @@ function validationData(result: CandidateValidationResult, details: boolean) {
   if (!valid) {
     const counts = { candidate: 0, current: 0 };
     for (const issue of diagnostics) {
-      if (issue.level === 'ERROR') counts[issue.source === 'current' ? 'current' : 'candidate']++;
+      if (issue.level === 'error') counts[issue.source === 'current' ? 'current' : 'candidate']++;
     }
     return { valid, counts };
   }

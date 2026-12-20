@@ -111,7 +111,7 @@ async function resolveBaseline(
 
   if (input.kind === 'current') {
     const baseline = await readCurrentBaseline(projectRoot);
-    const errors = currentBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
+    const errors = currentBaselineDiagnostics(baseline).filter(item => item.level === 'error');
     if (errors.length) throw new ArtifactError(errors.map(formatLocatedIssue).join('\n'), errors);
     for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
     for (const [file, bytes] of baseline.files) {

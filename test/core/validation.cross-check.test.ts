@@ -94,7 +94,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
 
     expect(compiled.diagnostics).toEqual([]);
     expect(compiled.valid).toBe(true);
-    expect(report.issues.filter(issue => issue.level === 'ERROR')).toEqual([]);
+    expect(report.issues.filter(issue => issue.level === 'error')).toEqual([]);
     expect(compiled.target!.elements.find(item => item.declaration.identity === 'auth.id')!.sections[0].body)
       .toBe('The system SHALL support login with MFA.\n\n#### MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown');
   });

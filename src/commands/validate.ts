@@ -36,7 +36,7 @@ function taskCoverageWarnings({ base, delta }: CompiledDelta, references: Readon
       if (!sections?.length || sections.some(({ name }) => references.has(`${identity}#${name}`))) continue;
       message = `DELTA_REMOVED_ELEMENT_UNREFERENCED: No non-skipped goal references a current Semantic Model Section of removed Element "${identity}".`;
     } else continue;
-    warnings.push({ level: 'WARNING', path: 'tasks.md', identity, message,
+    warnings.push({ level: 'warning', path: 'tasks.md', identity, message,
       code: entity === 'section' ? 'DELTA_SECTION_UNREFERENCED' : 'DELTA_REMOVED_ELEMENT_UNREFERENCED',
       suggestion: 'Check the current commitments and any recorded skips to determine whether required work is missing.' });
   }
@@ -241,7 +241,7 @@ export class ValidateCommand {
   private preview(compiled: CompiledChange) {
     const objects = changeObjects(compiled.diff);
     // An unreadable Plan file does not make the computed Semantic Delta any less complete.
-    const failure = compiled.diagnostics.filter(item => item.level === 'ERROR' && item.source !== 'plan');
+    const failure = compiled.diagnostics.filter(item => item.level === 'error' && item.source !== 'plan');
     const complete = compiled.target !== null && failure.length === 0;
     const reason = complete ? undefined
       : failure.length ? `${failure[0].code}: ${failure[0].message}${failure.length > 1 ? ` (and ${failure.length - 1} more errors)` : ''}`
@@ -300,16 +300,16 @@ export class ValidateCommand {
     const recordIssues = records?.issues ?? [];
     const allCompilerIssues = [...compilerIssues, ...recordIssues];
     const compilerReport: ValidationReport = {
-      valid: compiled.valid && !recordIssues.some(item => item.level === 'ERROR'),
+      valid: compiled.valid && !recordIssues.some(item => item.level === 'error'),
       issues: allCompilerIssues,
       summary: {
-        errors: allCompilerIssues.filter(item => item.level === 'ERROR').length,
-        warnings: allCompilerIssues.filter(item => item.level === 'WARNING').length,
+        errors: allCompilerIssues.filter(item => item.level === 'error').length,
+        warnings: allCompilerIssues.filter(item => item.level === 'warning').length,
         info: 0,
       },
     };
     const tasks = await this.validateTasksStructure(changeDir, change);
-    const failed = (issues: readonly Pick<ValidationIssue, 'level'>[]) => issues.some(item => item.level === 'ERROR' || (strict && item.level === 'WARNING'));
+    const failed = (issues: readonly Pick<ValidationIssue, 'level'>[]) => issues.some(item => item.level === 'error' || (strict && item.level === 'warning'));
     const checks: ChangeChecks = {
       delta: failed(notationReport.issues) || failed(change.inputDiagnostics) ? 'failed' : 'ok',
       target: !compiled.target || failed(compilerIssues.filter(item => item.source !== 'plan')) ? 'failed' : 'ok',
@@ -328,7 +328,7 @@ export class ValidateCommand {
         present: true,
         report: {
           valid: false,
-          issues: [{ level: 'ERROR', path: 'tasks.md', code: 'TASKS_UNREADABLE', message: `TASKS_UNREADABLE: Expected a readable tasks.md file. ${(cause as Error).message}` }],
+          issues: [{ level: 'error', path: 'tasks.md', code: 'TASKS_UNREADABLE', message: `TASKS_UNREADABLE: Expected a readable tasks.md file. ${(cause as Error).message}` }],
           summary: { errors: 1, warnings: 0, info: 0 },
         },
       };
@@ -339,7 +339,7 @@ export class ValidateCommand {
 
     const result = validateTaskStructure(content, change.taskSectionLookup());
     const issues: ValidationIssue[] = result.issues.map((issue) => ({
-      code: issue.code, level: issue.severity === 'error' ? 'ERROR' as const : 'WARNING' as const,
+      code: issue.code, level: issue.level,
       path: 'tasks.md',
       ...(issue.line ? { line: issue.line } : {}),
       ...(issue.identity ? { identity: issue.identity } : {}),
@@ -355,8 +355,8 @@ export class ValidateCommand {
         valid: result.valid,
         issues,
         summary: {
-          errors: issues.filter((issue) => issue.level === 'ERROR').length,
-          warnings: issues.filter((issue) => issue.level === 'WARNING').length,
+          errors: issues.filter((issue) => issue.level === 'error').length,
+          warnings: issues.filter((issue) => issue.level === 'warning').length,
           info: 0,
         },
       },
@@ -401,7 +401,7 @@ export class ValidateCommand {
           const valid = report.valid && (!opts.strict || report.summary.warnings === 0);
           results.push({ id, type, valid, issues: report.issues });
         } catch (error) {
-          results.push({ id, type, valid: false, issues: [{ level: 'ERROR', code: 'INTERNAL_ERROR', path: '', message: (error as Error).message }] });
+          results.push({ id, type, valid: false, issues: [{ level: 'error', code: 'INTERNAL_ERROR', path: '', message: (error as Error).message }] });
         }
       }
     };
@@ -437,7 +437,7 @@ function contractDiscoveryIssues(base: ParsedModel, identity?: string): ModelDia
     && !base.index.moduleOf('element-kind', declaration.kind) ? [declaration.kind] : []));
   return base.diagnostics.filter(item => {
     if (isCurrentModelLocationIssue(item)) return true;
-    if (item.level !== 'ERROR') return false;
+    if (item.level !== 'error') return false;
     const owner = item.omittedOwner;
     const mayBeElement = !owner?.entity || owner.entity === 'element-declaration';
     if (identity && owner && mayBeElement && (!owner.identity || owner.identity === identity)) return true;
@@ -474,7 +474,7 @@ function validateElementContract(validator: Validator, identity: string, parsed:
       summary: { errors: issues.length, warnings: 0, info: 0 } };
     const suggestions = nearestMatches(identity, validationContractElementIds(parsed).filter(isContractId));
     const message = `Element not found: ${contractLabel(parsed, identity)}${suggestions.length ? `. Did you mean: ${suggestions.join(', ')}?` : ''}`;
-    return { valid: false, issues: [{ level: 'ERROR', code: 'TARGET_UNKNOWN', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
+    return { valid: false, issues: [{ level: 'error', code: 'TARGET_UNKNOWN', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
   const kind = element.declaration.kind;
@@ -488,8 +488,8 @@ function validateElementContract(validator: Validator, identity: string, parsed:
       || owner.entity === 'element-kind' && owner.identity === kind
       || unresolvedKind && couldSupplyKind(item, kind);
   });
-  const errors = diagnostics.filter(item => item.level === 'ERROR').length;
-  const warnings = diagnostics.filter(item => item.level === 'WARNING').length;
+  const errors = diagnostics.filter(item => item.level === 'error').length;
+  const warnings = diagnostics.filter(item => item.level === 'warning').length;
   return mergeValidationReports(report, {
     valid: errors === 0,
     issues: diagnostics.map(item => modelIssue(item, parsed.index)),

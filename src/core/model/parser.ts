@@ -52,7 +52,7 @@ export function normalizeProse(body: string): string {
 }
 
 function error(code: string, file: string, message: string, identity?: string): ModelDiagnostic {
-  return { level: 'ERROR', code, path: file, message, ...(identity ? { identity } : {}) };
+  return { level: 'error', code, path: file, message, ...(identity ? { identity } : {}) };
 }
 
 function text(value: unknown): string | undefined {
@@ -420,7 +420,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
 
   const index = createModelIndex(entities, relationships);
   diagnostics.push(...index.organizationWarnings().map(item => ({
-    level: 'WARNING' as const, code: 'UNIT_PARTITION_MISMATCH', path: item.path,
+    level: 'warning' as const, code: 'UNIT_PARTITION_MISMATCH', path: item.path,
     message: `${item.declared} ${identityLabel(item.identity)} is stored in ${item.partition} instead of ${DEFAULT_PARTITION[item.declared]}`,
     entity: item.declared, identity: item.identity,
   })));

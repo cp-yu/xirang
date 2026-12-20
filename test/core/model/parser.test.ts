@@ -154,7 +154,7 @@ describe('parseSemanticModel', () => {
     const parsed = await parseSemanticModel(root);
 
     expect(parsed.diagnostics).toEqual([{
-      level: 'WARNING',
+      level: 'warning',
       code: 'UNIT_PARTITION_MISMATCH',
       entity: 'element-kind',
       path: 'elements/project.md',

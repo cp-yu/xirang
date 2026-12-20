@@ -68,7 +68,7 @@ export function checkElementReferences(
   for (const { source, target, section } of elementReferences(model)) {
     if (identities.has(target) || omitted('element-declaration', target)) continue;
     const issue: ModelDiagnostic = {
-      level: 'ERROR', code: 'ELEMENT_REFERENCE_UNKNOWN', path: '',
+      level: 'error', code: 'ELEMENT_REFERENCE_UNKNOWN', path: '',
       entity: 'element-declaration', identity: source,
       message: `Element ${identityLabel(source)} (${referenceLocation(section)}) references missing Element ${target}.`,
     };

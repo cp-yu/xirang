@@ -1,5 +1,5 @@
-type Level = 'error' | 'warning' | 'info';
-interface Rule { level: Level; suggestion?: string }
+export type DiagnosticLevel = 'error' | 'warning' | 'info';
+interface Rule { level: DiagnosticLevel; suggestion?: string }
 const error: Rule = { level: 'error' };
 const warning: Rule = { level: 'warning' };
 const info: Rule = { level: 'info' };

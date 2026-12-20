@@ -35,7 +35,7 @@ export function emptySectionIssues(element: ModelElement, unitPath: string): Val
   return element.sections.flatMap((section, index) => {
     if (hasSectionContent(section.body)) return [];
     const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
-    return [{ level: 'ERROR' as const, code: 'SECTION_EMPTY', path: unitPath, identity: owner && owner + '#' + section.name,
+    return [{ level: 'error' as const, code: 'SECTION_EMPTY', path: unitPath, identity: owner && owner + '#' + section.name,
       [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence }, message: emptySectionMessage(section.name) }];
   });
 }
@@ -56,7 +56,7 @@ export class Validator {
     const { diagnostics } = change.compiled;
     // A rejected identity can stop parsing before Section notation is checked. Revisit
     // errored units in input order, without relying on a list of specific error codes.
-    const errorPaths = new Set(diagnostics.filter(d => d.source === 'delta' && d.level === 'ERROR').map(d => d.path));
+    const errorPaths = new Set(diagnostics.filter(d => d.source === 'delta' && d.level === 'error').map(d => d.path));
     const remaining = new Map([...files].filter(([file]) => errorPaths.has(file)));
     // Only an originally empty snapshot needs the .delta-noop check.
     if (files.size > 0 && remaining.size === 0) return { change, notation: this.createReport([]) };
@@ -83,13 +83,13 @@ export class Validator {
         const { path, line, code, message } = notation;
         if (!context?.reportedDiagnostics?.some(issue => issue.source === 'delta' && issue.path === path && issue.line === line && issue.code === code)) {
           attachModelRepair(notation, files.get(entryPath)!, true);
-          issues.push({ level: 'ERROR', code, path, line, message, repair: notation.repair });
+          issues.push({ level: 'error', code, path, line, message, repair: notation.repair });
         }
       }
     }
 
     if (!context?.allowAlreadyApplied && !context?.hasUnreadableUnits && files.size === 0 && !await declaresExplicitNoDelta(changeDir)) {
-      issues.push({ level: 'ERROR', code: 'CHANGE_EMPTY', path: 'file',
+      issues.push({ level: 'error', code: 'CHANGE_EMPTY', path: 'file',
         message: this.enrichTopLevelError('change', VALIDATION_MESSAGES.CHANGE_NO_DELTAS) });
     }
 
@@ -101,7 +101,7 @@ export class Validator {
     const issues: ValidationIssue[] = [];
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', code: 'ELEMENT_CONTRACT_MISSING', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
+      issues.push({ level: 'error', code: 'ELEMENT_CONTRACT_MISSING', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
     issues.push(...emptySectionIssues(element, unitPath));
@@ -117,9 +117,9 @@ export class Validator {
   }
 
   private createReport(issues: ValidationIssue[]): ValidationReport {
-    const errors = issues.filter(i => i.level === 'ERROR').length;
-    const warnings = issues.filter(i => i.level === 'WARNING').length;
-    const info = issues.filter(i => i.level === 'INFO').length;
+    const errors = issues.filter(i => i.level === 'error').length;
+    const warnings = issues.filter(i => i.level === 'warning').length;
+    const info = issues.filter(i => i.level === 'info').length;
     
     const valid = this.strictMode 
       ? errors === 0 && warnings === 0

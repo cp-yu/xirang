@@ -162,7 +162,7 @@ export async function writebackExpectedModel(
   }
   const input = splitFrontmatter(text, 'stdin');
   if (!input.ok) {
-    const issue: ModelDiagnostic = { level: 'ERROR', code: input.code, message: input.message, path: 'stdin', entity: 'element-declaration' };
+    const issue: ModelDiagnostic = { level: 'error', code: input.code, message: input.message, path: 'stdin', entity: 'element-declaration' };
     attachModelRepair(issue, text, false);
     throw WritebackError.invalidInput(input.message, [issue]);
   }
@@ -170,7 +170,7 @@ export async function writebackExpectedModel(
   const ignored = [...new Set([...Object.keys(input.data), ...Object.keys(existingFields)])]
     .filter(key => key !== 'definition' && !same(input.data[key], existingFields[key as keyof typeof existingFields])).map(ignoredField);
   const parsed = parseUnit('stdin', { ...existingFields, definition: input.data.definition }, input.body, input.bodyStartLine);
-  if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'ERROR')) {
+  if (Array.isArray(parsed) || !parsed.element || parsed.diagnostics.some(item => item.level === 'error')) {
     const issues = Array.isArray(parsed) ? parsed : parsed.diagnostics;
     for (const issue of issues) {
       issue.entity = 'element-declaration';
@@ -203,7 +203,7 @@ export async function writebackExpectedModel(
   });
   const tasks = await readChangeTasks(directory);
   const taskErrors = tasks === undefined ? [] : validateTaskStructure(tasks, candidate.taskSectionLookup()).issues
-    .filter(issue => issue.severity === 'error').map(issue => ({ ...issue, path: 'tasks.md' }));
+    .filter(issue => issue.level === 'error').map(issue => ({ ...issue, path: 'tasks.md' }));
   const recordIssues = candidate.compiled.valid && candidate.compiled.target
     ? (await validateChangeRecords(root, change, candidate.compiled.target)).issues : [];
   if (!candidate.compiled.valid || !notation.valid || taskErrors.length || recordIssues.length) {

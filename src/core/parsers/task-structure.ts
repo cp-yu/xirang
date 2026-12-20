@@ -9,7 +9,7 @@ export interface TaskStructureIssue {
   message: string;
   line: number;
   identity?: string;
-  severity: 'error';
+  level: 'error';
   repair?: ArtifactRepair;
 }
 
@@ -72,7 +72,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
 
   function invalid(line: number, message: string, code: TaskStructureIssue['code'] = 'TASKS_FORMAT_UNSUPPORTED') {
     const repair = artifactRepair('tasks.md');
-    issues.push({ severity: 'error', code, message, line, repair });
+    issues.push({ level: 'error', code, message, line, repair });
   }
 
   if (damaged) {
@@ -136,7 +136,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
       return; // Historical references neither require a live Section nor cover one.
     } else if (hasSection?.(element, section) === false) {
       issues.push({
-        severity: 'error', code: 'TASKS_CONTRACT_UNRESOLVED', line, identity,
+        level: 'error', code: 'TASKS_CONTRACT_UNRESOLVED', line, identity,
         message: `${id}: Section "${identity}" does not exist in the Contract in the Expected or current Semantic Model.`,
       });
     } else if (id.startsWith('G')) references.add(identity);

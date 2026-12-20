@@ -19,7 +19,7 @@ import {
 
 function error(code: string, message: string, identity?: string, entity?: DiagnosticEntity, unit?: ModelDiagnostic[typeof DIAGNOSTIC_UNIT]): ModelDiagnostic {
   return {
-    level: 'ERROR',
+    level: 'error',
     code,
     path: '',
     message,

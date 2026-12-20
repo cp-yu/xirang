@@ -124,7 +124,7 @@ export class ListCommand {
         valid = compiled.valid;
         if (compiled.valid) changedObjects = changeObjects(compiled.diff).length;
         for (const issue of compiled.diagnostics) {
-          const diagnostic = { ...issue, change: changeDir, level: 'warning', ...(issue.level === 'ERROR' && { affects: ['changes'] }) };
+          const diagnostic = { ...issue, change: changeDir, level: 'warning' as const, ...(issue.level === 'error' && { affects: ['changes'] }) };
           reportIssue(diagnostic, json, changeDir);
         }
       }

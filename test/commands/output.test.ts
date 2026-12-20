@@ -789,7 +789,7 @@ function expectInvalidDelta(file: string, unit: string, code: string, line: numb
   const { diagnostics } = parseSemanticDeltaFiles(new Map([[file, unit]]));
   const issue = diagnostics.find(item => item.code === code);
   expect(issue, JSON.stringify(diagnostics)).toMatchObject({
-    level: 'ERROR', path: file, line,
+    level: 'error', path: file, line,
     ...(code === 'UNIT_FRONTMATTER_MALFORMED' ? {} : { identity }),
     repair: { templatePath: expect.stringContaining('delta'), ...(field && { field: [field] }) },
   });

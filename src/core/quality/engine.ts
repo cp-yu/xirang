@@ -16,7 +16,7 @@ export const QUALITY_FILE = '.quality.json';
 export interface QualityDiagnostic {
   code: string; path?: string; line?: number; message: string;
   scope?: { kind: string; ref: string; file?: string; line?: number }; repair?: ArtifactRepair;
-  expected?: string; actual?: string; fix?: string;
+  expected?: string; actual?: string; suggestion?: string;
 }
 
 export class QualityEngineError extends Error {

@@ -384,7 +384,7 @@ export class SetupCommand {
       return PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
     }
     if (!config) return undefined;
-    if (document && proseLanguage && proseLanguage !== config.proseLanguage && !issues.some(issue => issue.severity === 'error')) {
+    if (document && proseLanguage && proseLanguage !== config.proseLanguage && !issues.some(issue => issue.level === 'error')) {
       document.set('proseLanguage', proseLanguage);
       await FileSystemUtils.writeFileAtomically(path, String(document));
     }

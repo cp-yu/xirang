@@ -34,8 +34,8 @@ describe('architecture validator', () => {
   it('projects Semantic Model diagnostics onto the architecture report shape', () => {
     const file = path.posix.join('elements', 'a.md');
     const diagnostics: ModelDiagnostic[] = [
-      { level: 'ERROR', code: 'E1', path: file, line: 2, message: 'broken', identity: 'a' },
-      { level: 'WARNING', code: 'W1', path: '', message: 'note' },
+      { level: 'error', code: 'E1', path: file, line: 2, message: 'broken', identity: 'a' },
+      { level: 'warning', code: 'W1', path: '', message: 'note' },
     ];
     expect(validateArchitecture(diagnostics)).toEqual({
       success: false,

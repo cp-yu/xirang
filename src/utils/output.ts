@@ -2,19 +2,17 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { stringify } from 'yaml';
 import { relationshipFromIdentity, relationshipLabel } from '../core/model/types.js';
 import { formatArtifactRepair, formatSourceLocation, repairSuffix, type ArtifactRepair, type LocatedIssue } from '../core/artifact-repair.js';
-import { diagnosticRegistry, diagnosticRule } from './diagnostic-registry.js';
+import { diagnosticRegistry, diagnosticRule, type DiagnosticLevel } from './diagnostic-registry.js';
 export { askConfig } from './diagnostic-registry.js';
 
 interface Scope { kind: string; ref: string; file?: string; line?: number }
 interface Issue {
   message: string;
   code: string;
-  level?: string;
-  severity?: string;
+  level?: DiagnosticLevel;
   scope?: Scope;
   suggestion?: string;
   repair?: ArtifactRepair;
-  fix?: string;
   path?: string;
   line?: number;
   location?: LocatedIssue['location'];
@@ -99,12 +97,12 @@ export function describeError(error: unknown): string {
 }
 
 function normalize(issue: Issue, current: Invocation) {
-  const { path, line, type, id, change, severity, fix, identity, source, ...rest } = issue;
+  const { path, line, type, id, change, identity, source, ...rest } = issue;
   const registered = diagnosticRule(issue.code);
   const rule = registered ?? diagnosticRegistry.INTERNAL_ERROR;
   const code = registered ? issue.code : 'INTERNAL_ERROR';
-  const level = (issue.level ?? severity)?.toLowerCase() ?? rule.level;
-  const suggestion = issue.suggestion || fix || (level !== 'info' ? rule.suggestion : undefined);
+  const level = issue.level ?? rule.level;
+  const suggestion = issue.suggestion || (level !== 'info' ? rule.suggestion : undefined);
   const relationship = identity?.includes('\0') ? relationshipFromIdentity(identity) : undefined;
   const object = relationship ? { relationship } : { identity };
   const scope = issue.scope ?? {
@@ -161,6 +159,6 @@ export function formatLocatedIssue(issue: LocatedIssue): string {
   return issueMessage(issue) + repairSuffix(issue);
 }
 
-export function reportIssue(issue: LocatedIssue & { level?: string }, json = isJsonOutput(), context?: string): void {
+export function reportIssue(issue: LocatedIssue & { level?: DiagnosticLevel }, json = isJsonOutput(), context?: string): void {
   reportDiagnostic({ ...issue, ...(context && { id: context }) }, json, (context ? context + ': ' : '') + issueMessage(issue));
 }

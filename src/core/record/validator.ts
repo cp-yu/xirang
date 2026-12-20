@@ -12,7 +12,7 @@ export async function readRecordSemanticContext(projectRoot: string): Promise<Re
     throw Object.assign(new Error(`Not a regular project directory: ${root}`), { code: 'MANAGED_PATH_UNSAFE' });
   }
   const baseline = await readCurrentBaseline(root);
-  const errors = currentBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
+  const errors = currentBaselineDiagnostics(baseline).filter(item => item.level === 'error');
   if (errors.length) {
     const code = errors.some(item => ['MODEL_DIRECTORY_INVALID', 'UNIT_PATH_UNSAFE'].includes(item.code))
       ? 'MANAGED_PATH_UNSAFE' : errors.some(item => item.code === 'WORKSPACE_MISSING')

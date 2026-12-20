@@ -59,7 +59,7 @@ function parseModelTree(files: ReadonlyMap<string, Buffer>) {
 
 function verifyTargetModel(files: ReadonlyMap<string, Buffer>, fingerprint: string): void {
   const { model, diagnostics } = parseModelTree(files);
-  const errors = diagnostics.filter(item => item.level === 'ERROR');
+  const errors = diagnostics.filter(item => item.level === 'error');
   if (errors.length) throw new CliError('MODEL_INVALID', errors.map(item => formatSyncDiagnostic({ ...item, source: 'current' })).join('\n'));
   if (semanticModelFingerprint(model) !== fingerprint) {
     throw new CliError('DELTA_ROUNDTRIP_MISMATCH', 'Semantic Model units do not reconstruct the Expected Semantic Model; verify the Delta and its Section boundaries.');
@@ -76,7 +76,7 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
   const { compiled } = await compileChangeDelta(projectRoot, changeName, {
     base, deltaFiles: files, deltaReadDiagnostics, allowAlreadyApplied: true,
   });
-  const errors = compiled.diagnostics.filter(item => item.level === 'ERROR');
+  const errors = compiled.diagnostics.filter(item => item.level === 'error');
   if (errors.length || !compiled.target) {
     throw new ArtifactError(errors.map(formatSyncDiagnostic).join('\n'), errors);
   }
@@ -98,7 +98,7 @@ export async function prepareChangeSync(projectRoot: string, changeName: string)
     deltaFingerprint: archiveSnapshotFingerprint(deltaSnapshot),
     partitions: countPartitions(manifest),
     manifest,
-    warnings: compiled.diagnostics.filter(item => item.level === 'WARNING'),
+    warnings: compiled.diagnostics.filter(item => item.level === 'warning'),
   };
 }
 
