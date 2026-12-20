@@ -41,7 +41,7 @@ export async function queryArchitecture(
 ): Promise<ArchQueryResult> {
   const requestedIds = [...new Set(elementIds)].sort(compareCodePoints);
   if (requestedIds.length === 0) {
-    throw invalidArgument('element-ids', 'At least one Element identity is required');
+    throw invalidArgument('element-ids', 'At least one Element identity is required.');
   }
 
   const model = await readValidArchitecture(projectRoot, new Set(requestedIds));

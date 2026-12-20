@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { isUtf8 } from 'node:buffer';
 import { promises as fs } from 'node:fs';
 import type { z } from 'zod';
@@ -8,18 +9,18 @@ export function invalid(message: string): never {
 }
 
 export function parseJson(bytes: Buffer, source: string): unknown {
-  if (!isUtf8(bytes)) invalid(`${source}: Expected UTF-8.`);
+  if (!isUtf8(bytes)) invalid(`Input from ${cliLiteral(source)} is not valid UTF-8.`);
   try { return JSON.parse(bytes.toString('utf8')); }
-  catch { invalid(`${source}: Expected one JSON object.`); }
+  catch { invalid(`Cannot parse input from ${cliLiteral(source)} as one JSON object.`); }
 }
 
 export async function readJson(file: string): Promise<unknown> {
-  if (!(await fs.lstat(file)).isFile()) throw new QualityEngineError('ASSIGNMENT_FILE_INVALID', `Expected a regular file: ${file}`);
+  if (!(await fs.lstat(file)).isFile()) throw new QualityEngineError('ASSIGNMENT_FILE_INVALID', `Assignment input path ${cliLiteral(file)} is not a regular file.`);
   return parseJson(await fs.readFile(file), file);
 }
 
 export function parseId(raw: string | undefined): number {
-  if (!raw || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) invalid('--assignment requires a positive integer.');
+  if (!raw || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) invalid('Option `--assignment` requires a positive integer.');
   return Number(raw);
 }
 
@@ -35,9 +36,9 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   const source = issue.path.reduce<unknown>((value, key) =>
     value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined, payload);
   const type = source === undefined ? 'missing' : source === null ? 'null' : Array.isArray(source) ? 'array' : typeof source;
-  const details = { code: 'INPUT_INVALID', path: location || '$', message: issue.message, scope: { kind: 'input', ref: location || '$' } };
+  const details = { code: 'INPUT_INVALID', path: location || '$', message: `Invalid value at ${cliLiteral(location || '$')}.`, scope: { kind: 'input', ref: location || '$' } };
   if (issue.code === 'unrecognized_keys') return issue.keys.map(key => ({
-    ...details, path: location ? `${location}.${key}` : key, scope: { kind: 'input', ref: location ? `${location}.${key}` : key }, expected: 'no unknown field', actual: 'present', suggestion: `Remove the ${key} field.`,
+    ...details, path: location ? `${location}.${key}` : key, scope: { kind: 'input', ref: location ? `${location}.${key}` : key }, message: `Unknown field ${cliLiteral(key)}.`, expected: 'no unknown field', actual: 'present', suggestion: `Remove the ${cliLiteral(key)} field.`,
   }));
   const expected = issue.code === 'invalid_type' ? issue.expected
     : issue.code === 'invalid_value' ? issue.values.map(value => JSON.stringify(value)).join(' or ')
@@ -46,6 +47,11 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   const actual = issue.code === 'invalid_value' && typeof source === 'string' ? JSON.stringify(source.slice(0, 100))
     : issue.code === 'too_small' && (typeof source === 'string' || Array.isArray(source)) ? `${type} of length ${typeof source === 'string' ? source.trim().length : source.length}`
     : type;
-  const target = location ? `the ${location} field` : 'the payload';
-  return [{ ...details, expected, actual, suggestion: `Provide ${expected} for ${target}.` }];
+  const target = location ? `field ${cliLiteral(location)}` : 'the payload';
+  if (issue.code === 'invalid_value') {
+    const values = issue.values.map(value => cliLiteral(String(value))).join(', ');
+    return [{ ...details, message: `Invalid value for ${target}; expected one of ${values}.`, expected, actual }];
+  }
+  const reason = issue.message.replace(/\.$/, '');
+  return [{ ...details, message: `Invalid value for ${target} (${reason}).`, expected, actual, suggestion: `Provide ${expected} for ${target}.` }];
 }

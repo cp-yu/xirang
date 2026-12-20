@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { canonicalJson } from '../semantic-diff.js';
 import type { Relationship, SemanticModel } from '../model/types.js';
 import { atRecordField } from './diagnostics.js';
@@ -258,21 +259,21 @@ export function validateRecordStructure(structure: RecordStructure, model: Seman
   for (const item of structure.elements as unknown as Item[]) {
     if (item.removed === true) continue;
     if (item.kind !== undefined && !elementKinds.has(item.kind as string)) {
-      report('elements', item, 'ELEMENT_KIND_UNKNOWN', 'kind', `Element Kind ${item.kind} is not in the Metamodel or record`);
+      report('elements', item, 'ELEMENT_KIND_UNKNOWN', 'kind', `Element Kind ${cliLiteral(String(item.kind))} is not in the Metamodel or Decision Record.`);
     }
     if (item.parent === null) {
       const kind = elementKinds.get((elements.get(item.identity as string)?.kind ?? '') as string);
-      if (kind && kind.root !== true) report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Element Kind ${kind.identity} does not allow Project Root`);
+      if (kind && kind.root !== true) report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Element Kind ${cliLiteral(String(kind.identity))} does not allow a Project Root.`);
     } else if (item.parent !== undefined && !elements.has(item.parent as string)) {
-      report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Parent ${item.parent} is not in the current model or record`);
+      report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Parent Element ${cliLiteral(String(item.parent))} is not in the current Semantic Model or Decision Record.`);
     }
   }
   for (const item of structure.relationships as unknown as Item[]) {
     if (item.removed === true) continue;
     for (const field of ['source', 'target']) {
-      if (!elements.has(item[field] as string)) report('relationships', item, 'RELATIONSHIP_ENDPOINT_UNKNOWN', field, `Endpoint ${item[field]} is not in the current model or record`);
+      if (!elements.has(item[field] as string)) report('relationships', item, 'RELATIONSHIP_ENDPOINT_UNKNOWN', field, `Relationship endpoint ${cliLiteral(String(item[field]))} is not in the current Semantic Model or Decision Record.`);
     }
-    if (!relationshipKinds.has(item.kind as string)) report('relationships', item, 'RELATIONSHIP_KIND_UNKNOWN', 'kind', `Relationship Kind ${item.kind} is not in the Metamodel or record`);
+    if (!relationshipKinds.has(item.kind as string)) report('relationships', item, 'RELATIONSHIP_KIND_UNKNOWN', 'kind', `Relationship Kind ${cliLiteral(String(item.kind))} is not in the Metamodel or Decision Record.`);
   }
   const kindRefs: Array<[StructureKey, string[]]> = [['elementKinds', ['parents', 'children']], ['relationshipKinds', ['sourceKinds', 'targetKinds']]];
   for (const [type, fields] of kindRefs) {
@@ -280,7 +281,7 @@ export function validateRecordStructure(structure: RecordStructure, model: Seman
       if (item.removed === true) continue;
       for (const field of fields) {
         const missing = ((item[field] ?? []) as string[]).filter(kind => !elementKinds.has(kind));
-        if (missing.length) report(type, item, 'ELEMENT_KIND_UNKNOWN', field, `Element Kinds are not in the Metamodel or record: ${missing.join(', ')}`);
+        if (missing.length) report(type, item, 'ELEMENT_KIND_UNKNOWN', field, `Element Kinds ${missing.map(cliLiteral).join(', ')} are not in the Metamodel or Decision Record.`);
       }
     }
   }

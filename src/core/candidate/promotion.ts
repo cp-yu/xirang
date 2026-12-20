@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { ArtifactError } from '../artifact-repair.js';
 import { formatLocatedIssue } from '../../utils/output.js';
 import { promises as fs } from 'node:fs';
@@ -61,7 +62,7 @@ function isPartitionFile(relativePath: string): boolean {
 
 function buildBytes(snapshot: CandidateSnapshot): Buffer {
   const file = snapshot.files.find(entry => entry.path === 'build.md');
-  if (!file) throw new Error('Candidate validation failed: build.md is missing.');
+  if (!file) throw new Error('The Candidate is missing `build.md`.');
   return Buffer.from(file.bytes);
 }
 
@@ -101,7 +102,7 @@ async function preserveRecoveredCandidate(
   await fs.mkdir(recoveryRoot, { recursive: true });
   const target = path.join(recoveryRoot, 'candidate');
   if (await exists(target)) {
-    throw new Error(`Candidate recovery destination already exists: ${target}`);
+    throw new Error(`Candidate recovery destination ${cliLiteral(target)} already exists.`);
   }
   await setCandidateWritable(source);
   await fs.rename(source, target);
@@ -146,7 +147,7 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
   if (markerSource === null) return cleanupPromotion(stagingRoot);
   const marker = JSON.parse(markerSource) as CandidatePromotionMarker;
   if (marker.schemaVersion !== 1 || !/^\.xirang\/history\/builds\/[^/]+$/.test(marker.historyPath)) {
-    throw new Error(`Invalid Candidate promotion recovery marker: ${stagingRoot}`);
+    throw new Error(`Invalid Candidate promotion recovery marker in ${cliLiteral(stagingRoot)}.`);
   }
 
   const historyDirectory = await checkedHistoryDirectory(projectRoot, 'builds', path.posix.basename(marker.historyPath));
@@ -210,7 +211,7 @@ function requireReviewedCandidate(
   const errors = result.diagnostics.filter(issue => issue.level === 'error');
   const messages: string[] = [];
   if (snapshot.reviewDigest !== suppliedDigest) {
-    messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${result.valid ? snapshot.reviewDigest : 'an invalid Candidate'}.`);
+    messages.push(`Candidate review digest mismatch${digestContext}: expected ${cliLiteral(suppliedDigest)}, received ${result.valid && snapshot.reviewDigest ? cliLiteral(snapshot.reviewDigest) : 'an invalid Candidate'}.`);
   }
   if (!result.valid) messages.push(validationPrefix);
   if (errors.length) {

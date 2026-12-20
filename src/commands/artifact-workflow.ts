@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -104,7 +105,7 @@ export async function loadWorkflowStatus(
     }
     artifacts.push(artifact);
     if (status !== 'done' && !(id === 'tasks' && unreadable)) blockers.push({
-      code: 'ARTIFACT_MISSING', path: definition.generates, message: `Missing required artifact: ${id}`, owner: 'propose',
+      code: 'ARTIFACT_MISSING', path: definition.generates, message: `Required artifact ${cliLiteral(id)} is missing.`, owner: 'propose',
     });
   }
 
@@ -134,7 +135,7 @@ export async function loadWorkflowStatus(
       reportDiagnostic({
         code, message: (cause as Error).message, level: 'warning', affects: ['quality'],
         scope: { kind: 'change', ref: changeName, file: '.quality.json' },
-        suggestion: 'Check the Quality record before relying on review status. Other Change facts are still available.',
+        suggestion: 'Check the Quality record before relying on Review status.',
       });
     }
   }
@@ -221,7 +222,7 @@ export interface NewChangeOptions {
 
 export async function newChangeCommand(name: string | undefined, options: NewChangeOptions): Promise<void> {
   if (!name) {
-    throw new CliError('ARGUMENT_INVALID', 'Missing required argument <name>');
+    throw new CliError('ARGUMENT_INVALID', 'Missing required argument `<name>`.');
   }
 
   const projectRoot = process.cwd();

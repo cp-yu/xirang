@@ -271,7 +271,7 @@ describe('ArchiveCommand', () => {
     await fs.rename(changes, relocated);
     await fs.symlink(relocated, changes, process.platform === 'win32' ? 'junction' : 'dir');
     const before = await readSyncModelTree(tempDir);
-    await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/regular directory/);
+    await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/not a directory or is a symbolic link/);
     expect(await fs.readFile(source.absolutePath)).toEqual(source.bytes);
     expect(await readSyncModelTree(tempDir)).toEqual(before);
     expect(await fs.readdir(path.join(relocated, 'archive'))).toEqual([]);

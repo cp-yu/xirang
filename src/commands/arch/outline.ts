@@ -55,7 +55,7 @@ export interface OutlineOptions {
 
 function validateDefinitionDepth(value: number | 'all'): number | 'all' {
   if (value !== 'all' && (!Number.isInteger(value) || value < 0)) {
-    throw invalidArgument('--definition-depth', 'Definition depth must be a non-negative integer');
+    throw invalidArgument('--definition-depth', 'Option `--definition-depth` requires a non-negative integer.');
   }
   return value;
 }

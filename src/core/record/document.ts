@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
 import { isDeepStrictEqual } from 'node:util';
 import { parseDocument, isMap, stringify as stringifyYaml } from 'yaml';
@@ -21,30 +22,30 @@ export function fail(code: string, message: string, ...field: (string | number)[
 }
 
 export function record(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('RECORD_DOCUMENT_MALFORMED', `${label} must be a mapping`);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('RECORD_DOCUMENT_MALFORMED', `Field ${cliLiteral(label)} must be a mapping.`);
   return value as Record<string, unknown>;
 }
 
 export function exactKeys(value: Record<string, unknown>, allowed: readonly string[], label: string): void {
   const extras = Object.keys(value).filter(key => !allowed.includes(key)).map(key => diagnosticKey(value, key));
-  if (extras.length) fail('RECORD_PAYLOAD_INVALID', `${label} contains unknown fields: ${extras.join(', ')}`, extras[0]);
+  if (extras.length) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} contains unknown fields: ${extras.map(cliLiteral).join(', ')}.`, extras[0]);
 }
 
 function text(value: unknown, label: string): string {
-  if (typeof value !== 'string' || !value.trim()) fail('RECORD_PAYLOAD_INVALID', `${label} must be a non-empty string`);
+  if (typeof value !== 'string' || !value.trim()) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be a non-empty string.`);
   return value;
 }
 
 export function identity(value: unknown, label: string): string {
   const result = text(value, label);
-  if (!IDENTITY.test(result)) fail('RECORD_PAYLOAD_INVALID', `${label} has invalid identity syntax`);
+  if (!IDENTITY.test(result)) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} has invalid identity syntax.`);
   return result;
 }
 
 function unique(values: string[], label: string, ...field: string[]): void {
   const seen = new Set<string>();
   for (const [i, value] of values.entries()) {
-    if (seen.has(value)) fail('IDENTITY_DUPLICATE', `${label} contains duplicate identities`, i, ...field);
+    if (seen.has(value)) fail('IDENTITY_DUPLICATE', `Field ${cliLiteral(label)} contains duplicate identities.`, i, ...field);
     seen.add(value);
   }
 }
@@ -67,7 +68,7 @@ export const STRUCTURE_KEY_FIELDS: Record<StructureKey, readonly string[]> = {
 };
 
 function identityList(value: unknown, label: string): string[] {
-  if (!Array.isArray(value)) fail('RECORD_PAYLOAD_INVALID', `${label} must be an array`);
+  if (!Array.isArray(value)) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be an array.`);
   const result = value.map((item, i) => atRecordField([i], () => identity(item, label)));
   unique(result, label);
   return result;
@@ -78,10 +79,10 @@ function structureField(type: StructureKey, field: string, value: unknown, label
     case 'title': case 'definition': return text(value, label);
     case 'parent': return value === null ? null : identity(value, label);
     case 'contract':
-      if (value !== 'required' && value !== 'optional') fail('RECORD_PAYLOAD_INVALID', `${label} must be required or optional`);
+      if (value !== 'required' && value !== 'optional') fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be \`required\` or \`optional\`.`);
       return value;
     case 'root':
-      if (typeof value !== 'boolean') fail('RECORD_PAYLOAD_INVALID', `${label} must be a boolean`);
+      if (typeof value !== 'boolean') fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(label)} must be \`true\` or \`false\`.`);
       return value;
     case 'parents': case 'children': case 'sourceKinds': case 'targetKinds': return identityList(value, label);
     default: return identity(value, `${type}.${field}`);
@@ -98,19 +99,19 @@ export function normalizeStructureItem(type: StructureKey, raw: unknown, source:
   const extraKeys = source === 'stored' && type === 'elementKinds' ? ['contractFormat']
     : source === 'patch' && type !== 'relationships' ? ['clear'] : [];
   exactKeys(item, [...STRUCTURE_FIELDS[type], 'removed', ...extraKeys], type);
-  if ('removed' in item && item.removed !== true) fail('RECORD_PAYLOAD_INVALID', `${type}.removed must be true when present`, 'removed');
+  if ('removed' in item && item.removed !== true) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(type + '.removed')} must be \`true\` when present.`, 'removed');
   const result: Record<string, unknown> = {};
   for (const field of STRUCTURE_FIELDS[type]) {
     const required = STRUCTURE_KEY_FIELDS[type].includes(field);
     if (!(field in item)) {
-      if (required) fail('RECORD_PAYLOAD_INVALID', `${type}.${field} is required`, field);
+      if (required) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral(type + '.' + field)} is required.`, field);
       continue;
     }
     result[field] = atRecordField([field], () => structureField(type, field, item[field], `${type}.${field}`));
   }
   if (item.removed === true) {
     const extra = Object.keys(result).filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field));
-    if (extra.length) fail('RECORD_PAYLOAD_INVALID', `Removed ${type} must declare only its identity: ${extra.join(', ')}`);
+    if (extra.length) fail('RECORD_PAYLOAD_INVALID', `Removed entry of type ${cliLiteral(type)} contains fields other than its identity: ${extra.map(cliLiteral).join(', ')}.`);
     result.removed = true;
   }
   for (const key of extraKeys) if (key in item) result[key] = item[key];
@@ -123,7 +124,7 @@ export function normalizeRecordStructure(value: unknown, source: PayloadSource =
   const result = {} as Record<StructureKey, Record<string, unknown>[]>;
   for (const type of STRUCTURE_KEYS) {
     const items = data[type] === undefined ? [] : data[type];
-    if (!Array.isArray(items)) fail('RECORD_PAYLOAD_INVALID', `structure.${type} must be an array`, type);
+    if (!Array.isArray(items)) fail('RECORD_PAYLOAD_INVALID', `Field ${cliLiteral('structure.' + type)} must be an array.`, type);
     result[type] = items.map((item, i) => atRecordField([type, i], () => normalizeStructureItem(type, item, source)));
     atRecordField([type], () => unique(result[type].map(item => structureKey(type, item)), `structure.${type}`,
       ...(STRUCTURE_KEY_FIELDS[type].length === 1 ? STRUCTURE_KEY_FIELDS[type] : [])));
@@ -134,8 +135,8 @@ export function normalizeRecordStructure(value: unknown, source: PayloadSource =
 export function normalizeRecordEntry(raw: unknown): RecordEntry {
   const entry = record(raw, 'entry');
   exactKeys(entry, ['identity', 'nature', 'decision', 'content'], 'entry');
-  if (entry.nature !== 'normative' && entry.nature !== 'informative') fail('RECORD_PAYLOAD_INVALID', 'nature must be normative or informative', 'nature');
-  if (entry.decision !== 'pending' && entry.decision !== 'accepted' && entry.decision !== 'excluded') fail('RECORD_PAYLOAD_INVALID', 'decision must be pending, accepted or excluded', 'decision');
+  if (entry.nature !== 'normative' && entry.nature !== 'informative') fail('RECORD_PAYLOAD_INVALID', 'Field `nature` must be `normative` or `informative`.', 'nature');
+  if (entry.decision !== 'pending' && entry.decision !== 'accepted' && entry.decision !== 'excluded') fail('RECORD_PAYLOAD_INVALID', 'Field `decision` must be `pending`, `accepted` or `excluded`.', 'decision');
   return {
     identity: atRecordField(['identity'], () => identity(entry.identity, 'entry.identity')),
     nature: entry.nature, decision: entry.decision,
@@ -145,47 +146,47 @@ export function normalizeRecordEntry(raw: unknown): RecordEntry {
 
 export function normalizeRecordPayload(value: unknown, source: PayloadSource = 'input'): DesignRecordPayload {
   const data = record(value, 'payload');
-  if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('RECORD_VERSION_UNSUPPORTED', `Unsupported record format; only schemaVersion ${RECORD_SCHEMA_VERSION} Decision Records are supported and older records are not migrated`, 'schemaVersion');
+  if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('RECORD_VERSION_UNSUPPORTED', `Unsupported Decision Record format; only \`schemaVersion\` ${cliLiteral(String(RECORD_SCHEMA_VERSION))} is supported.`, 'schemaVersion');
   exactKeys(data, ['schemaVersion', 'context', 'relatedIdentities', 'entries', 'structure'], 'payload');
-  if (data.context !== 'build' && data.context !== 'change') fail('RECORD_PAYLOAD_INVALID', 'context must be build or change', 'context');
+  if (data.context !== 'build' && data.context !== 'change') fail('RECORD_PAYLOAD_INVALID', 'Field `context` must be `build` or `change`.', 'context');
   const relatedIdentities = data.relatedIdentities === undefined ? [] : atRecordField(['relatedIdentities'], () => identityList(data.relatedIdentities, 'relatedIdentities'));
   const rawEntries = data.entries === undefined ? [] : data.entries;
-  if (!Array.isArray(rawEntries)) fail('RECORD_PAYLOAD_INVALID', 'entries must be an array', 'entries');
+  if (!Array.isArray(rawEntries)) fail('RECORD_PAYLOAD_INVALID', 'Field `entries` must be an array.', 'entries');
   const entries = rawEntries.map((raw, i) => atRecordField(['entries', i], () => normalizeRecordEntry(raw)));
   atRecordField(['entries'], () => unique(entries.map(item => item.identity), 'entries', 'identity'));
   const structure = atRecordField(['structure'], () => normalizeRecordStructure(data.structure, source));
-  if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('RECORD_PAYLOAD_EMPTY', 'A Decision Record must contain at least one entry or structure object');
+  if (!entries.length && STRUCTURE_KEYS.every(type => !structure[type].length)) fail('RECORD_PAYLOAD_EMPTY', 'A Decision Record requires at least one entry or structure object.');
   return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, relatedIdentities, entries, structure };
 }
 
 export function parseRecordMetadata(data: Record<string, unknown>): DesignRecordMetadata {
   if (data.entity === 'change-structural-definition') fail('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records are unsupported; explicit user handling is required', 'entity');
   exactKeys(data, ['entity', 'explorationId', 'slug', 'change', 'semanticModelFingerprint'], 'metadata');
-  if (data.entity !== RECORD_ENTITY) fail('RECORD_METADATA_INVALID', `entity must be ${RECORD_ENTITY}`, 'entity');
+  if (data.entity !== RECORD_ENTITY) fail('RECORD_METADATA_INVALID', `Field \`entity\` must be ${cliLiteral(RECORD_ENTITY)}.`, 'entity');
   for (const [key, validate] of [['explorationId', validateExplorationId], ['slug', validateRecordSlug]] as const) {
     if (data[key] === undefined) continue;
     try { validate(String(data[key])); }
     catch (error) { fail('RECORD_METADATA_INVALID', (error as Error).message, key); }
   }
-  if (typeof data.semanticModelFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.semanticModelFingerprint)) fail('RECORD_METADATA_INVALID', 'semanticModelFingerprint must be a SHA-256 digest', 'semanticModelFingerprint');
-  if (data.change !== undefined && (typeof data.change !== 'string' || data.change === 'archive' || !validateChangeName(data.change).valid)) fail('RECORD_METADATA_INVALID', 'change must name an active Change', 'change');
+  if (typeof data.semanticModelFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.semanticModelFingerprint)) fail('RECORD_METADATA_INVALID', 'Field `semanticModelFingerprint` must be a SHA-256 digest.', 'semanticModelFingerprint');
+  if (data.change !== undefined && (typeof data.change !== 'string' || data.change === 'archive' || !validateChangeName(data.change).valid)) fail('RECORD_METADATA_INVALID', 'Field `change` must name an active Change.', 'change');
   return { entity: RECORD_ENTITY, ...(data.change !== undefined ? { change: data.change } : {}), ...(data.explorationId ? { explorationId: String(data.explorationId) } : {}), ...(data.slug ? { slug: String(data.slug) } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
 }
 
 function parseBaseline(value: unknown): RelevantSemanticModelBaseline {
   const data = record(value, 'baseline');
   exactKeys(data, ['modelState', 'objects', 'reached'], 'baseline');
-  if (data.modelState !== 'absent' && data.modelState !== 'present') fail('RECORD_BASELINE_INVALID', 'modelState must be absent or present', 'modelState');
+  if (data.modelState !== 'absent' && data.modelState !== 'present') fail('RECORD_BASELINE_INVALID', 'Field `modelState` must be `absent` or `present`.', 'modelState');
   const objects = atRecordField(['objects'], () => record(data.objects, 'baseline.objects'));
-  if (data.modelState === 'absent' && Object.keys(objects).length) fail('RECORD_BASELINE_INVALID', 'Absent model cannot contain baseline objects', 'objects');
+  if (data.modelState === 'absent' && Object.keys(objects).length) fail('RECORD_BASELINE_INVALID', 'A baseline with `modelState: absent` cannot contain objects.', 'objects');
   if (data.reached === undefined) return { modelState: data.modelState, objects };
   const reached = atRecordField(['reached'], () => record(data.reached, 'baseline.reached'));
-  if (data.modelState === 'absent') fail('RECORD_BASELINE_INVALID', 'Absent model cannot contain reached digests', 'reached');
+  if (data.modelState === 'absent') fail('RECORD_BASELINE_INVALID', 'A baseline with `modelState: absent` cannot contain `reached` digests.', 'reached');
   for (const [key, value] of Object.entries(reached)) {
     const fields = atRecordField(['reached', key], () => record(value, 'baseline.reached object'));
     for (const [field, hash] of Object.entries(fields)) {
       if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) {
-        fail('RECORD_BASELINE_INVALID', 'baseline.reached digests must be SHA-256 hex strings', 'reached', key, field);
+        fail('RECORD_BASELINE_INVALID', 'Digests under `baseline.reached` must be hexadecimal SHA-256 strings.', 'reached', key, field);
       }
     }
   }
@@ -210,7 +211,7 @@ export function recordTemplate(kind: 'create' | 'update' | 'document'): string {
 export function decodeRecord(bytes: Buffer, location: string, kind: 'create' | 'update' | 'document' = 'document'): string {
   const invalid = invalidUtf8Line(bytes);
   if (!invalid) return bytes.toString('utf8');
-  const error = new RecordDocumentError('RECORD_ENCODING_INVALID', 'Record must be valid UTF-8').at(location, invalid.line);
+  const error = new RecordDocumentError('RECORD_ENCODING_INVALID', 'The Decision Record is not valid UTF-8.').at(location, invalid.line);
   error.repair = kind === 'document' ? artifactRepair('record.md', REPAIR_USAGE)
     : artifactRepair('record-' + kind + '.yaml', 'Use xirang record ' + kind + ' <filename> --from <path>.');
   throw error;
@@ -297,7 +298,7 @@ export function assertRecordPreserved(source: string, candidate: DesignRecordDoc
     const payload = normalizeRecordPayload(data, 'stored');
     original = { metadata, payload, baseline };
   } catch (error) {
-    fail('RECORD_SOURCE_UNVERIFIABLE', `Cannot verify original ${part}: ${(error as Error).message}. Keep the original and ask the user to resolve this gap.`);
+    fail('RECORD_SOURCE_UNVERIFIABLE', `Cannot verify the original Decision Record ${part} (${cliLiteral((error as Error).message)}).`);
   }
   for (const key of ['metadata', 'payload', 'baseline'] as const) {
     if (!isDeepStrictEqual(original[key], candidate[key])) fail('RECORD_REPAIR_CONFLICT', `Repair must preserve original ${key}`);

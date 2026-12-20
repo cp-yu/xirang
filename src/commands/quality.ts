@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { isJsonOutput, reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import type { Command } from 'commander';
 import { RecordDocumentError } from '../core/record/document.js';
@@ -44,7 +45,7 @@ export async function runOperation(handler: () => Promise<void>): Promise<void> 
 
 async function requireActiveChange(change: string, root: string) {
   const validation = validateChangeName(change);
-  if (!validation.valid) invalid(`Invalid change name '${change}': ${validation.error}`);
+  if (!validation.valid) invalid(`Invalid Change name ${cliLiteral(change)}.`);
   await validateChangeExists(change, root, { activeOnly: true });
 }
 
@@ -68,15 +69,15 @@ export function registerQualityCommand(program: Command): void {
         await readQualityRecord(dir);
         await viaExchange(() => ensureChangeExchangeIdentity(root, change, dir, options.exchangeRoot));
         const baseline = await recordBaseline(root, dir, options.includeDirty, options.base);
-        emitResult(baseline, data => [`Baseline for ${change}`, ...renderValue(data, '  ')]);
+        emitResult(baseline, data => [`Baseline for Change ${cliLiteral(change)}`, ...renderValue(data, '  ')]);
       } else if (name === 'status') {
         const status = await qualityStatus(root, dir, !!options.history);
         emitResult(status, renderQualityStatus);
       } else if (name === 'opt' && options.notPerformed) {
-        if (options.assignment !== undefined) invalid('Choose --assignment or --not-performed, not both.');
+        if (options.assignment !== undefined) invalid('Options `--assignment` and `--not-performed` cannot be combined.');
         await skipOpt(root, dir, parse(text, options.reason));
       } else {
-        if (options.reason !== undefined) invalid('--reason requires --not-performed.');
+        if (options.reason !== undefined) invalid('Option `--reason` requires `--not-performed`.');
         await importOpinion(root, dir, name, parseId(options.assignment));
       }
     }));

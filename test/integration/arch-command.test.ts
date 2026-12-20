@@ -153,9 +153,9 @@ describe('arch commands', () => {
     expect(result.elements['payment.authorize'].contract).not.toHaveProperty('sections');
 
     await expect(queryArchitecture(root, ['root.payments.authorize']))
-      .rejects.toThrow('Element must use stable identity, not FQN');
+      .rejects.toThrow('is not an Element identity');
     await expect(queryArchitecture(root, ['cap.missing']))
-      .rejects.toThrow('Element not found: cap.missing');
+      .rejects.toThrow('Unknown Element `cap.missing`.');
   });
 
   it('inlines complete Contracts only for explicitly requested identities', async () => {

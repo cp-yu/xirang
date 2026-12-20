@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -13,11 +14,11 @@ import { validateChangeName } from '../utils/change-utils.js';
 import { emitResult, runOperation } from './quality.js';
 
 function checkName(name: string) {
-  if (!validateChangeName(name).valid || name === CHANGE_ARCHIVE_DIR_NAME) invalid('Invalid Change name.');
+  if (!validateChangeName(name).valid || name === CHANGE_ARCHIVE_DIR_NAME) invalid(`Invalid Change name ${cliLiteral(name)}.`);
 }
 
 async function readAssignment() {
-  if (process.stdin.isTTY) invalid('Provide one JSON assignment on stdin.');
+  if (process.stdin.isTTY) invalid('Assignment creation requires one JSON object on standard input.');
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
   return parseJson(Buffer.concat(chunks), 'stdin');
@@ -27,6 +28,7 @@ export function registerWorkspaceCommands(program: Command) {
   const workspace = program.command('workspace').description('Query a checkout or create and verify assignments.');
   for (const role of ['review', 'opt'] as const) {
     const command = workspace.command(`${role}-check <change-name>`)
+      .description(role === 'review' ? 'Create or read a Review assignment.' : 'Create, read or resume an Optimization assignment.')
       .option(flags.project, 'Specify the original project root directory as an absolute path.')
       .option(flags.assign, 'Create an assignment in the current checkout from standard input (`-`).')
       .option(flags.assignment, 'Read an existing assignment by number.')
@@ -35,12 +37,12 @@ export function registerWorkspaceCommands(program: Command) {
     if (role === 'opt') command.option(flags.resume, 'Resume the original undelivered Optimization assignment.');
     command.action((change, options) => runOperation(async () => {
       checkName(change);
-      if (!options.projectRoot || !path.isAbsolute(options.projectRoot)) invalid('--project-root must be absolute.');
+      if (!options.projectRoot || !path.isAbsolute(options.projectRoot)) invalid('Option `--project-root` requires an absolute path.');
       const root = await realpath(options.projectRoot).catch((cause: NodeJS.ErrnoException) => {
-        if (cause.code === 'ENOENT' || cause.code === 'ENOTDIR') invalid(`--project-root does not exist: ${options.projectRoot}`);
+        if (cause.code === 'ENOENT' || cause.code === 'ENOTDIR') invalid(`Original project root directory ${cliLiteral(options.projectRoot)} does not exist.`);
         throw cause;
       });
-      if (!(await stat(root)).isDirectory()) invalid(`--project-root must be a directory: ${root}`);
+      if (!(await stat(root)).isDirectory()) invalid(`Original project root path ${cliLiteral(root)} is not a directory.`);
       const present = (operation: AssignmentOperation, entry: Parameters<typeof assignmentResult>[1]) =>
         emitResult(assignmentResult(operation, entry), renderAssignmentResult);
       if (options.assign === undefined) {
@@ -48,14 +50,14 @@ export function registerWorkspaceCommands(program: Command) {
         present(resume ? 'resumed' : 'opened', await openAssignment(root, change, parseId(options.assignment), role, resume));
         return;
       }
-      if (options.assign !== '-' || options.assignment !== undefined || options.resume) invalid('Use --assign - or --assignment <id> [--resume].');
+      if (options.assign !== '-' || options.assignment !== undefined || options.resume) invalid('Assignment creation with `--assign -` cannot be combined with `--assignment` or `--resume`, and `-` is the only supported input source.');
       const raw = await readAssignment();
       const request = role === 'review' ? { role, assignment: parse(assignments.review, raw) } as const
         : { role, assignment: parse(assignments.opt, raw) } as const;
       present('created', await assign(process.cwd(), root, change, request));
     }));
   }
-  workspace.command('changed-files <change-name>').option('--json', 'Output `baseCommit`, `head` and the changed files as JSON.')
+  workspace.command('changed-files <change-name>').description('List paths changed since the implementation baseline.').option('--json', 'Output `baseCommit`, `head` and the changed files as JSON.')
     .action((name) => runOperation(async () => {
       checkName(name);
       emitResult(await changedFiles(process.cwd(), name), renderChangedFiles);

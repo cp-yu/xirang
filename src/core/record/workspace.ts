@@ -76,7 +76,7 @@ async function ensureDirectory(target: string): Promise<void> {
   const stat = await lstat(target);
   if (stat) {
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
-      workspaceError('MANAGED_PATH_UNSAFE', `Managed directory is not a regular directory: ${target}`);
+      workspaceError('MANAGED_PATH_UNSAFE', `Managed path ${cliLiteral(target)} is not a directory or is a symbolic link.`);
     }
     return;
   }
@@ -89,7 +89,7 @@ async function assertProjectRoot(projectRoot: string): Promise<string> {
   const root = path.resolve(projectRoot);
   const rootStat = await lstat(root);
   if (!rootStat?.isDirectory() || rootStat.isSymbolicLink()) {
-    workspaceError('MANAGED_PATH_UNSAFE', `Project root is not a regular directory: ${root}`);
+    workspaceError('MANAGED_PATH_UNSAFE', `Project root directory ${cliLiteral(root)} is not a directory or is a symbolic link.`);
   }
   return root;
 }
@@ -98,7 +98,7 @@ async function inspectDirectory(target: string): Promise<string | undefined> {
   const stat = await lstat(target);
   if (!stat) return undefined;
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
-    workspaceError('MANAGED_PATH_UNSAFE', `Managed directory is not a regular directory: ${target}`);
+    workspaceError('MANAGED_PATH_UNSAFE', `Managed path ${cliLiteral(target)} is not a directory or is a symbolic link.`);
   }
   return target;
 }
@@ -128,7 +128,7 @@ export async function withRecordWriteLock<T>(projectRoot: string, action: () => 
     await fs.mkdir(lock);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    workspaceError('RECORD_WRITE_BUSY', `Record write lock exists: ${lock}. Retry after the other Xirang command finishes; remove it only after verifying no writer is active.`);
+    workspaceError('RECORD_WRITE_BUSY', `Decision Record write lock ${cliLiteral(lock)} already exists.`);
   }
   try { return await action(); }
   finally {
@@ -162,7 +162,7 @@ export function diffRecordPayloads(
 async function assertRegularFile(target: string): Promise<void> {
   const stat = await lstat(target);
   if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
-    workspaceError('MANAGED_PATH_UNSAFE', `Managed path is not a regular file: ${target}`);
+    workspaceError('MANAGED_PATH_UNSAFE', `Managed path ${cliLiteral(target)} is not a regular file.`);
   }
 }
 
@@ -196,7 +196,7 @@ export async function listRecords(projectRoot: string): Promise<RecordWorkspaceR
   if (xirang) {
     const legacy = await inspectDirectory(path.join(xirang, 'changes'));
     if (legacy && (await fs.readdir(legacy)).some(name => name.startsWith('.explore-'))) {
-      workspaceError('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records require explicit user handling; no files were migrated or deleted');
+      workspaceError('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records are unsupported and were left unchanged.');
     }
   }
   const records = await activeRecordNames(projectRoot);
@@ -245,7 +245,7 @@ export async function listBoundRecords(
 async function exactRecordRoot(projectRoot: string, filename: string) {
   validateRecordFilename(filename);
   const root = await inspectRecordRoot(projectRoot);
-  if (!root || !(await fs.readdir(root)).includes(filename)) workspaceError('RECORD_UNKNOWN', `Record not found: ${filename} (use its exact filename)`);
+  if (!root || !(await fs.readdir(root)).includes(filename)) workspaceError('RECORD_UNKNOWN', `Unknown Decision Record ${cliLiteral(filename)}.`);
   return root;
 }
 
@@ -280,7 +280,7 @@ export async function repairRecord(projectRoot: string, filename: string, digest
   return withRecordWriteLock(projectRoot, async () => {
     const original = await repairSource(projectRoot, filename, digest);
     if (original.source === undefined) {
-      throw new RecordDocumentError('RECORD_SOURCE_UNVERIFIABLE', 'Cannot verify the design and history of a non-UTF-8 Record. Preserve the original and ask the user.');
+      throw new RecordDocumentError('RECORD_SOURCE_UNVERIFIABLE', 'Cannot verify the design and history of a Decision Record that is not valid UTF-8.');
     }
     const document = parseDesignRecord(candidate, origin);
     const context = await readRecordSemanticContext(projectRoot);
@@ -306,7 +306,7 @@ export async function createRecord(
     const payload = normalizeRecordPayload(input);
     assertRecordStructure(payload.structure, context.model);
     const absolutePath = assertContainedPath(changesRoot, path.join(changesRoot, filename));
-    if (await lstat(absolutePath)) workspaceError('RECORD_ALREADY_EXISTS', `Record already exists: ${filename}`);
+    if (await lstat(absolutePath)) workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
     const document: DesignRecordDocument = {
       metadata: {
         entity: 'confirmed-design-record',
@@ -358,7 +358,7 @@ export async function renameRecord(
     const target = path.join(root, filename);
     const aliased = !!await lstat(target);
     if (aliased && (filename.toLowerCase() !== explorationId.toLowerCase() || (await fs.readdir(root)).includes(filename))) {
-      workspaceError('RECORD_ALREADY_EXISTS', `Record already exists: ${filename}`);
+      workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
     }
     await fs.rename(current.absolutePath, target);
     return showRecord(projectRoot, filename);
