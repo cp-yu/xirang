@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 现行入口统一指向项目模型和术语表
+- [x] G1: 现行入口统一指向项目模型和术语表
   - Proposal: 统一概念与用词的来源
   - Design: 1. 概念来源与现行用词
   - Contract: `project.root` / Section "保持稳定成功标准"
@@ -8,7 +8,7 @@
   - Contract: `command-reference-consistency` / Section "Active command references match the current CLI surface"
   - Verify: 对照验收 1、3、5、8，核实两份旧文档及其现行依赖均已移除，独有内容已核对，语义与命名各有明确依据，术语表差异清单准确，历史材料不变。
 
-- [ ] G2: 模型标识、能力分类与归档语义一致
+- [x] G2: 模型标识、能力分类与归档语义一致
   - Proposal: 按职责命名模型对象
   - Design: 2. 保留语义边界，更新结构
   - Contract: `agent-exchange` / Section "Business Logic"
@@ -54,7 +54,7 @@
   - Contract: `element-kind` / Section "Element Kind 声明"
   - Verify: 对照验收 2、3、5，核对完整目标的声明、Contract、关系与引用，确认旧标识无现行入口，能力约束、父子层级及归档授权、交付与放弃行为保持一致。
 
-- [ ] G3: 模型与查询按含义使用统一术语
+- [x] G3: 模型与查询按含义使用统一术语
   - Proposal: 统一概念与用词的来源
   - Design: 1. 概念来源与现行用词
   - Contract: `arch-impact` / Section "Business Logic"
@@ -93,7 +93,7 @@
   - Contract: `deterministic-operations` / Section "以实体标识输出差异"
   - Verify: 对照验收 1–3，核实 Section、Example 的定义、正文、概念链接与查询中的操作类型、标识和草案名称一致；既有差量粒度、引用规则、示例效力与诊断边界保持不变。
 
-- [ ] G4: Agent 与 Subagent 的角色、委派和独立判断清晰可辨
+- [x] G4: Agent 与 Subagent 的角色、委派和独立判断清晰可辨
   - Proposal: 明确委派双方
   - Design: 3. 委派与工作指导
   - Contract: `agent` / Section "按需委托 Internal Agents"
@@ -162,7 +162,7 @@
   - Contract: `subagent-self-read` / Section "Subagent 测试策略（L1）"
   - Verify: 对照验收 2、3、7，从阶段职责、独立委派与接续交接核实执行者、授权、反馈与最终处置归属不变；检查通用 Build 审查与具名角色的边界。
 
-- [ ] G5: 实施和质量协作统一使用委派双方的名称
+- [x] G5: 实施和质量协作统一使用委派双方的名称
   - Proposal: 明确委派双方
   - Design: 3. 委派与工作指导
   - Contract: `agent-prompt-guidance` / Section "从契约出发的行为检查"
@@ -249,7 +249,7 @@
   - Contract: `task-decomposition` / Section "Key Examples"
   - Verify: 对照验收 3、7，结合真实生成的角色制品、CLI 诊断和委派结果，核实反馈指向 Agent，独立审查、优化、等待、验证与结果导入的条件和权限不因改名而变化。
 
-- [ ] G6: Agent 工作台的源指导、工具投影和独立入口一致
+- [x] G6: Agent 工作台的源指导、工具投影和独立入口一致
   - Proposal: 明确委派双方
   - Design: 3. 委派与工作指导
   - Contract: `agent-tool-integration` / Section "声明工具路径元数据"
@@ -306,7 +306,7 @@
   - Contract: `workspace-update` / Section "Key Examples"
   - Verify: 对照验收 3、7、8 与已确认的主体措辞及意图，核实三种角色均从共享片段取得委派关系、普通入口与角色入口各自取得所需指导；实际生成、再生成后结果一致，角色配置和用户文件不受损。
 
-- [ ] G7: 决策记录的机制、制品和操作按同一套名称协作
+- [x] G7: 决策记录的机制、制品和操作按同一套名称协作
   - Proposal: 统一 Decision Record 格式与诊断
   - Design: 2. 保留语义边界，更新结构
   - Design: 4. 当前记录格式与出错路径
@@ -335,7 +335,7 @@
   - Contract: `propose-workflow` / Section "影响分析与目标编译"
   - Verify: 对照验收 2–4，核实机制、记录与管理能力的名称及依赖一致；形成、选择、更新、绑定与归档使用同一份记录，条目状态、结构约束与历史差异判定不变。
 
-- [ ] G8: 现行记录格式和出错模板相匹配
+- [x] G8: 现行记录格式和出错模板相匹配
   - Proposal: 统一 Decision Record 格式与诊断
   - Design: 4. 当前记录格式与出错路径
   - Contract: `cli` / Section "统一结果与诊断通道"
@@ -360,7 +360,7 @@
   - Contract: `validation-commands` / Section "Business Logic"
   - Verify: 对照验收 3、4、6，核实直接读取、列表、绑定发现及 Candidate 来源只接受当前类型，不自动改写原件；归档仍仅核对路由头，对损坏的头给出警告并原样保留活动记录。以完整文档、创建输入和补丁的错误分别核对文本与 JSON 指向的模板、字段、可读性及跨平台路径；非格式问题不误报，通用修复仍须验证原件、绑定与历史依据。
 
-- [ ] G9: 本仓库运行中的记录在新格式下保留原始依据
+- [x] G9: 本仓库运行中的记录在新格式下保留原始依据
   - Proposal: 统一 Decision Record 格式与诊断
   - Design: 5. 本仓库自举与中断边界
   - Contract: `candidate-commands` / Section "Business Logic"
@@ -371,7 +371,7 @@
   - Contract: `decision-record-operations` / Section "Business Logic"
   - Verify: 对照验收 4–6，以切换时实际清单、同一模型基线上的前后结果和原始字节为证，核实只有活动记录的类型值变化，未掩盖差异、改写历史、覆盖并发修改或沿用失效的 Candidate 确认；中断后仅继续处理仍需调整且已复核的文件。
 
-- [ ] G10: 跨入口核实整体一致性与可交付性
+- [x] G10: 跨入口核实整体一致性与可交付性
   - Proposal: 统一概念与用词的来源
   - Proposal: 按职责命名模型对象
   - Proposal: 明确委派双方
