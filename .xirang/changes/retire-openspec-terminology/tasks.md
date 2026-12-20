@@ -40,3 +40,15 @@
   - Design: 本仓库活动记录保真
   - Contract: `decision-record` / Section "保持标识稳定和内容最新"
   - Verify: 按验收标准 5–9 对比原始字节与同一模型下的记录状态，确认仅指定文件头少两行，其他记录和历史未变。核对来源变化时拒绝覆盖、中断后不重复写入、交付版本不含一次性处理，以及刷新工作台后记录发现和受管清理边界同时成立。
+
+## Required Corrections
+
+- [x] R1: 让 PowerShell 安装与卸载区分实际导入和多行文本中的配置示例
+  - Contract: `completion-command` / Section "安装与卸载"
+  - Verify: 合法配置字符串或块注释中包含完整示例时，安装后能实际加载补全，卸载后示例及其余用户配置不变。
+- [x] R2: 让独立的 PowerShell 受管导入在前序标记残缺时仍可安全卸载
+  - Contract: `completion-command` / Section "安装与卸载"
+  - Verify: 旧块缺失结束标记时安装、加载、卸载并重载，确认移除新导入且保留旧内容；不能安全清理时不得先删除脚本并报告成功。
+- [x] R3: 让记录文件头未知字段的诊断指向可执行的用户处置
+  - Contract: `decision-record-operations` / Section "Business Logic"
+  - Verify: 旧字段单独及同时出现时，完整与绑定读取都保留正确模板，不要求提交无法核实的修复或让 Agent 直接编辑。核对原件保留和可受控修复的对照情形。

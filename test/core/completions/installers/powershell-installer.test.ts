@@ -314,7 +314,7 @@ describe('PowerShellInstaller', () => {
       await expect(fs.readFile(profilePath, 'utf-8')).resolves.toBe(before + after);
     });
 
-    it('retains a target import in an ambiguous block and warns about an unmatched start', async () => {
+    it('removes the complete block and warns about an earlier unmatched start', async () => {
       const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -328,12 +328,12 @@ describe('PowerShellInstaller', () => {
 
       await fs.writeFile(profilePath, initialContent);
       await withOutput(true, async () => {
-        expect(await installer.removeProfileConfig()).toBe(false);
+        expect(await installer.removeProfileConfig()).toBe(true);
       });
       expect(JSON.parse(stdout.mock.calls[0][0])).toMatchObject({
         diagnostics: [{ level: 'warning', code: 'COMPLETION_WARNING', message: expect.stringContaining('no matching end marker') }],
       });
-      await expect(fs.readFile(profilePath, 'utf-8')).resolves.toBe(initialContent);
+      await expect(fs.readFile(profilePath, 'utf-8')).resolves.toBe('# Xirang:START\n');
     });
 
     it('should return false on invalid marker placement', async () => {
@@ -752,6 +752,45 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 $xirangCompleter = {}
 Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 `;
+
+    it.each([
+      ["$sample = @'", "'@"],
+      ['$sample = @"', '"@'],
+      ["$sample = 'alternate", "text'"],
+      ['<#', '#>'],
+    ])('ignores a complete configuration example inside %s during install and uninstall', async (open, close) => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+      const importLine = `. "${installer.getInstallationPath()}"`;
+      const original = [
+        open, '# Xirang:START - Xirang completion (managed block, do not edit manually)',
+        importLine, '# Xirang:END', close, '',
+      ].join('\r\n');
+      await fs.writeFile(profile, original);
+      expect(await installer.install(mockCompletionScript)).toMatchObject({ success: true, profileConfigured: true });
+      expect((await fs.readFile(profile, 'utf8')).slice(original.length)).toContain(importLine);
+      expect(await installer.uninstall()).toMatchObject({ success: true });
+      expect(await fs.readFile(profile, 'utf8')).toBe(original);
+    });
+
+    it('can remove its own complete block after an unrelated unterminated marker', async () => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+      const original = '# Xirang:START - Xirang completion (managed block, do not edit manually)\n. "other.ps1"\n';
+      await fs.writeFile(profile, original);
+      expect(await installer.install(mockCompletionScript)).toMatchObject({ success: true, profileConfigured: true });
+      expect(await installer.uninstall()).toMatchObject({ success: true });
+      expect(await fs.readFile(profile, 'utf8')).toBe(original);
+      await expect(fs.access(installer.getInstallationPath())).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('retains the script when its import is in an incomplete block', async () => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+      const original = `# Xirang:START\n. "${installer.getInstallationPath()}"\n`;
+      await fs.writeFile(profile, original);
+      await fs.writeFile(installer.getInstallationPath(), mockCompletionScript);
+      expect(await installer.uninstall()).toMatchObject({ success: false });
+      expect(await fs.readFile(profile, 'utf8')).toBe(original);
+      expect(await fs.readFile(installer.getInstallationPath(), 'utf8')).toBe(mockCompletionScript);
+    });
 
     it('should successfully uninstall when completion script exists', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;

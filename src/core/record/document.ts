@@ -227,7 +227,14 @@ function readHeader(content: string, location: string) {
       failure.repair = artifactRepair(template, REPAIR_USAGE);
       throw failure;
     }
-    throw recordFormatError(error, content, location, template, REPAIR_USAGE, 2, lines.slice(1, delimiter).join('\n') + '\n');
+    const issue = recordFormatError(error, content, location, template, REPAIR_USAGE, 2, lines.slice(1, delimiter).join('\n') + '\n');
+    // Unknown header fields also prevent verifying the source of a repair.
+    if (issue.code === 'RECORD_PAYLOAD_INVALID' && issue.repair) {
+      issue.repair.agentPrompt = 'Ask the user to compare the header with the template and remove only confirmed obsolete fields. '
+        + 'Preserve the binding, decisions and historical baseline. The Agent cannot edit the file directly or submit a repair for unverifiable metadata. '
+        + 'For an active Record, inspect the original with `xirang record repair <filename>` and recheck with `xirang record check <filename>` after the user corrects it.';
+    }
+    throw issue;
   }
 }
 

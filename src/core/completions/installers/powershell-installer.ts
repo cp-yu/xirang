@@ -9,6 +9,49 @@ function profileImportLine(scriptPath: string): string {
   return `. "${scriptPath}"`;
 }
 
+// A dot-source line or marker inside a multi-line string or comment is user text.
+// Keep the original lines for byte-preserving edits; only match whole lines of code.
+function profileLines(content: string) {
+  const lines: string[] = content.match(/[^\r\n]*(?:\r\n|[\r\n])|[^\r\n]+$/g) ?? [];
+  let hereEnd = '';
+  let quote = '';
+  let comments = 0;
+  const code = lines.map(line => {
+    const eligible = !hereEnd && !quote && !comments;
+    let i = 0;
+    if (hereEnd) {
+      if (!line.startsWith(hereEnd)) return '';
+      i = hereEnd.length;
+      hereEnd = '';
+    }
+    for (; i < line.length; i++) {
+      const ch = line[i];
+      const next = line[i + 1];
+      if (comments) {
+        if (ch === '<' && next === '#') { comments++; i++; }
+        else if (ch === '#' && next === '>') { comments--; i++; }
+      } else if (ch === '`' && quote !== "'") {
+        i++;
+      } else if (quote) {
+        if (ch === quote && next === quote) i++;
+        else if (ch === quote) quote = '';
+      } else if (ch === '#') {
+        break;
+      } else if (ch === '<' && next === '#') {
+        comments++;
+        i++;
+      } else if (ch === '@' && (next === "'" || next === '"') && !line.slice(i + 2).trim()) {
+        hereEnd = next + '@';
+        break;
+      } else if (ch === "'" || ch === '"') {
+        quote = ch;
+      }
+    }
+    return eligible ? line.trim() : '';
+  });
+  return { lines, code };
+}
+
 /**
  * Installer for PowerShell completion scripts.
  * Works with both Windows PowerShell 5.1 and PowerShell Core 7+
@@ -184,7 +227,7 @@ export class PowerShellInstaller {
         }
 
         const scriptLine = profileImportLine(scriptPath);
-        if (profileContent.split(/\r\n|[\r\n]/).some(line => line.trim() === scriptLine)) {
+        if (profileLines(profileContent).code.includes(scriptLine)) {
           continue; // Already configured, skip
         }
 
@@ -209,39 +252,36 @@ export class PowerShellInstaller {
     return anyConfigured;
   }
 
-  private removeManagedProfileImports(content: string, importLine: string): { content: string; unmatchedStart: boolean } {
-    // Keep each line ending with its line so removing imports cannot reformat the profile.
-    const lines: string[] = content.match(/[^\r\n]*(?:\r\n|[\r\n])|[^\r\n]+$/g) ?? [];
+  private removeManagedProfileImports(content: string, importLine: string) {
+    const { lines, code } = profileLines(content);
     const { start, end } = this.PROFILE_MARKERS;
-    let depth = 0;
-    let blockStart = 0;
-    let nested = false;
-
-    for (let index = 0; index < lines.length; index++) {
-      const line = lines[index].trim();
+    let blockStart = -1;
+    let unmatchedStart = false;
+    let unresolved = false;
+    let imports: number[] = [];
+    for (const [index, line] of code.entries()) {
       if (line === start || line.startsWith(`${start} - `)) {
-        if (depth === 0) {
-          blockStart = index;
-          nested = false;
-        } else {
-          nested = true;
+        // A freshly installed block is independent of any earlier incomplete block.
+        if (blockStart >= 0) {
+          unmatchedStart = true;
+          unresolved ||= imports.length > 0;
         }
-        depth++;
-      } else if (line === end && depth > 0) {
-        depth--;
-        if (depth !== 0 || nested) continue;
-
-        if (index === blockStart + 2 && lines[blockStart + 1].trim() === importLine) {
+        blockStart = index;
+        imports = [];
+      } else if (blockStart >= 0 && line === importLine) {
+        imports.push(index);
+      } else if (blockStart >= 0 && line === end) {
+        if (imports.length && index === blockStart + imports.length + 1) {
           lines.fill('', blockStart, index + 1);
         } else {
-          for (let bodyIndex = blockStart + 1; bodyIndex < index; bodyIndex++) {
-            if (lines[bodyIndex].trim() === importLine) lines[bodyIndex] = '';
-          }
+          for (const at of imports) lines[at] = '';
         }
+        blockStart = -1;
+        imports = [];
       }
     }
-
-    return { content: lines.join(''), unmatchedStart: depth > 0 };
+    if (unresolved || imports.length) throw new Error('Cannot safely remove the import from an incomplete PowerShell profile block.');
+    return { content: lines.join(''), unmatchedStart: unmatchedStart || blockStart >= 0 };
   }
 
   /**
@@ -256,35 +296,20 @@ export class PowerShellInstaller {
     let anyRemoved = false;
 
     for (const profilePath of profilePaths) {
+      let file;
       try {
-        // Read profile content with encoding detection
-        let profileContent: string;
-        let fileEncoding: BufferEncoding = 'utf-8';
-        let fileBom: Buffer = Buffer.alloc(0);
-        try {
-          const file = await this.readProfileFile(profilePath);
-          profileContent = file.content;
-          fileEncoding = file.encoding;
-          fileBom = file.bom;
-        } catch (err: any) {
-          if (err?.code === 'ENOENT') {
-            continue; // Profile doesn't exist, nothing to remove
-          }
-          diagnostic(`Cannot read ${cliLiteral(profilePath)} (${cliLiteral(err?.message ?? String(err))}).`, 'COMPLETION_WARNING');
-          continue;
-        }
-
-        const { content: newContent, unmatchedStart } = this.removeManagedProfileImports(profileContent, importLine);
-        if (unmatchedStart) {
-          diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
-        }
-        if (newContent === profileContent) continue;
-
-        await this.writeProfileFile(profilePath, newContent, fileEncoding, fileBom);
-        anyRemoved = true;
+        file = await this.readProfileFile(profilePath);
       } catch (error) {
-        diagnostic(`Cannot clean ${cliLiteral(profilePath)} (${cliLiteral(String(error))}).`, 'COMPLETION_WARNING');
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+        throw error;
       }
+      const { content, unmatchedStart } = this.removeManagedProfileImports(file.content, importLine);
+      if (unmatchedStart) {
+        diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
+      }
+      if (content === file.content) continue;
+      await this.writeProfileFile(profilePath, content, file.encoding, file.bom);
+      anyRemoved = true;
     }
 
     return anyRemoved;
@@ -409,11 +434,9 @@ export class PowerShellInstaller {
         };
       }
 
-      // Remove the completion script
-      await fs.unlink(targetPath);
-
-      // Remove profile configuration
+      // A profile that cannot be cleaned must not be left importing a missing script.
       await this.removeProfileConfig(targetPath);
+      await fs.unlink(targetPath);
 
       return {
         success: true,

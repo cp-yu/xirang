@@ -418,6 +418,8 @@ describe('Record results and diagnostics', () => {
       scope: { kind: 'record', ref: 'design.md', file: '.xirang/records/design.md', line: 2 },
       repair: { field: [field], location: { line: 2, column: 1, offset: 5 } },
     });
+    expect(issue.repair.agentPrompt).not.toContain('--digest');
+    expect(issue.repair.agentPrompt).toContain('xirang record check');
     expect(path.basename(issue.repair.templatePath)).toBe('record.md');
     expect(parseDecisionRecord(await fs.readFile(issue.repair.templatePath)).metadata.entity).toBe('decision-record');
     const text = await runCLI(show, { cwd: root });

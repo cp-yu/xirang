@@ -6,6 +6,101 @@
   },
   "schemaVersion": 8,
   "changeId": "retire-openspec-terminology",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "evidence-1f2597a08/v-test",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Full pnpm test with Fish available, v-build, v-lint, v-nvim in the same directory."
+            },
+            {
+              "path": "evidence-1f2597a08/v-shell",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Linux PowerShell 7.6.5 TabExpansion2 (probe.ps1) against baseline and current installation, old and new imports retained separately; shellprobe.sh for steps."
+            },
+            {
+              "path": "evidence-1f2597a08/v-coexist",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Temporary CLI install and mixed-tool projects; compare coexist-before, coexist.py, includes Candidate source checks."
+            },
+            {
+              "path": "evidence-1f2597a08/v-route",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "CRLF legacy fields at six real CLI entry points in isolated projects; route.py supplies probes."
+            },
+            {
+              "path": "evidence-1f2597a08/v-record",
+              "commit": "1f2597a08f2884dc55b8cdc8d9158af1a1c6538a",
+              "description": "Byte and drift comparison of seven records following refresh; dry, applied and manifest preserve original digests and guarded cutover evidence. Compare 3a34d36e4 to HEAD for source/target."
+            }
+          ],
+          "gaps": [
+            "Native Windows (including Windows PowerShell 5.1) and macOS not available. Two Windows-only archive cases skipped. PowerShell 7.6.5 tested on Linux via TabExpansion2, not live keystrokes. No CI."
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "允许息壤与 OpenSpec 共存",
+            "completeness": "G1 以及 G6 的工作台部分已交付。工具级清理名单撤下 OPSX 工作流、角色、提示词、旧参考及角色摘要；更新后的历史清理仅保留登记的息壤命令，不将旧 Codex skill 路径换成另一个猜测路径。",
+            "correctness": "独立构建 HEAD 后，在同一个混装项目分别运行 setup、普通 update 和 update --force。OPSX 路径中带息壤标记、息壤旧路径中仅有 OpenSpec／OPSX 标记、未配置工具残留及自建 skill 均逐字节保持；同时所选工具工作台交付、应删的息壤制品按入口删除。另使第二个工具的历史命令目录不可写：update 报出已删一项和失败路径，保留两份非目标命令；恢复权限重试只删剩余受管项。",
+            "coherence": "符合 design.md「按制品归属划清清理边界」及验收 8、9，Expected workspace-init-update / Business Logic、Key Examples 和 workspace-update / Key Examples；未把退役逻辑移除误作用户数据迁移。setup 仍走共享同步（src/core/setup.ts:100–123）；普通与强制刷新复用同一工具清理（src/core/templates/sync-engine.ts:659–719、803–815）；批次成功后按已配置工具清理历史命令（src/core/update.ts:89–96、146–182）。",
+            "risk": "删除属不可逆操作，仍依赖明确登记与现存所有权证据；尤其要覆盖历史目录、同名异属与工具配置不同的组合。未在原生 Windows、macOS 实测。",
+            "evidence": "独立记录 work.ibG5SU/workbench-record-results、retry-and-tab-results；核阅登记提交的 v-coexist 和 coexist-before。src/core/shared/artifact-ownership.ts:7–24 只接受 xirang 作者及版本证据；src/core/templates/sync-engine.ts:182–189、498–517、654–683 去掉旧责任。`git grep -nE 'opsx-implementer|opsx-impact-sweeper|opsx-new-change|opsx-apply-phase2-optimization|opsx-apply.prompt' HEAD -- src` 无匹配。现有 test/core/workflow-installation.test.ts:524–604 及 test/core/update.test.ts:133–157 还覆盖跨入口和部分清理。",
+            "recommendation": "该目标可接受；跨平台结论保持为代码和现有测试支持，不声称原生平台验证。"
+          },
+          {
+            "target": "统一 PowerShell 补全名称",
+            "completeness": "G2 的新脚本、三个 Verb-Noun 函数、真实动态建议和普通安装往返已交付，未保留旧别名或迁移。但安装与卸载不能可靠区分合法 PowerShell 配置中的字面文本，以及当前版本确实写出的受管导入。",
+            "correctness": "发现一（用户配置被改写）：含有标记和新目标导入示例的合法 PowerShell here-string 应原样保留。实际安装把字符串里的导入文本误判为已配置，加载后 Get-XirangChanges 不存在；随后卸载删掉字符串内三行用户文本。原因是 src/core/completions/installers/powershell-installer.ts:186–202、212–244、277–284 按行文本匹配，不区分 PowerShell 字符串与真实导入。发现二（新受管导入未卸载）：当旧导入块的结束标记注释缺失但旧配置仍可执行时，安装成功并追加可执行的新块；卸载返回成功及警告并删除脚本，却留下刚写出的新导入，重载报找不到 XirangCompletion.ps1。追加与全局嵌套深度判断不一致：src/core/completions/installers/powershell-installer.ts:191–202、220–244、398–420。平衡且独立的正常新旧块逐字节往返通过。",
+            "coherence": "两处违反 design.md「PowerShell 补全独立命名」和验收 1，以及 Expected completion-command / 安装与卸载 的「卸载仅在确认或显式 --yes 时移除相应脚本与受管配置，保留用户内容」；案例使用实际生成的拼写，不依赖「受管」是否包括等价但手写的导入形式。修正只需可靠管理本版配置，而不是识别、修复或迁移 OPSX。",
+            "risk": "合法的用户字符串内容会丢失；遇到遗留残缺标记，退出码 0 与悬空导入并存，污染之后的 PowerShell 启动。此为实际复现，不是 Windows 兼容性推测。",
+            "evidence": "Exchange 的 review-powershell.py 及 work.ibG5SU/pwsh-results 保存 Linux PowerShell 7.6.5 隔离 HOME/PROFILE 的正常与两个失败对照。独立 TabExpansion2 输出与基线逐项相同（retry-and-tab-results）；src/core/completions/templates/powershell-templates.ts:6–30、src/core/completions/generators/powershell-generator.ts:197–218 保持原 __complete 数据来源。`git grep -nE 'Get-OPSX|OPSXCompletion' HEAD -- src` 为空。现有 test/core/completions/installers/powershell-installer.test.ts:285–337、701–745 覆盖混合/相邻标记和 UTF‑16 LE 正常往返，但把残缺嵌套块单独交给移除函数，未验证先安装再卸载，也未区分 PowerShell 字面文本，因此上述失败可随现有测试一同通过。Windows 5.1、原生 macOS 与实时交互未实测。",
+            "recommendation": "修正后复审；用真实配置的安装—加载—卸载往返保护两个边界，任何无法确认的受管配置不应在删除目标后报告完成。"
+          },
+          {
+            "target": "让 Proposal 说清改进目标与破坏性影响",
+            "completeness": "G3 已覆盖 Expected Model、生成指导及模板、现行文档示例、Change 实际 Proposal 和 Tasks 引用。无需重写既有 Proposal 或增加标题解析。",
+            "correctness": "沿临时项目实际生成的 Propose skill 和 drafting reference 进入 Proposal 工作指导，作一次语义判断：它要求按成果而非文件改动组织目标，范围和重要排除项明确；**BREAKING** 是逐项标识，尚须指出失效用法及必要行动，未暗示没有行动时要臆造迁移步骤。Why 与 Impact 仍分别说明价值和影响；本 Change 三项标记均给出可执行行动。六项 Tasks 引用可按目标名回查，Contract 仍按 identity 与 Section 解析。",
+            "coherence": "符合 design.md「以改进目标组织 Proposal」及验收 2–4，Expected proposal-document / Proposal 说明动机与范围 和不变的 tasks-document / Tasks 安排执行与验证。这里的「能按改进目标名称回查 Proposal」是人或 Agent 可根据名称定位，不是新设标题解析或语义门禁；若解释为必须自动查找，会与 design.md:23 的明确排除冲突。",
+            "risk": "外部消费者若硬编码原标题需修改匹配规则；这是已披露的唯一标题兼容变化。保留历史文本和既有 Proposal 不构成遗漏。",
+            "evidence": "独立生成内容见 work.ibG5SU/workbench-record-results；与提交的 `.xirang/references/artifacts/proposal.md`:21–43、guidance/references/artifacts/proposal.md:11–33、docs/getting-started.md:137–146 一致。`git grep -n '## What Changes' HEAD -- src guidance docs ':!docs/reflection'` 无匹配；三类引用语法见 src/core/parsers/task-structure.ts:37–45、184–212，代码无差异；`node bin/xirang.js check retire-openspec-terminology --json` 对真实 Tasks 和 Change 均通过。",
+            "recommendation": "该目标可接受；遵守项目 hook，不加措辞断言型持久测试。"
+          },
+          {
+            "target": "仅以文件名管理 Decision Record",
+            "completeness": "G4–G6 的严格文件头、按文件名发现与操作、记录保真及间接入口已基本交付。缺口是用户碰到退役字段后收到不适用的修复指引；拒绝格式本身正确。",
+            "correctness": "文件头仅允许 entity、change、semanticModelFingerprint；渲染不写旧字段，完整读与绑定头读共用约束。CLI 实测任一或两个旧字段均定位并指向可打开的 record.md，原件不变；旧位置文件和目录不影响合法列表，现行非法文件仍报错。独立以 3a34d36e4 的源字节对 HEAD：仅指定文件头两行被删除，其他六份记录和 current model 字节相同，旧、新版在同模型的 show/status 输出完全一致且仍 relevant。另确认诊断违约：任一旧字段出现时，repair.agentPrompt 明确指向带摘要的 `xirang record repair` 提交入口，并说不可直接编辑；按提示提交仅删旧行的候选，两种旧字段均必然报 RECORD_SOURCE_UNVERIFIABLE。通用提示由 src/core/record/document.ts:190–192、214–231 挂载，但原件保真检查在同文件:268–295 重用严格解析，先于 src/core/record/workspace.ts:276–289 的替换安全地拒绝。普通可修复的 entity 判别值异常作为对照成功。",
+            "coherence": "按 design.md「记录格式与发现范围」「本仓库活动记录保真」、验收 5–7 以及 Expected decision-record / 以条目与结构两部分表达确认内容、deterministic-operations / 管理 Decision Record 生命周期、decision-record-operations / Business Logic、Key Examples，拒绝旧格式且不自动迁移是有意的。指引只能指向可执行且在授权内的行动（不变的 cli / 按现行格式诊断制品）；本 Change 的 proposal.md:12 已明确持有者按模板手工移除旧字段，当前 CLI 未将这种用户处置与 Agent 不可直接改写的权限分开。不建议放宽正式修复或允许 Agent 手改。",
+            "risk": "从 CLI 诊断开始而未读发行说明的用户/Agent 会尝试必定失败的步骤，或误以为旧记录无法处理；这不等于数据丢失。一次性切换最终状态已逐字节证实：登记的 dry/applied 记载摘要冲突、差异拒绝和不写重跑，但没有提交可复审的临时补丁/完整切换脚本，不能独立认定实际切换每个时点都做了并发复查；仅看最终相同字节，漏掉替换前复查也可能通过。",
+            "evidence": "独立 work.ibG5SU/workbench-record-results、record-repair-results；src/core/record/document.ts:161–168、234–236、305–316、343–354，src/core/record/workspace.ts:193–250；通过 Change 状态/校验、Quality、归档和 Candidate 的证据 v-route、v-coexist 与调用点 src/core/validation/change-records.ts:18–32、src/core/archive.ts:255–279、src/core/candidate/validator.ts:306–322 一致。归档只警告并保留原件，Candidate 拒绝且无 reviewDigest。创建/补丁按实际来源选模板（src/commands/record.ts:48–59、259–265）；现有 test/commands/record-json.test.ts 的旧头用例查模板和原件，没有检验指导所指的命令能否用于该旧头。`git grep -nE 'explorationId|recordId|\\.explore-' HEAD -- src` 无匹配，`git diff 3a34d36e4 HEAD -- .xirang/model .xirang/changes/archive` 为空。",
+            "recommendation": "保留严格读写和已完成的字节切换；纠正退役字段诊断所给的行动，并验证任一字段的拒绝、正确模板与可执行指引同时成立。"
+          }
+        ],
+        "overall": {
+          "conclusion": "审查 1f2597a08f2884dc55b8cdc8d9158af1a1c6538a；六项实施目标均标完成，无 Required Corrections 或既有意见。共存和 Proposal 成立，Decision Record 的数据与发现边界成立；PowerShell 配置保护和卸载存在两个确认缺陷，记录迁移诊断存在一个确认缺口。独立核对最终提交、绑定记录和七项语义 Delta；当前 `check` 通过并不能发现这三项行为问题。登记证据 v-test 在两批共 2,730 项通过、2 项 Windows 归档跳过，另有 build/lint/Neovim 成功；本人从 Git 提交独立重建并运行上述定向探针，未运行 CI。原生 Windows、macOS 和实时按键未验证。",
+          "recommendation": "暂不建议验收。先修 PowerShell 配置识别和安装/卸载联动，再修 Decision Record 的诊断行动；保留本次确认的旧脚本与旧记录不自动迁移边界。针对修正复审，不需重做已通过的改进。"
+        }
+      }
+    }
+  ],
   "opt": null
 }
