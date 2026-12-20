@@ -405,7 +405,8 @@ describe('config command integration', () => {
     if (source === undefined) expect(fs.existsSync(file)).toBe(false);
     else expect(fs.readFileSync(file, 'utf8')).toBe(source);
     if (_name === 'bad values and reference') {
-      expect(errors).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE' }));
+      expect(errors).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE',
+        message: expect.stringMatching(/^Cannot read `decomposition` at `[^`]+` \(`[^`]+`\)\.$/) }));
       expect(report.fields).toContainEqual(expect.objectContaining({ path: 'architecture.outline.definitionDepth', source: 'fallback', value: 2 }));
     }
   });

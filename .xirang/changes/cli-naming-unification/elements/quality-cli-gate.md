@@ -11,7 +11,7 @@ definition: Quality CLI 是以实施基线、Git 与委派上下文为依据的�
 
 ### Section: 统一输出与诊断结构
 
-`xirang quality` 各子命令 SHALL 在默认模式将必要结果写入 stdout，警告和错误写入 stderr。无必要返回值且无诊断的成功写入默认静默，JSON 仅返回 `{"success":true}`。调用失败保留稳定 code，结构非法使用 `INPUT_INVALID` 并以 2 退出，关联不符或操作失败以 1 退出。字段诊断在适用时给出 path、expected、actual 和 suggestion。`--json` 将请求结果放入 `data`，诊断和处置建议放入同一对象的 `diagnostics`。默认可直接取得基线与未提交路径、状态中的委派事实和显式请求的历史。成功查询如实呈现缺失的事实。
+`xirang quality` 各子命令 SHALL 在默认模式将必要结果写入 stdout，警告和错误写入 stderr。无必要返回值且无诊断的成功写入默认静默，JSON 仅返回 `{"success":true}`。调用失败保留稳定 code，结构非法使用 `INPUT_INVALID` 并以 2 退出，关联不符或操作失败以 1 退出。字段诊断在适用时以 `scope` 指出字段位置，并给出 expected、actual 和 suggestion。`--json` 将请求结果放入 `data`，诊断和处置建议放入同一对象的 `diagnostics`。默认可直接取得基线与未提交路径、状态中的委派事实和显式请求的历史。成功查询如实呈现缺失的事实。
 
 ### Section: Key Examples
 

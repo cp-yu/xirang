@@ -5,6 +5,7 @@
   - Design: 1. 删除 Semantic Browser、`arch export` 与 vendored LikeC4
   - Contract: `agent` / Section "按用户意图修改项目配置"
   - Contract: `arch-export` / Section "arch export 命令 SHALL 导出架构图"
+  - Contract: `arch-outline` / Section "Business Logic"
   - Contract: `arch-plan-remove` / Section "Key Examples"
   - Contract: `authoring-conventions` / Section "Change Review 使用统一 Diff IR"
   - Contract: `cli` / Section "统一结果与诊断通道"
@@ -221,7 +222,7 @@
   - Contract: `workspace-init-update` / Section "Business Logic"
   - Contract: `workspace-init-update` / Section "Key Examples"
   - Contract: `workspace-init` / Section "Scope and Non-goals"
-  - Verify: 对照 Acceptance Criteria 3：JSON 输出使用 `current`、`current-only`、`current-model-invalid` 与 `semanticModelFingerprint`；内部名称、CLI 文本、写作指导与项目文档中不再以 Formal 指代当前 Semantic Model。
+  - Verify: 对照 Acceptance Criteria 3：JSON 输出使用 `current`、`current-only` 与 `semanticModelFingerprint`，内部比较不可用原因为 `current-model-invalid`；内部名称、CLI 文本、写作指导与项目文档中不再以 Formal 指代当前 Semantic Model。
 
 - [x] G5: 诊断结构与 CLI 文案按约定统一
   - Proposal: 诊断与文案

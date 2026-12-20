@@ -14,6 +14,22 @@ definition: Arch Outline 定义 `xirang arch outline` 的确定性模型结构�
 
 Arch Outline SHALL 只读投影当前 Semantic Model 的完整层级及显式选择的语义展开，供导航与认知恢复。它不返回 Contracts 或 Sections，不读取活动 Change、实现代码或 Git 证据。
 
+### Section: Business Logic
+
+默认输出 SHALL 包含全部 Elements 的 identity、kind、title、parent、depth 与规模计数，不返回 Relationships、Metamodel 或 Definitions。显式选择关系或元模型时返回全部持久 Relationships 及完整 Element/Relationship Kind 声明；关系保持 canonical source、kind、target。任何 projection 选择都不裁剪 hierarchy，展开的规范内容不摘要或截断。
+
+Definition projection SHALL 使用有效 architecture.outline.definitionDepth，默认 2；Project Root depth 为 0。显式 --definition-depth 为当前调用选择并覆盖深度，不改项目配置。深度内返回完整 definition，深处标明未加载。
+
+每次输出 SHALL 先回显本次选择：元素数、Definitions 是否选择及实际加载深度与已加载数量、Relationships 与 Metamodel 是否选择。JSON 的 `data` 为 `{selection, elements, relationships?, metamodel?, counts}`：
+
+- `elements` 按层级先序排列，每项含 `identity`、`kind`、`title`、`parent` 与 `depth`；不含 `children`，子元素由 `parent` 与先序位置确定。
+- 选择 Definitions 时每项含 `definition: {state, text?}`，`state` 取 `loaded` 或 `not-loaded`，只有 `loaded` 带 `text`。
+- `relationships` 每项为 `{source, kind, target}`；`metamodel` 含完整 Element Kinds 与 Relationship Kinds。
+
+文本与 markdown 以 `- <identity> [<kind>] "<title>"` 逐层缩进呈现树；已加载的 definition 作为缩进块紧随节点，多行内容保持在块内，不破坏树结构；未加载时注明原因（如所在深度超过加载深度）。Relationships 一行一条 `source --kind--> target`；Metamodel 按 Kind 分块列出字段与正文，不内嵌 JSON。
+
+--format SHALL 支持 text、markdown、json，默认为 text；三者从同一 canonical result 生成；`--format json`、`--format=json` 与 `--json` 在 `data` 提供相同投影。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的身份及排序语义一致。
+
 ### Section: Key Examples
 
 以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。

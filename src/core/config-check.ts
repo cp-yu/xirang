@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { cliLiteral } from '../utils/cli-text.js';
 import { checkExtensions } from './hooks/load.js';
 import { isExtensionError } from './hooks/manifest.js';
 import { addExtensionConfigValues, inspectConfigValues, isExtensionConfigKey, readProjectConfigFile } from './project-config.js';
@@ -56,7 +57,7 @@ export async function checkProjectConfig(projectRoot: string) {
       fs.accessSync(target, fs.constants.R_OK);
       if (!fs.statSync(target).isFile()) throw new Error('not a readable file');
     } catch (error) {
-      issues.push({ level: field.path === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `${target}: ${error instanceof Error ? error.message : String(error)}`, suggestion: 'Correct the reference or provide a readable guidance file.' });
+      issues.push({ level: field.path === 'git.commitGuide' ? 'warning' : 'error', code: 'CONFIG_REFERENCE_UNREADABLE', field: field.path, message: `Cannot read ${cliLiteral(field.path)} at ${cliLiteral(target)} (${cliLiteral(error instanceof Error ? error.message : String(error))}).`, suggestion: 'Correct the reference or provide a readable guidance file.' });
     }
   }
   const problems = workspace?.problems ?? [];
