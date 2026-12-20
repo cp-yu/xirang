@@ -1,6 +1,6 @@
 ---
 change: model-terminology-alignment
-entity: confirmed-design-record
+entity: decision-record
 semanticModelFingerprint: fb83cf6149bb7b4e4818d050d575a8068436eafec0b1ce8f0f4613c430572408
 ---
 schemaVersion: 4

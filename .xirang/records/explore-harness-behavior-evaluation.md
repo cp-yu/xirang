@@ -1,5 +1,5 @@
 ---
-entity: confirmed-design-record
+entity: decision-record
 semanticModelFingerprint: 1e18f7061da641f85b6871e579c72babbc2e217c08a287a23da9d7b80d1641a3
 ---
 schemaVersion: 4
