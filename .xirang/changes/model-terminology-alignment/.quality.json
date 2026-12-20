@@ -120,7 +120,81 @@
           "recommendation": "暂不判定完整达标。修正路由诊断传递、工作台 Contract 中的分工表述和 README 的 Build 产物称谓，再按实际影响复核；保留 Linux 之外尚无原生运行证据的说明，并将正式归档留待用户授权。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "model-terminology-alignment",
+        "changeInstanceId": "eb9e9357-74f2-40a4-afc5-5266e5e61efa",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "3185cfdb85e7eb480fb5edad69c9dbf44be46b20",
+          "branchName": "model-terminology-alignment",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-b18c1ddc2/rfull",
+              "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+              "description": "Linux full local test run with Fish 3.7.0 on PATH."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-b18c1ddc2/rbuild2",
+              "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+              "description": "pnpm build"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-b18c1ddc2/rlint",
+              "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+              "description": "pnpm lint"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-b18c1ddc2/rnvim",
+              "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+              "description": "pnpm test:nvim"
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-b18c1ddc2/rrouting",
+              "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+              "description": "Five commands and three forms of damaged routing metadata; see adjacent routing.py."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-b18c1ddc2/rprobe",
+              "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+              "description": "Temporary installed CLI, tools, Candidate and archive checks; see adjacent probe.py."
+            },
+            {
+              "path": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec/.xirang/exchange/model-terminology-alignment/evidence-b18c1ddc2/rmat2",
+              "commit": "b18c1ddc26ffbec9691ce4f774bb1275ea83d1f3",
+              "description": "Complete target and round-trip; see adjacent mat.mjs."
+            }
+          ],
+          "gaps": [
+            "Linux only: no native macOS or Windows run. Two Windows-only archive cases skipped. No CI."
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1–R3：记录路由错误传递、委派与裁决边界、Build 产物名称",
+          "basis": "针对第一轮三项发现复核修正实际效果与相邻回归，重点是共享路由头错误在状态、首次质量基线、检查及归档中的处理与可靠定位；并复核修订后的工作台与关联配置职责及文档。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审提交 b18c1ddc2，第一轮 0b410f50b 的三项发现均已修正，未发现修正引入的新偏差。\n\nR1（tasks.md:387–388，设计 §4、验收 6，目标 `cli`／“统一结果与诊断通道”“按现行格式诊断制品”）：共享路由直接保留解析错误的类型、记录路径、行及模板，并把结构化诊断交给各消费者，不再用编码错误包装旧类型（`src/core/record/workspace.ts:215–248`）。`status` 和首次 `quality baseline` 保留原始诊断，后者把 RecordDocumentError 交回 CLI 边界、不夺走作用域（`src/commands/artifact-workflow.ts:142–158`、`src/core/quality/baseline.ts:66–88`、`src/commands/quality.ts:37–47`、`src/cli/index.ts:337–345`）。`check` 仍以 `RECORD_UNREADABLE` 表示绑定发现失败，并保留实际原因、文件、行、可用字段和模板；这不是编码误分类，也未改变该入口的失败边界（`src/core/validation/change-records.ts:11–33`）。Archive 保留原分类并明确降级为 warning；未判明归属的记录不进入移动清单，只读路由头的机制不变（`src/core/archive.ts:255–280`；目标 `change-archive`／“Edge Cases and Exception Handling”）。我独立复核旧类型、无效 UTF-8、损坏 YAML 和 CRLF 旧类型的 `record show`、`status`、`check` 文本/JSON 输出；有效路由加损坏正文仍可查到绑定而完整读取和校验失败，拒绝记录符号链接时不误给模板，原件均未改。见本次 Exchange 的 `readonly-record-probe.log`。首次基线及归档使用同提交提供的证据：`rrouting` 与 `routing.py` 核对诊断及无 Quality 写入，`rprobe` 核对交付和放弃模式的文本/JSON 告警与原件保留；持久测试 `test/commands/quality.test.ts:30–49`、`test/core/archive.test.ts:210–268` 直接观察这些边界。\n\nR2（tasks.md:389–390，设计 §3、验收 7）：完整目标 `agent-workbench-projection`／“Scope and Non-goals”明确用户负责需其裁决的设计决定，Agent 负责整体推进，Agent 与 Subagent 各在授权内执行，工作台不代行。`project-tooling-configuration`、`project-config-loading`、`references-home` 各自的“Scope and Non-goals”与 `decision-record-operations`／“Business Logic”同步厘清配置消费、指导交付和取得用户确认的责任（本 Change 对应 Delta：`elements/agent-workbench-projection.md:13–15`、`elements/project-tooling-configuration.md:13–15`、`elements/project-config-loading.md:8–15`、`elements/references-home.md:8–21`、`elements/decision-record-operations.md:39–41`）。按职责和授权的限定与 `semantic-model-build`／“从 legacy 文档恢复语义需 Agent 选择归属”“确定性校验后执行独立语义审查”相容：委派可支持语义编写，不替代另一独立只读审查，也不改变用户确认。`.pi`、`guidance` 均无修正差异；Build 仍由通用只读 Subagent 审查，保留精确来源和用户确认（`guidance/references/build/review.md:10–17,40–48`）。\n\nR3（tasks.md:391–392，设计 §1、验收 1、3、8）：`README.md:53–76` 与 `docs/commands.md:1–21` 都把 Build 的产物描述为同一个经审查的 Semantic Model Candidate；`docs/cli.md:3`、`docs/concepts.md:371` 的入口称呼随之对齐，实际命令和历史未改。对 README、docs、guidance 和 .pi（排除历史 reflection）检索旧 Build 描述、旧命令文档标题和 `architecture-cli` 锚点无命中。\n\n重新通过项目 CLI 的 Delta、目标模型、任务、记录四项检查，并独立执行完整目标编译及内存往返，仍为 128 个 Element、64 条 Relationship、40 个能力及 65 个可解析正文引用。相对第一轮，活动记录、当前模型和历史分区未变，因此先前已成立的记录保真和结构结论仍适用。本提交登记的 Linux Build、Lint、2,719 个全量测试（另跳过 2 个 Windows 用例）、Neovim 检查及工作台刷新证据通过；没有原生 Windows 或 macOS 运行证据，未运行 CI。",
+          "recommendation": "接受 R1–R3 修正并导入本意见，无需再为同一三项问题开展复审。保留原生平台证据的限制，正式归档仍须用户授权。",
+          "subject": "R1–R3：记录路由错误传递、委派与裁决边界、Build 产物名称"
+        }
+      }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "共享路由已直接保留原诊断，三个修正经反例复验和独立复审通过。未发现值得另行重构的重复实现或性能问题。"
+  }
 }
