@@ -123,7 +123,7 @@ describe('Contract validation and source locations', () => {
     const current = diagnostics(body);
     for (const issues of [candidate, current]) {
       expect(issues.filter(item => item.code === 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED')).toMatchObject([{
-        line: 10, message: expect.stringContaining('## Contract'),
+        line: 10, suggestion: expect.stringContaining('`## Contract`'),
       }]);
     }
     expect(candidate.map(item => item.code)).toEqual(current.map(item => item.code));

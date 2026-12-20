@@ -32,7 +32,7 @@ describe('top-level show command', () => {
       env: { XIRANG_INTERACTIVE: '0' },
     });
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain('Nothing to show.');
+    expect(result.stderr).toContain('No Change was specified.');
     expect(result.stderr).toContain('xirang show <change>');
     expect(result.stderr).not.toContain('xirang change show');
   });
@@ -262,13 +262,13 @@ describe('top-level show command', () => {
     const result = await runCLI(['change', 'list'], { cwd: testDir });
 
     expect(result.exitCode).not.toBe(0);
-    expect(`${result.stdout}\n${result.stderr}`).toContain("unknown command 'change'");
+    expect(`${result.stdout}\n${result.stderr}`).toContain("Unknown command `change`.");
   });
 
   it('prints nearest matches when not found', async () => {
     const result = await runCLI(['show', 'unknown-item'], { cwd: testDir });
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("Unknown item 'unknown-item'");
+    expect(result.stderr).toContain("Unknown active Change `unknown-item`.");
     expect(result.stderr).toContain('Did you mean:');
   });
 });

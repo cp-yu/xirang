@@ -109,7 +109,7 @@ describe('Element references in complete models', () => {
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
       code, scope: { kind: 'current', file: path.posix.join('elements', 'b.md') },
-      message: expect.stringMatching(/b .*Key Examples.*rule\.D_1/),
+      message: expect.stringMatching(/`b` .*Key Examples.*`rule\.D_1`/),
     }]);
     await expect(prepareChangeSync(root, 'remove')).rejects.toThrow(code);
   });

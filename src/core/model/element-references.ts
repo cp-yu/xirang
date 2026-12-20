@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
@@ -70,7 +71,7 @@ export function checkElementReferences(
     const issue: ModelDiagnostic = {
       level: 'error', code: 'ELEMENT_REFERENCE_UNKNOWN', path: '',
       entity: 'element-declaration', identity: source,
-      message: `Element ${identityLabel(source)} (${referenceLocation(section)}) references missing Element ${target}.`,
+      message: `Element ${identityLabel(source)} (${referenceLocation(section)}) references unknown Element ${cliLiteral(target)}.`,
     };
     if (section === undefined) atSource(issue, 'definition');
     else {

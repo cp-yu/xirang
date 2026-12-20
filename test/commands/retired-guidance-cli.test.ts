@@ -35,7 +35,7 @@ it.each(['validate', 'arch validate', 'candidate validate', 'record validate'])(
   'does not dispatch the retired %s command', async command => {
     const result = await runCLI(command.split(' '));
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("unknown command 'validate'");
+    expect(result.stderr).toContain("Unknown command `validate`.");
   },
 );
 
@@ -43,12 +43,12 @@ it.each(['help authoring', 'schema which', 'schema validate', 'schemas', 'templa
   'rejects the retired %s command', async command => {
     const result = await runCLI(command.split(' '));
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain(`unknown command '${command.split(' ')[0]}'`);
+    expect(result.stderr).toContain(`Unknown command \`${command.split(' ')[0]}\`.`);
   },
 );
 
 it.each(['status --change my-change', 'new change my-change'])('rejects --schema for %s', async command => {
   const result = await runCLI([...command.split(' '), '--schema', 'semantic-model']);
   expect(result.exitCode).not.toBe(0);
-  expect(result.stderr).toContain("unknown option '--schema'");
+  expect(result.stderr).toContain("Unknown option `--schema`.");
 });

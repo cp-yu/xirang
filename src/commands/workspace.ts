@@ -24,15 +24,15 @@ async function readAssignment() {
 }
 
 export function registerWorkspaceCommands(program: Command) {
-  const workspace = program.command('workspace').description('Query a checkout or create and verify assignments');
+  const workspace = program.command('workspace').description('Query a checkout or create and verify assignments.');
   for (const role of ['review', 'opt'] as const) {
     const command = workspace.command(`${role}-check <change-name>`)
-      .option(flags.project, 'Absolute original project root')
-      .option(flags.assign, 'Create from stdin (-) at the current checkout')
-      .option(flags.assignment, 'Read an existing assignment by number')
-      .option('--json', 'Print as JSON')
+      .option(flags.project, 'Specify the original project root directory as an absolute path.')
+      .option(flags.assign, 'Create an assignment in the current checkout from standard input (`-`).')
+      .option(flags.assignment, 'Read an existing assignment by number.')
+      .option('--json', 'Output as JSON.')
       .addHelpText('after', () => '\n' + workspaceHelp(role) + '\n' + exits);
-    if (role === 'opt') command.option(flags.resume, 'Resume the original undelivered Opt assignment');
+    if (role === 'opt') command.option(flags.resume, 'Resume the original undelivered Optimization assignment.');
     command.action((change, options) => runOperation(async () => {
       checkName(change);
       if (!options.projectRoot || !path.isAbsolute(options.projectRoot)) invalid('--project-root must be absolute.');
@@ -55,7 +55,7 @@ export function registerWorkspaceCommands(program: Command) {
       present('created', await assign(process.cwd(), root, change, request));
     }));
   }
-  workspace.command('changed-files <change-name>').option('--json', 'Print baseCommit, head and the changed files as JSON')
+  workspace.command('changed-files <change-name>').option('--json', 'Output `baseCommit`, `head` and the changed files as JSON.')
     .action((name) => runOperation(async () => {
       checkName(name);
       emitResult(await changedFiles(process.cwd(), name), renderChangedFiles);

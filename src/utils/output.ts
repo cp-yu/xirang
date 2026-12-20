@@ -66,7 +66,7 @@ export async function withOutput(json: boolean, action: () => Promise<void>, com
         guidance: success && guidance.length ? guidance : undefined });
     } catch {
       process.exitCode = exitCode || 1;
-      const failure = normalize({ code: 'INTERNAL_ERROR', message: 'Could not encode the command result as JSON.' }, current);
+      const failure = normalize({ code: 'INTERNAL_ERROR', message: 'Cannot encode the command result as JSON.' }, current);
       encoded = JSON.stringify({ success: false, diagnostics: [failure] });
     }
     console.log(encoded);

@@ -38,6 +38,7 @@ export interface ChangeDiagnostic {
   path: string;
   source?: 'current' | 'delta' | 'plan';
   message: string;
+  suggestion?: string;
   location?: SourceLocation;
   line?: number;
   identity?: string;

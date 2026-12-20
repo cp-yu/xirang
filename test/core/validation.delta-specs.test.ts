@@ -40,6 +40,7 @@ describe('complete target delta Specs', () => {
 
     expect(report.issues).toContainEqual(
       { level: 'error', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 11, message: expect.any(String),
+        suggestion: expect.stringContaining('`## REMOVED Sections`'),
         repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration.md') }) },
     );
   });

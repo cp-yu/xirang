@@ -1,4 +1,5 @@
-import { diagnostic } from '../utils/output.js';
+import { diagnostic, reportDiagnostic } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 /**
  * Update Command
  *
@@ -64,7 +65,9 @@ export class UpdateCommand {
 
     // 1. Check xirang directory exists
     if (!workspaceDirectoryExists(xirangPath)) {
-      throw new Error("未找到 Xirang 项目。运行 'xirang setup' 进行设置。");
+      throw Object.assign(new Error(`Directory ${cliLiteral(resolvedProjectPath)} does not contain a Xirang workspace.`), {
+        suggestion: 'Run `xirang setup` to set up the workspace.',
+      });
     }
 
     const configuredTools = getConfiguredTools(resolvedProjectPath);
@@ -79,7 +82,7 @@ export class UpdateCommand {
 
     if (configuredTools.length === 0) {
       await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath);
-      diagnostic('No configured tools found. Run "xirang setup" to set up tools.', 'TOOL_NONE_CONFIGURED');
+      diagnostic('No Agent tools are configured.', 'TOOL_NONE_CONFIGURED');
       return;
     }
 
@@ -107,11 +110,8 @@ export class UpdateCommand {
       const isSingleTool = newToolNames.length === 1;
       const toolNoun = isSingleTool ? 'tool' : 'tools';
       const pronoun = isSingleTool ? 'it' : 'them';
-      diagnostic(
-        chalk.yellow(
-          `Detected new ${toolNoun}: ${newToolNames.join(', ')}. Run 'xirang setup' to add ${pronoun}.`
-        ), 'TOOL_DISCOVERY'
-      );
+      const message = `Detected new Agent ${toolNoun}: ${newToolNames.join(', ')}.`;
+      reportDiagnostic({ code: 'TOOL_DISCOVERY', message, suggestion: `Run \`xirang setup\` to add ${pronoun}.` }, undefined, chalk.yellow(message));
     }
   }
 
@@ -128,7 +128,8 @@ export class UpdateCommand {
     const extraWorkflows = installedWorkflows.filter((w) => !profileSet.has(w));
 
     if (extraWorkflows.length > 0) {
-      diagnostic(chalk.dim(`Note: ${extraWorkflows.length} extra workflows installed outside the standard set. Run 'xirang update' to sync.`), 'TOOL_DISCOVERY');
+      const message = `${extraWorkflows.length} extra skills are installed outside the standard set.`;
+      reportDiagnostic({ code: 'TOOL_DISCOVERY', message, suggestion: 'Run `xirang update` to synchronize guidance.' }, undefined, chalk.dim(message));
     }
   }
 
@@ -139,7 +140,7 @@ export class UpdateCommand {
     if (!obsolete.length) return;
     for (const key of obsolete) delete raw[key];
     saveGlobalConfig(raw);
-    diagnostic(`Removed obsolete global config fields: ${obsolete.join(', ')}`, 'GLOBAL_CONFIG_WARNING');
+    diagnostic(`Removed retired global configuration keys ${obsolete.map(cliLiteral).join(', ')}.`, 'GLOBAL_CONFIG_WARNING');
   }
 
   /**

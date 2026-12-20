@@ -1,26 +1,31 @@
 import { reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import type { Command } from 'commander';
 import { WritebackError, writebackExpectedModel } from '../core/expected-model-writeback.js';
 
 export function registerDeltaCommand(program: Command): void {
-  program.command('delta').description('管理 Semantic Delta 内容')
+  program.command('delta').description('Manage Semantic Delta content.')
     .command('writeback <change>')
-    .description('将 stdin 中支持的 Expected Semantic Model 微调写回 Delta 源文件')
-    .requiredOption('--source <path>', '审阅投影返回的 Delta 源文件路径')
-    .option('--json', '输出结构化写回结果')
+    .description('Write supported edits to the Expected Semantic Model from standard input back to the Semantic Delta source file.')
+    .requiredOption('--source <path>', 'Select the Semantic Delta source file from the editor projection.')
+    .option('--json', 'Output as JSON.')
     .action(async (change: string, options: { source: string; json?: boolean }) => {
       try {
-        if (process.stdin.isTTY) throw new WritebackError('INPUT_INVALID', '请从 stdin 提交完整目标模型文本。');
+        if (process.stdin.isTTY) throw new WritebackError('INPUT_INVALID', 'Writeback requires the complete Expected Semantic Model source text on standard input.',
+          [], 'Pipe the edited source text to `xirang delta writeback <change> --source <path>`.');
         const chunks: Buffer[] = [];
         for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
         const result = await writebackExpectedModel(process.cwd(), change, options.source, Buffer.concat(chunks));
         if (options.json) resultData({ change, ...result });
-        else for (const item of result.ignored) console.log(`ignored ${item.scope} ${item.name}: ${item.reason}`);
+        else for (const item of result.ignored) console.log(`Ignored ${item.scope} ${cliLiteral(item.name)}: ${item.reason}`);
       } catch (error) {
         setExitCode(1);
-        reportDiagnostic({ code: error instanceof WritebackError ? error.code : 'WRITEBACK_FAILED',
-          message: error instanceof Error ? error.message : String(error) });
-        if (error instanceof WritebackError) for (const issue of error.diagnostics) reportDiagnostic({ ...issue, code: issue.code ?? error.code });
+        if (error instanceof WritebackError) {
+          reportDiagnostic({ code: error.code, message: error.message, suggestion: error.suggestion });
+          for (const issue of error.diagnostics) reportDiagnostic({ ...issue, code: issue.code ?? error.code });
+        } else {
+          reportDiagnostic({ code: 'WRITEBACK_FAILED', message: `Cannot write back edits to ${cliLiteral(options.source)} for Change ${cliLiteral(change)} (${cliLiteral(error instanceof Error ? error.message : String(error))}).` });
+        }
       }
     });
 }

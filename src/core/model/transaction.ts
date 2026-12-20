@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -328,7 +329,7 @@ export async function applySemanticTreeManifest(
   const warnings: string[] = [];
   for (const unit of staged) {
     await removeModelStaging(unit, filesystem).catch(error => {
-      warnings.push(`Could not clean Semantic Model staging ${unit.directory}: ${describeError(error)}`);
+      warnings.push(`Cannot clean up Semantic Model staging directory ${cliLiteral(unit.directory)} (${cliLiteral(describeError(error))}).`);
     });
   }
   return warnings;
@@ -505,7 +506,7 @@ async function rollbackManifest(
       }
       await removeModelStaging(unit, filesystem);
     } catch (error) {
-      errors.push(new AggregateError([error], `Could not restore or clean up ${entry.path}; inspect ${unit.directory}`));
+      errors.push(new AggregateError([error], `Cannot restore or clean up ${cliLiteral(entry.path)} in ${cliLiteral(unit.directory)}.`));
     }
   }
   return errors;

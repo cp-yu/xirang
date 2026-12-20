@@ -49,17 +49,17 @@ async function requireActiveChange(change: string, root: string) {
 }
 
 export function registerQualityCommand(program: Command): void {
-  const quality = program.command('quality').description('Manage the implementation baseline and imported Review and Opt history')
-    .option('--no-color', 'Disable color output');
+  const quality = program.command('quality').description('Manage the implementation baseline and imported Review and Optimization results.')
+    .option('--no-color', 'Disable color output.');
   for (const name of Object.keys(qualityCommands) as (keyof typeof qualityCommands)[]) {
     const command = quality.command(`${name} <change-name>`).description(qualityCommands[name])
-      .option('--no-color', 'Disable color output').option('--json', 'Output JSON')
+      .option('--no-color', 'Disable color output.').option('--json', 'Output as JSON.')
       .addHelpText('after', () => '\n' + qualityHelp(name));
-    if (name === 'baseline') command.option(flags.base, 'Implementation starting revision').option(flags.dirty, 'Include existing uncommitted paths')
-      .option(flags.exchangeRoot, 'Project root that owns the Exchange when no isolation record exists yet');
-    if (name === 'status') command.option(flags.history, 'Include the complete formal record');
-    if (name === 'review' || name === 'opt') command.option(flags.assignment, 'Positive assignment number to import');
-    if (name === 'opt') command.option(flags.skip, 'Record that Opt did not run').option(flags.reason, 'Required with --not-performed');
+    if (name === 'baseline') command.option(flags.base, 'Set the implementation baseline to this commit.').option(flags.dirty, 'Include existing uncommitted paths.')
+      .option(flags.exchangeRoot, 'Specify the original project root directory when no isolation record exists.');
+    if (name === 'status') command.option(flags.history, 'Include the complete Quality record.');
+    if (name === 'review' || name === 'opt') command.option(flags.assignment, 'Import the result for this positive assignment number.');
+    if (name === 'opt') command.option(flags.skip, 'Record that Optimization did not run.').option(flags.reason, 'Give the reason for `--not-performed`.');
     command.action((change, options) => runOperation(async () => {
       const root = process.cwd();
       await requireActiveChange(change, root);

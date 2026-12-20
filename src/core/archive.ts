@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { CliError } from '../utils/diagnostic-registry.js';
 import { describeError, diagnostic, reportDiagnostic, resultData } from '../utils/output.js';
 import { CHANGE_ARCHIVE_DIR_NAME, XIRANG_DIR_NAME } from './config.js';
@@ -156,7 +157,7 @@ export async function moveDirectory(
       }
       if (createdRecords && !failures.length) await filesystem.rmdir(createdRecords).catch(error => failures.push(error));
       try {
-        if (failures.length) throw new Error('Could not restore bound Record files');
+        if (failures.length) throw new Error('Cannot restore the bound Decision Record files.');
         await filesystem.rename(captured, src);
         captured = undefined;
       } catch (rollbackError) {
@@ -178,7 +179,7 @@ export async function moveDirectory(
   }
   // Disposal is outside the archive transaction; it cannot undo a committed archive.
   if (sourceRoot) await remove(sourceRoot).catch(error => {
-    diagnostic(`Could not clean archive staging ${sourceRoot}: ${describeError(error)}`, 'ARCHIVE_STAGING_CLEANUP', options.json);
+    diagnostic(`Cannot clean up archive staging directory ${cliLiteral(sourceRoot!)} (${cliLiteral(describeError(error))}).`, 'ARCHIVE_STAGING_CLEANUP', options.json);
   });
 }
 
@@ -199,14 +200,16 @@ export class ArchiveCommand {
       await fs.access(changesDir);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      throw new CliError('CHANGE_DISCOVERY_FAILED', "No Xirang changes directory found. Run 'xirang setup' first.");
+      throw Object.assign(new CliError('CHANGE_DISCOVERY_FAILED', `The workspace has no Change directory at ${cliLiteral(changesDir)}.`), {
+        suggestion: 'Run `xirang setup` to create the workspace directories.',
+      });
     }
     await assertRegularDirectories([path.join(projectRoot, XIRANG_DIR_NAME), changesDir], 'CHANGE_PATH_INVALID', 'Managed Change');
     if (!changeName) {
       if (options.json || !isInteractive(undefined, process.stdout)) throw new CliError('CHANGE_REQUIRED', 'A Change name is required for non-interactive archive.');
-      changeName = await selectActiveChange(changesDir, { message: 'Select a change to archive', json: options.json }) ?? undefined;
+      changeName = await selectActiveChange(changesDir, { message: 'Which Change should be archived?', json: options.json }) ?? undefined;
       if (!changeName) {
-        diagnostic('No change selected. Aborting.', 'ARCHIVE_CANCELLED', options.json);
+        diagnostic('No Change was selected for Archive.', 'ARCHIVE_CANCELLED', options.json);
         return;
       }
     }
@@ -221,7 +224,7 @@ export class ArchiveCommand {
       if (options.json) resultData({ archive, ...(alreadyArchived ? { alreadyArchived } : { mode }), ...(movedRecords.length ? { movedRecords } : {}) });
       else console.log([archive, !alreadyArchived && 'Mode: ' + mode, ...movedRecords.map(file => 'Moved Record: ' + file)].filter(Boolean).join('\n'));
     };
-    const historyChanged = () => new CliError('ARCHIVE_CHANGED', `Archive state for '${changeName}' changed during lookup; verify and retry.`);
+    const historyChanged = () => new CliError('ARCHIVE_CHANGED', `Archive state for Change ${cliLiteral(changeName)} changed during lookup.`);
     const requireCompleteHistory = async (name: string) => {
       const history = await readArchiveHistory(archiveDir, options.abandon);
       const { pending, receipts, changed } = await resolveArchiveHistory(history, name);
@@ -232,7 +235,7 @@ export class ArchiveCommand {
     if (!active?.isDirectory()) {
       const receipt = await requireCompleteHistory(changeName);
       if ((await statIfPresent(changeDir))?.isDirectory()) throw historyChanged();
-      if (!receipt) throw new CliError('CHANGE_UNKNOWN', `Change '${changeName}' not found.`);
+      if (!receipt) throw new CliError('CHANGE_UNKNOWN', `Unknown Change ${cliLiteral(changeName)}.`);
       report(receipt, true);
       return;
     }
@@ -247,7 +250,7 @@ export class ArchiveCommand {
     const ensureUnoccupied = async () => {
       await requireCompleteHistory(changeName);
       const existing = await statIfPresent(archivePath);
-      if (existing) throw new CliError('ARCHIVE_ALREADY_EXISTS', `Archive '${archiveName}' already exists.`);
+      if (existing) throw new CliError('ARCHIVE_ALREADY_EXISTS', `Archive entry ${cliLiteral(archiveName)} already exists.`);
     };
     // Preflight and the locked read can encounter the same damaged header.
     const reportedRouting = new Set<string>();
@@ -300,22 +303,20 @@ export class ArchiveCommand {
               if (cause.code !== 'ENOENT') failures.push(cause);
             });
           }
-          if (failures.length) throw Object.assign(new AggregateError([error, ...failures], 'Could not restore archive history directories'), { code: 'ARCHIVE_ROLLBACK_FAILED' });
+          if (failures.length) throw Object.assign(new AggregateError([error, ...failures], 'Cannot restore the Archive history directories.'), { code: 'ARCHIVE_ROLLBACK_FAILED' });
           throw error;
         }
         if (typeof source === 'string') {
           await archiveExchange(source, projectRoot, changeName!, archivePath, options.json);
         } else {
-          diagnostic('Could not locate Exchange: ' + describeError(source.error), 'EXCHANGE_ROOT_UNRESOLVED', options.json);
+          diagnostic(`Cannot locate the Agent Exchange (${cliLiteral(describeError(source.error))}).`, 'EXCHANGE_ROOT_UNRESOLVED', options.json);
         }
       }, options.json), options.json);
     };
-    const ask = async (message: string) => {
-      if (options.json || !isInteractive(undefined, process.stdout)) {
-        throw Object.assign(new Error(`${message} Ask the user for approval before retrying with --yes.`), { code: 'CONFIRMATION_REQUIRED' });
-      }
+    const ask = async (message: string, prompt: string) => {
+      if (options.json || !isInteractive(undefined, process.stdout)) throw new CliError('CONFIRMATION_REQUIRED', message);
       const { confirm } = await import('@inquirer/prompts');
-      const config = { message, default: false };
+      const config = { message: prompt, default: false };
       if (await confirm(config)) return true;
       diagnostic('Archive cancelled.', 'ARCHIVE_CANCELLED', options.json);
       return false;
@@ -328,16 +329,19 @@ export class ArchiveCommand {
         const status = implementationStatus(progress);
         reportDiagnostic({
           code: 'ARCHIVE_PROGRESS', scope: { kind: 'change', ref: changeName, file: 'tasks.md' },
-          message: `tasks.md: ${status}; ${formatTaskCounts(progress)}`,
+          message: `Implementation status in \`tasks.md\` is ${cliLiteral(status)}: ${formatTaskCounts(progress)}.`,
           implementation: { status, goals, corrections },
         }, options.json);
       }
-      if (!options.yes && !(await ask(`Abandon '${changeName}' and archive it without applying its Semantic Delta?`))) return;
+      if (!options.yes && !(await ask(`Abandoning Change ${cliLiteral(changeName)} requires confirmation.`,
+        `Abandon Change ${cliLiteral(changeName)} and archive it without applying its Semantic Delta?`))) return;
       await move();
     } else {
       // A tree containing only directories has no Delta files and therefore no model writes.
       if (!await hasArchiveEntry(changeDir, true) && !(await readBoundRecords()).length) {
-        throw new CliError('CHANGE_EMPTY', 'Cannot deliver a completely empty Change. Add an actual artifact before delivery or use --abandon.');
+        throw Object.assign(new CliError('CHANGE_EMPTY', 'Cannot deliver a completely empty Change.'), {
+          suggestion: 'Add an artifact before delivery or use `--abandon`.',
+        });
       }
       const prepared = await prepareChangeSync(projectRoot, changeName);
       for (const warning of prepared.warnings) reportDiagnostic({ ...warning, level: 'warning' }, options.json, formatSyncDiagnostic(warning));
@@ -345,14 +349,14 @@ export class ArchiveCommand {
       const { checklist, goals, corrections } = progress;
       const invalid = checklist === 'invalid';
       if (invalid || goals.pending || corrections.pending) {
-        const message = invalid ? 'Warning: Invalid or unreadable tasks.md. Task completion cannot be determined.'
-          : `Warning: tasks.md: ${formatTaskCounts(progress)}.`;
+        const message = invalid ? 'Task completion is unknown because `tasks.md` is invalid or unreadable.'
+          : `Tasks in \`tasks.md\` are incomplete: ${formatTaskCounts(progress)}.`;
         if (options.yes) {
-          const continued = `${message} Continuing due to --yes flag.`;
-          if (invalid) reportDiagnostic({ code: 'TASKS_INVALID', level: 'warning', message: continued,
+          const continued = `${message} Continuing because \`--yes\` was supplied.`;
+          if (invalid) reportDiagnostic({ code: 'TASKS_INVALID', level: 'warning', message,
             suggestion: 'Check the reported tasks against the authorized scope of delivery.' }, options.json, continued);
-          else diagnostic(continued, 'TASKS_GOALS_INCOMPLETE', options.json);
-        } else if (!(await ask(`${message} Continue?`))) return;
+          else reportDiagnostic({ code: 'TASKS_GOALS_INCOMPLETE', message }, options.json, continued);
+        } else if (!(await ask(message, `${message} Continue?`))) return;
       }
       await move(prepared);
     }

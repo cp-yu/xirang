@@ -185,7 +185,7 @@ describe('Expected Model text writeback', () => {
     const ignored = write(text.replace('identity: item', 'identity: ignored').replace('title: item', 'title: ignored'));
     expect(ignored).toMatchObject({ status: 0, stderr: '' });
     expect(ignored.stdout.trim().split('\n')).toEqual([
-      expect.stringMatching(/^ignored field identity: .+/), expect.stringMatching(/^ignored field title: .+/),
+      expect.stringMatching(/^Ignored field `identity`: .+/), expect.stringMatching(/^Ignored field `title`: .+/),
     ]);
     expect(await fs.readFile(source, 'utf8')).toBe(original);
   });

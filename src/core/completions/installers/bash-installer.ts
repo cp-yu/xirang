@@ -1,4 +1,5 @@
 import { diagnostic } from '../../../utils/output.js';
+import { cliLiteral } from '../../../utils/cli-text.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
@@ -144,7 +145,7 @@ export class BashInstaller {
       return true;
     } catch (error: any) {
       // Fail gracefully - don't break installation
-      if (error.code !== 'ENOENT') diagnostic(`Unable to configure .bashrc for completions: ${error.message}`, 'COMPLETION_WARNING');
+      if (error.code !== 'ENOENT') diagnostic(`Cannot configure \`.bashrc\` for completions (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       return false;
     }
   }
@@ -200,7 +201,7 @@ export class BashInstaller {
       return true;
     } catch (error: any) {
       // Fail gracefully
-      if (error.code !== 'ENOENT') diagnostic(`Unable to remove .bashrc configuration: ${error.message}`, 'COMPLETION_WARNING');
+      if (error.code !== 'ENOENT') diagnostic(`Cannot remove \`.bashrc\` configuration (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       return false;
     }
   }
@@ -230,7 +231,7 @@ export class BashInstaller {
             success: true,
             installedPath: targetPath,
             bashrcConfigured,
-            message: 'Completion script is already installed (up to date)',
+            message: 'The installed completion script is up to date.',
             instructions: bashrcConfigured
               ? [
                   'If completions are not working, try: exec bash',
@@ -242,7 +243,7 @@ export class BashInstaller {
         isUpdate = true;
       } catch (error: any) {
         // File doesn't exist or can't be read, proceed with installation
-        if (error.code !== 'ENOENT') diagnostic(`Unable to read existing completion file at ${targetPath}: ${error.message}`, 'COMPLETION_WARNING');
+        if (error.code !== 'ENOENT') diagnostic(`Cannot read existing completion file at ${cliLiteral(targetPath)} (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       }
 
       // Ensure the directory exists
@@ -261,20 +262,10 @@ export class BashInstaller {
       // Generate instructions if .bashrc wasn't auto-configured
       const instructions = bashrcConfigured ? undefined : this.generateInstructions(targetPath);
 
-      // Collect warnings
-      const warnings: string[] = [];
-      if (!hasBashCompletion) {
-        warnings.push(
-          '⚠️  Warning: bash-completion package not detected',
-          '',
-          'The completion script requires bash-completion to function.',
-          'Install it with:',
-          '  brew install bash-completion@2',
-          '',
-          'Then add to your ~/.bash_profile:',
-          '  [[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]] && . "/opt/homebrew/etc/profile.d/bash_completion.sh"'
-        );
-      }
+      const warnings = hasBashCompletion ? undefined : [{
+        message: 'The completion script requires the `bash-completion` package, which was not detected.',
+        suggestion: 'On Homebrew, run `brew install bash-completion@2` and add `[[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]] && . "/opt/homebrew/etc/profile.d/bash_completion.sh"` to `~/.bash_profile`.',
+      }];
 
       // Determine appropriate message
       let message: string;
@@ -295,12 +286,12 @@ export class BashInstaller {
         bashrcConfigured,
         message,
         instructions,
-        warnings: warnings.length > 0 ? warnings : undefined,
+        warnings,
       };
     } catch (error) {
       return {
         success: false,
-        message: `Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot install completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }
@@ -346,7 +337,7 @@ export class BashInstaller {
       } catch {
         return {
           success: false,
-          message: 'Completion script is not installed',
+          message: 'No completion script is installed.',
         };
       }
 
@@ -358,12 +349,12 @@ export class BashInstaller {
 
       return {
         success: true,
-        message: 'Completion script uninstalled successfully',
+        message: 'Uninstalled the completion script.',
       };
     } catch (error) {
       return {
         success: false,
-        message: `Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot uninstall completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }

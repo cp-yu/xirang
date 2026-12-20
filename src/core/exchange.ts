@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CHANGE_INSTANCE_ID_FILE, readChangeInstanceId, validChangeInstanceId, writeChangeInstanceId } from './change-instance.js';
@@ -259,7 +260,7 @@ async function reportSize(location: string, limit: number, code: string, json?: 
     const size = await bytes(location);
     if (size > limit) diagnostic(`Exchange at ${location} uses ${size} bytes (limit ${limit} bytes). Review the files for cleanup.`, code, json);
   } catch (error) {
-    diagnostic(`Could not measure Exchange at ${location}: ${describeError(error)}`, 'EXCHANGE_SIZE_FAILED', json);
+    diagnostic(`Cannot measure the Agent Exchange at ${cliLiteral(location)} (${cliLiteral(describeError(error))}).`, 'EXCHANGE_SIZE_FAILED', json);
   }
 }
 
@@ -287,7 +288,7 @@ export async function archiveExchange(projectRoot: string, checkout: string, cha
         current = target;
       } catch (error) {
         await fs.writeFile(closedPath(root, change), archiveName, { flag: 'wx' }).catch(cause => {
-          throw new AggregateError([error, cause], `Could not mark retained Exchange at ${current}`);
+          throw new AggregateError([error, cause], `Cannot mark the retained Agent Exchange at ${cliLiteral(current!)}.`);
         });
         throw error;
       }

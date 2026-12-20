@@ -2,6 +2,7 @@ import { diagnosticKey, yamlValue } from './yaml-diagnostic.js';
 import { ArtifactError, artifactRepair, invalidUtf8Line, sourceLocation } from './artifact-repair.js';
 import { discoverExtensions, extensionDiagnostic, extensionPositions } from './hooks/manifest.js';
 import { reportDiagnostic, askConfig } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import { readFileSync } from 'fs';
 import { isAlias, isMap, isNode, isPair, isScalar, isSeq, LineCounter, parseDocument, visit, type Document } from 'yaml';
 import type { ArtifactRepair } from './artifact-repair.js';
@@ -344,7 +345,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
       : isSeq(node) ? node.items.length ? `sequence (${node.items.length} items)` : '[]'
       : isMap(node) ? node.items.length ? `mapping (${node.items.length} entries)` : '{}' : undefined;
     const issue: ConfigIssue = { field, parts, message, level: 'error', code, line: offset === undefined ? undefined : lines.linePos(offset).line, original,
-      suggestion: 'Check the spelling and supported values with xirang config.',
+      suggestion: 'Check the spelling and supported values with `xirang config`.',
       repair: projectRepair(location, path) };
     invalidPaths.push(parts);
     issues.push(issue);
@@ -368,17 +369,17 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
         else if (!Object.hasOwn(schema.shape, key)) {
           if (!parts.length && (ownership?.conflicts.has(key) ||
             (isExtensionConfigKey(key) && (deferExtensionFields || ownership?.namespaces.has(key))))) continue;
-          invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`, 'CONFIG_KEY_UNKNOWN');
+          invalid(path, keys => `Unknown configuration field ${cliLiteral(keys.join('.'))}.`, 'CONFIG_KEY_UNKNOWN');
         } else visit(child, schema.shape[key], path);
       }
     } else {
       const result = schema.safeParse(value);
       if (!result.success) for (const error of result.error.issues) {
         if (parts[0] === 'hooks' && error.code === 'invalid_key') {
-          const message = (keys: PropertyKey[]) => `Unknown hook ${String(keys[parts.length])}. Valid points: ${hookNames.join(', ')}`;
+          const message = (keys: PropertyKey[]) => `Unknown hook point ${cliLiteral(String(keys[parts.length]))}; expected one of ${hookNames.map(cliLiteral).join(', ')}.`;
           invalid([...parts, ...error.path], message, 'HOOK_POINT_UNKNOWN');
         } else if (parts[0] === 'schema' && typeof value === 'string') {
-          invalid(parts, 'Unsupported schema. Available: semantic-model');
+          invalid(parts, 'Unsupported schema; expected `semantic-model`.');
         } else invalid([...parts, ...error.path], error.message);
       }
     }
@@ -398,7 +399,7 @@ function shown(value: unknown) {
   if (typeof value !== 'string') return typeof value === 'object' ? JSON.stringify(value) : String(value);
   const limit = 60;
   const clipped = value.length > limit ? `${value.slice(0, limit)}… (${value.length} characters)` : value;
-  return `'${clipped.replace(/[\u0000-\u001f]/g, char => JSON.stringify(char).slice(1, -1))}'`;
+  return cliLiteral(clipped);
 }
 
 /** State what replaced an invalid value, so a fallback is not mistaken for an explicit value. */
@@ -457,7 +458,7 @@ export function reportConfigIssues(issues: readonly ConfigIssue[], options: Conf
     reportDiagnostic({
       code: 'CONFIG_ISSUES_OMITTED', level: 'info',
       message: `${omitted} other configuration ${omitted === 1 ? 'issue does' : 'issues do'} not affect the selected fields.`,
-      suggestion: 'Run xirang config check to list them.', scope: { kind: 'config', ref: path, file: path },
+      suggestion: 'Run `xirang config check` to list them.', scope: { kind: 'config', ref: path, file: path },
     }, json);
   }
 }

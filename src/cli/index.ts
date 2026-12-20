@@ -4,6 +4,7 @@ import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { describeError, reportDiagnostic, reportIssue, resultData, setExitCode, withOutput } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import path from 'path';
 import { promises as fs } from 'fs';
 import { AI_TOOLS, XIRANG_DIR_NAME } from '../core/config.js';
@@ -38,7 +39,7 @@ async function requireProjectRoot(root: string) {
     try {
       const stat = await fs.lstat(workspace);
       if (dir === root && !stat.isDirectory()) {
-        throw Object.assign(new CliError('MANAGED_PATH_UNSAFE', `${workspace} must be a real directory, not a file or symbolic link.`), { path: workspace });
+        throw Object.assign(new CliError('MANAGED_PATH_UNSAFE', `Workspace path ${cliLiteral(workspace)} is not a directory or is a symbolic link.`), { path: workspace });
       }
       return stat.isDirectory();
     }
@@ -51,12 +52,12 @@ async function requireProjectRoot(root: string) {
   let suggestion: string | undefined;
   for (let dir = path.dirname(root); dir !== root; dir = path.dirname(dir)) {
     if (await isProject(dir)) {
-      suggestion = `Run from ${dir}, which contains ${XIRANG_DIR_NAME}.`;
+      suggestion = `Run from ${cliLiteral(dir)}, which contains \`${XIRANG_DIR_NAME}\`.`;
       break;
     }
     if (dir === path.parse(dir).root) break;
   }
-  throw Object.assign(new Error(`No ${XIRANG_DIR_NAME} directory in ${root}.`), {
+  throw Object.assign(new Error(`Directory ${cliLiteral(root)} does not contain a \`${XIRANG_DIR_NAME}\` workspace.`), {
     code: 'PROJECT_DIRECTORY_MISSING', scope: { kind: 'directory', ref: root }, suggestion,
   });
 }
@@ -65,11 +66,11 @@ function createProgram(): Command {
   const program = new Command();
   program
     .name('xirang')
-    .description('AI-native system for semantic-model-driven development')
+    .description('Develop with Agents and a Semantic Model.')
     .version(version);
 
   // Global options
-  program.option('--no-color', 'Disable color output');
+  program.option('--no-color', 'Disable color output.');
 
   // Apply global color preference before any command runs.
   program.hook('preAction', async (_thisCommand, actionCommand) => {
@@ -82,29 +83,31 @@ function createProgram(): Command {
   });
 
   const availableToolIds = AI_TOOLS.filter((tool) => tool.skillsDir).map((tool) => tool.value);
-  const toolsOptionDescription = `Configure AI tools non-interactively. Use "all", "none", or a comma-separated list of: ${availableToolIds.join(', ')}`;
+  const toolsOptionDescription = `Configure Agent tools non-interactively using ${['all', 'none'].map(cliLiteral).join(' or ')} or a comma-separated list of ${availableToolIds.map(cliLiteral).join(', ')}.`;
 
   program
     .command('setup [path]')
-    .description('Set up Xirang in your project')
-    .option('--tools <tools>', toolsOptionDescription)
+    .description('Set up Xirang in your project.')
+    .option('--tools <tools>.', toolsOptionDescription)
     .addOption(new Option('--project-definition [definition]').hideHelp())
     .on('option:project-definition', () => {
-      throw new CliError('ARGUMENT_INVALID', 'setup no longer accepts --project-definition. Remove it to set up the workspace, then define the project in Build or the first Change.');
+      throw Object.assign(new CliError('ARGUMENT_INVALID', 'The `xirang setup` command no longer accepts `--project-definition`.'), {
+        suggestion: 'Remove `--project-definition` to set up the workspace, then define the project in Semantic Model Build or the first Change.',
+      });
     })
-    .option('--force', 'Archive retired managed files without prompting')
+    .option('--force', 'Archive retired managed files without prompting.')
     .action(async (targetPath = '.', options?: { tools?: string; force?: boolean }) => {
       const resolvedPath = path.resolve(targetPath);
 
       try {
         const stats = await fs.stat(resolvedPath);
         if (!stats.isDirectory()) {
-          throw new CliError('ARGUMENT_INVALID', `Path "${targetPath}" is not a directory`);
+          throw new CliError('ARGUMENT_INVALID', `Path ${cliLiteral(targetPath)} is not a directory.`);
         }
       } catch (error) {
         if (error instanceof CliError) throw error;
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          throw new CliError('FILESYSTEM_ERROR', `Cannot access path "${targetPath}": ${describeError(error)}`);
+          throw new CliError('FILESYSTEM_ERROR', `Cannot access path ${cliLiteral(targetPath)} (${cliLiteral(describeError(error))}).`);
         }
       }
 
@@ -117,14 +120,14 @@ function createProgram(): Command {
 
   program
     .command('update')
-    .description('Update Xirang instruction files in the current project')
-    .argument('[path]', 'Must resolve to the current project root (default: .)')
-    .option('--force', 'Force update even when tools are up to date')
+    .description('Refresh Xirang guidance in the current project.')
+    .argument('[path]', 'Path to the current project root directory (default: `.`).')
+    .option('--force', 'Force update even when tools are up to date.')
     .action(async (targetPath = '.', options?: { force?: boolean }) => {
       const root = process.cwd();
       if (path.relative(root, path.resolve(targetPath))) {
-        throw Object.assign(new CliError('ARGUMENT_INVALID', 'The update path must resolve to the current project root.'), {
-          suggestion: 'Change to the target project root and run xirang update there.',
+        throw Object.assign(new CliError('ARGUMENT_INVALID', `Update path ${cliLiteral(targetPath)} does not resolve to the current project root directory.`), {
+          suggestion: 'Change to the target project root directory and run `xirang update` there.',
         });
       }
       await new UpdateCommand({ force: options?.force }).execute(root);
@@ -140,11 +143,11 @@ function createProgram(): Command {
 
   program
     .command('list')
-    .description('List active changes')
-    .option('--changes', 'List changes explicitly (default)')
-    .addOption(new Option('--sort <order>', 'Sort order').choices(['recent', 'name']).default('recent'))
-    .option('--json', 'Output as JSON (for programmatic use)')
-    .option('--long', 'Show title, changed objects, Goals and Required Corrections')
+    .description('List active Changes.')
+    .option('--changes', 'List active Changes (the default).')
+    .addOption(new Option('--sort <order>', 'Sort by `recent` or `name`.').choices(['recent', 'name']).default('recent'))
+    .option('--json', 'Output as JSON.')
+    .option('--long', 'Show title, changed objects, Goals and Required Corrections.')
     .action(async (options?: { changes?: boolean; sort?: 'recent' | 'name'; json?: boolean; long?: boolean }) => {
       const listCommand = new ListCommand();
       await listCommand.execute('.', options);
@@ -152,9 +155,9 @@ function createProgram(): Command {
 
   program
     .command('archive [change-name]')
-    .description('Apply and archive a change, or archive an abandoned change')
-    .option('-y, --yes', 'Skip confirmation prompts')
-    .option('--abandon', 'Archive without applying the Semantic Delta')
+    .description('Apply the Semantic Delta and archive a Change, or archive it without applying the Delta.')
+    .option('-y, --yes', 'Skip confirmation prompts.')
+    .option('--abandon', 'Archive without applying the Semantic Delta.')
     .action(async (changeName?: string, options?: ArchiveOptions) => {
       await new ArchiveCommand().execute(changeName, options);
     });
@@ -164,35 +167,35 @@ function createProgram(): Command {
   // Top-level check command
   program
     .command('check [item-name]')
-    .description('Check changes and Element Contracts')
-    .option('--all', 'Check all changes and Element Contracts')
-    .option('--changes', 'Check all changes')
-    .option('--contracts', 'Check all Element Contracts')
-    .option('--change <name>', 'Check an explicit change')
-    .option('--type <type>', 'Specify item type when ambiguous: change|contract')
-    .option('--strict', 'Enable strict checking')
-    .option('--json', 'Encode diagnostics and requested results as JSON')
-    .option('--preview', 'Show the Change semantic difference')
-    .option('--concurrency <n>', 'Max concurrent checks (defaults to env XIRANG_CONCURRENCY or 6)')
-    .option('--no-interactive', 'Disable interactive prompts')
+    .description('Check Changes and Element Contracts.')
+    .option('--all', 'Check all active Changes and Element Contracts.')
+    .option('--changes', 'Check all active Changes.')
+    .option('--contracts', 'Check all Element Contracts.')
+    .option('--change <name>', 'Check the named active Change.')
+    .option('--type <type>', 'Select `change` or `contract` when a name matches both.')
+    .option('--strict', 'Treat warnings as errors.')
+    .option('--json', 'Output as JSON.')
+    .option('--preview', 'Show the Semantic Delta preview.')
+    .option('--concurrency <n>', 'Set the maximum concurrent checks (default: `XIRANG_CONCURRENCY` or `6`).')
+    .option('--no-interactive', 'Disable interactive prompts.')
     .action(async (itemName?: string, options?: { all?: boolean; changes?: boolean; contracts?: boolean; change?: string; type?: string; strict?: boolean; json?: boolean; noInteractive?: boolean; concurrency?: string }) => {
       const validateCommand = new ValidateCommand();
       await validateCommand.execute(itemName, options);
     });
 
   program.command('expected <change> [identities...]')
-    .description('List changed objects or read selected expected content')
-    .option('--all', 'Read all changed objects')
-    .option('--json', 'Output as JSON')
+    .description('List a Change’s affected objects or read them in the Expected Semantic Model.')
+    .option('--all', 'Read all changed objects in the Expected Semantic Model.')
+    .option('--json', 'Output as JSON.')
     .action(expectedCommand);
 
   // Top-level show command
   program
     .command('show [item-name]')
-    .description('Show a change')
-    .option('--json', 'Output as JSON')
-    .option('--review', 'Output the read-only editor review projection')
-    .option('--no-interactive', 'Disable interactive prompts')
+    .description('Show a Change.')
+    .option('--json', 'Output as JSON.')
+    .option('--review', 'Output the read-only editor projection for inspecting the Change.')
+    .option('--no-interactive', 'Disable interactive prompts.')
     .action(async (itemName?: string, options?: { json?: boolean; review?: boolean; noInteractive?: boolean; [k: string]: any }) => {
       const showCommand = new ShowCommand();
       await showCommand.execute(itemName, options ?? {});
@@ -201,11 +204,11 @@ function createProgram(): Command {
   // Completion command with subcommands
   const completionCmd = program
     .command('completion')
-    .description('Manage shell completions for Xirang CLI');
+    .description('Manage shell completions for the Xirang CLI.');
 
   completionCmd
     .command('generate [shell]')
-    .description('Generate completion script for a shell (outputs to stdout)')
+    .description('Write a shell completion script to standard output.')
     .action(async (shell?: string, options?: { json?: boolean }) => {
       const completionCommand = new CompletionCommand(program);
       await completionCommand.generate({ shell, json: options?.json });
@@ -213,8 +216,8 @@ function createProgram(): Command {
 
   completionCmd
     .command('install [shell]')
-    .description('Install completion script for a shell')
-    .option('--verbose', 'Show detailed installation output')
+    .description('Install a shell completion script.')
+    .option('--verbose', 'Show detailed installation output.')
     .action(async (shell?: string, options?: { verbose?: boolean; json?: boolean }) => {
       const completionCommand = new CompletionCommand(program);
       await completionCommand.install({ shell, verbose: options?.verbose, json: options?.json });
@@ -222,8 +225,8 @@ function createProgram(): Command {
 
   completionCmd
     .command('uninstall [shell]')
-    .description('Uninstall completion script for a shell')
-    .option('-y, --yes', 'Skip confirmation prompts')
+    .description('Uninstall a shell completion script.')
+    .option('-y, --yes', 'Skip confirmation prompts.')
     .action(async (shell?: string, options?: { yes?: boolean }) => {
       const completionCommand = new CompletionCommand(program);
       await completionCommand.uninstall({ shell, yes: options?.yes });
@@ -232,7 +235,7 @@ function createProgram(): Command {
   // Hidden command for machine-readable completion data
   program
     .command('__complete <type>', { hidden: true })
-    .description('Output completion data in machine-readable format (internal use)')
+    .description('Output completion data in machine-readable format (internal use).')
     .action(async (type: string) => {
       try {
         const completionCommand = new CompletionCommand(program);
@@ -247,7 +250,7 @@ function createProgram(): Command {
   function configure(command: Command) {
     command.helpCommand(false).exitOverride();
     if (!command.commands.length && !command.options.some(option => option.long === '--json')) {
-      command.option('--json', 'Encode the command result and diagnostics as JSON');
+      command.option('--json', 'Output as JSON.');
     }
     command.commands.forEach(configure);
   }
@@ -293,14 +296,30 @@ function outputMode(root: Command, args: string[]) {
   return { json: json || format === 'json', missingValue, command: names.join(' ') || 'xirang' };
 }
 
+// Commander supplies argument diagnostics as English text, including optional suggested spellings.
+function commanderDiagnostic(content: string, usage: string) {
+  const [problem, similar] = content.trim().replace(/^error: /, '').split(/\n\(Did you mean (?:one of )?/);
+  const choice = /^option '([^']*)' argument '([\s\S]*)' is invalid\. Allowed choices are (.+)\.$/.exec(problem);
+  const excess = /^too many arguments( for '[^']*')?\. Expected (\d+) arguments? but got (\d+)\.$/.exec(problem);
+  const quoted = (value: string) => value.replace(/'([^']*)'/g, (_, literal: string) => cliLiteral(literal));
+  const message = choice
+    ? `Invalid value ${cliLiteral(choice[2])} for ${cliLiteral(choice[1])}; expected one of ${choice[3].split(', ').map(cliLiteral).join(', ')}.`
+    : excess
+      ? `Too many arguments${quoted(excess[1] ?? '')}: expected ${excess[2]} but got ${excess[3]}.`
+      : `${quoted(problem[0].toUpperCase() + problem.slice(1)).replace(/\.$/, '')}.`;
+  const help = `Run ${cliLiteral(usage + ' --help')} for the supported arguments and options.`;
+  const suggestion = similar ? `Try ${similar.slice(0, -2).split(', ').map(cliLiteral).join(' or ')}. ${help}` : help;
+  return { code: 'ARGUMENT_INVALID', message, suggestion };
+}
+
 export async function runCli(argv: string[] = process.argv): Promise<void> {
   const cli = createProgram();
   const args = argv.slice(2);
   const { json, missingValue, command } = outputMode(cli, args);
   await withOutput(json, async () => {
     if (missingValue) {
-      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: `Option ${missingValue} requires a value.`,
-        suggestion: `Supply a value for ${missingValue} before --json.` });
+      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: `Option ${cliLiteral(missingValue)} requires a value.`,
+        suggestion: `Supply a value for ${cliLiteral(missingValue)} before \`--json\`.` });
       setExitCode(1);
       return;
     }
@@ -308,9 +327,13 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
       command.configureOutput({
         ...(json && { writeOut: resultData }),
         writeErr: content => reportDiagnostic({
-          code: 'ARGUMENT_INVALID', message: content.trim(),
-          suggestion: 'Run ' + usage + ' --help for the supported arguments and options.',
+          code: 'ARGUMENT_INVALID', message: 'A subcommand is required.',
+          suggestion: `Run ${cliLiteral(usage + ' --help')} for the supported commands.`,
         }, json, content.trim()),
+        outputError: content => {
+          const issue = commanderDiagnostic(content, usage);
+          reportDiagnostic(issue, json, issue.message);
+        },
       });
       for (const child of command.commands) configure(child, usage + ' ' + child.name());
     };

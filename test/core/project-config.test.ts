@@ -463,7 +463,7 @@ context: Valid context here
 
         expect(readProjectConfig(tempDir)).toMatchObject({ context: 'Valid context here' });
         expect(readProjectConfig(tempDir)).not.toHaveProperty('schema');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Unsupported schema. Available: semantic-model'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('expected `semantic-model`.'));
         expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('custom-schema'));
       });
 
@@ -798,7 +798,7 @@ context: |
 
         expect(readProjectConfig(tempDir)).toMatchObject({ context: 'from yml' });
         expect(readProjectConfig(tempDir)).not.toHaveProperty('schema');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Unsupported schema. Available: semantic-model'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('expected `semantic-model`.'));
         expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('bootstrap'));
       });
 

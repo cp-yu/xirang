@@ -118,7 +118,7 @@ complete -c xirang -a 'init' -d 'Initialize Xirang'
       const result = await installer.install(mockCompletionScript);
 
       expect(result.success).toBe(true);
-      expect(result.message).toBe('Completion script is already installed (up to date)');
+      expect(result.message).toBe('The installed completion script is up to date.');
       expect(result.instructions).toBeUndefined();
       expect(result.backupPath).toBeUndefined();
     });
@@ -205,7 +205,7 @@ complete -c xirang -a 'check' -d 'Validate specs'
       await fs.chmod(restrictedDir, 0o755);
 
       expect(result.success).toBe(false);
-      expect(result.message).toContain('Failed to install completion script');
+      expect(result.message).toContain('Cannot install completion script');
     });
 
     it('needs no activation instructions for Fish', async () => {
@@ -253,7 +253,7 @@ complete -c xirang -a 'init'
       const result = await installer.uninstall();
 
       expect(result.success).toBe(true);
-      expect(result.message).toBe('Completion script uninstalled successfully');
+      expect(result.message).toBe('Uninstalled the completion script.');
     });
 
     it('should remove the completion file', async () => {
@@ -270,7 +270,7 @@ complete -c xirang -a 'init'
       const result = await installer.uninstall();
 
       expect(result.success).toBe(false);
-      expect(result.message).toBe('Completion script is not installed');
+      expect(result.message).toBe('No completion script is installed.');
     });
 
     it('should accept yes option parameter', async () => {
@@ -279,7 +279,7 @@ complete -c xirang -a 'init'
       const result = await installer.uninstall({ yes: true });
 
       expect(result.success).toBe(true);
-      expect(result.message).toBe('Completion script uninstalled successfully');
+      expect(result.message).toBe('Uninstalled the completion script.');
     });
 
     // Skip on Windows: fs.chmod() on directories doesn't restrict write access on Windows
@@ -301,7 +301,7 @@ complete -c xirang -a 'init'
       // which returns "not installed" rather than "failed to uninstall"
       expect(result.success).toBe(false);
       expect(
-        result.message === 'Completion script is not installed' ||
+        result.message === 'No completion script is installed.' ||
         result.message.includes('Failed to uninstall completion script')
       ).toBe(true);
     });
@@ -311,7 +311,7 @@ complete -c xirang -a 'init'
       const result = await installer.uninstall();
 
       expect(result.success).toBe(false);
-      expect(result.message).toBe('Completion script is not installed');
+      expect(result.message).toBe('No completion script is installed.');
     });
   });
 

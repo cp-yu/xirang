@@ -16,6 +16,7 @@ import { validateChangeRecords } from './validation/change-records.js';
 import { Validator } from './validation/validator.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { getActiveChangeIds } from '../utils/item-discovery.js';
+import { cliLiteral } from '../utils/cli-text.js';
 
 function addWritebackUsage(diagnostics: readonly Pick<ModelDiagnostic, 'path' | 'repair'>[]) {
   for (const issue of diagnostics) {
@@ -39,7 +40,7 @@ export interface WritebackResult {
 }
 
 const ignoredField = (name: string): IgnoredEdit => ({
-  scope: 'field', name, reason: 'Only the definition and Contract Sections are written back; the expected value was kept.',
+  scope: 'field', name, reason: 'Only the `definition` field and Contract Sections are written back; the existing expected value was kept.',
 });
 const ignoredSource = (name: string, reason: string): IgnoredEdit => ({ scope: 'source', name, reason });
 
@@ -49,27 +50,28 @@ export class WritebackError extends Error {
     return new WritebackError('INPUT_INVALID', message, diagnostics);
   }
 
-  constructor(readonly code: string, message: string, readonly diagnostics: { message: string; code?: string; identity?: string }[] = []) {
+  constructor(readonly code: string, message: string,
+    readonly diagnostics: { message: string; code?: string; identity?: string }[] = [], readonly suggestion?: string) {
     super(message);
   }
 }
 
-function fail(code: string, message: string, diagnostics: { message: string; code?: string; identity?: string }[] = []): never {
-  throw new WritebackError(code, message, diagnostics);
+function fail(code: string, message: string, diagnostics?: ConstructorParameters<typeof WritebackError>[2], suggestion?: string): never {
+  throw new WritebackError(code, message, diagnostics, suggestion);
 }
 
 async function regularPath(root: string, target: string): Promise<void> {
   const relative = path.relative(root, target);
   if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-    fail('WRITEBACK_SOURCE_INVALID', '源文件必须位于指定 Change 内。');
+    fail('WRITEBACK_SOURCE_INVALID', `Source path ${cliLiteral(target)} is outside the project root directory ${cliLiteral(root)}.`);
   }
   let current = root;
   for (const part of relative.split(path.sep)) {
     current = path.join(current, part);
     const stat = await fs.lstat(current);
-    if (stat.isSymbolicLink()) fail('WRITEBACK_SOURCE_INVALID', '源路径不允许符号链接。');
+    if (stat.isSymbolicLink()) fail('WRITEBACK_SOURCE_INVALID', `Source path ${cliLiteral(target)} passes through symbolic link ${cliLiteral(current)}.`);
   }
-  if (!(await fs.lstat(target)).isFile()) fail('WRITEBACK_SOURCE_INVALID', '源文件必须为普通文件。');
+  if (!(await fs.lstat(target)).isFile()) fail('WRITEBACK_SOURCE_INVALID', `Source path ${cliLiteral(target)} is not a regular file.`);
 }
 
 function same(left: unknown, right: unknown): boolean {
@@ -125,20 +127,23 @@ export async function writebackExpectedModel(
   projectRoot: string, change: string, source: string, submitted: string | Buffer,
   replace: typeof fs.rename = fs.rename,
 ): Promise<WritebackResult> {
-  if (!validateChangeName(change).valid || change === 'archive') fail('CHANGE_NAME_INVALID', '需要有效的活动 Change 名称。');
+  if (!validateChangeName(change).valid || change === 'archive') fail('CHANGE_NAME_INVALID', `Invalid active Change name ${cliLiteral(change)}.`);
   const root = path.resolve(projectRoot);
-  if (!(await getActiveChangeIds(root)).includes(change)) fail('CHANGE_UNKNOWN', '只能写回活动 Change。');
+  if (!(await getActiveChangeIds(root)).includes(change)) fail('CHANGE_UNKNOWN', `Unknown active Change ${cliLiteral(change)}.`);
   const directory = path.join(root, '.xirang', 'changes', change);
   const target = path.resolve(directory, source);
   await regularPath(root, target);
   const relative = path.relative(directory, target);
-  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) fail('WRITEBACK_SOURCE_INVALID', '源文件不在指定 Change 内。');
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    fail('WRITEBACK_SOURCE_INVALID', `Source path ${cliLiteral(source)} is outside Change ${cliLiteral(change)}.`);
+  }
   const sourcePath = relative.split(path.sep).join('/');
   const current = await compileChangeDelta(root, change);
-  if (!current.compiled.valid || !current.compiled.target) fail('CHANGE_INVALID', '当前 Change 无效。', current.compiled.diagnostics);
+  if (!current.compiled.valid || !current.compiled.target) fail('CHANGE_INVALID', `Change ${cliLiteral(change)} is invalid.`, current.compiled.diagnostics);
   const files = await readDeltaFiles(directory);
   const original = files.get(sourcePath);
-  if (original === undefined) fail('WRITEBACK_SOURCE_INVALID', '请选择审阅投影中的 Delta 源文件。');
+  if (original === undefined) fail('WRITEBACK_SOURCE_INVALID', `Path ${cliLiteral(source)} is not a Semantic Delta source file for Change ${cliLiteral(change)}.`,
+    [], `Select a source file from the output of ${cliLiteral(`xirang show ${change} --review --json`)}.`);
   const unit = splitFrontmatter(original, sourcePath, null);
   const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
   const entity = entities[0]?.entity;
@@ -176,7 +181,7 @@ export async function writebackExpectedModel(
       issue.entity = 'element-declaration';
       attachModelRepair(issue, text, false);
     }
-    throw WritebackError.invalidInput('目标文本无法解析。', issues);
+    throw WritebackError.invalidInput('Cannot parse the submitted Expected Semantic Model source text.', issues);
   }
   const edited = parsed.element;
   const base = current.base.model.elements.find(element => element.declaration.identity === identity);
@@ -208,7 +213,7 @@ export async function writebackExpectedModel(
     ? (await validateChangeRecords(root, change, candidate.compiled.target)).issues : [];
   if (!candidate.compiled.valid || !notation.valid || taskErrors.length || recordIssues.length) {
     addWritebackUsage(candidate.compiled.diagnostics);
-    fail('WRITEBACK_TARGET_INVALID', '微调后的完整 Change 校验失败。',
+    fail('WRITEBACK_TARGET_INVALID', `Cannot write back edits that make Change ${cliLiteral(change)} invalid.`,
       [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors, ...recordIssues]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);
@@ -217,7 +222,8 @@ export async function writebackExpectedModel(
     sections: [...element.sections].sort((left, right) => left.name.localeCompare(right.name)),
   });
   if (!roundTrip || !same(contentByIdentity(roundTrip), contentByIdentity(edited))) {
-    fail('WRITEBACK_TARGET_INVALID', '候选 Delta 不能完整表达提交的目标内容。', [{ code: 'DELTA_ROUNDTRIP_MISMATCH', identity, message: '候选 Delta 不能完整表达提交的目标内容。' }]);
+    fail('WRITEBACK_TARGET_INVALID', `Cannot write back edits to Element ${cliLiteral(identity)}.`, [{ code: 'DELTA_ROUNDTRIP_MISMATCH', identity,
+      message: `The proposed Semantic Delta does not reproduce the submitted content for Element ${cliLiteral(identity)}.` }]);
   }
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.tmp`);
   try {

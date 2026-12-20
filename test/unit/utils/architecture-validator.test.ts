@@ -105,8 +105,8 @@ describe('architecture validator', () => {
   }
 
   it.each([
-    [[['node.B', 'node.C'], ['node.C', 'node.A'], ['node.A', 'node.B']], 'node.A → node.B → node.C → node.A'],
-    [[['node.B', 'node.B']], 'node.B → node.B'],
+    [[['node.B', 'node.C'], ['node.C', 'node.A'], ['node.A', 'node.B']], '`node.A` → `node.B` → `node.C` → `node.A`'],
+    [[['node.B', 'node.B']], '`node.B` → `node.B`'],
   ] as const)('reports a canonical closed precedes cycle for %j', (relationships, cycle) => {
     expect(relationReport('precedes', relationships)).toMatchObject({ success: false, errors: [{
       code: 'RELATIONSHIP_PRECEDES_CYCLE', message: expect.stringContaining(cycle),

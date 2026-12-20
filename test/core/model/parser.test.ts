@@ -141,7 +141,7 @@ describe('parseSemanticModel', () => {
     const diagnostics = (await parseSemanticModel(root)).diagnostics;
     expect(diagnostics.filter(item => item.code === 'ELEMENT_SUMMARY_RETIRED')).toHaveLength(2);
     expect(diagnostics.filter(item => item.code === 'ELEMENT_DEFINITION_MISSING')).toHaveLength(2);
-    expect(diagnostics.find(item => item.identity === 'legacy')?.message).toContain('migrate it to "definition"');
+    expect(diagnostics.find(item => item.identity === 'legacy')?.suggestion).toBe('Use `definition` instead.');
   });
 
   it('parses a single relationships container holding many entries', async () => {
@@ -158,7 +158,7 @@ describe('parseSemanticModel', () => {
       code: 'UNIT_PARTITION_MISMATCH',
       entity: 'element-kind',
       path: 'elements/project.md',
-      message: 'element-kind project is stored in elements instead of metamodel',
+      message: 'Unit `project` of type `element-kind` is stored in `elements` instead of `metamodel`.',
       identity: 'project',
     }]);
     expect(parsed.model.elementKinds.map(item => item.identity)).toEqual(['project']);

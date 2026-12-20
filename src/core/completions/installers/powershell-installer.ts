@@ -1,4 +1,5 @@
 import { diagnostic } from '../../../utils/output.js';
+import { cliLiteral } from '../../../utils/cli-text.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
@@ -189,7 +190,7 @@ export class PowerShellInstaller {
           if (err?.code === 'ENOENT') {
             // keep defaults
           } else {
-            diagnostic(`Warning: Skipping ${profilePath}: ${err?.message ?? String(err)}`, 'COMPLETION_WARNING');
+            diagnostic(`Cannot process PowerShell profile ${cliLiteral(profilePath)} (${cliLiteral(err?.message ?? String(err))}).`, 'COMPLETION_WARNING');
             continue;
           }
         }
@@ -214,7 +215,7 @@ export class PowerShellInstaller {
         anyConfigured = true;
       } catch (error) {
         // Continue to next profile if this one fails
-        diagnostic(`Warning: Could not configure ${profilePath}: ${error}`, 'COMPLETION_WARNING');
+        diagnostic(`Cannot configure ${cliLiteral(profilePath)} (${cliLiteral(String(error))}).`, 'COMPLETION_WARNING');
       }
     }
 
@@ -246,7 +247,7 @@ export class PowerShellInstaller {
           if (err?.code === 'ENOENT') {
             continue; // Profile doesn't exist, nothing to remove
           }
-          diagnostic(`Warning: Could not read ${profilePath}: ${err?.message ?? String(err)}`, 'COMPLETION_WARNING');
+          diagnostic(`Cannot read ${cliLiteral(profilePath)} (${cliLiteral(err?.message ?? String(err))}).`, 'COMPLETION_WARNING');
           continue;
         }
 
@@ -261,7 +262,7 @@ export class PowerShellInstaller {
 
         const endIndex = profileContent.indexOf(endMarker, startIndex);
         if (endIndex === -1) {
-          diagnostic(`Warning: Found start marker but no end marker in ${profilePath}`, 'COMPLETION_WARNING');
+          diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
           continue;
         }
 
@@ -275,7 +276,7 @@ export class PowerShellInstaller {
         await this.writeProfileFile(profilePath, newContent, fileEncoding, fileBom);
         anyRemoved = true;
       } catch (error) {
-        diagnostic(`Warning: Could not clean ${profilePath}: ${error}`, 'COMPLETION_WARNING');
+        diagnostic(`Cannot clean ${cliLiteral(profilePath)} (${cliLiteral(String(error))}).`, 'COMPLETION_WARNING');
       }
     }
 
@@ -301,7 +302,7 @@ export class PowerShellInstaller {
           return {
             success: true,
             installedPath: targetPath,
-            message: 'Completion script is already installed (up to date)',
+            message: 'The installed completion script is up to date.',
             instructions: [
               'If completions are not working, try restarting PowerShell or run: . $PROFILE',
             ],
@@ -311,7 +312,7 @@ export class PowerShellInstaller {
         isUpdate = true;
       } catch (error: any) {
         // File doesn't exist or can't be read, proceed with installation
-        if (error.code !== 'ENOENT') diagnostic(`Unable to read existing completion file at ${targetPath}: ${error.message}`, 'COMPLETION_WARNING');
+        if (error.code !== 'ENOENT') diagnostic(`Cannot read existing completion file at ${cliLiteral(targetPath)} (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       }
 
       // Ensure the directory exists
@@ -353,7 +354,7 @@ export class PowerShellInstaller {
     } catch (error) {
       return {
         success: false,
-        message: `Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot install completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }
@@ -397,7 +398,7 @@ export class PowerShellInstaller {
       } catch {
         return {
           success: false,
-          message: 'Completion script is not installed',
+          message: 'No completion script is installed.',
         };
       }
 
@@ -409,12 +410,12 @@ export class PowerShellInstaller {
 
       return {
         success: true,
-        message: 'Completion script uninstalled successfully',
+        message: 'Uninstalled the completion script.',
       };
     } catch (error) {
       return {
         success: false,
-        message: `Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot uninstall completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }

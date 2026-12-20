@@ -83,14 +83,14 @@ export class Validator {
         const { path, line, code, message } = notation;
         if (!context?.reportedDiagnostics?.some(issue => issue.source === 'delta' && issue.path === path && issue.line === line && issue.code === code)) {
           attachModelRepair(notation, files.get(entryPath)!, true);
-          issues.push({ level: 'error', code, path, line, message, repair: notation.repair });
+          issues.push({ level: 'error', code, path, line, message, suggestion: notation.suggestion, repair: notation.repair });
         }
       }
     }
 
     if (!context?.allowAlreadyApplied && !context?.hasUnreadableUnits && files.size === 0 && !await declaresExplicitNoDelta(changeDir)) {
       issues.push({ level: 'error', code: 'CHANGE_EMPTY', path: 'file',
-        message: this.enrichTopLevelError('change', VALIDATION_MESSAGES.CHANGE_NO_DELTAS) });
+        message: VALIDATION_MESSAGES.CHANGE_NO_DELTAS, suggestion: VALIDATION_MESSAGES.GUIDE_NO_DELTAS });
     }
 
     return this.createReport(issues);
@@ -102,18 +102,10 @@ export class Validator {
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
       issues.push({ level: 'error', code: 'ELEMENT_CONTRACT_MISSING', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
-        message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
+        message: VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS, suggestion: CONTRACT_STRUCTURE_GUIDANCE });
     }
     issues.push(...emptySectionIssues(element, unitPath));
     return this.createReport(issues);
-  }
-
-  private enrichTopLevelError(itemId: string, baseMessage: string): string {
-    const msg = baseMessage.trim();
-    if (msg === VALIDATION_MESSAGES.CHANGE_NO_DELTAS) {
-      return `${msg}. ${VALIDATION_MESSAGES.GUIDE_NO_DELTAS}`;
-    }
-    return msg;
   }
 
   private createReport(issues: ValidationIssue[]): ValidationReport {

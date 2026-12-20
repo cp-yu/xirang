@@ -226,8 +226,8 @@ function selectedEntries(filename: string, payload: DesignRecordPayload, request
 }
 
 export function registerRecordCommand(program: Command): void {
-  const record = program.command('record').description('Manage Decision Records by filename');
-  record.command('create <filename>').option('--from <path>', 'Read complete payload; defaults to stdin').option('--json', 'Output as JSON')
+  const record = program.command('record').description('Manage Decision Records by filename.');
+  record.command('create <filename>').option('--from <path>', 'Read the complete Decision Record input from a file instead of standard input.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       await withInput('create', options.from, async input => {
         const payload = normalizeRecordPayload(input);
@@ -235,25 +235,25 @@ export function registerRecordCommand(program: Command): void {
         await createRecord(process.cwd(), filename, payload, context);
       });
     }));
-  record.command('list').option('--json', 'Output as JSON')
+  record.command('list').option('--json', 'Output as JSON.')
     .action((options: Options) => execute(options, undefined, async () => listData(await listRecords(process.cwd())), listText));
-  record.command('show <filename>').option('--entry <identity>', 'Select complete entries (repeatable)', (value: string, previous: string[]) => [...previous, value], []).option('--json', 'Output as JSON')
+  record.command('show <filename>').option('--entry <identity>', 'Select complete entries (repeatable).', (value: string, previous: string[]) => [...previous, value], []).option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const r = await showRecord(process.cwd(), filename);
       if (!options.entry?.length) return { filename, ...r.document.payload };
       return selectedEntries(filename, r.document.payload, options.entry);
     }));
-  record.command('status <filename>').option('--details', 'List the changed objects outside the related scope').option('--json', 'Output as JSON')
+  record.command('status <filename>').option('--details', 'List the changed objects outside the related scope.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const root = process.cwd();
       const record = await showRecord(root, filename);
       const drift = classifyRecord(record.document, await readRecordSemanticContext(root));
       return statusData(filename, drift, options.details === true);
     }, statusText));
-  record.command('check <filename>').option('--details', 'Include structure comparison').option('--json', 'Output as JSON')
+  record.command('check <filename>').option('--details', 'Include structure comparison.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, () => validateRecord(filename, options.details === true),
       data => data.valid && !options.details ? undefined : validateText(data)));
-  record.command('update <filename>').option('--from <path>', 'Read patch; defaults to stdin').option('--diff', 'Return this update’s differences').option('--json', 'Output as JSON')
+  record.command('update <filename>').option('--from <path>', 'Read the Decision Record patch from a file instead of standard input.').option('--diff', 'Include the differences from this update.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const root = process.cwd();
       await showRecord(root, filename);
@@ -262,10 +262,10 @@ export function registerRecordCommand(program: Command): void {
       if (options.diff) return { diff: updated.diff, derived: updated.derived };
     }));
   record.command('repair <filename>')
-    .description('Read an unreadable Record and its digest, or replace it with a complete format-only repair')
-    .option('--digest <sha256>', 'Replace only if the original bytes still match this digest')
-    .option('--from <path>', 'Read complete Markdown with --digest, otherwise stdin is used for replacement')
-    .option('--json', 'Output as JSON')
+    .description('Read the raw text and digest of a malformed Decision Record or repair its format.')
+    .option('--digest <sha256>', 'Replace only if the original bytes still match this digest.')
+    .option('--from <path>', 'With `--digest`, read the replacement Markdown from a file instead of standard input.')
+    .option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       if (options.digest === undefined) {
         if (options.from !== undefined) throw invalidArgument('--from requires --digest');
@@ -276,10 +276,10 @@ export function registerRecordCommand(program: Command): void {
       const candidate = decodeRecord(await readInput(options.from), origin);
       await repairRecord(process.cwd(), filename, options.digest, candidate, origin);
     }));
-  record.command('rename <filename> <new-filename>').option('--json', 'Output as JSON')
+  record.command('rename <filename> <new-filename>').option('--json', 'Output as JSON.')
     .action((filename: string, next: string, options: Options) => execute(options, filename, async () => { await renameRecord(process.cwd(), filename, next); }));
-  record.command('discard <filename>').option('--json', 'Output as JSON')
+  record.command('discard <filename>').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, () => discardRecord(process.cwd(), filename)));
-  record.command('bind <filename>').requiredOption('--change <name>', 'Explicit active Change').option('--json', 'Output as JSON')
+  record.command('bind <filename>').requiredOption('--change <name>', 'Bind the Decision Record to the named active Change.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, () => bindRecord(process.cwd(), filename, options.change!)));
 }

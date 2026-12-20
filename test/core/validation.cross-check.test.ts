@@ -110,7 +110,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
     expect(report.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({
         path: 'elements/auth.id.md',
-        message: expect.stringContaining('RENAMED Sections is unsupported'),
+        message: expect.stringContaining('Unsupported Section operation heading `## RENAMED Sections`'),
       }),
     ]));
   });

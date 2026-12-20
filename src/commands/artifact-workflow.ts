@@ -239,19 +239,19 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
 export function registerArtifactWorkflowCommands(program: Command) {
   program
     .command('status')
-    .description('Display artifact completion status for a change (experimental)')
-    .option('--change <id>', 'Change name to show status for')
-    .option('--no-quality', 'Report artifacts and goals without reading Quality')
-    .option('--no-records', 'Skip the bound Record list')
-    .option('--details', 'List every Semantic Delta file')
-    .option('--json', 'Output as JSON')
+    .description('Show the status of a Change’s artifacts and implementation goals (experimental).')
+    .option('--change <id>', 'Show status for the named Change.')
+    .option('--no-quality', 'Report artifacts and goals without reading Quality.')
+    .option('--no-records', 'Omit the Decision Records bound to the Change.')
+    .option('--details', 'List every Semantic Delta file.')
+    .option('--json', 'Output as JSON.')
     .action(statusCommand);
 
-  const newCmd = program.command('new').description('Create new items (experimental)');
+  const newCmd = program.command('new').description('Create Changes (experimental).');
 
   newCmd
     .command('change <name>')
-    .description('Create a new change directory (experimental)')
-    .option('--description <text>', 'Description to add to README.md')
+    .description('Create a Change directory (experimental).')
+    .option('--description <text>', 'Add this description to `README.md`.')
     .action(newChangeCommand);
 }

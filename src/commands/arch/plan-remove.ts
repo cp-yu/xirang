@@ -199,9 +199,9 @@ export function renderRemovalPlan(plan: RemovalPlan): string {
 export function registerPlanRemoveCommand(arch: Command): void {
   arch
     .command('plan-remove <element-id>')
-    .description('Plan explicit reconciliation required before removing an Element')
-    .option('--change <name>', 'Analyze a selected active change target')
-    .option('--json', 'Output structured JSON')
+    .description('Plan the reconciliation needed before removing an Element.')
+    .option('--change <name>', 'Analyze the Expected Semantic Model of the named active Change.')
+    .option('--json', 'Output as JSON.')
     .action(failureHandled(async (identity: string, options: { change?: string; json?: boolean }) => {
       try {
         const { plan, diagnostics } = await planRemove(process.cwd(), identity, options.change);

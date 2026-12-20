@@ -92,11 +92,11 @@ describe('config command integration', () => {
     const check = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(check.exitCode).toBe(1);
     expect(JSON.parse(check.stdout).diagnostics.filter(issue => issue.scope.ref === 'reach')).toEqual([
-      expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN', message: expect.stringContaining('Unknown field') }),
+      expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN', message: expect.stringContaining('Unknown configuration field') }),
     ]);
     expect((await runCLI(['config', 'project', '--select', 'reach'], { cwd: tempDir })).exitCode).not.toBe(0);
     expect(await runCLI(['config', 'project', '--read', 'reach'], { cwd: tempDir })).toMatchObject({
-      exitCode: 1, stdout: '', stderr: expect.stringContaining('Allowed choices'),
+      exitCode: 1, stdout: '', stderr: expect.stringContaining('expected one of'),
     });
     expect(fs.readFileSync(config, 'utf8')).toBe(source);
   });
@@ -191,7 +191,7 @@ describe('config command integration', () => {
       expect(result.stdout).toBe('');
       expect(result.stderr).toContain(field);
       expect(result.stderr).toContain(file);
-      const actions = result.stderr.match(/^Agent actions: (.+)$/m)?.[1].split(',').map(action => action.trim());
+      const actions = result.stderr.match(/^Agent actions: (.+)$/m)?.[1].match(/`([^`]+)`/g)?.map(action => action.slice(1, -1));
       const expected = ['do-not-substitute-policy', 'report-to-user', 'stop-dependent-work'];
       if (migrateBareName) expected.push('replace-bare-name-with-file-path');
       expect(actions?.sort()).toEqual(expected.sort());
@@ -614,7 +614,7 @@ describe('config command integration', () => {
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
     expect(JSON.parse(checked.stdout).diagnostics[0]).toMatchObject({ code: 'CONFIG_KEY_UNKNOWN', scope: expect.objectContaining({ ref: [parent, key].filter(Boolean).join('.') }),
-      message: expect.stringContaining('Unknown field'), repair: { templatePath: expect.stringContaining('project.yaml') } });
+      message: expect.stringContaining('Unknown configuration field'), repair: { templatePath: expect.stringContaining('project.yaml') } });
     const read = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(read.exitCode).toBe(0);
     expect(JSON.parse(read.stdout).diagnostics[0]).toMatchObject({ code: 'CONFIG_KEY_UNKNOWN', level: 'warning', repair: { templatePath: expect.stringContaining('project.yaml') } });

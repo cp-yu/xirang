@@ -85,6 +85,7 @@ function toChangeDiagnostic(diagnostic: ModelDiagnostic, location: Pick<ChangeDi
     code: diagnostic.code,
     ...location,
     message: diagnostic.message,
+    ...(diagnostic.suggestion && { suggestion: diagnostic.suggestion }),
     ...(diagnostic.repair && { repair: diagnostic.repair }),
     ...(diagnostic.line !== undefined ? { line: diagnostic.line } : {}),
     ...(identity ? { identity } : {}),

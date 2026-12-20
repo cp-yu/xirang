@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -133,7 +134,7 @@ export async function withRecordWriteLock<T>(projectRoot: string, action: () => 
   finally {
     try { await fs.rmdir(lock); }
     catch (error) {
-      diagnostic(`Could not release Record write lock ${lock}: ${describeError(error)}. Keep the operation result; remove the lock only after verifying no writer is active.`, 'RECORD_LOCK_CLEANUP', json);
+      diagnostic(`Cannot release Decision Record write lock ${cliLiteral(lock)} (${cliLiteral(describeError(error))}).`, 'RECORD_LOCK_CLEANUP', json);
     }
   }
 }
