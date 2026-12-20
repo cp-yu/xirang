@@ -1,10 +1,10 @@
-# Workflow Skills And Architecture Commands
+# Stage Skills and Semantic Model Commands
 
 `xirang setup` installs the workspace and tool guidance without writing project semantics. Remove the obsolete `--project-definition` argument. Use Build or the first Change to create the complete Semantic Model. The three partitions are logical: empty partitions need not exist on disk or in Git. The initial delivery does not create `.gitkeep` files; existing placeholders may remain and carry no semantics. Malformed content in an existing partition is still rejected.
 
-Xirang exposes managed workflows as skills. It does not generate a parallel slash-command surface.
+Xirang exposes its managed stages as skills. It does not generate a parallel slash-command surface.
 
-## Workflow Skills
+## Stage Skills
 
 | Skill | Purpose |
 |---|---|
@@ -12,13 +12,13 @@ Xirang exposes managed workflows as skills. It does not generate a parallel slas
 | `xirang-propose` | Create or revise a complete Change Plan and Semantic Delta |
 | `xirang-apply-change` | Implement and verify the agreed improvements and their combined effect |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
-| `xirang-build` | Build a versioned Semantic Model candidate from repository evidence |
+| `xirang-build` | Build or rebuild the Semantic Model as one reviewed Candidate |
 | `xirang-snack` | Create or update a complete Change from an existing implementation |
 | `xirang-common` | Shared foundation loaded before any stage; selects a stage from a natural-language request |
 
-Invocation syntax varies by agent tool. See [Supported Tools](supported-tools.md).
+Invocation syntax varies by Agent tool. See [Supported Tools](supported-tools.md).
 
-## Architecture CLI
+## Semantic Model CLI
 
 ### Outline
 

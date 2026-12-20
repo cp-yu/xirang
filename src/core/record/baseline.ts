@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { canonicalJson } from '../semantic-diff.js';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { relationshipIdentity, type EntityType, type Relationship, type SemanticModel } from '../model/types.js';
-import type { DesignRecordPayload, RelevantSemanticModelBaseline } from './types.js';
+import type { DecisionRecordPayload, RelevantSemanticModelBaseline } from './types.js';
 
 function normalized(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalized);
@@ -53,7 +53,7 @@ function fieldsOf(value: unknown): Fields {
 }
 
 /** Keep typed Structure references separate from unqualified relatedIdentities. Do not expand added context. */
-function relevantScope(index: Index, { structure, relatedIdentities }: DesignRecordPayload) {
+function relevantScope(index: Index, { structure, relatedIdentities }: DecisionRecordPayload) {
   const declaredElements = new Set<string>();
   const direct = new Set<string>();
   const reference = (keys: Set<string>, prefix: ObjectPrefix, identity: unknown) => {
@@ -134,7 +134,7 @@ function fieldDigests(key: string, value: unknown): Record<string, string> {
 
 export function captureRelevantBaseline(
   model: SemanticModel | null,
-  payload: DesignRecordPayload,
+  payload: DecisionRecordPayload,
   previous?: RelevantSemanticModelBaseline,
 ): RelevantSemanticModelBaseline {
   if (!model) return { modelState: 'absent', objects: {} };
@@ -198,7 +198,7 @@ function legacyCapturedIdentity(key: string, saved: RelevantSemanticModelBaselin
 export function classifyBaselineDrift(
   savedFingerprint: string, currentFingerprint: string,
   saved: RelevantSemanticModelBaseline, model: SemanticModel | null,
-  payload: DesignRecordPayload,
+  payload: DecisionRecordPayload,
 ): BaselineDriftResult {
   if (savedFingerprint === currentFingerprint) return { status: 'none', related: [], reached: { complete: true, changes: [] } };
   const current = indexModel(model);

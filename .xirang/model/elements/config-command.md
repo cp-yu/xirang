@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: config-command
-kind: capability-specification
+kind: capability
 parent: cli
 title: Config Command
 definition: Config Command 是息壤配置说明、查询、检查与管理的命令族。它以 config 介绍项目配置、以 project 查询有效数据、以 check 只读诊断可用性和作用范围，并保留全局工具设置的 path、list、get、set、unset、reset、edit。它区分项目配置和全局工具配置，不编写用户意图或重复交付工作流静态提示词。
@@ -11,7 +11,7 @@ definition: Config Command 是息壤配置说明、查询、检查与管理的�
 
 ### Section: Scope and Non-goals
 
-Config Command SHALL 提供项目配置说明、查询、只读检查和全局工具配置管理，明确各入口作用域。项目配置修改由用户或授权 Agent 完成；全局管理命令不作为项目写入接口。
+Config Command SHALL 提供项目配置说明、查询、只读检查和全局工具配置管理，明确各入口作用域。项目配置修改由用户或经授权的 Agent 完成；全局管理命令不作为项目写入接口。
 
 ### Section: Business Logic
 
@@ -35,7 +35,7 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 配置说明与模板 SHALL 给出 `correctionReview` 与 `optimizationReview` 的各自作用范围和默认路径，说明可复制相应默认文件、修改后以绝对路径或项目根相对路径选用。两者分别决定何时需要独立复审，可要求所有修正或所有保留的优化接受复审。两者均不配置协议格式。
 
-`config check` SHALL 汇总所有可独立检查的问题，包括重复身份及各引用位置；两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个指导文件均缺失时报告两个文件。
+`config check` SHALL 汇总所有可独立检查的问题，包括重复标识及各引用位置；两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个指导文件均缺失时报告两个文件。
 
 `config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、correctionReview 与 optimizationReview 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与指导文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
@@ -61,7 +61,7 @@ check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`val
 
 无数据、无诊断的成功写操作 SHALL 退出 0，默认静默，JSON 仅返回成功。set 默认拒绝未知键，--allow-unknown 只允许普通未知键，不能绕过字段值校验或已知禁止路径。
 
-hooks SHALL 可通过既有 --select 点路径查询，例如 config project --select hooks.explore.before --json 保留嵌套结构并只交付该点内容；--select hooks 返回有效映射。config 说明、注释示例与 check 使用 hook 表的同一组点定义，说明各点时机、空值以及内部角色只取得自身点；Agent 读取某点合并后的内容使用 `xirang hooks --read <point>`。
+hooks SHALL 可通过既有 --select 点路径查询，例如 config project --select hooks.explore.before --json 保留嵌套结构并只交付该点内容；--select hooks 返回有效映射。config 说明、注释示例与 check 使用 hook 表的同一组点定义，说明各点时机、空值以及 Subagent 只取得自身点；Agent 读取某点合并后的内容使用 `xirang hooks --read <point>`。
 
 复审指导的查询和读取 SHALL 将[不兼容旧键](element:project-config-loading)的诊断关联到对应的新键。指定旧键作为选择或读取参数时仍按不支持的字段处理。存在对应旧配置时，读取该项指导失败，不输出默认文件正文。
 
@@ -90,8 +90,6 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 检查、查询和说明 SHALL NOT 创建、修改、恢复或修理项目配置。全局 edit 创建全局文件不改变 setup 独占项目配置创建的边界。
 
 ### Section: Key Examples
-
-以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
 #### 非项目目录查看说明
 

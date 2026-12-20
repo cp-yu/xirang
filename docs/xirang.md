@@ -1,6 +1,6 @@
-# Xirang Workflow
+# Xirang Stage Skills
 
-Xirang's managed workflow surface is skills-only.
+Xirang's managed stage surface is skills-only.
 
 ## Surface
 
@@ -11,10 +11,10 @@ Xirang's managed workflow surface is skills-only.
 - `xirang-build`
 - `xirang-snack`
 
-The shared `xirang-common` skill provides the common foundation and stage selection; setup installs it alongside the workflow skills.
+The shared `xirang-common` skill provides the common foundation and stage selection; setup installs it alongside the stage skills.
 
 The `xirang-archive-change` skill guides delivery through `xirang archive`, which applies the validated Delta and archives the Change in one call. Explicit abandonment preserves the Change without applying the Delta.
 
 ## Notes
 
-Setup and update do not generate workflow command files. Updates can remove explicitly listed legacy files when they identify them as Xirang-managed; user files are preserved.
+Setup and update do not generate stage command files. Updates can remove explicitly listed legacy files when they identify them as Xirang-managed; user files are preserved.

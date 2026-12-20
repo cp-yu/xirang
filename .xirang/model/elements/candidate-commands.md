@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: candidate-commands
-kind: capability-specification
+kind: capability
 parent: deterministic-operations
 title: Candidate Commands
 definition: Candidate Commands 定义 `xirang candidate` 命令面的生命周期行为：`init` 创建隔离 workspace、`status` 只读报告状态、`check` 确定性只读校验并生成 reviewDigest、`promote` 在 digest 门禁与历史保留下原子替换 current Semantic Model。
@@ -17,11 +17,11 @@ Candidate 命令 SHALL 管理隔离的 Build 起点、状态、只读校验和�
 
 `xirang candidate init` SHALL 根据一个明确的起点创建唯一 active `.xirang/candidate/` workspace：current Semantic Model、clean skeleton 或用户指定路径。
 
-clean 只建立 `candidate.yaml`、`build.md` 和三个空分区，不预写语义对象或推断业务。current 按逻辑分区复制已有源字节和身份，允许空目录缺失；元数据只保存规范的项目相对路径。
+clean 只建立 `candidate.yaml`、`build.md` 和三个空分区，不预写语义对象或推断业务。current 按逻辑分区复制已有源字节和标识，允许空目录缺失；元数据只保存规范的项目相对路径。
 
 candidate status SHALL 只读报告 active workspace 是否存在，存在时给出 starting point、`completeness`（`complete` 或 `incomplete`，后者列出缺失的必需文件或目录，例如缺少 `candidate.yaml`）、各分区文件数 `counts` 与 `validation: "not-run"`——状态查询不代替校验，不表示 Candidate 有效或可提升。`--inventory` SHALL 另列分区文件清单、history count 与 disk usage；默认不输出逐文件清单或重复的继续、重启指导。不存在 Candidate 时 SHALL 成功返回不存在状态，不以空 stdout 代替查询结果。查询不修改 Candidate、current Semantic Model 或 history。
 
-`xirang candidate check` SHALL 只读校验 `candidate.yaml`、`build.md`、三分区的规范表示与完整语义闭包。Candidate 可没有来源快照，或仅有一份 `records/<原始文件名>`。来源身份只由快照原名表达，`candidate.yaml` 不含来源字段。按 Record 的文件名规则和精确大小写识别，按 UTF-8 原始字节解析，允许来源格式接受的换行。必须是合法 Build 上下文。将每个已确认结构对象和明确字段与 Candidate 比对，`removed: true` 必须不存在。对象缺失、字段不符、删除未落实均报告具体差异。
+`xirang candidate check` SHALL 只读校验 `candidate.yaml`、`build.md`、三分区的规范表示与完整语义闭包。Candidate 可没有来源快照，或仅有一份 `records/<原始文件名>`。来源标识只由快照原名表达，`candidate.yaml` 不含来源字段。按 Record 的文件名规则和精确大小写识别，按 UTF-8 原始字节解析，允许来源格式接受的换行。必须是合法 Build 上下文。将每个已确认结构对象和明确字段与 Candidate 比对，`removed: true` 必须不存在。对象缺失、字段不符、删除未落实均报告具体差异。
 
 在 Windows、macOS、Linux 上 SHALL 通过 Node.js 路径组件定位，校验受管根、祖先与包含关系，读取前拒绝符号链接（含悬空符号链接）、非常规文件、嵌套目录、不合法文件名、多份来源和未允许的根文件。提升在恢复或写入前也须拒绝符号链接形式的 `.xirang`。此处的 no-symlink 规则不承诺拒绝具有多个硬链接的普通文件。有效结果的 SHA-256 `reviewDigest` 绑定 Candidate 内所有文件的相对路径与原始字节，包括元数据、`build.md`、三分区和存在的快照，不含 current Semantic Model 比较或差异输出。无效输入不交付可提升的 digest。
 
@@ -148,7 +148,7 @@ Promotion 在替换 current Semantic Model 前 SHALL 创建不可变 `.xirang/hi
 
 #### 来源只进入 history
 
-- 带确认记录来源的 Candidate 成功 promotion
+- 带 Decision Record 来源的 Candidate 成功 promotion
 - history 下的 records 保留原名和精确字节，current Semantic Model 只有三个规范分区。
 
 #### 提升后清理一致的活动记录

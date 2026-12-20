@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
-import { parseDesignRecord, parseRecordRouting, recordTemplate, renderDesignRecord } from '../../src/core/record/document.js';
+import { parseDecisionRecord, parseRecordRouting, recordTemplate, renderDecisionRecord } from '../../src/core/record/document.js';
 import { elementUnit, minimalModel, writeProjectModel } from '../helpers/model-fixture.js';
 import { runCLI, normalizeOutputPaths } from '../helpers/run-cli.js';
 
@@ -25,6 +25,58 @@ describe('Record results and diagnostics', () => {
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ success: true });
   }
+
+  it('rejects the retired entity through direct and indirect reads without changing the source', async () => {
+    await create();
+    const file = path.join(root, '.xirang', 'records', 'design.md');
+    const old = (await fs.readFile(file, 'utf8')).replace('entity: decision-record', 'entity: confirmed-design-record');
+    await fs.writeFile(file, old);
+    const patch = await input('patch.json', { entries: { upsert: [{
+      identity: 'D', nature: 'normative', decision: 'pending', content: 'Another decision',
+    }] } });
+    const actions = [
+      ['show', 'design.md'], ['status', 'design.md'], ['check', 'design.md'], ['list'],
+      ['update', 'design.md', '--from', patch],
+    ];
+    let templatePath: string | undefined;
+    for (const args of actions) {
+      const json = await runCLI(['record', ...args, '--json'], { cwd: root });
+      expect(json.exitCode).toBe(1);
+      const [issue] = JSON.parse(json.stdout).diagnostics;
+      expect(issue.repair.templatePath).toEqual(expect.any(String));
+      expect(path.basename(issue.repair.templatePath)).toBe('record.md');
+      templatePath = issue.repair.templatePath;
+
+      const text = await runCLI(['record', ...args], { cwd: root });
+      expect(text.exitCode).toBe(1);
+      expect(text.stderr).toContain(issue.repair.templatePath);
+      expect(await fs.readFile(file, 'utf8')).toBe(old);
+    }
+    const template = parseDecisionRecord(await fs.readFile(templatePath!, 'utf8'));
+    expect(template.metadata.entity).toBe('decision-record');
+  });
+
+  it('repairs the retired entity only after explicit authorization and preserves the old source until then', async () => {
+    await create();
+    const file = path.join(root, '.xirang', 'records', 'design.md');
+    const current = await fs.readFile(file, 'utf8');
+    const old = current.replace('entity: decision-record', 'entity: confirmed-design-record');
+    await fs.writeFile(file, old);
+
+    const rejected = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
+    expect(rejected.exitCode).toBe(1);
+    expect(path.basename(JSON.parse(rejected.stdout).diagnostics[0].repair.templatePath)).toBe('record.md');
+    expect(await fs.readFile(file, 'utf8')).toBe(old);
+
+    const inspected = await runCLI(['record', 'repair', 'design.md', '--json'], { cwd: root });
+    const { digest } = JSON.parse(inspected.stdout).data;
+    const candidate = path.join(root, 'candidate.md');
+    await fs.writeFile(candidate, current);
+    const repaired = await runCLI(['record', 'repair', 'design.md', '--digest', digest, '--from', candidate, '--json'], { cwd: root });
+    expect(repaired).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
+    expect(await fs.readFile(file, 'utf8')).toBe(current);
+  });
+
   it('reads selected complete entries and reports unknown entries in diagnostics', async () => {
     await create();
     const args = ['record', 'show', 'design.md', '--entry', 'C', '--entry', 'A', '--entry', 'C'];
@@ -116,7 +168,7 @@ describe('Record results and diagnostics', () => {
     expect((await run('create', filename, '--from', payload)).exitCode).toBe(0);
 
     const file = path.join(root, '.xirang', 'records', filename);
-    const document = parseDesignRecord(await fs.readFile(file));
+    const document = parseDecisionRecord(await fs.readFile(file));
     await fs.writeFile(path.join(root, '.xirang', 'model', 'elements', 'c.md'), elementUnit({ ...c, definition: 'Changed c' }));
     const expected = { filename, drift: 'unrelated', blocking: false };
     const outside = [{ entity: 'element-declaration', identity: 'c', how: 'modified' }];
@@ -133,7 +185,7 @@ describe('Record results and diagnostics', () => {
     expect(JSON.parse((await run('check', filename)).stdout)).toEqual(check);
     expect(await runCLI(['record', 'check', filename], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
 
-    const legacy = renderDesignRecord({ ...document, baseline: { modelState: 'present', objects: {
+    const legacy = renderDecisionRecord({ ...document, baseline: { modelState: 'present', objects: {
       ...document.baseline.objects, 'element:c': { declaration: c, sections: [] },
       'relationship:b\u0000uses\u0000c': bToC,
     } } });
@@ -187,7 +239,10 @@ describe('Record results and diagnostics', () => {
     expect(result.exitCode).toBe(1);
     const { message, repair } = JSON.parse(result.stdout).diagnostics[0];
     expect(message).toContain(file + ': Merge sources');
-    expect(repair.templatePath).toContain('record-' + kind + '.yaml');
+    expect(path.basename(repair.templatePath)).toBe('record-' + kind + '.yaml');
+    const template = parseYaml(await fs.readFile(repair.templatePath, 'utf8'));
+    if (kind === 'create') expect(template).toMatchObject({ schemaVersion: 4, context: 'change', entries: [expect.objectContaining({ identity: 'example' })] });
+    else expect(template).toMatchObject({ entries: { upsert: [expect.objectContaining({ identity: 'example' })] } });
   });
 
   it.each(['semanticModelFingerprint', 'decision', 'objects'])('does not blame the start of the Record block for an unresolved alias in %s', async key => {
@@ -234,7 +289,7 @@ describe('Record results and diagnostics', () => {
         const { message, repair } = JSON.parse(result.stdout).diagnostics[0];
         expect(message).toContain('Missing Semantic Model baseline block');
         expect(repair).not.toHaveProperty('fragment');
-        expect(parseDesignRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
+        expect(parseDecisionRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
       }
       expect(await fs.readFile(file, 'utf8')).toBe(source);
     }
@@ -266,7 +321,7 @@ describe('Record results and diagnostics', () => {
       }
       expect(repair.field).toEqual(['entries', 0, 'decision']);
       expect(result.stdout + result.stderr).not.toContain('keep this comment');
-      expect(parseDesignRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
+      expect(parseDecisionRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
     }
     const missing = source.replace(line + '\r\n', '');
     await fs.writeFile(file, missing);
@@ -369,7 +424,7 @@ describe('Record results and diagnostics', () => {
   it.each(['\n', '\r\n', '\r'])('reports a missing Record closing delimiter without guessing the payload boundary (%j)', eol => {
     const header = recordTemplate('document').split('\n').slice(0, 3);
     const body = ['context: change', 'entries:', '  - identity: sample', '    content: private'];
-    for (const parse of [parseDesignRecord, parseRecordRouting]) {
+    for (const parse of [parseDecisionRecord, parseRecordRouting]) {
       for (const ending of ['', eol]) {
         const bytes = Buffer.from([...header, ...body].join(eol) + ending);
         let failure;
@@ -391,7 +446,7 @@ describe('Record results and diagnostics', () => {
       expect(lines[index]).toBe('---');
       lines[index] = marker;
       const bytes = Buffer.from(lines.join('\r\n'));
-      for (const parse of [parseDesignRecord, parseRecordRouting]) {
+      for (const parse of [parseDecisionRecord, parseRecordRouting]) {
         expect(() => parse(bytes, 'sample.md')).toThrow(expect.objectContaining({
           message: expect.stringContaining('sample.md:' + (index + 1) + ':'),
           repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md') }),
@@ -508,7 +563,7 @@ describe('Record results and diagnostics', () => {
     await create();
     const file = path.join(root, '.xirang/records/design.md');
     const valid = await fs.readFile(file, 'utf8');
-    for (const [original, field] of [['entity: confirmed-design-record', 'entity: invalid'], ['objects: {}', 'objects: []']]) {
+    for (const [original, field] of [['entity: decision-record', 'entity: invalid'], ['objects: {}', 'objects: []']]) {
       await fs.writeFile(file, valid.replace(original, field + ' # private').replaceAll('\n', eol));
       const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
       expect(JSON.parse(result.stdout).diagnostics[0].repair.field).toContain(field.split(':')[0]);
@@ -583,7 +638,7 @@ describe('Record results and diagnostics', () => {
     for (const [field, replacement] of [
       ['change: example\n', ''], ['decision: pending', 'decision: accepted'], ['decision: excluded', 'decision: pending'],
       ['content: keep', 'content: lost'], ['title: Project', 'title: Different'],
-      [parseDesignRecord(valid).metadata.semanticModelFingerprint, 'f'.repeat(64)], ['Project root definition.', 'Altered history.'],
+      [parseDecisionRecord(valid).metadata.semanticModelFingerprint, 'f'.repeat(64)], ['Project root definition.', 'Altered history.'],
     ]) {
       const candidate = valid.replace(field, replacement);
       expect(candidate).not.toBe(valid);

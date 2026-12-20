@@ -1,0 +1,25 @@
+relationships:
+  - operation: REMOVED
+    source: change-closure
+    kind: produces
+    target: semantic-model
+  - operation: ADDED
+    source: archive
+    kind: produces
+    target: semantic-model
+  - operation: REMOVED
+    source: design-record
+    kind: produces
+    target: confirmed-design-record
+  - operation: ADDED
+    source: decision-record-mechanism
+    kind: produces
+    target: decision-record
+  - operation: REMOVED
+    source: deterministic-operations
+    kind: produces
+    target: confirmed-design-record
+  - operation: ADDED
+    source: deterministic-operations
+    kind: produces
+    target: decision-record

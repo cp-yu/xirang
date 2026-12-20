@@ -27,6 +27,6 @@ cd your-project
 /path/to/xirang/bin/xirang.js setup --tools all
 ```
 
-Setup creates `.xirang/` and installs managed workflow skills for the selected agent tools.
+Setup creates `.xirang/` and installs managed stage skills for the selected Agent tools.
 
-See [Getting Started](getting-started.md) for the workflow and [Supported Tools](supported-tools.md) for agent-specific skill locations.
+See [Getting Started](getting-started.md) for the standard Change Realization path and [Supported Tools](supported-tools.md) for Agent-tool-specific skill locations.

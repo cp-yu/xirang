@@ -4,7 +4,7 @@ identity: element-declaration
 kind: element
 parent: hierarchical-elements
 title: Element Declaration
-definition: Element Declaration 定义 Element 在 Semantic Model 中的稳定结构身份与完整概念语义；它以 identity、kind、parent、title 和 definition 声明该 Element 是什么、为何独立存在及其抽象边界，但不承载属于 Element Contract 的职责、保证、约束或行为。
+definition: Element Declaration 定义 Element 在 Semantic Model 中的稳定结构标识与完整概念语义；它以 identity、kind、parent、title 和 definition 声明该 Element 是什么、为何独立存在及其抽象边界，但不承载属于 Element Contract 的职责、保证、约束或行为。
 ---
 
 ## Contract
@@ -43,7 +43,7 @@ Element Declaration SHALL 声明 `title` 与作者定义的非空 `definition`�
 - **查询 Element**
 
   - CLI 或 Agent 查询一个 Element
-  - Declaration 返回完整 title 与 Definition，使其无需从 Contract 或实现反推该 Element 的概念身份和边界
+  - Declaration 返回完整 title 与 Definition，使其无需从 Contract 或实现反推该 Element 的概念内涵和边界
 
 ### Section: 声明层级位置
 
@@ -61,7 +61,7 @@ Definition SHALL 描述 Element 的稳定目标概念，SHALL NOT 包含规范�
 - **编写 Element Definition**
 
   - Agent 创建或修改一个 Element Declaration
-  - Definition 只表达该 Element 的概念身份和边界，规范性承诺仍由 Element Contract 表达
+  - Definition 只表达该 Element 的概念内涵和边界，规范性承诺仍由 Element Contract 表达
 
 ### Section: 只持久化 Definition
 

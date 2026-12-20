@@ -34,7 +34,7 @@ Section 正文 SHALL NOT 直接搬运编程语言语句，SHALL NOT 使用语言
 
 ### Section: 组内允许混合载体
 
-一个 Section SHALL 允许同时使用多种载体表达同一大点的不同方面。
+同一 Section 允许同时使用多种载体表达其不同方面。
 
 - 某 Section 既有步骤序列又有判定规则时，MAY 同时包含伪代码块与决策表。
 

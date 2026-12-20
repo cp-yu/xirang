@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: validation-commands
-kind: capability-specification
+kind: capability
 parent: deterministic-operations
 title: Check Command
 definition: Check Command 是顶层 check 的确定性校验能力。它支持单个活动 Change 与批量校验，批量全部校验时另包含 current Semantic Model。对 Change 联合校验完整目标模型、绑定记录的确认结构与任务结构，不呈现改动，不修改来源或生成持久审阅制品。
@@ -75,7 +75,7 @@ Root SHALL NOT be installed.
 -->
 ```
 
-预览与交付后 current Semantic Model 回读均只有 Real rule；current Semantic Model 正文与封存的 Delta 保留注释原文。
+预览与交付后 current Semantic Model 回读均只有 Real rule；current Semantic Model 正文与归档的 Delta 保留注释原文。
 
 #### 块后真实操作
 

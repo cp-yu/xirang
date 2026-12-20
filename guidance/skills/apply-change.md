@@ -64,6 +64,6 @@ When resuming, run the baseline check in the active checkout, establish where th
 
 Use `xirang quality status "<name>"` to locate `assignments` and their `outstanding` IDs. Import outstanding deliveries under their original IDs. Use `--history` as needed to reconcile findings, user decisions and their implementation against current evidence. If local material is missing, use imported originals where available and reassign missing work. For an explicit request to restart verification, obtain a fresh full Review on the current commit and retain the history.
 
-## Review and Opt subagents
+## Review and Opt Subagents
 
 `xirang-reviewer` and `xirang-optimizer` each carry their own protocol and obtain the Change, target semantics, evidence and rules they need.

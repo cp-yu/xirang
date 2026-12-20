@@ -11,7 +11,7 @@ import { archiveExchange, originalProjectRoot } from './exchange.js';
 import { type ArchivePath, childPath, hasArchiveHistoryDirectory, pendingArchivePath, readArchiveHistory, resolveArchiveHistory, statIfPresent } from './archive-paths.js';
 import { selectActiveChange } from './change-utils.js';
 import { validateChangeName } from '../utils/change-utils.js';
-import { assertRegularDirectories, RECORDS_DIRECTORY } from './record/paths.js';
+import { assertRegularDirectories } from './record/paths.js';
 import { CHANGE_INSTANCE_ID_FILE } from './change-instance.js';
 import { QUALITY_FILE } from './quality/engine.js';
 import { listBoundRecords, withRecordWriteLock } from './record/workspace.js';
@@ -254,12 +254,13 @@ export class ArchiveCommand {
     };
     // Preflight and the locked read can encounter the same damaged header.
     const reportedRouting = new Set<string>();
-    const readBoundRecords = () => listBoundRecords(projectRoot, changeName!, (message, filename, repair, line) => {
-      const key = JSON.stringify([filename, message, repair]);
+    const readBoundRecords = () => listBoundRecords(projectRoot, changeName!, issue => {
+      const key = JSON.stringify(issue);
       if (reportedRouting.has(key)) return;
       reportedRouting.add(key);
-      const file = path.posix.join(XIRANG_DIR_NAME, RECORDS_DIRECTORY, filename);
-      reportDiagnostic({ code: 'RECORD_ENCODING_INVALID', message, repair, scope: { kind: 'record', ref: filename, file, line } }, options.json, message);
+      reportDiagnostic({ ...issue, level: 'warning',
+        suggestion: 'Check the Decision Record binding using `xirang record` before relying on its transfer.',
+      }, options.json, issue.message);
     });
     let movedRecords: string[] = [];
     const move = async (prepared?: Awaited<ReturnType<typeof prepareChangeSync>>) => {

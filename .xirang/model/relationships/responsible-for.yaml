@@ -4,7 +4,7 @@ relationships:
     target: apply
   - source: archive-role
     kind: responsible-for
-    target: change-closure
+    target: archive
   - source: explore-role
     kind: responsible-for
     target: explore

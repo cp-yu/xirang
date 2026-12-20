@@ -192,6 +192,23 @@ describe('Candidate validation', () => {
     expect(await readTree(root)).toEqual(before);
   });
 
+  it('rejects a retired Decision Record entity as Candidate provenance with the document template', async () => {
+    const { record, sourcePath } = await provenance();
+    const old = record.bytes.toString('utf8').replace('entity: decision-record', 'entity: confirmed-design-record');
+    await fs.writeFile(sourcePath, old);
+    const before = await readTree(root);
+    const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
+    expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+    const [issue] = JSON.parse(result.stdout).diagnostics;
+    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE_INVALID', scope: { file: 'records/Source.md' } });
+    expect(path.basename(issue.repair.templatePath)).toBe('record.md');
+    expect(result.stdout).not.toContain('reviewDigest');
+    const template = await fs.readFile(issue.repair.templatePath, 'utf8');
+    expect(template).toContain('entity: decision-record');
+    await expect(promoteCandidate(root, 'f'.repeat(64))).rejects.toThrow('CANDIDATE_RECORD_SOURCE_INVALID');
+    expect(await readTree(root)).toEqual(before);
+  });
+
   it('validates optional Build provenance read-only and binds exact source bytes to digest', async () => {
     const { record, sourcePath } = await provenance();
     await fs.writeFile(sourcePath, record.bytes);
@@ -265,7 +282,7 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['malformed source', 'not a design record\n'],
+    ['malformed source', 'not a Decision Record\n'],
     ['unsupported source version', 'version'],
     ['wrong formation context', 'context'],
   ])('rejects %s on the CLI without a usable digest', async (_reason, mutation) => {

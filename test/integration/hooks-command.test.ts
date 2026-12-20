@@ -63,7 +63,7 @@ it('installs readable Git hooks and projects the registration table to the docum
     if (delivery !== 'read') continue;
     for (const surface of consumer.split(', ')) {
       const [id, kind] = surface.split(' ');
-      const filename = kind === 'skill' ? path.join('.pi', 'skills', id, 'SKILL.md') : kind === 'agent' ? path.join('.pi', 'agents', `${id}.md`) : surface;
+      const filename = kind === 'skill' ? path.join('.pi', 'skills', id, 'SKILL.md') : kind === 'Subagent' ? path.join('.pi', 'agents', `${id}.md`) : surface;
       expect(await fs.readFile(path.join(root, filename), 'utf8')).toContain(`xirang hooks --read ${point}`);
     }
   }

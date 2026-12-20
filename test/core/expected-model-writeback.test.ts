@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WritebackError, writebackExpectedModel } from '../../src/core/expected-model-writeback.js';
 import { compileChangeDelta } from '../../src/core/change-compiler.js';
-import { renderDesignRecord } from '../../src/core/record/document.js';
+import { renderDecisionRecord } from '../../src/core/record/document.js';
 import { splitFrontmatter } from '../../src/core/model/frontmatter.js';
 import { serializeSemanticModel, serializeElementUnit } from '../../src/core/model/serializer.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -212,8 +212,8 @@ describe('Expected Model text writeback', () => {
     const target = await expected();
     const directory = path.join(root, '.xirang', 'records');
     await fs.mkdir(directory, { recursive: true });
-    await fs.writeFile(path.join(directory, 'demo.md'), renderDesignRecord({
-      metadata: { entity: 'confirmed-design-record', semanticModelFingerprint: 'f'.repeat(64), change: 'demo' },
+    await fs.writeFile(path.join(directory, 'demo.md'), renderDecisionRecord({
+      metadata: { entity: 'decision-record', semanticModelFingerprint: 'f'.repeat(64), change: 'demo' },
       payload: { schemaVersion: 4, context: 'change', relatedIdentities: [], entries: [], structure: {
         elements: [{ identity: 'item', definition: target.declaration.definition }],
         elementKinds: [], relationshipKinds: [], relationships: [],

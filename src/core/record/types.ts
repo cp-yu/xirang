@@ -1,3 +1,5 @@
+export const DECISION_RECORD_ENTITY = 'decision-record' as const;
+
 export interface RecordEntry {
   identity: string;
   nature: 'normative' | 'informative';
@@ -44,7 +46,7 @@ export interface RecordStructure {
   relationshipKinds: RecordRelationshipKind[];
 }
 
-export interface DesignRecordPayload {
+export interface DecisionRecordPayload {
   schemaVersion: 4;
   context: 'build' | 'change';
   relatedIdentities: string[];
@@ -53,8 +55,8 @@ export interface DesignRecordPayload {
 }
 
 /** Create input; omitted parts normalize to empty. */
-export type DesignRecordInput = Omit<DesignRecordPayload, 'relatedIdentities' | 'entries' | 'structure'>
-  & Partial<Pick<DesignRecordPayload, 'relatedIdentities' | 'entries'>>
+export type DecisionRecordInput = Omit<DecisionRecordPayload, 'relatedIdentities' | 'entries' | 'structure'>
+  & Partial<Pick<DecisionRecordPayload, 'relatedIdentities' | 'entries'>>
   & { structure?: Partial<RecordStructure> };
 
 export type StructureRef =
@@ -89,17 +91,17 @@ export interface RelevantSemanticModelBaseline {
   reached?: Record<string, Record<string, string>>;
 }
 
-export interface DesignRecordMetadata {
-  entity: 'confirmed-design-record';
+export interface DecisionRecordMetadata {
+  entity: typeof DECISION_RECORD_ENTITY;
   explorationId?: string;
   slug?: string;
   change?: string;
   semanticModelFingerprint: string;
 }
 
-export interface DesignRecordDocument {
-  metadata: DesignRecordMetadata;
-  payload: DesignRecordPayload;
+export interface DecisionRecordDocument {
+  metadata: DecisionRecordMetadata;
+  payload: DecisionRecordPayload;
   baseline: RelevantSemanticModelBaseline;
 }
 

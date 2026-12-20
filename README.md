@@ -9,7 +9,7 @@
 
 # Xirang
 
-Xirang is a human-intent programming framework for agent-driven software development. Versioned Metamodel Kinds, Elements with their Contracts, and Relationships form one Semantic Model. Agents read these persisted files directly and translate authorized human intent into code.
+Xirang is a human-intent programming framework for Agent-driven software development. Versioned Metamodel Kinds, Elements with their Contracts, and Relationships form one Semantic Model. Agents read these persisted files directly and translate authorized human intent into code.
 
 ## Core Model
 
@@ -20,11 +20,11 @@ Xirang is a human-intent programming framework for agent-driven software develop
 │   ├── elements/         # Element Declarations and Contracts
 │   └── relationships/    # Relationships between Elements
 ├── changes/              # Change Plans and Semantic Deltas
-├── references/           # Managed workflow references
+├── references/           # Managed Agent workbench references
 └── config.yaml           # Project configuration
 ```
 
-Every Element has a stable `identity` and a Kind declared in the Metamodel. An Element's contract is the `## Contract` body of its `elements/` unit. A Change Plan (`proposal.md`, `design.md`, `tasks.md`) defines the intended improvements, solution and work for this Change. Its Semantic Delta records what must change in the lasting project requirements.
+Every Element has a stable `identity` and a Kind declared in the Metamodel. An Element's contract is the `## Contract` body of its `elements/` unit. A Change Plan (`proposal.md`, `design.md`, `tasks.md`) defines the intended improvements, solution and work for this Change. Its Semantic Delta records what must change in the lasting project semantics.
 
 ## Requirements
 
@@ -48,7 +48,7 @@ cd your-project
 /path/to/xirang/bin/xirang.js setup
 ```
 
-Then use the managed workflow skills installed for your agent:
+Then use the managed stage skills installed for your Agent tool:
 
 | Skill | Purpose |
 |---|---|
@@ -56,7 +56,7 @@ Then use the managed workflow skills installed for your agent:
 | `xirang-propose` | Create a complete change proposal and semantic deltas |
 | `xirang-apply-change` | Implement improvements and assess requirements and intended outcomes with evidence |
 | `xirang-archive-change` | Deliver a Change, or abandon it without applying its Delta |
-| `xirang-build` | Build or rebuild Architecture and Specs as one reviewed Candidate |
+| `xirang-build` | Build or rebuild the Semantic Model as one reviewed Candidate |
 | `xirang-snack` | Reconcile already-written code into Xirang artifacts |
 
 Tool-specific invocation syntax is documented in [Supported Tools](docs/supported-tools.md).
@@ -73,9 +73,9 @@ xirang arch query <element-id> --contract --json
 xirang arch check
 ```
 
-There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary architecture preview command. External or legacy material can only be used as user-approved Project Build evidence or as an explicit Candidate starting point.
+There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary Semantic Model preview command. External or legacy material can only be used as user-approved Project Build evidence or as an explicit Candidate starting point.
 
-## Change Workflow
+## Change Realization
 
 ```text
 You: Propose a change called add-dark-mode.
@@ -97,10 +97,10 @@ AI:  Verified and synced the semantic deltas, then moved the change to
 ## Documentation
 
 - [Getting Started](docs/getting-started.md)
-- [Workflows](docs/workflows.md)
-- [Workflow Skills](docs/commands.md)
+- [Stage Sequences](docs/workflows.md)
+- [Stage Skills](docs/commands.md)
 - [CLI Reference](docs/cli.md)
-- [Semantic Model and Semantic Delta format](xirang-contract.md)
+- [Glossary](docs/glossary.md)
 - [Supported Tools](docs/supported-tools.md)
 - [Concepts](docs/concepts.md)
 - [Customization](docs/customization.md)
@@ -123,7 +123,7 @@ uses the built CLI or repair templates, it first compiles and type-checks the co
 and prepares templates once.
 
 Use `pnpm test:group` with one or more of `semantic-model`, `change-lifecycle`,
-`project-tooling`, `architecture`, `agent-work-surface`, `cli-and-utilities`.
+`project-tooling`, `architecture`, `agent-workbench`, `cli-and-utilities`.
 Use `--` after group names for Vitest file filters. For example:
 
 ```bash

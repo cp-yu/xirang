@@ -2,12 +2,12 @@ relationships:
   - source: agent
     kind: invokes
     target: deterministic-operations
-  - source: change-closure
+  - source: archive
     kind: invokes
     target: deterministic-operations
   - source: explore
     kind: invokes
-    target: design-record
+    target: decision-record-mechanism
   - source: explore
     kind: invokes
     target: deterministic-operations
@@ -16,13 +16,13 @@ relationships:
     target: deterministic-operations
   - source: propose
     kind: invokes
-    target: design-record
+    target: decision-record-mechanism
   - source: propose
     kind: invokes
     target: deterministic-operations
   - source: semantic-model-build
     kind: invokes
-    target: design-record
+    target: decision-record-mechanism
   - source: snack
     kind: invokes
     target: deterministic-operations

@@ -13,7 +13,7 @@ import remarkParse from 'remark-parse';
 import { WorkflowManifestRegistry } from '../../src/core/templates/manifest/index.js';
 import { AI_TOOLS } from '../../src/core/config.js';
 import { projectReferenceRoutes } from '../helpers/common-guidance.js';
-import { getInternalSubagentTemplates } from '../../src/core/shared/subagent-generation.js';
+import { getSubagentTemplates } from '../../src/core/shared/subagent-generation.js';
 import { getToolSkillStatus } from '../../src/core/shared/tool-detection.js';
 import { getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { runCLI, normalizeOutputPaths } from '../helpers/run-cli.js';
@@ -1125,7 +1125,7 @@ describe('workflow installation planning', () => {
         // Common also delivers shared files for use by other entries.
         ...(dirName === 'xirang-common' ? [] : [...template.referenceFiles ?? [], ...template.referenceDependencies ?? []]),
       ]] as const),
-      ...getInternalSubagentTemplates().map(role => [role.name, role.referenceDependencies ?? []] as const),
+      ...getSubagentTemplates().map(role => [role.name, role.referenceDependencies ?? []] as const),
     ]);
     for (const relative of published) {
       const file = path.join(workspace, relative);

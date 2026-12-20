@@ -12,7 +12,7 @@ Xirang helps you and your AI coding assistant agree on what to build before any 
 xirang-propose ──► xirang-apply-change ──► xirang-archive-change
 ```
 
-Xirang installs a fixed managed workflow surface. The `xirang-archive-change` skill guides delivery through `xirang archive`, which applies the validated Semantic Delta in the same call that archives a Change. An explicitly abandoned Change can be archived without applying its Delta.
+Xirang installs a fixed set of managed stage skills. The `xirang-archive-change` skill guides delivery through `xirang archive`, which applies the validated Semantic Delta in the same call that archives a Change. An explicitly abandoned Change can be archived without applying its Delta.
 
 ## What Xirang Creates
 
@@ -238,7 +238,7 @@ xirang check add-dark-mode
 
 ## Next Steps
 
-- [Workflows](workflows.md) - Common patterns and when to use each workflow
-- [Workflow Skills](commands.md) - Installed workflow entry points
+- [Stage Sequences](workflows.md) - Common stage sequences and when to use them
+- [Stage Skills](commands.md) - Installed stage entry points
 - [Concepts](concepts.md) - Deeper understanding of Contracts, Changes, and artifacts
 - [Customization](customization.md) - Make Xirang work your way

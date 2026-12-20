@@ -19,7 +19,7 @@ describe('skill-generation', () => {
       expect(uniqueDirNames.size).toBe(templates.length);
     });
 
-    it('should include all expected workflow skills and exclude internal subagents', () => {
+    it('should include all expected workflow skills and exclude Subagents', () => {
       const templates = getSkillTemplates();
       const dirNames = templates.map(t => t.dirName);
 

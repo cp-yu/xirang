@@ -4,7 +4,6 @@ import { cliLiteral } from '../utils/cli-text.js';
 import { isJsonOutput, reportDiagnostic, resultData, setExitCode } from '../utils/output.js';
 import type { Command } from 'commander';
 import { RecordDocumentError } from '../core/record/document.js';
-import { RecordWorkspaceError } from '../core/record/workspace.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { changeRoot } from '../core/model/paths.js';
 import { CHANGE_ARCHIVE_DIR_NAME } from '../core/config.js';
@@ -38,13 +37,13 @@ function reportableCode(cause: unknown): string | undefined {
 async function runOperation(handler: () => Promise<void>): Promise<void> {
   try { await handler(); }
   catch (cause) {
-    const repair = cause instanceof RecordWorkspaceError || cause instanceof RecordDocumentError ? cause.repair : undefined;
+    if (cause instanceof RecordDocumentError) throw cause;
     const code = reportableCode(cause);
     if (!(cause instanceof QualityEngineError) && !code) throw cause;
     const error = cause instanceof QualityEngineError ? cause : new QualityEngineError(code!, (cause as Error).message, (cause as NodeJS.ErrnoException).path);
     setExitCode(error.code === 'INPUT_INVALID' ? 2 : 1);
-    if (!error.diagnostics.length) reportDiagnostic({ code: error.code, message: error.message, repair });
-    for (const issue of error.diagnostics) reportDiagnostic({ ...issue, repair: issue.repair ?? repair });
+    if (!error.diagnostics.length) reportDiagnostic({ code: error.code, message: error.message });
+    for (const issue of error.diagnostics) reportDiagnostic(issue);
   }
 }
 

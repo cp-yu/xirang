@@ -4,7 +4,7 @@ identity: tool-paths
 kind: element
 parent: agent-tool-integration
 title: Tool Paths
-definition: Tool Paths 定义 AI 工具路径元数据：`AIToolOption` 的 `skillsDir`、`agentsDir` 与 `agentFormat` 字段，skills/subagent artifact 的写入路径规则与跨平台路径处理。
+definition: Tool Paths 定义 Agent 工具路径元数据：`AIToolOption` 的 `skillsDir`、`agentsDir` 与 `agentFormat` 字段，skill 与 Subagent 制品的写入路径规则与跨平台路径处理。
 ---
 
 ## Contract
@@ -44,53 +44,55 @@ definition: Tool Paths 定义 AI 工具路径元数据：`AIToolOption` 的 `ski
 - **Windsurf paths defined**
   - looking up the `windsurf` tool
   - `skillsDir` SHALL be `.windsurf`
+
 ### Section: AIToolOption agentsDir 与 agentFormat 字段
 
-`AIToolOption` 接口 SHALL 包含可选字段 `agentsDir` 与 `agentFormat`，用于声明该工具是否支持 tool-native subagent artifact 及其原生格式。Subagent artifact 写入路径 SHALL 为 `path.join(projectRoot, agentsDir, 'agents', '<name>.<ext>')`。
+`AIToolOption` 接口 SHALL 包含可选字段 `agentsDir` 与 `agentFormat`，用于声明该工具是否支持原生 Subagent 制品及其格式。Subagent 制品写入路径 SHALL 为 `path.join(projectRoot, agentsDir, 'agents', '<name>.<ext>')`。
 
-- **Claude Code 声明 markdown agent format**
+- **Claude Code 声明 Markdown 格式的 Subagent 制品**
 
   - 查找 `claude` 工具
   - `agentsDir` SHALL 为 `.claude`
   - `agentFormat` SHALL 为 `'markdown'`
 
-- **Codex 声明 toml agent format**
+- **Codex 声明 TOML 格式的 Subagent 制品**
 
   - 查找 `codex` 工具
   - `agentsDir` SHALL 为 `.codex`
   - `agentFormat` SHALL 为 `'toml'`
 
-- **未声明 agentsDir 的工具不生成 subagent artifact**
+- **未声明 agentsDir 的工具不生成 Subagent 制品**
 
   - 某工具未声明 `agentsDir`
-  - subagent artifact 生成 SHALL 跳过该工具
+  - Subagent 制品生成 SHALL 跳过该工具
   - SHALL NOT 抛出异常
 
 - **接口包含 agentsDir 与 agentFormat 字段**
-  - 某工具 entry 在 `AI_TOOLS` 中声明支持 tool-native subagent artifact
+  - 某工具 entry 在 `AI_TOOLS` 中声明支持原生 Subagent 制品
   - 该 entry SHALL 包含 `agentsDir` 字段，指定项目本地基础目录（如 `.claude`）
   - SHALL 包含 `agentFormat` 字段，取值为 `'markdown'` 或 `'toml'`
 
-- **Codex subagent artifact 路径遵循工具原生规范**
-  - 为 Codex 生成 `xirang-reviewer` subagent artifact
+- **Codex Subagent 制品路径遵循工具原生规范**
+  - 为 Codex 生成 `xirang-reviewer` Subagent 制品
   - 系统 SHALL 将其写入 `<projectRoot>/.codex/agents/xirang-reviewer.toml`
-  - SHALL NOT 指向任何全局 Codex agent 目录
+  - SHALL NOT 指向任何全局 Codex 的角色目录
   - 路径构造 SHALL 使用 `path.join()`
 
-- **Pi 与 OpenCode 声明 markdown agent format**
+- **Pi 与 OpenCode 声明 Markdown 格式的 Subagent 制品**
   - 查找 `pi` 与 `opencode` 工具
   - `pi` 的 `agentsDir` SHALL 为 `.pi`，`agentFormat` SHALL 为 `'markdown'`
   - `opencode` 的 `agentsDir` SHALL 为 `.opencode`，`agentFormat` SHALL 为 `'markdown'`
 
-- **Claude subagent artifact 路径写入 agents 子目录**
-  - 为 Claude Code 生成 `xirang-reviewer` subagent artifact
+- **Claude Subagent 制品路径写入 agents 子目录**
+  - 为 Claude Code 生成 `xirang-reviewer` Subagent 制品
   - 系统 SHALL 将其写入 `<projectRoot>/.claude/agents/xirang-reviewer.md`
   - SHALL NOT 写入 `<projectRoot>/.claude/skills/xirang-reviewer/`
 
-- **未声明 agentsDir 的工具不生成 subagent artifact（internal-subagent-generation）**
+- **未声明 agentsDir 的工具不生成 Subagent 制品（subagent-generation）**
   - 某 `AIToolOption` 未声明 `agentsDir`
-  - `ArtifactSyncEngine` SHALL NOT 为该工具写入任何 subagent artifact
+  - `ArtifactSyncEngine` SHALL NOT 为该工具写入任何 Subagent 制品
   - SHALL NOT 抛出异常
+
 ### Section: 显式的 command-generation 支持元数据
 
 `AIToolOption` SHALL NOT 将 adapter-backed command generation 暴露为 active workflow delivery capability；未声明时使用 skills-only 生成行为。
@@ -105,6 +107,7 @@ definition: Tool Paths 定义 AI 工具路径元数据：`AIToolOption` 的 `ski
   - 在 `AI_TOOLS` 中查找 `codex` 工具
   - Codex SHALL be treated the same as other tools for skills-only workflow generation
   - 调用方 SHALL NOT branch on Codex command support capability
+
 ### Section: Codex skill 路径保持项目本地化
 
 Codex workflow 安装 SHALL 只使用仓库内受管的项目本地 skills 路径。
@@ -131,7 +134,7 @@ Codex workflow 安装 SHALL 只使用仓库内受管的项目本地 skills 路�
   - the system SHALL use `path.join()` for consistency
 
 - **Windows 路径构造一致**
-  - 在 Windows 上构造 subagent artifact 路径
+  - 在 Windows 上构造 Subagent 制品路径
   - `agentsDir` 为 `.codex`，`agentFormat` 为 `toml`，`name` 为 `xirang-optimizer`
   - 路径 SHALL 为 `path.join(projectRoot, '.codex', 'agents', 'xirang-optimizer.toml')`
   - SHALL 使用 `path.join()` 而非硬编码正斜杠

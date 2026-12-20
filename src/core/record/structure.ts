@@ -7,7 +7,7 @@ import {
   STRUCTURE_FIELDS, STRUCTURE_KEY_FIELDS, STRUCTURE_KEYS, structureKey,
 } from './document.js';
 import type {
-  DerivedStructureObject, DesignRecordPayload, RecordEntry, RecordStructure, RecordStructureDiagnostic,
+  DerivedStructureObject, DecisionRecordPayload, RecordEntry, RecordStructure, RecordStructureDiagnostic,
   RecordSummary, StructureDiff, StructureRef,
 } from './types.js';
 
@@ -136,7 +136,7 @@ function applyRelated(related: string[], raw: unknown): string[] {
 }
 
 /** Applies a partial update; untouched entries and structure objects stay byte-identical. */
-export function applyRecordPatch(payload: DesignRecordPayload, raw: unknown): DesignRecordPayload {
+export function applyRecordPatch(payload: DecisionRecordPayload, raw: unknown): DecisionRecordPayload {
   const patch = record(raw, 'patch');
   try {
     exactKeys(patch, ['entries', 'structure', 'relatedIdentities'], 'patch');
@@ -293,7 +293,7 @@ export function assertRecordStructure(structure: RecordStructure, model: Semanti
   if (diagnostics.length) throw new RecordStructureError(diagnostics);
 }
 
-export function summarizeRecord(payload: DesignRecordPayload): RecordSummary {
+export function summarizeRecord(payload: DecisionRecordPayload): RecordSummary {
   let normativeEntries = 0;
   const decisions = { pending: 0, accepted: 0, excluded: 0 };
   payload.entries.forEach(item => {

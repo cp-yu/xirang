@@ -1,10 +1,10 @@
 ---
 entity: element-declaration
 identity: assignment-commands
-kind: capability-specification
+kind: capability
 parent: deterministic-operations
 title: Assignment Commands
-definition: Assignment Commands 是以 Change 实施基线和实际 Git 检出为依据的委派与改动查询能力。它在 Exchange 建立和复核 Review 与 OPT 委派，为受托者指明工作位置，并提供改动路径导航。命令位于 `quality` 命令组；基线记录、意见导入与 Quality 状态查询由 [Quality CLI](element:quality-cli-gate) 承担。
+definition: Assignment Commands 是以 Change 实施基线和实际 Git 检出为依据的委派与改动查询能力。它在 Exchange 建立和复核 Review 与 OPT 委派，为 Subagent 指明工作位置，并提供改动路径导航。命令位于 `quality` 命令组；基线记录、意见导入与 Quality 状态查询由 [Quality CLI](element:quality-cli-gate) 承担。
 ---
 
 ## Contract
@@ -15,9 +15,9 @@ Assignment Commands SHALL 以活动 Change 的实施基线提供 `quality assign
 
 ### Section: Business Logic
 
-**位置与身份**
+**位置与标识**
 
-主 Agent 在实际受审或优化检出运行 `xirang quality assign <change> review --project-root <root>` 或 `xirang quality assign <change> opt --project-root <root>`，以标准输入提供一个 JSON 对象。`<root>` 是定位共享 Exchange 的原始项目绝对根。CLI SHALL 从当前 Git 状态取得实际 checkout、分支和 HEAD，核实它与原始工作区、该 Change 的基线及实施检出同属一个项目。路径按平台解析为实际目录，禁止用子目录冒充根。
+Agent 在实际受审或优化检出运行 `xirang quality assign <change> review --project-root <root>` 或 `xirang quality assign <change> opt --project-root <root>`，以标准输入提供一个 JSON 对象。`<root>` 是定位共享 Exchange 的原始项目绝对根。CLI SHALL 从当前 Git 状态取得实际 checkout、分支和 HEAD，核实它与原始工作区、该 Change 的基线及实施检出同属一个项目。路径按平台解析为实际目录，禁止用子目录冒充根。
 
 普通 Review、复审和 OPT 使用基线所指实施根和分支。仅提前局部 Review 使用同仓库、独立且干净的 detached 检出，HEAD 须由基线派生，可尚未合入。创建委派、首次启动和通常复核时，HEAD 须与本次工作起点相符，检出须干净，只有实施检出允许本 Change 的 `.quality.json` 尚未提交。中断的 OPT 另按接续规则复核。
 
@@ -29,15 +29,15 @@ CLI SHALL 以受审提交中的 Change 为准，检查整个任务文件的结�
 
 **OPT 输入**
 
-委派指明是否只读，可提供范围和约束。范围缺省为完整 Change。CLI 以实施检出的当前 HEAD 为优化起点。受托者可取得相关的既有优化交付，独立取得优化依据。Opt Context 的 `related` 只包含既有 OPT 交付，不包含 Review 评价。
+委派指明是否只读，可提供范围和约束。范围缺省为完整 Change。CLI 以实施检出的当前 HEAD 为优化起点。Subagent 可取得相关的既有优化交付，独立取得优化依据。Opt Context 的 `related` 只包含既有 OPT 交付，不包含 Review 评价。
 
 **发布与复核**
 
-CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。创建、打开与接续三种调用 SHALL 返回同一结构 `{operation, assignmentId, role, assignment, commit, paths: {context, delivery}, checks, related}`：`operation` 为 `created`（本次新建了该编号）、`opened` 或 `resumed`，使创建的副作用在结果中可见；`checks` 给出 head、checkout、baseline 与 identity 的核对结果，接续时检出含未提交工作则为 `dirty-allowed` 并列出路径；不重复 Context 中已有的绝对路径。受托者以原始项目根、Change 名和编号运行 `xirang quality open <change> --project-root <root> --assignment <id>` 打开委派；委派类型由委派本身决定。CLI SHALL 从所指实际检出复核身份、角色、基线、提交和适用范围；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但身份必须相同。身份缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。打开委派不要求受托者先知道实际检出。受审内容与委派目标取自同一提交。
+CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignmentId` 和委派位置。创建、打开与接续三种调用 SHALL 返回同一结构 `{operation, assignmentId, role, assignment, commit, paths: {context, delivery}, checks, related}`：`operation` 为 `created`（本次新建了该编号）、`opened` 或 `resumed`，使创建的副作用在结果中可见；`checks` 给出 head、checkout、baseline 与 identity 的核对结果，接续时检出含未提交工作则为 `dirty-allowed` 并列出路径；不重复 Context 中已有的绝对路径。Subagent 以原始项目根、Change 名和编号运行 `xirang quality open <change> --project-root <root> --assignment <id>` 打开委派；委派类型由委派本身决定。CLI SHALL 从所指实际检出复核标识、角色、基线、提交和适用范围；提前局部 Review 还核对 detached Review Change 与实施 Change 的 identity 和 Context 一致。实施 HEAD 可以前进，但标识必须相同。标识缺失或冲突时不得发布或读取可用委派。返回此次委派的工作位置、实施基线、目标提交、角色与模式、范围、相关资料和交付位置。打开委派不要求 Subagent 先知道实际检出。受审内容与委派目标取自同一提交。
 
 **接续 OPT 原委派**
 
-主 Agent 明示恢复时，受托者使用 `xirang quality open <change> --project-root <root> --assignment <id> --resume`。该选项只用于打开尚未交付的 OPT 原委派。CLI SHALL 复核原始项目、Change、实施基线、实际检出根和分支、角色与授权。改进委派允许 HEAD 为原优化起点或其后代，允许存在未提交工作。返回原上下文，并分开给出当前 HEAD 和未提交路径，覆盖暂存、未暂存及未跟踪的改动。只读委派仍要求原起点和通常的洁净状态。
+Agent 明示恢复时，Subagent 使用 `xirang quality open <change> --project-root <root> --assignment <id> --resume`。该选项只用于打开尚未交付的 OPT 原委派。CLI SHALL 复核原始项目、Change、实施基线、实际检出根和分支、角色与授权。改进委派允许 HEAD 为原优化起点或其后代，允许存在未提交工作。返回原上下文，并分开给出当前 HEAD 和未提交路径，覆盖暂存、未暂存及未跟踪的改动。只读委派仍要求原起点和通常的洁净状态。
 
 恢复查询不写入状态，不换号或改变原优化起点、范围和约束。提交关系与现场差异供 Agent 核实归属，不证明改动来自本次委派。
 
@@ -55,7 +55,7 @@ CLI 按 Exchange 的统一编号分配规则发布上下文，返回 `assignment
 
 #### 原始根与实施检出不同
 
-原始根为 `/repo`，基线记录 `feat-x` 分支和 `/repo/.worktrees/feat-x`。在该实施检出仅有本 Change 的 `.quality.json` 未提交时，以 `/repo` 创建整体委派成功。受托者从原始根读取，获得实施检出和它的 HEAD。直接在 `/repo` 创建同一整体委派被拒绝。Windows 对 `C:\repo` 和 `C:\repo\.worktrees\feat-x` 做相同判断。
+原始根为 `/repo`，基线记录 `feat-x` 分支和 `/repo/.worktrees/feat-x`。在该实施检出仅有本 Change 的 `.quality.json` 未提交时，以 `/repo` 创建整体委派成功。Subagent 从原始根读取，获得实施检出和它的 HEAD。直接在 `/repo` 创建同一整体委派被拒绝。Windows 对 `C:\repo` 和 `C:\repo\.worktrees\feat-x` 做相同判断。
 
 #### 提前审查与整体送审
 
@@ -71,7 +71,7 @@ G1、G2 已完成，G3 与 R1 等待外部证据，G4 合法跳过。独立 deta
 
 #### OPT 起点
 
-实施基线为 A，当前 HEAD 为 B，暂无 Review 意见。创建 OPT 上下文得到实施基线 A 和起点 B。受托者开始前切到 C，复核原委派失败。
+实施基线为 A，当前 HEAD 为 B，暂无 Review 意见。创建 OPT 上下文得到实施基线 A 和起点 B。Subagent 开始前切到 C，复核原委派失败。
 
 #### 换人接续与普通启动
 
@@ -99,7 +99,7 @@ Change 的 `.quality.json` 同时保存 Review 和 OPT 历史，并出现在 cha
 
 #### 创建副作用可见
 
-主 Agent 以 `quality assign demo opt` 连续两次创建 OPT 委派，两次结果分别为 `operation: created`、`assignmentId` 1 与 2。Optimizer 以 `quality open demo --assignment 2` 打开时为 `operation: opened`，结构与创建时相同；接续时为 `resumed` 并在 `checks.checkout` 中列出未提交路径。HEAD 已变时打开 Review 委派失败，诊断为 `CHECKOUT_HEAD_CHANGED`。
+Agent 以 `quality assign demo opt` 连续两次创建 OPT 委派，两次结果分别为 `operation: created`、`assignmentId` 1 与 2。Optimizer 以 `quality open demo --assignment 2` 打开时为 `operation: opened`，结构与创建时相同；接续时为 `resumed` 并在 `checks.checkout` 中列出未提交路径。HEAD 已变时打开 Review 委派失败，诊断为 `CHECKOUT_HEAD_CHANGED`。
 
 #### 复审委派的类型与内容
 

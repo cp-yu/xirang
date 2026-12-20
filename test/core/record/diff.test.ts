@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { diffRecordPayloads } from '../../../src/core/record/workspace.js';
-import type { DesignRecordPayload, RecordEntry } from '../../../src/core/record/types.js';
+import type { DecisionRecordPayload, RecordEntry } from '../../../src/core/record/types.js';
 
 const entry = (identity: string, content = identity): RecordEntry => ({ identity, nature: 'normative', decision: 'accepted' as const, content });
-const payload = (entries: RecordEntry[]): DesignRecordPayload => ({
+const payload = (entries: RecordEntry[]): DecisionRecordPayload => ({
   schemaVersion: 4, context: 'change', relatedIdentities: [], entries,
   structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] },
 });
 const unchanged = { added: [], modified: [], withdrawn: [] };
 
 describe('确认条目差异', () => {
-  it('按稳定身份而非顺序比较，并返回完整可审查内容', () => {
+  it('按标识而非顺序比较，并返回完整可审查内容', () => {
     const before = payload([entry('keep'), entry('edit', '最多 5 本'), entry('drop')]);
     const after = payload([entry('edit', '最多 3 本'), entry('new'), entry('keep')]);
     expect(diffRecordPayloads(before, after)).toEqual({

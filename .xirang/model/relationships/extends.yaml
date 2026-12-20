@@ -4,4 +4,4 @@ relationships:
     target: apply
   - source: git-adapter
     kind: extends
-    target: change-closure
+    target: archive

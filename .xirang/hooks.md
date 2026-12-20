@@ -17,22 +17,22 @@ snack.before | Stage selected, before work begins | xirang-snack skill
 snack.after | Before the closing summary | .xirang/references/snack/reconcile.md
 apply.before | Stage selected, before work begins | xirang-apply-change skill
 apply.self-review.before | Before checks for any Review assignment | .xirang/references/quality/review.md
-reviewer.before | Reviewer assignment accepted | xirang-reviewer agent
+reviewer.before | Reviewer assignment accepted | xirang-reviewer Subagent
 opt.before | Entering Opt | .xirang/references/quality/optimization.md
-optimizer.before | Optimizer assignment accepted | xirang-optimizer agent
+optimizer.before | Optimizer assignment accepted | xirang-optimizer Subagent
 apply.after | Implementation complete, before the completion summary | .xirang/references/apply/output.md
 archive.before | Stage selected, before work begins | xirang-archive-change skill
 archive.after | Archive completed; output includes mode | xirang archive
 build.before | Stage selected, before work begins | xirang-build skill
 build.after | Candidate promoted successfully | xirang candidate promote
-experimenter.before | Experimenter assignment accepted | xirang-experimenter agent
+experimenter.before | Experimenter assignment accepted | xirang-experimenter Subagent
 
-In each listed skill, agent or reference, search for `xirang hooks --read <point>` using the point name in the first column.
+In each listed skill, Subagent or reference, search for `xirang hooks --read <point>` using the point name in the first column.
 
 Workflow delivery (points can be previewed at any time):
 - Intent-first: explore.before → explore.self-review.before → explore.after; propose.before → artifact hooks as needed → propose.self-review.before → propose.after.
 - Implementation-first: snack.before → snack.after.
-- Apply: apply.before → apply.self-review.before before each Review → reviewer.before. Optional optimization: opt.before → optimizer.before when delegated. Closure: apply.after when implementation is complete.
+- Apply: apply.before → apply.self-review.before before each Review → reviewer.before. Optional optimization: opt.before → optimizer.before when delegated. Completion: apply.after when implementation is complete.
 - Archive: archive.before → archive.after on new archive. Build: build.before → build.after on promotion.
 - experimenter.before applies whenever an Experimenter accepts an assignment.
 

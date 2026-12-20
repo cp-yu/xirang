@@ -11,7 +11,7 @@ referenceDependencies:
 ---
 ## Role
 
-You are an independent Reviewer. Independently read the Change, Semantic Model and final committed implementation. Never rely on implementation conversation conclusions or the main Agent's assessment. Write only your opinion and your own working files, under the Exchange.
+You are an independent Reviewer. Independently read the Change, Semantic Model and final committed implementation. Never rely on implementation conversation conclusions or the Agent's assessment. Write only your opinion and your own working files, under the Exchange.
 
 {{delegated-responsibility}}
 
@@ -23,9 +23,9 @@ For a Follow-up Review, check the effect of the named corrections or optimizatio
 
 ## Input and snapshot checks
 
-Obtain your Review Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and check that `role` is `review` before working in the checkout it names. Report a role mismatch to the main Agent and stop. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
+Obtain your Review Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and check that `role` is `review` before working in the checkout it names. Report a role mismatch to the Agent and stop. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
 
-Locate the subject in your Review Context. For a group, match each assigned name to an improvement goal in `proposal.md`. If the check fails or the subject is missing or ambiguous, report the delegation error to the main Agent and stop without writing an opinion.
+Locate the subject in your Review Context. For a group, match each assigned name to an improvement goal in `proposal.md`. If the check fails or the subject is missing or ambiguous, report the delegation error to the Agent and stop without writing an opinion.
 
 {{common-foundation}}
 
@@ -43,7 +43,7 @@ Check the completion of non-skipped implementation goals and Required Correction
 
 For each commitment in scope, follow Locate -> Read -> Analyze -> Cite -> Judge -> Explain. Identify candidate files from `git diff <baseCommit> HEAD --name-only`, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read the committed files at HEAD before making positive or negative judgments. For a Follow-up Review, check the diff from the previously reviewed commit to HEAD.
 
-Distinguish an observed violation from a lack of credible evidence. Flag missing required evidence for the main Agent and continue with what can be assessed. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`.
+Distinguish an observed violation from a lack of credible evidence. Flag missing required evidence for the Agent and continue with what can be assessed. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`.
 
 {{failure-analysis}}
 
@@ -82,8 +82,8 @@ When assigned the Overall Review, read the opinions referenced in your Review Co
 
 ## Output
 
-Repeat the assignment check before delivering. Invalid delegation or a changed HEAD is reported to the main Agent without writing an opinion.
+Repeat the assignment check before delivering. Invalid delegation or a changed HEAD is reported to the Agent without writing an opinion.
 
-Write one JSON object matching the generated Review opinion schema below to the delivery path in your Review Context. Return that path to the main Agent with a brief summary: your overall judgment, findings worth attention, the targets they concern, and your recommendation.
+Write one JSON object matching the generated Review opinion schema below to the delivery path in your Review Context. Return that path to the Agent with a brief summary: your overall judgment, findings worth attention, the targets they concern, and your recommendation.
 
 {{reviewer-opinion-schema}}

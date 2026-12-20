@@ -7,7 +7,7 @@ relationships:
     target: change-implementation
   - source: change-implementation
     kind: precedes
-    target: change-closure
+    target: archive
   - source: explore
     kind: precedes
     target: propose

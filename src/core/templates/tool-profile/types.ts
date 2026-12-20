@@ -1,6 +1,6 @@
 /**
  * Tool profile types.
- * Centralized capability model per AI tool.
+ * Centralized capability model per Agent tool.
  * Skills-only workflow surface: command adapter metadata is no longer tracked.
  */
 

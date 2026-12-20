@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: global-config
-kind: capability-specification
+kind: capability
 parent: project-config-management
 title: 全局工具配置
 definition: 全局工具配置是用户环境中工具级设置的存储与访问契约。它独立承载平台配置目录、JSON 读取与保存、功能开关、默认合并及输入过滤；它不承载项目开发偏好，不决定项目工作流成员或 Agent 的优化取舍。
@@ -28,8 +28,6 @@ CLI 不生成或使用遥测标识，不为遥测写入 `anonymousId` 或 `notic
 全局读取 SHALL 在文件缺失时返回默认值且不创建文件；JSON 无法解析时按调用模式报告原因与处置建议并返回默认值。普通未知字段不构成读取错误，但明确忽略的输入不作为未知字段保留。创建全局文件的保存或 editor 操作不授予创建项目配置的权限。
 
 ### Section: Key Examples
-
-以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
 #### 平台目录
 

@@ -62,7 +62,7 @@ describe('artifact-workflow CLI commands', () => {
 
 #### 复用 Design Summary
 
-### Section: Master agent 必须拆解粗粒度任务为 TDD 步骤
+### Section: Agent 必须拆解粗粒度任务为 TDD 步骤
 
 #### 读取粗粒度任务
 
@@ -242,7 +242,7 @@ describe('artifact-workflow CLI commands', () => {
       await fs.mkdir(recordsDir);
       await fs.writeFile(path.join(recordsDir, 'r.md'),
         `---
-entity: confirmed-design-record
+entity: decision-record
 semanticModelFingerprint: ${'a'.repeat(64)}
 change: ${name}
 ---

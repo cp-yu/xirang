@@ -6,7 +6,7 @@ import { generateSubagentContent } from '../../src/core/shared/subagent-generati
 import { getOptimizerSubagentTemplate } from '../../src/core/templates/workflows/optimizer.js';
 import { getReviewerSubagentTemplate } from '../../src/core/templates/workflows/reviewer.js';
 
-describe('generated internal agent semantic context', () => {
+describe('generated Subagent semantic context', () => {
   it('preserves the shared Xirang Semantic Model context in generated artifacts', () => {
     for (const template of [
       getReviewerSubagentTemplate(),
@@ -31,7 +31,7 @@ describe('generated internal agent semantic context', () => {
     }
   });
 
-  it('keeps checked-in Pi skills and agents on the canonical vocabulary', () => {
+  it('keeps checked-in Pi skills and Subagents on the canonical vocabulary', () => {
     const generatedFiles = [
       '.pi/skills/xirang-apply-change/SKILL.md',
       '.pi/skills/xirang-archive-change/SKILL.md',

@@ -167,7 +167,7 @@ Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized deco
 
 ### Section: 影响分析与目标编译
 
-Propose SHALL 随提案和设计分析完整意图，在形成差量前对照方案复核。从各层应承担的持续要求出发，读相关声明、契约与协作关系，包括父级自身承诺；检查现有结构是否足以表达职责，区分受到影响和自身须改的对象。按 [决策记录机制](element:design-record) 编译已确认结构及具体场景。
+Propose SHALL 随提案和设计分析完整意图，在形成差量前对照方案复核。从各层应承担的持续要求出发，读相关声明、契约与协作关系，包括父级自身承诺；检查现有结构是否足以表达职责，区分受到影响和自身须改的对象。按 [Decision Record 机制](element:decision-record-mechanism) 编译已确认结构及具体场景。
 
 按 [制品依赖](element:artifact-graph) 写出提案和设计，再统一形成结构与 Contract 的差量。执行 `xirang check "<name>"` 并修正 delta 与 target 两项的全部错误后，根据提案、设计与目标承诺编写 [Tasks](element:tasks-document)，逐份对照 Plan 的定义与模板核实。Design 说明验收标准与必要证据，实施目标保留相应验证方向。
 

@@ -286,7 +286,7 @@ describe('top-level check command', () => {
   it('preserves a bound Record body decoding failure in single and batch results', async () => {
     const folder = path.join(testDir, '.xirang/records');
     await fs.mkdir(folder, { recursive: true });
-    const source = recordTemplate('document').replace('entity: confirmed-design-record', 'entity: confirmed-design-record\nchange: c1')
+    const source = recordTemplate('document').replace('entity: decision-record', 'entity: decision-record\nchange: c1')
       .replace('Design question', '\xff');
     await fs.writeFile(path.join(folder, 'bound.md'), Buffer.from(source, 'latin1'));
     const line = source.split('\n').findIndex(value => value.includes('\xff')) + 1;
@@ -535,6 +535,26 @@ describe('top-level check command', () => {
     expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ file }), code: 'UNIT_ENCODING_INVALID' }));
     expect(issues).toContainEqual(expect.objectContaining({ identity: 'empty', code: 'ELEMENT_CONTRACT_MISSING' }));
     expect(issues.filter((issue: { identity?: string }) => issue.identity?.split('#')[0] === 'covered')).toEqual([]);
+  });
+
+  it('routes a retired bound Record entity through Change validation to the document template', async () => {
+    const records = path.join(testDir, '.xirang', 'records');
+    await fs.mkdir(records);
+    const source = recordTemplate('document').replace('entity: decision-record', 'entity: confirmed-design-record\nchange: c1');
+    const file = path.join(records, 'old.md');
+    await fs.writeFile(file, source);
+
+    const json = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
+    expect(json.exitCode).toBe(1);
+    const response = JSON.parse(json.stdout) as { diagnostics: Array<{ code: string; scope: { file?: string }; repair: { templatePath: string } }> };
+    const issue = response.diagnostics.find(item => item.code === 'RECORD_UNREADABLE');
+    if (!issue) throw new Error('Expected a bound Record validation diagnostic.');
+    expect(path.basename(issue.repair.templatePath)).toBe('record.md');
+    expect(issue.scope.file).toBe(path.posix.join('.xirang', 'records', 'old.md'));
+    const text = await runCLI(['check', 'c1'], { cwd: testDir });
+    expect(text.stderr).toContain(issue.repair.templatePath);
+    expect(await fs.readFile(file, 'utf8')).toBe(source);
+    expect((await fs.readFile(issue.repair.templatePath, 'utf8'))).toContain('entity: decision-record');
   });
 
   it.each(['ADDED', 'MODIFIED', 'REMOVED', 'none'])('checks task references against an omitted %s Declaration', async operation => {

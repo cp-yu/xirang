@@ -7,7 +7,6 @@ const activeRoots = [
   'src',
   'docs',
   'README.md',
-  'xirang-definition.md',
   '.pi/agents',
   'definitions',
   'guidance',
@@ -81,7 +80,7 @@ const snapshots = new Set([
 const active = [];
 const historical = await scan(historyRoots);
 for (const finding of await scan(activeRoots)) {
-  if (snapshots.has(finding.file)) historical.push(finding);
+  if (snapshots.has(finding.file) || finding.file.startsWith('.xirang/docs/terminology-audit/raw/')) historical.push(finding);
   else if (!allowedActive.has(finding.file)) active.push(finding);
 }
 

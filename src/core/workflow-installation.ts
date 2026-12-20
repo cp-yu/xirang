@@ -11,7 +11,7 @@ import {
   type SkillTemplateEntry,
 } from './shared/skill-generation.js';
 import { collectSharedReferenceFiles } from './templates/sync-engine.js';
-import { getInternalSubagentTemplates } from './shared/subagent-generation.js';
+import { getSubagentTemplates } from './shared/subagent-generation.js';
 
 export { MANAGED_STALE_INTERNAL_SKILL_DIR_NAMES } from './shared/skill-generation.js';
 
@@ -66,7 +66,7 @@ export function getPlannedToolArtifacts(
   }
 
   const skillsDir = path.join(projectPath, tool.skillsDir, 'skills');
-  const subagentTemplates = tool.agentsDir && tool.agentFormat ? getInternalSubagentTemplates() : [];
+  const subagentTemplates = tool.agentsDir && tool.agentFormat ? getSubagentTemplates() : [];
   const referenceFiles = collectSharedReferenceFiles([
     ...plan.skillTemplates,
     ...subagentTemplates.map((template) => ({ template, workflowId: template.name })),

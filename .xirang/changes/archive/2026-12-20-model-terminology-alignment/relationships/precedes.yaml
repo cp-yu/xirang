@@ -1,0 +1,9 @@
+relationships:
+  - operation: REMOVED
+    source: change-implementation
+    kind: precedes
+    target: change-closure
+  - operation: ADDED
+    source: change-implementation
+    kind: precedes
+    target: archive

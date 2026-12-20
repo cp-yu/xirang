@@ -207,16 +207,22 @@ describe('ArchiveCommand', () => {
     expect(await fs.readFile(path.join(parent, archive, 'records', 'record.md'))).toEqual(edited);
   });
 
-  it.each(['default', 'abandon'].flatMap(mode => [['yaml', mode], ['utf8', mode]]))('warns and leaves active an unreadable %s routing header (%s)', async (encoding, mode) => {
+  it.each(['default', 'abandon'].flatMap(mode => [['yaml', mode], ['utf8', mode], ['entity', mode]]))('warns and leaves active an unreadable %s routing header (%s)', async (encoding, mode) => {
     const name = 'archive-damaged-binding';
     const changeDir = await writeSemanticArchiveFixture(name);
     const source = await confirmedArchiveRecord('damaged.md', name);
     const edited = encoding === 'yaml' ? Buffer.from(source.bytes.toString('utf8').replace(`change: ${name}`, 'change: ['))
-      : Buffer.concat([source.bytes.subarray(0, 4), Buffer.from([35, 32, 255, 10]), source.bytes.subarray(4)]);
+      : encoding === 'utf8' ? Buffer.concat([source.bytes.subarray(0, 4), Buffer.from([35, 32, 255, 10]), source.bytes.subarray(4)])
+        : Buffer.from(source.bytes.toString('utf8').replace('entity: decision-record', 'entity: confirmed-design-record'));
     await fs.writeFile(source.absolutePath, edited);
     await expect(listBoundRecords(tempDir, name)).rejects.toThrow('damaged.md');
     await archiveCommand.execute(name, { yes: true, abandon: mode === 'abandon', json: true });
-    expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'RECORD_ENCODING_INVALID', message: expect.stringContaining('damaged.md') }));
+    const code = encoding === 'entity' ? 'RECORD_METADATA_INVALID'
+      : encoding === 'utf8' ? 'RECORD_ENCODING_INVALID' : 'RECORD_DOCUMENT_MALFORMED';
+    const warning = vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))
+      .find(item => item.code === code);
+    expect(warning).toMatchObject({ level: 'warning', message: expect.stringContaining('damaged.md'), repair: { templatePath: expect.any(String) } });
+    expect(path.basename(warning.repair.templatePath)).toBe('record.md');
     expect(await fs.readFile(source.absolutePath)).toEqual(edited);
     await expect(fs.stat(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
@@ -229,7 +235,7 @@ describe('ArchiveCommand', () => {
     const bytes = encoding === 'yaml' ? Buffer.from('---\nchange: [\n---\n') : Buffer.from([45, 45, 45, 10, 255, 10, 45, 45, 45, 10]);
     await fs.writeFile(source.absolutePath, bytes);
     const direct = await runCLI(['record', 'show', 'ledger.md', '--json'], { cwd: tempDir });
-    const { message, repair, scope } = JSON.parse(direct.stdout).diagnostics[0];
+    const { code, message, repair, scope } = JSON.parse(direct.stdout).diagnostics[0];
     expect(message).toMatch(/ledger\.md:\d+/);
     expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md') });
     const args = ['archive', name, '--yes'];
@@ -239,7 +245,7 @@ describe('ArchiveCommand', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr + result.stdout).toContain('completely empty Change');
     }
-    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RECORD_ENCODING_INVALID', message, repair, scope }));
+    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code, level: 'warning', message, repair, scope }));
     expect.soft(text.stderr).toContain(message);
     expect.soft(text.stderr).toContain('xirang record repair');
     expect.soft(text.stderr).toContain('record.md');
@@ -257,7 +263,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(damaged.absolutePath, bytes);
     await archiveCommand.execute(name, { yes: true, json: true });
     const warnings = vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line));
-    expect(warnings.filter(item => item.code === 'RECORD_ENCODING_INVALID')).toHaveLength(1);
+    expect(warnings.filter(item => item.code === 'RECORD_DOCUMENT_MALFORMED')).toHaveLength(1);
     expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0]).movedRecords).toEqual(['bound.md']);
     expect(await fs.readFile(damaged.absolutePath)).toEqual(bytes);
   });

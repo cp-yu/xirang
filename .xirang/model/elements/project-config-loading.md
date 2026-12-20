@@ -1,17 +1,17 @@
 ---
 entity: element-declaration
 identity: project-config-loading
-kind: capability-specification
+kind: capability
 parent: project-config-management
 title: 项目配置
-definition: 项目配置是单个息壤项目的配置读取与使用契约。它独立承载项目配置文件选择、字段校验、安全回退、有效值与默认值、语言和规则作用域、引用解析与格式诊断，为 CLI、运行时和 Agent 提供一致的项目配置；用户意图授权与实际规则执行由对应 Agent 和操作承担。
+definition: 项目配置是单个息壤项目的配置读取与使用契约。它独立承载项目配置文件选择、字段校验、安全回退、有效值与默认值、语言和规则作用域、引用解析与格式诊断，为 CLI、运行时、Agent 与 Subagent 提供一致的项目配置；授权由用户作出，实际规则由适用的执行者与操作落实。
 ---
 
 ## Contract
 
 ### Section: Scope and Non-goals
 
-项目配置 SHALL 承担单个项目配置的文件选择、字段校验、归一化、默认值、引用解析和消费作用域，为 CLI、运行时与 Agent 提供一致数据。普通读取不修改文件；配置整体诊断、用户授权和实际执行由对应能力承担。
+项目配置 SHALL 承担单个项目配置的文件选择、字段校验、归一化、默认值、引用解析和消费作用域，为 CLI、运行时、Agent 与 Subagent 提供一致数据。普通读取不修改文件；配置整体诊断与规则执行由对应能力承担，配置读取不代替用户授权。
 
 ### Section: Business Logic
 
@@ -35,13 +35,13 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 有效语言 SHALL 优先 proseLanguage；未配置时使用 docLanguage 的有效字符串读取别名，不改写磁盘。两者均未配置时不产生覆盖。新写或改写的自然语言标题、描述、理由、目标、风险及总结遵循有效语言；结构及模板标题、IDs、schema keys、relation types、paths、commands 和代码标识保留原文。示例区约定标题 `Key Examples` 保持英文，MODIFIED Section 使用 exact title。英文项目术语可嵌入目标语言，普通句子不能被示例语言覆盖。
 
-context SHALL 为不超过 50KB 的字符串，原样保留换行、Markdown、URL、<、>、& 和引号；JSON 转义不改变解码内容。Agent 加载 common（或内部角色读取其内联的公共基础）后通过 `xirang config project --select context` 获取并读取背景。同 Agent、同项目、内容仍可用且未变时复用；切换项目、上下文丢失或自行修改相关配置后重读。用户外部编辑不触发文件监听或 session 自动刷新。缺失 context 不生成背景义务，重新读取核对不证明自然语言规则已执行。
+context SHALL 为不超过 50KB 的字符串，原样保留换行、Markdown、URL、<、>、& 和引号；JSON 转义不改变解码内容。Agent 通过 common 取得公共基础，Reviewer 与 Optimizer 从各自制品取得内联的公共基础。取得后，三者均通过 `xirang config project --select context` 获取并读取背景。同一执行者在同一项目中可复用仍然有效且可用的内容；切换项目、上下文丢失或自行修改相关配置后重读。用户外部编辑不触发文件监听或 session 自动刷新。缺失 context 不生成背景义务，重新读取核对不证明自然语言规则已执行。
 
-extensions SHALL 为有序列表，每项是内置扩展名或指向扩展目录的绝对路径或项目根相对路径；顺序决定同一 hook 点的拼接顺序。扩展名、目录与 `extension.yaml` 的完整有效性由 check 与 hook 读取按各自范围检查。普通加载、核心字段选择和 update 的项目配置检查 SHALL 只读取项目配置；扩展损坏不阻断核心查询。显式查询扩展字段、请求完整配置投影或运行 config check 时，SHALL 依据同一有序发现结果确认命名空间归属。只有已启用集合中合法且唯一确认的声明名才能拥有相应非保留配置根。无效、未知或重复身份不能提供扩展值，不影响其他可独立确认的合法字段。以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。
+extensions SHALL 为有序列表，每项是内置扩展名或指向扩展目录的绝对路径或项目根相对路径；顺序决定同一 hook 点的拼接顺序。扩展名、目录与 `extension.yaml` 的完整有效性由 check 与 hook 读取按各自范围检查。普通加载、核心字段选择和 update 的项目配置检查 SHALL 只读取项目配置；扩展损坏不阻断核心查询。显式查询扩展字段、请求完整配置投影或运行 config check 时，SHALL 依据同一有序发现结果确认命名空间归属。只有已启用集合中合法且唯一确认的声明名才能拥有相应非保留配置根。无效、未知或重复标识不能提供扩展值，不影响其他可独立确认的合法字段。以扩展声明的 `name` 为顶层键，内置 Git 沿用 `git.isolation` 等路径。
 
 hooks SHALL 为 hook 点名到非空字符串数组的映射，内容、Markdown 与换行原样保留，多行内容不拆分。合法键来自 hook 表，不按路径或名称模式推断；每个未知键单独告警并列出合法点，同一进程同一警告只交付一次。hooks 内容是内置指导之外的附加要求，不替代它们，排在已启用扩展的内容之后。
 
-proseLanguage/context 作用于所有适用制品；hooks 内容只在其 hook 点生效，缺失 context 或没有内容的点不产生附加义务。Git 扩展按需读取 git.isolation、git.merge.strategy 与 git.branch.deleteAfterArchive；Apply、受托提交改进的 Optimizer 与 Archive 撰写提交说明时读取 git.commitGuide。非结构工作不加载分解方法，不相关工作面不取得无关操作要求。context 读取与 hook 作用范围由 common 公共基础交付，写制品时的配置规则由 `configuration/use.md` 按需提供，修改协议由 edit reference 按需提供；已知未变配置不逐制品重复查询，不要求逐制品英文散文扫描。查询交付数据，静态指导单独承载规则。
+proseLanguage/context 作用于所有适用制品；hooks 内容只在其 hook 点生效，缺失 context 或没有内容的点不产生附加义务。Git 扩展按需读取 git.isolation、git.merge.strategy 与 git.branch.deleteAfterArchive；Apply、负责提交改进的 Optimizer 与 Archive 撰写提交说明时读取 git.commitGuide。非结构工作不加载分解方法，无关的 Agent 工作台不取得无关操作要求。context 读取与 hook 作用范围由 common 公共基础交付，写制品时的配置规则由 `configuration/use.md` 按需提供，修改协议由 edit reference 按需提供；已知未变配置不逐制品重复查询，不要求逐制品英文散文扫描。查询交付数据，静态指导单独承载规则。
 
 #### 指导与 Git 配置
 
@@ -50,8 +50,8 @@ decomposition、correctionReview 与 optimizationReview SHALL 各为指向指导
 | 字段 | 默认路径 | 使用位置 |
 |---|---|---|
 | `decomposition` | `.xirang/references/model/decomposition.md` | 形成或重组层级 |
-| `correctionReview` | `.xirang/references/quality/review-after-corrections.md` | 主 Agent 判断整轮修正后的复审 |
-| `optimizationReview` | `.xirang/references/quality/review-after-optimization.md` | 主 Agent 判断累计保留优化的复审 |
+| `correctionReview` | `.xirang/references/quality/review-after-corrections.md` | Agent 判断整轮修正后的复审 |
+| `optimizationReview` | `.xirang/references/quality/review-after-optimization.md` | Agent 判断累计保留优化的复审 |
 
 指导路径原样交付。项目根相对路径用 POSIX 记法；在当前平台按项目根及路径 API 定位。各自选择的文件完整替代该项默认指导，不合并其他项。加载不维护方法名单、不解释文件内容、不检查文件存在性；`config project --read <字段>` 与 check 检查所指文件存在且可读。
 
@@ -59,7 +59,7 @@ git.isolation 接受 ask、branch、worktree、none；git.merge.strategy 接受 
 
 #### hook 作用范围
 
-每个 hook 点的内容只在该点生效，作为内置指导之外的附加要求；空数组有效且不增加义务。阶段 `.before` 内容在离开该阶段后不作为后续阶段规则执行，不声称清除会话记忆；hook 内容不自动成为 Semantic Model 或设计制品，期间用户确认的设计决定正常交接。内部角色不继承任何阶段的 hook 内容，也不依赖协调者转交自身内容。context 为共同背景，制品点只约束对应制品，不借 `design.before` 承载 Explore 阶段指导。
+每个 hook 点的内容只在该点生效，作为内置指导之外的附加要求；空数组有效且不增加义务。阶段 `.before` 内容在离开该阶段后不作为后续阶段规则执行，不声称清除会话记忆；hook 内容不自动成为 Semantic Model 或设计制品，期间用户确认的设计决定正常交接。Subagent 不继承任何阶段的 hook 内容，也不依赖 Agent 转交自身内容。context 为共同背景，制品点只约束对应制品，不借 `design.before` 承载 Explore 阶段指导。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -143,7 +143,7 @@ decomposition 为含 .. 穿越的项目根相对路径时告警并省略，不�
 
 #### 阶段 hook 隔离与交接
 
-hooks["explore.before"] 为 ["每次只讨论一个问题"]，hooks["apply.before"] 为 ["优先遵循本项目实现边界"]：Explore 仅取得前者，Apply 仅取得后者；Explore 中已确认的设计可交接，Explore 的执行规则不继续约束 Apply，内部 Optimizer 不自动继承 Apply 内容。
+hooks["explore.before"] 为 ["每次只讨论一个问题"]，hooks["apply.before"] 为 ["优先遵循本项目实现边界"]：Explore 仅取得前者，Apply 仅取得后者；Explore 中已确认的设计可交接，Explore 的执行规则不继续约束 Apply，Optimizer 不自动继承 Apply 内容。
 
 #### 空点与非法点
 
