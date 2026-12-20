@@ -335,6 +335,10 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 
 Windows 的 PowerShell 配置文件位于带空格的路径时，`xirang completion install powershell --verbose --json` 按平台路径定位配置文件，写入 `XirangCompletion.ps1`。详细结果和配置中的导入指向同一实际路径。确认卸载后，只移除该脚本与对应的受管导入，其他导入和用户配置保留。
 
+#### PowerShell 配置中的导入示例
+
+配置中只有多行字符串（如 `‘…’`）或块注释包含完整受管块示例时，安装后加载配置能启用补全。卸载只移除实际受管导入及其脚本，示例保持原样。
+
 ### Section: 脚本与动态建议
 
 每种 shell SHALL 使用专属生成器与安装器，通过统一接口与穷尽的工厂选择实现，注入 Commander.js 的 program 并合并显式登记的参数类型，不维护另一份静态命令表。动态来源按项目发现，使用 2 秒缓存；普通 Change 须有 proposal，归档位置参数还可包含尚无 proposal 的合法活动目录及稳定历史，以无日期名称去重、活动优先，排除保留名、未完成和已撤回项。Element identity 从当前 Semantic Model 读取。
@@ -346,3 +350,5 @@ PowerShell 脚本定义并调用 `Get-XirangChanges`、`Get-XirangArchiveChanges
 安装 SHALL 按平台路径和各 shell 约定写入显式登记的脚本，按受管标记维护必要配置，不按名称模式删除用户文件。已安装且内容相同则跳过重写，不同则先备份再更新；安装不使用 `--yes`，不就重复安装询问。卸载仅在确认或显式 `--yes` 时移除相应脚本与受管配置，保留用户内容。物理路径按平台路径组件构造，Windows 和 POSIX 不假设相同分隔符。
 
 在 Windows、macOS 和 Linux 上，PowerShell 补全以 `XirangCompletion.ps1` 为唯一脚本名。安装结果、配置导入与卸载使用同一目标路径。卸载按受管标记及导入目标共同定位配置块，保留指向其他脚本的导入。
+
+安装或卸载需要辨别已有配置时，使用本机 PowerShell 原生解析器识别实际导入和标记注释，只解析、不执行用户配置。解析器不可用或无法安全判断时，操作失败并说明原因，脚本和配置保持原样。

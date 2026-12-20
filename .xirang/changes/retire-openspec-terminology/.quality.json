@@ -100,6 +100,59 @@
           "recommendation": "暂不建议验收。先修 PowerShell 配置识别和安装/卸载联动，再修 Decision Record 的诊断行动；保留本次确认的旧脚本与旧记录不自动迁移边界。针对修正复审，不需重做已通过的改进。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "retire-openspec-terminology",
+        "changeInstanceId": "dd348ad7-5df6-49a1-a8b6-bccbafc71da6",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+          "branchName": "retire-openspec-terminology",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "evidence-ff03d71d7/r-test",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "Full suite, plus r-lint, r-nvim, r-build."
+            },
+            {
+              "path": "evidence-ff03d71d7/r-ps",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "R1 & R2: Linux PowerShell 7.6.5 install/load/uninstall/reload and retention, see repro.py and reprored. r-shell: actual TabExpansion2."
+            },
+            {
+              "path": "evidence-ff03d71d7/r-usage",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "R3: see r3.py and route.py, r-route for control and routing."
+            },
+            {
+              "path": "evidence-ff03d71d7/r-record",
+              "commit": "ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd",
+              "description": "No writes. Original restricted temporary CLI construction in cutover.py is for inspection only; do not run it. Baseline evidence in assignment 1."
+            }
+          ],
+          "reviewKind": "follow-up",
+          "subject": "R1–R3：PowerShell 配置示例与残缺标记、未知文件头字段处置",
+          "basis": "复核首轮三个问题、用户内容与错误边界，确认纠正指引没有引入迁移支持。用户已明确无需在原生 Windows 和 macOS 环境运行。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复审 ff03d71d76cdcbaf4dbe05530d92b669ae8dccbd，对照首轮意见 1 的 1f2597a08f2884dc55b8cdc8d9158af1a1c6538a。R1 未完整纠正；R2、R3 已解决。\n\nR1：首轮普通 here-string 的原例已通过；独立构建后在隔离 HOME/PROFILE 的 Linux PowerShell 7.6.5 中，ASCII 单/双引号 here-string、普通 ASCII 多行字符串、块注释也均能实际激活补全并在卸载后逐字节还原。近邻反例：把同一管理块示例放入 PowerShell 合法的 Unicode 单引号多行字面字符串（`$sample = ‘typographic quotation` 起始，后续以 `’` 结束）。原配置可正常加载；安装退出 0 但未激活补全，卸载退出 0 并删除了字符串中的三行，而非真实受管配置。Exchange 的 pwsh-check.py 与 work.Pn3uD5/pwsh-check 保留往返及字节 diff。原因是 src/core/completions/installers/powershell-installer.ts:14–50 的词法扫描仅识别 ASCII 引号；安装在 :229–244 将该示例当成现有导入，卸载在 :255–284、:306–311 将之当成受管块写回。该现象属于首轮问题同一机制下的不完整纠正，不是要求改变。它违反 tasks.md R1 和 design.md 验收 1，以及 Expected completion-command / 安装与卸载 的用户配置保留承诺。test/core/completions/installers/powershell-installer.test.ts:756–773 仅使用 ASCII 引号和块注释，登记的 r-ps 同样未覆盖合法 Unicode 引号，所以上述失败可与现有全部测试通过并存。\n\nR2：旧标记缺结束注释时，新块实际启用补全；卸载只移除新块及新脚本，旧脚本和配置比对相同，重新加载无悬空导入。新块自身残缺时，CLI 非零失败并保留目标脚本及配置原字节，重载仍能使用；正常的 UTF-16 LE/CRLF 配置和重复安装往返也通过。新行为来自独立块定位与先清理配置后删脚本（同文件 :255–284、:298–313、:423–449）；符合 tasks.md R2 和同一 completion-command Section。未引入 OPSX 查找、别名或迁移。TabExpansion2 登记证据 r-shell 与未改动的生成器及脚本模板一致；未声称测试实时按键。\n\nR3：符合 tasks.md R3、design.md 验收 5、Expected decision-record-operations / Business Logic。独立用 CRLF 的绑定 Record 验证两旧字段分别、同时以及另一未知字段：record show、Change status 和 check 的文本与 JSON 保留来源、位置、可打开的 record.md；指引请求用户移除已确认退役字段并复检，不再指示提交不可核实的修复，也不让 Agent 直接编辑。严格解析不变：尝试受控提交仍报 RECORD_SOURCE_UNVERIFIABLE，原件逐字节保留；模拟用户修正后 check 通过，可核实的 entity 错误仍可走正常 repair，创建/补丁错误分别指向各自模板。见 src/core/record/document.ts:161–167、214–243、275–305、312–323；Exchange 的 work.Pn3uD5/record-check 有独立结果，r-route/r-coexist 及未变的入口路由支持归档警告/原件保留和 Candidate 阻断。未增加兼容或自动迁移。\n\n保留结论：`git diff --name-only 1f2597a08 HEAD -- .xirang/records .xirang/model .xirang/changes/archive guidance docs` 无变更；从原字节提交 3a34d36e4 至 HEAD 在上述记录、模型、历史目录仍只改变指定活动记录的两行，现行 CLI 只读检查其漂移仍为 relevant，真实 Change 的 check 四项通过。新增登记的 cutover.py 可静态核对受限候选与写入保护，未运行，不把脚本核对视为实际并发重放。G1 共存和 G3 Proposal 不受纠正代码差异影响，登记的 r-coexist 仍支持首轮结论。登记 r-test 两批合计 2,736 通过、2 跳过；本轮按授权不运行 CI 或原生 Windows/macOS，也未写真实记录。",
+          "recommendation": "R2、R3 可关闭；R1 保持未完成，先解决合法 PowerShell 字符串仍被当成导入的风险再验收。不以扩大标记匹配或加入旧安装迁移回避问题；修正后以真实 PowerShell 加载和字节回读复验原例、Unicode 引号反例、正常独立块及无法安全清理时保留脚本。",
+          "subject": "R1–R3：PowerShell 配置示例与残缺标记、未知文件头字段处置"
+        }
+      }
     }
   ],
   "opt": null

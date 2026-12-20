@@ -1,6 +1,6 @@
 ---
-change: retire-openspec-terminology
 entity: decision-record
+change: retire-openspec-terminology
 semanticModelFingerprint: 9fc655d90075069bcce2c5455e2016c1f9e55af6b3e72dc798107d223f2500f6
 ---
 schemaVersion: 4
@@ -70,6 +70,12 @@ entries:
       8. 同一项目中同时存在 OpenSpec 与 Xirang 制品时，`xirang setup`、`xirang update`、`xirang update --force` 均不删除或改写 OpenSpec 制品。
       9. Xirang 自身退役制品仍按明确名单和所有权清理，用户自定义文件保持不变。
       已确定保留的历史术语不再讨论，其余正文中的 spec、workflow 等存量问题随 T10 处理，不修改历史归档。
+  - identity: powershell-native-profile-parsing
+    nature: normative
+    decision: accepted
+    content: |
+      用户选择方案 A。安装或卸载 PowerShell 补全需要辨别已有配置时，调用本机 PowerShell 原生解析器，只解析、不执行用户配置。无法安全判断时拒绝修改。相关操作要求本机有可用的 PowerShell。
+      多行字符串（包括使用弯引号的合法字符串）和注释中的受管块示例是用户内容，不能据此跳过安装或删除示例。手写扫描器曾漏掉合法语法，因此不再靠手写规则猜测。
 structure:
   elements: []
   relationships: []
