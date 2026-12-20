@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { hasPowerShell } from '../helpers/powershell.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 describe('real completion installer output', () => {
@@ -59,7 +60,23 @@ describe('real completion installer output', () => {
     expect(words).toEqual(shell === 'bash' ? ['<review>', '<opt>', '<review>', '<>', '<>'] : ['review', 'opt', '--json']);
   });
 
-  it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async shell => {
+  it('keeps script generation independent of PowerShell and reports unavailable parsing without writing', async () => {
+    const profile = path.join(home, 'profile.ps1');
+    const target = path.join(home, 'XirangCompletion.ps1');
+    const env = { PROFILE: profile, PATH: home };
+    await fs.writeFile(profile, '# Existing configuration\n');
+    expect((await runCLI(['completion', 'generate', 'powershell'], { env })).exitCode).toBe(0);
+    const result = await runCLI(['completion', 'install', 'powershell', '--json'], { env });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [
+      { code: 'COMPLETION_INSTALL_FAILED', message: expect.stringContaining('PowerShell') },
+    ] });
+    expect(await fs.readFile(profile, 'utf8')).toBe('# Existing configuration\n');
+    await expect(fs.access(target)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.for(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async (shell, context) => {
+    if (shell === 'powershell' && !hasPowerShell) return context.skip();
     const profile = path.join(home, 'profile.ps1');
     const env = { ZSH: '', PROFILE: profile, XDG_CONFIG_HOME: home, XIRANG_NO_AUTO_CONFIG: '' };
     for (const name of ['.bashrc', '.zshrc', 'profile.ps1']) await fs.writeFile(path.join(home, name), '# User configuration\n');
@@ -84,7 +101,8 @@ describe('real completion installer output', () => {
     }
   });
 
-  it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps %s first/repeated installs and uninstall within the output contract', async shell => {
+  it.for(['bash', 'zsh', 'fish', 'powershell'])('keeps %s first/repeated installs and uninstall within the output contract', async (shell, context) => {
+    if (shell === 'powershell' && !hasPowerShell) return context.skip();
     const profile = path.join(home, 'profile.ps1');
     const env = { ZSH: '', PROFILE: profile, XDG_CONFIG_HOME: home, XIRANG_NO_AUTO_CONFIG: '' };
     for (const name of ['.bashrc', '.zshrc', 'profile.ps1']) await fs.writeFile(path.join(home, name), '# User configuration\n');

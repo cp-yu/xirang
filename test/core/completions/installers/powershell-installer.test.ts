@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { hasPowerShell } from '../../../helpers/powershell.js';
 import { withOutput } from '../../../../src/utils/output.js';
 import { PowerShellInstaller } from '../../../../src/core/completions/installers/powershell-installer.js';
 import { promises as fs } from 'fs';
@@ -7,6 +8,7 @@ import os from 'os';
 import { randomUUID } from 'crypto';
 
 describe('PowerShellInstaller', () => {
+  const withParser = it.runIf(hasPowerShell);
   let testHomeDir: string;
   let installer: PowerShellInstaller;
   let originalPlatform: NodeJS.Platform;
@@ -141,9 +143,6 @@ describe('PowerShellInstaller', () => {
   describe('configureProfile', () => {
     const mockScriptPath = '/path/to/XirangCompletion.ps1';
 
-    // Note: XIRANG_NO_AUTO_CONFIG check is now handled in the install() method,
-    // not in configureProfile() itself
-
     it('should create profile with markers when file does not exist', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
@@ -157,7 +156,7 @@ describe('PowerShellInstaller', () => {
       expect(content).toContain(`. "${mockScriptPath}"`);
     });
 
-    it('should prepend markers and config when file exists without markers', async () => {
+    withParser('should append markers and config when file exists without markers', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -176,7 +175,7 @@ describe('PowerShellInstaller', () => {
 
     // Skip on Windows: Windows has dual profile paths (PowerShell Core + Windows PowerShell 5.1),
     // so even if one profile is already configured, the second one will be configured and return true
-    it('should skip configuration when script line already exists', async context => {
+    withParser('should skip configuration when script line already exists', async context => {
       if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
@@ -202,7 +201,7 @@ describe('PowerShellInstaller', () => {
       expect(content).toBe(initialContent);
     });
 
-    it('should preserve user content outside markers', async () => {
+    withParser('should preserve user content outside markers', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -245,7 +244,7 @@ describe('PowerShellInstaller', () => {
 
     // Skip on Windows: fs.chmod() doesn't reliably restrict write access on Windows
     // (admin users can bypass read-only attribute, and CI runners often have elevated privileges)
-    it('should return false on write permission error', async context => {
+    withParser('should return false on write permission error', async context => {
       if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
@@ -270,7 +269,7 @@ describe('PowerShellInstaller', () => {
       expect(result).toBe(false);
     });
 
-    it('should return false when profile exists but has no markers', async () => {
+    withParser('should return false when profile exists but has no markers', async () => {
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
       await fs.writeFile(profilePath, '# My custom config\nWrite-Host "Hello"');
@@ -282,7 +281,7 @@ describe('PowerShellInstaller', () => {
       expect(content).toBe('# My custom config\nWrite-Host "Hello"');
     });
 
-    it('removes only the target import from a block with other configuration', async () => {
+    withParser('removes only the target import from a block with other configuration', async () => {
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
 
@@ -301,7 +300,7 @@ describe('PowerShellInstaller', () => {
       await expect(fs.readFile(profilePath, 'utf-8')).resolves.toBe([...beforeImport, ...afterImport].join('\n'));
     });
 
-    it('removes adjacent target-only blocks without trimming profile content', async () => {
+    withParser('removes adjacent target-only blocks without trimming profile content', async () => {
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
       const targetLine = `. "${installer.getInstallationPath()}"`;
@@ -314,7 +313,7 @@ describe('PowerShellInstaller', () => {
       await expect(fs.readFile(profilePath, 'utf-8')).resolves.toBe(before + after);
     });
 
-    it('removes the complete block and warns about an earlier unmatched start', async () => {
+    withParser('removes the complete block and warns about an earlier unmatched start', async () => {
       const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -336,7 +335,7 @@ describe('PowerShellInstaller', () => {
       await expect(fs.readFile(profilePath, 'utf-8')).resolves.toBe('# Xirang:START\n');
     });
 
-    it('should return false on invalid marker placement', async () => {
+    withParser('should return false on invalid marker placement', async () => {
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
 
@@ -352,6 +351,44 @@ describe('PowerShellInstaller', () => {
 
       expect(result).toBe(false);
     });
+  });
+
+  it('refuses to update or uninstall an existing profile without a parser', async () => {
+    const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+    const target = installer.getInstallationPath();
+    const original = `# Xirang:START\n. "${target}"\n# Xirang:END\n`;
+    await fs.writeFile(profile, original);
+    await fs.writeFile(target, '# original');
+    process.env.PATH = testHomeDir;
+    expect(await installer.install('# changed')).toMatchObject({ success: false, message: expect.stringContaining('PowerShell') });
+    expect(await installer.uninstall()).toMatchObject({ success: false, message: expect.stringContaining('PowerShell') });
+    expect(await fs.readFile(target, 'utf8')).toBe('# original');
+    expect(await fs.readFile(profile, 'utf8')).toBe(original);
+    expect(await fs.readdir(testHomeDir)).toHaveLength(2);
+  });
+
+  withParser('checks both profiles before making any change and never runs profile commands', async () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    const core = installer.getProfilePath();
+    const desktop = path.join(testHomeDir, 'Documents', 'WindowsPowerShell', path.basename(core));
+    const target = installer.getInstallationPath();
+    for (const profile of [core, desktop]) await fs.mkdir(path.dirname(profile), { recursive: true });
+    const original = `[IO.File]::WriteAllText("$env:PROFILE_PROBE", 'executed')\n`;
+    const invalid = '$sample = “text\n. "/path/to/file.ps1"\n”';
+    const probe = process.env.PROFILE_PROBE = path.join(testHomeDir, 'executed');
+    await fs.writeFile(core, original);
+    await fs.writeFile(desktop, invalid);
+    expect(await installer.install('# new')).toMatchObject({ success: false, message: expect.stringContaining('syntax error') });
+    await expect(fs.access(target)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await fs.readFile(core, 'utf8')).toBe(original);
+    const installed = `${original}# Xirang:START\n. "${target}"\n# Xirang:END\n`;
+    await fs.writeFile(core, installed);
+    await fs.writeFile(target, '# old');
+    expect(await installer.uninstall()).toMatchObject({ success: false, message: expect.stringContaining('syntax error') });
+    expect(await fs.readFile(core, 'utf8')).toBe(installed);
+    expect(await fs.readFile(desktop, 'utf8')).toBe(invalid);
+    expect(await fs.readFile(target, 'utf8')).toBe('# old');
+    await expect(fs.access(probe)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   describe('install', () => {
@@ -392,7 +429,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(content).toBe(mockCompletionScript);
     });
 
-    it('should detect when already installed with same content', async () => {
+    withParser('should detect when already installed with same content', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
 
@@ -403,7 +440,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(result.backupPath).toBeUndefined();
     });
 
-    it('should update when content is different', async () => {
+    withParser('should update when content is different', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
 
@@ -415,7 +452,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(result.backupPath).toBeDefined();
     });
 
-    it('should create backup when updating existing installation', async () => {
+    withParser('should create backup when updating existing installation', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
 
@@ -445,7 +482,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 
     // Skip on Windows: fs.chmod() doesn't reliably restrict write access on Windows
     // (admin users can bypass read-only attribute, and CI runners often have elevated privileges)
-    it('should provide instructions when profile cannot be configured', async context => {
+    withParser('should provide instructions when profile cannot be configured', async context => {
       if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       // Make profile directory read-only to prevent configuration
@@ -465,7 +502,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(result.instructions!.some(i => i.includes('Test-Path'))).toBe(true);
     });
 
-    it('should include backup path in message when updating', async () => {
+    withParser('should include backup path in message when updating', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
 
@@ -477,7 +514,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(result.backupPath).toBeDefined();
     });
 
-    it('uses the same target from both default Windows PowerShell profiles', async () => {
+    withParser('uses the same target from both default Windows PowerShell profiles', async () => {
       Object.defineProperty(process, 'platform', { value: 'win32' });
       const home = path.join(testHomeDir, 'Home With Spaces');
       const windowsInstaller = new PowerShellInstaller(home);
@@ -581,7 +618,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       return fs.writeFile(filePath, Buffer.concat([utf8Bom, body]));
     }
 
-    it('should preserve UTF-16 LE BOM when configuring profile', async () => {
+    withParser('should preserve UTF-16 LE BOM when configuring profile', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -605,7 +642,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(content).toContain('# Xirang:END');
     });
 
-    it('should preserve UTF-16 LE BOM when removing profile config', async () => {
+    withParser('should preserve UTF-16 LE BOM when removing profile config', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -634,7 +671,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(content).not.toContain('# Xirang:END');
     });
 
-    it('should preserve UTF-8 BOM when configuring profile', async () => {
+    withParser('should preserve UTF-8 BOM when configuring profile', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -654,30 +691,19 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(content).toContain('# Xirang:START');
     });
 
-    it('reports an unsupported profile encoding as a structured warning without modifying it', async () => {
-      const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
-      delete process.env.XIRANG_NO_AUTO_CONFIG;
-      process.env.PROFILE = path.join(testHomeDir, 'custom-profile.ps1');
-      const profilePath = installer.getProfilePath();
-      await fs.mkdir(path.dirname(profilePath), { recursive: true });
-
-      // Write a fake UTF-16 BE file (FE FF BOM + some bytes)
-      const utf16beBom = Buffer.from([0xfe, 0xff]);
-      const body = Buffer.from([0x00, 0x23]); // '#' in UTF-16 BE
-      const originalBytes = Buffer.concat([utf16beBom, body]);
-      await fs.writeFile(profilePath, originalBytes);
-
-      await withOutput(true, async () => {
-        expect(await installer.configureProfile(mockScriptPath)).toBe(false);
-      });
-      expect(JSON.parse(stdout.mock.calls[0][0])).toMatchObject({ success: true, diagnostics: [{ level: 'warning', code: 'COMPLETION_WARNING' }] });
-
-      // File should be untouched
-      const raw = await fs.readFile(profilePath);
-      expect(Buffer.compare(raw, originalBytes)).toBe(0);
+    it.each([
+      ['unsupported UTF-16 BE', Buffer.from([0xfe, 0xff, 0, 0x23])],
+      ['truncated UTF-16 LE', Buffer.from([0xff, 0xfe, 0x23])],
+      ['invalid UTF-8', Buffer.from([0x23, 0x20, 0x80])],
+    ] as const)('rejects %s without changing either file', async (_, original) => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'custom-profile.ps1');
+      await fs.writeFile(profile, original);
+      expect(await installer.install('# new')).toMatchObject({ success: false });
+      await expect(fs.access(installer.getInstallationPath())).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await fs.readFile(profile)).toEqual(original);
     });
 
-    it('should handle plain UTF-8 files without BOM (no regression)', async () => {
+    withParser('should handle plain UTF-8 files without BOM (no regression)', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       const profilePath = installer.getProfilePath();
       await fs.mkdir(path.dirname(profilePath), { recursive: true });
@@ -698,7 +724,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(content).toContain('# Xirang:START');
     });
 
-    it('round-trips an explicit UTF-16 LE profile with spaced paths and other managed imports', async () => {
+    withParser('round-trips an explicit UTF-16 LE profile with spaced paths and other managed imports', async () => {
       const profilePath = path.join(testHomeDir, 'custom profiles', 'Microsoft.PowerShell_profile.ps1');
       process.env.PROFILE = profilePath;
       const target = path.join(path.dirname(profilePath), 'XirangCompletion.ps1');
@@ -753,11 +779,14 @@ $xirangCompleter = {}
 Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 `;
 
-    it.each([
+    withParser.each([
       ["$sample = @'", "'@"],
       ['$sample = @"', '"@'],
       ["$sample = 'alternate", "text'"],
+      ['$sample = ‘typographic quotation', '’'],
+      ['$sample = @“', '”@'],
       ['<#', '#>'],
+      ['function Show-Sample {', '}'],
     ])('ignores a complete configuration example inside %s during install and uninstall', async (open, close) => {
       const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
       const importLine = `. "${installer.getInstallationPath()}"`;
@@ -772,7 +801,22 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(await fs.readFile(profile, 'utf8')).toBe(original);
     });
 
-    it('can remove its own complete block after an unrelated unterminated marker', async () => {
+    withParser('repairs a missing import on a same-script reinstall without rewriting the script', async () => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+      const target = installer.getInstallationPath();
+      const sample = `$sample = ‘example\n# Xirang:START\n. "${target}"\n# Xirang:END\n’\n`;
+      await fs.writeFile(profile, sample);
+      await fs.writeFile(target, mockCompletionScript);
+      await fs.utimes(target, new Date('2000-01-01'), new Date('2000-01-01'));
+      const before = (await fs.stat(target)).mtimeMs;
+      expect(await installer.install(mockCompletionScript)).toMatchObject({ success: true, profileConfigured: true });
+      expect((await fs.stat(target)).mtimeMs).toBe(before);
+      expect((await fs.readFile(profile, 'utf8')).slice(sample.length)).toContain(`. "${target}"`);
+      expect(await installer.uninstall()).toMatchObject({ success: true });
+      expect(await fs.readFile(profile, 'utf8')).toBe(sample);
+    });
+
+    withParser('can remove its own complete block after an unrelated unterminated marker', async () => {
       const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
       const original = '# Xirang:START - Xirang completion (managed block, do not edit manually)\n. "other.ps1"\n';
       await fs.writeFile(profile, original);
@@ -782,7 +826,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       await expect(fs.access(installer.getInstallationPath())).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
-    it('retains the script when its import is in an incomplete block', async () => {
+    withParser('retains the script when its import is in an incomplete block', async () => {
       const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
       const original = `# Xirang:START\n. "${installer.getInstallationPath()}"\n`;
       await fs.writeFile(profile, original);
@@ -792,7 +836,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(await fs.readFile(installer.getInstallationPath(), 'utf8')).toBe(mockCompletionScript);
     });
 
-    it('should successfully uninstall when completion script exists', async () => {
+    withParser('should successfully uninstall when completion script exists', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
 
@@ -802,7 +846,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(result.message).toBe('Uninstalled the completion script.');
     });
 
-    it('should remove the completion file', async () => {
+    withParser('should remove the completion file', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
       const targetPath = installer.getInstallationPath();
@@ -813,7 +857,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(fileExists).toBe(false);
     });
 
-    it('should remove profile configuration', async () => {
+    withParser('should remove profile configuration', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
       const profilePath = installer.getProfilePath();
@@ -832,7 +876,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(result.message).toBe('No completion script is installed.');
     });
 
-    it('should accept yes option parameter', async () => {
+    withParser('should accept yes option parameter', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
 
@@ -842,7 +886,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       expect(result.message).toBe('Uninstalled the completion script.');
     });
 
-    it('should handle both script and config removal', async () => {
+    withParser('should handle both script and config removal', async () => {
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);
 
@@ -866,7 +910,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 
     // Skip on Windows: fs.chmod() on directories doesn't restrict write access on Windows
     // Windows uses ACLs which Node.js chmod doesn't control
-    it('should return failure on permission error', async context => {
+    withParser('should return failure on permission error', async context => {
       if (process.platform === 'win32') return context.skip();
       delete process.env.XIRANG_NO_AUTO_CONFIG;
       await installer.install(mockCompletionScript);

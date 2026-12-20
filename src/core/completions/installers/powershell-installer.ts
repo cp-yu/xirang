@@ -4,52 +4,10 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { InstallationResult } from '../factory.js';
+import { profileLines } from './powershell-profile.js';
 
 function profileImportLine(scriptPath: string): string {
   return `. "${scriptPath}"`;
-}
-
-// A dot-source line or marker inside a multi-line string or comment is user text.
-// Keep the original lines for byte-preserving edits; only match whole lines of code.
-function profileLines(content: string) {
-  const lines: string[] = content.match(/[^\r\n]*(?:\r\n|[\r\n])|[^\r\n]+$/g) ?? [];
-  let hereEnd = '';
-  let quote = '';
-  let comments = 0;
-  const code = lines.map(line => {
-    const eligible = !hereEnd && !quote && !comments;
-    let i = 0;
-    if (hereEnd) {
-      if (!line.startsWith(hereEnd)) return '';
-      i = hereEnd.length;
-      hereEnd = '';
-    }
-    for (; i < line.length; i++) {
-      const ch = line[i];
-      const next = line[i + 1];
-      if (comments) {
-        if (ch === '<' && next === '#') { comments++; i++; }
-        else if (ch === '#' && next === '>') { comments--; i++; }
-      } else if (ch === '`' && quote !== "'") {
-        i++;
-      } else if (quote) {
-        if (ch === quote && next === quote) i++;
-        else if (ch === quote) quote = '';
-      } else if (ch === '#') {
-        break;
-      } else if (ch === '<' && next === '#') {
-        comments++;
-        i++;
-      } else if (ch === '@' && (next === "'" || next === '"') && !line.slice(i + 2).trim()) {
-        hereEnd = next + '@';
-        break;
-      } else if (ch === "'" || ch === '"') {
-        quote = ch;
-      }
-    }
-    return eligible ? line.trim() : '';
-  });
-  return { lines, code };
 }
 
 /**
@@ -97,12 +55,13 @@ export class PowerShellInstaller {
 
   /**
    * Read a profile file, preserving its encoding metadata for round-trip writes.
-   * Throws if the file uses UTF-16 BE (unsupported by Node).
+   * Reject lossy decoding before passing the source to PowerShell.
    */
   private async readProfileFile(filePath: string): Promise<{ content: string; encoding: BufferEncoding; bom: Buffer }> {
     const raw = await fs.readFile(filePath);
     const { encoding, bom } = this.detectEncoding(raw);
-    const content = raw.subarray(bom.length).toString(encoding);
+    const decoder = new TextDecoder(encoding === 'utf16le' ? 'utf-16le' : 'utf-8', { fatal: true, ignoreBOM: true });
+    const content = decoder.decode(raw.subarray(bom.length));
     return { content, encoding, bom };
   }
 
@@ -191,69 +150,61 @@ export class PowerShellInstaller {
     }
   }
 
-  /**
-   * Configure PowerShell profile to source the completion script
-   *
-   * @param scriptPath - Path to the completion script
-   * @returns true if configured successfully, false otherwise
-   */
-  async configureProfile(scriptPath: string): Promise<boolean> {
-    const profilePaths = this.getAllProfilePaths();
-    let anyConfigured = false;
-
-    for (const profilePath of profilePaths) {
+  // Resolve every profile before writing any file, including the completion script.
+  private async profileChanges(scriptPath: string, operation: 'install' | 'uninstall') {
+    const importLine = profileImportLine(scriptPath);
+    const changes = [];
+    for (const profilePath of this.getAllProfilePaths()) {
+      let file;
       try {
-        // Create profile file if it doesn't exist
-        const profileDir = path.dirname(profilePath);
-        await fs.mkdir(profileDir, { recursive: true });
-
-        let profileContent = '';
-        let fileEncoding: BufferEncoding = 'utf-8';
-        let fileBom: Buffer = Buffer.alloc(0);
-        try {
-          const file = await this.readProfileFile(profilePath);
-          profileContent = file.content;
-          fileEncoding = file.encoding;
-          fileBom = file.bom;
-        } catch (err: any) {
-          // If the file doesn't exist that's fine — we'll create it as UTF-8.
-          // Any other read error (permissions, unsupported encoding, etc.) → skip this profile.
-          if (err?.code === 'ENOENT') {
-            // keep defaults
-          } else {
-            diagnostic(`Cannot process PowerShell profile ${cliLiteral(profilePath)} (${cliLiteral(err?.message ?? String(err))}).`, 'COMPLETION_WARNING');
-            continue;
-          }
-        }
-
-        const scriptLine = profileImportLine(scriptPath);
-        if (profileLines(profileContent).code.includes(scriptLine)) {
-          continue; // Already configured, skip
-        }
-
-        const newline = profileContent.match(/\r\n|[\r\n]/)?.[0] ?? '\n';
-        const separator = profileContent && !/[\r\n]$/.test(profileContent) ? newline : '';
-        const xirangBlock = [
+        file = await this.readProfileFile(profilePath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        if (operation === 'uninstall') continue;
+        file = { content: '', encoding: 'utf8' as const, bom: Buffer.alloc(0) };
+      }
+      const { content, encoding, bom } = file;
+      const { lines, code } = profileLines(content);
+      let updated: string;
+      if (operation === 'install') {
+        if (code.includes(importLine)) continue;
+        const newline = content.match(/\r\n|[\r\n]/)?.[0] ?? '\n';
+        const separator = content && !/[\r\n]$/.test(content) ? newline : '';
+        updated = content + separator + [
           `${this.PROFILE_MARKERS.start} - Xirang completion (managed block, do not edit manually)`,
-          scriptLine,
+          importLine,
           this.PROFILE_MARKERS.end,
           '',
         ].join(newline);
+      } else {
+        const unmatchedStart = this.removeManagedProfileImports(lines, code, importLine);
+        if (unmatchedStart) {
+          diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
+        }
+        updated = lines.join('');
+      }
+      if (updated !== content) changes.push({ profilePath, updated, encoding, bom });
+    }
+    return changes;
+  }
 
-        const newContent = profileContent + separator + xirangBlock;
-        await this.writeProfileFile(profilePath, newContent, fileEncoding, fileBom);
-        anyConfigured = true;
+  async configureProfile(scriptPath: string, installScript?: () => Promise<void>): Promise<boolean> {
+    const changes = await this.profileChanges(scriptPath, 'install');
+    await installScript?.();
+    let configured = false;
+    for (const { profilePath, updated, encoding, bom } of changes) {
+      try {
+        await fs.mkdir(path.dirname(profilePath), { recursive: true });
+        await this.writeProfileFile(profilePath, updated, encoding, bom);
+        configured = true;
       } catch (error) {
-        // Continue to next profile if this one fails
         diagnostic(`Cannot configure ${cliLiteral(profilePath)} (${cliLiteral(String(error))}).`, 'COMPLETION_WARNING');
       }
     }
-
-    return anyConfigured;
+    return configured;
   }
 
-  private removeManagedProfileImports(content: string, importLine: string) {
-    const { lines, code } = profileLines(content);
+  private removeManagedProfileImports(lines: string[], code: string[], importLine: string) {
     const { start, end } = this.PROFILE_MARKERS;
     let blockStart = -1;
     let unmatchedStart = false;
@@ -281,7 +232,7 @@ export class PowerShellInstaller {
       }
     }
     if (unresolved || imports.length) throw new Error('Cannot safely remove the import from an incomplete PowerShell profile block.');
-    return { content: lines.join(''), unmatchedStart: unmatchedStart || blockStart >= 0 };
+    return unmatchedStart || blockStart >= 0;
   }
 
   /**
@@ -291,28 +242,11 @@ export class PowerShellInstaller {
    * @returns true if removed successfully, false otherwise
    */
   async removeProfileConfig(scriptPath: string = this.getInstallationPath()): Promise<boolean> {
-    const profilePaths = this.getAllProfilePaths();
-    const importLine = profileImportLine(scriptPath);
-    let anyRemoved = false;
-
-    for (const profilePath of profilePaths) {
-      let file;
-      try {
-        file = await this.readProfileFile(profilePath);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-        throw error;
-      }
-      const { content, unmatchedStart } = this.removeManagedProfileImports(file.content, importLine);
-      if (unmatchedStart) {
-        diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
-      }
-      if (content === file.content) continue;
-      await this.writeProfileFile(profilePath, content, file.encoding, file.bom);
-      anyRemoved = true;
+    const changes = await this.profileChanges(scriptPath, 'uninstall');
+    for (const { profilePath, updated, encoding, bom } of changes) {
+      await this.writeProfileFile(profilePath, updated, encoding, bom);
     }
-
-    return anyRemoved;
+    return changes.length > 0;
   }
 
   /**
@@ -325,40 +259,28 @@ export class PowerShellInstaller {
     try {
       const targetPath = this.getInstallationPath();
 
-      // Check if already installed with same content
-      let isUpdate = false;
+      let existing: string | undefined;
       try {
-        const existingContent = await fs.readFile(targetPath, 'utf-8');
-        if (existingContent === completionScript) {
-          // Already installed and up to date
-          return {
-            success: true,
-            installedPath: targetPath,
-            message: 'The installed completion script is up to date.',
-            instructions: [
-              'If completions are not working, try restarting PowerShell or run: . $PROFILE',
-            ],
-          };
-        }
-        // File exists but content is different - this is an update
-        isUpdate = true;
-      } catch (error: any) {
-        // File doesn't exist or can't be read, proceed with installation
-        if (error.code !== 'ENOENT') diagnostic(`Cannot read existing completion file at ${cliLiteral(targetPath)} (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
+        existing = await fs.readFile(targetPath, 'utf8');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
-
-      // Ensure the directory exists
-      const targetDir = path.dirname(targetPath);
-      await fs.mkdir(targetDir, { recursive: true });
-
-      // Backup existing file if updating
-      const backupPath = isUpdate ? await this.backupExistingFile(targetPath) : undefined;
-
-      // Write the completion script
-      await fs.writeFile(targetPath, completionScript, 'utf-8');
-
-      // Auto-configure PowerShell profile
-      const profileConfigured = await this.configureProfile(targetPath);
+      const isUpdate = existing !== undefined;
+      let backupPath: string | undefined;
+      const profileConfigured = await this.configureProfile(targetPath, async () => {
+        if (existing === completionScript) return;
+        await fs.mkdir(path.dirname(targetPath), { recursive: true });
+        if (isUpdate) backupPath = await this.backupExistingFile(targetPath);
+        await fs.writeFile(targetPath, completionScript, 'utf8');
+      });
+      if (existing === completionScript && !profileConfigured) {
+        return {
+          success: true,
+          installedPath: targetPath,
+          message: 'The installed completion script is up to date.',
+          instructions: ['If completions are not working, try restarting PowerShell or run: . $PROFILE'],
+        };
+      }
 
       // Generate instructions if profile wasn't auto-configured
       const instructions = profileConfigured ? undefined : this.generateInstructions(targetPath);

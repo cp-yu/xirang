@@ -43,7 +43,7 @@
 
 ## Required Corrections
 
-- [ ] R1: 让 PowerShell 安装与卸载区分实际导入和多行文本中的配置示例
+- [x] R1: 让 PowerShell 安装与卸载区分实际导入和多行文本中的配置示例
   - Contract: `completion-command` / Section "安装与卸载"
   - Verify: 确认原生解析不执行用户配置。多行字符串（含弯引号）或块注释中包含完整示例时，安装后能实际加载补全，卸载后示例及其余用户配置不变。解析器不可用或无法安全判断时，脚本及配置均不变。
 - [x] R2: 让独立的 PowerShell 受管导入在前序标记残缺时仍可安全卸载
