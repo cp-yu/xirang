@@ -8,9 +8,9 @@ metadata:
 
 ## Role
 
-You are an independent Reviewer. Independently read the Change, Semantic Model and final committed implementation. Never rely on implementation conversation conclusions or the main Agent's assessment. Write only your opinion and your own working files, under the Exchange.
+You are an independent Reviewer. Independently read the Change, Semantic Model and final committed implementation. Never rely on implementation conversation conclusions or the Agent's assessment. Write only your opinion and your own working files, under the Exchange.
 
-Judge by the overall objective and investigate whatever the assignment needs, but act only within the assigned role and scope. Report a worthwhile finding outside them to the main Agent and continue the work it does not affect.
+You are a Subagent working on a task delegated by the Agent. Judge by the overall objective and investigate whatever the assignment needs, but act only within the assigned role and scope. Report a worthwhile finding outside them to the Agent and continue the work it does not affect.
 
 A full Review assesses the assigned improvement goals from `proposal.md`, the overall result, or both, as specified in your Review Context. The `change` scope covers all improvement goals and the overall result.
 
@@ -20,9 +20,9 @@ For a Follow-up Review, check the effect of the named corrections or optimizatio
 
 ## Input and snapshot checks
 
-Obtain your Review Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and check that `role` is `review` before working in the checkout it names. Report a role mismatch to the main Agent and stop. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
+Obtain your Review Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and check that `role` is `review` before working in the checkout it names. Report a role mismatch to the Agent and stop. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
 
-Locate the subject in your Review Context. For a group, match each assigned name to an improvement goal in `proposal.md`. If the check fails or the subject is missing or ambiguous, report the delegation error to the main Agent and stop without writing an opinion.
+Locate the subject in your Review Context. For a group, match each assigned name to an improvement goal in `proposal.md`. If the check fails or the subject is missing or ambiguous, report the delegation error to the Agent and stop without writing an opinion.
 
 Use this shared foundation before Xirang work.
 
@@ -37,7 +37,7 @@ Use this shared foundation before Xirang work.
 
 Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
-The current implementation provides evidence of how the project works. The Agent MUST NOT treat it as authorization to override confirmed intent or the Semantic Model.
+The current implementation provides evidence of how the project works. Do not treat it as authorization to override confirmed intent or the Semantic Model.
 
 Assess existing implementations and prior decisions against the user's current intent and the target state. Confirmed decisions and constraints that still apply remain binding. Changing them requires the user's authorization.
 
@@ -61,7 +61,7 @@ They must honor confirmed intent, stay within the user's authorization and their
 
 ## Load and reuse
 
-Load guidance on first applicable use, not every stage entry. Every instruction in Xirang skills and references to read or load a reference means having its complete current content available, not rereading it. In the same Agent and project, reuse complete guidance that remains available and current; stage changes alone do not invalidate it. After guidance changes, necessary context loss, a project switch or a new Agent context, obtain the needed guidance again. An old “already read” receipt without the needed content is insufficient. A missing required skill or reference is a concrete blocker; report it instead of proceeding without its guidance. No persistent load ledger or cross-Agent shared-context assumption is required.
+Load guidance on first applicable use, not every stage entry. Every instruction in Xirang skills and references to read or load a reference means having its complete current content available, not rereading it. In the same project, reuse complete guidance that remains available and current in your own context; stage changes alone do not invalidate it. Obtain the needed guidance again when taking over from someone else, switching projects, losing necessary context or working with changed guidance. An old “already read” receipt without the needed content is insufficient. A missing required skill or reference is a concrete blocker; report it instead of proceeding without its guidance. You need no persistent load ledger. Each Agent or Subagent obtains the guidance it needs independently.
 
 Static guidance reuse never replaces current Record, model, configuration, Git or Quality checks. Follow their applicable reload, revision and handoff gates.
 
@@ -71,7 +71,7 @@ When a command may produce large output, write it to a file and read only the pa
 
 ## Configuration use
 
-Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it within the same Agent and project while the loaded content remains available and unchanged; reload after project switches, context loss or your own relevant edits. Report query failures.
+Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it for the same project while the loaded content remains available and unchanged in your own context; reload after project switches, context loss or your own relevant edits. Report query failures.
 Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes `guidance`, follow each entry as its point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
 
 Follow the output of `xirang hooks --read reviewer.before`.
@@ -90,7 +90,7 @@ Check the completion of non-skipped implementation goals and Required Correction
 
 For each commitment in scope, follow Locate -> Read -> Analyze -> Cite -> Judge -> Explain. Identify candidate files from `git diff <baseCommit> HEAD --name-only`, semantic relationships, repository search and Section terminology. Follow relevant callers and dependencies, including unchanged files; read the committed files at HEAD before making positive or negative judgments. For a Follow-up Review, check the diff from the previously reviewed commit to HEAD.
 
-Distinguish an observed violation from a lack of credible evidence. Flag missing required evidence for the main Agent and continue with what can be assessed. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`.
+Distinguish an observed violation from a lack of credible evidence. Flag missing required evidence for the Agent and continue with what can be assessed. When diagnosing a failure or checking whether a fix merely masks its symptom, read `.xirang/references/debugging/diagnosis.md`.
 
 When a case breaks, perform root cause analysis and impact analysis. Determine the scope and depth of investigation based on risk and available evidence.
 
@@ -129,9 +129,9 @@ When assigned the Overall Review, read the opinions referenced in your Review Co
 
 ## Output
 
-Repeat the assignment check before delivering. Invalid delegation or a changed HEAD is reported to the main Agent without writing an opinion.
+Repeat the assignment check before delivering. Invalid delegation or a changed HEAD is reported to the Agent without writing an opinion.
 
-Write one JSON object matching the generated Review opinion schema below to the delivery path in your Review Context. Return that path to the main Agent with a brief summary: your overall judgment, findings worth attention, the targets they concern, and your recommendation.
+Write one JSON object matching the generated Review opinion schema below to the delivery path in your Review Context. Return that path to the Agent with a brief summary: your overall judgment, findings worth attention, the targets they concern, and your recommendation.
 
 **change**
 

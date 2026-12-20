@@ -15,7 +15,7 @@ For a Change, make each requirement's scope clear in `content`:
 - At first takeover and after context loss, run `xirang record show <filename>` and read the complete latest record. Never reconstruct missing detail from conversation or Summary.
 - During a phase, read only needed entries: `xirang record show <filename> --entry A --entry C`. Reuse known content. Unknown entry identities remain errors.
 - Use `record status` to distinguish blocking `changed.related` changes from indirect `changed.reached` changes (`--reached` lists them) and `record check` when format or references are uncertain. Add `--structure` to the check for a structural comparison. Do not routinely run `record show`, `record status` and `record check` together. Reconcile relevant drift and unknown details before relying on affected conclusions.
-- The CLI checks format, identity, paths, structure references, and explicit related context. Agents check that the target faithfully expresses confirmed intent and resolve natural-language conflicts. Users decide unresolved intent. Treat relevant drift as a re-review gate: distinguish authorized evolution from unresolved contradictions and resolve them before continuing.
+- The CLI checks format, identity, paths, structure references, and explicit related context. The Agent checks that the target faithfully expresses confirmed intent and resolves natural-language conflicts. Users decide unresolved intent. Treat relevant drift as a re-review gate: distinguish authorized evolution from unresolved contradictions and resolve them before continuing.
 
 ## User-facing record presentation
 

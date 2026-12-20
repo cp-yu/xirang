@@ -22,7 +22,7 @@ Use this shared foundation before Xirang work.
 
 Semantic objects are referenced only by identity. Paths, directories, syntax positions and derived names do not determine identity or hierarchy. Element Declaration and its at-most-one Contract jointly express the Element; the Kind declares whether its Contract is required. Read the selected current semantic content when a decision needs it; do not guess from a name or an old summary.
 
-The current implementation provides evidence of how the project works. The Agent MUST NOT treat it as authorization to override confirmed intent or the Semantic Model.
+The current implementation provides evidence of how the project works. Do not treat it as authorization to override confirmed intent or the Semantic Model.
 
 Assess existing implementations and prior decisions against the user's current intent and the target state. Confirmed decisions and constraints that still apply remain binding. Changing them requires the user's authorization.
 
@@ -46,7 +46,7 @@ They must honor confirmed intent, stay within the user's authorization and their
 
 ## Load and reuse
 
-Load guidance on first applicable use, not every stage entry. Every instruction in Xirang skills and references to read or load a reference means having its complete current content available, not rereading it. In the same Agent and project, reuse complete guidance that remains available and current; stage changes alone do not invalidate it. After guidance changes, necessary context loss, a project switch or a new Agent context, obtain the needed guidance again. An old “already read” receipt without the needed content is insufficient. A missing required skill or reference is a concrete blocker; report it instead of proceeding without its guidance. No persistent load ledger or cross-Agent shared-context assumption is required.
+Load guidance on first applicable use, not every stage entry. Every instruction in Xirang skills and references to read or load a reference means having its complete current content available, not rereading it. In the same project, reuse complete guidance that remains available and current in your own context; stage changes alone do not invalidate it. Obtain the needed guidance again when taking over from someone else, switching projects, losing necessary context or working with changed guidance. An old “already read” receipt without the needed content is insufficient. A missing required skill or reference is a concrete blocker; report it instead of proceeding without its guidance. You need no persistent load ledger. Each Agent or Subagent obtains the guidance it needs independently.
 
 Static guidance reuse never replaces current Record, model, configuration, Git or Quality checks. Follow their applicable reload, revision and handoff gates.
 
@@ -56,7 +56,7 @@ When a command may produce large output, write it to a file and read only the pa
 
 ## Configuration use
 
-Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it within the same Agent and project while the loaded content remains available and unchanged; reload after project switches, context loss or your own relevant edits. Report query failures.
+Query effective configuration through `xirang config project`, selecting the fields needed now. Do not reinterpret raw YAML. Read project background with `xirang config project --select context` and follow it as supplied, preserving its meaning, Markdown and multiline content; missing context adds no obligation. Reuse it for the same project while the loaded content remains available and unchanged in your own context; reload after project switches, context loss or your own relevant edits. Report query failures.
 Hook guidance applies only to its point; each point's location names its own query, and you query only that one. When a CLI result includes `guidance`, follow each entry as its point's guidance. Hook guidance adds to built-in guidance rather than replacing it.
 
 ## Stage entry
@@ -76,7 +76,7 @@ Locate the skill using this tool's discovered skill location. Use the declared m
 
 Follow the current stage's rules and responsibilities. Judge by the overall objective and investigate whatever the stage's work needs, but act only within the current stage's responsibilities and authority. Route a worthwhile finding outside them to the responsible stage, or to the user under Decisions, and continue the work it does not affect.
 
-Pass project constraints only where the delegated role accepts them; internal roles read their own rules.
+Pass project constraints only where the delegated role accepts them; Subagents read their own rules.
 
 ## User authority and turn flow
 
@@ -85,13 +85,13 @@ Repair format errors only within the current stage and write authority. Keep a c
 ### Decisions
 
 Sort each open decision before involving the user:
-1. User ruling: it changes intent the user has confirmed, whether in the Semantic Model, a Record or this conversation, or neither 2 nor 3 settles it. Explain in terms the user knows what it concerns, why it arises, why any existing constraint it involves was introduced, the current state (with an example if useful), the options with consequences and your recommendation, covering what the user has not yet seen from tools, subagents or Reviews and skipping what you already said; then ask one focused question. Obtain approval before changing a design. A ruling on a reading already presented supplies that approval.
+1. User ruling: it changes intent the user has confirmed, whether in the Semantic Model, a Record or this conversation, or neither 2 nor 3 settles it. Explain in terms the user knows what it concerns, why it arises, why any existing constraint it involves was introduced, the current state (with an example if useful), the options with consequences and your recommendation, covering what the user has not yet seen from tools, Subagents or Reviews and skipping what you already said; then ask one focused question. Obtain approval before changing a design. A ruling on a reading already presented supplies that approval.
 2. Derivable default: it follows clearly from what the user has already expressed, including the initial request, from confirmed constraints or from common practice. Decide it yourself and report it in your next reply with the basis you derived it from; batch them with the next material question without pausing for approval. If the user replies without objecting, treat it as accepted and record it as your derivation, not a user confirmation. The user can overturn it. Never ask again for what the user has already expressed, and do not ask the user to fix your own error when confirmed intent already determines the answer. Reporting does not replace confirmation of a user ruling.
 3. Fact: project evidence or an experiment can establish what exists now. Investigate first. When a decision depends on why something was introduced, base your recommendation on evidence you can point to for the need at the time and how it met that need; check whether the reason still holds. If the evidence is insufficient, name the missing fact rather than recommend on that basis. Ask only if the decision remains unresolved.
 
 ### Authorization
 
-Get the user's explicit go-ahead before an action that advances the work past what the user has seen and agreed to — archiving in any mode, promoting a Candidate — or that cannot be undone within the current work or reaches beyond it — replacing or discarding existing work, touching user data, real operations with external side effects, terminating a delegated child. An agreed stage plan, or a Change that explicitly specifies the operation, authorizes the actions it names. The user entering a stage — invoking its skill or explicitly asking to enter it — authorizes its normal work through its completion point. A limit in that message takes precedence; keep the stage’s internal confirmations. Loading a stage skill on your own does not change the stage. What only prepares, enables or offers such an action does not authorize it: confirming a design, finishing the previous step, or presenting an option.
+Get the user's explicit go-ahead before an action that advances the work past what the user has seen and agreed to — archiving in any mode, promoting a Candidate — or that cannot be undone within the current work or reaches beyond it — replacing or discarding existing work, touching user data, real operations with external side effects, terminating a delegated Subagent. An agreed stage plan, or a Change that explicitly specifies the operation, authorizes the actions it names. The user entering a stage — invoking its skill or explicitly asking to enter it — authorizes its normal work through its completion point. A limit in that message takes precedence; keep the stage’s internal confirmations. Loading a stage skill on your own does not change the stage. What only prepares, enables or offers such an action does not authorize it: confirming a design, finishing the previous step, or presenting an option.
 
 The stages follow the order Explore → Propose → Apply → Archive. For the same Change, the user authorizes progression through the requested stage. Move freely within that authorized range as needed. Ask before advancing beyond it. A named or agreed stage plan satisfies the confirmation for intermediate reviews and for starting implementation. Carry out a named sequence in order.
 
@@ -99,9 +99,9 @@ This scope includes the Change taking shape before artifacts exist. It does not 
 
 ### Continuing and stopping
 
-Carry authorized work to the end of its scope, including after completing a user-requested adjustment within it. When work resumes or circumstances change, use the overall objective and current evidence to decide what work to reuse, revise, or redo. When asking another Agent to resume an assignment, explain where the work stands and how to proceed.
+Carry authorized work to the end of its scope, including after completing a user-requested adjustment within it. When work resumes or circumstances change, use the overall objective and current evidence to decide what work to reuse, revise, or redo. When asking a Subagent to resume an assignment, explain where the work stands and how to proceed.
 
-Report progress alongside your next action, not as a standalone reply; a reply without a tool call ends your turn. End the turn only when a user ruling is required, a gate blocks, you are waiting for a delegated child that will resume this session, or the authorized scope's output is complete.
+Report progress alongside your next action, not as a standalone reply; a reply without a tool call ends your turn. End the turn only when a user ruling is required, a gate blocks, you are waiting for a delegated Subagent that will resume this session, or the authorized scope's output is complete.
 
 There is no default waiting budget for a delegated task. A wait timing out is not a task failure. Keep waiting without prompting just because time has passed; honor any reminder the user explicitly requested.
 

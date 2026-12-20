@@ -38,7 +38,7 @@ Before updating an existing Change, read its complete Change Plan and Semantic D
 
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 
-3. Collect code-change evidence from conversation context plus `git diff --cached`, `git diff HEAD`, other available working-tree/staged diffs, and user-selected commit/range diffs. `git diff` is one evidence source among several and MUST NOT be treated as the only valid source. Treat natural-language commit/range selectors as agent-parsed evidence selectors, not Xirang CLI flags.
+3. Collect code-change evidence from conversation context plus `git diff --cached`, `git diff HEAD`, other available working-tree/staged diffs, and user-selected commit/range diffs. `git diff` is one evidence source among several and must not be treated as the only valid source. Treat natural-language commit/range selectors as evidence selectors parsed by the Agent, not Xirang CLI flags.
 4. Compare the existing implementation with the confirmed improvement goals. If the implementation falls short, preserve the original goals and explain what remains to be done. In that case, leave formation incomplete. The user can continue development and return to Snack, or switch to Propose to plan the remaining work.
 
 ## Impact analysis
