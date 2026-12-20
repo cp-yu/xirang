@@ -73,7 +73,7 @@ describe('top-level show command', () => {
   });
 
   it.each([
-    ['expected', 'demo'], ['check', '--change', 'demo'],
+    ['expected', 'demo'], ['check', 'demo'],
   ])('preserves damaged proposal diagnostics through %s %s in both formats', async (...args) => {
     await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
     const text = await runCLI(args, { cwd: testDir });

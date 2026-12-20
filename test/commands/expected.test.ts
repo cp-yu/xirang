@@ -54,7 +54,7 @@ it('omits metadata-only operations from Expected and review without losing a rea
   expect(JSON.parse(selected.stdout).data.objects).toMatchObject([{ operation: 'UNCHANGED' }, { operation: 'UNCHANGED' }]);
   expect(selected.stdout).not.toContain('private');
   await writeChangeDelta(root, 'demo', { 'elements/changed.md': header + '\n## MODIFIED Sections\n\n### Section: Behavior\nSHALL adapt.\n' });
-  const review = await runCLI(['show', 'demo', '--review', '--json'], { cwd: root });
+  const review = await runCLI(['show', 'demo', '--editor', '--json'], { cwd: root });
   expect(review.stdout).not.toContain('private');
   expect(JSON.parse(review.stdout).data.sources).toMatchObject([
     { path: 'elements/changed.md', entries: [{ entity: 'section', identity: 'item#Behavior', operation: 'MODIFIED' }] },

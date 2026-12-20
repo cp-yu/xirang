@@ -113,7 +113,7 @@ describe('Expected Model text writeback', () => {
 
   it('pipes the review projection through the CLI and rejects invalid bytes without replacing the saved result', async () => {
     const cli = fileURLToPath(new URL('../../bin/xirang.js', import.meta.url));
-    const review = spawnSync(process.execPath, [cli, 'show', 'demo', '--review', '--json'],
+    const review = spawnSync(process.execPath, [cli, 'show', 'demo', '--editor', '--json'],
       { cwd: root, encoding: 'utf8', timeout: 15000 });
     expect(review).toMatchObject({ status: 0, stderr: '' });
     const projection = JSON.parse(review.stdout).data.sources.find((item: { after?: string }) => item.after?.includes('planned text'));
@@ -196,7 +196,7 @@ describe('Expected Model text writeback', () => {
       '  - Contract: `item` / Section "Context"',
       '  - Verify: The context rule remains observable.', '',
     ].join('\n'));
-    const validation = await runCLI(['check', '--change', 'demo', '--json'], { cwd: root });
+    const validation = await runCLI(['check', 'demo', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(0);
     expect(JSON.parse(validation.stdout).diagnostics).toEqual([
       expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ file: 'tasks.md' }), identity: 'item#Existing' }),
@@ -220,7 +220,7 @@ describe('Expected Model text writeback', () => {
       } },
       baseline: { modelState: 'present', objects: {} },
     }));
-    const validation = await runCLI(['check', '--change', 'demo', '--json'], { cwd: root });
+    const validation = await runCLI(['check', 'demo', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(0);
     expect(JSON.parse(validation.stdout).data.checks.records).toBe('ok');
     target.declaration.definition = 'Unauthorised definition.';

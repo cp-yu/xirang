@@ -242,8 +242,8 @@ describe('Record and current Semantic Model workflows', () => {
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code, scope: expect.objectContaining({ kind: 'current' }) }));
       expect(result.data?.reviewDigest).toBeUndefined();
       expect((await run(root, ['candidate', 'promote', '--digest', reviewDigest, '--json'], 1)).diagnostics[0].code).toBe(code);
-      const changeResult = await validateArchitectureCommand(root, { change: name });
-      expect(changeResult.errors).toContainEqual(expect.objectContaining({ code }));
+      const changeResult = await run(root, ['check', name, '--json'], 1);
+      expect(changeResult.diagnostics).toContainEqual(expect.objectContaining({ code }));
       expect((await run(root, ['record', 'create', 'new.md', '--from', payload, '--json'], 1)).diagnostics[0]).toMatchObject({
         code: 'MODEL_INVALID', message: expect.stringContaining(code),
       });
@@ -263,7 +263,7 @@ describe('Record and current Semantic Model workflows', () => {
     for (const args of [
       ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
       ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
-      ['arch', 'snapshot'], ['arch', 'plan-remove', 'root'],
+      ['arch', 'plan-remove', 'root'],
       ['arch', 'check'],
       ['candidate', 'init', '--current', '--json'],
     ]) {
@@ -350,7 +350,6 @@ describe('Record and current Semantic Model workflows', () => {
       { code: 'MODEL_EMPTY', level: 'info', scope: { kind: 'model', ref: 'current' } },
     ] });
     expect(await run(root, ['arch', 'outline', '--json'])).toMatchObject({ elements: [], counts: { elements: 0 } });
-    expect(await run(root, ['arch', 'snapshot', '--json'])).toMatchObject({ elements: [] });
     expect(await run(root, ['arch', 'check', '--json'])).toMatchObject({ valid: true });
     for (const args of [['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found']]) {
       expect((await run(root, ['arch', ...args, '--json'], 1)).diagnostics[0]).toMatchObject({ code: 'ELEMENT_UNKNOWN', scope: { ref: 'not-found' } });
@@ -387,7 +386,7 @@ describe('Record and current Semantic Model workflows', () => {
       'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
       [`elements/${id}.md`]: added(elementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content })),
     });
-    await run(root, ['check', '--change', name, '--preview', '--json']);
+    await run(root, ['check', name, '--json']);
     const status = await run(root, ['status', name, '--files', '--json']);
     expect(status).toMatchObject({ records: [{ filename }] });
     const placeholder = path.join(current, 'relationships', '.gitkeep');
@@ -406,7 +405,7 @@ describe('Record and current Semantic Model workflows', () => {
     expect(await run(root, ['status', name, '--json'])).toMatchObject({
       records: [{ filename }],
     });
-    expect((await validateArchitectureCommand(root, { change: name })).errors).toContainEqual(expect.objectContaining({ code: 'PROJECT_ROOT_DUPLICATE' }));
+    expect((await run(root, ['check', name, '--json'], 1)).diagnostics).toContainEqual(expect.objectContaining({ code: 'PROJECT_ROOT_DUPLICATE' }));
     await fs.rm(competingRoot);
     await expect(fs.access(current)).rejects.toMatchObject({ code: 'ENOENT' });
     const git = (...args: string[]) => {
@@ -487,13 +486,13 @@ describe('Record and current Semantic Model workflows', () => {
     const original = parseDesignRecord(legacy).baseline;
     expect(original.reached).toBeUndefined();
     expect({ modelState: rebased.modelState, objects: rebased.objects }).toEqual(original);
-    await run(root, ['check', '--change', 'compat', '--json']);
+    await run(root, ['check', 'compat', '--json']);
     await fs.writeFile(kindPath, kind.replace('required', 'optional'));
     expect(await run(root, ['record', 'status', filename, '--json'])).toMatchObject({
       filename, drift: 'relevant', blocking: true,
       changed: { related: [{ entity: 'element-kind', identity: 'capability', how: 'modified', fields: ['contract'] }] },
     });
-    const conflict = await run(root, ['check', '--change', 'compat', '--json'], 1);
+    const conflict = await run(root, ['check', 'compat', '--json'], 1);
     expect(conflict.diagnostics).toMatchObject([{ code: 'RECORD_STRUCTURE_MISMATCH', message: expect.stringContaining('capability.contract:') }]);
   });
 
@@ -530,7 +529,7 @@ describe('Record and current Semantic Model workflows', () => {
     await fs.writeFile(current, baseline);
     const { records: _records, ...artifactsOnly } = before;
     expect(await run(root, ['status', 'root-change', '--no-quality', '--no-records', '--json'])).toEqual(artifactsOnly);
-    await run(root, ['check', '--change', 'root-change', '--json']);
+    await run(root, ['check', 'root-change', '--json']);
   });
 
   it('transfers both bound Records, archives at the original Exchange and merges a separate delivery commit', async () => {

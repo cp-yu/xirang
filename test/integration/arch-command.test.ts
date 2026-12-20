@@ -270,10 +270,11 @@ describe('arch commands', () => {
     await fs.writeFile(path.join(changeDir, 'payment.next.md'),
       '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ntitle: Next\ndefinition: Runs next work\n---\n');
 
-    const result = await validateArchitectureCommand(root, { change: 'add-next' });
+    const result = await runCLI(['check', 'add-next', '--json'], { cwd: root });
 
-    expect(result.success).toBe(true);
-    expect(result.warnings).toContainEqual(expect.objectContaining({
+    expect(result.exitCode, result.stdout).toBe(0);
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
+      level: 'warning', source: 'current',
       code: 'UNIT_PARTITION_MISMATCH',
       identity: 'invokes',
     }));
@@ -287,9 +288,10 @@ describe('arch commands', () => {
       '---\noperation: ADDED\nentity: element-declaration\nidentity: payment.next\nkind: operation\nparent: payments\ntitle: Next\ndefinition: Runs next work\n---\n');
     const before = await readModelTree(modelRoot(root));
 
-    const result = await validateArchitectureCommand(root, { change: 'add-next' });
+    const result = await runCLI(['check', 'add-next', '--json'], { cwd: root });
 
-    expect(result.success, JSON.stringify(result)).toBe(true);
+    expect(result.exitCode, result.stdout).toBe(0);
+    expect(JSON.parse(result.stdout).data.checks.target).toBe('ok');
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 

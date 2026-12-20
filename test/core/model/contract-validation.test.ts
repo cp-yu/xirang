@@ -179,7 +179,7 @@ describe('Contract validation and source locations', () => {
 
   it('projects only the Contract policy in query and metamodel output', async () => {
     const project = await createProject();
-    const outline = await runCLI(['arch', 'outline', '--metamodel', '--format', 'json'], { cwd: project });
+    const outline = await runCLI(['arch', 'outline', '--metamodel', '--json'], { cwd: project });
     const query = await runCLI(['arch', 'query', 'inventory', '--json'], { cwd: project });
     const text = await runCLI(['arch', 'query', 'inventory'], { cwd: project });
     for (const result of [outline, query, text]) {

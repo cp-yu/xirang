@@ -106,15 +106,16 @@ describe('xirang CLI e2e basics', () => {
 
   it('keeps status --json free of spinner output', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['status', '--change', 'c1', '--json'], { cwd: projectDir });
+    const result = await runCLI(['status', 'c1', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(result);
   });
 
-  it('returns an error for unknown items in the fixture', async () => {
+  it('reports an unknown active Change in the fixture', async () => {
     const projectDir = await prepareFixture('tmp-init');
     const result = await runCLI(['check', 'does-not-exist'], { cwd: projectDir });
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Unknown check target `does-not-exist`.");
+    expect(result.stderr).toContain('CHANGE_UNKNOWN');
+    expect(result.stderr).toContain('does-not-exist');
   });
 
   describe('setup command non-interactive options', () => {

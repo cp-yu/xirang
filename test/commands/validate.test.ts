@@ -143,7 +143,7 @@ describe('top-level check command', () => {
     const dir = path.join(changesDir, 'c1');
     const taskFile = path.join(dir, 'tasks.md');
     const run = (...args: string[]) => runCLI([...args, '--json'], { cwd: testDir });
-    const status = async () => JSON.parse((await run('status', '--change', 'c1')).stdout).data;
+    const status = async () => JSON.parse((await run('status', 'c1')).stdout).data;
     await fs.writeFile(path.join(dir, 'design.md'), '# Design');
     await fs.writeFile(path.join(dir, '.xirang.yaml'), 'formation: implementation-first\n');
     const corrections = '## Required Corrections\n- [ ] R1: Restore import\n- [-] R2: Remove export\n  - Skip: User withdrew export.\n';
@@ -240,13 +240,13 @@ describe('top-level check command', () => {
     await fs.writeFile(path.join(dir, 'design.md'), '# Design');
     await fs.writeFile(file, tasks);
     expect(await query('check', 'c1', '--json')).toMatchObject({ exitCode: 0, stderr: '' });
-    const status = async () => JSON.parse((await query('status', '--change', 'c1', '--json')).stdout).data;
+    const status = async () => JSON.parse((await query('status', 'c1', '--json')).stdout).data;
     expect(await status()).toMatchObject({
       formation: { status: 'ready' }, blockers: [],
       implementation: { status: 'in-progress', goals: { total: 3, done: 3, skipped: 0, pending: 0, pendingIds: [] },
         corrections: { total: 2, done: 0, skipped: 1, pending: 1, pendingIds: ['R1'] } },
     });
-    const text = await query('status', '--change', 'c1');
+    const text = await query('status', 'c1');
     expect(text.stdout).toMatch(/corrections:.*\bR1\b/);
     expect(text.stdout).not.toMatch(/Deliver alpha|Fix the import/);
     expect(reviewTaskIssues(tasks, { earlyGoals: ['G1'] })).toEqual([]);
@@ -310,7 +310,7 @@ describe('top-level check command', () => {
       expect(issue.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
       if (bytes.length) expect(issue.scope.line).toBe(2);
       expect(issue.repair).not.toHaveProperty('fragment');
-      for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
+      for (const args of [['status', 'c1', '--no-quality'], ['list']]) {
         const result = await runCLI([...args, '--json'], { cwd: testDir });
         const { data, diagnostics } = JSON.parse(result.stdout);
         if (args[0] === 'status') {
@@ -333,7 +333,7 @@ describe('top-level check command', () => {
     const [issue] = JSON.parse(validation.stdout).diagnostics;
     expect(issue).toMatchObject({ scope: { line: 6 }, repair: { templatePath: expect.stringContaining('tasks.md'), agentPrompt: expect.any(String) } });
     expect(validateTaskStructure(await fs.readFile(issue.repair.templatePath, 'utf8')).valid).toBe(true);
-    for (const args of [['status', '--change', 'c1', '--no-quality'], ['list']]) {
+    for (const args of [['status', 'c1', '--no-quality'], ['list']]) {
       const result = await runCLI([...args, '--json'], { cwd: testDir });
       expect(result.stdout).not.toContain('Correct the draft');
       const { data, diagnostics } = JSON.parse(result.stdout);
