@@ -107,3 +107,11 @@
   - Contract: `propose-workflow` / Section "影响分析与目标编译"
   - Contract: `snack-workflow` / Section "Snack 执行一次自检"
   - Verify: 对照 Acceptance Criteria 4、6：指导、文档、README、生成副本、Neovim 集成与命令补全中检索不到旧写法；`node bin/xirang.js update --force` 后没有生成差异；changeset 逐项列出新旧对照；`node bin/xirang.js check cli-command-option-names` 通过。
+
+## Required Corrections
+
+- [x] R1: 完整模型校验区分省略可选 Contract 和显式写出无 Section 的 Contract，不重复报告必需 Contract 缺失。
+- [x] R2: 单查结论只受所选 Change 和必要来源影响，保留批量发现失败与可确定统计。
+- [x] R3: 授权重置全局配置时不再建议修复将被替换的旧配置，保留普通读取诊断与无变化时不写的行为。
+- [x] R4: Fish 按实际命令路径补全，允许全局选项在命令或子命令前出现。
+- [x] R5: Bash 正确区分 Readline 拆开的等号选项值与委派位置参数。

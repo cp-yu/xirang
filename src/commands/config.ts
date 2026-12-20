@@ -305,7 +305,7 @@ export function registerConfigCommand(program: Command): void {
         }
       }
 
-      const current = readGlobalConfigFile();
+      const current = readGlobalConfigFile({ reset: true });
       if (!current.valid || (current.raw !== undefined && !isDeepStrictEqual(current.raw, DEFAULT_CONFIG))) {
         saveGlobalConfig({ ...DEFAULT_CONFIG });
       }

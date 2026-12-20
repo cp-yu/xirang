@@ -3,22 +3,27 @@
  * These are Fish-specific helper functions that never change.
  */
 
-export const FISH_STATIC_HELPERS = `# Match only the command path, not identically named arguments or nested commands.
+export const FISH_STATIC_HELPERS = `# Global switches do not occupy command or argument positions.
+function __fish_xirang_tokens
+    string match -v -- --no-color (commandline -opc)
+end
+
+# Match only the command path, not identically named arguments or nested commands.
 function __fish_xirang_using_subcommand
-    set -l cmd (commandline -opc)
+    set -l cmd (__fish_xirang_tokens)
     test "$cmd[2]" = "$argv[1]"; or return 1
     test (count $argv) -eq 1; or test "$cmd[3]" = "$argv[2]"
 end
 
 function __fish_xirang_positional_count
     set -l expected $argv[-1]
-    set -l tokens (commandline -opc)
+    set -l tokens (__fish_xirang_tokens)
     argparse -i $argv[1..-2] -- $tokens[4..-1] 2>/dev/null; or return 1
     test (count $argv) -eq $expected
 end
 
 function __fish_xirang_no_subcommand
-    set -l cmd (commandline -opc)
+    set -l cmd (__fish_xirang_tokens)
     test (count $cmd) -eq 1
 end`;
 

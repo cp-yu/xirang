@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -22,6 +23,35 @@ describe('real completion installer output', () => {
     expect(result.stdout).not.toMatch(/-a '(view|export|snapshot|workspace|review-check|opt-check)'/);
     expect(result.stdout).toMatch(/-a 'assign'/);
     expect(result.stdout).toMatch(/-a 'changed-files'/);
+  });
+
+  it.for(['bash', 'fish'])('routes %s completion by command and argument rather than fixed word offsets', async (shell, context) => {
+    if (spawnSync(shell, ['--version']).status !== 0) return context.skip();
+    const generated = await runCLI(['completion', 'generate', shell]);
+    expect(generated.exitCode).toBe(0);
+    // Without bash-completion, Readline emits a separate word for the equals sign.
+    const probe = shell === 'bash' ? `
+      COMP_WORDS=(xirang quality assign demo --project-root = /tmp r)
+      COMP_CWORD=7
+      _xirang_completion
+      echo "\${COMPREPLY[*]}"
+      COMP_WORDS=(xirang --no-color quality --no-color assign --project-root /tmp demo o)
+      COMP_CWORD=8
+      _xirang_completion
+      echo "\${COMPREPLY[*]}"
+    ` : `
+      complete -C 'xirang --no-color quality --no-color assign demo r'
+      complete -C 'xirang quality assign --project-root=/tmp demo o'
+      complete -C 'xirang --no-color arch check --'
+    `;
+    const script = path.join(home, `probe.${shell}`);
+    await fs.writeFile(script, generated.stdout + '\n' + probe);
+    const result = spawnSync(shell, shell === 'bash' ? ['--noprofile', '--norc', script] : ['--no-config', script], {
+      cwd: home, encoding: 'utf8', env: { ...process.env, HOME: home, BASH_ENV: '' },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const words = result.stdout.trim().split(/\r?\n/).map(line => line.split('\t')[0]);
+    expect(words).toEqual(shell === 'bash' ? ['review', 'opt'] : ['review', 'opt', '--json']);
   });
 
   it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async shell => {

@@ -6,7 +6,7 @@ import { IDENTITY_PATTERN } from '../core/model/types.js';
 import { readCurrentBaseline } from '../core/model/current-model.js';
 import { isUnreadableUnit } from '../core/model/parser.js';
 
-export async function getActiveChangeIds(root: string = process.cwd(), onFailure?: (error: unknown, directory: string) => void): Promise<string[]> {
+export async function getActiveChangeIds(root: string = process.cwd(), onFailure?: (error: unknown, directory: string, change?: string) => void): Promise<string[]> {
   const changesPath = path.join(root, XIRANG_DIR_NAME, 'changes');
   try {
     assertChangesRoot(changesPath);
@@ -18,7 +18,7 @@ export async function getActiveChangeIds(root: string = process.cwd(), onFailure
       try {
         if ((await fs.lstat(proposalPath)).isFile()) result.push(entry.name);
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') onFailure?.(error, path.dirname(proposalPath));
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') onFailure?.(error, path.dirname(proposalPath), entry.name);
       }
     }
     return result.sort();

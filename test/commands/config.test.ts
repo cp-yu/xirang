@@ -910,6 +910,19 @@ describe('config command integration', () => {
     }
   });
 
+  it.each(['{', '{"featureFlags":42}', '{"profile":"legacy"}'])(
+    'does not prescribe repairs for replaced global configuration: %s', async previous => {
+      const file = path.join(tempDir, 'xirang', 'config.json');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, previous);
+      const read = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
+      expect(JSON.parse(read.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'GLOBAL_CONFIG_WARNING' }));
+      const reset = await runCLI(['config', 'reset', '--yes', '--json'], { cwd: tempDir });
+      expect(JSON.parse(reset.stdout)).toEqual({ success: true });
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ featureFlags: {} });
+    },
+  );
+
   it('requires reset confirmation without prompting non-interactively and avoids no-op writes', async () => {
     const file = path.join(tempDir, 'xirang', 'config.json');
     const cwd = { cwd: tempDir };

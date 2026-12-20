@@ -70,16 +70,22 @@ interface BulkItemResult {
 }
 
 async function discoverChanges(root: string) {
-  let failed = false;
-  const ids = await getActiveChangeIds(root, (error, directory) => {
-    failed = true;
-    const file = path.relative(root, directory).split(path.sep).join('/');
+  const failures: { error: unknown; file: string; change?: string }[] = [];
+  const ids = await getActiveChangeIds(root, (error, directory, change) => {
+    failures.push({ error, file: path.relative(root, directory).split(path.sep).join('/'), change });
+  });
+  return { ids, failures };
+}
+
+function reportDiscoveryFailures({ failures }: Awaited<ReturnType<typeof discoverChanges>>, selected?: string): boolean {
+  const relevant = failures.filter(({ change }) => !selected || !change || change === selected);
+  for (const { error, file } of relevant) {
     reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED',
       message: `Cannot discover active Changes at ${cliLiteral(file)} (${cliLiteral(describeError(error))}).`,
       scope: { kind: 'directory', ref: file, file },
       suggestion: 'Check access to the Change directories and their `proposal.md` files.' });
-  });
-  return { ids, failed };
+  }
+  return relevant.length > 0;
 }
 
 function reportIssues(type: ItemType, id: string, issues: readonly ValidationIssue[], json: boolean): void {
@@ -117,13 +123,15 @@ export class ValidateCommand {
       changeName = choice.change;
     }
 
+    if (reportDiscoveryFailures(discovery, changeName)) {
+      setExitCode(1);
+      return;
+    }
     if (!discovery.ids.includes(changeName)) {
-      if (!discovery.failed) {
-        const suggestions = nearestMatches(changeName, discovery.ids);
-        reportDiagnostic({ code: 'CHANGE_UNKNOWN', type: 'change', id: changeName,
-          message: `Unknown active Change ${cliLiteral(changeName)}.`, candidates: discovery.ids,
-          suggestion: suggestions.length ? 'Did you mean: ' + suggestions.map(cliLiteral).join(', ') + '?' : undefined });
-      }
+      const suggestions = nearestMatches(changeName, discovery.ids);
+      reportDiagnostic({ code: 'CHANGE_UNKNOWN', type: 'change', id: changeName,
+        message: `Unknown active Change ${cliLiteral(changeName)}.`, candidates: discovery.ids,
+        suggestion: suggestions.length ? 'Did you mean: ' + suggestions.map(cliLiteral).join(', ') + '?' : undefined });
       setExitCode(1);
       return;
     }
@@ -132,7 +140,7 @@ export class ValidateCommand {
     const valid = report.valid && (!opts.strict || report.summary.warnings === 0);
     reportIssues('change', changeName, report.issues, opts.json);
     if (opts.json) resultData({ change: changeName, valid, checks });
-    setExitCode(valid && !discovery.failed ? 0 : 1);
+    setExitCode(valid ? 0 : 1);
   }
 
   private async validateChange(
@@ -234,6 +242,7 @@ export class ValidateCommand {
     includeModel: boolean,
     opts: CheckOptions,
   ): Promise<void> {
+    const discoveryFailed = reportDiscoveryFailures(discovery);
     const spinner = opts.interactive ? ora('Checking…').start() : undefined;
     const results: BulkItemResult[] = [];
     try {
@@ -269,7 +278,7 @@ export class ValidateCommand {
     const total = results.length;
     const failed = results.filter(result => !result.valid).length;
     if (opts.json) resultData({ total, passed: total - failed, failed });
-    setExitCode(failed || discovery.failed ? 1 : 0);
+    setExitCode(failed || discoveryFailed ? 1 : 0);
   }
 }
 

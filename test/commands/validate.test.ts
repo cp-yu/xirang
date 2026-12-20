@@ -868,6 +868,29 @@ describe('top-level check command', () => {
         scope: expect.objectContaining({ kind: 'model', ref: 'current', file: path.posix.join('relationships', 'uses.yaml') }) })] });
   });
 
+  it('distinguishes an omitted optional Contract from a Contract heading without Sections', async () => {
+    const file = path.join(elementsDir, 'empty.md');
+    const arch = () => runCLI(['arch', 'check', '--json'], { cwd: testDir });
+    await fs.writeFile(file, elementUnit({ identity: 'empty' }));
+    expect((await arch()).exitCode).toBe(0);
+
+    const authored = elementUnit({ identity: 'empty', sections: '## Contract' });
+    await fs.writeFile(file, authored);
+    const all = await runCLI(['check', '--all', '--json'], { cwd: testDir });
+    expect(JSON.parse(all.stdout).data).toEqual({ total: 3, passed: 2, failed: 1 });
+    for (const result of [await arch(), all]) {
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
+        code: 'ELEMENT_CONTRACT_MISSING', identity: 'empty',
+        scope: { file: 'elements/empty.md', line: authored.split('\n').indexOf('## Contract') + 1 },
+      }]);
+    }
+    await fs.writeFile(path.join(elementsDir, '..', 'metamodel', 'required.md'),
+      '---\nentity: element-kind\nidentity: required\ncontract: required\n---\n');
+    await fs.writeFile(file, elementUnit({ identity: 'empty', kind: 'required', sections: '## Contract' }));
+    expect(JSON.parse((await arch()).stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_CONTRACT_MISSING' }]);
+  });
+
   it('counts only the model as failed when an unchanged current Section is empty', async () => {
     await fs.writeFile(path.join(elementsDir, 'alpha.id.md'), elementUnit({
       identity: 'alpha.id', title: 'Alpha', definition: 'Alpha summary', sections: emptyAlphaSection(ALPHA_CONTRACT),
@@ -924,6 +947,11 @@ describe('top-level check command', () => {
       const changes = await runCLI(['check', '--changes', '--json'], { cwd: testDir });
       const all = await runCLI(['check', '--all', '--json'], { cwd: testDir });
       const missing = await runCLI(['check', 'blocked', '--json'], { cwd: testDir });
+      const single = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
+      expect(single.exitCode, single.stdout).toBe(0);
+      expect(JSON.parse(single.stdout)).toEqual({ success: true, data: { change: 'c1', valid: true, checks: CHANGE_CHECKS_OK } });
+      const unknown = await runCLI(['check', 'absent', '--json'], { cwd: testDir });
+      expect(JSON.parse(unknown.stdout).diagnostics).toMatchObject([{ code: 'CHANGE_UNKNOWN' }]);
       for (const [result, total] of [[changes, 2], [all, 3]] as const) {
         expect(result.exitCode).toBe(1);
         expect(JSON.parse(result.stdout)).toMatchObject({ success: false, data: { total, passed: total, failed: 0 },

@@ -6,6 +6,108 @@
   },
   "schemaVersion": 8,
   "changeId": "cli-command-option-names",
-  "reviews": [],
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "cli-command-option-names",
+        "changeInstanceId": "cd1a738b-3493-4cff-b1dc-689e79073269",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "b0657802ba53f74a70e47de872fd250b4ef7857f",
+          "branchName": "cli-command-option-names",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "7d36bd45f1c5c42febd8a9e4b4949fdd0cc8441d",
+        "role": "review",
+        "assignment": {
+          "evidence": [
+            {
+              "path": "evidence-7d36bd45f/observations.md",
+              "commit": "7d36bd45f1c5c42febd8a9e4b4949fdd0cc8441d",
+              "description": "本地回归、旧委派兼容性、完整目标模型、真实 shell 和 Neovim 证据，原始输出及探针同目录。"
+            }
+          ],
+          "gaps": [
+            "无 pwsh，仅验证 PowerShell 脚本生成和安装；未运行 Windows 专用测试或 CI。"
+          ],
+          "reviewKind": "full",
+          "scope": "change"
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "命令与选项命名规则",
+            "completeness": "`docs/cli-conventions.md:3–16` 把六条规则纳入日常 CLI 约定，另写明名称应说明作用；覆盖 G1 和 `design.md` 验收 1。",
+            "correctness": "命令、动作词、选项语义、等价写法、冗余选项和布尔开关的规则均给出清楚边界。显式保留 `arch outline --format text` 是 Record 对规则 4 的具体裁决，不应据规则 5 擅自删掉。",
+            "coherence": "逐条与 Decision Record `naming-rules`、`naming-rule-4` 以及 `cli` /「统一结果与诊断通道」核对，未发现实质偏差。",
+            "risk": "新规则本身不改变配置或持久化；旧命令不设别名的影响属于明确授权的破坏性变更。",
+            "evidence": "规则正文、Record 与 changeset 对照；分支 CLI 实测 `arch outline --format json --json` 拒绝而 `--json` 可单独使用。",
+            "recommendation": "此目标可接受。"
+          },
+          {
+            "target": "校验入口按对象分工",
+            "completeness": "注册层完成对象分工、旧选项移除与 `--all` 当前模型计数，Change 继续复用编译、Record、任务校验；但迁移没有覆盖旧入口的一项 Contract 结构检查，并改变显式单查在无关目录不可读时的结果。",
+            "correctness": "〔G2-1，阻塞〕显式写了 `## Contract` 却没有任何 Section 的 optional Kind Element，旧 `check --contracts` 会拒绝；新 `arch check --json` 与 `check --all --json` 均退出 0。`src/core/model/parser.ts:98–126,181–195,371–375` 不再保留是否写了 Contract 的证据；`src/core/model/validator.ts:289–303` 仅查 required Kind 的缺失，`src/core/validation/current-model.ts:14–23` 仅遍历已存在的 Section。省略可选 Contract 仍正确通过；增加一个空 Section 则两入口均诊断 `SECTION_EMPTY` 并定位，`--changes` 对未触及该旧 Section 的 Change 仍通过。〔G2-2〕只把另一个 Change 目录设为不可读，合法的 `check demo --json` 即退出 1，外层 `success:false`、`data.valid:true`，且诊断归属无关目录。`src/commands/validate.ts:72–82,101–104,120–135` 把批量发现的错误直接带入显式单查并决定退出码；实际所选 Change 的各检查仍正常，批量的 1/1/0 统计和整体失败也正确。旧单查不会因该兄弟目录的 `lstat` 失败而失败（基线 `src/commands/validate.ts:161–206` 与 `src/utils/item-discovery.ts:9–30`）。",
+            "coherence": "G2-1 违背 `proposal.md`「校验入口按对象分工」、`tasks.md` G2 的「由 `arch check` 覆盖」和 `arch-validate` /「Business Logic」的「适用契约及其结构」。若只把「适用」读成 required Kind 与已解析出的 Section，目标文字未明确列出仅有标题的 optional Contract；但 `element-kind` /「Element Kind 声明」允许的是省略，基线测试也明确区分两种输入，获准的损失仅是不能单查某个 Contract，不包括不再检查已撰写的 Contract。G2-2 涉及 `validation-commands` /「选择与输出」和「Edge Cases and Exception Handling」：单个活动 Change 是选定对象，发现范围不完整的计数规则适用于批量，不应由无关兄弟目录否决单查；若认为单查也需完整发现，则失败结论及其 `data.valid` 含义还需在目标中明确，当前两层结果不足以自解释。",
+            "risk": "G2-1 会给不合规模型错误的通过结论，用户失去已退役入口提供的检查。G2-2 会让权限受限、处于同步中或含不可访问兄弟目录的工作区阻塞对已知 Change 的 Propose/Apply 检查，并让按 `data.valid` 与按退出码消费结果的脚本产生分歧。",
+            "evidence": "隔离实测 `validation-boundaries.txt`。基线 `test/commands/validate.test.ts:581–592` 曾断言显式无 Section 的 Contract 失败；本次测试 `test/commands/validate.test.ts:871–911` 能检出空 Section 或断链漏报，但对空 Contract 标记无区分。第 914–937 行锁定批量与选中不可读目录的结果，却未测试所选 Change 可读而其兄弟目录不可读。当前真实 Change 严格检查四项均为 ok，当前仓库模型 `arch check` 通过，不能覆盖上述边界。",
+            "recommendation": "交付前补回已撰写但无 Section 的 Contract 结构校验，保留可选 Contract 可省略及 Change 对未改旧正文的边界；将显式单查的判定限于所选对象及必要来源，保留批量发现失败规则。为两种回归补行为测试。"
+          },
+          {
+            "target": "委派命令归入 `quality`",
+            "completeness": "`quality assign/open/import/skip-opt/changed-files` 覆盖原委派主链；原 `workspace` 命令注册及实现删除。基线及状态仍在原组，`.quality.json` 与 Exchange 上下文未新增迁移。",
+            "correctness": "`src/commands/quality.ts:57–149` 从 stdin 读创建输入，核对绝对原始根，按既有上下文打开及导入。`src/core/quality/assignments.ts:139–178,217–228` 保留基线、身份、角色相关检出约束，非 Opt 不能接续；`src/core/quality/import.ts:12–51` 以保存角色选交付 schema，同一交付重入保持不变，跳过保留 `not-performed`。",
+            "coherence": "符合 `design.md` 第 2、6 节、`assignment-commands` /「Business Logic」、`quality-cli-gate` /「Business Logic」。生成的 Reviewer、Optimizer 在各自入口检查返回角色后才使用检出（`.pi/agents/xirang-reviewer.md:21–25`、`.pi/agents/xirang-optimizer.md:20–24`），与取消按角色选命令相配套。",
+            "risk": "操作命令的调用名有计划地失效；旧上下文不会因本次命令改名丢失。新命令的补全边界另列于模型同步，不影响执行语义。",
+            "evidence": "我用 `quality open` 打开本委派并核对角色、同一 HEAD、基线及身份；审阅同提交所列 `compat.py`、`compat.txt`，其中旧 CLI 创建两类委派后，新 CLI 打开、导入两次，逐字节比对上下文并比较两版状态，覆盖直接检出的兼容链。`test/commands/quality.test.ts:101–161` 检查退役写法、错误输入不动基线及持久化值。未独立重复 Windows 委派路径。",
+            "recommendation": "委派机制本身可接受。"
+          },
+          {
+            "target": "名称说明作用",
+            "completeness": "对象级计数、编辑器投影、五个可选输出、Candidate 起点和位置 Change 参数均已接线；`record bind` 和 `arch plan-remove` 保留上下文选项。",
+            "correctness": "`src/commands/expected.ts:205–229` 在可编译索引上从同一对象集合计数，`src/core/change-diff-renderer.ts:84–148` 聚合 Section 到宿主，不在详情投影加索引计数。`src/commands/show.ts:28–39,62–83` 的编辑器专用入口要求 JSON，且仍走相同编译。`src/commands/artifact-workflow.ts:72–103,148–158,239–252`、`src/commands/candidate.ts:24–35,83–116`、`src/commands/record.ts:246–263` 中新选项控制原投影，Candidate 恰选一种来源。",
+            "coherence": "符合 `design.md` 验收 2、3 与 `expected-command` /「Business Logic」、`show-command` /「Business Logic」等相关目标。`candidate init --from current` 仍是合法路径语法，不是为旧的起点类型保留兼容；changeset 明示其新含义。`expected` 在编译失败时不回传部分改动，属于已确认的能力移除。",
+            "risk": "更新 CLI 但继续使用旧 Neovim 客户端会触发旧选项错误，迁移说明要求同时更新。保留入口不写模型；正常投影数据形状没有因改名发生额外变化。",
+            "evidence": "独立实测 `.delta-noop` 返回计数全零和空列表，`status demo --files` 返回文件集合，旧 `--preview` 被拒绝；`test/commands/expected.test.ts:151–178` 覆盖三类对象及文本/JSON，Candidate/Record 测试核对可选输出。Neovim 实际调用在 `integrations/nvim/lua/xirang/review.lua:308–324`，同提交 `nvim.txt` 加上编辑器与 CLI 回写集成测试覆盖刷新、对照和微调；平台专用 Windows 运行未复核。",
+            "recommendation": "此目标可接受，按 changeset 同步升级编辑器集成。"
+          },
+          {
+            "target": "删除残留",
+            "completeness": "`list --changes`、`config --scope`、`config reset --all`、`arch snapshot` 与 `setup --force` 去掉；`update --force` 保留，`setup --yes` 没有新增。展开的 outline 仍可请求原 snapshot 的内容。",
+            "correctness": "`src/commands/arch/index.ts:64–85` 明确只接受 text/markdown 格式，JSON 仍可独立选择。〔G5-1〕已授权的 `config reset --yes --json` 确实重置了配置，但无效旧文件会在成功响应附带 `GLOBAL_CONFIG_WARNING`，建议「写之前更正」及「保留无关设置」。原因是 `src/commands/config.ts:308–311` 为跳过无操作重写预读配置，复用 `src/core/global-config.ts:95–99,119–144` 普通读取的诊断与修正提示；提示在重置成功后已失效。过去确认后直接写默认值（基线 `src/commands/config.ts:281–322`）。在相同隔离配置上，不确认时没有写入；重置成功后再次运行保持静默。",
+            "coherence": "删除项符合 `proposal.md`「删除残留」、`design.md` 验收 2 和 `arch-outline` /「Business Logic」。G5-1 不符合 `config-command` /「Business Logic」的全量重置预期和 `cli` /「统一结果与诊断通道」要求诊断/下一步反映本次结果；特别是用户已明确选择恢复全部默认值，不应被指引按普通配置编辑保留旧设置。",
+            "risk": "旧脚本必须迁移，这是计划内。重置问题不是额外的数据丢失：全量重置符合已确认范围；风险是用户或 Agent 误以为仍须修复已经被替换的配置，尤其 reset 本来就是损坏配置的恢复入口。",
+            "evidence": "`independent-probes.txt` 记录隔离配置的未授权拒绝、授权重置的诊断和实际字节；`test/commands/config.test.ts:913–938` 覆盖确认、空/默认文件不写和值重置，但只检测良构输入，对无效或含退役键的旧文件成功后发错误方向诊断不会失败。`test/commands/arch-outline.test.ts` 与提交者打包输出覆盖新格式与命令移除；HEAD 中无 `src/commands/workspace.ts` 或 `src/commands/arch/snapshot.ts`（`git ls-tree HEAD --` 结果为空）。",
+            "recommendation": "保留授权检查与无操作保护，但让成功重置不再输出不适用的普通读取修正指导；用损坏配置与确实写入失败对照验证结果。"
+          },
+          {
+            "target": "指导用词（T17）",
+            "completeness": "按 Record 改用 Decision Record、decomposition guidance、skill 名称发现；两处位置兜底已删。CLI 采用 hook guidance 及 `EXTENSION_GUIDANCE_UNREADABLE`，语义模型中另交 T10 的历史术语未要求一并改名。",
+            "correctness": "生成的 `.pi/skills/xirang-apply-change/SKILL.md` 及 `xirang-common/SKILL.md` 用工作面的发现能力定位 skill，未要求猜目录。生成的 `.xirang/references/records/use.md` 阐明 Record 与分解指导的不同职责；`src/core/hooks/load.ts:44–60`、`src/core/hooks/manifest.ts:14–20,39–49` 和 `src/utils/diagnostic-registry.ts:109–112` 一致使用新码，原失败路径没有静默跳过。",
+            "coherence": "符合 `design.md` 第 3 节与 `tool-invocation-references` /「Business Logic」、`extension-mechanism` /「Edge Cases and Exception Handling」。工程意义的 method、提交指导和通用工具标记转换规则仍独立保留。",
+            "risk": "各受支持 Agent 工具必须正确登记和按名发现 skill；这是 Record 已确认的取舍，未逐工具实际启动验证，不能从文件生成成功推断全部工具可发现。",
+            "evidence": "依 reviewer.before 阅读生成面并对照 Contract；不用措辞测试。`git grep -nE '\\b(snapshotArchitecture|registerWorkspaceCommands|validationContractElementIds|validateElementContract|EXTENSION_KNOWLEDGE_UNREADABLE)\\b' HEAD -- src guidance .pi .xirang/references` 无命中；扩展行为用例 `test/integration/hooks-command.test.ts:148–169,342–360` 核对真实失败来源和新诊断。",
+            "recommendation": "此目标可接受；保留未逐工具验证发现行为的说明。"
+          },
+          {
+            "target": "模型同步",
+            "completeness": "目标对象与关系已按计划迁移：`assignment-commands` 取代 `workspace-commands` 并指向 `agent-exchange`，`arch-snapshot` 删除，`completion-introspect` 规定活动 Change 和角色候选值。文档、提示词、受管 Git 扩展、Neovim 和 changeset 已同步；Shell 实际交互仍有两个可复现缺口。",
+            "correctness": "〔G7-1〕Fish 对合法前置选项会停止补全：`xirang arch <TAB>` 提示子命令，`xirang --no-color arch <TAB>` 无子命令；`xirang quality assign demo <TAB>` 提示 `opt/review`，在组与子命令之间加 `--no-color` 后无角色候选。`src/core/completions/templates/fish-templates.ts:6–17` 固定第 2/3 个词匹配且固定从第 4 个词计参，`src/core/completions/generators/fish-generator.ts:61–91` 依赖该匹配和固定长度。基线 Fish 在命令词集合中查找，不因前置选项漏掉已有 `arch` 路径；不能为修这个缺口恢复把位置值误识别为子命令。〔G7-2〕无 bash-completion 的真实 Bash 中 `quality assign demo --project-root=/tmp r<TAB>`（路径前置也一样）不补 `review`；`--project-root /tmp` 正常。Readline 传出三个词 `--project-root`、`=`、`/tmp`；`src/core/completions/generators/bash-generator.ts:37–53,147–165` 只跳过紧随的 `=`，把 `/tmp` 当位置参数，超出位置数后返回。两处影响补全，不影响命令本身。",
+            "coherence": "两个缺口涉及 `proposal.md` Impact「命令补全与文档」、`tasks.md` G7、`completion-introspect` /「positionalType 通过集中式 Map 注入」和 `completion-command` /「脚本与动态建议」「检测与安装的可验证性」；`docs/cli.md:62–69` 明确保留全局选项。生成指导方面，Propose 发稿前先校验再读索引，draft 仅先处理 `delta` 与 `target`，与 `post-propose-validation` /「收尾确定性校验门禁」及 `propose-workflow` /「影响分析与目标编译」相符（`.xirang/references/propose/drafting.md:39–47`、`closing.md:16–20`）。",
+            "risk": "受影响的是使用前置全局/组选项的 Fish 用户，以及使用等号选项的 Bash 用户；后者是新委派迁移时可用的参数形式。直接输入完整参数不受影响。PowerShell 仅验证生成、安装及静态参数，未取得真实会话证据；未运行归档、CI 或 Windows 专用用例。",
+            "evidence": "`independent-probes.txt` 的真实 Fish `complete -C` 与 `bash-pty.txt` 的真实 Tab、`COMP_WORDS` 捕获区分正反输入。`test/core/completions/introspect-regression.test.ts:12–47` 和 `test/integration/completion-output.test.ts:18–49` 证明元数据和安装内容，不会检出这些交互退化；提供的 `bash-probe` 手填 `COMP_WORDS` 把等号值作为整词，不能替代 Readline。独立读取 39 个目标索引对象，当前 Change 严格检查通过；隔离副本 `update --force --json` 退出 0，58 个已跟踪工作面文件前后哈希相同；提交者的目标物化探针通过 `arch check`，不等于验证了归档流程。以 `git grep -nEi` 对 `workspace (review-check|opt-check|changed-files)|arch snapshot|arch check --change|check (--change[ =]|--contracts|--type|--preview)|status --change|show .*--review|--details|--from-path|list --changes|config .*--scope|config reset --all|setup --force|quality (review|opt)( |$)|--format json` 检索 HEAD 的 src/scripts/guidance/docs（排除 reflection）/README/.pi/受管引用与扩展/Neovim，无匹配。",
+            "recommendation": "修复两类 Shell 参数边界，并用真实 Shell 行为例覆盖；生成措辞无需持久测试。保留 PowerShell 交互和实际归档未验证的范围说明。"
+          }
+        ],
+        "overall": {
+          "conclusion": "对 7d36bd45f1c5c42febd8a9e4b4949fdd0cc8441d 的独立全量 Review 不建议直接通过。主体迁移达到按对象校验、按作用命名、集中委派并同步工作指导的目标；严格检查、本地完整测试记录以及旧 Review/Opt 委派兼容证据均成立。核心阻塞是 `arch check` 成为唯一单独模型入口后会漏掉已撰写但无 Section 的可选 Contract；还确认显式 Change 单查因无关发现而失败、重置后给出过时指导、以及 Fish/Bash 的两项补全问题。无关联的既有 Review 意见可对比；空 Contract 的旧预期来自基线测试，不是此前 Review。",
+          "recommendation": "先修 G2-1、G2-2，再处理 G5-1 与两项补全偏差；以修正提交复核每项原输入及邻接正例，不必因此重复全部测试。区分实际归档、PowerShell 交互、Windows 用例和 Agent 工具真实发现的证据边界。"
+        }
+      }
+    }
+  ],
   "opt": null
 }

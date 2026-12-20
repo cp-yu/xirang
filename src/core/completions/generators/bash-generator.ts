@@ -52,6 +52,26 @@ _xirang_completion() {
     cword=$COMP_CWORD
   fi
 
+  # Normalize completed words before routing by command path. Readline may
+  # split --option=value into three words, even for a quoted value.
+  local -a args=()
+  local j
+  for ((j=0; j<cword; j++)); do
+    case "\${words[j]}" in
+      --no-color) continue ;;
+      '='|':')
+        if ((j + 1 < cword && \${#args[@]})); then
+          args[\${#args[@]}-1]+="\${words[j]}\${words[j+1]}"
+          ((++j))
+          continue
+        fi
+        ;;
+    esac
+    args+=("\${words[j]}")
+  done
+  words=("\${args[@]}" "$cur")
+  cword=\${#args[@]}
+
   local cmd="\${words[1]}"
   local subcmd="\${words[2]}"
 

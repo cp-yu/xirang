@@ -92,11 +92,15 @@ interface GlobalConfigFile {
 }
 
 /** Writers must check valid before using the effective values. */
-export function readGlobalConfigFile({ required = false, cleanup = false } = {}): GlobalConfigFile {
+export function readGlobalConfigFile({ required = false, cleanup = false, reset = false } = {}): GlobalConfigFile {
   const file = getGlobalConfigPath();
   const defaults = structuredClone(DEFAULT_CONFIG);
-  const invalid = (reason: string, field?: PropertyKey[]) => diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
-    artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', field));
+  // An authorized reset replaces the whole file; repair advice about its previous contents is obsolete.
+  const invalid = (reason: string, field?: PropertyKey[]) => {
+    if (reset) return;
+    diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
+      artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', field));
+  };
   let source: string;
   try {
     const bytes = fs.readFileSync(file);
@@ -135,7 +139,7 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
     return { valid: false, config: GlobalConfigSchema.parse({ ...raw, featureFlags }) };
   }
   const fields = raw as Record<string, unknown>;
-  if (!cleanup) {
+  if (!cleanup && !reset) {
     if ('optimization' in fields) diagnostic(`Configuration key \`optimization\` in ${cliLiteral(file)} is retired and was ignored.`, 'GLOBAL_CONFIG_WARNING');
     if ('profile' in fields || 'workflows' in fields || 'delivery' in fields) {
       const retired = ['profile', 'workflows', 'delivery'].filter(key => Object.hasOwn(fields, key)).map(cliLiteral).join(', ');

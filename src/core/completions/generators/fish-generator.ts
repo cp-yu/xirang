@@ -61,7 +61,7 @@ ${commandCompletions}`;
       // Add subcommand completions
       for (const subcmd of cmd.subcommands) {
         lines.push(
-          `complete -c xirang -n '__fish_xirang_using_subcommand ${cmd.name}; and test (count (commandline -opc)) -eq 2' -a '${subcmd.name}' -d '${this.escapeDescription(subcmd.description)}'`
+          `complete -c xirang -n '__fish_xirang_using_subcommand ${cmd.name}; and test (count (__fish_xirang_tokens)) -eq 2' -a '${subcmd.name}' -d '${this.escapeDescription(subcmd.description)}'`
         );
       }
       lines.push('');
