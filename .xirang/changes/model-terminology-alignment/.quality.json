@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "3185cfdb85e7eb480fb5edad69c9dbf44be46b20",
+    "branchName": "model-terminology-alignment",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "model-terminology-alignment",
+  "reviews": [],
+  "opt": null
+}

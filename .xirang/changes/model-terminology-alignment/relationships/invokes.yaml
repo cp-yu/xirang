@@ -1,0 +1,33 @@
+relationships:
+  - operation: REMOVED
+    source: change-closure
+    kind: invokes
+    target: deterministic-operations
+  - operation: ADDED
+    source: archive
+    kind: invokes
+    target: deterministic-operations
+  - operation: REMOVED
+    source: explore
+    kind: invokes
+    target: design-record
+  - operation: ADDED
+    source: explore
+    kind: invokes
+    target: decision-record-mechanism
+  - operation: REMOVED
+    source: propose
+    kind: invokes
+    target: design-record
+  - operation: ADDED
+    source: propose
+    kind: invokes
+    target: decision-record-mechanism
+  - operation: REMOVED
+    source: semantic-model-build
+    kind: invokes
+    target: design-record
+  - operation: ADDED
+    source: semantic-model-build
+    kind: invokes
+    target: decision-record-mechanism

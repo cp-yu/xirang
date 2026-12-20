@@ -1,0 +1,57 @@
+relationships:
+  - operation: REMOVED
+    source: change-closure
+    kind: consumes
+    target: agent-exchange
+  - operation: ADDED
+    source: archive
+    kind: consumes
+    target: agent-exchange
+  - operation: REMOVED
+    source: change-closure
+    kind: consumes
+    target: semantic-delta
+  - operation: ADDED
+    source: archive
+    kind: consumes
+    target: semantic-delta
+  - operation: REMOVED
+    source: design-exploration
+    kind: consumes
+    target: confirmed-design-record
+  - operation: ADDED
+    source: design-exploration
+    kind: consumes
+    target: decision-record
+  - operation: REMOVED
+    source: deterministic-operations
+    kind: consumes
+    target: confirmed-design-record
+  - operation: ADDED
+    source: deterministic-operations
+    kind: consumes
+    target: decision-record
+  - operation: REMOVED
+    source: propose
+    kind: consumes
+    target: confirmed-design-record
+  - operation: ADDED
+    source: propose
+    kind: consumes
+    target: decision-record
+  - operation: REMOVED
+    source: semantic-model-build
+    kind: consumes
+    target: confirmed-design-record
+  - operation: ADDED
+    source: semantic-model-build
+    kind: consumes
+    target: decision-record
+  - operation: REMOVED
+    source: validation-commands
+    kind: consumes
+    target: confirmed-design-record
+  - operation: ADDED
+    source: validation-commands
+    kind: consumes
+    target: decision-record
