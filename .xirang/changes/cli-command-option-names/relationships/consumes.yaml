@@ -1,0 +1,9 @@
+relationships:
+  - operation: REMOVED
+    source: workspace-commands
+    kind: consumes
+    target: agent-exchange
+  - operation: ADDED
+    source: assignment-commands
+    kind: consumes
+    target: agent-exchange
