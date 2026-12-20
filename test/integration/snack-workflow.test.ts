@@ -31,10 +31,7 @@ describe('snack workflow integration', () => {
   });
 
   it('init installs 6 workflow skills including snack for Claude Code', async () => {
-    const initCommand = new SetupCommand({
-      tools: 'claude',
-      force: true,
-    });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     const skillsDir = path.join(testDir, '.claude', 'skills');

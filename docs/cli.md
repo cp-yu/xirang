@@ -94,7 +94,6 @@ xirang setup [path] [options]
 | Option | Description |
 |--------|-------------|
 | `--tools <list>` | Configure AI tools non-interactively. Use `all`, `none`, or comma-separated list |
-| `--force` | Auto-cleanup legacy files without prompting |
 
 **Supported tool IDs (`--tools`):** `amazon-q`, `antigravity`, `auggie`, `claude`, `cline`, `codex`, `codebuddy`, `continue`, `costrict`, `crush`, `cursor`, `factory`, `gemini`, `github-copilot`, `iflow`, `kilocode`, `kiro`, `opencode`, `pi`, `qoder`, `qwen`, `roocode`, `trae`, `windsurf`
 
@@ -112,9 +111,6 @@ xirang setup --tools claude,cursor
 
 # Configure for all supported tools
 xirang setup --tools all
-
-# Skip prompts and auto-cleanup legacy files
-xirang setup --force
 ```
 
 **What it creates:**

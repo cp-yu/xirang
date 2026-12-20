@@ -29,16 +29,6 @@ vi.mock('../../src/prompts/searchable-multi-select.js', () => ({
   searchableMultiSelect: searchableMultiSelectMock,
 }));
 
-type TestSetupOptions = {
-  tools?: string;
-  force?: boolean;
-  interactive?: boolean;
-};
-
-function createSetupCommand(options: TestSetupOptions = {}): SetupCommand {
-  return new SetupCommand(options);
-}
-
 describe('SetupCommand', () => {
   let testDir: string;
   let configTempDir: string;
@@ -79,9 +69,18 @@ describe('SetupCommand', () => {
     return promptFile;
   }
 
+  it.each(['--force', '--yes'])('rejects setup %s before writing the workspace', async flag => {
+    const result = await runCLI(['setup', '--tools', 'none', flag, '--json'], { cwd: testDir });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      success: false, diagnostics: [{ code: 'ARGUMENT_INVALID', message: expect.stringContaining(flag) }],
+    });
+    expect(await fs.readdir(testDir)).toEqual([]);
+  });
+
   describe('execute with --tools flag', () => {
     it('should create Xirang directory structure', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
 
       await initCommand.execute(testDir);
 
@@ -93,8 +92,8 @@ describe('SetupCommand', () => {
       expect(await directoryExists(path.join(xirangPath, 'changes', 'archive'))).toBe(true);
     });
 
-    it('should create config.yaml in non-interactive mode without --force', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude' });
+    it('should create config.yaml in non-interactive mode', async () => {
+      const initCommand = new SetupCommand({ tools: 'claude' });
       vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(false);
 
       await initCommand.execute(testDir);
@@ -103,7 +102,7 @@ describe('SetupCommand', () => {
     });
 
     it('should create config.yaml with functional defaults', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
 
       await initCommand.execute(testDir);
 
@@ -144,7 +143,7 @@ describe('SetupCommand', () => {
     });
 
     it('should write proseLanguage to config.yaml during interactive init', async () => {
-      const initCommand = createSetupCommand({ force: true });
+      const initCommand = new SetupCommand();
       vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(true);
       vi.spyOn(initCommand as any, 'getSelectedTools').mockResolvedValue(['claude']);
       inputMock.mockResolvedValue('zh-CN');
@@ -158,7 +157,7 @@ describe('SetupCommand', () => {
     });
 
     it('should create all 6 registry skills for Claude Code by default', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
 
       await initCommand.execute(testDir);
 
@@ -199,7 +198,7 @@ describe('SetupCommand', () => {
     });
 
     it('should NOT create slash command templates for Claude Code (skills-only)', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
 
       await initCommand.execute(testDir);
 
@@ -219,7 +218,7 @@ describe('SetupCommand', () => {
     });
 
     it('should create skills in Cursor skills directory', async () => {
-      const initCommand = createSetupCommand({ tools: 'cursor', force: true });
+      const initCommand = new SetupCommand({ tools: 'cursor' });
 
       await initCommand.execute(testDir);
 
@@ -228,7 +227,7 @@ describe('SetupCommand', () => {
     });
 
     it('should create skills in Windsurf skills directory', async () => {
-      const initCommand = createSetupCommand({ tools: 'windsurf', force: true });
+      const initCommand = new SetupCommand({ tools: 'windsurf' });
 
       await initCommand.execute(testDir);
 
@@ -238,7 +237,7 @@ describe('SetupCommand', () => {
 
     it('should configure codex as skills-only by default', async () => {
       const consoleSpy = vi.spyOn(console, 'log');
-      const initCommand = createSetupCommand({ tools: 'codex', force: true });
+      const initCommand = new SetupCommand({ tools: 'codex' });
 
       await initCommand.execute(testDir);
 
@@ -257,7 +256,7 @@ describe('SetupCommand', () => {
 
     it('should keep skills-only init guidance for Claude Code', async () => {
       const consoleSpy = vi.spyOn(console, 'log');
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
 
       await initCommand.execute(testDir);
 
@@ -273,7 +272,7 @@ describe('SetupCommand', () => {
         featureFlags: {},
       });
       const legacyCommand = await writeLegacyCodexCommand('explore');
-      const initCommand = createSetupCommand({ tools: 'codex', force: true });
+      const initCommand = new SetupCommand({ tools: 'codex' });
 
       await initCommand.execute(testDir);
 
@@ -285,7 +284,7 @@ describe('SetupCommand', () => {
     });
 
     it('should create skills for multiple tools at once', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude,cursor', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude,cursor' });
 
       await initCommand.execute(testDir);
 
@@ -297,7 +296,7 @@ describe('SetupCommand', () => {
     });
 
     it('provides usable project references without tool skills with --tools none', async () => {
-      const initCommand = createSetupCommand({ tools: 'none', force: true });
+      const initCommand = new SetupCommand({ tools: 'none' });
 
       await initCommand.execute(testDir);
 
@@ -353,13 +352,13 @@ describe('SetupCommand', () => {
     });
 
     it('should throw error for invalid tool names', async () => {
-      const initCommand = createSetupCommand({ tools: 'invalid-tool', force: true });
+      const initCommand = new SetupCommand({ tools: 'invalid-tool' });
 
       await expect(initCommand.execute(testDir)).rejects.toThrow(/Invalid Agent tool selection `invalid-tool`/);
     });
 
     it('should handle comma-separated tool names with spaces', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude, cursor', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude, cursor' });
 
       await initCommand.execute(testDir);
 
@@ -371,7 +370,7 @@ describe('SetupCommand', () => {
     });
 
     it('should reject combining reserved keywords with explicit tool ids', async () => {
-      const initCommand = createSetupCommand({ tools: 'all,claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'all,claude' });
 
       await expect(initCommand.execute(testDir)).rejects.toThrow(
         /The reserved values `all` and `none` cannot be combined/
@@ -387,7 +386,7 @@ decomposition: project-modeling.md
 `;
       await fs.writeFile(configPath, existingContent);
 
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
       await initCommand.execute(testDir);
 
       const content = await fs.readFile(configPath, 'utf-8');
@@ -397,7 +396,7 @@ decomposition: project-modeling.md
 
     it('should handle non-existent target directory', async () => {
       const newDir = path.join(testDir, 'new-project');
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
 
       await initCommand.execute(newDir);
 
@@ -406,11 +405,11 @@ decomposition: project-modeling.md
     });
 
     it('should work in extend mode (re-running init)', async () => {
-      const initCommand1 = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand1 = new SetupCommand({ tools: 'claude' });
       await initCommand1.execute(testDir);
 
       // Run init again with a different tool
-      const initCommand2 = createSetupCommand({ tools: 'cursor', force: true });
+      const initCommand2 = new SetupCommand({ tools: 'cursor' });
       await initCommand2.execute(testDir);
 
       // Both tools should have skills
@@ -432,7 +431,7 @@ context: |
 `
       );
 
-      const initCommand = createSetupCommand({ force: true });
+      const initCommand = new SetupCommand();
       vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(true);
       vi.spyOn(initCommand as any, 'getSelectedTools').mockResolvedValue(['claude']);
       inputMock.mockResolvedValue('ja');
@@ -452,7 +451,7 @@ context: |
       const config = path.join(xirangDir, name);
       await fs.mkdir(xirangDir, { recursive: true });
       await fs.writeFile(config, source);
-      const initCommand = createSetupCommand({ force: true });
+      const initCommand = new SetupCommand();
       vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(true);
       vi.spyOn(initCommand as any, 'getSelectedTools').mockResolvedValue(['claude']);
       inputMock.mockResolvedValue('zh-CN');
@@ -472,7 +471,7 @@ context: |
       await fs.mkdir(path.dirname(config), { recursive: true });
       await fs.writeFile(target, original);
       await fs.symlink(target, config);
-      const command = createSetupCommand({ force: true });
+      const command = new SetupCommand();
       vi.spyOn(command as any, 'canPromptInteractively').mockReturnValue(true);
       vi.spyOn(command as any, 'getSelectedTools').mockResolvedValue(['claude']);
       inputMock.mockResolvedValue('ja');
@@ -483,7 +482,7 @@ context: |
     });
 
     it('should refresh skills on re-run for the same tool', async () => {
-      const initCommand1 = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand1 = new SetupCommand({ tools: 'claude' });
       await initCommand1.execute(testDir);
 
       const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
@@ -493,7 +492,7 @@ context: |
       await fs.writeFile(skillFile, '---\nmetadata: { author: xirang, generatedBy: "0.0.0-test" }\n---\n# Modified managed content\n');
 
       // Run init again
-      const initCommand2 = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand2 = new SetupCommand({ tools: 'claude' });
       await initCommand2.execute(testDir);
 
       const newContent = await fs.readFile(skillFile, 'utf-8');
@@ -503,7 +502,7 @@ context: |
 
   describe('skill content validation', () => {
     it('should generate valid SKILL.md with YAML frontmatter', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
       await initCommand.execute(testDir);
 
       const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
@@ -520,7 +519,7 @@ context: |
     });
 
     it('should include propose skill instructions', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
       await initCommand.execute(testDir);
 
       const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-propose', 'SKILL.md');
@@ -530,7 +529,7 @@ context: |
     });
 
     it('should include apply-change skill instructions', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
       await initCommand.execute(testDir);
 
       const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-apply-change', 'SKILL.md');
@@ -541,7 +540,7 @@ context: |
     });
 
     it('should embed generatedBy version in skill files', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
       await initCommand.execute(testDir);
 
       const skillFile = path.join(testDir, '.claude', 'skills', 'xirang-explore', 'SKILL.md');
@@ -554,14 +553,14 @@ context: |
 
   describe('skills-only installation', () => {
     it('should NOT generate Claude Code slash commands (skills-only)', async () => {
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
       await initCommand.execute(testDir);
 
       expect(await fileExists(path.join(testDir, '.claude', 'commands'))).toBe(false);
     });
 
     it('should NOT generate Cursor commands (skills-only)', async () => {
-      const initCommand = createSetupCommand({ tools: 'cursor', force: true });
+      const initCommand = new SetupCommand({ tools: 'cursor' });
       await initCommand.execute(testDir);
 
       expect(await fileExists(path.join(testDir, '.cursor', 'commands'))).toBe(false);
@@ -621,13 +620,13 @@ context: |
         }
       );
 
-      const initCommand = createSetupCommand({ tools: 'claude', force: true });
+      const initCommand = new SetupCommand({ tools: 'claude' });
       await expect(initCommand.execute(readOnlyDir)).rejects.toThrow(/insufficient permissions/);
     });
 
     it('should require --tools in non-interactive mode even when tools are detected', async () => {
       await fs.mkdir(path.join(testDir, '.claude'), { recursive: true });
-      const setupCommand = createSetupCommand({ interactive: false });
+      const setupCommand = new SetupCommand({ interactive: false });
 
       await expect(setupCommand.execute(testDir)).rejects.toThrow(/Non-interactive setup requires `--tools`/);
     });
@@ -635,7 +634,7 @@ context: |
 
   describe('tool-specific skills (skills-only, no adapters)', () => {
     it('should NOT generate Gemini CLI command TOML files', async () => {
-      const initCommand = createSetupCommand({ tools: 'gemini', force: true });
+      const initCommand = new SetupCommand({ tools: 'gemini' });
       await initCommand.execute(testDir);
 
       const cmdFile = path.join(testDir, '.gemini', 'commands', 'xirang', 'explore.toml');
@@ -647,7 +646,7 @@ context: |
     });
 
     it('should NOT generate Windsurf command workflows', async () => {
-      const initCommand = createSetupCommand({ tools: 'windsurf', force: true });
+      const initCommand = new SetupCommand({ tools: 'windsurf' });
       await initCommand.execute(testDir);
 
       const cmdFile = path.join(testDir, '.windsurf', 'workflows', 'xirang-explore.md');
@@ -655,7 +654,7 @@ context: |
     });
 
     it('should NOT generate Continue prompt files', async () => {
-      const initCommand = createSetupCommand({ tools: 'continue', force: true });
+      const initCommand = new SetupCommand({ tools: 'continue' });
       await initCommand.execute(testDir);
 
       const cmdFile = path.join(testDir, '.continue', 'prompts', 'xirang-explore.prompt');
@@ -663,7 +662,7 @@ context: |
     });
 
     it('should NOT generate Cline workflow files', async () => {
-      const initCommand = createSetupCommand({ tools: 'cline', force: true });
+      const initCommand = new SetupCommand({ tools: 'cline' });
       await initCommand.execute(testDir);
 
       const cmdFile = path.join(testDir, '.clinerules', 'workflows', 'xirang-explore.md');
@@ -671,7 +670,7 @@ context: |
     });
 
     it('should NOT generate GitHub Copilot prompt files', async () => {
-      const initCommand = createSetupCommand({ tools: 'github-copilot', force: true });
+      const initCommand = new SetupCommand({ tools: 'github-copilot' });
       await initCommand.execute(testDir);
 
       const cmdFile = path.join(testDir, '.github', 'prompts', 'xirang-explore.prompt.md');
@@ -709,7 +708,7 @@ describe('Xirang skeleton generation', () => {
   });
 
   it('does not prompt for semantics during interactive setup', async () => {
-    const setup = new SetupCommand({ force: true });
+    const setup = new SetupCommand();
     vi.spyOn(setup as any, 'canPromptInteractively').mockReturnValue(true);
     vi.spyOn(setup as any, 'getSelectedTools').mockResolvedValue(['claude']);
     inputMock.mockResolvedValue('zh-CN');
@@ -721,7 +720,7 @@ describe('Xirang skeleton generation', () => {
   });
 
   it('should not generate Xirang YAML files', async () => {
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     expect(await fileExists(path.join(testDir, '.xirang', 'project.xirang.yaml'))).toBe(false);
@@ -734,7 +733,7 @@ describe('Xirang skeleton generation', () => {
     const existingContent = "---\nentity: element-declaration\nidentity: project.root\n---\n";
     await fs.writeFile(path.join(elements, 'project.root.md'), existingContent);
 
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     expect(await fs.readFile(path.join(elements, 'project.root.md'), 'utf-8')).toBe(existingContent);
@@ -749,7 +748,7 @@ describe('Xirang skeleton generation', () => {
     await fs.writeFile(path.join(metamodel, 'project.md'), '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n');
     await fs.writeFile(path.join(elements, 'project.root.md'), '---\nentity: element-declaration\nidentity: project.root\nkind: project\nparent: null\ntitle: Project\ndefinition: Existing project.\n---\n');
 
-    const setupCommand = createSetupCommand({ tools: 'none', force: true });
+    const setupCommand = new SetupCommand({ tools: 'none' });
     await setupCommand.execute(testDir);
 
     await expect(fs.readdir(metamodel)).resolves.toEqual(['project.md']);
@@ -766,7 +765,7 @@ describe('Xirang skeleton generation', () => {
     await fs.writeFile(path.join(xirang, 'config.yaml'), 'schema: semantic-model\ncontext: keep\n');
     await fs.writeFile(path.join(xirang, 'user.txt'), 'keep\n');
 
-    const setupCommand = createSetupCommand({ tools: 'none', force: true });
+    const setupCommand = new SetupCommand({ tools: 'none' });
     await setupCommand.execute(testDir);
 
     await expect(fs.readFile(path.join(elements, 'custom.md'), 'utf8')).resolves.toBe('custom unit\n');
@@ -783,7 +782,7 @@ describe('Xirang skeleton generation', () => {
     await fs.mkdir(path.join(testDir, '.xirang'), { recursive: true });
 
     const consoleSpy = vi.spyOn(console, 'log');
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     const logCalls = consoleSpy.mock.calls.flat().map(String);
@@ -830,7 +829,7 @@ describe('SetupCommand - profile and detection features', () => {
       delivery: 'both',
     } as any);
 
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     // All 6 registry workflows should be created
@@ -851,10 +850,7 @@ describe('SetupCommand - profile and detection features', () => {
 
   it('should reject --profile flag with friendly error', async () => {
     // --profile is now rejected at CLI level, but test SetupCommand directly
-    const initCommand = createSetupCommand({
-      tools: 'claude',
-      force: true,
-    });
+    const initCommand = new SetupCommand({ tools: 'claude' });
 
     // SetupCommand no longer accepts profile — just verify it installs all 5 workflows
     await initCommand.execute(testDir);
@@ -866,7 +862,7 @@ describe('SetupCommand - profile and detection features', () => {
   it('should not use detected tools in non-interactive mode without --tools', async () => {
     await fs.mkdir(path.join(testDir, '.claude'), { recursive: true });
 
-    const setupCommand = createSetupCommand({ interactive: false, force: true });
+    const setupCommand = new SetupCommand({ interactive: false });
     await expect(setupCommand.execute(testDir)).rejects.toThrow(/Non-interactive setup requires `--tools`/);
   });
 
@@ -885,7 +881,7 @@ describe('SetupCommand - profile and detection features', () => {
 
     searchableMultiSelectMock.mockResolvedValue(['claude']);
 
-    const initCommand = createSetupCommand({ force: true });
+    const initCommand = new SetupCommand();
     vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(true);
 
     await initCommand.execute(testDir);
@@ -908,7 +904,7 @@ describe('SetupCommand - profile and detection features', () => {
 
     searchableMultiSelectMock.mockResolvedValue(['github-copilot']);
 
-    const initCommand = createSetupCommand({ force: true });
+    const initCommand = new SetupCommand();
     vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(true);
 
     await initCommand.execute(testDir);
@@ -930,7 +926,7 @@ describe('SetupCommand - profile and detection features', () => {
     } as unknown as Parameters<typeof saveGlobalConfig>[0];
     saveGlobalConfig(obsoleteConfig);
 
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     // All 6 workflows should be installed
@@ -954,7 +950,7 @@ describe('SetupCommand - profile and detection features', () => {
       featureFlags: {},
     });
 
-    const initCommand = createSetupCommand({ force: true });
+    const initCommand = new SetupCommand();
     vi.spyOn(initCommand as any, 'canPromptInteractively').mockReturnValue(true);
     vi.spyOn(initCommand as any, 'getSelectedTools').mockResolvedValue(['claude']);
 
@@ -983,7 +979,7 @@ describe('SetupCommand - profile and detection features', () => {
     } as unknown as Parameters<typeof saveGlobalConfig>[0];
     saveGlobalConfig(obsoleteConfig);
 
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     // Skills should exist
@@ -1002,7 +998,7 @@ describe('SetupCommand - profile and detection features', () => {
     } as unknown as Parameters<typeof saveGlobalConfig>[0];
     saveGlobalConfig(obsoleteConfig);
 
-    const initCommand = createSetupCommand({ tools: 'claude', force: true });
+    const initCommand = new SetupCommand({ tools: 'claude' });
     await initCommand.execute(testDir);
 
     // Skills should exist (skills-only ignores stale delivery=commands)

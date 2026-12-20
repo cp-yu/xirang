@@ -62,7 +62,7 @@
   - Contract: `artifact-workflow-commands` / Section "Business Logic"
   - Verify: 对照 Acceptance Criteria 2、3：`expected <change>` 给出计数；`show --editor`、`--inventory`、`--comparison`、`--reached`、`--structure`、`--files`、`candidate init --current|--clean|--from <path>`、`status <change>` 与原选项输出相同内容；Neovim 审阅流程可用；旧选项被拒绝。
 
-- [ ] G5: 删除残留选项与 `arch snapshot`
+- [x] G5: 删除残留选项与 `arch snapshot`
   - Proposal: 删除残留
   - Design: 2. 新旧对照
   - Contract: `workspace-init` / Section "Edge Cases and Exception Handling"
@@ -87,7 +87,7 @@
   - Contract: `extension-mechanism` / Section "Key Examples"
   - Verify: 对照 Acceptance Criteria 5：按 Decision Record 条目 `t17-term-edits`、`t17-skill-fallback-path` 修改，两处兜底路径的措辞与记录一致；指导中不再有所列旧用词；`EXTENSION_GUIDANCE_UNREADABLE` 取代旧码。
 
-- [ ] G7: 工作指导、文档、集成与 changeset 同步新命令
+- [x] G7: 工作指导、文档、集成与 changeset 同步新命令
   - Proposal: 模型同步
   - Design: 4. 实施范围
   - Contract: `cli` / Section "提供一致可复现的操作"

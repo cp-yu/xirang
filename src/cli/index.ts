@@ -94,8 +94,7 @@ function createProgram(): Command {
         suggestion: 'Remove `--project-definition` to set up the workspace, then define the project in Semantic Model Build or the first Change.',
       });
     })
-    .option('--force', 'Archive retired managed files without prompting.')
-    .action(async (targetPath = '.', options?: { tools?: string; force?: boolean }) => {
+    .action(async (targetPath = '.', options?: { tools?: string }) => {
       const resolvedPath = path.resolve(targetPath);
 
       try {
@@ -111,10 +110,7 @@ function createProgram(): Command {
       }
 
       const { SetupCommand } = await import('../core/setup.js');
-      await new SetupCommand({
-        tools: options?.tools,
-        force: options?.force,
-      }).execute(targetPath);
+      await new SetupCommand({ tools: options?.tools }).execute(targetPath);
     });
 
   program
