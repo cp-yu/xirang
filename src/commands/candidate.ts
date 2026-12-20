@@ -1,9 +1,8 @@
 import { CliError } from '../utils/diagnostic-registry.js';
 import { ArtifactError } from '../core/artifact-repair.js';
-import type { Command } from 'commander';
+import { Option, type Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
 import { describeError, reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
-import { cliLiteral } from '../utils/cli-text.js';
 import type { ChangeDiffEntry } from '../core/semantic-diff.js';
 import { PARTITIONS, relationshipLabel, type Relationship, type Section } from '../core/model/types.js';
 import { readOutputHook } from '../core/hooks/load.js';
@@ -22,17 +21,17 @@ import {
   requirePromotionWorkspace,
 } from '../core/candidate/promotion.js';
 
-function baselineFromOptions(options: { from?: string; fromPath?: string }): CandidateBaselineInput {
-  if (options.fromPath && options.from) {
-    throw new CliError('ARGUMENT_INVALID', 'Options `--from` and `--from-path` cannot be combined.');
+function baselineFromOptions(options: { current?: boolean; clean?: boolean; from?: string }): CandidateBaselineInput {
+  const selected = [options.current, options.clean, options.from !== undefined].filter(Boolean).length;
+  if (selected !== 1) {
+    throw new CliError('ARGUMENT_INVALID', 'Candidate initialization requires exactly one of `--current`, `--clean` or `--from <path>`.');
   }
-  if (options.fromPath) return { kind: 'path', path: options.fromPath };
-  if (options.from === 'current' || options.from === 'clean') return { kind: options.from };
-  if (options.from) throw new CliError('ARGUMENT_INVALID', `Invalid value ${cliLiteral(options.from)} for \`--from\`; expected \`current\` or \`clean\`.`);
-  throw new CliError('ARGUMENT_INVALID', 'Candidate initialization requires `--from current`, `--from clean` or `--from-path <path>`.');
+  if (options.current) return { kind: 'current' };
+  if (options.clean) return { kind: 'clean' };
+  return { kind: 'path', path: options.from! };
 }
 
-function statusData(status: CandidateStatus, details: boolean) {
+function statusData(status: CandidateStatus, includeInventory: boolean) {
   const { active, baseline, inventory, history, readiness } = status;
   const missing = [
     ...(!readiness.metadata ? ['candidate.yaml'] : []),
@@ -47,7 +46,7 @@ function statusData(status: CandidateStatus, details: boolean) {
       counts: Object.fromEntries(PARTITIONS.map(name => [name, inventory.partitions[name].length])),
       validation: 'not-run',
     }),
-    ...(details && { inventory, history, nextSteps: status.guidance }),
+    ...(includeInventory && { inventory, history, nextSteps: status.guidance }),
   };
 }
 
@@ -64,7 +63,7 @@ function comparisonEntry({ kind, identity, operation, before, after, children }:
     ...(position && { position: { before: position.before, target: position.after } }) };
 }
 
-function validationData(result: CandidateValidationResult, details: boolean) {
+function validationData(result: CandidateValidationResult, includeComparison: boolean) {
   const { valid, reviewDigest, inventory, comparison, diff, diagnostics } = result;
   if (!valid) {
     const counts = { candidate: 0, current: 0 };
@@ -73,7 +72,7 @@ function validationData(result: CandidateValidationResult, details: boolean) {
     }
     return { valid, counts };
   }
-  return { valid, reviewDigest, ...(details && { inventory, comparison, diff: diff?.entries.map(comparisonEntry) }) };
+  return { valid, reviewDigest, ...(includeComparison && { inventory, comparison, diff: diff?.entries.map(comparisonEntry) }) };
 }
 
 export function registerCandidateCommand(program: Command): void {
@@ -84,9 +83,10 @@ export function registerCandidateCommand(program: Command): void {
   candidate
     .command('init')
     .description('Create an isolated workspace for the active Candidate.')
-    .option('--from <kind>', 'Start from the current Semantic Model (`current`) or an empty model (`clean`).')
-    .option('--from-path <path>', 'Copy the three Semantic Model partitions from the specified directory.')
-    .action(async (options: { from?: string; fromPath?: string }) => {
+    .addOption(new Option('--current', 'Start from the current Semantic Model.').conflicts(['clean', 'from']))
+    .addOption(new Option('--clean', 'Start from an empty model.').conflicts(['current', 'from']))
+    .addOption(new Option('--from <path>', 'Copy the three Semantic Model partitions from the specified directory.').conflicts(['current', 'clean']))
+    .action(async (options: { current?: boolean; clean?: boolean; from?: string }) => {
       await initializeCandidate(process.cwd(), baselineFromOptions(options));
     });
 
@@ -94,9 +94,9 @@ export function registerCandidateCommand(program: Command): void {
     .command('status')
     .description('Report the state of the active Candidate without writing files.')
     .option('--json', 'Output as JSON.')
-    .option('--details', 'Include the inventory and Build history statistics.')
-    .action(async (options: { json?: boolean; details?: boolean }) => {
-      const data = statusData(await getCandidateStatus(process.cwd()), !!options.details);
+    .option('--inventory', 'Include the inventory and Build history statistics.')
+    .action(async (options: { json?: boolean; inventory?: boolean }) => {
+      const data = statusData(await getCandidateStatus(process.cwd()), !!options.inventory);
       if (options.json) resultData(data);
       else console.log(`Candidate: ${data.active ? data.completeness!.status : 'inactive'}\n` +
         stringifyYaml(data, { aliasDuplicateObjects: false, lineWidth: 0 }).trimEnd());
@@ -106,15 +106,15 @@ export function registerCandidateCommand(program: Command): void {
     .command('check')
     .description('Check the complete Candidate and compute its review digest.')
     .option('--json', 'Output as JSON.')
-    .option('--details', 'Include the comparison and inventory.')
-    .action(async (options: { json?: boolean; details?: boolean }) => {
+    .option('--comparison', 'Include the comparison and inventory.')
+    .action(async (options: { json?: boolean; comparison?: boolean }) => {
       const result = await validateCandidate(process.cwd());
       for (const issue of result.diagnostics) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
-      const data = validationData(result, !!options.details);
+      const data = validationData(result, !!options.comparison);
       if (options.json) resultData(data);
       else if (data.valid) {
         console.log(`valid\nreviewDigest ${data.reviewDigest}`);
-        if (options.details) {
+        if (options.comparison) {
           const diff = data.diff?.map(entry => 'source' in entry
             ? { entity: entry.entity, operation: entry.operation, relationship: relationshipLabel(entry) }
             : entry);

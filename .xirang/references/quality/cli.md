@@ -5,31 +5,30 @@
 
 ```text
 xirang quality baseline <change> [--base <commit>] [--include-dirty] [--exchange-root <root>]
+xirang quality assign <change> review|opt --project-root <root>
+xirang quality open <change> --project-root <root> --assignment <id> [--resume]
+xirang quality import <change> --assignment <id>
+xirang quality skip-opt <change> --reason <text>
+xirang quality changed-files <change>
 xirang quality status <change> [--history]
-xirang workspace changed-files <change>
-xirang workspace review-check <change> --project-root <root> --assign -
-xirang workspace review-check <change> --project-root <root> --assignment <id>
-xirang quality review <change> --assignment <id>
-xirang workspace opt-check <change> --project-root <root> --assign -
-xirang workspace opt-check <change> --project-root <root> --assignment <id> [--resume]
-xirang quality opt <change> --assignment <id>
-xirang quality opt <change> --not-performed --reason <text>
 ```
 
 Record or check the implementation baseline. A Change without an identity can initialize only if its Agent Exchange has no unowned local files. Use `--exchange-root` when the worktree isolation record does not yet exist. The `--base` commit must be an ancestor of `HEAD`.
-Import `opinion.json` by assignment number from the implementation checkout. The reviewed checkout must still be at the assigned commit.
-Import the Optimization delivery through implementation `HEAD`, or record why Optimization did not run.
+Create a Review or Optimization assignment in its checkout from one JSON object on standard input.
+Open or resume an existing assignment by number.
+Import `opinion.json` for an existing assignment from the implementation checkout.
+Record why Optimization did not run.
+List paths changed since the implementation baseline.
 Show the baseline and created, delivered and imported assignments. Local delivery does not imply import.
 Exit `0`: success. Exit `1`: operation or association failure. Exit `2`: `INPUT_INVALID`. Use `--json` for a single result including diagnostics on standard output.
 
-`quality status` reports `baseline.status`, imported Review and Opt facts, and `assignments`. Match `outstanding` IDs to those assignments; `delivered` means the file has arrived, while `imported` means it is in the formal history. `workspace review-check` and `workspace opt-check` identify the operation as `created`, `opened` or `resumed` and return `paths.context` and `paths.delivery`.
+`quality status` reports `baseline.status`, imported Review and Opt facts, and `assignments`. Match `outstanding` IDs to those assignments; `delivered` means the file has arrived, while `imported` means it is in the formal history. `quality assign` returns `operation: created`; `quality open` returns `opened` or `resumed`. Both return `paths.context` and `paths.delivery`.
 
 ## Review assignments
 
-Specify the original project root directory as an absolute path. Create the assignment from its checkout with one JSON object on standard input. Read it by assignment number from the original project root directory or a project checkout.
-Assignment creation requires a recorded baseline and the assigned branch and commit. Only this Change’s `.quality.json` may be modified in the implementation checkout at the start.
+Example: `xirang quality assign demo review --project-root /absolute/original/project/root` with one JSON object on standard input.
 For `full` Review with `group` scope, give improvement goal names from `proposal.md`. Only `early-partial` Review uses an independent clean detached checkout and completed implementation goal IDs from `tasks.md`. The `references` field lists imported assignment numbers. Give evidence paths relative to this Change’s Agent Exchange or absolute paths within it, and use full commit IDs.
-Examples (one per invocation):
+Input examples (one per invocation):
 {"reviewKind":"full","scope":"change"}
 {"reviewKind":"full","scope":"group","goals":["Reliable imports"]}
 {"references":[1,2],"reviewKind":"full","scope":"overall"}
@@ -41,10 +40,9 @@ Examples (one per invocation):
 
 ## Opt assignments
 
-Specify the original project root directory as an absolute path. Create the assignment from its checkout with one JSON object on standard input. Read it by assignment number from the original project root directory or a project checkout.
-Assignment creation requires a recorded baseline and the assigned branch and commit. Only this Change’s `.quality.json` may be modified in the implementation checkout at the start.
-Optimization starts at implementation `HEAD`. Use `--resume` to recheck an undelivered assignment and see the current `HEAD` and uncommitted paths separately.
-Examples (one per invocation):
+Example: `xirang quality assign demo opt --project-root /absolute/original/project/root` with one JSON object on standard input.
+Optimization starts at implementation `HEAD`. Set `readOnly` to `true` for inspection or `false` to allow changes.
+Input examples (one per invocation):
 {"readOnly":false}
 {"readOnly":true}
 ```json

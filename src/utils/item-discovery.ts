@@ -2,11 +2,11 @@ import { assertChangesRoot } from '../core/change-plan.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { XIRANG_DIR_NAME } from '../core/config.js';
-import { IDENTITY_PATTERN, type ModelElement } from '../core/model/types.js';
+import { IDENTITY_PATTERN } from '../core/model/types.js';
 import { readCurrentBaseline } from '../core/model/current-model.js';
-import { isUnreadableUnit, type ParsedModel } from '../core/model/parser.js';
+import { isUnreadableUnit } from '../core/model/parser.js';
 
-export async function getActiveChangeIds(root: string = process.cwd(), onFailure?: (error: unknown) => void): Promise<string[]> {
+export async function getActiveChangeIds(root: string = process.cwd(), onFailure?: (error: unknown, directory: string, change?: string) => void): Promise<string[]> {
   const changesPath = path.join(root, XIRANG_DIR_NAME, 'changes');
   try {
     assertChangesRoot(changesPath);
@@ -18,14 +18,14 @@ export async function getActiveChangeIds(root: string = process.cwd(), onFailure
       try {
         if ((await fs.lstat(proposalPath)).isFile()) result.push(entry.name);
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') onFailure?.(error);
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') onFailure?.(error, path.dirname(proposalPath), entry.name);
       }
     }
     return result.sort();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
       if (!onFailure) throw error;
-      onFailure(error);
+      onFailure(error, changesPath);
     }
     return [];
   }
@@ -36,19 +36,7 @@ export async function getContractElementIds(root: string = process.cwd()): Promi
   const { parsed } = await readCurrentBaseline(root);
   const unreadable = parsed.diagnostics.find(isUnreadableUnit);
   if (unreadable) throw new Error(`${unreadable.code} ${unreadable.path}: ${unreadable.message}`);
-  return selectContractIds(parsed, element => element.sections.length > 0).filter(isContractId);
-}
-
-export function isContractId(id: string): boolean {
-  return IDENTITY_PATTERN.test(id);
-}
-
-/** Includes invalid keys so validation can still dispatch their errors. */
-export function validationContractElementIds(parsed: ParsedModel): string[] {
-  return [...new Set(selectContractIds(parsed, element => parsed.contractElementIds.has(element.declaration.identity)))];
-}
-
-function selectContractIds({ model }: ParsedModel, hasContract: (element: ModelElement) => boolean): string[] {
-  return model.elements.filter(hasContract)
+  return parsed.model.elements
+    .filter(element => element.sections.length > 0 && IDENTITY_PATTERN.test(element.declaration.identity))
     .map(element => element.declaration.identity).sort();
 }

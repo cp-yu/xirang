@@ -54,7 +54,7 @@ it('omits metadata-only operations from Expected and review without losing a rea
   expect(JSON.parse(selected.stdout).data.objects).toMatchObject([{ operation: 'UNCHANGED' }, { operation: 'UNCHANGED' }]);
   expect(selected.stdout).not.toContain('private');
   await writeChangeDelta(root, 'demo', { 'elements/changed.md': header + '\n## MODIFIED Sections\n\n### Section: Behavior\nSHALL adapt.\n' });
-  const review = await runCLI(['show', 'demo', '--review', '--json'], { cwd: root });
+  const review = await runCLI(['show', 'demo', '--editor', '--json'], { cwd: root });
   expect(review.stdout).not.toContain('private');
   expect(JSON.parse(review.stdout).data.sources).toMatchObject([
     { path: 'elements/changed.md', entries: [{ entity: 'section', identity: 'item#Behavior', operation: 'MODIFIED' }] },
@@ -69,7 +69,7 @@ it('indexes a section-only change without prose; selected content retains contex
   expect(index.stdout).toContain('declaration: unchanged');
   expect(index.stdout).toContain('~ Behavior');
   expect(index.stdout).not.toMatch(/detail|promise/);
-  expect(JSON.parse((await run('--json')).stdout).data).toEqual({ change: 'demo', objects: [{
+  expect(JSON.parse((await run('--json')).stdout).data).toEqual({ change: 'demo', counts: { objects: 1, ADDED: 0, MODIFIED: 1, REMOVED: 0 }, objects: [{
     entity: 'element', identity: 'item', operation: 'MODIFIED',
     change: { declaration: [], sections: [{ title: 'Behavior', operation: 'MODIFIED' }] },
   }] });
@@ -80,7 +80,9 @@ it('indexes a section-only change without prose; selected content retains contex
   expect(detail.stdout.match(/^### .*Behavior$/gm)).toHaveLength(1);
   expect(detail.stdout).toContain('-Old detail.\n+New detail.');
   expect(detail.stdout).toContain('SHALL keep this promise.');
-  const selected = JSON.parse((await run('element:item', '--json')).stdout).data.objects[0];
+  const selectedData = JSON.parse((await run('element:item', '--json')).stdout).data;
+  expect(selectedData).not.toHaveProperty('counts');
+  const selected = selectedData.objects[0];
   expect(selected.target.sections).toContainEqual({ title: 'Stable', operation: 'UNCHANGED', content: 'SHALL keep this promise.' });
 
   const [all] = JSON.parse((await run('--all', '--json')).stdout).data.objects;
@@ -117,9 +119,8 @@ it('uses the same compiler on an initialized empty model and returns zero entrie
   await fs.writeFile(path.join(dir, '.delta-noop'), '');
   const empty = await run();
   expect(empty.exitCode, empty.stderr).toBe(0);
-  expect(empty.stdout.trim()).not.toBe('');
-  expect(empty.stdout).not.toMatch(/\d|^[+~-] /m);
-  expect(JSON.parse((await run('--json')).stdout).data).toEqual({ change: 'demo', objects: [] });
+  expect(empty.stdout).toContain('counts: objects=0 ADDED=0 MODIFIED=0 REMOVED=0');
+  expect(JSON.parse((await run('--json')).stdout).data).toEqual({ change: 'demo', counts: { objects: 0, ADDED: 0, MODIFIED: 0, REMOVED: 0 }, objects: [] });
   await fs.rm(path.join(dir, '.delta-noop'));
   await writeChangeDelta(root, 'demo', {
     'elements/root.md': elementUnit({ identity: 'root', parent: null, kind: 'project' }).replace('entity:', 'operation: ADDED\nentity:'),
@@ -145,6 +146,36 @@ it('keeps removed Element content, including its Contract, and the complete rela
   const detail = JSON.parse((await run('relationship-kind:item', 'root', '--json')).stdout).data.objects;
   expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['relationship-kind', 'element']);
   expect(detail[1].hierarchy).toEqual({ basis: 'expected', parent: null, children: [{ identity: 'item', membership: 'removed' }] });
+});
+
+it('counts added, modified and removed objects the same way as show without listing bodies', async () => {
+  const relationshipFile = path.posix.join('relationships', 'item.yaml');
+  await writeProjectModel(root, minimalModel({
+    elements: [{ identity: 'item', sections: '## Contract\n\n### Section: Behavior\n\nOld private body.' }],
+    relationshipKinds: [{ identity: 'item' }],
+    relationships: [{ source: 'root', kind: 'item', target: 'item' }],
+  }));
+  await writeChangeDelta(root, 'demo', {
+    [path.posix.join('elements', 'changed.md')]: elementUnit({ identity: 'item', sections:
+      '## MODIFIED Sections\n\n### Section: Behavior\n\nNew private body.\n\n## ADDED Sections\n\n### Section: More\n\nOther private body.' }),
+    [path.posix.join('elements', 'new.md')]: elementUnit({ identity: 'new' }).replace(/^---/, '---\noperation: ADDED'),
+    [relationshipFile]: 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: item\n    target: item\n',
+  });
+
+  const expected = await run('--json');
+  const show = await runCLI(['show', 'demo', '--json'], { cwd: root });
+  const text = await run();
+  expect(expected.exitCode, expected.stderr).toBe(0);
+  expect(show.exitCode, show.stderr).toBe(0);
+  expect(text.exitCode, text.stderr).toBe(0);
+  const { counts, objects } = JSON.parse(expected.stdout).data;
+  expect(counts).toEqual({ objects: 3, ADDED: 1, MODIFIED: 1, REMOVED: 1 });
+  expect(JSON.parse(show.stdout).data).toMatchObject({ counts, objects });
+  expect(text.stdout.split('\n').slice(0, 2)).toEqual([
+    expect.stringMatching(/^Expected changes — demo/),
+    'counts: objects=3 ADDED=1 MODIFIED=1 REMOVED=1',
+  ]);
+  for (const output of [expected.stdout, text.stdout]) expect(output).not.toMatch(/private body|Definition of new/);
 });
 
 it('reports a rejected Relationship operation with a tuple, never its internal key', async () => {

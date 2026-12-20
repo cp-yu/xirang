@@ -881,14 +881,97 @@ describe('config command integration', () => {
   it('keeps global defaults free of project policies and preserves existing unknown settings', async () => {
     const fresh = await runCLI(['config', 'list', '--json']);
     expect(JSON.parse(fresh.stdout).data).toEqual({ featureFlags: {} });
-    const reset = await runCLI(['config', 'reset', '--all', '--yes']);
+    const reset = await runCLI(['config', 'reset', '--yes']);
     expect(reset.exitCode).toBe(0);
     const file = path.join(tempDir, 'xirang', 'config.json');
-    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ featureFlags: {} });
+    expect(fs.existsSync(file)).toBe(false);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     const existing = { custom: 'keep', apply: { defaultIsolation: 'worktree' }, git: { custom: true } };
     fs.writeFileSync(file, JSON.stringify(existing));
     const result = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
     expect(JSON.parse(result.stdout).data).toEqual({ featureFlags: {}, ...existing });
+  });
+
+  it('rejects retired config options and leaves global configuration unchanged', async () => {
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ featureFlags: { keep: true }, custom: 'retain' }));
+    const original = fs.readFileSync(file, 'utf8');
+
+    for (const args of [
+      ['config', '--scope', 'global', '--json'],
+      ['config', 'list', '--scope', 'global', '--json'],
+      ['config', 'reset', '--all', '--yes', '--json'],
+    ]) {
+      const result = await runCLI(args, { cwd: tempDir });
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID' }]);
+      expect(fs.readFileSync(file, 'utf8')).toBe(original);
+    }
+  });
+
+  it.each(['{', '{"featureFlags":42}', '{"profile":"legacy"}'])(
+    'does not prescribe repairs for replaced global configuration: %s', async previous => {
+      const file = path.join(tempDir, 'xirang', 'config.json');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, previous);
+      const read = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
+      expect(JSON.parse(read.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'GLOBAL_CONFIG_WARNING' }));
+      const reset = await runCLI(['config', 'reset', '--yes', '--json'], { cwd: tempDir });
+      expect(JSON.parse(reset.stdout)).toEqual({ success: true });
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ featureFlags: {} });
+    },
+  );
+
+  it('distinguishes an unreadable old configuration from a failed reset write', async context => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) return context.skip();
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const reset = () => runCLI(['config', 'reset', '--yes', '--json'], { cwd: tempDir });
+    fs.writeFileSync(file, '{"custom":true}');
+    try {
+      fs.chmodSync(file, 0o200);
+      const read = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
+      expect(JSON.parse(read.stdout).diagnostics).toMatchObject([{ code: 'GLOBAL_CONFIG_WARNING' }]);
+      expect(JSON.parse((await reset()).stdout)).toEqual({ success: true });
+      fs.chmodSync(file, 0o600);
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ featureFlags: {} });
+      fs.writeFileSync(file, '{"custom":true}');
+      fs.chmodSync(file, 0o400);
+      const denied = await reset();
+      expect(denied.exitCode).toBe(1);
+      expect(JSON.parse(denied.stdout).diagnostics).toMatchObject([{ code: 'FILESYSTEM_ERROR' }]);
+      expect(fs.readFileSync(file, 'utf8')).toBe('{"custom":true}');
+    } finally {
+      fs.chmodSync(file, 0o600);
+    }
+  });
+
+  it('requires reset confirmation without prompting non-interactively and avoids no-op writes', async () => {
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    const cwd = { cwd: tempDir };
+
+    const unconfirmed = await runCLI(['config', 'reset', '--json'], cwd);
+    expect(unconfirmed.exitCode).toBe(1);
+    expect(JSON.parse(unconfirmed.stdout).diagnostics).toMatchObject([{ code: 'CONFIRMATION_REQUIRED' }]);
+    expect(fs.existsSync(file)).toBe(false);
+
+    const absentNoOp = await runCLI(['config', 'reset', '--yes'], cwd);
+    expect(absentNoOp.exitCode).toBe(0);
+    expect(fs.existsSync(file)).toBe(false);
+
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ featureFlags: {} }, null, 2) + '\n');
+    const oldTime = new Date(1_000_000);
+    fs.utimesSync(file, oldTime, oldTime);
+    const existingNoOp = await runCLI(['config', 'reset', '--yes'], cwd);
+    expect(existingNoOp.exitCode).toBe(0);
+    expect(fs.statSync(file).mtimeMs).toBe(oldTime.getTime());
+
+    fs.writeFileSync(file, JSON.stringify({ custom: 'remove', featureFlags: { keep: true } }));
+    const reset = await runCLI(['config', 'reset', '--yes'], cwd);
+    expect(reset.exitCode).toBe(0);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ featureFlags: {} });
   });
 
   it('should use XDG_CONFIG_HOME for config path', async () => {

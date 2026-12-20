@@ -15,7 +15,7 @@ import { readRecordSemanticContext } from '../core/record/validator.js';
 import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord, type RecordSemanticContext } from '../core/record/workspace.js';
 import type { DesignRecordDocument, DesignRecordPayload, RecordEntry, RecordStructureDiagnostic } from '../core/record/types.js';
 
-type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; details?: boolean; change?: string; digest?: string };
+type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; reached?: boolean; structure?: boolean; change?: string; digest?: string };
 
 /** Decision Records are formed and revised in Explore, so their blockers belong to that stage. */
 const BLOCKER_OWNER = 'explore';
@@ -246,16 +246,16 @@ export function registerRecordCommand(program: Command): void {
       if (!options.entry?.length) return { filename, ...r.document.payload };
       return selectedEntries(filename, r.document.payload, options.entry);
     }));
-  record.command('status <filename>').description('Show changes in the Semantic Model since the Decision Record was saved.').option('--details', 'List the changed objects outside the related scope.').option('--json', 'Output as JSON.')
+  record.command('status <filename>').description('Show changes in the Semantic Model since the Decision Record was saved.').option('--reached', 'List the changed objects outside the related scope.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const root = process.cwd();
       const record = await showRecord(root, filename);
       const drift = classifyRecord(record.document, await readRecordSemanticContext(root));
-      return statusData(filename, drift, options.details === true);
+      return statusData(filename, drift, options.reached === true);
     }, statusText));
-  record.command('check <filename>').description('Check a Decision Record.').option('--details', 'Include structure comparison.').option('--json', 'Output as JSON.')
-    .action((filename: string, options: Options) => execute(options, filename, () => validateRecord(filename, options.details === true),
-      data => data.valid && !options.details ? undefined : validateText(data)));
+  record.command('check <filename>').description('Check a Decision Record.').option('--structure', 'Include structure comparison.').option('--json', 'Output as JSON.')
+    .action((filename: string, options: Options) => execute(options, filename, () => validateRecord(filename, options.structure === true),
+      data => data.valid && !options.structure ? undefined : validateText(data)));
   record.command('update <filename>').description('Apply a patch to a Decision Record.').option('--from <path>', 'Read the Decision Record patch from a file instead of standard input.').option('--diff', 'Include the differences from this update.').option('--json', 'Output as JSON.')
     .action((filename: string, options: Options) => execute(options, filename, async () => {
       const root = process.cwd();

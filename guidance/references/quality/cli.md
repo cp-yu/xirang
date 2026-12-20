@@ -7,7 +7,7 @@
 
 {{quality-commands}}
 
-`quality status` reports `baseline.status`, imported Review and Opt facts, and `assignments`. Match `outstanding` IDs to those assignments; `delivered` means the file has arrived, while `imported` means it is in the formal history. `workspace review-check` and `workspace opt-check` identify the operation as `created`, `opened` or `resumed` and return `paths.context` and `paths.delivery`.
+`quality status` reports `baseline.status`, imported Review and Opt facts, and `assignments`. Match `outstanding` IDs to those assignments; `delivered` means the file has arrived, while `imported` means it is in the formal history. `quality assign` returns `operation: created`; `quality open` returns `opened` or `resumed`. Both return `paths.context` and `paths.delivery`.
 
 ## Review assignments
 

@@ -61,7 +61,7 @@ ${commandCompletions}`;
       // Add subcommand completions
       for (const subcmd of cmd.subcommands) {
         lines.push(
-          `complete -c xirang -n '__fish_xirang_using_subcommand ${cmd.name}; and not __fish_xirang_using_subcommand ${subcmd.name}' -a '${subcmd.name}' -d '${this.escapeDescription(subcmd.description)}'`
+          `complete -c xirang -n '__fish_xirang_using_subcommand ${cmd.name}; and test (count (__fish_xirang_tokens)) -eq 2' -a '${subcmd.name}' -d '${this.escapeDescription(subcmd.description)}'`
         );
       }
       lines.push('');
@@ -73,14 +73,22 @@ ${commandCompletions}`;
 
       // Add completions for each subcommand
       for (const subcmd of cmd.subcommands) {
+        const condition = `__fish_xirang_using_subcommand ${cmd.name} ${subcmd.name}`;
         lines.push(`# ${cmd.name} ${subcmd.name} flags`);
         for (const flag of subcmd.flags) {
-          lines.push(...this.generateFlagCompletion(flag, `__fish_xirang_using_subcommand ${cmd.name}; and __fish_xirang_using_subcommand ${subcmd.name}`));
+          lines.push(...this.generateFlagCompletion(flag, condition));
         }
 
         // Add positional completions for subcommand
         if (subcmd.acceptsPositional) {
-          lines.push(...this.generatePositionalCompletion(subcmd.positionalType, `__fish_xirang_using_subcommand ${cmd.name}; and __fish_xirang_using_subcommand ${subcmd.name}`));
+          if (subcmd.secondPositionalChoices) {
+            const flags = subcmd.flags.map(f => f.name + (f.takesValue ? '=' : '')).join(' ');
+            const count = `${condition}; and __fish_xirang_positional_count ${flags}`;
+            lines.push(...this.generatePositionalCompletion(subcmd.positionalType, `${count} 0`));
+            lines.push(`complete -c xirang -n '${count} 1' -a '${subcmd.secondPositionalChoices.join(' ')}' -f`);
+          } else {
+            lines.push(...this.generatePositionalCompletion(subcmd.positionalType, condition));
+          }
         }
       }
     } else {

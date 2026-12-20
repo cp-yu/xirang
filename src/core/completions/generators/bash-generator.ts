@@ -52,6 +52,24 @@ _xirang_completion() {
     cword=$COMP_CWORD
   fi
 
+  # Readline splits paths on word-break characters, including runs such as
+  # ==. Join adjacent fragments using the actual gaps in the command line.
+  local -a args=()
+  local j word line="\${COMP_LINE-}"
+  for ((j=0; j<=cword; j++)); do
+    word="\${words[j]}"
+    if ((j > 0)) && [[ -n $word && $line == "$word"* ]]; then
+      # The cursor is still inside an argument, not at a new position.
+      if ((j == cword)); then return 0; fi
+      args[\${#args[@]}-1]+="$word"
+    elif ((j < cword)) && [[ $word != --no-color ]]; then
+      args+=("$word")
+    fi
+    line=\${line#*"$word"}
+  done
+  words=("\${args[@]}" "$cur")
+  cword=\${#args[@]}
+
   local cmd="\${words[1]}"
   local subcmd="\${words[2]}"
 
@@ -146,6 +164,22 @@ complete -F _xirang_completion xirang
 
     // Handle positional completions
     if (cmd.acceptsPositional) {
+      if (cmd.secondPositionalChoices) {
+        const valued = cmd.flags.filter(f => f.takesValue).map(f => `--${f.name}`).join('|');
+        lines.push(`${indent}local i n=0`);
+        lines.push(`${indent}for ((i=3; i<cword; i++)); do`);
+        lines.push(`${indent}  case "\${words[i]}" in`);
+        if (valued) lines.push(`${indent}    ${valued}) ((++i)) ;;`);
+        lines.push(`${indent}    -*) ;;`);
+        lines.push(`${indent}    *) ((++n)) ;;`);
+        lines.push(`${indent}  esac`);
+        lines.push(`${indent}done`);
+        lines.push(`${indent}if ((i > cword || n > 1)); then return 0; fi`);
+        lines.push(`${indent}if ((n == 1)); then`);
+        lines.push(`${indent}  COMPREPLY=($(compgen -W "${cmd.secondPositionalChoices.join(' ')}" -- "$cur"))`);
+        lines.push(`${indent}  return 0`);
+        lines.push(`${indent}fi`);
+      }
       lines.push(...this.generatePositionalCompletion(cmd.positionalType, indent));
     }
 

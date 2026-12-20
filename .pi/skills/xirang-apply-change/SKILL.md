@@ -11,7 +11,7 @@ metadata:
 
 Implement the agreed solution and assess the improvements in `proposal.md` against the requirements and the user's intent. You are responsible for test analysis, design, implementation, execution and maintenance.
 
-Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
+Before doing stage work, load the xirang-common skill from this tool's discovered skills, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
 Follow the output of `xirang hooks --read apply.before`.
 
@@ -23,7 +23,7 @@ Write every commit message in Apply by the guide from `xirang config project --r
 
 ## Design questions throughout Apply
 
-Settle design questions that arise during Apply under common's Decisions. Prioritize resolving them. While a decision is pending, pause implementation and further verification that depend on it, and continue unaffected work. If a question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`. For design rulings obtained directly, switch to `/skill:xirang-propose` to record them. Leave revision depth and design edits to Propose.
+Settle design questions that arise during Apply under common's Decisions. Prioritize resolving them. While a decision is pending, pause implementation and further verification that depend on it, and continue unaffected work. If a question requires design exploration, switch to Explore by reading `.xirang/references/explore/return.md`. For design rulings obtained directly, switch to the `xirang-propose` skill to record them. Leave revision depth and design edits to Propose.
 
 When the Change needs revision, switch to Propose. Resume Apply once the Change is ready for implementation. Reassess affected goals, implementation and verification evidence against the revised Change. Recheck affected independent opinions.
 
@@ -39,7 +39,7 @@ When the Change needs revision, switch to Propose. Resume Apply once the Change 
 ## Preparation
 
 1. Select the change. If no clear name is provided, infer only from explicit context; otherwise run `xirang list` and ask. Always announce "Using change: <name>".
-2. Run `xirang status --change "<name>"`. Check `formation.status` and `blockers`, then `implementation` for pending Goal and Required Correction IDs. On a task dashboard, use “Tasks Done” for the completed task category.
+2. Run `xirang status "<name>"`. Check `formation.status` and `blockers`, then `implementation` for pending Goal and Required Correction IDs. On a task dashboard, use “Tasks Done” for the completed task category.
 3. Load the shared Xirang Semantic Model context before reading change artifacts.
 Before navigating or interpreting the Semantic Model, read project-root file `.xirang/references/model/context.md`.
 4. Stop when `formation.status` is `blocked` or required artifacts are missing, and return the specific gaps in formation artifacts or the task list to Propose. Read the Plan files among the Change artifact paths returned by status.

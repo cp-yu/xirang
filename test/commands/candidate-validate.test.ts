@@ -312,7 +312,7 @@ describe('Candidate validation', () => {
 
     expect(result.valid).toBe(true);
     expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
-    const details = await runCLI(['candidate', 'check', '--details'], { cwd: root });
+    const details = await runCLI(['candidate', 'check', '--comparison'], { cwd: root });
     expect(details.exitCode).toBe(0);
     for (const content of ['added', 'project.root', 'obsolete', 'ADDED', 'MODIFIED', 'REMOVED', 'Candidate validation test project.', 'Changed candidate validation test project.']) expect(details.stdout).toContain(content);
     expect(result.diff?.entries).toEqual(expect.arrayContaining([
@@ -322,6 +322,12 @@ describe('Candidate validation', () => {
     ]));
   });
 
+  it('rejects the retired --details option', async () => {
+    const result = await runCLI(['candidate', 'check', '--details', '--json'], { cwd: root });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
+  });
+
   it('presents the same directed Relationship in both public comparison formats', async () => {
     const relationship = { source: 'project.root', kind: 'invokes', target: 'cap' };
     await writeModel(candidate, {
@@ -329,7 +335,7 @@ describe('Candidate validation', () => {
       elements: [{ identity: 'cap', parent: 'project.root' }],
       relationshipKinds: [{ identity: 'invokes' }], relationships: [relationship],
     });
-    const args = ['candidate', 'check', '--details'];
+    const args = ['candidate', 'check', '--comparison'];
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect(JSON.parse(json.stdout).data.diff).toContainEqual({ entity: 'relationship', operation: 'ADDED', ...relationship });
     expect((await runCLI(args, { cwd: root })).stdout).toContain('project.root --invokes--> cap');
@@ -397,7 +403,7 @@ describe('Candidate validation', () => {
     expect(section?.children).toEqual([expect.objectContaining({ kind: 'property', identity: 'project.root#Ordered.body', operation: 'MODIFIED' })]);
     expect(JSON.stringify(result.diff)).not.toContain('acceptance-case');
 
-    const cli = await runCLI(['candidate', 'check', '--details', '--json'], { cwd: root });
+    const cli = await runCLI(['candidate', 'check', '--comparison', '--json'], { cwd: root });
     const entry = JSON.parse(cli.stdout).data.diff.find((item: { identity: string }) => item.identity === 'project.root#Ordered');
     expect(entry.target).toEqual({ title: 'Ordered', body: expect.stringContaining('#### Two\n- **WHEN** second\n- **THEN** two holds\n\n#### One') });
     expect(entry.before.body).toContain('#### One');

@@ -46,7 +46,7 @@ describe('top-level show command', () => {
       return read(name, options);
     });
     try {
-      const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
+      const result = await runCLI(['show', 'demo', '--editor', '--json'], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 1, stderr: '' });
       const issues = JSON.parse(result.stdout).diagnostics;
       expect(issues).toMatchObject([{ level: 'error', scope: { kind: 'plan', file }, message: expect.stringContaining('permission denied') }]);
@@ -58,7 +58,7 @@ describe('top-level show command', () => {
 
   it.each(['proposal.md', 'design.md', 'tasks.md'])('reports damaged %s instead of a partial review', async file => {
     await fs.writeFile(path.join(changesDir, 'demo', file), Buffer.from('first\r\nbad\xff\nprivate', 'latin1'));
-    const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
+    const result = await runCLI(['show', 'demo', '--editor', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     const repair = { agentPrompt: expect.any(String), templatePath: expect.stringContaining(file) };
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ scope: { kind: 'plan', file, line: 2 }, repair }]);
@@ -73,7 +73,7 @@ describe('top-level show command', () => {
   });
 
   it.each([
-    ['expected', 'demo'], ['check', '--change', 'demo'],
+    ['expected', 'demo'], ['check', 'demo'],
   ])('preserves damaged proposal diagnostics through %s %s in both formats', async (...args) => {
     await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), Buffer.from('one\ntwo\n\xff\n', 'latin1'));
     const text = await runCLI(args, { cwd: testDir });
@@ -101,7 +101,7 @@ describe('top-level show command', () => {
     await fs.writeFile(path.join(changeDir, 'proposal.md'), '# Change: Review\n');
     await fs.writeFile(path.join(changeDir, 'design.md'), 'Decision text.\n');
 
-    const result = await runCLI(['show', 'review', '--review', '--json'], { cwd: testDir });
+    const result = await runCLI(['show', 'review', '--editor', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(0);
     const json = JSON.parse(result.stdout).data;
     expect(json).toMatchObject({ change: 'review', valid: true });
@@ -135,7 +135,7 @@ describe('top-level show command', () => {
       'elements/custom.md': '---\nentity: element-declaration\nidentity: item\nkind: capability\nparent: root\ntitle: Item\ndefinition: Updated definition.\noperation: MODIFIED\n---\n\n## MODIFIED Sections\n\n### Section: Edited\n\nItem SHALL use new text.\n',
     });
     await fs.writeFile(path.join(directory, 'proposal.md'), '# Change: Complete\n');
-    const result = await runCLI(['show', 'complete', '--review', '--json'], { cwd: testDir });
+    const result = await runCLI(['show', 'complete', '--editor', '--json'], { cwd: testDir });
     const sources = JSON.parse(result.stdout).data.sources;
     expect(sources).toHaveLength(1);
     expect(sources[0].entries).toHaveLength(2);
@@ -155,7 +155,7 @@ describe('top-level show command', () => {
       'elements/owner.md': owner,
     });
 
-    const result = await runCLI(['show', 'source-ownership', '--review', '--json'], { cwd: testDir });
+    const result = await runCLI(['show', 'source-ownership', '--editor', '--json'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 0, stderr: '' });
     expect(JSON.parse(result.stdout).data.sources).toEqual([
       { path: 'elements/navigation.md', entries: [], before: expect.stringContaining('identity: root'), after: expect.stringContaining('Updated Root.') },
@@ -169,7 +169,7 @@ describe('top-level show command', () => {
       'elements/ghost.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: ghost\n---\n',
     });
     await fs.writeFile(path.join(changeDir, 'proposal.md'), '## Why\nInvalid.\n');
-    const result = await runCLI(['show', 'invalid-review', '--review', '--json'], { cwd: testDir });
+    const result = await runCLI(['show', 'invalid-review', '--editor', '--json'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).data).toBeUndefined();
     expect(JSON.parse(result.stdout).diagnostics.length).toBeGreaterThan(0);
@@ -204,16 +204,22 @@ describe('top-level show command', () => {
   });
 
   it('rejects an editor projection without JSON instead of showing the proposal', async () => {
-    const result = await runCLI(['show', 'demo', '--review'], { cwd: testDir });
+    const result = await runCLI(['show', 'demo', '--editor'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stdout: '' });
     expect(result.stderr).toContain('ARGUMENT_INVALID');
     expect(result.stderr).toContain('--json');
   });
 
-  it('includes compiler warnings without hiding a usable index or review projection', async () => {
+  it('rejects the retired --review option', async () => {
+    const result = await runCLI(['show', 'demo', '--review', '--json'], { cwd: testDir });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
+  });
+
+  it('includes compiler warnings without hiding a usable index or editor projection', async () => {
     const kind = path.join(testDir, '.xirang', 'model', 'metamodel', 'capability.md');
     await fs.rename(kind, path.join(testDir, '.xirang', 'model', 'elements', 'capability.md'));
-    for (const options of [[], ['--review']]) {
+    for (const options of [[], ['--editor']]) {
       const result = await runCLI(['show', 'demo', '--json', ...options], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 0, stderr: '' });
       expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { valid: true,

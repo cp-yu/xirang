@@ -53,7 +53,6 @@ const PROGRESS_SPINNER = {
 
 type SetupCommandOptions = {
   tools?: string;
-  force?: boolean;
   interactive?: boolean;
 };
 
@@ -63,12 +62,10 @@ type SetupCommandOptions = {
 
 export class SetupCommand {
   private readonly toolsArg?: string;
-  private readonly force: boolean;
   private readonly interactiveOption?: boolean;
 
   constructor(options: SetupCommandOptions = {}) {
     this.toolsArg = options.tools;
-    this.force = options.force ?? false;
     this.interactiveOption = options.interactive;
   }
 

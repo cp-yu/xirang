@@ -28,8 +28,8 @@ Explore SHALL 结合 Semantic Model 的 Elements、Relationships、Element Contr
 - **全局恢复有明确触发条件**
 
   - 整体模型理解已丢失、上下文压缩或需要全局结构诊断
-  - Explore 使用 `arch outline` 显式展开所需结构，必要时使用无 Contract 的完整 `arch snapshot`
-  - snapshot 不是普通探索的默认入口
+  - Explore 使用 `arch outline` 显式展开所需结构，必要时全部展开 Definitions、Relationships 与 Metamodel
+  - 全部展开不是普通探索的默认入口
 
 在已初始化但没有语义内容的工作区，首次 Explore SHALL 接受普通模型查询返回的有效空结果，基于用户意图与授权项目证据识别拟建范围，按确认即记录，不要求先 Build。current Semantic Model 存在但无效时不得以空基准记录确认。
 

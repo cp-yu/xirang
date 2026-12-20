@@ -23,13 +23,13 @@ status SHALL 只读展示活动 Change 的制品、两组顶层任务、绑定�
 - **records**：绑定记录的精确文件名列表，无绑定时为空列表；`--no-records` 时省略该块。清单不参与推进判定，隔离前后可据此核对。
 - **blockers**：每项 `{code, path?, line?, message, owner}`，`owner` 由 code 确定（如任务结构问题为 `propose`）。阻塞项只在此处给出，不在 `diagnostics` 或文本 stderr 中重复。
 
-文本首行为 Change 名与工作流名，随后按 formation、implementation、quality、records、blockers、artifacts 逐行呈现；制品状态用 `done`、`ready`、`blocked` 字样，不使用与任务勾选冲突的符号。semantic-delta 只给出各分区文件数，逐文件路径在 `--details` 中给出。
+文本首行为 Change 名与工作流名，随后按 formation、implementation、quality、records、blockers、artifacts 逐行呈现；制品状态用 `done`、`ready`、`blocked` 字样，不使用与任务勾选冲突的符号。semantic-delta 只给出各分区文件数，逐文件路径在 `--files` 中给出。
 
 `status` SHALL 区分适用制品的就绪情况与质量进展。缺 `tasks.md` 为制品缺口。声明 `## Goals: none` 时 Goals 计数均为零，修正及其跳过按实际状态展示。即使任务待办或制品不齐，默认仍报告可确定的已导入 Review 与 OPT 事实及独立诊断。`--no-quality` 保留制品、两组进度、非质量诊断及适用记录清单，跳过 Quality 读取。两项查询开关均不改变 `formation.status` 的判定。状态为 blocked 时查询本身成功，退出码为 0。
 
 ### Section: Edge Cases and Exception Handling
 
-未选目标且无活动 Change 时 SHALL 以 0 返回有效空查询，文本明确无活动 Change，不带创建指令或成功回执，JSON 的 data 为 {"changes":[]}。已有活动 Change 但未选时非零退出，诊断报告缺少必需的 --change 及可选项；显式不存在时报 Change '<name>' not found 并非零退出；JSON 失败以 success 为 false 和 diagnostics 表达，不冒充空查询。
+未选目标且无活动 Change 时 SHALL 以 0 返回有效空查询，文本明确无活动 Change，不带创建指令或成功回执，JSON 的 data 为 {"changes":[]}。已有活动 Change 但未选时非零退出，诊断报告缺少必需的 Change 名及可选项；显式不存在时报 Change '<name>' not found 并非零退出；JSON 失败以 success 为 false 和 diagnostics 表达，不冒充空查询。
 
 ### Section: Key Examples
 
@@ -41,7 +41,7 @@ G1 完成且子项已跳过，G2 待办；R1 完成，R2 整项合法跳过。�
 
 #### 空与错误
 
-无活动 Change 的空查询不是空 stdout；显式 --change missing 仍失败。
+无活动 Change 的空查询不是空 stdout；显式 `status missing` 仍失败。
 
 #### 独立选项
 

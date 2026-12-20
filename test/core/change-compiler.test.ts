@@ -2,7 +2,6 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Validator } from '../../src/core/validation/validator.js';
 import { compileChange } from '../../src/core/change-compiler.js';
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../helpers/model-fixture.js';
 
@@ -280,7 +279,6 @@ describe('compileChange', () => {
     expect(result.diagnostics).toEqual([]);
     const element = result.target!.elements.find(item => item.declaration.identity === 'old.id')!;
     expect(element.sections.find(section => section.name === name)?.body).toBe(`Policy text.\n\n#### ${caseName}\n\nThe result MUST be observable.`);
-    expect(new Validator().validateElementContract(element, file).issues).toEqual([]);
   });
 
   it.each([['relationship-kind', 'project'], ['element-kind', 'invokes']])('attributes a cross-Kind collision to the added %s', async (entity, id) => {

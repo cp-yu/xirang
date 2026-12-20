@@ -25,10 +25,7 @@ describe('positional-types', () => {
     }
   });
 
-  it('真实 CLI 的每个 positional command 都声明 completion type', () => {
-    const missing = collectPositionalCommandPaths(program)
-      .filter((commandPath) => !POSITIONAL_TYPE_MAP[commandPath]);
-
-    expect(missing).toEqual([]);
+  it('补全类型与真实 CLI 的位置参数命令一一对应', () => {
+    expect(Object.keys(POSITIONAL_TYPE_MAP).sort()).toEqual(collectPositionalCommandPaths(program).sort());
   });
 });

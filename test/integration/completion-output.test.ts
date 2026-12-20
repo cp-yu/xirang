@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
@@ -15,14 +16,50 @@ describe('real completion installer output', () => {
     await fs.rm(home, { recursive: true, force: true });
   });
 
-  it('does not offer the removed Browser or arch export commands', async () => {
+  it('offers the current architecture and assignment commands', async () => {
     const result = await runCLI(['completion', 'generate', 'fish']);
     expect(result.exitCode, result.stderr).toBe(0);
     expect(result.stdout).toMatch(/-a 'outline'/);
-    expect(result.stdout).not.toMatch(/-a '(view|export)'/);
+    expect(result.stdout).not.toMatch(/-a '(view|export|snapshot|workspace|review-check|opt-check)'/);
+    expect(result.stdout).toMatch(/-a 'assign'/);
+    expect(result.stdout).toMatch(/-a 'changed-files'/);
   });
 
-  it.each(['bash', 'zsh', 'fish', 'powershell'])('does not expose feedback in generated or installed %s completions', async shell => {
+  it.for(['bash', 'fish'])('routes %s completion by command and argument rather than fixed word offsets', async (shell, context) => {
+    if (spawnSync(shell, ['--version']).status !== 0) return context.skip();
+    const generated = await runCLI(['completion', 'generate', shell]);
+    expect(generated.exitCode).toBe(0);
+    // Without bash-completion, Readline emits a separate word for the equals sign.
+    const probe = shell === 'bash' ? `
+      probe() {
+        COMP_LINE=$1
+        shift
+        COMP_WORDS=("$@")
+        COMP_CWORD=$(($# - 1))
+        _xirang_completion
+        echo "<\${COMPREPLY[*]}>"
+      }
+      probe 'xirang quality assign demo --project-root=/tmp r' xirang quality assign demo --project-root = /tmp r
+      probe 'xirang --no-color quality --no-color assign --project-root /tmp demo o' xirang --no-color quality --no-color assign --project-root /tmp demo o
+      probe 'xirang quality assign --project-root=/tmp/a==b@c demo r' xirang quality assign --project-root = /tmp/a == b @ c demo r
+      probe 'xirang quality assign demo --project-root=r' xirang quality assign demo --project-root = r
+      probe 'xirang quality assign demo --project-root=/tmp/a==r' xirang quality assign demo --project-root = /tmp/a == r
+    ` : `
+      complete -C 'xirang --no-color quality --no-color assign demo r'
+      complete -C 'xirang quality assign --project-root=/tmp demo o'
+      complete -C 'xirang --no-color arch check --'
+    `;
+    const script = path.join(home, `probe.${shell}`);
+    await fs.writeFile(script, generated.stdout + '\n' + probe);
+    const result = spawnSync(shell, shell === 'bash' ? ['--noprofile', '--norc', script] : ['--no-config', script], {
+      cwd: home, encoding: 'utf8', env: { ...process.env, HOME: home, BASH_ENV: '' },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const words = result.stdout.trim().split(/\r?\n/).map(line => line.split('\t')[0]);
+    expect(words).toEqual(shell === 'bash' ? ['<review>', '<opt>', '<review>', '<>', '<>'] : ['review', 'opt', '--json']);
+  });
+
+  it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async shell => {
     const profile = path.join(home, 'profile.ps1');
     const env = { ZSH: '', PROFILE: profile, XDG_CONFIG_HOME: home, XIRANG_NO_AUTO_CONFIG: '' };
     for (const name of ['.bashrc', '.zshrc', 'profile.ps1']) await fs.writeFile(path.join(home, name), '# User configuration\n');
@@ -41,7 +78,10 @@ describe('real completion installer output', () => {
     expect(JSON.parse(refused.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'CONFIRMATION_REQUIRED' }] });
     await expect(fs.readFile(JSON.parse(installed.stdout).data.installedPath, 'utf8')).resolves.toBe(script);
     expect(script).toMatch(/\bcompletion\b/);
-    expect(script).not.toMatch(/\bfeedback\b/i);
+    expect(script).not.toMatch(/\b(?:feedback|review-check|opt-check|from-path|not-performed)\b/i);
+    for (const word of ['skip-opt', 'changed-files', 'editor', 'files', 'current', 'clean', 'inventory', 'comparison', 'structure', 'reached']) {
+      expect(script).toContain(word);
+    }
   });
 
   it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps %s first/repeated installs and uninstall within the output contract', async shell => {

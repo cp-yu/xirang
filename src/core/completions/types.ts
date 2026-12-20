@@ -50,7 +50,7 @@ export interface CommandDefinition {
   flags: FlagDefinition[];
 
   /**
-   * Subcommands (e.g., "quality review")
+   * Subcommands (e.g., "quality assign")
    */
   subcommands?: CommandDefinition[];
 
@@ -72,6 +72,7 @@ export interface CommandDefinition {
    * - undefined: No specific completion
    */
   positionalType?: 'change-id' | 'archive-change-id' | 'contract-id' | 'change-or-contract-id' | 'path' | 'shell' | 'text' | 'element-id';
+  secondPositionalChoices?: readonly string[];
 }
 
 /**

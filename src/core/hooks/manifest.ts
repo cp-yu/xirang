@@ -14,7 +14,7 @@ const schema = z.strictObject({
 });
 
 export type ExtensionProblemCode =
-  'EXTENSION_MANIFEST_INVALID' | 'EXTENSION_HOOK_UNKNOWN' | 'EXTENSION_KNOWLEDGE_UNREADABLE' |
+  'EXTENSION_MANIFEST_INVALID' | 'EXTENSION_HOOK_UNKNOWN' | 'EXTENSION_GUIDANCE_UNREADABLE' |
   'EXTENSION_IDENTITY_CONFLICT' | 'EXTENSION_MANIFEST_WARNING';
 
 /** One independently reportable extension problem; `message` states the reason with its positions and paths. */
@@ -38,9 +38,9 @@ export function isExtensionError(problem: ExtensionProblem) {
 
 export function extensionDiagnostic(problem: ExtensionProblem, forHook = false) {
   const suggestion: Record<ExtensionProblemCode, string> = {
-    EXTENSION_MANIFEST_INVALID: 'Correct `extension.yaml` so it has a `name` and a `hooks` map from hook points to guidance files.',
+    EXTENSION_MANIFEST_INVALID: 'Correct `extension.yaml` so it has a `name` and a `hooks` map from hook points to hook guidance paths.',
     EXTENSION_HOOK_UNKNOWN: 'Rename the hook point to one of the candidates or remove the entry.',
-    EXTENSION_KNOWLEDGE_UNREADABLE: 'Restore the guidance file or correct its path in `extension.yaml`.',
+    EXTENSION_GUIDANCE_UNREADABLE: 'Restore the hook guidance or correct its path in `extension.yaml`.',
     EXTENSION_IDENTITY_CONFLICT: 'Enable each extension name once; rename or remove the conflicting declaration.',
     EXTENSION_MANIFEST_WARNING: 'Check the YAML syntax and tags in `extension.yaml`.',
   };
@@ -108,7 +108,7 @@ export function isBuiltInExtension(root: string, directory: string) {
 export const extensionPositions = Symbol('extensionPositions');
 type ExtensionConfig = { extensions?: readonly string[]; [extensionPositions]?: number[] };
 
-/** Determine ownership across the whole set before any knowledge or values are delivered. */
+/** Determine ownership across the whole set before any guidance or values are delivered. */
 export function discoverExtensions(root: string, config: ExtensionConfig | null) {
   const refs = config?.extensions ?? PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
   const owners = new Map<string, string[]>();

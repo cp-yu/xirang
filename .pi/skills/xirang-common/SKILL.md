@@ -72,7 +72,7 @@ Select the matching stage below and load its missing guidance before stage work.
 | build | xirang-build | Build or rebuild the Semantic Model as one reviewed Candidate |
 | snack | xirang-snack | Create or update a Change from an existing implementation. |
 
-Locate the skill using this tool's discovered skill location, or the explicit skill name as a sibling directory of this skill: ../<skill-name>/SKILL.md. Use the declared mapping; do not derive names from titles or invent tool command syntax.
+Locate the skill using this tool's discovered skill location. Use the declared mapping; do not derive names from titles or invent tool command syntax.
 
 Follow the current stage's rules and responsibilities. Judge by the overall objective and investigate whatever the stage's work needs, but act only within the current stage's responsibilities and authority. Route a worthwhile finding outside them to the responsible stage, or to the user under Decisions, and continue the work it does not affect.
 

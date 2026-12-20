@@ -77,8 +77,8 @@ export async function validateChangeExists(
   if (!changeName) {
     const available = await getAvailableChanges(projectRoot);
     throw new CliError('CHANGE_REQUIRED', available.length
-      ? `Missing required option --change. Available changes:\n  ${available.join('\n  ')}`
-      : 'Missing required option --change.');
+      ? `Missing required Change name. Available Changes:\n  ${available.join('\n  ')}`
+      : 'Missing required Change name.');
   }
 
   // Validate change name format to prevent path traversal

@@ -11,7 +11,7 @@ definition: List Command 定义 `xirang list` 的行为：扫描活动 changes�
 
 ### Section: Scope and Non-goals
 
-list SHALL 仅扫描 .xirang/changes/ 活动目录，排除 archive/，默认与 --changes 等价，不扫描 Contract。
+list SHALL 仅扫描 .xirang/changes/ 活动目录，排除 archive/，不扫描 Contract，不提供 `--changes` 等类型过滤选项。
 
 ### Section: Business Logic
 

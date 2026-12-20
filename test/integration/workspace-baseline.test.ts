@@ -39,9 +39,9 @@ async function query(args: string[], cwd = impl) {
   expect(result.exitCode, result.stderr).toBe(0);
   return result.stdout && JSON.parse(result.stdout).data;
 }
-const check = (role: string) => ['workspace', role + '-check', 'demo', '--project-root', root];
-const open = (id: number, role = 'review') => [...check(role), '--assignment', String(id)];
-const submit = (id: number, role = 'review') => ['quality', role, 'demo', '--assignment', String(id)];
+const assignArgs = (role: 'review' | 'opt') => ['quality', 'assign', 'demo', role, '--project-root', root];
+const openArgs = (id: number) => ['quality', 'open', 'demo', '--project-root', root, '--assignment', String(id)];
+const importArgs = (id: number) => ['quality', 'import', 'demo', '--assignment', String(id)];
 const status = () => query(['quality', 'status', 'demo', '--history']);
 const opinion = (id: number, value: unknown) => fs.writeFile(path.join(exchange, String(id), 'opinion.json'), JSON.stringify(value));
 function assign(body: ReviewAssignment | OptContext['assignment'], cwd = impl) {
@@ -49,7 +49,7 @@ function assign(body: ReviewAssignment | OptContext['assignment'], cwd = impl) {
     ? { role: 'opt', assignment: body } : { role: 'review', assignment: body });
 }
 async function assignViaPipe(body: object, cwd = impl) {
-  const job = exec(process.execPath, [cli, ...check('readOnly' in body ? 'opt' : 'review'), '--assign', '-', '--json'], { cwd });
+  const job = exec(process.execPath, [cli, ...assignArgs('readOnly' in body ? 'opt' : 'review'), '--json'], { cwd });
   job.child.stdin!.end(JSON.stringify(body));
   const { stdout, stderr } = await job;
   expect(stderr).toBe('');
@@ -57,7 +57,7 @@ async function assignViaPipe(body: object, cwd = impl) {
   expect(response.success).toBe(true);
   return response.data;
 }
-const changedPaths = async (cwd = impl) => (await query(['workspace', 'changed-files', 'demo'], cwd)).files.map((file: { path: string }) => file.path);
+const changedPaths = async (cwd = impl) => (await query(['quality', 'changed-files', 'demo'], cwd)).files.map((file: { path: string }) => file.path);
 async function commit(message: string) {
   await git(['add', '.']);
   await git(['commit', '-qm', message]);
@@ -218,7 +218,7 @@ it('keeps an owned Exchange readable with a pending archive marker', async () =>
   const current = await status();
   expect(current.assignments).toMatchObject([{ id: assignment.assignmentId, status: 'created' }]);
   expect(current.gaps).toEqual([]);
-  const opened = await query(open(assignment.assignmentId), root);
+  const opened = await query(openArgs(assignment.assignmentId), root);
   expect(opened).toMatchObject({ operation: 'opened', assignmentId: assignment.assignmentId, checks: { identity: { changeInstanceId: instanceId } } });
 });
 
@@ -304,7 +304,7 @@ it('keeps a detached opinion at its own commit and imports it only from the impl
   await expect(assign({ ...early, goals: ['G2'] }, detached)).rejects.toThrow(/G2/);
   const result = await assign(early, detached);
   expect(result.location).toBe(path.join(exchange, '1'));
-  expect(await query(open(1), root)).toMatchObject({ commit: partial, checks: {
+  expect(await query(openArgs(1), root)).toMatchObject({ commit: partial, checks: {
     checkout: { root: detached }, baseline: { checkoutRoot: impl },
   } });
   await opinion(1, { targets: earlyTargets });
@@ -312,19 +312,19 @@ it('keeps a detached opinion at its own commit and imports it only from the impl
   const before = await fs.readFile(path.join(impl, quality));
   await git(['switch', '-qc', 'other']);
   for (const cwd of [impl, detached]) {
-    await expect(importOpinion(cwd, path.join(cwd, dir), 'review', 1)).rejects.toThrow('recorded implementation branch and checkout');
+    await expect(importOpinion(cwd, path.join(cwd, dir), 1)).rejects.toThrow('recorded implementation branch and checkout');
   }
   await git(['switch', '-q', 'implementation']);
   await fs.appendFile(path.join(detached, quality), '\n');
-  expect((await run(submit(1))).stdout).toContain('.quality.json');
+  expect((await run(importArgs(1))).stdout).toContain('.quality.json');
   await git(['restore', quality], detached);
   await git(['switch', '--detach', head], detached);
-  expect((await run(submit(1))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
+  expect((await run(importArgs(1))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
   expect(await fs.readFile(path.join(impl, quality))).toEqual(before);
   await git(['switch', '--detach', partial], detached);
-  await query(submit(1));
+  await query(importArgs(1));
   await git(['worktree', 'remove', detached]);
-  await query(submit(1));
+  await query(importArgs(1));
   expect((await status()).review.latest).toMatchObject({ commit: partial, kind: 'early-partial' });
   expect((await assign({ ...full, gaps: ['Account unavailable'] })).context.commit).toBe(head);
 }, 30000);
@@ -357,14 +357,14 @@ it('rejects early Review open and import when implementation identity is missing
     if (identity === undefined) await fs.unlink(identityFile);
     else await fs.writeFile(identityFile, `${identity}\n`);
     const code = identity === undefined ? 'CHANGE_IDENTITY_MISSING' : 'CHANGE_IDENTITY_MISMATCH';
-    await expect(openAssignment(root, 'demo', assignment.assignmentId, 'review', false)).rejects.toMatchObject({ code });
-    await expect(importOpinion(impl, path.join(impl, dir), 'review', assignment.assignmentId)).rejects.toMatchObject({ code });
+    await expect(openAssignment(root, 'demo', assignment.assignmentId, false)).rejects.toMatchObject({ code });
+    await expect(importOpinion(impl, path.join(impl, dir), assignment.assignmentId)).rejects.toMatchObject({ code });
     expect(await fs.readFile(qualityFile)).toEqual(originalQuality);
   }
   await fs.writeFile(identityFile, originalIdentity);
 
-  expect(await query(open(assignment.assignmentId), root)).toMatchObject({ checks: { identity: { changeInstanceId: originalIdentity.trim() } } });
-  await query(submit(assignment.assignmentId));
+  expect(await query(openArgs(assignment.assignmentId), root)).toMatchObject({ checks: { identity: { changeInstanceId: originalIdentity.trim() } } });
+  await query(importArgs(assignment.assignmentId));
   expect((await status()).review.latest).toMatchObject({ id: assignment.assignmentId, kind: 'early-partial' });
 }, 30000);
 
@@ -389,8 +389,8 @@ it('rejects old or mixed Review context and delivery fields without changing his
   for (const invalid of [{ ...assignment, reviewKind: 'reassessment' }, { ...assignment, reassessment: true }]) {
     const bad = JSON.stringify({ ...JSON.parse(current), assignment: invalid });
     await fs.writeFile(paths.context, bad);
-    expect((await run(open(1))).exitCode).not.toBe(0);
-    expect((await run(submit(1))).exitCode).not.toBe(0);
+    expect((await run(openArgs(1))).exitCode).not.toBe(0);
+    expect((await run(importArgs(1))).exitCode).not.toBe(0);
     expect(await fs.readFile(paths.context, 'utf8')).toBe(bad);
     expect(await fs.readFile(file)).toEqual(original);
   }
@@ -398,13 +398,13 @@ it('rejects old or mixed Review context and delivery fields without changing his
   const legacy = { reassessment: { subject: 'retry', assessment: 'old', recommendation: 'Keep' } };
   for (const invalid of [legacy, { ...legacy, followUp }, { followUp: { ...followUp, assessment: 'old' } }]) {
     await opinion(1, invalid);
-    expect((await run(submit(1))).exitCode).not.toBe(0);
+    expect((await run(importArgs(1))).exitCode).not.toBe(0);
     expect(await fs.readFile(paths.delivery, 'utf8')).toBe(JSON.stringify(invalid));
     expect(await fs.readFile(file)).toEqual(original);
   }
   await opinion(1, { followUp });
-  await query(submit(1));
-  await query(submit(1));
+  await query(importArgs(1));
+  await query(importArgs(1));
   await fs.unlink(paths.delivery);
   expect((await status()).history.reviews).toMatchObject([{ context: { assignment }, opinion: { followUp } }]);
 });
@@ -424,12 +424,12 @@ it('imports groups out of order and preserves their associations on cross-commit
     assignments: [{ id: 1, status: 'delivered' }, { id: 2, status: 'delivered' }],
     gaps: [{ code: 'DELIVERY_INVALID', assignmentId: 1 }],
   });
-  await query(submit(2));
-  const rejected = await run(submit(1));
+  await query(importArgs(2));
+  const rejected = await run(importArgs(1));
   expect(rejected.exitCode).toBe(2);
   expect(JSON.parse(rejected.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: { kind: 'input', ref: 'targets.0.risk' }, suggestion: expect.any(String) }));
   await opinion(1, { targets });
-  await query(submit(1));
+  await query(importArgs(1));
   expect(await query(['quality', 'status', 'demo'])).toMatchObject({
     review: { full: 'absent', latest: { id: 1, commit: first, scope: 'group' } },
     assignments: [
@@ -445,18 +445,18 @@ it('imports groups out of order and preserves their associations on cross-commit
   await assign(overallReview);
   for (const invalid of [{ assessment: 'Legacy', recommendation: 'Keep' }, { ...overall, assessment: 'Legacy' }]) {
     await opinion(3, { overall: invalid });
-    expect((await run(submit(3))).exitCode).not.toBe(0);
+    expect((await run(importArgs(3))).exitCode).not.toBe(0);
   }
-  expect((await query(open(3))).related).toMatchObject([{ context: { commit: first } }, { context: { commit: first } }]);
+  expect((await query(openArgs(3))).related).toMatchObject([{ context: { commit: first } }, { context: { commit: first } }]);
   await opinion(3, { overall });
-  await query(submit(3));
+  await query(importArgs(3));
   await git(['commit', '-qam', 'advance']);
   await opinion(1, { targets: [Object.fromEntries(Object.entries(targets[0]).reverse())] });
   const file = path.join(impl, quality);
   const original = await fs.readFile(file);
-  await query(submit(1));
+  await query(importArgs(1));
   await opinion(1, { targets: [{ ...targets[0], evidence: 'different' }] });
-  expect((await run(submit(1))).stdout).toContain('ASSIGNMENT_CONFLICT');
+  expect((await run(importArgs(1))).stdout).toContain('ASSIGNMENT_CONFLICT');
   expect(await fs.readFile(file)).toEqual(original);
   await fs.rm(exchange, { recursive: true });
   const history = await status();
@@ -465,7 +465,7 @@ it('imports groups out of order and preserves their associations on cross-commit
   expect(history.gaps.map((gap: { code: string }) => gap.code)).toEqual(['ASSIGNMENT_DIRECTORY_MISSING', 'ASSIGNMENT_DIRECTORY_MISSING', 'ASSIGNMENT_DIRECTORY_MISSING']);
   expect((await assign({ reviewKind: 'follow-up', subject: 'retry', basis: 'Changed code' })).assignmentId).toBe(4);
   await opinion(4, { followUp: { subject: 'retry', ...overall } });
-  await query(submit(4));
+  await query(importArgs(4));
 }, 30000);
 
 it('assigns from one again when the previous Change closed and its Exchange moved', async () => {
@@ -482,10 +482,10 @@ it('assigns from one again when the previous Change closed and its Exchange move
   await start();
   const fresh = await assignViaPipe(full);
   expect(fresh.assignmentId).toBe(1);
-  expect(await query(open(1))).toEqual({ ...fresh, operation: 'opened' });
+  expect(await query(openArgs(1))).toEqual({ ...fresh, operation: 'opened' });
   expect((await status()).gaps).toEqual([]);
   await opinion(1, { targets, overall });
-  await query(submit(1));
+  await query(importArgs(1));
   expect((await status()).review.latest).toMatchObject({ id: 1, commit: fresh.commit });
   expect(await fs.readFile(previous)).toEqual(saved);
   expect(saved).not.toEqual(await fs.readFile(fresh.paths.context));
@@ -509,8 +509,8 @@ it('reserves one namespace for concurrent Review and Opt and leaves interrupted 
   await fs.mkdir(path.join(exchange, '3'));
   expect((await assign(full)).assignmentId).toBe(4);
   expect((await status()).assignments).toHaveLength(3);
-  await expect(openAssignment(root, 'demo', 3, 'review', false)).rejects.toMatchObject({ code: 'ASSIGNMENT_UNKNOWN' });
-  await expect(openAssignment(root, 'demo', both[0].assignmentId, 'opt', false)).rejects.toMatchObject({ code: 'ASSIGNMENT_CONTEXT_MISMATCH' });
+  await expect(openAssignment(root, 'demo', 3, false)).rejects.toMatchObject({ code: 'ASSIGNMENT_UNKNOWN' });
+  await expect(openAssignment(root, 'demo', both[0].assignmentId, false)).resolves.toMatchObject({ context: { role: both[0].role } });
 }, 20000);
 
 it('uses committed tasks, current Semantic Model and Delta Section identities instead of later working files', async () => {
@@ -564,28 +564,28 @@ it('uses committed tasks, current Semantic Model and Delta Section identities in
   const assigned = await assign({ ...full, evidence: [evidence], gaps: ['Hardware check'] });
   expect(assigned.context.assignment).toMatchObject({ evidence: [evidence], gaps: ['Hardware check'] });
   await opinion(1, { targets, overall });
-  await query(submit(1));
+  await query(importArgs(1));
   await assign(full);
   await git(['commit', '--allow-empty', '-qm', 'later']);
   await opinion(2, { targets, overall });
-  expect((await run(submit(2))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
+  expect((await run(importArgs(2))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
 }, 30000);
 
 it('keeps Review history out of the Optimizer related-delivery context', async () => {
   await start();
   const review = await assign(full);
   await opinion(review.assignmentId, { targets, overall });
-  await query(submit(review.assignmentId));
-  expect(await query(['workspace', 'changed-files', 'demo'])).toMatchObject({ files: expect.arrayContaining([
+  expect(await run(importArgs(review.assignmentId))).toMatchObject({ exitCode: 0, stdout: '{"success":true}\n', stderr: '' });
+  expect(await query(['quality', 'changed-files', 'demo'])).toMatchObject({ files: expect.arrayContaining([
     expect.objectContaining({ path: gitPath(quality), category: 'change' })]) });
 
   const firstOpt = await assign({ readOnly: false });
-  expect((await query(open(firstOpt.assignmentId, 'opt'))).related).toEqual([]);
+  expect((await query(openArgs(firstOpt.assignmentId))).related).toEqual([]);
   await opinion(firstOpt.assignmentId, { changes: [], verification: 'Inspected the current behavior', recommendation: 'Stop' });
-  await query(submit(firstOpt.assignmentId, 'opt'));
+  expect(await runCLI(importArgs(firstOpt.assignmentId), { cwd: impl })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
 
   const secondOpt = await assign({ readOnly: true });
-  const context = await query(open(secondOpt.assignmentId, 'opt'));
+  const context = await query(openArgs(secondOpt.assignmentId));
   expect(context.related).toHaveLength(1);
   expect(context.related[0].context).toMatchObject({ assignmentId: firstOpt.assignmentId, role: 'opt' });
 }, 30000);
@@ -593,9 +593,9 @@ it('keeps Review history out of the Optimizer related-delivery context', async (
 it('keeps unrelated branches and dirty work outside Opt imports, and records an empty improvement delivery', async () => {
   const startCommit = await start();
   const { assignmentId } = await assign({ readOnly: false });
-  const read = open(assignmentId, 'opt');
+  const read = openArgs(assignmentId);
   await git(['switch', '-qc', 'wrong']);
-  await expect(openAssignment(root, 'demo', assignmentId, 'opt', true)).rejects.toThrow('recorded implementation branch');
+  await expect(openAssignment(root, 'demo', assignmentId, true)).rejects.toThrow('recorded implementation branch');
   await git(['switch', '-q', 'demo']);
   const other = await git(['commit-tree', 'HEAD^{tree}', '-p', base, '-m', 'unrelated']);
   await git(['update-ref', 'HEAD', other]);
@@ -603,13 +603,13 @@ it('keeps unrelated branches and dirty work outside Opt imports, and records an 
   await git(['update-ref', 'HEAD', startCommit]);
   const file = path.join(impl, 'unrelated');
   await fs.writeFile(file, 'keep');
-  await expect(openAssignment(root, 'demo', assignmentId, 'opt', false)).rejects.toThrow(/uncommitted paths.*unrelated/);
+  await expect(openAssignment(root, 'demo', assignmentId, false)).rejects.toThrow(/uncommitted paths.*unrelated/);
   expect((await query([...read, '--resume'])).checks.checkout).toMatchObject({ status: 'dirty-allowed', paths: expect.arrayContaining(['unrelated']) });
   await opinion(assignmentId, { changes: [], attempts: ['Reverted'], verification: 'Compared output', recommendation: 'Stop' });
-  expect((await run(submit(assignmentId, 'opt'))).stdout).toContain('unrelated');
+  expect((await run(importArgs(assignmentId))).stdout).toContain('unrelated');
   expect(await fs.readFile(file, 'utf8')).toBe('keep');
   await fs.rm(file);
-  await query(submit(assignmentId, 'opt'));
+  await query(importArgs(assignmentId));
   expect((await status()).history.opt).toMatchObject({ disposition: 'delivered', opinions: [{
     context: { commit: startCommit, assignment: { readOnly: false } }, resultCommit: startCommit, opinion: { changes: [], attempts: ['Reverted'] },
   }] });
@@ -619,7 +619,7 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   const startCommit = await start();
   const opt = await assign({ readOnly: false, scope: 'helpers' });
   const original = await fs.readFile(opt.contextPath);
-  const read = open(1, 'opt');
+  const read = openArgs(1);
   const resume = [...read, '--resume'];
   await fs.writeFile(path.join(impl, 'A'), 'improve');
   const first = await commit('A');
@@ -627,7 +627,7 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   await git(['add', 'B']);
   await fs.appendFile(path.join(impl, 'carried.ts'), 'unstaged');
   await fs.writeFile(path.join(impl, 'D'), 'untracked');
-  await expect(openAssignment(root, 'demo', 1, 'opt', false)).rejects.toMatchObject({ code: 'CHECKOUT_HEAD_CHANGED' });
+  await expect(openAssignment(root, 'demo', 1, false)).rejects.toMatchObject({ code: 'CHECKOUT_HEAD_CHANGED' });
   expect(await query(resume)).toMatchObject({ operation: 'resumed', assignmentId: 1, commit: startCommit, checks: {
     head: { status: 'advanced', expected: startCommit, actual: first },
     checkout: { status: 'dirty-allowed', paths: expect.arrayContaining(['B', 'carried.ts', 'D']) },
@@ -638,20 +638,20 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   const result = { verification: 'Checked CLI', recommendation: 'retain' };
   for (const commits of [[first, first], [startCommit], [base]]) {
     await opinion(1, { ...result, changes: commits.map(commit => ({ ...change, commit })) });
-    await expect(importOpinion(impl, path.join(impl, dir), 'opt', 1)).rejects.toMatchObject({
+    await expect(importOpinion(impl, path.join(impl, dir), 1)).rejects.toMatchObject({
       code: commits[0] === base ? 'GIT_ANCESTRY_CHECK_FAILED' : 'OPT_COMMIT_INVALID',
     });
   }
   await opinion(1, { ...result, changes: [change, { ...change, commit: last, files: ['B'] }] });
-  await expect(openAssignment(root, 'demo', 1, 'opt', true)).rejects.toThrow('already been delivered or imported');
-  await query(submit(1, 'opt'));
+  await expect(openAssignment(root, 'demo', 1, true)).rejects.toThrow('already been delivered or imported');
+  await query(importArgs(1));
   await fs.rm(opt.deliveryPath);
-  await expect(openAssignment(root, 'demo', 1, 'opt', true)).rejects.toThrow('already been delivered or imported');
+  await expect(openAssignment(root, 'demo', 1, true)).rejects.toThrow('already been delivered or imported');
   await assign({ readOnly: true });
-  expect((await query(open(2, 'opt'))).related).toHaveLength(1);
+  expect((await query(openArgs(2))).related).toHaveLength(1);
   await opinion(2, { opportunities: [], recommendation: 'Done' });
-  await query(submit(2, 'opt'));
-  expect(await run(['quality', 'opt', 'demo', '--not-performed', '--reason', 'None'])).toMatchObject({
+  await query(importArgs(2));
+  expect(await run(['quality', 'skip-opt', 'demo', '--reason', 'None'])).toMatchObject({
     exitCode: 1, stderr: '', stdout: expect.stringContaining('OPT_ALREADY_DELIVERED'),
   });
   expect(await status()).toMatchObject({ opt: { status: 'delivered' }, assignments: [
@@ -660,8 +660,8 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   ] });
   await assign({ readOnly: true });
   await git(['commit', '--allow-empty', '-qm', 'advance']);
-  await expect(openAssignment(root, 'demo', 3, 'opt', true)).rejects.toMatchObject({ code: 'CHECKOUT_HEAD_CHANGED' });
-  await query(submit(2, 'opt'));
+  await expect(openAssignment(root, 'demo', 3, true)).rejects.toMatchObject({ code: 'CHECKOUT_HEAD_CHANGED' });
+  await query(importArgs(2));
   expect((await status()).assignments[1].resultCommit).toBe(last);
 }, 30000);
 
@@ -684,8 +684,8 @@ it('reports a missing baseline as a normal status and refuses to create or list 
       change: 'demo', record: 'absent', baseline: { status: 'missing', next: 'xirang quality baseline demo' },
       review: { full: 'absent' }, opt: { status: 'absent' }, assignments: [], outstanding: [], gaps: [],
     });
-    for (const [args, code] of [[[...check('review'), '--assign', '-'], 'BASELINE_MISSING'], [['workspace', 'changed-files', 'demo'], 'BASELINE_MISSING'],
-      [[...check('opt'), '--assignment', '1'], 'EXCHANGE_MISSING']] as const) {
+    for (const [args, code] of [[assignArgs('review'), 'BASELINE_MISSING'], [['quality', 'changed-files', 'demo'], 'BASELINE_MISSING'],
+      [openArgs(1), 'EXCHANGE_MISSING']] as const) {
       const job = exec(process.execPath, [cli, ...args, '--json'], { cwd: impl });
       job.child.stdin!.end(JSON.stringify(full));
       const result = await job.catch((error: { stdout: string }) => error);
@@ -698,13 +698,26 @@ it('reports a missing baseline as a normal status and refuses to create or list 
   }
 });
 
+it('rejects missing or malformed stdin for quality assign without publishing an assignment', async () => {
+  await start();
+  const before = await treeState();
+  for (const input of ['', '{invalid', '{} {}', Buffer.from([0xff])]) {
+    const job = exec(process.execPath, [cli, ...assignArgs('review'), '--json'], { cwd: impl });
+    job.child.stdin!.end(input);
+    const result = await job.catch((error: { code: number; stdout: string; stderr: string }) => error);
+    expect(result).toMatchObject({ code: 2, stderr: '' });
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INPUT_INVALID' }] });
+  }
+  expect(await treeState()).toEqual(before);
+});
+
 it('reports a missing Change identity after the baseline without creating an assignment', async () => {
   await start();
   const identityFile = path.join(impl, dir, '.change-instance-id');
   const identity = await fs.readFile(identityFile);
   await fs.unlink(identityFile);
   const before = await treeState();
-  const job = exec(process.execPath, [cli, ...check('review'), '--assign', '-', '--json'], { cwd: impl });
+  const job = exec(process.execPath, [cli, ...assignArgs('review'), '--json'], { cwd: impl });
   job.child.stdin!.end(JSON.stringify(full));
   const body = JSON.parse(await job.catch((error: { stdout: string }) => error.stdout) as string);
   expect(body.diagnostics.map((item: { code: string }) => item.code)).toEqual(['CHANGE_IDENTITY_MISSING']);
@@ -717,7 +730,7 @@ it('keeps Quality status facts and requested history visible in both output mode
   const head = await start();
   const assignment = await assign(full);
   await opinion(assignment.assignmentId, { targets, overall });
-  await query(submit(assignment.assignmentId));
+  await query(importArgs(assignment.assignmentId));
   const groupGoal = '改进更新提示';
   const next = await assign({ ...group, goals: [groupGoal] });
   await fs.rm(assignment.location, { recursive: true });
@@ -749,7 +762,7 @@ it('keeps Quality status facts and requested history visible in both output mode
 
 it('separates failures to open an assignment by code and leaves the Quality record and Exchange untouched', async () => {
   await start();
-  await assign(full);
+  const review = await assign(full);
   await assign({ readOnly: false });
   await fs.mkdir(path.join(exchange, '9'));
   const brokenContext = path.join(exchange, '10', 'context.json');
@@ -758,37 +771,49 @@ it('separates failures to open an assignment by code and leaves the Quality reco
   const before = await treeState();
   const codes = async (args: string[], cwd = root) => (await failure(args, cwd)).map(item => item.code);
 
-  expect(await codes(open(7))).toEqual(['ASSIGNMENT_UNKNOWN']);
-  expect(await codes(open(9))).toEqual(['ASSIGNMENT_UNKNOWN']);
-  expect(await codes(open(10))).toEqual(['ASSIGNMENT_CONTEXT_INVALID']);
+  expect(await codes(openArgs(7))).toEqual(['ASSIGNMENT_UNKNOWN']);
+  expect(await codes(openArgs(9))).toEqual(['ASSIGNMENT_UNKNOWN']);
+  expect(await codes(openArgs(10))).toEqual(['ASSIGNMENT_CONTEXT_INVALID']);
   expect(await fs.readFile(brokenContext, 'utf8')).toBe('not JSON');
-  expect(await codes(open(2, 'review'))).toEqual(['ASSIGNMENT_CONTEXT_MISMATCH']);
+  expect(await codes([...openArgs(review.assignmentId), '--resume'])).toEqual(['ASSIGNMENT_CONTEXT_MISMATCH']);
+  const saved = await fs.readFile(review.contextPath, 'utf8');
+  for (const [changes, code] of [
+    [{ role: 'opt' }, 'ASSIGNMENT_CONTEXT_INVALID'],
+    [{ changeInstanceId: '33333333-3333-4333-8333-333333333333' }, 'ASSIGNMENT_CONTEXT_MISMATCH'],
+  ] as const) {
+    const invalid = JSON.stringify({ ...review.context, ...changes });
+    await fs.writeFile(review.contextPath, invalid);
+    expect(await codes(openArgs(review.assignmentId))).toEqual([code]);
+    expect(await codes(importArgs(review.assignmentId), impl)).toEqual([code]);
+    expect(await fs.readFile(review.contextPath, 'utf8')).toBe(invalid);
+  }
+  await fs.writeFile(review.contextPath, saved);
 
   await fs.writeFile(path.join(impl, 'untracked.ts'), 'work');
-  const dirty = await failure(open(1));
+  const dirty = await failure(openArgs(1));
   expect(dirty.map(item => item.code)).toEqual(['CHECKOUT_DIRTY']);
   expect(dirty[0].scope?.ref).toBe('untracked.ts');
   await fs.rm(path.join(impl, 'untracked.ts'));
 
   await git(['switch', '-qc', 'elsewhere']);
-  expect(await codes(open(1))).toEqual(['CHECKOUT_MISMATCH']);
+  expect(await codes(openArgs(1))).toEqual(['CHECKOUT_MISMATCH']);
   await git(['switch', '-q', 'demo']);
 
   const head = await git(['rev-parse', 'HEAD']);
   await git(['commit', '--allow-empty', '-qm', 'advance']);
-  expect(await codes(open(1))).toEqual(['CHECKOUT_HEAD_CHANGED']);
-  expect(await failure(open(1))).toEqual([expect.objectContaining({ expected: head, actual: await git(['rev-parse', 'HEAD']) })]);
+  expect(await codes(openArgs(1))).toEqual(['CHECKOUT_HEAD_CHANGED']);
+  expect(await failure(openArgs(1))).toEqual([expect.objectContaining({ expected: head, actual: await git(['rev-parse', 'HEAD']) })]);
   await git(['reset', '-q', '--hard', head]);
 
   expect(await treeState()).toEqual(before);
   await fs.rm(exchange, { recursive: true });
-  expect(await codes(open(1))).toEqual(['EXCHANGE_MISSING']);
+  expect(await codes(openArgs(1))).toEqual(['EXCHANGE_MISSING']);
   expect(await treeState()).toEqual({ quality: before.quality, exchange: null });
 });
 
 it('names the unresolved Contract reference of the committed tasks when delegation is refused', async () => {
   await start(goal.replace('Business Logic', 'Missing'));
-  const job = exec(process.execPath, [cli, ...check('review'), '--assign', '-', '--json'], { cwd: impl });
+  const job = exec(process.execPath, [cli, ...assignArgs('review'), '--json'], { cwd: impl });
   job.child.stdin!.end(JSON.stringify(full));
   const body = JSON.parse(await job.catch((error: { stdout: string }) => error.stdout) as string);
   expect(body.success).toBe(false);
@@ -802,7 +827,7 @@ it.each([
 ] as const)('lists every allowed Review discriminator for assignment %j', async (input, field, allowed) => {
   await start();
   const before = await fs.readFile(path.join(impl, quality));
-  const job = exec(process.execPath, [cli, ...check('review'), '--assign', '-', '--json'], { cwd: impl });
+  const job = exec(process.execPath, [cli, ...assignArgs('review'), '--json'], { cwd: impl });
   job.child.stdin!.end(JSON.stringify(input));
   const rejected = await job.then(() => undefined, (error: { code: number; stdout: string; stderr: string }) => error);
   expect(rejected).toMatchObject({ code: 2, stderr: '' });
@@ -816,11 +841,9 @@ it.each([
 
 it('rejects --resume when creating and leaves resumable Opt assignments readable only by their own id', async () => {
   await start();
-  const job = exec(process.execPath, [cli, ...check('opt'), '--assign', '-', '--resume', '--json'], { cwd: impl });
-  job.child.stdin!.end(JSON.stringify({ readOnly: false }));
-  const rejected = await job.then(() => undefined, (error: { code: number; stdout: string }) => error);
-  expect(rejected?.code).toBe(2);
-  expect(JSON.parse(rejected!.stdout).diagnostics[0].code).toBe('INPUT_INVALID');
+  const rejected = await run([...assignArgs('opt'), '--resume']);
+  expect(rejected.exitCode).not.toBe(0);
+  expect(JSON.parse(rejected.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
   const created = await assignViaPipe({ readOnly: false });
   const another = await assignViaPipe({ readOnly: false });
@@ -829,8 +852,8 @@ it('rejects --resume when creating and leaves resumable Opt assignments readable
   expect(Object.keys(another).sort()).toEqual(['operation', 'assignmentId', 'role', 'assignment', 'commit', 'paths', 'checks', 'related'].sort());
   expect(another).toMatchObject({ operation: 'created', checks: { head: { status: 'matches' }, checkout: { root: impl, status: 'clean', paths: [] } } });
   const saved = await fs.readFile(another.paths.context);
-  expect(await query(open(2, 'opt'))).toEqual({ ...another, operation: 'opened' });
-  const resume = [...open(2, 'opt'), '--resume'];
+  expect(await query(openArgs(2))).toEqual({ ...another, operation: 'opened' });
+  const resume = [...openArgs(2), '--resume'];
   expect(await query(resume)).toEqual({ ...another, operation: 'resumed' });
   const text = await runCLI(resume, { cwd: impl });
   expect(text.exitCode, text.stderr).toBe(0);
@@ -848,7 +871,7 @@ it('refuses to report changes or create an assignment with an unresolvable basel
   const damaged = JSON.stringify(record);
   await fs.writeFile(file, damaged);
 
-  const errors = await failure(['workspace', 'changed-files', 'demo']);
+  const errors = await failure(['quality', 'changed-files', 'demo']);
   expect(errors.map(({ code }) => code)).toEqual(['BASELINE_COMMIT_UNRESOLVED']);
   await expect(assign(full)).rejects.toMatchObject({ code: 'BASELINE_COMMIT_UNRESOLVED' });
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
@@ -864,7 +887,7 @@ it('lists committed and uncommitted paths once each with the latest status, orig
   const exclude = path.join(temp, 'changed-files.exclude');
   await fs.writeFile(exclude, '.quality.json\n');
   await git(['config', 'core.excludesFile', exclude]);
-  expect(await query(['workspace', 'changed-files', 'demo'])).toEqual({ baseCommit, head: baseCommit, files: [] });
+  expect(await query(['quality', 'changed-files', 'demo'])).toEqual({ baseCommit, head: baseCommit, files: [] });
   await git(['config', '--unset', 'core.excludesFile']);
 
   await fs.writeFile(path.join(impl, 'old.ts'), 'two');
@@ -879,7 +902,7 @@ it('lists committed and uncommitted paths once each with the latest status, orig
   await fs.appendFile(path.join(impl, '.xirang', 'model', 'elements', 'cli.md'), '\n');
   await fs.writeFile(path.join(impl, dir, 'notes.md'), 'notes');
 
-  const result = await query(['workspace', 'changed-files', 'demo']);
+  const result = await query(['quality', 'changed-files', 'demo']);
   expect(result).toMatchObject({ baseCommit, head: tip });
   const entries = Object.fromEntries(result.files.map(({ path: name, ...rest }: { path: string }) => [name, rest]));
   expect(result.files).toHaveLength(Object.keys(entries).length);
@@ -895,7 +918,7 @@ it('lists committed and uncommitted paths once each with the latest status, orig
   });
   expect(result.files.map((file: { path: string }) => file.path)).toEqual([...result.files.map((file: { path: string }) => file.path)].sort());
 
-  const text = await runCLI(['workspace', 'changed-files', 'demo'], { cwd: impl });
+  const text = await runCLI(['quality', 'changed-files', 'demo'], { cwd: impl });
   expect(text.exitCode, text.stderr).toBe(0);
   expect(text.stdout).toContain(result.baseCommit);
   expect(text.stdout).toContain(result.head);

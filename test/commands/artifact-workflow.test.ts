@@ -84,7 +84,7 @@ describe('artifact-workflow CLI commands', () => {
   describe('status command', () => {
     const emptyCounts = { total: 0, done: 0, skipped: 0, pending: 0, pendingIds: [] };
     const status = async (name: string, ...options: string[]): Promise<WorkflowStatus> => {
-      const result = await runCLI(['status', '--change', name, '--json', ...options], { cwd: tempDir });
+      const result = await runCLI(['status', name, '--json', ...options], { cwd: tempDir });
       expect(result.exitCode, result.stderr || result.stdout).toBe(0);
       return JSON.parse(result.stdout).data;
     };
@@ -113,7 +113,7 @@ describe('artifact-workflow CLI commands', () => {
       await writeBaselineFixture(tempDir, changeDir);
 
       const result = await runCLI(
-        ['status', '--change', 'complete-tasks', '--json'],
+        ['status', 'complete-tasks', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode).toBe(0);
@@ -155,7 +155,7 @@ describe('artifact-workflow CLI commands', () => {
         corrections: { total: 2, done: 1, skipped: 1, pending: 0, pendingIds: [] },
         skipped: [{ id: 'R2', reason: 'User withdrew this correction.' }],
       });
-      const result = await runCLI(['status', '--change', name], { cwd: tempDir });
+      const result = await runCLI(['status', name], { cwd: tempDir });
       for (const group of ['goals', 'corrections'] as const) {
         const line = result.stdout.split('\n').find(line => line.trimStart().startsWith(`${group}:`));
         const { total, done, skipped, pending, pendingIds } = implementation[group];
@@ -173,22 +173,22 @@ describe('artifact-workflow CLI commands', () => {
       const tasks = path.join(dir, 'tasks.md');
       await fs.writeFile(tasks, (await fs.readFile(tasks, 'utf8')).replace('  - Verify:',
         '  - Contract: `another-element` / Section "Another rule"\n  - Verify:'));
-      let result = await runCLI(['status', '--change', 'goal-state', '--json'], { cwd: tempDir });
+      let result = await runCLI(['status', 'goal-state', '--json'], { cwd: tempDir });
       let data = JSON.parse(result.stdout).data;
       expect(data).toMatchObject({ formation: { status: 'ready' }, implementation: { status: 'not-started', goals: { total: 1, done: 0, pending: 1, pendingIds: ['G1'] } }, quality: { status: 'absent' } });
       expect(result.stdout).not.toContain('Complete the implementation goal');
       await fs.writeFile(tasks, (await fs.readFile(tasks, 'utf8')).replace('[ ]', '[x]'));
-      result = await runCLI(['status', '--change', 'goal-state', '--json'], { cwd: tempDir });
+      result = await runCLI(['status', 'goal-state', '--json'], { cwd: tempDir });
       data = JSON.parse(result.stdout).data;
       expect(data).toMatchObject({ formation: { status: 'ready' }, implementation: { status: 'complete', goals: { total: 1, done: 1, pending: 0, pendingIds: [] } } });
       await fs.writeFile(tasks, '## Goals\n\n- [x] G1: Missing verification\n  - Design: Solution');
-      result = await runCLI(['status', '--change', 'goal-state', '--json'], { cwd: tempDir });
+      result = await runCLI(['status', 'goal-state', '--json'], { cwd: tempDir });
       const invalid = JSON.parse(result.stdout);
       expect(invalid.diagnostics).toBeUndefined();
       expect(invalid.data).toMatchObject({ formation: { status: 'blocked' }, implementation: { status: 'invalid', goals: emptyCounts }, blockers: [
         { code: 'GOAL_VERIFICATION_MISSING', path: 'tasks.md', line: 3, owner: 'propose', repair: { templatePath: expect.any(String) } },
       ] });
-      const text = await runCLI(['status', '--change', 'goal-state'], { cwd: tempDir });
+      const text = await runCLI(['status', 'goal-state'], { cwd: tempDir });
       expect(text.stderr).toBe('');
       expect(text.stdout).toContain('GOAL_VERIFICATION_MISSING');
     });
@@ -199,7 +199,7 @@ describe('artifact-workflow CLI commands', () => {
       const name = 'invalid-goal-tracking';
       const dir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
       await fs.writeFile(path.join(dir, 'tasks.md'), content);
-      const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
+      const result = await runCLI(['status', name, '--json'], { cwd: tempDir });
       expect(result.exitCode, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout).data).toMatchObject({
         formation: { status: 'blocked' }, implementation: { status: 'invalid', goals: emptyCounts },
@@ -210,7 +210,7 @@ describe('artifact-workflow CLI commands', () => {
       const name = 'goal-boundaries';
       const dir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
       await fs.writeFile(path.join(dir, 'tasks.md'), '## Goals\n\n- [x] G1: Wrapped goal\n  - Contract: `item` / Section "Rule"\n  - Verify: The rule holds.\n\n```md\n- [ ] G2: Literal example\n```\n\n## Notes\n- [ ] G3: Not in Goals\n');
-      const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
+      const result = await runCLI(['status', name, '--json'], { cwd: tempDir });
       expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'blocked' }, implementation: { status: 'invalid', goals: emptyCounts } });
     });
     it.each(['proposal', 'design', 'semantic-delta'])('blocks a Change missing %s with or without Quality', async id => {
@@ -247,7 +247,7 @@ semanticModelFingerprint: ${'a'.repeat(64)}
 change: ${name}
 ---
 `);
-      const args = ['status', '--change', name, '--json'];
+      const args = ['status', name, '--json'];
       const reads = vi.spyOn(fs, 'readFile');
       try {
         const normal = await runCLI(args, { cwd: tempDir });
@@ -269,7 +269,7 @@ change: ${name}
         expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(false);
         const { records: _records, ...withoutRecords } = data;
         expect(await status(name, '--no-quality', '--no-records')).toEqual(withoutRecords);
-        const text = await runCLI(['status', '--change', name, '--no-quality'], { cwd: tempDir });
+        const text = await runCLI(['status', name, '--no-quality'], { cwd: tempDir });
         expect(text.stdout).toMatch(/^records:.*\br\.md\b/m);
       } finally {
         reads.mockRestore();
@@ -297,7 +297,7 @@ change: ${name}
         reviews: [{ assignmentId: 1, reviewKind: 'follow-up', subject, commit }],
         opt: { disposition: 'not-performed', reason: 'User declined optimization.' },
       });
-      const text = await runCLI(['status', '--change', name], { cwd: tempDir });
+      const text = await runCLI(['status', name], { cwd: tempDir });
       for (const fact of [subject, commit, 'not-performed', 'User declined optimization.']) expect(text.stdout).toContain(fact);
       expect(text.stdout).not.toContain('Assessment body.');
     });
@@ -310,7 +310,7 @@ change: ${name}
       const file = path.join(dir, '.quality.json');
       const oldRecord = JSON.stringify({ schemaVersion: 4 });
       await fs.writeFile(file, oldRecord);
-      const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
+      const result = await runCLI(['status', name, '--json'], { cwd: tempDir });
       expect(result.exitCode, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout).data).toMatchObject({
         formation: { status: 'ready' }, implementation: { status: 'complete', goals: { total: 1, done: 1, pending: 0 } },
@@ -338,9 +338,9 @@ change: ${name}
         { partition: 'relationships', files: 0 },
       ] });
       expect(await semanticDelta()).not.toHaveProperty('outputs');
-      expect(await semanticDelta('--details')).toMatchObject({ outputs: [expectedPath] });
+      expect(await semanticDelta('--files')).toMatchObject({ outputs: [expectedPath] });
       await fs.unlink(unit);
-      expect(await semanticDelta('--details')).toMatchObject({ status: 'ready', outputs: [] });
+      expect(await semanticDelta('--files')).toMatchObject({ status: 'ready', outputs: [] });
     });
 
     it('reports the same project-relative artifact paths through a project directory alias', async () => {
@@ -367,7 +367,7 @@ change: ${name}
       const changeDir = path.join(changesDir, 'scaffolded-change');
       await fs.mkdir(changeDir, { recursive: true });
 
-      const result = await runCLI(['status', '--change', 'scaffolded-change'], { cwd: tempDir });
+      const result = await runCLI(['status', 'scaffolded-change'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('scaffolded-change');
       expect(result.stdout).toContain('formation: blocked');
@@ -381,7 +381,7 @@ change: ${name}
       // createTestChange always creates proposal.md, so this has 1 artifact complete
       await createTestChange('minimal-change');
 
-      const result = await runCLI(['status', '--change', 'minimal-change'], { cwd: tempDir });
+      const result = await runCLI(['status', 'minimal-change'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('minimal-change');
       expect(result.stdout).toContain('semantic-model');
@@ -392,7 +392,7 @@ change: ${name}
     it('shows status for a change with proposal and design', async () => {
       await createTestChange('partial-change', ['proposal', 'design']);
 
-      const result = await runCLI(['status', '--change', 'partial-change'], { cwd: tempDir });
+      const result = await runCLI(['status', 'partial-change'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('done design');
       expect(result.stdout).toContain('ready semantic-delta');
@@ -401,7 +401,7 @@ change: ${name}
     it('outputs JSON when --json flag is used', async () => {
       await createTestChange('json-change', ['proposal', 'design']);
 
-      const result = await runCLI(['status', '--change', 'json-change', '--json'], {
+      const result = await runCLI(['status', 'json-change', '--json'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
@@ -424,7 +424,7 @@ change: ${name}
     it('shows complete status when all artifacts are done', async () => {
       await createTestChange('complete-change', ['proposal', 'design', 'semantic-delta', 'tasks']);
 
-      const result = await runCLI(['status', '--change', 'complete-change'], { cwd: tempDir });
+      const result = await runCLI(['status', 'complete-change'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
       const data = await status('complete-change');
@@ -441,7 +441,7 @@ change: ${name}
       }
       const unit = path.join('.xirang', 'changes', 'complete-change', 'elements', 'test-element.md').split(path.sep).join('/');
       expect(result.stdout).not.toContain(unit);
-      const details = await runCLI(['status', '--change', 'complete-change', '--details'], { cwd: tempDir });
+      const details = await runCLI(['status', 'complete-change', '--files'], { cwd: tempDir });
       expect(details.stdout).toContain(unit);
     });
 
@@ -461,20 +461,32 @@ change: ${name}
       expect(json).toEqual({ changes: [] });
     });
 
-    it('errors when --change is missing and lists available changes', async () => {
+    it('errors when the Change is missing and lists available Changes', async () => {
       await createTestChange('some-change');
 
       const result = await runCLI(['status'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       const output = getOutput(result);
-      expect(output).toContain('Missing required option --change');
+      expect(output).toContain('Missing required Change name');
       expect(output).toContain('some-change');
+    });
+
+    it('rejects the retired --change and --details options', async () => {
+      await createTestChange('some-change');
+      for (const args of [
+        ['status', '--change', 'some-change', '--json'],
+        ['status', 'some-change', '--details', '--json'],
+      ]) {
+        const result = await runCLI(args, { cwd: tempDir });
+        expect(result.exitCode, args.join(' ')).toBe(1);
+        expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
+      }
     });
 
     it('errors for unknown change name and lists available changes', async () => {
       await createTestChange('existing-change');
 
-      const result = await runCLI(['status', '--change', 'nonexistent', '--json'], { cwd: tempDir });
+      const result = await runCLI(['status', 'nonexistent', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       const output = JSON.parse(result.stdout);
       expect(output).toMatchObject({ success: false, diagnostics: [{ code: 'CHANGE_UNKNOWN' }] });
@@ -485,7 +497,7 @@ change: ${name}
     it('rejects the archive container and lists available active Changes', async () => {
       await fs.mkdir(path.join(changesDir, 'archive', 'archived-change'), { recursive: true });
       await createTestChange('active-change');
-      const result = await runCLI(['status', '--change', 'archive', '--json'], { cwd: tempDir });
+      const result = await runCLI(['status', 'archive', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout).data).toBeUndefined();
       expect(getOutput(result)).toContain("Change 'archive' not found");
@@ -499,7 +511,7 @@ change: ${name}
       const marker = path.join(dir, '.delta-noop');
       const metadata = path.join(dir, '.xirang.yaml');
       const status = async () => {
-        const result = await runCLI(['status', '--change', name, '--json'], { cwd: tempDir });
+        const result = await runCLI(['status', name, '--json'], { cwd: tempDir });
         expect(result).toMatchObject({ exitCode: 0, stderr: '' });
         return JSON.parse(result.stdout).data;
       };
@@ -522,7 +534,7 @@ change: ${name}
     it('preserves project configuration warnings while reporting artifact status', async () => {
       await createTestChange('project-warning', ['proposal', 'design', 'semantic-delta', 'tasks']);
       await fs.writeFile(path.join(tempDir, '.xirang', 'config.yml'), 'schema: bootstrap\n');
-      const result = await runCLI(['status', '--change', 'project-warning', '--json'], { cwd: tempDir });
+      const result = await runCLI(['status', 'project-warning', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'ready' }, workflow: 'semantic-model' });
       expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({
@@ -535,7 +547,7 @@ change: ${name}
     it('reports a non-file tasks prerequisite as blocked with a path-specific gap', async () => {
       const changeDir = await createTestChange('directory-tasks', ['proposal', 'design', 'semantic-delta']);
       await fs.mkdir(path.join(changeDir, 'tasks.md'));
-      const result = await runCLI(['status', '--change', 'directory-tasks', '--json'], { cwd: tempDir });
+      const result = await runCLI(['status', 'directory-tasks', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'blocked' }, implementation: { status: 'invalid' },
         blockers: [{ code: 'TASKS_UNREADABLE', path: 'tasks.md', owner: 'propose' }],
@@ -576,7 +588,7 @@ change: ${name}
       const outside = path.join(tempDir, 'external.md');
       await fs.writeFile(outside, 'external tasks');
       await fs.symlink(outside, path.join(changeDir, 'tasks.md'));
-      const review = await runCLI(['show', 'c1', '--review', '--json'], { cwd: tempDir });
+      const review = await runCLI(['show', 'c1', '--editor', '--json'], { cwd: tempDir });
       expect(review.exitCode, review.stderr).toBe(0);
       expect(JSON.parse(review.stdout).data.plans.map((file: { path: string }) => file.path)).toEqual(['proposal.md', 'design.md']);
     });
@@ -609,7 +621,7 @@ change: ${name}
       await fs.mkdir(shadow, { recursive: true });
       await fs.writeFile(path.join(shadow, 'change-artifacts.yaml'), 'artifacts: []\n');
       await createTestChange('fixed-graph', ['proposal', 'design', 'semantic-delta']);
-      const result = await runCLI(['status', '--change', 'fixed-graph', '--json'], { cwd: tempDir, env: { XDG_DATA_HOME: dataHome } });
+      const result = await runCLI(['status', 'fixed-graph', '--json'], { cwd: tempDir, env: { XDG_DATA_HOME: dataHome } });
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout).data).toMatchObject({
         workflow: 'semantic-model', formation: { status: 'blocked', applyRequires: ['tasks'] },
@@ -619,21 +631,21 @@ change: ${name}
     });
 
     it('rejects path traversal in change name', async () => {
-      const result = await runCLI(['status', '--change', '../foo'], { cwd: tempDir });
+      const result = await runCLI(['status', '../foo'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       const output = getOutput(result);
       expect(output).toContain('Invalid change name');
     });
 
     it('rejects absolute path in change name', async () => {
-      const result = await runCLI(['status', '--change', '/etc/passwd'], { cwd: tempDir });
+      const result = await runCLI(['status', '/etc/passwd'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       const output = getOutput(result);
       expect(output).toContain('Invalid change name');
     });
 
     it('rejects slashes in change name', async () => {
-      const result = await runCLI(['status', '--change', 'foo/bar'], { cwd: tempDir });
+      const result = await runCLI(['status', 'foo/bar'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       const output = getOutput(result);
       expect(output).toContain('Invalid change name');
@@ -656,7 +668,7 @@ change: ${name}
       expect(stat.isDirectory()).toBe(true);
       expect(await fs.readdir(changeDir)).toEqual(['.change-instance-id']);
       expect(await fs.readFile(path.join(changeDir, '.change-instance-id'), 'utf8')).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\n$/);
-      const status = await runCLI(['status', '--change', 'my-new-feature', '--json'], { cwd: tempDir });
+      const status = await runCLI(['status', 'my-new-feature', '--json'], { cwd: tempDir });
       expect(status.exitCode, status.stderr).toBe(0);
       expect(JSON.parse(status.stdout).data).toMatchObject({ change: 'my-new-feature', formation: { status: 'blocked' } });
     });

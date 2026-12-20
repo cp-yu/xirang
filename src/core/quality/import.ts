@@ -5,15 +5,15 @@ import { originalProjectRoot } from '../exchange.js';
 import { statIfPresent } from '../archive-paths.js';
 import { checkImplementation, readContext, requireBaseline, verify, viaExchange } from './assignments.js';
 import { requireAncestor, resolveCommit } from './baseline.js';
-import { optDelivery, reviewDelivery, type Role } from './command-schema.js';
+import { optDelivery, reviewDelivery } from './command-schema.js';
 import { deliveries, QualityEngineError, transactQualityRecord } from './engine.js';
 import { parse, readJson } from './input.js';
 
-export async function importOpinion(root: string, dir: string, role: Role, id: number) {
+export async function importOpinion(root: string, dir: string, id: number) {
   await transactQualityRecord(dir, async record => {
     await checkImplementation(root, requireBaseline(record));
     const projectRoot = await viaExchange(() => originalProjectRoot(root, dir));
-    const { context, deliveryPath } = await readContext(projectRoot, path.basename(dir), id, role, root);
+    const { context, deliveryPath } = await readContext(projectRoot, path.basename(dir), id, root);
     if (!await statIfPresent(deliveryPath)) throw new QualityEngineError('DELIVERY_MISSING', `Delivery file ${cliLiteral(deliveryPath)} is missing.`);
     const raw = await readJson(deliveryPath);
     const previous = deliveries(record).find(item => item.context.assignmentId === id);

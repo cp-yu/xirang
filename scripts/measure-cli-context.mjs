@@ -26,6 +26,7 @@ async function fixture(legacy) {
 }
 async function measure(tree, legacy) {
   const check = legacy ? 'validate' : 'check';
+  const selection = legacy ? ['--change', 'sample'] : ['sample'];
   await fixture(legacy);
   const steps = [];
   async function cli(group, args) {
@@ -44,8 +45,8 @@ async function measure(tree, legacy) {
   }
   await cli('single-config', legacy ? ['config', 'project', '--json'] : ['config', 'project', '--select', 'proseLanguage', '--select', 'git.isolation', '--json']);
   await cli('single-query', ['arch', 'query', 'root', '--contract', '--json']);
-  await cli('single-validation', [check, '--change', 'sample', '--json']);
-  await cli('propose', ['status', '--change', 'sample', '--json']);
+  await cli('single-validation', [check, ...selection, '--json']);
+  await cli('propose', ['status', ...selection, '--json']);
   await load('propose', '.pi/skills/xirang-propose/SKILL.md');
   if (legacy) {
     for (const artifact of ['proposal', 'specs', 'design', 'tasks', 'proposal', 'design', 'tasks']) await cli('propose', ['instructions', artifact, '--change', 'sample', '--json']);
@@ -58,10 +59,11 @@ async function measure(tree, legacy) {
     }
     await load('propose', '.xirang/references/propose/closing.md');
   }
-  await cli('propose', [check, '--change', 'sample', ...(legacy ? [] : ['--preview']), '--json']);
+  await cli('propose', [check, ...selection, '--json']);
+  if (!legacy) await cli('propose', ['expected', 'sample', '--json']);
   await load('apply', '.pi/skills/xirang-apply-change/SKILL.md');
   if (legacy) await load('apply', '.xirang/references/xirang-apply-step-1-preparation.md');
-  await cli('apply', ['status', '--change', 'sample', '--json']);
+  await cli('apply', ['status', ...selection, '--json']);
   if (legacy) {
     await cli('apply', ['instructions', 'apply', '--change', 'sample', '--json']);
     await cli('apply', ['quality', 'status', 'sample', '--json']);
@@ -79,7 +81,7 @@ async function measure(tree, legacy) {
   }
   await cli('record', ['record', 'show', id, '--entry', 'E2', '--json']);
   await cli('record', ['record', 'update', id, '--from', path.join(root, 'patch.json'), ...(legacy ? ['--source-version', shown.result.sourceVersion] : []), '--json']);
-  await cli('candidate', ['candidate', 'init', '--from', 'current']);
+  await cli('candidate', ['candidate', 'init', ...(legacy ? ['--from', 'current'] : ['--current'])]);
   await cli('candidate', ['candidate', check, '--json']);
   const groups = {};
   for (const step of steps) {

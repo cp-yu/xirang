@@ -17,11 +17,11 @@ describe('Candidate command registration', () => {
     ]);
 
     const init = candidate?.commands.find((command) => command.name() === 'init');
-    expect(init?.options.map((option) => option.long)).toEqual(['--from', '--from-path']);
+    expect(init?.options.map((option) => option.long)).toEqual(['--current', '--clean', '--from']);
     const status = candidate?.commands.find((command) => command.name() === 'status');
-    expect(status?.options.map((option) => option.long)).toEqual(['--json', '--details']);
+    expect(status?.options.map((option) => option.long)).toEqual(['--json', '--inventory']);
     const validate = candidate?.commands.find((command) => command.name() === 'check');
-    expect(validate?.options.map((option) => option.long)).toEqual(['--json', '--details']);
+    expect(validate?.options.map((option) => option.long)).toEqual(['--json', '--comparison']);
     const promote = candidate?.commands.find((command) => command.name() === 'promote');
     expect(promote?.options.map((option) => option.long)).toEqual(['--digest', '--json']);
   });

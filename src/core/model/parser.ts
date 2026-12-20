@@ -36,9 +36,10 @@ import {
 
 export interface ParsedModel {
   sources?: ReadonlyMap<string, string>;
+  /** Distinguish an authored empty Contract from an omitted optional one. */
+  emptyContracts?: ReadonlySet<string>;
   model: SemanticModel;
   index: ModelIndex;
-  contractElementIds: ReadonlySet<string>;
   diagnostics: ModelDiagnostic[];
 }
 
@@ -138,7 +139,7 @@ export interface UnitParseOutcome {
   entity: EntityType;
   identity: string;
   element?: ModelElement;
-  hasContract?: boolean;
+  emptyContract?: boolean;
   elementKind?: ElementKind;
   relationshipKind?: RelationshipKind;
   diagnostics: ModelDiagnostic[];
@@ -186,7 +187,7 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     return {
       entity,
       identity,
-      hasContract: contract.hasContract,
+      emptyContract: contract.hasContract && contract.sections.length === 0,
       element: {
         declaration: {
           identity,
@@ -342,7 +343,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
   const model = emptySemanticModel();
   const diagnostics: ModelDiagnostic[] = [];
   const entities: IndexedEntity[] = [];
-  const contractElementIds = new Set<string>();
+  const emptyContracts = new Set<string>();
   const relationships: IndexedRelationship[] = [];
   const ordered = [...files].sort(([left], [right]) => compareUtf8Bytes(left, right));
   const identityPaths = new Map<string, string>();
@@ -376,12 +377,8 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
       })));
       trackIdentity(outcome.entity, outcome.identity, outcome.identity, relativePath);
       entities.push({ identity: outcome.identity, declared: outcome.entity, module });
-      if (outcome.element) {
-        model.elements.push(outcome.element);
-        if (outcome.hasContract || outcome.diagnostics.some(item => item.code === 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED')) {
-          contractElementIds.add(outcome.identity);
-        }
-      }
+      if (outcome.element) model.elements.push(outcome.element);
+      if (outcome.emptyContract) emptyContracts.add(outcome.identity);
       if (outcome.elementKind) model.elementKinds.push(outcome.elementKind);
       if (outcome.relationshipKind) model.relationshipKinds.push(outcome.relationshipKind);
       continue;
@@ -422,7 +419,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
     message: `Unit ${identityLabel(item.identity)} of type ${cliLiteral(item.declared)} is stored in ${cliLiteral(item.partition)} instead of ${cliLiteral(DEFAULT_PARTITION[item.declared])}.`,
     entity: item.declared, identity: item.identity,
   })));
-  return { model, index, contractElementIds, diagnostics, sources };
+  return { model, index, diagnostics, sources, emptyContracts };
 }
 
 /** Reads the three partitions below `root` into a path → bytes map. */

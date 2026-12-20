@@ -8,6 +8,7 @@ import {
   getGlobalConfigPath,
   getGlobalConfig,
   readGlobalConfigFile,
+  resetGlobalConfig,
   saveGlobalConfig,
 } from '../core/global-config.js';
 import {
@@ -29,6 +30,7 @@ import { extensionDiagnostic } from '../core/hooks/manifest.js';
 import { describeProjectConfig, PROJECT_CONFIG_FIELDS } from '../core/config-fields.js';
 import { resolveConfigReference } from '../core/project-config-path.js';
 import { checkProjectConfig } from '../core/config-check.js';
+import { isInteractive } from '../utils/interactive.js';
 
 const projectSelections = new Set([
   ...PROJECT_CONFIG_FIELDS.filter(field => field.path !== 'docLanguage').flatMap(({ path }) => {
@@ -54,15 +56,7 @@ export function registerConfigCommand(program: Command): void {
   const configCmd = program
     .command('config')
     .description('Read project configuration documentation, check project configuration, or manage global configuration.')
-    .action(() => console.log(describeProjectConfig()))
-    .option('--scope <scope>', 'Select the configuration scope (`global` only).')
-    .hook('preAction', (thisCommand) => {
-      const opts = thisCommand.opts();
-      if (opts.scope && opts.scope !== 'global') {
-        throw Object.assign(new CliError('ARGUMENT_INVALID', `Unsupported configuration scope ${cliLiteral(opts.scope)}; expected \`global\`.`),
-          { suggestion: 'Use `xirang config project` or `xirang config check` for project configuration.' });
-      }
-    });
+    .action(() => console.log(describeProjectConfig()));
 
   // config path
   configCmd
@@ -96,7 +90,7 @@ export function registerConfigCommand(program: Command): void {
     .description('Show effective project configuration values.')
     .option('--json', 'Output as JSON.')
     .option('--select <key>', 'Read one effective configuration field (repeatable).', (value: string, previous: string[]) => [...previous, value], [])
-    .addOption(new Option('--read <field>', 'Read the source path and full guidance file.').choices([...GUIDANCE_FIELDS, 'git.commitGuide']).conflicts(['json', 'select']))
+    .addOption(new Option('--read <field>', 'Read the source path and full contents of the selected reference.').choices([...GUIDANCE_FIELDS, 'git.commitGuide']).conflicts(['json', 'select']))
     .action((options: { json?: boolean; select: string[]; read?: typeof GUIDANCE_FIELDS[number] | 'git.commitGuide' }) => {
       const includeExtensions = !options.read && (!options.select.length || options.select.some(isExtensionConfigKey));
       const select = options.read ? [options.read] : options.select;
@@ -281,16 +275,9 @@ export function registerConfigCommand(program: Command): void {
   configCmd
     .command('reset')
     .description('Reset configuration to defaults.')
-    .option('--all', 'Reset all configuration (required).')
     .option('-y, --yes', 'Skip confirmation prompts.')
-    .action(async (options: { all?: boolean; yes?: boolean }) => {
-      if (!options.all) {
-        reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'The `xirang config reset` command requires `--all`.', suggestion: 'Confirm the reset scope with the user before running `xirang config reset --all`.' });
-        setExitCode(1);
-        return;
-      }
-
-      if (!options.yes && isJsonOutput()) {
+    .action(async (options: { yes?: boolean }) => {
+      if (!options.yes && !isInteractive()) {
         diagnostic('Resetting global configuration requires confirmation.', 'CONFIRMATION_REQUIRED');
         setExitCode(1);
         return;
@@ -318,8 +305,7 @@ export function registerConfigCommand(program: Command): void {
         }
       }
 
-      saveGlobalConfig({ ...DEFAULT_CONFIG });
-
+      resetGlobalConfig();
     });
 
   // config edit

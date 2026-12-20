@@ -17,7 +17,6 @@ import { ShowCommand } from '../commands/show.js';
 import { CompletionCommand } from '../commands/completion.js';
 import { registerConfigCommand } from '../commands/config.js';
 import { registerQualityCommand } from '../commands/quality.js';
-import { registerWorkspaceCommands } from '../commands/workspace.js';
 import { registerHooksCommand } from '../commands/hooks.js';
 import { registerArchCommand } from '../commands/arch/index.js';
 import { registerCandidateCommand } from '../commands/candidate.js';
@@ -29,7 +28,7 @@ const require = createRequire(import.meta.url);
 const { version } = require('../../package.json');
 
 const projectCommands = new Set([
-  'update', 'quality', 'workspace', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
+  'update', 'quality', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
   'list', 'archive', 'config project', 'config check', 'check', 'expected', 'show', 'status', 'new',
 ]);
 
@@ -95,8 +94,7 @@ function createProgram(): Command {
         suggestion: 'Remove `--project-definition` to set up the workspace, then define the project in Semantic Model Build or the first Change.',
       });
     })
-    .option('--force', 'Archive retired managed files without prompting.')
-    .action(async (targetPath = '.', options?: { tools?: string; force?: boolean }) => {
+    .action(async (targetPath = '.', options?: { tools?: string }) => {
       const resolvedPath = path.resolve(targetPath);
 
       try {
@@ -112,10 +110,7 @@ function createProgram(): Command {
       }
 
       const { SetupCommand } = await import('../core/setup.js');
-      await new SetupCommand({
-        tools: options?.tools,
-        force: options?.force,
-      }).execute(targetPath);
+      await new SetupCommand({ tools: options?.tools }).execute(targetPath);
     });
 
   program
@@ -134,7 +129,6 @@ function createProgram(): Command {
     });
 
   registerQualityCommand(program);
-  registerWorkspaceCommands(program);
   registerHooksCommand(program);
   registerArchCommand(program);
   registerCandidateCommand(program);
@@ -144,11 +138,10 @@ function createProgram(): Command {
   program
     .command('list')
     .description('List active Changes.')
-    .option('--changes', 'List active Changes (the default).')
     .addOption(new Option('--sort <order>', 'Sort by `recent` or `name`.').choices(['recent', 'name']).default('recent'))
     .option('--json', 'Output as JSON.')
     .option('--long', 'Show title, changed objects, Goals and Required Corrections.')
-    .action(async (options?: { changes?: boolean; sort?: 'recent' | 'name'; json?: boolean; long?: boolean }) => {
+    .action(async (options?: { sort?: 'recent' | 'name'; json?: boolean; long?: boolean }) => {
       const listCommand = new ListCommand();
       await listCommand.execute('.', options);
     });
@@ -166,21 +159,16 @@ function createProgram(): Command {
 
   // Top-level check command
   program
-    .command('check [item-name]')
-    .description('Check Changes and Element Contracts.')
-    .option('--all', 'Check all active Changes and Element Contracts.')
+    .command('check [change]')
+    .description('Check an active Change.')
+    .option('--all', 'Check all active Changes and the current Semantic Model.')
     .option('--changes', 'Check all active Changes.')
-    .option('--contracts', 'Check all Element Contracts.')
-    .option('--change <name>', 'Check the named active Change.')
-    .option('--type <type>', 'Select `change` or `contract` when a name matches both.')
     .option('--strict', 'Treat warnings as errors.')
     .option('--json', 'Output as JSON.')
-    .option('--preview', 'Preview the effective semantic changes.')
     .option('--concurrency <n>', 'Set the maximum concurrent checks (default: `XIRANG_CONCURRENCY` or `6`).')
     .option('--no-interactive', 'Disable interactive prompts.')
-    .action(async (itemName?: string, options?: { all?: boolean; changes?: boolean; contracts?: boolean; change?: string; type?: string; strict?: boolean; json?: boolean; noInteractive?: boolean; concurrency?: string }) => {
-      const validateCommand = new ValidateCommand();
-      await validateCommand.execute(itemName, options);
+    .action(async (changeName, options) => {
+      await new ValidateCommand().execute(changeName, options);
     });
 
   program.command('expected <change> [identities...]')
@@ -194,9 +182,9 @@ function createProgram(): Command {
     .command('show [item-name]')
     .description('Show a Change.')
     .option('--json', 'Output as JSON.')
-    .option('--review', 'Output the read-only editor projection for inspecting the Change.')
+    .option('--editor', 'Output the read-only editor projection for inspecting the Change.')
     .option('--no-interactive', 'Disable interactive prompts.')
-    .action(async (itemName?: string, options?: { json?: boolean; review?: boolean; noInteractive?: boolean; [k: string]: any }) => {
+    .action(async (itemName?: string, options?: { json?: boolean; editor?: boolean; noInteractive?: boolean; [k: string]: any }) => {
       const showCommand = new ShowCommand();
       await showCommand.execute(itemName, options ?? {});
     });
@@ -266,7 +254,6 @@ function outputMode(root: Command, args: string[]) {
   const names: string[] = [];
   let missingValue: string | undefined;
   let json = false;
-  let format: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
     if (token === '--') break;
@@ -289,11 +276,9 @@ function outputMode(root: Command, args: string[]) {
       missingValue ??= flag;
       continue;
     }
-    const value = token.includes('=') ? token.slice(flag.length + 1)
-      : option.required || (option.optional && args[i + 1] && !args[i + 1].startsWith('-')) ? args[++i] : undefined;
-    if (flag === '--format' && ['outline', 'snapshot'].includes(command.name())) format = value;
+    if (!token.includes('=') && (option.required || (option.optional && args[i + 1] && !args[i + 1].startsWith('-')))) i += 1;
   }
-  return { json: json || format === 'json', missingValue, command: names.join(' ') || 'xirang' };
+  return { json, missingValue, command: names.join(' ') || 'xirang' };
 }
 
 // Commander supplies argument diagnostics as English text, including optional suggested spellings.

@@ -15,7 +15,7 @@ Use the current Change, applicable confirmation sources and artifact guidance. A
 
 {{propose-plan-check}}
 
-For a straightforward revision, run `xirang check --change "<name>"` on the final artifacts after rulings.
+For a straightforward revision, run `xirang check "<name>"` on the final artifacts after rulings.
 
 {{propose-validation-outcome}}
 

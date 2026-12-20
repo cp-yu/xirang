@@ -1,12 +1,12 @@
 ## Goals
 
-- [ ] G1: 命令与选项命名规则写入约定
+- [x] G1: 命令与选项命名规则写入约定
   - Proposal: 命令与选项命名规则
   - Design: 1. 命名规则
   - Contract: `cli` / Section "统一结果与诊断通道"
   - Verify: 对照 Acceptance Criteria 1：`docs/cli-conventions.md` 含 6 条命令与选项命名规则，与 Decision Record 条目 `naming-rules`、`naming-rule-4` 一致。
 
-- [ ] G2: `check` 只校验 Change，`arch check` 只校验 current Semantic Model
+- [x] G2: `check` 只校验 Change，`arch check` 只校验 current Semantic Model
   - Proposal: 校验入口按对象分工
   - Design: 2. 新旧对照
   - Contract: `validation-commands` / Section "Scope and Non-goals"
@@ -22,9 +22,9 @@
   - Contract: `deterministic-operations` / Section "使用 Verb-first CLI 与 Element Contract 术语"
   - Contract: `deterministic-operations` / Section "以 check 校验 Change、以 expected 呈现改动"
   - Contract: `cli` / Section "Key Examples"
-  - Verify: 对照 Acceptance Criteria 2、3：`check <change>`、`check --changes`、`check --all`（含 current Semantic Model）与 `arch check` 按目标语义工作；`arch check --change`、`check --change`、`check --contracts`、`check --type`、`check --preview` 及按 Element 名校验均按未知命令或选项被拒绝；Change 校验的结论与检查项不变。
+  - Verify: 对照 Acceptance Criteria 2、3：`check <change>`、`check --changes`、`check --all`（含 current Semantic Model）与 `arch check` 按目标语义工作；`arch check --change`、`check --change`、`check --contracts`、`check --type`、`check --preview` 均按未知选项被拒绝，只有 Element 而非活动 Change 的名称按未知 Change 被拒绝；Change 校验的结论与检查项不变。
 
-- [ ] G3: 委派流程统一到 `quality` 命令组
+- [x] G3: 委派流程统一到 `quality` 命令组
   - Proposal: 委派命令归入 `quality`
   - Design: 2. 新旧对照
   - Contract: `assignment-commands` / Section "Scope and Non-goals"
@@ -41,7 +41,7 @@
   - Contract: `cli` / Section "命令帮助"
   - Verify: 对照 Acceptance Criteria 2：`quality assign`、`quality open [--resume]`、`quality import`、`quality skip-opt`、`quality changed-files` 的结果与原命令一致（`operation` 取值、委派上下文、导入核对、`.quality.json` 中的 `not-performed`）；`workspace` 命令组、`quality review`、`quality opt` 不再可用；已有委派可用新命令打开与导入。
 
-- [ ] G4: 名称说明作用：预览、编辑器投影、加入内容、读取路径与 Change 参数
+- [x] G4: 名称说明作用：预览、编辑器投影、加入内容、读取路径与 Change 参数
   - Proposal: 名称说明作用
   - Design: 2. 新旧对照
   - Contract: `validation-commands` / Section "选择、输出与预览"
@@ -62,9 +62,10 @@
   - Contract: `artifact-workflow-commands` / Section "Business Logic"
   - Verify: 对照 Acceptance Criteria 2、3：`expected <change>` 给出计数；`show --editor`、`--inventory`、`--comparison`、`--reached`、`--structure`、`--files`、`candidate init --current|--clean|--from <path>`、`status <change>` 与原选项输出相同内容；Neovim 审阅流程可用；旧选项被拒绝。
 
-- [ ] G5: 删除残留选项与 `arch snapshot`
+- [x] G5: 删除残留选项与 `arch snapshot`
   - Proposal: 删除残留
   - Design: 2. 新旧对照
+  - Contract: `workspace-init` / Section "Edge Cases and Exception Handling"
   - Contract: `arch-snapshot` / Section "Business Logic"
   - Contract: `arch-outline` / Section "Business Logic"
   - Contract: `arch-outline` / Section "Key Examples"
@@ -75,20 +76,23 @@
   - Contract: `config-command` / Section "Edge Cases and Exception Handling"
   - Contract: `config-command` / Section "Key Examples"
   - Contract: `list-command` / Section "Scope and Non-goals"
-  - Verify: 对照 Acceptance Criteria 2：`arch snapshot`、`list --changes`、`config --scope`、`config reset --all`、`setup --force`、`arch outline --format json` 均被拒绝；`config reset` 仍需确认且重置全部，`setup --yes` 跳过确认；`arch outline` 全部展开时给出原 snapshot 的内容。
+  - Verify: 对照 Acceptance Criteria 2：`arch snapshot`、`list --changes`、`config --scope`、`config reset --all`、`setup --force`、`arch outline --format json` 均被拒绝；`config reset` 仍需确认且重置全部，`setup --yes` 同样被拒绝，正常安装及 `update --force` 行为不变；`arch outline` 全部展开时给出原 snapshot 的内容。
 
-- [ ] G6: 指导用词按术语表统一（T17）
+- [x] G6: 指导用词按术语表统一（T17）
   - Proposal: 指导用词（T17）
   - Design: 3. 指导用词（T17）
+  - Contract: `tool-invocation-references` / Section "Business Logic"
   - Contract: `extension-mechanism` / Section "Business Logic"
   - Contract: `extension-mechanism` / Section "Edge Cases and Exception Handling"
   - Contract: `extension-mechanism` / Section "Key Examples"
   - Verify: 对照 Acceptance Criteria 5：按 Decision Record 条目 `t17-term-edits`、`t17-skill-fallback-path` 修改，两处兜底路径的措辞与记录一致；指导中不再有所列旧用词；`EXTENSION_GUIDANCE_UNREADABLE` 取代旧码。
 
-- [ ] G7: 工作指导、文档、集成与 changeset 同步新命令
+- [x] G7: 工作指导、文档、集成与 changeset 同步新命令
   - Proposal: 模型同步
   - Design: 4. 实施范围
   - Contract: `cli` / Section "提供一致可复现的操作"
+  - Contract: `completion-introspect` / Section "从 Commander.js 命令树反射生成 CommandDefinition 数组"
+  - Contract: `completion-introspect` / Section "positionalType 通过集中式 Map 注入"
   - Contract: `agent-workbench-projection` / Section "Business Logic"
   - Contract: `instruction-loader` / Section "Artifact current state projection"
   - Contract: `instruction-loader` / Section "向工作面交付静态制品指导"
@@ -103,3 +107,11 @@
   - Contract: `propose-workflow` / Section "影响分析与目标编译"
   - Contract: `snack-workflow` / Section "Snack 执行一次自检"
   - Verify: 对照 Acceptance Criteria 4、6：指导、文档、README、生成副本、Neovim 集成与命令补全中检索不到旧写法；`node bin/xirang.js update --force` 后没有生成差异；changeset 逐项列出新旧对照；`node bin/xirang.js check cli-command-option-names` 通过。
+
+## Required Corrections
+
+- [x] R1: 完整模型校验区分省略可选 Contract 和显式写出无 Section 的 Contract，不重复报告必需 Contract 缺失。
+- [x] R2: 单查结论只受所选 Change 和必要来源影响，保留批量发现失败与可确定统计。
+- [x] R3: 授权重置全局配置时不再建议修复将被替换的旧配置，保留普通读取诊断与无变化时不写的行为。
+- [x] R4: Fish 按实际命令路径补全，允许全局选项在命令或子命令前出现。
+- [x] R5: Bash 正确区分 Readline 拆开的等号选项值与委派位置参数。

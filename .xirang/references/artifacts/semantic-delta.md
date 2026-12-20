@@ -15,8 +15,7 @@ content:
       narration, and Agent reasoning.
 writePolicy: agent-authored
 validation:
-  - xirang check --change <name>
-  - xirang arch check --change <name>
+  - xirang check <name>
 ```
 
 ## Guidance

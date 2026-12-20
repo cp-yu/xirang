@@ -33,25 +33,28 @@ describe('bound Record structure at Change validation', () => {
   afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 
   it('checks all bindings against the compiled target and leaves both inputs intact', async () => {
-    expect((await validate('--change', 'checkout')).exitCode).toBe(0);
+    expect((await validate('checkout')).exitCode).toBe(0);
     await bind('first.md', [{ identity: 'root', parent: null }]);
     const record = await bind('payment.md', [{ identity: 'payment', parent: 'order' }]);
     const bytes = await fs.readFile(record);
-    for (const args of [['--change', 'checkout'], ['--change', 'checkout', '--preview'], ['--changes']]) {
+    for (const args of [['checkout'], ['--all'], ['--changes']]) {
       const result = await validate(...args);
       expect(result.exitCode, result.stderr).toBe(1);
       expect(result.stdout).toContain('payment.md');
       expect(result.stdout).toMatch(/payment\.parent.*order.*account/);
-      if (args.includes('--preview')) expect(JSON.parse(result.stdout).data).toMatchObject({ valid: false,
-        checks: { target: 'ok', records: 'failed' }, preview: { complete: true, counts: { MODIFIED: 1 },
-          objects: [expect.objectContaining({ entity: 'element', identity: 'payment', operation: 'MODIFIED' })],
-        },
+      if (args[0] === 'checkout') expect(JSON.parse(result.stdout).data).toMatchObject({
+        valid: false, checks: { target: 'ok', records: 'failed' },
       });
     }
+    const index = await runCLI(['expected', 'checkout', '--json'], { cwd: root });
+    expect(index.exitCode).toBe(0);
+    expect(JSON.parse(index.stdout).data).toMatchObject({
+      counts: { MODIFIED: 1 }, objects: [{ entity: 'element', identity: 'payment', operation: 'MODIFIED' }],
+    });
     expect(await fs.readFile(record)).toEqual(bytes);
     expect(await fs.readdir(change)).toEqual(['elements', 'proposal.md']);
     await target('order');
-    expect(await validate('--change', 'checkout')).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(await validate('checkout')).toMatchObject({ exitCode: 0, stderr: '' });
   });
 
   it('keeps structure diagnostics on both sides of unreadable files and broken routing', async () => {
@@ -60,7 +63,7 @@ describe('bound Record structure at Change validation', () => {
     await bind('z.md', [{ identity: 'account', removed: true }]);
     await fs.writeFile(bad, 'not a routing header');
     await fs.mkdir(path.join(path.dirname(bad), 'c.md'));
-    for (const args of [['--change', 'checkout'], ['--change', 'checkout', '--preview'], ['--changes']]) {
+    for (const args of [['checkout'], ['--all'], ['--changes']]) {
       const result = await validate(...args);
       expect(result.exitCode).toBe(1);
       expect(result.stdout).toContain('b.md');
@@ -73,7 +76,7 @@ describe('bound Record structure at Change validation', () => {
   it('reports presence and removal independently, preserving the binding on rename', async () => {
     await bind('Case.md', [{ identity: 'order', removed: true }, { identity: 'unknown' }]);
     await renameRecord(root, 'Case.md', 'case.md');
-    const result = await validate('--change', 'checkout');
+    const result = await validate('checkout');
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain('case.md');
     expect(result.stdout).toContain('order.removed');
@@ -87,10 +90,10 @@ describe('bound Record structure at Change validation', () => {
   it('rejects an invalid bound body while status still lists the binding', async () => {
     const file = await bind('broken.md', [{ identity: 'order' }]);
     await fs.appendFile(file, Buffer.from([0xff]));
-    const result = await validate('--change', 'checkout');
+    const result = await validate('checkout');
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain('broken.md');
-    const status = await runCLI(['status', '--change', 'checkout', '--json'], { cwd: root });
+    const status = await runCLI(['status', 'checkout', '--json'], { cwd: root });
     expect(JSON.parse(status.stdout).data.records).toEqual([{ filename: 'broken.md' }]);
   });
 });

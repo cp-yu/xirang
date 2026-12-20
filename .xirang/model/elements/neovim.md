@@ -26,7 +26,7 @@ Neovim SHALL 将 Delta 源文件对应的模型内容呈现为左右两栏：左
 - ADDED 对象的当前侧为空，REMOVED 对象的目标侧为空。
 - Expected Semantic Model 使用 Neovim 内存缓冲区承载编辑；临时投影不直接覆盖 Delta 源文件，current Semantic Model 不接受写入。
 
-选择、审阅和写回 SHALL 分别通过 `list`、`show --review` 与 `delta writeback` 的 JSON 模式执行。每次解析一个完整 stdout 对象，按退出码与 success 判断调用结果。选择读取 `data.changes`，审阅读取 `data` 中完整模型与 Plan，写回通过标准输入提交完整目标。
+选择、审阅和写回 SHALL 分别通过 `list`、`show --editor` 与 `delta writeback` 的 JSON 模式执行。每次解析一个完整 stdout 对象，按退出码与 success 判断调用结果。选择读取 `data.changes`，审阅读取 `data` 中完整模型与 Plan，写回通过标准输入提交完整目标。
 
 用户 SHALL 能从审阅条目跳转至对应的真实 Change 源文件编辑。Change 源文件保存或当前 Semantic Model 变化后，Neovim SHALL 自动重新取得审阅投影并更新文件列表与对比内容。通过右侧 Expected Semantic Model 保存成功后，Neovim SHALL 在现有审阅 tab 内刷新投影，并保留当前 Delta 源文件、焦点窗格、左右光标与视口位置、列表展开状态及宽度；重新呈现后的光标位置 SHALL 限制在有效范围内。跳转目标是真实 Delta 或 Plan 文件。较早开始的异步投影不得覆盖较新的结果。
 

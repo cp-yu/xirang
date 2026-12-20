@@ -19,7 +19,7 @@ For hierarchy formation, every sibling set SHALL use one decomposition dimension
 
 Refine an Element where a distinct part of it warrants independent understanding or evolution. Make each child's boundary and its contribution to the parent clear in relation to its siblings.
 
-Project methods select concrete dimensions and refinement depth within these constraints.
+Project decomposition guidance selects concrete dimensions and refinement depth within these constraints.
 
 ## Revising an Element
 

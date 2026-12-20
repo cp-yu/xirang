@@ -8,7 +8,7 @@ Run project commands in the directory containing `.xirang/`. `PROJECT_DIRECTORY_
 
 **Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Workflow blockers belong to `data.blockers`, not command diagnostics.
 
-Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, `cause` links a derived problem to its root, and `suggestion` is optional. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` and `arch snapshot` accept `--format json` equivalently.
+Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, `cause` links a derived problem to its root, and `suggestion` is optional. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` accepts `--format text` or `--format markdown`; use `--json` for JSON output.
 
 JSON mode never prompts, even in a terminal. Supply required arguments, obtain authorization before passing confirmation flags, and use files or pipes for commands that accept input.
 
@@ -20,8 +20,8 @@ Use `xirang --help` or pass `--help` to the specific command or command group. A
 |----------|----------|---------|
 | **Setup** | `setup`, `update` | Set up and update Xirang in your project |
 | **Browsing** | `list`, `expected`, `show`, `arch` | Explore Changes and the Semantic Model |
-| **Checks** | `check` | Check Changes and Element Contracts for issues |
-| **Lifecycle** | `workspace`, `quality`, `archive` | Delegate work, inspect results and close Changes |
+| **Checks** | `check`, `arch check` | Check Changes or the current Semantic Model |
+| **Lifecycle** | `quality`, `archive` | Assign work, inspect results and close Changes |
 | **Workflow** | `status`, `new change`, `record`, `candidate` | Inspect Change progress and create Change directories |
 | **Config** | `config`, `hooks`, `extensions check` | Inspect settings and guidance |
 | **Utility** | `completion` | Shell integration |
@@ -49,12 +49,11 @@ These commands support `--json` output for programmatic use by AI agents and scr
 | Command | Human Use | Agent Use |
 |---------|-----------|-----------|
 | `xirang list` | Browse active Changes | `--json` for structured data |
-| `xirang show <item>` | Read content | `--json` for parsing |
+| `xirang show <change>` | Read content | `--json` for parsing |
 | `xirang check` | Check for issues | `--all --json` for bulk checks |
-| `xirang status` | See artifact progress | `--json` for structured status |
+| `xirang status <change>` | See artifact progress | `--json` for structured status |
 | `xirang config project` | Read current effective configuration | Repeat `--select <key>` to choose fields |
-| `xirang workspace` | Create or read Review and Opt assignments | `--assign -` or `--assignment <id>` |
-| `xirang quality` | Record the baseline, import deliveries and inspect history | `status <change> --history --json` for original opinions |
+| `xirang quality` | Record the baseline, manage assignments and import deliveries | `status <change> --history --json` for original opinions |
 
 Agents run tests and judge the evidence. The CLI verifies the assignment, checkout and commit associations; neither artifact readiness nor a recorded opinion establishes completion. See [Quality and assignments](#xirang-quality) and [Archive](#xirang-archive).
 
@@ -95,7 +94,6 @@ xirang setup [path] [options]
 | Option | Description |
 |--------|-------------|
 | `--tools <list>` | Configure AI tools non-interactively. Use `all`, `none`, or comma-separated list |
-| `--force` | Auto-cleanup legacy files without prompting |
 
 **Supported tool IDs (`--tools`):** `amazon-q`, `antigravity`, `auggie`, `claude`, `cline`, `codex`, `codebuddy`, `continue`, `costrict`, `crush`, `cursor`, `factory`, `gemini`, `github-copilot`, `iflow`, `kilocode`, `kiro`, `opencode`, `pi`, `qoder`, `qwen`, `roocode`, `trae`, `windsurf`
 
@@ -113,9 +111,6 @@ xirang setup --tools claude,cursor
 
 # Configure for all supported tools
 xirang setup --tools all
-
-# Skip prompts and auto-cleanup legacy files
-xirang setup --force
 ```
 
 **What it creates:**
@@ -161,6 +156,8 @@ xirang update [path] [options]
 
 Run the command from the project root. Scripts that previously passed another directory must change to it first. `setup [path]` still accepts another target.
 
+`update` does not refresh the built-in Git extension. If you use it, check `.xirang/extensions/git/` for local edits and save any you need before rerunning `xirang setup --tools <list>` with your configured tools. This refreshes the managed extension files as well as the selected tool integrations.
+
 **Examples:**
 
 ```bash
@@ -190,7 +187,6 @@ xirang list [options]
 
 | Option | Description |
 |--------|-------------|
-| `--changes` | List Changes explicitly (default) |
 | `--sort <order>` | Sort by `recent` (default) or `name` |
 | `--json` | Output `data.changes` with `title`, `changedObjects`, task progress and Quality record status |
 | `--long` | Show title, changed object count, Goals and Required Corrections |
@@ -218,7 +214,7 @@ xirang expected add-dark-mode theme --json
 xirang expected add-dark-mode --all
 ```
 
-The index lists `objects` by `entity`, stable `identity` and `operation`. Relationships use `source`, `kind`, `target`. An Element's `change.declaration` lists changed fields; `change.sections` lists changed Section titles and operations. No bodies or counts are needed to identify the changes.
+The index lists `objects` by `entity`, stable `identity` and `operation`. Relationships use `source`, `kind`, `target`. An Element's `change.declaration` lists changed fields; `change.sections` lists changed Section titles and operations. Without identities or `--all`, the index also reports `counts` (`objects`, `ADDED`, `MODIFIED`, `REMOVED`) without loading bodies into the output. An empty index has zero counts. A compilation error returns diagnostics instead of a partial index.
 
 Select identities for complete target content, including unchanged Sections. `--all` expands all changed objects but lists unchanged Sections by title with `included: false`. `target` holds the expected content; `before` appears only for changed or removed content. `hierarchy` describes navigation. A child's `membership: removed` means it left this parent, not necessarily that the object was deleted.
 
@@ -243,10 +239,10 @@ xirang show [change-name] [options]
 | Option | Description |
 |--------|-------------|
 | `--json` | Return the overview, object index and proposal |
-| `--review --json` | Return the editor projection by source file, including both model versions and the Plan |
+| `--editor --json` | Return the editor projection by source file, including both model versions and the Plan |
 | `--no-interactive` | Disable prompts |
 
-On success, JSON `data` contains:
+For the ordinary `show` command, JSON `data` contains:
 
 | Field | Meaning |
 |-------|---------|
@@ -280,28 +276,24 @@ xirang show add-dark-mode --json
 
 ### `xirang check`
 
-Validate Changes and Element Contracts for structural issues.
+Validate an active Change; use `arch check` for the current Semantic Model.
 
 ```
-xirang check [item-name] [options]
+xirang check [change] [options]
 ```
 
 **Arguments:**
 
 | Argument | Required | Description |
 |----------|----------|-------------|
-| `item-name` | No | Specific item to check (prompts if omitted) |
+| `change` | No | Active Change to check. With no selection, an interactive terminal offers a single Change or all checks |
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
-| `--all` | Validate all Changes and Element Contracts |
-| `--changes` | Validate all Changes |
-| `--contracts` | Validate all Element Contracts |
-| `--change <name>` | Validate one named Change |
-| `--preview` | Include the computed Change index and counts |
-| `--type <type>` | Specify an ambiguous item type: `change` or `contract` |
+| `--all` | Validate all active Changes and the current Semantic Model |
+| `--changes` | Validate all active Changes |
 | `--strict` | Enable strict checking |
 | `--json` | Output as JSON |
 | `--concurrency <n>` | Max parallel checks (default: 6, or `XIRANG_CONCURRENCY` env) |
@@ -319,12 +311,6 @@ xirang check add-dark-mode
 # Validate all changes
 xirang check --changes
 
-# Validate all Element Contracts
-xirang check --contracts
-
-# Validate one Element Contract by Element identity
-xirang check payment.authorize --type contract
-
 # Validate everything with JSON output (for CI/scripts)
 xirang check --all --json
 
@@ -332,7 +318,7 @@ xirang check --all --json
 xirang check --all --strict --concurrency 12
 ```
 
-With no issues, the default check is silent. `--all`, `--changes` and `--contracts` return `data.total`, `data.passed` and `data.failed` in JSON mode. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. Only `--preview` requests `data.preview`, with `counts` and the same `objects` as `expected`. If compilation cannot form the full target, `complete: false` and `reason` accompany the computable objects. A task-only failure leaves the preview complete. No presentation artifact is persisted.
+With no issues, the default check is silent. `--all` and `--changes` return `data.total`, `data.passed` and `data.failed` in JSON mode. `--all` counts the current Semantic Model as one additional item, even when there are no active Changes. Discovery failures can fail the call even if all identified objects passed. Errors fail; `--strict` also fails on warnings. A coverage warning means no non-skipped goal provides the reference. Check the current commitments and recorded skips. For one Change, JSON includes `change`, `valid` and `checks` for `delta`, `target`, `tasks` and `records`. `check` only validates; `expected <change>` returns changed objects and object-level counts. No presentation artifact is persisted.
 
 ---
 
@@ -360,24 +346,33 @@ Record the baseline in the implementation checkout before any transfer commit. I
 
 ```bash
 xirang quality baseline add-dark-mode --json
-xirang workspace changed-files add-dark-mode --json
-printf '%s' '{"reviewKind":"full","scope":"change"}' | xirang workspace review-check add-dark-mode --project-root "$PWD" --assign - --json
+xirang quality changed-files add-dark-mode --json
+printf '%s' '{"reviewKind":"full","scope":"change"}' | xirang quality assign add-dark-mode review --project-root "$PWD" --json
 ```
 
-`workspace changed-files` reports `baseCommit`, `head` and `files` with repository-relative paths, status (`M`, `A`, `D`, `?`), origin and category. `review-check` and `opt-check` return `operation` (`created`, `opened` or `resumed`), `assignmentId`, assignment details, `commit`, `paths`, `checks` and `related`. `--assign -` creates a new assignment; `--assignment` opens one.
+`quality changed-files` reports `baseCommit`, `head` and `files` with repository-relative paths, status (`M`, `A`, `D`, `?`), origin and category. `quality assign` and `quality open` return `operation` (`created`, `opened` or `resumed`), `assignmentId`, assignment details, `commit`, `paths`, `checks` and `related`. `assign` reads one JSON object from stdin. Both commands require `--project-root` with the absolute path of the original checkout. `open` and `import` determine the role from the stored assignment.
 
 Use the returned assignment number (here `1`). The Reviewer reads the assignment and writes `opinion.json` at the delivery path. The main Agent imports it from the implementation checkout before changing the reviewed state.
 
 ```bash
-xirang workspace review-check add-dark-mode --project-root "$PWD" --assignment 1 --json
-xirang quality review add-dark-mode --assignment 1 --json
+xirang quality open add-dark-mode --project-root "$PWD" --assignment 1 --json
+xirang quality import add-dark-mode --assignment 1 --json
 xirang quality status add-dark-mode --json
 xirang quality status add-dark-mode --history --json
 ```
 
 `quality status` distinguishes a missing baseline from a recorded one. `assignments` tracks created, delivered and imported work. `outstanding` lists IDs awaiting import; `gaps` identifies missing evidence. `--history` adds the formal history.
 
-Opt uses the same numbering. Use `xirang workspace opt-check` to create or read an assignment, adding `--resume` only when explicitly resuming an interrupted, undelivered assignment. Import the actual result with `xirang quality opt add-dark-mode --assignment 2` if its number is `2`. If Opt did not run, use `xirang quality opt add-dark-mode --not-performed --reason "No applicable improvement"` instead.
+Optimization uses the same numbering. For example, create a read-only assignment and use the returned number (here `2`):
+
+```bash
+printf '%s' '{"readOnly":true}' | xirang quality assign add-dark-mode opt --project-root "$PWD"
+xirang quality open add-dark-mode --project-root "$PWD" --assignment 2
+# After the Optimizer delivers its result:
+xirang quality import add-dark-mode --assignment 2
+```
+
+Add `--resume` to `quality open` only to resume an interrupted, undelivered Optimization assignment. If Optimization did not run, use `xirang quality skip-opt add-dark-mode --reason "No applicable improvement"` instead. This records `not-performed`.
 
 `.quality.json` (`schemaVersion: 8`) preserves the baseline and imported originals or the reason Opt did not run. Version 7 is unsupported even for a baseline alone. Finish in-flight work with its matching CLI and guidance; unsupported versions are reported and left unchanged. An Overall Review returns `overall: { conclusion, recommendation }`. For a Follow-up Review, assign `reviewKind: follow-up` with `subject` and `basis`; deliver `followUp: { subject, conclusion, recommendation }`. Local assignments live under `.xirang/exchange/<change>/<assignmentId>/`; a delivery there is not yet a formal opinion. Repeating an import with identical content preserves the original binding. See `.xirang/references/quality/cli.md` for inputs. Invalid inputs exit 2; operational errors exit 1.
 
@@ -389,30 +384,29 @@ These commands support the artifact-driven Xirang workflow. They're useful for b
 
 ### `xirang status`
 
-Display artifact completion status for a change.
+Display artifact completion and task progress for one active Change. The Change name is required when there are active Changes. With none, omitting the name returns an empty result.
 
 ```
-xirang status [options]
+xirang status [change] [options]
 ```
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
-| `--change <id>` | Change name (required when active Changes exist) |
 | `--no-quality` | Report artifacts and goal counts without reading or evaluating Quality; `ready` is not a Quality result |
 | `--no-records` | Skip listing bound Records, for example during Archive artifact preflight |
-| `--details` | Include individual Semantic Delta paths |
+| `--files` | Include individual Semantic Delta paths |
 | `--json` | Output as JSON |
 
 **Examples:**
 
 ```bash
 # Status for specific change
-xirang status --change add-dark-mode
+xirang status add-dark-mode
 
 # JSON for agent use
-xirang status --change add-dark-mode --json
+xirang status add-dark-mode --json
 ```
 
 Read `formation.status` (`ready` or `blocked`) for artifact readiness and `formation.artifacts` for dependencies and outputs. `implementation` reports separate `goals` and `corrections` with pending IDs, plus skipped items and reasons. A malformed task list is `invalid`, not partial progress. `quality.status` distinguishes `skipped`, `absent`, `present` and `unreadable`. `blockers` identify the problem and its owner. A successful status query may report blocked formation.
@@ -425,7 +419,7 @@ Use `xirang config project --select proseLanguage --select context --json` for a
 
 Each enabled extension must declare a unique `name` in `extension.yaml`. Repeated paths, aliases of the same extension and different directories with the same name are conflicts. Use `xirang config check` to locate them. Remove duplicate references or give independent extensions distinct names and matching configuration keys. `xirang extensions check <directory>` checks one extension without enabling it.
 
-Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and blockers; read the returned files when their content is needed. A `ready` state checks artifact presence and task structure, not whether each `Contract:` reference resolves. Run `xirang check --change <name>` to check active references against the current Semantic Model and the Expected Semantic Model. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
+Use `status <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and blockers; read the returned files when their content is needed. A `ready` state checks artifact presence and task structure, not whether each `Contract:` reference resolves. Run `xirang check <name>` to check active references against the current Semantic Model and the Expected Semantic Model. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
 
 ---
 
@@ -456,7 +450,7 @@ xirang config <subcommand> [options]
 | `get <key>` | Get a specific value |
 | `set <key> <value>` | Set a value |
 | `unset <key>` | Remove a key |
-| `reset` | Reset to defaults |
+| `reset` | Reset all global settings to their defaults after confirmation (`--yes` skips the prompt) |
 | `edit` | Open in `$EDITOR` |
 
 **Examples:**
@@ -481,7 +475,7 @@ xirang config set user.name "My Name" --string
 xirang config unset user.name
 
 # Reset all configuration
-xirang config reset --all --yes
+xirang config reset --yes
 
 # Edit config in your editor
 xirang config edit
@@ -565,13 +559,13 @@ xirang record update design.md --from patch.json --json
 xirang record update design.md --from patch.json --diff --json
 xirang record bind design.md --change example --json
 
-xirang status --change example --json
+xirang status example --json
 ```
 
 Binding sets ownership only: a Change can have several active Records, and each Record can belong to only one Change. `record list --json` shows `binding.state`, `binding.change` when bound, and entry counts by decision. `record show --entry` marks a partial selection and gives the total entry count. Updates and binding are silent on success by default; `record update --diff` returns the current update’s differences. Callers do not supply versions or hashes. Concurrent Xirang Record writers do not overwrite each other; retry `RECORD_WRITE_BUSY` once the other operation has finished. If releasing the lock fails, `RECORD_LOCK_CLEANUP` warns without replacing the operation result; remove the leftover lock only after verifying no writer is active. Concurrent writes from outside the CLI are not supported. Renaming preserves the binding. An explicitly authorized discard removes the active Record and its binding without creating an archive copy.
 
-`status --change example --json` lists bound Records by exact filename in `data.records`, an empty list when unbound. `--no-quality` leaves this list available. `--no-records` skips the list. `record status` reports `drift`, `blocking` and `changed`. Changes to explicit objects, their direct parents and Kinds, or directly connected Relationships and their Kinds can block validation. `changed.reached` summarizes indirect changes; add `--details` to inspect them. Every Archive mode moves active bound Records unchanged.
+`status example --json` lists bound Records by exact filename in `data.records`, an empty list when unbound. `--no-quality` leaves this list available. `--no-records` skips the list. `record status` reports `drift`, `blocking` and `changed`. Changes to explicit objects, their direct parents and Kinds, or directly connected Relationships and their Kinds can block validation. `changed.reached` summarizes indirect changes; add `--reached` to inspect them. Use `record check <filename> --structure` to include a structural comparison even when the check fails. Every Archive mode moves active bound Records unchanged.
 
-`xirang check --change example --json` compares every confirmed structure field in every bound Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
+`xirang check example --json` compares every confirmed structure field in every bound Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
 
-For Build, review the Candidate against the latest Build Record. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the comparison with the current Semantic Model does not affect it. Add `candidate check --details --json` for comparison and inventory, or `candidate status --details --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Build Record was removed.
+For Build, review the Candidate against the latest Build Record. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the comparison with the current Semantic Model does not affect it. Add `candidate check --comparison --json` for comparison and inventory, or `candidate status --inventory --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Build Record was removed.

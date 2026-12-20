@@ -20,14 +20,14 @@ import { loadQualityRecord, QualityEngineError, type QualityRecord } from '../co
 import { diagnostic, reportDiagnostic, resultData } from '../utils/output.js';
 import { validateChangeExists, getAvailableChanges, getStatusLabel } from './workflow/shared.js';
 
-export interface StatusOptions { change?: string; json?: boolean; quality?: boolean; records?: boolean; details?: boolean }
+export interface StatusOptions { json?: boolean; quality?: boolean; records?: boolean; files?: boolean }
 
 export interface StatusArtifact {
   id: string;
   outputPath: string;
   status: 'done' | 'ready' | 'blocked';
   missingDeps: string[];
-  /** Existing files. The semantic-delta artifact lists them only with `--details`. */
+  /** Existing files. The semantic-delta artifact lists them only with `--files`. */
   outputs?: string[];
   /** Existing file count per Semantic Delta partition. */
   partitions?: Array<{ partition: string; files: number }>;
@@ -72,7 +72,7 @@ const SEMANTIC_DELTA = 'semantic-delta';
 
 export async function loadWorkflowStatus(
   projectRoot: string, changeName: string,
-  { quality: includeQuality = true, records: includeRecords = true, details = false }: Pick<StatusOptions, 'quality' | 'records' | 'details'> = {},
+  { quality: includeQuality = true, records: includeRecords = true, files: includeFiles = false }: Pick<StatusOptions, 'quality' | 'records' | 'files'> = {},
 ): Promise<WorkflowStatus> {
   const context = loadChangeContext(projectRoot, changeName);
   const outputRoot = FileSystemUtils.canonicalizeExistingPath(projectRoot);
@@ -96,7 +96,7 @@ export async function loadWorkflowStatus(
         counts.set(partition, (counts.get(partition) ?? 0) + 1);
       }
       artifact.partitions = [...counts].map(([partition, count]) => ({ partition, files: count }));
-      if (details) artifact.outputs = files.map(relative);
+      if (includeFiles) artifact.outputs = files.map(relative);
     } else artifact.outputs = files.map(relative);
     if (definition.completionMarker) {
       const marker = path.join(context.changeDir, definition.completionMarker);
@@ -145,14 +145,14 @@ export async function loadWorkflowStatus(
   return result;
 }
 
-export async function statusCommand(options: StatusOptions): Promise<void> {
+export async function statusCommand(change: string | undefined, options: StatusOptions): Promise<void> {
   const projectRoot = process.cwd();
-  if (!options.change && (await getAvailableChanges(projectRoot)).length === 0) {
+  if (!change && (await getAvailableChanges(projectRoot)).length === 0) {
     if (options.json) resultData({ changes: [] });
     else console.log('No active changes.');
     return;
   }
-  const name = await validateChangeExists(options.change, projectRoot, { activeOnly: true });
+  const name = await validateChangeExists(change, projectRoot, { activeOnly: true });
   const status = await loadWorkflowStatus(projectRoot, name, options);
   if (options.json) resultData(status);
   else printStatusText(status);
@@ -239,12 +239,11 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
 
 export function registerArtifactWorkflowCommands(program: Command) {
   program
-    .command('status')
+    .command('status [change]')
     .description('Show the status of a Change’s artifacts and implementation goals (experimental).')
-    .option('--change <id>', 'Show status for the named Change.')
     .option('--no-quality', 'Report artifacts and goals without reading Quality.')
     .option('--no-records', 'Omit the Decision Records bound to the Change.')
-    .option('--details', 'List every Semantic Delta file.')
+    .option('--files', 'List every Semantic Delta file.')
     .option('--json', 'Output as JSON.')
     .action(statusCommand);
 

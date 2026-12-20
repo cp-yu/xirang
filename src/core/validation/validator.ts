@@ -1,24 +1,19 @@
-import { XIRANG_DIR_NAME } from '../config.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { ValidationReport, ValidationIssue } from './types.js';
-import {
-  CONTRACT_STRUCTURE_GUIDANCE,
-  emptySectionMessage,
-  VALIDATION_MESSAGES
-} from './constants.js';
+import { attachModelRepair } from '../model/repair.js';
+import { sectionNotationIssues } from '../model/delta.js';
+import { emptySectionMessage, VALIDATION_MESSAGES } from './constants.js';
 import {
   isMarkdownBlank,
   parseDeltaSpec,
 } from '../parsers/section-blocks.js';
-import { attachModelRepair } from '../model/repair.js';
-import { sectionNotationIssues } from '../model/delta.js';
 import { compileChangeDelta, type CompileChangeOptions } from '../change-compiler.js';
 import { changeRoot, DELTA_NOOP_MARKER } from '../model/paths.js';
 import { splitFrontmatter } from '../model/frontmatter.js';
 import { readEntity, readDeltaFiles } from '../model/parser.js';
 import type { ChangeDiagnostic } from '../semantic-diff.js';
-import { DIAGNOSTIC_CONTRACT, IDENTITY_PATTERN, type ModelElement } from '../model/types.js';
+import { DIAGNOSTIC_CONTRACT, IDENTITY_PATTERN, type ModelDiagnostic, type ModelElement } from '../model/types.js';
 import { hasSectionContent } from '../parsers/section-text.js';
 
 export interface ChangeDeltaValidationContext {
@@ -30,7 +25,7 @@ export interface ChangeDeltaValidationContext {
 }
 
 /** Shared by Semantic Model and Candidate validation: a Section is invalid only when its body is empty. */
-export function emptySectionIssues(element: ModelElement, unitPath: string): ValidationIssue[] {
+export function emptySectionIssues(element: ModelElement, unitPath: string): ModelDiagnostic[] {
   const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
   return element.sections.flatMap((section, index) => {
     if (hasSectionContent(section.body)) return [];
@@ -93,18 +88,6 @@ export class Validator {
         message: VALIDATION_MESSAGES.CHANGE_NO_DELTAS, suggestion: VALIDATION_MESSAGES.GUIDE_NO_DELTAS });
     }
 
-    return this.createReport(issues);
-  }
-
-  /** Element Contract validation over the IR; the Contract is the `## Contract` section alone. */
-  validateElementContract(element: ModelElement, unitPath: string): ValidationReport {
-    const issues: ValidationIssue[] = [];
-    const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
-    if (element.sections.length === 0) {
-      issues.push({ level: 'error', code: 'ELEMENT_CONTRACT_MISSING', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
-        message: VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS, suggestion: CONTRACT_STRUCTURE_GUIDANCE });
-    }
-    issues.push(...emptySectionIssues(element, unitPath));
     return this.createReport(issues);
   }
 

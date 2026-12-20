@@ -23,11 +23,10 @@ Invocation syntax varies by agent tool. See [Supported Tools](supported-tools.md
 ### Outline
 
 ```bash
-xirang arch outline [--definitions] [--definition-depth <n>] [--relationships] [--metamodel] [--format text|markdown|json]
-xirang arch snapshot [--format text|markdown|json]
+xirang arch outline [--definitions] [--definition-depth <n>] [--relationships] [--metamodel] [--format text|markdown] [--json]
 ```
 
-Projects all Elements in preorder with `parent` and `depth`. `selection` shows which expansions are loaded. `snapshot` selects all Definitions, Relationships and Metamodel Kinds. It gives the same output as `arch outline --definitions --definition-depth <n> --relationships --metamodel` with `n` set to the deepest Element's depth (0 for an empty model). Definition depth controls only which Element Definitions are loaded; it does not hide Elements or load Contracts.
+Projects all Elements in preorder with `parent` and `depth`. `selection` shows which expansions are loaded. To include all Definitions, Relationships and Metamodel Kinds, use `xirang arch outline --definitions --definition-depth <n> --relationships --metamodel` with `n` at least the deepest Element's depth. Definition depth controls only which Element Definitions are loaded; it does not hide Elements or load Contracts.
 
 ### Search
 
@@ -57,10 +56,9 @@ Reads complete Declarations for explicit stable identities, with complete owned 
 
 ```bash
 xirang arch check [--json]
-xirang arch check --change <name> [--json]
 ```
 
-Checks the current Semantic Model under `.xirang/model/`, or the Expected Semantic Model of an active change with `--change`. JSON reports `scope`, `valid` and error/warning counts. Use `xirang check --change <name> --preview` to include workflow checks and computed changes.
+Checks the current Semantic Model under `.xirang/model/`. JSON reports `scope`, `valid` and error/warning counts. Use `xirang check <change>` to validate a Change, then `xirang expected <change>` to see its changed objects and counts.
 
 ### Plan a removal
 
@@ -68,17 +66,17 @@ Checks the current Semantic Model under `.xirang/model/`, or the Expected Semant
 xirang arch plan-remove <identity> [--change <name>] [--json]
 ```
 
-Without a Change, `analysis.mode` is `current-only` and `handled` is `null`. With an active Change, inspect unresolved Relationships, references and descendants separately from handled dependencies. An unknown or archived Change fails both removal planning and model validation.
+Without a Change, `analysis.mode` is `current-only` and `handled` is `null`. With an active Change, inspect unresolved Relationships, references and descendants separately from handled dependencies. An unknown or archived Change fails removal planning.
 
 ## Project Candidate
 
 ```bash
-xirang candidate init --from current
-xirang candidate init --from clean
-xirang candidate init --from-path <path>
-xirang candidate status [--details] [--json]
-xirang candidate check [--details] [--json]
+xirang candidate init --current
+xirang candidate init --clean
+xirang candidate init --from <path>
+xirang candidate status [--inventory] [--json]
+xirang candidate check [--comparison] [--json]
 xirang candidate promote --digest <reviewDigest>
 ```
 
-Build authors the Semantic Model in one isolated Candidate. Status reports completeness without running checks. Use `candidate check --details` for inventory and comparison with the current Semantic Model. The check is read-only, and promotion requires the exact digest confirmed by the user.
+Build authors the Semantic Model in one isolated Candidate. Status reports completeness without running checks. Use `candidate check --comparison` for inventory and comparison with the current Semantic Model. The check is read-only, and promotion requires the exact digest confirmed by the user.

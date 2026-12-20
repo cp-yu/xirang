@@ -8,7 +8,7 @@ import { ensureExchange, exchangeDirectory, exchangeOwnerId, exchangeRoot, origi
 import { readChangeInstanceId } from '../change-instance.js';
 import { changeRoot } from '../model/paths.js';
 import { checkoutIdentity, dirtyPaths, pathIsWithin, requireAncestor, resolveBaselineCommit, resolveCommit } from './baseline.js';
-import { contextSchema, type Baseline, type OptContext, type ReviewContext, type Role } from './command-schema.js';
+import { contextSchema, type Baseline, type OptContext, type ReviewContext } from './command-schema.js';
 import { deliveries, fail, QUALITY_FILE, QualityEngineError, readQualityRecord, type QualityRecord } from './engine.js';
 import { readJson } from './input.js';
 import { checkCommittedTasks } from './review-tasks.js';
@@ -60,11 +60,11 @@ export async function assignmentIds(directory: string) {
   return entries.filter(e => e.isDirectory() && /^[1-9]\d*$/.test(e.name)).map(e => Number(e.name));
 }
 
-export async function readContext(projectRoot: string, change: string, assignmentId: number, role: Role, checkout?: string) {
+export async function readContext(projectRoot: string, change: string, assignmentId: number, checkout?: string) {
   const root = await viaExchange(() => exchangeRoot(projectRoot));
   const directory = root && await viaExchange(() => exchangeDirectory(root, change, { checkout }));
   if (!directory) fail('EXCHANGE_MISSING', `There is no Agent Exchange for Change ${cliLiteral(change)} at ${cliLiteral(projectRoot)}.`);
-  const entry = await readContextAt(directory, projectRoot, change, assignmentId, role);
+  const entry = await readContextAt(directory, projectRoot, change, assignmentId);
   // On a by-id lookup only the context identifies the implementation checkout.
   const impl = entry.context.baseline.checkoutRoot;
   if (!checkout && path.relative(projectRoot, impl)) {
@@ -73,7 +73,7 @@ export async function readContext(projectRoot: string, change: string, assignmen
   return entry;
 }
 
-export async function readContextAt(directory: string, projectRoot: string, change: string, assignmentId: number, role?: Role) {
+export async function readContextAt(directory: string, projectRoot: string, change: string, assignmentId: number) {
   const paths = assignmentPaths(directory, assignmentId);
   if (!(await statIfPresent(paths.location))?.isDirectory()) {
     fail('ASSIGNMENT_UNKNOWN', `Assignment ${cliLiteral(String(assignmentId))} does not exist.`, paths.contextPath);
@@ -90,10 +90,9 @@ export async function readContextAt(directory: string, projectRoot: string, chan
   const parsed = contextSchema.safeParse(raw);
   if (!parsed.success) fail('ASSIGNMENT_CONTEXT_INVALID', 'Invalid assignment context.', paths.contextPath);
   const context = parsed.data;
-  if (context.change !== change || context.assignmentId !== assignmentId || (role && context.role !== role)
-    || path.relative(context.projectRoot, projectRoot)
+  if (context.change !== change || context.assignmentId !== assignmentId || path.relative(context.projectRoot, projectRoot)
     || await viaExchange(() => exchangeOwnerId(directory)) !== context.changeInstanceId) {
-    fail('ASSIGNMENT_CONTEXT_MISMATCH', `The assignment context at ${cliLiteral(paths.contextPath)} does not match the Change, assignment, role or Agent Exchange.`);
+    fail('ASSIGNMENT_CONTEXT_MISMATCH', `The assignment context at ${cliLiteral(paths.contextPath)} does not match the Change, assignment number, original project root or Agent Exchange.`);
   }
   return { context, ...paths };
 }
@@ -215,9 +214,12 @@ export async function assign(cwd: string, projectRoot: string, change: string, r
   }
 }
 
-export async function openAssignment(projectRoot: string, change: string, id: number, role: Role, resume: boolean) {
-  const entry = await readContext(projectRoot, change, id, role);
+export async function openAssignment(projectRoot: string, change: string, id: number, resume: boolean) {
+  const entry = await readContext(projectRoot, change, id);
   const { context } = entry;
+  if (resume && context.role !== 'opt') {
+    fail('ASSIGNMENT_CONTEXT_MISMATCH', 'Option `--resume` requires an Optimization assignment.');
+  }
   const { record } = await activeRecord(context.baseline.checkoutRoot, change);
   if (resume && (await statIfPresent(entry.deliveryPath) || deliveries(record).some(d => d.context.assignmentId === id))) {
     fail('ASSIGNMENT_ALREADY_DELIVERED', `Assignment ${cliLiteral(String(id))} has already been delivered or imported.`);

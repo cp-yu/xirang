@@ -145,7 +145,7 @@ try {
     await fs.access(change);
     for (const artifact of ['proposal.md', 'design.md', '.delta-noop']) await fs.writeFile(path.join(change, artifact), '');
     await fs.writeFile(path.join(change, 'tasks.md'), '## Goals\n\n- [ ] G1: Task\n  - Contract: `demo` / Section "Demo"\n  - Verify: Task is observable.\n');
-    assert.throws(() => run(installedBinary, ['status', '--change', name], workspace), error =>
+    assert.throws(() => run(installedBinary, ['status', name], workspace), error =>
       error.message.includes('Cannot load Change artifacts definition') && error.message.includes(definitionPath));
   }
   console.log('Packed production install command surface and guidance sync verified.');

@@ -49,7 +49,7 @@ Distinguish what the implementation does from what the user intends the project 
 
 Use the current model, the conversation and authorized evidence to establish concept identities and boundaries. File moves, symbol renames and changes to imports or calls alone do not establish structural changes.
 
-Apply the configured decomposition method only when the evidence and authorized intent require a new or reorganized hierarchy. If the method is unavailable or insufficient, stop structural reconciliation and report its logical name. If it suggests structure beyond the authorized scope, seek user confirmation before writing that structure.
+Apply the configured decomposition guidance only when the evidence and authorized intent require a new or reorganized hierarchy. If the guidance is unavailable or insufficient, stop structural reconciliation and report its logical name. If it suggests structure beyond the authorized scope, seek user confirmation before writing that structure.
 
 After determining the impact scope, read `.xirang/references/snack/reconcile.md`.
 

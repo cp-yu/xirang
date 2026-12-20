@@ -1,6 +1,6 @@
 import type { Command, Option } from 'commander';
 import type { CommandDefinition, FlagDefinition } from './types.js';
-import { POSITIONAL_TYPE_MAP } from './positional-types.js';
+import { POSITIONAL_TYPE_MAP, SECOND_POSITIONAL_CHOICES } from './positional-types.js';
 
 /**
  * Introspect a Commander.js program and generate CommandDefinition array.
@@ -95,6 +95,7 @@ export function introspectCommands(
       subcommands,
       acceptsPositional,
       positionalType,
+      secondPositionalChoices: cmd.registeredArguments.length > 1 ? SECOND_POSITIONAL_CHOICES[commandPath] : undefined,
     });
   }
 

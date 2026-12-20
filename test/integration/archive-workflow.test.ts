@@ -88,7 +88,7 @@ describe('architecture archive workflow', () => {
       expect(result.exitCode, result.stderr || result.stdout).toBe(0);
       return JSON.parse(result.stdout);
     };
-    const status = await query('status', '--change', name);
+    const status = await query('status', name);
     const implementation = {
       status: 'in-progress',
       goals: { total: 2, done: 2, skipped: 0, pending: 0, pendingIds: [] },

@@ -31,7 +31,7 @@ local source = vim.fs.joinpath(root, '.xirang', 'changes', 'demo', 'elements', '
 local bytes = table.concat(vim.fn.readfile(source), '\n')
 assert(bytes:find('saved text', 1, true))
 assert(not bytes:find('ignored title', 1, true))
-local invalid = result:gsub('Item SHALL have saved text.', 'invalid text')
+local invalid = result:gsub('### Section: Existing', '### Section:')
 vim.api.nvim_buf_set_lines(session.right, 0, -1, false, vim.split(invalid, '\n', { plain = true }))
 vim.cmd('write')
 waitFor(function() return session.saveError ~= nil end)

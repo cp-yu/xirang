@@ -40,7 +40,7 @@
 | `list --changes` | 删除 | 规则 5 |
 | `config --scope` | 删除 | 规则 5 |
 | `config reset --all` | 删除，`config reset` 总是重置全部并确认 | 规则 5 |
-| `setup --force` | `setup --yes` | 规则 3：与 `archive`、`config reset`、`completion uninstall` 的 `--yes` 同义；`update --force` 保留 |
+| `setup --force` | 删除，不新增 `--yes` | 规则 5：原选项没有实际作用，不恢复旧迁移流程；`update --force` 保留 |
 
 `quality assign`、`quality open` 仍需 `--project-root <root>` 指定原始项目根，创建委派仍从标准输入读取一个 JSON 对象。结果的 `operation` 取值 `created`、`opened`、`resumed` 不变。Opt 不执行时持久化写入的取值仍为 `not-performed`。`record bind` 与 `arch plan-remove` 中 Change 只是上下文，保留 `--change <name>`。
 
@@ -59,14 +59,14 @@
 
 ### 4. 实施范围
 
-- **CLI**：`src/cli/index.ts`、`src/commands/{validate,artifact-workflow,show,expected,candidate,record,quality,workspace,config,list}.ts`、`src/commands/arch/*`、`src/core/quality/protocol.ts` 的帮助投影、`src/core/hooks` 与 `src/core/config-fields.ts` 的文案、`src/utils/diagnostic-registry.ts`、命令补全的位置参数类型。删除 `workspace` 命令组与 `arch snapshot`。
-- **指导**：`guidance/` 中所有命令写法与 T17 用词；Reviewer、Optimizer 提示词改用 `quality open` 与 `quality changed-files`。生成副本由 `xirang update --force` 重新生成。
+- **CLI**：`src/cli/index.ts`、`src/commands/{validate,artifact-workflow,show,expected,candidate,record,quality,workspace,config,list}.ts`、`src/commands/arch/*`、`src/core/quality/protocol.ts` 的帮助投影、`src/core/hooks` 与 `src/core/config-fields.ts` 的文案、`src/utils/diagnostic-registry.ts`、命令补全的位置参数类型和委派角色候选值。删除 `workspace` 命令组与 `arch snapshot`。
+- **指导**：`guidance/` 中所有命令写法与 T17 用词；Reviewer、Optimizer 提示词改用 `quality open` 与 `quality changed-files`。用 `xirang update --force` 刷新 skills、Agent 和共享参考。内置 Git 扩展由 setup 安装，不随 update 刷新；核对文件归属及本地修改后，按 setup 的安装逻辑刷新受管副本。
 - **集成与文档**：`integrations/nvim` 改用 `show --editor`；`docs/cli.md`、`docs/commands.md`、`docs/cli-conventions.md`、README 等同步；changeset 逐项列出新旧对照。
 - **测试**：改用新写法；为删除的写法保留被拒绝的断言。
 
 ### 5. 模型
 
-描述上述命令的 Element 按新写法修订其 Contract：`cli`、`validation-commands`、`arch-validate`、`arch-outline`、`deterministic-operations`、`expected-command`、`show-command`、`status-command`、`artifact-workflow-commands`、`candidate-commands`、`design-record-operations`、`quality-cli-gate`、`config-command`、`command-reference-consistency`、`reviewer-protocol`、`optimizer-protocol`、`neovim`、`authoring-conventions`、`post-propose-validation`、`propose-workflow`、`snack-workflow`、`apply-workflow`、`archive-role`、`branch-isolation`、`instruction-loader`、`agent-workbench-projection`、`skill-generation`、`hierarchical-elements`、`explore`、`extension-mechanism`、`list-command`。
+描述上述命令的 Element 按新写法修订其 Contract：`cli`、`validation-commands`、`arch-validate`、`arch-outline`、`deterministic-operations`、`expected-command`、`show-command`、`status-command`、`artifact-workflow-commands`、`candidate-commands`、`design-record-operations`、`quality-cli-gate`、`config-command`、`command-reference-consistency`、`reviewer-protocol`、`optimizer-protocol`、`neovim`、`authoring-conventions`、`post-propose-validation`、`propose-workflow`、`snack-workflow`、`apply-workflow`、`archive-role`、`branch-isolation`、`instruction-loader`、`agent-workbench-projection`、`skill-generation`、`hierarchical-elements`、`explore`、`extension-mechanism`、`list-command`、`workspace-init`、`completion-introspect`。`tool-invocation-references` 同步按名称发现 skill 的约定；显式调用标记的工具适配规则不变。
 
 - Element `workspace-commands` 的概念边界不变（委派的建立、复核与改动路径查询），改名为 `assignment-commands`（标题 “Assignment Commands”），父节点仍为 `deterministic-operations`；以 REMOVED 旧 identity 加 ADDED 新 identity 表达，Relationship `assignment-commands consumes agent-exchange` 随之替换（条目 `assignment-commands-rename`）。
 - 删除 Element `arch-snapshot`（条目 `item7-snapshot`），其余 Element 中对它的提及改为 `arch outline` 的对应选项。

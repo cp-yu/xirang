@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './con
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
 import { parseTree, printParseErrorCode, type ParseError } from 'jsonc-parser';
 import * as fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import * as path from 'node:path';
 import * as os from 'node:os';
 
@@ -148,6 +149,18 @@ export function readGlobalConfigFile({ required = false, cleanup = false } = {})
 
 export function getGlobalConfig(): GlobalConfig {
   return readGlobalConfigFile().config;
+}
+
+/** After confirmation the old file is only relevant for detecting a no-op, not for repair. */
+export function resetGlobalConfig(): void {
+  const file = getGlobalConfigPath();
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })) return;
+  try {
+    if (isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), DEFAULT_CONFIG)) return;
+  } catch {
+    // Unreadable or invalid contents cannot establish a no-op. Report failures of the write itself.
+  }
+  saveGlobalConfig(DEFAULT_CONFIG);
 }
 
 /**

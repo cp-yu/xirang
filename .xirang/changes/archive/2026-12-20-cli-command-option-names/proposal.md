@@ -3,9 +3,9 @@
 息壤 CLI 的命令名和选项名没有命名规则，存量出现了几类问题，让用户和 Agent 都要另外记住每个名字的实际作用：
 
 - **同一件事两种写法。** `check --change X` 校验整个 Change，`arch check --change X` 只校验其中的目标模型，二者共用同一个编译器；`check --contracts` 与 `arch check` 也重叠。`arch snapshot` 与 `arch outline` 全部展开后的结果相同；`arch outline --format json` 与 `--json` 相同；`check X` 与 `check --change X` 相同。
-- **同名不同义。** `--details` 在五个命令中分别加入清单、比较、范围外对象、结构对照或文件列表；`--from` 在 `record` 中是文件路径，在 `candidate init` 中是起点类型；`setup --force` 是跳过确认，`update --force` 是强制更新。
+- **同名不同义。** `--details` 在五个命令中分别加入清单、比较、范围外对象、结构对照或文件列表；`--from` 在 `record` 中是文件路径，在 `candidate init` 中是起点类型。
 - **名称与作用不符。** `workspace review-check` / `opt-check` 会创建委派，而 check 应只读；术语表中 workspace 指 `.xirang/` 目录，这组命令处理的却是检出和委派；`quality review` 读作“做 Review”，实际是导入意见；`show --review` 是给编辑器的投影。
-- **残留选项。** `list --changes` 是唯一选项且就是默认行为；`config --scope` 只接受 `global`；`config reset --all` 必须写。
+- **残留选项。** `list --changes` 是唯一选项且就是默认行为；`config --scope` 只接受 `global`；`config reset --all` 必须写；`setup --force` 对应的旧迁移流程已移除，选项没有实际作用。
 
 此外，指导中指代“工作指导”的用词仍不统一（T17）：Decision Recording、称分解指导为 method、`[[skill:propose]]`、guidance file，以及定位 skill 文件的兜底路径。
 
@@ -24,7 +24,7 @@
   - **BREAKING**：`--from <path>` 统一表示从路径读取；`candidate init` 的起点改为 `--current`、`--clean`、`--from <path>` 三选一，删除 `--from-path`。
   - **BREAKING**：Change 是命令的操作对象时用位置参数：`status <change>`、`check <change>`，删除这两处的 `--change`。`record bind`、`arch plan-remove` 中 Change 只是上下文，保留 `--change`。
 - **删除残留**：
-  - **BREAKING**：删除 `list --changes`、`config --scope`、`config reset --all`、`arch snapshot`；`arch outline --format` 只接受 `text`、`markdown`；`setup --force` 改为 `--yes`。
+  - **BREAKING**：删除 `list --changes`、`config --scope`、`config reset --all`、`arch snapshot`；`arch outline --format` 只接受 `text`、`markdown`；删除无效的 `setup --force`，不新增确认开关。
 - **指导用词（T17）**：按术语表替换指代工作指导的用词；删除定位 skill 文件的兜底路径，只依赖 Agent 工具的 skill 发现；错误码 `EXTENSION_KNOWLEDGE_UNREADABLE` 改为 `EXTENSION_GUIDANCE_UNREADABLE`。
 - **模型同步**：描述上述命令的 Element 按新写法修订；Element `workspace-commands` 改名为 `assignment-commands`；删除 Element `arch-snapshot`。
 

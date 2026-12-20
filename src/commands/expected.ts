@@ -4,7 +4,7 @@ import { diffArrays } from 'diff';
 import { stringify } from 'yaml';
 import { compileChangeDelta } from '../core/change-compiler.js';
 import {
-  CHANGE_LEGEND, changeObjects, changeObjectsWithBefore, declarationSummary, operationMark, renderChangeIndex, sectionContent,
+  CHANGE_LEGEND, changeCounts, changeObjects, changeObjectsWithBefore, declarationSummary, operationMark, renderChangeIndex, renderCounts, sectionContent,
   type ChangeObject, type ElementChangeObject, type FieldChangeObject, type RelationshipChangeObject,
 } from '../core/change-diff-renderer.js';
 import type { ChangeDiagnostic } from '../core/semantic-diff.js';
@@ -212,8 +212,13 @@ export async function expectedCommand(change: string, identities: string[], opti
   const diff = compiled.compiled.diff;
   const index = changeObjects(diff);
   if (identities.length === 0 && !options.all) {
-    if (options.json) resultData({ change, objects: index });
-    else console.log(index.length ? [`Expected changes — ${change}  (${CHANGE_LEGEND})`, ...renderChangeIndex(index)].join('\n') : 'No change entries.');
+    const counts = changeCounts(index);
+    if (options.json) resultData({ change, counts, objects: index });
+    else console.log([
+      `Expected changes — ${change}  (${CHANGE_LEGEND})`,
+      renderCounts(counts),
+      ...(index.length ? renderChangeIndex(index) : ['No change entries.']),
+    ].join('\n'));
     return;
   }
 

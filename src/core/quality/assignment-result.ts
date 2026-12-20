@@ -3,8 +3,8 @@ import type { assign, openAssignment } from './assignments.js';
 export type AssignmentOperation = 'created' | 'opened' | 'resumed';
 
 /**
- * The public result of `workspace review-check` and `opt-check`. Successful checks carry the verified
- * checkout and baseline so the recipient can find the work without reading the context file.
+ * `quality assign` and `quality open` share this result so the recipient can find the verified
+ * checkout and baseline without reading the context file.
  */
 export function assignmentResult(operation: AssignmentOperation, entry: Awaited<ReturnType<typeof assign | typeof openAssignment>>) {
   const { context, contextPath, deliveryPath, related, head, dirty } = entry;

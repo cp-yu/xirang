@@ -33,7 +33,10 @@ describe('Candidate status', () => {
     expect(status).not.toHaveProperty('inventory');
     await fs.rm(path.join(root, '.xirang', 'candidate', 'candidate.yaml'));
     expect((await read()).completeness).toEqual({ status: 'incomplete', missing: ['candidate.yaml'] });
-    expect(await read('--details')).toMatchObject({ inventory: { partitions: { elements: [] } }, history: { count: 0 } });
+    expect(await read('--inventory')).toMatchObject({ inventory: { partitions: { elements: [] } }, history: { count: 0 } });
+    const retired = await runCLI(['candidate', 'status', '--details', '--json'], { cwd: root });
+    expect(retired.exitCode).toBe(1);
+    expect(JSON.parse(retired.stdout).diagnostics[0].code).toBe('ARGUMENT_INVALID');
   });
 
   it('keeps metadata warnings inside the CLI result and locates malformed metadata', async () => {
@@ -81,7 +84,7 @@ describe('Candidate status', () => {
       await fs.writeFile(path.join(outside, 'candidate.yaml'), 'invalid: [');
       await fs.symlink(outside, directory, process.platform === 'win32' ? 'junction' : 'dir');
       await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID', path: directory });
-      for (const flags of [[], ['--details', '--json']]) {
+      for (const flags of [[], ['--inventory', '--json']]) {
         const result = await runCLI(['candidate', 'status', ...flags], { cwd: root });
         expect(result.exitCode).toBe(1);
         expect(flags.includes('--json') ? result.stderr : result.stdout).toBe('');

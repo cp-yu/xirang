@@ -39,12 +39,6 @@ function missingWorkspace(message = 'Semantic Model unavailable: run xirang setu
   return { level: 'error', code: 'WORKSPACE_MISSING', path: '.xirang', message };
 }
 
-/** A boundary failure makes Semantic Model discovery unavailable, not an empty result. */
-export function isCurrentModelLocationIssue(item: ModelDiagnostic): boolean {
-  return item.level === 'error' && (item.code === 'WORKSPACE_MISSING'
-    || (item.code === 'MODEL_DIRECTORY_INVALID' && !item.omittedOwner));
-}
-
 export async function requireWorkspaceSetup(projectRoot: string): Promise<void> {
   const issue = await workspaceSetupIssue(projectRoot);
   if (issue) throw Object.assign(new Error(`${issue.code}: ${issue.message}`), { code: issue.code });
@@ -77,11 +71,6 @@ export function currentBaselineDiagnostics({ parsed }: Pick<Awaited<ReturnType<t
 }
 
 export function parsedModelDiagnostics(parsed: ParsedModel, sourceIssues: readonly ModelDiagnostic[] = []): ModelDiagnostic[] {
-  return modelDiagnosticsByOwner(parsed, sourceIssues).map(publicModelDiagnostic);
-}
-
-/** Internal ownership keys are needed for Contract selection. Project only after dispatch. */
-export function modelDiagnosticsByOwner(parsed: ParsedModel, sourceIssues: readonly ModelDiagnostic[] = parsed.diagnostics): ModelDiagnostic[] {
   const issues = validateSemanticModel(parsed.model, sourceIssues);
   for (const issue of issues) {
     if (!issue.entity || !issue.identity) continue;
@@ -91,5 +80,5 @@ export function modelDiagnosticsByOwner(parsed: ParsedModel, sourceIssues: reado
       attachValidationRepair(issue, path, parsed.sources?.get(path), false);
     }
   }
-  return [...parsed.diagnostics, ...issues];
+  return [...parsed.diagnostics, ...issues].map(publicModelDiagnostic);
 }

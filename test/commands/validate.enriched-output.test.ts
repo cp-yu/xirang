@@ -24,7 +24,7 @@ describe('check command enriched human output', () => {
     await fs.mkdir(changePath, { recursive: true });
     await fs.writeFile(path.join(changePath, 'proposal.md'), changeContent);
 
-    const result = await runCLI(['check', '--change', changeId], { cwd: testDir });
+    const result = await runCLI(['check', changeId], { cwd: testDir });
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('CHANGE_EMPTY');

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { renderQualityCommands, renderOpinionSchemas, workspaceHelp } from '../quality/protocol.js';
+import { assignmentInputHelp, renderQualityCommands, renderOpinionSchemas } from '../quality/protocol.js';
 import { WorkflowManifestRegistry } from './manifest/registry.js';
 import { assembleGuidance, readGuidanceSource } from './guidance-source.js';
 import type { SkillTemplate, SkillReferenceFile } from './types.js';
@@ -47,8 +47,8 @@ export const guidancePlaceholders = {
     `| ${entry.workflowId} | ${entry.skillDirName} | ${entry.promptMeta.description} |`
   ).join('\n'),
   'quality-commands': renderQualityCommands,
-  'quality-review-inputs': () => workspaceHelp('review'),
-  'quality-opt-inputs': () => workspaceHelp('opt'),
+  'quality-review-inputs': () => assignmentInputHelp('review'),
+  'quality-opt-inputs': () => assignmentInputHelp('opt'),
   'reviewer-opinion-schema': () => renderOpinionSchemas('review'),
   'optimizer-opinion-schema': () => renderOpinionSchemas('opt'),
 };

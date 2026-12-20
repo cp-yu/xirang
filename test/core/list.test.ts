@@ -66,6 +66,12 @@ describe('ListCommand', () => {
   }
 
   describe('execute', () => {
+    it('rejects the redundant --changes option', async () => {
+      const result = await runCLI(['list', '--changes', '--json'], { cwd: tempDir });
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID' }]);
+    });
+
     it('should handle missing .xirang/changes directory', async () => {
       const listCommand = new ListCommand();
       await expect(listCommand.execute(tempDir)).rejects.toMatchObject({

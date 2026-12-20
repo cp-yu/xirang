@@ -9,7 +9,7 @@ content:
     - Task progress, repeated motivation and durable requirements missing from the Expected Semantic Model.
 writePolicy: agent-authored
 validation:
-  - xirang check --change <name>
+  - xirang check <name>
 ---
 Organize `design.md` around the solution. A reader unfamiliar with the discussion should be able to understand from `proposal.md` and `design.md` how the solution works, why it was chosen, and how to judge success.
 

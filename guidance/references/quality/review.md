@@ -3,7 +3,7 @@
 ---
 # Delegating a Review
 
-Before delegating, conduct a self-review of the work in scope using the Verification and Validation guidance and fix confirmed failures. Use `xirang workspace changed-files "<name>"` to locate cumulative changes. For failures found during self-review, follow .xirang/references/quality/review-findings.md for analysis and correction.
+Before delegating, conduct a self-review of the work in scope using the Verification and Validation guidance and fix confirmed failures. Use `xirang quality changed-files "<name>"` to locate cumulative changes. For failures found during self-review, follow .xirang/references/quality/review-findings.md for analysis and correction.
 
 Commit the implementation, Change artifacts, bound Records and isolation record in scope before delegation. Treat uncertainty about the impact as a risk when selecting tests. On that commit, run the tests selected during Verification, including all applicable mandatory tests. Confirm they pass. Only this Change's Quality file may remain pending for the next implementation commit. Keep detached review checkouts clean. Ask the user how to handle unrelated changes that block delegation.
 

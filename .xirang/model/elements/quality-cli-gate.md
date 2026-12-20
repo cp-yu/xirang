@@ -19,7 +19,7 @@ CLI 帮助与工作面 SHALL 从实现使用的同一份命令和字段定义生
 
 ### Section: Scope and Non-goals
 
-`quality baseline`、`review`、`opt` 和 `status` SHALL 围绕活动 Change 的单一 Quality 记录提供确定性操作。CLI 校验当前操作涉及的格式、所属委派、检出与提交关联。任务处置、证据评价、是否进入下一活动或交付由 Agent 判断。
+`quality baseline`、`import`、`skip-opt` 和 `status` SHALL 围绕活动 Change 的单一 Quality 记录提供确定性操作；委派的建立、打开与改动路径查询由 [Assignment Commands](element:assignment-commands) 承担。CLI 校验当前操作涉及的格式、所属委派、检出与提交关联。任务处置、证据评价、是否进入下一活动或交付由 Agent 判断。
 
 ### Section: Business Logic
 
@@ -31,7 +31,7 @@ CLI 帮助与工作面 SHALL 从实现使用的同一份命令和字段定义生
 
 **按委派导入**
 
-主 Agent 在记录的实施检出运行 `xirang quality review <change> --assignment <id>` 或 `xirang quality opt <change> --assignment <id>`。CLI 从原始工作区定位相应 Exchange。首次导入时在写入锁内核对实际写入根和分支、所属仓库和基线、委派类型与工作位置，按上下文读取 `opinion.json`，只检查相应结构、必填内容和可确定的关联。由 CLI 绑定能从上下文或 Git 确定的事实，调用方只指定 Change 和委派编号。每份交付按委派原子写入，重复请求按原委派和交付内容核对，已记录的提交不随之后的 HEAD 重新绑定。
+主 Agent 在记录的实施检出运行 `xirang quality import <change> --assignment <id>`，委派类型由该委派决定。CLI 从原始工作区定位相应 Exchange。首次导入时在写入锁内核对实际写入根和分支、所属仓库和基线、委派类型与工作位置，按上下文读取 `opinion.json`，只检查相应结构、必填内容和可确定的关联。由 CLI 绑定能从上下文或 Git 确定的事实，调用方只指定 Change 和委派编号。每份交付按委派原子写入，重复请求按原委派和交付内容核对，已记录的提交不随之后的 HEAD 重新绑定。
 
 **Review**
 
@@ -47,7 +47,7 @@ CLI 帮助与工作面 SHALL 从实现使用的同一份命令和字段定义生
 
 CLI SHALL 从 Opt Context 取得起点，从实施检出当前 HEAD 取得结果，核实结果可由起点沿 Git 历史到达。中断接续仍从原委派的起点计算。首次导入时只允许本 Change 的 `.quality.json` 未提交。无保留改动可以是同一提交，只读检查要求起点与结果相同。改进交付含 `changes`、`verification` 与 `recommendation`，保留的各项以 `commit` 注明自身提交，并说明收益依据、文件和行为影响，可附 `attempts`、`unresolved`。各项提交须可解析、各不相同，位于原起点之后且为结果提交或其祖先。CLI 只核对这些提交关系与字段，不解释收益或据此判定工作归属。只读交付含 `opportunities` 与 `recommendation`。没有保留改动或可取机会时允许相应集合为空，仍须说明实际结果与建议。交付文件不填起止提交。
 
-`xirang quality opt <change> --not-performed --reason <text>` 记录确未执行的非空简短理由。已经执行的只读检查和无改动工作按实际交付导入。创建或导入 OPT 不要求先有特定 Review 记录。
+`xirang quality skip-opt <change> --reason <text>` 记录确未执行的非空简短理由，持久化取值为 `not-performed`。已经执行的只读检查和无改动工作按实际交付导入。创建或导入 OPT 不要求先有特定 Review 记录。
 
 **只读查询**
 

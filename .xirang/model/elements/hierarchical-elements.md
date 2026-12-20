@@ -45,4 +45,4 @@ definition: 从 Project Root 开始、按项目需要逐层精化的项目抽象
 
 #### 多层精化合法
 
-模型使用正常多层 single-parent nesting 且满足全部可选 Metamodel constraints，containment validation SHALL 通过。`xirang arch outline --format json` SHALL 按先序返回各 Element 的 `parent` 与 `depth`，由先序位置与 `parent` 确定子元素，不重复列出 `children`；`xirang arch snapshot` SHALL 在相同层级上完整展开各层 Element 的 Definition，文本以缩进呈现嵌套树。
+模型使用正常多层 single-parent nesting 且满足全部可选 Metamodel constraints，containment validation SHALL 通过。`xirang arch outline --json` SHALL 按先序返回各 Element 的 `parent` 与 `depth`，由先序位置与 `parent` 确定子元素，不重复列出 `children`；`xirang arch outline --definitions --definition-depth <n>` 在 n 不小于最大深度时 SHALL 在相同层级上完整展开各层 Element 的 Definition，文本以缩进呈现嵌套树。
