@@ -65,6 +65,7 @@
 - [ ] G5: 删除残留选项与 `arch snapshot`
   - Proposal: 删除残留
   - Design: 2. 新旧对照
+  - Contract: `workspace-init` / Section "Edge Cases and Exception Handling"
   - Contract: `arch-snapshot` / Section "Business Logic"
   - Contract: `arch-outline` / Section "Business Logic"
   - Contract: `arch-outline` / Section "Key Examples"
@@ -75,7 +76,7 @@
   - Contract: `config-command` / Section "Edge Cases and Exception Handling"
   - Contract: `config-command` / Section "Key Examples"
   - Contract: `list-command` / Section "Scope and Non-goals"
-  - Verify: 对照 Acceptance Criteria 2：`arch snapshot`、`list --changes`、`config --scope`、`config reset --all`、`setup --force`、`arch outline --format json` 均被拒绝；`config reset` 仍需确认且重置全部，`setup --yes` 跳过确认；`arch outline` 全部展开时给出原 snapshot 的内容。
+  - Verify: 对照 Acceptance Criteria 2：`arch snapshot`、`list --changes`、`config --scope`、`config reset --all`、`setup --force`、`arch outline --format json` 均被拒绝；`config reset` 仍需确认且重置全部，`setup --yes` 同样被拒绝，正常安装及 `update --force` 行为不变；`arch outline` 全部展开时给出原 snapshot 的内容。
 
 - [x] G6: 指导用词按术语表统一（T17）
   - Proposal: 指导用词（T17）

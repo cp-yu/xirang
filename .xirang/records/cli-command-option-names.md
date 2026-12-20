@@ -1,6 +1,6 @@
 ---
-change: cli-command-option-names
 entity: confirmed-design-record
+change: cli-command-option-names
 semanticModelFingerprint: c03834ad0fffccd71060e5b018093f13cec4d95ec0583ece63692388299a263f
 ---
 schemaVersion: 4
@@ -125,7 +125,7 @@ entries:
       - 删除 `config --scope`（只接受 `global`，规则 5）。
       - 删除 `config reset --all`（必填，不改变行为；`config reset` 总是重置全部，仍需确认，规则 5）。
       - `arch outline` 的 `--format` 只保留 `text`、`markdown`，JSON 一律用 `--json`（规则 4）。
-      - 复查新发现：`setup --force`（不询问直接归档退役文件）与 `update --force`（强制更新）同名异义（规则 3）。`setup` 的改为 `--yes`，与 `archive`、`config reset`、`completion uninstall` 的 `--yes`（跳过确认）同义；`update --force` 保留。
+      - Apply 期间用户明确裁决：删除 `setup --force`，不新增 `setup --yes`。旧迁移流程已经移除，该选项未触发任何确认或清理；按规则 5 删除，不改变 setup 行为。此决定取代原先改名为 `--yes` 的方案；`update --force` 保留。
   - identity: item7-snapshot
     nature: normative
     decision: accepted
