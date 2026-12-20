@@ -13,7 +13,7 @@ afterEach(async () => {
 export async function createModelRoot(files: Record<string, string>): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-model-'));
   roots.push(root);
-  for (const partition of ['elements', 'metamodel', 'relationships', 'views']) {
+  for (const partition of ['elements', 'metamodel', 'relationships']) {
     await fs.mkdir(path.join(root, partition), { recursive: true });
   }
   for (const [relative, content] of Object.entries(files)) {

@@ -50,7 +50,7 @@ function files(body = contract, kindText = kind): [string, string][] {
 async function createProject(body = contract, kindText = kind): Promise<string> {
   const project = await createModelRoot({});
   const root = path.join(project, '.xirang/model');
-  for (const partition of ['elements', 'metamodel', 'relationships', 'views']) {
+  for (const partition of ['elements', 'metamodel', 'relationships']) {
     await fs.mkdir(path.join(root, partition), { recursive: true });
   }
   await fs.writeFile(path.join(project, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
@@ -147,7 +147,7 @@ describe('Contract validation and source locations', () => {
     expect(rejected.exitCode).toBe(1);
     expect(rejected.stderr).toContain('elements/inventory.md:2');
     await expect(fs.stat(path.join(project, '.xirang/changes/invalid-baseline'))).rejects.toMatchObject({ code: 'ENOENT' });
-    for (const args of [['query', 'root'], ['search', 'root'], ['impact', 'root'], ['outline'], ['snapshot'], ['export']]) {
+    for (const args of [['query', 'root'], ['search', 'root'], ['impact', 'root'], ['outline'], ['snapshot']]) {
       const result = await runCLI(['arch', ...args], { cwd: project });
       expect(result.exitCode).toBe(1);
       expect(result.stderr, args[0]).toContain('elements/inventory.md:2');

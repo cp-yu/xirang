@@ -1,20 +1,17 @@
 export type EntityType =
   | 'element-declaration'
   | 'element-kind'
-  | 'relationship-kind'
-  | 'authored-view';
+  | 'relationship-kind';
 
-export type Partition = 'metamodel' | 'elements' | 'relationships' | 'views';
+export type Partition = 'metamodel' | 'elements' | 'relationships';
 
-export const PARTITIONS: readonly Partition[] = ['elements', 'metamodel', 'relationships', 'views'];
+export const PARTITIONS: readonly Partition[] = ['elements', 'metamodel', 'relationships'];
 export const IDENTITY_PATTERN = /^[A-Za-z0-9._-]+$/;
-export const RESERVED_AUTHORED_VIEW_IDENTITY = 'full-model';
 
 export const ENTITY_TYPES: readonly EntityType[] = [
   'element-declaration',
   'element-kind',
   'relationship-kind',
-  'authored-view',
 ];
 
 /** Default partition for each entity type; organization convention only. */
@@ -22,7 +19,6 @@ export const DEFAULT_PARTITION: Record<EntityType, Partition> = {
   'element-declaration': 'elements',
   'element-kind': 'metamodel',
   'relationship-kind': 'metamodel',
-  'authored-view': 'views',
 };
 
 export interface ElementDeclaration {
@@ -44,50 +40,12 @@ export interface ModelElement {
   sections: Section[];
 }
 
-export type NodeShape = 'rectangle' | 'person' | 'browser' | 'mobile' | 'cylinder' | 'storage' | 'queue' | 'bucket' | 'document' | 'component';
-
-export const NODE_SHAPE_VALUES: readonly NodeShape[] = ['rectangle', 'person', 'browser', 'mobile', 'cylinder', 'storage', 'queue', 'bucket', 'document', 'component'];
-
-export type NodeColor = 'amber' | 'blue' | 'gray' | 'slate' | 'green' | 'indigo' | 'muted' | 'primary' | 'red' | 'secondary' | 'sky';
-
-export const NODE_COLOR_VALUES: readonly NodeColor[] = ['amber', 'blue', 'gray', 'slate', 'green', 'indigo', 'muted', 'primary', 'red', 'secondary', 'sky'];
-
-export type NodeBorder = 'solid' | 'dashed' | 'dotted' | 'none';
-
-export const NODE_BORDER_VALUES: readonly NodeBorder[] = ['solid', 'dashed', 'dotted', 'none'];
-
-export type RelationshipColor = 'amber' | 'blue' | 'gray' | 'green' | 'indigo' | 'muted' | 'primary' | 'red' | 'secondary' | 'sky' | 'slate';
-
-export const RELATIONSHIP_COLOR_VALUES: readonly RelationshipColor[] = ['amber', 'blue', 'gray', 'green', 'indigo', 'muted', 'primary', 'red', 'secondary', 'sky', 'slate'];
-
-export type RelationshipLine = 'solid' | 'dashed' | 'dotted';
-
-export const RELATIONSHIP_LINE_VALUES: readonly RelationshipLine[] = ['solid', 'dashed', 'dotted'];
-
-export type RelationshipArrow = 'none' | 'normal' | 'onormal' | 'dot' | 'odot' | 'diamond' | 'odiamond' | 'crow' | 'open' | 'vee';
-
-export const RELATIONSHIP_ARROW_VALUES: readonly RelationshipArrow[] = ['none', 'normal', 'onormal', 'dot', 'odot', 'diamond', 'odiamond', 'crow', 'open', 'vee'];
-
-export interface RelationshipPresentation {
-  color?: RelationshipColor;
-  line?: RelationshipLine;
-  head?: RelationshipArrow;
-  tail?: RelationshipArrow;
-}
-
-export interface NodePresentation {
-  shape?: NodeShape;
-  color?: NodeColor;
-  border?: NodeBorder;
-}
-
 export interface ElementKind {
   identity: string;
   contract: 'required' | 'optional';
   root?: boolean;
   parents?: string[];
   children?: string[];
-  nodePresentation?: NodePresentation;
   /** Semantics shared by every instance of the kind; empty when absent. */
   body: string;
 }
@@ -96,7 +54,6 @@ export interface RelationshipKind {
   identity: string;
   sourceKinds?: string[];
   targetKinds?: string[];
-  presentation?: RelationshipPresentation;
   /** Semantics shared by every instance of the kind; empty when absent. */
   body: string;
 }
@@ -108,21 +65,11 @@ export interface Relationship {
   target: string;
 }
 
-export interface AuthoredView {
-  identity: string;
-  include: '*' | string[];
-  exclude?: string[];
-  of?: string;
-  title?: string;
-  autoLayout?: string;
-}
-
 export interface SemanticModel {
   elementKinds: ElementKind[];
   relationshipKinds: RelationshipKind[];
   elements: ModelElement[];
   relationships: Relationship[];
-  views: AuthoredView[];
 }
 
 export const DIAGNOSTIC_CONTRACT = Symbol('diagnostic-contract');
@@ -191,12 +138,12 @@ export function publicModelDiagnostic(issue: ModelDiagnostic): ModelDiagnostic {
 export type DiagnosticEntity = EntityType | 'section' | 'relationship';
 
 export function emptySemanticModel(): SemanticModel {
-  return { elementKinds: [], relationshipKinds: [], elements: [], relationships: [], views: [] };
+  return { elementKinds: [], relationshipKinds: [], elements: [], relationships: [] };
 }
 
 export function isEmptySemanticModel(model: SemanticModel): boolean {
   return !model.elements.length && !model.elementKinds.length && !model.relationshipKinds.length
-    && !model.relationships.length && !model.views.length;
+    && !model.relationships.length;
 }
 
 export function relationshipIdentity(relationship: Relationship): string {

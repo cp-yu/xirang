@@ -28,7 +28,6 @@ export interface ModelFixture {
   relationshipKinds?: Array<{ identity: string; sourceKinds?: string[]; targetKinds?: string[]; body?: string }>;
   elements?: ElementFixture[];
   relationships?: Array<{ source: string; kind: string; target: string }>;
-  views?: Array<{ identity: string; include?: string; exclude?: string }>;
 }
 
 function list(key: string, values?: string[]): string {
@@ -55,7 +54,7 @@ export function elementUnit(element: ElementFixture): string {
   return element.sections ? `${frontmatter}\n${element.sections}\n` : frontmatter;
 }
 
-/** Writes a four-partition Semantic Model below `root` (a model root, not the project root). */
+/** Writes a three-partition Semantic Model below `root` (a model root, not the project root). */
 export async function writeModel(root: string, fixture: ModelFixture): Promise<void> {
   for (const partition of PARTITIONS) await fs.mkdir(path.join(root, partition), { recursive: true });
   for (const kind of fixture.elementKinds ?? []) {
@@ -83,12 +82,6 @@ export async function writeModel(root: string, fixture: ModelFixture): Promise<v
   for (const [kind, entries] of byKind) {
     await fs.writeFile(path.join(root, 'relationships', `${kind}.yaml`), `relationships:\n${entries.join('')}`, 'utf8');
   }
-  for (const view of fixture.views ?? []) {
-    await fs.writeFile(path.join(root, 'views', `${view.identity}.md`),
-      `---\nentity: authored-view\nidentity: ${view.identity}\ninclude: ${view.include ?? '"*"'}\n`
-      + (view.exclude === undefined ? '' : `exclude: ${view.exclude}\n`)
-      + '---\n', 'utf8');
-  }
 }
 
 /** The canonical minimal model: one root kind, one Project Root. */
@@ -106,7 +99,6 @@ export function minimalModel(overrides: ModelFixture = {}): ModelFixture {
     ],
     relationshipKinds: overrides.relationshipKinds,
     relationships: overrides.relationships,
-    views: overrides.views,
   };
 }
 

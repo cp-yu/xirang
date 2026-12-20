@@ -18,7 +18,7 @@ export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
   { path: 'correctionReview', description: 'Absolute or project-root relative guidance path. Copy .xirang/references/quality/review-after-corrections.md to customize when corrections need independent Follow-up Review.', scope: 'after handling a round of findings', example: 'docs/review-after-corrections.md', reference: true },
   { path: 'optimizationReview', description: 'Absolute or project-root relative guidance path. Copy .xirang/references/quality/review-after-optimization.md to customize when retained improvements need independent Follow-up Review.', scope: 'after Opt', example: 'docs/opt review.md', reference: true },
   { path: 'context', description: 'Project background, preserved verbatim; maximum 50KB.', scope: 'all applicable artifacts', example: 'Tech stack: TypeScript, Node.js' },
-  { path: 'architecture.outline.definitionDepth', description: 'Non-negative Definition loading depth; does not crop the tree or control browser expansion. --definition-depth overrides one query.', scope: 'arch outline' },
+  { path: 'architecture.outline.definitionDepth', description: 'Non-negative Definition loading depth; does not crop the tree. --definition-depth overrides one query.', scope: 'arch outline' },
   { path: 'git.isolation', description: 'Implementation checkout selection.', scope: 'Git extension' },
   { path: 'git.commitGuide', description: 'Optional project-relative, home-relative (~/), or absolute commit guidance file.', scope: 'commit messages', reference: true, example: 'docs/commit-guide.md' },
   { path: 'git.merge.strategy', description: 'Merge strategy.', scope: 'Archive' },

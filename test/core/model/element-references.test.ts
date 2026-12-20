@@ -27,9 +27,9 @@ describe('Element references in complete models', () => {
   beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-references-')); });
   afterEach(async () => fs.rm(root, { recursive: true, force: true }));
 
-  it('checks Definition and each Section once per missing Element, not a same-named Kind or View', async () => {
+  it('checks Definition and each Section once per missing Element, not a same-named Kind', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'rule.D_1' }], views: [{ identity: 'rule.D_1' }],
+      elementKinds: [{ identity: 'rule.D_1' }],
       elements: [{ identity: 'owner', fileName: 'moved', definition: `${link} and ${link}.`,
         sections: `## Contract\n\n### Section: Rules\n\nThe owner MUST use ${link}.\n\n${cases}` }],
     }));

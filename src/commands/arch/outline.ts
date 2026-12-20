@@ -67,7 +67,6 @@ function copyElementKind(kind: ElementKind): ElementKind {
     ...(kind.root === undefined ? {} : { root: kind.root }),
     ...(kind.parents === undefined ? {} : { parents: [...kind.parents].sort(compareCodePoints) }),
     ...(kind.children === undefined ? {} : { children: [...kind.children].sort(compareCodePoints) }),
-    ...(kind.nodePresentation === undefined ? {} : { nodePresentation: { ...kind.nodePresentation } }),
     body: kind.body,
   };
 }
@@ -77,7 +76,6 @@ function copyRelationshipKind(kind: RelationshipKind): RelationshipKind {
     identity: kind.identity,
     ...(kind.sourceKinds === undefined ? {} : { sourceKinds: [...kind.sourceKinds].sort(compareCodePoints) }),
     ...(kind.targetKinds === undefined ? {} : { targetKinds: [...kind.targetKinds].sort(compareCodePoints) }),
-    ...(kind.presentation === undefined ? {} : { presentation: { ...kind.presentation } }),
     body: kind.body,
   };
 }
@@ -222,12 +220,6 @@ function renderKindBlock(label: string, identity: string, fields: Array<[string,
   return lines;
 }
 
-function presentationText(presentation: object | undefined): string | undefined {
-  if (presentation === undefined) return undefined;
-  const entries = Object.entries(presentation).map(([name, value]) => `${name}=${value}`);
-  return entries.length > 0 ? entries.join(', ') : undefined;
-}
-
 function renderMetamodel(metamodel: NonNullable<ArchitectureOutlineResult['metamodel']>, heading: string): string[] {
   const lines = [heading];
   for (const kind of metamodel.elementKinds) {
@@ -236,14 +228,12 @@ function renderMetamodel(metamodel: NonNullable<ArchitectureOutlineResult['metam
       ['root', kind.root === undefined ? undefined : String(kind.root)],
       ['parents', kind.parents?.join(', ')],
       ['children', kind.children?.join(', ')],
-      ['nodePresentation', presentationText(kind.nodePresentation)],
     ], kind.body));
   }
   for (const kind of metamodel.relationshipKinds) {
     lines.push(...renderKindBlock('relationship-kind', kind.identity, [
       ['sourceKinds', kind.sourceKinds?.join(', ')],
       ['targetKinds', kind.targetKinds?.join(', ')],
-      ['presentation', presentationText(kind.presentation)],
     ], kind.body));
   }
   return lines;

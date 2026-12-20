@@ -26,7 +26,7 @@ export interface ElementChangeObject {
 }
 
 export interface FieldChangeObject {
-  entity: 'element-kind' | 'relationship-kind' | 'authored-view';
+  entity: 'element-kind' | 'relationship-kind';
   identity: string;
   operation: DiffOperation;
   change: { fields: string[]; before?: Record<string, unknown> };
@@ -46,12 +46,11 @@ export interface ChangeCounts {
   REMOVED: number;
 }
 
-const ENTITY_ORDER = ['element', 'element-kind', 'relationship-kind', 'authored-view', 'relationship'] as const;
+const ENTITY_ORDER = ['element', 'element-kind', 'relationship-kind', 'relationship'] as const;
 const ENTITY_OF_KIND = {
   'element-declaration': 'element',
   'element-kind': 'element-kind',
   'relationship-kind': 'relationship-kind',
-  'authored-view': 'authored-view',
 } as const;
 
 const MARK: Record<DiffOperation, string> = { ADDED: '+', MODIFIED: '~', REMOVED: '-' };

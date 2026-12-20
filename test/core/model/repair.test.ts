@@ -35,12 +35,12 @@ it.each(['model', 'delta'])('offers parseable %s choices when the type is unknow
     expect(formatArtifactRepair(repair!)).not.toContain('private');
     const links = [...readFileSync(index, 'utf8').matchAll(/\]\(([^)]+)\)/g)];
     expect(links.map(([, name]) => name).sort()).toEqual([
-      'authored-view.md', 'element-declaration.md', 'element-kind.md', 'relationship-kind.md', 'relationship.yaml',
+      'element-declaration.md', 'element-kind.md', 'relationship-kind.md', 'relationship.yaml',
     ].map(name => `${group}-${name}`));
     for (const [, name] of links) {
       const template = readFileSync(path.join(path.dirname(index), name), 'utf8');
       const unit = name.endsWith('.yaml') ? 'relationships/r.yaml'
-        : name.endsWith('-kind.md') ? 'metamodel/x.md' : name.endsWith('-view.md') ? 'views/v.md' : 'elements/x.md';
+        : name.endsWith('-kind.md') ? 'metamodel/x.md' : 'elements/x.md';
       expect(parse(new Map([[unit, template]])).diagnostics, name).toEqual([]);
     }
   }
@@ -126,10 +126,8 @@ it.each([
   ['metamodel/k.md', 'element-kind', 'children', 'INVALID_KIND_CONSTRAINT'],
   ['metamodel/k.md', 'relationship-kind', 'sourceKinds', 'INVALID_KIND_CONSTRAINT'],
   ['metamodel/k.md', 'relationship-kind', 'targetKinds', 'INVALID_KIND_CONSTRAINT'],
-  ['views/v.md', 'authored-view', 'include', 'INVALID_VIEW_INCLUDE'],
-  ['views/v.md', 'authored-view', 'exclude', 'INVALID_VIEW_EXCLUDE'],
 ])('isolates the invalid identity in %s %s %s', (path, entity, field, code) => {
-  const extra = entity === 'element-kind' ? 'contract: required\n' : field === 'exclude' ? 'include: "*"\n' : '';
+  const extra = entity === 'element-kind' ? 'contract: required\n' : '';
   const source = '---\nentity: ' + entity + '\nidentity: x\n' + extra + field + ':\n  - first\n  - bad name # private\n---';
   for (const [index, issue] of issuesFor(path, source, code).entries()) {
     const line = source.split('\n').findIndex(row => row.includes('bad name')) + 1;
@@ -139,8 +137,6 @@ it.each([
 });
 
 it.each([
-  ['element-kind', 'contract: optional\nnodePresentation:\n  color', 'INVALID_NODE_PRESENTATION', ['nodePresentation', 'color']],
-  ['relationship-kind', 'presentation:\n  line', 'INVALID_RELATIONSHIP_PRESENTATION', ['presentation', 'line']],
   ['element-declaration', 'entity', 'UNKNOWN_ENTITY', ['entity']],
 ] as const)('does not echo invalid values for %s in Formal, Candidate or Delta', (entity, key, code, field) => {
   const declaration = key === 'entity' ? '' : 'entity: ' + entity + '\n';
@@ -148,19 +144,6 @@ it.each([
   for (const issue of issuesFor('metamodel/x.md', source, code)) {
     expect(issue).toMatchObject({ code, line: expect.any(Number), repair: { field, templatePath: expect.any(String) } });
     expect.soft(JSON.stringify(issue)).not.toMatch(/PRIVATE|other detail/);
-  }
-});
-
-it.each([
-  ['element-kind', 'nodePresentation', 'INVALID_NODE_PRESENTATION'],
-  ['relationship-kind', 'presentation', 'INVALID_RELATIONSHIP_PRESENTATION'],
-])('keeps alias keys private in %s field lists', (entity, presentation, code) => {
-  const source = '---\nentity: ' + entity + '\nidentity: x\n' + (entity === 'element-kind' ? 'contract: optional\n' : '')
-    + presentation + ':\n  color: &policy PRIVATE\n  *policy : bad\n  bad.key: bad\n---\n';
-  for (const issue of issuesFor('metamodel/x.md', source, code)) {
-    expect.soft(JSON.stringify(issue)).not.toContain('PRIVATE');
-    expect(issue?.message).toContain('bad.key');
-    expect(issue?.repair).toMatchObject({ field: [presentation, '*policy'], location: { column: 3 } });
   }
 });
 
@@ -195,16 +178,15 @@ it('keeps source lookup and independent errors for a folded alias used as identi
   }
 });
 
-it.each(['identity', 'parent', 'kind', 'of', 'target'])('does not echo invalid %s in secondary diagnostics', field => {
+it.each(['identity', 'parent', 'kind', 'target'])('does not echo invalid %s in secondary diagnostics', field => {
   const block = '|\n      PRIVATE\n      other detail\n';
   const source = field === 'target' ? 'relationships:\n  - source: root\n    kind: uses\n    target: ' + block
-    : (field === 'of' ? '---\nentity: authored-view\nidentity: x\ninclude: "*"\nof: root\n---\n' : header)
+    : header
       .replace(new RegExp('^' + field + ': .*\\n', 'm'), field + ': ' + block);
   const path = field === 'target' ? 'relationships/links.yaml' : file;
   const candidate = validateCandidateSemanticModel([{ path, bytes: Buffer.from(source) }]);
   if (field === 'parent') expect(candidate.some(item => item.code === 'MISSING_PARENT')).toBe(true);
   if (field === 'kind') expect(candidate.some(item => item.code === 'UNDECLARED_ELEMENT_KIND')).toBe(true);
-  if (field === 'of') expect(candidate.some(item => item.code === 'UNRESOLVED_VIEW_REFERENCE')).toBe(true);
   const delta = parseSemanticDeltaFiles(new Map([[path, source.replace('---\n', '---\noperation: MODIFIED\n')]]));
   for (const issues of [candidate, delta.diagnostics]) {
     expect(issues.some(item => item.repair?.field?.at(-1) === field)).toBe(true);

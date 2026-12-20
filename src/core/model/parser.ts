@@ -9,8 +9,6 @@ import { extractContractSection, isMarkdownBlank, trimMarkdownEdges, type Sectio
 import { normalizeLineEndings, readYamlDocument, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import { createModelIndex, type IndexedEntity, type IndexedRelationship, type ModelIndex, type SourceModule } from './index-map.js';
 import { isIgnoredDeltaFile } from './paths.js';
-import { validateNodePresentation } from './node-presentation.js';
-import { validateRelationshipPresentation } from './relationship-presentation.js';
 import {
   DEFAULT_PARTITION,
   readDeltaOperation,
@@ -24,16 +22,13 @@ import {
   emptySemanticModel,
   relationshipIdentity,
   relationshipLabel,
-  type AuthoredView,
   type ElementKind,
   type EntityType,
   type ModelDiagnostic,
   type ModelElement,
-  type NodePresentation,
   type Partition,
   type Relationship,
   type RelationshipKind,
-  type RelationshipPresentation,
   type Section,
   type SemanticModel,
 } from './types.js';
@@ -58,50 +53,6 @@ export function normalizeProse(body: string): string {
 
 function error(code: string, file: string, message: string, identity?: string): ModelDiagnostic {
   return { level: 'ERROR', code, path: file, message, ...(identity ? { identity } : {}) };
-}
-
-function parseNodePresentation(
-  raw: unknown,
-  file: string,
-  identity: string,
-  diagnostics: ModelDiagnostic[],
-): NodePresentation | undefined {
-  const validation = validateNodePresentation(raw);
-  if (validation.absent) return undefined;
-  if (validation.notMapping) {
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation must be a mapping`, identity), 'nodePresentation'));
-    return undefined;
-  }
-  if (validation.unknownFields.length > 0) {
-    const fields = validation.unknownFields.map(key => diagnosticKey(raw, key));
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation contains unknown fields: ${[...fields].sort().join(', ')}`, identity), 'nodePresentation', fields[0]));
-  }
-  for (const invalid of validation.invalidValues) {
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation.${invalid.field} has an invalid value`, identity), 'nodePresentation', invalid.field));
-  }
-  return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
-}
-
-function parseRelationshipPresentation(
-  raw: unknown,
-  file: string,
-  identity: string,
-  diagnostics: ModelDiagnostic[],
-): RelationshipPresentation | undefined {
-  const validation = validateRelationshipPresentation(raw);
-  if (validation.absent) return undefined;
-  if (validation.notMapping) {
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation must be a mapping`, identity), 'presentation'));
-    return undefined;
-  }
-  if (validation.unknownFields.length > 0) {
-    const fields = validation.unknownFields.map(key => diagnosticKey(raw, key));
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation contains unknown fields: ${[...fields].sort().join(', ')}`, identity), 'presentation', fields[0]));
-  }
-  for (const invalid of validation.invalidValues) {
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation.${invalid.field} has an invalid value`, identity), 'presentation', invalid.field));
-  }
-  return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
 }
 
 function text(value: unknown): string | undefined {
@@ -188,7 +139,6 @@ export interface UnitParseOutcome {
   hasContract?: boolean;
   elementKind?: ElementKind;
   relationshipKind?: RelationshipKind;
-  view?: AuthoredView;
   diagnostics: ModelDiagnostic[];
 }
 
@@ -263,7 +213,6 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     }
     const parents = kindConstraint(data.parents, 'parents', file, identity, diagnostics);
     const children = kindConstraint(data.children, 'children', file, identity, diagnostics);
-    const nodePresentation = parseNodePresentation(data.nodePresentation, file, identity, diagnostics);
     return {
       entity,
       identity,
@@ -273,60 +222,22 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
         ...(typeof data.root === 'boolean' ? { root: data.root } : {}),
         ...(parents ? { parents } : {}),
         ...(children ? { children } : {}),
-        ...(nodePresentation === undefined ? {} : { nodePresentation }),
         body: normalizeProse(body),
       },
       diagnostics,
     };
   }
 
-  if (entity === 'relationship-kind') {
-    const sourceKinds = kindConstraint(data.sourceKinds, 'sourceKinds', file, identity, diagnostics);
-    const targetKinds = kindConstraint(data.targetKinds, 'targetKinds', file, identity, diagnostics);
-    const presentation = parseRelationshipPresentation(data.presentation, file, identity, diagnostics);
-    return {
-      entity,
-      identity,
-      relationshipKind: {
-        identity,
-        ...(sourceKinds ? { sourceKinds } : {}),
-        ...(targetKinds ? { targetKinds } : {}),
-        ...(presentation === undefined ? {} : { presentation }),
-        body: normalizeProse(body),
-      },
-      diagnostics,
-    };
-  }
-
-  if (normalizeProse(body) !== '') {
-    diagnostics.push(error('VIEW_BODY_UNSUPPORTED', file, `Authored view ${identityLabel(identity)} must not carry a body`, identity));
-  }
-  const include = data.include === '*' ? '*' : identityList(data.include, 'include', diagnostics,
-    error('INVALID_VIEW_INCLUDE', file, `Authored view ${identityLabel(identity)} has no valid include`, identity));
-  const exclude = data.exclude === undefined ? undefined : identityList(data.exclude, 'exclude', diagnostics,
-    error('INVALID_VIEW_EXCLUDE', file, `Authored view ${identityLabel(identity)} exclude must be a list of identities`, identity));
-  const of = text(data.of);
-  const title = text(data.title);
-  const autoLayout = text(data.autoLayout);
-  if (data.of !== undefined && !isIdentity(of)) {
-    diagnostics.push(atSource(error('INVALID_VIEW_OF', file, `Authored view ${identityLabel(identity)} of must be one Element identity`, identity), 'of'));
-  }
-  if (data.title !== undefined && title === undefined) {
-    diagnostics.push(atSource(error('INVALID_VIEW_TITLE', file, `Authored view ${identityLabel(identity)} title must be a string`, identity), 'title'));
-  }
-  if (data.autoLayout !== undefined && autoLayout === undefined) {
-    diagnostics.push(atSource(error('INVALID_VIEW_AUTO_LAYOUT', file, `Authored view ${identityLabel(identity)} autoLayout must be a string`, identity), 'autoLayout'));
-  }
+  const sourceKinds = kindConstraint(data.sourceKinds, 'sourceKinds', file, identity, diagnostics);
+  const targetKinds = kindConstraint(data.targetKinds, 'targetKinds', file, identity, diagnostics);
   return {
     entity,
     identity,
-    view: {
+    relationshipKind: {
       identity,
-      include: include ?? [],
-      ...(exclude !== undefined && exclude.length > 0 ? { exclude } : {}),
-      ...(of !== undefined ? { of } : {}),
-      ...(title !== undefined ? { title } : {}),
-      ...(autoLayout !== undefined ? { autoLayout } : {}),
+      ...(sourceKinds ? { sourceKinds } : {}),
+      ...(targetKinds ? { targetKinds } : {}),
+      body: normalizeProse(body),
     },
     diagnostics,
   };
@@ -475,7 +386,6 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
       }
       if (outcome.elementKind) model.elementKinds.push(outcome.elementKind);
       if (outcome.relationshipKind) model.relationshipKinds.push(outcome.relationshipKind);
-      if (outcome.view) model.views.push(outcome.view);
       continue;
     }
 
@@ -517,7 +427,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
   return { model, index, contractElementIds, diagnostics, sources };
 }
 
-/** Reads the four partitions below `root` into a path → bytes map. */
+/** Reads the three partitions below `root` into a path → bytes map. */
 export async function readModelTree(root: string, includeHiddenDeltaUnits = false, diagnostics?: ModelDiagnostic[]): Promise<Map<string, Buffer>> {
   const files = new Map<string, Buffer>();
   const reportDirectoryReadFailure = (relative: string, cause: unknown) => {

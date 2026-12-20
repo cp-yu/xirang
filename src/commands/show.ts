@@ -77,7 +77,7 @@ export class ShowCommand {
           const host = identity.split('#')[0];
           if (entity === 'relationship') return `relationships/${relationshipFromIdentity(identity).kind}.yaml`;
           if (entity === 'element-kind' || entity === 'relationship-kind') return `metamodel/${host}.md`;
-          return entity === 'authored-view' ? `views/${host}.md` : `elements/${host}.md`;
+          return `elements/${host}.md`;
         }));
         return {
           path: source.path,

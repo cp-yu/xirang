@@ -450,7 +450,7 @@ describe('BashGenerator', () => {
     it('should handle commands with no flags', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'view',
+          name: 'list',
           description: 'Display dashboard',
           flags: [],
         },
@@ -458,7 +458,7 @@ describe('BashGenerator', () => {
 
       const script = generator.generate(commands);
 
-      expect(script).toContain('view)');
+      expect(script).toContain('list)');
     });
   });
 

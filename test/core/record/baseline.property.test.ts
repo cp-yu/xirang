@@ -21,7 +21,6 @@ const base: SemanticModel = {
     { declaration: { identity: 'leaf', kind: 'node', parent: 'root', title: 'Leaf', definition: 'Leaf.' }, sections: [] },
   ],
   relationships: [],
-  views: [],
 };
 
 describe('relevant baseline properties', () => {

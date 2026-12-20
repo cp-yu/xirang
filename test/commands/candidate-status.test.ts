@@ -28,8 +28,8 @@ describe('Candidate status', () => {
     await initializeCandidate(root, { kind: 'clean' });
     const read = async (...flags: string[]) => JSON.parse((await runCLI(['candidate', 'status', '--json', ...flags], { cwd: root })).stdout).data;
     const status = await read();
-    expect(status).toMatchObject({ active: true, completeness: { status: 'complete', missing: [] }, validation: 'not-run',
-      counts: { elements: 0, relationships: 0, views: 0, metamodel: 0 } });
+    expect(status).toMatchObject({ active: true, completeness: { status: 'complete', missing: [] }, validation: 'not-run' });
+    expect(status.counts).toEqual({ elements: 0, relationships: 0, metamodel: 0 });
     expect(status).not.toHaveProperty('inventory');
     await fs.rm(path.join(root, '.xirang', 'candidate', 'candidate.yaml'));
     expect((await read()).completeness).toEqual({ status: 'incomplete', missing: ['candidate.yaml'] });
@@ -65,14 +65,14 @@ describe('Candidate status', () => {
     const status = await getCandidateStatus(root);
 
     expect(status.active).toBe(false);
-    expect(status.inventory.partitions).toEqual({ metamodel: [], elements: [], relationships: [], views: [] });
+    expect(status.inventory.partitions).toEqual({ metamodel: [], elements: [], relationships: [] });
     expect(status.guidance).toEqual({
       init: 'Run "xirang candidate init" with an explicit starting point.',
     });
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(before);
   });
 
-  it.each(['candidate', 'candidate/views', 'candidate/records', 'history/builds/one/records'])(
+  it.each(['candidate', 'candidate/elements', 'candidate/records', 'history/builds/one/records'])(
     'rejects linked status directories before reading their contents (%s)', async relative => {
       const directory = path.join(root, '.xirang', relative);
       const outside = path.join(root, 'outside');
@@ -103,8 +103,8 @@ describe('Candidate status', () => {
 
   it('reports baseline, deterministic inventory, readiness, and history usage', async () => {
     await initializeCandidate(root, { kind: 'clean' });
-    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'z.md'), 'z\n');
-    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'views', 'a.md'), 'a\n');
+    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'metamodel', 'z.md'), 'z\n');
+    await fs.writeFile(path.join(root, '.xirang', 'candidate', 'metamodel', 'a.md'), 'a\n');
     const builds = path.join(root, '.xirang', 'history', 'builds');
     const snapshot = '设计\r\n';
     const previous = 'root\n';
@@ -118,7 +118,7 @@ describe('Candidate status', () => {
 
     expect(status.active).toBe(true);
     expect(status.baseline).toEqual({ kind: 'clean', reference: null });
-    expect(status.inventory.partitions.views).toEqual(['views/a.md', 'views/z.md']);
+    expect(status.inventory.partitions.metamodel).toEqual(['metamodel/a.md', 'metamodel/z.md']);
     expect(status.inventory.partitions.elements).toEqual([]);
     expect(status.readiness).toEqual({
       metadata: true,
@@ -126,7 +126,6 @@ describe('Candidate status', () => {
       metamodel: true,
       elements: true,
       relationships: true,
-      views: true,
     });
     expect(status.history).toEqual({ count: 2, bytes: Buffer.byteLength('x\n' + snapshot + previous) });
     expect(status.guidance).toEqual({

@@ -1,4 +1,3 @@
-import { buildViewRuntimeSnapshot } from '../../src/core/view.js';
 import { isColorDisabled } from '../../src/commands/workflow/shared.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
@@ -336,7 +335,7 @@ change: ${name}
       const expectedPath = path.relative(tempDir, unit).split(path.sep).join('/');
       expect(await semanticDelta()).toMatchObject({ status: 'done', partitions: [
         { partition: 'elements', files: 1 }, { partition: 'metamodel', files: 0 },
-        { partition: 'relationships', files: 0 }, { partition: 'views', files: 0 },
+        { partition: 'relationships', files: 0 },
       ] });
       expect(await semanticDelta()).not.toHaveProperty('outputs');
       expect(await semanticDelta('--details')).toMatchObject({ outputs: [expectedPath] });
@@ -569,7 +568,7 @@ change: ${name}
       await expect(loadWorkflowStatus(tempDir, 'linked', { quality: false, records: false })).rejects.toThrow('INVALID_CHANGE_DIRECTORY');
     });
 
-    it('projects regular plans and omits linked content from both review and browser', async context => {
+    it('projects regular plans and omits linked content from review', async context => {
       if (process.platform === 'win32') return context.skip();
       await fs.cp(path.resolve('test/fixtures/tmp-init'), tempDir, { recursive: true });
       const changeDir = path.join(changesDir, 'c1');
@@ -580,8 +579,6 @@ change: ${name}
       const review = await runCLI(['show', 'c1', '--review', '--json'], { cwd: tempDir });
       expect(review.exitCode, review.stderr).toBe(0);
       expect(JSON.parse(review.stdout).data.plans.map((file: { path: string }) => file.path)).toEqual(['proposal.md', 'design.md']);
-      const plan = (await buildViewRuntimeSnapshot(tempDir)).changes.c1.changePlan;
-      expect(plan).toEqual({ 'proposal.md': expect.any(String), 'design.md': 'local design' });
     });
 
     // Creating file symlinks on Windows may require privileges not available to the runner.

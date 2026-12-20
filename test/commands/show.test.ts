@@ -212,7 +212,7 @@ describe('top-level show command', () => {
 
   it('includes compiler warnings without hiding a usable index or review projection', async () => {
     const kind = path.join(testDir, '.xirang', 'model', 'metamodel', 'capability.md');
-    await fs.rename(kind, path.join(testDir, '.xirang', 'model', 'views', 'capability.md'));
+    await fs.rename(kind, path.join(testDir, '.xirang', 'model', 'elements', 'capability.md'));
     for (const options of [[], ['--review']]) {
       const result = await runCLI(['show', 'demo', '--json', ...options], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 0, stderr: '' });

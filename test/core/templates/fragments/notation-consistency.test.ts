@@ -9,7 +9,6 @@ const ENTITY_FIELDS = {
   'element-declaration': ['identity', 'kind', 'parent', 'title', 'definition'],
   'element-kind': ['identity', 'contract', 'root', 'parents', 'children'],
   'relationship-kind': ['identity', 'sourceKinds', 'targetKinds'],
-  'authored-view': ['identity', 'include', 'exclude', 'of', 'title', 'autoLayout'],
 };
 
 const RETIRED_NOTATION = [

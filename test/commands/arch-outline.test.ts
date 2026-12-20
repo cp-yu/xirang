@@ -95,7 +95,6 @@ describe('architecture outline', () => {
       relationships: [
         { source: 'authorize-payment', kind: 'invokes', target: 'audit-payment' },
       ],
-      views: [{ identity: 'payments-view' }],
     });
   });
 
@@ -152,7 +151,7 @@ describe('architecture outline', () => {
     expect(data[0]).toEqual(data[2]);
   });
 
-  it('projects the complete hierarchy in pre-order without children, Views or Contracts', async () => {
+  it('projects the complete hierarchy in pre-order without children or Contracts', async () => {
     const result = await outlineArchitecture(root, { definitions: true, relationships: true, metamodel: true });
 
     expect(result.elements.map(element => element.identity)).toEqual([

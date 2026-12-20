@@ -111,13 +111,12 @@ describe('artifact-graph/outputs', () => {
 
   it('expands the specs artifact brace pattern across all Semantic Delta partitions', () => {
     const generates = loadChangeArtifactsDefinition().artifacts.find(({ id }) => id === 'semantic-delta')?.generates;
-    expect(generates).toBe('{elements,metamodel,relationships,views}/**/*');
+    expect(generates).toBe('{elements,metamodel,relationships}/**/*');
 
     const files = [
       path.join(tempDir, 'elements', 'x.md'),
       path.join(tempDir, 'metamodel', 'k.md'),
       path.join(tempDir, 'relationships', 'invokes.yaml'),
-      path.join(tempDir, 'views', 'v.md'),
     ];
     for (const file of files) {
       fs.mkdirSync(path.dirname(file), { recursive: true });

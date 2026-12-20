@@ -11,9 +11,8 @@ export type FrontmatterResult =
 /** Key order per entity type; `operation` and `entity` are always emitted first. */
 const KEY_ORDER: Record<EntityType, readonly string[]> = {
   'element-declaration': ['identity', 'kind', 'parent', 'title', 'definition'],
-  'element-kind': ['identity', 'contract', 'root', 'parents', 'children', 'nodePresentation'],
-  'relationship-kind': ['identity', 'sourceKinds', 'targetKinds', 'presentation'],
-  'authored-view': ['identity', 'include', 'exclude', 'of', 'title', 'autoLayout'],
+  'element-kind': ['identity', 'contract', 'root', 'parents', 'children'],
+  'relationship-kind': ['identity', 'sourceKinds', 'targetKinds'],
 };
 
 export function frontmatterKeys(entity: EntityType): readonly string[] {
@@ -65,12 +64,6 @@ export function preserveUserMetadata(entity: EntityType, original: string, rende
   const end = rendered.indexOf('\n---', 3) + 1;
   return rendered.slice(0, end) + doc.toString({ lineWidth: 0 }) + rendered.slice(end);
 }
-
-/** Fixed subfield order for the nested `nodePresentation` mapping. */
-const NODE_PRESENTATION_KEY_ORDER = ['shape', 'color', 'border'] as const;
-
-/** Fixed subfield order for the nested `presentation` mapping in relationship-kind. */
-const RELATIONSHIP_PRESENTATION_KEY_ORDER = ['color', 'line', 'head', 'tail'] as const;
 
 export function normalizeLineEndings(content: string): string {
   return content.replace(/\r\n?/g, '\n');
@@ -156,24 +149,10 @@ function scalar(value: unknown): string {
   return isPlainSafe(text) ? text : JSON.stringify(text);
 }
 
-function renderMapping(key: string, obj: Record<string, unknown>): string {
-  const keys = key === 'nodePresentation'
-    ? NODE_PRESENTATION_KEY_ORDER.filter(k => k in obj)
-    : key === 'presentation'
-    ? RELATIONSHIP_PRESENTATION_KEY_ORDER.filter(k => k in obj)
-    : Object.keys(obj);
-  if (keys.length === 0) return `${key}: {}`;
-  const lines = keys.map(k => `  ${k}: ${scalar(obj[k])}`);
-  return `${key}:\n${lines.join('\n')}\n`;
-}
-
 function renderEntry(key: string, value: unknown): string {
   if (Array.isArray(value)) {
     if (value.length === 0) return `${key}: []\n`;
     return `${key}:\n${value.map(item => `  - ${scalar(item)}\n`).join('')}`;
-  }
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return renderMapping(key, value as Record<string, unknown>);
   }
   return `${key}: ${scalar(value)}\n`;
 }

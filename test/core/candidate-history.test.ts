@@ -61,7 +61,7 @@ describe('Candidate build history', () => {
 
     expect(await fs.readFile(path.join(root, promoted.historyPath, 'records', 'history-source.md'))).toEqual(source.bytes);
 
-    expect((await fs.readdir(path.join(root, '.xirang', 'model'))).sort()).toEqual(['elements', 'metamodel', 'relationships', 'views']);
+    expect((await fs.readdir(path.join(root, '.xirang', 'model'))).sort()).toEqual(['elements', 'metamodel', 'relationships']);
     await initializeCandidate(root, { kind: 'current' });
     await expect(fs.access(path.join(root, '.xirang', 'candidate', 'records', 'history-source.md'))).rejects.toMatchObject({ code: 'ENOENT' });
     const second = await validateCandidate(root);

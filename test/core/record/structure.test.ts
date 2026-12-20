@@ -28,7 +28,6 @@ const model: SemanticModel = {
   relationshipKinds: [{ identity: 'depends-on', body: '' }],
   elements: [element('root', 'project', null), element('x', 'capability', 'root'), element('y', 'capability', 'root'), element('d', 'capability', 'x')],
   relationships: [{ source: 'x', kind: 'depends-on', target: 'y' }],
-  views: [],
 };
 
 describe('按部分更新记录', () => {

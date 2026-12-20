@@ -30,13 +30,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
-            likec4/pnpm-lock.yaml
 
       - name: Install root workspace
         run: pnpm install --frozen-lockfile
-
-      - name: Install vendored LikeC4 workspace
-        run: pnpm --dir likec4 install --frozen-lockfile
 
       - name: Lint root CLI
         run: pnpm lint
@@ -46,27 +42,3 @@ jobs:
 
       - name: Test root CLI
         run: pnpm test
-
-      - name: Typecheck vendored LikeC4
-        run: pnpm --dir likec4 typecheck
-
-      - name: Test vendored LikeC4
-        run: pnpm --dir likec4 test
-
-      - name: Build vendored LikeC4 runtime
-        run: pnpm --dir likec4 build
-
-      - name: Install Google Chrome
-        if: runner.os == 'macOS'
-        run: brew install --cask google-chrome
-
-      - name: Install Chromium dependencies
-        if: runner.os == 'Linux'
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Install Chromium
-        if: runner.os != 'Linux'
-        run: pnpm exec playwright install chromium
-
-      - name: Test real Xirang browser
-        run: pnpm test:e2e

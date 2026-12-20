@@ -125,12 +125,12 @@ describe('Record and Formal workflows', () => {
   it('reads and copies a real Formal with no empty partitions on disk', async () => {
     const root = await workspace();
     await writeProjectModel(root, minimalModel());
-    for (const name of ['relationships', 'views']) await fs.rmdir(path.join(root, '.xirang', 'model', name));
+    for (const name of ['relationships']) await fs.rmdir(path.join(root, '.xirang', 'model', name));
     await expectPublished(root, 'root');
     expect(await validateArchitectureCommand(root)).toMatchObject({ success: true, errors: [] });
     await initializeCandidate(root, { kind: 'current' });
     expect(await validateCandidate(root)).toMatchObject({ valid: true, reviewDigest: expect.any(String) });
-    for (const name of ['relationships', 'views']) {
+    for (const name of ['relationships']) {
       await expect(fs.lstat(path.join(root, '.xirang', 'model', name))).rejects.toMatchObject({ code: 'ENOENT' });
     }
   });
@@ -180,12 +180,12 @@ describe('Record and Formal workflows', () => {
       await fs.symlink(outside, invalid);
       expect(await completion()).toMatchObject({ exitCode: 1, stdout: '', stderr: '' });
       await fs.unlink(invalid);
-      const views = path.join(managed, 'model', 'views');
-      await fs.rename(views, path.join(root, 'original-views'));
-      await fs.symlink(outside, views);
+      const relationships = path.join(managed, 'model', 'relationships');
+      await fs.rename(relationships, path.join(root, 'original-relationships'));
+      await fs.symlink(outside, relationships);
       expect(await completion()).toMatchObject({ exitCode: 1, stdout: '', stderr: '' });
-      await fs.unlink(views);
-      await fs.rename(path.join(root, 'original-views'), views);
+      await fs.unlink(relationships);
+      await fs.rename(path.join(root, 'original-relationships'), relationships);
     }
     expect(await run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
     expect((await run(root, ['candidate', 'promote', '--digest', '0'.repeat(64), '--json'], 1)).diagnostics[0].message).toContain('digest mismatch');
@@ -260,12 +260,11 @@ describe('Record and Formal workflows', () => {
     const managed = path.join(root, '.xirang');
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child', kind: 'unknown-kind', parent: 'root' }] }));
     expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code: 'UNDECLARED_ELEMENT_KIND' }));
-    const output = path.join(root, 'export');
     for (const args of [
       ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
       ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
       ['arch', 'snapshot'], ['arch', 'plan-remove', 'root'],
-      ['arch', 'export', '--output', output], ['arch', 'check'],
+      ['arch', 'check'],
       ['candidate', 'init', '--from', 'current', '--json'],
     ]) {
       const result = await runCLI(args, { cwd: root });
@@ -273,7 +272,6 @@ describe('Record and Formal workflows', () => {
       expect.soft(args.includes('--json') ? result.stderr : result.stdout, args.join(' ')).toBe('');
       expect.soft(args.includes('--json') ? result.stdout : result.stderr, args.join(' ')).toContain('UNDECLARED_ELEMENT_KIND');
     }
-    await expect(fs.lstat(output)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.lstat(path.join(managed, 'candidate'))).rejects.toMatchObject({ code: 'ENOENT' });
   }, 30_000);
 
@@ -387,7 +385,6 @@ describe('Record and Formal workflows', () => {
       'proposal.md': '## Why\n\nDefine the new project.\n\n## What Changes\n\n- Introduce its root.\n',
       'metamodel/product.md': added(elementKindUnit({ identity: 'product', root: true })),
       [`elements/${id}.md`]: added(elementUnit({ identity: id, kind: 'product', parent: null, definition: entry.content })),
-      'views/overview.md': '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
     });
     await run(root, ['check', '--change', name, '--preview', '--json']);
     const status = await run(root, ['status', '--change', name, '--details', '--json']);
@@ -431,12 +428,6 @@ describe('Record and Formal workflows', () => {
     await expectPublished(root, id);
     const snapshot = await run(root, ['arch', 'outline', '--json']);
     expect(snapshot.elements).toMatchObject([{ identity: id }]);
-    await writeChangeDelta(root, 'retire-overview', {
-      'views/overview.md': '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\n---\n',
-    });
-    const retired = deliver('retire-overview');
-    expect(retired.status, retired.stderr).toBe(0);
-    expect(await fs.readdir(path.join(formal, 'views'))).toEqual([]);
     const search = await runCLI(['arch', 'search', 'unmatched', '--json'], { cwd: root });
     expect(search.exitCode).toBe(0);
     expect(JSON.parse(search.stdout)).toEqual(expect.objectContaining({ data: expect.objectContaining({ matches: [] }) }));

@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-packed-install-'));
@@ -51,25 +51,6 @@ try {
     ? tarballName
     : path.join(root, tarballName);
   run(npm, ['install', '--no-audit', '--no-fund', tarballPath], temporaryRoot);
-
-  const likec4Root = path.join(installedPackage, 'likec4');
-  const likec4Runtime = path.join(likec4Root, 'packages', 'likec4');
-  await fs.rm(likec4Root, { recursive: true, force: true });
-  run(packageManager, [
-    '--dir', 'likec4',
-    '--filter', 'xirang-likec4',
-    'deploy', '--legacy', '--prod', likec4Runtime,
-  ], root);
-
-  const runnerUrl = pathToFileURL(path.join(installedPackage, 'dist', 'commands', 'arch', 'runner.js')).href;
-  const launchMode = run(process.execPath, [
-    '--input-type=module',
-    '--eval',
-    `const { resolveLikeC4Command } = await import(${JSON.stringify(runnerUrl)}); process.stdout.write(resolveLikeC4Command([]).mode);`,
-  ], temporaryRoot);
-  assert.equal(launchMode, 'dist');
-  await fs.access(path.join(likec4Runtime, 'node_modules', '@likec4', 'generators', 'package.json'));
-  run(process.execPath, [path.join(likec4Runtime, 'bin', 'likec4.mjs'), '--help'], temporaryRoot);
 
   const help = run(installedBinary, ['--help'], temporaryRoot);
   assert.match(help, /\bsetup \[options\] \[path\]/);
@@ -147,7 +128,7 @@ try {
   const replacements = [
     ['id: tasks', 'id: renamed-tasks'],
     [/(id: tasks[\s\S]*?requires:\r?\n) +-[^\n]*\n/, '$1'],
-    ['{elements,metamodel,relationships,views}/**/*', 'relationships/**/*'],
+    ['{elements,metamodel,relationships}/**/*', 'relationships/**/*'],
     ['completionMarker: .delta-noop', 'completionMarker: .wrong-marker'],
     ['generates: tasks.md', 'generates: other.md'],
   ];

@@ -15,6 +15,13 @@ describe('real completion installer output', () => {
     await fs.rm(home, { recursive: true, force: true });
   });
 
+  it('does not offer the removed Browser or arch export commands', async () => {
+    const result = await runCLI(['completion', 'generate', 'fish']);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/-a 'outline'/);
+    expect(result.stdout).not.toMatch(/-a '(view|export)'/);
+  });
+
   it.each(['bash', 'zsh', 'fish', 'powershell'])('does not expose feedback in generated or installed %s completions', async shell => {
     const profile = path.join(home, 'profile.ps1');
     const env = { ZSH: '', PROFILE: profile, XDG_CONFIG_HOME: home, XIRANG_NO_AUTO_CONFIG: '' };
