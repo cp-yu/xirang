@@ -6,7 +6,7 @@
   - Contract: `cli` / Section "统一结果与诊断通道"
   - Verify: 对照 Acceptance Criteria 1：`docs/cli-conventions.md` 含 6 条命令与选项命名规则，与 Decision Record 条目 `naming-rules`、`naming-rule-4` 一致。
 
-- [ ] G2: `check` 只校验 Change，`arch check` 只校验 current Semantic Model
+- [x] G2: `check` 只校验 Change，`arch check` 只校验 current Semantic Model
   - Proposal: 校验入口按对象分工
   - Design: 2. 新旧对照
   - Contract: `validation-commands` / Section "Scope and Non-goals"
@@ -24,7 +24,7 @@
   - Contract: `cli` / Section "Key Examples"
   - Verify: 对照 Acceptance Criteria 2、3：`check <change>`、`check --changes`、`check --all`（含 current Semantic Model）与 `arch check` 按目标语义工作；`arch check --change`、`check --change`、`check --contracts`、`check --type`、`check --preview` 均按未知选项被拒绝，只有 Element 而非活动 Change 的名称按未知 Change 被拒绝；Change 校验的结论与检查项不变。
 
-- [ ] G3: 委派流程统一到 `quality` 命令组
+- [x] G3: 委派流程统一到 `quality` 命令组
   - Proposal: 委派命令归入 `quality`
   - Design: 2. 新旧对照
   - Contract: `assignment-commands` / Section "Scope and Non-goals"
@@ -41,7 +41,7 @@
   - Contract: `cli` / Section "命令帮助"
   - Verify: 对照 Acceptance Criteria 2：`quality assign`、`quality open [--resume]`、`quality import`、`quality skip-opt`、`quality changed-files` 的结果与原命令一致（`operation` 取值、委派上下文、导入核对、`.quality.json` 中的 `not-performed`）；`workspace` 命令组、`quality review`、`quality opt` 不再可用；已有委派可用新命令打开与导入。
 
-- [ ] G4: 名称说明作用：预览、编辑器投影、加入内容、读取路径与 Change 参数
+- [x] G4: 名称说明作用：预览、编辑器投影、加入内容、读取路径与 Change 参数
   - Proposal: 名称说明作用
   - Design: 2. 新旧对照
   - Contract: `validation-commands` / Section "选择、输出与预览"
@@ -77,7 +77,7 @@
   - Contract: `list-command` / Section "Scope and Non-goals"
   - Verify: 对照 Acceptance Criteria 2：`arch snapshot`、`list --changes`、`config --scope`、`config reset --all`、`setup --force`、`arch outline --format json` 均被拒绝；`config reset` 仍需确认且重置全部，`setup --yes` 跳过确认；`arch outline` 全部展开时给出原 snapshot 的内容。
 
-- [ ] G6: 指导用词按术语表统一（T17）
+- [x] G6: 指导用词按术语表统一（T17）
   - Proposal: 指导用词（T17）
   - Design: 3. 指导用词（T17）
   - Contract: `tool-invocation-references` / Section "Business Logic"
