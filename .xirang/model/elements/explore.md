@@ -31,7 +31,7 @@ Explore SHALL 结合 Semantic Model 的 Elements、Relationships、Element Contr
   - Explore 使用 `arch outline` 显式展开所需结构，必要时使用无 Contract 的完整 `arch snapshot`
   - snapshot 不是普通探索的默认入口
 
-在已初始化但没有语义内容的工作区，首次 Explore SHALL 接受普通模型查询返回的有效空结果，基于用户意图与授权项目证据识别拟建范围，按确认即记录，不要求先 Build。正式模型存在但无效时不得以空基准记录确认。
+在已初始化但没有语义内容的工作区，首次 Explore SHALL 接受普通模型查询返回的有效空结果，基于用户意图与授权项目证据识别拟建范围，按确认即记录，不要求先 Build。current Semantic Model 存在但无效时不得以空基准记录确认。
 
 ### Section: 一次一问并比较方案
 
@@ -48,7 +48,7 @@ Agent SHALL 在推荐或采纳方案前，独立判断方案的可行性及能�
 
 ### Section: 分段确认复杂变更设计
 
-对复杂变更，Explore SHALL 分段确认适用的行为、Element Contracts、Authored Views、implementation approach、data flow、technology、验收标准与风险。
+对复杂变更，Explore SHALL 分段确认适用的行为、Element Contracts、implementation approach、data flow、technology、验收标准与风险。
 
 - **变更跨越多个设计维度**
 

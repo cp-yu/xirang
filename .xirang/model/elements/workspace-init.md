@@ -11,7 +11,7 @@ definition: Workspace Init 是 setup 建立或扩展息壤工作区的能力。�
 
 ### Section: Scope and Non-goals
 
-Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项目配置及所选工具工作面，并保留已有用户内容。安装成功只表示工作区就绪；setup 不收集项目定义，也不创建正式模型。
+Workspace Init SHALL 通过 setup 创建可用工作区骨架、带说明的项目配置及所选工具工作面，并保留已有用户内容。安装成功只表示工作区就绪；setup 不收集项目定义，也不创建 current Semantic Model。
 
 ### Section: Business Logic
 

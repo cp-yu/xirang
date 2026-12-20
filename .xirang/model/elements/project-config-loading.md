@@ -15,7 +15,7 @@ definition: 项目配置是单个息壤项目的配置读取与使用契约。�
 
 ### Section: Business Logic
 
-项目 hooks 的制品点 SHALL 使用当前 schema 的制品 ID。四分区差量的点为 `semantic-delta.before`，它作用于 semantic-delta 制品的完整内容；proposal、design、tasks 的点不混入该内容。
+项目 hooks 的制品点 SHALL 使用当前 schema 的制品 ID。三分区差量的点为 `semantic-delta.before`，它作用于 semantic-delta 制品的完整内容；proposal、design、tasks 的点不混入该内容。
 
 项目配置 SHALL 经文件选择、字段解析和归一化形成有效值，再按字段作用域供对应工作消费。
 

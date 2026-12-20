@@ -11,7 +11,7 @@ definition: Relationship Semantics 定义 Relationships 的关系词汇、端点
 
 ### Section: 关系 Kind 权威来自 Metamodel 投影
 
-系统 SHALL 从当前 Metamodel 派生 relationship token、方向、含义、可选端点约束与合法 examples。Relationship 实例 SHALL 只由 `source`、`kind`、`target` 三元组构成，不含 description、note 或其他可变内容；Kind 的共享语义由对应 Metamodel 单元正文承载。Runtime validation、authoring guidance、query 与 view MUST 使用同一投影。
+系统 SHALL 从当前 Metamodel 派生 relationship token、方向、含义、可选端点约束与合法 examples。Relationship 实例 SHALL 只由 `source`、`kind`、`target` 三元组构成，不含 description、note 或其他可变内容；Kind 的共享语义由对应 Metamodel 单元正文承载。Runtime validation、authoring guidance 与 query MUST 使用同一投影。
 
 - **Metamodel projection 保持一致**
   - 系统渲染 relation authoring surface
@@ -27,9 +27,10 @@ definition: Relationship Semantics 定义 Relationships 的关系词汇、端点
   - skill 指导添加或删除 relationship
   - SHALL 从当前 Metamodel 读取允许 kinds（含 Kind 共享语义）
   - SHALL 说明 containment 不使用 relationship 重复表达
+
 ### Section: 精确 relation vocabulary
 
-默认模型 SHALL 提供 `invokes`、`produces`、`consumes`、`precedes`、`constrains`、`validates`、`responsible-for` 与 `supports-presentation`。Containment SHALL 派生 `belongs_to`、`refines` 与 `abstracts` 查询语义，MUST NOT 将它们持久化为 relationship edges。
+默认模型 SHALL 提供 `invokes`、`produces`、`consumes`、`precedes`、`constrains`、`validates` 与 `responsible-for`。Containment SHALL 派生 `belongs_to`、`refines` 与 `abstracts` 查询语义，MUST NOT 将它们持久化为 relationship edges。
 
 - **默认 semantic relationships 通过**
   - relation 使用默认 token 且满足可选 endpoint constraints
@@ -37,7 +38,7 @@ definition: Relationship Semantics 定义 Relationships 的关系词汇、端点
 
 - **Persisted containment relation 被拒绝**
   - 新版 graph 显式声明 `belongs_to`、`refines` 或 `abstracts` edge
-  - validation SHALL 返回重复语义 ERROR
+  - validation SHALL 返回重复语义 error
 
 ### Section: Relation endpoint 合同
 
@@ -51,11 +52,11 @@ Relationship endpoints SHALL 引用可解析 elements，并遵守 Metamodel 可�
 
 - **Endpoint constraint 违规**
   - relation endpoint kind 不满足显式 Metamodel constraint
-  - validation SHALL 返回包含 relation 与 endpoint kinds 的 ERROR
+  - validation SHALL 返回包含 relation 与 endpoint kinds 的 error
 
 ### Section: Relation 全图语义验证
 
-系统 SHALL 对 formal model 与 target Semantic Model 执行同一 relation validator。Validator SHALL 检查 endpoint existence、optional kind constraints、self-loop、duplicate、dangling relation 与 cycle；`precedes` cycle MUST 为 ERROR。
+系统 SHALL 对 current Semantic Model 与 target Semantic Model 执行同一 relation validator。Validator SHALL 检查 endpoint existence、optional kind constraints、self-loop、duplicate、dangling relation 与 cycle；`precedes` cycle MUST 为 error。
 
 - **Precedes cycle 被拒绝**
   - `precedes` relations 形成 cycle

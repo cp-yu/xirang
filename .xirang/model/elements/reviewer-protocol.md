@@ -86,7 +86,7 @@ Apply 已在受审提交执行 3000 项测试并通过。Reviewer 可复用经�
 
 #### 同一导出机制影响两个入口
 
-Candidate 页面按所选模型导出，Change 页面与深链恢复后的页面却按正式模型导出。Reviewer 归为同一机制的一项发现，写明两个失守入口、核查后成立的 Formal 页面及未查范围。
+Candidate 页面按所选模型导出，Change 页面与深链恢复后的页面却按 current Semantic Model 导出。Reviewer 归为同一机制的一项发现，写明两个失守入口、核查后成立的 current Semantic Model 页面及未查范围。
 
 #### 历史意见与新增回归
 

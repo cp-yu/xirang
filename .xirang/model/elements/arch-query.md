@@ -11,11 +11,11 @@ definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：
 
 ### Section: Scope and Non-goals
 
-`arch query` SHALL 只读取得显式指定的 Formal Element 的完整声明及按需请求的自身契约，不发现邻接范围，不根据路径或 FQN 猜测身份。
+`arch query` SHALL 只读取得显式指定的 当前 Semantic Model 中的 Element 的完整声明及按需请求的自身契约，不发现邻接范围，不根据路径或 FQN 猜测身份。
 
 ### Section: Business Logic
 
-`xirang arch query <element-ids...>` SHALL 接受一个或多个稳定 Element identities，去重并按稳定 identity 确定性排序后读取 Formal Semantic Model。
+`xirang arch query <element-ids...>` SHALL 接受一个或多个稳定 Element identities，去重并按稳定 identity 确定性排序后读取 current Semantic Model。
 
 `arch query` SHALL 只为命令行显式请求的稳定 identities 返回完整语义。每个结果 SHALL 包含 `entity: "element"` 与完整 Element Declaration 的 `identity`、`kind`、`title`、`definition` 与 `parent`，以及 `contract` 对象：`required`（Element Kind 是否要求 Contract）、`present`（该 Element 是否实际携带 Contract）、`sectionCount` 与 `included`（本次是否输出 Contract 正文）。`parent` 是规范 Declaration 字段，MUST NOT 作为导航扩展被移除。
 
@@ -25,7 +25,7 @@ definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：
 
 ### Section: Edge Cases and Exception Handling
 
-任一 identity 不存在或只匹配派生 FQN 时 SHALL 拒绝整个请求，非零退出并指明未知项或要求使用稳定 identity，不返回其他对象的部分结果。不存在时诊断为 `ELEMENT_NOT_FOUND`，以 `scope` 指明该 identity，给出存在的相近 identity，并建议使用 `xirang arch search`。
+任一 identity 不存在或只匹配派生 FQN 时 SHALL 拒绝整个请求，非零退出并指明未知项或要求使用稳定 identity，不返回其他对象的部分结果。不存在时诊断为 `ELEMENT_UNKNOWN`，以 `scope` 指明该 identity，给出存在的相近 identity，并建议使用 `xirang arch search`。
 
 ### Section: Key Examples
 
@@ -70,7 +70,7 @@ definition: Arch Query 定义 `xirang arch query` 的显式语义读取行为：
 #### Element 不存在
 
 - 运行 `xirang arch query missing.element`
-- SHALL 报告 `ELEMENT_NOT_FOUND`，指明 `missing.element` 并建议 `xirang arch search`
+- SHALL 报告 `ELEMENT_UNKNOWN`，指明 `missing.element` 并建议 `xirang arch search`
 - exit code SHALL 非零
 
 #### 批量请求包含未知 identity

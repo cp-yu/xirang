@@ -21,7 +21,7 @@ Quality SHALL 仅通过 CLI 原子维护每个 Change 的单一 Git 跟踪文件
 
 ### Section: Edge Cases and Exception Handling
 
-缺少 `.quality.json` 表示无正式记录。读取到不支持的格式 SHALL 明确报告 `UNSUPPORTED_QUALITY_VERSION`，损坏或 Change 身份错误时报告相应诊断。保留文件原始字节，由用户决定如何处理。锁冲突、复核不符或替换失败时原记录保持不变，重试以锁内重读结果为准。确未执行的声明不得覆盖已有 OPT 交付。仅缺少 Exchange 文件不影响已导入历史。
+缺少 `.quality.json` 表示无正式记录。读取到不支持的格式 SHALL 明确报告 `QUALITY_RECORD_VERSION_UNSUPPORTED`，损坏或 Change 身份错误时报告相应诊断。保留文件原始字节，由用户决定如何处理。锁冲突、复核不符或替换失败时原记录保持不变，重试以锁内重读结果为准。确未执行的声明不得覆盖已有 OPT 交付。仅缺少 Exchange 文件不影响已导入历史。
 
 保留历史归档和既有忽略规则，不读写、迁移或清理 `.quality-state.json`、`.quality-log.jsonl`、`.quality-lock` 或 `.quality-evidence/`。
 
@@ -43,4 +43,4 @@ Windows 和 POSIX 各有两个写入者竞争，成功操作不丢失。冲突�
 
 #### 旧活动记录
 
-活动 Change 的 `.quality.json` 为版本 7，只有实施基线或已有审查意见。读取或尝试写入均报告 `UNSUPPORTED_QUALITY_VERSION`，不转换、不重置，原件逐字节不变。版本 6 同样不支持。没有记录的新 Change 建立基线时写入版本 8。历史归档不受影响。
+活动 Change 的 `.quality.json` 为版本 7，只有实施基线或已有审查意见。读取或尝试写入均报告 `QUALITY_RECORD_VERSION_UNSUPPORTED`，不转换、不重置，原件逐字节不变。版本 6 同样不支持。没有记录的新 Change 建立基线时写入版本 8。历史归档不受影响。

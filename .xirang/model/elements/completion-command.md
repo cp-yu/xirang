@@ -15,7 +15,7 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 
 ### Section: Business Logic
 
-`generate`、`install`、`uninstall` SHALL 支持指定 shell 或自动检测。未指定时从 SHELL 检测，Windows 可依据 PSModulePath 识别 PowerShell。命令树由运行时反射取得，覆盖当前命令、参数和描述，不暴露退役命令。动态建议区分普通活动 Change、正式模型 identity 和归档位置参数；保留 shell 使用的 `__complete` 默认协议。
+`generate`、`install`、`uninstall` SHALL 支持指定 shell 或自动检测。未指定时从 SHELL 检测，Windows 可依据 PSModulePath 识别 PowerShell。命令树由运行时反射取得，覆盖当前命令、参数和描述，不暴露退役命令。动态建议区分普通活动 Change、current Semantic Model identity 和归档位置参数；保留 shell 使用的 `__complete` 默认协议。
 
 `generate` 默认 stdout 只交付完整脚本，JSON 在 `data.script` 交付。安装与卸载默认无必要结果、无诊断时静默；JSON 服从单对象契约，必要的重新加载指引和显式 `--verbose` 请求的安装详情随结果交付，真实警告和错误按模式提供。不输出成功装饰或重复创建回执，非交互不显示进度。
 
@@ -125,10 +125,10 @@ definition: Completion Command 定义 `xirang completion` 为 Zsh、Bash、Fish 
 - `check` SHALL complete `--json`
 - `promote` SHALL complete `--digest`
 
-#### 普通 Change ID 与 Formal Element identity
+#### 普通 Change ID 与 当前 Semantic Model 中的 Element identity
 
 - 普通 Change ID SHALL 仅建议具有 `proposal.md` 的活动 Change，不包含归档目录或历史项
-- Element identity SHALL 来自 Formal Semantic Model，不从 Candidate 或历史推断
+- Element identity SHALL 来自 current Semantic Model，不从 Candidate 或历史推断
 
 #### 归档参数补全
 
@@ -351,7 +351,7 @@ Windows 的 PowerShell profile 位于带空格路径时，按平台路径规则�
 
 ### Section: 脚本与动态建议
 
-每种 shell SHALL 使用专属生成器与安装器，通过统一接口与穷尽的工厂选择实现，注入 Commander.js 的 program 并合并显式登记的参数类型，不维护另一份静态命令表。动态来源按项目发现，使用 2 秒缓存；普通 Change 须有 proposal，归档位置参数还可包含尚无 proposal 的合法活动目录及稳定历史，以无日期名称去重、活动优先，排除保留名、未完成和已撤回项。正式身份从 Formal 读取。
+每种 shell SHALL 使用专属生成器与安装器，通过统一接口与穷尽的工厂选择实现，注入 Commander.js 的 program 并合并显式登记的参数类型，不维护另一份静态命令表。动态来源按项目发现，使用 2 秒缓存；普通 Change 须有 proposal，归档位置参数还可包含尚无 proposal 的合法活动目录及稳定历史，以无日期名称去重、活动优先，排除保留名、未完成和已撤回项。Element identity 从当前 Semantic Model 读取。
 
 ### Section: 安装与卸载
 

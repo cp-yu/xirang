@@ -47,7 +47,7 @@ Propose Review SHALL 在计划一致性复核与用户裁决后的最终制品�
   - 警告本身 SHALL 不阻塞 Apply 就绪声明
   - SHALL 说明警告对用户判断的影响；已审过且影响未变的警告不重复说明
 
-Propose 的工作流提示 SHALL 只引导只读预览，不调用归档或写入正式模型。
+Propose 的工作流提示 SHALL 只引导只读预览，不调用归档或写入 current Semantic Model。
 
 ### Section: Key Examples
 

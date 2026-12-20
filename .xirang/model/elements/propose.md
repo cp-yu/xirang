@@ -4,7 +4,7 @@ identity: propose
 kind: element
 parent: intent-first-path
 title: Propose
-definition: Propose 是 Intent-first Path 中形成和修订 Change 的阶段。它依据确认意图、有效 Summary 和适用 Record 组织 Semantic Delta 与 Change Plan，处理直接裁决及 Apply 交来的裁决，判断修订影响并核对目标语义、计划和任务的一致性。它交付可实施的 Change，不实施项目、更新正式模型或关闭 Change。
+definition: Propose 是 Intent-first Path 中形成和修订 Change 的阶段。它依据确认意图、有效 Summary 和适用 Record 组织 Semantic Delta 与 Change Plan，处理直接裁决及 Apply 交来的裁决，判断修订影响并核对目标语义、计划和任务的一致性。它交付可实施的 Change，不实施项目、更新 current Semantic Model 或关闭 Change。
 ---
 
 ## Contract
@@ -28,7 +28,7 @@ Propose SHALL 以 Semantic Delta 完整表达本次持久模型变化，没有�
   - Agent 编译目标状态
   - Delta 完整表达新增、修改或移除的语义
 
-首个 Change 的语义基准为空时，Propose SHALL 以空基准编译全部目标单元，建模时包含项目选定的 Kind、唯一根以及目标所需的其他单元。修改或移除已有 Section 时核对其 Formal 原文；新增 Element 或 Section 的目标来自已确认设计，不要求从 Formal 读到尚不存在的对象。只读审阅不写入正式模型；不得用空基准替代损坏的已有模型。
+首个 Change 的语义基准为空时，Propose SHALL 以空基准编译全部目标单元，建模时包含项目选定的 Kind、唯一根以及目标所需的其他单元。修改或移除已有 Section 时核对其 current Semantic Model 原文；新增 Element 或 Section 的目标来自已确认设计，不要求从 current Semantic Model 读到尚不存在的对象。只读审阅不写入 current Semantic Model；不得用空基准替代损坏的已有模型。
 
 ### Section: 编写完整 Change Plan
 
@@ -42,7 +42,7 @@ Propose SHALL 在新建或复杂修订时默认连续编写完整 Change 后集�
 
 草稿审阅 SHALL 呈现全部结构变化及其理由和语义影响，区分语义保留的组织调整与真正改变或移除承诺；用户确认不替代 Agent 对结构合理性和目标表达完整性的判断。该审阅不以逐 Element、逐层或逐 Section 审批为固定流程。
 
-Propose SHALL 交付与确认意图一致、可进入实施的 Change。形成就绪不等于落实项目；本阶段不实施项目、不把 Delta 应用于正式模型，也不关闭 Change。
+Propose SHALL 交付与确认意图一致、可进入实施的 Change。形成就绪不等于落实项目；本阶段不实施项目、不把 Delta 应用于 current Semantic Model，也不关闭 Change。
 
 ### Section: 遵循共享 Contract 语义
 
@@ -135,7 +135,7 @@ Propose SHALL 对照当前意图、既有承诺和实际影响判断是否就绪
 
 #### 形成结束
 
-完整意图先行 Change 已通过校验，Delta 与三份 Plan 文档分工明确。仅授权 Propose 时，报告就绪，项目实现和正式模型仍未按该 Change 修改，Change 保持活动。
+完整意图先行 Change 已通过校验，Delta 与三份 Plan 文档分工明确。仅授权 Propose 时，报告就绪，项目实现和 current Semantic Model 仍未按该 Change 修改，Change 保持活动。
 
 #### 漏归档会导致记录不可找回
 

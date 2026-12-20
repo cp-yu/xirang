@@ -20,7 +20,7 @@ Project Build Role SHALL 在用户授权范围与权威依据下写入 Candidate
 
 ### Section: 呈现 Candidate 并请求确认
 
-Project Build Role SHALL 仅在完整 Candidate 通过 deterministic validation 与 clean-context semantic review 后，向用户呈现 Candidate、Formal comparison、审查信息与 review digest，并请求用户确认精确版本。
+Project Build Role SHALL 仅在完整 Candidate 通过 deterministic validation 与 clean-context semantic review 后，向用户呈现 Candidate、current Semantic Model comparison、审查信息与 review digest，并请求用户确认精确版本。
 
 - **Candidate 完成全部审查**
 
@@ -56,9 +56,9 @@ Project Build Role SHALL 将 structurally valid Candidate 的审查入口和权�
 
 ### Section: 执行 Promotion 后检查
 
-Project Build Role SHALL 在经授权 promotion 后执行 Candidate status、四分区目录和 Formal validation 检查，并只在全部满足时报告完成。
+Project Build Role SHALL 在经授权 promotion 后执行 Candidate status、三分区目录和 current Semantic Model validation 检查，并只在全部满足时报告完成。
 
-- **Formal validation 失败**
+- **current Semantic Model validation 失败**
 
   - promotion 命令已经成功但 post-check 失败
   - Agent 报告当前状态且不自动重试 promotion
@@ -81,7 +81,7 @@ Project Build Role SHALL 在初始询问阶段（与探索范围选择同时）�
 
 ### Section: 审查已恢复内容不复活退役语义
 
-Project Build Role SHALL 在委托 clean-context semantic review 时，要求 subagent 检查 recovered legacy/formal 内容是否匹配当前行为且不复活退役词汇或已记录排除项。
+Project Build Role SHALL 在委托 clean-context semantic review 时，要求 subagent 检查 recovered legacy/current Semantic Model 内容是否匹配当前行为且不复活退役词汇或已记录排除项。
 
 - **Review 发现已恢复内容包含退役行为**
 

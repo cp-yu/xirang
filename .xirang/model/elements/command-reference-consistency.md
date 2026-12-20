@@ -19,10 +19,10 @@ definition: Command Reference Consistency 定义活动命令引用与当前 CLI 
   - SHALL 使用 `xirang setup`、`xirang-build` 和 `xirang candidate init|status|check|promote`
   - SHALL NOT 引用退役命令名或 bootstrap 工作流名称
 
-- **正式模型校验入口**
+- **current Semantic Model 校验入口**
 
-  - active surface 描述 Candidate promotion 后的正式模型校验
-  - SHALL 使用 `xirang arch check` 核对提升后的正式模型；警告须报告，不因警告单独判定后置条件失败
+  - active surface 描述 Candidate promotion 后的 current Semantic Model 校验
+  - SHALL 使用 `xirang arch check` 核对提升后的 current Semantic Model；警告须报告，不因警告单独判定后置条件失败
   - SHALL 区分独立实现评价与 Project Build promotion gate
 
 - **Quality command references**

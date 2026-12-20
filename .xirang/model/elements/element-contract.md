@@ -17,7 +17,7 @@ Element Contract SHALL 只包含其所在模型状态下成立的规范性语义
 
 Element Contract 正文 SHALL 仅包含 `## Contract`，其下只以 `### Section:` 构成结构；Element 的完整描述性概念语义由 Declaration Definition 承载。正文包含 `## Contract` 之外的内容时，CLI SHALL 报告验证错误。Section 正文内部不受载体、结构或子标题形式限制。Contract 写明的全部内容都具有约束力，不以规范关键词区分是否构成承诺。
 
-Section identity 由宿主 Element identity 与 Section 标题共同确定：Element 内使用标题，跨模型全局寻址使用 `<element identity>#<title>`，Semantic Delta 据此唯一定位目标 Section。Formal 与 Delta SHALL 按相同 Markdown 结构读取同一 Section；注释、围栏等字面示例不产生结构。写入后回读的结构与预览一致，Formal 正文保留作者的 Markdown 原文。
+Section identity 由宿主 Element identity 与 Section 标题共同确定：Element 内使用标题，跨模型全局寻址使用 `<element identity>#<title>`，Semantic Delta 据此唯一定位目标 Section。current Semantic Model 与 Delta SHALL 按相同 Markdown 结构读取同一 Section；注释、围栏等字面示例不产生结构。写入后回读的结构与预览一致，current Semantic Model 正文保留作者的 Markdown 原文。
 
 ### Section: 完整表达自身抽象层级语义
 

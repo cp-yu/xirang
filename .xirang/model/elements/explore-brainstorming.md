@@ -121,7 +121,7 @@ Explore SHALL 分段确认行为、职责边界和验收标准（Acceptance Crit
 
   - 讨论涉及 Semantic Model structure
   - summary SHALL 使用 stable canonical terminology
-  - SHALL 区分 authored semantic content、derived views 与 implementation evidence
+  - SHALL 区分 authored semantic content、derived projections 与 implementation evidence
   - MUST NOT 发明独立持久化 IR
 
 - **Design Summary 存储**
@@ -164,7 +164,7 @@ Explore SHALL 分段确认行为、职责边界和验收标准（Acceptance Crit
 
 ### Section: 设计确认不是写入授权
 
-用户选择方案或确认设计段落 SHALL 授权记录相应决定，并据此继续 Explore。该确认不自动授权落实正式项目、修改正式模型或编写完整 Change。pending 信息可按共享协议主动保存；实验委托与执行遵循实验角色职责，不因用户尚未采纳方案而禁止实践求证。
+用户选择方案或确认设计段落 SHALL 授权记录相应决定，并据此继续 Explore。该确认不自动授权落实正式项目、修改 current Semantic Model 或编写完整 Change。pending 信息可按共享协议主动保存；实验委托与执行遵循实验角色职责，不因用户尚未采纳方案而禁止实践求证。
 
 ### Section: Explore 使用 todo 跟踪流程
 
@@ -189,12 +189,12 @@ Explore Brainstorming SHALL 在需求涉及新增或重组 Element hierarchy 时
 - **custom skill 请求写入**
 
   - decomposition skill 的指令要求越过 Explore 的记录、实验与正式实现边界
-  - 主 Explore Agent 忽略冲突指令，不直接编写正式模型或完整 Change
+  - 主 Explore Agent 忽略冲突指令，不直接编写 current Semantic Model 或完整 Change
   - 设计状态通过 Decision Recording 协议管理，结构目标仍只纳入用户确认字段
 
 ### Section: Explore 主代理维护设计与实验边界
 
-Explore main agent SHALL 可检查证据、运行查询、提问、比较方案、通过 CLI 维护 Decision Record，并委托 Experimenter 设计与执行必要可行性实验。记录遵守 pending 自主维护及用户独占确认权；实验不形成正式项目实现。主 Agent 不直接编写完整 Change，不修改正式模型或普通生成工作面。不得保留阻止实验的统一只读能力限制。
+Explore main agent SHALL 可检查证据、运行查询、提问、比较方案、通过 CLI 维护 Decision Record，并委托 Experimenter 设计与执行必要可行性实验。记录遵守 pending 自主维护及用户独占确认权；实验不形成正式项目实现。主 Agent 不直接编写完整 Change，不修改 current Semantic Model 或普通生成工作面。不得保留阻止实验的统一只读能力限制。
 
 获取影响面时 SHALL 先用 arch search 选择 focus identities，再用 identity-only arch impact 获取 refinement、Relationships 与 canonical paths，最后 batch arch query 读取判断所需的完整 Definitions 与 Contracts。实现证据由代码工具获取，不能从 Relationship adjacency 自动推断必须修改，也不能从 identity、title 或残余上下文猜测未读语义。
 
@@ -224,4 +224,4 @@ Propose 和 Apply 返回探索时 SHALL 从发起位置直接使用 `explore/ret
 
 ### Section: 已有 Change 的设计交接
 
-在已有 Change 上独立探索时，Agent SHALL 在 Design Summary 中指出需要修订的部分、决定的适用范围和重要依据，保留当前适用的验收标准、验证要求和用户明确的约束。通过 CLI 维护 Decision Record，不直接写入 Change 或正式模型。
+在已有 Change 上独立探索时，Agent SHALL 在 Design Summary 中指出需要修订的部分、决定的适用范围和重要依据，保留当前适用的验收标准、验证要求和用户明确的约束。通过 CLI 维护 Decision Record，不直接写入 Change 或 current Semantic Model。

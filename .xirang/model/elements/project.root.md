@@ -57,7 +57,7 @@ definition: 面向 Agent、以结构化用户意图驱动项目构建与持续�
 
 ### Section: 独立产品与持久工作区
 
-息壤 SHALL 通过唯一 `xirang` CLI 与 `.xirang` workspace 独立运行。Setup、Project Build、Candidate、formal source 与 history SHALL 具有明确边界，且不得存在 migration 或 history fallback semantic stores。
+息壤 SHALL 通过唯一 `xirang` CLI 与 `.xirang` workspace 独立运行。Setup、Project Build、Candidate、current Semantic Model 与 history SHALL 具有明确边界，且不得存在 migration 或 history fallback semantic stores。
 
 - **项目 setup 或 build**
   - 息壤创建 setup skeleton 或 Agent 构建 Candidate
@@ -71,7 +71,7 @@ Candidate 模型与本次用户要求 SHALL 在 `.xirang/candidate/` 中保持�
 
 - **Candidate 有未解决缺口**
   - required validation 或 human decision 缺失
-  - formal `.xirang/model/` SHALL 保持不变
+  - `.xirang/model/` SHALL 保持不变
 
 - **用户确认后 Candidate 改变**
   - `build.md` 或 Candidate source 在用户确认后发生变化
@@ -80,8 +80,8 @@ Candidate 模型与本次用户要求 SHALL 在 `.xirang/candidate/` 中保持�
 
 - **Promotion 成功**
   - confirmed digest 仍新鲜且原子转换完成
-  - formal `.xirang/model/` SHALL 被完整替换
-  - previous formal source SHALL 保存在 `.xirang/history/`
+  - `.xirang/model/` SHALL 被完整替换
+  - previous Semantic Model SHALL 保存在 `.xirang/history/`
 
 ### Section: CLI 与运行时 Agent 的分工
 
