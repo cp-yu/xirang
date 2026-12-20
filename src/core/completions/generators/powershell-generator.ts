@@ -200,19 +200,19 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
     switch (positionalType) {
       case 'change-id':
       case 'archive-change-id': {
-        const getter = positionalType === 'archive-change-id' ? 'Get-OPSXArchiveChanges' : 'Get-OPSXChanges';
+        const getter = positionalType === 'archive-change-id' ? 'Get-XirangArchiveChanges' : 'Get-XirangChanges';
         lines.push(`${indent}${getter} | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {`);
         lines.push(`${indent}    [System.Management.Automation.CompletionResult]::new($_, $_, "ParameterValue", "Change: $_")`);
         lines.push(`${indent}}`);
         break;
       }
       case 'contract-id':
-        lines.push(`${indent}Get-OPSXContracts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {`);
+        lines.push(`${indent}Get-XirangContracts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {`);
         lines.push(`${indent}    [System.Management.Automation.CompletionResult]::new($_, $_, "ParameterValue", "Contract: $_")`);
         lines.push(`${indent}}`);
         break;
       case 'change-or-contract-id':
-        lines.push(`${indent}$items = @(Get-OPSXChanges) + @(Get-OPSXContracts)`);
+        lines.push(`${indent}$items = @(Get-XirangChanges) + @(Get-XirangContracts)`);
         lines.push(`${indent}$items | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {`);
         lines.push(`${indent}    [System.Management.Automation.CompletionResult]::new($_, $_, "ParameterValue", $_)`);
         lines.push(`${indent}}`);

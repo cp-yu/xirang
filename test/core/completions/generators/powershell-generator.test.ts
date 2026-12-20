@@ -268,53 +268,16 @@ describe('PowerShellGenerator', () => {
 			expect(script).toContain('"get"');
 		});
 
-		it('should handle positional arguments for change-id', () => {
-			const commands: CommandDefinition[] = [
-				{
-					name: 'archive',
-					description: 'Archive a change',
-					acceptsPositional: true,
-					positionalType: 'change-id',
-					flags: [],
-				},
-			];
+		it.each([
+			['change', 'change-id', 'Get-XirangChanges | Where-Object'],
+			['archive', 'archive-change-id', 'Get-XirangArchiveChanges | Where-Object'],
+			['show-contract', 'contract-id', 'Get-XirangContracts | Where-Object'],
+			['show', 'change-or-contract-id', '$items = @(Get-XirangChanges) + @(Get-XirangContracts)'],
+		] as const)('calls the Xirang helpers for %s positional completion', (name, positionalType, binding) => {
+			const script = generator.generate([{ name, description: name, acceptsPositional: true, positionalType, flags: [] }]);
 
-			const script = generator.generate(commands);
-
-			expect(script).toContain('Get-OPSXChanges');
-		});
-
-		it('should handle positional arguments for contract-id', () => {
-			const commands: CommandDefinition[] = [
-				{
-					name: 'show-contract',
-					description: 'Show a contract',
-					acceptsPositional: true,
-					positionalType: 'contract-id',
-					flags: [],
-				},
-			];
-
-			const script = generator.generate(commands);
-
-			expect(script).toContain('Get-OPSXContracts');
-		});
-
-		it('should handle positional arguments for change-or-contract-id', () => {
-			const commands: CommandDefinition[] = [
-				{
-					name: 'show',
-					description: 'Show an item',
-					acceptsPositional: true,
-					positionalType: 'change-or-contract-id',
-					flags: [],
-				},
-			];
-
-			const script = generator.generate(commands);
-
-			expect(script).toContain('Get-OPSXChanges');
-			expect(script).toContain('Get-OPSXContracts');
+			expect(script).toContain(binding);
+			expect(script).not.toMatch(/\bGet-OPSX/i);
 		});
 
 		it('should handle positional arguments for shell with inline values', () => {
@@ -353,39 +316,18 @@ describe('PowerShellGenerator', () => {
 			expect(script).toContain('"init"');
 		});
 
-		it('should generate dynamic completion helper for changes', () => {
-			const commands: CommandDefinition[] = [
-				{
-					name: 'archive',
-					description: 'Archive a change',
-					acceptsPositional: true,
-					positionalType: 'change-id',
-					flags: [],
-				},
-			];
+		it.each([
+			['Get-XirangChanges', 'changes'],
+			['Get-XirangArchiveChanges', 'archive-changes'],
+			['Get-XirangContracts', 'contracts'],
+		])('defines %s with the %s dynamic provider', (helper, provider) => {
+			const script = generator.generate([]);
+			const declaration = `function ${helper} {\n`;
+			expect(script).toContain(declaration);
+			const definition = script.split(declaration)[1].split('\n}')[0];
 
-			const script = generator.generate(commands);
-
-			expect(script).toContain('function Get-OPSXChanges');
-			expect(script).toContain('xirang __complete changes 2>$null');
-			expect(script).toContain('-split');
-		});
-
-		it('should generate dynamic completion helper for contracts', () => {
-			const commands: CommandDefinition[] = [
-				{
-					name: 'show-contract',
-					description: 'Show a contract',
-					acceptsPositional: true,
-					positionalType: 'contract-id',
-					flags: [],
-				},
-			];
-
-			const script = generator.generate(commands);
-
-			expect(script).toContain('function Get-OPSXContracts');
-			expect(script).toContain('xirang __complete contracts 2>$null');
+			expect(definition).toContain(`xirang __complete ${provider} 2>$null`);
+			expect(definition).toContain('-split');
 		});
 
 		it('should escape double quotes in descriptions', () => {
@@ -441,7 +383,7 @@ describe('PowerShellGenerator', () => {
 			expect(script).toContain('"check"');
 			expect(script).toContain('--strict');
 			expect(script).toContain('--json');
-			expect(script).toContain('Get-OPSXContracts');
+			expect(script).toContain('Get-XirangContracts');
 		});
 
 		it('should not emit trailing commas in @() arrays', () => {
@@ -510,7 +452,7 @@ describe('PowerShellGenerator', () => {
 
 			const script = generator.generate(commands);
 
-			expect(script).toContain('function Get-OPSXChanges');
+			expect(script).toContain('function Get-XirangChanges');
 			// PowerShell uses -split with \\t for tab character
 			expect(script).toContain('-split');
 			expect(script).toContain('[0]');

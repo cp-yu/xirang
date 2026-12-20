@@ -1715,7 +1715,7 @@ it('completes both finished archive modes and omits incomplete or reserved histo
     ['bash', /archive\)[\s\S]*?_xirang_complete_archive_changes[ \t]*\n[ \t]*;;/],
     ['zsh', /_xirang_archive\(\)[\s\S]*?'\*: :_xirang_complete_archive_changes'/],
     ['fish', /__fish_xirang_using_subcommand archive' -a '\(__fish_xirang_archive_changes\)'/],
-    ['powershell', /"archive" \{[\s\S]*?Get-OPSXArchiveChanges \| Where-Object/],
+    ['powershell', /"archive" \{[\s\S]*?Get-XirangArchiveChanges \| Where-Object/],
   ] as const) {
     const generated = await runCLI(['completion', 'generate', shell, '--json'], { cwd: root });
     expect(generated.exitCode, generated.stderr).toBe(0);

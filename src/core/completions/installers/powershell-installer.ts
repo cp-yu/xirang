@@ -3,8 +3,11 @@ import { cliLiteral } from '../../../utils/cli-text.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
-import { FileSystemUtils } from '../../../utils/file-system.js';
 import { InstallationResult } from '../factory.js';
+
+function profileImportLine(scriptPath: string): string {
+  return `. "${scriptPath}"`;
+}
 
 /**
  * Installer for PowerShell completion scripts.
@@ -122,7 +125,7 @@ export class PowerShellInstaller {
   getInstallationPath(): string {
     const profilePath = this.getProfilePath();
     const profileDir = path.dirname(profilePath);
-    return path.join(profileDir, 'OPSXCompletion.ps1');
+    return path.join(profileDir, 'XirangCompletion.ps1');
   }
 
   /**
@@ -143,21 +146,6 @@ export class PowerShellInstaller {
       // File doesn't exist, no backup needed
       return undefined;
     }
-  }
-
-  /**
-   * Generate PowerShell profile configuration content
-   *
-   * @param scriptPath - Path to the completion script
-   * @returns Configuration content
-   */
-  private generateProfileConfig(scriptPath: string): string {
-    return [
-      '# Xirang shell completions configuration',
-      `if (Test-Path "${scriptPath}") {`,
-      `    . "${scriptPath}"`,
-      '}',
-    ].join('\n');
   }
 
   /**
@@ -195,22 +183,21 @@ export class PowerShellInstaller {
           }
         }
 
-        // Check if already configured
-        const scriptLine = `. "${scriptPath}"`;
-        if (profileContent.includes(scriptLine)) {
+        const scriptLine = profileImportLine(scriptPath);
+        if (profileContent.split(/\r\n|[\r\n]/).some(line => line.trim() === scriptLine)) {
           continue; // Already configured, skip
         }
 
-        // Add Xirang completion configuration with markers
+        const newline = profileContent.match(/\r\n|[\r\n]/)?.[0] ?? '\n';
+        const separator = profileContent && !/[\r\n]$/.test(profileContent) ? newline : '';
         const xirangBlock = [
-          '',
-          '# Xirang:START - Xirang completion (managed block, do not edit manually)',
+          `${this.PROFILE_MARKERS.start} - Xirang completion (managed block, do not edit manually)`,
           scriptLine,
-          '# Xirang:END',
+          this.PROFILE_MARKERS.end,
           '',
-        ].join('\n');
+        ].join(newline);
 
-        const newContent = profileContent + xirangBlock;
+        const newContent = profileContent + separator + xirangBlock;
         await this.writeProfileFile(profilePath, newContent, fileEncoding, fileBom);
         anyConfigured = true;
       } catch (error) {
@@ -222,14 +209,50 @@ export class PowerShellInstaller {
     return anyConfigured;
   }
 
+  private removeManagedProfileImports(content: string, importLine: string): { content: string; unmatchedStart: boolean } {
+    // Keep each line ending with its line so removing imports cannot reformat the profile.
+    const lines: string[] = content.match(/[^\r\n]*(?:\r\n|[\r\n])|[^\r\n]+$/g) ?? [];
+    const { start, end } = this.PROFILE_MARKERS;
+    let depth = 0;
+    let blockStart = 0;
+    let nested = false;
+
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index].trim();
+      if (line === start || line.startsWith(`${start} - `)) {
+        if (depth === 0) {
+          blockStart = index;
+          nested = false;
+        } else {
+          nested = true;
+        }
+        depth++;
+      } else if (line === end && depth > 0) {
+        depth--;
+        if (depth !== 0 || nested) continue;
+
+        if (index === blockStart + 2 && lines[blockStart + 1].trim() === importLine) {
+          lines.fill('', blockStart, index + 1);
+        } else {
+          for (let bodyIndex = blockStart + 1; bodyIndex < index; bodyIndex++) {
+            if (lines[bodyIndex].trim() === importLine) lines[bodyIndex] = '';
+          }
+        }
+      }
+    }
+
+    return { content: lines.join(''), unmatchedStart: depth > 0 };
+  }
+
   /**
    * Remove PowerShell profile configuration
    * Used during uninstallation
    *
    * @returns true if removed successfully, false otherwise
    */
-  async removeProfileConfig(): Promise<boolean> {
+  async removeProfileConfig(scriptPath: string = this.getInstallationPath()): Promise<boolean> {
     const profilePaths = this.getAllProfilePaths();
+    const importLine = profileImportLine(scriptPath);
     let anyRemoved = false;
 
     for (const profilePath of profilePaths) {
@@ -251,27 +274,11 @@ export class PowerShellInstaller {
           continue;
         }
 
-        // Remove Xirang:START -> Xirang:END block
-        const startMarker = '# Xirang:START';
-        const endMarker = '# Xirang:END';
-        const startIndex = profileContent.indexOf(startMarker);
-
-        if (startIndex === -1) {
-          continue; // No Xirang block found
-        }
-
-        const endIndex = profileContent.indexOf(endMarker, startIndex);
-        if (endIndex === -1) {
+        const { content: newContent, unmatchedStart } = this.removeManagedProfileImports(profileContent, importLine);
+        if (unmatchedStart) {
           diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
-          continue;
         }
-
-        // Remove the block (including markers and surrounding newlines)
-        const beforeBlock = profileContent.substring(0, startIndex);
-        const afterBlock = profileContent.substring(endIndex + endMarker.length);
-
-        // Clean up extra newlines
-        const newContent = (beforeBlock.trimEnd() + '\n' + afterBlock.trimStart()).trim() + '\n';
+        if (newContent === profileContent) continue;
 
         await this.writeProfileFile(profilePath, newContent, fileEncoding, fileBom);
         anyRemoved = true;
@@ -374,7 +381,7 @@ export class PowerShellInstaller {
       '',
       '  # Source Xirang completions',
       `  if (Test-Path "${installedPath}") {`,
-      `      . "${installedPath}"`,
+      `      ${profileImportLine(installedPath)}`,
       '  }',
       '',
       'Then restart PowerShell or run: . $PROFILE',
@@ -406,7 +413,7 @@ export class PowerShellInstaller {
       await fs.unlink(targetPath);
 
       // Remove profile configuration
-      await this.removeProfileConfig();
+      await this.removeProfileConfig(targetPath);
 
       return {
         success: true,

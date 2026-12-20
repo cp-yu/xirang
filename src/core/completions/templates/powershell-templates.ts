@@ -5,7 +5,7 @@
 
 export const POWERSHELL_DYNAMIC_HELPERS = `# Dynamic completion helpers
 
-function Get-OPSXChanges {
+function Get-XirangChanges {
     $output = xirang __complete changes 2>$null
     if ($output) {
         $output | ForEach-Object {
@@ -14,13 +14,13 @@ function Get-OPSXChanges {
     }
 }
 
-function Get-OPSXArchiveChanges {
+function Get-XirangArchiveChanges {
     xirang __complete archive-changes 2>$null | ForEach-Object {
         ($_ -split "\\t")[0]
     }
 }
 
-function Get-OPSXContracts {
+function Get-XirangContracts {
     $output = xirang __complete contracts 2>$null
     if ($output) {
         $output | ForEach-Object {
