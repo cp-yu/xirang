@@ -1,29 +1,29 @@
 ---
 entity: element-declaration
 identity: workspace-update
-kind: capability-specification
+kind: capability
 parent: workspace-init-update
 title: Workspace Update
-definition: Workspace Update 是 xirang update 对现有息壤工作区的维护能力。它刷新已配置工具的受管工作面、保留已有项目配置并报告陈旧内容清理，处理固定工作流集合和受管历史；它不创建或修理缺失、损坏的项目配置，也不承担用户语义判断。
+definition: Workspace Update 是 xirang update 对现有息壤工作区的维护能力。它刷新已配置工具的受管 Agent 工作台、保留已有项目配置并报告陈旧内容清理，处理固定工作流集合和受管历史；它不创建或修理缺失、损坏的项目配置，也不承担用户语义判断。
 ---
 
 ## Contract
 
 ### Section: Scope and Non-goals
 
-Workspace Update SHALL 维护已有工作区的受管工具工作面，保留既有项目配置及用户内容并报告实际变化。它不创建缺失工作区或项目配置，不修复损坏配置，不改写根级 AGENTS stub。
+Workspace Update SHALL 维护已有工作区中受管 Agent 工作台，保留既有项目配置及用户内容并报告实际变化。它不创建缺失工作区或项目配置，不修复损坏配置，不改写根级 AGENTS stub。
 
 ### Section: Business Logic
 
-update SHALL 在已有工作区内维护受管工作面，并按确认和所有权边界处理非活动内容。
+update SHALL 在已有工作区内维护受管 Agent 工作台，并按确认和所有权边界处理非活动内容。
 
-#### 工具工作面维护
+#### Agent 工作台维护
 
-update SHALL 要求 .xirang workspace，根据全局工具设置、显式元数据和已生成 skills 识别配置工具，为其刷新 common、固定六阶段及适用角色/references，并刷新静态 `.xirang/hooks.md`。update 不安装、刷新或验证扩展；工作面中的读取指令按框架登记位置固定生成，不取决于扩展的当前状态。精确 skill 集合为 xirang-propose、xirang-explore、xirang-apply-change、xirang-archive-change、xirang-build、xirang-snack，不使用全局 workflow-selection 设置选择子集。
+update SHALL 要求 .xirang workspace，根据全局工具设置、显式元数据和已生成 skills 识别配置工具，为其刷新 common、固定六阶段及适用角色/references，并刷新静态 `.xirang/hooks.md`。update 不安装、刷新或验证扩展；Agent 工作台中的读取指令按框架登记位置固定生成，不取决于扩展的当前状态。精确 skill 集合为 xirang-propose、xirang-explore、xirang-apply-change、xirang-archive-change、xirang-build、xirang-snack，不使用全局 workflow-selection 设置选择子集。
 
-工作面 SHALL 由共享生成流程按当前模板同步；不属于固定集合的受管技能仅按明确清理名单及所有权依据处理，保留用户 skills。全局 profile、workflows、delivery 输入按明确名单清理保存，按所选模式报告实际字段。全局字段清理不承担缺失/损坏项目文件恢复。
+Agent 工作台 SHALL 由共享生成流程按当前模板同步；不属于固定集合的受管技能仅按明确清理名单及所有权依据处理，保留用户 skills。全局 profile、workflows、delivery 输入按明确名单清理保存，按所选模式报告实际字段。全局字段清理不承担缺失/损坏项目文件恢复。
 
-update SHALL 每次独立核对项目共享指导并按项目同步一次。普通更新对各已配置工具按登记逐文件核对 skill 和角色制品，只写缺失、版本或内容不符的受管文件。同一工具内已同步的文件不重写，无需其写权限。`--force` 刷新所有已配置工具的全部适用受管文件。工具所需发布完成且有文件写入时提示重启，后续清理失败仍保留提示；必要写入失败不将该工具报为已就绪。仅剩受管 common 时仍能识别并补齐工作面；仅有同名用户对象不构成配置，也不触发反复刷新。没有工具时只同步公共指导。
+update SHALL 每次独立核对项目共享指导并按项目同步一次。普通更新对各已配置工具按登记逐文件核对 skill 和角色制品，只写缺失、版本或内容不符的受管文件。同一工具内已同步的文件不重写，无需其写权限。`--force` 刷新所有已配置工具的全部适用受管文件。工具所需发布完成且有文件写入时提示重启，后续清理失败仍保留提示；必要写入失败不将该工具报为已就绪。仅剩受管 common 时仍能识别并补齐 Agent 工作台；仅有同名用户对象不构成配置，也不触发反复刷新。没有工具时只同步公共指导。
 
 即使没有正文漂移，仍按已登记对象及所有权完成适用清理。工具本地清理以该工具交付状态为准。仅对已配置工具按显式历史路径清理工作流残留，历史目录与当前目录分别定位。批次中有工具交付失败时，不启动依赖整批成功的历史工作流及旧共享指导清理。
 
@@ -46,11 +46,11 @@ update SHALL 按以下情况保护原状态并给出具体诊断。
 | 条件 | 结果 |
 |---|---|
 | .xirang 不存在 | 非零退出并指引 setup，不创建部分 workspace |
-| 项目配置缺失、不可读或 YAML 损坏 | 报告并跳过配置修改，不创建或修复；可独立刷新受管工具工作面 |
+| 项目配置缺失、不可读或 YAML 损坏 | 报告并跳过配置修改，不创建或修复；可独立刷新受管 Agent 工作台 |
 | 不兼容旧字段 | 保留原文件并给出格式诊断，不转换或中转 |
 | 文件权限/写入失败 | 错误携带可定位路径；清理历史工作流残留中断时说明已发生的删除，不把残留报为已清理 |
 | 工具刷新中断或部分失败 | 报告失败工具，保留成功结果与仍需的旧指导；后续普通更新按实际状态补齐和清理 |
-| AI 工具的用户配置文件不存在 | 不创建该用户配置文件，跳过对应更新 |
+| Agent 工具的用户配置文件不存在 | 不创建该用户配置文件，跳过对应更新 |
 | 用户拒绝非活动 workspace 迁移 | setup/update 失败，不删除或部分移动原目录 |
 | 同名但非受管的用户文件 | 不覆盖或清理 |
 | 配置可读但引用失效，decomposition 仍为 `xirang-semantic-refinement.md`，旧平铺文件已按受管依据清理 | 不保留旧文件或别名；结构工作因指导不可读而停止，config check 报告该引用不可用 |
@@ -59,8 +59,6 @@ update SHALL 按以下情况保护原状态并给出具体诊断。
 工作区使用已定义的默认目录布局，不由 update 推测自定义目录名。必要诊断不以工具列表、版本或无变化成功摘要替代。
 
 ### Section: Key Examples
-
-以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
 #### 缺失工作区或配置
 
@@ -108,7 +106,7 @@ Pi 仅 Apply skill 正文漂移，角色文件均已同步且可读，角色目�
 
 #### 只剩清理与用户对象
 
-已配置工具受管正文已同步，但旧登记文件仍在，同名用户目录占据另一目标。普通更新保留该目录、完成适用清理；不重写已同步工作面，重跑不会因用户目录反复刷新。
+已配置工具受管正文已同步，但旧登记文件仍在，同名用户目录占据另一目标。普通更新保留该目录、完成适用清理；不重写已同步的 Agent 工作台，重跑不会因用户目录反复刷新。
 
 #### 历史路径及中途失败
 

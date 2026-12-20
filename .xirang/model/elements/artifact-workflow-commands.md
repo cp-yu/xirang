@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: artifact-workflow-commands
-kind: capability-specification
+kind: capability
 parent: deterministic-operations
 title: Artifact Workflow Commands
 definition: Artifact Workflow Commands 是建立和查询活动 Change 的 CLI 能力。它管理创建边界，按统一制品依赖呈现当前状态、进度与缺口，与静态写作指导及独立评价内容分开。
@@ -15,7 +15,7 @@ definition: Artifact Workflow Commands 是建立和查询活动 Change 的 CLI �
 
 ### Section: Business Logic
 
-`new change` SHALL 通过程序化创建能力校验 kebab-case 名称及唯一性，在项目的 `.xirang/changes/<name>/` 按需创建父目录和活动目录，建立稳定 UUID 与 Exchange owner，按 `--description` 写 README.md。创建不加载制品定义，身份资料不计入形成制品。Windows、macOS 与 Linux 使用平台路径 API，名称不是路径。
+`new change` SHALL 通过程序化创建能力校验 kebab-case 名称及唯一性，在项目的 `.xirang/changes/<name>/` 按需创建父目录和活动目录，建立稳定 UUID 与 Exchange owner，按 `--description` 写 README.md。创建不加载制品定义，标识资料不计入形成制品。Windows、macOS 与 Linux 使用平台路径 API，名称不是路径。
 
 `status` SHALL 只读加载统一的[制品图](element:artifact-graph)，空壳和两条形成路径均要求 proposal、design、semantic-delta 和 tasks，`applyRequires` 为 `["tasks"]`。不以 `.xirang.yaml` 选择定义、任务布局或形成要求。
 

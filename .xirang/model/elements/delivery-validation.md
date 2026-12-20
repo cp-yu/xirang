@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: delivery-validation
-kind: capability-specification
+kind: capability
 parent: realization-process
 title: Delivery Validation
 definition: Delivery Validation 是息壤仓库自身的交付验证能力。它界定版本化 Nix 包和开发环境、根测试套件的执行和结果判定、跨平台验证工作流及相应声明的一致性，供贡献者判定当前版本的交付依据；不定义使用息壤的其他项目如何组织验证。
@@ -37,7 +37,7 @@ pull request 或 main 分支 push 触发的 GitHub workflow SHALL 在 Linux、ma
 | `change-lifecycle` | Candidate、Delta、通用写回、Record、Archive、Quality、Exchange 与工作区流程 |
 | `project-tooling` | 项目配置、安装更新、hooks 与工具同步 |
 | `architecture` | 架构查询 |
-| `agent-work-surface` | 模板、skills、提示词与 UI |
+| `agent-workbench` | 模板、skills、提示词与 UI |
 | `cli-and-utilities` | CLI 入口与输出、补全及通用工具 |
 
 `pnpm test` 默认覆盖全部六组，包括编辑器无关的写回机制和真实 CLI 管道，不探测或启动 Neovim。`pnpm test:group <group...>` 对一个或多个组取并集去重。保留 Vitest 文件和测试名筛选，以及 `pnpm exec vitest run`、watch、UI 与 coverage 的独立用途。`pnpm test:nvim` 只选择 Neovim 适配器，显式验证一次实际 headless `:write` 路径。Windows 专项选择同时保留通用协议和适配器验证。

@@ -46,34 +46,11 @@ Delta operation 与变更历史 SHALL 只属于 Change，SHALL NOT 成为 Expect
 
 - **同步 Delta**
   - Semantic Delta 成功应用到 current Semantic Model
-  - 结果只保留目标语义内容而不保留修改语
-
-### Section: 使用统一修改语
-
-Semantic Delta 的修改语 SHALL 只有 ADDED、MODIFIED 与 REMOVED；ADDED 与 MODIFIED 携带对应实体的完整目标内容，REMOVED 只声明需要移除实体的 identity。
-
-- **修改现有实体**
-  - 一个现有实体在目标状态中内容变化
-  - MODIFIED Entry 直接声明其完整目标态而不叙述变化过程
-
-- **改变 kind 使用 MODIFIED Declaration**
-  - element 的 kind、Definition、title 或 parent 在相同稳定 identity 下发生变化
-  - delta SHALL 使用携带完整目标态的 `MODIFIED` Element Declaration
-  - 该 Element 的稳定 identity SHALL 保持不变
-
-- **identity 变化使用 REMOVED + ADDED**
-  - element 的稳定 identity 本身发生变化
-  - delta SHALL 使用 `REMOVED` old element 与一个完整 `ADDED` new element
-  - MUST NOT 使用 `MODIFIED` 改变 identity
-
-- **禁止 raw extend reconciliation**
-  - skill 指导 delta authoring
-  - MUST NOT 将 raw LikeC4 `extend` 描述为 canonical operation
-  - SHALL 指引使用 identity-level 单元记法
+  - 结果只保留目标语义内容而不保留操作类型
 
 ### Section: 在 Entry 粒度表达 operation
 
-Delta 中的 Metamodel 与 Element Declaration Entry SHALL 在 frontmatter 携带 `operation`；Element Contract 的 Section Entries SHALL 通过 `## ADDED Sections`、`## MODIFIED Sections` 与 `## REMOVED Sections` 分节获得修改语；Relationship entries SHALL 各自携带 operation（仅 ADDED 或 REMOVED，endpoint/kind 变化以 REMOVED 旧 tuple 与 ADDED 新 tuple 表达）。
+Delta 中的 Metamodel 与 Element Declaration Entry SHALL 在 frontmatter 携带 `operation`；Element Contract 的 Section Entries SHALL 通过 `## ADDED Sections`、`## MODIFIED Sections` 与 `## REMOVED Sections` 分节获得操作类型；Relationship entries SHALL 各自携带 operation（仅 ADDED 或 REMOVED，endpoint/kind 变化以 REMOVED 旧 tuple 与 ADDED 新 tuple 表达）。
 
 - **仅修改 Element Contract**
   - Delta 只改变一个 Element 的 Sections
@@ -91,7 +68,7 @@ Delta 中的 Metamodel 与 Element Declaration Entry SHALL 在 frontmatter 携�
 
 同一 identity 在一个 Semantic Delta 中 SHALL NOT 出现冲突操作；`ADDED` identity 已存在、`MODIFIED`/`REMOVED` identity 不存在、声明 MODIFIED 无有效变化 SHALL 被验证拒绝。
 
-- **检测身份前置条件**
+- **检测标识前置条件**
   - `ADDED` identity 已存在于当前模型，或 `MODIFIED`/`REMOVED` identity 不存在
   - validation SHALL 返回包含 operation、identity 与 source location 的 error
 
@@ -120,3 +97,26 @@ Metamodel Entry 以 Element Kinds 与 Relationship Kinds 的稳定 identity 识�
   - delta `MODIFIED` element kind 或 relationship kind
   - payload SHALL 包含该 identity 的完整目标 constraints
   - Expected Model 中全部 elements 与 relationships SHALL 重新验证
+
+### Section: 统一操作类型
+
+Semantic Delta 的操作类型 SHALL 只有 ADDED、MODIFIED 与 REMOVED；ADDED 与 MODIFIED 携带对应实体的完整目标内容，REMOVED 只声明需要移除实体的 identity。
+
+- **修改现有实体**
+  - 一个现有实体在目标状态中内容变化
+  - MODIFIED Entry 直接声明其完整目标态而不叙述变化过程
+
+- **改变 kind 使用 MODIFIED Declaration**
+  - element 的 kind、Definition、title 或 parent 在相同稳定 identity 下发生变化
+  - delta SHALL 使用携带完整目标态的 `MODIFIED` Element Declaration
+  - 该 Element 的稳定 identity SHALL 保持不变
+
+- **identity 变化使用 REMOVED + ADDED**
+  - element 的稳定 identity 本身发生变化
+  - delta SHALL 使用 `REMOVED` old element 与一个完整 `ADDED` new element
+  - MUST NOT 使用 `MODIFIED` 改变 identity
+
+- **禁止 raw extend reconciliation**
+  - skill 指导 delta authoring
+  - MUST NOT 将 raw LikeC4 `extend` 描述为 canonical operation
+  - SHALL 指引使用 identity-level 单元记法

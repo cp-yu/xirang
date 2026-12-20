@@ -1,10 +1,10 @@
 ---
 entity: element-declaration
 identity: arch-impact
-kind: capability-specification
+kind: capability
 parent: deterministic-operations
 title: Arch Impact
-definition: Arch Impact 是在 current Semantic Model 上发现指定 Element 影响范围的只读查询。它分别呈现层级上下文、有界的类型化关系和直接引用位置，供后续按身份读取与判断；不展开正文或实施证据。
+definition: Arch Impact 是在 current Semantic Model 上发现指定 Element 影响范围的只读查询。它分别呈现层级上下文、有界的类型化关系和直接引用位置，供后续按标识读取与判断；不展开正文或实施证据。
 ---
 
 ## Contract
@@ -27,7 +27,7 @@ definition: Arch Impact 是在 current Semantic Model 上发现指定 Element �
 
 指定 `--paths` 时 SHALL 为每个 focus Element 到每个 related Element 返回一条 canonical shortest path，每项 `{focus, related, steps}`，每个 step 包含 canonical `source`、`kind`、`target` 与相对 `traversal` direction。多个等长 shortest paths SHALL 按各 step 的 `source`、`kind`、`target` 字典序选择一条，并保留范围内全部关系的原方向。文本中的边与路径 SHALL 按真实方向书写：顺向为 `source --kind--> target`，沿 incoming 遍历时写作 `target <--kind-- source`，不得把遍历方向画成关系方向。
 
-默认与 JSON 从相同结果投影，集合按稳定身份确定性排序；文本以 `containment`、`relationships`、`referenced by` 三个标题分块，每块标题注明口径。执行诊断进入顶层 `diagnostics`。任何投影均不含完整 Element 或 Definition、Contract、Section 的正文，也不含 contracts、contractCount 或 contractBytes。
+默认与 JSON 从相同结果投影，集合按稳定标识确定性排序；文本以 `containment`、`relationships`、`referenced by` 三个标题分块，每块标题注明口径。执行诊断进入顶层 `diagnostics`。任何投影均不含完整 Element 或 Definition、Contract、Section 的正文，也不含 contracts、contractCount 或 contractBytes。
 
 ### Section: Edge Cases and Exception Handling
 

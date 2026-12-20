@@ -11,17 +11,17 @@ definition: Reviewer Protocol 是独立审查从取得委派到交付原始评�
 
 ### Section: Reviewer 角色与硬约束
 
-`xirang-reviewer` SHALL 以实际受审提交为准独立调查，只向 Exchange 写自己的评价和工作资料。角色可以使用主 Agent 可用的工具，包括用户提供的检索工具。履职所需的调查可以追踪相关依赖与上下文，采取行动时遵守受托角色和授权。项目角色规则不重定义保证的适用范围。
+`xirang-reviewer` SHALL 以实际受审提交为准独立调查，只向 Exchange 写自己的评价和工作资料。角色可以使用 Agent 可用的工具，包括用户提供的检索工具。履职所需的调查可以追踪相关依赖与上下文，采取行动时遵守委派指定的角色和授权。项目角色规则不重定义保证的适用范围。
 
 ### Section: Reviewer 输入合约
 
-生成的角色描述 SHALL 列出必要输入原始项目根、Change 名与 `assignmentId`，并指明主 Agent 按需提供 Reviewer 所需的补充背景。Reviewer 以 `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` 取得 Review Context，进入所指的实际检出。上下文确定审查类型与对象、基线、受审提交、整体评价职责、相关意见、仓库外证据、已知缺口与交付位置。
+生成的角色描述 SHALL 列出必要输入原始项目根、Change 名与 `assignmentId`，并指明 Agent 按需提供 Reviewer 所需的补充背景。Reviewer 以 `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` 取得 Review Context，进入所指的实际检出。上下文确定审查类型与对象、基线、受审提交、整体评价职责、相关意见、仓库外证据、已知缺口与交付位置。
 
-整体审查依据指定的改进目标或整个 Change；单独受托整体评价时，对照上下文引用的分组及相关复审意见，核实各自受审以来的变化和当前提交的集成结果。提前局部审查面向所选已完成目标。复审定位指定的修正或优化改动，重读此前评价所审提交到受审 HEAD 的差异，以当前提交内容判断。检查失败、所需对象缺失或有歧义、发现 HEAD 改变时，向主 Agent 报告原因并停止该次交付。提交在导入时由 CLI 复核。
+整体审查依据指定的改进目标或整个 Change；单独接受整体评价委派时，对照上下文引用的分组及相关复审意见，核实各自受审以来的变化和当前提交的集成结果。提前局部审查面向所选已完成目标。复审定位指定的修正或优化改动，重读此前评价所审提交到受审 HEAD 的差异，以当前提交内容判断。检查失败、所需对象缺失或有歧义、发现 HEAD 改变时，向 Agent 报告原因并停止该次交付。提交在导入时由 CLI 复核。
 
 ### Section: 6 步验证协议
 
-Reviewer SHALL 对受托范围的每项承诺执行 Locate → Read → Analyze → Cite → Judge → Explain。以 `git diff <baseCommit> HEAD --name-only`、语义关系、仓库检索和 Section 用语定位实际实现与测试，追踪相关调用方及依赖，包括未修改的文件。在作出肯定或否定判断前读取判断所需的材料。
+Reviewer SHALL 对委派范围的每项承诺执行 Locate → Read → Analyze → Cite → Judge → Explain。以 `git diff <baseCommit> HEAD --name-only`、语义关系、仓库检索和 Section 用语定位实际实现与测试，追踪相关调用方及依赖，包括未修改的文件。在作出肯定或否定判断前读取判断所需的材料。
 
 发现须引用相关要求或范围边界：计划注明制品及条目，模型注明对象 identity 及适用的 Section 标题。影响结论的多种读法须引用原文并解释各自后果。实现依据引用最终提交中的路径与行范围。缺失性判断给出检索命令与空结果。只报告实际检查的范围，差异片段和任务勾选本身不能证明行为。
 
@@ -32,10 +32,10 @@ Reviewer SHALL 对受托范围的每项承诺执行 Locate → Read → Analyze 
 有效审查 SHALL 在 Review Context 指定的交付位置写入一个符合生成 schema 的 `opinion.json` 对象，按本次职责选择内容：
 
 - 整体或提前局部审查的目标评价写入 `targets`，每项注明 `target`，给出 `completeness`、`correctness`、`coherence`、`risk`、`evidence` 五项自然语言评价，按需补充 `notes`，以简短的 `recommendation` 收尾。
-- 受托整体评价时写入 `overall`，在 `conclusion` 中说明集成效果、跨目标冲突或遗漏、端到端结果能否解决原始问题、整体风险和重要证据缺口，给出综合 `recommendation`。一人一次整体审查同时交付目标与整体评价。分组后的单独整体委派只交付 `overall`。
+- 接受整体评价委派时写入 `overall`，在 `conclusion` 中说明集成效果、跨目标冲突或遗漏、端到端结果能否解决原始问题、整体风险和重要证据缺口，给出综合 `recommendation`。一人一次整体审查同时交付目标与整体评价。分组后的单独整体委派只交付 `overall`。
 - `reviewKind` 为 `follow-up` 的复审写入 `followUp`，以 `subject` 说明对象，`conclusion` 说明问题是否解决、是否产生新问题或回归、原结论的适用性和证据充分性，`recommendation` 给出建议。
 
-以评价正文表达发现、依据、是否适合交付及理由。受审提交由 CLI 绑定。向主 Agent 返回交付路径和简短摘要，突出总体判断、值得关注的发现、相关目标和建议。
+以评价正文表达发现、依据、是否适合交付及理由。受审提交由 CLI 绑定。向 Agent 返回交付路径和简短摘要，突出总体判断、值得关注的发现、相关目标和建议。
 
 ### Section: 跨工具 skill 路径兼容
 
@@ -48,15 +48,15 @@ Reviewer SHALL 对受托范围的每项承诺执行 Locate → Read → Analyze 
 
 ### Section: 依据目标级任务与实际变更审查
 
-Reviewer SHALL 先读完整 Change Plan，再按 `model/expected.md` 读取索引和受托目标语义。只有索引无条目才表示没有 Delta。依据 [Verification 与 Validation 指导](element:agent-prompt-guidance) 独立识别当前提交须兑现与保留的内容，判定证据是否表明实现满足适用要求并落实用户意图，不重复 CLI 已完成的结构检查。
+Reviewer SHALL 先读完整 Change Plan，再按 `model/expected.md` 读取索引和委派范围内的目标语义。只有索引无条目才表示没有 Delta。依据 [Verification 与 Validation 指导](element:agent-prompt-guidance) 独立识别当前提交须兑现与保留的内容，判定证据是否表明实现满足适用要求并落实用户意图，不重复 CLI 已完成的结构检查。
 
-按 Review Context 区分全部改进及整体、提案中的指定组、组后独立整体、已完成的指定实施目标和复审对象。分组名称在提案中缺失或含混时向主 Agent 报告，不能猜测或交付意见。检查未跳过的实施目标和修正；不以跳过项的历史依据重新发起检查。报告范围外的行为变化及所有适用承诺的偏差，区分修改 Change 的建议与按当前要求得出的发现。文件没有预列本身不构成越界。
+按 Review Context 区分全部改进及整体、提案中的指定组、组后独立整体、已完成的指定实施目标和复审对象。分组名称在提案中缺失或含混时向 Agent 报告，不能猜测或交付意见。检查未跳过的实施目标和修正；不以跳过项的历史依据重新发起检查。报告范围外的行为变化及所有适用承诺的偏差，区分修改 Change 的建议与按当前要求得出的发现。文件没有预列本身不构成越界。
 
 职责全部或部分移出原位置时读取 `.xirang/references/implementation/code-retirement.md`，检查旧入口、专用实现和回退路径是否仍在生效，以及数据处置是否超过授权。即使旧位置不在 diff 中或外部行为保持不变也适用。影响目标行为的残留报告其实际影响；纯实现质量机会交 OPT 评估。
 
 ### Section: 改进目标的五维评价
 
-每个受托评价的目标 SHALL 由同一位 Reviewer 完整评价。评价围绕实际目标组织，五个维度分别回答：
+每个分配给 Reviewer 评价的目标 SHALL 由同一位 Reviewer 完整评价。评价围绕实际目标组织，五个维度分别回答：
 
 | 维度 | 判断内容 |
 | --- | --- |
@@ -94,15 +94,15 @@ Candidate 页面按所选模型导出，Change 页面与深链恢复后的页面
 
 #### 已勾选的目标缺少关键依据
 
-G1 已勾选，主 Agent 声明已经完成，但没有证据表明相应改进能取得预期结果。Reviewer 报告对应目标与证据缺口，不据此声称已验证或已证实违约。
+G1 已勾选，Agent 声明已经完成，但没有证据表明相应改进能取得预期结果。Reviewer 报告对应目标与证据缺口，不据此声称已验证或已证实违约。
 
 #### 判断范围有多种读法
 
 设计决定 D5 写“独立检出才可复现这组目标的自查依据”，未说明是否包含仓库本地 Git 属性覆盖。自查实际读取的已跟踪与未跟踪文件在独立检出中均可用，本地 Git 属性覆盖却无法还原。Reviewer 引用 D5，说明按文件范围成立、若包含本地属性则不成立，交回范围疑问。
 
-#### 受托对象不清
+#### 委派对象不清
 
-复审上下文只写“修正导出问题”，同一提交有两个可分别指代的修正，无法确定受托对象。Reviewer 向主 Agent 指出歧义，不写 opinion 文件。
+复审上下文只写“修正导出问题”，同一提交有两个可分别指代的修正，无法确定委派对象。Reviewer 向 Agent 指出歧义，不写 opinion 文件。
 
 #### 区分文件范围和行为范围
 
@@ -116,6 +116,6 @@ G1 已勾选，主 Agent 声明已经完成，但没有证据表明相应改进�
 
 同一保存机制在失败时覆盖原文件，并且在取得授权前就已写入。两项偏差均有证据时合为一项发现，分别指出受影响的保证；核实成功路径成立而中断时的行为未查时，分别说明。
 
-#### 无法定位受托改进
+#### 无法定位委派范围内的改进
 
 分组指定“统一检测”，提案中该名称可指两个不同目标。Reviewer 指明问题并交回委派，不能自行改按 G1 评价。

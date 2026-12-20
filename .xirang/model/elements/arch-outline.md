@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: arch-outline
-kind: capability-specification
+kind: capability
 parent: deterministic-operations
 title: Arch Outline
 definition: Arch Outline 定义 `xirang arch outline` 的确定性模型结构总览能力：它为 Agent 的整体语义认知与遗忘恢复投影全部 Element identities 和 hierarchy、全部 persisted Relationships 及完整 Metamodel Kinds，并只在配置深度内携带完整 Element Definition；它不返回 Element Contracts、实现证据或 Agent 判断，也不维护跨调用状态。
@@ -27,15 +27,13 @@ Definition projection SHALL 使用有效 architecture.outline.definitionDepth，
 
 文本与 markdown 以 `- <identity> [<kind>] "<title>"` 逐层缩进呈现树；已加载的 definition 作为缩进块紧随节点，多行内容保持在块内，不破坏树结构；未加载时注明原因（如所在深度超过加载深度）。Relationships 一行一条 `source --kind--> target`；Metamodel 按 Kind 分块列出字段与正文，不内嵌 JSON。
 
---format SHALL 支持 text 与 markdown，默认为 text；JSON 只由 `--json` 请求，`--format json` 按非法取值拒绝。三种呈现从同一 canonical result 生成。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的身份及排序语义一致。
+--format SHALL 支持 text 与 markdown，默认为 text；JSON 只由 `--json` 请求，`--format json` 按非法取值拒绝。三种呈现从同一 canonical result 生成。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的标识及排序语义一致。
 
 ### Section: Edge Cases and Exception Handling
 
 非法 --definition-depth（负数或非整数）SHALL 非零退出并说明合法值，不静默替换为默认。配置字段非法时按项目配置普通读取规则告警并回退 2。已初始化且无语义内容时 SHALL 成功返回空层级与零计数，并以 info 诊断 `MODEL_EMPTY` 说明模型为空；无工作区、来源不安全、不可读或内容无效时 SHALL 非零退出并报告实际错误。depth 0 是合法值，仅加载 Project Root Definition，全部 descendants 仍可发现，其他展开按各自选项返回。
 
 ### Section: Key Examples
-
-以下 Acceptance Cases SHALL 验证本 Contract 的机制、边界及可观察结果。
 
 #### 默认完整导航
 

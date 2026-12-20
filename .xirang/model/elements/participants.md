@@ -16,7 +16,7 @@ Participants SHALL 由用户与 Agents 组成。
 - **识别协作主体**
 
   - Realization 分配授权或执行职责
-  - 职责归属于用户或适用 Agent
+  - 职责由用户、Agent 或 Subagent 按各自的授权与分工承担
 
 ### Section: 用户保留意图与关键授权
 

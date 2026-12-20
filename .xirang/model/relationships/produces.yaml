@@ -1,16 +1,16 @@
 relationships:
-  - source: change-closure
+  - source: archive
     kind: produces
     target: semantic-model
   - source: change-formation
     kind: produces
     target: change
-  - source: design-record
+  - source: decision-record-mechanism
     kind: produces
-    target: confirmed-design-record
+    target: decision-record
   - source: deterministic-operations
     kind: produces
-    target: confirmed-design-record
+    target: decision-record
   - source: semantic-model-build
     kind: produces
     target: semantic-model

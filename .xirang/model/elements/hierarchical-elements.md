@@ -31,7 +31,7 @@ definition: 从 Project Root 开始、按项目需要逐层精化的项目抽象
 - **理解一个 Element**
 
   - Agent 读取一个 Element
-  - Agent 联合其 Declaration 与 Contract 判断结构身份和规范行为
+  - Agent 联合其 Declaration 与 Contract 判断结构标识和规范行为
 
 ### Section: Containment 表达抽象精化
 

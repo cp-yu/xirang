@@ -1,7 +1,7 @@
 ---
 entity: element-declaration
 identity: expected-command
-kind: capability-specification
+kind: capability
 parent: deterministic-operations
 title: Expected Command
 definition: Expected Command 定义 `xirang expected` 对活动 Change 的 Expected Semantic Model 的只读投影：默认只输出改动索引，按显式 identity 或显式 `--all` 输出期望状态内容，并以相对当前模型的 diff 呈现改动部分；它不写入项目文件、不修改模型或 Change、不持久化投影，也不替代 `check` 的校验。
@@ -21,7 +21,7 @@ definition: Expected Command 定义 `xirang expected` 对活动 Change 的 Expec
 
 - 首行为操作标记、entity 与 identity
 - Element 另起一行写 `declaration:` 及被改动的 Declaration 字段名，声明未变时写 `unchanged`；再逐行列出被改动 Section 的标记与标题
-- Relationship 写作 `source --kind--> target` 及操作标记；Relationship 的身份即其全部内容，索引中已完整
+- Relationship 写作 `source --kind--> target` 及操作标记；Relationship 的标识即其全部内容，索引中已完整
 
 JSON 的 `data` 为 `{change, counts, objects}`。每个对象含 `entity`、`identity`、`operation`，Element 另含 `change: {declaration: [字段名], sections: [{title, operation}]}`，Element Kind 另含 `change: {fields: [字段名]}`；Relationship 对象为 `{entity: "relationship", operation, source, kind, target}`。Element 只改 Section 时 `operation` 为 `MODIFIED` 且 `change.declaration` 为空列表；`MODIFIED` 对象的 `change` SHALL 不为空。索引 SHALL 给出对象级计数：JSON 的 `counts` 为 `{objects, ADDED, MODIFIED, REMOVED}`，文本在图例后一行写 `counts: objects=<n> ADDED=<n> MODIFIED=<n> REMOVED=<n>`；有无改动以对象列表是否为空判断。Delta 为空（包括只有 `.delta-noop` 标记）时，文本输出全零计数与 `No change entries.`，JSON 的 `data.objects` 为空数组且计数均为 0，均以零退出。
 
