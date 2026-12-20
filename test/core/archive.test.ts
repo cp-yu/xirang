@@ -111,7 +111,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(path.join(dir, 'proposal.md'), 'Example');
     const claim = vi.spyOn(fs, 'mkdtemp');
     const mkdir = vi.spyOn(fs, 'mkdir');
-    await expect(archiveCommand.execute('demo', { yes: true })).rejects.toThrow(/Git checkout query failed/);
+    await expect(archiveCommand.execute('demo', { yes: true })).rejects.toMatchObject({ code: 'GIT_QUERY_FAILED' });
     expect(claim).not.toHaveBeenCalled();
     expect(mkdir).not.toHaveBeenCalled();
   });

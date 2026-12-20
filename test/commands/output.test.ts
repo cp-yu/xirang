@@ -183,7 +183,7 @@ it('isolates argument failures, valid empty queries and text output across invoc
   expect(empty).toMatchObject({ exitCode: 0, stderr: '' });
   expect(JSON.parse(empty.stdout)).toEqual({ success: true, data: { changes: [] } });
   const text = await runCLI(['list'], { cwd: root });
-  expect(text.stdout).toContain('No active changes');
+  expect(text.stdout).toContain('There are no active Changes');
   for (const args of [['arch', 'query', '--', '--json']]) {
     const result = await runCLI(args, { cwd: root });
     expect(result.exitCode).toBe(1);
