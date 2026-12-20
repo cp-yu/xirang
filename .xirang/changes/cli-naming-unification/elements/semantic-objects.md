@@ -1,0 +1,25 @@
+---
+entity: element-declaration
+identity: semantic-objects
+kind: perspective
+parent: project.root
+title: 语义对象
+definition: 语义对象是从项目规范语义构成角度组织 Semantic Model 与 Change 的 Perspective。它独立建模以将项目应该是什么及应该如何变化，与负责落实这些意图的 Realization 区分开；包含 Semantic Model 与 Change，不包含落实过程、参与者或交互界面。
+---
+
+## MODIFIED Sections
+
+### Section: 语义对象维度组织
+
+semantic-objects SHALL 从语义角度组织 Semantic Model 与 Change：Semantic Model 表达项目当前状态下的结构化语义，Change 表达一次项目演进的意图、方案、落实安排及其对模型的影响。两个维度在自身层级完整描述，跨维度语义覆盖是允许的。
+
+- **语义对象容纳模型与变更**
+
+  - 浏览 semantic-objects 的 descendants
+  - 同时呈现 Semantic Model 的组成（Metamodel、Hierarchical Elements、Relationships）与 Change 的组成（Semantic Delta、Change Plan）
+
+- **维度独立演进**
+
+  - Change Plan 明确改进，Semantic Delta 表达相应的模型变化，可为空
+  - Semantic Model 与 Change 各自作为独立语义对象演进
+  - 语义对象的组织不引入新的规范性语义

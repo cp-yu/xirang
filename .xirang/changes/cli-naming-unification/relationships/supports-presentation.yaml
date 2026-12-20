@@ -1,0 +1,13 @@
+relationships:
+  - operation: REMOVED
+    source: cli
+    kind: supports-presentation
+    target: text-presentation
+  - operation: REMOVED
+    source: neovim
+    kind: supports-presentation
+    target: text-presentation
+  - operation: REMOVED
+    source: web
+    kind: supports-presentation
+    target: visual-presentation
