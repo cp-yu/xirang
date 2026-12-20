@@ -149,7 +149,7 @@ describe('semantic partitions', () => {
       await fs.rename(path.join(root, '.xirang', 'model', partition), path.join(backup, partition));
     }
     await fs.writeFile(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL), `${JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       state: 'prepared',
       semanticModelFingerprint: fingerprint,
       targetFingerprint: fingerprint,

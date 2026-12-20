@@ -173,7 +173,7 @@ describe('校验记录结构与上下文', () => {
       { code: 'ELEMENT_KIND_UNKNOWN', identity: 'a', field: 'kind' },
       { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'a', field: 'parent' },
       { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'b', field: 'parent' },
-      { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'z', field: 'parent' },
+      { code: 'ELEMENT_PARENT_MISSING', identity: 'z', field: 'parent' },
       { code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', relationship: { source: 'c', kind: 'depends-on', target: 'nowhere' }, field: 'target' },
       { code: 'RELATIONSHIP_KIND_UNKNOWN', relationship: { source: 'c', kind: 'ghost-rel', target: 'y' }, field: 'kind' },
       { code: 'ELEMENT_KIND_UNKNOWN', identity: 'module', field: 'parents' },
@@ -201,7 +201,7 @@ describe('校验记录结构与上下文', () => {
     ];
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(second, model)).toEqual([
-      { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Element Kind `capability` does not allow a Project Root.', identity: 'n', field: 'parent' },
+      { code: 'ELEMENT_PARENT_MISSING', message: 'Element Kind `capability` does not allow a Project Root.', identity: 'n', field: 'parent' },
     ]);
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(structure(), model)).toEqual([]);

@@ -463,8 +463,8 @@ context: Valid context here
 
         expect(readProjectConfig(tempDir)).toMatchObject({ context: 'Valid context here' });
         expect(readProjectConfig(tempDir)).not.toHaveProperty('schema');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('expected `semantic-model`.'));
-        expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('custom-schema'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Unsupported schema value `custom-schema` for configuration field `schema`; expected one of `semantic-model`.'));
+        expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('Valid context here'));
       });
 
       it('should return partial config when context is invalid', () => {
@@ -798,8 +798,8 @@ context: |
 
         expect(readProjectConfig(tempDir)).toMatchObject({ context: 'from yml' });
         expect(readProjectConfig(tempDir)).not.toHaveProperty('schema');
-        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('expected `semantic-model`.'));
-        expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('bootstrap'));
+        expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Unsupported schema value `bootstrap` for configuration field `schema`; expected one of `semantic-model`.'));
+        expect(consoleWarnSpy).not.toHaveBeenCalledWith(expect.stringContaining('from yml'));
       });
 
       it('should return null when neither .yaml nor .yml exist', () => {

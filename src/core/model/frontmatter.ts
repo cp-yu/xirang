@@ -19,13 +19,8 @@ export function frontmatterKeys(entity: EntityType): readonly string[] {
   return KEY_ORDER[entity];
 }
 
-export function supportsUserMetadata(entity: EntityType): boolean {
-  return entity === 'element-declaration' || entity === 'element-kind';
-}
-
 /** Storage only: carry values from the validated source of this same unit, never from its semantic target. */
 export function preserveUserMetadata(entity: EntityType, original: string, rendered: string): string {
-  if (!supportsUserMetadata(entity)) return rendered;
   const lines = normalizeLineEndings(original).split('\n');
   const { closing } = frontmatterDelimiters(lines);
   // Keep typed nodes and aliases, not a JS object reconstructed from their values.

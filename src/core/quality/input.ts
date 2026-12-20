@@ -24,14 +24,16 @@ export function parseId(raw: string | undefined): number {
   return Number(raw);
 }
 
-export function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
+type DiscriminatorValues = Readonly<Record<string, readonly string[]>>;
+
+export function parse<T extends z.ZodType>(schema: T, value: unknown, discriminators?: DiscriminatorValues): z.output<T> {
   const result = schema.safeParse(value);
   if (result.success) return result.data as z.output<T>;
-  const diagnostics = result.error.issues.flatMap(issue => payloadDiagnostics(issue, value));
+  const diagnostics = result.error.issues.flatMap(issue => payloadDiagnostics(issue, value, discriminators));
   throw new QualityEngineError('INPUT_INVALID', diagnostics.map(d => `${d.path}: ${d.message}`).join('; '), diagnostics);
 }
 
-function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityDiagnostic[] {
+function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown, discriminators?: DiscriminatorValues): QualityDiagnostic[] {
   const location = issue.path.join('.');
   const source = issue.path.reduce<unknown>((value, key) =>
     value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined, payload);
@@ -40,17 +42,20 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   if (issue.code === 'unrecognized_keys') return issue.keys.map(key => ({
     ...details, path: location ? `${location}.${key}` : key, scope: { kind: 'input', ref: location ? `${location}.${key}` : key }, message: `Unknown field ${cliLiteral(key)}.`, expected: 'no unknown field', actual: 'present', suggestion: `Remove the ${cliLiteral(key)} field.`,
   }));
+  const allowed = issue.code === 'invalid_value' ? issue.values
+    : issue.code === 'invalid_union' && issue.discriminator ? discriminators?.[location] : undefined;
   const expected = issue.code === 'invalid_type' ? issue.expected
-    : issue.code === 'invalid_value' ? issue.values.map(value => JSON.stringify(value)).join(' or ')
+    : allowed ? allowed.map(value => JSON.stringify(value)).join(' or ')
     : issue.code === 'too_small' ? `${issue.origin} with at least ${issue.minimum} ${issue.origin === 'array' ? 'entries' : 'characters'}`
     : 'a value matching the command payload schema';
-  const actual = issue.code === 'invalid_value' && typeof source === 'string' ? JSON.stringify(source.slice(0, 100))
+  const actual = allowed && typeof source === 'string' ? JSON.stringify(source.slice(0, 100))
     : issue.code === 'too_small' && (typeof source === 'string' || Array.isArray(source)) ? `${type} of length ${typeof source === 'string' ? source.trim().length : source.length}`
     : type;
   const target = location ? `field ${cliLiteral(location)}` : 'the payload';
-  if (issue.code === 'invalid_value') {
-    const values = issue.values.map(value => cliLiteral(String(value))).join(', ');
-    return [{ ...details, message: `Invalid value for ${target}; expected one of ${values}.`, expected, actual,
+  if (allowed) {
+    const values = allowed.map(value => cliLiteral(String(value))).join(', ');
+    const supplied = typeof source === 'string' ? ` ${cliLiteral(source.slice(0, 100))}` : '';
+    return [{ ...details, message: `Invalid value${supplied} for ${target}; expected one of ${values}.`, expected, actual,
       suggestion: `Supply a supported value for ${target}.` }];
   }
   const reason = issue.message.replace(/\.$/, '');

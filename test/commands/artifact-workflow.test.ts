@@ -527,7 +527,7 @@ change: ${name}
       expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'ready' }, workflow: 'semantic-model' });
       expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({
         code: 'CONFIG_VALUE_INVALID', level: 'warning', scope: expect.objectContaining({ ref: 'schema' }),
-        message: expect.stringContaining('Unsupported schema; expected `semantic-model`.'),
+        message: 'Unsupported schema value `bootstrap` for configuration field `schema`; expected one of `semantic-model`.',
       });
       expect(result.stderr).not.toContain('bootstrap');
     });

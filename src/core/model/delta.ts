@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
-import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, supportsUserMetadata, type YamlWarningSink } from './frontmatter.js';
+import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
   malformedSectionHeader,
   omittedUnitOwner,
@@ -218,7 +218,7 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
 
 function parseFrontmatterEntry(file: string, split: DeltaHeader, entity: EntityType | undefined, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
   const identity = split.data.identity;
-  if (entity && !supportsUserMetadata(entity) && split.data.operation !== 'REMOVED') {
+  if (entity === 'relationship-kind' && split.data.operation !== 'REMOVED') {
     const fields = frontmatterKeys(entity);
     const unknown = Object.keys(split.data).filter(key => key !== 'entity' && key !== 'operation' && !fields.includes(key))
       .map(key => diagnosticKey(split.data, key));

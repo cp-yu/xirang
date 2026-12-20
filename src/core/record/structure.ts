@@ -263,7 +263,7 @@ export function validateRecordStructure(structure: RecordStructure, model: Seman
     }
     if (item.parent === null) {
       const kind = elementKinds.get((elements.get(item.identity as string)?.kind ?? '') as string);
-      if (kind && kind.root !== true) report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Element Kind ${cliLiteral(String(kind.identity))} does not allow a Project Root.`);
+      if (kind && kind.root !== true) report('elements', item, 'ELEMENT_PARENT_MISSING', 'parent', `Element Kind ${cliLiteral(String(kind.identity))} does not allow a Project Root.`);
     } else if (item.parent !== undefined && !elements.has(item.parent as string)) {
       report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Parent Element ${cliLiteral(String(item.parent))} is not in the current Semantic Model or Decision Record.`);
     }

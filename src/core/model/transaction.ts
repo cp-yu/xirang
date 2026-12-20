@@ -1,4 +1,5 @@
 import { cliLiteral } from '../../utils/cli-text.js';
+import { CliError } from '../../utils/diagnostic-registry.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -53,8 +54,11 @@ export interface SemanticDirectoryTransactionOptions {
   postWrite?: () => Promise<void>;
 }
 
+// Version 2 only replaces the three current Semantic Model partitions.
+const SEMANTIC_DIRECTORY_JOURNAL_VERSION = 2;
+
 interface SemanticDirectoryTransactionJournal {
-  schemaVersion: 1;
+  schemaVersion: typeof SEMANTIC_DIRECTORY_JOURNAL_VERSION;
   state: 'prepared' | 'committed';
   semanticModelFingerprint: string;
   targetFingerprint: string;
@@ -100,16 +104,27 @@ async function removeEmptyDirectory(directory: string, rmdir = fs.rmdir): Promis
   });
 }
 
+export async function readSemanticDirectoryJournal(stagingRoot: string): Promise<SemanticDirectoryTransactionJournal | null> {
+  const file = path.join(stagingRoot, SEMANTIC_DIRECTORY_JOURNAL);
+  if (!await pathExists(file)) return null;
+  const journal = JSON.parse(await fs.readFile(file, 'utf8')) as SemanticDirectoryTransactionJournal | null;
+  const version = journal?.schemaVersion;
+  if (!journal || version !== SEMANTIC_DIRECTORY_JOURNAL_VERSION) {
+    const detail = typeof version === 'number' ? `version ${cliLiteral(String(version))} is unsupported` : 'its version is missing or invalid';
+    throw new CliError('MODEL_TRANSACTION_VERSION_UNSUPPORTED', `Cannot recover the Semantic Model transaction in ${cliLiteral(file)} because ${detail}.`);
+  }
+  if (journal.state !== 'prepared' && journal.state !== 'committed') {
+    throw new Error(`Invalid Semantic Model transaction journal at ${cliLiteral(file)}.`);
+  }
+  return journal;
+}
+
 export async function recoverSemanticDirectoryTransaction(
   projectRoot: string,
   stagingRoot: string,
 ): Promise<'committed' | 'rolled-back'> {
-  const journal = JSON.parse(
-    await fs.readFile(path.join(stagingRoot, SEMANTIC_DIRECTORY_JOURNAL), 'utf8'),
-  ) as SemanticDirectoryTransactionJournal;
-  if (journal.schemaVersion !== 1 || !['prepared', 'committed'].includes(journal.state)) {
-    throw new Error(`Invalid semantic transaction journal: ${stagingRoot}`);
-  }
+  const journal = await readSemanticDirectoryJournal(stagingRoot);
+  if (!journal) throw new Error(`Missing Semantic Model transaction journal in ${cliLiteral(stagingRoot)}.`);
   if (journal.state === 'committed') return 'committed';
 
   const currentModelRoot = modelRoot(projectRoot);
@@ -192,7 +207,7 @@ export async function applySemanticDirectoryTransaction(
   const targetFingerprints: Record<string, string> = {};
   for (const name of names) targetFingerprints[name] = await semanticSubtreeFingerprint(stagingRoot, name);
   const journal: SemanticDirectoryTransactionJournal = {
-    schemaVersion: 1,
+    schemaVersion: SEMANTIC_DIRECTORY_JOURNAL_VERSION,
     state: 'prepared',
     semanticModelFingerprint,
     targetFingerprint,

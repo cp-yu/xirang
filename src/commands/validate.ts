@@ -141,7 +141,7 @@ export class ValidateCommand {
     const discoveryIssues = contractDiscoveryIssues(base);
     // Discovering some selectable items does not make the collection complete.
     if (discoveryIssues.length) {
-      if (items.length && !opts.json) reportDiagnostic({ code: 'CHANGE_DISCOVERY_FAILED', level: 'warning', message: 'The Element Contract list is incomplete.', suggestion: 'Select a listed Change or Element Contract to check it.' });
+      if (items.length && !opts.json) reportDiagnostic({ code: 'CONTRACT_DISCOVERY_FAILED', message: 'The Element Contract list is incomplete.' });
       this.reportContractDiscoveryIssues(discoveryIssues, opts.json);
     }
     if (items.length === 0) {
