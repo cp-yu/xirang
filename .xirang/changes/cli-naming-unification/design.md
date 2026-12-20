@@ -28,6 +28,10 @@ Views（Authored View）与 Kind 呈现字段只为画图服务，唯一消费�
 
 - **规则**：按 `docs/cli-conventions.md` 的“领域 + 对象 + 状况”构成，领域用具体对象（Element、Element Kind、Section、Assignment、Baseline、Record、Config 等），不加 `MODEL_`、`QUALITY_` 等大领域前缀。状况词：`MISSING` 表示必需的东西不存在；`UNKNOWN` 表示给出的名字找不到对应对象（原 `NOT_FOUND` 归入）；`INVALID` 表示值违反规则；`MALFORMED` 表示结构无法解析；其余沿用 `UNSUPPORTED`、`MISMATCH`、`CONFLICT`、`DUPLICATE`、`AMBIGUOUS`、`BUSY`、`FAILED`、`UNREADABLE`、`UNSAFE`、`ALREADY_EXISTS`、`REQUIRED` 等。这张状况词表补进 `docs/cli-conventions.md`，作为以后新增错误码的依据。
 - **对照**：165 个改名（其中同义并存的合并，如 `UNDECLARED_ELEMENT_KIND` 与 `UNKNOWN_ELEMENT_KIND` 合为 `ELEMENT_KIND_UNKNOWN`；一码多义的拆分，如 `RECORD_NOT_FOUND` 按用途拆为 `RECORD_UNKNOWN` 与 `WORKSPACE_MISSING`，`INVALID_CONFIG` 拆为 `CONFIG_KEY_UNKNOWN` 与 `CONFIG_VALUE_INVALID`），106 个已符合约定的不变，18 个随 Browser、Views 与呈现字段删除。完整对照见 Decision Record 条目 `error-code-mapping`；Apply 中发现遗漏或用法与说明不符时按同一规则处理。由操作名拼接的码（`${operation}_IDENTITY_MISSING`）改为显式的 `DELTA_ADDED_TARGET_MISSING` 等。
+- **Apply 补充**：实施中按同一规则处理了对照未覆盖或用法不符的码，以此处为准：
+  - `tasks.md` 解析的小写码改为注册码：`malformed-goal` → `GOAL_MALFORMED`、`missing-goal-reference` → `GOAL_REFERENCE_MISSING`、`missing-goal-verification` → `GOAL_VERIFICATION_MISSING`、`missing-goals` → `TASKS_GOALS_MISSING`、`malformed-correction` → `CORRECTION_MALFORMED`、`invalid-disposition` → `TASK_DISPOSITION_INVALID`、`unsupported-task-format` → `TASKS_FORMAT_UNSUPPORTED`、`unknown-goal-contract` → `TASKS_CONTRACT_UNRESOLVED`、`unreferenced-delta-section` → `DELTA_SECTION_UNREFERENCED`、`unreferenced-removed-element` → `DELTA_REMOVED_ELEMENT_UNREFERENCED`；另有 `MISSING_ARTIFACT` → `ARTIFACT_MISSING`。
+  - 一码多义按事实拆分：`INVALID_CHANGE` 按名称非法、Change 不存在、已有 Change 无效分为 `CHANGE_NAME_INVALID`、`CHANGE_UNKNOWN`、`CHANGE_INVALID`；Relationship 端点存在但不满足 Kind 约束用 `RELATIONSHIP_ENDPOINT_INVALID`，端点不存在用 `RELATIONSHIP_ENDPOINT_UNKNOWN`；Decision Record 中 Kind 不允许作为 Project Root（`parent: null`）用 `ELEMENT_PARENT_MISSING`，具名父 Element 查不到用 `ELEMENT_PARENT_UNKNOWN`；全局配置键路径语法无效用 `CONFIG_KEY_INVALID`，语法合法但未登记用 `CONFIG_KEY_UNKNOWN`，`config get` 与 `config set` 一致；交互式选择中 Element Contract 列表不完整用新码 `CONTRACT_DISCOVERY_FAILED`，`CHANGE_DISCOVERY_FAILED` 只用于 Change 发现失败。
+  - 新增 `MODEL_TRANSACTION_VERSION_UNSUPPORTED`：见第 5 节的恢复文件版本。
 - **不改**：来自 `yaml` 库、原样透传的码（`BAD_COLLECTION_TYPE`、`BAD_DIRECTIVE`、`KEY_OVER_1024_CHARS`、`NON_STRING_KEY`、`TAG_RESOLVE_FAILED`）。
 - **范围**：`src/utils/diagnostic-registry.ts` 与全部产生、匹配这些码的代码；测试；写作指导、项目文档与模型中按字面引用的码。不保留旧码别名。
 
@@ -44,7 +48,7 @@ Views（Authored View）与 Kind 呈现字段只为画图服务，唯一消费�
 - Change 的 `.quality.json`：`opt.disposition` 取值 `not_performed` → `not-performed`（`status` 输出已用 `not-performed`）。CLI 只回读活动 Change 的质量记录。
 - `.xirang/history/builds/*/promotion.yaml`：`previousFormalFingerprint` → `previousSemanticModelFingerprint`。CLI 只写不读，旧文件不受影响。
 
-Candidate 提升中断时用于恢复的临时文件 `semantic-transaction.json` 属于内部实现，不算持久格式，字段随内部名称一起改为 `semanticModelFingerprint`、`currentModelRootAbsent`（Apply 时补充）。旧版 CLI 中断留下的恢复文件要先用旧版 CLI 完成恢复，再升级。
+Candidate 提升中断时用于恢复的临时文件 `semantic-transaction.json` 属于内部实现，不算持久格式，字段随内部名称一起改为 `semanticModelFingerprint`、`currentModelRootAbsent`（Apply 时补充）。旧版 CLI 中断留下的恢复文件要先用旧版 CLI 完成恢复，再升级。恢复文件的 `schemaVersion` 升为 2；新 CLI 遇到其他版本时，在任何恢复或清理之前以 `MODEL_TRANSACTION_VERSION_UNSUPPORTED` 停止并原样保留恢复文件、暂存区、备份与历史，不读取旧格式（Review 补充：旧恢复文件按新格式恢复会删掉旧备份中的 `views/`）。
 
 用户项目不提供迁移工具，也不针对旧值给专门诊断：changeset 写明手动把活动 Change `.quality.json` 中的 `"not_performed"` 改为 `"not-performed"`。受影响的只有记录过不执行 Opt 的活动 Change，范围极小，与 `contract-syntax-simplification` 的处理一致。
 
