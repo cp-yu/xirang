@@ -1,6 +1,6 @@
 import { resultData, reportIssue, setExitCode } from '../../utils/output.js';
 import { cliLiteral } from '../../utils/cli-text.js';
-import type { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { formatArchitectureQueryText, queryArchitecture } from './query.js';
 import { validateArchitectureCommand } from './validate.js';
 import { registerPlanRemoveCommand } from './plan-remove.js';
@@ -12,17 +12,10 @@ import {
   outlineArchitecture,
   type ArchitectureOutlineResult,
 } from './outline.js';
-import { snapshotArchitecture } from './snapshot.js';
 import { failureHandled, invalidArgument } from './failure.js';
 
-const OUTPUT_FORMATS = ['text', 'markdown', 'json'];
-
 function outputFormat(options: { json?: boolean; format: string }): string {
-  if (options.json) return 'json';
-  if (!OUTPUT_FORMATS.includes(options.format)) {
-    throw invalidArgument('--format', `Unsupported format ${cliLiteral(options.format)}; expected one of ${OUTPUT_FORMATS.map(cliLiteral).join(', ')}.`);
-  }
-  return options.format;
+  return options.json ? 'json' : options.format;
 }
 
 function printOutline(result: ArchitectureOutlineResult, format: string): void {
@@ -74,7 +67,7 @@ export function registerArchCommand(program: Command): void {
     .option('--definition-depth <n>', 'Include Element definitions to this hierarchy depth.')
     .option('--relationships', 'Include all Relationships.')
     .option('--metamodel', 'Include all Element Kinds and Relationship Kinds.')
-    .option('--format <format>', 'Select `text`, `markdown` or `json`.', 'text')
+    .addOption(new Option('--format <format>', 'Select `text` or `markdown`.').choices(['text', 'markdown']).default('text'))
     .action(failureHandled(async options => {
       const format = outputFormat(options);
       if (options.definitionDepth !== undefined && !/^\d+$/.test(options.definitionDepth)) {
@@ -89,13 +82,6 @@ export function registerArchCommand(program: Command): void {
         metamodel: options.metamodel,
       });
       printOutline(result, format);
-    }));
-  arch.command('snapshot')
-    .description('Show the Element hierarchy with definitions, Relationships and the Metamodel, but not Element Contracts.')
-    .option('--format <format>', 'Select `text`, `markdown` or `json`.', 'text')
-    .action(failureHandled(async options => {
-      const format = outputFormat(options);
-      printOutline(await snapshotArchitecture(process.cwd()), format);
     }));
   arch.command('check')
     .description('Check the current Semantic Model or the Expected Semantic Model of an active Change.')

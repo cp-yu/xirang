@@ -142,11 +142,10 @@ function createProgram(): Command {
   program
     .command('list')
     .description('List active Changes.')
-    .option('--changes', 'List active Changes (the default).')
     .addOption(new Option('--sort <order>', 'Sort by `recent` or `name`.').choices(['recent', 'name']).default('recent'))
     .option('--json', 'Output as JSON.')
     .option('--long', 'Show title, changed objects, Goals and Required Corrections.')
-    .action(async (options?: { changes?: boolean; sort?: 'recent' | 'name'; json?: boolean; long?: boolean }) => {
+    .action(async (options?: { sort?: 'recent' | 'name'; json?: boolean; long?: boolean }) => {
       const listCommand = new ListCommand();
       await listCommand.execute('.', options);
     });
@@ -264,7 +263,6 @@ function outputMode(root: Command, args: string[]) {
   const names: string[] = [];
   let missingValue: string | undefined;
   let json = false;
-  let format: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
     if (token === '--') break;
@@ -287,11 +285,9 @@ function outputMode(root: Command, args: string[]) {
       missingValue ??= flag;
       continue;
     }
-    const value = token.includes('=') ? token.slice(flag.length + 1)
-      : option.required || (option.optional && args[i + 1] && !args[i + 1].startsWith('-')) ? args[++i] : undefined;
-    if (flag === '--format' && ['outline', 'snapshot'].includes(command.name())) format = value;
+    if (!token.includes('=') && (option.required || (option.optional && args[i + 1] && !args[i + 1].startsWith('-')))) i += 1;
   }
-  return { json: json || format === 'json', missingValue, command: names.join(' ') || 'xirang' };
+  return { json, missingValue, command: names.join(' ') || 'xirang' };
 }
 
 // Commander supplies argument diagnostics as English text, including optional suggested spellings.

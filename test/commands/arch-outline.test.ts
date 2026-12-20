@@ -7,7 +7,6 @@ import {
   formatArchitectureOutlineText,
   outlineArchitecture,
 } from '../../src/commands/arch/outline.js';
-import { snapshotArchitecture } from '../../src/commands/arch/snapshot.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { writeProjectModel } from '../helpers/model-fixture.js';
 
@@ -125,9 +124,9 @@ describe('architecture outline', () => {
   });
 
   it('CLI defaults to navigation and supports explicit projection flags', async () => {
-    const navigation = await runCLI(['arch', 'outline', '--format', 'json'], { cwd: root });
+    const navigation = await runCLI(['arch', 'outline', '--json'], { cwd: root });
     const expanded = await runCLI([
-      'arch', 'outline', '--definitions', '--relationships', '--metamodel', '--format', 'json',
+      'arch', 'outline', '--definitions', '--relationships', '--metamodel', '--json',
     ], { cwd: root });
     expect(navigation.exitCode).toBe(0);
     expect(JSON.parse(navigation.stdout).data).not.toHaveProperty('relationships');
@@ -138,17 +137,45 @@ describe('architecture outline', () => {
     expect(JSON.parse(expanded.stdout).data.metamodel.elementKinds).toHaveLength(4);
   });
 
-  it('returns the same data for --format json, --format=json and --json', async () => {
-    const data = [];
-    for (const args of [['--format', 'json'], ['--format=json'], ['--json']]) {
-      const result = await runCLI(['arch', 'outline', ...args], { cwd: root });
-      expect(result.exitCode, result.stderr).toBe(0);
-      const output = JSON.parse(result.stdout);
-      expect(output.data.elements).toHaveLength(5);
-      data.push(output.data);
+  it('fully expands all Definitions, Relationships and Metamodel without including Contracts', async () => {
+    const expected = await outlineArchitecture(root, { definitionDepth: 3, relationships: true, metamodel: true });
+    const cli = await runCLI([
+      'arch', 'outline', '--definitions', '--definition-depth', '3', '--relationships', '--metamodel', '--json',
+    ], { cwd: root });
+
+    expect(cli.exitCode).toBe(0);
+    expect(JSON.parse(cli.stdout).data).toEqual(expected);
+    expect(expected.selection).toEqual({ definitions: { selected: true, depth: 3, loaded: 5 }, relationships: true, metamodel: true });
+    expect(expected.elements.every(element => element.definition?.state === 'loaded')).toBe(true);
+    expect(expected.relationships).toEqual([{ source: 'authorize-payment', kind: 'invokes', target: 'audit-payment' }]);
+    expect(expected.metamodel?.elementKinds).toHaveLength(4);
+    expect(expected.metamodel?.relationshipKinds).toHaveLength(1);
+    expect(JSON.stringify(expected)).not.toContain('Hidden behavior');
+    expect(JSON.stringify(expected)).not.toContain('Hidden acceptanceCase');
+  });
+
+  it('outputs JSON only with --json and rejects retired outline format values and snapshot', async () => {
+    const json = await runCLI(['arch', 'outline', '--json'], { cwd: root });
+    expect(json.exitCode).toBe(0);
+    expect(JSON.parse(json.stdout).data.elements).toHaveLength(5);
+
+    for (const args of [
+      ['--format', 'json'],
+      ['--format=json'],
+      ['--format', 'json', '--json'],
+      ['--format=json', '--json'],
+    ]) {
+      const invalid = await runCLI(['arch', 'outline', ...args], { cwd: root });
+      expect(invalid.exitCode).toBe(1);
+      expect(invalid.stdout + invalid.stderr).toContain('--format');
+      if (args.includes('--json')) {
+        expect(JSON.parse(invalid.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID' }]);
+      }
     }
-    expect(data[0]).toEqual(data[1]);
-    expect(data[0]).toEqual(data[2]);
+
+    const snapshot = await runCLI(['arch', 'snapshot', '--json'], { cwd: root });
+    expect(snapshot.exitCode).toBe(1);
+    expect(JSON.parse(snapshot.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID' }]);
   });
 
   it('projects the complete hierarchy in pre-order without children or Contracts', async () => {
@@ -267,7 +294,7 @@ architecture:
     }
   });
 
-  it('preserves each level of a 20-level refinement chain in outline and snapshot', async () => {
+  it('preserves each level of a 20-level refinement chain in outline', async () => {
     const project = path.join(root, 'chain');
     const ids = Array.from({ length: 20 }, (_, i) => `element-${String(i).padStart(2, '0')}`);
     const chain = ids.map((identity, depth) => ({
@@ -281,12 +308,12 @@ architecture:
       elements: [...chain].reverse(),
     });
     const outline = await outlineArchitecture(project);
-    const snapshot = await snapshotArchitecture(project);
+    const expanded = await outlineArchitecture(project, { definitionDepth: 19, relationships: true, metamodel: true });
     expect(outline.elements).toMatchObject(chain.map((node, depth) => ({ ...node, depth })));
-    expect(snapshot.elements.map(element => element.identity)).toEqual(ids);
+    expect(expanded.elements.map(element => element.identity)).toEqual(ids);
     const rows = (output: string) => output.split('\n').filter(line => line.trimStart().startsWith('- '));
-    expect(rows(formatArchitectureOutlineText(outline))).toEqual(chain.map((node, depth) => `${'  '.repeat(depth)}- ${node.identity} [${node.kind}] "${node.identity}"`));
-    expect(rows(formatArchitectureOutlineMarkdown(snapshot))).toEqual(rows(formatArchitectureOutlineText(snapshot)));
+    expect(rows(formatArchitectureOutlineText(expanded))).toEqual(chain.map((node, depth) => `${'  '.repeat(depth)}- ${node.identity} [${node.kind}] "${node.identity}"`));
+    expect(rows(formatArchitectureOutlineMarkdown(expanded))).toEqual(rows(formatArchitectureOutlineText(expanded)));
   });
 
   it('rejects invalid definition depths as ARGUMENT_INVALID', async () => {
@@ -304,7 +331,7 @@ architecture:
     const empty = path.join(root, 'empty');
     await fs.mkdir(path.join(empty, '.xirang', 'model'), { recursive: true });
     await fs.writeFile(path.join(empty, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
-    for (const command of ['outline', 'snapshot']) {
+    for (const command of ['outline']) {
       const cli = await runCLI(['arch', command, '--json'], { cwd: empty });
       const output = JSON.parse(cli.stdout);
       expect(cli.exitCode).toBe(0);

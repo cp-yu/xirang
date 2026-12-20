@@ -223,7 +223,7 @@ describe('arch commands', () => {
       expect(result, result.stdout).toMatchObject({ exitCode: 0, stderr: '' });
       expect(JSON.parse(result.stdout)).not.toHaveProperty('diagnostics');
     }
-    const outline = await runCLI(['arch', 'outline', '--metamodel', '--format', 'json'], { cwd: root });
+    const outline = await runCLI(['arch', 'outline', '--metamodel', '--json'], { cwd: root });
     expect(outline.exitCode, outline.stderr).toBe(0);
     const { metamodel } = JSON.parse(outline.stdout).data;
     expect(metamodel.elementKinds.find((kind: { identity: string }) => kind.identity === 'operation'))
@@ -296,7 +296,7 @@ describe('arch commands', () => {
   it('runs arch outline in all formats and rejects invalid definition depths', async () => {
     const text = await runCLI(['arch', 'outline'], { cwd: root });
     const markdown = await runCLI(['arch', 'outline', '--format', 'markdown'], { cwd: root });
-    const json = await runCLI(['arch', 'outline', '--format', 'json'], { cwd: root });
+    const json = await runCLI(['arch', 'outline', '--json'], { cwd: root });
 
     expect(text.exitCode).toBe(0);
     expect(text.stdout).toContain('- project.root [semanticProject] "Project"');
@@ -313,14 +313,12 @@ describe('arch commands', () => {
     }
   });
 
-  it('fails arch snapshot with non-zero exit when the model is missing and creates no files', async () => {
+  it('rejects the retired arch snapshot command and creates no files', async () => {
     const empty = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-arch-snapshot-missing-'));
     try {
       const result = await runCLI(['arch', 'snapshot', '--json'], { cwd: empty });
       expect(result.exitCode).toBe(1);
-      const { data, diagnostics } = JSON.parse(result.stdout);
-      expect(data).toBeUndefined();
-      expect(diagnostics).toMatchObject([{ code: 'PROJECT_DIRECTORY_MISSING' }]);
+      expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID' }]);
       const files = await fs.readdir(empty, { recursive: true });
       expect(files).toEqual([]);
     } finally {
