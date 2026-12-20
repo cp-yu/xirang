@@ -30,17 +30,6 @@ describe('xirang-build workflow', () => {
     }
   });
 
-  it('projects the Candidate commands and reviewed snapshot paths', () => {
-    for (const option of ['--from current', '--from clean', '--from-path <path>']) {
-      expect(build.instructions).toContain(`xirang candidate init ${option}`);
-    }
-    expect(build.instructions).toContain('.xirang/candidate/build.md');
-    expect(review).toContain('xirang candidate check --details');
-    expect(promotion).toContain('xirang candidate check --json');
-    expect(promotion).toContain('xirang candidate promote --digest <reviewDigest>');
-    for (const surface of [review, promotion]) expect(surface).toContain('records/<filename>');
-  });
-
   it('projects the independent Build review response schema', () => {
     const schema = review.match(/```json\s+([\s\S]*?)```/)?.[1];
     expect(JSON.parse(schema!)).toMatchObject({

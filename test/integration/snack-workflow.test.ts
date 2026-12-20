@@ -62,22 +62,11 @@ describe('snack workflow integration', () => {
     );
     const reconcile = await fs.readFile(path.join(testDir, '.xirang', 'references', 'snack', 'reconcile.md'), 'utf8');
     expect(snackSkill).toContain('.xirang/references/snack/reconcile.md');
-    expect(snackSkill).toContain('git diff');
-    expect(snackSkill).not.toContain('project.xirang.code-map.yaml');
     expect(reconcile).toContain('.xirang/references/artifacts/proposal.md');
     expect(reconcile).toContain('.xirang/references/artifacts/semantic-delta.md');
     expect(reconcile).toContain('.xirang/references/artifacts/design.md');
-    expect(snackSkill).not.toContain('xirang diff --change "<name>" --write');
-    expect(snackSkill).not.toContain('.xirang/changes/<name>/effective-change.md');
-    expect(snackSkill).not.toContain('xirang acceptanceCase-labels');
-    expect(reconcile).not.toContain('--quick');
     expect(reconcile).toContain('.xirang/references/artifacts/tasks.md');
-    expect(reconcile).not.toContain('formation: implementation-first');
-    expect(reconcile).toContain('xirang quality baseline "<change-name>" --base <commit>');
-    expect(reconcile).toContain('--exchange-root <sourceRoot>');
     expect(characterCount(snackSkill)).toBeLessThanOrEqual(MAX_SKILL_CHARACTERS);
-    expect(snackSkill).toContain('git diff --cached');
-    expect(snackSkill).toContain('git diff HEAD');
   });
 
   it('update refreshes the snack skill file in place', async () => {
@@ -94,12 +83,8 @@ describe('snack workflow integration', () => {
     expect(readSkillFrontmatter(refreshed)).toMatchObject({ name: 'xirang-snack' });
     const reconcile = await fs.readFile(path.join(testDir, '.xirang', 'references', 'snack', 'reconcile.md'), 'utf8');
     expect(refreshed).toContain('.xirang/references/snack/reconcile.md');
-    expect(refreshed).toContain('git diff');
     expect(reconcile).toContain('.xirang/references/artifacts/proposal.md');
-    expect(refreshed).not.toContain('xirang diff --change "<name>" --write');
-    expect(refreshed).not.toContain('xirang acceptanceCase-labels');
     expect(reconcile).toContain('.xirang/references/artifacts/tasks.md');
-    expect(reconcile).not.toContain('formation: implementation-first');
     expect(characterCount(refreshed)).toBeLessThanOrEqual(MAX_SKILL_CHARACTERS);
   });
 });

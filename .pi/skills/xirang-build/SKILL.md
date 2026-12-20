@@ -11,7 +11,7 @@ metadata:
 
 Build the project Xirang Semantic Model from user-authorized intent and evidence.
 
-Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
+Before doing stage work, load the xirang-common skill from this tool's discovered skills, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
 Follow the output of `xirang hooks --read build.before`.
 
@@ -32,13 +32,13 @@ At entry, read `.xirang/references/records/use.md`. Before writing or revising a
 ## Workflow
 
 1. Run `xirang record list`. For an applicable Build record, follow the shared **Inputs and authority** protocol. If the active Candidate has a `records/<filename>` snapshot, verify real ancestor directories and a single regular, non-symlink file before reading it. Stop on unsafe paths or unresolved source identity. A later source change requires reconciliation and a fresh copy. Confirm that the project has been prepared with `xirang setup`, then run `xirang candidate status`.
-2. If a Candidate is active, use `xirang candidate status --details` when inventory is needed and present its `baseline` and `completeness`. Ask the user to choose either to continue the active Candidate or explicitly authorize discarding it and initialize a replacement. If the user chooses to continue, preserve the active Candidate and skip Candidate initialization. Build MUST NOT silently continue, discard, or replace an active Candidate.
+2. If a Candidate is active, use `xirang candidate status --inventory` when inventory is needed and present its `baseline` and `completeness`. Ask the user to choose either to continue the active Candidate or explicitly authorize discarding it and initialize a replacement. If the user chooses to continue, preserve the active Candidate and skip Candidate initialization. Build MUST NOT silently continue, discard, or replace an active Candidate.
 3. Ask the user to choose the exploration scope: whole project, code and tests, documentation and current Xirang, or custom paths and rules.
 4. Detect whether subagents are available in the current environment. If they are, ask the user which model the subagent should use for the work ahead; content placement and rewriting are semantic choices that need agent support, not mechanical copying.
 5. Only initialize when no Candidate is active or the user explicitly authorizes replacement. Resolve the Candidate baseline before authoring any Build file, summarize the Semantic Model when it exists, ask the user to choose the starting point, then run exactly one applicable command:
-   - `xirang candidate init --from current`
-   - `xirang candidate init --from clean`
-   - `xirang candidate init --from-path <path>`
+   - `xirang candidate init --current`
+   - `xirang candidate init --clean`
+   - `xirang candidate init --from <path>`
 6. After initialization succeeds or active-Candidate continuation is confirmed, write `.xirang/candidate/build.md` with the authorized scope, authority order, current requirements, and explicit exclusions. Current user requirements have highest priority.
 
 On resume, determine the current phase first. Continue preparation here if needed; otherwise load only the applicable reference. After preparation, read `.xirang/references/build/authoring.md` to author the Candidate. If resuming checks and review, read `.xirang/references/build/review.md`. For promotion after user confirmation, read `.xirang/references/build/promotion.md`.

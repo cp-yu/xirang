@@ -25,7 +25,7 @@ Read the relevant Declarations and Contracts. For each affected Element, includi
 
 Inspect the relevant typed Relationships. Assess whether the model's structure adequately expresses these responsibilities and their relationships. Determine which parts of the Semantic Model need to change.
 
-Compile each applicable Decision Record through the shared Writing rules, including confirmed structure and concrete examples. Reuse confirmed structural decisions. Where a new or reorganized hierarchy is needed, apply the configured decomposition method to the unresolved scope.
+Compile each applicable Decision Record through the shared Writing rules, including confirmed structure and concrete examples. Reuse confirmed structural decisions. Where a new or reorganized hierarchy is needed, apply the configured decomposition guidance to the unresolved scope.
 
 6. Generate ready artifacts in dependency order, using the drafting and review units above.
 
@@ -40,7 +40,7 @@ Use status for dependencies and existing output paths. Keep static guidance, cur
 
 7. Once `proposal.md` and `design.md` are complete, use the impact analysis to write the Semantic Delta. The Delta may be empty. Reuse existing identities. For changed or removed Sections, check the text in the current Semantic Model. Use the confirmed design for new target content.
 
-8. Check the Expected Semantic Model with `xirang arch check --change "<name>"` and fix all errors before continuing. Then write `tasks.md`. Use each implementation goal's `Verify:` field to point to applicable acceptance criteria and required evidence.
+8. Run `xirang check "<name>"` and fix all errors in the `delta` and `target` checks before continuing. Then write `tasks.md`. Use each implementation goal's `Verify:` field to point to applicable acceptance criteria and required evidence.
 
 9. Check each Change Plan artifact against its Definition and Template.
 

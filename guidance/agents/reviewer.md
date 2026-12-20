@@ -23,7 +23,7 @@ For a Follow-up Review, check the effect of the named corrections or optimizatio
 
 ## Input and snapshot checks
 
-Obtain your Review Context with `xirang workspace review-check "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and work in the checkout it names. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
+Obtain your Review Context with `xirang quality open "<change>" --project-root "<projectRoot>" --assignment <assignmentId>` and check that `role` is `review` before working in the checkout it names. Report a role mismatch to the main Agent and stop. Use `assignment` for the scope, `commit` for the reviewed revision and `paths.delivery` for the opinion.
 
 Locate the subject in your Review Context. For a group, match each assigned name to an improvement goal in `proposal.md`. If the check fails or the subject is missing or ambiguous, report the delegation error to the main Agent and stop without writing an opinion.
 

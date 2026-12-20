@@ -18,7 +18,7 @@ content:
       the Expected Semantic Model.
 writePolicy: agent-authored
 validation:
-  - xirang check --change <name>
+  - xirang check <name>
 ```
 
 ## Guidance

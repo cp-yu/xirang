@@ -11,7 +11,7 @@ metadata:
 
 Reconcile the Change Plan and Semantic Delta with the user's intent, the current Semantic Model, and the implementation evidence. Limit writes to these artifacts in the selected Change. Leave implementation and Record binding to their respective roles.
 
-Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
+Before doing stage work, load the xirang-common skill from this tool's discovered skills, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
 Follow the output of `xirang hooks --read snack.before`.
 
@@ -55,7 +55,7 @@ Inspect the relevant typed Relationships. Assess whether the model's structure a
 
 Use the current model, the conversation and authorized evidence to establish concept identities and boundaries. File moves, symbol renames and changes to imports or calls alone do not establish structural changes.
 
-Apply the configured decomposition method only when the evidence and authorized intent require a new or reorganized hierarchy. If the method is unavailable or insufficient, stop structural reconciliation and report its logical name. If it suggests structure beyond the authorized scope, seek user confirmation before writing that structure.
+Apply the configured decomposition guidance only when the evidence and authorized intent require a new or reorganized hierarchy. If the guidance is unavailable or insufficient, stop structural reconciliation and report its logical name. If it suggests structure beyond the authorized scope, seek user confirmation before writing that structure.
 
 After determining the impact scope, read `.xirang/references/snack/reconcile.md`.
 

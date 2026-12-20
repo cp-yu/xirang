@@ -15,7 +15,7 @@ Propose a new change or update an existing change by organizing the actual draft
 
 Before creating or updating Change artifacts, apply Documentation and gap handling to identify decisions requiring user judgment. Complete the necessary read-only discovery and permitted record maintenance, then stop for any unresolved material decision requiring user judgment that affects this target.
 
-Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
+Before doing stage work, load the xirang-common skill from this tool's discovered skills, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
 Follow the output of `xirang hooks --read propose.before`.
 
@@ -77,7 +77,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - Run `xirang list` and inspect relevant existing change artifacts when present.
    - Run `xirang record list`. Select records under the compilation reference and apply the shared **Inputs and authority** protocol to each complete latest record, Summary, and current context. Unresolved conflicts and pending decisions affecting the target block Formation. With no record, check for an explicit user exemption or a statement that this design has no normative content; obtain an undeclared record decision here before compiling. Do not infer exemption or create an empty record.
    - Establish the baseline through the shared context and the model query result.
-   - For existing model objects, search finite candidates, use outline and impact for navigation, then query selected Declarations and needed Contracts. Do not expand every impact result. Recover global understanding with markdown outline and selected reads; use snapshot only when those are insufficient or model diagnostics require it.
+   - For existing model objects, search finite candidates, use outline and impact for navigation, then query selected Declarations and needed Contracts. Do not expand every impact result. Recover global understanding with markdown outline and selected reads; use the fully expanded `arch outline` form only when those are insufficient or model diagnostics require it.
    - Use implementation evidence only where needed to resolve current behavior or lowering constraints.
 3. Assess semantic readiness.
    - Reuse a confirmed, still-current `Design Summary` when the conversation contains one, and state that it is being reused.
@@ -91,7 +91,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - If the user explicitly requests a new change and the ID already exists, stop and ask for a different ID. Do not overwrite, continue, or synthesize an alternative ID.
    - If the user explicitly requests an existing change, update that change in place without asking for another ID.
    - If intent is ambiguous and the ID exists, ask whether to update the existing change or create an independent new change; in non-interactive mode, fail and request an explicit choice.
-   - Run `xirang status --change "<name>"` for `workflow`, `formation.applyRequires`, artifact order, dependencies and `blockers`.
+   - Run `xirang status "<name>"` for `workflow`, `formation.applyRequires`, artifact order, dependencies and `blockers`.
    - Bind the selected records under the compilation reference.
 
 For a new Change or a complex revision, read `.xirang/references/propose/drafting.md` once preparation passes and `.xirang/references/propose/closing.md` when all artifacts are complete.

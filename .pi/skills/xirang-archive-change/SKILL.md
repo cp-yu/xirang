@@ -11,7 +11,7 @@ metadata:
 
 Deliver or abandon a Change in the Xirang change workflow.
 
-Before doing stage work, load the xirang-common skill from this tool's discovered skills or from ../xirang-common/SKILL.md relative to this skill file, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
+Before doing stage work, load the xirang-common skill from this tool's discovered skills, unless its required guidance is already available and current in this Agent's project context. Keep the selected stage while loading it; do not route back or load this stage again. Follow common's on-demand guidance and reuse rules.
 
 Follow the output of `xirang hooks --read archive.before`.
 
@@ -28,7 +28,7 @@ For workflow-managed writes, read the resolved file definition before its instru
    Only when the user explicitly requests abandonment, read `.xirang/references/archive/abandon.md`.
 
 3. **Check delivery artifacts**
-   Read the commit guide with `xirang config project --read git.commitGuide` if you do not have it yet. Check `formation`, `blockers`, `implementation` and imported Review facts in `quality` with `xirang status --change "<name>" --no-records`, and the implementation goals and Required Corrections in tasks.md, if you do not already know them. Before running archive, show the user any incomplete artifacts, pending items with the reasons you know, skipped items with their reasons, and a full Review that was neither obtained nor skipped at the user's request. Ask whether to deliver in that state unless only skipped items are reported, and pass `--yes` to the archive command only after the user approves.
+   Read the commit guide with `xirang config project --read git.commitGuide` if you do not have it yet. Check `formation`, `blockers`, `implementation` and imported Review facts in `quality` with `xirang status "<name>" --no-records`, and the implementation goals and Required Corrections in tasks.md, if you do not already know them. Before running archive, show the user any incomplete artifacts, pending items with the reasons you know, skipped items with their reasons, and a full Review that was neither obtained nor skipped at the user's request. Ask whether to deliver in that state unless only skipped items are reported, and pass `--yes` to the archive command only after the user approves.
 
    Distinguish a full Review from group-only opinions. If Quality is unreadable, report that Review cannot be established and check the artifacts with `--no-quality`. Report unknown reasons as unknown. Include a missing, invalid or unreadable task list in the approval request. Reuse explicit approval already given for the same gaps.
 
