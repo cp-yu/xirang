@@ -796,6 +796,24 @@ it('names the unresolved Contract reference of the committed tasks when delegati
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
 });
 
+it.each([
+  [{ reviewKind: 'full', scope: 'bogus' }, 'scope', ['change', 'group', 'overall']],
+  [{ reviewKind: 'bogus' }, 'reviewKind', ['full', 'early-partial', 'follow-up']],
+] as const)('lists every allowed Review discriminator for assignment %j', async (input, field, allowed) => {
+  await start();
+  const before = await fs.readFile(path.join(impl, quality));
+  const job = exec(process.execPath, [cli, ...check('review'), '--assign', '-', '--json'], { cwd: impl });
+  job.child.stdin!.end(JSON.stringify(input));
+  const rejected = await job.then(() => undefined, (error: { code: number; stdout: string; stderr: string }) => error);
+  expect(rejected).toMatchObject({ code: 2, stderr: '' });
+  expect(JSON.parse(rejected!.stdout)).toMatchObject({ success: false, diagnostics: [{
+    code: 'INPUT_INVALID', scope: { kind: 'input', ref: field },
+    message: `Invalid value \`bogus\` for field \`${field}\`; expected one of ${allowed.map(value => `\`${value}\``).join(', ')}.`,
+  }] });
+  expect(await fs.readdir(exchange)).toEqual(['.owner']);
+  await expect(fs.readFile(path.join(impl, quality))).resolves.toEqual(before);
+});
+
 it('rejects --resume when creating and leaves resumable Opt assignments readable only by their own id', async () => {
   await start();
   const job = exec(process.execPath, [cli, ...check('opt'), '--assign', '-', '--resume', '--json'], { cwd: impl });

@@ -724,6 +724,22 @@ git:
       expect(rewritten).toContain('nodePresentation:\n  color: unknown\n');
     });
 
+    it('preserves Relationship Kind presentation when delivering a body-only Delta', async () => {
+      const unit = path.join('metamodel', 'uses.md');
+      const file = path.join(tempDir, '.xirang', 'model', unit);
+      const header = '---\nentity: relationship-kind\nidentity: uses\nsourceKinds: [capability]\n';
+      await fs.writeFile(file, header + 'presentation:\n  color: red\n---\n\nExisting Kind body.\n');
+      const delta = header.replace('---\n', '---\noperation: MODIFIED\n') + '---\n\nUpdated Kind body.\n';
+      await writeChangeDelta(tempDir, 'modify-relationship-kind', { [unit]: delta });
+
+      await archiveCommand.execute('modify-relationship-kind', { yes: true });
+
+      const rewritten = await fs.readFile(file, 'utf8');
+      expect(rewritten).toContain('Updated Kind body.');
+      expect(rewritten).not.toContain('Existing Kind body.');
+      expect(rewritten).toContain('presentation:\n  color: red\n');
+    });
+
     it('delivers normative Section prose below an ordinary subheading', async () => {
       const unit = 'elements/existing.id.md';
       const body = '## ADDED Sections\n\n### Section: Feature\n\n#### Rules\n\nThe system SHALL publish the result.\n';

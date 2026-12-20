@@ -6,7 +6,7 @@ import { CHANGE_ARCHIVE_DIR_NAME } from '../core/config.js';
 import { assign, openAssignment } from '../core/quality/assignments.js';
 import { assignmentResult, type AssignmentOperation } from '../core/quality/assignment-result.js';
 import { changedFiles } from '../core/quality/changed-files.js';
-import { assignments } from '../core/quality/command-schema.js';
+import { assignments, reviewAssignmentDiscriminators } from '../core/quality/command-schema.js';
 import { invalid, parse, parseId, parseJson } from '../core/quality/input.js';
 import { exits, flags, workspaceHelp } from '../core/quality/protocol.js';
 import { renderAssignmentResult, renderChangedFiles } from '../core/quality/render.js';
@@ -53,7 +53,7 @@ export function registerWorkspaceCommands(program: Command) {
       if (options.assign !== '-') invalid(`Invalid input source ${cliLiteral(options.assign)} for \`--assign\`; the only supported value is \`-\`.`);
       if (options.assignment !== undefined || options.resume) invalid('Option `--assign` cannot be combined with `--assignment` or `--resume`.');
       const raw = await readAssignment();
-      const request = role === 'review' ? { role, assignment: parse(assignments.review, raw) } as const
+      const request = role === 'review' ? { role, assignment: parse(assignments.review, raw, reviewAssignmentDiscriminators) } as const
         : { role, assignment: parse(assignments.opt, raw) } as const;
       present('created', await assign(process.cwd(), root, change, request));
     }));

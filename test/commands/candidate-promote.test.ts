@@ -469,7 +469,7 @@ describe('Candidate promotion', () => {
       reviewDigest: 'a'.repeat(64),
     }, null, 2)}\n`);
     await fs.writeFile(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL), `${JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       state: 'prepared',
       semanticModelFingerprint: 'unused-during-recovery',
       targetFingerprint: 'unused-during-recovery',
@@ -507,6 +507,58 @@ describe('Candidate promotion', () => {
       'elements',
       'partial.md',
     ), 'utf8')).toBe('partial\n');
+  });
+
+  it.each([true, false])('preserves an unsupported promotion journal and its data (promotion marker present: %s)', async hasMarker => {
+    const workspace = path.join(root, '.xirang');
+    const current = path.join(workspace, 'model');
+    const staging = path.join(workspace, '.candidate-promotion-legacy');
+    const backup = path.join(staging, '.backup-preimage');
+    const history = path.join(workspace, 'history', 'builds', 'interrupted');
+    const previous = path.join(history, 'previous');
+    const partitions = [...SEMANTIC_PARTITIONS, 'views'];
+    await fs.mkdir(path.join(current, 'views'));
+    await fs.writeFile(path.join(current, 'views', 'demo-view.md'), '---\nentity: authored-view\nidentity: demo-view\ninclude: [project.root]\n---\n');
+    await fs.mkdir(backup, { recursive: true });
+    await fs.mkdir(previous, { recursive: true });
+    await fs.cp(candidate, path.join(staging, 'candidate'), { recursive: true });
+    for (const partition of partitions) {
+      await fs.rename(path.join(current, partition), path.join(backup, partition));
+      await fs.cp(path.join(backup, partition), path.join(staging, partition), { recursive: true });
+      await fs.cp(path.join(backup, partition), path.join(previous, partition), { recursive: true });
+    }
+    const fingerprint = 'a'.repeat(64);
+    const journal = path.join(staging, SEMANTIC_DIRECTORY_JOURNAL);
+    await fs.writeFile(journal, JSON.stringify({
+      schemaVersion: 1,
+      state: hasMarker ? 'prepared' : 'committed',
+      formalFingerprint: fingerprint,
+      targetFingerprint: fingerprint,
+      targetFingerprints: Object.fromEntries(partitions.map(partition => [partition, fingerprint])),
+      backupDirectory: path.basename(backup),
+      existed: Object.fromEntries(partitions.map(partition => [partition, true])),
+      formalRootAbsent: false,
+    }));
+    if (hasMarker) await fs.writeFile(path.join(staging, 'candidate-promotion.json'), JSON.stringify({
+      schemaVersion: 1, historyPath: '.xirang/history/builds/interrupted', reviewDigest: fingerprint,
+    }));
+    // Even earlier staging directories must not be cleaned before the version check.
+    await fs.mkdir(path.join(workspace, '.candidate-promotion-abandoned'));
+    const workspaceSnapshot = async () => Promise.all((await fs.readdir(workspace, { recursive: true })).sort().map(async entry => {
+      const file = path.join(workspace, entry);
+      return [entry, (await fs.stat(file)).isFile() ? await fs.readFile(file) : null];
+    }));
+    const before = await workspaceSnapshot();
+
+    for (const args of [['init', '--from', 'clean'], ['promote', '--digest', fingerprint]]) {
+      const result = await runCLI(['candidate', ...args, '--json'], { cwd: root });
+      expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
+        code: 'MODEL_TRANSACTION_VERSION_UNSUPPORTED', level: 'error', message: expect.stringContaining('version `1` is unsupported'),
+        suggestion: expect.stringContaining('Use the CLI version that created the journal to complete recovery before upgrading.'),
+      }] });
+      expect(await workspaceSnapshot()).toEqual(before);
+    }
   });
 
   it('rolls back Semantic Model writes and removes incomplete history when the transaction fails', async () => {

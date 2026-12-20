@@ -393,10 +393,10 @@ describe('config-schema', () => {
 
   describe('validateConfigKeyPath', () => {
     it('rejects the entire retired optimization subtree', () => {
-      expect(validateConfigKeyPath('optimization')).toMatchObject({ valid: false, retired: true });
-      expect(validateConfigKeyPath('optimization.enabled')).toMatchObject({ valid: false, retired: true });
+      expect(validateConfigKeyPath('optimization')).toMatchObject({ valid: false, reason: 'retired' });
+      expect(validateConfigKeyPath('optimization.enabled')).toMatchObject({ valid: false, reason: 'retired' });
       for (const key of ['directionLimit', 'directionRetries', 'minImpactLevel']) {
-        expect(validateConfigKeyPath(`optimization.${key}`)).toMatchObject({ valid: false, retired: true });
+        expect(validateConfigKeyPath(`optimization.${key}`)).toMatchObject({ valid: false, reason: 'retired' });
       }
     });
 
@@ -405,12 +405,12 @@ describe('config-schema', () => {
       expect(validateConfigKeyPath('optimization.enabled.extra').valid).toBe(false);
     });
 
-    it('identifies retired propose paths separately from unknown keys', () => {
-      expect(validateConfigKeyPath('propose')).toMatchObject({ valid: false, retired: true });
-      expect(validateConfigKeyPath('propose.smartRouting')).toMatchObject({ valid: false, retired: true });
-      expect(validateConfigKeyPath('propose.requireExplore')).toMatchObject({ valid: false, retired: true });
-      expect(validateConfigKeyPath('futureOption')).toMatchObject({ valid: false });
-      expect(validateConfigKeyPath('futureOption')).not.toHaveProperty('retired', true);
+    it('distinguishes retired keys, unknown keys and malformed paths', () => {
+      for (const key of ['propose', 'propose.smartRouting', 'propose.requireExplore']) {
+        expect(validateConfigKeyPath(key)).toMatchObject({ valid: false, reason: 'retired' });
+      }
+      expect(validateConfigKeyPath('futureOption')).toMatchObject({ valid: false, reason: 'unknown' });
+      expect(validateConfigKeyPath('featureFlags..bad')).toMatchObject({ valid: false, reason: 'invalid' });
     });
 
     it.each(['apply', 'apply.defaultIsolation', 'git', 'git.merge.strategy', 'git.commitMessage.archive'])('requires explicit unknown-key opt-in for %s in global settings', key => {

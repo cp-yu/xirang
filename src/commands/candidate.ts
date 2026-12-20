@@ -141,6 +141,7 @@ export function registerCandidateCommand(program: Command): void {
         if (!options.json && result.record) console.log(`Record ${result.record.filename}: ${result.record.status}${result.record.reason ? ` (${result.record.reason})` : ''}`);
         deliverGuidance();
       } catch (error) {
+        if (error instanceof CliError && error.code === 'MODEL_TRANSACTION_VERSION_UNSUPPORTED') throw error;
         const reason = error instanceof ArtifactError ? error.summary : describeError(error);
         const message = `${reason}\nCandidate promotion failed; no active Build Record was removed.`;
         if (error instanceof ArtifactError && error.issues.length) {

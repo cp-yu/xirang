@@ -13,6 +13,7 @@ import { compareUtf8Bytes } from './canonical.js';
 import {
   applySemanticDirectoryTransaction,
   buildManifest,
+  readSemanticDirectoryJournal,
   readSemanticDirectoryTree,
   readSemanticTree,
   recoverSemanticDirectoryTransaction,
@@ -195,10 +196,11 @@ async function recoverPending(projectRoot: string, xirangRoot: string): Promise<
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  for (const entry of entries.sort((left, right) => compareUtf8Bytes(left.name, right.name))) {
-    if (!entry.isDirectory() || !entry.name.startsWith('.candidate-promotion-')) continue;
-    await recoverCandidatePromotion(projectRoot, path.join(xirangRoot, entry.name));
-  }
+  const pending = entries.filter(entry => entry.isDirectory() && entry.name.startsWith('.candidate-promotion-'))
+    .map(entry => path.join(xirangRoot, entry.name)).sort(compareUtf8Bytes);
+  // A prior cleanup may already have removed the promotion marker, so check the journal on its own.
+  for (const stagingRoot of pending) await readSemanticDirectoryJournal(stagingRoot);
+  for (const stagingRoot of pending) await recoverCandidatePromotion(projectRoot, stagingRoot);
 }
 
 function requireReviewedCandidate(

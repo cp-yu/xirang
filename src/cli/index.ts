@@ -175,7 +175,7 @@ function createProgram(): Command {
     .option('--type <type>', 'Select `change` or `contract` when a name matches both.')
     .option('--strict', 'Treat warnings as errors.')
     .option('--json', 'Output as JSON.')
-    .option('--preview', 'Show the Semantic Delta preview.')
+    .option('--preview', 'Preview the effective semantic changes.')
     .option('--concurrency <n>', 'Set the maximum concurrent checks (default: `XIRANG_CONCURRENCY` or `6`).')
     .option('--no-interactive', 'Disable interactive prompts.')
     .action(async (itemName?: string, options?: { all?: boolean; changes?: boolean; contracts?: boolean; change?: string; type?: string; strict?: boolean; json?: boolean; noInteractive?: boolean; concurrency?: string }) => {

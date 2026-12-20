@@ -1716,6 +1716,30 @@ describe('top-level check command', () => {
     expect(result.exitCode).toBe(0);
   });
 
+  it('describes the effective semantic changes in the --preview help', async () => {
+    const result = await runCLI(['check', '--help'], { cwd: testDir });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatch(/--preview\s+Preview the effective semantic changes\./);
+  });
+
+  it('reports incomplete discovery of Element Contracts when the selector still has items', async () => {
+    await fs.writeFile(path.join(elementsDir, 'broken.md'), Buffer.from([0xff]));
+    const original = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+    Object.defineProperty(process.stdin, 'isTTY', { configurable: true, value: true });
+    const prompt = vi.mocked(select).mockResolvedValueOnce('one').mockResolvedValueOnce({ type: 'contract', id: 'alpha.id' });
+    try {
+      const result = await runCLI(['check'], { cwd: testDir, env: { CI: undefined, XIRANG_INTERACTIVE: undefined } });
+      expect(prompt).toHaveBeenCalledTimes(2);
+      expect(result.stderr).toContain('warning[CONTRACT_DISCOVERY_FAILED]');
+      expect(result.stderr).toContain('Select a listed Change or Element Contract to check it.');
+      expect(result.stderr).not.toContain('CHANGE_DISCOVERY_FAILED');
+    } finally {
+      prompt.mockReset();
+      if (original) Object.defineProperty(process.stdin, 'isTTY', original);
+      else Reflect.deleteProperty(process.stdin, 'isTTY');
+    }
+  });
+
   it('uses the selector in a TTY unless --no-interactive is passed', async () => {
     const stdin = process.stdin;
     const original = Object.getOwnPropertyDescriptor(stdin, 'isTTY');

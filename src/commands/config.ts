@@ -202,11 +202,17 @@ export function registerConfigCommand(program: Command): void {
     .option('--json', 'Output as JSON.')
     .action((key: string, options: { json?: boolean }) => {
       const config = getGlobalConfig();
+      const validation = validateConfigKeyPath(key);
+      if (!validation.valid && validation.reason !== 'unknown') {
+        reportDiagnostic({ code: 'CONFIG_KEY_INVALID', scope: { kind: 'config-key', ref: key },
+          message: `Invalid configuration key ${cliLiteral(key)} (${validation.detail}).` });
+        setExitCode(1);
+        return;
+      }
       const value = getNestedValue(config as Record<string, unknown>, key);
-
       if (value === undefined) {
         const scope = { kind: 'config-key', ref: key };
-        if (validateConfigKeyPath(key).valid) {
+        if (validation.valid) {
           const fallback = getNestedValue(DEFAULT_CONFIG as Record<string, unknown>, key);
           reportDiagnostic({ code: 'CONFIG_KEY_UNSET', scope, ...(fallback !== undefined && { default: fallback }),
             message: `Configuration key ${cliLiteral(key)} is unset; ${fallback === undefined ? 'there is no default' : `the default is ${cliLiteral(JSON.stringify(fallback))}`}.` });
@@ -230,12 +236,12 @@ export function registerConfigCommand(program: Command): void {
     .option('--string', 'Store the value as a string.')
     .option('--allow-unknown', 'Allow unknown configuration keys.')
     .action((key: string, value: string, options: { string?: boolean; allowUnknown?: boolean }) => {
-      const allowUnknown = Boolean(options.allowUnknown);
       const keyValidation = validateConfigKeyPath(key);
-      if (!keyValidation.valid && (keyValidation.retired || !allowUnknown)) {
-        const reason = keyValidation.reason ? ` (${keyValidation.reason})` : '';
-        reportDiagnostic({ code: 'CONFIG_KEY_INVALID', scope: { kind: 'config-key', ref: key }, message: `Invalid configuration key ${cliLiteral(key)}${reason}.`,
-          suggestion: 'Use `xirang config list` to see available keys.' + (keyValidation.retired ? '' : ' For an intentional custom key, use `--allow-unknown`.') });
+      if (!keyValidation.valid && (keyValidation.reason !== 'unknown' || !options.allowUnknown)) {
+        const unknown = keyValidation.reason === 'unknown';
+        reportDiagnostic({ code: unknown ? 'CONFIG_KEY_UNKNOWN' : 'CONFIG_KEY_INVALID', scope: { kind: 'config-key', ref: key },
+          message: `${unknown ? 'Unknown' : 'Invalid'} configuration key ${cliLiteral(key)} (${keyValidation.detail}).`,
+          suggestion: 'Use `xirang config list` to see available keys.' + (unknown ? ' For an intentional custom key, use `--allow-unknown`.' : '') });
         setExitCode(1);
         return;
       }
