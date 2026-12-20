@@ -13,7 +13,7 @@ validation:
 Write `proposal.md` so the user can judge from it alone whether the proposed Change matches their intent.
 
 - Why: State the problem or opportunity and explain why the Change is worth making at the proposed scope.
-- What Changes: Give each improvement goal a clear name and describe its intended outcome. Make the scope and important exclusions explicit. Mark breaking changes with **BREAKING**.
+- Improvement Goals: Give each improvement goal a clear name and describe its intended outcome. Make the scope and important exclusions explicit. Mark breaking changes with **BREAKING**. For each breaking change, state what will no longer work and what affected users need to do, if anything.
 - Impact: Explain who or what is affected and how.
 
 ## Template
@@ -22,9 +22,9 @@ Write `proposal.md` so the user can judge from it alone whether the proposed Cha
 
 <!-- Explain the problem or opportunity and why the benefits justify this scope. -->
 
-## What Changes
+## Improvement Goals
 
-<!-- Name each improvement and describe its intended outcome. State the scope and important exclusions. Mark breaking changes with **BREAKING**. -->
+<!-- Name each improvement and describe its intended outcome. State the scope and important exclusions. Mark breaking changes with **BREAKING**. For each breaking change, state what will no longer work and what affected users need to do, if anything. -->
 
 ## Impact
 
