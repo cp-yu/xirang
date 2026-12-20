@@ -126,7 +126,7 @@ function parseElementDeclaration(file: string, split: DeltaHeader, entries: Delt
 
   if (data.operation === undefined && navigationBaseline && isMarkdownBlank(body)
     && !isDeepStrictEqual(outcome.element?.declaration, navigationBaseline.get(identity))) {
-    diagnostics.push(atSource(error('MISSING_OPERATION', file, 'An Element Delta without Section operations must declare an operation unless its declaration matches Formal', identity), 'operation'));
+    diagnostics.push(atSource(error('MISSING_OPERATION', file, 'An Element Delta without Section operations must declare an operation unless its declaration matches the current Semantic Model', identity), 'operation'));
   }
 }
 
@@ -393,7 +393,7 @@ function applyEntry(state: ApplyState, entry: DeltaEntry, touched: Set<string>, 
     }
     const index = element.sections.findIndex(item => item.name === name);
     if (index >= 0 && element.sections.some((item, position) => position > index && item.name === name)) {
-      diagnostics.push(error('AMBIGUOUS_SECTION_IDENTITY', '', `Duplicate Formal Sections for ${entry.identity}`, entry.identity, 'section'));
+      diagnostics.push(error('AMBIGUOUS_SECTION_IDENTITY', '', `Duplicate current Semantic Model Sections for ${entry.identity}`, entry.identity, 'section'));
       return;
     }
     const owned = ensureOwnedElement(state, host)!;

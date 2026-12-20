@@ -10,7 +10,7 @@ afterEach(async () => { for (const root of roots.splice(0)) await fs.rm(root, { 
 async function workspace() { const root = await fs.mkdtemp(path.join(os.tmpdir(), 'record-context-')); roots.push(root); return root; }
 
 describe('Record 上下文读取', () => {
-  it('仅在初始化后允许首次建模使用无 Formal 基准，且只读操作不创建目录', async () => {
+  it('仅在初始化后允许首次建模使用无 Semantic Model 基准，且只读操作不创建目录', async () => {
     const root = await workspace();
     await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_MISSING' });
     expect(await fs.readdir(root)).toEqual([]);

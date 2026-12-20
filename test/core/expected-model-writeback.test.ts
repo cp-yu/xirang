@@ -54,14 +54,14 @@ describe('Expected Model text writeback', () => {
     expect(await expected()).toEqual(target);
   });
 
-  it('saves Definition and visible context edits, ignores structural fields and preserves other sources and Formal model', async () => {
+  it('saves Definition and visible context edits, ignores structural fields and preserves other sources and the current Semantic Model', async () => {
     await fs.writeFile(path.join(path.dirname(source), '..', 'tasks.md'), [
       '## Goals', '', '- [ ] G1: Adjust the visible plan',
       '  - Contract: `item` / Section "Existing"',
       '  - Contract: `item` / Section "Context"',
       '  - Verify: The expected text keeps both rules.', '',
     ].join('\r\n'));
-    const formal = await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8');
+    const current = await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8');
     const otherPath = path.join(path.dirname(source), 'other.md');
     const other = await fs.readFile(otherPath, 'utf8');
     const target = await expected();
@@ -81,7 +81,7 @@ describe('Expected Model text writeback', () => {
       expect.objectContaining({ identity: 'item#Context', operation: 'MODIFIED' }),
     ]));
     expect(await fs.readFile(otherPath, 'utf8')).toBe(other);
-    expect(await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8')).toBe(formal);
+    expect(await fs.readFile(path.join(root, '.xirang', 'model', 'elements', 'item.md'), 'utf8')).toBe(current);
   });
 
   async function rejected(input: Buffer | string, code: string) {
@@ -286,7 +286,7 @@ describe('Expected Model text writeback', () => {
     await expect(fs.readFile(source, 'utf8')).resolves.toBe(original);
   });
 
-  it('derives Section removal, rename, addition and partial text deletion against Formal model', async () => {
+  it('derives Section removal, rename, addition and partial text deletion against the current Semantic Model', async () => {
     const target = await expected();
     target.sections = [section('Renamed', 'Item SHALL have planned text.'), section('New', 'Item SHALL add behavior.')];
     await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target));
@@ -403,8 +403,8 @@ describe('Expected Model text writeback', () => {
   });
 
   it('keeps a sibling-owned Declaration editable after reverting the last local Section', async () => {
-    const formalPath = path.join(root, '.xirang', 'model', 'elements', 'item.md');
-    const formal = await fs.readFile(formalPath, 'utf8');
+    const currentPath = path.join(root, '.xirang', 'model', 'elements', 'item.md');
+    const current = await fs.readFile(currentPath, 'utf8');
     const external = elementUnit({ identity: 'item', title: 'Planned title' }).replace('entity: element-declaration', 'operation: MODIFIED\nentity: element-declaration');
     const externalPath = path.join(path.dirname(source), 'second.md');
     await fs.writeFile(externalPath, external);
@@ -413,7 +413,7 @@ describe('Expected Model text writeback', () => {
 
     expect(await writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).toMatchObject({ changed: true });
     expect(await expected()).toEqual(target);
-    const declaration = splitFrontmatter(formal);
+    const declaration = splitFrontmatter(current);
     expect(declaration.ok).toBe(true);
     if (!declaration.ok) throw new Error(declaration.message);
     const placeholder = await fs.readFile(source, 'utf8');
@@ -428,7 +428,7 @@ describe('Expected Model text writeback', () => {
       .toEqual([expect.objectContaining({ entity: 'element-declaration', operation: 'MODIFIED', target: target.declaration })]);
     expect(await fs.readFile(externalPath, 'utf8')).toMatch(/^operation: MODIFIED$/m);
     expect(await fs.readFile(source, 'utf8')).toBe(placeholder);
-    expect(await fs.readFile(formalPath, 'utf8')).toBe(formal);
+    expect(await fs.readFile(currentPath, 'utf8')).toBe(current);
   });
 
   it('retains existing rejection and original bytes when an externally owned entry changes', async () => {

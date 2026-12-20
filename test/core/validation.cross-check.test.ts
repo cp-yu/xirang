@@ -12,7 +12,7 @@ function deltaUnit(operation: string, body: string): string {
 }
 
 /**
- * Section identity preconditions are resolved against the Formal model by `applySemanticDelta`;
+ * Section identity preconditions are resolved against the current Semantic Model by `applySemanticDelta`;
  * the Validator only checks the notation carried by the change's Element units.
  */
 describe('Section delta cross-check against the Semantic Model', () => {

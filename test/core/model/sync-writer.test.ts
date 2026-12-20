@@ -223,7 +223,7 @@ describe('difference output', () => {
     after.elements[0].declaration.definition = 'Changed first paragraph.\n\nChanged second paragraph.';
 
     const diff = createSemanticDiff(before, after, {
-      valid: true, formalFingerprint: '', changeFingerprint: '', diagnostics: [],
+      valid: true, semanticModelFingerprint: '', changeFingerprint: '', diagnostics: [],
     });
     expect(diff.entries[0].children).toContainEqual(expect.objectContaining({
       kind: 'property',
@@ -244,7 +244,7 @@ describe('difference output', () => {
       }],
     };
     const diff = createSemanticDiff(empty, target, {
-      valid: true, formalFingerprint: '', changeFingerprint: '', diagnostics: [],
+      valid: true, semanticModelFingerprint: '', changeFingerprint: '', diagnostics: [],
     });
     expect(diff.entries).toHaveLength(1);
     expect(diff.entries[0]).not.toHaveProperty('scope');

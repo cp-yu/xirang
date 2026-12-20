@@ -56,7 +56,7 @@ describe('Candidate status', () => {
   it('reports the missing Candidate once, without cascading file diagnostics', async () => {
     const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, data: { valid: false, counts: { candidate: 1, formal: 0 } },
+    expect(JSON.parse(result.stdout)).toMatchObject({ success: false, data: { valid: false, counts: { candidate: 1, current: 0 } },
       diagnostics: [{ code: 'NO_ACTIVE_CANDIDATE', suggestion: expect.stringContaining('candidate init') }] });
   });
 

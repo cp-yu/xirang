@@ -1,10 +1,10 @@
 import { compileChange } from '../../core/change-compiler.js';
-import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
+import { currentBaselineDiagnostics, readCurrentBaseline } from '../../core/model/current-model.js';
 import { validateArchitecture, type ArchitectureValidationResult } from '../../utils/architecture-validator.js';
 import { requireActiveChange } from './active-change.js';
 
 export interface ValidateArchitectureOptions {
-  /** Validate the Expected Semantic Model of an active change instead of the Formal one. */
+  /** Validate the Expected Semantic Model of an active change instead of the current Semantic Model. */
   change?: string;
 }
 
@@ -19,5 +19,5 @@ export async function validateArchitectureCommand(
     return validateArchitecture(compiled.diagnostics);
   }
 
-  return validateArchitecture(formalBaselineDiagnostics(await readFormalBaseline(projectRoot)));
+  return validateArchitecture(currentBaselineDiagnostics(await readCurrentBaseline(projectRoot)));
 }

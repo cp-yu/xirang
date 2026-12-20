@@ -137,7 +137,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
     } else if (hasSection?.(element, section) === false) {
       issues.push({
         severity: 'error', code: 'unknown-goal-contract', line, identity,
-        message: `${id}: Section "${identity}" does not exist in the Expected or Formal Contract.`,
+        message: `${id}: Section "${identity}" does not exist in the Contract in the Expected or current Semantic Model.`,
       });
     } else if (id.startsWith('G')) references.add(identity);
   }

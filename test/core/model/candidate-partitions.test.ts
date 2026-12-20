@@ -26,16 +26,16 @@ const CANDIDATE_FILES: Record<string, string> = {
 
 async function createProject(
   candidateFiles: Record<string, string> = CANDIDATE_FILES,
-  formalFiles: Record<string, string> = {},
+  currentFiles: Record<string, string> = {},
 ): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-'));
   roots.push(root);
   await fs.mkdir(path.join(root, '.xirang'));
   await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
-  if (Object.keys(formalFiles).length) for (const partition of PARTITIONS) {
+  if (Object.keys(currentFiles).length) for (const partition of PARTITIONS) {
     await fs.mkdir(path.join(root, '.xirang', 'model', partition), { recursive: true });
   }
-  for (const [relative, content] of Object.entries(formalFiles)) {
+  for (const [relative, content] of Object.entries(currentFiles)) {
     const target = path.join(root, '.xirang', 'model', ...relative.split('/'));
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, content, 'utf8');
@@ -70,7 +70,7 @@ describe('three-partition Candidate', () => {
     expect(result.diagnostics).toEqual([]);
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toBeTruthy();
-    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
   });
 
   it('reports semantic model errors found in the Candidate partitions', async () => {

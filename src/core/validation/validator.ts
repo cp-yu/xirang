@@ -29,7 +29,7 @@ export interface ChangeDeltaValidationContext {
   reportedDiagnostics?: readonly ChangeDiagnostic[];
 }
 
-/** Shared by Formal and Candidate validation: a Section is invalid only when its body is empty. */
+/** Shared by Semantic Model and Candidate validation: a Section is invalid only when its body is empty. */
 export function emptySectionIssues(element: ModelElement, unitPath: string): ValidationIssue[] {
   const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
   return element.sections.flatMap((section, index) => {
@@ -71,7 +71,7 @@ export class Validator {
 
   /**
    * Notation-level validation of the Section deltas carried by the change's Element units.
-   * Identity resolution against the Formal model belongs to `applySemanticDelta`, not here.
+   * Identity resolution against the current Semantic Model belongs to `applySemanticDelta`, not here.
    */
   async validateChangeDeltaSpecs(changeDir: string, context?: ChangeDeltaValidationContext): Promise<ValidationReport> {
     const issues: ValidationIssue[] = [];

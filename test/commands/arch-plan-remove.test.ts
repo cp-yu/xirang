@@ -37,7 +37,7 @@ describe('arch plan-remove command', () => {
     return directory;
   }
 
-  it.each([false, true])('reports deterministic formal dependencies and diagnostics without writing (warning=%s)', async warning => {
+  it.each([false, true])('reports deterministic current Semantic Model dependencies and diagnostics without writing (warning=%s)', async warning => {
     if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
     const before = await fs.readFile(path.join(modelRoot, 'elements', 'old.id.md'), 'utf8');
     const byId = await runCLI(['arch', 'plan-remove', 'old.id', '--json'], { cwd: root });
@@ -49,7 +49,7 @@ describe('arch plan-remove command', () => {
     expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('ENTITY_PARTITION_MISMATCH');
     const idResult = JSON.parse(byId.stdout).data;
     expect(idResult.subject).toEqual({ identity: 'old.id', title: 'Old' });
-    expect(idResult.analysis).toEqual({ mode: 'formal-only' });
+    expect(idResult.analysis).toEqual({ mode: 'current-only' });
     expect(idResult.handled).toBeNull();
     expect(idResult.parent).toBe('project.root');
     expect(idResult.unresolved).toEqual({
@@ -64,7 +64,7 @@ describe('arch plan-remove command', () => {
     const text = await runCLI(['arch', 'plan-remove', 'old.id'], { cwd: root });
     const lines = text.stdout.split('\n');
     expect(lines[0]).toContain('old.id');
-    expect(lines[0]).toContain('formal-only');
+    expect(lines[0]).toContain('current-only');
     expect(lines).toContain('    consumer.id --invokes--> old.id');
     expect(lines).toContain('    child.id');
     expect(text.stdout).toMatch(/handled: not analysed/);
@@ -81,9 +81,9 @@ describe('arch plan-remove command', () => {
       { identity: 'kept', parent, definition: link, sections: `## Contract\n\n${section}` },
     ] });
     const args = ['arch', 'plan-remove', 'retired'];
-    const formal = await runCLI([...args, '--json'], { cwd: root });
-    expect(formal.exitCode).toBe(0);
-    const before = JSON.parse(formal.stdout).data;
+    const current = await runCLI([...args, '--json'], { cwd: root });
+    expect(current.exitCode).toBe(0);
+    const before = JSON.parse(current.stdout).data;
     const cleared = [
       { source: 'gone', at: { in: 'definition' } },
       { source: 'kept', at: { in: 'definition' } },
@@ -101,7 +101,7 @@ describe('arch plan-remove command', () => {
     const pending = await runCLI([...args, '--json'], { cwd: root });
     expect(pending.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(pending.stdout);
-    expect(diagnostics).toMatchObject([{ code: 'UNRESOLVED_ELEMENT_REFERENCE', scope: { kind: 'formal' } }]);
+    expect(diagnostics).toMatchObject([{ code: 'UNRESOLVED_ELEMENT_REFERENCE', scope: { kind: 'current' } }]);
     expect(data.handled).toMatchObject({ count: 2, references: cleared });
     expect(data.unresolved).toEqual({ count: 1, references: [surviving], relationships: [], descendants: [] });
     const text = await runCLI(args, { cwd: root });
@@ -171,7 +171,7 @@ describe('arch plan-remove command', () => {
     } else expect(issue).not.toHaveProperty('repair');
   });
 
-  it('labels Formal preflight failures even with a colliding Change path', async () => {
+  it('labels current Semantic Model preflight failures even with a colliding Change path', async () => {
     const file = path.posix.join('elements', 'invalid.md');
     const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
     await writeActiveChange('selected-change', { [file]: source });
@@ -180,9 +180,9 @@ describe('arch plan-remove command', () => {
     const text = await runCLI(args, { cwd: root });
     const json = await runCLI([...args, '--json'], { cwd: root });
     expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
-    expect(text.stderr).toContain('formal:' + file + ':4');
+    expect(text.stderr).toContain('current:' + file + ':4');
     expect(text.stderr).not.toContain('selected-change');
-    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ scope: { kind: 'formal', file, line: 4 } });
+    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ scope: { kind: 'current', file, line: 4 } });
   });
 
   it('keeps location and repair even when the target cannot be constructed', async () => {

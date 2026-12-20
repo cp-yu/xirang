@@ -510,7 +510,7 @@ it('reserves one namespace for concurrent Review and Opt and leaves interrupted 
   await expect(openAssignment(root, 'demo', both[0].assignmentId, 'opt', false)).rejects.toThrow('Assignment context mismatch');
 }, 20000);
 
-it('uses committed tasks, Formal and Delta Section identities instead of later working files', async () => {
+it('uses committed tasks, current Semantic Model and Delta Section identities instead of later working files', async () => {
   const committed = await start(Buffer.concat([Buffer.from(goal + pending), Buffer.from([255])]));
   const { record, baseline } = await activeRecord(impl, 'demo');
   const context = { role: 'review' as const, assignment: full, projectRoot: root, checkoutRoot: impl,
@@ -527,7 +527,7 @@ it('uses committed tasks, Formal and Delta Section identities instead of later w
   const combined = goal + goal.slice(9).replace('G1', 'G2').replace('Business Logic', 'New rule');
   await fs.writeFile(taskFile, combined);
   await expect(checkAt(missing)).rejects.toThrow('Missing');
-  const valid = await commit('Formal and Delta references');
+  const valid = await commit('current Semantic Model and Delta references');
   await fs.rm(delta);
   await fs.rm(path.join(impl, '.xirang', 'model', 'elements', 'cli.md'));
   await fs.writeFile(taskFile, pending);

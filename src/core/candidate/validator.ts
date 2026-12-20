@@ -16,8 +16,8 @@ import {
   type ChangeDiff,
 } from '../semantic-diff.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, type ParsedModel } from '../model/parser.js';
-import { formalBaselineDiagnostics, parsedModelDiagnostics, readFormalBaseline, workspaceSetupIssue } from '../model/formal-state.js';
-import { formalModuleOf } from '../model/index-map.js';
+import { currentBaselineDiagnostics, parsedModelDiagnostics, readCurrentBaseline, workspaceSetupIssue } from '../model/current-model.js';
+import { sourceModuleOf } from '../model/index-map.js';
 import { emptySectionIssues } from '../validation/validator.js';
 import { PARTITIONS, type Partition, type SemanticModel } from '../model/types.js';
 import { computeCandidateDigest } from './digest.js';
@@ -42,12 +42,12 @@ export type CandidateComparison =
   | {
       baseline: 'invalid';
       diff: 'unavailable';
-      reason: 'formal-model-invalid';
+      reason: 'current-model-invalid';
     }
   | {
-      baseline: 'formal';
+      baseline: 'current';
       diff: 'available';
-      formalFingerprint: string;
+      semanticModelFingerprint: string;
     };
 
 export interface CandidateValidationResult {
@@ -176,7 +176,7 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
       diagnostics.push(diagnostic('CANDIDATE_SYMLINK', relative || '.', 'Candidate source SHALL NOT contain symlinks.'));
       return;
     }
-    // Formal readers ignore hidden paths. Only inert placeholders may be reviewed there.
+    // Semantic Model readers ignore hidden paths. Only inert placeholders may be reviewed there.
     if (path.posix.basename(relative).startsWith('.') && !(stat.isFile() && isPlaceholder(relative))) {
       diagnostics.push(diagnostic('CANDIDATE_FILE_UNEXPECTED', relative, 'Hidden Candidate entries cannot represent semantic units.'));
       return;
@@ -329,10 +329,10 @@ function parseCandidateSemanticModel(files: CandidateSnapshotFile[]) {
   return parsed;
 }
 
-/** Model diagnostics plus the Section rule Formal applies, so a valid Candidate stays valid once promoted. */
+/** Model diagnostics plus the Semantic Model Section rule, so a valid Candidate stays valid once promoted. */
 function candidateModelDiagnostics(parsed: ParsedModel): ChangeDiagnostic[] {
   const contract = parsed.model.elements.flatMap(element => emptySectionIssues(element,
-    formalModuleOf(parsed.index, 'element-declaration', element.declaration.identity)?.path ?? '')
+    sourceModuleOf(parsed.index, 'element-declaration', element.declaration.identity)?.path ?? '')
     .map(({ code, path: unitPath, message, identity }): ChangeDiagnostic => ({ level: 'ERROR', code: code!, path: unitPath, message, identity })));
   return [...parsedModelDiagnostics(parsed), ...contract].map(normalizeDiagnostic);
 }
@@ -345,7 +345,7 @@ export function validateCandidateSemanticModel(files: CandidateSnapshotFile[]): 
 export async function validateCandidateDirectory(
   projectRootInput: string,
   candidateRootInput: string,
-  formal?: ParsedModel,
+  currentModel?: ParsedModel,
 ): Promise<CandidateSnapshotValidation> {
   const projectRoot = path.resolve(projectRootInput);
   const candidateRoot = path.resolve(candidateRootInput);
@@ -360,14 +360,14 @@ export async function validateCandidateDirectory(
   const unavailable = (issue: ChangeDiagnostic): CandidateSnapshotValidation => ({
     result: {
       valid: false, diagnostics: [issue], inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [] }, bytes: 0 },
-      comparison: { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' },
+      comparison: { baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' },
     },
     snapshot: { root: candidateRoot, files: [], reviewDigest: computeCandidateDigest([]) },
     candidateValid: false,
     parsed: null,
   });
   const workspaceIssue = await workspaceSetupIssue(projectRoot);
-  if (workspaceIssue?.code === 'MISSING_WORKSPACE') return unavailable({ ...workspaceIssue, source: 'formal' });
+  if (workspaceIssue?.code === 'MISSING_WORKSPACE') return unavailable({ ...workspaceIssue, source: 'current' });
   let readable = false;
   try {
     readable = await assertRegularDirectories(ancestors, 'INVALID_CANDIDATE_PATH', 'Candidate', true);
@@ -399,22 +399,22 @@ export async function validateCandidateDirectory(
   }
 
   const candidateValid = diagnostics.every(item => item.level !== 'ERROR');
-  const baseline = formal ?? (await readFormalBaseline(projectRoot)).parsed;
-  const formalDiagnostics = formalBaselineDiagnostics({ parsed: baseline });
-  diagnostics.push(...formalDiagnostics.map(issue => ({ ...issue, source: 'formal' as const })));
+  const baseline = currentModel ?? (await readCurrentBaseline(projectRoot)).parsed;
+  const currentDiagnostics = currentBaselineDiagnostics({ parsed: baseline });
+  diagnostics.push(...currentDiagnostics.map(issue => ({ ...issue, source: 'current' as const })));
   const normalizedDiagnostics = dedupeDiagnostics(diagnostics.map(normalizeDiagnostic));
   const valid = normalizedDiagnostics.every(item => item.level !== 'ERROR');
   let comparison: CandidateComparison;
   let diff: ChangeDiff | undefined;
-  if (formalDiagnostics.some(issue => issue.level === 'ERROR')) {
-    comparison = { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' };
+  if (currentDiagnostics.some(issue => issue.level === 'ERROR')) {
+    comparison = { baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' };
   } else {
-    const formalFingerprint = semanticModelFingerprint(baseline.model);
-    comparison = { baseline: 'formal', diff: 'available', formalFingerprint };
+    const currentFingerprint = semanticModelFingerprint(baseline.model);
+    comparison = { baseline: 'current', diff: 'available', semanticModelFingerprint: currentFingerprint };
     diff = createSemanticDiff(baseline.model, candidateModel.model, {
       change: 'candidate',
       valid,
-      formalFingerprint,
+      semanticModelFingerprint: currentFingerprint,
       changeFingerprint: reviewDigest,
       diagnostics: normalizedDiagnostics,
     });
@@ -444,9 +444,9 @@ export async function validateCandidateDirectory(
   };
 }
 
-export async function validateCandidateSnapshot(projectRootInput: string, formal?: ParsedModel): Promise<CandidateSnapshotValidation> {
+export async function validateCandidateSnapshot(projectRootInput: string, currentModel?: ParsedModel): Promise<CandidateSnapshotValidation> {
   const projectRoot = path.resolve(projectRootInput);
-  return validateCandidateDirectory(projectRoot, path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'), formal);
+  return validateCandidateDirectory(projectRoot, path.join(projectRoot, XIRANG_DIR_NAME, 'candidate'), currentModel);
 }
 
 export async function validateCandidate(projectRoot: string): Promise<CandidateValidationResult> {

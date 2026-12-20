@@ -12,7 +12,7 @@ export interface CandidatePromotionMetadata {
   schemaVersion: 1;
   reviewDigest: string;
   promotedAt: string;
-  previousFormalFingerprint: string;
+  previousSemanticModelFingerprint: string;
   previous: Record<string, string>;
 }
 

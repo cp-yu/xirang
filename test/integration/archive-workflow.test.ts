@@ -148,8 +148,8 @@ describe('architecture archive workflow', () => {
       await Promise.allSettled(processes.map(({ done }) => done));
     }
 
-    const formal = path.join(root, '.xirang', 'model', unit);
-    await expect(fs.readFile(formal, 'utf8')).resolves.toContain('definition: Winner');
+    const current = path.join(root, '.xirang', 'model', unit);
+    await expect(fs.readFile(current, 'utf8')).resolves.toContain('definition: Winner');
     await expect(fs.readFile(path.join(contenderSource, unit), 'utf8')).resolves.toBe(change('Contender'));
     await expect(fs.access(winningSource)).rejects.toMatchObject({ code: 'ENOENT' });
     const archive = path.join(path.dirname(winningSource), 'archive');

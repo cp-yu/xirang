@@ -237,7 +237,7 @@ export const diagnosticRegistry = {
   TAG_RESOLVE_FAILED: warning,
   TARGET_REQUIRED: error,
   TARGET_ROUNDTRIP_MISMATCH: error,
-  TASKS_CONTRACT_UNRESOLVED: { ...error, suggestion: 'Return to Propose to reconcile the tasks.md Contract references with the Expected and Formal model.' },
+  TASKS_CONTRACT_UNRESOLVED: { ...error, suggestion: 'Return to Propose to reconcile the tasks.md Contract references with the Expected and current Semantic Models.' },
   TASKS_INVALID: { ...error, suggestion: 'Correct the reported lines of the committed tasks.md, commit, and delegate again.' },
   TASKS_MISSING: { ...error, suggestion: 'Commit the Change tasks.md before delegating.' },
   TOOL_ARTIFACTS_RETIRED: info,

@@ -21,7 +21,7 @@ import {
   SEMANTIC_PARTITIONS,
   type SemanticDirectoryTransactionFileSystem,
 } from '../model/transaction.js';
-import { parsedModelDiagnostics, requireWorkspaceSetup } from '../model/formal-state.js';
+import { parsedModelDiagnostics, requireWorkspaceSetup } from '../model/current-model.js';
 import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
 import {
@@ -259,7 +259,7 @@ async function promoteReviewedCandidate(
     requireReviewedCandidate(frozen, suppliedDigest, 'Candidate validation failed after snapshot');
 
     const previousTree = await readSemanticTree(projectRoot);
-    const previousFormalFingerprint = semanticTreeFingerprint(previousTree);
+    const previousSemanticModelFingerprint = semanticTreeFingerprint(previousTree);
     const targetTree = new Map([...previousTree].filter(([file]) => path.posix.basename(file) === PARTITION_KEEP_FILE));
     for (const file of frozen.snapshot.files) {
       if (isPartitionFile(file.path)) targetTree.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
@@ -268,7 +268,7 @@ async function promoteReviewedCandidate(
     const recordSource = frozen.snapshot.record;
 
     await stageCandidateTarget(stagingRoot, targetTree);
-    await applySemanticDirectoryTransaction(projectRoot, previousFormalFingerprint, stagingRoot, {
+    await applySemanticDirectoryTransaction(projectRoot, previousSemanticModelFingerprint, stagingRoot, {
       cleanup: false,
       filesystem: options.transactionFilesystem,
       beforeReplacement: async () => {
@@ -282,7 +282,7 @@ async function promoteReviewedCandidate(
           schemaVersion: 1,
           reviewDigest: suppliedDigest,
           promotedAt: promotedAt.toISOString(),
-          previousFormalFingerprint,
+          previousSemanticModelFingerprint,
           previous: Object.fromEntries(SEMANTIC_PARTITIONS.map(partition => [partition, `previous/${partition}`])),
         });
       },
@@ -290,8 +290,8 @@ async function promoteReviewedCandidate(
         const historyFingerprint = semanticTreeFingerprint(
           await readSemanticDirectoryTree(path.join(history!.directory, 'previous')),
         );
-        if (historyFingerprint !== previousFormalFingerprint) {
-          throw new Error('Promotion history does not match the complete formal preimage.');
+        if (historyFingerprint !== previousSemanticModelFingerprint) {
+          throw new Error('Promotion history does not match the complete preimage of the Semantic Model.');
         }
       },
       postWrite: async () => {

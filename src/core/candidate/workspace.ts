@@ -7,7 +7,7 @@ import path from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 import { readFileYaml } from '../model/frontmatter.js';
 import { XIRANG_DIR_NAME } from '../config.js';
-import { formalBaselineDiagnostics, readFormalBaseline, requireWorkspaceSetup } from '../model/formal-state.js';
+import { currentBaselineDiagnostics, readCurrentBaseline, requireWorkspaceSetup } from '../model/current-model.js';
 import { PARTITIONS, type Partition } from '../model/types.js';
 import { assertRegularDirectories } from '../record/paths.js';
 import { checkedHistoryDirectory, pathExists as exists } from '../promotion-paths.js';
@@ -110,8 +110,8 @@ async function resolveBaseline(
   }
 
   if (input.kind === 'current') {
-    const baseline = await readFormalBaseline(projectRoot);
-    const errors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
+    const baseline = await readCurrentBaseline(projectRoot);
+    const errors = currentBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
     if (errors.length) throw new ArtifactError(errors.map(formatLocatedIssue).join('\n'), errors);
     for (const partition of PARTITIONS) await fs.mkdir(path.join(staging, partition));
     for (const [file, bytes] of baseline.files) {

@@ -67,11 +67,11 @@ describe('complete target delta Specs', () => {
         sections: [{ name: 'Login', body: `The system SHALL support login.\n\n${examples}` }],
       }],
     });
-    const formal = model('#### Existing path\n\nold body\n\n#### Legacy path\n\nlegacy body');
+    const current = model('#### Existing path\n\nold body\n\n#### Legacy path\n\nlegacy body');
     const target = model('#### Existing path\n\nnew body\n\n#### MFA path\n\nmfa body');
 
-    const diff = createSemanticDiff(formal, target, {
-      change: 'change', valid: true, formalFingerprint: 'formal', changeFingerprint: 'change', diagnostics: [],
+    const diff = createSemanticDiff(current, target, {
+      change: 'change', valid: true, semanticModelFingerprint: 'current', changeFingerprint: 'change', diagnostics: [],
     });
     const section = diff.entries.find(entry => entry.kind === 'section');
 

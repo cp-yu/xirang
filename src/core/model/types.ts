@@ -92,7 +92,7 @@ export function readDeltaOperation(value: unknown): DeltaOperation | undefined {
 interface OmittedOwner {
   entity?: DiagnosticEntity;
   identity?: string;
-  /** Undefined for Formal or an unreadable header; null for a decoded Delta header without a valid operation. */
+  /** Undefined for a Semantic Model unit or an unreadable header; null for a decoded Delta header without a valid operation. */
   operation?: DeltaOperation | null;
 }
 

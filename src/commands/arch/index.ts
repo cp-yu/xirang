@@ -106,7 +106,7 @@ export function registerArchCommand(program: Command): void {
       for (const issue of result.warnings) reportIssue({ ...issue, level: 'warning' });
       if (options.json) {
         resultData({
-          scope: options.change !== undefined ? { model: 'expected', change: options.change } : { model: 'formal' },
+          scope: options.change !== undefined ? { model: 'expected', change: options.change } : { model: 'current' },
           valid: result.success,
           counts: { errors: result.errors.length, warnings: result.warnings.length },
         });

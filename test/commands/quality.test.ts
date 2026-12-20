@@ -113,8 +113,20 @@ describe('quality public CLI', () => {
       expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INVALID_INPUT');
     }
     expect(await fs.readFile(file())).toEqual(before);
+  });
+
+  it('persists the not-performed disposition and rejects the retired spelling', async () => {
+    expect((await cli('baseline', 'c1')).exitCode).toBe(0);
     expect(await cli('opt', 'c1', '--not-performed', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
+    const record = JSON.parse(await fs.readFile(file(), 'utf8'));
+    expect(record.opt).toEqual({ disposition: 'not-performed', reason: 'Small change' });
     expect(JSON.parse((await cli('status', 'c1')).stdout).data.opt).toEqual({ status: 'not-performed', reason: 'Small change' });
+
+    record.opt.disposition = 'not_performed';
+    await fs.writeFile(file(), JSON.stringify(record));
+    const result = await cli('status', 'c1');
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INVALID_QUALITY_RECORD');
   });
 
   it.each([['{bad', 'MALFORMED_QUALITY_RECORD'], ['{"schemaVersion":6}', 'UNSUPPORTED_QUALITY_VERSION'],

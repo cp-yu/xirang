@@ -51,8 +51,8 @@ const header = '---\nentity: element-declaration\nidentity: x\nkind: k\nparent: 
 
 it.each(['\n', '\r\n', '\r'])('isolates source lines across %j endings', eol => {
   const files = (text: string) => new Map([[file, text.replaceAll('\n', eol)]]);
-  const formal = parseSemanticModelFiles(files(header + 'outside\n## Contract\n### Section: OK\nbody'));
-  expect(formal.diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining('model-element-declaration.md') } });
+  const current = parseSemanticModelFiles(files(header + 'outside\n## Contract\n### Section: OK\nbody'));
+  expect(current.diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining('model-element-declaration.md') } });
   const delta = parseSemanticDeltaFiles(files(header + '## INVALID Sections\n### Section: OK\nbody'));
   expect(delta.diagnostics.find(issue => issue.code === 'UNSUPPORTED_OPERATION')).toMatchObject({
     line: 8, repair: { templatePath: expect.stringContaining('delta-element-declaration.md') },
@@ -111,12 +111,12 @@ it.each(['\t', '\t\t', '\t  '])('locates YAML indentation errors for %j', fragme
   }
 });
 
-function issuesFor(path: string, formal: string, code: string) {
-  const delta = formal.replace(/^---(\r\n?|\n)(\{)?/, (_, eol, flow) =>
+function issuesFor(path: string, current: string, code: string) {
+  const delta = current.replace(/^---(\r\n?|\n)(\{)?/, (_, eol, flow) =>
     '---' + eol + (flow ? '{operation: ADDED, ' : 'operation: ADDED' + eol));
   return [
-    parseSemanticModelFiles(new Map([[path, formal]])).diagnostics,
-    validateCandidateSemanticModel([{ path, bytes: Buffer.from(formal) }]),
+    parseSemanticModelFiles(new Map([[path, current]])).diagnostics,
+    validateCandidateSemanticModel([{ path, bytes: Buffer.from(current) }]),
     parseSemanticDeltaFiles(new Map([[path, delta]])).diagnostics,
   ].map(issues => issues.find(issue => issue.code === code));
 }
@@ -138,7 +138,7 @@ it.each([
 
 it.each([
   ['element-declaration', 'entity', 'UNKNOWN_ENTITY', ['entity']],
-] as const)('does not echo invalid values for %s in Formal, Candidate or Delta', (entity, key, code, field) => {
+] as const)('does not echo invalid values for %s in current Semantic Model, Candidate or Delta', (entity, key, code, field) => {
   const declaration = key === 'entity' ? '' : 'entity: ' + entity + '\n';
   const source = '---\n' + declaration + 'identity: x\n' + key + ': |\n    PRIVATE\n    other detail\n---\n';
   for (const issue of issuesFor('metamodel/x.md', source, code)) {
@@ -194,10 +194,10 @@ it.each(['identity', 'parent', 'kind', 'target'])('does not echo invalid %s in s
   }
 });
 
-it('locates undecodable bytes without echoing them in Formal, Candidate and Delta diagnostics', () => {
+it('locates undecodable bytes without echoing them in current Semantic Model, Candidate and Delta diagnostics', () => {
   const bytes = Buffer.concat([Buffer.from(header), Buffer.from([255]), Buffer.from('\nprivate')]);
   const issues = validateCandidateSemanticModel([{ path: file, bytes }]);
-  for (const origin of ['formal', 'delta'] as const) {
+  for (const origin of ['current', 'delta'] as const) {
     const diagnostics: import('../../../src/core/model/types.js').ModelDiagnostic[] = [];
     expect(decodeSemanticFiles(new Map([[file, bytes]]), diagnostics, origin).size).toBe(0);
     expect(diagnostics[0]).toMatchObject({ line: 8, repair: { templatePath: expect.stringContaining(origin === 'delta' ? 'delta-element-declaration.md' : 'model-element-declaration.md') } });

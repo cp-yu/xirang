@@ -102,7 +102,7 @@ export function minimalModel(overrides: ModelFixture = {}): ModelFixture {
   };
 }
 
-/** Writes a Formal model in a simulated setup workspace; use writeModel for raw trees. */
+/** Writes a Semantic Model in a simulated setup workspace; use writeModel for raw trees. */
 export async function writeProjectModel(projectRoot: string, fixture: ModelFixture): Promise<void> {
   await writeModel(path.join(projectRoot, '.xirang', 'model'), fixture);
   const config = projectConfigPath(projectRoot);

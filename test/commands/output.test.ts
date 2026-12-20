@@ -279,7 +279,7 @@ it.each([
   ['metamodel/project.md', 'metamodel/duplicate.md'],
   ['metamodel/links.md', 'metamodel/duplicate.md'],
   ['relationships/links.yaml', 'relationships/duplicate.yaml'],
-])('rejects a duplicate Formal identity at %s even for a no-Delta delivery', async (original, duplicate) => {
+])('rejects a duplicate current Semantic Model identity at %s even for a no-Delta delivery', async (original, duplicate) => {
   await writeProjectModel(root, minimalModel({
     relationshipKinds: [{ identity: 'links' }],
     relationships: [{ source: 'root', kind: 'links', target: 'root' }],
@@ -293,7 +293,7 @@ it.each([
   const [first, second] = [original, duplicate].sort();
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'DUPLICATE_FORMAL_IDENTITY', source: 'formal', path: second, message: expect.stringContaining(first),
+    code: 'DUPLICATE_FORMAL_IDENTITY', source: 'current', path: second, message: expect.stringContaining(first),
   }));
   if (original === rootFile) {
     const refused = await runCLI(['archive', 'no-delta', '--yes', '--json'], { cwd: root });
@@ -474,7 +474,7 @@ it('requires .delta-noop for a preview that contains only writeback staging and 
   expect(JSON.parse(marked.stdout).data.preview.counts.objects).toBe(0);
 });
 
-it('rejects a new owner of the exact path of a removed Formal unit', async () => {
+it('rejects a new owner of the exact path of a removed current Semantic Model unit', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'old-id', fileName: 'new-id' }] }));
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
@@ -527,7 +527,7 @@ it('allows a replacement tuple to use the existing container for the same Relati
     .resolves.toBe('relationships:\n  - source: child\n    kind: links\n    target: root\n');
 });
 
-it.each(['Delta', 'Formal'])('preserves an independent Section preview when a %s partition is a regular file', async damaged => {
+it.each(['Delta', 'current Semantic Model'])('preserves an independent Section preview when a %s partition is a regular file', async damaged => {
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
@@ -537,7 +537,7 @@ it.each(['Delta', 'Formal'])('preserves an independent Section preview when a %s
       definition: 'Project root definition.', sections: '## ADDED Sections\n\n### Section: New\n\nRoot SHALL keep the record.' }),
   });
   const badPartition = path.join(damaged === 'Delta' ? source : model, 'relationships');
-  if (damaged === 'Formal') await fs.rmdir(badPartition);
+  if (damaged === 'current Semantic Model') await fs.rmdir(badPartition);
   await fs.writeFile(badPartition, 'Not a directory.');
 
   const preview = await runCLI(['check', '--change', 'bad-partition', '--preview', '--json'], { cwd: root });
@@ -554,21 +554,21 @@ it.each(['Delta', 'Formal'])('preserves an independent Section preview when a %s
   await expect(readModelTree(model)).resolves.toEqual(before);
 });
 
-it.each(['delta-partition', 'formal-partition', 'formal-root'])('rejects linked semantic roots before reading or writing their target (%s)', async linked => {
+it.each(['delta-partition', 'current-partition', 'current-root'])('rejects linked semantic roots before reading or writing their target (%s)', async linked => {
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'linked-item' }] }));
   const model = path.join(root, '.xirang', 'model');
-  const formalUnit = 'elements/linked-item.md';
+  const currentUnit = 'elements/linked-item.md';
   const initial = await readModelTree(model);
   const delta = '---\noperation: MODIFIED\n' + elementUnit({ identity: 'linked-item', definition: 'Planned definition.' }).slice(4);
   const source = await writeChangeDelta(root, 'linked-root', {
-    'proposal.md': '# Linked root\n', 'design.md': 'Update the existing definition.\n', [formalUnit]: delta,
+    'proposal.md': '# Linked root\n', 'design.md': 'Update the existing definition.\n', [currentUnit]: delta,
   });
-  const symbolic = linked === 'delta-partition' ? path.join(source, 'elements') : linked === 'formal-root' ? model : path.join(model, 'elements');
+  const symbolic = linked === 'delta-partition' ? path.join(source, 'elements') : linked === 'current-root' ? model : path.join(model, 'elements');
   const external = path.join(root, 'outside-semantic-tree');
   await fs.rename(symbolic, external);
   await fs.symlink(process.platform === 'win32' ? external : path.relative(path.dirname(symbolic), external), symbolic,
     process.platform === 'win32' ? 'junction' : 'dir');
-  const externalFile = path.join(external, linked === 'formal-root' ? formalUnit : 'linked-item.md');
+  const externalFile = path.join(external, linked === 'current-root' ? currentUnit : 'linked-item.md');
   const outsideBefore = await fs.readFile(externalFile);
   if (linked === 'delta-partition') {
     const status = await runCLI(['status', '--change', 'linked-root', '--no-quality', '--details', '--json'], { cwd: root });
@@ -579,7 +579,7 @@ it.each(['delta-partition', 'formal-partition', 'formal-root'])('rejects linked 
   const preview = await runCLI(['check', '--change', 'linked-root', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode).toBe(1);
   expect(JSON.parse(preview.stdout).diagnostics).toContainEqual(expect.objectContaining({
-    scope: expect.objectContaining({ file: linked === 'formal-root' ? '.' : 'elements' }),
+    scope: expect.objectContaining({ file: linked === 'current-root' ? '.' : 'elements' }),
     message: expect.stringContaining(`INVALID_SEMANTIC_DIRECTORY: ${symbolic}`),
   }));
   expect(JSON.parse(preview.stdout).data.preview.objects).toEqual([]);
@@ -588,7 +588,7 @@ it.each(['delta-partition', 'formal-partition', 'formal-root'])('rejects linked 
   expect(JSON.parse(delivery.stdout).diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining(symbolic) }));
   await expect(fs.readFile(externalFile)).resolves.toEqual(outsideBefore);
   expect((await fs.lstat(symbolic)).isSymbolicLink()).toBe(true);
-  await expect(fs.readFile(path.join(source, formalUnit), 'utf8')).resolves.toBe(delta);
+  await expect(fs.readFile(path.join(source, currentUnit), 'utf8')).resolves.toBe(delta);
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
   if (linked === 'delta-partition') await expect(readModelTree(model)).resolves.toEqual(initial);
 });
@@ -644,7 +644,7 @@ it.each([
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
-it('keeps a readable Formal Relationship when its YAML comment resembles a Contract heading', async () => {
+it('keeps a readable current Semantic Model Relationship when its YAML comment resembles a Contract heading', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item' }], relationshipKinds: [{ identity: 'links' }] }));
   const file = 'relationships/links.yaml';
   const edge = '    source: root\n    kind: links\n    target: item\n';
@@ -656,7 +656,7 @@ it('keeps a readable Formal Relationship when its YAML comment resembles a Contr
   const result = await runCLI(['check', '--change', 'existing-edge', '--preview', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).diagnostics).toEqual([
-    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'formal', message: expect.stringContaining('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD') }),
+    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'current', message: expect.stringContaining('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD') }),
     expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'delta', message: expect.stringContaining('ADDED_IDENTITY_EXISTS') }),
   ]);
   expect(JSON.parse(result.stdout).data.preview.objects).toEqual([]);
@@ -699,28 +699,28 @@ it('names the actual noncanonical Delta source on target validation failure', as
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
-it.each(['Delta', 'Formal'])('locates a target Relationship diagnostic in its actual %s container', async origin => {
-  const formalFile = 'relationships/nested/actual-formal.yaml';
+it.each(['delta', 'current'])('locates a target Relationship diagnostic in its actual %s container', async origin => {
+  const currentFile = 'relationships/nested/actual-current.yaml';
   const deltaFile = 'relationships/nested/actual-delta.yaml';
   const relationship = 'relationships:\n  - source: item\n    kind: links\n    target: root\n';
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item' }], relationshipKinds: [{ identity: 'links' }] }));
   const model = path.join(root, '.xirang', 'model');
-  if (origin === 'Formal') {
-    const container = path.join(model, formalFile);
+  if (origin === 'current') {
+    const container = path.join(model, currentFile);
     await fs.mkdir(path.dirname(container), { recursive: true });
     await fs.writeFile(container, relationship);
   }
   const before = await readModelTree(model);
-  const units: Record<string, string> = origin === 'Delta' ? {
+  const units: Record<string, string> = origin === 'delta' ? {
     [deltaFile]: 'relationships:\n  - operation: ADDED\n    source: item\n    kind: missing-kind\n    target: root\n',
   } : { 'metamodel/links.md': '---\noperation: REMOVED\nentity: relationship-kind\nidentity: links\n---\n' };
   const name = 'invalid-relationship';
   const source = await writeChangeDelta(root, name, { 'proposal.md': '# Invalid relationship\n', ...units });
-  const expectedPath = origin === 'Delta' ? deltaFile : formalFile;
+  const expectedPath = origin === 'delta' ? deltaFile : currentFile;
   const result = await compileChange(root, name);
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'UNDECLARED_RELATIONSHIP_KIND', source: origin.toLowerCase(), path: expectedPath,
+    code: 'UNDECLARED_RELATIONSHIP_KIND', source: origin, path: expectedPath,
   }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   for (const [file, unit] of Object.entries(units)) await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);
@@ -756,7 +756,7 @@ it.each([
   await check(true);
 });
 
-it.each(['header', 'body'])('refuses delivery of a partial preview when the Formal %s is unreadable', async damaged => {
+it.each(['header', 'body'])('refuses delivery of a partial preview when the current Semantic Model %s is unreadable', async damaged => {
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang/model');
   const file = 'metamodel/not-the-identity.md';
@@ -795,16 +795,16 @@ function expectInvalidDelta(file: string, unit: string, code: string, line: numb
   });
 }
 
-function compileSections(delta: string, formal?: string) {
+function compileSections(delta: string, current?: string) {
   const base = parseSemanticModelFiles([
-    ['metamodel/project.md', projectKind], [rootFile, elementUnit({ ...rootDeclaration, sections: formal })],
+    ['metamodel/project.md', projectKind], [rootFile, elementUnit({ ...rootDeclaration, sections: current })],
   ]);
   expect(base.diagnostics).toEqual([]);
   return compileChange(root, 'sections', { base, plan: { plans: [], diagnostics: [] }, deltaFiles: new Map([[rootFile, delta]]) });
 }
 
-async function renderSections(delta: string, expected: string, formal?: string) {
-  const result = await compileSections(delta, formal);
+async function renderSections(delta: string, expected: string, current?: string) {
+  const result = await compileSections(delta, current);
   expect(result.diagnostics).toEqual([]);
   const target = result.target!.elements[0];
   const rendered = serializeElementUnit(target);
@@ -861,7 +861,7 @@ it.each(['# Not an operation', '   #'])('rejects a level-one heading (%j) that e
   expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'UNSCOPED_SECTION_CONTENT', 16);
 });
 
-it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', target => {
+it.each(['Delta', 'current Semantic Model'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', target => {
   const sections = `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n\u00a0\n\n### Section: R\n\nRoot MUST act.`;
   const unit = elementUnit({ ...rootDeclaration, sections });
   if (target === 'Delta') expectInvalidDelta(rootFile, unit, 'UNSCOPED_SECTION_CONTENT', 12);
@@ -870,12 +870,12 @@ it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph bef
   }));
 });
 
-it.each(['Delta', 'Formal'] as const)('rejects invalid UTF-8 in a %s semantic unit', target => {
+it.each(['Delta', 'current Semantic Model'] as const)('rejects invalid UTF-8 in a %s semantic unit', target => {
   const section = '### Section: Rule\n\nRoot SHALL follow';
   const unit = elementUnit({ ...rootDeclaration, sections: `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n${section}` });
   const bytes = Buffer.concat([Buffer.from(unit.trimEnd() + ' '), Buffer.from([0x80]), Buffer.from('.\n')]);
   const diagnostics: ModelDiagnostic[] = [];
-  const decoded = decodeSemanticFiles(new Map([[rootFile, bytes]]), diagnostics, target === 'Delta' ? 'delta' : 'formal');
+  const decoded = decodeSemanticFiles(new Map([[rootFile, bytes]]), diagnostics, target === 'Delta' ? 'delta' : 'current');
   expect(decoded.size).toBe(0);
   expect(diagnostics).toMatchObject([{
     code: 'NON_UTF8_UNIT_CONTENT', path: rootFile, line: 14, omittedOwner: { identity: 'root', entity: 'element-declaration' },
@@ -934,12 +934,12 @@ it.each([
   expectInvalidDelta(rootFile, elementUnit({ ...rootDeclaration, sections: `## REMOVED Sections\n\n${removal}` }), code, removal.includes('\n') ? 14 : 12);
 });
 
-it('rejects a mapped Section that would swallow its Formal successor', async () => {
-  const formal = elementUnit({ ...rootDeclaration, sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' });
+it('rejects a mapped Section that would swallow its current Semantic Model successor', async () => {
+  const current = elementUnit({ ...rootDeclaration, sections: '## Contract\n\n### Section: A\n\nRoot SHALL keep A.\n\n### Section: B\n\nRoot SHALL keep B.' });
   const delta = elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n### Section: A\n\nRoot SHALL keep A.\n\n```md\nExample reaches EOF.' });
   await writeProjectModel(root, minimalModel());
   const model = path.join(root, '.xirang', 'model');
-  await fs.writeFile(path.join(model, rootFile), formal);
+  await fs.writeFile(path.join(model, rootFile), current);
   initDelivery(root);
   const proposal = '# Swallowed Section\n';
   const source = await writeChangeDelta(root, 'invalid-delta', { 'proposal.md': proposal, [rootFile]: delta });
@@ -1020,7 +1020,7 @@ it.each([
     : { kind: 'section', identity: 'root#C', operation: 'ADDED' }]);
 });
 
-it('excludes ambiguous Formal hosts without discarding diffs of uniquely addressed hosts', async () => {
+it('excludes ambiguous current Semantic Model hosts without discarding diffs of uniquely addressed hosts', async () => {
   const section = (text: string) => `### Section: A\n\n${text}`;
   await writeProjectModel(root, minimalModel({ elements: [
     { identity: 'duplicate', sections: '## Contract\n\n' + section('First SHALL keep A.')
@@ -1092,7 +1092,7 @@ it('excludes entity removals with forbidden payload while keeping an independent
   ] });
 });
 
-it('previews a Section edit on a Formal host when its Declaration edit is invalid', async () => {
+it('previews a Section edit on a current Semantic Model host when its Declaration edit is invalid', async () => {
   const declaration = { identity: 'item' };
   await writeProjectModel(root, minimalModel({ elements: [{ ...declaration, sections:
     '## Contract\n\n### Section: Rule\n\nItem SHALL keep the rule.' }] }));
@@ -1175,8 +1175,8 @@ it.each(['\n', '\r\n', '\r'])('delivers the same Sections previewed, retaining M
   const result = await runCLI(['archive', 'preserve-markdown', '--yes', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 0, stderr: '' });
   const location = path.join(root, '.xirang', 'model', 'elements', 'root.md');
-  const formal = await fs.readFile(location, 'utf8');
-  expect(formal.slice(formal.indexOf('## Contract'))).toBe(`## Contract\n\n${first}\n\n${second}\n`);
+  const current = await fs.readFile(location, 'utf8');
+  expect(current.slice(current.indexOf('## Contract'))).toBe(`## Contract\n\n${first}\n\n${second}\n`);
   const archives = await fs.readdir(path.join(path.dirname(source), 'archive'));
   expect(archives).toHaveLength(1);
   await expect(fs.readFile(path.join(path.dirname(source), 'archive', archives[0], 'elements', 'root.md'), 'utf8')).resolves.toBe(delta);
@@ -1188,11 +1188,11 @@ it.each(['', '\n', '    ', '    \n\n'])('retains EOF fence content through compi
   const section = `### Section: Rule\n\nRoot SHALL keep the example.\n\n${example}`;
   const delta = elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Project root definition.',
     sections: `## ADDED Sections\n\n${section}` });
-  const { rendered: formal, diff } = await renderSections(delta, section);
+  const { rendered: current, diff } = await renderSections(delta, section);
   expect(diff.entries).toMatchObject([{ kind: 'section', identity: 'root#Rule', operation: 'ADDED' }]);
   const fenceValue = (input: string) => unified().use(remarkParse).parse(input).children.find(node => node.type === 'code')?.value;
-  expect(fenceValue(formal)).toBe(fenceValue(delta));
-  expect(fenceValue(formal)).toBe(`Example content.\n${tail}`);
+  expect(fenceValue(current)).toBe(fenceValue(delta));
+  expect(fenceValue(current)).toBe(`Example content.\n${tail}`);
 });
 
 it.each([
@@ -1205,13 +1205,13 @@ it.each([
   'Examples for\nRENAMED Sections\n----------------',
 ])('preserves Markdown nodes containing Section-like text (%j)', async example => {
   const section = `### Section: Rule\n\nRoot SHALL keep the rule.\n\n${example}\n\n#### Observable\n\nThe example stays literal.`;
-  const formal = '## Contract\n\n' + section;
+  const current = '## Contract\n\n' + section;
   const modify = (text: string) => elementUnit({ ...rootDeclaration, sections: '## MODIFIED Sections\n\n' + text });
-  const same = await compileSections(modify(section), formal);
+  const same = await compileSections(modify(section), current);
   expect(same.diagnostics).toEqual([]);
   expect(same.diff.entries).toEqual([]);
   const updated = section.replace('Root SHALL keep the rule.', 'Root SHALL preserve the updated rule.');
-  const result = await renderSections(modify(updated), updated, formal);
+  const result = await renderSections(modify(updated), updated, current);
   expect(result.diff.entries).toMatchObject([{ identity: 'root#Rule', operation: 'MODIFIED' }]);
   expect(result.sections).toMatchObject([{ name: 'Rule', body: expect.stringContaining('#### Observable\n\nThe example stays literal.') }]);
 });
@@ -1224,10 +1224,10 @@ it.each([
   const retired = '### Section: Retired\n\nRoot SHALL follow the old rule.';
   const kept = '### Section: Keep\n\nRoot SHALL follow the surviving rule.';
   const added = '### Section: New\n\n<!-- Preserve this note. -->\nRoot SHALL follow the new rule.';
-  const formal = `## Contract\n\n${kept}\n\n${retired}`;
+  const current = `## Contract\n\n${kept}\n\n${retired}`;
   const delta = elementUnit({ ...rootDeclaration, sections: `## ADDED Sections\n\n${added}\n\n${removals}` });
   if (placement !== 'nested') {
-    const result = await renderSections(delta, `${kept}\n\n${added}`, formal);
+    const result = await renderSections(delta, `${kept}\n\n${added}`, current);
     expect(result.sections.map(section => section.name)).toEqual(['Keep', 'New']);
     expect(result.diff.summary).toEqual({ total: 2, ADDED: 1, MODIFIED: 0, REMOVED: 1 });
     expect(result.diff.entries).toEqual(expect.arrayContaining([
@@ -1236,7 +1236,7 @@ it.each([
     ]));
     if (placement === 'plain top-level') return;
   }
-  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections: formal }] }));
+  await writeProjectModel(root, minimalModel({ elements: [{ ...rootDeclaration, sections: current }] }));
   const model = path.join(root, '.xirang', 'model');
   const before = await readModelTree(model);
   if (placement !== 'nested') initDelivery(root);
@@ -1260,7 +1260,7 @@ it.each([
   expect(delivered.slice(delivered.indexOf('## Contract'))).toBe(`## Contract\n\n${kept}\n\n${added}\n`);
 });
 
-it('rejects a Section removal with an ambiguous Formal identity before preview or delivery', async () => {
+it('rejects a Section removal with an ambiguous current Semantic Model identity before preview or delivery', async () => {
   await writeProjectModel(root, minimalModel({ elements: [{
     identity: 'item',
     sections: '## Contract\n\n### Section: Duplicated rule\n\nFirst rule.\n\n### Section: Duplicated rule\n\nSecond rule.',
@@ -1446,7 +1446,7 @@ it('reports missing non-interactive archive inputs as JSON without prompting or 
 }, 20_000);
 
 it('requires archive confirmation for a pending goal whose text starts on the next line', async () => {
-  const tasks = '## Goals\n\n- [ ] G1:\n  Keep the rule.\n  - Contract: `root` / Section "Rule"\n  - Verify: The Formal Contract includes the rule.\n';
+  const tasks = '## Goals\n\n- [ ] G1:\n  Keep the rule.\n  - Contract: `root` / Section "Rule"\n  - Verify: The current Semantic Model Contract includes the rule.\n';
   await writeProjectModel(root, minimalModel());
   const source = await writeChangeDelta(root, 'wrapped-pending-goal', {
     'proposal.md': '# Wrapped pending goal\n',
@@ -1972,26 +1972,26 @@ it('reports an archive error and incomplete model rollback in structured diagnos
 });
 
 
-it('warns without undoing delivery if post-commit Formal staging cleanup fails', async () => {
+it('warns without undoing delivery if post-commit current Semantic Model staging cleanup fails', async () => {
   await writeProjectModel(root, minimalModel());
   initDelivery(root);
-  const source = await writeChangeDelta(root, 'formal-cleanup-failure', {
+  const source = await writeChangeDelta(root, 'current-cleanup-failure', {
     'elements/root.md': '---\noperation: MODIFIED\n' + elementUnit({ identity: 'root', kind: 'project', parent: null, definition: 'New root.' }).slice(4),
   });
   const elements = path.join(root, '.xirang', 'model', 'elements');
   const rm = fs.rm;
   const hook = vi.spyOn(fs, 'rm').mockImplementation(async (location, options) => {
     if (path.dirname(String(location)) === elements && path.basename(String(location)).startsWith('.xirang-sync-')) {
-      throw new Error('Formal cleanup injected failure');
+      throw new Error('current Semantic Model cleanup injected failure');
     }
     return rm(location, options);
   });
   try {
-    const result = await runCLI(['archive', 'formal-cleanup-failure', '--yes', '--json'], { cwd: root });
+    const result = await runCLI(['archive', 'current-cleanup-failure', '--yes', '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 0, stderr: '' });
     const { archive } = JSON.parse(result.stdout).data;
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code: 'FORMAL_STAGING_CLEANUP', level: 'warning', message: expect.stringContaining('Formal cleanup injected failure'),
+      code: 'FORMAL_STAGING_CLEANUP', level: 'warning', message: expect.stringContaining('current Semantic Model cleanup injected failure'),
     }));
     await expect(fs.readFile(path.join(root, archive, 'elements', 'root.md'), 'utf8')).resolves.toContain('New root.');
     await expect(fs.readFile(path.join(elements, 'root.md'), 'utf8')).resolves.toContain('New root.');

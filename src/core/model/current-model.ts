@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { projectConfigPath } from '../project-config-path.js';
 import { decodeSemanticFiles, parseSemanticModelFiles, readModelTree, type ParsedModel } from './parser.js';
-import { formalModuleOf } from './index-map.js';
+import { sourceModuleOf } from './index-map.js';
 import { attachValidationRepair } from './repair.js';
 import { validateSemanticModel } from './validator.js';
 import type { YamlWarningSink } from './frontmatter.js';
@@ -19,7 +19,7 @@ async function directoryExists(directory: string): Promise<boolean> {
   return true;
 }
 
-/** The setup boundary is independent of any Formal, Candidate or recovery directory. */
+/** The setup boundary is independent of any Semantic Model, Candidate or recovery directory. */
 export async function workspaceSetupIssue(projectRoot: string): Promise<ModelDiagnostic | undefined> {
   const workspace = path.dirname(modelRoot(projectRoot));
   try {
@@ -39,8 +39,8 @@ function missingWorkspace(message = 'Semantic Model unavailable: run xirang setu
   return { level: 'ERROR', code: 'MISSING_WORKSPACE', path: '.xirang', message };
 }
 
-/** A boundary failure makes Formal discovery unavailable, not an empty result. */
-export function isFormalLocationIssue(item: ModelDiagnostic): boolean {
+/** A boundary failure makes Semantic Model discovery unavailable, not an empty result. */
+export function isCurrentModelLocationIssue(item: ModelDiagnostic): boolean {
   return item.level === 'ERROR' && (item.code === 'MISSING_WORKSPACE'
     || (item.code === 'INVALID_SEMANTIC_DIRECTORY' && !item.omittedOwner));
 }
@@ -51,7 +51,7 @@ export async function requireWorkspaceSetup(projectRoot: string): Promise<void> 
 }
 
 /** Check managed ancestors before reading any model bytes. */
-export async function inspectFormalLocation(projectRoot: string): Promise<{ exists: boolean; diagnostics: ModelDiagnostic[] }> {
+export async function inspectCurrentModelLocation(projectRoot: string): Promise<{ exists: boolean; diagnostics: ModelDiagnostic[] }> {
   const workspaceIssue = await workspaceSetupIssue(projectRoot);
   if (workspaceIssue) return { exists: false, diagnostics: [workspaceIssue] };
   try {
@@ -62,17 +62,17 @@ export async function inspectFormalLocation(projectRoot: string): Promise<{ exis
 }
 
 /** Read bytes and parse once, preserving partial evidence for Change diagnostics. */
-export async function readFormalBaseline(projectRoot: string, onWarning?: YamlWarningSink) {
-  const { exists, diagnostics } = await inspectFormalLocation(projectRoot);
+export async function readCurrentBaseline(projectRoot: string, onWarning?: YamlWarningSink) {
+  const { exists, diagnostics } = await inspectCurrentModelLocation(projectRoot);
   const issues: ModelDiagnostic[] = [];
   const files = exists ? await readModelTree(modelRoot(projectRoot), false, issues) : new Map<string, Buffer>();
-  const parsed = parseSemanticModelFiles(decodeSemanticFiles(files, issues, 'formal', onWarning), onWarning);
+  const parsed = parseSemanticModelFiles(decodeSemanticFiles(files, issues, 'current', onWarning), onWarning);
   parsed.diagnostics.unshift(...diagnostics, ...issues);
   return { exists, files, parsed };
 }
 
 /** Directory absence carries no semantic meaning in an initialized workspace. */
-export function formalBaselineDiagnostics({ parsed }: Pick<Awaited<ReturnType<typeof readFormalBaseline>>, 'parsed'>): ModelDiagnostic[] {
+export function currentBaselineDiagnostics({ parsed }: Pick<Awaited<ReturnType<typeof readCurrentBaseline>>, 'parsed'>): ModelDiagnostic[] {
   return parsedModelDiagnostics(parsed, parsed.diagnostics);
 }
 
@@ -85,7 +85,7 @@ export function modelDiagnosticsByOwner(parsed: ParsedModel, sourceIssues: reado
   const issues = validateSemanticModel(parsed.model, sourceIssues);
   for (const issue of issues) {
     if (!issue.entity || !issue.identity) continue;
-    const path = formalModuleOf(parsed.index, issue.entity, issue.identity)?.path;
+    const path = sourceModuleOf(parsed.index, issue.entity, issue.identity)?.path;
     if (path) {
       if (issue.entity === 'relationship') issue.path = path;
       attachValidationRepair(issue, path, parsed.sources?.get(path), false);

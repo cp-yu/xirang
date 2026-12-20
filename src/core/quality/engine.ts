@@ -41,7 +41,7 @@ const qualityRecordSchema = z.strictObject({
   baseline: baselineSchema.optional(), schemaVersion: z.literal(schemaVersion), changeId: z.string().min(1),
   reviews: z.array(review),
   opt: z.discriminatedUnion('disposition', [
-    z.strictObject({ disposition: z.literal('not_performed'), reason: z.string().regex(/\S/) }),
+    z.strictObject({ disposition: z.literal('not-performed'), reason: z.string().regex(/\S/) }),
     z.strictObject({ disposition: z.literal('delivered'), opinions: z.array(opt).min(1) }),
   ]).nullable(),
 }).superRefine((record, ctx) => {
