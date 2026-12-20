@@ -27,7 +27,7 @@ Definition projection SHALL 使用有效 architecture.outline.definitionDepth，
 
 文本与 markdown 以 `- <identity> [<kind>] "<title>"` 逐层缩进呈现树；已加载的 definition 作为缩进块紧随节点，多行内容保持在块内，不破坏树结构；未加载时注明原因（如所在深度超过加载深度）。Relationships 一行一条 `source --kind--> target`；Metamodel 按 Kind 分块列出字段与正文，不内嵌 JSON。
 
---format SHALL 支持 text、markdown、json，默认为 text；三者从同一 canonical result 生成；`--format json`、`--format=json` 与 `--json` 在 `data` 提供相同投影。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的身份及排序语义一致。
+--format SHALL 支持 text 与 markdown，默认为 text；JSON 只由 `--json` 请求，`--format json` 按非法取值拒绝。三种呈现从同一 canonical result 生成。模型、配置和参数不变时集合与顺序确定。每次调用重新读取当前模型和配置，不创建 cache、fingerprint、session state、report 或项目文件；Windows、macOS、Linux 的身份及排序语义一致。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -39,7 +39,7 @@ Definition projection SHALL 使用有效 architecture.outline.definitionDepth，
 
 #### 默认完整导航
 
-运行 outline --format json，与 --format=json、--json 相同，在同一个成功结果的 data 中按先序返回全部元素的 identity、kind、title、parent、depth 与计数，`selection` 表明未选择 Definitions、Relationships 与 Metamodel；不含 `children`，Contracts 不出现。文本首行同样回显这些选择。
+运行 outline --json，在成功结果的 data 中按先序返回全部元素的 identity、kind、title、parent、depth 与计数，`selection` 表明未选择 Definitions、Relationships 与 Metamodel；不含 `children`，Contracts 不出现。文本首行同样回显这些选择。
 
 #### 默认与显式深度
 

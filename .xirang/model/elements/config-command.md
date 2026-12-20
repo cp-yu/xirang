@@ -35,9 +35,9 @@ Config Command SHALL 提供项目配置说明、查询、只读检查和全局�
 
 配置说明与模板 SHALL 给出 `correctionReview` 与 `optimizationReview` 的各自作用范围和默认路径，说明可复制相应默认文件、修改后以绝对路径或项目根相对路径选用。两者分别决定何时需要独立复审，可要求所有修正或所有保留的优化接受复审。两者均不配置协议格式。
 
-`config check` SHALL 汇总所有可独立检查的问题，包括重复身份及各引用位置；两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个知识文件均缺失时报告两个文件。
+`config check` SHALL 汇总所有可独立检查的问题，包括重复身份及各引用位置；两个已启用扩展均缺声明时报告两条路径，同一合法声明中两个指导文件均缺失时报告两个文件。
 
-`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、correctionReview 与 optimizationReview 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与知识文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
+`config check` SHALL 只读详细检查 YAML、嵌套字段名、类型/取值、hook 点名，有效 decomposition、correctionReview 与 optimizationReview 所指文件的存在性与可读性，已启用扩展的名称、目录、`extension.yaml` 与指导文件；git.commitGuide 所指文件不可读只告警。报告实际路径、最终有效值、显式/默认来源、忽略与回退内容、作用阶段/制品/操作、问题原因与修正建议；支持 --json，不提供精简模式或专用筛选，Agent 可自行处理 JSON。独立可检查部分须全部完成，不能解析的部分说明不可检查，不伪造值。检查不证明自然语言规则已执行。
 
 check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`valid` 或 `invalid` 及错误与警告数，以及未采用的配置文件；JSON 的 `data` 含 `file: {path, present, unusedFiles}`、`valid`、`checkable` 与 `fields`，每个字段只在 `fields` 中出现一次，不另附与之重复的有效值映射或与诊断重复的警告列表；文本不使用 YAML 锚点或别名。字段来源 `source` 取 `explicit`、`default`、`absent`、`fallback`、`ignored`，或以 `alias:<旧字段名>` 表示该值来自旧字段名。YAML 无法解析时 `fields` 为空列表且 `checkable` 为 false，不列出伪造的缺失字段。`.xirang/` 存在但缺少项目配置文件时报 `CONFIG_FILE_MISSING`，不暴露底层文件系统错误。同一配置问题在 `config project` 与 `config check` 中使用同一诊断 code，`level` 按对该命令的影响确定。
 
@@ -47,7 +47,7 @@ check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`val
 
 #### 全局入口
 
-全局 path/list/get/set/unset/reset/edit SHALL 使用实际 JSON camelCase 键及点路径，帮助明确标注全局作用域。其 --scope 默认为 global，只支持 global；项目读取使用 project/check 的显式入口。
+全局 path/list/get/set/unset/reset/edit SHALL 使用实际 JSON camelCase 键及点路径，帮助明确标注全局作用域。这些命令只作用于全局配置，不提供作用域选项；项目读取使用 project/check 的显式入口。
 
 | 命令 | 行为 |
 |---|---|
@@ -56,7 +56,7 @@ check 的结果 SHALL 先给结论：文本首行写明所检查的文件、`val
 | get <key> | 返回原始标量；对象用 JSON；支持 featureFlags.someFlag 等嵌套路径；不是合法键时报 `CONFIG_KEY_UNKNOWN`，合法但未设置时报 `CONFIG_KEY_UNSET` 并给出默认值，诊断列出合法键 |
 | set <key> <value> | true/false 转布尔，合法整数/浮点转数字，其余为字符串；--string 强制字符串；必要时创建中间对象，写入前校验 |
 | unset <key> | 移除覆盖后采用默认；不存在则保持文件不变并退出 0 |
-| reset --all | 确认后删除全局文件或重置默认；-y 跳过本次确认 |
+| reset | 确认后删除全局文件或重置默认；-y 跳过本次确认 |
 | edit | 默认使用 EDITOR 或 VISUAL 打开全局配置，缺失时以默认值创建，等待 editor 关闭 |
 
 无数据、无诊断的成功写操作 SHALL 退出 0，默认静默，JSON 仅返回成功。set 默认拒绝未知键，--allow-unknown 只允许普通未知键，不能绕过字段值校验或已知禁止路径。
@@ -82,11 +82,10 @@ hooks SHALL 可通过既有 --select 点路径查询，例如 config project --s
 | get 请求不存在的键 | 退出 1，默认 stdout 为空，诊断区分非法键与未设置的合法键并定位键；JSON 返回失败与诊断 |
 | set 未允许的未知键或非法值 | 错误退出 1，不写文件，诊断使用注册表 code 且消息不带 `Error:` 前缀；featureFlags 的值须为布尔 |
 | set propose、propose.smartRouting、propose.requireExplore、optimization 及其子键 | 即使 --allow-unknown 也拒绝并不写入 |
-| reset 缺少 --all | 错误退出 1 |
-| reset --all 的 JSON 调用缺少确认 | 不等待输入、不写入；指明须经用户同意再带 --yes 重试 |
+| reset 的 JSON 调用缺少确认 | 不等待输入、不写入；指明须经用户同意再带 --yes 重试 |
 | edit 使用 JSON | 在创建配置或启动编辑器前拒绝并提示改用交互入口 |
 | 默认 edit 未配置 EDITOR/VISUAL | 提示设置 editor 并退出 1 |
-| 全局管理请求 --scope project | 报不支持该管理作用域，退出 1，不执行配置操作 |
+| 全局管理请求带 --scope 或 reset 带 --all | 按未知选项退出 1，不执行配置操作 |
 
 检查、查询和说明 SHALL NOT 创建、修改、恢复或修理项目配置。全局 edit 创建全局文件不改变 setup 独占项目配置创建的边界。
 
@@ -168,7 +167,7 @@ decomposition 未配置且默认文件存在：`config project --read decomposit
 
 #### 终端上不执行待确认操作
 
-配置了 EDITOR 但全局文件尚不存在时，`config edit --json` 不创建文件、不启动编辑器。已有配置时 `config reset --all --json` 不读人工输入、不改变文件。两者非零退出且给出原因和下一步。
+配置了 EDITOR 但全局文件尚不存在时，`config edit --json` 不创建文件、不启动编辑器。已有配置时 `config reset --json` 不读人工输入、不改变文件。两者非零退出且给出原因和下一步。
 
 #### 不支持的指导字段
 
@@ -176,7 +175,7 @@ decomposition 未配置且默认文件存在：`config project --read decomposit
 
 #### 独立冲突与读取范围
 
-两个启用目录均声明 `A`，另有合法的 `B`，配置含 `A.Demo: quick`、`B.Demo: strict`。仅选 `git.isolation` 不打开声明；完整投影不含 A，保留 B 的 strict，显式选择 `A.Demo` 非零退出。再使两个其他声明不可读且 B 引用的两个知识文件缺失，check 同时报出 A 的两处引用、两个声明路径与两个知识文件，配置原件不变。
+两个启用目录均声明 `A`，另有合法的 `B`，配置含 `A.Demo: quick`、`B.Demo: strict`。仅选 `git.isolation` 不打开声明；完整投影不含 A，保留 B 的 strict，显式选择 `A.Demo` 非零退出。再使两个其他声明不可读且 B 引用的两个指导文件缺失，check 同时报出 A 的两处引用、两个声明路径与两个指导文件，配置原件不变。
 
 #### 回退值可见且诊断限于所选字段
 

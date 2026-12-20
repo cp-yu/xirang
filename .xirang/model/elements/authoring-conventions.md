@@ -61,7 +61,7 @@ Change-local Section Entries SHALL 使用 ADDED、MODIFIED、REMOVED。ADDED/MOD
 
 - **审阅变化**
   - 审阅一个 active change
-  - Agent 与用户 MAY 使用 `xirang check --change <name> --preview` 查看 concise preview
+  - Agent 与用户 MAY 使用 `xirang expected <name>` 查看改动索引与计数
 
 - **Review projections 一致**
   - 同一 current Semantic Model 与 change inputs 未变化

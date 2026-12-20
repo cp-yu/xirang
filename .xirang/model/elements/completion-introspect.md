@@ -41,12 +41,12 @@ definition: Completion Introspect 定义从 Commander.js 命令树运行时反�
 
 - **提取带参数值的 flags**
 
-  - 一个命令注册了 `.option('--type <type>', ...)` 并通过 `.choices([...])` 限定值
+  - 一个命令注册了 `.option('--sort <order>', ...)` 并通过 `.choices([...])` 限定值
   - flag 条目 SHALL 包含 `takesValue: true` 与 `values: [...]`
 
 - **提取位置参数**
 
-  - 命令通过 `.command('check [item-name]')` 声明位置参数
+  - 命令通过 `.command('check [change]')` 声明位置参数
   - `acceptsPositional` SHALL 为 `true`
 
 - **排除 hidden 命令**
@@ -71,8 +71,8 @@ definition: Completion Introspect 定义从 Commander.js 命令树运行时反�
 - **quality 命令通过反射可发现**
 
   - 对包含 `quality` 命令的 `program` 实例调用 `introspectCommands()`
-  - 返回结果 SHALL 包含 `quality` 条目及其 `baseline`/`review`/`opt`/`status` 子命令
-  - 各子命令 SHALL 携带对应 flags 与 `positionalType`
+  - 返回结果 SHALL 包含 `quality` 条目及其 `baseline`、`assign`、`open`、`import`、`skip-opt`、`changed-files`、`status` 子命令
+  - 各子命令 SHALL 携带对应 flags，第一个位置参数的 `positionalType` 与顶层 `check`、`status` 一样为 `change-id`。`quality assign` 的第二个位置参数按委派协议提供 `review`、`opt` 两个候选值。
 
 - **嵌套子命令的 positionalType 注入**
 

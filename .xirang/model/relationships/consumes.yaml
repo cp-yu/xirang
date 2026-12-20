@@ -5,6 +5,9 @@ relationships:
   - source: apply
     kind: consumes
     target: semantic-delta
+  - source: assignment-commands
+    kind: consumes
+    target: agent-exchange
   - source: change-closure
     kind: consumes
     target: agent-exchange
@@ -59,6 +62,3 @@ relationships:
   - source: validation-commands
     kind: consumes
     target: confirmed-design-record
-  - source: workspace-commands
-    kind: consumes
-    target: agent-exchange

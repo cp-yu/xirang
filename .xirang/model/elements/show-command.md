@@ -4,7 +4,7 @@ identity: show-command
 kind: capability-specification
 parent: deterministic-operations
 title: Show Command
-definition: Show Command 是活动 Change 的只读展示入口。它支持在允许交互时选择活动 Change，以文本或 JSON 同样呈现编译后的概况、对象级改动列表与 proposal.md 原文，显式 review 模式交付完整审阅投影；诊断按调用模式交付。它不提供 Element 或 Contract 选择，也不将展示结果作为新的规范来源。
+definition: Show Command 是活动 Change 的只读展示入口。它支持在允许交互时选择活动 Change，以文本或 JSON 同样呈现编译后的概况、对象级改动列表与 proposal.md 原文，显式 editor 模式交付完整审阅投影；诊断按调用模式交付。它不提供 Element 或 Contract 选择，也不将展示结果作为新的规范来源。
 ---
 
 ## Contract
@@ -19,7 +19,7 @@ definition: Show Command 是活动 Change 的只读展示入口。它支持在�
 
 `show` SHALL 编译所选 Change，文本与 JSON 交付同一内容：概况、对象级改动列表与 `proposal.md` 原文。文本首行为 `Change <name> — <title>` 及有效性，随后是与 `xirang expected` 改动索引相同的改动列表，再以分隔行 `--- proposal.md ---` 接 proposal 原文；无标题时不重复输出名称。JSON 的 `data` 为 `{change, title, valid, counts, objects, proposal}`，`counts` 按对象计数（`objects` 与 `ADDED`、`MODIFIED`、`REMOVED`），`objects` 与 `xirang expected` 改动索引同形；缺少 `proposal.md` 时 `proposal` 为 null 并在文本中注明。
 
-显式 `--review --json` 返回完整模型对照、Plan 和有效性，编译诊断进入 `diagnostics`；`--review` 只与 `--json` 一同使用。
+显式 `--editor --json` 返回供编辑器集成使用的完整模型对照、Plan 和有效性，编译诊断进入 `diagnostics`；`--editor` 只与 `--json` 一同使用。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -67,4 +67,4 @@ definition: Show Command 是活动 Change 的只读展示入口。它支持在�
 
 #### 编译与审阅
 
-活动 Change 可编译但有警告时，普通 --json 从 data 取得概况、objects 与 proposal，diagnostics 含警告；显式 --review --json 才交付完整审阅投影，只带 --review 时非零退出。编译失败非零退出，不提供 objects 或可审阅的有效目标。
+活动 Change 可编译但有警告时，普通 --json 从 data 取得概况、objects 与 proposal，diagnostics 含警告；显式 --editor --json 才交付完整审阅投影，只带 --editor 时非零退出。编译失败非零退出，不提供 objects 或可审阅的有效目标。

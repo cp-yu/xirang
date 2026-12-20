@@ -28,7 +28,7 @@ definition: Command Reference Consistency 定义活动命令引用与当前 CLI 
 - **Quality command references**
 
   - active surface 描述代码质量验证与优化
-  - SHALL 使用 `xirang quality baseline|review|opt|status`，委派使用 `xirang workspace review-check|opt-check`
+  - SHALL 使用 `xirang quality baseline|assign|open|import|skip-opt|changed-files|status`
   - SHALL NOT 引用 `xirang verify`、`--type` 或相位编号
 
 - **Historical references**
