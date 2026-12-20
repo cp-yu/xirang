@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "a14f2da759b83405480f544ef71b5c6cce01490a",
+    "branchName": "cli-naming-unification",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "cli-naming-unification",
+  "reviews": [],
+  "opt": null
+}
