@@ -31,14 +31,19 @@ describe('real completion installer output', () => {
     expect(generated.exitCode).toBe(0);
     // Without bash-completion, Readline emits a separate word for the equals sign.
     const probe = shell === 'bash' ? `
-      COMP_WORDS=(xirang quality assign demo --project-root = /tmp r)
-      COMP_CWORD=7
-      _xirang_completion
-      echo "\${COMPREPLY[*]}"
-      COMP_WORDS=(xirang --no-color quality --no-color assign --project-root /tmp demo o)
-      COMP_CWORD=8
-      _xirang_completion
-      echo "\${COMPREPLY[*]}"
+      probe() {
+        COMP_LINE=$1
+        shift
+        COMP_WORDS=("$@")
+        COMP_CWORD=$(($# - 1))
+        _xirang_completion
+        echo "<\${COMPREPLY[*]}>"
+      }
+      probe 'xirang quality assign demo --project-root=/tmp r' xirang quality assign demo --project-root = /tmp r
+      probe 'xirang --no-color quality --no-color assign --project-root /tmp demo o' xirang --no-color quality --no-color assign --project-root /tmp demo o
+      probe 'xirang quality assign --project-root=/tmp/a==b@c demo r' xirang quality assign --project-root = /tmp/a == b @ c demo r
+      probe 'xirang quality assign demo --project-root=r' xirang quality assign demo --project-root = r
+      probe 'xirang quality assign demo --project-root=/tmp/a==r' xirang quality assign demo --project-root = /tmp/a == r
     ` : `
       complete -C 'xirang --no-color quality --no-color assign demo r'
       complete -C 'xirang quality assign --project-root=/tmp demo o'
@@ -51,7 +56,7 @@ describe('real completion installer output', () => {
     });
     expect(result.status, result.stderr).toBe(0);
     const words = result.stdout.trim().split(/\r?\n/).map(line => line.split('\t')[0]);
-    expect(words).toEqual(shell === 'bash' ? ['review', 'opt'] : ['review', 'opt', '--json']);
+    expect(words).toEqual(shell === 'bash' ? ['<review>', '<opt>', '<review>', '<>', '<>'] : ['review', 'opt', '--json']);
   });
 
   it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async shell => {

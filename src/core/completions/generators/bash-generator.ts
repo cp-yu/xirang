@@ -52,22 +52,20 @@ _xirang_completion() {
     cword=$COMP_CWORD
   fi
 
-  # Normalize completed words before routing by command path. Readline may
-  # split --option=value into three words, even for a quoted value.
+  # Readline splits paths on word-break characters, including runs such as
+  # ==. Join adjacent fragments using the actual gaps in the command line.
   local -a args=()
-  local j
-  for ((j=0; j<cword; j++)); do
-    case "\${words[j]}" in
-      --no-color) continue ;;
-      '='|':')
-        if ((j + 1 < cword && \${#args[@]})); then
-          args[\${#args[@]}-1]+="\${words[j]}\${words[j+1]}"
-          ((++j))
-          continue
-        fi
-        ;;
-    esac
-    args+=("\${words[j]}")
+  local j word line="\${COMP_LINE-}"
+  for ((j=0; j<=cword; j++)); do
+    word="\${words[j]}"
+    if ((j > 0)) && [[ -n $word && $line == "$word"* ]]; then
+      # The cursor is still inside an argument, not at a new position.
+      if ((j == cword)); then return 0; fi
+      args[\${#args[@]}-1]+="$word"
+    elif ((j < cword)) && [[ $word != --no-color ]]; then
+      args+=("$word")
+    fi
+    line=\${line#*"$word"}
   done
   words=("\${args[@]}" "$cur")
   cword=\${#args[@]}

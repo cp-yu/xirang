@@ -10,6 +10,7 @@ import { emptySectionIssues } from './validator.js';
 /** Full current-model checks include Contract bodies, unlike Change and baseline availability checks. */
 export function checkCurrentModel(parsed: ParsedModel): ChangeDiagnostic[] {
   const issues = currentBaselineDiagnostics({ parsed });
+  const missing = new Set(issues.filter(issue => issue.code === 'ELEMENT_CONTRACT_MISSING').map(issue => issue.identity));
   const ambiguous = new Set(parsed.diagnostics.filter(issue => issue.code === 'IDENTITY_DUPLICATE'
     && issue.entity === 'element-declaration').map(issue => issue.identity));
   for (const element of parsed.model.elements) {
@@ -18,9 +19,8 @@ export function checkCurrentModel(parsed: ParsedModel): ChangeDiagnostic[] {
     const path = parsed.index.moduleOf('element-declaration', identity)?.path;
     if (!path) continue;
     const bodyIssues = emptySectionIssues(element, path);
-    // Required Contracts are checked by the shared semantic validator already.
-    if (parsed.emptyContracts?.has(identity) && parsed.model.elementKinds.some(kind =>
-      kind.identity === element.declaration.kind && kind.contract === 'optional')) {
+    // The semantic validator owns Kind resolution, including conflicting declarations.
+    if (parsed.emptyContracts?.has(identity) && !missing.has(identity)) {
       bodyIssues.push({ level: 'error', code: 'ELEMENT_CONTRACT_MISSING', path, identity,
         [DIAGNOSTIC_CONTRACT]: {}, message: 'The Element Contract has no Sections.', suggestion: CONTRACT_STRUCTURE_GUIDANCE });
     }

@@ -923,6 +923,30 @@ describe('config command integration', () => {
     },
   );
 
+  it('distinguishes an unreadable old configuration from a failed reset write', async context => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) return context.skip();
+    const file = path.join(tempDir, 'xirang', 'config.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const reset = () => runCLI(['config', 'reset', '--yes', '--json'], { cwd: tempDir });
+    fs.writeFileSync(file, '{"custom":true}');
+    try {
+      fs.chmodSync(file, 0o200);
+      const read = await runCLI(['config', 'list', '--json'], { cwd: tempDir });
+      expect(JSON.parse(read.stdout).diagnostics).toMatchObject([{ code: 'GLOBAL_CONFIG_WARNING' }]);
+      expect(JSON.parse((await reset()).stdout)).toEqual({ success: true });
+      fs.chmodSync(file, 0o600);
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ featureFlags: {} });
+      fs.writeFileSync(file, '{"custom":true}');
+      fs.chmodSync(file, 0o400);
+      const denied = await reset();
+      expect(denied.exitCode).toBe(1);
+      expect(JSON.parse(denied.stdout).diagnostics).toMatchObject([{ code: 'FILESYSTEM_ERROR' }]);
+      expect(fs.readFileSync(file, 'utf8')).toBe('{"custom":true}');
+    } finally {
+      fs.chmodSync(file, 0o600);
+    }
+  });
+
   it('requires reset confirmation without prompting non-interactively and avoids no-op writes', async () => {
     const file = path.join(tempDir, 'xirang', 'config.json');
     const cwd = { cwd: tempDir };

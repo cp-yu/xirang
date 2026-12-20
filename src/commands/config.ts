@@ -4,11 +4,11 @@ import { cliLiteral } from '../utils/cli-text.js';
 import { CliError } from '../utils/diagnostic-registry.js';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
-import { isDeepStrictEqual } from 'node:util';
 import {
   getGlobalConfigPath,
   getGlobalConfig,
   readGlobalConfigFile,
+  resetGlobalConfig,
   saveGlobalConfig,
 } from '../core/global-config.js';
 import {
@@ -305,11 +305,7 @@ export function registerConfigCommand(program: Command): void {
         }
       }
 
-      const current = readGlobalConfigFile({ reset: true });
-      if (!current.valid || (current.raw !== undefined && !isDeepStrictEqual(current.raw, DEFAULT_CONFIG))) {
-        saveGlobalConfig({ ...DEFAULT_CONFIG });
-      }
-
+      resetGlobalConfig();
     });
 
   // config edit

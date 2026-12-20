@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG, GlobalConfigSchema, type GlobalConfigType } from './con
 import { artifactRepair, invalidUtf8Line } from './artifact-repair.js';
 import { parseTree, printParseErrorCode, type ParseError } from 'jsonc-parser';
 import * as fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import * as path from 'node:path';
 import * as os from 'node:os';
 
@@ -92,15 +93,11 @@ interface GlobalConfigFile {
 }
 
 /** Writers must check valid before using the effective values. */
-export function readGlobalConfigFile({ required = false, cleanup = false, reset = false } = {}): GlobalConfigFile {
+export function readGlobalConfigFile({ required = false, cleanup = false } = {}): GlobalConfigFile {
   const file = getGlobalConfigPath();
   const defaults = structuredClone(DEFAULT_CONFIG);
-  // An authorized reset replaces the whole file; repair advice about its previous contents is obsolete.
-  const invalid = (reason: string, field?: PropertyKey[]) => {
-    if (reset) return;
-    diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
-      artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', field));
-  };
+  const invalid = (reason: string, field?: PropertyKey[]) => diagnostic(file + ': ' + reason, 'GLOBAL_CONFIG_WARNING', undefined,
+    artifactRepair('global.json', 'Verify user authorization and use xirang config edit. Preserve unrelated settings, then verify with xirang config list.', field));
   let source: string;
   try {
     const bytes = fs.readFileSync(file);
@@ -139,7 +136,7 @@ export function readGlobalConfigFile({ required = false, cleanup = false, reset 
     return { valid: false, config: GlobalConfigSchema.parse({ ...raw, featureFlags }) };
   }
   const fields = raw as Record<string, unknown>;
-  if (!cleanup && !reset) {
+  if (!cleanup) {
     if ('optimization' in fields) diagnostic(`Configuration key \`optimization\` in ${cliLiteral(file)} is retired and was ignored.`, 'GLOBAL_CONFIG_WARNING');
     if ('profile' in fields || 'workflows' in fields || 'delivery' in fields) {
       const retired = ['profile', 'workflows', 'delivery'].filter(key => Object.hasOwn(fields, key)).map(cliLiteral).join(', ');
@@ -152,6 +149,18 @@ export function readGlobalConfigFile({ required = false, cleanup = false, reset 
 
 export function getGlobalConfig(): GlobalConfig {
   return readGlobalConfigFile().config;
+}
+
+/** After confirmation the old file is only relevant for detecting a no-op, not for repair. */
+export function resetGlobalConfig(): void {
+  const file = getGlobalConfigPath();
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })) return;
+  try {
+    if (isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), DEFAULT_CONFIG)) return;
+  } catch {
+    // Unreadable or invalid contents cannot establish a no-op. Report failures of the write itself.
+  }
+  saveGlobalConfig(DEFAULT_CONFIG);
 }
 
 /**

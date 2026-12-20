@@ -891,6 +891,19 @@ describe('top-level check command', () => {
     expect(JSON.parse((await arch()).stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_CONTRACT_MISSING' }]);
   });
 
+  it.each(['a', 'z'])('reports one missing Contract even with a conflicting Kind sorted at %s', async order => {
+    await fs.writeFile(path.join(elementsDir, 'empty.md'), elementUnit({ identity: 'empty', sections: '## Contract' }));
+    await fs.writeFile(path.join(elementsDir, '..', 'metamodel', `${order}-duplicate.md`),
+      '---\nentity: element-kind\nidentity: capability\ncontract: required\n---\n');
+    for (const args of [['arch', 'check'], ['check', '--all']]) {
+      const result = await runCLI([...args, '--json'], { cwd: testDir });
+      expect(result.exitCode).toBe(1);
+      const issues = JSON.parse(result.stdout).diagnostics.filter((d: { scope: { kind: string } }) => d.scope.kind !== 'change');
+      expect(issues).toContainEqual(expect.objectContaining({ code: 'IDENTITY_DUPLICATE' }));
+      expect(issues.filter((d: { code: string }) => d.code === 'ELEMENT_CONTRACT_MISSING')).toHaveLength(1);
+    }
+  });
+
   it('counts only the model as failed when an unchanged current Section is empty', async () => {
     await fs.writeFile(path.join(elementsDir, 'alpha.id.md'), elementUnit({
       identity: 'alpha.id', title: 'Alpha', definition: 'Alpha summary', sections: emptyAlphaSection(ALPHA_CONTRACT),

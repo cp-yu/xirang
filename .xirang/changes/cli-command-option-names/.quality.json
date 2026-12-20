@@ -107,6 +107,47 @@
           "recommendation": "先修 G2-1、G2-2，再处理 G5-1 与两项补全偏差；以修正提交复核每项原输入及邻接正例，不必因此重复全部测试。区分实际归档、PowerShell 交互、Windows 用例和 Agent 工具真实发现的证据边界。"
         }
       }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "cli-command-option-names",
+        "changeInstanceId": "cd1a738b-3493-4cff-b1dc-689e79073269",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "b0657802ba53f74a70e47de872fd250b4ef7857f",
+          "branchName": "cli-command-option-names",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "73724d37ce80268882a8fbe74d601ef498ca93e8",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1
+          ],
+          "evidence": [
+            {
+              "path": "evidence-73724d37c/tests.txt",
+              "commit": "73724d37ce80268882a8fbe74d601ef498ca93e8",
+              "description": "完整测试、实测权限与配置探针、Bash 终端 Tab、目标模型检查，脚本及输出同目录。"
+            }
+          ],
+          "gaps": [
+            "未运行 Windows 专用用例、PowerShell 交互或 CI，未实际归档。"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "复核首次完整审查的 R1–R5 修正及相邻行为",
+          "basis": "核对可选 Contract 省略与空标题、必需项去重、单查和批量发现边界、配置读取与全量重置的诊断、Fish 全局选项和 Bash Readline 分词。独立判断原发现是否解决、是否引入回归，以及先前总体结论是否仍适用。"
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "复核 `73724d37ce80268882a8fbe74d601ef498ca93e8`，对照首次 Review #1 的 `7d36bd45f1c5c42febd8a9e4b4949fdd0cc8441d`。原审查对 CLI 主体迁移的肯定仍成立，且最重要的空 Contract 漏检与单查误失败均已消除。R2、R4 已解决；R1、R3、R5 的原始输入均已修复，但以下相邻缺口仍在。未发现这五项修正改变已约定的语义或持久化格式。\n\nR1（`tasks.md:113`；`arch-validate` / Business Logic、Edge Cases and Exception Handling；`validation-commands` / 选择与输出）：省略可选 Contract 通过；显式空标题使 `xirang arch check` 与 `xirang check --all` 失败并定位标题，空 Section 仍报 `SECTION_EMPTY`，未改正文也没有阻塞 no-op Change；唯一 required Kind 的省略与空标题均只报一次缺失。若“不重复报告必需 Contract 缺失”仅指唯一 Kind，原案已解决；按完整模型校验也须处理错误输入、同一处不重复报告的读法，则有一处新引入的边界：同 identity 的 Kind 分别声明 optional 和 required、后者后加载时，`arch check` 对同一元素、同一标题报两条 `ELEMENT_CONTRACT_MISSING`，另有 Kind 冲突诊断。`src/core/validation/current-model.ts:11–29` 对任何匹配项使用 `.some`，而 `src/core/model/validator.ts:283–303` 用按 identity 覆盖的 Map，两个分支都发出缺失诊断。影响限于无效 Metamodel 的诊断噪声和错误计数，不造成误通过。`test/commands/validate.test.ts:871–892` 只覆盖唯一 Kind；独立探针日志 `adjacent-probes.log:1–9` 证实差异。\n\nR2（`tasks.md:114`；`validation-commands` / 选择与输出）：独立权限探针中，同级 Change 不可访问时，`xirang check demo` 退出 0 且 `valid: true`，选择不可访问项及未知项分别报发现失败和未知 Change；`--changes`、`--all` 继续失败但只计已判定对象，发现根本身不可用时仍正确失败。`src/utils/item-discovery.ts:9–30` 区分发现根与具体 Change，`src/commands/validate.ts:72–88,107–143,239–281` 只为单查过滤无关失败，批量保留全部。`adjacent-probes.log:10–16` 与 `test/commands/validate.test.ts:937–975` 相互印证。\n\nR3（`tasks.md:115`：“授权重置全局配置时不再建议修复将被替换的旧配置”；`config-command` / Business Logic（全局入口）、Edge Cases and Exception Handling；`cli` / 统一结果与诊断通道）：对坏 UTF-8、坏 JSON、键类型非法与退役键，普通读取警告，授权重置静默交付成功；无授权不写，已是默认值不重写，0400 文件写失败时返回 `FILESYSTEM_ERROR` 且保留原字节。但在普通 Linux 用户的隔离目录里，全局文件为 0200（可写、不可读）时，`xirang config reset --yes --json` 已替换为默认值并退出 0，仍附 `GLOBAL_CONFIG_WARNING` 建议“写入前修复”已经被替换的配置。`src/core/global-config.ts:95–118` 在读文件失败分支未尊重 reset 模式；`src/utils/diagnostic-registry.ts:121` 加上了该建议；实际重置由 `src/commands/config.ts:308–311` 完成。若只把 R3 读作修正坏格式的原输入，则该输入已解决；按已确认任务不区分旧文件不可用原因的文字，仍是修正不完整。`test/commands/config.test.ts:913–951` 可在写入成功但旧文件无法读取时仍全通过；`adjacent-probes.log:17–34` 给出普通读取、成功重置与实际写失败的对照。\n\nR4（`tasks.md:116`；`completion-introspect` / positionalType 通过集中式 Map 注入；保留的 `completion-command` / 脚本与动态建议）：Fish 3.7 的 `complete -C` 证实 `--no-color` 位于命令或子命令前（也可两处同时出现）时恢复 `quality`、`assign`、`review` 补全；带空格的项目路径仍能补角色，同名位置参数不会被误当作子命令。`src/core/completions/templates/fish-templates.ts:6–27` 及 `src/core/completions/generators/fish-generator.ts:61–90` 的命令路径条件与实测一致（`shell-probes.log:1–8`）。\n\nR5（`tasks.md:117`：“Bash 正确区分 Readline 拆开的等号选项值与委派位置参数”；`completion-introspect` / positionalType 通过集中式 Map 注入；保留的 `completion-command` / 脚本与动态建议）：真实 Bash Readline PTY 中 `/tmp`、带空格的引号路径及选项位于 Change 前后均已正确。原示例通过不是完整修复：不论是否加载 bash-completion，`--project-root=/tmp/…/project==test demo r<Tab>` 对已存在的合法目录均无 `review`；编辑 `demo --project-root=r<Tab>` 时反而把选项值替换成 `review`。`src/core/completions/generators/bash-generator.ts:37–74` 只重组已完成词中的单字符 `=`、`:`，未识别 `==` 分词，也未识别当前词是等号后尚在编辑的值；`:167–185` 因而误数位置参数。这是同一个选项值识别缺口，影响补全而非 CLI 执行。`test/integration/completion-output.test.ts:28–55` Bash 仅模拟普通 `/tmp` 的三词分割和空格写法，上述两种错误都可通过现有测试；`shell-probes.log:58–80,146–168` 有实际 `COMP_WORDS`、`COMPREPLY` 和终端结果。\n\n独立运行 `xirang check cli-command-option-names --strict --json` 与 `xirang arch check --json` 均通过；已核对同一提交的完整测试记录（2708 通过，2 项 Windows 专用用例跳过），未重复运行整套。复核未实际归档，也未运行 Windows、PowerShell 交互或 CI。",
+          "recommendation": "保留 R2、R4 结论与当前方案；交付前对 R1、R3、R5 做小范围修正。让相冲突的 Kind 不产生两条同源 Contract 缺失诊断；授权重置成功时不给出旧文件的普通读取修复指引，保留真实写失败、普通读取及 no-op 的边界；Bash 按完整选项值和当前光标识别位置参数。复验重叠 Kind、可写不可读与真实写失败，以及 Readline 已完成复杂路径和正在编辑等号值的正反例即可，不必重做全量审查。",
+          "subject": "复核首次完整审查的 R1–R5 修正及相邻行为"
+        }
+      }
     }
   ],
   "opt": null
