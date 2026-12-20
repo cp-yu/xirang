@@ -146,6 +146,22 @@ complete -F _xirang_completion xirang
 
     // Handle positional completions
     if (cmd.acceptsPositional) {
+      if (cmd.secondPositionalChoices) {
+        const valued = cmd.flags.filter(f => f.takesValue).map(f => `--${f.name}`).join('|');
+        lines.push(`${indent}local i n=0`);
+        lines.push(`${indent}for ((i=3; i<cword; i++)); do`);
+        lines.push(`${indent}  case "\${words[i]}" in`);
+        if (valued) lines.push(`${indent}    ${valued}) ((++i)) ;;`);
+        lines.push(`${indent}    -*) ;;`);
+        lines.push(`${indent}    *) ((++n)) ;;`);
+        lines.push(`${indent}  esac`);
+        lines.push(`${indent}done`);
+        lines.push(`${indent}if ((i > cword || n > 1)); then return 0; fi`);
+        lines.push(`${indent}if ((n == 1)); then`);
+        lines.push(`${indent}  COMPREPLY=($(compgen -W "${cmd.secondPositionalChoices.join(' ')}" -- "$cur"))`);
+        lines.push(`${indent}  return 0`);
+        lines.push(`${indent}fi`);
+      }
       lines.push(...this.generatePositionalCompletion(cmd.positionalType, indent));
     }
 

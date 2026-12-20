@@ -1,3 +1,4 @@
+import { assignmentRoles } from '../quality/protocol.js';
 import type { CommandDefinition } from './types.js';
 
 /**
@@ -6,13 +7,14 @@ import type { CommandDefinition } from './types.js';
  * This map supplements Commander.js introspection with completion semantics
  * that cannot be derived from the command tree structure alone.
  *
- * Format: dot-notation path (e.g., 'check', 'quality.review')
+ * Format: dot-notation path (e.g., 'check', 'quality.assign')
  */
 export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['positionalType']>> = {
   // Top-level commands
   'setup': 'path',
   'update': 'path',
-  'check': 'change-or-contract-id',
+  'check': 'change-id',
+  'status': 'change-id',
   'expected': 'change-id',
   'show': 'change-id',
   'archive': 'archive-change-id',
@@ -51,13 +53,18 @@ export const POSITIONAL_TYPE_MAP: Record<string, NonNullable<CommandDefinition['
   'arch.plan-remove': 'element-id',
 
   'extensions.check': 'path',
-  'workspace.review-check': 'change-id',
-  'workspace.opt-check': 'change-id',
-  'workspace.changed-files': 'change-id',
 
   // quality subcommands
   'quality.baseline': 'change-id',
-  'quality.review': 'change-id',
-  'quality.opt': 'change-id',
+  'quality.assign': 'change-id',
+  'quality.open': 'change-id',
+  'quality.import': 'change-id',
+  'quality.skip-opt': 'change-id',
+  'quality.changed-files': 'change-id',
   'quality.status': 'change-id',
 } as const;
+
+/** Fixed choices following the first dynamic argument of a subcommand. */
+export const SECOND_POSITIONAL_CHOICES: Partial<Record<string, readonly string[]>> = {
+  'quality.assign': assignmentRoles,
+};

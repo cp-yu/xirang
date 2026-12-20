@@ -7,13 +7,13 @@ describe('introspect', () => {
     const program = new Command();
     program
       .command('check')
-      .description('Validate changes and contracts');
+      .description('Check active Changes');
 
     const result = introspectCommands(program);
 
     expect(result).toHaveLength(1);
     expect(result[0].name).toBe('check');
-    expect(result[0].description).toBe('Validate changes and contracts');
+    expect(result[0].description).toBe('Check active Changes');
   });
 
   it('递归提取子命令', () => {
@@ -64,26 +64,26 @@ describe('introspect', () => {
   it('提取带参数值的 flags', () => {
     const program = new Command();
     const cmd = program
-      .command('check')
-      .description('Validate items');
+      .command('list')
+      .description('List active Changes');
 
-    const typeOption = cmd.createOption('--type <type>', 'Specify type')
-      .choices(['change', 'contract']);
-    cmd.addOption(typeOption);
+    const sortOption = cmd.createOption('--sort <order>', 'Sort Changes')
+      .choices(['recent', 'name']);
+    cmd.addOption(sortOption);
 
     const result = introspectCommands(program);
 
-    const typeFlag = result[0].flags.find(f => f.name === 'type');
-    expect(typeFlag).toBeDefined();
-    expect(typeFlag?.takesValue).toBe(true);
-    expect(typeFlag?.values).toEqual(['change', 'contract']);
+    const sortFlag = result[0].flags.find(f => f.name === 'sort');
+    expect(sortFlag).toBeDefined();
+    expect(sortFlag?.takesValue).toBe(true);
+    expect(sortFlag?.values).toEqual(['recent', 'name']);
   });
 
   it('提取位置参数', () => {
     const program = new Command();
     program
-      .command('check [item-name]')
-      .description('Validate an item');
+      .command('check [change]')
+      .description('Check a Change');
 
     const result = introspectCommands(program);
 
@@ -142,8 +142,11 @@ describe('introspect', () => {
     expect(quality).toBeDefined();
     expect(quality?.subcommands?.map((command) => command.name)).toEqual([
       'baseline',
-      'review',
-      'opt',
+      'assign',
+      'open',
+      'import',
+      'skip-opt',
+      'changed-files',
       'status',
     ]);
     expect(quality?.subcommands?.every((command) => command.positionalType === 'change-id')).toBe(true);

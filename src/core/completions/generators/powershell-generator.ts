@@ -168,6 +168,23 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
 
     // Positional completion
     if (cmd.acceptsPositional) {
+      if (cmd.secondPositionalChoices) {
+        const valued = cmd.flags.filter(f => f.takesValue).map(f => `"--${f.name}"`).join(', ');
+        const values = cmd.secondPositionalChoices.map(value => `"${this.escapeDescription(value)}"`).join(', ');
+        lines.push(`${indent}$position = 0`);
+        lines.push(`${indent}$skipValue = $false`);
+        lines.push(`${indent}foreach ($arg in ($commandAst.CommandElements | Select-Object -Skip 3)) {`);
+        lines.push(`${indent}    if ($arg.Extent.StartOffset -ge ($cursorPosition - $wordToComplete.Length)) { break }`);
+        lines.push(`${indent}    if ($skipValue) { $skipValue = $false; continue }`);
+        lines.push(`${indent}    if ($arg.Extent.Text -in @(${valued})) { $skipValue = $true; continue }`);
+        lines.push(`${indent}    if ($arg.Extent.Text -notlike "-*") { $position++ }`);
+        lines.push(`${indent}}`);
+        lines.push(`${indent}if ($skipValue -or $position -gt 1) { return }`);
+        lines.push(`${indent}if ($position -eq 1) {`);
+        lines.push(`${indent}    @(${values}) | Where-Object { $_ -like "$wordToComplete*" }`);
+        lines.push(`${indent}    return`);
+        lines.push(`${indent}}`);
+      }
       lines.push(...this.generatePositionalCompletion(cmd.positionalType, indent));
     }
 

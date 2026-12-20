@@ -15,14 +15,16 @@ describe('real completion installer output', () => {
     await fs.rm(home, { recursive: true, force: true });
   });
 
-  it('does not offer the removed Browser or arch export commands', async () => {
+  it('offers the current architecture and assignment commands', async () => {
     const result = await runCLI(['completion', 'generate', 'fish']);
     expect(result.exitCode, result.stderr).toBe(0);
     expect(result.stdout).toMatch(/-a 'outline'/);
-    expect(result.stdout).not.toMatch(/-a '(view|export)'/);
+    expect(result.stdout).not.toMatch(/-a '(view|export|snapshot|workspace|review-check|opt-check)'/);
+    expect(result.stdout).toMatch(/-a 'assign'/);
+    expect(result.stdout).toMatch(/-a 'changed-files'/);
   });
 
-  it.each(['bash', 'zsh', 'fish', 'powershell'])('does not expose feedback in generated or installed %s completions', async shell => {
+  it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps generated and installed %s completions on the current command tree', async shell => {
     const profile = path.join(home, 'profile.ps1');
     const env = { ZSH: '', PROFILE: profile, XDG_CONFIG_HOME: home, XIRANG_NO_AUTO_CONFIG: '' };
     for (const name of ['.bashrc', '.zshrc', 'profile.ps1']) await fs.writeFile(path.join(home, name), '# User configuration\n');
@@ -41,7 +43,10 @@ describe('real completion installer output', () => {
     expect(JSON.parse(refused.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'CONFIRMATION_REQUIRED' }] });
     await expect(fs.readFile(JSON.parse(installed.stdout).data.installedPath, 'utf8')).resolves.toBe(script);
     expect(script).toMatch(/\bcompletion\b/);
-    expect(script).not.toMatch(/\bfeedback\b/i);
+    expect(script).not.toMatch(/\b(?:feedback|review-check|opt-check|from-path|not-performed)\b/i);
+    for (const word of ['skip-opt', 'changed-files', 'editor', 'files', 'current', 'clean', 'inventory', 'comparison', 'structure', 'reached']) {
+      expect(script).toContain(word);
+    }
   });
 
   it.each(['bash', 'zsh', 'fish', 'powershell'])('keeps %s first/repeated installs and uninstall within the output contract', async shell => {

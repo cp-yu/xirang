@@ -182,7 +182,12 @@ compdef _xirang xirang
     // Add positional argument completion
     if (subcmd.acceptsPositional) {
       const positionalSpec = this.generatePositionalSpec(subcmd.positionalType);
-      lines.push('    ' + positionalSpec);
+      if (subcmd.secondPositionalChoices) {
+        lines.push('    ' + positionalSpec.replace("'*:", "'1:") + ' \\');
+        lines.push(`    '2: :(${subcmd.secondPositionalChoices.map(value => this.escapeValue(value)).join(' ')})'`);
+      } else {
+        lines.push('    ' + positionalSpec);
+      }
     } else {
       // Remove trailing backslash from last flag
       if (lines[lines.length - 1].endsWith(' \\')) {

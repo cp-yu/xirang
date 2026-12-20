@@ -3,16 +3,18 @@
  * These are Fish-specific helper functions that never change.
  */
 
-export const FISH_STATIC_HELPERS = `# Helper function to check if a subcommand is present
+export const FISH_STATIC_HELPERS = `# Match only the command path, not identically named arguments or nested commands.
 function __fish_xirang_using_subcommand
     set -l cmd (commandline -opc)
-    set -e cmd[1]
-    for i in $argv
-        if contains -- $i $cmd
-            return 0
-        end
-    end
-    return 1
+    test "$cmd[2]" = "$argv[1]"; or return 1
+    test (count $argv) -eq 1; or test "$cmd[3]" = "$argv[2]"
+end
+
+function __fish_xirang_positional_count
+    set -l expected $argv[-1]
+    set -l tokens (commandline -opc)
+    argparse -i $argv[1..-2] -- $tokens[4..-1] 2>/dev/null; or return 1
+    test (count $argv) -eq $expected
 end
 
 function __fish_xirang_no_subcommand

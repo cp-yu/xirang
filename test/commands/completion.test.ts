@@ -42,17 +42,17 @@ describe('CompletionCommand', () => {
       .option('--json', 'Output as JSON');
 
     mockProgram
-      .command('check [item-name]')
-      .description('Validate items')
+      .command('check [change]')
+      .description('Check a Change')
       .option('--strict', 'Strict mode');
 
-    const specCmd = mockProgram
-      .command('spec')
-      .description('Manage specs');
+    const quality = mockProgram
+      .command('quality')
+      .description('Manage Quality');
 
-    specCmd
-      .command('show [spec-id]')
-      .description('Show a spec')
+    quality
+      .command('status <change>')
+      .description('Show Quality status')
       .option('--json', 'Output as JSON');
 
     command = new CompletionCommand(mockProgram);
