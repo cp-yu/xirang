@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "baseCommit": "25d999b491bbd8f87742b8ef4781e13d1272d027",
+    "branchName": "retire-openspec-terminology",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "retire-openspec-terminology",
+  "reviews": [],
+  "opt": null
+}
