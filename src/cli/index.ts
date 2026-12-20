@@ -163,21 +163,16 @@ function createProgram(): Command {
 
   // Top-level check command
   program
-    .command('check [item-name]')
-    .description('Check Changes and Element Contracts.')
-    .option('--all', 'Check all active Changes and Element Contracts.')
+    .command('check [change]')
+    .description('Check an active Change.')
+    .option('--all', 'Check all active Changes and the current Semantic Model.')
     .option('--changes', 'Check all active Changes.')
-    .option('--contracts', 'Check all Element Contracts.')
-    .option('--change <name>', 'Check the named active Change.')
-    .option('--type <type>', 'Select `change` or `contract` when a name matches both.')
     .option('--strict', 'Treat warnings as errors.')
     .option('--json', 'Output as JSON.')
-    .option('--preview', 'Preview the effective semantic changes.')
     .option('--concurrency <n>', 'Set the maximum concurrent checks (default: `XIRANG_CONCURRENCY` or `6`).')
     .option('--no-interactive', 'Disable interactive prompts.')
-    .action(async (itemName?: string, options?: { all?: boolean; changes?: boolean; contracts?: boolean; change?: string; type?: string; strict?: boolean; json?: boolean; noInteractive?: boolean; concurrency?: string }) => {
-      const validateCommand = new ValidateCommand();
-      await validateCommand.execute(itemName, options);
+    .action(async (changeName, options) => {
+      await new ValidateCommand().execute(changeName, options);
     });
 
   program.command('expected <change> [identities...]')

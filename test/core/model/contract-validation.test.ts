@@ -80,7 +80,7 @@ describe('Contract validation and source locations', () => {
   it.each([
     ['~~~', '~~~', ''],
     ['<!--', '-->', '<!-- Only a comment. -->'],
-  ])('locates empty Section failures after a %s example in single, bulk and Change validation', async (start, end, rule) => {
+  ])('locates empty Section failures after a %s example in current-model and Delta checks', async (start, end, rule) => {
     const code = 'SECTION_EMPTY';
     const marker = '### Section: Business Logic';
     const example = [start, marker, 'Example only', end].join('\n');
@@ -95,25 +95,23 @@ describe('Contract validation and source locations', () => {
     const lineOf = (text: string) => text.split(/\r?\n/).lastIndexOf(marker) + 1;
     const repair = { templatePath: expect.any(String) };
     expect(compiled.diagnostics.find(issue => issue.code === code)).toMatchObject({ line: lineOf(delta), repair });
-    for (const args of [['inventory', '--type', 'contract'], ['--contracts']]) {
-      const result = await runCLI(['check', ...args, '--json'], { cwd: project });
-      expect(result.exitCode).toBe(1);
-      const issues = JSON.parse(result.stdout).diagnostics;
-      expect(issues.find((item: { code: string }) => item.code === code)).toMatchObject({ scope: { line: lineOf(source) }, repair });
-    }
+    const result = await runCLI(['arch', 'check', '--json'], { cwd: project });
+    expect(result.exitCode).toBe(1);
+    const issues = JSON.parse(result.stdout).diagnostics;
+    expect(issues.find((item: { code: string }) => item.code === code)).toMatchObject({ scope: { line: lineOf(source) }, repair });
   });
 
   it('reports only the empty repeated Section body', async () => {
     const excerpt = '  ### Section: Business Logic\r\n<!-- Nothing yet. -->';
     const body = contract + '\n' + excerpt;
     const project = await createProject(body);
-    const result = await runCLI(['check', 'inventory', '--type', 'contract', '--json'], { cwd: project });
+    const result = await runCLI(['arch', 'check', '--json'], { cwd: project });
     const line = files(body)[3][1].split('\n').findIndex(line => line.startsWith('  ### Section:')) + 1;
     const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues.filter((item: { code: string }) => item.code === 'SECTION_EMPTY')).toMatchObject([{
       scope: expect.objectContaining({ line }),
-      repair: expect.objectContaining({ templatePath: expect.any(String) }),
     }]);
+    expect(issues.filter(item => item.repair?.templatePath)).toHaveLength(1);
   });
 
   it('reports the former ## Specification container with the generic diagnostic that points to ## Contract', () => {
@@ -147,7 +145,7 @@ describe('Contract validation and source locations', () => {
     expect(rejected.exitCode).toBe(1);
     expect(rejected.stderr).toContain('elements/inventory.md:2');
     await expect(fs.stat(path.join(project, '.xirang/changes/invalid-baseline'))).rejects.toMatchObject({ code: 'ENOENT' });
-    for (const args of [['query', 'root'], ['search', 'root'], ['impact', 'root'], ['outline'], ['snapshot']]) {
+    for (const args of [['query', 'root'], ['search', 'root'], ['impact', 'root'], ['outline'], ['check']]) {
       const result = await runCLI(['arch', ...args], { cwd: project });
       expect(result.exitCode).toBe(1);
       expect(result.stderr, args[0]).toContain('elements/inventory.md:2');
@@ -168,7 +166,7 @@ describe('Contract validation and source locations', () => {
     const units = files(body);
     expect(validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))).toEqual([]);
     const project = await createProject(body);
-    for (const args of [['arch', 'check'], ['check', 'inventory', '--type', 'contract'], ['check', '--contracts']]) {
+    for (const args of [['arch', 'check'], ['check', '--all']]) {
       expect(await runCLI(args, { cwd: project })).toMatchObject({ exitCode: 0, stderr: '' });
     }
     const query = await runCLI(['arch', 'query', 'inventory', '--contract', '--json'], { cwd: project });

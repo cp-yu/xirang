@@ -84,16 +84,15 @@ export function registerArchCommand(program: Command): void {
       printOutline(result, format);
     }));
   arch.command('check')
-    .description('Check the current Semantic Model or the Expected Semantic Model of an active Change.')
-    .option('--change <name>', 'Check the Expected Semantic Model of the named active Change.')
+    .description('Check the current Semantic Model.')
     .option('--json', 'Output as JSON.')
     .action(failureHandled(async options => {
-      const result = await validateArchitectureCommand(process.cwd(), { change: options.change });
+      const result = await validateArchitectureCommand(process.cwd());
       for (const issue of result.errors) reportIssue({ ...issue, level: 'error' });
       for (const issue of result.warnings) reportIssue({ ...issue, level: 'warning' });
       if (options.json) {
         resultData({
-          scope: options.change !== undefined ? { model: 'expected', change: options.change } : { model: 'current' },
+          scope: { model: 'current' },
           valid: result.success,
           counts: { errors: result.errors.length, warnings: result.warnings.length },
         });

@@ -3,7 +3,7 @@ import { relationshipLabel, type Relationship, type Section } from './model/type
 import type { ChangeDiff, ChangeDiffEntry, DiffOperation } from './semantic-diff.js';
 
 /**
- * Object-level view of a Change Diff, shared by `expected`, `show` and `check --preview`.
+ * Object-level view of a Change Diff, shared by `expected` and `show`.
  * A Section belongs to its host Element, so it never counts as an object of its own.
  */
 export interface SectionChange {

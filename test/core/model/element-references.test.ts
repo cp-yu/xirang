@@ -98,17 +98,17 @@ describe('Element references in complete models', () => {
       'elements/b.md': elementUnit({ identity: 'b', sections: `## ADDED Sections\n\n${cases}` }).replace(/^---/, '---\noperation: ADDED'),
       'elements/z.md': elementUnit({ identity: 'rule.D_1' }).replace(/^---/, '---\noperation: ADDED'),
     });
-    expect(await runCLI(['arch', 'check', '--change', 'introduce'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(await runCLI(['check', 'introduce'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'introduce'));
     await writeChangeDelta(root, 'remove', {
       'proposal.md': '# Remove the shared rule',
       'elements/a.md': elementUnit({ identity: 'a', definition: '[manual](rule.D_1.md)' }).replace(/^---/, '---\noperation: MODIFIED'),
       'elements/remove.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: rule.D_1\n---\n',
     });
-    const result = await runCLI(['arch', 'check', '--change', 'remove', '--json'], { cwd: root });
+    const result = await runCLI(['check', 'remove', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
-      code, scope: { kind: 'current', file: path.posix.join('elements', 'b.md') },
+      code, scope: { kind: 'change', file: path.posix.join('elements', 'b.md') },
       message: expect.stringMatching(/`b` .*Key Examples.*`rule\.D_1`/),
     }]);
     await expect(prepareChangeSync(root, 'remove')).rejects.toThrow(code);
