@@ -223,5 +223,8 @@
       }
     }
   ],
-  "opt": null
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "本 Change 以删除功能和机械改名为主，新增逻辑很少；五份 Review 及修正已覆盖实现质量，未发现值得单独优化的实现问题。"
+  }
 }
