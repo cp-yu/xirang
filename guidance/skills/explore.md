@@ -13,7 +13,7 @@ references:
 referenceDependencies:
   - references/experiments/routing.md
 ---
-Explore the user's intent with project evidence, maintain the intermediate design, and confirm a design ready for Propose. Do not implement the formal Change, write the formal model or generated work surfaces, or author complete Change artifacts. CLI-managed records and delegated feasibility experiments are permitted within their protocols.
+Explore the user's intent with project evidence, maintain the intermediate design, and confirm a design ready for Propose. Do not implement the formal Change, write the Semantic Model or generated work surfaces, or author complete Change artifacts. CLI-managed records and delegated feasibility experiments are permitted within their protocols.
 
 When a todo tool is available, create one checklist before loading project context: evidence → applicable decisions (visual aid if needed, one question at a time, options) → section confirmation → self-review → Summary review and handoff. Tick each applicable item as it completes. The checklist tracks the conversation and grants no project write permission.
 

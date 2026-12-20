@@ -13,36 +13,29 @@ Semantic Model
 │   └── Element
 │       ├── Element Declaration
 │       └── Element Contract
-├── Relationships
-│   └── Relationship
-└── Views
-    └── Authored View
+└── Relationships
+    └── Relationship
 ```
-
-Derived Views 由模型或 Change 确定性推导，不持久化，也不作为 Semantic Delta 的作用对象。
 
 ## 存储结构
 
-Semantic Model 完整持久化于 `.xirang/model/`；Semantic Delta 持久化于 `.xirang/changes/<change>/`，Candidate Semantic Model 持久化于 `.xirang/candidate/`。三者采用同构的四类分区。
+Semantic Model 完整持久化于 `.xirang/model/`；Semantic Delta 持久化于 `.xirang/changes/<change>/`，Candidate Semantic Model 持久化于 `.xirang/candidate/`。三者采用同构的三类分区。
 
 ```text
 .xirang/model/
 ├── metamodel/
 ├── elements/
-├── relationships/
-└── views/
+└── relationships/
 
 .xirang/candidate/
 ├── metamodel/
 ├── elements/
-├── relationships/
-└── views/
+└── relationships/
 
 .xirang/changes/<change>/
 ├── metamodel/
 ├── elements/
 ├── relationships/
-├── views/
 ├── proposal.md
 ├── design.md
 └── tasks.md
@@ -57,7 +50,6 @@ Candidate 与 Semantic Model 使用相同的分区、单元形态与字段。Pro
 ```text
 elements/<element identity>.md
 metamodel/<kind identity>.md
-views/<view identity>.md
 relationships/<relationship kind identity>.yaml
 ```
 
@@ -71,7 +63,6 @@ Delta 侧在 `.xirang/changes/<change>/` 的对应分区使用相同命名。
 |---|---|---|
 | `elements/` | 一个 Element | Markdown：frontmatter 承载 Element Declaration，正文承载 Element Contract |
 | `metamodel/` | 一个 Element Kind 或 Relationship Kind | Markdown：frontmatter 承载约束，正文承载该 Kind 所有实例共享的语义 |
-| `views/` | 一个 Authored View | Markdown：frontmatter 承载 View Definition |
 | `relationships/` | 条目列表 | 结构化列表，文件仅为容器 |
 
 除 `relationships/` 外，每个单元承载一个实体。`relationships/` 是唯一例外：一个文件承载任意多条 Relationship，每个条目自带完整 identity，因此分组方式是纯组织约定，改变分组不改变记法。默认按 Relationship Kind 分组，使文件集合与 Metamodel 声明的 Relationship Kinds 一致，且不随 Element 增删而变动。
@@ -83,10 +74,9 @@ Delta 侧在 `.xirang/changes/<change>/` 的对应分区使用相同命名。
 | `element-declaration` | `identity`、`kind`、`parent`、`title`、`summary` |
 | `element-kind` | `identity`、`contract`，可选 `root`、`parents`、`children` |
 | `relationship-kind` | `identity`，可选 `sourceKinds`、`targetKinds` |
-| `authored-view` | `identity`、`include`，可选 `exclude`、`of`、`title`、`autoLayout` |
 | Relationship 条目 | `source`、`kind`、`target` |
 
-`parent` 为 null 时表示 Project Root。`include` 取值为 `'*'` 或 element identity 列表；`exclude` 为 element identity 列表，其整棵后代子树从视图选择中剪除，优先级高于 `include`；`of` 为单个 element identity。
+`parent` 为 null 时表示 Project Root。
 
 Relationship 的 identity 即其全部内容，不含任何其他字段。
 
@@ -105,10 +95,10 @@ frontmatter 承载的条目以 `entity` 字段显式声明自身的 entity type�
 ```markdown
 ---
 entity: element-declaration
-identity: cap.architecture.likec4-reader
+identity: cap.architecture.model-reader
 kind: capability
 parent: domain.architecture
-title: LikeC4 Reader
+title: Model Reader
 summary: 读取 Semantic Model source modules
 ---
 ```
@@ -119,17 +109,9 @@ Relationship 条目由所在的 `relationships` 列表标识，Requirement 条�
 
 ## 引用规则
 
-持久源中一律以 identity 引用语义对象：`parent` 引用 Element identity，Relationship 的 `source` 与 `target` 引用 Element identity，`parents`、`children`、`sourceKinds`、`targetKinds` 引用 Kind identity，`of`、`include` 与 `exclude` 引用 Element identity。
+持久源中一律以 identity 引用语义对象：`parent` 引用 Element identity，Relationship 的 `source` 与 `target` 引用 Element identity，`parents`、`children`、`sourceKinds`、`targetKinds` 引用 Kind identity。
 
 FQN、语法位置与派生局部名不进入持久源。因此单元之间不存在位置引用，任一实体的改名、移动或重新分组都不要求改写其他单元。
-
-## LikeC4 边界
-
-LikeC4 不参与持久化。`.c4` 是由 Semantic Model 生成的产物，用于渲染与校验，每次整体重新生成。
-
-生成产物落于 `.xirang/.cache-likec4/`，不纳入版本控制，不得写入 `.xirang/model/`。
-
-生成期为元素派生的局部名与嵌套结构仅在单次生成结果内有效，只需保证该次生成内无冲突，不要求跨版本稳定，也不得回写持久源。
 
 ## Semantic Delta 记法
 
@@ -139,10 +121,10 @@ Delta 单元使用与 Model 单元相同的字段结构，额外携带 `operatio
 ---
 operation: MODIFIED
 entity: element-declaration
-identity: cap.architecture.likec4-reader
+identity: cap.architecture.model-reader
 kind: capability
 parent: domain.architecture
-title: LikeC4 Reader
+title: Model Reader
 summary: 读取 Semantic Model source modules 并构建 identity 索引
 ---
 ```
@@ -152,7 +134,7 @@ relationships:
   - operation: ADDED
     source: cap.architecture.delta-merger
     kind: invokes
-    target: cap.architecture.likec4-reader
+    target: cap.architecture.model-reader
 ```
 
 「携带完整目标内容」是 per-entry 规则。一个文件可以承载多个属于不同 entity type 的 Entry，各自在自身粒度上完整。`elements/` 下的一个 Delta 单元同时承载：frontmatter 中的一条 Element Declaration Entry，以及正文中零到多条 Requirement Entry。仅修改 Contract 时 frontmatter 不声明 `operation`，只用于定位；仅修改 Declaration 时正文为空。
@@ -164,7 +146,6 @@ relationships:
 | `elements/` Element Declaration | ✓ | ✓ | ✓ |
 | `elements/` Requirement | ✓ | ✓ | ✓ |
 | `metamodel/` | ✓ | ✓ | ✓ |
-| `views/` | ✓ | ✓ | ✓ |
 | `relationships/` | ✓ | — | ✓ |
 
 Relationship 不支持 MODIFIED：其 identity 即全部内容，不存在可在 identity 不变的前提下改变的内容。
@@ -185,8 +166,8 @@ Relationship 不支持 MODIFIED：其 identity 即全部内容，不存在可在
 
 规范化后比较，顺序不构成差异：
 
-- Elements、Relationships、Kinds、Authored Views 各自的集合
-- `parents`、`children`、`sourceKinds`、`targetKinds`、`include`、`exclude` 等以集合为语义的列表字段
+- Elements、Relationships、Kinds 各自的集合
+- `parents`、`children`、`sourceKinds`、`targetKinds` 等以集合为语义的列表字段
 
 保留顺序并参与比较：
 

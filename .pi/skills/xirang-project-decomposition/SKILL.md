@@ -25,4 +25,4 @@ Project Root 的直接 children SHALL 区分两个项目定义维度：
 
 Perspective 是观察同一 Realization 的分解角度，不是重复 ownership。跨 Perspective 的调用、产出、约束、验证或职责协作 SHALL 使用类型化 Relationships 表达，不得通过复制 Element 或混合 sibling 维度表达。
 
-Perspective 是 kind 为 `perspective` 的树内 Element，承载规范性语义（Declaration 与 Contract）；它不是 View/呈现投影层，也不以颜色、形状或布局定义语义。
+Perspective 是 kind 为 `perspective` 的树内 Element，承载规范性语义（Declaration 与 Contract）；它不是呈现投影层，也不以颜色、形状或布局定义语义。

@@ -17,7 +17,7 @@
 | 规范名 | 中文名 | 简称 | 不再使用 | 释义 | 关联标识符 |
 |---|---|---|---|---|---|
 | Semantic Model | 语义模型 | 模型（不致歧义时） | Formal、Formal Semantic Model、Formal Model、正式模型、semantic directory、architecture（指 Semantic Model 时） | 项目用户意图的结构化语义表达 | `.xirang/model/` |
-| current Semantic Model | 当前语义模型 | — | Formal 及其变体（同上） | 与 Expected Semantic Model、Candidate 对比时，指当前已生效的 Semantic Model | 状态取值 `current`（现为 `formal`）；字段 `semanticModelFingerprint`（现为 `formalFingerprint`）；改名随 CLI 命名统一实施 |
+| current Semantic Model | 当前语义模型 | — | Formal 及其变体（同上） | 与 Expected Semantic Model、Candidate 对比时，指当前已生效的 Semantic Model | 状态取值 `current`；字段 `semanticModelFingerprint` |
 | Expected Semantic Model | 目标语义模型 | — | Target Semantic Model、Expected Model、目标模型、期望模型、目标态、目标状态、目标稳态 | 由当前 Semantic Model 与一个 Change 的 Semantic Delta 共同确定的目标模型状态 | `xirang expected`、`model/expected.md` |
 | Candidate Semantic Model | 候选语义模型 | Candidate | 候选模型源、单用的“候选”；正文中小写的 candidate | Semantic Model Build 中由 Agent 编写、经校验后可提升为 Semantic Model 的完整模型 | `xirang candidate` |
 | Metamodel | 元模型 | — | — | 定义 Semantic Model 的语义记法，声明 Element Kinds 与 Relationship Kinds | `metamodel/` |
@@ -31,11 +31,6 @@
 | Key Examples | 关键示例 | — | Key Acceptance Cases、关键验收案例 | 承载 Examples 的 Section | 写作约定，解析器不识别 |
 | identity | 标识 | — | 身份、稳定身份（指 identity 时）；正文中的 elementId、element ID；未定义的 FQN | 引用语义对象的唯一依据，不由文件路径或语法位置决定 | frontmatter 字段 `identity` |
 | Relationship | 关系 | — | 联系、relation；edge（图呈现以外的场景） | Elements 之间显式、类型化的语义联系，identity 由 source、Relationship Kind 与 target 共同确定 | — |
-| View | 视图 | — | 视角（指 View 时） | Semantic Model 面向用户的呈现层，不引入规范性语义 | `views/` |
-| Authored View | 声明视图 | — | — | 由用户显式声明并持久化的 View | — |
-| Derived View | 派生视图 | — | — | 由 Semantic Model 或 Change 确定性派生的 View | — |
-| Model View | 模型视图 | — | Full Model（指视图对象时）、原生视图 | 由当前 Semantic Model 派生的默认 View | identity `model`；界面标签与 `full-model` 待定 |
-| Change-derived View | Change 派生视图 | — | — | 由当前 Semantic Model 与一个 Change 派生的 View | — |
 | Project Root | 根元素 | — | root element、树根 | 表达项目意图的唯一最高层 Element | 文件系统根目录写作 project root directory / 项目根目录 |
 
 ## 2. Change 与推进过程
@@ -95,9 +90,8 @@
 | Experimenter | 实验角色 | — | — | 受托通过实验回答方案可行性问题的 Internal Agent | `experimenter` |
 | delegation | 委派 | — | 委托、受托、交给 | main Agent 把调查、评价、优化或实验交给 Internal Agent | CLI 标识符 `assignment` |
 | Agent Exchange | 本地协作空间 | Exchange | 本地交接空间 | 原始项目根下由 Git 忽略的本地目录，供委派交接上下文与原始交付 | `.xirang/exchange/` |
-| Interaction Surfaces | 交互界面 | — | 命令面、单用的“界面”、surface | 供用户与 Agents 配置、理解和操作息壤的界面，包括 CLI 与 Semantic Browser | — |
+| Interaction Surfaces | 交互界面 | — | 命令面、单用的“界面”、surface | 供用户与 Agents 配置、理解和操作息壤的界面，包括 CLI 与 Neovim | — |
 | CLI | 命令行界面 | — | — | 息壤的配置与确定性操作界面 | `xirang` |
-| Semantic Browser | 语义浏览器 | — | 作为产品名的 Web、单用的 Browser、浏览器 | 在浏览器中以 Views 呈现 Semantic Model 与 Change 的可视化界面 | 元素 identity `web` |
 
 ## 4. 工作制品、CLI 与工具
 
@@ -112,7 +106,7 @@
 | skill | Skill（技能） | — | 旧 command 文件 | 安装到 Agent 工具中的阶段入口指导 | `xirang-*` |
 | reference | Reference（参考指导） | — | guidance file（指单个文件时） | 按需读取的专项指导文件 | `.xirang/references/` |
 | Hook | Hook（挂接） | — | — | 项目在指定位置向工作指导追加要求的扩展机制 | `.xirang/hooks.md` |
-| hook point | 挂接点 | — | hook 点、注入点 | Hook 可以追加内容的具名位置 | 如 `apply.before`；字段 `guarantee`（对外输出为 `when`） |
+| hook point | 挂接点 | — | hook 点、注入点 | Hook 可以追加内容的具名位置 | 如 `apply.before`；字段 `when` |
 | Agent tool | Agent 工具 | — | AI tool、单用的 tool | Claude Code、Codex 等承载 Agent 的工具 | — |
 | Agent workbench | Agent 工作台 | — | 工作面、Agent 工作面、工具表面、工具工作面 | 息壤为所选 Agent 工具生成并同步的 skills、references、agents 等文件 | 元素 identity `agent-workbench-projection` |
 | workspace | 工作区 | — | Xirang 项目（指 `.xirang/` 时）、changes directory | 项目中的 `.xirang/` 目录及其内容 | `.xirang/` |
@@ -169,7 +163,6 @@
 | Archive | Change Closure | `xirang-definition.md` 定义层级；元素 `change-closure` |
 | operation（操作类型） | 修改语 | `xirang-definition.md` §Semantic Delta、§Semantic Delta Entry |
 | identity（标识） | 稳定身份 | `xirang-definition.md` 多处 |
-| current Semantic Model | Formal、正式模型 | 模型元素、CLI、提示词多处 |
 | Agent role（Agent 角色） | 工作身份、执行身份 | `xirang-definition.md` §Realization、§Agent 等 |
 | main Agent | 定义层级中的 Agent 节点；正文中的“主 Agent”无定义 | `xirang-definition.md` 定义层级 |
 | Experimenter | 未列入 Internal Agents | `xirang-definition.md` 定义层级 |

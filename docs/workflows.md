@@ -1,6 +1,6 @@
 # Workflows
 
-Xirang exposes six managed workflows over one Semantic Model: the four partitions under `.xirang/model/` (`metamodel/`, `elements/`, `relationships/`, `views/`).
+Xirang exposes six managed workflows over one Semantic Model: the three partitions under `.xirang/model/` (`metamodel/`, `elements/`, and `relationships/`).
 
 ## Current Surface
 
