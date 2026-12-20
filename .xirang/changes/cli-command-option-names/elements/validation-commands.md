@@ -199,7 +199,9 @@ G1 只引用 Proposal「消除重复判定」或只引用 Design「共享判定�
 
 #### 全部校验包含当前模型
 
-两个活动 Change 都通过，current Semantic Model 有一条 Relationship 的端点不存在：`check --all --json` 退出 1，total/passed/failed 为 3/2/1，诊断定位该 Relationship；`check --changes --json` 为 2/2/0 并退出 0。
+current Semantic Model 中一个既有 Section 的正文为空，两个活动 Change 均未触及它且其余校验通过。`check --changes --json` 退出 0，total/passed/failed 为 2/2/0；`check --all --json` 退出 1，计数为 3/2/1，`SECTION_EMPTY` 与 `arch check` 定位同一 Section。
+
+若改为 current Semantic Model 中 `root uses missing` 的目标不存在，两个 Change 的完整目标也继承该错误，则 `check --changes --json` 和 `check --all --json` 都退出 1，计数分别为 2/0/2 和 3/0/3。诊断分别归属相应 Change 或 current Semantic Model，定位 `relationships/uses.yaml` 并给出 Relationship 三元组。
 
 #### 无效的空操作块
 

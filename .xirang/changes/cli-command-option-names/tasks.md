@@ -22,7 +22,7 @@
   - Contract: `deterministic-operations` / Section "使用 Verb-first CLI 与 Element Contract 术语"
   - Contract: `deterministic-operations` / Section "以 check 校验 Change、以 expected 呈现改动"
   - Contract: `cli` / Section "Key Examples"
-  - Verify: 对照 Acceptance Criteria 2、3：`check <change>`、`check --changes`、`check --all`（含 current Semantic Model）与 `arch check` 按目标语义工作；`arch check --change`、`check --change`、`check --contracts`、`check --type`、`check --preview` 及按 Element 名校验均按未知命令或选项被拒绝；Change 校验的结论与检查项不变。
+  - Verify: 对照 Acceptance Criteria 2、3：`check <change>`、`check --changes`、`check --all`（含 current Semantic Model）与 `arch check` 按目标语义工作；`arch check --change`、`check --change`、`check --contracts`、`check --type`、`check --preview` 均按未知选项被拒绝，只有 Element 而非活动 Change 的名称按未知 Change 被拒绝；Change 校验的结论与检查项不变。
 
 - [ ] G3: 委派流程统一到 `quality` 命令组
   - Proposal: 委派命令归入 `quality`
@@ -80,6 +80,7 @@
 - [ ] G6: 指导用词按术语表统一（T17）
   - Proposal: 指导用词（T17）
   - Design: 3. 指导用词（T17）
+  - Contract: `tool-invocation-references` / Section "Business Logic"
   - Contract: `extension-mechanism` / Section "Business Logic"
   - Contract: `extension-mechanism` / Section "Edge Cases and Exception Handling"
   - Contract: `extension-mechanism` / Section "Key Examples"
@@ -89,6 +90,8 @@
   - Proposal: 模型同步
   - Design: 4. 实施范围
   - Contract: `cli` / Section "提供一致可复现的操作"
+  - Contract: `completion-introspect` / Section "从 Commander.js 命令树反射生成 CommandDefinition 数组"
+  - Contract: `completion-introspect` / Section "positionalType 通过集中式 Map 注入"
   - Contract: `agent-workbench-projection` / Section "Business Logic"
   - Contract: `instruction-loader` / Section "Artifact current state projection"
   - Contract: `instruction-loader` / Section "向工作面交付静态制品指导"
