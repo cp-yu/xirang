@@ -1,6 +1,6 @@
 ## Goals
 
-- [ ] G1: 命令与选项命名规则写入约定
+- [x] G1: 命令与选项命名规则写入约定
   - Proposal: 命令与选项命名规则
   - Design: 1. 命名规则
   - Contract: `cli` / Section "统一结果与诊断通道"
