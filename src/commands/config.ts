@@ -58,7 +58,7 @@ export function registerConfigCommand(program: Command): void {
     .hook('preAction', (thisCommand) => {
       const opts = thisCommand.opts();
       if (opts.scope && opts.scope !== 'global') {
-        throw Object.assign(new CliError('INVALID_ARGUMENT', 'Global management supports only --scope global.'),
+        throw Object.assign(new CliError('ARGUMENT_INVALID', 'Global management supports only --scope global.'),
           { suggestion: 'Use xirang config project or xirang config check for project configuration.' });
       }
     });
@@ -152,7 +152,7 @@ export function registerConfigCommand(program: Command): void {
           if (!projectSelections.has(key)) {
             const candidates = [...projectSelections, ...Object.keys(extensionFields)];
             const cause = isExtensionConfigKey(key) && !Object.hasOwn(extensionFields, namespace) && conflicts?.has(namespace) ? 'EXTENSION_IDENTITY_CONFLICT' : undefined;
-            reportDiagnostic({ code: 'INVALID_CONFIG_SELECTION', scope: { kind: 'config-field', ref: key }, candidates, cause,
+            reportDiagnostic({ code: 'CONFIG_SELECTION_INVALID', scope: { kind: 'config-field', ref: key }, candidates, cause,
               message: `Invalid effective configuration field '${key}'. Valid fields: ${candidates.join(', ')}` });
             setExitCode(1);
             return;
@@ -167,7 +167,7 @@ export function registerConfigCommand(program: Command): void {
         }
       }
       if (Object.hasOwn(result, 'hooks')) {
-        reportDiagnostic({ code: 'HOOKS_PROJECT_ONLY', level: 'info', scope: { kind: 'config-field', ref: 'hooks' },
+        reportDiagnostic({ code: 'HOOK_SCOPE_PROJECT_ONLY', level: 'info', scope: { kind: 'config-field', ref: 'hooks' },
           message: 'hooks holds only the guidance written in this project\'s configuration; the effective guidance of each point also includes enabled extensions.',
           suggestion: 'Read the complete guidance of a point with xirang hooks --read <point>.' });
       }
@@ -233,7 +233,7 @@ export function registerConfigCommand(program: Command): void {
       const keyValidation = validateConfigKeyPath(key);
       if (!keyValidation.valid && (keyValidation.retired || !allowUnknown)) {
         const reason = keyValidation.reason ? ` ${keyValidation.reason}.` : '';
-        reportDiagnostic({ code: 'INVALID_CONFIG_KEY', scope: { kind: 'config-key', ref: key }, message: 'Invalid configuration key "' + key + '".' + reason,
+        reportDiagnostic({ code: 'CONFIG_KEY_INVALID', scope: { kind: 'config-key', ref: key }, message: 'Invalid configuration key "' + key + '".' + reason,
           suggestion: 'Use "xirang config list" to see available keys.' + (keyValidation.retired ? '' : ' For an intentional custom key, use --allow-unknown.') });
         setExitCode(1);
         return;
@@ -278,7 +278,7 @@ export function registerConfigCommand(program: Command): void {
     .option('-y, --yes', 'Skip confirmation prompts')
     .action(async (options: { all?: boolean; yes?: boolean }) => {
       if (!options.all) {
-        reportDiagnostic({ code: 'INVALID_ARGUMENT', message: '--all flag is required for reset', suggestion: 'Confirm the reset scope with the user before running xirang config reset --all.' });
+        reportDiagnostic({ code: 'ARGUMENT_INVALID', message: '--all flag is required for reset', suggestion: 'Confirm the reset scope with the user before running xirang config reset --all.' });
         setExitCode(1);
         return;
       }
@@ -298,7 +298,7 @@ export function registerConfigCommand(program: Command): void {
           });
         } catch (error) {
           if (isPromptCancellationError(error)) {
-            diagnostic('Reset cancelled.', 'CANCELLED');
+            diagnostic('Reset cancelled.', 'OPERATION_CANCELLED');
             setExitCode(130);
             return;
           }
@@ -306,7 +306,7 @@ export function registerConfigCommand(program: Command): void {
         }
 
         if (!confirmed) {
-          diagnostic('Reset cancelled.', 'CANCELLED');
+          diagnostic('Reset cancelled.', 'OPERATION_CANCELLED');
           return;
         }
       }
@@ -321,7 +321,7 @@ export function registerConfigCommand(program: Command): void {
     .description('Open config in $EDITOR')
     .action(async () => {
       if (isJsonOutput()) {
-        reportDiagnostic({ code: 'INTERACTIVE_ONLY', message: 'Editing requires an interactive editor.', suggestion: 'Run xirang config edit without --json, or use config set for a specific authorized change.' });
+        reportDiagnostic({ code: 'TERMINAL_INTERACTIVE_REQUIRED', message: 'Editing requires an interactive editor.', suggestion: 'Run xirang config edit without --json, or use config set for a specific authorized change.' });
         setExitCode(1);
         return;
       }

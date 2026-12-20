@@ -37,7 +37,7 @@ export function requireElementIdentities(models: readonly SemanticModel[], ident
     const stable = identityOfDerivedFqn(models, identity);
     if (stable !== undefined) {
       diagnostics.push({
-        code: 'ELEMENT_NOT_FOUND',
+        code: 'ELEMENT_UNKNOWN',
         message: `Element must use stable identity, not FQN: ${identity}`,
         suggestion: `Use the stable identity ${stable}, or find another Element with xirang arch search.`,
         scope,
@@ -47,7 +47,7 @@ export function requireElementIdentities(models: readonly SemanticModel[], ident
     }
     const candidates = nearestMatches(identity, [...known].sort());
     diagnostics.push({
-      code: 'ELEMENT_NOT_FOUND',
+      code: 'ELEMENT_UNKNOWN',
       message: `Element not found: ${identity}`,
       suggestion: `${candidates.length > 0 ? `Similar identities: ${candidates.join(', ')}. ` : ''}Find the stable identity with xirang arch search.`,
       scope,

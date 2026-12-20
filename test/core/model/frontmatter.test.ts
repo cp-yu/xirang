@@ -25,21 +25,21 @@ describe('splitFrontmatter', () => {
     expect(splitFrontmatter(`${unit}\t \nBody\n---\n`)).toEqual({ ok: true, data, body: 'Body\n---\n', bodyStartLine: 5 });
   });
 
-  it('reports MALFORMED_FRONTMATTER when the closing delimiter is missing', () => {
+  it('reports UNIT_FRONTMATTER_MALFORMED when the closing delimiter is missing', () => {
     const result = splitFrontmatter('---\nentity: element-kind\nidentity: domain\n');
-    expect(result).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+    expect(result).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
-  it('reports MALFORMED_FRONTMATTER when the opening delimiter is missing', () => {
-    expect(splitFrontmatter('entity: element-kind\n')).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+  it('reports UNIT_FRONTMATTER_MALFORMED when the opening delimiter is missing', () => {
+    expect(splitFrontmatter('entity: element-kind\n')).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
-  it('reports MALFORMED_FRONTMATTER for invalid YAML', () => {
-    expect(splitFrontmatter('---\na: [1, 2\n---\n')).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+  it('reports UNIT_FRONTMATTER_MALFORMED for invalid YAML', () => {
+    expect(splitFrontmatter('---\na: [1, 2\n---\n')).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
-  it('reports MALFORMED_FRONTMATTER when the document is not a mapping', () => {
-    expect(splitFrontmatter('---\n- one\n---\n')).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+  it('reports UNIT_FRONTMATTER_MALFORMED when the document is not a mapping', () => {
+    expect(splitFrontmatter('---\n- one\n---\n')).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
   it('accepts an empty body', () => {

@@ -491,7 +491,7 @@ it('assigns from one again when the previous Change closed and its Exchange move
 it('reserves one namespace for concurrent Review and Opt and leaves interrupted numbers unused', async () => {
   await start();
   await expect(assignViaPipe({ reviewKind: 'full', scope: 'group', goals: [] })).rejects.toMatchObject({
-    code: 2, stderr: '', stdout: expect.stringContaining('INVALID_INPUT'),
+    code: 2, stderr: '', stdout: expect.stringContaining('INPUT_INVALID'),
   });
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
   const both = await Promise.all([assignViaPipe(full), assignViaPipe({ readOnly: false })]);
@@ -506,7 +506,7 @@ it('reserves one namespace for concurrent Review and Opt and leaves interrupted 
   await fs.mkdir(path.join(exchange, '3'));
   expect((await assign(full)).assignmentId).toBe(4);
   expect((await status()).assignments).toHaveLength(3);
-  await expect(openAssignment(root, 'demo', 3, 'review', false)).rejects.toMatchObject({ code: 'ASSIGNMENT_NOT_FOUND' });
+  await expect(openAssignment(root, 'demo', 3, 'review', false)).rejects.toMatchObject({ code: 'ASSIGNMENT_UNKNOWN' });
   await expect(openAssignment(root, 'demo', both[0].assignmentId, 'opt', false)).rejects.toThrow('Assignment context mismatch');
 }, 20000);
 
@@ -636,7 +636,7 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   for (const commits of [[first, first], [startCommit], [base]]) {
     await opinion(1, { ...result, changes: commits.map(commit => ({ ...change, commit })) });
     await expect(importOpinion(impl, path.join(impl, dir), 'opt', 1)).rejects.toMatchObject({
-      code: commits[0] === base ? 'GIT_ANCESTRY_CHECK_FAILED' : 'INVALID_OPT_COMMIT',
+      code: commits[0] === base ? 'GIT_ANCESTRY_CHECK_FAILED' : 'OPT_COMMIT_INVALID',
     });
   }
   await opinion(1, { ...result, changes: [change, { ...change, commit: last, files: ['B'] }] });
@@ -755,8 +755,8 @@ it('separates failures to open an assignment by code and leaves the Quality reco
   const before = await treeState();
   const codes = async (args: string[], cwd = root) => (await failure(args, cwd)).map(item => item.code);
 
-  expect(await codes(open(7))).toEqual(['ASSIGNMENT_NOT_FOUND']);
-  expect(await codes(open(9))).toEqual(['ASSIGNMENT_NOT_FOUND']);
+  expect(await codes(open(7))).toEqual(['ASSIGNMENT_UNKNOWN']);
+  expect(await codes(open(9))).toEqual(['ASSIGNMENT_UNKNOWN']);
   expect(await codes(open(10))).toEqual(['ASSIGNMENT_CONTEXT_INVALID']);
   expect(await fs.readFile(brokenContext, 'utf8')).toBe('not JSON');
   expect(await codes(open(2, 'review'))).toEqual(['ASSIGNMENT_CONTEXT_MISMATCH']);
@@ -773,7 +773,7 @@ it('separates failures to open an assignment by code and leaves the Quality reco
 
   const head = await git(['rev-parse', 'HEAD']);
   await git(['commit', '--allow-empty', '-qm', 'advance']);
-  expect(await codes(open(1))).toEqual(['HEAD_CHANGED']);
+  expect(await codes(open(1))).toEqual(['CHECKOUT_HEAD_CHANGED']);
   expect(await failure(open(1))).toEqual([expect.objectContaining({ expected: head, actual: await git(['rev-parse', 'HEAD']) })]);
   await git(['reset', '-q', '--hard', head]);
 
@@ -799,7 +799,7 @@ it('rejects --resume when creating and leaves resumable Opt assignments readable
   job.child.stdin!.end(JSON.stringify({ readOnly: false }));
   const rejected = await job.then(() => undefined, (error: { code: number; stdout: string }) => error);
   expect(rejected?.code).toBe(2);
-  expect(JSON.parse(rejected!.stdout).diagnostics[0].code).toBe('INVALID_INPUT');
+  expect(JSON.parse(rejected!.stdout).diagnostics[0].code).toBe('INPUT_INVALID');
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
   const created = await assignViaPipe({ readOnly: false });
   const another = await assignViaPipe({ readOnly: false });

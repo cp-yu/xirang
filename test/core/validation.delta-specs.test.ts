@@ -39,7 +39,7 @@ describe('complete target delta Specs', () => {
     const report = await new Validator().validateChangeDeltaSpecs(changeDir);
 
     expect(report.issues).toContainEqual(
-      { level: 'ERROR', code: 'UNSUPPORTED_OPERATION', path: path.posix.join('elements', 'auth.id.md'), line: 11, message: expect.any(String),
+      { level: 'ERROR', code: 'DELTA_OPERATION_UNSUPPORTED', path: path.posix.join('elements', 'auth.id.md'), line: 11, message: expect.any(String),
         repair: expect.objectContaining({ templatePath: expect.stringContaining('delta-element-declaration.md') }) },
     );
   });
@@ -51,7 +51,7 @@ describe('complete target delta Specs', () => {
     const changeDir = await writeChangeDelta(tempDir, 'change', units);
     const validator = new Validator();
     const reportedDiagnostics = [{
-      level: 'ERROR', code: 'UNSUPPORTED_OPERATION', path: 'elements/a.md', line: 5, source: 'delta', message: 'Reported',
+      level: 'ERROR', code: 'DELTA_OPERATION_UNSUPPORTED', path: 'elements/a.md', line: 5, source: 'delta', message: 'Reported',
     }] as const;
     for (const files of [undefined, new Map(Object.entries(units))]) {
       const report = await validator.validateChangeDeltaSpecs(changeDir, { files, reportedDiagnostics });

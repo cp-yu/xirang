@@ -82,7 +82,7 @@ describe('top-level show command', () => {
     expect(text.stderr).toContain('Template:');
     const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
     const issue = JSON.parse(json.stdout).diagnostics[0];
-    expect(issue).toMatchObject({ code: 'INVALID_PLAN_ENCODING', scope: { file: 'proposal.md', line: 3 }, repair: {
+    expect(issue).toMatchObject({ code: 'PLAN_ENCODING_INVALID', scope: { file: 'proposal.md', line: 3 }, repair: {
       agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md'),
     } });
   });
@@ -206,7 +206,7 @@ describe('top-level show command', () => {
   it('rejects an editor projection without JSON instead of showing the proposal', async () => {
     const result = await runCLI(['show', 'demo', '--review'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-    expect(result.stderr).toContain('INVALID_ARGUMENT');
+    expect(result.stderr).toContain('ARGUMENT_INVALID');
     expect(result.stderr).toContain('--json');
   });
 
@@ -218,7 +218,7 @@ describe('top-level show command', () => {
       expect(result).toMatchObject({ exitCode: 0, stderr: '' });
       expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { valid: true,
         [options.length ? 'sources' : 'objects']: expect.any(Array),
-      }, diagnostics: [expect.objectContaining({ level: 'warning', code: 'ENTITY_PARTITION_MISMATCH' })] });
+      }, diagnostics: [expect.objectContaining({ level: 'warning', code: 'UNIT_PARTITION_MISMATCH' })] });
     }
   });
 
@@ -232,7 +232,7 @@ describe('top-level show command', () => {
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).data).toBeUndefined();
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'REMOVED_IDENTITY_MISSING' }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'DELTA_REMOVED_TARGET_MISSING' }));
   });
 
   it('ignores legacy proposal and change-local specs as semantic sources', async () => {

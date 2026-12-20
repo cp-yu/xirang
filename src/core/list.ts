@@ -90,7 +90,7 @@ export class ListCommand {
       await fs.access(changesDir);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      throw new CliError('MISSING_WORKSPACE', "No Xirang changes directory found. Run 'xirang setup' first.");
+      throw new CliError('WORKSPACE_MISSING', "No Xirang changes directory found. Run 'xirang setup' first.");
     }
 
     const entries = await fs.readdir(changesDir, { withFileTypes: true });

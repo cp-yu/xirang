@@ -22,7 +22,7 @@ const BLOCKER_OWNER = 'explore';
 interface Blocker { code: string; message: string; ids?: string[]; owner: typeof BLOCKER_OWNER }
 
 function invalidArgument(message: string): Error {
-  return Object.assign(new Error(message), { code: 'INVALID_ARGUMENT' });
+  return Object.assign(new Error(message), { code: 'ARGUMENT_INVALID' });
 }
 
 async function readInput(from?: string): Promise<Buffer> {
@@ -32,11 +32,11 @@ async function readInput(from?: string): Promise<Buffer> {
       const stat = await fs.lstat(resolved);
       if (stat.isFile() && !stat.isSymbolicLink()) return await fs.readFile(resolved);
     } catch (error) {
-      throw Object.assign(new Error(`Cannot read Record input: ${describeError(error)}`), { code: 'INVALID_INPUT_PATH', path: resolved });
+      throw Object.assign(new Error(`Cannot read Record input: ${describeError(error)}`), { code: 'INPUT_PATH_INVALID', path: resolved });
     }
-    throw Object.assign(new Error('Input must be a non-symlink regular file'), { code: 'INVALID_INPUT_PATH', path: resolved });
+    throw Object.assign(new Error('Input must be a non-symlink regular file'), { code: 'INPUT_PATH_INVALID', path: resolved });
   }
-  if (isJsonOutput() && process.stdin.isTTY) throw Object.assign(new Error('Supply the Record using --from <path> or a pipe.'), { code: 'INVALID_INPUT' });
+  if (isJsonOutput() && process.stdin.isTTY) throw Object.assign(new Error('Supply the Record using --from <path> or a pipe.'), { code: 'INPUT_INVALID' });
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks);
@@ -52,7 +52,7 @@ async function withInput<T>(kind: 'create' | 'update', from: string | undefined,
   try { return await action(input); }
   catch (error) {
     if (!(error instanceof RecordDocumentError) || error.repair) throw error;
-    if (kind === 'update' && ['PATCH_TARGET_NOT_FOUND', 'PATCH_CONFLICT', 'EMPTY_PAYLOAD'].includes(error.code)) throw error;
+    if (kind === 'update' && ['RECORD_PATCH_TARGET_UNKNOWN', 'RECORD_PATCH_CONFLICT', 'RECORD_PAYLOAD_EMPTY'].includes(error.code)) throw error;
     throw malformed(error);
   }
 }
@@ -144,7 +144,7 @@ function structureBlockers(issues: RecordStructureDiagnostic[]): Blocker[] {
 
 function driftBlocker(drift: BaselineDriftResult): Blocker {
   const ids = drift.related.map(objectLabel).filter((id): id is string => id !== undefined);
-  return { code: 'RELEVANT_DRIFT', message: 'Objects in the Record’s related scope changed since it was saved', ...(ids.length ? { ids } : {}), owner: BLOCKER_OWNER };
+  return { code: 'RECORD_SCOPE_CHANGED', message: 'Objects in the Record’s related scope changed since it was saved', ...(ids.length ? { ids } : {}), owner: BLOCKER_OWNER };
 }
 
 function reportFailure(error: unknown, filename?: string): void {
@@ -219,7 +219,7 @@ function selectedEntries(filename: string, payload: DesignRecordPayload, request
   const selected = [...new Set(requested)];
   const entries = selected.map(identity => {
     const entry = payload.entries.find(item => item.identity === identity);
-    if (!entry) throw Object.assign(new Error(`Record entry not found: ${identity}`), { code: 'RECORD_ENTRY_NOT_FOUND' });
+    if (!entry) throw Object.assign(new Error(`Record entry not found: ${identity}`), { code: 'RECORD_ENTRY_UNKNOWN' });
     return entry;
   });
   return { filename, partial: true, selected, totalEntries: payload.entries.length, entries };

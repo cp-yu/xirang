@@ -33,7 +33,7 @@ export function recordFormatError(
   cause: unknown, raw: string, location: string, template: string, usage: string,
   startLine = 1, section = raw.replace(/\r\n?/g, '\n'),
 ): RecordDocumentError {
-  const error = cause instanceof RecordDocumentError ? cause : new RecordDocumentError('MALFORMED_DOCUMENT', (cause as Error).message);
+  const error = cause instanceof RecordDocumentError ? cause : new RecordDocumentError('RECORD_DOCUMENT_MALFORMED', (cause as Error).message);
   const offset = (cause as { pos?: number[] })?.pos?.[0];
   const position = yamlPosition(section, error.field, offset, raw, startLine);
   error.repair = artifactRepair(template, usage, error.field, position.location);

@@ -37,7 +37,7 @@ it('reports an invalid operation without echoing the aliased definition', async 
   await writeChangeDelta(root, 'demo', { [file]: '---\nentity: element-declaration\nidentity: item\nkind: capability\ndefinition: &body |\n  PRIVATE\n  other detail\noperation: *body\n---\n' });
   const text = await run();
   const json = await run('--json');
-  expect(text.stderr).toContain('delta:' + file + ':8: INVALID_OPERATION');
+  expect(text.stderr).toContain('delta:' + file + ':8: DELTA_OPERATION_INVALID');
   expect(JSON.parse(json.stdout).diagnostics[0].repair.field).toEqual(['operation']);
   expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|other detail/);
 });
@@ -97,17 +97,17 @@ it('indexes a section-only change without prose; selected content retains contex
 });
 
 it.each([
-  { args: ['item'], code: 'AMBIGUOUS_IDENTITY', candidates: ['element:item', 'relationship-kind:item'] },
-  { args: ['root', 'rooot'], code: 'UNKNOWN_IDENTITY', candidates: ['root'] },
-  { args: ['root', '--all'], code: 'INVALID_ARGUMENT' },
+  { args: ['item'], code: 'IDENTITY_AMBIGUOUS', candidates: ['element:item', 'relationship-kind:item'] },
+  { args: ['root', 'rooot'], code: 'IDENTITY_UNKNOWN', candidates: ['root'] },
+  { args: ['root', '--all'], code: 'ARGUMENT_INVALID' },
 ])('rejects $code without partial output', async ({ args, code, candidates }) => {
   const result = await run(...args, '--json');
   expect(result.exitCode).toBe(1);
   const response = JSON.parse(result.stdout);
   expect(response.data).toBeUndefined();
   expect(response.diagnostics[0]).toMatchObject({ code });
-  if (code === 'AMBIGUOUS_IDENTITY') expect(response.diagnostics[0].candidates).toEqual(candidates);
-  if (code === 'UNKNOWN_IDENTITY') expect(response.diagnostics[0].candidates[0]).toBe(candidates?.[0]);
+  if (code === 'IDENTITY_AMBIGUOUS') expect(response.diagnostics[0].candidates).toEqual(candidates);
+  if (code === 'IDENTITY_UNKNOWN') expect(response.diagnostics[0].candidates[0]).toBe(candidates?.[0]);
 });
 
 it('uses the same compiler on an initialized empty model and returns zero entries for an empty Delta', async () => {
@@ -157,7 +157,7 @@ it('reports a rejected Relationship operation with a tuple, never its internal k
   expect(text.stderr).toContain('root --item--> item');
   expect(json.stdout).not.toContain('\\u0000');
   expect(JSON.parse(json.stdout).diagnostics).toMatchObject([{
-    code: 'REMOVED_IDENTITY_MISSING', relationship: { source: 'root', kind: 'item', target: 'item' },
+    code: 'DELTA_REMOVED_TARGET_MISSING', relationship: { source: 'root', kind: 'item', target: 'item' },
   }]);
 });
 
@@ -207,7 +207,7 @@ it('rejects a duplicate Delta operation before emitting an index', async () => {
   await writeChangeDelta(root, 'demo', { 'elements/conflict.md': await fs.readFile(path.join(root, '.xirang', 'changes', 'demo', 'elements', 'changed.md'), 'utf8') });
   const result = await run('--json');
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [expect.objectContaining({ code: 'CONFLICTING_OPERATIONS' })] });
+  expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [expect.objectContaining({ code: 'DELTA_OPERATION_CONFLICT' })] });
   expect(JSON.parse(result.stdout)).not.toHaveProperty('data');
 });
 
@@ -224,7 +224,7 @@ it('keeps the unknown-tag warning and the invalid operation together on the JSON
   expect(JSON.parse(result.stdout).data).toBeUndefined();
   expect(JSON.parse(result.stdout).diagnostics).toEqual(expect.arrayContaining([
     expect.objectContaining({ level: 'warning', message: expect.stringContaining('!MODIFIED') }),
-    expect.objectContaining({ level: 'error', code: 'INVALID_OPERATION' }),
+    expect.objectContaining({ level: 'error', code: 'DELTA_OPERATION_INVALID' }),
   ]));
 });
 
@@ -244,7 +244,7 @@ it('reports unsupported relationship collection keys without leaking a YAML conv
   const result = builtExpected('--all');
   expect(result.status).toBe(1);
   expect(JSON.parse(result.stdout).data).toBeUndefined();
-  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD' }));
+  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED' }));
 });
 
 it('retains a relationship tag warning when identity selection subsequently fails', async () => {

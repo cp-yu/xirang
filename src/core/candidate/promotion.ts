@@ -170,7 +170,7 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
 export async function requirePromotionWorkspace(projectRootInput: string) {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
-  await assertRegularDirectories([projectRoot, xirangRoot], 'INVALID_CANDIDATE_PATH', 'Candidate', true);
+  await assertRegularDirectories([projectRoot, xirangRoot], 'CANDIDATE_PATH_INVALID', 'Candidate', true);
   await requireWorkspaceSetup(projectRoot);
   return xirangRoot;
 }

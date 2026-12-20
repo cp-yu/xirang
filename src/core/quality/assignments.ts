@@ -41,7 +41,7 @@ export async function requireChangeInstanceId(changeDir: string, change: string)
 export async function activeRecord(root: string, change: string) {
   const dir = changeRoot(root, change);
   assertChangeDirectory(dir);
-  if (!(await statIfPresent(dir))?.isDirectory()) fail('UNKNOWN_CHANGE', `Missing active Change: ${dir}`);
+  if (!(await statIfPresent(dir))?.isDirectory()) fail('CHANGE_UNKNOWN', `Missing active Change: ${dir}`);
   const record = await readQualityRecord(dir);
   return { record, baseline: requireBaseline(record) };
 }
@@ -72,13 +72,13 @@ export async function readContext(projectRoot: string, change: string, assignmen
 export async function readContextAt(directory: string, projectRoot: string, change: string, assignmentId: number, role?: Role) {
   const paths = assignmentPaths(directory, assignmentId);
   if (!(await statIfPresent(paths.location))?.isDirectory()) {
-    fail('ASSIGNMENT_NOT_FOUND', `Missing assignment ${assignmentId}.`, paths.contextPath);
+    fail('ASSIGNMENT_UNKNOWN', `Missing assignment ${assignmentId}.`, paths.contextPath);
   }
   const raw = await readJson(paths.contextPath).catch((cause: unknown) => {
     if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
-      fail('ASSIGNMENT_NOT_FOUND', `No context has been published for assignment ${assignmentId}.`, paths.contextPath);
+      fail('ASSIGNMENT_UNKNOWN', `No context has been published for assignment ${assignmentId}.`, paths.contextPath);
     }
-    if (cause instanceof QualityEngineError && ['INVALID_INPUT', 'ASSIGNMENT_FILE_INVALID'].includes(cause.code)) {
+    if (cause instanceof QualityEngineError && ['INPUT_INVALID', 'ASSIGNMENT_FILE_INVALID'].includes(cause.code)) {
       fail('ASSIGNMENT_CONTEXT_INVALID', `Invalid assignment context: ${cause.message}`, paths.contextPath);
     }
     throw cause;
@@ -144,7 +144,7 @@ export async function verify(context: PendingAssignment, record: QualityRecord, 
   if (implementationInstanceId !== context.changeInstanceId) fail('CHANGE_IDENTITY_MISMATCH', 'Implementation Change identity mismatch.');
   await checkImplementation(impl, baseline);
   const original = await viaExchange(() => originalProjectRoot(impl, changeRoot(impl, change)));
-  if (path.relative(original, projectRoot)) fail('ORIGINAL_ROOT_MISMATCH', `Expected original project root: ${original}`);
+  if (path.relative(original, projectRoot)) fail('ASSIGNMENT_ORIGINAL_ROOT_MISMATCH', `Expected original project root: ${original}`);
   const early = context.role === 'review' && context.assignment.reviewKind === 'early-partial';
   const separate = !!path.relative(impl, checkoutRoot);
   if (early !== separate) fail('CHECKOUT_KIND_MISMATCH', 'Only early partial Review requires an independent detached HEAD.');
@@ -161,7 +161,7 @@ export async function verify(context: PendingAssignment, record: QualityRecord, 
   if (improving && operation !== 'start') await requireAncestor(checkoutRoot, commit, head);
   else if (head !== commit) {
     const message = `HEAD changed: expected ${commit}, found ${head}.`;
-    throw new QualityEngineError('HEAD_CHANGED', message, [{ code: 'HEAD_CHANGED', message, expected: commit, actual: head }]);
+    throw new QualityEngineError('CHECKOUT_HEAD_CHANGED', message, [{ code: 'CHECKOUT_HEAD_CHANGED', message, expected: commit, actual: head }]);
   }
   const quality = path.relative(impl, path.join(changeRoot(impl, change), QUALITY_FILE)).split(path.sep).join('/');
   const dirty = await dirtyPaths(checkoutRoot, operation === 'import' && !early ? quality + '.lock' : undefined);

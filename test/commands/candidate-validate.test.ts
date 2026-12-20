@@ -49,7 +49,7 @@ describe('Candidate validation', () => {
     const result = await validateCandidate(root);
     expect(result.valid).toBe(false);
     expect(result.reviewDigest).toBeUndefined();
-    expect(result.diagnostics.map(issue => issue.code)).toEqual(['MISSING_PROJECT_ROOT']);
+    expect(result.diagnostics.map(issue => issue.code)).toEqual(['PROJECT_ROOT_MISSING']);
   });
 
   it('returns a deterministic digest and formal diff for a valid Candidate', async () => {
@@ -144,11 +144,11 @@ describe('Candidate validation', () => {
       const validation = await runCLI(['candidate', 'check', '--json'], { cwd: alias });
       expect(validation.exitCode).toBe(1);
       expect(JSON.parse(validation.stdout).data).toBeUndefined();
-      expect(JSON.parse(validation.stdout)).toMatchObject({ diagnostics: [expect.objectContaining({ code: 'UNSAFE_MANAGED_PATH', scope: expect.objectContaining({ file: path.join(await fs.realpath(alias), '.xirang') }) })] });
+      expect(JSON.parse(validation.stdout)).toMatchObject({ diagnostics: [expect.objectContaining({ code: 'MANAGED_PATH_UNSAFE', scope: expect.objectContaining({ file: path.join(await fs.realpath(alias), '.xirang') }) })] });
       const promotion = await runCLI(['candidate', 'promote', '--digest', reviewDigest!, '--json'], { cwd: alias });
       expect(promotion.exitCode).toBe(1);
       expect(JSON.parse(promotion.stdout).data).toBeUndefined();
-      expect(JSON.parse(promotion.stdout).diagnostics[0]).toMatchObject({ code: 'UNSAFE_MANAGED_PATH', message: expect.stringContaining('.xirang') });
+      expect(JSON.parse(promotion.stdout).diagnostics[0]).toMatchObject({ code: 'MANAGED_PATH_UNSAFE', message: expect.stringContaining('.xirang') });
       expect(await readTree(root)).toEqual(before);
     } finally {
       await fs.rm(alias, { recursive: true, force: true });
@@ -181,11 +181,11 @@ describe('Candidate validation', () => {
     const json = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(json).toMatchObject({ exitCode: 1, stderr: '' });
     const [issue] = JSON.parse(json.stdout).diagnostics;
-    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE', scope: { file: 'records/Source.md' },
+    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE_INVALID', scope: { file: 'records/Source.md' },
       repair: { templatePath: expect.stringContaining('record.md') } });
     expect(issue.location).toBeUndefined();
     expect(issue.scope.line).toBe(line);
-    const prefix = 'candidate:records/Source.md' + (line === undefined ? '' : ':' + line) + ': CANDIDATE_RECORD_SOURCE:';
+    const prefix = 'candidate:records/Source.md' + (line === undefined ? '' : ':' + line) + ': CANDIDATE_RECORD_SOURCE_INVALID:';
     const text = await runCLI(['candidate', 'check'], { cwd: root });
     expect(text.stderr).toContain(prefix);
     await expect(promoteCandidate(root, digest)).rejects.toThrow(prefix);
@@ -215,7 +215,7 @@ describe('Candidate validation', () => {
     await fs.writeFile(sourcePath, record.bytes);
     const multiple = await validateCandidate(root);
     expect(multiple.reviewDigest).toBeUndefined();
-    expect(multiple.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_SOURCE' }));
+    expect(multiple.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_SOURCE_INVALID' }));
   });
 
   it('does not alias a literal backslash and a directory separator in reviewed paths', async context => {
@@ -248,7 +248,7 @@ describe('Candidate validation', () => {
     await fs.writeFile(sourcePath, legacy.replace('contract: optional', 'contract: required'));
     const conflict = await validateCandidate(root);
     expect(conflict.reviewDigest).toBeUndefined();
-    expect(conflict.diagnostics).toMatchObject([{ code: 'CANDIDATE_RECORD_STRUCTURE', message: expect.stringContaining('project.contract:') }]);
+    expect(conflict.diagnostics).toMatchObject([{ code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', message: expect.stringContaining('project.contract:') }]);
   });
 
   it('reports confirmed structure differences against the Candidate model', async () => {
@@ -260,7 +260,7 @@ describe('Candidate validation', () => {
     const before = await readTree(root);
     const result = await validateCandidate(root);
     expect(result.reviewDigest).toBeUndefined();
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_STRUCTURE', message: expect.stringContaining('project.root.title') }));
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', message: expect.stringContaining('project.root.title') }));
     expect(await readTree(root)).toEqual(before);
   });
 
@@ -468,13 +468,13 @@ describe('Candidate validation', () => {
     const prefix = 'key: 甲\n';
     await fs.writeFile(file, prefix + 'key: PRIVATE\n');
     const yaml = await runCLI(['candidate', 'check', '--json'], { cwd: root });
-    expect(JSON.parse(yaml.stdout).diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml' }, code: 'CANDIDATE_METADATA',
+    expect(JSON.parse(yaml.stdout).diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml' }, code: 'CANDIDATE_METADATA_INVALID',
       location: { line: 2, column: 1, offset: Buffer.byteLength(prefix) } }]);
     expect(yaml.stderr).not.toContain('PRIVATE');
     await fs.appendFile(file, Buffer.from([65, 0xff]));
     const invalid = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     const { diagnostics } = JSON.parse(invalid.stdout);
-    expect(diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml', line: 3 }, code: 'UTF8_REQUIRED' }]);
+    expect(diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml', line: 3 }, code: 'UNIT_ENCODING_INVALID' }]);
     expect(diagnostics[0]).not.toHaveProperty('location');
   });
 
@@ -493,7 +493,7 @@ describe('Candidate validation', () => {
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'CANDIDATE_METADATA', path: 'candidate.yaml',
+      code: 'CANDIDATE_METADATA_INVALID', path: 'candidate.yaml',
     }));
   });
 
@@ -503,7 +503,7 @@ describe('Candidate validation', () => {
     await fs.writeFile(path.join(candidate, file), Buffer.from('---\n\xff\n---\n', 'latin1'));
     await fs.writeFile(path.join(root, '.xirang/model', file), Buffer.from('---\n# x\n\xfe\n---\n', 'latin1'));
     const result = await validateCandidate(root);
-    const errors = result.diagnostics.filter(item => item.code === 'NON_UTF8_UNIT_CONTENT');
+    const errors = result.diagnostics.filter(item => item.code === 'UNIT_ENCODING_INVALID');
     expect(errors).toMatchObject([
       { path: file, line: 2, repair: { templatePath: expect.stringContaining('model.md') } },
       { path: file, source: 'formal', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
@@ -517,7 +517,7 @@ describe('Candidate validation', () => {
     expect(text.stderr + promotion).not.toContain('formal:formal:');
     await fs.copyFile(path.join(candidate, file), path.join(root, '.xirang/model', file));
     const same = await runCLI(['candidate', 'check', '--json'], { cwd: root });
-    const duplicates = JSON.parse(same.stdout).diagnostics.filter((item: { code: string }) => item.code === 'NON_UTF8_UNIT_CONTENT');
+    const duplicates = JSON.parse(same.stdout).diagnostics.filter((item: { code: string }) => item.code === 'UNIT_ENCODING_INVALID');
     expect(duplicates).toMatchObject([{ scope: { line: 2, kind: 'candidate' } }, { scope: { line: 2, kind: 'formal' } }]);
   });
 
@@ -526,7 +526,7 @@ describe('Candidate validation', () => {
       const unit = 'metamodel/uses.md';
       await fs.writeFile(path.join(candidate, unit), '---\n' + header + '\r\n---');
       const issues = (await validateCandidate(root)).diagnostics.filter(issue => issue.path === unit);
-      expect(issues.map(issue => issue.code)).toEqual(['FINAL_NEWLINE', 'LINE_ENDING_LF']);
+      expect(issues.map(issue => issue.code)).toEqual(['UNIT_FINAL_NEWLINE_INVALID', 'UNIT_LINE_ENDING_INVALID']);
       for (const issue of issues) expect(issue.repair?.templatePath).toContain('model-relationship-kind.md');
     },
   );
@@ -544,12 +544,12 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['LINE_ENDING_LF', '\r\n'], ['TRAILING_WHITESPACE', '  \n'], ['FINAL_NEWLINE', ''],
-    ['UTF8_BOM', '\uFEFF'], ['UNICODE_NFC', 'e\u0301'],
+    ['UNIT_LINE_ENDING_INVALID', '\r\n'], ['UNIT_TRAILING_WHITESPACE_INVALID', '  \n'], ['UNIT_FINAL_NEWLINE_INVALID', ''],
+    ['UNIT_BOM_UNSUPPORTED', '\uFEFF'], ['UNIT_NORMALIZATION_INVALID', 'e\u0301'],
   ])('repairs canonical model error %s with a canonical template', async (code, value) => {
     const file = path.join(candidate, 'elements/project.root.md');
     const source = await fs.readFile(file, 'utf8');
-    const input = code === 'UTF8_BOM' ? value + source : code === 'UNICODE_NFC' ? source.replace('validation', value) : source.trimEnd() + value;
+    const input = code === 'UNIT_BOM_UNSUPPORTED' ? value + source : code === 'UNIT_NORMALIZATION_INVALID' ? source.replace('validation', value) : source.trimEnd() + value;
     await fs.writeFile(file, input);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
     expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
@@ -558,17 +558,17 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['LINE_ENDING_LF', 'scope\r\n'], ['TRAILING_WHITESPACE', 'scope  \n'],
-    ['FINAL_NEWLINE', 'scope'], ['UTF8_BOM', '\uFEFFscope\n'],
-    ['UNICODE_NFC', 'e\u0301\n'], ['UTF8_REQUIRED', 'scope\n\xff\n'],
+    ['UNIT_LINE_ENDING_INVALID', 'scope\r\n'], ['UNIT_TRAILING_WHITESPACE_INVALID', 'scope  \n'],
+    ['UNIT_FINAL_NEWLINE_INVALID', 'scope'], ['UNIT_BOM_UNSUPPORTED', '\uFEFFscope\n'],
+    ['UNIT_NORMALIZATION_INVALID', 'e\u0301\n'], ['UNIT_ENCODING_INVALID', 'scope\n\xff\n'],
   ])('retains build.md repair evidence for %s', async (code, source) => {
     const file = path.join(candidate, 'build.md');
-    const bytes = Buffer.from(source, code === 'UTF8_REQUIRED' ? 'latin1' : 'utf8');
+    const bytes = Buffer.from(source, code === 'UNIT_ENCODING_INVALID' ? 'latin1' : 'utf8');
     await fs.writeFile(file, bytes);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
     expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('build.md') });
     expect(inspectCanonicalText(await fs.readFile(issue!.repair!.templatePath))).toEqual([]);
-    if (code === 'UTF8_REQUIRED') {
+    if (code === 'UNIT_ENCODING_INVALID') {
       expect(issue?.line).toBe(2);
       expect(issue?.location).toBeUndefined();
       expect(issue?.repair).not.toHaveProperty('fragment');
@@ -589,12 +589,12 @@ describe('Candidate validation', () => {
       expect(await readTree(root)).toEqual(before);
       const { diagnostics } = JSON.parse(json.stdout);
       expect(diagnostics, json.stderr).toHaveLength(command === 'promote' ? 2 : 1);
-      if (command === 'promote') expect(diagnostics[1]).toMatchObject({ code: 'PROMOTION_FAILED', cause: diagnostics[0].code, suggestion: expect.any(String) });
+      if (command === 'promote') expect(diagnostics[1]).toMatchObject({ code: 'CANDIDATE_PROMOTION_FAILED', cause: diagnostics[0].code, suggestion: expect.any(String) });
       const [issue] = diagnostics;
       if (bytes.includes(0xff)) {
-        expect(issue).toMatchObject({ code: 'UTF8_REQUIRED', scope: { line: 2 } });
+        expect(issue).toMatchObject({ code: 'UNIT_ENCODING_INVALID', scope: { line: 2 } });
         expect(issue).not.toHaveProperty('location');
-        expect(text.stderr).toContain('candidate:build.md:2: UTF8_REQUIRED');
+        expect(text.stderr).toContain('candidate:build.md:2: UNIT_ENCODING_INVALID');
       } else {
         expect(issue.location).toEqual({ line: 1, column: 2, offset: 3 });
         expect(text.stderr).toContain('candidate:build.md:1:2 (byte offset 3)');
@@ -603,9 +603,9 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['scope\rnext', 'FINAL_NEWLINE', 2, 5, 10],
-    ['scope\rnext  \n', 'TRAILING_WHITESPACE', 2, 5, 10],
-    ['甲\r\nnext\re\u0301\n', 'UNICODE_NFC', 3, 1, 10],
+    ['scope\rnext', 'UNIT_FINAL_NEWLINE_INVALID', 2, 5, 10],
+    ['scope\rnext  \n', 'UNIT_TRAILING_WHITESPACE_INVALID', 2, 5, 10],
+    ['甲\r\nnext\re\u0301\n', 'UNIT_NORMALIZATION_INVALID', 3, 1, 10],
   ] as const)('locates canonical failures after bare CR in %j', async (source, code, line, column, offset) => {
     await fs.writeFile(path.join(candidate, 'build.md'), source);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
@@ -619,7 +619,7 @@ describe('Candidate validation', () => {
     for (const file of files) await fs.writeFile(path.join(candidate, file), source);
     const { diagnostics } = await validateCandidate(root);
     for (const file of files) {
-      const issue = diagnostics.find(item => item.path === file && item.code === 'FINAL_NEWLINE');
+      const issue = diagnostics.find(item => item.path === file && item.code === 'UNIT_FINAL_NEWLINE_INVALID');
       expect(issue?.repair, file).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
       if (source === 'scope\r\nnext\r') expect(issue?.location).toEqual({ line: 3, column: 1, offset: 12 });
     }
@@ -635,10 +635,10 @@ describe('Candidate validation', () => {
     expect(result.reviewDigest).toBeUndefined();
     expect(result.diagnostics).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        path: 'build.md', code: 'LINE_ENDING_LF', location: { line: 1, column: 8, offset: 7 },
+        path: 'build.md', code: 'UNIT_LINE_ENDING_INVALID', location: { line: 1, column: 8, offset: 7 },
       }),
       expect.objectContaining({
-        path: 'build.md', code: 'TRAILING_WHITESPACE', location: { line: 1, column: 6, offset: 5 },
+        path: 'build.md', code: 'UNIT_TRAILING_WHITESPACE_INVALID', location: { line: 1, column: 6, offset: 5 },
       }),
     ]));
     expect(await readTree(candidate)).toEqual(before);
@@ -663,7 +663,7 @@ describe('Candidate validation', () => {
     const result = await validateCandidate(root);
 
     expect(result.valid).toBe(false);
-    expect(result.diagnostics.map(item => item.code)).toContain('MISSING_PARENT');
+    expect(result.diagnostics.map(item => item.code)).toContain('ELEMENT_PARENT_UNKNOWN');
   });
 
   it('accepts a Section of plain text and reports unresolved Kind constraint references', async () => {
@@ -677,7 +677,7 @@ describe('Candidate validation', () => {
     expect(result.valid).toBe(false);
     expect(result.reviewDigest).toBeUndefined();
     expect(result.diagnostics.map(item => item.code)).toEqual(expect.arrayContaining([
-      'UNRESOLVED_KIND_REFERENCE',
+      'KIND_REFERENCE_UNKNOWN',
     ]));
   });
 
@@ -707,7 +707,7 @@ describe('Candidate validation', () => {
     expect(result.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
       level: 'WARNING',
-      code: 'ENTITY_PARTITION_MISMATCH',
+      code: 'UNIT_PARTITION_MISMATCH',
       path: 'elements/project.md',
       identity: 'project',
     }));
@@ -721,7 +721,7 @@ describe('Candidate validation', () => {
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'CANDIDATE_SYMLINK', path: 'elements/linked.md' }),
+      expect.objectContaining({ code: 'CANDIDATE_SYMLINK_UNSUPPORTED', path: 'elements/linked.md' }),
     ]));
   });
 });

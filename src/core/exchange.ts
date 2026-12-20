@@ -69,18 +69,18 @@ async function directory(location: string, create: boolean) {
   if (create) await fs.mkdir(location).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'EEXIST') throw error;
   });
-  return assertRegularDirectories([location], 'INVALID_EXCHANGE_PATH', 'Exchange', !create);
+  return assertRegularDirectories([location], 'EXCHANGE_PATH_INVALID', 'Exchange', !create);
 }
 
 export async function exchangeRoot(projectRoot: string) {
   const xirang = path.join(projectRoot, XIRANG_DIR_NAME);
   const root = path.join(xirang, EXCHANGE);
-  return await assertRegularDirectories([xirang, root], 'INVALID_EXCHANGE_PATH', 'Exchange', true) ? root : undefined;
+  return await assertRegularDirectories([xirang, root], 'EXCHANGE_PATH_INVALID', 'Exchange', true) ? root : undefined;
 }
 
 export async function ensureExchange(projectRoot: string) {
   const xirang = path.join(projectRoot, XIRANG_DIR_NAME);
-  await assertRegularDirectories([xirang], 'INVALID_EXCHANGE_PATH', 'Exchange');
+  await assertRegularDirectories([xirang], 'EXCHANGE_PATH_INVALID', 'Exchange');
   const root = path.join(xirang, EXCHANGE);
   await directory(root, true);
   // Keep the rule local (including the ignore file itself), even before git init.
@@ -181,7 +181,7 @@ export async function ensureChangeExchangeIdentity(projectRoot: string, change: 
 async function priorReceipts(project: string, change: string, exclude?: string) {
   const xirang = path.join(project, XIRANG_DIR_NAME);
   const changes = path.join(xirang, 'changes');
-  if (!await assertRegularDirectories([xirang, changes], 'INVALID_CHANGE_PATH', 'Change', true)) return [];
+  if (!await assertRegularDirectories([xirang, changes], 'CHANGE_PATH_INVALID', 'Change', true)) return [];
   const history = await readArchiveHistory(path.join(changes, CHANGE_ARCHIVE_DIR_NAME));
   const result = await resolveArchiveHistory(history, change);
   if (!result.receipts) throw new Error(`Uncertain archive history for ${change} at ${project}.`);

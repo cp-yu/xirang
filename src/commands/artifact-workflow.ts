@@ -35,7 +35,7 @@ export interface StatusArtifact {
 
 /** Blockers are workflow facts. Each code has one owner: the stage that repairs it. */
 export interface StatusBlocker {
-  code: 'MISSING_ARTIFACT' | 'UNREADABLE_TASKS' | TaskStructureIssue['code'];
+  code: 'ARTIFACT_MISSING' | 'TASKS_UNREADABLE' | TaskStructureIssue['code'];
   path: string;
   line?: number;
   message: string;
@@ -105,14 +105,14 @@ export async function loadWorkflowStatus(
     }
     artifacts.push(artifact);
     if (status !== 'done' && !(id === 'tasks' && unreadable)) blockers.push({
-      code: 'MISSING_ARTIFACT', path: definition.generates, message: `Missing required artifact: ${id}`, owner: 'propose',
+      code: 'ARTIFACT_MISSING', path: definition.generates, message: `Missing required artifact: ${id}`, owner: 'propose',
     });
   }
 
   for (const { code, line, message, repair } of issues) {
     blockers.push({ code, path: GOAL_TRACKING_FILE, line, message, owner: 'propose', repair });
   }
-  if (unreadable) blockers.push({ code: 'UNREADABLE_TASKS', path: GOAL_TRACKING_FILE, message: unreadable.message, owner: 'propose' });
+  if (unreadable) blockers.push({ code: 'TASKS_UNREADABLE', path: GOAL_TRACKING_FILE, message: unreadable.message, owner: 'propose' });
 
   const result: WorkflowStatus = {
     change: changeName,
@@ -131,7 +131,7 @@ export async function loadWorkflowStatus(
       if (record) result.quality = presentQuality(record);
     } catch (cause) {
       result.quality = { status: 'unreadable' };
-      const code = cause instanceof QualityEngineError ? cause.code : 'QUALITY_READ_FAILED';
+      const code = cause instanceof QualityEngineError ? cause.code : 'QUALITY_RECORD_UNREADABLE';
       reportDiagnostic({
         code, message: (cause as Error).message, level: 'warning', affects: ['quality'],
         scope: { kind: 'change', ref: changeName, file: '.quality.json' },
@@ -222,7 +222,7 @@ export interface NewChangeOptions {
 
 export async function newChangeCommand(name: string | undefined, options: NewChangeOptions): Promise<void> {
   if (!name) {
-    throw new CliError('INVALID_ARGUMENT', 'Missing required argument <name>');
+    throw new CliError('ARGUMENT_INVALID', 'Missing required argument <name>');
   }
 
   const projectRoot = process.cwd();

@@ -30,7 +30,7 @@ export async function importOpinion(root: string, dir: string, role: Role, id: n
       const seen = new Set<string>();
       for (const { commit } of opinion.changes) {
         if (seen.has(commit) || commit === context.commit || await resolveCommit(root, commit) !== commit) {
-          throw new QualityEngineError('INVALID_OPT_COMMIT', `Expected distinct improvement commits after the start: ${commit}.`);
+          throw new QualityEngineError('OPT_COMMIT_INVALID', `Expected distinct improvement commits after the start: ${commit}.`);
         }
         seen.add(commit);
         await requireAncestor(root, context.commit, commit);

@@ -180,14 +180,14 @@ describe('architecture search', () => {
     expect(formatArchitectureSearchText(result)).toContain('scanner');
   });
 
-  it('rejects an empty query or invalid limit as INVALID_ARGUMENT', async () => {
-    await expect(searchArchitecture(root, '  ')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  it('rejects an empty query or invalid limit as ARGUMENT_INVALID', async () => {
+    await expect(searchArchitecture(root, '  ')).rejects.toMatchObject({ code: 'ARGUMENT_INVALID' });
     for (const limit of [0, -1, 1.5, Number.NaN]) {
-      await expect(searchArchitecture(root, 'Match', { limit })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+      await expect(searchArchitecture(root, 'Match', { limit })).rejects.toMatchObject({ code: 'ARGUMENT_INVALID' });
     }
     const cli = await runCLI(['arch', 'search', 'Match', '--limit', 'abc', '--json'], { cwd: root });
     expect(cli.exitCode).toBe(1);
-    expect(JSON.parse(cli.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INVALID_ARGUMENT' }] });
+    expect(JSON.parse(cli.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'ARGUMENT_INVALID' }] });
   });
 
   it('reports an empty Semantic Model as info MODEL_EMPTY instead of data guidance', async () => {

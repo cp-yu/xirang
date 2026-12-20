@@ -104,12 +104,12 @@ function canonicalIssueLocation(bytes: Buffer, issue: CanonicalTextIssue): Chang
 
 function canonicalDiagnostic(issue: CanonicalTextIssue, file: string, bytes: Buffer): ChangeDiagnostic {
   const details: Record<CanonicalTextIssue, [string, string]> = {
-    utf8: ['UTF8_REQUIRED', 'Expected valid UTF-8 text without replacement bytes.'],
-    'utf8-bom': ['UTF8_BOM', 'Expected UTF-8 without BOM.'],
-    'unicode-nfc': ['UNICODE_NFC', 'Expected Unicode NFC normalization.'],
-    'line-ending-lf': ['LINE_ENDING_LF', 'Expected LF line endings only.'],
-    'final-newline': ['FINAL_NEWLINE', 'Expected exactly one final newline.'],
-    'trailing-whitespace': ['TRAILING_WHITESPACE', 'Expected no trailing spaces or tabs.'],
+    utf8: ['UNIT_ENCODING_INVALID', 'Expected valid UTF-8 text without replacement bytes.'],
+    'utf8-bom': ['UNIT_BOM_UNSUPPORTED', 'Expected UTF-8 without BOM.'],
+    'unicode-nfc': ['UNIT_NORMALIZATION_INVALID', 'Expected Unicode NFC normalization.'],
+    'line-ending-lf': ['UNIT_LINE_ENDING_INVALID', 'Expected LF line endings only.'],
+    'final-newline': ['UNIT_FINAL_NEWLINE_INVALID', 'Expected exactly one final newline.'],
+    'trailing-whitespace': ['UNIT_TRAILING_WHITESPACE_INVALID', 'Expected no trailing spaces or tabs.'],
   };
   const [code, message] = details[issue];
   if (issue === 'utf8') {
@@ -173,7 +173,7 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
     });
     if (!stat) return;
     if (stat.isSymbolicLink()) {
-      diagnostics.push(diagnostic('CANDIDATE_SYMLINK', relative || '.', 'Candidate source SHALL NOT contain symlinks.'));
+      diagnostics.push(diagnostic('CANDIDATE_SYMLINK_UNSUPPORTED', relative || '.', 'Candidate source SHALL NOT contain symlinks.'));
       return;
     }
     // Formal readers ignore hidden paths. Only inert placeholders may be reviewed there.
@@ -183,27 +183,27 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
     }
     if (stat.isDirectory()) {
       if (isRecordSource(relative)) {
-        diagnostics.push(diagnostic('CANDIDATE_FILE_TYPE', relative, 'Candidate Record provenance must be a regular file.'));
+        diagnostics.push(diagnostic('CANDIDATE_FILE_INVALID', relative, 'Candidate Record provenance must be a regular file.'));
         return;
       }
       const entries = process.platform === 'win32'
         ? await fs.readdir(absolute)
         : await fs.readdir(absolute, { encoding: 'buffer' });
       if (relative === RECORDS_DIRECTORY && entries.length > 1) {
-        diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', relative, 'Expected at most one Build Record snapshot.'));
+        diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE_INVALID', relative, 'Expected at most one Build Record snapshot.'));
         return;
       }
       for (const raw of entries) {
         const name = raw.toString();
         if (Buffer.isBuffer(raw) && !raw.equals(Buffer.from(name))) {
-          diagnostics.push(diagnostic('NON_UTF8_UNIT_PATH', relative || '.', `Invalid UTF-8 filename (bytes: ${raw.toString('hex')}).`));
+          diagnostics.push(diagnostic('UNIT_PATH_ENCODING_INVALID', relative || '.', `Invalid UTF-8 filename (bytes: ${raw.toString('hex')}).`));
           continue;
         }
         if (relative === RECORDS_DIRECTORY) {
           try {
             validateRecordFilename(name);
           } catch (error) {
-            diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE', relative, (error as Error).message));
+            diagnostics.push(diagnostic('CANDIDATE_RECORD_SOURCE_INVALID', relative, (error as Error).message));
             continue;
           }
         }
@@ -212,7 +212,7 @@ async function readSnapshot(candidateRoot: string, diagnostics: ChangeDiagnostic
       return;
     }
     if (!stat.isFile()) {
-      diagnostics.push(diagnostic('CANDIDATE_FILE_TYPE', relative, 'Candidate source entries must be regular files or directories.'));
+      diagnostics.push(diagnostic('CANDIDATE_FILE_INVALID', relative, 'Candidate source entries must be regular files or directories.'));
       return;
     }
     if (!ROOT_FILES.has(relative) && !isPartitionFile(relative) && !isRecordSource(relative)) {
@@ -267,7 +267,7 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
   try {
     const parsed = readFileYaml(source, path.posix.join(XIRANG_DIR_NAME, 'candidate', metadata.path)) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', 'Expected Candidate metadata mapping.'));
+      diagnostics.push(diagnostic('CANDIDATE_METADATA_INVALID', 'candidate.yaml', 'Expected Candidate metadata mapping.'));
       return;
     }
     const value = parsed as Record<string, unknown>;
@@ -290,14 +290,14 @@ function validateMetadata(files: CandidateSnapshotFile[], diagnostics: ChangeDia
       || !validTimestamp
       || !validBaseline) {
       diagnostics.push(diagnostic(
-        'CANDIDATE_METADATA',
+        'CANDIDATE_METADATA_INVALID',
         'candidate.yaml',
         'Expected canonical schemaVersion 1, ISO createdAt, and clean/current/path baseline metadata.',
       ));
     }
   } catch (error) {
     const offset = (error as { pos?: number[] }).pos?.[0];
-    diagnostics.push(diagnostic('CANDIDATE_METADATA', 'candidate.yaml', `Invalid Candidate metadata: ${(error as Error).message}`,
+    diagnostics.push(diagnostic('CANDIDATE_METADATA_INVALID', 'candidate.yaml', `Invalid Candidate metadata: ${(error as Error).message}`,
       offset === undefined ? undefined : sourceLocation(source, offset)));
   }
 }
@@ -309,12 +309,12 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
     const { payload } = parseDesignRecord(source.bytes, source.path);
     if (payload.context !== 'build') throw new Error('Candidate provenance requires a Build record.');
     for (const issue of recordTargetIssues(payload.structure, model)) {
-      diagnostics.push(diagnostic('CANDIDATE_RECORD_STRUCTURE', source.path, issue));
+      diagnostics.push(diagnostic('CANDIDATE_RECORD_STRUCTURE_INVALID', source.path, issue));
     }
     return { filename: path.posix.basename(source.path), bytes: source.bytes };
   } catch (error) {
     const recordError = error instanceof RecordDocumentError ? error : undefined;
-    const issue = diagnostic('CANDIDATE_RECORD_SOURCE', source.path, recordError?.reason ?? (error as Error).message);
+    const issue = diagnostic('CANDIDATE_RECORD_SOURCE_INVALID', source.path, recordError?.reason ?? (error as Error).message);
     if (recordError?.line !== undefined) issue.line = recordError.line;
     if (recordError?.repair) issue.repair = recordError.repair;
     diagnostics.push(issue);
@@ -367,21 +367,21 @@ export async function validateCandidateDirectory(
     parsed: null,
   });
   const workspaceIssue = await workspaceSetupIssue(projectRoot);
-  if (workspaceIssue?.code === 'MISSING_WORKSPACE') return unavailable({ ...workspaceIssue, source: 'formal' });
+  if (workspaceIssue?.code === 'WORKSPACE_MISSING') return unavailable({ ...workspaceIssue, source: 'formal' });
   let readable = false;
   try {
-    readable = await assertRegularDirectories(ancestors, 'INVALID_CANDIDATE_PATH', 'Candidate', true);
+    readable = await assertRegularDirectories(ancestors, 'CANDIDATE_PATH_INVALID', 'Candidate', true);
   } catch (error) {
     const issue = error as NodeJS.ErrnoException;
-    if (issue.code !== 'INVALID_CANDIDATE_PATH') throw error;
+    if (issue.code !== 'CANDIDATE_PATH_INVALID') throw error;
     return unavailable(diagnostic(issue.code, path.relative(projectRoot, issue.path!) || '.', issue.message));
   }
   const rootStat = readable ? await fs.lstat(candidateRoot).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
     throw error;
   }) : null;
-  if (!rootStat) return unavailable(diagnostic('NO_ACTIVE_CANDIDATE', '.', 'No active Candidate.'));
-  if (!rootStat.isDirectory()) return unavailable(diagnostic('INVALID_CANDIDATE_PATH', '.', 'Expected a real Candidate directory.'));
+  if (!rootStat) return unavailable(diagnostic('CANDIDATE_MISSING', '.', 'No active Candidate.'));
+  if (!rootStat.isDirectory()) return unavailable(diagnostic('CANDIDATE_PATH_INVALID', '.', 'Expected a real Candidate directory.'));
 
   await validateRequiredDirectories(candidateRoot, diagnostics);
   const files = await readSnapshot(candidateRoot, diagnostics);
@@ -395,7 +395,7 @@ export async function validateCandidateDirectory(
   try {
     diagnostics.push(...candidateModelDiagnostics(candidateModel));
   } catch (error) {
-    diagnostics.push(diagnostic('CANDIDATE_SEMANTIC_MODEL', 'elements', (error as Error).message));
+    diagnostics.push(diagnostic('CANDIDATE_MODEL_INVALID', 'elements', (error as Error).message));
   }
 
   const candidateValid = diagnostics.every(item => item.level !== 'ERROR');

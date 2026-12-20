@@ -64,10 +64,10 @@ describe('compileChange', () => {
   });
 
   it.each([
-    ['kind: "bad kind"', 'INVALID_ELEMENT_KIND'],
-    ['parent: invalid/parent', 'INVALID_ELEMENT_PARENT'],
-    ['summary: legacy', 'LEGACY_ELEMENT_SUMMARY'],
-    ['title: 100', 'INVALID_ELEMENT_TITLE'],
+    ['kind: "bad kind"', 'ELEMENT_KIND_FIELD_INVALID'],
+    ['parent: invalid/parent', 'ELEMENT_PARENT_INVALID'],
+    ['summary: legacy', 'ELEMENT_SUMMARY_RETIRED'],
+    ['title: 100', 'ELEMENT_TITLE_INVALID'],
   ])('isolates invalid Declaration %s independently of Section storage', async (field, code) => {
     const host = { identity: 'old.id', parent: 'project.root' };
     const declaration = elementUnit(host).replace(/^---/, '---\noperation: MODIFIED')
@@ -93,7 +93,7 @@ describe('compileChange', () => {
   });
 
   it.each([
-    ['definition: ""', 'MISSING_ELEMENT_DEFINITION'], ['kind: [invalid]', 'INVALID_ELEMENT_KIND'],
+    ['definition: ""', 'ELEMENT_DEFINITION_MISSING'], ['kind: [invalid]', 'ELEMENT_KIND_FIELD_INVALID'],
   ])('does not let a Section-only header error (%s) veto another source’s Declaration operation', async (field, code) => {
     const host = { identity: 'old.id', parent: 'project.root' };
     const renamed = elementUnit({ ...host, title: 'Renamed', definition: 'Old summary' }).replace(/^---/, '---\noperation: MODIFIED');
@@ -130,8 +130,8 @@ describe('compileChange', () => {
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'ADDED_IDENTITY_EXISTS', path: 'elements/old.id.md' }),
-      expect.objectContaining({ code: 'REMOVED_IDENTITY_MISSING' }),
+      expect.objectContaining({ code: 'DELTA_ADDED_TARGET_EXISTS', path: 'elements/old.id.md' }),
+      expect.objectContaining({ code: 'DELTA_REMOVED_TARGET_MISSING' }),
     ]));
   });
 
@@ -143,7 +143,7 @@ describe('compileChange', () => {
     const result = await compileChange(root, 'orphan');
 
     expect(result.valid).toBe(false);
-    const missingParent = result.diagnostics.find(item => item.code === 'MISSING_PARENT');
+    const missingParent = result.diagnostics.find(item => item.code === 'ELEMENT_PARENT_UNKNOWN');
     expect(missingParent?.path).toBe('elements/old.child.md');
     expect(result.diagnostics.every(item => item.path !== 'architecture-delta.c4')).toBe(true);
   });
@@ -163,7 +163,7 @@ describe('compileChange', () => {
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'ADDED_IDENTITY_EXISTS', identity: 'x' }),
+      expect.objectContaining({ code: 'DELTA_ADDED_TARGET_EXISTS', identity: 'x' }),
     ]));
   });
 
@@ -180,7 +180,7 @@ describe('compileChange', () => {
     const result = await compileChange(root, 'axis');
 
     expect(result.valid).toBe(false);
-    const missingParent = result.diagnostics.find(item => item.code === 'MISSING_PARENT');
+    const missingParent = result.diagnostics.find(item => item.code === 'ELEMENT_PARENT_MISSING');
     expect(missingParent?.identity).toBe('implementation');
     expect(missingParent?.path).toBe('elements/nested/axis.md');
   });
@@ -199,7 +199,7 @@ describe('compileChange', () => {
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'MISSING_REQUIRED_CONTRACT', identity: 'old.id', source: 'delta', path: 'elements/remove-rule.md' }),
+      expect.objectContaining({ code: 'ELEMENT_CONTRACT_MISSING', identity: 'old.id', source: 'delta', path: 'elements/remove-rule.md' }),
     ]));
   });
 
@@ -287,7 +287,7 @@ describe('compileChange', () => {
     const file = 'metamodel/nested/conflict.md';
     const unit = `---\nentity: ${entity}\nidentity: ${id}\noperation: ADDED\n${entity === 'element-kind' ? 'contract: optional\n' : ''}---\n`;
     const result = await compileChange(root, 'kind-collision', { deltaFiles: new Map([[file, unit]]) });
-    expect(result.diagnostics).toEqual([expect.objectContaining({ code: 'DUPLICATE_KIND_IDENTITY', identity: id, source: 'delta', path: file })]);
+    expect(result.diagnostics).toEqual([expect.objectContaining({ code: 'IDENTITY_DUPLICATE', identity: id, source: 'delta', path: file })]);
   });
 
   it.each([['<!-- Not written yet. -->', false], ['Read the guide.', true]])('checks the content of an already-applied Section addition (%s)', async (body, valid) => {
@@ -307,7 +307,7 @@ describe('compileChange', () => {
     });
 
     expect((await compileChange(root, 'applied')).diagnostics.map(item => item.code))
-      .toContain('ADDED_IDENTITY_EXISTS');
+      .toContain('DELTA_ADDED_TARGET_EXISTS');
     expect((await compileChange(root, 'applied', { allowAlreadyApplied: true })).valid).toBe(true);
   });
 });

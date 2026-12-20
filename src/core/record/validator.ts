@@ -9,14 +9,14 @@ import type { RecordSemanticContext } from './workspace.js';
 export async function readRecordSemanticContext(projectRoot: string): Promise<RecordSemanticContext> {
   const root = path.resolve(projectRoot);
   if (!(await fs.lstat(root)).isDirectory()) {
-    throw Object.assign(new Error(`Not a regular project directory: ${root}`), { code: 'UNSAFE_MANAGED_PATH' });
+    throw Object.assign(new Error(`Not a regular project directory: ${root}`), { code: 'MANAGED_PATH_UNSAFE' });
   }
   const baseline = await readFormalBaseline(root);
   const errors = formalBaselineDiagnostics(baseline).filter(item => item.level === 'ERROR');
   if (errors.length) {
-    const code = errors.some(item => ['INVALID_SEMANTIC_DIRECTORY', 'UNSAFE_SEMANTIC_UNIT'].includes(item.code))
-      ? 'UNSAFE_MANAGED_PATH' : errors.some(item => item.code === 'MISSING_WORKSPACE')
-        ? 'SEMANTIC_MODEL_MISSING' : 'SEMANTIC_MODEL_INVALID';
+    const code = errors.some(item => ['MODEL_DIRECTORY_INVALID', 'UNIT_PATH_UNSAFE'].includes(item.code))
+      ? 'MANAGED_PATH_UNSAFE' : errors.some(item => item.code === 'WORKSPACE_MISSING')
+        ? 'MODEL_MISSING' : 'MODEL_INVALID';
     throw Object.assign(new Error(errors.map(formatLocatedIssue).join('; ')), { code });
   }
   return {

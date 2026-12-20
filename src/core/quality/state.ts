@@ -85,7 +85,7 @@ export async function qualityStatus(projectRoot: string, dir: string, history: b
         if (!prior) assignments.set(id, assignmentFact(context, file?.isFile() ? 'delivered' : 'created'));
         if (file) {
           const raw = await readJson(deliveryPath).catch((cause: unknown) => {
-            if (cause instanceof QualityEngineError && cause.code === 'INVALID_INPUT') {
+            if (cause instanceof QualityEngineError && cause.code === 'INPUT_INVALID') {
               throw new QualityEngineError('DELIVERY_INVALID', cause.message);
             }
             throw cause;

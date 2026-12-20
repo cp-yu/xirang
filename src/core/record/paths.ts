@@ -17,7 +17,7 @@ export function validateExplorationId(identity: string): string {
 }
 
 export function validateRecordFilename(filename: string): string {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(filename) || filename.length > MAX_FILENAME_LENGTH || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) throw Object.assign(new Error(`Invalid record filename: ${filename}`), { code: 'INVALID_ARGUMENT' });
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(filename) || filename.length > MAX_FILENAME_LENGTH || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(filename)) throw Object.assign(new Error(`Invalid record filename: ${filename}`), { code: 'ARGUMENT_INVALID' });
   return filename;
 }
 
@@ -30,7 +30,7 @@ export function assertContainedPath(
   const resolvedTarget = pathApi.resolve(target);
   const relative = pathApi.relative(resolvedRoot, resolvedTarget);
   if (relative === '..' || relative.startsWith(`..${pathApi.sep}`) || pathApi.isAbsolute(relative)) {
-    throw Object.assign(new Error(`Managed path is outside its root: ${target}`), { code: 'UNSAFE_MANAGED_PATH' });
+    throw Object.assign(new Error(`Managed path is outside its root: ${target}`), { code: 'MANAGED_PATH_UNSAFE' });
   }
   return target;
 }
@@ -60,11 +60,11 @@ export async function assertRegularDirectories(directories: string[], code: stri
 
 export async function assertChangeDirectory(projectRoot: string, changeName: string): Promise<void> {
   const validation = validateChangeName(changeName);
-  if (!validation.valid || changeName === 'archive') throw Object.assign(new Error(validation.error ?? 'The archive is not an active Change'), { code: 'INVALID_CHANGE_NAME' });
+  if (!validation.valid || changeName === 'archive') throw Object.assign(new Error(validation.error ?? 'The archive is not an active Change'), { code: 'CHANGE_NAME_INVALID' });
   const root = path.resolve(projectRoot);
   const changesRoot = path.join(root, '.xirang', 'changes');
   const changeDir = path.resolve(changesRoot, changeName);
   const relative = path.relative(changesRoot, changeDir);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw Object.assign(new Error(`Invalid Change path: ${changeName}`), { code: 'INVALID_CHANGE_PATH' });
-  await assertRegularDirectories([root, path.join(root, '.xirang'), changesRoot, changeDir], 'INVALID_CHANGE_PATH', 'Managed Change');
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw Object.assign(new Error(`Invalid Change path: ${changeName}`), { code: 'CHANGE_PATH_INVALID' });
+  await assertRegularDirectories([root, path.join(root, '.xirang'), changesRoot, changeDir], 'CHANGE_PATH_INVALID', 'Managed Change');
 }

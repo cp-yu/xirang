@@ -25,7 +25,7 @@ export async function workspaceSetupIssue(projectRoot: string): Promise<ModelDia
   try {
     if (!await directoryExists(workspace)) return missingWorkspace();
   } catch (error) {
-    return { level: 'ERROR', code: 'INVALID_SEMANTIC_DIRECTORY', path: '.xirang', message: (error as Error).message };
+    return { level: 'ERROR', code: 'MODEL_DIRECTORY_INVALID', path: '.xirang', message: (error as Error).message };
   }
   try {
     const config = projectConfigPath(projectRoot).path;
@@ -36,13 +36,13 @@ export async function workspaceSetupIssue(projectRoot: string): Promise<ModelDia
 }
 
 function missingWorkspace(message = 'Semantic Model unavailable: run xirang setup first.'): ModelDiagnostic {
-  return { level: 'ERROR', code: 'MISSING_WORKSPACE', path: '.xirang', message };
+  return { level: 'ERROR', code: 'WORKSPACE_MISSING', path: '.xirang', message };
 }
 
 /** A boundary failure makes Formal discovery unavailable, not an empty result. */
 export function isFormalLocationIssue(item: ModelDiagnostic): boolean {
-  return item.level === 'ERROR' && (item.code === 'MISSING_WORKSPACE'
-    || (item.code === 'INVALID_SEMANTIC_DIRECTORY' && !item.omittedOwner));
+  return item.level === 'ERROR' && (item.code === 'WORKSPACE_MISSING'
+    || (item.code === 'MODEL_DIRECTORY_INVALID' && !item.omittedOwner));
 }
 
 export async function requireWorkspaceSetup(projectRoot: string): Promise<void> {
@@ -57,7 +57,7 @@ export async function inspectFormalLocation(projectRoot: string): Promise<{ exis
   try {
     return { exists: await directoryExists(modelRoot(projectRoot)), diagnostics: [] };
   } catch (error) {
-    return { exists: false, diagnostics: [{ level: 'ERROR', code: 'INVALID_SEMANTIC_DIRECTORY', path: '.', message: (error as Error).message }] };
+    return { exists: false, diagnostics: [{ level: 'ERROR', code: 'MODEL_DIRECTORY_INVALID', path: '.', message: (error as Error).message }] };
   }
 }
 

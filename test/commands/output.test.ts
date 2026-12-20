@@ -65,7 +65,7 @@ it.each([
   const result = await runCLI([...args, '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
   expect(JSON.parse(result.stdout)).toMatchObject({ success: false,
-    diagnostics: [{ code: 'INVALID_ARGUMENT', scope: { kind: 'command' }, message: expect.stringContaining(args.at(-1)!),
+    diagnostics: [{ code: 'ARGUMENT_INVALID', scope: { kind: 'command' }, message: expect.stringContaining(args.at(-1)!),
       suggestion: expect.stringContaining(args.at(-1)!) }] });
 });
 
@@ -129,7 +129,7 @@ it('allows setup to target other projects but restricts update to the current pr
     const result = await runCLI(['update', target, '--json'], { cwd, env });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
-      code: 'INVALID_ARGUMENT', suggestion: expect.stringContaining('xirang update'),
+      code: 'ARGUMENT_INVALID', suggestion: expect.stringContaining('xirang update'),
     }] });
     for (const dir of [cwd, other]) await expect(fs.access(reference(dir))).rejects.toMatchObject({ code: 'ENOENT' });
   }
@@ -150,7 +150,7 @@ it('points to the nearest project without reading it or interfering with global 
     const result = await runCLI([...args, '--json'], { cwd });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(result.stdout)).toEqual({ success: false, diagnostics: [expect.objectContaining({
-      code: 'PROJECT_ROOT_NOT_FOUND', scope: { kind: 'directory', ref: cwd }, suggestion: expect.stringContaining(nested),
+      code: 'PROJECT_DIRECTORY_MISSING', scope: { kind: 'directory', ref: cwd }, suggestion: expect.stringContaining(nested),
     })] });
   }
   for (const args of [['config', 'path'], ['config'], ['status', '--help'], ['--version']]) {
@@ -163,7 +163,7 @@ it('uses registered diagnostic codes without inventing a suggestion for invalid 
   const { stdout } = await runCLI(['new', 'change', 'BAD NAME', '--json'], { cwd: root });
   const result = JSON.parse(stdout);
   expect(Object.keys(result).sort()).toEqual(['diagnostics', 'success']);
-  expect(result.diagnostics).toMatchObject([{ code: 'INVALID_CHANGE_NAME', level: 'error' }]);
+  expect(result.diagnostics).toMatchObject([{ code: 'CHANGE_NAME_INVALID', level: 'error' }]);
   expect(result.diagnostics[0]).not.toHaveProperty('suggestion');
   expect(diagnosticRegistry).not.toHaveProperty('COMMAND_ERROR');
 });
@@ -176,7 +176,7 @@ it('isolates argument failures, valid empty queries and text output across invoc
     const result = await runCLI(args, { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{
-      code: 'INVALID_ARGUMENT', level: 'error', suggestion: expect.stringContaining('--help'),
+      code: 'ARGUMENT_INVALID', level: 'error', suggestion: expect.stringContaining('--help'),
     }] });
   }
   const empty = await runCLI(['list', '--json'], { cwd: root });
@@ -221,7 +221,7 @@ it('rejects JSON editor and reset requests without changing global configuration
   const file = JSON.parse((await runCLI(['config', 'path', '--json'], { cwd: root, env })).stdout).data.path;
   const edit = await runCLI(['config', 'edit', '--json'], { cwd: root, env });
   expect(edit).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(JSON.parse(edit.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INTERACTIVE_ONLY' }] });
+  expect(JSON.parse(edit.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'TERMINAL_INTERACTIVE_REQUIRED' }] });
   await expect(fs.access(file)).rejects.toMatchObject({ code: 'ENOENT' });
   await fs.mkdir(path.dirname(file), { recursive: true });
   const source = '{"featureFlags":{"enabled":false}}';
@@ -293,13 +293,13 @@ it.each([
   const [first, second] = [original, duplicate].sort();
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'DUPLICATE_FORMAL_IDENTITY', source: 'formal', path: second, message: expect.stringContaining(first),
+    code: 'IDENTITY_DUPLICATE', source: 'formal', path: second, message: expect.stringContaining(first),
   }));
   if (original === rootFile) {
     const refused = await runCLI(['archive', 'no-delta', '--yes', '--json'], { cwd: root });
     expect(refused).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(refused.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code: 'DUPLICATE_FORMAL_IDENTITY', scope: expect.objectContaining({ file: second }), message: expect.stringContaining(first),
+      code: 'IDENTITY_DUPLICATE', scope: expect.objectContaining({ file: second }), message: expect.stringContaining(first),
     }));
   }
   await expect(readModelTree(model)).resolves.toEqual(before);
@@ -329,14 +329,14 @@ it('previews the readable Delta entry but rejects delivery when a POSIX name is 
   const preview = await runCLI(['check', '--change', 'bad-path', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode).toBe(1);
   expect(JSON.parse(preview.stdout).diagnostics).toEqual([expect.objectContaining({
-    scope: expect.objectContaining({ file: 'elements' }), message: expect.stringMatching(/NON_UTF8_UNIT_PATH.*756e69742d802e6d64/),
+    scope: expect.objectContaining({ file: 'elements' }), message: expect.stringMatching(/UNIT_PATH_ENCODING_INVALID.*756e69742d802e6d64/),
   })]);
   expect(JSON.parse(preview.stdout).data.preview.objects).toMatchObject([
     { entity: 'element', operation: 'ADDED', identity: 'utf8-unit' },
   ]);
 
   const result = await runCLI(['archive', 'bad-path', '--yes', '--json'], { cwd: root });
-  expect(result).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('NON_UTF8_UNIT_PATH') });
+  expect(result).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('UNIT_PATH_ENCODING_INVALID') });
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(opaque, 'utf8')).resolves.toBe(add('raw-unit'));
   await expect(fs.readFile(path.join(source, 'elements', 'unit-�.md'), 'utf8')).resolves.toBe(add('utf8-unit'));
@@ -386,14 +386,14 @@ it.each(['relationships: [\n', '{"relationships": [\n', 'relationships\n  - oper
   const result = await compileChange(root, 'broken-hidden-relation');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'MALFORMED_UNIT', source: 'delta', path: 'relationships/.edges',
+    code: 'UNIT_MALFORMED', source: 'delta', path: 'relationships/.edges',
   }));
   if (delta.startsWith('relationships:')) {
     for (const args of [['check', '--change', 'broken-hidden-relation', '--preview'], ['archive', 'broken-hidden-relation', '--yes']]) {
       const rejected = await runCLI([...args, '--json'], { cwd: root });
       expect(rejected).toMatchObject({ exitCode: 1, stderr: '' });
       expect(JSON.parse(rejected.stdout).diagnostics).toContainEqual(expect.objectContaining({
-        code: 'MALFORMED_UNIT', scope: expect.objectContaining({ file: 'relationships/.edges' }),
+        code: 'UNIT_MALFORMED', scope: expect.objectContaining({ file: 'relationships/.edges' }),
       }));
     }
   }
@@ -447,7 +447,7 @@ it.each([
   const result = await compileChange(root, 'remove-host');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'SECTION_HOST_REMOVED', source: 'delta', path: sectionFile,
+    code: 'DELTA_SECTION_HOST_REMOVED', source: 'delta', path: sectionFile,
     identity: `removed-host#${operation === 'ADDED' ? 'New' : 'Still needed'}`,
   }));
   await expect(readModelTree(model)).resolves.toEqual(before);
@@ -542,12 +542,12 @@ it.each(['Delta', 'Formal'])('preserves an independent Section preview when a %s
 
   const preview = await runCLI(['check', '--change', 'bad-partition', '--preview', '--json'], { cwd: root });
   expect(preview.exitCode).toBe(1);
-  expect(JSON.parse(preview.stdout).diagnostics[0]).toMatchObject({ scope: { ref: 'bad-partition', kind: 'change', file: 'relationships' }, message: expect.stringContaining('INVALID_SEMANTIC_DIRECTORY') });
+  expect(JSON.parse(preview.stdout).diagnostics[0]).toMatchObject({ scope: { ref: 'bad-partition', kind: 'change', file: 'relationships' }, message: expect.stringContaining('MODEL_DIRECTORY_INVALID') });
   expect(JSON.parse(preview.stdout).data.preview.objects).toMatchObject([
     { entity: 'element', identity: 'root', change: { sections: [{ operation: 'ADDED', title: 'New' }] } },
   ]);
   const delivery = await runCLI(['archive', 'bad-partition', '--yes', '--json'], { cwd: root });
-  expect(delivery).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('INVALID_SEMANTIC_DIRECTORY') });
+  expect(delivery).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('MODEL_DIRECTORY_INVALID') });
   await expect(fs.readFile(badPartition, 'utf8')).resolves.toBe('Not a directory.');
   await expect(fs.access(path.join(path.dirname(source), 'archive'))).rejects.toMatchObject({ code: 'ENOENT' });
   await fs.unlink(badPartition);
@@ -580,11 +580,11 @@ it.each(['delta-partition', 'formal-partition', 'formal-root'])('rejects linked 
   expect(preview.exitCode).toBe(1);
   expect(JSON.parse(preview.stdout).diagnostics).toContainEqual(expect.objectContaining({
     scope: expect.objectContaining({ file: linked === 'formal-root' ? '.' : 'elements' }),
-    message: expect.stringContaining(`INVALID_SEMANTIC_DIRECTORY: ${symbolic}`),
+    message: expect.stringContaining(`MODEL_DIRECTORY_INVALID: ${symbolic}`),
   }));
   expect(JSON.parse(preview.stdout).data.preview.objects).toEqual([]);
   const delivery = await runCLI(['archive', 'linked-root', '--yes', '--json'], { cwd: root });
-  expect(delivery).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('INVALID_SEMANTIC_DIRECTORY') });
+  expect(delivery).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('MODEL_DIRECTORY_INVALID') });
   expect(JSON.parse(delivery.stdout).diagnostics).toContainEqual(expect.objectContaining({ message: expect.stringContaining(symbolic) }));
   await expect(fs.readFile(externalFile)).resolves.toEqual(outsideBefore);
   expect((await fs.lstat(symbolic)).isSymbolicLink()).toBe(true);
@@ -606,12 +606,12 @@ it('rejects a linked active Change before resolving status artifacts or goals', 
   await fs.rename(source, external);
   await fs.symlink(external, source, process.platform === 'win32' ? 'junction' : 'dir');
   const status = await runCLI(['status', '--change', 'linked-change', '--no-quality', '--json'], { cwd: root });
-  expect(status).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('INVALID_CHANGE_DIRECTORY') });
+  expect(status).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('CHANGE_DIRECTORY_INVALID') });
   expect(JSON.parse(status.stdout).diagnostics[0].message).toContain(source);
   expect(status.stdout).not.toContain('external-active-change');
   const archive = await runCLI(['archive', 'linked-change', '--yes', '--json'], { cwd: root });
   expect(archive).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(JSON.parse(archive.stdout).diagnostics[0]).toMatchObject({ code: 'UNKNOWN_CHANGE', message: "Change 'linked-change' not found." });
+  expect(JSON.parse(archive.stdout).diagnostics[0]).toMatchObject({ code: 'CHANGE_UNKNOWN', message: "Change 'linked-change' not found." });
   expect(JSON.parse(status.stdout).data).toBeUndefined();
   expect((await fs.lstat(source)).isSymbolicLink()).toBe(true);
   await expect(fs.access(path.join(external, file))).resolves.toBeUndefined();
@@ -636,7 +636,7 @@ it.each([
   const result = await compileChange(root, 'bad-constraint');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'INVALID_KIND_CONSTRAINT', source: 'delta', path: file, identity,
+    code: 'KIND_CONSTRAINT_INVALID', source: 'delta', path: file, identity,
     repair: expect.objectContaining({ field: expect.arrayContaining([field]) }),
   }));
   await expect(readModelTree(model)).resolves.toEqual(before);
@@ -656,8 +656,8 @@ it('keeps a readable Formal Relationship when its YAML comment resembles a Contr
   const result = await runCLI(['check', '--change', 'existing-edge', '--preview', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).diagnostics).toEqual([
-    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'formal', message: expect.stringContaining('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD') }),
-    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'delta', message: expect.stringContaining('ADDED_IDENTITY_EXISTS') }),
+    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'formal', message: expect.stringContaining('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED') }),
+    expect.objectContaining({ scope: expect.objectContaining({ file }), source: 'delta', message: expect.stringContaining('DELTA_ADDED_TARGET_EXISTS') }),
   ]);
   expect(JSON.parse(result.stdout).data.preview.objects).toEqual([]);
   expect(await runCLI(['check', '--contracts', '--json'], { cwd: root })).toMatchObject({ exitCode: 0, stderr: '' });
@@ -673,7 +673,7 @@ it('rejects unsupported Relationship container fields even with valid entries', 
   for (const command of [['check', '--change', 'bad-container', '--preview'], ['archive', 'bad-container', '--yes']]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
     expect.soft(result.exitCode, result.stderr).toBe(1);
-    expect.soft(result.stdout).toContain('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD');
+    expect.soft(result.stdout).toContain('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED');
     expect.soft(result.stdout).toContain(file);
     expect.soft(result.stdout).toContain('operation');
   }
@@ -692,7 +692,7 @@ it('names the actual noncanonical Delta source on target validation failure', as
   const result = await compileChange(root, 'missing-kind-reference');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'UNRESOLVED_KIND_REFERENCE', source: 'delta', path: file, identity: 'extra',
+    code: 'KIND_REFERENCE_UNKNOWN', source: 'delta', path: file, identity: 'extra',
   }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(delta);
@@ -720,7 +720,7 @@ it.each(['Delta', 'Formal'])('locates a target Relationship diagnostic in its ac
   const result = await compileChange(root, name);
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'UNDECLARED_RELATIONSHIP_KIND', source: origin.toLowerCase(), path: expectedPath,
+    code: 'RELATIONSHIP_KIND_UNKNOWN', source: origin.toLowerCase(), path: expectedPath,
   }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   for (const [file, unit] of Object.entries(units)) await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(unit);
@@ -774,7 +774,7 @@ it.each(['header', 'body'])('refuses delivery of a partial preview when the Form
   for (const response of [preview, result]) {
     expect(response).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(response.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code: damaged === 'body' ? 'NON_UTF8_UNIT_CONTENT' : 'MALFORMED_FRONTMATTER', scope: expect.objectContaining({ file }),
+      code: damaged === 'body' ? 'UNIT_ENCODING_INVALID' : 'UNIT_FRONTMATTER_MALFORMED', scope: expect.objectContaining({ file }),
     }));
   }
   expect(await readModelTree(model)).toEqual(before);
@@ -790,7 +790,7 @@ function expectInvalidDelta(file: string, unit: string, code: string, line: numb
   const issue = diagnostics.find(item => item.code === code);
   expect(issue, JSON.stringify(diagnostics)).toMatchObject({
     level: 'ERROR', path: file, line,
-    ...(code === 'MALFORMED_FRONTMATTER' ? {} : { identity }),
+    ...(code === 'UNIT_FRONTMATTER_MALFORMED' ? {} : { identity }),
     repair: { templatePath: expect.stringContaining('delta'), ...(field && { field: [field] }) },
   });
 }
@@ -816,9 +816,9 @@ async function renderSections(delta: string, expected: string, formal?: string) 
 }
 
 it.each([
-  ['metamodel/capability.md', 'element-kind', 'identity: capability\ncontract: optional\n', 'root: "true"', 'INVALID_KIND_ROOT'],
-  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\ntitle: Root\ndefinition: Updated definition.\n', 'parent: [not-present]', 'INVALID_ELEMENT_PARENT'],
-  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\nparent: null\ndefinition: Updated definition.\n', 'title: 100', 'INVALID_ELEMENT_TITLE'],
+  ['metamodel/capability.md', 'element-kind', 'identity: capability\ncontract: optional\n', 'root: "true"', 'ELEMENT_KIND_ROOT_INVALID'],
+  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\ntitle: Root\ndefinition: Updated definition.\n', 'parent: [not-present]', 'ELEMENT_PARENT_INVALID'],
+  ['elements/root.md', 'element-declaration', 'identity: root\nkind: project\nparent: null\ndefinition: Updated definition.\n', 'title: 100', 'ELEMENT_TITLE_INVALID'],
 ])('rejects malformed %s frontmatter (%s, %s, %s)', (file, entity, fields, malformed, code) => {
   const operation = 'MODIFIED';
   expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}${malformed}\n---\n`, code,
@@ -827,46 +827,46 @@ it.each([
 
 it.each(['---not a delimiter', '----', '--- # hidden prose'])('rejects a Delta with a malformed closing delimiter (%s)', delimiter => {
   const unit = `---\noperation: ADDED\nentity: element-kind\nidentity: new-kind\ncontract: optional\n${delimiter}\nKind semantics.\n`;
-  expectInvalidDelta('metamodel/new-kind.md', unit, 'MALFORMED_FRONTMATTER', 6);
+  expectInvalidDelta('metamodel/new-kind.md', unit, 'UNIT_FRONTMATTER_MALFORMED', 6);
 });
 
 it.each(['[project]', 'null', 'false', '"project/root"'])('rejects an invalid Element kind (%s) in a Section-only Delta', kind => {
   const sections = '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.';
   const delta = elementUnit({ identity: 'root', kind, parent: null, title: 'Root', definition: 'Project root definition.', sections });
-  expectInvalidDelta('elements/root.md', delta, 'INVALID_ELEMENT_KIND', 4, 'root', 'kind');
+  expectInvalidDelta('elements/root.md', delta, 'ELEMENT_KIND_FIELD_INVALID', 4, 'root', 'kind');
 });
 
 it.each(['invalid/parent', '"invalid\\\\parent"', '""'])('rejects an invalid parent identity (%s) in a Section-only Delta', parent => {
   const delta = elementUnit({ identity: 'root', kind: 'project', parent, title: 'Root', definition: 'Project root definition.',
     sections: '## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.' });
-  expectInvalidDelta('elements/root.md', delta, 'INVALID_ELEMENT_PARENT', 5, 'root', 'parent');
+  expectInvalidDelta('elements/root.md', delta, 'ELEMENT_PARENT_INVALID', 5, 'root', 'parent');
 });
 
 it.each(['##', '   ##', '##\t'])('rejects an empty level-two heading (%j) that ends an operation block', heading => {
   const file = 'elements/root.md';
   const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.`;
-  expectInvalidDelta(file, elementUnit({ ...rootDeclaration, sections }), 'MALFORMED_SECTION_OPERATION_HEADER', 16);
+  expectInvalidDelta(file, elementUnit({ ...rootDeclaration, sections }), 'DELTA_SECTION_HEADER_MALFORMED', 16);
 });
 
 it.each([
   ['metamodel/links.md', 'relationship-kind', 'ADDED', 'identity: links\ntargetKind: capability\n'],
 ])('rejects unknown frontmatter fields in %s (%s, %s)', (file, entity, operation, fields) => {
   const lines = fields.trimEnd().split('\n');
-  expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}---\n`, 'UNSUPPORTED_DELTA_FIELD',
+  expectInvalidDelta(file, `---\noperation: ${operation}\nentity: ${entity}\n${fields}---\n`, 'DELTA_FIELD_UNSUPPORTED',
     3 + lines.length, path.parse(file).name, lines.at(-1)!.split(':')[0]);
 });
 
 it.each(['# Not an operation', '   #'])('rejects a level-one heading (%j) that ends an operation block', heading => {
   const sections = `## ADDED Sections\n\n### Section: First rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\nStray text.\n\n### Section: Unscoped rule\n\nRoot SHALL NOT accept this rule.`;
-  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'UNSCOPED_SECTION_CONTENT', 16);
+  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'DELTA_CONTENT_UNSCOPED', 16);
 });
 
 it.each(['Delta', 'Formal'] as const)('rejects a nonbreaking-space paragraph before the first %s Section', target => {
   const sections = `${target === 'Delta' ? '## ADDED Sections' : '## Contract'}\n\n\u00a0\n\n### Section: R\n\nRoot MUST act.`;
   const unit = elementUnit({ ...rootDeclaration, sections });
-  if (target === 'Delta') expectInvalidDelta(rootFile, unit, 'UNSCOPED_SECTION_CONTENT', 12);
+  if (target === 'Delta') expectInvalidDelta(rootFile, unit, 'DELTA_CONTENT_UNSCOPED', 12);
   else expect(parseSemanticModelFiles([[rootFile, unit]]).diagnostics).toContainEqual(expect.objectContaining({
-    code: 'UNSUPPORTED_CONTRACT_CONTENT', path: rootFile, identity: 'root',
+    code: 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED', path: rootFile, identity: 'root',
   }));
 });
 
@@ -878,19 +878,19 @@ it.each(['Delta', 'Formal'] as const)('rejects invalid UTF-8 in a %s semantic un
   const decoded = decodeSemanticFiles(new Map([[rootFile, bytes]]), diagnostics, target === 'Delta' ? 'delta' : 'formal');
   expect(decoded.size).toBe(0);
   expect(diagnostics).toMatchObject([{
-    code: 'NON_UTF8_UNIT_CONTENT', path: rootFile, line: 14, omittedOwner: { identity: 'root', entity: 'element-declaration' },
+    code: 'UNIT_ENCODING_INVALID', path: rootFile, line: 14, omittedOwner: { identity: 'root', entity: 'element-declaration' },
     repair: { templatePath: expect.stringContaining(`${target === 'Delta' ? 'delta' : 'model'}-element-declaration.md`) },
   }]);
 });
 
 it.each(['RENAMED Sections\n-----------', 'RENAMED Sections\n==========='])('rejects a Setext heading (%j) that could hide a Section operation', heading => {
   const sections = `## ADDED Sections\n\n### Section: Valid rule\n\nRoot SHALL follow the rule.\n\n${heading}\n\n### Section: Old rule\nRoot SHALL NOT treat this as ADDED.`;
-  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'MALFORMED_SECTION_OPERATION_HEADER', 16);
+  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'DELTA_SECTION_HEADER_MALFORMED', 16);
 });
 
 it.each(['<div>\n```\n</div>', '<!--\n```\n-->'])('rejects a retired operation after a Markdown HTML block (%j)', example => {
   const sections = `## ADDED Sections\n\n### Section: Real rule\n\nRoot SHALL keep the record.\n\n${example}\n\n## RENAMED Sections\n\n### Section: Old rule\nRoot SHALL keep the old rule.`;
-  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'UNSUPPORTED_OPERATION', 20);
+  expectInvalidDelta('elements/root.md', elementUnit({ ...rootDeclaration, sections }), 'DELTA_OPERATION_UNSUPPORTED', 20);
 });
 
 it.each([
@@ -924,12 +924,12 @@ it.each([
 });
 
 it.each([
-  ['### Section: Existing\n\n\u00a0', 'UNEXPECTED_REMOVED_CONTENT'],
-  ['###\u00a0Section: Existing', 'MALFORMED_SECTION_HEADER'],
-  ['###\u000bSection: Existing', 'MALFORMED_SECTION_HEADER'],
-  ['- ###\u00a0Section: Existing', 'UNEXPECTED_REMOVED_CONTENT'],
-  ['- `###\u00a0Section: Existing`', 'UNEXPECTED_REMOVED_CONTENT'],
-  ['-     ### Section: Existing', 'UNEXPECTED_REMOVED_CONTENT'],
+  ['### Section: Existing\n\n\u00a0', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
+  ['###\u00a0Section: Existing', 'SECTION_HEADER_MALFORMED'],
+  ['###\u000bSection: Existing', 'SECTION_HEADER_MALFORMED'],
+  ['- ###\u00a0Section: Existing', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
+  ['- `###\u00a0Section: Existing`', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
+  ['-     ### Section: Existing', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
 ])('rejects malformed removal syntax in a Section operation (%j)', (removal, code) => {
   expectInvalidDelta(rootFile, elementUnit({ ...rootDeclaration, sections: `## REMOVED Sections\n\n${removal}` }), code, removal.includes('\n') ? 14 : 12);
 });
@@ -1037,7 +1037,7 @@ it('excludes ambiguous Formal hosts without discarding diffs of uniquely address
   });
   const result = await compileChange(root, 'ambiguous-host');
   expect(result.valid).toBe(false);
-  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'DUPLICATE_FORMAL_IDENTITY' }));
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'IDENTITY_DUPLICATE' }));
   expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'unique#A', operation: 'MODIFIED' },
   ] });
@@ -1057,7 +1057,7 @@ it.each([
   });
   const result = await compileChange(root, 'bad-removal-item');
   expect(result.valid).toBe(false);
-  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'UNEXPECTED_REMOVED_CONTENT' }));
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'DELTA_REMOVED_CONTENT_UNEXPECTED' }));
   expect(result.diff).toMatchObject({ summary: { total: 1, REMOVED: 1 }, entries: [
     { kind: 'section', identity: 'root#B', operation: 'REMOVED' },
   ] });
@@ -1082,7 +1082,7 @@ it('excludes entity removals with forbidden payload while keeping an independent
     { scope: { file: 'metamodel/capability.md', line: 6 }, repair: { field: ['owner'] } },
     { scope: { file: 'metamodel/capability.md', line: 9 } },
   ]);
-  for (const issue of issues) expect(issue).toMatchObject({ source: 'delta', message: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT') });
+  for (const issue of issues) expect(issue).toMatchObject({ source: 'delta', message: expect.stringContaining('DELTA_REMOVED_CONTENT_UNEXPECTED') });
   const text = await runCLI(['check', '--change', 'bad-entity-removals'], { cwd: root });
   expect(text.stderr).toContain('metamodel/capability.md:9:');
   expect(text.stderr).toContain('Field: ["contract"]');
@@ -1106,7 +1106,7 @@ it('previews a Section edit on a Formal host when its Declaration edit is invali
   const result = await compileChange(root, 'partial-declaration');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toEqual([
-    expect.objectContaining({ source: 'delta', path: file, identity: 'item', code: 'INVALID_ELEMENT_TITLE' }),
+    expect.objectContaining({ source: 'delta', path: file, identity: 'item', code: 'ELEMENT_TITLE_INVALID' }),
   ]);
   expect(result.diff).toMatchObject({ summary: { total: 1, MODIFIED: 1 }, entries: [
     { kind: 'section', identity: 'item#Rule', operation: 'MODIFIED' },
@@ -1123,7 +1123,7 @@ it('locates the second Project Root at the Delta unit that added it', async () =
   const result = await compileChange(root, 'add-root');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    source: 'delta', path: file, identity: 'second-root', code: 'MULTIPLE_PROJECT_ROOTS',
+    source: 'delta', path: file, identity: 'second-root', code: 'PROJECT_ROOT_DUPLICATE',
   }));
 });
 
@@ -1137,7 +1137,7 @@ it('locates the missing Project Root at the Delta unit that removed it', async (
   const result = await compileChange(root, 'remove-root');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    source: 'delta', path: file, identity: 'root', code: 'MISSING_PROJECT_ROOT',
+    source: 'delta', path: file, identity: 'root', code: 'PROJECT_ROOT_MISSING',
   }));
 });
 
@@ -1151,8 +1151,8 @@ it('locates lost Project Root eligibility at the Metamodel Delta that changed it
   const result = await compileChange(root, 'disable-root-kind');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toEqual([
-    expect.objectContaining({ source: 'delta', path: file, identity: 'root', code: 'MISSING_PARENT' }),
-    expect.objectContaining({ source: 'delta', path: file, identity: 'project', code: 'MISSING_PROJECT_ROOT' }),
+    expect.objectContaining({ source: 'delta', path: file, identity: 'root', code: 'ELEMENT_PARENT_MISSING' }),
+    expect.objectContaining({ source: 'delta', path: file, identity: 'project', code: 'PROJECT_ROOT_MISSING' }),
   ]);
 });
 
@@ -1245,7 +1245,7 @@ it.each([
   const deliver = () => runCLI(['archive', 'remove-section', '--yes', '--json'], { cwd: root });
   if (placement === 'nested') {
     for (const result of [planned, await deliver()]) {
-      expect.soft(result).toMatchObject({ exitCode: 1, stdout: expect.stringContaining('UNEXPECTED_REMOVED_CONTENT') });
+      expect.soft(result).toMatchObject({ exitCode: 1, stdout: expect.stringContaining('DELTA_REMOVED_CONTENT_UNEXPECTED') });
       expect.soft(result.stdout).toContain(rootFile);
     }
     await expect(readModelTree(model)).resolves.toEqual(before);
@@ -1275,7 +1275,7 @@ it('rejects a Section removal with an ambiguous Formal identity before preview o
     ['archive', 'ambiguous-section', '--yes'],
   ]) {
     const result = await runCLI([...command, '--json'], { cwd: root });
-    expect.soft(result).toMatchObject({ exitCode: 1, stdout: expect.stringContaining('AMBIGUOUS_SECTION_IDENTITY') });
+    expect.soft(result).toMatchObject({ exitCode: 1, stdout: expect.stringContaining('SECTION_NAME_DUPLICATE') });
     expect.soft(result.stdout).toContain('item#Duplicated rule');
     expect.soft(result.stdout).toContain(file);
   }
@@ -1295,7 +1295,7 @@ it('previews only independent Sections when two Delta units conflict on one iden
   const result = await compileChange(root, 'conflicting-sections');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toEqual([expect.objectContaining({
-    identity: 'root#A', code: 'CONFLICTING_OPERATIONS',
+    identity: 'root#A', code: 'DELTA_OPERATION_CONFLICT',
   })]);
   expect(result.diff).toMatchObject({ summary: { total: 1, ADDED: 1, MODIFIED: 0 }, entries: [
     { kind: 'section', identity: 'root#C', operation: 'ADDED' },
@@ -1314,8 +1314,8 @@ it('excludes a malformed target and conflicting repeated blocks while retaining 
   const result = await runCLI(['check', '--change', 'bad-targets', '--preview', '--json'], { cwd: root });
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout).diagnostics).toEqual(expect.arrayContaining([
-    expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/root.md' }), message: expect.stringContaining('DUPLICATE_OPERATION_BLOCK') }),
-    expect.objectContaining({ scope: expect.objectContaining({ file: 'metamodel/bad.md' }), message: expect.stringContaining('INVALID_KIND_ROOT') }),
+    expect.objectContaining({ scope: expect.objectContaining({ file: 'elements/root.md' }), message: expect.stringContaining('DELTA_OPERATION_BLOCK_DUPLICATE') }),
+    expect.objectContaining({ scope: expect.objectContaining({ file: 'metamodel/bad.md' }), message: expect.stringContaining('ELEMENT_KIND_ROOT_INVALID') }),
   ]));
   expect(JSON.parse(result.stdout).data.preview).toMatchObject({ complete: false, counts: { objects: 1, ADDED: 0, MODIFIED: 1 }, objects: [
     { entity: 'element', identity: 'root', change: { sections: [{ title: 'C', operation: 'ADDED' }] } },
@@ -1332,7 +1332,7 @@ it('names both Delta source units when relationship operations conflict', async 
   const result = await compileChange(root, 'conflicting-operations');
   expect(result.valid).toBe(false);
   expect(result.diagnostics).toContainEqual(expect.objectContaining({
-    code: 'CONFLICTING_OPERATIONS', source: 'delta', path: 'relationships/edge-b', message: expect.stringContaining('elements/edge-a'),
+    code: 'DELTA_OPERATION_CONFLICT', source: 'delta', path: 'relationships/edge-b', message: expect.stringContaining('elements/edge-a'),
   }));
   await expect(readModelTree(model)).resolves.toEqual(before);
   for (const [file, content] of Object.entries(files)) await expect(fs.readFile(path.join(source, file), 'utf8')).resolves.toBe(content);
@@ -1370,8 +1370,8 @@ it('retains YAML parse and reference diagnostics without forwarding collection-k
     .filter((d: { code: string; scope: { ref: string } }) => d.code !== 'CONFIG_REFERENCE_UNREADABLE' || d.scope.ref === 'decomposition');
   expect(scoped).toEqual([
     expect.objectContaining({ code: 'CONFIG_WARNING', message: expect.stringContaining('!note') }),
-    expect.objectContaining({ code: 'IGNORED_CONFIG', scope: expect.objectContaining({ ref: 'optimization' }) }),
-    expect.objectContaining({ code: 'IGNORED_CONFIG', scope: expect.objectContaining({ ref: expect.stringMatching(/^optimization\./) }) }),
+    expect.objectContaining({ code: 'CONFIG_FIELD_RETIRED', scope: expect.objectContaining({ ref: 'optimization' }) }),
+    expect.objectContaining({ code: 'CONFIG_FIELD_RETIRED', scope: expect.objectContaining({ ref: expect.stringMatching(/^optimization\./) }) }),
     expect.objectContaining({ code: 'CONFIG_REFERENCE_UNREADABLE', scope: expect.objectContaining({ ref: 'decomposition' }) }),
   ]);
   await expect(fs.readFile(file, 'utf8')).resolves.toBe(source);
@@ -1395,7 +1395,7 @@ it('writes a complete large archive error to piped JSON stdout in the built CLI'
   const { success, diagnostics } = JSON.parse(result.stdout);
   expect(success).toBe(false);
   expect(diagnostics).toHaveLength(1);
-  expect(diagnostics[0]).toMatchObject({ scope: { kind: 'delta', file, line: 6 }, identity: 'invalid', code: 'UNSUPPORTED_DELTA_FIELD' });
+  expect(diagnostics[0]).toMatchObject({ scope: { kind: 'delta', file, line: 6 }, identity: 'invalid', code: 'DELTA_FIELD_UNSUPPORTED' });
   expect(diagnostics[0].repair.field).toEqual([fields[0]]);
   expect(diagnostics[0].message.match(/unknown-x/g)).toHaveLength(fields.length);
   expect(diagnostics.at(-1).message).toContain(JSON.stringify(fields.at(-1)));
@@ -1413,7 +1413,7 @@ it('writes a complete archive argument error to piped JSON stdout in the built C
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(1);
   expect(result.stderr).toBe('');
-  expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_ARGUMENT', message: `error: unknown option '${flag}'` });
+  expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'ARGUMENT_INVALID', message: `error: unknown option '${flag}'` });
 }, 15_000);
 
 it('reports missing non-interactive archive inputs as JSON without prompting or writing', async () => {
@@ -1482,6 +1482,18 @@ it('does not report partial progress as valid when abandoning an invalid checkli
   ]);
 });
 
+it('warns with TASKS_INVALID when delivering an invalid checklist with --yes', async () => {
+  await writeProjectModel(root, minimalModel());
+  initDelivery(root);
+  await writeChangeDelta(root, 'invalid-checklist', {
+    'proposal.md': '# Deliver with invalid tasks\n', '.delta-noop': '',
+    'tasks.md': '## Goals\n',
+  });
+  const result = await runCLI(['archive', 'invalid-checklist', '--yes', '--json'], { cwd: root });
+  expect(result.exitCode, result.stdout || result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'TASKS_INVALID', level: 'warning' }));
+});
+
 it('rejects invalid final archive validation without moving the active Change', async () => {
   const active = path.join(root, '.xirang', 'changes', 'invalid');
   await fs.mkdir(active, { recursive: true });
@@ -1494,7 +1506,7 @@ it('rejects invalid final archive validation without moving the active Change', 
     expect(result.exitCode).toBe(1);
     expect(json.length ? result.stderr : result.stdout).toBe('');
     const messages = json.length ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
-    expect(messages).toContain('MISSING_PROJECT_ROOT');
+    expect(messages).toContain('PROJECT_ROOT_MISSING');
     expect((await fs.stat(active)).isDirectory()).toBe(true);
     await expect(fs.access(path.join(root, '.xirang', 'changes', 'archive'))).rejects.toThrow();
   }
@@ -1515,10 +1527,10 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
         expect(stderr).toBe('');
         const issues = JSON.parse(stdout).diagnostics;
         if (!warning) expect(issues).toBeUndefined();
-        else expect(issues).toContainEqual(expect.objectContaining({ code: 'ENTITY_PARTITION_MISMATCH', scope: expect.objectContaining({ file: 'elements/project.md' }) }));
+        else expect(issues).toContainEqual(expect.objectContaining({ code: 'UNIT_PARTITION_MISMATCH', scope: expect.objectContaining({ file: 'elements/project.md' }) }));
       } else if (!warning) expect(stderr).toBe('');
       else {
-        expect(stderr).toContain('ENTITY_PARTITION_MISMATCH');
+        expect(stderr).toContain('UNIT_PARTITION_MISMATCH');
         expect(stderr).toContain('elements/project.md');
       }
     };
@@ -1533,14 +1545,14 @@ it.each([false, true])('preserves successful archive warnings and problem-free s
   }
 });
 it.each([
-  [['arch', 'outline', '--format', 'json'], 'PROJECT_ROOT_NOT_FOUND'],
-  [['arch', 'snapshot', '--format=json'], 'PROJECT_ROOT_NOT_FOUND'],
-  [['arch', 'outline', '--format', 'json', '--definition-depth', 'bad'], 'INVALID_ARGUMENT'],
-  [['arch', 'snapshot', '--format', 'json', '--unknown'], 'INVALID_ARGUMENT'],
-  [['new', 'change', 'BAD NAME', '--json'], 'INVALID_CHANGE_NAME'],
-  [['new', 'change', '--json'], 'INVALID_ARGUMENT'],
+  [['arch', 'outline', '--format', 'json'], 'PROJECT_DIRECTORY_MISSING'],
+  [['arch', 'snapshot', '--format=json'], 'PROJECT_DIRECTORY_MISSING'],
+  [['arch', 'outline', '--format', 'json', '--definition-depth', 'bad'], 'ARGUMENT_INVALID'],
+  [['arch', 'snapshot', '--format', 'json', '--unknown'], 'ARGUMENT_INVALID'],
+  [['new', 'change', 'BAD NAME', '--json'], 'CHANGE_NAME_INVALID'],
+  [['new', 'change', '--json'], 'ARGUMENT_INVALID'],
 ] satisfies [string[], string][])('reports %j as %s without result data', async (args, code) => {
-  if (code !== 'PROJECT_ROOT_NOT_FOUND') await writeProjectModel(root, minimalModel());
+  if (code !== 'PROJECT_DIRECTORY_MISSING') await writeProjectModel(root, minimalModel());
   const result = await runCLI(args, { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
   const response = JSON.parse(result.stdout);
@@ -1991,7 +2003,7 @@ it('warns without undoing delivery if post-commit Formal staging cleanup fails',
     expect(result).toMatchObject({ exitCode: 0, stderr: '' });
     const { archive } = JSON.parse(result.stdout).data;
     expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code: 'FORMAL_STAGING_CLEANUP', level: 'warning', message: expect.stringContaining('Formal cleanup injected failure'),
+      code: 'MODEL_STAGING_CLEANUP', level: 'warning', message: expect.stringContaining('Formal cleanup injected failure'),
     }));
     await expect(fs.readFile(path.join(root, archive, 'elements', 'root.md'), 'utf8')).resolves.toContain('New root.');
     await expect(fs.readFile(path.join(elements, 'root.md'), 'utf8')).resolves.toContain('New root.');
@@ -2002,7 +2014,7 @@ it('warns without undoing delivery if post-commit Formal staging cleanup fails',
 it('rejects the retired quick option even for abandonment', async () => {
   const result = await runCLI(['archive', '--abandon', '--quick', '--json'], { cwd: root });
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_ARGUMENT', message: expect.stringMatching(/unknown option.*--quick/i) });
+  expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'ARGUMENT_INVALID', message: expect.stringMatching(/unknown option.*--quick/i) });
 });
 
 
@@ -2021,7 +2033,7 @@ it.each(['archive-root', 'abandoned-to-archive', 'abandoned-to-external'] as con
   await fs.symlink(target, linked, process.platform === 'win32' ? 'junction' : 'dir');
   const flags = kind === 'archive-root' ? [] : ['--abandon'];
   const rejected = await runCLI(['archive', name, '--yes', '--json', ...flags], { cwd: root });
-  expect.soft(rejected).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('INVALID_ARCHIVE_HISTORY_DIRECTORY') });
+  expect.soft(rejected).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('ARCHIVE_DIRECTORY_INVALID') });
   await expect(readModelTree(model)).resolves.toEqual(before);
   await expect(fs.readFile(path.join(source, 'proposal.md'), 'utf8')).resolves.toBe('# Preserve me\n');
   expect(await fs.readdir(target)).toEqual(kind === 'abandoned-to-archive' ? ['abandoned'] : []);
@@ -2029,13 +2041,13 @@ it.each(['archive-root', 'abandoned-to-archive', 'abandoned-to-external'] as con
   const entry = '2026-01-01-other-change';
   await fs.mkdir(path.join(target, entry));
   const retry = await runCLI(['archive', 'other-change', '--json', ...flags], { cwd: root });
-  expect(retry).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('INVALID_ARCHIVE_HISTORY_DIRECTORY') });
+  expect(retry).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('ARCHIVE_DIRECTORY_INVALID') });
   for (const type of ['archive-changes', 'archived-changes']) {
     expect(await runCLI(['__complete', type], { cwd: root })).toMatchObject({ exitCode: 1, stdout: '', stderr: '' });
   }
   if (kind === 'abandoned-to-archive') {
     const delivered = await runCLI(['archive', 'other-change', '--json'], { cwd: root });
-    expect(delivered).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('INVALID_ARCHIVE_HISTORY_DIRECTORY') });
+    expect(delivered).toMatchObject({ exitCode: 1, stderr: '', stdout: expect.stringContaining('ARCHIVE_DIRECTORY_INVALID') });
   }
 });
 

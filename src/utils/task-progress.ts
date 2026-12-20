@@ -104,7 +104,7 @@ export async function getTaskProgressForChange(changesDir: string, changeName: s
   }
   if (unreadable) {
     reportDiagnostic({
-      code: 'UNREADABLE_TASKS', level: 'warning', message: unreadable.message,
+      code: 'TASKS_UNREADABLE', level: 'warning', message: unreadable.message,
       scope: { kind: 'change', ref: changeName, file: 'tasks.md' },
     }, json);
   }

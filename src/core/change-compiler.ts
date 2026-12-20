@@ -100,7 +100,7 @@ function uncertainFormalIdentities(base: ParsedModel, delta: SemanticDelta): Set
   const uncertain = new Set<string>();
   const incompleteTypes = new Set<ModelDiagnostic['entity']>();
   for (const issue of base.diagnostics) {
-    if (issue.code === 'DUPLICATE_FORMAL_IDENTITY' && issue.entity && issue.identity) {
+    if (issue.code === 'IDENTITY_DUPLICATE' && issue.entity && issue.identity) {
       uncertain.add(identityKey(issue.entity, issue.identity));
     } else if (issue.omittedOwner) {
       const { entity, identity } = issue.omittedOwner;
@@ -179,7 +179,7 @@ function suppressApplied(base: SemanticModel, delta: SemanticDelta, diagnostics:
   const applied = new Set(delta.entries.filter(entry => alreadyApplied(base, entry)).map(entry => `${entry.entity}\u0000${entry.identity}`));
   if (applied.size === 0) return diagnostics;
   return diagnostics.filter(item => {
-    if (!/^(ADDED_IDENTITY_EXISTS|MODIFIED_IDENTITY_MISSING|REMOVED_IDENTITY_MISSING)$/.test(item.code)) return true;
+    if (!/^(DELTA_ADDED_TARGET_EXISTS|DELTA_MODIFIED_TARGET_MISSING|DELTA_REMOVED_TARGET_MISSING)$/.test(item.code)) return true;
     if (item.entity !== undefined) return !applied.has(`${item.entity}\u0000${item.identity ?? ''}`);
     return ![...applied].some(key => key.endsWith(`\u0000${item.identity ?? ''}`));
   });
@@ -276,20 +276,20 @@ function targetIssueSources({ model: base, index }: ParsedModel, target: Semanti
     }
   };
   return issues.flatMap(issue => {
-    if (issue.code === 'DUPLICATE_KIND_IDENTITY' && issue.identity) {
+    if (issue.code === 'IDENTITY_DUPLICATE' && issue.identity && (issue.entity === 'element-kind' || issue.entity === 'relationship-kind')) {
       const additions = (['element-kind', 'relationship-kind'] as const).flatMap(type => {
         const entry = entries.get(identityKey(type, issue.identity!));
         return entry?.operation === 'ADDED' && currentValue(base, entry) === undefined ? [entry] : [];
       });
       if (additions.length) return additions.map(cause => ({ issue, cause }));
     }
-    if (issue.code === 'MISSING_PARENT' || issue.code === 'INVALID_PROJECT_ROOT') {
+    if (issue.code === 'ELEMENT_PARENT_MISSING' || issue.code === 'PROJECT_ROOT_INVALID') {
       const current = issue.identity && after.get(issue.identity);
-      const concernsRootEligibility = current && (current.parent === null) === (issue.code === 'MISSING_PARENT');
+      const concernsRootEligibility = current && (current.parent === null) === (issue.code === 'ELEMENT_PARENT_MISSING');
       return [{ issue, cause: concernsRootEligibility ? kindCause(current.identity) : undefined }];
     }
-    if (issue.code !== 'MISSING_PROJECT_ROOT' && issue.code !== 'MULTIPLE_PROJECT_ROOTS') return [{ issue }];
-    const missing = issue.code === 'MISSING_PROJECT_ROOT';
+    if (issue.code !== 'PROJECT_ROOT_MISSING' && issue.code !== 'PROJECT_ROOT_DUPLICATE') return [{ issue }];
+    const missing = issue.code === 'PROJECT_ROOT_MISSING';
     const roots = missing ? before : after;
     const rootKinds = missing ? oldRootKinds : newRootKinds;
     const causes = new Set<DeltaEntry>();
@@ -393,7 +393,7 @@ export async function compileChangeDelta(
   const targetIssues = targetIssueSources(base, applied.expected, determinateDelta,
     validateSemanticModel(applied.expected, [...base.diagnostics, ...inputIssues], mayOmitSection));
   const sourceOf = (item: ModelDiagnostic) => {
-    if (item.code === 'MISSING_REQUIRED_CONTRACT' && item.identity) {
+    if (item.code === 'ELEMENT_CONTRACT_MISSING' && item.identity) {
       const removal = determinateDelta.entries.find(entry => entry.entity === 'section' && entry.operation === 'REMOVED'
         && entry.identity.startsWith(item.identity + '#') && currentValue(base.model, entry) !== undefined);
       if (removal) return locate(base.index, parsed.sources, item, removal);

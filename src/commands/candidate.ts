@@ -23,12 +23,12 @@ import {
 
 function baselineFromOptions(options: { from?: string; fromPath?: string }): CandidateBaselineInput {
   if (options.fromPath && options.from) {
-    throw new CliError('INVALID_ARGUMENT', 'Use either --from <current|clean> or --from-path <path>, not both.');
+    throw new CliError('ARGUMENT_INVALID', 'Use either --from <current|clean> or --from-path <path>, not both.');
   }
   if (options.fromPath) return { kind: 'path', path: options.fromPath };
   if (options.from === 'current' || options.from === 'clean') return { kind: options.from };
-  if (options.from) throw new CliError('INVALID_ARGUMENT', '--from must be "current" or "clean".');
-  throw new CliError('INVALID_ARGUMENT', 'Candidate init requires --from <current|clean> or --from-path <path>.');
+  if (options.from) throw new CliError('ARGUMENT_INVALID', '--from must be "current" or "clean".');
+  throw new CliError('ARGUMENT_INVALID', 'Candidate init requires --from <current|clean> or --from-path <path>.');
 }
 
 function statusData(status: CandidateStatus, details: boolean) {
@@ -144,10 +144,10 @@ export function registerCandidateCommand(program: Command): void {
         const message = `${reason}\nCandidate promotion failed; no active Build Record was removed.`;
         if (error instanceof ArtifactError && error.issues.length) {
           for (const issue of error.issues) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
-          reportDiagnostic({ code: 'PROMOTION_FAILED', message, cause: error.issues[0].code });
+          reportDiagnostic({ code: 'CANDIDATE_PROMOTION_FAILED', message, cause: error.issues[0].code });
         } else {
           const detail = error as NodeJS.ErrnoException;
-          reportDiagnostic({ code: detail.syscall ? 'FILESYSTEM_ERROR' : detail.code ?? 'PROMOTION_FAILED',
+          reportDiagnostic({ code: detail.syscall ? 'FILESYSTEM_ERROR' : detail.code ?? 'CANDIDATE_PROMOTION_FAILED',
             level: 'error', message, path: detail.path });
         }
         setExitCode(1);

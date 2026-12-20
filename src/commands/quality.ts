@@ -36,7 +36,7 @@ export async function runOperation(handler: () => Promise<void>): Promise<void> 
     const code = reportableCode(cause);
     if (!(cause instanceof QualityEngineError) && !code) throw cause;
     const error = cause instanceof QualityEngineError ? cause : new QualityEngineError(code!, (cause as Error).message, (cause as NodeJS.ErrnoException).path);
-    setExitCode(error.code === 'INVALID_INPUT' ? 2 : 1);
+    setExitCode(error.code === 'INPUT_INVALID' ? 2 : 1);
     if (!error.diagnostics.length) reportDiagnostic({ code: error.code, message: error.message, repair });
     for (const issue of error.diagnostics) reportDiagnostic({ ...issue, repair: issue.repair ?? repair });
   }

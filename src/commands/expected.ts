@@ -34,7 +34,7 @@ interface Rendered {
 }
 
 class SelectionError extends Error {
-  constructor(readonly code: 'AMBIGUOUS_IDENTITY' | 'UNKNOWN_IDENTITY', message: string, readonly candidates: string[]) {
+  constructor(readonly code: 'IDENTITY_AMBIGUOUS' | 'IDENTITY_UNKNOWN', message: string, readonly candidates: string[]) {
     super(message);
   }
 }
@@ -56,10 +56,10 @@ function select(identities: string[], base: SemanticModel, target: SemanticModel
     const matches = [...keys].filter(key => key === id || key.slice(key.indexOf(':') + 1) === id);
     if (matches.length === 1) return matches[0];
     if (matches.length) {
-      throw new SelectionError('AMBIGUOUS_IDENTITY', `Ambiguous identity '${id}'; qualify it as <entity>:<identity>.`, matches.sort());
+      throw new SelectionError('IDENTITY_AMBIGUOUS', `Ambiguous identity '${id}'; qualify it as <entity>:<identity>.`, matches.sort());
     }
     const known = [...new Set([...keys].map(key => key.slice(key.indexOf(':') + 1)))];
-    throw new SelectionError('UNKNOWN_IDENTITY', `Unknown identity '${id}' in the current or expected model.`, nearestMatches(id, known));
+    throw new SelectionError('IDENTITY_UNKNOWN', `Unknown identity '${id}' in the current or expected model.`, nearestMatches(id, known));
   });
 }
 
@@ -189,14 +189,14 @@ function renderObject(object: RelationshipChangeObject): string[] {
 export async function expectedCommand(change: string, identities: string[], options: { all?: boolean; json?: boolean }) {
   const fail = () => setExitCode(1);
   if (options.all && identities.length) {
-    reportDiagnostic({ code: 'INVALID_ARGUMENT', message: 'Use either identities or --all, not both.',
+    reportDiagnostic({ code: 'ARGUMENT_INVALID', message: 'Use either identities or --all, not both.',
       suggestion: 'Pass identities to read selected objects, or --all to read every changed object.' });
     return fail();
   }
   const root = process.cwd();
   const active = (await getAvailableChanges(root)).sort();
   if (!active.includes(change)) {
-    reportDiagnostic({ code: 'UNKNOWN_CHANGE', message: `No active Change '${change}'.`, candidates: active,
+    reportDiagnostic({ code: 'CHANGE_UNKNOWN', message: `No active Change '${change}'.`, candidates: active,
       suggestion: active.length ? `Available changes: ${active.join(', ')}` : undefined });
     return fail();
   }

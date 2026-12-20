@@ -78,7 +78,7 @@ describe('three-partition Candidate', () => {
     delete broken['elements/root.md'];
     const result = await validateCandidate(await createProject(broken));
     expect(result.valid).toBe(false);
-    expect(result.diagnostics.map(item => item.code)).toContain('MISSING_PROJECT_ROOT');
+    expect(result.diagnostics.map(item => item.code)).toContain('PROJECT_ROOT_MISSING');
   });
 
   it('promotes every partition without dropping files', async () => {

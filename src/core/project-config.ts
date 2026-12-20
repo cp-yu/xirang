@@ -321,7 +321,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
     if (!check && field === 'propose') return;
     const replacement = field.startsWith('git.') && field !== 'git.merge.messageFrom' ? ' Use git.commitGuide for commit guidance.' : '';
     const offset = keyOffset(parts);
-    issues.push({ field, parts, severity: 'warning', code: 'IGNORED_CONFIG', message: 'Retired field, ignored', suggestion: `Remove ${field}.${replacement}`,
+    issues.push({ field, parts, severity: 'warning', code: 'CONFIG_FIELD_RETIRED', message: 'Retired field, ignored', suggestion: `Remove ${field}.${replacement}`,
       line: offset === undefined ? undefined : lines.linePos(offset).line });
     if (!check || !value || typeof value !== 'object' || ignoredAncestors.has(value)) return;
     ignoredAncestors.add(value);
@@ -362,13 +362,13 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
           const replacement = retiredReviewFields.get(field);
           if (replacement && Object.hasOwn(value, replacement)) invalidPaths.push([replacement]);
           incompatible.add(invalid(path, keys => `Incompatible configuration field ${keys.join('.')}` +
-            (replacement ? `; use ${replacement} instead` : ''), 'INVALID_CONFIG'));
+            (replacement ? `; use ${replacement} instead` : ''), 'CONFIG_KEY_UNKNOWN'));
         } else if (registered && IGNORED_PROJECT_CONFIG_PATHS.some(item => item === field)) ignored(child, path);
         else if (registered && Object.hasOwn(legacyContainers, field)) visit(child, legacyContainers[field], path);
         else if (!Object.hasOwn(schema.shape, key)) {
           if (!parts.length && (ownership?.conflicts.has(key) ||
             (isExtensionConfigKey(key) && (deferExtensionFields || ownership?.namespaces.has(key))))) continue;
-          invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`, 'INVALID_CONFIG');
+          invalid(path, keys => `Unknown field ${keys.join('.')}, possible spelling mistake`, 'CONFIG_KEY_UNKNOWN');
         } else visit(child, schema.shape[key], path);
       }
     } else {
@@ -376,7 +376,7 @@ export function inspectConfigValues(snapshot: ReturnType<typeof readProjectConfi
       if (!result.success) for (const error of result.error.issues) {
         if (parts[0] === 'hooks' && error.code === 'invalid_key') {
           const message = (keys: PropertyKey[]) => `Unknown hook ${String(keys[parts.length])}. Valid points: ${hookNames.join(', ')}`;
-          invalid([...parts, ...error.path], message, 'UNKNOWN_HOOK');
+          invalid([...parts, ...error.path], message, 'HOOK_POINT_UNKNOWN');
         } else if (parts[0] === 'schema' && typeof value === 'string') {
           invalid(parts, 'Unsupported schema. Available: semantic-model');
         } else invalid([...parts, ...error.path], error.message);

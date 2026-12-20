@@ -109,13 +109,13 @@ describe('architecture query', () => {
         required: true, present: false, sectionCount: 0, included, ...(included ? { sections: [] } : {}),
       });
       expect(diagnostics).toMatchObject([{
-        code: 'MISSING_REQUIRED_CONTRACT', level: 'warning', scope: { kind: 'element', ref: identity, file: path.posix.join('elements', `${identity}.md`) },
+        code: 'ELEMENT_CONTRACT_MISSING', level: 'warning', scope: { kind: 'element', ref: identity, file: path.posix.join('elements', `${identity}.md`) },
       }]);
     }
 
     for (const [args, code] of [
-      [['arch', 'query', 'cap.long'], 'MISSING_REQUIRED_CONTRACT'],
-      [[...query, 'absent'], 'ELEMENT_NOT_FOUND'],
+      [['arch', 'query', 'cap.long'], 'ELEMENT_CONTRACT_MISSING'],
+      [[...query, 'absent'], 'ELEMENT_UNKNOWN'],
     ] as const) {
       const result = await runCLI([...args, '--json'], { cwd: root });
       expect(result.exitCode).toBe(1);
@@ -126,7 +126,7 @@ describe('architecture query', () => {
     const validation = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(validation.exitCode).toBe(1);
     expect(JSON.parse(validation.stdout)).toMatchObject({ data: { valid: false }, diagnostics: [{
-      code: 'MISSING_REQUIRED_CONTRACT', level: 'error', identity,
+      code: 'ELEMENT_CONTRACT_MISSING', level: 'error', identity,
     }] });
   });
 
@@ -154,9 +154,9 @@ describe('architecture query', () => {
 
   it('fails the whole batch for unknown identities and derived FQNs', async () => {
     await expect(queryArchitecture(root, ['cap.long', 'missing.element']))
-      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('missing.element') });
+      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('missing.element') });
     await expect(queryArchitecture(root, ['root.long']))
-      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('stable identity') });
+      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('stable identity') });
 
     const cli = await runCLI(['arch', 'query', 'cap.long', 'cap.lng', 'missing.element', '--json'], { cwd: root });
     expect(cli.exitCode).not.toBe(0);
@@ -164,8 +164,8 @@ describe('architecture query', () => {
     expect(output.success).toBe(false);
     expect(output.data).toBeUndefined();
     expect(output.diagnostics).toEqual([
-      expect.objectContaining({ code: 'ELEMENT_NOT_FOUND', scope: expect.objectContaining({ ref: 'cap.lng' }), candidates: expect.arrayContaining(['cap.long']) }),
-      expect.objectContaining({ code: 'ELEMENT_NOT_FOUND', scope: expect.objectContaining({ ref: 'missing.element' }) }),
+      expect.objectContaining({ code: 'ELEMENT_UNKNOWN', scope: expect.objectContaining({ ref: 'cap.lng' }), candidates: expect.arrayContaining(['cap.long']) }),
+      expect.objectContaining({ code: 'ELEMENT_UNKNOWN', scope: expect.objectContaining({ ref: 'missing.element' }) }),
     ]);
   });
 
@@ -181,7 +181,7 @@ describe('architecture query', () => {
     ]) {
       const result = await runCLI(args, { cwd: root });
       expect(result.exitCode, args.join(' ')).toBe(1);
-      expect(`${result.stdout}\n${result.stderr}`).toContain('LEGACY_ELEMENT_SUMMARY');
+      expect(`${result.stdout}\n${result.stderr}`).toContain('ELEMENT_SUMMARY_RETIRED');
     }
   });
 });
