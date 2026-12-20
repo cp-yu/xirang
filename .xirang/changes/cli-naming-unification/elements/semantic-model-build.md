@@ -38,7 +38,7 @@ Build 启动时 SHALL 让用户选择探索范围（whole project、code and tes
 - **用户选择重新构建**
 
   - 用户选择“重新构建 Xirang”
-  - clean Candidate 只有空的四个语义分区，不预设根身份、Kind 或项目定义；首次 Build 同样可从此起点编写。当前 Semantic Model MAY 作为选定证据但不被复制到 Candidate
+  - clean Candidate 只有空的三个语义分区，不预设根身份、Kind 或项目定义；首次 Build 同样可从此起点编写。当前 Semantic Model MAY 作为选定证据但不被复制到 Candidate
 
 - **用户指定构建起点**
 
@@ -84,7 +84,7 @@ Semantic Model Build SHALL 产出一个完整三分区 Candidate Semantic Model�
 - **提升 Candidate**
 
   - promotion 成功
-  - `.xirang/model/` 仅包含四个规范分区
+  - `.xirang/model/` 仅包含三个规范分区
 
 ### Section: 在编写前通过 Modeling Decision Gate
 

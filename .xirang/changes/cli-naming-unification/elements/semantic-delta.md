@@ -23,7 +23,7 @@ Semantic Delta SHALL 由一组 Semantic Delta Entries 构成，并与当前 Sema
 
 ### Section: 与 Model 同构存储
 
-Semantic Delta SHALL 持久化于 `.xirang/changes/<change>/` 的四个模型分区，并在 Model 单元字段基础上为每个 Entry 携带 operation。
+Semantic Delta SHALL 持久化于 `.xirang/changes/<change>/` 的三个模型分区，并在 Model 单元字段基础上为每个 Entry 携带 operation。
 
 - **加载 Change Delta**
   - CLI 读取一个活动 Change

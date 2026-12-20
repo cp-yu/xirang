@@ -18,7 +18,7 @@ Candidate 命令 SHALL 管理隔离的 Build 起点、状态、只读校验和�
 
 `xirang candidate init` SHALL 根据一个明确的起点创建唯一 active `.xirang/candidate/` workspace：current Semantic Model、clean skeleton 或用户指定路径。
 
-clean 只建立 `candidate.yaml`、`build.md` 和四个空分区，不预写语义对象或推断业务。current 按逻辑分区复制已有源字节和身份，允许空目录缺失；元数据只保存规范的项目相对路径。
+clean 只建立 `candidate.yaml`、`build.md` 和三个空分区，不预写语义对象或推断业务。current 按逻辑分区复制已有源字节和身份，允许空目录缺失；元数据只保存规范的项目相对路径。
 
 candidate status SHALL 只读报告 active workspace 是否存在，存在时给出 starting point、`completeness`（`complete` 或 `incomplete`，后者列出缺失的必需文件或目录，例如缺少 `candidate.yaml`）、各分区文件数 `counts` 与 `validation: "not-run"`——状态查询不代替校验，不表示 Candidate 有效或可提升。--details SHALL 另列分区文件清单、history count 与 disk usage；默认不输出逐文件清单或重复的继续、重启指导。不存在 Candidate 时 SHALL 成功返回不存在状态，不以空 stdout 代替查询结果。查询不修改 Candidate、current Semantic Model 或 history。
 
@@ -146,7 +146,7 @@ Promotion 在替换 current Semantic Model 前 SHALL 创建不可变 `.xirang/hi
 #### 来源只进入 history
 
 - 带确认记录来源的 Candidate 成功 promotion
-- history 下的 records 保留原名和精确字节，current Semantic Model 只有四个规范分区。
+- history 下的 records 保留原名和精确字节，current Semantic Model 只有三个规范分区。
 
 #### 提升后清理一致的活动记录
 
