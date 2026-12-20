@@ -17,7 +17,6 @@ import { ShowCommand } from '../commands/show.js';
 import { CompletionCommand } from '../commands/completion.js';
 import { registerConfigCommand } from '../commands/config.js';
 import { registerQualityCommand } from '../commands/quality.js';
-import { registerWorkspaceCommands } from '../commands/workspace.js';
 import { registerHooksCommand } from '../commands/hooks.js';
 import { registerArchCommand } from '../commands/arch/index.js';
 import { registerCandidateCommand } from '../commands/candidate.js';
@@ -29,7 +28,7 @@ const require = createRequire(import.meta.url);
 const { version } = require('../../package.json');
 
 const projectCommands = new Set([
-  'update', 'quality', 'workspace', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
+  'update', 'quality', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
   'list', 'archive', 'config project', 'config check', 'check', 'expected', 'show', 'status', 'new',
 ]);
 
@@ -134,7 +133,6 @@ function createProgram(): Command {
     });
 
   registerQualityCommand(program);
-  registerWorkspaceCommands(program);
   registerHooksCommand(program);
   registerArchCommand(program);
   registerCandidateCommand(program);

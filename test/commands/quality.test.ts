@@ -98,26 +98,55 @@ describe('quality public CLI', () => {
     await expect(fs.stat(path.join(root, '.xirang', 'exchange', 'c1', '.owner', instanceId))).resolves.toBeDefined();
   });
 
-  it('rejects retired commands and invalid options without mutating the baseline', async () => {
-    await cli('baseline', 'c1');
+  it('rejects invalid Quality inputs without mutating the baseline', async () => {
+    expect((await cli('baseline', 'c1')).exitCode).toBe(0);
     const before = await fs.readFile(file());
-    for (const args of [['seal', 'c1'], ['review', 'c1', '--from', 'raw'], ['review', 'c1', '--input', '{}']]) {
+    const cases = [
+      ['assign', 'c1', 'bogus', '--project-root', root], ['assign', 'c1', 'review'],
+      ['open', 'c1', '--assignment', '1', '--project-root', '.'], ['open', 'c1', '--project-root', root],
+      ['import', 'c1'], ['import', 'c1', '--assignment', '0'],
+      ['skip-opt', 'c1', '--reason', ' '], ['skip-opt', 'c1'],
+    ];
+    for (const args of cases) {
       const result = await cli(...args);
-      expect(result.exitCode).not.toBe(0);
-      expect(JSON.parse(result.stdout).data).toBeUndefined();
-    }
-    for (const args of [['review', 'c1'], ['review', 'c1', '--assignment', '0'], ['opt', 'c1', '--not-performed', '--reason', ' '],
-      ['opt', 'c1', '--not-performed', '--assignment', '1'], ['opt', 'c1', '--reason', 'not performed']]) {
-      const result = await cli(...args);
-      expect(result.exitCode, result.stderr).toBe(2);
-      expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INPUT_INVALID');
+      expect(result.exitCode, result.stdout).toBe(2);
+      const body = JSON.parse(result.stdout);
+      expect(body).toMatchObject({ success: false, diagnostics: [{ code: 'INPUT_INVALID' }] });
+      expect(body).not.toHaveProperty('data');
+      if (args.includes('bogus')) expect(body.diagnostics[0].message).toContain('`review`, `opt`');
     }
     expect(await fs.readFile(file())).toEqual(before);
   });
 
-  it('persists the not-performed disposition and rejects the retired spelling', async () => {
+  it('rejects retired commands and options without mutating the baseline', async () => {
     expect((await cli('baseline', 'c1')).exitCode).toBe(0);
-    expect(await cli('opt', 'c1', '--not-performed', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
+    const before = await fs.readFile(file());
+    for (const args of [
+      ['workspace', 'review-check', 'c1'],
+      ['workspace', 'opt-check', 'c1'],
+      ['workspace', 'changed-files', 'c1'],
+      ['quality', 'review', 'c1', '--assignment', '1'],
+      ['quality', 'opt', 'c1', '--assignment', '1'],
+      ['quality', 'seal', 'c1'],
+      ['quality', 'skip-opt', 'c1', '--not-performed', '--reason', 'No work'],
+      ['quality', 'skip-opt', 'c1', '--assignment', '1'],
+      ['quality', 'assign', 'c1', 'review', '--project-root', root, '--assign', '-'],
+      ['quality', 'import', 'c1', '--assignment', '1', '--input', '{}'],
+    ]) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result.exitCode, result.stdout).toBe(1);
+      expect(result.stderr).toBe('');
+      const body = JSON.parse(result.stdout);
+      expect(body).toMatchObject({ success: false, diagnostics: [{ code: 'ARGUMENT_INVALID' }] });
+      expect(body.diagnostics[0].message).toMatch(/^Unknown (command|option) /);
+      expect(body).not.toHaveProperty('data');
+    }
+    expect(await fs.readFile(file())).toEqual(before);
+  });
+
+  it('persists the not-performed disposition and validates the stored spelling', async () => {
+    expect((await cli('baseline', 'c1')).exitCode).toBe(0);
+    expect(await cli('skip-opt', 'c1', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
     const record = JSON.parse(await fs.readFile(file(), 'utf8'));
     expect(record.opt).toEqual({ disposition: 'not-performed', reason: 'Small change' });
     expect(JSON.parse((await cli('status', 'c1')).stdout).data.opt).toEqual({ status: 'not-performed', reason: 'Small change' });
@@ -135,7 +164,7 @@ describe('quality public CLI', () => {
     [JSON.stringify({ schemaVersion: 7, changeId: 'c1', baseline: { checkoutRoot: '/project', branchName: 'main', baseCommit: 'a'.repeat(40) }, reviews: [], opt: null }), 'QUALITY_RECORD_VERSION_UNSUPPORTED'],
     ['{"schemaVersion":8}', 'QUALITY_RECORD_INVALID']])('protects unsupported and malformed history (%s)', async (data, code) => {
     await fs.writeFile(file(), data);
-    for (const args of [['baseline', 'c1'], ['status', 'c1'], ['review', 'c1', '--assignment', '1'], ['opt', 'c1', '--assignment', '2']]) {
+    for (const args of [['baseline', 'c1'], ['status', 'c1'], ['import', 'c1', '--assignment', '1'], ['skip-opt', 'c1', '--reason', 'No work']]) {
       const result = await cli(...args);
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout).diagnostics[0].code).toBe(code);
