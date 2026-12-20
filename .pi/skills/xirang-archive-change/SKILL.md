@@ -35,7 +35,7 @@ For workflow-managed writes, read the resolved file definition before its instru
 4. **Run archive CLI**
    Run `xirang archive "<change-name>"`. Bound Records move with the Change unchanged.
 
-   A single call validates and applies the Delta before moving the Change. MUST NOT write Formal manually. If the CLI did not complete a new delivery, including cancellation, failure, or a previously archived location, report the result and stop. Do not treat the presence of an old archive as a new delivery.
+   A single call validates and applies the Delta before moving the Change. MUST NOT write the Semantic Model manually. If the CLI did not complete a new delivery, including cancellation, failure, or a previously archived location, report the result and stop. Do not treat the presence of an old archive as a new delivery.
 
    If unrelated uncommitted paths block delivery, commit only implementation that belongs to this Change by the same guide. Leave unrelated work to its owner before retrying.
 
@@ -59,6 +59,6 @@ For workflow-managed writes, read the resolved file definition before its instru
 ```
 
 **Guardrails**
-- Keep the selected Change, archive destination, and Formal files it writes exclusive to Archive until the command returns; do not edit or move those paths concurrently.
+- Keep the selected Change, archive destination, and Semantic Model files it writes exclusive to Archive until the command returns; do not edit or move those paths concurrently.
 - Show Review and test evidence only when observed; CLI does not run tests or make Git commits.
 - Do not attempt cross-process recovery. If an interrupted execution left local changes, inspect Git diff and the actual model and Change paths before any corrective action; protect unrelated edits.

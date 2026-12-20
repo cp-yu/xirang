@@ -8,8 +8,8 @@
     - Promotion replaces `.xirang/model/` with the Candidate as a whole; a unit absent from the Candidate is not retained. Treat multiple review rounds and repeated checks as the expected flow.
 15. After promotion succeeds, verify these postconditions in order:
     - Run `xirang candidate status` and verify that `active` is false.
-    - Verify `.xirang/model/metamodel`, `.xirang/model/elements`, `.xirang/model/relationships`, and `.xirang/model/views` are real directories, even when a partition is empty.
+    - Verify `.xirang/model/metamodel`, `.xirang/model/elements`, and `.xirang/model/relationships` are real directories, even when a partition is empty.
     - Run `xirang arch check` and require success. Report warnings without failing the postcondition.
     - Verify the reported history path is a real entry under `.xirang/history/builds/` for this digest. Check its promotion metadata, build.md and previous model. For a copied Build Record, verify its sole `records/<filename>` snapshot by exact name and byte hash against the reviewed copy. Check containment and reject links before reading. Without a source, expect no snapshot.
     - For a copied Record, check the reported cleanup result and the active source. Only the byte-identical version under the same exact name may have been removed. Report missing, changed or retained sources.
-    - Report Build complete only after all checks pass. On failure, report whether promotion succeeded, the failed condition, and current Formal/Candidate state; MUST NOT retry promotion automatically.
+    - Report Build complete only after all checks pass. On failure, report whether promotion succeeded, the failed condition, and the state of the Semantic Model and Candidate; MUST NOT retry promotion automatically.

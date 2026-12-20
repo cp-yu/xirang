@@ -49,7 +49,7 @@ Include exactly one `Verify:` line stating what to check to establish the goal's
 
 If no reference fits, check whether the work is necessary. Address any omission in the relevant artifact before adding or changing a goal.
 
-Every ADDED, MODIFIED or REMOVED Delta Section that needs implementation MUST be referenced by a non-skipped goal. When removing an Element requires implementation work, a non-skipped goal MUST reference at least one of its Formal Sections if it has a Contract. Only `Contract:` references on non-skipped goals count toward this coverage.
+Every ADDED, MODIFIED or REMOVED Delta Section that needs implementation MUST be referenced by a non-skipped goal. When removing an Element requires implementation work, a non-skipped goal MUST reference at least one of its Sections in the current Semantic Model if it has a Contract. Only `Contract:` references on non-skipped goals count toward this coverage.
 
 When the Change removes behavior, state in `Verify:` how to confirm that the behavior no longer occurs.
 
@@ -71,7 +71,7 @@ Leave pending work `[ ]`; mark it `[x]` only with implementation and applicable 
 
 Skip work only on the user's explicit decision. Mark it `[-]` and record a reason under it with `- Skip: <reason>`. When cancelling a parent, keep completed subtasks and mark each pending subtask `[-]`; these inherit the parent's reason. A separately skipped subtask needs its own reason.
 
-Keep the original references and `Verify:` fields on skipped items as history. Check their format; only non-skipped tasks must resolve their `Contract:` references in the formal or expected model. Skipping a subtask leaves the parent’s obligations intact.
+Keep the original references and `Verify:` fields on skipped items as history. Check their format; only non-skipped tasks must resolve their `Contract:` references in the current Semantic Model or the Expected Semantic Model. Skipping a subtask leaves the parent’s obligations intact.
 
 If skipping work would leave an improvement goal or a binding requirement unmet, resolve the conflict with the user and revise the Change through Propose as needed.
 

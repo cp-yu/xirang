@@ -46,8 +46,8 @@ On resume, determine the current phase first. Continue preparation here if neede
 ## Guardrails
 
 - The Candidate is one complete Semantic Model, authored and reviewed as a whole.
-- `build.md` is temporary compilation scaffolding, not durable semantic source. The exact `records/<filename>` snapshot is retained in Build history, never promoted into formal partitions.
+- `build.md` is temporary compilation scaffolding, not durable semantic source. The exact `records/<filename>` snapshot is retained in Build history, never promoted into the Semantic Model partitions.
 - Do not infer hierarchy, behavior, or relationships from paths, imports, calls, passing tests, or implementation existence alone.
-- Do not modify formal `.xirang/model/` before digest-confirmed promotion.
+- Do not modify `.xirang/model/` before digest-confirmed promotion.
 - Build and promotion provide no guarantee that Git status or index remain unchanged.
 - Preserve canonical identities, paths, commands, and schema keys.
