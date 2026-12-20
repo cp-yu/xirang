@@ -537,21 +537,31 @@ describe('top-level check command', () => {
     expect(issues.filter((issue: { identity?: string }) => issue.identity?.split('#')[0] === 'covered')).toEqual([]);
   });
 
-  it('routes a retired bound Record entity through Change validation to the document template', async () => {
+  it.each([
+    ['a retired entity', 'entity: confirmed-design-record'],
+    ['an undeclared field', 'explorationId: 20260729T120000Z-a1b2c3d4\nentity: decision-record'],
+  ])('routes a bound Record with %s through Change validation to the document template', async (_, header) => {
     const records = path.join(testDir, '.xirang', 'records');
     await fs.mkdir(records);
-    const source = recordTemplate('document').replace('entity: decision-record', 'entity: confirmed-design-record\nchange: c1');
+    const valid = recordTemplate('document').replace('entity: decision-record', 'entity: decision-record\nchange: c1');
     const file = path.join(records, 'old.md');
+    await fs.writeFile(file, valid);
+    const args = ['check', 'c1'];
+    const accepted = await runCLI([...args, '--json'], { cwd: testDir });
+    expect(accepted.exitCode).toBe(0);
+    expect(JSON.parse(accepted.stdout).data.checks.records).toBe('ok');
+    const source = valid.replace('entity: decision-record', header);
     await fs.writeFile(file, source);
 
-    const json = await runCLI(['check', 'c1', '--json'], { cwd: testDir });
+    const json = await runCLI([...args, '--json'], { cwd: testDir });
     expect(json.exitCode).toBe(1);
-    const response = JSON.parse(json.stdout) as { diagnostics: Array<{ code: string; scope: { file?: string }; repair: { templatePath: string } }> };
-    const issue = response.diagnostics.find(item => item.code === 'RECORD_UNREADABLE');
-    if (!issue) throw new Error('Expected a bound Record validation diagnostic.');
+    const response = JSON.parse(json.stdout);
+    expect(response.data).toMatchObject({ valid: false, checks: { records: 'failed' } });
+    const issue = response.diagnostics.find((item: { code: string }) => item.code === 'RECORD_UNREADABLE');
+    expect(issue).toMatchObject({ level: 'error', scope: { file: '.xirang/records/old.md', line: 2 } });
     expect(path.basename(issue.repair.templatePath)).toBe('record.md');
-    expect(issue.scope.file).toBe(path.posix.join('.xirang', 'records', 'old.md'));
-    const text = await runCLI(['check', 'c1'], { cwd: testDir });
+    const text = await runCLI(args, { cwd: testDir });
+    expect(text.exitCode).toBe(1);
     expect(text.stderr).toContain(issue.repair.templatePath);
     expect(await fs.readFile(file, 'utf8')).toBe(source);
     expect((await fs.readFile(issue.repair.templatePath, 'utf8'))).toContain('entity: decision-record');

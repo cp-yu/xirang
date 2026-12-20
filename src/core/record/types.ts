@@ -93,8 +93,6 @@ export interface RelevantSemanticModelBaseline {
 
 export interface DecisionRecordMetadata {
   entity: typeof DECISION_RECORD_ENTITY;
-  explorationId?: string;
-  slug?: string;
   change?: string;
   semanticModelFingerprint: string;
 }

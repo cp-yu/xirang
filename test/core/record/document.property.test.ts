@@ -7,8 +7,7 @@ const identity = fc.stringMatching(/^[A-Za-z0-9._-]{1,16}$/);
 const content = fc.oneof(fc.string({ minLength: 1, maxLength: 80 }).filter(value => value.trim().length > 0), fc.constantFrom('第一行\n第二行', 'a: b', '<!-- XIRANG:SEMANTIC_MODEL_BASELINE', '- item'));
 const document: fc.Arbitrary<DecisionRecordDocument> = fc.record({
   metadata: fc.record({
-    entity: fc.constant('decision-record' as const), explorationId: fc.constant('20260729T120000Z-a1b2c3d4'),
-    slug: fc.stringMatching(/^[a-z0-9]{1,8}$/), semanticModelFingerprint: fc.stringMatching(/^[a-f0-9]{64}$/),
+    entity: fc.constant('decision-record' as const), semanticModelFingerprint: fc.stringMatching(/^[a-f0-9]{64}$/),
   }),
   payload: fc.record({
     schemaVersion: fc.constant(4 as const), context: fc.constant('build' as const),

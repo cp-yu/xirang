@@ -68,12 +68,43 @@ describe('record workspace', () => {
     expect(path.basename(renamed.path)).toBe('renamed.md');
     expect(renamed.bytes).toEqual(updated.record.bytes);
     expect(renamed.document.payload).toEqual(updated.record.document.payload);
-    expect(renamed.document.metadata).not.toHaveProperty('slug');
+    expect(renamed.document.metadata).toEqual(created.document.metadata);
     expect(renamed.path).toContain('renamed.md');
     expect((await showRecord(root, 'renamed.md')).path).toBe(renamed.path);
 
     await discardRecord(root, 'renamed.md');
     await expect(showRecord(root, identity)).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
+  });
+
+  it('discovers only the records directory and still diagnoses malformed Records there', async () => {
+    const root = await workspace();
+    const created = await createRecord(root, identity, payload(), context);
+    const changes = path.join(root, '.xirang', 'changes');
+    const oldFile = path.join(changes, '.explore-old.md');
+    const oldDirectory = path.join(changes, '.explore-draft');
+    await fs.mkdir(oldDirectory, { recursive: true });
+    await fs.writeFile(oldFile, 'not a current Record');
+    await fs.writeFile(path.join(oldDirectory, 'draft.md'), created.bytes);
+
+    expect((await listRecords(root)).map(record => record.path)).toEqual([created.path]);
+    const invalid = Buffer.from('not a Decision Record\n');
+    const file = path.join(path.dirname(created.absolutePath), 'invalid.md');
+    await fs.writeFile(file, invalid);
+    await expect(listRecords(root)).rejects.toMatchObject({
+      code: 'RECORD_DOCUMENT_MALFORMED', file: '.xirang/records/invalid.md',
+    });
+    expect(await fs.readFile(file)).toEqual(invalid);
+    expect(await fs.readFile(oldFile, 'utf8')).toBe('not a current Record');
+    expect(await fs.readFile(path.join(oldDirectory, 'draft.md'))).toEqual(created.bytes);
+  });
+
+  it('lists managed Records even if the changes path is not a directory', async () => {
+    const root = await workspace();
+    const created = await createRecord(root, identity, payload(), context);
+    const changes = path.join(root, '.xirang', 'changes');
+    await fs.writeFile(changes, 'not a managed path for Record discovery');
+    expect((await listRecords(root)).map(record => record.path)).toEqual([created.path]);
+    expect(await fs.readFile(changes, 'utf8')).toBe('not a managed path for Record discovery');
   });
 
   it('rejects invalid structure without changing the record', async () => {
@@ -164,6 +195,7 @@ describe('record workspace', () => {
     for (const broken of [
       valid.replace('    decision: accepted\n', ''), valid.replace('decision: accepted', 'decision: unknown'),
       valid.replace('entity:', 'change: [\nentity:'), valid.replace('entity:', 'changed: example\nentity:'),
+      valid.replace('entity:', 'explorationId: 20260729T120000Z-a1b2c3d4\nslug: library\nentity:'),
       valid.replace('objects: {}', ''), valid.replace(context.semanticModelFingerprint, 'unknown'),
     ]) {
       await fs.writeFile(created.absolutePath, broken);
