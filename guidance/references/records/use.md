@@ -12,7 +12,7 @@ For a Change, make each requirement's scope clear in `content`:
 
 ## Inputs and authority
 
-- Load the Semantic Model, user-authorized scope, project evidence, and any current record. An absent formal model is valid for initial Build; a damaged existing model is an error, never an empty starting point.
+- Load the Semantic Model, user-authorized scope, project evidence, and any current record. An absent Semantic Model is valid for initial Build; a damaged existing model is an error, never an empty starting point.
 - Run `xirang record list`. If a relevant record exists, select it by its contained filename. Build and Change use independent instances; never reuse a record across contexts.
 - At first takeover and after context loss, run `xirang record show <filename>` and read the complete latest record. Never reconstruct missing detail from conversation or Summary.
 - During a phase, read only needed entries: `xirang record show <filename> --entry A --entry C`. Reuse known content. Unknown entry identities remain errors.

@@ -1,6 +1,6 @@
 # Workflow Skills And Architecture Commands
 
-`xirang setup` installs the workspace and tool guidance without writing project semantics. Remove the obsolete `--project-definition` argument. Use Build or the first Change to create the complete formal model. The four formal partitions are logical: empty partitions need not exist on disk or in Git. The initial delivery does not create `.gitkeep` files; existing placeholders may remain and carry no semantics. Malformed content in an existing partition is still rejected.
+`xirang setup` installs the workspace and tool guidance without writing project semantics. Remove the obsolete `--project-definition` argument. Use Build or the first Change to create the complete Semantic Model. The three partitions are logical: empty partitions need not exist on disk or in Git. The initial delivery does not create `.gitkeep` files; existing placeholders may remain and carry no semantics. Malformed content in an existing partition is still rejected.
 
 Xirang exposes managed workflows as skills. It does not generate a parallel slash-command surface.
 
@@ -19,14 +19,6 @@ Xirang exposes managed workflows as skills. It does not generate a parallel slas
 Invocation syntax varies by agent tool. See [Supported Tools](supported-tools.md).
 
 ## Architecture CLI
-
-### Browse
-
-```bash
-xirang view [--port <n>]
-```
-
-Starts the vendored LikeC4 engine in the project root and serves the Semantic Model with on-demand Contracts.
 
 ### Outline
 
@@ -59,7 +51,7 @@ Separates `containment`, `relationships` and `referencedBy`. Depth bounds descen
 xirang arch query <identities...> [--contract] [--json]
 ```
 
-Reads complete Declarations for explicit stable identities, with complete owned Contracts only when `--contract` is present. `contract` distinguishes `required`, `present`, `sectionCount` and `included`. If a requested Element lacks a required Contract, the query returns its Declaration with a warning, `present: false` and `sectionCount: 0`. `arch check` still reports the missing Contract as an error. The command is atomic for a batch: an unknown identity fails the whole request. LikeC4 FQNs are derived generation artifacts and never address the persistent source; use `xirang arch search` to find identities first.
+Reads complete Declarations for explicit stable identities, with complete owned Contracts only when `--contract` is present. `contract` distinguishes `required`, `present`, `sectionCount` and `included`. If a requested Element lacks a required Contract, the query returns its Declaration with a warning, `present: false` and `sectionCount: 0`. `arch check` still reports the missing Contract as an error. The command is atomic for a batch: an unknown identity fails the whole request. Use `xirang arch search` to find identities first.
 
 ### Check
 
@@ -68,7 +60,7 @@ xirang arch check [--json]
 xirang arch check --change <name> [--json]
 ```
 
-Checks the formal Semantic Model under `.xirang/model/`, or the Expected Semantic Model of an active change with `--change`. JSON reports `scope`, `valid` and error/warning counts. Use `xirang check --change <name> --preview` to include workflow checks and computed changes.
+Checks the current Semantic Model under `.xirang/model/`, or the Expected Semantic Model of an active change with `--change`. JSON reports `scope`, `valid` and error/warning counts. Use `xirang check --change <name> --preview` to include workflow checks and computed changes.
 
 ### Plan a removal
 
@@ -76,15 +68,7 @@ Checks the formal Semantic Model under `.xirang/model/`, or the Expected Semanti
 xirang arch plan-remove <identity> [--change <name>] [--json]
 ```
 
-Without a Change, `analysis.mode` is `formal-only` and `handled` is `null`. With an active Change, inspect unresolved Relationships, references and descendants separately from handled dependencies. An unknown or archived Change fails both removal planning and model validation.
-
-### Export
-
-```bash
-xirang arch export [--format png|svg|pdf] [--output <directory>]
-```
-
-Exports architecture diagrams without changing the semantic model.
+Without a Change, `analysis.mode` is `current-only` and `handled` is `null`. With an active Change, inspect unresolved Relationships, references and descendants separately from handled dependencies. An unknown or archived Change fails both removal planning and model validation.
 
 ## Project Candidate
 
@@ -97,4 +81,4 @@ xirang candidate check [--details] [--json]
 xirang candidate promote --digest <reviewDigest>
 ```
 
-Build authors the Semantic Model in one isolated Candidate. Status reports completeness without running checks. Use `candidate check --details` for inventory and the Formal comparison. The check is read-only, and promotion requires the exact digest confirmed by the user.
+Build authors the Semantic Model in one isolated Candidate. Status reports completeness without running checks. Use `candidate check --details` for inventory and comparison with the current Semantic Model. The check is read-only, and promotion requires the exact digest confirmed by the user.

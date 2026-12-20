@@ -38,8 +38,8 @@ Before creating or updating Change artifacts, apply Documentation and gap handli
 | Aspect | Value |
 |--------|-------|
 | **Stage** | `PROPOSE` - Artifact generation (no implementation) |
-| **Allowed** | Generate proposal, design, tasks, and four-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change |
-| **Forbidden** | Implement code, modify the formal model, or write project files outside the selected Change except CLI-managed Decision Record maintenance and binding |
+| **Allowed** | Generate proposal, design, tasks, and three-partition Semantic Delta units in .xirang/changes/<name>/; maintain the shared Decision Record through `xirang record` under its confirmation rules; bind applicable records to the selected Change |
+| **Forbidden** | Implement code, modify the Semantic Model, or write project files outside the selected Change except CLI-managed Decision Record maintenance and binding |
 
 ## Confirmed design inputs
 
@@ -90,7 +90,7 @@ When revising an existing Change, follow `.xirang/references/propose/revision.md
    - Otherwise establish the problem, intended outcome, constraints, impact scope, approach and acceptance criteria through project evidence and focused questions, without treating a supplied approach as complete intent. Resolve material gaps, including Semantic Delta decisions across Definition, Contract and structural scope. Multi-subsystem scope is evidence, not an automatic Explore requirement; report a gap only when it cannot form one coherent change scope.
    - If readiness is incomplete, list the concrete missing items and use **Stage handoff**. Apply the Readiness boundary before any Change artifact write; CLI-managed record maintenance follows the shared confirmation rules.
    - If the user explicitly overrides the readiness recommendation, continue within that authorization, but the override does not authorize guessing source decisions. Ask one focused question at a time for every unresolved material behavior or architecture decision before authoring dependent content.
-   - For an existing change, assess readiness from existing artifacts, current input, the confirmed Design Summary, formal source, and implementation evidence together.
+   - For an existing change, assess readiness from existing artifacts, current input, the confirmed Design Summary, the current Semantic Model, and implementation evidence together.
    - Keep readiness, missing-item, and override state in the conversation only; do not copy it into change artifacts.
 4. Resolve change identity after readiness passes or is explicitly overridden.
    - If the user explicitly requests a new change and the ID is unused, run `xirang new change "<name>"`.

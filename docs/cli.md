@@ -4,11 +4,11 @@ The Xirang CLI (`xirang`) provides terminal commands for project setup, checks, 
 
 By default, commands report requested data and necessary results on stdout, and diagnostics on stderr. A successful operation with neither is silent. Non-interactive commands omit progress and success decoration.
 
-Run project commands in the directory containing `.xirang/`. `PROJECT_ROOT_NOT_FOUND` can suggest a parent directory but never switches projects. Setup, global configuration, configuration help, completion, help and version work outside projects.
+Run project commands in the directory containing `.xirang/`. `PROJECT_DIRECTORY_MISSING` can suggest a parent directory but never switches projects. Setup, global configuration, configuration help, completion, help and version work outside projects.
 
 **Breaking change for scripts:** parse the entire one-shot `--json` stdout once. The result is `{success, data?, diagnostics?, guidance?}`. `success` matches exit code zero; a successful write without a result or diagnostics returns `{"success":true}`. `data` contains the requested result, including empty collections. Checks can return `valid: false` on failure. A partial result is marked incomplete. Workflow blockers belong to `data.blockers`, not command diagnostics.
 
-Each diagnostic has a `code`, `level`, `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, `cause` links a derived problem to its root, and `suggestion` is optional. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` and `arch snapshot` accept `--format json` equivalently. The long-running `view` service sends `{urls}` at startup and streams diagnostics on stderr.
+Each diagnostic has a `code`, `level` (`error`, `warning`, or `info`), `message` and `scope` (`kind`, `ref`, and available file and line). `affects` names affected data paths, `cause` links a derived problem to its root, and `suggestion` is optional. `guidance` carries additional instructions grouped by hook point and source after a new successful archive or promotion. Refresh installed guidance with `xirang update` when upgrading the CLI. `arch outline` and `arch snapshot` accept `--format json` equivalently.
 
 JSON mode never prompts, even in a terminal. Supply required arguments, obtain authorization before passing confirmation flags, and use files or pipes for commands that accept input.
 
@@ -19,7 +19,7 @@ Use `xirang --help` or pass `--help` to the specific command or command group. A
 | Category | Commands | Purpose |
 |----------|----------|---------|
 | **Setup** | `setup`, `update` | Set up and update Xirang in your project |
-| **Browsing** | `list`, `expected`, `show`, `view`, `arch` | Explore Changes and the Semantic Model |
+| **Browsing** | `list`, `expected`, `show`, `arch` | Explore Changes and the Semantic Model |
 | **Checks** | `check` | Check Changes and Element Contracts for issues |
 | **Lifecycle** | `workspace`, `quality`, `archive` | Delegate work, inspect results and close Changes |
 | **Workflow** | `status`, `new change`, `record`, `candidate` | Inspect Change progress and create Change directories |
@@ -39,7 +39,6 @@ These commands are interactive and designed for terminal use:
 | Command | Purpose |
 |---------|---------|
 | `xirang setup` | Initialize project (interactive prompts) |
-| `xirang view` | Local Semantic Model and Element Contract browser |
 | `xirang config edit` | Open config in editor |
 | `xirang completion install` | Install shell completions |
 
@@ -225,18 +224,6 @@ Select identities for complete target content, including unchanged Sections. `--
 
 ---
 
-### `xirang view`
-
-Start the vendored LikeC4 browser for the current project.
-
-```
-xirang view [--port <n>]
-```
-
-The browser renders the Semantic Model generated from `.xirang/model/`. Elements whose units contain a Specification expose an on-demand Contracts tab. The SPA loads the selected Formal or Change-derived Contract through the read-only `/__xirang/contract` endpoint. The command uses the vendored LikeC4 engine and does not require or resolve an external installation.
-
----
-
 ### `xirang show`
 
 Display the Change overview and compiled object index followed by the proposal Markdown.
@@ -283,7 +270,7 @@ xirang show
 # Show the overview and proposal Markdown
 xirang show add-dark-mode
 
-# Show the compiled Change view
+# Show the compiled object index as JSON
 xirang show add-dark-mode --json
 ```
 
@@ -353,7 +340,7 @@ With no issues, the default check is silent. `--all`, `--changes` and `--contrac
 
 ### `xirang archive`
 
-End an active Change. Delivery validates and applies the Semantic Delta to the formal model, then archives the Change in the same call. If moving the Change fails, the command rolls back model writes from that call. It does not recover automatically after a process kill or power loss.
+End an active Change. Delivery validates and applies the Semantic Delta to the Semantic Model, then archives the Change in the same call. If moving the Change fails, the command rolls back model writes from that call. It does not recover automatically after a process kill or power loss.
 
 ```bash
 xirang archive add-dark-mode --json
@@ -364,7 +351,7 @@ xirang archive alternative-design --abandon
 - After a new delivery or abandonment, the CLI moves local Exchange material to `.xirang/exchange/archive/YYYY-MM-DD-<change>/` in the original checkout. A local failure produces a warning without reversing the formal archive.
 - `--abandon` moves the active Change unchanged to `.xirang/changes/archive/abandoned/YYYY-MM-DD-<change>/` without validating or applying its Delta or touching implementation. It reports progress for Goals and Required Corrections and asks for confirmation unless `--yes` is supplied.
 - Non-interactive calls require a Change name and, if confirmation is needed, `--yes`. Otherwise the command exits without writing. Success returns the archive path as text or `data.archive` in JSON mode; new archives that move bound Records also return the filenames in text or `data.movedRecords`. The delivery workflow uses this list and the pre-delivery Git state to commit byte-identical copies with the deletions of tracked paths bound to the Change. Retries against an existing archive also include `data.alreadyArchived: true` in JSON mode or an “Already archived” notice on stderr in text mode. Apply later edits through a new Change.
-- Only one Xirang archive can commit at a time in a workspace. Retry a competing call after the first one finishes. Archive does not overwrite an existing destination. Run Archive with exclusive access to the selected Change, the archive destination, and the Formal files it writes. Do not edit, move, or replace those paths from another program or command until Archive returns; Archive does not detect or coordinate external writers. If Archive reports an incomplete destination, inspect the workspace before retrying; it does not report partial output as a successful archive.
+- Only one Xirang archive can commit at a time in a workspace. Retry a competing call after the first one finishes. Archive does not overwrite an existing destination. Run Archive with exclusive access to the selected Change, the archive destination, and the Semantic Model files it writes. Do not edit, move, or replace those paths from another program or command until Archive returns; Archive does not detect or coordinate external writers. If Archive reports an incomplete destination, inspect the workspace before retrying; it does not report partial output as a successful archive.
 - **Breaking:** standalone `xirang sync` and archive's `--no-sync`, `--no-validate`, and `--no-verify` are no longer accepted.
 
 ### `xirang quality`
@@ -438,7 +425,7 @@ Use `xirang config project --select proseLanguage --select context --json` for a
 
 Each enabled extension must declare a unique `name` in `extension.yaml`. Repeated paths, aliases of the same extension and different directories with the same name are conflicts. Use `xirang config check` to locate them. Remove duplicate references or give independent extensions distinct names and matching configuration keys. `xirang extensions check <directory>` checks one extension without enabling it.
 
-Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and blockers; read the returned files when their content is needed. A `ready` state checks artifact presence and task structure, not whether each `Contract:` reference resolves. Run `xirang check --change <name>` to check active references against the formal and expected models. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
+Use `status --change <name> --json` for artifact paths, dependencies, separate goal and Required Correction counts, formation state (`blocked` or `ready`), imported facts and blockers; read the returned files when their content is needed. A `ready` state checks artifact presence and task structure, not whether each `Contract:` reference resolves. Run `xirang check --change <name>` to check active references against the current Semantic Model and the Expected Semantic Model. Use `quality status <name> --json` for created, delivered and imported assignments, adding `--history` only when full opinions are needed.
 
 ---
 
@@ -587,4 +574,4 @@ Binding sets ownership only: a Change can have several active Records, and each 
 
 `xirang check --change example --json` compares every confirmed structure field in every bound Record with the compiled target. Unspecified fields remain free. Mismatches identify the Record, object and field. Propose reviews the actual commitments and acceptance outcomes. Batch checking applies the same checks.
 
-For Build, review the Candidate against the latest Build Record. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the Formal comparison does not affect it. Add `candidate check --details --json` for comparison and inventory, or `candidate status --details --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Build Record was removed.
+For Build, review the Candidate against the latest Build Record. Copy its original bytes to `records/<filename>` inside the Candidate, preserving filename case and line endings. The Candidate may have at most one such snapshot. Candidate validation checks the copied source format, Build context and confirmed structure. Status reports completeness and counts without validating. Successful validation returns `valid` and `reviewDigest`; failures report error counts by source without a digest. The digest binds Candidate file paths and bytes, including `candidate.yaml`; the comparison with the current Semantic Model does not affect it. Add `candidate check --details --json` for comparison and inventory, or `candidate status --details --json` for inventory and history statistics. Promotion retains the reviewed provenance in history and deletes the active Record only when its exact filename and bytes still match. `candidate promote --json` reports `data.historyPath` and, when provenance was promoted, the cleanup status under `data.record`. If promotion fails, the diagnostic reports that no active Build Record was removed.
