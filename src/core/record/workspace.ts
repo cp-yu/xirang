@@ -7,7 +7,7 @@ import { describeError, diagnostic } from '../../utils/output.js';
 import type { ArtifactRepair } from '../artifact-repair.js';
 import { canonicalJson } from '../semantic-diff.js';
 import { captureRelevantBaseline } from './baseline.js';
-import { assertRecordPreserved, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDesignRecord, parseRecordRouting, renderDesignRecord } from './document.js';
+import { assertRecordPreserved, RecordDocumentError, insertRecordBinding, normalizeRecordPayload, parseDecisionRecord, parseRecordRouting, renderDecisionRecord } from './document.js';
 import {
   assertChangeDirectory,
   assertContainedPath,
@@ -17,7 +17,8 @@ import {
 } from './paths.js';
 import { applyRecordPatch, assertRecordStructure, compareStructure, diffStructure, summarizeRecord } from './structure.js';
 import { readRecordSemanticContext } from './validator.js';
-import type { DerivedStructureObject, DesignRecordDocument, DesignRecordInput, DesignRecordPayload, RecordPayloadDiff, RecordSummary } from './types.js';
+import type { DerivedStructureObject, DecisionRecordDocument, DecisionRecordInput, DecisionRecordPayload, RecordPayloadDiff, RecordSummary } from './types.js';
+import { DECISION_RECORD_ENTITY } from './types.js';
 import type { SemanticModel } from '../model/types.js';
 
 export type RecordWorkspaceErrorCode =
@@ -51,7 +52,7 @@ export interface RecordWorkspaceRecord {
   path: string;
   absolutePath: string;
   bytes: Buffer;
-  document: DesignRecordDocument;
+  document: DecisionRecordDocument;
 }
 
 export interface RecordUpdateResult {
@@ -140,8 +141,8 @@ export async function withRecordWriteLock<T>(projectRoot: string, action: () => 
 }
 
 export function diffRecordPayloads(
-  previous: DesignRecordPayload,
-  next: DesignRecordPayload,
+  previous: DecisionRecordPayload,
+  next: DecisionRecordPayload,
 ): RecordPayloadDiff {
   const before = new Map(previous.entries.map(item => [item.identity, item]));
   const after = new Map(next.entries.map(item => [item.identity, item]));
@@ -175,7 +176,7 @@ async function readRecordFile(root: string, filename: string) {
 async function readRecord(projectRoot: string, changesRoot: string, filename: string): Promise<RecordWorkspaceRecord> {
   const { absolutePath, bytes } = await readRecordFile(changesRoot, filename);
   const file = projectRelativePosix(projectRoot, absolutePath);
-  return { path: file, absolutePath, bytes, document: parseDesignRecord(bytes, file) };
+  return { path: file, absolutePath, bytes, document: parseDecisionRecord(bytes, file) };
 }
 
 async function atomicWrite(target: string, content: string, beforeReplace?: () => Promise<void>): Promise<void> {
@@ -262,7 +263,7 @@ async function repairSource(projectRoot: string, filename: string, expectedDiges
   }
   if (!isUtf8(bytes)) return { absolutePath, source: undefined, digest, bytes };
   const source = bytes.toString('utf8');
-  try { parseDesignRecord(source, filename); }
+  try { parseDecisionRecord(source, filename); }
   catch (error) {
     if (!(error instanceof RecordDocumentError)) throw error;
     return { absolutePath, source, digest, bytes };
@@ -282,7 +283,7 @@ export async function repairRecord(projectRoot: string, filename: string, digest
     if (original.source === undefined) {
       throw new RecordDocumentError('RECORD_SOURCE_UNVERIFIABLE', 'Cannot verify the design and history of a Decision Record that is not valid UTF-8.');
     }
-    const document = parseDesignRecord(candidate, origin);
+    const document = parseDecisionRecord(candidate, origin);
     const context = await readRecordSemanticContext(projectRoot);
     assertRecordStructure(document.payload.structure, context.model);
     assertRecordPreserved(original.source, document);
@@ -297,7 +298,7 @@ export async function repairRecord(projectRoot: string, filename: string, digest
 export async function createRecord(
   projectRoot: string,
   filename: string,
-  input: DesignRecordInput,
+  input: DecisionRecordInput,
   context: RecordSemanticContext,
 ): Promise<RecordWorkspaceRecord> {
   validateRecordFilename(filename);
@@ -307,15 +308,15 @@ export async function createRecord(
     assertRecordStructure(payload.structure, context.model);
     const absolutePath = assertContainedPath(changesRoot, path.join(changesRoot, filename));
     if (await lstat(absolutePath)) workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
-    const document: DesignRecordDocument = {
+    const document: DecisionRecordDocument = {
       metadata: {
-        entity: 'confirmed-design-record',
+        entity: DECISION_RECORD_ENTITY,
         semanticModelFingerprint: context.semanticModelFingerprint,
       },
       payload,
       baseline: captureRelevantBaseline(context.model, payload),
     };
-    await atomicWrite(absolutePath, renderDesignRecord(document));
+    await atomicWrite(absolutePath, renderDecisionRecord(document));
     return readRecord(path.resolve(projectRoot), changesRoot, filename);
   });
 }
@@ -330,12 +331,12 @@ export async function updateRecord(
     const current = await showRecord(projectRoot, explorationId);
     const payload = applyRecordPatch(current.document.payload, patch);
     assertRecordStructure(payload.structure, context.model);
-    const document: DesignRecordDocument = {
+    const document: DecisionRecordDocument = {
       metadata: { ...current.document.metadata, semanticModelFingerprint: context.semanticModelFingerprint },
       payload,
       baseline: captureRelevantBaseline(context.model, payload, current.document.baseline),
     };
-    await atomicWrite(current.absolutePath, renderDesignRecord(document));
+    await atomicWrite(current.absolutePath, renderDecisionRecord(document));
     return {
       record: await showRecord(projectRoot, explorationId),
       diff: diffRecordPayloads(current.document.payload, payload),
@@ -381,7 +382,7 @@ export async function bindRecord(projectRoot: string, filename: string, change: 
     if (bound === change) return;
     if (bound) workspaceError('RECORD_ALREADY_BOUND', `${filename} is already bound to ${bound}`);
     const content = insertRecordBinding(record.bytes.toString('utf8'), change);
-    if (parseDesignRecord(content).metadata.change !== change) workspaceError('RECORD_ENCODING_INVALID', `Cannot set binding for ${filename}`);
+    if (parseDecisionRecord(content).metadata.change !== change) workspaceError('RECORD_ENCODING_INVALID', `Cannot set binding for ${filename}`);
     await atomicWrite(record.absolutePath, content);
   });
 }

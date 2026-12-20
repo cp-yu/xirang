@@ -8,7 +8,7 @@ import { QUALITY_FILE, QualityEngineError, loadQualityRecord, readQualityRecord,
 import { removeTempDir } from '../../helpers/quality-fixture.js';
 import { recordBaseline } from '../../../src/core/quality/baseline.js';
 
-import { renderDesignRecord } from '../../../src/core/record/document.js';
+import { renderDecisionRecord } from '../../../src/core/record/document.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -100,8 +100,8 @@ describe('quality single-file protocol', () => {
 
   const git = async (...args: string[]) => (await execFileAsync('git', args, { cwd: root })).stdout.trim();
   function boundRecord(change: string | undefined, content: string) {
-    return renderDesignRecord({
-      metadata: { entity: 'confirmed-design-record', semanticModelFingerprint: 'f'.repeat(64), ...(change ? { change } : {}) },
+    return renderDecisionRecord({
+      metadata: { entity: 'decision-record', semanticModelFingerprint: 'f'.repeat(64), ...(change ? { change } : {}) },
       payload: { schemaVersion: 4, context: 'change', relatedIdentities: [], entries: [{ identity: 'ruling', nature: 'normative', decision: 'accepted', content }],
         structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] } },
       baseline: { modelState: 'present', objects: {} },

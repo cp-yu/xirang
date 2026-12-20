@@ -12,7 +12,7 @@ import { initializeCandidate } from '../../src/core/candidate/workspace.js';
 import { validateCandidate } from '../../src/core/candidate/validator.js';
 import { promoteCandidate } from '../../src/core/candidate/promotion.js';
 import { readRecordSemanticContext } from '../../src/core/record/validator.js';
-import { parseDesignRecord, recordTemplate } from '../../src/core/record/document.js';
+import { parseDecisionRecord, recordTemplate } from '../../src/core/record/document.js';
 import { bindRecord, createRecord, listBoundRecords, readRecordForRepair, repairRecord } from '../../src/core/record/workspace.js';
 import { loadHooks } from '../../src/core/hooks/load.js';
 
@@ -460,7 +460,7 @@ describe('Record and current Semantic Model workflows', () => {
     const file = path.join(root, '.xirang', 'records', filename);
     await fs.mkdir(path.dirname(file));
     const legacy = [
-      '---', 'entity: confirmed-design-record', `semanticModelFingerprint: ${context.semanticModelFingerprint}`, '---',
+      '---', 'entity: decision-record', `semanticModelFingerprint: ${context.semanticModelFingerprint}`, '---',
       'schemaVersion: 4', 'context: change', 'structure:', '  elementKinds:', '    - identity: capability',
       '      contract: required', '      contractFormat: business-specification',
       '<!-- XIRANG:SEMANTIC_MODEL_BASELINE', 'modelState: present', 'objects:', '  element-kind:capability:',
@@ -482,8 +482,8 @@ describe('Record and current Semantic Model workflows', () => {
       { identity: 'capability', contract: 'required', contractFormat: 'business-specification' },
     ]);
     // The rebase keeps the historical Kind object exactly and adds only the change evidence the legacy baseline lacked.
-    const rebased = parseDesignRecord(await fs.readFile(file)).baseline;
-    const original = parseDesignRecord(legacy).baseline;
+    const rebased = parseDecisionRecord(await fs.readFile(file)).baseline;
+    const original = parseDecisionRecord(legacy).baseline;
     expect(original.reached).toBeUndefined();
     expect({ modelState: rebased.modelState, objects: rebased.objects }).toEqual(original);
     await run(root, ['check', 'compat', '--json']);

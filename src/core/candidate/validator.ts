@@ -4,7 +4,7 @@ import { modelRepairTemplate } from '../model/repair.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { readFileYaml } from '../model/frontmatter.js';
-import { parseDesignRecord, RecordDocumentError } from '../record/document.js';
+import { parseDecisionRecord, RecordDocumentError } from '../record/document.js';
 import { recordTargetIssues } from '../record/structure.js';
 import { assertContainedPath, assertRegularDirectories, RECORDS_DIRECTORY, validateRecordFilename } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
@@ -307,7 +307,7 @@ function validateRecordProvenance(files: CandidateSnapshotFile[], model: Semanti
   const source = files.find(file => isRecordSource(file.path));
   if (!source) return;
   try {
-    const { payload } = parseDesignRecord(source.bytes, source.path);
+    const { payload } = parseDecisionRecord(source.bytes, source.path);
     if (payload.context !== 'build') throw new Error('Candidate provenance requires a Build Decision Record.');
     for (const issue of recordTargetIssues(payload.structure, model)) {
       diagnostics.push(diagnostic('CANDIDATE_RECORD_STRUCTURE_INVALID', source.path, issue));

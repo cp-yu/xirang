@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureRelevantBaseline, classifyBaselineDrift } from '../../../src/core/record/baseline.js';
-import type { DesignRecordPayload } from '../../../src/core/record/types.js';
+import type { DecisionRecordPayload } from '../../../src/core/record/types.js';
 import type { SemanticModel } from '../../../src/core/model/types.js';
 
 function model(): SemanticModel {
@@ -25,7 +25,7 @@ function model(): SemanticModel {
   };
 }
 
-const payload: DesignRecordPayload = {
+const payload: DecisionRecordPayload = {
   schemaVersion: 4, context: 'change', relatedIdentities: ['a'],
   entries: [{ identity: 'limit', nature: 'normative', decision: 'accepted' as const, content: '最多 5 本，闭馆日顺延。' }],
   structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] },
@@ -73,7 +73,7 @@ describe('关联上下文基准', () => {
   });
 
   it('结构部分引用的对象进入范围，其相关变化报告为 relevant', () => {
-    const structural: DesignRecordPayload = { ...payload, relatedIdentities: [], structure: {
+    const structural: DecisionRecordPayload = { ...payload, relatedIdentities: [], structure: {
       ...payload.structure,
       elements: [{ identity: 'b', parent: 'domain' }],
       relationships: [{ source: 'a', kind: 'uses', target: 'b', removed: true }],
@@ -92,7 +92,7 @@ describe('关联上下文基准', () => {
   });
 
   it('uses the entity type of explicit Structure references without matching namesakes', () => {
-    const structural: DesignRecordPayload = { ...payload, relatedIdentities: [], structure: {
+    const structural: DecisionRecordPayload = { ...payload, relatedIdentities: [], structure: {
       ...payload.structure, elementKinds: [{ identity: 'new-kind', parents: ['domain'] }],
     } };
     const initial = model();

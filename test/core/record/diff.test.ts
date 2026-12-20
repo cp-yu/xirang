@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { diffRecordPayloads } from '../../../src/core/record/workspace.js';
-import type { DesignRecordPayload, RecordEntry } from '../../../src/core/record/types.js';
+import type { DecisionRecordPayload, RecordEntry } from '../../../src/core/record/types.js';
 
 const entry = (identity: string, content = identity): RecordEntry => ({ identity, nature: 'normative', decision: 'accepted' as const, content });
-const payload = (entries: RecordEntry[]): DesignRecordPayload => ({
+const payload = (entries: RecordEntry[]): DecisionRecordPayload => ({
   schemaVersion: 4, context: 'change', relatedIdentities: [], entries,
   structure: { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] },
 });

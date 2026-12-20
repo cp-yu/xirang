@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRecordPayload, parseDesignRecord, renderDesignRecord } from '../../../src/core/record/document.js';
-import type { DesignRecordDocument, DesignRecordPayload } from '../../../src/core/record/types.js';
+import { normalizeRecordPayload, parseDecisionRecord, parseRecordRouting, renderDecisionRecord } from '../../../src/core/record/document.js';
+import type { DecisionRecordDocument, DecisionRecordPayload } from '../../../src/core/record/types.js';
 
 const emptyStructure = { elements: [], relationships: [], elementKinds: [], relationshipKinds: [] };
-const payload: DesignRecordPayload = {
+const payload: DecisionRecordPayload = {
   schemaVersion: 4, context: 'build', relatedIdentities: [],
   entries: [
     { identity: 'loan-limit', nature: 'normative', decision: 'accepted' as const, content: '最多借阅 5 本；闭馆日顺延。\n当前画像为 A、C 时，事件 ABC、ACD 可以入选；事件 AB 不行（缺少 C）。' },
@@ -23,16 +23,16 @@ const payload: DesignRecordPayload = {
     relationshipKinds: [{ identity: 'depends-on', sourceKinds: ['module'] }],
   },
 };
-const document: DesignRecordDocument = {
-  metadata: { entity: 'confirmed-design-record', explorationId: '20260729T120000Z-a1b2c3d4', slug: 'library', semanticModelFingerprint: 'f'.repeat(64) },
+const document: DecisionRecordDocument = {
+  metadata: { entity: 'decision-record', explorationId: '20260729T120000Z-a1b2c3d4', slug: 'library', semanticModelFingerprint: 'f'.repeat(64) },
   payload, baseline: { modelState: 'absent', objects: {} },
 };
 
-describe('已确认设计记录', () => {
+describe('Decision Record 文档', () => {
   it.each([true, false])('omits unrelated payload when the baseline block is missing (structure %s)', structure => {
-    const source = renderDesignRecord(document).split(structure ? '<!-- XIRANG:' : 'structure:')[0];
+    const source = renderDecisionRecord(document).split(structure ? '<!-- XIRANG:' : 'structure:')[0];
     let failure;
-    try { parseDesignRecord(source, 'design.md'); } catch (error) { failure = error; }
+    try { parseDecisionRecord(source, 'design.md'); } catch (error) { failure = error; }
     expect(failure).toMatchObject({
       message: 'design.md: Missing Semantic Model baseline block',
       repair: { templatePath: expect.stringContaining('record.md') },
@@ -42,15 +42,32 @@ describe('已确认设计记录', () => {
 
   it('以条目与结构两部分往返，保留顺序、多行内容与部分字段声明', () => {
     expect(normalizeRecordPayload(payload)).toEqual(payload);
-    expect(parseDesignRecord(renderDesignRecord(document))).toEqual(document);
+    expect(parseDecisionRecord(renderDecisionRecord(document))).toEqual(document);
+  });
+
+  it('rejects the retired entity in full and routing-only reads', () => {
+    const current = renderDecisionRecord(document);
+    expect(current).toContain('entity: decision-record');
+    const oldFormat = current.replace('entity: decision-record', 'entity: confirmed-design-record');
+    for (const read of [
+      () => parseDecisionRecord(oldFormat, 'old.md'),
+      () => parseRecordRouting(Buffer.from(oldFormat), 'old.md'),
+    ]) {
+      let failure;
+      try { read(); } catch (error) { failure = error; }
+      expect(failure).toMatchObject({
+        code: 'RECORD_METADATA_INVALID',
+        repair: { templatePath: expect.stringContaining('record.md') },
+      });
+    }
   });
 
   it('limits stored Kind compatibility to the retired field, not new input or arbitrary keys', () => {
-    const source = renderDesignRecord(document).replace('contract: required', 'contract: required\n      contractFormat: business-specification');
-    const legacy = parseDesignRecord(source);
-    expect(parseDesignRecord(renderDesignRecord(legacy))).toEqual(legacy);
+    const source = renderDecisionRecord(document).replace('contract: required', 'contract: required\n      contractFormat: business-specification');
+    const legacy = parseDecisionRecord(source);
+    expect(parseDecisionRecord(renderDecisionRecord(legacy))).toEqual(legacy);
     expect(() => normalizeRecordPayload(legacy.payload)).toThrow(/contractFormat/);
-    expect(() => parseDesignRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: `format`/);
+    expect(() => parseDecisionRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: `format`/);
   });
 
   it('只有条目或只有结构都可表达确认内容，缺省部分规范化为空', () => {
@@ -94,7 +111,7 @@ describe('已确认设计记录', () => {
     ]) {
       expect(() => normalizeRecordPayload(value)).toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
     }
-    expect(() => parseDesignRecord('---\nentity: change-structural-definition\n---\nelements: []\n'))
+    expect(() => parseDecisionRecord('---\nentity: change-structural-definition\n---\nelements: []\n'))
       .toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
   });
 
@@ -104,8 +121,8 @@ describe('已确认设计记录', () => {
       { ...document.metadata, slug: '../outside' },
       { ...document.metadata, semanticModelFingerprint: 'invalid' },
       { ...document.metadata, unknown: true },
-    ]) expect(() => renderDesignRecord({ ...document, metadata })).toThrow();
-    expect(() => renderDesignRecord({ ...document, baseline: { modelState: 'missing', objects: {} } } as never)).toThrow();
-    expect(() => renderDesignRecord({ ...document, baseline: { modelState: 'absent', objects: { root: {} } } })).toThrow();
+    ]) expect(() => renderDecisionRecord({ ...document, metadata })).toThrow();
+    expect(() => renderDecisionRecord({ ...document, baseline: { modelState: 'missing', objects: {} } } as never)).toThrow();
+    expect(() => renderDecisionRecord({ ...document, baseline: { modelState: 'absent', objects: { root: {} } } })).toThrow();
   });
 });

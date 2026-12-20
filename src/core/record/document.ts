@@ -7,10 +7,10 @@ import { artifactRepair, invalidUtf8Line } from '../artifact-repair.js';
 import { frontmatterDelimiters, normalizeLineEndings, readYamlDocument, renderScalar, splitFrontmatter } from '../model/frontmatter.js';
 import { atRecordField, RecordDocumentError, recordFormatError } from './diagnostics.js';
 import { validateExplorationId, validateRecordSlug } from './paths.js';
-import type { DesignRecordDocument, DesignRecordMetadata, DesignRecordPayload, RecordEntry, RecordPatch, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
+import type { DecisionRecordDocument, DecisionRecordMetadata, DecisionRecordPayload, RecordEntry, RecordPatch, RecordStructure, RelevantSemanticModelBaseline } from './types.js';
+import { DECISION_RECORD_ENTITY } from './types.js';
 
 const RECORD_SCHEMA_VERSION = 4;
-const RECORD_ENTITY = 'confirmed-design-record';
 const BASELINE_OPEN = '<!-- XIRANG:SEMANTIC_MODEL_BASELINE';
 const BASELINE_CLOSE = '-->';
 const IDENTITY = /^[A-Za-z0-9._-]+$/;
@@ -144,7 +144,7 @@ export function normalizeRecordEntry(raw: unknown): RecordEntry {
   };
 }
 
-export function normalizeRecordPayload(value: unknown, source: PayloadSource = 'input'): DesignRecordPayload {
+export function normalizeRecordPayload(value: unknown, source: PayloadSource = 'input'): DecisionRecordPayload {
   const data = record(value, 'payload');
   if (data.schemaVersion !== RECORD_SCHEMA_VERSION) fail('RECORD_VERSION_UNSUPPORTED', `Unsupported Decision Record format; only \`schemaVersion\` ${cliLiteral(String(RECORD_SCHEMA_VERSION))} is supported.`, 'schemaVersion');
   exactKeys(data, ['schemaVersion', 'context', 'relatedIdentities', 'entries', 'structure'], 'payload');
@@ -159,10 +159,10 @@ export function normalizeRecordPayload(value: unknown, source: PayloadSource = '
   return { schemaVersion: RECORD_SCHEMA_VERSION, context: data.context, relatedIdentities, entries, structure };
 }
 
-export function parseRecordMetadata(data: Record<string, unknown>): DesignRecordMetadata {
+export function parseRecordMetadata(data: Record<string, unknown>): DecisionRecordMetadata {
   if (data.entity === 'change-structural-definition') fail('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records are unsupported; explicit user handling is required', 'entity');
   exactKeys(data, ['entity', 'explorationId', 'slug', 'change', 'semanticModelFingerprint'], 'metadata');
-  if (data.entity !== RECORD_ENTITY) fail('RECORD_METADATA_INVALID', `Field \`entity\` must be ${cliLiteral(RECORD_ENTITY)}.`, 'entity');
+  if (data.entity !== DECISION_RECORD_ENTITY) fail('RECORD_METADATA_INVALID', `Field \`entity\` must be ${cliLiteral(DECISION_RECORD_ENTITY)}.`, 'entity');
   for (const [key, validate] of [['explorationId', validateExplorationId], ['slug', validateRecordSlug]] as const) {
     if (data[key] === undefined) continue;
     try { validate(String(data[key])); }
@@ -170,7 +170,7 @@ export function parseRecordMetadata(data: Record<string, unknown>): DesignRecord
   }
   if (typeof data.semanticModelFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(data.semanticModelFingerprint)) fail('RECORD_METADATA_INVALID', 'Field `semanticModelFingerprint` must be a SHA-256 digest.', 'semanticModelFingerprint');
   if (data.change !== undefined && (typeof data.change !== 'string' || data.change === 'archive' || !validateChangeName(data.change).valid)) fail('RECORD_METADATA_INVALID', 'Field `change` must name an active Change.', 'change');
-  return { entity: RECORD_ENTITY, ...(data.change !== undefined ? { change: data.change } : {}), ...(data.explorationId ? { explorationId: String(data.explorationId) } : {}), ...(data.slug ? { slug: String(data.slug) } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
+  return { entity: DECISION_RECORD_ENTITY, ...(data.change !== undefined ? { change: data.change } : {}), ...(data.explorationId ? { explorationId: String(data.explorationId) } : {}), ...(data.slug ? { slug: String(data.slug) } : {}), semanticModelFingerprint: data.semanticModelFingerprint };
 }
 
 function parseBaseline(value: unknown): RelevantSemanticModelBaseline {
@@ -202,8 +202,8 @@ export function recordTemplate(kind: 'create' | 'update' | 'document'): string {
   if (kind === 'update') return stringifyYaml({ entries: { upsert: [entry] } } satisfies RecordPatch);
   const payload = normalizeRecordPayload({ schemaVersion: RECORD_SCHEMA_VERSION, context: 'change', entries: [entry] });
   if (kind === 'create') return stringifyYaml(payload);
-  return renderDesignRecord({
-    metadata: { entity: RECORD_ENTITY, semanticModelFingerprint: '0'.repeat(64) },
+  return renderDecisionRecord({
+    metadata: { entity: DECISION_RECORD_ENTITY, semanticModelFingerprint: '0'.repeat(64) },
     payload, baseline: { modelState: 'absent', objects: {} },
   });
 }
@@ -237,7 +237,7 @@ function readHeader(content: string, location: string) {
   }
 }
 
-export function parseDesignRecord(source: string | Buffer, location = 'Record'): DesignRecordDocument {
+export function parseDecisionRecord(source: string | Buffer, location = 'Record'): DecisionRecordDocument {
   const content = typeof source === 'string' ? source : decodeRecord(source, location);
   const { metadata, body, bodyStartLine } = readHeader(content, location);
   const marker = `\n${BASELINE_OPEN}\n`;
@@ -255,7 +255,7 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
   }
   const payloadYaml = body.slice(0, markerIndex);
   const markerLine = bodyStartLine + payloadYaml.split('\n').length;
-  let payload: DesignRecordPayload;
+  let payload: DecisionRecordPayload;
   try {
     payload = normalizeRecordPayload(yamlValue(readYamlDocument(payloadYaml)), 'stored');
     if (metadata.change && payload.context !== 'change') fail('RECORD_METADATA_INVALID', 'Only Change records can be bound', 'context');
@@ -272,9 +272,9 @@ export function parseDesignRecord(source: string | Buffer, location = 'Record'):
 }
 
 /** Only framing and the schema discriminator may differ. Never infer missing design or history from a candidate. */
-export function assertRecordPreserved(source: string, candidate: DesignRecordDocument): void {
+export function assertRecordPreserved(source: string, candidate: DecisionRecordDocument): void {
   let part = 'metadata and binding';
-  let original: DesignRecordDocument;
+  let original: DecisionRecordDocument;
   try {
     let text = normalizeLineEndings(source).replace(/^\uFEFF?---[ \t]*\n/, '---\n');
     if (!text.startsWith('---\n')) text = `---\n${text}`;
@@ -284,7 +284,7 @@ export function assertRecordPreserved(source: string, candidate: DesignRecordDoc
     if (typeof header.data.entity === 'object' || header.data.entity === 'change-structural-definition') {
       fail('RECORD_METADATA_INVALID', 'Unknown Record entity');
     }
-    header.data.entity = RECORD_ENTITY;
+    header.data.entity = DECISION_RECORD_ENTITY;
     const metadata = parseRecordMetadata(header.data);
     part = 'historical baseline';
     const marker = new RegExp(`^${BASELINE_OPEN}[ \t]*\n`, 'm').exec(header.body);
@@ -309,7 +309,7 @@ const openingDelimiter = /^---(\r\n|\n|\r)/;
 const closingDelimiter = /(?:\r\n|\n|\r)---[ \t]*(?=\r\n|\n|\r|$)/;
 
 /** Read only routing frontmatter, without decoding or validating the Record body. */
-export function parseRecordRouting(bytes: Buffer, location = 'Record'): DesignRecordMetadata {
+export function parseRecordRouting(bytes: Buffer, location = 'Record'): DecisionRecordMetadata {
   // latin1 keeps byte offsets, including around a damaged UTF-8 code unit.
   const raw = bytes.toString('latin1');
   const opening = openingDelimiter.exec(raw);
@@ -346,7 +346,7 @@ export function insertRecordBinding(content: string, change: string): string {
   return fail('RECORD_DOCUMENT_MALFORMED', 'Cannot locate Record metadata mapping');
 }
 
-export function renderDesignRecord(document: DesignRecordDocument): string {
+export function renderDecisionRecord(document: DecisionRecordDocument): string {
   const metadata = parseRecordMetadata(document.metadata as unknown as Record<string, unknown>);
   const payload = normalizeRecordPayload(document.payload, 'stored');
   const baseline = parseBaseline(document.baseline);

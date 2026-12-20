@@ -14,7 +14,7 @@ import {
   showRecord,
   updateRecord,
 } from '../../../src/core/record/workspace.js';
-import type { DesignRecordPayload } from '../../../src/core/record/types.js';
+import type { DecisionRecordPayload } from '../../../src/core/record/types.js';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -27,7 +27,7 @@ async function workspace(): Promise<string> {
   return root;
 }
 
-function payload(identity = 'a'): DesignRecordPayload {
+function payload(identity = 'a'): DecisionRecordPayload {
   return {
     schemaVersion: 4, context: 'build', relatedIdentities: [],
     entries: [{ identity, nature: 'normative', decision: 'accepted' as const, content: `${identity} 的确认内容` }],
@@ -89,7 +89,7 @@ describe('record workspace', () => {
 
   it('rejects empty payloads and duplicate filenames', async () => {
     const root = await workspace();
-    const empty: DesignRecordPayload = { ...payload(), entries: [] };
+    const empty: DecisionRecordPayload = { ...payload(), entries: [] };
     await expect(createRecord(root, 'empty.md', empty, context)).rejects.toMatchObject({ code: 'RECORD_PAYLOAD_EMPTY' });
     const created = await createRecord(root, 'first.md', payload(), context);
     await expect(updateRecord(root, identity, { entries: { remove: ['a'] } }, context)).rejects.toMatchObject({ code: 'RECORD_PAYLOAD_EMPTY' });

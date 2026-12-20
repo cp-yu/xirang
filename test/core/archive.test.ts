@@ -207,16 +207,20 @@ describe('ArchiveCommand', () => {
     expect(await fs.readFile(path.join(parent, archive, 'records', 'record.md'))).toEqual(edited);
   });
 
-  it.each(['default', 'abandon'].flatMap(mode => [['yaml', mode], ['utf8', mode]]))('warns and leaves active an unreadable %s routing header (%s)', async (encoding, mode) => {
+  it.each(['default', 'abandon'].flatMap(mode => [['yaml', mode], ['utf8', mode], ['entity', mode]]))('warns and leaves active an unreadable %s routing header (%s)', async (encoding, mode) => {
     const name = 'archive-damaged-binding';
     const changeDir = await writeSemanticArchiveFixture(name);
     const source = await confirmedArchiveRecord('damaged.md', name);
     const edited = encoding === 'yaml' ? Buffer.from(source.bytes.toString('utf8').replace(`change: ${name}`, 'change: ['))
-      : Buffer.concat([source.bytes.subarray(0, 4), Buffer.from([35, 32, 255, 10]), source.bytes.subarray(4)]);
+      : encoding === 'utf8' ? Buffer.concat([source.bytes.subarray(0, 4), Buffer.from([35, 32, 255, 10]), source.bytes.subarray(4)])
+        : Buffer.from(source.bytes.toString('utf8').replace('entity: decision-record', 'entity: confirmed-design-record'));
     await fs.writeFile(source.absolutePath, edited);
     await expect(listBoundRecords(tempDir, name)).rejects.toThrow('damaged.md');
     await archiveCommand.execute(name, { yes: true, abandon: mode === 'abandon', json: true });
-    expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'RECORD_ENCODING_INVALID', message: expect.stringContaining('damaged.md') }));
+    const warning = vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))
+      .find(item => item.code === 'RECORD_ENCODING_INVALID');
+    expect(warning).toMatchObject({ message: expect.stringContaining('damaged.md'), repair: { templatePath: expect.any(String) } });
+    expect(path.basename(warning.repair.templatePath)).toBe('record.md');
     expect(await fs.readFile(source.absolutePath)).toEqual(edited);
     await expect(fs.stat(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });

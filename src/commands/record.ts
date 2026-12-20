@@ -13,7 +13,7 @@ import { decodeRecord, normalizeRecordPayload, RecordDocumentError } from '../co
 import { compareStructure, relationshipLabel, RecordStructureError, validateRecordStructure } from '../core/record/structure.js';
 import { readRecordSemanticContext } from '../core/record/validator.js';
 import { bindRecord, createRecord, discardRecord, listRecords, readRecordForRepair, repairRecord, renameRecord, showRecord, updateRecord, type RecordSemanticContext } from '../core/record/workspace.js';
-import type { DesignRecordDocument, DesignRecordPayload, RecordEntry, RecordStructureDiagnostic } from '../core/record/types.js';
+import type { DecisionRecordDocument, DecisionRecordPayload, RecordEntry, RecordStructureDiagnostic } from '../core/record/types.js';
 
 type Options = { json?: boolean; from?: string; entry?: string[]; diff?: boolean; reached?: boolean; structure?: boolean; change?: string; digest?: string };
 
@@ -60,7 +60,7 @@ async function withInput<T>(kind: 'create' | 'update', from: string | undefined,
   }
 }
 
-function classifyRecord(document: DesignRecordDocument, context: RecordSemanticContext): BaselineDriftResult {
+function classifyRecord(document: DecisionRecordDocument, context: RecordSemanticContext): BaselineDriftResult {
   return classifyBaselineDrift(document.metadata.semanticModelFingerprint, context.semanticModelFingerprint, document.baseline, context.model, document.payload);
 }
 
@@ -218,7 +218,7 @@ async function validateRecord(filename: string, details: boolean): Promise<Valid
   };
 }
 
-function selectedEntries(filename: string, payload: DesignRecordPayload, requested: string[]) {
+function selectedEntries(filename: string, payload: DecisionRecordPayload, requested: string[]) {
   const selected = [...new Set(requested)];
   const entries = selected.map(identity => {
     const entry = payload.entries.find(item => item.identity === identity);

@@ -3,7 +3,7 @@ import { RECORDS_DIRECTORY } from '../record/paths.js';
 import { XIRANG_DIR_NAME } from '../config.js';
 import type { ArtifactRepair } from '../artifact-repair.js';
 import type { SemanticModel } from '../model/types.js';
-import { parseDesignRecord, RecordDocumentError } from '../record/document.js';
+import { parseDecisionRecord, RecordDocumentError } from '../record/document.js';
 import { recordTargetIssues } from '../record/structure.js';
 import { listBoundRecords } from '../record/workspace.js';
 import type { ValidationIssue } from './types.js';
@@ -23,7 +23,7 @@ export async function validateChangeRecords(projectRoot: string, change: string,
   for (const { filename, bytes } of bound) {
     const path = posix.join(recordsPath, filename);
     try {
-      const { payload } = parseDesignRecord(bytes, path);
+      const { payload } = parseDecisionRecord(bytes, path);
       for (const message of recordTargetIssues(payload.structure, target)) {
         issues.push({ level: 'error', path, code: 'RECORD_STRUCTURE_MISMATCH', message });
       }

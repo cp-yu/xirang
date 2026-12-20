@@ -242,7 +242,7 @@ describe('artifact-workflow CLI commands', () => {
       await fs.mkdir(recordsDir);
       await fs.writeFile(path.join(recordsDir, 'r.md'),
         `---
-entity: confirmed-design-record
+entity: decision-record
 semanticModelFingerprint: ${'a'.repeat(64)}
 change: ${name}
 ---
