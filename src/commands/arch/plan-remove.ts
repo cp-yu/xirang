@@ -3,7 +3,7 @@ import { issueMessage, reportIssue, resultData, setExitCode } from '../../utils/
 import type { Command } from 'commander';
 import { compileChangeDelta } from '../../core/change-compiler.js';
 import { elementReferences } from '../../core/model/element-references.js';
-import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
+import { currentBaselineDiagnostics, readCurrentBaseline } from '../../core/model/current-model.js';
 import type { ElementDeclaration, SemanticModel } from '../../core/model/types.js';
 import type { ChangeDiagnostic } from '../../core/semantic-diff.js';
 import { compareCodePoints } from '../../utils/stable-order.js';
@@ -22,7 +22,7 @@ export interface RemovalDependencies {
 
 export interface RemovalPlan {
   subject: { identity: string; title: string };
-  analysis: { mode: 'formal-only' } | ({ mode: 'against-change'; change: string } & (
+  analysis: { mode: 'current-only' } | ({ mode: 'against-change'; change: string } & (
     { complete: false; reason: string } | { complete?: never; reason?: never }
   ));
   unresolved: RemovalDependencies;
@@ -90,15 +90,15 @@ function dependencies(model: SemanticModel, subject: string): RemovalDependencie
   return { count: descendants.length + relationships.length + references.length, relationships, references, descendants };
 }
 
-function withoutResolved(formal: RemovalDependencies, unresolved: RemovalDependencies): RemovalDependencies {
+function withoutResolved(current: RemovalDependencies, unresolved: RemovalDependencies): RemovalDependencies {
   const still = new Set([
     ...unresolved.descendants.map(dependencyKeys.descendant),
     ...unresolved.relationships.map(dependencyKeys.relationship),
     ...unresolved.references.map(dependencyKeys.reference),
   ]);
-  const descendants = formal.descendants.filter(identity => !still.has(dependencyKeys.descendant(identity)));
-  const relationships = formal.relationships.filter(item => !still.has(dependencyKeys.relationship(item)));
-  const references = formal.references.filter(item => !still.has(dependencyKeys.reference(item)));
+  const descendants = current.descendants.filter(identity => !still.has(dependencyKeys.descendant(identity)));
+  const relationships = current.relationships.filter(item => !still.has(dependencyKeys.relationship(item)));
+  const references = current.references.filter(item => !still.has(dependencyKeys.reference(item)));
   return { count: descendants.length + relationships.length + references.length, relationships, references, descendants };
 }
 
@@ -123,20 +123,20 @@ export async function planRemove(
   change?: string,
 ): Promise<RemovalAnalysis> {
   if (change !== undefined) await requireActiveChange(projectRoot, change);
-  const baseline = await readFormalBaseline(projectRoot);
-  const diagnostics = formalBaselineDiagnostics(baseline).map(issue => ({ ...issue, source: 'formal' as const }));
-  if (diagnostics.some(issue => issue.level === 'ERROR')) {
+  const baseline = await readCurrentBaseline(projectRoot);
+  const diagnostics = currentBaselineDiagnostics(baseline).map(issue => ({ ...issue, source: 'current' as const }));
+  if (diagnostics.some(issue => issue.level === 'error')) {
     throw new ArtifactError(diagnostics.map(issueMessage).join('\n'), diagnostics);
   }
-  const formal = baseline.parsed.model;
+  const current = baseline.parsed.model;
   const compilation = change ? await compileChangeDelta(projectRoot, change, { base: baseline.parsed }) : null;
   const compiled = compilation?.compiled;
   if (compiled && compiled.target === null) {
     throw new ArtifactError(compiled.diagnostics.map(issueMessage).join('\n'), compiled.diagnostics);
   }
-  const target = compiled?.target ?? formal;
+  const target = compiled?.target ?? current;
   const issues = compiled?.diagnostics ?? diagnostics;
-  const models = [target, formal];
+  const models = [target, current];
   try {
     requireElementIdentities(models, [identity]);
   } catch (error) {
@@ -146,7 +146,7 @@ export async function planRemove(
   const subject = findDeclaration(models, identity)!;
 
   const unresolved = dependencies(target, subject.identity);
-  const rejected = compilation?.applicationDiagnostics.filter(issue => issue.level === 'ERROR') ?? [];
+  const rejected = compilation?.applicationDiagnostics.filter(issue => issue.level === 'error') ?? [];
   const partial = rejected.length === 0 ? {} : {
     complete: false as const,
     reason: `Not all Semantic Delta operations were applied (${rejected[0].code}${rejected.length > 1 ? ` and ${rejected.length - 1} more errors` : ''})`,
@@ -154,9 +154,9 @@ export async function planRemove(
   return {
     plan: {
       subject: { identity: subject.identity, title: subject.title },
-      analysis: change ? { mode: 'against-change', change, ...partial } : { mode: 'formal-only' },
+      analysis: change ? { mode: 'against-change', change, ...partial } : { mode: 'current-only' },
       unresolved,
-      handled: change ? withoutResolved(dependencies(formal, subject.identity), unresolved) : null,
+      handled: change ? withoutResolved(dependencies(current, subject.identity), unresolved) : null,
       parent: subject.parent,
     },
     diagnostics: issues,
@@ -181,7 +181,7 @@ function dependencyLines(dependencies: RemovalDependencies, indentation: string)
 
 export function renderRemovalPlan(plan: RemovalPlan): string {
   const { analysis } = plan;
-  const mode = analysis.mode === 'formal-only' ? 'formal-only (no --change)' : `against-change ${analysis.change}`;
+  const mode = analysis.mode === 'current-only' ? 'current-only (no --change)' : `against-change ${analysis.change}`;
   const partial = analysis.mode === 'against-change' && analysis.complete === false
     ? `; complete: false; reason: ${analysis.reason}` : '';
   const lines = [
@@ -199,9 +199,9 @@ export function renderRemovalPlan(plan: RemovalPlan): string {
 export function registerPlanRemoveCommand(arch: Command): void {
   arch
     .command('plan-remove <element-id>')
-    .description('Plan explicit reconciliation required before removing an Element')
-    .option('--change <name>', 'Analyze a selected active change target')
-    .option('--json', 'Output structured JSON')
+    .description('Plan the reconciliation needed before removing an Element.')
+    .option('--change <name>', 'Analyze the Expected Semantic Model of the named active Change.')
+    .option('--json', 'Output as JSON.')
     .action(failureHandled(async (identity: string, options: { change?: string; json?: boolean }) => {
       try {
         const { plan, diagnostics } = await planRemove(process.cwd(), identity, options.change);
@@ -210,10 +210,10 @@ export function registerPlanRemoveCommand(arch: Command): void {
         }
         if (options.json) resultData(plan);
         else console.log(renderRemovalPlan(plan));
-        setExitCode(diagnostics.some(issue => issue.level === 'ERROR') ? 1 : 0);
+        setExitCode(diagnostics.some(issue => issue.level === 'error') ? 1 : 0);
       } catch (error) {
         if (error instanceof ArtifactError || error instanceof RemovalQueryError) {
-          for (const issue of error.issues) reportIssue(issue, options.json, issue.source === 'formal' ? undefined : options.change);
+          for (const issue of error.issues) reportIssue(issue, options.json, issue.source === 'current' ? undefined : options.change);
         }
         if (!(error instanceof ArtifactError)) throw error;
         setExitCode(1);

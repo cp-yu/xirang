@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
@@ -56,7 +57,7 @@ export function elementReferences(model: SemanticModel): ElementReference[] {
 }
 
 export function referenceLocation(section?: string): string {
-  return section === undefined ? 'Definition' : `Section: ${section}`;
+  return section === undefined ? 'Definition' : `Section: ${cliLiteral(section)}`;
 }
 
 export function checkElementReferences(
@@ -68,9 +69,9 @@ export function checkElementReferences(
   for (const { source, target, section } of elementReferences(model)) {
     if (identities.has(target) || omitted('element-declaration', target)) continue;
     const issue: ModelDiagnostic = {
-      level: 'ERROR', code: 'UNRESOLVED_ELEMENT_REFERENCE', path: '',
+      level: 'error', code: 'ELEMENT_REFERENCE_UNKNOWN', path: '',
       entity: 'element-declaration', identity: source,
-      message: `Element ${identityLabel(source)} (${referenceLocation(section)}) references missing Element ${target}.`,
+      message: `Element ${identityLabel(source)} (${referenceLocation(section)}) references unknown Element ${cliLiteral(target)}.`,
     };
     if (section === undefined) atSource(issue, 'definition');
     else {

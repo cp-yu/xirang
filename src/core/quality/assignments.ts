@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -17,7 +18,10 @@ export async function viaExchange<T>(action: () => Promise<T>): Promise<T> {
   try { return await action(); }
   catch (cause) {
     if (cause instanceof SyntaxError) fail('EXCHANGE_UNUSABLE', 'Cannot parse the Exchange checkout isolation record.');
-    if (cause instanceof Error && cause.constructor === Error && !('code' in cause)) fail('EXCHANGE_UNUSABLE', cause.message);
+    if (cause instanceof Error && cause.constructor === Error && !('code' in cause)) {
+      const { message, suggestion } = cause as Error & { suggestion?: string };
+      throw new QualityEngineError('EXCHANGE_UNUSABLE', message, [{ code: 'EXCHANGE_UNUSABLE', message, suggestion }]);
+    }
     throw cause;
   }
 }
@@ -34,14 +38,14 @@ export async function requireChangeInstanceId(changeDir: string, change: string)
     }
     throw cause;
   });
-  if (!id) fail('CHANGE_IDENTITY_MISSING', `Missing Change instance identity: ${change}.`);
+  if (!id) fail('CHANGE_IDENTITY_MISSING', `Change ${cliLiteral(change)} has no instance identity.`);
   return id;
 }
 
 export async function activeRecord(root: string, change: string) {
   const dir = changeRoot(root, change);
   assertChangeDirectory(dir);
-  if (!(await statIfPresent(dir))?.isDirectory()) fail('UNKNOWN_CHANGE', `Missing active Change: ${dir}`);
+  if (!(await statIfPresent(dir))?.isDirectory()) fail('CHANGE_UNKNOWN', `There is no active Change ${cliLiteral(change)} at ${cliLiteral(dir)}.`);
   const record = await readQualityRecord(dir);
   return { record, baseline: requireBaseline(record) };
 }
@@ -59,7 +63,7 @@ export async function assignmentIds(directory: string) {
 export async function readContext(projectRoot: string, change: string, assignmentId: number, role: Role, checkout?: string) {
   const root = await viaExchange(() => exchangeRoot(projectRoot));
   const directory = root && await viaExchange(() => exchangeDirectory(root, change, { checkout }));
-  if (!directory) fail('EXCHANGE_MISSING', `No Exchange for ${change} at ${projectRoot}.`);
+  if (!directory) fail('EXCHANGE_MISSING', `There is no Agent Exchange for Change ${cliLiteral(change)} at ${cliLiteral(projectRoot)}.`);
   const entry = await readContextAt(directory, projectRoot, change, assignmentId, role);
   // On a by-id lookup only the context identifies the implementation checkout.
   const impl = entry.context.baseline.checkoutRoot;
@@ -72,14 +76,14 @@ export async function readContext(projectRoot: string, change: string, assignmen
 export async function readContextAt(directory: string, projectRoot: string, change: string, assignmentId: number, role?: Role) {
   const paths = assignmentPaths(directory, assignmentId);
   if (!(await statIfPresent(paths.location))?.isDirectory()) {
-    fail('ASSIGNMENT_NOT_FOUND', `Missing assignment ${assignmentId}.`, paths.contextPath);
+    fail('ASSIGNMENT_UNKNOWN', `Assignment ${cliLiteral(String(assignmentId))} does not exist.`, paths.contextPath);
   }
   const raw = await readJson(paths.contextPath).catch((cause: unknown) => {
     if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
-      fail('ASSIGNMENT_NOT_FOUND', `No context has been published for assignment ${assignmentId}.`, paths.contextPath);
+      fail('ASSIGNMENT_UNKNOWN', `Assignment ${cliLiteral(String(assignmentId))} has no published context.`, paths.contextPath);
     }
-    if (cause instanceof QualityEngineError && ['INVALID_INPUT', 'ASSIGNMENT_FILE_INVALID'].includes(cause.code)) {
-      fail('ASSIGNMENT_CONTEXT_INVALID', `Invalid assignment context: ${cause.message}`, paths.contextPath);
+    if (cause instanceof QualityEngineError && ['INPUT_INVALID', 'ASSIGNMENT_FILE_INVALID'].includes(cause.code)) {
+      fail('ASSIGNMENT_CONTEXT_INVALID', `Cannot read the assignment context at ${cliLiteral(paths.contextPath)} (${cliLiteral(cause.message)}).`, paths.contextPath);
     }
     throw cause;
   });
@@ -89,7 +93,7 @@ export async function readContextAt(directory: string, projectRoot: string, chan
   if (context.change !== change || context.assignmentId !== assignmentId || (role && context.role !== role)
     || path.relative(context.projectRoot, projectRoot)
     || await viaExchange(() => exchangeOwnerId(directory)) !== context.changeInstanceId) {
-    fail('ASSIGNMENT_CONTEXT_MISMATCH', `Assignment context mismatch: ${paths.contextPath}`);
+    fail('ASSIGNMENT_CONTEXT_MISMATCH', `The assignment context at ${cliLiteral(paths.contextPath)} does not match the Change, assignment, role or Agent Exchange.`);
   }
   return { context, ...paths };
 }
@@ -110,7 +114,7 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
   const history = deliveries(record);
   const related = refs.map(id => {
     const entry = history.find(item => item.context.assignmentId === id);
-    if (!entry) fail('REVIEW_REFERENCE_UNKNOWN', `Unknown opinion reference ${id} in ${change}.`);
+    if (!entry) fail('REVIEW_REFERENCE_UNKNOWN', `Unknown opinion reference ${cliLiteral(String(id))} in Change ${cliLiteral(change)}.`);
     return entry;
   });
   if (assignment.reviewKind === 'full' && assignment.scope === 'overall'
@@ -120,14 +124,14 @@ async function checkReview(context: PendingReview, record: QualityRecord) {
   if (assignment.evidence?.length) {
     const root = await viaExchange(() => exchangeRoot(projectRoot));
     const directory = root && await viaExchange(() => exchangeDirectory(root, change, { checkout: context.baseline.checkoutRoot, changeInstanceId: context.changeInstanceId }));
-    if (!directory) fail('EXCHANGE_MISSING', `Missing Exchange for evidence: ${change}.`);
+    if (!directory) fail('EXCHANGE_MISSING', `There is no Agent Exchange for the evidence of Change ${cliLiteral(change)}.`);
     for (const item of assignment.evidence) {
       const file = path.resolve(directory, item.path);
       const stat = await statIfPresent(file);
       if (!pathIsWithin(directory, file) || !stat?.isFile() || !pathIsWithin(directory, await fs.realpath(file))) {
-        fail('EVIDENCE_INVALID', `Expected an evidence file inside ${directory}: ${item.path}`);
+        fail('EVIDENCE_INVALID', `Evidence path ${cliLiteral(item.path)} is not a file inside ${cliLiteral(directory)}.`);
       }
-      if (await resolveCommit(checkoutRoot, item.commit) !== item.commit) fail('EVIDENCE_INVALID', `Invalid evidence commit: ${item.commit}`);
+      if (await resolveCommit(checkoutRoot, item.commit) !== item.commit) fail('EVIDENCE_INVALID', `Invalid evidence commit ${cliLiteral(item.commit)}.`);
     }
   }
   return related;
@@ -144,10 +148,10 @@ export async function verify(context: PendingAssignment, record: QualityRecord, 
   if (implementationInstanceId !== context.changeInstanceId) fail('CHANGE_IDENTITY_MISMATCH', 'Implementation Change identity mismatch.');
   await checkImplementation(impl, baseline);
   const original = await viaExchange(() => originalProjectRoot(impl, changeRoot(impl, change)));
-  if (path.relative(original, projectRoot)) fail('ORIGINAL_ROOT_MISMATCH', `Expected original project root: ${original}`);
+  if (path.relative(original, projectRoot)) fail('ASSIGNMENT_ORIGINAL_ROOT_MISMATCH', `Original project root directory ${cliLiteral(projectRoot)} does not match ${cliLiteral(original)}.`);
   const early = context.role === 'review' && context.assignment.reviewKind === 'early-partial';
   const separate = !!path.relative(impl, checkoutRoot);
-  if (early !== separate) fail('CHECKOUT_KIND_MISMATCH', 'Only early partial Review requires an independent detached HEAD.');
+  if (early !== separate) fail('CHECKOUT_KIND_MISMATCH', 'Only `early-partial` Review requires an independent detached checkout.');
   if (early) {
     if (path.relative(await viaExchange(() => repositoryDirectory(impl)), await viaExchange(() => repositoryDirectory(checkoutRoot)))
       || (await checkoutIdentity(checkoutRoot)).branchName) fail('CHECKOUT_KIND_MISMATCH', 'Expected a detached checkout of the same repository.');
@@ -160,14 +164,14 @@ export async function verify(context: PendingAssignment, record: QualityRecord, 
   const improving = context.role === 'opt' && !context.assignment.readOnly;
   if (improving && operation !== 'start') await requireAncestor(checkoutRoot, commit, head);
   else if (head !== commit) {
-    const message = `HEAD changed: expected ${commit}, found ${head}.`;
-    throw new QualityEngineError('HEAD_CHANGED', message, [{ code: 'HEAD_CHANGED', message, expected: commit, actual: head }]);
+    const message = `Checkout at ${cliLiteral(head)} does not match the assigned commit ${cliLiteral(commit)}.`;
+    throw new QualityEngineError('CHECKOUT_HEAD_CHANGED', message, [{ code: 'CHECKOUT_HEAD_CHANGED', message, expected: commit, actual: head }]);
   }
   const quality = path.relative(impl, path.join(changeRoot(impl, change), QUALITY_FILE)).split(path.sep).join('/');
   const dirty = await dirtyPaths(checkoutRoot, operation === 'import' && !early ? quality + '.lock' : undefined);
   const outside = dirty.filter(file => early || file !== quality);
   if (outside.length && !(improving && operation === 'resume')) {
-    throw new QualityEngineError('CHECKOUT_DIRTY', 'Checkout has uncommitted paths: ' + JSON.stringify(outside),
+    throw new QualityEngineError('CHECKOUT_DIRTY', `Checkout has uncommitted paths: ${outside.map(cliLiteral).join(', ')}.`,
       outside.map(name => ({ code: 'CHECKOUT_DIRTY', path: name, message: 'Uncommitted path.' })));
   }
   const related = context.role === 'review' ? await checkReview(context, record)
@@ -216,7 +220,7 @@ export async function openAssignment(projectRoot: string, change: string, id: nu
   const { context } = entry;
   const { record } = await activeRecord(context.baseline.checkoutRoot, change);
   if (resume && (await statIfPresent(entry.deliveryPath) || deliveries(record).some(d => d.context.assignmentId === id))) {
-    fail('ASSIGNMENT_ALREADY_DELIVERED', `Assignment ${id} has already been delivered or imported.`);
+    fail('ASSIGNMENT_ALREADY_DELIVERED', `Assignment ${cliLiteral(String(id))} has already been delivered or imported.`);
   }
   const { head, dirty, related } = await verify(context, record, resume ? 'resume' : 'start');
   return { ...entry, related, head, dirty };

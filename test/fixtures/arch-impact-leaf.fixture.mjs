@@ -13,7 +13,7 @@ function elementUnit(identity, kind, parent) {
 
 async function writeLeafModel(root) {
   const modelRoot = path.join(root, '.xirang', 'model');
-  await Promise.all(['metamodel', 'elements', 'relationships', 'views'].map(partition =>
+  await Promise.all(['metamodel', 'elements', 'relationships'].map(partition =>
     fs.mkdir(path.join(modelRoot, partition), { recursive: true })));
   await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
   await fs.writeFile(path.join(modelRoot, 'metamodel', 'project.md'),

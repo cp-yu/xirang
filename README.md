@@ -9,7 +9,7 @@
 
 # Xirang
 
-Xirang is a human-intent programming framework for agent-driven software development. Versioned LikeC4 graph modules and element-owned Markdown contract modules form one Xirang Semantic Model. Agents read these persisted files directly and translate authorized human intent into code.
+Xirang is a human-intent programming framework for agent-driven software development. Versioned Metamodel Kinds, Elements with their Contracts, and Relationships form one Semantic Model. Agents read these persisted files directly and translate authorized human intent into code.
 
 ## Core Model
 
@@ -18,8 +18,7 @@ Xirang is a human-intent programming framework for agent-driven software develop
 ├── model/
 │   ├── metamodel/        # Element Kinds and Relationship Kinds
 │   ├── elements/         # Element Declarations and Contracts
-│   ├── relationships/    # Relationships between Elements
-│   └── views/            # Authored Views
+│   └── relationships/    # Relationships between Elements
 ├── changes/              # Change Plans and Semantic Deltas
 ├── references/           # Managed workflow references
 └── config.yaml           # Project configuration
@@ -32,19 +31,15 @@ Every Element has a stable `identity` and a Kind declared in the Metamodel. An E
 - Node.js 22.22.3 or newer
 - pnpm 9 or newer
 
-Xirang currently runs from source. The project does not publish an npm package or download the LikeC4 runtime during installation.
+Xirang currently runs from source. The project does not publish an npm package.
 
 ```bash
 git clone https://github.com/cp-yu/xirang.git
 cd xirang
 pnpm install --frozen-lockfile
-pnpm run likec4:install
-pnpm run likec4:build
 pnpm build
 node bin/xirang.js --help
 ```
-
-The vendored LikeC4 `v1.59.0` subtree is the only browser engine used by the CLI.
 
 ## Start A Project
 
@@ -66,17 +61,6 @@ Then use the managed workflow skills installed for your agent:
 
 Tool-specific invocation syntax is documented in [Supported Tools](docs/supported-tools.md).
 
-## Browse The Semantic Model
-
-From a project or any nested directory:
-
-```bash
-xirang view
-xirang view --port 5173
-```
-
-`xirang view` discovers the nearest `.xirang/`, starts the embedded LikeC4 viewer, and renders the Semantic Model — Metamodel Kinds, Elements and their Contracts, Relationships, and Authored Views — across abstraction levels, together with change-derived diffs for active Changes.
-
 ## Common CLI Commands
 
 ```bash
@@ -87,8 +71,6 @@ xirang arch outline --format json
 xirang arch impact <element-id> --depth 2 --json
 xirang arch query <element-id> --contract --json
 xirang arch check
-xirang arch export --format svg --output docs/architecture
-xirang view --port 5173
 ```
 
 There is no legacy CLI alias, previous-workspace fallback, runtime grammar fallback, migration command family, or secondary architecture preview command. External or legacy material can only be used as user-approved Project Build evidence or as an explicit Candidate starting point.
@@ -101,7 +83,7 @@ AI:  Created .xirang/changes/add-dark-mode/
      - proposal.md
      - design.md
      - tasks.md
-     - elements/, metamodel/, relationships/, views/ delta units
+     - elements/, metamodel/, relationships/ delta units
 
 You: Implement add-dark-mode.
 AI:  Implemented each behavior through RED -> GREEN -> REFACTOR
@@ -118,7 +100,7 @@ AI:  Verified and synced the semantic deltas, then moved the change to
 - [Workflows](docs/workflows.md)
 - [Workflow Skills](docs/commands.md)
 - [CLI Reference](docs/cli.md)
-- [LikeC4 Architecture](docs/architecture-integration.md)
+- [Semantic Model and Semantic Delta format](xirang-contract.md)
 - [Supported Tools](docs/supported-tools.md)
 - [Concepts](docs/concepts.md)
 - [Customization](docs/customization.md)
@@ -127,18 +109,10 @@ AI:  Verified and synced the semantic deltas, then moved the change to
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm run likec4:install
 pnpm lint
 pnpm build
 pnpm test
-pnpm run likec4:typecheck
-pnpm run likec4:test
-pnpm run likec4:build
-pnpm run test:e2e:install
-pnpm run test:e2e
 ```
-
-Root and `likec4/` are independent pnpm workspaces. Root scripts use `pnpm --dir likec4` to orchestrate the vendored engine explicitly.
 
 ### Root tests
 
@@ -146,22 +120,21 @@ Root and `likec4/` are independent pnpm workspaces. Root scripts use `pnpm --dir
 without Neovim. Worker limits default to available CPUs capped at 8 and 4;
 set `VITEST_MAX_WORKERS` to a positive integer to override both. When a selection
 uses the built CLI or repair templates, it first compiles and type-checks the core
-and prepares templates once. This does not build the vendored engine.
+and prepares templates once.
 
 Use `pnpm test:group` with one or more of `semantic-model`, `change-lifecycle`,
-`project-tooling`, `architecture-view`, `agent-work-surface`, `cli-and-utilities`.
+`project-tooling`, `architecture`, `agent-work-surface`, `cli-and-utilities`.
 Use `--` after group names for Vitest file filters. For example:
 
 ```bash
 pnpm test:group semantic-model change-lifecycle
 pnpm test:group project-tooling -- setup -t 'tools'
-pnpm test test/core/view.test.ts
 pnpm test:nvim  # requires Neovim; exercises a real headless :write
 ```
 
 Register new root test files in `scripts/test-suite.mjs` with one group and tier;
 include built-artifact consumers in the preparation list. Direct `pnpm exec vitest run`,
-`test:watch`, `test:ui`, `test:coverage` and `test:likec4` remain separate workflows.
+`test:watch`, `test:ui`, and `test:coverage` remain separate workflows.
 
 ## License
 

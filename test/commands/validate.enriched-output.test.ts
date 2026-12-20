@@ -27,7 +27,7 @@ describe('check command enriched human output', () => {
     const result = await runCLI(['check', '--change', changeId], { cwd: testDir });
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('EMPTY_CHANGE');
+    expect(result.stderr).toContain('CHANGE_EMPTY');
     expect(result.stderr).not.toContain('Next steps:');
     expect(result.stderr).not.toContain('specs/');
   });

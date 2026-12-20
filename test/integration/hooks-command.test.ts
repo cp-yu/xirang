@@ -137,7 +137,7 @@ it('identifies the invalid point in another hook declaration without delivering 
 it('preserves JSON mode when --read is missing its point', async () => {
   await configure([]);
   expect((await json(1, 'hooks', '--read')).diagnostics).toEqual([expect.objectContaining({
-    code: 'INVALID_ARGUMENT', message: expect.stringContaining('--read'),
+    code: 'ARGUMENT_INVALID', message: expect.stringContaining('--read'),
   })]);
 });
 
@@ -154,7 +154,7 @@ it('checks disabled extensions by directory, not by declared name, without enabl
   for (const file of files) await fs.unlink(file);
   const none = await json(0, 'extensions', 'check');
   expect(none.data.checked).toEqual([]);
-  expect(none.diagnostics).toEqual([expect.objectContaining({ code: 'NO_EXTENSIONS_ENABLED', level: 'info' })]);
+  expect(none.diagnostics).toEqual([expect.objectContaining({ code: 'EXTENSION_NONE_ENABLED', level: 'info' })]);
   const invalid = await json(1, 'extensions', 'check', dir);
   expect(invalid.data.valid).toBe(false);
   expect(invalid.diagnostics).toEqual(files.map(file => expect.objectContaining({
@@ -211,7 +211,7 @@ it('uses one located project configuration error in check, hook reads, and other
 
 it('preserves independent configuration warnings when resolving extension ownership for hooks', async () => {
   await configure([], { typo: true });
-  const unknown = expect.objectContaining({ code: 'INVALID_CONFIG', level: 'warning', scope: expect.objectContaining({ ref: 'typo' }) });
+  const unknown = expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN', level: 'warning', scope: expect.objectContaining({ ref: 'typo' }) });
   expect((await json(0, 'hooks', '--read', 'apply.before')).diagnostics).toEqual([unknown]);
   for (const ref of ['one', 'two']) await declare(ref, 'Demo');
   await configure(['one', 'two'], { typo: true, Demo: { mode: 'quick' } });
@@ -229,9 +229,9 @@ it('rejects repeated identities in either order before delivering any hook or co
   for (const pair of [['./one', './two'], ['./two', './one'], ['./one', './one']]) {
     await configure([...pair, './three'], values);
     const failure = await run('extensions', 'check');
-    expect(failure).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining("Duplicate extension 'A'") });
+    expect(failure).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('Duplicate extension `A`') });
     pair.forEach((ref, i) => expect(failure.stderr).toContain(`extensions[${i}] (${ref}:`));
-    expect(await run('hooks', '--read', 'apply.before')).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringMatching(/Duplicate extension 'A'.*[\s\S]*Inform the user/) });
+    expect(await run('hooks', '--read', 'apply.before')).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringMatching(/Duplicate extension `A`.*[\s\S]*Inform the user/) });
     const full = await json(0, 'config', 'project');
     expect(full.data).not.toHaveProperty('A');
     expect(full.data.B).toEqual(values.B);
@@ -239,7 +239,7 @@ it('rejects repeated identities in either order before delivering any hook or co
       references: pair.map((ref, i) => expect.stringContaining(`extensions[${i}] (${ref}:`)) });
     expect(full.diagnostics.filter((issue: { level: string }) => issue.level !== 'info')).toEqual([conflict]);
     const invalid = await json(1, 'config', 'project', '--select', 'A.Demo');
-    expect(invalid.diagnostics).toEqual([conflict, expect.objectContaining({ code: 'INVALID_CONFIG_SELECTION', cause: 'EXTENSION_IDENTITY_CONFLICT' })]);
+    expect(invalid.diagnostics).toEqual([conflict, expect.objectContaining({ code: 'CONFIG_SELECTION_INVALID', cause: 'EXTENSION_IDENTITY_CONFLICT' })]);
     expect(await json(0, 'config', 'project', '--select', 'B.Demo')).toMatchObject({ data: { B: values.B },
       diagnostics: [expect.objectContaining({ code: 'CONFIG_ISSUES_OMITTED' })] });
     expect(await json(0, 'config', 'project', '--select', 'extensions')).toEqual({ success: true, data: { extensions: [...pair, './three'] } });
@@ -336,7 +336,7 @@ it('aggregates conflicts, missing declarations and each independently missing kn
   const result = await json(1, 'config', 'check');
   expect(result.data.fields.some((field: { path: string }) => field.path === 'A')).toBe(false);
   expect(result.data.fields).toContainEqual(expect.objectContaining({ path: 'B', value: { Demo: 'strict' } }));
-  expect(result.diagnostics).not.toContainEqual(expect.objectContaining({ code: 'INVALID_CONFIG', scope: expect.objectContaining({ ref: 'A' }) }));
+  expect(result.diagnostics).not.toContainEqual(expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN', scope: expect.objectContaining({ ref: 'A' }) }));
   const errors = result.diagnostics.filter((d: { code: string }) => d.code.startsWith('EXTENSION_'));
   const extensions = await json(1, 'extensions', 'check');
   expect(extensions.data).toMatchObject({ valid: false, checked: expect.any(Array) });
@@ -362,14 +362,14 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
   const git = path.join(root, '.xirang', 'extensions', 'git');
   const found = discoverExtensions(root, { extensions: ['git', git, './.xirang/extensions/git'] });
   expect(found.namespaces.has('git')).toBe(false);
-  expect(found.errors[0].message).toMatch(/Duplicate extension 'git'.*extensions\[0\].*extensions\[1\].*extensions\[2\]/);
+  expect(found.errors[0].message).toMatch(/Duplicate extension `git`.*extensions\[0\].*extensions\[1\].*extensions\[2\]/);
   await configure(['git', git], { git: { isolation: 'worktree' } });
   expect((await project()).git.isolation).toBe('worktree');
   await json(1, 'extensions', 'check');
   await json(0, 'extensions', 'check', git);
   await declare(git, 'Audit');
   await configure(['git'], { Audit: { mode: 'quick' } });
-  for (const ref of ['git', git]) expect(discoverExtensions(root, { extensions: [ref] }).errors[0].message).toContain("expected 'git', found 'Audit'");
+  for (const ref of ['git', git]) expect(discoverExtensions(root, { extensions: [ref] }).errors[0].message).toContain('The built-in extension name must be `git`, not `Audit`.');
   expect(await project()).not.toHaveProperty('Audit');
   await json(1, 'config', 'project', '--select', 'Audit.mode');
   expect((await json(1, 'extensions', 'check')).diagnostics).toEqual([
@@ -383,10 +383,10 @@ it('resolves aliases of the built-in Git directory without giving away core fiel
 it('rejects reserved roots, dotted names and a separate namespace at the declaration', async () => {
   for (const name of ['correctionReview', 'optimizationReview', 'reassessment', 'optReassessment', 'git', 'git.isolation', 'git.review', 'hooks.review', 'configVersion.scoring', 'stageRules.review', 'apply', 'toString']) {
     const dir = await declare('one', name);
-    expect(() => readExtensionManifest(root, dir, () => {})).toThrow(`reserved configuration prefix '${name.split('.')[0]}'`);
+    expect(() => readExtensionManifest(root, dir, () => {})).toThrow(`reserved configuration prefix \`${name.split('.')[0]}\``);
   }
   const dir = await declare('one', 'acme.quality');
-  expect(() => readExtensionManifest(root, dir, () => {})).toThrow("Extension name 'acme.quality' must not contain a dot");
+  expect(() => readExtensionManifest(root, dir, () => {})).toThrow('Extension name `acme.quality` must not contain a dot.');
   await fs.writeFile(path.join(dir, 'extension.yaml'), stringify({ name: 'A', configNamespace: 'old', hooks: {} }));
   expect(() => readExtensionManifest(root, dir, () => {})).toThrow('configNamespace');
 });
@@ -433,7 +433,7 @@ it('recognizes reach only while its declaration is enabled and readable', async 
   expect((await json(0, 'config', 'check')).data).toMatchObject({ valid: true, fields: expect.arrayContaining([expect.objectContaining({ path: 'reach', value: reach, source: 'explicit', scope: 'extension reach' })]) });
   expect(await project('reach.mode')).toEqual({ reach: { mode: 'quick' } });
   await configure([], { reach });
-  expect((await json(1, 'config', 'check')).diagnostics[0]).toMatchObject({ scope: expect.objectContaining({ ref: 'reach' }), code: 'INVALID_CONFIG' });
+  expect((await json(1, 'config', 'check')).diagnostics[0]).toMatchObject({ scope: expect.objectContaining({ ref: 'reach' }), code: 'CONFIG_KEY_UNKNOWN' });
   await configure(['one'], { apply: { defaultIsolation: 'worktree' } });
   await declare('one', 'apply');
   expect(await run('hooks', '--read', 'apply.before')).toMatchObject({ exitCode: 1, stdout: '', stderr: expect.stringContaining('apply.defaultIsolation') });

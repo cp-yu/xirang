@@ -415,7 +415,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       const result = await installer.install(mockCompletionScript);
 
       expect(result.success).toBe(true);
-      expect(result.message).toBe('Completion script is already installed (up to date)');
+      expect(result.message).toBe('The installed completion script is up to date.');
       expect(result.backupPath).toBeUndefined();
     });
 
@@ -524,7 +524,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       await fs.chmod(targetDir, 0o755);
 
       expect(result.success).toBe(false);
-      expect(result.message).toContain('Failed to install completion script');
+      expect(result.message).toContain('Cannot install completion script');
     });
 
     it('should handle empty completion script', async () => {
@@ -733,7 +733,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       const result = await installer.uninstall();
 
       expect(result.success).toBe(true);
-      expect(result.message).toBe('Completion script uninstalled successfully');
+      expect(result.message).toBe('Uninstalled the completion script.');
     });
 
     it('should remove the completion file', async () => {
@@ -763,7 +763,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       const result = await installer.uninstall();
 
       expect(result.success).toBe(false);
-      expect(result.message).toBe('Completion script is not installed');
+      expect(result.message).toBe('No completion script is installed.');
     });
 
     it('should accept yes option parameter', async () => {
@@ -773,7 +773,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       const result = await installer.uninstall({ yes: true });
 
       expect(result.success).toBe(true);
-      expect(result.message).toBe('Completion script uninstalled successfully');
+      expect(result.message).toBe('Uninstalled the completion script.');
     });
 
     it('should handle both script and config removal', async () => {
@@ -818,7 +818,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       // On others, the unlink fails which returns "Failed to uninstall"
       expect(result.success).toBe(false);
       expect(
-        result.message === 'Completion script is not installed' ||
+        result.message === 'No completion script is installed.' ||
         result.message.includes('Failed to uninstall completion script')
       ).toBe(true);
     });
@@ -827,7 +827,7 @@ Register-ArgumentCompleter -CommandName xirang -ScriptBlock $xirangCompleter
       const result = await installer.uninstall();
 
       expect(result.success).toBe(false);
-      expect(result.message).toBe('Completion script is not installed');
+      expect(result.message).toBe('No completion script is installed.');
     });
   });
 

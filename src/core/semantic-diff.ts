@@ -19,7 +19,6 @@ export type DiffKind =
   | 'element-declaration'
   | 'element-kind'
   | 'relationship-kind'
-  | 'authored-view'
   | 'relationship'
   | 'section'
   | 'property';
@@ -28,18 +27,18 @@ export const DIFF_ENTITY_KINDS: readonly DiffKind[] = [
   'element-declaration',
   'element-kind',
   'relationship-kind',
-  'authored-view',
   'relationship',
   'section',
 ];
 
 export interface ChangeDiagnostic {
   repair?: import('./artifact-repair.js').ArtifactRepair;
-  level: 'ERROR' | 'WARNING';
+  level: 'error' | 'warning';
   code: string;
   path: string;
-  source?: 'formal' | 'delta' | 'plan';
+  source?: 'current' | 'delta' | 'plan';
   message: string;
+  suggestion?: string;
   location?: SourceLocation;
   line?: number;
   identity?: string;
@@ -66,7 +65,7 @@ export interface ChangeDiff {
   schemaVersion: '1';
   change: string;
   valid: boolean;
-  formalFingerprint: string;
+  semanticModelFingerprint: string;
   changeFingerprint: string;
   summary: ChangeDiffSummary;
   entries: ChangeDiffEntry[];
@@ -76,7 +75,7 @@ export interface ChangeDiff {
 export interface CreateSemanticDiffOptions {
   change?: string;
   valid: boolean;
-  formalFingerprint: string;
+  semanticModelFingerprint: string;
   changeFingerprint: string;
   diagnostics: ChangeDiagnostic[];
   declaredOperations?: Array<{ entity: string; identity: string; operation: DiffOperation }>;
@@ -96,7 +95,6 @@ export function canonicalJson(value: unknown): string {
 const setFields: Partial<Record<DiffKind, readonly string[]>> = {
   'element-kind': ['parents', 'children'],
   'relationship-kind': ['sourceKinds', 'targetKinds'],
-  'authored-view': ['include', 'exclude'],
 };
 
 function normalizeEntity<T>(kind: DiffKind, entity: T): T {
@@ -127,7 +125,6 @@ export function normalizeSemanticModel(model: SemanticModel): SemanticModel {
     relationshipKinds: sortByIdentity(model.relationshipKinds).map(kind => normalizeEntity('relationship-kind', kind)),
     relationships: [...model.relationships].sort((left, right) =>
       relationshipLabel(left).localeCompare(relationshipLabel(right))),
-    views: sortByIdentity(model.views).map(view => normalizeEntity('authored-view', view)),
   };
 }
 
@@ -272,7 +269,6 @@ export function createSemanticDiff(
     ...entityEntries('element-declaration', declarations(normalizedBase), declarations(normalizedExpected), declared),
     ...entityEntries('element-kind', keyed(normalizedBase.elementKinds, item => item.identity), keyed(normalizedExpected.elementKinds, item => item.identity), declared),
     ...entityEntries('relationship-kind', keyed(normalizedBase.relationshipKinds, item => item.identity), keyed(normalizedExpected.relationshipKinds, item => item.identity), declared),
-    ...entityEntries('authored-view', keyed(normalizedBase.views, item => item.identity), keyed(normalizedExpected.views, item => item.identity), declared),
     ...entityEntries('relationship', relationships(normalizedBase), relationships(normalizedExpected), declared, false),
     ...sectionEntries(sectionMap(normalizedBase.elements), sectionMap(normalizedExpected.elements), declared),
   ].sort((left, right) => left.kind.localeCompare(right.kind) || left.identity.localeCompare(right.identity));
@@ -281,7 +277,7 @@ export function createSemanticDiff(
     schemaVersion: '1',
     change: options.change ?? '',
     valid: options.valid,
-    formalFingerprint: options.formalFingerprint,
+    semanticModelFingerprint: options.semanticModelFingerprint,
     changeFingerprint: options.changeFingerprint,
     summary: summary(entries),
     entries,

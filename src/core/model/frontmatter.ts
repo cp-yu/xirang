@@ -6,27 +6,21 @@ import type { EntityType, ModelDiagnostic } from './types.js';
 
 export type FrontmatterResult =
   | { ok: true; data: Record<string, unknown>; body: string; bodyStartLine: number }
-  | { ok: false; code: 'MALFORMED_FRONTMATTER'; message: string; body?: string };
+  | { ok: false; code: 'UNIT_FRONTMATTER_MALFORMED'; message: string; body?: string };
 
 /** Key order per entity type; `operation` and `entity` are always emitted first. */
 const KEY_ORDER: Record<EntityType, readonly string[]> = {
   'element-declaration': ['identity', 'kind', 'parent', 'title', 'definition'],
-  'element-kind': ['identity', 'contract', 'root', 'parents', 'children', 'nodePresentation'],
-  'relationship-kind': ['identity', 'sourceKinds', 'targetKinds', 'presentation'],
-  'authored-view': ['identity', 'include', 'exclude', 'of', 'title', 'autoLayout'],
+  'element-kind': ['identity', 'contract', 'root', 'parents', 'children'],
+  'relationship-kind': ['identity', 'sourceKinds', 'targetKinds'],
 };
 
 export function frontmatterKeys(entity: EntityType): readonly string[] {
   return KEY_ORDER[entity];
 }
 
-export function supportsUserMetadata(entity: EntityType): boolean {
-  return entity === 'element-declaration' || entity === 'element-kind';
-}
-
 /** Storage only: carry values from the validated source of this same unit, never from its semantic target. */
 export function preserveUserMetadata(entity: EntityType, original: string, rendered: string): string {
-  if (!supportsUserMetadata(entity)) return rendered;
   const lines = normalizeLineEndings(original).split('\n');
   const { closing } = frontmatterDelimiters(lines);
   // Keep typed nodes and aliases, not a JS object reconstructed from their values.
@@ -66,18 +60,12 @@ export function preserveUserMetadata(entity: EntityType, original: string, rende
   return rendered.slice(0, end) + doc.toString({ lineWidth: 0 }) + rendered.slice(end);
 }
 
-/** Fixed subfield order for the nested `nodePresentation` mapping. */
-const NODE_PRESENTATION_KEY_ORDER = ['shape', 'color', 'border'] as const;
-
-/** Fixed subfield order for the nested `presentation` mapping in relationship-kind. */
-const RELATIONSHIP_PRESENTATION_KEY_ORDER = ['color', 'line', 'head', 'tail'] as const;
-
 export function normalizeLineEndings(content: string): string {
   return content.replace(/\r\n?/g, '\n');
 }
 
 function malformed(message: string, body?: string): FrontmatterResult {
-  return { ok: false, code: 'MALFORMED_FRONTMATTER', message, ...(body !== undefined ? { body } : {}) };
+  return { ok: false, code: 'UNIT_FRONTMATTER_MALFORMED', message, ...(body !== undefined ? { body } : {}) };
 }
 
 export type YamlWarningSink = (issue: ModelDiagnostic) => void;
@@ -87,7 +75,7 @@ export type YamlWarningSink = (issue: ModelDiagnostic) => void;
 export function readYamlDocument(content: string, path = '', sink: ((issue: ModelDiagnostic, offset: number) => void) | null = issue =>
   reportDiagnostic({ ...issue, path, level: 'warning' }), lineCounter?: LineCounter) {
   const doc = parseDocument(content, { logLevel: 'error', lineCounter, prettyErrors: false });
-  for (const { code, message, pos } of doc.warnings) sink?.({ level: 'WARNING', code, path, message }, pos[0]);
+  for (const { code, message, pos } of doc.warnings) sink?.({ level: 'warning', code, path, message }, pos[0]);
   if (doc.errors.length) throw doc.errors[0];
   return doc;
 }
@@ -156,24 +144,10 @@ function scalar(value: unknown): string {
   return isPlainSafe(text) ? text : JSON.stringify(text);
 }
 
-function renderMapping(key: string, obj: Record<string, unknown>): string {
-  const keys = key === 'nodePresentation'
-    ? NODE_PRESENTATION_KEY_ORDER.filter(k => k in obj)
-    : key === 'presentation'
-    ? RELATIONSHIP_PRESENTATION_KEY_ORDER.filter(k => k in obj)
-    : Object.keys(obj);
-  if (keys.length === 0) return `${key}: {}`;
-  const lines = keys.map(k => `  ${k}: ${scalar(obj[k])}`);
-  return `${key}:\n${lines.join('\n')}\n`;
-}
-
 function renderEntry(key: string, value: unknown): string {
   if (Array.isArray(value)) {
     if (value.length === 0) return `${key}: []\n`;
     return `${key}:\n${value.map(item => `  - ${scalar(item)}\n`).join('')}`;
-  }
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return renderMapping(key, value as Record<string, unknown>);
   }
   return `${key}: ${scalar(value)}\n`;
 }

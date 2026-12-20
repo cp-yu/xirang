@@ -92,11 +92,11 @@ describe('config command integration', () => {
     const check = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(check.exitCode).toBe(1);
     expect(JSON.parse(check.stdout).diagnostics.filter(issue => issue.scope.ref === 'reach')).toEqual([
-      expect.objectContaining({ code: 'INVALID_CONFIG', message: expect.stringContaining('Unknown field') }),
+      expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN', message: expect.stringContaining('Unknown configuration field') }),
     ]);
     expect((await runCLI(['config', 'project', '--select', 'reach'], { cwd: tempDir })).exitCode).not.toBe(0);
     expect(await runCLI(['config', 'project', '--read', 'reach'], { cwd: tempDir })).toMatchObject({
-      exitCode: 1, stdout: '', stderr: expect.stringContaining('Allowed choices'),
+      exitCode: 1, stdout: '', stderr: expect.stringContaining('expected one of'),
     });
     expect(fs.readFileSync(config, 'utf8')).toBe(source);
   });
@@ -121,11 +121,12 @@ describe('config command integration', () => {
         const { data, diagnostics } = JSON.parse(result.stdout);
         expect(data).not.toHaveProperty(key);
         expect(data).toHaveProperty(other);
-        expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_CONFIG', scope: expect.objectContaining({ ref: old }) }));
+        expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_KEY_UNKNOWN', scope: expect.objectContaining({ ref: old }),
+          message: `Incompatible configuration field \`${old}\`.`, suggestion: expect.stringContaining(`Use \`${key}\` instead.`),
+        }));
       }
       const check = await config('check', '--json');
       expect(check.exitCode).toBe(1);
-      expect(check.stdout).toContain(`use ${key} instead`);
       expect(JSON.parse(check.stdout).data.fields).toContainEqual(expect.objectContaining({
         path: key, source: Object.hasOwn(extra, key) ? 'ignored' : 'absent',
       }));
@@ -191,7 +192,7 @@ describe('config command integration', () => {
       expect(result.stdout).toBe('');
       expect(result.stderr).toContain(field);
       expect(result.stderr).toContain(file);
-      const actions = result.stderr.match(/^Agent actions: (.+)$/m)?.[1].split(',').map(action => action.trim());
+      const actions = result.stderr.match(/^Agent actions: (.+)$/m)?.[1].match(/`([^`]+)`/g)?.map(action => action.slice(1, -1));
       const expected = ['do-not-substitute-policy', 'report-to-user', 'stop-dependent-work'];
       if (migrateBareName) expected.push('replace-bare-name-with-file-path');
       expect(actions?.sort()).toEqual(expected.sort());
@@ -210,7 +211,7 @@ describe('config command integration', () => {
     const selected = await runCLI(['config', 'project', '--select', 'hooks.explore.before', '--json'], { cwd: tempDir });
     expect(selected.exitCode).toBe(0);
     expect(JSON.parse(selected.stdout).data).toEqual({ hooks: { 'explore.before': ['One question\nKeep <content>'] } });
-    expect(JSON.parse(selected.stdout).diagnostics.map(issue => issue.code)).toEqual(['CONFIG_ISSUES_OMITTED', 'HOOKS_PROJECT_ONLY']);
+    expect(JSON.parse(selected.stdout).diagnostics.map(issue => issue.code)).toEqual(['CONFIG_ISSUES_OMITTED', 'HOOK_SCOPE_PROJECT_ONLY']);
 
     const combined = await runCLI(['config', 'project', '--select', 'hooks.apply.before', '--select', 'hooks.design.before', '--json'], { cwd: tempDir });
     expect(JSON.parse(combined.stdout).data).toEqual({ hooks: { 'apply.before': ['Scope'], 'design.before': ['Artifact rule'] } });
@@ -219,7 +220,7 @@ describe('config command integration', () => {
     const bad = await runCLI(['config', 'project', '--select', 'hooks.planner.before', '--json'], { cwd: tempDir });
     expect(bad.exitCode).toBe(1);
     expect(JSON.parse(bad.stdout).diagnostics).toContainEqual(expect.objectContaining({
-      code: 'INVALID_CONFIG_SELECTION', candidates: expect.arrayContaining(['hooks.reviewer.before', 'git', 'git.merge']),
+      code: 'CONFIG_SELECTION_INVALID', candidates: expect.arrayContaining(['hooks.reviewer.before', 'git', 'git.merge']),
     }));
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
@@ -343,7 +344,7 @@ describe('config command integration', () => {
     const result = await runCLI(['config', 'project', '--select', '--json'], { cwd: tempDir });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(result.stdout)).toMatchObject({ success: false,
-      diagnostics: [expect.objectContaining({ code: 'INVALID_ARGUMENT', message: expect.stringContaining('--select') })],
+      diagnostics: [expect.objectContaining({ code: 'ARGUMENT_INVALID', message: expect.stringContaining('--select') })],
     });
   });
 
@@ -363,7 +364,10 @@ describe('config command integration', () => {
       expect.objectContaining({ path: 'context', source: 'explicit', value: 'URL <x> & "quoted"\nline' }),
       expect.objectContaining({ path: 'git.isolation', source: 'default', value: 'ask' }),
     ]));
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ level: 'warning', scope: expect.objectContaining({ ref: 'optimization.enabled' }) }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'CONFIG_FIELD_RETIRED', level: 'warning',
+      scope: expect.objectContaining({ ref: 'optimization.enabled' }),
+      message: 'Configuration field `optimization.enabled` is retired and ignored.', suggestion: expect.stringContaining('Remove `optimization.enabled`.'),
+    }));
     const selected = await runCLI(['config', 'project', '--select', 'hooks.semantic-delta.before', '--json'], { cwd: tempDir });
     expect(JSON.parse(selected.stdout).data).toEqual({ hooks: { 'semantic-delta.before': ['A < B\nsecond line'] } });
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
@@ -373,7 +377,7 @@ describe('config command integration', () => {
     ['missing', undefined, 'CONFIG_FILE_MISSING'],
     ['malformed', 'hooks: [', 'CONFIG_UNREADABLE'],
     ['non-object', '[]', 'CONFIG_VALUE_INVALID'],
-    ['unknown key', 'configVersion: 3\n', 'INVALID_CONFIG'],
+    ['unknown key', 'configVersion: 3\n', 'CONFIG_KEY_UNKNOWN'],
     ['bad values and reference', 'architecture: { outline: { definitionDepth: -1 } }\ndecomposition: missing.md\n', 'CONFIG_VALUE_INVALID'],
   ])('reports %s configuration without creating or repairing files', async (_name, source, code) => {
     const dir = path.join(tempDir, '.xirang');
@@ -401,7 +405,8 @@ describe('config command integration', () => {
     if (source === undefined) expect(fs.existsSync(file)).toBe(false);
     else expect(fs.readFileSync(file, 'utf8')).toBe(source);
     if (_name === 'bad values and reference') {
-      expect(errors).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE' }));
+      expect(errors).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE',
+        message: expect.stringMatching(/^Cannot read `decomposition` at `[^`]+` \(`[^`]+`\)\.$/) }));
       expect(report.fields).toContainEqual(expect.objectContaining({ path: 'architecture.outline.definitionDepth', source: 'fallback', value: 2 }));
     }
   });
@@ -464,7 +469,6 @@ describe('config command integration', () => {
     expect(issues.map(issue => issue.code)).toEqual(['CONFIG_UNREADABLE']);
     const { repair } = issues[0];
     expect(repair.templatePath).toContain('project.yaml');
-    expect(repair.agentPrompt).toContain('xirang config check');
     expect(parse(fs.readFileSync(repair.templatePath, 'utf8'))).toMatchObject({ schema: 'semantic-model', extensions: ['git'] });
     expect(result.stderr).not.toContain('xirang-semantic-refinement.md');
     expect(result.stderr).not.toContain('private');
@@ -485,7 +489,7 @@ describe('config command integration', () => {
     expect(JSON.parse(result.stdout).data).toMatchObject({ checkable: true, valid: false });
     const issues = JSON.parse(result.stdout).diagnostics;
     expect(issues).toEqual([
-      expect.objectContaining({ scope: expect.objectContaining({ ref: 'stageRules' }), code: 'INVALID_CONFIG' }),
+      expect.objectContaining({ scope: expect.objectContaining({ ref: 'stageRules' }), code: 'CONFIG_KEY_UNKNOWN' }),
       expect.objectContaining({ scope: expect.objectContaining({ ref: 'decomposition' }), code: 'CONFIG_REFERENCE_UNREADABLE' }),
     ]);
     expect(issues[0].repair.templatePath).toContain('project.yaml');
@@ -536,7 +540,7 @@ describe('config command integration', () => {
     expect(report.fields.some(field => field.path === 'optimization')).toBe(false);
     const issues = JSON.parse(checked.stdout).diagnostics;
     expect(issues.map(issue => [issue.scope.ref, issue.code])).toEqual([
-      ['optimization', 'IGNORED_CONFIG'], ['optimization.loop', 'IGNORED_CONFIG'], ['optimization.enabled', 'IGNORED_CONFIG'],
+      ['optimization', 'CONFIG_FIELD_RETIRED'], ['optimization.loop', 'CONFIG_FIELD_RETIRED'], ['optimization.enabled', 'CONFIG_FIELD_RETIRED'],
     ]);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
@@ -555,7 +559,7 @@ describe('config command integration', () => {
     expect(report.fields.some(field => field.path === 'configVersion')).toBe(false);
     const issues = JSON.parse(checked.stdout).diagnostics;
     expect(issues.map(issue => [issue.scope.ref, issue.code])).toEqual([
-      ['configVersion', 'INVALID_CONFIG'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
+      ['configVersion', 'CONFIG_KEY_UNKNOWN'], ['decomposition', 'CONFIG_REFERENCE_UNREADABLE'],
     ]);
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
@@ -596,7 +600,7 @@ describe('config command integration', () => {
     const checked = await runCLI(['config','check','--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(0);
     expect(JSON.parse(checked.stdout).data.fields.some(field => field.path.startsWith('git.commitMessage'))).toBe(false);
-    expect(checked.stdout).toContain('IGNORED_CONFIG');
+    expect(checked.stdout).toContain('CONFIG_FIELD_RETIRED');
   });
 
   it.each([
@@ -614,11 +618,11 @@ describe('config command integration', () => {
     installDefaultPolicies();
     const checked = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(checked.exitCode).toBe(1);
-    expect(JSON.parse(checked.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_CONFIG', scope: expect.objectContaining({ ref: [parent, key].filter(Boolean).join('.') }),
-      message: expect.stringContaining('Unknown field'), repair: { templatePath: expect.stringContaining('project.yaml') } });
+    expect(JSON.parse(checked.stdout).diagnostics[0]).toMatchObject({ code: 'CONFIG_KEY_UNKNOWN', scope: expect.objectContaining({ ref: [parent, key].filter(Boolean).join('.') }),
+      message: expect.stringContaining('Unknown configuration field'), repair: { templatePath: expect.stringContaining('project.yaml') } });
     const read = await runCLI(['config', 'project', '--json'], { cwd: tempDir });
     expect(read.exitCode).toBe(0);
-    expect(JSON.parse(read.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_CONFIG', level: 'warning', repair: { templatePath: expect.stringContaining('project.yaml') } });
+    expect(JSON.parse(read.stdout).diagnostics[0]).toMatchObject({ code: 'CONFIG_KEY_UNKNOWN', level: 'warning', repair: { templatePath: expect.stringContaining('project.yaml') } });
   });
 
   it('preserves colliding configuration key segments in both commands and encodings', async () => {
@@ -666,8 +670,8 @@ describe('config command integration', () => {
     const result = await runCLI(['config', 'check', '--json'], { cwd: tempDir });
     expect(result.exitCode).toBe(1);
     const issues = JSON.parse(result.stdout).diagnostics;
-    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'git.commitMessage.archive' }), code: 'IGNORED_CONFIG' }));
-    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'git.commitMessage.typo' }), code: 'INVALID_CONFIG',
+    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'git.commitMessage.archive' }), code: 'CONFIG_FIELD_RETIRED' }));
+    expect(issues).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ ref: 'git.commitMessage.typo' }), code: 'CONFIG_KEY_UNKNOWN',
       level: 'error', repair: expect.objectContaining({ templatePath: expect.stringContaining('project.yaml') }) }));
   });
 
@@ -766,6 +770,27 @@ describe('config command integration', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(source);
   });
 
+  it('explains invalid project configuration values without exposing raw schema messages', async () => {
+    const dir = path.join(tempDir, '.xirang');
+    fs.mkdirSync(dir);
+    const file = path.join(dir, 'config.yaml');
+    const source = 'git: {isolation: whatever, branch: {deleteAfterArchive: 7}}\n';
+    fs.writeFileSync(file, source);
+    const selected = await runCLI(['config', 'project', '--select', 'git', '--json'], { cwd: tempDir });
+    expect(selected.exitCode).toBe(0);
+    const { data, diagnostics } = JSON.parse(selected.stdout);
+    expect(data.git).toMatchObject({ isolation: 'ask', branch: { deleteAfterArchive: false } });
+    expect(diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', level: 'warning', scope: expect.objectContaining({ ref: 'git.isolation' }),
+        message: 'Invalid value `whatever` for configuration field `git.isolation`; expected one of `ask`, `branch`, `worktree`, `none`; using default `ask`.',
+      }),
+      expect.objectContaining({ code: 'CONFIG_VALUE_INVALID', level: 'warning', scope: expect.objectContaining({ ref: 'git.branch.deleteAfterArchive' }),
+        message: 'Invalid value `7` for configuration field `git.branch.deleteAfterArchive`; expected a boolean; using default `false`.',
+      }),
+    ]));
+    expect(fs.readFileSync(file, 'utf8')).toBe(source);
+  });
+
   it.each(['invalid', 123, ''])('aggregates independent rule errors with invalid schema %j', async schema => {
     const dir = path.join(tempDir, '.xirang');
     fs.mkdirSync(dir);
@@ -829,6 +854,28 @@ describe('config command integration', () => {
     expect(issue).toMatchObject({ code: 'CONFIG_VALUE_INVALID', level: 'error' });
     expect(issue.message).not.toMatch(/^Error:/);
     expect(fs.readFileSync(file, 'utf8')).toBe(original);
+  });
+
+  it.each([
+    ['featureFlags..bad', 'CONFIG_KEY_INVALID'],
+    ['unregistered', 'CONFIG_KEY_UNKNOWN'],
+  ])('classifies %s consistently across global config get and set', async (key, code) => {
+    const options = { cwd: tempDir };
+    for (const args of [['get', key], ['set', key, 'true']]) {
+      const result = await runCLI(['config', ...args, '--json'], options);
+      expect(result).toMatchObject({ exitCode: 1, stderr: '' });
+      expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({ code, scope: { kind: 'config-key', ref: key } })]);
+    }
+    const explicit = await runCLI(['config', 'set', key, 'true', '--allow-unknown', '--json'], options);
+    if (code === 'CONFIG_KEY_INVALID') {
+      expect(explicit.exitCode).toBe(1);
+      expect(JSON.parse(explicit.stdout).diagnostics[0].code).toBe(code);
+      expect(fs.existsSync(path.join(tempDir, 'xirang', 'config.json'))).toBe(false);
+    } else {
+      expect(explicit.exitCode).toBe(0);
+      const read = await runCLI(['config', 'get', key, '--json'], options);
+      expect(JSON.parse(read.stdout)).toMatchObject({ success: true, data: true });
+    }
   });
 
   it('keeps global defaults free of project policies and preserves existing unknown settings', async () => {
@@ -916,7 +963,6 @@ describe('config command integration', () => {
     const { repair } = JSON.parse(query.stdout).diagnostics[0];
     expect(normalizeOutputPaths(query.stderr, tempDir)).not.toContain('private');
     expect(JSON.parse(fs.readFileSync(repair.templatePath, 'utf8'))).toEqual({ featureFlags: {} });
-    expect(repair.agentPrompt).toContain('xirang config edit');
     for (const args of [['config', 'set', 'featureFlags.new', 'true'], ['config', 'unset', 'other'], ['update']]) {
       const result = await runCLI([...args, '--json'], { cwd: tempDir });
       expect(result).toMatchObject({ exitCode: args[0] === 'update' ? 0 : 1, stderr: '' });
@@ -938,7 +984,7 @@ describe('config command integration', () => {
   it('rejects retired propose paths even with --allow-unknown', async () => {
     const result = await runCLI(['config', 'set', 'propose.smartRouting', 'false', '--allow-unknown', '--json'], { cwd: tempDir });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-    expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'INVALID_CONFIG_KEY',
+    expect(JSON.parse(result.stdout).diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_KEY_INVALID',
       scope: { kind: 'config-key', ref: 'propose.smartRouting' },
     })]);
     expect(fs.existsSync(path.join(tempDir, 'xirang', 'config.json'))).toBe(false);
@@ -1017,7 +1063,7 @@ describe('config project command', () => {
     expect(invalid).toMatchObject({ exitCode: 1, stderr: '' });
     const response = JSON.parse(invalid.stdout);
     expect(response).not.toHaveProperty('data');
-    expect(response.diagnostics).toEqual([expect.objectContaining({ code: 'INVALID_CONFIG_SELECTION' })]);
+    expect(response.diagnostics).toEqual([expect.objectContaining({ code: 'CONFIG_SELECTION_INVALID' })]);
   });
 
   it('prints normalized project config as JSON', async () => {
@@ -1136,20 +1182,20 @@ describe('config key validation', () => {
 
   it('rejects retired propose routing keys', async () => {
     const { validateConfigKeyPath } = await import('../../src/core/config-schema.js');
-    expect(validateConfigKeyPath('propose')).toMatchObject({ valid: false, retired: true });
-    expect(validateConfigKeyPath('propose.smartRouting')).toMatchObject({ valid: false, retired: true });
-    expect(validateConfigKeyPath('propose.requireExplore')).toMatchObject({ valid: false, retired: true });
+    expect(validateConfigKeyPath('propose')).toMatchObject({ valid: false, reason: 'retired' });
+    expect(validateConfigKeyPath('propose.smartRouting')).toMatchObject({ valid: false, reason: 'retired' });
+    expect(validateConfigKeyPath('propose.requireExplore')).toMatchObject({ valid: false, reason: 'retired' });
   });
 
   it('rejects retired optimization.enabled key', async () => {
     const { validateConfigKeyPath } = await import('../../src/core/config-schema.js');
-    expect(validateConfigKeyPath('optimization.enabled')).toMatchObject({ valid: false, retired: true });
+    expect(validateConfigKeyPath('optimization.enabled')).toMatchObject({ valid: false, reason: 'retired' });
   });
 
   it('rejects retired optimization direction limit keys', async () => {
     const { validateConfigKeyPath } = await import('../../src/core/config-schema.js');
-    expect(validateConfigKeyPath('optimization.directionLimit')).toMatchObject({ valid: false, retired: true });
-    expect(validateConfigKeyPath('optimization.directionRetries')).toMatchObject({ valid: false, retired: true });
+    expect(validateConfigKeyPath('optimization.directionLimit')).toMatchObject({ valid: false, reason: 'retired' });
+    expect(validateConfigKeyPath('optimization.directionRetries')).toMatchObject({ valid: false, reason: 'retired' });
   });
 
   it('rejects unsupported optimization nesting', async () => {

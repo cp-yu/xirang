@@ -187,7 +187,7 @@ describe('UpdateCommand', () => {
       });
 
       await expect(updateCommand.execute(testDir)).rejects.toThrow(
-        "未找到 Xirang 项目。运行 'xirang setup' 进行设置。"
+        'does not contain a Xirang workspace.'
       );
     });
 
@@ -196,7 +196,7 @@ describe('UpdateCommand', () => {
       await updateCommand.execute(testDir);
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('No configured tools found')
+        expect.stringContaining('No Agent tools are configured.')
       );
 
       const configPath = path.join(testDir, '.xirang', 'config.yaml');
@@ -607,7 +607,7 @@ Old instructions content
       expect(failed).toMatchObject({ exitCode: 1, stderr: '' });
       expect(JSON.parse(normalizeOutputPaths(failed.stdout, testDir)).diagnostics).toEqual(expect.arrayContaining([
         expect.objectContaining({ code: 'TOOL_DELIVERY_FAILED', causeCode: expect.stringMatching(/^(EACCES|EPERM)$/), scope: expect.objectContaining({ file: legacy }), message: expect.stringContaining(legacy) }),
-        expect.objectContaining({ code: 'RESTART_REQUIRED' }),
+        expect.objectContaining({ code: 'TOOL_RESTART_REQUIRED' }),
       ]));
       await expect(fs.readFile(skill, 'utf8')).resolves.toBe(expected);
       await expect(fs.readFile(legacy, 'utf8')).resolves.toBe(old);
@@ -671,7 +671,7 @@ Old instructions content
 
       // Should report no configured tools
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('No configured tools found')
+        expect.stringContaining('No Agent tools are configured.')
       );
 
       consoleSpy.mockRestore();
@@ -763,7 +763,7 @@ Old instructions content
     }));
     const update = await runCLI(['update', ...(force ? ['--force'] : []), '--json'], { cwd: testDir });
     expect(update).toMatchObject({ exitCode: 0, stderr: '' });
-    expect(JSON.parse(update.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RESTART_REQUIRED' }));
+    expect(JSON.parse(update.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'TOOL_RESTART_REQUIRED' }));
     await expect(fs.readFile(stale, 'utf8')).resolves.toBe(current);
     for (const { file, content, before } of baseline) {
       await expect(fs.readFile(file, 'utf8')).resolves.toBe(content);
@@ -796,7 +796,7 @@ Old instructions content
       const result = await runCLI(['update', '--json'], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 0, stderr: '' });
       expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-        code: 'GLOBAL_CONFIG_WARNING', message: expect.stringContaining('profile, workflows, delivery'),
+        code: 'GLOBAL_CONFIG_WARNING', message: expect.stringContaining('`profile`, `workflows`, `delivery`'),
       }));
       expect(JSON.parse(await fs.readFile(config, 'utf8'))).toEqual({ featureFlags });
       for (const tool of ['.claude', '.codex']) {
@@ -886,15 +886,15 @@ Old instructions content
       );
 
       const consolidatedCalls = calls.filter(call =>
-        call.includes('Detected new tools:')
+        call.includes('Detected new Agent tools:')
       );
       expect(consolidatedCalls).toHaveLength(1);
       expect(consolidatedCalls[0]).toContain('GitHub Copilot');
       expect(consolidatedCalls[0]).toContain('Windsurf');
-      expect(consolidatedCalls[0]).toContain("Run 'xirang setup' to add them.");
+      expect(consolidatedCalls[0]).toContain('Run `xirang setup` to add them.');
 
       const repeatedSingularCalls = calls.filter(call =>
-        call.includes('Detected new tool:')
+        call.includes('Detected new Agent tool:')
       );
       expect(repeatedSingularCalls).toHaveLength(0);
 
@@ -915,7 +915,7 @@ Old instructions content
         call.map(arg => String(arg)).join(' ')
       );
       const hasNewToolMessage = calls.some(call =>
-        call.includes('Detected new tool')
+        call.includes('Detected new Agent tool')
       );
       expect(hasNewToolMessage).toBe(false);
 

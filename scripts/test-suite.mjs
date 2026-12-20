@@ -8,7 +8,7 @@ import path from 'node:path';
 export const groups = {
   'semantic-model': {
     light: [
-      'core/contract-links', 'core/model/contract-validation', 'core/model/frontmatter', 'core/model/index-map',
+      'core/model/contract-validation', 'core/model/frontmatter', 'core/model/index-map',
       'core/model/kernel-e2e', 'core/model/parser', 'core/model/regression-removed-rules', 'core/model/repair',
       'core/model/serializer', 'core/model/serializer.pbt', 'core/model/validator', 'core/parsers/section-blocks',
       'core/semantic-diff', 'core/validation', 'core/validation.cross-check',
@@ -47,14 +47,12 @@ export const groups = {
       'core/workflow-installation', 'integration/commit-guide', 'integration/hooks-command',
     ],
   },
-  'architecture-view': {
+  'architecture': {
     light: [
       'commands/arch-outline', 'commands/arch-plan-remove', 'commands/arch-query', 'commands/arch-search',
-      'commands/arch-snapshot', 'core/likec4/artifact-cache', 'core/likec4/generator', 'core/likec4/local-names',
-      'core/likec4/runner-staleness', 'core/likec4/runtime-projection', 'core/view-likec4-once',
-      'core/view-parse-count', 'unit/utils/architecture-validator',
+      'commands/arch-snapshot', 'core/model/local-names', 'unit/utils/architecture-validator',
     ],
-    heavy: ['commands/arch-impact', 'core/likec4/generator-validate', 'core/likec4/reserved-names', 'core/view', 'integration/arch-command'],
+    heavy: ['commands/arch-impact', 'integration/arch-command'],
   },
   'agent-work-surface': {
     light: [

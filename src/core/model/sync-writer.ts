@@ -9,7 +9,6 @@ import {
   serializeElementUnit,
   serializeRelationshipContainer,
   serializeRelationshipKindUnit,
-  serializeViewUnit,
 } from './serializer.js';
 import type { EntityType, Relationship, SemanticModel } from './types.js';
 
@@ -113,11 +112,6 @@ export async function writeMinimal(
     emit('relationship-kind', kind.identity, `metamodel/${visibleFilename(kind.identity)}.md`, kind, previousRelationshipKinds.get(kind.identity), serializeRelationshipKindUnit);
   }
 
-  const previousViews = indexOriginals('authored-view', previous.model.views, item => item.identity);
-  for (const view of expected.views) {
-    emit('authored-view', view.identity, `views/${visibleFilename(view.identity)}.md`, view, previousViews.get(view.identity), serializeViewUnit);
-  }
-
   const containerOf = (relationship: Relationship): string =>
     previous.index.moduleOfRelationship(relationship)?.path ?? `relationships/${visibleFilename(relationship.kind)}.yaml`;
   const groups = new Map<string, Relationship[]>();
@@ -160,7 +154,7 @@ export async function writeMinimal(
       const aliases = caseGroups.get(key) ?? [];
       for (const other of aliases) {
         // Paths present in the same snapshot are already distinct. With no new install,
-        // there is no unresolved alias and no reason to probe a Formal directory.
+        // there is no unresolved alias and no reason to probe a Semantic Model directory.
         if (!(files.has(target) && !current.has(target)) && !(files.has(other) && !current.has(other))) continue;
         if (await pathsAlias(root, other, target)) {
           throw new Error(`Sync target path collision: ${owners.get(other)} at ${other} and ${owner} at ${target}`);

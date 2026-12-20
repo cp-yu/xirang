@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { stringify } from 'yaml';
+import { cliLiteral } from '../utils/cli-text.js';
 
 /**
  * Zod schema for global Xirang configuration.
@@ -26,36 +27,23 @@ export const DEFAULT_CONFIG: GlobalConfigType = {
 
 const KNOWN_TOP_LEVEL_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
 
-/**
- * Validate a config key path for CLI set operations.
- * Unknown top-level keys are rejected unless explicitly allowed by the caller.
- */
-export function validateConfigKeyPath(path: string): { valid: boolean; reason?: string; retired?: boolean } {
-  const rawKeys = path.split('.');
+type ConfigKeyPathValidation = { valid: true } | { valid: false; reason: 'invalid' | 'unknown' | 'retired'; detail: string };
 
-  if (rawKeys.length === 0 || rawKeys.some((key) => key.trim() === '')) {
-    return { valid: false, reason: 'Key path must not be empty' };
-  }
+/** Validate a dot-separated key path for global configuration queries and writes. */
+export function validateConfigKeyPath(path: string): ConfigKeyPathValidation {
+  const parts = path.split('.');
+  if (parts.some(part => !part.trim())) return { valid: false, reason: 'invalid', detail: 'key paths cannot contain empty segments' };
 
-  const rootKey = rawKeys[0];
-  if (rootKey === 'propose' || rootKey === 'optimization') {
-    return { valid: false, retired: true, reason: `The ${rootKey} configuration has been retired` };
+  const [root] = parts;
+  if (root === 'propose' || root === 'optimization') {
+    return { valid: false, reason: 'retired', detail: `the ${cliLiteral(root)} configuration has been retired` };
   }
-  if (!KNOWN_TOP_LEVEL_KEYS.has(rootKey)) {
-    return { valid: false, reason: `Unknown top-level key "${rootKey}"` };
+  if (!KNOWN_TOP_LEVEL_KEYS.has(root)) {
+    return { valid: false, reason: 'unknown', detail: `top-level key ${cliLiteral(root)} is not registered` };
   }
-
-  if (rootKey === 'featureFlags') {
-    if (rawKeys.length > 2) {
-      return { valid: false, reason: 'featureFlags values are booleans and do not support nested keys' };
-    }
-    return { valid: true };
+  if (root === 'featureFlags' && parts.length > 2) {
+    return { valid: false, reason: 'invalid', detail: `${cliLiteral(root)} values are booleans and do not support nested keys` };
   }
-
-  if (rawKeys.length > 1) {
-    return { valid: false, reason: `"${rootKey}" does not support nested keys` };
-  }
-
   return { valid: true };
 }
 

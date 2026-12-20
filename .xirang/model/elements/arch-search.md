@@ -4,14 +4,14 @@ identity: arch-search
 kind: capability-specification
 parent: deterministic-operations
 title: Arch Search
-definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行为：只读 Formal Semantic Model，在 Element identity、title、definition 与其单一 Contract 的 Section 标题中执行确定性检索，使用稳定匹配优先级并返回可解释的统一结果。
+definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行为：只读 current Semantic Model，在 Element identity、title、definition 与其单一 Contract 的 Section 标题中执行确定性检索，使用稳定匹配优先级并返回可解释的统一结果。
 ---
 
 ## Contract
 
 ### Section: Scope and Non-goals
 
-`xirang arch search <query>` SHALL 只读取 Formal Semantic Model，并 SHALL 在 Element identity、title、definition、其单一 Contract 的 Section 标题中执行确定性文本检索。不检索派生 FQN。命令 MUST NOT 读取 active Change、Semantic Delta、implementation code 或 Git evidence。
+`xirang arch search <query>` SHALL 只读取 current Semantic Model，并 SHALL 在 Element identity、title、definition、其单一 Contract 的 Section 标题中执行确定性文本检索。不检索派生 FQN。命令 MUST NOT 读取 active Change、Semantic Delta、implementation code 或 Git evidence。
 
 ### Section: Business Logic
 
@@ -28,7 +28,7 @@ definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行�
 
 文本首行回显查询与匹配规则，第二行写明 `<returned> of <total> shown` 及所用 limit；每个结果一行 `<rank>. <identity> [<kind>] "<title>" parent=<parent>`，随后逐行列出命中字段、命中类型与片段，截取的片段注明原长。
 
-命令 SHALL NOT 创建、修改或删除任何文件。搜索 SHALL 在 Formal Semantic Model IR 上执行（elementId、title、definition 与 Section 标题），不使用 Contract registry、文件路径构造或 filesystem 遍历，因此结果在 macOS、Linux 与 Windows 上保持一致。
+命令 SHALL NOT 创建、修改或删除任何文件。搜索 SHALL 在 current Semantic Model IR 上执行（elementId、title、definition 与 Section 标题），不使用 Contract registry、文件路径构造或 filesystem 遍历，因此结果在 macOS、Linux 与 Windows 上保持一致。
 
 ### Section: Edge Cases and Exception Handling
 
@@ -47,7 +47,7 @@ definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行�
 #### 不读取 Change 或代码
 
 - 项目同时存在 active Change 与实现文件
-- `arch search` SHALL 仅从 Formal Semantic Model 构建结果
+- `arch search` SHALL 仅从 current Semantic Model 构建结果
 - SHALL NOT 返回 Change、文件 symbol、import 或 call evidence
 
 #### exact identity 优先于文本命中
@@ -90,7 +90,7 @@ definition: Arch Search 定义 `xirang arch search` 的确定性文本检索行�
 
 #### 无匹配正常返回
 
-- 有效 Formal 中没有任何 Element 字段或宿主 Element 的 Contract 文本命中 query
+- 有效 current Semantic Model 中没有任何 Element 字段或宿主 Element 的 Contract 文本命中 query
 - 命令 SHALL exit code `0`
 - JSON 输出 SHALL 包含空 `data.matches` 数组
 

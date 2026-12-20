@@ -15,7 +15,7 @@ list SHALL 仅扫描 .xirang/changes/ 活动目录，排除 archive/，默认与
 
 ### Section: Business Logic
 
-默认表格 SHALL 展示名称、`status` 与 Goals 进度，--long 另含标题、改动对象数及 Goals、Required Corrections 的完成情况；无标题时不重复输出名称。默认最近修改排序，--sort name 按名称，`--sort` 取其他值时以 `INVALID_ARGUMENT` 非零退出，结果确定。日期一律为 ISO 8601（文本为 `YYYY-MM-DD`），不随系统区域变化。
+默认表格 SHALL 展示名称、`status` 与 Goals 进度，--long 另含标题、改动对象数及 Goals、Required Corrections 的完成情况；无标题时不重复输出名称。默认最近修改排序，--sort name 按名称，`--sort` 取其他值时以 `ARGUMENT_INVALID` 非零退出，结果确定。日期一律为 ISO 8601（文本为 `YYYY-MM-DD`），不随系统区域变化。
 
 JSON 的 `data.changes` 各项为 `{name, title, valid, status, goals, corrections, changedObjects, quality, lastModified}`，`valid` 表示该 Change 能否编译为有效目标。`goals` 与 `corrections` 各为 `{total, done, skipped, pending, pendingIds}`：Goals 沿用顶层口径，不把修正或子项加入分母；`done` 仅统计 [x]，`skipped` 统计 [-]，`total` 包含跳过；Required Corrections 单独计数。`changedObjects` 为该 Change 编译结果的对象级改动数。文本与 JSON 使用同一 `status` 枚举与计数。
 

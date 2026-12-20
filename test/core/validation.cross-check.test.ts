@@ -12,7 +12,7 @@ function deltaUnit(operation: string, body: string): string {
 }
 
 /**
- * Section identity preconditions are resolved against the Formal model by `applySemanticDelta`;
+ * Section identity preconditions are resolved against the current Semantic Model by `applySemanticDelta`;
  * the Validator only checks the notation carried by the change's Element units.
  */
 describe('Section delta cross-check against the Semantic Model', () => {
@@ -39,7 +39,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
     expect(compiled.valid).toBe(false);
     expect(compiled.diagnostics).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        code: 'MODIFIED_IDENTITY_MISSING',
+        code: 'DELTA_MODIFIED_TARGET_MISSING',
         identity: 'auth.id#Ghost',
         path: 'elements/auth.id.md',
       }),
@@ -55,7 +55,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
     const compiled = await compileChange(testDir, 'test-change');
 
     expect(compiled.valid).toBe(false);
-    expect(compiled.diagnostics.map(item => item.code)).toContain('ADDED_IDENTITY_EXISTS');
+    expect(compiled.diagnostics.map(item => item.code)).toContain('DELTA_ADDED_TARGET_EXISTS');
   });
 
   it('reports REMOVED on a Section that does not exist', async () => {
@@ -66,7 +66,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
     const compiled = await compileChange(testDir, 'test-change');
 
     expect(compiled.valid).toBe(false);
-    expect(compiled.diagnostics.map(item => item.code)).toContain('REMOVED_IDENTITY_MISSING');
+    expect(compiled.diagnostics.map(item => item.code)).toContain('DELTA_REMOVED_TARGET_MISSING');
   });
 
   it('reports a Section whose host Element does not exist', async () => {
@@ -79,7 +79,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
 
     expect(compiled.valid).toBe(false);
     expect(compiled.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'ADDED_IDENTITY_MISSING', identity: 'ghost.id#New' }),
+      expect.objectContaining({ code: 'DELTA_ADDED_TARGET_MISSING', identity: 'ghost.id#New' }),
     ]));
   });
 
@@ -94,7 +94,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
 
     expect(compiled.diagnostics).toEqual([]);
     expect(compiled.valid).toBe(true);
-    expect(report.issues.filter(issue => issue.level === 'ERROR')).toEqual([]);
+    expect(report.issues.filter(issue => issue.level === 'error')).toEqual([]);
     expect(compiled.target!.elements.find(item => item.declaration.identity === 'auth.id')!.sections[0].body)
       .toBe('The system SHALL support login with MFA.\n\n#### MFA path\n- **WHEN** MFA is required\n- **THEN** a challenge is shown');
   });
@@ -110,7 +110,7 @@ describe('Section delta cross-check against the Semantic Model', () => {
     expect(report.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({
         path: 'elements/auth.id.md',
-        message: expect.stringContaining('RENAMED Sections is unsupported'),
+        message: expect.stringContaining('Unsupported Section operation heading `## RENAMED Sections`'),
       }),
     ]));
   });

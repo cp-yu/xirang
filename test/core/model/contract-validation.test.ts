@@ -1,5 +1,5 @@
 import { validateCandidateSemanticModel } from '../../../src/core/candidate/validator.js';
-import { formalBaselineDiagnostics } from '../../../src/core/model/formal-state.js';
+import { currentBaselineDiagnostics } from '../../../src/core/model/current-model.js';
 import { describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -50,7 +50,7 @@ function files(body = contract, kindText = kind): [string, string][] {
 async function createProject(body = contract, kindText = kind): Promise<string> {
   const project = await createModelRoot({});
   const root = path.join(project, '.xirang/model');
-  for (const partition of ['elements', 'metamodel', 'relationships', 'views']) {
+  for (const partition of ['elements', 'metamodel', 'relationships']) {
     await fs.mkdir(path.join(root, partition), { recursive: true });
   }
   await fs.writeFile(path.join(project, '.xirang', 'config.yaml'), 'schema: semantic-model\n');
@@ -70,9 +70,9 @@ describe('Contract validation and source locations', () => {
     const body = contract.replace('stateDiagram-v2', '### Section: Key Examples\n#### 库存不足')
       + '\n### Section: Business Logic\n';
     const units = files(body);
-    const issues = formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) });
+    const issues = currentBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) });
     const lines = units[3][1].split('\n');
-    expect(issues.find(issue => issue.code === 'DUPLICATE_SECTION_NAME')).toMatchObject({
+    expect(issues.find(issue => issue.code === 'SECTION_NAME_DUPLICATE')).toMatchObject({
       line: lines.lastIndexOf('### Section: Business Logic') + 1, repair: { templatePath: expect.any(String) },
     });
   });
@@ -120,21 +120,21 @@ describe('Contract validation and source locations', () => {
     const body = contract.replace('## Contract', '## Specification');
     const units = files(body);
     const candidate = validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })));
-    const formal = diagnostics(body);
-    for (const issues of [candidate, formal]) {
-      expect(issues.filter(item => item.code === 'UNSUPPORTED_CONTRACT_CONTENT')).toMatchObject([{
-        line: 10, message: expect.stringContaining('## Contract'),
+    const current = diagnostics(body);
+    for (const issues of [candidate, current]) {
+      expect(issues.filter(item => item.code === 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED')).toMatchObject([{
+        line: 10, suggestion: expect.stringContaining('`## Contract`'),
       }]);
     }
-    expect(candidate.map(item => item.code)).toEqual(formal.map(item => item.code));
+    expect(candidate.map(item => item.code)).toEqual(current.map(item => item.code));
   });
 
   it('preserves the identity field from a noncanonical path without attaching repairs to missing references', () => {
     const units = files();
     units[3] = ['elements/any.md', units[3][1].replace('identity: inventory', 'identity: bad name # private').replace('parent: root', 'parent: absent')];
-    for (const issues of [formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
+    for (const issues of [currentBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
       validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))]) {
-      expect(issues.find(item => item.code === 'INVALID_IDENTITY')).toMatchObject({ path: 'elements/any.md', line: 3,
+      expect(issues.find(item => item.code === 'IDENTITY_INVALID')).toMatchObject({ path: 'elements/any.md', line: 3,
         repair: { field: ['identity'], templatePath: expect.any(String) } });
       expect(issues.some(item => item.message.includes('absent') && !item.repair)).toBe(true);
     }
@@ -147,7 +147,7 @@ describe('Contract validation and source locations', () => {
     expect(rejected.exitCode).toBe(1);
     expect(rejected.stderr).toContain('elements/inventory.md:2');
     await expect(fs.stat(path.join(project, '.xirang/changes/invalid-baseline'))).rejects.toMatchObject({ code: 'ENOENT' });
-    for (const args of [['query', 'root'], ['search', 'root'], ['impact', 'root'], ['outline'], ['snapshot'], ['export']]) {
+    for (const args of [['query', 'root'], ['search', 'root'], ['impact', 'root'], ['outline'], ['snapshot']]) {
       const result = await runCLI(['arch', ...args], { cwd: project });
       expect(result.exitCode).toBe(1);
       expect(result.stderr, args[0]).toContain('elements/inventory.md:2');
@@ -156,7 +156,7 @@ describe('Contract validation and source locations', () => {
   });
 
   it('checks the Contract policy independently of a retired format or the titles chosen by the author', () => {
-    expect(diagnostics('')).toMatchObject([{ code: 'MISSING_REQUIRED_CONTRACT' }]);
+    expect(diagnostics('')).toMatchObject([{ code: 'ELEMENT_CONTRACT_MISSING' }]);
     expect(diagnostics('', kind.replace('required', 'optional'))).toEqual([]);
     expect(diagnostics('## Contract\n\n### Section: 扣减\n库存 SHALL 原子扣减。\n',
       kind.replace('business-specification', '[custom]'))).toEqual([]);

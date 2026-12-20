@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import path from 'node:path';
 import { compileChangeDelta } from '../change-compiler.js';
 import { XIRANG_DIR_NAME } from '../config.js';
@@ -12,9 +13,9 @@ import { fail, QualityEngineError } from './engine.js';
 // Read the same object tree for tasks and both sources of Section
 // identities. Neither ignored local files nor a different checkout are inputs.
 async function snapshot(root: string, commit: string, change: string) {
-  const formal = path.posix.join(XIRANG_DIR_NAME, MODEL_DIR_NAME);
+  const modelPrefix = path.posix.join(XIRANG_DIR_NAME, MODEL_DIR_NAME);
   const delta = path.posix.join(XIRANG_DIR_NAME, 'changes', change);
-  const units = [formal, delta].flatMap(dir => PARTITIONS.map(part => path.posix.join(dir, part)));
+  const units = [modelPrefix, delta].flatMap(dir => PARTITIONS.map(part => path.posix.join(dir, part)));
   const paths = [...units, path.posix.join(delta, 'tasks.md')];
   const tree = await gitOutput(root, ['ls-tree', '-rz', commit, '--', ...paths]);
   const entries = new Map<string, string>();
@@ -22,9 +23,9 @@ async function snapshot(root: string, commit: string, change: string) {
     if (!row) continue;
     const tab = row.indexOf('\t');
     const file = row.slice(tab + 1);
-    if (!/^100(?:644|755) blob /.test(row)) fail('COMMITTED_FILE_INVALID', `Expected a committed regular file: ${file}`);
+    if (!/^100(?:644|755) blob /.test(row)) fail('COMMITTED_FILE_INVALID', `Path ${cliLiteral(file)} is not a regular file at commit ${cliLiteral(commit)}.`);
     const parts = file.split('/');
-    if (file.startsWith(formal + '/') ? parts.slice(2).some(p => p.startsWith('.')) : isIgnoredDeltaFile(parts.at(-1)!)) continue;
+    if (file.startsWith(modelPrefix + '/') ? parts.slice(2).some(p => p.startsWith('.')) : isIgnoredDeltaFile(parts.at(-1)!)) continue;
     entries.set(file, row.slice(0, tab).split(' ')[2]);
   }
   const files = new Map<string, Buffer>();
@@ -35,7 +36,7 @@ async function snapshot(root: string, commit: string, change: string) {
       const end = bytes.indexOf(10, offset);
       const [id, type, length] = bytes.toString('ascii', offset, end).split(' ');
       const next = end + 1 + Number(length);
-      if (id !== oid || type !== 'blob' || bytes[next] !== 10) fail('COMMITTED_FILE_INVALID', `Cannot read ${file} at ${commit}.`);
+      if (id !== oid || type !== 'blob' || bytes[next] !== 10) fail('COMMITTED_FILE_INVALID', `Cannot read ${cliLiteral(file)} at commit ${cliLiteral(commit)}.`);
       files.set(file, bytes.subarray(end + 1, next));
       offset = next + 1;
     }
@@ -47,7 +48,7 @@ async function snapshot(root: string, commit: string, change: string) {
   return {
     tasks: files.get(delta + '/tasks.md'),
     async lookup() {
-      const base = parseSemanticModelFiles(decodeSemanticFiles(partitionFiles(formal)));
+      const base = parseSemanticModelFiles(decodeSemanticFiles(partitionFiles(modelPrefix)));
       const deltaFiles = decodeSemanticFiles(partitionFiles(delta), undefined, 'delta');
       const compiled = await compileChangeDelta(root, change, { base, deltaFiles, plan: { plans: [], diagnostics: [] } });
       const lookup = compiled.taskSectionLookup();
@@ -59,12 +60,12 @@ async function snapshot(root: string, commit: string, change: string) {
 export async function checkCommittedTasks({ checkoutRoot, commit, change, assignment }: Omit<ReviewContext, 'assignmentId'>) {
   const tree = await snapshot(checkoutRoot, commit, change);
   const tasksPath = path.join(XIRANG_DIR_NAME, 'changes', change, 'tasks.md');
-  if (!tree.tasks) fail('TASKS_MISSING', 'Expected committed tasks.md.', tasksPath);
+  if (!tree.tasks) fail('TASKS_MISSING', 'The committed `tasks.md` file is missing.', tasksPath);
   const hasSection = await tree.lookup();
   const structure = validateTaskStructure(tree.tasks, hasSection);
   if (!structure.valid) {
     const diagnostics = structure.issues.map(issue => ({
-      code: issue.code === 'unknown-goal-contract' ? 'TASKS_CONTRACT_UNRESOLVED' : 'TASKS_INVALID',
+      code: issue.code === 'TASKS_CONTRACT_UNRESOLVED' ? 'TASKS_CONTRACT_UNRESOLVED' : 'TASKS_INVALID',
       path: tasksPath, line: issue.line, message: issue.message, repair: issue.repair,
     }));
     const unresolved = diagnostics.every(item => item.code === 'TASKS_CONTRACT_UNRESOLVED');
@@ -74,7 +75,7 @@ export async function checkCommittedTasks({ checkoutRoot, commit, change, assign
   if (assignment.reviewKind !== 'early-partial') return;
   const selection = reviewTaskIssues(tree.tasks, { earlyGoals: assignment.goals, hasSection });
   if (selection.length) {
-    throw new QualityEngineError('EARLY_GOALS_INVALID', selection.join('\n'),
-      selection.map(message => ({ code: 'EARLY_GOALS_INVALID', path: tasksPath, message })));
+    throw new QualityEngineError('ASSIGNMENT_GOALS_INVALID', selection.join('\n'),
+      selection.map(message => ({ code: 'ASSIGNMENT_GOALS_INVALID', path: tasksPath, message })));
   }
 }

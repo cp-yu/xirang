@@ -52,7 +52,6 @@ const MODEL: Record<string, string> = {
   'elements/cap.a.md': CAP_A,
   'elements/cap.b.md': '---\nentity: element-declaration\nidentity: cap.b\nkind: capability\nparent: root\ntitle: B\ndefinition: Second capability\n---\n\n## Contract\n\n### Section: Only\n\nSHALL hold.\n\n#### Only case\n\n- THEN it holds\n',
   'relationships/invokes.yaml': 'relationships:\n  - source: cap.a\n    kind: invokes\n    target: cap.b\n',
-  'views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: Overview\n---\n',
 };
 
 const DELTA: Record<string, string> = {
@@ -137,10 +136,6 @@ function normalizeForComparison(model: SemanticModel): SemanticModel {
     })),
     relationships: [...model.relationships].sort((left, right) =>
       (`${left.source}${left.kind}${left.target}` < `${right.source}${right.kind}${right.target}` ? -1 : 1)),
-    views: byIdentity(model.views).map(view => ({
-      ...view,
-      ...(Array.isArray(view.include) ? { include: sortStrings(view.include)! } : {}),
-    })),
   };
 }
 
@@ -168,7 +163,6 @@ describe('kernel pipeline end to end', () => {
       .filter(file => !(before.get(file)?.equals(tree.get(file) ?? Buffer.alloc(0)) ?? false));
     expect(rewritten).toEqual(['elements/cap.a.md', 'elements/cap.c.md', 'relationships/invokes.yaml']);
     expect(tree.get('metamodel/capability.md')!.equals(before.get('metamodel/capability.md')!)).toBe(true);
-    expect(tree.get('views/overview.md')!.equals(before.get('views/overview.md')!)).toBe(true);
 
     await applyTree(root, tree);
     const reparsed = await parseSemanticModel(root);
@@ -187,7 +181,6 @@ describe('kernel pipeline end to end', () => {
   it('treats cross-unit collection order and file placement as non-semantic', async () => {
     const canonical = await parseSemanticModel(await createModelRoot(MODEL));
     const scrambled = await parseSemanticModel(await createModelRoot({
-      'views/zzz-first.md': MODEL['views/overview.md'],
       'elements/9-b.md': MODEL['elements/cap.b.md'],
       'elements/nested/deep/0-a.md': MODEL['elements/cap.a.md'],
       'elements/root-unit.md': MODEL['elements/root.md'],

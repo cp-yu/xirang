@@ -1,7 +1,6 @@
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { renderFrontmatter, renderScalar } from './frontmatter.js';
 import type {
-  AuthoredView,
   ElementKind,
   ModelElement,
   Relationship,
@@ -41,10 +40,6 @@ export function serializeRelationshipKindUnit(kind: RelationshipKind): string {
   return unit(renderFrontmatter('relationship-kind', fields), body);
 }
 
-export function serializeViewUnit(view: AuthoredView): string {
-  return renderFrontmatter('authored-view', { ...view });
-}
-
 export function compareRelationships(left: Relationship, right: Relationship): number {
   return compareUtf8Bytes(left.source, right.source)
     || compareUtf8Bytes(left.kind, right.kind)
@@ -61,7 +56,7 @@ export function serializeRelationshipContainer(kind: string, items: Relationship
   return `relationships:\n${entries.join('')}`;
 }
 
-/** IR → four partitions. Deterministic: the same IR always produces the same bytes. */
+/** IR → three partitions. Deterministic: the same IR always produces the same bytes. */
 export function serializeSemanticModel(model: SemanticModel): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   const add = (relativePath: string, content: string): void => {
@@ -71,7 +66,6 @@ export function serializeSemanticModel(model: SemanticModel): Map<string, Buffer
   for (const element of model.elements) add(`elements/${element.declaration.identity}.md`, serializeElementUnit(element));
   for (const kind of model.elementKinds) add(`metamodel/${kind.identity}.md`, serializeElementKindUnit(kind));
   for (const kind of model.relationshipKinds) add(`metamodel/${kind.identity}.md`, serializeRelationshipKindUnit(kind));
-  for (const view of model.views) add(`views/${view.identity}.md`, serializeViewUnit(view));
 
   const byKind = new Map<string, Relationship[]>();
   for (const kind of model.relationshipKinds) byKind.set(kind.identity, []);

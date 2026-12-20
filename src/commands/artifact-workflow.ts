@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Command } from 'commander';
@@ -35,7 +36,7 @@ export interface StatusArtifact {
 
 /** Blockers are workflow facts. Each code has one owner: the stage that repairs it. */
 export interface StatusBlocker {
-  code: 'MISSING_ARTIFACT' | 'UNREADABLE_TASKS' | TaskStructureIssue['code'];
+  code: 'ARTIFACT_MISSING' | 'TASKS_UNREADABLE' | TaskStructureIssue['code'];
   path: string;
   line?: number;
   message: string;
@@ -48,8 +49,7 @@ export type StatusQuality =
   | ReturnType<typeof presentQuality>;
 
 function presentQuality(record: QualityRecord) {
-  const { reviews, opt } = qualityFacts(record);
-  return { status: 'present' as const, reviews, opt: opt && 'reason' in opt ? { disposition: 'not-performed' as const, reason: opt.reason } : opt };
+  return { status: 'present' as const, ...qualityFacts(record) };
 }
 
 export interface WorkflowStatus {
@@ -105,14 +105,14 @@ export async function loadWorkflowStatus(
     }
     artifacts.push(artifact);
     if (status !== 'done' && !(id === 'tasks' && unreadable)) blockers.push({
-      code: 'MISSING_ARTIFACT', path: definition.generates, message: `Missing required artifact: ${id}`, owner: 'propose',
+      code: 'ARTIFACT_MISSING', path: definition.generates, message: `Required artifact ${cliLiteral(id)} is missing.`, owner: 'propose',
     });
   }
 
   for (const { code, line, message, repair } of issues) {
     blockers.push({ code, path: GOAL_TRACKING_FILE, line, message, owner: 'propose', repair });
   }
-  if (unreadable) blockers.push({ code: 'UNREADABLE_TASKS', path: GOAL_TRACKING_FILE, message: unreadable.message, owner: 'propose' });
+  if (unreadable) blockers.push({ code: 'TASKS_UNREADABLE', path: GOAL_TRACKING_FILE, message: unreadable.message, owner: 'propose' });
 
   const result: WorkflowStatus = {
     change: changeName,
@@ -131,11 +131,11 @@ export async function loadWorkflowStatus(
       if (record) result.quality = presentQuality(record);
     } catch (cause) {
       result.quality = { status: 'unreadable' };
-      const code = cause instanceof QualityEngineError ? cause.code : 'QUALITY_READ_FAILED';
+      const code = cause instanceof QualityEngineError ? cause.code : 'QUALITY_RECORD_UNREADABLE';
       reportDiagnostic({
         code, message: (cause as Error).message, level: 'warning', affects: ['quality'],
         scope: { kind: 'change', ref: changeName, file: '.quality.json' },
-        suggestion: 'Check the Quality record before relying on review status. Other Change facts are still available.',
+        suggestion: 'Check the Quality record before relying on Review status.',
       });
     }
   }
@@ -222,7 +222,7 @@ export interface NewChangeOptions {
 
 export async function newChangeCommand(name: string | undefined, options: NewChangeOptions): Promise<void> {
   if (!name) {
-    throw new CliError('INVALID_ARGUMENT', 'Missing required argument <name>');
+    throw new CliError('ARGUMENT_INVALID', 'Missing required argument `<name>`.');
   }
 
   const projectRoot = process.cwd();
@@ -240,19 +240,19 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
 export function registerArtifactWorkflowCommands(program: Command) {
   program
     .command('status')
-    .description('Display artifact completion status for a change (experimental)')
-    .option('--change <id>', 'Change name to show status for')
-    .option('--no-quality', 'Report artifacts and goals without reading Quality')
-    .option('--no-records', 'Skip the bound Record list')
-    .option('--details', 'List every Semantic Delta file')
-    .option('--json', 'Output as JSON')
+    .description('Show the status of a Change’s artifacts and implementation goals (experimental).')
+    .option('--change <id>', 'Show status for the named Change.')
+    .option('--no-quality', 'Report artifacts and goals without reading Quality.')
+    .option('--no-records', 'Omit the Decision Records bound to the Change.')
+    .option('--details', 'List every Semantic Delta file.')
+    .option('--json', 'Output as JSON.')
     .action(statusCommand);
 
-  const newCmd = program.command('new').description('Create new items (experimental)');
+  const newCmd = program.command('new').description('Create Changes (experimental).');
 
   newCmd
     .command('change <name>')
-    .description('Create a new change directory (experimental)')
-    .option('--description <text>', 'Description to add to README.md')
+    .description('Create a Change directory (experimental).')
+    .option('--description <text>', 'Add this description to `README.md`.')
     .action(newChangeCommand);
 }

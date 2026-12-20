@@ -18,7 +18,7 @@ export interface InstallationResult {
   backupPath?: string;
   message: string;
   instructions?: string[];
-  warnings?: string[];
+  warnings?: { message: string; suggestion: string }[];
   // Shell-specific optional fields
   isOhMyZsh?: boolean;
   zshrcConfigured?: boolean;

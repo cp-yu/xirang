@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { isUtf8 } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -10,13 +11,14 @@ import {
 } from './command-schema.js';
 import type { ArtifactRepair } from '../artifact-repair.js';
 import { qualityStorageDiagnostics } from './diagnostics.js';
+import { describeSchemaIssues } from './input.js';
 
 export const QUALITY_FILE = '.quality.json';
 
 export interface QualityDiagnostic {
   code: string; path?: string; line?: number; message: string;
   scope?: { kind: string; ref: string; file?: string; line?: number }; repair?: ArtifactRepair;
-  expected?: string; actual?: string; fix?: string;
+  expected?: string; actual?: string; suggestion?: string;
 }
 
 export class QualityEngineError extends Error {
@@ -41,7 +43,7 @@ const qualityRecordSchema = z.strictObject({
   baseline: baselineSchema.optional(), schemaVersion: z.literal(schemaVersion), changeId: z.string().min(1),
   reviews: z.array(review),
   opt: z.discriminatedUnion('disposition', [
-    z.strictObject({ disposition: z.literal('not_performed'), reason: z.string().regex(/\S/) }),
+    z.strictObject({ disposition: z.literal('not-performed'), reason: z.string().regex(/\S/) }),
     z.strictObject({ disposition: z.literal('delivered'), opinions: z.array(opt).min(1) }),
   ]).nullable(),
 }).superRefine((record, ctx) => {
@@ -50,7 +52,7 @@ const qualityRecordSchema = z.strictObject({
     const schema = context.role === 'review' ? reviewDelivery(context.assignment) : optDelivery(context.assignment);
     if (context.change !== record.changeId || !isDeepStrictEqual(context.baseline, record.baseline)
       || ids.has(context.assignmentId) || !schema.safeParse(opinion).success) {
-      ctx.addIssue({ code: 'custom', message: `Invalid or duplicate delivery for assignment ${context.assignmentId}.` });
+      ctx.addIssue({ code: 'custom', message: `Invalid or duplicate delivery for assignment ${cliLiteral(String(context.assignmentId))}.` });
     }
     ids.add(context.assignmentId);
   }
@@ -113,14 +115,14 @@ export async function loadQualityRecord(changeDir: string): Promise<QualityRecor
     throw cause;
   }
   let parsedJson: unknown;
-  if (!isUtf8(bytes)) fail(qualityStorageDiagnostics.malformed.code, `Invalid UTF-8 in ${QUALITY_FILE}.`, file);
+  if (!isUtf8(bytes)) fail(qualityStorageDiagnostics.malformed.code, `File ${cliLiteral(QUALITY_FILE)} is not valid UTF-8.`, file);
   try { parsedJson = JSON.parse(bytes.toString('utf8')); }
-  catch { return fail(qualityStorageDiagnostics.malformed.code, `Malformed JSON in ${QUALITY_FILE}.`, file); }
+  catch { return fail(qualityStorageDiagnostics.malformed.code, `Cannot parse JSON in ${cliLiteral(QUALITY_FILE)}.`, file); }
   if (parsedJson && typeof parsedJson === 'object' && 'schemaVersion' in parsedJson && parsedJson.schemaVersion !== schemaVersion) {
-    fail(qualityStorageDiagnostics.version.code, `Unsupported Quality record schemaVersion ${String(parsedJson.schemaVersion)}; expected version ${schemaVersion}. The file was left unchanged.`, file);
+    fail(qualityStorageDiagnostics.version.code, `Unsupported Quality record \`schemaVersion\` ${cliLiteral(String(parsedJson.schemaVersion))}; expected ${cliLiteral(String(schemaVersion))}.`, file);
   }
   const parsed = qualityRecordSchema.safeParse(parsedJson);
-  if (!parsed.success) fail(qualityStorageDiagnostics.invalid.code, parsed.error.issues.map(item => `${item.path.join('.')}: ${item.message}`).join('; '), file);
+  if (!parsed.success) fail(qualityStorageDiagnostics.invalid.code, describeSchemaIssues(parsed.error, parsedJson, { 'opt.disposition': ['not-performed', 'delivered'] }), file);
   if (parsed.data.changeId !== path.basename(path.resolve(changeDir))) {
     fail(qualityStorageDiagnostics.mismatch.code, qualityStorageDiagnostics.mismatch.message, file);
   }

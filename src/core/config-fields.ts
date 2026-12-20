@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { z } from 'zod';
 import { hookNames } from './hooks/registry.js';
 import { ProjectConfigSchema, fieldDefault } from './project-config-schema.js';
@@ -11,19 +12,19 @@ export interface ProjectConfigField {
 }
 
 export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
-  { path: 'schema', description: 'Built-in workflow schema.', scope: 'artifact workflow', example: 'semantic-model' },
-  { path: 'proseLanguage', description: 'Language of authored prose; preserve canonical headings, IDs, keys, paths and code tokens.', scope: 'all applicable artifacts', example: 'zh-CN' },
-  { path: 'docLanguage', description: 'Read alias used only when proseLanguage is absent.', scope: 'all applicable artifacts', example: 'zh-CN' },
-  { path: 'decomposition', description: 'Absolute or project-root relative path to the decomposition guidance file.', scope: 'structural work', reference: true },
-  { path: 'correctionReview', description: 'Absolute or project-root relative guidance path. Copy .xirang/references/quality/review-after-corrections.md to customize when corrections need independent Follow-up Review.', scope: 'after handling a round of findings', example: 'docs/review-after-corrections.md', reference: true },
-  { path: 'optimizationReview', description: 'Absolute or project-root relative guidance path. Copy .xirang/references/quality/review-after-optimization.md to customize when retained improvements need independent Follow-up Review.', scope: 'after Opt', example: 'docs/opt review.md', reference: true },
-  { path: 'context', description: 'Project background, preserved verbatim; maximum 50KB.', scope: 'all applicable artifacts', example: 'Tech stack: TypeScript, Node.js' },
-  { path: 'architecture.outline.definitionDepth', description: 'Non-negative Definition loading depth; does not crop the tree or control browser expansion. --definition-depth overrides one query.', scope: 'arch outline' },
-  { path: 'git.isolation', description: 'Implementation checkout selection.', scope: 'Git extension' },
-  { path: 'git.commitGuide', description: 'Optional project-relative, home-relative (~/), or absolute commit guidance file.', scope: 'commit messages', reference: true, example: 'docs/commit-guide.md' },
-  { path: 'git.merge.strategy', description: 'Merge strategy.', scope: 'Archive' },
-  { path: 'git.branch.deleteAfterArchive', description: 'Whether to delete the completed change branch.', scope: 'Archive' },
-  { path: 'extensions', description: 'Ordered extension names or directories; see .xirang/hooks.md.', scope: 'hook delivery' },
+  { path: 'schema', description: 'Select the format of the Semantic Model and Change artifacts.', scope: 'artifact workflow', example: 'semantic-model' },
+  { path: 'proseLanguage', description: 'Language of authored prose; preserve canonical headings, identities, keys, paths and code tokens.', scope: 'all applicable artifacts', example: 'zh-CN' },
+  { path: 'docLanguage', description: 'Read alias used only when `proseLanguage` is absent.', scope: 'all applicable artifacts', example: 'zh-CN' },
+  { path: 'decomposition', description: 'Absolute path or path relative to the project root directory to the decomposition guidance file.', scope: 'structural work', reference: true },
+  { path: 'correctionReview', description: 'Absolute guidance path or path relative to the project root directory. Copy `.xirang/references/quality/review-after-corrections.md` to customize when corrections need independent Follow-up Review.', scope: 'after handling a round of findings', example: 'docs/review-after-corrections.md', reference: true },
+  { path: 'optimizationReview', description: 'Absolute guidance path or path relative to the project root directory. Copy `.xirang/references/quality/review-after-optimization.md` to customize when retained improvements need independent Follow-up Review.', scope: 'after Optimization', example: 'docs/opt review.md', reference: true },
+  { path: 'context', description: 'Project background, preserved verbatim; maximum 50 KB.', scope: 'all applicable artifacts', example: 'Tech stack: TypeScript, Node.js' },
+  { path: 'architecture.outline.definitionDepth', description: 'Limit how deep `xirang arch outline` loads Element definitions without cropping the hierarchy; `--definition-depth` overrides the setting for one invocation.', scope: 'arch outline' },
+  { path: 'git.isolation', description: 'Select whether Change Implementation uses the current checkout or an isolated checkout.', scope: 'Git extension' },
+  { path: 'git.commitGuide', description: 'Optional path to commit message guidance, relative to the project root directory, relative to the home directory (`~/`), or absolute.', scope: 'commit messages', reference: true, example: 'docs/commit-guide.md' },
+  { path: 'git.merge.strategy', description: 'Select how Archive merges an isolated implementation checkout.', scope: 'Archive' },
+  { path: 'git.branch.deleteAfterArchive', description: 'Select whether Archive deletes the completed Change branch.', scope: 'Archive' },
+  { path: 'extensions', description: 'Ordered extension names or directories; see `.xirang/hooks.md`.', scope: 'hook delivery' },
   { path: 'hooks', description: 'Project guidance appended after enabled extensions. Each point applies only to its own consumer; an empty list adds no guidance.', scope: 'matching hook point only', example: { 'proposal.before': ['State the verification method'] } },
 ];
 
@@ -43,14 +44,16 @@ export function allowedConfigValues(key: string): readonly unknown[] | undefined
 
 export function describeProjectConfig(): string {
   return [
-    'Project configuration: .xirang/config.yaml (.yml fallback; .yaml takes precedence).',
-    'xirang config: documentation; xirang config project: effective values; xirang config check: detailed read-only validation.',
-    'Global tool settings: config path/list/get/set/unset/reset/edit (--scope global).',
+    'Project configuration: `.xirang/config.yaml` (`.xirang/config.yml` is the fallback).',
+    'Use `xirang config` for documentation, `xirang config project` for effective values, or `xirang config check` for a read-only check.',
+    'Use `xirang config path` to locate the global configuration, or the `list`, `get`, `set`, `unset`, `reset` and `edit` subcommands to manage it (`--scope global`).',
     '',
     ...PROJECT_CONFIG_FIELDS.map(field => {
       const value = fieldDefault(field.path);
       const allowed = allowedConfigValues(field.path);
-      return `${field.path} — ${field.description}${allowed ? ` Allowed: ${allowed.join(", ")}.` : ""}\n  Scope: ${field.scope}. ${value === undefined ? `Optional; example: ${JSON.stringify(field.example)}` : `Default: ${JSON.stringify(value)}`}`;
+      const detail = value !== undefined ? `Default: ${cliLiteral(JSON.stringify(value))}.`
+        : field.example === undefined ? 'Optional.' : `Optional; example: ${cliLiteral(JSON.stringify(field.example))}.`;
+      return `${cliLiteral(field.path)} — ${field.description}${allowed ? ` Allowed values: ${allowed.map(value => cliLiteral(String(value))).join(', ')}.` : ''}\n  Scope: ${field.scope}. ${detail}`;
     }),
   ].join('\n');
 }

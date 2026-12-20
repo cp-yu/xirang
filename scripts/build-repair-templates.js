@@ -17,7 +17,6 @@ function modelTemplate(entity, delta) {
     return delta ? yaml + '    operation: ADDED\n' : yaml;
   }
   if (entity === 'relationship-kind') return renderFrontmatter(entity, fields);
-  if (entity === 'authored-view') return renderFrontmatter('authored-view', { ...fields, include: '*' });
   if (entity === 'element-kind') return renderFrontmatter('element-kind', { ...fields, contract: 'required' });
   const header = renderFrontmatter('element-declaration', { ...fields, kind: 'element', parent: 'project', definition: 'Retain records.' });
   const section = serializeSection({ name: 'Record retention', body: 'The system retains the record.' });

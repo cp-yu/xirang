@@ -17,16 +17,16 @@ beforeEach(async () => {
 });
 afterEach(() => fs.rm(root, { recursive: true, force: true }));
 
-it('identifies colliding Formal and Delta diagnostics alongside a Plan error', async () => {
+it('identifies colliding current Semantic Model and Delta diagnostics alongside a Plan error', async () => {
   const file = 'elements/broken.md';
   const change = path.join(root, '.xirang', 'changes', 'demo');
-  const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+  const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
   for (const dir of [path.join(root, '.xirang', 'model'), change]) await fs.writeFile(path.join(dir, file), source);
   await fs.writeFile(path.join(change, 'proposal.md'), Buffer.from([0xff]));
   const text = await run();
   const json = await run('--json');
   expect([text.exitCode, json.exitCode]).toEqual([1, 1]);
-  for (const [source, path, line] of [['formal', file, 4], ['delta', file, 4], ['plan', 'proposal.md', 1]]) {
+  for (const [source, path, line] of [['current', file, 4], ['delta', file, 4], ['plan', 'proposal.md', 1]]) {
     expect.soft(text.stderr).toContain(source + ':' + path + ':' + line);
     expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ scope: expect.objectContaining({ kind: source, file: path, line }) }));
   }
@@ -37,7 +37,7 @@ it('reports an invalid operation without echoing the aliased definition', async 
   await writeChangeDelta(root, 'demo', { [file]: '---\nentity: element-declaration\nidentity: item\nkind: capability\ndefinition: &body |\n  PRIVATE\n  other detail\noperation: *body\n---\n' });
   const text = await run();
   const json = await run('--json');
-  expect(text.stderr).toContain('delta:' + file + ':8: INVALID_OPERATION');
+  expect(text.stderr).toContain('delta:' + file + ':8: DELTA_OPERATION_INVALID');
   expect(JSON.parse(json.stdout).diagnostics[0].repair.field).toEqual(['operation']);
   expect(text.stderr + json.stderr).not.toMatch(/PRIVATE|other detail/);
 });
@@ -97,17 +97,17 @@ it('indexes a section-only change without prose; selected content retains contex
 });
 
 it.each([
-  { args: ['item'], code: 'AMBIGUOUS_IDENTITY', candidates: ['element:item', 'relationship-kind:item'] },
-  { args: ['root', 'rooot'], code: 'UNKNOWN_IDENTITY', candidates: ['root'] },
-  { args: ['root', '--all'], code: 'INVALID_ARGUMENT' },
+  { args: ['item'], code: 'IDENTITY_AMBIGUOUS', candidates: ['element:item', 'relationship-kind:item'] },
+  { args: ['root', 'rooot'], code: 'IDENTITY_UNKNOWN', candidates: ['root'] },
+  { args: ['root', '--all'], code: 'ARGUMENT_INVALID' },
 ])('rejects $code without partial output', async ({ args, code, candidates }) => {
   const result = await run(...args, '--json');
   expect(result.exitCode).toBe(1);
   const response = JSON.parse(result.stdout);
   expect(response.data).toBeUndefined();
   expect(response.diagnostics[0]).toMatchObject({ code });
-  if (code === 'AMBIGUOUS_IDENTITY') expect(response.diagnostics[0].candidates).toEqual(candidates);
-  if (code === 'UNKNOWN_IDENTITY') expect(response.diagnostics[0].candidates[0]).toBe(candidates?.[0]);
+  if (code === 'IDENTITY_AMBIGUOUS') expect(response.diagnostics[0].candidates).toEqual(candidates);
+  if (code === 'IDENTITY_UNKNOWN') expect(response.diagnostics[0].candidates[0]).toBe(candidates?.[0]);
 });
 
 it('uses the same compiler on an initialized empty model and returns zero entries for an empty Delta', async () => {
@@ -136,16 +136,15 @@ it('keeps removed Element content, including its Contract, and the complete rela
   await writeChangeDelta(root, 'demo', {
     'elements/changed.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: item\n---\n',
     'relationships/old.yaml': 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: item\n    target: item\n',
-    'views/new.md': '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
   });
   const all = await run('--all');
   expect(all.exitCode, all.stderr).toBe(0);
   expect(all.stdout).toContain('-SHALL keep original body.');
   const entries = JSON.parse((await run('--json')).stdout).data.objects;
   expect(entries).toContainEqual(expect.objectContaining({ source: 'root', kind: 'item', target: 'item', operation: 'REMOVED' }));
-  const detail = JSON.parse((await run('overview', 'relationship-kind:item', 'root', '--json')).stdout).data.objects;
-  expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['authored-view', 'relationship-kind', 'element']);
-  expect(detail[2].hierarchy).toEqual({ basis: 'expected', parent: null, children: [{ identity: 'item', membership: 'removed' }] });
+  const detail = JSON.parse((await run('relationship-kind:item', 'root', '--json')).stdout).data.objects;
+  expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['relationship-kind', 'element']);
+  expect(detail[1].hierarchy).toEqual({ basis: 'expected', parent: null, children: [{ identity: 'item', membership: 'removed' }] });
 });
 
 it('reports a rejected Relationship operation with a tuple, never its internal key', async () => {
@@ -158,7 +157,7 @@ it('reports a rejected Relationship operation with a tuple, never its internal k
   expect(text.stderr).toContain('root --item--> item');
   expect(json.stdout).not.toContain('\\u0000');
   expect(JSON.parse(json.stdout).diagnostics).toMatchObject([{
-    code: 'REMOVED_IDENTITY_MISSING', relationship: { source: 'root', kind: 'item', target: 'item' },
+    code: 'DELTA_REMOVED_TARGET_MISSING', relationship: { source: 'root', kind: 'item', target: 'item' },
   }]);
 });
 
@@ -171,22 +170,6 @@ it('does not label a Section as modified just because its preceding Section was 
   const [item] = JSON.parse(result.stdout).data.objects;
   expect(item.change.sections).toEqual([{ title: 'Behavior', operation: 'REMOVED', before: expect.any(String) }]);
   expect(item.target.sections).toEqual([{ title: 'Stable', operation: 'UNCHANGED', included: false }]);
-});
-
-it.each([
-  ['trailing spaces', 'A title', 'A title  '],
-  ['YAML quoting', 'A title', 'A title: details'],
-])('renders raw single-line view fields when %s changes', async (_case, before, after) => {
-  const view = (title: string) => `---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: ${JSON.stringify(title)}\n---\n`;
-  await fs.writeFile(path.join(root, '.xirang', 'model', 'views', 'overview.md'), view(before));
-  await writeChangeDelta(root, 'demo', {
-    [path.posix.join('views', 'change.md')]: view(after).replace('entity:', 'operation: MODIFIED\nentity:'),
-  });
-  const detail = await run('overview');
-  expect(detail.exitCode, detail.stderr).toBe(0);
-  expect(detail.stdout.split('\n')).toEqual(expect.arrayContaining([`-title: ${before}`, `+title: ${after}`]));
-  const [json] = JSON.parse((await run('overview', '--json')).stdout).data.objects;
-  expect(json).toMatchObject({ change: { before: { title: before } }, target: { title: after } });
 });
 
 it('renders shared field lines only once when a value becomes multiline', async () => {
@@ -205,31 +188,26 @@ it('renders shared field lines only once when a value becomes multiline', async 
   expect(lines).toContainEqual(expect.stringMatching(/^\+ +Added line$/));
 });
 
-it('preserves trailing spaces in multiline declaration and view field diffs', async () => {
+it('preserves trailing spaces in multiline Declaration field diffs', async () => {
   const before = 'first line\nlast line';
-  const view = (title: string) => `---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: ${JSON.stringify(title)}\n---\n`;
   const modified = (unit: string) => unit.replace('entity:', 'operation: MODIFIED\nentity:');
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', definition: before }] }));
-  await fs.writeFile(path.join(root, '.xirang', 'model', 'views', 'overview.md'), view(before));
   await writeChangeDelta(root, 'demo', {
     'elements/changed.md': modified(elementUnit({ identity: 'item', definition: before + '  ' })),
-    'views/change.md': modified(view(before + '  ')),
   });
-  for (const [id, field] of [['element:item', 'definition'], ['overview', 'title']]) {
-    const detail = await run(id);
-    expect(detail.exitCode, detail.stderr).toBe(0);
-    expect(detail.stdout).toMatch(/^- +last line\n\+ +last line {2}$/m);
-    const [json] = JSON.parse((await run(id, '--json')).stdout).data.objects;
-    expect(json.change.before[field]).toBe(before);
-    expect((json.target.declaration ?? json.target)[field]).toBe(before + '  ');
-  }
+  const detail = await run('element:item');
+  expect(detail.exitCode, detail.stderr).toBe(0);
+  expect(detail.stdout).toMatch(/^- +last line\n\+ +last line {2}$/m);
+  const [json] = JSON.parse((await run('element:item', '--json')).stdout).data.objects;
+  expect(json.change.before.definition).toBe(before);
+  expect(json.target.declaration.definition).toBe(before + '  ');
 });
 
 it('rejects a duplicate Delta operation before emitting an index', async () => {
   await writeChangeDelta(root, 'demo', { 'elements/conflict.md': await fs.readFile(path.join(root, '.xirang', 'changes', 'demo', 'elements', 'changed.md'), 'utf8') });
   const result = await run('--json');
   expect(result).toMatchObject({ exitCode: 1, stderr: '' });
-  expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [expect.objectContaining({ code: 'CONFLICTING_OPERATIONS' })] });
+  expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [expect.objectContaining({ code: 'DELTA_OPERATION_CONFLICT' })] });
   expect(JSON.parse(result.stdout)).not.toHaveProperty('data');
 });
 
@@ -246,18 +224,18 @@ it('keeps the unknown-tag warning and the invalid operation together on the JSON
   expect(JSON.parse(result.stdout).data).toBeUndefined();
   expect(JSON.parse(result.stdout).diagnostics).toEqual(expect.arrayContaining([
     expect.objectContaining({ level: 'warning', message: expect.stringContaining('!MODIFIED') }),
-    expect.objectContaining({ level: 'error', code: 'INVALID_OPERATION' }),
+    expect.objectContaining({ level: 'error', code: 'DELTA_OPERATION_INVALID' }),
   ]));
 });
 
-it('separates a successful projection from structured Formal YAML warnings', async () => {
+it('separates a successful projection from structured current Semantic Model YAML warnings', async () => {
   await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'),
     elementUnit({ identity: 'root', kind: 'project', parent: null }).replace('title: "root"', 'title: !important Root'));
   const result = builtExpected('root');
   expect(result.status, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).data.objects[0].target.declaration.title).toBe('Root');
   expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({
-    level: 'warning', scope: expect.objectContaining({ kind: 'formal', file: path.posix.join('elements', 'root.md') }), message: expect.stringContaining('!important'),
+    level: 'warning', scope: expect.objectContaining({ kind: 'current', file: path.posix.join('elements', 'root.md') }), message: expect.stringContaining('!important'),
   }));
 });
 
@@ -266,7 +244,7 @@ it('reports unsupported relationship collection keys without leaking a YAML conv
   const result = builtExpected('--all');
   expect(result.status).toBe(1);
   expect(JSON.parse(result.stdout).data).toBeUndefined();
-  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD' }));
+  expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED' }));
 });
 
 it('retains a relationship tag warning when identity selection subsequently fails', async () => {

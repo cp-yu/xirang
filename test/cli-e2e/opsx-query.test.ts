@@ -6,6 +6,6 @@ describe('active architecture navigation boundary', () => {
     const result = await runCLI(['xirang', 'query', 'cap.example'], { cwd: process.cwd() });
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("unknown command 'xirang'");
+    expect(result.stderr).toContain("Unknown command `xirang`.");
   });
 });

@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -23,14 +24,15 @@ export type RecordWorkspaceErrorCode =
   | 'RECORD_WRITE_BUSY'
   | 'RECORD_NOT_DAMAGED'
   | 'RECORD_SOURCE_CHANGED'
-  | 'RECORD_NOT_FOUND'
-  | 'INVALID_RECORD_ROUTING'
+  | 'RECORD_UNKNOWN'
+  | 'WORKSPACE_MISSING'
+  | 'RECORD_ENCODING_INVALID'
   | 'RECORD_ALREADY_BOUND'
-  | 'CONTEXT_MISMATCH'
-  | 'EMPTY_PAYLOAD'
-  | 'UNSAFE_MANAGED_PATH'
-  | 'MANAGED_PATH_CONFLICT'
-  | 'UNSUPPORTED_RECORD_VERSION'
+  | 'RECORD_CONTEXT_MISMATCH'
+  | 'RECORD_PAYLOAD_EMPTY'
+  | 'MANAGED_PATH_UNSAFE'
+  | 'RECORD_ALREADY_EXISTS'
+  | 'RECORD_VERSION_UNSUPPORTED'
   ;
 
 export class RecordWorkspaceError extends Error {
@@ -74,7 +76,7 @@ async function ensureDirectory(target: string): Promise<void> {
   const stat = await lstat(target);
   if (stat) {
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
-      workspaceError('UNSAFE_MANAGED_PATH', `Managed directory is not a regular directory: ${target}`);
+      workspaceError('MANAGED_PATH_UNSAFE', `Managed path ${cliLiteral(target)} is not a directory or is a symbolic link.`);
     }
     return;
   }
@@ -87,7 +89,7 @@ async function assertProjectRoot(projectRoot: string): Promise<string> {
   const root = path.resolve(projectRoot);
   const rootStat = await lstat(root);
   if (!rootStat?.isDirectory() || rootStat.isSymbolicLink()) {
-    workspaceError('UNSAFE_MANAGED_PATH', `Project root is not a regular directory: ${root}`);
+    workspaceError('MANAGED_PATH_UNSAFE', `Project root directory ${cliLiteral(root)} is not a directory or is a symbolic link.`);
   }
   return root;
 }
@@ -96,7 +98,7 @@ async function inspectDirectory(target: string): Promise<string | undefined> {
   const stat = await lstat(target);
   if (!stat) return undefined;
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
-    workspaceError('UNSAFE_MANAGED_PATH', `Managed directory is not a regular directory: ${target}`);
+    workspaceError('MANAGED_PATH_UNSAFE', `Managed path ${cliLiteral(target)} is not a directory or is a symbolic link.`);
   }
   return target;
 }
@@ -120,19 +122,19 @@ async function ensureRecordRoot(projectRoot: string): Promise<string> {
 /** CLI Record mutations share a workspace lock. A competing operation fails without writing. */
 export async function withRecordWriteLock<T>(projectRoot: string, action: () => Promise<T>, json?: boolean): Promise<T> {
   const root = path.join(await assertProjectRoot(projectRoot), '.xirang');
-  if (!await inspectDirectory(root)) workspaceError('RECORD_NOT_FOUND', 'Xirang workspace does not exist');
+  if (!await inspectDirectory(root)) workspaceError('WORKSPACE_MISSING', 'Xirang workspace does not exist');
   const lock = path.join(root, '.record-write-lock');
   try {
     await fs.mkdir(lock);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    workspaceError('RECORD_WRITE_BUSY', `Record write lock exists: ${lock}. Retry after the other Xirang command finishes; remove it only after verifying no writer is active.`);
+    workspaceError('RECORD_WRITE_BUSY', `Decision Record write lock ${cliLiteral(lock)} already exists.`);
   }
   try { return await action(); }
   finally {
     try { await fs.rmdir(lock); }
     catch (error) {
-      diagnostic(`Could not release Record write lock ${lock}: ${describeError(error)}. Keep the operation result; remove the lock only after verifying no writer is active.`, 'RECORD_LOCK_CLEANUP', json);
+      diagnostic(`Cannot release Decision Record write lock ${cliLiteral(lock)} (${cliLiteral(describeError(error))}).`, 'RECORD_LOCK_CLEANUP', json);
     }
   }
 }
@@ -160,7 +162,7 @@ export function diffRecordPayloads(
 async function assertRegularFile(target: string): Promise<void> {
   const stat = await lstat(target);
   if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
-    workspaceError('UNSAFE_MANAGED_PATH', `Managed path is not a regular file: ${target}`);
+    workspaceError('MANAGED_PATH_UNSAFE', `Managed path ${cliLiteral(target)} is not a regular file.`);
   }
 }
 
@@ -194,7 +196,7 @@ export async function listRecords(projectRoot: string): Promise<RecordWorkspaceR
   if (xirang) {
     const legacy = await inspectDirectory(path.join(xirang, 'changes'));
     if (legacy && (await fs.readdir(legacy)).some(name => name.startsWith('.explore-'))) {
-      workspaceError('UNSUPPORTED_RECORD_VERSION', 'Legacy structural records require explicit user handling; no files were migrated or deleted');
+      workspaceError('RECORD_VERSION_UNSUPPORTED', 'Legacy structural records are unsupported and were left unchanged.');
     }
   }
   const records = await activeRecordNames(projectRoot);
@@ -233,7 +235,7 @@ export async function listBoundRecords(
     } catch (error) {
       const message = describeError(error);
       const repair = error instanceof RecordDocumentError ? error.repair : undefined;
-      if (!onInvalidRouting) throw new RecordWorkspaceError('INVALID_RECORD_ROUTING', message, undefined, repair);
+      if (!onInvalidRouting) throw new RecordWorkspaceError('RECORD_ENCODING_INVALID', message, undefined, repair);
       onInvalidRouting(message, filename, repair, error instanceof RecordDocumentError ? error.line : undefined);
     }
   }
@@ -243,7 +245,7 @@ export async function listBoundRecords(
 async function exactRecordRoot(projectRoot: string, filename: string) {
   validateRecordFilename(filename);
   const root = await inspectRecordRoot(projectRoot);
-  if (!root || !(await fs.readdir(root)).includes(filename)) workspaceError('RECORD_NOT_FOUND', `Record not found: ${filename} (use its exact filename)`);
+  if (!root || !(await fs.readdir(root)).includes(filename)) workspaceError('RECORD_UNKNOWN', `Unknown Decision Record ${cliLiteral(filename)}.`);
   return root;
 }
 
@@ -278,7 +280,7 @@ export async function repairRecord(projectRoot: string, filename: string, digest
   return withRecordWriteLock(projectRoot, async () => {
     const original = await repairSource(projectRoot, filename, digest);
     if (original.source === undefined) {
-      throw new RecordDocumentError('UNVERIFIABLE_RECORD', 'Cannot verify the design and history of a non-UTF-8 Record. Preserve the original and ask the user.');
+      throw new RecordDocumentError('RECORD_SOURCE_UNVERIFIABLE', 'Cannot verify the design and history of a Decision Record that is not valid UTF-8.');
     }
     const document = parseDesignRecord(candidate, origin);
     const context = await readRecordSemanticContext(projectRoot);
@@ -304,7 +306,7 @@ export async function createRecord(
     const payload = normalizeRecordPayload(input);
     assertRecordStructure(payload.structure, context.model);
     const absolutePath = assertContainedPath(changesRoot, path.join(changesRoot, filename));
-    if (await lstat(absolutePath)) workspaceError('MANAGED_PATH_CONFLICT', `Record already exists: ${filename}`);
+    if (await lstat(absolutePath)) workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
     const document: DesignRecordDocument = {
       metadata: {
         entity: 'confirmed-design-record',
@@ -356,7 +358,7 @@ export async function renameRecord(
     const target = path.join(root, filename);
     const aliased = !!await lstat(target);
     if (aliased && (filename.toLowerCase() !== explorationId.toLowerCase() || (await fs.readdir(root)).includes(filename))) {
-      workspaceError('MANAGED_PATH_CONFLICT', `Record already exists: ${filename}`);
+      workspaceError('RECORD_ALREADY_EXISTS', `Decision Record ${cliLiteral(filename)} already exists.`);
     }
     await fs.rename(current.absolutePath, target);
     return showRecord(projectRoot, filename);
@@ -374,12 +376,12 @@ export async function bindRecord(projectRoot: string, filename: string, change: 
   return withRecordWriteLock(projectRoot, async () => {
     await assertChangeDirectory(projectRoot, change);
     const record = await showRecord(projectRoot, filename);
-    if (record.document.payload.context !== 'change') workspaceError('CONTEXT_MISMATCH', 'Only Change records can be bound to a Change');
+    if (record.document.payload.context !== 'change') workspaceError('RECORD_CONTEXT_MISMATCH', 'Only Change records can be bound to a Change');
     const bound = record.document.metadata.change;
     if (bound === change) return;
     if (bound) workspaceError('RECORD_ALREADY_BOUND', `${filename} is already bound to ${bound}`);
     const content = insertRecordBinding(record.bytes.toString('utf8'), change);
-    if (parseDesignRecord(content).metadata.change !== change) workspaceError('INVALID_RECORD_ROUTING', `Cannot set binding for ${filename}`);
+    if (parseDesignRecord(content).metadata.change !== change) workspaceError('RECORD_ENCODING_INVALID', `Cannot set binding for ${filename}`);
     await atomicWrite(record.absolutePath, content);
   });
 }

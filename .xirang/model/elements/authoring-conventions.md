@@ -35,11 +35,11 @@ Element Contracts SHALL 使用一致、可解析的结构；每份 Contract 通�
 
 ### Section: Header-Based Section Identification
 
-Section 标题 SHALL 作为 Formal 与 change-local 源之间的 unique identity。Section operation vocabulary SHALL 只有 `ADDED`、`MODIFIED`、`REMOVED`。
+Section 标题 SHALL 作为 current Semantic Model 与 change-local 源之间的 unique identity。Section operation vocabulary SHALL 只有 `ADDED`、`MODIFIED`、`REMOVED`。
 
 - 处理 delta changes 时，SHALL 使用 normalized exact `### Section: <标题>` header 匹配；normalization SHALL 为 trim 后 case-sensitive equality。
 - Section 标题变化时，change SHALL 在 REMOVED section 声明 old title，并在 ADDED section 包含 new title 的完整目标 Section；MUST NOT 使用 `## RENAMED Sections`，因为标题即 identity。
-- 创建或修改 Sections 时，target Contract 内 SHALL 不存在 duplicate normalized headers；validation SHALL 将 duplicates 报为 ERROR。
+- 创建或修改 Sections 时，target Contract 内 SHALL 不存在 duplicate normalized headers；validation SHALL 将 duplicates 报为 error。
 
 ### Section: 变更内 Contract 表达目标稳态
 
@@ -62,11 +62,10 @@ Change-local Section Entries SHALL 使用 ADDED、MODIFIED、REMOVED。ADDED/MOD
 - **审阅变化**
   - 审阅一个 active change
   - Agent 与用户 MAY 使用 `xirang check --change <name> --preview` 查看 concise preview
-  - MAY 在 `xirang view` 选择该 active change 查看 Contract 与结构 diff
 
 - **Review projections 一致**
-  - 同一 Formal 与 change inputs 未变化
-  - CLI、JSON 与 Web SHALL 使用一致的 identities、operations、counts 与 diagnostics
+  - 同一 current Semantic Model 与 change inputs 未变化
+  - CLI 与 JSON SHALL 使用一致的 identities、operations、counts 与 diagnostics
 
 ### Section: Verb–Noun CLI Command Structure
 

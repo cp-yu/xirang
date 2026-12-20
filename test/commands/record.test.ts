@@ -12,7 +12,7 @@ describe('Record command registration', () => {
     try {
       expect(await listRecords(root)).toEqual([]);
       await expect(showRecord(root, 'design.md')).rejects.toMatchObject({
-        code: 'RECORD_NOT_FOUND',
+        code: 'RECORD_UNKNOWN',
       });
       await expect(fs.access(path.join(root, '.xirang'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {

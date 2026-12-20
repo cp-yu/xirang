@@ -30,7 +30,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 | `proposal`、`design`、`tasks`、`semantic-delta` 的 `.before` | 即将编写该制品 | 读取指令：该制品的 artifact reference |
 | `explore.after`、`propose.after`、`snack.after` | 阶段到达完成点：Explore 交接 Propose、Propose 收尾状态输出之后、Snack 结束总结之前 | 读取指令：完成步骤 |
 | `apply.after` | 主 Agent 已判断实施完成，尚未总结 | 读取指令：`apply/output.md` 中完成判断之后、汇报之前 |
-| `build.after` | Candidate 已提升为正式模型 | 随 `xirang candidate promote` 成功输出携带 |
+| `build.after` | Candidate 已提升为 current Semantic Model | 随 `xirang candidate promote` 成功输出携带 |
 | `archive.after` | 归档已成功，输出注明归档模式 | 随 `xirang archive` 成功输出携带 |
 
 读取指令按表中的入口交付：`explore/summary.md` 在 “Before a ready Summary:” 前及交接末尾；`propose/closing.md` 在完整收尾检查前及交接后；Snack 在结束总结前。Apply 的点分别由阶段与表中对应的 reference 交付。实施完成时由主 Agent 主动读取并遵循 `apply.after`，不等待 CLI 写入或归档。修订由 Propose 入口读取 `propose.before`。返回探索入口读取 `explore.before`，不触发独立 Summary 的专用点。不在 `.xirang/hooks/` 写内容副本；config 与 setup 的引导指向 `.xirang/hooks.md`。
@@ -45,7 +45,7 @@ Extension Mechanism SHALL 定义 hook 点及其契约、扩展的声明与启用
 
 **查询与文档。** `xirang hooks` SHALL 列出 hook 表、已启用扩展及各点当前生效的来源：每个点给出 `point`、`when`（触发时机）、`consumer`（读取该点的 skill、reference 或命令）、`delivery`（`read` 或 `output`）与 `additions`（追加内容的来源）；没有追加内容时文本写明仅有内置指导，不留空。文本以带表头的表格呈现全部点。某个已启用扩展无效时，列表仍给出其他来源的点并附该扩展的诊断，以非零退出。setup/update 由 hook 表生成 `.xirang/hooks.md`：按流程顺序列出各点名称、框架此时保证、送达位置或命令，给出各点先后关系的文字流程（如 `explore.before → explore.self-review.before → explore.after → propose.before → …`），以及 `hooks` 与 `extension.yaml` 的写法示例；静态点表与 CLI 一致，当前生效来源由运行时查询提供。
 
-**独立验证。** `xirang extensions check [内置扩展名或项目扩展目录]` SHALL 只读验证扩展：项目扩展始终按目录定位，声明名不作为目录别名；指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容，并与 `config check` 使用同一检查逻辑，一次报出全部问题。通过退出 0，默认文本静默，JSON 的 `data` 为 `{checked}`，每项 `{name, kind, dir, hooks, files}`；未启用任何扩展时为空列表并附 info 诊断 `NO_EXTENSIONS_ENABLED`。失败非零退出，每个问题以 `EXTENSION_MANIFEST_INVALID`、`EXTENSION_HOOK_UNKNOWN`、`EXTENSION_KNOWLEDGE_UNREADABLE` 或 `EXTENSION_IDENTITY_CONFLICT` 指出扩展、相关路径和原因。 此命令不是 update 的步骤，也不是读取 hook 的前置操作。
+**独立验证。** `xirang extensions check [内置扩展名或项目扩展目录]` SHALL 只读验证扩展：项目扩展始终按目录定位，声明名不作为目录别名；指定对象时检查该扩展，无须先启用；不带参数时检查项目已启用的扩展。检查声明格式、hook 点名及所有声明的知识文件是否可读，不执行文件内容，并与 `config check` 使用同一检查逻辑，一次报出全部问题。通过退出 0，默认文本静默，JSON 的 `data` 为 `{checked}`，每项 `{name, kind, dir, hooks, files}`；未启用任何扩展时为空列表并附 info 诊断 `EXTENSION_NONE_ENABLED`。失败非零退出，每个问题以 `EXTENSION_MANIFEST_INVALID`、`EXTENSION_HOOK_UNKNOWN`、`EXTENSION_KNOWLEDGE_UNREADABLE` 或 `EXTENSION_IDENTITY_CONFLICT` 指出扩展、相关路径和原因。 此命令不是 update 的步骤，也不是读取 hook 的前置操作。
 
 ### Section: Edge Cases and Exception Handling
 

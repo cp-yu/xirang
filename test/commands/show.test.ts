@@ -32,7 +32,7 @@ describe('top-level show command', () => {
       env: { XIRANG_INTERACTIVE: '0' },
     });
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain('Nothing to show.');
+    expect(result.stderr).toContain('No Change was specified.');
     expect(result.stderr).toContain('xirang show <change>');
     expect(result.stderr).not.toContain('xirang change show');
   });
@@ -82,7 +82,7 @@ describe('top-level show command', () => {
     expect(text.stderr).toContain('Template:');
     const json = await runCLI([...args.filter(arg => arg !== '--long'), '--json'], { cwd: testDir });
     const issue = JSON.parse(json.stdout).diagnostics[0];
-    expect(issue).toMatchObject({ code: 'INVALID_PLAN_ENCODING', scope: { file: 'proposal.md', line: 3 }, repair: {
+    expect(issue).toMatchObject({ code: 'PLAN_ENCODING_INVALID', scope: { file: 'proposal.md', line: 3 }, repair: {
       agentPrompt: expect.any(String), templatePath: expect.stringContaining('proposal.md'),
     } });
   });
@@ -206,19 +206,19 @@ describe('top-level show command', () => {
   it('rejects an editor projection without JSON instead of showing the proposal', async () => {
     const result = await runCLI(['show', 'demo', '--review'], { cwd: testDir });
     expect(result).toMatchObject({ exitCode: 1, stdout: '' });
-    expect(result.stderr).toContain('INVALID_ARGUMENT');
+    expect(result.stderr).toContain('ARGUMENT_INVALID');
     expect(result.stderr).toContain('--json');
   });
 
   it('includes compiler warnings without hiding a usable index or review projection', async () => {
     const kind = path.join(testDir, '.xirang', 'model', 'metamodel', 'capability.md');
-    await fs.rename(kind, path.join(testDir, '.xirang', 'model', 'views', 'capability.md'));
+    await fs.rename(kind, path.join(testDir, '.xirang', 'model', 'elements', 'capability.md'));
     for (const options of [[], ['--review']]) {
       const result = await runCLI(['show', 'demo', '--json', ...options], { cwd: testDir });
       expect(result).toMatchObject({ exitCode: 0, stderr: '' });
       expect(JSON.parse(result.stdout)).toMatchObject({ success: true, data: { valid: true,
         [options.length ? 'sources' : 'objects']: expect.any(Array),
-      }, diagnostics: [expect.objectContaining({ level: 'warning', code: 'ENTITY_PARTITION_MISMATCH' })] });
+      }, diagnostics: [expect.objectContaining({ level: 'warning', code: 'UNIT_PARTITION_MISMATCH' })] });
     }
   });
 
@@ -232,7 +232,7 @@ describe('top-level show command', () => {
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).data).toBeUndefined();
-    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'REMOVED_IDENTITY_MISSING' }));
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'DELTA_REMOVED_TARGET_MISSING' }));
   });
 
   it('ignores legacy proposal and change-local specs as semantic sources', async () => {
@@ -262,13 +262,13 @@ describe('top-level show command', () => {
     const result = await runCLI(['change', 'list'], { cwd: testDir });
 
     expect(result.exitCode).not.toBe(0);
-    expect(`${result.stdout}\n${result.stderr}`).toContain("unknown command 'change'");
+    expect(`${result.stdout}\n${result.stderr}`).toContain("Unknown command `change`.");
   });
 
   it('prints nearest matches when not found', async () => {
     const result = await runCLI(['show', 'unknown-item'], { cwd: testDir });
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("Unknown item 'unknown-item'");
+    expect(result.stderr).toContain("Unknown active Change `unknown-item`.");
     expect(result.stderr).toContain('Did you mean:');
   });
 });

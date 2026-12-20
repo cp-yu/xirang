@@ -6,26 +6,26 @@ interface Placement {
 
 interface HookPoint {
   name: string;
-  guarantee: string;
-  location: string;
+  when: string;
+  consumer: string;
   delivery: 'read' | 'output';
   placements: Placement[];
 }
 
-function read(name: string, guarantee: string, ...placements: Placement[]): HookPoint {
-  const location = placements.map(({ file }) => {
+function read(name: string, when: string, ...placements: Placement[]): HookPoint {
+  const consumer = placements.map(({ file }) => {
     if (file.startsWith('skills/')) return `xirang-${file.slice('skills/'.length, -'.md'.length)} skill`;
     if (file.startsWith('agents/')) return `xirang-${file.slice('agents/'.length, -'.md'.length)} agent`;
     return `.xirang/${file}`;
   }).join(', ');
-  return { name, guarantee, location, delivery: 'read', placements };
+  return { name, when, consumer, delivery: 'read', placements };
 }
 function stage(name: string, skill = name, ...extra: Placement[]) {
   return read(name + '.before', 'Stage selected, before work begins',
     { file: `skills/${skill}.md`, position: 'after', anchor: '{{common-prerequisite}}' }, ...extra);
 }
-function done(name: string, location: string, guarantee: string): HookPoint {
-  return { name: name + '.after', guarantee, location, delivery: 'output', placements: [] };
+function done(name: string, consumer: string, when: string): HookPoint {
+  return { name: name + '.after', when, consumer, delivery: 'output', placements: [] };
 }
 const reference = (file: string, position: Placement['position'], anchor?: string): Placement => ({ file: `references/${file}.md`, position, anchor });
 export const artifactHookFile = (id: string) => `references/artifacts/${id}.md`;

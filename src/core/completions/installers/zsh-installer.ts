@@ -1,4 +1,5 @@
 import { diagnostic } from '../../../utils/output.js';
+import { cliLiteral } from '../../../utils/cli-text.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
@@ -149,7 +150,7 @@ export class ZshInstaller {
       return true;
     } catch (error: any) {
       // Fail gracefully - don't break installation
-      if (error.code !== 'ENOENT') diagnostic(`Unable to configure .zshrc for completions: ${error.message}`, 'COMPLETION_WARNING');
+      if (error.code !== 'ENOENT') diagnostic(`Cannot configure \`.zshrc\` for completions (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       return false;
     }
   }
@@ -185,7 +186,7 @@ export class ZshInstaller {
       return !content.includes(completionsDir);
     } catch (error) {
       // If we can't read .zshrc, assume config is needed
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') diagnostic(`Unable to read .zshrc to check fpath config: ${error instanceof Error ? error.message : String(error)}`, 'COMPLETION_WARNING');
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') diagnostic(`Cannot read \`.zshrc\` to check fpath config (${cliLiteral(error instanceof Error ? error.message : String(error))}).`, 'COMPLETION_WARNING');
       return true;
     }
   }
@@ -241,7 +242,7 @@ export class ZshInstaller {
       return true;
     } catch (error: any) {
       // Fail gracefully
-      if (error.code !== 'ENOENT') diagnostic(`Unable to remove .zshrc configuration: ${error.message}`, 'COMPLETION_WARNING');
+      if (error.code !== 'ENOENT') diagnostic(`Cannot remove \`.zshrc\` configuration (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       return false;
     }
   }
@@ -266,7 +267,7 @@ export class ZshInstaller {
             success: true,
             installedPath: targetPath,
             isOhMyZsh,
-            message: 'Completion script is already installed (up to date)',
+            message: 'The installed completion script is up to date.',
             instructions: [
               'If completions are not working, try: exec zsh',
             ],
@@ -276,7 +277,7 @@ export class ZshInstaller {
         isUpdate = true;
       } catch (error: any) {
         // File doesn't exist or can't be read, proceed with installation
-        if (error.code !== 'ENOENT') diagnostic(`Unable to read existing completion file at ${targetPath}: ${error.message}`, 'COMPLETION_WARNING');
+        if (error.code !== 'ENOENT') diagnostic(`Cannot read existing completion file at ${cliLiteral(targetPath)} (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       }
 
       // Ensure the directory exists
@@ -341,7 +342,7 @@ export class ZshInstaller {
       return {
         success: false,
         isOhMyZsh: false,
-        message: `Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot install completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }
@@ -428,7 +429,7 @@ export class ZshInstaller {
       if (!scriptRemoved && !zshrcWasPresent) {
         return {
           success: false,
-          message: 'Completion script is not installed',
+          message: 'No completion script is installed.',
         };
       }
 
@@ -447,7 +448,7 @@ export class ZshInstaller {
     } catch (error) {
       return {
         success: false,
-        message: `Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot uninstall completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }

@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { readChangeInstanceId } from '../change-instance.js';
@@ -72,7 +73,7 @@ export async function qualityStatus(projectRoot: string, dir: string, history: b
     const directory = exchange && await viaExchange(() => exchangeDirectory(exchange, change, { checkout: projectRoot, changeInstanceId }));
     const ids = new Set(directory ? await assignmentIds(directory) : []);
     for (const id of imported.keys()) {
-      if (!ids.has(id)) gaps.push({ code: 'ASSIGNMENT_DIRECTORY_MISSING', message: `Assignment ${id}: local directory missing.`, assignmentId: id });
+      if (!ids.has(id)) gaps.push({ code: 'ASSIGNMENT_DIRECTORY_MISSING', message: `The local directory for assignment ${cliLiteral(String(id))} is missing.`, assignmentId: id });
     }
     for (const id of ids) {
       try {
@@ -85,18 +86,18 @@ export async function qualityStatus(projectRoot: string, dir: string, history: b
         if (!prior) assignments.set(id, assignmentFact(context, file?.isFile() ? 'delivered' : 'created'));
         if (file) {
           const raw = await readJson(deliveryPath).catch((cause: unknown) => {
-            if (cause instanceof QualityEngineError && cause.code === 'INVALID_INPUT') {
+            if (cause instanceof QualityEngineError && cause.code === 'INPUT_INVALID') {
               throw new QualityEngineError('DELIVERY_INVALID', cause.message);
             }
             throw cause;
           });
           const schema = context.role === 'review' ? reviewDelivery(context.assignment) : optDelivery(context.assignment);
-          if (!schema.safeParse(raw).success) throw new QualityEngineError('DELIVERY_INVALID', `Invalid delivery: ${deliveryPath}`);
+          if (!schema.safeParse(raw).success) throw new QualityEngineError('DELIVERY_INVALID', `Invalid delivery at ${cliLiteral(deliveryPath)}.`);
           if (prior && !isDeepStrictEqual(prior.opinion, raw)) throw new QualityEngineError('DELIVERY_CONFLICT', 'Delivery differs from imported opinion.');
-        } else if (prior) gaps.push({ code: 'DELIVERY_MISSING', message: `Assignment ${id}: local delivery missing.`, assignmentId: id });
+        } else if (prior) gaps.push({ code: 'DELIVERY_MISSING', message: `The local delivery for assignment ${cliLiteral(String(id))} is missing.`, assignmentId: id });
       } catch (error) {
         const fact = gapFrom(error, 'ASSIGNMENT_UNREADABLE', id);
-        gaps.push({ ...fact, message: `Assignment ${id}: ${fact.message}` });
+        gaps.push({ ...fact, message: `Assignment ${cliLiteral(String(id))}: ${fact.message}` });
       }
     }
   } catch (error) { gaps.push(gapFrom(error, 'EXCHANGE_UNREADABLE')); }
@@ -111,7 +112,7 @@ export async function qualityStatus(projectRoot: string, dir: string, history: b
       full: record?.reviews.some(({ context: { assignment } }) => assignment.reviewKind === 'full' && assignment.scope !== 'group') ? 'imported' : 'absent',
       ...(latest && { latest: reviewScope(latest.context) }),
     },
-    opt: record?.opt?.disposition === 'not_performed' ? { status: 'not-performed', reason: record.opt.reason }
+    opt: record?.opt?.disposition === 'not-performed' ? { status: 'not-performed', reason: record.opt.reason }
       : { status: record?.opt?.disposition === 'delivered' ? 'delivered' : 'absent' },
     assignments: listed,
     outstanding: listed.filter(item => item.status !== 'imported').map(item => item.id),

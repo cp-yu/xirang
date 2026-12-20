@@ -1,5 +1,5 @@
 import { formatLocatedIssue, reportDiagnostic, reportIssue } from '../../utils/output.js';
-import { formalBaselineDiagnostics, readFormalBaseline } from '../../core/model/formal-state.js';
+import { currentBaselineDiagnostics, readCurrentBaseline } from '../../core/model/current-model.js';
 import { ArtifactError } from '../../core/artifact-repair.js';
 import { isEmptySemanticModel, type SemanticModel } from '../../core/model/types.js';
 import type { ArchDiagnostic } from './failure.js';
@@ -8,13 +8,13 @@ export async function readValidArchitecture(
   projectRoot: string,
   queryIdentities: ReadonlySet<string> = new Set(),
 ): Promise<SemanticModel> {
-  const baseline = await readFormalBaseline(projectRoot);
-  const diagnostics = formalBaselineDiagnostics(baseline);
+  const baseline = await readCurrentBaseline(projectRoot);
+  const diagnostics = currentBaselineDiagnostics(baseline);
   const errors = [];
   for (const issue of diagnostics) {
-    if (issue.level === 'WARNING') {
+    if (issue.level === 'warning') {
       reportIssue(issue);
-    } else if (issue.code === 'MISSING_REQUIRED_CONTRACT' && issue.identity && queryIdentities.has(issue.identity)) {
+    } else if (issue.code === 'ELEMENT_CONTRACT_MISSING' && issue.identity && queryIdentities.has(issue.identity)) {
       // Query can still return the explicitly requested Declaration and report its absent Contract.
       reportDiagnostic({
         ...issue,
@@ -39,7 +39,7 @@ export function reportEmptyModel(model: SemanticModel): void {
     level: 'info',
     message: 'The Semantic Model has no semantic content.',
     suggestion: 'Continue Explore using authorized project evidence and record user confirmations; Propose can form the first Change without running Build.',
-    scope: { kind: 'model', ref: 'formal' },
+    scope: { kind: 'model', ref: 'current' },
   };
   reportDiagnostic(empty);
 }

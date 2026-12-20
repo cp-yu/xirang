@@ -1,10 +1,11 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { diagnosticKey } from '../yaml-diagnostic.js';
 import { attachModelRepair } from './repair.js';
 import { isDeepStrictEqual } from 'node:util';
 import { compareUtf8Bytes } from '../candidate/canonical.js';
 import { CONTRACT_STRUCTURE_GUIDANCE } from '../validation/constants.js';
 import { isMarkdownBlank, parseDeltaSpec } from '../parsers/section-blocks.js';
-import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, supportsUserMetadata, type YamlWarningSink } from './frontmatter.js';
+import { frontmatterKeys, normalizeLineEndings, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import {
   malformedSectionHeader,
   omittedUnitOwner,
@@ -17,11 +18,9 @@ import {
 import {
   atSource,
   IDENTITY_PATTERN,
-  RESERVED_AUTHORED_VIEW_IDENTITY,
   relationshipFromIdentity,
   relationshipIdentity,
   relationshipLabel,
-  type AuthoredView,
   type DiagnosticEntity,
   type DeltaOperation,
   readDeltaOperation,
@@ -68,7 +67,7 @@ export interface DeltaApplication {
 
 function error(code: string, file: string, message: string, identity?: string, entity?: DiagnosticEntity): ModelDiagnostic {
   return {
-    level: 'ERROR',
+    level: 'error',
     code,
     path: file,
     message,
@@ -88,7 +87,7 @@ const REMOVED_FIELDS = new Set(['operation', 'entity', 'identity']);
 type DeltaHeader = Extract<ReturnType<typeof splitFrontmatter>, { ok: true }>;
 
 function checkRemovedContent(file: string, entity: EntityType, identity: string, split: DeltaHeader, diagnostics: ModelDiagnostic[]): void {
-  const issue = () => error('UNEXPECTED_REMOVED_CONTENT', file, 'A REMOVED entry may only declare its identity', identity, entity);
+  const issue = () => error('DELTA_REMOVED_CONTENT_UNEXPECTED', file, 'A `REMOVED` Entry contains more than its identity.', identity, entity);
   for (const key of Object.keys(split.data)) {
     if (!REMOVED_FIELDS.has(key)) diagnostics.push(atSource(issue(), diagnosticKey(split.data, key)));
   }
@@ -108,13 +107,13 @@ function parseElementDeclaration(file: string, split: DeltaHeader, entries: Delt
   const identity = outcome.identity;
   const operation = readDeltaOperation(data.operation);
   diagnostics.push(...outcome.diagnostics.filter(diagnostic => {
-    if (diagnostic.code === 'MISSING_ELEMENT_DEFINITION') return operation !== 'REMOVED';
+    if (diagnostic.code === 'ELEMENT_DEFINITION_MISSING') return operation !== 'REMOVED';
     // A Section host or identity-only removal can omit kind. Validate every supplied reference.
-    if (diagnostic.code === 'INVALID_ELEMENT_KIND' && data.kind === undefined) return operation === 'ADDED' || operation === 'MODIFIED';
+    if (diagnostic.code === 'ELEMENT_KIND_FIELD_INVALID' && data.kind === undefined) return operation === 'ADDED' || operation === 'MODIFIED';
     return true;
   }).map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
   if (data.operation !== undefined && operation === undefined) {
-    diagnostics.push(atSource(error('INVALID_OPERATION', file, 'Unknown operation. Expected ADDED, MODIFIED or REMOVED.', identity), 'operation'));
+    diagnostics.push(atSource(error('DELTA_OPERATION_INVALID', file, `Invalid \`operation\` field; expected \`ADDED\`, \`MODIFIED\` or \`REMOVED\`.`, identity), 'operation'));
   }
   if (operation) {
     if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, identity, split, diagnostics);
@@ -128,7 +127,7 @@ function parseElementDeclaration(file: string, split: DeltaHeader, entries: Delt
 
   if (data.operation === undefined && navigationBaseline && isMarkdownBlank(body)
     && !isDeepStrictEqual(outcome.element?.declaration, navigationBaseline.get(identity))) {
-    diagnostics.push(atSource(error('MISSING_OPERATION', file, 'An Element Delta without Section operations must declare an operation unless its declaration matches Formal', identity), 'operation'));
+    diagnostics.push(atSource(error('DELTA_OPERATION_MISSING', file, 'A changed Element Declaration with no Section operations is missing an `operation` field.', identity), 'operation'));
   }
 }
 
@@ -138,39 +137,43 @@ export function sectionNotationIssues(plan: ReturnType<typeof parseDeltaSpec>, f
   const fileLine = (line: number) => bodyStartLine + line - 1;
   for (const bodyLine of plan.malformedOperationLines) {
     const line = fileLine(bodyLine);
-    diagnostics.push({ ...error('MALFORMED_SECTION_OPERATION_HEADER', file, `Expected a named ## Section operation header at line ${line}`, identity), line });
+    diagnostics.push({ ...error('DELTA_SECTION_HEADER_MALFORMED', file, `Malformed Section operation heading at line ${line}.`, identity), line,
+      suggestion: 'Use `## ADDED Sections`, `## MODIFIED Sections` or `## REMOVED Sections`.' });
   }
   for (const line of plan.malformedSectionLines) {
     diagnostics.push(malformedSectionHeader(file, identity, fileLine(line)));
   }
   for (const bodyLine of plan.unscopedContentLines) {
     const line = fileLine(bodyLine);
-    diagnostics.push({ ...error('UNSCOPED_SECTION_CONTENT', file, `Content at line ${line} is outside a Section operation`, identity), line });
+    diagnostics.push({ ...error('DELTA_CONTENT_UNSCOPED', file, `Content at line ${line} is outside a Section operation.`, identity), line });
   }
   for (const bodyLine of plan.removedContentLines) {
     const line = fileLine(bodyLine);
-    diagnostics.push({ ...error('UNEXPECTED_REMOVED_CONTENT', file, `REMOVED Sections may only name a Section (line ${line})`, identity), line });
+    diagnostics.push({ ...error('DELTA_REMOVED_CONTENT_UNEXPECTED', file, `A Section under \`## REMOVED Sections\` contains more than its name at line ${line}.`, identity), line });
   }
   for (const { name, line } of plan.unscopedSections) {
-    diagnostics.push({ ...error('MISSING_OPERATION', file, `Section "${name}" is outside an ADDED, MODIFIED or REMOVED Sections block. ${CONTRACT_STRUCTURE_GUIDANCE}`, identity), line: fileLine(line) });
+    diagnostics.push({ ...error('DELTA_OPERATION_MISSING', file, `Section ${cliLiteral(name)} is outside a Section operation block.`, identity),
+      line: fileLine(line), suggestion: CONTRACT_STRUCTURE_GUIDANCE });
   }
   for (const { name, line } of plan.duplicateSections) {
-    diagnostics.push({ ...error('DUPLICATE_OPERATION_BLOCK', file, `Repeated operation block: ## ${name}`, identity), line: fileLine(line) });
+    diagnostics.push({ ...error('DELTA_OPERATION_BLOCK_DUPLICATE', file, `Duplicate operation block ${cliLiteral(`## ${name}`)}.`, identity), line: fileLine(line) });
   }
   for (const { name, line } of plan.unsupportedSections) {
-    diagnostics.push({ ...error('UNSUPPORTED_OPERATION', file,
-      `## ${name} is unsupported. Use ADDED, MODIFIED or REMOVED Sections. For a rename, use REMOVED old Section plus ADDED new Section.`, identity), line: fileLine(line) });
+    diagnostics.push({ ...error('DELTA_OPERATION_UNSUPPORTED', file,
+      `Unsupported Section operation heading ${cliLiteral(`## ${name}`)}; expected \`## ADDED Sections\`, \`## MODIFIED Sections\` or \`## REMOVED Sections\`.`, identity),
+      line: fileLine(line), suggestion: 'For a rename, remove the old Section under `## REMOVED Sections` and add the new Section under `## ADDED Sections`.' });
   }
   for (const operation of ['added', 'modified', 'removed'] as const) {
     const line = plan.operationLines[operation];
     if (line && plan[operation].length === 0) {
-      diagnostics.push({ ...error('EMPTY_OPERATION_BLOCK', file,
-        `## ${operation.toUpperCase()} Sections contains no Section entries. ${CONTRACT_STRUCTURE_GUIDANCE}`, identity), line: fileLine(line) });
+      diagnostics.push({ ...error('DELTA_OPERATION_BLOCK_EMPTY', file,
+        `Operation block ${cliLiteral(`## ${operation.toUpperCase()} Sections`)} contains no Sections.`, identity),
+        line: fileLine(line), suggestion: CONTRACT_STRUCTURE_GUIDANCE });
     }
   }
   if (!Object.keys(plan.operationLines).length && !plan.unscopedSections.length && !plan.unsupportedSections.length) {
-    diagnostics.push({ ...error('MISSING_OPERATION', file,
-      `Section entries must appear under ## ADDED/MODIFIED/REMOVED Sections. ${CONTRACT_STRUCTURE_GUIDANCE}`, identity), line: bodyStartLine });
+    diagnostics.push({ ...error('DELTA_OPERATION_MISSING', file,
+      'Section entries are outside a Section operation block.', identity), line: bodyStartLine, suggestion: CONTRACT_STRUCTURE_GUIDANCE });
   }
   return diagnostics;
 }
@@ -194,11 +197,7 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
   const identity = split.data.identity;
   // A removal may not have an entity in the target model to validate.
   if (entity && typeof identity === 'string' && identity !== '' && !IDENTITY_PATTERN.test(identity)) {
-    diagnostics.push(atSource(error('INVALID_IDENTITY', file, `Invalid ${entity} identity`, undefined, entity), 'identity'));
-    return;
-  }
-  if (entity === 'authored-view' && identity === RESERVED_AUTHORED_VIEW_IDENTITY) {
-    diagnostics.push(atSource(error('RESERVED_VIEW_IDENTITY', file, 'Authored View identity full-model is reserved for the default Full Model', identity, entity), 'identity'));
+    diagnostics.push(atSource(error('IDENTITY_INVALID', file, `Invalid identity for unit of type ${cliLiteral(entity)}.`, undefined, entity), 'identity'));
     return;
   }
   const start = diagnostics.length;
@@ -219,13 +218,13 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
 
 function parseFrontmatterEntry(file: string, split: DeltaHeader, entity: EntityType | undefined, entries: DeltaEntry[], diagnostics: ModelDiagnostic[], navigationBaseline?: NavigationBaseline): void {
   const identity = split.data.identity;
-  if (entity && !supportsUserMetadata(entity) && split.data.operation !== 'REMOVED') {
+  if (entity === 'relationship-kind' && split.data.operation !== 'REMOVED') {
     const fields = frontmatterKeys(entity);
     const unknown = Object.keys(split.data).filter(key => key !== 'entity' && key !== 'operation' && !fields.includes(key))
       .map(key => diagnosticKey(split.data, key));
     if (unknown.length) {
-      diagnostics.push(atSource(error('UNSUPPORTED_DELTA_FIELD', file,
-        `${entity} Delta has unsupported frontmatter fields: ${unknown.sort(compareUtf8Bytes).map(key => JSON.stringify(key)).join(', ')}`,
+      diagnostics.push(atSource(error('DELTA_FIELD_UNSUPPORTED', file,
+        `Semantic Delta unit of type ${cliLiteral(entity)} has unsupported frontmatter fields: ${unknown.sort(compareUtf8Bytes).map(cliLiteral).join(', ')}.`,
         typeof identity === 'string' ? identity : undefined, entity), unknown[0]));
       return;
     }
@@ -243,7 +242,7 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entity: EntityT
   const operation = readDeltaOperation(split.data.operation);
   if (!operation) {
     diagnostics.push(atSource(error(
-      split.data.operation === undefined ? 'MISSING_OPERATION' : 'INVALID_OPERATION',
+      split.data.operation === undefined ? 'DELTA_OPERATION_MISSING' : 'DELTA_OPERATION_INVALID',
       file,
       `${outcome.entity} delta unit requires an operation`,
       outcome.identity,
@@ -252,7 +251,7 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entity: EntityT
   }
   if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, outcome.identity, split, diagnostics);
   else diagnostics.push(...outcome.diagnostics.map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
-  const target = outcome.elementKind ?? outcome.relationshipKind ?? outcome.view;
+  const target = outcome.elementKind ?? outcome.relationshipKind;
   entries.push({
     operation,
     entity: outcome.entity,
@@ -265,7 +264,7 @@ function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[
   const container = parseRelationshipContainer(file, content, onWarning);
   diagnostics.push(...container.diagnostics.map(issue => container.recognized ? issue : { ...issue, omittedOwner: {} }));
   if (!container.entries.length && !container.diagnostics.length) {
-    diagnostics.push(atSource(error('EMPTY_OPERATION_BLOCK', file, 'Relationship Delta contains no relationship entries'), 'relationships'));
+    diagnostics.push(atSource(error('DELTA_OPERATION_BLOCK_EMPTY', file, 'The Semantic Delta container has no Relationship entries.'), 'relationships'));
   }
   for (const item of container.entries) {
     const { entry, line } = item;
@@ -276,16 +275,17 @@ function parseDeltaContainer(file: string, content: string, entries: DeltaEntry[
     }
     const label = `${relationship.source} -[${relationship.kind}]-> ${relationship.target}`;
     if (entry.operation === 'MODIFIED') {
-      diagnostics.push(atSource({ ...error('RELATIONSHIP_MODIFIED_UNSUPPORTED', file,
-        `Relationship MODIFIED is not supported; its identity is its entire content: ${label}`), line }, 'relationships', item.index, 'operation'));
+      diagnostics.push(atSource({ ...error('DELTA_RELATIONSHIP_MODIFIED_UNSUPPORTED', file,
+        `Relationship ${cliLiteral(label)} does not support the \`MODIFIED\` operation; expected \`ADDED\` or \`REMOVED\`.`), line }, 'relationships', item.index, 'operation'));
       continue;
     }
     const operation = readDeltaOperation(entry.operation);
     if (!operation) {
       diagnostics.push(atSource({ ...error(
-        entry.operation === undefined ? 'MISSING_OPERATION' : 'INVALID_OPERATION',
+        entry.operation === undefined ? 'DELTA_OPERATION_MISSING' : 'DELTA_OPERATION_INVALID',
         file,
-        `Relationship entry requires an operation: ${label}`,
+        entry.operation === undefined ? `Relationship ${cliLiteral(label)} is missing an \`operation\` field with value \`ADDED\` or \`REMOVED\`.`
+          : `Invalid \`operation\` field for Relationship ${cliLiteral(label)}; expected \`ADDED\` or \`REMOVED\`.`,
       ), line }, 'relationships', item.index, 'operation'));
       continue;
     }
@@ -318,9 +318,10 @@ function detectConflicts(units: DeltaUnit[], diagnostics: ModelDiagnostic[]): vo
       if (previous) {
         if (reported.has(key)) continue;
         reported.add(key);
-        const firstSource = previous.path === path ? '' : `; first declared in ${JSON.stringify(previous.path)}`;
-        diagnostics.push(error('CONFLICTING_OPERATIONS', path,
-          `Conflicting ${previous.operation}/${entry.operation} operations on ${entry.entity} ${deltaIdentityLabel(entry)}${firstSource}. Keep only one operation for this identity in the Change.`, entry.identity, entry.entity));
+        const firstSource = previous.path === path ? '' : `; first declared in ${cliLiteral(previous.path)}`;
+        diagnostics.push({ ...error('DELTA_OPERATION_CONFLICT', path,
+          `Conflicting operations ${cliLiteral(previous.operation)} and ${cliLiteral(entry.operation)} on ${cliLiteral(entry.entity)} ${cliLiteral(deltaIdentityLabel(entry))}${firstSource}.`, entry.identity, entry.entity),
+          suggestion: 'Keep only one operation for this identity in the Change.' });
       } else {
         seen.set(key, { operation: entry.operation, path });
       }
@@ -360,7 +361,6 @@ interface ApplyState {
   elementKinds: Map<string, ElementKind>;
   relationshipKinds: Map<string, RelationshipKind>;
   relationships: Map<string, Relationship>;
-  views: Map<string, AuthoredView>;
   /** element identities whose state entry is already an independent copy owned by this apply */
   ownedElements: Set<string>;
 }
@@ -371,7 +371,6 @@ function cloneState(base: SemanticModel): ApplyState {
     elementKinds: new Map(base.elementKinds.map(item => [item.identity, item])),
     relationshipKinds: new Map(base.relationshipKinds.map(item => [item.identity, item])),
     relationships: new Map(base.relationships.map(item => [relationshipIdentity(item), item])),
-    views: new Map(base.views.map(item => [item.identity, item])),
     ownedElements: new Set(),
   };
 }
@@ -390,29 +389,37 @@ function ensureOwnedElement(state: ApplyState, host: string): ModelElement | und
   return owned;
 }
 
+const missingTargetCode = {
+  ADDED: 'DELTA_ADDED_TARGET_MISSING',
+  MODIFIED: 'DELTA_MODIFIED_TARGET_MISSING',
+  REMOVED: 'DELTA_REMOVED_TARGET_MISSING',
+} satisfies Record<Operation, string>;
+
 function applyEntry(state: ApplyState, entry: DeltaEntry, touched: Set<string>, diagnostics: ModelDiagnostic[]): void {
   if (entry.entity === 'section') {
     const [host, ...rest] = entry.identity.split('#');
     const name = rest.join('#');
     const element = state.elements.get(host);
     if (!element) {
-      diagnostics.push(error(`${entry.operation}_IDENTITY_MISSING`, '', `Section host element does not exist: ${host}`, entry.identity, 'section'));
+      diagnostics.push(error(missingTargetCode[entry.operation], '', `Section ${cliLiteral(name)} has no host Element ${cliLiteral(host)}.`, entry.identity, 'section'));
       return;
     }
     const index = element.sections.findIndex(item => item.name === name);
     if (index >= 0 && element.sections.some((item, position) => position > index && item.name === name)) {
-      diagnostics.push(error('AMBIGUOUS_SECTION_IDENTITY', '', `Duplicate Formal Sections for ${entry.identity}`, entry.identity, 'section'));
+      diagnostics.push(error('SECTION_NAME_DUPLICATE', '', `Duplicate Sections for ${cliLiteral(entry.identity)} in the current Semantic Model.`, entry.identity, 'section'));
       return;
     }
     const owned = ensureOwnedElement(state, host)!;
     if (entry.operation === 'ADDED') {
       if (index >= 0) {
-        diagnostics.push(error('ADDED_IDENTITY_EXISTS', '', `ADDED Section already exists: ${entry.identity}. Use ## MODIFIED Sections to change it.`, entry.identity, 'section'));
+        diagnostics.push({ ...error('DELTA_ADDED_TARGET_EXISTS', '', `Section ${cliLiteral(entry.identity)} already exists and cannot be added.`, entry.identity, 'section'),
+          suggestion: 'Use `## MODIFIED Sections` to change an existing Section.' });
         return;
       }
       owned.sections.push(entry.target as Section);
     } else if (index < 0) {
-      diagnostics.push(error(`${entry.operation}_IDENTITY_MISSING`, '', `${entry.operation} Section does not exist: ${entry.identity}${entry.operation === 'MODIFIED' ? '. Use ## ADDED Sections to create it.' : '.'}`, entry.identity, 'section'));
+      diagnostics.push({ ...error(missingTargetCode[entry.operation], '', `Section ${cliLiteral(entry.identity)} does not exist for operation ${cliLiteral(entry.operation)}.`, entry.identity, 'section'),
+        ...(entry.operation === 'MODIFIED' && { suggestion: 'Use `## ADDED Sections` to create a Section.' }) });
       return;
     } else if (entry.operation === 'REMOVED') {
       owned.sections.splice(index, 1);
@@ -426,16 +433,15 @@ function applyEntry(state: ApplyState, entry: DeltaEntry, touched: Set<string>, 
   const collection: Map<string, unknown> = entry.entity === 'element-declaration' ? state.elements
     : entry.entity === 'element-kind' ? state.elementKinds
       : entry.entity === 'relationship-kind' ? state.relationshipKinds
-        : entry.entity === 'authored-view' ? state.views
-          : state.relationships;
+        : state.relationships;
   const exists = collection.has(entry.identity);
 
   if (entry.operation === 'ADDED' && exists) {
-    diagnostics.push(error('ADDED_IDENTITY_EXISTS', '', `ADDED ${entry.entity} already exists: ${deltaIdentityLabel(entry)}`, entry.identity, entry.entity));
+    diagnostics.push(error('DELTA_ADDED_TARGET_EXISTS', '', `Entry of type ${cliLiteral(entry.entity)} and identity ${cliLiteral(deltaIdentityLabel(entry))} already exists.`, entry.identity, entry.entity));
     return;
   }
   if (entry.operation !== 'ADDED' && !exists) {
-    diagnostics.push(error(`${entry.operation}_IDENTITY_MISSING`, '', `${entry.operation} ${entry.entity} does not exist: ${deltaIdentityLabel(entry)}`, entry.identity, entry.entity));
+    diagnostics.push(error(missingTargetCode[entry.operation], '', `Entry of type ${cliLiteral(entry.entity)} and identity ${cliLiteral(deltaIdentityLabel(entry))} does not exist for operation ${cliLiteral(entry.operation)}.`, entry.identity, entry.entity));
     return;
   }
 
@@ -466,8 +472,8 @@ export function applySemanticDelta(base: SemanticModel, delta: SemanticDelta): D
   for (const entry of sections) {
     const [host] = entry.identity.split('#', 1);
     if (entry.operation !== 'REMOVED' && removedElements.has(host)) {
-      diagnostics.push(error('SECTION_HOST_REMOVED', '',
-        `${entry.operation} Section ${entry.identity} cannot target removed Element ${host}`, entry.identity, 'section'));
+      diagnostics.push(error('DELTA_SECTION_HOST_REMOVED', '',
+        `Section ${cliLiteral(entry.identity)} targets removed Element ${cliLiteral(host)} with operation ${cliLiteral(entry.operation)}.`, entry.identity, 'section'));
     } else applyEntry(state, entry, touched, diagnostics);
   }
   for (const entry of removals) applyEntry(state, entry, touched, diagnostics);
@@ -477,7 +483,6 @@ export function applySemanticDelta(base: SemanticModel, delta: SemanticDelta): D
       relationshipKinds: [...state.relationshipKinds.values()],
       elements: [...state.elements.values()],
       relationships: [...state.relationships.values()],
-      views: [...state.views.values()],
     },
     touched,
     diagnostics,

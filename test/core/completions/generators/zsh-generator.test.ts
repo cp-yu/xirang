@@ -366,7 +366,7 @@ describe('ZshGenerator', () => {
     it('should handle commands with no flags', () => {
       const commands: CommandDefinition[] = [
         {
-          name: 'view',
+          name: 'list',
           description: 'Display dashboard',
           flags: [],
         },
@@ -374,7 +374,7 @@ describe('ZshGenerator', () => {
 
       const script = generator.generate(commands);
 
-      expect(script).toContain('_xirang_view() {');
+      expect(script).toContain('_xirang_list() {');
       expect(script).toContain('_arguments');
     });
   });

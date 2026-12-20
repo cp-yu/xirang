@@ -15,7 +15,7 @@ export async function checkedHistoryDirectory(
     if (!/^[a-zA-Z0-9._-]+$/.test(id) || id === '.' || id === '..') throw new Error('Invalid Candidate history ID.');
     directories.push(path.join(history, area, id));
   }
-  await assertRegularDirectories(directories, 'INVALID_CANDIDATE_PATH', 'Candidate history', true);
+  await assertRegularDirectories(directories, 'CANDIDATE_PATH_INVALID', 'Candidate history', true);
   return directories.at(-1)!;
 }
 

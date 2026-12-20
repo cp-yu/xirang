@@ -35,4 +35,11 @@ CLI 的帮助、消息和诊断全部使用英文。
 | JSON 键 | camelCase | — |
 | 枚举值 | 小写 kebab-case。在文案中引用时写原值并加反引号，例如 `early-partial` | 语法 token 保持大写：`ADDED`、`MODIFIED`、`REMOVED` |
 | 诊断级别 | 字段名为 `level`，取值为 `error`、`warning`、`info` | — |
-| 错误码 | 全大写下划线，按“领域 + 对象 + 状况”的顺序构成，例如 `CONFIG_VALUE_INVALID`、`RECORD_WRITE_BUSY` | — |
+| 错误码 | 全大写下划线，按“领域 + 对象 + 状况”的顺序构成，例如 `CONFIG_VALUE_INVALID`、`RECORD_WRITE_BUSY` | `yaml` 库透传的错误码保持原样 |
+
+错误码的领域用具体对象，不额外添加大领域前缀。按实际状况选词：
+
+- `MISSING`：必需的东西不存在；`UNKNOWN`：给出的名字找不到对应对象（不用 `NOT_FOUND`）；`REQUIRED`：操作有尚未满足的前置要求。
+- `INVALID`：值违反规则；`MALFORMED`：结构无法解析；`UNSUPPORTED`：输入或操作可以识别，但不受支持。
+- `MISMATCH`：应一致的值不匹配；`CONFLICT`：多个声明或操作不能并存；`DUPLICATE`：要求唯一的条目重复；`AMBIGUOUS`：给定输入有多个合理匹配；`ALREADY_EXISTS`：要创建的对象已存在。
+- `BUSY`：资源正被占用；`FAILED`：操作未能完成；`UNREADABLE`：文件或数据无法读取；`UNSAFE`：路径或操作不满足安全约束。

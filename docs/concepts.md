@@ -4,19 +4,18 @@ This guide explains the core ideas behind Xirang and how they fit together. For 
 
 ## The Big Picture
 
-Xirang has one persisted Semantic Model in four partitions:
+Xirang has one persisted Semantic Model in three partitions:
 
 ```text
 .xirang/
-├── model/              # The formal Semantic Model
+├── model/              # The Semantic Model
 │   ├── metamodel/      # Element Kinds and Relationship Kinds
 │   ├── elements/       # Element Declarations with their Contracts
-│   ├── relationships/  # Typed semantic relationships
-│   └── views/          # Authored views
+│   └── relationships/  # Typed semantic relationships
 └── changes/            # Change Plans and Semantic Deltas
 ```
 
-LikeC4 is generated from the complete model into `.xirang/.cache-likec4/` for visualization only and is never a persistence authority. The four partitions together express the current authorized human intent. Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
+The three partitions together express the current authorized human intent. Agents read these files directly and translate them into implementation; transient parser objects are implementation details, not a second persisted model.
 
 Every model contains one Project Root. Each element has a stable `identity`, an authored `definition`, a `kind`, and at most one `parent`. Containment expresses abstraction and refinement level by level as the project requires. An Element Contract is the `## Contract` body of its Element unit; whether a Contract is required comes from the `contract` field of its Element Kind, and each element has at most one Contract.
 
@@ -25,7 +24,7 @@ Organize business behavior around the rules that interact to produce an outcome.
 To reuse another Element’s meaning in a Definition or Section, link to its stable identity, for example `[login](element:auth.login)`. The complete target model must contain that Element. `xirang arch impact` identifies direct references by Definition or Section; `xirang arch plan-remove` identifies references that would remain after deletion. These links do not create Relationships.
 
 
-**Changes** remain separate until Archive. A change-local Semantic Delta — four partitions under `.xirang/changes/<name>/` mirroring the model, each entry carrying `ADDED`, `MODIFIED`, or `REMOVED` — determines one Expected Semantic Model, which is validated before Archive applies the Delta.
+**Changes** remain separate until Archive. A change-local Semantic Delta — three partitions under `.xirang/changes/<name>/` mirroring the model, each entry carrying `ADDED`, `MODIFIED`, or `REMOVED` — determines one Expected Semantic Model, which is validated before Archive applies the Delta.
 
 ## Element Contracts
 
@@ -136,8 +135,7 @@ A change is a proposed modification to your system, packaged as a folder with ev
 ├── tasks.md              # Implementation checklist
 ├── metamodel/            # Semantic Delta: Element/Relationship Kinds
 ├── elements/             # Semantic Delta: Element Declarations and Contracts
-├── relationships/        # Semantic Delta: relationships
-└── views/                # Semantic Delta: authored views
+└── relationships/        # Semantic Delta: relationships
 ```
 
 Each change is self-contained. It has:
@@ -262,7 +260,7 @@ Xirang ships one artifact definition at `definitions/change-artifacts.yaml`. It 
 
 ## Archive
 
-Archive closes a Change and preserves its artifacts in history. Delivery also validates and applies its Semantic Delta to the Formal Semantic Model; abandonment leaves the model unchanged.
+Archive closes a Change and preserves its artifacts in history. Delivery also validates and applies its Semantic Delta to the Semantic Model; abandonment leaves the model unchanged.
 
 ### What Happens When You Deliver a Change
 
@@ -310,7 +308,7 @@ After archive:
 
 **Audit trail.** The archive preserves the full context of every change — not just what changed, but the proposal explaining why, the design explaining how, and the tasks showing the work done.
 
-**Model evolution.** Delivery applies validated changes across the four partitions and keeps the Semantic Delta that was applied. Abandonment preserves the proposed Delta, if present, without applying it.
+**Model evolution.** Delivery applies validated changes across the three partitions and keeps the Semantic Delta that was applied. Abandonment preserves the proposed Delta, if present, without applying it.
 
 ## How It All Fits Together
 

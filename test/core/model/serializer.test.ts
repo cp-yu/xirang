@@ -36,7 +36,6 @@ const model: SemanticModel = {
     { source: 'cap.writer', kind: 'invokes', target: 'cap.reader' },
     { source: 'cap.reader', kind: 'invokes', target: 'cap.writer' },
   ],
-  views: [{ identity: 'overview', include: '*', title: 'Overview' }],
 };
 
 describe('serializeElementUnit', () => {
@@ -116,7 +115,6 @@ describe('serializeSemanticModel', () => {
       'metamodel/unused.md',
       'relationships/invokes.yaml',
       'relationships/unused.yaml',
-      'views/overview.md',
     ]);
   });
 
@@ -125,10 +123,6 @@ describe('serializeSemanticModel', () => {
     const shuffled: SemanticModel = { ...model, relationships: [...model.relationships].reverse() };
     const second = serializeSemanticModel(shuffled);
     expect([...second]).toEqual([...first]);
-  });
-
-  it('never writes into the LikeC4 cache', () => {
-    expect([...serializeSemanticModel(model).keys()].some(key => key.includes('.cache-likec4'))).toBe(false);
   });
 
   it('round-trips through the parser', async () => {

@@ -4,18 +4,18 @@ identity: arch-snapshot
 kind: capability-specification
 parent: deterministic-operations
 title: Arch Snapshot
-definition: Arch Snapshot 定义 `xirang arch snapshot` 的完整模型导出行为：一次性输出全部 Element Declarations 及其完整 Definitions、全部 Relationships 与 Metamodel Kinds（含定义），不含 Element Contract；它是 outline 全展开的简写，与之共用 text、markdown 与 json 格式，服务于完整检查、调试和离线处理，只读取 Formal Semantic Model，不承担 Agent workflow 的默认模型认知加载职责。
+definition: Arch Snapshot 定义 `xirang arch snapshot` 的完整模型导出行为：一次性输出全部 Element Declarations 及其完整 Definitions、全部 Relationships 与 Metamodel Kinds（含定义），不含 Element Contract；它是 outline 全展开的简写，与之共用 text、markdown 与 json 格式，服务于完整检查、调试和离线处理，只读取 current Semantic Model，不承担 Agent workflow 的默认模型认知加载职责。
 ---
 
 ## Contract
 
 ### Section: Scope and Non-goals
 
-`arch snapshot` SHALL 只读输出 Formal 完整骨架，不提供 `--change` 或 `--code`，不读取 Change、Delta、实现或输出 Agent 判断，不生成报告、缓存和其他项目文件。
+`arch snapshot` SHALL 只读输出 current Semantic Model 完整骨架，不提供 `--change` 或 `--code`，不读取 Change、Delta、实现或输出 Agent 判断，不生成报告、缓存和其他项目文件。
 
 ### Section: Business Logic
 
-`xirang arch snapshot` SHALL 一次性输出 Formal Semantic Model 的全部 Element Declarations（含完整 Definitions）、全部 Relationships 与 Metamodel 声明的 Element Kinds 与 Relationship Kinds，且 SHALL NOT 包含任何 Element Contract 内容。它是 [Arch Outline](element:arch-outline) 选择全部 Definitions（不限深度）、Relationships 与 Metamodel 时的简写：text、markdown 与 json 的输出 SHALL 与该 outline 调用逐项相同，不维护另一种格式。输出 SHALL 提供确定性排序，repeated execution 在模型不变时产生相同结果。
+`xirang arch snapshot` SHALL 一次性输出 current Semantic Model 的全部 Element Declarations（含完整 Definitions）、全部 Relationships 与 Metamodel 声明的 Element Kinds 与 Relationship Kinds，且 SHALL NOT 包含任何 Element Contract 内容。它是 [Arch Outline](element:arch-outline) 选择全部 Definitions（不限深度）、Relationships 与 Metamodel 时的简写：text、markdown 与 json 的输出 SHALL 与该 outline 调用逐项相同，不维护另一种格式。输出 SHALL 提供确定性排序，repeated execution 在模型不变时产生相同结果。
 
 树以唯一 Project Root 为根。所有 identity 使用稳定值，Definition 保持完整；关系保留 source、kind、target 原方向，Kinds 含其定义和适用的 Contract 策略。`--format json`、`--format=json` 与 `--json` SHALL 在 `data` 中交付与 outline 相同的结构与计数。
 
@@ -48,7 +48,7 @@ definition: Arch Snapshot 定义 `xirang arch snapshot` 的完整模型导出行
 
 #### 输出确定性可重复
 
-- Formal Semantic Model 未变化且 repeated execution 使用相同参数
+- current Semantic Model 未变化且 repeated execution 使用相同参数
 - 输出集合与顺序 SHALL 相同
 
 #### 嵌套隐含 parent

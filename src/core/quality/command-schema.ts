@@ -18,15 +18,20 @@ const review = z.strictObject({
   gaps: z.array(text).optional(),
 });
 const full = review.extend({ reviewKind: z.literal('full') });
-export const reviewAssignment = z.discriminatedUnion('reviewKind', [
-  z.discriminatedUnion('scope', [
-    full.extend({ scope: z.literal('change') }),
-    full.extend({ scope: z.literal('group'), goals: z.array(text).min(1) }),
-    full.extend({ scope: z.literal('overall'), references }),
-  ]),
+const fullReviewAssignment = z.discriminatedUnion('scope', [
+  full.extend({ scope: z.literal('change') }),
+  full.extend({ scope: z.literal('group'), goals: z.array(text).min(1) }),
+  full.extend({ scope: z.literal('overall'), references }),
+]);
+const otherReviewAssignments = [
   review.extend({ reviewKind: z.literal('early-partial'), goals: implementationGoalIds }),
   review.extend({ reviewKind: z.literal('follow-up'), subject: text, basis: text }),
-]);
+] as const;
+export const reviewAssignment = z.discriminatedUnion('reviewKind', [fullReviewAssignment, ...otherReviewAssignments]);
+export const reviewAssignmentDiscriminators = {
+  reviewKind: [full, ...otherReviewAssignments].map(option => option.shape.reviewKind.value),
+  scope: fullReviewAssignment.options.map(option => option.shape.scope.value),
+};
 export const optAssignment = z.strictObject({ readOnly: z.boolean(), scope: text.optional(), constraints: text.optional() });
 export const assignments = { review: reviewAssignment, opt: optAssignment };
 export type Role = keyof typeof assignments;

@@ -1,5 +1,6 @@
 import { CliError } from '../utils/diagnostic-registry.js';
-import { diagnostic } from '../utils/output.js';
+import { diagnostic, reportDiagnostic } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 /**
  * Setup Command
  *
@@ -104,7 +105,7 @@ export class SetupCommand {
 
     // Permission probing can create parents, so it must follow read-only validation.
     if (!(await FileSystemUtils.ensureWritePermissions(projectPath))) {
-      throw new CliError('PROJECT_NOT_WRITABLE', `Insufficient permissions to write to ${projectPath}`);
+      throw new CliError('PROJECT_NOT_WRITABLE', `Cannot write to project root directory ${cliLiteral(projectPath)} because of insufficient permissions.`);
     }
 
     // Create directory structure and config
@@ -163,14 +164,14 @@ export class SetupCommand {
     const canPrompt = this.canPromptInteractively();
 
     if (!canPrompt) {
-      throw new CliError('INVALID_ARGUMENT',
-        `Non-interactive setup requires --tools. Available values: all, none, ${validTools.join(', ')}`
+      throw new CliError('ARGUMENT_INVALID',
+        `Non-interactive setup requires \`--tools\` with one of ${['all', 'none', ...validTools].map(cliLiteral).join(', ')}.`
       );
     }
 
     if (validTools.length === 0) {
-      throw new CliError('NO_TOOLS_AVAILABLE',
-        `No tools available for skill generation.`
+      throw new CliError('TOOL_NONE_AVAILABLE',
+        'No Agent tools are available for skill generation.'
       );
     }
 
@@ -229,7 +230,7 @@ export class SetupCommand {
     });
 
     if (selectedTools.length === 0) {
-      throw new CliError('INVALID_ARGUMENT', 'At least one tool must be selected');
+      throw new CliError('ARGUMENT_INVALID', 'At least one Agent tool must be selected.');
     }
 
     return selectedTools;
@@ -242,14 +243,14 @@ export class SetupCommand {
 
     const raw = this.toolsArg.trim();
     if (raw.length === 0) {
-      throw new CliError('INVALID_ARGUMENT',
-        'The --tools option requires a value. Use "all", "none", or a comma-separated list of tool IDs.'
+      throw new CliError('ARGUMENT_INVALID',
+        `Option \`--tools\` requires a value from ${['all', 'none', ...getToolsWithSkillsDir()].map(cliLiteral).join(', ')}.`
       );
     }
 
     const availableTools = getToolsWithSkillsDir();
     const availableSet = new Set(availableTools);
-    const availableList = ['all', 'none', ...availableTools].join(', ');
+    const availableList = ['all', 'none', ...availableTools].map(cliLiteral).join(', ');
 
     const lowerRaw = raw.toLowerCase();
     if (lowerRaw === 'all') {
@@ -266,15 +267,15 @@ export class SetupCommand {
       .filter((token) => token.length > 0);
 
     if (tokens.length === 0) {
-      throw new CliError('INVALID_ARGUMENT',
-        'The --tools option requires at least one tool ID when not using "all" or "none".'
+      throw new CliError('ARGUMENT_INVALID',
+        `Option \`--tools\` requires at least one value from ${availableList}.`
       );
     }
 
     const normalizedTokens = tokens.map((token) => token.toLowerCase());
 
     if (normalizedTokens.some((token) => token === 'all' || token === 'none')) {
-      throw new CliError('INVALID_ARGUMENT', 'Cannot combine reserved values "all" or "none" with specific tool IDs.');
+      throw new CliError('ARGUMENT_INVALID', `The reserved values \`all\` and \`none\` cannot be combined with other values for \`--tools\`; supported values are ${availableList}.`);
     }
 
     const invalidTokens = tokens.filter(
@@ -282,8 +283,8 @@ export class SetupCommand {
     );
 
     if (invalidTokens.length > 0) {
-      throw new CliError('INVALID_ARGUMENT',
-        `Invalid tool(s): ${invalidTokens.join(', ')}. Available values: ${availableList}`
+      throw new CliError('ARGUMENT_INVALID',
+        `Invalid Agent tool selection ${invalidTokens.map(cliLiteral).join(', ')}; supported values are ${availableList}.`
       );
     }
 
@@ -303,15 +304,15 @@ export class SetupCommand {
       const tool = AI_TOOLS.find((t) => t.value === toolId);
       if (!tool) {
         const validToolIds = getToolsWithSkillsDir();
-        throw new CliError('INVALID_ARGUMENT',
-          `Unknown tool '${toolId}'. Valid tools:\n  ${validToolIds.join('\n  ')}`
+        throw new CliError('ARGUMENT_INVALID',
+          `Unknown Agent tool ${cliLiteral(toolId)}; supported tools are ${validToolIds.map(cliLiteral).join(', ')}.`
         );
       }
 
       if (!tool.skillsDir) {
         const validToolsWithSkills = getToolsWithSkillsDir();
-        throw new CliError('INVALID_ARGUMENT',
-          `Tool '${toolId}' does not support skill generation.\nTools with skill generation support:\n  ${validToolsWithSkills.join('\n  ')}`
+        throw new CliError('ARGUMENT_INVALID',
+          `Agent tool ${cliLiteral(toolId)} does not support skill generation; supported tools are ${validToolsWithSkills.map(cliLiteral).join(', ')}.`
         );
       }
     }
@@ -384,7 +385,7 @@ export class SetupCommand {
       return PROJECT_CONFIG_FUNCTIONAL_DEFAULTS.extensions;
     }
     if (!config) return undefined;
-    if (document && proseLanguage && proseLanguage !== config.proseLanguage && !issues.some(issue => issue.severity === 'error')) {
+    if (document && proseLanguage && proseLanguage !== config.proseLanguage && !issues.some(issue => issue.level === 'error')) {
       document.set('proseLanguage', proseLanguage);
       await FileSystemUtils.writeFileAtomically(path, String(document));
     }
@@ -396,9 +397,11 @@ export class SetupCommand {
   // ═══════════════════════════════════════════════════════════
 
   private async displaySuccessMessage(projectPath: string, extensions: string[] | undefined): Promise<void> {
-    diagnostic(`Project configuration: ${projectConfigPath(projectPath).path}. Enabled extensions: ${extensions ? extensions.join(', ') || '(none)' : '(unknown)'}. See .xirang/hooks.md for hooks. Configure prose language, project context, decomposition, implementation isolation, Git merge strategy, branch retention and git.commitGuide. Run xirang config for documentation, xirang config project for effective values, and xirang config check for read-only validation.`, 'CONFIG_GUIDANCE');
+    const message = `Project configuration is at ${cliLiteral(projectConfigPath(projectPath).path)}; enabled extensions: ${extensions ? extensions.map(cliLiteral).join(', ') || 'none' : 'unknown'}.`;
+    reportDiagnostic({ code: 'CONFIG_GUIDANCE', message,
+      suggestion: 'See `.xirang/hooks.md` for Hooks. Run `xirang config` for documentation, `xirang config project` for effective values, or `xirang config check` to check the project configuration.' }, undefined, message);
     if (!(await gitOutput(projectPath, ['rev-parse', '--show-toplevel']).catch(() => ''))) {
-      diagnostic('Apply, Quality and delivery archive require a Git checkout.', 'GIT_CHECKOUT_REQUIRED');
+      diagnostic('Apply, Quality and Archive with delivery require a Git checkout.', 'GIT_CHECKOUT_REQUIRED');
     }
   }
 

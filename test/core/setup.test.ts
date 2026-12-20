@@ -355,7 +355,7 @@ describe('SetupCommand', () => {
     it('should throw error for invalid tool names', async () => {
       const initCommand = createSetupCommand({ tools: 'invalid-tool', force: true });
 
-      await expect(initCommand.execute(testDir)).rejects.toThrow(/Invalid tool\(s\): invalid-tool/);
+      await expect(initCommand.execute(testDir)).rejects.toThrow(/Invalid Agent tool selection `invalid-tool`/);
     });
 
     it('should handle comma-separated tool names with spaces', async () => {
@@ -374,7 +374,7 @@ describe('SetupCommand', () => {
       const initCommand = createSetupCommand({ tools: 'all,claude', force: true });
 
       await expect(initCommand.execute(testDir)).rejects.toThrow(
-        /Cannot combine reserved values "all" or "none" with specific tool IDs/
+        /The reserved values `all` and `none` cannot be combined/
       );
     });
 
@@ -592,7 +592,7 @@ context: |
       if (json) expect(config).toMatchObject({ level: 'error', scope: { file: configPath } });
       if (tools === 'pi') {
         expect(issues).toContainEqual(expect.objectContaining({ code: 'TOOL_DELIVERY_FAILED', scope: expect.objectContaining({ ref: 'pi', file: blocker }), message: expect.stringContaining(blocker) }));
-        expect(result.stdout).not.toContain('RESTART_REQUIRED');
+        expect(result.stdout).not.toContain('TOOL_RESTART_REQUIRED');
         await expect(fs.readFile(blocker, 'utf8')).resolves.toBe('user-owned');
       }
       const message = json ? config.message : result.stderr;
@@ -622,14 +622,14 @@ context: |
       );
 
       const initCommand = createSetupCommand({ tools: 'claude', force: true });
-      await expect(initCommand.execute(readOnlyDir)).rejects.toThrow(/Insufficient permissions/);
+      await expect(initCommand.execute(readOnlyDir)).rejects.toThrow(/insufficient permissions/);
     });
 
     it('should require --tools in non-interactive mode even when tools are detected', async () => {
       await fs.mkdir(path.join(testDir, '.claude'), { recursive: true });
       const setupCommand = createSetupCommand({ interactive: false });
 
-      await expect(setupCommand.execute(testDir)).rejects.toThrow(/Non-interactive setup requires --tools/);
+      await expect(setupCommand.execute(testDir)).rejects.toThrow(/Non-interactive setup requires `--tools`/);
     });
   });
 
@@ -867,7 +867,7 @@ describe('SetupCommand - profile and detection features', () => {
     await fs.mkdir(path.join(testDir, '.claude'), { recursive: true });
 
     const setupCommand = createSetupCommand({ interactive: false, force: true });
-    await expect(setupCommand.execute(testDir)).rejects.toThrow(/Non-interactive setup requires --tools/);
+    await expect(setupCommand.execute(testDir)).rejects.toThrow(/Non-interactive setup requires `--tools`/);
   });
 
   it('should preselect configured tools but not directory-detected tools in extend mode', async () => {

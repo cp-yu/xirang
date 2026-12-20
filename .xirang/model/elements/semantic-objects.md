@@ -16,7 +16,7 @@ semantic-objects SHALL 从语义角度组织 Semantic Model 与 Change：Semanti
 - **语义对象容纳模型与变更**
 
   - 浏览 semantic-objects 的 descendants
-  - 同时呈现 Semantic Model 的组成（Metamodel、Hierarchical Elements、Relationships、Views）与 Change 的组成（Semantic Delta、Change Plan）
+  - 同时呈现 Semantic Model 的组成（Metamodel、Hierarchical Elements、Relationships）与 Change 的组成（Semantic Delta、Change Plan）
 
 - **维度独立演进**
 

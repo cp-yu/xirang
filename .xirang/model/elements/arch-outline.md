@@ -4,20 +4,20 @@ identity: arch-outline
 kind: capability-specification
 parent: deterministic-operations
 title: Arch Outline
-definition: Arch Outline 定义 `xirang arch outline` 的确定性模型结构总览能力：它为 Agent 的整体语义认知与遗忘恢复投影全部 Element identities 和 hierarchy、全部 persisted Relationships 及完整 Metamodel Kinds，并只在配置深度内携带完整 Element Definition；它不返回 Authored Views、Element Contracts、实现证据或 Agent 判断，也不维护跨调用状态。
+definition: Arch Outline 定义 `xirang arch outline` 的确定性模型结构总览能力：它为 Agent 的整体语义认知与遗忘恢复投影全部 Element identities 和 hierarchy、全部 persisted Relationships 及完整 Metamodel Kinds，并只在配置深度内携带完整 Element Definition；它不返回 Element Contracts、实现证据或 Agent 判断，也不维护跨调用状态。
 ---
 
 ## Contract
 
 ### Section: Scope and Non-goals
 
-Arch Outline SHALL 只读投影当前 Formal Semantic Model 的完整层级及显式选择的语义展开，供导航与认知恢复。它不返回 Authored Views、Contracts 或 Sections，不读取活动 Change、实现代码或 Git 证据。
+Arch Outline SHALL 只读投影当前 Semantic Model 的完整层级及显式选择的语义展开，供导航与认知恢复。它不返回 Contracts 或 Sections，不读取活动 Change、实现代码或 Git 证据。
 
 ### Section: Business Logic
 
 默认输出 SHALL 包含全部 Elements 的 identity、kind、title、parent、depth 与规模计数，不返回 Relationships、Metamodel 或 Definitions。显式选择关系或元模型时返回全部持久 Relationships 及完整 Element/Relationship Kind 声明；关系保持 canonical source、kind、target。任何 projection 选择都不裁剪 hierarchy，展开的规范内容不摘要或截断。
 
-Definition projection SHALL 使用有效 architecture.outline.definitionDepth，默认 2；Project Root depth 为 0。显式 --definition-depth 为当前调用选择并覆盖深度，不改项目配置。深度内返回完整 definition，深处标明未加载。该配置不控制浏览器展开。
+Definition projection SHALL 使用有效 architecture.outline.definitionDepth，默认 2；Project Root depth 为 0。显式 --definition-depth 为当前调用选择并覆盖深度，不改项目配置。深度内返回完整 definition，深处标明未加载。
 
 每次输出 SHALL 先回显本次选择：元素数、Definitions 是否选择及实际加载深度与已加载数量、Relationships 与 Metamodel 是否选择。JSON 的 `data` 为 `{selection, elements, relationships?, metamodel?, counts}`：
 
@@ -39,7 +39,7 @@ Definition projection SHALL 使用有效 architecture.outline.definitionDepth，
 
 #### 默认完整导航
 
-运行 outline --format json，与 --format=json、--json 相同，在同一个成功结果的 data 中按先序返回全部元素的 identity、kind、title、parent、depth 与计数，`selection` 表明未选择 Definitions、Relationships 与 Metamodel；不含 `children`，Contracts 和 Views 不出现。文本首行同样回显这些选择。
+运行 outline --format json，与 --format=json、--json 相同，在同一个成功结果的 data 中按先序返回全部元素的 identity、kind、title、parent、depth 与计数，`selection` 表明未选择 Definitions、Relationships 与 Metamodel；不含 `children`，Contracts 不出现。文本首行同样回显这些选择。
 
 #### 默认与显式深度
 

@@ -1,10 +1,9 @@
 import type { DIAGNOSTIC_CONTRACT, ModelDiagnostic } from '../model/types.js';
-
-export type ValidationLevel = 'ERROR' | 'WARNING' | 'INFO';
+import type { DiagnosticLevel } from '../../utils/diagnostic-registry.js';
 
 export interface ValidationIssue extends Pick<ModelDiagnostic, typeof DIAGNOSTIC_CONTRACT> {
   repair?: import('../artifact-repair.js').ArtifactRepair;
-  level: ValidationLevel;
+  level: DiagnosticLevel;
   code?: string;
   suggestion?: string;
   location?: import('../semantic-diff.js').SourceLocation;

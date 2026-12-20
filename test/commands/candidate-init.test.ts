@@ -34,7 +34,7 @@ describe('Candidate initialization', () => {
     expect(await exists(path.join(root, '.xirang', 'model'))).toBe(false);
   });
 
-  it('copies the current formal partitions byte-for-byte', async () => {
+  it('copies the current Semantic Model partitions byte-for-byte', async () => {
     const modelRoot = path.join(root, '.xirang', 'model');
     await writeModel(modelRoot, minimalModel());
     const before = await fs.readFile(path.join(modelRoot, 'elements', 'root.md'));
@@ -53,11 +53,11 @@ describe('Candidate initialization', () => {
     await writeModel(source, minimalModel());
     await fs.symlink(source, linked, process.platform === 'win32' ? 'junction' : 'dir');
 
-    await expect(initializeCandidate(root, kind === 'current' ? { kind } : { kind, path: linked })).rejects.toThrow(kind === 'current' ? /INVALID_SEMANTIC_DIRECTORY/ : /symlink/i);
+    await expect(initializeCandidate(root, kind === 'current' ? { kind } : { kind, path: linked })).rejects.toThrow(kind === 'current' ? /MODEL_DIRECTORY_INVALID/ : /symbolic link/i);
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yaml', 'model']);
   });
 
-  it('copies an explicitly specified four-partition source', async () => {
+  it('copies an explicitly specified three-partition source', async () => {
     const source = path.join(root, 'baseline');
     await writeModel(source, minimalModel());
 
@@ -85,7 +85,7 @@ describe('Candidate initialization', () => {
       return;
     }
 
-    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symlink/i);
+    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symbolic link/i);
     expect(await exists(path.join(root, '.xirang', 'candidate'))).toBe(false);
   });
 
@@ -97,7 +97,7 @@ describe('Candidate initialization', () => {
     await fs.rm(path.join(source, 'elements'), { recursive: true, force: true });
     await fs.symlink(outside, path.join(source, 'elements'), process.platform === 'win32' ? 'junction' : 'dir');
 
-    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symlink/i);
+    await expect(initializeCandidate(root, { kind: 'path', path: source })).rejects.toThrow(/symbolic link/i);
     expect(await exists(path.join(root, '.xirang', 'candidate'))).toBe(false);
   });
 });

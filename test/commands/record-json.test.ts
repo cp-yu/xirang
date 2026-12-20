@@ -38,7 +38,7 @@ describe('Record results and diagnostics', () => {
     const failed = await runCLI([...args, '--entry', 'missing', '--json'], { cwd: root });
     expect(failed.exitCode).toBe(1);
     expect(JSON.parse(failed.stdout)).toEqual({ success: false, diagnostics: [expect.objectContaining({
-      code: 'RECORD_ENTRY_NOT_FOUND', scope: { kind: 'record', ref: 'design.md' },
+      code: 'RECORD_ENTRY_UNKNOWN', scope: { kind: 'record', ref: 'design.md' },
     })] });
   });
 
@@ -86,7 +86,7 @@ describe('Record results and diagnostics', () => {
     const result = await runCLI(['record', 'show', outside, '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toEqual({ success: false, diagnostics: [expect.objectContaining({
-      code: 'INVALID_ARGUMENT', scope: { kind: 'record', ref: outside },
+      code: 'ARGUMENT_INVALID', scope: { kind: 'record', ref: outside },
     })] });
   });
 
@@ -96,7 +96,7 @@ describe('Record results and diagnostics', () => {
     const result = await runCLI(['record', 'create', 'design.md', '--from', file, '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(normalizeOutputPaths(result.stdout, root))).toEqual({ success: false, diagnostics: [expect.objectContaining({
-      code: 'INVALID_INPUT_PATH', scope: { kind: 'record', ref: 'design.md', file },
+      code: 'INPUT_PATH_INVALID', scope: { kind: 'record', ref: 'design.md', file },
     })] });
   });
 
@@ -162,8 +162,8 @@ describe('Record results and diagnostics', () => {
     const text = await runCLI(['record', 'status', filename], { cwd: root });
     expect(text.stdout).toContain('a --uses--> b');
     const data = { filename, valid: false, checks: { format: 'passed', structure: 'failed', drift: 'relevant' }, blockers: [
-      expect.objectContaining({ code: 'UNRESOLVED_RELATIONSHIP_ENDPOINT', owner: 'explore', ids: ['a --uses--> b'] }),
-      expect.objectContaining({ code: 'RELEVANT_DRIFT', owner: 'explore', ids: ['b', 'a --uses--> b'] }),
+      expect.objectContaining({ code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', owner: 'explore', ids: ['a --uses--> b'] }),
+      expect.objectContaining({ code: 'RECORD_SCOPE_CHANGED', owner: 'explore', ids: ['b', 'a --uses--> b'] }),
     ] };
     const withoutDetails = await run('check', filename);
     expect(withoutDetails).toMatchObject({ exitCode: 1, stderr: '' });
@@ -228,7 +228,6 @@ describe('Record results and diagnostics', () => {
         const { message, repair } = JSON.parse(result.stdout).diagnostics[0];
         expect(message).toContain('Missing Semantic Model baseline block');
         expect(repair).not.toHaveProperty('fragment');
-        expect(repair.agentPrompt).toContain('xirang record repair');
         expect(parseDesignRecord(await fs.readFile(repair.templatePath, 'utf8')).payload.schemaVersion).toBe(4);
       }
       expect(await fs.readFile(file, 'utf8')).toBe(source);
@@ -248,7 +247,7 @@ describe('Record results and diagnostics', () => {
       const response = JSON.parse(result.stdout);
       const [issue] = response.diagnostics;
       expect(issue).toMatchObject({
-        code: 'INVALID_PAYLOAD', level: 'error', scope: { kind: 'record', ref: 'design.md', line: expect.any(Number) },
+        code: 'RECORD_PAYLOAD_INVALID', level: 'error', scope: { kind: 'record', ref: 'design.md', line: expect.any(Number) },
       });
       expect(issue).not.toHaveProperty('identity');
       expect(issue).not.toHaveProperty('severity');
@@ -256,7 +255,7 @@ describe('Record results and diagnostics', () => {
       if (args[0] === 'check') {
         expect(response.data).toMatchObject({
           filename: 'design.md', valid: false, checks: { format: 'failed', structure: 'not-run', drift: 'not-run' },
-          blockers: [{ code: 'INVALID_PAYLOAD', owner: 'explore' }],
+          blockers: [{ code: 'RECORD_PAYLOAD_INVALID', owner: 'explore' }],
         });
       }
       expect(repair.field).toEqual(['entries', 0, 'decision']);
@@ -289,7 +288,7 @@ describe('Record results and diagnostics', () => {
     await fs.writeFile(record, original.slice(0, start) + source + '\n' + original.slice(original.indexOf('<!--', start)));
     for (const args of [['create', 'other.md', '--from', file], ['show', 'design.md']]) {
       const result = await runCLI(['record', ...args, '--json'], { cwd: root });
-      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'DUPLICATE_IDENTITY', repair: { field: expect.arrayContaining([1, 'identity']) } });
+      expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'IDENTITY_DUPLICATE', repair: { field: expect.arrayContaining([1, 'identity']) } });
       expect(result.stdout + result.stderr).not.toContain('private');
     }
   });
@@ -344,7 +343,7 @@ describe('Record results and diagnostics', () => {
     const valid = await fs.readFile(file, 'utf8');
     await fs.writeFile(file, valid.replace('entity:', field + ': |\n  PRIVATE\n  other detail\nentity:'));
     const result = await runCLI(['record', 'show', 'design.md', '--json'], { cwd: root });
-    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_METADATA', repair: { field: [field] } });
+    expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'RECORD_METADATA_INVALID', repair: { field: [field] } });
     expect(result.stdout + result.stderr).not.toMatch(/PRIVATE|other detail/);
   });
 
@@ -370,7 +369,7 @@ describe('Record results and diagnostics', () => {
         let failure;
         try { parse(bytes, 'sample.md'); } catch (error) { failure = error; }
         expect(failure).toMatchObject({ message: 'sample.md: Frontmatter is missing its closing delimiter',
-          repair: { agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md') } });
+          repair: { templatePath: expect.stringContaining('record.md') } });
         expect(failure).not.toHaveProperty('repair.fragment');
       }
       const known = Buffer.from([...header, 'schemaVersion: 4 # private', ...body].join(eol));
@@ -389,7 +388,7 @@ describe('Record results and diagnostics', () => {
       for (const parse of [parseDesignRecord, parseRecordRouting]) {
         expect(() => parse(bytes, 'sample.md')).toThrow(expect.objectContaining({
           message: expect.stringContaining('sample.md:' + (index + 1) + ':'),
-          repair: expect.objectContaining({ agentPrompt: expect.stringContaining('record repair') }),
+          repair: expect.objectContaining({ templatePath: expect.stringContaining('record.md') }),
         }));
       }
     },
@@ -408,7 +407,7 @@ describe('Record results and diagnostics', () => {
           : field === 'clear' ? 'identity: x, clear: [' + fragment + ']' : fragment;
         await fs.writeFile(file, 'structure:\n  upsert:\n    ' + type + ': [{' + item + '}]\n');
         const result = await runCLI(['record', 'update', 'design.md', '--from', file, '--json'], { cwd: root });
-        expect.soft(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_PATCH', repair: { field: expect.arrayContaining([field]) } });
+        expect.soft(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({ code: 'RECORD_PATCH_INVALID', repair: { field: expect.arrayContaining([field]) } });
         expect(await fs.readFile(record)).toEqual(before);
       }
     },
@@ -460,7 +459,7 @@ describe('Record results and diagnostics', () => {
     }
     expect(text.stderr).toContain(file + ':13:');
     expect(text.stderr).toContain(JSON.stringify(field));
-    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ code: 'INVALID_PATCH', message: expect.stringContaining(file + ':13:'),
+    expect(JSON.parse(json.stdout).diagnostics[0]).toMatchObject({ code: 'RECORD_PATCH_INVALID', message: expect.stringContaining(file + ':13:'),
       repair: { field, location: { line: 13, column: 26 } } });
     expect(await fs.readFile(record)).toEqual(before);
   });
@@ -495,7 +494,7 @@ describe('Record results and diagnostics', () => {
     expect(brokenMap.stdout + brokenMap.stderr).not.toContain('private-note');
     await fs.writeFile(file, 'schemaVersion: 4\ncontext: change\nstructure:\n  elements: [{identity: foo, kind: unknown}]\n');
     const missingKind = JSON.parse((await invoke('create')).stdout).diagnostics[0];
-    expect(missingKind.code).toBe('INVALID_STRUCTURE');
+    expect(missingKind.code).toBe('RECORD_STRUCTURE_INVALID');
     expect(missingKind).not.toHaveProperty('repair');
   });
 
@@ -539,7 +538,7 @@ describe('Record results and diagnostics', () => {
     expect(read.exitCode).toBe(0);
     expect(JSON.parse(read.stdout).data).toEqual({ filename: 'design.md', source: bytes.toString('base64'), encoding: 'base64', digest });
     const submit = () => repair('--from', candidate, '--digest', digest);
-    expect(JSON.parse((await submit()).stdout).diagnostics[0].code).toBe('UNVERIFIABLE_RECORD');
+    expect(JSON.parse((await submit()).stdout).diagnostics[0].code).toBe('RECORD_SOURCE_UNVERIFIABLE');
     expect(await fs.readFile(file)).toEqual(bytes);
     await fs.appendFile(file, 'changed');
     expect(JSON.parse((await submit()).stdout).diagnostics[0].code).toBe('RECORD_SOURCE_CHANGED');
@@ -574,7 +573,7 @@ describe('Record results and diagnostics', () => {
       return run('repair', name, '--digest', digest, '--from', candidateFile);
     };
     expect(JSON.parse((await submit('entries: []')).stdout).diagnostics[0].repair.templatePath).toContain('record.md');
-    expect(JSON.parse((await submit(valid.replace('kind: project', 'kind: missing'))).stdout).diagnostics[0].code).toBe('INVALID_STRUCTURE');
+    expect(JSON.parse((await submit(valid.replace('kind: project', 'kind: missing'))).stdout).diagnostics[0].code).toBe('RECORD_STRUCTURE_INVALID');
     for (const [field, replacement] of [
       ['change: example\n', ''], ['decision: pending', 'decision: accepted'], ['decision: excluded', 'decision: pending'],
       ['content: keep', 'content: lost'], ['title: Project', 'title: Different'],

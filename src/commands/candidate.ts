@@ -3,6 +3,7 @@ import { ArtifactError } from '../core/artifact-repair.js';
 import type { Command } from 'commander';
 import { stringify as stringifyYaml } from 'yaml';
 import { describeError, reportDiagnostic, reportIssue, resultData, setExitCode } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import type { ChangeDiffEntry } from '../core/semantic-diff.js';
 import { PARTITIONS, relationshipLabel, type Relationship, type Section } from '../core/model/types.js';
 import { readOutputHook } from '../core/hooks/load.js';
@@ -23,12 +24,12 @@ import {
 
 function baselineFromOptions(options: { from?: string; fromPath?: string }): CandidateBaselineInput {
   if (options.fromPath && options.from) {
-    throw new CliError('INVALID_ARGUMENT', 'Use either --from <current|clean> or --from-path <path>, not both.');
+    throw new CliError('ARGUMENT_INVALID', 'Options `--from` and `--from-path` cannot be combined.');
   }
   if (options.fromPath) return { kind: 'path', path: options.fromPath };
   if (options.from === 'current' || options.from === 'clean') return { kind: options.from };
-  if (options.from) throw new CliError('INVALID_ARGUMENT', '--from must be "current" or "clean".');
-  throw new CliError('INVALID_ARGUMENT', 'Candidate init requires --from <current|clean> or --from-path <path>.');
+  if (options.from) throw new CliError('ARGUMENT_INVALID', `Invalid value ${cliLiteral(options.from)} for \`--from\`; expected \`current\` or \`clean\`.`);
+  throw new CliError('ARGUMENT_INVALID', 'Candidate initialization requires `--from current`, `--from clean` or `--from-path <path>`.');
 }
 
 function statusData(status: CandidateStatus, details: boolean) {
@@ -66,9 +67,9 @@ function comparisonEntry({ kind, identity, operation, before, after, children }:
 function validationData(result: CandidateValidationResult, details: boolean) {
   const { valid, reviewDigest, inventory, comparison, diff, diagnostics } = result;
   if (!valid) {
-    const counts = { candidate: 0, formal: 0 };
+    const counts = { candidate: 0, current: 0 };
     for (const issue of diagnostics) {
-      if (issue.level === 'ERROR') counts[issue.source === 'formal' ? 'formal' : 'candidate']++;
+      if (issue.level === 'error') counts[issue.source === 'current' ? 'current' : 'candidate']++;
     }
     return { valid, counts };
   }
@@ -78,22 +79,22 @@ function validationData(result: CandidateValidationResult, details: boolean) {
 export function registerCandidateCommand(program: Command): void {
   const candidate = program
     .command('candidate')
-    .description('Manage the active Project Build Candidate');
+    .description('Manage the active Candidate for Semantic Model Build.');
 
   candidate
     .command('init')
-    .description('Create the isolated active Candidate workspace')
-    .option('--from <kind>', 'Starting point: current or clean')
-    .option('--from-path <path>', 'Use an explicit source directory carrying the four Semantic Model partitions')
+    .description('Create an isolated workspace for the active Candidate.')
+    .option('--from <kind>', 'Start from the current Semantic Model (`current`) or an empty model (`clean`).')
+    .option('--from-path <path>', 'Copy the three Semantic Model partitions from the specified directory.')
     .action(async (options: { from?: string; fromPath?: string }) => {
       await initializeCandidate(process.cwd(), baselineFromOptions(options));
     });
 
   candidate
     .command('status')
-    .description('Report active Candidate state without writing files')
-    .option('--json', 'Output structured JSON')
-    .option('--details', 'Include inventory and history statistics')
+    .description('Report the state of the active Candidate without writing files.')
+    .option('--json', 'Output as JSON.')
+    .option('--details', 'Include the inventory and Build history statistics.')
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const data = statusData(await getCandidateStatus(process.cwd()), !!options.details);
       if (options.json) resultData(data);
@@ -103,9 +104,9 @@ export function registerCandidateCommand(program: Command): void {
 
   candidate
     .command('check')
-    .description('Check the complete Candidate and compute its review digest')
-    .option('--json', 'Output structured JSON')
-    .option('--details', 'Include comparison and inventory')
+    .description('Check the complete Candidate and compute its review digest.')
+    .option('--json', 'Output as JSON.')
+    .option('--details', 'Include the comparison and inventory.')
     .action(async (options: { json?: boolean; details?: boolean }) => {
       const result = await validateCandidate(process.cwd());
       for (const issue of result.diagnostics) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
@@ -126,12 +127,12 @@ export function registerCandidateCommand(program: Command): void {
 
   candidate
     .command('promote')
-    .description('Promote the exact user-confirmed Candidate version')
-    .requiredOption('--digest <reviewDigest>', 'User-confirmed Candidate review digest')
-    .option('--json', 'Output structured JSON')
+    .description('Promote the exact user-confirmed Candidate version.')
+    .requiredOption('--digest <reviewDigest>', 'User-confirmed Candidate review digest.')
+    .option('--json', 'Output as JSON.')
     .action(async (options: { digest: string; json?: boolean }) => {
       try {
-        // promoteCandidate recovers pending promotions before mutating formal source.
+        // promoteCandidate recovers pending promotions before mutating the current Semantic Model.
         await requirePromotionWorkspace(process.cwd());
         const deliverGuidance = await readOutputHook(process.cwd(), 'build.after');
         const result = await promoteCandidate(process.cwd(), options.digest);
@@ -140,14 +141,16 @@ export function registerCandidateCommand(program: Command): void {
         if (!options.json && result.record) console.log(`Record ${result.record.filename}: ${result.record.status}${result.record.reason ? ` (${result.record.reason})` : ''}`);
         deliverGuidance();
       } catch (error) {
+        if (error instanceof CliError && error.code === 'MODEL_TRANSACTION_VERSION_UNSUPPORTED') throw error;
         const reason = error instanceof ArtifactError ? error.summary : describeError(error);
-        const message = `${reason}\nCandidate promotion failed; no active Build Record was removed.`;
+        const causes = reason.split('\n').map(line => line.trim().replace(/\.$/, '')).filter(Boolean).join('; ');
+        const message = `Cannot promote the Candidate, and no active Build Record was removed: ${causes}.`;
         if (error instanceof ArtifactError && error.issues.length) {
           for (const issue of error.issues) reportIssue({ ...issue, source: issue.source ?? 'candidate' });
-          reportDiagnostic({ code: 'PROMOTION_FAILED', message, cause: error.issues[0].code });
+          reportDiagnostic({ code: 'CANDIDATE_PROMOTION_FAILED', message, cause: error.issues[0].code });
         } else {
           const detail = error as NodeJS.ErrnoException;
-          reportDiagnostic({ code: detail.syscall ? 'FILESYSTEM_ERROR' : detail.code ?? 'PROMOTION_FAILED',
+          reportDiagnostic({ code: detail.syscall ? 'FILESYSTEM_ERROR' : detail.code ?? 'CANDIDATE_PROMOTION_FAILED',
             level: 'error', message, path: detail.path });
         }
         setExitCode(1);

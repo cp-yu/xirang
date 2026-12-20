@@ -150,7 +150,7 @@ describe('BashInstaller', () => {
       const result = await invalidInstaller.install(testScript);
 
       expect(result.success).toBe(false);
-      expect(result.message).toContain('Failed to install');
+      expect(result.message).toContain('Cannot install');
     });
 
     it('should detect already-installed completion with identical content', async () => {
@@ -162,7 +162,7 @@ describe('BashInstaller', () => {
       const secondResult = await installer.install(testScript);
 
       expect(secondResult.success).toBe(true);
-      expect(secondResult.message).toContain('already installed');
+      expect(secondResult.message).toContain('up to date');
       expect(secondResult.message).toContain('up to date');
       expect(secondResult.backupPath).toBeUndefined();
     });
@@ -260,7 +260,7 @@ describe('BashInstaller', () => {
       const result = await installer.uninstall();
 
       expect(result.success).toBe(true);
-      expect(result.message).toContain('uninstalled successfully');
+      expect(result.message).toContain('Uninstalled the completion script');
 
       // Verify file is gone
       const targetPath = await installer.getInstallationPath();
@@ -272,7 +272,7 @@ describe('BashInstaller', () => {
       const result = await installer.uninstall();
 
       expect(result.success).toBe(false);
-      expect(result.message).toContain('not installed');
+      expect(result.message).toContain('No completion script is installed');
     });
 
     it('should remove .bashrc configuration', async () => {

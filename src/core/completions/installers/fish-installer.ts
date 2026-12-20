@@ -1,4 +1,5 @@
 import { diagnostic } from '../../../utils/output.js';
+import { cliLiteral } from '../../../utils/cli-text.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
@@ -63,14 +64,14 @@ export class FishInstaller {
           return {
             success: true,
             installedPath: targetPath,
-            message: 'Completion script is already installed (up to date)',
+            message: 'The installed completion script is up to date.',
           };
         }
         // File exists but content is different - this is an update
         isUpdate = true;
       } catch (error: any) {
         // File doesn't exist or can't be read, proceed with installation
-        if (error.code !== 'ENOENT') diagnostic(`Unable to read existing completion file at ${targetPath}: ${error.message}`, 'COMPLETION_WARNING');
+        if (error.code !== 'ENOENT') diagnostic(`Cannot read existing completion file at ${cliLiteral(targetPath)} (${cliLiteral(error.message)}).`, 'COMPLETION_WARNING');
       }
 
       // Ensure the directory exists
@@ -102,7 +103,7 @@ export class FishInstaller {
     } catch (error) {
       return {
         success: false,
-        message: `Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot install completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }
@@ -124,7 +125,7 @@ export class FishInstaller {
       } catch {
         return {
           success: false,
-          message: 'Completion script is not installed',
+          message: 'No completion script is installed.',
         };
       }
 
@@ -133,12 +134,12 @@ export class FishInstaller {
 
       return {
         success: true,
-        message: 'Completion script uninstalled successfully',
+        message: 'Uninstalled the completion script.',
       };
     } catch (error) {
       return {
         success: false,
-        message: `Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Cannot uninstall completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`,
       };
     }
   }

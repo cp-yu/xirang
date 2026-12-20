@@ -1,0 +1,230 @@
+{
+  "baseline": {
+    "baseCommit": "a14f2da759b83405480f544ef71b5c6cce01490a",
+    "branchName": "cli-naming-unification",
+    "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+  },
+  "schemaVersion": 8,
+  "changeId": "cli-naming-unification",
+  "reviews": [
+    {
+      "context": {
+        "assignmentId": 1,
+        "change": "cli-naming-unification",
+        "changeInstanceId": "920e3ab2-16b0-4598-a84e-88cf144370ac",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a14f2da759b83405480f544ef71b5c6cce01490a",
+          "branchName": "cli-naming-unification",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "3fac829c307f64b67a16722f627d678abc3b9ca3",
+        "role": "review",
+        "assignment": {
+          "gaps": [
+            "未运行 CI（含 Windows CI），需用户确认后才运行",
+            "pnpm test:nvim 有 1 项超时，在本 Change 之前的 HEAD 上同样失败"
+          ],
+          "reviewKind": "full",
+          "scope": "group",
+          "goals": [
+            "删除 Semantic Browser 及其附属能力"
+          ]
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "删除 Semantic Browser 及其附属能力",
+            "completeness": "G1 的运行时退役已实现：`view`、`arch export` 和补全消失，架构查询仍可用（`src/commands/arch/element-lookup.ts:7–28,31–58`；`test/integration/arch-command.test.ts:149–159`），构建、测试与打包不再依赖 LikeC4/Playwright（`build.js:14–33`、`package.json:27–70`、`scripts/test-suite.mjs:50–56`）。`git ls-tree -r HEAD --name-only likec4 src/core/likec4 src/core/view.ts src/core/view-source-watcher.ts src/commands/arch/export.ts src/commands/arch/runner.ts playwright.config.ts test/e2e tests/e2e test/core/likec4 test/fixtures/contract-browser .github/workflows/test-windows.yml .github/workflows/windows-semantic-browser.yml .pi/skills/context2skill-created/xirang-browser-testing` 无输出；`git grep -in -e likec4 -e playwright -e architecture-view HEAD -- pnpm-lock.yaml pnpm-workspace.yaml package.json .github scripts build.js` 无输出。G2 的三分区、忽略旧字段和历史记录行为基本交付，但修改 Relationship Kind 会违反保留承诺。G7 与本目标相关的工作面、文档和 changeset 大体已同步；Expected Semantic Model 仍有退役语义残留。",
+            "correctness": "发现 1（阻断）：修改仍存在的 Relationship Kind 会静默丢失既有 `presentation`。`proposal.md:13–16`、`design.md:18–24`、Decision Record 的 `kind-presentation-removal` 规定已有字段不迁移、不删除；Expected `metamodel` /「使用规范 Kind 字段」规定该字段不参与语义。正确结果是保存新正文而保留当前文件中的旧字段。隔离项目中，给已有 `uses` Kind 写入合法 YAML `presentation: { color: red }`，Delta 只改正文；实际 `prepareChangeSync` + `applyPreparedChangeSync` 成功、无警告，正文更新而 `presentation` 消失。同一次写入保留 Element Kind 的 `nodePresentation`，也保留 `views/original.md` 的字节。原因：解析正确地排除该字段（`src/core/model/parser.ts:229–241`）；Kind 正文不同使 `writeMinimal` 序列化重写（`src/core/model/sync-writer.ts:86–113`），但 `preserveUserMetadata` 对 relationship-kind 直接返回新正文（`src/core/model/frontmatter.ts:12–29`）。语义 round-trip 无法发现这个磁盘数据损失（`src/core/change-sync.ts:60–66,88–99,119–129`）；正常交付也复用此路径（`src/core/archive.ts:290–295,346–347`）。即使只把验收项 2 的不变性狭义读作只读校验期间不变，这一路径仍违反 proposal 和设计中独立的「不删除」承诺；此判断不依赖于如何解释独立授权的 Candidate 整体替换。",
+            "coherence": "发现 2（目标 Delta 遗漏，不是 CLI 退役未生效）：`proposal.md:13–16`、`design.md:72–79` 和 Decision Record 的 `removal-model-docs-skills` 要求从存续对象删去已退役能力的描述。Expected `interaction-surfaces` 的子项已经移除 `web`，但 `internal-agents` /「不替代确定性查询」仍规定影响发现、模型导航和关系查询由「CLI 与 Web」承担（基准 `.xirang/model/elements/internal-agents.md:42–49`，Delta `.xirang/changes/cli-naming-unification/elements/internal-agents.md:1–9` 只改了 Definition）；`neovim` / Declaration 仍把 Web 的浏览器浏览称为并存能力（`.xirang/changes/cli-naming-unification/elements/neovim.md:2–10`，Expected Definition 不变）；`validation-commands` /「Scope and Non-goals」仍提到 Web 渲染（`.xirang/changes/cli-naming-unification/elements/validation-commands.md:10–14`）。在隔离项目同步完整 Delta 后三处均存在；结构校验通过不能识别这些自然语言残留。应补修 Delta，不应恢复 Web。输入拒绝示例中的 LikeC4 `extend`、对旧 `views/` 的数据处置说明、以及 Neovim 自身的编辑器视图不属于该遗漏。另建议把 `guidance/references/build/promotion.md:10` 的「replaces `.xirang/model/` with the Candidate as a whole」写成替换三个语义分区：按语义单元理解与实现一致，按目录整体替换理解则与 Expected `semantic-model` /「完整三分区持久化」及保留旧 Views 的测试相矛盾。",
+            "risk": "高优先级是无提示的用户数据丢失：只有语义修改触发重写受影响的 Relationship Kind 时才触发，只读校验或未改 Kind 原样保留都不会暴露它。语义残留会让 Agent 把不再存在的 Web 当作可用职责承担者。示例 Change 的失效是已确认且被隔离复验的结果，并非回归。Windows/CI 未运行，符合授权边界；未复验派工注明的 Neovim 专项既有超时。",
+            "evidence": "在精确提交 `3fac829c307f64b67a16722f627d678abc3b9ca3` 的临时分离检出重跑 `pnpm build`、`pnpm lint`、`pnpm test`（144 文件，2764 通过 / 2 跳过）、`npm_config_offline=true node scripts/test-packed-install.mjs` 均通过；实测两个删除的命令返回未知命令，bash/zsh/fish/PowerShell 均能生成补全且没有该命令项，保留查询和 `check --change cli-naming-unification` 通过。读检验 `test/integration/arch-command.test.ts:207–233` 验证只读时两个字段均无诊断、不输出且三份文件字节不变；`test/core/semantic-diff.test.ts:5–22` 验证字段不影响比较；`test/core/archive.test.ts:712–725` 只保护 Element Kind 的重写。当前套件因此仍会放过 Relationship Kind 重写失败，见 Exchange 内 `data-preservation-probe.mjs` / `.log`。`test/commands/candidate-promote.test.ts:63–95` 验证保留现有 Views 字节、History 不复制 views 或写入 `previous.views`。完整 Delta 在临时项目用交付核心同步后，仓库示例 Views 字节及 `perspective` 的 `nodePresentation` 值保留，`arch check` 通过；将本 Change 的临时副本移出活动范围后，`check --all --json` 只报告只读保留的 `test-change-derived-view`。目标残留检索的证据见 `project-target-view-references.log` 和 `expected-internal-agents.md`。没有对共享 Change 运行 Archive 或 Update；没有独立验证对仓库工作面执行完整 `update --force` 后零差异，打包脚本只验证临时安装/工作面的生成及更新，不等价于该零差异检查。没有更早的已记录 Review 意见可比对。",
+            "recommendation": "先修复 Relationship Kind 的存量字段保存，并在现有持久测试旁加一个只改正文且确认字段不丢失的交付用例；同时补齐三处 Web 的目标语义清理，保持有效的退役输入反例和示例 Change 不变。重跑原触发场景及对完整目标的检索后再接受本目标。"
+          }
+        ]
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 2,
+        "change": "cli-naming-unification",
+        "changeInstanceId": "920e3ab2-16b0-4598-a84e-88cf144370ac",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a14f2da759b83405480f544ef71b5c6cce01490a",
+          "branchName": "cli-naming-unification",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "3fac829c307f64b67a16722f627d678abc3b9ca3",
+        "role": "review",
+        "assignment": {
+          "gaps": [
+            "未运行 CI（含 Windows CI），需用户确认后才运行",
+            "pnpm test:nvim 有 1 项超时，在本 Change 之前的 HEAD 上同样失败"
+          ],
+          "reviewKind": "full",
+          "scope": "group",
+          "goals": [
+            "错误码按约定统一",
+            "诊断与文案"
+          ]
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "错误码按约定统一",
+            "completeness": "G3 的机械迁移基本完成。将 Decision Record `error-code-mapping` 的 165 个旧名、18 个退役名同基线及 HEAD 的注册表比对：没有旧名残留在注册表，158 个不同目标码均已注册，106 个原名和 5 个 YAML 透传名保留；状况词表已补入 `docs/cli-conventions.md:38–45`。Delta 的按操作构造改为显式映射，已应用过滤器同步识别新码（`src/core/model/delta.ts:392–415`，`src/core/change-compiler.ts:179–186`）。Relationship 的端点不存在和已解析端点违反 Kind 约束也已分流（`src/core/model/validator.ts:223–233`）。但 Proposal 的‘一码多义的按用途拆分’还未完成。",
+            "correctness": "（1）Decision Record 的已知 Kind 拒绝 `parent: null` 与查不到具名 parent 仍都是 `ELEMENT_PARENT_UNKNOWN`。`src/core/record/structure.ts:248–269` 直接把两个分支发为同一码，`src/commands/record.ts:153–168` 将它们公开为 CLI 诊断；临时项目中的同一次 `record create --json` 已重现两条同码。前者是已知 Kind 不允许成为 Project Root，后者才是命名对象查找失败。Decision Record `error-code-mapping` 允许按实际用途拆分，`design.md` §3 与 `docs/cli-conventions.md:40–45` 区分 `UNKNOWN` 和 `INVALID`。（2）全局配置键按命令方向而非事实分类。`config get featureFlags..bad --json` 将空路径段报为 `CONFIG_KEY_UNKNOWN`，而 `config set unregistered true --json` 将合法但未登记的键报为 `CONFIG_KEY_INVALID`，同一个 `unregistered` 用 `get` 又报 `CONFIG_KEY_UNKNOWN`。共享 `validateConfigKeyPath` 区分原因但只返回布尔值和文案，两个调用者分别固定了失败码（`src/core/config-schema.ts:29–59`，`src/commands/config.ts:203–218,232–240`）；合法但未设置的 feature flag 仍有独立 `CONFIG_KEY_UNSET`。（3）`CHANGE_DISCOVERY_FAILED` 仍同时用于交互式 Element Contract 列表不完整和批量 Change 发现失败（`src/commands/validate.ts:136–146,367–378`）。第一条不是 Change 发现失败；`design.md` §6 的工作清单 M-61 已明确标出这一例。",
+            "coherence": "Expected `cli` / ‘统一结果与诊断通道’规定 `code` 表示发生的事实，`level` 表示本次调用影响。机械迁移做到了使用新码，但上述调用分支会使新旧脚本都无法只靠码识别实际事实。`design.md` §3 同时写‘106 个已符合约定的不变’以及‘Apply 中发现遗漏或用法与说明不符时按同一规则处理’；前者应保留符合约定的原有用途，不应阻止纠正误用（如保留 `CHANGE_DISCOVERY_FAILED` 给 Change 发现失败）。确需保留例外时，应将例外与原因写入 Change，而不是作为实现现状默许。",
+            "risk": "不能只凭诊断码选择补救：Agent 可能尝试补建本就不存在的具名父引用，而实际必须改变根资格或 parent；全局配置调用者可能把禁止的键路径与可显式接受的自定义键混淆；人读 Contract 发现警告的文案虽仍说明实际问题，码却误报 Change。已证实的是诊断分类，不是校验拒绝或数据写入有误。",
+            "evidence": "在受审提交的独立 detached 检出运行 Record 结构／工作区、模型校验、Delta、交叉校验 66 项测试，均通过。`test/core/record/structure.test.ts:155–180,197–205` 实际断言两类 parent 情形同码，故通过不能证明正确分流；`test/commands/config.test.ts:809–824` 覆盖合法未知与未设置，但可放过合法未知在 set 被报 INVALID、非法路径在 get 被报 UNKNOWN 的交叉分类。临时项目的 CLI 结果见同一 Exchange 的 `cli-probes.txt`，包括 `CONFIG_KEY_UNKNOWN` 与 `CONFIG_VALUE_INVALID` 的项目配置正向分流、无写入的 Record 拒绝与错误分类。`git grep -n -E -f <Exchange>/old-code-pattern.txt HEAD -- src guidance docs test scripts README.md .pi .xirang/references` 唯一命中是下述历史报告。在已运行的 CLI 子集中，YAML 警告路径的 `TAG_RESOLVE_FAILED` 回归检查通过；未逐个触发其他四种透传警告。",
+            "recommendation": "修正诊断生产者的三处分类，核对仍用一个布尔值映射多种条件的同类生产者；用能对照根资格／查找失败、非法路径／未知合法键的测试固定结果。保留已符合约定的分支，不新增兼容别名。",
+            "notes": "`design.md` Acceptance Criterion 3 按‘docs/ 中检索找不到’的字面读法尚不满足：`docs/reflection/2026-12-18-enduring-model-authoring.md:11–15` 仍引用 `MISSING_ELEMENT_DEFINITION`。若验收仅针对现行操作说明，这一处是在准确记录旧实验的观察，不应悄悄改成实验从未产生的新码。建议单独明确历史引文例外或在不改变历史事实的情况下移交历史出处；没有发现该旧码仍由现行 CLI 输出。"
+          },
+          {
+            "target": "诊断与文案",
+            "completeness": "G5 的诊断结构、Hook 字段和英文转换已基本落实。`src/utils/output.ts:10–25,99–120` 直接使用小写 `level` 与 `suggestion`，清除了旧兼容分支；`src/core/hooks/registry.ts:7–28` 和 `src/core/hooks/load.ts:100–102` 以 `when`、`consumer` 向工作面投影，现有 `hooks --json` 的 `reviewer.before` 两键均正常。仍有公开错误文案不符合约定，而且 Quality 的 Expected Contract 留有旧字段。",
+            "correctness": "（1）项目配置诊断仍由部分未迁移的模板和原样的 Zod 错误组装。临时项目设置 `git.isolation: whatever` 后，`config project --select git.isolation --json` 正确保留警告以及 `ask` 的回退值，却给出「Invalid value `whatever`: Invalid option: expected one of \"ask\"|\"branch\"|\"worktree\"|\"none\"; using default `ask`」，选项没有反引号且全句无终止句号；设置 `reassessment: prior-policy.md` 后，`message` 是 `Incompatible configuration field reassessment; use correctionReview instead`，迁移动作仍在 `message`，不在 `suggestion`，并且两个键未加反引号。根因是 `src/core/project-config.ts:320–325,362–388,405–413,431–441` 的 retired/incompatible 分支和通用 schema 错误组装仍未按约定迁移；不是 JSON 转码造成。相邻的 `CONFIG_FIELD_RETIRED` 也仍发 `Retired field, ignored`。（2）Review 派工的枚举错误不列出可选值。`workspace review-check demo --project-root <临时项目> --assign - --json` 用 `reviewKind: full, scope: bogus` 得到「Invalid value for field `scope` (Invalid input).」；用非法 `reviewKind` 也相同。两例均正确退出 2、提供单个 JSON、未派工，但没有告知 `scope` 的 `change`、`group`、`overall` 或 `reviewKind` 的 `full`、`early-partial`、`follow-up`。`src/core/quality/command-schema.ts:20–29` 用嵌套 discriminated union；`src/core/quality/input.ts:34–57` 只在 `invalid_value` 情形给候选，union 判别失败落到通用分支。两项均违反 `design.md` §6、Acceptance Criterion 5、Expected `cli` / ‘统一结果与诊断通道’和 `docs/cli-conventions.md:16–29`。",
+            "coherence": "Change 本身需要纠正：Expected `quality-cli-gate` / ‘统一输出与诊断结构’仍说‘字段诊断在适用时给出 path、expected、actual 和 fix’（Delta 的 `.xirang/changes/cli-naming-unification/elements/quality-cli-gate.md:12–14`）。若 `fix` 是字段名，这与 Proposal ‘修复建议统一为 `suggestion`’、G5、Expected `cli` 同时冲突；若只是泛称，同列的 `path`、`expected`、`actual` 及‘诊断结构’标题仍使字段误读很自然。实际 Quality JSON 给 `suggestion`（不是 `fix`），路径放 `scope.ref`（`src/core/quality/input.ts:34–57`、`src/utils/output.ts:99–120`，临时派工已确认）。建议明确目标字段及位置，不为符合旧表述加回别名。另有较小帮助文案歧义：`check --help` 称 `--preview` 为 ‘Show the Semantic Delta preview.’（`src/cli/index.ts:169–179`）；若指源 Delta 则不准确，若指有效结果摘要则行为符合 Expected `validation-commands` / ‘选择、输出与预览’，即同一 Diff IR 的已编译、可能不完整的对象差异（`src/commands/validate.ts:243–260`）。用 ‘preview the effective semantic changes’ 可消除歧义。",
+            "risk": "项目配置与派工失败正是 Agent 依赖该文案纠正输入的路径。把替代键放在 `message` 会使只读 `suggestion` 的消费者漏掉具体动作；非法枚举只收到通用提示需要再次查协议。更大的持续风险是归档后旧 `fix` 语义误导下一代实现或消费者。现有校验失败、配置回退和诊断作用范围仍可用；未发现这些路径改变用户数据。",
+            "evidence": "同一提交的 `check --change cli-naming-unification --json` 返回 `delta`、`target`、`tasks`、`records` 全为 `ok`，并不检验计划与 Expected Contract 的自然语言是否一致。脱离正式检出的 CLI 测试精选 13 项通过，包括 Commander 参数、枚举提示、YAML 和配置；`test/commands/output.test.ts:1419–1438` 测的是 Commander 选项并能发现它漏候选，不能发现 Quality schema 的 union 漏候选。`test/commands/config.test.ts:104–130` 只在整段 stdout 查 `use <key> instead`，故迁移建议仍在 `message` 时依然通过；同文件 `:372–402` 验代码、级别、定位、文件未改，不要求枚举文案符合约定。临时项目探针见 `cli-probes.txt`、`additional-probes.txt` 的不兼容配置行及 `quality-probes.txt`。`git grep -n -e \"'ERROR'\" -e \"'WARNING'\" -e '\"ERROR\"' -e '\"WARNING\"' HEAD -- src` 与 `git grep -nE 'severity|\\bfix:|\\bguarantee:' HEAD -- src` 均无结果；`git grep -nP '\\p{Han}' HEAD -- src` 仅命中 `src/core/hooks/manifest.ts:68` 的源码注释。这支持内部迁移和英文清理，不代表逐条文案已验证。未运行 CI 或复测已知的 Neovim 超时。",
+            "recommendation": "先纠正 Expected Quality 字段，再修复配置生产者及派工联合类型的枚举文案，保持错误级别、原有机器字段和无写入失败行为；用两个面向实际 CLI 的负路径检查分别锁定 message/suggestion 分层和候选完整性。"
+          }
+        ]
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 3,
+        "change": "cli-naming-unification",
+        "changeInstanceId": "920e3ab2-16b0-4598-a84e-88cf144370ac",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a14f2da759b83405480f544ef71b5c6cce01490a",
+          "branchName": "cli-naming-unification",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "3fac829c307f64b67a16722f627d678abc3b9ca3",
+        "role": "review",
+        "assignment": {
+          "gaps": [
+            "未运行 CI（含 Windows CI），需用户确认后才运行",
+            "pnpm test:nvim 有 1 项超时，在本 Change 之前的 HEAD 上同样失败"
+          ],
+          "reviewKind": "full",
+          "scope": "group",
+          "goals": [
+            "模型三态改名（T5）",
+            "持久化格式"
+          ]
+        }
+      },
+      "opinion": {
+        "targets": [
+          {
+            "target": "模型三态改名（T5）",
+            "completeness": "G4 的运行时改名基本完成：`arch check` 区分 `current` 与 `expected`，`arch plan-remove` 使用 `current-only`，Candidate 对比与内部 Diff 使用 `semanticModelFingerprint`，无效基准的内部原因已改为 `current-model-invalid`。仍有当前模型概念的措辞漏改：Expected Semantic Model 的 `validation-commands` 声明及“Business Logic”“Key Examples”保留“正式 Element Contracts”/“正式 Contract”（本 Change 的 `elements/validation-commands.md:7,24,155`）；`task-decomposition` 的“任务执行失败处理”在规则正文用“当前 Semantic Model 中的 Contracts”，同一 Section 的示例仍用“相关正式 Contract”（本 Change 的 `elements/task-decomposition.md:12–20`）。这些词在各自上下文确实指 current Semantic Model 中的对象，不是泛指正式审批或正式归档；不满足 `proposal.md` 的 T5 项、`design.md` §4 和 Record 的 `formal-term-full-scope`。",
+            "correctness": "实际 CLI 返回 `scope.model: current`/`expected`（`src/commands/arch/index.ts:100–110`）；`current-only` 保留未分析时的 `handled: null`（`src/commands/arch/plan-remove.ts:146–161`）；有效 Candidate 的详细 JSON 返回 `comparison.baseline: current`、`diff: available` 与新指纹字段（`src/core/candidate/validator.ts:402–420`、`src/commands/candidate.ts:67–76`）。符合 `arch-plan-remove` 的“Business Logic”和 `deterministic-operations` 的“current Semantic Model 存在时生成 Promotion Diff”；损坏的当前模型仍导致 Candidate 校验失败、不发 digest，并报告 `counts.current` 和归属为 `current` 的诊断。",
+            "coherence": "`candidate-commands` 的“Business Logic”说“`--details` 另交付……比较及差异或明确的不可用原因。无效时……`{valid: false, counts: {candidate, current}}`”。若前句只约束有效结果，或允许无效结果用诊断解释，则当前投影符合；若“不可用原因”要求 `--details` 即使在基准无效时也返回结构化比较原因，则不符合：core 计算 `current-model-invalid`，CLI 的无效分支先返回、文本也不呈现该对比（`src/commands/candidate.ts:67–76,110–125`）。基线 `a14f2da759b83405480f544ef71b5c6cce01490a` 的同一投影也提前返回（该提交 `src/commands/candidate.ts:66–75,109–124`）；这是继承的行为，不是本次回归。`proposal.md` T5 与 changeset 第 10 行把该内部原因与对外改名并列，不能据此宣称公开 CLI 以前输出旧值、现在输出新值。",
+            "risk": "正常查询与失败退出行为未发现三态改名回归。术语遗漏会让 Agent 从目标模型继续学到两套词；`--details` 的公开承诺若按结构化原因理解，会让脚本拿不到所述字段，但仍能读取具体诊断。旧 CLI 协议的脚本须调整，符合明确不兼容决定。",
+            "evidence": "在独立的受审提交检出执行 11 个相关 suite，共 180 项通过（`test-run.log`）；还用实际分支 CLI 观察到 `arch check` 的两种 scope、`arch plan-remove` 的模式与 null、`check --change cli-naming-unification` 的 delta/target/tasks/records 全部通过。临时项目对照有效/损坏当前模型（`cli-trials.txt`）：后者退出 1、`counts: {candidate:0,current:3}`，没有 `comparison`；现有测试只在 core 断言该原因、CLI 断言两种诊断来源（`test/commands/candidate-validate.test.ts:500–518`），所以 CLI 丢弃结构化不可用原因也会通过。`git grep -niE 'formal|正式模型|正式语义模型|not_performed' HEAD -- src guidance docs test scripts .xirang/references .pi README.md xirang-contract.md xirang-definition.md .changeset` 未发现活动代码/指导中的旧状态字面值；命中主要是其他含义的 formal、术语表、发布说明、历史反思或旧数据测试。`xirang expected` 的目标正文核对证明上述 Contract 漏改，不是来自基线或 REMOVED 文本的误报。",
+            "recommendation": "补齐目标模型中仍指当前模型的正式 Contract/Element 表述。若只做命名变更，澄清比较不可用原因是内部值并修正发布说明；若要求新的公开 JSON 契约，先明确解释，再用正常 Candidate/损坏当前模型的 CLI 级反例保护该结果。"
+          },
+          {
+            "target": "持久化格式",
+            "completeness": "G6 的两个公开持久化改名及 `design.md` §5 新增的内部 journal 字段已实现。`.quality.json` 正式路径统一采用 `not-performed`（`src/core/quality/import.ts:46–52`、`engine.ts:39–47,107–128`、`state.ts:107–119`）；新 `promotion.yaml` 写 `previousSemanticModelFingerprint` 与三个分区（`src/core/candidate/promotion.ts:262–295`、`history.ts:54–72`）。changeset 第 11–13 行说明 Quality 的手动修正、旧 manifest 无需迁移与旧版提升须在升级前恢复。",
+            "correctness": "支持路径符合 `proposal.md` 持久化项、`design.md` §5/验收准则 4，以及 `quality-writeback` 的“Edge Cases and Exception Handling”和 `semantic-model-build` 的“原子提升并保留 History”。活动旧 Quality 取值走普通 `QUALITY_RECORD_INVALID`，不会回写（`engine.ts:107–128,150–165`），未增加别名或迁移。`git grep -n 'promotion\\.yaml' HEAD -- src` 只有 `history.ts:71` 的 writer，没有 reader。当前版本 `semantic-transaction.json` 用 `semanticModelFingerprint` 与 `currentModelRootAbsent` 写入，恢复消费后者（`src/core/model/transaction.ts:56–76,103–149,191–205`）；实际生成 journal 后复演首建恢复，模型根回到不存在状态（`journal-trial.txt`）。",
+            "coherence": "`design.md` §5 的“旧版 CLI 中断留下的恢复文件要先用旧版 CLI 完成恢复，再升级”明确排除在新 CLI 上完成旧事务；它没有要求迁移或旧 journal 兼容。与此同时 `semantic-model` 的“完整三分区持久化”写明非标准内容（含既有 `views/`）“不读取、不报错，也不删除”。若该承诺只适用于完成规定升级前置步骤的项目，下面是已复现的前置步骤未满足风险；若也保护误升级后的既有内容，则是直接偏差。兼容恢复与识别旧 journal 后停止并保留证据是不同要求。另：按字面读 `design.md` 验收准则 3 的“在…`test/`…找不到…`not_performed`”不能成立，准则 4 的有效拒绝测试直接使用该输入（`test/commands/quality.test.ts:118–129`）；真实旧版固定样本也用于逐路径退役校验（`test/core/workflow-installation.test.ts:489–517`）。若准则 3 只禁止现行协议，测试合理；建议明确例外，不删除反例或改写历史材料。",
+            "risk": "高影响、窄触发的升级风险：若用新 CLI 对旧版仍为 `prepared`、四个分区已移入备份的项目执行 `candidate init`（`promote` 共用该恢复入口），当前 reader 仅检查 schemaVersion 1 和 state，按新三分区恢复却报告 rolled-back，随后删 pending history 与整个 staging。临时项目中 `views/` 的 backup 与 history 副本均消失，入口最后只报 `CANDIDATE_ALREADY_EXISTS`。触发点与因果见 `src/core/candidate/workspace.ts:130–140`、`src/core/candidate/promotion.ts:134–169,179–201,225–230` 与 `src/core/model/transaction.ts:103–149`；旧版四分区及同一版本号见 `a14f2da759b83405480f544ef71b5c6cce01490a` 的 `src/core/model/types.ts:9` 与 `src/core/model/transaction.ts:190–204`。正常升级、无旧 pending journal 的路径不触发此风险。",
+            "evidence": "独立重跑的相关测试通过：真实 Quality CLI 写新值并读取 status，替换为旧值后拒绝（`test/commands/quality.test.ts:118–129`）；Candidate 实际 promotion 检查新字段和无 `previous.views`，非标准 `views` 原字节保留（`test/commands/candidate-promote.test.ts:63–97`）；现有恢复测试覆盖当前格式（该文件第 460–509 行及 `test/core/change-sync.partitions.test.ts:165–180`），如果旧格式被误当新格式并清除，原测试仍会通过。独立双样本重现 `legacy-journal-trial.mjs`/`.txt`：当前格式保留外部 `views` 文件、恢复正常分区；旧格式恢复三个分区但丢掉两个 View 副本。未运行 CI/Windows 或归档后检查，也未重验已登记的 Neovim 超时。",
+            "recommendation": "允许当前格式与手动 Quality 迁移实现通过；发布前优先裁定并处理旧 journal 的数据丢失风险。建议保留用户确认的不兼容边界，改为在任何恢复或清理前拒绝不匹配的 journal 版本并保留原件，再用有备份的旧布局验证不会删数据；不要求迁移旧 journal。另澄清验收准则 3 对历史样本和故意拒绝用例的例外。"
+          }
+        ]
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 4,
+        "change": "cli-naming-unification",
+        "changeInstanceId": "920e3ab2-16b0-4598-a84e-88cf144370ac",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a14f2da759b83405480f544ef71b5c6cce01490a",
+          "branchName": "cli-naming-unification",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "79ecdb518d2833146d98dba0281a8f6a759a0641",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2,
+            3
+          ],
+          "gaps": [
+            "CI (including Windows CI) not run; requires user confirmation",
+            "pnpm test:nvim has 1 timeout that also fails before this Change"
+          ],
+          "reviewKind": "follow-up",
+          "subject": "Corrections for Review round 1",
+          "basis": "Check each finding of assignments 1-3 against the current commit: Relationship Kind presentation preserved on delivery rewrite; recovery journal version 2 refuses other versions before any recovery or cleanup and preserves all files; split codes ELEMENT_PARENT_MISSING/UNKNOWN, CONFIG_KEY_INVALID/UNKNOWN, CONTRACT_DISCOVERY_FAILED; project configuration diagnostics and Review assignment enum candidates follow docs/cli-conventions.md; check --preview help; target-model Delta no longer mentions Web/browser or uses 正式 for the current Semantic Model, quality-cli-gate uses suggestion; design section 3 and 5, Acceptance Criterion 3 exceptions, changeset and Build promotion guidance updates. Also check that the corrections introduced no regression in the same mechanisms."
+        }
+      },
+      "opinion": {
+        "followUp": {
+          "conclusion": "受审提交 `79ecdb518d2833146d98dba0281a8f6a759a0641`。对照 1–3 号意见共同受审提交 `3fac829c307f64b67a16722f627d678abc3b9ca3`：两项数据保全问题和三个诊断码分流已修复；原有文案反例大多已修复，但同机制仍有遗漏，不宜判定本轮全部关闭。\n\n1. 退役能力／存量数据（1 号）：重跑原 `data-preservation-probe.mjs`，两个 Kind 正文更新，Relationship Kind 的 `presentation` 与 Element Kind 的 `nodePresentation` 值仍在，原 `views/` 字节不变。同步写入从同身份原单元取元数据（`src/core/model/sync-writer.ts:86–113`、`src/core/model/frontmatter.ts:22–60`），而非恢复字段的语义解析（`src/core/model/parser.ts:204–241`）；Relationship Kind Delta 的未知字段检查仍独立（`src/core/model/delta.ts:219–230`）。满足 `proposal.md:13–16`、`design.md` §2 与 Expected `metamodel` /「使用规范 Kind 字段」的交付重写情形。现有交付回归用例能区分正文未改与值丢失（`test/core/archive.test.ts:727–740`）；本次用隔离项目的交付核心复验，未运行 `archive`。原来点名的 `internal-agents` /「不替代确定性查询」、`neovim` 声明、`validation-commands` /「Scope and Non-goals」均已清理，生成后的 Build 指导也已限定替换三个分区（`.xirang/references/build/promotion.md:7–13`），与 Expected `semantic-model` /「完整三分区持久化」相符。但沿同一配置追查，Expected `arch-outline` /「Business Logic」仍保留『该配置不控制浏览器展开』（继承 `.xirang/model/elements/arch-outline.md:16–20`），而本轮更新的 `project-tooling-configuration` /「Business Logic」已删去该提及（本 Change `elements/project-tooling-configuration.md:20–22`）。即使把原句仅作否定性边界、不作功能承诺，`proposal.md:16` 及 Decision Record `removal-model-docs-skills` 仍要求清除退役面的描述。这是上轮遗漏，不是运行时重新引入 Browser。\n\n2. 错误码／文案（2 号）：已知 Kind 不允许根与具名父对象查不到分流为 `ELEMENT_PARENT_MISSING` / `ELEMENT_PARENT_UNKNOWN`（`src/core/record/structure.ts:259–269`）；全局配置两条命令统一识别非法路径与未知键，仍支持显式自定义键和 `CONFIG_KEY_UNSET`（`src/core/config-schema.ts:32–47`、`src/commands/config.ts:203–245`）；Contract 列表发现仍可继续选择，使用专属警告而不误报 Change 发现（`src/commands/validate.ts:136–153,367–378`、`test/commands/validate.test.ts:1725–1740`）。符合 `design.md` §3 与 Expected `cli` /「统一结果与诊断通道」。实际 JSON 复验项目配置枚举列全候选并保持 `ask` 回退；`reassessment` 的替代动作现位于 `suggestion`（`src/core/project-config.ts:318–325,359–378,394–435`）。两个派工枚举均列全候选，退出 2、无写入；合法分支里的未知字段仍获独立诊断（`src/core/quality/command-schema.ts:20–34`、`src/core/quality/input.ts:36–62`、`test/integration/workspace-baseline.test.ts:799–814`）。`check --preview` 帮助现明确说预览有效语义变化（`src/cli/index.ts:169–179`）；Expected `quality-cli-gate` /「统一输出与诊断结构」已用 `suggestion`，若同一句的 `path` 意指 JSON 字段则仍不准确：输出层使用 `scope.ref`，而非顶层 `path`（`src/utils/output.ts:99–120`）；若指路径信息，已满足。\n\n项目配置文案仍有一处已复现的邻接遗漏：`xirang config check --json` 对缺失指导文件输出 `CONFIG_REFERENCE_UNREADABLE`，`message` 是裸路径接原始 `ENOENT`，不以 `Cannot …` 开头、不正确引用路径、无终止句号。根因为 `src/core/config-check.ts:51–59` 直接拼接文件路径与 Node 错误，而同类 `xirang config project --read` 已格式化（`src/commands/config.ts:113–135`）。这沿用上轮现状（2 号 `cli-probes.txt` 已记录原始输出），非新增回归；违反 `design.md` §6、验收项 5、Expected `cli` /「统一结果与诊断通道」与 `docs/cli-conventions.md:16–29`。不影响定位、级别及修复建议，却仍使 stderr/JSON 消费者依赖平台文案。当前测试检查缺失引用的码与定位或只保护 schema 文案，不能发现这条（`test/commands/config.test.ts:401–410,772–791`）。验收项 3 现明示历史材料与拒绝旧值测试例外；按 2 号旧码表执行 `git grep -n -E -f <旧码表> HEAD -- src guidance docs test scripts README.md .pi .xirang/references`，仅命中已豁免的历史反思。\n\n3. 三态命名（3 号）：原始 `validation-commands` 和 `task-decomposition` 指向当前 Contracts 的旧称已修复。但完整目标取证中，Expected `change-sync` /「Edge Cases and Exception Handling」「Key Examples」仍把当前模型基准或文件称作『正式基线』『正式文件』（本 Change `elements/change-sync.md:78–88`）；`completion-command` /「脚本与动态建议」仍写『正式身份从 current Semantic Model 读取』（`elements/completion-command.md:344–346`）。这些是指当前语义内容的上轮遗漏，与『正式封存』『正式质量历史』一类无关用法不同；不满足 `proposal.md:20–22`、`design.md` §4 和 Decision Record `formal-term-full-scope`。真实 CLI 在有效基准时仍交付 `comparison.baseline: current` 及新指纹；损坏基准时退出 1、无 digest、给出 `counts.current` 及对应诊断。changeset 已不再暗示公开输出了 `current-model-invalid`；然而 `tasks.md:224` 仍写『JSON 输出使用 … `current-model-invalid`』。Expected `candidate-commands` /「Business Logic」「Key Examples」若只要求有效结果的详细比较，则行为一致；若要求无效基准时也交付结构化不可用原因，则 core 已计算而公开层提前返回（`src/core/candidate/validator.ts:402–420`、`src/commands/candidate.ts:67–76,106–125`），与上轮和基线一致，并非新回归。\n\n4. 恢复与发布说明（3 号）：此次 `design.md` §5 明确新增停机保全要求。writer 写 v2（`src/core/model/transaction.ts:207–219`），恢复入口先检查所有待恢复暂存区的 journal，即使没有 promotion marker 也检查，随后才可能恢复或清理（`src/core/candidate/promotion.ts:180–204`、`src/core/model/transaction.ts:107–128`）。原重放布局中 v1 历史与备份的 Views 均保全，试验 v3 同样拒绝，v2 仍正常回滚，非语义 Views 未变；持久测试另验证两个 CLI 入口、marker 有无及工作区内容不变（`test/commands/candidate-promote.test.ts:512–561`）。`design.md:33–34,51,105`、`.changeset/cli-naming-unification.md:9–13` 的错误码补充、升级顺序、手动迁移和历史例外与所验行为一致。这是约束明确后的完整修复，未观察到受支持恢复路径回归。\n\n证据：精确提交的临时 detached checkout 中构建成功，候选校验／提升、check、模型同步、Record、两类 config 和派工精选共 421 项通过。Exchange 留有原探针复跑 `preservation.log`、改编的 `journal-followup-probe.log`、`cli-followup-probe.log` 和 `target-sync-probe.log`。`check --change` 的 delta/target/tasks/records 均通过；完整 Delta 隔离物化后 `arch check` 为零错误、零警告，说明这些门禁不能捕获残留语义文案。未运行 CI（含 Windows）、Neovim 专项、archive、update；未重证完整归档后的 `check --all` 及 `update --force` 零差异。",
+          "recommendation": "接受已复验的数据保全、诊断码分流和派工修复；关闭本轮前补齐 Expected 中 `arch-outline` 的退役提及和 `change-sync`／`completion-command` 的当前模型术语，统一 `config check` 的缺失引用文案并复验同一反例。将文本层的澄清单独处理：如果维持纯改名，应让 `tasks.md` 与 Candidate 详细结果契约区分内部不可用原因和无效时的公开诊断，并明确 Quality 字段路径位于 `scope.ref`；不要据此新增未经确认的 JSON 字段。",
+          "subject": "Corrections for Review round 1"
+        }
+      }
+    },
+    {
+      "context": {
+        "assignmentId": 5,
+        "change": "cli-naming-unification",
+        "changeInstanceId": "920e3ab2-16b0-4598-a84e-88cf144370ac",
+        "projectRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec",
+        "baseline": {
+          "baseCommit": "a14f2da759b83405480f544ef71b5c6cce01490a",
+          "branchName": "cli-naming-unification",
+          "checkoutRoot": "/home/yunxin/Documents/Code/tools/developmentFramework/OpenSpec"
+        },
+        "commit": "7e81426784a4555ba8b5fe252c4dfb2ec0680154",
+        "role": "review",
+        "assignment": {
+          "references": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "gaps": [
+            "CI (including Windows CI) not run; requires user confirmation",
+            "pnpm test:nvim has 1 timeout that also fails before this Change",
+            "Corrections after assignment 4 (commit 7e8142678: arch-outline, change-sync, completion-command wording; config check reference message; quality-cli-gate and tasks.md wording) were verified by the main Agent only: full target-model scan after isolated sync, and a test that fails on the old message"
+          ],
+          "reviewKind": "full",
+          "scope": "overall"
+        }
+      },
+      "opinion": {
+        "overall": {
+          "conclusion": "受审提交：`7e81426784a4555ba8b5fe252c4dfb2ec0680154`。此次变更基本解决了原问题：CLI 不再依赖 Semantic Browser 或其旧协议，保留的架构、校验和质量流程使用统一的名称。尚有两处公开诊断不符合承诺，以及一处需要明确的数据保留边界，不建议按全部验收通过收尾。\n\n已验证的组合效果：`xirang view`、`xirang arch export` 实测均返回未知命令，四种 shell 的 `completion generate` 输出经 `rg -n -w 'view|export' completion-*.txt` 无命中；`git ls-tree -r HEAD --name-only likec4 src/core/likec4 src/core/view.ts src/commands/arch/export.ts playwright.config.ts test/e2e tests/e2e` 无输出；`git grep -linE 'likec4|playwright|architecture-view' HEAD -- package.json pnpm-lock.yaml pnpm-workspace.yaml build.js .github scripts` 无输出。架构查找仍使用稳定 identity（`src/commands/arch/element-lookup.ts:7–28,31–58`），`arch check` 实测分别返回 `current`、`expected`（`src/commands/arch/index.ts:100–115`），`arch plan-remove` 返回 `current-only` 和 `handled: null`。设计第 3 节补充的配置键与 Record parent 诊断分流、Contract 发现的专有码，以及第 5 节规定的 `not-performed` 和 journal v2，在当前提交的回归套件中通过。按 Decision Record 旧码表执行 `git grep -n -E -f <旧码表> HEAD -- src guidance docs test scripts README.md .pi .xirang/references`，只命中设计验收项 3 豁免的历史反思。\n\n前序意见：1–3 号受审提交 `3fac829c307f64b67a16722f627d678abc3b9ca3` 上的同步重写丢值和旧 journal 清理丢数据，已在当前提交独立重放：两个 Kind 正文确实更新且旧字段值保留，旧 `views/` 字节不变（`src/core/model/sync-writer.ts:86–113`、`src/core/model/frontmatter.ts:22–60`）；v1/v3 journal、备份及历史均保留，v2 仍能恢复（`src/core/candidate/promotion.ts:195–204`、`src/core/model/transaction.ts:107–149`）。4 号受审提交 `79ecdb518d2833146d98dba0281a8f6a759a0641` 点名的 `arch-outline` /「Business Logic」、`change-sync` /「Edge Cases and Exception Handling」「Key Examples」、`completion-command` /「脚本与动态建议」残留，在完整物化目标中已清理；`quality-cli-gate` /「统一输出与诊断结构」现明确用 `scope`，实测派工非法枚举用 `scope.ref` 定位，列全候选；`config check` 缺失引用实测返回带反引号、以 `Cannot read` 开头且有句号的消息，并另给 `suggestion`（`src/core/config-check.ts:52–61`、`test/commands/config.test.ts:376–410`）。`tasks.md:225` 已区分 `current-model-invalid` 是内部原因；有效 Candidate 仍公开新比较字段，无效时退出 1、给 `counts.current` 和诊断、不发 digest。Expected `candidate-commands` /「Business Logic」如将“或明确的不可用原因”理解为无效时也须返回结构化比较，则它和同段明确的无效数据形状需要澄清；按后者和「Valid Candidate 生成 review digest」示例读，现有投影一致（`src/commands/candidate.ts:67–76,106–125`；不是此次回归）。\n\n1. G2/G6 数据边界：`proposal.md:13–16`、设计第 2 节及 `.changeset/cli-naming-unification.md:7–8` 说两个旧字段“不迁移、不删除”。Expected `semantic-model` /「用户元数据」还要求未知 Element Kind 字段留在存储中；Expected `candidate-commands` /「Business Logic」和 `semantic-model-build` /「整体替换 current Semantic Model」则规定提升以经确认 Candidate 整体替换三分区。隔离项目用 `--from current` 先确认两个字段被逐字节复制，然后按生成的编写指导重写同身份的两个 Kind，仅省去已退役字段。实际 `candidate check --details --json` 有效、无诊断、语义差异为空，字节 digest 有变化；用新 digest 提升成功后，活动模型两字段均消失，原值仅在 `previous` 历史中，`views/` 字节仍在。原因是 Kind 解析正确排除字段，而提升直接安装经确认的 Candidate 字节，不走 Change Sync 的同身份元数据合并（`src/core/model/parser.ts:204–241`、`src/core/candidate/validator.ts:392–420`、`src/core/candidate/promotion.ts:259–295`、`.xirang/references/build/promotion.md:4–8`）。若“不删除”包括替换后仍存续的 Kind，当前结果违反该保证；若仅约束读取和 Change Sync，独立授权的完整 Candidate 替换可以不保留，但发布说明应明示边界，且不能把无语义差异当作没有存储变化。这不是 1 号的同步修正未完成，也不是新的替换机制；本次退役让这些字段的消失不再进入语义比较。`test/commands/candidate-promote.test.ts:63–97` 能保护 Views 和 History，不能区分活动 Kind 元数据保留或仅备份。复现见 `candidate-metadata-probe.mjs`。\n\n2. G5 提升失败文案：按 `proposal.md:25–27`、设计第 6 节及验收项 5、Expected `cli` /「统一结果与诊断通道」与 `docs/cli-conventions.md:22–29`，操作失败的 `message` 应以 `Cannot …` 开头且只有一句。向有效 Candidate 提交旧 digest，实测 `CANDIDATE_PROMOTION_FAILED` 的 `message` 是 `Candidate review digest mismatch: ….` 加换行和 `Candidate promotion failed; no active Build Record was removed.`；加引号及 `suggestion` 已正确，退出 1 且不会提升。根因是 `src/commands/candidate.ts:143–154` 在核心原因后无条件追加第二句（原因见 `src/core/candidate/promotion.ts:206–224`）；3 号受审提交的同一包装已有此行为，属遗漏而非新回归。`test/commands/candidate-promote.test.ts:158–174` 检查核心拒绝及不写入，`test/commands/candidate-validate.test.ts:580–594` 检查 CLI 诊断通道但不检查这段文案，两者都会放过该偏差。\n\n3. G5/G6 质量记录枚举文案：在隔离项目用 `xirang quality status demo --json`，活动记录的 `not-performed` 成功读取；旧 `not_performed` 与普通拼写错误 `typo` 都按规定以 `QUALITY_RECORD_INVALID` 退出 1、保留字节，但都只返回 `opt.disposition: Invalid input`，没有引用实际值、句号或候选。`src/core/quality/engine.ts:39–47,107–127` 的存储层直接拼接 Zod 判别联合的原始错误，而非已修正的派工格式化路径（`src/core/quality/input.ts:36–62`）。这不满足 Expected `cli` /「统一结果与诊断通道」及设计验收项 5 引用的 `docs/cli-conventions.md:16–29`；按 Expected `quality-cli-gate` /「统一输出与诊断结构」，可定位的枚举字段应有可用的字段资料，而不只在裸 `message` 中出现。对所有非法值列出 `not-performed` 和 `delivered` 不等于给旧值专门诊断，也不改变设计第 5 节的拒绝行为。3 号受审提交同样直接拼接 Zod 错误，属先前遗漏；`test/commands/quality.test.ts:118–129` 只断言旧值失败和错误码，不能发现文案或候选遗漏。证据见 `quality-storage.log`。\n\n验收证据：精确受审提交的隔离检出 `pnpm build`、`pnpm lint`、`pnpm test` 全部通过（144 个测试文件，2774 通过、2 跳过）。当前检出 `check --change` 四项通过；隔离项目用同一交付核心物化完整 Delta 并回读，`arch check` 零诊断，`perspective` 的旧字段原文与旧 Views 字节保留。仅把已物化变更移出临时活动范围后，批量校验的诊断全指向未改动的 `test-change-derived-view`；再把该示例移出临时活动范围则 `check --all` 成功且无诊断。这验证目标与已接受的示例失效，不代替真实归档。已读生成的 Build/Model/Quality 工作面，三分区与主要命名一致；未直接运行 `archive` 或 `update --force`，未独立证实完整归档后状态和生成零差异。打包安装通过的证据来自 1 号受审提交，打包脚本、锁文件和打包清单此后未变，未重跑安装验证。CI（含 Windows）未运行，登记的 Neovim 专项既有超时未复验。",
+          "recommendation": "保留已验证的退役、命名迁移、同步和 journal 修正。先确认经 digest 授权的完整 Candidate 替换是否是旧 Kind 元数据保留的例外：若是，让 Change、发布说明和 Build 指导一致说明；若不是，在提升前保全或明确阻止未授权删除，并锁定仍存在的同身份 Kind，不默默改动已确认字节契约。修复两处诊断文案，保持既有错误码、非零退出和不写入行为；用窄的 CLI 负例验证句式与枚举信息，不新增迁移别名。到获授权的收尾阶段再核对实际归档后的批量校验和生成零差异，不把本地测试当成 Windows/CI 证据。"
+        }
+      }
+    }
+  ],
+  "opt": {
+    "disposition": "not-performed",
+    "reason": "本 Change 以删除功能和机械改名为主，新增逻辑很少；五份 Review 及修正已覆盖实现质量，未发现值得单独优化的实现问题。"
+  }
+}

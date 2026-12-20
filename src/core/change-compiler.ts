@@ -2,8 +2,8 @@ import { attachValidationRepair } from './model/repair.js';
 import { createHash } from 'node:crypto';
 import { changeTitle, projectChangePlan } from './change-plan.js';
 import { applySemanticDelta, parseSemanticDeltaFiles, type DeltaEntry, type ParsedDelta, type SemanticDelta } from './model/delta.js';
-import { readFormalBaseline } from './model/formal-state.js';
-import { formalModuleOf, type ModelIndex } from './model/index-map.js';
+import { readCurrentBaseline } from './model/current-model.js';
+import { sourceModuleOf, type ModelIndex } from './model/index-map.js';
 import { changeRoot } from './model/paths.js';
 import { parseContract, readDeltaFiles, type ParsedModel } from './model/parser.js';
 import {
@@ -31,7 +31,7 @@ import {
 } from './semantic-diff.js';
 
 export interface CompileChangeOptions {
-  /** Pre-parsed Semantic Model; avoids re-reading the four partitions. */
+  /** Pre-parsed Semantic Model; avoids re-reading the three partitions. */
   base?: ParsedModel;
   plan?: Awaited<ReturnType<typeof projectChangePlan>>;
   allowAlreadyApplied?: boolean;
@@ -44,7 +44,7 @@ export interface CompileChangeOptions {
 
 export interface CompiledChange {
   title: string;
-  formalFingerprint: string;
+  semanticModelFingerprint: string;
   changeFingerprint: string;
   target: SemanticModel | null;
   diff: ChangeDiff;
@@ -56,8 +56,8 @@ function fingerprint(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
 }
 
-export async function readFormalSemanticModel(projectRoot: string): Promise<ParsedModel> {
-  return (await readFormalBaseline(projectRoot)).parsed;
+export async function readCurrentSemanticModel(projectRoot: string): Promise<ParsedModel> {
+  return (await readCurrentBaseline(projectRoot)).parsed;
 }
 
 /** Locate actual source units without attributing operations to navigation placeholders. */
@@ -71,8 +71,8 @@ function locate(
   const host = entity === 'section' ? identity.split('#', 1)[0] : identity;
   const delta = ownerOf(entity, identity);
   if (delta) return { path: delta, source: 'delta' };
-  const formal = formalModuleOf(index, entity, identity);
-  if (formal) return { path: formal.path, source: 'formal' };
+  const unit = sourceModuleOf(index, entity, identity);
+  if (unit) return { path: unit.path, source: 'current' };
   const declaration = entity === 'section' ? ownerOf('element-declaration', host) : undefined;
   return declaration ? { path: declaration, source: 'delta' } : { path: '' };
 }
@@ -85,6 +85,7 @@ function toChangeDiagnostic(diagnostic: ModelDiagnostic, location: Pick<ChangeDi
     code: diagnostic.code,
     ...location,
     message: diagnostic.message,
+    ...(diagnostic.suggestion && { suggestion: diagnostic.suggestion }),
     ...(diagnostic.repair && { repair: diagnostic.repair }),
     ...(diagnostic.line !== undefined ? { line: diagnostic.line } : {}),
     ...(identity ? { identity } : {}),
@@ -95,12 +96,12 @@ function identityKey(entity: string, identity: string): string {
   return `${entity}\u0000${identity}`;
 }
 
-/** An omitted Formal unit is not evidence that a Delta identity is new. */
-function uncertainFormalIdentities(base: ParsedModel, delta: SemanticDelta): Set<string> {
+/** An omitted current Semantic Model unit is not evidence that a Delta identity is new. */
+function uncertainCurrentIdentities(base: ParsedModel, delta: SemanticDelta): Set<string> {
   const uncertain = new Set<string>();
   const incompleteTypes = new Set<ModelDiagnostic['entity']>();
   for (const issue of base.diagnostics) {
-    if (issue.code === 'DUPLICATE_FORMAL_IDENTITY' && issue.entity && issue.identity) {
+    if (issue.code === 'IDENTITY_DUPLICATE' && issue.entity && issue.identity) {
       uncertain.add(identityKey(issue.entity, issue.identity));
     } else if (issue.omittedOwner) {
       const { entity, identity } = issue.omittedOwner;
@@ -114,21 +115,20 @@ function uncertainFormalIdentities(base: ParsedModel, delta: SemanticDelta): Set
       const entity = entry.entity === 'section' ? 'element-declaration' : entry.entity;
       if (!incompleteTypes.has(undefined) && !incompleteTypes.has(entity)) continue;
       const identity = entry.entity === 'section' ? entry.identity.split('#', 1)[0] : entry.identity;
-      const known = formalModuleOf(base.index, entity, identity);
+      const known = sourceModuleOf(base.index, entity, identity);
       if (!known) uncertain.add(identityKey(entity, identity));
     }
   }
   return uncertain;
 }
 
-function omitUncertainFormalUnits(model: SemanticModel, uncertain: ReadonlySet<string>): SemanticModel {
+function omitUncertainCurrentUnits(model: SemanticModel, uncertain: ReadonlySet<string>): SemanticModel {
   if (!uncertain.size) return model;
   const unique = (entity: string, identity: string) => !uncertain.has(identityKey(entity, identity));
   return {
     elements: model.elements.filter(item => unique('element-declaration', item.declaration.identity)),
     elementKinds: model.elementKinds.filter(item => unique('element-kind', item.identity)),
     relationshipKinds: model.relationshipKinds.filter(item => unique('relationship-kind', item.identity)),
-    views: model.views.filter(item => unique('authored-view', item.identity)),
     relationships: model.relationships.filter(item => unique('relationship', relationshipIdentity(item))),
   };
 }
@@ -138,13 +138,13 @@ function determinateOperations(delta: SemanticDelta, diagnostics: ModelDiagnosti
     omittedOwner?.entity === 'element-declaration' && omittedOwner.identity ? [omittedOwner.identity] : []));
   const blocked = new Set(diagnostics.flatMap(item => {
     const { entity, identity } = item.omittedOwner ?? item[DIAGNOSTIC_UNIT] ?? item;
-    return item.level === 'ERROR' && !item.declarationContextOnly && entity && identity ? [identityKey(entity, identity)] : [];
+    return item.level === 'error' && !item.declarationContextOnly && entity && identity ? [identityKey(entity, identity)] : [];
   }));
   if (!blocked.size && !uncertain.size && !unreadableHosts.size) return delta;
   return { entries: delta.entries.filter(entry => {
     const key = identityKey(entry.entity, entry.identity);
     if (blocked.has(key) || uncertain.has(key)) return false;
-    // A rejected declaration does not prevent Section operations against an unambiguous Formal host.
+    // A rejected declaration does not prevent Section operations against an unambiguous host in the current Semantic Model.
     if (entry.entity !== 'section') return true;
     const host = entry.identity.split('#', 1)[0];
     return !unreadableHosts.has(host) && !uncertain.has(identityKey('element-declaration', host));
@@ -159,8 +159,6 @@ function currentValue(base: SemanticModel, entry: DeltaEntry): unknown {
       return base.elementKinds.find(item => item.identity === entry.identity);
     case 'relationship-kind':
       return base.relationshipKinds.find(item => item.identity === entry.identity);
-    case 'authored-view':
-      return base.views.find(item => item.identity === entry.identity);
     case 'relationship':
       return base.relationships.find(item => relationshipIdentity(item) === entry.identity);
     default: {
@@ -171,7 +169,7 @@ function currentValue(base: SemanticModel, entry: DeltaEntry): unknown {
   }
 }
 
-/** A delta entry is already applied when the Formal model already carries its declared target state. */
+/** A delta entry is already applied when the current Semantic Model already carries its declared target state. */
 function alreadyApplied(base: SemanticModel, entry: DeltaEntry): boolean {
   const current = currentValue(base, entry);
   if (entry.operation === 'REMOVED') return current === undefined;
@@ -182,7 +180,7 @@ function suppressApplied(base: SemanticModel, delta: SemanticDelta, diagnostics:
   const applied = new Set(delta.entries.filter(entry => alreadyApplied(base, entry)).map(entry => `${entry.entity}\u0000${entry.identity}`));
   if (applied.size === 0) return diagnostics;
   return diagnostics.filter(item => {
-    if (!/^(ADDED_IDENTITY_EXISTS|MODIFIED_IDENTITY_MISSING|REMOVED_IDENTITY_MISSING)$/.test(item.code)) return true;
+    if (!/^(DELTA_ADDED_TARGET_EXISTS|DELTA_MODIFIED_TARGET_MISSING|DELTA_REMOVED_TARGET_MISSING)$/.test(item.code)) return true;
     if (item.entity !== undefined) return !applied.has(`${item.entity}\u0000${item.identity ?? ''}`);
     return ![...applied].some(key => key.endsWith(`\u0000${item.identity ?? ''}`));
   });
@@ -214,7 +212,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         const hidden = entries.find(entry => entry.entity === 'section' && entry.operation === 'ADDED' && !readBackIds.has(entry.identity));
         let source = edit ?? hidden;
         if (edit?.operation === 'MODIFIED' && hidden && divergent) {
-          // If the Formal text already hides the addition, reverting this edit does not repair the boundary.
+          // If the current Semantic Model text already hides the addition, reverting this edit does not repair the boundary.
           const original = before.get(host)?.sections.find(section => section.name === divergent.name);
           if (original) {
             const sections = element.sections.map(section => section === divergent ? original : section);
@@ -223,7 +221,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
           }
         }
         diagnostics.push({
-          level: 'ERROR', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
+          level: 'error', code: 'CONTRACT_ROUNDTRIP_MISMATCH',
           [DIAGNOSTIC_CONTRACT]: { section: source?.identity.slice(host.length + 1) },
           entity: source ? 'section' : 'element-declaration', identity: source?.identity ?? host, path: '',
           message: `Writing the Contract for "${host}" would change its Section boundaries. Close any open Markdown block before the next structure marker.`,
@@ -242,7 +240,7 @@ function validateChangedContracts(base: SemanticModel, target: SemanticModel, de
         && !(allowAlreadyApplied && equalSemanticEntity('section', section, entry.target))) continue;
       if (hasSectionContent(section.body)) continue;
       diagnostics.push({
-        level: 'ERROR', entity: 'section', identity: entry.identity, path: '',
+        level: 'error', entity: 'section', identity: entry.identity, path: '',
         code: 'SECTION_EMPTY',
         [DIAGNOSTIC_CONTRACT]: { section: name },
         message: emptySectionMessage(name),
@@ -263,7 +261,7 @@ function omitUnwritableEntries(delta: SemanticDelta, issues: ModelDiagnostic[]):
 }
 
 function targetIssueSources({ model: base, index }: ParsedModel, target: SemanticModel, delta: SemanticDelta, issues: ModelDiagnostic[]): Array<{
-  issue: ModelDiagnostic; cause?: DeltaEntry; formalPath?: string;
+  issue: ModelDiagnostic; cause?: DeltaEntry; currentPath?: string;
 }> {
   const before = new Map(base.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const after = new Map(target.elements.map(({ declaration }) => [declaration.identity, declaration]));
@@ -279,20 +277,20 @@ function targetIssueSources({ model: base, index }: ParsedModel, target: Semanti
     }
   };
   return issues.flatMap(issue => {
-    if (issue.code === 'DUPLICATE_KIND_IDENTITY' && issue.identity) {
+    if (issue.code === 'IDENTITY_DUPLICATE' && issue.identity && (issue.entity === 'element-kind' || issue.entity === 'relationship-kind')) {
       const additions = (['element-kind', 'relationship-kind'] as const).flatMap(type => {
         const entry = entries.get(identityKey(type, issue.identity!));
         return entry?.operation === 'ADDED' && currentValue(base, entry) === undefined ? [entry] : [];
       });
       if (additions.length) return additions.map(cause => ({ issue, cause }));
     }
-    if (issue.code === 'MISSING_PARENT' || issue.code === 'INVALID_PROJECT_ROOT') {
+    if (issue.code === 'ELEMENT_PARENT_MISSING' || issue.code === 'PROJECT_ROOT_INVALID') {
       const current = issue.identity && after.get(issue.identity);
-      const concernsRootEligibility = current && (current.parent === null) === (issue.code === 'MISSING_PARENT');
+      const concernsRootEligibility = current && (current.parent === null) === (issue.code === 'ELEMENT_PARENT_MISSING');
       return [{ issue, cause: concernsRootEligibility ? kindCause(current.identity) : undefined }];
     }
-    if (issue.code !== 'MISSING_PROJECT_ROOT' && issue.code !== 'MULTIPLE_PROJECT_ROOTS') return [{ issue }];
-    const missing = issue.code === 'MISSING_PROJECT_ROOT';
+    if (issue.code !== 'PROJECT_ROOT_MISSING' && issue.code !== 'PROJECT_ROOT_DUPLICATE') return [{ issue }];
+    const missing = issue.code === 'PROJECT_ROOT_MISSING';
     const roots = missing ? before : after;
     const rootKinds = missing ? oldRootKinds : newRootKinds;
     const causes = new Set<DeltaEntry>();
@@ -309,7 +307,7 @@ function targetIssueSources({ model: base, index }: ParsedModel, target: Semanti
     }
     if (causes.size) return [...causes].map(cause => ({ issue: { ...issue, identity: cause.identity }, cause }));
     if (inherited.length) return inherited.map(identity => ({
-      issue: { ...issue, identity, entity: 'element-declaration' as const }, formalPath: index.moduleOf('element-declaration', identity)?.path,
+      issue: { ...issue, identity, entity: 'element-declaration' as const }, currentPath: index.moduleOf('element-declaration', identity)?.path,
     }));
     return [{ issue }];
   });
@@ -328,7 +326,7 @@ function sectionUncertainty(base: ParsedModel, preview: SemanticModel, deltaIssu
   }
   const omittedHosts = (issues: readonly ModelDiagnostic[]) => new Set(issues.flatMap(({ omittedOwner: owner }) =>
     owner && (!owner.entity || owner.entity === 'element-declaration') ? [owner.identity] : []));
-  const formalHosts = omittedHosts(base.diagnostics);
+  const currentHosts = omittedHosts(base.diagnostics);
   const deltaHosts = omittedHosts(deltaIssues);
   const deltaDeclarations = omittedHosts(deltaIssues.filter(issue => issue.omittedOwner && mayIntroduceIdentity(issue.omittedOwner)));
   const disputed = new Set(deferred.filter(entry => entry.entity === 'section' && entry.operation === 'ADDED').map(entry => entry.identity));
@@ -336,8 +334,8 @@ function sectionUncertainty(base: ParsedModel, preview: SemanticModel, deltaIssu
   return (host: string, title?: string) => {
     const omissions = possibleHosts.has(host) ? deltaHosts : deltaDeclarations;
     return (title === undefined ? disputedHosts.has(host) : disputed.has(`${host}#${title}`))
-      || omissions.has(host) || omissions.has(undefined) || formalHosts.has(host)
-      || (formalHosts.has(undefined) && !base.index.moduleOf('element-declaration', host));
+      || omissions.has(host) || omissions.has(undefined) || currentHosts.has(host)
+      || (currentHosts.has(undefined) && !base.index.moduleOf('element-declaration', host));
   };
 }
 
@@ -346,7 +344,7 @@ export interface CompiledDelta {
   delta: SemanticDelta;
   sources: ParsedDelta['sources'];
   taskSectionLookup(): TaskSectionLookup;
-  /** A complete target safe to render without treating an invalid Formal as a delivery base. */
+  /** A complete target safe to render without treating an invalid current Semantic Model as a delivery base. */
   readOnlyTarget(): SemanticModel | null;
   /** Diagnostics from reading and parsing the Delta sources, before any operation is applied. */
   inputDiagnostics: readonly ChangeDiagnostic[];
@@ -361,20 +359,20 @@ export function projectedDeltaEntries({ delta, compiled }: CompiledDelta): Delta
   return delta.entries.filter(entry => entry.operation !== 'MODIFIED' || changes.has(identityKey(entry.entity, entry.identity)));
 }
 
-/** Compiles the four-partition Semantic Delta of one change into its Expected Semantic Model. */
+/** Compiles the three-partition Semantic Delta of one change into its Expected Semantic Model. */
 export async function compileChangeDelta(
   projectRoot: string,
   changeName: string,
   options: CompileChangeOptions = {},
 ): Promise<CompiledDelta> {
   const { onYamlWarning } = options;
-  const sink = (source: 'formal' | 'delta') => onYamlWarning && ((issue: ModelDiagnostic) => onYamlWarning({ ...issue, source }));
-  const base = options.base ?? (await readFormalBaseline(projectRoot, sink('formal'))).parsed;
+  const sink = (source: 'current' | 'delta') => onYamlWarning && ((issue: ModelDiagnostic) => onYamlWarning({ ...issue, source }));
+  const base = options.base ?? (await readCurrentBaseline(projectRoot, sink('current'))).parsed;
   const navigationBaseline = new Map(base.model.elements.map(({ declaration }) => [declaration.identity, declaration]));
   const readIssues: ModelDiagnostic[] = [];
   const deltaFiles = options.deltaFiles ?? await readDeltaFiles(changeRoot(projectRoot, changeName), readIssues);
   const parsed = parseSemanticDeltaFiles(deltaFiles, navigationBaseline, sink('delta'));
-  const uncertain = uncertainFormalIdentities(base, parsed.delta);
+  const uncertain = uncertainCurrentIdentities(base, parsed.delta);
   const inputIssues = [...readIssues, ...(options.deltaReadDiagnostics ?? []), ...parsed.diagnostics];
   const determinateDelta = determinateOperations(parsed.delta, inputIssues, uncertain);
   const applied = applySemanticDelta(base.model, determinateDelta);
@@ -396,7 +394,7 @@ export async function compileChangeDelta(
   const targetIssues = targetIssueSources(base, applied.expected, determinateDelta,
     validateSemanticModel(applied.expected, [...base.diagnostics, ...inputIssues], mayOmitSection));
   const sourceOf = (item: ModelDiagnostic) => {
-    if (item.code === 'MISSING_REQUIRED_CONTRACT' && item.identity) {
+    if (item.code === 'ELEMENT_CONTRACT_MISSING' && item.identity) {
       const removal = determinateDelta.entries.find(entry => entry.entity === 'section' && entry.operation === 'REMOVED'
         && entry.identity.startsWith(item.identity + '#') && currentValue(base.model, entry) !== undefined);
       if (removal) return locate(base.index, parsed.sources, item, removal);
@@ -405,7 +403,7 @@ export async function compileChangeDelta(
   };
   // Preserve target diagnostics for unchanged defects, but do not let a Delta
   // silently repair an invalid baseline and pass as an ordinary Change.
-  const formalIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'ERROR')
+  const currentIssues = [...base.diagnostics, ...inputIssues].every(item => item.level !== 'error')
     ? validateSemanticModel(base.model).filter(issue => !targetIssues.some(({ issue: target }) =>
       target.code === issue.code && (issue.identity === undefined || target.identity === issue.identity)))
     : [];
@@ -429,21 +427,21 @@ export async function compileChangeDelta(
   const applicationDiagnostics = applicationIssues.map(item => toChangeDiagnostic(item, sourceOf(item)));
   const diagnostics = [
     ...plan.diagnostics,
-    ...formalIssues.map(item => validationIssue(item, locate(base.index, [], item))),
-    ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'formal' })),
+    ...currentIssues.map(item => validationIssue(item, locate(base.index, [], item))),
+    ...base.diagnostics.map(item => toChangeDiagnostic(item, { path: item.path, source: 'current' })),
     ...inputDiagnostics,
     ...applicationDiagnostics,
-    ...targetIssues.map(({ issue, cause, formalPath }) => targetIssue(issue, formalPath ? { path: formalPath, source: 'formal' }
+    ...targetIssues.map(({ issue, cause, currentPath }) => targetIssue(issue, currentPath ? { path: currentPath, source: 'current' }
       : cause ? locate(base.index, parsed.sources, issue, cause) : sourceOf(issue))),
     ...[...unwritableIssues, ...contractIssues].map(item => targetIssue(item)),
   ];
-  const valid = diagnostics.every(item => item.level !== 'ERROR');
-  const formalFingerprint = semanticModelFingerprint(base.model);
+  const valid = diagnostics.every(item => item.level !== 'error');
+  const currentFingerprint = semanticModelFingerprint(base.model);
   const changeFingerprint = fingerprint(parsed.delta.entries);
-  const diff = createSemanticDiff(omitUncertainFormalUnits(base.model, uncertain), omitUncertainFormalUnits(previewModel, uncertain), {
+  const diff = createSemanticDiff(omitUncertainCurrentUnits(base.model, uncertain), omitUncertainCurrentUnits(previewModel, uncertain), {
     change: changeName,
     valid,
-    formalFingerprint,
+    semanticModelFingerprint: currentFingerprint,
     changeFingerprint,
     diagnostics,
     declaredOperations: declaredOperations(previewDelta),
@@ -458,7 +456,7 @@ export async function compileChangeDelta(
     readOnlyTarget() {
       if (valid) return applied.expected;
       if (uncertain.size > 0 || [...inputIssues, ...applicationIssues, ...unwritableIssues, ...contractIssues]
-        .some(issue => issue.level === 'ERROR')) return null;
+        .some(issue => issue.level === 'error')) return null;
       // Only a complete operation on the affected unit can discard its parse error.
       // A dropped/ambiguous unit or malformed content without known ownership cannot be inferred.
       const replaced = new Set<string>();
@@ -468,14 +466,14 @@ export async function compileChangeDelta(
         if (operation === 'REMOVED' && entity === 'element-declaration') removedHosts.add(identity);
       }
       if (base.diagnostics.some(issue => {
-        if (issue.level !== 'ERROR') return false;
+        if (issue.level !== 'error') return false;
         if (issue.omittedOwner) return true;
         // A determinate Element removal also discards every diagnostic from its Contract.
         if (issue.entity === 'element-declaration' && issue.identity && removedHosts.has(issue.identity)) return false;
         const unit = issue[DIAGNOSTIC_UNIT];
         return !unit || !replaced.has(identityKey(unit.entity, unit.identity));
       })) return null;
-      return validateSemanticModel(applied.expected).some(issue => issue.level === 'ERROR') ? null : applied.expected;
+      return validateSemanticModel(applied.expected).some(issue => issue.level === 'error') ? null : applied.expected;
     },
     taskSectionLookup() {
       const sections = new Map<string, Set<string>>();
@@ -490,9 +488,9 @@ export async function compileChangeDelta(
     },
     compiled: {
       title: changeTitle(plan.plans.find(file => file.path === 'proposal.md')?.content ?? '', changeName),
-      formalFingerprint,
+      semanticModelFingerprint: currentFingerprint,
       changeFingerprint,
-      target: formalIssues.some(item => item.level === 'ERROR') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'ERROR') ? null : applied.expected,
+      target: currentIssues.some(item => item.level === 'error') || unwritableIssues.length > 0 || uncertain.size > 0 || base.diagnostics.some(item => item.omittedOwner) || inputIssues.some(item => item.level === 'error') ? null : applied.expected,
       diff,
       diagnostics,
       valid,

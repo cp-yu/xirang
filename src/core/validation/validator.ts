@@ -29,13 +29,13 @@ export interface ChangeDeltaValidationContext {
   reportedDiagnostics?: readonly ChangeDiagnostic[];
 }
 
-/** Shared by Formal and Candidate validation: a Section is invalid only when its body is empty. */
+/** Shared by Semantic Model and Candidate validation: a Section is invalid only when its body is empty. */
 export function emptySectionIssues(element: ModelElement, unitPath: string): ValidationIssue[] {
   const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
   return element.sections.flatMap((section, index) => {
     if (hasSectionContent(section.body)) return [];
     const occurrence = element.sections.slice(0, index).filter(item => item.name === section.name).length;
-    return [{ level: 'ERROR' as const, code: 'SECTION_EMPTY', path: unitPath, identity: owner && owner + '#' + section.name,
+    return [{ level: 'error' as const, code: 'SECTION_EMPTY', path: unitPath, identity: owner && owner + '#' + section.name,
       [DIAGNOSTIC_CONTRACT]: { section: section.name, occurrence }, message: emptySectionMessage(section.name) }];
   });
 }
@@ -56,7 +56,7 @@ export class Validator {
     const { diagnostics } = change.compiled;
     // A rejected identity can stop parsing before Section notation is checked. Revisit
     // errored units in input order, without relying on a list of specific error codes.
-    const errorPaths = new Set(diagnostics.filter(d => d.source === 'delta' && d.level === 'ERROR').map(d => d.path));
+    const errorPaths = new Set(diagnostics.filter(d => d.source === 'delta' && d.level === 'error').map(d => d.path));
     const remaining = new Map([...files].filter(([file]) => errorPaths.has(file)));
     // Only an originally empty snapshot needs the .delta-noop check.
     if (files.size > 0 && remaining.size === 0) return { change, notation: this.createReport([]) };
@@ -71,7 +71,7 @@ export class Validator {
 
   /**
    * Notation-level validation of the Section deltas carried by the change's Element units.
-   * Identity resolution against the Formal model belongs to `applySemanticDelta`, not here.
+   * Identity resolution against the current Semantic Model belongs to `applySemanticDelta`, not here.
    */
   async validateChangeDeltaSpecs(changeDir: string, context?: ChangeDeltaValidationContext): Promise<ValidationReport> {
     const issues: ValidationIssue[] = [];
@@ -83,14 +83,14 @@ export class Validator {
         const { path, line, code, message } = notation;
         if (!context?.reportedDiagnostics?.some(issue => issue.source === 'delta' && issue.path === path && issue.line === line && issue.code === code)) {
           attachModelRepair(notation, files.get(entryPath)!, true);
-          issues.push({ level: 'ERROR', code, path, line, message, repair: notation.repair });
+          issues.push({ level: 'error', code, path, line, message, suggestion: notation.suggestion, repair: notation.repair });
         }
       }
     }
 
     if (!context?.allowAlreadyApplied && !context?.hasUnreadableUnits && files.size === 0 && !await declaresExplicitNoDelta(changeDir)) {
-      issues.push({ level: 'ERROR', code: 'EMPTY_CHANGE', path: 'file',
-        message: this.enrichTopLevelError('change', VALIDATION_MESSAGES.CHANGE_NO_DELTAS) });
+      issues.push({ level: 'error', code: 'CHANGE_EMPTY', path: 'file',
+        message: VALIDATION_MESSAGES.CHANGE_NO_DELTAS, suggestion: VALIDATION_MESSAGES.GUIDE_NO_DELTAS });
     }
 
     return this.createReport(issues);
@@ -101,25 +101,17 @@ export class Validator {
     const issues: ValidationIssue[] = [];
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', code: 'MISSING_REQUIRED_CONTRACT', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
-        message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
+      issues.push({ level: 'error', code: 'ELEMENT_CONTRACT_MISSING', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
+        message: VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS, suggestion: CONTRACT_STRUCTURE_GUIDANCE });
     }
     issues.push(...emptySectionIssues(element, unitPath));
     return this.createReport(issues);
   }
 
-  private enrichTopLevelError(itemId: string, baseMessage: string): string {
-    const msg = baseMessage.trim();
-    if (msg === VALIDATION_MESSAGES.CHANGE_NO_DELTAS) {
-      return `${msg}. ${VALIDATION_MESSAGES.GUIDE_NO_DELTAS}`;
-    }
-    return msg;
-  }
-
   private createReport(issues: ValidationIssue[]): ValidationReport {
-    const errors = issues.filter(i => i.level === 'ERROR').length;
-    const warnings = issues.filter(i => i.level === 'WARNING').length;
-    const info = issues.filter(i => i.level === 'INFO').length;
+    const errors = issues.filter(i => i.level === 'error').length;
+    const warnings = issues.filter(i => i.level === 'warning').length;
+    const info = issues.filter(i => i.level === 'info').length;
     
     const valid = this.strictMode 
       ? errors === 0 && warnings === 0

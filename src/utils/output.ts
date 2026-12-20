@@ -2,19 +2,17 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { stringify } from 'yaml';
 import { relationshipFromIdentity, relationshipLabel } from '../core/model/types.js';
 import { formatArtifactRepair, formatSourceLocation, repairSuffix, type ArtifactRepair, type LocatedIssue } from '../core/artifact-repair.js';
-import { diagnosticRegistry, diagnosticRule } from './diagnostic-registry.js';
+import { diagnosticRegistry, diagnosticRule, type DiagnosticLevel } from './diagnostic-registry.js';
 export { askConfig } from './diagnostic-registry.js';
 
 interface Scope { kind: string; ref: string; file?: string; line?: number }
 interface Issue {
   message: string;
   code: string;
-  level?: string;
-  severity?: string;
+  level?: DiagnosticLevel;
   scope?: Scope;
   suggestion?: string;
   repair?: ArtifactRepair;
-  fix?: string;
   path?: string;
   line?: number;
   location?: LocatedIssue['location'];
@@ -31,7 +29,6 @@ interface Issue {
 interface GuidanceSection { source: string; kind: 'extension' | 'inline'; content: string }
 interface Invocation {
   json: boolean;
-  stream: boolean;
   command: string;
   repairs: Set<string>;
   exitCode: number;
@@ -52,21 +49,14 @@ export function setExitCode(code: number): void {
   else process.exitCode = code;
 }
 
-/** A service streams its address and subsequent events; a command completes once. */
-export function startStreaming(): void {
-  const current = output.getStore();
-  if (current) current.stream = true;
-}
-
 export function addGuidance(point: string, sections: readonly GuidanceSection[]): void {
   if (sections.length) output.getStore()?.guidance.push({ point, sections });
 }
 
 export async function withOutput(json: boolean, action: () => Promise<void>, command = 'xirang'): Promise<void> {
-  const current: Invocation = { json, command, repairs: new Set(), stream: false, diagnostics: [], guidance: [], exitCode: 0 };
+  const current: Invocation = { json, command, repairs: new Set(), diagnostics: [], guidance: [], exitCode: 0 };
   await output.run(current, action);
   process.exitCode = current.exitCode;
-  if (current.stream) return;
   const { exitCode, data, diagnostics, guidance } = current;
   const success = exitCode === 0;
   if (json) {
@@ -76,7 +66,7 @@ export async function withOutput(json: boolean, action: () => Promise<void>, com
         guidance: success && guidance.length ? guidance : undefined });
     } catch {
       process.exitCode = exitCode || 1;
-      const failure = normalize({ code: 'INTERNAL_ERROR', message: 'Could not encode the command result as JSON.' }, current);
+      const failure = normalize({ code: 'INTERNAL_ERROR', message: 'Cannot encode the command result as JSON.' }, current);
       encoded = JSON.stringify({ success: false, diagnostics: [failure] });
     }
     console.log(encoded);
@@ -96,7 +86,7 @@ export async function withOutput(json: boolean, action: () => Promise<void>, com
 /** Supply structured data, or display it directly for commands with no separate text formatter. */
 export function resultData(data: unknown): void {
   const current = output.getStore();
-  if (current?.json && !current.stream) current.data = data;
+  if (current?.json) current.data = data;
   else if (current) console.log(stringify(data, { aliasDuplicateObjects: false, lineWidth: 0 }).trimEnd());
   else console.log(JSON.stringify(data));
 }
@@ -107,12 +97,12 @@ export function describeError(error: unknown): string {
 }
 
 function normalize(issue: Issue, current: Invocation) {
-  const { path, line, type, id, change, severity, fix, identity, source, ...rest } = issue;
+  const { path, line, type, id, change, identity, source, ...rest } = issue;
   const registered = diagnosticRule(issue.code);
   const rule = registered ?? diagnosticRegistry.INTERNAL_ERROR;
   const code = registered ? issue.code : 'INTERNAL_ERROR';
-  const level = (issue.level ?? severity)?.toLowerCase() ?? rule.level;
-  const suggestion = issue.suggestion || fix || (level !== 'info' ? rule.suggestion : undefined);
+  const level = issue.level ?? rule.level;
+  const suggestion = issue.suggestion || (level !== 'info' ? rule.suggestion : undefined);
   const relationship = identity?.includes('\0') ? relationshipFromIdentity(identity) : undefined;
   const object = relationship ? { relationship } : { identity };
   const scope = issue.scope ?? {
@@ -132,7 +122,7 @@ function normalize(issue: Issue, current: Invocation) {
 
 export function reportDiagnostic<T extends Issue>(issue: T, json = isJsonOutput(), text?: string): void {
   const current = output.getStore();
-  if (current?.stream || !current) {
+  if (!current) {
     console.error(json ? JSON.stringify(issue) : [text ?? issue.message, issue.suggestion, issue.repair && formatArtifactRepair(issue.repair)].filter(Boolean).join('\n'));
     return;
   }
@@ -169,6 +159,6 @@ export function formatLocatedIssue(issue: LocatedIssue): string {
   return issueMessage(issue) + repairSuffix(issue);
 }
 
-export function reportIssue(issue: LocatedIssue & { level?: string }, json = isJsonOutput(), context?: string): void {
+export function reportIssue(issue: LocatedIssue & { level?: DiagnosticLevel }, json = isJsonOutput(), context?: string): void {
   reportDiagnostic({ ...issue, ...(context && { id: context }) }, json, (context ? context + ': ' : '') + issueMessage(issue));
 }

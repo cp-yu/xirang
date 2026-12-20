@@ -26,8 +26,7 @@ function model(overrides: Partial<SemanticModel> = {}): SemanticModel {
       element('cap.a', 'capability', 'domain.a', 1),
     ],
     relationships: [],
-    views: [],
-    ...overrides,
+      ...overrides,
   };
 }
 
@@ -46,45 +45,35 @@ describe('validateSemanticModel', () => {
 
   it('rejects identities outside [A-Za-z0-9._-]', () => {
     for (const bad of ['a/b', 'a b', '中文', 'a\tb', 'a#b']) {
-      expect(codes(model({ views: [{ identity: bad, include: '*' }] }))).toContain('INVALID_IDENTITY');
+      expect(codes(model({ elements: [...model().elements, element(bad, 'domain', 'root')] }))).toContain('IDENTITY_INVALID');
     }
-    expect(codes(model({ views: [{ identity: 'a.b-c_1', include: '*' }] }))).not.toContain('INVALID_IDENTITY');
+    expect(codes(model({ elements: [...model().elements, element('a.b-c_1', 'domain', 'root')] }))).not.toContain('IDENTITY_INVALID');
   });
 
   it('detects kind identity collisions across both kind collections', () => {
     const clash = model({ relationshipKinds: [{ identity: 'capability', body: '' }] });
-    expect(codes(clash)).toContain('DUPLICATE_KIND_IDENTITY');
-    expect(codes(model())).not.toContain('DUPLICATE_KIND_IDENTITY');
+    expect(codes(clash)).toContain('IDENTITY_DUPLICATE');
+    expect(codes(model())).not.toContain('IDENTITY_DUPLICATE');
   });
 
-  it('reserves full-model for the default Full Model', () => {
-    expect(validateSemanticModel(model({ views: [{ identity: 'full-model', include: '*' }] })))
-      .toContainEqual(expect.objectContaining({
-        level: 'ERROR',
-        code: 'RESERVED_VIEW_IDENTITY',
-        identity: 'full-model',
-      }));
-  });
-
-  it('detects duplicate element and view identities', () => {
+  it('detects duplicate element identities', () => {
     expect(codes(model({ elements: [...model().elements, element('cap.a', 'capability', 'domain.a', 1)] })))
-      .toContain('DUPLICATE_IDENTITY');
+      .toContain('IDENTITY_DUPLICATE');
   });
 
   it('accepts an element sharing its identity with an element kind', () => {
     const clash = model({ elementKinds: [...model().elementKinds, { identity: 'cap.a', contract: 'optional', body: '' }] });
-    expect(codes(clash)).not.toContain('DUPLICATE_IDENTITY');
-    expect(codes(clash)).not.toContain('DUPLICATE_KIND_IDENTITY');
+    expect(codes(clash)).not.toContain('IDENTITY_DUPLICATE');
   });
 
   it('requires exactly one Project Root', () => {
     expect(codes(model({ elements: [element('domain.a', 'domain', null)] })))
-      .toEqual(expect.arrayContaining(['MISSING_PARENT', 'MISSING_PROJECT_ROOT']));
+      .toEqual(expect.arrayContaining(['ELEMENT_PARENT_MISSING', 'PROJECT_ROOT_MISSING']));
     expect(codes(model({ elements: [element('a', 'project', null), element('b', 'project', null)] })))
-      .toContain('MULTIPLE_PROJECT_ROOTS');
+      .toContain('PROJECT_ROOT_DUPLICATE');
     expect(codes(model({
       elements: [element('root', 'project', null), element('other', 'project', 'root')],
-    }))).toContain('INVALID_PROJECT_ROOT');
+    }))).toContain('PROJECT_ROOT_INVALID');
   });
 
   it('accepts successive refinements of the same kind', () => {
@@ -137,7 +126,7 @@ describe('validateSemanticModel', () => {
 
   it('rejects missing parents and preserves the first containment cycle sequence', () => {
     expect(codes(model({ elements: [element('root', 'project', null), element('x', 'domain', 'ghost')] })))
-      .toContain('MISSING_PARENT');
+      .toContain('ELEMENT_PARENT_UNKNOWN');
     const diagnostics = validateSemanticModel(model({
       elementKinds: [
         { identity: 'project', contract: 'optional', root: true, body: '' },
@@ -153,10 +142,10 @@ describe('validateSemanticModel', () => {
       ],
     }));
     expect(diagnostics).toContainEqual({
-      level: 'ERROR',
-      code: 'CONTAINMENT_CYCLE',
+      level: 'error',
+      code: 'ELEMENT_CONTAINMENT_CYCLE',
       path: '',
-      message: 'Containment cycle detected: a → b → a',
+      message: 'The Element hierarchy contains a cycle: `a` → `b` → `a`.',
       identity: 'a',
       entity: 'element-declaration',
     });
@@ -165,7 +154,7 @@ describe('validateSemanticModel', () => {
   it('enforces declared parents and children constraints', () => {
     expect(codes(model({
       elements: [element('root', 'project', null), element('cap.a', 'capability', 'root', 1)],
-    }))).toContain('INVALID_CONTAINMENT');
+    }))).toContain('ELEMENT_CONTAINMENT_INVALID');
   });
 
   it('leaves containment open when the metamodel declares no constraint', () => {
@@ -184,9 +173,9 @@ describe('validateSemanticModel', () => {
 
   it('enforces relationship endpoints and kind constraints', () => {
     expect(codes(model({ relationships: [{ source: 'cap.a', kind: 'invokes', target: 'ghost' }] })))
-      .toContain('INVALID_RELATION_ENDPOINT');
+      .toContain('RELATIONSHIP_ENDPOINT_UNKNOWN');
     expect(codes(model({ relationships: [{ source: 'domain.a', kind: 'invokes', target: 'cap.a' }] })))
-      .toContain('INVALID_RELATION_ENDPOINT');
+      .toContain('RELATIONSHIP_ENDPOINT_INVALID');
     const valid = model({
       elements: [...model().elements, element('cap.b', 'capability', 'domain.a', 1)],
       relationships: [{ source: 'cap.a', kind: 'invokes', target: 'cap.b' }],
@@ -202,24 +191,13 @@ describe('validateSemanticModel', () => {
         { source: 'cap.a', kind: 'invokes', target: 'cap.b' },
       ],
     });
-    expect(codes(duplicated)).toContain('DUPLICATE_RELATION');
-  });
-
-  it('rejects an exclude entry that references an undeclared Element', () => {
-    expect(codes(model({ views: [{ identity: 'overview', include: ['root'], exclude: ['ghost'] }] })))
-      .toContain('UNRESOLVED_VIEW_REFERENCE');
-    expect(validateSemanticModel(model({
-      views: [{ identity: 'overview', include: ['root'], exclude: ['domain.a'] }],
-    }))).toEqual([]);
-    expect(validateSemanticModel(model({
-      views: [{ identity: 'overview', include: ['root'], exclude: [] }],
-    }))).toEqual([]);
+    expect(codes(duplicated)).toContain('RELATIONSHIP_DUPLICATE');
   });
 
   it('requires a Section only when the Element Kind declares contract: required', () => {
     expect(codes(model({
       elements: [element('root', 'project', null), element('domain.a', 'domain', 'root'), element('cap.a', 'capability', 'domain.a', 0)],
-    }))).toContain('MISSING_REQUIRED_CONTRACT');
+    }))).toContain('ELEMENT_CONTRACT_MISSING');
     expect(validateSemanticModel(model({
       elements: [element('root', 'project', null), element('domain.a', 'domain', 'root')],
     }))).toEqual([]);

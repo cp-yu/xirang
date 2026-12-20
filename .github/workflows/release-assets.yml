@@ -51,7 +51,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
-            likec4/pnpm-lock.yaml
 
       - name: Verify tag matches package version
         run: |

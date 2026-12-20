@@ -141,7 +141,7 @@ The system SHALL validate labels.
       const report = await new Validator(false).validateChangeDeltaSpecs(changeDir);
 
       expect(report.valid).toBe(true);
-      expect(report.issues.filter(i => i.level === 'ERROR')).toHaveLength(0);
+      expect(report.issues.filter(i => i.level === 'error')).toHaveLength(0);
       expect(await fs.readFile(unitPath, 'utf-8')).toBe(before);
     });
   });

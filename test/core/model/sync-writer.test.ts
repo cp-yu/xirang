@@ -36,7 +36,6 @@ const FILES: Record<string, string> = {
   'elements/hand-written.md': HAND_WRITTEN,
   'relationships/invokes.yaml': 'relationships:\n  - source: cap.a\n    kind: invokes\n    target: cap.b\n',
   'relationships/uses.yaml': 'relationships:\n  - source: cap.b\n    kind: uses\n    target: cap.a\n',
-  'views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
 };
 
 async function prepare(): Promise<{ root: string }> {
@@ -76,14 +75,13 @@ describe('writeMinimal', () => {
     const { root } = await prepare();
     const previous = await parseSemanticModel(root);
     const applied = applySemanticDelta(previous.model, {
-      entries: [{ operation: 'REMOVED', entity: 'authored-view', identity: 'overview' }],
+      entries: [{ operation: 'REMOVED', entity: 'element-declaration', identity: 'cap.a' }],
     });
     const after = await writeMinimal(root, previous, applied.expected);
 
     expect(after.get('elements/hand-written.md')!.toString('utf8')).toBe(HAND_WRITTEN);
-    expect(after.has('views/overview.md')).toBe(false);
     const before = await readModelTree(root);
-    expect(changedPaths(before, after)).toEqual(['views/overview.md']);
+    expect(changedPaths(before, after)).toEqual(['elements/cap.a.md']);
   });
 
   it('rewrites only the container that owns the changed relationship', async () => {
@@ -181,29 +179,6 @@ describe('writeMinimal', () => {
     expect(reparsed.model.elementKinds.map(item => item.identity)).toContain('implementation');
   });
 
-  it('materializes same-identity element and authored-view units side by side', async () => {
-    const root = await createModelRoot({
-      'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
-      'elements/project.root.md': '---\nentity: element-declaration\nidentity: project.root\nkind: project\nparent: null\ntitle: Root\ndefinition: Root project definition.\n---\n',
-      'views/overview.md': '---\nentity: authored-view\nidentity: project.root\ninclude: "*"\n---\n',
-    });
-    const previous = await parseSemanticModel(root);
-    const applied = applySemanticDelta(previous.model, {
-      entries: [{
-        operation: 'MODIFIED',
-        entity: 'element-declaration',
-        identity: 'project.root',
-        target: { identity: 'project.root', kind: 'project', parent: null, title: 'Root renamed', definition: 'Root project definition.' },
-      }],
-    });
-    const before = await readModelTree(root);
-    const after = await writeMinimal(root, previous, applied.expected);
-
-    expect(after.has('elements/project.root.md')).toBe(true);
-    expect(after.get('views/overview.md')!.equals(before.get('views/overview.md')!)).toBe(true);
-    expect(changedPaths(before, after)).toEqual(['elements/project.root.md']);
-  });
-
   it('fails when two units claim the same target path', async () => {
     const root = await createModelRoot({
       'metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
@@ -248,7 +223,7 @@ describe('difference output', () => {
     after.elements[0].declaration.definition = 'Changed first paragraph.\n\nChanged second paragraph.';
 
     const diff = createSemanticDiff(before, after, {
-      valid: true, formalFingerprint: '', changeFingerprint: '', diagnostics: [],
+      valid: true, semanticModelFingerprint: '', changeFingerprint: '', diagnostics: [],
     });
     expect(diff.entries[0].children).toContainEqual(expect.objectContaining({
       kind: 'property',
@@ -269,7 +244,7 @@ describe('difference output', () => {
       }],
     };
     const diff = createSemanticDiff(empty, target, {
-      valid: true, formalFingerprint: '', changeFingerprint: '', diagnostics: [],
+      valid: true, semanticModelFingerprint: '', changeFingerprint: '', diagnostics: [],
     });
     expect(diff.entries).toHaveLength(1);
     expect(diff.entries[0]).not.toHaveProperty('scope');

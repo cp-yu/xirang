@@ -67,32 +67,32 @@ describe('validateTaskStructure', () => {
   it('rejects Actions/Checks layouts instead of retaining a legacy parser', () => {
     const result = validateTaskStructure(`## 1. Actions\n\n- [ ] A1 Implement\n\n## 2. Checks\n\n- [ ] C1 Verify\n  - Covers: A1\n  - Test action: one-time\n  - Evidence: checked\n`);
     expect(result.valid).toBe(false);
-    expect(result.issues.map((issue) => issue.code)).toContain('unsupported-task-format');
+    expect(result.issues.map((issue) => issue.code)).toContain('TASKS_FORMAT_UNSUPPORTED');
   });
 
   it('rejects coarse Tasks with Files and nested Checks', () => {
     const result = validateTaskStructure(`### Task 1: Legacy\n\n**Goal**: Implement behavior.\n\n**Files**:\n- Modify: \`src/example.ts\`\n\n**Sections**:\n- Implement it\n\n#### Checks\n- [ ] C1 Verify\n  - Test action: one-time\n  - Evidence: checked\n`);
     expect(result.valid).toBe(false);
-    expect(result.issues.map((issue) => issue.code)).toContain('unsupported-task-format');
+    expect(result.issues.map((issue) => issue.code)).toContain('TASKS_FORMAT_UNSUPPORTED');
   });
 
   it('reports an unrecognized field without needing a list of old layouts', () => {
     const result = validateTaskStructure(targetTasks.replace('  - Verify: Old', '  - Notes: Not a goal field.\n  - Verify: Old'));
     expect(result.valid).toBe(false);
-    expect(result.issues).toContainEqual(expect.objectContaining({ code: 'unsupported-task-format', line: 5 }));
+    expect(result.issues).toContainEqual(expect.objectContaining({ code: 'TASKS_FORMAT_UNSUPPORTED', line: 5 }));
   });
 
   it('accepts wrapped correction text without treating another block as part of the correction', () => {
     const tasks = targetTasks.replace('Fix a discovered defect', 'Fix a discovered\n  defect in the draft.');
     expect(validateTaskStructure(tasks)).toMatchObject({ valid: true, issues: [] });
     const extra = tasks + '\n  Extra paragraph outside the checkbox description.\n';
-    expect(validateTaskStructure(extra).issues).toContainEqual(expect.objectContaining({ code: 'unsupported-task-format' }));
+    expect(validateTaskStructure(extra).issues).toContainEqual(expect.objectContaining({ code: 'TASKS_FORMAT_UNSUPPORTED' }));
   });
 
   it('rejects unrelated content after Required Corrections', () => {
     const result = validateTaskStructure(targetTasks + '\n## Additional work\n\n- [ ] Untracked task\n');
     expect(result.valid).toBe(false);
-    expect(result.issues).toContainEqual(expect.objectContaining({ code: 'unsupported-task-format' }));
+    expect(result.issues).toContainEqual(expect.objectContaining({ code: 'TASKS_FORMAT_UNSUPPORTED' }));
   });
 
   it('does not treat an indented Markdown code example as work', () => {
@@ -100,20 +100,20 @@ describe('validateTaskStructure', () => {
     const result = validateTaskStructure(`## Goals\n\n${example}`);
     expect(result.valid).toBe(false);
     expect(result.goals).toEqual([]);
-    expect(result.issues.map(issue => issue.code)).toContain('missing-goals');
+    expect(result.issues.map(issue => issue.code)).toContain('TASKS_GOALS_MISSING');
   });
 
   it('requires both fields to be direct children of their own goal', () => {
     const contract = '  - Contract: `task-decomposition` / Section "Checks 是任务进度源"';
     for (const substitute of [contract.trimStart(), `    ${contract}`, contract.replace('- Contract:', '-     Contract:')]) {
       expect(validateTaskStructure(targetTasks.replace(contract, substitute)).issues)
-        .toContainEqual(expect.objectContaining({ code: 'missing-goal-reference' }));
+        .toContainEqual(expect.objectContaining({ code: 'GOAL_REFERENCE_MISSING' }));
     }
   });
 
   it.each([
-    ['G1: Reject unsupported task layouts', 'G1: <!-- no goal -->', 'malformed-goal', 3],
-    ['Verify: Old Files/Checks and Actions/Checks layouts are rejected.', 'Verify: <!-- no direction -->', 'missing-goal-verification', 3],
+    ['G1: Reject unsupported task layouts', 'G1: <!-- no goal -->', 'GOAL_MALFORMED', 3],
+    ['Verify: Old Files/Checks and Actions/Checks layouts are rejected.', 'Verify: <!-- no direction -->', 'GOAL_VERIFICATION_MISSING', 3],
   ])('rejects a %j field that only contains an HTML comment', (original, comment, code, line) => {
     const result = validateTaskStructure(targetTasks.replace(original, comment));
     expect(result.valid).toBe(false);
@@ -131,20 +131,20 @@ describe('validateTaskStructure', () => {
       .replace('Verify: Old Files/Checks and Actions/Checks layouts are rejected.', 'Verify:\n    Old layouts are rejected\n    and the result is observable.');
     expect(validateTaskStructure(text)).toMatchObject({ valid: true, issues: [] });
     const extraField = text.replace('    and the result is observable.', '  - Check: Separate, unsupported item.');
-    expect(validateTaskStructure(extraField).issues).toContainEqual(expect.objectContaining({ code: 'unsupported-task-format' }));
+    expect(validateTaskStructure(extraField).issues).toContainEqual(expect.objectContaining({ code: 'TASKS_FORMAT_UNSUPPORTED' }));
   });
 
   it('rejects a second Verify field on the same goal', () => {
     const content = targetTasks.replace('\n- [x] G2:', '\n  - Verify: Another direction.\n- [x] G2:');
     const result = validateTaskStructure(content);
     expect(result.valid).toBe(false);
-    expect(result.issues).toEqual([expect.objectContaining({ code: 'unsupported-task-format', line: 6 })]);
+    expect(result.issues).toEqual([expect.objectContaining({ code: 'TASKS_FORMAT_UNSUPPORTED', line: 6 })]);
   });
 
   it('rejects goal entries without a verification direction', () => {
     const result = validateTaskStructure(`## Goals\n\n- [ ] G1: Implement behavior\n  - Contract: \`some-element\` / Section "Behavior"\n`);
     expect(result.valid).toBe(false);
-    expect(result.issues.map((issue) => issue.code)).toContain('missing-goal-verification');
+    expect(result.issues.map((issue) => issue.code)).toContain('GOAL_VERIFICATION_MISSING');
   });
 });
 

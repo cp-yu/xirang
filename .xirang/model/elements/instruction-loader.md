@@ -51,7 +51,7 @@ definition: Instruction Loader 是制品写作指导与 Change 上下文的加�
 
 ### Section: 向工作面交付静态制品指导
 
-制品定义、写作指导与模板 SHALL 从各制品的写作指导源文件投影到 skill/reference，供工作流按当前制品需要读取。semantic-model 的四分区差量制品 ID 为 semantic-delta，其完整静态指导交付到项目根 `.xirang/references/artifacts/semantic-delta.md`；Propose、Snack 及共享 Delta 编写入口读取该文件；该文件固定包含 `semantic-delta.before` 读取指令。
+制品定义、写作指导与模板 SHALL 从各制品的写作指导源文件投影到 skill/reference，供工作流按当前制品需要读取。semantic-model 的三分区差量制品 ID 为 semantic-delta，其完整静态指导交付到项目根 `.xirang/references/artifacts/semantic-delta.md`；Propose、Snack 及共享 Delta 编写入口读取该文件；该文件固定包含 `semantic-delta.before` 读取指令。
 
 静态交付 SHALL 不嵌入某个 Change 的实时完成状态、当前项目配置或 hook 内容；这些数据分别由 status --change 与 config project 获取。写作指导加载失败 SHALL 保留带路径的具体诊断，不静默交付缺失指导。
 

@@ -70,4 +70,4 @@ Element Declaration SHALL 只以 `definition` 持久化作者概念表述，SHAL
 - **加载 Legacy Declaration**
 
   - 当前 Semantic Model、Candidate 或活动 Change 中的 Element Declaration 使用 `summary`
-  - CLI 返回明确的 legacy field ERROR，且不静默忽略、回退或改写该字段
+  - CLI 返回明确的 legacy field error，且不静默忽略、回退或改写该字段

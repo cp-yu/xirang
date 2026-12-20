@@ -1,4 +1,5 @@
-import { deriveLocalNames } from '../../core/likec4/local-names.js';
+import { cliLiteral } from '../../utils/cli-text.js';
+import { deriveLocalNames } from '../../core/model/local-names.js';
 import type { SemanticModel } from '../../core/model/types.js';
 import { nearestMatches } from '../../utils/match.js';
 import { ArchFailure, type ArchDiagnostic } from './failure.js';
@@ -37,9 +38,9 @@ export function requireElementIdentities(models: readonly SemanticModel[], ident
     const stable = identityOfDerivedFqn(models, identity);
     if (stable !== undefined) {
       diagnostics.push({
-        code: 'ELEMENT_NOT_FOUND',
-        message: `Element must use stable identity, not FQN: ${identity}`,
-        suggestion: `Use the stable identity ${stable}, or find another Element with xirang arch search.`,
+        code: 'ELEMENT_UNKNOWN',
+        message: `Qualified name ${cliLiteral(identity)} is not an Element identity.`,
+        suggestion: `Use the identity ${cliLiteral(stable)} or find another Element with \`xirang arch search\`.`,
         scope,
         candidates: [stable],
       });
@@ -47,9 +48,9 @@ export function requireElementIdentities(models: readonly SemanticModel[], ident
     }
     const candidates = nearestMatches(identity, [...known].sort());
     diagnostics.push({
-      code: 'ELEMENT_NOT_FOUND',
-      message: `Element not found: ${identity}`,
-      suggestion: `${candidates.length > 0 ? `Similar identities: ${candidates.join(', ')}. ` : ''}Find the stable identity with xirang arch search.`,
+      code: 'ELEMENT_UNKNOWN',
+      message: `Unknown Element ${cliLiteral(identity)}.`,
+      suggestion: `${candidates.length > 0 ? `Similar identities: ${candidates.map(cliLiteral).join(', ')}. ` : ''}Find the Element identity with \`xirang arch search\`.`,
       scope,
       candidates,
     });

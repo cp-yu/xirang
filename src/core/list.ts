@@ -2,7 +2,7 @@ import { assertChangesRoot, changeTitle, projectChangePlan } from './change-plan
 import { promises as fs } from 'fs';
 import path from 'path';
 import { XIRANG_DIR_NAME } from './config.js';
-import { compileChange, readFormalSemanticModel } from './change-compiler.js';
+import { compileChange, readCurrentSemanticModel } from './change-compiler.js';
 import { changeObjects } from './change-diff-renderer.js';
 import type { ParsedModel } from './model/parser.js';
 import { loadQualityRecord, QualityEngineError } from './quality/engine.js';
@@ -90,7 +90,7 @@ export class ListCommand {
       await fs.access(changesDir);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      throw new CliError('MISSING_WORKSPACE', "No Xirang changes directory found. Run 'xirang setup' first.");
+      throw new CliError('WORKSPACE_MISSING', 'The `.xirang/changes` directory is missing.');
     }
 
     const entries = await fs.readdir(changesDir, { withFileTypes: true });
@@ -100,12 +100,12 @@ export class ListCommand {
 
     if (changeDirs.length === 0) {
       if (json) resultData({ changes: [] });
-      else console.log('No active changes found.');
+      else console.log('There are no active Changes.');
       return;
     }
 
     const changes: ChangeInfo[] = [];
-    let formal: ParsedModel | undefined;
+    let currentModel: ParsedModel | undefined;
 
     for (const changeDir of changeDirs) {
       const progress = await getTaskProgressForChange(changesDir, changeDir, json);
@@ -119,12 +119,12 @@ export class ListCommand {
       if (json || long) {
         const plan = await projectChangePlan(changePath, ['proposal.md']);
         title = changeTitle(plan.plans[0]?.content ?? '', changeDir);
-        formal ??= await readFormalSemanticModel(targetPath);
-        const compiled = await compileChange(targetPath, changeDir, { base: formal, plan });
+        currentModel ??= await readCurrentSemanticModel(targetPath);
+        const compiled = await compileChange(targetPath, changeDir, { base: currentModel, plan });
         valid = compiled.valid;
         if (compiled.valid) changedObjects = changeObjects(compiled.diff).length;
         for (const issue of compiled.diagnostics) {
-          const diagnostic = { ...issue, change: changeDir, level: 'warning', ...(issue.level === 'ERROR' && { affects: ['changes'] }) };
+          const diagnostic = { ...issue, change: changeDir, level: 'warning' as const, ...(issue.level === 'error' && { affects: ['changes'] }) };
           reportIssue(diagnostic, json, changeDir);
         }
       }

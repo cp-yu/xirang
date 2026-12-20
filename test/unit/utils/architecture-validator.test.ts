@@ -34,8 +34,8 @@ describe('architecture validator', () => {
   it('projects Semantic Model diagnostics onto the architecture report shape', () => {
     const file = path.posix.join('elements', 'a.md');
     const diagnostics: ModelDiagnostic[] = [
-      { level: 'ERROR', code: 'E1', path: file, line: 2, message: 'broken', identity: 'a' },
-      { level: 'WARNING', code: 'W1', path: '', message: 'note' },
+      { level: 'error', code: 'E1', path: file, line: 2, message: 'broken', identity: 'a' },
+      { level: 'warning', code: 'W1', path: '', message: 'note' },
     ];
     expect(validateArchitecture(diagnostics)).toEqual({
       success: false,
@@ -60,13 +60,13 @@ describe('architecture validator', () => {
       'metamodel/project.md': ROOT_KIND,
       'metamodel/capability.md': CAPABILITY_KIND,
       'elements/a.md': element('a', 'null'),
-    }).errors.map(item => item.code)).toContain('MISSING_PROJECT_ROOT');
+    }).errors.map(item => item.code)).toContain('PROJECT_ROOT_MISSING');
 
     expect(report({
       'metamodel/project.md': ROOT_KIND,
       'elements/root.md': ROOT,
       'elements/root2.md': element('root2', 'null', 'project'),
-    }).errors.map(item => item.code)).toContain('MULTIPLE_PROJECT_ROOTS');
+    }).errors.map(item => item.code)).toContain('PROJECT_ROOT_DUPLICATE');
   });
 
   it('rejects containment cycles and unknown parents', () => {
@@ -77,7 +77,7 @@ describe('architecture validator', () => {
       'elements/a.md': element('a', 'b'),
       'elements/b.md': element('b', 'a'),
     });
-    expect(cycle.errors.map(item => item.code)).toContain('CONTAINMENT_CYCLE');
+    expect(cycle.errors.map(item => item.code)).toContain('ELEMENT_CONTAINMENT_CYCLE');
 
     const missing = report({
       'metamodel/project.md': ROOT_KIND,
@@ -85,7 +85,7 @@ describe('architecture validator', () => {
       'elements/root.md': ROOT,
       'elements/a.md': element('a', 'ghost'),
     });
-    expect(missing.errors.map(item => item.code)).toContain('MISSING_PARENT');
+    expect(missing.errors.map(item => item.code)).toContain('ELEMENT_PARENT_UNKNOWN');
   });
 
   function precedesEdges(pairs: ReadonlyArray<readonly [string, string]>, kind = 'precedes'): string {
@@ -105,11 +105,11 @@ describe('architecture validator', () => {
   }
 
   it.each([
-    [[['node.B', 'node.C'], ['node.C', 'node.A'], ['node.A', 'node.B']], 'node.A → node.B → node.C → node.A'],
-    [[['node.B', 'node.B']], 'node.B → node.B'],
+    [[['node.B', 'node.C'], ['node.C', 'node.A'], ['node.A', 'node.B']], '`node.A` → `node.B` → `node.C` → `node.A`'],
+    [[['node.B', 'node.B']], '`node.B` → `node.B`'],
   ] as const)('reports a canonical closed precedes cycle for %j', (relationships, cycle) => {
     expect(relationReport('precedes', relationships)).toMatchObject({ success: false, errors: [{
-      code: 'PRECEDES_CYCLE', message: expect.stringContaining(cycle),
+      code: 'RELATIONSHIP_PRECEDES_CYCLE', message: expect.stringContaining(cycle),
     }] });
   });
 
@@ -127,7 +127,7 @@ describe('architecture validator', () => {
       'elements/a.md': element('a'),
       'relationships/invokes.yaml': 'relationships:\n  - source: a\n    kind: invokes\n    target: ghost\n',
     });
-    expect(result.errors.map(item => item.code)).toContain('INVALID_RELATION_ENDPOINT');
+    expect(result.errors.map(item => item.code)).toContain('RELATIONSHIP_ENDPOINT_UNKNOWN');
   });
 
   it('rejects an Element Kind without an explicit contract', () => {
@@ -137,7 +137,7 @@ describe('architecture validator', () => {
       'elements/root.md': ROOT,
       'elements/a.md': element('a'),
     });
-    expect(result.errors.map(item => item.code)).toContain('MISSING_CONTRACT');
+    expect(result.errors.map(item => item.code)).toContain('ELEMENT_KIND_CONTRACT_MISSING');
   });
 
   it('rejects an Element that omits a required Contract', () => {
@@ -147,7 +147,7 @@ describe('architecture validator', () => {
       'elements/root.md': ROOT,
       'elements/a.md': element('a'),
     });
-    expect(result.errors.map(item => item.code)).toContain('MISSING_REQUIRED_CONTRACT');
+    expect(result.errors.map(item => item.code)).toContain('ELEMENT_CONTRACT_MISSING');
   });
 
   it('rejects containment that violates declared Element Kind constraints', () => {
@@ -157,7 +157,7 @@ describe('architecture validator', () => {
       'elements/root.md': ROOT,
       'elements/a.md': element('a'),
     });
-    expect(result.errors.map(item => item.code)).toContain('INVALID_CONTAINMENT');
+    expect(result.errors.map(item => item.code)).toContain('ELEMENT_CONTAINMENT_INVALID');
   });
 
   it('rejects duplicate Section names within their hosts', () => {
@@ -167,7 +167,7 @@ describe('architecture validator', () => {
       'elements/root.md': ROOT,
       'elements/a.md': element('a', 'root', 'capability', sections(section('R'), section('R'))),
     });
-    expect(duplicateSections.errors.map(item => item.code)).toContain('DUPLICATE_SECTION_NAME');
+    expect(duplicateSections.errors.map(item => item.code)).toContain('SECTION_NAME_DUPLICATE');
   });
 
   it('accepts repeated example headings inside one Section', () => {
@@ -188,8 +188,8 @@ describe('architecture validator', () => {
       'relationships/unknown.yaml': 'relationships:\n  - source: root\n    kind: missing-relation-kind\n    target: a\n',
     });
     expect(result.errors.map(item => item.code)).toEqual(expect.arrayContaining([
-      'UNDECLARED_ELEMENT_KIND',
-      'UNDECLARED_RELATIONSHIP_KIND',
+      'ELEMENT_KIND_UNKNOWN',
+      'RELATIONSHIP_KIND_UNKNOWN',
     ]));
   });
 
@@ -201,8 +201,8 @@ describe('architecture validator', () => {
     });
 
     expect(result.errors.map(item => item.code)).toEqual(expect.arrayContaining([
-      'INVALID_RELATION_ENDPOINT',
-      'UNDECLARED_RELATIONSHIP_KIND',
+      'RELATIONSHIP_ENDPOINT_UNKNOWN',
+      'RELATIONSHIP_KIND_UNKNOWN',
     ]));
   });
 
@@ -213,7 +213,7 @@ describe('architecture validator', () => {
       'metamodel/invokes.md': '---\nentity: relationship-kind\nidentity: invokes\nsourceKinds:\n  - missing-source-kind\ntargetKinds:\n  - missing-target-kind\n---\n',
       'elements/root.md': ROOT,
     });
-    expect(unresolved.errors.filter(item => item.code === 'UNRESOLVED_KIND_REFERENCE')).toHaveLength(4);
+    expect(unresolved.errors.filter(item => item.code === 'KIND_REFERENCE_UNKNOWN')).toHaveLength(4);
 
     const asymmetric = report({
       'metamodel/project.md': ROOT_KIND,
@@ -221,22 +221,7 @@ describe('architecture validator', () => {
       'elements/root.md': ROOT,
       'elements/a.md': element('a'),
     });
-    expect(asymmetric.errors.map(item => item.code)).not.toContain('UNRESOLVED_KIND_REFERENCE');
+    expect(asymmetric.errors.map(item => item.code)).not.toContain('KIND_REFERENCE_UNKNOWN');
   });
 
-  it('requires Authored View element references to resolve except include star', () => {
-    const unresolved = report({
-      'metamodel/project.md': ROOT_KIND,
-      'elements/root.md': ROOT,
-      'views/missing.md': '---\nentity: authored-view\nidentity: missing\nof: ghost\ninclude:\n  - root\n  - absent\n---\n',
-    });
-    expect(unresolved.errors.filter(item => item.code === 'UNRESOLVED_VIEW_REFERENCE')).toHaveLength(2);
-
-    const wildcard = report({
-      'metamodel/project.md': ROOT_KIND,
-      'elements/root.md': ROOT,
-      'views/all.md': '---\nentity: authored-view\nidentity: all\ninclude: "*"\n---\n',
-    });
-    expect(wildcard.errors.map(item => item.code)).not.toContain('UNRESOLVED_VIEW_REFERENCE');
-  });
 });

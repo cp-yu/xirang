@@ -328,20 +328,20 @@ describe('architecture impact', () => {
     ]);
   });
 
-  it('accepts optional elements without Contracts and rejects unknown identities with ELEMENT_NOT_FOUND', async () => {
+  it('accepts optional elements without Contracts and rejects unknown identities with ELEMENT_UNKNOWN', async () => {
     await expect(impactArchitecture(root, ['ghost.id']))
-      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('ghost.id') });
+      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('ghost.id') });
     await expect(impactArchitecture(root, ['root.domain.focus']))
-      .rejects.toMatchObject({ code: 'ELEMENT_NOT_FOUND', message: expect.stringContaining('stable identity') });
+      .rejects.toMatchObject({ code: 'ELEMENT_UNKNOWN', message: expect.stringContaining('is not an Element identity') });
     await expect(impactArchitecture(root, ['cap.child'], { depth: 0 })).resolves.toMatchObject({
       focus: ['cap.child'],
     });
-    await expect(impactArchitecture(root, ['cap.child'], { depth: -1 })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(impactArchitecture(root, ['cap.child'], { depth: -1 })).rejects.toMatchObject({ code: 'ARGUMENT_INVALID' });
 
     const cli = await runCLI(['arch', 'impact', 'cap.child', 'ghost.id', '--json'], { cwd: root });
     const output = JSON.parse(cli.stdout);
     expect(cli.exitCode).toBe(1);
-    expect(output).toMatchObject({ success: false, diagnostics: [{ code: 'ELEMENT_NOT_FOUND', scope: { ref: 'ghost.id' } }] });
+    expect(output).toMatchObject({ success: false, diagnostics: [{ code: 'ELEMENT_UNKNOWN', scope: { ref: 'ghost.id' } }] });
     expect(output.data).toBeUndefined();
   });
 

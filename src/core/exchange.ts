@@ -1,3 +1,4 @@
+import { cliLiteral } from '../utils/cli-text.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { CHANGE_INSTANCE_ID_FILE, readChangeInstanceId, validChangeInstanceId, writeChangeInstanceId } from './change-instance.js';
@@ -15,7 +16,7 @@ const OWNER_DIRECTORY = '.owner';
 export async function repositoryDirectory(root: string) {
   const top = await gitOutput(root, ['rev-parse', '--show-toplevel']);
   if (path.relative(await fs.realpath(root), await fs.realpath(top.trimEnd()))) {
-    throw new Error(`Not a checkout root: ${root}`);
+    throw new Error(`Path ${cliLiteral(root)} is not a checkout root directory.`);
   }
   return fs.realpath((await gitOutput(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trimEnd());
 }
@@ -30,16 +31,16 @@ export async function originalProjectRoot(projectRoot: string, changeDir: string
   const file = path.join(changeDir, '.git-isolation.json');
   const entry = await statIfPresent(file);
   if (!entry) return projectRoot;
-  if (!entry.isFile()) throw new Error(`Expected a regular file: ${file}`);
+  if (!entry.isFile()) throw new Error(`Path ${cliLiteral(file)} is not a regular file.`);
   const isolation = JSON.parse(await fs.readFile(file, 'utf8'));
   if (isolation?.method === 'branch') return projectRoot;
   const source = isolation?.sourceRoot;
   if (isolation?.method !== 'worktree' || typeof source !== 'string' || !path.isAbsolute(source)) {
-    throw new Error(`Invalid isolation record: ${file}`);
+    throw new Error(`Invalid isolation record at ${cliLiteral(file)}.`);
   }
   const root = await fs.realpath(source);
   if (path.relative(await repositoryDirectory(projectRoot), await repositoryDirectory(root))) {
-    throw new Error(`Original checkout belongs to another repository: ${root}`);
+    throw new Error(`Original checkout ${cliLiteral(root)} belongs to another repository.`);
   }
   return root;
 }
@@ -50,17 +51,19 @@ async function resolveExchangeProjectRoot(projectRoot: string, changeDir: string
   const recordedRoot = await originalProjectRoot(projectRoot, changeDir);
   if (requestedRoot === undefined) {
     if (!isolation && await linkedWorktree(projectRoot)) {
-      throw new Error('Cannot determine the original Exchange project root in this worktree; pass --exchange-root <absolute-path>.');
+      throw Object.assign(new Error('Cannot determine the original project root directory for the Agent Exchange in this worktree.'), {
+        suggestion: 'Run `xirang quality baseline <change> --exchange-root <absolute-path>` with the original project root directory.',
+      });
     }
     return recordedRoot;
   }
   if (!path.isAbsolute(requestedRoot)) throw new Error('Exchange project root must be an absolute path.');
   const root = await fs.realpath(requestedRoot);
   if (await repositoryDirectory(projectRoot) !== await repositoryDirectory(root)) {
-    throw new Error(`Exchange project root belongs to another repository: ${root}`);
+    throw new Error(`Agent Exchange project root ${cliLiteral(root)} belongs to another repository.`);
   }
   if (isolation && await fs.realpath(recordedRoot) !== root) {
-    throw new Error(`Exchange project root does not match the Change isolation record: ${root}`);
+    throw new Error(`Agent Exchange project root ${cliLiteral(root)} does not match the Change isolation record.`);
   }
   return root;
 }
@@ -69,24 +72,24 @@ async function directory(location: string, create: boolean) {
   if (create) await fs.mkdir(location).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'EEXIST') throw error;
   });
-  return assertRegularDirectories([location], 'INVALID_EXCHANGE_PATH', 'Exchange', !create);
+  return assertRegularDirectories([location], 'EXCHANGE_PATH_INVALID', 'Exchange', !create);
 }
 
 export async function exchangeRoot(projectRoot: string) {
   const xirang = path.join(projectRoot, XIRANG_DIR_NAME);
   const root = path.join(xirang, EXCHANGE);
-  return await assertRegularDirectories([xirang, root], 'INVALID_EXCHANGE_PATH', 'Exchange', true) ? root : undefined;
+  return await assertRegularDirectories([xirang, root], 'EXCHANGE_PATH_INVALID', 'Exchange', true) ? root : undefined;
 }
 
 export async function ensureExchange(projectRoot: string) {
   const xirang = path.join(projectRoot, XIRANG_DIR_NAME);
-  await assertRegularDirectories([xirang], 'INVALID_EXCHANGE_PATH', 'Exchange');
+  await assertRegularDirectories([xirang], 'EXCHANGE_PATH_INVALID', 'Exchange');
   const root = path.join(xirang, EXCHANGE);
   await directory(root, true);
   // Keep the rule local (including the ignore file itself), even before git init.
   const ignore = path.join(root, '.gitignore');
   const stat = await statIfPresent(ignore);
-  if (stat && !stat.isFile()) throw new Error(`Expected a regular file: ${ignore}`);
+  if (stat && !stat.isFile()) throw new Error(`Path ${cliLiteral(ignore)} is not a regular file.`);
   const rules = stat ? await fs.readFile(ignore, 'utf8') : '';
   if (rules.trimEnd().split(/\r?\n/).at(-1) !== '/*') {
     await fs.appendFile(ignore, (rules && !rules.endsWith('\n') ? '\n' : '') + '/*\n');
@@ -181,7 +184,7 @@ export async function ensureChangeExchangeIdentity(projectRoot: string, change: 
 async function priorReceipts(project: string, change: string, exclude?: string) {
   const xirang = path.join(project, XIRANG_DIR_NAME);
   const changes = path.join(xirang, 'changes');
-  if (!await assertRegularDirectories([xirang, changes], 'INVALID_CHANGE_PATH', 'Change', true)) return [];
+  if (!await assertRegularDirectories([xirang, changes], 'CHANGE_PATH_INVALID', 'Change', true)) return [];
   const history = await readArchiveHistory(path.join(changes, CHANGE_ARCHIVE_DIR_NAME));
   const result = await resolveArchiveHistory(history, change);
   if (!result.receipts) throw new Error(`Uncertain archive history for ${change} at ${project}.`);
@@ -259,7 +262,7 @@ async function reportSize(location: string, limit: number, code: string, json?: 
     const size = await bytes(location);
     if (size > limit) diagnostic(`Exchange at ${location} uses ${size} bytes (limit ${limit} bytes). Review the files for cleanup.`, code, json);
   } catch (error) {
-    diagnostic(`Could not measure Exchange at ${location}: ${describeError(error)}`, 'EXCHANGE_SIZE_FAILED', json);
+    diagnostic(`Cannot measure the Agent Exchange at ${cliLiteral(location)} (${cliLiteral(describeError(error))}).`, 'EXCHANGE_SIZE_FAILED', json);
   }
 }
 
@@ -287,7 +290,7 @@ export async function archiveExchange(projectRoot: string, checkout: string, cha
         current = target;
       } catch (error) {
         await fs.writeFile(closedPath(root, change), archiveName, { flag: 'wx' }).catch(cause => {
-          throw new AggregateError([error, cause], `Could not mark retained Exchange at ${current}`);
+          throw new AggregateError([error, cause], `Cannot mark the retained Agent Exchange at ${cliLiteral(current!)}.`);
         });
         throw error;
       }

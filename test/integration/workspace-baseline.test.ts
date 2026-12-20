@@ -146,7 +146,10 @@ it('initializes a legacy Change in its original Exchange root before the worktre
 
   const implicit = await run(['quality', 'baseline', 'demo', '--base', base]);
   expect(implicit.exitCode).toBe(1);
-  expect(implicit.stdout).toContain('--exchange-root');
+  expect(JSON.parse(implicit.stdout).diagnostics).toMatchObject([{
+    code: 'EXCHANGE_UNUSABLE', message: expect.not.stringContaining('--exchange-root'),
+    suggestion: expect.stringContaining('--exchange-root'),
+  }]);
   await expect(fs.stat(path.join(impl, dir, '.change-instance-id'))).rejects.toMatchObject({ code: 'ENOENT' });
   await expect(fs.stat(path.join(impl, '.xirang', 'exchange'))).rejects.toMatchObject({ code: 'ENOENT' });
 
@@ -316,7 +319,7 @@ it('keeps a detached opinion at its own commit and imports it only from the impl
   expect((await run(submit(1))).stdout).toContain('.quality.json');
   await git(['restore', quality], detached);
   await git(['switch', '--detach', head], detached);
-  expect((await run(submit(1))).stdout).toContain('HEAD changed');
+  expect((await run(submit(1))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
   expect(await fs.readFile(path.join(impl, quality))).toEqual(before);
   await git(['switch', '--detach', partial], detached);
   await query(submit(1));
@@ -491,7 +494,7 @@ it('assigns from one again when the previous Change closed and its Exchange move
 it('reserves one namespace for concurrent Review and Opt and leaves interrupted numbers unused', async () => {
   await start();
   await expect(assignViaPipe({ reviewKind: 'full', scope: 'group', goals: [] })).rejects.toMatchObject({
-    code: 2, stderr: '', stdout: expect.stringContaining('INVALID_INPUT'),
+    code: 2, stderr: '', stdout: expect.stringContaining('INPUT_INVALID'),
   });
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
   const both = await Promise.all([assignViaPipe(full), assignViaPipe({ readOnly: false })]);
@@ -506,11 +509,11 @@ it('reserves one namespace for concurrent Review and Opt and leaves interrupted 
   await fs.mkdir(path.join(exchange, '3'));
   expect((await assign(full)).assignmentId).toBe(4);
   expect((await status()).assignments).toHaveLength(3);
-  await expect(openAssignment(root, 'demo', 3, 'review', false)).rejects.toMatchObject({ code: 'ASSIGNMENT_NOT_FOUND' });
-  await expect(openAssignment(root, 'demo', both[0].assignmentId, 'opt', false)).rejects.toThrow('Assignment context mismatch');
+  await expect(openAssignment(root, 'demo', 3, 'review', false)).rejects.toMatchObject({ code: 'ASSIGNMENT_UNKNOWN' });
+  await expect(openAssignment(root, 'demo', both[0].assignmentId, 'opt', false)).rejects.toMatchObject({ code: 'ASSIGNMENT_CONTEXT_MISMATCH' });
 }, 20000);
 
-it('uses committed tasks, Formal and Delta Section identities instead of later working files', async () => {
+it('uses committed tasks, current Semantic Model and Delta Section identities instead of later working files', async () => {
   const committed = await start(Buffer.concat([Buffer.from(goal + pending), Buffer.from([255])]));
   const { record, baseline } = await activeRecord(impl, 'demo');
   const context = { role: 'review' as const, assignment: full, projectRoot: root, checkoutRoot: impl,
@@ -527,7 +530,7 @@ it('uses committed tasks, Formal and Delta Section identities instead of later w
   const combined = goal + goal.slice(9).replace('G1', 'G2').replace('Business Logic', 'New rule');
   await fs.writeFile(taskFile, combined);
   await expect(checkAt(missing)).rejects.toThrow('Missing');
-  const valid = await commit('Formal and Delta references');
+  const valid = await commit('current Semantic Model and Delta references');
   await fs.rm(delta);
   await fs.rm(path.join(impl, '.xirang', 'model', 'elements', 'cli.md'));
   await fs.writeFile(taskFile, pending);
@@ -551,12 +554,12 @@ it('uses committed tasks, Formal and Delta Section identities instead of later w
   await fs.writeFile(taskFile, noGoals);
   const commitId = await commit('explicitly no implementation goals');
   const evidence = { path: 'actual.log', commit: commitId, description: 'Test output' };
-  await expect(assign({ ...full, evidence: [evidence] })).rejects.toThrow(/evidence/);
+  await expect(assign({ ...full, evidence: [evidence] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID' });
   await fs.mkdir(exchange, { recursive: true });
   await fs.writeFile(path.join(exchange, 'actual.log'), 'real output');
   await expect(assign({ ...full, evidence: [{ ...evidence, commit: '0'.repeat(40) }] })).rejects.toMatchObject({ code: 'GIT_QUERY_FAILED' });
   await fs.writeFile(path.join(exchange, '..', 'outside.log'), 'real file outside this Change');
-  await expect(assign({ ...full, evidence: [{ ...evidence, path: '../outside.log' }] })).rejects.toThrow(/evidence file inside.*outside.log/);
+  await expect(assign({ ...full, evidence: [{ ...evidence, path: '../outside.log' }] })).rejects.toMatchObject({ code: 'EVIDENCE_INVALID', message: expect.stringContaining('`../outside.log`') });
   expect((await fs.readdir(exchange)).sort()).toEqual(['.owner', 'actual.log']);
   const assigned = await assign({ ...full, evidence: [evidence], gaps: ['Hardware check'] });
   expect(assigned.context.assignment).toMatchObject({ evidence: [evidence], gaps: ['Hardware check'] });
@@ -565,7 +568,7 @@ it('uses committed tasks, Formal and Delta Section identities instead of later w
   await assign(full);
   await git(['commit', '--allow-empty', '-qm', 'later']);
   await opinion(2, { targets, overall });
-  expect((await run(submit(2))).stdout).toContain('HEAD changed');
+  expect((await run(submit(2))).stdout).toContain('CHECKOUT_HEAD_CHANGED');
 }, 30000);
 
 it('keeps Review history out of the Optimizer related-delivery context', async () => {
@@ -624,7 +627,7 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   await git(['add', 'B']);
   await fs.appendFile(path.join(impl, 'carried.ts'), 'unstaged');
   await fs.writeFile(path.join(impl, 'D'), 'untracked');
-  await expect(openAssignment(root, 'demo', 1, 'opt', false)).rejects.toThrow('HEAD changed');
+  await expect(openAssignment(root, 'demo', 1, 'opt', false)).rejects.toMatchObject({ code: 'CHECKOUT_HEAD_CHANGED' });
   expect(await query(resume)).toMatchObject({ operation: 'resumed', assignmentId: 1, commit: startCommit, checks: {
     head: { status: 'advanced', expected: startCommit, actual: first },
     checkout: { status: 'dirty-allowed', paths: expect.arrayContaining(['B', 'carried.ts', 'D']) },
@@ -636,7 +639,7 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   for (const commits of [[first, first], [startCommit], [base]]) {
     await opinion(1, { ...result, changes: commits.map(commit => ({ ...change, commit })) });
     await expect(importOpinion(impl, path.join(impl, dir), 'opt', 1)).rejects.toMatchObject({
-      code: commits[0] === base ? 'GIT_ANCESTRY_CHECK_FAILED' : 'INVALID_OPT_COMMIT',
+      code: commits[0] === base ? 'GIT_ANCESTRY_CHECK_FAILED' : 'OPT_COMMIT_INVALID',
     });
   }
   await opinion(1, { ...result, changes: [change, { ...change, commit: last, files: ['B'] }] });
@@ -657,7 +660,7 @@ it('resumes a single Opt across commits and dirty paths and binds each improveme
   ] });
   await assign({ readOnly: true });
   await git(['commit', '--allow-empty', '-qm', 'advance']);
-  await expect(openAssignment(root, 'demo', 3, 'opt', true)).rejects.toThrow('HEAD changed');
+  await expect(openAssignment(root, 'demo', 3, 'opt', true)).rejects.toMatchObject({ code: 'CHECKOUT_HEAD_CHANGED' });
   await query(submit(2, 'opt'));
   expect((await status()).assignments[1].resultCommit).toBe(last);
 }, 30000);
@@ -755,8 +758,8 @@ it('separates failures to open an assignment by code and leaves the Quality reco
   const before = await treeState();
   const codes = async (args: string[], cwd = root) => (await failure(args, cwd)).map(item => item.code);
 
-  expect(await codes(open(7))).toEqual(['ASSIGNMENT_NOT_FOUND']);
-  expect(await codes(open(9))).toEqual(['ASSIGNMENT_NOT_FOUND']);
+  expect(await codes(open(7))).toEqual(['ASSIGNMENT_UNKNOWN']);
+  expect(await codes(open(9))).toEqual(['ASSIGNMENT_UNKNOWN']);
   expect(await codes(open(10))).toEqual(['ASSIGNMENT_CONTEXT_INVALID']);
   expect(await fs.readFile(brokenContext, 'utf8')).toBe('not JSON');
   expect(await codes(open(2, 'review'))).toEqual(['ASSIGNMENT_CONTEXT_MISMATCH']);
@@ -773,7 +776,7 @@ it('separates failures to open an assignment by code and leaves the Quality reco
 
   const head = await git(['rev-parse', 'HEAD']);
   await git(['commit', '--allow-empty', '-qm', 'advance']);
-  expect(await codes(open(1))).toEqual(['HEAD_CHANGED']);
+  expect(await codes(open(1))).toEqual(['CHECKOUT_HEAD_CHANGED']);
   expect(await failure(open(1))).toEqual([expect.objectContaining({ expected: head, actual: await git(['rev-parse', 'HEAD']) })]);
   await git(['reset', '-q', '--hard', head]);
 
@@ -793,13 +796,31 @@ it('names the unresolved Contract reference of the committed tasks when delegati
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
 });
 
+it.each([
+  [{ reviewKind: 'full', scope: 'bogus' }, 'scope', ['change', 'group', 'overall']],
+  [{ reviewKind: 'bogus' }, 'reviewKind', ['full', 'early-partial', 'follow-up']],
+] as const)('lists every allowed Review discriminator for assignment %j', async (input, field, allowed) => {
+  await start();
+  const before = await fs.readFile(path.join(impl, quality));
+  const job = exec(process.execPath, [cli, ...check('review'), '--assign', '-', '--json'], { cwd: impl });
+  job.child.stdin!.end(JSON.stringify(input));
+  const rejected = await job.then(() => undefined, (error: { code: number; stdout: string; stderr: string }) => error);
+  expect(rejected).toMatchObject({ code: 2, stderr: '' });
+  expect(JSON.parse(rejected!.stdout)).toMatchObject({ success: false, diagnostics: [{
+    code: 'INPUT_INVALID', scope: { kind: 'input', ref: field },
+    message: `Invalid value \`bogus\` for field \`${field}\`; expected one of ${allowed.map(value => `\`${value}\``).join(', ')}.`,
+  }] });
+  expect(await fs.readdir(exchange)).toEqual(['.owner']);
+  await expect(fs.readFile(path.join(impl, quality))).resolves.toEqual(before);
+});
+
 it('rejects --resume when creating and leaves resumable Opt assignments readable only by their own id', async () => {
   await start();
   const job = exec(process.execPath, [cli, ...check('opt'), '--assign', '-', '--resume', '--json'], { cwd: impl });
   job.child.stdin!.end(JSON.stringify({ readOnly: false }));
   const rejected = await job.then(() => undefined, (error: { code: number; stdout: string }) => error);
   expect(rejected?.code).toBe(2);
-  expect(JSON.parse(rejected!.stdout).diagnostics[0].code).toBe('INVALID_INPUT');
+  expect(JSON.parse(rejected!.stdout).diagnostics[0].code).toBe('INPUT_INVALID');
   expect(await fs.readdir(exchange)).toEqual(['.owner']);
   const created = await assignViaPipe({ readOnly: false });
   const another = await assignViaPipe({ readOnly: false });

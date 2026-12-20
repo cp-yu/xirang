@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryArchitecture } from '../../src/commands/arch/query.js';
 import { formatArchitectureImpactText, impactArchitecture } from '../../src/commands/arch/impact.js';
 import { validateArchitectureCommand } from '../../src/commands/arch/validate.js';
-import { exportArchitecture } from '../../src/commands/arch/export.js';
-import { likec4CacheDir } from '../../src/core/likec4/paths.js';
 import { readModelTree } from '../../src/core/model/parser.js';
 import { modelRoot } from '../../src/core/model/paths.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -46,7 +44,6 @@ describe('arch commands', () => {
         { identity: 'payment.audit', kind: 'operation', parent: 'payments', title: 'Audit', definition: 'Audit payment' },
       ],
       relationships: [{ source: 'payment.authorize', kind: 'invokes', target: 'payment.audit' }],
-      views: [{ identity: 'index' }],
     });
   });
 
@@ -88,7 +85,7 @@ describe('arch commands', () => {
 
     const invalid = await runCLI(['arch', 'impact', 'payment.authorize', '--change', 'active'], { cwd: root });
     expect(invalid.exitCode).toBe(1);
-    expect(invalid.stderr).toContain("unknown option '--change'");
+    expect(invalid.stderr).toContain("Unknown option `--change`.");
   });
 
   it('renders complete Contracts and canonical paths through the default CLI format', async () => {
@@ -156,9 +153,9 @@ describe('arch commands', () => {
     expect(result.elements['payment.authorize'].contract).not.toHaveProperty('sections');
 
     await expect(queryArchitecture(root, ['root.payments.authorize']))
-      .rejects.toThrow('Element must use stable identity, not FQN');
+      .rejects.toThrow('is not an Element identity');
     await expect(queryArchitecture(root, ['cap.missing']))
-      .rejects.toThrow('Element not found: cap.missing');
+      .rejects.toThrow('Unknown Element `cap.missing`.');
   });
 
   it('inlines complete Contracts only for explicitly requested identities', async () => {
@@ -185,12 +182,12 @@ describe('arch commands', () => {
     const unknown = await runCLI(['arch', 'query', 'payment.authorize', 'missing', '--json'], { cwd: root });
 
     expect(relations.exitCode).toBe(1);
-    expect(relations.stderr).toContain("unknown option '--relations'");
+    expect(relations.stderr).toContain("Unknown option `--relations`.");
     expect(depth.exitCode).toBe(1);
-    expect(depth.stderr).toContain("unknown option '--depth'");
+    expect(depth.stderr).toContain("Unknown option `--depth`.");
     expect(unknown.exitCode).toBe(1);
     expect(JSON.parse(unknown.stdout).data).toBeUndefined();
-    expect(JSON.parse(unknown.stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_NOT_FOUND', scope: { kind: 'element', ref: 'missing' } }]);
+    expect(JSON.parse(unknown.stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: 'missing' } }]);
   });
 
   it('expands containment and relation endpoints by identity', async () => {
@@ -207,7 +204,36 @@ describe('arch commands', () => {
     expect(formatArchitectureImpactText(result)).not.toContain('Element identities:');
   });
 
-  it('validates .xirang/model without invoking LikeC4', async () => {
+  it('ignores legacy Views files and Kind presentation fields in check and arch check', async () => {
+    const model = modelRoot(root);
+    const view = path.join(model, 'views', 'x.md');
+    await fs.mkdir(path.dirname(view));
+    await fs.writeFile(view, Buffer.from([0xff]));
+    const kindFiles = ['operation', 'invokes'].map(identity => path.join(model, 'metamodel', `${identity}.md`));
+    for (const [index, field] of ['nodePresentation', 'presentation'].entries()) {
+      const file = kindFiles[index];
+      const content = await fs.readFile(file, 'utf8');
+      await fs.writeFile(file, content.replace('\n---', `\n${field}: not-a-mapping\n---`));
+    }
+    const files = [view, ...kindFiles];
+    const before = await Promise.all(files.map(file => fs.readFile(file)));
+
+    for (const args of [['check', '--all'], ['arch', 'check']]) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result, result.stdout).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(JSON.parse(result.stdout)).not.toHaveProperty('diagnostics');
+    }
+    const outline = await runCLI(['arch', 'outline', '--metamodel', '--format', 'json'], { cwd: root });
+    expect(outline.exitCode, outline.stderr).toBe(0);
+    const { metamodel } = JSON.parse(outline.stdout).data;
+    expect(metamodel.elementKinds.find((kind: { identity: string }) => kind.identity === 'operation'))
+      .toEqual({ identity: 'operation', contract: 'optional', parents: ['area', 'semanticProject'], body: '' });
+    expect(metamodel.relationshipKinds.find((kind: { identity: string }) => kind.identity === 'invokes'))
+      .toEqual({ identity: 'invokes', body: '' });
+    expect(await Promise.all(files.map(file => fs.readFile(file)))).toEqual(before);
+  });
+
+  it('validates .xirang/model', async () => {
     const result = await validateArchitectureCommand(root);
     expect(result).toEqual({ success: true, errors: [], warnings: [] });
 
@@ -215,38 +241,28 @@ describe('arch commands', () => {
       '---\nentity: element-declaration\nidentity: orphan\nkind: operation\nparent: ghost\ntitle: Orphan\ndefinition: S\n---\n');
     const broken = await validateArchitectureCommand(root);
     expect(broken.success).toBe(false);
-    expect(broken.errors.map(item => item.code)).toContain('MISSING_PARENT');
+    expect(broken.errors.map(item => item.code)).toContain('ELEMENT_PARENT_UNKNOWN');
   });
 
-  it('validates Authored View references against declared Elements', async () => {
-    await fs.writeFile(path.join(modelRoot(root), 'views', 'broken.md'),
-      '---\nentity: authored-view\nidentity: broken\nof: ghost\ninclude:\n  - payment.authorize\n  - absent\n---\n');
-
-    const result = await validateArchitectureCommand(root);
-
-    expect(result.success).toBe(false);
-    expect(result.errors.filter(item => item.code === 'UNRESOLVED_VIEW_REFERENCE')).toHaveLength(2);
-  });
-
-  it('reports a misplaced entity as a non-blocking Formal warning', async () => {
+  it('reports a misplaced entity as a non-blocking current Semantic Model warning', async () => {
     await fs.rename(
       path.join(modelRoot(root), 'metamodel', 'invokes.md'),
-      path.join(modelRoot(root), 'views', 'invokes.md'),
+      path.join(modelRoot(root), 'elements', 'invokes.md'),
     );
 
     const result = await validateArchitectureCommand(root);
 
     expect(result.success).toBe(true);
     expect(result.warnings).toContainEqual(expect.objectContaining({
-      code: 'ENTITY_PARTITION_MISMATCH',
+      code: 'UNIT_PARTITION_MISMATCH',
       identity: 'invokes',
     }));
   });
 
-  it('preserves Formal partition warnings in Expected Model validation', async () => {
+  it('preserves current Semantic Model partition warnings in Expected Model validation', async () => {
     await fs.rename(
       path.join(modelRoot(root), 'metamodel', 'invokes.md'),
-      path.join(modelRoot(root), 'views', 'invokes.md'),
+      path.join(modelRoot(root), 'elements', 'invokes.md'),
     );
     const changeDir = path.join(root, '.xirang', 'changes', 'add-next', 'elements');
     await fs.mkdir(changeDir, { recursive: true });
@@ -258,7 +274,7 @@ describe('arch commands', () => {
 
     expect(result.success).toBe(true);
     expect(result.warnings).toContainEqual(expect.objectContaining({
-      code: 'ENTITY_PARTITION_MISMATCH',
+      code: 'UNIT_PARTITION_MISMATCH',
       identity: 'invokes',
     }));
   });
@@ -277,21 +293,6 @@ describe('arch commands', () => {
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 
-  it('exports diagrams from generated artifacts without writing the persistent source', async () => {
-    const runner = vi.fn().mockResolvedValue(undefined);
-    const output = path.join(root, 'docs', 'architecture');
-    const before = await readModelTree(modelRoot(root));
-
-    await exportArchitecture(root, { format: 'png', output, runLikeC4: runner });
-
-    const cache = likec4CacheDir(root);
-    expect(runner).toHaveBeenCalledWith(['export', 'png', '-o', output, cache]);
-    expect((await fs.readdir(cache)).sort())
-      .toEqual(['likec4.config.json', 'model.c4', 'relations.c4', 'specification.c4', 'views.c4']);
-    expect(await readModelTree(modelRoot(root))).toEqual(before);
-    await expect(fs.stat(output)).resolves.toMatchObject({});
-  });
-
   it('runs arch outline in all formats and rejects invalid definition depths', async () => {
     const text = await runCLI(['arch', 'outline'], { cwd: root });
     const markdown = await runCLI(['arch', 'outline', '--format', 'markdown'], { cwd: root });
@@ -308,7 +309,7 @@ describe('arch commands', () => {
     for (const depth of ['-1', '1.5', 'invalid']) {
       const invalid = await runCLI(['arch', 'outline', '--definition-depth', depth, '--json'], { cwd: root });
       expect(invalid.exitCode).toBe(1);
-      expect(JSON.parse(invalid.stdout).diagnostics).toMatchObject([{ code: 'INVALID_ARGUMENT', scope: { ref: '--definition-depth' } }]);
+      expect(JSON.parse(invalid.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID', scope: { ref: '--definition-depth' } }]);
     }
   });
 
@@ -319,7 +320,7 @@ describe('arch commands', () => {
       expect(result.exitCode).toBe(1);
       const { data, diagnostics } = JSON.parse(result.stdout);
       expect(data).toBeUndefined();
-      expect(diagnostics).toMatchObject([{ code: 'PROJECT_ROOT_NOT_FOUND' }]);
+      expect(diagnostics).toMatchObject([{ code: 'PROJECT_DIRECTORY_MISSING' }]);
       const files = await fs.readdir(empty, { recursive: true });
       expect(files).toEqual([]);
     } finally {

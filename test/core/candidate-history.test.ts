@@ -27,7 +27,7 @@ describe('Candidate build history', () => {
   it('does not publish a Candidate when initialization cannot read history', async () => {
     const history = path.join(root, '.xirang', 'history');
     await fs.writeFile(history, 'not a directory');
-    await expect(initializeCandidate(root, { kind: 'clean' })).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(initializeCandidate(root, { kind: 'clean' })).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
     await fs.unlink(history);
     await expect(initializeCandidate(root, { kind: 'clean' })).resolves.toMatchObject({ active: true });
   });
@@ -40,10 +40,10 @@ describe('Candidate build history', () => {
     await fs.mkdir(external);
     await fs.mkdir(path.dirname(link), { recursive: true });
     await fs.symlink(external, link, process.platform === 'win32' ? 'junction' : 'dir');
-    await expect(promoteCandidate(root, reviewDigest!)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(promoteCandidate(root, reviewDigest!)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
     expect(await fs.readdir(external)).toEqual([]);
     expect((await validateCandidate(root)).reviewDigest).toBe(reviewDigest);
-    await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
   });
 
   it('retains every successful build history entry', async () => {
@@ -61,7 +61,7 @@ describe('Candidate build history', () => {
 
     expect(await fs.readFile(path.join(root, promoted.historyPath, 'records', 'history-source.md'))).toEqual(source.bytes);
 
-    expect((await fs.readdir(path.join(root, '.xirang', 'model'))).sort()).toEqual(['elements', 'metamodel', 'relationships', 'views']);
+    expect((await fs.readdir(path.join(root, '.xirang', 'model'))).sort()).toEqual(['elements', 'metamodel', 'relationships']);
     await initializeCandidate(root, { kind: 'current' });
     await expect(fs.access(path.join(root, '.xirang', 'candidate', 'records', 'history-source.md'))).rejects.toMatchObject({ code: 'ENOENT' });
     const second = await validateCandidate(root);

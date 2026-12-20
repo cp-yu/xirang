@@ -35,7 +35,7 @@ describe('已确认设计记录', () => {
     try { parseDesignRecord(source, 'design.md'); } catch (error) { failure = error; }
     expect(failure).toMatchObject({
       message: 'design.md: Missing Semantic Model baseline block',
-      repair: { agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md') },
+      repair: { templatePath: expect.stringContaining('record.md') },
     });
     expect(failure).not.toHaveProperty('repair.fragment');
   });
@@ -50,7 +50,7 @@ describe('已确认设计记录', () => {
     const legacy = parseDesignRecord(source);
     expect(parseDesignRecord(renderDesignRecord(legacy))).toEqual(legacy);
     expect(() => normalizeRecordPayload(legacy.payload)).toThrow(/contractFormat/);
-    expect(() => parseDesignRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: format/);
+    expect(() => parseDesignRecord(source.replace('contractFormat:', 'format:'))).toThrow(/unknown fields: `format`/);
   });
 
   it('只有条目或只有结构都可表达确认内容，缺省部分规范化为空', () => {
@@ -79,8 +79,8 @@ describe('已确认设计记录', () => {
     { ...payload, structure: { ...emptyStructure, relationships: [{ source: 'a', kind: 'k' }] } },
     { ...payload, structure: { ...emptyStructure, relationships: [{ source: 'a', kind: 'k', target: 'b' }, { source: 'a', kind: 'k', target: 'b' }] } },
     { ...payload, structure: { ...emptyStructure, elementKinds: [{ identity: 'k', contract: 'maybe' }] } },
-    { ...payload, structure: { ...emptyStructure, relationshipKinds: [{ identity: 'k', presentation: {} }] } },
-    { ...payload, structure: { ...emptyStructure, views: [] } },
+    { ...payload, structure: { ...emptyStructure, relationshipKinds: [{ identity: 'k', unsupported: {} }] } },
+    { ...payload, structure: { ...emptyStructure, unsupported: [] } },
   ])('拒绝非法、空或携带差量操作的记录 %#', value => {
     expect(() => normalizeRecordPayload(value)).toThrow();
   });
@@ -92,10 +92,10 @@ describe('已确认设计记录', () => {
       { ...payload, schemaVersion: 3 },
       { schemaVersion: 2, context: 'build', relatedIdentities: [], entries: payload.entries },
     ]) {
-      expect(() => normalizeRecordPayload(value)).toThrow(expect.objectContaining({ code: 'UNSUPPORTED_RECORD_VERSION' }));
+      expect(() => normalizeRecordPayload(value)).toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
     }
     expect(() => parseDesignRecord('---\nentity: change-structural-definition\n---\nelements: []\n'))
-      .toThrow(expect.objectContaining({ code: 'UNSUPPORTED_RECORD_VERSION' }));
+      .toThrow(expect.objectContaining({ code: 'RECORD_VERSION_UNSUPPORTED' }));
   });
 
   it('拒绝损坏的身份、指纹、基准和未知元数据', () => {

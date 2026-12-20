@@ -34,7 +34,7 @@ describe('quality public CLI', () => {
     const result = await cli('baseline', 'c1');
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics[0].repair).toMatchObject({
-      agentPrompt: expect.stringContaining('xirang record repair'), templatePath: expect.stringContaining('record.md'),
+      templatePath: expect.stringContaining('record.md'),
     });
     await expect(fs.stat(file())).rejects.toMatchObject({ code: 'ENOENT' });
   });
@@ -69,7 +69,7 @@ describe('quality public CLI', () => {
       await expect(fs.stat(file())).rejects.toMatchObject({ code: 'ENOENT' });
     }
     await fs.writeFile(path.join(root, 'dirty'), 'preserve');
-    expect((await cli('baseline', 'c1', '--base', base)).stdout).toContain('DIRTY_BASELINE');
+    expect((await cli('baseline', 'c1', '--base', base)).stdout).toContain('BASELINE_CHECKOUT_DIRTY');
     const saved = await cli('baseline', 'c1', '--base', 'HEAD~1', '--include-dirty');
     expect(JSON.parse(saved.stdout).data).toEqual({ baseCommit: base, branchName: 'main', checkoutRoot: root });
     await git('commit', '--allow-empty', '-qm', 'later');
@@ -110,16 +110,30 @@ describe('quality public CLI', () => {
       ['opt', 'c1', '--not-performed', '--assignment', '1'], ['opt', 'c1', '--reason', 'not performed']]) {
       const result = await cli(...args);
       expect(result.exitCode, result.stderr).toBe(2);
-      expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INVALID_INPUT');
+      expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INPUT_INVALID');
     }
     expect(await fs.readFile(file())).toEqual(before);
-    expect(await cli('opt', 'c1', '--not-performed', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
-    expect(JSON.parse((await cli('status', 'c1')).stdout).data.opt).toEqual({ status: 'not-performed', reason: 'Small change' });
   });
 
-  it.each([['{bad', 'MALFORMED_QUALITY_RECORD'], ['{"schemaVersion":6}', 'UNSUPPORTED_QUALITY_VERSION'],
-    [JSON.stringify({ schemaVersion: 7, changeId: 'c1', baseline: { checkoutRoot: '/project', branchName: 'main', baseCommit: 'a'.repeat(40) }, reviews: [], opt: null }), 'UNSUPPORTED_QUALITY_VERSION'],
-    ['{"schemaVersion":8}', 'INVALID_QUALITY_RECORD']])('protects unsupported and malformed history (%s)', async (data, code) => {
+  it('persists the not-performed disposition and rejects the retired spelling', async () => {
+    expect((await cli('baseline', 'c1')).exitCode).toBe(0);
+    expect(await cli('opt', 'c1', '--not-performed', '--reason', 'Small change')).toMatchObject({ exitCode: 0, stdout: JSON.stringify({ success: true }) + '\n', stderr: '' });
+    const record = JSON.parse(await fs.readFile(file(), 'utf8'));
+    expect(record.opt).toEqual({ disposition: 'not-performed', reason: 'Small change' });
+    expect(JSON.parse((await cli('status', 'c1')).stdout).data.opt).toEqual({ status: 'not-performed', reason: 'Small change' });
+
+    record.opt.disposition = 'not_performed';
+    await fs.writeFile(file(), JSON.stringify(record));
+    const result = await cli('status', 'c1');
+    expect(result.exitCode).toBe(1);
+    const diagnostic = JSON.parse(result.stdout).diagnostics[0];
+    expect(diagnostic.code).toBe('QUALITY_RECORD_INVALID');
+    expect(diagnostic.message).toBe('Invalid value `not_performed` for field `opt.disposition`; expected one of `not-performed`, `delivered`.');
+  });
+
+  it.each([['{bad', 'QUALITY_RECORD_MALFORMED'], ['{"schemaVersion":6}', 'QUALITY_RECORD_VERSION_UNSUPPORTED'],
+    [JSON.stringify({ schemaVersion: 7, changeId: 'c1', baseline: { checkoutRoot: '/project', branchName: 'main', baseCommit: 'a'.repeat(40) }, reviews: [], opt: null }), 'QUALITY_RECORD_VERSION_UNSUPPORTED'],
+    ['{"schemaVersion":8}', 'QUALITY_RECORD_INVALID']])('protects unsupported and malformed history (%s)', async (data, code) => {
     await fs.writeFile(file(), data);
     for (const args of [['baseline', 'c1'], ['status', 'c1'], ['review', 'c1', '--assignment', '1'], ['opt', 'c1', '--assignment', '2']]) {
       const result = await cli(...args);

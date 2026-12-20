@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../core/config.js';
 import { diagnostic, reportDiagnostic, resultData, isJsonOutput, setExitCode } from '../utils/output.js';
+import { cliLiteral } from '../utils/cli-text.js';
 import type { Command } from 'commander';
 import { CompletionFactory } from '../core/completions/factory.js';
 import { introspectCommands } from '../core/completions/introspect.js';
@@ -58,20 +59,20 @@ export class CompletionCommand {
 
       // Shell was detected but not supported
       if (detectionResult.detected && !detectionResult.shell) {
-        diagnostic(`Error: Shell '${detectionResult.detected}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'UNSUPPORTED_SHELL');
+        diagnostic(`Unsupported shell ${cliLiteral(detectionResult.detected)}; expected one of ${CompletionFactory.getSupportedShells().map(cliLiteral).join(', ')}.`, 'SHELL_UNSUPPORTED');
         setExitCode(1);
         return null;
       }
 
       // No shell specified and cannot auto-detect
-      reportDiagnostic({ code: 'SHELL_REQUIRED', message: 'Could not auto-detect shell. Please specify shell explicitly.',
-        suggestion: 'Run xirang completion ' + operationName + ' with one of: ' + CompletionFactory.getSupportedShells().join(', ') });
+      reportDiagnostic({ code: 'SHELL_REQUIRED', message: 'Cannot detect the current shell.',
+        suggestion: `Run ${cliLiteral(`xirang completion ${operationName} <shell>`)} with one of ${CompletionFactory.getSupportedShells().map(cliLiteral).join(', ')}.` });
       setExitCode(1);
       return null;
     }
 
     if (!CompletionFactory.isSupported(normalizedShell)) {
-      diagnostic(`Error: Shell '${normalizedShell}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'UNSUPPORTED_SHELL');
+      diagnostic(`Unsupported shell ${cliLiteral(normalizedShell)}; expected one of ${CompletionFactory.getSupportedShells().map(cliLiteral).join(', ')}.`, 'SHELL_UNSUPPORTED');
       setExitCode(1);
       return null;
     }
@@ -143,19 +144,19 @@ export class CompletionCommand {
       const result = await installer.install(script);
 
       if (result.success) {
+        for (const warning of result.warnings ?? []) reportDiagnostic({ code: 'COMPLETION_WARNING', ...warning }, json, warning.message);
         if (json) {
-          for (const warning of result.warnings ?? []) diagnostic(warning, 'COMPLETION_WARNING', true);
           const instructions = result.instructions?.length ? result.instructions :
-            result.zshrcConfigured || result.bashrcConfigured || result.profileConfigured ? [`Restart your ${shell} shell to activate completions.`] : [];
+            result.zshrcConfigured || result.bashrcConfigured || result.profileConfigured ? [`Restart the ${cliLiteral(shell)} shell to activate completions.`] : [];
           const data = { ...(verbose ? { installedPath: result.installedPath, backupPath: result.backupPath } : {}), ...(instructions.length ? { instructions } : {}) };
           if (Object.keys(data).length) resultData(data);
           return;
         }
 
         if (verbose && result.installedPath) {
-          console.log(`  Installed to: ${result.installedPath}`);
+          console.log(`Installed the completion script at ${cliLiteral(result.installedPath)}.`);
           if (result.backupPath) {
-            console.log(`  Backup created: ${result.backupPath}`);
+            console.log(`Saved a backup at ${cliLiteral(result.backupPath)}.`);
           }
 
           // Check if any shell config was updated
@@ -169,14 +170,7 @@ export class CompletionCommand {
               powershell: '$PROFILE',
             };
             const configPath = configPaths[shell] || 'config file';
-            console.log(`  ${configPath} configured automatically`);
-          }
-        }
-
-        // Display warnings if present
-        if (result.warnings && result.warnings.length > 0) {
-          for (const warning of result.warnings) {
-            diagnostic(warning, 'COMPLETION_WARNING');
+            console.log(`Updated ${cliLiteral(configPath)} to load completions.`);
           }
         }
 
@@ -200,15 +194,15 @@ export class CompletionCommand {
             };
             const reloadCmd = reloadCommands[shell] || `restart your ${shell} shell`;
 
-            console.log(`Restart your shell or run: ${reloadCmd}`);
+            console.log(`Restart the shell or run ${cliLiteral(reloadCmd)}.`);
           }
         }
       } else {
-        diagnostic(`✗ ${result.message}`, 'COMPLETION_INSTALL_FAILED');
+        diagnostic(result.message, 'COMPLETION_INSTALL_FAILED');
         setExitCode(1);
       }
     } catch (error) {
-      diagnostic(`✗ Failed to install completion script: ${error instanceof Error ? error.message : String(error)}`, 'COMPLETION_INSTALL_FAILED');
+      diagnostic(`Cannot install the completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`, 'COMPLETION_INSTALL_FAILED');
       setExitCode(1);
     }
   }
@@ -238,12 +232,12 @@ export class CompletionCommand {
       const configPath = configPaths[shell] || `${shell} configuration`;
 
       const confirmed = await confirm({
-        message: `Remove Xirang configuration from ${configPath}?`,
+        message: `Remove Xirang completions from ${cliLiteral(configPath)}?`,
         default: false,
       });
 
       if (!confirmed) {
-        diagnostic('Uninstall cancelled.', 'CANCELLED');
+        diagnostic('Completion removal was cancelled.', 'OPERATION_CANCELLED');
         return;
       }
     }
@@ -256,11 +250,11 @@ export class CompletionCommand {
       if (result.success) {
 
       } else {
-        diagnostic(`✗ ${result.message}`, 'COMPLETION_UNINSTALL_FAILED');
+        diagnostic(result.message, 'COMPLETION_UNINSTALL_FAILED');
         setExitCode(1);
       }
     } catch (error) {
-      diagnostic(`✗ Failed to uninstall completion script: ${error instanceof Error ? error.message : String(error)}`, 'COMPLETION_UNINSTALL_FAILED');
+      diagnostic(`Cannot uninstall the completion script (${cliLiteral(error instanceof Error ? error.message : String(error))}).`, 'COMPLETION_UNINSTALL_FAILED');
       setExitCode(1);
     }
   }
@@ -281,7 +275,7 @@ export class CompletionCommand {
         case 'changes': {
           const changeIds = await this.completionProvider.getChangeIds();
           for (const id of changeIds) {
-            add(`${id}\tactive change`);
+            add(`${id}\tactive Change`);
           }
           break;
         }
@@ -295,19 +289,19 @@ export class CompletionCommand {
         case 'archive-changes': {
           const changesDir = path.join(process.cwd(), XIRANG_DIR_NAME, 'changes');
           for (const [id, state] of await listArchiveChoices(changesDir)) {
-            if (id !== 'archive') add(`${id}\t${state} change`);
+            if (id !== 'archive') add(`${id}\t${state} Change`);
           }
           break;
         }
         case 'archived-changes': {
           const archivedIds = await listDatedArchiveChoices(path.join(process.cwd(), XIRANG_DIR_NAME, 'changes', 'archive'));
           for (const id of archivedIds) {
-            add(`${id}\tarchived change`);
+            add(`${id}\tarchived Change`);
           }
           break;
         }
         default:
-          if (isJsonOutput()) diagnostic('Unsupported completion type.', 'INVALID_ARGUMENT');
+          if (isJsonOutput()) diagnostic(`Unsupported completion type ${cliLiteral(options.type)}; expected \`changes\`, \`contracts\`, \`archive-changes\` or \`archived-changes\`.`, 'ARGUMENT_INVALID');
           setExitCode(1);
           return;
       }

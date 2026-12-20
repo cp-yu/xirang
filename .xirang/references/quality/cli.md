@@ -16,19 +16,19 @@ xirang quality opt <change> --assignment <id>
 xirang quality opt <change> --not-performed --reason <text>
 ```
 
-Record or verify the implementation baseline. A legacy Change without identity can initialize only when its Exchange has no unowned local material. Use --exchange-root when the worktree isolation record has not yet been written. --base must be an ancestor of HEAD.
-Import opinion.json by assignment ID from the implementation checkout. The reviewed checkout must still be at the assigned commit.
-Import the Opt delivery from its assigned start through implementation HEAD, or record why Opt did not run.
+Record or check the implementation baseline. A Change without an identity can initialize only if its Agent Exchange has no unowned local files. Use `--exchange-root` when the worktree isolation record does not yet exist. The `--base` commit must be an ancestor of `HEAD`.
+Import `opinion.json` by assignment number from the implementation checkout. The reviewed checkout must still be at the assigned commit.
+Import the Optimization delivery through implementation `HEAD`, or record why Optimization did not run.
 Show the baseline and created, delivered and imported assignments. Local delivery does not imply import.
-Exit 0: success. Exit 1: operation or association failure. Exit 2: INVALID_INPUT. Use --json for a single result including diagnostics on stdout.
+Exit `0`: success. Exit `1`: operation or association failure. Exit `2`: `INPUT_INVALID`. Use `--json` for a single result including diagnostics on standard output.
 
 `quality status` reports `baseline.status`, imported Review and Opt facts, and `assignments`. Match `outstanding` IDs to those assignments; `delivered` means the file has arrived, while `imported` means it is in the formal history. `workspace review-check` and `workspace opt-check` identify the operation as `created`, `opened` or `resumed` and return `paths.context` and `paths.delivery`.
 
 ## Review assignments
 
-Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from the original project root or a project checkout root.
-Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.
-For full/group, goals are improvement goal names from proposal.md. Only early-partial uses an independent clean detached checkout and completed implementation goal IDs from tasks.md. The references field lists imported assignment IDs. Evidence paths are relative to this Change’s Exchange or absolute within it; use full commit IDs.
+Specify the original project root directory as an absolute path. Create the assignment from its checkout with one JSON object on standard input. Read it by assignment number from the original project root directory or a project checkout.
+Assignment creation requires a recorded baseline and the assigned branch and commit. Only this Change’s `.quality.json` may be modified in the implementation checkout at the start.
+For `full` Review with `group` scope, give improvement goal names from `proposal.md`. Only `early-partial` Review uses an independent clean detached checkout and completed implementation goal IDs from `tasks.md`. The `references` field lists imported assignment numbers. Give evidence paths relative to this Change’s Agent Exchange or absolute paths within it, and use full commit IDs.
 Examples (one per invocation):
 {"reviewKind":"full","scope":"change"}
 {"reviewKind":"full","scope":"group","goals":["Reliable imports"]}
@@ -41,9 +41,9 @@ Examples (one per invocation):
 
 ## Opt assignments
 
-Use the absolute original project root. Assign from the actual checkout with one JSON object on stdin. Read by id from the original project root or a project checkout root.
-Requires a recorded baseline and the assigned branch and HEAD. Only this Change’s .quality.json may be dirty in the implementation checkout at start.
-Opt starts at implementation HEAD. --resume rechecks an undelivered assignment and reports current HEAD and uncommitted paths separately.
+Specify the original project root directory as an absolute path. Create the assignment from its checkout with one JSON object on standard input. Read it by assignment number from the original project root directory or a project checkout.
+Assignment creation requires a recorded baseline and the assigned branch and commit. Only this Change’s `.quality.json` may be modified in the implementation checkout at the start.
+Optimization starts at implementation `HEAD`. Use `--resume` to recheck an undelivered assignment and see the current `HEAD` and uncommitted paths separately.
 Examples (one per invocation):
 {"readOnly":false}
 {"readOnly":true}

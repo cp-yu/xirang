@@ -10,7 +10,7 @@ const bytes = value => Buffer.byteLength(value);
 const unit = (entity, identity, rest) => `---\nentity: ${entity}\nidentity: ${identity}\n${rest}\n---\n`;
 async function fixture(legacy) {
   await rm(path.join(root, '.xirang'), { recursive: true, force: true });
-  for (const partition of ['metamodel', 'elements', 'relationships', 'views']) await mkdir(path.join(root, '.xirang/model', partition), { recursive: true });
+  for (const partition of ['metamodel', 'elements', 'relationships']) await mkdir(path.join(root, '.xirang/model', partition), { recursive: true });
   await writeFile(path.join(root, '.xirang/model/metamodel/project.md'), unit('element-kind', 'project', 'contract: optional\nroot: true'));
   await writeFile(path.join(root, '.xirang/model/elements/root.md'), unit('element-declaration', 'root', 'kind: project\nparent: null\ntitle: Root\ndefinition: A measured project root.') + (legacy ? '' : '## Contract\n\n### Section: Intent\n\nRoot SHALL preserve the intent.\n'));
   const change = path.join(root, '.xirang/changes/sample');

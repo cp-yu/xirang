@@ -9,7 +9,7 @@ compilationRole: Semantic Delta compiled against the current Semantic Model.
 content:
   includes:
     - Complete target-state Semantic Delta entries across elements, metamodel,
-      relationships, and views.
+      and relationships.
   excludes:
     - Motivation, implementation decisions, rationale, task planning, change-log
       narration, and Agent reasoning.
@@ -23,21 +23,20 @@ validation:
 
 Follow the output of `xirang hooks --read semantic-delta.before`.
 
-Create or reconcile the Change's Semantic Delta across `elements/`, `metamodel/`, `relationships/`, and `views/`.
+Create or reconcile the Change's Semantic Delta across `elements/`, `metamodel/`, and `relationships/`.
 
-Treat the returned template as a per-unit shape reference, not one file to copy. If no Semantic Delta is required, create only `.delta-noop`; otherwise remove a stale marker. The marker carries no semantics and MUST NOT be applied to the Formal model. Archive retains it unchanged with the Change.
+Treat the returned template as a per-unit shape reference, not one file to copy. If no Semantic Delta is required, create only `.delta-noop`; otherwise remove a stale marker. The marker carries no semantics and MUST NOT be applied to the Semantic Model. Archive retains it unchanged with the Change.
 
 Author units by self-declared entity type:
 - Frontmatter declares `entity`; the partition does not determine entity type.
 - element-declaration: identity, kind, parent, title, definition
 - element-kind: identity, contract; optional root, parents, children
 - relationship-kind: identity; optional sourceKinds, targetKinds
-- authored-view: identity, include; optional exclude, of, title, autoLayout
 - Every identity uses `[A-Za-z0-9._-]+`, never a path separator, and must not encode parent hierarchy.
 - Default filenames are organizational conventions only; unchanged partitions stay empty.
 
 Apply Delta semantics per entry:
-- Declaration, Kind, and View entries add `operation: ADDED|MODIFIED|REMOVED`; ADDED and MODIFIED carry complete target content, while REMOVED carries only identity.
+- Declaration and Kind entries add `operation: ADDED|MODIFIED|REMOVED`; ADDED and MODIFIED carry complete target content, while REMOVED carries only identity.
 - Element Contract target content is `## Contract`; Delta Section entries factor operation into `## ADDED Sections`, `## MODIFIED Sections`, and `## REMOVED Sections` sections.
 - ADDED and MODIFIED Sections contain the complete target Section with a canonical `### Section:` header and a free body; REMOVED names only the Section.
 - Express a rename as a REMOVED Section with the old title and an ADDED Section with the new title and complete target content.
@@ -46,7 +45,6 @@ Apply Delta semantics per entry:
 Follow partition-specific rules:
 - `elements/` units combine one Element Declaration entry with zero or more Section entries. A Section identity is `<element identity>#<title>` globally and only `<title>` within its unit; complete concept identity and scope prose belongs only in `definition`.
 - `metamodel/` units contain one Element Kind or Relationship Kind entry.
-- `views/` units contain one Authored View entry.
 - `relationships/` YAML contains `{operation, source, kind, target}` entries, has no description field, and does not support `MODIFIED` because the three identity fields are its complete content.
 
 A Delta includes only changed Sections; CLI checks the complete Expected Contract.
@@ -83,19 +81,6 @@ contract: required
 ---
 
 <shared target-state semantics>
-```
-
-<!-- views/<view identity>.md -->
-```markdown
----
-operation: ADDED
-entity: authored-view
-identity: <view identity>
-include:
-  - <element identity>
-exclude:
-  - <element identity>
----
 ```
 
 <!-- relationships/<relationship kind identity>.yaml -->

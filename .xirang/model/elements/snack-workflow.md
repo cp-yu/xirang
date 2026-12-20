@@ -60,7 +60,7 @@ Snack SHALL 将 conversation context、working-tree diff、staged diff、HEAD di
 
 ### Section: Snack 定位当前架构上下文
 
-Snack SHALL 使用 Formal Semantic Model 的 Project Root、stable elements、abstraction/refinement hierarchy、Element Contracts 与 semantic relationships 定位 context。CodeGraph 或 `rg`/`read` 仅提供 current implementation evidence。
+Snack SHALL 使用 current Semantic Model 的 Project Root、stable elements、abstraction/refinement hierarchy、Element Contracts 与 semantic relationships 定位 context。CodeGraph 或 `rg`/`read` 仅提供 current implementation evidence。
 
 - **Mechanical evidence 不创建 semantic facts**
 
@@ -78,17 +78,17 @@ Snack SHALL 使用 Formal Semantic Model 的 Project Root、stable elements、ab
 
 Snack SHALL 运行 `xirang check --change "<name>" --preview` 校验整个 Change。依据实现证据与用户决定判断警告的实际影响。确需修正且属于本职责的问题按制品指导修复一轮、复检一次。保留已有任务及处置；超出职责的问题报告给责任方，不为消除警告生成或修改任务。
 
-无 ERROR 时对照实现证据和已授权意图审阅完整计划与最终生效差异，即使语义差异为空也核实实际改进。若出现依据不支持的操作，修正职责内相应制品，不编辑只读预览。汇总实际 Contract 与结构操作，说明最终校验结果、代码推导和未解决问题。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。
+无 error 时对照实现证据和已授权意图审阅完整计划与最终生效差异，即使语义差异为空也核实实际改进。若出现依据不支持的操作，修正职责内相应制品，不编辑只读预览。汇总实际 Contract 与结构操作，说明最终校验结果、代码推导和未解决问题。影响目标的决定未解决或校验仍有错误时，报告缺口，不把调和当作已经完成。
 
 ### Section: 仅对已授权结构 reconciliation 应用拆分指导
 
-Snack Workflow SHALL 仅当 conversation context、Formal Semantic Model 与 implementation evidence 共同证明本次已发生实现需要新增或重组 durable hierarchy 时消费 normalized `decomposition`。拆分指导 SHALL 帮助形成目标结构，SHALL NOT 将文件、symbol、import 或 call 变化直接提升为 Element 或 containment。
+Snack Workflow SHALL 仅当 conversation context、current Semantic Model 与 implementation evidence 共同证明本次已发生实现需要新增或重组 durable hierarchy 时消费 normalized `decomposition`。拆分指导 SHALL 帮助形成目标结构，SHALL NOT 将文件、symbol、import 或 call 变化直接提升为 Element 或 containment。
 
 - **已发生实现包含结构变化**
 
   - 授权证据明确要求新增 Element 或改变 hierarchy
   - Snack 使用配置的方法或调用配置的 skill 形成目标 sibling set
-  - 仍以 Formal Semantic Model 与用户意图确定 stable identity 和边界
+  - 仍以 current Semantic Model 与用户意图确定 stable identity 和边界
 
 - **实现移动但结构语义不变**
 
@@ -100,7 +100,7 @@ Snack Workflow SHALL 仅当 conversation context、Formal Semantic Model 与 imp
 
   - 方法或 skill 建议的结构超出已发生实现和用户授权
   - Snack 不写入该结构
-  - 标记需要用户确认而不借机重排 Formal 模型
+  - 标记需要用户确认而不借机重排 current Semantic Model
 
 - **custom skill 不可用**
 

@@ -1,7 +1,7 @@
 {
   "name": "xirang",
   "version": "0.3.1",
-  "description": "Human-intent programming framework with integrated Semantic Model and Element Contract browsing",
+  "description": "Human-intent programming framework with an integrated Semantic Model",
   "keywords": [
     "xirang",
     "semantic-model",
@@ -35,7 +35,6 @@
     "bin",
     "definitions",
     "guidance",
-    "likec4",
     "scripts/postinstall.js",
     "!dist/**/*.test.js",
     "!dist/**/__tests__",
@@ -44,18 +43,11 @@
   "scripts": {
     "lint": "eslint src/",
     "build": "node build.js",
-    "likec4:install": "pnpm --dir likec4 install --frozen-lockfile",
-    "likec4:build": "pnpm --dir likec4 build",
-    "likec4:test": "pnpm --dir likec4 test",
-    "likec4:typecheck": "pnpm --dir likec4 typecheck",
-    "test:likec4": "pnpm likec4:build && vitest run test/core/likec4 test/core/view.test.ts test/integration/arch-command.test.ts",
     "dev": "tsc --watch",
     "dev:cli": "pnpm build && node bin/xirang.js",
     "test": "node scripts/run-tests.mjs all",
     "test:group": "node scripts/run-tests.mjs group",
     "test:nvim": "node scripts/run-tests.mjs nvim",
-    "test:e2e": "playwright test",
-    "test:e2e:install": "playwright install chromium",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
@@ -75,11 +67,9 @@
   "devDependencies": {
     "@changesets/changelog-github": "^0.5.2",
     "@changesets/cli": "^2.27.7",
-    "@playwright/test": "1.60.0",
     "@vitest/ui": "^3.2.4",
     "eslint": "^9.39.2",
     "fast-check": "^4.6.0",
-    "likec4": "1.59.0",
     "typescript-eslint": "^8.50.1",
     "vitest": "^3.2.4"
   },

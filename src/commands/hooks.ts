@@ -9,21 +9,21 @@ function reportProblems(problems: readonly Parameters<typeof extensionDiagnostic
 }
 
 export function registerHooksCommand(program: Command) {
-  program.command('extensions').description('Inspect extensions').command('check [extension]')
-    .description('Check a built-in extension by name, a project extension by directory, or all enabled extensions')
-    .option('--json', 'Output structured check results')
+  program.command('extensions').description('Inspect extensions.').command('check [extension]')
+    .description('Check a built-in extension by name, a project extension by directory, or all enabled extensions.')
+    .option('--json', 'Output as JSON.')
     .action(async (extension: string | undefined, { json }: { json?: boolean }) => {
       const config = extension === undefined ? undefined : { extensions: [extension] };
       const { problems, checked, valid } = await checkExtensions(process.cwd(), config);
       reportProblems(problems);
       if (valid && !checked.length) {
-        reportDiagnostic({ code: 'NO_EXTENSIONS_ENABLED', level: 'info', message: 'No extensions are enabled.', scope: { kind: 'config-field', ref: 'extensions' } });
+        reportDiagnostic({ code: 'EXTENSION_NONE_ENABLED', level: 'info', message: 'No extensions are enabled.', scope: { kind: 'config-field', ref: 'extensions' } });
       }
       if (json) resultData({ valid, checked });
       if (!valid) setExitCode(1);
     });
-  program.command('hooks').description('List hook points and effective guidance sources')
-    .option('--read <point>', 'Read guidance for this point').option('--json', 'Output structured hook data')
+  program.command('hooks').description('List hook points and effective guidance sources.')
+    .option('--read <point>', 'Read guidance for this hook point.').option('--json', 'Output as JSON.')
     .action(async ({ read, json }: { read?: string; json?: boolean }) => {
       if (read !== undefined) {
         try {

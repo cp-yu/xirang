@@ -8,7 +8,7 @@ function normalized(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalized);
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
-    ['parents', 'children', 'sourceKinds', 'targetKinds', 'include', 'exclude'].includes(key) && Array.isArray(item)
+    ['parents', 'children', 'sourceKinds', 'targetKinds'].includes(key) && Array.isArray(item)
       ? [...item].sort(compareUtf8Bytes) : normalized(item),
   ]));
 }
@@ -17,7 +17,7 @@ type Index = Map<string, unknown>;
 type Fields = Record<string, unknown>;
 
 const ENTITY_OF_PREFIX = {
-  element: 'element-declaration', 'element-kind': 'element-kind', 'relationship-kind': 'relationship-kind', view: 'authored-view',
+  element: 'element-declaration', 'element-kind': 'element-kind', 'relationship-kind': 'relationship-kind',
 } as const satisfies Record<string, EntityType>;
 type ObjectPrefix = keyof typeof ENTITY_OF_PREFIX;
 const OBJECT_PREFIXES = Object.keys(ENTITY_OF_PREFIX) as ObjectPrefix[];
@@ -31,7 +31,6 @@ function indexModel(model: SemanticModel | null): Index {
   for (const item of model.elements) index.set(`element:${item.declaration.identity}`, normalized(item));
   for (const item of model.elementKinds) index.set(`element-kind:${item.identity}`, normalized(item));
   for (const item of model.relationshipKinds) index.set(`relationship-kind:${item.identity}`, normalized(item));
-  for (const item of model.views) index.set(`view:${item.identity}`, normalized(item));
   for (const item of model.relationships) index.set(`${RELATIONSHIP}${relationshipIdentity(item)}`, normalized(item));
   return index;
 }

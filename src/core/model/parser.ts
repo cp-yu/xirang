@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { diagnosticKey, yamlValue } from '../yaml-diagnostic.js';
 import { attachModelRepair, undecodableModelRepair } from './repair.js';
 import { ArtifactError, invalidUtf8Line } from '../artifact-repair.js';
@@ -9,8 +10,6 @@ import { extractContractSection, isMarkdownBlank, trimMarkdownEdges, type Sectio
 import { normalizeLineEndings, readYamlDocument, splitFrontmatter, type YamlWarningSink } from './frontmatter.js';
 import { createModelIndex, type IndexedEntity, type IndexedRelationship, type ModelIndex, type SourceModule } from './index-map.js';
 import { isIgnoredDeltaFile } from './paths.js';
-import { validateNodePresentation } from './node-presentation.js';
-import { validateRelationshipPresentation } from './relationship-presentation.js';
 import {
   DEFAULT_PARTITION,
   readDeltaOperation,
@@ -24,16 +23,13 @@ import {
   emptySemanticModel,
   relationshipIdentity,
   relationshipLabel,
-  type AuthoredView,
   type ElementKind,
   type EntityType,
   type ModelDiagnostic,
   type ModelElement,
-  type NodePresentation,
   type Partition,
   type Relationship,
   type RelationshipKind,
-  type RelationshipPresentation,
   type Section,
   type SemanticModel,
 } from './types.js';
@@ -57,51 +53,7 @@ export function normalizeProse(body: string): string {
 }
 
 function error(code: string, file: string, message: string, identity?: string): ModelDiagnostic {
-  return { level: 'ERROR', code, path: file, message, ...(identity ? { identity } : {}) };
-}
-
-function parseNodePresentation(
-  raw: unknown,
-  file: string,
-  identity: string,
-  diagnostics: ModelDiagnostic[],
-): NodePresentation | undefined {
-  const validation = validateNodePresentation(raw);
-  if (validation.absent) return undefined;
-  if (validation.notMapping) {
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation must be a mapping`, identity), 'nodePresentation'));
-    return undefined;
-  }
-  if (validation.unknownFields.length > 0) {
-    const fields = validation.unknownFields.map(key => diagnosticKey(raw, key));
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation contains unknown fields: ${[...fields].sort().join(', ')}`, identity), 'nodePresentation', fields[0]));
-  }
-  for (const invalid of validation.invalidValues) {
-    diagnostics.push(atSource(error('INVALID_NODE_PRESENTATION', file, `Element kind ${identityLabel(identity)} nodePresentation.${invalid.field} has an invalid value`, identity), 'nodePresentation', invalid.field));
-  }
-  return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
-}
-
-function parseRelationshipPresentation(
-  raw: unknown,
-  file: string,
-  identity: string,
-  diagnostics: ModelDiagnostic[],
-): RelationshipPresentation | undefined {
-  const validation = validateRelationshipPresentation(raw);
-  if (validation.absent) return undefined;
-  if (validation.notMapping) {
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation must be a mapping`, identity), 'presentation'));
-    return undefined;
-  }
-  if (validation.unknownFields.length > 0) {
-    const fields = validation.unknownFields.map(key => diagnosticKey(raw, key));
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation contains unknown fields: ${[...fields].sort().join(', ')}`, identity), 'presentation', fields[0]));
-  }
-  for (const invalid of validation.invalidValues) {
-    diagnostics.push(atSource(error('INVALID_RELATIONSHIP_PRESENTATION', file, `Relationship kind ${identityLabel(identity)} presentation.${invalid.field} has an invalid value`, identity), 'presentation', invalid.field));
-  }
-  return Object.keys(validation.presentation).length > 0 ? validation.presentation : undefined;
+  return { level: 'error', code, path: file, message, ...(identity ? { identity } : {}) };
 }
 
 function text(value: unknown): string | undefined {
@@ -126,11 +78,11 @@ function identityList(value: unknown, field: string, diagnostics: ModelDiagnosti
 function kindConstraint(value: unknown, field: string, file: string, identity: string, diagnostics: ModelDiagnostic[]): string[] | undefined {
   if (value === undefined) return undefined;
   return identityList(value, field, diagnostics,
-    error('INVALID_KIND_CONSTRAINT', file, `Kind ${identityLabel(identity)} ${field} must be a list of identities`, identity));
+    error('KIND_CONSTRAINT_INVALID', file, `Kind ${identityLabel(identity)} field ${cliLiteral(field)} must be a list of identities.`, identity));
 }
 
 export function malformedSectionHeader(file: string, identity: string, line: number): ModelDiagnostic {
-  return { ...error('MALFORMED_SECTION_HEADER', file, `Malformed Section header at line ${line}; use ### Section: <name>`, identity), line };
+  return { ...error('SECTION_HEADER_MALFORMED', file, `Malformed Section header at line ${line}.`, identity), line, suggestion: 'Use the heading format `### Section: <name>`.' };
 }
 
 interface ContractSource {
@@ -160,8 +112,9 @@ export function parseContract(body: string, source?: ContractSource): ParsedCont
     for (const [part, start] of offset) {
       const at = part.split('\n').findIndex(line => !isMarkdownBlank(line));
       if (at < 0) continue;
-      source.diagnostics.push({ ...error('UNSUPPORTED_CONTRACT_CONTENT', source.file,
-        'Place Contract content inside a ### Section: block under ## Contract.', source.identity),
+      source.diagnostics.push({ ...error('ELEMENT_CONTRACT_CONTENT_UNSUPPORTED', source.file,
+        'Content appears outside a Section in the Element Contract.', source.identity),
+        suggestion: 'Place the content under a `### Section: <name>` heading within `## Contract`.',
         line: source.bodyStartLine + start + at });
       break;
     }
@@ -188,7 +141,6 @@ export interface UnitParseOutcome {
   hasContract?: boolean;
   elementKind?: ElementKind;
   relationshipKind?: RelationshipKind;
-  view?: AuthoredView;
   diagnostics: ModelDiagnostic[];
 }
 
@@ -196,11 +148,11 @@ export interface UnitParseOutcome {
 export function parseUnit(file: string, data: Record<string, unknown>, body: string, bodyStartLine = 1): UnitParseOutcome | ModelDiagnostic[] {
   const entity = readEntity(data);
   if (!entity) {
-    return [atSource(error('UNKNOWN_ENTITY', file, 'Unit does not declare a known entity type'), 'entity')];
+    return [atSource(error('UNIT_ENTITY_UNKNOWN', file, `The unit has an unknown \`entity\` type; expected ${ENTITY_TYPES.map(cliLiteral).join(', ')}.`), 'entity')];
   }
   const identity = text(data.identity);
   if (identity === undefined || identity === '') {
-    return [atSource(error('MISSING_IDENTITY', file, `${entity} unit has no identity`), 'identity')];
+    return [atSource(error('IDENTITY_MISSING', file, `Unit of type ${cliLiteral(entity)} has no identity.`), 'identity')];
   }
   const diagnostics: ModelDiagnostic[] = [];
 
@@ -209,27 +161,23 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
     const parent = text(data.parent);
     const title = text(data.title);
     if (!isIdentity(data.kind)) {
-      diagnostics.push(atSource(error('INVALID_ELEMENT_KIND', file, 'Element kind must be one Element Kind identity', identity), 'kind'));
+      diagnostics.push(atSource(error('ELEMENT_KIND_FIELD_INVALID', file, `Invalid Element \`kind\` field; expected an Element Kind identity.`, identity), 'kind'));
     }
     if (data.parent !== undefined && data.parent !== null && !isIdentity(parent)) {
-      diagnostics.push(atSource(error('INVALID_ELEMENT_PARENT', file, `Element ${identityLabel(identity)} parent must be an identity or null`, identity), 'parent'));
+      diagnostics.push(atSource(error('ELEMENT_PARENT_INVALID', file, `Element ${identityLabel(identity)} field \`parent\` must be an identity or \`null\`.`, identity), 'parent'));
     }
     if (data.title !== undefined && title === undefined) {
-      diagnostics.push(atSource(error('INVALID_ELEMENT_TITLE', file, `Element ${identityLabel(identity)} title must be a string`, identity), 'title'));
+      diagnostics.push(atSource(error('ELEMENT_TITLE_INVALID', file, `Element ${identityLabel(identity)} field \`title\` must be a string.`, identity), 'title'));
     }
     if (Object.hasOwn(data, 'summary')) {
-      diagnostics.push(atSource(error(
-        'LEGACY_ELEMENT_SUMMARY',
-        file,
-        'Legacy Element Declaration field "summary" is not supported; migrate it to "definition".',
-        identity,
-      ), 'summary'));
+      diagnostics.push(atSource({ ...error('ELEMENT_SUMMARY_RETIRED', file, 'Element Declaration field `summary` is retired.', identity),
+        suggestion: 'Use `definition` instead.' }, 'summary'));
     }
     if (definition === undefined || definition.trim() === '') {
       diagnostics.push(atSource(error(
-        'MISSING_ELEMENT_DEFINITION',
+        'ELEMENT_DEFINITION_MISSING',
         file,
-        `Element ${identityLabel(identity)} must declare a non-empty definition`,
+        `Element ${identityLabel(identity)} has no non-empty \`definition\` field.`,
         identity,
       ), 'definition'));
     }
@@ -256,14 +204,13 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
   if (entity === 'element-kind') {
     const contract = text(data.contract);
     if (contract !== 'required' && contract !== 'optional') {
-      diagnostics.push(atSource(error('MISSING_CONTRACT', file, `Element kind ${identityLabel(identity)} has no explicit contract`, identity), 'contract'));
+      diagnostics.push(atSource(error('ELEMENT_KIND_CONTRACT_MISSING', file, `Element Kind ${identityLabel(identity)} requires a \`contract\` value of \`required\` or \`optional\`.`, identity), 'contract'));
     }
     if (data.root !== undefined && typeof data.root !== 'boolean') {
-      diagnostics.push(atSource(error('INVALID_KIND_ROOT', file, `Element kind ${identityLabel(identity)} root must be a boolean`, identity), 'root'));
+      diagnostics.push(atSource(error('ELEMENT_KIND_ROOT_INVALID', file, `Element Kind ${identityLabel(identity)} requires a \`root\` value of \`true\` or \`false\`.`, identity), 'root'));
     }
     const parents = kindConstraint(data.parents, 'parents', file, identity, diagnostics);
     const children = kindConstraint(data.children, 'children', file, identity, diagnostics);
-    const nodePresentation = parseNodePresentation(data.nodePresentation, file, identity, diagnostics);
     return {
       entity,
       identity,
@@ -273,60 +220,22 @@ export function parseUnit(file: string, data: Record<string, unknown>, body: str
         ...(typeof data.root === 'boolean' ? { root: data.root } : {}),
         ...(parents ? { parents } : {}),
         ...(children ? { children } : {}),
-        ...(nodePresentation === undefined ? {} : { nodePresentation }),
         body: normalizeProse(body),
       },
       diagnostics,
     };
   }
 
-  if (entity === 'relationship-kind') {
-    const sourceKinds = kindConstraint(data.sourceKinds, 'sourceKinds', file, identity, diagnostics);
-    const targetKinds = kindConstraint(data.targetKinds, 'targetKinds', file, identity, diagnostics);
-    const presentation = parseRelationshipPresentation(data.presentation, file, identity, diagnostics);
-    return {
-      entity,
-      identity,
-      relationshipKind: {
-        identity,
-        ...(sourceKinds ? { sourceKinds } : {}),
-        ...(targetKinds ? { targetKinds } : {}),
-        ...(presentation === undefined ? {} : { presentation }),
-        body: normalizeProse(body),
-      },
-      diagnostics,
-    };
-  }
-
-  if (normalizeProse(body) !== '') {
-    diagnostics.push(error('VIEW_BODY_UNSUPPORTED', file, `Authored view ${identityLabel(identity)} must not carry a body`, identity));
-  }
-  const include = data.include === '*' ? '*' : identityList(data.include, 'include', diagnostics,
-    error('INVALID_VIEW_INCLUDE', file, `Authored view ${identityLabel(identity)} has no valid include`, identity));
-  const exclude = data.exclude === undefined ? undefined : identityList(data.exclude, 'exclude', diagnostics,
-    error('INVALID_VIEW_EXCLUDE', file, `Authored view ${identityLabel(identity)} exclude must be a list of identities`, identity));
-  const of = text(data.of);
-  const title = text(data.title);
-  const autoLayout = text(data.autoLayout);
-  if (data.of !== undefined && !isIdentity(of)) {
-    diagnostics.push(atSource(error('INVALID_VIEW_OF', file, `Authored view ${identityLabel(identity)} of must be one Element identity`, identity), 'of'));
-  }
-  if (data.title !== undefined && title === undefined) {
-    diagnostics.push(atSource(error('INVALID_VIEW_TITLE', file, `Authored view ${identityLabel(identity)} title must be a string`, identity), 'title'));
-  }
-  if (data.autoLayout !== undefined && autoLayout === undefined) {
-    diagnostics.push(atSource(error('INVALID_VIEW_AUTO_LAYOUT', file, `Authored view ${identityLabel(identity)} autoLayout must be a string`, identity), 'autoLayout'));
-  }
+  const sourceKinds = kindConstraint(data.sourceKinds, 'sourceKinds', file, identity, diagnostics);
+  const targetKinds = kindConstraint(data.targetKinds, 'targetKinds', file, identity, diagnostics);
   return {
     entity,
     identity,
-    view: {
+    relationshipKind: {
       identity,
-      include: include ?? [],
-      ...(exclude !== undefined && exclude.length > 0 ? { exclude } : {}),
-      ...(of !== undefined ? { of } : {}),
-      ...(title !== undefined ? { title } : {}),
-      ...(autoLayout !== undefined ? { autoLayout } : {}),
+      ...(sourceKinds ? { sourceKinds } : {}),
+      ...(targetKinds ? { targetKinds } : {}),
+      body: normalizeProse(body),
     },
     diagnostics,
   };
@@ -358,29 +267,29 @@ export function parseRelationshipContainer(file: string, content: string, onWarn
     const position = (cause as { pos?: [number, number] }).pos?.[0];
     const line = position === undefined ? undefined : counter.linePos(position).line;
     return { recognized: false, entries: [], diagnostics: [{
-      ...error('MALFORMED_UNIT', file, (cause as Error).message), ...(line ? { line } : {}),
+      ...error('UNIT_MALFORMED', file, (cause as Error).message), ...(line ? { line } : {}),
       ...(position === undefined ? {} : { [DIAGNOSTIC_SOURCE_OFFSET]: position }),
     }] };
   }
   if (document === null || typeof document !== 'object' || Array.isArray(document)) {
-    return { recognized: false, entries: [], diagnostics: [error('MALFORMED_UNIT', file, 'Relationship container must be a mapping')] };
+    return { recognized: false, entries: [], diagnostics: [error('UNIT_MALFORMED', file, 'The Relationship container must be a mapping.')] };
   }
   const items = (document as Record<string, unknown>).relationships;
   if (!Array.isArray(items)) {
-    return { recognized: Object.hasOwn(document, 'relationships'), entries: [], diagnostics: [atSource(error('MALFORMED_UNIT', file, 'Container has no relationships list'), 'relationships')] };
+    return { recognized: Object.hasOwn(document, 'relationships'), entries: [], diagnostics: [atSource(error('UNIT_MALFORMED', file, 'The container has no `relationships` list.'), 'relationships')] };
   }
   const entries: RelationshipItem[] = [];
   const diagnostics: ModelDiagnostic[] = [];
   for (const key of Object.keys(document)) {
     if (key === 'relationships') continue;
     const field = diagnosticKey(document, key);
-    diagnostics.push(atSource(error('UNSUPPORTED_RELATIONSHIP_CONTAINER_FIELD', file,
+    diagnostics.push(atSource(error('RELATIONSHIP_CONTAINER_FIELD_UNSUPPORTED', file,
       `Relationship container does not support top-level field ${JSON.stringify(field)}`), field));
   }
   for (const [index, item] of items.entries()) {
     const line = lines[index];
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      diagnostics.push(atSource({ ...error('MALFORMED_UNIT', file, `relationships[${index}] must be a mapping`), line }, 'relationships', index));
+      diagnostics.push(atSource({ ...error('UNIT_MALFORMED', file, `Entry ${cliLiteral(`relationships[${index}]`)} must be a mapping.`), line }, 'relationships', index));
       continue;
     }
     entries.push({ entry: item as Record<string, unknown>, index, line });
@@ -397,19 +306,19 @@ export function readRelationship(file: string, { entry, index, line }: Relations
   if (!source || !kind || !target) {
     const missing = ['source', 'kind', 'target'].filter(field => !text(entry[field]));
     const names = missing.map(field => `relationships[${index}].${field}`);
-    return atSource({ ...error('MALFORMED_UNIT', file, `Expected a non-empty identity at ${names.join(', ')}`), line },
+    return atSource({ ...error('UNIT_MALFORMED', file, `Expected a non-empty identity at ${names.map(cliLiteral).join(', ')}.`), line },
       'relationships', index, missing.find(field => Object.hasOwn(entry, field)) ?? missing[0]);
   }
   const unsupported = Object.keys(entry).filter(key => !RELATIONSHIP_FIELDS.has(key)).map(key => diagnosticKey(entry, key));
   if (unsupported.length > 0) {
-    return atSource({ ...error('UNSUPPORTED_RELATIONSHIP_FIELD', file,
+    return atSource({ ...error('RELATIONSHIP_FIELD_UNSUPPORTED', file,
       `A relationship identity is its entire content; unsupported fields in relationships[${index}]: ${unsupported.sort().join(', ')}`), line },
       'relationships', index, unsupported[0]);
   }
   const relationship = { source, kind, target };
   for (const [field, identity] of Object.entries(relationship)) {
     if (!isIdentity(identity)) {
-      return atSource({ ...error('INVALID_IDENTITY', file, `Invalid relationships[${index}].${field} identity`), entity: 'relationship', line },
+      return atSource({ ...error('IDENTITY_INVALID', file, `Invalid identity at ${cliLiteral(`relationships[${index}].${field}`)}.`), entity: 'relationship', line },
         'relationships', index, field);
     }
   }
@@ -441,7 +350,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
     const key = `${entity}\u0000${identity}`;
     const first = identityPaths.get(key);
     if (first === undefined) identityPaths.set(key, file);
-    else diagnostics.push({ ...error('DUPLICATE_FORMAL_IDENTITY', file, `Duplicate ${entity} ${entity === 'relationship' ? label : identityLabel(label)}, already declared in ${first}`, identity), entity });
+    else diagnostics.push({ ...error('IDENTITY_DUPLICATE', file, `Duplicate ${cliLiteral(entity)} ${entity === 'relationship' ? cliLiteral(label) : identityLabel(label)}; first declared in ${cliLiteral(first)}.`, identity), entity });
   };
 
   for (const [relativePath, content] of ordered) {
@@ -454,7 +363,7 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
       const outcome = split.ok ? parseUnit(relativePath, split.data, split.body, split.bodyStartLine)
         : [error(split.code, relativePath, split.message)];
       if (Array.isArray(outcome)) {
-        const omittedOwner = split.ok ? omittedUnitOwner(split.data, 'formal') : {};
+        const omittedOwner = split.ok ? omittedUnitOwner(split.data, 'current') : {};
         const contract = hasContractNotation(split, content);
         diagnostics.push(...outcome.map(item => ({ ...item, omittedOwner,
           ...(contract ? { entity: 'element-declaration' as const } : {}) })));
@@ -469,23 +378,22 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
       entities.push({ identity: outcome.identity, declared: outcome.entity, module });
       if (outcome.element) {
         model.elements.push(outcome.element);
-        if (outcome.hasContract || outcome.diagnostics.some(item => item.code === 'UNSUPPORTED_CONTRACT_CONTENT')) {
+        if (outcome.hasContract || outcome.diagnostics.some(item => item.code === 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED')) {
           contractElementIds.add(outcome.identity);
         }
       }
       if (outcome.elementKind) model.elementKinds.push(outcome.elementKind);
       if (outcome.relationshipKind) model.relationshipKinds.push(outcome.relationshipKind);
-      if (outcome.view) model.views.push(outcome.view);
       continue;
     }
 
     const container = parseRelationshipContainer(relativePath, content, onWarning);
     if (!container.recognized && extractContractSection(content).headerLine) {
-      diagnostics.push({ ...error('MALFORMED_FRONTMATTER', relativePath, 'Contract requires YAML frontmatter starting and ending with --- on its own line.'),
+      diagnostics.push({ ...error('UNIT_FRONTMATTER_MALFORMED', relativePath, 'Contract requires YAML frontmatter starting and ending with `---` on its own line.'),
         entity: 'element-declaration', omittedOwner: {} });
       continue;
     }
-    diagnostics.push(...container.diagnostics.map(item => item.code === 'MALFORMED_UNIT'
+    diagnostics.push(...container.diagnostics.map(item => item.code === 'UNIT_MALFORMED'
       ? { ...item, omittedOwner: { entity: container.recognized ? 'relationship' as const : undefined } } : item));
     for (const item of container.entries) {
       const relationship = readRelationship(relativePath, item);
@@ -510,29 +418,29 @@ export function parseSemanticModelFiles(files: Iterable<readonly [string, string
 
   const index = createModelIndex(entities, relationships);
   diagnostics.push(...index.organizationWarnings().map(item => ({
-    level: 'WARNING' as const, code: 'ENTITY_PARTITION_MISMATCH', path: item.path,
-    message: `${item.declared} ${identityLabel(item.identity)} is stored in ${item.partition} instead of ${DEFAULT_PARTITION[item.declared]}`,
+    level: 'warning' as const, code: 'UNIT_PARTITION_MISMATCH', path: item.path,
+    message: `Unit ${identityLabel(item.identity)} of type ${cliLiteral(item.declared)} is stored in ${cliLiteral(item.partition)} instead of ${cliLiteral(DEFAULT_PARTITION[item.declared])}.`,
     entity: item.declared, identity: item.identity,
   })));
   return { model, index, contractElementIds, diagnostics, sources };
 }
 
-/** Reads the four partitions below `root` into a path → bytes map. */
+/** Reads the three partitions below `root` into a path → bytes map. */
 export async function readModelTree(root: string, includeHiddenDeltaUnits = false, diagnostics?: ModelDiagnostic[]): Promise<Map<string, Buffer>> {
   const files = new Map<string, Buffer>();
   const reportDirectoryReadFailure = (relative: string, cause: unknown) => {
     if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return;
     if (!diagnostics) throw cause;
-    diagnostics.push({ ...error('UNREADABLE_SEMANTIC_DIRECTORY', relative,
-      `Could not inspect or list semantic directory; restore read access. ${(cause as Error).message}`), omittedOwner: {} });
+    diagnostics.push({ ...error('MODEL_DIRECTORY_UNREADABLE', relative,
+      `Cannot inspect or list the Semantic Model directory ${cliLiteral(relative)} (${cliLiteral((cause as Error).message)}).`), suggestion: 'Restore read access to the directory.', omittedOwner: {} });
   };
   const hasSemanticDirectory = async (directory: string, relative: string): Promise<boolean> => {
     const stat = await fs.lstat(directory).catch(cause => { reportDirectoryReadFailure(relative, cause); });
     if (!stat) return false;
     if (stat.isDirectory()) return true;
     const message = `${directory} must be a directory, not a file or symbolic link.`;
-    if (!diagnostics) throw new Error(`INVALID_SEMANTIC_DIRECTORY: ${message}`);
-    diagnostics.push({ ...error('INVALID_SEMANTIC_DIRECTORY', relative, message), omittedOwner: {} });
+    if (!diagnostics) throw new Error(`MODEL_DIRECTORY_INVALID: ${message}`);
+    diagnostics.push({ ...error('MODEL_DIRECTORY_INVALID', relative, message), omittedOwner: {} });
     return false;
   };
   const visit = async (directory: string, relative: string): Promise<void> => {
@@ -549,7 +457,7 @@ export async function readModelTree(root: string, includeHiddenDeltaUnits = fals
       const name = entry.name.toString();
       if (!entry.isDirectory() && !entry.isFile()) {
         if (!includeHiddenDeltaUnits) {
-          const item = error('UNSAFE_SEMANTIC_UNIT', `${relative}/${name}`, 'Formal source must be a regular file or directory, not a link or special file.');
+          const item = error('UNIT_PATH_UNSAFE', `${relative}/${name}`, 'Semantic Model source must be a regular file or directory, not a link or special file.');
           if (!diagnostics) throw new Error(`${item.code}: ${item.path}: ${item.message}`);
           diagnostics.push({ ...item, omittedOwner: {} });
         }
@@ -558,8 +466,8 @@ export async function readModelTree(root: string, includeHiddenDeltaUnits = fals
       if (name.startsWith('.') && (!includeHiddenDeltaUnits || (entry.isFile() && isIgnoredDeltaFile(name)))) continue;
       if (Buffer.isBuffer(entry.name) && !entry.name.equals(Buffer.from(name))) {
         const message = `Invalid UTF-8 name (bytes: ${entry.name.toString('hex')}); rename the entry before retrying.`;
-        if (!diagnostics) throw new Error(`NON_UTF8_UNIT_PATH: ${directory}: ${message}`);
-        diagnostics.push({ ...error('NON_UTF8_UNIT_PATH', relative, message), omittedOwner: {} });
+        if (!diagnostics) throw new Error(`UNIT_PATH_ENCODING_INVALID: ${directory}: ${message}`);
+        diagnostics.push({ ...error('UNIT_PATH_ENCODING_INVALID', relative, message), omittedOwner: {} });
         continue;
       }
       const child = `${relative}/${name}`;
@@ -570,7 +478,7 @@ export async function readModelTree(root: string, includeHiddenDeltaUnits = fals
           files.set(child, await fs.readFile(location));
         } catch (cause) {
           if (!diagnostics) throw cause;
-          diagnostics.push({ ...error('UNREADABLE_SEMANTIC_UNIT', child, `Could not read semantic unit: ${(cause as Error).message}`), omittedOwner: {} });
+          diagnostics.push({ ...error('UNIT_UNREADABLE', child, `Cannot read Semantic Model unit ${cliLiteral(child)} (${cliLiteral((cause as Error).message)}).`), omittedOwner: {} });
         }
       }
     }
@@ -584,12 +492,12 @@ export async function readModelTree(root: string, includeHiddenDeltaUnits = fals
 }
 
 export function isUnreadableUnit(item: ModelDiagnostic): boolean {
-  return ['INVALID_SEMANTIC_DIRECTORY', 'UNREADABLE_SEMANTIC_DIRECTORY', 'NON_UTF8_UNIT_PATH',
-    'NON_UTF8_UNIT_CONTENT', 'UNREADABLE_SEMANTIC_UNIT', 'UNSAFE_SEMANTIC_UNIT'].includes(item.code);
+  return ['MODEL_DIRECTORY_INVALID', 'MODEL_DIRECTORY_UNREADABLE', 'UNIT_PATH_ENCODING_INVALID',
+    'UNIT_ENCODING_INVALID', 'UNIT_UNREADABLE', 'UNIT_PATH_UNSAFE'].includes(item.code);
 }
 
 /** Only a Delta whose decoded header says ADDED can introduce the addressed identity. */
-export function omittedUnitOwner(data: Record<string, unknown>, origin: 'formal' | 'delta'): NonNullable<ModelDiagnostic['omittedOwner']> {
+export function omittedUnitOwner(data: Record<string, unknown>, origin: 'current' | 'delta'): NonNullable<ModelDiagnostic['omittedOwner']> {
   return {
     entity: readEntity(data),
     ...(typeof data.identity === 'string' && IDENTITY_PATTERN.test(data.identity) ? { identity: data.identity } : {}),
@@ -598,10 +506,10 @@ export function omittedUnitOwner(data: Record<string, unknown>, origin: 'formal'
 }
 
 export function undecodableUnit(file: string, line: number): ModelDiagnostic {
-  return { ...error('NON_UTF8_UNIT_CONTENT', file, 'Semantic unit is not valid UTF-8; save it as UTF-8 before retrying.'), line };
+  return { ...error('UNIT_ENCODING_INVALID', file, 'The semantic unit is not valid UTF-8.'), line, suggestion: 'Save the unit as UTF-8 before retrying.' };
 }
 
-export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'formal' | 'delta' = 'formal', onWarning?: YamlWarningSink): Map<string, string> {
+export function decodeSemanticFiles(files: ReadonlyMap<string, Buffer>, diagnostics?: ModelDiagnostic[], origin: 'current' | 'delta' = 'current', onWarning?: YamlWarningSink): Map<string, string> {
   const decoded = new Map<string, string>();
   for (const [file, bytes] of files) {
     const invalid = invalidUtf8Line(bytes);

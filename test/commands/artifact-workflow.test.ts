@@ -1,4 +1,3 @@
-import { buildViewRuntimeSnapshot } from '../../src/core/view.js';
 import { isColorDisabled } from '../../src/commands/workflow/shared.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
@@ -187,15 +186,15 @@ describe('artifact-workflow CLI commands', () => {
       const invalid = JSON.parse(result.stdout);
       expect(invalid.diagnostics).toBeUndefined();
       expect(invalid.data).toMatchObject({ formation: { status: 'blocked' }, implementation: { status: 'invalid', goals: emptyCounts }, blockers: [
-        { code: 'missing-goal-verification', path: 'tasks.md', line: 3, owner: 'propose', repair: { templatePath: expect.any(String) } },
+        { code: 'GOAL_VERIFICATION_MISSING', path: 'tasks.md', line: 3, owner: 'propose', repair: { templatePath: expect.any(String) } },
       ] });
       const text = await runCLI(['status', '--change', 'goal-state'], { cwd: tempDir });
       expect(text.stderr).toBe('');
-      expect(text.stdout).toContain('missing-goal-verification');
+      expect(text.stdout).toContain('GOAL_VERIFICATION_MISSING');
     });
     it.each([
-      ['## Goals\n', 'missing-goals'],
-      ['## Tasks\n\n- [x] Legacy step\n', 'unsupported-task-format'],
+      ['## Goals\n', 'TASKS_GOALS_MISSING'],
+      ['## Tasks\n\n- [x] Legacy step\n', 'TASKS_FORMAT_UNSUPPORTED'],
     ])('reports the tasks.md gap when goal tracking cannot start: %j', async (content, diagnostic) => {
       const name = 'invalid-goal-tracking';
       const dir = await createTestChange(name, ['proposal', 'design', 'semantic-delta', 'tasks']);
@@ -227,7 +226,7 @@ describe('artifact-workflow CLI commands', () => {
           formation: { status: 'blocked', artifacts: expect.arrayContaining([expect.objectContaining({ id, status: 'ready' })]) },
           quality: { status: quality ? 'present' : 'skipped' },
           implementation: { status: 'complete' },
-          blockers: [{ code: 'MISSING_ARTIFACT', owner: 'propose' }],
+          blockers: [{ code: 'ARTIFACT_MISSING', owner: 'propose' }],
         });
       }
     });
@@ -255,7 +254,7 @@ change: ${name}
         expect(normal.exitCode).toBe(0);
         expect(JSON.parse(normal.stdout)).toMatchObject({
           data: { formation: { status: 'ready' }, quality: { status: 'unreadable' }, records: [{ filename: 'r.md' }], blockers: [] },
-          diagnostics: [{ code: 'MALFORMED_QUALITY_RECORD', affects: ['quality'], scope: { kind: 'change', ref: name, file: '.quality.json' } }],
+          diagnostics: [{ code: 'QUALITY_RECORD_MALFORMED', affects: ['quality'], scope: { kind: 'change', ref: name, file: '.quality.json' } }],
         });
         expect(reads.mock.calls.some(([file]) => file === recordPath)).toBe(true);
         reads.mockClear();
@@ -289,7 +288,7 @@ change: ${name}
           changeInstanceId: '22222222-2222-4222-8222-222222222222', projectRoot: tempDir, checkoutRoot: tempDir, baseline, commit,
           assignment: { reviewKind: 'follow-up', subject, basis: 'Review basis.' },
         }, opinion: { followUp: { subject, conclusion: 'Assessment body.', recommendation: 'Recommendation body.' } } }],
-        opt: { disposition: 'not_performed', reason: 'User declined optimization.' },
+        opt: { disposition: 'not-performed', reason: 'User declined optimization.' },
       }));
 
       const result = await status(name);
@@ -317,7 +316,7 @@ change: ${name}
         formation: { status: 'ready' }, implementation: { status: 'complete', goals: { total: 1, done: 1, pending: 0 } },
         quality: { status: 'unreadable' }, blockers: [],
       });
-      expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('UNSUPPORTED_QUALITY_VERSION');
+      expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('QUALITY_RECORD_VERSION_UNSUPPORTED');
       expect(await fs.readFile(file, 'utf8')).toBe(oldRecord);
     });
 
@@ -336,7 +335,7 @@ change: ${name}
       const expectedPath = path.relative(tempDir, unit).split(path.sep).join('/');
       expect(await semanticDelta()).toMatchObject({ status: 'done', partitions: [
         { partition: 'elements', files: 1 }, { partition: 'metamodel', files: 0 },
-        { partition: 'relationships', files: 0 }, { partition: 'views', files: 0 },
+        { partition: 'relationships', files: 0 },
       ] });
       expect(await semanticDelta()).not.toHaveProperty('outputs');
       expect(await semanticDelta('--details')).toMatchObject({ outputs: [expectedPath] });
@@ -478,7 +477,7 @@ change: ${name}
       const result = await runCLI(['status', '--change', 'nonexistent', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       const output = JSON.parse(result.stdout);
-      expect(output).toMatchObject({ success: false, diagnostics: [{ code: 'UNKNOWN_CHANGE' }] });
+      expect(output).toMatchObject({ success: false, diagnostics: [{ code: 'CHANGE_UNKNOWN' }] });
       expect(output).not.toHaveProperty('data');
       expect(output.diagnostics[0].message).toContain('existing-change');
     });
@@ -506,7 +505,7 @@ change: ${name}
       };
       await fs.writeFile(marker, '');
       const missing = await status();
-      expect(missing).toMatchObject({ formation: { status: 'blocked' }, blockers: [{ code: 'MISSING_ARTIFACT', path: 'tasks.md' }] });
+      expect(missing).toMatchObject({ formation: { status: 'blocked' }, blockers: [{ code: 'ARTIFACT_MISSING', path: 'tasks.md' }] });
       await fs.writeFile(metadata, 'schema: bootstrap\nformation: implementation-first\n');
       expect(await status()).toEqual(missing);
       await fs.writeFile(path.join(dir, 'tasks.md'), '## Goals: none');
@@ -516,7 +515,7 @@ change: ${name}
       await fs.writeFile(metadata, broken);
       expect(await status()).toEqual(ready);
       await fs.unlink(marker);
-      expect(await status()).toMatchObject({ formation: { status: 'blocked' }, blockers: [{ code: 'MISSING_ARTIFACT', message: expect.stringContaining('semantic-delta') }] });
+      expect(await status()).toMatchObject({ formation: { status: 'blocked' }, blockers: [{ code: 'ARTIFACT_MISSING', message: expect.stringContaining('semantic-delta') }] });
       expect(await fs.readFile(metadata)).toEqual(broken);
     });
 
@@ -528,7 +527,7 @@ change: ${name}
       expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'ready' }, workflow: 'semantic-model' });
       expect(JSON.parse(result.stdout).diagnostics[0]).toMatchObject({
         code: 'CONFIG_VALUE_INVALID', level: 'warning', scope: expect.objectContaining({ ref: 'schema' }),
-        message: expect.stringContaining('Unsupported schema. Available: semantic-model'),
+        message: 'Unsupported schema value `bootstrap` for configuration field `schema`; expected one of `semantic-model`.',
       });
       expect(result.stderr).not.toContain('bootstrap');
     });
@@ -539,7 +538,7 @@ change: ${name}
       const result = await runCLI(['status', '--change', 'directory-tasks', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout).data).toMatchObject({ formation: { status: 'blocked' }, implementation: { status: 'invalid' },
-        blockers: [{ code: 'UNREADABLE_TASKS', path: 'tasks.md', owner: 'propose' }],
+        blockers: [{ code: 'TASKS_UNREADABLE', path: 'tasks.md', owner: 'propose' }],
       });
     });
 
@@ -566,10 +565,10 @@ change: ${name}
       const target = path.join(tempDir, 'external');
       await fs.rename(managed, target);
       await fs.symlink(target, managed, process.platform === 'win32' ? 'junction' : 'dir');
-      await expect(loadWorkflowStatus(tempDir, 'linked', { quality: false, records: false })).rejects.toThrow('INVALID_CHANGE_DIRECTORY');
+      await expect(loadWorkflowStatus(tempDir, 'linked', { quality: false, records: false })).rejects.toThrow('CHANGE_DIRECTORY_INVALID');
     });
 
-    it('projects regular plans and omits linked content from both review and browser', async context => {
+    it('projects regular plans and omits linked content from review', async context => {
       if (process.platform === 'win32') return context.skip();
       await fs.cp(path.resolve('test/fixtures/tmp-init'), tempDir, { recursive: true });
       const changeDir = path.join(changesDir, 'c1');
@@ -580,8 +579,6 @@ change: ${name}
       const review = await runCLI(['show', 'c1', '--review', '--json'], { cwd: tempDir });
       expect(review.exitCode, review.stderr).toBe(0);
       expect(JSON.parse(review.stdout).data.plans.map((file: { path: string }) => file.path)).toEqual(['proposal.md', 'design.md']);
-      const plan = (await buildViewRuntimeSnapshot(tempDir)).changes.c1.changePlan;
-      expect(plan).toEqual({ 'proposal.md': expect.any(String), 'design.md': 'local design' });
     });
 
     // Creating file symlinks on Windows may require privileges not available to the runner.
@@ -600,7 +597,7 @@ change: ${name}
       expect(await status(name)).toMatchObject({
         formation: { status: 'blocked', artifacts: expect.arrayContaining([expect.objectContaining({ id: 'tasks', status: 'ready', outputs: [] })]) },
         implementation: { status: 'invalid', goals: emptyCounts },
-        blockers: [{ code: 'UNREADABLE_TASKS', path: 'tasks.md', owner: 'propose' }],
+        blockers: [{ code: 'TASKS_UNREADABLE', path: 'tasks.md', owner: 'propose' }],
       });
     });
 
@@ -617,7 +614,7 @@ change: ${name}
       expect(JSON.parse(result.stdout).data).toMatchObject({
         workflow: 'semantic-model', formation: { status: 'blocked', applyRequires: ['tasks'] },
         implementation: { status: 'not-started', goals: emptyCounts },
-        blockers: [expect.objectContaining({ code: 'MISSING_ARTIFACT', path: 'tasks.md' })],
+        blockers: [expect.objectContaining({ code: 'ARTIFACT_MISSING', path: 'tasks.md' })],
       });
     });
 
@@ -715,13 +712,13 @@ change: ${name}
     it('status command help shows description', async () => {
       const result = await runCLI(['status', '--help']);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('Display artifact completion status');
+      expect(result.stdout).toContain('Show the status of a Change’s artifacts and implementation goals');
     });
 
     it('new command help shows description', async () => {
       const result = await runCLI(['new', '--help']);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('Create new items');
+      expect(result.stdout).toContain('Create Changes');
     });
   });
 
@@ -729,7 +726,7 @@ change: ${name}
     it('does not register experimental', async () => {
       const result = await runCLI(['experimental'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
-      expect(getOutput(result)).toContain("unknown command 'experimental'");
+      expect(getOutput(result)).toContain("Unknown command `experimental`.");
     });
   });
 });

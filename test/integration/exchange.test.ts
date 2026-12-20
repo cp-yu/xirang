@@ -50,7 +50,7 @@ it('does not move an Exchange whose only formal receipt is in another worktree',
   await fs.writeFile(path.join(change(first, name), '.git-isolation.json'), '{');
   const archivedFirst = await abandon(name, first);
   expect(archivedFirst.exitCode, archivedFirst.stderr).toBe(0);
-  expect(archivedFirst.stdout).toContain('EXCHANGE_ROOT');
+  expect(archivedFirst.stdout).toContain('EXCHANGE_ROOT_UNRESOLVED');
   await git(first, 'add', '.xirang/changes/archive');
   await git(first, 'commit', '-qm', 'archive earlier Change');
 
@@ -180,9 +180,9 @@ it('keeps Exchange active through refused and failed deliveries and moves it wit
   const delivered = await run(root, 'archive', name, '--json', '--yes');
   expect(delivered.exitCode, delivered.stderr).toBe(0);
   expect(JSON.parse(delivered.stdout).diagnostics).toContainEqual(expect.objectContaining({
-    code: 'INCOMPLETE_GOALS', message: expect.stringContaining('R1'),
+    code: 'TASKS_GOALS_INCOMPLETE', message: expect.stringContaining('R1'),
   }));
-  expect(delivered.stdout).not.toContain('INVALID_TASKS');
+  expect(delivered.stdout).not.toContain('TASKS_INVALID');
   const receipt = JSON.parse(delivered.stdout).data;
   expect(receipt.mode).toBe('default');
   expect(await fs.readFile(path.join(exchange, 'archive', path.basename(receipt.archive), 'data'), 'utf8')).toBe('retained');
@@ -223,7 +223,7 @@ it('protects a previous Exchange when the archive could not locate its original 
   await fs.writeFile(path.join(change(root, name), '.git-isolation.json'), '{');
   const prior = await abandon(name);
   expect(prior.exitCode, prior.stderr).toBe(0);
-  expect(prior.stdout).toContain('EXCHANGE_ROOT');
+  expect(prior.stdout).toContain('EXCHANGE_ROOT_UNRESOLVED');
   expect(await fs.readFile(data, 'utf8')).toBe('first');
 
   const created = await newChange(root, name);

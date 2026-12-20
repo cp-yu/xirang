@@ -20,7 +20,7 @@ export class ArchFailure extends Error {
 }
 
 export function invalidArgument(option: string, message: string): ArchFailure {
-  return new ArchFailure([{ code: 'INVALID_ARGUMENT', message, scope: { kind: 'option', ref: option } }]);
+  return new ArchFailure([{ code: 'ARGUMENT_INVALID', message, scope: { kind: 'option', ref: option } }]);
 }
 
 /** Reports an ArchFailure and fails the invocation; any other error is left to the top level. */

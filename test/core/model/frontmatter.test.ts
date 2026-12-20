@@ -25,27 +25,27 @@ describe('splitFrontmatter', () => {
     expect(splitFrontmatter(`${unit}\t \nBody\n---\n`)).toEqual({ ok: true, data, body: 'Body\n---\n', bodyStartLine: 5 });
   });
 
-  it('reports MALFORMED_FRONTMATTER when the closing delimiter is missing', () => {
+  it('reports UNIT_FRONTMATTER_MALFORMED when the closing delimiter is missing', () => {
     const result = splitFrontmatter('---\nentity: element-kind\nidentity: domain\n');
-    expect(result).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+    expect(result).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
-  it('reports MALFORMED_FRONTMATTER when the opening delimiter is missing', () => {
-    expect(splitFrontmatter('entity: element-kind\n')).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+  it('reports UNIT_FRONTMATTER_MALFORMED when the opening delimiter is missing', () => {
+    expect(splitFrontmatter('entity: element-kind\n')).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
-  it('reports MALFORMED_FRONTMATTER for invalid YAML', () => {
-    expect(splitFrontmatter('---\na: [1, 2\n---\n')).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+  it('reports UNIT_FRONTMATTER_MALFORMED for invalid YAML', () => {
+    expect(splitFrontmatter('---\na: [1, 2\n---\n')).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
-  it('reports MALFORMED_FRONTMATTER when the document is not a mapping', () => {
-    expect(splitFrontmatter('---\n- one\n---\n')).toMatchObject({ ok: false, code: 'MALFORMED_FRONTMATTER' });
+  it('reports UNIT_FRONTMATTER_MALFORMED when the document is not a mapping', () => {
+    expect(splitFrontmatter('---\n- one\n---\n')).toMatchObject({ ok: false, code: 'UNIT_FRONTMATTER_MALFORMED' });
   });
 
   it('accepts an empty body', () => {
-    expect(splitFrontmatter('---\nentity: authored-view\n---\n')).toEqual({
+    expect(splitFrontmatter('---\nentity: element-declaration\n---\n')).toEqual({
       ok: true,
-      data: { entity: 'authored-view' },
+      data: { entity: 'element-declaration' },
       body: '',
       bodyStartLine: 4,
     });
@@ -56,18 +56,18 @@ describe('renderFrontmatter', () => {
   it('orders keys by entity type rather than object insertion order', () => {
     const rendered = renderFrontmatter('element-declaration', {
       definition: 'Reads source modules',
-      title: 'LikeC4 Reader',
+      title: 'Source Reader',
       parent: 'domain.architecture',
       kind: 'capability',
-      identity: 'cap.likec4-reader',
+      identity: 'cap.source-reader',
     });
     expect(rendered).toBe([
       '---',
       'entity: element-declaration',
-      'identity: cap.likec4-reader',
+      'identity: cap.source-reader',
       'kind: capability',
       'parent: domain.architecture',
-      'title: LikeC4 Reader',
+      'title: Source Reader',
       'definition: Reads source modules',
       '---',
       '',
@@ -104,64 +104,21 @@ describe('renderFrontmatter', () => {
       tab: 'a\tb',
     };
     for (const [, value] of Object.entries(values)) {
-      const rendered = renderFrontmatter('authored-view', { identity: 'v', title: value });
+      const rendered = renderFrontmatter('element-declaration', { identity: 'v', title: value });
       const parsed = parseYaml(rendered.slice(4, rendered.length - 4)) as Record<string, unknown>;
       expect(parsed.title).toBe(value);
     }
-    expect(renderFrontmatter('authored-view', { identity: 'v', title: '*' })).toContain('title: "*"\n');
+    expect(renderFrontmatter('element-declaration', { identity: 'v', title: '*' })).toContain('title: "*"\n');
   });
 
   it('is a pure function of its input', () => {
-    const values = { identity: 'v', include: ['b', 'a'], of: 'root' };
-    expect(renderFrontmatter('authored-view', values)).toBe(renderFrontmatter('authored-view', values));
+    const values = { identity: 'k', sourceKinds: ['b', 'a'] };
+    expect(renderFrontmatter('relationship-kind', values)).toBe(renderFrontmatter('relationship-kind', values));
   });
 
   it('round-trips through splitFrontmatter', () => {
-    const values = { identity: 'v', include: '*', title: 'A: title', autoLayout: 'TB' };
-    const result = splitFrontmatter(renderFrontmatter('authored-view', values));
-    expect(result).toEqual({ ok: true, data: { entity: 'authored-view', ...values }, body: '', bodyStartLine: 8 });
-  });
-
-  it('serializes nodePresentation deterministically', () => {
-    const rendered = renderFrontmatter('element-kind', {
-      identity: 'perspective',
-      contract: 'optional',
-      nodePresentation: { color: 'indigo', border: 'solid', shape: 'document' },
-    });
-    expect(rendered).toContain('nodePresentation:');
-    expect(rendered).toContain('  shape: document');
-    expect(rendered).toContain('  color: indigo');
-    expect(rendered).toContain('  border: solid');
-    const subfields = rendered.split('\n').filter(line => /^  (shape|color|border):/.test(line));
-    expect(subfields).toEqual(['  shape: document', '  color: indigo', '  border: solid']);
-    const reference = renderFrontmatter('element-kind', {
-      identity: 'perspective',
-      contract: 'optional',
-      nodePresentation: { shape: 'document', color: 'indigo', border: 'solid' },
-    });
-    expect(rendered).toBe(reference);
-  });
-
-  it('renders partial nodePresentation', () => {
-    const rendered = renderFrontmatter('element-kind', {
-      identity: 'perspective',
-      contract: 'optional',
-      nodePresentation: { shape: 'document' },
-    });
-    expect(rendered).toContain('nodePresentation:');
-    expect(rendered).toContain('  shape: document');
-    expect(rendered).not.toContain('color:');
-    expect(rendered).not.toContain('border:');
-  });
-
-  it('omits nodePresentation entirely when absent', () => {
-    const rendered = renderFrontmatter('element-kind', { identity: 'k', contract: 'optional' });
-    expect(rendered).not.toContain('nodePresentation');
-  });
-
-  it('round-trips nodePresentation through splitFrontmatter', () => {
-    const values = { identity: 'perspective', contract: 'optional', nodePresentation: { shape: 'document', color: 'indigo', border: 'solid' } };
-    const result = splitFrontmatter(renderFrontmatter('element-kind', values));
-    expect(result).toEqual({ ok: true, data: { entity: 'element-kind', ...values }, body: '', bodyStartLine: 10 });
+    const values = { identity: 'id', title: 'A: title', parent: null, kind: 'k' };
+    const result = splitFrontmatter(renderFrontmatter('element-declaration', values));
+    expect(result).toEqual({ ok: true, data: { entity: 'element-declaration', ...values }, body: '', bodyStartLine: 8 });
   });
 });

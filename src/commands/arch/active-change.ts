@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import path from 'node:path';
 import { XIRANG_DIR_NAME } from '../../core/config.js';
 import { getActiveChangeIds } from '../../utils/item-discovery.js';
@@ -14,14 +15,14 @@ export async function requireActiveChange(projectRoot: string, change: string): 
       const file = location
         ? path.relative(projectRoot, location).split(path.sep).join('/')
         : path.posix.join(XIRANG_DIR_NAME, 'changes');
-      return { code: 'CHANGE_DISCOVERY_FAILED', message: describeError(error), scope: { kind: 'directory', ref: file, file } };
+      return { code: 'CHANGE_DISCOVERY_FAILED', message: `Cannot discover active Changes at ${cliLiteral(file)} (${cliLiteral(describeError(error))}).`, scope: { kind: 'directory', ref: file, file } };
     }));
   }
   if (active.includes(change)) return;
   throw new ArchFailure([{
-    code: 'UNKNOWN_CHANGE',
-    message: `Unknown change '${change}'`,
-    suggestion: active.length > 0 ? `Active changes: ${active.join(', ')}` : 'This workspace has no active Change.',
+    code: 'CHANGE_UNKNOWN',
+    message: `Unknown active Change ${cliLiteral(change)}.`,
+    suggestion: active.length > 0 ? `Select an active Change: ${active.map(cliLiteral).join(', ')}.` : 'This workspace has no active Change.',
     scope: { kind: 'change', ref: change },
     candidates: active,
   }]);

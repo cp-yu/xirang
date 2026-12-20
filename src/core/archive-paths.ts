@@ -27,7 +27,7 @@ export async function statIfPresent(location: string) {
 export async function hasArchiveHistoryDirectory(directory: string): Promise<boolean> {
   const stat = await statIfPresent(directory);
   if (stat && !stat.isDirectory()) {
-    throw new CliError('INVALID_ARCHIVE_HISTORY_DIRECTORY', `INVALID_ARCHIVE_HISTORY_DIRECTORY: ${directory} must be a directory, not a file or symbolic link.`);
+    throw new CliError('ARCHIVE_DIRECTORY_INVALID', `ARCHIVE_DIRECTORY_INVALID: ${directory} must be a directory, not a file or symbolic link.`);
   }
   return stat !== undefined;
 }

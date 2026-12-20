@@ -31,12 +31,12 @@ definition: Propose Workflow 定义创建与修订 Change 的指导入口、语�
 
   - 用户明确要求更新 existing change
   - SHALL 原地更新，保留已有工作与处置，按实际需要调和
-  - SHALL 合并现有 artifacts、当前输入、Design Summary、formal model 与 implementation evidence 判断 readiness
+  - SHALL 合并现有 artifacts、当前输入、Design Summary、current Semantic Model 与 implementation evidence 判断 readiness
 
 - **Workflow stage 边界**
 
   - 生成 propose skill
-  - 声明 PROPOSE 只写目标 Change 制品，禁止修改 implementation 或正式模型
+  - 声明 PROPOSE 只写目标 Change 制品，禁止修改 implementation 或 current Semantic Model
   - 允许通过 CLI 维护共享决策记录，pending 可主动维护，accepted、excluded 及确认内容的实质修改须用户允许；允许将适用记录绑定到所选 Change。除此之外不得任意写入 Change 目录外文件，不将记录权限视为正式实现权限
 
 - **New change ID 冲突**
@@ -143,7 +143,7 @@ Propose Workflow SHALL 仅在形成或重组 hierarchy 时读取 normalized deco
 
   - propose 创建 change-local Contracts
   - SHALL 结合已确认意图与完整方案确定实际需要修改的 Element identities
-  - SHALL 读取 Formal Contract 的 exact Section titles 后 author delta
+  - SHALL 读取 当前 Semantic Model 中的 Contract 的 exact Section titles 后 author delta
 
 - **Specs boundary 不重复定义**
 

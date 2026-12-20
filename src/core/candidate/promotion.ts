@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { ArtifactError } from '../artifact-repair.js';
 import { formatLocatedIssue } from '../../utils/output.js';
 import { promises as fs } from 'node:fs';
@@ -12,6 +13,7 @@ import { compareUtf8Bytes } from './canonical.js';
 import {
   applySemanticDirectoryTransaction,
   buildManifest,
+  readSemanticDirectoryJournal,
   readSemanticDirectoryTree,
   readSemanticTree,
   recoverSemanticDirectoryTransaction,
@@ -21,7 +23,7 @@ import {
   SEMANTIC_PARTITIONS,
   type SemanticDirectoryTransactionFileSystem,
 } from '../model/transaction.js';
-import { parsedModelDiagnostics, requireWorkspaceSetup } from '../model/formal-state.js';
+import { parsedModelDiagnostics, requireWorkspaceSetup } from '../model/current-model.js';
 import { modelRoot, PARTITION_KEEP_FILE } from '../model/paths.js';
 import { parseSemanticModel } from '../model/parser.js';
 import {
@@ -61,7 +63,7 @@ function isPartitionFile(relativePath: string): boolean {
 
 function buildBytes(snapshot: CandidateSnapshot): Buffer {
   const file = snapshot.files.find(entry => entry.path === 'build.md');
-  if (!file) throw new Error('Candidate validation failed: build.md is missing.');
+  if (!file) throw new Error('The Candidate is missing `build.md`.');
   return Buffer.from(file.bytes);
 }
 
@@ -101,7 +103,7 @@ async function preserveRecoveredCandidate(
   await fs.mkdir(recoveryRoot, { recursive: true });
   const target = path.join(recoveryRoot, 'candidate');
   if (await exists(target)) {
-    throw new Error(`Candidate recovery destination already exists: ${target}`);
+    throw new Error(`Candidate recovery destination ${cliLiteral(target)} already exists.`);
   }
   await setCandidateWritable(source);
   await fs.rename(source, target);
@@ -146,7 +148,7 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
   if (markerSource === null) return cleanupPromotion(stagingRoot);
   const marker = JSON.parse(markerSource) as CandidatePromotionMarker;
   if (marker.schemaVersion !== 1 || !/^\.xirang\/history\/builds\/[^/]+$/.test(marker.historyPath)) {
-    throw new Error(`Invalid Candidate promotion recovery marker: ${stagingRoot}`);
+    throw new Error(`Invalid Candidate promotion recovery marker in ${cliLiteral(stagingRoot)}.`);
   }
 
   const historyDirectory = await checkedHistoryDirectory(projectRoot, 'builds', path.posix.basename(marker.historyPath));
@@ -170,7 +172,7 @@ async function recoverCandidatePromotion(projectRoot: string, stagingRoot: strin
 export async function requirePromotionWorkspace(projectRootInput: string) {
   const projectRoot = path.resolve(projectRootInput);
   const xirangRoot = path.join(projectRoot, XIRANG_DIR_NAME);
-  await assertRegularDirectories([projectRoot, xirangRoot], 'INVALID_CANDIDATE_PATH', 'Candidate', true);
+  await assertRegularDirectories([projectRoot, xirangRoot], 'CANDIDATE_PATH_INVALID', 'Candidate', true);
   await requireWorkspaceSetup(projectRoot);
   return xirangRoot;
 }
@@ -194,10 +196,11 @@ async function recoverPending(projectRoot: string, xirangRoot: string): Promise<
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  for (const entry of entries.sort((left, right) => compareUtf8Bytes(left.name, right.name))) {
-    if (!entry.isDirectory() || !entry.name.startsWith('.candidate-promotion-')) continue;
-    await recoverCandidatePromotion(projectRoot, path.join(xirangRoot, entry.name));
-  }
+  const pending = entries.filter(entry => entry.isDirectory() && entry.name.startsWith('.candidate-promotion-'))
+    .map(entry => path.join(xirangRoot, entry.name)).sort(compareUtf8Bytes);
+  // A prior cleanup may already have removed the promotion marker, so check the journal on its own.
+  for (const stagingRoot of pending) await readSemanticDirectoryJournal(stagingRoot);
+  for (const stagingRoot of pending) await recoverCandidatePromotion(projectRoot, stagingRoot);
 }
 
 function requireReviewedCandidate(
@@ -207,10 +210,10 @@ function requireReviewedCandidate(
   digestContext = '',
 ): void {
   const { result, snapshot } = validation;
-  const errors = result.diagnostics.filter(issue => issue.level === 'ERROR');
+  const errors = result.diagnostics.filter(issue => issue.level === 'error');
   const messages: string[] = [];
   if (snapshot.reviewDigest !== suppliedDigest) {
-    messages.push(`Candidate review digest mismatch${digestContext}: expected ${suppliedDigest}, received ${result.valid ? snapshot.reviewDigest : 'an invalid Candidate'}.`);
+    messages.push(`Candidate review digest mismatch${digestContext}: expected ${cliLiteral(suppliedDigest)}, received ${result.valid && snapshot.reviewDigest ? cliLiteral(snapshot.reviewDigest) : 'an invalid Candidate'}.`);
   }
   if (!result.valid) messages.push(validationPrefix);
   if (errors.length) {
@@ -259,7 +262,7 @@ async function promoteReviewedCandidate(
     requireReviewedCandidate(frozen, suppliedDigest, 'Candidate validation failed after snapshot');
 
     const previousTree = await readSemanticTree(projectRoot);
-    const previousFormalFingerprint = semanticTreeFingerprint(previousTree);
+    const previousSemanticModelFingerprint = semanticTreeFingerprint(previousTree);
     const targetTree = new Map([...previousTree].filter(([file]) => path.posix.basename(file) === PARTITION_KEEP_FILE));
     for (const file of frozen.snapshot.files) {
       if (isPartitionFile(file.path)) targetTree.set(`${MODEL_PATH_PREFIX}/${file.path}`, Buffer.from(file.bytes));
@@ -268,7 +271,7 @@ async function promoteReviewedCandidate(
     const recordSource = frozen.snapshot.record;
 
     await stageCandidateTarget(stagingRoot, targetTree);
-    await applySemanticDirectoryTransaction(projectRoot, previousFormalFingerprint, stagingRoot, {
+    await applySemanticDirectoryTransaction(projectRoot, previousSemanticModelFingerprint, stagingRoot, {
       cleanup: false,
       filesystem: options.transactionFilesystem,
       beforeReplacement: async () => {
@@ -282,7 +285,7 @@ async function promoteReviewedCandidate(
           schemaVersion: 1,
           reviewDigest: suppliedDigest,
           promotedAt: promotedAt.toISOString(),
-          previousFormalFingerprint,
+          previousSemanticModelFingerprint,
           previous: Object.fromEntries(SEMANTIC_PARTITIONS.map(partition => [partition, `previous/${partition}`])),
         });
       },
@@ -290,14 +293,14 @@ async function promoteReviewedCandidate(
         const historyFingerprint = semanticTreeFingerprint(
           await readSemanticDirectoryTree(path.join(history!.directory, 'previous')),
         );
-        if (historyFingerprint !== previousFormalFingerprint) {
-          throw new Error('Promotion history does not match the complete formal preimage.');
+        if (historyFingerprint !== previousSemanticModelFingerprint) {
+          throw new Error('Promotion history does not match the complete preimage of the Semantic Model.');
         }
       },
       postWrite: async () => {
         const promoted = await parseSemanticModel(modelRoot(projectRoot));
         const issue = parsedModelDiagnostics(promoted)
-          .find(item => item.level === 'ERROR');
+          .find(item => item.level === 'error');
         if (issue) throw new ArtifactError(`Post-write validation failed: ${formatLocatedIssue(issue)}`, [issue], 'Post-write validation failed');
 
         const current = await validateCandidateDirectory(projectRoot, frozenCandidate);

@@ -1,15 +1,16 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { artifactRepair, formatArtifactRepair, invalidUtf8Line, type ArtifactRepair } from '../artifact-repair.js';
 import { IDENTITY_PATTERN } from '../model/types.js';
 
 export interface TaskStructureIssue {
-  code: 'unsupported-task-format' | 'missing-goals' | 'malformed-goal' | 'malformed-correction'
-    | 'missing-goal-reference' | 'unknown-goal-contract' | 'missing-goal-verification' | 'invalid-disposition';
+  code: 'TASKS_FORMAT_UNSUPPORTED' | 'TASKS_GOALS_MISSING' | 'GOAL_MALFORMED' | 'CORRECTION_MALFORMED'
+    | 'GOAL_REFERENCE_MISSING' | 'TASKS_CONTRACT_UNRESOLVED' | 'GOAL_VERIFICATION_MISSING' | 'TASK_DISPOSITION_INVALID';
   message: string;
   line: number;
   identity?: string;
-  severity: 'error';
+  level: 'error';
   repair?: ArtifactRepair;
 }
 
@@ -70,13 +71,13 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   const content = damaged ? '' : input.toString('utf8');
   const lines = content.split(/\r\n?|\n/);
 
-  function invalid(line: number, message: string, code: TaskStructureIssue['code'] = 'unsupported-task-format') {
+  function invalid(line: number, message: string, code: TaskStructureIssue['code'] = 'TASKS_FORMAT_UNSUPPORTED') {
     const repair = artifactRepair('tasks.md');
-    issues.push({ severity: 'error', code, message, line, repair });
+    issues.push({ level: 'error', code, message, line, repair });
   }
 
   if (damaged) {
-    invalid(damaged.line, 'Expected valid UTF-8.');
+    invalid(damaged.line, 'The task checklist is not valid UTF-8.');
     return { valid: false, issues, goals, requiredCorrections, references };
   }
 
@@ -131,20 +132,20 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   function checkReference({ id, state }: Task, line: number, element: string, section: string) {
     const identity = `${element}#${section}`;
     if (!IDENTITY_PATTERN.test(element) || !section) {
-      invalid(line, `${id}: Invalid Contract reference "${identity}".`, 'unknown-goal-contract');
+      invalid(line, `Task ${cliLiteral(id)} has an invalid Contract reference ${cliLiteral(identity)}.`, 'TASKS_CONTRACT_UNRESOLVED');
     } else if (state === 'skipped') {
       return; // Historical references neither require a live Section nor cover one.
     } else if (hasSection?.(element, section) === false) {
       issues.push({
-        severity: 'error', code: 'unknown-goal-contract', line, identity,
-        message: `${id}: Section "${identity}" does not exist in the Expected or Formal Contract.`,
+        level: 'error', code: 'TASKS_CONTRACT_UNRESOLVED', line, identity,
+        message: `Task ${cliLiteral(id)} references unknown Section ${cliLiteral(identity)} in the Expected and current Semantic Models.`,
       });
     } else if (id.startsWith('G')) references.add(identity);
   }
 
   function readSkip(owner: Checkbox, reason: string, item: ListItem, id: string) {
     if (owner.state !== 'skipped' || owner.skip || !hasMarkdownContent(item, 'field')) {
-      invalid(item.position!.start.line, `${id}: Skip requires a skipped checkbox and a single non-empty reason.`, 'invalid-disposition');
+      invalid(item.position!.start.line, `Task ${cliLiteral(id)} needs a skipped checkbox and a single non-empty reason for a \`Skip\` field.`, 'TASK_DISPOSITION_INVALID');
     } else owner.skip = reason;
   }
 
@@ -153,7 +154,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
     const child = checkbox(mark, item.position!.start.line);
     task.subtasks.push(child);
     if (child.state === 'pending' && task.state !== 'pending') {
-      invalid(child.line, `${id}: A closed parent cannot have a pending subtask.`, 'invalid-disposition');
+      invalid(child.line, `${id}: A closed parent cannot have a pending subtask.`, 'TASK_DISPOSITION_INVALID');
     }
     for (const nested of children(item, id)) {
       const reason = paragraph(nested, id).match(SKIP_FIELD);
@@ -169,14 +170,14 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
     const match = paragraph(item).match(TASK_ITEM);
     const prefix = goal ? 'G' : 'R';
     if (!match || !match[2].startsWith(prefix) || !hasMarkdownContent(item, 'task')) {
-      invalid(line, `Use a checkbox with ${prefix}<n>: (decimal number without leading zeros) and a non-empty description.`, goal ? 'malformed-goal' : 'malformed-correction');
+      invalid(line, `Use a checkbox with ${prefix}<n>: (decimal number without leading zeros) and a non-empty description.`, goal ? 'GOAL_MALFORMED' : 'CORRECTION_MALFORMED');
       return;
     }
     const [, mark, id] = match;
     if (!goal && RETIRED_CLASSIFICATION.test(match[3])) {
-      invalid(line, `${id}: Correction classifications are not supported.`, 'malformed-correction');
+      invalid(line, `${id}: Correction classifications are not supported.`, 'CORRECTION_MALFORMED');
     }
-    if (ids.has(id)) invalid(line, `Duplicate task identity ${id}.`, goal ? 'malformed-goal' : 'malformed-correction');
+    if (ids.has(id)) invalid(line, `Duplicate task identity ${cliLiteral(id)}.`, goal ? 'GOAL_MALFORMED' : 'CORRECTION_MALFORMED');
     ids.add(id);
     const task: Task = { ...checkbox(mark, line), id, subtasks: [] };
     (goal ? goals : requiredCorrections).push(task);
@@ -207,13 +208,13 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
       } else invalid(at, `${id}: Invalid or duplicate field or empty subtask.`);
       if (field.children.length > 1) invalid(field.children[1].position!.start.line, `${id}: Unexpected nesting under a field.`);
     }
-    if (goal && !hasReference) invalid(line, `Goal ${id} must include a Proposal, Design or Contract reference.`, 'missing-goal-reference');
-    if (goal && !hasVerify) invalid(line, `Goal ${id} must state a verification direction.`, 'missing-goal-verification');
-    if (task.state === 'skipped' && !task.skip) invalid(line, `${id}: Missing Skip reason.`, 'invalid-disposition');
+    if (goal && !hasReference) invalid(line, `Goal ${id} must include a Proposal, Design or Contract reference.`, 'GOAL_REFERENCE_MISSING');
+    if (goal && !hasVerify) invalid(line, `Goal ${id} must state a verification direction.`, 'GOAL_VERIFICATION_MISSING');
+    if (task.state === 'skipped' && !task.skip) invalid(line, `${id}: Missing Skip reason.`, 'TASK_DISPOSITION_INVALID');
     for (const child of task.subtasks) {
       if (child.state !== 'skipped') continue;
       child.skip ??= task.skip;
-      if (!child.skip) invalid(child.line, `${id}: Missing subtask Skip reason.`, 'invalid-disposition');
+      if (!child.skip) invalid(child.line, `${id}: Missing subtask Skip reason.`, 'TASK_DISPOSITION_INVALID');
     }
   }
 
@@ -221,7 +222,7 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
   const firstLine = blocks[0]?.position?.start.line ?? 1;
   const declaration = blocks[0]?.type === 'heading' && lines[firstLine - 1].match(GOAL_SECTION);
   if (!declaration) {
-    invalid(firstLine, 'Expected ## Goals or ## Goals: none before any task content.');
+    invalid(firstLine, 'Task content appears before a `## Goals` or `## Goals: none` heading.');
   } else {
     const noGoals = declaration[1] === 'none';
     let correctionsLine: number | undefined;
@@ -241,8 +242,8 @@ export function validateTaskStructure(input: string | Buffer, hasSection?: TaskS
         for (const item of block.children) parseTask(item, !correctionsLine);
       } else invalid(line, 'Unexpected content outside a task list.');
     }
-    if (!noGoals && !goals.length) invalid(firstLine, 'The ## Goals section must contain at least one goal.', 'missing-goals');
-    if (correctionsLine && !requiredCorrections.length) invalid(correctionsLine, 'Expected at least one Required Correction.', 'malformed-correction');
+    if (!noGoals && !goals.length) invalid(firstLine, 'The ## Goals section must contain at least one goal.', 'TASKS_GOALS_MISSING');
+    if (correctionsLine && !requiredCorrections.length) invalid(correctionsLine, 'Expected at least one Required Correction.', 'CORRECTION_MALFORMED');
   }
   return { valid: !issues.length, issues, goals, requiredCorrections, references };
 }

@@ -22,21 +22,20 @@ const CANDIDATE_FILES: Record<string, string> = {
   'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Project root\n---\n',
   'elements/cap.a.md': '---\nentity: element-declaration\nidentity: cap.a\nkind: capability\nparent: root\ntitle: A\ndefinition: A capability\n---\n',
   'relationships/invokes.yaml': 'relationships: []\n',
-  'views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
 };
 
 async function createProject(
   candidateFiles: Record<string, string> = CANDIDATE_FILES,
-  formalFiles: Record<string, string> = {},
+  currentFiles: Record<string, string> = {},
 ): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-candidate-'));
   roots.push(root);
   await fs.mkdir(path.join(root, '.xirang'));
   await fs.writeFile(path.join(root, '.xirang', 'config.yaml'), '{}\n');
-  if (Object.keys(formalFiles).length) for (const partition of PARTITIONS) {
+  if (Object.keys(currentFiles).length) for (const partition of PARTITIONS) {
     await fs.mkdir(path.join(root, '.xirang', 'model', partition), { recursive: true });
   }
-  for (const [relative, content] of Object.entries(formalFiles)) {
+  for (const [relative, content] of Object.entries(currentFiles)) {
     const target = path.join(root, '.xirang', 'model', ...relative.split('/'));
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, content, 'utf8');
@@ -65,13 +64,13 @@ async function listPartitionFiles(root: string): Promise<string[]> {
   return files.sort();
 }
 
-describe('four-partition Candidate', () => {
+describe('three-partition Candidate', () => {
   it('validates a Candidate that uses the model partitions', async () => {
     const result = await validateCandidate(await createProject());
     expect(result.diagnostics).toEqual([]);
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toBeTruthy();
-    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
   });
 
   it('reports semantic model errors found in the Candidate partitions', async () => {
@@ -79,7 +78,7 @@ describe('four-partition Candidate', () => {
     delete broken['elements/root.md'];
     const result = await validateCandidate(await createProject(broken));
     expect(result.valid).toBe(false);
-    expect(result.diagnostics.map(item => item.code)).toContain('MISSING_PROJECT_ROOT');
+    expect(result.diagnostics.map(item => item.code)).toContain('PROJECT_ROOT_MISSING');
   });
 
   it('promotes every partition without dropping files', async () => {
@@ -95,7 +94,6 @@ describe('four-partition Candidate', () => {
       'metamodel/invokes.md',
       'metamodel/project.md',
       'relationships/invokes.yaml',
-      'views/overview.md',
     ]);
   });
 
@@ -105,14 +103,12 @@ describe('four-partition Candidate', () => {
       'metamodel/capability.md': CANDIDATE_FILES['metamodel/capability.md'],
       'elements/root.md': CANDIDATE_FILES['elements/root.md'],
       'elements/legacy.md': '---\nentity: element-declaration\nidentity: legacy\nkind: capability\nparent: root\ntitle: Legacy\ndefinition: Legacy capability\n---\n',
-      'views/legacy.md': '---\nentity: authored-view\nidentity: legacy\ninclude: []\n---\n',
     });
     const validation = await validateCandidate(root);
     await promoteCandidate(root, validation.reviewDigest!, { now: () => new Date('2030-01-02T03:04:05.000Z') });
 
     const files = await listPartitionFiles(root);
     expect(files).not.toContain('elements/legacy.md');
-    expect(files).not.toContain('views/legacy.md');
     expect(files).toContain('elements/root.md');
   });
 
@@ -135,7 +131,7 @@ describe('four-partition Candidate', () => {
     await expect(promoteCandidate(root, validation.reviewDigest!, {
       transactionFilesystem: {
         rename: async (from, to) => {
-          if (String(to).endsWith(path.join('.xirang', 'model', 'views'))) throw new Error('rename failed');
+          if (String(to).endsWith(path.join('.xirang', 'model', 'relationships'))) throw new Error('rename failed');
           await fs.rename(from as string, to as string);
         },
       },

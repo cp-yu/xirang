@@ -1,3 +1,4 @@
+import { cliLiteral } from '../../utils/cli-text.js';
 import { canonicalJson } from '../semantic-diff.js';
 import type { Relationship, SemanticModel } from '../model/types.js';
 import { atRecordField } from './diagnostics.js';
@@ -19,7 +20,7 @@ const REF_NAME: Record<StructureKey, 'element' | 'relationship' | 'elementKind' 
 const ORDER_INSENSITIVE = new Set(['parents', 'children', 'sourceKinds', 'targetKinds']);
 
 export class RecordStructureError extends Error {
-  readonly code = 'INVALID_STRUCTURE';
+  readonly code = 'RECORD_STRUCTURE_INVALID';
 
   constructor(public readonly diagnostics: RecordStructureDiagnostic[]) {
     super(diagnostics.map(item => `${'identity' in item ? item.identity : relationshipLabel(item.relationship)} ${item.field}: ${item.message}`).join('; '));
@@ -39,7 +40,7 @@ export function relationshipLabel({ source, kind, target }: Relationship): strin
 
 function list(value: unknown, label: string): unknown[] {
   if (value === undefined) return [];
-  if (!Array.isArray(value)) fail('INVALID_PATCH', `${label} must be an array`, label.split('.').at(-1)!);
+  if (!Array.isArray(value)) fail('RECORD_PATCH_INVALID', `${label} must be an array`, label.split('.').at(-1)!);
   return value;
 }
 
@@ -49,7 +50,7 @@ function applyEntries(entries: RecordEntry[], raw: unknown): RecordEntry[] {
   const upserts = list(patch.upsert, 'entries.upsert').map((item, i) => atRecordField(['upsert', i], () => normalizeRecordEntry(item)));
   const removals = list(patch.remove, 'entries.remove').map((item, i) => atRecordField(['remove', i], () => identity(item, 'entries.remove')));
   const touched = upserts.map(item => item.identity);
-  if (removals.some(item => touched.includes(item))) fail('PATCH_CONFLICT', 'An entry cannot be upserted and removed in one patch');
+  if (removals.some(item => touched.includes(item))) fail('RECORD_PATCH_CONFLICT', 'An entry cannot be upserted and removed in one patch');
   const next = [...entries];
   for (const entry of upserts) {
     const index = next.findIndex(item => item.identity === entry.identity);
@@ -57,7 +58,7 @@ function applyEntries(entries: RecordEntry[], raw: unknown): RecordEntry[] {
   }
   for (const removal of removals) {
     const index = next.findIndex(item => item.identity === removal);
-    if (index < 0) fail('PATCH_TARGET_NOT_FOUND', `Entry is not recorded: ${removal}`);
+    if (index < 0) fail('RECORD_PATCH_TARGET_UNKNOWN', `Entry is not recorded: ${removal}`);
     next.splice(index, 1);
   }
   return next;
@@ -68,9 +69,9 @@ function mergeItem(type: StructureKey, existing: Item | undefined, incoming: Ite
   delete incoming.clear;
   const allowed = [...STRUCTURE_FIELDS[type].filter(field => !STRUCTURE_KEY_FIELDS[type].includes(field)), 'removed'];
   for (const [i, field] of clear.entries()) {
-    if (typeof field !== 'string') fail('INVALID_PATCH', `${type}.clear expects field names`, 'clear', i);
-    if (!allowed.includes(field)) fail('INVALID_PATCH', `${type}.clear contains an undeclared field`, 'clear', i);
-    if (field in incoming) fail('PATCH_CONFLICT', `${type}.${field} cannot be set and cleared in one patch`);
+    if (typeof field !== 'string') fail('RECORD_PATCH_INVALID', `${type}.clear expects field names`, 'clear', i);
+    if (!allowed.includes(field)) fail('RECORD_PATCH_INVALID', `${type}.clear contains an undeclared field`, 'clear', i);
+    if (field in incoming) fail('RECORD_PATCH_CONFLICT', `${type}.${field} cannot be set and cleared in one patch`);
   }
   if (type === 'relationships') return incoming;
   const merged: Item = { ...existing, ...incoming };
@@ -96,7 +97,7 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
     incoming.forEach((raw, i) => atRecordField(['upsert', type, i], () => {
       const item = normalizeStructureItem(type, raw, 'patch');
       const key = structureKey(type, item);
-      if (upserted.has(key)) fail('PATCH_CONFLICT', `Duplicate ${type} upsert: ${key}`);
+      if (upserted.has(key)) fail('RECORD_PATCH_CONFLICT', `Duplicate ${type} upsert: ${key}`);
       upserted.add(key);
       const index = items.findIndex(item => structureKey(type, item) === key);
       const merged = mergeItem(type, index >= 0 ? items[index] : undefined, item);
@@ -108,9 +109,9 @@ function applyStructure(structure: RecordStructure, raw: unknown): RecordStructu
         ? normalizeStructureItem(type, raw)
         : { identity: identity(raw, `structure.withdraw.${type}`) };
       const key = structureKey(type, target);
-      if (upserted.has(key)) fail('PATCH_CONFLICT', `${type} cannot be upserted and withdrawn in one patch: ${key}`);
+      if (upserted.has(key)) fail('RECORD_PATCH_CONFLICT', `${type} cannot be upserted and withdrawn in one patch: ${key}`);
       const index = items.findIndex(item => structureKey(type, item) === key);
-      if (index < 0) fail('PATCH_TARGET_NOT_FOUND', `${type} is not recorded: ${key}`);
+      if (index < 0) fail('RECORD_PATCH_TARGET_UNKNOWN', `${type} is not recorded: ${key}`);
       items.splice(index, 1);
     }));
     next[type] = items;
@@ -128,7 +129,7 @@ function applyRelated(related: string[], raw: unknown): string[] {
   }
   for (const [i, item] of list(patch.remove, 'relatedIdentities.remove').entries()) {
     const index = next.indexOf(atRecordField(['remove', i], () => identity(item, 'relatedIdentities.remove')));
-    if (index < 0) fail('PATCH_TARGET_NOT_FOUND', `Related identity is not recorded: ${String(item)}`);
+    if (index < 0) fail('RECORD_PATCH_TARGET_UNKNOWN', `Related identity is not recorded: ${String(item)}`);
     next.splice(index, 1);
   }
   return next;
@@ -140,13 +141,13 @@ export function applyRecordPatch(payload: DesignRecordPayload, raw: unknown): De
   try {
     exactKeys(patch, ['entries', 'structure', 'relatedIdentities'], 'patch');
   } catch (error) {
-    if (error instanceof RecordDocumentError) fail('INVALID_PATCH', error.message, ...error.field);
+    if (error instanceof RecordDocumentError) fail('RECORD_PATCH_INVALID', error.message, ...error.field);
     throw error;
   }
-  if (!Object.keys(patch).length) fail('EMPTY_PATCH', 'Patch must contain entries, structure, or relatedIdentities changes');
+  if (!Object.keys(patch).length) fail('RECORD_PATCH_EMPTY', 'Patch must contain entries, structure, or relatedIdentities changes');
   const guard = <T>(key: string, action: () => T): T => {
     try { return atRecordField([key], action); } catch (error) {
-      if (error instanceof RecordDocumentError && error.code === 'INVALID_PAYLOAD') fail('INVALID_PATCH', error.message, ...error.field);
+      if (error instanceof RecordDocumentError && error.code === 'RECORD_PAYLOAD_INVALID') fail('RECORD_PATCH_INVALID', error.message, ...error.field);
       throw error;
     }
   };
@@ -258,21 +259,21 @@ export function validateRecordStructure(structure: RecordStructure, model: Seman
   for (const item of structure.elements as unknown as Item[]) {
     if (item.removed === true) continue;
     if (item.kind !== undefined && !elementKinds.has(item.kind as string)) {
-      report('elements', item, 'UNKNOWN_ELEMENT_KIND', 'kind', `Element Kind ${item.kind} is not in the Metamodel or record`);
+      report('elements', item, 'ELEMENT_KIND_UNKNOWN', 'kind', `Element Kind ${cliLiteral(String(item.kind))} is not in the Metamodel or Decision Record.`);
     }
     if (item.parent === null) {
       const kind = elementKinds.get((elements.get(item.identity as string)?.kind ?? '') as string);
-      if (kind && kind.root !== true) report('elements', item, 'UNRESOLVED_PARENT', 'parent', `Element Kind ${kind.identity} does not allow Project Root`);
+      if (kind && kind.root !== true) report('elements', item, 'ELEMENT_PARENT_MISSING', 'parent', `Element Kind ${cliLiteral(String(kind.identity))} does not allow a Project Root.`);
     } else if (item.parent !== undefined && !elements.has(item.parent as string)) {
-      report('elements', item, 'UNRESOLVED_PARENT', 'parent', `Parent ${item.parent} is not in the current model or record`);
+      report('elements', item, 'ELEMENT_PARENT_UNKNOWN', 'parent', `Parent Element ${cliLiteral(String(item.parent))} is not in the current Semantic Model or Decision Record.`);
     }
   }
   for (const item of structure.relationships as unknown as Item[]) {
     if (item.removed === true) continue;
     for (const field of ['source', 'target']) {
-      if (!elements.has(item[field] as string)) report('relationships', item, 'UNRESOLVED_RELATIONSHIP_ENDPOINT', field, `Endpoint ${item[field]} is not in the current model or record`);
+      if (!elements.has(item[field] as string)) report('relationships', item, 'RELATIONSHIP_ENDPOINT_UNKNOWN', field, `Relationship endpoint ${cliLiteral(String(item[field]))} is not in the current Semantic Model or Decision Record.`);
     }
-    if (!relationshipKinds.has(item.kind as string)) report('relationships', item, 'UNKNOWN_RELATIONSHIP_KIND', 'kind', `Relationship Kind ${item.kind} is not in the Metamodel or record`);
+    if (!relationshipKinds.has(item.kind as string)) report('relationships', item, 'RELATIONSHIP_KIND_UNKNOWN', 'kind', `Relationship Kind ${cliLiteral(String(item.kind))} is not in the Metamodel or Decision Record.`);
   }
   const kindRefs: Array<[StructureKey, string[]]> = [['elementKinds', ['parents', 'children']], ['relationshipKinds', ['sourceKinds', 'targetKinds']]];
   for (const [type, fields] of kindRefs) {
@@ -280,7 +281,7 @@ export function validateRecordStructure(structure: RecordStructure, model: Seman
       if (item.removed === true) continue;
       for (const field of fields) {
         const missing = ((item[field] ?? []) as string[]).filter(kind => !elementKinds.has(kind));
-        if (missing.length) report(type, item, 'UNKNOWN_ELEMENT_KIND', field, `Element Kinds are not in the Metamodel or record: ${missing.join(', ')}`);
+        if (missing.length) report(type, item, 'ELEMENT_KIND_UNKNOWN', field, `Element Kinds ${missing.map(cliLiteral).join(', ')} are not in the Metamodel or Decision Record.`);
       }
     }
   }

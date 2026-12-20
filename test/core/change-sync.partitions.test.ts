@@ -42,12 +42,11 @@ const MODEL_FILES = {
   '.xirang/model/metamodel/project.md': '---\nentity: element-kind\nidentity: project\ncontract: optional\nroot: true\n---\n',
   '.xirang/model/elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\n---\n',
   '.xirang/model/relationships/invokes.yaml': 'relationships: []\n',
-  '.xirang/model/views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
 };
 
 describe('semantic partitions', () => {
-  it('covers the four model partitions', () => {
-    for (const partition of PARTITIONS) expect(SEMANTIC_PARTITIONS).toContain(partition);
+  it('covers the model partitions', () => {
+    expect(SEMANTIC_PARTITIONS).toEqual(PARTITIONS);
   });
 
   it('includes every partition in the fingerprint and the manifest', async () => {
@@ -56,11 +55,11 @@ describe('semantic partitions', () => {
     expect([...tree.keys()].sort()).toEqual(Object.keys(MODEL_FILES).sort());
 
     const baseline = semanticTreeFingerprint(tree);
-    await fs.writeFile(path.join(root, '.xirang', 'model', 'views', 'overview.md'),
-      '---\nentity: authored-view\nidentity: overview\ninclude: []\n---\n', 'utf8');
+    await fs.writeFile(path.join(root, '.xirang', 'model', 'relationships', 'invokes.yaml'),
+      'relationships:\n  - source: root\n    kind: invokes\n    target: root\n', 'utf8');
     const changed = await readSemanticTree(root);
     expect(semanticTreeFingerprint(changed)).not.toBe(baseline);
-    expect(buildManifest(tree, changed).map(entry => entry.path)).toEqual(['.xirang/model/views/overview.md']);
+    expect(buildManifest(tree, changed).map(entry => entry.path)).toEqual(['.xirang/model/relationships/invokes.yaml']);
   });
 
   it('rejects manifest paths that escape the Semantic Model', async () => {
@@ -86,13 +85,13 @@ describe('semantic partitions', () => {
         preimage: before.get('.xirang/model/elements/root.md')!,
         postimage: Buffer.from('---\nentity: element-declaration\nidentity: root\nkind: project\ntitle: New\n---\n'),
       },
-      { path: '.xirang/model/views/boom.md', action: 'write', preimage: null, postimage: Buffer.from('x') },
+      { path: '.xirang/model/relationships/boom.yaml', action: 'write', preimage: null, postimage: Buffer.from('x') },
     ];
 
     await expect(applySemanticTreeManifest(root, fingerprint, manifest, {
       filesystem: {
         writeFile: async (file, data) => {
-          if (String(file).startsWith(path.join(modelRoot(root), 'views') + path.sep)) throw new Error('disk full');
+          if (String(file).startsWith(path.join(modelRoot(root), 'relationships') + path.sep)) throw new Error('disk full');
           await fs.writeFile(file as string, data as Buffer);
         },
       },
@@ -109,8 +108,8 @@ describe('semantic partitions', () => {
     for (const partition of SEMANTIC_PARTITIONS) {
       await fs.mkdir(path.join(staging, partition), { recursive: true });
     }
-    await fs.writeFile(path.join(staging, 'views', 'overview.md'),
-      '---\nentity: authored-view\nidentity: overview\ninclude: []\n---\n', 'utf8');
+    await fs.writeFile(path.join(staging, 'relationships', 'invokes.yaml'),
+      'relationships:\n  - source: root\n    kind: invokes\n    target: root\n', 'utf8');
 
     await expect(applySemanticDirectoryTransaction(root, fingerprint, staging, {
       cleanup: false,
@@ -120,21 +119,21 @@ describe('semantic partitions', () => {
     expect(semanticTreeFingerprint(await readSemanticTree(root))).toBe(fingerprint);
   });
 
-  it('removes the newly created Formal root when first promotion fails after writing all partitions', async () => {
+  it('removes the newly created current Semantic Model root when first promotion fails after writing all partitions', async () => {
     const root = await createProject();
-    const formal = modelRoot(root);
-    await fs.rm(formal, { recursive: true });
+    const current = modelRoot(root);
+    await fs.rm(current, { recursive: true });
     const staging = path.join(root, '.xirang', '.staging');
     for (const partition of SEMANTIC_PARTITIONS) await fs.mkdir(path.join(staging, partition), { recursive: true });
     await fs.writeFile(path.join(staging, 'elements', 'root.md'), MODEL_FILES['.xirang/model/elements/root.md']);
 
     await expect(applySemanticDirectoryTransaction(root, semanticTreeFingerprint(new Map()), staging, {
       postWrite: async () => {
-        expect((await fs.readdir(formal)).sort()).toEqual([...SEMANTIC_PARTITIONS].sort());
+        expect((await fs.readdir(current)).sort()).toEqual([...SEMANTIC_PARTITIONS].sort());
         throw new Error('first target rejected after writing');
       },
     })).rejects.toThrow('first target rejected after writing');
-    await expect(fs.lstat(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.lstat(current)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('rolls back a crashed prepared transaction from its journal', async () => {
@@ -146,13 +145,13 @@ describe('semantic partitions', () => {
     await fs.mkdir(backup, { recursive: true });
 
     // Simulate a crash after some partitions were swapped out to the backup directory.
-    for (const partition of ['elements', 'views']) {
+    for (const partition of ['elements', 'relationships']) {
       await fs.rename(path.join(root, '.xirang', 'model', partition), path.join(backup, partition));
     }
     await fs.writeFile(path.join(staging, SEMANTIC_DIRECTORY_JOURNAL), `${JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       state: 'prepared',
-      formalFingerprint: fingerprint,
+      semanticModelFingerprint: fingerprint,
       targetFingerprint: fingerprint,
       targetFingerprints: Object.fromEntries(SEMANTIC_PARTITIONS.map(name => [name, ''])),
       backupDirectory: '.backup',
@@ -161,5 +160,22 @@ describe('semantic partitions', () => {
 
     expect(await recoverSemanticDirectoryTransaction(root, staging)).toBe('rolled-back');
     expect(semanticTreeFingerprint(await readSemanticTree(root))).toBe(fingerprint);
+  });
+
+  it('removes the newly created model root when recovering an interrupted first promotion', async () => {
+    const root = await createProject();
+    const currentModelRoot = modelRoot(root);
+    await fs.rm(currentModelRoot, { recursive: true });
+    const staging = path.join(root, '.xirang', '.staging');
+    for (const partition of SEMANTIC_PARTITIONS) await fs.mkdir(path.join(staging, partition), { recursive: true });
+    const fingerprint = semanticTreeFingerprint(await readSemanticTree(root));
+
+    await expect(applySemanticDirectoryTransaction(root, fingerprint, staging, {
+      beforeReplacement: async () => { throw new Error('first promotion interrupted'); },
+    })).rejects.toThrow('first promotion interrupted');
+    // Simulate interruption after the transaction created the root, before installing partitions.
+    await fs.mkdir(currentModelRoot);
+    expect(await recoverSemanticDirectoryTransaction(root, staging)).toBe('rolled-back');
+    await expect(fs.lstat(currentModelRoot)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

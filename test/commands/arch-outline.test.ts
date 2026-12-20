@@ -95,7 +95,6 @@ describe('architecture outline', () => {
       relationships: [
         { source: 'authorize-payment', kind: 'invokes', target: 'audit-payment' },
       ],
-      views: [{ identity: 'payments-view' }],
     });
   });
 
@@ -152,7 +151,7 @@ describe('architecture outline', () => {
     expect(data[0]).toEqual(data[2]);
   });
 
-  it('projects the complete hierarchy in pre-order without children, Views or Contracts', async () => {
+  it('projects the complete hierarchy in pre-order without children or Contracts', async () => {
     const result = await outlineArchitecture(root, { definitions: true, relationships: true, metamodel: true });
 
     expect(result.elements.map(element => element.identity)).toEqual([
@@ -290,14 +289,14 @@ architecture:
     expect(rows(formatArchitectureOutlineMarkdown(snapshot))).toEqual(rows(formatArchitectureOutlineText(snapshot)));
   });
 
-  it('rejects invalid definition depths as INVALID_ARGUMENT', async () => {
+  it('rejects invalid definition depths as ARGUMENT_INVALID', async () => {
     for (const definitionDepth of [-1, 1.5, Number.NaN]) {
-      await expect(outlineArchitecture(root, { definitionDepth })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+      await expect(outlineArchitecture(root, { definitionDepth })).rejects.toMatchObject({ code: 'ARGUMENT_INVALID' });
     }
     for (const argument of ['-1', '1.5', 'all']) {
       const cli = await runCLI(['arch', 'outline', '--definition-depth', argument, '--json'], { cwd: root });
       expect(cli.exitCode).toBe(1);
-      expect(JSON.parse(cli.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INVALID_ARGUMENT' }] });
+      expect(JSON.parse(cli.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'ARGUMENT_INVALID' }] });
     }
   });
 

@@ -10,6 +10,6 @@ Before a ready Summary:
 
 Present the Design Summary in the conversation only. Explain the problem, the value of the proposed scope and the trade-offs behind it. Preserve confirmed decisions and their scope, behavior, rationale, conditions, numbers, exceptions, timing and acceptance outcomes, with applicable architecture, technology, acceptance criteria and risks. Distinguish user confirmations, Agent derivations, recommendations, unresolved items and user-approved exclusions. When record-backed, identify its filename without copying the record. Do not create a separate decision ledger.
 
-User changes return to the affected design section and dependent checks. If the user asks to form a complete Change, hand off to the `xirang-propose` skill. Explore does not author a complete Change, update formal model/generated work surfaces, commit or implement. Decision Record operations and delegated experimental writes follow their own permissions.
+User changes return to the affected design section and dependent checks. If the user asks to form a complete Change, hand off to the `xirang-propose` skill. Explore does not author a complete Change, update the Semantic Model or generated work surfaces, commit or implement. Decision Record operations and delegated experimental writes follow their own permissions.
 
 Follow the output of `xirang hooks --read explore.after`.

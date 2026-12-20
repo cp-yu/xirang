@@ -49,10 +49,10 @@ describe('Candidate validation', () => {
     const result = await validateCandidate(root);
     expect(result.valid).toBe(false);
     expect(result.reviewDigest).toBeUndefined();
-    expect(result.diagnostics.map(issue => issue.code)).toEqual(['MISSING_PROJECT_ROOT']);
+    expect(result.diagnostics.map(issue => issue.code)).toEqual(['PROJECT_ROOT_MISSING']);
   });
 
-  it('returns a deterministic digest and formal diff for a valid Candidate', async () => {
+  it('returns a deterministic digest and promotion diff for a valid Candidate', async () => {
     const first = await validateCandidate(root);
     const second = await validateCandidate(root);
 
@@ -65,9 +65,9 @@ describe('Candidate validation', () => {
     expect(first.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
     expect(second.reviewDigest).toBe(first.reviewDigest);
     expect(first.comparison).toEqual({
-      baseline: 'formal',
+      baseline: 'current',
       diff: 'available',
-      formalFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
+      semanticModelFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
     expect(first.diff?.summary.total).toBe(0);
     expect(first.inventory.partitions).toEqual({
@@ -76,7 +76,6 @@ describe('Candidate validation', () => {
       ],
       elements: ['elements/project.root.md'],
       relationships: [],
-      views: [],
     });
   });
 
@@ -102,7 +101,7 @@ describe('Candidate validation', () => {
     await expect(promoteCandidate(root, before.reviewDigest!)).rejects.toThrow();
   });
 
-  it.each(['.draft.md', 'elements/.draft.md', 'views/.draft/unit.md'])('rejects unreviewed hidden entries at %s', async name => {
+  it.each(['.draft.md', 'elements/.draft.md', 'metamodel/.draft/unit.md'])('rejects unreviewed hidden entries at %s', async name => {
     const before = await validateCandidate(root);
     const file = path.join(candidate, name);
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -115,7 +114,7 @@ describe('Candidate validation', () => {
 
   it('includes existing partition placeholders in the digest without parsing them as units', async () => {
     const before = await validateCandidate(root);
-    const placeholder = path.join(candidate, 'views', '.gitkeep');
+    const placeholder = path.join(candidate, 'relationships', '.gitkeep');
     await fs.writeFile(placeholder, '');
     const after = await validateCandidate(root);
     expect(after.valid).toBe(true);
@@ -145,11 +144,11 @@ describe('Candidate validation', () => {
       const validation = await runCLI(['candidate', 'check', '--json'], { cwd: alias });
       expect(validation.exitCode).toBe(1);
       expect(JSON.parse(validation.stdout).data).toBeUndefined();
-      expect(JSON.parse(validation.stdout)).toMatchObject({ diagnostics: [expect.objectContaining({ code: 'UNSAFE_MANAGED_PATH', scope: expect.objectContaining({ file: path.join(await fs.realpath(alias), '.xirang') }) })] });
+      expect(JSON.parse(validation.stdout)).toMatchObject({ diagnostics: [expect.objectContaining({ code: 'MANAGED_PATH_UNSAFE', scope: expect.objectContaining({ file: path.join(await fs.realpath(alias), '.xirang') }) })] });
       const promotion = await runCLI(['candidate', 'promote', '--digest', reviewDigest!, '--json'], { cwd: alias });
       expect(promotion.exitCode).toBe(1);
       expect(JSON.parse(promotion.stdout).data).toBeUndefined();
-      expect(JSON.parse(promotion.stdout).diagnostics[0]).toMatchObject({ code: 'UNSAFE_MANAGED_PATH', message: expect.stringContaining('.xirang') });
+      expect(JSON.parse(promotion.stdout).diagnostics[0]).toMatchObject({ code: 'MANAGED_PATH_UNSAFE', message: expect.stringContaining('.xirang') });
       expect(await readTree(root)).toEqual(before);
     } finally {
       await fs.rm(alias, { recursive: true, force: true });
@@ -182,11 +181,11 @@ describe('Candidate validation', () => {
     const json = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(json).toMatchObject({ exitCode: 1, stderr: '' });
     const [issue] = JSON.parse(json.stdout).diagnostics;
-    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE', scope: { file: 'records/Source.md' },
+    expect(issue).toMatchObject({ code: 'CANDIDATE_RECORD_SOURCE_INVALID', scope: { file: 'records/Source.md' },
       repair: { templatePath: expect.stringContaining('record.md') } });
     expect(issue.location).toBeUndefined();
     expect(issue.scope.line).toBe(line);
-    const prefix = 'candidate:records/Source.md' + (line === undefined ? '' : ':' + line) + ': CANDIDATE_RECORD_SOURCE:';
+    const prefix = 'candidate:records/Source.md' + (line === undefined ? '' : ':' + line) + ': CANDIDATE_RECORD_SOURCE_INVALID:';
     const text = await runCLI(['candidate', 'check'], { cwd: root });
     expect(text.stderr).toContain(prefix);
     await expect(promoteCandidate(root, digest)).rejects.toThrow(prefix);
@@ -216,7 +215,7 @@ describe('Candidate validation', () => {
     await fs.writeFile(sourcePath, record.bytes);
     const multiple = await validateCandidate(root);
     expect(multiple.reviewDigest).toBeUndefined();
-    expect(multiple.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_SOURCE' }));
+    expect(multiple.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_SOURCE_INVALID' }));
   });
 
   it('does not alias a literal backslash and a directory separator in reviewed paths', async context => {
@@ -249,7 +248,7 @@ describe('Candidate validation', () => {
     await fs.writeFile(sourcePath, legacy.replace('contract: optional', 'contract: required'));
     const conflict = await validateCandidate(root);
     expect(conflict.reviewDigest).toBeUndefined();
-    expect(conflict.diagnostics).toMatchObject([{ code: 'CANDIDATE_RECORD_STRUCTURE', message: expect.stringContaining('project.contract:') }]);
+    expect(conflict.diagnostics).toMatchObject([{ code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', message: expect.stringContaining('project.contract:') }]);
   });
 
   it('reports confirmed structure differences against the Candidate model', async () => {
@@ -261,7 +260,7 @@ describe('Candidate validation', () => {
     const before = await readTree(root);
     const result = await validateCandidate(root);
     expect(result.reviewDigest).toBeUndefined();
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_STRUCTURE', message: expect.stringContaining('project.root.title') }));
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_RECORD_STRUCTURE_INVALID', message: expect.stringContaining('project.root.title') }));
     expect(await readTree(root)).toEqual(before);
   });
 
@@ -282,24 +281,24 @@ describe('Candidate validation', () => {
     expect(await readTree(root)).toEqual(before);
   });
 
-  it('compares the first Formal Candidate against the empty baseline without writing it', async () => {
-    const formal = path.join(root, '.xirang', 'model');
-    await fs.rm(formal, { recursive: true });
+  it('compares a Candidate for the first Semantic Model against the empty baseline without writing it', async () => {
+    const current = path.join(root, '.xirang', 'model');
+    await fs.rm(current, { recursive: true });
     const result = await validateCandidate(root);
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
     expect(result.diff?.entries).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: 'element-declaration', identity: 'project.root', operation: 'ADDED' }),
     ]));
-    await expect(fs.lstat(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.lstat(current)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('computes the real promotion diff from Formal to Candidate', async () => {
-    const formal = path.join(root, '.xirang', 'model');
-    await fs.writeFile(path.join(formal, 'metamodel', 'obsolete.md'),
+  it('computes the real promotion diff from the current Semantic Model to Candidate', async () => {
+    const current = path.join(root, '.xirang', 'model');
+    await fs.writeFile(path.join(current, 'metamodel', 'obsolete.md'),
       '---\nentity: element-kind\nidentity: obsolete\ncontract: optional\n---\n');
-    await fs.writeFile(path.join(formal, 'elements', 'obsolete.md'),
+    await fs.writeFile(path.join(current, 'elements', 'obsolete.md'),
       '---\nentity: element-declaration\nidentity: obsolete\nkind: obsolete\nparent: project.root\ntitle: Obsolete\ndefinition: Old\n---\n');
     await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
       '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
@@ -312,7 +311,7 @@ describe('Candidate validation', () => {
     const result = await validateCandidate(root);
 
     expect(result.valid).toBe(true);
-    expect(result.comparison).toMatchObject({ baseline: 'formal', diff: 'available' });
+    expect(result.comparison).toMatchObject({ baseline: 'current', diff: 'available' });
     const details = await runCLI(['candidate', 'check', '--details'], { cwd: root });
     expect(details.exitCode).toBe(0);
     for (const content of ['added', 'project.root', 'obsolete', 'ADDED', 'MODIFIED', 'REMOVED', 'Candidate validation test project.', 'Changed candidate validation test project.']) expect(details.stdout).toContain(content);
@@ -337,7 +336,7 @@ describe('Candidate validation', () => {
   });
 
   it('reports Section order changes in the promotion diff', async () => {
-    const formal = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
+    const current = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
     const candidateUnit = path.join(candidate, 'elements', 'project.root.md');
     const declaration = [
       '---',
@@ -354,7 +353,7 @@ describe('Candidate validation', () => {
     ];
     const first = ['### Section: First', 'The project SHALL do first.', '', '#### First case', '- **WHEN** used', '- **THEN** first holds', ''];
     const second = ['### Section: Second', 'The project SHALL do second.', '', '#### Second case', '- **WHEN** used', '- **THEN** second holds', ''];
-    await fs.writeFile(formal, [...declaration, ...first, ...second].join('\n'));
+    await fs.writeFile(current, [...declaration, ...first, ...second].join('\n'));
     await fs.writeFile(candidateUnit, [...declaration, ...second, ...first].join('\n'));
 
     const result = await validateCandidate(root);
@@ -367,7 +366,7 @@ describe('Candidate validation', () => {
   });
 
   it('reports an order change of examples as a Section body change', async () => {
-    const formal = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
+    const current = path.join(root, '.xirang', 'model', 'elements', 'project.root.md');
     const candidateUnit = path.join(candidate, 'elements', 'project.root.md');
     const declaration = [
       '---',
@@ -387,7 +386,7 @@ describe('Candidate validation', () => {
     ];
     const one = ['#### One', '- **WHEN** first', '- **THEN** one holds', ''];
     const two = ['#### Two', '- **WHEN** second', '- **THEN** two holds', ''];
-    await fs.writeFile(formal, [...declaration, ...one, ...two].join('\n'));
+    await fs.writeFile(current, [...declaration, ...one, ...two].join('\n'));
     await fs.writeFile(candidateUnit, [...declaration, ...two, ...one].join('\n'));
 
     const result = await validateCandidate(root);
@@ -405,8 +404,8 @@ describe('Candidate validation', () => {
     expect(cli.stdout).not.toContain('acceptanceCases');
   });
 
-  it('ignores unordered Kind and View list permutations in diff and fingerprint', async () => {
-    const formal = path.join(root, '.xirang', 'model');
+  it('ignores unordered Kind list permutations in diff and fingerprint', async () => {
+    const current = path.join(root, '.xirang', 'model');
     const projectKind = (children: string[]) => [
       '---', 'entity: element-kind', 'identity: project', 'contract: optional', 'root: true', 'children:',
       ...children.map(value => `  - ${value}`), '---', '',
@@ -421,34 +420,30 @@ describe('Candidate validation', () => {
       ...sourceKinds.map(value => `  - ${value}`), 'targetKinds:', ...targetKinds.map(value => `  - ${value}`), '---', '',
     ].join('\n');
     const element = ['---', 'entity: element-declaration', 'identity: cap', 'kind: capability', 'parent: project.root', 'title: Cap', 'definition: Cap', '---', ''].join('\n');
-    const view = (include: string[]) => [
-      '---', 'entity: authored-view', 'identity: index', 'include:', ...include.map(value => `  - ${value}`), '---', '',
-    ].join('\n');
     const writes = [
       ['metamodel/project.md', projectKind(['capability', 'domain']), projectKind(['domain', 'capability', 'capability'])],
       ['metamodel/capability.md', capabilityKind(['project', 'domain'], ['project', 'domain']), capabilityKind(['domain', 'project', 'project'], ['domain', 'project', 'domain'])],
       ['metamodel/domain.md', domainKind, domainKind],
       ['metamodel/invokes.md', relationKind(['project', 'capability'], ['capability', 'project']), relationKind(['capability', 'project', 'project'], ['project', 'capability', 'capability'])],
       ['elements/cap.md', element, element],
-      ['views/index.md', view(['project.root', 'cap']), view(['cap', 'project.root', 'cap'])],
     ] as const;
-    for (const [relative, formalContent, candidateContent] of writes) {
-      await fs.mkdir(path.dirname(path.join(formal, relative)), { recursive: true });
+    for (const [relative, currentContent, candidateContent] of writes) {
+      await fs.mkdir(path.dirname(path.join(current, relative)), { recursive: true });
       await fs.mkdir(path.dirname(path.join(candidate, relative)), { recursive: true });
-      await fs.writeFile(path.join(formal, relative), formalContent);
+      await fs.writeFile(path.join(current, relative), currentContent);
       await fs.writeFile(path.join(candidate, relative), candidateContent);
     }
 
     const result = await validateCandidate(root);
-    const formalModel = await parseSemanticModel(formal);
+    const currentModel = await parseSemanticModel(current);
     const candidateModel = await parseSemanticModel(candidate);
 
     expect(result.valid).toBe(true);
     expect(result.diff?.summary.total).toBe(0);
-    expect(semanticModelFingerprint(candidateModel.model)).toBe(semanticModelFingerprint(formalModel.model));
+    expect(semanticModelFingerprint(candidateModel.model)).toBe(semanticModelFingerprint(currentModel.model));
   });
 
-  it('keeps the digest stable when the Formal comparison changes', async () => {
+  it('keeps the digest stable when the current Semantic Model comparison changes', async () => {
     const before = await validateCandidate(root);
     await fs.rm(path.join(root, '.xirang', 'model'), { recursive: true });
     const after = await validateCandidate(root);
@@ -473,13 +468,13 @@ describe('Candidate validation', () => {
     const prefix = 'key: 甲\n';
     await fs.writeFile(file, prefix + 'key: PRIVATE\n');
     const yaml = await runCLI(['candidate', 'check', '--json'], { cwd: root });
-    expect(JSON.parse(yaml.stdout).diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml' }, code: 'CANDIDATE_METADATA',
+    expect(JSON.parse(yaml.stdout).diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml' }, code: 'CANDIDATE_METADATA_INVALID',
       location: { line: 2, column: 1, offset: Buffer.byteLength(prefix) } }]);
     expect(yaml.stderr).not.toContain('PRIVATE');
     await fs.appendFile(file, Buffer.from([65, 0xff]));
     const invalid = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     const { diagnostics } = JSON.parse(invalid.stdout);
-    expect(diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml', line: 3 }, code: 'UTF8_REQUIRED' }]);
+    expect(diagnostics).toMatchObject([{ scope: { file: 'candidate.yaml', line: 3 }, code: 'UNIT_ENCODING_INVALID' }]);
     expect(diagnostics[0]).not.toHaveProperty('location');
   });
 
@@ -498,32 +493,33 @@ describe('Candidate validation', () => {
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'CANDIDATE_METADATA', path: 'candidate.yaml',
+      code: 'CANDIDATE_METADATA_INVALID', path: 'candidate.yaml',
     }));
   });
 
-  it('reports both sources when Candidate and Formal fail at the same path', async () => {
+  it('reports both sources when Candidate and current Semantic Model fail at the same path', async () => {
     const digest = (await validateCandidate(root)).reviewDigest!;
     const file = 'elements/project.root.md';
     await fs.writeFile(path.join(candidate, file), Buffer.from('---\n\xff\n---\n', 'latin1'));
     await fs.writeFile(path.join(root, '.xirang/model', file), Buffer.from('---\n# x\n\xfe\n---\n', 'latin1'));
     const result = await validateCandidate(root);
-    const errors = result.diagnostics.filter(item => item.code === 'NON_UTF8_UNIT_CONTENT');
+    expect(result.comparison).toEqual({ baseline: 'invalid', diff: 'unavailable', reason: 'current-model-invalid' });
+    const errors = result.diagnostics.filter(item => item.code === 'UNIT_ENCODING_INVALID');
     expect(errors).toMatchObject([
       { path: file, line: 2, repair: { templatePath: expect.stringContaining('model.md') } },
-      { path: file, source: 'formal', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
+      { path: file, source: 'current', line: 3, repair: { templatePath: expect.stringContaining('model.md') } },
     ]);
     const text = await runCLI(['candidate', 'check'], { cwd: root });
     const promotion = await promoteCandidate(root, digest).catch((error: Error) => error.message);
-    for (const message of ['candidate:elements/project.root.md:2', 'formal:elements/project.root.md:3', 'model.md']) {
+    for (const message of ['candidate:elements/project.root.md:2', 'current:elements/project.root.md:3', 'model.md']) {
       expect(text.stderr).toContain(message);
       expect(promotion).toContain(message);
     }
-    expect(text.stderr + promotion).not.toContain('formal:formal:');
+    expect(text.stderr + promotion).not.toContain('current:current:');
     await fs.copyFile(path.join(candidate, file), path.join(root, '.xirang/model', file));
     const same = await runCLI(['candidate', 'check', '--json'], { cwd: root });
-    const duplicates = JSON.parse(same.stdout).diagnostics.filter((item: { code: string }) => item.code === 'NON_UTF8_UNIT_CONTENT');
-    expect(duplicates).toMatchObject([{ scope: { line: 2, kind: 'candidate' } }, { scope: { line: 2, kind: 'formal' } }]);
+    const duplicates = JSON.parse(same.stdout).diagnostics.filter((item: { code: string }) => item.code === 'UNIT_ENCODING_INVALID');
+    expect(duplicates).toMatchObject([{ scope: { line: 2, kind: 'candidate' } }, { scope: { line: 2, kind: 'current' } }]);
   });
 
   it.each(['{entity: relationship-kind, identity: uses}', '"entity": relationship-kind\nidentity: uses'])(
@@ -531,7 +527,7 @@ describe('Candidate validation', () => {
       const unit = 'metamodel/uses.md';
       await fs.writeFile(path.join(candidate, unit), '---\n' + header + '\r\n---');
       const issues = (await validateCandidate(root)).diagnostics.filter(issue => issue.path === unit);
-      expect(issues.map(issue => issue.code)).toEqual(['FINAL_NEWLINE', 'LINE_ENDING_LF']);
+      expect(issues.map(issue => issue.code)).toEqual(['UNIT_FINAL_NEWLINE_INVALID', 'UNIT_LINE_ENDING_INVALID']);
       for (const issue of issues) expect(issue.repair?.templatePath).toContain('model-relationship-kind.md');
     },
   );
@@ -549,12 +545,12 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['LINE_ENDING_LF', '\r\n'], ['TRAILING_WHITESPACE', '  \n'], ['FINAL_NEWLINE', ''],
-    ['UTF8_BOM', '\uFEFF'], ['UNICODE_NFC', 'e\u0301'],
+    ['UNIT_LINE_ENDING_INVALID', '\r\n'], ['UNIT_TRAILING_WHITESPACE_INVALID', '  \n'], ['UNIT_FINAL_NEWLINE_INVALID', ''],
+    ['UNIT_BOM_UNSUPPORTED', '\uFEFF'], ['UNIT_NORMALIZATION_INVALID', 'e\u0301'],
   ])('repairs canonical model error %s with a canonical template', async (code, value) => {
     const file = path.join(candidate, 'elements/project.root.md');
     const source = await fs.readFile(file, 'utf8');
-    const input = code === 'UTF8_BOM' ? value + source : code === 'UNICODE_NFC' ? source.replace('validation', value) : source.trimEnd() + value;
+    const input = code === 'UNIT_BOM_UNSUPPORTED' ? value + source : code === 'UNIT_NORMALIZATION_INVALID' ? source.replace('validation', value) : source.trimEnd() + value;
     await fs.writeFile(file, input);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
     expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
@@ -563,17 +559,17 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['LINE_ENDING_LF', 'scope\r\n'], ['TRAILING_WHITESPACE', 'scope  \n'],
-    ['FINAL_NEWLINE', 'scope'], ['UTF8_BOM', '\uFEFFscope\n'],
-    ['UNICODE_NFC', 'e\u0301\n'], ['UTF8_REQUIRED', 'scope\n\xff\n'],
+    ['UNIT_LINE_ENDING_INVALID', 'scope\r\n'], ['UNIT_TRAILING_WHITESPACE_INVALID', 'scope  \n'],
+    ['UNIT_FINAL_NEWLINE_INVALID', 'scope'], ['UNIT_BOM_UNSUPPORTED', '\uFEFFscope\n'],
+    ['UNIT_NORMALIZATION_INVALID', 'e\u0301\n'], ['UNIT_ENCODING_INVALID', 'scope\n\xff\n'],
   ])('retains build.md repair evidence for %s', async (code, source) => {
     const file = path.join(candidate, 'build.md');
-    const bytes = Buffer.from(source, code === 'UTF8_REQUIRED' ? 'latin1' : 'utf8');
+    const bytes = Buffer.from(source, code === 'UNIT_ENCODING_INVALID' ? 'latin1' : 'utf8');
     await fs.writeFile(file, bytes);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
     expect(issue?.repair).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.stringContaining('build.md') });
     expect(inspectCanonicalText(await fs.readFile(issue!.repair!.templatePath))).toEqual([]);
-    if (code === 'UTF8_REQUIRED') {
+    if (code === 'UNIT_ENCODING_INVALID') {
       expect(issue?.line).toBe(2);
       expect(issue?.location).toBeUndefined();
       expect(issue?.repair).not.toHaveProperty('fragment');
@@ -594,12 +590,12 @@ describe('Candidate validation', () => {
       expect(await readTree(root)).toEqual(before);
       const { diagnostics } = JSON.parse(json.stdout);
       expect(diagnostics, json.stderr).toHaveLength(command === 'promote' ? 2 : 1);
-      if (command === 'promote') expect(diagnostics[1]).toMatchObject({ code: 'PROMOTION_FAILED', cause: diagnostics[0].code, suggestion: expect.any(String) });
+      if (command === 'promote') expect(diagnostics[1]).toMatchObject({ code: 'CANDIDATE_PROMOTION_FAILED', cause: diagnostics[0].code, suggestion: expect.any(String) });
       const [issue] = diagnostics;
       if (bytes.includes(0xff)) {
-        expect(issue).toMatchObject({ code: 'UTF8_REQUIRED', scope: { line: 2 } });
+        expect(issue).toMatchObject({ code: 'UNIT_ENCODING_INVALID', scope: { line: 2 } });
         expect(issue).not.toHaveProperty('location');
-        expect(text.stderr).toContain('candidate:build.md:2: UTF8_REQUIRED');
+        expect(text.stderr).toContain('candidate:build.md:2: UNIT_ENCODING_INVALID');
       } else {
         expect(issue.location).toEqual({ line: 1, column: 2, offset: 3 });
         expect(text.stderr).toContain('candidate:build.md:1:2 (byte offset 3)');
@@ -608,9 +604,9 @@ describe('Candidate validation', () => {
   });
 
   it.each([
-    ['scope\rnext', 'FINAL_NEWLINE', 2, 5, 10],
-    ['scope\rnext  \n', 'TRAILING_WHITESPACE', 2, 5, 10],
-    ['甲\r\nnext\re\u0301\n', 'UNICODE_NFC', 3, 1, 10],
+    ['scope\rnext', 'UNIT_FINAL_NEWLINE_INVALID', 2, 5, 10],
+    ['scope\rnext  \n', 'UNIT_TRAILING_WHITESPACE_INVALID', 2, 5, 10],
+    ['甲\r\nnext\re\u0301\n', 'UNIT_NORMALIZATION_INVALID', 3, 1, 10],
   ] as const)('locates canonical failures after bare CR in %j', async (source, code, line, column, offset) => {
     await fs.writeFile(path.join(candidate, 'build.md'), source);
     const issue = (await validateCandidate(root)).diagnostics.find(item => item.code === code);
@@ -620,11 +616,11 @@ describe('Candidate validation', () => {
   it.each([
     'scope\r\nnext\r', 'scope\r', 'scope\n\r\n\r', 'scope\n\n', '\r\r', 'scope\rnext', '',
   ])('retains final newline evidence across Candidate files for %j', async (source) => {
-    const files = ['build.md', 'elements/project.root.md', 'metamodel/k.md', 'relationships/r.yaml', 'views/v.md'];
+    const files = ['build.md', 'elements/project.root.md', 'metamodel/k.md', 'relationships/r.yaml'];
     for (const file of files) await fs.writeFile(path.join(candidate, file), source);
     const { diagnostics } = await validateCandidate(root);
     for (const file of files) {
-      const issue = diagnostics.find(item => item.path === file && item.code === 'FINAL_NEWLINE');
+      const issue = diagnostics.find(item => item.path === file && item.code === 'UNIT_FINAL_NEWLINE_INVALID');
       expect(issue?.repair, file).toMatchObject({ agentPrompt: expect.any(String), templatePath: expect.any(String) });
       if (source === 'scope\r\nnext\r') expect(issue?.location).toEqual({ line: 3, column: 1, offset: 12 });
     }
@@ -640,16 +636,16 @@ describe('Candidate validation', () => {
     expect(result.reviewDigest).toBeUndefined();
     expect(result.diagnostics).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        path: 'build.md', code: 'LINE_ENDING_LF', location: { line: 1, column: 8, offset: 7 },
+        path: 'build.md', code: 'UNIT_LINE_ENDING_INVALID', location: { line: 1, column: 8, offset: 7 },
       }),
       expect.objectContaining({
-        path: 'build.md', code: 'TRAILING_WHITESPACE', location: { line: 1, column: 6, offset: 5 },
+        path: 'build.md', code: 'UNIT_TRAILING_WHITESPACE_INVALID', location: { line: 1, column: 6, offset: 5 },
       }),
     ]));
     expect(await readTree(candidate)).toEqual(before);
   });
 
-  it('rejects a unit outside the four partitions', async () => {
+  it('rejects a unit outside the three partitions', async () => {
     await fs.mkdir(path.join(candidate, 'architecture'), { recursive: true });
     await fs.writeFile(path.join(candidate, 'architecture', 'model.c4'), 'model {}\n');
 
@@ -668,7 +664,7 @@ describe('Candidate validation', () => {
     const result = await validateCandidate(root);
 
     expect(result.valid).toBe(false);
-    expect(result.diagnostics.map(item => item.code)).toContain('MISSING_PARENT');
+    expect(result.diagnostics.map(item => item.code)).toContain('ELEMENT_PARENT_UNKNOWN');
   });
 
   it('accepts a Section of plain text and reports unresolved Kind constraint references', async () => {
@@ -682,11 +678,11 @@ describe('Candidate validation', () => {
     expect(result.valid).toBe(false);
     expect(result.reviewDigest).toBeUndefined();
     expect(result.diagnostics.map(item => item.code)).toEqual(expect.arrayContaining([
-      'UNRESOLVED_KIND_REFERENCE',
+      'KIND_REFERENCE_UNKNOWN',
     ]));
   });
 
-  it('rejects an empty Section with the same rule as the Formal model', async () => {
+  it('rejects an empty Section with the same rule as the current Semantic Model', async () => {
     await fs.writeFile(path.join(candidate, 'metamodel', 'capability.md'),
       '---\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n');
     await fs.writeFile(path.join(candidate, 'elements', 'capability.md'),
@@ -703,7 +699,7 @@ describe('Candidate validation', () => {
   it('keeps a misplaced entity valid while reporting a partition warning', async () => {
     await fs.rename(
       path.join(candidate, 'metamodel', 'project.md'),
-      path.join(candidate, 'views', 'project.md'),
+      path.join(candidate, 'elements', 'project.md'),
     );
 
     const result = await validateCandidate(root);
@@ -711,22 +707,22 @@ describe('Candidate validation', () => {
     expect(result.valid).toBe(true);
     expect(result.reviewDigest).toMatch(/^[a-f0-9]{64}$/);
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      level: 'WARNING',
-      code: 'ENTITY_PARTITION_MISMATCH',
-      path: 'views/project.md',
+      level: 'warning',
+      code: 'UNIT_PARTITION_MISMATCH',
+      path: 'elements/project.md',
       identity: 'project',
     }));
   });
 
   it('rejects Candidate source symlinks', async context => {
     if (process.platform === 'win32') return context.skip();
-    await fs.symlink(path.join(candidate, 'build.md'), path.join(candidate, 'views', 'linked.md'));
+    await fs.symlink(path.join(candidate, 'build.md'), path.join(candidate, 'elements', 'linked.md'));
 
     const result = await validateCandidate(root);
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'CANDIDATE_SYMLINK', path: 'views/linked.md' }),
+      expect.objectContaining({ code: 'CANDIDATE_SYMLINK_UNSUPPORTED', path: 'elements/linked.md' }),
     ]));
   });
 });

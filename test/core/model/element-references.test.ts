@@ -8,7 +8,7 @@ import { applyPreparedChangeSync, prepareChangeSync } from '../../../src/core/ch
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../../helpers/model-fixture.js';
 import { runCLI } from '../../helpers/run-cli.js';
 
-const code = 'UNRESOLVED_ELEMENT_REFERENCE';
+const code = 'ELEMENT_REFERENCE_UNKNOWN';
 const link = '[the **shared** rule](element:rule.D_1)';
 const cases = `### Section: Key Examples
 
@@ -27,16 +27,16 @@ describe('Element references in complete models', () => {
   beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'xirang-references-')); });
   afterEach(async () => fs.rm(root, { recursive: true, force: true }));
 
-  it('checks Definition and each Section once per missing Element, not a same-named Kind or View', async () => {
+  it('checks Definition and each Section once per missing Element, not a same-named Kind', async () => {
     await writeProjectModel(root, minimalModel({
-      elementKinds: [{ identity: 'rule.D_1' }], views: [{ identity: 'rule.D_1' }],
+      elementKinds: [{ identity: 'rule.D_1' }],
       elements: [{ identity: 'owner', fileName: 'moved', definition: `${link} and ${link}.`,
         sections: `## Contract\n\n### Section: Rules\n\nThe owner MUST use ${link}.\n\n${cases}` }],
     }));
     const result = await runCLI(['arch', 'check', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
-    expect(data).toEqual({ scope: { model: 'formal' }, valid: false, counts: { errors: 3, warnings: 0 } });
+    expect(data).toEqual({ scope: { model: 'current' }, valid: false, counts: { errors: 3, warnings: 0 } });
     expect(diagnostics).toHaveLength(3);
     for (const diagnostic of diagnostics) {
       expect(diagnostic).toMatchObject({ code, identity: 'owner', scope: { file: path.posix.join('elements', 'moved.md'), line: expect.any(Number) } });
@@ -44,7 +44,7 @@ describe('Element references in complete models', () => {
       expect(diagnostic.message).toContain('rule.D_1');
     }
     const messages = diagnostics.map(({ message }: { message: string }) => message);
-    for (const location of ['Definition', 'Section: Rules', 'Section: Key Examples']) {
+    for (const location of ['Definition', 'Section: `Rules`', 'Section: `Key Examples`']) {
       expect(messages).toContainEqual(expect.stringContaining(location));
     }
   });
@@ -64,7 +64,7 @@ describe('Element references in complete models', () => {
     expect(await runCLI(['arch', 'check'], { cwd: root })).toMatchObject({ exitCode: 0, stdout: '', stderr: '' });
   });
 
-  it('validates Candidate against its own Elements rather than the Formal model', async () => {
+  it('validates Candidate against its own Elements rather than the current Semantic Model', async () => {
     await writeProjectModel(root, minimalModel({ elements: [
       { identity: 'consumer', definition: link }, { identity: 'rule.D_1' },
     ] }));
@@ -85,7 +85,7 @@ describe('Element references in complete models', () => {
     const source = path.join('elements', 'b.md');
     const submitted = elementUnit({ identity: 'b', sections: `## Contract\n\n${cases}` });
     await expect(writebackExpectedModel(root, 'edit', source, submitted)).rejects.toMatchObject({
-      code: 'INVALID_TARGET', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
+      code: 'WRITEBACK_TARGET_INVALID', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
     });
     expect(await fs.readFile(path.join(directory, source), 'utf8')).toBe(original);
   });
@@ -108,8 +108,8 @@ describe('Element references in complete models', () => {
     const result = await runCLI(['arch', 'check', '--change', 'remove', '--json'], { cwd: root });
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout).diagnostics).toMatchObject([{
-      code, scope: { kind: 'formal', file: path.posix.join('elements', 'b.md') },
-      message: expect.stringMatching(/b .*Key Examples.*rule\.D_1/),
+      code, scope: { kind: 'current', file: path.posix.join('elements', 'b.md') },
+      message: expect.stringMatching(/`b` .*Key Examples.*`rule\.D_1`/),
     }]);
     await expect(prepareChangeSync(root, 'remove')).rejects.toThrow(code);
   });

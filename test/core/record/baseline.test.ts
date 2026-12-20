@@ -22,7 +22,6 @@ function model(): SemanticModel {
       { declaration: { identity: 'other', kind: 'unrelated', parent: 'root', title: 'Other', definition: 'Other.' }, sections: [] },
     ],
     relationships: [{ source: 'a', kind: 'uses', target: 'b' }],
-    views: [{ identity: 'overview', include: ['a'] }],
   };
 }
 
@@ -68,7 +67,7 @@ describe('关联上下文基准', () => {
 
   it('范围外对象只留指纹作为证据，不保存正文', () => {
     const baseline = captureRelevantBaseline(model(), payload);
-    expect(Object.keys(baseline.reached!)).toEqual(expect.arrayContaining(['element:b', 'element:root', 'element:other', 'view:overview']));
+    expect(Object.keys(baseline.reached!)).toEqual(expect.arrayContaining(['element:b', 'element:root', 'element:other']));
     expect(Object.keys(baseline.reached!).some(key => key in baseline.objects)).toBe(false);
     expect(captureRelevantBaseline(null, payload)).toEqual({ modelState: 'absent', objects: {} });
   });
@@ -134,8 +133,8 @@ describe('关联上下文基准', () => {
         { entity: 'element-declaration', identity: 'a', how: 'modified', fields: ['sections'] }],
       ['parent', value => { element(value, 'domain').declaration.definition = '关联 parent 变化'; },
         { entity: 'element-declaration', identity: 'domain', how: 'modified', fields: ['definition'] }],
-      ['Kind', value => { value.elementKinds.find(item => item.identity === 'capability')!.nodePresentation = { shape: 'component' }; },
-        { entity: 'element-kind', identity: 'capability', how: 'modified', fields: ['nodePresentation'] }],
+      ['Kind', value => { value.elementKinds.find(item => item.identity === 'capability')!.body = 'Updated Kind semantics.'; },
+        { entity: 'element-kind', identity: 'capability', how: 'modified', fields: ['body'] }],
       ['Relationship Kind', value => { value.relationshipKinds[0].body = 'changed'; },
         { entity: 'relationship-kind', identity: 'uses', how: 'modified', fields: ['body'] }],
     ];

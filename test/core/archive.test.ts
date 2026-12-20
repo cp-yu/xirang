@@ -111,7 +111,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(path.join(dir, 'proposal.md'), 'Example');
     const claim = vi.spyOn(fs, 'mkdtemp');
     const mkdir = vi.spyOn(fs, 'mkdir');
-    await expect(archiveCommand.execute('demo', { yes: true })).rejects.toThrow(/Git checkout query failed/);
+    await expect(archiveCommand.execute('demo', { yes: true })).rejects.toMatchObject({ code: 'GIT_QUERY_FAILED' });
     expect(claim).not.toHaveBeenCalled();
     expect(mkdir).not.toHaveBeenCalled();
   });
@@ -178,7 +178,7 @@ describe('ArchiveCommand', () => {
     } finally { release.mockRestore(); }
   });
 
-  it('restores Formal, the active Change and Records when moving a second bound Record fails', async () => {
+  it('restores the current Semantic Model, the active Change and Records when moving a second bound Record fails', async () => {
     const name = 'archive-record-rollback';
     const changeDir = await writeSemanticArchiveFixture(name);
     const first = await confirmedArchiveRecord('first.md', name);
@@ -216,7 +216,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(source.absolutePath, edited);
     await expect(listBoundRecords(tempDir, name)).rejects.toThrow('damaged.md');
     await archiveCommand.execute(name, { yes: true, abandon: mode === 'abandon', json: true });
-    expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message: expect.stringContaining('damaged.md') }));
+    expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'RECORD_ENCODING_INVALID', message: expect.stringContaining('damaged.md') }));
     expect(await fs.readFile(source.absolutePath)).toEqual(edited);
     await expect(fs.stat(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
@@ -231,7 +231,7 @@ describe('ArchiveCommand', () => {
     const direct = await runCLI(['record', 'show', 'ledger.md', '--json'], { cwd: tempDir });
     const { message, repair, scope } = JSON.parse(direct.stdout).diagnostics[0];
     expect(message).toMatch(/ledger\.md:\d+/);
-    expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') });
+    expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md') });
     const args = ['archive', name, '--yes'];
     const json = await runCLI([...args, '--json'], { cwd: tempDir });
     const text = await runCLI(args, { cwd: tempDir });
@@ -239,7 +239,7 @@ describe('ArchiveCommand', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr + result.stdout).toContain('completely empty Change');
     }
-    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message, repair, scope }));
+    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RECORD_ENCODING_INVALID', message, repair, scope }));
     expect.soft(text.stderr).toContain(message);
     expect.soft(text.stderr).toContain('xirang record repair');
     expect.soft(text.stderr).toContain('record.md');
@@ -257,7 +257,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(damaged.absolutePath, bytes);
     await archiveCommand.execute(name, { yes: true, json: true });
     const warnings = vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line));
-    expect(warnings.filter(item => item.code === 'INVALID_RECORD_ROUTING')).toHaveLength(1);
+    expect(warnings.filter(item => item.code === 'RECORD_ENCODING_INVALID')).toHaveLength(1);
     expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0]).movedRecords).toEqual(['bound.md']);
     expect(await fs.readFile(damaged.absolutePath)).toEqual(bytes);
   });
@@ -271,7 +271,7 @@ describe('ArchiveCommand', () => {
     await fs.rename(changes, relocated);
     await fs.symlink(relocated, changes, process.platform === 'win32' ? 'junction' : 'dir');
     const before = await readSyncModelTree(tempDir);
-    await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/regular directory/);
+    await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/not a directory or is a symbolic link/);
     expect(await fs.readFile(source.absolutePath)).toEqual(source.bytes);
     expect(await readSyncModelTree(tempDir)).toEqual(before);
     expect(await fs.readdir(path.join(relocated, 'archive'))).toEqual([]);
@@ -445,7 +445,7 @@ git:
       await expect(fs.readFile(modelFile)).resolves.toEqual(model);
     });
 
-    it('blocks an interrupted delivery until inspected, then abandons without rolling Formal back', async () => {
+    it('blocks an interrupted delivery until inspected, then abandons without rolling back the current Semantic Model', async () => {
       const name = 'interrupted-delivery';
       const source = await writeSemanticArchiveFixture(name);
       const changes = path.dirname(source);
@@ -560,7 +560,7 @@ git:
         'elements/broken.md': '---\nentity: element-declaration\n---\n',
       });
 
-      await expect(archiveCommand.execute(changeName, { yes: true })).rejects.toThrow(/MISSING_IDENTITY/);
+      await expect(archiveCommand.execute(changeName, { yes: true })).rejects.toThrow(/IDENTITY_MISSING/);
     });
 
     it('keeps the Change active when an Element declaration omits its operation and has no Section operations', async () => {
@@ -568,11 +568,11 @@ git:
       const unit = 'elements/existing.id.md';
       const delta = MODIFY_EXISTING.replace('operation: MODIFIED\n', '');
       const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
-      const formal = path.join(tempDir, '.xirang', 'model', unit);
-      const before = await fs.readFile(formal);
+      const current = path.join(tempDir, '.xirang', 'model', unit);
+      const before = await fs.readFile(current);
 
-      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(`delta:${unit} [existing.id]: MISSING_OPERATION`);
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
+      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(`delta:${unit} [existing.id]: DELTA_OPERATION_MISSING`);
+      await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
     });
@@ -580,38 +580,38 @@ git:
     it('archives an unchanged navigation declaration without applying a Delta', async () => {
       const name = 'navigation-declaration';
       const unit = 'elements/existing.id.md';
-      const formal = path.join(tempDir, '.xirang', 'model', unit);
-      const before = await fs.readFile(formal);
+      const current = path.join(tempDir, '.xirang', 'model', unit);
+      const before = await fs.readFile(current);
       const delta = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary' });
       const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
 
       await archiveCommand.execute(name, { yes: true, json: true });
 
       const { archive } = JSON.parse(vi.mocked(console.log).mock.lastCall![0]);
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
+      await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(tempDir, archive, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
     it.each([
-      ['## ADDED Sections\n- ### Section: Omitted\nLost behavior.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['## MODIFIED Sections\nUnscoped content.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['Unscoped content.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['# The system SHALL not expose private notes.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['## MODIFIED Sections\n', 'EMPTY_OPERATION_BLOCK'],
-      ['## ADDED Sections\n\n## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n', 'DUPLICATE_OPERATION_BLOCK'],
+      ['## ADDED Sections\n- ### Section: Omitted\nLost behavior.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['## MODIFIED Sections\nUnscoped content.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['Unscoped content.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['# The system SHALL not expose private notes.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['## MODIFIED Sections\n', 'DELTA_OPERATION_BLOCK_EMPTY'],
+      ['## ADDED Sections\n\n## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n', 'DELTA_OPERATION_BLOCK_DUPLICATE'],
       ['## ADDED Sections\n\n### Section: No text\n', 'SECTION_EMPTY'],
-      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## REMOVED Sections\n', 'EMPTY_OPERATION_BLOCK'],
-      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## RENAMED Sections\n- Old to New\n', 'UNSUPPORTED_OPERATION'],
-      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n\n    ```md\n\n## RENAMED Sections\n### Section: Old\n', 'UNSUPPORTED_OPERATION'],
-      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## DELETED Sections\n### Section: Old\n', 'DELETED Sections is unsupported'],
+      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## REMOVED Sections\n', 'DELTA_OPERATION_BLOCK_EMPTY'],
+      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## RENAMED Sections\n- Old to New\n', 'DELTA_OPERATION_UNSUPPORTED'],
+      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n\n    ```md\n\n## RENAMED Sections\n### Section: Old\n', 'DELTA_OPERATION_UNSUPPORTED'],
+      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## DELETED Sections\n### Section: Old\n', 'Unsupported Section operation heading `## DELETED Sections`'],
       ['### Section: Unscoped\nThe system SHALL preserve this requirement.\n\n## ADDED Sections\n\n### Section: Scoped\nThe system SHALL keep this requirement.\n', 'Unscoped'],
       ['## ADDED Sections\n\n### Section:  \nThe system SHALL not lose this text.\n\n### Section: Titled\nThe system SHALL preserve the titled Section.\n', 'Malformed Section header'],
       ['## ADDED Sections\n\n### Section: Valid\nThe system SHALL retain this Section.\n\n## REMOVED Sections\n- ### Section:   \n', 'Malformed Section header'],
       ['## ADDED Sections\n\n### Section: Valid\nThe system SHALL retain this Section.\n\n## REMOVED Sections\n- `### Section:   `\n', 'Malformed Section header'],
-      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n  ## DELETED Sections\n### Section: Old\n', 'DELETED Sections is unsupported'],
+      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n  ## DELETED Sections\n### Section: Old\n', 'Unsupported Section operation heading `## DELETED Sections`'],
       ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n  ### Section:  \nThe system SHALL not silently omit this text.\n', 'Malformed Section header'],
-      ['## REMOVED Sections\n### Section: Old\nREMOVED entries must not carry prose.\n', 'REMOVED Sections may only name'],
+      ['## REMOVED Sections\n### Section: Old\nREMOVED entries must not carry prose.\n', 'A Section under `## REMOVED Sections` contains more than its name'],
       ['## ADDED Sections\n### Section: ###\nThe system SHALL not install an unnamed Section.\n\n### Section: Valid\nThe system SHALL keep this requirement.\n', 'Malformed Section header'],
       ['## REMOVED Sections\n- `### Section: ###`\n### Section: Old\n', 'Malformed Section header'],
     ])('keeps model and Change intact when Section operations are invalid (%s)', async (body, errorCode) => {
@@ -628,27 +628,27 @@ git:
     it.each(['### Section: Legacy behavior ###', '- `### Section: Legacy behavior ###`'])('rejects an ambiguous removal instead of silently leaving the Section (%s)', async header => {
       const name = 'ambiguous-removal';
       const unit = 'elements/existing.id.md';
-      const formal = path.join(tempDir, '.xirang', 'model', unit);
+      const current = path.join(tempDir, '.xirang', 'model', unit);
       const before = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary',
         sections: '## Contract\n\n### Section: Legacy behavior\nThe system SHALL offer the legacy behavior.' });
-      await fs.writeFile(formal, before);
+      await fs.writeFile(current, before);
       const delta = MODIFY_EXISTING + `## REMOVED Sections\n${header}\n`;
       const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
 
       await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/Malformed Section header/);
-      await expect(fs.readFile(formal, 'utf8')).resolves.toBe(before);
+      await expect(fs.readFile(current, 'utf8')).resolves.toBe(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
     });
 
-    it('rejects a compiled target that loses an untouched Section when read as Formal', async () => {
+    it('rejects a compiled target that loses an untouched Section when read as the current Semantic Model', async () => {
       const name = 'unreadable-section-target';
       const unit = 'elements/existing.id.md';
-      const formal = path.join(tempDir, '.xirang', 'model', unit);
+      const current = path.join(tempDir, '.xirang', 'model', unit);
       const before = elementUnit({ identity: 'existing.id', title: 'Existing', definition: 'Existing summary',
         sections: '## Contract\n\n### Section: First\nThe system SHALL do the first thing.\n\n'
           + '### Section: Untouched\nThe system SHALL do the second thing.' });
-      await fs.writeFile(formal, before);
+      await fs.writeFile(current, before);
       const delta = MODIFY_EXISTING + '## MODIFIED Sections\n\n### Section: First\nThe system SHALL change the first thing.\n\n```text\nexample\n';
       const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
       const rename = vi.spyOn(fs, 'rename');
@@ -658,7 +658,7 @@ git:
       } finally {
         rename.mockRestore();
       }
-      await expect(fs.readFile(formal, 'utf8')).resolves.toBe(before);
+      await expect(fs.readFile(current, 'utf8')).resolves.toBe(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
     });
@@ -674,10 +674,10 @@ git:
       }] }));
       await writeChangeDelta(tempDir, 'auth-example', { 'elements/auth.md': delta! });
       await archiveCommand.execute('auth-example', { yes: true });
-      const formal = await fs.readFile(path.join(tempDir, '.xirang', 'model', 'elements', 'auth.md'), 'utf8');
-      expect(formal).toContain('after 30 minutes of inactivity');
-      expect(formal).toContain('### Section: Two-Factor Authentication');
-      expect(formal).not.toContain('### Section: Remember Me');
+      const current = await fs.readFile(path.join(tempDir, '.xirang', 'model', 'elements', 'auth.md'), 'utf8');
+      expect(current).toContain('after 30 minutes of inactivity');
+      expect(current).toContain('### Section: Two-Factor Authentication');
+      expect(current).not.toContain('### Section: Remember Me');
     });
 
     it('delivers the first-change tutorial using the documented Delta path', async () => {
@@ -693,8 +693,8 @@ git:
       await archiveCommand.execute('add-dark-mode', { yes: true, json: true });
 
       const { archive } = JSON.parse(vi.mocked(console.log).mock.lastCall![0]);
-      const formal = path.join(tempDir, '.xirang', 'model', 'elements', 'ui.md');
-      await expect(fs.readFile(formal, 'utf8')).resolves.toContain('### Section: Theme Selection');
+      const current = path.join(tempDir, '.xirang', 'model', 'elements', 'ui.md');
+      await expect(fs.readFile(current, 'utf8')).resolves.toContain('### Section: Theme Selection');
       await expect(fs.readFile(path.join(tempDir, archive, unit), 'utf8')).resolves.toBe(delta);
     });
 
@@ -709,6 +709,37 @@ git:
       expect(section?.body).toBe('The system SHALL publish the result.\n\n   #### Example\nThe result is visible.');
     });
 
+    it('preserves unknown Element Kind frontmatter when a MODIFIED Delta rewrites the Kind', async () => {
+      const unit = path.join('metamodel', 'capability.md');
+      const file = path.join(tempDir, '.xirang', 'model', unit);
+      const original = await fs.readFile(file, 'utf8');
+      await fs.writeFile(file, original.replace('contract: optional\n', 'contract: optional\nnodePresentation:\n  color: unknown\n'));
+      const delta = '---\noperation: MODIFIED\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n\nUpdated Kind body.\n';
+      await writeChangeDelta(tempDir, 'modify-kind', { [unit]: delta });
+
+      await archiveCommand.execute('modify-kind', { yes: true });
+
+      const rewritten = await fs.readFile(file, 'utf8');
+      expect(rewritten).toContain('Updated Kind body.');
+      expect(rewritten).toContain('nodePresentation:\n  color: unknown\n');
+    });
+
+    it('preserves Relationship Kind presentation when delivering a body-only Delta', async () => {
+      const unit = path.join('metamodel', 'uses.md');
+      const file = path.join(tempDir, '.xirang', 'model', unit);
+      const header = '---\nentity: relationship-kind\nidentity: uses\nsourceKinds: [capability]\n';
+      await fs.writeFile(file, header + 'presentation:\n  color: red\n---\n\nExisting Kind body.\n');
+      const delta = header.replace('---\n', '---\noperation: MODIFIED\n') + '---\n\nUpdated Kind body.\n';
+      await writeChangeDelta(tempDir, 'modify-relationship-kind', { [unit]: delta });
+
+      await archiveCommand.execute('modify-relationship-kind', { yes: true });
+
+      const rewritten = await fs.readFile(file, 'utf8');
+      expect(rewritten).toContain('Updated Kind body.');
+      expect(rewritten).not.toContain('Existing Kind body.');
+      expect(rewritten).toContain('presentation:\n  color: red\n');
+    });
+
     it('delivers normative Section prose below an ordinary subheading', async () => {
       const unit = 'elements/existing.id.md';
       const body = '## ADDED Sections\n\n### Section: Feature\n\n#### Rules\n\nThe system SHALL publish the result.\n';
@@ -719,51 +750,48 @@ git:
     });
 
     it.each([
-      ['relationships/empty.yaml', 'relationships: []\n', 'EMPTY_OPERATION_BLOCK'],
-      ['views/overview.md', '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\n---\n## ADDED Sections\n', 'UNEXPECTED_REMOVED_CONTENT'],
-      ['views/overview.md', '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n', 'UNEXPECTED_REMOVED_CONTENT'],
-    ])('keeps Formal and the active Change when a non-Element unit is invalid (%s)', async (unit, delta, code) => {
-      await writeProjectModel(tempDir, minimalModel({ views: [{ identity: 'overview' }] }));
-      const view = path.join(tempDir, '.xirang', 'model', 'views', 'overview.md');
-      const before = await fs.readFile(view);
+      ['relationships/empty.yaml', 'relationships: []\n', 'DELTA_OPERATION_BLOCK_EMPTY'],
+      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\n---\n## ADDED Sections\n', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
+      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
+    ])('keeps the current Semantic Model and the active Change when a non-Element unit is invalid (%s)', async (unit, delta, code) => {
+      const model = path.join(tempDir, '.xirang', 'model', 'metamodel', 'capability.md');
+      const before = await fs.readFile(model);
       const source = await writeChangeDelta(tempDir, 'invalid-non-element', { [unit]: delta });
 
       await expect(archiveCommand.execute('invalid-non-element', { yes: true })).rejects.toThrow(code);
-      await expect(fs.readFile(view)).resolves.toEqual(before);
+      await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
     });
 
-    it('rejects an empty Section on an Element declared in the views partition', async () => {
+    it('rejects an empty Section on an Element declared in the Metamodel partition', async () => {
       const source = await writeChangeDelta(tempDir, 'misplaced-section', {
-        'views/section.md': MODIFY_EXISTING + '## ADDED Sections\n\n### Section: No text\n',
+        'metamodel/section.md': MODIFY_EXISTING + '## ADDED Sections\n\n### Section: No text\n',
       });
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const before = await fs.readFile(model);
-      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*SECTION_EMPTY/);
+      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:metamodel\/section\.md:12 \[existing\.id#No text\]: .*SECTION_EMPTY/);
       await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
 
-    it('installs ordinary readable Formal units for all dot-prefixed Delta identities', async () => {
+    it('installs ordinary readable current Semantic Model units for all dot-prefixed Delta identities', async () => {
       const added = (unit: string) => '---\noperation: ADDED\n' + unit.slice(4);
       await writeChangeDelta(tempDir, 'dot-identity', {
         'metamodel/.element-kind.md': added(elementKindUnit({ identity: '.element-kind' })),
         'metamodel/.relationship-kind.md': '---\noperation: ADDED\nentity: relationship-kind\nidentity: .relationship-kind\n---\n',
         'elements/.element.md': added(elementUnit({ identity: '.element', kind: '.element-kind' })),
         'relationships/.relationship-kind.yaml': 'relationships:\n  - operation: ADDED\n    source: .element\n    kind: .relationship-kind\n    target: root\n',
-        'views/.view.md': '---\noperation: ADDED\nentity: authored-view\nidentity: .view\ninclude: "*"\n---\n',
         'elements/.element.md.12345678-1234-4321-8765-0123456789ab.tmp': 'not a Delta unit',
       });
       await archiveCommand.execute('dot-identity', { yes: true });
       const { parseSemanticModel } = await import('../../src/core/model/parser.js');
       const { model, diagnostics } = await parseSemanticModel(path.join(tempDir, '.xirang', 'model'));
-      expect(diagnostics.filter(item => item.level === 'ERROR')).toEqual([]);
+      expect(diagnostics.filter(item => item.level === 'error')).toEqual([]);
       expect(model.elements.map(element => element.declaration.identity)).toContain('.element');
       expect(model.elementKinds.map(kind => kind.identity)).toContain('.element-kind');
       expect(model.relationshipKinds.map(kind => kind.identity)).toContain('.relationship-kind');
       expect(model.relationships).toContainEqual({ source: '.element', kind: '.relationship-kind', target: 'root' });
-      expect(model.views.map(view => view.identity)).toContain('.view');
     });
 
     async function prepareFirstChange(includeRoot = true) {
@@ -789,7 +817,7 @@ git:
 
     it('does not deliver a nonempty first target without its root', async () => {
       const { modelDir, source } = await prepareFirstChange(false);
-      await expect(archiveCommand.execute('bootstrap', { yes: true })).rejects.toThrow(/MISSING_PROJECT_ROOT/);
+      await expect(archiveCommand.execute('bootstrap', { yes: true })).rejects.toThrow(/PROJECT_ROOT_MISSING/);
       await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -829,11 +857,11 @@ git:
       const { prepareChangeSync, applyPreparedChangeSync } = await import('../../src/core/change-sync.js');
       const prepared = await prepareChangeSync(tempDir, 'bootstrap');
       await fs.mkdir(modelDir);
-      const views = path.join(modelDir, 'views');
-      await fs.writeFile(views, 'not a directory');
-      await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
-      expect(await fs.readdir(modelDir)).toEqual(['views']);
-      expect(await fs.readFile(views, 'utf8')).toBe('not a directory');
+      const partition = path.join(modelDir, 'relationships');
+      await fs.writeFile(partition, 'not a directory');
+      await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/MODEL_DIRECTORY_INVALID/);
+      expect(await fs.readdir(modelDir)).toEqual(['relationships']);
+      expect(await fs.readFile(partition, 'utf8')).toBe('not a directory');
     });
 
     it.each([false, true])('rejects actual destination aliases but preserves distinct paths (simulate case folding=%s)', async simulate => {
@@ -867,16 +895,16 @@ git:
       } finally { folded?.mockRestore(); }
     });
 
-    it('delivers an explicit no-op without probing unchanged case-distinct Formal paths', async ({ skip }) => {
+    it('delivers an explicit no-op without probing unchanged case-distinct current Semantic Model paths', async ({ skip }) => {
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');
-      if (await fs.access(path.join(modelDir, 'ROOT.md')).then(() => true, () => false)) return skip('Formal directory is case-insensitive');
+      if (await fs.access(path.join(modelDir, 'ROOT.md')).then(() => true, () => false)) return skip('current Semantic Model directory is case-insensitive');
       await fs.writeFile(path.join(modelDir, 'Foo.md'), elementUnit({ identity: 'Foo' }));
       await fs.writeFile(path.join(modelDir, 'foo.md'), elementUnit({ identity: 'foo' }));
       const before = await readSyncModelTree(tempDir);
       const source = await writeChangeDelta(tempDir, 'readonly-noop', { '.delta-noop': '' });
       const mkdtemp = fs.mkdtemp;
       const denyWrite = vi.spyOn(fs, 'mkdtemp').mockImplementation(async (prefix, options) => {
-        if (path.dirname(String(prefix)) === modelDir) throw Object.assign(new Error('read-only Formal directory'), { code: 'EACCES' });
+        if (path.dirname(String(prefix)) === modelDir) throw Object.assign(new Error('read-only current Semantic Model directory'), { code: 'EACCES' });
         return mkdtemp(prefix, options);
       });
       try {
@@ -889,10 +917,10 @@ git:
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
-    it.each([false, true])('names both owners of an alias to an existing Formal unit (remove existing=%s)', async removeExisting => {
+    it.each([false, true])('names both owners of an alias to an existing current Semantic Model unit (remove existing=%s)', async removeExisting => {
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');
-      const formal = path.join(modelDir, 'existing.id.md');
-      const before = await fs.readFile(formal);
+      const current = path.join(modelDir, 'existing.id.md');
+      const before = await fs.readFile(current);
       const unit = 'elements/new.md';
       const delta = '---\noperation: ADDED\n' + elementUnit({ identity: 'EXISTING.ID' }).slice(4);
       const removed = '---\noperation: REMOVED\nentity: element-declaration\nidentity: existing.id\n---\n';
@@ -909,7 +937,7 @@ git:
       });
       const read = fs.readFile;
       const readAliased = vi.spyOn(fs, 'readFile').mockImplementation((file, options) =>
-        read(String(file) === path.join(modelDir, 'EXISTING.ID.md') ? formal : file, options));
+        read(String(file) === path.join(modelDir, 'EXISTING.ID.md') ? current : file, options));
       try {
         await expect(archiveCommand.execute('existing-alias', { yes: true })).rejects.toThrow(
           /collision: (?=.*element-declaration EXISTING\.ID at elements\/EXISTING\.ID\.md)(?=.*element-declaration existing\.id at elements\/existing\.id\.md)/,
@@ -918,7 +946,7 @@ git:
         readAliased.mockRestore();
         folded.mockRestore();
       }
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
+      await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       if (removeExisting) await expect(fs.readFile(path.join(source, 'elements/old.md'), 'utf8')).resolves.toBe(removed);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
@@ -929,9 +957,9 @@ git:
         relationshipKinds: [{ identity: 'first' }, { identity: 'OWNED' }],
       }));
       const directory = path.join(tempDir, '.xirang', 'model', 'relationships');
-      const formal = path.join(directory, 'owned.yaml');
+      const current = path.join(directory, 'owned.yaml');
       const before = 'relationships:\n  - source: root\n    kind: first\n    target: existing.id\n';
-      await fs.writeFile(formal, before);
+      await fs.writeFile(current, before);
       const delta = 'relationships:\n  - operation: ADDED\n    source: existing.id\n    kind: OWNED\n    target: root\n';
       const source = await writeChangeDelta(tempDir, 'relationship-alias', { 'relationships/new.yaml': delta });
       const lstat = fs.lstat;
@@ -947,7 +975,7 @@ git:
           /collision:(?=.*root -\[first\]-> existing\.id at relationships\/owned\.yaml)(?=.*existing\.id -\[OWNED\]-> root at relationships\/OWNED\.yaml)/,
         );
       } finally { folded.mockRestore(); }
-      await expect(fs.readFile(formal, 'utf8')).resolves.toBe(before);
+      await expect(fs.readFile(current, 'utf8')).resolves.toBe(before);
       await expect(fs.readFile(path.join(source, 'relationships/new.yaml'), 'utf8')).resolves.toBe(delta);
     });
 
@@ -956,20 +984,18 @@ git:
         elements: [{ identity: 'existing.id', title: 'Existing', definition: 'Existing summary' }],
         elementKinds: [{ identity: 'family', parents: ['domain', 'capability'], children: ['domain', 'capability'] }],
         relationshipKinds: [{ identity: 'links', sourceKinds: ['domain', 'capability'], targetKinds: ['domain', 'capability'] }],
-        views: [{ identity: 'ordered', include: '[root, existing.id]', exclude: '[root, existing.id]' }],
       }));
       const delta = {
         'metamodel/family.md': `---\noperation: ${operation}\nentity: element-kind\nidentity: family\ncontract: optional\nparents: [capability, domain]\nchildren: [capability, domain]\n---\n`,
         'metamodel/links.md': `---\noperation: ${operation}\nentity: relationship-kind\nidentity: links\nsourceKinds: [capability, domain]\ntargetKinds: [capability, domain]\n---\n`,
-        'views/ordered.md': `---\noperation: ${operation}\nentity: authored-view\nidentity: ordered\ninclude: [existing.id, root]\nexclude: [existing.id, root]\n---\n`,
       };
-      const formalFiles = Object.keys(delta).map(file => path.join(tempDir, '.xirang/model', file));
-      const before = await Promise.all(formalFiles.map(file => fs.readFile(file)));
+      const currentFiles = Object.keys(delta).map(file => path.join(tempDir, '.xirang/model', file));
+      const before = await Promise.all(currentFiles.map(file => fs.readFile(file)));
       const source = await writeChangeDelta(tempDir, 'unordered', delta);
 
       await archiveCommand.execute('unordered', { yes: true });
 
-      expect(await Promise.all(formalFiles.map(file => fs.readFile(file)))).toEqual(before);
+      expect(await Promise.all(currentFiles.map(file => fs.readFile(file)))).toEqual(before);
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
@@ -1007,25 +1033,22 @@ git:
         `---\noperation: REMOVED\nentity: ${entity}\nidentity: ${identity}\n---\n`;
 
       it.each([
-        ['Element Declaration', 'elements/invalid.md', removal('element-declaration'), 'INVALID_IDENTITY'],
-        ['Element Kind', 'metamodel/invalid.md', removal('element-kind'), 'INVALID_IDENTITY'],
-        ['Relationship Kind', 'metamodel/invalid.md', removal('relationship-kind'), 'INVALID_IDENTITY'],
-        ['Authored View', 'views/invalid.md', removal('authored-view'), 'INVALID_IDENTITY'],
-        ['reserved Authored View', 'views/invalid.md', removal('authored-view', 'full-model'), 'RESERVED_VIEW_IDENTITY'],
-        ['Section host', 'elements/invalid.md', elementUnit({ identity: 'bad identity' }) + '## REMOVED Sections\n### Section: Old behavior\n', 'INVALID_IDENTITY'],
+        ['Element Declaration', 'elements/invalid.md', removal('element-declaration'), 'IDENTITY_INVALID'],
+        ['Element Kind', 'metamodel/invalid.md', removal('element-kind'), 'IDENTITY_INVALID'],
+        ['Relationship Kind', 'metamodel/invalid.md', removal('relationship-kind'), 'IDENTITY_INVALID'],
+        ['Section host', 'elements/invalid.md', elementUnit({ identity: 'bad identity' }) + '## REMOVED Sections\n### Section: Old behavior\n', 'IDENTITY_INVALID'],
         ...['source', 'kind', 'target'].map(field => {
           const relationship = { source: 'root', kind: 'links', target: 'existing.id', [field]: 'bad identity' };
-          return [`Relationship ${field}`, 'relationships/invalid.yaml', `relationships:\n  - operation: REMOVED\n    source: ${relationship.source}\n    kind: ${relationship.kind}\n    target: ${relationship.target}\n`, 'INVALID_IDENTITY'];
+          return [`Relationship ${field}`, 'relationships/invalid.yaml', `relationships:\n  - operation: REMOVED\n    source: ${relationship.source}\n    kind: ${relationship.kind}\n    target: ${relationship.target}\n`, 'IDENTITY_INVALID'];
         }),
       ])('does not mistake an invalid removal for an already-applied one (%s)', async (_label, unit, delta, code) => {
         const name = 'invalid-removal';
         const source = await writeChangeDelta(tempDir, name, { 'elements/existing.id.md': MODIFY_EXISTING, [unit]: delta });
         const before = await readSyncModelTree(tempDir);
 
-        const identity = code === 'RESERVED_VIEW_IDENTITY' ? 'full-model' : 'bad identity';
+        const identity = 'bad identity';
         const line = delta.split('\n').findIndex(row => row.includes(identity)) + 1;
-        const address = code === 'RESERVED_VIEW_IDENTITY' ? ' [full-model]' : '';
-        await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow('delta:' + unit + ':' + line + address + ': ' + code);
+        await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow('delta:' + unit + ':' + line + ': ' + code);
         await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
         await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
         await expect(fs.readFile(path.join(source, 'elements/existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
@@ -1040,7 +1063,6 @@ git:
           'metamodel/ghost-kind.md': removal('element-kind', 'ghost_kind'),
           'metamodel/ghost-relationship-kind.md': removal('relationship-kind', 'ghost-kind'),
           'relationships/ghost.yaml': 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: ghost-kind\n    target: ghost.id\n',
-          'views/ghost.md': removal('authored-view', 'ghost-view'),
         });
         const before = await readSyncModelTree(tempDir);
 
@@ -1066,7 +1088,7 @@ git:
       ].join('\n'));
       const terminal = vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
       try {
-        await expect(archiveCommand.execute(name)).rejects.toThrow(/R1.*--yes/);
+        await expect(archiveCommand.execute(name)).rejects.toThrow(/R1/);
         await fs.appendFile(path.join(dir, 'tasks.md'), '\n  - [x] Finished subtask');
         await expect(archiveCommand.execute(name)).rejects.toThrow(/R1/);
         const file = path.join(dir, 'tasks.md');
@@ -1090,10 +1112,10 @@ git:
       vi.spyOn(interactive, 'isInteractive').mockReturnValue(false);
       for (const invalid of [corrections, skipped]) {
         await fs.writeFile(tasks, invalid);
-        await expect(archiveCommand.execute(name)).rejects.toThrow(/invalid.*--yes/i);
+        await expect(archiveCommand.execute(name)).rejects.toThrow(/completion.*invalid/i);
       }
       await fs.writeFile(tasks, declared);
-      await expect(archiveCommand.execute(name)).rejects.toThrow(/R2.*--yes/);
+      await expect(archiveCommand.execute(name)).rejects.toThrow(/R2/);
       await fs.writeFile(tasks, final);
       await archiveCommand.execute(name);
       const archive = path.join(path.dirname(dir), 'archive');
@@ -1114,12 +1136,12 @@ git:
           COMPLETED_TASKS + '- [ ] G02: Pending\n',
         ]) {
           await fs.writeFile(path.join(dir, 'tasks.md'), tasks);
-          await expect(archiveCommand.execute(name)).rejects.toThrow(/invalid.*--yes/i);
+          await expect(archiveCommand.execute(name)).rejects.toThrow(/completion.*invalid/i);
           await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
           await expect(fs.readFile(path.join(dir, 'tasks.md'), 'utf8')).resolves.toBe(tasks);
         }
         await archiveCommand.execute(name, { yes: true });
-        expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/invalid.*completion.*--yes/i));
+        expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/completion.*invalid.*--yes/i));
         await expect(fs.access(dir)).rejects.toMatchObject({ code: 'ENOENT' });
       } finally {
         terminal.mockRestore();
@@ -1156,69 +1178,59 @@ git:
       );
     });
 
-    it('applies pending view changes before archiving', async () => {
-      const changeName = 'pending-architecture';
-      await writeChangeDelta(tempDir, changeName, {
-        'views/index.md': '---\noperation: ADDED\nentity: authored-view\nidentity: index\ninclude: "*"\n---\n',
-      });
-
-      await archiveCommand.execute(changeName, { yes: true });
-      await expect(fs.readFile(path.join(tempDir, '.xirang', 'model', 'views', 'index.md'), 'utf8')).resolves.toContain('identity: index');
-    });
-
     it('restores the preimage and keeps the active Change when the archive move fails', async () => {
       const name = 'move-fails';
       const source = await writeSemanticArchiveFixture(name);
-      const formal = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
-      const preimage = await fs.readFile(formal);
+      const current = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
+      const preimage = await fs.readFile(current);
       const bytes = await fs.readFile(path.join(source, 'elements', 'existing.id.md'));
       const command = new ArchiveCommand({
         rename: async () => {
-          await expect(fs.readFile(formal, 'utf8')).resolves.toContain('Changed summary');
+          await expect(fs.readFile(current, 'utf8')).resolves.toContain('Changed summary');
           throw Object.assign(new Error('cannot move'), { code: 'EACCES' });
         },
       });
       await expect(command.execute(name, { yes: true })).rejects.toThrow('cannot move');
-      await expect(fs.readFile(formal)).resolves.toEqual(preimage);
+      await expect(fs.readFile(current)).resolves.toEqual(preimage);
       await expect(fs.readFile(path.join(source, 'elements', 'existing.id.md'))).resolves.toEqual(bytes);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
     });
 
     it.for(['REMOVED', 'MODIFIED'] as const)(
-      'preserves restricted Formal permissions on delivery rollback and retry (%s)', async (operation, context) => {
+      'preserves restricted current Semantic Model permissions on delivery rollback and retry (%s)', async (operation, context) => {
         if (process.platform === 'win32') return context.skip();
         const name = 'restricted-model';
         const unit = 'elements/restricted/existing.id.md';
         const directory = path.join(tempDir, '.xirang', 'model', 'elements', 'restricted');
-        const formal = path.join(directory, 'existing.id.md');
+        const current = path.join(directory, 'existing.id.md');
         await fs.mkdir(directory, { mode: 0o700 });
-        await fs.rename(path.join(path.dirname(directory), 'existing.id.md'), formal);
-        await fs.chmod(formal, 0o600);
-        const before = await fs.readFile(formal);
-        const original = await fs.stat(formal);
+        await fs.rename(path.join(path.dirname(directory), 'existing.id.md'), current);
+        await fs.chmod(current, 0o600);
+        const before = await fs.readFile(current);
+        const original = await fs.stat(current);
         const parent = await fs.stat(directory);
         const delta = operation === 'MODIFIED' ? MODIFY_EXISTING : '---\noperation: REMOVED\nentity: element-declaration\nidentity: existing.id\n---\n';
         const source = await writeChangeDelta(tempDir, name, { [unit]: delta });
         const failure = new Error('cannot capture Change');
         const command = new ArchiveCommand({ rename: async () => {
-          if (operation === 'REMOVED') await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
-          else await expect(fs.readFile(formal, 'utf8')).resolves.toContain('Changed summary');
+          if (operation === 'REMOVED') await expect(fs.access(current)).rejects.toMatchObject({ code: 'ENOENT' });
+          else await expect(fs.readFile(current, 'utf8')).resolves.toContain('Changed summary');
           throw failure;
         } });
 
         await expect(command.execute(name, { yes: true })).rejects.toBe(failure);
-        await expect(fs.readFile(formal)).resolves.toEqual(before);
-        expect(await fs.stat(formal)).toMatchObject({ mode: original.mode, ino: original.ino });
+        await expect(fs.readFile(current)).resolves.toEqual(before);
+        expect(await fs.stat(current)).toMatchObject({ mode: original.mode, ino: original.ino });
         expect((await fs.stat(directory)).mode).toBe(parent.mode);
         await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
         await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
 
         await archiveCommand.execute(name, { yes: true });
         expect((await fs.stat(directory)).mode).toBe(parent.mode);
-        if (operation === 'REMOVED') await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
+        if (operation === 'REMOVED') await expect(fs.access(current)).rejects.toMatchObject({ code: 'ENOENT' });
         else {
-          expect((await fs.stat(formal)).mode).toBe(original.mode);
-          await expect(fs.readFile(formal, 'utf8')).resolves.toContain('Changed summary');
+          expect((await fs.stat(current)).mode).toBe(original.mode);
+          await expect(fs.readFile(current, 'utf8')).resolves.toContain('Changed summary');
         }
       },
     );
@@ -1226,15 +1238,15 @@ git:
     it('preserves unrelated hidden staging files when archive movement fails', async () => {
       await writeSemanticArchiveFixture('staging-collision');
       const modelDir = path.join(tempDir, '.xirang', 'model', 'elements');
-      const formal = path.join(modelDir, 'existing.id.md');
+      const current = path.join(modelDir, 'existing.id.md');
       const unrelated = path.join(modelDir, '.existing.id.md.xirang-sync-0.tmp');
       const bytes = Buffer.from([0, 1, 255]);
       await fs.writeFile(unrelated, bytes);
-      const before = await fs.readFile(formal);
+      const before = await fs.readFile(current);
       const command = new ArchiveCommand({ rename: () => Promise.reject(Object.assign(new Error('move denied'), { code: 'EACCES' })) });
 
       await expect(command.execute('staging-collision', { yes: true })).rejects.toThrow('move denied');
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
+      await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(unrelated)).resolves.toEqual(bytes);
       expect((await fs.readdir(modelDir)).filter(name => name.startsWith('.'))).toEqual([path.basename(unrelated)]);
     });
@@ -1243,8 +1255,8 @@ git:
       const name = 'restored-active';
       const source = await writeSemanticArchiveFixture(name);
       const dest = path.join(path.dirname(source), 'archive', `${new Date().toISOString().slice(0, 10)}-${name}`);
-      const formal = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
-      const before = await fs.readFile(formal);
+      const current = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
+      const before = await fs.readFile(current);
       const command = new ArchiveCommand({
         copyFile: async (from, to, mode) => {
           await fs.copyFile(from, to, mode);
@@ -1256,7 +1268,7 @@ git:
         },
       });
       await expect(command.execute(name, { yes: true })).rejects.toThrow(/rollback was incomplete/);
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
+      await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, 'elements/existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
       await expect(fs.access(pendingArchivePath(dest))).resolves.toBeUndefined();
 
@@ -1267,8 +1279,8 @@ git:
       const name = 'partial-archive';
       const source = await writeSemanticArchiveFixture(name);
       const dest = path.join(path.dirname(source), 'archive', `${new Date().toISOString().slice(0, 10)}-${name}`);
-      const formal = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
-      const before = await fs.readFile(formal);
+      const current = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
+      const before = await fs.readFile(current);
       const command = new ArchiveCommand({
         copyFile: async (from, to, mode) => {
           await fs.copyFile(from, to, mode);
@@ -1290,7 +1302,7 @@ git:
           expect.objectContaining({ message: 'cannot remove partial archive files' }),
         ]),
       });
-      await expect(fs.readFile(formal)).resolves.toEqual(before);
+      await expect(fs.readFile(current)).resolves.toEqual(before);
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(fs.readFile(path.join(dest, 'tasks.md'), 'utf8')).resolves.toBe(COMPLETED_TASKS);
       await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/Archive is incomplete/);
@@ -1339,7 +1351,7 @@ git:
       const name = 'cleanup-after-commit';
       const source = await writeSemanticArchiveFixture(name);
       const unit = 'elements/existing.id.md';
-      const formal = path.join(tempDir, '.xirang', 'model', unit);
+      const current = path.join(tempDir, '.xirang', 'model', unit);
       let retained: string | undefined;
       const command = new ArchiveCommand({ rm: async (target, options) => {
         if (path.basename(String(target)).startsWith('.archive-source-')) {
@@ -1355,7 +1367,7 @@ git:
       await expect(fs.readFile(path.join(tempDir, archive, unit), 'utf8')).resolves.toBe(MODIFY_EXISTING);
       await expect(fs.readFile(path.join(retained!, name, unit), 'utf8')).resolves.toBe(MODIFY_EXISTING);
       await expect(fs.access(source)).rejects.toMatchObject({ code: 'ENOENT' });
-      await expect(fs.readFile(formal, 'utf8')).resolves.toContain(abandon ? 'Existing summary' : 'Changed summary');
+      await expect(fs.readFile(current, 'utf8')).resolves.toContain(abandon ? 'Existing summary' : 'Changed summary');
       await archiveCommand.execute(name, { abandon, json: true });
       expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0])).toEqual({ archive, alreadyArchived: true });
     });
@@ -1363,7 +1375,7 @@ git:
     it('should throw error if change does not exist', async () => {
       await expect(
         archiveCommand.execute('non-existent-change', { yes: true })
-      ).rejects.toThrow("Change 'non-existent-change' not found.");
+      ).rejects.toThrow('Unknown Change `non-existent-change`.');
     });
 
     it('should throw error if archive already exists', async () => {
@@ -1377,7 +1389,7 @@ git:
       
       await expect(
         archiveCommand.execute(changeName, { yes: true })
-      ).rejects.toThrow(`Archive '${date}-${changeName}' already exists.`);
+      ).rejects.toThrow(`Archive entry \`${date}-${changeName}\` already exists.`);
     });
 
     it('keeps the winner when a destination appears after the initial existence check', async () => {
@@ -1404,14 +1416,14 @@ git:
       const name = 'reservation-error';
       const source = await writeSemanticArchiveFixture(name);
       const archive = path.join(path.dirname(source), 'archive');
-      const formal = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
+      const current = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const failure = new Error('destination mkdir denied');
       const command = new ArchiveCommand({ mkdir: async () => { throw failure; } });
 
       await expect(command.execute(name, { yes: true })).rejects.toBe(failure);
       await expect(fs.readdir(archive)).resolves.toEqual([]);
       await expect(fs.readFile(path.join(source, 'elements', 'existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
-      await expect(fs.readFile(formal, 'utf8')).resolves.toContain('Existing summary');
+      await expect(fs.readFile(current, 'utf8')).resolves.toContain('Existing summary');
       await archiveCommand.execute(name, { yes: true });
       await expect(fs.readdir(archive)).resolves.toEqual([`${new Date().toISOString().slice(0, 10)}-${name}`]);
     });
@@ -1511,10 +1523,10 @@ git:
       expect(await fs.readdir(archive)).toEqual([`${new Date().toISOString().slice(0, 10)}-first-claim`]);
     });
 
-    it('does not use a symlink as an Element missing from Formal', async context => {
+    it('does not use a symlink as an Element missing from the current Semantic Model', async context => {
       if (process.platform === 'win32') return context.skip();
       const model = path.join(tempDir, '.xirang', 'model', 'elements');
-      const outside = path.join(tempDir, 'not-formal.md');
+      const outside = path.join(tempDir, 'not-current.md');
       await fs.writeFile(outside, elementUnit({ identity: 'link-parent' }));
       const alias = path.join(model, 'link-parent.md');
       await fs.symlink(outside, alias);
@@ -1535,7 +1547,7 @@ git:
       const source = await writeChangeDelta(tempDir, 'link-destination', {
         'elements/child.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'child' }).slice(4),
       });
-      await expect(archiveCommand.execute('link-destination', { yes: true })).rejects.toThrow(/child\.md: UNSAFE_SEMANTIC_UNIT/);
+      await expect(archiveCommand.execute('link-destination', { yes: true })).rejects.toThrow(/child\.md: UNIT_PATH_UNSAFE/);
       await expect(fs.readlink(alias)).resolves.toBe(outside);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -1570,7 +1582,7 @@ git:
       await git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.com', 'commit', '-m', 'initial');
       const head = await git('rev-parse', 'HEAD');
       const before = await readSyncModelTree(tempDir);
-      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/completely empty Change.*actual artifact/);
+      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(/completely empty Change/);
       expect(await fs.readdir(path.join(path.dirname(dir), 'archive'))).toEqual([]);
       expect(await fs.readdir(dir)).toEqual(['.change-instance-id', '.git-isolation.json', '.quality.json', 'nested']);
       expect(await readSyncModelTree(tempDir)).toEqual(before);
@@ -1610,7 +1622,7 @@ git:
       
       await expect(
         archiveCommand.execute('any-change', { yes: true })
-      ).rejects.toThrow("No Xirang changes directory found. Run 'xirang setup' first.");
+      ).rejects.toThrow('The workspace has no Change directory');
     });
   });
 
@@ -1638,7 +1650,7 @@ git:
       
       // Verify select was called with correct options (values matter, names may include progress)
       expect(mockSelect).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'Select a change to archive',
+        message: 'Which Change should be archived?',
         choices: [
           expect.objectContaining({ value: change1 }),
           expect.objectContaining({ value: change2 })
@@ -1674,7 +1686,7 @@ git:
       const before = await readSyncModelTree(tempDir);
       vi.mocked(confirm).mockResolvedValueOnce(false);
       await archiveCommand.execute('invalid-skip');
-      expect(confirm).toHaveBeenCalledWith({ message: expect.stringMatching(/invalid.*completion/i), default: false });
+      expect(confirm).toHaveBeenCalledWith({ message: expect.stringMatching(/completion.*invalid/i), default: false });
       await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
       await fs.access(dir);
     });
@@ -1732,7 +1744,7 @@ git:
       await expect(fs.access(changeDir)).resolves.not.toThrow();
     });
 
-    it('does not probe Formal case sensitivity before confirmation', async () => {
+    it('does not probe current Semantic Model case sensitivity before confirmation', async () => {
       const name = 'no-probe-before-confirmation';
       const source = await writeChangeDelta(tempDir, name, {
         'elements/one.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'Foo' }).slice(4),
@@ -1774,7 +1786,7 @@ git:
       if (!existingHistory) await fs.rmdir(history);
       await fs.writeFile(path.join(source, 'tasks.md'), '## Goals\n- [ ] G1: Pending\n');
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
-      const external = (await fs.readFile(model, 'utf8')).replace('Existing summary', 'Fresh Formal summary');
+      const external = (await fs.readFile(model, 'utf8')).replace('Existing summary', 'Fresh model summary');
       const { confirm } = await import('@inquirer/prompts');
       vi.mocked(confirm).mockImplementationOnce(() => Object.assign(fs.writeFile(model, external).then(() => true), { cancel: () => {} }));
 
