@@ -148,7 +148,6 @@ export async function writebackExpectedModel(
     const paths = new Set(entities.map(item => {
       if (item.entity === 'relationship') return `relationships/${relationshipFromIdentity(item.identity).kind}.yaml`;
       if (item.entity === 'element-kind' || item.entity === 'relationship-kind') return `metamodel/${item.identity}.md`;
-      if (item.entity === 'authored-view') return `views/${item.identity}.md`;
       return `elements/${item.identity.split('#')[0]}.md`;
     }));
     const expectedText = [...paths].map(file => projection.get(file)?.toString('utf8') ?? '').filter(Boolean).join('\n\n');

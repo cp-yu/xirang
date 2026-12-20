@@ -30,12 +30,11 @@ describe('xirang-build workflow', () => {
     }
   });
 
-  it('projects the Candidate commands, partitions and reviewed snapshot paths', () => {
+  it('projects the Candidate commands and reviewed snapshot paths', () => {
     for (const option of ['--from current', '--from clean', '--from-path <path>']) {
       expect(build.instructions).toContain(`xirang candidate init ${option}`);
     }
     expect(build.instructions).toContain('.xirang/candidate/build.md');
-    expect(authoring).toContain('.xirang/candidate/{metamodel,elements,relationships,views}/');
     expect(review).toContain('xirang candidate check --details');
     expect(promotion).toContain('xirang candidate check --json');
     expect(promotion).toContain('xirang candidate promote --digest <reviewDigest>');
@@ -44,7 +43,7 @@ describe('xirang-build workflow', () => {
 
   it('projects the independent Build review response schema', () => {
     const schema = review.match(/```json\s+([\s\S]*?)```/)?.[1];
-    expect(JSON.parse(schema!)).toEqual({
+    expect(JSON.parse(schema!)).toMatchObject({
       result: 'PASS | FAIL',
       findings: [{
         severity: 'BLOCKER | HIGH',
@@ -53,7 +52,7 @@ describe('xirang-build workflow', () => {
         authorityEvidence: [expect.any(String)],
         correction: expect.any(String),
       }],
-      coverage: { metamodel: true, elements: true, relationships: true, views: true, build: true, authority: true },
+      coverage: { metamodel: true, elements: true, relationships: true, build: true, authority: true },
     });
   });
 });

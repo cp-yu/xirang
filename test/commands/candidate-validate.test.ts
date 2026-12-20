@@ -76,7 +76,6 @@ describe('Candidate validation', () => {
       ],
       elements: ['elements/project.root.md'],
       relationships: [],
-      views: [],
     });
   });
 
@@ -102,7 +101,7 @@ describe('Candidate validation', () => {
     await expect(promoteCandidate(root, before.reviewDigest!)).rejects.toThrow();
   });
 
-  it.each(['.draft.md', 'elements/.draft.md', 'views/.draft/unit.md'])('rejects unreviewed hidden entries at %s', async name => {
+  it.each(['.draft.md', 'elements/.draft.md', 'metamodel/.draft/unit.md'])('rejects unreviewed hidden entries at %s', async name => {
     const before = await validateCandidate(root);
     const file = path.join(candidate, name);
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -115,7 +114,7 @@ describe('Candidate validation', () => {
 
   it('includes existing partition placeholders in the digest without parsing them as units', async () => {
     const before = await validateCandidate(root);
-    const placeholder = path.join(candidate, 'views', '.gitkeep');
+    const placeholder = path.join(candidate, 'relationships', '.gitkeep');
     await fs.writeFile(placeholder, '');
     const after = await validateCandidate(root);
     expect(after.valid).toBe(true);
@@ -405,7 +404,7 @@ describe('Candidate validation', () => {
     expect(cli.stdout).not.toContain('acceptanceCases');
   });
 
-  it('ignores unordered Kind and View list permutations in diff and fingerprint', async () => {
+  it('ignores unordered Kind list permutations in diff and fingerprint', async () => {
     const formal = path.join(root, '.xirang', 'model');
     const projectKind = (children: string[]) => [
       '---', 'entity: element-kind', 'identity: project', 'contract: optional', 'root: true', 'children:',
@@ -421,16 +420,12 @@ describe('Candidate validation', () => {
       ...sourceKinds.map(value => `  - ${value}`), 'targetKinds:', ...targetKinds.map(value => `  - ${value}`), '---', '',
     ].join('\n');
     const element = ['---', 'entity: element-declaration', 'identity: cap', 'kind: capability', 'parent: project.root', 'title: Cap', 'definition: Cap', '---', ''].join('\n');
-    const view = (include: string[]) => [
-      '---', 'entity: authored-view', 'identity: index', 'include:', ...include.map(value => `  - ${value}`), '---', '',
-    ].join('\n');
     const writes = [
       ['metamodel/project.md', projectKind(['capability', 'domain']), projectKind(['domain', 'capability', 'capability'])],
       ['metamodel/capability.md', capabilityKind(['project', 'domain'], ['project', 'domain']), capabilityKind(['domain', 'project', 'project'], ['domain', 'project', 'domain'])],
       ['metamodel/domain.md', domainKind, domainKind],
       ['metamodel/invokes.md', relationKind(['project', 'capability'], ['capability', 'project']), relationKind(['capability', 'project', 'project'], ['project', 'capability', 'capability'])],
       ['elements/cap.md', element, element],
-      ['views/index.md', view(['project.root', 'cap']), view(['cap', 'project.root', 'cap'])],
     ] as const;
     for (const [relative, formalContent, candidateContent] of writes) {
       await fs.mkdir(path.dirname(path.join(formal, relative)), { recursive: true });
@@ -620,7 +615,7 @@ describe('Candidate validation', () => {
   it.each([
     'scope\r\nnext\r', 'scope\r', 'scope\n\r\n\r', 'scope\n\n', '\r\r', 'scope\rnext', '',
   ])('retains final newline evidence across Candidate files for %j', async (source) => {
-    const files = ['build.md', 'elements/project.root.md', 'metamodel/k.md', 'relationships/r.yaml', 'views/v.md'];
+    const files = ['build.md', 'elements/project.root.md', 'metamodel/k.md', 'relationships/r.yaml'];
     for (const file of files) await fs.writeFile(path.join(candidate, file), source);
     const { diagnostics } = await validateCandidate(root);
     for (const file of files) {
@@ -649,7 +644,7 @@ describe('Candidate validation', () => {
     expect(await readTree(candidate)).toEqual(before);
   });
 
-  it('rejects a unit outside the four partitions', async () => {
+  it('rejects a unit outside the three partitions', async () => {
     await fs.mkdir(path.join(candidate, 'architecture'), { recursive: true });
     await fs.writeFile(path.join(candidate, 'architecture', 'model.c4'), 'model {}\n');
 
@@ -703,7 +698,7 @@ describe('Candidate validation', () => {
   it('keeps a misplaced entity valid while reporting a partition warning', async () => {
     await fs.rename(
       path.join(candidate, 'metamodel', 'project.md'),
-      path.join(candidate, 'views', 'project.md'),
+      path.join(candidate, 'elements', 'project.md'),
     );
 
     const result = await validateCandidate(root);
@@ -713,20 +708,20 @@ describe('Candidate validation', () => {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
       level: 'WARNING',
       code: 'ENTITY_PARTITION_MISMATCH',
-      path: 'views/project.md',
+      path: 'elements/project.md',
       identity: 'project',
     }));
   });
 
   it('rejects Candidate source symlinks', async context => {
     if (process.platform === 'win32') return context.skip();
-    await fs.symlink(path.join(candidate, 'build.md'), path.join(candidate, 'views', 'linked.md'));
+    await fs.symlink(path.join(candidate, 'build.md'), path.join(candidate, 'elements', 'linked.md'));
 
     const result = await validateCandidate(root);
 
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'CANDIDATE_SYMLINK', path: 'views/linked.md' }),
+      expect.objectContaining({ code: 'CANDIDATE_SYMLINK', path: 'elements/linked.md' }),
     ]));
   });
 });

@@ -73,9 +73,6 @@ export function attachModelRepair(issue: RepairIssue & { level: string }, conten
     const position = yamlPosition(yaml, field, issue[DIAGNOSTIC_SOURCE_OFFSET], content, closing > 0 ? 2 : 1);
     if (position.line) issue.line = position.line;
     location = position.location;
-  } else if (!issue.line && closing > 0 && issue.code === 'VIEW_BODY_UNSUPPORTED') {
-    const first = lines.findIndex((line, index) => index > closing && line.trim());
-    if (first >= 0) issue.line = first + 1;
   }
   const entity = field?.[0] === 'relationships' && closing < 0 ? 'relationship' : issue.entity;
   issue.repair = artifactRepair(modelRepairTemplate({ entity, omittedOwner: issue.omittedOwner }, content, delta), undefined, field, location);

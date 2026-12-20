@@ -3,14 +3,13 @@ import { ArtifactError, type ArtifactRepair } from '../core/artifact-repair.js';
 import { Command, CommanderError, Option } from 'commander';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
-import { describeError, reportDiagnostic, reportIssue, resultData, setExitCode, startStreaming, withOutput } from '../utils/output.js';
+import { describeError, reportDiagnostic, reportIssue, resultData, setExitCode, withOutput } from '../utils/output.js';
 import path from 'path';
 import { promises as fs } from 'fs';
 import { AI_TOOLS, XIRANG_DIR_NAME } from '../core/config.js';
 import { UpdateCommand } from '../core/update.js';
 import { ListCommand } from '../core/list.js';
 import { ArchiveCommand, type ArchiveOptions } from '../core/archive.js';
-import { ViewCommand } from '../core/view.js';
 import { ValidateCommand } from '../commands/validate.js';
 import { expectedCommand } from '../commands/expected.js';
 import { ShowCommand } from '../commands/show.js';
@@ -30,7 +29,7 @@ const { version } = require('../../package.json');
 
 const projectCommands = new Set([
   'update', 'quality', 'workspace', 'hooks', 'extensions', 'arch', 'candidate', 'record', 'delta',
-  'list', 'view', 'archive', 'config project', 'config check', 'check', 'expected', 'show', 'status', 'new',
+  'list', 'archive', 'config project', 'config check', 'check', 'expected', 'show', 'status', 'new',
 ]);
 
 async function requireProjectRoot(root: string) {
@@ -149,17 +148,6 @@ function createProgram(): Command {
     .action(async (options?: { changes?: boolean; sort?: 'recent' | 'name'; json?: boolean; long?: boolean }) => {
       const listCommand = new ListCommand();
       await listCommand.execute('.', options);
-    });
-
-  program
-    .command('view')
-    .description('Browse the Semantic Model in the embedded web viewer')
-    .option('--listen <address>', 'IP address to listen on')
-    .option('--port <n>', 'Web server port', (value) => Number(value))
-    .action(async (options: { listen?: string; port?: number; json?: boolean }) => {
-      startStreaming();
-      const viewCommand = new ViewCommand();
-      await viewCommand.execute('.', { listen: options.listen, port: options.port, json: options.json });
     });
 
   program

@@ -44,7 +44,7 @@ const DECLARATION_FIELDS = ['kind', 'parent', 'title', 'definition'] as const;
 function catalog(model: SemanticModel) {
   const entries = new Map<string, Fields>();
   for (const element of model.elements) entries.set(`element:${element.declaration.identity}`, element.declaration as unknown as Fields);
-  for (const [entity, items] of [['element-kind', model.elementKinds], ['relationship-kind', model.relationshipKinds], ['authored-view', model.views]] as const) {
+  for (const [entity, items] of [['element-kind', model.elementKinds], ['relationship-kind', model.relationshipKinds]] as const) {
     for (const item of items) entries.set(`${entity}:${item.identity}`, item as unknown as Fields);
   }
   return entries;

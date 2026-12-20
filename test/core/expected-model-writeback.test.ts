@@ -124,8 +124,7 @@ describe('Expected Model text writeback', () => {
   });
 
   it.each([
-    ['definition: ', 'element-declaration'], ['Item SHALL ', 'element-declaration'], ['identity: ', 'element-declaration'],
-    ['Item SHALL ', 'authored-view'],
+    ['definition: ', 'element-declaration'], ['Item SHALL ', 'relationship-kind'], ['identity: ', 'element-declaration'],
   ])('rejects malformed stdin bytes after %s with submitted entity %s', async (prefix, entity) => {
     const text = serializeElementUnit(await expected()).replace('entity: element-declaration', 'entity: ' + entity);
     const offset = text.indexOf(prefix) + prefix.length;
@@ -496,7 +495,6 @@ describe('Expected Model text writeback', () => {
       'metamodel/custom-kind.md': '---\nentity: element-kind\nidentity: capability\noperation: MODIFIED\ncontract: optional\n---\nPlanned kind semantics.\n',
       'metamodel/custom-relationship.md': '---\nentity: relationship-kind\nidentity: uses\noperation: ADDED\n---\n',
       'relationships/custom.yaml': 'relationships:\n  - source: root\n    kind: uses\n    target: item\n    operation: ADDED\n',
-      'views/custom-view.md': '---\nentity: authored-view\nidentity: selected\ninclude: "*"\noperation: ADDED\n---\n',
     };
     await writeChangeDelta(root, 'demo', files);
     const compiled = await compileChangeDelta(root, 'demo');
@@ -506,7 +504,6 @@ describe('Expected Model text writeback', () => {
       ['metamodel/custom-kind.md', 'metamodel/capability.md', 'entity: element-kind'],
       ['metamodel/custom-relationship.md', 'metamodel/uses.md', 'entity: relationship-kind'],
       ['relationships/custom.yaml', 'relationships/uses.yaml', 'relationships:'],
-      ['views/custom-view.md', 'views/selected.md', 'entity: authored-view'],
     ]) {
       const text = projection.get(projectedPath)!.toString('utf8');
       expect(await writebackExpectedModel(root, 'demo', relativePath, text)).toEqual({ source: relativePath, changed: false, ignored: [] });

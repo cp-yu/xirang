@@ -1,9 +1,7 @@
 import { resultData, reportIssue, setExitCode } from '../../utils/output.js';
-import path from 'node:path';
 import type { Command } from 'commander';
 import { formatArchitectureQueryText, queryArchitecture } from './query.js';
 import { validateArchitectureCommand } from './validate.js';
-import { exportArchitecture, type ExportFormat } from './export.js';
 import { registerPlanRemoveCommand } from './plan-remove.js';
 import { formatArchitectureSearchText, searchArchitecture } from './search.js';
 import { formatArchitectureImpactText, impactArchitecture } from './impact.js';
@@ -33,7 +31,7 @@ function printOutline(result: ArchitectureOutlineResult, format: string): void {
 }
 
 export function registerArchCommand(program: Command): void {
-  const arch = program.command('arch').description('Query, search, analyze, check, and export the Semantic Model');
+  const arch = program.command('arch').description('Query, search, analyze, and check the Semantic Model');
   arch.command('query <element-ids...>')
     .description('Read complete Declarations and optional Contracts for explicit Element identities')
     .option('--contract', 'Inline complete Element Contracts for the requested identities')
@@ -115,15 +113,5 @@ export function registerArchCommand(program: Command): void {
       }
       if (!result.success) setExitCode(1);
     }));
-  arch.command('export')
-    .description('Generate LikeC4 artifacts and export them as images')
-    .option('--format <format>', 'png, svg, or pdf', 'png')
-    .option('--output <dir>', 'output directory', 'docs/architecture')
-    .action(async options => {
-      const output = path.resolve(options.output);
-      await exportArchitecture(process.cwd(), { format: options.format as ExportFormat, output });
-      if (options.json) resultData({ output });
-      else console.log(output);
-    });
   registerPlanRemoveCommand(arch);
 }

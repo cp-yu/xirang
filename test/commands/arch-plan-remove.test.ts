@@ -38,13 +38,13 @@ describe('arch plan-remove command', () => {
   }
 
   it.each([false, true])('reports deterministic formal dependencies and diagnostics without writing (warning=%s)', async warning => {
-    if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'views/project.md'));
+    if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
     const before = await fs.readFile(path.join(modelRoot, 'elements', 'old.id.md'), 'utf8');
     const byId = await runCLI(['arch', 'plan-remove', 'old.id', '--json'], { cwd: root });
 
     expect(byId.exitCode).toBe(0);
     if (warning) {
-      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'ENTITY_PARTITION_MISMATCH', scope: { file: path.posix.join('views', 'project.md') } });
+      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'ENTITY_PARTITION_MISMATCH', scope: { file: path.posix.join('elements', 'project.md') } });
     } else expect(byId.stderr).toBe('');
     expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('ENTITY_PARTITION_MISMATCH');
     const idResult = JSON.parse(byId.stdout).data;
@@ -149,7 +149,7 @@ describe('arch plan-remove command', () => {
       await fs.writeFile(path.join(directory, 'proposal.md'), Buffer.from('one\ntwo\n\xff', 'latin1'));
       args.push('--change', 'damaged');
     } else {
-      await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'views/project.md'));
+      await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
     }
     const code = kind === 'encoding' ? 'INVALID_PLAN_ENCODING' : 'ENTITY_PARTITION_MISMATCH';
     const text = await runCLI(args, { cwd: root });
@@ -173,7 +173,7 @@ describe('arch plan-remove command', () => {
 
   it('labels Formal preflight failures even with a colliding Change path', async () => {
     const file = path.posix.join('elements', 'invalid.md');
-    const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+    const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
     await writeActiveChange('selected-change', { [file]: source });
     await fs.writeFile(path.join(modelRoot, file), source);
     const args = ['arch', 'plan-remove', 'old.id', '--change', 'selected-change'];
@@ -300,7 +300,7 @@ describe('arch plan-remove command', () => {
   });
 
   it.each([false, true])('classifies removed dependencies and separates real diagnostics (warning=%s)', async warning => {
-    if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'views/project.md'));
+    if (warning) await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
     await writeActiveChange('replace-old', {
       'elements/new.id.md': '---\noperation: ADDED\nentity: element-declaration\nidentity: new.id\nkind: capability\nparent: project.root\ntitle: New\ndefinition: New summary\n---\n',
       'relationships/invokes.yaml': 'relationships:\n  - operation: REMOVED\n    source: consumer.id\n    kind: invokes\n    target: old.id\n',
@@ -326,7 +326,7 @@ describe('arch plan-remove command', () => {
       if (warning) {
         const message = jsonMode ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
         expect(message).toContain('replace-old');
-        expect(message).toContain(path.posix.join('views', 'project.md'));
+        expect(message).toContain(path.posix.join('elements', 'project.md'));
         expect(message).toContain('ENTITY_PARTITION_MISMATCH');
       } else expect(result.stderr).toBe('');
     }

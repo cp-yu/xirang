@@ -22,7 +22,6 @@ const CANDIDATE_FILES: Record<string, string> = {
   'elements/root.md': '---\nentity: element-declaration\nidentity: root\nkind: project\nparent: null\ntitle: Root\ndefinition: Project root\n---\n',
   'elements/cap.a.md': '---\nentity: element-declaration\nidentity: cap.a\nkind: capability\nparent: root\ntitle: A\ndefinition: A capability\n---\n',
   'relationships/invokes.yaml': 'relationships: []\n',
-  'views/overview.md': '---\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
 };
 
 async function createProject(
@@ -65,7 +64,7 @@ async function listPartitionFiles(root: string): Promise<string[]> {
   return files.sort();
 }
 
-describe('four-partition Candidate', () => {
+describe('three-partition Candidate', () => {
   it('validates a Candidate that uses the model partitions', async () => {
     const result = await validateCandidate(await createProject());
     expect(result.diagnostics).toEqual([]);
@@ -95,7 +94,6 @@ describe('four-partition Candidate', () => {
       'metamodel/invokes.md',
       'metamodel/project.md',
       'relationships/invokes.yaml',
-      'views/overview.md',
     ]);
   });
 
@@ -105,14 +103,12 @@ describe('four-partition Candidate', () => {
       'metamodel/capability.md': CANDIDATE_FILES['metamodel/capability.md'],
       'elements/root.md': CANDIDATE_FILES['elements/root.md'],
       'elements/legacy.md': '---\nentity: element-declaration\nidentity: legacy\nkind: capability\nparent: root\ntitle: Legacy\ndefinition: Legacy capability\n---\n',
-      'views/legacy.md': '---\nentity: authored-view\nidentity: legacy\ninclude: []\n---\n',
     });
     const validation = await validateCandidate(root);
     await promoteCandidate(root, validation.reviewDigest!, { now: () => new Date('2030-01-02T03:04:05.000Z') });
 
     const files = await listPartitionFiles(root);
     expect(files).not.toContain('elements/legacy.md');
-    expect(files).not.toContain('views/legacy.md');
     expect(files).toContain('elements/root.md');
   });
 
@@ -135,7 +131,7 @@ describe('four-partition Candidate', () => {
     await expect(promoteCandidate(root, validation.reviewDigest!, {
       transactionFilesystem: {
         rename: async (from, to) => {
-          if (String(to).endsWith(path.join('.xirang', 'model', 'views'))) throw new Error('rename failed');
+          if (String(to).endsWith(path.join('.xirang', 'model', 'relationships'))) throw new Error('rename failed');
           await fs.rename(from as string, to as string);
         },
       },

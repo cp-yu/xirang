@@ -9,7 +9,6 @@ import {
   serializeElementUnit,
   serializeRelationshipContainer,
   serializeRelationshipKindUnit,
-  serializeViewUnit,
 } from './serializer.js';
 import type { EntityType, Relationship, SemanticModel } from './types.js';
 
@@ -111,11 +110,6 @@ export async function writeMinimal(
   const previousRelationshipKinds = indexOriginals('relationship-kind', previous.model.relationshipKinds, item => item.identity);
   for (const kind of expected.relationshipKinds) {
     emit('relationship-kind', kind.identity, `metamodel/${visibleFilename(kind.identity)}.md`, kind, previousRelationshipKinds.get(kind.identity), serializeRelationshipKindUnit);
-  }
-
-  const previousViews = indexOriginals('authored-view', previous.model.views, item => item.identity);
-  for (const view of expected.views) {
-    emit('authored-view', view.identity, `views/${visibleFilename(view.identity)}.md`, view, previousViews.get(view.identity), serializeViewUnit);
   }
 
   const containerOf = (relationship: Relationship): string =>

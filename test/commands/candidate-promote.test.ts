@@ -61,10 +61,14 @@ describe('Candidate promotion', () => {
   });
 
   it('backs up the complete preimage and replaces formal source exactly', async () => {
-    const stale = path.join(root, '.xirang', 'model', 'views', 'stale', 'old.md');
-    const oldView = '---\nentity: authored-view\nidentity: old-view\ninclude: "*"\n---\n';
+    const stale = path.join(root, '.xirang', 'model', 'metamodel', 'stale', 'old.md');
+    const oldKind = '---\nentity: element-kind\nidentity: old-kind\ncontract: optional\n---\n';
+    const ignored = path.join(root, '.xirang', 'model', 'views', 'x.md');
+    const ignoredBytes = Buffer.from([0xff]);
+    await fs.mkdir(path.dirname(ignored));
+    await fs.writeFile(ignored, ignoredBytes);
     await fs.mkdir(path.dirname(stale), { recursive: true });
-    await fs.writeFile(stale, oldView);
+    await fs.writeFile(stale, oldKind);
     const validation = await validateCandidate(root);
     expect(validation.valid).toBe(true);
 
@@ -76,8 +80,9 @@ describe('Candidate promotion', () => {
     expect(await exists(candidate)).toBe(false);
     expect(await exists(path.dirname(stale))).toBe(false);
     const history = path.join(root, result.historyPath);
-    expect(await fs.readFile(path.join(history, 'previous', 'views', 'stale', 'old.md'), 'utf8'))
-      .toBe(oldView);
+    expect(await fs.readFile(path.join(history, 'previous', 'metamodel', 'stale', 'old.md'), 'utf8'))
+      .toBe(oldKind);
+    expect(await fs.readFile(ignored)).toEqual(ignoredBytes);
     expect(await fs.readFile(path.join(history, 'build.md'), 'utf8')).toBe('\n');
     expect(await exists(path.join(history, 'candidate'))).toBe(false);
     const historyEntries = await fs.readdir(history);
@@ -85,6 +90,8 @@ describe('Candidate promotion', () => {
     const manifest = await fs.readFile(path.join(history, 'promotion.yaml'), 'utf8');
     expect(manifest).toContain(`reviewDigest: ${validation.reviewDigest}`);
     for (const partition of SEMANTIC_PARTITIONS) expect(manifest).toContain(`previous/${partition}`);
+    expect(await exists(path.join(history, 'previous', 'views'))).toBe(false);
+    expect(manifest).not.toContain('views:');
     expect(manifest).not.toContain('candidate:');
     expect(manifest).not.toContain(root);
   });
@@ -133,7 +140,7 @@ describe('Candidate promotion', () => {
     await expect(promoteCandidate(root, reviewDigest!, {
       transactionFilesystem: {
         rename: async (source, target) => {
-          if (target === path.join(formal, 'views')) throw new Error('injected first promotion failure');
+          if (target === path.join(formal, 'relationships')) throw new Error('injected first promotion failure');
           await fs.rename(source, target);
         },
         ...(forceRecovery ? { rmdir: async () => { throw new Error('injected local rollback failure'); } } : {}),
@@ -260,7 +267,7 @@ describe('Candidate promotion', () => {
       transactionFilesystem: {
         rename: async (source, target) => {
           await fs.rename(source, target);
-          if (target === path.join(root, '.xirang', 'model', 'views')
+          if (target === path.join(root, '.xirang', 'model', 'relationships')
             && source.includes('.candidate-promotion-')
             && !source.includes('.backup-')) {
             const build = path.join(path.dirname(source), 'candidate', file);
@@ -286,7 +293,7 @@ describe('Candidate promotion', () => {
       transactionFilesystem: {
         rename: async (source, target) => {
           await fs.rename(source, target);
-          if (target === path.join(root, '.xirang', 'model', 'views')
+          if (target === path.join(root, '.xirang', 'model', 'relationships')
             && source.includes('.candidate-promotion-')
             && !source.includes('.backup-')) {
             await fs.writeFile(path.join(target, 'unreviewed.txt'), 'late formal edit\n');
@@ -299,13 +306,13 @@ describe('Candidate promotion', () => {
     expect(await exists(candidate)).toBe(true);
     const recoveryRoot = path.join(root, '.xirang', 'history', 'recovery');
     const recoveryEntry = (await fs.readdir(recoveryRoot))[0];
-    expect(await fs.readFile(path.join(recoveryRoot, recoveryEntry, 'views', 'unreviewed.txt'), 'utf8'))
+    expect(await fs.readFile(path.join(recoveryRoot, recoveryEntry, 'relationships', 'unreviewed.txt'), 'utf8'))
       .toBe('late formal edit\n');
   });
 
   it('rejects concurrent formal edits and preserves them outside Candidate history', async () => {
     const validation = await validateCandidate(root);
-    const concurrent = path.join(root, '.xirang', 'model', 'views', 'concurrent.txt');
+    const concurrent = path.join(root, '.xirang', 'model', 'relationships', 'concurrent.txt');
     let injected = false;
 
     await expect(promoteCandidate(root, validation.reviewDigest!, {
@@ -335,7 +342,7 @@ describe('Candidate promotion', () => {
       transactionFilesystem: {
         rename: async (from, to) => {
           await fs.rename(from, to);
-          if (to === path.join(model, 'views') && attempts.length === 0) {
+          if (to === path.join(model, 'relationships') && attempts.length === 0) {
             for (const args of [['init', '--from', 'clean'], ['promote', '--digest', reviewDigest!]]) {
               attempts.push(await runCLI(['candidate', ...args], { cwd: root }));
             }
@@ -502,8 +509,7 @@ describe('Candidate promotion', () => {
   });
 
   it('rolls back formal writes and removes incomplete history when the transaction fails', async () => {
-    await fs.writeFile(path.join(candidate, 'views', 'index.md'),
-      '---\nentity: authored-view\nidentity: index\ninclude: "*"\n---\n');
+    await fs.writeFile(path.join(candidate, 'relationships', 'index.yaml'), 'relationships: []\n');
     const validation = await validateCandidate(root);
     expect(validation.valid).toBe(true);
     const before = await readFormalTree(root);

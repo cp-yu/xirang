@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryArchitecture } from '../../src/commands/arch/query.js';
 import { formatArchitectureImpactText, impactArchitecture } from '../../src/commands/arch/impact.js';
 import { validateArchitectureCommand } from '../../src/commands/arch/validate.js';
-import { exportArchitecture } from '../../src/commands/arch/export.js';
-import { likec4CacheDir } from '../../src/core/likec4/paths.js';
 import { readModelTree } from '../../src/core/model/parser.js';
 import { modelRoot } from '../../src/core/model/paths.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -46,7 +44,6 @@ describe('arch commands', () => {
         { identity: 'payment.audit', kind: 'operation', parent: 'payments', title: 'Audit', definition: 'Audit payment' },
       ],
       relationships: [{ source: 'payment.authorize', kind: 'invokes', target: 'payment.audit' }],
-      views: [{ identity: 'index' }],
     });
   });
 
@@ -207,7 +204,36 @@ describe('arch commands', () => {
     expect(formatArchitectureImpactText(result)).not.toContain('Element identities:');
   });
 
-  it('validates .xirang/model without invoking LikeC4', async () => {
+  it('ignores legacy Views files and Kind presentation fields in check and arch check', async () => {
+    const model = modelRoot(root);
+    const view = path.join(model, 'views', 'x.md');
+    await fs.mkdir(path.dirname(view));
+    await fs.writeFile(view, Buffer.from([0xff]));
+    const kindFiles = ['operation', 'invokes'].map(identity => path.join(model, 'metamodel', `${identity}.md`));
+    for (const [index, field] of ['nodePresentation', 'presentation'].entries()) {
+      const file = kindFiles[index];
+      const content = await fs.readFile(file, 'utf8');
+      await fs.writeFile(file, content.replace('\n---', `\n${field}: not-a-mapping\n---`));
+    }
+    const files = [view, ...kindFiles];
+    const before = await Promise.all(files.map(file => fs.readFile(file)));
+
+    for (const args of [['check', '--all'], ['arch', 'check']]) {
+      const result = await runCLI([...args, '--json'], { cwd: root });
+      expect(result, result.stdout).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(JSON.parse(result.stdout)).not.toHaveProperty('diagnostics');
+    }
+    const outline = await runCLI(['arch', 'outline', '--metamodel', '--format', 'json'], { cwd: root });
+    expect(outline.exitCode, outline.stderr).toBe(0);
+    const { metamodel } = JSON.parse(outline.stdout).data;
+    expect(metamodel.elementKinds.find((kind: { identity: string }) => kind.identity === 'operation'))
+      .toEqual({ identity: 'operation', contract: 'optional', parents: ['area', 'semanticProject'], body: '' });
+    expect(metamodel.relationshipKinds.find((kind: { identity: string }) => kind.identity === 'invokes'))
+      .toEqual({ identity: 'invokes', body: '' });
+    expect(await Promise.all(files.map(file => fs.readFile(file)))).toEqual(before);
+  });
+
+  it('validates .xirang/model', async () => {
     const result = await validateArchitectureCommand(root);
     expect(result).toEqual({ success: true, errors: [], warnings: [] });
 
@@ -218,20 +244,10 @@ describe('arch commands', () => {
     expect(broken.errors.map(item => item.code)).toContain('MISSING_PARENT');
   });
 
-  it('validates Authored View references against declared Elements', async () => {
-    await fs.writeFile(path.join(modelRoot(root), 'views', 'broken.md'),
-      '---\nentity: authored-view\nidentity: broken\nof: ghost\ninclude:\n  - payment.authorize\n  - absent\n---\n');
-
-    const result = await validateArchitectureCommand(root);
-
-    expect(result.success).toBe(false);
-    expect(result.errors.filter(item => item.code === 'UNRESOLVED_VIEW_REFERENCE')).toHaveLength(2);
-  });
-
   it('reports a misplaced entity as a non-blocking Formal warning', async () => {
     await fs.rename(
       path.join(modelRoot(root), 'metamodel', 'invokes.md'),
-      path.join(modelRoot(root), 'views', 'invokes.md'),
+      path.join(modelRoot(root), 'elements', 'invokes.md'),
     );
 
     const result = await validateArchitectureCommand(root);
@@ -246,7 +262,7 @@ describe('arch commands', () => {
   it('preserves Formal partition warnings in Expected Model validation', async () => {
     await fs.rename(
       path.join(modelRoot(root), 'metamodel', 'invokes.md'),
-      path.join(modelRoot(root), 'views', 'invokes.md'),
+      path.join(modelRoot(root), 'elements', 'invokes.md'),
     );
     const changeDir = path.join(root, '.xirang', 'changes', 'add-next', 'elements');
     await fs.mkdir(changeDir, { recursive: true });
@@ -275,21 +291,6 @@ describe('arch commands', () => {
 
     expect(result.success, JSON.stringify(result)).toBe(true);
     expect(await readModelTree(modelRoot(root))).toEqual(before);
-  });
-
-  it('exports diagrams from generated artifacts without writing the persistent source', async () => {
-    const runner = vi.fn().mockResolvedValue(undefined);
-    const output = path.join(root, 'docs', 'architecture');
-    const before = await readModelTree(modelRoot(root));
-
-    await exportArchitecture(root, { format: 'png', output, runLikeC4: runner });
-
-    const cache = likec4CacheDir(root);
-    expect(runner).toHaveBeenCalledWith(['export', 'png', '-o', output, cache]);
-    expect((await fs.readdir(cache)).sort())
-      .toEqual(['likec4.config.json', 'model.c4', 'relations.c4', 'specification.c4', 'views.c4']);
-    expect(await readModelTree(modelRoot(root))).toEqual(before);
-    await expect(fs.stat(output)).resolves.toMatchObject({});
   });
 
   it('runs arch outline in all formats and rejects invalid definition depths', async () => {

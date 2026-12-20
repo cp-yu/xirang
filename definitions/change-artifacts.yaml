@@ -9,7 +9,7 @@ artifacts:
       - proposal
     guidance: references/artifacts/design.md
   - id: semantic-delta
-    generates: "{elements,metamodel,relationships,views}/**/*"
+    generates: "{elements,metamodel,relationships}/**/*"
     completionMarker: .delta-noop
     requires:
       - design

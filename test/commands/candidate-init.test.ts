@@ -57,7 +57,7 @@ describe('Candidate initialization', () => {
     expect(await fs.readdir(path.join(root, '.xirang'))).toEqual(['config.yaml', 'model']);
   });
 
-  it('copies an explicitly specified four-partition source', async () => {
+  it('copies an explicitly specified three-partition source', async () => {
     const source = path.join(root, 'baseline');
     await writeModel(source, minimalModel());
 

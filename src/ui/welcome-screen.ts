@@ -26,7 +26,6 @@ export function getWelcomeText(): string[] {
     '',
     chalk.white('Quick start after setup:'),
     `  ${chalk.yellow('xirang status')} ${chalk.dim('Inspect project state')}`,
-    `  ${chalk.yellow('xirang view')}   ${chalk.dim('Browse Architecture and Specs')}`,
     '',
     chalk.cyan('Press Enter to select tools...'),
   ];

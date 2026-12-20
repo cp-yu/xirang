@@ -169,7 +169,7 @@ describe('Semantic Model validation integration', () => {
 
   it('distinguishes colliding Formal, Delta and Plan diagnostics in both formats', async () => {
     const file = path.posix.join('elements', 'broken.md');
-    const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+    const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
     const change = await writeChange('sources', { [file]: source });
     await fs.writeFile(path.join(modelRoot(root), 'elements', 'broken.md'), source);
     await fs.writeFile(path.join(change, 'proposal.md'), Buffer.from([0xff]));

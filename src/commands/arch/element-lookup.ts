@@ -1,4 +1,4 @@
-import { deriveLocalNames } from '../../core/likec4/local-names.js';
+import { deriveLocalNames } from '../../core/model/local-names.js';
 import type { SemanticModel } from '../../core/model/types.js';
 import { nearestMatches } from '../../utils/match.js';
 import { ArchFailure, type ArchDiagnostic } from './failure.js';

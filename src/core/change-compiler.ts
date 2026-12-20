@@ -31,7 +31,7 @@ import {
 } from './semantic-diff.js';
 
 export interface CompileChangeOptions {
-  /** Pre-parsed Semantic Model; avoids re-reading the four partitions. */
+  /** Pre-parsed Semantic Model; avoids re-reading the three partitions. */
   base?: ParsedModel;
   plan?: Awaited<ReturnType<typeof projectChangePlan>>;
   allowAlreadyApplied?: boolean;
@@ -128,7 +128,6 @@ function omitUncertainFormalUnits(model: SemanticModel, uncertain: ReadonlySet<s
     elements: model.elements.filter(item => unique('element-declaration', item.declaration.identity)),
     elementKinds: model.elementKinds.filter(item => unique('element-kind', item.identity)),
     relationshipKinds: model.relationshipKinds.filter(item => unique('relationship-kind', item.identity)),
-    views: model.views.filter(item => unique('authored-view', item.identity)),
     relationships: model.relationships.filter(item => unique('relationship', relationshipIdentity(item))),
   };
 }
@@ -159,8 +158,6 @@ function currentValue(base: SemanticModel, entry: DeltaEntry): unknown {
       return base.elementKinds.find(item => item.identity === entry.identity);
     case 'relationship-kind':
       return base.relationshipKinds.find(item => item.identity === entry.identity);
-    case 'authored-view':
-      return base.views.find(item => item.identity === entry.identity);
     case 'relationship':
       return base.relationships.find(item => relationshipIdentity(item) === entry.identity);
     default: {
@@ -361,7 +358,7 @@ export function projectedDeltaEntries({ delta, compiled }: CompiledDelta): Delta
   return delta.entries.filter(entry => entry.operation !== 'MODIFIED' || changes.has(identityKey(entry.entity, entry.identity)));
 }
 
-/** Compiles the four-partition Semantic Delta of one change into its Expected Semantic Model. */
+/** Compiles the three-partition Semantic Delta of one change into its Expected Semantic Model. */
 export async function compileChangeDelta(
   projectRoot: string,
   changeName: string,

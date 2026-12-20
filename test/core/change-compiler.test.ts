@@ -113,7 +113,7 @@ describe('compileChange', () => {
   });
 
   it('does not present an incomplete baseline as a complete target even without an addition', async () => {
-    await fs.writeFile(path.join(root, '.xirang/model/views/opaque.md'), '---\nentity: element-declaration\ntitle: [\n---\n');
+    await fs.writeFile(path.join(root, '.xirang/model/metamodel/opaque.md'), '---\nentity: element-declaration\ntitle: [\n---\n');
     const result = await compileChange(root, 'partial', { deltaFiles: new Map() });
     expect(result.valid).toBe(false);
     expect(result.target).toBeNull();

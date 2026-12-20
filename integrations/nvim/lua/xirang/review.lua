@@ -3,7 +3,7 @@ local uv = vim.uv or vim.loop
 local sessions = {}
 local bufferSerial = 0
 local defaults = { cli = { 'xirang' }, cwd = nil, runner = nil }
-local partitions = { 'elements', 'metamodel', 'relationships', 'views' }
+local partitions = { 'elements', 'metamodel', 'relationships' }
 local highlightGroups = {
   XirangReviewSelected = { link = 'CursorLine', default = true },
   XirangReviewAdded = { link = 'DiagnosticOk', default = true },
@@ -285,7 +285,7 @@ end
 
 local function validReview(data)
   if not data or data.valid ~= true or not vim.islist(data.sources) or not vim.islist(data.plans) then return false end
-  local supported = { elements = true, metamodel = true, relationships = true, views = true }
+  local supported = { elements = true, metamodel = true, relationships = true }
   for _, source in ipairs(data.sources) do
     if type(source) ~= 'table' or type(source.path) ~= 'string' or not supported[source.path:match('^([^/]+)/')]
       or type(source.before) ~= 'string' or type(source.after) ~= 'string' or not vim.islist(source.entries) then return false end
@@ -327,7 +327,7 @@ local function refresh(session, initial)
           if vim.api.nvim_tabpage_is_valid(session.tab) then pcall(vim.api.nvim_set_current_tabpage, session.tab); vim.cmd('tabclose!') end
           return
         end
-        session.groups = { elements = {}, metamodel = {}, relationships = {}, views = {} }
+        session.groups = { elements = {}, metamodel = {}, relationships = {} }
         session.diagnostics = { { message = problem } }
         for _, b in ipairs({ session.left, session.right }) do
           if vim.api.nvim_buf_is_valid(b) then
@@ -346,7 +346,7 @@ local function refresh(session, initial)
         notify(problem, vim.log.levels.ERROR)
         return
       end
-      local groups = { elements = {}, metamodel = {}, relationships = {}, views = {} }
+      local groups = { elements = {}, metamodel = {}, relationships = {} }
       for _, source in ipairs(data.sources or {}) do
         local partition = source.path:match('^([^/]+)/')
         groups[partition][#groups[partition] + 1] = {
@@ -474,8 +474,8 @@ local function open(change)
   local session = {
     change = change, cwd = cwd, tab = tab, list = list, listWin = listWin, left = left, right = right,
     leftWin = leftWin, rightWin = rightWin, buffers = { list, left, right }, watchers = {},
-    generation = 0, cursor = 1, drafts = {}, saveQueue = {}, listWidth = vim.api.nvim_win_get_width(listWin), groups = { elements = {}, metamodel = {}, relationships = {}, views = {} },
-    expanded = { elements = true, metamodel = true, relationships = true, views = true, plan = true },
+    generation = 0, cursor = 1, drafts = {}, saveQueue = {}, listWidth = vim.api.nvim_win_get_width(listWin), groups = { elements = {}, metamodel = {}, relationships = {} },
+    expanded = { elements = true, metamodel = true, relationships = true, plan = true },
   }
   sessions[tab] = session
   vim.bo[right].buftype = 'acwrite'
@@ -514,7 +514,7 @@ local function open(change)
   local xirang = vim.fs.joinpath(cwd, '.xirang')
   local watchDirs = { vim.fs.joinpath(xirang, 'model'), vim.fs.joinpath(xirang, 'changes', change) }
   for _, base in ipairs({ watchDirs[1], watchDirs[2] }) do
-    for _, partition in ipairs({ 'elements', 'metamodel', 'relationships', 'views' }) do
+    for _, partition in ipairs(partitions) do
       watchDirs[#watchDirs + 1] = vim.fs.joinpath(base, partition)
     end
   end

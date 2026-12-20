@@ -709,6 +709,21 @@ git:
       expect(section?.body).toBe('The system SHALL publish the result.\n\n   #### Example\nThe result is visible.');
     });
 
+    it('preserves unknown Element Kind frontmatter when a MODIFIED Delta rewrites the Kind', async () => {
+      const unit = path.join('metamodel', 'capability.md');
+      const file = path.join(tempDir, '.xirang', 'model', unit);
+      const original = await fs.readFile(file, 'utf8');
+      await fs.writeFile(file, original.replace('contract: optional\n', 'contract: optional\nnodePresentation:\n  color: unknown\n'));
+      const delta = '---\noperation: MODIFIED\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n\nUpdated Kind body.\n';
+      await writeChangeDelta(tempDir, 'modify-kind', { [unit]: delta });
+
+      await archiveCommand.execute('modify-kind', { yes: true });
+
+      const rewritten = await fs.readFile(file, 'utf8');
+      expect(rewritten).toContain('Updated Kind body.');
+      expect(rewritten).toContain('nodePresentation:\n  color: unknown\n');
+    });
+
     it('delivers normative Section prose below an ordinary subheading', async () => {
       const unit = 'elements/existing.id.md';
       const body = '## ADDED Sections\n\n### Section: Feature\n\n#### Rules\n\nThe system SHALL publish the result.\n';
@@ -720,27 +735,26 @@ git:
 
     it.each([
       ['relationships/empty.yaml', 'relationships: []\n', 'EMPTY_OPERATION_BLOCK'],
-      ['views/overview.md', '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\n---\n## ADDED Sections\n', 'UNEXPECTED_REMOVED_CONTENT'],
-      ['views/overview.md', '---\noperation: REMOVED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n', 'UNEXPECTED_REMOVED_CONTENT'],
+      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\n---\n## ADDED Sections\n', 'UNEXPECTED_REMOVED_CONTENT'],
+      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n', 'UNEXPECTED_REMOVED_CONTENT'],
     ])('keeps Formal and the active Change when a non-Element unit is invalid (%s)', async (unit, delta, code) => {
-      await writeProjectModel(tempDir, minimalModel({ views: [{ identity: 'overview' }] }));
-      const view = path.join(tempDir, '.xirang', 'model', 'views', 'overview.md');
-      const before = await fs.readFile(view);
+      const model = path.join(tempDir, '.xirang', 'model', 'metamodel', 'capability.md');
+      const before = await fs.readFile(model);
       const source = await writeChangeDelta(tempDir, 'invalid-non-element', { [unit]: delta });
 
       await expect(archiveCommand.execute('invalid-non-element', { yes: true })).rejects.toThrow(code);
-      await expect(fs.readFile(view)).resolves.toEqual(before);
+      await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
     });
 
-    it('rejects an empty Section on an Element declared in the views partition', async () => {
+    it('rejects an empty Section on an Element declared in the Metamodel partition', async () => {
       const source = await writeChangeDelta(tempDir, 'misplaced-section', {
-        'views/section.md': MODIFY_EXISTING + '## ADDED Sections\n\n### Section: No text\n',
+        'metamodel/section.md': MODIFY_EXISTING + '## ADDED Sections\n\n### Section: No text\n',
       });
       const model = path.join(tempDir, '.xirang', 'model', 'elements', 'existing.id.md');
       const before = await fs.readFile(model);
-      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:views\/section\.md:12 \[existing\.id#No text\]: .*SECTION_EMPTY/);
+      await expect(archiveCommand.execute('misplaced-section', { yes: true })).rejects.toThrow(/delta:metamodel\/section\.md:12 \[existing\.id#No text\]: .*SECTION_EMPTY/);
       await expect(fs.readFile(model)).resolves.toEqual(before);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -752,7 +766,6 @@ git:
         'metamodel/.relationship-kind.md': '---\noperation: ADDED\nentity: relationship-kind\nidentity: .relationship-kind\n---\n',
         'elements/.element.md': added(elementUnit({ identity: '.element', kind: '.element-kind' })),
         'relationships/.relationship-kind.yaml': 'relationships:\n  - operation: ADDED\n    source: .element\n    kind: .relationship-kind\n    target: root\n',
-        'views/.view.md': '---\noperation: ADDED\nentity: authored-view\nidentity: .view\ninclude: "*"\n---\n',
         'elements/.element.md.12345678-1234-4321-8765-0123456789ab.tmp': 'not a Delta unit',
       });
       await archiveCommand.execute('dot-identity', { yes: true });
@@ -763,7 +776,6 @@ git:
       expect(model.elementKinds.map(kind => kind.identity)).toContain('.element-kind');
       expect(model.relationshipKinds.map(kind => kind.identity)).toContain('.relationship-kind');
       expect(model.relationships).toContainEqual({ source: '.element', kind: '.relationship-kind', target: 'root' });
-      expect(model.views.map(view => view.identity)).toContain('.view');
     });
 
     async function prepareFirstChange(includeRoot = true) {
@@ -829,11 +841,11 @@ git:
       const { prepareChangeSync, applyPreparedChangeSync } = await import('../../src/core/change-sync.js');
       const prepared = await prepareChangeSync(tempDir, 'bootstrap');
       await fs.mkdir(modelDir);
-      const views = path.join(modelDir, 'views');
-      await fs.writeFile(views, 'not a directory');
+      const partition = path.join(modelDir, 'relationships');
+      await fs.writeFile(partition, 'not a directory');
       await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
-      expect(await fs.readdir(modelDir)).toEqual(['views']);
-      expect(await fs.readFile(views, 'utf8')).toBe('not a directory');
+      expect(await fs.readdir(modelDir)).toEqual(['relationships']);
+      expect(await fs.readFile(partition, 'utf8')).toBe('not a directory');
     });
 
     it.each([false, true])('rejects actual destination aliases but preserves distinct paths (simulate case folding=%s)', async simulate => {
@@ -956,12 +968,10 @@ git:
         elements: [{ identity: 'existing.id', title: 'Existing', definition: 'Existing summary' }],
         elementKinds: [{ identity: 'family', parents: ['domain', 'capability'], children: ['domain', 'capability'] }],
         relationshipKinds: [{ identity: 'links', sourceKinds: ['domain', 'capability'], targetKinds: ['domain', 'capability'] }],
-        views: [{ identity: 'ordered', include: '[root, existing.id]', exclude: '[root, existing.id]' }],
       }));
       const delta = {
         'metamodel/family.md': `---\noperation: ${operation}\nentity: element-kind\nidentity: family\ncontract: optional\nparents: [capability, domain]\nchildren: [capability, domain]\n---\n`,
         'metamodel/links.md': `---\noperation: ${operation}\nentity: relationship-kind\nidentity: links\nsourceKinds: [capability, domain]\ntargetKinds: [capability, domain]\n---\n`,
-        'views/ordered.md': `---\noperation: ${operation}\nentity: authored-view\nidentity: ordered\ninclude: [existing.id, root]\nexclude: [existing.id, root]\n---\n`,
       };
       const formalFiles = Object.keys(delta).map(file => path.join(tempDir, '.xirang/model', file));
       const before = await Promise.all(formalFiles.map(file => fs.readFile(file)));
@@ -1010,8 +1020,6 @@ git:
         ['Element Declaration', 'elements/invalid.md', removal('element-declaration'), 'INVALID_IDENTITY'],
         ['Element Kind', 'metamodel/invalid.md', removal('element-kind'), 'INVALID_IDENTITY'],
         ['Relationship Kind', 'metamodel/invalid.md', removal('relationship-kind'), 'INVALID_IDENTITY'],
-        ['Authored View', 'views/invalid.md', removal('authored-view'), 'INVALID_IDENTITY'],
-        ['reserved Authored View', 'views/invalid.md', removal('authored-view', 'full-model'), 'RESERVED_VIEW_IDENTITY'],
         ['Section host', 'elements/invalid.md', elementUnit({ identity: 'bad identity' }) + '## REMOVED Sections\n### Section: Old behavior\n', 'INVALID_IDENTITY'],
         ...['source', 'kind', 'target'].map(field => {
           const relationship = { source: 'root', kind: 'links', target: 'existing.id', [field]: 'bad identity' };
@@ -1022,10 +1030,9 @@ git:
         const source = await writeChangeDelta(tempDir, name, { 'elements/existing.id.md': MODIFY_EXISTING, [unit]: delta });
         const before = await readSyncModelTree(tempDir);
 
-        const identity = code === 'RESERVED_VIEW_IDENTITY' ? 'full-model' : 'bad identity';
+        const identity = 'bad identity';
         const line = delta.split('\n').findIndex(row => row.includes(identity)) + 1;
-        const address = code === 'RESERVED_VIEW_IDENTITY' ? ' [full-model]' : '';
-        await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow('delta:' + unit + ':' + line + address + ': ' + code);
+        await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow('delta:' + unit + ':' + line + ': ' + code);
         await expect(readSyncModelTree(tempDir)).resolves.toEqual(before);
         await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
         await expect(fs.readFile(path.join(source, 'elements/existing.id.md'), 'utf8')).resolves.toBe(MODIFY_EXISTING);
@@ -1040,7 +1047,6 @@ git:
           'metamodel/ghost-kind.md': removal('element-kind', 'ghost_kind'),
           'metamodel/ghost-relationship-kind.md': removal('relationship-kind', 'ghost-kind'),
           'relationships/ghost.yaml': 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: ghost-kind\n    target: ghost.id\n',
-          'views/ghost.md': removal('authored-view', 'ghost-view'),
         });
         const before = await readSyncModelTree(tempDir);
 
@@ -1154,16 +1160,6 @@ git:
       expect(console.error).toHaveBeenCalledWith(
         expect.stringMatching(/G2.*G3.*--yes/)
       );
-    });
-
-    it('applies pending view changes before archiving', async () => {
-      const changeName = 'pending-architecture';
-      await writeChangeDelta(tempDir, changeName, {
-        'views/index.md': '---\noperation: ADDED\nentity: authored-view\nidentity: index\ninclude: "*"\n---\n',
-      });
-
-      await archiveCommand.execute(changeName, { yes: true });
-      await expect(fs.readFile(path.join(tempDir, '.xirang', 'model', 'views', 'index.md'), 'utf8')).resolves.toContain('identity: index');
     });
 
     it('restores the preimage and keeps the active Change when the archive move fails', async () => {

@@ -359,7 +359,7 @@ export async function validateCandidateDirectory(
   }
   const unavailable = (issue: ChangeDiagnostic): CandidateSnapshotValidation => ({
     result: {
-      valid: false, diagnostics: [issue], inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [], views: [] }, bytes: 0 },
+      valid: false, diagnostics: [issue], inventory: { files: [], partitions: { metamodel: [], elements: [], relationships: [] }, bytes: 0 },
       comparison: { baseline: 'invalid', diff: 'unavailable', reason: 'formal-model-invalid' },
     },
     snapshot: { root: candidateRoot, files: [], reviewDigest: computeCandidateDigest([]) },

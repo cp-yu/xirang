@@ -17,11 +17,9 @@ import {
 import {
   atSource,
   IDENTITY_PATTERN,
-  RESERVED_AUTHORED_VIEW_IDENTITY,
   relationshipFromIdentity,
   relationshipIdentity,
   relationshipLabel,
-  type AuthoredView,
   type DiagnosticEntity,
   type DeltaOperation,
   readDeltaOperation,
@@ -197,10 +195,6 @@ function parseDeltaUnit(file: string, content: string, entries: DeltaEntry[], di
     diagnostics.push(atSource(error('INVALID_IDENTITY', file, `Invalid ${entity} identity`, undefined, entity), 'identity'));
     return;
   }
-  if (entity === 'authored-view' && identity === RESERVED_AUTHORED_VIEW_IDENTITY) {
-    diagnostics.push(atSource(error('RESERVED_VIEW_IDENTITY', file, 'Authored View identity full-model is reserved for the default Full Model', identity, entity), 'identity'));
-    return;
-  }
   const start = diagnostics.length;
   parseFrontmatterEntry(file, split, entity, entries, diagnostics, navigationBaseline);
   if (entity === 'element-declaration' && split.data.operation === undefined) {
@@ -252,7 +246,7 @@ function parseFrontmatterEntry(file: string, split: DeltaHeader, entity: EntityT
   }
   if (operation === 'REMOVED') checkRemovedContent(file, outcome.entity, outcome.identity, split, diagnostics);
   else diagnostics.push(...outcome.diagnostics.map(diagnostic => ({ ...diagnostic, entity: outcome.entity })));
-  const target = outcome.elementKind ?? outcome.relationshipKind ?? outcome.view;
+  const target = outcome.elementKind ?? outcome.relationshipKind;
   entries.push({
     operation,
     entity: outcome.entity,
@@ -360,7 +354,6 @@ interface ApplyState {
   elementKinds: Map<string, ElementKind>;
   relationshipKinds: Map<string, RelationshipKind>;
   relationships: Map<string, Relationship>;
-  views: Map<string, AuthoredView>;
   /** element identities whose state entry is already an independent copy owned by this apply */
   ownedElements: Set<string>;
 }
@@ -371,7 +364,6 @@ function cloneState(base: SemanticModel): ApplyState {
     elementKinds: new Map(base.elementKinds.map(item => [item.identity, item])),
     relationshipKinds: new Map(base.relationshipKinds.map(item => [item.identity, item])),
     relationships: new Map(base.relationships.map(item => [relationshipIdentity(item), item])),
-    views: new Map(base.views.map(item => [item.identity, item])),
     ownedElements: new Set(),
   };
 }
@@ -426,8 +418,7 @@ function applyEntry(state: ApplyState, entry: DeltaEntry, touched: Set<string>, 
   const collection: Map<string, unknown> = entry.entity === 'element-declaration' ? state.elements
     : entry.entity === 'element-kind' ? state.elementKinds
       : entry.entity === 'relationship-kind' ? state.relationshipKinds
-        : entry.entity === 'authored-view' ? state.views
-          : state.relationships;
+        : state.relationships;
   const exists = collection.has(entry.identity);
 
   if (entry.operation === 'ADDED' && exists) {
@@ -477,7 +468,6 @@ export function applySemanticDelta(base: SemanticModel, delta: SemanticDelta): D
       relationshipKinds: [...state.relationshipKinds.values()],
       elements: [...state.elements.values()],
       relationships: [...state.relationships.values()],
-      views: [...state.views.values()],
     },
     touched,
     diagnostics,

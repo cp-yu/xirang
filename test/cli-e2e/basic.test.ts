@@ -57,25 +57,16 @@ describe('xirang CLI e2e basics', () => {
     expect(rootHelp.stdout).not.toMatch(/^\s*(init|bootstrap|migrate)\b/m);
   });
 
+  it.each([['view'], ['arch', 'export']])('rejects removed commands (%s)', async (...command) => {
+    const result = await runCLI(command);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('unknown command');
+  });
+
   it('exposes only the xirang npm bin', async () => {
     const pkgRaw = await fs.readFile(path.join(cliProjectRoot, 'package.json'), 'utf-8');
     const pkg = JSON.parse(pkgRaw);
     expect(pkg.bin).toEqual({ xirang: './bin/xirang.js' });
-  });
-
-  it('identifies the embedded browser runtime as xirang-likec4', async () => {
-    const pkgRaw = await fs.readFile(
-      path.join(cliProjectRoot, 'likec4', 'packages', 'likec4', 'package.json'),
-      'utf-8'
-    );
-    const pkg = JSON.parse(pkgRaw);
-    expect(pkg.name).toBe('xirang-likec4');
-    expect(pkg.dependencies).toMatchObject({
-      '@likec4/generators': 'workspace:*',
-      react: 'catalog:react',
-      'react-dom': 'catalog:react',
-    });
-    expect(pkg.devDependencies).not.toHaveProperty('@likec4/generators');
   });
 
   it('shows dynamic tool ids in setup help', async () => {

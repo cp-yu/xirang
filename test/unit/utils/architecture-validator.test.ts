@@ -224,19 +224,4 @@ describe('architecture validator', () => {
     expect(asymmetric.errors.map(item => item.code)).not.toContain('UNRESOLVED_KIND_REFERENCE');
   });
 
-  it('requires Authored View element references to resolve except include star', () => {
-    const unresolved = report({
-      'metamodel/project.md': ROOT_KIND,
-      'elements/root.md': ROOT,
-      'views/missing.md': '---\nentity: authored-view\nidentity: missing\nof: ghost\ninclude:\n  - root\n  - absent\n---\n',
-    });
-    expect(unresolved.errors.filter(item => item.code === 'UNRESOLVED_VIEW_REFERENCE')).toHaveLength(2);
-
-    const wildcard = report({
-      'metamodel/project.md': ROOT_KIND,
-      'elements/root.md': ROOT,
-      'views/all.md': '---\nentity: authored-view\nidentity: all\ninclude: "*"\n---\n',
-    });
-    expect(wildcard.errors.map(item => item.code)).not.toContain('UNRESOLVED_VIEW_REFERENCE');
-  });
 });

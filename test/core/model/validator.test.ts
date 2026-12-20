@@ -26,8 +26,7 @@ function model(overrides: Partial<SemanticModel> = {}): SemanticModel {
       element('cap.a', 'capability', 'domain.a', 1),
     ],
     relationships: [],
-    views: [],
-    ...overrides,
+      ...overrides,
   };
 }
 
@@ -46,9 +45,9 @@ describe('validateSemanticModel', () => {
 
   it('rejects identities outside [A-Za-z0-9._-]', () => {
     for (const bad of ['a/b', 'a b', '中文', 'a\tb', 'a#b']) {
-      expect(codes(model({ views: [{ identity: bad, include: '*' }] }))).toContain('INVALID_IDENTITY');
+      expect(codes(model({ elements: [...model().elements, element(bad, 'domain', 'root')] }))).toContain('INVALID_IDENTITY');
     }
-    expect(codes(model({ views: [{ identity: 'a.b-c_1', include: '*' }] }))).not.toContain('INVALID_IDENTITY');
+    expect(codes(model({ elements: [...model().elements, element('a.b-c_1', 'domain', 'root')] }))).not.toContain('INVALID_IDENTITY');
   });
 
   it('detects kind identity collisions across both kind collections', () => {
@@ -57,16 +56,7 @@ describe('validateSemanticModel', () => {
     expect(codes(model())).not.toContain('DUPLICATE_KIND_IDENTITY');
   });
 
-  it('reserves full-model for the default Full Model', () => {
-    expect(validateSemanticModel(model({ views: [{ identity: 'full-model', include: '*' }] })))
-      .toContainEqual(expect.objectContaining({
-        level: 'ERROR',
-        code: 'RESERVED_VIEW_IDENTITY',
-        identity: 'full-model',
-      }));
-  });
-
-  it('detects duplicate element and view identities', () => {
+  it('detects duplicate element identities', () => {
     expect(codes(model({ elements: [...model().elements, element('cap.a', 'capability', 'domain.a', 1)] })))
       .toContain('DUPLICATE_IDENTITY');
   });
@@ -203,17 +193,6 @@ describe('validateSemanticModel', () => {
       ],
     });
     expect(codes(duplicated)).toContain('DUPLICATE_RELATION');
-  });
-
-  it('rejects an exclude entry that references an undeclared Element', () => {
-    expect(codes(model({ views: [{ identity: 'overview', include: ['root'], exclude: ['ghost'] }] })))
-      .toContain('UNRESOLVED_VIEW_REFERENCE');
-    expect(validateSemanticModel(model({
-      views: [{ identity: 'overview', include: ['root'], exclude: ['domain.a'] }],
-    }))).toEqual([]);
-    expect(validateSemanticModel(model({
-      views: [{ identity: 'overview', include: ['root'], exclude: [] }],
-    }))).toEqual([]);
   });
 
   it('requires a Section only when the Element Kind declares contract: required', () => {

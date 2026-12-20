@@ -20,7 +20,7 @@ afterEach(() => fs.rm(root, { recursive: true, force: true }));
 it('identifies colliding Formal and Delta diagnostics alongside a Plan error', async () => {
   const file = 'elements/broken.md';
   const change = path.join(root, '.xirang', 'changes', 'demo');
-  const source = '---\nentity: authored-view\nidentity: [broken\n---\n';
+  const source = '---\nentity: element-kind\nidentity: [broken\n---\n';
   for (const dir of [path.join(root, '.xirang', 'model'), change]) await fs.writeFile(path.join(dir, file), source);
   await fs.writeFile(path.join(change, 'proposal.md'), Buffer.from([0xff]));
   const text = await run();
@@ -136,16 +136,15 @@ it('keeps removed Element content, including its Contract, and the complete rela
   await writeChangeDelta(root, 'demo', {
     'elements/changed.md': '---\noperation: REMOVED\nentity: element-declaration\nidentity: item\n---\n',
     'relationships/old.yaml': 'relationships:\n  - operation: REMOVED\n    source: root\n    kind: item\n    target: item\n',
-    'views/new.md': '---\noperation: ADDED\nentity: authored-view\nidentity: overview\ninclude: "*"\n---\n',
   });
   const all = await run('--all');
   expect(all.exitCode, all.stderr).toBe(0);
   expect(all.stdout).toContain('-SHALL keep original body.');
   const entries = JSON.parse((await run('--json')).stdout).data.objects;
   expect(entries).toContainEqual(expect.objectContaining({ source: 'root', kind: 'item', target: 'item', operation: 'REMOVED' }));
-  const detail = JSON.parse((await run('overview', 'relationship-kind:item', 'root', '--json')).stdout).data.objects;
-  expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['authored-view', 'relationship-kind', 'element']);
-  expect(detail[2].hierarchy).toEqual({ basis: 'expected', parent: null, children: [{ identity: 'item', membership: 'removed' }] });
+  const detail = JSON.parse((await run('relationship-kind:item', 'root', '--json')).stdout).data.objects;
+  expect(detail.map((e: {entity:string}) => e.entity)).toEqual(['relationship-kind', 'element']);
+  expect(detail[1].hierarchy).toEqual({ basis: 'expected', parent: null, children: [{ identity: 'item', membership: 'removed' }] });
 });
 
 it('reports a rejected Relationship operation with a tuple, never its internal key', async () => {
@@ -173,22 +172,6 @@ it('does not label a Section as modified just because its preceding Section was 
   expect(item.target.sections).toEqual([{ title: 'Stable', operation: 'UNCHANGED', included: false }]);
 });
 
-it.each([
-  ['trailing spaces', 'A title', 'A title  '],
-  ['YAML quoting', 'A title', 'A title: details'],
-])('renders raw single-line view fields when %s changes', async (_case, before, after) => {
-  const view = (title: string) => `---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: ${JSON.stringify(title)}\n---\n`;
-  await fs.writeFile(path.join(root, '.xirang', 'model', 'views', 'overview.md'), view(before));
-  await writeChangeDelta(root, 'demo', {
-    [path.posix.join('views', 'change.md')]: view(after).replace('entity:', 'operation: MODIFIED\nentity:'),
-  });
-  const detail = await run('overview');
-  expect(detail.exitCode, detail.stderr).toBe(0);
-  expect(detail.stdout.split('\n')).toEqual(expect.arrayContaining([`-title: ${before}`, `+title: ${after}`]));
-  const [json] = JSON.parse((await run('overview', '--json')).stdout).data.objects;
-  expect(json).toMatchObject({ change: { before: { title: before } }, target: { title: after } });
-});
-
 it('renders shared field lines only once when a value becomes multiline', async () => {
   const before = 'Context: still literal  ';
   const after = `${before}\nAdded line`;
@@ -205,24 +188,19 @@ it('renders shared field lines only once when a value becomes multiline', async 
   expect(lines).toContainEqual(expect.stringMatching(/^\+ +Added line$/));
 });
 
-it('preserves trailing spaces in multiline declaration and view field diffs', async () => {
+it('preserves trailing spaces in multiline Declaration field diffs', async () => {
   const before = 'first line\nlast line';
-  const view = (title: string) => `---\nentity: authored-view\nidentity: overview\ninclude: "*"\ntitle: ${JSON.stringify(title)}\n---\n`;
   const modified = (unit: string) => unit.replace('entity:', 'operation: MODIFIED\nentity:');
   await writeProjectModel(root, minimalModel({ elements: [{ identity: 'item', definition: before }] }));
-  await fs.writeFile(path.join(root, '.xirang', 'model', 'views', 'overview.md'), view(before));
   await writeChangeDelta(root, 'demo', {
     'elements/changed.md': modified(elementUnit({ identity: 'item', definition: before + '  ' })),
-    'views/change.md': modified(view(before + '  ')),
   });
-  for (const [id, field] of [['element:item', 'definition'], ['overview', 'title']]) {
-    const detail = await run(id);
-    expect(detail.exitCode, detail.stderr).toBe(0);
-    expect(detail.stdout).toMatch(/^- +last line\n\+ +last line {2}$/m);
-    const [json] = JSON.parse((await run(id, '--json')).stdout).data.objects;
-    expect(json.change.before[field]).toBe(before);
-    expect((json.target.declaration ?? json.target)[field]).toBe(before + '  ');
-  }
+  const detail = await run('element:item');
+  expect(detail.exitCode, detail.stderr).toBe(0);
+  expect(detail.stdout).toMatch(/^- +last line\n\+ +last line {2}$/m);
+  const [json] = JSON.parse((await run('element:item', '--json')).stdout).data.objects;
+  expect(json.change.before.definition).toBe(before);
+  expect(json.target.declaration.definition).toBe(before + '  ');
 });
 
 it('rejects a duplicate Delta operation before emitting an index', async () => {

@@ -3,11 +3,9 @@ local root = vim.fn.tempname()
 vim.fn.mkdir(root .. '/.xirang/model/elements', 'p')
 vim.fn.mkdir(root .. '/.xirang/model/metamodel', 'p')
 vim.fn.mkdir(root .. '/.xirang/model/relationships', 'p')
-vim.fn.mkdir(root .. '/.xirang/model/views', 'p')
 vim.fn.mkdir(root .. '/.xirang/changes/demo/elements', 'p')
 vim.fn.mkdir(root .. '/.xirang/changes/demo/metamodel', 'p')
 vim.fn.mkdir(root .. '/.xirang/changes/demo/relationships', 'p')
-vim.fn.mkdir(root .. '/.xirang/changes/demo/views', 'p')
 local source = root .. '/.xirang/changes/demo/elements/item.md'
 local handle = io.open(source, 'w'); handle:write('delta'); handle:close()
 local state = { valid = true, after = 'target\nsecond\nthird\n', pending = {}, calls = 0 }
@@ -57,7 +55,6 @@ if mode == 'list' then
   assertContains(text, 'elements/')
   assertContains(text, 'metamodel/')
   assertContains(text, 'relationships/')
-  assertContains(text, 'views/')
   assertContains(text, 'item.md')
   assertContains(text, '~ item.md')
   assertContains(text, ' Plan')
@@ -140,7 +137,7 @@ elseif mode == 'save' then
   local originalTab = session.tab
   local originalRight = session.rightWin
   local width = vim.api.nvim_win_get_width(session.listWin)
-  session.expanded.views = false
+  session.expanded.relationships = false
   vim.api.nvim_buf_set_lines(session.right, 0, -1, false, { 'edited target', 'second', 'third' })
   vim.api.nvim_win_set_cursor(session.rightWin, { 2, 3 })
   local submitted
@@ -166,7 +163,7 @@ elseif mode == 'save' then
   assert(vim.api.nvim_win_get_cursor(originalRight)[1] == 2)
   assert(vim.api.nvim_win_get_cursor(originalRight)[2] == 3)
   assert(vim.api.nvim_win_get_width(session.listWin) == width)
-  assert(session.expanded.views == false)
+  assert(session.expanded.relationships == false)
   assertContains(vim.wo[originalRight].statusline, 'identity')
   assertContains(vim.b[session.right].xirang_review_status, 'title')
   assert(not vim.bo[session.left].modifiable and vim.bo[session.right].modifiable)
@@ -349,7 +346,7 @@ elseif mode == 'windows-paths' then
   local session = current()
   assert(session.cwd == root)
   assert(session.groups.elements[2].source == vim.fs.joinpath(root, '.xirang', 'changes', 'demo', 'elements/item.md'))
-  assert(#session.watchers == 10)
+  assert(#session.watchers == 8)
   vim.cmd('tabclose!')
   vim.wait(20)
   assert(session.closed)

@@ -46,7 +46,6 @@ describe('createModelIndex', () => {
 
     expect(index.moduleOf('element-declaration', 'a')).toEqual(elementModule);
     expect(index.moduleOf('element-kind', 'a')).toEqual(kindModule);
-    expect(index.moduleOf('authored-view', 'a')).toBeUndefined();
   });
 
   it('reports entries whose partition does not match their entity type', () => {

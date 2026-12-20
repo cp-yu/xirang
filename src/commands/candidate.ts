@@ -84,7 +84,7 @@ export function registerCandidateCommand(program: Command): void {
     .command('init')
     .description('Create the isolated active Candidate workspace')
     .option('--from <kind>', 'Starting point: current or clean')
-    .option('--from-path <path>', 'Use an explicit source directory carrying the four Semantic Model partitions')
+    .option('--from-path <path>', 'Use an explicit source directory carrying the three Semantic Model partitions')
     .action(async (options: { from?: string; fromPath?: string }) => {
       await initializeCandidate(process.cwd(), baselineFromOptions(options));
     });

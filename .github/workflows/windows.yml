@@ -1,4 +1,4 @@
-name: Candidate Views Windows
+name: Records and Neovim Windows
 
 on:
   pull_request:
@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  candidate-windows:
-    name: Candidate View runtime and Contract handler (Windows)
+  records-neovim:
+    name: Record paths, build gates, and Neovim (Windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,15 +30,8 @@ jobs:
           Add-Content $env:GITHUB_PATH $nvim.DirectoryName
           Write-Host "nvim resolved to: $($nvim.FullName)"
       - run: pnpm install --frozen-lockfile
-      - name: Install LikeC4 workspace
-        run: pnpm likec4:install
       - name: Build root workspace
         run: pnpm run build
-      - name: Run Candidate View runtime tests
-        run: >-
-          pnpm exec vitest run
-          test/core/view.test.ts
-          test/core/contract-links.test.ts
       - name: Verify Windows record paths and build gates
         run: >-
           pnpm exec vitest run
@@ -77,8 +70,3 @@ jobs:
             nvim --headless -u NONE -i NONE -n -l integrations/nvim/tests/run.lua $mode
             if ($LASTEXITCODE -ne 0) { throw "Neovim check failed: $mode" }
           }
-      - name: Run Windows Candidate Contract handler tests
-        run: >-
-          pnpm --dir likec4 exec vitest run --no-isolate
-          packages/vite-plugin/src/xirang/xirang-contract-handler.spec.ts
-          packages/likec4-spa/src/xirang/HttpContractLoader.spec.ts

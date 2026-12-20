@@ -79,8 +79,8 @@ describe('已确认设计记录', () => {
     { ...payload, structure: { ...emptyStructure, relationships: [{ source: 'a', kind: 'k' }] } },
     { ...payload, structure: { ...emptyStructure, relationships: [{ source: 'a', kind: 'k', target: 'b' }, { source: 'a', kind: 'k', target: 'b' }] } },
     { ...payload, structure: { ...emptyStructure, elementKinds: [{ identity: 'k', contract: 'maybe' }] } },
-    { ...payload, structure: { ...emptyStructure, relationshipKinds: [{ identity: 'k', presentation: {} }] } },
-    { ...payload, structure: { ...emptyStructure, views: [] } },
+    { ...payload, structure: { ...emptyStructure, relationshipKinds: [{ identity: 'k', unsupported: {} }] } },
+    { ...payload, structure: { ...emptyStructure, unsupported: [] } },
   ])('拒绝非法、空或携带差量操作的记录 %#', value => {
     expect(() => normalizeRecordPayload(value)).toThrow();
   });

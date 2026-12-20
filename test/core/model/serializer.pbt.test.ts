@@ -4,7 +4,6 @@ import { compareUtf8Bytes } from '../../../src/core/candidate/canonical.js';
 import { parseSemanticModelFiles } from '../../../src/core/model/parser.js';
 import { compareRelationships, serializeSemanticModel } from '../../../src/core/model/serializer.js';
 import type {
-  AuthoredView,
   ElementKind,
   ModelElement,
   Relationship,
@@ -82,14 +81,6 @@ const relationshipKind: fc.Arbitrary<RelationshipKind> = fc.record({
   body: prose,
 }).map(withDefined);
 
-const view: fc.Arbitrary<AuthoredView> = fc.record({
-  identity,
-  include: fc.oneof(fc.constant<'*'>('*'), fc.array(identity, { maxLength: 3 })),
-  of: optional(identity),
-  title: optional(scalarText),
-  autoLayout: optional(scalarText),
-}).map(withDefined);
-
 const relationship: fc.Arbitrary<Relationship> = fc.record({
   source: identity,
   kind: identity,
@@ -104,7 +95,6 @@ const semanticModel: fc.Arbitrary<SemanticModel> = fc.record({
     maxLength: 5,
     selector: item => `${item.source}\u0000${item.kind}\u0000${item.target}`,
   }),
-  views: fc.uniqueArray(view, { maxLength: 3, selector: item => item.identity }),
 }).filter(model => {
   const kinds = [...model.elementKinds, ...model.relationshipKinds].map(item => item.identity);
   return new Set(kinds).size === kinds.length;
@@ -125,7 +115,6 @@ function canonicalize(model: SemanticModel): SemanticModel {
     relationshipKinds: byUnitPath(model.relationshipKinds),
     relationships: containers.flatMap(kind =>
       model.relationships.filter(item => item.kind === kind).sort(compareRelationships)),
-    views: byUnitPath(model.views),
   };
 }
 
@@ -157,7 +146,7 @@ describe('serializer round-trip properties', () => {
   });
 
   it('covers empty collections', () => {
-    const empty: SemanticModel = { elements: [], elementKinds: [], relationshipKinds: [], relationships: [], views: [] };
+    const empty: SemanticModel = { elements: [], elementKinds: [], relationshipKinds: [], relationships: [] };
     expect(serializeSemanticModel(empty).size).toBe(0);
     expect(roundTrip(empty)).toEqual(empty);
     expect(roundTrip({
@@ -177,12 +166,10 @@ describe('serializer round-trip properties', () => {
       elementKinds: [{ identity: 'k', contract: 'required', body: '' }],
       relationshipKinds: [{ identity: 'r', body: '' }],
       relationships: [],
-      views: [{ identity: 'v', include: [] }],
     };
     const result = roundTrip(model);
     expect(Object.keys(result.elementKinds[0]).sort()).toEqual(['body', 'contract', 'identity']);
     expect(Object.keys(result.relationshipKinds[0]).sort()).toEqual(['body', 'identity']);
-    expect(Object.keys(result.views[0]).sort()).toEqual(['identity', 'include']);
   });
 
   it('covers escapes, quotes and multi-line prose in every body field', () => {
@@ -198,7 +185,6 @@ describe('serializer round-trip properties', () => {
       elementKinds: [{ identity: 'k', contract: 'required', body: multiline }],
       relationshipKinds: [{ identity: 'r', body: multiline }],
       relationships: [{ source: 'a', kind: 'r', target: 'a' }],
-      views: [{ identity: 'v', include: '*', title: '*', autoLayout: '- TB' }],
     };
     expect(roundTrip(model)).toEqual(canonicalize(model));
   });

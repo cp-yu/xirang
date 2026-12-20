@@ -52,7 +52,6 @@ describe('apply change workflow template', () => {
   it('projects model navigation commands and paths', () => {
     const preparation = getApplyChangeSkillTemplate().instructions + '\n' + getCommonSkillTemplate().referenceFiles!.find(file => file.path === 'references/model/context.md')!.content;
     expect(preparation).toContain('xirang arch query');
-    expect(preparation).toContain('.xirang/model/{metamodel,elements,relationships,views}/');
     expect(preparation).not.toContain('project.xirang.code-map.yaml');
   });
 

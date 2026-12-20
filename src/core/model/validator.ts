@@ -9,7 +9,6 @@ import {
   isEmptySemanticModel,
   IDENTITY_PATTERN,
   identityLabel,
-  RESERVED_AUTHORED_VIEW_IDENTITY,
   relationshipIdentity,
   relationshipLabel,
   type DiagnosticEntity,
@@ -35,7 +34,6 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
     ...model.elements.map(item => ['element', 'element-declaration', item.declaration.identity] as [string, DiagnosticEntity, string]),
     ...model.elementKinds.map(item => ['element kind', 'element-kind', item.identity] as [string, DiagnosticEntity, string]),
     ...model.relationshipKinds.map(item => ['relationship kind', 'relationship-kind', item.identity] as [string, DiagnosticEntity, string]),
-    ...model.views.map(item => ['authored view', 'authored-view', item.identity] as [string, DiagnosticEntity, string]),
   ];
   for (const [label, entity, identity] of identities) {
     if (!IDENTITY_PATTERN.test(identity)) {
@@ -43,26 +41,10 @@ function checkIdentities(model: SemanticModel, diagnostics: ModelDiagnostic[]): 
     }
   }
 
-  for (const view of model.views) {
-    if (view.identity === RESERVED_AUTHORED_VIEW_IDENTITY) {
-      diagnostics.push(atSource(error(
-        'RESERVED_VIEW_IDENTITY',
-        'Authored View identity full-model is reserved for the default Full Model',
-        view.identity,
-        'authored-view',
-      ), 'identity'));
-    }
-  }
-
-  for (const [label, entity, items] of [
-    ['element', 'element-declaration', model.elements.map(item => item.declaration.identity)],
-    ['authored view', 'authored-view', model.views.map(item => item.identity)],
-  ] as const) {
-    const seen = new Set<string>();
-    for (const identity of items) {
-      if (seen.has(identity)) diagnostics.push(error('DUPLICATE_IDENTITY', `Duplicate ${label} identity: ${identityLabel(identity)}`, identity, entity));
-      seen.add(identity);
-    }
+  const seen = new Set<string>();
+  for (const { declaration: { identity } } of model.elements) {
+    if (seen.has(identity)) diagnostics.push(error('DUPLICATE_IDENTITY', `Duplicate element identity: ${identityLabel(identity)}`, identity, 'element-declaration'));
+    seen.add(identity);
   }
 
   const kindScopes = new Map<string, DiagnosticEntity>();
@@ -287,27 +269,6 @@ function checkContracts(model: SemanticModel, diagnostics: ModelDiagnostic[]): v
   }
 }
 
-function checkViews(model: SemanticModel, diagnostics: ModelDiagnostic[], omitted: CouldBeOmitted): void {
-  const elements = new Set(model.elements.map(element => element.declaration.identity));
-  for (const view of model.views) {
-    const references = [
-      ...(view.of === undefined ? [] : [view.of]),
-      ...(view.include === '*' ? [] : view.include),
-      ...(view.exclude ?? []),
-    ];
-    for (const reference of references) {
-      if (!elements.has(reference) && !omitted('element-declaration', reference)) {
-        diagnostics.push(error(
-          'UNRESOLVED_VIEW_REFERENCE',
-          `Authored View ${identityLabel(view.identity)} references undeclared Element ${identityLabel(reference)}`,
-          view.identity,
-          'authored-view',
-        ));
-      }
-    }
-  }
-}
-
 export function validateSemanticModel(
   model: SemanticModel,
   sourceIssues: readonly ModelDiagnostic[] = [],
@@ -325,7 +286,6 @@ export function validateSemanticModel(
   checkHierarchy(model, kinds, diagnostics, omitted, matches(owners.filter(owner => owner.operation === 'MODIFIED')));
   checkRelationships(model, diagnostics, omitted);
   checkContracts(model, diagnostics);
-  checkViews(model, diagnostics, omitted);
   checkElementReferences(model, diagnostics, omitted);
 
   for (const element of model.elements) {

@@ -31,7 +31,6 @@ interface Issue {
 interface GuidanceSection { source: string; kind: 'extension' | 'inline'; content: string }
 interface Invocation {
   json: boolean;
-  stream: boolean;
   command: string;
   repairs: Set<string>;
   exitCode: number;
@@ -52,21 +51,14 @@ export function setExitCode(code: number): void {
   else process.exitCode = code;
 }
 
-/** A service streams its address and subsequent events; a command completes once. */
-export function startStreaming(): void {
-  const current = output.getStore();
-  if (current) current.stream = true;
-}
-
 export function addGuidance(point: string, sections: readonly GuidanceSection[]): void {
   if (sections.length) output.getStore()?.guidance.push({ point, sections });
 }
 
 export async function withOutput(json: boolean, action: () => Promise<void>, command = 'xirang'): Promise<void> {
-  const current: Invocation = { json, command, repairs: new Set(), stream: false, diagnostics: [], guidance: [], exitCode: 0 };
+  const current: Invocation = { json, command, repairs: new Set(), diagnostics: [], guidance: [], exitCode: 0 };
   await output.run(current, action);
   process.exitCode = current.exitCode;
-  if (current.stream) return;
   const { exitCode, data, diagnostics, guidance } = current;
   const success = exitCode === 0;
   if (json) {
@@ -96,7 +88,7 @@ export async function withOutput(json: boolean, action: () => Promise<void>, com
 /** Supply structured data, or display it directly for commands with no separate text formatter. */
 export function resultData(data: unknown): void {
   const current = output.getStore();
-  if (current?.json && !current.stream) current.data = data;
+  if (current?.json) current.data = data;
   else if (current) console.log(stringify(data, { aliasDuplicateObjects: false, lineWidth: 0 }).trimEnd());
   else console.log(JSON.stringify(data));
 }
@@ -132,7 +124,7 @@ function normalize(issue: Issue, current: Invocation) {
 
 export function reportDiagnostic<T extends Issue>(issue: T, json = isJsonOutput(), text?: string): void {
   const current = output.getStore();
-  if (current?.stream || !current) {
+  if (!current) {
     console.error(json ? JSON.stringify(issue) : [text ?? issue.message, issue.suggestion, issue.repair && formatArtifactRepair(issue.repair)].filter(Boolean).join('\n'));
     return;
   }
