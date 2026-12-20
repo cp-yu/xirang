@@ -147,16 +147,18 @@ terminology-audit/
 
 以下是本调研可以支撑的后续工作，按依赖顺序排列。每项完成后在此勾选，并注明结果所在的位置（文档或 Change 名）。
 
+**2026-12-20 进度**：已完成 10 项，剩余 9 项。下一组建议合并讨论 T6 与 T18。T7、T8、T9 已有用词或边界决定，但仍有存量修订；完成 T10、T11 后再做 T13 复查与 T14 退役。
+
 **术语与约定（先定规则）**
 
-- [ ] **T1 术语表（中英对照 + 项目术语）**：[`docs/glossary.md`](../../../docs/glossary.md)，作为项目术语的唯一来源，并取代 `docs/concepts.md` 末尾的旧 Glossary。依据：两份清单的 §3.2 核心术语表，以及 Model P1、P2、P4、P5 和 CLI R2。需要为 change-checks 的结论预留位置。（第一版已完成：5 节全部确定，Acceptance Case 改名见 T6a；待 T4、T12 接入）
+- [x] **T1 术语表（中英对照 + 项目术语）**：[`docs/glossary.md`](../../../docs/glossary.md) 是项目术语的唯一来源。已完成 5 节并接入项目 context（T4），`docs/concepts.md` 的旧 Glossary 已改为链接（T12）。依据：两份清单的 §3.2、Model P1、P2、P4、P5 和 CLI R2。定义层级与模型正文的差异见 T6、T10。
 - [x] **T2 change-checks 的 5 个冲突点**：在另一个会话中讨论，见 [change-checks-crosscheck.md](change-checks-crosscheck.md)。结论需要同步到 T1。现状见该文件“当前状态”：第 1、3、4 点已解决，第 2、5 点部分解决（剩余 validate 残留、`Verify:` 行）。（已完成：change-checks 已于 2026-12-19 交付归档（`changes/archive/2026-12-19-change-verification-and-validation/`）。第 1、3、4 点已解决；第 5 点 `Verify:` 行保留，change-checks 仅适配了样例中的命令；第 2 点按 `change-terminology-scope` 只处理了与 V&V 直接相关的部分，其余 validate / validation 残留在 CLI 文本中的归入 T16，在提示词中的归入 T17，在模型正文中的归入 T10，需逐处区分 zod 校验等合法用法。）
-- [x] **T3 写作约定**：建议与 T1 放在一起，涵盖：（已完成：一般约定写入 `.xirang/config.yaml` 的 context，CLI 约定见 `docs/cli-conventions.md`；存量修订见 T15、T16、T17、T10。）
-  - 规范性措辞体系（Model P3，CLI R7）：Contract 部分转入 T15；提示词强度词（R7）仍在 T3 讨论
+- [x] **T3 写作约定**：一般约定已写入 `.xirang/config.yaml` 的 context，CLI 约定见 [`docs/cli-conventions.md`](../../../docs/cli-conventions.md)；存量修订见 T15、T16、T17、T10。
+  - 规范性措辞体系（Model P3，CLI R7）：Contract 部分转入 T15；提示词强度词（R7）已定，存量随 T10 修订。
   - 模型格式（P8）
   - CLI 文案与对外命名（R1、R3–R6）
   - 提示词风格与元词汇（R7、R8）
-  - **已定（待全部讨论完后写入 `.xirang/config.yaml` 的 context；内容过长时改为单独文件并由 context 指向）**：
+  - **已定规则**：
     - 写作约定只管息壤项目自身的写作；一般约定写入 context，CLI 约定单独成文件 `docs/cli-conventions.md`，由 context 指向；产品写作规则（元素 `authoring-conventions`、`guidance/references/model/authoring.md`）是息壤指导用户项目的内容，不在此处。
     - 语言：模型正文中文，`guidance/` 提示词英文，CLI 帮助、消息、诊断全部英文，`docs/` 用户文档英文，标识符与结构 token 英文。
     - Contract 规范措辞转入 T15。
@@ -164,19 +166,19 @@ terminology-audit/
     - 提示词元词汇（R8）以术语表为准，存量统一见 T17，不另写规则。
     - 提示词不用大写强调：MUST / MUST NOT / SHALL / Do NOT 改为普通大小写的 must / must not / do not 或祈使句（现有 31 处，随 T10 修订）。
     - 中英混排（模型中文正文）：中英之间加空格（现有 8 处未加）；中文句中英文专名用单数原形，专名本身为复数的除外（Participants、Internal Agents 等）；中文句中只保留专名、标识符与结构 token，其余英文普通词译成中文（G-22、E-16、H 组）。
-    - Section 标题：不另定规则，按 `proseLanguage` 自然书写（中文为主，必要时可含英文）；仅产品固定要求的名称保持原样（Section 名中只有 `Key Acceptance Cases`，将随 T6a 改为 `Key Examples`）。现有英文标题（含旧模板 Scope and Non-goals / Business Logic / Edge Cases and Exception Handling）不专门迁移，修改相关 Element 时顺手处理。
+    - Section 标题：不另定规则，按 `proseLanguage` 自然书写（中文为主，必要时可含英文）；仅产品固定要求的名称保持原样（如 T6a 已采用的 `Key Examples`）。现有英文标题（含旧模板 Scope and Non-goals / Business Logic / Edge Cases and Exception Handling）不专门迁移，修改相关 Element 时顺手处理。
     - 模型格式只定一条：正文中的 CLI 命令写完整形式并加反引号，如 `xirang arch query`。frontmatter `title`、链接文本、引号、全角 / 半角标点不定规则。
 - [x] **T4 让 Agent 遵循 T1 和 T3**：在 `.xirang/config.yaml` 的 context 或根目录 `AGENTS.md` 中指向术语表和写作约定。（已完成：context 中指向 `docs/glossary.md` 与 `docs/cli-conventions.md`。）
 
 **按概念组收敛（每组一个 Change）**
 
-- [x] **T5 模型三态命名**：Formal / Candidate / Expected。涉及 Model A-1、A-2、B-4，CLI K-7、K-24、P-5，包括 `formal` 枚举值、`formalFingerprint` 等协议字段。（已定，并入 T16 一同实施、直接破坏兼容：状态取值 `formal` → `current`，与 `expected`、`candidate` 构成三态；`formal-only` → `current-only`，`formal-model-invalid` → `current-model-invalid`；字段 `formalFingerprint` → `semanticModelFingerprint`（与 Decision Record frontmatter 同名字段对齐）；CLI 文案对比时写 current Semantic Model，不致歧义时写 Semantic Model；内部变量名（`formalRoot`、`formalDiagnostics` 等）同一 Change 内一并改名。）（已完成：Change `cli-naming-unification`，归档于 2026-12-20；命令名与选项名未改，留待以后处理。）
+- [x] **T5 模型三态命名**：Formal / Candidate / Expected。涉及 Model A-1、A-2、B-4，CLI K-7、K-24、P-5，包括 `formal` 枚举值、`formalFingerprint` 等协议字段。（已定，并入 T16 一同实施、直接破坏兼容：状态取值 `formal` → `current`，与 `expected`、`candidate` 构成三态；`formal-only` → `current-only`，`formal-model-invalid` → `current-model-invalid`；字段 `formalFingerprint` → `semanticModelFingerprint`（与 Decision Record frontmatter 同名字段对齐）；CLI 文案对比时写 current Semantic Model，不致歧义时写 Semantic Model；内部变量名（`formalRoot`、`formalDiagnostics` 等）同一 Change 内一并改名。）（已完成：Change `cli-naming-unification`，归档于 2026-12-20。）
 - [ ] **T6 定义层级与模型对齐术语表**：术语表已决定以 Section / Example 取代 Requirement / Scenario、以 Archive 取代 Change Closure、以 operation 取代“修改语”、identity 中文称“标识”。需要修订 `xirang-definition.md` 及相关模型元素（如 `change-closure`），清单见 `docs/glossary.md` 末尾的“与现有文本的差异”。涉及 Model A-4、A-6、B-3、B-6，CLI K-2、P-2、L-18。
-- [x] **T6a Acceptance Case → Example 改名**：单独的 Change，change-checks 已合入，可以开始。范围：模型语法 `#### Acceptance Case:` → `#### Example:`（83 个文件、798 处），`Key Acceptance Cases` → `Key Examples`；解析器、序列化、校验、语义 diff；JSON `acceptanceCases`、diff 类型 `acceptance-case`、元素 identity `acceptance-case`；`guidance/` 写作指导。需要决定用户项目的兼容方式（过渡期新旧语法并存，或一次性迁移），并把 `#### Example:` 的识别限定在 `Key Examples` 中。建议与 T15 合并为同一个 Change。（已完成：与 T15 合并为 Change `contract-syntax-simplification`，2026-12-19 归档。实际方案与此处原设想不同：示例不设 `#### Example:` 语法，作为 `Key Examples` 中按情境命名的四级标题普通正文，解析器不识别；一次性切换，不设过渡期。）
+- [x] **T6a Acceptance Case → Example 改名**：与 T15 合并为 `contract-syntax-simplification`，2026-12-19 归档。`Key Acceptance Cases` 改为 `Key Examples`，原 `#### Acceptance Case:` 改为按情境命名的四级标题，作为普通正文，不引入 `#### Example:` 语法。解析器、序列化、校验、语义 diff、JSON 与写作指导同步切换，不设过渡期。
 - [ ] **T7 一词多义的拆分**：「模型」「交付」「目标」「身份」「投影」「工作区」「source」「Agent」。涉及 Model P5 及 A-9、B-12、B-14、C-6、C-22。命名在 T1 中确定，正文修订按组进行。（已定：交付、目标、模型、身份、工作区已在术语表处理；投影各用法同义，不拆分，术语表第 5 节补“投影（projection）”定义；source 由上下文区分，不处理。正文存量随 T10。）
 - [ ] **T8 OpenSpec 遗留词**：涉及 Model J-1 至 J-12，CLI Q 组中标“遗留”的词条。（逐项结论：`schema: semantic-model` 配置字段保留；`proposal.md` / `design.md` / `tasks.md` 文件名保留，术语表已登记为 Change Plan 的组成文件；workflow 只作普通词表示阶段内部的执行流程（中文“工作流程”），不指代阶段、skill 或 Change 生命周期，已写入术语表第 5 节，存量随 T10。）
   - 无需讨论、可先用 Snack 处理的：PowerShell 补全函数的 `OPSX` 前缀（M-73）、`What Changes` / `**BREAKING**`（Q-10）。
-  - 需要讨论的：capability 与 `-specification` Kind、`proposal.md` / `design.md` / `tasks.md`、`## Specification`、spec、workflow / schema。
+  - `## Specification` 已由 T15 改为 `## Contract`。`capability-specification` 的去留见 T18；其余 `spec` 存量随 T10 逐处核对。
 - [ ] **T9 实现细节暴露的边界**：涉及 Model P7、J-13 至 J-23，CLI R10、Q 组中标“实现外泄”的词条。（已定：不新增项目规则，沿用产品指导 `authoring.md` 现有标准——对外接口（命令、选项、输出字段、持久化文件路径与格式、配置键、错误码、Git 层面行为）可写入负责它的 Element，内部实现（函数 / 类名、平台 API、内部数据结构）不写入模型；补充“抽象层级”规则写入 `authoring.md`，见 T15。现有模型的违例源于该标准新近加入、旧内容未随之更新，随 T10 修订：内部实现词删除或改写为概念，散落在上层或无关 Element 中的具体接口值改为概念名或 Element 链接。提示词与 CLI 文本（R10）同理。）
 
 **正文修订与收尾**
@@ -184,7 +186,10 @@ terminology-audit/
 - [ ] **T10 按 T1 和 T3 修订正文**：以两份清单的词条为工作清单，每个词条按“现有写法”用 grep 全量检索后修改。规范性措辞和格式改动面大，宜在活动 Change 较少时集中处理。
 - [ ] **T11 逐条修订用词不当**：生硬翻译、口语化、含糊、指代不清。涉及 Model H、I 组，CLI N 组。
 - [x] **T12 清理 `docs/` 中的陈旧内容**：直接删除与现状不符的内容，包括 `concepts.md` 的旧 Glossary（由 T1 取代）。（已完成：删除 `issue-snack-spec-inference-inaccuracy.md`、`xirang-pbt-guarantees.md`；`concepts.md` 删除 OpenSpec 时期的 Philosophy 与 Progressive Rigor、修正 Delta 示例、旧 Glossary 改为链接；更正 `docLanguage`、setup 产物、技能清单缺 `xirang-common`、退出码 2、Architecture and Specs 等过时内容。用词层面的 Formal、sync 等留给 T10。）
-- [x] **T15 取消 Section 必须含 SHALL / MUST 的校验，重定 Contract 规范措辞**：作为一个 Change 完成，建议与 T6a 合并。已决定取消该校验：它来自 OpenSpec 时期（2025-08 `cb0d6f318`），Contract 按定义即规范性语义，无须关键词激活；现有模型中 83 个 Key Acceptance Cases 导语是为过校验而写的套话（如“以下场景 SHALL 按实际输入、操作与可观察结果验收。”），805 个 Section 中 462 个恰含一个 SHALL。放宽对用户现有模型兼容。Change 中待讨论：（已完成：见 T6a 同一 Change；`SECTION_NO_PROSE` 改为 `SECTION_EMPTY`，只含空白或 HTML 注释的 Section 报错；容器标题改为 `## Contract`；存量 SHALL 与套话导语保留，随 T10 修订。）
+- [x] **T15 取消 Section 必须含 SHALL / MUST 的校验，重定 Contract 规范措辞**：已与 T6a 一并完成。该校验来自 OpenSpec 时期（2025-08 `cb0d6f318`），Contract 按定义即规范性语义，无须关键词激活；调研时模型中 83 个 Key Acceptance Cases 导语是为过校验而写的套话（如“以下场景 SHALL 按实际输入、操作与可观察结果验收。”），805 个 Section 中 462 个恰含一个 SHALL。放宽关键词校验不影响已有正文。`SECTION_NO_PROSE` 改为 `SECTION_EMPTY`，只含空白或 HTML 注释的 Section 报错；容器标题改为 `## Contract`；存量 SHALL 与套话导语保留，随 T10 修订。
+
+  以下保留变更前的问题与范围，实际方案以归档的 `contract-syntax-simplification` 为准：
+
   - 校验移除范围：`section-text.ts:73` `containsShallOrMust`、`validator.ts:101` `SECTION_NO_NORMATIVE_KEYWORD`、`change-compiler.ts:252`、`SECTION_PROSE_EXAMPLE` 与 `SECTION_NO_SHALL` 消息；退役诊断码对 JSON 消费者的影响。
   - `SECTION_NO_PROSE`（Section 正文不能为空）是否保留；Key Examples Section 只有示例、没有导语时是否豁免（与 T6a 联动）。
   - Contract 如何表达强度：默认陈述句即具规范效力；可选、禁止、建议是否保留 RFC 2119 关键词（MAY / SHALL NOT 等）或改用中文词；产品指导（面向用户项目）与息壤自身模型正文（写入 `.xirang/config.yaml` 写作约定）分别如何规定。原 T3 Q3 的数据：SHALL 2370、应 363、须 251、不得 143、必须 58、MUST 57、SHALL 不 48、禁止 17；“应”有必须 / 建议 / 应用三种读法。
@@ -193,8 +198,10 @@ terminology-audit/
   - **Contract 容器标题 `## Specification` → `## Contract`（已决定）**：Contract 来自 2026-07-22 `unify-opsx-semantic-model` 的 Typed Element Contracts，原为 Element Kind 声明的承担内容、Spec 为承载文件；两层合并后标题未改。与 SDD 的 spec（按功能 / 变更的需求文档）相比，Contract（Element 对外承担的义务与保证）更贴合按 Element、长期有效、逐层细化的规范，保留 Contract 并改标题。按 `framework-identity` 的无兼容层合同直接切换：解析器只认 `## Contract`，遇到 `## Specification` 报明确诊断（如 “use `## Contract`”）；不做双读、不提供迁移脚本，本仓库与用户项目均由 Agent 按诊断全局替换该标题行；发布说明标注破坏性变更。Change 中需确认 `changes/archive/` 下的旧文件是否仍被解析（View、diff 等）。
   - **`authoring.md` 补充“抽象层级”规则（已决定，T9）**：命令、路径、字段名等具体接口细节只写在负责该接口的 Element 中；其他 Element 提到时写概念名，必要时用 Element 链接指向负责者，不重复具体值。判断依据是“谁负责”而非层级高低（如 `framework-identity` 负责 `xirang` 与 `.xirang` 名称）；Example 可用具体值；`design.md`、`tasks.md` 不受约束。依据：本层用概念写完整承诺，不把子层细节上提（补足现有 `authoring.md:50-52` 的本层完整性与子层细化）；接口改动只影响负责者；上层易读；Element 链接使 `xirang arch impact` 能追踪依赖。实例：`.quality.json` 现出现在 7 个 Element，负责者仅 `quality-writeback`、`quality-cli-gate`；`xirang-definition.md:297,347` 在定义层级写出具体路径。
   - 测试：校验相关测试与提示词中涉及该规则的断言。
-- [x] **T16 CLI 文本与对外命名统一**：作为一个 Change 完成，允许直接破坏兼容（这些名称没有固定的外部消费者）。规则见 [`docs/cli-conventions.md`](../../../docs/cli-conventions.md)（语言、大小写、字面值引用、错误消息、对外命名）。范围：现有约 18 条中文 CLI 文本改为英文（`delta.ts`、`expected-model-writeback.ts`、`view.ts:638`、`update.ts:67`）；全部帮助、消息、诊断按规则修订；JSON 键、枚举值、诊断级别（`level` / `severity`、`ERROR` / `error`）与错误码（如 `CONFIG_VALUE_INVALID` / `INVALID_CONFIG`、`RECORD_WRITE_BUSY` / `QUALITY_RECORD_LOCKED`）按规则改名；可一并处理 `OPSX` 补全函数前缀（M-73、T8）。工作清单：CLI 清单 K、M、N、P 组。需同步 `docs/cli.md` 与依赖这些名称的提示词和测试。并入 T5 的模型三态标识符改名。（已完成：Change `cli-naming-unification`，归档于 2026-12-20；命令名与选项名未改，留待以后处理。）
-- [ ] **T17 提示词元词汇统一**：作为一个 Change 完成（R8，O-6、O-14、L-12、M-81）。按术语表第 4 节统一指代息壤工作指导的词：统称 guidance，单个文件 skill / reference；instruction、template 只指 CLI 投影的 instructions 与 templates；guide、method、knowledge file、guidance file 不再用于指代工作指导。引用 skill 统一为反引号加 skill 名（如 `xirang-propose`），取代 `[[skill:…]]`、裸名与 `../<skill-name>/SKILL.md` 路径写法。起点计数（`grep -i`，`guidance/` / `src/`）：guide 13 / 25，instruction(s) 6 / 75，template(s) 12 / 287，method(s) 15 / 4，knowledge file 0 / 3，guidance file 1 / 4，`[[skill:` 1 / 0，`SKILL.md` 2 / 7。注意 `src/` 计数含代码标识符，且不少是合法用法：commit guide（`git.commitGuide`）、verification method、decomposition method（`decomposition` 配置）、“Choose the method yourself”（工程方法，change-checks 有意采用），只替换指代工作指导的用法，需逐处判断，不能盲目全局替换。
-- [ ] **T18 息壤自身 Metamodel 的 Kind 整理**：作为一个 Change 讨论并完成（可与 T6 合并）。现状：`element` 90、`capability-specification` 41、`browser-specification` 9、`perspective` 6、`project` 1。待讨论：`-specification` 后缀（OpenSpec 叫法，描述文档形式而非 Element 是什么）是否去掉、`capability-specification` 是否改名为 `capability`；`browser-specification` 与前者仅领域不同（9 个实例均在 `web` 下，层级已表达），是否合并；两个 Kind 仍带已退役的 `contractFormat: business-specification`，`browser-specification` 定义仍要求已不再规定的 “4+N 形式”，需删除。改动涉及 Kind 文件与约 50 个 Element 的 `kind` 字段。（`cli-naming-unification` 已删除 `browser-specification`，现只剩 `capability-specification` 一个带后缀的 Kind。）
+- [x] **T16 CLI 文本与对外命名统一**：依据 CLI 清单 K、M、N、P 组和 [`docs/cli-conventions.md`](../../../docs/cli-conventions.md)，分两个 Change 完成，均于 2026-12-20 归档。
+  - `cli-naming-unification`：统一 CLI 英文文案、大小写、字面值、诊断、JSON 字段、枚举值、错误码与模型三态命名（T5）。
+  - [`cli-command-option-names`](../../changes/archive/2026-12-20-cli-command-option-names/design.md)：补充 6 条命令与选项命名规则。按对象划分 `check` 与 `arch check`，用 `expected` 查询改动与计数，委派归入 `quality`，按实际作用命名选项，删除无效开关及重复入口。新旧对照见[迁移说明](../../../.changeset/cli-command-option-names.md)。PowerShell 补全函数的 `OPSX` 前缀仍属 T8。
+- [x] **T17 提示词元词汇统一**（R8，O-6、O-14、L-12、M-81）：随 `cli-command-option-names` 于 2026-12-20 归档。按[术语表](../../../docs/glossary.md)第 4 节统一 Decision Record、decomposition guidance、hook guidance 等用词；扩展读取错误码改为 `EXTENSION_GUIDANCE_UNREADABLE`。阶段交接按名称发现 skill，删除相对路径兜底。保留 commit guide、工程方法及 CLI 投影中的合法用词。模型正文的 Decision Recording 等存量留给 T10。
+- [ ] **T18 息壤自身 Metamodel 的 Kind 整理**：可与 T6 合并讨论。2026-12-20 交付后共 128 个 Element：`element` 83、`capability-specification` 40、`perspective` 4、`project` 1。`browser-specification` 已随 `cli-naming-unification` 删除，不再需要合并。剩余：讨论是否将 `capability-specification` 改名为 `capability`，清理该 Kind 中已退役的 `contractFormat: business-specification`，若改名则同步 40 个实例及相关引用。
 - [ ] **T13 复查**：完成 T10、T11 后，用同样的分片和审查要求重新审查一次，对比发现数量和类型。
 - [ ] **T14 调研退役**：T13 完成后，本目录只保留 `README.md` 作为历史记录，删除 `raw/` 和两份清单（或另行归档）。
