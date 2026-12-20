@@ -14,7 +14,7 @@ export async function readValidArchitecture(
   for (const issue of diagnostics) {
     if (issue.level === 'WARNING') {
       reportIssue(issue);
-    } else if (issue.code === 'MISSING_REQUIRED_CONTRACT' && issue.identity && queryIdentities.has(issue.identity)) {
+    } else if (issue.code === 'ELEMENT_CONTRACT_MISSING' && issue.identity && queryIdentities.has(issue.identity)) {
       // Query can still return the explicitly requested Declaration and report its absent Contract.
       reportDiagnostic({
         ...issue,

@@ -42,6 +42,15 @@ describe('Expected Model text writeback', () => {
     return structuredClone(result.compiled.target!.elements.find(item => item.declaration.identity === 'item')!);
   }
 
+  it('distinguishes an invalid Change name, an unknown Change and an invalid active Change', async () => {
+    await expect(writebackExpectedModel(root, 'BAD NAME', relative, original)).rejects.toMatchObject({ code: 'CHANGE_NAME_INVALID' });
+    await expect(writebackExpectedModel(root, 'absent', relative, original)).rejects.toMatchObject({ code: 'CHANGE_UNKNOWN' });
+    await fs.writeFile(source, original.replace('### Section: Existing', '### Section: Missing'));
+    await expect(writebackExpectedModel(root, 'demo', relative, original)).rejects.toMatchObject({
+      code: 'CHANGE_INVALID', diagnostics: expect.arrayContaining([expect.objectContaining({ code: 'DELTA_MODIFIED_TARGET_MISSING' })]),
+    });
+  });
+
   it('preserves the selected Delta’s own metadata without accepting edits through the projection', async () => {
     await fs.writeFile(source, original.replace('identity: item', 'identity: item\nowner: [draft, author]\nrates: [1.000000000000000001e-15]'));
     const target = await expected();
@@ -116,10 +125,10 @@ describe('Expected Model text writeback', () => {
     const offset = invalid.indexOf('\uFFFD');
     expect(offset).toBeGreaterThan(0);
     invalid[offset] = 255;
-    expect(pipe(invalid, 1).diagnostics).toMatchObject([{ code: 'INVALID_INPUT' }, { scope: { file: 'stdin' }, code: 'NON_UTF8_UNIT_CONTENT' }]);
+    expect(pipe(invalid, 1).diagnostics).toMatchObject([{ code: 'INPUT_INVALID' }, { scope: { file: 'stdin' }, code: 'UNIT_ENCODING_INVALID' }]);
     expect(await fs.readFile(source)).toEqual(saved);
     const target = text.replace('Item SHALL keep context.', '<!-- Not written yet. -->');
-    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'INVALID_TARGET' }, { code: 'SECTION_EMPTY', scope: { file: 'stdin' } }]);
+    expect(pipe(target, 1).diagnostics).toMatchObject([{ code: 'WRITEBACK_TARGET_INVALID' }, { code: 'SECTION_EMPTY', scope: { file: 'stdin' } }]);
     expect(await fs.readFile(source)).toEqual(saved);
   });
 
@@ -130,24 +139,24 @@ describe('Expected Model text writeback', () => {
     const offset = text.indexOf(prefix) + prefix.length;
     expect(offset).toBeGreaterThan(prefix.length);
     const input = Buffer.concat([Buffer.from(text.slice(0, offset)), Buffer.from([255]), Buffer.from(text.slice(offset))]);
-    const diagnostics = await rejected(input, 'INVALID_INPUT');
+    const diagnostics = await rejected(input, 'INPUT_INVALID');
     const lines = input.toString('latin1').split('\n');
     const index = lines.findIndex(line => line.includes('\xff'));
-    expect(diagnostics).toMatchObject([{ code: 'NON_UTF8_UNIT_CONTENT',
+    expect(diagnostics).toMatchObject([{ code: 'UNIT_ENCODING_INVALID',
       path: 'stdin', line: index + 1, repair: {
-        agentPrompt: expect.stringContaining('delta writeback'), templatePath: expect.stringMatching(/model-element-declaration\.md$/) },
+        templatePath: expect.stringMatching(/model-element-declaration\.md$/) },
     }]);
   });
 
   it.each([
     ['definition: [bad', 5, 'element-declaration'], ['definition: 21', 4, 'element-declaration'], ['### Section:', 7, 'element-declaration'],
     ['definition: [bad', 5, 'relationship-kind'], ['definition: 21', 4, 'relationship-kind'], ['### Section:', 7, 'relationship-kind'],
-  ] as const)('identifies stdin and the retry command for %s at line %i with %s', async (fragment, line, entity) => {
+  ] as const)('identifies the stdin repair template for %s at line %i with %s', async (fragment, line, entity) => {
     const text = ['---', 'entity: ' + entity, 'identity: item', line <= 5 ? fragment : 'definition: valid',
       '---', '## Contract', line === 7 ? fragment : '### Section: Existing', 'Item SHALL keep text.', ''].join('\n');
-    const diagnostics = await rejected(text, 'INVALID_INPUT');
+    const diagnostics = await rejected(text, 'INPUT_INVALID');
     expect(diagnostics).toContainEqual(expect.objectContaining({ path: 'stdin', line, repair: expect.objectContaining({
-      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback <change> --source <path> --json'),
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/),
     }) }));
   });
 
@@ -215,8 +224,8 @@ describe('Expected Model text writeback', () => {
     expect(validation.exitCode).toBe(0);
     expect(JSON.parse(validation.stdout).data.checks.records).toBe('ok');
     target.declaration.definition = 'Unauthorised definition.';
-    const issues = await rejected(serializeElementUnit(target), 'INVALID_TARGET');
-    expect(issues).toContainEqual(expect.objectContaining({ code: 'STRUCTURE_MISMATCH',
+    const issues = await rejected(serializeElementUnit(target), 'WRITEBACK_TARGET_INVALID');
+    expect(issues).toContainEqual(expect.objectContaining({ code: 'RECORD_STRUCTURE_MISMATCH',
       path: path.posix.join('.xirang', 'records', 'demo.md'),
     }));
   });
@@ -239,14 +248,13 @@ describe('Expected Model text writeback', () => {
     const tasks = ['## Goals', '- [x] G1: Existing', '  - Contract: `item` / Section "Existing"',
       '  - Verify: Keep it.', '## Required Corrections', legacy].join('\n');
     await fs.writeFile(path.join(path.dirname(path.dirname(source)), 'tasks.md'), tasks);
-    const diagnostics = await rejected(input, 'INVALID_TARGET');
+    const diagnostics = await rejected(input, 'WRITEBACK_TARGET_INVALID');
     const issue = diagnostics.find((item: { code: string }) => item.code === code);
     expect.soft(issue).toMatchObject({ path: 'stdin', line, repair: {
-      templatePath: expect.stringMatching(/model-element-declaration\.md$/), agentPrompt: expect.stringContaining('xirang delta writeback') } });
+      templatePath: expect.stringMatching(/model-element-declaration\.md$/) } });
     expect.soft(issue).not.toHaveProperty('source', 'delta');
-    const task = diagnostics.find((item: { code: string }) => item.code === 'malformed-correction');
+    const task = diagnostics.find((item: { code: string }) => item.code === 'CORRECTION_MALFORMED');
     expect(task).toMatchObject({ path: 'tasks.md', line: 6, repair: { templatePath: expect.stringContaining('tasks.md') } });
-    expect(task.repair.agentPrompt).not.toContain('delta writeback');
   });
 
   it.each(['G1', 'R1'])('allows removing a planned Section only after the reference in %s becomes historical', async id => {
@@ -263,7 +271,7 @@ describe('Expected Model text writeback', () => {
       '  - Contract: `item` / Section "Withdrawn"', '  - Verify: Export data.'].join('\n');
     for (const live of [task, task.replace('[ ]', '[x]')]) {
       await fs.writeFile(tasks, live);
-      await expect(write()).rejects.toMatchObject({ code: 'INVALID_TARGET', diagnostics: expect.arrayContaining([
+      await expect(write()).rejects.toMatchObject({ code: 'WRITEBACK_TARGET_INVALID', diagnostics: expect.arrayContaining([
         expect.objectContaining({ path: 'tasks.md', identity: 'item#Withdrawn' }),
       ]) });
       expect(await fs.readFile(source)).toEqual(before);
@@ -280,8 +288,8 @@ describe('Expected Model text writeback', () => {
     const target = await expected();
     target.declaration.definition = 'Adjusted definition.';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target)))
-      .rejects.toMatchObject({ code: 'INVALID_TARGET', diagnostics: expect.arrayContaining([
-        expect.objectContaining({ code: 'unsupported-task-format', path: 'tasks.md' }),
+      .rejects.toMatchObject({ code: 'WRITEBACK_TARGET_INVALID', diagnostics: expect.arrayContaining([
+        expect.objectContaining({ code: 'TASKS_FORMAT_UNSUPPORTED', path: 'tasks.md' }),
       ]) });
     await expect(fs.readFile(source, 'utf8')).resolves.toBe(original);
   });
@@ -347,13 +355,13 @@ describe('Expected Model text writeback', () => {
   });
 
   it('rejects malformed or invalid supported text without changing the Delta', async () => {
-    await expect(writebackExpectedModel(root, 'demo', relative, 'malformed')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(writebackExpectedModel(root, 'demo', relative, 'malformed')).rejects.toMatchObject({ code: 'INPUT_INVALID' });
     const target = await expected();
     target.declaration.definition = '';
-    await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'INPUT_INVALID' });
     target.declaration.definition = 'Valid definition.';
     target.sections[0].body = '<!-- Not written yet. -->';
-    await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'INVALID_TARGET' });
+    await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target))).rejects.toMatchObject({ code: 'WRITEBACK_TARGET_INVALID' });
     expect(await fs.readFile(source, 'utf8')).toBe(original);
   });
 
@@ -438,8 +446,8 @@ describe('Expected Model text writeback', () => {
     const target = await expected();
     target.sections[1].body = 'Item SHALL edit externally owned behavior.';
     await expect(writebackExpectedModel(root, 'demo', relative, serializeElementUnit(target)))
-      .rejects.toMatchObject({ code: 'INVALID_TARGET', diagnostics: expect.arrayContaining([
-        expect.objectContaining({ code: 'CONFLICTING_OPERATIONS' }),
+      .rejects.toMatchObject({ code: 'WRITEBACK_TARGET_INVALID', diagnostics: expect.arrayContaining([
+        expect.objectContaining({ code: 'DELTA_OPERATION_CONFLICT' }),
       ]) });
     expect(await fs.readFile(source, 'utf8')).toBe(original);
     expect(await fs.readFile(externalPath, 'utf8')).toBe(external);
@@ -511,7 +519,7 @@ describe('Expected Model text writeback', () => {
         .toEqual({ source: relativePath, changed: false, ignored: [{ scope: 'source', name: relativePath, reason: expect.any(String) }] });
       const invalid = Buffer.concat([Buffer.from('---\nentity: element-declaration\n---\n'), Buffer.from([255])]);
       await expect(writebackExpectedModel(root, 'demo', relativePath, invalid)).rejects.toMatchObject({
-        code: 'INVALID_INPUT', diagnostics: [{ path: 'stdin', line: 4, repair: {
+        code: 'INPUT_INVALID', diagnostics: [{ path: 'stdin', line: 4, repair: {
           templatePath: expect.stringContaining(marker === 'relationships:' ? 'relationship.yaml' : marker.slice(8) + '.md'),
         } }],
       });
@@ -531,13 +539,13 @@ describe('Expected Model text writeback', () => {
   it('rejects escaping, unrelated files and symlink source paths', async () => {
     const target = serializeElementUnit(await expected());
     await expect(writebackExpectedModel(root, 'demo', path.join('..', '..', 'model', 'elements', 'item.md'), target))
-      .rejects.toMatchObject({ code: 'INVALID_SOURCE' });
+      .rejects.toMatchObject({ code: 'WRITEBACK_SOURCE_INVALID' });
     const plan = path.join(path.dirname(path.dirname(source)), 'proposal.md');
     await fs.writeFile(plan, 'plan');
-    await expect(writebackExpectedModel(root, 'demo', 'proposal.md', target)).rejects.toMatchObject({ code: 'INVALID_SOURCE' });
+    await expect(writebackExpectedModel(root, 'demo', 'proposal.md', target)).rejects.toMatchObject({ code: 'WRITEBACK_SOURCE_INVALID' });
     const link = path.join(path.dirname(source), 'link.md');
     try { await fs.symlink(source, link); }
     catch (error) { if (process.platform === 'win32' && (error as NodeJS.ErrnoException).code === 'EPERM') return; throw error; }
-    await expect(writebackExpectedModel(root, 'demo', path.join('elements', 'link.md'), target)).rejects.toMatchObject({ code: 'INVALID_SOURCE' });
+    await expect(writebackExpectedModel(root, 'demo', path.join('elements', 'link.md'), target)).rejects.toMatchObject({ code: 'WRITEBACK_SOURCE_INVALID' });
   });
 });

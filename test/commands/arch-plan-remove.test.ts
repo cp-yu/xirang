@@ -44,9 +44,9 @@ describe('arch plan-remove command', () => {
 
     expect(byId.exitCode).toBe(0);
     if (warning) {
-      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'ENTITY_PARTITION_MISMATCH', scope: { file: path.posix.join('elements', 'project.md') } });
+      expect(JSON.parse(byId.stdout).diagnostics[0]).toMatchObject({ code: 'UNIT_PARTITION_MISMATCH', scope: { file: path.posix.join('elements', 'project.md') } });
     } else expect(byId.stderr).toBe('');
-    expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('ENTITY_PARTITION_MISMATCH');
+    expect(JSON.stringify(JSON.parse(byId.stdout).data)).not.toContain('UNIT_PARTITION_MISMATCH');
     const idResult = JSON.parse(byId.stdout).data;
     expect(idResult.subject).toEqual({ identity: 'old.id', title: 'Old' });
     expect(idResult.analysis).toEqual({ mode: 'formal-only' });
@@ -101,7 +101,7 @@ describe('arch plan-remove command', () => {
     const pending = await runCLI([...args, '--json'], { cwd: root });
     expect(pending.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(pending.stdout);
-    expect(diagnostics).toMatchObject([{ code: 'UNRESOLVED_ELEMENT_REFERENCE', scope: { kind: 'formal' } }]);
+    expect(diagnostics).toMatchObject([{ code: 'ELEMENT_REFERENCE_UNKNOWN', scope: { kind: 'formal' } }]);
     expect(data.handled).toMatchObject({ count: 2, references: cleared });
     expect(data.unresolved).toEqual({ count: 1, references: [surviving], relationships: [], descendants: [] });
     const text = await runCLI(args, { cwd: root });
@@ -120,7 +120,7 @@ describe('arch plan-remove command', () => {
     expect(result.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data).toBeUndefined();
-    expect(diagnostics).toMatchObject([{ code: 'ELEMENT_NOT_FOUND', scope: { kind: 'element', ref: identity } }]);
+    expect(diagnostics).toMatchObject([{ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: identity } }]);
     if (identity === 'root.id_2') expect(diagnostics[0].candidates).toEqual(['old.id']);
   });
 
@@ -136,7 +136,7 @@ describe('arch plan-remove command', () => {
     const { data, diagnostics } = JSON.parse(result.stdout);
     expect(data).toBeUndefined();
     expect(diagnostics).toMatchObject([{
-      code: 'UNKNOWN_CHANGE', scope: { kind: 'change', ref: change }, candidates: ['active'],
+      code: 'CHANGE_UNKNOWN', scope: { kind: 'change', ref: change }, candidates: ['active'],
     }]);
   });
 
@@ -151,7 +151,7 @@ describe('arch plan-remove command', () => {
     } else {
       await fs.rename(path.join(modelRoot, 'metamodel/project.md'), path.join(modelRoot, 'elements/project.md'));
     }
-    const code = kind === 'encoding' ? 'INVALID_PLAN_ENCODING' : 'ENTITY_PARTITION_MISMATCH';
+    const code = kind === 'encoding' ? 'PLAN_ENCODING_INVALID' : 'UNIT_PARTITION_MISMATCH';
     const text = await runCLI(args, { cwd: root });
     const json = await runCLI([...args, '--json'], { cwd: root });
     for (const result of [text, json]) {
@@ -161,7 +161,7 @@ describe('arch plan-remove command', () => {
     }
     const { data, diagnostics } = JSON.parse(json.stdout);
     expect(data).toBeUndefined();
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'ELEMENT_NOT_FOUND', scope: { kind: 'element', ref: 'ghost.id' } }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: 'ghost.id' } }));
     const issue = diagnostics.find((item: { code: string }) => item.code === code);
     if (kind === 'encoding') {
       expect(text.stderr).toContain('proposal.md:3');
@@ -212,10 +212,10 @@ describe('arch plan-remove command', () => {
     expect([json.exitCode, text.exitCode]).toEqual([1, 1]);
     const { data, diagnostics } = JSON.parse(json.stdout);
     expect(data.analysis).toMatchObject({ mode: 'against-change', change: 'partially-applied', complete: false,
-      reason: expect.stringContaining('MODIFIED_IDENTITY_MISSING') });
+      reason: expect.stringContaining('DELTA_MODIFIED_TARGET_MISSING') });
     expect(data.unresolved).toEqual({ count: 1, relationships: [], descendants: ['child.id'], references: [] });
     expect(data.handled).toMatchObject({ count: 1, relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }] });
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'MODIFIED_IDENTITY_MISSING' }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'DELTA_MODIFIED_TARGET_MISSING' }));
     expect(text.stdout.split('\n')[0]).toMatch(/complete:\s*false/);
     expect(text.stdout.split('\n')[0]).toContain(data.analysis.reason);
   });
@@ -231,7 +231,7 @@ describe('arch plan-remove command', () => {
     expect(data.analysis.complete).not.toBe(false);
     expect(data.unresolved).toMatchObject({ count: 1, descendants: ['child.id'] });
     expect(data.handled).toMatchObject({ count: 1, relationships: [{ source: 'consumer.id', kind: 'invokes', target: 'old.id' }] });
-    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_PLAN_ENCODING' }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: 'PLAN_ENCODING_INVALID' }));
   });
 
   it('uses the Contract-only target to classify added references', async () => {
@@ -286,7 +286,7 @@ describe('arch plan-remove command', () => {
         expect(result.stdout).not.toMatch(/complete:\s*false/);
       }
       const message = json ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
-      expect(message).toContain('MISSING_PARENT');
+      expect(message).toContain('ELEMENT_PARENT_UNKNOWN');
       expect(message).toContain('invalid-parent');
       expect(message).toContain('ghost.id');
     }
@@ -296,7 +296,7 @@ describe('arch plan-remove command', () => {
     expect(unknown.exitCode).toBe(1);
     const { data, diagnostics } = JSON.parse(unknown.stdout);
     expect(data).toBeUndefined();
-    expect(diagnostics).toMatchObject([{ code: 'MISSING_PARENT' }, { code: 'ELEMENT_NOT_FOUND' }]);
+    expect(diagnostics).toMatchObject([{ code: 'ELEMENT_PARENT_UNKNOWN' }, { code: 'ELEMENT_UNKNOWN' }]);
   });
 
   it.each([false, true])('classifies removed dependencies and separates real diagnostics (warning=%s)', async warning => {
@@ -322,12 +322,12 @@ describe('arch plan-remove command', () => {
         expect(result.stdout).toContain('consumer.id --invokes--> old.id');
         expect(result.stdout).toContain('child.id');
       }
-      expect(jsonMode ? JSON.stringify(JSON.parse(result.stdout).data) : result.stdout).not.toContain('ENTITY_PARTITION_MISMATCH');
+      expect(jsonMode ? JSON.stringify(JSON.parse(result.stdout).data) : result.stdout).not.toContain('UNIT_PARTITION_MISMATCH');
       if (warning) {
         const message = jsonMode ? JSON.stringify(JSON.parse(result.stdout).diagnostics) : result.stderr;
         expect(message).toContain('replace-old');
         expect(message).toContain(path.posix.join('elements', 'project.md'));
-        expect(message).toContain('ENTITY_PARTITION_MISMATCH');
+        expect(message).toContain('UNIT_PARTITION_MISMATCH');
       } else expect(result.stderr).toBe('');
     }
   });

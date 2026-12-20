@@ -286,7 +286,7 @@ const LEGACY_AGENT_HASHES: Readonly<Record<string, string>> = {
 };
 
 function reportPreservedUserOwned(file: string): void {
-  diagnostic(`Preserved user-owned file: ${file}; move it or explicitly adopt managed content before refreshing this surface.`, 'UNMANAGED_FILE');
+  diagnostic(`Preserved user-owned file: ${file}; move it or explicitly adopt managed content before refreshing this surface.`, 'TOOL_FILE_UNMANAGED');
 }
 
 async function canReplaceManagedFile(file: string, owned: (content: string) => boolean): Promise<boolean> {
@@ -611,7 +611,7 @@ function readToolArtifact({ file, kind, owns }: ToolArtifact) {
     const recovered = truncatedAgentBody(bytes, file);
     if (recovered !== undefined) return { content: recovered, truncated: true };
     const issue = {
-      path: file, ...invalid, code: 'INVALID_TOOL_SETTINGS', suggestion: settingsSuggestion,
+      path: file, ...invalid, code: 'TOOL_SETTINGS_INVALID', suggestion: settingsSuggestion,
       message: 'Invalid UTF-8 in managed agent file; original preserved.',
     };
     throw new ArtifactError(`${file}:${invalid.line}: ${issue.message}`, [issue]);
@@ -655,7 +655,7 @@ function* toolWrites(request: ArtifactSyncRequest, plan: ToolSyncPlan, mode: 'ch
         const offset = Buffer.byteLength(existing.slice(0, start + column - 1));
         // smol-toml appends a code frame containing adjacent user settings.
         const message = error.message.split('\n', 1)[0];
-        const issue = { path: file, line, location: { line, column, offset }, code: 'INVALID_TOOL_SETTINGS', message, suggestion: settingsSuggestion };
+        const issue = { path: file, line, location: { line, column, offset }, code: 'TOOL_SETTINGS_INVALID', message, suggestion: settingsSuggestion };
         throw new ArtifactError(`${file}:${line}:${column}: ${message}`, [issue]);
       }
       throw Object.assign(new Error(`Cannot inspect generated guidance at ${file}`, { cause: error }), { path: file });
@@ -753,7 +753,7 @@ function summarize(results: ArtifactSyncResult[]): ArtifactSyncSummary {
 
 export function reportToolRefresh(summary: ArtifactSyncSummary) {
   if (summary.totalSkillsWritten || summary.totalAgentsWritten) {
-    diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'RESTART_REQUIRED');
+    diagnostic('Restart your IDE or current session for refreshed skills to take effect.', 'TOOL_RESTART_REQUIRED');
   }
 }
 

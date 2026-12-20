@@ -72,7 +72,7 @@ export async function recordBaseline(projectRoot: string, changeDir: string, inc
       }
       return current;
     }
-    if (!checkout.branchName) throw new QualityEngineError('DETACHED_BASELINE', 'Recording a baseline requires a named Git branch.');
+    if (!checkout.branchName) throw new QualityEngineError('BASELINE_BRANCH_DETACHED', 'Recording a baseline requires a named Git branch.');
     if (!includeDirty) {
       const records = await listBoundRecords(projectRoot, path.basename(changeDir));
       const canonicalChange = await canonicalPath(changeDir);
@@ -82,7 +82,7 @@ export async function recordBaseline(projectRoot: string, changeDir: string, inc
         const absolute = path.resolve(checkout.checkoutRoot, name);
         return !pathIsWithin(canonicalChange, absolute) && !allow.has(absolute);
       });
-      if (other.length) throw new QualityEngineError('DIRTY_BASELINE', 'Uncommitted paths outside this Change: ' + JSON.stringify(other), other.map(name => ({ code: 'DIRTY_BASELINE', path: name, message: 'Uncommitted path outside this Change.' })));
+      if (other.length) throw new QualityEngineError('BASELINE_CHECKOUT_DIRTY', 'Uncommitted paths outside this Change: ' + JSON.stringify(other), other.map(name => ({ code: 'BASELINE_CHECKOUT_DIRTY', path: name, message: 'Uncommitted path outside this Change.' })));
     }
     const head = await resolveCommit(projectRoot, 'HEAD');
     const baseCommit = base === undefined ? head : await resolveCommit(projectRoot, base);

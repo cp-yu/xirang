@@ -66,7 +66,7 @@ describe('Record and Formal workflows', () => {
     const candidate = valid.replace('decision: pending', 'decision: invalid');
     const line = candidate.split('decision: invalid')[0].split('\n').length;
     const origin = 'replacement file.md';
-    await expect(repairRecord(root, name, digest, candidate, origin)).rejects.toMatchObject({ code: 'INVALID_PAYLOAD', line });
+    await expect(repairRecord(root, name, digest, candidate, origin)).rejects.toMatchObject({ code: 'RECORD_PAYLOAD_INVALID', line });
     await fs.writeFile(path.join(root, origin), candidate);
     for (const stdin of [false, true]) {
       const args = ['record', 'repair', name, '--digest', digest, ...(stdin ? ['--json'] : ['--from', origin])];
@@ -75,7 +75,7 @@ describe('Record and Formal workflows', () => {
       if (stdin) {
         expect(result.stderr).toBe('');
         expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [
-          { code: 'INVALID_PAYLOAD', message: expect.stringContaining(`stdin:${line + 1}:`) },
+          { code: 'RECORD_PAYLOAD_INVALID', message: expect.stringContaining(`stdin:${line + 1}:`) },
         ] });
       } else {
         expect(result.stdout).toBe('');
@@ -90,8 +90,8 @@ describe('Record and Formal workflows', () => {
     const managed = path.join(root, '.xirang');
     const model = path.join(managed, 'model');
     async function missing() {
-      expect(await workspaceSetupIssue(root)).toMatchObject({ code: 'MISSING_WORKSPACE', path: '.xirang' });
-      await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_MISSING' });
+      expect(await workspaceSetupIssue(root)).toMatchObject({ code: 'WORKSPACE_MISSING', path: '.xirang' });
+      await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'MODEL_MISSING' });
     }
     await missing();
     await fs.mkdir(managed);
@@ -105,10 +105,10 @@ describe('Record and Formal workflows', () => {
     const payload = await input(root, 'payload.json', { schemaVersion: 4, context: 'build', entries: [
       { identity: 'scope', nature: 'normative', decision: 'accepted', content: 'Keep scope.' },
     ] });
-    expect((await run(root, ['arch', 'search', 'unmatched', '--json'], 1)).diagnostics[0].code).toBe('MISSING_WORKSPACE');
-    expect((await run(root, ['record', 'create', 'intent.md', '--from', payload, '--json'], 1)).diagnostics[0].code).toBe('SEMANTIC_MODEL_MISSING');
+    expect((await run(root, ['arch', 'search', 'unmatched', '--json'], 1)).diagnostics[0].code).toBe('WORKSPACE_MISSING');
+    expect((await run(root, ['record', 'create', 'intent.md', '--from', payload, '--json'], 1)).diagnostics[0].code).toBe('MODEL_MISSING');
     for (const kind of ['clean', 'current'] as const) {
-      await expect(initializeCandidate(root, { kind })).rejects.toMatchObject({ code: 'MISSING_WORKSPACE' });
+      await expect(initializeCandidate(root, { kind })).rejects.toMatchObject({ code: 'WORKSPACE_MISSING' });
     }
     const created = await runCLI(['new', 'change', 'first-model'], { cwd: root });
     expect(created).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('xirang setup') });
@@ -118,8 +118,8 @@ describe('Record and Formal workflows', () => {
     expect(await workspaceSetupIssue(root)).toBeUndefined();
     expect((await readRecordSemanticContext(root)).model).toBeNull();
     await fs.writeFile(model, 'blocked');
-    expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code: 'INVALID_SEMANTIC_DIRECTORY' }));
-    await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'UNSAFE_MANAGED_PATH' });
+    expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code: 'MODEL_DIRECTORY_INVALID' }));
+    await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'MANAGED_PATH_UNSAFE' });
   });
 
   it('reads and copies a real Formal with no empty partitions on disk', async () => {
@@ -162,10 +162,10 @@ describe('Record and Formal workflows', () => {
 
     expect(await run(root, ['__complete', 'contracts'])).toBe('');
     for (const command of [['init', '--from', 'clean'], ['promote', '--digest', '0'.repeat(64)], ['status']]) {
-      expect((await run(root, ['candidate', ...command, '--json'], 1)).diagnostics[0].code).toBe('MISSING_WORKSPACE');
+      expect((await run(root, ['candidate', ...command, '--json'], 1)).diagnostics[0].code).toBe('WORKSPACE_MISSING');
       expect(await fs.readFile(pendingFile, 'utf8')).toBe('unchanged');
     }
-    expect((await run(root, ['candidate', 'check', '--json'], 1)).diagnostics).toMatchObject([{ code: 'MISSING_WORKSPACE' }]);
+    expect((await run(root, ['candidate', 'check', '--json'], 1)).diagnostics).toMatchObject([{ code: 'WORKSPACE_MISSING' }]);
 
     await fs.rename(path.join(root, 'saved-config.yaml'), config);
     expect(await run(root, ['__complete', 'contracts'])).toContain('scoped\tElement Contract');
@@ -223,12 +223,12 @@ describe('Record and Formal workflows', () => {
     const before = await fs.readFile(path.join(root, '.xirang/records', file));
 
     for (const [code, damage] of [
-      ['MISSING_PROJECT_ROOT', null],
-      ['NON_UTF8_UNIT_CONTENT', malformed],
+      ['PROJECT_ROOT_MISSING', null],
+      ['UNIT_ENCODING_INVALID', malformed],
     ] as const) {
       if (damage) await fs.writeFile(unit, damage); else await fs.rm(unit);
       expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code }));
-      await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'SEMANTIC_MODEL_INVALID', message: expect.stringContaining(code) });
+      await expect(readRecordSemanticContext(root)).rejects.toMatchObject({ code: 'MODEL_INVALID', message: expect.stringContaining(code) });
 
       const rejectedCreation = await runCLI(['new', 'change', 'reject-before-write', '--description', 'must not be saved'], { cwd: root });
       expect(rejectedCreation.exitCode).toBe(1);
@@ -245,7 +245,7 @@ describe('Record and Formal workflows', () => {
       const changeResult = await validateArchitectureCommand(root, { change: name });
       expect(changeResult.errors).toContainEqual(expect.objectContaining({ code }));
       expect((await run(root, ['record', 'create', 'new.md', '--from', payload, '--json'], 1)).diagnostics[0]).toMatchObject({
-        code: 'SEMANTIC_MODEL_INVALID', message: expect.stringContaining(code),
+        code: 'MODEL_INVALID', message: expect.stringContaining(code),
       });
       expect((await run(root, ['record', 'status', file, '--json'], 1)).diagnostics[0].message).toContain(code);
       expect((await run(root, ['status', '--change', name, '--json'])).records).toEqual([{ filename: file }]);
@@ -259,7 +259,7 @@ describe('Record and Formal workflows', () => {
     await setupFresh(root);
     const managed = path.join(root, '.xirang');
     await writeProjectModel(root, minimalModel({ elements: [{ identity: 'child', kind: 'unknown-kind', parent: 'root' }] }));
-    expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code: 'UNDECLARED_ELEMENT_KIND' }));
+    expect(formalBaselineDiagnostics(await readFormalBaseline(root))).toContainEqual(expect.objectContaining({ code: 'ELEMENT_KIND_UNKNOWN' }));
     for (const args of [
       ['arch', 'search', 'Root', '--json'], ['arch', 'outline'],
       ['arch', 'query', 'root', '--json'], ['arch', 'impact', 'root', '--json'],
@@ -270,7 +270,7 @@ describe('Record and Formal workflows', () => {
       const result = await runCLI(args, { cwd: root });
       expect.soft(result.exitCode, args.join(' ')).toBe(1);
       expect.soft(args.includes('--json') ? result.stderr : result.stdout, args.join(' ')).toBe('');
-      expect.soft(args.includes('--json') ? result.stdout : result.stderr, args.join(' ')).toContain('UNDECLARED_ELEMENT_KIND');
+      expect.soft(args.includes('--json') ? result.stdout : result.stderr, args.join(' ')).toContain('ELEMENT_KIND_UNKNOWN');
     }
     await expect(fs.lstat(path.join(managed, 'candidate'))).rejects.toMatchObject({ code: 'ENOENT' });
   }, 30_000);
@@ -352,7 +352,7 @@ describe('Record and Formal workflows', () => {
     expect(await run(root, ['arch', 'snapshot', '--json'])).toMatchObject({ elements: [] });
     expect(await run(root, ['arch', 'check', '--json'])).toMatchObject({ valid: true });
     for (const args of [['query', 'not-found'], ['impact', 'not-found'], ['plan-remove', 'not-found']]) {
-      expect((await run(root, ['arch', ...args, '--json'], 1)).diagnostics[0]).toMatchObject({ code: 'ELEMENT_NOT_FOUND', scope: { ref: 'not-found' } });
+      expect((await run(root, ['arch', ...args, '--json'], 1)).diagnostics[0]).toMatchObject({ code: 'ELEMENT_UNKNOWN', scope: { ref: 'not-found' } });
     }
     const placeholder = path.join(root, '.xirang', 'model', 'relationships', '.gitkeep');
     await fs.mkdir(path.dirname(placeholder), { recursive: true });
@@ -405,7 +405,7 @@ describe('Record and Formal workflows', () => {
     expect(await run(root, ['status', '--change', name, '--json'])).toMatchObject({
       records: [{ filename }],
     });
-    expect((await validateArchitectureCommand(root, { change: name })).errors).toContainEqual(expect.objectContaining({ code: 'MULTIPLE_PROJECT_ROOTS' }));
+    expect((await validateArchitectureCommand(root, { change: name })).errors).toContainEqual(expect.objectContaining({ code: 'PROJECT_ROOT_DUPLICATE' }));
     await fs.rm(competingRoot);
     await expect(fs.access(formal)).rejects.toMatchObject({ code: 'ENOENT' });
     const git = (...args: string[]) => {
@@ -445,7 +445,7 @@ describe('Record and Formal workflows', () => {
     await fs.mkdir(records);
     await fs.symlink(path.join(root, 'missing'), path.join(records, 'Source.md'));
     const result = await validateCandidate(root);
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_SYMLINK', path: 'records/Source.md' }));
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'CANDIDATE_SYMLINK_UNSUPPORTED', path: 'records/Source.md' }));
     expect(result.reviewDigest).toBeUndefined();
   });
 
@@ -493,7 +493,7 @@ describe('Record and Formal workflows', () => {
       changed: { related: [{ entity: 'element-kind', identity: 'capability', how: 'modified', fields: ['contract'] }] },
     });
     const conflict = await run(root, ['check', '--change', 'compat', '--json'], 1);
-    expect(conflict.diagnostics).toMatchObject([{ code: 'STRUCTURE_MISMATCH', message: expect.stringContaining('capability.contract:') }]);
+    expect(conflict.diagnostics).toMatchObject([{ code: 'RECORD_STRUCTURE_MISMATCH', message: expect.stringContaining('capability.contract:') }]);
   });
 
   it('queries drift as data, rebases with partial CLI updates and keeps the bound Record active through status', async () => {
@@ -506,7 +506,7 @@ describe('Record and Formal workflows', () => {
     await fs.writeFile(path.join(root, '.xirang/model/elements/root.md'), elementUnit({ identity: 'root', kind: 'project', parent: null, title: 'Root', definition: 'Concurrent definition.' }));
     expect(await run(root, ['record', 'status', filename, '--json'])).toMatchObject({ drift: 'relevant', changed: { related: [{ entity: 'element-declaration', identity: 'root', how: 'modified' }] } });
     const rejected = await run(root, ['record', 'check', filename, '--json'], 1);
-    expect(rejected.data).toMatchObject({ valid: false, checks: { drift: 'relevant' }, blockers: [{ code: 'RELEVANT_DRIFT', ids: ['root'] }] });
+    expect(rejected.data).toMatchObject({ valid: false, checks: { drift: 'relevant' }, blockers: [{ code: 'RECORD_SCOPE_CHANGED', ids: ['root'] }] });
     expect(rejected.diagnostics).toBeUndefined();
     const patch = await input(root, 'patch.json', { entries: { upsert: entries } });
     expect(await run(root, ['record', 'update', filename, '--from', patch, '--json'])).toBeUndefined();
@@ -643,7 +643,7 @@ describe('Record and Formal workflows', () => {
     const unsupported = Buffer.from(valid.replace('schemaVersion: 4', 'schemaVersion: 3'));
     await fs.writeFile(file, unsupported);
     expect((await run(root, ['record', 'list', '--json'], 1)).diagnostics[0]).toMatchObject({
-      code: 'UNSUPPORTED_RECORD_VERSION', message: expect.stringContaining('old.md'),
+      code: 'RECORD_VERSION_UNSUPPORTED', message: expect.stringContaining('old.md'),
     });
     expect(await fs.readFile(file)).toEqual(unsupported);
   });

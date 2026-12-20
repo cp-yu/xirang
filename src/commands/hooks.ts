@@ -17,7 +17,7 @@ export function registerHooksCommand(program: Command) {
       const { problems, checked, valid } = await checkExtensions(process.cwd(), config);
       reportProblems(problems);
       if (valid && !checked.length) {
-        reportDiagnostic({ code: 'NO_EXTENSIONS_ENABLED', level: 'info', message: 'No extensions are enabled.', scope: { kind: 'config-field', ref: 'extensions' } });
+        reportDiagnostic({ code: 'EXTENSION_NONE_ENABLED', level: 'info', message: 'No extensions are enabled.', scope: { kind: 'config-field', ref: 'extensions' } });
       }
       if (json) resultData({ valid, checked });
       if (!valid) setExitCode(1);

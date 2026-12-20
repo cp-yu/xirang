@@ -6,7 +6,7 @@ import type { EntityType, ModelDiagnostic } from './types.js';
 
 export type FrontmatterResult =
   | { ok: true; data: Record<string, unknown>; body: string; bodyStartLine: number }
-  | { ok: false; code: 'MALFORMED_FRONTMATTER'; message: string; body?: string };
+  | { ok: false; code: 'UNIT_FRONTMATTER_MALFORMED'; message: string; body?: string };
 
 /** Key order per entity type; `operation` and `entity` are always emitted first. */
 const KEY_ORDER: Record<EntityType, readonly string[]> = {
@@ -70,7 +70,7 @@ export function normalizeLineEndings(content: string): string {
 }
 
 function malformed(message: string, body?: string): FrontmatterResult {
-  return { ok: false, code: 'MALFORMED_FRONTMATTER', message, ...(body !== undefined ? { body } : {}) };
+  return { ok: false, code: 'UNIT_FRONTMATTER_MALFORMED', message, ...(body !== undefined ? { body } : {}) };
 }
 
 export type YamlWarningSink = (issue: ModelDiagnostic) => void;

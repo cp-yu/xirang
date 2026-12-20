@@ -64,7 +64,7 @@ export async function checkCommittedTasks({ checkoutRoot, commit, change, assign
   const structure = validateTaskStructure(tree.tasks, hasSection);
   if (!structure.valid) {
     const diagnostics = structure.issues.map(issue => ({
-      code: issue.code === 'unknown-goal-contract' ? 'TASKS_CONTRACT_UNRESOLVED' : 'TASKS_INVALID',
+      code: issue.code === 'TASKS_CONTRACT_UNRESOLVED' ? 'TASKS_CONTRACT_UNRESOLVED' : 'TASKS_INVALID',
       path: tasksPath, line: issue.line, message: issue.message, repair: issue.repair,
     }));
     const unresolved = diagnostics.every(item => item.code === 'TASKS_CONTRACT_UNRESOLVED');
@@ -74,7 +74,7 @@ export async function checkCommittedTasks({ checkoutRoot, commit, change, assign
   if (assignment.reviewKind !== 'early-partial') return;
   const selection = reviewTaskIssues(tree.tasks, { earlyGoals: assignment.goals, hasSection });
   if (selection.length) {
-    throw new QualityEngineError('EARLY_GOALS_INVALID', selection.join('\n'),
-      selection.map(message => ({ code: 'EARLY_GOALS_INVALID', path: tasksPath, message })));
+    throw new QualityEngineError('ASSIGNMENT_GOALS_INVALID', selection.join('\n'),
+      selection.map(message => ({ code: 'ASSIGNMENT_GOALS_INVALID', path: tasksPath, message })));
   }
 }

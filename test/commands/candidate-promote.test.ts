@@ -437,7 +437,7 @@ describe('Candidate promotion', () => {
     await fs.mkdir(outside);
     await fs.mkdir(path.dirname(recovery), { recursive: true });
     await fs.symlink(outside, recovery, process.platform === 'win32' ? 'junction' : 'dir');
-    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
     expect(await fs.readdir(outside)).toEqual([]);
     expect(await fs.readFile(path.join(frozen, 'build.md'), 'utf8')).toBe('recovered candidate\n');
     await fs.unlink(recovery);
@@ -488,7 +488,7 @@ describe('Candidate promotion', () => {
     await fs.mkdir(outside);
     await fs.mkdir(path.dirname(recovery));
     await fs.symlink(outside, recovery, process.platform === 'win32' ? 'junction' : 'dir');
-    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(recoverPendingCandidatePromotions(root)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
     expect(await fs.readdir(outside)).toEqual([]);
     await fs.unlink(recovery);
     await recoverPendingCandidatePromotions(root);

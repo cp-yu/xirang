@@ -592,7 +592,7 @@ context: |
       if (json) expect(config).toMatchObject({ level: 'error', scope: { file: configPath } });
       if (tools === 'pi') {
         expect(issues).toContainEqual(expect.objectContaining({ code: 'TOOL_DELIVERY_FAILED', scope: expect.objectContaining({ ref: 'pi', file: blocker }), message: expect.stringContaining(blocker) }));
-        expect(result.stdout).not.toContain('RESTART_REQUIRED');
+        expect(result.stdout).not.toContain('TOOL_RESTART_REQUIRED');
         await expect(fs.readFile(blocker, 'utf8')).resolves.toBe('user-owned');
       }
       const message = json ? config.message : result.stderr;

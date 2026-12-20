@@ -19,7 +19,7 @@ export async function requireActiveChange(projectRoot: string, change: string): 
   }
   if (active.includes(change)) return;
   throw new ArchFailure([{
-    code: 'UNKNOWN_CHANGE',
+    code: 'CHANGE_UNKNOWN',
     message: `Unknown change '${change}'`,
     suggestion: active.length > 0 ? `Active changes: ${active.join(', ')}` : 'This workspace has no active Change.',
     scope: { kind: 'change', ref: change },

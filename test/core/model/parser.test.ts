@@ -139,8 +139,8 @@ describe('parseSemanticModel', () => {
     });
 
     const diagnostics = (await parseSemanticModel(root)).diagnostics;
-    expect(diagnostics.filter(item => item.code === 'LEGACY_ELEMENT_SUMMARY')).toHaveLength(2);
-    expect(diagnostics.filter(item => item.code === 'MISSING_ELEMENT_DEFINITION')).toHaveLength(2);
+    expect(diagnostics.filter(item => item.code === 'ELEMENT_SUMMARY_RETIRED')).toHaveLength(2);
+    expect(diagnostics.filter(item => item.code === 'ELEMENT_DEFINITION_MISSING')).toHaveLength(2);
     expect(diagnostics.find(item => item.identity === 'legacy')?.message).toContain('migrate it to "definition"');
   });
 
@@ -155,7 +155,7 @@ describe('parseSemanticModel', () => {
 
     expect(parsed.diagnostics).toEqual([{
       level: 'WARNING',
-      code: 'ENTITY_PARTITION_MISMATCH',
+      code: 'UNIT_PARTITION_MISMATCH',
       entity: 'element-kind',
       path: 'elements/project.md',
       message: 'element-kind project is stored in elements instead of metamodel',
@@ -195,14 +195,14 @@ describe('parseSemanticModel', () => {
       '\nLoose prose without any section.\n',
     ]) {
       const parsed = await parseSemanticModel(await createModelRoot({ 'elements/a.md': head + body }));
-      expect(parsed.diagnostics.map(item => item.code)).toEqual(['UNSUPPORTED_CONTRACT_CONTENT']);
+      expect(parsed.diagnostics.map(item => item.code)).toEqual(['ELEMENT_CONTRACT_CONTENT_UNSUPPORTED']);
     }
   });
 
   it('reports an element kind that declares no contract', async () => {
     const root = await createModelRoot({ 'metamodel/k.md': '---\nentity: element-kind\nidentity: k\n---\n' });
     const parsed = await parseSemanticModel(root);
-    expect(parsed.diagnostics.map(item => item.code)).toEqual(['MISSING_CONTRACT']);
+    expect(parsed.diagnostics.map(item => item.code)).toEqual(['ELEMENT_KIND_CONTRACT_MISSING']);
   });
 
   it('reports malformed units without aborting the parse', async () => {
@@ -214,7 +214,7 @@ describe('parseSemanticModel', () => {
     });
     const parsed = await parseSemanticModel(root);
     expect(parsed.diagnostics.map(item => item.code).sort()).toEqual([
-      'MALFORMED_FRONTMATTER', 'MALFORMED_UNIT', 'UNKNOWN_ENTITY',
+      'UNIT_ENTITY_UNKNOWN', 'UNIT_FRONTMATTER_MALFORMED', 'UNIT_MALFORMED',
     ]);
     expect(parsed.model.elementKinds).toHaveLength(1);
   });

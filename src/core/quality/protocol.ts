@@ -17,7 +17,7 @@ const examples = {
     { reviewKind: 'follow-up', subject: 'Import retry', basis: 'Check the corrected path against the earlier finding.', references: [1] }],
   opt: [{ readOnly: false }, { readOnly: true }],
 };
-export const exits = 'Exit 0: success. Exit 1: operation or association failure. Exit 2: INVALID_INPUT. Use --json for a single result including diagnostics on stdout.';
+export const exits = 'Exit 0: success. Exit 1: operation or association failure. Exit 2: INPUT_INVALID. Use --json for a single result including diagnostics on stdout.';
 
 function schema(value: z.ZodType) {
   return '```json\n' + JSON.stringify(z.toJSONSchema(value, { io: 'input' })) + '\n```';

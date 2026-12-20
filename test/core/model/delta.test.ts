@@ -130,13 +130,13 @@ describe('parseSemanticDeltaFiles', () => {
       expect(parse('---', ' \t')).toEqual([]);
       const offset = Buffer.byteLength([...header, ''].join(eol));
       const extra = parse(field + ': PRIVATE', '---');
-      expect.soft(extra, entity).toMatchObject([{ code: 'UNEXPECTED_REMOVED_CONTENT', line: 5,
+      expect.soft(extra, entity).toMatchObject([{ code: 'DELTA_REMOVED_CONTENT_UNEXPECTED', line: 5,
         repair: { field: [field], location: { line: 5, column: 1, offset } } }]);
       expect(JSON.stringify(extra)).not.toContain('PRIVATE');
       if (entity === 'element-declaration') {
         expect(parse('---', '## REMOVED Sections', '### Section: Existing')).toEqual([]);
       } else {
-        expect.soft(parse('---', ' \t', '\u00a0'), entity).toMatchObject([{ code: 'UNEXPECTED_REMOVED_CONTENT', line: 7 }]);
+        expect.soft(parse('---', ' \t', '\u00a0'), entity).toMatchObject([{ code: 'DELTA_REMOVED_CONTENT_UNEXPECTED', line: 7 }]);
       }
     }
   });
@@ -194,7 +194,7 @@ describe('parseSemanticDeltaFiles', () => {
       'relationships/invokes.yaml': 'relationships:\n  - operation: MODIFIED\n    source: a\n    kind: invokes\n    target: b\n',
     }));
     const { delta, diagnostics } = parseSemanticDeltaFiles(files);
-    expect(diagnostics.map(item => item.code)).toEqual(['RELATIONSHIP_MODIFIED_UNSUPPORTED']);
+    expect(diagnostics.map(item => item.code)).toEqual(['DELTA_RELATIONSHIP_MODIFIED_UNSUPPORTED']);
     expect(delta.entries).toEqual([]);
   });
 
@@ -204,7 +204,7 @@ describe('parseSemanticDeltaFiles', () => {
       'relationships/r.yaml': 'relationships:\n  - source: a\n    kind: invokes\n    target: b\n',
     }));
     expect(parseSemanticDeltaFiles(files).diagnostics.map(item => item.code))
-      .toEqual(['MISSING_OPERATION', 'MISSING_OPERATION']);
+      .toEqual(['DELTA_OPERATION_MISSING', 'DELTA_OPERATION_MISSING']);
   });
 
   it('rejects conflicting operations on one identity', () => {
@@ -212,7 +212,7 @@ describe('parseSemanticDeltaFiles', () => {
       'relationships/a.yaml': 'relationships:\n  - operation: ADDED\n    source: a\n    kind: invokes\n    target: b\n',
       'relationships/b.yaml': 'relationships:\n  - operation: REMOVED\n    source: a\n    kind: invokes\n    target: b\n',
     }));
-    expect(parseSemanticDeltaFiles(files).diagnostics.map(item => item.code)).toEqual(['CONFLICTING_OPERATIONS']);
+    expect(parseSemanticDeltaFiles(files).diagnostics.map(item => item.code)).toEqual(['DELTA_OPERATION_CONFLICT']);
   });
 });
 
@@ -272,7 +272,7 @@ describe('applySemanticDelta', () => {
       ],
     });
     expect(conflicting.diagnostics.map(item => item.code)).toEqual([
-      'ADDED_IDENTITY_EXISTS', 'MODIFIED_IDENTITY_MISSING', 'REMOVED_IDENTITY_MISSING', 'REMOVED_IDENTITY_MISSING',
+      'DELTA_ADDED_TARGET_EXISTS', 'DELTA_MODIFIED_TARGET_MISSING', 'DELTA_REMOVED_TARGET_MISSING', 'DELTA_REMOVED_TARGET_MISSING',
     ]);
     expect(conflicting.touched.size).toBe(0);
   });

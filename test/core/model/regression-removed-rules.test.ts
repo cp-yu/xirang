@@ -25,7 +25,7 @@ describe('rules removed by the kernel rebuild', () => {
     const applied = applySemanticDelta(model, change.delta);
     expect(applied.diagnostics).toEqual([]);
     expect(applied.expected.elements.find(item => item.declaration.identity === 'cap.a')!.declaration.kind).toBe('project');
-    expect(validateSemanticModel(applied.expected).map(item => item.code)).toEqual(['MULTIPLE_PROJECT_ROOTS']);
+    expect(validateSemanticModel(applied.expected).map(item => item.code)).toEqual(['PROJECT_ROOT_DUPLICATE']);
   });
 
   it('cannot express a second Contract for one Element', async () => {
@@ -43,7 +43,7 @@ describe('rules removed by the kernel rebuild', () => {
 
     const parsed = await parseSemanticModel(root);
     // Two units claiming one identity is a duplicate identity, not a second contract binding.
-    expect(validateSemanticModel(parsed.model).map(item => item.code)).toContain('DUPLICATE_IDENTITY');
+    expect(validateSemanticModel(parsed.model).map(item => item.code)).toContain('IDENTITY_DUPLICATE');
     for (const element of parsed.model.elements.filter(item => item.declaration.identity === 'cap.a')) {
       expect(element.sections).toHaveLength(1);
       expect(serializeElementUnit(element).match(/^## Contract$/gm)).toHaveLength(1);
@@ -62,7 +62,7 @@ describe('rules removed by the kernel rebuild', () => {
       ].join('\n'),
     });
     const parsed = await parseSemanticModel(root);
-    expect(parsed.diagnostics.map(item => item.code)).toEqual(['UNSUPPORTED_RELATIONSHIP_FIELD']);
+    expect(parsed.diagnostics.map(item => item.code)).toEqual(['RELATIONSHIP_FIELD_UNSUPPORTED']);
     expect(parsed.model.relationships).toEqual([]);
   });
 
@@ -70,7 +70,7 @@ describe('rules removed by the kernel rebuild', () => {
     const change = parseSemanticDeltaFiles(new Map(Object.entries({
       'relationships/invokes.yaml': 'relationships:\n  - operation: MODIFIED\n    source: cap.a\n    kind: invokes\n    target: root\n',
     })));
-    expect(change.diagnostics.map(item => item.code)).toEqual(['RELATIONSHIP_MODIFIED_UNSUPPORTED']);
+    expect(change.diagnostics.map(item => item.code)).toEqual(['DELTA_RELATIONSHIP_MODIFIED_UNSUPPORTED']);
   });
 
   it('carries no ownership, capabilityId or spec binding rules', async () => {

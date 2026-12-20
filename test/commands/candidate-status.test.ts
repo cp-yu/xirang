@@ -50,14 +50,14 @@ describe('Candidate status', () => {
     const malformed = await runCLI(['candidate', 'status', '--json'], { cwd: root });
     expect(malformed).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(malformed.stdout)).toMatchObject({ success: false,
-      diagnostics: [{ code: 'CANDIDATE_METADATA', scope: { file: relative, line: 1 } }] });
+      diagnostics: [{ code: 'CANDIDATE_METADATA_INVALID', scope: { file: relative, line: 1 } }] });
   });
 
   it('reports the missing Candidate once, without cascading file diagnostics', async () => {
     const result = await runCLI(['candidate', 'check', '--json'], { cwd: root });
     expect(result).toMatchObject({ exitCode: 1, stderr: '' });
     expect(JSON.parse(result.stdout)).toMatchObject({ success: false, data: { valid: false, counts: { candidate: 1, formal: 0 } },
-      diagnostics: [{ code: 'NO_ACTIVE_CANDIDATE', suggestion: expect.stringContaining('candidate init') }] });
+      diagnostics: [{ code: 'CANDIDATE_MISSING', suggestion: expect.stringContaining('candidate init') }] });
   });
 
   it('succeeds read-only when no Candidate exists', async () => {
@@ -80,13 +80,13 @@ describe('Candidate status', () => {
       await fs.mkdir(outside);
       await fs.writeFile(path.join(outside, 'candidate.yaml'), 'invalid: [');
       await fs.symlink(outside, directory, process.platform === 'win32' ? 'junction' : 'dir');
-      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH', path: directory });
+      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID', path: directory });
       for (const flags of [[], ['--details', '--json']]) {
         const result = await runCLI(['candidate', 'status', ...flags], { cwd: root });
         expect(result.exitCode).toBe(1);
         expect(flags.includes('--json') ? result.stderr : result.stdout).toBe('');
         expect(result.stdout + result.stderr).toContain('Candidate');
-        if (flags.includes('--json')) expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('INVALID_CANDIDATE_PATH');
+        if (flags.includes('--json')) expect(JSON.parse(result.stdout).diagnostics[0].code).toBe('CANDIDATE_PATH_INVALID');
       }
     },
   );
@@ -97,7 +97,7 @@ describe('Candidate status', () => {
       const file = path.join(root, '.xirang', 'candidate', relative);
       await fs.mkdir(path.dirname(file), { recursive: true });
       await fs.symlink(path.join(root, '.xirang', 'config.yaml'), file);
-      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH', path: file });
+      await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID', path: file });
     },
   );
 

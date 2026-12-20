@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { QualityEngineError, type QualityDiagnostic } from './engine.js';
 
 export function invalid(message: string): never {
-  throw new QualityEngineError('INVALID_INPUT', message);
+  throw new QualityEngineError('INPUT_INVALID', message);
 }
 
 export function parseJson(bytes: Buffer, source: string): unknown {
@@ -27,7 +27,7 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<
   const result = schema.safeParse(value);
   if (result.success) return result.data as z.output<T>;
   const diagnostics = result.error.issues.flatMap(issue => payloadDiagnostics(issue, value));
-  throw new QualityEngineError('INVALID_INPUT', diagnostics.map(d => `${d.path}: ${d.message}`).join('; '), diagnostics);
+  throw new QualityEngineError('INPUT_INVALID', diagnostics.map(d => `${d.path}: ${d.message}`).join('; '), diagnostics);
 }
 
 function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityDiagnostic[] {
@@ -35,7 +35,7 @@ function payloadDiagnostics(issue: z.core.$ZodIssue, payload: unknown): QualityD
   const source = issue.path.reduce<unknown>((value, key) =>
     value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined, payload);
   const type = source === undefined ? 'missing' : source === null ? 'null' : Array.isArray(source) ? 'array' : typeof source;
-  const details = { code: 'INVALID_INPUT', path: location || '$', message: issue.message, scope: { kind: 'input', ref: location || '$' } };
+  const details = { code: 'INPUT_INVALID', path: location || '$', message: issue.message, scope: { kind: 'input', ref: location || '$' } };
   if (issue.code === 'unrecognized_keys') return issue.keys.map(key => ({
     ...details, path: location ? `${location}.${key}` : key, scope: { kind: 'input', ref: location ? `${location}.${key}` : key }, expected: 'no unknown field', actual: 'present', fix: `Remove the ${key} field.`,
   }));

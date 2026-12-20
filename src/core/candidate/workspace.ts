@@ -48,21 +48,21 @@ export type CandidateStatus = CandidateStatusBase & (
 
 async function assertDirectory(target: string, label: string): Promise<void> {
   const stat = await fs.lstat(target).catch(() => null);
-  if (stat?.isSymbolicLink()) throw new CliError('INVALID_CANDIDATE_PATH', `${label} is a symlink: ${target}`);
-  if (!stat?.isDirectory()) throw new CliError('INVALID_CANDIDATE_PATH', `${label} directory not found: ${target}`);
+  if (stat?.isSymbolicLink()) throw new CliError('CANDIDATE_PATH_INVALID', `${label} is a symlink: ${target}`);
+  if (!stat?.isDirectory()) throw new CliError('CANDIDATE_PATH_INVALID', `${label} directory not found: ${target}`);
 }
 
 async function assertNoSymlinks(root: string): Promise<void> {
   const rootStat = await fs.lstat(root);
-  if (rootStat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK', `Candidate source contains a symlink: ${root}`);
+  if (rootStat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK_UNSUPPORTED', `Candidate source contains a symlink: ${root}`);
 
   const entries = await fs.readdir(root, { withFileTypes: true });
   for (const entry of entries) {
     const target = path.join(root, entry.name);
     const stat = await fs.lstat(target);
-    if (stat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK', `Candidate source contains a symlink: ${target}`);
+    if (stat.isSymbolicLink()) throw new CliError('CANDIDATE_SYMLINK_UNSUPPORTED', `Candidate source contains a symlink: ${target}`);
     if (stat.isDirectory()) await assertNoSymlinks(target);
-    else if (!stat.isFile()) throw new CliError('CANDIDATE_FILE_TYPE', `Candidate source is not a regular file: ${target}`);
+    else if (!stat.isFile()) throw new CliError('CANDIDATE_FILE_INVALID', `Candidate source is not a regular file: ${target}`);
   }
 }
 
@@ -94,7 +94,7 @@ export function toCanonicalProjectRelativePath(
 ): string {
   const relative = pathSemantics.relative(projectRoot, target);
   if (pathSemantics.isAbsolute(relative)) {
-    throw new CliError('INVALID_CANDIDATE_PATH', 'Candidate baseline must use the same filesystem root as the project.');
+    throw new CliError('CANDIDATE_PATH_INVALID', 'Candidate baseline must use the same filesystem root as the project.');
   }
   return relative.split(pathSemantics.sep).join('/') || '.';
 }
@@ -174,13 +174,13 @@ async function statusInventory(root: string, onFile?: (target: string) => void) 
         bytes += stat.size;
       } else {
         throw Object.assign(new Error(`Invalid Candidate status path: ${target}`), {
-          code: 'INVALID_CANDIDATE_PATH', path: target,
+          code: 'CANDIDATE_PATH_INVALID', path: target,
         });
       }
     }
   }
 
-  if (!await assertRegularDirectories([root], 'INVALID_CANDIDATE_PATH', 'Candidate', true)) return undefined;
+  if (!await assertRegularDirectories([root], 'CANDIDATE_PATH_INVALID', 'Candidate', true)) return undefined;
   await walk(root);
   return { directories, bytes };
 }
@@ -248,7 +248,7 @@ async function candidateStatus(candidate: string, history: CandidateStatus['hist
     } catch (error) {
       const offset = (error as { pos?: number[] }).pos?.[0];
       const message = `Invalid Candidate metadata: ${(error as Error).message}`;
-      throw new ArtifactError(message, [{ source: 'candidate', path: file, code: 'CANDIDATE_METADATA', message,
+      throw new ArtifactError(message, [{ source: 'candidate', path: file, code: 'CANDIDATE_METADATA_INVALID', message,
         location: offset === undefined ? undefined : sourceLocation(source, offset) }]);
     }
   }

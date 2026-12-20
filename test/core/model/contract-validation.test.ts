@@ -72,7 +72,7 @@ describe('Contract validation and source locations', () => {
     const units = files(body);
     const issues = formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) });
     const lines = units[3][1].split('\n');
-    expect(issues.find(issue => issue.code === 'DUPLICATE_SECTION_NAME')).toMatchObject({
+    expect(issues.find(issue => issue.code === 'SECTION_NAME_DUPLICATE')).toMatchObject({
       line: lines.lastIndexOf('### Section: Business Logic') + 1, repair: { templatePath: expect.any(String) },
     });
   });
@@ -122,7 +122,7 @@ describe('Contract validation and source locations', () => {
     const candidate = validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })));
     const formal = diagnostics(body);
     for (const issues of [candidate, formal]) {
-      expect(issues.filter(item => item.code === 'UNSUPPORTED_CONTRACT_CONTENT')).toMatchObject([{
+      expect(issues.filter(item => item.code === 'ELEMENT_CONTRACT_CONTENT_UNSUPPORTED')).toMatchObject([{
         line: 10, message: expect.stringContaining('## Contract'),
       }]);
     }
@@ -134,7 +134,7 @@ describe('Contract validation and source locations', () => {
     units[3] = ['elements/any.md', units[3][1].replace('identity: inventory', 'identity: bad name # private').replace('parent: root', 'parent: absent')];
     for (const issues of [formalBaselineDiagnostics({ parsed: parseSemanticModelFiles(units) }),
       validateCandidateSemanticModel(units.map(([path, text]) => ({ path, bytes: Buffer.from(text) })))]) {
-      expect(issues.find(item => item.code === 'INVALID_IDENTITY')).toMatchObject({ path: 'elements/any.md', line: 3,
+      expect(issues.find(item => item.code === 'IDENTITY_INVALID')).toMatchObject({ path: 'elements/any.md', line: 3,
         repair: { field: ['identity'], templatePath: expect.any(String) } });
       expect(issues.some(item => item.message.includes('absent') && !item.repair)).toBe(true);
     }
@@ -156,7 +156,7 @@ describe('Contract validation and source locations', () => {
   });
 
   it('checks the Contract policy independently of a retired format or the titles chosen by the author', () => {
-    expect(diagnostics('')).toMatchObject([{ code: 'MISSING_REQUIRED_CONTRACT' }]);
+    expect(diagnostics('')).toMatchObject([{ code: 'ELEMENT_CONTRACT_MISSING' }]);
     expect(diagnostics('', kind.replace('required', 'optional'))).toEqual([]);
     expect(diagnostics('## Contract\n\n### Section: 扣减\n库存 SHALL 原子扣减。\n',
       kind.replace('business-specification', '[custom]'))).toEqual([]);

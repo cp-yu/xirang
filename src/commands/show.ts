@@ -25,7 +25,7 @@ interface ShowOptions {
 export class ShowCommand {
   async execute(itemName?: string, options: ShowOptions = {}): Promise<void> {
     if (options.review && !options.json) {
-      reportDiagnostic({ code: 'INVALID_ARGUMENT', message: '--review is an editor projection and must be used together with --json.',
+      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: '--review is an editor projection and must be used together with --json.',
         suggestion: `Run xirang show ${itemName ?? '<change>'} --review --json.` });
       setExitCode(1);
       return;
@@ -52,7 +52,7 @@ export class ShowCommand {
 
     if (!changes.includes(itemName)) {
       const suggestions = nearestMatches(itemName, changes);
-      reportDiagnostic({ code: 'UNKNOWN_ITEM', message: "Unknown item '" + itemName + "'",
+      reportDiagnostic({ code: 'TARGET_UNKNOWN', message: "Unknown item '" + itemName + "'",
         suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
       setExitCode(1);
       return;

@@ -216,7 +216,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(source.absolutePath, edited);
     await expect(listBoundRecords(tempDir, name)).rejects.toThrow('damaged.md');
     await archiveCommand.execute(name, { yes: true, abandon: mode === 'abandon', json: true });
-    expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message: expect.stringContaining('damaged.md') }));
+    expect(vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(expect.objectContaining({ code: 'RECORD_ENCODING_INVALID', message: expect.stringContaining('damaged.md') }));
     expect(await fs.readFile(source.absolutePath)).toEqual(edited);
     await expect(fs.stat(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
@@ -231,7 +231,7 @@ describe('ArchiveCommand', () => {
     const direct = await runCLI(['record', 'show', 'ledger.md', '--json'], { cwd: tempDir });
     const { message, repair, scope } = JSON.parse(direct.stdout).diagnostics[0];
     expect(message).toMatch(/ledger\.md:\d+/);
-    expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md'), agentPrompt: expect.stringContaining('xirang record repair') });
+    expect(repair).toMatchObject({ templatePath: expect.stringContaining('record.md') });
     const args = ['archive', name, '--yes'];
     const json = await runCLI([...args, '--json'], { cwd: tempDir });
     const text = await runCLI(args, { cwd: tempDir });
@@ -239,7 +239,7 @@ describe('ArchiveCommand', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr + result.stdout).toContain('completely empty Change');
     }
-    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'INVALID_RECORD_ROUTING', message, repair, scope }));
+    expect.soft(JSON.parse(json.stdout).diagnostics).toContainEqual(expect.objectContaining({ code: 'RECORD_ENCODING_INVALID', message, repair, scope }));
     expect.soft(text.stderr).toContain(message);
     expect.soft(text.stderr).toContain('xirang record repair');
     expect.soft(text.stderr).toContain('record.md');
@@ -257,7 +257,7 @@ describe('ArchiveCommand', () => {
     await fs.writeFile(damaged.absolutePath, bytes);
     await archiveCommand.execute(name, { yes: true, json: true });
     const warnings = vi.mocked(console.error).mock.calls.map(([line]) => JSON.parse(line));
-    expect(warnings.filter(item => item.code === 'INVALID_RECORD_ROUTING')).toHaveLength(1);
+    expect(warnings.filter(item => item.code === 'RECORD_ENCODING_INVALID')).toHaveLength(1);
     expect(JSON.parse(vi.mocked(console.log).mock.lastCall![0]).movedRecords).toEqual(['bound.md']);
     expect(await fs.readFile(damaged.absolutePath)).toEqual(bytes);
   });
@@ -560,7 +560,7 @@ git:
         'elements/broken.md': '---\nentity: element-declaration\n---\n',
       });
 
-      await expect(archiveCommand.execute(changeName, { yes: true })).rejects.toThrow(/MISSING_IDENTITY/);
+      await expect(archiveCommand.execute(changeName, { yes: true })).rejects.toThrow(/IDENTITY_MISSING/);
     });
 
     it('keeps the Change active when an Element declaration omits its operation and has no Section operations', async () => {
@@ -571,7 +571,7 @@ git:
       const formal = path.join(tempDir, '.xirang', 'model', unit);
       const before = await fs.readFile(formal);
 
-      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(`delta:${unit} [existing.id]: MISSING_OPERATION`);
+      await expect(archiveCommand.execute(name, { yes: true })).rejects.toThrow(`delta:${unit} [existing.id]: DELTA_OPERATION_MISSING`);
       await expect(fs.readFile(formal)).resolves.toEqual(before);
       await expect(fs.readFile(path.join(source, unit), 'utf8')).resolves.toBe(delta);
       await expect(fs.readdir(path.join(path.dirname(source), 'archive'))).resolves.toEqual([]);
@@ -594,16 +594,16 @@ git:
     });
 
     it.each([
-      ['## ADDED Sections\n- ### Section: Omitted\nLost behavior.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['## MODIFIED Sections\nUnscoped content.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['Unscoped content.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['# The system SHALL not expose private notes.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'UNSCOPED_SECTION_CONTENT'],
-      ['## MODIFIED Sections\n', 'EMPTY_OPERATION_BLOCK'],
-      ['## ADDED Sections\n\n## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n', 'DUPLICATE_OPERATION_BLOCK'],
+      ['## ADDED Sections\n- ### Section: Omitted\nLost behavior.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['## MODIFIED Sections\nUnscoped content.\n\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['Unscoped content.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['# The system SHALL not expose private notes.\n\n## ADDED Sections\n### Section: Kept\nThe system SHALL retain this.\n', 'DELTA_CONTENT_UNSCOPED'],
+      ['## MODIFIED Sections\n', 'DELTA_OPERATION_BLOCK_EMPTY'],
+      ['## ADDED Sections\n\n## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n', 'DELTA_OPERATION_BLOCK_DUPLICATE'],
       ['## ADDED Sections\n\n### Section: No text\n', 'SECTION_EMPTY'],
-      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## REMOVED Sections\n', 'EMPTY_OPERATION_BLOCK'],
-      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## RENAMED Sections\n- Old to New\n', 'UNSUPPORTED_OPERATION'],
-      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n\n    ```md\n\n## RENAMED Sections\n### Section: Old\n', 'UNSUPPORTED_OPERATION'],
+      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## REMOVED Sections\n', 'DELTA_OPERATION_BLOCK_EMPTY'],
+      ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## RENAMED Sections\n- Old to New\n', 'DELTA_OPERATION_UNSUPPORTED'],
+      ['## ADDED Sections\n### Section: New\nThe system SHALL add behavior.\n\n    ```md\n\n## RENAMED Sections\n### Section: Old\n', 'DELTA_OPERATION_UNSUPPORTED'],
       ['## ADDED Sections\n\n### Section: New\nThe system SHALL add behavior.\n\n## DELETED Sections\n### Section: Old\n', 'DELETED Sections is unsupported'],
       ['### Section: Unscoped\nThe system SHALL preserve this requirement.\n\n## ADDED Sections\n\n### Section: Scoped\nThe system SHALL keep this requirement.\n', 'Unscoped'],
       ['## ADDED Sections\n\n### Section:  \nThe system SHALL not lose this text.\n\n### Section: Titled\nThe system SHALL preserve the titled Section.\n', 'Malformed Section header'],
@@ -734,9 +734,9 @@ git:
     });
 
     it.each([
-      ['relationships/empty.yaml', 'relationships: []\n', 'EMPTY_OPERATION_BLOCK'],
-      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\n---\n## ADDED Sections\n', 'UNEXPECTED_REMOVED_CONTENT'],
-      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n', 'UNEXPECTED_REMOVED_CONTENT'],
+      ['relationships/empty.yaml', 'relationships: []\n', 'DELTA_OPERATION_BLOCK_EMPTY'],
+      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\n---\n## ADDED Sections\n', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
+      ['metamodel/capability.md', '---\noperation: REMOVED\nentity: element-kind\nidentity: capability\ncontract: optional\n---\n', 'DELTA_REMOVED_CONTENT_UNEXPECTED'],
     ])('keeps Formal and the active Change when a non-Element unit is invalid (%s)', async (unit, delta, code) => {
       const model = path.join(tempDir, '.xirang', 'model', 'metamodel', 'capability.md');
       const before = await fs.readFile(model);
@@ -801,7 +801,7 @@ git:
 
     it('does not deliver a nonempty first target without its root', async () => {
       const { modelDir, source } = await prepareFirstChange(false);
-      await expect(archiveCommand.execute('bootstrap', { yes: true })).rejects.toThrow(/MISSING_PROJECT_ROOT/);
+      await expect(archiveCommand.execute('bootstrap', { yes: true })).rejects.toThrow(/PROJECT_ROOT_MISSING/);
       await expect(fs.access(modelDir)).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(fs.access(source)).resolves.toBeUndefined();
     });
@@ -843,7 +843,7 @@ git:
       await fs.mkdir(modelDir);
       const partition = path.join(modelDir, 'relationships');
       await fs.writeFile(partition, 'not a directory');
-      await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/INVALID_SEMANTIC_DIRECTORY/);
+      await expect(applyPreparedChangeSync(tempDir, prepared)).rejects.toThrow(/MODEL_DIRECTORY_INVALID/);
       expect(await fs.readdir(modelDir)).toEqual(['relationships']);
       expect(await fs.readFile(partition, 'utf8')).toBe('not a directory');
     });
@@ -1017,13 +1017,13 @@ git:
         `---\noperation: REMOVED\nentity: ${entity}\nidentity: ${identity}\n---\n`;
 
       it.each([
-        ['Element Declaration', 'elements/invalid.md', removal('element-declaration'), 'INVALID_IDENTITY'],
-        ['Element Kind', 'metamodel/invalid.md', removal('element-kind'), 'INVALID_IDENTITY'],
-        ['Relationship Kind', 'metamodel/invalid.md', removal('relationship-kind'), 'INVALID_IDENTITY'],
-        ['Section host', 'elements/invalid.md', elementUnit({ identity: 'bad identity' }) + '## REMOVED Sections\n### Section: Old behavior\n', 'INVALID_IDENTITY'],
+        ['Element Declaration', 'elements/invalid.md', removal('element-declaration'), 'IDENTITY_INVALID'],
+        ['Element Kind', 'metamodel/invalid.md', removal('element-kind'), 'IDENTITY_INVALID'],
+        ['Relationship Kind', 'metamodel/invalid.md', removal('relationship-kind'), 'IDENTITY_INVALID'],
+        ['Section host', 'elements/invalid.md', elementUnit({ identity: 'bad identity' }) + '## REMOVED Sections\n### Section: Old behavior\n', 'IDENTITY_INVALID'],
         ...['source', 'kind', 'target'].map(field => {
           const relationship = { source: 'root', kind: 'links', target: 'existing.id', [field]: 'bad identity' };
-          return [`Relationship ${field}`, 'relationships/invalid.yaml', `relationships:\n  - operation: REMOVED\n    source: ${relationship.source}\n    kind: ${relationship.kind}\n    target: ${relationship.target}\n`, 'INVALID_IDENTITY'];
+          return [`Relationship ${field}`, 'relationships/invalid.yaml', `relationships:\n  - operation: REMOVED\n    source: ${relationship.source}\n    kind: ${relationship.kind}\n    target: ${relationship.target}\n`, 'IDENTITY_INVALID'];
         }),
       ])('does not mistake an invalid removal for an already-applied one (%s)', async (_label, unit, delta, code) => {
         const name = 'invalid-removal';
@@ -1531,7 +1531,7 @@ git:
       const source = await writeChangeDelta(tempDir, 'link-destination', {
         'elements/child.md': '---\noperation: ADDED\n' + elementUnit({ identity: 'child' }).slice(4),
       });
-      await expect(archiveCommand.execute('link-destination', { yes: true })).rejects.toThrow(/child\.md: UNSAFE_SEMANTIC_UNIT/);
+      await expect(archiveCommand.execute('link-destination', { yes: true })).rejects.toThrow(/child\.md: UNIT_PATH_UNSAFE/);
       await expect(fs.readlink(alias)).resolves.toBe(outside);
       await expect(fs.access(source)).resolves.toBeUndefined();
     });

@@ -84,7 +84,7 @@ export async function validateChangeExists(
   // Validate change name format to prevent path traversal
   const nameValidation = validateChangeName(changeName);
   if (!nameValidation.valid) {
-    throw new CliError('INVALID_CHANGE_NAME', `Invalid change name '${changeName}': ${nameValidation.error}`);
+    throw new CliError('CHANGE_NAME_INVALID', `Invalid change name '${changeName}': ${nameValidation.error}`);
   }
 
   // Check directory existence directly
@@ -94,7 +94,7 @@ export async function validateChangeExists(
 
   if (!exists) {
     const available = await getAvailableChanges(projectRoot);
-    throw new CliError('UNKNOWN_CHANGE', available.length
+    throw new CliError('CHANGE_UNKNOWN', available.length
       ? `Change '${changeName}' not found. Available changes:\n  ${available.join('\n  ')}`
       : `Change '${changeName}' not found. No changes exist. Create one with: xirang new change <name>`);
   }

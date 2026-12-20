@@ -8,7 +8,7 @@ import { applyPreparedChangeSync, prepareChangeSync } from '../../../src/core/ch
 import { elementUnit, minimalModel, writeChangeDelta, writeProjectModel } from '../../helpers/model-fixture.js';
 import { runCLI } from '../../helpers/run-cli.js';
 
-const code = 'UNRESOLVED_ELEMENT_REFERENCE';
+const code = 'ELEMENT_REFERENCE_UNKNOWN';
 const link = '[the **shared** rule](element:rule.D_1)';
 const cases = `### Section: Key Examples
 
@@ -85,7 +85,7 @@ describe('Element references in complete models', () => {
     const source = path.join('elements', 'b.md');
     const submitted = elementUnit({ identity: 'b', sections: `## Contract\n\n${cases}` });
     await expect(writebackExpectedModel(root, 'edit', source, submitted)).rejects.toMatchObject({
-      code: 'INVALID_TARGET', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
+      code: 'WRITEBACK_TARGET_INVALID', diagnostics: [{ code, path: 'stdin', identity: 'b#Key Examples', line: expect.any(Number) }],
     });
     expect(await fs.readFile(path.join(directory, source), 'utf8')).toBe(original);
   });

@@ -45,7 +45,7 @@ describe('quality single-file protocol', () => {
     await fs.symlink(record, path.join(root, 'external-record'));
     await fs.symlink(path.join(root, 'source.ts'), path.join(changeDir, 'internal'));
     await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({
-      code: 'DIRTY_BASELINE', diagnostics: [{ path: 'external' }, { path: 'external-record' }],
+      code: 'BASELINE_CHECKOUT_DIRTY', diagnostics: [{ path: 'external' }, { path: 'external-record' }],
     });
     await git('restore', '--staged', '--', 'external');
     await fs.unlink(path.join(root, 'external'));
@@ -67,7 +67,7 @@ describe('quality single-file protocol', () => {
     await fs.writeFile(path.join(changeDir, 'proposal.md'), 'proposal');
     const file = path.join(root, 'outside work');
     await fs.writeFile(file, 'user edits');
-    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'DIRTY_BASELINE', diagnostics: [{ path: 'outside work' }] });
+    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'BASELINE_CHECKOUT_DIRTY', diagnostics: [{ path: 'outside work' }] });
     expect(await loadQualityRecord(changeDir)).toBeUndefined();
     const saved = await recordBaseline(root, changeDir, true);
     expect(saved.baseCommit).toBe(commit);
@@ -84,7 +84,7 @@ describe('quality single-file protocol', () => {
     await fs.writeFile(path.join(changeDir, '.quality-state.json'), legacySnapshot);
     await recordBaseline(root, changeDir);
     await transactQualityRecord(changeDir, async current => {
-      await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'QUALITY_RECORD_LOCKED' });
+      await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'QUALITY_RECORD_WRITE_BUSY' });
       return { ...current, opt: { disposition: 'not_performed', reason: 'Small change.' } };
     });
     expect((await recordBaseline(root, changeDir)).baseCommit).toBe(commit);
@@ -116,7 +116,7 @@ describe('quality single-file protocol', () => {
     await fs.symlink(outsideDir, changesDir, 'junction');
 
     await expect(transactQualityRecord(changeDir, current => current))
-      .rejects.toMatchObject({ code: 'UNSAFE_SYMLINK' });
+      .rejects.toMatchObject({ code: 'QUALITY_PATH_UNSAFE' });
     await expect(fs.access(path.join(outsideDir, 'c1'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
@@ -124,8 +124,8 @@ describe('quality single-file protocol', () => {
     const file = path.join(changeDir, QUALITY_FILE);
     const v3Bytes = Buffer.from(JSON.stringify({ schemaVersion: version, changeId: 'c1', revision: 0, reviews: [], opt: null, seal: null }, null, 2));
     await fs.writeFile(file, v3Bytes);
-    await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'UNSUPPORTED_QUALITY_VERSION' });
-    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'UNSUPPORTED_QUALITY_VERSION' });
+    await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'QUALITY_RECORD_VERSION_UNSUPPORTED' });
+    await expect(recordBaseline(root, changeDir)).rejects.toMatchObject({ code: 'QUALITY_RECORD_VERSION_UNSUPPORTED' });
     expect(await fs.readFile(file)).toEqual(v3Bytes);
   });
 
@@ -135,9 +135,9 @@ describe('quality single-file protocol', () => {
     expect(await loadQualityRecord(changeDir)).toBeUndefined();
     expect(await fs.readFile(path.join(changeDir, '.quality-log.jsonl'))).toEqual(legacyLog);
     await fs.writeFile(path.join(changeDir, QUALITY_FILE), '{broken');
-    await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'MALFORMED_QUALITY_RECORD' });
+    await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'QUALITY_RECORD_MALFORMED' });
     await fs.writeFile(path.join(changeDir, QUALITY_FILE), JSON.stringify({ schemaVersion: 8, changeId: 'other', reviews: [], opt: null }));
-    await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'QUALITY_CHANGE_MISMATCH' });
+    await expect(readQualityRecord(changeDir)).rejects.toMatchObject({ code: 'QUALITY_RECORD_CHANGE_MISMATCH' });
     await expect(readQualityRecord(path.join(root, 'outside'))).rejects.toBeInstanceOf(QualityEngineError);
   });
 });

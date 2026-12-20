@@ -30,14 +30,14 @@ function taskCoverageWarnings({ base, delta }: CompiledDelta, references: Readon
     let message: string;
     if (entity === 'section') {
       if (references.has(identity) || (operation === 'REMOVED' && removedElements.has(identity.split('#', 1)[0]))) continue;
-      message = `unreferenced-delta-section: No non-skipped goal references Delta Section "${identity}" (${operation}).`;
+      message = `DELTA_SECTION_UNREFERENCED: No non-skipped goal references Delta Section "${identity}" (${operation}).`;
     } else if (entity === 'element-declaration' && operation === 'REMOVED') {
       const sections = formalSections.get(identity);
       if (!sections?.length || sections.some(({ name }) => references.has(`${identity}#${name}`))) continue;
-      message = `unreferenced-removed-element: No non-skipped goal references a Formal Section of removed Element "${identity}".`;
+      message = `DELTA_REMOVED_ELEMENT_UNREFERENCED: No non-skipped goal references a Formal Section of removed Element "${identity}".`;
     } else continue;
     warnings.push({ level: 'WARNING', path: 'tasks.md', identity, message,
-      code: entity === 'section' ? 'unreferenced-delta-section' : 'unreferenced-removed-element',
+      code: entity === 'section' ? 'DELTA_SECTION_UNREFERENCED' : 'DELTA_REMOVED_ELEMENT_UNREFERENCED',
       suggestion: 'Check the current commitments and any recorded skips to determine whether required work is missing.' });
   }
   return warnings;
@@ -101,7 +101,7 @@ export class ValidateCommand {
     // Direct item validation with type detection or override
     const typeOverride = this.normalizeType(options.type);
     if (options.type && !typeOverride) {
-      diagnostic(`Invalid type '${options.type}'. Expected change|contract.`, 'INVALID_ARGUMENT');
+      diagnostic(`Invalid type '${options.type}'. Expected change|contract.`, 'ARGUMENT_INVALID');
       setExitCode(1);
       return;
     }
@@ -144,7 +144,7 @@ export class ValidateCommand {
       this.reportContractDiscoveryIssues(discoveryIssues, opts.json);
     }
     if (items.length === 0) {
-      if (!discoveryIssues.length) diagnostic('No items found to check.', 'TARGET_REQUIRED');
+      if (!discoveryIssues.length) diagnostic('No items found to check.', 'TARGET_MISSING');
       setExitCode(1);
       return;
     }
@@ -153,7 +153,7 @@ export class ValidateCommand {
   }
 
   private printNonInteractiveHint(): void {
-    reportDiagnostic({ code: 'TARGET_REQUIRED', message: 'Nothing to check.',
+    reportDiagnostic({ code: 'TARGET_MISSING', message: 'Nothing to check.',
       suggestion: 'Run xirang check --all, xirang check --changes, xirang check --contracts or xirang check <item-name>.' });
   }
 
@@ -176,14 +176,14 @@ export class ValidateCommand {
         return;
       }
       const suggestions = nearestMatches(itemName, [...changes, ...contracts.filter(isContractId)]);
-      reportDiagnostic({ code: 'UNKNOWN_ITEM', message: "Unknown item '" + itemName + "'",
+      reportDiagnostic({ code: 'TARGET_UNKNOWN', message: "Unknown item '" + itemName + "'",
         suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
       setExitCode(1);
       return;
     }
 
     if (isChange && isContract) {
-      reportDiagnostic({ code: 'AMBIGUOUS_ITEM', message: `Ambiguous item '${contractLabel(base, itemName)}' matches both a change and an Element Contract.`,
+      reportDiagnostic({ code: 'TARGET_AMBIGUOUS', message: `Ambiguous item '${contractLabel(base, itemName)}' matches both a change and an Element Contract.`,
         suggestion: 'Pass --type change|contract.' });
       setExitCode(1);
       return;
@@ -196,7 +196,7 @@ export class ValidateCommand {
     const changes = await getActiveChangeIds();
     if (!changes.includes(id)) {
       const suggestions = nearestMatches(id, changes);
-      reportDiagnostic({ code: 'UNKNOWN_CHANGE', message: "Unknown change '" + id + "'", candidates: changes,
+      reportDiagnostic({ code: 'CHANGE_UNKNOWN', message: "Unknown change '" + id + "'", candidates: changes,
         suggestion: suggestions.length ? 'Did you mean: ' + suggestions.join(', ') + '?' : 'Check the identity and active Changes in this workspace.' });
       setExitCode(1);
       return;
@@ -328,7 +328,7 @@ export class ValidateCommand {
         present: true,
         report: {
           valid: false,
-          issues: [{ level: 'ERROR', path: 'tasks.md', code: 'UNREADABLE_TASKS', message: `UNREADABLE_TASKS: Expected a readable tasks.md file. ${(cause as Error).message}` }],
+          issues: [{ level: 'ERROR', path: 'tasks.md', code: 'TASKS_UNREADABLE', message: `TASKS_UNREADABLE: Expected a readable tasks.md file. ${(cause as Error).message}` }],
           summary: { errors: 1, warnings: 0, info: 0 },
         },
       };
@@ -463,7 +463,7 @@ function modelIssue(item: ModelDiagnostic, index?: ModelIndex): ValidationIssue 
 
 /** Contracts are addressed by Element identity; their storage unit comes from the model index. */
 function validateElementContract(validator: Validator, identity: string, parsed: ParsedModel, modelDiagnostics?: ModelDiagnostic[]): ValidationReport {
-  const duplicates = parsed.diagnostics.filter(item => item.code === 'DUPLICATE_FORMAL_IDENTITY'
+  const duplicates = parsed.diagnostics.filter(item => item.code === 'IDENTITY_DUPLICATE'
     && item.entity === 'element-declaration' && item.identity === identity);
   if (duplicates.length) return { valid: false, issues: duplicates.map(item => modelIssue(item)),
     summary: { errors: duplicates.length, warnings: 0, info: 0 } };
@@ -474,7 +474,7 @@ function validateElementContract(validator: Validator, identity: string, parsed:
       summary: { errors: issues.length, warnings: 0, info: 0 } };
     const suggestions = nearestMatches(identity, validationContractElementIds(parsed).filter(isContractId));
     const message = `Element not found: ${contractLabel(parsed, identity)}${suggestions.length ? `. Did you mean: ${suggestions.join(', ')}?` : ''}`;
-    return { valid: false, issues: [{ level: 'ERROR', code: 'UNKNOWN_ITEM', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
+    return { valid: false, issues: [{ level: 'ERROR', code: 'TARGET_UNKNOWN', path: 'file', message }], summary: { errors: 1, warnings: 0, info: 0 } };
   }
   const unitPath = parsed.index.moduleOf('element-declaration', identity)?.path ?? `elements/${identity}.md`;
   const kind = element.declaration.kind;

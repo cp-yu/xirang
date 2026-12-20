@@ -198,7 +198,7 @@ describe('Semantic Model sync workflow', () => {
     });
     const before = await readModelTree(modelRoot(root));
 
-    await expect(prepareChangeSync(root, 'add')).rejects.toThrow(/MISSING_PARENT/);
+    await expect(prepareChangeSync(root, 'add')).rejects.toThrow(/ELEMENT_PARENT_UNKNOWN/);
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 
@@ -225,7 +225,7 @@ describe('Semantic Model sync workflow', () => {
     await applyPreparedChangeSync(root, await prepareChangeSync(root, 'add'));
     const before = await readModelTree(modelRoot(root));
     await writeChangeDelta(root, 'add', { 'elements/cap.added.md': ADD_ELEMENT.replace('Added summary', 'Conflicting summary') });
-    await expect(prepareChangeSync(root, 'add')).rejects.toThrow(/ADDED_IDENTITY_EXISTS/);
+    await expect(prepareChangeSync(root, 'add')).rejects.toThrow(/DELTA_ADDED_TARGET_EXISTS/);
     expect(await readModelTree(modelRoot(root))).toEqual(before);
   });
 });

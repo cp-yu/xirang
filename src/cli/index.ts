@@ -38,7 +38,7 @@ async function requireProjectRoot(root: string) {
     try {
       const stat = await fs.lstat(workspace);
       if (dir === root && !stat.isDirectory()) {
-        throw Object.assign(new CliError('UNSAFE_MANAGED_PATH', `${workspace} must be a real directory, not a file or symbolic link.`), { path: workspace });
+        throw Object.assign(new CliError('MANAGED_PATH_UNSAFE', `${workspace} must be a real directory, not a file or symbolic link.`), { path: workspace });
       }
       return stat.isDirectory();
     }
@@ -57,7 +57,7 @@ async function requireProjectRoot(root: string) {
     if (dir === path.parse(dir).root) break;
   }
   throw Object.assign(new Error(`No ${XIRANG_DIR_NAME} directory in ${root}.`), {
-    code: 'PROJECT_ROOT_NOT_FOUND', scope: { kind: 'directory', ref: root }, suggestion,
+    code: 'PROJECT_DIRECTORY_MISSING', scope: { kind: 'directory', ref: root }, suggestion,
   });
 }
 
@@ -90,7 +90,7 @@ function createProgram(): Command {
     .option('--tools <tools>', toolsOptionDescription)
     .addOption(new Option('--project-definition [definition]').hideHelp())
     .on('option:project-definition', () => {
-      throw new CliError('INVALID_ARGUMENT', 'setup no longer accepts --project-definition. Remove it to set up the workspace, then define the project in Build or the first Change.');
+      throw new CliError('ARGUMENT_INVALID', 'setup no longer accepts --project-definition. Remove it to set up the workspace, then define the project in Build or the first Change.');
     })
     .option('--force', 'Archive retired managed files without prompting')
     .action(async (targetPath = '.', options?: { tools?: string; force?: boolean }) => {
@@ -99,7 +99,7 @@ function createProgram(): Command {
       try {
         const stats = await fs.stat(resolvedPath);
         if (!stats.isDirectory()) {
-          throw new CliError('INVALID_ARGUMENT', `Path "${targetPath}" is not a directory`);
+          throw new CliError('ARGUMENT_INVALID', `Path "${targetPath}" is not a directory`);
         }
       } catch (error) {
         if (error instanceof CliError) throw error;
@@ -123,7 +123,7 @@ function createProgram(): Command {
     .action(async (targetPath = '.', options?: { force?: boolean }) => {
       const root = process.cwd();
       if (path.relative(root, path.resolve(targetPath))) {
-        throw Object.assign(new CliError('INVALID_ARGUMENT', 'The update path must resolve to the current project root.'), {
+        throw Object.assign(new CliError('ARGUMENT_INVALID', 'The update path must resolve to the current project root.'), {
           suggestion: 'Change to the target project root and run xirang update there.',
         });
       }
@@ -299,7 +299,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
   const { json, missingValue, command } = outputMode(cli, args);
   await withOutput(json, async () => {
     if (missingValue) {
-      reportDiagnostic({ code: 'INVALID_ARGUMENT', message: `Option ${missingValue} requires a value.`,
+      reportDiagnostic({ code: 'ARGUMENT_INVALID', message: `Option ${missingValue} requires a value.`,
         suggestion: `Supply a value for ${missingValue} before --json.` });
       setExitCode(1);
       return;
@@ -308,7 +308,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
       command.configureOutput({
         ...(json && { writeOut: resultData }),
         writeErr: content => reportDiagnostic({
-          code: 'INVALID_ARGUMENT', message: content.trim(),
+          code: 'ARGUMENT_INVALID', message: content.trim(),
           suggestion: 'Run ' + usage + ' --help for the supported arguments and options.',
         }, json, content.trim()),
       });

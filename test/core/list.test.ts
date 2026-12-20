@@ -220,7 +220,7 @@ Regular text that should be ignored
       await fs.mkdir(path.join(dir, 'tasks.md'), { recursive: true });
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
       expect((await listJson())['directory-tasks'].status).toBe('invalid');
-      expect(errors.mock.calls.join('\n')).toContain('UNREADABLE_TASKS');
+      expect(errors.mock.calls.join('\n')).toContain('TASKS_UNREADABLE');
     });
 
     it('should sort changes alphabetically when sort=name', async () => {
@@ -284,7 +284,7 @@ Regular text that should be ignored
         title: 'Add Auth', goals: { total: 2, done: 1, pending: 1, pendingIds: ['G2'] },
       });
       if (warning) {
-        expect(errors.mock.calls.map(call => JSON.parse(call[0]))).toMatchObject([{ code: 'MALFORMED_FRONTMATTER', repair: { templatePath: expect.any(String) } }]);
+        expect(errors.mock.calls.map(call => JSON.parse(call[0]))).toMatchObject([{ code: 'UNIT_FRONTMATTER_MALFORMED', repair: { templatePath: expect.any(String) } }]);
       } else {
         expect(demo).toMatchObject({ valid: true, changedObjects: 1 });
         expect(errors).not.toHaveBeenCalled();
@@ -294,7 +294,7 @@ Regular text that should be ignored
       logOutput = [];
       await new ListCommand().execute(tempDir, { long: true });
       expect(logOutput.join('\n')).toContain('demo: Add Auth');
-      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*MALFORMED_FRONTMATTER/);
+      if (warning) expect(errors.mock.calls.map(call => call[0]).join('\n')).toMatch(/demo.*UNIT_FRONTMATTER_MALFORMED/);
       else expect(logOutput.join('\n')).toContain('changedObjects 1');
       errors.mockRestore();
     });
@@ -356,7 +356,7 @@ Regular text that should be ignored
     it('rejects unsupported sort orders instead of silently sorting by date', async () => {
       const result = await runCLI(['list', '--sort', 'size', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
-      expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'INVALID_ARGUMENT' }] });
+      expect(JSON.parse(result.stdout)).toMatchObject({ success: false, diagnostics: [{ code: 'ARGUMENT_INVALID' }] });
     });
 
     it('reports Quality as absent or present and fails on an unsupported record', async () => {
@@ -373,7 +373,7 @@ Regular text that should be ignored
       expect(result.exitCode).toBe(1);
       const output = JSON.parse(result.stdout);
       expect(output).not.toHaveProperty('data');
-      expect(output.diagnostics).toMatchObject([{ code: 'UNSUPPORTED_QUALITY_VERSION',
+      expect(output.diagnostics).toMatchObject([{ code: 'QUALITY_RECORD_VERSION_UNSUPPORTED',
         scope: { kind: 'change', ref: 'fresh-change', file: expect.stringContaining(path.join('fresh-change', '.quality.json')) },
       }]);
     });

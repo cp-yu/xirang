@@ -79,7 +79,7 @@ export class UpdateCommand {
 
     if (configuredTools.length === 0) {
       await ArtifactSyncEngine.retireProjectReferences(resolvedProjectPath);
-      diagnostic('No configured tools found. Run "xirang setup" to set up tools.', 'NO_CONFIGURED_TOOLS');
+      diagnostic('No configured tools found. Run "xirang setup" to set up tools.', 'TOOL_NONE_CONFIGURED');
       return;
     }
 

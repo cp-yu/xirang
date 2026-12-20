@@ -88,16 +88,16 @@ describe('按部分更新记录', () => {
   });
 
   it.each([
-    [{}, 'EMPTY_PATCH'],
-    [{ entries: { remove: ['missing'] } }, 'PATCH_TARGET_NOT_FOUND'],
-    [{ structure: { withdraw: { elements: ['missing'] } } }, 'PATCH_TARGET_NOT_FOUND'],
-    [{ entries: { upsert: [entry('a')], remove: ['a'] } }, 'PATCH_CONFLICT'],
-    [{ structure: { upsert: { elements: [{ identity: 'a', parent: null, clear: ['parent'] }] } } }, 'PATCH_CONFLICT'],
-    [{ structure: { upsert: { elements: [{ identity: 'a', clear: ['sections'] }] } } }, 'INVALID_PATCH'],
-    [{ structure: { upsert: { elementKinds: [{ identity: 'x', contractFormat: 'business-specification' }] } } }, 'INVALID_PATCH'],
-    [{ structure: { upsert: { elementKinds: [{ identity: 'x', clear: ['contractFormat'] }] } } }, 'INVALID_PATCH'],
-    [{ context: 'build' }, 'INVALID_PATCH'],
-    [{ entries: { remove: ['a'] } }, 'EMPTY_PAYLOAD'],
+    [{}, 'RECORD_PATCH_EMPTY'],
+    [{ entries: { remove: ['missing'] } }, 'RECORD_PATCH_TARGET_UNKNOWN'],
+    [{ structure: { withdraw: { elements: ['missing'] } } }, 'RECORD_PATCH_TARGET_UNKNOWN'],
+    [{ entries: { upsert: [entry('a')], remove: ['a'] } }, 'RECORD_PATCH_CONFLICT'],
+    [{ structure: { upsert: { elements: [{ identity: 'a', parent: null, clear: ['parent'] }] } } }, 'RECORD_PATCH_CONFLICT'],
+    [{ structure: { upsert: { elements: [{ identity: 'a', clear: ['sections'] }] } } }, 'RECORD_PATCH_INVALID'],
+    [{ structure: { upsert: { elementKinds: [{ identity: 'x', contractFormat: 'business-specification' }] } } }, 'RECORD_PATCH_INVALID'],
+    [{ structure: { upsert: { elementKinds: [{ identity: 'x', clear: ['contractFormat'] }] } } }, 'RECORD_PATCH_INVALID'],
+    [{ context: 'build' }, 'RECORD_PATCH_INVALID'],
+    [{ entries: { remove: ['a'] } }, 'RECORD_PAYLOAD_EMPTY'],
   ])('拒绝空、冲突、越界或清空记录的补丁 %#', (patch, code) => {
     expect(() => applyRecordPatch(payload({ entries: [entry('a')] }), patch)).toThrow(expect.objectContaining({ code }));
   });
@@ -170,13 +170,13 @@ describe('校验记录结构与上下文', () => {
       elementKinds: [{ identity: 'module', contract: 'optional', parents: ['ghost-kind'] }],
     }), model);
     expect(diagnostics.map(({ message: _message, ...diagnostic }) => diagnostic)).toEqual([
-      { code: 'UNKNOWN_ELEMENT_KIND', identity: 'a', field: 'kind' },
-      { code: 'UNRESOLVED_PARENT', identity: 'a', field: 'parent' },
-      { code: 'UNRESOLVED_PARENT', identity: 'b', field: 'parent' },
-      { code: 'UNRESOLVED_PARENT', identity: 'z', field: 'parent' },
-      { code: 'UNRESOLVED_RELATIONSHIP_ENDPOINT', relationship: { source: 'c', kind: 'depends-on', target: 'nowhere' }, field: 'target' },
-      { code: 'UNKNOWN_RELATIONSHIP_KIND', relationship: { source: 'c', kind: 'ghost-rel', target: 'y' }, field: 'kind' },
-      { code: 'UNKNOWN_ELEMENT_KIND', identity: 'module', field: 'parents' },
+      { code: 'ELEMENT_KIND_UNKNOWN', identity: 'a', field: 'kind' },
+      { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'a', field: 'parent' },
+      { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'b', field: 'parent' },
+      { code: 'ELEMENT_PARENT_UNKNOWN', identity: 'z', field: 'parent' },
+      { code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', relationship: { source: 'c', kind: 'depends-on', target: 'nowhere' }, field: 'target' },
+      { code: 'RELATIONSHIP_KIND_UNKNOWN', relationship: { source: 'c', kind: 'ghost-rel', target: 'y' }, field: 'kind' },
+      { code: 'ELEMENT_KIND_UNKNOWN', identity: 'module', field: 'parents' },
     ]);
   });
 
@@ -195,13 +195,13 @@ describe('校验记录结构与上下文', () => {
     const originalFirst = structuredClone(first);
     const originalSecond = structuredClone(second);
     const firstDiagnostics = [
-      { code: 'UNRESOLVED_PARENT', message: 'Parent x is not in the current model or record', identity: 'y', field: 'parent' },
-      { code: 'UNRESOLVED_RELATIONSHIP_ENDPOINT', message: 'Endpoint x is not in the current model or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'target' },
-      { code: 'UNKNOWN_RELATIONSHIP_KIND', message: 'Relationship Kind depends-on is not in the Metamodel or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'kind' },
+      { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Parent x is not in the current model or record', identity: 'y', field: 'parent' },
+      { code: 'RELATIONSHIP_ENDPOINT_UNKNOWN', message: 'Endpoint x is not in the current model or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'target' },
+      { code: 'RELATIONSHIP_KIND_UNKNOWN', message: 'Relationship Kind depends-on is not in the Metamodel or record', relationship: { source: 'd', kind: 'depends-on', target: 'x' }, field: 'kind' },
     ];
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(second, model)).toEqual([
-      { code: 'UNRESOLVED_PARENT', message: 'Element Kind capability does not allow Project Root', identity: 'n', field: 'parent' },
+      { code: 'ELEMENT_PARENT_UNKNOWN', message: 'Element Kind capability does not allow Project Root', identity: 'n', field: 'parent' },
     ]);
     expect(validateRecordStructure(first, model)).toEqual(firstDiagnostics);
     expect(validateRecordStructure(structure(), model)).toEqual([]);
@@ -219,6 +219,6 @@ describe('校验记录结构与上下文', () => {
     });
     expect(validateRecordStructure(own, null)).toEqual([]);
     expect(validateRecordStructure(structure({ elements: [{ identity: 'a', kind: 'capability', parent: 'x' }] }), null).map(item => item.code))
-      .toEqual(['UNKNOWN_ELEMENT_KIND', 'UNRESOLVED_PARENT']);
+      .toEqual(['ELEMENT_KIND_UNKNOWN', 'ELEMENT_PARENT_UNKNOWN']);
   });
 });

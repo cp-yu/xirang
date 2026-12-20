@@ -187,7 +187,7 @@ describe('arch commands', () => {
     expect(depth.stderr).toContain("unknown option '--depth'");
     expect(unknown.exitCode).toBe(1);
     expect(JSON.parse(unknown.stdout).data).toBeUndefined();
-    expect(JSON.parse(unknown.stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_NOT_FOUND', scope: { kind: 'element', ref: 'missing' } }]);
+    expect(JSON.parse(unknown.stdout).diagnostics).toMatchObject([{ code: 'ELEMENT_UNKNOWN', scope: { kind: 'element', ref: 'missing' } }]);
   });
 
   it('expands containment and relation endpoints by identity', async () => {
@@ -241,7 +241,7 @@ describe('arch commands', () => {
       '---\nentity: element-declaration\nidentity: orphan\nkind: operation\nparent: ghost\ntitle: Orphan\ndefinition: S\n---\n');
     const broken = await validateArchitectureCommand(root);
     expect(broken.success).toBe(false);
-    expect(broken.errors.map(item => item.code)).toContain('MISSING_PARENT');
+    expect(broken.errors.map(item => item.code)).toContain('ELEMENT_PARENT_UNKNOWN');
   });
 
   it('reports a misplaced entity as a non-blocking Formal warning', async () => {
@@ -254,7 +254,7 @@ describe('arch commands', () => {
 
     expect(result.success).toBe(true);
     expect(result.warnings).toContainEqual(expect.objectContaining({
-      code: 'ENTITY_PARTITION_MISMATCH',
+      code: 'UNIT_PARTITION_MISMATCH',
       identity: 'invokes',
     }));
   });
@@ -274,7 +274,7 @@ describe('arch commands', () => {
 
     expect(result.success).toBe(true);
     expect(result.warnings).toContainEqual(expect.objectContaining({
-      code: 'ENTITY_PARTITION_MISMATCH',
+      code: 'UNIT_PARTITION_MISMATCH',
       identity: 'invokes',
     }));
   });
@@ -309,7 +309,7 @@ describe('arch commands', () => {
     for (const depth of ['-1', '1.5', 'invalid']) {
       const invalid = await runCLI(['arch', 'outline', '--definition-depth', depth, '--json'], { cwd: root });
       expect(invalid.exitCode).toBe(1);
-      expect(JSON.parse(invalid.stdout).diagnostics).toMatchObject([{ code: 'INVALID_ARGUMENT', scope: { ref: '--definition-depth' } }]);
+      expect(JSON.parse(invalid.stdout).diagnostics).toMatchObject([{ code: 'ARGUMENT_INVALID', scope: { ref: '--definition-depth' } }]);
     }
   });
 
@@ -320,7 +320,7 @@ describe('arch commands', () => {
       expect(result.exitCode).toBe(1);
       const { data, diagnostics } = JSON.parse(result.stdout);
       expect(data).toBeUndefined();
-      expect(diagnostics).toMatchObject([{ code: 'PROJECT_ROOT_NOT_FOUND' }]);
+      expect(diagnostics).toMatchObject([{ code: 'PROJECT_DIRECTORY_MISSING' }]);
       const files = await fs.readdir(empty, { recursive: true });
       expect(files).toEqual([]);
     } finally {

@@ -163,13 +163,13 @@ export class SetupCommand {
     const canPrompt = this.canPromptInteractively();
 
     if (!canPrompt) {
-      throw new CliError('INVALID_ARGUMENT',
+      throw new CliError('ARGUMENT_INVALID',
         `Non-interactive setup requires --tools. Available values: all, none, ${validTools.join(', ')}`
       );
     }
 
     if (validTools.length === 0) {
-      throw new CliError('NO_TOOLS_AVAILABLE',
+      throw new CliError('TOOL_NONE_AVAILABLE',
         `No tools available for skill generation.`
       );
     }
@@ -229,7 +229,7 @@ export class SetupCommand {
     });
 
     if (selectedTools.length === 0) {
-      throw new CliError('INVALID_ARGUMENT', 'At least one tool must be selected');
+      throw new CliError('ARGUMENT_INVALID', 'At least one tool must be selected');
     }
 
     return selectedTools;
@@ -242,7 +242,7 @@ export class SetupCommand {
 
     const raw = this.toolsArg.trim();
     if (raw.length === 0) {
-      throw new CliError('INVALID_ARGUMENT',
+      throw new CliError('ARGUMENT_INVALID',
         'The --tools option requires a value. Use "all", "none", or a comma-separated list of tool IDs.'
       );
     }
@@ -266,7 +266,7 @@ export class SetupCommand {
       .filter((token) => token.length > 0);
 
     if (tokens.length === 0) {
-      throw new CliError('INVALID_ARGUMENT',
+      throw new CliError('ARGUMENT_INVALID',
         'The --tools option requires at least one tool ID when not using "all" or "none".'
       );
     }
@@ -274,7 +274,7 @@ export class SetupCommand {
     const normalizedTokens = tokens.map((token) => token.toLowerCase());
 
     if (normalizedTokens.some((token) => token === 'all' || token === 'none')) {
-      throw new CliError('INVALID_ARGUMENT', 'Cannot combine reserved values "all" or "none" with specific tool IDs.');
+      throw new CliError('ARGUMENT_INVALID', 'Cannot combine reserved values "all" or "none" with specific tool IDs.');
     }
 
     const invalidTokens = tokens.filter(
@@ -282,7 +282,7 @@ export class SetupCommand {
     );
 
     if (invalidTokens.length > 0) {
-      throw new CliError('INVALID_ARGUMENT',
+      throw new CliError('ARGUMENT_INVALID',
         `Invalid tool(s): ${invalidTokens.join(', ')}. Available values: ${availableList}`
       );
     }
@@ -303,14 +303,14 @@ export class SetupCommand {
       const tool = AI_TOOLS.find((t) => t.value === toolId);
       if (!tool) {
         const validToolIds = getToolsWithSkillsDir();
-        throw new CliError('INVALID_ARGUMENT',
+        throw new CliError('ARGUMENT_INVALID',
           `Unknown tool '${toolId}'. Valid tools:\n  ${validToolIds.join('\n  ')}`
         );
       }
 
       if (!tool.skillsDir) {
         const validToolsWithSkills = getToolsWithSkillsDir();
-        throw new CliError('INVALID_ARGUMENT',
+        throw new CliError('ARGUMENT_INVALID',
           `Tool '${toolId}' does not support skill generation.\nTools with skill generation support:\n  ${validToolsWithSkills.join('\n  ')}`
         );
       }

@@ -39,6 +39,13 @@ const context = { model: null, semanticModelFingerprint: 'f'.repeat(64) };
 const identity = 'first.md';
 
 describe('record workspace', () => {
+  it('distinguishes a missing workspace from an unknown Record', async () => {
+    const root = await workspace();
+    const action = () => Promise.reject(new Error('The write must not run without a workspace'));
+    await expect(withRecordWriteLock(root, action)).rejects.toMatchObject({ code: 'WORKSPACE_MISSING' });
+    await expect(showRecord(root, identity)).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
+  });
+
   it('creates, shows, partially updates, renames and discards by filename', async () => {
     const root = await workspace();
     const created = await createRecord(root, 'first.md', payload(), context);
@@ -66,16 +73,16 @@ describe('record workspace', () => {
     expect((await showRecord(root, 'renamed.md')).path).toBe(renamed.path);
 
     await discardRecord(root, 'renamed.md');
-    await expect(showRecord(root, identity)).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+    await expect(showRecord(root, identity)).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
   });
 
   it('rejects invalid structure without changing the record', async () => {
     const root = await workspace();
     const created = await createRecord(root, 'first.md', payload(), context);
     await expect(updateRecord(root, identity, { structure: { upsert: { elements: [{ identity: 'a', parent: 'ghost' }] } } }, context))
-      .rejects.toMatchObject({ code: 'INVALID_STRUCTURE', diagnostics: [expect.objectContaining({ code: 'UNRESOLVED_PARENT', identity: 'a' })] });
+      .rejects.toMatchObject({ code: 'RECORD_STRUCTURE_INVALID', diagnostics: [expect.objectContaining({ code: 'ELEMENT_PARENT_UNKNOWN', identity: 'a' })] });
     await expect(createRecord(root, 'second.md', { ...payload('c'), structure: { ...payload().structure, elements: [{ identity: 'a', kind: 'ghost' }] } }, context))
-      .rejects.toMatchObject({ code: 'INVALID_STRUCTURE' });
+      .rejects.toMatchObject({ code: 'RECORD_STRUCTURE_INVALID' });
     expect((await showRecord(root, identity)).bytes.equals(created.bytes)).toBe(true);
     expect(await listRecords(root)).toHaveLength(1);
   });
@@ -83,11 +90,11 @@ describe('record workspace', () => {
   it('rejects empty payloads and duplicate filenames', async () => {
     const root = await workspace();
     const empty: DesignRecordPayload = { ...payload(), entries: [] };
-    await expect(createRecord(root, 'empty.md', empty, context)).rejects.toMatchObject({ code: 'EMPTY_PAYLOAD' });
+    await expect(createRecord(root, 'empty.md', empty, context)).rejects.toMatchObject({ code: 'RECORD_PAYLOAD_EMPTY' });
     const created = await createRecord(root, 'first.md', payload(), context);
-    await expect(updateRecord(root, identity, { entries: { remove: ['a'] } }, context)).rejects.toMatchObject({ code: 'EMPTY_PAYLOAD' });
+    await expect(updateRecord(root, identity, { entries: { remove: ['a'] } }, context)).rejects.toMatchObject({ code: 'RECORD_PAYLOAD_EMPTY' });
     await expect(createRecord(root, 'first.md', payload('b'), context)).rejects.toMatchObject({
-      code: 'MANAGED_PATH_CONFLICT',
+      code: 'RECORD_ALREADY_EXISTS',
     });
   });
 
@@ -99,14 +106,14 @@ describe('record workspace', () => {
     const changes = path.join(root, '.xirang', 'records');
     await fs.mkdir(changes, { recursive: true });
     await fs.symlink(outside, path.join(changes, `linked-${identity}.md`));
-    await expect(listRecords(root)).rejects.toMatchObject({ code: 'UNSAFE_MANAGED_PATH' });
+    await expect(listRecords(root)).rejects.toMatchObject({ code: 'MANAGED_PATH_UNSAFE' });
 
     const root2 = await workspace();
     const outsideDir = await workspace();
     await fs.mkdir(path.join(root2, '.xirang'), { recursive: true });
     await fs.symlink(outsideDir, path.join(root2, '.xirang', 'records'));
     await expect(createRecord(root2, 'first.md', payload(), context)).rejects.toMatchObject({
-      code: 'UNSAFE_MANAGED_PATH',
+      code: 'MANAGED_PATH_UNSAFE',
     });
   });
 
@@ -134,7 +141,7 @@ describe('record workspace', () => {
     const original = created.bytes.toString('utf8');
     const broken = original.trimEnd();
     await fs.writeFile(created.absolutePath, broken);
-    await expect(readRecordForRepair(root, 'FIRST.md')).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+    await expect(readRecordForRepair(root, 'FIRST.md')).rejects.toMatchObject({ code: 'RECORD_UNKNOWN' });
     const { digest } = await readRecordForRepair(root, identity);
     const repair = () => repairRecord(root, identity, digest, original, 'replacement.md');
     await withRecordWriteLock(root, async () => {
@@ -161,7 +168,7 @@ describe('record workspace', () => {
     ]) {
       await fs.writeFile(created.absolutePath, broken);
       const { digest } = await readRecordForRepair(root, identity);
-      await expect(repairRecord(root, identity, digest, valid, 'replacement.md')).rejects.toMatchObject({ code: 'UNVERIFIABLE_RECORD' });
+      await expect(repairRecord(root, identity, digest, valid, 'replacement.md')).rejects.toMatchObject({ code: 'RECORD_SOURCE_UNVERIFIABLE' });
       expect(await fs.readFile(created.absolutePath, 'utf8')).toBe(broken);
     }
   });

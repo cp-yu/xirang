@@ -27,7 +27,7 @@ describe('Candidate build history', () => {
   it('does not publish a Candidate when initialization cannot read history', async () => {
     const history = path.join(root, '.xirang', 'history');
     await fs.writeFile(history, 'not a directory');
-    await expect(initializeCandidate(root, { kind: 'clean' })).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(initializeCandidate(root, { kind: 'clean' })).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
     await fs.unlink(history);
     await expect(initializeCandidate(root, { kind: 'clean' })).resolves.toMatchObject({ active: true });
   });
@@ -40,10 +40,10 @@ describe('Candidate build history', () => {
     await fs.mkdir(external);
     await fs.mkdir(path.dirname(link), { recursive: true });
     await fs.symlink(external, link, process.platform === 'win32' ? 'junction' : 'dir');
-    await expect(promoteCandidate(root, reviewDigest!)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(promoteCandidate(root, reviewDigest!)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
     expect(await fs.readdir(external)).toEqual([]);
     expect((await validateCandidate(root)).reviewDigest).toBe(reviewDigest);
-    await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'INVALID_CANDIDATE_PATH' });
+    await expect(getCandidateStatus(root)).rejects.toMatchObject({ code: 'CANDIDATE_PATH_INVALID' });
   });
 
   it('retains every successful build history entry', async () => {

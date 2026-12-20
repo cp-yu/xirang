@@ -58,7 +58,7 @@ export class CompletionCommand {
 
       // Shell was detected but not supported
       if (detectionResult.detected && !detectionResult.shell) {
-        diagnostic(`Error: Shell '${detectionResult.detected}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'UNSUPPORTED_SHELL');
+        diagnostic(`Error: Shell '${detectionResult.detected}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'SHELL_UNSUPPORTED');
         setExitCode(1);
         return null;
       }
@@ -71,7 +71,7 @@ export class CompletionCommand {
     }
 
     if (!CompletionFactory.isSupported(normalizedShell)) {
-      diagnostic(`Error: Shell '${normalizedShell}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'UNSUPPORTED_SHELL');
+      diagnostic(`Error: Shell '${normalizedShell}' is not supported yet. Currently supported: ${CompletionFactory.getSupportedShells().join(', ')}`, 'SHELL_UNSUPPORTED');
       setExitCode(1);
       return null;
     }
@@ -243,7 +243,7 @@ export class CompletionCommand {
       });
 
       if (!confirmed) {
-        diagnostic('Uninstall cancelled.', 'CANCELLED');
+        diagnostic('Uninstall cancelled.', 'OPERATION_CANCELLED');
         return;
       }
     }
@@ -307,7 +307,7 @@ export class CompletionCommand {
           break;
         }
         default:
-          if (isJsonOutput()) diagnostic('Unsupported completion type.', 'INVALID_ARGUMENT');
+          if (isJsonOutput()) diagnostic('Unsupported completion type.', 'ARGUMENT_INVALID');
           setExitCode(1);
           return;
       }

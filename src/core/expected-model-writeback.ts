@@ -46,7 +46,7 @@ const ignoredSource = (name: string, reason: string): IgnoredEdit => ({ scope: '
 export class WritebackError extends Error {
   static invalidInput(message: string, diagnostics: ModelDiagnostic[]) {
     addWritebackUsage(diagnostics);
-    return new WritebackError('INVALID_INPUT', message, diagnostics);
+    return new WritebackError('INPUT_INVALID', message, diagnostics);
   }
 
   constructor(readonly code: string, message: string, readonly diagnostics: { message: string; code?: string; identity?: string }[] = []) {
@@ -61,15 +61,15 @@ function fail(code: string, message: string, diagnostics: { message: string; cod
 async function regularPath(root: string, target: string): Promise<void> {
   const relative = path.relative(root, target);
   if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-    fail('INVALID_SOURCE', '源文件必须位于指定 Change 内。');
+    fail('WRITEBACK_SOURCE_INVALID', '源文件必须位于指定 Change 内。');
   }
   let current = root;
   for (const part of relative.split(path.sep)) {
     current = path.join(current, part);
     const stat = await fs.lstat(current);
-    if (stat.isSymbolicLink()) fail('INVALID_SOURCE', '源路径不允许符号链接。');
+    if (stat.isSymbolicLink()) fail('WRITEBACK_SOURCE_INVALID', '源路径不允许符号链接。');
   }
-  if (!(await fs.lstat(target)).isFile()) fail('INVALID_SOURCE', '源文件必须为普通文件。');
+  if (!(await fs.lstat(target)).isFile()) fail('WRITEBACK_SOURCE_INVALID', '源文件必须为普通文件。');
 }
 
 function same(left: unknown, right: unknown): boolean {
@@ -125,20 +125,20 @@ export async function writebackExpectedModel(
   projectRoot: string, change: string, source: string, submitted: string | Buffer,
   replace: typeof fs.rename = fs.rename,
 ): Promise<WritebackResult> {
-  if (!validateChangeName(change).valid || change === 'archive') fail('INVALID_CHANGE', '需要有效的活动 Change 名称。');
+  if (!validateChangeName(change).valid || change === 'archive') fail('CHANGE_NAME_INVALID', '需要有效的活动 Change 名称。');
   const root = path.resolve(projectRoot);
-  if (!(await getActiveChangeIds(root)).includes(change)) fail('INVALID_CHANGE', '只能写回活动 Change。');
+  if (!(await getActiveChangeIds(root)).includes(change)) fail('CHANGE_UNKNOWN', '只能写回活动 Change。');
   const directory = path.join(root, '.xirang', 'changes', change);
   const target = path.resolve(directory, source);
   await regularPath(root, target);
   const relative = path.relative(directory, target);
-  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) fail('INVALID_SOURCE', '源文件不在指定 Change 内。');
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) fail('WRITEBACK_SOURCE_INVALID', '源文件不在指定 Change 内。');
   const sourcePath = relative.split(path.sep).join('/');
   const current = await compileChangeDelta(root, change);
-  if (!current.compiled.valid || !current.compiled.target) fail('INVALID_CHANGE', '当前 Change 无效。', current.compiled.diagnostics);
+  if (!current.compiled.valid || !current.compiled.target) fail('CHANGE_INVALID', '当前 Change 无效。', current.compiled.diagnostics);
   const files = await readDeltaFiles(directory);
   const original = files.get(sourcePath);
-  if (original === undefined) fail('INVALID_SOURCE', '请选择审阅投影中的 Delta 源文件。');
+  if (original === undefined) fail('WRITEBACK_SOURCE_INVALID', '请选择审阅投影中的 Delta 源文件。');
   const unit = splitFrontmatter(original, sourcePath, null);
   const entities = current.sources.find(item => item.path === sourcePath)?.entities ?? [];
   const entity = entities[0]?.entity;
@@ -208,7 +208,7 @@ export async function writebackExpectedModel(
     ? (await validateChangeRecords(root, change, candidate.compiled.target)).issues : [];
   if (!candidate.compiled.valid || !notation.valid || taskErrors.length || recordIssues.length) {
     addWritebackUsage(candidate.compiled.diagnostics);
-    fail('INVALID_TARGET', '微调后的完整 Change 校验失败。',
+    fail('WRITEBACK_TARGET_INVALID', '微调后的完整 Change 校验失败。',
       [...candidate.compiled.diagnostics, ...notation.issues, ...taskErrors, ...recordIssues]);
   }
   const roundTrip = candidate.compiled.target?.elements.find(element => element.declaration.identity === identity);
@@ -217,7 +217,7 @@ export async function writebackExpectedModel(
     sections: [...element.sections].sort((left, right) => left.name.localeCompare(right.name)),
   });
   if (!roundTrip || !same(contentByIdentity(roundTrip), contentByIdentity(edited))) {
-    fail('INVALID_TARGET', '候选 Delta 不能完整表达提交的目标内容。', [{ code: 'TARGET_ROUNDTRIP_MISMATCH', identity, message: '候选 Delta 不能完整表达提交的目标内容。' }]);
+    fail('WRITEBACK_TARGET_INVALID', '候选 Delta 不能完整表达提交的目标内容。', [{ code: 'DELTA_ROUNDTRIP_MISMATCH', identity, message: '候选 Delta 不能完整表达提交的目标内容。' }]);
   }
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.tmp`);
   try {

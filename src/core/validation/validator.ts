@@ -89,7 +89,7 @@ export class Validator {
     }
 
     if (!context?.allowAlreadyApplied && !context?.hasUnreadableUnits && files.size === 0 && !await declaresExplicitNoDelta(changeDir)) {
-      issues.push({ level: 'ERROR', code: 'EMPTY_CHANGE', path: 'file',
+      issues.push({ level: 'ERROR', code: 'CHANGE_EMPTY', path: 'file',
         message: this.enrichTopLevelError('change', VALIDATION_MESSAGES.CHANGE_NO_DELTAS) });
     }
 
@@ -101,7 +101,7 @@ export class Validator {
     const issues: ValidationIssue[] = [];
     const owner = IDENTITY_PATTERN.test(element.declaration.identity) ? element.declaration.identity : undefined;
     if (element.sections.length === 0) {
-      issues.push({ level: 'ERROR', code: 'MISSING_REQUIRED_CONTRACT', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
+      issues.push({ level: 'ERROR', code: 'ELEMENT_CONTRACT_MISSING', path: unitPath, identity: owner, [DIAGNOSTIC_CONTRACT]: {},
         message: `${VALIDATION_MESSAGES.CONTRACT_NO_SECTIONS}. ${CONTRACT_STRUCTURE_GUIDANCE}` });
     }
     issues.push(...emptySectionIssues(element, unitPath));
