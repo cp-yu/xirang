@@ -15,7 +15,7 @@ export const PROJECT_CONFIG_FIELDS: readonly ProjectConfigField[] = [
   { path: 'schema', description: 'Select the format of the Semantic Model and Change artifacts.', scope: 'artifact workflow', example: 'semantic-model' },
   { path: 'proseLanguage', description: 'Language of authored prose; preserve canonical headings, identities, keys, paths and code tokens.', scope: 'all applicable artifacts', example: 'zh-CN' },
   { path: 'docLanguage', description: 'Read alias used only when `proseLanguage` is absent.', scope: 'all applicable artifacts', example: 'zh-CN' },
-  { path: 'decomposition', description: 'Absolute path or path relative to the project root directory to the decomposition guidance file.', scope: 'structural work', reference: true },
+  { path: 'decomposition', description: 'Path to decomposition guidance, absolute or relative to the project root directory.', scope: 'structural work', reference: true },
   { path: 'correctionReview', description: 'Absolute guidance path or path relative to the project root directory. Copy `.xirang/references/quality/review-after-corrections.md` to customize when corrections need independent Follow-up Review.', scope: 'after handling a round of findings', example: 'docs/review-after-corrections.md', reference: true },
   { path: 'optimizationReview', description: 'Absolute guidance path or path relative to the project root directory. Copy `.xirang/references/quality/review-after-optimization.md` to customize when retained improvements need independent Follow-up Review.', scope: 'after Optimization', example: 'docs/opt review.md', reference: true },
   { path: 'context', description: 'Project background, preserved verbatim; maximum 50 KB.', scope: 'all applicable artifacts', example: 'Tech stack: TypeScript, Node.js' },
@@ -46,7 +46,7 @@ export function describeProjectConfig(): string {
   return [
     'Project configuration: `.xirang/config.yaml` (`.xirang/config.yml` is the fallback).',
     'Use `xirang config` for documentation, `xirang config project` for effective values, or `xirang config check` for a read-only check.',
-    'Use `xirang config path` to locate the global configuration, or the `list`, `get`, `set`, `unset`, `reset` and `edit` subcommands to manage it (`--scope global`).',
+    'Use `xirang config path` to locate the global configuration, or the `list`, `get`, `set`, `unset`, `reset` and `edit` subcommands to manage it.',
     '',
     ...PROJECT_CONFIG_FIELDS.map(field => {
       const value = fieldDefault(field.path);

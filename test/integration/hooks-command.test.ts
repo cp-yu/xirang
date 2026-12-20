@@ -102,7 +102,7 @@ it('lists effective sources in order and appends inline guidance last through th
   expect((await json(0, 'hooks', '--read', 'apply.before')).data).toEqual({ point: 'apply.before', delivery: 'read', sections: [] });
 });
 
-it('reads just the requested knowledge on every call and rejects unknown points', async () => {
+it('reads just the requested hook guidance on every call and rejects unknown points', async () => {
   const dir = await declare('one', 'Audit', { 'opt.before': 'body.md', 'apply.before': 'missing.md' });
   await configure(['./one']);
   for (const body of ['', 'added', 'changed', '']) {
@@ -158,7 +158,7 @@ it('checks disabled extensions by directory, not by declared name, without enabl
   const invalid = await json(1, 'extensions', 'check', dir);
   expect(invalid.data.valid).toBe(false);
   expect(invalid.diagnostics).toEqual(files.map(file => expect.objectContaining({
-    code: 'EXTENSION_KNOWLEDGE_UNREADABLE', scope: { kind: 'extension', ref: 'Audit', file },
+    code: 'EXTENSION_GUIDANCE_UNREADABLE', scope: { kind: 'extension', ref: 'Audit', file },
   })));
   expect(await fs.readFile(config, 'utf8')).toBe(configText);
 });
@@ -328,7 +328,7 @@ it('rejects non-representable extension values while preserving independent sele
   expect(await fs.readFile(config, 'utf8')).toBe(raw);
 });
 
-it('aggregates conflicts, missing declarations and each independently missing knowledge file', async () => {
+it('aggregates conflicts, missing declarations and each missing hook guidance path', async () => {
   await declare('one', 'A', { 'bad.point': 'missing.md' });
   await declare('two', 'A', { 'apply.before': 'missing.md' });
   await declare('three', 'B', { 'apply.before': 'policy.md', 'opt.before': 'opt.md' });
@@ -350,9 +350,9 @@ it('aggregates conflicts, missing declarations and each independently missing kn
     expect.objectContaining({ code: 'EXTENSION_IDENTITY_CONFLICT', level: 'error', scope: { kind: 'extension', ref: 'A' },
       references: [0, 3, 6].map(index => expect.stringContaining(`extensions[${index}]`)) }),
     expectedProblem('EXTENSION_HOOK_UNKNOWN', 'A', path.join(realRoot, 'one', 'extension.yaml')),
-    ...['one', 'two'].map(name => expectedProblem('EXTENSION_KNOWLEDGE_UNREADABLE', 'A', path.join(realRoot, name, 'missing.md'))),
+    ...['one', 'two'].map(name => expectedProblem('EXTENSION_GUIDANCE_UNREADABLE', 'A', path.join(realRoot, name, 'missing.md'))),
     ...['bad1', 'bad2'].map(name => expectedProblem('EXTENSION_MANIFEST_INVALID', name, path.join(realRoot, name, 'extension.yaml'))),
-    ...['policy.md', 'opt.md'].map(name => expectedProblem('EXTENSION_KNOWLEDGE_UNREADABLE', 'B', path.join(realRoot, 'three', name))),
+    ...['policy.md', 'opt.md'].map(name => expectedProblem('EXTENSION_GUIDANCE_UNREADABLE', 'B', path.join(realRoot, 'three', name))),
   ]));
   expect(await fs.readFile(config, 'utf8')).toBe(text);
 });
