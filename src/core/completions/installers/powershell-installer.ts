@@ -23,6 +23,7 @@ export class PowerShellInstaller {
   private readonly PROFILE_MARKERS = {
     start: '# Xirang:START',
     end: '# Xirang:END',
+    afterSeparator: '# Xirang:START - Xirang completion (includes preceding newline, do not edit manually)',
   };
 
   constructor(homeDir: string = os.homedir()) {
@@ -151,7 +152,7 @@ export class PowerShellInstaller {
   }
 
   // Resolve every profile before writing any file, including the completion script.
-  private async profileChanges(scriptPath: string, operation: 'install' | 'uninstall') {
+  private async profileChanges(scriptPath: string, operation: 'install' | 'remove-imports' | 'uninstall') {
     const importLine = profileImportLine(scriptPath);
     const changes = [];
     for (const profilePath of this.getAllProfilePaths()) {
@@ -160,18 +161,19 @@ export class PowerShellInstaller {
         file = await this.readProfileFile(profilePath);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-        if (operation === 'uninstall') continue;
+        if (operation !== 'install') continue;
         file = { content: '', encoding: 'utf8' as const, bom: Buffer.alloc(0) };
       }
       const { content, encoding, bom } = file;
-      const { lines, code } = profileLines(content);
+      const original = profileLines(content, scriptPath);
+      const { lines, code } = original;
       let updated: string;
       if (operation === 'install') {
-        if (code.includes(importLine)) continue;
+        if (original.importsTarget) continue;
         const newline = content.match(/\r\n|[\r\n]/)?.[0] ?? '\n';
         const separator = content && !/[\r\n]$/.test(content) ? newline : '';
         updated = content + separator + [
-          `${this.PROFILE_MARKERS.start} - Xirang completion (managed block, do not edit manually)`,
+          separator ? this.PROFILE_MARKERS.afterSeparator : `${this.PROFILE_MARKERS.start} - Xirang completion (managed block, do not edit manually)`,
           importLine,
           this.PROFILE_MARKERS.end,
           '',
@@ -182,6 +184,18 @@ export class PowerShellInstaller {
           diagnostic(`PowerShell profile ${cliLiteral(profilePath)} has a start marker but no matching end marker.`, 'COMPLETION_WARNING');
         }
         updated = lines.join('');
+      }
+      // Validate the actual edit, not just its input. In particular, named blocks
+      // cannot be followed by a bare statement, and a remaining import needs its script.
+      const candidate = updated === content || !content ? original : profileLines(updated, scriptPath, 'proposed');
+      if (operation === 'install' && content) {
+        this.removeManagedProfileImports(candidate.lines, candidate.code, importLine);
+        if (!candidate.importsTarget || candidate.lines.join('') !== content) {
+          throw new Error('Cannot safely add a reversible PowerShell import');
+        }
+      }
+      if (operation === 'uninstall' && candidate.importsTarget) {
+        throw new Error('Cannot remove the script while the PowerShell profile still imports it');
       }
       if (updated !== content) changes.push({ profilePath, updated, encoding, bom });
     }
@@ -223,6 +237,10 @@ export class PowerShellInstaller {
         imports.push(index);
       } else if (blockStart >= 0 && line === end) {
         if (imports.length && index === blockStart + imports.length + 1) {
+          // Only the recorded separator at the very end belongs to this block.
+          if (blockStart > 0 && index === lines.length - 1 && code[blockStart] === this.PROFILE_MARKERS.afterSeparator) {
+            lines[blockStart - 1] = lines[blockStart - 1].replace(/\r\n$|[\r\n]$/, '');
+          }
           lines.fill('', blockStart, index + 1);
         } else {
           for (const at of imports) lines[at] = '';
@@ -241,8 +259,11 @@ export class PowerShellInstaller {
    *
    * @returns true if removed successfully, false otherwise
    */
-  async removeProfileConfig(scriptPath: string = this.getInstallationPath()): Promise<boolean> {
-    const changes = await this.profileChanges(scriptPath, 'uninstall');
+  async removeProfileConfig(
+    scriptPath = this.getInstallationPath(),
+    operation: 'remove-imports' | 'uninstall' = 'remove-imports',
+  ): Promise<boolean> {
+    const changes = await this.profileChanges(scriptPath, operation);
     for (const { profilePath, updated, encoding, bom } of changes) {
       await this.writeProfileFile(profilePath, updated, encoding, bom);
     }
@@ -357,7 +378,7 @@ export class PowerShellInstaller {
       }
 
       // A profile that cannot be cleaned must not be left importing a missing script.
-      await this.removeProfileConfig(targetPath);
+      await this.removeProfileConfig(targetPath, 'uninstall');
       await fs.unlink(targetPath);
 
       return {

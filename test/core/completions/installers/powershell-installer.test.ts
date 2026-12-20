@@ -391,6 +391,58 @@ describe('PowerShellInstaller', () => {
     await expect(fs.access(probe)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  withParser.each(['begin', 'process', 'end'])('does not append a bare import after a named %s block', async block => {
+    const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+    const original = `${block} {\n    $sample = 'profile worked'\n}\n`;
+    await fs.writeFile(profile, original);
+    expect(await installer.install('# new')).toMatchObject({ success: false, message: expect.stringContaining('proposed profile') });
+    expect(await fs.readFile(profile, 'utf8')).toBe(original);
+    await expect(fs.access(installer.getInstallationPath())).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  withParser.each(['begin', 'process', 'end'])('removes a complete managed import directly inside %s', async block => {
+    const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+    const target = installer.getInstallationPath();
+    const before = `${block} {\n    $sample = 'profile worked'\n`;
+    await fs.writeFile(target, '# original');
+    await fs.writeFile(profile, `${before}    # Xirang:START\n    . "${target}"\n    # Xirang:END\n}\n`);
+    expect(await installer.uninstall()).toMatchObject({ success: true });
+    expect(await fs.readFile(profile, 'utf8')).toBe(`${before}}\n`);
+    await expect(fs.access(target)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  withParser.each(['$sample = 1', '# existing\r\n$sample = ‘example’', '# last line   '])(
+    'restores an unterminated final line byte for byte: %s', async original => {
+      const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+      await fs.writeFile(profile, original);
+      expect(await installer.install('# new')).toMatchObject({ success: true });
+      expect(await installer.uninstall()).toMatchObject({ success: true });
+      expect(await fs.readFile(profile)).toEqual(Buffer.from(original));
+    }
+  );
+
+  withParser('retains the script if a user import would still reference it after cleanup', async () => {
+    const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+    const target = installer.getInstallationPath();
+    const original = `# Xirang:START\n. "${target}"\n# Xirang:END\n.  '${target}'\n`;
+    await fs.writeFile(profile, original);
+    await fs.writeFile(target, '# original');
+    expect(await installer.uninstall()).toMatchObject({ success: false });
+    expect(await fs.readFile(profile, 'utf8')).toBe(original);
+    expect(await fs.readFile(target, 'utf8')).toBe('# original');
+  });
+
+  withParser.each(['if ($true) {', '& {'])('keeps the script if a target import has ambiguous scope: %s', async open => {
+    const profile = process.env.PROFILE = path.join(testHomeDir, 'profile.ps1');
+    const target = installer.getInstallationPath();
+    const original = `${open}\n# Xirang:START\n. "${target}"\n# Xirang:END\n}\n`;
+    await fs.writeFile(target, '# old');
+    await fs.writeFile(profile, original);
+    expect(await installer.uninstall()).toMatchObject({ success: false });
+    expect(await fs.readFile(profile, 'utf8')).toBe(original);
+    expect(await fs.readFile(target, 'utf8')).toBe('# old');
+  });
+
   describe('install', () => {
     const mockCompletionScript = `# PowerShell completion script for Xirang
 $xirangCompleter = {
